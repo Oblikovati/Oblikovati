@@ -440,14 +440,15 @@ impl DrawingDocument {
     ) -> Result<(), DrawingError> {
         let target = self.sheet_mut(sheet)?;
         let index = view_index(target, name)?;
-        let parent_orientation = target.views[index].orientation;
         let Some(mut next) = target.views[index].section.clone() else {
             return Err(DrawingError(format!(
                 "drawing view {name:?}: expected a section view"
             )));
         };
         next.apply_edit(edit)?;
-        let frame = super::section_frame_from_cutting_line(parent_orientation, &next)?;
+        let parent = target.views[index].parent_view.as_deref().unwrap_or("");
+        let parent = &target.views[view_index(target, parent)?];
+        let frame = super::section_frame_from_cutting_line(parent, &next)?;
         target.views[index].auxiliary_frame = Some(frame);
         target.views[index].section = Some(next);
         Ok(())

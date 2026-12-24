@@ -2,8 +2,8 @@
 //! The sheet as the display shows it.
 
 use super::{
-    SheetPen, annotations::ViewBounds, centred_text, draw_annotations, draw_dimension,
-    draw_sheet_sketches, draw_view, frame::draw_frame,
+    SheetPen, annotations::ViewBounds, centred_text, draw_annotations, draw_callouts,
+    draw_dimension, draw_sheet_sketches, draw_view, frame::draw_frame,
 };
 use crate::{
     model::{
@@ -58,6 +58,7 @@ pub(in crate::slices) fn sheet_scene(
     scene.revision.clone_from(&sheet.revision);
     draw_frame(&mut scene, doc, index, size);
     draw_views(&mut scene, &sheet.views, projected);
+    draw_callouts(&mut scene, &sheet.views);
     draw_sheet_sketches(&mut scene, sheet);
     let bounds: ViewBounds = scene.views.iter().cloned().collect();
     draw_annotations(&mut scene, doc, index, &bounds);

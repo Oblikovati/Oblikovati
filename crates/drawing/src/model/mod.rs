@@ -56,10 +56,11 @@ pub use ordinate_dimension::{
 };
 pub use text_note::DrawingTextNoteDefinition;
 mod section;
+pub(crate) use section::section_frame_from_cutting_line;
 pub use section::{
     DEFAULT_SECTION_DEPTH_MM, DrawingSectionPropertiesEdit, DrawingSectionSpec,
     SectionArrowheadStyle, SectionCutEdges, SectionDepthMode, SectionMethod,
-    next_section_identifier, section_frame_from_cutting_line,
+    next_section_identifier,
 };
 mod document;
 mod document_trait;
@@ -107,7 +108,8 @@ pub use recipe::{DrawingRecipe, DrawingSheetRecipe};
 pub use revision::DrawingRevisionRow;
 pub use surface_texture::parse_material_removal;
 pub use table::{DrawingTableLine, DrawingTablePresentation};
+pub(crate) use view::auxiliary_frame_from_parent_edge;
 pub use view::{
     AuxiliaryProjectionFrame, DrawingBaseViewDefinition, DrawingBaseViewEdit, DrawingViewLabelEdit,
-    ProjectedDirection, auxiliary_frame_from_parent_edge, format_scale, projected_orientation,
+    ProjectedDirection, format_scale, projected_orientation,
 };

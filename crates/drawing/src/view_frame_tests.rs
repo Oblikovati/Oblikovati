@@ -2,7 +2,7 @@
 //! A drawing view shows the model as a viewer sees it: not mirrored, and cut where the line is.
 use crate::{
     DrawingBaseViewDefinition as View, DrawingProjectionService as Proj,
-    model::auxiliary_frame_from_parent_edge, projection_tests::add_box,
+    model::auxiliary_frame_from_parent_edge, projection_tests::add_box, view_frame::ViewFrame,
 };
 use oblikovati_api::types::*;
 use oblikovati_foundation::DocumentId;
@@ -81,9 +81,33 @@ fn the_exact_curves_and_the_shaded_facets_agree() {
 
 /// The normal of an auxiliary view is on the left of the parent edge, as the sheet shows it.
 #[test]
+fn an_auxiliary_view_is_as_upright_as_its_parent() {
+    let front = ViewFrame::standard(BASE_VIEW_FRONT).unwrap();
+    for edge in [[0., 1.], [1., 0.], [0.6, 0.8]] {
+        let frame = auxiliary_frame_from_parent_edge(front, edge, 1.).unwrap();
+        let [on_view, on_parent] = [ViewFrame::from_saved(frame), front].map(|f| f.direction(edge));
+        // tol:unit_normal
+        assert!(
+            (0..3).all(|k| (on_view[k] - on_parent[k]).abs() < 1e-12),
+            "{edge:?}"
+        );
+    }
+}
+
+#[test]
 fn an_auxiliary_view_looks_from_the_left_of_its_edge() {
-    let frame = auxiliary_frame_from_parent_edge(BASE_VIEW_FRONT, [0., 1.], 1.).unwrap();
+    let frame = auxiliary_frame_from_parent_edge(
+        ViewFrame::standard(BASE_VIEW_FRONT).unwrap(),
+        [0., 1.],
+        1.,
+    )
+    .unwrap();
     assert_eq!(frame.normal, [-1., 0., 0.]);
-    let frame = auxiliary_frame_from_parent_edge(BASE_VIEW_FRONT, [1., 0.], 1.).unwrap();
+    let frame = auxiliary_frame_from_parent_edge(
+        ViewFrame::standard(BASE_VIEW_FRONT).unwrap(),
+        [1., 0.],
+        1.,
+    )
+    .unwrap();
     assert_eq!(frame.normal, [0., 0., 1.]);
 }

@@ -110,17 +110,8 @@ fn make_section_view(
     center: [f64; 2],
     spec: DrawingSectionSpec,
 ) -> Result<DrawingBaseViewDefinition, DomainError> {
-    DrawingBaseViewDefinition::new_section(
-        name,
-        &p.name,
-        p.orientation,
-        p.scale,
-        FROM_BASE_VIEW_STYLE,
-        center,
-        spec,
-        p.source_model.clone(),
-    )
-    .map_err(|e| wire_err("addSection", e))
+    DrawingBaseViewDefinition::new_section(name, p, p.scale, FROM_BASE_VIEW_STYLE, center, spec)
+        .map_err(|e| wire_err("addSection", e))
 }
 
 fn parse_section_type(raw: &str) -> Result<&'static str, DomainError> {

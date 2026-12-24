@@ -8,6 +8,13 @@ use crate::{
     slices::wire_dxf::build_active_sheet_dxf,
 };
 
+#[test]
+fn the_dxf_file_has_the_frame_and_the_title_block_of_the_sheet() {
+    let dxf = build_active_sheet_dxf(&DrawingDocument::new(), None, "R2018").unwrap();
+    assert!(dxf.content.contains("Size A3"), "{}", dxf.content);
+    assert!(dxf.entity_count > 4, "the paper has only four lines");
+}
+
 fn sample_dim(name: &str, kind: DrawingDimensionKind, value_mm: f64) -> DrawingDimensionDefinition {
     DrawingDimensionDefinition::new(
         name,

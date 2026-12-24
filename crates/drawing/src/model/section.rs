@@ -4,7 +4,8 @@ use super::{
     AuxiliaryProjectionFrame, DrawingBaseViewDefinition, DrawingError,
     auxiliary_frame_from_parent_edge, validation::require_label,
 };
-use oblikovati_api::types::{BaseViewOrientation, DRAWING_VIEW_SECTION, DrawingViewStyle};
+use crate::view_frame::ViewFrame;
+use oblikovati_api::types::{DRAWING_VIEW_SECTION, DrawingViewStyle};
 use serde::{Deserialize, Serialize};
 
 /// Section depth mode for a drawing section view.
@@ -238,13 +239,14 @@ pub struct DrawingSectionPropertiesEdit {
 }
 
 /// Derive the 3D viewing frame for a section view from its parent orientation and cutting line.
-pub fn section_frame_from_cutting_line(
-    parent_orientation: BaseViewOrientation,
+pub(crate) fn section_frame_from_cutting_line(
+    parent: &DrawingBaseViewDefinition,
     spec: &DrawingSectionSpec,
 ) -> Result<AuxiliaryProjectionFrame, DrawingError> {
     let dir = spec.line_direction();
     let side = if spec.reversed { -1.0 } else { 1.0 };
-    auxiliary_frame_from_parent_edge(parent_orientation, dir, side)
+    let parent = ViewFrame::of_view(parent).map_err(DrawingError)?;
+    auxiliary_frame_from_parent_edge(parent, dir, side)
 }
 
 /// Return the next alphabetic section identifier not yet used on the sheet.
@@ -254,27 +256,24 @@ pub fn next_section_identifier<'a>(existing: impl Iterator<Item = &'a str>) -> S
 
 impl DrawingBaseViewDefinition {
     /// Define a section child view derived from a cutting line on a parent view.
-    #[allow(clippy::too_many_arguments)]
     pub fn new_section(
         name: &str,
-        parent_view: &str,
-        parent_orientation: BaseViewOrientation,
+        parent: &Self,
         scale: f64,
         style: DrawingViewStyle,
         center: [f64; 2],
         section: DrawingSectionSpec,
-        source_model: Option<String>,
     ) -> Result<Self, DrawingError> {
         let spec = section.normalized()?;
-        let frame = section_frame_from_cutting_line(parent_orientation, &spec)?;
-        let mut view = Self::new(name, parent_orientation, scale, center)?;
+        let frame = section_frame_from_cutting_line(parent, &spec)?;
+        let mut view = Self::new(name, parent.orientation, scale, center)?;
         view.kind = DRAWING_VIEW_SECTION;
         view.style = style;
-        view.parent_view = Some(parent_view.into());
+        view.parent_view = Some(parent.name.clone());
         view.auxiliary_frame = Some(frame);
         view.independent_scale = !spec.scale_from_base;
         view.section = Some(spec);
-        view.source_model = source_model;
+        view.source_model.clone_from(&parent.source_model);
         view.set_label(super::DrawingViewLabelEdit {
             show_label: Some(true),
             ..Default::default()

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::super::DrawingError;
 use crate::view_frame::ViewFrame;
-use oblikovati_api::types::BaseViewOrientation;
 use serde::{Deserialize, Serialize};
 
 /// Orthonormal 3D viewing frame for an auxiliary view derived from a parent edge.
@@ -14,9 +13,10 @@ pub struct AuxiliaryProjectionFrame {
     pub x_direction: [f64; 3],
 }
 
-/// Derive a 3D auxiliary projection frame perpendicular to a 2D straight edge on the parent view.
-pub fn auxiliary_frame_from_parent_edge(
-    parent_orientation: BaseViewOrientation,
+/// The frame of a view that looks across a straight edge of its parent. The edge has the same
+/// direction on the two views, thus a view beside a vertical edge is upright, as its parent is.
+pub(crate) fn auxiliary_frame_from_parent_edge(
+    parent: ViewFrame,
     edge_dir_sheet: [f64; 2],
     side: f64,
 ) -> Result<AuxiliaryProjectionFrame, DrawingError> {
@@ -27,9 +27,10 @@ pub fn auxiliary_frame_from_parent_edge(
         )));
     }
     let [dx, dy] = [edge_dir_sheet[0] / edge_len, edge_dir_sheet[1] / edge_len];
-    let parent = ViewFrame::standard(parent_orientation).map_err(DrawingError)?;
     let along = parent.direction([dx, dy]);
     let sign = if side < 0. { -1. } else { 1. };
     let toward_viewer = parent.direction([-sign * dy, sign * dx]);
-    Ok(ViewFrame::new(toward_viewer, along).to_saved())
+    let upright = ViewFrame::new(toward_viewer, along);
+    let right = upright.direction([dx, -dy]);
+    Ok(ViewFrame { right, ..upright }.to_saved())
 }

@@ -6,8 +6,8 @@ use crate::{
     slices::{
         followed_dimensions::followed_dimensions,
         sheet_drawing::{
-            SheetPen, draw_annotations, draw_dimension, draw_sheet_sketches, draw_view, points_of,
-            rectangle,
+            SheetPen, draw_annotations, draw_callouts, draw_dimension, draw_frame,
+            draw_sheet_sketches, draw_view, points_of, rectangle,
         },
         wire::wire_err,
         wire_view_geom::{ViewArc, extract_view_geometry},
@@ -35,6 +35,7 @@ pub(super) fn build_active_sheet_dxf(
     let size = size.map_err(|e| wire_err("exportDXF", e))?;
     let mut writer = DxfWriter::new(acad_version_code(version));
     rectangle(&mut writer, SheetInk::Border, [0.0, 0.0], size);
+    draw_frame(&mut writer, doc, index, size);
     let mut bounds = BTreeMap::new();
     for view in &sheet.views {
         let geometry = extract_view_geometry(&sheet.views, view, source_part)?;
@@ -42,6 +43,7 @@ pub(super) fn build_active_sheet_dxf(
         let corners = drawing_view_bounds(points_of(&geometry));
         bounds.extend(corners.map(|corners| (view.name.clone(), corners)));
     }
+    draw_callouts(&mut writer, &sheet.views);
     draw_sheet_sketches(&mut writer, sheet);
     draw_annotations(&mut writer, doc, index, &bounds);
     for now in followed_dimensions(doc, index, source_part) {

@@ -148,7 +148,12 @@ fn projection_errors_orientations_rotations_styles_and_aux() {
     }
 
     let mut aux = base.clone();
-    let frame = auxiliary_frame_from_parent_edge(BASE_VIEW_FRONT, [1., 1.], 1.).unwrap();
+    let frame = auxiliary_frame_from_parent_edge(
+        crate::view_frame::ViewFrame::standard(BASE_VIEW_FRONT).unwrap(),
+        [1., 1.],
+        1.,
+    )
+    .unwrap();
     aux.auxiliary_frame = Some(frame);
     assert!(Proj::project_part(&aux, &part).unwrap().visible_count > 0);
 
@@ -214,7 +219,12 @@ fn shaded_facets_follow_the_view_frame() {
         assert!(!sampled.is_empty() && sampled.iter().all(|t| (0.4..=1.).contains(&t.shade)));
     }
     let mut aux_v = view.clone();
-    let fr = auxiliary_frame_from_parent_edge(BASE_VIEW_FRONT, [1., 0.5], -1.).unwrap();
+    let fr = auxiliary_frame_from_parent_edge(
+        crate::view_frame::ViewFrame::standard(BASE_VIEW_FRONT).unwrap(),
+        [1., 0.5],
+        -1.,
+    )
+    .unwrap();
     aux_v.auxiliary_frame = Some(fr);
     assert!(
         !Proj::sample_shaded_from_meshes(&aux_v, &tris)

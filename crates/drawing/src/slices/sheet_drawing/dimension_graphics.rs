@@ -15,6 +15,8 @@ use oblikovati_foundation::{SheetInk, SheetText};
 /// ISO 129-1: free space between the edge and its extension line, and the length after the arrow.
 const EXTENSION_GAP_MM: f64 = 1.0;
 const EXTENSION_OVERSHOOT_MM: f64 = 2.0;
+/// The arrowhead of a mark that has no dimension style.
+const ARROW_SIZE_MM: f64 = 3.5;
 
 type Point = [f64; 2];
 
@@ -177,6 +179,14 @@ impl DimensionInk<'_> {
                 &triangle(tip, [back, side], size, style == A::Open),
             ),
         }
+    }
+}
+
+/// A closed arrowhead of the standard size at `tip`, on a line that comes from `from`.
+pub(super) fn closed_arrow(pen: &mut dyn SheetPen, ink: SheetInk, tip: Point, from: Point) {
+    if let Some(back) = unit(tip, from) {
+        let side = [-back[1], back[0]];
+        pen.polyline(ink, &triangle(tip, [back, side], ARROW_SIZE_MM, false));
     }
 }
 

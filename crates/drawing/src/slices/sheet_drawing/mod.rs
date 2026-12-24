@@ -3,6 +3,9 @@
 //! they cannot show different sheets (#4399).
 
 mod annotations;
+mod callouts;
+#[cfg(test)]
+mod callouts_tests;
 mod dimension_graphics;
 mod frame;
 mod general_table;
@@ -11,7 +14,9 @@ mod scene;
 mod tests;
 
 pub(super) use annotations::draw_annotations;
+pub(super) use callouts::draw_callouts;
 pub(super) use dimension_graphics::draw_dimension;
+pub(super) use frame::draw_frame;
 pub(super) use scene::{points_of, sheet_scene};
 
 use super::wire_view_geom::{ViewArc, ViewGeometry, append_curve};

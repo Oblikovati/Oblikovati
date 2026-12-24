@@ -16,7 +16,7 @@ const TEXT_INSET_MM: f64 = 3.0;
 /// The lower left and the upper right corner.
 type Corners = [[f64; 2]; 2];
 
-pub(super) fn draw_frame(
+pub(in crate::slices) fn draw_frame(
     pen: &mut dyn SheetPen,
     doc: &DrawingDocument,
     index: usize,

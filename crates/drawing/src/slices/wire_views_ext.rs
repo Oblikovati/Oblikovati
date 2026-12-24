@@ -16,6 +16,7 @@ use crate::{
         decode_json, encode_json, find_view, handle_list_views, next_view_name, project_counts,
         to_view_info, wire_err,
     },
+    view_frame::ViewFrame,
 };
 use oblikovati_api::{
     types::{BASE_VIEW_FRONT, DRAWING_VIEW_DRAFT, HIDDEN_LINE_VIEW_STYLE},
@@ -155,7 +156,8 @@ pub(super) fn auxiliary_view(
     side: f64,
     center_mm: [f64; 2],
 ) -> Result<DrawingBaseViewDefinition, DomainError> {
-    let frame = auxiliary_frame_from_parent_edge(parent.orientation, edge, side)
+    let across = ViewFrame::of_view(parent).map_err(|e| wire_err("addAuxiliary", e))?;
+    let frame = auxiliary_frame_from_parent_edge(across, edge, side)
         .map_err(|e| wire_err("addAuxiliary", e))?;
     DrawingBaseViewDefinition::new_auxiliary(
         name,

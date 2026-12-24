@@ -76,25 +76,15 @@ fn section_view(line_x_mm: f64) -> View {
     }));
     let style = HIDDEN_LINE_REMOVED_VIEW_STYLE;
     let at = [300., 100.];
-    View::new_section(
-        "Section",
-        "Front",
-        BASE_VIEW_FRONT,
-        1.,
-        style,
-        at,
-        section,
-        None,
-    )
-    .unwrap()
+    View::new_section("Section", &front(), 1., style, at, section).unwrap()
 }
 
 #[test]
 fn a_section_cuts_where_its_line_is() {
     // The cube is at 20..30 mm from the centre of the parent view: only it is cut.
     let shown = show(&[front(), section_view(25.)], "Section");
-    // The view shows the upward direction of the parent to the right, and the depth upward.
-    assert_bounds(&shown, [[305., 115.], [315., 125.]]);
+    // The view is upright as its parent is, and it looks to the right: the depth goes to the left.
+    assert_bounds(&shown, [[275., 105.], [285., 115.]]);
     assert!(!hatching(&shown).is_empty());
     assert!(shown.defects.is_empty());
 }
@@ -106,7 +96,7 @@ fn the_hatching_stays_in_the_material() {
     let lining = hatching(&shown);
     assert!(lining.len() > 5, "{lining:?}");
     let inside = |p: [f64; 2]| {
-        (285. - TOL..=305. + TOL).contains(&p[0]) && (75. - TOL..=105. + TOL).contains(&p[1])
+        (295. - TOL..=325. + TOL).contains(&p[0]) && (85. - TOL..=105. + TOL).contains(&p[1])
     };
     assert!(lining.iter().flatten().all(|p| inside(*p)), "{lining:?}");
 }
