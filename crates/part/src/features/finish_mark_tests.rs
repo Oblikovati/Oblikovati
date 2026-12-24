@@ -12,6 +12,7 @@ use crate::{
     kernel::{NamedFaceMesh, PrismMeshOptions, finish_appearance_rgba},
 };
 use oblikovati_command_core::PanelValue;
+use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
@@ -219,6 +220,35 @@ fn a_fillet_keeps_the_color_of_the_other_faces() {
     let edge = edge.trim_start_matches("edge:");
     part.add("fillet", json!({ "edgeRefs": [edge], "radius": "1 mm" }));
     assert_eq!(shown(&mut part)[0], 1);
+}
+
+/// A feature that changes the shape keeps the lines, but not where it removed the face.
+#[test]
+fn a_later_cut_keeps_the_thread_and_the_mark_beside_it() {
+    let mut part = rod();
+    let side = part.round_face();
+    let line = add_lines(&mut part, 200, 3.0, &[[[-0.2, 0.0], [0.2, 0.0]]]);
+    part.add("mark", json!({ "sketchIndex": part.position(line) }));
+    part.add(
+        "thread",
+        json!({ "faceRef": side, "designation": "M10x1.5", "length": "30 mm", "offset": "0 mm" }),
+    );
+    let before = shown(&mut part);
+    let mut outline = Sketch2D::default();
+    let center = SketchEntityId(301);
+    outline.add_point(center, [0.0, 0.0]).unwrap();
+    outline
+        .add_circle(SketchEntityId(302), center, 1.0)
+        .unwrap();
+    let outline = part.doc.add_sketch("Cut", SketchPlane::xy(), outline);
+    let cut = json!({
+        "sketchIndex": part.position(outline.unwrap().0), "distance": "10 mm", "operation": "cut",
+    });
+    part.add("extrude", cut);
+    let after = shown(&mut part);
+    assert_eq!(after[2], before[2], "the mark is on the other end");
+    let kept = after[1] as f64 / before[1] as f64;
+    assert!((0.55..0.75).contains(&kept), "{before:?} {after:?}");
 }
 
 /// The number of colored faces, of thread triangles, and of mark triangles of the only body.
