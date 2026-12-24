@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Place Constraint and Edit Constraint (#4433). The host owns the inputs, because a click in the
-//! view or in the browser changes them too.
+//! Place Constraint, Place Joint, and the Edit windows of both (#4433). The host owns the inputs,
+//! because a click in the view or in the browser changes them too.
 
 mod conflict;
 mod controls;
+mod joint;
 mod limits;
 mod types;
 
 pub use types::{
     GuiConflictAnswer, GuiConstraintDraft, GuiConstraintKind, GuiConstraintTab, GuiConstraintValue,
-    GuiRelationshipAction, GuiRelationshipConflict, GuiRelationshipSide, GuiRelationshipWindow,
+    GuiJointInputs, GuiJointKind, GuiJointRange, GuiRelationshipAction, GuiRelationshipConflict,
+    GuiRelationshipSide, GuiRelationshipWindow,
 };
 
+use crate::accessible_controls::AccessibleControls;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
@@ -19,6 +22,8 @@ use imgui::Ui;
 
 const PLACE: &str = "Place Constraint";
 const EDIT: &str = "Edit Constraint";
+const PLACE_JOINT: &str = "Place Joint";
+const EDIT_JOINT: &str = "Edit Joint";
 const POSITION: [f32; 2] = [420., 190.];
 const COMPACT: [f32; 2] = [440., 330.];
 const EXPANDED: [f32; 2] = [440., 540.];
@@ -62,10 +67,12 @@ impl RelationshipWindowUi {
         let Some(shown) = &window.draft else {
             return;
         };
-        let title = if window.editing.is_some() {
-            EDIT
-        } else {
-            PLACE
+        let is_joint = matches!(shown.kind, GuiConstraintKind::Joint(_));
+        let title = match (window.editing.is_some(), is_joint) {
+            (false, false) => PLACE,
+            (true, false) => EDIT,
+            (false, true) => PLACE_JOINT,
+            (true, true) => EDIT_JOINT,
         };
         let size = if shown.expanded { EXPANDED } else { COMPACT };
         Self::fit_dockable(ui, PLACE, POSITION, size);
@@ -74,7 +81,15 @@ impl RelationshipWindowUi {
         let caption = format!("{title}###{PLACE}");
         Self::dockable_window(ui, &caption, &mut open).build(|| {
             crate::accessibility::record_dialog(ui, title);
-            controls::draw(ui, window, &mut draft);
+            match draft.kind {
+                GuiConstraintKind::Joint(kind) => {
+                    joint::draw(ui, kind, window.can_accept, &mut draft);
+                }
+                _ => controls::draw(ui, window, &mut draft),
+            }
+            if !window.refusal.is_empty() {
+                ui.plain_text_wrapped(&window.refusal);
+            }
             footer(ui, window, &mut draft, asked);
             if draft.expanded {
                 limits::draw(ui, &mut draft);
@@ -85,6 +100,9 @@ impl RelationshipWindowUi {
         }
         if !open {
             asked.push(GuiRelationshipAction::Close);
+        }
+        if !window.question.is_empty() {
+            joint::question(ui, &window.question, asked);
         }
     }
 }
@@ -108,6 +126,9 @@ fn footer(
         if command(ui, "Apply", window.can_accept) {
             asked.push(GuiRelationshipAction::Apply);
         }
+    }
+    if matches!(draft.kind, GuiConstraintKind::Joint(_)) {
+        return;
     }
     ui.same_line();
     if command(ui, if draft.expanded { "<<" } else { ">>" }, true) {

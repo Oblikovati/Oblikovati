@@ -48,6 +48,8 @@ pub struct RelationshipRequest {
     pub value: Option<f64>,
     pub limits: Option<ConstraintLimits>,
     pub joint_limits: Option<JointLimits>,
+    /// Where the joint rests: the slide (cm) and the turn (rad).
+    pub joint_position: Option<[f64; 2]>,
 }
 
 /// One change of the relationships of an assembly.
@@ -184,6 +186,7 @@ fn add(
         set_value(doc, key, value)?;
     }
     store_limits(doc, key, request)?;
+    store_position(doc, sources, key, request)?;
     suppress(doc, key, request.suppressed)
 }
 
@@ -220,6 +223,27 @@ fn store_limits(
         }
     };
     result.map(drop)
+}
+
+/// The wire command knows which motions the joint has.
+fn store_position(
+    doc: &mut AssemblyDocument,
+    sources: &AssemblySources,
+    key: RelationshipKey,
+    request: &RelationshipRequest,
+) -> Result<(), DomainError> {
+    let (RelationshipKey::Joint(id), Some([linear, angular])) = (key, request.joint_position)
+    else {
+        return Ok(());
+    };
+    let args = SetJointStateArgs {
+        id,
+        linear_position: Some(Box::new(linear)),
+        angular_position: Some(Box::new(angular)),
+        ..SetJointStateArgs::default()
+    };
+    let json = wire::encode_json(&args)?;
+    wire::apply_command(doc, sources, METHOD_ASSEMBLY_JOINTS_SET_STATE, &json).map(drop)
 }
 
 fn command(

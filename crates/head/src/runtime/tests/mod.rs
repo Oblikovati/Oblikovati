@@ -184,7 +184,7 @@ fn desktop_runtime_routes_keyboard_commands_display_host_wire_and_accesskit() {
         "Modify.Shell",
         "WorkPlane.Offset",
         "Sketch.Line",
-        "Assembly.Joint",
+        "Assembly.Copy",
         "Drawing.BaseView",
     ] {
         rt.start_command(cmd_id).unwrap();

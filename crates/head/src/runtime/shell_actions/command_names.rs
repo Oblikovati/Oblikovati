@@ -77,22 +77,6 @@ const PANEL_NAMES: &[(&str, &str)] = &[
 
 /// A command that opens a panel with one choice made: (command, panel, field, choice).
 const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
-    ("Assembly.JointBall", "Assembly.Joint", "type", "Ball"),
-    (
-        "Assembly.JointCylindrical",
-        "Assembly.Joint",
-        "type",
-        "Cylindrical",
-    ),
-    ("Assembly.JointPlanar", "Assembly.Joint", "type", "Planar"),
-    ("Assembly.JointRigid", "Assembly.Joint", "type", "Rigid"),
-    (
-        "Assembly.JointRotational",
-        "Assembly.Joint",
-        "type",
-        "Rotational",
-    ),
-    ("Assembly.JointSlider", "Assembly.Joint", "type", "Slider"),
     (
         "Assembly.CircularPattern",
         "Assembly.Pattern",

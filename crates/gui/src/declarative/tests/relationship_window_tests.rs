@@ -3,9 +3,9 @@
 
 use super::browser_rows_tests::Probe;
 use crate::{
-    GuiCommandState, GuiConflictAnswer, GuiConstraintDraft, GuiConstraintKind, GuiPointerButton,
-    GuiRelationshipAction, GuiRelationshipConflict, GuiRelationshipId, GuiRelationshipSide,
-    GuiRelationshipWindow, GuiShellAction,
+    GuiCommandState, GuiConflictAnswer, GuiConstraintDraft, GuiConstraintKind, GuiJointKind,
+    GuiPointerButton, GuiRelationshipAction, GuiRelationshipConflict, GuiRelationshipId,
+    GuiRelationshipSide, GuiRelationshipWindow, GuiShellAction,
 };
 
 fn side(label: &str) -> GuiRelationshipSide {
@@ -138,4 +138,39 @@ fn the_warning_waits_for_an_answer() {
     probe.request.commands.relationship_window = Some(open);
     let undo = asked(&mut probe, "Undo this change to suppression status");
     assert_eq!(undo, [answer(GuiConflictAnswer::Cancel)]);
+}
+
+#[test]
+fn the_type_of_a_joint_decides_which_limits_are_active() {
+    let _lease = crate::test_context::acquire();
+    let mut open = window();
+    let draft = open.draft.as_mut().unwrap();
+    draft.kind = GuiConstraintKind::Joint(GuiJointKind::Rotational);
+    let mut probe = probe(open.clone());
+    assert!(!probe.find("Gap").enabled, "there are no origins yet");
+    assert!(probe.find("Place Joint").enabled);
+    let limits = changed(&mut probe, "Limits");
+    assert!(limits.joint.shows_limits);
+    open.draft = Some(limits);
+    probe.request.commands.relationship_window = Some(open);
+    assert!(probe.find("Angular Current (i)").enabled);
+    assert!(!probe.find("Linear Current (i)").enabled);
+    assert!(!probe.find("Angular Start").enabled);
+}
+
+#[test]
+fn a_question_about_an_origin_has_two_answers() {
+    let _lease = crate::test_context::acquire();
+    let mut open = window();
+    open.draft.as_mut().unwrap().kind = GuiConstraintKind::Joint(GuiJointKind::Automatic);
+    open.question = "Do you want to continue?".into();
+    let mut probe = probe(open);
+    assert_eq!(
+        asked(&mut probe, "Yes"),
+        [GuiRelationshipAction::Confirm(true)]
+    );
+    assert_eq!(
+        asked(&mut probe, "No"),
+        [GuiRelationshipAction::Confirm(false)]
+    );
 }

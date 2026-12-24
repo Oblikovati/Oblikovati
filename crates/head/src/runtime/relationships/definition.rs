@@ -2,7 +2,10 @@
 //! The inputs of the constraint window as a request, and a saved constraint as inputs.
 
 use oblikovati_api::wire::*;
-use oblikovati_gui::{GuiConstraintDraft, GuiConstraintKind, GuiRelationshipSide};
+use oblikovati_gui::{
+    GuiConstraintDraft, GuiConstraintKind, GuiJointInputs, GuiJointKind, GuiJointRange,
+    GuiRelationshipSide,
+};
 use oblikovati_workspace::{RelationshipRecord, RelationshipRequest};
 use serde_json::{Value, json};
 
@@ -14,6 +17,9 @@ pub(super) struct DraftValues {
     pub(super) value: f64,
     pub(super) maximum: Option<f64>,
     pub(super) minimum: Option<f64>,
+    /// The slide and the turn of a joint: start, position, end.
+    pub(super) linear: [Option<f64>; 3],
+    pub(super) angular: [Option<f64>; 3],
 }
 
 /// One relationship for each selection of the second button.
@@ -52,8 +58,47 @@ fn request(
         suppressed: draft.suppressed,
         value: (draft.kind == GuiConstraintKind::Tangent).then_some(values.value),
         limits: draft.kind.has_limits().then(|| limits(draft, values)),
-        joint_limits: None,
+        joint_limits: is_joint(draft.kind).then(|| joint_limits(values)),
+        joint_position: joint_position(values),
     })
+}
+
+const fn is_joint(kind: GuiConstraintKind) -> bool {
+    matches!(kind, GuiConstraintKind::Joint(_))
+}
+
+fn joint_limits(values: &DraftValues) -> JointLimits {
+    let ([linear_min, _, linear_max], [angular_min, _, angular_max]) =
+        (values.linear, values.angular);
+    JointLimits {
+        has_linear_min: linear_min.is_some(),
+        linear_min: linear_min.unwrap_or_default(),
+        has_linear_max: linear_max.is_some(),
+        linear_max: linear_max.unwrap_or_default(),
+        has_angular_min: angular_min.is_some(),
+        angular_min: angular_min.unwrap_or_default(),
+        has_angular_max: angular_max.is_some(),
+        angular_max: angular_max.unwrap_or_default(),
+    }
+}
+
+/// None for a joint that rests at zero and for each constraint.
+fn joint_position(values: &DraftValues) -> Option<[f64; 2]> {
+    let position = [values.linear[1], values.angular[1]];
+    let moves = position.iter().any(Option::is_some);
+    moves.then(|| position.map(Option::unwrap_or_default))
+}
+
+const fn joint_method(kind: GuiJointKind) -> &'static str {
+    match kind {
+        // The window resolves Automatic when it has the two origins.
+        GuiJointKind::Automatic | GuiJointKind::Rigid => METHOD_ASSEMBLY_JOINTS_ADD_RIGID,
+        GuiJointKind::Rotational => METHOD_ASSEMBLY_JOINTS_ADD_ROTATIONAL,
+        GuiJointKind::Slider => METHOD_ASSEMBLY_JOINTS_ADD_SLIDER,
+        GuiJointKind::Cylindrical => METHOD_ASSEMBLY_JOINTS_ADD_CYLINDRICAL,
+        GuiJointKind::Planar => METHOD_ASSEMBLY_JOINTS_ADD_PLANAR,
+        GuiJointKind::Ball => METHOD_ASSEMBLY_JOINTS_ADD_BALL,
+    }
 }
 
 fn method(draft: &GuiConstraintDraft, value: f64) -> Result<(&'static str, Value), String> {
@@ -98,6 +143,10 @@ fn method(draft: &GuiConstraintDraft, value: f64) -> Result<(&'static str, Value
         GuiConstraintKind::Transitional => {
             (METHOD_ASSEMBLY_CONSTRAINTS_ADD_TRANSITIONAL, json!({}))
         }
+        GuiConstraintKind::Joint(kind) => (
+            joint_method(kind),
+            json!({"flip": draft.joint.flip, "gap": value}),
+        ),
         GuiConstraintKind::ConstraintSet => {
             return Err(
                 "Constraint Set: expected a user coordinate system on each side. This \
@@ -131,11 +180,49 @@ fn limits(draft: &GuiConstraintDraft, values: &DraftValues) -> ConstraintLimits 
     }
 }
 
-/// A saved constraint without its sides, because their labels come from the assembly.
+/// A saved relationship without its sides, because their labels come from the assembly.
 pub(super) fn saved_draft(record: &RelationshipRecord) -> Result<GuiConstraintDraft, String> {
-    let RelationshipRecord::Constraint { info, .. } = record else {
-        return Err(format!("edit {:?}: expected a constraint", record.key()));
+    match record {
+        RelationshipRecord::Constraint { info, .. } => saved_constraint(info),
+        RelationshipRecord::Joint { info, .. } => saved_joint(info),
+    }
+}
+
+fn saved_joint(info: &JointInfo) -> Result<GuiConstraintDraft, String> {
+    let same = |kind: &GuiJointKind| kind.label().eq_ignore_ascii_case(&info.type_);
+    let kind = GuiJointKind::ALL.into_iter().find(same);
+    let kind = kind.ok_or_else(|| {
+        let (name, found) = (&info.name, &info.type_);
+        format!("edit {name}: expected a joint type of Place Joint, got {found:?}")
+    })?;
+    let limits = info.limits.as_deref().cloned().unwrap_or_default();
+    let end = |is_on: bool, value: f64, unit: &str| is_on.then(|| value_text(value, unit));
+    let joint = GuiJointInputs {
+        shows_limits: false,
+        flip: info.flip,
+        angular: GuiJointRange {
+            start: end(limits.has_angular_min, limits.angular_min, "deg"),
+            current: value_text(info.angular_position, "deg"),
+            end: end(limits.has_angular_max, limits.angular_max, "deg"),
+        },
+        linear: GuiJointRange {
+            start: end(limits.has_linear_min, limits.linear_min, "mm"),
+            current: value_text(info.linear_position, "mm"),
+            end: end(limits.has_linear_max, limits.linear_max, "mm"),
+        },
     };
+    Ok(GuiConstraintDraft {
+        kind: GuiConstraintKind::Joint(kind),
+        value: value_text(info.gap, "mm"),
+        name: info.name.clone(),
+        suppressed: info.suppressed,
+        preview: true,
+        joint,
+        ..GuiConstraintDraft::default()
+    })
+}
+
+fn saved_constraint(info: &AssemblyConstraintInfo) -> Result<GuiConstraintDraft, String> {
     let (kind, solution) = saved_kind(info)?;
     let unit = kind.value().map_or("", |(_, unit, _)| unit);
     let text = |value: f64| value_text(value, unit);

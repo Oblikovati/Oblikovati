@@ -66,6 +66,7 @@ fn model_browser_renders_part_assembly_and_drawing_trees_with_dialogs() {
             shown: true,
             healthy: true,
             other_half: None,
+            guards: None,
         }];
     }
     assert!(!engine.frame(&req).unwrap().draws.batches.is_empty());

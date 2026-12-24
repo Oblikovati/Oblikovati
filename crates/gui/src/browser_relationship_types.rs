@@ -22,6 +22,15 @@ pub struct GuiBrowserRelationship {
     pub healthy: bool,
     /// The component on the other side, below the row of a component; none for the assembly.
     pub other_half: Option<u64>,
+    /// A joint can have a lock and a protection.
+    pub guards: Option<GuiJointGuards>,
+}
+
+/// The lock keeps the position of a joint; the protection refuses relationships against it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct GuiJointGuards {
+    pub locked: bool,
+    pub protected: bool,
 }
 
 /// What a press on the row, or on its menu, asks for.
@@ -32,5 +41,9 @@ pub enum GuiRelationshipChoice {
     Show(bool),
     /// Select this component, which is on the other side.
     OtherHalf(u64),
+    /// Place another relationship of the same type.
+    Repeat,
+    Lock(bool),
+    Protect(bool),
     Delete,
 }

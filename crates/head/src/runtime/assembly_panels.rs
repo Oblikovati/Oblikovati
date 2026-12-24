@@ -18,7 +18,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// # use oblikovati_head::runtime::DesktopRuntime;
     /// # use oblikovati_workspace::MemoryDocumentFiles;
     /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
-    /// rt.open_assembly_panel(AssemblyPanelKind::Joint, ToolLaunchMode::Create);
+    /// rt.open_assembly_panel(AssemblyPanelKind::Copy, ToolLaunchMode::Create);
     /// ```
     pub fn open_assembly_panel(&mut self, kind: AssemblyPanelKind, mode: ToolLaunchMode) {
         self.dismiss_all_domain_panels(true);

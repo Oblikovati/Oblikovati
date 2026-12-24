@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The controls of Place Joint and Edit Joint: the type, the origins, the gap, and the limits.
+
+use super::{
+    GuiConstraintDraft, GuiConstraintKind, GuiJointKind, GuiJointRange, GuiRelationshipAction,
+    controls::{selected_names, toggle},
+};
+use crate::accessibility::{record_input, record_last_value};
+use crate::accessible_controls::AccessibleControls;
+use crate::{GuiAccessibleRole, widget_abi};
+use imgui::{Condition, Ui, WindowFlags};
+
+const FIELD_COLUMN: f32 = 130.;
+const QUESTION: &str = "Joint Confirmation";
+
+pub(super) fn draw(ui: &Ui, kind: GuiJointKind, can_accept: bool, draft: &mut GuiConstraintDraft) {
+    let shows_limits = draft.joint.shows_limits;
+    if toggle(ui, "Joint##tab", !shows_limits, true) {
+        draft.joint.shows_limits = false;
+    }
+    ui.same_line();
+    if toggle(ui, "Limits##tab", shows_limits, true) {
+        draft.joint.shows_limits = true;
+    }
+    ui.separator();
+    type_list(ui, kind, draft);
+    if shows_limits {
+        let (angular, linear) = kind.motions();
+        range(ui, "Angular", "0.00 deg", angular, &mut draft.joint.angular);
+        range(ui, "Linear", "0.000 mm", linear, &mut draft.joint.linear);
+        return;
+    }
+    origins(ui, draft);
+    let has_gap = can_accept && kind != GuiJointKind::Ball;
+    field(ui, "Gap", has_gap, &mut draft.value);
+    field(ui, "Name", true, &mut draft.name);
+    ui.check_row("Suppress", &mut draft.suppressed);
+    ui.same_line();
+    ui.check_row("Preview", &mut draft.preview);
+}
+
+fn type_list(ui: &Ui, kind: GuiJointKind, draft: &mut GuiConstraintDraft) {
+    let list = ui.begin_combo("##joint-type", kind.label());
+    let name = format!("Type: {}", kind.label());
+    let role = GuiAccessibleRole::ListItem;
+    record_last_value(ui, role, &name, kind.label(), true);
+    let Some(_list) = list else {
+        return;
+    };
+    for choice in GuiJointKind::ALL {
+        let row = ui.choice_row_config(choice.label());
+        if row.selected(choice == kind).build() {
+            draft.kind = GuiConstraintKind::Joint(choice);
+        }
+    }
+}
+
+fn origins(ui: &Ui, draft: &mut GuiConstraintDraft) {
+    ui.plain_text("Connect");
+    for (index, label) in ["Origin 1", "Origin 2"].into_iter().enumerate() {
+        ui.same_line();
+        if toggle(ui, label, draft.active == index, true) {
+            draft.active = index;
+        }
+    }
+    ui.same_line();
+    let can_flip = draft.sides[..2].iter().all(|side| !side.is_empty());
+    if toggle(ui, "Flip Connect", draft.joint.flip, can_flip) {
+        draft.joint.flip = !draft.joint.flip;
+    }
+    selected_names(ui, draft);
+}
+
+fn field(ui: &Ui, caption: &str, enabled: bool, value: &mut String) {
+    ui.plain_text(caption);
+    ui.same_line_with_pos(FIELD_COLUMN);
+    ui.set_next_item_width(-1.);
+    let _disabled = ui.begin_disabled(!enabled);
+    ui.input_text(format!("##joint-{caption}"), value).build();
+    record_input(ui, caption, value, enabled);
+}
+
+fn range(ui: &Ui, motion: &str, zero: &str, enabled: bool, range: &mut GuiJointRange) {
+    let _id = ui.push_id(motion);
+    ui.plain_text(motion);
+    let _disabled = ui.begin_disabled(!enabled);
+    end(ui, (motion, "Start"), zero, &mut range.start);
+    if range.current.is_empty() {
+        zero.clone_into(&mut range.current);
+    }
+    ui.plain_text("Current");
+    ui.same_line_with_pos(FIELD_COLUMN);
+    ui.set_next_item_width(-1.);
+    ui.input_text("##current", &mut range.current).build();
+    record_input(
+        ui,
+        &format!("{motion} Current (i)"),
+        &range.current,
+        enabled,
+    );
+    if ui.is_item_hovered() {
+        ui.tooltip_text("The position of the joint between Start and End");
+    }
+    end(ui, (motion, "End"), zero, &mut range.end);
+}
+
+/// A check box with the value of one end of the motion.
+fn end(ui: &Ui, (motion, caption): (&str, &str), zero: &str, value: &mut Option<String>) {
+    let mut is_on = value.is_some();
+    if ui.check_row(caption, &mut is_on) {
+        *value = is_on.then(|| zero.to_owned());
+    }
+    ui.same_line_with_pos(FIELD_COLUMN);
+    ui.set_next_item_width(-1.);
+    let is_active = value.is_some();
+    let _disabled = ui.begin_disabled(!is_active);
+    let mut text = value.clone().unwrap_or_default();
+    let changed = ui
+        .input_text(format!("##{caption}-value"), &mut text)
+        .build();
+    record_input(ui, &format!("{motion} {caption}"), &text, is_active);
+    if changed && is_active {
+        *value = Some(text);
+    }
+}
+
+/// The question about a selection that can give an unwanted result.
+pub(super) fn question(ui: &Ui, text: &str, asked: &mut Vec<GuiRelationshipAction>) {
+    let mut open = true;
+    let window = ui.window(QUESTION).opened(&mut open);
+    let window = window.position([460., 280.], Condition::Appearing);
+    let window = window.size([460., 0.], Condition::Always);
+    window.flags(WindowFlags::NO_DOCKING).build(|| {
+        crate::accessibility::record_dialog(ui, QUESTION);
+        ui.plain_text_wrapped(text);
+        for (label, answer) in [("Yes", true), ("No", false)] {
+            if widget_abi::button(ui, label, [100., 0.]) {
+                asked.push(GuiRelationshipAction::Confirm(answer));
+            }
+            ui.same_line();
+        }
+    });
+    if !open {
+        asked.push(GuiRelationshipAction::Confirm(false));
+    }
+}

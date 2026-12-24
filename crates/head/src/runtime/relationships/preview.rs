@@ -9,7 +9,7 @@ use super::{
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::types::Matrix;
 use oblikovati_foundation::DocumentId;
-use oblikovati_gui::{GuiConstraintDraft, GuiConstraintKind};
+use oblikovati_gui::{GuiConstraintDraft, GuiConstraintKind, GuiJointKind};
 use oblikovati_workspace::{DocumentFiles, RelationshipChange};
 
 const PREVIEW_COLOR: [f32; 4] = [0.95, 0.65, 0.15, 1.0];
@@ -28,6 +28,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(draft) = window.draft.clone() else {
             return;
         };
+        let draft = self.resolved_joint(draft);
+        window.draft = Some(draft.clone());
         self.status_message = prompt(&draft).into();
         window.lines = self.side_lines(&draft);
         window.changes.clear();
@@ -89,6 +91,65 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             value: read(&draft.value)?,
             maximum: draft.maximum.as_ref().map(read).transpose()?,
             minimum: draft.minimum.as_ref().map(read).transpose()?,
+            linear: self.motion_values(assembly, draft, false)?,
+            angular: self.motion_values(assembly, draft, true)?,
+        })
+    }
+
+    /// The start, the position, and the end of a motion that the joint has.
+    fn motion_values(
+        &self,
+        assembly: DocumentId,
+        draft: &GuiConstraintDraft,
+        is_turn: bool,
+    ) -> Result<[Option<f64>; 3], String> {
+        let GuiConstraintKind::Joint(kind) = draft.kind else {
+            return Ok([None; 3]);
+        };
+        let (turns, slides) = kind.motions();
+        let (range, unit, has_motion) = match is_turn {
+            true => (&draft.joint.angular, "deg", turns),
+            false => (&draft.joint.linear, "mm", slides),
+        };
+        let current = Some(&range.current).filter(|text| !text.is_empty());
+        let texts = [range.start.as_ref(), current, range.end.as_ref()];
+        let mut values = [None; 3];
+        for (value, text) in values.iter_mut().zip(texts) {
+            if let Some(text) = text.filter(|_| has_motion) {
+                let read = self.workspace.assembly_quantity(assembly, text, unit);
+                *value = Some(read.map_err(|cause| cause.to_string())?);
+            }
+        }
+        Ok(values)
+    }
+
+    /// Two closed edges have a common axis, thus Automatic gives a turn there; all other origins
+    /// give a rigid joint.
+    fn resolved_joint(&mut self, mut draft: GuiConstraintDraft) -> GuiConstraintDraft {
+        let is_open = draft.kind == GuiConstraintKind::Joint(GuiJointKind::Automatic);
+        let [Some(a), Some(b)] = [draft.sides[0].first(), draft.sides[1].first()] else {
+            return draft;
+        };
+        if is_open {
+            let round = self.is_closed_edge(&a.item) && self.is_closed_edge(&b.item);
+            let kind = if round {
+                GuiJointKind::Rotational
+            } else {
+                GuiJointKind::Rigid
+            };
+            draft.kind = GuiConstraintKind::Joint(kind);
+        }
+        draft
+    }
+
+    fn is_closed_edge(&mut self, item: &str) -> bool {
+        if !item.contains("/edge:") {
+            return false;
+        }
+        let outline = self.outline_of(item).ok();
+        outline.is_some_and(|lines| match (lines.first(), lines.last()) {
+            (Some(first), Some(last)) => lines.len() > 1 && first[0] == last[1],
+            _ => false,
         })
     }
 
@@ -114,6 +175,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
 const fn prompt(draft: &GuiConstraintDraft) -> &'static str {
     match (draft.active, draft.kind) {
+        (0, GuiConstraintKind::Joint(_)) => "Select an origin on the first component",
+        (_, GuiConstraintKind::Joint(_)) => "Select an origin on the next component",
         (0, _) => "Select the first geometry to constrain",
         (1, _) => "Select the second geometry to constrain",
         (_, GuiConstraintKind::Symmetry) => "Select the symmetry plane",

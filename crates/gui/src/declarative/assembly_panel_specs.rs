@@ -23,7 +23,6 @@ pub(super) fn build_assembly_panel_spec(
 
 fn sections_for_kind(kind: AssemblyPanelKind) -> Vec<PanelSection> {
     match kind {
-        AssemblyPanelKind::Joint => joint_sections(),
         AssemblyPanelKind::Pattern => pattern_sections(),
         AssemblyPanelKind::Mirror => mirror_sections(),
         AssemblyPanelKind::Copy => copy_sections(),
@@ -97,35 +96,6 @@ fn text_input(id: &str, label: &str, value: &str, required: bool) -> PanelContro
         value: value.into(),
         required,
     }
-}
-
-const JOINT_TYPE_OPTIONS: &[&str] = &[
-    "Automatic",
-    "Rigid",
-    "Rotational",
-    "Slider",
-    "Cylindrical",
-    "Planar",
-    "Ball",
-];
-
-fn joint_sections() -> Vec<PanelSection> {
-    vec![section(
-        "joint",
-        "Connection",
-        vec![
-            choice("type", "Type", JOINT_TYPE_OPTIONS, "Automatic"),
-            selector("origin_one", "First Origin", SelectorKind::Face, 1, Some(1)),
-            selector(
-                "origin_two",
-                "Second Origin",
-                SelectorKind::Face,
-                1,
-                Some(1),
-            ),
-            quantity("gap", "Gap", Dimension::Length, "0 mm"),
-        ],
-    )]
 }
 
 fn pattern_sections() -> Vec<PanelSection> {

@@ -40,9 +40,6 @@ pub(super) fn draw(ui: &Ui, window: &GuiRelationshipWindow, draft: &mut GuiConst
     ui.check_row("Suppress", &mut draft.suppressed);
     ui.same_line();
     ui.check_row("Preview", &mut draft.preview);
-    if !window.refusal.is_empty() {
-        ui.plain_text_wrapped(&window.refusal);
-    }
 }
 
 fn first_kind(tab: GuiConstraintTab) -> GuiConstraintKind {
@@ -61,7 +58,7 @@ fn row<T>(ui: &Ui, items: impl Iterator<Item = T>, mut draw: impl FnMut(T)) {
 }
 
 /// A button that stays lit while its choice is active.
-fn toggle(ui: &Ui, label: &str, active: bool, enabled: bool) -> bool {
+pub(super) fn toggle(ui: &Ui, label: &str, active: bool, enabled: bool) -> bool {
     let _disabled = ui.begin_disabled(!enabled);
     let lit = ui.style_color(imgui::StyleColor::ButtonActive);
     let color = active.then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
@@ -112,6 +109,10 @@ fn selections(ui: &Ui, draft: &mut GuiConstraintDraft) {
             selection_menu(ui, draft);
         }
     }
+    selected_names(ui, draft);
+}
+
+pub(super) fn selected_names(ui: &Ui, draft: &GuiConstraintDraft) {
     for (index, side) in draft.sides.iter().enumerate() {
         let names: Vec<&str> = side.iter().map(|side| side.label.as_str()).collect();
         match names.as_slice() {

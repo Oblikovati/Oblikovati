@@ -34,6 +34,68 @@ pub enum GuiConstraintKind {
     RotationTranslation,
     Transitional,
     ConstraintSet,
+    /// Place Joint and Edit Joint have the same inputs with other controls.
+    Joint(GuiJointKind),
+}
+
+/// The motion that a joint permits.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GuiJointKind {
+    /// The selected geometry decides.
+    #[default]
+    Automatic,
+    Rigid,
+    Rotational,
+    Slider,
+    Cylindrical,
+    Planar,
+    Ball,
+}
+
+impl GuiJointKind {
+    /// Each kind in the order of the Type list.
+    pub const ALL: [Self; 7] = [
+        Self::Automatic,
+        Self::Rigid,
+        Self::Rotational,
+        Self::Slider,
+        Self::Cylindrical,
+        Self::Planar,
+        Self::Ball,
+    ];
+
+    /// The text of the Type list.
+    ///
+    /// # Example
+    /// ```
+    /// assert_eq!(oblikovati_gui::GuiJointKind::Ball.label(), "Ball");
+    /// ```
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Automatic => "Automatic",
+            Self::Rigid => "Rigid",
+            Self::Rotational => "Rotational",
+            Self::Slider => "Slider",
+            Self::Cylindrical => "Cylindrical",
+            Self::Planar => "Planar",
+            Self::Ball => "Ball",
+        }
+    }
+
+    /// Only a turn or a slide with one value can have limits: (angular, linear).
+    ///
+    /// # Example
+    /// ```
+    /// assert_eq!(oblikovati_gui::GuiJointKind::Slider.motions(), (false, true));
+    /// ```
+    pub const fn motions(self) -> (bool, bool) {
+        match self {
+            Self::Rotational => (true, false),
+            Self::Slider => (false, true),
+            Self::Cylindrical => (true, true),
+            _ => (false, false),
+        }
+    }
 }
 
 /// The value of a constraint: its caption, its unit, and the text of a new constraint.
@@ -93,7 +155,7 @@ impl GuiConstraintKind {
             Self::Tangent => &TANGENT,
             Self::Insert => &INSERT,
             Self::Rotation | Self::RotationTranslation => &MOTION,
-            Self::Symmetry | Self::Transitional | Self::ConstraintSet => &[],
+            _ => &[],
         }
     }
 
@@ -108,6 +170,7 @@ impl GuiConstraintKind {
     pub fn value(self) -> Option<GuiConstraintValue> {
         Some(match self {
             Self::Mate | Self::Tangent | Self::Insert => OFFSET,
+            Self::Joint(_) => ("Gap", "mm", "0.000 mm"),
             Self::Angle => ("Angle", "deg", "0.000 deg"),
             Self::Rotation => ("Ratio", "ul", "1.000 ul"),
             Self::RotationTranslation => ("Distance", "mm", "1.000 mm"),
@@ -164,6 +227,24 @@ pub struct GuiRelationshipSide {
     pub item: String,
 }
 
+/// The position of a joint along one motion, and the ends of the motion.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiJointRange {
+    pub start: Option<String>,
+    pub current: String,
+    pub end: Option<String>,
+}
+
+/// The inputs that only a joint has.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiJointInputs {
+    pub shows_limits: bool,
+    /// The first component comes from the other side.
+    pub flip: bool,
+    pub angular: GuiJointRange,
+    pub linear: GuiJointRange,
+}
+
 /// The inputs of the window. The host changes them with a selection in the view.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GuiConstraintDraft {
@@ -183,6 +264,7 @@ pub struct GuiConstraintDraft {
     pub resting: bool,
     pub maximum: Option<String>,
     pub minimum: Option<String>,
+    pub joint: GuiJointInputs,
 }
 
 /// The answers to the warning about relationships that cannot hold together.
@@ -214,6 +296,8 @@ pub struct GuiRelationshipWindow {
     /// Why the inputs do not make a relationship.
     pub refusal: String,
     pub conflict: Option<GuiRelationshipConflict>,
+    /// A question about the last selection of a joint; empty when there is none.
+    pub question: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -223,4 +307,6 @@ pub enum GuiRelationshipAction {
     Apply,
     Close,
     Answer(GuiConflictAnswer),
+    /// The answer to the question about the last selection.
+    Confirm(bool),
 }

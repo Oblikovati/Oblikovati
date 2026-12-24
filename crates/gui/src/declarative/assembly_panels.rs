@@ -10,7 +10,6 @@ use std::collections::BTreeMap;
 /// and commit/cancel lifecycle (#4302).
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AssemblyPanelKind {
-    Joint,
     Pattern,
     Mirror,
     Copy,
@@ -23,12 +22,6 @@ pub enum AssemblyPanelKind {
 }
 
 const ASSEMBLY_PANEL_META: &[(AssemblyPanelKind, &str, &str, &str)] = &[
-    (
-        AssemblyPanelKind::Joint,
-        "Assembly.Joint",
-        "Place Joint",
-        "Select first and second joint origins",
-    ),
     (
         AssemblyPanelKind::Pattern,
         "Assembly.Pattern",
@@ -90,7 +83,6 @@ const _: () = assert!(ASSEMBLY_PANEL_META.len() == AssemblyPanelKind::ALL.len())
 impl AssemblyPanelKind {
     /// Complete ordered list of every declarative Assembly property panel kind.
     pub const ALL: &'static [Self] = &[
-        Self::Joint,
         Self::Pattern,
         Self::Mirror,
         Self::Copy,
@@ -107,7 +99,7 @@ impl AssemblyPanelKind {
     /// # Example
     /// ```
     /// use oblikovati_gui::AssemblyPanelKind;
-    /// assert_eq!(AssemblyPanelKind::Joint.command_id(), "Assembly.Joint");
+    /// assert_eq!(AssemblyPanelKind::Copy.command_id(), "Assembly.Copy");
     /// ```
     pub const fn command_id(self) -> &'static str {
         ASSEMBLY_PANEL_META[self as usize].1
@@ -132,7 +124,7 @@ impl AssemblyPanelKind {
     /// # Example
     /// ```
     /// use oblikovati_gui::AssemblyPanelKind;
-    /// assert_eq!(AssemblyPanelKind::Joint.title(), "Place Joint");
+    /// assert_eq!(AssemblyPanelKind::Copy.title(), "Copy Components");
     /// ```
     pub const fn title(self) -> &'static str {
         ASSEMBLY_PANEL_META[self as usize].2
@@ -185,8 +177,8 @@ impl AssemblyViewportInteraction {
     /// ```
     /// use oblikovati_gui::{AssemblyPanelKind, AssemblyViewportInteraction};
     /// let mut vp = AssemblyViewportInteraction::default();
-    /// vp.activate(AssemblyPanelKind::Joint);
-    /// assert_eq!(vp.active_panel(), Some(AssemblyPanelKind::Joint));
+    /// vp.activate(AssemblyPanelKind::Copy);
+    /// assert_eq!(vp.active_panel(), Some(AssemblyPanelKind::Copy));
     /// ```
     pub fn activate(&mut self, kind: AssemblyPanelKind) {
         self.active_panel = Some(kind);

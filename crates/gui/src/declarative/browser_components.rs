@@ -81,7 +81,8 @@ impl ComponentRows<'_> {
         for item in oblikovati_command_core::OriginItem::ALL {
             let name = item.label();
             let _disabled = self.ui.begin_disabled(!owned);
-            let pressed = self.ui.selectable(name);
+            drop(self.ui.tree_node_config(name).leaf(true).push());
+            let pressed = owned && self.ui.is_item_clicked();
             let label = format!("{name} ({})", row.name);
             crate::accessibility::record_tree_item(self.ui, &label, owned);
             if pressed {

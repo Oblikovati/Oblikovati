@@ -14,7 +14,7 @@ use oblikovati_workspace::MemoryDocumentFiles;
 fn desktop_runtime_launches_assembly_panels_routes_picks_and_commits_or_cancels() {
     let _guard = lock_gui_runtime();
     let (mut rt, part_doc_id, asm_doc_id) = setup_assembly_panel_runtime();
-    verify_joint_apply_and_ok(&mut rt);
+    verify_rotate_apply_and_ok(&mut rt);
     verify_all_assembly_panel_specs_and_cancel(&mut rt);
     verify_all_assembly_panel_wire_commits(&mut rt, part_doc_id, asm_doc_id);
     rt.open_assembly_panel(
@@ -78,34 +78,21 @@ fn setup_assembly_panel_runtime() -> (
     (rt, part_id, asm_id)
 }
 
-fn verify_joint_apply_and_ok(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
-    rt.start_command("Assembly.Joint").unwrap();
-    assert_eq!(rt.active_assembly_panel(), Some(AssemblyPanelKind::Joint));
-    assert_eq!(
-        rt.active_assembly_prompt(),
-        Some("Select first and second joint origins")
-    );
+fn verify_rotate_apply_and_ok(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
+    let kind = AssemblyPanelKind::FreeRotate;
+    rt.start_command(kind.command_id()).unwrap();
+    assert_eq!(rt.active_assembly_panel(), Some(kind));
+    assert_eq!(rt.active_assembly_prompt(), Some(kind.viewport_prompt()));
     assert!(rt.shell().property_panel().is_open());
-    pick_two_faces(rt, ["origin_one", "origin_two"]);
-    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
-        PropertyPanelEvent::Apply,
-    ));
-    assert_eq!(rt.active_assembly_panel(), Some(AssemblyPanelKind::Joint));
-    assert!(rt.shell().property_panel().is_open());
-    pick_two_faces(rt, ["origin_one", "origin_two"]);
-    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
-    assert_eq!(rt.active_assembly_panel(), None);
-    assert!(!rt.shell().property_panel().is_open());
-}
-
-/// Pick the same real face of the seed part on the components 1 and 2.
-fn pick_two_faces(rt: &mut DesktopRuntime<MemoryDocumentFiles>, fields: [&str; 2]) {
-    let part = oblikovati_foundation::DocumentId::new(1).unwrap();
-    let part = rt.workspace_mut().evaluate_part(part).unwrap();
-    let keys = part.face_reference_keys(part.health()[0].feature).unwrap();
-    let key: String = keys[0].iter().map(|byte| format!("{byte:02x}")).collect();
-    give(rt, fields[0], &format!("occurrence/1/face:{key}"));
-    give(rt, fields[1], &format!("occurrence/2/face:{key}"));
+    for (event, stays) in [
+        (PropertyPanelEvent::Apply, true),
+        (PropertyPanelEvent::Ok, false),
+    ] {
+        give(rt, "occurrence", "occurrence/2");
+        rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(event));
+        assert_eq!(rt.active_assembly_panel(), stays.then_some(kind));
+        assert_eq!(rt.shell().property_panel().is_open(), stays);
+    }
 }
 
 /// Put an item into a selection field as a click does.
@@ -150,30 +137,9 @@ fn verify_all_assembly_panel_wire_commits(
     part_doc_id: u64,
     asm_doc_id: oblikovati_foundation::DocumentId,
 ) {
-    commit_joint_panels(rt);
     commit_pattern_panels(rt);
     commit_body_pick_panels(rt, asm_doc_id);
     commit_replace_panel(rt, part_doc_id, asm_doc_id);
-}
-
-fn commit_joint_panels(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
-    for jtype in [
-        "Rigid",
-        "Rotational",
-        "Slider",
-        "Cylindrical",
-        "Planar",
-        "Ball",
-    ] {
-        open_default_asm_panel(rt, AssemblyPanelKind::Joint);
-        pick_two_faces(rt, ["origin_one", "origin_two"]);
-        edit_panel_field(rt, "type", PanelValue::Choice(jtype.into()));
-        assert!(
-            rt.commit_assembly_panel_via_wire(AssemblyPanelKind::Joint)
-                .is_ok()
-        );
-        let _ = rt.cancel_assembly_panel();
-    }
 }
 
 fn commit_pattern_panels(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
@@ -269,15 +235,15 @@ fn set_panel_field(
 fn sliceless_assembly_field_change_clears_prior_commit_error_diagnostics() {
     let _guard = lock_gui_runtime();
     let (mut rt, _, _) = setup_assembly_panel_runtime();
-    rt.start_command("Assembly.Joint").unwrap();
-    pick_two_faces(&mut rt, ["origin_one", "origin_two"]);
+    rt.start_command("Assembly.FreeRotate").unwrap();
+    give(&mut rt, "occurrence", "occurrence/2");
     let offset = |text: &str| PanelValue::Expression(text.into());
-    set_panel_field(&mut rt, "gap", offset("no_such_parameter"));
+    set_panel_field(&mut rt, "angle", offset("no_such_parameter"));
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
     let before = rt.shell().property_panel().active_spec().unwrap();
     assert_eq!(before.diagnostics.len(), 1);
     assert!(rt.shell_mut().property_panel_mut().trigger_ok().is_none());
-    set_panel_field(&mut rt, "gap", offset("1 mm"));
+    set_panel_field(&mut rt, "angle", offset("1 deg"));
     let after = rt.shell().property_panel().active_spec().unwrap();
     assert!(after.diagnostics.is_empty() && after.is_valid());
     let ok = rt.shell_mut().property_panel_mut().trigger_ok();
@@ -305,10 +271,10 @@ fn unknown_sliceless_assembly_field_reports_expected_field_ids() {
 fn sliceless_assembly_field_variant_mismatch_reports_type_error() {
     let _guard = lock_gui_runtime();
     let (mut rt, _, _) = setup_assembly_panel_runtime();
-    rt.start_command("Assembly.Joint").unwrap();
-    set_panel_field(&mut rt, "gap", PanelValue::Toggle(true));
+    rt.start_command("Assembly.FreeRotate").unwrap();
+    set_panel_field(&mut rt, "angle", PanelValue::Toggle(true));
     assert!(rt.status_message().contains("invalid value"));
-    assert!(rt.status_message().contains("gap"));
+    assert!(rt.status_message().contains("angle"));
     assert!(rt.status_message().contains("PanelValue::Expression"));
     assert!(!rt.status_message().contains("unknown assembly panel field"));
     let spec = rt.shell().property_panel().active_spec().unwrap();

@@ -5,20 +5,19 @@
 use super::{
     DesktopRuntime,
     assembly_panels_helpers::{
-        build_pattern_args, component_number, geometry_ref, joint_method_for_choice,
-        remove_style_for_min_volume, shrinkwrap_envelope_style, simplify_envelope_style,
-        spec_choice, spec_scalar_cm, spec_scalar_deg, spec_scalar_raw, spec_text, spec_toggle,
-        turned_about_z,
+        build_pattern_args, component_number, remove_style_for_min_volume,
+        shrinkwrap_envelope_style, simplify_envelope_style, spec_choice, spec_scalar_cm,
+        spec_scalar_deg, spec_scalar_raw, spec_text, spec_toggle, turned_about_z,
     },
 };
 use oblikovati_api::{
     types::{BOM_PARTS_ONLY, BOM_STRUCTURED, REMOVE_INTERNAL_PARTS},
     wire::{
-        AddJointArgs, AssemblyOptionsResult, BOMViewArgs, ConstraintGeomRef,
-        METHOD_ASSEMBLY_BOM_VIEW, METHOD_ASSEMBLY_MIRROR, METHOD_ASSEMBLY_MIRROR_INTO_PART,
-        METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET, METHOD_ASSEMBLY_PATTERN_CREATE,
-        METHOD_ASSEMBLY_SHRINKWRAP_CREATE, METHOD_ASSEMBLY_TRANSFORM, MirrorComponentsArgs,
-        MirrorIntoPartArgs, SetAssemblyOptionsArgs, ShrinkwrapCreateArgs, TransformOccurrenceArgs,
+        AssemblyOptionsResult, BOMViewArgs, METHOD_ASSEMBLY_BOM_VIEW, METHOD_ASSEMBLY_MIRROR,
+        METHOD_ASSEMBLY_MIRROR_INTO_PART, METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET,
+        METHOD_ASSEMBLY_PATTERN_CREATE, METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
+        METHOD_ASSEMBLY_TRANSFORM, MirrorComponentsArgs, MirrorIntoPartArgs,
+        SetAssemblyOptionsArgs, ShrinkwrapCreateArgs, TransformOccurrenceArgs,
     },
 };
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
@@ -49,7 +48,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         spec: &PropertyPanelSpec,
     ) -> Result<String, String> {
         match kind {
-            AssemblyPanelKind::Joint => self.commit_panel_joint(spec),
             AssemblyPanelKind::Pattern => self.commit_panel_pattern(spec),
             AssemblyPanelKind::Mirror => self.commit_panel_mirror(spec),
             AssemblyPanelKind::Copy => self.commit_panel_copy(spec),
@@ -74,19 +72,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 kind.command_id()
             )),
         }
-    }
-
-    fn commit_panel_joint(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
-        let [a, b] = self.two_geometry_refs(["origin_one", "origin_two"])?;
-        let gap = spec_scalar_cm(spec, "gap")?;
-        let method = joint_method_for_choice(&spec_choice(spec, "type", "Rigid"));
-        let args = AddJointArgs {
-            a,
-            b,
-            flip: false,
-            gap,
-        };
-        self.send_ok(method, &args, "Placed assembly joint")
     }
 
     fn commit_panel_pattern(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
@@ -255,15 +240,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn first_component(&self, field: &str) -> Result<u64, String> {
         Ok(self.chosen_components(field)?[0])
-    }
-
-    fn two_geometry_refs(&self, fields: [&str; 2]) -> Result<[ConstraintGeomRef; 2], String> {
-        let geometry = |field: &str| {
-            let item = self.assembly_viewport.items(field).first();
-            let missing = || format!("{field}: nothing is selected, expected a face");
-            geometry_ref(item.ok_or_else(missing)?)
-        };
-        Ok([geometry(fields[0])?, geometry(fields[1])?])
     }
 
     /// Raw id of the active document that Shrinkwrap and Simplify read as their source.

@@ -12,7 +12,7 @@ use super::{
 use oblikovati_api::wire::*;
 use oblikovati_command_core::OriginItem;
 use oblikovati_gui::{
-    GuiBrowserChoice, GuiConflictAnswer, GuiConstraintDraft, GuiConstraintKind,
+    GuiBrowserChoice, GuiConflictAnswer, GuiConstraintDraft, GuiConstraintKind, GuiJointKind,
     GuiRelationshipAction as Action, GuiRelationshipChoice as Choice, GuiRelationshipId,
     GuiRelationshipWindow, GuiShellAction,
 };
@@ -289,4 +289,88 @@ fn escape_closes_the_window_and_keeps_the_assembly() {
     rt.start_command("Tool.Cancel").unwrap();
     assert_eq!((window(&mut rt), rt.status_message()), (None, "Ready"));
     assert!(constraints(&mut rt).is_empty());
+}
+
+fn joints(rt: &mut Runtime) -> Vec<Value> {
+    let list = call_wire(rt, METHOD_ASSEMBLY_JOINTS_LIST, json!({}));
+    list["joints"].as_array().cloned().unwrap_or_default()
+}
+
+/// Open Place Joint with the centers of the two boxes; the second box moves.
+fn center_joint(rt: &mut Runtime) {
+    rt.start_command("Assembly.Joint").unwrap();
+    origin(rt, 1, OriginItem::CenterPoint);
+    origin(rt, 0, OriginItem::CenterPoint);
+}
+
+#[test]
+fn a_joint_resolves_its_type_and_keeps_its_limits_and_its_position() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_two_boxes();
+    center_joint(&mut rt);
+    assert_eq!(
+        draft(&mut rt).kind,
+        GuiConstraintKind::Joint(GuiJointKind::Rigid)
+    );
+    change(&mut rt, |draft| {
+        draft.kind = GuiConstraintKind::Joint(GuiJointKind::Slider);
+        draft.value = "2 mm".into();
+        draft.joint.linear.end = Some("20 mm".into());
+        draft.joint.linear.current = "10 mm".into();
+    });
+    let open = window(&mut rt).unwrap();
+    assert!(open.can_accept, "{}", open.refusal);
+    act(&mut rt, Action::Accept);
+    let made = joints(&mut rt).remove(0);
+    assert_eq!(
+        (&made["type"], &made["gap"]),
+        (&json!("slider"), &json!(0.2))
+    );
+    assert_eq!(made["linearPosition"], json!(1.0));
+    assert_eq!(made["limits"]["linearMax"], json!(2.0));
+    let id = GuiRelationshipId::Joint(1);
+    choose(
+        &mut rt,
+        GuiBrowserChoice::Relationship {
+            id,
+            choice: Choice::Edit,
+        },
+    );
+    let saved = draft(&mut rt);
+    assert_eq!(saved.joint.linear.end.as_deref(), Some("20.000 mm"));
+    assert_eq!(saved.joint.linear.current, "10.000 mm");
+}
+
+#[test]
+fn a_second_joint_between_two_components_asks_first() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_two_boxes();
+    center_joint(&mut rt);
+    act(&mut rt, Action::Accept);
+    center_joint(&mut rt);
+    let question = window(&mut rt).unwrap().question;
+    assert!(question.contains("already have a joint"), "{question}");
+    act(&mut rt, Action::Confirm(false));
+    assert!(draft(&mut rt).sides[1].is_empty());
+    origin(&mut rt, 0, OriginItem::CenterPoint);
+    act(&mut rt, Action::Confirm(true));
+    assert_eq!(draft(&mut rt).sides[1].len(), 1);
+}
+
+#[test]
+fn the_menu_of_a_joint_locks_it() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_two_boxes();
+    center_joint(&mut rt);
+    act(&mut rt, Action::Accept);
+    let id = GuiRelationshipId::Joint(1);
+    choose(
+        &mut rt,
+        GuiBrowserChoice::Relationship {
+            id,
+            choice: Choice::Lock(true),
+        },
+    );
+    let guards = browser(&mut rt).assembly_relationships[0].guards.unwrap();
+    assert!(guards.locked && !guards.protected);
 }

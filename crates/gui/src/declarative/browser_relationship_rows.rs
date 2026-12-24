@@ -10,13 +10,7 @@ use crate::{
 use imgui::{MouseButton, StyleColor};
 
 /// Commands that this version does not have; they stay visible and disabled.
-const LATER_ROWS: [&str; 5] = [
-    "Drive",
-    "Modify",
-    "Lock Rotation",
-    "Repeat Constraint",
-    "Recover",
-];
+const LATER_ROWS: [&str; 3] = ["Drive", "Modify", "Recover"];
 
 impl ComponentRows<'_> {
     /// Constraints and joints; example: in the Relationships folder of an assembly.
@@ -72,6 +66,18 @@ impl ComponentRows<'_> {
         let other = row.other_half;
         let choice = GuiRelationshipChoice::OtherHalf(other.unwrap_or_default());
         item("Other Half", false, other.is_some(), choice);
+        let repeat = match row.guards {
+            Some(_) => "Repeat Joint",
+            None => "Repeat Constraint",
+        };
+        item(repeat, false, can_change, GuiRelationshipChoice::Repeat);
+        if let Some(guards) = row.guards {
+            let can_guard = can_change && !suppressed;
+            let lock = GuiRelationshipChoice::Lock(!guards.locked);
+            item("Lock", guards.locked, can_guard, lock);
+            let protect = GuiRelationshipChoice::Protect(!guards.protected);
+            item("Protect", guards.protected, can_guard, protect);
+        }
         item("Delete", false, can_change, GuiRelationshipChoice::Delete);
         self.ui.separator();
         for label in LATER_ROWS {
