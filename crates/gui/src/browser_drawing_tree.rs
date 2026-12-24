@@ -8,11 +8,7 @@ use crate::declarative::view_models::drawing::{
 pub(crate) type DrawingBranch = (String, Vec<String>);
 
 pub(crate) fn drawing_tree(drawing: Option<&DrawingDocument>) -> Vec<DrawingBranch> {
-    let resources = ["Sheet Formats", "Default Border", "Default Title Block"];
-    let mut branches = vec![(
-        "Drawing Resources".into(),
-        resources.map(String::from).into(),
-    )];
+    let mut branches = vec![("Drawing Resources".into(), resource_rows(drawing))];
     if let Some(drawing) = drawing {
         branches.extend(drawing.sheets().iter().enumerate().map(|(idx, sheet)| {
             let mut branch = sheet_branch(sheet, drawing.model_reference());
@@ -22,6 +18,47 @@ pub(crate) fn drawing_tree(drawing: Option<&DrawingDocument>) -> Vec<DrawingBran
     }
     branches
 }
+
+/// The sheet formats of the drawing are below the row "Sheet Formats".
+fn resource_rows(drawing: Option<&DrawingDocument>) -> Vec<String> {
+    let formats = drawing.map_or(&[][..], |drawing| &drawing.sheet_formats);
+    let first = std::iter::once("Sheet Formats".to_owned());
+    let last = ["Default Border", "Default Title Block"].map(String::from);
+    first.chain(formats.iter().cloned()).chain(last).collect()
+}
+
+/// The sheet format that a row of the branch "Drawing Resources" shows.
+fn format_at(drawing: Option<&DrawingDocument>, branch: usize, row: usize) -> Option<&String> {
+    let formats = &drawing?.sheet_formats;
+    (branch == 0).then(|| formats.get(row.checked_sub(1)?))?
+}
+
+/// A double-click on a sheet format, or New Sheet from its menu, makes a sheet with that format.
+pub(crate) fn use_sheet_format(
+    ui: &imgui::Ui,
+    (drawing, drawing_id): (Option<&DrawingDocument>, Option<u64>),
+    (branch, row): (usize, usize),
+    actions: &mut Vec<crate::GuiShellAction>,
+) {
+    let Some((format, drawing)) = format_at(drawing, branch, row).zip(drawing_id) else {
+        return;
+    };
+    let is_hovered = ui.is_item_hovered();
+    let mut is_chosen = is_hovered && ui.is_mouse_double_clicked(imgui::MouseButton::Left);
+    let menu = format!("sheet-format-menu-{row}");
+    if is_hovered && ui.is_mouse_released(imgui::MouseButton::Right) {
+        ui.open_popup(&menu);
+    }
+    if let Some(_menu) = ui.begin_popup(&menu) {
+        is_chosen |= crate::accessibility::menu_item(ui, "New Sheet");
+    }
+    if is_chosen {
+        let format = Some(format.clone());
+        let action = crate::GuiDrawingSheetAction::NewSheet { drawing, format };
+        actions.push(crate::GuiShellAction::DrawingSheet(action));
+    }
+}
+
 fn sheet_branch(sheet: &DrawingSheetRecipe, reference: &str) -> DrawingBranch {
     let mut rows = Vec::new();
     if sheet.border {

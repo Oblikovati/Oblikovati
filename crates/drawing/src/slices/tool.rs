@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Headless `InteractiveTool` shared across vertical Drawing command slices.
 
+use crate::slices::panel_rules;
 use crate::slices::spec::{DrawingSliceSpec, FieldBlueprint, FieldKind, build_panel};
 use oblikovati_command_core::{
     CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick,
@@ -186,7 +187,10 @@ impl InteractiveTool for DrawingInteractiveTool {
                 reason: format!("invalid value for panel field {field_id}"),
             };
         }
+        let before = self.values.clone();
         self.values.insert(field_id.into(), value);
+        let command = self.spec.meta.command_id;
+        panel_rules::after_edit(command, field_id, &before, &mut self.values);
         self.continue_with(&format!("Updated {field_id}"))
     }
 

@@ -18,7 +18,7 @@ mod views;
 mod views_tests;
 
 pub(super) use dimension::dimension_tool;
-pub(super) use sheet::{CORNERS, PAPER_SIZES, sheet_tool};
+pub(super) use sheet::{CORNERS, format_tool, sheet_tool};
 pub(super) use table::HEADINGS;
 pub(super) use table_edit::table_tool;
 pub(super) use view_values::view_tool;
@@ -150,6 +150,7 @@ pub(super) fn commit_panel(
     let input = PanelInput::of(tool);
     match tool.command_id() {
         "Drawing.AddSheet" => sheet::commit(doc, &input, tool.launch_mode()),
+        "Drawing.CreateSheetFormat" => sheet::commit_format(doc, &input, tool.launch_mode()),
         "Drawing.AddNote" => add_note(doc, &input, None),
         "Drawing.LeaderText" => add_note(doc, &input, Some(input.point("arrow")?)),
         "Drawing.GeneralTable" => match tool.launch_mode() {

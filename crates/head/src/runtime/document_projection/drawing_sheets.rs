@@ -41,6 +41,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             sheets,
             active_sheet,
             model_reference: listed.model_reference,
+            sheet_formats: self.workspace.active_sheet_formats(),
         })
     }
 

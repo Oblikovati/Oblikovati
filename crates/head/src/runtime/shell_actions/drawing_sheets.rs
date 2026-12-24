@@ -8,7 +8,7 @@ use oblikovati_api::wire::{
     SetActiveSheetArgs,
 };
 use oblikovati_command_core::ToolLaunchMode;
-use oblikovati_foundation::FeatureId;
+use oblikovati_foundation::{DocumentKind, FeatureId};
 use oblikovati_gui::{DrawingPanelKind, GuiDrawingSheetAction as Sheet};
 use oblikovati_workspace::DocumentFiles;
 
@@ -41,13 +41,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Sheet::CreateFormat {
                 drawing,
                 sheet_index,
-            } => self.create_sheet_format(*drawing, *sheet_index),
+            } => self.open_format_panel(*drawing, *sheet_index),
+            Sheet::NewSheet { drawing, format } => self.new_sheet(*drawing, format.as_deref()),
             Sheet::EditView { drawing, view } => {
                 self.require_active(*drawing)?;
                 self.edit_drawing_view(view).map(|_| ())
             }
-            // The sheet panel makes a new sheet; the API cannot change a break.
-            other @ (Sheet::NewSheet { .. } | Sheet::EditBreak { .. }) => Err(unavailable(other)),
+            // The API cannot change a break.
+            other @ Sheet::EditBreak { .. } => Err(unavailable(other)),
         }
     }
 
@@ -76,14 +77,53 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    fn create_sheet_format(&mut self, drawing: u64, index: usize) -> Result<(), String> {
+    /// The user types the name of the format, thus a panel opens (#4434).
+    fn open_format_panel(&mut self, drawing: u64, index: usize) -> Result<(), String> {
+        let (name, _) = self.sheet_at(drawing, |_| Some(index))?;
+        self.dismiss_all_domain_panels(true);
+        let opened = self.workspace.create_sheet_format_in_repl(index as u64 + 1);
+        let panel = opened.map_err(|cause| cause.to_string())?;
+        self.shell.open_property_panel(panel);
+        self.status_message = format!("Type the name of the format of sheet {name}");
+        Ok(())
+    }
+
+    /// A new sheet has the paper of the active sheet, or that of a format (#4427).
+    fn new_sheet(&mut self, drawing: u64, format: Option<&str>) -> Result<(), String> {
         self.require_active(drawing)?;
         let id = self.workspace.active_document_id();
-        let id = id.ok_or("Create sheet format: expected an open drawing")?;
-        let made = self.workspace.create_sheet_format(id, index);
+        let id = id.ok_or("New Sheet: expected an open drawing")?;
+        let made = self.workspace.new_drawing_sheet(id, format);
         let name = made.map_err(|cause| cause.to_string())?;
-        self.status_message = format!("Created sheet format {name}");
+        self.dismiss_all_domain_panels(true);
+        self.sync_display_from_workspace()?;
+        self.status_message = format!("Added sheet {name}");
         Ok(())
+    }
+
+    /// The commands of the ribbon and the keyboard that change the sheet of the active drawing.
+    pub(in crate::runtime) fn try_sheet_command(&mut self, command: &str) -> Result<bool, String> {
+        const COMMANDS: [&str; 3] = [
+            "Drawing.NewSheet",
+            "Drawing.PreviousSheet",
+            "Drawing.NextSheet",
+        ];
+        if !COMMANDS.contains(&command) {
+            return Ok(false);
+        }
+        let active = self.workspace.active_document();
+        let drawing = active.filter(|document| document.kind() == DocumentKind::Drawing);
+        let drawing = drawing.map(|document| document.id().raw());
+        let drawing = drawing.ok_or_else(|| format!("{command}: expected an open drawing"))?;
+        let action = match command {
+            "Drawing.NewSheet" => Sheet::NewSheet {
+                drawing,
+                format: None,
+            },
+            "Drawing.PreviousSheet" => Sheet::PreviousSheet { drawing },
+            _ => Sheet::NextSheet { drawing },
+        };
+        self.run_sheet_action(&action).map(|()| true)
     }
 
     fn paste_sheet(&mut self, drawing: u64) -> Result<(), String> {

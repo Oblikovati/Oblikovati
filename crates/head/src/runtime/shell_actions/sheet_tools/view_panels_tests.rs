@@ -152,11 +152,10 @@ fn the_browser_menu_changes_the_paper_and_opens_a_view() {
         sheet_index: 0,
     };
     rt.handle_shell_action(&GuiShellAction::DrawingSheet(format));
-    let created = rt.status_message().to_owned();
-    let format = created
-        .strip_prefix("Created sheet format ")
-        .expect(&created);
-    let args = json!({"name": "Copy", "format": format});
+    assert!(is_open(&rt), "{}", rt.status_message());
+    set_field(&mut rt, "name", PanelValue::Text("Shop".into()));
+    ok(&mut rt);
+    let args = json!({"name": "Copy", "format": "Shop"});
     let added = call_wire(&mut rt, METHOD_DRAWING_ADD_SHEET_USING_FORMAT, args);
     assert_eq!(added["sheet"]["size"], "a2");
 

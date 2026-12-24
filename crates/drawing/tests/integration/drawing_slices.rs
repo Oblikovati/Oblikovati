@@ -79,6 +79,9 @@ fn drawing_document_codec_and_command_slices_roundtrip_wire_and_tools() {
             let _ = tool.on_command_token(&CommandToken::Keyword("ISO".into()));
             let _ = tool.on_panel_edit("scale", PanelValue::Expression("2".into()));
         }
+        if *kind == DrawingCommandKind::CreateSheetFormat {
+            let _ = tool.on_panel_edit("name", PanelValue::Text("Shop".into()));
+        }
         assert!(matches!(tool.on_enter(), ToolStepOutcome::Committed { .. }));
     }
 

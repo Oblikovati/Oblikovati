@@ -209,7 +209,10 @@ pub(crate) fn drawing_root_row(
         }
         if crate::accessibility::menu_item(ui, "New Sheet") {
             actions.push(GuiShellAction::DrawingSheet(
-                GuiDrawingSheetAction::NewSheet { drawing: doc_id },
+                GuiDrawingSheetAction::NewSheet {
+                    drawing: doc_id,
+                    format: None,
+                },
             ));
         }
         ui.separator();

@@ -3,8 +3,9 @@
 
 use super::{
     DrawingCommandKind,
-    panel_commit::{CORNERS, PAPER_SIZES},
-    spec::{DrawingSliceMeta, DrawingSliceSpec, FieldBlueprint, SectionBlueprint},
+    panel_commit::CORNERS,
+    sheet_paper::{DEFAULT_SIZE, ORIENTATIONS, PAPER_SIZES},
+    spec::{DrawingSliceMeta, DrawingSliceSpec, FieldBlueprint, FieldLook, SectionBlueprint},
     spec_table_annotations::{
         GENERAL_DIMENSION_SPEC, GENERAL_TABLE_SPEC, LEADER_TEXT_SPEC, NOTE_SPEC,
     },
@@ -21,11 +22,12 @@ use oblikovati_api::{
     types::{LARGE_ICON_BUTTON, SMALL_ICON_BUTTON},
     wire::{
         METHOD_DRAWING_ADD_SHEET, METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES,
-        METHOD_DRAWING_LIST_SHEETS, METHOD_DRAWING_SET_MODEL_REFERENCE,
-        METHOD_DRAWING_STYLES_SET_STANDARD, METHOD_DRAWING_VIEWS_ADD_BASE,
-        METHOD_DRAWING_VIEWS_ADD_DETAIL, METHOD_DRAWING_VIEWS_ADD_PROJECTED,
-        METHOD_DRAWING_VIEWS_ADD_SECTION, METHOD_DRAWING_VIEWS_DELETE, METHOD_DRAWING_VIEWS_LIST,
-        METHOD_DRAWING_VIEWS_ROTATE, METHOD_DRAWING_VIEWS_SET_LABEL,
+        METHOD_DRAWING_DEFINE_SHEET_FORMAT, METHOD_DRAWING_LIST_SHEETS,
+        METHOD_DRAWING_SET_MODEL_REFERENCE, METHOD_DRAWING_STYLES_SET_STANDARD,
+        METHOD_DRAWING_VIEWS_ADD_BASE, METHOD_DRAWING_VIEWS_ADD_DETAIL,
+        METHOD_DRAWING_VIEWS_ADD_PROJECTED, METHOD_DRAWING_VIEWS_ADD_SECTION,
+        METHOD_DRAWING_VIEWS_DELETE, METHOD_DRAWING_VIEWS_LIST, METHOD_DRAWING_VIEWS_ROTATE,
+        METHOD_DRAWING_VIEWS_SET_LABEL,
     },
 };
 use oblikovati_command_core::WireEndpoint;
@@ -51,6 +53,7 @@ const ALL_SPECS: [(DrawingCommandKind, &DrawingSliceSpec); DrawingCommandKind::A
         DrawingCommandKind::GeneralDimension,
         &GENERAL_DIMENSION_SPEC,
     ),
+    (DrawingCommandKind::CreateSheetFormat, &SHEET_FORMAT_SPEC),
 ];
 
 const _: () = {
@@ -70,19 +73,25 @@ const SHEET_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     title: "Sheet",
     fields: &[
         FieldBlueprint::text("name", "Name"),
-        FieldBlueprint::choice("size", "Paper Size", PAPER_SIZES, "A3"),
-        millimetres("width", "Custom Width (mm)", "420"),
-        millimetres("height", "Custom Height (mm)", "297"),
-        FieldBlueprint::choice(
-            "orientation",
-            "Orientation",
-            &["Landscape", "Portrait"],
-            "Landscape",
-        ),
-        FieldBlueprint::choice("corner", "Title Block", CORNERS, CORNERS[0]),
+        FieldBlueprint::choice("size", "Size", PAPER_SIZES, DEFAULT_SIZE),
+        millimetres("height", "Height", "297 mm"),
+        millimetres("width", "Width", "420 mm"),
+        FieldBlueprint::choice("orientation", "Orientation", ORIENTATIONS, "Landscape")
+            .with_look(FieldLook::Radio),
+        FieldBlueprint::choice("corner", "Title Block Corner", CORNERS, CORNERS[3])
+            .with_look(FieldLook::Radio),
         FieldBlueprint::text("revision", "Revision"),
-        FieldBlueprint::toggle("no_count", "Exclude from Count", false),
-        FieldBlueprint::toggle("no_print", "Exclude from Printing", false),
+        FieldBlueprint::toggle("no_count", "Exclude from count", false),
+        FieldBlueprint::toggle("no_print", "Exclude from printing", false),
+    ],
+}];
+
+const SHEET_FORMAT_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
+    id: "sheet_format",
+    title: "Sheet Format",
+    fields: &[
+        FieldBlueprint::text("name", "Format Name").with_look(FieldLook::Required),
+        FieldBlueprint::toggle("fit", "Fit views to sheet", false),
     ],
 }];
 
@@ -225,6 +234,30 @@ const ADD_SHEET_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         ],
     },
     sections: SHEET_SECTIONS,
+    primary_quantity_id: None,
+};
+
+const SHEET_FORMAT_SPEC: DrawingSliceSpec = DrawingSliceSpec {
+    meta: DrawingSliceMeta {
+        command_id: "Drawing.CreateSheetFormat",
+        label: "Create Sheet Format",
+        tab: "Place Views",
+        category: "Sheets",
+        alias: "SHF",
+        primary_word: "SHEETFORMAT",
+        aliases: &["NEWFORMAT"],
+        syntax: "SHEETFORMAT",
+        prompt: "Type the name of the format",
+        options: &["OK"],
+        default_chord: None,
+        button_style: SMALL_ICON_BUTTON,
+        min_picks: 0,
+        wire_endpoints: &[WireEndpoint::host_command(
+            METHOD_DRAWING_DEFINE_SHEET_FORMAT,
+            "Define a sheet format",
+        )],
+    },
+    sections: SHEET_FORMAT_SECTIONS,
     primary_quantity_id: None,
 };
 

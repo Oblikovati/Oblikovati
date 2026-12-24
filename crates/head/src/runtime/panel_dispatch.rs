@@ -68,8 +68,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } = action
         {
             self.start_sketch_at(*pixel, *origin_plane);
-        } else if let Some(kind) = drawing_panel_from_shell_action(action) {
-            self.open_drawing_panel(kind, ToolLaunchMode::Create);
         } else {
             return false;
         }
@@ -147,5 +145,3 @@ fn sketch_plane_from_shell_action(action: &GuiShellAction) -> Option<String> {
         _ => None,
     }
 }
-
-use super::drawing_canvas::drawing_panel_from_shell_action;

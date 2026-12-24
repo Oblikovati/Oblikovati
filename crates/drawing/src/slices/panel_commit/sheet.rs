@@ -5,24 +5,29 @@ use super::PanelInput;
 use crate::{
     model::{DrawingDocument, DrawingSheetEdit, DrawingSheetRecipe},
     slices::{
-        DrawingCommandKind, spec_table::spec_for, tool::DrawingInteractiveTool, wire::wire_err,
+        DrawingCommandKind,
+        sheet_paper::{self, PAPER_SIZES},
+        spec_table::spec_for,
+        tool::DrawingInteractiveTool,
+        wire::wire_err,
     },
 };
-use oblikovati_api::types::{SHEET_LANDSCAPE, SHEET_SIZE_CUSTOM};
 use oblikovati_command_core::{InteractiveTool, PanelValue, ToolLaunchMode};
 use oblikovati_foundation::{DomainError, FeatureId};
 
-pub(in crate::slices) const PAPER_SIZES: &[&str] = &[
-    "A4", "A3", "A2", "A1", "A0", "ANSI A", "ANSI B", "ANSI C", "ANSI D", "ANSI E", "Custom",
+/// The corners of the title block, in the order of the paper: the upper row and the lower row.
+const CORNER_NAMES: [(&str, &str); 4] = [
+    ("Upper Left", "topLeft"),
+    ("Upper Right", "topRight"),
+    ("Lower Left", "bottomLeft"),
+    ("Lower Right", "bottomRight"),
 ];
-pub(in crate::slices) const CORNERS: &[&str] =
-    &["Bottom Right", "Bottom Left", "Top Left", "Top Right"];
-
-/// The API spells a label without spaces and with a small first word: `ansiA`, `bottomRight`.
-fn api_name(label: &str) -> String {
-    let (first, rest) = label.split_once(' ').unwrap_or((label, ""));
-    first.to_ascii_lowercase() + rest
-}
+pub(in crate::slices) const CORNERS: &[&str] = &[
+    CORNER_NAMES[0].0,
+    CORNER_NAMES[1].0,
+    CORNER_NAMES[2].0,
+    CORNER_NAMES[3].0,
+];
 
 /// The panel of a sheet with its values. `ordinal` is the one-based position of the sheet.
 pub(in crate::slices) fn sheet_tool(
@@ -31,18 +36,23 @@ pub(in crate::slices) fn sheet_tool(
 ) -> Result<Box<dyn InteractiveTool>, DomainError> {
     let sheet = &doc.sheets()[sheet_at(doc, ordinal)?];
     let paper = sheet.paper_spelling().map_err(|e| wire_err("sheet", e))?;
-    let label = |labels: &[&str], name: &str| {
-        let found = labels.iter().find(|label| api_name(label) == name);
-        PanelValue::Choice(found.copied().unwrap_or(labels[0]).to_owned())
-    };
+    let choice = |label: &str| PanelValue::Choice(label.to_owned());
+    let size = PAPER_SIZES
+        .iter()
+        .find(|size| **size == sheet.display_size_label());
+    let size = size.copied().unwrap_or(sheet_paper::CUSTOM_MM);
+    let corner = CORNER_NAMES.iter().find(|(_, name)| *name == paper[2]);
+    // A sheet without a title block gets it at the usual corner.
+    let corner = corner.map_or(CORNERS[3], |(label, _)| label);
     let [wide, high] = sheet.dimensions_mm().map_err(|e| wire_err("sheet", e))?;
+    let length = |side| PanelValue::Expression(sheet_paper::shown_length(size, side));
     let values = [
         ("name", PanelValue::Text(sheet.name.clone())),
-        ("size", label(PAPER_SIZES, paper[0])),
-        ("width", PanelValue::Expression(wide.to_string())),
-        ("height", PanelValue::Expression(high.to_string())),
-        ("orientation", label(&["Landscape", "Portrait"], paper[1])),
-        ("corner", label(CORNERS, paper[2])),
+        ("size", choice(size)),
+        ("width", length(wide)),
+        ("height", length(high)),
+        ("orientation", choice(sheet_paper::orientation_label(sheet))),
+        ("corner", choice(corner)),
         ("revision", PanelValue::Text(sheet.revision.clone())),
         ("no_count", PanelValue::Toggle(sheet.exclude_from_count)),
         ("no_print", PanelValue::Toggle(sheet.exclude_from_printing)),
@@ -96,39 +106,62 @@ fn sheet_edit(
     name: String,
     now: &DrawingSheetRecipe,
 ) -> Result<DrawingSheetEdit, DomainError> {
-    let size = api_name(input.shown("size")?);
-    let orientation = api_name(input.shown("orientation")?);
-    let own_size = if size == "custom" {
-        [input.length("width")?, input.length("height")?]
-    } else {
-        [0.0; 2]
-    };
-    let paper = DrawingSheetRecipe::with_paper(&name, &size, &orientation, own_size);
-    let paper = paper.map_err(|cause| wire_err("sheet", cause))?;
-    let [width_mm, height_mm] = oriented(&paper);
     let corner = input.shown("corner")?;
-    let corner = DrawingSheetRecipe::title_corner(&api_name(corner))
+    let title_block_at = CORNER_NAMES
+        .iter()
+        .find(|(label, _)| *label == corner)
+        .and_then(|(_, name)| DrawingSheetRecipe::title_corner(name))
         .ok_or_else(|| wire_err("corner", format!("one of {CORNERS:?}, got {corner:?}")))?;
-    Ok(DrawingSheetEdit {
+    let mut edit = DrawingSheetEdit {
         name,
-        size: paper.size,
-        size_preset: now.size_preset.clone(),
-        orientation: paper.orientation,
-        width_mm,
-        height_mm,
+        size: now.size,
+        size_preset: String::new(),
+        orientation: now.orientation,
+        width_mm: 0.0,
+        height_mm: 0.0,
         revision: input.shown("revision")?.trim().to_owned(),
-        title_block_at: corner,
+        title_block_at,
         exclude_from_count: input.is_checked("no_count")?,
         exclude_from_printing: input.is_checked("no_print")?,
-    })
+    };
+    let size = input.shown("size")?;
+    let typed = |id| sheet_paper::length_mm(id, size, input.shown(id)?);
+    let typed = [typed("width")?, typed("height")?];
+    sheet_paper::set_paper(&mut edit, size, input.shown("orientation")?, typed)?;
+    Ok(edit)
 }
 
-/// The sides of a custom sheet have the order that its orientation gives.
-fn oriented(paper: &DrawingSheetRecipe) -> [f64; 2] {
-    let [width, height] = [paper.width_mm, paper.height_mm];
-    let is_wide = paper.orientation == SHEET_LANDSCAPE;
-    if paper.size == SHEET_SIZE_CUSTOM && is_wide != (width >= height) {
-        return [height, width];
+/// The panel that keeps the paper of a sheet as a format. The user must type its name.
+pub(in crate::slices) fn format_tool(
+    doc: &DrawingDocument,
+    ordinal: u64,
+) -> Result<Box<dyn InteractiveTool>, DomainError> {
+    sheet_at(doc, ordinal)?;
+    let target_id = FeatureId::new(ordinal)?;
+    let spec = spec_for(DrawingCommandKind::CreateSheetFormat);
+    let tool = DrawingInteractiveTool::new(spec, ToolLaunchMode::Edit { target_id });
+    Ok(Box::new(tool))
+}
+
+pub(super) fn commit_format(
+    doc: &mut DrawingDocument,
+    input: &PanelInput,
+    mode: ToolLaunchMode,
+) -> Result<String, DomainError> {
+    let index = match mode {
+        ToolLaunchMode::Create => doc.active_sheet(),
+        ToolLaunchMode::Edit { target_id } => sheet_at(doc, target_id.raw())?,
+    };
+    let name = input.shown("name")?.trim();
+    if doc
+        .recipe()
+        .sheet_formats
+        .iter()
+        .any(|format| format.name() == name)
+    {
+        return Err(wire_err("sheetFormat", format!("a new name, got {name:?}")));
     }
-    [width, height]
+    let made = doc.create_sheet_format_from_sheet(index, name);
+    made.map_err(|cause| wire_err("sheetFormat", cause))?;
+    Ok(format!("Created sheet format {name}"))
 }

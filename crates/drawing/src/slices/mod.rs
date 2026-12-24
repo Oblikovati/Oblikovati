@@ -5,8 +5,11 @@ mod followed_dimensions;
 #[cfg(test)]
 mod followed_dimensions_tests;
 mod panel_commit;
+mod panel_rules;
+mod panel_tools;
 mod sheet_drawing;
 mod sheet_model;
+mod sheet_paper;
 mod spec;
 mod spec_table;
 mod spec_table_annotations;
@@ -71,6 +74,7 @@ pub enum DrawingCommandKind {
     LeaderText,
     GeneralTable,
     GeneralDimension,
+    CreateSheetFormat,
 }
 
 impl DrawingCommandKind {
@@ -93,6 +97,7 @@ impl DrawingCommandKind {
         Self::LeaderText,
         Self::GeneralTable,
         Self::GeneralDimension,
+        Self::CreateSheetFormat,
     ];
 
     /// Return the canonical command identifier for this drawing command slice.
@@ -272,72 +277,6 @@ impl DrawingCommandSlice {
         source: Option<&str>,
     ) -> Result<String, DomainError> {
         panel_commit::commit_panel(doc, tool, source)
-    }
-
-    /// The panel of a dimension of the active sheet, with the values that the dimension has now.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
-    /// let missing = DrawingCommandSlice::dimension_tool(&DrawingDocument::new(), "DIM1");
-    /// assert!(missing.is_err());
-    /// ```
-    pub fn dimension_tool(
-        doc: &DrawingDocument,
-        name: &str,
-    ) -> Result<Box<dyn InteractiveTool>, DomainError> {
-        panel_commit::dimension_tool(doc, name)
-    }
-
-    /// The panel of a view of the drawing, with the values that the view has now. `ordinal` is the
-    /// one-based position of the view, counted through all sheets.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
-    /// assert!(DrawingCommandSlice::view_tool(&DrawingDocument::new(), 1).is_err());
-    /// ```
-    pub fn view_tool(
-        doc: &DrawingDocument,
-        ordinal: u64,
-    ) -> Result<Box<dyn InteractiveTool>, DomainError> {
-        panel_commit::view_tool(doc, ordinal)
-    }
-
-    /// The panel of the table at a point of the active sheet, or `None` where the sheet has no
-    /// table.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
-    /// let tool = DrawingCommandSlice::table_tool_at(&DrawingDocument::new(), [10.0, 10.0]);
-    /// assert!(tool.unwrap().is_none(), "a new sheet has no table");
-    /// ```
-    pub fn table_tool_at(
-        doc: &DrawingDocument,
-        point_mm: [f64; 2],
-    ) -> Result<Option<Box<dyn InteractiveTool>>, DomainError> {
-        let tables = doc.general_tables_on_sheet(doc.active_sheet());
-        let found = sheet_drawing::table_at(&tables, point_mm);
-        found
-            .map(|index| panel_commit::table_tool(doc, index))
-            .transpose()
-    }
-
-    /// The panel of a sheet, with the values that the sheet has now. `ordinal` is the one-based
-    /// position of the sheet.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
-    /// let tool = DrawingCommandSlice::sheet_tool(&DrawingDocument::new(), 1).unwrap();
-    /// assert_eq!(tool.command_id(), "Drawing.AddSheet");
-    /// ```
-    pub fn sheet_tool(
-        doc: &DrawingDocument,
-        ordinal: u64,
-    ) -> Result<Box<dyn InteractiveTool>, DomainError> {
-        panel_commit::sheet_tool(doc, ordinal)
     }
 
     /// All that the active sheet shows now, in sheet millimetres.

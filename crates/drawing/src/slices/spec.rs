@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Declarative command/panel specs and `RecipeCodec<DrawingRecipe>` for Drawing vertical slices.
 
-use crate::model::DrawingRecipe;
+use crate::{model::DrawingRecipe, slices::panel_rules};
 use oblikovati_api::types::{BASE_ENVIRONMENT, ButtonStyle, DRAWING_RIBBON};
 use oblikovati_command_core::{
     BindableOperation, BindingScope, CommandAvailability, CommandBarGrammar, CommandDescriptor,
@@ -47,9 +47,25 @@ pub(crate) struct FieldBlueprint {
     pub(crate) id: &'static str,
     pub(crate) label: &'static str,
     pub(crate) kind: FieldKind,
+    pub(crate) look: FieldLook,
+}
+
+/// How the panel shows a field that has more than one form.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum FieldLook {
+    Usual,
+    /// All choices are visible at the same time.
+    Radio,
+    /// OK waits until the text is not empty.
+    Required,
 }
 
 impl FieldBlueprint {
+    pub(crate) const fn with_look(mut self, look: FieldLook) -> Self {
+        self.look = look;
+        self
+    }
+
     pub(crate) const fn selector(
         id: &'static str,
         label: &'static str,
@@ -61,6 +77,7 @@ impl FieldBlueprint {
             id,
             label,
             kind: FieldKind::Selector(kind, min, max),
+            look: FieldLook::Usual,
         }
     }
 
@@ -74,6 +91,7 @@ impl FieldBlueprint {
             id,
             label,
             kind: FieldKind::Quantity(dim, def),
+            look: FieldLook::Usual,
         }
     }
 
@@ -87,6 +105,7 @@ impl FieldBlueprint {
             id,
             label,
             kind: FieldKind::Choice(options, def),
+            look: FieldLook::Usual,
         }
     }
 
@@ -95,6 +114,7 @@ impl FieldBlueprint {
             id,
             label,
             kind: FieldKind::Toggle(checked),
+            look: FieldLook::Usual,
         }
     }
 
@@ -103,6 +123,7 @@ impl FieldBlueprint {
             id,
             label,
             kind: FieldKind::Text,
+            look: FieldLook::Usual,
         }
     }
 }
@@ -200,7 +221,9 @@ pub(crate) fn build_panel(
 ) -> PropertyPanelSpec {
     let title = match mode {
         ToolLaunchMode::Create => spec.meta.label.to_owned(),
-        ToolLaunchMode::Edit { .. } => format!("Edit {}", spec.meta.label),
+        ToolLaunchMode::Edit { .. } => {
+            panel_rules::edit_title(spec.meta.command_id, spec.meta.label)
+        }
     };
     let mut panel = PropertyPanelSpec::new(spec.meta.command_id, title);
     panel.sections = spec
@@ -208,6 +231,7 @@ pub(crate) fn build_panel(
         .iter()
         .map(|sec| build_section(sec, values))
         .collect();
+    panel_rules::adapt(&mut panel, values);
     panel
 }
 
@@ -228,8 +252,8 @@ fn build_control(f: FieldBlueprint, v: &BTreeMap<String, PanelValue>) -> PanelCo
     match f.kind {
         FieldKind::Selector(k, lo, hi) => sel_ctrl(f.id, f.label, k, (lo, hi), v),
         FieldKind::Quantity(d, e) => qty_ctrl(f.id, f.label, d, e, v),
-        FieldKind::Choice(o, d) => choice_ctrl(f.id, f.label, o, d, v),
-        FieldKind::Text => text_ctrl(f.id, f.label, v),
+        FieldKind::Choice(o, d) => choice_ctrl(f, o, d, v),
+        FieldKind::Text => text_ctrl(f, v),
         FieldKind::Toggle(checked) => PanelControlSpec::Toggle {
             id: f.id.into(),
             label: f.label.into(),
@@ -283,35 +307,34 @@ fn qty_ctrl(
 }
 
 fn choice_ctrl(
-    id: &str,
-    label: &str,
+    field: FieldBlueprint,
     options: &[&str],
     default_selected: &str,
     values: &BTreeMap<String, PanelValue>,
 ) -> PanelControlSpec {
-    let selected = match values.get(id) {
+    let selected = match values.get(field.id) {
         Some(PanelValue::Choice(choice)) => choice.clone(),
         _ => default_selected.into(),
     };
     PanelControlSpec::EnumChoice {
-        id: id.into(),
-        label: label.into(),
+        id: field.id.into(),
+        label: field.label.into(),
         options: options.iter().map(|s| (*s).into()).collect(),
         selected,
-        radio: false,
+        radio: field.look == FieldLook::Radio,
     }
 }
 
-fn text_ctrl(id: &str, label: &str, values: &BTreeMap<String, PanelValue>) -> PanelControlSpec {
-    let value = match values.get(id) {
+fn text_ctrl(field: FieldBlueprint, values: &BTreeMap<String, PanelValue>) -> PanelControlSpec {
+    let value = match values.get(field.id) {
         Some(PanelValue::Text(text)) => text.clone(),
         _ => String::new(),
     };
     PanelControlSpec::TextInput {
-        id: id.into(),
-        label: label.into(),
+        id: field.id.into(),
+        label: field.label.into(),
         value,
-        required: false,
+        required: field.look == FieldLook::Required,
     }
 }
 

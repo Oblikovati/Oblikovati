@@ -3,8 +3,10 @@
 /// Actions dispatched by drawing sheet ribbon, browser, shortcut, and dialog controls.
 #[derive(Clone, Debug, PartialEq)]
 pub enum GuiDrawingSheetAction {
+    /// Add a sheet with the paper of the active sheet, or with the paper of a named format.
     NewSheet {
         drawing: u64,
+        format: Option<String>,
     },
     Activate {
         drawing: u64,

@@ -73,6 +73,22 @@ impl<F: DocumentFiles> Workspace<F> {
         self.open_drawing_tool(|drawing| DrawingCommandSlice::sheet_tool(drawing, ordinal))
     }
 
+    /// Open the panel that keeps the paper of a sheet as a named format. `ordinal` is the one-based
+    /// position of the sheet.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.create_sheet_format_in_repl(1).is_err(), "no drawing is open");
+    /// ```
+    pub fn create_sheet_format_in_repl(
+        &mut self,
+        ordinal: u64,
+    ) -> Result<PropertyPanelSpec, WorkspaceError> {
+        self.open_drawing_tool(|drawing| DrawingCommandSlice::sheet_format_tool(drawing, ordinal))
+    }
+
     fn open_drawing_tool(
         &mut self,
         tool: impl FnOnce(&DrawingDocument) -> Result<Box<dyn InteractiveTool>, DomainError>,
