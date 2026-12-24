@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The exact borders of the letters of a sketch text, for the profile of a feature (#4426).
 use super::{
-    BRepAdaptorCurve, Explorer, ShapeEnum, TextPlacement, glyph_shape, place_samples, topods,
+    BRepAdaptorCurve, Explorer, ShapeEnum, TextPlacement, draw_text, place_samples, topods,
     vertical_shift, working_em,
 };
 use crate::kernel::planar_curve::sketch::text_font_file::drawable_style;
@@ -29,7 +29,7 @@ pub(crate) fn text_areas(
     if style.content.trim().is_empty() {
         return Err(format!("content {:?}: expected letters", style.content));
     }
-    let shape = glyph_shape(&style, working_em(&style, anchor, 1.0)?, 1.0)?;
+    let shape = draw_text(&style, working_em(&style, anchor, 1.0)?, 1.0)?.letters;
     let placement = TextPlacement {
         anchor,
         shift: vertical_shift(&shape, &style.v_align.0)?,
