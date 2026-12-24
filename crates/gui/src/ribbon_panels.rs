@@ -91,7 +91,7 @@ impl PanelDrawContext<'_> {
                 self.ui,
                 origin,
                 self.owners.icons,
-                false,
+                crate::shell_ribbon::large_in_main(self.owners.customization),
             );
         }
         acted

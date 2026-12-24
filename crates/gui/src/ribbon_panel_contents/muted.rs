@@ -97,36 +97,6 @@ pub(super) fn manage_insert_commands(
         actions,
     );
 }
-pub(super) fn part_modify_controls(
-    ui: &Ui,
-    origin: [f32; 2],
-    state: &crate::GuiCommandState,
-    actions: &mut Vec<crate::GuiShellAction>,
-    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
-) {
-    let icons = owners.icons;
-    let size = muted_command_position(ui, origin, icons, 0);
-    let action = crate::GuiShellAction::Command("Modify.Hole");
-    icons.command_button(ui, "Hole", action, state, size, actions);
-    if owners.hole_tip {
-        crate::ribbon_key_tips::badge(ui, "HO");
-    }
-    let size = muted_command_position(ui, origin, icons, 1);
-    let action = crate::GuiShellAction::OpenFillet;
-    icons.command_button(ui, "Fillet", action, state, size, actions);
-    let size = muted_command_position(ui, origin, icons, 2);
-    let action = crate::GuiShellAction::OpenChamfer;
-    icons.command_button(ui, "Chamfer", action, state, size, actions);
-    let size = muted_command_position(ui, origin, icons, 3);
-    icons.command_button(
-        ui,
-        "Shell",
-        crate::GuiShellAction::OpenShellFeature,
-        state,
-        size,
-        actions,
-    );
-}
 // Put these unavailable commands after the existing grid, including optional Move Bodies.
 const COMPACT_MODIFY_COMMANDS: [(usize, &str); 3] = [(5, "Slot"), (6, "Draft"), (7, "Thread")];
 
@@ -179,7 +149,7 @@ pub(super) fn muted_icon_commands(
         );
     }
 }
-fn muted_command_position(
+pub(super) fn muted_command_position(
     ui: &Ui,
     origin: [f32; 2],
     icons: &crate::icons::GuiRibbonIcons,

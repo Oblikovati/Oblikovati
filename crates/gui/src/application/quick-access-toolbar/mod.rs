@@ -232,8 +232,8 @@ impl QuickAccessToolbar {
             })
             .nth(index);
         let action = match label {
-            Some("Move Bodies") => GuiShellAction::OpenMoveBody,
-            Some("Shell") => GuiShellAction::OpenShellFeature,
+            Some(crate::move_body_ribbon::LABEL) => GuiShellAction::OpenMoveBody,
+            Some(crate::shell_ribbon::LABEL) => GuiShellAction::OpenShellFeature,
             _ => return,
         };
         if action.dispatchable(state) {
@@ -278,14 +278,14 @@ impl QuickAccessToolbar {
             separator(ui);
             return;
         };
-        if label == "Move Bodies" {
+        if label == crate::move_body_ribbon::LABEL {
             let action = GuiShellAction::OpenMoveBody;
             let disabled = ui.begin_disabled(!action.dispatchable(state));
             if ui.push_button(label) {
                 actions.push(action);
             }
             drop(disabled);
-        } else if label == "Shell" {
+        } else if label == crate::shell_ribbon::LABEL {
             let action = GuiShellAction::OpenShellFeature;
             let _disabled = ui.begin_disabled(!action.dispatchable(state));
             if icons.compact_button(ui, label, crate::icons::IconGlyph::Shell) {

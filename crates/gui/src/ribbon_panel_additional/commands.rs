@@ -148,9 +148,13 @@ pub(super) fn normal_expansion_height(
 
 fn additional_visible(
     label: &str,
-    _customization: &crate::application::ribbon_customization::RibbonCustomization,
+    customization: &crate::application::ribbon_customization::RibbonCustomization,
 ) -> bool {
-    label != "Shell"
+    match label {
+        crate::move_body_ribbon::LABEL => !crate::move_body_ribbon::is_main(customization),
+        crate::shell_ribbon::LABEL => crate::shell_ribbon::is_expanded(customization),
+        _ => true,
+    }
 }
 fn additional_icons(
     context: &mut PanelDrawContext<'_>,
@@ -166,7 +170,7 @@ fn additional_icons(
     for (index, &(label, glyph)) in entries.iter().enumerate() {
         let (position, size) = icons.appearance.cell(index);
         icons.cursor(ui, origin, position);
-        if label == "Shell" {
+        if !additional_visible(label, context.owners.customization) {
             continue;
         }
         draw_additional_entry(
