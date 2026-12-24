@@ -218,7 +218,7 @@ fn the_template_window_needs_a_choice_before_ok() {
 #[test]
 fn the_folder_window_has_the_name_of_the_component_and_cancel_changes_nothing() {
     let mut fixture = WindowFixture::new();
-    fixture.click("Browse File Location");
+    fixture.click("Browse Location");
     assert!(fixture.shows("Save As"), "{:?}", fixture.names());
     fixture.click("Cancel");
     assert!(!fixture.shows("Save As"));

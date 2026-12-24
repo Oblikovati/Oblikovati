@@ -40,6 +40,7 @@ mod workspace_assembly_commit;
 mod workspace_assembly_resolve;
 mod workspace_camera;
 mod workspace_catalog;
+mod workspace_component_facts;
 mod workspace_component_pick;
 mod workspace_components;
 mod workspace_curvature_combs;

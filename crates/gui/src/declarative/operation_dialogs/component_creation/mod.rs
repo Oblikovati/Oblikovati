@@ -160,7 +160,7 @@ impl ComponentCreationUi {
         if ui.button_with_size("...##component-folder", [BROWSE_WIDTH, 0.]) {
             self.chooser.open(&self.draft);
         }
-        record_button(ui, "Browse File Location", enabled);
+        record_button(ui, "Browse Location", enabled);
     }
 
     fn structure_row(&mut self, ui: &Ui) {

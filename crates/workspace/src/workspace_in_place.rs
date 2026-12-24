@@ -79,6 +79,28 @@ impl<F: DocumentFiles> Workspace<F> {
         session.map_or(0, |session| session.levels.len())
     }
 
+    /// Each assembly around the component that is edited in place: its name, the names of its
+    /// components, and the position of the edited one.
+    ///
+    /// # Example
+    /// ```
+    /// let files = oblikovati_workspace::MemoryDocumentFiles::default();
+    /// assert!(oblikovati_workspace::Workspace::new(files).in_place_assemblies().is_empty());
+    /// ```
+    pub fn in_place_assemblies(&self) -> Vec<(String, Vec<String>, usize)> {
+        let session = self.state.awake_in_place();
+        let levels = session.map_or(&[][..], |session| &session.levels);
+        let rows = levels.iter().filter_map(|level| {
+            let owner = self.state.document(level.owner)?;
+            let placed = owner.as_assembly()?.document().occurrences();
+            let mut ids = placed.iter().map(|row| row.session_id);
+            let edited = ids.position(|id| id == level.occurrence)?;
+            let names = placed.iter().map(|row| row.name.clone()).collect();
+            Some((owner.display_name().to_owned(), names, edited))
+        });
+        rows.collect()
+    }
+
     /// Undo the last change of the document in front, or the last step between levels.
     ///
     /// # Example

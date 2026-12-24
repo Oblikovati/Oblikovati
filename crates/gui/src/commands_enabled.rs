@@ -166,6 +166,7 @@ impl GuiShellAction {
                 state.document_type == Some(oblikovati_api::types::DOCUMENT_PART)
                     && !state.transaction_open
             }
+            Self::CloseComponentProperties => state.component_properties.is_some(),
             Self::ComponentCreation(_) => state.component_creation.is_some(),
             Self::OpenHistoryBrowser => !state.histories.is_empty(),
             Self::JumpHistoryTo { document, position } => {

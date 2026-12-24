@@ -257,7 +257,8 @@ impl RibbonKeyTips {
 pub(crate) fn tab_tip(tab: RibbonTab) -> char {
     match tab {
         RibbonTab::GetStarted => 'H',
-        RibbonTab::Model | RibbonTab::SheetMetal => 'M',
+        RibbonTab::Model => 'M',
+        RibbonTab::SheetMetal => 'L',
         RibbonTab::Assemble | RibbonTab::Annotate => 'A',
         RibbonTab::PlaceViews | RibbonTab::Presentation => 'P',
         RibbonTab::Sketch => 'S',

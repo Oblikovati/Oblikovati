@@ -36,7 +36,9 @@ mod wire_state_codec;
 pub use assembly::{
     AssemblyOccurrenceRecipe, AssemblyRelationshipKind, AssemblyRelationshipRecipe,
 };
-pub use assembly_in_place::effective_bom_structure;
+pub use assembly_in_place::{
+    default_bom_structure, effective_bom_structure, is_bom_structure_overridden,
+};
 pub use assembly_joint::AssemblyJointRecipe;
 pub use assembly_pattern::AssemblyPatternRecipe;
 pub use codec::AssemblyCodec;

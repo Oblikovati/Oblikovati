@@ -189,6 +189,7 @@ pub enum GuiShellAction {
     SectionView(crate::GuiSectionViewAction),
     SketchMove(crate::GuiSketchMoveAction),
     ComponentCreation(crate::GuiComponentCreationAction),
+    CloseComponentProperties,
     Dimension(crate::GuiDimensionAction),
     Save,
     UpdatePart,

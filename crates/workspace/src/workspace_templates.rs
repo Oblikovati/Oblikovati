@@ -134,7 +134,7 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
-    fn template_material(&self, assets: &DocumentAssets) -> TemplateMaterial {
+    pub(crate) fn template_material(&self, assets: &DocumentAssets) -> TemplateMaterial {
         let Some(id) = assets.assignments.part_material_id() else {
             return TemplateMaterial::Unassigned;
         };

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The placed components of an assembly in the Model Browser (#4308).
 
-use crate::accessible_controls::AccessibleControls;
 use crate::{
     GuiBrowserChoice, GuiBrowserOccurrence, GuiCommandState, GuiModelBrowser, GuiShellAction,
 };
@@ -60,36 +59,7 @@ impl ComponentRows<'_> {
         }
     }
 
-    /// Only the open assembly can change its own components.
-    fn menu(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
-        let Some(_menu) = self.ui.begin_popup_context_item() else {
-            return;
-        };
-        self.edit_row(row, actions);
-        let owned = row.path.len() == 1;
-        if !owned {
-            self.ui.text_disabled("Open its own assembly to change it");
-        }
-        for (label, checked, choice) in switches(row) {
-            let enabled = owned && !self.state.transaction_open;
-            let item = self.ui.menu_row_config(label);
-            let chosen = item.selected(checked).enabled(enabled).build();
-            crate::accessibility::record_list_item(self.ui, label, enabled);
-            if chosen {
-                actions.push(self.action(choice));
-            }
-        }
-    }
-
-    fn edit_row(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
-        let editable = !row.suppressed && !row.virtual_ && !self.state.transaction_open;
-        if self.ui.menu_row_config("Edit").enabled(editable).build() {
-            let choice = GuiBrowserChoice::EditOccurrence(row.path.clone());
-            actions.push(self.action(choice));
-        }
-    }
-
-    fn action(&self, choice: GuiBrowserChoice) -> GuiShellAction {
+    pub(super) fn action(&self, choice: GuiBrowserChoice) -> GuiShellAction {
         GuiShellAction::BrowserChoice {
             document: self.state.document.unwrap_or(0),
             choice,
@@ -103,43 +73,4 @@ pub(crate) fn relationship_rows(ui: &Ui, names: &[String]) {
         ui.bullet_text(name);
         crate::accessibility::record_tree_item(ui, name, true);
     }
-}
-
-/// Each switch of the menu, its present value, and the choice that changes it.
-fn switches(row: &GuiBrowserOccurrence) -> [(&'static str, bool, GuiBrowserChoice); 4] {
-    let path = || row.path.clone();
-    [
-        (
-            "Visibility",
-            !row.hidden,
-            GuiBrowserChoice::SetOccurrenceVisible {
-                path: path(),
-                visible: row.hidden,
-            },
-        ),
-        (
-            "Enabled",
-            !row.disabled,
-            GuiBrowserChoice::SetOccurrenceEnabled {
-                path: path(),
-                enabled: row.disabled,
-            },
-        ),
-        (
-            "Grounded",
-            row.grounded,
-            GuiBrowserChoice::SetOccurrenceGrounded {
-                path: path(),
-                grounded: !row.grounded,
-            },
-        ),
-        (
-            "Suppress",
-            row.suppressed,
-            GuiBrowserChoice::SetOccurrenceSuppressed {
-                path: path(),
-                suppressed: !row.suppressed,
-            },
-        ),
-    ]
 }

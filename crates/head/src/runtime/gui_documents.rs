@@ -62,6 +62,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_document_windows(&mut commands);
         self.apply_in_place_edit(&mut commands);
         self.apply_component_creation(&mut commands);
+        self.apply_component_properties(&mut commands);
         commands
     }
 
@@ -137,11 +138,11 @@ fn build_gui_doc_info<F: DocumentFiles>(
         id: id.raw(),
         name,
         type_: doc_kind_wire_label(doc.kind()).to_owned(),
+        sub_type: doc.metadata().sub_type.clone(),
         dirty: doc.is_dirty(),
         visible: true,
         active: active_id == Some(id),
         express: ws.is_express_document(id),
-        ..DocumentInfo::default()
     }
 }
 

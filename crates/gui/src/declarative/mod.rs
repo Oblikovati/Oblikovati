@@ -10,6 +10,7 @@ mod addin_panels;
 mod assembly_panel_specs;
 pub mod assembly_panels;
 mod asset_panel;
+mod browser_component_menu;
 pub(crate) mod browser_components;
 pub(crate) mod browser_representations;
 pub mod catalog_chrome;
@@ -67,6 +68,9 @@ pub use in_place_return::GuiInPlaceReturns;
 pub use marking_commands::marking_commands;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use operation_dialogs::component_creation::types::*;
+pub use operation_dialogs::component_properties::{
+    GuiComponentMass, GuiComponentProperties, GuiPropertyTab,
+};
 pub use operation_dialogs::constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState};
 pub use operation_dialogs::section_view::types::*;
 pub use operation_dialogs::sketch_move::{

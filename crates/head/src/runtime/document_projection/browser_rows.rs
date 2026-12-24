@@ -169,6 +169,26 @@ pub(super) fn occurrences(
     rows
 }
 
+/// The API gives no structure of a component, thus it comes from the workspace.
+pub(super) fn show_structures(rows: &mut [GuiBrowserOccurrence], structures: Vec<[String; 2]>) {
+    for (row, [default, own]) in rows.iter_mut().zip(structures) {
+        row.bom_default = default;
+        row.bom_override = own;
+    }
+}
+
+/// `Default (Purchased)`, or the own structure of the component.
+pub(in crate::runtime) fn structure_text([default, own]: &[String; 2]) -> String {
+    let word = if own.is_empty() { default } else { own };
+    let mut letters = word.chars();
+    let first = letters.next().map(|letter| letter.to_ascii_uppercase());
+    let word: String = first.into_iter().chain(letters).collect();
+    match own.is_empty() {
+        true => format!("Default ({word})"),
+        false => word,
+    }
+}
+
 /// Each component of the assembly as a selected item, with the path of its row.
 pub(super) fn component_items(
     key: &ProjectionKey,

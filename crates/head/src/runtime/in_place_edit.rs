@@ -4,7 +4,7 @@
 
 use super::DesktopRuntime;
 use oblikovati_api::wire::{METHOD_ASSEMBLY_OCCURRENCES, OccurrenceInfo, OccurrencesResult};
-use oblikovati_gui::{GuiCommandState, GuiInPlaceReturns, GuiOccurrencePath};
+use oblikovati_gui::{GuiCommandState, GuiEditedLevel, GuiInPlaceReturns, GuiOccurrencePath};
 use oblikovati_workspace::{DocumentFiles, Workspace, WorkspaceError};
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -87,6 +87,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             commands.undo_label = Some(label);
         }
         commands.redo_label = redo.or(commands.redo_label.take());
+    }
+
+    /// The assemblies around the edited component, for its rows in the browser.
+    pub(super) fn edited_levels(&self) -> Vec<GuiEditedLevel> {
+        let levels = self.workspace.in_place_assemblies().into_iter();
+        let level = |(assembly, components, edited)| GuiEditedLevel {
+            assembly,
+            components,
+            edited,
+        };
+        levels.map(level).collect()
     }
 
     /// The identity at each level of a browser row, which has the ordinals.

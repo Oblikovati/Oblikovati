@@ -15,10 +15,20 @@ pub enum GuiBrowserKind {
     Drawing,
     Presentation,
 }
+/// One assembly around a component that is edited in place.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiEditedLevel {
+    pub assembly: String,
+    pub components: Vec<String>,
+    /// The position of the edited component in `components`.
+    pub edited: usize,
+}
 /// Immutable document structure; only the desktop owner can activate an edit.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiModelBrowser {
     pub name: String,
+    /// The assemblies around the document, from the top one, during an edit in place.
+    pub edited_in: Vec<GuiEditedLevel>,
     pub kind: GuiBrowserKind,
     /// Persistent document identity used to emit document-qualified datum references (#3983).
     pub document_guid: Option<oblikovati_foundation::DocumentGuid>,

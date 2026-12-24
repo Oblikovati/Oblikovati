@@ -89,6 +89,8 @@ pub struct GuiCommandState {
     pub in_place_returns: crate::declarative::GuiInPlaceReturns,
     /// The Create In-Place Component window is open.
     pub component_creation: Option<crate::GuiComponentCreation>,
+    /// The component whose Properties window is open.
+    pub component_properties: Option<crate::GuiComponentProperties>,
     /// The owner has a certified extrusion service.
     pub extrude_available: bool,
     /// The Dimension tool runs: one click on a label opens its value.

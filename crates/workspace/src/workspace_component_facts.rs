@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! What the menu and the Properties window of a component show (#4433).
+
+use crate::{
+    TemplateMaterial, host, session::OpenDocument, types::WorkspaceError, workspace::Workspace,
+};
+use oblikovati_api::wire::MassPropertiesResult;
+use oblikovati_assembly::{default_bom_structure, is_bom_structure_overridden};
+use oblikovati_foundation::DocumentId;
+use oblikovati_storage::DocumentFiles;
+
+impl<F: DocumentFiles> Workspace<F> {
+    /// The default structure and the own structure of each component of the assembly in front, for
+    /// the bill of materials. The second text is empty for a component without its own structure.
+    ///
+    /// # Example
+    /// ```
+    /// let files = oblikovati_workspace::MemoryDocumentFiles::default();
+    /// assert!(oblikovati_workspace::Workspace::new(files).component_structures().is_empty());
+    /// ```
+    pub fn component_structures(&self) -> Vec<[String; 2]> {
+        let front = self.state.active_document();
+        let assembly = front.and_then(OpenDocument::as_assembly);
+        let placed = assembly.map(|assembly| assembly.document().occurrences());
+        let rows = placed.unwrap_or_default().iter();
+        rows.map(|row| {
+            let own = is_bom_structure_overridden(row).then(|| row.bom_structure.trim());
+            [
+                default_bom_structure(row),
+                own.unwrap_or_default().to_owned(),
+            ]
+        })
+        .collect()
+    }
+
+    /// The open document of a component of the assembly in front; `None` for a virtual component.
+    ///
+    /// # Example
+    /// ```
+    /// let files = oblikovati_workspace::MemoryDocumentFiles::default();
+    /// assert!(oblikovati_workspace::Workspace::new(files).document_of_component(1).is_err());
+    /// ```
+    pub fn document_of_component(
+        &self,
+        occurrence: u64,
+    ) -> Result<Option<DocumentId>, WorkspaceError> {
+        let front = self.state.active_document();
+        let front = front.filter(|document| document.as_assembly().is_some());
+        let assembly = front.map(OpenDocument::id).ok_or_else(|| {
+            WorkspaceError::NotFound("component document: expected an assembly in front".into())
+        })?;
+        let placed = self.state.require_assembly(assembly)?.document();
+        let mut rows = placed.occurrences().iter();
+        let row = rows.find(|row| row.session_id == occurrence);
+        let row = row.ok_or_else(|| {
+            WorkspaceError::NotFound(format!(
+                "component {occurrence}: expected a component of assembly {}",
+                assembly.raw()
+            ))
+        })?;
+        if row.virtual_ {
+            return Ok(None);
+        }
+        let document = self.state.dependencies.source_of(assembly, &row.component);
+        document.map(Some).ok_or_else(|| {
+            WorkspaceError::NotFound(format!(
+                "component {:?} of {:?}: expected a loaded document",
+                row.name, row.component
+            ))
+        })
+    }
+
+    /// The appearance that a component has in place of the one of its material.
+    ///
+    /// # Example
+    /// ```
+    /// let files = oblikovati_workspace::MemoryDocumentFiles::default();
+    /// assert!(oblikovati_workspace::Workspace::new(files).component_appearance(1).is_none());
+    /// ```
+    pub fn component_appearance(&self, occurrence: u64) -> Option<String> {
+        let assembly = self.state.active_document()?.as_assembly()?.document();
+        let own = assembly.occurrence_asset_override(occurrence)?;
+        own.appearance_id.clone()
+    }
+
+    /// Mass, area, and volume of an open part or assembly. A document without a body has zeros.
+    ///
+    /// # Example
+    /// ```
+    /// let files = oblikovati_workspace::MemoryDocumentFiles::default();
+    /// let id = oblikovati_foundation::DocumentId::new(9).unwrap();
+    /// assert!(oblikovati_workspace::Workspace::new(files).document_mass(id).is_err());
+    /// ```
+    pub fn document_mass(
+        &mut self,
+        id: DocumentId,
+    ) -> Result<MassPropertiesResult, WorkspaceError> {
+        let mass = host::document_mass(&mut self.state, id);
+        mass.map_err(|cause| WorkspaceError::Domain(cause.0))
+    }
+
+    /// The material of an open part; `None` for a document that is not a part.
+    ///
+    /// # Example
+    /// ```
+    /// let files = oblikovati_workspace::MemoryDocumentFiles::default();
+    /// let id = oblikovati_foundation::DocumentId::new(9).unwrap();
+    /// assert!(oblikovati_workspace::Workspace::new(files).document_material(id).is_none());
+    /// ```
+    pub fn document_material(&self, id: DocumentId) -> Option<TemplateMaterial> {
+        let part = self.state.document(id)?.as_part()?;
+        Some(self.template_material(part.document().assets()))
+    }
+}

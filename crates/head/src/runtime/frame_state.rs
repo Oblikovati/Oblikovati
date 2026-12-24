@@ -55,6 +55,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) section_view: oblikovati_gui::GuiSectionViewState,
     pub(super) section_planes: [section_view_modals::SectionPlaneDraft; 2],
     pub(super) component_creation: super::component_creation::ComponentCreation,
+    pub(super) component_properties: Option<super::component_properties::OpenComponent>,
     pub(super) constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,
     pub(super) sketch_move: Option<oblikovati_gui::GuiSketchMoveStatus>,
     pub(super) sketch_move_picked: Vec<u64>,

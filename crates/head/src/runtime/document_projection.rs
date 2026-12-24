@@ -4,14 +4,14 @@
 //! come from the same rows, without the keys of their faces and edges.
 
 mod asset_choices;
-mod browser_rows;
+pub(super) mod browser_rows;
 mod drawing_sheets;
 mod representations;
 
 use super::DesktopRuntime;
 use browser_rows::Relationship;
 use oblikovati_api::{
-    types::SketchSettings,
+    types::{SUB_TYPE_SHEET_METAL_PART, SketchSettings},
     wire::{
         AssemblyJointsResult, BodyInfo, ConstraintsResult, DocumentUnitsInfo,
         ListAppearancesResult, ListMaterialsResult, ListParametersResult, ListPropertiesResult,
@@ -28,7 +28,7 @@ use oblikovati_api::{
 use oblikovati_foundation::{DocumentId, DocumentKind};
 use oblikovati_gui::declarative::view_models::drawing::GuiDrawingDocument;
 use oblikovati_gui::{GuiBrowserKind, GuiCommandState, GuiModelBrowser, GuiOccurrencePath};
-use oblikovati_workspace::DocumentFiles;
+use oblikovati_workspace::{DocumentFiles, OpenDocument};
 use serde::de::DeserializeOwned;
 
 /// State of one document at one revision of the workspace.
@@ -97,6 +97,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             });
         projection.key = key;
         self.frame.projection = projection;
+        self.refresh_component_properties();
         if let Some(issue) = issues.first() {
             self.status_message = format!("Model browser is not complete: {issue}");
         }
@@ -139,7 +140,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let kind = document.kind();
         let mut browser = GuiModelBrowser {
             name: key.name.clone(),
-            kind: browser_kind(kind),
+            edited_in: self.edited_levels(),
+            kind: browser_kind(kind, is_sheet_metal(document)),
             document_guid: Some(document.guid()),
             has_origin: matches!(kind, DocumentKind::Part | DocumentKind::Assembly),
             path: document
@@ -156,6 +158,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 *components = browser_rows::component_items(key, placed.as_ref());
                 let relationships = self.read_relationships(issues);
                 browser.occurrences = browser_rows::occurrences(key, placed, &relationships);
+                let structures = self.workspace.component_structures();
+                browser_rows::show_structures(&mut browser.occurrences, structures);
                 browser.assembly_relationships =
                     relationships.into_iter().map(|it| it.name).collect();
                 browser.features.clear();
@@ -302,8 +306,13 @@ fn apply_history(commands: &mut GuiCommandState, history: &TransactionHistory) {
     commands.histories = vec![history.clone()];
 }
 
-fn browser_kind(kind: DocumentKind) -> GuiBrowserKind {
+fn is_sheet_metal(document: &OpenDocument) -> bool {
+    document.metadata().sub_type == SUB_TYPE_SHEET_METAL_PART.0
+}
+
+fn browser_kind(kind: DocumentKind, sheet_metal: bool) -> GuiBrowserKind {
     match kind {
+        DocumentKind::Part if sheet_metal => GuiBrowserKind::SheetMetal,
         DocumentKind::Part => GuiBrowserKind::Part,
         DocumentKind::Assembly => GuiBrowserKind::Assembly,
         DocumentKind::Drawing => GuiBrowserKind::Drawing,

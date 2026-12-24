@@ -61,6 +61,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.click_row(document, item, ClickMode::Replace)
             }
             GuiBrowserChoice::EditOccurrence(path) => self.edit_browser_component(path),
+            GuiBrowserChoice::OpenOccurrence(path) => {
+                let id = self.occurrence_id(path)?;
+                self.open_document_of_component(id)
+            }
+            GuiBrowserChoice::OccurrenceProperties(path) => {
+                let id = self.occurrence_id(path)?;
+                self.open_component_properties(path, id)
+            }
+            GuiBrowserChoice::CopyOccurrence(path) => {
+                let item = format!("occurrence/{}", self.occurrence_id(path)?);
+                self.click_row(document, item, ClickMode::Replace)?;
+                self.start_command("Assembly.Copy")
+            }
             GuiBrowserChoice::Nothing => {
                 self.clear_model_items();
                 Ok(())
@@ -194,6 +207,19 @@ fn occurrence_request(
                 Box::new(move |id| {
                     let args = SuppressOccurrenceArgs { id, suppressed };
                     WireRequest::new(METHOD_ASSEMBLY_SUPPRESS, &args)
+                }),
+            ))
+        }
+        GuiBrowserChoice::SetOccurrenceStructure { path, structure } => {
+            let structure = structure.clone();
+            Some((
+                path,
+                Box::new(move |occurrence| {
+                    let args = SetBOMStructureArgs {
+                        occurrence,
+                        structure,
+                    };
+                    WireRequest::new(METHOD_ASSEMBLY_SET_BOM_STRUCTURE, &args)
                 }),
             ))
         }

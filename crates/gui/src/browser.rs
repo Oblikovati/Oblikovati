@@ -11,6 +11,8 @@ use oblikovati_foundation::DocumentSketchId;
 
 #[path = "browser_types.rs"]
 mod browser_types;
+#[path = "browser_edited_in.rs"]
+mod edited_in;
 pub use browser_types::*;
 #[path = "browser_sketch_row.rs"]
 pub(crate) mod sketch_rows;
@@ -44,6 +46,19 @@ pub(crate) fn browser_contents(
     browser_origin::follow_keys(ui, view, actions, state);
     view.follow_relationships();
     let _document = ui.push_id(format!("document-{:?}", state.document));
+    edited_in::inside_assemblies(ui, &browser.edited_in, || {
+        document_rows(ui, state, browser, view, actions);
+    });
+}
+
+/// The rows of the document in front.
+fn document_rows(
+    ui: &Ui,
+    state: &GuiCommandState,
+    browser: &GuiModelBrowser,
+    view: &mut BrowserView,
+    actions: &mut Vec<GuiShellAction>,
+) {
     crate::application::model_browser::browser_root::root_row(ui, state, browser, view, actions);
     if let Some(query) = view.query().map(str::to_owned) {
         crate::application::workspace_layout::browser_view::search_results(

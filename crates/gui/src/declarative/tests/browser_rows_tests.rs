@@ -7,9 +7,9 @@ use crate::declarative::operation_dialogs::constraint_dialog::{
 use crate::declarative::view_models::part_views::{GuiModelStateMembers, GuiPartDesignViews};
 use crate::*;
 
-struct Probe {
+pub(super) struct Probe {
     engine: GuiFrameEngine,
-    request: GuiFrameRequest,
+    pub(super) request: GuiFrameRequest,
 }
 
 impl Probe {
@@ -36,7 +36,7 @@ impl Probe {
         self.engine.frame(&self.request).unwrap()
     }
 
-    fn find(&mut self, label: &str) -> GuiAccessibleWidget {
+    pub(super) fn find(&mut self, label: &str) -> GuiAccessibleWidget {
         self.frame(Vec::new());
         let widgets = self.frame(Vec::new()).accessible_widgets;
         let labels: Vec<_> = widgets.iter().map(|it| it.label.clone()).collect();
@@ -44,7 +44,7 @@ impl Probe {
         found.unwrap_or_else(|| panic!("no {label:?} in {labels:?}"))
     }
 
-    fn press(&mut self, label: &str, button: GuiPointerButton) -> Vec<GuiShellAction> {
+    pub(super) fn press(&mut self, label: &str, button: GuiPointerButton) -> Vec<GuiShellAction> {
         let [left, top, right, bottom] = self.find(label).bounds;
         // A row of the browser is as wide as its panel; its text is on the left.
         let at = [left + ((right - left) / 2.).min(60.), (top + bottom) / 2.];
@@ -56,13 +56,13 @@ impl Probe {
         actions
     }
 
-    fn choose(&mut self, row: &str, item: &str) -> Vec<GuiShellAction> {
+    pub(super) fn choose(&mut self, row: &str, item: &str) -> Vec<GuiShellAction> {
         self.press(row, GuiPointerButton::Right);
         self.press(item, GuiPointerButton::Left)
     }
 }
 
-fn asks(actions: &[GuiShellAction], expected: &GuiBrowserChoice) -> bool {
+pub(super) fn asks(actions: &[GuiShellAction], expected: &GuiBrowserChoice) -> bool {
     actions.iter().any(|action| {
         matches!(action, GuiShellAction::BrowserChoice { document: 12, choice } if choice == expected)
     })
@@ -77,7 +77,7 @@ fn state(browser: GuiModelBrowser, authoring: GuiAuthoringContext) -> GuiCommand
     }
 }
 
-fn bolt() -> GuiBrowserOccurrence {
+pub(super) fn bolt() -> GuiBrowserOccurrence {
     GuiBrowserOccurrence {
         path: vec![(12, 1, 0)],
         name: "Bolt:1".into(),
@@ -96,7 +96,7 @@ fn bolt() -> GuiBrowserOccurrence {
     }
 }
 
-fn assembly() -> Probe {
+pub(super) fn assembly() -> Probe {
     let browser = GuiModelBrowser {
         name: "Frame".into(),
         kind: GuiBrowserKind::Assembly,

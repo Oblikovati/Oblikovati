@@ -90,7 +90,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn projected_part(&self) -> Option<&GuiModelBrowser> {
         let browser = self.frame.projection.browser();
-        browser.filter(|browser| browser.kind == GuiBrowserKind::Part)
+        browser.filter(|browser| {
+            matches!(
+                browser.kind,
+                GuiBrowserKind::Part | GuiBrowserKind::SheetMetal
+            )
+        })
     }
 
     pub(super) fn apply_model_state_table(

@@ -2,6 +2,7 @@
 //! Dialogs of multi-step operations whose stage the host owns: Section View, sketch Move, the
 //! Create Constraint notice, Create In-Place Component, and the menu of the viewport (#4308).
 pub mod component_creation;
+pub mod component_properties;
 pub mod constraint_dialog;
 pub(crate) mod inference_scope;
 pub(crate) mod precise_input;
@@ -32,6 +33,7 @@ pub(crate) struct OperationDialogs {
     inference_scope: inference_scope::InferenceScopeUi,
     precise_input: precise_input::PreciseInputUi,
     component_creation: component_creation::ComponentCreationUi,
+    component_properties: component_properties::ComponentPropertiesUi,
 }
 
 impl OperationDialogs {
@@ -39,6 +41,7 @@ impl OperationDialogs {
         self.sketch_move.register_dockable(registry)?;
         self.inference_scope.register_dockable(registry)?;
         self.component_creation.register_dockable(registry)?;
+        self.component_properties.register_dockable(registry)?;
         self.precise_input.register_dockable(registry)
     }
 
@@ -46,6 +49,7 @@ impl OperationDialogs {
         self.sketch_move.sync_before_docking(state);
         self.inference_scope.sync_before_docking(state);
         self.component_creation.sync_before_docking(state);
+        self.component_properties.sync_before_docking(state);
         self.precise_input.sync_before_docking(state);
     }
 
@@ -72,6 +76,7 @@ impl OperationDialogs {
         self.inference_scope.draw(ui, state, actions);
         self.precise_input.draw(ui, state, actions);
         self.component_creation.draw(ui, state, actions);
+        self.component_properties.draw(ui, state, actions);
     }
 }
 

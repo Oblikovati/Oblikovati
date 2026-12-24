@@ -43,6 +43,17 @@ pub enum GuiBrowserChoice {
     Occurrence(crate::GuiOccurrencePath),
     /// Edit a component in its assembly; the path can go through subassemblies.
     EditOccurrence(crate::GuiOccurrencePath),
+    /// Show the document of a component by itself.
+    OpenOccurrence(crate::GuiOccurrencePath),
+    /// Start Copy Components with this component.
+    CopyOccurrence(crate::GuiOccurrencePath),
+    /// Open the Properties window of a component.
+    OccurrenceProperties(crate::GuiOccurrencePath),
+    /// Change how the bill of materials counts a component.
+    SetOccurrenceStructure {
+        path: crate::GuiOccurrencePath,
+        structure: oblikovati_api::types::BOMStructure,
+    },
     /// Change the suppression state of an assembly-owned occurrence.
     SetOccurrenceSuppressed {
         path: crate::GuiOccurrencePath,
