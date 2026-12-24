@@ -30,6 +30,7 @@ mod missing_fixtures;
 mod nested_weston;
 mod process_pool;
 pub mod report;
+mod run_folder;
 mod scroll_into_view;
 mod sketch_points;
 pub mod snapshot;
@@ -52,6 +53,8 @@ mod fixture_tests;
 mod nested_weston_tests;
 #[cfg(test)]
 mod report_tests;
+#[cfg(test)]
+mod run_folder_tests;
 #[cfg(test)]
 mod unit_tests;
 #[cfg(test)]

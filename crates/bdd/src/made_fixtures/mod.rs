@@ -8,6 +8,7 @@
 mod pictures;
 mod tables;
 
+use crate::run_folder::RunFolder;
 use std::{
     path::{Path, PathBuf},
     sync::OnceLock,
@@ -56,16 +57,13 @@ const MADE: &[(&str, Contents)] = &[
 
 /// The path of the made file or folder; `None` when the harness does not make it.
 pub(crate) fn find(relative: &str) -> Result<Option<PathBuf>, String> {
-    static ROOT: OnceLock<Result<tempfile::TempDir, String>> = OnceLock::new();
+    static ROOT: OnceLock<Result<RunFolder, String>> = OnceLock::new();
     let root = ROOT.get_or_init(make_all).as_ref().map_err(Clone::clone)?;
     Ok(Some(root.path().join(relative)).filter(|path| path.exists()))
 }
 
-fn make_all() -> Result<tempfile::TempDir, String> {
-    let root = tempfile::Builder::new()
-        .prefix("oblikovati-bdd-made-")
-        .tempdir()
-        .map_err(|cause| format!("folder for the made fixtures: {cause}"))?;
+fn make_all() -> Result<RunFolder, String> {
+    let root = RunFolder::new("oblikovati-bdd-made-")?;
     for (relative, contents) in MADE {
         write_new(&root.path().join(relative), &contents())?;
     }

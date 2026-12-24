@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pinned `MCAD-Scenarios` snapshot restoration and strict `OBK_BDD_REQUIRE_PINNED=1` enforcement.
 
+use crate::run_folder::{RunFolder, python};
 use std::{
     ffi::OsString,
     path::{Path, PathBuf},
@@ -11,7 +12,7 @@ use std::{
 static RESTORED_CHECKOUT: OnceLock<Result<RestoredSnapshot, String>> = OnceLock::new();
 
 struct RestoredSnapshot {
-    _dir: tempfile::TempDir,
+    _folder: RunFolder,
     checkout: PathBuf,
 }
 
@@ -137,14 +138,11 @@ fn restored_default_checkout() -> Result<PathBuf, String> {
 }
 
 fn restore_fresh_snapshot() -> Result<RestoredSnapshot, String> {
-    let dir = tempfile::Builder::new()
-        .prefix("oblikovati-bdd-")
-        .tempdir()
-        .map_err(|e| format!("scenario checkout tempdir: {e}"))?;
-    let checkout = dir.path().join("checkout");
+    let folder = RunFolder::new("oblikovati-bdd-")?;
+    let checkout = folder.path().join("checkout");
     verify_command(&checkout, true)?;
     Ok(RestoredSnapshot {
-        _dir: dir,
+        _folder: folder,
         checkout,
     })
 }
@@ -169,8 +167,7 @@ pub fn verify_command(root: &Path, restore: bool) -> Result<(), String> {
 
 fn verifier_command(restore: bool) -> Command {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let python = if cfg!(windows) { "python" } else { "python3" };
-    let mut cmd = Command::new(python);
+    let mut cmd = Command::new(python());
     cmd.arg("-B").arg(repo.join("tools/bdd/verify_snapshot.py"));
     if restore {
         cmd.arg("--restore");
