@@ -80,6 +80,6 @@ fn category_and_capture_code_absent(world: &mut BddWorld) {
 
 #[then("the previously accepted width and Fillet1 values remain.")]
 fn accepted_width_and_fillet1_remain(world: &mut BddWorld) {
-    wait_for_column(world, "width", &["40 mm", "40 mm"]);
+    wait_for_column(world, "width", &["4 cm", "4 cm"]);
     wait_for_column(world, "Fillet1", &["Compute", "Suppress"]);
 }

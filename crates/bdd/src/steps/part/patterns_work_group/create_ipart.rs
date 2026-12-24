@@ -5,6 +5,7 @@ use super::ipart_table::{cell_center, wait_for_column};
 use crate::{
     a11y::A11yNode,
     steps::part::{
+        panel,
         patterns_work_group::ops::assert_body_valid,
         shared::{
             assert_text_visible, assert_widget_visible, click_part_widget,
@@ -69,7 +70,8 @@ fn open_ipart_and_add_width(world: &mut BddWorld) {
 
 #[then("the member table contains a width column with the 40 mm value")]
 fn table_has_width_40mm(world: &mut BddWorld) {
-    wait_for_column(world, "width", &["40 mm"]);
+    // The fixture has the width in centimetres: 4 cm is the 40 mm of the scenario.
+    wait_for_column(world, "width", &["4 cm"]);
 }
 
 #[given("the user opens Create iPart and adds Fillet1 from Suppression to the table")]
@@ -105,8 +107,10 @@ fn second_member_has_compute(world: &mut BddWorld) {
 #[when("its Fillet1 cell is set to Suppress")]
 fn set_fillet1_suppress(world: &mut BddWorld) {
     click_last_cell(world, "Fillet1", "Compute");
-    let state = world.click_widget_with_role("Suppress", "list item");
-    state.expect("the Suppress state in the list of the cell");
+    // The rows of the open list have no place in the first frame.
+    panel::press(world, "Suppress", "list item");
+    // The next click must not come before the list is closed.
+    wait_for_column(world, "Fillet1", &["Compute", "Suppress"]);
 }
 
 /// Wait for the row of a member in the browser. The active row has a mark after the name.
