@@ -96,6 +96,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    /// The point or the curve that the last click selected.
+    pub(in crate::runtime) fn clicked_spatial_entity(&self) -> Option<u64> {
+        let pick = self.shown_spatial_pick()?;
+        match &pick.items[pick.active].0 {
+            SpatialItem::Entity(item) => item.split_once(':')?.1.parse().ok(),
+            SpatialItem::Mark(_) => None,
+        }
+    }
+
     fn shown_spatial_pick(&self) -> Option<&SpatialPick> {
         let pick = self.frame.spatial_pick.as_ref()?;
         let (item, _) = pick.items.get(pick.active)?;

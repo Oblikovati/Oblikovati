@@ -5,7 +5,7 @@
 use crate::runtime::DesktopRuntime;
 use oblikovati_command_core::SketchAnnotation;
 use oblikovati_foundation::{DocumentId, DocumentSketchId};
-use oblikovati_gui::{GuiCommandState, GuiConstraintFilters, GuiShellAction, GuiViewportMenuRow};
+use oblikovati_gui::{GuiCommandState, GuiConstraintFilters, GuiShellAction};
 use oblikovati_workspace::DocumentFiles;
 use std::collections::BTreeSet;
 
@@ -145,7 +145,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    fn relations_of_item(&self, item: u64) -> BTreeSet<u64> {
+    pub(in crate::runtime) fn relations_of_item(&self, item: u64) -> BTreeSet<u64> {
         let relations = self.spatial_relation_rows();
         let of_item = relations.filter(|(_, related)| related.contains(&item));
         of_item.map(|(id, _)| id).collect()
@@ -215,23 +215,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(in crate::runtime) fn selected_spatial_mark(&self) -> Option<u64> {
         self.frame.spatial_marks.selected
-    }
-
-    pub(in crate::runtime) fn spatial_mark_rows(&self) -> Vec<GuiViewportMenuRow> {
-        let row = |label: &str, action| GuiViewportMenuRow {
-            label: label.into(),
-            checked: false,
-            enabled: true,
-            action,
-        };
-        let marks = GuiShellAction::SetSketchConstraintMarks;
-        let chosen = self.frame.viewport_menu.relation;
-        let hide = chosen.map(|id| row("Hide", GuiShellAction::HideSketchConstraint(id)));
-        let all = [
-            row("Show All Constraints", marks(true)),
-            row("Hide All Constraints", marks(false)),
-        ];
-        hide.into_iter().chain(all).collect()
     }
 
     /// Run a row of the menu or the dialog in a 3D sketch; false for each other action.

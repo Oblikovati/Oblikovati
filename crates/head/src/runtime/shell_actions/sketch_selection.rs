@@ -81,6 +81,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::ToggleSketchFormat(format) => Some(self.toggle_sketch_format(*format)),
             GuiShellAction::ToggleCenterPointFormat => Some(self.toggle_center_point_format()),
             GuiShellAction::SketchPickCue(choice) => Some(self.use_sketch_pick_cue(*choice)),
+            GuiShellAction::RemoveSpatialRelations(ids) => Some(self.remove_relations(ids)),
             GuiShellAction::Measure(choice) => Some(self.use_measure_panel(*choice)),
             GuiShellAction::EnterPrecisePoint(point) => Some(self.enter_precise_point(point)),
             _ => None,

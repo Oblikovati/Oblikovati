@@ -160,3 +160,28 @@ fn the_cue_offers_the_mark_the_point_and_the_curve_at_the_click() {
     .expect("list");
     assert!(rt.close_spatial_pick_list() && !rt.close_spatial_pick_list());
 }
+
+#[test]
+fn the_menu_of_a_fixed_line_removes_only_its_fix() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_relations();
+    act(&mut rt, GuiShellAction::SetSketchConstraintMarks(true));
+    frame(&mut rt);
+    let at = rt.view_pixel([4.0, 1.2, 0.0]).expect("pixel");
+    assert_eq!(rt.select_in_spatial_sketch(at, ClickMode::Keep), Ok(true));
+    let rows = rt.spatial_mark_rows();
+    let labels: Vec<_> = rows.iter().map(|row| row.label.as_str()).collect();
+    assert_eq!(
+        labels[..3],
+        [
+            "Show Constraints",
+            "Remove Fix Constraints",
+            "Delete Constraints"
+        ]
+    );
+    rt.run_action(&rows[1].action).expect("remove Fix");
+    assert_eq!(rt.status_message(), "Deleted 1 constraint");
+    assert_eq!(marks(&mut rt), ["//", "//"]);
+    let refused = rt.remove_relations(&[999]).expect_err("no such relation");
+    assert!(refused.contains("999"), "{refused}");
+}

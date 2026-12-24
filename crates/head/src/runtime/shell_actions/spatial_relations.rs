@@ -205,8 +205,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The items that the running command has, as the view outlines them.
     pub(in crate::runtime) fn relation_items(&self) -> Option<Vec<String>> {
         let tool = self.frame.spatial_relation.as_ref()?;
-        let curves = tool.picks.iter().filter(|(_, is_point)| !is_point);
-        Some(curves.map(|(id, _)| format!("entity:{id}")).collect())
+        let items = tool.picks.iter().map(|(id, is_point)| match is_point {
+            true => format!("point:{id}"),
+            false => format!("entity:{id}"),
+        });
+        Some(items.collect())
     }
 
     /// Give a left click to the running command; false when the event is not for it.

@@ -17,6 +17,7 @@ mod requests;
 pub(in crate::runtime) mod sheet_tools;
 mod sketch_measure;
 mod sketch_selection;
+mod spatial_mark_menu;
 pub(in crate::runtime) mod spatial_marks;
 pub(in crate::runtime) mod spatial_pick_cue;
 pub(in crate::runtime) mod spatial_relations;

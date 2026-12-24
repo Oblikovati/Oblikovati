@@ -210,6 +210,9 @@ impl GuiShellAction {
                 let in_sketch = state.authoring == GuiAuthoringContext::Sketch;
                 (in_sketch || state.active_spatial_sketch.is_some()) && !state.transaction_open
             }
+            Self::RemoveSpatialRelations(_) => {
+                state.active_spatial_sketch.is_some() && !state.transaction_open
+            }
             Self::SetMarkingMenu(_)
             | Self::SetMarkingMenuPreferences(..)
             | Self::SetKeymap(_)

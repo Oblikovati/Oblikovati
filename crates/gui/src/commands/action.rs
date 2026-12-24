@@ -49,6 +49,8 @@ pub enum GuiShellAction {
     MakeRefusedDimensionDriven,
     /// Hide the mark of one relation of the open sketch.
     HideSketchConstraint(u64),
+    /// Remove relations of the open 3D sketch by their identity.
+    RemoveSpatialRelations(Vec<u64>),
     /// Use the cue beside the last click in a sketch.
     SketchPickCue(crate::GuiPickCueChoice),
     /// Use a button of the Measure panel.
