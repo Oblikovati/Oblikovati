@@ -66,13 +66,6 @@ pub(super) fn draw_section(
     crate::accessibility::record_last_item_checked(ui, role, &section.title, true, Some(opened));
     section.collapsed = !opened;
     if !opened {
-        // The text of an open section can be the same as the label of a control in it.
-        crate::accessibility::record_last_item(
-            ui,
-            crate::GuiAccessibleRole::Button,
-            &section.title,
-            true,
-        );
         return;
     }
     for control in &mut section.controls {

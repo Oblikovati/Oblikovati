@@ -40,6 +40,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.section_view = self.frame.section_view.clone();
         commands.constraint_dialog = self.frame.constraint_dialog;
         commands.drawing_prompt = self.frame.drawing_prompt.shown.clone();
+        commands.chooses_model_file = self.frame.drawing_prompt.chooses_model;
         commands.document_loading = self.loading_file();
         commands.sketch_move = self.frame.sketch_move;
         commands.viewport_menu = self.viewport_menu();

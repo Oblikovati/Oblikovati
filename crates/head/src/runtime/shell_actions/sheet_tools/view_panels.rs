@@ -143,7 +143,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.show_panel_after(step);
     }
 
-    pub(super) fn show_panel_after(&mut self, step: CommandLineResult) {
+    pub(in crate::runtime) fn show_panel_after(&mut self, step: CommandLineResult) {
         let refused = !step.error.is_empty();
         self.record_field_edit_feedback(step.error, step.prompt);
         let tool = self.workspace.repl().active_tool();

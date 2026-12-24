@@ -10,7 +10,7 @@ use oblikovati_command_core::{
     InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick,
 };
 use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
-use oblikovati_foundation::{DocumentId, DocumentKind, DomainError, SheetScene};
+use oblikovati_foundation::{DocumentId, DocumentKind, DomainError, GuidSource, SheetScene};
 use oblikovati_storage::DocumentFiles;
 use std::{collections::BTreeMap, path::Path};
 
@@ -167,6 +167,48 @@ impl<F: DocumentFiles> Workspace<F> {
         let drawing = self.drawing_in_front().ok()?;
         let model = last_used_model(self).filter(|_| drawing.model_reference().is_empty())?;
         model.path().is_none().then(|| model.id())
+    }
+
+    /// Open the file of a model and give it to the open panel of a base view. The drawing stays in
+    /// front, and a model that is open already is not opened again.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// struct Zero;
+    /// impl oblikovati_foundation::GuidSource for Zero {
+    ///     fn next_guid(&mut self) -> Result<[u8; 16], oblikovati_foundation::GuidSourceError> {
+    ///         Ok([0; 16])
+    ///     }
+    /// }
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// let file = std::path::Path::new("block.opd");
+    /// assert!(workspace.give_model_to_base_view(file, "1.0", &mut Zero).is_err());
+    /// ```
+    pub fn give_model_to_base_view(
+        &mut self,
+        file: &Path,
+        version: &str,
+        guids: &mut dyn GuidSource,
+    ) -> Result<CommandLineResult, WorkspaceError> {
+        self.drawing_in_front()?;
+        let front = self.state.active_document_id();
+        let model = match self.state.find_open_by_path(file) {
+            Some(open) => open,
+            None => self.open_document(file, version, guids)?,
+        };
+        if let Some(front) = front {
+            self.state.set_active_document(front)?;
+        }
+        let model = self.state.require_document(model)?;
+        if !matches!(model.kind(), DocumentKind::Part | DocumentKind::Assembly) {
+            return Err(WorkspaceError::Invalid(format!(
+                "base view model {file:?}: expected a part or an assembly, got {:?}",
+                model.kind()
+            )));
+        }
+        let path = model.path().unwrap_or(file).to_string_lossy().into_owned();
+        Ok(self.edit_active_tool_field("model", PanelValue::Text(path)))
     }
 
     /// The new panel of a view starts with values from the drawing. A model that has no file is

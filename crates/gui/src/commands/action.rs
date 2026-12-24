@@ -28,6 +28,8 @@ pub enum GuiShellAction {
     OpenSheetMenu(crate::GuiSheetPick),
     /// The answer to [`crate::GuiDrawingPrompt`]: continue, or cancel.
     AnswerDrawingPrompt(bool),
+    /// The user closed the file dialog without a model for the base view.
+    CancelModelFile,
     /// The pointer moved to this point of the sheet of a drawing, while its command needs it.
     PointAtSheet(u64, [f64; 2]),
     OpenAssemblyBom,

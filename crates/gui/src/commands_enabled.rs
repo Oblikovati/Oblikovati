@@ -210,6 +210,7 @@ impl GuiShellAction {
             | Self::SetKeymap(_)
             | Self::RunCommand(_)
             | Self::PickSheet(_)
+            | Self::CancelModelFile
             | Self::OpenSheetMenu(_)
             | Self::DrawingSheet(_)
             | Self::AnswerDrawingPrompt(_)

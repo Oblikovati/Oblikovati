@@ -129,6 +129,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             GuiShellAction::PickSheet(pick) => self.pick_on_sheet(pick),
             GuiShellAction::OpenSheetMenu(pick) => self.open_sheet_menu(pick),
+            GuiShellAction::CancelModelFile => {
+                self.frame.drawing_prompt.chooses_model = false;
+                Ok(())
+            }
             GuiShellAction::AnswerDrawingPrompt(accepted) => self.answer_drawing_prompt(*accepted),
             GuiShellAction::PointAtSheet(drawing, at) => {
                 self.require_active(*drawing)?;

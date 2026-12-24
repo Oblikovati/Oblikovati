@@ -13,6 +13,7 @@ use oblikovati_command_core::{PanelValue, ToolLaunchMode, ToolPick};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
 use serde_json::json;
+use std::path::Path;
 
 type Files = Workspace<MemoryDocumentFiles>;
 
@@ -96,4 +97,39 @@ fn a_projected_view_takes_the_scale_of_the_view_that_the_user_selects() {
     assert!(reply.error.is_empty(), "{reply:?}");
     let shown = workspace.drawing_tool_preview().unwrap().unwrap();
     assert_eq!(shown.views.len(), 3);
+}
+
+#[test]
+fn a_file_goes_to_the_open_base_view_and_the_drawing_stays_in_front() {
+    let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = SeqGuids::default();
+    let host = WorkspaceHost::new(&mut workspace, &mut guids, "test");
+    block(&host);
+    let drawing = create_document(&host, "drawing", "Empty");
+    call(
+        &host,
+        METHOD_DOCUMENTS_SAVE_AS,
+        json!({"newFullDocumentName": "sheet.odd"}),
+    );
+    open(&mut workspace, "Drawing.BaseView");
+    let cleared = workspace.edit_active_tool_field("model", PanelValue::Text(String::new()));
+    assert!(cleared.error.is_empty(), "{cleared:?}");
+
+    let block = Path::new("block.opd");
+    let given = workspace.give_model_to_base_view(block, "test", &mut guids);
+    assert!(given.unwrap().error.is_empty());
+    let model = value(&workspace, "model");
+    assert!(
+        matches!(&model, Some(PanelValue::Text(path)) if path.ends_with("block.opd")),
+        "{model:?}"
+    );
+    assert_eq!(
+        workspace.active_document_id().map(|id| id.raw()),
+        Some(drawing)
+    );
+
+    let sheet = Path::new("sheet.odd");
+    let refused = workspace.give_model_to_base_view(sheet, "test", &mut guids);
+    let cause = refused.unwrap_err().to_string();
+    assert!(cause.contains("expected a part or an assembly"), "{cause}");
 }

@@ -109,6 +109,8 @@ pub struct GuiCommandState {
     pub selected_sheet_view: Option<String>,
     /// A question about a drawing command that waits for its answer.
     pub drawing_prompt: Option<crate::GuiDrawingPrompt>,
+    /// The panel of a base view waits for the file of its model.
+    pub chooses_model_file: bool,
     pub section_view: crate::GuiSectionViewState,
     /// The Create Constraint notice that the host wants to show.
     pub constraint_dialog: Option<crate::GuiConstraintDialogState>,

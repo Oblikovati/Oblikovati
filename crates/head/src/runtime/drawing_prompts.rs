@@ -14,6 +14,8 @@ pub(super) struct DrawingPromptState {
     orientation: Option<PanelValue>,
     /// The user agreed that the dependent views change too.
     approved: bool,
+    /// The file dialog is open for the model of a base view.
+    pub(super) chooses_model: bool,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -115,6 +117,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 Ok(())
             }
         }
+    }
+
+    /// The Browse button of a base view opens the file dialog; `false` for each other field.
+    pub(super) fn browse_for_model(&mut self, field: &str) -> bool {
+        let tool = self.workspace.repl().active_tool();
+        let is_base = tool.is_some_and(|tool| tool.command_id() == "Drawing.BaseView");
+        let browses = is_base && field == "browse";
+        self.frame.drawing_prompt.chooses_model |= browses;
+        browses
+    }
+
+    /// The file of the dialog goes to the panel of the base view.
+    pub(super) fn give_model_file(&mut self, file: &str) -> Result<(), String> {
+        self.frame.drawing_prompt.chooses_model = false;
+        let file = std::path::Path::new(file);
+        let given = self
+            .workspace
+            .give_model_to_base_view(file, &self.version, &mut self.guids);
+        let given = given.map_err(|cause| format!("model file {file:?}: {cause}"))?;
+        self.show_panel_after(given);
+        Ok(())
     }
 
     /// Escape answers an open question with Cancel; `false` when no question is open.

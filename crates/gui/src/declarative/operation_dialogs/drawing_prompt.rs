@@ -77,6 +77,7 @@ impl DrawingPromptUi {
         let Some(_modal) = config.always_auto_resize(true).begin_popup() else {
             return;
         };
+        crate::accessibility::record_dialog(ui, title);
         for line in prompt.lines() {
             ui.plain_text(&line);
         }

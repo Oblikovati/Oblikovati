@@ -27,7 +27,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn give_base_view_click(&mut self, at: [f64; 2]) {
         let tool = self.workspace.repl().active_tool();
         let is_new = tool.is_some_and(|tool| tool.launch_mode() == ToolLaunchMode::Create);
-        let bounds = self.preview_of_base_view().map(|(_, bounds)| bounds);
+        let bounds = self.preview_of_named_view().map(|(_, bounds)| bounds);
         let is_held = std::mem::take(&mut self.frame.sheet_tool.holds_view);
         match bounds {
             Some(bounds) if is_new && !is_held && contains(bounds, at) => {
@@ -52,8 +52,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.sheet_tool.holds_view = is_base && field == PLACEMENT;
     }
 
-    /// The view that the panel of a base view shows on the sheet before OK.
-    fn preview_of_base_view(&self) -> Option<(String, Bounds)> {
+    /// The view that the open panel names, as the sheet shows it before OK.
+    fn preview_of_named_view(&self) -> Option<(String, Bounds)> {
         let tool = self.workspace.repl().active_tool()?;
         let values = tool.commit_values();
         let Some(PanelValue::Text(name)) = values.get("name") else {
@@ -70,7 +70,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return self.selected_view_mark().into_iter().collect();
         };
         if tool.launch_mode() != ToolLaunchMode::Create {
-            return Vec::new();
+            let edited = self.preview_of_named_view();
+            return edited.iter().map(preview_mark).collect();
         }
         let [before, after] = [self.active_sheet(), self.preview_sheet()];
         let Some((before, after)) = before.zip(after) else {
@@ -78,7 +79,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let mut marks: Vec<_> = added_views(&before, &after).map(preview_mark).collect();
         if tool.command_id() == BASE_VIEW
-            && let Some((_, bounds)) = self.preview_of_base_view()
+            && let Some((_, bounds)) = self.preview_of_named_view()
         {
             marks.extend(DIRECTIONS.map(|direction| direction_mark(bounds, direction)));
         }
