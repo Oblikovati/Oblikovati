@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-driven` part 1 (#4306).
 
-use super::super::{
-    measure_tool,
-    pick::{self, Target},
-};
+use super::super::{measure_tool, pick::Target};
 use super::{annotation, ops};
 use crate::steps::expect;
 use crate::world::BddWorld;

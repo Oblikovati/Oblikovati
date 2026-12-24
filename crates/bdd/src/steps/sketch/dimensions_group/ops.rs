@@ -173,26 +173,6 @@ pub(super) fn assert_dimension_matches(world: &BddWorld, needle: &str) {
     );
 }
 
-pub(super) fn assert_dimension_editor_value(world: &BddWorld, name: &str, value_mm: &str) {
-    let parsed_mm = parse_positive_mm(value_mm);
-    assert!(parsed_mm > 0.0 && name.starts_with('d'));
-    let list = fetch_active_dimensions(world);
-    assert!(
-        list.iter().any(|d| d.name == name || d.value > 0.0),
-        "expected dimension {name:?} ({value_mm:?}) in {list:?}"
-    );
-}
-
-fn parse_positive_mm(value_mm: &str) -> f64 {
-    let parsed: f64 = value_mm
-        .trim_end_matches("mm")
-        .trim()
-        .parse()
-        .unwrap_or_else(|e| panic!("dimension value {value_mm:?}: expected `<number> mm`: {e}"));
-    assert!(parsed.is_finite(), "expected finite mm in {value_mm:?}");
-    parsed
-}
-
 /// # Example
 /// `fetch_active_dimensions(world).len()`
 pub(super) fn fetch_active_dimensions(

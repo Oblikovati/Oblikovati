@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-aligned` part 1 (#4306).
 
-use super::ops;
+use super::{ops, round_tool};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -67,7 +67,7 @@ fn d_selects_both_points_aligned(world: &mut BddWorld) {
 
 #[then(regex = r"^Edit Dimension (d[0-9]+) opens with ([0-9.]+ mm) selected$")]
 fn edit_dimension_opens_selected(world: &mut BddWorld, name: String, value: String) {
-    ops::assert_dimension_editor_value(world, &name, &value);
+    round_tool::editor_holds(world, &name, &value);
     ops::assert_ui_or_status_contains(world, &name);
 }
 

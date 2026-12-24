@@ -12,6 +12,8 @@ use oblikovati_api::{
 const SKETCH_PIXELS: f64 = 380.0;
 /// The middle of the free part of the view, as parts of the window.
 const FREE_CENTER: [f64; 2] = [0.70, 0.56];
+/// The view of one round curve is this many times larger than its radius.
+const ROUND_VIEW: f64 = 6.0;
 type Space = [f64; 3];
 
 /// The middle and the largest size of the entities, in centimeters; `None` for an empty sketch.
@@ -47,9 +49,30 @@ pub(super) fn extent(entities: &[SketchEntityInfo]) -> Option<([f64; 2], f64)> {
 /// # Example
 /// `pick::look_at_sketch(world)`
 pub(in crate::steps::sketch) fn look_at_sketch(world: &BddWorld) {
-    let Some((middle, size)) = extent(&active_sketch_entities(world)) else {
-        return;
-    };
+    if let Some(area) = extent(&active_sketch_entities(world)) {
+        look_at(world, area);
+    }
+}
+
+/// Look at the first curve of the wire kind `kind`, so that its center and its outline are far
+/// apart on the screen. A user turns the mouse wheel for that.
+///
+/// # Example
+/// `look_at_round(world, "circle")`
+pub(super) fn look_at_round(world: &BddWorld, kind: &str) {
+    let rows = active_sketch_entities(world);
+    let round = rows.iter().filter(|row| row.kind == kind).take(1);
+    let round = round.filter(|row| row.radius > 0.0).find_map(|row| {
+        let center = row.points.as_ref()?.first()?.as_ref()?;
+        let center = <[f64; 2]>::try_from(center.as_slice()).ok()?;
+        Some((center, row.radius * ROUND_VIEW))
+    });
+    if let Some(area) = round {
+        look_at(world, area);
+    }
+}
+
+fn look_at(world: &BddWorld, (middle, size): ([f64; 2], f64)) {
     let client = world.client().expect("wire client");
     let args = SketchCoordinateFrameArgs {
         sketch_index: active_sketch_index(world),

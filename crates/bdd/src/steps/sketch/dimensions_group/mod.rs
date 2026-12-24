@@ -37,6 +37,7 @@ mod radius_1;
 mod radius_2;
 mod radius_3;
 mod radius_4;
+mod round_tool;
 mod settings_1;
 mod settings_2;
 mod settings_3;

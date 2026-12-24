@@ -15,6 +15,8 @@ use std::time::Duration;
 
 const LABEL_TIME: Duration = Duration::from_millis(3000);
 /// The place in the scenario state for the shape before an action.
+/// One Escape must end its action before the next one: the first closes the editor only.
+const ESCAPE_TIME: Duration = Duration::from_millis(500);
 const SHAPE_BEFORE: &str = "shape_before";
 /// A movement below this length, in centimeters, is not visible.
 const VISIBLE_MOVE_CM: f64 = 0.001;
@@ -180,7 +182,7 @@ pub(super) fn type_value(world: &mut BddWorld, value: &str) {
 pub(super) fn escape(world: &mut BddWorld, times: usize) {
     for _ in 0..times {
         tap_key(world, "Escape");
-        std::thread::sleep(Duration::from_millis(150));
+        std::thread::sleep(ESCAPE_TIME);
     }
 }
 
@@ -198,16 +200,33 @@ pub(super) fn note_shape(world: &mut BddWorld) {
 /// # Example
 /// `annotation::shape_unmoved(world)`
 pub(super) fn shape_unmoved(world: &BddWorld) {
+    let same = wait_for(LABEL_TIME, || same_shape(world).then_some(()));
+    let (before, now) = (noted_shape(world), shape(world));
+    assert!(
+        same.is_some(),
+        "sketch shape: expected {before:?}, got {now:?}"
+    );
+}
+
+fn noted_shape(world: &BddWorld) -> Vec<f64> {
     let before = world.sketch.kv.get(SHAPE_BEFORE);
     let before = before.expect("shape before the action: expected a step that keeps it");
-    let before: Vec<f64> = serde_json::from_str(before).expect("shape as JSON");
-    let now = shape(world);
-    let same = before.len() == now.len()
-        && before
-            .iter()
-            .zip(&now)
-            .all(|(a, b)| (a - b).abs() < VISIBLE_MOVE_CM);
-    assert!(same, "sketch shape: expected {before:?}, got {now:?}");
+    serde_json::from_str(before).expect("shape as JSON")
+}
+
+fn same_shape(world: &BddWorld) -> bool {
+    let (before, now) = (noted_shape(world), shape(world));
+    let mut pairs = before.iter().zip(&now);
+    before.len() == now.len() && pairs.all(|(a, b)| (a - b).abs() < VISIBLE_MOVE_CM)
+}
+
+/// A point or a radius of the sketch changed visibly after [`note_shape`].
+///
+/// # Example
+/// `annotation::note_shape(world); annotation::shape_changed(world)`
+pub(super) fn shape_changed(world: &BddWorld) {
+    let changed = wait_for(LABEL_TIME, || (!same_shape(world)).then_some(()));
+    assert!(changed.is_some(), "sketch shape: expected a visible change");
 }
 
 /// The first circle of the sketch has the radius `millimetres`.

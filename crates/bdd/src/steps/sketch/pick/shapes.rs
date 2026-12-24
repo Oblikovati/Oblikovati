@@ -155,6 +155,17 @@ impl ScreenSketch {
         first.ok_or_else(|| self.missing("a circle"))
     }
 
+    /// The radius in pixels of the first curve of the wire kind `kind`.
+    pub(super) fn radius_of(&self, kind: &str) -> Option<f64> {
+        let curves = if kind == "circle" {
+            &self.circles
+        } else {
+            &self.arcs
+        };
+        let [center, outline] = *curves.first()?;
+        Some(distance(center, outline))
+    }
+
     pub(super) fn arc(&self) -> Result<Pixel, String> {
         let first = self.arcs.first().map(|[_, middle]| *middle);
         first.ok_or_else(|| self.missing("an arc"))

@@ -217,3 +217,17 @@ fn retry_with_state_stops_when_ready_and_bounds_attempts() {
     assert!(!retry_with_state(&mut misses, 4, |n| *n += 1, |_| false));
     assert_eq!(misses, 4);
 }
+
+#[test]
+fn red_pixels_are_counted_only_in_the_given_place() {
+    use crate::steps::drawing::frame_probe::{RgbaImage, red_pixels};
+    let (gray, red) = ([200_u8, 200, 200, 255], [240_u8, 50, 50, 255]);
+    let img = RgbaImage {
+        width: 3,
+        height: 1,
+        pixels: [gray, red, red].concat(),
+    };
+    assert_eq!(red_pixels(&img, [0, 0, 2, 1]), 1);
+    assert_eq!(red_pixels(&img, [0, 0, 9, 9]), 2, "outside is not red");
+    assert_eq!(red_pixels(&img, [0, 0, 1, 1]), 0);
+}

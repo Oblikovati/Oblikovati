@@ -144,9 +144,23 @@ pub(crate) fn resolve_label_frame_rect(
     label: &str,
     img_size: [u32; 2],
 ) -> ([i32; 4], f32) {
-    let [cx, cy, cw, ch] = client_bounds_from_nodes(nodes, fallback);
-    let [lx, ly, lw, lh] = find_bounds(nodes, |n| n.role == "label" && n.name.trim() == label)
+    let bounds = find_bounds(nodes, |n| n.role == "label" && n.name.trim() == label)
         .unwrap_or_else(|| panic!("expected drawn label {label:?} with bounds for frame probe"));
+    let client = client_bounds_from_nodes(nodes, fallback);
+    let (rect, [sx, sy]) = frame_rect(client, bounds, img_size);
+    let scale = (rect[3] as f32 / LOGICAL_LABEL_HEIGHT_PX)
+        .max(sx)
+        .max(sy)
+        .max(1.0);
+    (rect, scale)
+}
+
+/// The place of `bounds` in the picture of the window, and the picture pixels per screen pixel.
+fn frame_rect(
+    [cx, cy, cw, ch]: [i16; 4],
+    [lx, ly, lw, lh]: [i16; 4],
+    img_size: [u32; 2],
+) -> ([i32; 4], [f32; 2]) {
     let sx = img_size[0] as f32 / f32::from(cw.max(1));
     let sy = img_size[1] as f32 / f32::from(ch.max(1));
     let rect = [
@@ -155,11 +169,28 @@ pub(crate) fn resolve_label_frame_rect(
         (f32::from(lw) * sx).round() as i32,
         (f32::from(lh) * sy).round() as i32,
     ];
-    let scale = (rect[3] as f32 / LOGICAL_LABEL_HEIGHT_PX)
-        .max(sx)
-        .max(sy)
-        .max(1.0);
-    (rect, scale)
+    (rect, [sx, sy])
+}
+
+/// How many pixels in `rect` (`[x, y, w, h]`) are red, as the text of an invalid value.
+pub(crate) fn red_pixels(img: &RgbaImage, [x, y, w, h]: [i32; 4]) -> usize {
+    let is_red = |[r, g, b]: [u8; 3]| r > 150 && r / 2 > g && r / 2 > b;
+    let rows = (y..y + h).flat_map(|row| (x..x + w).map(move |column| [column, row]));
+    rows.filter_map(|[column, row]| rgb_at(img, column, row))
+        .filter(|color| is_red(*color))
+        .count()
+}
+
+/// Capture the window and count the red pixels in the widget with the name `name`.
+pub(crate) fn red_pixels_of_widget(world: &mut BddWorld, name: &str) -> usize {
+    let img = capture_framebuffer(world);
+    let nodes = world.query_widgets().unwrap_or_default();
+    let fallback = world.shell.os_window.as_ref().map(|w| w.bounds);
+    let bounds = find_bounds(&nodes, |n| n.name.trim() == name)
+        .unwrap_or_else(|| panic!("widget {name:?}: expected it on the screen"));
+    let client = client_bounds_from_nodes(&nodes, fallback);
+    let (rect, _) = frame_rect(client, bounds, [img.width, img.height]);
+    red_pixels(&img, rect)
 }
 
 fn capture_framebuffer(world: &mut BddWorld) -> RgbaImage {

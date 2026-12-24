@@ -19,7 +19,7 @@ fn both_ellipses(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
 
 #[when("Done is clicked")]
 fn done(world: &mut BddWorld) {
-    ops::run_transform(world, "move", [10.0, 0.0], "");
+    ops::click_ui(world, "Done");
 }
 
 #[given("Move Copy has created the displaced ellipse and Move is closed")]

@@ -149,6 +149,8 @@ pub(super) fn set_view_orientation(world: &BddWorld, view: &str) {
             ..Default::default()
         })
         .unwrap_or_else(|e| panic!("view.setOrientation({view}) failed: {e}"));
+    // The orientation frames the whole model, and a click needs the sketch at a good size.
+    super::pick::look_at_sketch(world);
 }
 
 fn edit_and_sync(world: &mut BddWorld, idx: i64) {

@@ -5,7 +5,10 @@ use super::{
     SETTLE_TIME,
     text::{has_words, missing, named, normalized, on_screen, shown_text},
 };
-use crate::{a11y::A11yNode, wait::wait_for, world::BddWorld};
+use crate::{
+    a11y::A11yNode, steps::drawing::frame_probe::red_pixels_of_widget, wait::wait_for,
+    world::BddWorld,
+};
 
 /// Wait until `failure` gives no message for the live widgets; then fail with its last message.
 fn settle(world: &BddWorld, failure: impl Fn(&[A11yNode]) -> Option<String>) {
@@ -46,6 +49,18 @@ pub(crate) fn text_absent(world: &BddWorld, unwanted: &[&str]) {
             )
         })
     });
+}
+
+/// The text in the field `name` is red, as the application shows a value that it cannot use.
+///
+/// # Example
+/// `expect::red_text(world, "Value")`
+pub(crate) fn red_text(world: &mut BddWorld, name: &str) {
+    let red = red_pixels_of_widget(world, name);
+    assert!(
+        red > 0,
+        "field {name:?}: expected red text, got no red pixel"
+    );
 }
 
 /// A visible widget, such as the text of a dimension, has exactly the name `label`.

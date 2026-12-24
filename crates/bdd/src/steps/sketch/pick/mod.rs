@@ -55,6 +55,8 @@ pub(super) enum Target {
     RadiusLeader,
     /// The place where the radius leader touches the arc.
     RadiusLeaderEnd,
+    /// A place on the sketch plane, in centimeters.
+    At([f64; 2]),
     /// Straight below the middle of the first line, away from all curves.
     BelowLine,
     Empty,
@@ -103,7 +105,19 @@ pub(super) fn click_two_places(world: &mut BddWorld) {
     }
 }
 
+/// A curve this near to its center cannot be clicked: the center takes the click.
+const SMALL_RADIUS: f64 = 24.0;
+
 fn locate(world: &BddWorld, target: Target) -> [i16; 2] {
+    let round = match target {
+        Target::CirclePerimeter => Some("circle"),
+        Target::Arc | Target::ArcNearStart => Some("arc"),
+        _ => None,
+    };
+    let radius = |kind| screen_sketch(world).0.radius_of(kind);
+    if let Some(kind) = round.filter(|kind| radius(kind).is_some_and(|r| r < SMALL_RADIUS)) {
+        framing::look_at_round(world, kind);
+    }
     let (shapes, view) = screen_sketch(world);
     let place = match target {
         Target::Edge(side) => shapes.edge(side),
@@ -116,6 +130,9 @@ fn locate(world: &BddWorld, target: Target) -> [i16; 2] {
         Target::CirclePerimeter => shapes.circle_perimeter(),
         Target::Arc => shapes.arc(),
         Target::ArcNearStart => shapes.arc_near_start(),
+        Target::At(at) => view
+            .pixel(at)
+            .ok_or_else(|| "expected a place in the view".into()),
         Target::BelowLine => shapes.below_line(),
         Target::Empty => Ok(shapes.empty_place(view.window(), &label_places(world))),
         _ => on_dimension(world, &shapes, target),

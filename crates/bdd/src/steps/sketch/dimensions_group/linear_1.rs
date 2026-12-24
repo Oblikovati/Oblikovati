@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-linear` part 1 (#4306).
 
-use super::ops;
+use super::{ops, round_tool};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -90,27 +90,28 @@ fn placement_opens_d65(world: &mut BddWorld) {
 
 #[when("slash replaces the selected value")]
 fn type_slash(world: &mut BddWorld) {
-    ops::add_dimension(world, "distance", "aligned", "25 mm", false);
+    round_tool::type_keys(world, "/");
 }
 
 #[then("the incomplete expression is displayed red")]
-fn incomplete_slash_red(_world: &mut BddWorld) {
-    expect::not_implemented("the incomplete expression is displayed red");
+fn incomplete_slash_red(world: &mut BddWorld) {
+    expect::red_text(world, "Value");
 }
 
 #[when("Return is performed")]
 fn perform_return(world: &mut BddWorld) {
-    ops::add_dimension(world, "distance", "aligned", "25 mm", false);
+    ops::tap_key(world, "Return");
 }
 
 #[then("the expression cannot be evaluated warning opens with OK")]
-fn eval_warning_with_ok(_world: &mut BddWorld) {
-    expect::not_implemented("the expression cannot be evaluated warning opens with OK");
+fn eval_warning_with_ok(world: &mut BddWorld) {
+    expect::text_shown(world, &["The expression cannot be evaluated", "OK"]);
 }
 
 #[then("the editor returns with the slash selected")]
-fn editor_returns_slash_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the editor returns with the slash selected");
+fn editor_returns_slash_selected(world: &mut BddWorld) {
+    expect::text_absent(world, &["The expression cannot be evaluated"]);
+    expect::field_value(world, "Value", "/");
 }
 
 #[then("the annotation remains 33.739 and the visible line position is retained")]
