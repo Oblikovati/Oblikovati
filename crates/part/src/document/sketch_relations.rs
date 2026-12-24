@@ -157,7 +157,7 @@ impl PartDocument {
         over_constrained: OverConstrainedDimensionBehavior,
     ) -> Result<AddDimensionResult, DomainError> {
         let mut geometry = self.sketch_geometry(sketch)?.clone();
-        let (parameter, name) = self.add_dimension_parameter(&geometry, request)?;
+        let (parameter, name) = self.add_dimension_parameter(sketch, &geometry, request)?;
         let id = self.allocate_id()?;
         SketchConstraintSlice::add_dimension(&mut geometry, request, id, parameter)?;
         let subject = || {
@@ -231,7 +231,7 @@ impl PartDocument {
             expression: self.measured_dimension_source(sketch, request)?,
             ..request.clone()
         };
-        let name = self.next_model_parameter_name();
+        let name = self.next_dimension_name(sketch)?;
         self.sketches
             .dimension_preview(sketch, (&request, &name), &self.parameters)
     }
@@ -357,11 +357,12 @@ impl PartDocument {
 
     fn add_dimension_parameter(
         &mut self,
+        sketch: DocumentSketchId,
         geometry: &Sketch2D,
         request: &AddDimensionArgs,
     ) -> Result<(u64, String), DomainError> {
         let quantity = SketchConstraintSlice::dimension_quantity(geometry, request)?;
-        let name = self.next_model_parameter_name();
+        let name = self.reserve_dimension_name(sketch)?;
         let id = self.allocate_id()?;
         self.parameters
             .insert_scalar_expression(id, &name, &request.expression, quantity)
@@ -425,7 +426,7 @@ impl PartDocument {
 const OVER_CONSTRAINS: &str = "a size or relation that other constraints do not set; this one \
     over-constrains the sketch (a driven dimension can measure it)";
 
-fn invalid(cause: SketchError) -> DomainError {
+pub(super) fn invalid(cause: SketchError) -> DomainError {
     cause.into_domain_error()
 }
 

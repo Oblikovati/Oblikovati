@@ -72,9 +72,10 @@ impl DocumentPackageCodec for PartDocument {
         require_part_kind(package)?;
         let part_pkg = PartPackage::from_raw(package.clone());
         let params = ParameterCodec::restore_document_parameters(package)?;
-        let (sketches, sketch_hw, entity_hw) = decode_sketches_compat(package)?;
+        let decoded = decode_sketches_compat(package)?;
+        let sketches = decoded.sketches;
         let (features, feature_hw) = decode_features_compat(&part_pkg)?;
-        let hw = feature_hw.max(sketch_hw).max(entity_hw);
+        let hw = feature_hw.max(decoded.high_water);
         let mut base = build_restored_base(package, &params.ids, &sketches, &features, hw)?;
         let meta = metadata::restore_into_base(package, &mut base)?;
         let properties = &mut base.metadata_mut().properties;
@@ -84,6 +85,7 @@ impl DocumentPackageCodec for PartDocument {
             base,
             parameters: params.parameters,
             sketches,
+            dimension_names: decoded.dimension_names,
             features,
             assets,
         };
@@ -95,6 +97,7 @@ struct DecodedCore {
     base: DocumentBase,
     parameters: oblikovati_parameters::ParameterSheet,
     sketches: oblikovati_sketch::DocumentSketches,
+    dimension_names: oblikovati_sketch::SketchDimensionNameReservations,
     features: FeatureSequence<PartFeatureDefinition>,
     assets: oblikovati_assets::DocumentAssets,
 }
@@ -147,7 +150,18 @@ fn encode_optional_sections(
     if !doc.body_names().is_empty() {
         part_pkg = part_pkg.with_body_names(doc.body_names())?;
     }
-    SketchCodec::with_sketch_settings(&part_pkg.raw, doc.extras.sketch_settings.as_ref())
+    let raw = with_dimension_names(part_pkg.raw, doc)?;
+    SketchCodec::with_sketch_settings(&raw, doc.extras.sketch_settings.as_ref())
+}
+
+fn with_dimension_names(
+    package: RawDocumentPackage,
+    doc: &PartDocument,
+) -> Result<RawDocumentPackage, PackageCodecError> {
+    if !has_section(&package, "planarSketches") {
+        return Ok(package);
+    }
+    SketchCodec::with_dimension_names(&package, &doc.extras.dimension_names)
 }
 
 /// Recipe sections written after the parameter section may upgrade a legacy schema-2 package to
@@ -190,8 +204,9 @@ fn build_restored_fields(
     meta: metadata::RestoredBaseMetadata,
     preserved_package: RawDocumentPackage,
 ) -> Result<RestoredPartFields, PackageCodecError> {
-    let extras =
+    let mut extras =
         build_restored_extras(part_pkg, core.assets, design_views, meta, preserved_package)?;
+    extras.dimension_names = core.dimension_names;
     Ok(RestoredPartFields {
         base: core.base,
         parameters: core.parameters,
@@ -240,16 +255,27 @@ fn apply_meta_sections(
     extras.preserved_package = Some(preserved);
 }
 
+#[derive(Default)]
+struct DecodedSketches {
+    sketches: oblikovati_sketch::DocumentSketches,
+    dimension_names: oblikovati_sketch::SketchDimensionNameReservations,
+    /// The highest identity of a sketch or an entity.
+    high_water: u64,
+}
+
 fn decode_sketches_compat(
     package: &RawDocumentPackage,
-) -> Result<(oblikovati_sketch::DocumentSketches, u64, u64), PackageCodecError> {
+) -> Result<DecodedSketches, PackageCodecError> {
     if has_legacy_go_sketches(package) && !has_section(package, "planarSketches") {
-        return Ok((oblikovati_sketch::DocumentSketches::default(), 0, 0));
+        return Ok(DecodedSketches::default());
     }
     let restored = SketchCodec::restore_sketches(package)?;
-    let sketch_hw = restored.sketch_ids.high_water();
-    let entity_hw = restored.entity_ids.high_water();
-    Ok((restored.sketches, sketch_hw, entity_hw))
+    let sketch = restored.sketch_ids.high_water();
+    Ok(DecodedSketches {
+        high_water: sketch.max(restored.entity_ids.high_water()),
+        sketches: restored.sketches,
+        dimension_names: restored.dimension_names,
+    })
 }
 
 fn decode_features_compat(

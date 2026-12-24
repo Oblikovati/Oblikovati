@@ -99,6 +99,7 @@ pub use document_sketch::{
 pub use kernel::{
     PlanarSplineDefinition, PlanarSplineSample, SketchKernelService, SketchMeasurePick,
 };
+pub use reservations::SketchDimensionNameReservations;
 pub use settings::SketchSettingsService;
 pub use sketch::{
     OwnedSketchGeometry, Sketch2D, SketchEntityId, SketchError, SketchPlane, SketchPlaneOptions,

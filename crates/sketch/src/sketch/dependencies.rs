@@ -40,6 +40,32 @@ impl Sketch2D {
         self.dimensional_constraints()
             .any(|(row, _)| row.id.0 != id && measured_relation(&row.relation) == own)
     }
+    /// Refuse a driving dimension whose parameter has a value that the dimension cannot have, such
+    /// as a radius of zero. A parameter without a value is not a fault of the dimension.
+    ///
+    /// # Errors
+    /// Names the dimension, its value, and the expected value.
+    ///
+    /// # Example
+    /// ```
+    /// let parameters = oblikovati_parameters::ParameterCollection::default();
+    /// let sketch = oblikovati_sketch::Sketch2D::default();
+    /// assert!(sketch.require_dimension_values(&parameters).is_ok());
+    /// ```
+    pub fn require_dimension_values(
+        &self,
+        parameters: &crate::parameter::ParameterCollection<u64>,
+    ) -> Result<(), super::SketchError> {
+        let has_value = |parameter| {
+            let state = parameters.get(parameter);
+            state.is_some_and(|state| state.current_value().is_some())
+        };
+        self.dimensional_constraints()
+            .filter(|(row, parameter)| {
+                !self.reference_dimensions.contains(&row.id) && has_value(*parameter)
+            })
+            .try_for_each(|(row, _)| super::compile::require_target(self, row, parameters))
+    }
     /// Remove a dimensional relation while retaining its parameter for the document owner cascade.
     /// Example: `sketch.remove_dimensional_constraint(selected.id)?;` on an isolated candidate.
     pub fn remove_dimensional_constraint(

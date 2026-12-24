@@ -10,6 +10,7 @@ mod model_states;
 mod mutations;
 mod sample;
 mod sketch_delete;
+mod sketch_dimensions;
 mod sketch_marks;
 mod sketch_queries;
 mod sketch_regions;
@@ -63,6 +64,7 @@ pub(crate) struct PartExtras {
     pub(crate) point_clouds: PointClouds,
     /// `None` means the canonical defaults; a file without the section stays without it.
     pub(crate) sketch_settings: Option<oblikovati_api::types::SketchSettings>,
+    pub(crate) dimension_names: oblikovati_sketch::SketchDimensionNameReservations,
     pub(crate) ipart_factory: Option<IpartFactory>,
     pub(crate) shape_generator: Option<ShapeGeneratorStudy>,
     pub(crate) named_views: NamedViews,
