@@ -25,6 +25,16 @@ fn a_value_is_found_only_as_a_full_value() {
 }
 
 #[test]
+fn a_step_value_has_no_need_of_the_shown_zeros() {
+    assert!(has_words("Distance A 8.000 mm", "8 mm"));
+    assert!(has_words("Angle 7.50 deg", "7.5"));
+    for text in ["8.001 mm", "80 mm", "18.000 mm", "0.8 mm"] {
+        assert!(!has_words(text, "8 mm"), "{text:?}");
+    }
+    assert!(!has_words("8 mm", "8.000 mm"));
+}
+
+#[test]
 fn a_name_is_found_only_as_full_words() {
     assert!(has_words("Fillet radius", "fillet"));
     assert!(!has_words("Fillet1", "Fillet"));

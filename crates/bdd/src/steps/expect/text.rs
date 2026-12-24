@@ -26,13 +26,40 @@ pub(super) fn normalized(text: &str) -> String {
 /// `has_words("Radius 5,000 mm", "5.000 mm")`
 pub(super) fn has_words(text: &str, wanted: &str) -> bool {
     let (text, wanted) = (normalized(text), normalized(wanted));
+    // The application shows "8.000 mm" for the "8 mm" of a step.
+    contains_words(&text, &wanted) || contains_words(&without_end_zeros(&text), &wanted)
+}
+
+fn contains_words(text: &str, wanted: &str) -> bool {
     !wanted.is_empty()
-        && text.match_indices(&wanted).any(|(start, found)| {
+        && text.match_indices(wanted).any(|(start, found)| {
             let before = text[..start].chars().next_back();
             let mut after = text[start + found.len()..].chars();
             let [next, second] = [after.next(), after.next()];
-            starts_a_word(before, &wanted) && ends_a_word(next, second)
+            starts_a_word(before, wanted) && ends_a_word(next, second)
         })
+}
+
+/// Each number without the zeros at the end of its decimals: "8.000 mm" becomes "8 mm".
+fn without_end_zeros(text: &str) -> String {
+    let number_part = |c: char| c.is_ascii_digit() || c == '.';
+    let mut shorter = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find(number_part) {
+        let (before, from) = rest.split_at(start);
+        let end = from.find(|c| !number_part(c)).unwrap_or(from.len());
+        let (number, after) = from.split_at(end);
+        let is_decimal = number.matches('.').count() == 1 && !number.ends_with('.');
+        let number = if is_decimal {
+            number.trim_end_matches('0').trim_end_matches('.')
+        } else {
+            number
+        };
+        shorter.push_str(before);
+        shorter.push_str(number);
+        rest = after;
+    }
+    shorter + rest
 }
 
 /// A digit after a point, or after a minus sign, is not the start of a value.

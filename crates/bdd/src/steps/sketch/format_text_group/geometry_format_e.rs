@@ -113,7 +113,7 @@ fn properties_remain_dashed_default_061(_world: &mut BddWorld) {
     "`fixtures/cad/geometry-format/inventory-candidate.lin` is available as the definition file"
 )]
 fn inventory_candidate_available(world: &mut BddWorld) {
-    ops::open_fixture(
+    ops::stage_file(
         world,
         "fixtures/cad/geometry-format/inventory-candidate.lin",
     );

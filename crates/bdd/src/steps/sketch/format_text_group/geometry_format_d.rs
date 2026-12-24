@@ -120,7 +120,7 @@ fn select_lower_circle_dashed_red(world: &mut BddWorld) {
     "`fixtures/cad/geometry-format/scenario-lines.lin` is available as a candidate definition file"
 )]
 fn scenario_lines_available(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/geometry-format/scenario-lines.lin");
+    ops::stage_file(world, "fixtures/cad/geometry-format/scenario-lines.lin");
 }
 
 #[when("the user open Format line type Other and click Load")]

@@ -22,7 +22,7 @@ fn open_points_import_fixture(
 
 #[given("`fixtures/cad/points-import/three-points.xlsx` is available as a local workbook")]
 fn three_points_workbook_available(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/points-import/three-points.xlsx");
+    ops::stage_file(world, "fixtures/cad/points-import/three-points.xlsx");
 }
 
 #[given("an editable sketch and a two-column numeric spreadsheet without headers")]

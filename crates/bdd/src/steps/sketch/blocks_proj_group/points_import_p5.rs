@@ -15,7 +15,7 @@ fn status_changes_to_249(_world: &mut BddWorld) {
     "`fixtures/cad/geometry-format/scenario-lines.lin` is available as a line type definition file"
 )]
 fn scenario_lines_lin_available(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/geometry-format/scenario-lines.lin");
+    ops::stage_file(world, "fixtures/cad/geometry-format/scenario-lines.lin");
 }
 
 #[given(
