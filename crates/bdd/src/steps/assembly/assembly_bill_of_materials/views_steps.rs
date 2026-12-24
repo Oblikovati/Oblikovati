@@ -3,9 +3,12 @@
 
 use super::{assert_value_before_label, open_bom_window, query_bom_rows};
 use crate::{
-    steps::assembly::helpers::{
-        assert_widget_absent, click_widget_live, right_click_widget_live, wait_for_widget,
-        wait_for_widget_checked,
+    steps::assembly::{
+        assembly_in_place_component::{CREATE_DIALOG, confirm_component},
+        helpers::{
+            assert_widget_absent, click_widget_live, right_click_widget_live, wait_for_widget,
+            wait_for_widget_checked,
+        },
     },
     world::BddWorld,
 };
@@ -163,6 +166,9 @@ fn delimiter_displays_period(world: &mut BddWorld) {
 
 #[when("I confirm the dialog")]
 fn confirm_active_bom_dialog(world: &mut BddWorld) {
+    if world.assembly.active_dialog.as_deref() == Some(CREATE_DIALOG) {
+        return confirm_component(world);
+    }
     let _ = click_widget_live(world, "OK");
 }
 

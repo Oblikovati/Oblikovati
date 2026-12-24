@@ -16,7 +16,9 @@ use oblikovati_api::{
 };
 use std::time::{Duration, Instant};
 
-const WIDGET_WAIT_TIMEOUT: Duration = Duration::from_secs(3);
+/// The application takes about one typed character in a frame, and a software display shows ten
+/// frames in one second: a long name needs more than three seconds.
+const WIDGET_WAIT_TIMEOUT: Duration = Duration::from_secs(10);
 const WIDGET_POLL_INTERVAL: Duration = Duration::from_millis(50);
 
 pub(crate) fn record_wire(world: &mut BddWorld, action: &str) {
