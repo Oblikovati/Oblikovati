@@ -7,6 +7,7 @@
 use oblikovati_api::wire::AddSketch3DSurfaceCurveArgs;
 use oblikovati_foundation::DomainError;
 use oblikovati_part::{EvaluatedPart, PartDocument};
+use oblikovati_sketch::Sketch3D;
 
 type Vec3 = [f64; 3];
 type Path = Vec<Vec3>;
@@ -126,7 +127,9 @@ impl FaceCurveSolver<'_> {
             let expected = format!("two or more [u, v] pairs in uv, got {} numbers", raw.len());
             return Err(refused("onFace", expected));
         }
-        self.evaluated.uv_points_on_face(&face.key, pairs)
+        // A smooth curve between the parameters, not between the points, stays on the surface.
+        let smooth = Sketch3D::smooth_parameters(pairs);
+        self.evaluated.uv_points_on_face(&face.key, &smooth)
     }
 
     fn projection(
