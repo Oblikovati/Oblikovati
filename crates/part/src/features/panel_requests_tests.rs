@@ -223,6 +223,8 @@ fn a_body_moves_freely_along_an_axis_or_about_it() {
         let mut part = box_part();
         values.push(bodies.clone());
         part.panel(Kind::MoveBody, &values);
+        let name = part.doc.features().features().last().unwrap().name();
+        assert_eq!(name, "Move1");
         let center = center(&mut part);
         let off = (0..3).map(|axis| (center[axis] - expected[axis]).abs());
         assert!(off.fold(0.0, f64::max) < 1e-6, "{center:?} != {expected:?}");
