@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Stateless ImGui control, diagnostic, and lifecycle action renderers for [`PropertyPanelSpec`].
 
-use super::{CustomViewDrawer, PropertyPanelEvent};
+use super::{CustomViewDrawer, PropertyPanelEvent, values::control_id};
 use crate::accessible_controls::AccessibleControls;
 use imgui::{CollapsingHeader, StyleColor, Ui};
 use oblikovati_command_core::{
@@ -9,6 +9,7 @@ use oblikovati_command_core::{
     SelectorKind,
 };
 use oblikovati_foundation::{Diagnostic, Severity};
+use std::collections::BTreeSet;
 
 pub(super) fn draw_presets(ui: &Ui, presets: &[PanelPreset], events: &mut Vec<PropertyPanelEvent>) {
     if presets.is_empty() {
@@ -52,6 +53,7 @@ fn draw_preset_button(
 pub(super) fn draw_section(
     ui: &Ui,
     section: &mut PanelSection,
+    disabled: &BTreeSet<String>,
     active_selector: &mut Option<String>,
     custom_drawer: &mut Option<CustomViewDrawer<'_>>,
     events: &mut Vec<PropertyPanelEvent>,
@@ -65,6 +67,8 @@ pub(super) fn draw_section(
         return;
     }
     for control in &mut section.controls {
+        let is_disabled = control_id(control).is_some_and(|id| disabled.contains(id));
+        let _state = ui.begin_disabled(is_disabled);
         draw_control(ui, control, active_selector, custom_drawer, events);
     }
 }
@@ -298,13 +302,27 @@ fn draw_combo_choice(
     selected: &mut String,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
-    let mut current = options.iter().position(|o| o == selected).unwrap_or(0);
     ui.set_next_item_width(160.);
-    let changed = ui.combo_simple_string(format!("{label}##cmb-{id}"), &mut current, options);
+    // Each option is an accessible row, thus the list must show all of them.
+    let flags = imgui::ComboBoxFlags::HEIGHT_LARGEST;
+    let list = ui.begin_combo_with_flags(format!("{label}##cmb-{id}"), &*selected, flags);
+    let chosen = list.and_then(|_list| draw_combo_options(ui, options, selected));
+    // The end of the list makes the field the last item again.
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::ListItem, label, true);
-    if changed && let Some(chosen) = options.get(current) {
-        push_choice_event(id, chosen, selected, events);
+    if let Some(chosen) = chosen {
+        push_choice_event(id, &chosen, selected, events);
     }
+}
+
+fn draw_combo_options(ui: &Ui, options: &[String], selected: &str) -> Option<String> {
+    let mut chosen = None;
+    for option in options {
+        let row = ui.choice_row_config(option).selected(option == selected);
+        if row.build() {
+            chosen = Some(option.clone());
+        }
+    }
+    chosen
 }
 
 fn draw_text_input(

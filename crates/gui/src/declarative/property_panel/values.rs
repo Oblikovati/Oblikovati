@@ -25,7 +25,7 @@ fn apply_value_to_control(
     apply_scalar_value(control, value) || apply_state_value(control, value)
 }
 
-fn control_id(control: &PanelControlSpec) -> Option<&str> {
+pub(super) fn control_id(control: &PanelControlSpec) -> Option<&str> {
     match control {
         PanelControlSpec::QuantityInput { id, .. }
         | PanelControlSpec::EnumChoice { id, .. }

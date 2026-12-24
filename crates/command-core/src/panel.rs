@@ -2,7 +2,7 @@
 //! Declarative headless `PropertyPanelSpec` rendered by `oblikovati-gui` and driven by tools/tests.
 
 use oblikovati_foundation::{Defect, Diagnostic, Dimension, Quantity, Severity};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Registration key for a specialized custom panel editor (for example Rich Text).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -148,6 +148,8 @@ pub struct PropertyPanelSpec {
     pub presets: Vec<PanelPreset>,
     pub actions: PanelLifecycleActions,
     pub diagnostics: Vec<Diagnostic>,
+    /// Fields that the user sees but cannot change now, because another field gives their value.
+    pub disabled_fields: BTreeSet<String>,
 }
 
 impl PropertyPanelSpec {
@@ -160,6 +162,23 @@ impl PropertyPanelSpec {
             presets: Vec::new(),
             actions: PanelLifecycleActions::default(),
             diagnostics: Vec::new(),
+            disabled_fields: BTreeSet::new(),
+        }
+    }
+
+    /// Let the user change the field `id`, or only see it.
+    ///
+    /// # Example
+    /// ```
+    /// let mut panel = oblikovati_command_core::PropertyPanelSpec::new("Drawing.AddSheet", "Sheet");
+    /// panel.set_enabled("height", false);
+    /// assert!(panel.disabled_fields.contains("height"));
+    /// ```
+    pub fn set_enabled(&mut self, id: &str, enabled: bool) {
+        if enabled {
+            self.disabled_fields.remove(id);
+        } else {
+            self.disabled_fields.insert(id.to_owned());
         }
     }
 
