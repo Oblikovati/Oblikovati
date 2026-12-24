@@ -55,9 +55,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.note_cursor(*position);
             self.drag_sketch_label(*position);
         }
+        if let Some(position) = input_routing::right_button_press_position(event) {
+            self.frame.viewport_menu.pressed_at = Some(position);
+        }
         match input_routing::released_button(event) {
             Some((ViewportButton::Left, position)) => self.release_sketch_label(position),
-            Some((ViewportButton::Right, position)) => self.open_sketch_menu(position),
+            Some((ViewportButton::Right, position)) => {
+                let pressed = self.frame.viewport_menu.pressed_at.take();
+                self.open_sketch_menu(pressed.unwrap_or(position));
+            }
             _ => {}
         }
         let Some(position) = input_routing::left_button_press_position(event) else {
