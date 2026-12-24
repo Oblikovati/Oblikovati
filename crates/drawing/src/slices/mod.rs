@@ -304,6 +304,22 @@ impl DrawingCommandSlice {
         panel_commit::view_tool(doc, ordinal)
     }
 
+    /// The panel of a sheet, with the values that the sheet has now. `ordinal` is the one-based
+    /// position of the sheet.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// let tool = DrawingCommandSlice::sheet_tool(&DrawingDocument::new(), 1).unwrap();
+    /// assert_eq!(tool.command_id(), "Drawing.AddSheet");
+    /// ```
+    pub fn sheet_tool(
+        doc: &DrawingDocument,
+        ordinal: u64,
+    ) -> Result<Box<dyn InteractiveTool>, DomainError> {
+        panel_commit::sheet_tool(doc, ordinal)
+    }
+
     /// All that the active sheet shows now, in sheet millimetres.
     ///
     /// # Example

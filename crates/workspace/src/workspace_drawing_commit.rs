@@ -40,6 +40,22 @@ impl<F: DocumentFiles> Workspace<F> {
         self.open_drawing_tool(|drawing| DrawingCommandSlice::view_tool(drawing, ordinal))
     }
 
+    /// Open the panel of a sheet of the active drawing, with the values of the sheet. `ordinal` is
+    /// the one-based position of the sheet.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.edit_drawing_sheet_in_repl(1).is_err(), "no drawing is open");
+    /// ```
+    pub fn edit_drawing_sheet_in_repl(
+        &mut self,
+        ordinal: u64,
+    ) -> Result<PropertyPanelSpec, WorkspaceError> {
+        self.open_drawing_tool(|drawing| DrawingCommandSlice::sheet_tool(drawing, ordinal))
+    }
+
     fn open_drawing_tool(
         &mut self,
         tool: impl FnOnce(&DrawingDocument) -> Result<Box<dyn InteractiveTool>, DomainError>,

@@ -7,7 +7,9 @@ use oblikovati_api::wire::{
     METHOD_DRAWING_REMOVE_SHEET, METHOD_DRAWING_SET_ACTIVE_SHEET, RemoveSheetArgs,
     SetActiveSheetArgs,
 };
-use oblikovati_gui::GuiDrawingSheetAction as Sheet;
+use oblikovati_command_core::ToolLaunchMode;
+use oblikovati_foundation::FeatureId;
+use oblikovati_gui::{DrawingPanelKind, GuiDrawingSheetAction as Sheet};
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -32,8 +34,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 sheet_index,
             } => self.copy_sheet(*drawing, *sheet_index),
             Sheet::PasteSheet { drawing } => self.paste_sheet(*drawing),
-            // The Edit Sheet panel makes a new sheet.
-            other @ Sheet::NewSheet { .. } => Err(unavailable(other)),
+            Sheet::EditSheet {
+                drawing,
+                sheet_index,
+            } => self.edit_sheet(*drawing, *sheet_index),
+            Sheet::CreateFormat {
+                drawing,
+                sheet_index,
+            } => self.create_sheet_format(*drawing, *sheet_index),
+            Sheet::EditView { drawing, view } => {
+                self.require_active(*drawing)?;
+                self.edit_drawing_view(view).map(|_| ())
+            }
+            // The sheet panel makes a new sheet; the API cannot change a break.
+            other @ (Sheet::NewSheet { .. } | Sheet::EditBreak { .. }) => Err(unavailable(other)),
         }
     }
 
@@ -51,6 +65,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let copied = self.workspace.copy_drawing_sheet(id, index);
         copied.map_err(|cause| cause.to_string())?;
         self.status_message = format!("Copied sheet {name}");
+        Ok(())
+    }
+
+    fn edit_sheet(&mut self, drawing: u64, index: usize) -> Result<(), String> {
+        let (name, _) = self.sheet_at(drawing, |_| Some(index))?;
+        let target_id = FeatureId::new(index as u64 + 1).map_err(|cause| cause.to_string())?;
+        self.open_drawing_panel(DrawingPanelKind::Sheet, ToolLaunchMode::Edit { target_id });
+        self.status_message = format!("Editing sheet {name}");
+        Ok(())
+    }
+
+    fn create_sheet_format(&mut self, drawing: u64, index: usize) -> Result<(), String> {
+        self.require_active(drawing)?;
+        let id = self.workspace.active_document_id();
+        let id = id.ok_or("Create sheet format: expected an open drawing")?;
+        let made = self.workspace.create_sheet_format(id, index);
+        let name = made.map_err(|cause| cause.to_string())?;
+        self.status_message = format!("Created sheet format {name}");
         Ok(())
     }
 

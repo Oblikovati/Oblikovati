@@ -84,6 +84,7 @@ mod sheet;
 mod sheet_format;
 pub use sheet_format::DrawingSheetFormat;
 mod sheet_ops;
+pub(crate) use sheet_ops::DrawingSheetEdit;
 mod sheet_sketch;
 pub use sheet_sketch::{DrawingSheetSketch, DrawingSheetSketchEntity};
 mod slice_view;

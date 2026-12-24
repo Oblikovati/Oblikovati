@@ -36,7 +36,7 @@ const fn pick(id: &'static str, label: &'static str) -> FieldBlueprint {
     FieldBlueprint::selector(id, label, SelectorKind::AnyEntity, 1, Some(1))
 }
 
-const fn millimetres(
+pub(super) const fn millimetres(
     id: &'static str,
     label: &'static str,
     default: &'static str,

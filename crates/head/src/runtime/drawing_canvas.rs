@@ -58,6 +58,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> PropertyPanelSpec {
         // Obtain the panel spec from the registered `oblikovati-drawing` vertical slice via `Workspace`.
         let spec = match mode {
+            ToolLaunchMode::Edit { target_id } if kind == DrawingPanelKind::Sheet => {
+                self.workspace.edit_drawing_sheet_in_repl(target_id.raw())
+            }
             ToolLaunchMode::Edit { target_id } => {
                 self.workspace.edit_drawing_view_in_repl(target_id.raw())
             }

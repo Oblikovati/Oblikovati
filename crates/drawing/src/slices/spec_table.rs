@@ -3,6 +3,7 @@
 
 use super::{
     DrawingCommandKind,
+    panel_commit::{CORNERS, PAPER_SIZES},
     spec::{DrawingSliceMeta, DrawingSliceSpec, FieldBlueprint, SectionBlueprint},
     spec_table_annotations::{
         GENERAL_DIMENSION_SPEC, GENERAL_TABLE_SPEC, LEADER_TEXT_SPEC, NOTE_SPEC,
@@ -13,7 +14,7 @@ use super::{
     },
     spec_view_fields::{
         BASE_VIEW_SECTIONS, CENTERLINE_SECTIONS, DETAIL_VIEW_SECTIONS, PROJECTED_VIEW_SECTIONS,
-        SECTION_VIEW_SECTIONS,
+        SECTION_VIEW_SECTIONS, millimetres,
     },
 };
 use oblikovati_api::{
@@ -69,18 +70,21 @@ const SHEET_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     title: "Sheet",
     fields: &[
         FieldBlueprint::text("name", "Name"),
-        PAPER_SIZE_FIELD,
+        FieldBlueprint::choice("size", "Paper Size", PAPER_SIZES, "A3"),
+        millimetres("width", "Custom Width (mm)", "420"),
+        millimetres("height", "Custom Height (mm)", "297"),
         FieldBlueprint::choice(
             "orientation",
             "Orientation",
             &["Landscape", "Portrait"],
             "Landscape",
         ),
+        FieldBlueprint::choice("corner", "Title Block", CORNERS, CORNERS[0]),
+        FieldBlueprint::text("revision", "Revision"),
+        FieldBlueprint::toggle("no_count", "Exclude from Count", false),
+        FieldBlueprint::toggle("no_print", "Exclude from Printing", false),
     ],
 }];
-
-const PAPER_SIZE_FIELD: FieldBlueprint =
-    FieldBlueprint::choice("size", "Paper Size", &["A4", "A3", "A2", "A1", "A0"], "A3");
 
 const MODEL_REF_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "model",

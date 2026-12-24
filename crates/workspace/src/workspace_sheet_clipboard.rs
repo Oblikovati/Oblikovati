@@ -30,6 +30,36 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(())
     }
 
+    /// Keep the paper, the border, and the title block of a sheet as a named format, and return the
+    /// name of the format. The format of a sheet replaces its older format.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// let missing = oblikovati_foundation::DocumentId::new(7).unwrap();
+    /// assert!(workspace.create_sheet_format(missing, 0).is_err());
+    /// ```
+    pub fn create_sheet_format(
+        &mut self,
+        id: DocumentId,
+        sheet: usize,
+    ) -> Result<String, WorkspaceError> {
+        let (name, _) = self
+            .state
+            .edit_drawing(id, "Create Sheet Format", |drawing| {
+                let source = drawing.sheets().get(sheet);
+                let name =
+                    source.map_or_else(String::new, |sheet| format!("{} Format", sheet.name));
+                let made = drawing.create_sheet_format_from_sheet(sheet, &name);
+                made.map_err(|cause| {
+                    crate::workspace_tool_commit::domain_err("sheet format", cause.to_string())
+                })?;
+                Ok(name)
+            })?;
+        Ok(name)
+    }
+
     /// Paste the copied sheet as one undo step, and return the name of the new sheet.
     ///
     /// # Example

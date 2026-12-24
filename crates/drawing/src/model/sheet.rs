@@ -112,6 +112,10 @@ impl DrawingSheetRecipe {
         sheet.dimensions_mm()?;
         Ok(sheet)
     }
+    /// The corner of the title block from its API name, for example `topLeft`.
+    pub(crate) fn title_corner(name: &str) -> Option<TitleBlockLocation> {
+        title_block_location::parse(name)
+    }
     /// Report authored format names, with an empty corner for a sheet without a title block.
     /// Example: `DrawingSheetRecipe::a3_landscape("Sheet:1").paper_spelling()?`.
     pub fn paper_spelling(&self) -> Result<[&'static str; 3], DrawingError> {

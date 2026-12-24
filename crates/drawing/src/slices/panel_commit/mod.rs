@@ -2,6 +2,9 @@
 //! What OK does in the panel of a drawing command (#4399).
 
 mod dimension;
+mod sheet;
+#[cfg(test)]
+mod sheet_tests;
 mod table;
 #[cfg(test)]
 mod tests;
@@ -12,13 +15,14 @@ mod views;
 mod views_tests;
 
 pub(super) use dimension::dimension_tool;
+pub(super) use sheet::{CORNERS, PAPER_SIZES, sheet_tool};
 pub(super) use view_values::view_tool;
 
 use super::wire::{dispatch_wire, encode_json, wire_err};
 use crate::model::DrawingDocument;
 use oblikovati_api::wire::{
-    AddCenterlinesArgs, AddDrawingNoteArgs, METHOD_DRAWING_ADD_SHEET,
-    METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES, METHOD_DRAWING_ANNOTATIONS_ADD_NOTE,
+    AddCenterlinesArgs, AddDrawingNoteArgs, METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES,
+    METHOD_DRAWING_ANNOTATIONS_ADD_NOTE,
 };
 use oblikovati_command_core::{
     InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
@@ -140,7 +144,7 @@ pub(super) fn commit_panel(
 ) -> Result<String, DomainError> {
     let input = PanelInput::of(tool);
     match tool.command_id() {
-        "Drawing.AddSheet" => add_sheet(doc, &input),
+        "Drawing.AddSheet" => sheet::commit(doc, &input, tool.launch_mode()),
         "Drawing.AddNote" => add_note(doc, &input, None),
         "Drawing.LeaderText" => add_note(doc, &input, Some(input.point("arrow")?)),
         "Drawing.GeneralTable" => table::add_table(doc, &input, source),
@@ -165,17 +169,6 @@ pub(super) fn commit_panel(
             format!("a command that can put an item on the sheet from its panel, got {other:?}"),
         )),
     }
-}
-
-fn add_sheet(doc: &mut DrawingDocument, input: &PanelInput) -> Result<String, DomainError> {
-    let request = serde_json::json!({
-        "name": input.shown("name")?,
-        "size": input.shown("size")?.to_ascii_lowercase(),
-        "orientation": input.shown("orientation")?.to_ascii_lowercase(),
-    });
-    let request = encode_json(&request)?;
-    dispatch_wire(doc, None, &[], METHOD_DRAWING_ADD_SHEET, &request)?;
-    Ok("Added drawing sheet".into())
 }
 
 fn add_centerlines(doc: &mut DrawingDocument, input: &PanelInput) -> Result<String, DomainError> {

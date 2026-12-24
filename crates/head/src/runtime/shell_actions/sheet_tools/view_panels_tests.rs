@@ -9,7 +9,7 @@ use crate::runtime::tests::{
 };
 use oblikovati_api::wire::*;
 use oblikovati_command_core::PanelValue;
-use oblikovati_gui::PropertyPanelEvent;
+use oblikovati_gui::{GuiDrawingSheetAction, GuiShellAction, PropertyPanelEvent};
 use serde_json::{Value, json};
 
 fn views(rt: &mut Runtime) -> Vec<Value> {
@@ -129,4 +129,39 @@ fn apply_makes_one_view_and_asks_for_the_next_place() {
     rt.handle_property_panel_event(&PropertyPanelEvent::Apply);
     assert_eq!(views(&mut rt).len(), 2);
     assert!(is_open(&rt), "{}", rt.status_message());
+}
+
+#[test]
+fn the_browser_menu_changes_the_paper_and_opens_a_view() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, [_, drawing]) = block_drawing();
+    let edit = GuiDrawingSheetAction::EditSheet {
+        drawing,
+        sheet_index: 0,
+    };
+    rt.handle_shell_action(&GuiShellAction::DrawingSheet(edit));
+    assert!(is_open(&rt), "{}", rt.status_message());
+    set_field(&mut rt, "size", PanelValue::Choice("A2".into()));
+    ok(&mut rt);
+    let sheet = rt.active_sheet().expect("a sheet");
+    assert_eq!(sheet.size_mm, [594.0, 420.0]);
+    assert_eq!(views(&mut rt).len(), 1);
+
+    let format = GuiDrawingSheetAction::CreateFormat {
+        drawing,
+        sheet_index: 0,
+    };
+    rt.handle_shell_action(&GuiShellAction::DrawingSheet(format));
+    let created = rt.status_message().to_owned();
+    let format = created
+        .strip_prefix("Created sheet format ")
+        .expect(&created);
+    let args = json!({"name": "Copy", "format": format});
+    let added = call_wire(&mut rt, METHOD_DRAWING_ADD_SHEET_USING_FORMAT, args);
+    assert_eq!(added["sheet"]["size"], "a2");
+
+    let view = "Front".to_owned();
+    let edit = GuiDrawingSheetAction::EditView { drawing, view };
+    rt.handle_shell_action(&GuiShellAction::DrawingSheet(edit));
+    assert_eq!(rt.status_message(), "Editing drawing view Front");
 }
