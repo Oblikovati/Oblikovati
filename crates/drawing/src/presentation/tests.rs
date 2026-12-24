@@ -111,13 +111,34 @@ fn a_section_without_its_parent_is_refused() {
 }
 
 #[test]
-fn a_stepped_section_line_is_reported() {
+fn a_stepped_section_cuts_the_plate_and_the_cube() {
+    let mut view = section_view(-20.);
+    view.section.as_mut().unwrap().line_points_mm =
+        vec![[-20., -40.], [-20., 5.], [25., 5.], [25., 40.]];
+    let shown = show(&[front(), view.clone()], "Section");
+    assert_eq!(shown.defects, []);
+    let lining = hatching(&shown);
+    let heights = || lining.iter().flatten().map(|point| point[1]);
+    assert!(heights().any(|y| y < 104.) && heights().any(|y| y > 106.));
+
+    // A half section of the plate only: the line ends below the cube.
+    let half = view.section.as_mut().unwrap();
+    half.line_points_mm.truncate(2);
+    view.section_type = Some("half".into());
+    let shown = show(&[front(), view], "Section");
+    let lining = hatching(&shown);
+    assert!(!lining.is_empty());
+    assert!(lining.iter().flatten().all(|point| point[1] < 105. + TOL));
+}
+
+#[test]
+fn an_oblique_step_of_a_section_line_is_reported() {
     let mut view = section_view(-20.);
     let line = &mut view.section.as_mut().unwrap().line_points_mm;
-    line.insert(1, [0., 0.]);
+    line.push([0., 80.]);
     let shown = show(&[front(), view], "Section");
     assert_eq!(shown.defects.len(), 1);
-    assert!(shown.defects[0].offending.contains("3 points"));
+    assert_eq!(shown.defects[0].code, "drawing.section.line");
 }
 
 #[test]

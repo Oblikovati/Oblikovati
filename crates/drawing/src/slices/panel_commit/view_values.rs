@@ -4,7 +4,7 @@
 use crate::{
     model::{
         DetailFenceShape, DrawingBaseViewDefinition, DrawingDetailSpec, DrawingDocument,
-        DrawingSectionSpec, SectionDepthMode,
+        DrawingSectionSpec, HALF_SECTION, SectionDepthMode,
     },
     slices::{
         DrawingCommandKind,
@@ -98,7 +98,8 @@ fn view_values(
     let parent = find_view(doc, sheet, parent)?;
     let on_sheet = |[x, y]: [f64; 2]| [x + parent.center_x_mm, y + parent.center_y_mm];
     if let Some(section) = &view.section {
-        section_values(&mut values, section, on_sheet);
+        let kind = view.section_type.as_deref();
+        section_values(&mut values, (section, kind), on_sheet);
     } else if let Some(detail) = &view.detail {
         fence_values(&mut values, detail, on_sheet);
     } else {
@@ -110,7 +111,7 @@ fn view_values(
 
 fn section_values(
     values: &mut Values,
-    section: &DrawingSectionSpec,
+    (section, section_type): (&DrawingSectionSpec, Option<&str>),
     on_sheet: impl Fn([f64; 2]) -> [f64; 2],
 ) {
     let line = &section.line_points_mm;
@@ -119,10 +120,16 @@ fn section_values(
         SectionDepthMode::Distance => "Distance",
     };
     let distance = section.depth_distance_mm.to_string();
+    let kind = match section_type {
+        Some(HALF_SECTION) => "Half",
+        _ if line.len() > 2 => "Stepped",
+        _ => "Full",
+    };
     values.extend(
         [
             ("start", location(on_sheet(line[0]))),
             ("end", location(on_sheet(line[line.len() - 1]))),
+            ("line", choice(kind)),
             ("reverse", PanelValue::Toggle(section.reversed)),
             ("depth", choice(depth)),
             ("depth_mm", PanelValue::Expression(distance)),

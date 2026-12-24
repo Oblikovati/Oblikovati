@@ -6,7 +6,7 @@ use crate::kernel::{
     DrawingProjectionFrame,
     edge_projection::project_edge,
     prism::named::assembly_projection::hlr_curves,
-    section_cut::{ViewCut, front_height, on_view_plane},
+    section_cut::{SectionLine, ViewCut, front_height, on_view_plane},
 };
 use martensite_tkbrep::topods::Shape;
 use oblikovati_foundation::{DomainError, PlanarCurve, PlanarWindow};
@@ -15,7 +15,9 @@ impl EvaluatedPart {
     /// Cut placed parts for a view and project what stays: the visible curves, the hidden curves,
     /// and the borders of the cut faces, in model units.
     ///
-    /// `section` is a point of the section plane and an optional depth behind it. Each pocket is
+    /// `section` is the direction of the cutting line in the model, its legs, and an optional depth
+    /// behind them. A leg is a range along the line and a height above `frame.origin`; the range
+    /// can be infinite, and material beside all legs is not cut. Each pocket is
     /// an outline on the view plane and the height of its floor above `frame.origin`; a pocket
     /// without a floor goes through all the material. The last pair tells if the view shows the
     /// edges between tangent faces, and the deflection of a curve that is not exact.
@@ -25,13 +27,14 @@ impl EvaluatedPart {
     /// use oblikovati_part::{DrawingProjectionFrame, EvaluatedPart};
     /// let (normal, x_direction) = ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0]);
     /// let frame = DrawingProjectionFrame { origin: [0.0; 3], normal, x_direction };
-    /// let section = Some(([0.0; 3], None));
-    /// assert!(EvaluatedPart::cut_view_curves(&[], frame, section, &[], (true, 0.01)).is_err());
+    /// let whole = ([f64::NEG_INFINITY, f64::INFINITY], 0.0);
+    /// let section = Some(([1.0, 0.0, 0.0], vec![whole], None));
+    /// assert!(EvaluatedPart::cut_view_curves(&[], frame, section.as_ref(), &[], (true, 0.01)).is_err());
     /// ```
     pub fn cut_view_curves(
         instances: &[(&Self, [f64; 16])],
         frame: DrawingProjectionFrame,
-        section: Option<([f64; 3], Option<f64>)>,
+        section: Option<&SectionLine>,
         pockets: &[(PlanarWindow, Option<f64>)],
         (tangent_edges, deflection): (bool, f64),
     ) -> Result<[Vec<PlanarCurve>; 3], DomainError> {
@@ -89,11 +92,11 @@ impl EvaluatedPart {
 
 fn apply_cuts(
     cut: &mut ViewCut,
-    section: Option<([f64; 3], Option<f64>)>,
+    section: Option<&SectionLine>,
     pockets: &[(PlanarWindow, Option<f64>)],
 ) -> Result<(), String> {
-    if let Some((origin, depth)) = section {
-        cut.section(origin, depth)?;
+    if let Some(line) = section {
+        cut.section(line)?;
     }
     pockets.iter().try_for_each(|pocket| cut.pocket(*pocket))
 }

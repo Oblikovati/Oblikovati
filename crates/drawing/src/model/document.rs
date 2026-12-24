@@ -431,28 +431,6 @@ impl DrawingDocument {
         target.views[index].detail = Some(next.normalized()?);
         Ok(())
     }
-    /// Update section-specific properties of an existing section view on one sheet.
-    pub fn edit_section_properties(
-        &mut self,
-        sheet: usize,
-        name: &str,
-        edit: super::DrawingSectionPropertiesEdit,
-    ) -> Result<(), DrawingError> {
-        let target = self.sheet_mut(sheet)?;
-        let index = view_index(target, name)?;
-        let Some(mut next) = target.views[index].section.clone() else {
-            return Err(DrawingError(format!(
-                "drawing view {name:?}: expected a section view"
-            )));
-        };
-        next.apply_edit(edit)?;
-        let parent = target.views[index].parent_view.as_deref().unwrap_or("");
-        let parent = &target.views[view_index(target, parent)?];
-        let frame = super::section_frame_from_cutting_line(parent, &next)?;
-        target.views[index].auxiliary_frame = Some(frame);
-        target.views[index].section = Some(next);
-        Ok(())
-    }
     /// Break or restore parent alignment for a projected view on one sheet.
     pub fn set_projected_view_alignment(
         &mut self,

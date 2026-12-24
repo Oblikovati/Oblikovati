@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Section view specification, property edits, and cutting-line helpers for drawing views.
 use super::{
-    AuxiliaryProjectionFrame, DrawingBaseViewDefinition, DrawingError,
-    auxiliary_frame_from_parent_edge, validation::require_label,
+    AuxiliaryProjectionFrame, DrawingBaseViewDefinition, DrawingDocument, DrawingError,
+    HALF_SECTION, auxiliary_frame_from_parent_edge, break_view::view_index,
+    validation::require_label,
 };
 use crate::view_frame::ViewFrame;
 use oblikovati_api::types::{DRAWING_VIEW_SECTION, DrawingViewStyle};
@@ -142,12 +143,13 @@ impl DrawingSectionSpec {
                 self.identifier
             )));
         }
-        let first = self.line_points_mm[0];
-        let last = self.line_points_mm[self.line_points_mm.len() - 1];
-        if (last[0] - first[0]).hypot(last[1] - first[1]) <= crate::tolerances::GEOM_EPS {
+        let is_short = |leg: &[[f64; 2]]| {
+            (leg[1][0] - leg[0][0]).hypot(leg[1][1] - leg[0][1]) <= crate::tolerances::GEOM_EPS
+        };
+        if let Some(leg) = self.line_points_mm.windows(2).find(|leg| is_short(leg)) {
             return Err(DrawingError(format!(
-                "section {:?} cutting line: expected non-zero cutting line length",
-                self.identifier
+                "section {:?} cutting line at {:?}: expected a leg with a length",
+                self.identifier, leg[0]
             )));
         }
         if !self.depth_distance_mm.is_finite() || self.depth_distance_mm <= 0. {
@@ -203,10 +205,9 @@ impl DrawingSectionSpec {
         self.validate()
     }
 
-    /// Unit direction vector along the primary cutting segment (`p0 -> p_last`).
+    /// Unit direction of the first leg of the cutting line. The view looks across this leg.
     pub fn line_direction(&self) -> [f64; 2] {
-        let a = self.line_points_mm[0];
-        let b = self.line_points_mm[self.line_points_mm.len() - 1];
+        let [a, b] = [0, 1].map(|index| self.line_points_mm[index]);
         let dx = b[0] - a[0];
         let dy = b[1] - a[1];
         let len = dx.hypot(dy).max(crate::tolerances::MODEL_EPS);
@@ -236,10 +237,42 @@ pub struct DrawingSectionPropertiesEdit {
     pub first_arrowhead: Option<SectionArrowheadStyle>,
     pub second_arrowhead: Option<SectionArrowheadStyle>,
     pub line_points_mm: Option<Vec<[f64; 2]>>,
+    /// A half section: the cut ends at the last point of the line.
+    pub ends_at_line: Option<bool>,
+}
+
+impl DrawingDocument {
+    /// Update section-specific properties of an existing section view on one sheet.
+    pub fn edit_section_properties(
+        &mut self,
+        sheet: usize,
+        name: &str,
+        edit: DrawingSectionPropertiesEdit,
+    ) -> Result<(), DrawingError> {
+        let target = self.sheet_mut(sheet)?;
+        let index = view_index(target, name)?;
+        let Some(mut next) = target.views[index].section.clone() else {
+            return Err(DrawingError(format!(
+                "drawing view {name:?}: expected a section view"
+            )));
+        };
+        let ends_at_line = edit.ends_at_line;
+        next.apply_edit(edit)?;
+        let parent = target.views[index].parent_view.as_deref().unwrap_or("");
+        let parent = &target.views[view_index(target, parent)?];
+        let frame = section_frame_from_cutting_line(parent, &next)?;
+        if let Some(is_half) = ends_at_line {
+            let name = if is_half { HALF_SECTION } else { "none" };
+            target.views[index].section_type = Some(name.into());
+        }
+        target.views[index].auxiliary_frame = Some(frame);
+        target.views[index].section = Some(next);
+        Ok(())
+    }
 }
 
 /// Derive the 3D viewing frame for a section view from its parent orientation and cutting line.
-pub(crate) fn section_frame_from_cutting_line(
+fn section_frame_from_cutting_line(
     parent: &DrawingBaseViewDefinition,
     spec: &DrawingSectionSpec,
 ) -> Result<AuxiliaryProjectionFrame, DrawingError> {

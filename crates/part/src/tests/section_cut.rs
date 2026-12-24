@@ -37,8 +37,30 @@ const FROM_ABOVE: DrawingProjectionFrame = DrawingProjectionFrame {
 
 fn sectioned(height: f64, depth: Option<f64>) -> Result<ViewCut, String> {
     let mut cut = ViewCut::new(vec![cylinder()], FROM_ABOVE);
-    cut.section([0.0, 0.0, height], depth)?;
+    cut.section(&(ALONG_X, vec![(WHOLE, height)], depth))?;
     Ok(cut)
+}
+
+const ALONG_X: [f64; 3] = [1.0, 0.0, 0.0];
+const WHOLE: [f64; 2] = [f64::NEG_INFINITY, f64::INFINITY];
+
+#[test]
+fn a_stepped_line_cuts_each_side_at_its_own_height() {
+    let mut cut = ViewCut::new(vec![cylinder()], FROM_ABOVE);
+    let legs = vec![([f64::NEG_INFINITY, 0.0], 3.0), ([0.0, f64::INFINITY], 1.0)];
+    cut.section(&(ALONG_X, legs, None)).unwrap();
+    assert!((volume(&cut) - (6.0 + 2.0) * PI).abs() < TOL);
+    // Each cut face is a half disc, and the seam of the cylinder divides one of the arcs.
+    assert_eq!(cut.borders().unwrap().len(), 5);
+}
+
+#[test]
+fn a_line_that_ends_in_the_body_keeps_the_other_half() {
+    let mut cut = ViewCut::new(vec![cylinder()], FROM_ABOVE);
+    let legs = vec![([f64::NEG_INFINITY, 0.0], 1.0)];
+    cut.section(&(ALONG_X, legs, Some(0.5))).unwrap();
+    assert!((volume(&cut) - (1.0 + 8.0) * PI).abs() < TOL);
+    assert_eq!(cut.borders().unwrap().len(), 2);
 }
 
 /// The radii of the circles of the cut faces.

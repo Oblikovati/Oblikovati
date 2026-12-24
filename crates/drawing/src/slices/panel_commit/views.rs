@@ -6,7 +6,7 @@ use crate::{
     model::{
         DetailFenceShape, DrawingBaseViewDefinition, DrawingBaseViewEdit,
         DrawingDetailPropertiesEdit, DrawingDocument, DrawingSectionPropertiesEdit,
-        ProjectedDirection, SectionDepthMode,
+        ProjectedDirection, SectionDepthMode, stepped_line,
     },
     slices::{
         spec_view_fields::STYLES,
@@ -269,6 +269,7 @@ fn change_section(
 ) -> Result<(), DomainError> {
     let only_cut = input.is_checked("only_cut")?;
     let is_full = input.shown("depth")? == "Full";
+    let line = cutting_line(doc, sheet, view, input)?;
     let edit = DrawingSectionPropertiesEdit {
         reversed: Some(input.is_checked("reverse")?),
         depth_mode: Some(if is_full {
@@ -279,10 +280,33 @@ fn change_section(
         depth_distance_mm: Some(input.length("depth_mm")?),
         include_slice: Some(only_cut),
         slice_whole_part: Some(only_cut),
+        line_points_mm: Some(line),
+        ends_at_line: Some(input.shown("line")? == "Half"),
         ..DrawingSectionPropertiesEdit::default()
     };
     doc.edit_section_properties(sheet, &view.name, edit)
         .map_err(|cause| wire_err("section", cause))
+}
+
+/// The line from the centre of the parent. A line that the user did not change keeps all its steps.
+fn cutting_line(
+    doc: &DrawingDocument,
+    sheet: usize,
+    view: &DrawingBaseViewDefinition,
+    input: &PanelInput,
+) -> Result<Vec<[f64; 2]>, DomainError> {
+    let parent = view.parent_view.as_deref().unwrap_or_default();
+    let parent = find_view(doc, sheet, parent)?;
+    let from_center = |[x, y]: [f64; 2]| [x - parent.center_x_mm, y - parent.center_y_mm];
+    let [start, end] = [input.point("start")?, input.point("end")?].map(from_center);
+    if input.shown("line")? != "Stepped" {
+        return Ok(vec![start, end]);
+    }
+    let line = view.section.iter().map(|section| &section.line_points_mm);
+    let mut line = line.filter(|line| line.len() > 2);
+    let is_same = |line: &&Vec<[f64; 2]>| line[0] == start && line[line.len() - 1] == end;
+    let kept = line.find(is_same).cloned();
+    Ok(kept.unwrap_or_else(|| stepped_line(start, end)))
 }
 
 fn change_fence(

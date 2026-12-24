@@ -22,12 +22,24 @@ use oblikovati_foundation::PlanarWindow;
 /// toward the viewer. A pocket without a floor goes through all the material.
 pub(crate) type Pocket = (PlanarWindow, Option<f64>);
 
+/// The direction of a cutting line in the model, its legs, and the depth of the section behind
+/// them. A leg cuts between two positions along the line at one height toward the viewer; both are
+/// from the origin of the view, and an infinite position goes through all the material.
+pub(crate) type SectionLine = ([f64; 3], Vec<([f64; 2], f64)>, Option<f64>);
+
+/// The part of a cut plane that belongs to the cut.
+enum CutArea {
+    Plane,
+    Window(PlanarWindow),
+    Strip([f64; 3], [f64; 2]),
+}
+
 /// What stays of placed bodies after the cuts of a view.
 pub(crate) struct ViewCut {
     pub remaining: Vec<Shape>,
     frame: DrawingProjectionFrame,
-    /// The planes that the cuts made, and the part of the plane that belongs to the cut.
-    planes: Vec<([f64; 3], Option<PlanarWindow>)>,
+    /// The planes that the cuts made.
+    planes: Vec<([f64; 3], CutArea)>,
 }
 
 impl ViewCut {
@@ -40,20 +52,60 @@ impl ViewCut {
         }
     }
 
-    /// Remove all material in front of the plane through `origin`, and all that is more than
-    /// `depth` behind it.
-    pub(crate) fn section(&mut self, origin: [f64; 3], depth: Option<f64>) -> Result<(), String> {
-        self.keep_behind(origin, depth)?;
-        self.require_material("section plane", &origin)
+    /// Remove all material in front of each leg of the line, and all that is more than the depth
+    /// behind it. Material beside the line stays.
+    pub(crate) fn section(&mut self, (along, legs, depth): &SectionLine) -> Result<(), String> {
+        let (center, reach) = center_and_reach(&self.remaining)?;
+        let extent = self.along(center, *along);
+        let [back, front] = height_range(&self.remaining, self.frame)?;
+        for ([from, to], height) in legs {
+            let range = [from.max(extent - reach), to.min(extent + reach)];
+            self.remove_strip(*along, range, [*height, front])?;
+            if let Some(depth) = depth {
+                self.remove_strip(*along, range, [back, height - depth])?;
+            }
+            let origin = model_point(self.frame, [0.0, 0.0, *height]);
+            self.planes.push((origin, CutArea::Strip(*along, range)));
+        }
+        self.require_material("section line", legs)
     }
 
-    /// As a section, but a plane beside the model is not a failure: its slice is empty.
+    /// Remove the box between two positions along the line and between two heights.
+    fn remove_strip(
+        &mut self,
+        along: [f64; 3],
+        [from, to]: [f64; 2],
+        [low, high]: [f64; 2],
+    ) -> Result<(), String> {
+        let size = [to - from, high - low];
+        if self.remaining.is_empty() || size.iter().any(|side| *side <= PLANARITY_SEW_TOL) {
+            return Ok(());
+        }
+        let (center, reach) = center_and_reach(&self.remaining)?;
+        let normal = self.frame.normal;
+        let across = cross(normal, along);
+        let side = self.along(center, across) - reach;
+        let corner = std::array::from_fn(|k| {
+            self.frame.origin[k] + from * along[k] + side * across[k] + low * normal[k]
+        });
+        let tool = solid_box(
+            axes_at(corner, normal, along)?,
+            [size[0], 2.0 * reach, size[1]],
+        )?;
+        self.cut_away(&tool, "section cut")
+    }
+
+    fn along(&self, point: [f64; 3], direction: [f64; 3]) -> f64 {
+        dot(
+            std::array::from_fn(|k| point[k] - self.frame.origin[k]),
+            direction,
+        )
+    }
+
+    /// Keep what is behind the plane. A plane beside the model is not a failure: its slice is
+    /// empty.
     pub(crate) fn slice(&mut self, origin: [f64; 3]) -> Result<(), String> {
-        self.keep_behind(origin, None)
-    }
-
-    fn keep_behind(&mut self, origin: [f64; 3], depth: Option<f64>) -> Result<(), String> {
-        let slab = slab_behind(&self.remaining, self.frame, origin, depth)?;
+        let slab = slab_behind(&self.remaining, self.frame, origin)?;
         self.replace_each(|shape| {
             if have_separate_bounds(shape, &slab)? {
                 return Ok(None);
@@ -62,26 +114,30 @@ impl ViewCut {
                 .map_err(|cause| format!("section cut: {cause}"))?;
             Ok(Some(common.shape().to_shape()))
         })?;
-        self.planes.push((origin, None));
+        self.planes.push((origin, CutArea::Plane));
         Ok(())
     }
 
     pub(crate) fn pocket(&mut self, (window, floor): Pocket) -> Result<(), String> {
         let tool = pocket_tool(&self.remaining, self.frame, window, floor)?;
-        self.replace_each(|shape| {
-            if have_separate_bounds(shape, &tool)? {
-                return Ok(Some(shape.clone()));
-            }
-            let cut = BRepAlgoAPICut::from_shapes(shape, &tool)
-                .map_err(|cause| format!("break-out cut: {cause}"))?;
-            Ok(Some(cut.shape().to_shape()))
-        })?;
+        self.cut_away(&tool, "break-out cut")?;
         if let Some(height) = floor {
             let (at, normal) = (self.frame.origin, self.frame.normal);
             let origin = std::array::from_fn(|k| at[k] + height * normal[k]);
-            self.planes.push((origin, Some(window)));
+            self.planes.push((origin, CutArea::Window(window)));
         }
         self.require_material("break-out", &window)
+    }
+
+    fn cut_away(&mut self, tool: &Shape, name: &str) -> Result<(), String> {
+        self.replace_each(|shape| {
+            if have_separate_bounds(shape, tool)? {
+                return Ok(Some(shape.clone()));
+            }
+            let cut = BRepAlgoAPICut::from_shapes(shape, tool)
+                .map_err(|cause| format!("{name}: {cause}"))?;
+            Ok(Some(cut.shape().to_shape()))
+        })
     }
 
     fn replace_each(
@@ -123,33 +179,45 @@ impl ViewCut {
     }
 
     fn is_cut_face(&self, face: &Shape) -> Result<bool, String> {
-        for (origin, window) in &self.planes {
+        for (origin, area) in &self.planes {
             let plane = DrawingProjectionFrame {
                 origin: *origin,
                 ..self.frame
             };
-            if is_on_plane(face, plane)? && self.is_in_window(face, *window)? {
+            if is_on_plane(face, plane)? && self.is_in_area(face, area)? {
                 return Ok(true);
             }
         }
         Ok(false)
     }
 
-    /// A face of the model can be on the floor plane of a pocket but outside the pocket.
-    fn is_in_window(&self, face: &Shape, window: Option<PlanarWindow>) -> Result<bool, String> {
-        let Some(window) = window else {
-            return Ok(true);
-        };
-        let borders = window.borders();
+    /// A face of the model can be on the plane of a cut but outside the cut.
+    fn is_in_area(&self, face: &Shape, area: &CutArea) -> Result<bool, String> {
         for vertex in collect_unique_shapes(face, ShapeEnum::Vertex, ShapeEnum::Shape)? {
             let vertex = topods::vertex(&vertex).map_err(|cause| cause.to_string())?;
             let at = BRepTool::pnt(&vertex).map_err(|cause| cause.to_string())?;
-            let seen = on_view_plane([at.x(), at.y(), at.z()], self.frame);
-            if borders.iter().any(|b| b.excess(seen) > PLANARITY_SEW_TOL) {
+            if self.excess(area, [at.x(), at.y(), at.z()]) > PLANARITY_SEW_TOL {
                 return Ok(false);
             }
         }
         Ok(true)
+    }
+
+    /// How far a point is outside the area of a cut.
+    fn excess(&self, area: &CutArea, point: [f64; 3]) -> f64 {
+        match area {
+            CutArea::Plane => 0.0,
+            CutArea::Window(window) => {
+                let seen = on_view_plane(point, self.frame);
+                let borders = window.borders();
+                let excess = borders.iter().map(|border| border.excess(seen));
+                excess.fold(0.0, f64::max)
+            }
+            CutArea::Strip(along, [from, to]) => {
+                let position = self.along(point, *along);
+                (from - position).max(position - to)
+            }
+        }
     }
 }
 
@@ -165,7 +233,6 @@ fn slab_behind(
     shapes: &[Shape],
     frame: DrawingProjectionFrame,
     origin: [f64; 3],
-    depth: Option<f64>,
 ) -> Result<Shape, String> {
     let (center, reach) = center_and_reach(shapes)?;
     let away = frame.normal.map(|value| -value);
@@ -176,7 +243,7 @@ fn slab_behind(
     let corner = std::array::from_fn(|k| {
         origin[k] + (dot(offset, x) - reach) * x[k] + (dot(offset, y) - reach) * y[k]
     });
-    let thickness = depth.unwrap_or(dot(offset, away).abs() + reach);
+    let thickness = dot(offset, away).abs() + reach;
     let axes = axes_at(corner, away, frame.x_direction)?;
     solid_box(axes, [2.0 * reach, 2.0 * reach, thickness])
 }

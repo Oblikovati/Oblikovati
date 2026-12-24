@@ -131,6 +131,31 @@ fn a_section_view_has_the_line_the_depth_and_the_direction() {
     );
     assert!(section.reversed && section.identifier == "K");
     assert_eq!(center(view), [200.0, 150.0]);
+
+    set(&mut tool, "name", text(""));
+    set(&mut tool, "line", choice("Half"));
+    ok(&mut doc, tool.as_ref());
+    assert_eq!(last(&doc).section_type.as_deref(), Some("half"));
+}
+
+#[test]
+fn a_stepped_section_keeps_its_line_when_the_user_edits_it() {
+    let mut doc = drawing();
+    let clicks = [[95.0, 130.0], [105.0, 170.0], [200.0, 150.0]];
+    let mut tool = on_front("Drawing.SectionView", &clicks);
+    set(&mut tool, "line", choice("Stepped"));
+    ok(&mut doc, tool.as_ref());
+    let line = [[-5.0, -20.0], [-5.0, 0.0], [5.0, 0.0], [5.0, 20.0]];
+    let shown = |doc: &DrawingDocument| last(doc).section.clone().unwrap().line_points_mm;
+    assert_eq!(shown(&doc), line);
+    let mut edit = DrawingCommandSlice::view_tool(&doc, 2).unwrap();
+    set(&mut edit, "reverse", PanelValue::Toggle(true));
+    ok(&mut doc, edit.as_ref());
+    assert_eq!(shown(&doc), line);
+    let mut edit = DrawingCommandSlice::view_tool(&doc, 2).unwrap();
+    set(&mut edit, "line", choice("Full"));
+    ok(&mut doc, edit.as_ref());
+    assert_eq!(shown(&doc), [line[0], line[3]]);
 }
 
 #[test]

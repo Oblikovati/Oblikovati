@@ -56,12 +56,15 @@ pub use ordinate_dimension::{
 };
 pub use text_note::DrawingTextNoteDefinition;
 mod section;
-pub(crate) use section::section_frame_from_cutting_line;
+mod section_legs;
+#[cfg(test)]
+mod section_legs_tests;
 pub use section::{
     DEFAULT_SECTION_DEPTH_MM, DrawingSectionPropertiesEdit, DrawingSectionSpec,
     SectionArrowheadStyle, SectionCutEdges, SectionDepthMode, SectionMethod,
     next_section_identifier,
 };
+pub(crate) use section_legs::{HALF_SECTION, SectionLeg, stepped_line};
 mod document;
 mod document_trait;
 mod format;

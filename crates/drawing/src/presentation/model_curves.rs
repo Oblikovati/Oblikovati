@@ -5,7 +5,7 @@ use super::{SheetPresenter, ViewCurves, boundary_window, hatch::hatch};
 use crate::{
     model::{
         DrawingBaseViewDefinition, DrawingBreakOutDepthMode, DrawingBreakOutSpec,
-        DrawingSectionSpec, DrawingSliceSpec, SectionDepthMode,
+        DrawingSectionSpec, DrawingSliceSpec, SectionDepthMode, SectionLeg,
     },
     projection::{SheetCurve, proj_err, style_includes_hidden},
     tolerances::MIN_SECTION_DEPTH_CM,
@@ -15,7 +15,8 @@ use oblikovati_api::types::WIREFRAME_VIEW_STYLE;
 use oblikovati_foundation::{Defect, DomainError, PlanarCurve, PlanarWindow};
 use oblikovati_part::{DrawingProjectionFrame, EvaluatedPart};
 
-type SectionPlane = ([f64; 3], Option<f64>);
+/// The direction of the line in the model, its legs, and the depth, in model centimetres.
+type SectionLine = ([f64; 3], Vec<([f64; 2], f64)>, Option<f64>);
 type Pocket = (PlanarWindow, Option<f64>);
 
 /// One view on the model: its frame in model centimetres and its place on the sheet.
@@ -35,25 +36,15 @@ impl SheetPresenter<'_> {
     ) -> Result<ViewCurves, DomainError> {
         let shown = self.model_view(view, magnification)?;
         let mut defects = Vec::new();
-        let plane = match &view.section {
-            Some(spec) => Some(self.section_plane(&shown, spec, &mut defects)?),
+        let line = match &view.section {
+            Some(spec) => Some(self.section_line(&shown, spec, &mut defects)?),
             None => None,
         };
-        let mut curves = match plane {
-            Some((at, _)) if shows_only_the_cut(view) => {
-                let frame = shown.projection();
-                let plane = DrawingProjectionFrame {
-                    origin: at,
-                    ..frame
-                };
-                let (parts, deflection) = (&self.instances, shown.deflection);
-                let slice = EvaluatedPart::slice_curves(parts, frame, plane, deflection)?;
-                shown.slices(&[slice])
-            }
-            _ => match self.slice_borders(&shown, &mut defects)? {
-                slices if slices.is_empty() => self.cut_curves(&shown, plane, &mut defects)?,
-                slices => shown.slices(&slices),
-            },
+        let slices = self.slice_borders(&shown, &mut defects)?;
+        let mut curves = if slices.is_empty() {
+            self.cut_curves(&shown, line.as_ref(), &mut defects)?
+        } else {
+            shown.slices(&slices)
         };
         curves.defects = defects;
         Ok(curves)
@@ -76,7 +67,7 @@ impl SheetPresenter<'_> {
     fn cut_curves(
         &self,
         shown: &ModelView<'_>,
-        section: Option<SectionPlane>,
+        section: Option<&SectionLine>,
         defects: &mut Vec<Defect>,
     ) -> Result<ViewCurves, DomainError> {
         let (frame, deflection) = (shown.projection(), shown.deflection);
@@ -94,6 +85,9 @@ impl SheetPresenter<'_> {
             let parts = &self.instances;
             EvaluatedPart::cut_view_curves(parts, frame, section, &pockets, (tangent, deflection))?
         };
+        if shows_only_the_cut(shown.view) {
+            return Ok(shown.slices(&[borders]));
+        }
         let counts = [visible.len(), hidden.len()];
         let mut curves = ViewCurves::new(shown.styled(&visible, &hidden)?, counts);
         curves.symbols = hatch(&shown.on_sheet(&borders));
@@ -106,29 +100,32 @@ impl SheetPresenter<'_> {
     }
 
     /// The cutting line is on the parent view, thus the scale of the parent gives its place.
-    fn section_plane(
+    fn section_line(
         &self,
         shown: &ModelView<'_>,
         spec: &DrawingSectionSpec,
         defects: &mut Vec<Defect>,
-    ) -> Result<SectionPlane, DomainError> {
+    ) -> Result<SectionLine, DomainError> {
         let parent = self.parent_of(shown.view)?;
-        report_straight_cut(shown.view, spec, defects);
-        let first = spec.line_points_mm[0];
-        let last = spec.line_points_mm[spec.line_points_mm.len() - 1];
-        let middle = [0, 1].map(|k| 0.5 * (first[k] + last[k]));
+        let legs = spec.legs(shown.view.section_type.as_deref());
+        let legs = legs.unwrap_or_else(|cause| {
+            defects.push(unsupported_line(shown.view, cause));
+            vec![spec.first_leg()]
+        });
+        let to_model = 1.0 / (parent.scale * 10.0);
         // The arrows show the view direction, thus an offset along them is away from the viewer.
-        let arrow = spec.arrow_direction();
-        let offset = (middle[0] * arrow[0] + middle[1] * arrow[1]) / (parent.scale * 10.0);
-        let toward = shown.frame.toward_viewer;
-        let origin = std::array::from_fn(|k| shown.origin[k] - toward[k] * offset);
+        let place = |leg: SectionLeg| {
+            let range = leg.range_mm.map(|place| place * to_model);
+            (range, -leg.offset_mm * to_model)
+        };
         let depth = match spec.depth_mode {
             SectionDepthMode::Full => None,
             SectionDepthMode::Distance => {
                 Some((spec.depth_distance_mm / 10.0).max(MIN_SECTION_DEPTH_CM))
             }
         };
-        Ok((origin, depth))
+        let along = frame_of(parent)?.direction(spec.line_direction());
+        Ok((along, legs.into_iter().map(place).collect(), depth))
     }
 
     fn pocket(
@@ -274,20 +271,13 @@ fn middle(window: PlanarWindow) -> [f64; 2] {
     }
 }
 
-fn report_straight_cut(
-    view: &DrawingBaseViewDefinition,
-    spec: &DrawingSectionSpec,
-    defects: &mut Vec<Defect>,
-) {
-    let count = spec.line_points_mm.len();
-    if count > 2 {
-        defects.push(Defect::new(
-            "drawing.section.steppedLine",
-            view.name.as_str(),
-            format!("a cutting line with {count} points"),
-            "2 points; the view shows the straight cut between the first and the last point",
-        ));
-    }
+fn unsupported_line(view: &DrawingBaseViewDefinition, cause: String) -> Defect {
+    Defect::new(
+        "drawing.section.line",
+        view.name.as_str(),
+        cause,
+        "a full or a half section with legs at right angles; the view shows its first leg",
+    )
 }
 
 fn missed_slice(view: &DrawingBaseViewDefinition, spec: &DrawingSliceSpec) -> Defect {

@@ -84,6 +84,7 @@ pub(super) const SECTION_VIEW_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint
         pick("start", "Start of Cutting Line"),
         pick("end", "End of Cutting Line"),
         LOCATION,
+        FieldBlueprint::choice("line", "Section Type", &["Full", "Half", "Stepped"], "Full"),
         FieldBlueprint::toggle("reverse", "Reverse Direction", false),
         FieldBlueprint::choice("depth", "Section Depth", &["Full", "Distance"], "Full"),
         millimetres("depth_mm", "Distance (mm)", "10"),
