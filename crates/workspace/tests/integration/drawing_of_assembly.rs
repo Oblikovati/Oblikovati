@@ -53,7 +53,7 @@ fn a_drawing_of_an_assembly_shows_its_parts_list_and_its_views() {
     let texts: Vec<_> = scene.texts.iter().map(|it| it.text.as_str()).collect();
     let file = std::fs::read_to_string(&path).unwrap();
     std::fs::remove_file(path).unwrap();
-    for text in ["PART NUMBER", "Block", "2", "Front  SCALE 1:1"] {
+    for text in ["PART NUMBER", "block", "2", "Front  SCALE 1:1"] {
         assert!(texts.contains(&text), "{text}: {texts:?}");
         assert!(file.contains(&format!("\n1\n{text}\n")), "{text}: {file}");
     }

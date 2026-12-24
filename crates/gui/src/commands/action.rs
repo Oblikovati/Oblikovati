@@ -223,6 +223,8 @@ pub enum GuiShellAction {
     Motion(crate::GuiMotionAction),
     /// Relationship Conflict Analysis.
     Analysis(crate::GuiAnalysisAction),
+    /// The Bill of Materials window.
+    Bill(crate::GuiBillAction),
     /// Pattern Component and Edit Component Pattern.
     Pattern(crate::GuiPatternAction),
     Dimension(crate::GuiDimensionAction),

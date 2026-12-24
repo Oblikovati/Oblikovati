@@ -12,7 +12,6 @@ use std::collections::BTreeMap;
 pub enum AssemblyPanelKind {
     Mirror,
     Copy,
-    Bom,
     FreeRotate,
     Replace,
     Shrinkwrap,
@@ -39,12 +38,6 @@ const ASSEMBLY_PANEL_META: &[(AssemblyPanelKind, &str, &str, &str)] = &[
         "Assembly.Copy",
         "Copy Components",
         "Select components to copy",
-    ),
-    (
-        AssemblyPanelKind::Bom,
-        "Assembly.BOM",
-        "Bill of Materials",
-        "Inspect and configure Bill of Materials structure",
     ),
     (
         AssemblyPanelKind::FreeRotate,
@@ -121,7 +114,6 @@ impl AssemblyPanelKind {
     pub const ALL: &'static [Self] = &[
         Self::Mirror,
         Self::Copy,
-        Self::Bom,
         Self::FreeRotate,
         Self::Replace,
         Self::Shrinkwrap,
@@ -152,8 +144,8 @@ impl AssemblyPanelKind {
     /// ```
     /// use oblikovati_gui::AssemblyPanelKind;
     /// assert_eq!(
-    ///     AssemblyPanelKind::from_command_id("Assembly.BOM"),
-    ///     Some(AssemblyPanelKind::Bom)
+    ///     AssemblyPanelKind::from_command_id("Assembly.Copy"),
+    ///     Some(AssemblyPanelKind::Copy)
     /// );
     /// ```
     pub fn from_command_id(id: &str) -> Option<Self> {

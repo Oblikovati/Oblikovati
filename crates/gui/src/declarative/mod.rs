@@ -80,6 +80,9 @@ pub use freedom_marks::GuiFreedomMark;
 pub use in_place_return::GuiInPlaceReturns;
 pub use marking_commands::marking_commands;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
+pub use operation_dialogs::bom_window::{
+    GuiBillAction, GuiBillExport, GuiBillExportOptions, GuiBillFormat, GuiBillNotice, GuiBillWindow,
+};
 pub use operation_dialogs::component_creation::types::*;
 pub use operation_dialogs::component_properties::{
     GuiComponentMass, GuiComponentProperties, GuiPropertyTab,

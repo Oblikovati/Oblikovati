@@ -38,6 +38,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::Relationship(it) => self.relationship_action(it),
             GuiShellAction::Motion(it) => self.motion_action(it),
             GuiShellAction::Analysis(it) => self.analysis_action(*it),
+            GuiShellAction::Bill(it) => self.bill_action(it),
             GuiShellAction::Pattern(it) => self.pattern_action(it),
             GuiShellAction::Placement(it) => self.placement_action(it),
             GuiShellAction::ComponentCreation(it) => self.component_creation_action(it),

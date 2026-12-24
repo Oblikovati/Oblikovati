@@ -47,6 +47,7 @@ mod workspace_assembly_commit;
 mod workspace_assembly_features;
 mod workspace_assembly_resolve;
 mod workspace_background;
+mod workspace_bill;
 mod workspace_camera;
 mod workspace_catalog;
 mod workspace_component_facts;

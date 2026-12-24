@@ -8,7 +8,7 @@ mod browser_pane;
 mod canvas;
 mod containers;
 mod dialogs;
-mod file_dialog;
+pub(super) mod file_dialog;
 mod front_modal;
 mod grid_layout;
 mod inputs;

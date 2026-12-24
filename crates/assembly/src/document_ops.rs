@@ -141,6 +141,8 @@ pub(crate) struct AssemblyWireState {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) work_features: Option<oblikovati_part::PartFeatureProgramRecipe>,
     pub(crate) reps: crate::slices::wire_reps::AssemblyRepsState,
+    #[serde(skip_serializing_if = "crate::bill::BillState::is_new")]
+    pub(crate) bill: crate::bill::BillState,
     pub(crate) next_derive_id: u64,
     pub(crate) derives: Vec<StoredWireDerive>,
     #[serde(with = "crate::wire_state_codec::child_placements")]
@@ -170,6 +172,7 @@ impl Default for AssemblyWireState {
             end_of_features: None,
             work_features: None,
             reps: crate::slices::wire_reps::AssemblyRepsState::default(),
+            bill: Default::default(),
             next_derive_id: 1,
             derives: Vec::new(),
             flexible_children: BTreeMap::new(),

@@ -41,6 +41,7 @@ serde_yaml_ng = "=0.10.0"
 serde = { version = "1", features = ["derive"] }
 sha2 = "=0.10.9"
 accesskit = "=0.25.1"
+zip = { version = "=9.0.5", default-features = false }
 
 [[bin]]
 name = "oblikovati"

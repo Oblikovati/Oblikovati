@@ -7,6 +7,7 @@ mod spec;
 mod specs_ext;
 mod tool;
 mod wire;
+mod wire_bill;
 mod wire_copy;
 mod wire_derive;
 mod wire_drive;
@@ -21,7 +22,7 @@ mod wire_relations;
 pub(crate) mod wire_reps;
 mod wire_settle;
 
-pub use pattern_layout::{PatternElement, PatternLayout, PatternRecord};
+pub use pattern_layout::{PatternLayout, PatternRecord};
 pub use relationship::{
     RelationshipChange, RelationshipKey, RelationshipRecord, RelationshipRequest,
 };

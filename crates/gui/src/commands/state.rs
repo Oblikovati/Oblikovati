@@ -97,6 +97,8 @@ pub struct GuiCommandState {
     pub motion_window: Option<crate::GuiMotionWindow>,
     /// Relationship Conflict Analysis is open.
     pub conflict_analysis: Option<crate::GuiConflictAnalysis>,
+    /// Bill of Materials is open.
+    pub bill_window: Option<crate::GuiBillWindow>,
     /// Pattern Component or Edit Component Pattern is open.
     pub pattern_window: Option<crate::GuiPatternWindow>,
     /// The notice before a component is suppressed or comes back is open.

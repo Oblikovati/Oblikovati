@@ -31,7 +31,7 @@ impl Probe {
         probe
     }
 
-    fn frame(&mut self, events: Vec<GuiInputEvent>) -> GuiFrameOutput {
+    pub(super) fn frame(&mut self, events: Vec<GuiInputEvent>) -> GuiFrameOutput {
         self.request.events = events;
         self.engine.frame(&self.request).unwrap()
     }

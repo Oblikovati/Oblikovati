@@ -6,8 +6,8 @@ use crate::{
     document::AssemblyDocument,
     eval::ComponentSnapshotRegistry,
     slices::{
-        wire_derive, wire_drive, wire_features, wire_joints, wire_occurrences, wire_patterns,
-        wire_relations, wire_reps, wire_settle::Before,
+        wire_bill, wire_derive, wire_drive, wire_features, wire_joints, wire_occurrences,
+        wire_patterns, wire_relations, wire_reps, wire_settle::Before,
     },
 };
 use oblikovati_api::wire::*;
@@ -148,6 +148,8 @@ pub struct AssemblySources {
     pub revisions: BTreeMap<u64, String>,
     /// The evaluated components, which have the geometry of the relationships.
     pub components: ComponentSnapshotRegistry,
+    /// The components with the texts of their documents, for a request of the bill of materials.
+    pub bill: Option<Vec<oblikovati_command_core::BillComponent>>,
 }
 
 /// Dispatch a read-only Assembly wire query against an immutable [`AssemblyDocument`].
@@ -180,7 +182,8 @@ fn try_dispatch_query_groups(
     let empty = ComponentSnapshotRegistry::new();
     let components = sources.map_or(&empty, |sources| &sources.components);
     let (id, revisions) = open_documents(sources);
-    wire_occurrences::try_dispatch_query(doc, method, json)
+    wire_occurrences::try_dispatch_query(doc, method)
+        .or_else(|| wire_bill::try_dispatch_query(doc, sources, method, json))
         .or_else(|| wire_relations::try_dispatch_query(doc, components, method))
         .or_else(|| wire_joints::try_dispatch_query(doc, method))
         .or_else(|| wire_drive::try_dispatch_query(doc, components, method, json))

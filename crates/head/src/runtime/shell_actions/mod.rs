@@ -10,7 +10,7 @@ pub(super) mod components;
 pub(super) mod documents;
 mod drawing_sheets;
 mod panels;
-mod parameters;
+pub(super) mod parameters;
 mod part_analysis;
 pub(in crate::runtime) mod pictures;
 pub(in crate::runtime) mod place_component;

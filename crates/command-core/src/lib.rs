@@ -5,6 +5,7 @@
 mod addin_panels;
 mod application_options;
 mod application_prompts;
+mod bill;
 mod catalog;
 mod cmdline;
 mod color_scheme;
@@ -37,9 +38,10 @@ pub use application_options::{
 pub use application_prompts::{
     ApplicationPrompt, PromptFrequency, PromptPreferenceAccess, PromptPreferences,
 };
+pub use bill::{BillChange, BillComponent, BillRow, BillTable, BillView, BillViewSettings};
 pub use catalog::{
     CATALOG_WIRE_METHODS, CatalogState, CommandAvailability, CommandCatalog, CommandDescriptor,
-    CommandError, CommandExecution, validate_command_id,
+    CommandError, validate_command_id,
 };
 pub use cmdline::{
     CommandCategory, CommandContext, CommandCoord, CommandLineEntry, CommandScrollback,
@@ -49,8 +51,7 @@ pub use cmdline::{
 pub use color_scheme::{ColorScheme, ColorSchemeRegistry};
 pub use keymap::{
     ChordMatchOutcome, ChordSequenceMatcher, DEFAULT_CHORD_TIMEOUT, Keymap, KeymapAction,
-    KeymapContext, KeymapPreferenceAccess, KeymapPreferences, PhysicalKey, format_chord,
-    parse_chord,
+    KeymapContext, KeymapPreferenceAccess, KeymapPreferences, PhysicalKey,
 };
 pub use marking_menu::{
     MarkingMenuDisplay, MarkingMenuOverflow, MarkingMenuPreferenceAccess, MarkingMenuStyle,

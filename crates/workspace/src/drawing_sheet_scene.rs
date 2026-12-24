@@ -10,7 +10,6 @@ use oblikovati_api::{
     types::BOM_PARTS_ONLY,
     wire::{BOMRowInfo, BOMViewResult, METHOD_ASSEMBLY_BOM_VIEW},
 };
-use oblikovati_assembly::AssemblyCommandSlice;
 use oblikovati_drawing::{
     DrawingCommandSlice, DrawingDocument, DrawingPartsListRow, DrawingSheetModel,
 };
@@ -43,13 +42,18 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn drawing_sheet_revision(&self, id: DocumentId) -> Option<Vec<(u64, u64)>> {
         self.document(id).and_then(OpenDocument::as_drawing)?;
-        let shown = shown_documents(self.state.dependencies(), id);
-        let documents = shown.into_iter().filter_map(|id| self.document(id));
-        Some(
-            documents
-                .map(|document| (document.id().raw(), document.generation()))
-                .collect(),
-        )
+        Some(self.state.generations_below(id))
+    }
+}
+
+impl WorkspaceState {
+    /// The change count of the document `id` and of each document that it shows.
+    pub(crate) fn generations_below(&self, id: DocumentId) -> Vec<(u64, u64)> {
+        let shown = shown_documents(self.dependencies(), id).into_iter();
+        let documents = shown.filter_map(|id| self.document(id));
+        documents
+            .map(|document| (document.id().raw(), document.generation()))
+            .collect()
     }
 }
 
@@ -114,14 +118,11 @@ fn parts_list_rows(
 ) -> Result<Vec<DrawingPartsListRow>, String> {
     let source = source.and_then(|id| state.document(id));
     let source = source.ok_or("the model of the drawing is not open")?;
-    let assembly = source.as_assembly();
-    let assembly = assembly.ok_or("the model is a part, not an assembly")?;
+    if source.as_assembly().is_none() {
+        return Err("the model is a part, not an assembly".into());
+    }
     let request = json!({ "view": BOM_PARTS_ONLY }).to_string();
-    let reply = AssemblyCommandSlice::dispatch_query(
-        assembly.document(),
-        METHOD_ASSEMBLY_BOM_VIEW,
-        &request,
-    );
+    let reply = state.bill_reply(source.id(), METHOD_ASSEMBLY_BOM_VIEW, &request);
     let reply = reply.map_err(|cause| cause.to_string())?;
     let bom: BOMViewResult = serde_json::from_str(&reply).map_err(|cause| cause.to_string())?;
     let rows = bom.rows.unwrap_or_default().into_iter();

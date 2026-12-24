@@ -14,6 +14,7 @@ impl WorkspaceState {
             document: id.raw(),
             revisions: self.assembly_revisions(),
             components: self.dependencies.build_component_registry(id),
+            bill: None,
         }
     }
 
@@ -36,6 +37,7 @@ impl WorkspaceState {
             document: id.raw(),
             revisions: BTreeMap::new(),
             components: self.dependencies.build_component_registry(id),
+            bill: None,
         };
         let Some(OpenDocument::Assembly(session)) = self.documents.get_mut(&id) else {
             return Ok(());
