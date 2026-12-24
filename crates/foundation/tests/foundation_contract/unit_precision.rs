@@ -61,3 +61,24 @@ fn high_precision_rounding_does_not_overflow_power_of_ten() {
         "5e-324 cm"
     );
 }
+
+/// 0.285 has no exact binary value; the user sees a tie and expects the larger number.
+#[test]
+fn a_decimal_tie_goes_away_from_zero() {
+    let mut units = UnitsOfMeasure::default();
+    units.set_preferred(Dimension::Length, "cm").unwrap();
+    for (value, precision, expected) in [
+        (0.285, 2, "0.29 cm"),
+        (-0.285, 2, "-0.29 cm"),
+        (2.5, 0, "3 cm"),
+        (0.284, 2, "0.28 cm"),
+        (0.2849, 2, "0.28 cm"),
+        (0.995, 2, "1.00 cm"),
+    ] {
+        let mut options = units.display_options();
+        options.length_precision = precision;
+        units.set_display_options(options).unwrap();
+        let shown = units.format_display(Quantity::new(value, Dimension::Length));
+        assert_eq!(shown.unwrap(), expected, "{value} with {precision} decimals");
+    }
+}
