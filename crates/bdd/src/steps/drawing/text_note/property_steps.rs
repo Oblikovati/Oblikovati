@@ -84,10 +84,16 @@ fn open_property_list(world: &mut BddWorld) {
     "Property offers Initial View Scale, Sheet Name, Sheet Number, Sheet Revision and Sheet Size"
 )]
 fn property_offers_sheet_properties(world: &mut BddWorld) {
+    let field = world
+        .find_widget("Property")
+        .ok()
+        .and_then(|it| it.center());
     open_options(world, "Property");
     expect::text_shown(world, &SHEET_PROPERTIES);
-    // A second click on the field closes the list.
-    open_options(world, "Property");
+    // A second click on the field closes the list. The finder searches the open list first.
+    let at = field.unwrap_or_else(|| panic!("the field Property: expected a place"));
+    let clicked = world.click_at(at);
+    clicked.unwrap_or_else(|cause| panic!("close the list at {at:?}: {cause}"));
     expect::text_absent(world, &["Sheet Revision"]);
 }
 

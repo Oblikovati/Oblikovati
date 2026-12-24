@@ -207,7 +207,6 @@ fn section_has_label(world: &mut BddWorld) {
 fn browser_has_section_and_sketch(world: &mut BddWorld) {
     let parent = view_of_kind(world, "base").name;
     assert_nested(world, ROW, &parent);
-    // The cutting line has no sketch yet, thus this row does not come (#4434).
     expect::browser_rows(world, &["Sketch"], true);
 }
 
@@ -227,7 +226,7 @@ fn editor_opens(world: &mut BddWorld) {
 
 #[then("its source control is disabled")]
 fn source_is_locked(world: &mut BddWorld) {
-    expect::widget_enabled(world, &["File"], false);
+    expect::field_enabled(world, "File", false);
 }
 
 #[then("the placed section view remains visible")]

@@ -56,7 +56,7 @@ fn verify_form_reopened(world: &mut BddWorld) {
 
 #[then("the source file control is disabled")]
 fn verify_source_file_disabled(world: &mut BddWorld) {
-    expect::widget_enabled(world, &["File"], false);
+    expect::field_enabled(world, "File", false);
 }
 
 #[when("I select the shaded view style and confirm")]

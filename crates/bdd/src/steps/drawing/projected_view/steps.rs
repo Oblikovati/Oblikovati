@@ -113,7 +113,8 @@ fn editor_is_open(world: &mut BddWorld) {
 
 #[then("the source file and Model State controls are disabled")]
 fn source_is_locked(world: &mut BddWorld) {
-    expect::widget_enabled(world, &["File", "Model State"], false);
+    expect::field_enabled(world, "File", false);
+    expect::field_enabled(world, "Model State", false);
 }
 
 #[then("its identifier differs from the base view identifier")]

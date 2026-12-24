@@ -8,7 +8,7 @@ use super::{
 use crate::{
     steps::{
         drawing::{
-            helpers::{refresh_drawing_state, set_model_reference, sheet_mm_to_screen},
+            helpers::{list_views, refresh_drawing_state, set_model_reference, sheet_mm_to_screen},
             view_ui::{
                 PREVIEW, VIEW_PANEL, assert_nested, click_button_of, marks, middle, open_view,
                 view_on_screen, wait_for_marks,
@@ -163,6 +163,12 @@ fn open_auxiliary(world: &mut BddWorld) {
 #[then("the Drawing View editor opens with its identifier and scale")]
 fn editor_has_identifier_and_scale(world: &mut BddWorld) {
     expect::panel_open(world, &[VIEW_PANEL], true);
+    let views = list_views(world);
+    // A detail has a letter and twice the scale of its parent.
+    if views.last().is_some_and(|view| view.type_ == "detail") {
+        expect::field_value(world, "View Identifier", "A");
+        return expect::field_value(world, "Scale", "2:1");
+    }
     let name = auxiliary(world).name;
     expect::field_value(world, "View Identifier", &name);
     expect::field_value(world, "Scale", "1:1");
@@ -212,5 +218,5 @@ fn cancel_form(world: &mut BddWorld) {
 
 #[then("the form closes")]
 fn form_closes(world: &mut BddWorld) {
-    expect::panel_open(world, &[PANEL], false);
+    expect::panel_open(world, &[PANEL, "Detail View"], false);
 }

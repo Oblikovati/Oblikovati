@@ -71,4 +71,10 @@ fn a_control_is_found_behind_its_caption() {
     nodes[1].role = "text".into();
     assert_eq!(named_control(&nodes, "File name").unwrap().role, "text");
     assert!(named_control(&nodes[..1], "File name").is_some());
+    for role in ["button", "menu"] {
+        nodes[0].role = role.into();
+        assert_eq!(named_control(&nodes, "File name").unwrap().role, "text");
+        let alone = named_control(&nodes[..1], "File name");
+        assert_eq!(alone.unwrap().role, role);
+    }
 }

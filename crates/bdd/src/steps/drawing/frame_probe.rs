@@ -225,12 +225,35 @@ pub(crate) fn upright_line_part(world: &mut BddWorld, [x, top]: [i16; 2], bottom
     inked_part(&img, rect)
 }
 
+/// The part of a level line between two points of the screen that has ink.
+pub(crate) fn level_line_part(world: &mut BddWorld, [left, y]: [i16; 2], right: i16) -> f64 {
+    let img = capture_framebuffer(world);
+    let nodes = world.query_widgets().unwrap_or_default();
+    let fallback = world.shell.os_window.as_ref().map(|w| w.bounds);
+    let place = [left, y, right - left, 0];
+    let rect = frame_rect(client_bounds_from_nodes(&nodes, fallback), place, &img);
+    inked_level_part(&img, rect)
+}
+
 pub(crate) fn inked_part(img: &RgbaImage, [x, y, _, h]: [i32; 4]) -> f64 {
+    inked(img, h, |along, across| [x + across, y + along])
+}
+
+pub(crate) fn inked_level_part(img: &RgbaImage, [x, y, w, _]: [i32; 4]) -> f64 {
+    inked(img, w, |along, across| [x + along, y + across])
+}
+
+/// `place` gives the pixel at a distance along the line and across it.
+fn inked(img: &RgbaImage, length: i32, place: impl Fn(i32, i32) -> [i32; 2]) -> f64 {
+    let color = |along, across| {
+        let [x, y] = place(along, across);
+        rgb_at(img, x, y)
+    };
     let hits = (0..LINE_PROBES).filter(|k| {
-        let at = y + h * k / LINE_PROBES;
-        let paper = rgb_at(img, x + PAPER_BESIDE, at);
-        let mut across = (-LINE_REACH..=LINE_REACH).filter_map(|dx| rgb_at(img, x + dx, at));
-        paper.is_some_and(|paper| across.any(|ink| contrasts(ink, paper)))
+        let along = length * k / LINE_PROBES;
+        let paper = color(along, PAPER_BESIDE);
+        let mut line = (-LINE_REACH..=LINE_REACH).filter_map(|across| color(along, across));
+        paper.is_some_and(|paper| line.any(|ink| contrasts(ink, paper)))
     });
     hits.count() as f64 / f64::from(LINE_PROBES)
 }

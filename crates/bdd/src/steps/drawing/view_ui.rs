@@ -167,8 +167,12 @@ pub(crate) fn open_view(world: &mut BddWorld, view: &DrawingViewInfo) {
 pub(crate) fn browser_row(world: &BddWorld, view: &str) -> A11yNode {
     let _ = wait_for_widget(world, view);
     let nodes = world.query_widgets().expect("query AccessKit widgets");
-    let mut rows = nodes.into_iter().filter(|node| node.role == "tree item");
-    let row = rows.find(|node| node.name.starts_with(view));
+    let rows = nodes.into_iter().filter(|node| node.role == "tree item");
+    let rows: Vec<_> = rows.collect();
+    // The row of the detail "B" is not the row "Blank drawing"; a base view can show its model.
+    let exact = rows.iter().find(|node| node.name.trim() == view);
+    let row = exact.or_else(|| rows.iter().find(|node| node.name.starts_with(view)));
+    let row = row.cloned();
     row.unwrap_or_else(|| panic!("browser row {view:?}: expected it in the browser"))
 }
 

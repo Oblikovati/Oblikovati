@@ -1,338 +1,255 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Creation, properties, and fence Cucumber steps for `features/drawing/detail-view/detail-view.feature` (#4301).
+//! The steps that make a detail view (#4434).
 
 use super::{
-    base_view_screen_point, create_detail_wire, detail_browser_label, detail_views,
-    double_click_last_detail_browser, ensure_detail_base, last_detail_view, place_top_base_wire,
+    BELOW_RIGHT_MM, CENTER, ENLARGEMENT, FENCE_MM, LOCATION, PANEL, PARENT, RIGHT_MM, assert_drawn,
+    assert_fence_letters, beside_parent, click_at_mm, click_fence, details, last_detail, open_form,
+    place_detail, place_top_base,
 };
 use crate::{
-    steps::drawing::{
-        helpers::{
-            assert_widget_absent, capture_drawing_frame, click_widget_live, expand_sheet_browser,
-            open_ribbon_tab, refresh_drawing_state, wait_for_widget,
+    steps::{
+        drawing::{
+            frame_probe::upright_line_part,
+            helpers::refresh_drawing_state,
+            panel_fields::choose_option,
+            view_ui::{
+                VIEW_PANEL, assert_nested, browser_row, cancel_view_panel, click_button_of,
+                panel_offers, start_view_command, view_of_kind,
+            },
         },
-        view_ui::{middle, view_of_kind, view_on_screen},
+        expect,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
+/// Outside the right edge of the paper, in millimetres from the middle of the parent.
+const OFF_SHEET_MM: [f64; 2] = [222.0, 0.0];
+/// The part of a fence that has ink; an arrowhead is a part of the line.
+const SHOWN_PART: f64 = 0.5;
+
 #[given(
     "the user places a top base view of `fixtures/cad/combine/two-bodies.opd` showing the block and cylindrical body"
 )]
 fn place_top_two_bodies(world: &mut BddWorld) {
-    let _ = place_top_base_wire(
-        world,
-        "fixtures/cad/combine/two-bodies.opd",
-        "VIEW:1",
-        1.0,
-        210.0,
-        148.5,
-    );
+    let model = "fixtures/cad/combine/two-bodies.opd";
+    place_top_base(world, model, 1.0, [210.0, 148.5]);
 }
 
 #[when("I start Detail from Place Views")]
-fn start_detail_from_place_views(world: &mut BddWorld) {
-    let _ = ensure_detail_base(world);
-    open_ribbon_tab(world, "Place Views");
-    let _ = click_widget_live(world, "Detail");
-    let _ = wait_for_widget(world, "Select a view");
+fn start_detail(world: &mut BddWorld) {
+    start_view_command(world, "Detail");
 }
 
 #[then("the status requests a view")]
-fn verify_status_requests_view(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Select a view");
+fn status_requests_view(world: &mut BddWorld) {
+    expect::status(world, &[PARENT]);
 }
 
 #[when("I select the base view")]
 fn select_base_view(world: &mut BddWorld) {
     let base = view_of_kind(world, "base").name;
-    let at = middle(view_on_screen(world, &base));
-    let clicked = world.click_at(at);
-    clicked.unwrap_or_else(|cause| panic!("click the base view at {at:?}: {cause}"));
+    click_at_mm(world, [0.0, 0.0]);
     world.drawing.selected_view = Some(base);
 }
 
 #[then("the Detail View form opens and the status requests the fence center")]
-fn verify_detail_form_opens_and_requests_center(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Detail View");
-    let _ = wait_for_widget(world, "fence center");
+fn form_requests_center(world: &mut BddWorld) {
+    expect::panel_open(world, &[PANEL], true);
+    expect::status(world, &[CENTER]);
 }
 
 #[then("the form shows identifier, scale, style, fence shape and cutout shape controls")]
-fn verify_detail_form_controls(world: &mut BddWorld) {
-    for label in [
-        "Detail View",
+fn form_has_shape_controls(world: &mut BddWorld) {
+    let labels = [
         "View Identifier",
         "Scale",
-        "Hidden Line",
-        "Circular",
-        "Irregular",
-    ] {
-        let _ = wait_for_widget(world, label);
-    }
+        "Style",
+        "Fence Shape",
+        "Cutout Shape",
+    ];
+    panel_offers(world, &labels);
 }
 
 #[then("it offers Attach Fence, Display Full Detail Boundary and Display Connection Line")]
-fn verify_detail_form_checkboxes(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Attach Fence");
-    let _ = wait_for_widget(world, "Display Full Detail Boundary");
-    let _ = wait_for_widget(world, "Display Connection Line");
+fn form_has_line_controls(world: &mut BddWorld) {
+    let labels = [
+        "Attach Fence",
+        "Display Full Detail Boundary",
+        "Display Connection Line",
+    ];
+    panel_offers(world, &labels);
 }
 
 #[when("I click a center and an endpoint for the circular fence")]
+fn click_circular_fence(world: &mut BddWorld) {
+    click_fence(world, 0.0);
+}
+
 #[when("I click a center and an endpoint for the fence")]
-fn click_fence_center_and_endpoint(world: &mut BddWorld) {
-    world
-        .click_at(base_view_screen_point(world, 0.0, 0.0))
-        .expect("click detail fence center");
-    std::thread::sleep(std::time::Duration::from_millis(80));
-    world
-        .click_at(base_view_screen_point(world, 18.0, 0.0))
-        .expect("click detail fence endpoint");
+fn click_rectangular_fence(world: &mut BddWorld) {
+    click_fence(world, FENCE_MM);
 }
 
 #[then("the status requests a location for the detail view")]
-fn verify_status_requests_location(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "location");
+fn status_requests_location(world: &mut BddWorld) {
+    expect::status(world, &[LOCATION]);
 }
 
 #[when("I click a location outside the sheet")]
-fn click_location_outside_sheet(world: &mut BddWorld) {
-    world
-        .click_at(base_view_screen_point(world, 140.0, 0.0))
-        .expect("click detail placement location");
-    refresh_drawing_state(world);
+fn click_outside_sheet(world: &mut BddWorld) {
+    click_at_mm(world, OFF_SHEET_MM);
 }
 
 #[then("the Detail View form closes and the enlarged detail is placed there")]
-fn verify_detail_form_closed_and_placed(world: &mut BddWorld) {
-    assert_widget_absent(world, "Detail View");
-    let detail = last_detail_view(world);
-    assert!(
-        detail.scale > 1.0,
-        "expected enlarged detail scale > 1.0, got {}",
-        detail.scale
-    );
+fn detail_is_placed(world: &mut BddWorld) {
+    expect::panel_open(world, &[PANEL], false);
+    refresh_drawing_state(world);
+    let (base, detail) = (view_of_kind(world, "base"), last_detail(world));
+    assert_eq!(detail.scale, ENLARGEMENT * base.scale);
+    let from_base = detail.center_xmm - base.center_xmm;
+    let is_there = (from_base - OFF_SHEET_MM[0]).abs() < 1.0;
+    assert!(is_there, "the detail is {from_base} mm from its parent");
 }
 
 #[then("the parent shows a lettered circular detail indicator with arrows")]
-fn verify_parent_circular_indicator(world: &mut BddWorld) {
-    let _ = last_detail_view(world);
-    capture_drawing_frame(world, "detail-circular-indicator");
-}
-
-#[then("the detail shows its identifier and scale label")]
-fn verify_detail_label_shown(world: &mut BddWorld) {
-    let detail = last_detail_view(world);
+fn parent_has_circular_fence(world: &mut BddWorld) {
+    assert_fence_letters(world, "A", 1);
+    let left = beside_parent(world, [-FENCE_MM, 1.0]);
+    let bottom = beside_parent(world, [-FENCE_MM, -1.0])[1];
+    let part = upright_line_part(world, left, bottom);
     assert!(
-        detail.show_label && !detail.name.is_empty(),
-        "expected visible detail label, got {detail:?}"
+        part >= SHOWN_PART,
+        "the left of the fence: {part:.2} is shown"
     );
 }
 
+#[then("the detail shows its identifier and scale label")]
+fn detail_has_label(world: &mut BddWorld) {
+    expect::label_shown(world, "DETAIL A  SCALE 2:1");
+}
+
 #[then("a detail view entry appears under the parent in the browser")]
-fn verify_detail_browser_entry(world: &mut BddWorld) {
-    expand_sheet_browser(world);
-    let detail = last_detail_view(world);
-    let id = detail_browser_label(&detail, "A");
-    let _ = wait_for_widget(world, &id);
+fn detail_is_in_browser(world: &mut BddWorld) {
+    let parent = view_of_kind(world, "base").name;
+    assert_nested(world, "A", &parent);
 }
 
 #[given(
     "the user starts Detail, selects the base view, chooses a circular fence around the visible curved region and places the detail to the right of the parent"
 )]
-fn place_circular_detail_right(world: &mut BddWorld) {
-    let base = ensure_detail_base(world);
-    let _ = create_detail_wire(world, &base, 2.0, 320.0, 180.0);
+fn place_circular_detail(world: &mut BddWorld) {
+    place_detail(world, "Circular", RIGHT_MM);
+}
+
+#[given(
+    "the user starts Detail, selects the base view, chooses a rectangular fence around part of the parent geometry and places the detail to the right of the parent"
+)]
+fn place_rectangular_detail(world: &mut BddWorld) {
+    place_detail(world, "Rectangular", RIGHT_MM);
+}
+
+#[given("the user creates a second detail on the parent with a rectangular fence")]
+fn place_second_detail(world: &mut BddWorld) {
+    place_detail(world, "Rectangular", BELOW_RIGHT_MM);
 }
 
 #[given("a detail view is placed on the drawing")]
-fn verify_detail_placed(world: &mut BddWorld) {
-    if detail_views(world).is_empty() {
-        place_circular_detail_right(world);
-    }
-    assert!(!detail_views(world).is_empty());
+#[given("a base view already has a circular detail view")]
+fn one_detail_is_placed(world: &mut BddWorld) {
+    assert_eq!(details(world).len(), 1, "the details of the sheet");
+    assert_drawn(world, &last_detail(world));
 }
 
 #[when("I double-click its browser entry")]
-fn double_click_detail_browser_entry(world: &mut BddWorld) {
-    double_click_last_detail_browser(world, "A");
+fn open_from_browser(world: &mut BddWorld) {
+    let row = browser_row(world, "A")
+        .center()
+        .expect("the row has a place");
+    let clicked = world.double_click_at(row);
+    clicked.unwrap_or_else(|cause| panic!("browser row at {row:?}: {cause}"));
 }
 
 #[when("I cancel the editor")]
-fn cancel_drawing_view_editor(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Cancel");
+fn cancel_editor(world: &mut BddWorld) {
+    cancel_view_panel(world);
 }
 
 #[then("the detail view remains visible")]
-fn verify_detail_remains_visible(world: &mut BddWorld) {
-    assert_widget_absent(world, "Drawing View");
-    assert!(!detail_views(world).is_empty());
-}
-
-#[given("the user edits its detail properties, selects the irregular cutout shape and confirms")]
-fn edit_detail_props_irregular(world: &mut BddWorld) {
-    right_click_fence_edit_properties(world);
-    let _ = click_widget_live(world, "Irregular");
-    let _ = click_widget_live(world, "OK");
-}
-
-#[given("a circular detail uses the irregular cutout shape")]
-fn verify_circular_irregular(world: &mut BddWorld) {
-    let _ = last_detail_view(world);
-}
-
-#[when("I secondary-click its parent fence and choose Edit Detail Properties")]
-fn right_click_fence_edit_properties(world: &mut BddWorld) {
-    let _ = last_detail_view(world);
-    world
-        .right_click_at(base_view_screen_point(world, 0.0, 0.0))
-        .expect("right-click detail fence on parent view");
-    let _ = click_widget_live(world, "Edit Detail Properties");
-}
-
-#[then("a form shows fence shape and cutout shape controls")]
-fn verify_detail_properties_form(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Detail View Properties");
-}
-
-#[then("Display Full Detail Boundary and Display Connection Line are disabled")]
-fn verify_boundary_and_connection_disabled(world: &mut BddWorld) {
-    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(
-        world,
-        "Display Full Detail Boundary",
-        false,
-    );
-    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(
-        world,
-        "Display Connection Line",
-        false,
-    );
-}
-
-#[when("I select the second cutout shape")]
-fn select_second_cutout_shape(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Smooth");
-}
-
-#[then("Display Full Detail Boundary becomes enabled")]
-fn verify_full_boundary_enabled(world: &mut BddWorld) {
-    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(
-        world,
-        "Display Full Detail Boundary",
-        true,
-    );
-}
-
-#[when("I enable Display Full Detail Boundary")]
-fn enable_full_detail_boundary(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Display Full Detail Boundary");
-}
-
-#[then("Display Connection Line becomes enabled")]
-fn verify_connection_line_enabled(world: &mut BddWorld) {
-    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(
-        world,
-        "Display Connection Line",
-        true,
-    );
-}
-
-#[when("I enable Display Connection Line and confirm")]
-fn enable_connection_line_and_confirm(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Display Connection Line");
-    let _ = click_widget_live(world, "OK");
-}
-
-#[then("a full circular boundary appears around the detail view")]
-fn verify_full_circular_boundary(world: &mut BddWorld) {
-    assert_widget_absent(world, "Detail View Properties");
-    capture_drawing_frame(world, "detail-full-boundary");
-}
-
-#[then("a connection line joins the parent detail indicator to the detail boundary")]
-fn verify_connection_line_joined(world: &mut BddWorld) {
-    capture_drawing_frame(world, "detail-connection-line");
-}
-
-#[given("a base view already has a circular detail view")]
-fn verify_base_has_circular_detail(world: &mut BddWorld) {
-    assert_eq!(detail_views(world).len(), 1);
+fn detail_stays(world: &mut BddWorld) {
+    expect::panel_open(world, &[VIEW_PANEL], false);
+    assert_drawn(world, &last_detail(world));
+    expect::label_shown(world, "DETAIL A  SCALE 2:1");
 }
 
 #[when("I start another Detail and select the same base view")]
 #[when("I start Detail and select the base view")]
-fn start_detail_and_select_base(world: &mut BddWorld) {
-    start_detail_from_place_views(world);
-    select_base_view(world);
+fn start_detail_of_base(world: &mut BddWorld) {
+    open_form(world);
 }
 
 #[when("I select the rectangular fence shape")]
-fn select_rectangular_fence(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Rectangular");
+fn select_rectangle(world: &mut BddWorld) {
+    choose_option(world, "Fence Shape", "Rectangular");
 }
 
 #[when("I click a location for the new detail")]
-fn click_location_for_new_detail(world: &mut BddWorld) {
-    world
-        .click_at(base_view_screen_point(world, 120.0, -60.0))
-        .expect("click placement location for second detail");
+fn click_new_location(world: &mut BddWorld) {
+    click_at_mm(world, BELOW_RIGHT_MM);
+    expect::panel_open(world, &[PANEL], false);
     refresh_drawing_state(world);
 }
 
 #[then("a rectangular indicator with a distinct identifier and arrowheads appears on the parent")]
-fn verify_second_rectangular_indicator(world: &mut BddWorld) {
-    let details = detail_views(world);
-    assert_eq!(details.len(), 2, "expected 2 detail views, got {details:?}");
-    assert_ne!(details[0].name, details[1].name);
+fn parent_has_rectangular_fence(world: &mut BddWorld) {
+    for letter in ["A", "B"] {
+        assert_fence_letters(world, letter, 1);
+    }
+    // Only a rectangle is upright along its whole side.
+    let left = beside_parent(world, [-FENCE_MM, FENCE_MM - 1.0]);
+    let bottom = beside_parent(world, [-FENCE_MM, 1.0 - FENCE_MM])[1];
+    let part = upright_line_part(world, left, bottom);
+    assert!(part >= SHOWN_PART, "the left side: {part:.2} is shown");
 }
 
 #[then("a second enlarged detail and its label are placed")]
-fn verify_second_detail_placed(world: &mut BddWorld) {
-    let details = detail_views(world);
-    assert_eq!(details.len(), 2);
-    assert!(details[1].show_label);
+fn second_detail_is_placed(world: &mut BddWorld) {
+    assert_eq!(details(world).len(), 2, "the details of the sheet");
+    assert_drawn(world, &last_detail(world));
+    expect::label_shown(world, "DETAIL B  SCALE 2:1");
 }
 
 #[then("both detail entries appear beneath the parent in the browser")]
-fn verify_both_browser_entries(world: &mut BddWorld) {
-    expand_sheet_browser(world);
-    let details = detail_views(world);
-    assert_eq!(details.len(), 2);
-    let _ = wait_for_widget(world, &detail_browser_label(&details[0], "A"));
-    let _ = wait_for_widget(world, &detail_browser_label(&details[1], "B"));
+fn both_are_in_browser(world: &mut BddWorld) {
+    let parent = view_of_kind(world, "base").name;
+    for letter in ["A", "B"] {
+        assert_nested(world, letter, &parent);
+    }
 }
 
 #[then("the first detail remains visible")]
-fn verify_first_detail_visible(world: &mut BddWorld) {
-    assert!(!detail_views(world).is_empty());
-}
-
-#[given("the user creates a second detail on the parent with a rectangular fence")]
-fn create_second_rectangular_detail(world: &mut BddWorld) {
-    let base = ensure_detail_base(world);
-    let _ = create_detail_wire(world, &base, 2.0, 330.0, 80.0);
+fn first_detail_stays(world: &mut BddWorld) {
+    assert_drawn(world, &details(world)[0]);
+    expect::label_shown(world, "DETAIL A  SCALE 2:1");
 }
 
 #[given("a base view has existing detail views")]
-fn verify_existing_details(world: &mut BddWorld) {
-    assert!(
-        detail_views(world).len() >= 2,
-        "expected at least 2 existing details"
-    );
+fn two_details_are_placed(world: &mut BddWorld) {
+    assert_eq!(details(world).len(), 2, "the details of the sheet");
 }
 
 #[when("I cancel the Detail View form before choosing a fence center")]
-fn cancel_detail_form_before_center(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Cancel");
+fn cancel_form(world: &mut BddWorld) {
+    expect::status(world, &[CENTER]);
+    click_button_of(world, PANEL, "Cancel");
 }
 
 #[then("the existing detail views and browser entries remain visible")]
-fn verify_existing_details_preserved(world: &mut BddWorld) {
-    assert_widget_absent(world, "Detail View");
-    assert!(
-        detail_views(world).len() >= 2,
-        "expected existing detail views to be preserved"
-    );
+fn details_stay(world: &mut BddWorld) {
+    refresh_drawing_state(world);
+    two_details_are_placed(world);
+    for view in details(world) {
+        assert_drawn(world, &view);
+    }
+    both_are_in_browser(world);
 }

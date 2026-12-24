@@ -92,6 +92,20 @@ pub(crate) fn widget_enabled(world: &BddWorld, labels: &[&str], enabled: bool) {
     each_widget(world, labels, "enabled", enabled, |node| node.enabled);
 }
 
+/// The field `label` has the enabled state `enabled`; a button with the same name has no effect.
+///
+/// # Example
+/// `expect::field_enabled(world, "File", false)`
+pub(crate) fn field_enabled(world: &BddWorld, label: &str, enabled: bool) {
+    settle(world, |nodes| match named_control(nodes, label) {
+        None => Some(format!(
+            "field {label:?}: expected on the screen, found none"
+        )),
+        Some(node) => (node.enabled != enabled)
+            .then(|| format!("field {label:?}: expected enabled = {enabled}")),
+    });
+}
+
 fn each_widget(
     world: &BddWorld,
     labels: &[&str],

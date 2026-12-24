@@ -174,7 +174,8 @@ fn outside_view_is_visible(world: &mut BddWorld) {
 
 #[then("the command ends")]
 fn command_ends(world: &mut BddWorld) {
-    expect::status(world, &["Ready"]);
+    // The status tells which views the command made, thus it asks for no more clicks.
+    expect::status(world, &["Added view"]);
     wait_for_marks(world, PREVIEW, 0);
 }
 

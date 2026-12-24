@@ -105,13 +105,16 @@ pub(super) fn named<'a>(nodes: &'a [A11yNode], label: &str) -> Option<&'a A11yNo
 }
 
 /// The visible control whose full name is `label`. A dialog can also show the name as a caption,
-/// which has no value.
+/// which has no value, and the ribbon has the menu "File" beside a field "File".
 ///
 /// # Example
 /// `named_control(&nodes, "File name").is_some()`
 pub(super) fn named_control<'a>(nodes: &'a [A11yNode], label: &str) -> Option<&'a A11yNode> {
-    let control = all_named(nodes, label).find(|node| node.role != "label");
-    control.or_else(|| named(nodes, label))
+    let without =
+        |roles: &[&str]| all_named(nodes, label).find(|node| !roles.contains(&node.role.as_str()));
+    let text = all_named(nodes, label).find(|node| node.role == "text");
+    let field = text.or_else(|| without(&["label"]));
+    field.or_else(|| named(nodes, label))
 }
 
 fn all_named<'a>(nodes: &'a [A11yNode], label: &str) -> impl Iterator<Item = &'a A11yNode> {

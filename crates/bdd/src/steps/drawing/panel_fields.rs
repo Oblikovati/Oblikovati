@@ -42,6 +42,9 @@ pub(crate) fn replace_text(world: &mut BddWorld, label: &str, text: &str) {
 /// Open the list of the field.
 pub(crate) fn open_options(world: &mut BddWorld, label: &str) {
     let _ = wait_for_widget(world, label);
+    // The wheel of the mouse shows a field that is below the edge of its panel.
+    let shown = world.hover_widget(label);
+    shown.unwrap_or_else(|cause| panic!("the list {label:?}: {cause}"));
     click_row(world, label);
 }
 
