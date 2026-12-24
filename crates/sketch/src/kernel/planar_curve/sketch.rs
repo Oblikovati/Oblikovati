@@ -48,6 +48,7 @@ pub use presentation::{
 };
 pub use text_font_file::read_font_file;
 pub use text_outline::sample_sketch_text;
+pub(crate) use text_outline::{TextLoop, text_areas};
 
 mod measure;
 pub use measure::{SketchCurveMeasure, measure_sketch_curve, resolve_sketch_curve};

@@ -35,6 +35,7 @@ mod spatial_item;
 mod surface_pick;
 #[cfg(test)]
 mod surface_pick_tests;
+mod text_item;
 mod wrapped_cylinder;
 
 pub use evaluated::{AssemblyBodySummary, EvaluatedPart, EvaluationStats, PickedFace};

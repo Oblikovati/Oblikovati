@@ -28,6 +28,9 @@ mod text_baselines;
 mod text_font_aspect;
 #[path = "text_fraction_geometry.rs"]
 mod text_fraction_geometry;
+#[path = "text_loops.rs"]
+mod text_loops;
+pub(crate) use text_loops::{TextLoop, text_areas};
 
 /// Derive independent glyph edge paths for preview or committed display.
 /// Example: `sample_sketch_text(&style, anchor, options)?`.

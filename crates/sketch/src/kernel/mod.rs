@@ -18,6 +18,8 @@ use crate::sketch::{Sketch2D, SketchEntityId, SketchPlane};
 
 /// The established point limit of a sampled sketch curve.
 const MAXIMUM_CURVE_POINTS: u32 = 4096;
+/// tol:chord - a pick needs only the rectangle around the letters, thus few points are enough.
+const TEXT_PICK_DEFLECTION: f64 = 0.01;
 
 /// Service facade wrapping Martensite 2D sketch evaluation, picking, and region extraction.
 pub struct SketchKernelService;
@@ -93,21 +95,35 @@ impl SketchKernelService {
             .min_by(|a, b| a.distance.total_cmp(&b.distance))
     }
 
-    /// Sample one curve for display with at most `deflection` between the curve and its chords.
-    pub fn sample_curve(
+    /// Sample one curve or text for display, one polyline for each path, with at most
+    /// `deflection` between a curve and its chords.
+    pub fn sample_entity(
         sketch: &Sketch2D,
-        curve: SketchEntityId,
+        entity: SketchEntityId,
         deflection: f64,
-    ) -> Result<Vec<[f64; 2]>, String> {
+    ) -> Result<Vec<Vec<[f64; 2]>>, String> {
         use planar_curve::sketch::{SketchDisplayPrimitive, sample_sketch_entity};
-        match sample_sketch_entity(sketch, curve, display_sampling(deflection))?.primitive {
-            SketchDisplayPrimitive::Curve(points) => Ok(points),
-            SketchDisplayPrimitive::Point(point) => Ok(vec![point, point]),
-            SketchDisplayPrimitive::GlyphEdges(_) => Err(format!(
-                "sketch entity {}: expected a curve, got text",
-                curve.0
-            )),
-        }
+        let sampled = sample_sketch_entity(sketch, entity, display_sampling(deflection))?;
+        Ok(match sampled.primitive {
+            SketchDisplayPrimitive::Curve(points) => vec![points],
+            SketchDisplayPrimitive::Point(point) => vec![vec![point, point]],
+            SketchDisplayPrimitive::GlyphEdges(paths) => paths,
+        })
+    }
+
+    /// The text whose letters have `query` in the rectangle around them. A person clicks at a
+    /// text, not at the thin border of a letter.
+    pub fn text_at(sketch: &Sketch2D, query: [f64; 2]) -> Option<SketchEntityId> {
+        let around = |id: SketchEntityId| {
+            let paths = Self::sample_entity(sketch, id, TEXT_PICK_DEFLECTION).ok()?;
+            let points = || paths.iter().flatten();
+            let inside = |axis: usize| {
+                let low = points().any(|at| at[axis] <= query[axis]);
+                low && points().any(|at| at[axis] >= query[axis])
+            };
+            (inside(0) && inside(1)).then_some(id)
+        };
+        sketch.texts().iter().find_map(|text| around(text.id))
     }
 
     /// Sample all curves and text of a sketch for display, one polyline for each path.
