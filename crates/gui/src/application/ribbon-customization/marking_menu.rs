@@ -126,7 +126,7 @@ impl RibbonCustomization {
                 marking_search::editor(ui, &mut self.marking_search, &mut menu, commands);
             super::marking_overflow::editor(ui, &mut menu, commands);
         });
-        if ui.button("Restore Default") {
+        if ui.push_button("Restore Default") {
             menu = MarkingMenus::default().get(*environment);
         }
         if menu != original {
@@ -164,7 +164,7 @@ fn marking_selector<T: Copy + Eq>(
         return false;
     };
     ui.set_next_item_width(190.);
-    let Some(_combo) = ui.begin_combo(label, preview) else {
+    let Some(_combo) = ui.drop_list(label, preview).open() else {
         return false;
     };
     for &(choice, name) in choices {
@@ -198,7 +198,10 @@ fn slot_editor(
         command_label(current, commands)
     };
     ui.set_next_item_width(200.);
-    let Some(_combo) = ui.begin_combo(format!("{label}##marking-slot-{slot}"), preview) else {
+    let Some(_combo) = ui
+        .drop_list(format!("{label}##marking-slot-{slot}"), preview)
+        .open()
+    else {
         return;
     };
     if ui.choice_row("None") {

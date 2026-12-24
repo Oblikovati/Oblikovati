@@ -42,6 +42,8 @@ pub(super) enum Mode {
     Import,
     Export,
 }
+/// The buttons of the Customize dialog that open a settings file.
+pub(super) const BUTTONS: [(&str, Mode); 2] = [("Import", Mode::Import), ("Export", Mode::Export)];
 impl Mode {
     fn title(self) -> &'static str {
         match self {
@@ -156,7 +158,7 @@ impl SettingsDialog {
             ui.open_popup(draft.mode.title());
         }
         center_dialog(ui, [760., 480.]);
-        let _dialog = ui.begin_modal_popup(draft.mode.title())?;
+        let _dialog = ui.modal_dialog(draft.mode.title())?;
         let chosen = self
             .browser
             .controls(ui, "Look in", FileFilter::Extension("xml"));
@@ -223,12 +225,12 @@ fn missing_warning(ui: &Ui, draft: &mut DialogDraft) {
         ui.open_popup(MISSING_FILE);
     }
     center_dialog(ui, [460., 140.]);
-    let Some(_warning) = ui.begin_modal_popup(MISSING_FILE) else {
+    let Some(_warning) = ui.modal_dialog(MISSING_FILE) else {
         return;
     };
     ui.plain_text_wrapped(format!("File {path:?} was not found."));
     ui.plain_text("Check the file name.");
-    if ui.button("OK") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+    if ui.push_button("OK") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
         draft.missing = None;
         draft.focus_name = true;
         ui.close_current_popup();

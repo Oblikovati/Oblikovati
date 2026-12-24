@@ -194,7 +194,7 @@ fn bdd_package_test_name(area: BddArea) -> &'static str {
         BddArea::Assembly => "assembly_scenarios_",
         BddArea::Drawing => "drawing_scenarios_",
         BddArea::Sketch3d => "sketch3d_scenarios_",
-        BddArea::AdvancedSurfacing => "advanced_surfacing_scenarios_use_the_native_window",
+        BddArea::AdvancedSurfacing => "advanced_surfacing_scenarios_",
     }
 }
 

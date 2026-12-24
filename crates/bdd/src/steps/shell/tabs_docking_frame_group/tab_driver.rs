@@ -2,9 +2,9 @@
 //! Real pointer input and live state for the document tab steps (#4308).
 
 use super::ops;
-use crate::{a11y::A11yNode, world::BddWorld, world_widgets::widget_center};
+use crate::{a11y::A11yNode, wait::Patience, world::BddWorld, world_widgets::widget_center};
 use oblikovati_api::wire::ActivateDocumentArgs;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const PATIENCE: Duration = Duration::from_secs(4);
 const POLL: Duration = Duration::from_millis(60);
@@ -21,11 +21,11 @@ pub(super) struct OpenTab {
 /// # Example
 /// `eventually("the menu opens", || menu_row(world, "Close"))`
 pub(super) fn eventually<T>(what: &str, mut probe: impl FnMut() -> Result<T, String>) -> T {
-    let deadline = Instant::now() + PATIENCE;
+    let mut patience = Patience::new(PATIENCE);
     loop {
         match probe() {
             Ok(found) => return found,
-            Err(cause) if Instant::now() >= deadline => panic!("{what}: {cause}"),
+            Err(cause) if patience.is_over() => panic!("{what}: {cause}"),
             Err(_) => std::thread::sleep(POLL),
         }
     }

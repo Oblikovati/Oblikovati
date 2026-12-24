@@ -149,7 +149,7 @@ impl FolderBrowser {
             self.several.clone(),
         );
         self.location(ui, label);
-        ui.text_disabled(breadcrumb(&self.folder));
+        ui.muted_text(breadcrumb(&self.folder));
         self.toolbar(ui);
         let visited = self.navigation_pane(ui);
         ui.same_line();
@@ -157,7 +157,7 @@ impl FolderBrowser {
         let (chosen, opened) = (outcome.chosen, outcome.entered);
         let one_selected = self.selected.is_some() || self.folder_highlight.is_some();
         let selected = self.several.len().max(usize::from(one_selected));
-        ui.text_disabled(status_text(selected, self.shown_count(filter)));
+        ui.muted_text(status_text(selected, self.shown_count(filter)));
         if let Some(folder) = opened {
             self.navigate(&folder);
         }
@@ -235,7 +235,7 @@ impl FolderBrowser {
             .border(true)
             .build(|| {
                 for heading in navigation_headings(self.navigation) {
-                    ui.text_disabled(heading);
+                    ui.muted_text(heading);
                 }
                 for (label, folder) in self.navigation_rows() {
                     let row = format!("{label}##{folder}");
@@ -416,10 +416,10 @@ pub(crate) fn file_type_field(ui: &Ui, types: &FileTypeList, file_type: &mut usi
     ui.same_line_with_pos(110.);
     ui.set_next_item_width(-1.);
     let labels = types.labels();
-    ui.combo_simple_string("##file-type", file_type, &labels);
-    if let Some(current) = labels.get(*file_type) {
-        crate::accessibility::record_list_item(ui, current, true);
-    }
+    let shown = labels.get(*file_type).map_or("", |label| label.as_ref());
+    ui.drop_list("##file-type", shown)
+        .name("Files of type")
+        .choose(file_type, &labels);
 }
 /// Escape cancels a dialog only when no list or nested dialog inside it took that press.
 #[derive(Default)]

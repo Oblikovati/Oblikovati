@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Additional ribbon commands stay anchored to their panel and can be pinned.
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 #[path = "ribbon_panel_additional/bend_notice.rs"]
 mod bend_notice;
 #[path = "ribbon_panel_additional/commands.rs"]
@@ -117,7 +118,10 @@ pub(super) fn trigger(
     let _bg = ui.push_style_color(imgui::StyleColor::Button, [0.; 4]);
     let _border = ui.push_style_var(imgui::StyleVar::FrameBorderSize(0.));
     let _ink = ui.push_style_color(imgui::StyleColor::Text, crate::theme::text_muted(ui));
-    let clicked = ui.small_button("▼##additional-commands");
+    let clicked = ui.small_sign_button(
+        "▼##additional-commands",
+        &format!("More {} commands", panel.label()),
+    );
     let arrow_bounds = [ui.item_rect_min(), ui.item_rect_max()];
     let trigger = [
         [
@@ -150,7 +154,7 @@ pub(super) fn trigger(
         expansion.trigger = trigger;
     }
     if ui.is_item_hovered() && !layout.additional.open.contains_key(&key) {
-        ui.tooltip_text("Additional commands");
+        ui.tip_text("Additional commands");
     }
 }
 pub(super) fn draw(
@@ -284,7 +288,7 @@ fn draw_window(
                         ui.style_color(imgui::StyleColor::ButtonActive),
                     )
                 });
-                let clicked = ui.small_button("   Pin##additional-pin");
+                let clicked = ui.small_push_button("   Pin##additional-pin");
                 draw_pin(ui);
                 if clicked {
                     expansion.pinned = !expansion.pinned;
@@ -292,7 +296,7 @@ fn draw_window(
                 drop(active);
                 ui.same_line();
             }
-            let title_clicked = ui.small_button(panel.label());
+            let title_clicked = ui.small_push_button(panel.label());
             if ui.is_item_hovered() && ui.is_mouse_clicked(imgui::MouseButton::Right) {
                 display.request_expansion_context(tab, panel);
             }

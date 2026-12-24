@@ -74,7 +74,9 @@ pub(super) fn parse_scale(text: &str) -> Option<f32> {
 }
 
 fn tall_list<'ui>(ui: &'ui Ui, label: &str, shown: &str) -> Option<imgui::ComboBoxToken<'ui>> {
-    ui.begin_combo_with_flags(label, shown, ComboBoxFlags::HEIGHT_LARGEST)
+    ui.drop_list(label, shown)
+        .flags(ComboBoxFlags::HEIGHT_LARGEST)
+        .open()
 }
 
 fn list_row(ui: &Ui, label: &str, selected: bool) -> bool {
@@ -144,8 +146,10 @@ pub(super) fn weight_row(ui: &Ui, editing: &mut Editing) {
     ui.set_next_item_width(CONTROL_WIDTH);
     let shown = weight_label(editing.style.weight);
     let mut opened_combo = false;
-    if let Some(_list) =
-        ui.begin_combo_with_flags("Line Weight", &shown, ComboBoxFlags::HEIGHT_LARGE)
+    if let Some(_list) = ui
+        .drop_list("Line Weight", &shown)
+        .flags(ComboBoxFlags::HEIGHT_LARGE)
+        .open()
     {
         opened_combo = true;
         weight_list_items(ui, editing);

@@ -5,8 +5,12 @@
 use crate::{
     a11y::{A11yNode, find_widget_by_name, query_accessible_widgets},
     input_platform::{PointerAction, dispatch_key_combo, dispatch_pointer_action, dispatch_scroll},
+    wait::Patience,
     world::BddWorld,
 };
+
+/// Time that the application has to show a widget after the previous step.
+const FIND_TIME: std::time::Duration = std::time::Duration::from_millis(1500);
 
 impl BddWorld {
     /// Scroll the mouse wheel at screen coordinate `(x, y)` by `delta_y` notches via native OS input.
@@ -48,7 +52,7 @@ impl BddWorld {
         query_accessible_widgets(pid)
     }
 
-    /// Find the first accessible widget whose label matches `query` (exact first, then substring).
+    /// Find the first accessible widget whose label matches `query` (see [`find_widget_by_name`]).
     ///
     /// # Example
     /// ```no_run
@@ -57,13 +61,13 @@ impl BddWorld {
     /// let _node = world.find_widget("OK");
     /// ```
     pub fn find_widget(&self, query: &str) -> Result<A11yNode, String> {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(450);
+        let mut patience = Patience::new(FIND_TIME);
         loop {
             let nodes = self.query_widgets()?;
             if let Some(found) = find_widget_by_name(&nodes, query) {
                 return Ok(found.clone());
             }
-            if std::time::Instant::now() >= deadline {
+            if patience.is_over() {
                 return Err(format!(
                     "accessible widget {query:?}: not found in {} node(s)",
                     nodes.len()
@@ -130,7 +134,7 @@ impl BddWorld {
     /// let _node = world.click_widget_with_role("Cartesian", "check box");
     /// ```
     pub fn click_widget_with_role(&mut self, query: &str, role: &str) -> Result<A11yNode, String> {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(450);
+        let mut patience = Patience::new(FIND_TIME);
         let node = loop {
             let nodes = self.query_widgets()?;
             if let Some(found) = nodes
@@ -139,7 +143,7 @@ impl BddWorld {
             {
                 break found.clone();
             }
-            if std::time::Instant::now() >= deadline {
+            if patience.is_over() {
                 return Err(format!(
                     "accessible widget {query:?} (role {role:?}): not found"
                 ));
@@ -161,6 +165,7 @@ impl BddWorld {
             Ok(n) => n,
             Err(err) => self.maybe_expand_sketch3d_ribbon(query, err)?,
         };
+        let node = self.scroll_into_view(node)?;
         let center = widget_center(&node, query)?;
         dispatch_pointer_action(&mut self.provenance, action, center)?;
         std::thread::sleep(std::time::Duration::from_millis(45));

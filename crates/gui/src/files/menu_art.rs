@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Keep menu item navigation native while reserving room for a leading icon.
+use crate::accessible_controls::AccessibleControls;
 use crate::icons::{GuiRibbonIcons, IconGlyph, IconSize};
 use imgui::{StyleColor, StyleVar, TextureId, Ui};
 
@@ -23,7 +24,7 @@ pub(super) fn command(
 }
 
 pub(super) fn current_value_button(ui: &Ui, label: &str) -> bool {
-    let clicked = ui.button(label);
+    let clicked = ui.push_button(label);
     crate::theme::active_tab_underline(ui);
     clicked
 }

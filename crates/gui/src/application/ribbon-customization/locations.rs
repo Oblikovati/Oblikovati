@@ -35,7 +35,7 @@ pub(super) fn show(ui: &Ui, command: Command) {
 }
 
 pub(super) fn show_unavailable(ui: &Ui, command: Command) {
-    ui.tooltip_text(format!("{} is unavailable in this build.", command.label()));
+    ui.tip_text(format!("{} is unavailable in this build.", command.label()));
 }
 
 #[cfg(test)]

@@ -4,6 +4,9 @@ use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 use oblikovati_api::wire::BindingInfo;
 
+const CATEGORIES: [&str; 4] = ["All", "Application", "View", "Sketch"];
+const COMMAND_TYPES: [&str; 3] = ["All", "Built-in", "Command"];
+
 impl RibbonCustomization {
     pub(super) fn reset_keyboard(&mut self) {
         self.keyboard_draft = None;
@@ -72,23 +75,18 @@ impl RibbonCustomization {
         let mut default_aliases = draft.default_aliases();
         ui.plain_text("Keyboard shortcuts");
         ui.set_next_item_width(130.);
-        ui.combo_simple_string(
-            "Categories",
-            &mut self.keyboard_category,
-            &["All", "Application", "View", "Sketch"],
-        );
+        ui.drop_list("Categories", CATEGORIES[self.keyboard_category])
+            .choose(&mut self.keyboard_category, &CATEGORIES);
         ui.same_line();
         ui.set_next_item_width(130.);
-        ui.combo_simple_string(
-            "Command type",
-            &mut self.keyboard_kind,
-            &["All", "Built-in", "Command"],
-        );
+        ui.drop_list("Command type", COMMAND_TYPES[self.keyboard_kind])
+            .choose(&mut self.keyboard_kind, &COMMAND_TYPES);
         ui.set_next_item_width(260.);
         ui.input_text("Search commands", &mut self.keyboard_search)
             .build();
+        ui.tell_field("Search commands", &self.keyboard_search);
         ui.same_line();
-        if ui.small_button("Clear") {
+        if ui.small_push_button("Clear") {
             self.keyboard_search.clear();
         }
         ui.child_window("##keyboard-list")
@@ -142,7 +140,7 @@ impl RibbonCustomization {
             draft.enable_default_aliases(default_aliases);
             self.close_after_apply = false;
         }
-        if ui.button("Reset All Keys") {
+        if ui.push_button("Reset All Keys") {
             if let Some(draft) = &mut self.keyboard_draft {
                 draft.reset_all_chords();
             }
@@ -152,7 +150,7 @@ impl RibbonCustomization {
             self.close_after_apply = false;
         }
         ui.same_line();
-        if ui.button("Copy to Clipboard") {
+        if ui.push_button("Copy to Clipboard") {
             ui.set_clipboard_text(clipboard_table(&bindings));
         }
         self.keyboard_editor(ui);
@@ -162,15 +160,17 @@ impl RibbonCustomization {
             return;
         };
         ui.input_text("Shortcut", &mut self.keyboard_chord).build();
+        ui.tell_field("Shortcut", &self.keyboard_chord);
         ui.input_text("Alias", &mut self.keyboard_alias).build();
-        ui.text_disabled("Type the alias in the Command Window to start the command.");
-        if ui.button("Set binding") {
+        ui.tell_field("Alias", &self.keyboard_alias);
+        ui.muted_text("Type the alias in the Command Window to start the command.");
+        if ui.push_button("Set binding") {
             let result = self.stage_binding(&id);
             self.keyboard_error = result.err();
             self.close_after_apply = false;
         }
         ui.same_line();
-        if ui.button("Reset binding") {
+        if ui.push_button("Reset binding") {
             self.keyboard_error = self
                 .keyboard_draft
                 .as_mut()

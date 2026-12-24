@@ -57,7 +57,10 @@ pub(super) fn selector(ui: &Ui, selected: &mut Environment) -> bool {
         .iter()
         .find_map(|(label, choice)| (*choice == Some(*selected)).then_some(*label));
     ui.set_next_item_width(190.);
-    let Some(_menu) = ui.begin_combo("Environment", preview.unwrap_or("2D Sketch")) else {
+    let Some(_menu) = ui
+        .drop_list("Environment", preview.unwrap_or("2D Sketch"))
+        .open()
+    else {
         return false;
     };
     for (label, choice) in CHOICES {
@@ -73,7 +76,7 @@ pub(super) fn selector(ui: &Ui, selected: &mut Environment) -> bool {
         if choice.is_none()
             && ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
         {
-            ui.tooltip_text("This marking menu is unavailable in this build.");
+            ui.tip_text("This marking menu is unavailable in this build.");
         }
     }
     true
@@ -87,11 +90,11 @@ pub(super) fn sub_environment_selector(ui: &Ui, environment: Environment) -> boo
     };
     let _disabled = ui.begin_disabled(choices.is_empty());
     ui.set_next_item_width(190.);
-    let Some(_menu) = ui.begin_combo_with_flags(
-        "Sub-Environment",
-        "None Selected",
-        ComboBoxFlags::HEIGHT_LARGEST,
-    ) else {
+    let Some(_menu) = ui
+        .drop_list("Sub-Environment", "None Selected")
+        .flags(ComboBoxFlags::HEIGHT_LARGEST)
+        .open()
+    else {
         return false;
     };
     for &label in choices {
@@ -102,7 +105,7 @@ pub(super) fn sub_environment_selector(ui: &Ui, environment: Environment) -> boo
             .build();
         if !selected && ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
         {
-            ui.tooltip_text("This sub-environment has no editable marking menu.");
+            ui.tip_text("This sub-environment has no editable marking menu.");
         }
     }
     true

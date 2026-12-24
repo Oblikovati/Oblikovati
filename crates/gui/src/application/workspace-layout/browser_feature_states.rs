@@ -29,7 +29,7 @@ pub(super) fn model_state_indicator(
         .collect::<Result<Vec<_>, _>>();
     let Ok(values) = values else {
         ui.same_line();
-        ui.text_disabled("Model state error");
+        ui.muted_text("Model state error");
         return false;
     };
     if values
@@ -39,7 +39,7 @@ pub(super) fn model_state_indicator(
         return false;
     }
     ui.same_line();
-    if ui.small_button("States") {
+    if ui.small_push_button("States") {
         ui.open_popup("##feature-model-states");
     }
     let indicator_hovered = ui.is_item_hovered();

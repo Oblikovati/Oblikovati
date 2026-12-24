@@ -53,10 +53,13 @@ pub(crate) fn draw_panel(
     let action = GuiShellAction::Command(RETURN);
     icons.command_button(ui, "Return", action, state, button, actions);
     ui.same_line_with_spacing(0.0, GAP);
-    if ui.button_with_size("v##in-place-return", icons.cell([ARROW_WIDTH, height])) {
+    if ui.sign_button(
+        "v##in-place-return",
+        "Return Targets",
+        icons.cell([ARROW_WIDTH, height]),
+    ) {
         ui.open_popup(TARGET_MENU);
     }
-    crate::accessibility::record_button(ui, "Return Targets", true);
     let _padding = ui.push_style_var(StyleVar::WindowPadding([8.0, 4.0]));
     if let Some(_menu) = ui.begin_popup(TARGET_MENU) {
         target_rows(ui, state, actions);

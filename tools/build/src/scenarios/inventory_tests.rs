@@ -64,3 +64,14 @@ fn rescan_detects_new_features_and_rejects_empty_or_malformed_trees() {
             .contains("expected features/")
     );
 }
+#[test]
+fn a_file_directly_in_an_area_is_its_own_feature() {
+    let root = Path::new("benchmark");
+    let path = root.join("features/advanced-surfacing/integration.feature");
+    let mut source = FakeScenarioSource {
+        files: BTreeMap::from([(path, Vec::new())]),
+    };
+    let found = scan(root, &mut source).unwrap();
+    assert_eq!(found.features[0].area, "advanced-surfacing");
+    assert_eq!(found.features[0].feature, "integration");
+}
