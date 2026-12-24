@@ -34,7 +34,6 @@ fn sections_for_kind(kind: AssemblyPanelKind) -> Vec<PanelSection> {
         AssemblyPanelKind::FreeRotate => free_rotate_sections(),
         AssemblyPanelKind::Replace => replace_sections(),
         AssemblyPanelKind::Shrinkwrap => shrinkwrap_sections(),
-        AssemblyPanelKind::InPlaceEdit => in_place_edit_sections(),
         AssemblyPanelKind::Simplify => simplify_sections(),
         AssemblyPanelKind::ExpressMode => express_mode_sections(),
     }
@@ -316,23 +315,6 @@ fn shrinkwrap_sections() -> Vec<PanelSection> {
                 "0 mm",
             ),
             toggle("fill_voids", "Fill Internal Voids", true),
-        ],
-    )]
-}
-
-fn in_place_edit_sections() -> Vec<PanelSection> {
-    vec![section(
-        "in_place_edit",
-        "In-Place Edit",
-        vec![
-            text_input("component_name", "New Component Name", "Part1", true),
-            choice(
-                "bom_structure",
-                "Default BOM Structure",
-                &["Normal", "Phantom", "Reference", "Purchased", "Inseparable"],
-                "Normal",
-            ),
-            toggle("virtual_component", "Virtual Component", false),
         ],
     )]
 }

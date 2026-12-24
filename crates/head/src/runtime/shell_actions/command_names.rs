@@ -47,7 +47,6 @@ const PANEL_NAMES: &[(&str, &str)] = &[
     ),
     ("Work.Plane.ThreePoints", "WorkPlane.ThroughThreePoints"),
     ("Work.Plane.TwoCoplanarEdges", "WorkPlane.TwoEdges"),
-    ("Assembly.CreateInPlace", "Assembly.InPlaceEdit"),
     ("Assembly.Mate", "Assembly.Constraint"),
     ("Modify.BendPart", "Part.BendPart"),
     ("Modify.Finish", "Part.Finish"),

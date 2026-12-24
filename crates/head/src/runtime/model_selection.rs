@@ -92,6 +92,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         mode: ClickMode,
     ) -> Result<(), String> {
         self.require_active(document)?;
+        if self.waits_for_base_plane() {
+            return self.place_waiting_component(&row);
+        }
         if self.panel_takes_items() {
             return self.offer_row_to_panel(&row);
         }

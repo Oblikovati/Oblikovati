@@ -188,6 +188,7 @@ pub enum GuiShellAction {
     ConstrainSketch(crate::GuiSketchConstraint),
     SectionView(crate::GuiSectionViewAction),
     SketchMove(crate::GuiSketchMoveAction),
+    ComponentCreation(crate::GuiComponentCreationAction),
     Dimension(crate::GuiDimensionAction),
     Save,
     UpdatePart,

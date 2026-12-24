@@ -72,7 +72,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             AssemblyPanelKind::FreeRotate => self.commit_panel_free_rotate(spec),
             AssemblyPanelKind::Replace => self.commit_panel_replace(spec),
             AssemblyPanelKind::Shrinkwrap => self.commit_panel_shrinkwrap(spec),
-            AssemblyPanelKind::InPlaceEdit => self.commit_panel_in_place(spec),
             AssemblyPanelKind::Simplify => self.commit_panel_simplify(spec),
             AssemblyPanelKind::ExpressMode => self.commit_panel_express(spec),
             _ => Err(format!(

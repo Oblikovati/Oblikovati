@@ -179,6 +179,22 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(bytes.len() as u64)
     }
 
+    /// Whether a file is at `path` already.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(ws.has_file("/work/Plate.opd".as_ref()), Ok(false));
+    /// ```
+    pub fn has_file(&mut self, path: &Path) -> Result<bool, WorkspaceError> {
+        match self.files.canonical_path(path) {
+            Ok(_) => Ok(true),
+            Err(cause) if cause.kind() == ErrorKind::NotFound => Ok(false),
+            Err(cause) => Err(WorkspaceError::Io(format!("{}: {cause}", path.display()))),
+        }
+    }
+
     /// Make an unsaved document with the contents of a template file.
     ///
     /// # Example

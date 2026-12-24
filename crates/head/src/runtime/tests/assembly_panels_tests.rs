@@ -166,7 +166,6 @@ fn verify_all_assembly_panel_wire_commits(
     commit_pattern_panels(rt);
     commit_body_pick_panels(rt, asm_doc_id);
     commit_replace_panel(rt, part_doc_id, asm_doc_id);
-    commit_in_place_panel(rt);
 }
 
 fn commit_place_panel(rt: &mut DesktopRuntime<MemoryDocumentFiles>, part_doc_id: u64) {
@@ -274,16 +273,6 @@ fn commit_replace_panel(
     let _ = rt.cancel_assembly_panel();
 }
 
-fn commit_in_place_panel(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
-    open_default_asm_panel(rt, AssemblyPanelKind::InPlaceEdit);
-    edit_panel_field(rt, "component_name", PanelValue::Text("SubUnit".into()));
-    assert!(
-        rt.commit_assembly_panel_via_wire(AssemblyPanelKind::InPlaceEdit)
-            .is_ok()
-    );
-    let _ = rt.cancel_assembly_panel();
-}
-
 #[test]
 fn sliceless_assembly_panel_field_change_preserves_ok_and_apply() {
     let _guard = lock_gui_runtime();
@@ -352,15 +341,15 @@ fn set_panel_field(
 fn sliceless_assembly_field_change_clears_prior_commit_error_diagnostics() {
     let _guard = lock_gui_runtime();
     let (mut rt, _, _) = setup_assembly_panel_runtime();
-    rt.start_command("Assembly.InPlaceEdit").unwrap();
-    set_panel_field(&mut rt, "component_name", PanelValue::Text(String::new()));
+    rt.start_command("Assembly.Place").unwrap();
+    set_panel_field(&mut rt, "component_path", PanelValue::Text(String::new()));
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
     let before = rt.shell().property_panel().active_spec().unwrap();
     assert_eq!(before.diagnostics.len(), 1);
     assert!(rt.shell_mut().property_panel_mut().trigger_ok().is_none());
     set_panel_field(
         &mut rt,
-        "component_name",
+        "component_path",
         PanelValue::Text("Bracket".into()),
     );
     let after = rt.shell().property_panel().active_spec().unwrap();

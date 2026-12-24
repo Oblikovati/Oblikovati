@@ -25,7 +25,6 @@ pub enum AssemblyPanelKind {
     FreeRotate,
     Replace,
     Shrinkwrap,
-    InPlaceEdit,
     Simplify,
     ExpressMode,
 }
@@ -98,12 +97,6 @@ const ASSEMBLY_PANEL_META: &[(AssemblyPanelKind, &str, &str, &str)] = &[
         "Select components to include in shrinkwrap envelope",
     ),
     (
-        AssemblyPanelKind::InPlaceEdit,
-        "Assembly.InPlaceEdit",
-        "In-Place Edit",
-        "Select component to edit in place or return to parent",
-    ),
-    (
         AssemblyPanelKind::Simplify,
         "Assembly.Simplify",
         "Simplify Assembly",
@@ -133,7 +126,6 @@ impl AssemblyPanelKind {
         Self::FreeRotate,
         Self::Replace,
         Self::Shrinkwrap,
-        Self::InPlaceEdit,
         Self::Simplify,
         Self::ExpressMode,
     ];
