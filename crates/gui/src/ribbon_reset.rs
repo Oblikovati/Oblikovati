@@ -23,7 +23,7 @@ impl DocumentRibbon {
         self.draw_reset_confirmation(ui, state);
     }
     fn draw_reset_confirmation(&mut self, ui: &Ui, state: &GuiCommandState) {
-        let Some(_popup) = ui.begin_modal_popup(RESET_TITLE) else {
+        let Some(_popup) = ui.modal_dialog(RESET_TITLE) else {
             return;
         };
         ui.plain_text_wrapped(

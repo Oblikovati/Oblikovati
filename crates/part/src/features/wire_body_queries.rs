@@ -110,7 +110,7 @@ fn handle_body_rename(
 }
 
 /// The name of a body that the user did not name; a surface is not a solid (#4377).
-fn numbered_body_name(index: i64, topo: &crate::kernel::TopologySummary) -> String {
+pub(super) fn numbered_body_name(index: i64, topo: &crate::kernel::TopologySummary) -> String {
     let kind = if topo.solid { "Solid" } else { "Srf" };
     format!("{kind}{}", index + 1)
 }

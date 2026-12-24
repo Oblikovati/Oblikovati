@@ -9,7 +9,7 @@ mod template_browser;
 mod tests;
 pub mod types;
 
-use crate::accessibility::{checkbox, record_button, record_input, record_list_item};
+use crate::accessibility::{checkbox, record_button, record_input};
 use crate::accessible_controls::AccessibleControls;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
@@ -103,9 +103,9 @@ impl ComponentCreationUi {
     }
 
     fn name_row(&mut self, ui: &Ui) {
-        ui.text("New Component Name");
+        ui.plain_text("New Component Name");
         ui.same_line_with_pos(SECOND_COLUMN);
-        ui.text("Template");
+        ui.plain_text("Template");
         ui.set_next_item_width(NAME_WIDTH);
         if std::mem::take(&mut self.draft.select_name) {
             ui.set_keyboard_focus_here();
@@ -124,9 +124,8 @@ impl ComponentCreationUi {
         let label = |it: &types::GuiComponentTemplate| it.label();
         let present = self.draft.template().map(label).unwrap_or_default();
         ui.set_next_item_width(-(BROWSE_WIDTH + 8.));
-        let list = ui.begin_combo("##component-template", &present);
-        record_list_item(ui, &format!("Template: {present}"), enabled);
-        if let Some(_list) = list {
+        let list = ui.drop_list("##component-template", &present);
+        if let Some(_list) = list.name(format!("Template: {present}")).open() {
             self.template_rows(ui);
         }
         ui.same_line();
@@ -149,7 +148,7 @@ impl ComponentCreationUi {
     fn location_row(&mut self, ui: &Ui) {
         let enabled = !self.draft.is_virtual;
         let _disabled = ui.begin_disabled(!enabled);
-        ui.text("New File Location");
+        ui.plain_text("New File Location");
         ui.set_next_item_width(-(BROWSE_WIDTH + 8.));
         ui.input_text("##component-location", &mut self.draft.location)
             .build();
@@ -162,14 +161,14 @@ impl ComponentCreationUi {
     }
 
     fn structure_row(&mut self, ui: &Ui) {
-        ui.text("Default BOM Structure");
+        ui.plain_text("Default BOM Structure");
         ui.set_next_item_width(NAME_WIDTH);
         let mut rows = STRUCTURES.iter();
         let present = rows.find(|(structure, _)| *structure == self.draft.structure);
         let present = present.map_or("", |(_, label)| label);
-        let list = ui.begin_combo("##component-structure", present);
-        record_list_item(ui, &format!("Default BOM Structure: {present}"), true);
-        if let Some(_list) = list {
+        let list = ui.drop_list("##component-structure", present);
+        let name = format!("Default BOM Structure: {present}");
+        if let Some(_list) = list.name(name).open() {
             for (structure, label) in STRUCTURES {
                 let is_present = structure == self.draft.structure;
                 if ui.choice_row_config(label).selected(is_present).build() {

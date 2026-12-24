@@ -41,7 +41,7 @@ pub(super) fn prism_refusal(
 }
 
 impl CertifiedNamedSolidEvaluator<'_> {
-    /// The one end of each feature that changes a body: check the names, and keep the colors.
+    /// The one end of each feature that changes a body: check the names, and keep what the faces show.
     pub(crate) fn verify_and_return(
         &self,
         body: &NamedSolid,
@@ -49,7 +49,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.verify_result_lineage(body, &result)
             .map_err(PartFeatureFailure::BodyReference)?;
-        self.keep_face_colors(body, result)
+        self.keep_display(body, result)
             .map_err(PartFeatureFailure::BodyReference)
     }
 
@@ -74,7 +74,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         }
         let bodies = named
             .into_iter()
-            .map(|topology| self.keep_face_colors(body, NamedSolid::Derived(Box::new(topology))));
+            .map(|topology| self.keep_display(body, NamedSolid::Derived(Box::new(topology))));
         bodies
             .collect::<Result<_, _>>()
             .map_err(PartFeatureFailure::BodyReference)

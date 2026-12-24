@@ -204,6 +204,11 @@ fn delete_body_selector_and_unchanged_edits_succeed() {
     assert_ne!(select_bodies(&mut ws, db, "bodies", &[b2]), before);
 }
 
+fn created_id(reply: &Value) -> FeatureId {
+    let (_, id) = reply["ref"].as_str().unwrap().rsplit_once('/').unwrap();
+    FeatureId::new(id.parse().unwrap()).unwrap()
+}
+
 fn datum_point(
     ws: &mut Workspace<MemoryDocumentFiles>,
     guids: &mut EditGuids,
@@ -212,7 +217,7 @@ fn datum_point(
     let kind = WORK_POINT_POSITION.0.as_ref();
     let args = json!({ "kind": kind, "at": at });
     let res = call_part(ws, guids, "workPoints.create", args);
-    format!("point/{}", res["index"].as_u64().unwrap())
+    res["ref"].as_str().unwrap().to_owned()
 }
 
 fn check_datum(
@@ -222,7 +227,7 @@ fn check_datum(
 ) {
     let (method, kind, refs, field, vals) = spec;
     let res = call_part(ws, guids, method, json!({ "kind": kind, "refs": refs }));
-    let id = FeatureId::new(res["index"].as_u64().unwrap()).unwrap();
+    let id = created_id(&res);
     assert_selector_roundtrip(ws, id, field, vals);
 }
 
@@ -243,7 +248,7 @@ fn check_plane_datum(
 ) {
     let args = json!({ "kind": kind, "refs": refs });
     let res = call_part(ws, guids, "workPlanes.create", args);
-    let id = FeatureId::new(res["index"].as_u64().unwrap()).unwrap();
+    let id = created_id(&res);
     assert_selector_roundtrip(ws, id, edit.0, edit.1);
 }
 
@@ -302,7 +307,7 @@ fn work_plane_offset_selector_edit() {
     let kind = WORK_PLANE_OFFSET.0.as_ref();
     let args = json!({ "kind": kind, "refs": [WORK_REF_XY_PLANE], "offset": "2 cm" });
     let res = call_part(&mut ws, &mut guids, "workPlanes.create", args);
-    let id = FeatureId::new(res["index"].as_u64().unwrap()).unwrap();
+    let id = created_id(&res);
     assert_selector_roundtrip(&mut ws, id, "base_plane", vec![WORK_REF_XZ_PLANE.into()]);
 }
 
@@ -314,7 +319,7 @@ fn work_plane_angle_axis_selector_edit() {
     let refs = [WORK_REF_X_AXIS, WORK_REF_XY_PLANE];
     let args = json!({ "kind": kind, "refs": refs, "angle": "30 deg" });
     let res = call_part(&mut ws, &mut guids, "workPlanes.create", args);
-    let id = FeatureId::new(res["index"].as_u64().unwrap()).unwrap();
+    let id = created_id(&res);
     assert_selector_roundtrip(&mut ws, id, "axis", vec![WORK_REF_Y_AXIS.into()]);
     // The Y axis is normal to the XZ plane, so that plane cannot be the reference.
     let doc_id = ws.active_document_id().unwrap();

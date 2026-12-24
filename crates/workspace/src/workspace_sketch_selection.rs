@@ -339,7 +339,7 @@ impl<F: DocumentFiles> Workspace<F> {
             .cloned()
             .unwrap_or((INFERENCE_SCOPE_ALL_GEOMETRY, Vec::new()));
         SketchInferenceScopeView {
-            sketch_index: i64::try_from(sketch).unwrap_or_default(),
+            sketch_index: self.sketch_wire_index(sketch).unwrap_or_default(),
             scope,
             entities: Some(entities),
         }

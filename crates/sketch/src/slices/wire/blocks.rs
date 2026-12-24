@@ -46,14 +46,15 @@ fn register_block_def(
     ctx: &mut SketchWireContext<'_>,
     args: &CreateBlockDefinitionArgs,
 ) -> Result<usize, Error> {
-    if args.source_sketch_index <= 0 {
+    let entities = parse_entity_refs(args.entity_refs.as_deref());
+    // The contract omits index zero, thus only the entities tell that there is a selection.
+    if entities.is_empty() {
         return ctx
             .sketches
             .define_empty_block(&args.name)
             .map_err(|e| Error(e.to_string()));
     }
     let sk_id = resolve_sketch_id(ctx.sketches, args.source_sketch_index)?;
-    let entities = parse_entity_refs(args.entity_refs.as_deref());
     ctx.sketches
         .capture_block_definition(&args.name, sk_id, &entities)
         .map_err(|e| Error(e.to_string()))

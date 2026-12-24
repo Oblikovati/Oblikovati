@@ -98,8 +98,7 @@ impl ComponentPropertiesUi {
                 }
             });
             ui.separator();
-            close = ui.button_with_size("Done", [84., 0.]);
-            crate::accessibility::record_button(ui, "Done", true);
+            close = crate::widget_abi::button(ui, "Done", [84., 0.]);
         });
         if !open || close {
             actions.push(GuiShellAction::CloseComponentProperties);

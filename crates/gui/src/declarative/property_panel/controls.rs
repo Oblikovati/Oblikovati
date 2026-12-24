@@ -14,7 +14,7 @@ pub(super) fn draw_presets(ui: &Ui, presets: &[PanelPreset], events: &mut Vec<Pr
     if presets.is_empty() {
         return;
     }
-    ui.text_disabled("Presets");
+    ui.muted_text("Presets");
     for (idx, preset) in presets.iter().enumerate() {
         draw_preset_button(ui, idx, preset, events);
     }
@@ -30,7 +30,7 @@ fn draw_preset_button(
     if idx > 0 {
         ui.same_line();
     }
-    let clicked = ui.small_button(format!("{}##panel-preset-{idx}", preset.name));
+    let clicked = ui.small_push_button(format!("{}##panel-preset-{idx}", preset.name));
     crate::accessibility::record_last_item(
         ui,
         crate::GuiAccessibleRole::Button,
@@ -62,6 +62,13 @@ pub(super) fn draw_section(
         .build(ui);
     section.collapsed = !opened;
     if !opened {
+        // The text of an open section can be the same as the label of a control in it.
+        crate::accessibility::record_last_item(
+            ui,
+            crate::GuiAccessibleRole::Button,
+            &section.title,
+            true,
+        );
         return;
     }
     for control in &mut section.controls {
@@ -141,7 +148,7 @@ fn draw_simple_control(
         PanelControlSpec::CustomView { label, view_id, .. } => {
             draw_custom_view(ui, label, view_id, custom_drawer);
         }
-        _ => {}
+        other => super::table::draw_button_or_table(ui, other, events),
     }
 }
 
@@ -154,7 +161,7 @@ fn draw_custom_view(
     if let Some(drawer) = custom_drawer.as_deref_mut() {
         drawer(ui, view_id);
     } else {
-        ui.text_disabled(format!("{label} [{}]", view_id.0));
+        ui.muted_text(format!("{label} [{}]", view_id.0));
     }
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, label, true);
 }
@@ -180,7 +187,7 @@ fn draw_selector(
             ui.style_color(StyleColor::ButtonActive),
         )
     });
-    let clicked = ui.button(format!("{label}: {range}##sel-{id}"));
+    let clicked = ui.push_button(format!("{label}: {range}##sel-{id}"));
     let role = crate::GuiAccessibleRole::Button;
     crate::accessibility::record_last_value(ui, role, label, &range, true);
     if clicked {
@@ -218,11 +225,11 @@ fn draw_quantity_input(
 
 fn draw_parameter_menu(ui: &Ui, id: &str) {
     ui.same_line();
-    if ui.small_button(format!("fx##fx-{id}")) {
+    if ui.small_push_button(format!("fx##fx-{id}")) {
         ui.open_popup(format!("##fx-popup-{id}"));
     }
     if let Some(_popup) = ui.begin_popup(format!("##fx-popup-{id}")) {
-        ui.text_disabled("Enter expression or parameter name");
+        ui.muted_text("Enter expression or parameter name");
     }
 }
 
@@ -253,7 +260,19 @@ fn draw_radio_choice(
     ui.plain_text(label);
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, label, true);
     for (idx, opt) in options.iter().enumerate() {
+        if idx > 0 {
+            continue_line(ui, opt);
+        }
         draw_radio_option(ui, id, idx, opt, selected, events);
+    }
+}
+
+/// Stay on this line while the next option fits in the panel.
+fn continue_line(ui: &Ui, option: &str) {
+    ui.same_line();
+    let mark = ui.frame_height() + ui.clone_style().item_inner_spacing[0];
+    if ui.content_region_avail()[0] < mark + ui.calc_text_size(option)[0] {
+        ui.new_line();
     }
 }
 
@@ -278,9 +297,6 @@ fn draw_radio_option(
     selected: &mut String,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
-    if idx > 0 {
-        ui.same_line();
-    }
     let is_selected = selected == opt;
     let clicked = ui.radio_row(format!("{opt}##rad-{id}-{idx}"), is_selected);
     let checked = Some(is_selected || clicked);
@@ -301,10 +317,9 @@ fn draw_combo_choice(
 ) {
     let mut current = options.iter().position(|o| o == selected).unwrap_or(0);
     ui.set_next_item_width(160.);
-    let changed = ui.combo_simple_string(format!("{label}##cmb-{id}"), &mut current, options);
     let shown = options.get(current).map_or("", String::as_str);
-    let role = crate::GuiAccessibleRole::ListItem;
-    crate::accessibility::record_last_value(ui, role, label, shown, true);
+    let list = ui.drop_list(format!("{label}##cmb-{id}"), shown);
+    let changed = list.choose(&mut current, options);
     if changed && let Some(chosen) = options.get(current) {
         push_choice_event(id, chosen, selected, events);
     }
@@ -390,7 +405,7 @@ fn draw_action_button(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let _dis = ui.begin_disabled(!enabled);
-    let clicked = ui.button(label);
+    let clicked = ui.push_button(label);
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::Button, label, enabled);
     if clicked {
         events.push(event);

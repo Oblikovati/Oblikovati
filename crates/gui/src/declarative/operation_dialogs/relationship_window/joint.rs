@@ -5,9 +5,9 @@ use super::{
     GuiConstraintDraft, GuiConstraintKind, GuiJointKind, GuiJointRange, GuiRelationshipAction,
     controls::{selected_names, toggle},
 };
-use crate::accessibility::{record_input, record_last_value};
+use crate::accessibility::record_input;
 use crate::accessible_controls::AccessibleControls;
-use crate::{GuiAccessibleRole, widget_abi};
+use crate::widget_abi;
 use imgui::{Condition, Ui, WindowFlags};
 
 const FIELD_COLUMN: f32 = 130.;
@@ -40,11 +40,9 @@ pub(super) fn draw(ui: &Ui, kind: GuiJointKind, can_accept: bool, draft: &mut Gu
 }
 
 fn type_list(ui: &Ui, kind: GuiJointKind, draft: &mut GuiConstraintDraft) {
-    let list = ui.begin_combo("##joint-type", kind.label());
+    let list = ui.drop_list("##joint-type", kind.label());
     let name = format!("Type: {}", kind.label());
-    let role = GuiAccessibleRole::ListItem;
-    record_last_value(ui, role, &name, kind.label(), true);
-    let Some(_list) = list else {
+    let Some(_list) = list.name(name).open() else {
         return;
     };
     for choice in GuiJointKind::ALL {
@@ -99,7 +97,7 @@ fn range(ui: &Ui, motion: &str, zero: &str, enabled: bool, range: &mut GuiJointR
         enabled,
     );
     if ui.is_item_hovered() {
-        ui.tooltip_text("The position of the joint between Start and End");
+        ui.tip_text("The position of the joint between Start and End");
     }
     end(ui, (motion, "End"), zero, &mut range.end);
 }

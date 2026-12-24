@@ -105,7 +105,7 @@ impl DeclarativeModelBrowser {
             );
             ui.separator();
             if rows.is_empty() {
-                ui.text_disabled("No features yet");
+                ui.muted_text("No features yet");
                 return;
             }
             for row in rows {

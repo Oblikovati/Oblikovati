@@ -2,7 +2,6 @@
 //! The notice before a component is suppressed or comes back (#4433). The host keeps the change
 //! until the user answers.
 
-use super::frequency_label;
 use crate::accessible_controls::AccessibleControls;
 use crate::widget_abi::button;
 use crate::{GuiCommandState, GuiShellAction};
@@ -54,14 +53,13 @@ impl SuppressionNoticeUi {
     }
 
     fn frequency_choice(&mut self, ui: &Ui) {
-        let shown = frequency_label(self.frequency);
-        let list = ui.begin_combo("##suppression-frequency", shown);
-        crate::accessibility::record_list_item(ui, shown, true);
-        let Some(_list) = list else {
+        let shown = self.frequency.label();
+        let list = ui.drop_list("##suppression-frequency", shown);
+        let Some(_list) = list.name(shown).open() else {
             return;
         };
         for frequency in PromptFrequency::ALL {
-            let row = ui.choice_row_config(frequency_label(frequency));
+            let row = ui.choice_row_config(frequency.label());
             if row.selected(frequency == self.frequency).build() {
                 self.frequency = frequency;
             }

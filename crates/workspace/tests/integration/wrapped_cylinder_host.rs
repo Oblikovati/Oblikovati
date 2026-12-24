@@ -269,7 +269,7 @@ fn wrapped_cylinder_preview_and_commit_meet_native_latency_budgets() {
         let doc = ws.document(doc_id).unwrap().as_part().unwrap().document();
         pre.preview_wrapped_cylinder_extrusion(
             doc,
-            oblikovati_sketch::DocumentSketchId(sk as u64),
+            doc.sketches().at_wire_index(sk).unwrap().id(),
             0,
             1.5,
             false,

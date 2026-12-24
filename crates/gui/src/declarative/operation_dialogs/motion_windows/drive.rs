@@ -3,8 +3,6 @@
 
 use super::{GuiDriveInputs, GuiDrivePlay, GuiDriveWindow, GuiMotionAction, button, floating};
 use super::{footer, input};
-use crate::GuiAccessibleRole;
-use crate::accessibility::record_last_value;
 use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 
@@ -72,17 +70,9 @@ fn parameters(ui: &Ui, window: &GuiDriveWindow, inputs: &mut GuiDriveInputs) {
     if window.parameters.len() < 2 {
         return ui.plain_text(format!("Parameter: {present}"));
     }
-    let list = ui.begin_combo("##drive-parameter", present);
-    record_last_value(ui, GuiAccessibleRole::ListItem, "Parameter", present, true);
-    let Some(_list) = list else {
-        return;
-    };
-    for (index, name) in window.parameters.iter().enumerate() {
-        let row = ui.choice_row_config(name);
-        if row.selected(index == inputs.parameter).build() {
-            inputs.parameter = index;
-        }
-    }
+    let list = ui.drop_list("##drive-parameter", present);
+    list.name("Parameter")
+        .choose(&mut inputs.parameter, &window.parameters);
 }
 
 fn transport(ui: &Ui, window: &GuiDriveWindow, asked: &mut Vec<GuiMotionAction>) {

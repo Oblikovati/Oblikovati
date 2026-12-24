@@ -13,9 +13,9 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         ("Fixed", "parallelToOriginalProfile"),
     ];
     let args = json!({
-        "sketchIndex": sketch,
+        "sketchIndex": sketch.index,
         "profileIndex": profile,
-        "pathSketchIndex": path_sketch,
+        "pathSketchIndex": path_sketch.index,
         "pathIndex": path,
         "orientation": input.choice_as("orientation", &orientations)?,
         "twist": input.nonzero_expression("twist")?,

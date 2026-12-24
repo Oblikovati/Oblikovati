@@ -63,6 +63,8 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "modal:MESSAGE",
     ),
     ("ribbon_panels.rs", "##ribbon-temporary-panel"),
+    ("accessible_controls.rs", "modal:title"),
+    ("dockable_window.rs", "label"),
     ("dockable_window.rs", "title"),
     ("dockable_window.rs", "title"),
     ("ribbon_reset.rs", "modal:RESET_TITLE"),

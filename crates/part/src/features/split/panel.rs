@@ -44,7 +44,7 @@ fn cutting_tool(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
     let pick = picks.remove(0);
     match pick.item {
         Some((kind, entity)) if kind == "entity" => Ok(json!({
-            "tool": "path", "sketchIndex": pick.sketch, "profileIndex": entity,
+            "tool": "path", "sketchIndex": pick.sketch.index, "profileIndex": entity,
         })),
         _ => Err(input.refuse("tool", "a plane, or one curve: sketch:<id>/entity/<n>")),
     }

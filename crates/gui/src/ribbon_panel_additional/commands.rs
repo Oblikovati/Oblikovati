@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Render additional ribbon commands and their context menus.
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 #[path = "coordinate_restriction.rs"]
 mod coordinate_restriction;
 pub(super) fn options_flyout(
@@ -20,13 +21,13 @@ pub(super) fn options_flyout(
 
 pub(in super::super) fn tool_options(ui: &Ui, display: &mut RibbonDisplayState) -> bool {
     let left = ui.cursor_pos()[0];
-    let reset = ui.button("Reset UI Layout");
+    let reset = ui.push_button("Reset UI Layout");
     if reset {
         display.request_reset();
     }
     let _disabled = ui.begin_disabled(true);
     crate::widget_abi::cursor_position(ui, [left, ui.cursor_pos()[1]]);
-    ui.button("iLogic Configuration");
+    ui.push_button("iLogic Configuration");
     reset
 }
 
@@ -147,9 +148,13 @@ pub(super) fn normal_expansion_height(
 
 fn additional_visible(
     label: &str,
-    _customization: &crate::application::ribbon_customization::RibbonCustomization,
+    customization: &crate::application::ribbon_customization::RibbonCustomization,
 ) -> bool {
-    label != "Shell"
+    match label {
+        crate::move_body_ribbon::LABEL => !crate::move_body_ribbon::is_main(customization),
+        crate::shell_ribbon::LABEL => crate::shell_ribbon::is_expanded(customization),
+        _ => true,
+    }
 }
 fn additional_icons(
     context: &mut PanelDrawContext<'_>,
@@ -165,7 +170,7 @@ fn additional_icons(
     for (index, &(label, glyph)) in entries.iter().enumerate() {
         let (position, size) = icons.appearance.cell(index);
         icons.cursor(ui, origin, position);
-        if label == "Shell" {
+        if !additional_visible(label, context.owners.customization) {
             continue;
         }
         draw_additional_entry(
@@ -241,11 +246,11 @@ fn unavailable_tooltip(
         display.request_expansion_command_context(tab, panel, label);
     }
     if label == "Shell" {
-        ui.tooltip_text("Shell\nRemove faces to create a hollow solid.");
+        ui.tip_text("Shell\nRemove faces to create a hollow solid.");
         return;
     }
     if label == "Move Bodies" {
-        ui.tooltip_text("Move Bodies\nMove a solid body using parameter-driven offsets.");
+        ui.tip_text("Move Bodies\nMove a solid body using parameter-driven offsets.");
         return;
     }
     let help = if label == "Edit Coordinate System" {
@@ -254,10 +259,10 @@ fn unavailable_tooltip(
         ""
     };
     if available {
-        ui.tooltip_text(format!("{label}\n{help}"));
+        ui.tip_text(format!("{label}\n{help}"));
         return;
     }
-    ui.tooltip_text(format!(
+    ui.tip_text(format!(
         "{label}\n{help}This command is not available in this build."
     ));
 }

@@ -2,6 +2,7 @@
 //! The Save As window that chooses the folder and the name of the new component. It writes no file.
 
 use super::draft::ComponentDraft;
+use crate::accessible_controls::AccessibleControls;
 use crate::application::document_saving::folder_browser::{
     DialogEnd, DialogEscape, FileTypeList, FolderBrowser, center_dialog, dialog_buttons,
     file_name_field, file_type_field, native_file_type, proposed_file_name,
@@ -62,10 +63,9 @@ impl LocationChooser {
             ui.open_popup(WINDOW);
         }
         center_dialog(ui, SIZE);
-        let Some(_window) = ui.begin_modal_popup(WINDOW) else {
+        let Some(_window) = ui.modal_dialog(WINDOW) else {
             return;
         };
-        crate::accessibility::record_dialog(ui, "Save As");
         let Some(end) = chooser.contents(ui) else {
             return;
         };

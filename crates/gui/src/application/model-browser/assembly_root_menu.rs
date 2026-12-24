@@ -75,7 +75,7 @@ fn muted_menu_item_shortcut(ui: &Ui, label: &str, shortcut: &str) {
         .build();
     crate::accessibility::record_list_item(ui, &format!("{label} ({shortcut})"), false);
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text("This command is not available in this build.");
+        ui.tip_text("This command is not available in this build.");
     }
 }
 

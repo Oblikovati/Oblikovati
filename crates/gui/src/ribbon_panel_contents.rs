@@ -24,13 +24,16 @@ pub(crate) use muted::{
     FLOATING_NOTES_HEIGHT, FLOATING_NOTES_WIDTH, compact_modify_commands, compact_modify_width,
     floating_notes,
 };
+#[path = "ribbon_panel_contents/part_modify.rs"]
+mod part_modify;
 #[path = "ribbon_panel_contents/sketch.rs"]
 mod sketch;
 #[path = "ribbon_panel_contents/sketch3d.rs"]
 mod sketch3d;
 #[path = "ribbon_panel_contents/view_visibility.rs"]
 pub(crate) mod view_visibility;
-use muted::{muted_icon_commands, part_modify_controls};
+use muted::muted_icon_commands;
+use part_modify::part_modify_controls;
 
 /// Beside the format toggles, which fill the panel's height.
 const PRECISE_INPUT_COLUMN: f32 = 116.;

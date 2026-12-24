@@ -149,8 +149,12 @@ fn a_panel_takes_an_origin_row_and_a_work_plane_row_and_refuses_a_wrong_row() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_over_box();
     let plane = json!({"kind": "plane-offset", "refs": ["origin/plane/xy"], "offset": "5 mm"});
-    let plane = call_wire(&mut rt, METHOD_WORK_PLANES_CREATE, plane)["index"]
-        .as_u64()
+    let plane = call_wire(&mut rt, METHOD_WORK_PLANES_CREATE, plane)["ref"].clone();
+    let plane = plane
+        .as_str()
+        .unwrap()
+        .trim_start_matches("plane/")
+        .parse()
         .unwrap();
     rt.start_command("Pattern.Mirror").unwrap();
     let extrusion = solid(&mut rt);
@@ -225,7 +229,7 @@ fn a_sketch_that_opens_is_no_longer_selected() {
     let mut rt = runtime_over_box();
     choose_sketch(&mut rt, false);
     assert_eq!(rt.selected_model_items().len(), 1);
-    let (document, sketch) = (document(&rt), sketch(&mut rt).0 as i64);
+    let (document, sketch) = (document(&rt), sketch(&mut rt));
     rt.edit_sketch(document, sketch).expect("open the sketch");
     assert!(rt.selected_model_items().is_empty());
 }

@@ -92,7 +92,7 @@ impl CommandSearch {
         let count =
             label_enabled.len() + label_disabled.len() + kw_enabled.len() + kw_disabled.len();
         if count > 0 {
-            ui.text_disabled("Commands");
+            ui.muted_text("Commands");
         }
         let mut row_idx = 0usize;
         if draw_enabled_matches(ui, label_enabled, &mut row_idx, &mut first_action, actions) {
@@ -104,7 +104,7 @@ impl CommandSearch {
         }
         draw_disabled_matches(ui, kw_disabled, &mut row_idx);
         if count == 0 {
-            ui.text_disabled("No matching commands");
+            ui.muted_text("No matching commands");
         } else if entered && let Some(action) = first_action {
             actions.push(action);
             ui.close_current_popup();

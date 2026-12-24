@@ -42,9 +42,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let visible = !sketches.iter().any(|row| row.visible);
         let changed = sketches.iter().filter(|row| row.visible != visible);
         let requests: Result<Vec<_>, String> = changed
-            .map(|row| {
-                requests::sketch_property(row.index.unsigned_abs(), "visible", visible.to_string())
-            })
+            .map(|row| requests::sketch_property(row.index, "visible", visible.to_string()))
             .collect();
         self.run_as_one_step("Sketch Visibility", &requests?)?;
         self.status_message = format!("Sketches are {}", shown_text(visible));

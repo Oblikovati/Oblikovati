@@ -2,7 +2,7 @@
 //! The curve, sculpt, and deform panels use each of their fields (#4308).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
-    args_fixture::{Fixture, chosen, fixture, selected, typed},
+    args_fixture::{Fixture, chosen, fixture, identity_in, selected, typed},
 };
 use crate::{
     feature::{
@@ -69,9 +69,7 @@ fn an_edit_point_curve_goes_through_its_points_also_after_an_edit() {
 fn a_curve_point_can_be_a_datum_point_but_not_a_word() {
     let mut part = fixture();
     let values = [("x", typed("10 mm")), ("z", typed("30 mm"))];
-    let point = part.panel(Kind::WorkPointCoordinates, &values)["index"]
-        .as_u64()
-        .unwrap();
+    let point = identity_in(&part.panel(Kind::WorkPointCoordinates, &values));
     let point = format!("point/{point}");
     let points = selected(["origin/point/center", &point]);
     part.panel(Kind::CvCurve, &[("points", points), ("degree", typed("1"))]);

@@ -292,6 +292,17 @@ impl RibbonCustomization {
             || unavailable_shortcut(ui),
         )
     }
+    /// Draw a command of the main panel whose menu also has its toolbar row.
+    /// Example: `layout.builtin_draw_with_shortcut(ui, id, draw, || toolbar_row(ui))`.
+    pub(crate) fn builtin_draw_with_shortcut(
+        &mut self,
+        ui: &imgui::Ui,
+        id: &str,
+        draw: impl FnOnce(),
+        shortcut: impl FnOnce(),
+    ) -> bool {
+        self.draw_builtin_with_menu(ui, id, false, false, |_| draw(), shortcut)
+    }
     pub(crate) fn builtin_group_draw(
         &mut self,
         ui: &imgui::Ui,
@@ -364,9 +375,9 @@ impl RibbonCustomization {
                 self.report_command_error(error);
             }
         }
-        if id == "builtin.part.modify.shell"
+        if id == crate::shell_ribbon::ID
             && !expanded
-            && let Some(_size) = ui.begin_menu("Button Size")
+            && let Some(_size) = ui.sub_menu("Button Size")
         {
             for (label, large) in [("Standard", false), ("Large", true)] {
                 if ui

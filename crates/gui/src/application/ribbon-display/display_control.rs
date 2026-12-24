@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 use crate::icons::{GuiRibbonIcons, IconGlyph, IconSize};
 
 pub(crate) const DENSITY_CONTROL_WIDTH: f32 = 52.;
@@ -35,7 +36,7 @@ impl RibbonDisplayState {
             self.advance();
         }
         if ui.is_item_hovered() {
-            ui.tooltip_text(self.control_tooltip());
+            ui.tip_text(self.control_tooltip());
         }
         ui.same_line_with_spacing(0., 0.);
         self.display_menu_button(ui, tips, open_menu);
@@ -61,7 +62,7 @@ impl RibbonDisplayState {
             .filled(true)
             .build();
         if ui.is_item_hovered() {
-            ui.tooltip_text("Ribbon Display Options");
+            ui.tip_text("Ribbon Display Options");
         }
         let activate = self.menu_press.button(ui, (), clicked);
         if tips.tabs() && tips.matching("X3") {

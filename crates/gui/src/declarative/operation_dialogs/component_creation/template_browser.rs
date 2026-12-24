@@ -78,8 +78,7 @@ impl TemplateBrowser {
 
     fn buttons(&self, ui: &Ui, draft: &mut ComponentDraft) {
         let disabled = ui.begin_disabled(self.chosen.is_none());
-        let accepted = ui.button_with_size("OK", [84., 0.]);
-        crate::accessibility::record_button(ui, "OK", self.chosen.is_some());
+        let accepted = crate::widget_abi::button(ui, "OK", [84., 0.]);
         drop(disabled);
         ui.same_line();
         let cancelled = super::button(ui, "Cancel");

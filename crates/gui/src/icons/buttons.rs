@@ -99,7 +99,7 @@ impl GuiRibbonIcons {
     ) -> bool {
         let pressed = self.cell_button(ui, label, glyph, size, false);
         if ui.is_item_hovered() {
-            ui.tooltip_text(label);
+            ui.tip_text(label);
         }
         pressed
     }
@@ -126,7 +126,7 @@ impl GuiRibbonIcons {
         let _chrome = transparent_command_chrome(ui);
         let pressed = crate::widget_abi::icon_button(ui, label, presentation);
         if !show_caption && ui.is_item_hovered() {
-            ui.tooltip_text(label);
+            ui.tip_text(label);
         }
         pressed
     }

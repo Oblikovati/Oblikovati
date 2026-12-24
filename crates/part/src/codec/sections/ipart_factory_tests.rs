@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use crate::ipart_factory::IPART_SUPPRESS;
+use crate::ipart_factory::{IPART_COMPUTE, IPART_SUPPRESS, IpartColumnKind};
 use oblikovati_api::types::DOCUMENT_DRAWING;
 
 #[test]
@@ -9,9 +9,14 @@ fn ipart_factory_round_trips_through_native_yaml() {
     assert!(package.restore_ipart_factory().unwrap().is_none());
 
     let mut factory = IpartFactory::new_for_document("Part9");
-    factory.add_parameter_column(3, "d0", "8 mm");
-    factory.add_suppression_column(2, "Fillet1", false);
-    factory.add_property_column("Summary Information", "Category", "");
+    factory.add_column(IpartColumnKind::Parameter { parameter_id: 3 }, "d0", "8 mm");
+    let fillet = IpartColumnKind::Suppression { feature_id: 2 };
+    factory.add_column(fillet, "Fillet1", IPART_COMPUTE);
+    let category = IpartColumnKind::Property {
+        set: "Summary Information".into(),
+        name: "Category".into(),
+    };
+    factory.add_column(category, "Category", "");
     let other_id = factory.add_other_column();
     factory.rename_other_column(&other_id, "CaptureCode");
     factory.insert_row(Some(1));

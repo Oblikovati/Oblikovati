@@ -41,6 +41,8 @@ pub struct GuiModelBrowser {
     pub model_states: Option<crate::declarative::view_models::part_views::GuiModelStateMembers>,
     /// Persisted part views, including the active row and stored display settings.
     pub part_design_views: Option<crate::declarative::view_models::part_views::GuiPartDesignViews>,
+    /// The members of the iPart table: identity, name, and whether the member is active.
+    pub ipart_members: Vec<(u64, String, bool)>,
     pub sketches: Vec<GuiBrowserSketch>,
     /// Definitions and their placed instances, in authored order.
     pub block_definitions: Vec<String>,

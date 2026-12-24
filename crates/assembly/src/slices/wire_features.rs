@@ -12,6 +12,7 @@ use crate::{
 };
 use oblikovati_api::wire::*;
 use oblikovati_foundation::DomainError;
+use oblikovati_sketch::DocumentSketchId;
 use std::f64::consts::TAU;
 
 pub(super) struct NewFeatureSpec<'a> {
@@ -130,7 +131,7 @@ fn handle_add_extrude(doc: &mut AssemblyDocument, json: &str) -> Result<String, 
     let scalars = vec![make_scalar(0, "Distance", "cm", args.distance)];
     let op = StoredAssemblyFeatureOp::Extrude {
         operation,
-        sketch_index: args.sketch_index,
+        sketch: sketch_of(doc, METHOD, args.sketch_index)?,
         profile_index: args.profile_index,
         distance: args.distance,
     };
@@ -151,7 +152,7 @@ fn handle_add_revolve(doc: &mut AssemblyDocument, json: &str) -> Result<String, 
     let scalars = vec![make_scalar(0, "Angle", "deg", args.angle.to_degrees())];
     let op = StoredAssemblyFeatureOp::Revolve {
         operation,
-        sketch_index: args.sketch_index,
+        sketch: sketch_of(doc, METHOD, args.sketch_index)?,
         profile_index: args.profile_index,
         origin: args.origin,
         axis,
@@ -173,7 +174,7 @@ fn handle_add_sweep(doc: &mut AssemblyDocument, json: &str) -> Result<String, Do
     let scalars = vec![make_scalar(0, "Twist", "deg", 0.0)];
     let op = StoredAssemblyFeatureOp::Sweep {
         operation,
-        sketch_index: args.sketch_index,
+        sketch: sketch_of(doc, METHOD, args.sketch_index)?,
         profile_index: args.profile_index,
         path,
         twist: 0.0,
@@ -382,6 +383,19 @@ fn validate_revolve_angle(method: &str, angle: f64) -> Result<(), DomainError> {
         method,
         format!("angle in radians in (0, 2π], got {angle}"),
     ))
+}
+
+/// The identity of the sketch at a position of the API. The feature stores the identity, thus it
+/// keeps its sketch when an earlier sketch is deleted (#4437).
+fn sketch_of(
+    doc: &AssemblyDocument,
+    method: &str,
+    index: i64,
+) -> Result<DocumentSketchId, DomainError> {
+    let sketch = doc.sketches().at_wire_index(index);
+    sketch
+        .map(|sketch| sketch.id())
+        .map_err(|cause| wire_err(method, cause.to_string()))
 }
 
 /// Validates the boolean operation and sketch profile shared by sketch-based features.

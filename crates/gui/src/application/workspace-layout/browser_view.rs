@@ -354,6 +354,7 @@ impl BrowserView {
         ui.input_text("##browser-search", query)
             .hint(SEARCH_HINT)
             .build();
+        ui.tell_field("Search", query);
         let focused = ui.is_item_active();
         drop(hint);
         drop(field);
@@ -362,7 +363,7 @@ impl BrowserView {
         let clear = crate::widget_abi::button(ui, "×##browser-search-close", [clear_width, height]);
         drop(background);
         if ui.is_item_hovered() {
-            ui.tooltip_text(if query.is_empty() {
+            ui.tip_text(if query.is_empty() {
                 "Close search"
             } else {
                 "Clear search"
@@ -399,7 +400,7 @@ impl BrowserView {
 pub(crate) fn muted_menu_item(ui: &Ui, label: &str) {
     ui.menu_row_config(label).enabled(false).build();
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text("This command is not available in this build.");
+        ui.tip_text("This command is not available in this build.");
     }
 }
 /// Where the query starts in a row, ignoring case; its length in bytes is the query's.

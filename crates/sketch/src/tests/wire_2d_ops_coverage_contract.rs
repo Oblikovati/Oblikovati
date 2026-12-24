@@ -119,28 +119,23 @@ fn assert_lifecycle_and_copy(e: &mut WireEnv2D) -> i64 {
     let xz = DocumentSketchId(e.ids.allocate().expect("xz"));
     e.sk.add_on_origin_plane(xz, "SkXZ", WorkPlaneOrigin::XZ, Sketch2D::default())
         .expect("xz");
+    let xz_index = e.sk.wire_index(xz).expect("position");
     let list: ListSketchesResult = call2d(e, METHOD_SKETCH_LIST, &json!({}));
     let deps: SketchDependentsResult = call2d(
         e,
         METHOD_SKETCH_DEPENDENTS,
         &SketchArgs { sketch_index: sid },
     );
-    let cp_req = json!({"sourceIndex": sid, "targetIndex": xz.0, "position": [2.0, 3.0]});
+    let cp_req = json!({"sourceIndex": sid, "targetIndex": xz_index, "position": [2.0, 3.0]});
     let cp: CopySketchResult = call2d(e, METHOD_SKETCH_COPY_TO, &cp_req);
     assert!(list.sketches.unwrap().iter().any(|i| i.plane == "XZ"));
     assert!(!deps.dependents.unwrap().is_empty() && cp.count > 0);
-    xz.0 as i64
+    xz_index
 }
 
 fn assert_blocks_roundtrip(e: &mut WireEnv2D, dst: i64) {
     let sid = e.id;
-    let lid =
-        e.sk.get(DocumentSketchId(sid as u64))
-            .unwrap()
-            .geometry()
-            .lines()[0]
-            .id
-            .0;
+    let lid = e.sk.at_wire_index(sid).unwrap().geometry().lines()[0].id.0;
     let col = Some(std::boxed::Box::new(override_color()));
     let def_req = json!({"name": "Rib", "sourceSketchIndex": sid, "entityRefs": [lid]});
     let def: SketchBlockDefinitionInfo = call2d(e, METHOD_SKETCH_BLOCK_DEFINITION_CREATE, &def_req);

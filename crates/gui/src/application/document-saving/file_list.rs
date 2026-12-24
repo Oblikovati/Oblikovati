@@ -90,7 +90,7 @@ impl FolderBrowser {
     }
     fn listing_contents(&mut self, ui: &Ui, filter: FileFilter<'_>, outcome: &mut ListingOutcome) {
         if let Err(cause) = &self.listing {
-            ui.text_disabled(cause);
+            ui.muted_text(cause);
             return;
         }
         let rows: Vec<FolderEntry> = self.sorted_rows(filter).into_iter().cloned().collect();

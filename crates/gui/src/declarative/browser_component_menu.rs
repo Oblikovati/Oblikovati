@@ -25,7 +25,7 @@ impl ComponentRows<'_> {
         };
         let owned = row.path.len() == 1;
         if !owned {
-            self.ui.text_disabled("Open its own assembly to change it");
+            self.ui.muted_text("Open its own assembly to change it");
         }
         self.file_rows(row, actions);
         self.ui.separator();

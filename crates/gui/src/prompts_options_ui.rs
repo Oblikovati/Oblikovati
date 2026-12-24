@@ -45,6 +45,7 @@ impl PromptsOptionsDraft {
         ui.set_next_item_width(SEARCH_WIDTH);
         ui.input_text("Search##prompts-search", &mut self.search)
             .build();
+        ui.tell_field("Search", &self.search);
         for prompt in ApplicationPrompt::ALL {
             if self.is_listed(prompt) {
                 self.frequency_row(ui, prompt, accepted);
@@ -60,7 +61,10 @@ impl PromptsOptionsDraft {
     fn frequency_row(&mut self, ui: &Ui, prompt: ApplicationPrompt, accepted: PromptPreferences) {
         let shown = self.frequency(prompt, accepted);
         crate::theme::property_label(ui, prompt_name(prompt));
-        let Some(_list) = ui.begin_combo(format!("##prompt-{prompt:?}"), shown.label()) else {
+        let Some(_list) = ui
+            .drop_list(format!("##prompt-{prompt:?}"), shown.label())
+            .open()
+        else {
             return;
         };
         for frequency in PromptFrequency::ALL {

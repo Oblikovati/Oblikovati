@@ -44,6 +44,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiBrowserChoice::DatumVisible { feature, visible } => {
                 self.show_datum(*feature, *visible)
             }
+            GuiBrowserChoice::ActivateIpartMember(member) => self.activate_ipart_member(*member),
             GuiBrowserChoice::BodyVisible { key, visible } => self.show_body(key, *visible),
             GuiBrowserChoice::DeleteItems { sketches, features } => {
                 self.delete_browser_items(sketches, features)

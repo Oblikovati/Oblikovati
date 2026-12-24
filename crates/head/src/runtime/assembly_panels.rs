@@ -195,19 +195,8 @@ fn panel_field_ids(spec: &PropertyPanelSpec) -> Vec<&str> {
     spec.sections
         .iter()
         .flat_map(|s| s.controls.iter())
-        .map(control_id)
+        .map(PanelControlSpec::id)
         .collect()
-}
-
-fn control_id(control: &PanelControlSpec) -> &str {
-    match control {
-        PanelControlSpec::Selector { id, .. }
-        | PanelControlSpec::QuantityInput { id, .. }
-        | PanelControlSpec::EnumChoice { id, .. }
-        | PanelControlSpec::Toggle { id, .. }
-        | PanelControlSpec::TextInput { id, .. }
-        | PanelControlSpec::CustomView { id, .. } => id,
-    }
 }
 
 fn find_panel_control<'a>(
@@ -217,7 +206,7 @@ fn find_panel_control<'a>(
     spec.sections
         .iter()
         .flat_map(|s| s.controls.iter())
-        .find(|c| control_id(c) == field_id)
+        .find(|c| c.id() == field_id)
 }
 
 fn expected_value_kind(control: &PanelControlSpec) -> &'static str {
@@ -227,8 +216,9 @@ fn expected_value_kind(control: &PanelControlSpec) -> &'static str {
         PanelControlSpec::EnumChoice { .. } => "PanelValue::Choice",
         PanelControlSpec::Toggle { .. } => "PanelValue::Toggle",
         PanelControlSpec::TextInput { .. } => "PanelValue::Text",
-        PanelControlSpec::CustomView { .. } => {
-            "no PanelValue (custom view is not directly editable)"
-        }
+        PanelControlSpec::Button { .. } => "PanelValue::Toggle",
+        PanelControlSpec::CustomView { .. }
+        | PanelControlSpec::Note { .. }
+        | PanelControlSpec::Table { .. } => "no PanelValue (only its parts are editable)",
     }
 }

@@ -3,6 +3,8 @@
 use crate::{
     PartDocument, PartEvaluationService, PartFeatureSlice,
     kernel::{
+        PrismMeshOptions,
+        body_queries::hex_key,
         export::{ExportFormat, StepSchema, encode_shapes},
         step_bodies::inspect_step,
     },
@@ -178,4 +180,32 @@ fn a_file_of_only_curves_is_refused() {
     assert!(inspect_step(&file.0).unwrap_err().contains(expected));
     let refusal = import(&file).unwrap_err();
     assert!(refusal.contains(expected), "{refusal}");
+}
+
+/// An imported body has certified limits, thus the features of the part can change it (#4378).
+#[test]
+fn a_shell_feature_opens_an_imported_solid() {
+    let file = StepFile::new("shell_feature", &[&cube(0.0)]);
+    let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Target");
+    let mut eval = PartEvaluationService::new();
+    let add = |doc: &mut PartDocument, eval: &mut PartEvaluationService, args: Value| {
+        let args = args.to_string();
+        let reply = PartFeatureSlice::dispatch_wire(doc, eval, METHOD_FEATURES_ADD, &args);
+        let reply: Value = serde_json::from_str(&reply.unwrap()).unwrap();
+        assert_eq!(reply["healthy"], true, "{reply}");
+    };
+    let import = json!({"kind": "import", "args": {"sourcePath": file.0}});
+    add(&mut doc, &mut eval, import);
+    let evaluated = eval.evaluate(&mut doc).unwrap();
+    let options = PrismMeshOptions {
+        chord_error: 0.05,
+        angular_error: 0.25,
+    };
+    let slot = evaluated.live_body_slots()[0];
+    let face = hex_key(&evaluated.tessellate_body(slot, options).unwrap()[0].key);
+    let shell = json!({"kind": "shell", "args": {"faceRefs": [face], "thickness": "1 mm"}});
+    add(&mut doc, &mut eval, shell);
+    let volume = eval.evaluate(&mut doc).unwrap().all_body_volumes().unwrap()[0].2;
+    let expected = 1.0 - 0.8 * 0.8 * 0.9;
+    assert!((volume - expected).abs() < 1e-6, "{volume} != {expected}");
 }

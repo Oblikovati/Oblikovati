@@ -30,7 +30,7 @@ fn configure_window<'ui, 'p>(
     ui: &'ui Ui,
     open: &'p mut bool,
     focus: bool,
-) -> imgui::Window<'ui, 'p, &'static str>
+) -> crate::dockable_window::ToolWindow<'ui, 'p>
 where
     'ui: 'p,
 {
@@ -77,12 +77,12 @@ fn draw_prompt_action_buttons(
     events: &mut Vec<DeclarativeGuiEvent>,
 ) {
     ui.same_line();
-    if ui.small_button("OK##repl-ok") {
+    if ui.small_push_button("OK##repl-ok") {
         events.push(DeclarativeGuiEvent::SubmitCommandLine(String::new()));
         window_state.focus_input_next = true;
     }
     ui.same_line();
-    if ui.small_button("Cancel##repl-cancel") {
+    if ui.small_push_button("Cancel##repl-cancel") {
         events.push(DeclarativeGuiEvent::EscapeCommandLine);
         window_state.focus_input_next = true;
     }
@@ -96,7 +96,7 @@ fn draw_tool_option_buttons(
 ) {
     for (idx, option) in options.iter().enumerate() {
         ui.same_line();
-        if ui.small_button(format!("{option}##repl-opt-{idx}")) {
+        if ui.small_push_button(format!("{option}##repl-opt-{idx}")) {
             events.push(DeclarativeGuiEvent::SubmitCommandLine((*option).to_owned()));
             window_state.focus_input_next = true;
         }
@@ -237,7 +237,7 @@ fn draw_scrollback_entries(
     grew: bool,
 ) {
     if entries.is_empty() {
-        ui.text_disabled("Type any command or alias (e.g. E, L, FILLET, LOFT)...");
+        ui.muted_text("Type any command or alias (e.g. E, L, FILLET, LOFT)...");
     }
     for entry in entries {
         let _col = severity_rgba(ui, entry.severity)

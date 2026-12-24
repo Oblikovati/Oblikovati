@@ -10,7 +10,7 @@ use oblikovati_api::wire::CommandLineResult;
 use oblikovati_command_core::{
     KeyInputEvent, PanelControlSpec, PanelValue, PhysicalKey, PropertyPanelSpec, ToolLaunchMode,
 };
-use oblikovati_foundation::DocumentId;
+use oblikovati_foundation::{DocumentId, DocumentSketchId};
 use oblikovati_viewport::{VIEWPORT_PROJECTION_MIN_NORMAL_COSINE, ViewportPlaneFrame};
 use oblikovati_workspace::DocumentFiles;
 
@@ -23,7 +23,7 @@ const REPORT_COMMANDS: [&str; 2] = ["Sketch.Doctor", "Sketch.RegionProperties"];
 const TEXT_FIELD: &str = "text";
 
 /// The sketch, and the document state in which its plane was resolved.
-type PlaneKey = (DocumentId, i64, u64);
+type PlaneKey = (DocumentId, DocumentSketchId, u64);
 
 #[derive(Default)]
 pub(super) struct SketchToolInput {
@@ -114,7 +114,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let document = self.workspace.active_document()?;
         let edited = self.frame.edited_sketch?;
         (edited.document == document.id())
-            .then(|| (edited.document, edited.index, document.generation()))
+            .then(|| (edited.document, edited.sketch, document.generation()))
     }
 
     /// The plane of the edited sketch, when this document state has it already.

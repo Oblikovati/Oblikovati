@@ -3,6 +3,7 @@
 //! dialog (#4423).
 
 use super::{dialogs, file_dialog::FileChoice, pen::PanelPen, prompts, text_drafts::TextDrafts};
+use crate::accessible_controls::AccessibleControls;
 use crate::{DeclarativeGuiEvent, GuiAccessibleRole as Role};
 use imgui::{Condition, Ui};
 use oblikovati_api::wire::{ModalDialogSpec, ShowFileDialogArgs, ShowPromptArgs};
@@ -95,11 +96,7 @@ impl FrontModal {
         if self.shown == *name {
             return;
         }
-        if let Some(_old) = self
-            .shown
-            .as_ref()
-            .and_then(|old| ui.begin_modal_popup(old))
-        {
+        if let Some(_old) = self.shown.as_ref().and_then(|old| ui.modal_dialog(old)) {
             ui.close_current_popup();
         }
         self.shown.clone_from(name);

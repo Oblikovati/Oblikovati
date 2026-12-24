@@ -2,6 +2,7 @@
 //! Sketch commands in the shared appearance grid keep their existing actions and flyouts.
 use super::sketch::CONSTRAINT_CONTROLS;
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 
 pub(super) fn create(
     ui: &Ui,
@@ -111,7 +112,7 @@ pub(super) fn constrain(
             actions,
         );
         if choice == crate::GuiSketchConstraint::Smooth && ui.is_item_hovered() {
-            ui.tooltip_text(super::sketch::SMOOTH_TOOLTIP);
+            ui.tip_text(super::sketch::SMOOTH_TOOLTIP);
         }
     }
     let (position, size) = icons.appearance.cell(CONSTRAINT_CONTROLS.len());

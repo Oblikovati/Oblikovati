@@ -338,9 +338,9 @@ impl TemplateChooser {
             ui.is_item_hovered() && ui.is_mouse_double_clicked(imgui::MouseButton::Left);
         if self.view == TemplateView::Details {
             ui.same_line_with_pos(layout.size);
-            ui.text_disabled(size_text(template.bytes(state)));
+            ui.muted_text(size_text(template.bytes(state)));
             ui.same_line_with_pos(layout.type_column);
-            ui.text_disabled(template.type_label());
+            ui.muted_text(template.type_label());
         }
         chosen || secondary
     }

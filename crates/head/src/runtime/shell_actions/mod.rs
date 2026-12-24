@@ -28,6 +28,7 @@ use oblikovati_api::wire::{
     METHOD_TRANSACTION_ABORT, METHOD_TRANSACTION_BEGIN, METHOD_TRANSACTION_END,
     TransactionBeginArgs,
 };
+use oblikovati_foundation::DocumentSketchId;
 use oblikovati_gui::{GuiShellAction, GuiSketchLineStyle, GuiViewCommand};
 use oblikovati_workspace::DocumentFiles;
 use requests::WireRequest;
@@ -55,7 +56,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             // The name of another command would come back to this function.
             None | Some(GuiShellAction::Command(_)) => Ok(false),
             Some(action) if panels::panel_command(&action) == Some(command) => Ok(false),
-            Some(GuiShellAction::OpenPreciseInput) if self.active_sketch_index().is_none() => {
+            Some(GuiShellAction::OpenPreciseInput) if self.active_sketch().is_none() => {
                 Err("Precise Input: expected an open sketch; edit a sketch first".into())
             }
             Some(action) if is_gui_only(&action) => {
@@ -85,7 +86,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(command) = panels::panel_command(action) {
             return self.start_command(command);
         }
-        let request = self.spatial_request(action);
+        let request = self.sketch_visibility_request(action);
         if let Some(request) = request.or_else(|| requests::wire_request(action)) {
             return self.run_request(&request?);
         }
@@ -121,13 +122,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 document,
                 sketch,
                 style,
-            } => self.set_sketch_line_style(*document, sketch.0, style),
+            } => self.set_sketch_line_style(*document, *sketch, style),
             GuiShellAction::BrowserChoice { document, choice } => {
                 self.run_browser_choice(*document, choice)
             }
-            GuiShellAction::EditSketch { document, sketch } => {
-                self.edit_sketch(*document, requests::wire_index(sketch.0))
-            }
+            GuiShellAction::EditSketch { document, sketch } => self.edit_sketch(*document, *sketch),
             GuiShellAction::SetSketchOptions(options) => {
                 self.workspace.set_sketch_options(options.clone())
             }
@@ -179,11 +178,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn set_sketch_line_style(
         &mut self,
         document: u64,
-        sketch: u64,
+        sketch: DocumentSketchId,
         style: &GuiSketchLineStyle,
     ) -> Result<(), String> {
         self.require_active(document)?;
-        let requests = requests::line_style_requests(sketch, style)?;
+        let requests = requests::line_style_requests(self.sketch_index(sketch)?, style)?;
         self.run_as_one_step("Sketch Line Style", &requests)
     }
 

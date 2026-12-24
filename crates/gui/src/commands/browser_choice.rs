@@ -27,6 +27,8 @@ pub enum GuiBrowserChoice {
     },
     /// Activate a document-owned model state.
     ActivateModelState(u64),
+    /// Drive the part with the values of another row of the iPart table.
+    ActivateIpartMember(u64),
     /// No row stays chosen, as after a click on empty space.
     Nothing,
     /// Show this feature's dimensions in the view, or none.

@@ -295,13 +295,13 @@ fn non_intersecting_auto_cut_and_malformed_wire_target_bodies_return_clear_error
     let (mut doc2, mut eval2, _ids2) = three_disjoint_boxes();
     let sk2 = add_rect_sketch(&mut doc2, "WireSk", [0.5, 0.5], [5.5, 1.5]);
     for bad in [
-        json!({ "sketchIndex": sk2.0, "distance": "1 cm", "operation": "cut", "targetBodies": "Solid1" }),
-        json!({ "sketchIndex": sk2.0, "distance": "1 cm", "operation": "cut", "targetBodies": [] }),
-        json!({ "sketchIndex": sk2.0, "distance": "1 cm", "operation": "cut", "targetBodies": [123] }),
-        json!({ "sketchIndex": sk2.0, "distance": "1 cm", "operation": "cut", "targetBodies": ["  "] }),
-        json!({ "sketchIndex": sk2.0, "distance": "1 cm", "operation": "cut", "targetBodies": ["Solid1", "Solid1"] }),
-        json!({ "sketchIndex": sk2.0, "distance": "1 cm", "operation": "cut", "targetBodies": ["Solid99"] }),
-        json!({ "sketchIndex": sk2.0, "distance": "1 cm", "operation": "new", "targetBodies": ["Solid1"] }),
+        json!({ "sketchIndex": doc2.sketches().wire_index(sk2).unwrap(), "distance": "1 cm", "operation": "cut", "targetBodies": "Solid1" }),
+        json!({ "sketchIndex": doc2.sketches().wire_index(sk2).unwrap(), "distance": "1 cm", "operation": "cut", "targetBodies": [] }),
+        json!({ "sketchIndex": doc2.sketches().wire_index(sk2).unwrap(), "distance": "1 cm", "operation": "cut", "targetBodies": [123] }),
+        json!({ "sketchIndex": doc2.sketches().wire_index(sk2).unwrap(), "distance": "1 cm", "operation": "cut", "targetBodies": ["  "] }),
+        json!({ "sketchIndex": doc2.sketches().wire_index(sk2).unwrap(), "distance": "1 cm", "operation": "cut", "targetBodies": ["Solid1", "Solid1"] }),
+        json!({ "sketchIndex": doc2.sketches().wire_index(sk2).unwrap(), "distance": "1 cm", "operation": "cut", "targetBodies": ["Solid99"] }),
+        json!({ "sketchIndex": doc2.sketches().wire_index(sk2).unwrap(), "distance": "1 cm", "operation": "new", "targetBodies": ["Solid1"] }),
     ] {
         let req = json!({ "kind": "extrude", "args": bad });
         assert!(
@@ -320,7 +320,7 @@ fn non_intersecting_auto_cut_and_malformed_wire_target_bodies_return_clear_error
     let valid_req = json!({
         "kind": "extrude",
         "args": {
-            "sketchIndex": sk2.0,
+            "sketchIndex": doc2.sketches().wire_index(sk2).unwrap(),
             "distance": "1 cm",
             "operation": "cut",
             "targetBodies": ["Solid1", "Solid2"],

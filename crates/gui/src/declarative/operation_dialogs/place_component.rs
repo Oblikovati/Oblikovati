@@ -65,10 +65,9 @@ impl PlaceComponentUi {
             ui.open_popup(WINDOW);
         }
         center_dialog(ui, SIZE);
-        let Some(_window) = ui.begin_modal_popup(WINDOW) else {
+        let Some(_window) = ui.modal_dialog(WINDOW) else {
             return;
         };
-        crate::accessibility::record_dialog(ui, WINDOW);
         let chooser = self.chooser.as_mut();
         let answer = chooser.and_then(|chooser| chooser.contents(ui, state, actions));
         actions.extend(answer.map(GuiShellAction::Placement));

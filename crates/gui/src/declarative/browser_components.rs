@@ -66,7 +66,8 @@ impl ComponentRows<'_> {
     fn document_branches(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
         if let Some(_states) = self.branch("Representations") {
             let state = format!("Model State: {}", row.model_state);
-            self.ui.text_disabled(&state);
+            let _disabled = self.ui.begin_disabled(true);
+            drop(self.ui.tree_node_config(&state).leaf(true).push());
             crate::accessibility::record_tree_item(self.ui, &state, false);
         }
         if let Some(_origin) = self.branch("Origin") {

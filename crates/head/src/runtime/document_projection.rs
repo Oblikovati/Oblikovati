@@ -18,11 +18,11 @@ use oblikovati_api::{
         METHOD_DOCUMENTS_GET_UNITS, METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_MATERIALS_LIST,
         METHOD_MODEL_STATES_LIST, METHOD_PARAMETERS_LIST, METHOD_PART_DESIGN_VIEWS_LIST,
         METHOD_SKETCH_LIST, METHOD_SKETCH3_D_LIST, METHOD_TRANSACTION_HISTORY, ModelStatesResult,
-        OccurrencesResult, ParameterInfo, PartDesignViewsResult, PropertyInfo,
+        OccurrencesResult, ParameterInfo, PartDesignViewsResult, PropertyInfo, SketchInfo,
         SketchSettingsResult, TransactionHistory,
     },
 };
-use oblikovati_foundation::{DocumentId, DocumentKind};
+use oblikovati_foundation::{DocumentId, DocumentKind, DocumentSketchId};
 use oblikovati_gui::declarative::view_models::drawing::GuiDrawingDocument;
 use oblikovati_gui::{GuiBrowserKind, GuiCommandState, GuiModelBrowser, GuiOccurrencePath};
 use oblikovati_workspace::{DocumentFiles, OpenDocument};
@@ -187,6 +187,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn read_part_rows(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
         let sketches: Option<ListSketchesResult> = self.query(METHOD_SKETCH_LIST, issues);
         let sketches = sketches.and_then(|r| r.sketches).unwrap_or_default();
+        let identity = |info: SketchInfo| {
+            let id = self.workspace.sketch_at_wire_index(info.index)?;
+            Some((DocumentSketchId(id), info))
+        };
+        let sketches = sketches.into_iter().filter_map(identity).collect();
         browser.sketches = browser_rows::sketches(sketches, &browser.features);
         let spatial: Option<ListSketches3DResult> = self.query(METHOD_SKETCH3_D_LIST, issues);
         let spatial = spatial.and_then(|r| r.sketches).unwrap_or_default();
@@ -216,6 +221,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let changes = part.document().model_states().suppression_table();
             representations::model_states(states, changes)
         });
+        browser.ipart_members = part
+            .map(|part| part.document().ipart_members())
+            .unwrap_or_default();
         let views: Option<PartDesignViewsResult> =
             self.query(METHOD_PART_DESIGN_VIEWS_LIST, issues);
         browser.part_design_views = views

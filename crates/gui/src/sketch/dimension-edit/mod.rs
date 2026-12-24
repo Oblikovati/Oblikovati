@@ -129,6 +129,7 @@ impl GuiDimensionValueEditor {
                     .read_only(edit.driven)
                     .auto_select_all(true)
                     .build();
+                ui.tell_field("Dimension value", &self.text);
                 drop(gray_bg);
                 drop(red);
                 let entered = !self.warning_active
@@ -174,7 +175,7 @@ impl GuiDimensionValueEditor {
         if std::mem::take(&mut self.warning_requested) {
             ui.open_popup(WARNING);
         }
-        let Some(_warning) = ui.begin_modal_popup(WARNING) else {
+        let Some(_warning) = ui.modal_dialog(WARNING) else {
             return false;
         };
         ui.plain_text("Failed to edit dimension value.");
@@ -183,13 +184,13 @@ impl GuiDimensionValueEditor {
         } else {
             ui.plain_text_wrapped(&self.refusal);
         }
-        if ui.button("OK") || ui.is_key_pressed_no_repeat(Key::Enter) {
+        if ui.push_button("OK") || ui.is_key_pressed_no_repeat(Key::Enter) {
             ui.close_current_popup();
             self.warning_active = false;
             self.focus = true;
         }
         ui.same_line();
-        if ui.button("Cancel") || ui.is_key_pressed_no_repeat(Key::Escape) {
+        if ui.push_button("Cancel") || ui.is_key_pressed_no_repeat(Key::Escape) {
             ui.close_current_popup();
             self.warning_active = false;
             return true;

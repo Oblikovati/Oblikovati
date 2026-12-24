@@ -11,6 +11,7 @@ use oblikovati_command_core::{
     InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolStepOutcome,
 };
 use oblikovati_foundation::{DocumentId, DocumentKind, DomainError, FeatureId};
+use oblikovati_part::PartDocument;
 use oblikovati_storage::DocumentFiles;
 use std::collections::BTreeMap;
 
@@ -33,7 +34,10 @@ impl<F: DocumentFiles> Workspace<F> {
         command_id: &str,
         mode: ToolLaunchMode,
     ) -> Result<PropertyPanelSpec, WorkspaceError> {
-        let tool = self.state.start_command_tool(command_id, mode)?;
+        let tool = match PartDocument::has_editor(command_id) {
+            true => self.state.part_editor(command_id)?,
+            false => self.state.start_command_tool(command_id, mode)?,
+        };
         let spec = tool.panel_spec();
         let _ = self.state.repl.install_tool(tool);
         Ok(spec)
@@ -219,6 +223,14 @@ fn commit_part_tool(
         return crate::part_panel_commit::commit_part_feature_edit(
             state, doc_id, target_id, spec, values, source,
         );
+    }
+    if PartDocument::has_editor(tool.command_id()) {
+        let command = tool.command_id();
+        state.edit_part(doc_id, &spec.title, |part| {
+            part.adopt_editor(command, values)
+        })?;
+        state.evaluate_part(doc_id)?;
+        return Ok(format!("Stored the changes of {}", spec.title));
     }
     if tool.command_id().starts_with("Sketch3D.") {
         return crate::workspace_sketch3d_commit::commit_sketch3d_repl_tool(
