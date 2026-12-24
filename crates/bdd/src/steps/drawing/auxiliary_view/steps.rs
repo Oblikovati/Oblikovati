@@ -2,8 +2,8 @@
 //! A user places, opens, and cancels an auxiliary view.
 
 use super::{
-    PANEL, SELECT_EDGE, SELECT_LOCATION, SELECT_PARENT, auxiliary, auxiliary_views, click_mm,
-    parent, place_auxiliary, select_edge, select_parent, start_auxiliary,
+    PANEL, SELECT_EDGE, SELECT_LOCATION, auxiliary, auxiliary_views, click_mm, parent,
+    place_auxiliary, select_edge, select_parent, start_auxiliary,
 };
 use crate::{
     steps::{

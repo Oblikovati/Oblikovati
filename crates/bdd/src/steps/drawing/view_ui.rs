@@ -8,7 +8,7 @@ use super::{
         click_dialog_button_live, list_views, open_ribbon_tab, refresh_drawing_state,
         sheet_mm_to_screen, wait_for_widget,
     },
-    panel_fields::enter_text,
+    panel_fields::{choose_option, enter_text},
 };
 use crate::{a11y::A11yNode, steps::expect, wait::wait_for, world::BddWorld};
 use oblikovati_api::wire::{DrawingViewInfo, ViewCurvesArgs};
@@ -45,6 +45,32 @@ pub(crate) fn provide_model(world: &mut BddWorld, relative: &str) -> String {
     let path = staged.to_string_lossy().into_owned();
     world.drawing.model_reference = Some(path.clone());
     path
+}
+
+/// Add a base view of a second, large model as a user does it. The first view keeps its own model.
+/// The place is in millimetres on the sheet.
+pub(crate) fn place_large_base_view(
+    world: &mut BddWorld,
+    relative: &str,
+    orientation: &str,
+    center_mm: [f64; 2],
+) {
+    let model = provide_model(world, relative);
+    start_base_view_of(world, &model);
+    if orientation != "Front" {
+        choose_option(world, "Orientation", orientation);
+    }
+    enter_text(world, "Scale", "1:100");
+    let preview = wait_for_marks(world, PREVIEW, 1)[0];
+    // A click beside the view adds a projected view, thus pick the view up first.
+    world.click_at(middle(preview)).expect("pick the view up");
+    expect::status(world, &["click the new location of the view"]);
+    let place = sheet_mm_to_screen(world, center_mm);
+    world.click_at(place).expect("put the view down");
+    confirm_view_panel(world);
+    let large = parent_view(world);
+    assert_eq!((&*large.name, large.scale), ("VIEW:2", 0.01));
+    assert_eq!(list_views(world).len(), 2, "the views of the sheet");
 }
 
 /// The screen rectangles of the marks with a name: left, top, width, height.
@@ -102,6 +128,13 @@ pub(crate) fn place_base_view(world: &mut BddWorld, scale: &str, has_child: bool
     }
     confirm_view_panel(world);
     assert_eq!(list_views(world).len(), 1 + usize::from(has_child));
+}
+
+/// The parent of the new views of a scenario: the base view that it placed last.
+pub(crate) fn parent_view(world: &BddWorld) -> DrawingViewInfo {
+    let views = list_views(world);
+    let parent = views.iter().rfind(|view| view.type_ == "base").cloned();
+    parent.unwrap_or_else(|| panic!("expected a base view, got {views:?}"))
 }
 
 /// The first view of a kind on the active sheet, for example `base` or `projected`.
