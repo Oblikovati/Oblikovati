@@ -42,7 +42,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             chosen.map(|constraint| (sketch, *constraint)).collect()
         });
         let rows = &self.frame.annotations;
-        commands.dimension_labels = rows.iter().filter_map(|row| marks.label(row)).collect();
+        let preview = self.dimension_under_cursor();
+        let preview = preview.and_then(|label| marks.preview(label));
+        let labels = rows.iter().filter_map(|row| marks.label(row));
+        commands.dimension_labels = labels.chain(preview).collect();
         commands.constraint_glyphs = rows.iter().filter_map(|row| marks.glyph(row)).collect();
         commands.freedom_marks = rows.iter().filter_map(|row| marks.freedom(row)).collect();
         [
@@ -178,6 +181,16 @@ impl MarkProjection {
                 GuiDimensionLabelRole::Driving
             },
             edit: self.editor(label),
+        })
+    }
+
+    /// A dimension that is not in the document has no value to edit.
+    fn preview(&self, label: SketchDimensionLabel) -> Option<GuiDimensionLabel> {
+        let shown = self.label(&SketchAnnotation::Dimension(Box::new(label)))?;
+        Some(GuiDimensionLabel {
+            role: GuiDimensionLabelRole::Preview,
+            edit: None,
+            ..shown
         })
     }
 

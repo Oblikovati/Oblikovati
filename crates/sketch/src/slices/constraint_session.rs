@@ -3,7 +3,7 @@
 //! so the constraint always applies to them (#4308).
 
 use super::{
-    SketchConstraintKind,
+    SketchConstraintKind, SketchConstraintSlice,
     constraint_meta::constraint_meta,
     dimension_measure::{AUTOMATIC, MEASURE_FIELD, MEASURES},
 };
@@ -186,8 +186,8 @@ impl InteractiveTool for SketchConstraintTool {
                 PanelValue::Choice(self.measure.clone()),
             );
             values.insert("driven".into(), PanelValue::Toggle(self.driven));
-            if let Some([x, y]) = self.text_place {
-                values.insert(TEXT_PLACE.into(), PanelValue::Text(format!("{x},{y}")));
+            if let Some(at) = self.text_place {
+                SketchConstraintSlice::place_dimension_text(&mut values, at);
             }
         }
         values

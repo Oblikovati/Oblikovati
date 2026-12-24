@@ -4,6 +4,7 @@
 
 use super::{
     SketchConstraintKind, SketchConstraintSlice,
+    constraint_session::TEXT_PLACE,
     relation_operands::{Shape, operands},
 };
 use crate::{sketch::Sketch2D, tolerances::GEOMETRIC_COINCIDENCE_TOL};
@@ -95,6 +96,19 @@ pub(super) fn placed_orientation([a, b]: [[f64; 2]; 2], text: [f64; 2]) -> &'sta
 }
 
 impl SketchConstraintSlice {
+    /// Put the place of the dimension text, in sketch coordinates, into the values of the tool.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::SketchConstraintSlice;
+    /// let mut values = Default::default();
+    /// SketchConstraintSlice::place_dimension_text(&mut values, [1.0, 2.5]);
+    /// assert_eq!(values.len(), 1);
+    /// ```
+    pub fn place_dimension_text(values: &mut BTreeMap<String, PanelValue>, [x, y]: [f64; 2]) {
+        values.insert(TEXT_PLACE.into(), PanelValue::Text(format!("{x},{y}")));
+    }
+
     /// The sizes that a dimension of the selected entities can measure, and the one that is
     /// chosen. The list is empty when there is no choice.
     ///

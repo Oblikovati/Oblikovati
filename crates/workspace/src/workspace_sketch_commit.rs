@@ -17,7 +17,7 @@ use oblikovati_api::{
         METHOD_SKETCH_ADD_DIMENSION,
     },
 };
-use oblikovati_command_core::{CommandSlice, PanelValue};
+use oblikovati_command_core::{CommandSlice, PanelValue, SketchDimensionLabel};
 use oblikovati_foundation::{DocumentId, DomainError};
 use oblikovati_part::PartDocument;
 use oblikovati_sketch::{
@@ -253,6 +253,19 @@ fn has_typed_size(values: &PanelValues) -> bool {
         Some(PanelValue::Expression(typed) | PanelValue::Text(typed)) => !typed.trim().is_empty(),
         _ => false,
     }
+}
+
+/// The label of the dimension that a click at `place` would make with `values`.
+pub(crate) fn preview_dimension(
+    part: &PartDocument,
+    sketch: DocumentSketchId,
+    (mut values, place): (PanelValues, [f64; 2]),
+) -> Result<SketchDimensionLabel, DomainError> {
+    SketchConstraintSlice::place_dimension_text(&mut values, place);
+    let slice = SketchConstraintSlice::new(SketchConstraintKind::GeneralDimension);
+    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
+    let (method, body) = slice.contract_request(sketch.0 as i64, &values, placed.geometry())?;
+    part.sketch_dimension_preview(sketch, &decode(method, &body)?)
 }
 
 fn unknown_relation(method: &str) -> DomainError {

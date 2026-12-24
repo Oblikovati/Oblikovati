@@ -22,7 +22,7 @@ use oblikovati_storage::DocumentFiles;
 /// These tools use the position of the click, thus a selection is not sufficient for them.
 const CLICKED_POSITION_TOOLS: [&str; 3] = ["Sketch.Trim", "Sketch.Extend", "Sketch.Split"];
 
-const DIMENSION_TOOL: &str = "Sketch.Dimension";
+pub(crate) const DIMENSION_TOOL: &str = "Sketch.Dimension";
 
 /// The role of a pick that comes from the selection, and not from a click.
 const SELECTED_ENTITY_ROLE: &str = "selection";

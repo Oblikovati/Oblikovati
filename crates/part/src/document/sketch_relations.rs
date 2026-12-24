@@ -10,6 +10,7 @@ use oblikovati_api::types::{
 use oblikovati_api::wire::{
     AddConstraintArgs, AddConstraintResult, AddDimensionArgs, AddDimensionResult,
 };
+use oblikovati_command_core::SketchDimensionLabel;
 use oblikovati_foundation::{Dimension, Document, DomainError, ParameterId, SketchConstraintId};
 use oblikovati_sketch::{
     DocumentSketchId, Sketch2D, SketchConstraintSlice, SketchError, SketchPoint2D,
@@ -207,6 +208,32 @@ impl PartDocument {
         let size = SketchConstraintSlice::measured_size(geometry, request)?;
         let source = self.parameters.units().measured_expression(size);
         source.map_err(|cause| validation_err("measured dimension", cause))
+    }
+
+    /// The label that the dimension of `request` gets with its current size, before the user places
+    /// it. The positions are on the sketch plane, and the document does not change.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_api::wire::AddDimensionArgs;
+    /// use oblikovati_part::PartDocument;
+    /// use oblikovati_sketch::DocumentSketchId;
+    /// fn show(part: &PartDocument, sketch: DocumentSketchId, radius: &AddDimensionArgs) {
+    ///     println!("{}", part.sketch_dimension_preview(sketch, radius).unwrap().text); // "16.771"
+    /// }
+    /// ```
+    pub fn sketch_dimension_preview(
+        &self,
+        sketch: DocumentSketchId,
+        request: &AddDimensionArgs,
+    ) -> Result<SketchDimensionLabel, DomainError> {
+        let request = AddDimensionArgs {
+            expression: self.measured_dimension_source(sketch, request)?,
+            ..request.clone()
+        };
+        let name = self.next_model_parameter_name();
+        self.sketches
+            .dimension_preview(sketch, (&request, &name), &self.parameters)
     }
 
     /// Add a dimension that an interactive tool makes. When it over-constrains the sketch,

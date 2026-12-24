@@ -3,9 +3,10 @@
 
 use super::{
     call_wire,
-    sketch_tool_input_tests::{Runtime, click, frame, open_sketch},
+    sketch_tool_input_tests::{Runtime, click, frame, hover, open_sketch},
 };
 use oblikovati_api::wire::*;
+use oblikovati_gui::GuiDimensionLabelRole;
 use serde_json::{Value, json};
 
 fn sloping_line() -> Runtime {
@@ -45,6 +46,29 @@ fn a_click_beside_the_line_places_the_text_and_opens_the_value() {
     assert_eq!(made["expression"], "31.6227766 mm", "in document units");
     assert!(editor_is_open(&mut rt));
     assert_eq!(rt.active_sketch_tool().as_deref(), Some("Sketch.Dimension"));
+}
+
+/// The user could not see what the tool measures before the click that places the text.
+#[test]
+fn the_label_follows_the_cursor_until_the_click_places_it() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = sloping_line();
+    rt.start_command("Sketch.Dimension").expect("dimension");
+    frame(&mut rt);
+    let previews = |rt: &mut Runtime| {
+        let labels = rt.build_frame_commands().dimension_labels.into_iter();
+        let previews = labels.filter(|label| label.role == GuiDimensionLabelRole::Preview);
+        previews.map(|label| label.text).collect::<Vec<_>>()
+    };
+    hover(&mut rt, [1.0, 2.0]);
+    assert!(previews(&mut rt).is_empty(), "nothing is selected");
+    click(&mut rt, [1.5, 0.5]);
+    hover(&mut rt, [1.0, 2.0]);
+    assert_eq!(previews(&mut rt), ["31.623"]);
+    hover(&mut rt, [1.5, -2.0]);
+    assert_eq!(previews(&mut rt), ["30"], "below the line: horizontal");
+    click(&mut rt, [1.5, -2.0]);
+    assert!(previews(&mut rt).is_empty(), "the dimension is placed");
 }
 
 #[test]

@@ -18,6 +18,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         labels.max_by_key(|label| label.constraint)
     }
 
+    /// The dimension that a click at the cursor would place, while the Dimension tool waits for it.
+    pub(super) fn dimension_under_cursor(&self) -> Option<SketchDimensionLabel> {
+        let cursor = self.cursor_over_model()?;
+        let plane = self.known_sketch_plane()?;
+        let place = self.place_on_plane(plane, cursor).ok()?;
+        let label = self.workspace.dimension_preview(place)?;
+        let to_model = |[x, y, _]: [f64; 3]| plane.to_model([x, y]).ok();
+        let segment = |ends: Option<[[f64; 3]; 2]>| {
+            let [from, to] = ends?;
+            Some([to_model(from)?, to_model(to)?])
+        };
+        Some(SketchDimensionLabel {
+            at: to_model(label.at)?,
+            line: segment(label.line),
+            witnesses: segment(label.witnesses),
+            ..label
+        })
+    }
+
     /// Open the value editor when the click made a driving dimension after `before` and the
     /// settings of the document ask for it.
     pub(super) fn edit_placed_dimension(&mut self, before: Option<u64>) {

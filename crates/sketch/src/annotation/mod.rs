@@ -5,6 +5,7 @@ mod anchors;
 mod dimension_line;
 mod dimension_text;
 mod placement;
+mod preview;
 mod relation_marks;
 
 #[cfg(test)]
@@ -13,6 +14,8 @@ mod annotation_tests;
 mod dimension_label_tests;
 #[cfg(test)]
 mod document_mark_tests;
+#[cfg(test)]
+mod preview_tests;
 
 use crate::document_sketch::{DocumentSketches, PlacedSketch};
 use crate::presentation::ResolvedFrame;

@@ -107,18 +107,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The position on the plane of the edited sketch and the pick radius there, in centimeters.
     pub(super) fn sketch_position(&mut self, pixel: [i32; 2]) -> Result<([f64; 2], f64), String> {
         let plane = self.edited_sketch_plane()?;
-        let extent = self.frame.pick.extent.unwrap_or_default();
-        let on_plane = |pixel: [i32; 2]| -> Result<[f64; 2], String> {
-            let ray = self.current_camera.pixel_ray(pixel, extent)?;
-            let cosine = VIEWPORT_PROJECTION_MIN_NORMAL_COSINE;
-            let point = plane.project_ray(ray.origin, ray.direction, cosine)?;
-            point.ok_or_else(|| {
-                "sketch pick: expected a view that is not parallel to the sketch plane".into()
-            })
-        };
-        let point = on_plane(pixel)?;
-        let beside = on_plane([pixel[0] + PICK_RADIUS_PIXELS, pixel[1]])?;
+        let point = self.place_on_plane(plane, pixel)?;
+        let beside = self.place_on_plane(plane, [pixel[0] + PICK_RADIUS_PIXELS, pixel[1]])?;
         Ok((point, (beside[0] - point[0]).hypot(beside[1] - point[1])))
+    }
+
+    pub(super) fn place_on_plane(
+        &self,
+        plane: ViewportPlaneFrame,
+        pixel: [i32; 2],
+    ) -> Result<[f64; 2], String> {
+        let extent = self.frame.pick.extent.unwrap_or_default();
+        let ray = self.current_camera.pixel_ray(pixel, extent)?;
+        let cosine = VIEWPORT_PROJECTION_MIN_NORMAL_COSINE;
+        let point = plane.project_ray(ray.origin, ray.direction, cosine)?;
+        point.ok_or_else(|| {
+            "sketch pick: expected a view that is not parallel to the sketch plane".into()
+        })
     }
 
     /// The document state for the plane of the edited sketch.

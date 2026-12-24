@@ -42,4 +42,11 @@ impl PlacedSketch {
     pub fn geometry(&self) -> &Sketch2D {
         &self.geometry
     }
+    /// A copy with other geometry, for a preview that the document does not keep.
+    pub(crate) fn with_geometry(&self, geometry: Sketch2D) -> Self {
+        Self {
+            geometry,
+            ..self.clone()
+        }
+    }
 }
