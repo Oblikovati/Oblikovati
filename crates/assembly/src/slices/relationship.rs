@@ -4,7 +4,7 @@
 
 use crate::{
     document::AssemblyDocument,
-    positioning::HEALTHY,
+    positioning::{HEALTHY, collides_after},
     slices::{AssemblyCommandSlice, AssemblySources, wire, wire::wire_err, wire_settle::Before},
 };
 use oblikovati_api::wire::*;
@@ -158,6 +158,24 @@ impl AssemblyCommandSlice {
         };
         before.settle(doc, &sources.components)?;
         Ok(key)
+    }
+
+    /// True when a component that moved from `before` to `after` has a common volume with another
+    /// component. Contact without a common volume is not a collision.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::{AssemblyCommandSlice, AssemblyDocument, AssemblySources};
+    /// let doc = AssemblyDocument::new(oblikovati_foundation::DocumentId::new(1).unwrap(), "A");
+    /// let sources = AssemblySources::default();
+    /// assert!(!AssemblyCommandSlice::collides_after(&doc, &doc, &sources).unwrap());
+    /// ```
+    pub fn collides_after(
+        before: &AssemblyDocument,
+        after: &AssemblyDocument,
+        sources: &AssemblySources,
+    ) -> Result<bool, DomainError> {
+        collides_after(before, after, &sources.components)
     }
 }
 

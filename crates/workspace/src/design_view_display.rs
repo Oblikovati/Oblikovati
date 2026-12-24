@@ -14,17 +14,24 @@ use oblikovati_part::PrismMeshOptions;
 use oblikovati_storage::DocumentFiles;
 
 impl<F: DocumentFiles> Workspace<F> {
-    /// The section planes that the active design view of the active assembly shows.
+    /// The section planes that the active design view of the active assembly shows. During an edit
+    /// in place the picture is the top assembly in the frame of the edited component, thus the
+    /// planes are those of the top assembly in the same frame.
     ///
     /// # Example
     /// ```
     /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
     /// assert!(ws.design_view_sections().is_empty());
     /// ```
-    pub fn design_view_sections(&self) -> &[SectionPlane] {
+    pub fn design_view_sections(&self) -> Vec<SectionPlane> {
+        if let Some(sections) = self.state.in_place_sections() {
+            return sections;
+        }
         let active = self.state.active_document();
         let assembly = active.and_then(|open| open.as_assembly());
-        assembly.map_or(&[], |session| session.document().shown_sections())
+        assembly.map_or_else(Vec::new, |session| {
+            session.document().shown_sections().to_vec()
+        })
     }
 }
 

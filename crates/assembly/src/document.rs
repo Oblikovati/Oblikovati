@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Encapsulated `AssemblyDocument` aggregate root implementing `oblikovati_foundation::Document`.
 
+mod lent_part;
 mod mutations;
 mod shown_view;
 
@@ -88,6 +89,8 @@ pub struct AssemblyDocument {
     express_view: Option<SavedAssemblyView>,
     preserved_package: Option<RawDocumentPackage>,
     pub(crate) wire_state: crate::document_ops::AssemblyWireState,
+    /// What the last solve could not satisfy; the next solve does not search it again (#4428).
+    pub(crate) contradictions: crate::positioning::Contradictions,
     generation: u64,
 }
 
@@ -128,6 +131,7 @@ impl AssemblyDocument {
             express_view: None,
             preserved_package: None,
             wire_state: crate::document_ops::AssemblyWireState::default(),
+            contradictions: Default::default(),
             generation: 1,
         }
     }
@@ -156,6 +160,7 @@ impl AssemblyDocument {
             express_view: f.express_view,
             preserved_package: f.preserved_package,
             wire_state: f.wire_state,
+            contradictions: Default::default(),
             generation: 1,
         }
     }

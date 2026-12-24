@@ -37,9 +37,7 @@ impl RibbonPanelLayout {
             .iter()
             .map(|panel| self.panel_width(tab, *panel, factor).unwrap_or(0.))
             .collect();
-        let required = panels
-            .iter()
-            .position(|panel| matches!(panel, RibbonPanel::Exit | RibbonPanel::Sketch3DExit));
+        let required = panels.iter().position(|panel| panel.stays_expanded());
         if required.is_none()
             && tab == RibbonTab::Manage
             && let Some(insert) = panels

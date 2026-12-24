@@ -217,6 +217,10 @@ pub enum GuiShellAction {
     Relationship(crate::GuiRelationshipAction),
     /// Drive and Modify of a relationship.
     Motion(crate::GuiMotionAction),
+    /// Relationship Conflict Analysis.
+    Analysis(crate::GuiAnalysisAction),
+    /// Pattern Component and Edit Component Pattern.
+    Pattern(crate::GuiPatternAction),
     Dimension(crate::GuiDimensionAction),
     Save,
     UpdatePart,

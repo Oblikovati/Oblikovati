@@ -6,7 +6,6 @@ use super::{
     definition::{saved_draft, value_text},
     id_of,
     modify::{Modify, Parameter, change, drivable},
-    window::Segments,
 };
 use crate::runtime::DesktopRuntime;
 use oblikovati_foundation::DocumentId;
@@ -21,15 +20,12 @@ use std::collections::{BTreeMap, VecDeque};
 const MOST_STEPS: f64 = 10_000.0;
 /// The time of one step; a drive without a pause is then still visible.
 const STEP_SECONDS: f64 = 0.05;
-const COLOR: [f32; 4] = [0.95, 0.65, 0.15, 1.0];
 
 /// The open window that moves components, and the inputs of the earlier drives.
 #[derive(Default)]
 pub(in crate::runtime) struct Motion {
     pub(super) drive: Option<Drive>,
     pub(super) modify: Option<Modify>,
-    /// The outlines of the components at the shown position.
-    lines: Segments,
     inputs: BTreeMap<GuiRelationshipId, GuiDriveInputs>,
 }
 
@@ -55,6 +51,8 @@ pub(super) struct Drive {
     queue: VecDeque<f64>,
     waited: f64,
     pause: f64,
+    /// A moved component is in another one at the shown position.
+    collides: bool,
     change: Option<RelationshipChange>,
     refusal: String,
 }
@@ -165,6 +163,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             queue: VecDeque::new(),
             waited: 0.0,
             pause: 0.0,
+            collides: false,
             change: None,
             refusal: String::new(),
         };
@@ -281,16 +280,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         drive.is_some_and(|drive| !drive.queue.is_empty())
     }
 
-    /// Solve one position on a copy. A position that the solver cannot reach ends the drive.
+    /// Solve one position on a copy. A position that the solver cannot reach ends the drive, and
+    /// a new collision ends it at this position. The next play can then move the component out.
     fn show_position(&mut self, position: f64) {
         let Some(mut drive) = self.frame.motion.drive.take() else {
             return;
         };
         let wanted = change(drive.key, &[(drive.parameter(), position)]);
-        match self.try_motion(drive.assembly, wanted) {
-            Ok(change) => {
+        match self.try_motion(drive.assembly, wanted, drive.inputs.finds_collisions) {
+            Ok((change, collides)) => {
                 drive.position = position;
                 drive.change = Some(change);
+                if collides && !drive.collides {
+                    let at = value_text(position, drive.parameter().unit);
+                    drive.queue.clear();
+                    drive.refusal = format!("Collision detected at {at}");
+                }
+                drive.collides = collides;
             }
             Err(reason) => {
                 drive.queue.clear();
@@ -300,23 +306,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.motion.drive = Some(drive);
     }
 
-    /// Solve the change on a copy, and keep the outlines of the components that move.
+    /// Solve the change on a copy, and draw the components at their new places. The flag tells a
+    /// collision, if the user wants to know.
     pub(super) fn try_motion(
         &mut self,
         assembly: DocumentId,
         change: RelationshipChange,
-    ) -> Result<RelationshipChange, String> {
-        let solved = self.workspace.preview_relationship(assembly, &change);
-        let solved = solved.map_err(|cause| cause.to_string())?;
+        finds_collisions: bool,
+    ) -> Result<(RelationshipChange, bool), String> {
+        let solved = self
+            .workspace
+            .relationship_motion(assembly, &change, finds_collisions);
+        let (solved, picture) = solved.map_err(|cause| cause.to_string())?;
         if !solved.conflicts.is_empty() {
             return Err("The other relationships do not permit this position".into());
         }
-        let mut lines = Segments::new();
-        for (component, placement) in solved.moved {
-            lines.extend(self.moved_outline(component, &placement)?);
-        }
-        self.frame.motion.lines = lines;
-        Ok(change)
+        self.show_scene_of(&picture);
+        Ok((change, solved.collides))
     }
 
     fn accept_drive(&mut self) -> Result<(), String> {
@@ -344,6 +350,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let _ = motion.inputs.insert(id_of(drive.key), drive.inputs.clone());
         }
         self.frame.motion = motion.closed();
+        if was_open && let Err(reason) = self.show_accepted_scene() {
+            self.status_message = reason;
+        }
         was_open
     }
 
@@ -368,9 +377,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.motion_window = match (drive, modify) {
             (Some(drive), _) => Some(GuiMotionWindow::Drive(drive.shown())),
             (None, Some(modify)) => Some(GuiMotionWindow::Modify(modify.shown())),
-            (None, None) => return,
+            (None, None) => None,
         };
-        self.draw_lines(commands, COLOR, &motion.lines);
     }
 }
 

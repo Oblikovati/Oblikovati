@@ -2,13 +2,14 @@
 //! Creation and rectangular/circular configuration steps for `assembly-component-pattern` (#4302).
 
 use super::{
-    EDIT_TITLE, PATTERN_NAME, click_tree_arrow, create_rect_pattern, ensure_pattern_expanded,
-    expand_origin_if_needed, open_pattern_dialog, replace_input_text,
+    EDIT_TITLE, PATTERN_NAME, assert_input, click_tree_arrow, create_rect_pattern,
+    ensure_pattern_expanded, expand_origin_if_needed, open_pattern_dialog, replace_input_text,
 };
 use crate::{
     steps::assembly::helpers::{
         assert_widget_absent, click_widget_live, double_click_widget_live,
-        ensure_assembly_document, list_occurrences, wait_for_widget,
+        ensure_assembly_document, list_occurrences, wait_for_widget, wait_for_widget_checked,
+        wait_for_widget_enabled,
     },
     world::BddWorld,
 };
@@ -82,8 +83,8 @@ fn column_and_row_controls_displayed(world: &mut BddWorld) {
 #[then("the displayed Column count is 2 and spacing is 2 mm")]
 #[then("Column count is 2 and spacing is 2 mm")]
 fn column_count_2_spacing_2mm(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Column Count");
-    let _ = wait_for_widget(world, "Column Spacing");
+    assert_input(world, "Column Count", 2.0);
+    assert_input(world, "Column Spacing", 2.0);
 }
 
 #[when("the user activates the Column direction selector")]
@@ -98,9 +99,10 @@ fn select_x_origin_axis(world: &mut BddWorld) {
 
 #[then("the axis is highlighted and the Column count and spacing controls are enabled")]
 fn x_axis_highlighted_and_column_enabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "X Axis");
-    let _ = wait_for_widget(world, "Column Count");
-    let _ = wait_for_widget(world, "Column Spacing");
+    let _ = wait_for_widget(world, "Selected: X Axis");
+    for label in ["Column Count", "Column Spacing"] {
+        let _ = wait_for_widget_enabled(world, label, true);
+    }
 }
 
 #[when("the user chooses OK")]
@@ -111,7 +113,7 @@ fn user_chooses_ok(world: &mut BddWorld) {
 
 #[then("OK is enabled without a Row direction")]
 fn ok_enabled_without_row(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "OK");
+    let _ = wait_for_widget_enabled(world, "OK", true);
 }
 
 #[then("the dialog closes and the command status returns to Ready")]
@@ -188,7 +190,7 @@ fn edit_pattern_opens_axis_highlighted(world: &mut BddWorld) {
 
 #[then("the unused Row count is 1")]
 fn unused_row_count_is_1(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Row Count");
+    assert_input(world, "Row Count", 1.0);
 }
 
 #[when("the user changes the Column count to 3 and chooses OK")]
@@ -224,14 +226,14 @@ fn placement_and_orientation_displayed(world: &mut BddWorld) {
 
 #[then("the displayed count is 4 and the angle is 90 degrees")]
 fn displayed_count_4_angle_90(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Count");
-    let _ = wait_for_widget(world, "Angle");
+    assert_input(world, "Count", 4.0);
+    assert_input(world, "Angle", 90.0);
 }
 
 #[then("Incremental positioning is selected and OK is disabled")]
 fn incremental_selected_ok_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Incremental");
-    let _ = wait_for_widget(world, "OK");
+    let _ = wait_for_widget_checked(world, "Incremental", true);
+    let _ = wait_for_widget_enabled(world, "OK", false);
 }
 
 #[when("the user activates the placement axis selector")]
@@ -252,9 +254,9 @@ fn z_axis_highlighted_and_arrow(world: &mut BddWorld) {
 
 #[then("the count, angle, and OK controls are enabled")]
 fn count_angle_ok_enabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Count");
-    let _ = wait_for_widget(world, "Angle");
-    let _ = wait_for_widget(world, "OK");
+    for label in ["Count", "Angle", "OK"] {
+        let _ = wait_for_widget_enabled(world, label, true);
+    }
 }
 
 #[given(
@@ -289,7 +291,7 @@ fn select_fitted_positioning(world: &mut BddWorld) {
 
 #[then("Fitted is selected and the displayed count and angle remain unchanged")]
 fn fitted_selected_values_unchanged(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Fitted");
+    let _ = wait_for_widget_checked(world, "Fitted", true);
     displayed_count_4_angle_90(world);
 }
 

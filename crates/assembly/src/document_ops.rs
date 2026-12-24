@@ -23,6 +23,12 @@ use std::collections::BTreeMap;
 pub(crate) struct StoredWirePattern {
     pub(crate) info: PatternInfo,
     pub(crate) element_occurrences: Vec<u64>,
+    /// The source of the places; a pattern of the API has none (#4433).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) layout: Option<crate::slices::PatternLayout>,
+    /// The components of elements that the pattern no longer moves.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub(crate) independent: std::collections::BTreeSet<u64>,
 }
 
 /// Stored derive or shrinkwrap link tracked for assembly derive wire endpoints (#4302).
@@ -63,6 +69,9 @@ pub(crate) enum StoredAssemblyFeatureOp {
         sketch: DocumentSketchId,
         profile_index: i64,
         distance: f64,
+        /// Against the normal of the sketch, as a cut from the face of a component needs it.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        reversed: bool,
     },
     Revolve {
         operation: String,
@@ -128,6 +137,9 @@ pub(crate) struct AssemblyWireState {
     pub(crate) features: Vec<AssemblyFeatureInfo>,
     pub(crate) feature_ops: BTreeMap<u64, StoredAssemblyFeatureOp>,
     pub(crate) end_of_features: Option<usize>,
+    /// The work planes, axes, and points that belong to the assembly itself (#4428).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) work_features: Option<oblikovati_part::PartFeatureProgramRecipe>,
     pub(crate) reps: crate::slices::wire_reps::AssemblyRepsState,
     pub(crate) next_derive_id: u64,
     pub(crate) derives: Vec<StoredWireDerive>,
@@ -156,6 +168,7 @@ impl Default for AssemblyWireState {
             features: Vec::new(),
             feature_ops: BTreeMap::new(),
             end_of_features: None,
+            work_features: None,
             reps: crate::slices::wire_reps::AssemblyRepsState::default(),
             next_derive_id: 1,
             derives: Vec::new(),

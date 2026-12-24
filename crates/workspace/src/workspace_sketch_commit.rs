@@ -35,9 +35,7 @@ pub(crate) fn try_commit(
     command_id: &str,
     values: &PanelValues,
 ) -> Option<Result<String, WorkspaceError>> {
-    let part = state.require_part(document).ok();
-    let usual = part.map(|part| part.document().sketch_settings().over_constrained_behavior);
-    let usual = usual.unwrap_or(OVER_CONSTRAINED_PROMPT);
+    let usual = state.sketch_settings_of(document).over_constrained_behavior;
     let committed = commit_with(state, document, (command_id, values), usual)?;
     let choice = committed.as_ref().is_err_and(|cause| {
         usual == OVER_CONSTRAINED_PROMPT
@@ -79,6 +77,25 @@ pub(crate) fn constraint_of(command_id: &str) -> Option<SketchConstraintSlice> {
     constraints.find(|slice| has_id(slice, command_id))
 }
 
+/// Commit `command_id` in an assembly, on the part that borrows its sketches (#4428).
+pub(crate) fn try_commit_in_assembly(
+    state: &mut WorkspaceState,
+    document: DocumentId,
+    command_id: &str,
+    values: &PanelValues,
+) -> Option<Result<String, WorkspaceError>> {
+    let mut constraints = SketchConstraintKind::ALL.iter();
+    let is_sketch_command = tool_of(command_id).is_some()
+        || constraints.any(|kind| has_id(&SketchConstraintSlice::new(*kind), command_id));
+    if !is_sketch_command {
+        return None;
+    }
+    let done = state.on_sketch_owner(document, |state| {
+        try_commit(state, document, command_id, values)
+    });
+    done.unwrap_or_else(|cause| Some(Err(cause)))
+}
+
 /// The 2D sketch tool with this command.
 pub(crate) fn tool_of(command_id: &str) -> Option<SketchToolSlice> {
     let mut tools = SketchToolKind::ALL
@@ -115,7 +132,7 @@ pub(crate) fn tool_session(
 ) -> Result<SketchWireSession, WorkspaceError> {
     let sessions = &state.session_scalars.sketch_wire_sessions;
     let mut session = sessions.get(&document).cloned().unwrap_or_default();
-    session.set_settings(state.require_part(document)?.document().sketch_settings());
+    session.set_settings(state.sketch_settings_of(document));
     Ok(session)
 }
 

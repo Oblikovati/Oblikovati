@@ -134,7 +134,7 @@ impl BrowserTree<'_> {
         self.sketches(view, actions);
         self.features(view, actions);
         self.scans(actions);
-        self.components().draw(&self.browser.occurrences, actions);
+        self.components().components_and_patterns(actions);
         if self.browser.has_origin {
             browser_art::rollback_marker(self.ui, end_marker);
         }
@@ -336,6 +336,8 @@ impl BrowserTree<'_> {
             for feature in &self.browser.features {
                 self.feature(feature, self.expansion, view, actions, true);
             }
+            let machined = &self.browser.assembly_features;
+            self.components().assembly_features(machined, actions);
         }
     }
     /// The Solid Bodies folder: each solid, and under it the feature that made it.

@@ -44,6 +44,7 @@ pub(crate) enum RibbonPanel {
     AssembleRelationships,
     AssembleManage,
     AssemblyPattern,
+    AssembleFeatures,
     AssembleWorkFeatures,
     AssembleAppearance,
     AssembleSimplification,
@@ -105,6 +106,11 @@ pub(crate) enum RibbonPanel {
     AdvancedSurfacing(crate::ribbon_advanced_surfacing::SurfacingRibbonPanel),
 }
 impl RibbonPanel {
+    /// The way out of a sketch or of an edit in place must not hide in a narrow window.
+    pub(crate) const fn stays_expanded(self) -> bool {
+        matches!(self, Self::Exit | Self::Sketch3DExit | Self::InPlaceReturn)
+    }
+
     pub(crate) fn label(self) -> &'static str {
         match self {
             Self::Launch => "Launch",
@@ -144,6 +150,7 @@ impl RibbonPanel {
             Self::AssembleRelationships => "Relationships",
             Self::AssembleManage => "Manage",
             Self::AssemblyPattern => "Pattern",
+            Self::AssembleFeatures => "Features",
             Self::AssembleWorkFeatures => "Work Features",
             Self::AssembleSimplification => "Simplification",
             Self::InPlaceReturn => "Return",
@@ -348,6 +355,7 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
                 AssembleRelationships,
                 AssemblyPattern,
                 AssembleManage,
+                AssembleFeatures,
                 AssembleWorkFeatures,
                 AssembleAppearance,
                 AssembleSimplification,

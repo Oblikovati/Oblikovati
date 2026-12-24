@@ -19,8 +19,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn design_view_planes(&self) -> Vec<SectionClipPlane> {
-        let sections = self.workspace.design_view_sections().iter();
-        sections.filter_map(clip_plane).collect()
+        let sections = self.workspace.design_view_sections();
+        sections.iter().filter_map(clip_plane).collect()
     }
 
     /// The active planes with `flipped` applied; `dot(p - origin, normal) > 0` is removed.

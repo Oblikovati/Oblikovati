@@ -3,6 +3,7 @@
 //! Create Constraint notice, Create In-Place Component, and the menu of the viewport (#4308).
 pub mod component_creation;
 pub mod component_properties;
+pub mod conflict_analysis;
 pub mod constraint_dialog;
 pub(super) mod constraint_visibility;
 pub mod drawing_prompt;
@@ -10,9 +11,11 @@ pub mod format_text;
 pub(crate) mod inference_scope;
 mod marking_flick;
 pub mod motion_windows;
+pub mod pattern_window;
 pub mod place_component;
 pub(crate) mod precise_input;
 pub mod relationship_window;
+mod rows;
 pub mod section_view;
 pub mod sketch_move;
 mod suppression_notice;
@@ -47,6 +50,9 @@ pub(crate) struct OperationDialogs {
     suppression: suppression_notice::SuppressionNoticeUi,
     place_component: place_component::PlaceComponentUi,
     relationship: relationship_window::RelationshipWindowUi,
+    drive: motion_windows::DriveWindowUi,
+    pattern: pattern_window::PatternWindowUi,
+    analysis: conflict_analysis::ConflictAnalysisUi,
 }
 
 impl OperationDialogs {
@@ -56,6 +62,9 @@ impl OperationDialogs {
         self.component_creation.register_dockable(registry)?;
         self.component_properties.register_dockable(registry)?;
         self.relationship.register_dockable(registry)?;
+        self.drive.register_dockable(registry)?;
+        self.pattern.register_dockable(registry)?;
+        self.analysis.register_dockable(registry)?;
         self.precise_input.register_dockable(registry)
     }
 
@@ -65,6 +74,9 @@ impl OperationDialogs {
         self.component_creation.sync_before_docking(state);
         self.component_properties.sync_before_docking(state);
         self.relationship.sync_before_docking(state);
+        self.drive.sync_before_docking(state);
+        self.pattern.sync_before_docking(state);
+        self.analysis.sync_before_docking(state);
         self.precise_input.sync_before_docking(state);
     }
 
@@ -97,6 +109,8 @@ impl OperationDialogs {
         self.component_properties.draw(ui, state, actions);
         self.relationship.draw(ui, state, actions);
         motion_windows::draw(ui, state, actions);
+        pattern_window::PatternWindowUi::draw(ui, state, actions);
+        conflict_analysis::ConflictAnalysisUi::draw(ui, state, actions);
         self.suppression.draw(ui, state, actions);
         self.place_component.draw(ui, state, actions);
     }

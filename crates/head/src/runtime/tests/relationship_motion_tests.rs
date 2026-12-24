@@ -136,3 +136,49 @@ fn a_cylindrical_joint_turns_to_a_position_between_its_limits() {
     let _ = call_wire(&mut rt, METHOD_ASSEMBLY_JOINTS_SET_STATE, args);
     assert_eq!(joints(&mut rt)[0]["angularPosition"], json!(-0.35));
 }
+
+type Triangles = Vec<[[f32; 3]; 3]>;
+
+fn shown_triangles(rt: &Runtime) -> Triangles {
+    let scene = rt.current_scene().triangles.iter();
+    scene.map(|triangle| triangle.positions).collect()
+}
+
+/// The drive showed only outlines before, and the shaded components stayed at the old place.
+#[test]
+fn a_drive_moves_the_shaded_component_and_cancel_puts_it_back() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_two_boxes();
+    place_joint(&mut rt, GuiJointKind::Slider);
+    rt.sync_display_from_workspace().unwrap();
+    let before = shown_triangles(&rt);
+    let id = GuiRelationshipId::Joint(1);
+    open(&mut rt, id, GuiRelationshipChoice::Drive);
+    play(&mut rt, GuiDrivePlay::ToEnd);
+    let driven = shown_triangles(&rt);
+    let changed = before.iter().zip(&driven).filter(|(old, new)| old != new);
+    assert_eq!(changed.count() * 2, before.len(), "one of two equal boxes");
+    ask(&mut rt, GuiMotionAction::Close);
+    assert_eq!(shown_triangles(&rt), before);
+}
+
+#[test]
+fn a_drive_stops_at_a_collision_only_when_the_user_asks_for_it() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_two_boxes();
+    place_joint(&mut rt, GuiJointKind::Slider);
+    let id = GuiRelationshipId::Joint(1);
+    open(&mut rt, id, GuiRelationshipChoice::Drive);
+    let mut inputs = drive(&mut rt).inputs;
+    inputs.finds_collisions = true;
+    ask(&mut rt, GuiMotionAction::Drive(Box::new(inputs)));
+    play(&mut rt, GuiDrivePlay::Forward);
+    let stopped = drive(&mut rt);
+    assert_eq!(stopped.position, "1.000 mm");
+    assert_eq!(stopped.refusal, "Collision detected at 1.000 mm");
+    let mut inputs = stopped.inputs;
+    inputs.finds_collisions = false;
+    ask(&mut rt, GuiMotionAction::Drive(Box::new(inputs)));
+    play(&mut rt, GuiDrivePlay::Forward);
+    assert_eq!(drive(&mut rt).position, "10.000 mm");
+}

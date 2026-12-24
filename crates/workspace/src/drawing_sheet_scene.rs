@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What the active sheet of an open drawing shows, for hosts that display it (#4399, #4421).
 
+use crate::propagation::WorkspaceDependencies;
 use crate::{
-    DocumentFiles, OpenDocument, Workspace, WorkspaceDependencies, WorkspaceError,
-    host::evaluated_source_part, workspace_state::WorkspaceState,
+    DocumentFiles, OpenDocument, Workspace, WorkspaceError, host::evaluated_source_part,
+    workspace_state::WorkspaceState,
 };
 use oblikovati_api::{
     types::BOM_PARTS_ONLY,

@@ -55,6 +55,37 @@ impl<F: DocumentFiles> Workspace<F> {
         .collect()
     }
 
+    /// What stops the correct picture of each component of the assembly in front: a file that is
+    /// not loaded, or an appearance that no library has. The text is empty for a healthy one.
+    ///
+    /// # Example
+    /// ```
+    /// let files = oblikovati_workspace::MemoryDocumentFiles::default();
+    /// assert!(oblikovati_workspace::Workspace::new(files).component_problems().is_empty());
+    /// ```
+    pub fn component_problems(&self) -> Vec<String> {
+        let front = self.state.active_document();
+        let Some((id, assembly)) = front.and_then(|it| Some((it.id(), it.as_assembly()?))) else {
+            return Vec::new();
+        };
+        let (placed, evaluated) = (
+            assembly.document(),
+            self.state.dependencies().assembly_snapshot(id),
+        );
+        let missing = evaluated.map_or(&[][..], |it| it.unresolved_components());
+        let problem = |component: u64| {
+            let mut inside = missing.iter().filter(|(path, _)| path[0] == component);
+            if let Some((_, text)) = inside.next() {
+                return format!("Unresolved: {text}");
+            }
+            let wanted = placed.shown_appearance(component);
+            let refused = wanted.and_then(|id| self.state.appearance_for(placed, id).err());
+            refused.map_or_else(String::new, |cause| format!("Default color: {cause}"))
+        };
+        let rows = placed.occurrences().iter();
+        rows.map(|row| problem(row.session_id)).collect()
+    }
+
     /// The open document of a component of the assembly in front; `None` for a virtual component.
     ///
     /// # Example

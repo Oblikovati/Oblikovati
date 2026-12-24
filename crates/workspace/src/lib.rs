@@ -32,6 +32,7 @@ mod saved_options;
 mod selection;
 mod session;
 mod shell_state;
+mod sketch_owner;
 mod types;
 mod update_slice;
 mod wire_extensions;
@@ -39,11 +40,14 @@ mod workspace;
 mod workspace_accessors;
 mod workspace_addin_panels;
 mod workspace_assembly_commit;
+mod workspace_assembly_features;
 mod workspace_assembly_resolve;
 mod workspace_background;
 mod workspace_camera;
 mod workspace_catalog;
 mod workspace_component_facts;
+mod workspace_component_items;
+mod workspace_component_patterns;
 mod workspace_component_pick;
 mod workspace_component_place;
 mod workspace_components;
@@ -119,13 +123,12 @@ pub use drawing_views::DrawingViewLocation;
 pub use events::{DomainEvent, DomainEventBus};
 pub use host::{WorkspaceHost, decode_wire_arguments, encode_wire_reply};
 pub use oblikovati_assembly::{
-    RelationshipChange, RelationshipKey, RelationshipRecord, RelationshipRequest,
+    PatternLayout, RelationshipChange, RelationshipKey, RelationshipRecord, RelationshipRequest,
 };
 pub use oblikovati_parameters::ParameterSheet;
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};
 pub use preferences::ApplicationOptions;
 pub use project::DesignProject;
-pub use propagation::WorkspaceDependencies;
 pub use session::OpenDocument;
 pub use update_slice::CheckForUpdatesSlice;
 pub use workspace::{CameraState, Workspace, WorkspaceError};

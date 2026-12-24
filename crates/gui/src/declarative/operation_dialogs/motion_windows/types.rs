@@ -15,6 +15,8 @@ pub struct GuiDriveInputs {
     /// Each repetition also goes back to the start.
     pub returns: bool,
     pub repetitions: String,
+    /// Stop when a moved component gets into another one.
+    pub finds_collisions: bool,
     pub expanded: bool,
 }
 

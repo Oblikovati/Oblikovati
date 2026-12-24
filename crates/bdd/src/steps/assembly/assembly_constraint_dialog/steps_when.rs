@@ -295,12 +295,12 @@ fn when_pick_second_opening_edge(world: &mut BddWorld) {
 
 #[when("the user selects the work plane in the browser")]
 fn when_pick_wp1(world: &mut BddWorld) {
-    pick_browser_reference(world, "Work Plane1");
+    pick_browser_reference(world, "Work Plane 1");
 }
 
 #[when("the user selects the 55 mm work plane in the browser")]
 fn when_pick_wp2(world: &mut BddWorld) {
-    pick_browser_reference(world, "Work Plane2");
+    pick_browser_reference(world, "Work Plane 2");
 }
 
 #[when("activates the third geometry selector and selects the 55 mm work plane in the browser")]

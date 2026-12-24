@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The Drive window: the range, the transport buttons, the increment, and the repetitions.
+//! The Drive window: the range, the transport buttons, the increment, and the repetitions. It
+//! stays open while the user looks at the motion, thus it can be docked.
 
-use super::{GuiDriveInputs, GuiDrivePlay, GuiDriveWindow, GuiMotionAction, button, floating};
-use super::{footer, input};
+use super::{
+    GuiDriveInputs, GuiDrivePlay, GuiDriveWindow, GuiMotionAction, GuiMotionWindow, POSITION,
+    button, footer, input,
+};
+use crate::GuiCommandState;
 use crate::accessible_controls::AccessibleControls;
+use crate::dockable_lifecycle::{DockRegistry, DockableState};
+use crate::dockable_window::DockableWindow;
 use imgui::Ui;
 
 type Buttons = [(&'static str, GuiDrivePlay); 6];
@@ -25,32 +31,76 @@ const CONSTRAINT_BUTTONS: Buttons = [
     (">|", GuiDrivePlay::ToEnd),
 ];
 
-pub(super) fn draw(ui: &Ui, window: &GuiDriveWindow, asked: &mut Vec<GuiMotionAction>) {
-    let title = if window.is_joint {
-        "Drive Joint"
-    } else {
-        "Drive"
-    };
-    let mut inputs = window.inputs.clone();
-    floating(ui, title, 460., asked, |asked| {
-        ui.plain_text(&window.name);
-        parameters(ui, window, &mut inputs);
-        let _ = input(ui, "Start", &mut inputs.start);
-        let _ = input(ui, "End", &mut inputs.end);
-        let _ = input(ui, "Pause Delay", &mut inputs.pause);
-        ui.plain_text(format!("Position: {}", window.position));
-        transport(ui, window, asked);
-        if inputs.expanded {
-            more(ui, &mut inputs);
+const DRIVE: &str = "Drive";
+const COMPACT: [f32; 2] = [460., 320.];
+const EXPANDED: [f32; 2] = [460., 560.];
+
+/// Presentation-owned lifecycle of the window; the host owns the inputs.
+#[derive(Default)]
+pub(crate) struct DriveWindowUi {
+    dock: DockableState,
+}
+
+impl DockableWindow for DriveWindowUi {}
+
+impl DriveWindowUi {
+    pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
+        registry.register::<Self>(DRIVE, &self.dock)
+    }
+
+    pub(crate) fn sync_before_docking(&self, state: &GuiCommandState) {
+        let is_open = matches!(state.motion_window, Some(GuiMotionWindow::Drive(_)));
+        self.dock.set_open(is_open);
+    }
+
+    pub(super) fn draw(ui: &Ui, window: &GuiDriveWindow, asked: &mut Vec<GuiMotionAction>) {
+        let title = if window.is_joint {
+            "Drive Joint"
+        } else {
+            DRIVE
+        };
+        let mut inputs = window.inputs.clone();
+        let size = if inputs.expanded { EXPANDED } else { COMPACT };
+        Self::fit_dockable(ui, DRIVE, POSITION, size);
+        let mut open = true;
+        let caption = format!("{title}###{DRIVE}");
+        Self::dockable_window(ui, &caption, &mut open).build(|| {
+            crate::accessibility::record_dialog(ui, title);
+            content(ui, window, &mut inputs, asked);
+        });
+        if inputs != window.inputs {
+            asked.insert(0, GuiMotionAction::Drive(Box::new(inputs)));
         }
-        footer(ui, "OK", (window.can_accept, &window.refusal), asked);
-        ui.same_line();
-        if button(ui, expander(window.is_joint, inputs.expanded), true) {
-            inputs.expanded = !inputs.expanded;
+        if !open {
+            asked.push(GuiMotionAction::Close);
         }
+    }
+}
+
+fn content(
+    ui: &Ui,
+    window: &GuiDriveWindow,
+    inputs: &mut GuiDriveInputs,
+    asked: &mut Vec<GuiMotionAction>,
+) {
+    ui.plain_text(&window.name);
+    parameters(ui, window, inputs);
+    let _ = input(ui, "Start", &mut inputs.start);
+    let _ = input(ui, "End", &mut inputs.end);
+    let _ = input(ui, "Pause Delay", &mut inputs.pause);
+    // This version does not record a drive, thus the user cannot change this preference.
+    ui.disabled(true, || {
+        ui.check_row("Minimize dialog during recording", &mut true);
     });
-    if inputs != window.inputs {
-        asked.insert(0, GuiMotionAction::Drive(Box::new(inputs)));
+    ui.plain_text(format!("Position: {}", window.position));
+    transport(ui, window, asked);
+    if inputs.expanded {
+        more(ui, inputs);
+    }
+    footer(ui, "OK", (window.can_accept, &window.refusal), asked);
+    ui.same_line();
+    if button(ui, expander(window.is_joint, inputs.expanded), true) {
+        inputs.expanded = !inputs.expanded;
     }
 }
 
@@ -96,11 +146,11 @@ fn transport(ui: &Ui, window: &GuiDriveWindow, asked: &mut Vec<GuiMotionAction>)
 
 fn more(ui: &Ui, inputs: &mut GuiDriveInputs) {
     ui.separator();
-    // The solver changes no size of a part and compares no volumes during a drive.
-    for label in ["Drive Adaptivity", "Collision Detection"] {
-        let _disabled = ui.begin_disabled(true);
-        ui.check_row(label, &mut false);
-    }
+    // The solver changes no size of a part during a drive.
+    ui.disabled(true, || {
+        ui.check_row("Drive Adaptivity", &mut false);
+    });
+    ui.check_row("Collision Detection", &mut inputs.finds_collisions);
     ui.plain_text("Increment");
     if choice(ui, "Amount of value", !inputs.counts_steps) && inputs.counts_steps {
         (inputs.counts_steps, inputs.increment) = (false, "1.000".into());

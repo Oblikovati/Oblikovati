@@ -2,6 +2,7 @@
 //! The constraints of an assembly in the window: their rows in the browser, Place Constraint, Edit
 //! Constraint, and the warning of the solver (#4433).
 
+mod analysis;
 mod definition;
 mod drive;
 mod modify;
@@ -10,6 +11,8 @@ mod rows;
 mod sides;
 mod window;
 
+pub(super) use analysis::ConflictAnalysis;
+pub(super) use definition::value_text;
 pub(super) use drive::Motion;
 pub(super) use rows::browser_row;
 pub(super) use window::RelationshipWindow;

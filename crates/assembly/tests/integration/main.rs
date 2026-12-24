@@ -11,6 +11,7 @@ mod machining;
 mod machining_dress_up;
 mod machining_sketches;
 mod parts;
+mod pattern_layouts;
 mod positioning;
 mod relationship_changes;
 mod replace_slice_tests;

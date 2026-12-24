@@ -61,12 +61,11 @@ impl<F: DocumentFiles> Workspace<F> {
     /// The start of the line chain that the user draws, thus a click can close the chain.
     fn chain_start_near(&self, point: [f64; 2], radius: f64) -> Option<ToolPick> {
         let tool = self.state.repl.active_tool()?;
-        let part = self.state.active_document_id()?;
-        let part = self.state.require_part(part).ok()?.document();
+        let document = self.state.active_document_id()?;
         let start = tool_of(tool.command_id())?.closing_point(
             &tool.commit_values(),
             self.edited_geometry()?,
-            part.parameters(),
+            self.state.sketch_parameters(document)?,
         )?;
         let distance = (start[0] - point[0]).hypot(start[1] - point[1]);
         (distance <= radius).then_some(ToolPick::Point2D(start))
@@ -85,11 +84,10 @@ impl<F: DocumentFiles> Workspace<F> {
     /// The nearest snap position of the document grid when the user has grid snap on.
     fn on_sketch_grid(&self, point: [f64; 2]) -> [f64; 2] {
         let document = self.state.active_document_id();
-        let part = document.and_then(|id| self.state.require_part(id).ok());
-        let Some(part) = part.filter(|_| self.sketch_options().snap_to_grid) else {
+        let Some(document) = document.filter(|_| self.sketch_options().snap_to_grid) else {
             return point;
         };
-        let settings = part.document().sketch_settings();
+        let settings = self.state.sketch_settings_of(document);
         [
             nearest_step(point[0], settings.x_snap_spacing),
             nearest_step(point[1], settings.y_snap_spacing),

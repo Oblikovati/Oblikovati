@@ -52,5 +52,6 @@ pub use express::{
 pub use occurrence_frame::inverse_placement;
 pub use slices::{
     ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblyCommandKind, AssemblyCommandSlice,
-    AssemblySources, RelationshipChange, RelationshipKey, RelationshipRecord, RelationshipRequest,
+    AssemblySources, PatternElement, PatternLayout, PatternRecord, RelationshipChange,
+    RelationshipKey, RelationshipRecord, RelationshipRequest,
 };

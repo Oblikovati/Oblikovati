@@ -68,6 +68,17 @@ pub(super) fn replace_input_text(world: &mut BddWorld, label: &str, value: &str)
         .unwrap_or_else(|e| panic!("type {value:?} into {label:?}: {e}"));
 }
 
+/// The number of a field; the program shows "2 mm" also as "2.000 mm".
+pub(super) fn assert_input(world: &mut BddWorld, label: &str, expected: f64) {
+    let shown = wait_for_widget(world, label).value;
+    let number = shown.split_whitespace().next().map(str::parse::<f64>);
+    assert_eq!(
+        number,
+        Some(Ok(expected)),
+        "{label}: expected {expected}, got {shown:?}"
+    );
+}
+
 fn select_seed_layout2(world: &mut BddWorld) {
     let _ = click_widget_live(world, "LayoutComponent:2");
     if world.find_widget("LayoutComponent:2").is_ok() {

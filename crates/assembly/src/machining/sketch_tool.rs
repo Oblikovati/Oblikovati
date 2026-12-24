@@ -56,9 +56,15 @@ impl SketchSource {
             StoredAssemblyFeatureOp::Extrude {
                 profile_index,
                 distance,
+                reversed,
                 ..
             } => {
-                let args = json!({"profileIndex": profile_index, "distance": cm(*distance)});
+                let direction = if *reversed { "negative" } else { "positive" };
+                let args = json!({
+                    "profileIndex": profile_index,
+                    "distance": cm(*distance),
+                    "direction": direction,
+                });
                 let (part, sketch) = self.part(self.geometry.clone())?;
                 let args = on_sketch(args, &part, sketch)?;
                 evaluated(part, "extrude", args)

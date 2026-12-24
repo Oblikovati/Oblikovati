@@ -60,7 +60,7 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
         "declarative/operation_dialogs/relationship_window/joint.rs",
         "QUESTION",
     ),
-    // Edit Dimension is a small prompt. Drive uses the same call and must become dockable (#4433).
+    // Edit Dimension and Modify Joint are one small prompt for the values of one relationship.
     (
         "declarative/operation_dialogs/motion_windows/mod.rs",
         "title",
