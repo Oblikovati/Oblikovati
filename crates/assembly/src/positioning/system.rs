@@ -17,7 +17,7 @@ use super::{
 use crate::tolerances::{POSITION_ANGLE_TOL, POSITION_LENGTH_TOL, ZERO_NORM_TOL};
 use oblikovati_solve::{
     ad::{DualNumber, DualVector},
-    nonlinear::{SolveOptions, SolveTermination, solve_constraints},
+    nonlinear::{SolveOptions, solve_constraints},
     residual::{
         ResidualBlock, ResidualError, ResidualEvaluation, ResidualSource, ResidualTolerance,
         evaluate_residuals,
@@ -29,7 +29,9 @@ const VARIABLES: usize = 6;
 /// A new round starts from the reached placement, thus one round needs few iterations.
 const ROUNDS: usize = 6;
 const ROUND_ITERATIONS: usize = 40;
-/// A round that stalled must bring the residual below this part of the last one.
+/// A round must bring the residual below this part of the last one. Relations that contradict each
+/// other stop at one distance from a solution, or push the components away without an end, where
+/// a small turn closes a gap. More rounds then only cost time (#4428).
 const LEAST_PROGRESS: f64 = 0.5;
 
 /// Where the six variables of one component act.
@@ -115,7 +117,6 @@ impl<'a> System<'a> {
             motions: motions
                 .map(|(body, handle)| (*body, handle.motion(&solved.values)))
                 .collect(),
-            has_stalled: solved.termination == SolveTermination::Stalled,
             residual: solved.relative_residual,
         })
     }
@@ -162,18 +163,15 @@ impl<'a> System<'a> {
     }
 }
 
-/// The motion of one round, and how it ended.
+/// The motion of one round, and how far the relations are from a solution.
 struct Round {
     motions: BTreeMap<u64, RigidMotion>,
-    has_stalled: bool,
     residual: f64,
 }
 
 impl Round {
-    /// Relations that contradict each other stop the solver at the same distance from a solution
-    /// in each round. More rounds then only cost time.
     fn is_stuck(&self, last: f64) -> bool {
-        self.has_stalled && self.residual > LEAST_PROGRESS * last
+        self.residual > LEAST_PROGRESS * last
     }
 }
 

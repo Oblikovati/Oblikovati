@@ -2,6 +2,7 @@
 //! Move the components until the relationships hold, and record which of them cannot hold.
 
 use super::{
+    contradiction::Contradictions,
     joint::{JointVariable, joint_variables},
     model::{Cluster, Model, Pin},
     problem::Problem,
@@ -26,6 +27,14 @@ pub(crate) const INCONSISTENT: &str = "inconsistent";
 pub(crate) const SICK: &str = "sick";
 
 type Healths = BTreeMap<RelationId, &'static str>;
+
+/// What one solve tells about the relations.
+struct Findings {
+    healths: Healths,
+    /// The contradictions of the last solve, and those that are still there.
+    before: Contradictions,
+    now: Contradictions,
+}
 
 /// A position that the user gave to a joint, and the angle before that.
 #[derive(Clone, Copy, Debug)]
@@ -57,12 +66,17 @@ pub(crate) fn settle(
             placements.set_angle(travel.pin.joint, travel.from);
         }
     }
-    let mut healths: Healths = model.sick.iter().map(|(id, _)| (*id, SICK)).collect();
+    let mut findings = Findings {
+        healths: model.sick.iter().map(|(id, _)| (*id, SICK)).collect(),
+        before: std::mem::take(&mut doc.contradictions),
+        now: Contradictions::default(),
+    };
     for cluster in model.clusters(&placements) {
-        placements = settle_cluster(&model, &cluster, placements, change, &mut healths)?;
+        placements = settle_cluster(&model, &cluster, placements, change, &mut findings)?;
     }
     placements.write(doc)?;
-    record(doc, &model, &placements, &healths);
+    record(doc, &model, &placements, &findings.healths);
+    doc.contradictions = findings.now;
     Ok(())
 }
 
@@ -71,7 +85,7 @@ fn settle_cluster(
     cluster: &Cluster,
     start: Placements,
     change: &Change,
-    healths: &mut Healths,
+    findings: &mut Findings,
 ) -> Result<Placements, DomainError> {
     let free = cluster.solved_bodies(change.moved);
     let whole = Problem {
@@ -79,9 +93,12 @@ fn settle_cluster(
         relations: &cluster.relations,
         free: &free,
     };
-    let (mut reached, kept) = match whole.satisfy(&start, &[], SEEDS) {
+    // The step by step search of a known contradiction asks for all relations at its end.
+    let is_known = findings.before.is_known(&whole.question(&start));
+    let together = (!is_known).then(|| whole.satisfy(&start, &[], SEEDS));
+    let (mut reached, kept) = match together.flatten() {
         Some(reached) => (reached, cluster.relations.clone()),
-        None => keep_consistent(whole, start, healths),
+        None => keep_consistent(whole, start, is_known, findings),
     };
     let problem = Problem {
         relations: &kept,
@@ -126,7 +143,8 @@ pub(crate) fn out_of_reach(pin: &Pin) -> DomainError {
 fn keep_consistent(
     whole: Problem<'_>,
     start: Placements,
-    healths: &mut Healths,
+    is_known: bool,
+    findings: &mut Findings,
 ) -> (Placements, Vec<usize>) {
     let mut kept: Vec<usize> = Vec::new();
     let mut placements = start.clone();
@@ -136,16 +154,19 @@ fn keep_consistent(
             relations: &kept,
             ..whole
         };
-        // The caller already knows that all relations together fail from this start.
-        let is_whole = kept.len() == whole.relations.len() && placements == start;
-        let solved = (!is_whole).then(|| part.satisfy(&placements, &[], SEEDS));
-        match solved.flatten() {
-            Some(reached) => placements = reached,
-            None => {
-                kept.truncate(kept.len() - 1);
-                let _ = healths.insert(whole.model.relations[*index].id, INCONSISTENT);
-            }
+        // The caller already tried all relations together from this start.
+        let is_whole = !is_known && kept.len() == whole.relations.len() && placements == start;
+        let question = part.question(&placements);
+        let seeds = findings.before.seeds(&question);
+        let solved = (!is_whole).then(|| part.satisfy(&placements, &[], seeds));
+        if let Some(reached) = solved.flatten() {
+            placements = reached;
+            continue;
         }
+        kept.truncate(kept.len() - 1);
+        findings.now.remember(question);
+        let id = whole.model.relations[*index].id;
+        let _ = findings.healths.insert(id, INCONSISTENT);
     }
     (placements, kept)
 }
