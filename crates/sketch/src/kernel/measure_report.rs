@@ -178,6 +178,9 @@ impl Reader<'_> {
         }
         let places = self.nearest(picks)?;
         rows.push(format!("Minimum Distance {}", self.length(gap(places))?));
+        if matches!(picks[1], SketchMeasurePick::Curve(_)) {
+            rows.push(format!("Measure Point {}", self.model_place(places[1])?));
+        }
         rows.push(format!("Delta {}", self.model_delta(places)?));
         rows.extend(self.greatest_row(picks)?);
         Ok(rows)

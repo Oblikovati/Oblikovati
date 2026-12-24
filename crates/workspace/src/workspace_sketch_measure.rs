@@ -58,8 +58,12 @@ impl<F: DocumentFiles> Workspace<F> {
         }
         let geometry = self.edited_geometry();
         let pick = geometry.and_then(|sketch| SketchMeasurePick::at(sketch, point, radius));
-        let running = self.state.session_scalars.sketch_measure.as_mut();
-        if let (Some(measure), Some(pick)) = (running, pick) {
+        let Some(pick) = pick else {
+            // A click on the empty canvas forgets the picked items, as in each selection.
+            self.clear_sketch_measure();
+            return true;
+        };
+        if let Some(measure) = self.state.session_scalars.sketch_measure.as_mut() {
             measure.add(pick);
             self.show_measured_items();
         }
