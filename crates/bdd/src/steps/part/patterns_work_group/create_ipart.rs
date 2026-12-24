@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Create iPart (part 1: parameters, suppression, options, editing) (#4305).
 
-use crate::steps::expect;
+use super::ipart_table::{cell_center, wait_for_column};
 use crate::{
     a11y::A11yNode,
     steps::part::{
@@ -57,8 +57,7 @@ fn open_ipart_and_add_d0(world: &mut BddWorld) {
 
 #[then("the member table contains a d0 column with the 8 mm value.")]
 fn table_has_d0_8mm(world: &mut BddWorld) {
-    assert_text_visible(world, "d0");
-    assert_text_visible(world, "8");
+    wait_for_column(world, "d0", &["8 mm"]);
 }
 
 #[when("Create iPart is opened and the width parameter is added with >>")]
@@ -70,8 +69,7 @@ fn open_ipart_and_add_width(world: &mut BddWorld) {
 
 #[then("the member table contains a width column with the 40 mm value")]
 fn table_has_width_40mm(world: &mut BddWorld) {
-    assert_text_visible(world, "width");
-    assert_text_visible(world, "40");
+    wait_for_column(world, "width", &["40 mm"]);
 }
 
 #[given("the user opens Create iPart and adds Fillet1 from Suppression to the table")]
@@ -85,33 +83,28 @@ fn open_ipart_and_add_fillet1_suppression(world: &mut BddWorld) {
 #[when("Insert Row is selected from the row menu")]
 fn insert_row_selected(world: &mut BddWorld) {
     // The names of the members end with the number of the row.
-    right_click_part_widget(world, "-01");
+    let first = cell_center(world, "Member", "-01");
+    world
+        .right_click_at(first)
+        .expect("right-click the first member");
     click_part_widget(world, "Insert Row");
-    let second = |nodes: &[A11yNode]| {
-        let mut names = nodes.iter().map(|node| &node.name);
-        names.any(|name| name.ends_with("-02")).then_some(())
-    };
-    wait_for_widgets(world, "a second member", second);
+    cell_center(world, "Member", "-02");
 }
 
 /// The cell with `value` in the last row; the cells of one column can have the same value.
-fn click_last_cell(world: &mut BddWorld, value: &str) {
-    let last = |nodes: &[A11yNode]| {
-        let cell = nodes.iter().rfind(|node| node.name == value);
-        cell.and_then(A11yNode::center)
-    };
-    let center = wait_for_widgets(world, &format!("a cell with {value:?}"), last);
+fn click_last_cell(world: &mut BddWorld, column: &str, value: &str) {
+    let center = cell_center(world, column, value);
     world.click_at(center).expect("click the cell");
 }
 
 #[then("a second member appears with copied parameter and Compute values")]
 fn second_member_has_compute(world: &mut BddWorld) {
-    assert_text_visible(world, "Compute");
+    wait_for_column(world, "Fillet1", &["Compute", "Compute"]);
 }
 
 #[when("its Fillet1 cell is set to Suppress")]
 fn set_fillet1_suppress(world: &mut BddWorld) {
-    click_last_cell(world, "Compute");
+    click_last_cell(world, "Fillet1", "Compute");
     let state = world.click_widget_with_role("Suppress", "list item");
     state.expect("the Suppress state in the list of the cell");
 }
@@ -133,12 +126,7 @@ fn activate_member(world: &mut BddWorld, number: &str) {
 
 #[then("the second row displays Suppress.")]
 fn second_row_displays_suppress(world: &mut BddWorld) {
-    let states = |nodes: &[A11yNode]| {
-        let names = nodes.iter().map(|node| node.name.as_str());
-        let states = names.filter(|name| ["Compute", "Suppress"].contains(name));
-        states.eq(["Compute", "Suppress"]).then_some(())
-    };
-    wait_for_widgets(world, "Compute in one row and Suppress in the next", states);
+    wait_for_column(world, "Fillet1", &["Compute", "Suppress"]);
     verify_live_viewport(world, "ipart_two_members");
 }
 
@@ -196,8 +184,8 @@ fn options_controls_and_previews_displayed(world: &mut BddWorld) {
 }
 
 #[then("the table returns.")]
-fn table_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the table returns.");
+fn table_returns(world: &mut BddWorld) {
+    cell_center(world, "Member", "-01");
 }
 
 #[given(
@@ -212,7 +200,7 @@ fn setup_d0_two_row_accepted(world: &mut BddWorld) {
 #[when("Edit Table is selected and the second member d0 value is replaced with 12 mm")]
 fn edit_table_replace_second_d0(world: &mut BddWorld) {
     edit_table(world);
-    click_last_cell(world, "8 mm");
+    click_last_cell(world, "d0", "8 mm");
     select_all_text(world);
     type_part_text(world, "12 mm");
 }
@@ -220,7 +208,7 @@ fn edit_table_replace_second_d0(world: &mut BddWorld) {
 #[when("Enter and OK are pressed")]
 fn press_enter_and_ok(world: &mut BddWorld) {
     tap_part_key(world, "Return");
-    assert_text_visible(world, "12 mm");
+    wait_for_column(world, "d0", &["8 mm", "12 mm"]);
     accept_table(world);
 }
 

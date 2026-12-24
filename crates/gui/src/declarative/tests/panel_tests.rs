@@ -211,3 +211,38 @@ fn a_selection_field_with_items_has_a_button_that_clears_it() {
     assert_eq!(shown, Some("0/4"), "{after:?}");
     assert!(after.iter().all(|widget| widget.label != "Clear Profiles"));
 }
+
+/// The value of a cell was its name, thus a screen reader did not tell the column of a cell.
+#[test]
+fn a_cell_of_a_table_has_the_title_of_its_column_as_its_name() {
+    let own = PanelControlSpec::TextInput {
+        id: "cell/1/0".into(),
+        label: "d0".into(),
+        value: "8 mm".into(),
+        required: false,
+    };
+    let state = PanelControlSpec::EnumChoice {
+        id: "cell/1/1".into(),
+        label: "Fillet1".into(),
+        options: vec!["Compute".into(), "Suppress".into()],
+        selected: "Compute".into(),
+        radio: false,
+    };
+    let mut spec = full_test_panel_spec();
+    spec.sections[0].controls = vec![PanelControlSpec::Table {
+        id: "table".into(),
+        columns: vec!["d0".into(), "Fillet1".into()],
+        rows: vec![("row/1".into(), vec![own, state])],
+        row_actions: Vec::new(),
+    }];
+    let mut panel = GenericPropertyPanel::default();
+    panel.open(spec);
+    let mut ctx = small_context();
+    draw_once(&mut panel, &mut ctx);
+    let widgets = draw_once(&mut panel, &mut ctx);
+    for (title, value) in [("d0", "8 mm"), ("Fillet1", "Compute")] {
+        let cell = widgets.iter().find(|widget| widget.label == title);
+        let shown = cell.and_then(|widget| widget.value.as_deref());
+        assert_eq!(shown, Some(value), "{title}: {widgets:?}");
+    }
+}
