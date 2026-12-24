@@ -189,6 +189,27 @@ fn the_view_does_not_move_and_shows_the_other_components() {
     assert!(shown.surroundings.is_empty());
 }
 
+/// The section of the top assembly stays at its place in the picture (#4428).
+#[test]
+fn the_section_of_the_top_assembly_cuts_the_picture_of_the_edited_component() {
+    let mut bench = Bench::new();
+    let made = bench.call(METHOD_DESIGN_REPS_CAPTURE, json!({"name": "Cut"}));
+    let view = made["representation"]["id"].clone();
+    let plane = json!({"origin": [15, 0, 0], "normal": [1, 0, 0]});
+    let section = json!({"rep": view, "plane": plane});
+    bench.call(METHOD_DESIGN_REPS_ADD_SECTION, section);
+    bench.call(METHOD_DESIGN_REPS_ACTIVATE, json!({"id": view}));
+    assert_eq!(bench.ws.design_view_sections()[0].origin.x, 15.0);
+    bench.enter_leaf();
+    // The edited block starts at x = 14 of the top assembly.
+    let sections = bench.ws.design_view_sections();
+    let (at, normal) = (&sections[0].origin, &sections[0].normal);
+    assert_near([at.x, at.y, at.z], [1.0, 0.0, 0.0]);
+    assert_near([normal.x, normal.y, normal.z], [1.0, 0.0, 0.0]);
+    bench.ws.return_to_top().unwrap();
+    assert_eq!(bench.ws.design_view_sections()[0].origin.x, 15.0);
+}
+
 #[test]
 fn a_document_that_comes_to_the_front_by_itself_is_not_edited_in_place() {
     let mut bench = Bench::new();
