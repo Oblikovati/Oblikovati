@@ -28,6 +28,7 @@ mod cross_document_propagation;
 mod cube_journey_host;
 mod curvature_combs;
 mod cut_split_4365;
+mod deferred_open_host;
 mod dense_mesh_import_host;
 mod derived_part_host;
 mod derived_tables_host;
