@@ -51,7 +51,12 @@ pub use text_outline::sample_sketch_text;
 pub(crate) use text_outline::{TextLoop, text_areas};
 
 mod measure;
-pub use measure::{SketchCurveMeasure, measure_sketch_curve, resolve_sketch_curve};
+pub use measure::{
+    SketchConicMeasure, SketchCurveMeasure, measure_sketch_curve, resolve_sketch_curve,
+    sketch_curve_middle,
+};
+mod measure_distance;
+pub use measure_distance::{NearestPlaces, nearest_places};
 mod picking;
 pub use picking::{SketchEntityPickWitness, SketchPickQuery, nearest_sketch_entity_candidate};
 mod edit_support;

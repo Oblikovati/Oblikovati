@@ -48,11 +48,11 @@ pub fn measure_sketch_curve(
         conic: conic_measure(&resolved.geometry, resolved.bounds),
     })
 }
-fn curve_ends(curve: &Geom2dAdaptorCurve) -> Option<[[f64; 2]; 2]> {
+pub(super) fn curve_ends(curve: &Geom2dAdaptorCurve) -> Option<[[f64; 2]; 2]> {
     let [first, last] = parameter_span(curve)?;
     Some([position(curve, first)?, position(curve, last)?])
 }
-fn parameter_span(curve: &Geom2dAdaptorCurve) -> Option<[f64; 2]> {
+pub(super) fn parameter_span(curve: &Geom2dAdaptorCurve) -> Option<[f64; 2]> {
     Some([curve.first_parameter().ok()?, curve.last_parameter().ok()?])
 }
 fn conic_measure(
@@ -87,6 +87,25 @@ pub fn resolve_sketch_curve(
     let index = sketch.read_index();
     shape::resolve(&index, entity, SketchLineDomain::Segment, ENDPOINT_LIMIT)
         .map(|resolved| resolved.definition)
+}
+/// The middle of a line or of a circular arc; `None` for each other curve, because the user cannot
+/// see where its middle is.
+///
+/// # Example
+/// `sketch_curve_middle(&sketch, line)?` of a line from (0, 0) to (2, 0) is `Some([1.0, 0.0])`.
+pub fn sketch_curve_middle(
+    sketch: &Sketch2D,
+    entity: SketchEntityId,
+) -> Result<Option<[f64; 2]>, SketchCurveFailure> {
+    if sketch.line(entity).is_err() && sketch.arc(entity).is_err() {
+        return Ok(None);
+    }
+    let resolved = resolve_sketch_curve(sketch, entity)?;
+    let curve = construct::build_curve(&resolved).map_err(|cause| curve_failure(entity, cause))?;
+    let adaptor = Geom2dAdaptorCurve::with_curve(&curve)
+        .map_err(|cause| curve_failure(entity, cause.into()))?;
+    let middle = parameter_span(&adaptor).map(|[first, last]| f64::midpoint(first, last));
+    Ok(middle.and_then(|middle| position(&adaptor, middle)))
 }
 fn curve_failure(
     entity: SketchEntityId,

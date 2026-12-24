@@ -88,7 +88,7 @@ mod feature {
     }
 }
 
-// --- Clean Bounded-Context Public Facade (35 items <= 35 ceiling) ---
+// --- Clean Bounded-Context Public Facade (at most 40 items) ---
 pub use codec::{LegacySketchCandidate, RestoredDocumentSketches, SketchCodec};
 pub use document_sketch::{
     DocumentSketchId, DocumentSketches, PlacedSketch, SketchAxisResolver, SketchFrameOrigin,
@@ -96,7 +96,9 @@ pub use document_sketch::{
     SketchPlaneResolver, SketchReadinessError, SketchSolveDiagnostics, WorkPlaneOrigin,
     WrappedCylinderPlacement,
 };
-pub use kernel::{PlanarSplineDefinition, PlanarSplineSample, SketchKernelService};
+pub use kernel::{
+    PlanarSplineDefinition, PlanarSplineSample, SketchKernelService, SketchMeasurePick,
+};
 pub use settings::SketchSettingsService;
 pub use sketch::{
     OwnedSketchGeometry, Sketch2D, SketchEntityId, SketchError, SketchPlane, SketchPlaneOptions,
