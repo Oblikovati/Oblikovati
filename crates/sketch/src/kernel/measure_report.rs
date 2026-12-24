@@ -179,7 +179,39 @@ impl Reader<'_> {
         let places = self.nearest(picks)?;
         rows.push(format!("Minimum Distance {}", self.length(gap(places))?));
         rows.push(format!("Delta {}", self.model_delta(places)?));
+        rows.extend(self.greatest_row(picks)?);
         Ok(rows)
+    }
+
+    /// The greatest distance between two straight items is between two of their ends. Two points
+    /// have one distance only, and a round curve has no row.
+    fn greatest_row(&self, picks: [SketchMeasurePick; 2]) -> Result<Option<String>, String> {
+        let [Some(first), Some(second)] = [self.extremes(picks[0])?, self.extremes(picks[1])?]
+        else {
+            return Ok(None);
+        };
+        if first.len() + second.len() == 2 {
+            return Ok(None);
+        }
+        let pairs = first
+            .iter()
+            .flat_map(|a| second.iter().map(|b| gap([*a, *b])));
+        let greatest = self.length(pairs.fold(0.0, f64::max))?;
+        Ok(Some(format!("Maximum Distance {greatest}")))
+    }
+
+    /// The place of a point, or both ends of a line; `None` for a round curve.
+    fn extremes(&self, pick: SketchMeasurePick) -> Result<Option<Vec<[f64; 2]>>, String> {
+        if let Some(place) = pick.place(self.sketch)? {
+            return Ok(Some(vec![place]));
+        }
+        let Ok(line) = self.sketch.line(pick.entity()) else {
+            return Ok(None);
+        };
+        let place = |id| self.sketch.point(id).map(|point| point.position);
+        let ends = line.endpoints.into_iter().map(place);
+        let ends = ends.collect::<Result<_, _>>();
+        ends.map(Some).map_err(|cause| cause.to_string())
     }
 
     fn nearest(&self, [first, second]: [SketchMeasurePick; 2]) -> Result<NearestPlaces, String> {

@@ -118,6 +118,23 @@ fn two_items_report_their_angle_and_their_distances() {
 }
 
 #[test]
+fn a_line_reports_its_greatest_distance_and_two_points_do_not() {
+    use SketchMeasurePick::{Curve, Point};
+    let greatest = |picks: [SketchMeasurePick; 2]| {
+        let rows = report(&picks).into_iter();
+        rows.filter(|row| row.starts_with("Maximum"))
+            .collect::<Vec<_>>()
+    };
+    // The ends of the two parallel lines of 40 mm make a rectangle with the height 30 mm.
+    let found = greatest([Curve(FAR), Point(SketchEntityId(10))]);
+    assert_eq!(found, ["Maximum Distance 50.000 mm"]);
+    let none = Vec::<String>::new();
+    let points = [10, 11].map(|id| Point(SketchEntityId(id)));
+    assert_eq!(greatest(points), none);
+    assert_eq!(greatest([Curve(FLAT), Curve(CIRCLE)]), none);
+}
+
+#[test]
 fn an_item_that_is_gone_is_refused_by_its_number() {
     let units = UnitsOfMeasure::default();
     let gone = [SketchMeasurePick::Curve(SketchEntityId(99))];

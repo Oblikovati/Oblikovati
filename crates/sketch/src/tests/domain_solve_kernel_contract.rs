@@ -3,6 +3,7 @@
 //! Sketch3D (SpatialSketch), SketchPlane, SketchSettingsService, real `.opd` `model.planarSketches`
 //! SketchCodec round-trip, and Martensite Shared Kernel geometry.
 
+use crate::kernel::PlanarSplineDefinition;
 use crate::tests::legacy::document_sketch::DocumentSketchId;
 use crate::tests::legacy::sketch::{
     DistanceMeasure, LineRelation, PlanarConstraint, SketchConstraintId, SketchEntityId,
@@ -11,9 +12,8 @@ use crate::tests::legacy::sketch::{
 use crate::tests::legacy::slices::{SketchConstraintRecipe, SketchEvalContext};
 use crate::tests::legacy::spatial_sketch::{SpatialSketchLine, SpatialSketchPoint};
 use crate::{
-    DocumentSketches, PlanarSplineDefinition, Sketch2D, Sketch3D, SketchCodec,
-    SketchConstraintKind, SketchConstraintSlice, SketchKernelService, SketchPlane,
-    SketchPlaneOptions, SketchSettingsService,
+    DocumentSketches, Sketch2D, Sketch3D, SketchCodec, SketchConstraintKind, SketchConstraintSlice,
+    SketchKernelService, SketchPlane, SketchPlaneOptions, SketchSettingsService,
 };
 use oblikovati_api::wire::InferenceOptionsView;
 use oblikovati_command_core::FeatureSlice;
