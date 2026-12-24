@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Equation curve steps (creation_steps part a, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -42,8 +43,10 @@ fn click_green_check(world: &mut BddWorld) {
 }
 
 #[then("the panel closes and Ready appears with the small curve retained near the origin")]
-fn panel_closed_ready_with_curve(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn panel_closed_ready_with_curve(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the panel closes and Ready appears with the small curve retained near the origin",
+    );
 }
 
 #[then(regex = r"^the displayed dimensions needed change from (\d+) to (\d+)$")]
@@ -72,8 +75,8 @@ fn append_multiplication(world: &mut BddWorld) {
 
 #[then("x* is red and acceptance is disabled")]
 #[then("the incomplete expression x* is red and acceptance is disabled")]
-fn verify_x_star_red(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_x_star_red(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user append x")]
@@ -84,8 +87,8 @@ fn append_x(world: &mut BddWorld) {
 #[then("x*x has a warning and acceptance is disabled")]
 #[then("x*x is shown with a warning and acceptance remains disabled")]
 #[then("x*x has a units warning and acceptance is disabled")]
-fn verify_x_times_x_warning(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_x_times_x_warning(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user click the warning")]
@@ -97,8 +100,8 @@ fn click_warning_indicator(world: &mut BddWorld) {
 #[then("the separate details window reports expected length units")]
 #[then("a separate details window says the expected units are length")]
 #[then("the details report that y(x) contains unit errors and expected units are length")]
-fn verify_details_length_units(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_details_length_units(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user close the details")]
@@ -107,13 +110,13 @@ fn close_warning_details(world: &mut BddWorld) {
 }
 
 #[then("the open panel retains x*x and its warning")]
-fn panel_retains_xx_warning(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn panel_retains_xx_warning(_world: &mut BddWorld) {
+    expect::not_implemented("the open panel retains x*x and its warning");
 }
 
 #[then("no new curve has been committed")]
-fn no_new_curve_committed(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn no_new_curve_committed(_world: &mut BddWorld) {
+    expect::not_implemented("no new curve has been committed");
 }
 
 #[given("the user starts Equation Curve and chooses Cartesian")]
@@ -132,6 +135,6 @@ fn select_explicit(world: &mut BddWorld) {
 }
 
 #[then("one y(x) equation and xmin/xmax bounds replace the parametric inputs")]
-fn verify_explicit_cartesian_fields(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_explicit_cartesian_fields(_world: &mut BddWorld) {
+    expect::not_implemented("one y(x) equation and xmin/xmax bounds replace the parametric inputs");
 }

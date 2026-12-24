@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `collinear` (collinear_core) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -16,8 +17,10 @@ fn invoke_collinear_upper_then_lower(world: &mut BddWorld) {
 }
 
 #[then("the first segment moves onto the second segment's supporting line and partly overlaps it")]
-fn verify_first_moves_and_overlaps(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_first_moves_and_overlaps(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the first segment moves onto the second segment's supporting line and partly overlaps it",
+    );
 }
 
 #[then("paired Collinear glyphs appear")]
@@ -26,8 +29,8 @@ fn verify_paired_collinear_glyphs(world: &mut BddWorld) {
 }
 
 #[then("the command requests its first selection again")]
-fn verify_requests_first_selection(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_requests_first_selection(_world: &mut BddWorld) {
+    expect::not_implemented("the command requests its first selection again");
 }
 
 #[when("the user invoke Collinear and select only the first line")]
@@ -37,23 +40,23 @@ fn invoke_collinear_first_line_only(world: &mut BddWorld) {
 
 #[then("the command requests a second line or ellipse axis")]
 #[then("the command requests the second line or ellipse axis")]
-fn verify_requests_second_line_or_ellipse(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_requests_second_line_or_ellipse(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the selected first line is highlighted blue")]
-fn verify_first_line_highlighted_blue(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_first_line_highlighted_blue(_world: &mut BddWorld) {
+    expect::not_implemented("the selected first line is highlighted blue");
 }
 
 #[then("Ready returns with the original separated slopes")]
-fn verify_ready_with_original_slopes(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_ready_with_original_slopes(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns with the original separated slopes");
 }
 
 #[then("both original slopes and separation remain unchanged")]
-fn verify_original_slopes_and_separation(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_original_slopes_and_separation(_world: &mut BddWorld) {
+    expect::not_implemented("both original slopes and separation remain unchanged");
 }
 
 #[when("the user invoke Collinear again and select the upper then lower line")]
@@ -73,13 +76,13 @@ fn escape_and_measure_both_curves(world: &mut BddWorld) {
 
 #[then("their inter-line angle is 0.00 degrees and minimum distance is 0.000 mm")]
 #[then("Measure reports 0.00 degrees and minimum distance 0.000 mm")]
-fn verify_measure_zero_angle_and_distance(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_measure_zero_angle_and_distance(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the two lengths remain unchanged")]
-fn verify_both_lengths_preserved(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_both_lengths_preserved(_world: &mut BddWorld) {
+    expect::not_implemented("the two lengths remain unchanged");
 }
 
 #[when("the user close Measure and undo Collinear once")]
@@ -108,13 +111,15 @@ fn invoke_collinear_both_related_curves(world: &mut BddWorld) {
 }
 
 #[then("the dialog closes and Collinear requests its first line again")]
-fn verify_dialog_closed_and_collinear_ready(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_dialog_closed_and_collinear_ready(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog closes and Collinear requests its first line again");
 }
 
 #[then("the command returns to Ready and the existing geometry remains visible")]
-fn verify_ready_and_existing_geometry(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_ready_and_existing_geometry(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the command returns to Ready and the existing geometry remains visible",
+    );
 }
 
 #[given("both independent noncollinear lines have Fix relations")]
@@ -128,6 +133,6 @@ fn invoke_collinear_first_then_second(world: &mut BddWorld) {
 }
 
 #[then("the fixed geometry remains and the command returns Ready")]
-fn verify_fixed_geometry_and_ready(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_fixed_geometry_and_ready(_world: &mut BddWorld) {
+    expect::not_implemented("the fixed geometry remains and the command returns Ready");
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part `replace-face` Cucumber step bindings (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
@@ -8,8 +9,8 @@ use crate::{
             top_planar_face, work_surface_count,
         },
         shared::{
-            add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_visible,
-            click_part_widget, execute_part_command, open_part_fixture,
+            add_feature_wire, assert_panel_closed, assert_text_visible, click_part_widget,
+            execute_part_command, open_part_fixture,
         },
     },
     world::BddWorld,
@@ -49,7 +50,7 @@ fn select_original_top_and_offset_surface(world: &mut BddWorld) {
 
 #[then("OK becomes available.")]
 fn ok_becomes_available(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[given(
@@ -94,8 +95,8 @@ fn edit_is_clicked(world: &mut BddWorld) {
 }
 
 #[then("the Replace Face dialog returns with selections visible")]
-fn replace_face_dialog_returns_with_selections(world: &mut BddWorld) {
-    assert_widget_visible(world, "Replace Face");
+fn replace_face_dialog_returns_with_selections(_world: &mut BddWorld) {
+    expect::not_implemented("the Replace Face dialog returns with selections visible");
 }
 
 #[then("the Replace Face dialog closes.")]

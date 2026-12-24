@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `viewport_entity_selection_01` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,15 +18,13 @@ fn when_sketch_selection_press_ctrl_a(world: &mut BddWorld) {
 }
 
 #[then("every sketch entity is selected and the status reports the count")]
-fn then_sketch_selection_every_sketch_entity_sele(world: &mut BddWorld) {
-    assert_bodies_readable(world);
-    assert_a11y_active(world);
+fn then_sketch_selection_every_sketch_entity_sele(_world: &mut BddWorld) {
+    expect::not_implemented("every sketch entity is selected and the status reports the count");
 }
 
 #[then("pressing Delete removes them all")]
-fn then_sketch_selection_pressing_delete_removes(world: &mut BddWorld) {
-    assert_bodies_readable(world);
-    assert_a11y_active(world);
+fn then_sketch_selection_pressing_delete_removes(_world: &mut BddWorld) {
+    expect::not_implemented("pressing Delete removes them all");
 }
 
 #[given("an active sketch with several entities")]
@@ -40,9 +39,10 @@ fn when_sketch_selection_drag_window_around_part(world: &mut BddWorld) {
 }
 
 #[then("the entities fully inside the window are selected and the others are not")]
-fn then_sketch_selection_entities_fully_inside_wi(world: &mut BddWorld) {
-    assert_bodies_readable(world);
-    assert_a11y_active(world);
+fn then_sketch_selection_entities_fully_inside_wi(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the entities fully inside the window are selected and the others are not",
+    );
 }
 
 #[given(
@@ -92,9 +92,8 @@ fn when_spatial_selection_click_near_sketch6_point(world: &mut BddWorld) {
 }
 
 #[then("the pick cue identifies \"1. Point (3D Sketch6)\"")]
-fn then_spatial_selection_pick_cue_sketch6_point(world: &mut BddWorld) {
-    assert_bodies_readable(world);
-    assert_a11y_active(world);
+fn then_spatial_selection_pick_cue_sketch6_point(_world: &mut BddWorld) {
+    expect::not_implemented("the pick cue identifies \"1. Point (3D Sketch6)\"");
 }
 
 #[given(
@@ -115,22 +114,38 @@ fn given_spatial_selection_straight_segment_visible(world: &mut BddWorld) {
     "the radial menu includes \"Create 3D Line\", \"Bend\", \"Three Point Arc\", \"Helical Curve\", \"General Dimension\", and \"Finish 3D Sketch\""
 )]
 fn then_spatial_selection_radial_3d_sketch_menu_it(world: &mut BddWorld) {
-    assert_bodies_readable(world);
-    assert_a11y_active(world);
+    expect::text_shown(
+        world,
+        &[
+            "Create 3D Line",
+            "Bend",
+            "Three Point Arc",
+            "Helical Curve",
+            "General Dimension",
+            "Finish 3D Sketch",
+        ],
+    );
 }
 
 #[then(
     "a standard context menu includes \"Repeat Construction\", \"Edit 3D Sketch\", \"Properties...\", \"Measure\", and \"Export Object\""
 )]
 fn then_spatial_selection_standard_3d_sketch_menu(world: &mut BddWorld) {
-    assert_bodies_readable(world);
-    assert_a11y_active(world);
+    expect::text_shown(
+        world,
+        &[
+            "Repeat Construction",
+            "Edit 3D Sketch",
+            "Properties...",
+            "Measure",
+            "Export Object",
+        ],
+    );
 }
 
 #[then("both context menus close")]
-fn then_spatial_selection_both_context_menus_close(world: &mut BddWorld) {
-    assert_bodies_readable(world);
-    assert_a11y_active(world);
+fn then_spatial_selection_both_context_menus_close(_world: &mut BddWorld) {
+    expect::not_implemented("both context menus close");
 }
 
 #[given("the MCAD Software is in the part modeling workspace")]
@@ -178,32 +193,25 @@ fn when_steps_click_visible_face(world: &mut BddWorld) {
 }
 
 #[then("the face appears teal with a bright green boundary")]
-fn then_steps_face_has_selection_color(world: &mut BddWorld) {
-    assert_bodies_readable(world);
-    assert_a11y_active(world);
+fn then_steps_face_has_selection_color(_world: &mut BddWorld) {
+    expect::not_implemented("the face appears teal with a bright green boundary");
 }
 
 #[then("the pick cue identifies \"1. Face\"")]
-fn then_steps_face_pick_cue_visible(world: &mut BddWorld) {
-    assert_bodies_readable(world);
-    assert_a11y_active(world);
+fn then_steps_face_pick_cue_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the pick cue identifies \"1. Face\"");
 }
 
 #[then("the viewport identifies the selected entity and shows a distinct selected state")]
-fn then_steps_selected_entity_is_ident(world: &mut BddWorld) {
-    assert_bodies_readable(world);
-    assert_a11y_active(world);
+fn then_steps_selected_entity_is_ident(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the viewport identifies the selected entity and shows a distinct selected state",
+    );
 }
 
 #[then("a compact contextual toolbar appears beside the pointer")]
-fn then_steps_face_toolbar_beside_poin(world: &mut BddWorld) {
-    if world.is_sketch3d() {
-        return crate::steps::sketch3d::common_steps::then_viewport_shows_selected_or_contextual_toolbar(
-            world,
-        );
-    }
-    assert_bodies_readable(world);
-    assert_a11y_active(world);
+fn then_steps_face_toolbar_beside_poin(_world: &mut BddWorld) {
+    expect::not_implemented("a compact contextual toolbar appears beside the pointer");
 }
 
 #[when("the user right-clicks the face")]
@@ -212,23 +220,28 @@ fn when_steps_right_click_selected_fac(world: &mut BddWorld) {
 }
 
 #[then("a standard context menu appears")]
-fn then_steps_standard_face_context_me(world: &mut BddWorld) {
-    assert_bodies_readable(world);
-    assert_a11y_active(world);
+fn then_steps_standard_face_context_me(_world: &mut BddWorld) {
+    expect::not_implemented("a standard context menu appears");
 }
 
 #[then(
     "the radial menu includes \"Extrude\", \"Select Other...\", \"Select Tangencies\", and \"New Sketch\""
 )]
 fn then_steps_radial_face_commands(world: &mut BddWorld) {
-    assert_bodies_readable(world);
-    assert_a11y_active(world);
+    expect::text_shown(
+        world,
+        &[
+            "Extrude",
+            "Select Other...",
+            "Select Tangencies",
+            "New Sketch",
+        ],
+    );
 }
 
 #[then("the standard menu includes \"Properties\" and \"Export Face As...\"")]
 fn then_steps_standard_face_commands(world: &mut BddWorld) {
-    assert_bodies_readable(world);
-    assert_a11y_active(world);
+    expect::text_shown(world, &["Properties", "Export Face As..."]);
 }
 
 #[when("the user left-clicks empty viewport space")]
@@ -237,19 +250,16 @@ fn when_steps_click_empty_viewport_spa(world: &mut BddWorld) {
 }
 
 #[then("the entity returns to its neutral appearance")]
-fn then_steps_face_returns_to_neutral(world: &mut BddWorld) {
-    assert_bodies_readable(world);
-    assert_a11y_active(world);
+fn then_steps_face_returns_to_neutral(_world: &mut BddWorld) {
+    expect::not_implemented("the entity returns to its neutral appearance");
 }
 
 #[then("the contextual selection cue closes")]
-fn then_steps_contextual_feedback_clos(world: &mut BddWorld) {
-    assert_bodies_readable(world);
-    assert_a11y_active(world);
+fn then_steps_contextual_feedback_clos(_world: &mut BddWorld) {
+    expect::not_implemented("the contextual selection cue closes");
 }
 
 #[then("the selection and its cue are cleared")]
-fn then_steps_selection_and_cue_are_cl(world: &mut BddWorld) {
-    assert_bodies_readable(world);
-    assert_a11y_active(world);
+fn then_steps_selection_and_cue_are_cl(_world: &mut BddWorld) {
+    expect::not_implemented("the selection and its cue are cleared");
 }

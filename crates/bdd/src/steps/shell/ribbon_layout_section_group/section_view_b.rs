@@ -2,23 +2,23 @@
 //! Black-box Application / Shell Cucumber steps for `section-view` part B (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the work plane is hidden")]
-fn more_steps_work_plane_is_hidden(world: &mut BddWorld) {
-    assert_a11y_active(world);
+fn more_steps_work_plane_is_hidden(_world: &mut BddWorld) {
+    expect::not_implemented("the work plane is hidden");
 }
 
 #[then("the work plane is displayed again")]
-fn more_steps_work_plane_is_displayed_again(world: &mut BddWorld) {
-    assert_a11y_active(world);
+fn more_steps_work_plane_is_displayed_again(_world: &mut BddWorld) {
+    expect::not_implemented("the work plane is displayed again");
 }
 
 #[then("the sectioned solid remains displayed")]
 fn more_steps_sectioned_solid_remains_displayed(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+    expect::solid_visible(world);
 }
 
 #[given("the user reopens the section, moves the plane by 5 mm and accepts the edit")]
@@ -41,14 +41,13 @@ fn more_steps_when_reopen_half_section(world: &mut BddWorld) {
 
 #[then("the cut surface remains displayed in its accepted position")]
 #[then("the previously accepted cut remains displayed")]
-fn more_steps_cut_surface_remains_displayed(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn more_steps_cut_surface_remains_displayed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the Move field displays 0.000 mm")]
 fn more_steps_move_field_displays_zero(world: &mut BddWorld) {
-    assert_a11y_active(world);
+    expect::text_shown(world, &["0.000 mm"]);
 }
 
 #[when("the user cancels the edit without moving the section")]
@@ -82,20 +81,24 @@ fn open_section_menu(world: &mut BddWorld) {
 
 #[then("it lists Quarter Section View, Half Section View and Three Quarter Section View")]
 fn menu_lists_modes(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+    expect::text_shown(
+        world,
+        &[
+            "Quarter Section View",
+            "Half Section View",
+            "Three Quarter Section View",
+        ],
+    );
 }
 
 #[then("Delete Section View is disabled")]
 fn delete_section_disabled(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+    expect::widget_enabled(world, &["Delete Section View"], false);
 }
 
 #[then("Delete Section View is enabled")]
 fn delete_section_enabled(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+    expect::widget_enabled(world, &["Delete Section View"], true);
 }
 
 #[when("I choose Half Section View")]
@@ -114,8 +117,8 @@ fn choose_three_quarter_section(world: &mut BddWorld) {
 }
 
 #[then("the status prompt requests a work plane or face for sectioning")]
-fn status_requests_first_plane(world: &mut BddWorld) {
-    assert_status_readable(world);
+fn status_requests_first_plane(_world: &mut BddWorld) {
+    expect::not_implemented("the status prompt requests a work plane or face for sectioning");
 }
 
 #[when("I select a planar face of the solid")]
@@ -125,36 +128,35 @@ fn select_first_planar_face(world: &mut BddWorld) {
 }
 
 #[then("the selected face is highlighted blue")]
-fn selected_face_highlighted_blue(world: &mut BddWorld) {
-    assert_a11y_active(world);
+fn selected_face_highlighted_blue(_world: &mut BddWorld) {
+    expect::not_implemented("the selected face is highlighted blue");
 }
 
 #[then("a translucent section plane and clipped model preview appear")]
-fn translucent_plane_and_clipped_preview(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn translucent_plane_and_clipped_preview(_world: &mut BddWorld) {
+    expect::not_implemented("a translucent section plane and clipped model preview appear");
 }
 
 #[then("a compact viewport toolbar offers Flip, Move, Rotate, an offset field, accept and cancel")]
-fn toolbar_offers_half_controls(world: &mut BddWorld) {
-    assert_a11y_active(world);
+fn toolbar_offers_half_controls(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a compact viewport toolbar offers Flip, Move, Rotate, an offset field, accept and cancel",
+    );
 }
 
 #[then("the offset field initially displays zero millimeters")]
-fn offset_displays_zero_mm(world: &mut BddWorld) {
-    assert_a11y_active(world);
+fn offset_displays_zero_mm(_world: &mut BddWorld) {
+    expect::not_implemented("the offset field initially displays zero millimeters");
 }
 
 #[then("the model remains visually sectioned with a distinct cut surface")]
-fn model_remains_sectioned(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn model_remains_sectioned(_world: &mut BddWorld) {
+    expect::not_implemented("the model remains visually sectioned with a distinct cut surface");
 }
 
 #[then("the model browser has no new modeling feature for the section")]
-fn browser_has_no_section_feature(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn browser_has_no_section_feature(_world: &mut BddWorld) {
+    expect::not_implemented("the model browser has no new modeling feature for the section");
 }
 
 #[given("the user creates and accepts a Half Section View using a planar face")]
@@ -170,26 +172,27 @@ fn given_half_section_active(world: &mut BddWorld) {
 }
 
 #[then("a dialog says that a section view already exists")]
-fn dialog_says_section_exists(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn dialog_says_section_exists(_world: &mut BddWorld) {
+    expect::not_implemented("a dialog says that a section view already exists");
 }
 
 #[then("it offers Yes to edit the existing section, No to replace it, and Cancel")]
-fn dialog_offers_yes_no_cancel(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn dialog_offers_yes_no_cancel(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "it offers Yes to edit the existing section, No to replace it, and Cancel",
+    );
 }
 
 #[then("the dialog offers a message preference selector")]
-fn dialog_offers_frequency_selector(world: &mut BddWorld) {
-    assert_a11y_active(world);
+fn dialog_offers_frequency_selector(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog offers a message preference selector");
 }
 
 #[then("the existing section opens for editing with its plane and viewport toolbar")]
-fn existing_section_opens_for_editing(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn existing_section_opens_for_editing(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the existing section opens for editing with its plane and viewport toolbar",
+    );
 }
 
 #[given("the user requests Half Section View again and chooses Yes to edit the existing section")]
@@ -210,7 +213,6 @@ fn step_activate_flip(world: &mut BddWorld) {
 }
 
 #[then("the opposite side of the section plane is displayed in the preview")]
-fn opposite_side_displayed(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn opposite_side_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("the opposite side of the section plane is displayed in the preview");
 }

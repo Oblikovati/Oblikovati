@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion preset default and removal steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_widget_visible, cancel_part_panel, click_part_widget,
-        ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
+        accept_part_panel, cancel_part_panel, click_part_widget, ensure_live_sketch_rect,
+        ensure_live_solid_box, open_part_panel,
     },
     world::BddWorld,
 };
@@ -51,18 +52,18 @@ fn when_open_new_extrude(world: &mut BddWorld) {
 }
 
 #[then("the panel starts with the command's built-in settings")]
-fn then_starts_with_builtin_distance(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_starts_with_builtin_distance(_world: &mut BddWorld) {
+    expect::not_implemented("the panel starts with the command's built-in settings");
 }
 
 #[then("the panel starts with the last-used command settings")]
-fn then_starts_with_last_used_distance(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_starts_with_last_used_distance(_world: &mut BddWorld) {
+    expect::not_implemented("the panel starts with the last-used command settings");
 }
 
 #[then("the panel starts with the chosen named preset's settings")]
-fn then_starts_with_named_distance(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_starts_with_named_distance(_world: &mut BddWorld) {
+    expect::not_implemented("the panel starts with the chosen named preset's settings");
 }
 
 #[given(
@@ -79,11 +80,11 @@ fn when_remove_first_preset(world: &mut BddWorld) {
 }
 
 #[then("that name is absent from the preset list")]
-fn then_first_preset_is_absent(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_first_preset_is_absent(_world: &mut BddWorld) {
+    expect::not_implemented("that name is absent from the preset list");
 }
 
 #[then("other presets remain available")]
-fn then_second_preset_keeps_its_settings(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_second_preset_keeps_its_settings(_world: &mut BddWorld) {
+    expect::not_implemented("other presets remain available");
 }

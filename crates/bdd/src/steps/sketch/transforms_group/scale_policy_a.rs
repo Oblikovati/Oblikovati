@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch scale (policy_steps part a) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -21,28 +22,30 @@ fn select_upper_line_and_left_end(world: &mut BddWorld) {
 }
 
 #[then("the upper line previews a longer rightward span")]
-fn upper_line_previews_longer(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn upper_line_previews_longer(_world: &mut BddWorld) {
+    expect::not_implemented("the upper line previews a longer rightward span");
 }
 
 #[then("the gap annotation remains 25 plus or minus 1")]
-fn gap_annotation_remains_25(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn gap_annotation_remains_25(_world: &mut BddWorld) {
+    expect::not_implemented("the gap annotation remains 25 plus or minus 1");
 }
 
 #[then("the operation is accepted without a question or error and the factor clears")]
-fn op_accepted_factor_clears(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn op_accepted_factor_clears(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the operation is accepted without a question or error and the factor clears",
+    );
 }
 
 #[then("the longer upper line remains")]
-fn longer_upper_line_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn longer_upper_line_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the longer upper line remains");
 }
 
 #[then("the shorter span and original annotation layout return")]
-fn shorter_span_returns(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn shorter_span_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the shorter span and original annotation layout return");
 }
 
 #[given("Scale is open with the dimension-governed oblique line visible")]
@@ -63,18 +66,20 @@ fn select_oblique_and_left_end(world: &mut BddWorld) {
 }
 
 #[then("the preview is displaced and retains the displayed dimension values")]
-fn preview_displaced_retains_dims(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn preview_displaced_retains_dims(_world: &mut BddWorld) {
+    expect::not_implemented("the preview is displaced and retains the displayed dimension values");
 }
 
 #[then("no question or error appears and the factor clears")]
-fn no_question_factor_clears(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn no_question_factor_clears(_world: &mut BddWorld) {
+    expect::not_implemented("no question or error appears and the factor clears");
 }
 
 #[then("the displaced line remains with approximately its original visible span")]
-fn displaced_line_approx_original_span(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn displaced_line_approx_original_span(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the displaced line remains with approximately its original visible span",
+    );
 }
 
 #[when("the user restore both policies to Prompt and click Done")]
@@ -84,8 +89,8 @@ fn user_restore_prompt_and_done(world: &mut BddWorld) {
 }
 
 #[then("the displaced result remains")]
-fn displaced_result_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn displaced_result_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the displaced result remains");
 }
 
 #[then("the line and annotations return to their original position")]
@@ -93,8 +98,8 @@ fn displaced_result_remains(world: &mut BddWorld) {
 #[then("Scale closes and the original line and annotations are restored")]
 #[then("the line returns to its original location")]
 #[then("the original visible geometry remains")]
-fn oblique_original_position_returns(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn oblique_original_position_returns(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(
@@ -110,8 +115,8 @@ fn set_both_always(world: &mut BddWorld) {
 }
 
 #[then("the settled initial zero preview is nearly collapsed")]
-fn initial_zero_preview_collapsed(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn initial_zero_preview_collapsed(_world: &mut BddWorld) {
+    expect::not_implemented("the settled initial zero preview is nearly collapsed");
 }
 
 #[when("the user enter 2 and click Apply")]
@@ -120,32 +125,32 @@ fn enter_2_and_click_apply(world: &mut BddWorld) {
 }
 
 #[then("the factor clears without a question or error")]
-fn factor_clears_no_error(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn factor_clears_no_error(_world: &mut BddWorld) {
+    expect::not_implemented("the factor clears without a question or error");
 }
 
 #[then("the retained line displays dimensions 60 and 120 and driven length 134.164")]
 #[then(
     "the factor clears and the doubled line displays dimensions 60 and 120 and driven length 134.164"
 )]
-fn doubled_line_displays_60_120_134(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn doubled_line_displays_60_120_134(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the 120 annotation no longer shows the former expression marker")]
 #[then("the 120 annotation lacks the former expression marker")]
-fn annotation_120_no_fx(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn annotation_120_no_fx(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the doubled result remains")]
-fn doubled_result_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn doubled_result_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the doubled result remains");
 }
 
 #[then("the original line and expression-marked 60 annotation return")]
-fn original_line_and_fx_60_return(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn original_line_and_fx_60_return(_world: &mut BddWorld) {
+    expect::not_implemented("the original line and expression-marked 60 annotation return");
 }
 
 #[given("Scale uses Prompt for both constraint policies")]
@@ -154,6 +159,8 @@ fn scale_uses_prompt_both(world: &mut BddWorld) {
 }
 
 #[then("a question asks whether existing dimensions should be relaxed if necessary")]
-fn dim_question_appears(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn dim_question_appears(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a question asks whether existing dimensions should be relaxed if necessary",
+    );
 }

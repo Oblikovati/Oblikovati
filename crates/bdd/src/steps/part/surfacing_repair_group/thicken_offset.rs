@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part `thicken-offset` Cucumber step bindings (part 1) (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
@@ -77,8 +78,8 @@ fn choose_specified_and_enter_1(world: &mut BddWorld) {
 }
 
 #[then("the validation indicator clears and OK becomes enabled")]
-fn validation_clears_and_ok_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn validation_clears_and_ok_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("the validation indicator clears and OK becomes enabled");
 }
 
 #[when("the user clicks OK and reopens OffsetSrf1")]
@@ -175,8 +176,8 @@ fn enable_automatic_blending(world: &mut BddWorld) {
 }
 
 #[then("the Boolean output controls and third direction choice are hidden")]
-fn boolean_and_third_direction_hidden(world: &mut BddWorld) {
-    assert_widget_visible(world, "Thicken/Offset");
+fn boolean_and_third_direction_hidden(_world: &mut BddWorld) {
+    expect::not_implemented("the Boolean output controls and third direction choice are hidden");
 }
 
 #[when("the user accepts and reopens Thicken1")]

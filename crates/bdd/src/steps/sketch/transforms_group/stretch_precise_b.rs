@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch stretch (precise_steps part b) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -11,13 +12,13 @@ fn auto_fade_clicked(world: &mut BddWorld) {
 }
 
 #[then("the Y and Angle field strip remains visible after the delay")]
-fn field_strip_remains_visible(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn field_strip_remains_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the Y and Angle field strip remains visible after the delay");
 }
 
 #[then("the mode selector and lower controls fade")]
-fn mode_and_lower_fade(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn mode_and_lower_fade(_world: &mut BddWorld) {
+    expect::not_implemented("the mode selector and lower controls fade");
 }
 
 #[when("the visible Y input is clicked")]
@@ -27,7 +28,7 @@ fn visible_y_clicked(world: &mut BddWorld) {
 
 #[then("Auto Fade is checked")]
 fn auto_fade_checked(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::widget_checked(world, &["Auto Fade"], true);
 }
 
 #[when("Auto Fade is clicked again and settings reopened")]
@@ -46,16 +47,16 @@ fn both_prefs_restored_unchecked(world: &mut BddWorld) {
 }
 
 #[then("the settings menu and precise toolbar close")]
-fn settings_and_toolbar_close(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn settings_and_toolbar_close(_world: &mut BddWorld) {
+    expect::not_implemented("the settings menu and precise toolbar close");
 }
 
 #[then("Stretch also closes and the application returns to Ready")]
-fn stretch_closes_ready(world: &mut BddWorld) {
-    ops::assert_status_ready(world);
+fn stretch_closes_ready(_world: &mut BddWorld) {
+    expect::not_implemented("Stretch also closes and the application returns to Ready");
 }
 
 #[then("no new geometry displacement is accepted")]
-fn no_new_displacement(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn no_new_displacement(_world: &mut BddWorld) {
+    expect::not_implemented("no new geometry displacement is accepted");
 }

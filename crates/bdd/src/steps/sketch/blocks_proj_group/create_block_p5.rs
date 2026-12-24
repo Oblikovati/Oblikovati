@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `create-block` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -11,13 +12,15 @@ fn when_cancel_failure_window(world: &mut BddWorld) {
 }
 
 #[then("Create Block resets to Block3 with empty Description and no selection")]
-fn then_create_block_resets_block3(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+fn then_create_block_resets_block3(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Create Block resets to Block3 with empty Description and no selection",
+    );
 }
 
 #[then("OK and Apply are disabled and existing a and a:1 remain")]
-fn then_disabled_and_a_remains(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+fn then_disabled_and_a_remains(_world: &mut BddWorld) {
+    expect::not_implemented("OK and Apply are disabled and existing a and a:1 remain");
 }
 
 #[given("the user sets the separate lower-right circle color to red")]
@@ -36,23 +39,25 @@ fn when_clear_block_name(world: &mut BddWorld) {
 }
 
 #[then("Block Name is empty and OK and Apply remain enabled")]
-fn then_name_empty_ok_apply_enabled(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+fn then_name_empty_ok_apply_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("Block Name is empty and OK and Apply remain enabled");
 }
 
 #[then("a blank-labeled definition and an instance labeled :1 appear")]
-fn then_blank_def_and_colon_1_appear(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+fn then_blank_def_and_colon_1_appear(_world: &mut BddWorld) {
+    expect::not_implemented("a blank-labeled definition and an instance labeled :1 appear");
 }
 
 #[then("the dialog stays open proposing Block4 with cleared selection and Description")]
-fn then_dialog_open_proposing_block4(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+fn then_dialog_open_proposing_block4(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the dialog stays open proposing Block4 with cleared selection and Description",
+    );
 }
 
 #[then("the status shows 262 dimensions needed")]
 fn then_status_262(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+    expect::dimensions_needed(world, 262);
 }
 
 #[then("the dialog closes and the blank definition and :1 instance remain")]
@@ -61,16 +66,18 @@ fn then_dialog_closes_blank_remains(world: &mut BddWorld) {
 }
 
 #[then("those entries disappear and the parent red circle and 259 count return")]
-fn then_blank_disappears_259_returns(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+fn then_blank_disappears_259_returns(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "those entries disappear and the parent red circle and 259 count return",
+    );
 }
 
 #[then("those entries and the blue interrupted circle and 262 count return")]
-fn then_blank_returns_262(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+fn then_blank_returns_262(_world: &mut BddWorld) {
+    expect::not_implemented("those entries and the blue interrupted circle and 262 count return");
 }
 
 #[then("the empty-name trial is removed")]
-fn then_empty_name_trial_removed(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+fn then_empty_name_trial_removed(_world: &mut BddWorld) {
+    expect::not_implemented("the empty-name trial is removed");
 }

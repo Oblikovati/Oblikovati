@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Ellipse steps (`sketch/ellipse/measure.rs`, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,26 +18,26 @@ fn measure_rotated_ellipse(world: &mut BddWorld) {
 }
 
 #[then("Selection 1 is identified as Ellipse")]
-fn ellipse_selection(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn ellipse_selection(_world: &mut BddWorld) {
+    expect::not_implemented("Selection 1 is identified as Ellipse");
 }
 
 #[then("major and minor radii are 7.579 and 3.806 millimeters")]
 fn recorded_radii(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["7.579 mm", "3.806 mm"]);
 }
 
 #[then("major and minor diameters are 15.159 and 7.613 millimeters")]
 fn recorded_diameters(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["15.159 mm", "7.613 mm"]);
 }
 
 #[then("length is 36.758 millimeters")]
 fn recorded_perimeter(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["length", "36.758 mm"]);
 }
 
 #[then("global center is X 0.000, Y 27.574, Z -69.211 millimeters")]
-fn recorded_center(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn recorded_center(_world: &mut BddWorld) {
+    expect::not_implemented("global center is X 0.000, Y 27.574, Z -69.211 millimeters");
 }

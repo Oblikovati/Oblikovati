@@ -2,12 +2,13 @@
 //! Black-box 2D Sketch Cucumber steps for `block-properties` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("surrounding independent red curves remain red")]
-fn independent_red_curves_remain_red(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+fn independent_red_curves_remain_red(_world: &mut BddWorld) {
+    expect::not_implemented("surrounding independent red curves remain red");
 }
 
 #[when("the user close with Cancel and reopen Properties for the same block instance")]
@@ -16,14 +17,18 @@ fn close_cancel_reopen_same_props(world: &mut BddWorld) {
 }
 
 #[then("Line Color displays (255)(128)(64)")]
-fn line_color_displays_orange_rgb(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+fn line_color_displays_orange_rgb(_world: &mut BddWorld) {
+    expect::not_implemented("Line Color displays (255)(128)(64)");
 }
 
 #[then("Line Type and Line Weight display Default")]
-#[then("Line Type and Line Weight are Default")]
 fn type_and_weight_default(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+    expect::text_shown(world, &["Default"]);
+}
+
+#[then("Line Type and Line Weight are Default")]
+fn type_and_weight_default_2(_world: &mut BddWorld) {
+    expect::not_implemented("Line Type and Line Weight are Default");
 }
 
 #[when("the user click Cancel and clear selection")]
@@ -32,9 +37,13 @@ fn click_cancel_and_clear(world: &mut BddWorld) {
 }
 
 #[then("Geometry Properties is closed")]
-#[then("Geometry Properties closes without a further change")]
 fn props_is_closed(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+    expect::panel_open(world, &["Geometry Properties"], false);
+}
+
+#[then("Geometry Properties closes without a further change")]
+fn props_is_closed_2(_world: &mut BddWorld) {
+    expect::not_implemented("Geometry Properties closes without a further change");
 }
 
 #[when("the user close Geometry Properties with Cancel")]
@@ -43,8 +52,8 @@ fn close_props_cancel(world: &mut BddWorld) {
 }
 
 #[then("the block outlines display Red")]
-fn block_outlines_display_red(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+fn block_outlines_display_red(_world: &mut BddWorld) {
+    expect::not_implemented("the block outlines display Red");
 }
 
 #[when("the user press Ctrl+Y and click an empty canvas area")]
@@ -58,13 +67,13 @@ fn press_ctrl_z_again_and_reopen(world: &mut BddWorld) {
 }
 
 #[then("Line Color is Red")]
-fn line_color_is_red(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+fn line_color_is_red(_world: &mut BddWorld) {
+    expect::not_implemented("Line Color is Red");
 }
 
 #[then("Scale is unchecked with disabled 1,00 and Apply is disabled")]
-fn scale_unchecked_100_and_apply_disabled(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+fn scale_unchecked_100_and_apply_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("Scale is unchecked with disabled 1,00 and Apply is disabled");
 }
 
 #[given(

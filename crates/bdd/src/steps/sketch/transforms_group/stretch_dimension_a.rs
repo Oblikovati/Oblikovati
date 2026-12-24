@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch stretch (dimension_steps part a) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -23,13 +24,13 @@ fn toolbar_settings_opened(world: &mut BddWorld) {
 }
 
 #[then("Precise Input is unchecked and the toolbar disappears")]
-fn precise_unchecked_toolbar_gone(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn precise_unchecked_toolbar_gone(_world: &mut BddWorld) {
+    expect::not_implemented("Precise Input is unchecked and the toolbar disappears");
 }
 
 #[then("Stretch remains at endpoint entry with an unaccepted preview")]
-fn stretch_remains_at_endpoint(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn stretch_remains_at_endpoint(_world: &mut BddWorld) {
+    expect::not_implemented("Stretch remains at endpoint entry with an unaccepted preview");
 }
 
 #[when("Precise Input is checked again")]
@@ -38,8 +39,8 @@ fn precise_checked_again(world: &mut BddWorld) {
 }
 
 #[then("the toolbar returns")]
-fn toolbar_returns(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn toolbar_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the toolbar returns");
 }
 
 #[given(
@@ -55,13 +56,15 @@ fn precise_toolbar_and_triad_visible(world: &mut BddWorld) {
 }
 
 #[then("the triad appears at the sketch origin and X and Y display zero")]
-fn triad_at_origin_xy_zero(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn triad_at_origin_xy_zero(_world: &mut BddWorld) {
+    expect::not_implemented("the triad appears at the sketch origin and X and Y display zero");
 }
 
 #[then("Stretch and its toolbar close and the original visible diagonal remains")]
-fn stretch_closes_original_diag_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn stretch_closes_original_diag_remains(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Stretch and its toolbar close and the original visible diagonal remains",
+    );
 }
 
 #[given("the first dimension attempt produced no annotation and was canceled")]
@@ -81,12 +84,12 @@ fn annotation_placement_clicked(world: &mut BddWorld) {
 
 #[then("Edit Dimension identifies d150 with 164.5210814 mm")]
 fn edit_dim_d150_164(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["d150", "164.5210814 mm"]);
 }
 
 #[then("its extension lines show a vertical-component dimension")]
-fn extension_lines_vertical(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn extension_lines_vertical(_world: &mut BddWorld) {
+    expect::not_implemented("its extension lines show a vertical-component dimension");
 }
 
 #[when("Return and Escape are pressed")]
@@ -96,8 +99,8 @@ fn return_and_escape(world: &mut BddWorld) {
 
 #[then("the annotation remains")]
 #[then("the spacing dimension remains")]
-fn annotation_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn annotation_remains(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("d150 remains on the diagonal")]
@@ -121,8 +124,8 @@ fn click_near_upper_endpoint(world: &mut BddWorld) {
 }
 
 #[then("a Point candidate is shown")]
-fn point_candidate_shown(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn point_candidate_shown(_world: &mut BddWorld) {
+    expect::not_implemented("a Point candidate is shown");
 }
 
 #[when("the user clicks the candidate header, activates Base Point and clicks the endpoint")]
@@ -136,8 +139,10 @@ fn candidate_base_click_empty(world: &mut BddWorld) {
 #[then(
     "Stretch returns to geometry selection without establishing an accepted endpoint selection or showing a dimensional question"
 )]
-fn returns_geom_no_endpoint_or_dim_q(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn returns_geom_no_endpoint_or_dim_q(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Stretch returns to geometry selection without establishing an accepted endpoint selection or showing a dimensional question",
+    );
 }
 
 #[given("the user opens Stretch")]

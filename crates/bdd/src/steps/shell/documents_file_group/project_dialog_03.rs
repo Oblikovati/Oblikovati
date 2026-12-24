@@ -2,17 +2,18 @@
 //! Black-box Application / Shell Cucumber steps for `application/project-dialog` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
 #[then("it offers Make New Folder, OK and Cancel")]
-#[then("it offers Make New Folder, OK and cancels")]
 fn workspace_folder_folder_controls(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Make New Folder", "Cancel", "OK", "New"],
-        "workspace_folder_folder_controls",
-    );
+    expect::text_shown(world, &["Make New Folder", "OK", "Cancel"]);
+}
+
+#[then("it offers Make New Folder, OK and cancels")]
+fn workspace_folder_folder_controls_2(_world: &mut BddWorld) {
+    expect::not_implemented("it offers Make New Folder, OK and cancels");
 }
 
 #[when("I select Documents in the folder tree")]
@@ -24,17 +25,13 @@ fn workspace_folder_select_documents(world: &mut BddWorld) {
 }
 
 #[then("Documents is selected and its child folders are displayed")]
-fn workspace_folder_documents_open(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Documents"], "workspace_folder_documents_open");
+fn workspace_folder_documents_open(_world: &mut BddWorld) {
+    expect::not_implemented("Documents is selected and its child folders are displayed");
 }
 
 #[then("the Folder field displays Documents")]
 fn workspace_folder_folder_field(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Documents", "Folder"],
-        "workspace_folder_folder_field",
-    );
+    expect::text_shown(world, &["Documents"]);
 }
 
 #[when("I choose Cancel in the folder browser")]
@@ -49,11 +46,9 @@ fn workspace_folder_browser_closed(world: &mut BddWorld) {
 }
 
 #[then("the wizard still displays the previous workspace folder and project file location")]
-fn workspace_folder_locations_kept(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["File", "Workspace", "Project", "Folder"],
-        "workspace_folder_locations_kept",
+fn workspace_folder_locations_kept(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the wizard still displays the previous workspace folder and project file location",
     );
 }
 
@@ -65,7 +60,7 @@ fn workspace_folder_cancel_wizard(world: &mut BddWorld) {
 
 #[then("the Projects dialog is displayed")]
 fn workspace_folder_projects_shown(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Projects"], "workspace_folder_projects_shown");
+    expect::text_shown(world, &["Projects"]);
 }
 
 #[when("I choose OK in the folder browser")]
@@ -75,21 +70,15 @@ fn workspace_folder_accept_folder(world: &mut BddWorld) {
 }
 
 #[then("the wizard displays Documents as the workspace folder")]
-fn workspace_folder_workspace_is_documents(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Documents", "Workspace", "Folder"],
-        "workspace_folder_workspace_is_documents",
-    );
+fn workspace_folder_workspace_is_documents(_world: &mut BddWorld) {
+    expect::not_implemented("the wizard displays Documents as the workspace folder");
 }
 
 #[then(
     "the displayed project file location is inside Documents and uses the displayed project name"
 )]
-fn workspace_folder_file_in_documents(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["File", "Name", "Documents", "Project"],
-        "workspace_folder_file_in_documents",
+fn workspace_folder_file_in_documents(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the displayed project file location is inside Documents and uses the displayed project name",
     );
 }

@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `points-import` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -24,12 +25,15 @@ fn right_click_upper_spline_segment(world: &mut BddWorld) {
 
 #[then("the context menu offers Convert to CV Spline, Fit Method and Insert Point")]
 fn context_menu_offers_spline_core_commands(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(
+        world,
+        &["Convert to CV Spline", "Fit Method", "Insert Point"],
+    );
 }
 
 #[then("it also offers curvature, handle, closure and tension commands")]
-fn context_menu_offers_curvature_handle_closure_tension(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn context_menu_offers_curvature_handle_closure_tension(_world: &mut BddWorld) {
+    expect::not_implemented("it also offers curvature, handle, closure and tension commands");
 }
 
 #[when("the user dismiss the context menu")]
@@ -38,13 +42,13 @@ fn dismiss_context_menu(world: &mut BddWorld) {
 }
 
 #[then("the selection candidate reads Spline")]
-fn selection_candidate_reads_spline(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn selection_candidate_reads_spline(_world: &mut BddWorld) {
+    expect::not_implemented("the selection candidate reads Spline");
 }
 
 #[then("the candidate changes to Dimension (Sketch3) in this crowded fixture")]
-fn candidate_changes_to_dimension_sketch3(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn candidate_changes_to_dimension_sketch3(_world: &mut BddWorld) {
+    expect::not_implemented("the candidate changes to Dimension (Sketch3) in this crowded fixture");
 }
 
 #[when("the user clicks the recorded empty canvas location (1000, 850) in that window")]
@@ -53,8 +57,10 @@ fn click_empty_canvas_location(world: &mut BddWorld) {
 }
 
 #[then("the candidate selector closes without applying a context editing command")]
-fn candidate_selector_closes(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn candidate_selector_closes(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the candidate selector closes without applying a context editing command",
+    );
 }
 
 #[given(
@@ -84,7 +90,7 @@ fn open_options_dialog(world: &mut BddWorld) {
 #[then("Create lines remains selected")]
 #[then("the previously accepted Create lines setting is selected")]
 fn create_lines_remains_selected(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::selected(world, 1);
 }
 
 #[when("the user accept Options and open the workbook")]
@@ -93,11 +99,13 @@ fn accept_options_and_open_workbook(world: &mut BddWorld) {
 }
 
 #[then("Open closes without an error window")]
-fn open_closes_without_error(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn open_closes_without_error(_world: &mut BddWorld) {
+    expect::not_implemented("Open closes without an error window");
 }
 
 #[then("connecting geometry follows the recorded L near the existing imported points")]
-fn connecting_geometry_follows_l(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn connecting_geometry_follows_l(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "connecting geometry follows the recorded L near the existing imported points",
+    );
 }

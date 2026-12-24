@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Box (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count_at_least, select_refs},
         shared::{
-            assert_panel_closed, assert_text_visible, assert_widget_disabled,
-            assert_widget_visible, click_part_widget, execute_part_command, open_part_fixture,
-            right_click_part_widget, tap_part_key, type_part_text,
+            assert_panel_closed, assert_text_visible, assert_widget_disabled, click_part_widget,
+            execute_part_command, open_part_fixture, right_click_part_widget, tap_part_key,
+            type_part_text,
         },
     },
     world::BddWorld,
@@ -47,8 +48,8 @@ fn ff_box_when_selects_xy_and_center(world: &mut BddWorld) {
 }
 
 #[then("a rounded freeform box preview appears and OK is enabled")]
-fn ff_box_then_rounded_preview_and_ok_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn ff_box_then_rounded_preview_and_ok_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("a rounded freeform box preview appears and OK is enabled");
 }
 
 #[given("a Box preview is placed on XY Plane with each Faces count set to 2")]
@@ -76,8 +77,8 @@ fn ff_box_when_enables_length_symmetry(world: &mut BddWorld) {
 }
 
 #[then("a symmetry plane is displayed in the preview")]
-fn ff_box_then_symmetry_plane_displayed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Box");
+fn ff_box_then_symmetry_plane_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("a symmetry plane is displayed in the preview");
 }
 
 #[then("Form1 appears and Freeform editing opens")]
@@ -122,8 +123,8 @@ fn ff_box_when_starts_box_xy_and_center(world: &mut BddWorld) {
 }
 
 #[then("a box preview appears and OK is enabled")]
-fn ff_box_then_box_preview_and_ok_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn ff_box_then_box_preview_and_ok_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("a box preview appears and OK is enabled");
 }
 
 #[when("the user changes Length from 75 mm to 150 mm")]
@@ -145,8 +146,8 @@ fn ff_box_when_enables_width_and_height_symmetry(world: &mut BddWorld) {
 }
 
 #[then("both checkboxes are checked")]
-fn ff_box_then_both_checkboxes_are_checked(world: &mut BddWorld) {
-    assert_widget_visible(world, "Box");
+fn ff_box_then_both_checkboxes_are_checked(_world: &mut BddWorld) {
+    expect::not_implemented("both checkboxes are checked");
 }
 
 #[then("the additional preview disappears")]

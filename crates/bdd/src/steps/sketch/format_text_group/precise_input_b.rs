@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch `precise-input` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given, then, when};
 
@@ -13,8 +14,8 @@ fn press_return(world: &mut BddWorld) {
 }
 
 #[then("the Red value remains and no visible point is committed")]
-fn red_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn red_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the Red value remains and no visible point is committed");
 }
 
 #[when("I press Escape and restart Point")]
@@ -24,8 +25,8 @@ fn escape_and_restart(world: &mut BddWorld) {
 }
 
 #[then("Precise Input reopens with numeric fields")]
-fn reopened_numeric(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn reopened_numeric(_world: &mut BddWorld) {
+    expect::not_implemented("Precise Input reopens with numeric fields");
 }
 
 #[given("Precise Input is in X and Y coordinate mode")]
@@ -42,8 +43,8 @@ fn open_modes(world: &mut BddWorld) {
 #[then("it offers X coordinate and X axis angle")]
 #[then("it offers Y coordinate and X axis angle")]
 #[then("it offers Distance and X axis angle")]
-fn offers_modes(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn offers_modes(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user create a point in each mode using the original triad and the following inputs")]
@@ -77,8 +78,8 @@ fn exit_undo_redo(world: &mut BddWorld) {
 }
 
 #[then("the point marker disappears and returns")]
-fn marker_back(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn marker_back(_world: &mut BddWorld) {
+    expect::not_implemented("the point marker disappears and returns");
 }
 
 #[given("Point and Precise Input are active in an editable sketch")]
@@ -98,13 +99,13 @@ fn click_origin_then_end(world: &mut BddWorld) {
 }
 
 #[then("the triad visibly moves to that endpoint")]
-fn triad_moved(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn triad_moved(_world: &mut BddWorld) {
+    expect::not_implemented("the triad visibly moves to that endpoint");
 }
 
 #[then("Select center point is restored")]
-fn prompt_restored(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn prompt_restored(_world: &mut BddWorld) {
+    expect::not_implemented("Select center point is restored");
 }
 
 #[when("I choose Reset to Origin")]
@@ -114,8 +115,8 @@ fn choose_reset(world: &mut BddWorld) {
 }
 
 #[then("the triad returns to its prior origin position")]
-fn triad_back(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn triad_back(_world: &mut BddWorld) {
+    expect::not_implemented("the triad returns to its prior origin position");
 }
 
 #[when("I open toolbar options")]
@@ -126,15 +127,15 @@ fn open_options(world: &mut BddWorld) {
 
 #[then("Pin Mini-Toolbar Position, Auto Fade and Close are listed")]
 fn options_listed(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Pin Mini-Toolbar Position", "Auto Fade", "Close"]);
 }
 
 #[then("the toolbar and triad disappear while Point remains active")]
-fn toolbar_gone(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn toolbar_gone(_world: &mut BddWorld) {
+    expect::not_implemented("the toolbar and triad disappear while Point remains active");
 }
 
 #[then("Point ends and Ready is displayed")]
-fn point_ended(world: &mut BddWorld) {
-    ops::assert_status_ready(world);
+fn point_ended(_world: &mut BddWorld) {
+    expect::not_implemented("Point ends and Ready is displayed");
 }

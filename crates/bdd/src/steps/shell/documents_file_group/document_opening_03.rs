@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-opening` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,11 +13,9 @@ fn lists_details_control(world: &mut BddWorld) {
 }
 
 #[then("files are displayed in rows with Name, Date modified, Type and Size columns")]
-fn lists_shown_as_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Name", "Type", "Size", "Date modified"],
-        "lists_shown_as_rows",
+fn lists_shown_as_rows(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "files are displayed in rows with Name, Date modified, Type and Size columns",
     );
 }
 
@@ -31,8 +30,8 @@ fn lists_sorted_down(world: &mut BddWorld) {
 }
 
 #[then("the file list is sorted by increasing size")]
-fn lists_sorted_up(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["File", "Size"], "lists_sorted_up");
+fn lists_sorted_up(_world: &mut BddWorld) {
+    expect::not_implemented("the file list is sorted by increasing size");
 }
 
 #[given("OpenSortLarge.opd is selected with its file name and preview displayed")]
@@ -82,24 +81,24 @@ fn lists_choose_up(world: &mut BddWorld) {
 
 #[then("the parent folder contents are displayed")]
 #[then("the parent folder contents are displayed again")]
-fn lists_parent_shown(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Folder"], "lists_parent_shown");
+fn lists_parent_shown(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the child folder is highlighted in the list")]
 #[then("the child folder is highlighted")]
-fn lists_child_highlighted(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Folder"], "lists_child_highlighted");
+fn lists_child_highlighted(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the file name field retains the part name")]
-fn lists_name_retained(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part", "File", "Name"], "lists_name_retained");
+fn lists_name_retained(_world: &mut BddWorld) {
+    expect::not_implemented("the file name field retains the part name");
 }
 
 #[then("the preview area shows a placeholder for the selected folder")]
-fn lists_folder_placeholder(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Preview", "Folder"], "lists_folder_placeholder");
+fn lists_folder_placeholder(_world: &mut BddWorld) {
+    expect::not_implemented("the preview area shows a placeholder for the selected folder");
 }
 
 #[when("I choose Forward")]
@@ -109,17 +108,13 @@ fn lists_choose_forward(world: &mut BddWorld) {
 }
 
 #[then("the child folder contents are displayed again")]
-fn lists_child_shown(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Folder"], "lists_child_shown");
+fn lists_child_shown(_world: &mut BddWorld) {
+    expect::not_implemented("the child folder contents are displayed again");
 }
 
 #[then("the file name field and preview display the previously selected part")]
-fn lists_previous_part(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part", "File", "Preview", "Name"],
-        "lists_previous_part",
-    );
+fn lists_previous_part(_world: &mut BddWorld) {
+    expect::not_implemented("the file name field and preview display the previously selected part");
 }
 
 #[given("the file name field retains the name of a part in a child folder")]
@@ -139,18 +134,18 @@ fn lists_select_child(world: &mut BddWorld) {
 }
 
 #[then("the dialog remains open and displays the child folder contents")]
-fn lists_in_child(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Open", "Folder"], "lists_in_child");
+fn lists_in_child(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog remains open and displays the child folder contents");
 }
 
 #[then("the file name field still contains the part name")]
-fn lists_name_kept(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part", "File", "Name"], "lists_name_kept");
+fn lists_name_kept(_world: &mut BddWorld) {
+    expect::not_implemented("the file name field still contains the part name");
 }
 
 #[then("the part preview is displayed")]
-fn lists_part_preview(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part", "Preview"], "lists_part_preview");
+fn lists_part_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the part preview is displayed");
 }
 
 #[given("the Open dialog is open in the MCAD Software as a restored window")]
@@ -166,13 +161,15 @@ fn lists_maximize(world: &mut BddWorld) {
 }
 
 #[then("the dialog expands to fill the available screen")]
-fn lists_fills_screen(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["expands", "fill", "screen"], "lists_fills_screen");
+fn lists_fills_screen(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog expands to fill the available screen");
 }
 
 #[then("the file list, navigation pane, preview and bottom actions remain visible")]
-fn lists_all_visible(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["File", "Preview"], "lists_all_visible");
+fn lists_all_visible(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the file list, navigation pane, preview and bottom actions remain visible",
+    );
 }
 
 #[when("I restore the Open dialog")]
@@ -182,8 +179,8 @@ fn lists_restore(world: &mut BddWorld) {
 }
 
 #[then("it returns to its previous window size and position")]
-fn lists_restored_size(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Size"], "lists_restored_size");
+fn lists_restored_size(_world: &mut BddWorld) {
+    expect::not_implemented("it returns to its previous window size and position");
 }
 
 #[given(
@@ -200,26 +197,20 @@ fn lists_open_type_list(world: &mut BddWorld) {
 }
 
 #[then("the list offers a combined native-document filter")]
-fn lists_combined_filter(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["list", "offers", "combined"],
-        "lists_combined_filter",
-    );
+fn lists_combined_filter(_world: &mut BddWorld) {
+    expect::not_implemented("the list offers a combined native-document filter");
 }
 
 #[then("it includes separate filters for assemblies, drawings, parts and presentations")]
-fn lists_separate_filters(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["includes", "separate", "filters"],
-        "lists_separate_filters",
+fn lists_separate_filters(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "it includes separate filters for assemblies, drawings, parts and presentations",
     );
 }
 
 #[then("additional file-format filters are visible")]
-fn lists_other_filters(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["File"], "lists_other_filters");
+fn lists_other_filters(_world: &mut BddWorld) {
+    expect::not_implemented("additional file-format filters are visible");
 }
 
 #[when("I dismiss the list without choosing a different filter")]
@@ -229,15 +220,15 @@ fn lists_dismiss_types(world: &mut BddWorld) {
 }
 
 #[then("the previous file-type filter remains displayed")]
-fn lists_filter_kept(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["File", "Type"], "lists_filter_kept");
+fn lists_filter_kept(_world: &mut BddWorld) {
+    expect::not_implemented("the previous file-type filter remains displayed");
 }
 
 #[then("the selected part name and preview remain displayed")]
 #[then("the part name and preview remain displayed")]
 #[then("the part name and preview remain displayed behind the menu")]
-fn lists_part_name_kept(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part", "Preview", "Name"], "lists_part_name_kept");
+fn lists_part_name_kept(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("files are displayed in Details view")]

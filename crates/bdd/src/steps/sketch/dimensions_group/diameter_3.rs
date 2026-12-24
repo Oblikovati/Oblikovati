@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-diameter` part 3 (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -28,8 +29,8 @@ fn select_circle_edge_and_place(world: &mut BddWorld) {
 }
 
 #[then("Edit Dimension d45 initially shows 7.9079750 mm")]
-fn d45_shows_79079750(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn d45_shows_79079750(_world: &mut BddWorld) {
+    expect::not_implemented("Edit Dimension d45 initially shows 7.9079750 mm");
 }
 
 #[when("the user type 6 and press Enter then Escape")]
@@ -39,12 +40,13 @@ fn type_6_enter_escape(world: &mut BddWorld) {
 
 #[then("the indicator reads 113 dimensions needed")]
 fn indicator_113(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::dimensions_needed(world, 113);
 }
 
 #[then("the 7.908 annotation returns and the indicator reads 112 dimensions needed")]
 fn annotation_7908_and_112(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::label_shown(world, "7.908");
+    expect::dimensions_needed(world, 112);
 }
 
 #[when("the user invoke General Dimension and select that circle")]
@@ -58,18 +60,18 @@ fn click_to_place_another_diameter(world: &mut BddWorld) {
 }
 
 #[then("Create Diameter Dimension reports Sketch dimension already exists")]
-fn create_diameter_reports_duplicate(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn create_diameter_reports_duplicate(_world: &mut BddWorld) {
+    expect::not_implemented("Create Diameter Dimension reports Sketch dimension already exists");
 }
 
 #[then("Cancel is offered")]
 fn cancel_is_offered(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Cancel"]);
 }
 
 #[then("General Dimension requests geometry again")]
-fn general_dimension_requests_geometry_again(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn general_dimension_requests_geometry_again(_world: &mut BddWorld) {
+    expect::not_implemented("General Dimension requests geometry again");
 }
 
 #[when("the user invoke General Dimension and click the d45 annotation")]
@@ -89,12 +91,14 @@ fn editor_closes_and_d_requests_geometry(world: &mut BddWorld) {
 
 #[then("the editor shows 6 mm")]
 fn editor_shows_6_mm(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["6 mm"]);
 }
 
 #[then("the editor and General Dimension close and the MCAD Software is Ready")]
-fn editor_and_d_close_ready(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn editor_and_d_close_ready(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the editor and General Dimension close and the MCAD Software is Ready",
+    );
 }
 
 #[given(
@@ -115,8 +119,8 @@ fn d_selects_circle_and_places_diameter(world: &mut BddWorld) {
 }
 
 #[then("Edit Dimension d0 opens with its value selected")]
-fn d0_opens_selected(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn d0_opens_selected(_world: &mut BddWorld) {
+    expect::not_implemented("Edit Dimension d0 opens with its value selected");
 }
 
 #[when("8 then Enter are pressed")]
@@ -125,13 +129,13 @@ fn eight_then_enter_pressed(world: &mut BddWorld) {
 }
 
 #[then("the 8 mm diameter is accepted")]
-fn eight_mm_diameter_accepted(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn eight_mm_diameter_accepted(_world: &mut BddWorld) {
+    expect::not_implemented("the 8 mm diameter is accepted");
 }
 
 #[then("existing sketch geometry visibly changes scale and placement")]
-fn existing_geometry_scales_and_moves(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn existing_geometry_scales_and_moves(_world: &mut BddWorld) {
+    expect::not_implemented("existing sketch geometry visibly changes scale and placement");
 }
 
 #[given(

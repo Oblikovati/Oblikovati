@@ -7,6 +7,7 @@ use crate::{
     steps::shell::{
         capture_and_verify_vulkan_frame, open_document_wire, open_pinned_in_live_window,
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::given;
@@ -14,12 +15,11 @@ use oblikovati_api::{
     json::EmptyObject,
     wire::{ActivateDocumentArgs, OccurrenceInfo},
 };
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The application takes about one typed character in a frame, and a software display shows ten
 /// frames in one second: a long name needs more than three seconds.
 const WIDGET_WAIT_TIMEOUT: Duration = Duration::from_secs(10);
-const WIDGET_POLL_INTERVAL: Duration = Duration::from_millis(50);
 
 pub(crate) fn record_wire(world: &mut BddWorld, action: &str) {
     world
@@ -71,57 +71,42 @@ pub(crate) fn target_name(world: &BddWorld) -> String {
 }
 
 pub(crate) fn wait_for_widget(world: &BddWorld, query: &str) -> A11yNode {
-    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
-    loop {
-        let last_err = match world.find_widget(query) {
-            Ok(node) => return node,
-            Err(err) => err,
-        };
-        assert!(
-            Instant::now() < deadline,
-            "accessible widget {query:?} did not appear within {WIDGET_WAIT_TIMEOUT:?} (last error: {last_err}; nodes: {:?})",
-            world.query_widgets().map(|v| v
-                .into_iter()
-                .take(25)
-                .map(|n| format!("{}:{}", n.role, n.name))
-                .collect::<Vec<_>>())
-        );
-        std::thread::sleep(WIDGET_POLL_INTERVAL);
-    }
+    wait_for(WIDGET_WAIT_TIMEOUT, || world.find_widget(query).ok()).unwrap_or_else(|| {
+        panic!(
+            "accessible widget {query:?} did not appear within {WIDGET_WAIT_TIMEOUT:?} (nodes: {})",
+            crate::steps::drawing::canvas_coords::visible_widget_summary(world)
+        )
+    })
 }
 
 pub(crate) fn wait_for_widget_enabled(world: &BddWorld, query: &str, expected: bool) -> A11yNode {
-    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
-    loop {
-        if let Ok(node) = world.find_widget(query)
-            && node.enabled == expected
-        {
-            return node;
-        }
-        assert!(
-            Instant::now() < deadline,
+    let reached = || {
+        world
+            .find_widget(query)
+            .ok()
+            .filter(|node| node.enabled == expected)
+    };
+    wait_for(WIDGET_WAIT_TIMEOUT, reached).unwrap_or_else(|| {
+        panic!(
             "accessible widget {query:?} did not reach enabled={expected} within {WIDGET_WAIT_TIMEOUT:?} (current: {:?})",
             world.find_widget(query)
-        );
-        std::thread::sleep(WIDGET_POLL_INTERVAL);
-    }
+        )
+    })
 }
 
 pub(crate) fn wait_for_widget_checked(world: &BddWorld, query: &str, expected: bool) -> A11yNode {
-    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
-    loop {
-        if let Ok(node) = world.find_widget(query)
-            && node.checked == expected
-        {
-            return node;
-        }
-        assert!(
-            Instant::now() < deadline,
+    let reached = || {
+        world
+            .find_widget(query)
+            .ok()
+            .filter(|node| node.checked == expected)
+    };
+    wait_for(WIDGET_WAIT_TIMEOUT, reached).unwrap_or_else(|| {
+        panic!(
             "accessible widget {query:?} did not reach checked={expected} within {WIDGET_WAIT_TIMEOUT:?} (current: {:?})",
             world.find_widget(query)
-        );
-        std::thread::sleep(WIDGET_POLL_INTERVAL);
-    }
+        )
+    })
 }
 
 pub(crate) fn click_widget_live(world: &mut BddWorld, query: &str) -> A11yNode {
@@ -146,14 +131,9 @@ pub(crate) fn double_click_widget_live(world: &mut BddWorld, query: &str) -> A11
 }
 
 pub(crate) fn assert_widget_absent(world: &BddWorld, query: &str) {
-    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
-    while Instant::now() < deadline {
-        if world.find_widget(query).is_err() {
-            return;
-        }
-        std::thread::sleep(WIDGET_POLL_INTERVAL);
-    }
-    panic!("expected accessible widget {query:?} to be absent");
+    let absent = || world.find_widget(query).is_err().then_some(());
+    wait_for(WIDGET_WAIT_TIMEOUT, absent)
+        .unwrap_or_else(|| panic!("expected accessible widget {query:?} to be absent"));
 }
 
 pub(crate) fn refresh_assembly_state(world: &mut BddWorld) {

@@ -2,19 +2,18 @@
 //! Black-box Application / Shell Cucumber steps for `appearance_editor_b` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("Weathering has a separate enable checkbox")]
-fn weathering_enabled(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn weathering_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("Weathering has a separate enable checkbox");
 }
 
 #[then("Tint is a separate optional section")]
-fn tint_unchecked(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn tint_unchecked(_world: &mut BddWorld) {
+    expect::not_implemented("Tint is a separate optional section");
 }
 
 #[given(regex = r"^the (Cutouts|Self Illumination|Bump|Tint) effect is unchecked$")]
@@ -34,16 +33,19 @@ fn optional_controls_disabled(world: &mut BddWorld, labels: String) {
 }
 
 #[then("the effect remains unchecked")]
-fn disclosure_preserves_draft(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn disclosure_preserves_draft(_world: &mut BddWorld) {
+    expect::not_implemented("the effect remains unchecked");
 }
 
 #[given("Reflectivity is unchecked")]
-#[then("Reflectivity remains unchecked")]
 fn reflectivity_unchecked(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_appearances_listed(world);
+}
+
+#[then("Reflectivity remains unchecked")]
+fn reflectivity_unchecked_2(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Reflectivity"], false);
 }
 
 #[when("I expand Reflectivity")]
@@ -52,9 +54,8 @@ fn expand_reflectivity(world: &mut BddWorld) {
 }
 
 #[then("Direct and Oblique controls are visible but disabled")]
-fn reflectivity_controls_disabled(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn reflectivity_controls_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("Direct and Oblique controls are visible but disabled");
 }
 
 #[when("I enable Reflectivity")]
@@ -64,14 +65,12 @@ fn enable_reflectivity(world: &mut BddWorld) {
 
 #[then("Direct and Oblique controls become enabled")]
 fn reflectivity_controls_enabled(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+    expect::widget_enabled(world, &["Direct", "Oblique"], true);
 }
 
 #[then("the appearance preview changes to a reflective surface")]
-fn reflectivity_changes_preview(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn reflectivity_changes_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the appearance preview changes to a reflective surface");
 }
 
 #[given("Transparency is unchecked")]
@@ -87,14 +86,21 @@ fn enable_transparency(world: &mut BddWorld) {
 
 #[then("Amount, Image, Image Fade, Translucency and Refraction are shown")]
 fn transparency_fields(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+    expect::text_shown(
+        world,
+        &[
+            "Amount",
+            "Image",
+            "Image Fade",
+            "Translucency",
+            "Refraction",
+        ],
+    );
 }
 
 #[then("the preview changes to show transparency")]
-fn transparent_preview(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn transparent_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the preview changes to show transparency");
 }
 
 #[when("I open the Refraction preset list")]
@@ -104,8 +110,12 @@ fn open_refraction(world: &mut BddWorld) {
 
 #[then("the list offers Air, Water, Alcohol, Quartz, Glass, Diamond and Custom")]
 fn refraction_presets(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+    expect::text_shown(
+        world,
+        &[
+            "Air", "Water", "Alcohol", "Quartz", "Glass", "Diamond", "Custom",
+        ],
+    );
 }
 
 #[given(
@@ -183,14 +193,12 @@ fn new_appearance(world: &mut BddWorld, name: String) {
 
 #[then("the Metal section shows Type Aluminum and Finish Polished")]
 fn metal_defaults(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+    expect::text_shown(world, &["Type Aluminum", "Finish Polished"]);
 }
 
 #[then("Relief Pattern, Cutouts and Tint are separate unchecked sections")]
-fn optional_sections(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn optional_sections(_world: &mut BddWorld) {
+    expect::not_implemented("Relief Pattern, Cutouts and Tint are separate unchecked sections");
 }
 
 #[when("I open the Metal Type list")]
@@ -202,8 +210,19 @@ fn open_alloys(world: &mut BddWorld) {
     "it offers Aluminum, Anodized Aluminum, Chrome, Copper, Brass, Bronze, Stainless Steel and Zinc"
 )]
 fn alloy_choices(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+    expect::text_shown(
+        world,
+        &[
+            "Aluminum",
+            "Anodized Aluminum",
+            "Chrome",
+            "Copper",
+            "Brass",
+            "Bronze",
+            "Stainless Steel",
+            "Zinc",
+        ],
+    );
 }
 
 #[when("I select Brass")]
@@ -212,9 +231,8 @@ fn choose_brass(world: &mut BddWorld) {
 }
 
 #[then("the preview becomes gold colored")]
-fn gold_preview(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn gold_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the preview becomes gold colored");
 }
 
 #[when("I open the Finish list")]
@@ -224,8 +242,7 @@ fn open_finishes(world: &mut BddWorld) {
 
 #[then("it offers Polished, Semi-polished, Satin and Brushed")]
 fn finish_choices(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+    expect::text_shown(world, &["Polished", "Semi-polished", "Satin", "Brushed"]);
 }
 
 #[when("I open the preview options menu")]
@@ -234,9 +251,8 @@ fn open_options(world: &mut BddWorld) {
 }
 
 #[then("it contains Scene, Environment and Render Settings submenus")]
-fn submenus(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn submenus(_world: &mut BddWorld) {
+    expect::not_implemented("it contains Scene, Environment and Render Settings submenus");
 }
 
 #[when("I choose Cube from the Scene submenu")]
@@ -245,9 +261,8 @@ fn choose_cube(world: &mut BddWorld) {
 }
 
 #[then("the appearance preview shows a cube")]
-fn cube_preview(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn cube_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the appearance preview shows a cube");
 }
 
 #[when("I open the preview Environment submenu")]
@@ -257,8 +272,7 @@ fn open_environment(world: &mut BddWorld) {
 
 #[then("it offers Grid Light, Plaza, Snowfield and Warm Light")]
 fn environment_choices(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+    expect::text_shown(world, &["Grid Light", "Plaza", "Snowfield", "Warm Light"]);
 }
 
 #[when("I open the preview Render Settings submenu")]
@@ -267,9 +281,8 @@ fn open_render_settings(world: &mut BddWorld) {
 }
 
 #[then("Quick is shown as the selected setting")]
-fn quick_selected(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn quick_selected(_world: &mut BddWorld) {
+    expect::not_implemented("Quick is shown as the selected setting");
 }
 
 #[given("a generic appearance has no image selected")]

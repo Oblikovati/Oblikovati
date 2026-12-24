@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-radius` part 1 (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -23,8 +24,8 @@ fn press_4_then_return(world: &mut BddWorld) {
 
 #[then("annotation 4 remains and the arc shrinks")]
 #[then("the arc shrinks and the radius annotation displays 4")]
-fn annotation_4_and_arc_shrinks(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_4_and_arc_shrinks(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("Measure selects the arc")]
@@ -35,13 +36,13 @@ fn measure_selects_arc(world: &mut BddWorld) {
 #[then("Radius is 4.000 mm and Diameter is 8.000 mm")]
 #[then("displayed Radius is 4.000 mm and Diameter is 8.000 mm")]
 fn measure_radius_4_diameter_8(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Radius", "4.000 mm", "Diameter", "8.000 mm"]);
 }
 
 #[then("Length is 9.885 mm and Angle is 141.59 degrees")]
 #[then("displayed Length is 9.885 mm and Angle is 141.59 degrees")]
 fn measure_length_9_885_angle_141_59(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Length", "9.885 mm", "Angle", "141.59"]);
 }
 
 #[given("the user opens General Dimension and selects d44 to reopen its editor")]
@@ -71,8 +72,8 @@ fn reopen_d44_annotation(world: &mut BddWorld) {
 }
 
 #[then("4 mm is selected")]
-fn four_mm_selected(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn four_mm_selected(_world: &mut BddWorld) {
+    expect::not_implemented("4 mm is selected");
 }
 
 #[given("the user starts General Dimension and selects the arc")]
@@ -91,8 +92,8 @@ fn choose_radius_through_menu(world: &mut BddWorld) {
 }
 
 #[then("the preview disappears and Ready is displayed with the arc retained")]
-fn preview_disappears_ready_arc_retained(world: &mut BddWorld) {
-    ops::assert_status_ready(world);
+fn preview_disappears_ready_arc_retained(_world: &mut BddWorld) {
+    expect::not_implemented("the preview disappears and Ready is displayed with the arc retained");
 }
 
 #[given(
@@ -114,12 +115,12 @@ fn reopen_measure_and_select_arc(world: &mut BddWorld) {
 
 #[then("displayed Radius is 7.154 mm and Diameter is 14.307 mm")]
 fn measure_radius_7_154(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Radius", "7.154 mm", "Diameter", "14.307 mm"]);
 }
 
 #[then("displayed Length is 17.677 mm and Angle is 141.59 degrees")]
 fn measure_length_17_677(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Length", "17.677 mm", "Angle", "141.59"]);
 }
 
 #[when("the user close Measure and redo the radius edit")]
@@ -128,8 +129,8 @@ fn close_measure_and_redo(world: &mut BddWorld) {
 }
 
 #[then("the displayed center remains 0.000 then 25.905 then 24.025 mm")]
-fn measure_center_25_905_24_025(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn measure_center_25_905_24_025(_world: &mut BddWorld) {
+    expect::not_implemented("the displayed center remains 0.000 then 25.905 then 24.025 mm");
 }
 
 #[given("an arc exists in the active sketch")]
@@ -148,10 +149,14 @@ fn reenter_dimension_and_place(world: &mut BddWorld) {
     ops::add_dimension(world, "radius", "", "25 mm", false);
 }
 
-#[then("d73 opens with 18.9802037 mm selected")]
 #[given("placement opens d73 with 18.9802037 mm selected")]
 fn d73_opens_18_9802037(world: &mut BddWorld) {
     ops::assert_sketch_healthy(world);
+}
+
+#[then("d73 opens with 18.9802037 mm selected")]
+fn d73_opens_18_9802037_2(_world: &mut BddWorld) {
+    expect::not_implemented("d73 opens with 18.9802037 mm selected");
 }
 
 #[when("the user press D and select the arc curve away from its midpoint")]

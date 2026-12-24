@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `rectangle-center` (rectangle_center_c) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -27,8 +28,8 @@ fn accept_eight(world: &mut BddWorld) {
 }
 
 #[then("the top edge and diagonal intersection move upward visibly")]
-fn moved_up(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn moved_up(_world: &mut BddWorld) {
+    expect::not_implemented("the top edge and diagonal intersection move upward visibly");
 }
 
 #[when("the user open Measure and select the center point")]
@@ -38,7 +39,7 @@ fn measure_center(world: &mut BddWorld) {
 
 #[then("Measure reports center Point (0,-16.513,4.675) mm")]
 fn moved_center(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::text_shown(world, &["0", "-16.513", "4.675"]);
 }
 
 #[when("the user clear the selection and select the vertical edge")]
@@ -47,13 +48,13 @@ fn select_vertical(world: &mut BddWorld) {
 }
 
 #[then("the selected vertical Curve length is 8.000 mm")]
-fn vertical_eight(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn vertical_eight(_world: &mut BddWorld) {
+    expect::not_implemented("the selected vertical Curve length is 8.000 mm");
 }
 
 #[then("width annotation 4 and construction diagonals remain visible")]
-fn width_retained(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn width_retained(_world: &mut BddWorld) {
+    expect::not_implemented("width annotation 4 and construction diagonals remain visible");
 }
 
 #[given("Measure is closed after accepting height 8")]
@@ -62,16 +63,18 @@ fn accepted_height(world: &mut BddWorld) {
 }
 
 #[then("height annotation 6 and the shorter shape return")]
-fn shorter(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn shorter(_world: &mut BddWorld) {
+    expect::not_implemented("height annotation 6 and the shorter shape return");
 }
 
 #[then("height annotation 8 and the taller shape return")]
-fn taller(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn taller(_world: &mut BddWorld) {
+    expect::not_implemented("height annotation 8 and the taller shape return");
 }
 
 #[then("the center-marker location changes with the shape while width annotation 4 remains")]
-fn marker_moves(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn marker_moves(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the center-marker location changes with the shape while width annotation 4 remains",
+    );
 }

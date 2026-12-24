@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Hole presets and sketch placement (`solid-model/hole`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_disabled,
-        assert_widget_visible, cancel_part_panel, click_part_widget, ensure_live_sketch_rect,
-        ensure_live_solid_box, open_part_fixture, open_part_panel, verify_live_viewport,
+        assert_panel_closed, assert_widget_disabled, cancel_part_panel, click_part_widget,
+        ensure_live_sketch_rect, ensure_live_solid_box, open_part_fixture, open_part_panel,
     },
     world::BddWorld,
 };
@@ -18,13 +18,13 @@ fn reopen_and_expand_input_geometry(world: &mut BddWorld) {
 }
 
 #[then("the Positions selector shows one position")]
-fn positions_shows_one_position(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hole");
+fn positions_shows_one_position(_world: &mut BddWorld) {
+    expect::not_implemented("the Positions selector shows one position");
 }
 
 #[then("the menu shows sort-order and new-hole-default choices")]
-fn menu_shows_sort_and_default_choices(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hole");
+fn menu_shows_sort_and_default_choices(_world: &mut BddWorld) {
+    expect::not_implemented("the menu shows sort-order and new-hole-default choices");
 }
 
 #[when("the user dismisses the menu and cancels the edit")]
@@ -35,8 +35,7 @@ fn dismiss_menu_and_cancel_hole(world: &mut BddWorld) {
 
 #[then("the existing solid remains visible")]
 fn existing_solid_remains_visible(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+    expect::solid_visible(world);
 }
 
 #[given(
@@ -60,8 +59,8 @@ fn select_no_preset_and_reopen(world: &mut BddWorld) {
 }
 
 #[then("No Preset is checked")]
-fn no_preset_is_checked(world: &mut BddWorld) {
-    assert_widget_visible(world, "Preset");
+fn no_preset_is_checked(_world: &mut BddWorld) {
+    expect::not_implemented("No Preset is checked");
 }
 
 #[when("the user selects Last Used under New Hole Default and reopens Preset Settings")]
@@ -71,9 +70,13 @@ fn select_last_used_and_reopen(world: &mut BddWorld) {
 
 #[then("Last Used is checked")]
 #[then("Last Used remains checked")]
-#[then("Last Used is checked as the new-hole default")]
 fn last_used_is_checked(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hole");
+    expect::widget_checked(world, &["Last Used"], true);
+}
+
+#[then("Last Used is checked as the new-hole default")]
+fn last_used_is_checked_2(_world: &mut BddWorld) {
+    expect::not_implemented("Last Used is checked as the new-hole default");
 }
 
 #[given(
@@ -99,18 +102,26 @@ fn reopen_hole1_choose_last_used_cancel(world: &mut BddWorld) {
 }
 
 #[then("no named preset is selected")]
-fn no_named_preset_selected(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hole");
+fn no_named_preset_selected(_world: &mut BddWorld) {
+    expect::not_implemented("no named preset is selected");
 }
 
 #[then("Sort Order offers Recently Used, Date Created, Alphanumeric and Last Modified")]
 fn sort_order_offers_four_choices(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hole");
+    expect::text_shown(
+        world,
+        &[
+            "Recently Used",
+            "Date Created",
+            "Alphanumeric",
+            "Last Modified",
+        ],
+    );
 }
 
 #[then("New Hole Default offers Last Used, Use Current Preset and No Preset")]
-fn new_hole_default_offers_three_choices(world: &mut BddWorld) {
-    assert_widget_visible(world, "Default");
+fn new_hole_default_offers_three_choices(_world: &mut BddWorld) {
+    expect::not_implemented("New Hole Default offers Last Used, Use Current Preset and No Preset");
 }
 
 #[then("Use Current Preset is disabled")]
@@ -140,8 +151,8 @@ fn click_near_upper_circular_sketch(world: &mut BddWorld) {
 }
 
 #[then("Positions shows one position and OK is enabled")]
-fn positions_one_and_ok_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn positions_one_and_ok_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("Positions shows one position and OK is enabled");
 }
 
 #[when("the user chooses the other Direction icon")]
@@ -150,8 +161,8 @@ fn choose_other_direction(world: &mut BddWorld) {
 }
 
 #[then("the red preview changes sides")]
-fn red_preview_changes_sides(world: &mut BddWorld) {
-    verify_live_viewport(world, "red-preview-changes-sides");
+fn red_preview_changes_sides(_world: &mut BddWorld) {
+    expect::not_implemented("the red preview changes sides");
 }
 
 #[when("the user restores the first direction and clear Extend Start")]
@@ -160,8 +171,8 @@ fn restore_direction_and_clear_extend_start(world: &mut BddWorld) {
 }
 
 #[then("the red preview is reduced on one side of the sketch plane")]
-fn red_preview_reduced_on_start_side(world: &mut BddWorld) {
-    verify_live_viewport(world, "red-preview-reduced-on-start-side");
+fn red_preview_reduced_on_start_side(_world: &mut BddWorld) {
+    expect::not_implemented("the red preview is reduced on one side of the sketch plane");
 }
 
 #[when("the user checks Extend Start again")]
@@ -170,8 +181,8 @@ fn check_extend_start_again(world: &mut BddWorld) {
 }
 
 #[then("the larger preview returns")]
-fn larger_preview_returns(world: &mut BddWorld) {
-    verify_live_viewport(world, "larger-preview-returns");
+fn larger_preview_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the larger preview returns");
 }
 
 #[when("the user cancels the command")]

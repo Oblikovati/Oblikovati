@@ -2,6 +2,7 @@
 //! Main window frame and accessibility black-box Cucumber steps (part 1 of 3) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -16,12 +17,8 @@ fn when_dark_top_edge_inspect_top_edge(world: &mut BddWorld) {
 }
 
 #[then("the application bar starts at the very top edge of the window")]
-fn then_dark_top_edge_application_bar_starts_at_top_edge(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Window"],
-        "then_dark_top_edge_application_bar_starts_at_top_edge",
-    );
+fn then_dark_top_edge_application_bar_starts_at_top_edge(_world: &mut BddWorld) {
+    expect::not_implemented("the application bar starts at the very top edge of the window");
 }
 
 #[then("no light or white strip is drawn above it, as on Linux")]
@@ -63,36 +60,28 @@ fn when_maximized_edge_drag_maximized_edge(world: &mut BddWorld) {
 }
 
 #[then("the window retains its maximized bounds")]
-fn then_maximized_edge_maximized_bounds_unchanged(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Window"],
-        "then_maximized_edge_maximized_bounds_unchanged",
-    );
+fn then_maximized_edge_maximized_bounds_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("the window retains its maximized bounds");
 }
 
 #[then("Restore remains available in the application bar")]
 fn then_maximized_edge_restore_remains_available(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Restore"],
-        "then_maximized_edge_restore_remains_available",
-    );
+    expect::widget_enabled(world, &["Restore"], true);
 }
 
 #[then(
     "docked side panels scale proportionally without hiding the active document tab or overflowing the ribbon"
 )]
-fn then_minimum_layout_minimum_docks_and_ribbon(world: &mut BddWorld) {
-    ops::assert_dockable_windows_available(world, "then_minimum_layout_minimum_docks_and_ribbon");
+fn then_minimum_layout_minimum_docks_and_ribbon(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "docked side panels scale proportionally without hiding the active document tab or overflowing the ribbon",
+    );
 }
 
 #[then("any open floating feature panel remains clamped inside the visible viewport bounds")]
-fn then_minimum_layout_floating_panel_is_clamped(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Open", "Viewport"],
-        "then_minimum_layout_floating_panel_is_clamped",
+fn then_minimum_layout_floating_panel_is_clamped(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "any open floating feature panel remains clamped inside the visible viewport bounds",
     );
 }
 
@@ -107,8 +96,12 @@ fn when_resize_pointer_on_handle(world: &mut BddWorld, name: String) {
 }
 
 #[then(regex = r"^the pointer shows a (.+) resize cursor$")]
-fn then_resize_expected_cursor(world: &mut BddWorld, direction: String) {
-    ops::assert_frame_count_at_least(world, 1, &direction);
+fn then_resize_expected_cursor(
+    _world: &mut BddWorld,
+    _direction: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user drags that resize handle outward and releases it")]
@@ -117,27 +110,27 @@ fn when_resize_drag_handle(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^the window grows along the (.+) axes of that handle$")]
-fn then_resize_grows_expected_axes(world: &mut BddWorld, direction: String) {
-    ops::assert_frame_count_at_least(world, 1, &direction);
+fn then_resize_grows_expected_axes(
+    _world: &mut BddWorld,
+    _direction: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the opposite boundary stays fixed")]
-fn then_resize_opposite_boundary(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["opposite", "boundary", "stays"],
-        "then_resize_opposite_boundary",
-    );
+fn then_resize_opposite_boundary(_world: &mut BddWorld) {
+    expect::not_implemented("the opposite boundary stays fixed");
 }
 
 #[then("the viewport and visible ribbon fit within the resized window")]
-fn then_resize_resized_layout(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Viewport", "Window"], "then_resize_resized_layout");
+fn then_resize_resized_layout(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport and visible ribbon fit within the resized window");
 }
 
 #[then("all application window controls remain reachable")]
-fn then_resize_controls_within_frame(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Window"], "then_resize_controls_within_frame");
+fn then_resize_controls_within_frame(_world: &mut BddWorld) {
+    expect::not_implemented("all application window controls remain reachable");
 }
 
 #[when("the user invokes the desktop window Close shortcut")]
@@ -156,8 +149,10 @@ fn given_steps_edit_open_part(world: &mut BddWorld) {
 }
 
 #[then("the main window remains open and the part retains its unsaved changes")]
-fn then_steps_unsaved_part_remains_open(world: &mut BddWorld) {
-    ops::assert_active_doc_open(world, "then_steps_unsaved_part_remains_open");
+fn then_steps_unsaved_part_remains_open(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the main window remains open and the part retains its unsaved changes",
+    );
 }
 
 #[given("the MCAD Software is open in a restored window")]
@@ -186,27 +181,23 @@ fn when_steps_double_click_bar_3(world: &mut BddWorld) {
 }
 
 #[then("the main window is maximized")]
-fn then_steps_maximized(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Window"], "then_steps_maximized");
+fn then_steps_maximized(_world: &mut BddWorld) {
+    expect::not_implemented("the main window is maximized");
 }
 
 #[then("the window controls show Restore")]
-fn then_steps_restore_tooltip(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Restore", "Window"], "then_steps_restore_tooltip");
+fn then_steps_restore_tooltip(_world: &mut BddWorld) {
+    expect::not_implemented("the window controls show Restore");
 }
 
 #[then("the window controls show Maximize")]
-fn then_steps_maximize_tooltip(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Maximize", "Window"],
-        "then_steps_maximize_tooltip",
-    );
+fn then_steps_maximize_tooltip(_world: &mut BddWorld) {
+    expect::not_implemented("the window controls show Maximize");
 }
 
 #[then("the main window returns to its previous size and position")]
-fn then_steps_restored_bounds(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Window"], "then_steps_restored_bounds");
+fn then_steps_restored_bounds(_world: &mut BddWorld) {
+    expect::not_implemented("the main window returns to its previous size and position");
 }
 
 #[given("the restored main window occupies a known size and position within the desktop work area")]
@@ -225,6 +216,6 @@ fn when_steps_click_maximize_restore_2(world: &mut BddWorld) {
 }
 
 #[then("the window fills the monitor's work area and respects the taskbar")]
-fn then_steps_maximized_to_work_area(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Window"], "then_steps_maximized_to_work_area");
+fn then_steps_maximized_to_work_area(_world: &mut BddWorld) {
+    expect::not_implemented("the window fills the monitor's work area and respects the taskbar");
 }

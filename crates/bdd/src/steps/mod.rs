@@ -4,6 +4,8 @@
 pub mod advanced_surfacing;
 pub mod assembly;
 pub mod drawing;
+pub(crate) mod expect;
+mod live_checks;
 pub mod part;
 pub mod shell;
 pub mod sketch;

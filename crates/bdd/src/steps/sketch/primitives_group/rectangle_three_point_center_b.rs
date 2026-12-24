@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `rectangle-three-point-center` (rectangle_three_point_center_b) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -11,13 +12,13 @@ fn enter_six_tab(world: &mut BddWorld) {
 }
 
 #[then("the first size field is locked at 6.000 mm")]
-fn first_size_locked(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn first_size_locked(_world: &mut BddWorld) {
+    expect::not_implemented("the first size field is locked at 6.000 mm");
 }
 
 #[then("the preview status shows Length 3.000 mm")]
-fn preview_half_length(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn preview_half_length(_world: &mut BddWorld) {
+    expect::not_implemented("the preview status shows Length 3.000 mm");
 }
 
 #[when("the user press 3 and then 0 and press Return")]
@@ -31,9 +32,15 @@ fn first_axis(world: &mut BddWorld) {
 }
 
 #[then("the command advances to Select third point")]
-#[then("the command advances to Select third point with a 33.472 mm pointer-derived preview")]
 fn third_now(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::status(world, &["Select third point"]);
+}
+
+#[then("the command advances to Select third point with a 33.472 mm pointer-derived preview")]
+fn third_now_2(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the command advances to Select third point with a 33.472 mm pointer-derived preview",
+    );
 }
 
 #[when("the user select all, enter 4 and press Return")]
@@ -42,13 +49,13 @@ fn select_all_four(world: &mut BddWorld) {
 }
 
 #[then("a rectangle with center construction geometry remains")]
-fn with_construction(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn with_construction(_world: &mut BddWorld) {
+    expect::not_implemented("a rectangle with center construction geometry remains");
 }
 
 #[then("Ready returns with annotations 6, 4 and 30.00")]
-fn ready_annotated(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_annotated(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns with annotations 6, 4 and 30.00");
 }
 
 #[given("Select third point after the numeric first-axis entry")]
@@ -62,18 +69,18 @@ fn enter_zero(world: &mut BddWorld) {
 }
 
 #[then("the zero expression appears red")]
-fn zero_red(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn zero_red(_world: &mut BddWorld) {
+    expect::not_implemented("the zero expression appears red");
 }
 
 #[then("Select third point remains active without a completed rectangle")]
-fn third_stays(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn third_stays(_world: &mut BddWorld) {
+    expect::not_implemented("Select third point remains active without a completed rectangle");
 }
 
 #[then("the rectangle is created and the prompt returns to Select center")]
-fn created(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn created(_world: &mut BddWorld) {
+    expect::not_implemented("the rectangle is created and the prompt returns to Select center");
 }
 
 #[given("the numeric rectangle retained after Escape")]
@@ -83,22 +90,22 @@ fn numeric_retained(world: &mut BddWorld) {
 
 #[then("their lengths are 6.000 and 4.000 mm")]
 fn six_four(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["6.000 mm", "4.000 mm"]);
 }
 
 #[then("their angle is 90.00 degrees")]
 fn right_angle(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["angle", "90.00"]);
 }
 
 #[then("minimum and maximum distances are 0.000 and 7.211 mm")]
 fn distances(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["0.000 mm", "7.211 mm"]);
 }
 
 #[then("Measure closes")]
 fn measure_closes(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::panel_open(world, &["Measure"], false);
 }
 
 #[given("the numeric rectangle with length 6 mm")]
@@ -118,7 +125,7 @@ fn reopen(world: &mut BddWorld) {
 
 #[then("Edit Dimension displays 6 mm")]
 fn displays_six(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["6 mm"]);
 }
 
 #[given("the length editor is open and displays 6 mm")]
@@ -132,18 +139,19 @@ fn eight_return(world: &mut BddWorld) {
 }
 
 #[then("the profile lengthens and Ready returns")]
-fn lengthened(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn lengthened(_world: &mut BddWorld) {
+    expect::not_implemented("the profile lengthens and Ready returns");
 }
 
 #[then("lengths are 8.000 and 4.000 mm with angle 90.00 degrees")]
 fn eight_four(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["8.000 mm", "4.000 mm"]);
+    expect::text_shown(world, &["angle", "90.00"]);
 }
 
 #[then("minimum and maximum distances are 0.000 and 8.944 mm")]
 fn longer_distances(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["0.000 mm", "8.944 mm"]);
 }
 
 #[given("the accepted length edit and closed Measure window")]

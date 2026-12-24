@@ -2,16 +2,13 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-saving` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the Save Copy As description says the original file remains open")]
-fn save_as_commands_copy_description(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Save Copy As", "Open", "Save", "File"],
-        "save_as_commands_copy_description",
-    );
+fn save_as_commands_copy_description(_world: &mut BddWorld) {
+    expect::not_implemented("the Save Copy As description says the original file remains open");
 }
 
 #[when("I choose No")]
@@ -41,17 +38,13 @@ fn solid_preview_default_preview_settings(world: &mut BddWorld) {
 }
 
 #[then("the Save As dialog opens with a proposed part filename selected")]
-fn solid_preview_save_dialog_with_proposal(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Save As", "Part", "Save"],
-        "solid_preview_save_dialog_with_proposal",
-    );
+fn solid_preview_save_dialog_with_proposal(_world: &mut BddWorld) {
+    expect::not_implemented("the Save As dialog opens with a proposed part filename selected");
 }
 
 #[then("the preview area displays a shaded isometric block")]
-fn solid_preview_preview_is_shaded(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Preview"], "solid_preview_preview_is_shaded");
+fn solid_preview_preview_is_shaded(_world: &mut BddWorld) {
+    expect::not_implemented("the preview area displays a shaded isometric block");
 }
 
 #[given("a new unsaved part is active in the MCAD Software")]
@@ -77,30 +70,24 @@ fn steps_press_save(world: &mut BddWorld) {
 #[then("a Save As dialog opens")]
 #[then("the Save As dialog opens")]
 fn steps_save_as_opens(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Save As", "Save"], "steps_save_as_opens");
+    expect::panel_open(world, &["Save As"], true);
 }
 
 #[then("a proposed document name is selected in the file name field")]
-fn steps_proposed_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["File", "Name"], "steps_proposed_selected");
+fn steps_proposed_selected(_world: &mut BddWorld) {
+    expect::not_implemented("a proposed document name is selected in the file name field");
 }
 
 #[then("the Save As dialog reopens with the same proposed document name selected")]
-fn steps_same_proposal_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Save As", "Save", "Name"],
-        "steps_same_proposal_selected",
+fn steps_same_proposal_selected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the Save As dialog reopens with the same proposed document name selected",
     );
 }
 
 #[then("a location, file type and preview options are displayed")]
-fn steps_dialog_contents(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["File", "Options", "Preview", "Type"],
-        "steps_dialog_contents",
-    );
+fn steps_dialog_contents(_world: &mut BddWorld) {
+    expect::not_implemented("a location, file type and preview options are displayed");
 }
 
 #[when("I cancel the dialog again")]
@@ -159,8 +146,8 @@ fn steps_reopened_active(world: &mut BddWorld) {
 }
 
 #[then("its model browser displays the origin and end-of-part marker")]
-fn steps_browser_markers(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part"], "steps_browser_markers");
+fn steps_browser_markers(_world: &mut BddWorld) {
+    expect::not_implemented("its model browser displays the origin and end-of-part marker");
 }
 
 #[given("a saved empty part is open in the MCAD Software")]
@@ -180,20 +167,20 @@ fn steps_finish(world: &mut BddWorld) {
 }
 
 #[then("the existing document remains open without a Save As dialog")]
-fn steps_no_dialog(world: &mut BddWorld) {
-    ops::assert_doc_count_at_least(world, 1, "steps_no_dialog");
+fn steps_no_dialog(_world: &mut BddWorld) {
+    expect::not_implemented("the existing document remains open without a Save As dialog");
 }
 
 #[then("the model browser contains the sketch")]
 #[then("its sketch remains in the model browser")]
 #[then("its model browser contains the finished sketch")]
-fn steps_browser_sketch(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Sketch"], "steps_browser_sketch");
+fn steps_browser_sketch(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the rectangular sketch profile is visible in the viewport")]
-fn steps_rectangle_visible(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Sketch"], "steps_rectangle_visible");
+fn steps_rectangle_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the rectangular sketch profile is visible in the viewport");
 }
 
 #[given("the Save As dialog is open for a new part in the MCAD Software")]

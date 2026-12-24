@@ -2,6 +2,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
 set -eu
 
+# A killed parent (cargo xtask, a CI step, a terminal) must not leave the command and its display
+# running: the next run would share them (#4406).
+if [ "${OBK_XVFB_PARENT_WATCH:-}" != "$$" ] && command -v setpriv >/dev/null 2>&1; then
+    OBK_XVFB_PARENT_WATCH=$$ exec setpriv --pdeathsig TERM "$0" "$@"
+fi
+unset OBK_XVFB_PARENT_WATCH
+
 managed=0
 slots=1
 while [ "$#" -gt 0 ]; do
@@ -184,7 +191,32 @@ find_display_base() {
 }
 
 pids=""
+command_group=""
+# Nextest needs time to stop its tests, because each one has its own process group.
+stop_command() {
+    [ -n "$command_group" ] || return 0
+    kill -s TERM -- "-$command_group" 2>/dev/null || return 0
+    (sleep 15; kill -s KILL -- "-$command_group") >/dev/null 2>&1 &
+    killer=$!
+    wait "$command_group" 2>/dev/null || :
+    kill "$killer" 2>/dev/null || :
+    kill -s KILL -- "-$command_group" 2>/dev/null || :
+}
+
+run_command() {
+    exec 3<&0
+    setsid "$@" <&3 3<&- &
+    command_group=$!
+    status=0
+    wait "$command_group" || status=$?
+    # A process that the command leaves behind must stop too.
+    kill -s TERM -- "-$command_group" 2>/dev/null || :
+    command_group=""
+}
+
 cleanup() {
+    trap - INT TERM HUP
+    stop_command
     for pid in $pids; do
         kill "$pid" 2>/dev/null || :
     done
@@ -193,7 +225,10 @@ cleanup() {
     done
     cleanup_atspi
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 base="$(find_display_base)"
 idx=0
@@ -251,6 +286,5 @@ if [ "$slots" -gt 1 ] && [ -z "${NEXTEST_PROFILE:-}" ]; then
     export NEXTEST_PROFILE="parallel-display"
 fi
 
-status=0
-"$@" || status=$?
+run_command "$@"
 exit "$status"

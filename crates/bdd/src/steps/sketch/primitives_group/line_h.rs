@@ -2,13 +2,14 @@
 //! Black-box 2D Sketch `line` (line_h) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("geometry and the 28-dimension count remain")]
 #[then("constraint glyphs disappear while geometry and the 28-dimension count remain")]
-fn count_stays(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn count_stays(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user press Undo again")]
@@ -18,13 +19,13 @@ fn undo_step(world: &mut BddWorld) {
 }
 
 #[then("the following line disappears and the count becomes 26")]
-fn following_line_undone(world: &mut BddWorld) {
-    common::verify_undo_state(world);
+fn following_line_undone(_world: &mut BddWorld) {
+    expect::not_implemented("the following line disappears and the count becomes 26");
 }
 
 #[then("the arc disappears and the count becomes 24")]
-fn arc_undone(world: &mut BddWorld) {
-    common::verify_undo_state(world);
+fn arc_undone(_world: &mut BddWorld) {
+    expect::not_implemented("the arc disappears and the count becomes 24");
 }
 
 #[when("further Undo removes the following line then the arc")]
@@ -33,8 +34,8 @@ fn undo_twice(world: &mut BddWorld) {
 }
 
 #[then("the counts become 26 then 24")]
-fn counts_fall(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn counts_fall(_world: &mut BddWorld) {
+    expect::not_implemented("the counts become 26 then 24");
 }
 
 #[when("both creations are redone")]
@@ -43,13 +44,15 @@ fn redo_both(world: &mut BddWorld) {
 }
 
 #[then("the count returns to 28 and all displayed arc measurements match")]
-fn count_back(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn count_back(_world: &mut BddWorld) {
+    expect::not_implemented("the count returns to 28 and all displayed arc measurements match");
 }
 
 #[then("the history lists Create Line, Create Tangent Arc, Create Line latest first")]
-fn history_order(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn history_order(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the history lists Create Line, Create Tangent Arc, Create Line latest first",
+    );
 }
 
 #[given("the measured arc fixture is finished and saved")]
@@ -63,13 +66,13 @@ fn arc_reopened(world: &mut BddWorld) {
 }
 
 #[then("the chain remains with 28 dimensions needed")]
-fn chain_remains(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+fn chain_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the chain remains with 28 dimensions needed");
 }
 
 #[then("arc radius, diameter, length, sweep and center match the baseline")]
-fn arc_matches(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn arc_matches(_world: &mut BddWorld) {
+    expect::not_implemented("arc radius, diameter, length, sweep and center match the baseline");
 }
 
 #[given("Sketch HUD is enabled")]
@@ -88,8 +91,10 @@ fn drag_released(world: &mut BddWorld) {
 }
 
 #[then("a straight pending preview remains with length 10.271 mm and angle 229.88 degrees")]
-fn preview_values(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn preview_values(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a straight pending preview remains with length 10.271 mm and angle 229.88 degrees",
+    );
 }
 
 #[when("Escape cancels the preview")]
@@ -98,8 +103,8 @@ fn escape_preview(world: &mut BddWorld) {
 }
 
 #[then("the retained fixture remains at 28 dimensions needed")]
-fn retained_twenty_eight(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+fn retained_twenty_eight(_world: &mut BddWorld) {
+    expect::not_implemented("the retained fixture remains at 28 dimensions needed");
 }
 
 #[when("HUD is restored and Application Options reopened")]
@@ -109,7 +114,7 @@ fn hud_restored(world: &mut BddWorld) {
 
 #[then("HUD is checked again")]
 fn hud_checked(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::widget_checked(world, &["HUD"], true);
 }
 
 #[given("the MCAD Software is running")]
@@ -132,11 +137,13 @@ fn line_two_points(world: &mut BddWorld) {
 }
 
 #[then("one segment joins the points and the command offers a connected next segment")]
-fn one_segment_and_next(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn one_segment_and_next(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "one segment joins the points and the command offers a connected next segment",
+    );
 }
 
 #[then("the command ends and the visible segment remains")]
-fn command_ended(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn command_ended(_world: &mut BddWorld) {
+    expect::not_implemented("the command ends and the visible segment remains");
 }

@@ -6,6 +6,7 @@ use super::constraint_ops::{
     search_commands, start_tool, tap_key_live,
 };
 use super::shared_live::add_entity_3d;
+use crate::steps::expect;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::types::{
@@ -106,8 +107,8 @@ fn click_tangent_viewport_curve(world: &mut BddWorld) {
 
 #[then("the spline is highlighted blue")]
 #[then("the selected spline remains highlighted green")]
-fn tangent_spline_highlight_frame(world: &mut BddWorld) {
-    capture_and_verify_vulkan_frame(world, "tangent-spline-highlight");
+fn tangent_spline_highlight_frame(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the status prompt reads \"Select connected curve\"")]

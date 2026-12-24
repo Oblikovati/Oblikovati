@@ -5,6 +5,7 @@ use super::constraint_ops::{
     active_sketch3d, assert_status_contains, assert_ui_absent, assert_ui_contains, bodies_list,
     create_named_sketch3d, entities3d, ids_of_kind, start_tool,
 };
+use crate::steps::expect;
 use crate::{
     steps::{
         shell::capture_and_verify_vulkan_frame, sketch3d::shared_live::assert_widget_disabled,
@@ -138,8 +139,8 @@ fn then_geometry_selectors_1_and_2_displayed(world: &mut BddWorld) {
 #[then("XY Plane appears as a translucent blue sheet through the solid")]
 #[then("YZ Plane appears translucent blue across the solid")]
 #[then("both selectors contain their selected geometry")]
-fn then_intersection_preview_frame(world: &mut BddWorld) {
-    capture_and_verify_vulkan_frame(world, "intersection-curve-preview");
+fn then_intersection_preview_frame(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then(expr = "the status hint reads {string}")]

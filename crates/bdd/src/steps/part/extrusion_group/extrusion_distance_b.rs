@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion plane offset, handle, driven distance, dimension pick, and cone offset steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_valid_solid_body, assert_widget_visible,
-        click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_fixture,
-        open_part_panel, select_first_body_face, type_part_text, verify_live_viewport,
+        accept_part_panel, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
+        open_part_fixture, open_part_panel, select_first_body_face, type_part_text,
     },
     world::BddWorld,
 };
@@ -34,14 +34,13 @@ fn when_select_eight_millimeter_extent(world: &mut BddWorld) {
 }
 
 #[then("a valid extrusion starts at the work plane")]
-fn then_preview_starts_at_plane(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_preview_starts_at_plane(_world: &mut BddWorld) {
+    expect::not_implemented("a valid extrusion starts at the work plane");
 }
 
 #[then("the other cap is 8 mm farther in the default direction")]
-fn then_preview_ends_at_distance(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_preview_ends_at_distance(_world: &mut BddWorld) {
+    expect::not_implemented("the other cap is 8 mm farther in the default direction");
 }
 
 #[given("`fixtures/cad/revolve/revolve-profile.opd` is open in Extrude with a distance preview")]
@@ -56,8 +55,8 @@ fn when_drag_distance_a(world: &mut BddWorld) {
 }
 
 #[then("Distance A changes with the viewport dimension and the preview depth")]
-fn then_distance_fields_follow_drag(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-distance-fields-follow-drag");
+fn then_distance_fields_follow_drag(_world: &mut BddWorld) {
+    expect::not_implemented("Distance A changes with the viewport dimension and the preview depth");
 }
 
 #[when("the user enters 8 mm in Distance A")]
@@ -66,8 +65,10 @@ fn when_set_distance_a_from_panel(world: &mut BddWorld) {
 }
 
 #[then("the viewport dimension reads 8 mm and the preview returns to that depth")]
-fn then_handle_follows_typed_distance(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-handle-follows-typed-distance");
+fn then_handle_follows_typed_distance(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the viewport dimension reads 8 mm and the preview returns to that depth",
+    );
 }
 
 #[given("a fresh copy of `fixtures/cad/extrusion/profile-depth-4mm.opd` is open")]
@@ -86,8 +87,8 @@ fn when_enter_expression(world: &mut BddWorld) {
 }
 
 #[then("the preview has a depth of 8 mm and OK is enabled")]
-fn then_expression_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-expression-preview");
+fn then_expression_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the preview has a depth of 8 mm and OK is enabled");
 }
 
 #[when("the user accepts the feature and changes Depth to 5 mm in the part parameters")]
@@ -96,9 +97,8 @@ fn when_update_driver(world: &mut BddWorld) {
 }
 
 #[then("the extrusion updates to a depth of 10 mm")]
-fn then_feature_tracks_driver(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_feature_tracks_driver(_world: &mut BddWorld) {
+    expect::not_implemented("the extrusion updates to a depth of 10 mm");
 }
 
 #[given(
@@ -126,9 +126,10 @@ fn when_choose_measure(world: &mut BddWorld) {
 }
 
 #[then("the status area asks the user to select a dimension to reference the parameter")]
-fn then_measure_prompt(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_measure_prompt(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the status area asks the user to select a dimension to reference the parameter",
+    );
 }
 
 #[when("the circle dimension annotation is picked")]
@@ -137,19 +138,18 @@ fn when_click_circle_dimension(world: &mut BddWorld) {
 }
 
 #[then("Distance A references d2 instead of adding another profile")]
-fn then_preview_uses_measured_parameter(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_preview_uses_measured_parameter(_world: &mut BddWorld) {
+    expect::not_implemented("Distance A references d2 instead of adding another profile");
 }
 
 #[then("a later pick produces invalid d2d2 and disabled OK")]
-fn then_repeated_pick_validates_as_authored(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_repeated_pick_validates_as_authored(_world: &mut BddWorld) {
+    expect::not_implemented("a later pick produces invalid d2d2 and disabled OK");
 }
 
 #[then("no new extrusion is accepted")]
-fn then_cancel_keeps_source_only(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_cancel_keeps_source_only(_world: &mut BddWorld) {
+    expect::not_implemented("no new extrusion is accepted");
 }
 
 #[given("a 6 mm diameter cylinder 8 mm long with a 60 deg conical dimple cut into its end face")]
@@ -165,12 +165,13 @@ fn when_cut_hexagon_pocket_offset_from_cone(world: &mut BddWorld) {
 }
 
 #[then("the pocket floor lies 3 mm beyond the cone apex")]
-fn then_assert_pocket_floor_beyond_cone_apex(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_assert_pocket_floor_beyond_cone_apex(_world: &mut BddWorld) {
+    expect::not_implemented("the pocket floor lies 3 mm beyond the cone apex");
 }
 
 #[then("the volume removed is about 27 mm3 for a 1.732 mm circumradius hexagon")]
-fn then_assert_offset_cone_volume_removed(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_assert_offset_cone_volume_removed(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the volume removed is about 27 mm3 for a 1.732 mm circumradius hexagon",
+    );
 }

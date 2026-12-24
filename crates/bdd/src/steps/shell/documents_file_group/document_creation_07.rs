@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-creation` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,32 +13,28 @@ fn steps_use_template(world: &mut BddWorld) {
 }
 
 #[then("its viewport displays a sheet with a border and title block")]
-fn steps_sheet_shown(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Sheet"], "steps_sheet_shown");
+fn steps_sheet_shown(_world: &mut BddWorld) {
+    expect::not_implemented("its viewport displays a sheet with a border and title block");
 }
 
 #[then("the drawing browser lists the sheet and its border")]
-fn steps_drawing_browser(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Drawing", "Sheet"], "steps_drawing_browser");
+fn steps_drawing_browser(_world: &mut BddWorld) {
+    expect::not_implemented("the drawing browser lists the sheet and its border");
 }
 
 #[then("the ribbon offers drawing view commands")]
-fn steps_drawing_ribbon(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Drawing"], "steps_drawing_ribbon");
+fn steps_drawing_ribbon(_world: &mut BddWorld) {
+    expect::not_implemented("the ribbon offers drawing view commands");
 }
 
 #[then("the browser shows a folded model and its origin")]
-fn steps_folded_browser(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["browser", "folded", "model"],
-        "steps_folded_browser",
-    );
+fn steps_folded_browser(_world: &mut BddWorld) {
+    expect::not_implemented("the browser shows a folded model and its origin");
 }
 
 #[then("the sheet-metal ribbon is active")]
-fn steps_sheet_metal_ribbon(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Sheet"], "steps_sheet_metal_ribbon");
+fn steps_sheet_metal_ribbon(_world: &mut BddWorld) {
+    expect::not_implemented("the sheet-metal ribbon is active");
 }
 
 #[given("the metric part template group is expanded")]
@@ -62,36 +59,34 @@ fn steps_tiles_hidden(world: &mut BddWorld) {
 }
 
 #[then("the assembly and drawing groups remain visible")]
-fn steps_other_groups(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Assembly", "Drawing"], "steps_other_groups");
+fn steps_other_groups(_world: &mut BddWorld) {
+    expect::not_implemented("the assembly and drawing groups remain visible");
 }
 
 #[then("the selected template's details remain displayed")]
-fn steps_details_remain(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Details", "Template"], "steps_details_remain");
+fn steps_details_remain(_world: &mut BddWorld) {
+    expect::not_implemented("the selected template's details remain displayed");
 }
 
 #[then("its template tiles are visible again")]
-fn steps_tiles_back(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Template"], "steps_tiles_back");
+fn steps_tiles_back(_world: &mut BddWorld) {
+    expect::not_implemented("its template tiles are visible again");
 }
 
 #[then("the sheet-metal template remains selected")]
-fn steps_sheet_metal_remains(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Sheet", "Template"], "steps_sheet_metal_remains");
+fn steps_sheet_metal_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the sheet-metal template remains selected");
 }
 
 #[then("the gallery shows the English folder's templates")]
-fn steps_english_gallery(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Folder"], "steps_english_gallery");
+fn steps_english_gallery(_world: &mut BddWorld) {
+    expect::not_implemented("the gallery shows the English folder's templates");
 }
 
 #[then("the details still identify the previously selected metric sheet-metal template")]
-fn steps_details_still_metric(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Metric", "Sheet", "Details", "Template"],
-        "steps_details_still_metric",
+fn steps_details_still_metric(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the details still identify the previously selected metric sheet-metal template",
     );
 }
 
@@ -108,8 +103,8 @@ fn steps_select_presentation(world: &mut BddWorld) {
 }
 
 #[then("an Insert dialog opens for an assembly file")]
-fn steps_insert_opens(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Assembly", "File"], "steps_insert_opens");
+fn steps_insert_opens(_world: &mut BddWorld) {
+    expect::not_implemented("an Insert dialog opens for an assembly file");
 }
 
 #[when("I cancel the Insert dialog")]
@@ -119,27 +114,25 @@ fn steps_cancel_insert(world: &mut BddWorld) {
 }
 
 #[then("the presentation remains open with an empty viewport")]
-fn steps_presentation_empty(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Open"], "steps_presentation_empty");
+fn steps_presentation_empty(_world: &mut BddWorld) {
+    expect::not_implemented("the presentation remains open with an empty viewport");
 }
 
 #[then("the browser shows a scene")]
-fn steps_scene_browser(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["browser", "scene"], "steps_scene_browser");
+fn steps_scene_browser(_world: &mut BddWorld) {
+    expect::not_implemented("the browser shows a scene");
 }
 
 #[then("the workspace displays a storyboard timeline and snapshot views panel")]
-fn steps_presentation_panels(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Workspace"], "steps_presentation_panels");
+fn steps_presentation_panels(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the workspace displays a storyboard timeline and snapshot views panel",
+    );
 }
 
 #[then("the presentation ribbon offers Insert Model")]
 fn steps_insert_model(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["presentation", "ribbon", "offers"],
-        "steps_insert_model",
-    );
+    expect::text_shown(world, &["Insert Model"]);
 }
 
 #[when("I open the template display menu")]
@@ -149,8 +142,8 @@ fn steps_open_display_menu(world: &mut BddWorld) {
 }
 
 #[then("the menu offers icon sizes, List, Details, and Grouped by Type")]
-fn steps_display_menu(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Details", "Type"], "steps_display_menu");
+fn steps_display_menu(_world: &mut BddWorld) {
+    expect::not_implemented("the menu offers icon sizes, List, Details, and Grouped by Type");
 }
 
 #[when("I choose Details")]
@@ -160,17 +153,13 @@ fn steps_choose_details(world: &mut BddWorld) {
 }
 
 #[then("the template gallery displays rows with Name, Size, and Type columns")]
-fn steps_details_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Name", "Type", "Size", "Template"],
-        "steps_details_rows",
-    );
+fn steps_details_rows(_world: &mut BddWorld) {
+    expect::not_implemented("the template gallery displays rows with Name, Size, and Type columns");
 }
 
 #[then("the template details pane remains visible")]
-fn steps_details_pane(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Details", "Template"], "steps_details_pane");
+fn steps_details_pane(_world: &mut BddWorld) {
+    expect::not_implemented("the template details pane remains visible");
 }
 
 #[given("template grouping by document type is enabled")]
@@ -213,29 +202,19 @@ fn template_content_select_geometry_template(world: &mut BddWorld) {
 }
 
 #[then("a new unsaved part document is active")]
-fn template_content_unsaved_part_is_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part", "New"],
-        "template_content_unsaved_part_is_active",
-    );
+fn template_content_unsaved_part_is_active(_world: &mut BddWorld) {
+    expect::not_implemented("a new unsaved part document is active");
 }
 
 #[then("its viewport displays the template's rectangular solid")]
-fn template_content_displays_rectangular_solid(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Template"],
-        "template_content_displays_rectangular_solid",
-    );
+fn template_content_displays_rectangular_solid(_world: &mut BddWorld) {
+    expect::not_implemented("its viewport displays the template's rectangular solid");
 }
 
 #[then("its model browser contains the template's extrusion and source sketch")]
-fn template_content_browser_contains_template_recipe(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Sketch", "Template"],
-        "template_content_browser_contains_template_recipe",
+fn template_content_browser_contains_template_recipe(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "its model browser contains the template's extrusion and source sketch",
     );
 }
 

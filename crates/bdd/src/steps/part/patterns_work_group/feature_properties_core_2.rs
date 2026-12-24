@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Feature Properties (part 2: unified panel chrome & profiles) (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{model_tree, select_refs},
@@ -20,36 +21,46 @@ fn open_unified_part_panels(world: &mut BddWorld) {
 #[then(
     "the panel opens at 280px default width with content-fitted height anchored upper-left at 14px inset inside the viewport"
 )]
-fn assert_280px_upper_left(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn assert_280px_upper_left(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the panel opens at 280px default width with content-fitted height anchored upper-left at 14px inset inside the viewport",
+    );
 }
 
 #[then(
     "the panel clears both the upper-right ViewCube/Navigation Bar safe zone and the lower-left XYZ Axis Triad safe zone"
 )]
-fn assert_clears_both_hud_safe_zones(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn assert_clears_both_hud_safe_zones(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the panel clears both the upper-right ViewCube/Navigation Bar safe zone and the lower-left XYZ Axis Triad safe zone",
+    );
 }
 
 #[then(
     "a single compact 30px identity bar displays the feature breadcrumb alongside icon-only Preview Eye and Advanced Settings controls"
 )]
-fn assert_compact_identity_bar(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn assert_compact_identity_bar(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a single compact 30px identity bar displays the feature breadcrumb alongside icon-only Preview Eye and Advanced Settings controls",
+    );
 }
 
 #[then(
     "every input, dropdown, and body-name field renders a visible 1px border while geometry selectors render as Teal pick pills"
 )]
-fn assert_borders_and_pick_pills(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn assert_borders_and_pick_pills(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "every input, dropdown, and body-name field renders a visible 1px border while geometry selectors render as Teal pick pills",
+    );
 }
 
 #[then(
     "segmented Direction and Operation buttons render non-boxed sub-labels, at least 6px horizontal text padding, and a 1px Indigo active border"
 )]
-fn assert_segmented_direction_and_operation(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn assert_segmented_direction_and_operation(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "segmented Direction and Operation buttons render non-boxed sub-labels, at least 6px horizontal text padding, and a 1px Indigo active border",
+    );
 }
 
 #[then(

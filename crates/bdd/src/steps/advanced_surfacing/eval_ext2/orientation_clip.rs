@@ -2,11 +2,10 @@
 //! Orientation and clipping plane steps (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_display_state_valid, assert_model_has_features, assert_model_healthy,
-    assert_model_tree_active, assert_selection_count, assert_transaction_and_status_live,
-    assert_workspace_panels_ready, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
-    ensure_surface_patch, set_normal_debug,
+    assert_selection_count, assert_transaction_and_status_live, click_ui, ensure_cv_curve,
+    ensure_part_doc, ensure_subd_body, ensure_surface_patch, set_normal_debug,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -31,13 +30,13 @@ fn when_click_one_shell(world: &mut BddWorld) {
 }
 
 #[then("its normals point outward")]
-fn then_normals_outward(world: &mut BddWorld) {
-    assert_display_state_valid(world);
+fn then_normals_outward(_world: &mut BddWorld) {
+    expect::not_implemented("its normals point outward");
 }
 
 #[then("only that shell's normals are reversed")]
-fn then_only_one_shell_reversed(world: &mut BddWorld) {
-    assert_display_state_valid(world);
+fn then_only_one_shell_reversed(_world: &mut BddWorld) {
+    expect::not_implemented("only that shell's normals are reversed");
 }
 
 #[given("a surface committed in the Model Browser")]
@@ -66,9 +65,8 @@ fn then_visual_swapped_history_remains(world: &mut BddWorld) {
 }
 
 #[then("the rebuilt surface is still visually flipped")]
-fn then_rebuilt_still_flipped(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_rebuilt_still_flipped(_world: &mut BddWorld) {
+    expect::not_implemented("the rebuilt surface is still visually flipped");
 }
 
 #[given("section curves cut along X, Y and Z")]
@@ -87,13 +85,13 @@ fn when_sort_sections(world: &mut BddWorld) {
 }
 
 #[then("the X, Y and Z sections are placed on separate layers")]
-fn then_xyz_on_separate_layers(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_xyz_on_separate_layers(_world: &mut BddWorld) {
+    expect::not_implemented("the X, Y and Z sections are placed on separate layers");
 }
 
 #[then("two curves are on layer sections_X and one on sections_Z")]
-fn then_two_on_x_one_on_z(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_two_on_x_one_on_z(_world: &mut BddWorld) {
+    expect::not_implemented("two curves are on layer sections_X and one on sections_Z");
 }
 
 #[given("a closed model with a section plane")]
@@ -119,9 +117,10 @@ fn when_click_clipped_half(world: &mut BddWorld) {
 #[then(
     "only the part of the model on one side of the plane is drawn and the section lines remain visible"
 )]
-fn then_one_side_drawn_section_visible(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_one_side_drawn_section_visible(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "only the part of the model on one side of the plane is drawn and the section lines remain visible",
+    );
 }
 
 #[then("nothing is selected")]

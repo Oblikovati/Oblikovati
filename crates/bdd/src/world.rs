@@ -234,6 +234,24 @@ impl BddWorld {
         Ok(())
     }
 
+    /// Move the pointer to screen coordinate `[x, y]` via real native OS input, with no click.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let mut world = BddWorld::new();
+    /// let _ = world.hover_at([100, 100]);
+    /// ```
+    pub fn hover_at(&mut self, position: [i16; 2]) -> Result<(), String> {
+        crate::input_platform::dispatch_pointer_action(
+            &mut self.provenance,
+            crate::input_platform::PointerAction::Hover,
+            position,
+        )?;
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        Ok(())
+    }
+
     /// Double-click screen coordinate `[x, y]` via real native OS input.
     ///
     /// # Example

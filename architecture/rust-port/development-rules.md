@@ -95,8 +95,9 @@
 - On headless Linux, `make gate` auto-provisions managed Xvfb and Openbox slots
   scaled to host CPU/RAM (install Xvfb, xauth, Openbox, xprop, `at-spi2-core`,
   `gir1.2-atspi-2.0`, `python3-gi`, and D-Bus session tooling such as `dbus-x11`
-  / `dbus-run-session` for live AccessKit/AT-SPI BDD inspection; install `ydotool` when running native Wayland
-  BDD input without `$DISPLAY`). Hardware Vulkan GPU is preferred locally; pass
+  / `dbus-run-session` for live AccessKit/AT-SPI BDD inspection; install `weston` for
+  `cargo xtask bdd run --compositor wayland-weston`; only a real Wayland desktop
+  without `$DISPLAY` needs `ydotool` and its daemon). Hardware Vulkan GPU is preferred locally; pass
   `--software-vulkan` to force Lavapipe.
 - Every new function gets a test. Bug fixes get a regression test.
 - Mock external I/O (API, DB, filesystem) with named fake classes,

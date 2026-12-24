@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part `unwrap` Cucumber step bindings (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
@@ -92,8 +93,8 @@ fn user_chooses_different_alignment_buttons(world: &mut BddWorld) {
 }
 
 #[then("the displayed unwrap preview changes orientation.")]
-fn unwrap_preview_changed_orientation(world: &mut BddWorld) {
-    assert_widget_visible(world, "Unwrap");
+fn unwrap_preview_changed_orientation(_world: &mut BddWorld) {
+    expect::not_implemented("the displayed unwrap preview changes orientation.");
 }
 
 #[given("the cylindrical side face is selected in Unwrap and Merge Result Body is cleared")]
@@ -146,8 +147,8 @@ fn properties_show_1_face_and_1_vertex(world: &mut BddWorld) {
 }
 
 #[then("Auto Face Chain and Merge Result Body are cleared")]
-fn auto_chain_and_merge_cleared(world: &mut BddWorld) {
-    assert_widget_visible(world, "Unwrap");
+fn auto_chain_and_merge_cleared(_world: &mut BddWorld) {
+    expect::not_implemented("Auto Face Chain and Merge Result Body are cleared");
 }
 
 #[when("the user activates Linear Result")]
@@ -166,8 +167,8 @@ fn user_attempts_select_preview_lower_edge(world: &mut BddWorld) {
 }
 
 #[then("the Linear Result selector remains unpopulated")]
-fn linear_result_remains_unpopulated(world: &mut BddWorld) {
-    assert_widget_visible(world, "Unwrap");
+fn linear_result_remains_unpopulated(_world: &mut BddWorld) {
+    expect::not_implemented("the Linear Result selector remains unpopulated");
 }
 
 #[when("the user activates Rigid Result")]

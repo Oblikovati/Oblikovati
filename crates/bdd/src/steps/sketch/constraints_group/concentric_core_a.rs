@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `concentric` (concentric_core_a) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -26,23 +27,27 @@ fn concentric_select_slot_caps(world: &mut BddWorld) {
 }
 
 #[then("Create Constraint reports that adding the relation would over-constrain the sketch")]
-fn expect_over_constrained_dialog(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn expect_over_constrained_dialog(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Create Constraint reports that adding the relation would over-constrain the sketch",
+    );
 }
 
 #[then("Prompts and Cancel are available")]
 fn expect_prompts_and_cancel(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::widget_enabled(world, &["Prompts", "Cancel"], true);
 }
 
 #[then("the dialog closes and the command requests the first arc, circle, or ellipse")]
-fn dialog_closed_requests_first_curve(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn dialog_closed_requests_first_curve(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the dialog closes and the command requests the first arc, circle, or ellipse",
+    );
 }
 
 #[then("Ready returns with the visible contours unchanged")]
-fn ready_returns_contours_unchanged(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_returns_contours_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns with the visible contours unchanged");
 }
 
 #[given("`fixtures/cad/concentric/unequal-related.opd` is open with Sketch1 being edited")]
@@ -56,18 +61,20 @@ fn concentric_select_inner_then_outer(world: &mut BddWorld) {
 }
 
 #[then("Create Constraint reports that the sketch constraint already exists")]
-fn expect_already_exists_dialog(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn expect_already_exists_dialog(_world: &mut BddWorld) {
+    expect::not_implemented("Create Constraint reports that the sketch constraint already exists");
 }
 
 #[then("the dialog closes and Concentric requests its first arc, circle, or ellipse")]
-fn dialog_closed_concentric_requests_first(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn dialog_closed_concentric_requests_first(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the dialog closes and Concentric requests its first arc, circle, or ellipse",
+    );
 }
 
 #[then("Ready returns with the existing geometry visible")]
-fn ready_returns_existing_geometry(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_returns_existing_geometry(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns with the existing geometry visible");
 }
 
 #[given("the unequal circles have a retained Concentric relation")]
@@ -82,17 +89,17 @@ fn select_both_circles_in_measure(world: &mut BddWorld) {
 
 #[then("Center Distance is 0.000 mm")]
 fn expect_center_distance_zero(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["Center Distance", "0.000 mm"]);
 }
 
 #[then("Minimum Distance is 0.159 mm")]
 fn expect_minimum_distance_0159(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["Minimum Distance", "0.159 mm"]);
 }
 
 #[then("the first center is (0.000, -36.678, -18.767) mm")]
 fn expect_first_center_aligned(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["0.000", "-36.678", "-18.767"]);
 }
 
 #[given("`fixtures/cad/concentric/unequal-start.opd` is open with Sketch1 being edited")]

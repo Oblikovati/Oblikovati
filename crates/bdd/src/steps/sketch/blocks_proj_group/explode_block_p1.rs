@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `explode-block` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -21,8 +22,8 @@ fn choose_explode_on_instance(world: &mut BddWorld) {
 }
 
 #[then("Block1:1 disappears and definition Block1 remains")]
-fn block1_1_disappears_def_remains(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn block1_1_disappears_def_remains(_world: &mut BddWorld) {
+    expect::not_implemented("Block1:1 disappears and definition Block1 remains");
 }
 
 #[when("the user measure the exploded Curve")]
@@ -32,17 +33,17 @@ fn measure_exploded_curve(world: &mut BddWorld) {
 
 #[then("its displayed length is 206.514 mm")]
 fn displayed_length_206_514(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["length", "206.514 mm"]);
 }
 
 #[then("Block1:1 and its insertion-point cross return")]
-fn block1_1_and_insertion_cross_return(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn block1_1_and_insertion_cross_return(_world: &mut BddWorld) {
+    expect::not_implemented("Block1:1 and its insertion-point cross return");
 }
 
 #[then("the instance disappears again and the line remains")]
-fn instance_disappears_again_line_remains(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn instance_disappears_again_line_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the instance disappears again and the line remains");
 }
 
 #[given("Block1:1 contains the rectangle and inner circle")]
@@ -56,13 +57,13 @@ fn choose_explode(world: &mut BddWorld) {
 }
 
 #[then("the instance disappears immediately without another dialog")]
-fn instance_disappears_without_dialog(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn instance_disappears_without_dialog(_world: &mut BddWorld) {
+    expect::not_implemented("the instance disappears immediately without another dialog");
 }
 
 #[then("the rectangle is purple and the inner circle is Red in this fixture")]
-fn rect_purple_and_circle_red(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn rect_purple_and_circle_red(_world: &mut BddWorld) {
+    expect::not_implemented("the rectangle is purple and the inner circle is Red in this fixture");
 }
 
 #[when("the user click the lower portion of the rectangle's left edge")]
@@ -71,8 +72,10 @@ fn click_lower_left_edge(world: &mut BddWorld) {
 }
 
 #[then("only that edge is highlighted among the rectangle edges and inner circle")]
-fn only_left_edge_highlighted(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn only_left_edge_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "only that edge is highlighted among the rectangle edges and inner circle",
+    );
 }
 
 #[given("Block1:1 references definition Block1")]
@@ -86,13 +89,13 @@ fn explode_instance(world: &mut BddWorld) {
 }
 
 #[then("Block1:1 is absent from Sketch3")]
-fn instance_absent(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn instance_absent(_world: &mut BddWorld) {
+    expect::not_implemented("Block1:1 is absent from Sketch3");
 }
 
 #[then("definition Block1 remains in the document Blocks folder")]
-fn definition_remains(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn definition_remains(_world: &mut BddWorld) {
+    expect::not_implemented("definition Block1 remains in the document Blocks folder");
 }
 
 #[given("the user explodes Block1:1 and commits the result")]

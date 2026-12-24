@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 4) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,13 +20,13 @@ fn verify_pattern_created_and_closed(world: &mut BddWorld) {
 }
 
 #[then("the created pattern disappears")]
-fn created_pattern_disappears(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn created_pattern_disappears(_world: &mut BddWorld) {
+    expect::not_implemented("the created pattern disappears");
 }
 
 #[then("the visible distribution and pattern browser entry return")]
-fn distribution_and_browser_entry_return(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn distribution_and_browser_entry_return(_world: &mut BddWorld) {
+    expect::not_implemented("the visible distribution and pattern browser entry return");
 }
 
 #[when("the user retain count 6 and angle 360 degrees")]
@@ -39,8 +40,8 @@ fn retain_assoc_fitted_and_accept(world: &mut BddWorld) {
 }
 
 #[then("five additional circles and distribution annotations appear")]
-fn five_additional_circles_appear(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn five_additional_circles_appear(_world: &mut BddWorld) {
+    expect::not_implemented("five additional circles and distribution annotations appear");
 }
 
 #[when("the user undo and immediately redo")]
@@ -49,8 +50,10 @@ fn undo_and_immediately_redo(world: &mut BddWorld) {
 }
 
 #[then("the visible circular-array copies and annotations disappear and return")]
-fn copies_disappear_and_return(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn copies_disappear_and_return(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the visible circular-array copies and annotations disappear and return",
+    );
 }
 
 #[when("the user set count 4 and angle 180 degrees with Associative and Fitted checked")]
@@ -59,8 +62,10 @@ fn set_4_180_assoc_fitted(world: &mut BddWorld) {
 }
 
 #[then("four distinct circle positions span the half-turn about the selected center")]
-fn four_distinct_positions(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn four_distinct_positions(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "four distinct circle positions span the half-turn about the selected center",
+    );
 }
 
 #[when("the user disable Fitted")]
@@ -69,8 +74,8 @@ fn disable_fitted(world: &mut BddWorld) {
 }
 
 #[then("only two circle positions are visually distinguishable")]
-fn only_two_circle_positions(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn only_two_circle_positions(_world: &mut BddWorld) {
+    expect::not_implemented("only two circle positions are visually distinguishable");
 }
 
 #[when("the user reenable Fitted and reverse direction")]
@@ -79,8 +84,8 @@ fn reenable_fitted_and_reverse(world: &mut BddWorld) {
 }
 
 #[then("four distinct positions span the opposite half-turn")]
-fn four_distinct_opposite_positions(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn four_distinct_opposite_positions(_world: &mut BddWorld) {
+    expect::not_implemented("four distinct positions span the opposite half-turn");
 }
 
 #[when("the user accept")]
@@ -91,13 +96,15 @@ fn user_accept(world: &mut BddWorld) {
 #[then(
     "three additional circles, the half-turn annotation, and a browser pattern entry are created"
 )]
-fn three_circles_annotation_and_browser(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn three_circles_annotation_and_browser(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "three additional circles, the half-turn annotation, and a browser pattern entry are created",
+    );
 }
 
 #[then("the added circle representations retain construction-style outlines")]
-fn added_circles_retain_construction(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn added_circles_retain_construction(_world: &mut BddWorld) {
+    expect::not_implemented("the added circle representations retain construction-style outlines");
 }
 
 #[given(
@@ -124,11 +131,11 @@ fn clear_fitted_and_ok(world: &mut BddWorld) {
 }
 
 #[then("a circular pattern browser entry is created")]
-fn circular_pattern_entry_created(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn circular_pattern_entry_created(_world: &mut BddWorld) {
+    expect::not_implemented("a circular pattern browser entry is created");
 }
 
 #[then("only the seed-side line position is visually distinguishable")]
-fn only_seed_side_line_distinguishable(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn only_seed_side_line_distinguishable(_world: &mut BddWorld) {
+    expect::not_implemented("only the seed-side line position is visually distinguishable");
 }

@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch Polygon (part 1) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -110,8 +111,8 @@ fn when_press_2(world: &mut BddWorld) {
 }
 
 #[then("Edit Dimension d36 opens with 2.0000000 millimeters")]
-fn then_edit_d36_2mm(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_edit_d36_2mm(_world: &mut BddWorld) {
+    expect::not_implemented("Edit Dimension d36 opens with 2.0000000 millimeters");
 }
 
 #[then("the dialog closes and the polygon visibly enlarges")]
@@ -121,10 +122,10 @@ fn then_polygon_enlarges(world: &mut BddWorld) {
 
 #[then("the side annotation displays 3")]
 fn then_side_annotation_3(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+    expect::label_shown(world, "3");
 }
 
 #[then("Ready returns with the dimension retained")]
-fn then_ready_dim_retained(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_ready_dim_retained(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns with the dimension retained");
 }

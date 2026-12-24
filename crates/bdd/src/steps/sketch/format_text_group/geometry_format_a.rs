@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch `geometry-format` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -28,18 +29,18 @@ fn select_circle_choose_red_and_clear(world: &mut BddWorld) {
 }
 
 #[then("the unselected circle outline is red")]
-fn unselected_circle_is_red(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn unselected_circle_is_red(_world: &mut BddWorld) {
+    expect::not_implemented("the unselected circle outline is red");
 }
 
 #[then("neighboring geometry retains their existing colors")]
-fn neighboring_retains_colors(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn neighboring_retains_colors(_world: &mut BddWorld) {
+    expect::not_implemented("neighboring geometry retains their existing colors");
 }
 
 #[then("the references show no visible circle displacement")]
-fn no_circle_displacement(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn no_circle_displacement(_world: &mut BddWorld) {
+    expect::not_implemented("the references show no visible circle displacement");
 }
 
 #[given(
@@ -70,8 +71,8 @@ fn press_escape_leave_line(world: &mut BddWorld) {
 }
 
 #[then("the new line remains with a blue interrupted outline")]
-fn new_line_blue_interrupted(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn new_line_blue_interrupted(_world: &mut BddWorld) {
+    expect::not_implemented("the new line remains with a blue interrupted outline");
 }
 
 #[when("the user select that line and expand Format")]
@@ -80,8 +81,8 @@ fn select_new_line_and_expand_format(world: &mut BddWorld) {
 }
 
 #[then("its fields display BORDER, Blue and 3.99 mm")]
-fn fields_display_border_blue_399(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn fields_display_border_blue_399(_world: &mut BddWorld) {
+    expect::not_implemented("its fields display BORDER, Blue and 3.99 mm");
 }
 
 #[when("the user select the earlier red circle and inspect Format")]
@@ -90,8 +91,8 @@ fn select_earlier_red_circle_inspect_format(world: &mut BddWorld) {
 }
 
 #[then("its fields still display BORDER, Red and 3.99 mm")]
-fn fields_still_display_border_red_399(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn fields_still_display_border_red_399(_world: &mut BddWorld) {
+    expect::not_implemented("its fields still display BORDER, Red and 3.99 mm");
 }
 
 #[given("the user opens Format, selects the custom-color entry and expands Define Custom Colors")]
@@ -110,8 +111,8 @@ fn color_dialog_closes_sketch_visible(world: &mut BddWorld) {
 }
 
 #[then("no new color assignment is established by this sequence")]
-fn no_new_color_assignment(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn no_new_color_assignment(_world: &mut BddWorld) {
+    expect::not_implemented("no new color assignment is established by this sequence");
 }
 
 #[given("the user assigns Red to the upper circle in this session")]
@@ -125,13 +126,13 @@ fn upper_circle_has_red(world: &mut BddWorld) {
 }
 
 #[then("the upper circle outline is purple")]
-fn upper_circle_is_purple(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn upper_circle_is_purple(_world: &mut BddWorld) {
+    expect::not_implemented("the upper circle outline is purple");
 }
 
 #[then("the upper circle outline is red again")]
-fn upper_circle_is_red_again(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn upper_circle_is_red_again(_world: &mut BddWorld) {
+    expect::not_implemented("the upper circle outline is red again");
 }
 
 #[given("the user assigns Red to the upper circle and enables Show Format")]
@@ -150,6 +151,8 @@ fn toggle_show_format_off_and_on(world: &mut BddWorld) {
 }
 
 #[then("the circle uses its default purple appearance while formatting is hidden")]
-fn circle_default_when_hidden(world: &mut BddWorld) {
-    ops::assert_format_modes_readable(world);
+fn circle_default_when_hidden(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the circle uses its default purple appearance while formatting is hidden",
+    );
 }

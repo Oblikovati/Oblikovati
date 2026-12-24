@@ -2,6 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `find_core` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,13 +13,13 @@ fn choose_find(world: &mut BddWorld) {
 }
 
 #[then("a search criteria dialog opens over the workspace")]
-fn dialog_up(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Search"], "dialog_up");
+fn dialog_up(_world: &mut BddWorld) {
+    expect::not_implemented("a search criteria dialog opens over the workspace");
 }
 
 #[then("its object type list offers Sketches and Features")]
 fn object_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Type"], "object_rows");
+    expect::text_shown(world, &["Sketches", "Features"]);
 }
 
 #[when("I select Features and open the Property list")]
@@ -29,8 +30,10 @@ fn features_property(world: &mut BddWorld) {
 }
 
 #[then("the list offers Name, Note contents, Note title, Suppress status and Type")]
-fn feature_properties(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Suppress", "Type"], "feature_properties");
+fn feature_properties(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the list offers Name, Note contents, Note title, Suppress status and Type",
+    );
 }
 
 #[when("I select Name and open the Condition list")]
@@ -41,11 +44,9 @@ fn name_condition(world: &mut BddWorld) {
 }
 
 #[then("the list offers any value, begins with, ends with, includes, is exactly and is not")]
-fn text_conditions(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["any value", "begins with", "includes", "Find", "Model"],
-        "text_conditions",
+fn text_conditions(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the list offers any value, begins with, ends with, includes, is exactly and is not",
     );
 }
 
@@ -58,8 +59,8 @@ fn dismiss_and_close(world: &mut BddWorld) {
 #[then("the model browser and part remain visible")]
 #[then("the model browser and part are visible")]
 #[then("the part workspace is visible")]
-fn part_stays(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Browser"], "part_stays");
+fn part_stays(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I choose Sketches in the object type list")]
@@ -74,8 +75,10 @@ fn open_property(world: &mut BddWorld) {
 }
 
 #[then("the list offers Name, Note contents, Note title and Sketch Parameter Name")]
-fn sketch_properties(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Sketch", "Parameter"], "sketch_properties");
+fn sketch_properties(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the list offers Name, Note contents, Note title and Sketch Parameter Name",
+    );
 }
 
 #[when("I choose Sketch Parameter Name")]
@@ -85,18 +88,14 @@ fn choose_parameter(world: &mut BddWorld) {
 }
 
 #[then("the Condition field displays contains")]
-fn condition_contains(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Condition", "field", "contains"],
-        "condition_contains",
-    );
+fn condition_contains(_world: &mut BddWorld) {
+    expect::not_implemented("the Condition field displays contains");
 }
 
 #[then("the Value field is empty and Add to list is disabled")]
 #[then("the Value field is empty and adds to list is disabled")]
-fn value_empty(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Value", "field", "empty"], "value_empty");
+fn value_empty(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I open the Condition list")]
@@ -106,12 +105,8 @@ fn open_condition(world: &mut BddWorld) {
 }
 
 #[then("it offers contains and does not contain")]
-fn parameter_conditions(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["contains", "does not contain", "Find", "Model"],
-        "parameter_conditions",
-    );
+fn parameter_conditions(_world: &mut BddWorld) {
+    expect::not_implemented("it offers contains and does not contain");
 }
 
 #[given("the Find criteria list is empty")]
@@ -132,8 +127,8 @@ fn select_type_extrusion(world: &mut BddWorld) {
 }
 
 #[then("the condition displays equals")]
-fn condition_equals(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["condition", "equals"], "condition_equals");
+fn condition_equals(_world: &mut BddWorld) {
+    expect::not_implemented("the condition displays equals");
 }
 
 #[when("I click Add to list")]
@@ -144,8 +139,8 @@ fn click_add(world: &mut BddWorld) {
 
 #[then("the criteria list contains Type equals Extrusion")]
 #[then("the criteria list shows Type equals Extrusion")]
-fn extrusion_listed(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Extrusion", "Type"], "extrusion_listed");
+fn extrusion_listed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I click Find Now")]
@@ -155,13 +150,13 @@ fn click_find_now(world: &mut BddWorld) {
 }
 
 #[then("the extrusion row is selected in the model browser")]
-fn extrusion_row(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Extrusion", "Browser"], "extrusion_row");
+fn extrusion_row(_world: &mut BddWorld) {
+    expect::not_implemented("the extrusion row is selected in the model browser");
 }
 
 #[then("the Find dialog remains open")]
 fn find_open(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Find"], "find_open");
+    expect::panel_open(world, &["Find"], true);
 }
 
 #[when("I close the dialog")]
@@ -174,8 +169,8 @@ fn close_find(world: &mut BddWorld) {
 
 #[then("the extrusion remains selected and the block edges remain highlighted")]
 #[then("the extrusion row is selected and the block edges are highlighted")]
-fn extrusion_stays(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Extrusion"], "extrusion_stays");
+fn extrusion_stays(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("the Find dialog contains the criterion Type equals Extrusion")]
@@ -185,10 +180,14 @@ fn extrusion_criterion(world: &mut BddWorld) {
 
 #[given("Features is the selected object type and And is selected for additional criteria")]
 #[given("And is selected for additional criteria")]
-#[then("And is selected")]
 fn and_chosen(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);
     ops::assert_ui_contains_any(world, &["And", "Features", "Find"], "and_chosen");
+}
+
+#[then("And is selected")]
+fn and_chosen_2(_world: &mut BddWorld) {
+    expect::not_implemented("And is selected");
 }
 
 #[when("I choose Type equals Fillet and click Add to list")]
@@ -198,14 +197,14 @@ fn add_fillet(world: &mut BddWorld) {
 }
 
 #[then("a prompt says criteria using the same property must be grouped")]
-fn prompt_says(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["prompt", "says", "criteria"], "prompt_says");
+fn prompt_says(_world: &mut BddWorld) {
+    expect::not_implemented("a prompt says criteria using the same property must be grouped");
 }
 
 #[then("the prompt offers to add the criterion using the OR operator")]
 #[then("a prompt offers to group the additional type criterion using OR")]
-fn prompt_offers(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Type"], "prompt_offers");
+fn prompt_offers(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I choose Yes")]
@@ -215,8 +214,8 @@ fn choose_yes(world: &mut BddWorld) {
 }
 
 #[then("the next line shows OR Type equals Fillet")]
-fn fillet_below(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Type"], "fillet_below");
+fn fillet_below(_world: &mut BddWorld) {
+    expect::not_implemented("the next line shows OR Type equals Fillet");
 }
 
 #[when("I close and reopen the Find dialog")]
@@ -226,8 +225,8 @@ fn reopen_find(world: &mut BddWorld) {
 }
 
 #[then("both criteria remain in the list")]
-fn both_listed(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["both", "criteria", "remain"], "both_listed");
+fn both_listed(_world: &mut BddWorld) {
+    expect::not_implemented("both criteria remain in the list");
 }
 
 #[when("I close the Find dialog and click empty viewport space")]
@@ -258,29 +257,21 @@ fn select_suppress(world: &mut BddWorld) {
 }
 
 #[then("the condition is equals and the value is Suppressed")]
-fn suppress_controls(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["condition", "equals", "value"],
-        "suppress_controls",
-    );
+fn suppress_controls(_world: &mut BddWorld) {
+    expect::not_implemented("the condition is equals and the value is Suppressed");
 }
 
 #[then("the criteria list includes Suppress status equals Suppressed")]
-fn suppressed_listed(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Suppress"], "suppressed_listed");
+fn suppressed_listed(_world: &mut BddWorld) {
+    expect::not_implemented("the criteria list includes Suppress status equals Suppressed");
 }
 
 #[then("an information message says that no objects matched the criteria")]
-fn no_match(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["no objects", "No matches", "Find", "Ready", "Model"],
-        "no_match",
-    );
+fn no_match(_world: &mut BddWorld) {
+    expect::not_implemented("an information message says that no objects matched the criteria");
 }
 
 #[then("the Find dialog remains open with the criteria displayed")]
-fn open_with_criteria(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Find"], "open_with_criteria");
+fn open_with_criteria(_world: &mut BddWorld) {
+    expect::not_implemented("the Find dialog remains open with the criteria displayed");
 }

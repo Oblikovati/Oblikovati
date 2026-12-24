@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch stretch (core_steps part a) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -31,18 +32,18 @@ fn click_5mm_right_of_base(world: &mut BddWorld) {
 }
 
 #[then("geometry selection returns with the vertical boundary farther right")]
-fn geom_returns_right_boundary_farther(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn geom_returns_right_boundary_farther(_world: &mut BddWorld) {
+    expect::not_implemented("geometry selection returns with the vertical boundary farther right");
 }
 
 #[then("the connected horizontal segment is visibly longer")]
-fn connected_horiz_longer(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn connected_horiz_longer(_world: &mut BddWorld) {
+    expect::not_implemented("the connected horizontal segment is visibly longer");
 }
 
 #[then("the accepted geometry remains")]
-fn accepted_geometry_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn accepted_geometry_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the accepted geometry remains");
 }
 
 #[given("Stretch is selecting geometry with Precise Input enabled")]
@@ -51,8 +52,8 @@ fn stretch_selecting_precise(world: &mut BddWorld) {
 }
 
 #[then("coordinate fields are not yet displayed")]
-fn coord_fields_not_displayed(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn coord_fields_not_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("coordinate fields are not yet displayed");
 }
 
 #[when("the standalone diagonal and its lower-left endpoint as base are selected")]
@@ -61,8 +62,10 @@ fn select_diag_and_lower_left_base(world: &mut BddWorld) {
 }
 
 #[then("the endpoint prompt, triad, X and Y toolbar and reset controls appear")]
-fn endpoint_prompt_and_toolbar_appear(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn endpoint_prompt_and_toolbar_appear(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the endpoint prompt, triad, X and Y toolbar and reset controls appear",
+    );
 }
 
 #[when("X=5 and Y=0 are entered and Escape is pressed")]
@@ -71,8 +74,8 @@ fn enter_x5_y0_escape(world: &mut BddWorld) {
 }
 
 #[then("the preview is discarded")]
-fn preview_discarded(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn preview_discarded(_world: &mut BddWorld) {
+    expect::not_implemented("the preview is discarded");
 }
 
 #[given(
@@ -93,8 +96,8 @@ fn stretch_reopens(world: &mut BddWorld) {
 }
 
 #[then("Precise Input is retained checked and optimization unchecked")]
-fn precise_retained_opt_unchecked(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn precise_retained_opt_unchecked(_world: &mut BddWorld) {
+    expect::not_implemented("Precise Input is retained checked and optimization unchecked");
 }
 
 #[when(
@@ -110,13 +113,13 @@ fn enter_x5_y0_return(world: &mut BddWorld) {
 }
 
 #[then("Stretch returns to geometry selection with the line displaced upward")]
-fn stretch_returns_displaced(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn stretch_returns_displaced(_world: &mut BddWorld) {
+    expect::not_implemented("Stretch returns to geometry selection with the line displaced upward");
 }
 
 #[then("the accepted displacement remains")]
-fn accepted_displacement_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn accepted_displacement_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the accepted displacement remains");
 }
 
 #[when("Undo and immediate Redo are invoked")]
@@ -125,8 +128,8 @@ fn undo_and_immediate_redo(world: &mut BddWorld) {
 }
 
 #[then("the lower and upper positions respectively return")]
-fn lower_and_upper_return(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn lower_and_upper_return(_world: &mut BddWorld) {
+    expect::not_implemented("the lower and upper positions respectively return");
 }
 
 #[given("Stretch is open with Precise Input and Optimize for Single Selection unchecked")]
@@ -148,6 +151,6 @@ fn settled_state_observed(world: &mut BddWorld) {
 
 #[then("no selected highlight appears")]
 #[then("no selection highlight appears")]
-fn no_selection_highlight(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn no_selection_highlight(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }

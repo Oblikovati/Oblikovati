@@ -8,7 +8,6 @@ use oblikovati_api::wire::{
 };
 
 pub(super) use super::super::shared::*;
-pub(super) use super::super::shared_asserts::*;
 
 pub(super) fn seed_arc(world: &mut BddWorld, p0: [f64; 2], p1: [f64; 2], p2: [f64; 2]) -> u64 {
     let sid = ensure_active_sketch(world);

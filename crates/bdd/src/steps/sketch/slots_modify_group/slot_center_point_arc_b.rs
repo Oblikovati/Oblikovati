@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `slot-center-point-arc` (slot_center_point_arc_b) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,17 +15,17 @@ fn created_recorded_w3_sweep120(world: &mut BddWorld) {
 
 #[then("both displayed angles are 120.00 degrees")]
 fn both_angles_120(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["120.00"]);
 }
 
 #[then("their lengths are 11.519 mm and 5.236 mm")]
 fn lengths_11_519_and_5_236(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["11.519 mm", "5.236 mm"]);
 }
 
 #[then("Maximum Distance is 7.089 mm")]
 fn max_dist_7_089(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["Maximum Distance", "7.089 mm"]);
 }
 
 #[given(
@@ -35,13 +36,13 @@ fn edit_w3_and_sweep_120(world: &mut BddWorld) {
 }
 
 #[then("the 90.00 annotation and shorter band return")]
-fn annotation_90_shorter_returns(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn annotation_90_shorter_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the 90.00 annotation and shorter band return");
 }
 
 #[then("the 120.00 annotation and longer band return")]
-fn annotation_120_longer_returns(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn annotation_120_longer_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the 120.00 annotation and longer band return");
 }
 
 #[given(
@@ -64,8 +65,8 @@ fn choose_and_place_arc_slot(world: &mut BddWorld) {
 }
 
 #[then("the arc slot and construction center arc remain after Escape")]
-fn arc_slot_and_center_arc_remain_after_escape(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn arc_slot_and_center_arc_remain_after_escape(_world: &mut BddWorld) {
+    expect::not_implemented("the arc slot and construction center arc remain after Escape");
 }
 
 #[given("Center Point Arc Slot is active")]
@@ -80,18 +81,18 @@ fn select_center_10_10(world: &mut BddWorld) {
 }
 
 #[then("the prompt requests the start point of the center arc")]
-fn prompt_requests_start_of_center_arc(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn prompt_requests_start_of_center_arc(_world: &mut BddWorld) {
+    expect::not_implemented("the prompt requests the start point of the center arc");
 }
 
 #[then("Ready returns without a new slot or construction center arc")]
-fn ready_returns_without_new_slot_or_center_arc(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_returns_without_new_slot_or_center_arc(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns without a new slot or construction center arc");
 }
 
 #[then("the baseline dimensions-needed count is retained")]
-fn baseline_dof_retained(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+fn baseline_dof_retained(_world: &mut BddWorld) {
+    expect::not_implemented("the baseline dimensions-needed count is retained");
 }
 
 #[when("the user selects center (10, 10) mm and start (20, 10) mm")]
@@ -101,18 +102,18 @@ fn select_center_10_10_and_start_20_10(world: &mut BddWorld) {
 }
 
 #[then("the prompt requests the end point of the center arc")]
-fn prompt_requests_end_of_center_arc(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn prompt_requests_end_of_center_arc(_world: &mut BddWorld) {
+    expect::not_implemented("the prompt requests the end point of the center arc");
 }
 
 #[then("no pending slot or center arc is retained")]
-fn no_pending_slot_or_center_arc_retained(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn no_pending_slot_or_center_arc_retained(_world: &mut BddWorld) {
+    expect::not_implemented("no pending slot or center arc is retained");
 }
 
 #[then("Ready returns with the baseline dimensions-needed count")]
-fn ready_returns_with_baseline_dof(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+fn ready_returns_with_baseline_dof(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns with the baseline dimensions-needed count");
 }
 
 #[when("the user selects center (1530,350), start (1600,350), and end direction (10, 20) mm")]
@@ -122,8 +123,10 @@ fn select_center_start_end_for_width_stage(world: &mut BddWorld) {
 }
 
 #[then("the prompt requests a point on the slot and previews curved boundaries")]
-fn prompt_requests_point_on_slot_and_previews(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn prompt_requests_point_on_slot_and_previews(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the prompt requests a point on the slot and previews curved boundaries",
+    );
 }
 
 #[when("the user presses Escape before accepting the width")]
@@ -132,8 +135,8 @@ fn escape_before_accepting_width(world: &mut BddWorld) {
 }
 
 #[then("the pending slot and center arc disappear")]
-fn pending_slot_and_center_arc_disappear(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn pending_slot_and_center_arc_disappear(_world: &mut BddWorld) {
+    expect::not_implemented("the pending slot and center arc disappear");
 }
 
 #[when("the user types 3 at Select point on slot and press Enter")]
@@ -142,6 +145,6 @@ fn type_3_at_select_point_on_slot(world: &mut BddWorld) {
 }
 
 #[then("a closed curved slot with a 3 width annotation appears")]
-fn closed_curved_slot_with_3_annotation(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn closed_curved_slot_with_3_annotation(_world: &mut BddWorld) {
+    expect::not_implemented("a closed curved slot with a 3 width annotation appears");
 }

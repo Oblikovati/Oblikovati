@@ -4,6 +4,7 @@
 use super::state::{
     any_sketch3d_editing, assert_menu_has, edit_3d_sketch, finish_3d_sketch, start_3d_sketch,
 };
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, assert_widget_visible, sketch3d_entities,
@@ -55,8 +56,8 @@ fn when_right_click_sketch_beneath_loft(world: &mut BddWorld) {
 }
 
 #[then("the sketch geometry is highlighted in the viewport")]
-fn then_loft_sketch_highlighted(world: &mut BddWorld) {
-    assert_widget_visible(world, "3D Sketch1");
+fn then_loft_sketch_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the sketch geometry is highlighted in the viewport");
 }
 
 #[then("the menu offers Edit 3D Sketch and Unshare")]

@@ -286,3 +286,37 @@ fn app_process_has_exited_and_wait_for_exit_track_child_lifecycle() {
     assert!(status.is_some_and(|s| s.success()));
     assert!(proc.has_exited().unwrap());
 }
+
+#[test]
+fn wait_for_gives_the_first_value_and_reads_one_time_after_the_limit() {
+    use std::time::Duration;
+    let mut reads = 0;
+    let found = crate::wait::wait_for(Duration::from_secs(5), || {
+        reads += 1;
+        (reads == 3).then_some(reads)
+    });
+    assert_eq!(found, Some(3));
+    let mut late_reads = 0;
+    let missing = crate::wait::wait_for(Duration::ZERO, || {
+        late_reads += 1;
+        None::<()>
+    });
+    assert_eq!((missing, late_reads), (None, 1));
+}
+
+#[test]
+fn a_feature_filter_accepts_the_folder_and_the_path() {
+    let feature = "crop-view/crop-view.feature";
+    for filter in [
+        "",
+        "crop-view",
+        "crop-view/",
+        "crop-view/crop-view",
+        feature,
+    ] {
+        assert!(crate::areas::selects(filter, feature), "{filter:?}");
+    }
+    for filter in ["crop", "view", "slice-view"] {
+        assert!(!crate::areas::selects(filter, feature), "{filter:?}");
+    }
+}

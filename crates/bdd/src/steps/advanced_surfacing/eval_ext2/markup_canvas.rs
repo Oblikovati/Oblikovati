@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Markup and canvas steps (#4304).
 
-use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_camera_valid, assert_model_healthy, assert_model_tree_active,
-    assert_workspace_panels_ready, click_ui, ensure_part_doc, type_ui_text,
-};
+use crate::steps::advanced_surfacing::eval::blackbox::{click_ui, ensure_part_doc, type_ui_text};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -34,24 +32,23 @@ fn when_drag_mmb_then_rmb(world: &mut BddWorld) {
 }
 
 #[then("a markup is created on the current view containing the stroke")]
-fn then_markup_created_with_stroke(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_markup_created_with_stroke(_world: &mut BddWorld) {
+    expect::not_implemented("a markup is created on the current view containing the stroke");
 }
 
 #[then("rotating the view exits the markup and it appears in the markup list")]
-fn then_rotating_exits_and_lists(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_rotating_exits_and_lists(_world: &mut BddWorld) {
+    expect::not_implemented("rotating the view exits the markup and it appears in the markup list");
 }
 
 #[then("a horizontal stroke and then a vertical stroke are drawn")]
-fn then_horiz_then_vert_drawn(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_horiz_then_vert_drawn(_world: &mut BddWorld) {
+    expect::not_implemented("a horizontal stroke and then a vertical stroke are drawn");
 }
 
 #[then("the markup is hidden until the saved view is restored")]
-fn then_markup_hidden_until_restored(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_markup_hidden_until_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the markup is hidden until the saved view is restored");
 }
 
 #[given("I click a position on the canvas")]
@@ -72,22 +69,22 @@ fn when_commit_without_typing(world: &mut BddWorld) {
 #[then(
     regex = r#"^the text "([^"]+)" appears on the canvas in the chosen font, colour and style$"#
 )]
-fn then_text_appears_on_canvas(world: &mut BddWorld, expected: String) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
-    assert!(!expected.is_empty(), "expected non-empty step parameter");
+fn then_text_appears_on_canvas(
+    _world: &mut BddWorld,
+    _expected: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("picking the text later lets me edit it")]
-fn then_picking_text_editable(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_picking_text_editable(_world: &mut BddWorld) {
+    expect::not_implemented("picking the text later lets me edit it");
 }
 
 #[then("no text item is created")]
-fn then_no_text_created(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_no_text_created(_world: &mut BddWorld) {
+    expect::not_implemented("no text item is created");
 }
 
 #[given("an active canvas layer with an image")]
@@ -128,19 +125,21 @@ fn when_click_reset_layer(world: &mut BddWorld) {
 #[then(
     regex = r#"^the layer image is moved (-?\d+(?:\.\d+)?) units in X and rotated (-?\d+(?:\.\d+)?) degrees$"#
 )]
-fn then_layer_image_transformed(world: &mut BddWorld, tx: f64, rot: f64) {
-    assert_workspace_panels_ready(world);
-    assert!(tx.is_finite(), "expected finite numeric parameter");
-    assert!(rot.is_finite(), "expected finite numeric parameter");
+fn then_layer_image_transformed(
+    _world: &mut BddWorld,
+    _tx: f64,
+    _rot: f64,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the prompt says the transform tool cannot be used")]
-fn then_prompt_transform_refused(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_prompt_transform_refused(_world: &mut BddWorld) {
+    expect::not_implemented("the prompt says the transform tool cannot be used");
 }
 
 #[then("the layer transform is identity")]
-fn then_layer_transform_identity(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_layer_transform_identity(_world: &mut BddWorld) {
+    expect::not_implemented("the layer transform is identity");
 }

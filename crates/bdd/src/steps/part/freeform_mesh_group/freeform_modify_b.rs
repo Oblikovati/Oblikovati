@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Convert to Freeform and Make Uniform (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{select_refs, work_surface_count},
@@ -47,8 +48,8 @@ fn ff_convert_when_selects_visible_planar_top_surface(world: &mut BddWorld) {
 }
 
 #[then("a subdivided preview appears and OK is enabled")]
-fn ff_convert_then_subdivided_preview_and_ok_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn ff_convert_then_subdivided_preview_and_ok_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("a subdivided preview appears and OK is enabled");
 }
 
 #[given("a planar top face is selected for conversion")]
