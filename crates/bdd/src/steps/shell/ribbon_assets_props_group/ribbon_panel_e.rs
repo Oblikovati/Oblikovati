@@ -132,20 +132,9 @@ fn hidden_layout_in_full_ribbon(world: &mut BddWorld) {
     assert_ribbon_populated(world);
 }
 
-#[given("the Layout panel is hidden")]
-fn layout_hidden(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
 #[then("the Layout panel is hidden from the Sketch ribbon")]
 fn layout_hidden_2(_world: &mut BddWorld) {
     expect::not_implemented("the Layout panel is hidden from the Sketch ribbon");
-}
-
-#[then("the Layout panel is hidden again")]
-fn layout_hidden_3(world: &mut BddWorld) {
-    expect::text_absent(world, &["Layout"]);
 }
 
 #[when("the user opens Show Panels from the Create panel title context menu")]
@@ -158,12 +147,6 @@ fn layout_unchecked(_world: &mut BddWorld) {
     expect::not_implemented("Layout is listed as unchecked in the panel visibility submenu");
 }
 
-#[then("Layout is unchecked in the panel list")]
-fn layout_unchecked_2(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Layout"], false);
-}
-
-#[when("the user selects Layout")]
 #[when("the user selects Layout again")]
 fn select_layout(world: &mut BddWorld) {
     click_control(world, "3D Model");
@@ -211,7 +194,6 @@ fn additional_closed(world: &mut BddWorld) {
 
 #[when("I select the expansion arrow on the Modify panel title")]
 #[when("the user opens the Modify panel's additional commands")]
-#[when("the user opens the Modify additional command area")]
 #[when("the user opens the Modify additional area")]
 #[when("the user opens the Modify additional command area again")]
 #[when("the user opens the Modify additional-command area")]

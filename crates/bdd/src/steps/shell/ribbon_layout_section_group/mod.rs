@@ -16,7 +16,6 @@ mod ribbon_docking_c;
 mod ribbon_docking_d;
 mod ribbon_docking_e;
 mod ribbon_panel_visibility_a;
-mod ribbon_panel_visibility_b;
 mod ribbon_panel_visibility_c;
 mod ribbon_panel_visibility_d;
 mod ribbon_panel_visibility_e;

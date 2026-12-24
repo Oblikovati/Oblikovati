@@ -28,6 +28,8 @@ pub struct ShellBddState {
     pub settings_file: Option<PathBuf>,
     /// Places and sizes of windows and controls before the action that changes them, by name.
     pub places_before: BTreeMap<String, [i16; 4]>,
+    /// The marks of the rows of a list before the action that must keep them, by name.
+    pub marks_before: BTreeMap<String, bool>,
     /// The staged commands that the last step changed; "its" and "both" in a step mean them.
     pub rows_in_hand: Vec<String>,
 }

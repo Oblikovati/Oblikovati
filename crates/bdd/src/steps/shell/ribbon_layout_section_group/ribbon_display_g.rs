@@ -29,14 +29,12 @@ fn model_ribbon_expanded(world: &mut BddWorld) {
 
 #[then("the permanent command groups disappear and the ribbon tabs remain visible")]
 #[then("the ribbon is minimized to tabs")]
-#[then("only the ribbon tabs remain visible")]
 fn groups_gone(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     expect::not_implemented(&step.value);
 }
 
 #[then("the full 3D Model ribbon is displayed")]
 #[then("the full 3D Model command groups are visible")]
-#[then("the full 3D Model ribbon is visible")]
 fn model_groups_visible_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     expect::not_implemented(&step.value);
 }
@@ -74,7 +72,6 @@ fn tabs_only_temporary_tools_2(world: &mut BddWorld) {
 }
 
 #[when("the user clicks empty viewport space outside the panel")]
-#[when("the user clicks an empty area of the viewport")]
 fn tabs_only_click_empty_viewport(world: &mut BddWorld) {
     click_control(world, "Ribbon");
 }

@@ -115,7 +115,6 @@ fn options_closed_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
 
 #[given("the Options panel displays its additional commands")]
 #[given("the Options additional command area is open and unpinned")]
-#[when("the user opens the Options additional command area")]
 fn open_options(world: &mut BddWorld) {
     click_control(world, "3D Model");
 }

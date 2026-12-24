@@ -12,7 +12,7 @@ use crate::a11y::A11yNode;
 /// # Example
 /// ```
 /// use oblikovati_bdd::{A11yNode, find_widget_by_name};
-/// let nodes = [A11yNode { name: "Apply".into(), role: "push button".into(), bounds: None, enabled: true, checked: false, value: String::new() }];
+/// let nodes = [A11yNode { name: "Apply".into(), role: "push button".into(), bounds: None, enabled: true, checked: false, focused: false, value: String::new() }];
 /// assert_eq!(find_widget_by_name(&nodes, "apply").unwrap().name, "Apply");
 /// ```
 pub fn find_widget_by_name<'a>(nodes: &'a [A11yNode], query: &str) -> Option<&'a A11yNode> {

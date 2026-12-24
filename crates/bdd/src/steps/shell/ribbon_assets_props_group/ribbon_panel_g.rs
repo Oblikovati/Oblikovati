@@ -43,11 +43,6 @@ fn model_without_expansion(_world: &mut BddWorld) {
     );
 }
 
-#[then("the Modify additional command area closes")]
-fn modify_closes(_world: &mut BddWorld) {
-    expect::not_implemented("the Modify additional command area closes");
-}
-
 #[given("the 3D Model Modify panel's unpinned additional command area is open")]
 fn modify_unpinned(world: &mut BddWorld) {
     ensure_live_part(world);
@@ -55,7 +50,6 @@ fn modify_unpinned(world: &mut BddWorld) {
 }
 
 #[when("the user clicks the Simplification panel expansion arrow")]
-#[when("the user opens the Simplification additional command area")]
 fn open_simplification(world: &mut BddWorld) {
     tap_live_key(world, "Escape");
 }
@@ -154,7 +148,6 @@ fn unpin_browser_expansion(world: &mut BddWorld) {
     click_control(world, "3D Model");
 }
 
-#[when("the user clicks the 3D Model tab")]
 #[when("the user clicks the 3D Model tab again")]
 #[when("the user clicks the selected 3D Model tab")]
 fn click_model_tab(world: &mut BddWorld) {

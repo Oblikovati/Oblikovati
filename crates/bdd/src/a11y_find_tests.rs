@@ -9,6 +9,7 @@ fn node(role: &str, name: &str, bounds: [i16; 4]) -> A11yNode {
         bounds: Some(bounds),
         enabled: true,
         checked: false,
+        focused: false,
         value: String::new(),
     }
 }

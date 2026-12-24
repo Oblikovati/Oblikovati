@@ -213,7 +213,6 @@ fn panel_closed(_world: &mut BddWorld) {
 
 #[given("the ribbon is docked on the left with the 3D Model tab selected")]
 #[given("the 3D Model ribbon is docked on the left with Modify as a compact group")]
-#[given("the 3D Model ribbon is docked on the left")]
 fn docked_left_on_model(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_ribbon_populated(world);

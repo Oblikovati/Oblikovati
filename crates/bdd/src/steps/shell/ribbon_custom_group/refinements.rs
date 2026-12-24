@@ -142,18 +142,6 @@ fn modify_lit(_world: &mut BddWorld) {
     expect::not_implemented("the Modify group is highlighted");
 }
 
-#[then("the other compact group buttons remain visible and close the gap")]
-fn compact_close_gap(_world: &mut BddWorld) {
-    expect::not_implemented("the other compact group buttons remain visible and close the gap");
-}
-
-#[then("the Modify group appears between Create and Explore in the floating ribbon")]
-fn modify_between(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Modify group appears between Create and Explore in the floating ribbon",
-    );
-}
-
 #[then("the menu offers Autoscroll, Expand All and Collapse All")]
 fn browser_menu_top(world: &mut BddWorld) {
     expect::text_shown(world, &["Autoscroll", "Expand All", "Collapse All"]);

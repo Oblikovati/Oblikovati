@@ -55,9 +55,6 @@ fn windows_panel_closed(_world: &mut BddWorld) {
 }
 
 #[when("I open the ribbon display control menu")]
-#[when("the user opens the ribbon display control menu")]
-#[when("the user opens the ribbon display menu")]
-#[when("the user opens the ribbon display menu again")]
 fn open_menu(world: &mut BddWorld) {
     click_control(world, "Ribbon");
 }

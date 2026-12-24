@@ -64,11 +64,6 @@ fn saved_part_with_tools(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/workspace-layout-native.opd");
 }
 
-#[when("the user right-clicks the Options panel title")]
-fn options_context(world: &mut BddWorld) {
-    right_click_control(world, "Ribbon");
-}
-
 #[when("the user opens Ribbon Appearance")]
 #[when("the user opens the Ribbon Appearance submenu")]
 #[when("the user opens Ribbon Appearance again")]

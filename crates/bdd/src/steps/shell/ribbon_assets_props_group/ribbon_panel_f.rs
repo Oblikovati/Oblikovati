@@ -30,23 +30,9 @@ fn solid_and_browser(_world: &mut BddWorld) {
 
 #[given("the 3D Model Modify panel is expanded with its pin control unselected")]
 #[given("the unpinned Modify additional command area is open")]
-#[given("the Modify additional command area is open and unpinned")]
 #[given("the 3D Model Modify panel is expanded and unpinned")]
 #[given("the 3D Model Modify additional command area is open")]
 fn opened_unpinned(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[given("the Modify additional command area is open")]
-fn opened_modify_area(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[given("the Modify additional command area is open and pinned")]
-#[given("the Modify panel is visible with its additional commands expanded and pinned")]
-fn opened_pinned(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_ribbon_populated(world);
 }
@@ -55,17 +41,13 @@ fn opened_pinned(world: &mut BddWorld) {
 #[when("the user selects the pin control again")]
 #[when("I select the pin control")]
 #[when("I select the pin control again")]
-#[when("the user unpins the Modify additional command area")]
-#[when("the user unpins the additional area")]
 #[when("the user unpins the additional command area")]
-#[when("the user clicks its pin control")]
 fn toggle_pin(world: &mut BddWorld) {
     click_control(world, "3D Model");
 }
 
 #[then("the Modify additional commands remain visible")]
 #[then("the expanded Modify command area remains visible")]
-#[then("the Modify additional command area remains visible")]
 #[then("the Modify additional-command area opens")]
 #[then("the additional command area remains open")]
 #[then("the Modify additional area remains visible")]
@@ -81,7 +63,6 @@ fn pin_highlight(_world: &mut BddWorld) {
 #[then("the Modify additional command area is closed")]
 #[then("the additional commands are closed")]
 #[then("the Modify additional area is not visible")]
-#[then("the additional command area closes")]
 #[then("the additional area closes")]
 #[then("the additional command area is no longer open")]
 #[then("the Modify additional command area remains closed")]
@@ -117,13 +98,8 @@ fn click_lower_title(world: &mut BddWorld) {
     click_control(world, "3D Model");
 }
 
-#[then("the 3D Model ribbon and part remain visible")]
-fn ribbon_and_part(_world: &mut BddWorld) {
-    expect::not_implemented("the 3D Model ribbon and part remain visible");
-}
-
 #[when("the user selects the Tools ribbon tab")]
 #[when("the user selects the Tools ribbon tab again")]
 fn select_tools(world: &mut BddWorld) {
-    click_control(world, "3D Model");
+    click_control(world, "Tools");
 }

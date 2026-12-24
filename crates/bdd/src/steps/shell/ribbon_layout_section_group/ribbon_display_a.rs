@@ -84,11 +84,6 @@ fn compact_options_options_highlighted(_world: &mut BddWorld, step: &cucumber::g
     expect::not_implemented(&step.value);
 }
 
-#[when("the user opens the ribbon display-mode menu")]
-fn compact_options_open_display_menu(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
-}
-
 #[then(expr = "the menu shows {string} as selected")]
 fn compact_options_display_mode_checked(world: &mut BddWorld, label: String) {
     assert_a11y_contains(world, &label);
@@ -163,8 +158,6 @@ fn context_control_context_menu_visible(_world: &mut BddWorld) {
 }
 
 #[when("the user clicks the ribbon display control to restore the full ribbon")]
-#[when("the user clicks the ribbon display control")]
-#[when("the user clicks the ribbon display control again")]
 fn context_control_native_display_click(world: &mut BddWorld) {
     click_control(world, "Ribbon");
 }

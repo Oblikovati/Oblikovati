@@ -20,6 +20,9 @@ pub struct A11yNode {
     pub enabled: bool,
     #[serde(default)]
     pub checked: bool,
+    /// The widget has the keyboard focus of its window.
+    #[serde(default)]
+    pub focused: bool,
     /// The content of a field or the chosen row of a list, such as "8 mm".
     #[serde(default)]
     pub value: String,
@@ -31,7 +34,7 @@ impl A11yNode {
     /// # Example
     /// ```
     /// use oblikovati_bdd::A11yNode;
-    /// let node = A11yNode { name: "OK".into(), role: "push button".into(), bounds: Some([10, 20, 40, 20]), enabled: true, checked: false, value: String::new() };
+    /// let node = A11yNode { name: "OK".into(), role: "push button".into(), bounds: Some([10, 20, 40, 20]), enabled: true, checked: false, focused: false, value: String::new() };
     /// assert_eq!(node.center(), Some([30, 30]));
     /// ```
     pub fn center(&self) -> Option<[i16; 2]> {
@@ -150,7 +153,7 @@ pub use crate::a11y_find::find_widget_by_name;
 /// # Example
 /// ```
 /// use oblikovati_bdd::{A11yNode, collect_accessible_text};
-/// let nodes = [A11yNode { name: "Sheet:1".into(), role: "label".into(), bounds: None, enabled: true, checked: false, value: String::new() }];
+/// let nodes = [A11yNode { name: "Sheet:1".into(), role: "label".into(), bounds: None, enabled: true, checked: false, focused: false, value: String::new() }];
 /// assert_eq!(collect_accessible_text(&nodes), "Sheet:1");
 /// ```
 pub fn collect_accessible_text(nodes: &[A11yNode]) -> String {
@@ -185,10 +188,12 @@ def walk(node, depth):
         pass
     enabled = True
     checked = False
+    focused = False
     try:
         st = node.get_state_set()
         enabled = bool(st.contains(Atspi.StateType.ENABLED))
         checked = bool(st.contains(Atspi.StateType.CHECKED) or st.contains(Atspi.StateType.SELECTED))
+        focused = bool(st.contains(Atspi.StateType.FOCUSED))
     except Exception:
         pass
     try:
@@ -207,7 +212,7 @@ def walk(node, depth):
             value = node.get_description() or ""
     except Exception:
         pass
-    out.append({"name": name, "role": role, "bounds": bounds, "enabled": enabled, "checked": checked, "value": value})
+    out.append({"name": name, "role": role, "bounds": bounds, "enabled": enabled, "checked": checked, "focused": focused, "value": value})
     try:
         count = node.get_child_count()
         for i in range(count):
@@ -262,6 +267,7 @@ function Walk-Node($node, [int]$depth) {
         bounds = $b
         enabled = [bool]$node.Current.IsEnabled
         checked = $chk
+        focused = [bool]$node.Current.HasKeyboardFocus
         value = $val
     })
     $child = $walker.GetFirstChild($node)
@@ -311,9 +317,11 @@ function run(argv) {
     var checked = false;
     try { var v = el.value(); if (v === 1 || v === true || v === '1') checked = true; } catch (e) {}
     if (!checked) { try { if (Boolean(el.selected())) checked = true; } catch (e) {} }
+    var focused = false;
+    try { focused = Boolean(el.focused()); } catch (e) {}
     var value = '';
     try { var held = el.value(); if (typeof held === 'string') value = held; } catch (e) {}
-    out.push({name: readName(el, role), role: role, bounds: readBounds(el), enabled: enabled, checked: checked, value: value});
+    out.push({name: readName(el, role), role: role, bounds: readBounds(el), enabled: enabled, checked: checked, focused: focused, value: value});
     try {
       var children = el.uiElements();
       for (var i = 0; i < children.length; i++) walk(children[i], depth + 1);

@@ -18,18 +18,6 @@ fn active_tab_titles_shown(world: &mut BddWorld) {
     assert_ribbon_populated(world);
 }
 
-#[given("the full 3D Model ribbon is docked at the top")]
-#[given("the full 3D Model ribbon is at the top")]
-fn active_tab_model_ribbon_at_top(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[when("the user right-clicks the active 3D Model tab")]
-fn active_tab_right_click_model(world: &mut BddWorld) {
-    right_click_control(world, "Ribbon");
-}
-
 #[when("I right-click the active 3D Model tab and open Docking Positions")]
 #[when("the user right-clicks the active 3D Model tab and opens Docking Positions")]
 fn active_tab_open_model_docking_positions(world: &mut BddWorld) {
@@ -40,11 +28,6 @@ fn active_tab_open_model_docking_positions(world: &mut BddWorld) {
 #[when("the user right-clicks the active 3D Model tab and chooses Left from Docking Positions")]
 fn active_tab_dock_left_from_model_tab(world: &mut BddWorld) {
     right_click_control(world, "Ribbon");
-}
-
-#[then("the 3D Model ribbon remains visible")]
-fn active_tab_model_still_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the 3D Model ribbon remains visible");
 }
 
 #[then("the Docking Positions submenu closes and the context menu remains open")]
@@ -77,11 +60,6 @@ fn active_tab_manage_context_closed_at_top(_world: &mut BddWorld) {
     expect::not_implemented(
         "the context menu closes and the Manage ribbon remains docked at the top",
     );
-}
-
-#[when("the user right-clicks the active Manage tab")]
-fn active_tab_right_click_manage(world: &mut BddWorld) {
-    right_click_control(world, "Ribbon");
 }
 
 #[then("Show Panel Titles is checked")]

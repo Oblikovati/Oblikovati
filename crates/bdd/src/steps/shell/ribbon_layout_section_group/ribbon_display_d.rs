@@ -39,11 +39,6 @@ fn mode_policy_tabs_policy_with_full_ribbon(world: &mut BddWorld) {
     assert_ribbon_populated(world);
 }
 
-#[when("the user opens the ribbon display policy menu")]
-fn mode_policy_open_policy_menu(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
-}
-
 #[then("Minimize to Tabs is marked as selected")]
 fn mode_policy_tabs_policy_selected(_world: &mut BddWorld) {
     expect::not_implemented("Minimize to Tabs is marked as selected");
@@ -59,11 +54,6 @@ fn mode_policy_other_policies_listed(world: &mut BddWorld) {
             "Cycle Through All",
         ],
     );
-}
-
-#[then("the full Tools ribbon remains visible")]
-fn mode_policy_full_tools_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the full Tools ribbon remains visible");
 }
 
 #[then("the menu closes without changing the display policy")]

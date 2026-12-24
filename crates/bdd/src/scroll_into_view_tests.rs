@@ -13,6 +13,7 @@ fn list(shown: std::ops::Range<i16>) -> Vec<A11yNode> {
             .then_some([10, 100 + 20 * index, 80, 20]),
         enabled: true,
         checked: false,
+        focused: false,
         value: String::new(),
     };
     (0..10).map(row).collect()

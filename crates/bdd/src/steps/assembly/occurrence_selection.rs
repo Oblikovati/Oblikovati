@@ -6,6 +6,7 @@ use crate::{
         assert_widget_absent, capture_assembly_frame, click_widget_live, ensure_assembly_document,
         find_occ, open_assembly_fixture, target_name, wait_for_widget,
     },
+    steps::shell::{active_document_type, click_free_space},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -192,7 +193,10 @@ fn undo_isolate_substitute_show_relationships_disabled(world: &mut BddWorld) {
 
 #[when("the user clicks empty viewport space")]
 fn user_clicks_empty_viewport_space(world: &mut BddWorld) {
-    ensure_assembly_document(world);
+    // Features of the ribbon and of parts have the same sentence.
+    if active_document_type(world).as_deref() != Some("assembly") {
+        return click_free_space(world);
+    }
     let pt = empty_viewport_point(world);
     world.click_at(pt).expect("click empty viewport space");
 }

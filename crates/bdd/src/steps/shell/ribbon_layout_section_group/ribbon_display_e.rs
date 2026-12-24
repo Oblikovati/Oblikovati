@@ -167,11 +167,8 @@ fn view_expanded_with_panel_buttons_policy(world: &mut BddWorld) {
 }
 
 #[when("I activate the ribbon display control")]
-#[when("the user activates the ribbon display control")]
 #[when("I activate the ribbon display control once")]
-#[when("the user activates the ribbon display control once")]
 #[when("I activate the ribbon display control again")]
-#[when("the user activates the ribbon display control again")]
 fn activate(world: &mut BddWorld) {
     click_control(world, "Ribbon");
 }

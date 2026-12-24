@@ -95,7 +95,6 @@ fn floating_title_floating_part(world: &mut BddWorld) {
 }
 
 #[when("the user right-clicks the active 3D Model tab and chooses Undock Ribbon")]
-#[when("the user undocks the ribbon")]
 fn floating_title_undock_from_model_tab(world: &mut BddWorld) {
     right_click_control(world, "Ribbon");
 }
@@ -172,7 +171,6 @@ fn right_docked_group_buttons(world: &mut BddWorld) {
 }
 
 #[when("the user selects the Modify group button")]
-#[when("the user selects Modify")]
 fn right_docked_select_modify(world: &mut BddWorld) {
     click_control(world, "Ribbon");
 }
@@ -223,11 +221,6 @@ fn right_docked_work_commands_2(_world: &mut BddWorld) {
 #[then("the Work Features group button is highlighted")]
 fn right_docked_work_highlighted(_world: &mut BddWorld) {
     expect::not_implemented("the Work Features group button is highlighted");
-}
-
-#[when("the user docks the ribbon at the top")]
-fn right_docked_dock_top(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
 }
 
 #[then("the temporary Work Features panel closes")]
