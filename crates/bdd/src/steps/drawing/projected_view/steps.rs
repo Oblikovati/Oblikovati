@@ -24,7 +24,8 @@ use cucumber::{given, then, when};
 
 const SCALE_LINK: &str = "Scale from Base";
 const STYLE_LINK: &str = "Style from Base";
-const ARROW: &str = "View Arrow";
+/// The letter at the arrow that shows the direction of a free view.
+const ARROW: &str = "A";
 const ALIGNMENTS: [&str; 3] = ["Horizontal", "Vertical", "In Position"];
 
 #[when("I choose Projected View from the marking menu")]

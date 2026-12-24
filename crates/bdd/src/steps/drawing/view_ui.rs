@@ -185,3 +185,11 @@ pub(crate) fn assert_nested(world: &BddWorld, child: &str, parent: &str) {
         "browser rows: expected {below:?} in {above:?}"
     );
 }
+
+/// The open panel has a control for each label. The wheel of the mouse shows those below its edge.
+pub(crate) fn panel_offers(world: &mut BddWorld, labels: &[&str]) {
+    for label in labels {
+        let found = world.hover_widget(label);
+        found.unwrap_or_else(|cause| panic!("control {label:?} of the panel: {cause}"));
+    }
+}

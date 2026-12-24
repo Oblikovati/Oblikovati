@@ -6,9 +6,12 @@ use super::{
     double_click_last_detail_browser, ensure_detail_base, last_detail_view, place_top_base_wire,
 };
 use crate::{
-    steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, expand_sheet_browser,
-        open_ribbon_tab, refresh_drawing_state, wait_for_widget,
+    steps::drawing::{
+        helpers::{
+            assert_widget_absent, capture_drawing_frame, click_widget_live, expand_sheet_browser,
+            open_ribbon_tab, refresh_drawing_state, wait_for_widget,
+        },
+        view_ui::{middle, view_of_kind, view_on_screen},
     },
     world::BddWorld,
 };
@@ -42,14 +45,11 @@ fn verify_status_requests_view(world: &mut BddWorld) {
 }
 
 #[when("I select the base view")]
-fn select_base_view_for_detail(world: &mut BddWorld) {
-    let base = ensure_detail_base(world);
-    let pt = base_view_screen_point(world, 0.0, 0.0);
-    crate::steps::drawing::helpers::click_until_any_widget(
-        world,
-        pt,
-        &["fence center", "section line"],
-    );
+fn select_base_view(world: &mut BddWorld) {
+    let base = view_of_kind(world, "base").name;
+    let at = middle(view_on_screen(world, &base));
+    let clicked = world.click_at(at);
+    clicked.unwrap_or_else(|cause| panic!("click the base view at {at:?}: {cause}"));
     world.drawing.selected_view = Some(base);
 }
 
@@ -265,7 +265,7 @@ fn verify_base_has_circular_detail(world: &mut BddWorld) {
 #[when("I start Detail and select the base view")]
 fn start_detail_and_select_base(world: &mut BddWorld) {
     start_detail_from_place_views(world);
-    select_base_view_for_detail(world);
+    select_base_view(world);
 }
 
 #[when("I select the rectangular fence shape")]

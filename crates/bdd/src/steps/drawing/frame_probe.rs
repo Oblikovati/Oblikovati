@@ -210,6 +210,31 @@ pub(crate) fn assert_filled(world: &mut BddWorld, name: &str, place: [i16; 4]) {
     );
 }
 
+const LINE_PROBES: i32 = 60;
+/// Half the width of the search across a line, and the distance to the paper beside it.
+const LINE_REACH: i32 = 2;
+const PAPER_BESIDE: i32 = 7;
+
+/// The part of an upright line between two points of the screen that has ink.
+pub(crate) fn upright_line_part(world: &mut BddWorld, [x, top]: [i16; 2], bottom: i16) -> f64 {
+    let img = capture_framebuffer(world);
+    let nodes = world.query_widgets().unwrap_or_default();
+    let fallback = world.shell.os_window.as_ref().map(|w| w.bounds);
+    let place = [x, top, 0, bottom - top];
+    let rect = frame_rect(client_bounds_from_nodes(&nodes, fallback), place, &img);
+    inked_part(&img, rect)
+}
+
+pub(crate) fn inked_part(img: &RgbaImage, [x, y, _, h]: [i32; 4]) -> f64 {
+    let hits = (0..LINE_PROBES).filter(|k| {
+        let at = y + h * k / LINE_PROBES;
+        let paper = rgb_at(img, x + PAPER_BESIDE, at);
+        let mut across = (-LINE_REACH..=LINE_REACH).filter_map(|dx| rgb_at(img, x + dx, at));
+        paper.is_some_and(|paper| across.any(|ink| contrasts(ink, paper)))
+    });
+    hits.count() as f64 / f64::from(LINE_PROBES)
+}
+
 fn frame_rect([cx, cy, cw, ch]: [i16; 4], [x, y, w, h]: [i16; 4], img: &RgbaImage) -> [i32; 4] {
     let across = f64::from(img.width) / f64::from(cw.max(1));
     let down = f64::from(img.height) / f64::from(ch.max(1));

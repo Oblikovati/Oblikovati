@@ -100,3 +100,8 @@ fn edit_child(world: &mut BddWorld) {
     let child = child(world);
     open_view(world, &child);
 }
+
+/// Place one projected view above its parent.
+pub(crate) fn place_above(world: &mut BddWorld) {
+    project(world, &[ABOVE]);
+}

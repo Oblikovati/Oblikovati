@@ -14,13 +14,16 @@ use crate::{
         },
         expect,
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use std::time::Duration;
 
 const NOTE: &str = "Hull inspection note";
 const REVISED: &str = "Hull inspection note - revised";
 const KEYSYM_END: u32 = 0xFF57;
+const TURN_TIME: Duration = Duration::from_secs(4);
 
 #[when("I choose Text from the Annotate ribbon")]
 fn choose_text(world: &mut BddWorld) {
@@ -201,9 +204,15 @@ fn menu_closes(world: &mut BddWorld) {
 #[then("the note is vertical and reads downward on the sheet")]
 #[given("a horizontal note was rotated 90 degrees clockwise and reads downward")]
 fn note_reads_downward(world: &mut BddWorld) {
-    let [_, top, width, height] = text_on_sheet(world, NOTE, "regular");
+    let mut seen = [0; 4];
+    // The menu closes some frames before the sheet shows the turned text.
+    let turned = wait_for(TURN_TIME, || {
+        seen = text_on_sheet(world, NOTE, "regular");
+        (seen[3] > 2 * seen[2]).then_some(())
+    });
+    let [_, top, width, height] = seen;
     assert!(
-        height > 2 * width,
+        turned.is_some(),
         "{width} x {height}: expected an upright text"
     );
     // The first letter stays at the location, and a text that reads downward goes below it.
