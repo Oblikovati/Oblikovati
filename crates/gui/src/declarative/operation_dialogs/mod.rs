@@ -77,6 +77,11 @@ impl OperationDialogs {
         }
     }
 
+    /// The menu of the view was on the screen in the last frame.
+    pub(crate) fn viewport_menu_shown(&self) -> bool {
+        self.viewport_menu.is_shown()
+    }
+
     pub(crate) fn draw(
         &mut self,
         ui: &imgui::Ui,

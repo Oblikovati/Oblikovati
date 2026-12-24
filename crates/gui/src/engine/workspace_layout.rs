@@ -22,7 +22,8 @@ impl GuiFrameEngine {
             commands,
             self.home.active,
         );
-        self.workspace.part_context_open = self.part_context_open && commands.model_face_chosen;
+        let menu_shown = self.declarative.operation_dialogs.viewport_menu_shown();
+        self.workspace.part_context_open = menu_shown && commands.model_face_chosen;
         let _ = first_home;
         false
     }

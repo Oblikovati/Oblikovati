@@ -4,7 +4,7 @@
 use super::*;
 use oblikovati_gui::GuiAccessibleWidget;
 
-fn widget(
+pub(super) fn widget(
     engine: &mut GuiFrameEngine,
     request: &mut GuiFrameRequest,
     label: &str,
@@ -15,7 +15,7 @@ fn widget(
     widgets.find(|it| it.label == label && !it.is_scrolled_away())
 }
 
-fn press(
+pub(super) fn press(
     engine: &mut GuiFrameEngine,
     request: &mut GuiFrameRequest,
     label: &str,
@@ -35,7 +35,7 @@ fn press(
     request.events.clear();
 }
 
-fn part_ribbon() -> (GuiFrameEngine, GuiFrameRequest) {
+pub(super) fn part_ribbon() -> (GuiFrameEngine, GuiFrameRequest) {
     let mut request = ribbon_request();
     request.extent = [2200, 1200];
     enter_part(&mut request);

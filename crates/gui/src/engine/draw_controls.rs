@@ -146,7 +146,6 @@ impl GuiFrameEngine {
             ui,
             &request.commands,
             (area, &self.icons.presentation),
-            self.part_context_open,
             selector_context_gesture,
             &mut selected,
         );
@@ -186,12 +185,8 @@ impl GuiFrameEngine {
         self.document_tabs.previews.showing_document =
             request.commands.document.filter(|_| !self.home.active);
         if !self.home.active {
-            self.part_context_open = false;
             crate::declarative::select_other::draw(ui, &request.commands, area, &mut selected);
-            self.workspace
-                .selection_toolbar(ui, request, &mut selected, self.part_context_open);
-        } else {
-            self.part_context_open = false;
+            self.workspace.selection_toolbar(ui, request, &mut selected);
         }
         let (icons, commands) = (&self.icons.presentation, &request.commands);
         self.home.panel(ui, commands, area, &mut selected, icons);

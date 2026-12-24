@@ -70,7 +70,6 @@ pub struct GuiFrameEngine {
     icons: crate::icons::GuiIconCache,
     raster_scale: f32,
     preferences: crate::ui_scale::GuiScalePreferences,
-    part_context_open: bool,
     selector_context_gesture: bool,
     pending_extrusion_shortcut: bool,
     /// Actions of typed commands. The next frame handles them as if a button sent them.
@@ -150,7 +149,6 @@ impl GuiFrameEngine {
             icons,
             raster_scale: 1.,
             preferences: Default::default(),
-            part_context_open: false,
             selector_context_gesture: false,
             pending_extrusion_shortcut: false,
             requested_actions: Vec::new(),
