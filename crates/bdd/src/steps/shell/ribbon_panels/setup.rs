@@ -17,7 +17,11 @@ const DOUBLE_CLICK: std::time::Duration = std::time::Duration::from_millis(700);
 
 /// Do what is missing for each claim of the step, then check the complete step.
 pub(super) fn establish_step(world: &mut BddWorld, step: &Step) {
-    let mut claims = read(&step.value).unwrap_or_else(|cause| panic!("{cause}"));
+    let claims = read(&step.value).unwrap_or_else(|cause| panic!("{cause}"));
+    establish_claims(world, claims);
+}
+
+pub(super) fn establish_claims(world: &mut BddWorld, mut claims: Vec<Claim>) {
     claims.sort_by_key(order);
     let named = claims.iter().find_map(|it| match it {
         Claim::Panel(name, true) => Some(*name),

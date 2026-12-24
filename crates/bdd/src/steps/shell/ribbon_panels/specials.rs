@@ -111,7 +111,7 @@ fn marks_are_the_same(world: &mut BddWorld) {
     assert_eq!(marks, world.shell.marks_before, "marks of the panel list");
 }
 
-fn choose_document(world: &mut BddWorld, position: usize) {
+pub(super) fn choose_document(world: &mut BddWorld, position: usize) {
     let id = world.shell.open_documents[position].1;
     let listed = ops::list_documents(world);
     let row = listed.iter().find(|it| it.id == id);

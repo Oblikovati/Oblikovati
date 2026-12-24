@@ -24,7 +24,6 @@ use cucumber::{gherkin::Step, given, then, when};
 
 const THICKNESS: &str = "Thickness";
 const USER_COMMAND: &str = "2D Sketches";
-const PLACES: &str = "Docking Positions";
 
 #[when("the user opens its expanded-title context menu")]
 fn open_area_menu(world: &mut BddWorld) {
@@ -37,7 +36,7 @@ fn open_area_menu(world: &mut BddWorld) {
 #[when("the user opens \"Docking Positions\" from the Tools tab context menu")]
 fn open_places(world: &mut BddWorld) {
     drive::open_tab_menu(world, "Tools");
-    click(world, "list item", PLACES);
+    click(world, "list item", super::docking::PLACES);
 }
 
 #[when("the user selects \"Left\"")]

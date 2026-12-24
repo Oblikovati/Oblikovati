@@ -3,13 +3,7 @@
 
 use super::common::*;
 use crate::world::BddWorld;
-use cucumber::{given, when};
-
-#[given("the Shell command is active with its properties and preview visible")]
-fn shell_selector_shell_with_preview(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
+use cucumber::when;
 
 #[when("I open the direct panel selector")]
 fn side_selector_open_side_selector(world: &mut BddWorld) {

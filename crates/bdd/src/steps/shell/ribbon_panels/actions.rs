@@ -62,6 +62,12 @@ pub(super) fn tab_in(step: &Step) -> &'static str {
 #[when("the user selects Tutorials again")]
 #[when("the user selects the unchecked Parameters entry")]
 fn choose_panel(world: &mut BddWorld, step: &Step) {
+    let view = RibbonView::read(world).expect("accessible widgets");
+    // Without an open list, the words tell about the button of the panel at the side.
+    let is_button = view.list().is_none() && !view.has_context_menu();
+    if is_button && step.value == "the user selects Modify" {
+        return super::docked_groups::open_group(world, step);
+    }
     drive::choose_panel(world, panel_in(step));
 }
 
