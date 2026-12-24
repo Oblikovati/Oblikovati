@@ -3,6 +3,8 @@
 
 use crate::features::{
     direct_edit,
+    quantity_check::{extract_quantity_value, range_note, rows_error, validate_quantity_value},
+    shown_fields::is_shown,
     spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, build_panel},
     thicken_offset,
 };
@@ -10,7 +12,7 @@ use oblikovati_command_core::{
     CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick,
     ToolStepOutcome, collect_selected_tags,
 };
-use oblikovati_foundation::{Diagnostic, Dimension, Quantity, Severity};
+use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_parameters::ParameterSheet;
 use std::collections::BTreeMap;
 
@@ -58,6 +60,38 @@ impl PartInteractiveTool {
 
     fn find_field(&self, field_id: &str) -> Option<FieldBlueprint> {
         self.all_fields().find(|field| field.id() == field_id)
+    }
+
+    fn shows(&self, field_id: &str) -> bool {
+        is_shown(self.spec.meta.command_id, field_id, &self.values)
+    }
+
+    /// Change a list through one of its controls: `<field>/<row>/<column>` or `<field>/add`.
+    fn edit_list(&mut self, id: &str, place: &str, value: &PanelValue) -> Result<(), String> {
+        match self.find_field(id) {
+            Some(FieldBlueprint::Rows { spec, .. }) => {
+                let mut rows = spec.rows(self.values.get(id));
+                spec.edit(&mut rows, place, value)?;
+                let text = serde_json::json!(rows).to_string();
+                self.values.insert(id.into(), PanelValue::Text(text));
+                rows_error(id, spec, &rows, &self.parameters).map_or(Ok(()), Err)
+            }
+            Some(FieldBlueprint::Steps { spec, .. }) => {
+                spec.edit(id, &mut self.values, place, value)
+            }
+            _ => Err(format!(
+                "field {id}/{place} is not declared on {}",
+                self.spec.meta.command_id
+            )),
+        }
+    }
+
+    fn after_edit(&mut self, field_id: &str, done: Result<(), String>) -> ToolStepOutcome {
+        self.picks = collect_selected_tags(&self.values);
+        match done {
+            Ok(()) => self.continue_with(&format!("Updated {field_id}")),
+            Err(reason) => ToolStepOutcome::Rejected { reason },
+        }
     }
 
     fn next_selector_id(&self) -> Option<&'static str> {
@@ -130,7 +164,12 @@ impl PartInteractiveTool {
     /// The field that a number on the command line changes.
     fn primary_quantity_id(&self) -> Option<&'static str> {
         if self.spec.meta.command_id != "Modify.DirectEdit" {
-            return self.spec.primary_quantity_id;
+            let primary = self.spec.primary_quantity_id?;
+            let mut shown = self.all_fields().filter(|field| self.shows(field.id()));
+            return match self.shows(primary) {
+                true => Some(primary),
+                false => shown.find_map(FieldBlueprint::quantity_id),
+            };
         }
         let mode = match self.values.get("mode") {
             Some(PanelValue::Choice(mode)) => Some(mode.as_str()),
@@ -228,7 +267,14 @@ impl PartInteractiveTool {
     }
 
     fn field_quantity_error(&self, field: FieldBlueprint) -> Option<String> {
+        if !self.shows(field.id()) {
+            return None;
+        }
         let (id, dimension) = match field {
+            FieldBlueprint::Rows { id, spec } => {
+                let rows = spec.rows(self.values.get(id));
+                return rows_error(id, spec, &rows, &self.parameters);
+            }
             FieldBlueprint::Quantity { id, dimension, .. }
             | FieldBlueprint::PositiveQuantity { id, dimension, .. } => (id, dimension),
             _ => return None,
@@ -298,6 +344,12 @@ impl InteractiveTool for PartInteractiveTool {
 
     fn panel_spec(&self) -> PropertyPanelSpec {
         let mut panel = build_panel(self.spec, self.mode, &self.values);
+        for field in self.all_fields().filter(|field| self.shows(field.id())) {
+            if let FieldBlueprint::Rows { id, spec } = field {
+                let rows = spec.rows(self.values.get(id));
+                range_note(&mut panel, id, spec, &rows, &self.parameters);
+            }
+        }
         for reason in self
             .all_fields()
             .filter_map(|f| self.field_quantity_error(f))
@@ -333,6 +385,10 @@ impl InteractiveTool for PartInteractiveTool {
     }
 
     fn on_panel_edit(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
+        if let Some((list, place)) = field_id.split_once('/') {
+            let done = self.edit_list(list, place, &value);
+            return self.after_edit(field_id, done);
+        }
         let Some(field) = self.find_field(field_id) else {
             return ToolStepOutcome::Rejected {
                 reason: format!("field {field_id} is not declared on {}", self.command_id()),
@@ -343,12 +399,12 @@ impl InteractiveTool for PartInteractiveTool {
                 reason: format!("invalid value for panel field {field_id}"),
             };
         }
-        self.values.insert(field_id.into(), value);
-        self.picks = collect_selected_tags(&self.values);
-        if let Some(reason) = self.field_quantity_error(field) {
-            return ToolStepOutcome::Rejected { reason };
+        match field {
+            FieldBlueprint::Button { press, .. } => press(&mut self.values),
+            _ => drop(self.values.insert(field_id.into(), value)),
         }
-        self.continue_with(&format!("Updated {field_id}"))
+        let error = self.field_quantity_error(field);
+        self.after_edit(field_id, error.map_or(Ok(()), Err))
     }
 
     fn on_command_token(&mut self, token: &CommandToken) -> ToolStepOutcome {
@@ -396,55 +452,4 @@ pub(crate) fn register_one_factory<F>(
     repl.register_tool_factory(desc.id, move || {
         slice.start_tool_with_parameters(ToolLaunchMode::Create, provider())
     });
-}
-
-fn extract_quantity_value(
-    val: &PanelValue,
-    parameters: &ParameterSheet,
-) -> Option<(Result<Quantity, ()>, String)> {
-    match val {
-        PanelValue::Quantity(q) => Some((Ok(*q), format!("{} ({:?})", q.value, q.dimension))),
-        PanelValue::Expression(expr) => {
-            Some((eval_quantity_expression(parameters, expr), expr.clone()))
-        }
-        _ => None,
-    }
-}
-
-fn validate_quantity_value(
-    id: &str,
-    val: &PanelValue,
-    expected: Dimension,
-    parameters: &ParameterSheet,
-    require_positive: bool,
-) -> Option<String> {
-    let (qty, raw) = extract_quantity_value(val, parameters)?;
-    let ok = qty.is_ok_and(|q| {
-        (q.dimension == expected || q.dimension == Dimension::Unitless)
-            && q.value.is_finite()
-            && (!require_positive || q.value > 0.0)
-    });
-    (!ok).then(|| quantity_value_error(id, &raw, expected, require_positive))
-}
-
-fn eval_quantity_expression(parameters: &ParameterSheet, raw: &str) -> Result<Quantity, ()> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return Err(());
-    }
-    parameters.evaluate_expression(trimmed).map_err(|_| ())
-}
-
-fn quantity_value_error(
-    id: &str,
-    raw: &str,
-    expected: Dimension,
-    require_positive: bool,
-) -> String {
-    let constraint = if require_positive {
-        "finite > 0"
-    } else {
-        "finite"
-    };
-    format!("field {id:?} got {raw:?}; expected {expected:?} quantity ({constraint})")
 }

@@ -1,0 +1,262 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Fields with a changing number of rows: the radius positions of a fillet and the moves of Move
+//! Bodies (#4432). The value of such a field is a JSON text, as in the other panel tables.
+
+use super::spec::InitialPanelValues;
+use oblikovati_command_core::{PanelControlSpec, PanelValue};
+use oblikovati_foundation::Dimension;
+use serde_json::{Value, json};
+
+pub(crate) const REMOVE: &str = "Remove";
+pub(crate) const EDIT: &str = "Edit";
+
+/// A table with cells that the user types.
+#[derive(Debug)]
+pub(crate) struct RowSpec {
+    pub(crate) columns: &'static [(&'static str, Dimension)],
+    pub(crate) defaults: &'static [&'static [&'static str]],
+    pub(crate) add_label: &'static str,
+    /// The cells of a new row, from the rows that the table has.
+    pub(crate) new_row: fn(&[Vec<String>]) -> Vec<String>,
+}
+
+/// An ordered list of steps. The fields of the panel show the active step.
+#[derive(Debug)]
+pub(crate) struct StepSpec {
+    pub(crate) add_label: &'static str,
+    /// The fields that each step has.
+    pub(crate) fields: &'static [&'static str],
+    /// The text of one step in the list.
+    pub(crate) summary: fn(&InitialPanelValues) -> [String; 2],
+}
+
+impl RowSpec {
+    pub(crate) fn rows(&self, value: Option<&PanelValue>) -> Vec<Vec<String>> {
+        let text = match value {
+            Some(PanelValue::Text(text)) => text.as_str(),
+            _ => "",
+        };
+        serde_json::from_str(text).unwrap_or_else(|_| {
+            let cells = |row: &&[&str]| row.iter().map(|cell| (*cell).to_owned()).collect();
+            self.defaults.iter().map(cells).collect()
+        })
+    }
+
+    pub(crate) fn controls(&self, id: &str, value: Option<&PanelValue>) -> Vec<PanelControlSpec> {
+        let titles = self.columns.iter().map(|(title, _)| (*title).to_owned());
+        let rows = self.rows(value).into_iter().enumerate();
+        let rows = rows.map(|(at, cells)| (format!("{id}/{at}"), self.cells(id, at, cells)));
+        vec![
+            table(id, titles.collect(), rows.collect(), &[REMOVE]),
+            add_button(id, self.add_label),
+        ]
+    }
+
+    fn cells(&self, id: &str, row: usize, cells: Vec<String>) -> Vec<PanelControlSpec> {
+        let columns = self.columns.iter().zip(cells).enumerate();
+        columns
+            .map(|(at, ((title, _), value))| PanelControlSpec::TextInput {
+                id: format!("{id}/{row}/{at}"),
+                label: (*title).into(),
+                value,
+                required: true,
+            })
+            .collect()
+    }
+
+    /// Change a cell, or add or remove a row; `place` is the control below the field.
+    pub(crate) fn edit(
+        &self,
+        rows: &mut Vec<Vec<String>>,
+        place: &str,
+        value: &PanelValue,
+    ) -> Result<(), String> {
+        let refuse =
+            || format!("table edit {place:?} {value:?}: expected a cell or an existing row");
+        if place == "add" {
+            rows.push((self.new_row)(rows));
+            return Ok(());
+        }
+        let (row, column) = place.split_once('/').unwrap_or((place, ""));
+        let row: usize = row.parse().map_err(|_| refuse())?;
+        match value {
+            PanelValue::Choice(action) if action == REMOVE && row < rows.len() => {
+                if rows.len() == 1 {
+                    return Err("table: expected at least one row".into());
+                }
+                rows.remove(row);
+            }
+            PanelValue::Text(text) => {
+                let column = column.parse::<usize>().ok();
+                let cell = rows.get_mut(row).zip(column);
+                *cell
+                    .and_then(|(row, at)| row.get_mut(at))
+                    .ok_or_else(refuse)? = text.clone();
+            }
+            _ => return Err(refuse()),
+        }
+        Ok(())
+    }
+}
+
+/// The steps of a list, and the position of the step that the panel fields show.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Steps {
+    pub(crate) active: usize,
+    pub(crate) steps: Vec<InitialPanelValues>,
+}
+
+impl StepSpec {
+    /// The steps in `values`, with the active step from the fields of the panel.
+    pub(crate) fn steps(&self, id: &str, values: &InitialPanelValues) -> Steps {
+        let mut list = match values.get(id) {
+            Some(PanelValue::Text(text)) => read_steps(text),
+            _ => None,
+        }
+        .unwrap_or(Steps {
+            active: 0,
+            steps: vec![InitialPanelValues::new()],
+        });
+        let is_own = |(field, _): &(&String, &PanelValue)| self.fields.contains(&field.as_str());
+        let shown = values.iter().filter(is_own);
+        list.steps[list.active] = shown
+            .map(|(id, value)| (id.clone(), value.clone()))
+            .collect();
+        list
+    }
+
+    pub(crate) fn controls(&self, id: &str, values: &InitialPanelValues) -> Vec<PanelControlSpec> {
+        let list = self.steps(id, values);
+        let rows = list.steps.iter().enumerate().map(|(at, step)| {
+            let row = format!("{id}/{at}");
+            let mark = if at == list.active { "> " } else { "" };
+            let [kind, size] = (self.summary)(step);
+            let texts = [format!("{mark}{kind}"), size].into_iter().enumerate();
+            let cells = texts.map(|(column, text)| PanelControlSpec::Note {
+                id: format!("{row}/{column}"),
+                text,
+            });
+            let cells = cells.collect();
+            (row, cells)
+        });
+        let titles = vec!["Move".into(), "Value".into()];
+        let actions: &[&str] = match list.steps.len() {
+            1 => &[EDIT],
+            _ => &[EDIT, REMOVE],
+        };
+        vec![
+            table(id, titles, rows.collect(), actions),
+            add_button(id, self.add_label),
+        ]
+    }
+
+    /// Add a step, remove one, or show another one in the fields of the panel.
+    pub(crate) fn edit(
+        &self,
+        id: &str,
+        values: &mut InitialPanelValues,
+        place: &str,
+        value: &PanelValue,
+    ) -> Result<(), String> {
+        let mut list = self.steps(id, values);
+        let row = place.parse::<usize>().ok();
+        let row = row.filter(|row| *row < list.steps.len());
+        match (place, row, value) {
+            ("add", ..) => {
+                list.steps.push(InitialPanelValues::new());
+                list.active = list.steps.len() - 1;
+            }
+            (_, Some(row), PanelValue::Choice(action)) if action == EDIT => list.active = row,
+            (_, Some(row), PanelValue::Choice(action))
+                if action == REMOVE && list.steps.len() > 1 =>
+            {
+                list.steps.remove(row);
+                let before = usize::from(row < list.active);
+                list.active = (list.active - before).min(list.steps.len() - 1);
+            }
+            _ => {
+                return Err(format!(
+                    "list edit {place:?} {value:?}: expected an existing row, and one row must stay"
+                ));
+            }
+        }
+        self.show(id, values, &list);
+        Ok(())
+    }
+
+    /// Put the active step into the fields, and all steps into the value of the list.
+    pub(crate) fn show(&self, id: &str, values: &mut InitialPanelValues, list: &Steps) {
+        values.retain(|field, _| !self.fields.contains(&field.as_str()));
+        values.extend(list.steps[list.active].clone());
+        values.insert(id.to_owned(), PanelValue::Text(written(list)));
+    }
+}
+
+fn table(
+    id: &str,
+    columns: Vec<String>,
+    rows: Vec<(String, Vec<PanelControlSpec>)>,
+    actions: &[&str],
+) -> PanelControlSpec {
+    PanelControlSpec::Table {
+        id: id.into(),
+        columns,
+        rows,
+        row_actions: actions.iter().map(|action| (*action).to_owned()).collect(),
+    }
+}
+
+fn add_button(id: &str, label: &str) -> PanelControlSpec {
+    PanelControlSpec::Button {
+        id: format!("{id}/add"),
+        label: label.into(),
+        enabled: true,
+    }
+}
+
+fn written(list: &Steps) -> String {
+    let step = |values: &InitialPanelValues| -> Value {
+        let fields = values.iter().map(|(id, value)| (id.clone(), stored(value)));
+        Value::Object(fields.collect())
+    };
+    let steps: Vec<_> = list.steps.iter().map(step).collect();
+    json!({ "active": list.active, "steps": steps }).to_string()
+}
+
+fn read_steps(text: &str) -> Option<Steps> {
+    let raw: Value = serde_json::from_str(text).ok()?;
+    let steps = raw["steps"].as_array()?.iter().map(|step| {
+        let fields = step.as_object()?.iter();
+        fields
+            .map(|(id, value)| Some((id.clone(), restored(value)?)))
+            .collect()
+    });
+    let steps: Vec<InitialPanelValues> = steps.collect::<Option<_>>()?;
+    let active = usize::try_from(raw["active"].as_u64()?).ok()?;
+    (active < steps.len()).then_some(Steps { active, steps })
+}
+
+fn stored(value: &PanelValue) -> Value {
+    match value {
+        PanelValue::Selection(items) => json!({ "items": items }),
+        PanelValue::Expression(text) => json!({ "size": text }),
+        PanelValue::Quantity(quantity) => json!({ "size": quantity.format_expr() }),
+        PanelValue::Choice(choice) => json!({ "choice": choice }),
+        PanelValue::Toggle(is_on) => json!({ "on": is_on }),
+        PanelValue::Text(text) => json!({ "text": text }),
+    }
+}
+
+fn restored(raw: &Value) -> Option<PanelValue> {
+    let (tag, value) = raw.as_object()?.iter().next()?;
+    let text = || value.as_str().map(str::to_owned);
+    match tag.as_str() {
+        "items" => serde_json::from_value(value.clone())
+            .ok()
+            .map(PanelValue::Selection),
+        "size" => text().map(PanelValue::Expression),
+        "choice" => text().map(PanelValue::Choice),
+        "on" => value.as_bool().map(PanelValue::Toggle),
+        _ => text().map(PanelValue::Text),
+    }
+}

@@ -9,6 +9,9 @@ mod datum_shapes;
 mod dress_up;
 #[cfg(test)]
 mod dress_up_tests;
+mod edge_groups;
+#[cfg(test)]
+mod edge_groups_tests;
 mod evaluated;
 #[cfg(test)]
 mod evaluated_tests;

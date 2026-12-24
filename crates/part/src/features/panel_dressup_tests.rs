@@ -8,7 +8,7 @@ use crate::feature::{
     part::PartFeatureDefinition,
     work_plane::{WorkPlaneDistance, WorkPlaneReference},
 };
-use oblikovati_command_core::{CommandSlice, ToolLaunchMode, ToolStepOutcome};
+use oblikovati_command_core::{CommandSlice, PanelValue, ToolLaunchMode, ToolStepOutcome};
 use oblikovati_sketch::WorkPlaneOrigin;
 use serde_json::json;
 use std::f64::consts::FRAC_PI_4;
@@ -49,7 +49,10 @@ fn the_fillet_panel_changes_the_radius_along_one_edge() {
         ("edges", selected([&edge])),
         ("radius", typed("1 mm")),
         ("type", chosen("Variable")),
-        ("end_radius", typed("2 mm")),
+        (
+            "positions",
+            PanelValue::Text(json!([["0", "1 mm"], ["1", "2 mm"]]).to_string()),
+        ),
     ];
     part.panel(Kind::Fillet, &values);
     let PartFeatureDefinition::Fillet(made) = part.last() else {

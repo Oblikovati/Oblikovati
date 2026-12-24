@@ -27,6 +27,7 @@ mod hole;
 mod imate;
 mod kind;
 mod linked_args;
+mod list_field;
 mod loft;
 mod mark;
 mod mirror;
@@ -36,6 +37,7 @@ pub(crate) mod panel_input;
 mod panel_requests;
 mod panel_values;
 mod pattern_args;
+mod quantity_check;
 mod rectangular_pattern;
 mod registry;
 mod repair_body;
@@ -45,6 +47,7 @@ mod rib;
 mod sculpt;
 mod selection;
 mod shell;
+mod shown_fields;
 mod simplify;
 mod sketch_driven_pattern;
 mod slot;
@@ -148,6 +151,8 @@ mod panel_freeform_face_tests;
 mod panel_freeform_tests;
 #[cfg(test)]
 mod panel_linked_datum_tests;
+#[cfg(test)]
+mod panel_lists_tests;
 #[cfg(test)]
 mod panel_loft_tests;
 #[cfg(test)]

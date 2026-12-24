@@ -341,6 +341,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let local_panel = self.part_panel.is_active();
         if !local_panel || self.workspace.repl().active_tool().is_some() {
             self.forward_repl_field_change(field_id, value);
+            self.follow_edge_chain(field_id);
         }
     }
 
@@ -429,11 +430,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.part_panel.is_active() {
             self.clear_active_sketch_for_part_feature();
         }
-        if keep_open {
-            if let Some(mut spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
-                spec.actions.cancel_label = "Done";
-                self.shell.update_property_panel(spec);
-            }
+        // A tool that could not start again is not there, thus its panel closes too.
+        let next = self.workspace.repl().active_tool().filter(|_| keep_open);
+        if let Some(mut spec) = next.map(|tool| tool.panel_spec()) {
+            spec.actions.cancel_label = "Done";
+            self.shell.update_property_panel(spec);
         } else {
             let _ = self.part_panel.cancel();
             let _ = self.drawing_canvas.cancel();

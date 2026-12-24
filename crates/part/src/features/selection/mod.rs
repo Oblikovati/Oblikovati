@@ -85,7 +85,7 @@ pub(crate) fn edge_selection(
     }
 }
 
-fn tangent_propagation(args: &Value, subject: &str) -> Result<bool, DomainError> {
+pub(crate) fn tangent_propagation(args: &Value, subject: &str) -> Result<bool, DomainError> {
     let raw = args.get("tangentPropagation").unwrap_or(&Value::Null);
     match raw {
         Value::Null => Ok(true),

@@ -87,6 +87,8 @@ mod workspace_work_overlay;
 use tempfile as _;
 
 #[cfg(test)]
+mod apply_again_tests;
+#[cfg(test)]
 mod coverage_unit_tests;
 #[cfg(test)]
 mod express_unit_tests;

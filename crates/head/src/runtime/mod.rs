@@ -29,6 +29,7 @@ mod drawing_prompts;
 mod gizmos;
 pub use drawing_canvas::DrawingViewEditTarget;
 mod document_windows;
+mod edge_groups;
 mod edited_sketch;
 mod events;
 mod express_producer;

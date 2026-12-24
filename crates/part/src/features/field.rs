@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! One field of a part panel: its description, its default value, and its control.
+use super::list_field::{RowSpec, StepSpec};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, SelectorKind};
 use oblikovati_foundation::Dimension;
 use std::collections::BTreeMap;
@@ -43,6 +44,22 @@ pub(crate) enum FieldBlueprint {
         label: &'static str,
         required: bool,
     },
+    /// A table with a button that adds a row.
+    Rows {
+        id: &'static str,
+        spec: &'static RowSpec,
+    },
+    /// An ordered list; the other fields show its active step.
+    Steps {
+        id: &'static str,
+        spec: &'static StepSpec,
+    },
+    /// A button that changes other fields.
+    Button {
+        id: &'static str,
+        label: &'static str,
+        press: fn(&mut BTreeMap<String, PanelValue>),
+    },
 }
 
 pub(crate) const fn quantity(
@@ -58,6 +75,9 @@ pub(crate) const fn quantity(
         default_expr,
     }
 }
+
+/// What one click selects when a tool needs edges.
+pub(crate) const EDGE_SELECT_MODES: &[&str] = &["Edge", "Loop", "Feature", "Solid"];
 
 pub(crate) const fn toggle(
     id: &'static str,
@@ -156,12 +176,21 @@ impl FieldBlueprint {
             | Self::PositiveQuantity { id, label, .. }
             | Self::Choice { id, label, .. }
             | Self::Toggle { id, label, .. }
+            | Self::Button { id, label, .. }
             | Self::Text { id, label, .. } => (id, label),
+            Self::Rows { id, .. } | Self::Steps { id, .. } => (id, id),
         };
         FieldHeader { id, label }
     }
 
     /// The name and the smallest and largest count of a selection.
+    pub(crate) fn quantity_id(self) -> Option<&'static str> {
+        match self {
+            Self::Quantity { id, .. } | Self::PositiveQuantity { id, .. } => Some(id),
+            _ => None,
+        }
+    }
+
     pub(crate) fn selector_bounds(self) -> Option<(&'static str, usize, Option<usize>)> {
         match self {
             Self::Selector {
@@ -191,8 +220,10 @@ impl FieldBlueprint {
                 Self::Quantity { .. } | Self::PositiveQuantity { .. },
                 PanelValue::Expression(_) | PanelValue::Quantity(_),
             )
-            | (Self::Toggle { .. }, PanelValue::Toggle(_))
-            | (Self::Text { .. }, PanelValue::Text(_)) => true,
+            | (Self::Toggle { .. } | Self::Button { .. }, PanelValue::Toggle(_))
+            | (Self::Text { .. } | Self::Rows { .. } | Self::Steps { .. }, PanelValue::Text(_)) => {
+                true
+            }
             (Self::Choice { options, .. }, PanelValue::Choice(choice)) => {
                 options.iter().any(|option| option == choice)
             }
@@ -215,7 +246,10 @@ impl FieldBlueprint {
             Self::Toggle {
                 default_checked, ..
             } => PanelValue::Toggle(default_checked),
-            Self::Text { .. } => PanelValue::Text(String::new()),
+            Self::Button { .. } => PanelValue::Toggle(false),
+            Self::Text { .. } | Self::Rows { .. } | Self::Steps { .. } => {
+                PanelValue::Text(String::new())
+            }
         }
     }
 
@@ -243,13 +277,27 @@ impl FieldBlueprint {
     }
 }
 
-pub(crate) fn build_control(
+/// The controls of one field; a list has a table and a button.
+pub(crate) fn build_controls(
     field: FieldBlueprint,
     v: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
+) -> Vec<PanelControlSpec> {
+    match field {
+        FieldBlueprint::Rows { id, spec } => spec.controls(id, v.get(id)),
+        FieldBlueprint::Steps { id, spec } => spec.controls(id, v),
+        _ => vec![build_control(field, v)],
+    }
+}
+
+fn build_control(field: FieldBlueprint, v: &BTreeMap<String, PanelValue>) -> PanelControlSpec {
     use FieldBlueprint::*;
     let h = field.header();
     match field {
+        Button { .. } | Rows { .. } | Steps { .. } => PanelControlSpec::Button {
+            id: h.id.into(),
+            label: h.label.into(),
+            enabled: true,
+        },
         Selector { kind, .. } => selector_control(h, kind, field.bounds(), v),
         Quantity { dimension, .. } | PositiveQuantity { dimension, .. } => {
             quantity_control(h, dimension, field.default_str(), v)

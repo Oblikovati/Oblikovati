@@ -14,7 +14,7 @@ use crate::{
         chamfer::ChamferDefinition, part::PartFeatureDefinition, work_geometry::DatumLength,
     },
     features::{
-        field::{quantity, size, toggle},
+        field::{EDGE_SELECT_MODES, choice, quantity, size, toggle},
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             expr_val, panel_map,
@@ -75,6 +75,11 @@ const FIELDS: &[FieldBlueprint] = &[
         dimension: Dimension::Length,
         default_expr: "2 mm",
     },
+    FieldBlueprint::Button {
+        id: "swap",
+        label: "Swap Distances",
+        press: panel::swap_distances,
+    },
     FieldBlueprint::Quantity {
         id: "angle",
         label: "Angle",
@@ -94,6 +99,15 @@ const FIELDS: &[FieldBlueprint] = &[
         Dimension::Length,
         "10 mm",
     ),
+    quantity("partial_end", "Distance to End", Dimension::Length, "0 mm"),
+    choice(
+        "partial_driven",
+        "Set Driven Dimension",
+        &["To Start", "Chamfer", "To End"],
+        "To End",
+    ),
+    choice("select", "Select", EDGE_SELECT_MODES, "Edge"),
+    toggle("chain", "Automatic Edge Chain", true),
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
@@ -142,13 +156,15 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
     };
     let second = r.options.distance2.as_ref().unwrap_or(&r.distance);
     let partial = r.options.partial;
-    let (start, length) = partial.as_ref().map_or((0.0, 1.0), |span| {
-        (span.to_start_cm, span.chamfer_length_cm)
+    let (start, length, end) = partial.as_ref().map_or((0.0, 1.0, 0.0), |span| {
+        (span.to_start_cm, span.chamfer_length_cm, span.to_end_cm)
     });
     panel_map([
         ("partial", PanelValue::Toggle(partial.is_some())),
         ("partial_start", expr_val(start, "cm")),
         ("partial_length", expr_val(length, "cm")),
+        ("partial_end", expr_val(end, "cm")),
+        ("chain", PanelValue::Toggle(r.options.automatic_edge_chain)),
         ("edges", edge_values(&r.edges)),
         ("distance", length_value(&r.distance, doc)),
         ("mode", choice_value(mode)),

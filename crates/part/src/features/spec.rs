@@ -3,7 +3,7 @@
 //! used by all vertical Part `FeatureSlice` modules.
 
 pub(crate) use super::field::FieldBlueprint;
-use super::{field::build_control, panel_input::PanelRequestFn};
+use super::{field::build_controls, panel_input::PanelRequestFn, shown_fields::is_shown};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -197,16 +197,20 @@ pub(crate) fn build_panel(
     panel.sections = spec
         .sections
         .iter()
-        .map(|sec| build_section(sec, values))
+        .map(|sec| build_section(spec.meta.command_id, sec, values))
         .collect();
     panel
 }
 
-fn build_section(sec: &SectionBlueprint, values: &BTreeMap<String, PanelValue>) -> PanelSection {
-    let controls = sec
-        .fields
-        .iter()
-        .map(|field| build_control(*field, values))
+fn build_section(
+    command: &str,
+    sec: &SectionBlueprint,
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelSection {
+    let fields = sec.fields.iter().copied();
+    let controls = fields
+        .filter(|field| is_shown(command, field.id(), values))
+        .flat_map(|field| build_controls(field, values))
         .collect();
     PanelSection {
         id: sec.id.into(),
