@@ -2,7 +2,7 @@
 //! The relation commands of the 3D sketch (#4431). A command asks for its items one after the
 //! other, applies the relation after the last click, and then asks for the next first item.
 
-use crate::runtime::DesktopRuntime;
+use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
 use oblikovati_api::{
     types::{
         GEO3_D_COINCIDENT, GEO3_D_COLLINEAR, GEO3_D_EQUAL, GEO3_D_GROUND, GEO3_D_PARALLEL,
@@ -193,13 +193,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// Escape ends the command; false when none runs.
+    /// Escape first takes away the cue of a pick, and then ends the command; false when none runs.
     pub(in crate::runtime) fn end_spatial_relation(&mut self) -> bool {
-        let ran = self.frame.spatial_relation.take().is_some();
-        if ran {
-            self.status_message = "Ready".into();
+        let Some(tool) = &self.frame.spatial_relation else {
+            return false;
+        };
+        let keeps_pick = tool.relation.kind == GEO3_D_TANGENT;
+        let has_pick = !tool.picks.is_empty();
+        if has_pick && !keeps_pick && self.frame.spatial_pick.take().is_some() {
+            return true;
         }
-        ran
+        let picked = self.relation_items().unwrap_or_default();
+        self.frame.spatial_relation = None;
+        for item in picked.into_iter().filter(|_| keeps_pick) {
+            self.click_model_item(item, ClickMode::Replace);
+        }
+        self.status_message = "Ready".into();
+        true
     }
 
     /// The items that the running command has, as the view outlines them.
@@ -251,7 +261,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err(format!("{prompt}: the item is selected already"));
         }
         tool.picks.push(pick);
-        if tool.picks.len() == tool.relation.inputs.len() {
+        let is_complete = tool.picks.len() == tool.relation.inputs.len();
+        self.note_relation_pick(position, pick);
+        if is_complete {
             self.apply_relation()?;
         }
         self.show_relation_prompt();

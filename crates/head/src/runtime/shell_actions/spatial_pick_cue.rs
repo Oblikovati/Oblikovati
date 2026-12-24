@@ -56,6 +56,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(true)
     }
 
+    /// The cue names the item that the running relation command took.
+    pub(in crate::runtime) fn note_relation_pick(
+        &mut self,
+        pixel: [i32; 2],
+        (id, is_point): (u64, bool),
+    ) {
+        let (prefix, word) = if is_point {
+            ("point", "Point")
+        } else {
+            ("entity", "Curve")
+        };
+        let item = SpatialItem::Entity(format!("{prefix}:{id}"));
+        let label = format!("{word} ({})", self.spatial_sketch_name());
+        self.frame.spatial_pick = self.document_state().map(|state| SpatialPick {
+            state,
+            pixel,
+            items: vec![(item, label)],
+            active: 0,
+            list_open: false,
+        });
+    }
+
     fn spatial_items_at(&mut self, pixel: [i32; 2]) -> Result<Vec<(SpatialItem, String)>, String> {
         let sketch = self.spatial_sketch_name();
         let point = self.own_spatial_item(SelectorKind::Vertex, "point:", pixel)?;
@@ -85,7 +107,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn is_chosen(&self, item: &SpatialItem) -> bool {
         match item {
             SpatialItem::Mark(id) => self.selected_spatial_mark() == Some(*id),
-            SpatialItem::Entity(item) => self.selected_model_items().contains(item),
+            SpatialItem::Entity(item) => match self.relation_items() {
+                Some(items) => items.contains(item),
+                None => self.selected_model_items().contains(item),
+            },
         }
     }
 
@@ -147,6 +172,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Some(Err(refused));
         };
         (pick.active, pick.list_open) = (index, false);
+        if self.relation_items().is_some() {
+            return Some(Ok(()));
+        }
         self.choose_spatial_item(item, ClickMode::Replace);
         Some(Ok(()))
     }
