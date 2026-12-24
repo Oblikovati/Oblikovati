@@ -154,7 +154,7 @@ pub(super) fn trigger(
         expansion.trigger = trigger;
     }
     if ui.is_item_hovered() && !layout.additional.open.contains_key(&key) {
-        ui.tooltip_text("Additional commands");
+        ui.tip_text("Additional commands");
     }
 }
 pub(super) fn draw(

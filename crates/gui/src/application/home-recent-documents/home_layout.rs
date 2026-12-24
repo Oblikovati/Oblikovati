@@ -89,7 +89,7 @@ impl HomeWorkspace {
         let label = format!("{name}###home-project");
         self.requests.open_projects |= crate::theme::secondary_button(ui, &label, [width, 34.]);
         if ui.is_item_hovered() {
-            ui.tooltip_text(&project.name);
+            ui.tip_text(&project.name);
         }
     }
 

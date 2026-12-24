@@ -242,11 +242,11 @@ fn unavailable_tooltip(
         display.request_expansion_command_context(tab, panel, label);
     }
     if label == "Shell" {
-        ui.tooltip_text("Shell\nRemove faces to create a hollow solid.");
+        ui.tip_text("Shell\nRemove faces to create a hollow solid.");
         return;
     }
     if label == "Move Bodies" {
-        ui.tooltip_text("Move Bodies\nMove a solid body using parameter-driven offsets.");
+        ui.tip_text("Move Bodies\nMove a solid body using parameter-driven offsets.");
         return;
     }
     let help = if label == "Edit Coordinate System" {
@@ -255,10 +255,10 @@ fn unavailable_tooltip(
         ""
     };
     if available {
-        ui.tooltip_text(format!("{label}\n{help}"));
+        ui.tip_text(format!("{label}\n{help}"));
         return;
     }
-    ui.tooltip_text(format!(
+    ui.tip_text(format!(
         "{label}\n{help}This command is not available in this build."
     ));
 }

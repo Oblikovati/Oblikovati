@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Per-owner panel measurements keep the Go ribbon's width-dependent collapse behavior.
+use crate::accessible_controls::AccessibleControls;
 use crate::application::ribbon_display::{RibbonDisplay, RibbonDisplayState, TemporaryPanel};
 use crate::ribbon::RibbonTab;
 use crate::ribbon_panel_contents::highlight_new;
@@ -452,7 +453,7 @@ fn draw_collapsed(
     }
     let anchor = ui.item_rect_min()[0];
     if ui.is_item_hovered() {
-        ui.tooltip_text(format!("Show {} commands", panel.label()));
+        ui.tip_text(format!("Show {} commands", panel.label()));
     }
     draw_panel_popup(context, tab, panel, &identity, anchor, layout);
 }

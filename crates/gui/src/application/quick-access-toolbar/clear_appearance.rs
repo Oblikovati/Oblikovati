@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Clear the selected body's own appearance override through the host.
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 
 pub(super) fn action(state: &GuiCommandState) -> Option<GuiShellAction> {
     Some(GuiShellAction::OpenClearBodyAppearance {
@@ -15,7 +16,7 @@ pub(super) fn button(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShel
     let clicked = ui.push_button("Clear");
     drop(disabled);
     if !enabled && ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text("Open Clear Appearance to select a body.");
+        ui.tip_text("Open Clear Appearance to select a body.");
     }
     if clicked && let Some(action) = action {
         actions.push(action);

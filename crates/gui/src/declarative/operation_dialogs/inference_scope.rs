@@ -84,7 +84,7 @@ fn scope_row(
     let chosen = ui.radio_row(label, current.scope == *scope);
     drop(disabled);
     if request.is_none() && ui.is_item_hovered_with_flags(ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text(NO_SELECTION);
+        ui.tip_text(NO_SELECTION);
     }
     request
         .filter(|_| chosen)

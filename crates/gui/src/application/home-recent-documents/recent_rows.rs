@@ -309,7 +309,7 @@ impl HomeWorkspace {
         };
         ui.menu_row_config(label).enabled(false).build();
         if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-            ui.tooltip_text(NOT_AVAILABLE);
+            ui.tip_text(NOT_AVAILABLE);
         }
     }
     fn single_row_items(
@@ -331,7 +331,7 @@ impl HomeWorkspace {
         for label in ["Open Containing Folder", "Explore Containing Folder"] {
             ui.menu_row_config(label).enabled(false).build();
             if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-                ui.tooltip_text(NOT_AVAILABLE);
+                ui.tip_text(NOT_AVAILABLE);
             }
         }
         if ui.menu_row("Document Properties") {

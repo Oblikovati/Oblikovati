@@ -112,7 +112,7 @@ fn document_button(
         1.,
     );
     if name != row.name && ui.is_item_hovered() {
-        ui.tooltip_text(&row.name);
+        ui.tip_text(&row.name);
     }
     clicked
 }

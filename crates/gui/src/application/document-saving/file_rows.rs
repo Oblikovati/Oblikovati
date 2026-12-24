@@ -54,7 +54,7 @@ fn detail_name(ui: &Ui, row: &FolderEntry, highlighted: bool) -> RowHit {
             &shown,
         );
         if hit.hovered && name != shown && ui.io().mouse_pos[0] < date_x {
-            ui.tooltip_text(&name);
+            ui.tip_text(&name);
         }
     }
     hit

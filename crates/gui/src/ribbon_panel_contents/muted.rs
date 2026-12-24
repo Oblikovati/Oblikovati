@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared layout for unavailable ribbon commands.
 use super::NOT_PORTED;
+use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 
 pub(super) fn sketch_insert_commands(
@@ -29,9 +30,7 @@ pub(super) fn sketch_insert_commands(
         actions,
     );
     if ui.is_item_hovered() {
-        ui.tooltip_text(
-            "Import Points\nCreates sketch points, lines, or a spline from a spreadsheet.",
-        );
+        ui.tip_text("Import Points\nCreates sketch points, lines, or a spline from a spreadsheet.");
     }
     let size = muted_command_position(ui, origin, icons, 2);
     icons.command_button(
@@ -209,7 +208,7 @@ pub(super) fn muted_command(
         crate::ribbon_key_tips::badge(ui, "HO");
     }
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text(reason);
+        ui.tip_text(reason);
     }
 }
 

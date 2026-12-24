@@ -5,9 +5,9 @@
 
 use crate::GuiAccessibleRole as Role;
 use crate::accessibility::{
-    ShownValue, record_input, record_last_item, record_last_item_checked, record_value,
+    ShownValue, record_input, record_last_item, record_last_item_checked, record_tip, record_value,
 };
-use imgui::{ComboBoxFlags, ComboBoxToken, SelectableFlags, TabItemToken, Ui};
+use imgui::{ComboBoxFlags, ComboBoxToken, MenuToken, SelectableFlags, TabItemToken, Ui};
 
 /// The accessible twins of the raw `Ui` controls; the source guard refuses the raw ones.
 pub(crate) trait AccessibleControls {
@@ -31,6 +31,10 @@ pub(crate) trait AccessibleControls {
     fn muted_text(&self, text: impl AsRef<str>);
     /// Example: `ui.colored_text(crate::theme::error_accent(ui), cause)`.
     fn colored_text(&self, color: [f32; 4], text: impl AsRef<str>);
+    /// The text beside the pointer; example: `ui.tip_text("Finish the sketch")`.
+    fn tip_text(&self, text: impl AsRef<str>);
+    /// A menu row that opens more rows; example: `if let Some(_rows) = ui.sub_menu("Size") { … }`.
+    fn sub_menu(&self, label: impl AsRef<str>) -> Option<MenuToken<'_>>;
     /// Example: `ui.plain_text_wrapped("Save changes to Part1?")`.
     fn plain_text_wrapped(&self, text: impl AsRef<str>);
     /// Example: `if ui.push_button("OK") { … }`.
@@ -111,6 +115,26 @@ impl AccessibleControls for Ui {
     fn colored_text(&self, color: [f32; 4], text: impl AsRef<str>) {
         self.text_colored(color, text.as_ref());
         record_last_item(self, Role::StaticText, text.as_ref(), true);
+    }
+
+    fn tip_text(&self, text: impl AsRef<str>) {
+        self.tooltip_text(text.as_ref());
+        record_tip(self, text.as_ref());
+    }
+
+    fn sub_menu(&self, label: impl AsRef<str>) -> Option<MenuToken<'_>> {
+        let [x, y] = self.cursor_screen_pos();
+        let width = self.content_region_avail()[0].max(self.calc_text_size(label.as_ref())[0]);
+        let menu = self.begin_menu(label.as_ref());
+        // The last item of an open menu is its popup, thus the row gives the position.
+        let value = ShownValue {
+            role: Role::ListItem,
+            label: label.as_ref(),
+            value: "",
+            bounds: [x, y, x + width, y + self.text_line_height()],
+        };
+        record_value(self, value, true);
+        menu
     }
 
     fn plain_text_wrapped(&self, text: impl AsRef<str>) {

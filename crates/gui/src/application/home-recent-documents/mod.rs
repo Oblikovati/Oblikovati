@@ -181,7 +181,7 @@ impl HomeWorkspace {
             self.show_history = true;
         }
         if ui.is_item_hovered() {
-            ui.tooltip_text("Clear search");
+            ui.tip_text("Clear search");
         }
         ui.same_line_with_spacing(0., 0.);
         if crate::widget_abi::icon_button(

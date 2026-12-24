@@ -102,7 +102,7 @@ impl GuiDocumentFiles {
                 [FILE_MENU_WIDTH + 2. * padding, 0.],
                 imgui::Condition::Appearing,
             );
-            ui.begin_menu("File")
+            ui.sub_menu("File")
         };
         if let Some(_menu) = menu {
             menu_art::shadow(ui);
@@ -345,7 +345,7 @@ fn active_name(state: &GuiCommandState) -> &str {
 fn unavailable_file_item(ui: &Ui, label: &str, reason: &str) {
     ui.menu_row_config(label).enabled(false).build();
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text(reason);
+        ui.tip_text(reason);
     }
 }
 fn file_save_item(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {

@@ -76,7 +76,7 @@ pub(super) fn selector(ui: &Ui, selected: &mut Environment) -> bool {
         if choice.is_none()
             && ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
         {
-            ui.tooltip_text("This marking menu is unavailable in this build.");
+            ui.tip_text("This marking menu is unavailable in this build.");
         }
     }
     true
@@ -105,7 +105,7 @@ pub(super) fn sub_environment_selector(ui: &Ui, environment: Environment) -> boo
             .build();
         if !selected && ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
         {
-            ui.tooltip_text("This sub-environment has no editable marking menu.");
+            ui.tip_text("This sub-environment has no editable marking menu.");
         }
     }
     true

@@ -47,7 +47,7 @@ fn arrangement_rows(ui: &Ui) {
     for label in ["Arrange", "Horizontal Tile", "Vertical Tile", "Restore All"] {
         ui.menu_row_config(label).enabled(false).build();
         if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-            ui.tooltip_text("This command is not available in this build.");
+            ui.tip_text("This command is not available in this build.");
         }
     }
 }

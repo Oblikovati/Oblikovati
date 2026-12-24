@@ -366,7 +366,7 @@ impl RibbonCustomization {
         }
         if id == "builtin.part.modify.shell"
             && !expanded
-            && let Some(_size) = ui.begin_menu("Button Size")
+            && let Some(_size) = ui.sub_menu("Button Size")
         {
             for (label, large) in [("Standard", false), ("Large", true)] {
                 if ui

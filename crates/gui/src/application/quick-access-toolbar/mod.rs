@@ -344,7 +344,7 @@ impl QuickAccessToolbar {
             if !command.implemented()
                 && ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
             {
-                ui.tooltip_text(NOT_AVAILABLE);
+                ui.tip_text(NOT_AVAILABLE);
             }
         }
         ui.separator();
@@ -466,7 +466,7 @@ fn muted_button(ui: &Ui, label: &str) {
         ui.push_button(label);
     }
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text(NOT_AVAILABLE);
+        ui.tip_text(NOT_AVAILABLE);
     }
 }
 fn separator(ui: &Ui) {

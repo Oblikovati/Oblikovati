@@ -229,7 +229,7 @@ impl ParameterToleranceEditor {
         ui.input_scalar("Precision", &mut self.precision).build();
         ui.tell_field("Precision", &self.precision.to_string());
         if ui.is_item_hovered() {
-            ui.tooltip_text("Use 0 for the document precision");
+            ui.tip_text("Use 0 for the document precision");
         }
         self.draw_fits(ui);
         self.draw_selection(ui);

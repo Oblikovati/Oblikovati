@@ -295,7 +295,7 @@ impl NavigationWheel {
             );
             drop(list);
             if let Some(tool) = under.filter(|_| self.options.tool_tips) {
-                ui.tooltip_text(tool);
+                ui.tip_text(tool);
             }
             return;
         }

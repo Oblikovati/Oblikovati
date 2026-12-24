@@ -68,7 +68,7 @@ fn draw_control(pen: &mut PanelPen, spec: &MiniToolbarSpec, control: &MiniToolba
         _ => field(pen, control),
     };
     if !control.tooltip.is_empty() && pen.ui.is_item_hovered() {
-        pen.ui.tooltip_text(&control.tooltip);
+        pen.ui.tip_text(&control.tooltip);
     }
     if let Some(value) = changed {
         pen.send(AddInPanelEvent::MiniToolbarChanged {

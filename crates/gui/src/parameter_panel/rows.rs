@@ -299,7 +299,7 @@ fn toggle_cell(
 fn draw_parameter_value(ui: &Ui, row: &GuiParameterRow) {
     ui.plain_text(parameter_value_label(row));
     if !row.detail.parameter_info.health.is_empty() && ui.is_item_hovered() {
-        ui.tooltip_text(&row.detail.parameter_info.health);
+        ui.tip_text(&row.detail.parameter_info.health);
     }
 }
 fn parameter_value_label(row: &GuiParameterRow) -> String {

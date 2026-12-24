@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Draw built-in quick-access commands using their host actions.
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 
 impl QuickAccessToolbar {
     pub(super) fn standard_button(
@@ -108,7 +109,7 @@ impl QuickAccessToolbar {
                     icons.compact_button(ui, label, crate::icons::IconGlyph::Print);
                 }
                 if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-                    ui.tooltip_text(NOT_AVAILABLE);
+                    ui.tip_text(NOT_AVAILABLE);
                 }
             }
             StandardCommand::RefineAppearance

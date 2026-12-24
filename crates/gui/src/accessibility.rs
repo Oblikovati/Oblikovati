@@ -216,6 +216,14 @@ pub(crate) fn record_last_item_checked(
     record_visible_part(ui, widget);
 }
 
+/// The tooltip is a window of its own below the pointer, with no item to read a place from.
+pub(crate) fn record_tip(ui: &imgui::Ui, text: &str) {
+    let [x, y] = ui.io().mouse_pos;
+    let [width, height] = ui.calc_text_size(text);
+    let bounds = [x, y, x + width.max(1.), y + height.max(1.)];
+    record_widget(GuiAccessibleRole::StaticText, text, bounds, true, false);
+}
+
 pub(crate) fn record_tree_item(ui: &imgui::Ui, label: &str, enabled: bool) {
     record_last_item(ui, GuiAccessibleRole::TreeItem, label, enabled);
 }

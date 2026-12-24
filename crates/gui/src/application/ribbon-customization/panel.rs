@@ -157,7 +157,7 @@ impl RibbonCustomization {
                     let caption = if label == "##icon-only" { "×" } else { label };
                     crate::widget_abi::button(ui, caption, size);
                     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-                        ui.tooltip_text("Cancel Sketch is unavailable in this build.");
+                        ui.tip_text("Cancel Sketch is unavailable in this build.");
                     }
                 }
                 Command::Zoom(zoom) => {
@@ -254,7 +254,7 @@ fn zoom_button(
     };
     let pressed = icons.button(ui, label, glyph, size);
     if label == "##icon-only" && ui.is_item_hovered() {
-        ui.tooltip_text(zoom.label());
+        ui.tip_text(zoom.label());
     }
     pressed
 }

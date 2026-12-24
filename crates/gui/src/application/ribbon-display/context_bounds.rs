@@ -116,6 +116,6 @@ fn window_bounds(ui: &Ui) -> [[f32; 2]; 2] {
 fn muted_context_item(ui: &Ui, label: &str) {
     ui.menu_row_config(label).enabled(false).build();
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text("This command is not available in this build.");
+        ui.tip_text("This command is not available in this build.");
     }
 }
