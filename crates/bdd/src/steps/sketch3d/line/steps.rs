@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Core placement, triad, ortho mode, and lifecycle steps for 3D Sketch -> Line (#4303).
 
+use crate::steps::expect;
 use crate::{
     KEYSYM_CONTROL_L, KEYSYM_SHIFT_L,
     steps::sketch3d::arc::live::{
@@ -138,8 +139,8 @@ fn click_third_point(world: &mut BddWorld) {
 #[then("a 3D coordinate triad appears in the viewport")]
 #[then("translucent plane markers appear around the triad")]
 #[then("the 3D coordinate triad and translucent plane markers appear in the viewport")]
-fn triad_and_planes_visible(world: &mut BddWorld) {
-    verify_frame(world, "line-triad-visible");
+fn triad_and_planes_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("no dynamic length input is visible before a point is clicked")]
@@ -191,23 +192,23 @@ fn no_new_segment_added(world: &mut BddWorld) {
 }
 
 #[then("the guide orientation changes")]
-fn guide_orientation_changed(world: &mut BddWorld) {
-    verify_frame(world, "line-guide-orientation-1");
+fn guide_orientation_changed(_world: &mut BddWorld) {
+    expect::not_implemented("the guide orientation changes");
 }
 
 #[then("one translucent plane marker changes to amber")]
-fn plane_marker_amber(world: &mut BddWorld) {
-    verify_frame(world, "line-plane-marker-amber");
+fn plane_marker_amber(_world: &mut BddWorld) {
+    expect::not_implemented("one translucent plane marker changes to amber");
 }
 
 #[then("the guide orientation changes to another configuration")]
-fn guide_orientation_second_config(world: &mut BddWorld) {
-    verify_frame(world, "line-guide-orientation-2");
+fn guide_orientation_second_config(_world: &mut BddWorld) {
+    expect::not_implemented("the guide orientation changes to another configuration");
 }
 
 #[then("the initial guide orientation and plane-marker appearance return")]
-fn guide_orientation_returned(world: &mut BddWorld) {
-    verify_frame(world, "line-guide-orientation-reset");
+fn guide_orientation_returned(_world: &mut BddWorld) {
+    expect::not_implemented("the initial guide orientation and plane-marker appearance return");
 }
 
 #[then("a dynamic length input is visible")]
@@ -292,24 +293,28 @@ fn pending_segment_canceled(world: &mut BddWorld) {
 
 #[then(expr = "the guide lines are {word}")]
 #[then(expr = "the guide lines return to {word}")]
-fn guide_lines_visibility(world: &mut BddWorld, visibility: String) {
-    verify_frame(world, &format!("line-ortho-{visibility}"));
+fn guide_lines_visibility(
+    _world: &mut BddWorld,
+    _visibility: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the Ortho guide lines disappear")]
-fn ortho_guides_disappear(world: &mut BddWorld) {
-    verify_frame(world, "line-ortho-hidden");
+fn ortho_guides_disappear(_world: &mut BddWorld) {
+    expect::not_implemented("the Ortho guide lines disappear");
 }
 
 #[then("the triad vertical axis appears dashed")]
-fn triad_vertical_dashed(world: &mut BddWorld) {
-    verify_frame(world, "line-triad-dashed");
+fn triad_vertical_dashed(_world: &mut BddWorld) {
+    expect::not_implemented("the triad vertical axis appears dashed");
 }
 
 #[then("the Ortho guide lines reappear")]
 #[then("the triad returns to its initial crosshair appearance")]
-fn ortho_guides_reappear(world: &mut BddWorld) {
-    verify_frame(world, "line-ortho-reappear");
+fn ortho_guides_reappear(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("two connected straight segments remain visible in the sketch")]

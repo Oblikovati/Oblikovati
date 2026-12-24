@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Numeric input, undo/redo, reposition preview, context menu, and coincident rejection steps (#4303).
 
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
         add_line_mm, assert_a11y_contains, assert_widget_absent, assert_widget_visible,
@@ -108,13 +109,13 @@ fn click_the_segment(world: &mut BddWorld) {
 #[then("the segment is highlighted blue")]
 #[then("the selected segment remains blue")]
 #[then("the selected segment remains blue while the pointer is away")]
-fn segment_highlighted_blue(world: &mut BddWorld) {
-    verify_frame(world, "line-segment-selected");
+fn segment_highlighted_blue(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("green endpoint direction markers appear")]
-fn green_endpoint_markers(world: &mut BddWorld) {
-    verify_frame(world, "line-reposition-markers");
+fn green_endpoint_markers(_world: &mut BddWorld) {
+    expect::not_implemented("green endpoint direction markers appear");
 }
 
 #[then("the status prompt reads \"Release to accept position, press ESC to cancel\"")]

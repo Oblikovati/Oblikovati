@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Selection, context/marking menus, candidate disambiguation, and F8/F9 steps for Helical Curve (#4303).
 
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
         a11y_text, assert_a11y_absent, assert_a11y_contains, assert_widget_visible, click_control,
@@ -64,15 +65,15 @@ fn right_click_interior_helical_curve(world: &mut BddWorld) {
 }
 
 #[then("the entire helical curve appears in the selection color")]
-fn entire_helical_curve_selected(world: &mut BddWorld) {
-    verify_frame(world, "helix-curve-selected");
+fn entire_helical_curve_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the entire helical curve appears in the selection color");
 }
 
 #[then("its dotted axis remains visible in its unselected color")]
 #[then("its dotted axis remains in the unselected color")]
 #[then("the dotted axis returns to its unselected color")]
-fn dotted_axis_unselected(world: &mut BddWorld) {
-    verify_frame(world, "helix-axis-unselected");
+fn dotted_axis_unselected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the marking menu offers Edit Helical Curve, Construction and Delete")]
@@ -113,8 +114,10 @@ fn right_click_interior_dotted_axis(world: &mut BddWorld) {
 }
 
 #[then("the dotted axis appears in the selection color and the helix remains unselected")]
-fn dotted_axis_selected_helix_unselected(world: &mut BddWorld) {
-    verify_frame(world, "helix-axis-selected");
+fn dotted_axis_selected_helix_unselected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the dotted axis appears in the selection color and the helix remains unselected",
+    );
 }
 
 #[then("the marking menu offers Delete and Finish 3D Sketch")]
@@ -134,8 +137,8 @@ fn right_click_diameter_annotation(world: &mut BddWorld) {
 }
 
 #[then("the annotation is highlighted in the selection color")]
-fn diameter_annotation_highlighted(world: &mut BddWorld) {
-    verify_frame(world, "helix-diameter-selected");
+fn diameter_annotation_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the annotation is highlighted in the selection color");
 }
 
 #[then("the context menu offers Dimension Properties")]
@@ -144,8 +147,8 @@ fn context_menu_offers_dimension_properties(world: &mut BddWorld) {
 }
 
 #[then("the helical curve and dotted axis remain in their unselected colors")]
-fn helix_and_axis_unselected(world: &mut BddWorld) {
-    verify_frame(world, "helix-and-axis-unselected");
+fn helix_and_axis_unselected(_world: &mut BddWorld) {
+    expect::not_implemented("the helical curve and dotted axis remain in their unselected colors");
 }
 
 #[when(
@@ -160,8 +163,10 @@ fn click_endpoint_and_choose_point(world: &mut BddWorld) {
 #[then(
     "the endpoint appears in the selection color while the helix and its dotted axis remain unselected"
 )]
-fn endpoint_selected_helix_and_axis_unselected(world: &mut BddWorld) {
-    verify_frame(world, "helix-endpoint-selected");
+fn endpoint_selected_helix_and_axis_unselected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the endpoint appears in the selection color while the helix and its dotted axis remain unselected",
+    );
 }
 
 #[given("the user creates and accepts a helical curve in the same sketch")]
@@ -195,8 +200,8 @@ fn helix_loses_selection_remains_in_place(world: &mut BddWorld) {
 }
 
 #[then("the dotted helix axis and diameter annotation remain visible")]
-fn axis_and_diameter_remain_visible(world: &mut BddWorld) {
-    verify_frame(world, "helix-axis-and-diameter-visible");
+fn axis_and_diameter_remain_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the dotted helix axis and diameter annotation remain visible");
 }
 
 #[given(
@@ -228,14 +233,14 @@ fn choose_dotted_axis_candidate(world: &mut BddWorld) {
 
 #[then("the dotted axis appears in the selection color")]
 #[then("the dotted axis remains in the selection color")]
-fn dotted_axis_in_selection_color(world: &mut BddWorld) {
-    verify_frame(world, "helix-axis-in-selection-color");
+fn dotted_axis_in_selection_color(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the helical curve remains in its unselected color")]
 #[then("the helical curve returns to its unselected color")]
-fn helical_curve_unselected(world: &mut BddWorld) {
-    verify_frame(world, "helix-curve-unselected");
+fn helical_curve_unselected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("the user selects the dotted axis using its Curve candidate at a screen-space crossing")]
@@ -245,8 +250,8 @@ fn select_dotted_axis_at_crossing(world: &mut BddWorld) {
 }
 
 #[then("the helix is highlighted in the preselection color under the pointer")]
-fn helix_preselected_under_pointer(world: &mut BddWorld) {
-    verify_frame(world, "helix-preselected-hover");
+fn helix_preselected_under_pointer(_world: &mut BddWorld) {
+    expect::not_implemented("the helix is highlighted in the preselection color under the pointer");
 }
 
 #[when("the user clicks an unobstructed interior portion of the helical curve without a modifier")]

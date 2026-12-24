@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dialog, parameters, modes, ends, and table steps for 3D Sketch Helical Curve (#4303).
 
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
         a11y_text, assert_a11y_contains, assert_widget_absent, assert_widget_visible,
@@ -123,8 +124,8 @@ fn status_prompt_requests_helix_start(world: &mut BddWorld) {
 }
 
 #[then("a dashed purple helix preview appears")]
-fn dashed_purple_helix_preview_appears(world: &mut BddWorld) {
-    verify_frame(world, "helix-dashed-preview");
+fn dashed_purple_helix_preview_appears(_world: &mut BddWorld) {
+    expect::not_implemented("a dashed purple helix preview appears");
 }
 
 #[when("the user clicks a helix start point")]
@@ -133,8 +134,8 @@ fn click_helix_start_point(world: &mut BddWorld) {
 }
 
 #[then("the helix preview updates around the selected axis")]
-fn helix_preview_updates(world: &mut BddWorld) {
-    verify_frame(world, "helix-preview-updated");
+fn helix_preview_updates(_world: &mut BddWorld) {
+    expect::not_implemented("the helix preview updates around the selected axis");
 }
 
 #[then("the dialog closes and the helix preview disappears")]
@@ -292,8 +293,8 @@ fn taper_becomes_disabled(world: &mut BddWorld) {
 }
 
 #[then("a dotted axis guide is visible in the viewport")]
-fn dotted_axis_guide_visible(world: &mut BddWorld) {
-    verify_frame(world, "helix-dotted-axis-guide");
+fn dotted_axis_guide_visible(_world: &mut BddWorld) {
+    expect::not_implemented("a dotted axis guide is visible in the viewport");
 }
 
 #[when("the user clicks the right-hand icon in the Type group")]

@@ -7,6 +7,7 @@ use super::live::{
     open_fixture_and_enter_sketch3d, record_entity_baseline, right_click_viewport, tap_key_checked,
     verify_frame,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::SKETCH3_D_ENTITY_ARC;
@@ -179,8 +180,8 @@ fn right_click_arc_body(world: &mut BddWorld) {
 
 #[then("the arc body appears in the hover color under the pointer")]
 #[then("the arc curve is highlighted green under the pointer")]
-fn arc_body_hovered_green(world: &mut BddWorld) {
-    verify_frame(world, "arc-body-hovered");
+fn arc_body_hovered_green(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 fn open_prepared_spatial_arc_fixture(world: &mut BddWorld, with_constrained_line: bool) {

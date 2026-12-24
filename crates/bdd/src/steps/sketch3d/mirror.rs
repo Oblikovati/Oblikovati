@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 3D Sketch -> Mirror (`features/sketch3d/mirror`) (#4303).
 
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, assert_accessible_contains, assert_widget_visible,
@@ -202,12 +203,8 @@ fn then_done_is_available(world: &mut BddWorld) {
 
 #[then("the selected line appears blue")]
 #[then("both line segments appear blue")]
-fn then_selected_lines_blue(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(
-        !sketch3d_entities(world, sid).is_empty(),
-        "expected selected line entities in active 3D sketch"
-    );
+fn then_selected_lines_blue(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("a pick cue identifies the selected curve")]
@@ -310,12 +307,8 @@ fn then_no_mirrored_copy_visible(world: &mut BddWorld) {
 #[then("the source line returns to its unselected purple appearance")]
 #[then("both line segments return to their unselected purple appearance")]
 #[then("both source curves return to their purple appearance")]
-fn then_lines_return_to_purple(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(
-        !sketch3d_entities(world, sid).is_empty(),
-        "expected source curves still present in active 3D sketch"
-    );
+fn then_lines_return_to_purple(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the adjacent context menu offers \"Repeat Mirror\"")]

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Gizmo, Locate, Orient, inline inputs, and context-menu steps for 3D Sketch -> 3D Transform (#4303).
 
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::{
         constraint_ops::{aim_and_click_3d_point, set_camera_view},
@@ -131,15 +132,15 @@ fn inline_input_displays_zero(world: &mut BddWorld) {
 
 #[then("the selected segment remains visibly selected")]
 #[then("the source segment remains visibly selected")]
+fn sketch_entities_remain_present(world: &mut BddWorld) {
+    expect::selected(world, 1);
+}
+
 #[then("the segment returns to its purple unselected appearance")]
 #[then("the sketch geometry remains unchanged")]
 #[then("both segments remain unchanged")]
-fn sketch_entities_remain_present(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(
-        !sketch3d_entities(world, sid).is_empty(),
-        "expected sketch entities present in active 3D sketch"
-    );
+fn sketch_entities_remain_present_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("inline coordinate inputs appear for the X and Y axes")]

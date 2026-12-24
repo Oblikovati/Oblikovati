@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Placement, dynamic coordinates, Center Point toggle, undo/redo, and snap steps for `sketch3d/point` (#4303).
 
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
         add_line_mm, add_point_mm, assert_a11y_absent, assert_a11y_contains, assert_widget_absent,
@@ -28,8 +29,8 @@ fn then_point_placement_becomes_active(world: &mut BddWorld) {
 
 #[then("an XYZ triad is visible in the viewport")]
 #[then("the Point placement triad appears")]
-fn then_xyz_triad_is_visible(world: &mut BddWorld) {
-    verify_frame(world, "point-xyz-triad");
+fn then_xyz_triad_is_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user clicks a location in the viewport")]
@@ -210,14 +211,14 @@ fn when_click_center_point_control(world: &mut BddWorld) {
 }
 
 #[then("the Center Point control appears highlighted")]
-fn then_center_point_control_highlighted(world: &mut BddWorld) {
-    verify_frame(world, "center-point-highlighted");
+fn then_center_point_control_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the Center Point control appears highlighted");
 }
 
 #[then("the highlighted appearance clears")]
 #[then("the Center Point control returns to its neutral state")]
-fn then_center_point_control_neutral(world: &mut BddWorld) {
-    verify_frame(world, "center-point-neutral");
+fn then_center_point_control_neutral(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("a small square sketch point marker remains at the location")]
