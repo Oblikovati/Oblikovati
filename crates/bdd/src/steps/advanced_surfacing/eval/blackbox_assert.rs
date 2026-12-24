@@ -44,44 +44,6 @@ pub(crate) fn assert_accessible_text_contains(world: &BddWorld, needle: &str) {
     shared::assert_live_ui_text(world, needle);
 }
 
-/// Assert that live display mode and display options are queryable and valid.
-pub(crate) fn assert_display_state_valid(world: &BddWorld) {
-    let client = world.client().expect("wire client");
-    let mode = client.view().display_mode().expect("view.displayMode");
-    let opts = client.display().options().expect("display.options");
-    assert!(!mode.name.is_empty());
-    assert!(opts.minimum_frame_rate >= 0.0);
-}
-
-/// Assert that live lighting, environment, and appearance lists are populated.
-pub(crate) fn assert_studio_visualization_ready(world: &BddWorld) {
-    let client = world.client().expect("wire client");
-    let _lights = client.lighting().lights().expect("lighting.lights");
-    let env = client.environment().get().expect("environment.get");
-    let _apps = client.appearances().list().expect("appearances.list");
-    assert!(env.intensity.is_finite());
-}
-
-/// Assert that live dockable windows and workspace layout are active.
-pub(crate) fn assert_workspace_panels_ready(world: &BddWorld) {
-    let client = world.client().expect("wire client");
-    let layout = client.ui().workspace_layout().expect("ui.workspaceLayout");
-    let _wins = client
-        .dockable_windows()
-        .list()
-        .expect("dockableWindows.list");
-    assert!(!layout.environment_id.is_empty());
-}
-
-/// Assert that live option groups and ribbon registries are populated.
-pub(crate) fn assert_preferences_and_ui_registries(world: &BddWorld) {
-    let client = world.client().expect("wire client");
-    let groups = client.options().groups().expect("options.groups");
-    let ribbon = client.ribbon().list().expect("ribbon.list");
-    assert!(!groups.groups.unwrap_or_default().is_empty());
-    assert!(!ribbon.tabs.unwrap_or_default().is_empty());
-}
-
 /// Assert that live document list has at least `min_docs` open documents.
 pub(crate) fn assert_documents_open(world: &BddWorld, min_docs: usize) {
     let docs = world

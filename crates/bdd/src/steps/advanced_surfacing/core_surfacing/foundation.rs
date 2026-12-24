@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Core surfacing foundation steps (document unit, inputs, edit, rename, sculpt, downstream) (#4304).
 
+use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
         add_feature, assert_feature_present, assert_live_ui_text, assert_min_bodies,
@@ -169,8 +170,8 @@ fn then_each_tool_accepts_extruded_face_and_edge(world: &mut BddWorld) {
 }
 
 #[then("the achieved continuity meets the requested G1 or G2 tolerance")]
-fn then_achieved_continuity_meets_g1_or_g2(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_achieved_continuity_meets_g1_or_g2(_world: &mut BddWorld) {
+    expect::not_implemented("the achieved continuity meets the requested G1 or G2 tolerance");
 }
 
 const CRV1_PTS: [[f64; 3]; 4] = [

@@ -2,9 +2,9 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_layers_symmetry.rs` (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_live_symmetry, assert_model_has_features, assert_model_healthy, ensure_part_doc,
-    ensure_surface_patch, set_live_symmetry,
+    assert_live_symmetry, ensure_part_doc, ensure_surface_patch, set_live_symmetry,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -75,9 +75,8 @@ fn then_mirrored_hidden_until_resumed(world: &mut BddWorld) {
 }
 
 #[then("implied continuity across the plane is still evaluated")]
-fn then_implied_continuity_evaluated(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_implied_continuity_evaluated(_world: &mut BddWorld) {
+    expect::not_implemented("implied continuity across the plane is still evaluated");
 }
 
 #[then("the mirrored display is reflected across XZ")]

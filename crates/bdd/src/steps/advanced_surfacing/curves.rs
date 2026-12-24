@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Advanced Surfacing curve, CV edit/sculpt, fillet/blend, and symmetry steps (#4304).
 
+use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
-        add_feature, assert_feature_present, assert_live_ui_text, assert_min_bodies,
-        assert_min_features, create_cv_curve, create_nurbs_primitive, ensure_part_doc, exec_cmd,
-        submit_line, submit_line_raw,
+        add_feature, assert_feature_present, assert_live_ui_text, assert_min_features,
+        create_cv_curve, create_nurbs_primitive, ensure_part_doc, exec_cmd, submit_line,
+        submit_line_raw,
     },
     world::BddWorld,
 };
@@ -148,8 +149,8 @@ fn when_move_row_along_normal_2mm(world: &mut BddWorld) {
 #[then("it moves 3 mm along its normal")]
 #[then("the mirrored CV on the other side moves by the mirrored 5 mm")]
 #[then("it moves only within the plane")]
-fn then_cv_move_applied(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_cv_move_applied(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I move 5 along N in Parallel mode")]
@@ -237,8 +238,8 @@ fn when_place_blend_points_on_a_and_b(world: &mut BddWorld) {
 #[then("each attachment can be set to G2 Curvature continuity")]
 #[then("the blend curve updates and keeps G1 continuity with A")]
 #[then("that point has G1 continuity")]
-fn then_blend_curve_attached_both_ends(world: &mut BddWorld) {
-    assert_min_features(world, 1);
+fn then_blend_curve_attached_both_ends(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("a blend curve attached to curve A at G1")]
