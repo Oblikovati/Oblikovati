@@ -38,6 +38,7 @@ impl NavigationBar {
         Self::dockable_window(ui, ROTATE_TITLE, &mut open).build(|| {
             let increment = self.increment.get_or_insert(DEFAULT_INCREMENT);
             ui.input_float("Increment", increment).build();
+            ui.tell_field("Increment", &increment.to_string());
             let radians = f64::from(*increment).to_radians();
             for (index, (label, [yaw, pitch, roll])) in ROTATE_BUTTONS.into_iter().enumerate() {
                 if index % 2 == 1 {

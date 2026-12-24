@@ -92,21 +92,26 @@ fn describe(
                 .ok_or_else(|| format!("scenario path {path:?}: expected UTF-8 components"))
         })
         .collect::<BuildResult<_>>()?;
-    if components.len() != 4
-        || components[0] != "features"
-        || path.extension().and_then(|extension| extension.to_str()) != Some("feature")
-    {
-        return Err(format!(
-            "scenario path {relative:?}: expected features/<area>/<feature>/<name>.feature"
-        ));
-    }
+    let (area, feature) = area_and_feature(&components).ok_or_else(|| {
+        format!("scenario path {relative:?}: expected features/<area>/[<feature>/]<name>.feature")
+    })?;
     let bytes = source.read(path)?;
     Ok(ScenarioFeatureSource {
         path: components.join("/"),
-        area: components[1].into(),
-        feature: components[2].into(),
+        area: area.into(),
+        feature: feature.into(),
         sha256: format!("{:x}", Sha256::digest(bytes)),
     })
+}
+/// A file directly in an area, such as `advanced-surfacing/integration.feature`, uses the functions
+/// of many features; its name is its feature.
+fn area_and_feature<'a>(components: &[&'a str]) -> Option<(&'a str, &'a str)> {
+    let name = components.last()?.strip_suffix(".feature")?;
+    match components {
+        ["features", area, _] => Some((area, name)),
+        ["features", area, feature, _] => Some((area, feature)),
+        _ => None,
+    }
 }
 #[cfg(test)]
 #[path = "inventory_tests.rs"]

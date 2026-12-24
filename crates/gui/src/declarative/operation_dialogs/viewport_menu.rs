@@ -221,7 +221,7 @@ fn draw_sector(
         None => crate::widget_abi::button(ui, &row.label, size),
     };
     if !shows_text && ui.is_item_hovered() {
-        ui.tooltip_text(&row.label);
+        ui.tip_text(&row.label);
     }
     if pressed {
         actions.push(row.action.clone());

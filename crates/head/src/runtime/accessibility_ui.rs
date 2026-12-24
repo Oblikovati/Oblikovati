@@ -23,6 +23,9 @@ impl UiNodeCollector {
     }
 
     pub(crate) fn push(&mut self, name: &str, role: Role, bounds: [f64; 4]) {
+        if bounds[2] <= bounds[0] || bounds[3] <= bounds[1] {
+            return;
+        }
         self.push_node(UiAccessibleNode {
             name: name.to_owned(),
             role,
@@ -37,9 +40,6 @@ impl UiNodeCollector {
         let bounds = node.bounds;
         node.name = node.name.trim().to_owned();
         if node.name.is_empty() || self.nodes.len() >= MAX_UI_ACCESSIBLE_NODES {
-            return;
-        }
-        if bounds[2] <= bounds[0] || bounds[3] <= bounds[1] {
             return;
         }
         if self

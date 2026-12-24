@@ -106,7 +106,7 @@ impl PreciseInputUi {
             let submitted = self.value_fields(ui);
             actions.extend(self.enter_button(ui, submitted));
             ui.same_line();
-            close = ui.button("Close");
+            close = ui.push_button("Close");
         });
         if !open || close {
             self.dock.set_open(false);
@@ -129,7 +129,7 @@ impl PreciseInputUi {
         let [first, second] = &self.values;
         let text = self.mode.point_text([first, second]);
         let disabled = ui.begin_disabled(text.is_none());
-        let clicked = ui.button("Enter Point");
+        let clicked = ui.push_button("Enter Point");
         drop(disabled);
         text.filter(|_| clicked || submitted)
             .map(GuiShellAction::EnterPrecisePoint)

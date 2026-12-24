@@ -24,31 +24,8 @@ pub enum BddArea {
     AdvancedSurfacing,
 }
 
-/// One pinned `MCAD-Scenarios` `(feature_rel_path, scenario_name)` ported to pure black-box steps.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PortedScenario {
-    pub feature_rel: &'static str,
-    pub scenario_name: &'static str,
-}
-
-const PORTED_ADVANCED_SURFACING: &[PortedScenario] = &[
-    PortedScenario {
-        feature_rel: "subdiv-primitives/subdiv-primitives.feature",
-        scenario_name: "subdiv-primitives-01 Subdiv Primitives primary behavior",
-    },
-    PortedScenario {
-        feature_rel: "surface-from-subdiv/surface-from-subdiv.feature",
-        scenario_name: "surface-from-subdiv-01 Convert to NURBS primary behavior",
-    },
-    PortedScenario {
-        feature_rel: "freeform-curve-blend/freeform-curve-blend.feature",
-        scenario_name: "freeform-curve-blend-01 Freeform Curve Blend primary behavior",
-    },
-];
-
 impl BddArea {
-    /// All seven first-class BDD areas — zero areas skipped, including `solid-model` and
-    /// `advanced-surfacing`.
+    /// All seven BDD areas. Each area runs all its pinned scenarios (#4405).
     pub const ALL: [Self; 7] = [
         Self::Application,
         Self::Sketch,
@@ -100,44 +77,6 @@ impl BddArea {
             Self::Drawing => "drawing",
             Self::Sketch3d => "sketch3d",
             Self::AdvancedSurfacing => "advanced-surfacing",
-        }
-    }
-
-    /// Return `true` when this area executes all pinned `.feature` scenarios without a subset gate.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_bdd::BddArea;
-    /// assert!(BddArea::Sketch3d.runs_full_area());
-    /// ```
-    pub const fn runs_full_area(self) -> bool {
-        matches!(
-            self,
-            Self::Application
-                | Self::Drawing
-                | Self::Assembly
-                | Self::Sketch
-                | Self::Sketch3d
-                | Self::SolidModel
-        )
-    }
-
-    /// Pinned `MCAD-Scenarios` scenarios currently ported to strict black-box `crates/bdd` (#4298).
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_bdd::BddArea;
-    /// assert!(BddArea::Application.ported_scenarios().is_empty());
-    /// ```
-    pub const fn ported_scenarios(self) -> &'static [PortedScenario] {
-        match self {
-            Self::Application
-            | Self::Sketch
-            | Self::SolidModel
-            | Self::Assembly
-            | Self::Drawing
-            | Self::Sketch3d => &[],
-            Self::AdvancedSurfacing => PORTED_ADVANCED_SURFACING,
         }
     }
 }

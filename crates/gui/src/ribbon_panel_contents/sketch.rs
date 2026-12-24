@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sketch ribbon commands keep their existing tools across appearance layouts.
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 
 use crate::GuiSketchConstraint::{
     Coincident, Collinear, Concentric, Equal, Fix, Horizontal, Parallel, Perpendicular, Smooth,
@@ -43,7 +44,7 @@ pub(super) fn sketch_constraint_controls(
             actions,
         );
         if choice == Smooth && ui.is_item_hovered() {
-            ui.tooltip_text(SMOOTH_TOOLTIP);
+            ui.tip_text(SMOOTH_TOOLTIP);
         }
     }
     icons.cursor(ui, origin, [116., 0.]);
@@ -75,7 +76,7 @@ pub(super) fn sketch_constraint_controls(
         )
     });
     if ui.is_item_hovered() {
-        ui.tooltip_text("Show Constraints (F8)\nToggle visibility of sketch relation glyphs.");
+        ui.tip_text("Show Constraints (F8)\nToggle visibility of sketch relation glyphs.");
     }
 }
 pub(super) fn sketch_create_controls(
@@ -151,7 +152,7 @@ pub(super) fn sketch_create_controls(
         actions,
     );
     if ui.is_item_hovered() {
-        ui.tooltip_text("Create a regular polygon (3 to 120 sides).");
+        ui.tip_text("Create a regular polygon (3 to 120 sides).");
     }
     icons.cursor(ui, origin, [472., 44.]);
     crate::sketch_flyouts::sketch_tool_flyout_button(

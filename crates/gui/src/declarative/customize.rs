@@ -98,7 +98,7 @@ impl DeclarativeCustomize {
             .build();
         crate::accessibility::record_input(ui, "Filter Commands", &self.filter, true);
         if let Some(err) = &self.rebind_error {
-            ui.text_colored([0.95, 0.36, 0.36, 1.0], err);
+            ui.colored_text([0.95, 0.36, 0.36, 1.0], err);
         }
         ui.separator();
         for (idx, row) in self.rows(router, qat).iter().enumerate() {
@@ -128,11 +128,11 @@ impl DeclarativeCustomize {
         crate::accessibility::record_input(ui, &caption, draft, true);
         let next_raw = draft.clone();
         ui.same_line();
-        if entered || ui.small_button(format!("Bind##bind-{idx}")) {
+        if entered || ui.small_push_button(format!("Bind##bind-{idx}")) {
             let _ = self.submit_rebind(&row.operation_id, &next_raw, events);
         }
         ui.same_line();
-        if ui.small_button(format!("Clear##clr-{idx}")) {
+        if ui.small_push_button(format!("Clear##clr-{idx}")) {
             self.chord_drafts
                 .insert(row.operation_id.clone(), String::new());
             let _ = self.submit_rebind(&row.operation_id, "", events);
@@ -153,7 +153,7 @@ fn draw_qat_pin_button(
     } else {
         format!("Pin QAT##pin-{idx}")
     };
-    if !ui.small_button(&label) {
+    if !ui.small_push_button(&label) {
         return;
     }
     let event = if row.pinned_to_qat {

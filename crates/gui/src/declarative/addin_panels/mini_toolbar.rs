@@ -2,6 +2,7 @@
 //! The small toolbars of the add-ins over the 3D view (#4423).
 
 use super::{pen::PanelPen, text_drafts::TextDrafts, windows::draw_answer};
+use crate::accessible_controls::AccessibleControls;
 use crate::{DeclarativeGuiEvent, GuiAccessibleRole as Role};
 use imgui::{Condition, Ui, WindowFlags};
 use oblikovati_api::{
@@ -67,7 +68,7 @@ fn draw_control(pen: &mut PanelPen, spec: &MiniToolbarSpec, control: &MiniToolba
         _ => field(pen, control),
     };
     if !control.tooltip.is_empty() && pen.ui.is_item_hovered() {
-        pen.ui.tooltip_text(&control.tooltip);
+        pen.ui.tip_text(&control.tooltip);
     }
     if let Some(value) = changed {
         pen.send(AddInPanelEvent::MiniToolbarChanged {
@@ -83,7 +84,7 @@ fn button(pen: &PanelPen, control: &MiniToolbarControlSpec) -> Option<String> {
         true => &control.id,
         false => &control.label,
     };
-    let clicked = pen.ui.button(format!("{name}##button"));
+    let clicked = pen.ui.push_button(format!("{name}##button"));
     crate::accessibility::record_button(pen.ui, name, true);
     clicked.then(String::new)
 }

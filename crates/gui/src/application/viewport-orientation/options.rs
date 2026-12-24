@@ -335,7 +335,7 @@ impl OrientationOptions {
     }
     fn opacity_list(&mut self, ui: &Ui) {
         let shown = format!("{}%", self.editing.inactive_opacity);
-        let Some(_list) = ui.begin_combo(OPACITY, shown) else {
+        let Some(_list) = ui.drop_list(OPACITY, shown).open() else {
             return;
         };
         for percent in OPACITY_STEPS {
@@ -362,6 +362,7 @@ impl OrientationOptions {
         let _off = ui.begin_disabled(!self.editing.compass);
         ui.input_float(NORTH_ANGLE, &mut self.editing.north_angle)
             .build();
+        ui.tell_field(NORTH_ANGLE, &self.editing.north_angle.to_string());
     }
 }
 fn choice_list<T: Copy + PartialEq>(
@@ -371,7 +372,7 @@ fn choice_list<T: Copy + PartialEq>(
     name: fn(T) -> &'static str,
     chosen: &mut T,
 ) {
-    let Some(_list) = ui.begin_combo(label, name(*chosen)) else {
+    let Some(_list) = ui.drop_list(label, name(*chosen)).open() else {
         return;
     };
     for item in all {

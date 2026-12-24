@@ -68,7 +68,7 @@ impl ComponentRows<'_> {
         self.edit_row(row, actions);
         let owned = row.path.len() == 1;
         if !owned {
-            self.ui.text_disabled("Open its own assembly to change it");
+            self.ui.muted_text("Open its own assembly to change it");
         }
         for (label, checked, choice) in switches(row) {
             let enabled = owned && !self.state.transaction_open;

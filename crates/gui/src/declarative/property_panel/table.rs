@@ -2,7 +2,7 @@
 //! The button and the table of a property panel (#4424).
 
 use super::PropertyPanelEvent;
-use crate::{GuiAccessibleRole as Role, accessible_controls::AccessibleControls as _};
+use crate::accessible_controls::AccessibleControls as _;
 use imgui::{TableFlags, Ui};
 use oblikovati_command_core::{PanelControlSpec, PanelValue};
 
@@ -18,9 +18,7 @@ pub(super) fn draw_button_or_table(
     match control {
         PanelControlSpec::Button { id, label, enabled } => {
             let _disabled = ui.begin_disabled(!*enabled);
-            let clicked = ui.button(format!("{label}##btn-{id}"));
-            crate::accessibility::record_last_item(ui, Role::Button, label, *enabled);
-            if clicked {
+            if ui.push_button(format!("{label}##btn-{id}")) {
                 events.push(changed(id, PanelValue::Toggle(true)));
             }
         }
@@ -91,7 +89,7 @@ fn draw_cell(
     match cell {
         PanelControlSpec::TextInput { id, value, .. } => {
             let edited = ui.input_text(format!("##{id}"), value).build();
-            crate::accessibility::record_last_value(ui, Role::TextInput, title, value, true);
+            ui.tell_field(title, value);
             if edited {
                 events.push(changed(id, PanelValue::Text(value.clone())));
             }
@@ -116,23 +114,15 @@ fn draw_choice_cell(
     options: &[String],
     selected: &str,
 ) -> Option<String> {
-    let list = ui.begin_combo(format!("##{id}"), selected);
-    if list.is_none() {
-        crate::accessibility::record_last_value(ui, Role::ListItem, title, selected, true);
-    }
-    let _list = list?;
-    draw_options(ui, options).filter(|option| option != selected)
-}
-
-/// The rows of an open list. Assistive technology reads each row, thus it can also select it.
-pub(super) fn draw_options(ui: &Ui, options: &[String]) -> Option<String> {
+    let list = ui.drop_list(format!("##{id}"), selected).name(title);
+    let _list = list.open()?;
     let mut chosen = None;
     for option in options {
         if crate::accessibility::menu_item_enabled(ui, option, true) {
             chosen = Some(option.clone());
         }
     }
-    chosen
+    chosen.filter(|option| option != selected)
 }
 
 fn draw_row_menu(

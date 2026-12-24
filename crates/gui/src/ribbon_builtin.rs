@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Built-in commands use one action in both ribbon locations.
 use super::{RibbonPanel, RibbonPanelOwners};
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 #[path = "ribbon_plane_group.rs"]
@@ -118,7 +119,7 @@ fn unavailable_copy(ui: &Ui, icons: &crate::icons::GuiRibbonIcons) {
     );
     drop(disabled);
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text("This command is not available in this build.");
+        ui.tip_text("This command is not available in this build.");
     }
 }
 #[cfg(test)]

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared construction for ordinary, dockable, and tabbed ImGui windows.
-use imgui::{Ui, Window as ImGuiWindow, WindowFlags};
+use imgui::{Condition, Ui, Window as ImGuiWindow, WindowFlags};
 
 /// A standard non-dockable application window.
 /// Example: `Self::window(ui, "Preferences", &mut open).build(|| {})`.
@@ -37,18 +37,71 @@ pub(crate) trait Window {
 
 impl<T> Window for T {}
 
+/// A window that tells its title to screen readers as a dialog when it draws its content.
+/// Example: `Self::dockable_window(ui, "Tool", &mut open).focused(true).build(|| {})`.
+pub(crate) struct ToolWindow<'ui, 'open> {
+    ui: &'ui Ui,
+    title: String,
+    window: ImGuiWindow<'ui, 'open, String>,
+}
+
+impl<'ui, 'open> ToolWindow<'ui, 'open>
+where
+    'ui: 'open,
+{
+    fn new(ui: &'ui Ui, title: &str, open: &'open mut bool) -> Self {
+        let label = title.to_owned();
+        Self {
+            ui,
+            title: title.to_owned(),
+            window: ui.window(label).opened(open).collapsible(false),
+        }
+    }
+
+    fn with(
+        self,
+        change: impl FnOnce(ImGuiWindow<'ui, 'open, String>) -> ImGuiWindow<'ui, 'open, String>,
+    ) -> Self {
+        Self {
+            window: change(self.window),
+            ..self
+        }
+    }
+
+    pub(crate) fn size(self, size: [f32; 2], condition: Condition) -> Self {
+        self.with(|window| window.size(size, condition))
+    }
+
+    pub(crate) fn focused(self, focused: bool) -> Self {
+        self.with(|window| window.focused(focused))
+    }
+
+    /// Clip the content to the window; it has no scroll bar and does not follow the wheel.
+    pub(crate) fn without_scroll(self) -> Self {
+        self.with(|window| window.scroll_bar(false).scrollable(false))
+    }
+
+    pub(crate) fn build<R>(self, contents: impl FnOnce() -> R) -> Option<R> {
+        let Self { ui, title, window } = self;
+        window.build(|| {
+            crate::accessibility::record_dialog(ui, &title);
+            contents()
+        })
+    }
+}
+
 /// A standard application window that can be docked and has a title-bar close control.
 /// Example: `Self::dockable_window(ui, "Tool", &mut open).build(|| {})`.
 pub(crate) trait DockableWindow: Window {
-    fn dockable_window<'ui, 'open, Label: AsRef<str>>(
+    fn dockable_window<'ui, 'open>(
         ui: &'ui Ui,
-        title: Label,
+        title: impl AsRef<str>,
         open: &'open mut bool,
-    ) -> ImGuiWindow<'ui, 'open, Label>
+    ) -> ToolWindow<'ui, 'open>
     where
         'ui: 'open,
     {
-        ui.window(title).opened(open).collapsible(false)
+        ToolWindow::new(ui, title.as_ref(), open)
     }
 
     /// Compatibility helper retained while callers migrate to the base `Window` API.
@@ -77,7 +130,8 @@ pub(crate) trait TabbedDockableWindow: DockableWindow {
         'ui: 'open,
     {
         crate::widget_abi::ensure_tabbed_window(ui, title.as_ref(), group);
-        Self::dockable_window(ui, title, open)
+        // A tab of the browser area is always there, thus it is not a dialog.
+        ui.window(title).opened(open).collapsible(false)
     }
 }
 

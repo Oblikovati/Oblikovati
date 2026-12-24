@@ -181,6 +181,7 @@ pub(super) fn collapsed_button(
             show_caption: true,
         },
     );
+    crate::accessibility::record_button(ui, &panel_name(panel), true);
     draw_disclosure(ui, &caption, stacked);
     clicked
 }

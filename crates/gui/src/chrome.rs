@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::accessible_controls::AccessibleControls;
 use crate::application::ribbon_display::{RibbonDisplay, RibbonPlacement, TemporaryPanel};
 use crate::ribbon::{DocumentRibbon, RibbonFrame};
 use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction};
@@ -480,7 +481,7 @@ pub(crate) fn command_control(
     if ui.is_item_hovered()
         && let Some(next) = action.next_label(state)
     {
-        ui.tooltip_text(format!("{label} {next}"));
+        ui.tip_text(format!("{label} {next}"));
     }
     if clicked && action.dispatchable(state) {
         actions.push(action);

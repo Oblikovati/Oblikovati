@@ -92,11 +92,6 @@ impl DeclarativeSoftwareUpdate {
         let mut open = true;
         crate::widget_abi::window_size(ui, [440., 320.], Condition::FirstUseEver);
         Self::dockable_window(ui, DECLARATIVE_SOFTWARE_UPDATE_TITLE, &mut open).build(|| {
-            crate::accessibility::record_current_window(
-                ui,
-                crate::GuiAccessibleRole::Dialog,
-                "Software Update",
-            );
             draw_header(ui, &self.snapshot);
             draw_availability(ui, &self.snapshot);
             draw_actions(ui, &self.snapshot, events);
@@ -145,7 +140,7 @@ fn draw_download_progress(ui: &Ui, raw: f32) {
 
 fn draw_actions(ui: &Ui, snap: &SoftwareUpdateSnapshot, events: &mut Vec<DeclarativeGuiEvent>) {
     ui.separator();
-    if ui.button("Check for Updates") {
+    if ui.push_button("Check for Updates") {
         events.push(DeclarativeGuiEvent::CheckForUpdates);
     }
     if snap.package_manager_command.is_some() {
@@ -165,7 +160,7 @@ fn draw_package_manager_button(
         return;
     }
     ui.same_line();
-    if ui.button("Upgrade via System Package Manager") {
+    if ui.push_button("Upgrade via System Package Manager") {
         events.push(DeclarativeGuiEvent::UpgradeViaPackageManager);
     }
 }
@@ -179,7 +174,7 @@ fn draw_download_button(
         return;
     }
     ui.same_line();
-    if ui.button("Download Update") {
+    if ui.push_button("Download Update") {
         events.push(DeclarativeGuiEvent::DownloadUpdate);
     }
 }
@@ -200,7 +195,7 @@ fn draw_apply_button(
     } else {
         "Restart to Upgrade"
     };
-    if ui.button(label) {
+    if ui.push_button(label) {
         events.push(DeclarativeGuiEvent::ApplyUpdateAndRestart);
     }
 }

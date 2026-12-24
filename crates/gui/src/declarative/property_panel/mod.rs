@@ -421,11 +421,6 @@ impl GenericPropertyPanel {
         let sel = &mut self.active_selector;
         let preview = &mut self.preview;
         Self::dockable_window(ui, &title, &mut open).build(|| {
-            crate::accessibility::record_current_window(
-                ui,
-                crate::GuiAccessibleRole::Dialog,
-                &spec.title,
-            );
             if let Some(shown) = preview {
                 controls::draw_preview_switch(ui, shown);
             }

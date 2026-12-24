@@ -47,7 +47,7 @@ fn arrangement_rows(ui: &Ui) {
     for label in ["Arrange", "Horizontal Tile", "Vertical Tile", "Restore All"] {
         ui.menu_row_config(label).enabled(false).build();
         if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-            ui.tooltip_text("This command is not available in this build.");
+            ui.tip_text("This command is not available in this build.");
         }
     }
 }
@@ -158,10 +158,9 @@ impl WindowSwitcher {
         if std::mem::take(&mut self.opening) {
             ui.open_popup(SELECT_WINDOW);
         }
-        let Some(_dialog) = ui.begin_modal_popup(SELECT_WINDOW) else {
+        let Some(_dialog) = ui.modal_dialog(SELECT_WINDOW) else {
             return;
         };
-        crate::accessibility::record_dialog(ui, SELECT_WINDOW);
         self.document_list(ui, state);
         if crate::widget_abi::button(ui, "OK", [80., 0.]) {
             actions.extend(self.selected.map(activate));

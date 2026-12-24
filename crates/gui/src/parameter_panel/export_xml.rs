@@ -29,13 +29,14 @@ impl ParameterExportXml {
         if std::mem::take(&mut self.open_requested) {
             ui.open_popup(EXPORT_TITLE);
         }
-        let Some(_popup) = ui.begin_modal_popup(EXPORT_TITLE) else {
+        let Some(_popup) = ui.modal_dialog(EXPORT_TITLE) else {
             return;
         };
         ui.plain_text("File name:");
         ui.set_next_item_width(280.);
         ui.input_text("##export-xml-file", &mut self.filename)
             .build();
+        ui.tell_field("File name", &self.filename);
         let mode_label = if self.key_only {
             "Key Parameters Only"
         } else {
@@ -68,7 +69,7 @@ impl ParameterExportXml {
         if std::mem::take(&mut self.options_requested) {
             ui.open_popup(OPTIONS_TITLE);
         }
-        let Some(_popup) = ui.begin_modal_popup(OPTIONS_TITLE) else {
+        let Some(_popup) = ui.modal_dialog(OPTIONS_TITLE) else {
             return;
         };
         ui.plain_text("Parameters to export:");

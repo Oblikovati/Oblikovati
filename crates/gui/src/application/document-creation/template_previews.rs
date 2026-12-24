@@ -96,7 +96,7 @@ pub(super) fn show(ui: &Ui, template: &TemplateChoice, accepted: &mut bool) {
     draw_thumbnail(ui, sheet, "Assembly Layout", true);
     drop(disabled);
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text(NO_LAYOUT);
+        ui.tip_text(NO_LAYOUT);
     }
 }
 

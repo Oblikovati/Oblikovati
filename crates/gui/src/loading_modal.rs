@@ -51,7 +51,7 @@ pub(crate) fn draw(ui: &imgui::Ui, request: &GuiFrameRequest) {
         .build(|| {
             ui.plain_text(&title);
             ui.spacing();
-            ui.text_disabled("Reading the file...");
+            ui.muted_text("Reading the file...");
         });
 }
 

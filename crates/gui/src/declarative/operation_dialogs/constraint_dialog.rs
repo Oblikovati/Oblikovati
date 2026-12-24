@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Modal feedback for sketch constraint creation, and the mark at the cursor.
-use super::frequency_label;
 use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction, GuiSketchConstraint};
 use imgui::Ui;
@@ -116,7 +115,7 @@ pub(crate) fn draw_dialog(
             ui.spacing();
             for frequency in PromptFrequency::ALL {
                 let selected = *staged_frequency == frequency;
-                if ui.radio_row(frequency_label(frequency), selected) {
+                if ui.radio_row(frequency.label(), selected) {
                     *staged_frequency = frequency;
                 }
             }

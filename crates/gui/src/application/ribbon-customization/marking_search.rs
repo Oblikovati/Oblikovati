@@ -16,8 +16,9 @@ pub(super) fn editor(
     ui.input_text("##marking-search", query)
         .hint("Type keyword")
         .build();
+    ui.tell_field("Search command", query);
     ui.same_line();
-    if ui.small_button("Clear##marking-search-clear") {
+    if ui.small_push_button("Clear##marking-search-clear") {
         query.clear();
     }
     ui.plain_text("All Commands");
@@ -28,7 +29,7 @@ pub(super) fn editor(
         .build(|| {
             let mut results = matching(commands, query).peekable();
             if results.peek().is_none() {
-                ui.text_disabled("No matching commands");
+                ui.muted_text("No matching commands");
             }
             for (id, name) in results {
                 popup_open |= command_row(ui, menu, id, name);
