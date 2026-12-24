@@ -2,6 +2,7 @@
 //! What OK does in the panel of a drawing command (#4399).
 
 mod dimension;
+mod notes;
 mod sheet;
 #[cfg(test)]
 mod sheet_tests;
@@ -18,6 +19,7 @@ mod views;
 mod views_tests;
 
 pub(super) use dimension::dimension_tool;
+pub(super) use notes::{note_tool, turn_note};
 pub(super) use sheet::{CORNERS, format_tool, sheet_tool};
 pub(super) use table::HEADINGS;
 pub(super) use table_edit::table_tool;
@@ -25,10 +27,7 @@ pub(super) use view_values::view_tool;
 
 use super::wire::{dispatch_wire, encode_json, wire_err};
 use crate::model::DrawingDocument;
-use oblikovati_api::wire::{
-    AddCenterlinesArgs, AddDrawingNoteArgs, METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES,
-    METHOD_DRAWING_ANNOTATIONS_ADD_NOTE,
-};
+use oblikovati_api::wire::{AddCenterlinesArgs, METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES};
 use oblikovati_command_core::{
     InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
 };
@@ -164,8 +163,8 @@ pub(super) fn commit_panel(
     match tool.command_id() {
         "Drawing.AddSheet" => sheet::commit(doc, &input, tool.launch_mode()),
         "Drawing.CreateSheetFormat" => sheet::commit_format(doc, &input, tool.launch_mode()),
-        "Drawing.AddNote" => add_note(doc, &input, None),
-        "Drawing.LeaderText" => add_note(doc, &input, Some(input.point("arrow")?)),
+        "Drawing.AddNote" => notes::commit_note(doc, &input, tool.launch_mode()),
+        "Drawing.LeaderText" => notes::commit_leader(doc, &input, tool.launch_mode()),
         "Drawing.GeneralTable" => match tool.launch_mode() {
             ToolLaunchMode::Create => table::add_table(doc, &input, source),
             ToolLaunchMode::Edit { target_id } => table_edit::commit(doc, target_id, &input.picks),
@@ -218,26 +217,4 @@ fn set_standard(doc: &mut DrawingDocument, input: &PanelInput) -> Result<String,
     doc.set_drafting_standard(standard)
         .map_err(|cause| wire_err("standard", cause))?;
     Ok(format!("The drafting standard is {standard}"))
-}
-
-fn add_note(
-    doc: &mut DrawingDocument,
-    input: &PanelInput,
-    arrow: Option<[f64; 2]>,
-) -> Result<String, DomainError> {
-    let [xmm, ymm] = input.point("anchor")?;
-    // The API reads a leader at (0, 0) as no leader.
-    let [leader_xmm, leader_ymm] = arrow.unwrap_or_default();
-    let request = AddDrawingNoteArgs {
-        name: String::new(),
-        xmm,
-        ymm,
-        text: input.shown("text")?.to_owned(),
-        leader_xmm,
-        leader_ymm,
-    };
-    let request = encode_json(&request)?;
-    let method = METHOD_DRAWING_ANNOTATIONS_ADD_NOTE;
-    dispatch_wire(doc, None, &[], method, &request)?;
-    Ok("Added a note to the sheet".into())
 }

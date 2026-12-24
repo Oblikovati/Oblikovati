@@ -12,6 +12,7 @@ mod general_table;
 mod scene;
 #[cfg(test)]
 mod tests;
+mod text_notes;
 
 pub(super) use annotations::{draw_annotations, draw_parts_lists};
 pub(super) use callouts::draw_callouts;
@@ -63,8 +64,8 @@ pub(super) fn draw_view(
 }
 
 fn label_view(pen: &mut dyn SheetPen, view: &DrawingBaseViewDefinition, [low, _]: [[f64; 2]; 2]) {
-    let label = view.label();
-    if label.is_empty() {
+    let runs = view.styled_label();
+    if runs.is_empty() {
         return;
     }
     // A label that the user did not move keeps [0, 0] and goes below the view.
@@ -72,7 +73,7 @@ fn label_view(pen: &mut dyn SheetPen, view: &DrawingBaseViewDefinition, [low, _]
         [0.0, 0.0] => [view.center_x_mm, low[1] - LABEL_GAP_MM],
         moved => moved,
     };
-    pen.text(centred_text(SheetInk::Annotation, place, label));
+    text_notes::caption(pen, place, &runs);
 }
 
 fn draw_curves(pen: &mut dyn SheetPen, geometry: &ViewGeometry, seen: SheetInk) {
@@ -144,6 +145,10 @@ fn text_at(ink: SheetInk, position_mm: [f64; 2], text: impl Into<String>) -> She
         position_mm,
         height_mm: TEXT_HEIGHT_MM,
         centred: false,
+        shift: 0.0,
+        styles: Vec::new(),
+        clockwise_deg: 0.0,
+        item: String::new(),
     }
 }
 

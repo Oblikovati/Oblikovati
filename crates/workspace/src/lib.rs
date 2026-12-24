@@ -11,6 +11,7 @@ mod derived_tables;
 mod design_view_display;
 mod dispatch;
 mod drawing_sheet_scene;
+mod drawing_text_values;
 mod drawing_views;
 mod events;
 mod host;

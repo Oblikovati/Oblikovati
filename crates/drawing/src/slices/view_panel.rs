@@ -37,13 +37,15 @@ pub(super) fn adapt(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode) {
     let is_base = panel.command_id == "Drawing.BaseView";
     // Only a new base view selects a model, and only it makes more views at the same time.
     match (is_new, is_base) {
-        (true, true) => add_browse_button(panel),
+        // The user finds the file of the model in a dialog, or types its name in the field above.
+        (true, true) => add_button(panel, "model", ("browse", "Browse")),
         (true, false) => remove(panel, "model"),
         (false, _) => {
             remove(panel, "projected");
             panel.set_enabled("model", false);
         }
     }
+    add_button(panel, "label", ("edit_label", "Edit View Label"));
     for field in FIXED_FIELDS {
         panel.set_enabled(field, false);
     }
@@ -53,19 +55,19 @@ pub(super) fn adapt(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode) {
     }
 }
 
-/// The user finds the file of the model in a dialog, or types its name in the field above.
-fn add_browse_button(panel: &mut PropertyPanelSpec) {
+/// Put a button below a field.
+fn add_button(panel: &mut PropertyPanelSpec, field: &str, (id, label): (&str, &str)) {
     for section in &mut panel.sections {
-        let file = section.controls.iter().position(|it| it.id() == "model");
-        let Some(file) = file else {
+        let above = section.controls.iter().position(|it| it.id() == field);
+        let Some(above) = above else {
             continue;
         };
         let button = PanelControlSpec::Button {
-            id: "browse".into(),
-            label: "Browse".into(),
+            id: id.into(),
+            label: label.into(),
             enabled: true,
         };
-        section.controls.insert(file + 1, button);
+        section.controls.insert(above + 1, button);
     }
 }
 

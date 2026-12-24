@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The notes, the symbols, and the tables of a sheet.
 
-use super::{SheetPen, TEXT_HEIGHT_MM, centred_text, circle, general_table, lines, text_at};
+use super::{
+    SheetPen, TEXT_HEIGHT_MM, centred_text, circle, general_table, lines, text_at,
+    text_notes::{leader_text, text_note},
+};
 use crate::model::{
     DrawingAnnotationDefinition, DrawingCenterlines, DrawingDocument, DrawingMarkupAnnotation,
     DrawingMarkupKind, DrawingOrdinateDimension, DrawingOrdinateOrigin, DrawingSheetRecipe,
@@ -17,7 +20,7 @@ const MARK_MM: f64 = 2.0;
 /// The scallops of a revision cloud are much larger than this step.
 const CLOUD_STEP_MM: f64 = 0.1;
 /// The space between two lines of text, in text heights.
-const LINE_PITCH: f64 = 1.5;
+pub(super) const LINE_PITCH: f64 = 1.5;
 
 /// The corners of the curves of each view.
 pub(super) type ViewBounds = BTreeMap<String, [[f64; 2]; 2]>;
@@ -36,11 +39,8 @@ pub(in crate::slices) fn draw_annotations(
             A::Centerlines { view_name, .. } => centerlines(pen, views.get(view_name)),
             A::OrdinateDimension(ordinate) => ordinate_dimension(pen, doc, ordinate),
             A::OrdinateOrigin(origin) => ordinate_origin(pen, origin),
-            A::TextNote(note) => {
-                let text = note.resolved_text(doc, sheet);
-                paragraph(pen, note.position_mm, &text);
-            }
-            A::LeaderText(leader) => leader_text(pen, &leader.points_mm, &leader.text),
+            A::TextNote(note) => text_note(pen, (doc, sheet), note),
+            A::LeaderText(leader) => leader_text(pen, (doc, sheet), leader),
             A::Markup(markup) => draw_markup(pen, markup),
             A::GeneralTable(table) => general_table::draw(pen, table),
             other => draw_symbol(pen, doc, sheet, other),
@@ -148,13 +148,6 @@ fn ordinate_origin(pen: &mut dyn SheetPen, origin: &DrawingOrdinateOrigin) {
     if origin.indicator_visible {
         pen.arc(SheetInk::Dimension, circle(origin.origin_mm, MARK_MM));
         cross(pen, SheetInk::Dimension, origin.origin_mm);
-    }
-}
-
-fn leader_text(pen: &mut dyn SheetPen, points: &[[f64; 2]], text: &str) {
-    pen.polyline(INK, points);
-    if let Some(end) = points.last() {
-        paragraph(pen, *end, text);
     }
 }
 

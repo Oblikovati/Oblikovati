@@ -57,6 +57,36 @@ impl DrawingCommandSlice {
             .transpose()
     }
 
+    /// The panel of a note or of a leader text of the active sheet, with the values that it has now.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// assert!(DrawingCommandSlice::note_tool(&DrawingDocument::new(), "TEXT:1").is_err());
+    /// ```
+    pub fn note_tool(
+        doc: &DrawingDocument,
+        name: &str,
+    ) -> Result<Box<dyn InteractiveTool>, DomainError> {
+        panel_commit::note_tool(doc, name)
+    }
+
+    /// Turn a note of the active sheet a quarter of a turn around its position.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// let mut empty = DrawingDocument::new();
+    /// assert!(DrawingCommandSlice::turn_note(&mut empty, "TEXT:1", true).is_err());
+    /// ```
+    pub fn turn_note(
+        doc: &mut DrawingDocument,
+        name: &str,
+        clockwise: bool,
+    ) -> Result<(), DomainError> {
+        panel_commit::turn_note(doc, name, clockwise)
+    }
+
     /// The panel of a sheet, with the values that the sheet has now. `ordinal` is the one-based
     /// position of the sheet.
     ///

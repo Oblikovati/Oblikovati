@@ -82,7 +82,14 @@ fn drawing_document_codec_and_command_slices_roundtrip_wire_and_tools() {
         if *kind == DrawingCommandKind::CreateSheetFormat {
             let _ = tool.on_panel_edit("name", PanelValue::Text("Shop".into()));
         }
-        assert!(matches!(tool.on_enter(), ToolStepOutcome::Committed { .. }));
+        if [DrawingCommandKind::AddNote, DrawingCommandKind::LeaderText].contains(kind) {
+            let _ = tool.on_panel_edit("text", PanelValue::Text("Deburr".into()));
+        }
+        let ended = tool.on_enter();
+        assert!(
+            matches!(ended, ToolStepOutcome::Committed { .. }),
+            "{kind:?}: {ended:?}"
+        );
     }
 
     // Wire round-trip across views, sheets, styles, and annotations.

@@ -58,6 +58,8 @@ pub(crate) enum FieldLook {
     Radio,
     /// OK waits until the text is not empty.
     Required,
+    /// The panel does not show the field, because a different window changes its value.
+    Hidden,
 }
 
 impl FieldBlueprint {
@@ -260,6 +262,7 @@ fn build_section(sec: &SectionBlueprint, values: &BTreeMap<String, PanelValue>) 
         controls: sec
             .fields
             .iter()
+            .filter(|field| field.look != FieldLook::Hidden)
             .map(|f| build_control(*f, values))
             .collect(),
     }

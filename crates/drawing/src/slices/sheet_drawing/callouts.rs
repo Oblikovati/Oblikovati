@@ -2,15 +2,21 @@
 //! The marks on a parent view that tell where its sections and details come from: the cutting line
 //! with its arrows and letters (ISO 128-3), and the fence of a detail.
 
-use super::{SheetPen, centred_text, circle, dimension_graphics::closed_arrow, rectangle};
+use super::{
+    SheetPen, annotations::ViewBounds, centred_text, circle, dimension_graphics::closed_arrow,
+    rectangle,
+};
 use crate::model::{
     DetailFenceShape, DrawingBaseViewDefinition, DrawingDetailSpec, DrawingSectionSpec,
+    side_of_viewer,
 };
 use oblikovati_foundation::SheetInk;
 
 /// The length of the arrow line, and the distance from its end to the letter.
 const ARROW_MM: f64 = 10.0;
 const LETTER_GAP_MM: f64 = 4.0;
+/// The space between a view and the arrow that tells from where a free view looks at it.
+const VIEW_GAP_MM: f64 = 4.0;
 /// The part of the cutting line that stays when the line is not shown whole.
 const END_MM: f64 = 8.0;
 /// A chain line: a long dash, a space, a short dash, a space.
@@ -21,6 +27,7 @@ type Point = [f64; 2];
 pub(in crate::slices) fn draw_callouts(
     pen: &mut dyn SheetPen,
     views: &[DrawingBaseViewDefinition],
+    bounds: &ViewBounds,
 ) {
     for view in views {
         let parent = view.parent_view.as_deref();
@@ -35,7 +42,34 @@ pub(in crate::slices) fn draw_callouts(
         if let Some(detail) = &view.detail {
             draw_fence(pen, detail, center);
         }
+        if let Some(parent_box) = bounds.get(&parent.name) {
+            draw_view_arrow(pen, [parent, view], *parent_box);
+        }
     }
+}
+
+/// A projected view that left its line has an arrow and its letter beside the parent.
+fn draw_view_arrow(
+    pen: &mut dyn SheetPen,
+    [parent, view]: [&DrawingBaseViewDefinition; 2],
+    [min, max]: [Point; 2],
+) {
+    let letter = view.alignment_callout.as_deref();
+    let Some(letter) = letter.filter(|_| view.alignment_broken) else {
+        return;
+    };
+    let Ok(Some(side)) = side_of_viewer(parent, view) else {
+        return;
+    };
+    let middle = [0, 1].map(|k| 0.5 * (min[k] + max[k]));
+    let half = [0, 1].map(|k| 0.5 * (max[k] - min[k]));
+    let edge = side[0].abs() * half[0] + side[1].abs() * half[1];
+    let tip = moved(middle, side, edge + VIEW_GAP_MM);
+    let end = moved(tip, side, ARROW_MM);
+    pen.line(SheetInk::Annotation, end, tip);
+    closed_arrow(pen, SheetInk::Annotation, tip, end);
+    let place = moved(end, side, LETTER_GAP_MM);
+    pen.text(centred_text(SheetInk::Annotation, place, letter));
 }
 
 fn draw_cutting_line(pen: &mut dyn SheetPen, section: &DrawingSectionSpec, center: Point) {

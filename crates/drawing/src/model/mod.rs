@@ -57,7 +57,8 @@ pub use leader_text::{DrawingLeaderTextDefinition, DrawingLeaderUnitAttributes};
 pub use ordinate_dimension::{
     DrawingOrdinateAxis, DrawingOrdinateDimension, DrawingOrdinateOrigin,
 };
-pub use text_note::DrawingTextNoteDefinition;
+pub(crate) use text_note::sync_runs_with_text;
+pub use text_note::{DrawingTextNoteDefinition, DrawingTextStyleRun};
 mod section;
 mod section_legs;
 #[cfg(test)]
@@ -107,6 +108,7 @@ mod tables_tests;
 mod validation;
 mod view;
 mod view_api_ops;
+mod view_label;
 mod view_placement;
 pub use annotation::DrawingAnnotationDefinition;
 pub use document::DrawingDocument;
@@ -121,3 +123,4 @@ pub use view::{
     AuxiliaryProjectionFrame, DrawingBaseViewDefinition, DrawingBaseViewEdit, DrawingViewLabelEdit,
     ProjectedDirection, format_scale, projected_orientation,
 };
+pub(crate) use view_placement::side_of_viewer;

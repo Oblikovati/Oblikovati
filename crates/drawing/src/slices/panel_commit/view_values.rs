@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read a view into its panel, thus OK without a change keeps the view as it is (#4399).
 
+use super::notes;
 use crate::{
     model::{
         DetailFenceShape, DrawingBaseViewDefinition, DrawingDetailSpec, DrawingDocument,
@@ -76,6 +77,7 @@ fn view_values(
     let model = view.resolved_model_reference(views, doc.model_reference());
     values.insert("model".into(), PanelValue::Text(model.into()));
     values.insert("label".into(), PanelValue::Toggle(view.show_label()));
+    values.extend(label_values(view)?);
     let shows_tangent = PanelValue::Toggle(view.display_tangent_edges);
     values.insert("tangent".into(), shows_tangent);
     let api_style = style_name(view.resolved_style(views));
@@ -117,6 +119,14 @@ fn view_values(
         values.insert("edge".into(), selection("edge:kept".into()));
     }
     Ok(values)
+}
+
+fn label_values(
+    view: &DrawingBaseViewDefinition,
+) -> Result<[(String, PanelValue); 2], DomainError> {
+    let runs = notes::runs_value(view.label_runs())?;
+    let text = PanelValue::Text(view.label_template());
+    Ok([("label_text".into(), text), ("label_runs".into(), runs)])
 }
 
 fn section_values(

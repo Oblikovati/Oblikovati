@@ -3,7 +3,7 @@
 
 use super::{
     panel_commit::HEADINGS,
-    spec::{DrawingSliceMeta, DrawingSliceSpec, FieldBlueprint, SectionBlueprint},
+    spec::{DrawingSliceMeta, DrawingSliceSpec, FieldBlueprint, FieldLook, SectionBlueprint},
 };
 use oblikovati_api::{
     types::{LARGE_ICON_BUTTON, SMALL_ICON_BUTTON},
@@ -25,22 +25,42 @@ const ANCHOR_FIELD: FieldBlueprint = FieldBlueprint::selector(
     Some(1),
 );
 
+const TEXT_FIELD: FieldBlueprint =
+    FieldBlueprint::text("text", "Text").with_look(FieldLook::Required);
+/// The pieces of the text that are bold or italic. The Format Text window gives them.
+const RUNS_FIELD: FieldBlueprint =
+    FieldBlueprint::text("runs", "Text Format").with_look(FieldLook::Hidden);
+/// The formatting that this version of a note has.
+const NOTE_STYLES: &[&str] = &["Note Text (ISO)"];
+/// The heights of the drafting standards, and the height of a new note.
+pub(super) const NOTE_HEIGHTS: &[&str] = &[
+    "0.120 in", "0.156 in", "0.250 in", "2.50 mm", "3.50 mm", "5.00 mm", "7.00 mm",
+];
+
 const NOTE_ENDPOINTS: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_DRAWING_ANNOTATIONS_ADD_NOTE, "Add drawing note"),
     WireEndpoint::host_query(METHOD_DRAWING_ANNOTATIONS_LIST, "List drawing annotations"),
 ];
 
+const NOTE_FIELDS: &[FieldBlueprint] = &[
+    FieldBlueprint::choice("style", "Style", NOTE_STYLES, NOTE_STYLES[0]),
+    FieldBlueprint::choice("height", "Size", NOTE_HEIGHTS, NOTE_HEIGHTS[0]),
+    TEXT_FIELD,
+    RUNS_FIELD,
+    ANCHOR_FIELD,
+];
+
 pub(super) const NOTE_SPEC: DrawingSliceSpec = DrawingSliceSpec {
     meta: DrawingSliceMeta {
         command_id: "Drawing.AddNote",
-        label: "Text Note",
+        label: "Text",
         tab: "Annotate",
         category: "Text",
         alias: "DN",
         primary_word: "NOTE",
         aliases: &["DNOTE"],
         syntax: "NOTE <point>",
-        prompt: "Click anchor point for drawing note",
+        prompt: "Select a location for the text",
         options: &["DONE"],
         default_chord: None,
         button_style: LARGE_ICON_BUTTON,
@@ -50,7 +70,7 @@ pub(super) const NOTE_SPEC: DrawingSliceSpec = DrawingSliceSpec {
     sections: &[SectionBlueprint::new(
         "annotation",
         "Annotation",
-        &[FieldBlueprint::text("text", "Text"), ANCHOR_FIELD],
+        NOTE_FIELDS,
     )],
     primary_quantity_id: None,
 };
@@ -65,7 +85,7 @@ pub(super) const LEADER_TEXT_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         primary_word: "LEADERTEXT",
         aliases: &["DLEADER"],
         syntax: "LEADERTEXT <arrow point> <text point>",
-        prompt: "Click the arrow point, then the location of the text",
+        prompt: "Select a location for the arrow",
         options: &["DONE"],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
@@ -76,9 +96,10 @@ pub(super) const LEADER_TEXT_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         "annotation",
         "Annotation",
         &[
-            FieldBlueprint::text("text", "Text"),
-            FieldBlueprint::selector("arrow", "Arrow Point", SelectorKind::AnyEntity, 1, Some(1)),
-            ANCHOR_FIELD,
+            TEXT_FIELD,
+            RUNS_FIELD,
+            // The first point has the arrow, and the text starts at the last one.
+            FieldBlueprint::selector("points", "Leader Points", SelectorKind::AnyEntity, 2, None),
         ],
     )],
     primary_quantity_id: None,

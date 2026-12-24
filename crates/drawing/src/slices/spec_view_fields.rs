@@ -5,7 +5,7 @@
 //! tells the host what to look for: `parent`, `view`, and `source` need a view, `edge` needs a
 //! straight curve, and each other field needs a location.
 
-use super::spec::{FieldBlueprint, SectionBlueprint};
+use super::spec::{FieldBlueprint, FieldLook, SectionBlueprint};
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::Dimension;
 
@@ -59,6 +59,11 @@ const OWN_SCALE: FieldBlueprint = FieldBlueprint::toggle("scale_link", "Scale fr
 const LABEL: FieldBlueprint = FieldBlueprint::toggle("label", "Show View Label", false);
 /// The label of a section or of a detail tells the reader which callout it belongs to.
 const SHOWN_LABEL: FieldBlueprint = FieldBlueprint::toggle("label", "Show View Label", true);
+/// The Format Text window changes the text of the label.
+const LABEL_TEXT: FieldBlueprint =
+    FieldBlueprint::text("label_text", "Label Text").with_look(FieldLook::Hidden);
+const LABEL_RUNS: FieldBlueprint =
+    FieldBlueprint::text("label_runs", "Label Format").with_look(FieldLook::Hidden);
 const MODEL_STATE: FieldBlueprint =
     FieldBlueprint::choice("model_state", "Model State", CURRENT, "Current");
 const DESIGN_VIEW: FieldBlueprint =
@@ -126,6 +131,8 @@ pub(super) const BASE_VIEW_SECTIONS: &[SectionBlueprint] = &[
             FieldBlueprint::quantity("scale", "Scale", Dimension::Unitless, "1:1"),
             NAME,
             LABEL,
+            LABEL_TEXT,
+            LABEL_RUNS,
             // After the base view has its place, each click adds a view in line with it.
             FieldBlueprint::selector(
                 "projected",
@@ -156,6 +163,8 @@ pub(super) const PROJECTED_VIEW_SECTIONS: &[SectionBlueprint] = &[
             SCALE_LINK,
             NAME,
             LABEL,
+            LABEL_TEXT,
+            LABEL_RUNS,
         ],
     ),
     DISPLAY_OPTIONS,
@@ -182,6 +191,8 @@ pub(super) const SECTION_VIEW_SECTIONS: &[SectionBlueprint] = &[
             SCALE_LINK,
             NAME,
             SHOWN_LABEL,
+            LABEL_TEXT,
+            LABEL_RUNS,
         ],
     ),
     DISPLAY_OPTIONS,
@@ -209,6 +220,8 @@ pub(super) const DETAIL_VIEW_SECTIONS: &[SectionBlueprint] = &[
             OWN_SCALE,
             NAME,
             SHOWN_LABEL,
+            LABEL_TEXT,
+            LABEL_RUNS,
         ],
     ),
     DISPLAY_OPTIONS,
@@ -229,6 +242,8 @@ pub(super) const AUXILIARY_VIEW_SECTIONS: &[SectionBlueprint] = &[
             SCALE_LINK,
             NAME,
             LABEL,
+            LABEL_TEXT,
+            LABEL_RUNS,
         ],
     ),
     DISPLAY_OPTIONS,

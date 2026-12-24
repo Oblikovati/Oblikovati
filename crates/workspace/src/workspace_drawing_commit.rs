@@ -95,7 +95,7 @@ impl<F: DocumentFiles> Workspace<F> {
         self.open_drawing_tool(|drawing| DrawingCommandSlice::sheet_format_tool(drawing, ordinal))
     }
 
-    fn open_drawing_tool(
+    pub(crate) fn open_drawing_tool(
         &mut self,
         tool: impl FnOnce(&DrawingDocument) -> Result<Box<dyn InteractiveTool>, DomainError>,
     ) -> Result<PropertyPanelSpec, WorkspaceError> {
@@ -103,7 +103,7 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(self.install_drawing_tool(tool))
     }
 
-    fn drawing_in_front(&self) -> Result<&DrawingDocument, WorkspaceError> {
+    pub(crate) fn drawing_in_front(&self) -> Result<&DrawingDocument, WorkspaceError> {
         let no_drawing = || WorkspaceError::NotFound("edit: expected an open drawing".into());
         let id = self.state.active_document_id().ok_or_else(no_drawing)?;
         Ok(self.state.require_drawing(id)?.document())

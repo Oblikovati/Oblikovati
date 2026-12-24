@@ -3,7 +3,7 @@
 
 use super::draw_callouts;
 use crate::model::{DrawingBaseViewDefinition as View, DrawingSectionSpec};
-use oblikovati_api::types::{BASE_VIEW_FRONT, FROM_BASE_VIEW_STYLE};
+use oblikovati_api::types::{BASE_VIEW_FRONT, BASE_VIEW_TOP, FROM_BASE_VIEW_STYLE};
 use oblikovati_foundation::SheetScene;
 use serde_json::json;
 
@@ -13,7 +13,8 @@ fn front() -> View {
 
 fn drawn(child: View) -> SheetScene {
     let mut scene = SheetScene::empty("S", [420.0, 297.0]);
-    draw_callouts(&mut scene, &[front(), child]);
+    let bounds = [("Front".to_owned(), [[90., 140.], [110., 160.]])];
+    draw_callouts(&mut scene, &[front(), child], &bounds.into());
     scene
 }
 
@@ -27,6 +28,18 @@ fn section(entire: bool) -> View {
 fn has_point(scene: &SheetScene, at: [f64; 2]) -> bool {
     let mut points = scene.strokes.iter().flat_map(|(_, points)| points);
     points.any(|point| *point == at)
+}
+
+#[test]
+fn a_projected_view_out_of_its_line_has_an_arrow_and_a_letter_at_its_parent() {
+    let side = View::new("Side", BASE_VIEW_TOP, 1., [100., 220.]);
+    let mut side = side.unwrap();
+    side.parent_view = Some("Front".into());
+    assert!(drawn(side.clone()).texts.is_empty(), "the view is in line");
+    (side.alignment_broken, side.alignment_callout) = (true, Some("B".into()));
+    let scene = drawn(side);
+    assert_eq!(scene.texts[0].text, "B");
+    assert!(has_point(&scene, [100., 164.]) && has_point(&scene, [100., 174.]));
 }
 
 #[test]
