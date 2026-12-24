@@ -123,7 +123,6 @@ pub use oblikovati_assembly::{
     RelationshipChange, RelationshipKey, RelationshipRecord, RelationshipRequest,
 };
 pub use oblikovati_parameters::ParameterSheet;
-pub use oblikovati_sketch::SketchPickCheck;
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};
 pub use preferences::ApplicationOptions;
 pub use project::DesignProject;

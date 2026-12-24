@@ -4,8 +4,8 @@
 
 use crate::sketch_bench::SketchBench;
 use oblikovati_api::wire::*;
+use oblikovati_command_core::SketchPickCheck;
 use oblikovati_command_core::{PanelValue, ToolLaunchMode};
-use oblikovati_workspace::SketchPickCheck;
 use serde_json::{Value, json};
 
 const RADIUS_CM: f64 = 0.1;

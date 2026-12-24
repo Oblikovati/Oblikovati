@@ -5,10 +5,10 @@ use super::{
     SketchToolSlice,
     click_preview::recipe_after,
     tool_recipe::SketchToolRecipe,
-    tool_steps::{SketchPickCheck, check_pick, shown_sizes},
+    tool_steps::{check_pick, shown_sizes},
 };
 use crate::sketch::Sketch2D;
-use oblikovati_command_core::{PanelValue, ToolPick};
+use oblikovati_command_core::{PanelValue, SketchPickCheck, ToolPick};
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
 use std::collections::BTreeMap;
@@ -19,8 +19,8 @@ impl SketchToolSlice {
     ///
     /// # Example
     /// ```
-    /// use oblikovati_command_core::{PanelValue, ToolPick};
-    /// use oblikovati_sketch::{Sketch2D, SketchPickCheck, SketchToolKind, SketchToolSlice};
+    /// use oblikovati_command_core::{PanelValue, SketchPickCheck, ToolPick};
+    /// use oblikovati_sketch::{Sketch2D, SketchToolKind, SketchToolSlice};
     /// let sheet = oblikovati_parameters::ParameterSheet::new(Default::default());
     /// let values = [("points".to_owned(), PanelValue::Selection(vec!["1 cm,1 cm".into()]))].into();
     /// let rectangle = SketchToolSlice::new(SketchToolKind::Rectangle);

@@ -104,8 +104,7 @@ pub use sketch::{
     SketchPlaneRecipe, SketchPoint2D,
 };
 pub use slices::{
-    SketchConstraintKind, SketchConstraintSlice, SketchPickCheck, SketchToolKind, SketchToolSlice,
-    SketchWireSession,
+    SketchConstraintKind, SketchConstraintSlice, SketchToolKind, SketchToolSlice, SketchWireSession,
 };
 pub use spatial_sketch::SpatialSketch as Sketch3D;
 

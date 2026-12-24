@@ -6,10 +6,11 @@
 //! size at the pointer. A size that no shape can have stays in its field in red.
 
 use super::{DesktopRuntime, sketch_tool_input::panel_controls};
+use oblikovati_command_core::SketchPickCheck;
 use oblikovati_command_core::{
     KeyInputEvent, PanelControlSpec, PanelValue, PhysicalKey, PropertyPanelSpec,
 };
-use oblikovati_workspace::{DocumentFiles, SketchPickCheck};
+use oblikovati_workspace::DocumentFiles;
 
 /// The field for a text, a name, or an equation; the other fields are sizes and counts.
 const TEXT_FIELD: &str = "text";

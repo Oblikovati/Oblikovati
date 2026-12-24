@@ -48,7 +48,6 @@ pub use constraint_slice::SketchConstraintSlice;
 pub use tool_eval::{SketchEvalContext, SketchEvalOutput};
 pub use tool_recipe::SketchToolRecipe;
 pub use tool_slice::SketchToolSlice;
-pub use tool_steps::SketchPickCheck;
 pub use wire::SketchWireSession;
 
 use oblikovati_command_core::{

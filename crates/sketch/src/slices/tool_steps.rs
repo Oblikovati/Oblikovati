@@ -10,29 +10,9 @@ use super::{
     tool_request::uses_contract,
 };
 use crate::{sketch::Sketch2D, tolerances::DIRECTION_TOL};
+use oblikovati_command_core::SketchPickCheck;
 use oblikovati_foundation::{Dimension, DomainError, Quantity};
 use oblikovati_parameters::ParameterSheet;
-
-/// What the active tool does with the next pick.
-///
-/// # Example
-/// ```
-/// use oblikovati_sketch::SketchPickCheck;
-/// let zero_width = SketchPickCheck::Refused { field: Some("secondary"), reason: None };
-/// assert_ne!(zero_width, SketchPickCheck::Fits);
-/// ```
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum SketchPickCheck {
-    /// The tool takes the pick.
-    Fits,
-    /// The step stays active. `field` has a typed size that the shape cannot have.
-    Refused {
-        field: Option<&'static str>,
-        reason: Option<String>,
-    },
-    /// The user typed a zero size for a rectangle: the tool starts again and draws nothing.
-    DrawsNothing,
-}
 
 /// The part of the full length that is between the first two picks, for a tool that has a length
 /// and an angle for its second pick.

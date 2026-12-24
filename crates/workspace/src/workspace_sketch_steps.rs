@@ -7,9 +7,9 @@ use crate::{
     workspace::Workspace,
     workspace_sketch_commit::{PanelValues, tool_of},
 };
-use oblikovati_command_core::ToolPick;
+use oblikovati_command_core::{SketchPickCheck, ToolPick};
 use oblikovati_parameters::ParameterSheet;
-use oblikovati_sketch::{Sketch2D, SketchPickCheck, SketchToolSlice};
+use oblikovati_sketch::{Sketch2D, SketchToolSlice};
 use oblikovati_storage::DocumentFiles;
 use std::collections::BTreeMap;
 
@@ -28,7 +28,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```
-    /// use oblikovati_workspace::{MemoryDocumentFiles, SketchPickCheck, Workspace};
+    /// use oblikovati_command_core::SketchPickCheck;
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
     /// let ws = Workspace::new(MemoryDocumentFiles::default());
     /// assert_eq!(ws.check_sketch_pick([0.0, 0.0], 0.5), SketchPickCheck::Fits);
     /// ```
