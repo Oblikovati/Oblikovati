@@ -66,7 +66,7 @@ pub(super) fn readout(pen: &mut PanelPen, control: &PanelControlSpec) {
         false => format!("{} {}", control.value, control.unit),
     };
     let width = ui.calc_text_size(&value)[0];
-    ui.text_disabled(&control.text);
+    ui.muted_text(&control.text);
     crate::accessibility::record_last_item(ui, Role::StaticText, &control.text, true);
     let caption = ui.item_rect_size()[0] + 8.;
     if caption + width <= pen.width {

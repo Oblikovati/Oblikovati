@@ -149,9 +149,9 @@ impl BrowserTree<'_> {
         let reps_token = reps_node.push();
         crate::accessibility::record_tree_item(self.ui, "Representations", true);
         if let Some(_reps) = reps_token {
-            self.ui.text_disabled("Model State: Primary");
-            self.ui.text_disabled("View: Default");
-            self.ui.text_disabled("Position");
+            self.ui.muted_text("Model State: Primary");
+            self.ui.muted_text("View: Default");
+            self.ui.muted_text("Position");
         }
         if let Some(_rels) = self.branch("Relationships", true) {
             crate::declarative::browser_components::relationship_rows(

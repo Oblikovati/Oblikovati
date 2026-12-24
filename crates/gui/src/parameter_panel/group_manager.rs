@@ -74,7 +74,7 @@ impl ParameterGroupManager {
                 self.delete_parameters = false;
             }
             ui.same_line();
-            ui.text_disabled(format!("{} member(s)", group.members.len()));
+            ui.muted_text(format!("{} member(s)", group.members.len()));
             self.draw_members(ui, snapshot, group, actions);
         }
     }

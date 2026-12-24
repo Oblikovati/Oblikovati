@@ -139,7 +139,7 @@ impl FindDialog {
         self.criterion_row(ui);
         self.add_row(ui);
         self.criteria_list(ui);
-        ui.text_disabled(format!("Search in: {LOCATION}"));
+        ui.muted_text(format!("Search in: {LOCATION}"));
         ui.separator();
         self.buttons(ui, state, browser, still_open, actions);
     }

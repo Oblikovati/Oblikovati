@@ -237,7 +237,7 @@ fn draw_scrollback_entries(
     grew: bool,
 ) {
     if entries.is_empty() {
-        ui.text_disabled("Type any command or alias (e.g. E, L, FILLET, LOFT)...");
+        ui.muted_text("Type any command or alias (e.g. E, L, FILLET, LOFT)...");
     }
     for entry in entries {
         let _col = severity_rgba(ui, entry.severity)

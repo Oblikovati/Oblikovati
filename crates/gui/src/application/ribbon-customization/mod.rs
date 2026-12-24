@@ -362,12 +362,12 @@ impl RibbonCustomization {
                         clear_extra = true;
                         remove = true;
                     }
-                    layout::same_row_at(ui, row_x + layout::TARGET_OPTIONS_X[0]);
-                    let mut large = entry.large;
-                    let mut text = entry.text;
-                    let changed_large = ui.check_row(format!("##large-{index}"), &mut large);
-                    layout::same_row_at(ui, row_x + layout::TARGET_OPTIONS_X[1]);
-                    let changed_text = ui.check_row(format!("##text-{index}"), &mut text);
+                    let (mut large, mut text) = (entry.large, entry.text);
+                    let command = entry.command.label();
+                    let large_cell = layout::OptionCell::new("Large", index, command);
+                    let changed_large = large_cell.draw(ui, row_x, &mut large);
+                    let text_cell = layout::OptionCell::new("Text", index, command);
+                    let changed_text = text_cell.draw(ui, row_x, &mut text);
                     if changed_large || changed_text {
                         options.push((index, large, text));
                         self.focus_add_after_option |=

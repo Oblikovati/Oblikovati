@@ -98,7 +98,7 @@ impl DeclarativeCustomize {
             .build();
         crate::accessibility::record_input(ui, "Filter Commands", &self.filter, true);
         if let Some(err) = &self.rebind_error {
-            ui.text_colored([0.95, 0.36, 0.36, 1.0], err);
+            ui.colored_text([0.95, 0.36, 0.36, 1.0], err);
         }
         ui.separator();
         for (idx, row) in self.rows(router, qat).iter().enumerate() {

@@ -14,7 +14,7 @@ pub(super) fn draw_presets(ui: &Ui, presets: &[PanelPreset], events: &mut Vec<Pr
     if presets.is_empty() {
         return;
     }
-    ui.text_disabled("Presets");
+    ui.muted_text("Presets");
     for (idx, preset) in presets.iter().enumerate() {
         draw_preset_button(ui, idx, preset, events);
     }
@@ -154,7 +154,7 @@ fn draw_custom_view(
     if let Some(drawer) = custom_drawer.as_deref_mut() {
         drawer(ui, view_id);
     } else {
-        ui.text_disabled(format!("{label} [{}]", view_id.0));
+        ui.muted_text(format!("{label} [{}]", view_id.0));
     }
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, label, true);
 }
@@ -222,7 +222,7 @@ fn draw_parameter_menu(ui: &Ui, id: &str) {
         ui.open_popup(format!("##fx-popup-{id}"));
     }
     if let Some(_popup) = ui.begin_popup(format!("##fx-popup-{id}")) {
-        ui.text_disabled("Enter expression or parameter name");
+        ui.muted_text("Enter expression or parameter name");
     }
 }
 

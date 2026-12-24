@@ -68,12 +68,12 @@ pub(crate) fn panel(
         close = editor_actions(ui, theme, actions)
             || ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
         duplicate_controls(ui, theme, editor, actions);
-        ui.text_colored(
+        ui.colored_text(
             crate::theme::text_secondary(ui),
             "Edits preview immediately. Save keeps them after restart.",
         );
         if !theme.editable() {
-            ui.text_colored(crate::theme::text_muted(ui), "Built-in theme is read-only.");
+            ui.colored_text(crate::theme::text_muted(ui), "Built-in theme is read-only.");
         }
         color_rows(ui, theme, actions);
     });

@@ -141,7 +141,7 @@ fn draw_match_rows(
     events: &mut Vec<DeclarativeGuiEvent>,
 ) {
     if rows.is_empty() {
-        ui.text_disabled("No matching commands");
+        ui.muted_text("No matching commands");
         return;
     }
     let mut first_enabled: Option<&str> = None;

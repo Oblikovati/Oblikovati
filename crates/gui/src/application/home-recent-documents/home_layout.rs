@@ -82,7 +82,7 @@ impl HomeWorkspace {
 
     fn project_card(&mut self, ui: &Ui, project: &crate::GuiProject, width: f32) {
         ui.dummy([0., 8.]);
-        ui.text_colored(crate::theme::text_muted(ui), "Project");
+        ui.colored_text(crate::theme::text_muted(ui), "Project");
         let name = super::recent_rows::fit_recent_cell(&project.name, width - 12., |text| {
             ui.calc_text_size(text)[0]
         });

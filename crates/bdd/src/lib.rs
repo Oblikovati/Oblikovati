@@ -30,6 +30,7 @@ mod missing_fixtures;
 mod nested_weston;
 mod process_pool;
 pub mod report;
+mod scroll_into_view;
 mod sketch_points;
 pub mod snapshot;
 pub mod step_bindings;

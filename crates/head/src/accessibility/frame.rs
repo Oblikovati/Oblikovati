@@ -130,7 +130,10 @@ fn ui_accessible_node(entry: &UiAccessibleNode) -> Node {
         node.set_value(&entry.name);
     }
     let [x0, y0, x1, y1] = entry.bounds;
-    node.set_bounds(Rect::new(x0, y0, x1, y1));
+    // A row that its list has scrolled away keeps its name, but it has no place on the screen.
+    if x1 > x0 && y1 > y0 {
+        node.set_bounds(Rect::new(x0, y0, x1, y1));
+    }
     if !entry.enabled {
         node.set_disabled();
     }

@@ -64,7 +64,7 @@ impl PartOptionsDraft {
         draw_startup_plane(ui, &mut edited.startup_sketch_plane);
         draw_flat_corners(ui, edited.chamfer_flat_corners);
         if self.original != Some(accepted) {
-            ui.text_colored(
+            ui.colored_text(
                 crate::theme::error_accent(ui),
                 "Part settings changed. Cancel and reopen before applying.",
             );

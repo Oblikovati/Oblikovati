@@ -154,7 +154,7 @@ fn draw_breadcrumbs(pen: &mut PanelPen, spec: &DockableWindowSpec) {
     for (index, item) in spec.breadcrumbs.iter().flatten().enumerate() {
         if index > 0 {
             ui.same_line();
-            ui.text_disabled("/");
+            ui.muted_text("/");
             ui.same_line();
         }
         if ui.small_push_button(format!("{}##breadcrumb-{index}", item.label)) {

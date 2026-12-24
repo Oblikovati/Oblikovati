@@ -90,7 +90,7 @@ fn only_the_open_page_tab_is_checked() {
     assert_eq!(states(&widgets), expected);
 }
 
-const RAW_CONTROLS: [&str; 14] = [
+const RAW_CONTROLS: [&str; 16] = [
     "ui.menu_item(",
     "ui.menu_item_config(",
     "ui.checkbox(",
@@ -101,6 +101,8 @@ const RAW_CONTROLS: [&str; 14] = [
     "ui.tab_item(",
     "ui.text(",
     "ui.text_wrapped(",
+    "ui.text_disabled(",
+    "ui.text_colored(",
     "ui.button(",
     "ui.small_button(",
     "ui.button_with_size(",

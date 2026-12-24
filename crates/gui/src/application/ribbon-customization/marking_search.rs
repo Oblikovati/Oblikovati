@@ -29,7 +29,7 @@ pub(super) fn editor(
         .build(|| {
             let mut results = matching(commands, query).peekable();
             if results.peek().is_none() {
-                ui.text_disabled("No matching commands");
+                ui.muted_text("No matching commands");
             }
             for (id, name) in results {
                 popup_open |= command_row(ui, menu, id, name);

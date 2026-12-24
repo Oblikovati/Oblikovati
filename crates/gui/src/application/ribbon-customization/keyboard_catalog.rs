@@ -163,7 +163,7 @@ impl RibbonCustomization {
         ui.tell_field("Shortcut", &self.keyboard_chord);
         ui.input_text("Alias", &mut self.keyboard_alias).build();
         ui.tell_field("Alias", &self.keyboard_alias);
-        ui.text_disabled("Type the alias in the Command Window to start the command.");
+        ui.muted_text("Type the alias in the Command Window to start the command.");
         if ui.push_button("Set binding") {
             let result = self.stage_binding(&id);
             self.keyboard_error = result.err();

@@ -307,7 +307,7 @@ impl GuiScalePreferences {
                         ui.plain_text("UI");
                     }
                     ui.separator();
-                    ui.text_colored(crate::theme::text_secondary(ui), "Text size");
+                    ui.colored_text(crate::theme::text_secondary(ui), "Text size");
                     scale_choices(
                         ui,
                         options,

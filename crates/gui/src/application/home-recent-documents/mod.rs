@@ -130,7 +130,7 @@ impl HomeWorkspace {
             if !self.grid {
                 self.list(ui, &rows, actions, icons);
             }
-            ui.text_disabled("No recent documents");
+            ui.muted_text("No recent documents");
         } else if rows.is_empty() {
             self.no_results(ui);
         } else if self.grid {
@@ -219,7 +219,7 @@ impl HomeWorkspace {
         if !self.show_history || self.history.is_empty() {
             return;
         }
-        ui.text_disabled("Search History");
+        ui.muted_text("Search History");
         for term in self.history.clone() {
             // The clock mark says this is a past search, not a result.
             if ui.choice_row(format!("(h) {term}###history-{term}")) {
@@ -389,7 +389,7 @@ impl HomeWorkspace {
     fn no_results(&mut self, ui: &Ui) {
         ui.dummy([0., 60.]);
         ui.plain_text("No results");
-        ui.text_disabled("Try a different search, or remove the filters.");
+        ui.muted_text("Try a different search, or remove the filters.");
         if ui.push_button("Clear search and filters") {
             self.query.clear();
             self.applied.clear();

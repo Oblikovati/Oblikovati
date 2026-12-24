@@ -24,6 +24,7 @@ pub enum GuiAccessibleRole {
 pub struct GuiAccessibleWidget {
     pub role: GuiAccessibleRole,
     pub label: String,
+    /// The part that the user can see; empty for a row that its list has scrolled away.
     pub bounds: [f32; 4],
     pub enabled: bool,
     pub focused: bool,
@@ -32,8 +33,48 @@ pub struct GuiAccessibleWidget {
     pub value: Option<String>,
 }
 
+impl GuiAccessibleWidget {
+    /// True when no part of the widget is on the screen, thus nobody can point at it.
+    pub fn is_scrolled_away(&self) -> bool {
+        is_empty(self.bounds)
+    }
+}
+
+fn is_empty(bounds: [f32; 4]) -> bool {
+    bounds[2] <= bounds[0] || bounds[3] <= bounds[1]
+}
+
 thread_local! {
     static FRAME_WIDGETS: RefCell<Option<Vec<GuiAccessibleWidget>>> = const { RefCell::new(None) };
+}
+
+thread_local! {
+    static HIDDEN_CAPTION: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Names each control without a visible caption until it is dropped.
+pub(crate) struct HiddenCaptionName(());
+
+impl Drop for HiddenCaptionName {
+    fn drop(&mut self) {
+        HIDDEN_CAPTION.with(|slot| slot.borrow_mut().take());
+    }
+}
+
+/// Tell what a control does that shows only an icon or a check box in a table (#4404).
+/// Example: `let _name = name_hidden_caption("Large: Line"); ui.check_row("##large-0", &mut large);`
+pub(crate) fn name_hidden_caption(name: &str) -> HiddenCaptionName {
+    HIDDEN_CAPTION.with(|slot| *slot.borrow_mut() = Some(name.to_owned()));
+    HiddenCaptionName(())
+}
+
+/// The visible caption of an ImGui label, or the name that the caller gave to a hidden one.
+fn accessible_name(label: &str) -> String {
+    let caption = strip_imgui_id(label).trim();
+    if !caption.is_empty() {
+        return caption.to_owned();
+    }
+    HIDDEN_CAPTION.with(|slot| slot.borrow().clone().unwrap_or_default())
 }
 
 /// Frame-scoped RAII guard capturing rendered ImGui widget bounds for one frame.
@@ -73,10 +114,25 @@ pub(crate) fn finish_frame_capture(
 }
 
 fn record_raw_widget(widget: GuiAccessibleWidget) {
-    let bounds = widget.bounds;
-    if widget.label.is_empty() || bounds[2] <= bounds[0] || bounds[3] <= bounds[1] {
+    if widget.label.is_empty() || is_empty(widget.bounds) {
         return;
     }
+    keep_widget(widget);
+}
+
+/// The rectangle of an item continues below the edge of its list. Without the cut, a hidden row
+/// tells a place that belongs to a different widget (#4404).
+fn record_visible_part(ui: &imgui::Ui, mut widget: GuiAccessibleWidget) {
+    if widget.label.is_empty() || is_empty(widget.bounds) {
+        return;
+    }
+    let [left, top, right, bottom] = crate::widget_abi::window_draw_clip(ui);
+    let [x0, y0, x1, y1] = widget.bounds;
+    widget.bounds = [x0.max(left), y0.max(top), x1.min(right), y1.min(bottom)];
+    keep_widget(widget);
+}
+
+fn keep_widget(widget: GuiAccessibleWidget) {
     FRAME_WIDGETS.with(|slot| {
         if let Some(widgets) = slot.borrow_mut().as_mut() {
             push_or_refresh_widget(widgets, widget);
@@ -148,15 +204,16 @@ pub(crate) fn record_last_item_checked(
 ) {
     let min = ui.item_rect_min();
     let max = ui.item_rect_max();
-    let effective_enabled = enabled && !crate::widget_abi::current_item_disabled(ui);
-    record_widget_with_checked(
+    let widget = GuiAccessibleWidget {
         role,
-        label,
-        [min[0], min[1], max[0], max[1]],
-        effective_enabled,
-        ui.is_item_focused(),
+        label: accessible_name(label),
+        bounds: [min[0], min[1], max[0], max[1]],
+        enabled: enabled && !crate::widget_abi::current_item_disabled(ui),
+        focused: ui.is_item_focused(),
         checked,
-    );
+        value: None,
+    };
+    record_visible_part(ui, widget);
 }
 
 pub(crate) fn record_tree_item(ui: &imgui::Ui, label: &str, enabled: bool) {
@@ -207,7 +264,7 @@ pub(crate) struct ShownValue<'a> {
 
 /// Tell a control whose place is not that of the last item; an open list is an example.
 pub(crate) fn record_value(ui: &imgui::Ui, shown: ShownValue<'_>, enabled: bool) {
-    record_raw_widget(GuiAccessibleWidget {
+    let widget = GuiAccessibleWidget {
         role: shown.role,
         label: strip_imgui_id(shown.label).trim().to_owned(),
         bounds: shown.bounds,
@@ -215,7 +272,8 @@ pub(crate) fn record_value(ui: &imgui::Ui, shown: ShownValue<'_>, enabled: bool)
         focused: ui.is_item_focused(),
         checked: None,
         value: Some(shown.value.to_owned()),
-    });
+    };
+    record_visible_part(ui, widget);
 }
 
 pub(crate) fn record_list_item(ui: &imgui::Ui, label: &str, enabled: bool) {

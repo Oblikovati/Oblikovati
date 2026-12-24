@@ -5,7 +5,35 @@ use crate::accessible_controls::AccessibleControls;
 use imgui::StyleVar;
 
 const DEFAULT_SIZE: [f32; 2] = [760., 590.];
-pub(super) const TARGET_OPTIONS_X: [f32; 2] = [132., 180.];
+const TARGET_OPTIONS_X: [f32; 2] = [132., 180.];
+
+const TARGET_OPTIONS: [&str; 2] = ["Large", "Text"];
+
+/// One check box in the row of a staged command.
+pub(super) struct OptionCell<'a> {
+    option: &'a str,
+    row: usize,
+    command: &'a str,
+}
+
+impl<'a> OptionCell<'a> {
+    pub(super) fn new(option: &'a str, row: usize, command: &'a str) -> Self {
+        Self {
+            option,
+            row,
+            command,
+        }
+    }
+
+    /// The column title is far from the check box, thus its name has the option and the command.
+    pub(super) fn draw(&self, ui: &Ui, row_x: f32, value: &mut bool) -> bool {
+        let column = TARGET_OPTIONS.iter().position(|it| *it == self.option);
+        same_row_at(ui, row_x + TARGET_OPTIONS_X[column.unwrap_or(0)]);
+        let name = format!("{}: {}", self.option, self.command);
+        let _name = crate::accessibility::name_hidden_caption(&name);
+        ui.check_row(format!("##{}-{}", self.option, self.row), value)
+    }
+}
 
 pub(super) fn source_sort_header(ui: &Ui, width: f32) -> bool {
     let padding_x = ui.clone_style().frame_padding[0];
@@ -17,7 +45,7 @@ pub(super) fn source_sort_header(ui: &Ui, width: f32) -> bool {
 pub(super) fn target_headings(ui: &Ui) {
     let origin = ui.cursor_pos()[0] + ui.clone_style().window_padding[0];
     ui.plain_text("Name");
-    for (offset, label) in TARGET_OPTIONS_X.into_iter().zip(["Large", "Text"]) {
+    for (offset, label) in TARGET_OPTIONS_X.into_iter().zip(TARGET_OPTIONS) {
         let center = origin + offset + ui.frame_height() * 0.5;
         same_row_at(ui, center - ui.calc_text_size(label)[0] * 0.5);
         ui.plain_text(label);

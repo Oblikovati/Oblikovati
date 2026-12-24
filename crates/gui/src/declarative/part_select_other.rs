@@ -59,7 +59,7 @@ fn draw_body(
     actions: &mut Vec<GuiShellAction>,
 ) {
     crate::accessibility::record_dialog(ui, "Select Other");
-    ui.text_disabled("Select Other");
+    ui.muted_text("Select Other");
     crate::accessibility::record_last_item(
         ui,
         crate::GuiAccessibleRole::Button,

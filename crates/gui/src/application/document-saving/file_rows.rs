@@ -29,12 +29,12 @@ pub(in super::super) fn details_heading(ui: &Ui) -> bool {
 pub(in super::super) fn details_row(ui: &Ui, row: &FolderEntry, highlighted: bool) -> RowHit {
     let hit = detail_name(ui, row, highlighted);
     ui.same_line_with_pos(DATE_COLUMN);
-    ui.text_disabled(modified_text(row));
+    ui.muted_text(modified_text(row));
     ui.same_line_with_pos(TYPE_COLUMN);
-    ui.text_disabled(entry_type(row));
+    ui.muted_text(entry_type(row));
     if !row.is_folder {
         ui.same_line_with_pos(SIZE_COLUMN);
-        ui.text_disabled(format!("{} B", row.size));
+        ui.muted_text(format!("{} B", row.size));
     }
     hit
 }

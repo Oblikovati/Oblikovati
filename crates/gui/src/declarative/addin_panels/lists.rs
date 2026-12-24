@@ -34,7 +34,7 @@ fn draw_reference_rows(pen: &mut PanelPen, control: &PanelControlSpec) {
             true => "Nothing selected",
             false => &control.placeholder,
         };
-        return ui.text_disabled(hint);
+        return ui.muted_text(hint);
     }
     let shown = rows.len().min(REFERENCE_ROWS) as f32;
     let size = [pen.width, shown * ui.frame_height_with_spacing() + 8.];

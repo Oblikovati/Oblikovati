@@ -261,7 +261,7 @@ fn draw_ribbon_panels(
     for (p_idx, panel) in panels.iter().enumerate() {
         if p_idx > 0 {
             ui.same_line();
-            ui.text_disabled("|");
+            ui.muted_text("|");
             ui.same_line();
         }
         draw_panel_buttons(ui, p_idx, &panel.commands, state, events);

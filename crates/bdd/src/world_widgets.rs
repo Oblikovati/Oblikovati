@@ -165,6 +165,7 @@ impl BddWorld {
             Ok(n) => n,
             Err(err) => self.maybe_expand_sketch3d_ribbon(query, err)?,
         };
+        let node = self.scroll_into_view(node)?;
         let center = widget_center(&node, query)?;
         dispatch_pointer_action(&mut self.provenance, action, center)?;
         std::thread::sleep(std::time::Duration::from_millis(45));

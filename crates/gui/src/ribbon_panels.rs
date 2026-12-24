@@ -457,30 +457,9 @@ fn draw_collapsed(
     draw_panel_popup(context, tab, panel, &identity, anchor, layout);
 }
 
-fn place_group_caption(
-    ui: &Ui,
-    panel: RibbonPanel,
-    width: f32,
-    expandable: bool,
-    shown: bool,
-) -> f32 {
-    let _font = crate::ui_scale::group_caption_font(ui);
-    let caption = panel.label().to_uppercase();
-    let advance = ui.calc_text_size(&caption)[0] + if expandable { 16. } else { 0. };
-    let width = width.max(advance + 16.);
-    let [x, y] = ui.cursor_pos();
-    crate::widget_abi::cursor_position(ui, [x + (width - advance) * 0.5, y]);
-    if shown {
-        ui.text_colored(ui.style_color(imgui::StyleColor::TextDisabled), caption);
-    }
-    width
-}
-fn retain_caption_width(ui: &Ui, origin: [f32; 2], content_width: f32, caption_width: f32) {
-    if caption_width > content_width {
-        crate::widget_abi::cursor_position(ui, origin);
-        crate::widget_abi::dummy(ui, [caption_width, 0.]);
-    }
-}
+#[path = "ribbon_panel_caption.rs"]
+mod caption;
+use caption::{panel_name, place_group_caption, retain_caption_width};
 
 #[path = "ribbon_collapsed.rs"]
 mod collapsed;

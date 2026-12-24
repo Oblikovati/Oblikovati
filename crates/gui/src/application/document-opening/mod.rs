@@ -339,7 +339,7 @@ fn preview(ui: &Ui, inspections: &FileInspections, browser: &FolderBrowser, path
                 browser.highlighted_folder().is_some() || !browser.several_selected().is_empty();
             match inspections.picture_of(path).filter(|_| !placeholder) {
                 Some(image) => crate::declarative::preview_picture::draw_preview_image(ui, image),
-                None => ui.text_disabled(NO_PREVIEW),
+                None => ui.muted_text(NO_PREVIEW),
             }
         });
 }

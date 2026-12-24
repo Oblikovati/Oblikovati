@@ -27,6 +27,10 @@ pub(crate) trait AccessibleControls {
     fn page_tab(&self, label: impl AsRef<str>) -> Option<TabItemToken<'_>>;
     /// Example: `ui.plain_text("Size: 12 bytes")`.
     fn plain_text(&self, text: impl AsRef<str>);
+    /// Text of low contrast, such as a hint; example: `ui.muted_text("No results")`.
+    fn muted_text(&self, text: impl AsRef<str>);
+    /// Example: `ui.colored_text(crate::theme::error_accent(ui), cause)`.
+    fn colored_text(&self, color: [f32; 4], text: impl AsRef<str>);
     /// Example: `ui.plain_text_wrapped("Save changes to Part1?")`.
     fn plain_text_wrapped(&self, text: impl AsRef<str>);
     /// Example: `if ui.push_button("OK") { … }`.
@@ -96,6 +100,16 @@ impl AccessibleControls for Ui {
 
     fn plain_text(&self, text: impl AsRef<str>) {
         self.text(text.as_ref());
+        record_last_item(self, Role::StaticText, text.as_ref(), true);
+    }
+
+    fn muted_text(&self, text: impl AsRef<str>) {
+        self.text_disabled(text.as_ref());
+        record_last_item(self, Role::StaticText, text.as_ref(), true);
+    }
+
+    fn colored_text(&self, color: [f32; 4], text: impl AsRef<str>) {
+        self.text_colored(color, text.as_ref());
         record_last_item(self, Role::StaticText, text.as_ref(), true);
     }
 

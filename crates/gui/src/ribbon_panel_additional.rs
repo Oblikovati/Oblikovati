@@ -118,7 +118,10 @@ pub(super) fn trigger(
     let _bg = ui.push_style_color(imgui::StyleColor::Button, [0.; 4]);
     let _border = ui.push_style_var(imgui::StyleVar::FrameBorderSize(0.));
     let _ink = ui.push_style_color(imgui::StyleColor::Text, crate::theme::text_muted(ui));
-    let clicked = ui.small_sign_button("▼##additional-commands", "Additional commands");
+    let clicked = ui.small_sign_button(
+        "▼##additional-commands",
+        &format!("More {} commands", panel.label()),
+    );
     let arrow_bounds = [ui.item_rect_min(), ui.item_rect_max()];
     let trigger = [
         [

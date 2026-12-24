@@ -305,7 +305,7 @@ fn preview_options(ui: &Ui, draft: &mut SaveAsDraft, actions: &mut Vec<GuiShellA
             Some(image) => draw_preview_image(ui, image),
             None => {
                 let text = preview_text(draft);
-                ui.text_disabled(text);
+                ui.muted_text(text);
                 crate::accessibility::record_last_item(
                     ui,
                     crate::GuiAccessibleRole::StaticText,
