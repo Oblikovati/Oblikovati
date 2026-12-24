@@ -22,7 +22,7 @@ mod wire_relations;
 pub(crate) mod wire_reps;
 mod wire_settle;
 
-pub use pattern_layout::{PatternElement, PatternLayout, PatternRecord};
+pub use pattern_layout::{PatternLayout, PatternRecord};
 pub use relationship::{
     RelationshipChange, RelationshipKey, RelationshipRecord, RelationshipRequest,
 };
