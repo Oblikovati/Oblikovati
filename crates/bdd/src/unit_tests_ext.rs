@@ -335,3 +335,13 @@ fn an_unknown_feature_does_not_start_the_complete_area() {
     assert!(check("").is_ok());
     assert!(check("lien").unwrap_err().contains("lien"));
 }
+
+#[test]
+fn frozen_time_does_not_use_up_the_patience() {
+    let second = std::time::Duration::from_secs(1);
+    let mut patience = crate::wait::Patience::new(second);
+    patience.spend(60 * second);
+    assert!(!patience.is_over());
+    patience.spend(60 * second);
+    assert!(patience.is_over());
+}

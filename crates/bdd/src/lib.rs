@@ -10,6 +10,7 @@
 #![cfg_attr(test, allow(unused_crate_dependencies))]
 
 pub mod a11y;
+mod a11y_find;
 mod a11y_macos;
 pub mod areas;
 mod binary_locator;
