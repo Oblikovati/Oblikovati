@@ -21,6 +21,8 @@ pub(crate) struct ConstraintExtras {
     pub(crate) about: Option<Vec3>,
     /// All parameters of a custom constraint.
     pub(crate) params: Vec<f64>,
+    /// The view shows the glyph of the relationship.
+    pub(crate) shown: bool,
 }
 
 /// The inputs of a joint after its two sides.
@@ -32,6 +34,8 @@ pub(crate) struct JointExtras {
     pub(crate) origin_faces: [Option<FacePair>; 2],
     /// Where the side `b` was in the frame of the side `a` when the user locked the joint.
     pub(crate) locked: Option<LockedFrame>,
+    /// The view shows the glyph of the relationship.
+    pub(crate) shown: bool,
 }
 
 /// The joint frame of the side `b`, in the component of the side `a`.

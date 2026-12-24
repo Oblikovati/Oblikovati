@@ -46,10 +46,22 @@ impl Before {
         components: &ComponentSnapshotRegistry,
         reply: String,
     ) -> Result<String, DomainError> {
+        if !self.settle(doc, components)? {
+            return Ok(reply);
+        }
+        refreshed(doc, reply)
+    }
+
+    /// Solve when the solver has another input than before the command; tells if it did.
+    pub(super) fn settle(
+        self,
+        doc: &mut AssemblyDocument,
+        components: &ComponentSnapshotRegistry,
+    ) -> Result<bool, DomainError> {
         let has_relations =
             !doc.wire_state().constraints.is_empty() || !doc.wire_state().joints.is_empty();
         if !has_relations || self == Self::read(doc) {
-            return Ok(reply);
+            return Ok(false);
         }
         drop_orphans(doc);
         let change = Change {
@@ -57,7 +69,7 @@ impl Before {
             moved: self.moved(doc),
         };
         settle(doc, components, &change)?;
-        refreshed(doc, reply)
+        Ok(true)
     }
 
     /// The joint positions that the command set.

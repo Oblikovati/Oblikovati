@@ -24,6 +24,8 @@ mod occurrence_frame_tests;
 #[cfg(test)]
 mod placement_tests;
 mod positioning;
+#[cfg(test)]
+mod saved_lists_tests;
 mod slices;
 #[cfg(test)]
 mod slices_tests;
@@ -33,14 +35,10 @@ mod wire_reps_tests;
 mod wire_state_codec;
 
 // --- Narrow Public Bounded-Context Facade (16 items <= 30 ceiling) ---
-pub use assembly::{
-    AssemblyOccurrenceRecipe, AssemblyRelationshipKind, AssemblyRelationshipRecipe,
-};
+pub use assembly::AssemblyOccurrenceRecipe;
 pub use assembly_in_place::{
     default_bom_structure, effective_bom_structure, is_bom_structure_overridden,
 };
-pub use assembly_joint::AssemblyJointRecipe;
-pub use assembly_pattern::AssemblyPatternRecipe;
 pub use codec::AssemblyCodec;
 pub use document::{AssemblyDocument, OccurrenceAssetOverride, identity_transform};
 pub use eval::{
@@ -54,5 +52,5 @@ pub use express::{
 pub use occurrence_frame::inverse_placement;
 pub use slices::{
     ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblyCommandKind, AssemblyCommandSlice,
-    AssemblySources,
+    AssemblySources, RelationshipChange, RelationshipKey, RelationshipRecord, RelationshipRequest,
 };

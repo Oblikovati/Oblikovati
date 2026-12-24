@@ -212,6 +212,22 @@ pub(crate) fn dispatch_wire(
     before.settle_changes(doc, components, reply)
 }
 
+/// Run a command and do not solve; the caller makes more changes before one solve.
+pub(super) fn apply_command(
+    doc: &mut AssemblyDocument,
+    sources: &AssemblySources,
+    method: &str,
+    request_json: &str,
+) -> Result<String, DomainError> {
+    dispatch_command(
+        doc,
+        Some(sources),
+        &sources.components,
+        method,
+        request_json,
+    )
+}
+
 fn dispatch_command(
     doc: &mut AssemblyDocument,
     sources: Option<&AssemblySources>,

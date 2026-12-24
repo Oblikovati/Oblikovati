@@ -12,6 +12,7 @@ mod machining_dress_up;
 mod machining_sketches;
 mod parts;
 mod positioning;
+mod relationship_changes;
 mod replace_slice_tests;
 mod saved_state;
 mod wire_components;

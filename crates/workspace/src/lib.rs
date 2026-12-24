@@ -57,6 +57,7 @@ mod workspace_io;
 mod workspace_keymap;
 mod workspace_parameters;
 mod workspace_pick;
+mod workspace_relationship_edit;
 mod workspace_relationships;
 mod workspace_sample;
 mod workspace_save_policy;

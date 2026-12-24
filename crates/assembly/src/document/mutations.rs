@@ -3,9 +3,7 @@
 
 use super::{AssemblyDocument, OccurrenceAssetOverride, new_occurrence_recipe};
 use crate::{
-    assembly::{AssemblyOccurrenceRecipe, AssemblyRelationshipRecipe},
-    assembly_joint::AssemblyJointRecipe,
-    assembly_pattern::AssemblyPatternRecipe,
+    assembly::AssemblyOccurrenceRecipe,
     document_ops::{doc_err, normalize_transform, require_placement},
     express::SavedAssemblyView,
 };
@@ -275,41 +273,26 @@ impl AssemblyDocument {
         self.touch();
     }
 
-    /// Append an authored assembly relationship constraint.
-    ///
-    /// # Example
-    /// ```no_run
-    /// # fn demo(doc: &mut oblikovati_assembly::AssemblyDocument, rel: oblikovati_assembly::AssemblyRelationshipRecipe) {
-    /// doc.add_relationship(rel);
-    /// # }
-    /// ```
-    pub fn add_relationship(&mut self, relationship: AssemblyRelationshipRecipe) {
+    /// Append a relationship of an old file, as the codec reads it.
+    #[cfg(test)]
+    pub(crate) fn add_relationship(
+        &mut self,
+        relationship: crate::assembly::AssemblyRelationshipRecipe,
+    ) {
         self.relationships.push(relationship);
         self.touch();
     }
 
-    /// Append an authored assembly occurrence pattern.
-    ///
-    /// # Example
-    /// ```no_run
-    /// # fn demo(doc: &mut oblikovati_assembly::AssemblyDocument, pat: oblikovati_assembly::AssemblyPatternRecipe) {
-    /// doc.add_pattern(pat);
-    /// # }
-    /// ```
-    pub fn add_pattern(&mut self, pattern: AssemblyPatternRecipe) {
+    /// Append a pattern of an old file, as the codec reads it.
+    #[cfg(test)]
+    pub(crate) fn add_pattern(&mut self, pattern: crate::assembly_pattern::AssemblyPatternRecipe) {
         self.patterns.push(pattern);
         self.touch();
     }
 
-    /// Append an authored assembly joint.
-    ///
-    /// # Example
-    /// ```no_run
-    /// # fn demo(doc: &mut oblikovati_assembly::AssemblyDocument, joint: oblikovati_assembly::AssemblyJointRecipe) {
-    /// doc.add_joint(joint);
-    /// # }
-    /// ```
-    pub fn add_joint(&mut self, joint: AssemblyJointRecipe) {
+    /// Append a joint of an old file, as the codec reads it.
+    #[cfg(test)]
+    pub(crate) fn add_joint(&mut self, joint: crate::assembly_joint::AssemblyJointRecipe) {
         self.joints.push(joint);
         self.touch();
     }
