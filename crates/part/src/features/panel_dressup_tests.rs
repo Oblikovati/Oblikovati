@@ -93,6 +93,27 @@ fn the_chamfer_panel_uses_the_values_of_its_mode() {
     }
 }
 
+/// The face selects which side has the first distance (#4425).
+#[test]
+fn the_chamfer_panel_measures_the_distance_on_the_reference_face() {
+    let left = ([1.0, 0.5, 1.0], [-1.0, 0.0, 0.0], 1.3);
+    let front = ([1.5, 0.0, 1.0], [0.0, -1.0, 0.0], 1.1);
+    for (center, normal, bevel_end) in [left, front] {
+        let mut part = box_part();
+        let edge = format!("edge:{}", part.edge([1.0, 0.0, 1.0]));
+        let values = [
+            ("edges", selected([&edge])),
+            ("reference_face", selected([&part.face(center, normal)])),
+            ("mode", chosen("TwoDistances")),
+            ("distance", typed("1 mm")),
+            ("distance2", typed("3 mm")),
+        ];
+        part.panel(Kind::Chamfer, &values);
+        part.assert_volume(2.0 - 0.03);
+        part.edge([bevel_end, 0.0, 1.0]);
+    }
+}
+
 #[test]
 fn the_chamfer_panel_bevels_a_part_of_the_edge() {
     let mut part = box_part();
