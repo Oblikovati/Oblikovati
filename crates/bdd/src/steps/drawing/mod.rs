@@ -7,6 +7,7 @@ pub(crate) mod frame_probe;
 pub(crate) mod helpers;
 pub(crate) mod panel_fields;
 pub(crate) mod state_polling;
+pub(crate) mod view_ui;
 pub(crate) mod view_wire;
 
 mod auxiliary_view;

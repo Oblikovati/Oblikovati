@@ -191,3 +191,44 @@ pub(crate) fn assert_label_has_rectangular_frame(world: &mut BddWorld, label: &s
         "expected rectangular Basic frame around label {label:?} at framebuffer rect {rect:?} (scale {scale:.2})"
     );
 }
+
+/// The part of a view that must have a colour other than the paper.
+const FILLED_PART: f64 = 0.2;
+const PROBES: i32 = 12;
+
+/// Capture the live framebuffer and assert that surfaces, not only lines, fill a rectangle of the
+/// screen (left, top, width, height).
+pub(crate) fn assert_filled(world: &mut BddWorld, name: &str, place: [i16; 4]) {
+    let img = capture_framebuffer(world);
+    let nodes = world.query_widgets().unwrap_or_default();
+    let fallback = world.shell.os_window.as_ref().map(|w| w.bounds);
+    let rect = frame_rect(client_bounds_from_nodes(&nodes, fallback), place, &img);
+    let part = filled_part(&img, rect);
+    assert!(
+        part >= FILLED_PART,
+        "view {name:?}: expected surfaces on more than {FILLED_PART} of {rect:?}, got {part:.3}"
+    );
+}
+
+fn frame_rect([cx, cy, cw, ch]: [i16; 4], [x, y, w, h]: [i16; 4], img: &RgbaImage) -> [i32; 4] {
+    let across = f64::from(img.width) / f64::from(cw.max(1));
+    let down = f64::from(img.height) / f64::from(ch.max(1));
+    [
+        (f64::from(x - cx) * across) as i32,
+        (f64::from(y - cy) * down) as i32,
+        (f64::from(w) * across) as i32,
+        (f64::from(h) * down) as i32,
+    ]
+}
+
+/// A line covers few points of a grid, thus the part of a view that has only lines is small.
+pub(crate) fn filled_part(img: &RgbaImage, [x, y, w, h]: [i32; 4]) -> f64 {
+    let paper = local_background(img, [x, y, w, h], 1.0);
+    let at = |start: i32, size: i32, k: i32| start + size * (2 * k + 1) / (2 * PROBES);
+    let grid = (0..PROBES).flat_map(|i| (0..PROBES).map(move |j| [i, j]));
+    let hits = grid.filter(|[i, j]| {
+        let colour = rgb_at(img, at(x, w, *i), at(y, h, *j));
+        colour.is_some_and(|colour| contrasts(colour, paper))
+    });
+    hits.count() as f64 / f64::from(PROBES * PROBES)
+}

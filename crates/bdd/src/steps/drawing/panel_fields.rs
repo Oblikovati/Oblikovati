@@ -2,16 +2,41 @@
 //! The choice of an option in the list of a tool panel, with the mouse (#4434).
 
 use super::helpers::wait_for_widget;
-use crate::{steps::expect, wait::wait_for, world::BddWorld};
+use crate::{KEYSYM_CONTROL_L, steps::expect, wait::wait_for, world::BddWorld};
 use std::time::Duration;
 
 const OPENING_TIME: Duration = Duration::from_secs(3);
+const TYPING_TIME: Duration = Duration::from_secs(10);
 
 /// Open the list of the field and click one of its options.
 pub(crate) fn choose_option(world: &mut BddWorld, label: &str, option: &str) {
     open_options(world, label);
     click_row(world, option);
     expect::field_value(world, label, option);
+}
+
+/// Replace the text of a field with the keyboard.
+pub(crate) fn enter_text(world: &mut BddWorld, label: &str, text: &str) {
+    let _ = wait_for_widget(world, label);
+    let clicked = world.click_widget_with_role(label, "text");
+    clicked.unwrap_or_else(|cause| panic!("field {label:?}: {cause}"));
+    replace_text(world, label, text);
+}
+
+/// Type a text in the field that has the keyboard, and wait until the field shows it.
+pub(crate) fn replace_text(world: &mut BddWorld, label: &str, text: &str) {
+    world
+        .key_combo(&[KEYSYM_CONTROL_L], u32::from(b'a'))
+        .unwrap_or_else(|cause| panic!("select the text of {label:?}: {cause}"));
+    world
+        .type_text(text)
+        .unwrap_or_else(|cause| panic!("type {text:?} in {label:?}: {cause}"));
+    // The application reads the keys of a long text during some more frames.
+    let _ = wait_for(TYPING_TIME, || {
+        let nodes = world.query_widgets().ok()?;
+        nodes.iter().find(|node| node.value == text).map(|_| ())
+    });
+    expect::field_value(world, label, text);
 }
 
 /// Open the list of the field.
