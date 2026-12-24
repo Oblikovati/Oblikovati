@@ -14,7 +14,7 @@ pub(super) fn point_at(geometry: &Sketch2D, point: SketchEntityId) -> Option<Poi
     geometry.point(point).ok().map(|point| point.position)
 }
 
-pub(super) fn line_ends(geometry: &Sketch2D, line: SketchEntityId) -> Option<[Point; 2]> {
+pub(crate) fn line_ends(geometry: &Sketch2D, line: SketchEntityId) -> Option<[Point; 2]> {
     let [a, b] = geometry.line(line).ok()?.endpoints;
     Some([point_at(geometry, a)?, point_at(geometry, b)?])
 }

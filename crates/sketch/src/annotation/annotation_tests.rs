@@ -113,6 +113,7 @@ fn an_angle_line_stays_in_the_sector_of_its_label() {
         lines,
         parameter: 9,
         turn: AngleTurn::CounterClockwise,
+        supplement: false,
     };
     sketch.add_constraint(ID, relation).unwrap();
     for (label, expected) in [

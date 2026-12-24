@@ -191,6 +191,46 @@ fn arc_length_line(
     Some(MeasurementLine::beside(ends, line))
 }
 
+/// Where a label is between two lines that cross.
+struct Sector {
+    corner: Point,
+    directions: [Point; 2],
+    /// The distance from the corner to the label.
+    reach: f64,
+    /// The label along each direction; a negative one is on the other side of the corner.
+    signs: [f64; 2],
+}
+
+/// `None` for parallel lines.
+fn sector(first: [Point; 2], second: [Point; 2], label: Point) -> Option<Sector> {
+    let (u, v) = (toward(first[0], first[1])?, toward(second[0], second[1])?);
+    let det = cross(u, v);
+    if det.abs() <= DIRECTION_TOL {
+        return None;
+    }
+    let between = [second[0][0] - first[0][0], second[0][1] - first[0][1]];
+    let corner = polar_along(first[0], u, cross(between, v) / det);
+    let arm = [label[0] - corner[0], label[1] - corner[1]];
+    Some(Sector {
+        corner,
+        directions: [u, v],
+        reach: arm[0].hypot(arm[1]),
+        signs: [cross(arm, v) / det, cross(u, arm) / det],
+    })
+}
+
+/// The parts of the way to `label` along two lines; different signs are a supplement sector.
+///
+/// # Example
+/// `sector_signs([[0., 0.], [1., 0.]], [[0., 0.], [0., 1.]], [-2., 3.]) == Some([-2., 3.])`
+pub(crate) fn sector_signs(
+    first: [Point; 2],
+    second: [Point; 2],
+    label: Point,
+) -> Option<[f64; 2]> {
+    sector(first, second, label).map(|sector| sector.signs)
+}
+
 /// The chord of the angle in the sector that contains the label.
 fn angle_line(
     geometry: &Sketch2D,
@@ -198,18 +238,14 @@ fn angle_line(
     label: Point,
 ) -> Option<MeasurementLine> {
     let (first, second) = (line_ends(geometry, first)?, line_ends(geometry, second)?);
-    let (u, v) = (toward(first[0], first[1])?, toward(second[0], second[1])?);
-    let det = cross(u, v);
-    if det.abs() <= DIRECTION_TOL {
-        return None;
-    }
-    let between = [second[0][0] - first[0][0], second[0][1] - first[0][1]];
-    let along = cross(between, v) / det;
-    let corner = [first[0][0] + along * u[0], first[0][1] + along * u[1]];
-    let arm = [label[0] - corner[0], label[1] - corner[1]];
-    let reach = arm[0].hypot(arm[1]);
-    let first_tip = polar_along(corner, u, reach.copysign(cross(arm, v) / det));
-    let second_tip = polar_along(corner, v, reach.copysign(cross(u, arm) / det));
+    let Sector {
+        corner,
+        directions,
+        reach,
+        signs,
+    } = sector(first, second, label)?;
+    let tip = |side: usize| polar_along(corner, directions[side], reach.copysign(signs[side]));
+    let (first_tip, second_tip) = (tip(0), tip(1));
     let witnesses = [nearest(first, first_tip), nearest(second, second_tip)];
     Some(MeasurementLine::beside(witnesses, [first_tip, second_tip]))
 }

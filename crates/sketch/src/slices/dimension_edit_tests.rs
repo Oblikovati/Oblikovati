@@ -330,3 +330,35 @@ fn the_offered_measures_mark_the_chosen_one() {
             .is_empty()
     );
 }
+
+/// The place of the text selects the sector, and the edited angle keeps it (dimension-angular-02).
+#[test]
+fn the_place_of_the_text_chooses_the_sector_of_an_angle() {
+    use crate::sketch::SketchEntityId;
+    for (place, degrees, turned) in [([3.0, 1.0], 45.0, 60.0), ([-1.0, 3.0], 135.0, 120.0)] {
+        let mut sketch = Sketch2D::default();
+        for (id, at) in [(1, [0.0, 0.0]), (2, [4.0, 0.0]), (3, [4.0, 4.0])] {
+            sketch.add_point(SketchEntityId(id), at).expect("point");
+        }
+        let line = |sketch: &mut Sketch2D, id, ends: [u64; 2]| {
+            let added = sketch.add_line(SketchEntityId(id), ends.map(SketchEntityId));
+            added.expect("line");
+        };
+        line(&mut sketch, 4, [1, 2]);
+        line(&mut sketch, 5, [1, 3]);
+        for (id, entity) in [(80, 1), (81, 2)] {
+            sketch
+                .add_fix_point(id, SketchEntityId(entity))
+                .expect("fix");
+        }
+        let mut angle = request("angle", &[4, 5]);
+        angle.text_point = Some(place.to_vec());
+        let size = SketchConstraintSlice::measured_size(&sketch, &angle).expect("size");
+        assert!((size.value.to_degrees() - degrees).abs() < 1e-9, "{size:?}"); // tol:test
+        angle.expression = format!("{turned} deg");
+        add(&mut sketch, &angle).expect("angle");
+        let end = sketch.point(SketchEntityId(3)).expect("end").position;
+        let direction = end[1].atan2(end[0]).to_degrees();
+        assert!((direction - 60.0).abs() < 1e-6, "{place:?}: {direction}"); // tol:test
+    }
+}
