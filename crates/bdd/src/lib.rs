@@ -34,6 +34,7 @@ mod scroll_into_view;
 mod sketch_points;
 pub mod snapshot;
 pub mod step_bindings;
+pub mod step_index;
 pub mod steps;
 pub mod wait;
 pub mod world;
@@ -82,7 +83,7 @@ pub use report::{
 };
 pub use sketch_points::mm_point;
 pub use snapshot::{is_strict_pinned, resolve_verified_root};
-pub use step_bindings::{StepBindingSummary, evaluate_step_bindings, evaluate_step_bindings_with};
+pub use step_bindings::{StepBindingSummary, evaluate_step_bindings};
 pub use wait::{PumpOutcome, PumpTimeoutError, pump_until};
 pub use world::{
     AssemblyBddState, BddWorld, DrawingBddState, PartBddState, ShellBddState, SketchBddState,

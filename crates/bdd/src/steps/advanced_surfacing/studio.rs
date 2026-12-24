@@ -147,11 +147,6 @@ fn when_measure_distance_between_them(world: &mut BddWorld) {
     click_ui(world, "OK");
 }
 
-#[then("a locator displays 50 mm")]
-fn then_locator_displays_50_mm(_world: &mut BddWorld) {
-    expect::not_implemented("a locator displays 50 mm");
-}
-
 #[then("moving one point updates the displayed value")]
 fn then_moving_one_point_updates_value(_world: &mut BddWorld) {
     expect::not_implemented("moving one point updates the displayed value");

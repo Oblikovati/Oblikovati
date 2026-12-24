@@ -40,7 +40,7 @@ fn given_picked_object_at(world: &mut BddWorld, x: f64, y: f64, z: f64) {
     submit_line(world, &format!("MOVE {x} {y} {z}"));
 }
 
-#[when(regex = r#"^I type "([^"]+)"$"#)]
+#[when(regex = r#"^I type "((?:r )?-?\d+ -?\d+ -?\d+)"$"#)]
 fn when_type_move_entry(world: &mut BddWorld, entry: String) {
     submit_line(world, &entry);
 }

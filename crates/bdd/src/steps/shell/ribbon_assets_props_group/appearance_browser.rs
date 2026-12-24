@@ -7,15 +7,9 @@ use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("the user opens the Appearance Browser")]
-fn open_appearance_browser(world: &mut BddWorld) {
-    ensure_live_part(world);
-    open_panel(world, "Shell.MaterialAppearanceBrowser");
-}
-
 #[given("the Appearance Browser is open")]
-fn browser_open(world: &mut BddWorld) {
-    ensure_live_part(world);
-    open_panel(world, "Shell.MaterialAppearanceBrowser");
+fn open_appearance_browser(world: &mut BddWorld) {
+    crate::steps::shell::appearance::open_browser(world);
 }
 
 #[given("the user selects the project appearance library")]

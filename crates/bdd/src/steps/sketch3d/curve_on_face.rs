@@ -2,8 +2,8 @@
 //! Black-box Cucumber steps for 3D Sketch -> Curve On Face (`features/sketch3d/curve-on-face`) (#4303).
 
 use super::constraint_ops::{
-    active_sketch3d, assert_status_contains, assert_tooltip_any, assert_ui_absent,
-    assert_ui_contains, bodies_list, create_named_sketch3d, ids_of_kind, start_tool, status_text,
+    active_sketch3d, assert_tooltip_any, assert_ui_absent, assert_ui_contains, bodies_list,
+    create_named_sketch3d, ids_of_kind, start_tool, status_text,
 };
 use crate::steps::expect;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
@@ -51,16 +51,6 @@ fn when_click_on_face_viewport(world: &mut BddWorld) {
 #[then("the second point is the current spline endpoint")]
 fn then_curve_on_face_visual_feedback(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     expect::not_implemented(&step.value);
-}
-
-#[then(
-    "the prompt reads \"Select next point on face, snap vertex on face or double click to end spline.\""
-)]
-fn then_prompt_reads_select_next_point(world: &mut BddWorld) {
-    assert_status_contains(
-        world,
-        "Select next point on face, snap vertex on face or double click to end spline.",
-    );
 }
 
 #[when("the user double-clicks a new endpoint on the face")]

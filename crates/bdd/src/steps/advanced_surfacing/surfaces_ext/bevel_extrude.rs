@@ -267,7 +267,6 @@ fn when_attempt_combine(world: &mut BddWorld) {
 }
 
 #[then("no surface is created and the prompt explains that the outline must have four sides")]
-#[then(r#"the build fails with "outline is not four-sided""#)]
 fn then_combine_rejected(world: &mut BddWorld) {
     assert_live_ui_text(world, "four");
 }

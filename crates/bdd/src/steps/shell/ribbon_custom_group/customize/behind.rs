@@ -135,6 +135,7 @@ fn shell_has_one_face(world: &mut BddWorld) {
 }
 
 #[when("the user cancels Shell")]
+#[when("the user cancels Shell from its properties panel")]
 fn cancel_shell(world: &mut BddWorld) {
     click(world, "button", "Cancel");
 }
@@ -142,6 +143,8 @@ fn cancel_shell(world: &mut BddWorld) {
 /// The preview draws the open block, thus the picture is evidence for a person only.
 #[then("the model preview shows the selected face removed")]
 #[then("the model preview reflects the selected face")]
+#[then("the model preview shows the shell cutaway")]
+#[then("the model preview remains visible")]
 #[then("the selected-face preview remains visible")]
 fn preview_is_drawn(world: &mut BddWorld) {
     expect::text_shown(world, &["Remove Faces: 1"]);

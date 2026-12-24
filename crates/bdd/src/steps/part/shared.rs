@@ -87,7 +87,7 @@ pub(super) fn type_part_text(world: &mut BddWorld, text: &str) {
 
 /// Focus an accessible input widget, clear its existing text (`Cmd+A` on macOS, `Ctrl+A`
 /// elsewhere, then `BackSpace`), and type `text`.
-pub(super) fn replace_part_field_text(world: &mut BddWorld, label: &str, text: &str) {
+pub(crate) fn replace_part_field_text(world: &mut BddWorld, label: &str, text: &str) {
     click_part_widget(world, label);
     select_all_text(world);
     tap_part_key(world, "BackSpace");

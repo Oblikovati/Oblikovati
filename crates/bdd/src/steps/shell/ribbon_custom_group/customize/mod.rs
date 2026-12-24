@@ -19,3 +19,5 @@ mod view;
 mod window;
 mod window_state;
 mod wording;
+
+pub(crate) use drive::add_user_command;

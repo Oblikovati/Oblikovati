@@ -282,7 +282,7 @@ fn step_binding_diagnostic_verifies_real_compiled_cucumber_bindings() {
     assert_eq!(diag.unbound_steps, 1);
     assert_eq!(diag.ambiguous_steps, 0);
     assert!(
-        diag.sample_unbound_steps
+        diag.unbound
             .iter()
             .any(|s| s.contains("intentionally nonexistent step"))
     );

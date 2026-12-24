@@ -59,10 +59,10 @@ fn when_drag_box_right_to_left(world: &mut BddWorld) {
     click_ui(world, "OK");
 }
 
-#[when(regex = r#"^I enter "([^"]+)"$"#)]
-fn when_enter_wildcard(world: &mut BddWorld, pattern: String) {
+#[when(r#"I enter "door_*""#)]
+fn when_enter_wildcard(world: &mut BddWorld) {
+    world.type_text("door_*").expect("type the pattern");
     tap_named_key(world, "Return");
-    assert!(!pattern.is_empty(), "expected non-empty step parameter");
 }
 
 #[when("I pick all objects")]

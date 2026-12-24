@@ -172,11 +172,6 @@ fn when_browser_tree_open_search(world: &mut BddWorld) {
     click_control(world, "Model");
 }
 
-#[when(expr = "I enter {string}")]
-fn when_browser_tree_enter_query(world: &mut BddWorld, query: String) {
-    type_live_text(world, &query);
-}
-
 #[then("matching work point rows are shown in the browser")]
 fn then_browser_tree_work_point_rows(_world: &mut BddWorld) {
     expect::not_implemented("matching work point rows are shown in the browser");

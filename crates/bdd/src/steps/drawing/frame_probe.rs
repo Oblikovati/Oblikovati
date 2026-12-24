@@ -192,6 +192,31 @@ pub(crate) fn assert_label_has_rectangular_frame(world: &mut BddWorld, label: &s
     );
 }
 
+/// The colors in areas of the screen (left, top, width, height), with `side` probes on each side.
+/// All areas are of one frame.
+pub(crate) fn pictures_at(
+    world: &mut BddWorld,
+    places: &[[i16; 4]],
+    side: usize,
+) -> Vec<Vec<[u8; 3]>> {
+    let img = capture_framebuffer(world);
+    let nodes = world.query_widgets().unwrap_or_default();
+    let fallback = world.shell.os_window.as_ref().map(|w| w.bounds);
+    let client = client_bounds_from_nodes(&nodes, fallback);
+    let areas = places.iter().map(|place| frame_rect(client, *place, &img));
+    areas.map(|area| probes(&img, area, side)).collect()
+}
+
+fn probes(img: &RgbaImage, [x, y, width, height]: [i32; 4], side: usize) -> Vec<[u8; 3]> {
+    let count = side as i32;
+    let at = |start: i32, size: i32, index: i32| start + (2 * index + 1) * size / (2 * count);
+    let places = (0..count).flat_map(|row| (0..count).map(move |column| (column, row)));
+    let color = |(column, row)| rgb_at(img, at(x, width, column), at(y, height, row));
+    places
+        .map(|place| color(place).unwrap_or_default())
+        .collect()
+}
+
 /// The part of a view that must have a colour other than the paper.
 const FILLED_PART: f64 = 0.2;
 const PROBES: i32 = 12;

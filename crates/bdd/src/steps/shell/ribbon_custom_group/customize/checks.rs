@@ -245,7 +245,6 @@ fn dialog_stays(world: &mut BddWorld, step: &Step) {
 #[then("Apply remains disabled")]
 #[then("Close is available while Cancel and Apply are disabled")]
 #[then("Close is available while Cancel and Apply are unavailable")]
-#[then("OK and Apply are enabled in the Appearance Editor")]
 #[then(regex = r"^cancels and Apply are unavailable because no edits are staged$")]
 #[then("the dialog offers OK, Cancel, and Apply")]
 fn dialog_buttons(world: &mut BddWorld, step: &Step) {

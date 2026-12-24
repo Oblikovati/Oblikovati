@@ -3,9 +3,7 @@
 
 use crate::steps::expect;
 use crate::{
-    steps::advanced_surfacing::shared::{
-        assert_live_ui_text, create_nurbs_primitive, submit_line, submit_line_raw,
-    },
+    steps::advanced_surfacing::shared::{create_nurbs_primitive, submit_line, submit_line_raw},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -36,11 +34,6 @@ fn given_trimmed_region_with_hole(world: &mut BddWorld) {
 #[when("I trim convert it")]
 fn when_trim_convert_hole(world: &mut BddWorld) {
     let _ = submit_line_raw(world, "TRIMCONVERT TrimHolePatch");
-}
-
-#[then(r#"the build fails with "region must be four-sided without holes""#)]
-fn then_trim_convert_hole_fails(world: &mut BddWorld) {
-    assert_live_ui_text(world, "holes");
 }
 
 #[given("Insert is active with Type Span")]

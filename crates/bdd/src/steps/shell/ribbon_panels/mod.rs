@@ -8,6 +8,7 @@ mod display_actions;
 mod display_checks;
 mod display_given;
 mod display_then;
+mod docked_shell;
 mod drive;
 mod expansion_actions;
 mod expansion_checks;

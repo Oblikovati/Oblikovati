@@ -190,6 +190,10 @@ fn right_click_command(world: &mut BddWorld, step: &Step) {
         .expect("right-click the command");
 }
 
+pub(super) fn move_to_expanded(world: &mut BddWorld, command: &str) {
+    move_command(world, command, TO_AREA);
+}
+
 fn move_command(world: &mut BddWorld, command: &str, row: &str) {
     let node = if row == TO_MAIN {
         in_area(world, command)

@@ -97,11 +97,6 @@ fn when_set_continuity_g3(world: &mut BddWorld) {
     let _ = submit_line_raw(world, "CONTINUITY g3");
 }
 
-#[then(r#"the build fails with "degree too low for G3" and the last valid result stays dotted"#)]
-fn then_g3_deg5_fails(world: &mut BddWorld) {
-    assert_live_ui_text(world, "G3");
-}
-
 #[given("a disposable scene contains a curve animated along a path over frames 1 to 30")]
 #[given("the same animated curve")]
 #[given("a curve animated from frame 1 to 30")]
@@ -223,11 +218,6 @@ fn given_deg3_locked_rows(world: &mut BddWorld) {
 #[when("I align with Continuity Curvature")]
 fn when_align_curvature_locked(world: &mut BddWorld) {
     let _ = submit_line_raw(world, "SURFALIGN LockedDeg3 g2");
-}
-
-#[then(r#"the build fails with "insufficient free CV rows""#)]
-fn then_align_insufficient_cv_rows(world: &mut BddWorld) {
-    assert_live_ui_text(world, "CV rows");
 }
 
 #[given("three patches near a scanned mesh")]

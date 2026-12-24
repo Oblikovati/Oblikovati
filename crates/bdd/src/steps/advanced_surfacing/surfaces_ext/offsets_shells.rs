@@ -196,8 +196,3 @@ fn given_two_planes(world: &mut BddWorld) {
     create_nurbs_primitive(world, "plane", "PlaneA");
     create_nurbs_primitive(world, "plane", "PlaneB");
 }
-
-#[then(r#"no curve is created and the prompt reads "surfaces do not intersect""#)]
-fn then_parallel_planes_no_curve(world: &mut BddWorld) {
-    assert_live_ui_text(world, "intersect");
-}
