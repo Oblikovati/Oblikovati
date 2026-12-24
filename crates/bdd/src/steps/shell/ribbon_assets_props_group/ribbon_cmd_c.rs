@@ -192,17 +192,11 @@ fn replacement_text_is_visible(_world: &mut BddWorld, step: &cucumber::gherkin::
 
 #[when("the user presses Ctrl+Z")]
 fn undo_edit(world: &mut BddWorld) {
-    if world.is_sketch3d() {
-        return crate::steps::sketch3d::common_steps::when_press_ctrl_z(world);
-    }
-    tap_live_key(world, "Escape");
+    crate::steps::sketch3d::common_steps::when_press_ctrl_z(world);
 }
 
 #[when("the user presses Ctrl+Y")]
 #[when("the user presses Redo")]
 fn redo_edit(world: &mut BddWorld) {
-    if world.is_sketch3d() {
-        return crate::steps::sketch3d::common_steps::when_press_ctrl_y(world);
-    }
-    tap_live_key(world, "Escape");
+    crate::steps::sketch3d::common_steps::when_press_ctrl_y(world);
 }

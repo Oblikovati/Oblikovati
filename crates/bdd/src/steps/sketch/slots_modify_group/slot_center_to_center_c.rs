@@ -1,150 +1,209 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box 2D Sketch `slot-center-to-center` (slot_center_to_center_c) Cucumber steps (#4306).
+//! Steps of the command Center to Center Slot in the live window: the width dimension (#4430).
 
-use super::common;
+use super::{
+    super::{
+        dimensions_group::{annotation, round_tool},
+        measure_tool,
+        primitives_group::rect_tool,
+    },
+    common, slot_tool,
+};
 use crate::steps::expect;
 use crate::world::BddWorld;
-use cucumber::{given, then, when};
+use cucumber::{gherkin::Step, given, then, when};
 
-#[then("its Radius is 1.500 mm and Diameter is 3.000 mm")]
-fn verify_cap_radius_1_5_diameter_3(world: &mut BddWorld) {
-    expect::text_shown(world, &["Radius", "1.500 mm", "Diameter", "3.000 mm"]);
+#[then("the numeric entry clears while the width stage remains active")]
+fn numeric_entry_clears_while_width_stage_remains(world: &mut BddWorld) {
+    slot_tool::asks_for_width(world);
+    rect_tool::typed_size_is_gone(world, "Width");
 }
 
-#[then("its arc Length is 4.712 mm and Angle is 180.00 degrees")]
-fn verify_cap_length_4_712_angle_180(_world: &mut BddWorld) {
-    expect::not_implemented("its arc Length is 4.712 mm and Angle is 180.00 degrees");
-}
-
-#[then("Measure closes and the slot remains")]
-fn measure_closes_slot_remains(_world: &mut BddWorld) {
-    expect::not_implemented("Measure closes and the slot remains");
+#[then("Ready returns with 34 dimensions needed and no new visible slot")]
+fn ready_returns_with_34_dimensions_needed_and(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
+    slot_tool::needs(world, 34);
+    slot_tool::nothing_new(world);
 }
 
 #[given(
     "the user creates an oblique Center to Center Slot using numeric width 3 mm and exits the command"
 )]
-fn create_oblique_width_3_and_exit(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+fn creates_an_oblique_center_to_center_slot(world: &mut BddWorld) {
+    slot_tool::draw_with_width(world, "3");
+    slot_tool::leave(world);
 }
 
 #[given("the oblique slot has numeric width 3")]
-fn verify_oblique_slot_width_3(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+fn oblique_slot_has_numeric_width_3(world: &mut BddWorld) {
+    slot_tool::is_drawn(world);
+    annotation::shown(world, &["3"]);
 }
 
 #[when("the user activates Dimension and click its width annotation")]
-fn activate_dimension_and_click_width(world: &mut BddWorld) {
-    common::solve_active(world);
+#[given("the user opens the width annotation editor")]
+fn activates_dimension_and_click_its_width_annotation(world: &mut BddWorld) {
+    rect_tool::open_editor(world, "3");
 }
 
 #[then("Edit Dimension d18 displays 3 mm")]
 #[then("d18 still displays 3 mm")]
-fn edit_dimension_d18_displays_3_mm(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn edit_dimension_d18_displays_3_mm(world: &mut BddWorld) {
+    round_tool::editor_holds(world, "d18", "3 mm");
 }
 
 #[when("the user enters 4 and press Escape")]
-fn enter_4_and_escape(world: &mut BddWorld) {
-    common::tap_key_step(world, "Escape");
+fn enters_4_and_press_escape(world: &mut BddWorld) {
+    rect_tool::type_and_escape(world, "4");
 }
 
 #[when("the user reopens the same annotation")]
-fn reopen_same_annotation(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.StraightSlot");
-}
-
-#[given("the user opens the width annotation editor")]
-fn given_open_width_editor(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+fn reopens_same_annotation(world: &mut BddWorld) {
+    rect_tool::reopen(world);
 }
 
 #[when("the user enters 4 and press Return")]
-fn enter_4_and_return(world: &mut BddWorld) {
-    common::tap_key_step(world, "Return");
+fn enters_4_and_press_return(world: &mut BddWorld) {
+    annotation::type_value(world, "4");
 }
 
 #[then("the editor closes and the slot visibly widens with annotation 4")]
-fn editor_closes_and_slot_widens(_world: &mut BddWorld) {
-    expect::not_implemented("the editor closes and the slot visibly widens with annotation 4");
+fn editor_closes_and_slot_visibly_widens_with(world: &mut BddWorld) {
+    round_tool::editor_closed(world);
+    annotation::shown(world, &["4"]);
+    slot_tool::is_wide(world, 4.0);
 }
 
 #[then("the centerline also moves on screen")]
-fn centerline_moves_or_updates(_world: &mut BddWorld) {
-    expect::not_implemented("the centerline also moves on screen");
+fn centerline_also_moves_on_screen(world: &mut BddWorld) {
+    slot_tool::centerline_moved(world);
 }
 
 #[then("Ready reports 38 dimensions needed and the wider slot remains")]
-fn ready_38_and_wider_slot(_world: &mut BddWorld) {
-    expect::not_implemented("Ready reports 38 dimensions needed and the wider slot remains");
+fn ready_reports_38_dimensions_needed_and_wider(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
+    slot_tool::needs(world, 38);
+    slot_tool::is_wide(world, 4.0);
 }
 
 #[given(
     "the reconstructed oblique slot has fixed cap centers and a 3 mm width dimension named d18"
 )]
-fn verify_reconstructed_width_3_d18(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+fn reconstructed_oblique_slot_has_fixed_cap_centers(world: &mut BddWorld) {
+    slot_tool::is_wide(world, 3.0);
+    rect_tool::open_editor(world, "3");
+    round_tool::editor_holds(world, "d18", "3 mm");
+    slot_tool::leave(world);
 }
 
 #[given("the user edits the width annotation d18 to 4 mm and accepts it in this session")]
 #[given("the user edits the width annotation from 3 mm to 4 mm and accepts it in this session")]
-fn edit_d18_to_4_in_session(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
-}
-
-#[given("the reconstructed slot outline is visible")]
-fn verify_reconstructed_outline_visible(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
-}
-
-#[when("the user opens Measure and select both cap Curves")]
-#[when("the user opens Measure and selects both cap Curves")]
-fn open_measure_select_both_caps(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
-    common::seed_arc(world, [10.0, 0.0], [12.0, 2.0], [10.0, 4.0]);
+fn edits_width_annotation_d18_to_4_mm(world: &mut BddWorld) {
+    rect_tool::change(world, "3", "4");
 }
 
 #[then("both report radius 2.000 mm, diameter 4.000 mm and arc length 6.283 mm")]
-fn verify_both_caps_2000_4000_6283(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "both report radius 2.000 mm, diameter 4.000 mm and arc length 6.283 mm",
+fn both_report_radius_2_000_mm_diameter(world: &mut BddWorld) {
+    slot_tool::both_caps_report(
+        world,
+        &["Radius 2.000 mm", "Diameter 4.000 mm", "Length 6.283 mm"],
     );
 }
 
 #[then("both sweeps are 180.00 degrees")]
-fn verify_both_sweeps_180(_world: &mut BddWorld) {
-    expect::not_implemented("both sweeps are 180.00 degrees");
+fn both_sweeps_are_180_00_degrees(world: &mut BddWorld) {
+    slot_tool::both_caps_report(world, &["Angle 180.00 deg"]);
 }
 
 #[then("their center distance is 8.847 mm and maximum distance is 12.847 mm")]
-fn verify_center_8847_max_12847(world: &mut BddWorld) {
-    expect::text_shown(world, &["8.847 mm"]);
-    expect::text_shown(world, &["distance", "12.847 mm"]);
-}
-
-#[then("their displayed centers are (0.000, -1.248, 9.383) and (0.000, -3.723, 0.889) mm")]
-fn verify_displayed_centers_oblique(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "their displayed centers are (0.000, -1.248, 9.383) and (0.000, -3.723, 0.889) mm",
+fn their_center_distance_is_8_847_mm(world: &mut BddWorld) {
+    measure_tool::reports(
+        world,
+        &["Center Distance 8.847 mm", "Maximum Distance 12.847 mm"],
     );
 }
 
+#[then("their displayed centers are (0.000, -1.248, 9.383) and (0.000, -3.723, 0.889) mm")]
+fn their_displayed_centers_are_0_000_1(world: &mut BddWorld) {
+    measure_tool::reports(
+        world,
+        &[
+            "Center Point (0.000, -1.248, 9.383) mm",
+            "Center Point (0.000, -3.723, 0.889) mm",
+        ],
+    );
+}
+
+#[given("the reconstructed slot outline is visible")]
+fn reconstructed_slot_outline_is_visible(world: &mut BddWorld) {
+    slot_tool::has_caps(world);
+}
+
 #[given("the user opens and closes Measure and presses Escape")]
-fn open_close_measure_and_escape(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+fn opens_and_closes_measure_and_presses_escape(world: &mut BddWorld) {
+    measure_tool::open(world);
+    measure_tool::close(world);
+    common::tap_key_step(world, "Escape");
 }
 
 #[then("the narrower profile and width annotation 3 return")]
-fn narrower_profile_and_3_return(_world: &mut BddWorld) {
-    expect::not_implemented("the narrower profile and width annotation 3 return");
+fn narrower_profile_and_width_annotation_3_return(world: &mut BddWorld) {
+    slot_tool::is_wide(world, 3.0);
+    annotation::shown(world, &["3"]);
 }
 
 #[then("the wider profile and width annotation 4 return")]
-fn wider_profile_and_4_return(_world: &mut BddWorld) {
-    expect::not_implemented("the wider profile and width annotation 4 return");
+fn wider_profile_and_width_annotation_4_return(world: &mut BddWorld) {
+    slot_tool::is_wide(world, 4.0);
+    annotation::shown(world, &["4"]);
 }
 
 #[then("the readout remains 38 dimensions needed")]
-fn readout_remains_38(_world: &mut BddWorld) {
-    expect::not_implemented("the readout remains 38 dimensions needed");
+fn readout_remains_38_dimensions_needed(world: &mut BddWorld) {
+    slot_tool::needs(world, 38);
+}
+
+#[given(
+    "an arch-shaped spline and two reconstructed straight-slot outlines are visible with 39 dimensions needed"
+)]
+fn an_arch_shaped_spline_and_two_reconstructed(world: &mut BddWorld) {
+    slot_tool::needs(world, 39);
+    slot_tool::has_caps(world);
+}
+
+#[given("an arch-shaped spline and two reconstructed straight-slot outlines are visible")]
+fn an_arch_shaped_spline_and_two_reconstructed_2(world: &mut BddWorld) {
+    slot_tool::has_caps(world);
+}
+
+#[given("the arch is the retained result of Mirror with Self Symmetric enabled")]
+#[given(
+    "the user starts Center to Center Slot, clicks the first center at (1500, 900), enters length 10, angle 0 and width 4, and accepts the trial"
+)]
+fn arch_is_retained_result_of_mirror_with(_world: &mut BddWorld, step: &Step) {
+    expect::not_implemented(&step.value);
+}
+
+#[given("the user exits the command with Escape")]
+fn exits_command_with_escape(world: &mut BddWorld) {
+    slot_tool::leave(world);
+}
+
+#[when("the user starts Center to Center Slot and clicks the first center at (1500, 900)")]
+fn starts_center_to_center_slot_and_clicks(_world: &mut BddWorld, step: &Step) {
+    expect::not_implemented(&step.value);
+}
+
+#[then("lower geometry appears with a changed outline of the earlier spline")]
+#[then("the lower geometry and loop-like spline outline return with readout 40")]
+#[then("the lower trial geometry disappears and the earlier arch returns with readout 39")]
+#[then("the earlier arch and readout 39 return as the final retained state")]
+fn lower_geometry_appears_with_a_changed_outline(_world: &mut BddWorld, step: &Step) {
+    expect::not_implemented(&step.value);
+}
+
+#[then("the changed state remains and Ready reports 40 dimensions needed")]
+fn changed_state_remains_and_ready_reports_40(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
+    slot_tool::needs(world, 40);
 }

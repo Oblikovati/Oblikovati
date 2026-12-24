@@ -14,7 +14,7 @@ mod tests;
 mod view;
 
 pub(super) use chooser::{choose_candidate, chooser_open};
-pub(super) use framing::look_at_sketch;
+pub(super) use framing::{from_view, look_at_area, look_at_sketch, to_view};
 pub(super) use seed::{
     seed_crossed_rectangle, seed_dimensioned_arc, seed_rectangle, seed_rectangle_and_circle,
     seed_separate_line,
@@ -60,6 +60,17 @@ pub(super) enum Target {
     /// Straight below the middle of the first line, away from all curves.
     BelowLine,
     Empty,
+}
+
+/// The pixel of a place on the sketch plane, in centimeters.
+///
+/// # Example
+/// `pick::pixel_at(world, [0.0; 2])` is the pixel of the origin.
+pub(super) fn pixel_at(world: &BddWorld, at: [f64; 2]) -> [i16; 2] {
+    let pixel = screen_sketch(world).1.pixel(at);
+    pixel
+        .unwrap_or_else(|| panic!("place {at:?}: expected in the view"))
+        .map(|part| part.round() as i16)
 }
 
 /// # Example

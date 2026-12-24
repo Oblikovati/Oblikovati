@@ -284,6 +284,10 @@ fn then_accepted_point_disappears(world: &mut BddWorld) {
 
 #[then("the point marker returns at its prior location")]
 fn then_point_marker_returns(world: &mut BddWorld) {
+    // The same words are in the Precise Input feature of a 2D sketch.
+    if crate::steps::sketch::typed_point_returned(world) {
+        return;
+    }
     assert_eq!(
         count_kind(world, SKETCH3_D_ENTITY_POINT.0.as_ref()),
         1,

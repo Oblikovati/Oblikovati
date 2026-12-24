@@ -91,6 +91,23 @@ pub(crate) fn field_value(world: &BddWorld, label: &str, value: &str) {
     });
 }
 
+/// The number in the field `label`, without its unit.
+///
+/// # Example
+/// `expect::number_in_field(world, "Height") > 0.0`
+pub(crate) fn number_in_field(world: &BddWorld, label: &str) -> f64 {
+    let nodes = world.query_widgets().expect("query widgets");
+    let node = named_control(&nodes, label);
+    let shown = node
+        .unwrap_or_else(|| panic!("field {label:?}: expected on the screen"))
+        .value
+        .clone();
+    let number = shown.split_whitespace().next().unwrap_or_default();
+    number
+        .parse()
+        .unwrap_or_else(|_| panic!("field {label:?}: expected a number, got {shown:?}"))
+}
+
 /// An empty value has no words, thus only an empty field holds it.
 fn holds(shown: &str, value: &str) -> bool {
     if value.is_empty() {
@@ -240,6 +257,21 @@ pub(crate) fn dialog_open(world: &BddWorld, open: bool) {
 /// `expect::menu_open(world, false)`
 pub(crate) fn menu_open(world: &BddWorld, open: bool) {
     any_of_kind(world, |n| n.role == "menu", "menu", open);
+}
+
+/// No dialog is open, apart from the panels with a title in `panels`, such as the panel of the
+/// tool in use.
+///
+/// # Example
+/// `expect::no_dialog_except(world, &["Extend"])`
+pub(crate) fn no_dialog_except(world: &BddWorld, panels: &[&str]) {
+    let is_panel = |node: &A11yNode| panels.iter().any(|title| node.name == *title);
+    any_of_kind(
+        world,
+        |node| is_dialog(node) && !is_panel(node),
+        "dialog",
+        false,
+    );
 }
 
 fn any_of_kind(world: &BddWorld, of_kind: impl Fn(&A11yNode) -> bool, kind: &str, open: bool) {

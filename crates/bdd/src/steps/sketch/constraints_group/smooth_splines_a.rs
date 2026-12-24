@@ -58,14 +58,13 @@ fn junction_has_different_initial_directions(world: &mut BddWorld) {
 }
 
 #[given(regex = r"^the sketch shows (\d+) dimensions needed$")]
-fn sketch_shows_dimensions_needed_given(world: &mut BddWorld, count: usize) {
-    assert!(count > 0, "expected positive DOF seed, got {count}");
-    common::ensure_active_sketch(world);
+fn sketch_shows_dimensions_needed_given(world: &mut BddWorld, count: i64) {
+    expect::dimensions_needed(world, count);
 }
 
 #[then(regex = r"^the sketch shows (\d+) dimensions needed$")]
-fn sketch_shows_dimensions_needed_then(world: &mut BddWorld, count: usize) {
-    common::verify_dof_within_bound(world, count);
+fn sketch_shows_dimensions_needed_then(world: &mut BddWorld, count: i64) {
+    expect::dimensions_needed(world, count);
 }
 
 #[when("the user invoke the identified Smooth icon in the current ribbon layout")]

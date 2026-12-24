@@ -25,7 +25,7 @@ const BELOW_PART: f64 = 0.25;
 ///
 /// # Example
 /// `line_tool::ends(world, 0)`
-pub(super) fn ends(world: &BddWorld, number: usize) -> [Place; 2] {
+pub(in crate::steps::sketch) fn ends(world: &BddWorld, number: usize) -> [Place; 2] {
     let rows = active_sketch_entities(world);
     let mut lines = rows.iter().filter(|row| row.kind == "line");
     let line = lines.nth(number).map(places);
@@ -43,7 +43,7 @@ fn places(row: &oblikovati_api::wire::SketchEntityInfo) -> Vec<Place> {
 ///
 /// # Example
 /// `measure_tool::select(world, &line_tool::both_ends(world, 0))`
-pub(super) fn both_ends(world: &BddWorld, number: usize) -> [Target; 2] {
+pub(in crate::steps::sketch) fn both_ends(world: &BddWorld, number: usize) -> [Target; 2] {
     ends(world, number).map(Target::At)
 }
 
@@ -51,7 +51,7 @@ pub(super) fn both_ends(world: &BddWorld, number: usize) -> [Target; 2] {
 ///
 /// # Example
 /// `pick::click(world, line_tool::curve(world, 1))`
-pub(super) fn curve(world: &BddWorld, number: usize) -> Target {
+pub(in crate::steps::sketch) fn curve(world: &BddWorld, number: usize) -> Target {
     along(ends(world, number), INSIDE_PART)
 }
 
@@ -59,7 +59,7 @@ pub(super) fn curve(world: &BddWorld, number: usize) -> Target {
 ///
 /// # Example
 /// `pick::click(world, line_tool::middle(world, 0))`
-pub(super) fn middle(world: &BddWorld, number: usize) -> Target {
+pub(in crate::steps::sketch) fn middle(world: &BddWorld, number: usize) -> Target {
     along(ends(world, number), 0.5)
 }
 
@@ -71,7 +71,7 @@ fn along([from, to]: [Place; 2], part: f64) -> Target {
 ///
 /// # Example
 /// `pick::hover(world, line_tool::below(world, 1))`
-pub(super) fn below(world: &BddWorld, number: usize) -> Target {
+pub(in crate::steps::sketch) fn below(world: &BddWorld, number: usize) -> Target {
     let [from, to] = ends(world, number);
     let space = length_of([from, to]) * BELOW_PART;
     Target::At([(from[0] + to[0]) / 2.0, from[1].min(to[1]) - space])
@@ -81,7 +81,7 @@ pub(super) fn below(world: &BddWorld, number: usize) -> Target {
 ///
 /// # Example
 /// `line_tool::free_points(world)`
-pub(super) fn free_points(world: &BddWorld) -> Vec<Target> {
+pub(in crate::steps::sketch) fn free_points(world: &BddWorld) -> Vec<Target> {
     let rows = active_sketch_entities(world);
     let of_kind = |kind: &'static str| rows.iter().filter(move |row| row.kind == kind);
     let used: Vec<Place> = of_kind("line").flat_map(places).collect();
@@ -94,7 +94,7 @@ pub(super) fn free_points(world: &BddWorld) -> Vec<Target> {
 ///
 /// # Example
 /// `line_tool::select(world, &line_tool::both_ends(world, 1))`
-pub(super) fn select(world: &mut BddWorld, picks: &[Target]) {
+pub(in crate::steps::sketch) fn select(world: &mut BddWorld, picks: &[Target]) {
     round_tool::leave(world);
     round_tool::press_d(world);
     for target in picks {
@@ -107,7 +107,7 @@ pub(super) fn select(world: &mut BddWorld, picks: &[Target]) {
 ///
 /// # Example
 /// `line_tool::select_size(world, &[line_tool::curve(world, 0)], "Vertical")`
-pub(super) fn select_size(world: &mut BddWorld, picks: &[Target], measure: &str) {
+pub(in crate::steps::sketch) fn select_size(world: &mut BddWorld, picks: &[Target], measure: &str) {
     select(world, picks);
     pick::right_click(world, Target::Empty);
     annotation::choose_row(world, measure);
@@ -117,7 +117,7 @@ pub(super) fn select_size(world: &mut BddWorld, picks: &[Target], measure: &str)
 ///
 /// # Example
 /// `line_tool::place_size(world, &[line_tool::curve(world, 1)], "Vertical")`
-pub(super) fn place_size(world: &mut BddWorld, picks: &[Target], measure: &str) {
+pub(in crate::steps::sketch) fn place_size(world: &mut BddWorld, picks: &[Target], measure: &str) {
     annotation::note_shape(world);
     select_size(world, picks, measure);
     annotation::place_text(world);
@@ -127,7 +127,7 @@ pub(super) fn place_size(world: &mut BddWorld, picks: &[Target], measure: &str) 
 ///
 /// # Example
 /// `line_tool::make(world, (&picks, "Horizontal"), ("15.4147014 mm", "20"))`
-pub(super) fn make(
+pub(in crate::steps::sketch) fn make(
     world: &mut BddWorld,
     (picks, measure): (&[Target], &str),
     (first, value): (&str, &str),
@@ -142,7 +142,7 @@ pub(super) fn make(
 ///
 /// # Example
 /// `line_tool::accept(world)`
-pub(super) fn accept(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn accept(world: &mut BddWorld) {
     super::ops::tap_key(world, "Return");
     round_tool::editor_closed(world);
     round_tool::leave(world);
@@ -152,7 +152,7 @@ pub(super) fn accept(world: &mut BddWorld) {
 ///
 /// # Example
 /// `line_tool::moved_to(world, "40")`
-pub(super) fn moved_to(world: &BddWorld, text: &str) {
+pub(in crate::steps::sketch) fn moved_to(world: &BddWorld, text: &str) {
     round_tool::editor_closed(world);
     annotation::shown(world, &[text]);
     annotation::shape_changed(world);
@@ -162,7 +162,7 @@ pub(super) fn moved_to(world: &BddWorld, text: &str) {
 ///
 /// # Example
 /// `line_tool::size_follows_pointer(world)`
-pub(super) fn size_follows_pointer(world: &BddWorld) {
+pub(in crate::steps::sketch) fn size_follows_pointer(world: &BddWorld) {
     let placed = fetch_active_dimensions(world).len();
     let extra = || (round_tool::numbers_in_view(world) == placed + 1).then_some(());
     let found = wait_for(SOLVE_TIME, extra);
@@ -182,7 +182,7 @@ fn length_of([from, to]: [Place; 2]) -> f64 {
 ///
 /// # Example
 /// `line_tool::is_long(world, 0, 40.162)`
-pub(super) fn is_long(world: &BddWorld, number: usize, millimetres: f64) {
+pub(in crate::steps::sketch) fn is_long(world: &BddWorld, number: usize, millimetres: f64) {
     let length = || length_of(ends(world, number)) * 10.0;
     settles(&format!("length of line {number}"), length, millimetres);
 }
@@ -191,7 +191,7 @@ pub(super) fn is_long(world: &BddWorld, number: usize, millimetres: f64) {
 ///
 /// # Example
 /// `line_tool::spans(world, 0, [20.0, 50.0])`
-pub(super) fn spans(world: &BddWorld, number: usize, millimetres: [f64; 2]) {
+pub(in crate::steps::sketch) fn spans(world: &BddWorld, number: usize, millimetres: [f64; 2]) {
     for (axis, expected) in millimetres.into_iter().enumerate() {
         let span = || {
             let [from, to] = ends(world, number);
@@ -215,7 +215,7 @@ fn settles(name: &str, read: impl Fn() -> f64, expected: f64) {
 ///
 /// # Example
 /// `line_tool::deltas(world, &[("X", "0.000"), ("Y", "25.597")])`
-pub(super) fn deltas(world: &BddWorld, expected: &[(&str, &str)]) {
+pub(in crate::steps::sketch) fn deltas(world: &BddWorld, expected: &[(&str, &str)]) {
     let rows = measure_tool::rows(world);
     let row = rows.iter().find_map(|row| row.strip_prefix("Delta ("));
     let row = row.unwrap_or_else(|| panic!("Measure: expected a Delta row in {rows:?}"));
@@ -230,6 +230,6 @@ pub(super) fn deltas(world: &BddWorld, expected: &[(&str, &str)]) {
 ///
 /// # Example
 /// `line_tool::two_points_measured(world)`
-pub(super) fn two_points_measured(world: &BddWorld) {
+pub(in crate::steps::sketch) fn two_points_measured(world: &BddWorld) {
     measure_tool::reports(world, &["Selection 1: Point", "Selection 2: Point"]);
 }

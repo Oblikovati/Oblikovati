@@ -68,11 +68,6 @@ fn enter_length_10_angle_0_separately(world: &mut BddWorld) {
     common::solve_active(world);
 }
 
-#[when("the user enters width 4 and press Return")]
-fn enter_width_4_and_return(world: &mut BddWorld) {
-    common::tap_key_step(world, "Return");
-}
-
 #[then("a rounded slot and construction centerline appear with annotations 10 and 4")]
 fn slot_and_centerline_with_10_and_4(_world: &mut BddWorld) {
     expect::not_implemented(

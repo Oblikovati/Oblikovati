@@ -3,7 +3,7 @@
 
 use crate::mm_point;
 use crate::world::BddWorld;
-use oblikovati_api::wire::{AddSketchEntityArgs, SketchArgs, SketchRectangleArgs};
+use oblikovati_api::wire::{AddSketchEntityArgs, SketchArgs};
 
 pub(super) use super::super::shared::*;
 pub(super) use super::super::shared_asserts::*;
@@ -75,22 +75,6 @@ pub(super) fn add_point(world: &mut BddWorld, pt: [f64; 2]) -> u64 {
         .expect("sketch.addEntity(point)");
     world.sketch.entity_count += 1;
     reply.entity_id
-}
-
-pub(super) fn add_rectangle(world: &mut BddWorld, width: &str, height: &str) -> i64 {
-    let sid = ensure_active_sketch(world);
-    let reply = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .rectangle(&SketchRectangleArgs {
-            sketch_index: sid,
-            width: width.into(),
-            height: height.into(),
-        })
-        .expect("sketch.rectangle");
-    world.sketch.entity_count += 4;
-    reply.profiles
 }
 
 pub(super) fn verify_profiles_present(world: &BddWorld) {
