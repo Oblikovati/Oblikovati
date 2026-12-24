@@ -383,10 +383,24 @@ fn populate_view_display_and_alignment(
 ) {
     info.crop_count = i64::from(view.crop.is_some());
     info.display_tangent_edges = view.display_tangent_edges;
-    info.aligned = view.aligned_to.is_some();
-    info.aligned_to = view.aligned_to.clone().unwrap_or_default();
+    // A projected view is in line with its parent until the user breaks the line.
+    let is_projected = view.kind == DRAWING_VIEW_PROJECTED;
+    let parent = view.parent_view.as_ref();
+    let parent = parent.filter(|_| is_projected && !view.alignment_broken);
+    let anchor = view.aligned_to.as_ref().or(parent);
+    info.aligned = anchor.is_some();
+    info.aligned_to = anchor.cloned().unwrap_or_default();
     info.alignment = view.alignment.clone().unwrap_or_default();
     info.justification = view.justification.clone().unwrap_or_default();
+    info.label = if view.show_label() {
+        view.label()
+    } else {
+        String::new()
+    };
+    [info.label_xmm, info.label_ymm] = view.label_position_mm();
+    info.show_label = view.show_label();
+    info.show_name = view.show_name();
+    info.show_scale = view.show_scale();
 }
 
 fn view_type_name(kind: DrawingViewType) -> &'static str {
