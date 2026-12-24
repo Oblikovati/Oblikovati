@@ -118,3 +118,25 @@ fn the_customize_dialog_keeps_the_keys_while_it_is_in_front() {
     settle_ribbon(&mut engine, &mut request);
     assert!(engine.frame(&request).unwrap().capture.popup);
 }
+
+/// The window below a panel had no name, and its pin did not tell that it was on (#4404).
+#[test]
+fn the_additional_commands_of_a_panel_have_a_name_and_a_pin_with_a_state() {
+    let (mut engine, mut request) = part_ribbon();
+    press(
+        &mut engine,
+        &mut request,
+        "More Modify commands",
+        GuiPointerButton::Left,
+    );
+    assert!(widget(&mut engine, &mut request, "Modify additional commands").is_some());
+    assert_eq!(
+        widget(&mut engine, &mut request, "Pin").unwrap().checked,
+        Some(false)
+    );
+    press(&mut engine, &mut request, "Pin", GuiPointerButton::Left);
+    assert_eq!(
+        widget(&mut engine, &mut request, "Pin").unwrap().checked,
+        Some(true)
+    );
+}

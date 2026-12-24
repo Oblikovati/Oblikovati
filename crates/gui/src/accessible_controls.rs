@@ -54,6 +54,8 @@ pub(crate) trait AccessibleControls {
     fn sign_button(&self, label: impl AsRef<str>, name: &str, size: [f32; 2]) -> bool;
     /// A sign button without frame padding; example: `ui.small_sign_button("x##close", "Close")`.
     fn small_sign_button(&self, label: impl AsRef<str>, name: &str) -> bool;
+    /// A small button that stays pressed; example: `ui.small_toggle_button("Pin##area", pinned)`.
+    fn small_toggle_button(&self, label: impl AsRef<str>, on: bool) -> bool;
     /// Example: `if let Some(_rows) = ui.drop_list("Environment", "Part").open() { … }`.
     fn drop_list(&self, label: impl AsRef<str>, shown: impl AsRef<str>) -> DropList<'_>;
     /// Tell the text of the field that was drawn last; example: `ui.tell_field("Name", &name)`.
@@ -184,6 +186,12 @@ impl AccessibleControls for Ui {
     fn small_push_button(&self, label: impl AsRef<str>) -> bool {
         let clicked = self.small_button(label.as_ref());
         record_last_item(self, Role::Button, label.as_ref(), true);
+        clicked
+    }
+
+    fn small_toggle_button(&self, label: impl AsRef<str>, on: bool) -> bool {
+        let clicked = self.small_button(label.as_ref());
+        record_last_item_checked(self, Role::Button, label.as_ref(), true, Some(on));
         clicked
     }
 

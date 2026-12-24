@@ -229,6 +229,8 @@ fn temporary_panel(
         .collapsible(false)
         .focused(focus)
         .build(|| {
+            let role = crate::GuiAccessibleRole::Toolbar;
+            crate::accessibility::record_current_window(ui, role, "Temporary ribbon panel");
             let local = temporary_contents(context, tab, layout, shown, display);
             keep = !local
                 && (ui.is_window_hovered_with_flags(

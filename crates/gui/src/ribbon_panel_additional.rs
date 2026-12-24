@@ -253,6 +253,7 @@ fn draw_window(
         .collapsible(false)
         .focused(focus)
         .build(|| {
+            tell_window(ui, panel, "additional commands");
             close |= expansion.bend_notice.draw(ui);
             if panel == RibbonPanel::UserCommands {
                 let right = context.owners.customization.draw_panel(
@@ -288,7 +289,7 @@ fn draw_window(
                         ui.style_color(imgui::StyleColor::ButtonActive),
                     )
                 });
-                let clicked = ui.small_push_button("   Pin##additional-pin");
+                let clicked = ui.small_toggle_button("   Pin##additional-pin", expansion.pinned);
                 draw_pin(ui);
                 if clicked {
                     expansion.pinned = !expansion.pinned;
@@ -334,6 +335,11 @@ fn draw_window(
             }
         });
     close
+}
+/// The window has no title bar, thus a screen reader needs its name (#4404).
+fn tell_window(ui: &Ui, panel: RibbonPanel, content: &str) {
+    let name = format!("{} {content}", panel.label());
+    crate::accessibility::record_current_window(ui, crate::GuiAccessibleRole::Toolbar, &name);
 }
 fn expansion_window(ui: &Ui, panel: RibbonPanel) -> imgui::Window<'_, '_, String> {
     // The hidden title strip is another presentation of the same transient ribbon window.

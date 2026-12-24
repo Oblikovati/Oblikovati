@@ -19,6 +19,8 @@ const FEATURE_MENU: &str = "##feature-menu";
 const BODIES_MENU: &str = "##bodies-menu";
 const BODY_MENU: &str = "##body-menu";
 const SELECTION_TOOLBAR: &str = "##selection-toolbar";
+/// The window has no title bar, thus a screen reader needs its name (#4404).
+const SELECTION_TOOLBAR_NAME: &str = "Selection toolbar";
 const TOOLBAR_RISE: f32 = 40.;
 #[cfg(test)]
 fn feature_label(feature: &GuiBrowserFeature, extended_names: bool) -> String {
@@ -395,7 +397,11 @@ fn selection_toolbar_at(ui: &Ui, position: [f32; 2], pivot: [f32; 2], draw: impl
         .no_decoration()
         .focus_on_appearing(false)
         .save_settings(false)
-        .build(draw);
+        .build(|| {
+            let role = crate::GuiAccessibleRole::Toolbar;
+            crate::accessibility::record_current_window(ui, role, SELECTION_TOOLBAR_NAME);
+            draw();
+        });
 }
 fn edit_sketch_row_button(
     ui: &Ui,
