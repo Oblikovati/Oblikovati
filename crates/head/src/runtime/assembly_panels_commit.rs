@@ -6,22 +6,21 @@ use super::{
     DesktopRuntime,
     assembly_constraint_requests::constraint_request,
     assembly_panels_helpers::{
-        build_pattern_args, component_number, geometry_ref, identity_matrix,
-        joint_method_for_choice, remove_style_for_min_volume, shrinkwrap_envelope_style,
-        simplify_envelope_style, spec_choice, spec_scalar_cm, spec_scalar_deg, spec_scalar_raw,
-        spec_text, spec_toggle, turned_about_z,
+        build_pattern_args, component_number, geometry_ref, joint_method_for_choice,
+        remove_style_for_min_volume, shrinkwrap_envelope_style, simplify_envelope_style,
+        spec_choice, spec_scalar_cm, spec_scalar_deg, spec_scalar_raw, spec_text, spec_toggle,
+        turned_about_z,
     },
 };
 use oblikovati_api::{
-    types::{BOM_NORMAL, BOM_PARTS_ONLY, BOM_STRUCTURED, Matrix, REMOVE_INTERNAL_PARTS},
+    types::{BOM_PARTS_ONLY, BOM_STRUCTURED, Matrix, REMOVE_INTERNAL_PARTS},
     wire::{
-        AddJointArgs, AddVirtualArgs, AssemblyOptionsResult, BOMViewArgs, ConstraintGeomRef,
-        METHOD_ASSEMBLY_ADD_VIRTUAL, METHOD_ASSEMBLY_BOM_VIEW, METHOD_ASSEMBLY_MIRROR,
-        METHOD_ASSEMBLY_MIRROR_INTO_PART, METHOD_ASSEMBLY_OCCURRENCES, METHOD_ASSEMBLY_OPTIONS_GET,
-        METHOD_ASSEMBLY_OPTIONS_SET, METHOD_ASSEMBLY_PATTERN_CREATE,
-        METHOD_ASSEMBLY_SHRINKWRAP_CREATE, METHOD_ASSEMBLY_TRANSFORM, MirrorComponentsArgs,
-        MirrorIntoPartArgs, OccurrencesResult, SetAssemblyOptionsArgs, ShrinkwrapCreateArgs,
-        TransformOccurrenceArgs,
+        AddJointArgs, AssemblyOptionsResult, BOMViewArgs, ConstraintGeomRef,
+        METHOD_ASSEMBLY_BOM_VIEW, METHOD_ASSEMBLY_MIRROR, METHOD_ASSEMBLY_MIRROR_INTO_PART,
+        METHOD_ASSEMBLY_OCCURRENCES, METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET,
+        METHOD_ASSEMBLY_PATTERN_CREATE, METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
+        METHOD_ASSEMBLY_TRANSFORM, MirrorComponentsArgs, MirrorIntoPartArgs, OccurrencesResult,
+        SetAssemblyOptionsArgs, ShrinkwrapCreateArgs, TransformOccurrenceArgs,
     },
 };
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
@@ -248,25 +247,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         )
     }
 
-    fn commit_panel_in_place(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
-        let name = spec_text(spec, "component_name");
-        if name.trim().is_empty() {
-            return Err("In-Place Edit: non-empty component_name required, got \"\"".into());
-        }
-        let bom = spec_choice(spec, "bom_structure", &BOM_NORMAL.0).to_ascii_lowercase();
-        let args = AddVirtualArgs {
-            name: name.trim().to_owned(),
-            part_number: name.trim().to_owned(),
-            structure: bom,
-            transform: identity_matrix(),
-        };
-        self.send_ok(
-            METHOD_ASSEMBLY_ADD_VIRTUAL,
-            &args,
-            "Created in-place component",
-        )
-    }
-
     fn commit_panel_simplify(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
         let args = ShrinkwrapCreateArgs {
             source: self.active_assembly_source("Simplify Assembly")?,
@@ -355,7 +335,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(ok_msg.to_owned())
     }
 
-    fn call_assembly_wire<T: Serialize>(
+    pub(super) fn call_assembly_wire<T: Serialize>(
         &mut self,
         method: &str,
         req: &T,

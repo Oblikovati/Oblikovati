@@ -116,7 +116,15 @@ impl QuickAccessToolbar {
             | StandardCommand::AdjustAppearance
             | StandardCommand::DesignDoctor => muted_button(ui, label),
             StandardCommand::ClearAppearance => clear_appearance::button(ui, state, actions),
-            StandardCommand::Return => muted_button(ui, label),
+            StandardCommand::Return => compact_action(
+                ui,
+                icons,
+                label,
+                crate::icons::IconGlyph::FinishSketch,
+                crate::declarative::in_place_return::primary_action(state),
+                state,
+                actions,
+            ),
             StandardCommand::IProperties => crate::chrome::command_button(
                 ui,
                 label,

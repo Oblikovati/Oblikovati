@@ -154,3 +154,24 @@ fn extreme_scale_angles_and_quotients_keep_representable_derivatives() {
         close(ratio.gradient()[1] * scale, -1.0, 3e-16);
     }
 }
+
+#[test]
+fn a_constant_side_gives_zero_partials_without_a_negative_zero() {
+    let constant = DualNumber::constant(2.0).unwrap();
+    let variable = DualNumber::variable(3.0, 1, 2).unwrap();
+    let rows = [
+        (constant.minus(&variable), [0.0, -1.0]),
+        (variable.minus(&constant), [0.0, 1.0]),
+        (variable.minus(&variable), [0.0, 0.0]),
+    ];
+    for (result, expected) in rows {
+        let partials: Vec<u64> = result
+            .unwrap()
+            .gradient()
+            .iter()
+            .map(|it| it.to_bits())
+            .collect();
+        assert_eq!(partials, expected.map(f64::to_bits));
+    }
+    assert!(constant.minus(&constant).unwrap().gradient().is_empty());
+}

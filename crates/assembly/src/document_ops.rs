@@ -67,7 +67,11 @@ pub(crate) enum StoredAssemblyFeatureOp {
         operation: String,
         sketch_index: i64,
         profile_index: i64,
+        /// A document from before the evaluation of this feature has no origin.
+        #[serde(default)]
+        origin: [f64; 3],
         axis: [f64; 3],
+        /// In radians.
         angle: f64,
     },
     Sweep {

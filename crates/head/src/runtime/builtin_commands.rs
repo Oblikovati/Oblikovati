@@ -46,6 +46,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_visibility_command(command_id)?
             || self.try_toggle_sketch_marks(command_id)?
             || self.try_open_priority_menu(command_id)?
+            || self.try_return_command(command_id)?
         {
             return Ok(true);
         }
@@ -80,8 +81,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         command_id: &str,
     ) -> Result<bool, String> {
         match command_id {
-            "Edit.Undo" => self.builtin_undo(active),
-            "Edit.Redo" => self.builtin_redo(active),
+            "Edit.Undo" => self.builtin_undo(),
+            "Edit.Redo" => self.builtin_redo(),
             "File.Save" => self.save_or_prompt_save_as(active).map(|()| true),
             "View.Close" => {
                 let (id, force) = (active.raw(), false);
@@ -93,19 +94,5 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             _ => Ok(false),
         }
-    }
-
-    fn builtin_undo(&mut self, active: oblikovati_foundation::DocumentId) -> Result<bool, String> {
-        self.workspace.undo(active).map_err(|e| e.to_string())?;
-        let _ = self.sync_display_from_workspace()?;
-        self.status_message = "Undid last edit".into();
-        Ok(true)
-    }
-
-    fn builtin_redo(&mut self, active: oblikovati_foundation::DocumentId) -> Result<bool, String> {
-        self.workspace.redo(active).map_err(|e| e.to_string())?;
-        let _ = self.sync_display_from_workspace()?;
-        self.status_message = "Redid edit".into();
-        Ok(true)
     }
 }

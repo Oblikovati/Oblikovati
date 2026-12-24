@@ -167,11 +167,7 @@ impl QuickAccessToolbar {
             Some(StandardCommand::Update) => GuiShellAction::UpdatePart,
             Some(StandardCommand::IProperties) => GuiShellAction::OpenIProperties,
             Some(StandardCommand::Return) => {
-                if state.authoring == crate::GuiAuthoringContext::Sketch {
-                    GuiShellAction::FinishSketch
-                } else {
-                    return;
-                }
+                crate::declarative::in_place_return::primary_action(state)
             }
             Some(StandardCommand::ClearAppearance) => {
                 let Some(action) = clear_appearance::action(state) else {

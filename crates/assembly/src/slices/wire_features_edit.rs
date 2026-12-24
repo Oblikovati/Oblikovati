@@ -7,13 +7,14 @@ use crate::{
     document_ops::{AssemblyWireState, StoredAssemblyFeatureOp},
     slices::{
         wire::{decode_json, encode_json, wire_err},
-        wire_features::{build_features_result, require_positive, validate_revolve_angle},
+        wire_features::{build_features_result, require_positive},
     },
 };
 use oblikovati_api::wire::*;
-use oblikovati_foundation::DomainError;
+use oblikovati_foundation::{Dimension, DomainError, UnitsOfMeasure};
+use oblikovati_parameters::Expression;
 
-pub(super) const MAX_REVOLVE_DEG: f64 = 360.0;
+const MAX_REVOLVE_DEG: f64 = 360.0;
 
 pub(super) fn try_edit_feature(
     doc: &mut AssemblyDocument,
@@ -32,8 +33,9 @@ pub(super) fn try_edit_feature(
 
 fn handle_edit(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: EditAssemblyFeatureArgs = decode_json(METHOD_ASSEMBLY_FEATURES_EDIT, json)?;
-    let edits = parse_scalar_edits(args.scalars.as_deref().unwrap_or_default())?;
-    let outcome = doc.mutate_wire_state(|st| edit_stored_feature(st, args.id, &edits));
+    let edits = args.scalars.unwrap_or_default();
+    let units = doc.parameters().units().clone();
+    let outcome = doc.mutate_wire_state(|st| edit_stored_feature(st, args.id, (&edits, &units)));
     let feature = outcome.ok_or_else(|| {
         wire_err(
             METHOD_ASSEMBLY_FEATURES_EDIT,
@@ -46,7 +48,7 @@ fn handle_edit(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainE
 fn edit_stored_feature(
     st: &mut AssemblyWireState,
     id: u64,
-    edits: &[(i64, f64, String)],
+    edits: (&[ScalarEdit], &UnitsOfMeasure),
 ) -> Option<Result<AssemblyFeatureInfo, DomainError>> {
     let feat = st.features.iter_mut().find(|f| f.id == id)?;
     if let Err(err) = validate_and_apply_scalars(feat, edits) {
@@ -58,29 +60,40 @@ fn edit_stored_feature(
     Some(Ok(feat.clone()))
 }
 
-fn parse_scalar_edits(edits: &[ScalarEdit]) -> Result<Vec<(i64, f64, String)>, DomainError> {
-    edits
-        .iter()
-        .map(|e| Ok((e.index, parse_finite_scalar(&e.value)?, e.value.clone())))
-        .collect()
-}
-
-fn parse_finite_scalar(raw: &str) -> Result<f64, DomainError> {
-    raw.trim()
-        .parse()
-        .ok()
-        .filter(|n: &f64| n.is_finite())
-        .ok_or_else(|| {
-            wire_err(
-                METHOD_ASSEMBLY_FEATURES_EDIT,
-                format!("finite numeric scalar value, got {raw:?}"),
-            )
-        })
+/// The value of an edit in the unit of the scalar. A number without a unit is in that unit.
+fn scalar_value(
+    scalar: &FeatureScalar,
+    text: &str,
+    units: &UnitsOfMeasure,
+) -> Result<f64, DomainError> {
+    // A plain number needs no conversion, thus the reply shows the same digits.
+    if let Some(value) = text.trim().parse().ok().filter(|n: &f64| n.is_finite()) {
+        return Ok(value);
+    }
+    let (dimension, example) = match scalar.unit.as_str() {
+        "deg" => (Dimension::Angle, "\"30 deg\""),
+        _ => (Dimension::Length, "\"5 mm\""),
+    };
+    let refused = |cause: String| {
+        let expected = format!("{} as an expression such as {example}", scalar.label);
+        let text = format!("{expected}, got {text:?}: {cause}");
+        wire_err(METHOD_ASSEMBLY_FEATURES_EDIT, text)
+    };
+    let quantity = Expression::parse_with_bare_unit(text.trim(), units, &scalar.unit);
+    let quantity = quantity.and_then(|expression| expression.evaluate());
+    let quantity = quantity.map_err(|cause| refused(cause.to_string()))?;
+    if quantity.dimension != dimension || !quantity.value.is_finite() {
+        return Err(refused(format!("it is {quantity:?}")));
+    }
+    Ok(match dimension {
+        Dimension::Angle => quantity.value.to_degrees(),
+        _ => quantity.value,
+    })
 }
 
 fn validate_and_apply_scalars(
     feat: &mut AssemblyFeatureInfo,
-    edits: &[(i64, f64, String)],
+    (edits, units): (&[ScalarEdit], &UnitsOfMeasure),
 ) -> Result<(), DomainError> {
     let scalars = feat.scalars.as_mut().ok_or_else(|| {
         wire_err(
@@ -88,14 +101,16 @@ fn validate_and_apply_scalars(
             format!("editable scalars on feature {}, got 0 scalars", feat.id),
         )
     })?;
-    for &(idx, val, _) in edits {
-        let pos = find_scalar_pos(scalars, idx)?;
-        validate_scalar_range(&scalars[pos].label, val)?;
+    let mut changes = Vec::with_capacity(edits.len());
+    for edit in edits {
+        let pos = find_scalar_pos(scalars, edit.index)?;
+        let value = scalar_value(&scalars[pos], &edit.value, units)?;
+        validate_scalar_range(&scalars[pos].label, value)?;
+        changes.push((pos, value, edit.value.clone()));
     }
-    for &(idx, val, ref expr) in edits {
-        let pos = find_scalar_pos(scalars, idx)?;
-        scalars[pos].value = val;
-        scalars[pos].expression = expr.clone();
+    for (pos, value, expression) in changes {
+        scalars[pos].value = value;
+        scalars[pos].expression = expression;
     }
     Ok(())
 }
@@ -117,7 +132,10 @@ fn validate_scalar_range(label: &str, val: f64) -> Result<(), DomainError> {
         "Distance" | "Radius" | "Diameter" | "Depth" | "Width" | "Height" => {
             require_positive(METHOD_ASSEMBLY_FEATURES_EDIT, label, val)
         }
-        "Angle" => validate_revolve_angle(METHOD_ASSEMBLY_FEATURES_EDIT, val),
+        "Angle" if val <= 0.0 || val > MAX_REVOLVE_DEG => Err(wire_err(
+            METHOD_ASSEMBLY_FEATURES_EDIT,
+            format!("Angle in degrees in (0, {MAX_REVOLVE_DEG}], got {val}"),
+        )),
         _ => Ok(()),
     }
 }
@@ -126,7 +144,9 @@ fn sync_op_from_scalars(op: &mut StoredAssemblyFeatureOp, scalars: &[FeatureScal
     let v = |i: usize, def: f64| scalars.get(i).map_or(def, |s| s.value);
     match op {
         StoredAssemblyFeatureOp::Extrude { distance, .. } => *distance = v(0, *distance),
-        StoredAssemblyFeatureOp::Revolve { angle, .. } => *angle = v(0, *angle),
+        StoredAssemblyFeatureOp::Revolve { angle, .. } => {
+            *angle = v(0, angle.to_degrees()).to_radians()
+        }
         StoredAssemblyFeatureOp::Sweep { twist, .. } => *twist = v(0, *twist),
         StoredAssemblyFeatureOp::Hole {
             diameter, depth, ..

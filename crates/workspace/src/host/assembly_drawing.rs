@@ -222,8 +222,10 @@ fn dispatch_assembly(
         let reply = dispatch_assembly_query(ws, id, &sources, method, json)?;
         return feature_reply(ws, id, method, reply);
     }
+    let look = super::design_views::appearance_of_request(ws, id, method, request)?;
     let (reply, _) = ws
         .edit_assembly(id, method, |doc| {
+            super::design_views::keep_appearance(doc, look)?;
             AssemblyCommandSlice::dispatch_wire_with_sources(doc, &sources, method, json)
         })
         .map_err(|e| Error(e.to_string()))?;

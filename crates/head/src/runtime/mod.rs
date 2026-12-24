@@ -17,6 +17,7 @@ mod assembly_panels_helpers;
 mod builtin_commands;
 mod client_graphics;
 mod command_words;
+mod component_creation;
 mod desktop_open;
 pub mod display_host;
 mod document_camera;
@@ -32,7 +33,8 @@ mod express_producer;
 mod frame_state;
 mod gui_documents;
 mod guid_source;
-pub mod input_routing;
+pub mod in_place_edit;
+mod input_routing;
 mod key_routing;
 mod live_clipping;
 #[cfg(target_os = "macos")]

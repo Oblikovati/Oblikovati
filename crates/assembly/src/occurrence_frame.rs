@@ -2,6 +2,26 @@
 //! Positions and view lines between the assembly and the frame of one placed component (#4308).
 
 use crate::eval::{EvaluatedOccurrence, transform_point};
+use oblikovati_foundation::DomainError;
+use oblikovati_part::PrismMeshOptions;
+
+/// The placement that takes the assembly into the frame of `placement`; the evaluation refuses a
+/// placement without an inverse.
+///
+/// # Example
+/// ```
+/// let mut moved = oblikovati_assembly::identity_transform();
+/// moved[3] = 5.0;
+/// let back = oblikovati_assembly::inverse_placement(&moved.try_into().unwrap());
+/// assert_eq!(back[3], -5.0);
+/// ```
+pub fn inverse_placement(placement: &[f64; 16]) -> [f64; 16] {
+    let offset = solve(placement, [placement[3], placement[7], placement[11]]);
+    let axes = [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]].map(|axis| solve(placement, axis));
+    let row = |at: usize| [axes[0][at], axes[1][at], axes[2][at], -offset[at]];
+    let ([a, b, c, d], [e, f, g, h], [i, j, k, l]) = (row(0), row(1), row(2));
+    [a, b, c, d, e, f, g, h, i, j, k, l, 0., 0., 0., 1.]
+}
 
 impl EvaluatedOccurrence {
     /// A line of the assembly (point, unit direction) in the frame of the component, and the
@@ -21,6 +41,30 @@ impl EvaluatedOccurrence {
         let stretch = along[0].hypot(along[1]).hypot(along[2]);
         let line = [solve(m, shifted), along.map(|value| value / stretch)];
         (line, stretch)
+    }
+
+    /// The display triangles of the component at `placement`; the own placement of the component
+    /// shows it in its assembly.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # fn show(placed: &oblikovati_assembly::EvaluatedOccurrence) {
+    /// let fine = oblikovati_part::PrismMeshOptions { chord_error: 0.01, angular_error: 0.1 };
+    /// let shown = placed.triangles_placed_at(&placed.world_transform, fine);
+    /// # }
+    /// ```
+    pub fn triangles_placed_at(
+        &self,
+        placement: &[f64; 16],
+        options: PrismMeshOptions,
+    ) -> Result<Vec<[[f64; 3]; 3]>, DomainError> {
+        let mut shown = Vec::new();
+        for body in self.part.live_body_slots() {
+            let faces = self.part.tessellate_body(body, options)?;
+            let triangles = faces.into_iter().flat_map(|face| face.triangles);
+            shown.extend(triangles.map(|it| it.map(|at| transform_point(placement, at))));
+        }
+        Ok(shown)
     }
 
     /// A position of the component in the assembly.

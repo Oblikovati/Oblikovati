@@ -3,6 +3,7 @@
 use crate::wire_fixture::WireAssembly;
 use oblikovati_api::wire::*;
 use serde_json::{Value, json};
+use std::f64::consts::PI;
 
 /// Three components; the second is suppressed.
 fn trio() -> WireAssembly {
@@ -62,7 +63,7 @@ fn a_feature_shows_its_sizes_and_the_active_components() {
         ),
         (
             METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE,
-            revolve(90.0),
+            revolve(PI / 2.0),
             "Revolution1",
             vec![("Angle", 90.0)],
         ),
@@ -138,8 +139,8 @@ fn a_feature_with_an_impossible_size_is_refused() {
         ),
         (
             METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE,
-            revolve(400.0),
-            "(0, 360], got 400",
+            revolve(6.5),
+            "(0, 2π], got 6.5",
         ),
         (
             METHOD_ASSEMBLY_FEATURES_ADD_SWEEP,
@@ -229,6 +230,10 @@ fn an_edit_changes_all_its_sizes_or_none() {
             "scalar index in 0..3, got 7",
         ),
         (edit(id, &[(0, "wide")]), "\"wide\""),
+        (
+            edit(id, &[(0, "30 deg")]),
+            "such as \"5 mm\", got \"30 deg\"",
+        ),
         (edit(44, &[(0, "1")]), "feature id, got 44"),
     ] {
         let refused = assembly.refusal(method, request);
@@ -249,7 +254,7 @@ fn each_kind_of_feature_accepts_an_edit_of_its_sizes() {
             METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE,
             profile(json!({"distance": 6})),
         ),
-        (METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE, revolve(90.0)),
+        (METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE, revolve(PI)),
         (METHOD_ASSEMBLY_FEATURES_ADD_SWEEP, profile(path)),
         (METHOD_ASSEMBLY_FEATURES_ADD_HOLE, hole(2.0)),
         (
@@ -332,4 +337,44 @@ fn features_can_be_suppressed_and_rolled_back() {
             "{refused}"
         );
     }
+}
+
+#[test]
+fn an_edit_accepts_a_unit() {
+    let mut assembly = trio();
+    let cut = add(&mut assembly, METHOD_ASSEMBLY_FEATURES_ADD, box_cut()).id;
+    let turn = add(
+        &mut assembly,
+        METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE,
+        revolve(PI),
+    );
+    assert_eq!(values(&turn), [("Angle", 180.0)]);
+    for (id, text, value) in [
+        (cut, "5 mm", 0.5),
+        (cut, "2 in", 5.08),
+        (turn.id, "45 deg", 45.0),
+    ] {
+        let changed: AssemblyFeatureResult =
+            assembly.call(METHOD_ASSEMBLY_FEATURES_EDIT, edit(id, &[(0, text)]));
+        let scalar = &changed.feature.scalars.unwrap()[0];
+        assert!(
+            (scalar.value - value).abs() < 1e-12,
+            "{text}: {}",
+            scalar.value
+        );
+        assert_eq!(scalar.expression, text);
+    }
+    let too_far = assembly.refusal(METHOD_ASSEMBLY_FEATURES_EDIT, edit(turn.id, &[(0, "400")]));
+    assert!(too_far.contains("(0, 360], got 400"), "{too_far}");
+}
+
+#[test]
+fn a_corner_that_the_fillet_does_not_make_is_refused() {
+    let mut assembly = trio();
+    let edges = json!([{"occurrence": 1, "edge": "e"}]);
+    let fillet = |corner| json!({"radius": 1, "edges": edges, "cornerType": corner});
+    let method = METHOD_ASSEMBLY_FEATURES_ADD_FILLET;
+    let _ = add(&mut assembly, method, fillet("miter"));
+    let refused = assembly.refusal(method, fillet("setback"));
+    assert!(refused.contains("got \"setback\""), "{refused}");
 }

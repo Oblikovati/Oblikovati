@@ -69,23 +69,6 @@ pub(super) fn drawing_browser_items(doc: &DrawingDocument) -> Vec<WorkspaceBrows
         .collect()
 }
 
-pub(super) fn wrap_assembly_triangles(triangles: Vec<[[f64; 3]; 3]>) -> Vec<WorkspaceFaceMesh> {
-    if triangles.is_empty() {
-        return Vec::new();
-    }
-    let Ok(feature_id) = FeatureId::new(1) else {
-        return Vec::new();
-    };
-    vec![WorkspaceFaceMesh {
-        feature_id,
-        face_key: Vec::new(),
-        triangles,
-        normals: Vec::new(),
-        color: None,
-        is_overlay: false,
-    }]
-}
-
 pub(super) fn collect_part_face_meshes(
     part: &PartDocument,
     evaluated: &EvaluatedPart,

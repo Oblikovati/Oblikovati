@@ -16,10 +16,7 @@ use crate::{
     workspace_state::WorkspaceState,
 };
 pub(crate) use helpers::display_mesh_options;
-use helpers::{
-    collect_part_browser_items, collect_part_face_meshes, non_part_browser_items,
-    wrap_assembly_triangles,
-};
+use helpers::{collect_part_browser_items, collect_part_face_meshes, non_part_browser_items};
 use oblikovati_api::{
     types::{DisplayModeEnum, Environment},
     wire::{CommandInfo, CommandLineResult, SearchCommandsArgs, SubmitCommandLineArgs},
@@ -47,6 +44,8 @@ pub struct WorkspaceDisplaySnapshot {
     pub title: String,
     pub generation: u64,
     pub faces: Vec<WorkspaceFaceMesh>,
+    /// The other components of the assembly around a component that is edited in place.
+    pub surroundings: Vec<[[f64; 3]; 3]>,
     /// The visible 2D and 3D sketches; the viewport samples them for its zoom.
     pub sketches: Option<Arc<dyn SketchOverlaySampler>>,
     pub browser_features: Vec<WorkspaceBrowserItem>,
@@ -334,12 +333,14 @@ impl WorkspaceState {
             (doc.kind(), doc.display_name().to_owned(), doc.generation())
         };
         let (faces, sketches, browser_features) = self.display_data_for_kind(id, kind)?;
+        let surroundings = self.in_place_surroundings(display_mesh_options())?;
         Ok(Some(WorkspaceDisplaySnapshot {
             document_id: id,
             document_kind: kind,
             title,
             generation,
             faces,
+            surroundings,
             sketches,
             browser_features,
             camera: self.camera().clone(),
@@ -387,8 +388,7 @@ impl WorkspaceState {
     ) -> Result<DisplaySnapshotPayload, WorkspaceError> {
         self.ensure_linked_parts_evaluated(id)?;
         let evaluated = self.evaluate_assembly(id)?;
-        let triangles = evaluated.world_display_triangles(display_mesh_options())?;
-        let faces = wrap_assembly_triangles(triangles);
+        let faces = self.component_meshes(id, &evaluated, display_mesh_options())?;
         let browser = non_part_browser_items(self.documents.get(&id));
         Ok((faces, None, browser))
     }

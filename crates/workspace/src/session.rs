@@ -235,6 +235,11 @@ impl<D: Document> DocumentSession<D> {
         &self.redo_labels
     }
 
+    /// The identity that the next committed change gets; a new change always makes it larger.
+    pub(crate) fn next_change(&self) -> u64 {
+        self.next_tx_id
+    }
+
     /// Begin an explicit named transaction, returning mutable access to the document aggregate.
     pub fn begin_transaction(&mut self, name: impl Into<String>) -> Result<&mut D, DomainError> {
         let doc = self.history.begin_transaction()?;

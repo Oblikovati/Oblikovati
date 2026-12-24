@@ -5,7 +5,7 @@ use crate::accessible_controls::AccessibleControls;
 use crate::{
     GuiBrowserChoice, GuiBrowserOccurrence, GuiCommandState, GuiModelBrowser, GuiShellAction,
 };
-use imgui::{Condition, StyleColor, Ui};
+use imgui::{Condition, MouseButton, StyleColor, Ui};
 
 /// One frame of the component rows.
 pub(crate) struct ComponentRows<'a> {
@@ -41,8 +41,7 @@ impl ComponentRows<'_> {
         drop(style);
         crate::accessibility::record_tree_item(self.ui, &row.name, true);
         if self.ui.is_item_clicked() && !self.ui.is_item_toggled_open() {
-            let choice = GuiBrowserChoice::Occurrence(row.path.clone());
-            actions.push(self.action(choice));
+            actions.push(self.action(self.clicked(row)));
         }
         self.menu(row, actions);
         if let Some(_children) = token {
@@ -51,11 +50,22 @@ impl ComponentRows<'_> {
         }
     }
 
+    /// The second press of a double click edits the component; the first one selected it.
+    fn clicked(&self, row: &GuiBrowserOccurrence) -> GuiBrowserChoice {
+        let path = row.path.clone();
+        if self.ui.is_mouse_double_clicked(MouseButton::Left) {
+            GuiBrowserChoice::EditOccurrence(path)
+        } else {
+            GuiBrowserChoice::Occurrence(path)
+        }
+    }
+
     /// Only the open assembly can change its own components.
     fn menu(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
         let Some(_menu) = self.ui.begin_popup_context_item() else {
             return;
         };
+        self.edit_row(row, actions);
         let owned = row.path.len() == 1;
         if !owned {
             self.ui.text_disabled("Open its own assembly to change it");
@@ -68,6 +78,14 @@ impl ComponentRows<'_> {
             if chosen {
                 actions.push(self.action(choice));
             }
+        }
+    }
+
+    fn edit_row(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
+        let editable = !row.suppressed && !row.virtual_ && !self.state.transaction_open;
+        if self.ui.menu_row_config("Edit").enabled(editable).build() {
+            let choice = GuiBrowserChoice::EditOccurrence(row.path.clone());
+            actions.push(self.action(choice));
         }
     }
 

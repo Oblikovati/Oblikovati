@@ -28,6 +28,7 @@ mod engine_host_shell;
 pub(crate) mod freedom_marks;
 pub(crate) mod gizmo_lines;
 pub mod icon_bank_cache;
+pub(crate) mod in_place_return;
 mod marking_commands;
 pub mod model_browser;
 pub mod operation_dialogs;
@@ -62,6 +63,7 @@ pub use drawing_panels::{
 pub use drawing_sheet::{GuiDrawingSheet, GuiSheetLabel, GuiSheetPick, GuiSheetStroke};
 pub use engine_host::DeclarativeFrameContext;
 pub use freedom_marks::GuiFreedomMark;
+pub use in_place_return::GuiInPlaceReturns;
 pub use marking_commands::marking_commands;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use operation_dialogs::constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState};
