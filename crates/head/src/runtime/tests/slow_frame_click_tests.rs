@@ -91,3 +91,14 @@ fn a_press_waits_one_frame_only_after_a_move() {
     assert_eq!(second, [button(place, true), button(place, false)]);
     assert!(moved.is_empty());
 }
+
+/// A dialog stopped before the place where the user released it (#4429).
+#[test]
+fn a_release_waits_for_the_last_part_of_a_drag() {
+    let (start, end) = ([40, 50], [80, 90]);
+    let mut events = vec![button(start, true), motion(end), button(end, false)];
+    let first = crate::runtime::events::take_frame_events(&mut events);
+    assert_eq!(first, [button(start, true), motion(end)]);
+    let second = crate::runtime::events::take_frame_events(&mut events);
+    assert_eq!(second, [button(end, false)]);
+}
