@@ -330,12 +330,18 @@ fn encode_recipe(recipe: &DrawingRecipe) -> Result<Vec<u8>, DomainError> {
 }
 
 fn decode_recipe(bytes: &[u8]) -> Result<DrawingRecipe, DomainError> {
+    // JSON is YAML. The JSON reader gives a number of a type with a `kind` tag as a map when
+    // `arbitrary_precision` is on, and `oblikovati-api` turns that on for the full build (#4399).
     let recipe: DrawingRecipe =
-        serde_json::from_slice(bytes).map_err(|e| codec_err("decode", e))?;
+        serde_yaml_ng::from_slice(bytes).map_err(|e| codec_err("decode", e))?;
     let doc =
         crate::model::DrawingDocument::from_recipe(recipe).map_err(|e| codec_err("validate", e))?;
     Ok(doc.recipe().clone())
 }
+
+#[cfg(test)]
+#[path = "spec_tests.rs"]
+mod tests;
 
 fn codec_err(subject: &str, detail: impl std::fmt::Display) -> DomainError {
     DomainError::Validation {
