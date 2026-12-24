@@ -166,7 +166,7 @@ pub fn collect_accessible_text(nodes: &[A11yNode]) -> String {
 }
 
 #[cfg(any(target_os = "linux", test))]
-const ATSPI_PROBE_SCRIPT: &str = r#"
+pub(crate) const ATSPI_PROBE_SCRIPT: &str = r#"
 import json, sys
 import gi
 gi.require_version('Atspi', '2.0')
@@ -192,7 +192,7 @@ def walk(node, depth):
     try:
         st = node.get_state_set()
         enabled = bool(st.contains(Atspi.StateType.ENABLED))
-        checked = bool(st.contains(Atspi.StateType.CHECKED) or st.contains(Atspi.StateType.SELECTED))
+        checked = any(st.contains(it) for it in (Atspi.StateType.CHECKED, Atspi.StateType.SELECTED, Atspi.StateType.PRESSED))
         focused = bool(st.contains(Atspi.StateType.FOCUSED))
     except Exception:
         pass

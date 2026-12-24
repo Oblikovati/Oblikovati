@@ -173,6 +173,15 @@ fn client_bounds_from_nodes_excludes_titlebar_and_borders() {
     assert_eq!(client_bounds_from_nodes(&nodes, None), [10, 48, 1280, 720]);
 }
 
+/// A button that stays pressed, such as the pin, has its own state in AT-SPI.
+#[test]
+fn the_atspi_probe_reads_the_state_of_a_pressed_button() {
+    let script = crate::a11y::ATSPI_PROBE_SCRIPT;
+    for state in ["CHECKED", "SELECTED", "PRESSED"] {
+        assert!(script.contains(&format!("StateType.{state}")), "{state}");
+    }
+}
+
 #[test]
 fn macos_a11y_probes_report_checked_state_for_toggles() {
     let objc = crate::a11y_macos::MACOS_NATIVE_AX_OBJC_SOURCE;
