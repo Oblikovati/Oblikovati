@@ -80,6 +80,15 @@ pub(super) fn draw(
                 actions.push(GuiShellAction::Command("Presentation.InsertModel"));
             }
         }
+        RibbonPanel::ManagePointCloud => single_command_button(
+            ui,
+            origin,
+            owners.icons,
+            "Attach",
+            GuiShellAction::Command("Shell.AttachPointCloud"),
+            state,
+            actions,
+        ),
         RibbonPanel::ManageAuthor => manage_author(ui, origin, state, owners, actions),
         _ => return unavailable(ui, panel, origin, owners.icons),
     }
@@ -324,7 +333,6 @@ fn unavailable(
             ("Leader Note", Some(Glyph::Annotation)),
         ],
         RibbonPanel::ManageStyles => &[("Styles Editor", Some(Glyph::AppearanceBrowser))],
-        RibbonPanel::ManagePointCloud => &[("Attach", Some(Glyph::Point))],
         RibbonPanel::ManageLayout => &[("Make Components", Some(Glyph::NewAssembly))],
         RibbonPanel::ManageRules => &[("Add Rule", Some(Glyph::Parameters))],
         RibbonPanel::ManageContentCenter => &[("Editor", Some(Glyph::InsertModel))],

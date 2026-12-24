@@ -263,3 +263,30 @@ fn control_id(control: &oblikovati_command_core::PanelControlSpec) -> &str {
         other => panic!("{other:?}: expected a toggle, a text, or a choice"),
     }
 }
+
+#[test]
+fn a_scan_row_shows_its_points_or_that_it_cannot_be_read() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = part();
+    let scan = GuiBrowserScan {
+        name: "Cloud1".into(),
+        points: 1200,
+        visible: true,
+        issue: None,
+    };
+    let lost = GuiBrowserScan {
+        name: "Cloud2".into(),
+        issue: Some("no content".into()),
+        ..scan.clone()
+    };
+    probe.request.commands.browser.as_mut().unwrap().scans = vec![scan, lost];
+    probe.find("Cloud2 (the scan cannot be read)");
+    let row = "Cloud1 (1200 points)";
+    let hide = GuiBrowserChoice::ScanVisible {
+        name: "Cloud1".into(),
+        visible: false,
+    };
+    assert!(asks(&probe.choose(row, "Visibility"), &hide));
+    let delete = GuiBrowserChoice::DeleteScan("Cloud1".into());
+    assert!(asks(&probe.choose(row, "Delete"), &delete));
+}

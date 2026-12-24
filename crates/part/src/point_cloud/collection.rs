@@ -62,6 +62,7 @@ impl PointClouds {
                 source,
                 bytes,
                 samples,
+                issue: None,
             },
         ));
         self.stamp = Arc::default();

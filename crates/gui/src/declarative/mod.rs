@@ -12,6 +12,7 @@ pub mod assembly_panels;
 mod asset_panel;
 pub(crate) mod browser_components;
 pub(crate) mod browser_representations;
+pub(crate) mod browser_scans;
 pub mod catalog_chrome;
 pub mod catalog_search;
 pub mod command_window;
@@ -48,6 +49,7 @@ mod viewport_legends;
 pub(crate) use addin_panels::AddInPanels;
 pub use assembly_panels::{AssemblyPanelKind, AssemblyViewportAction, AssemblyViewportInteraction};
 pub use asset_panel::{ChosenAssets, asset_panel_sections, read_asset_panel};
+pub use browser_scans::GuiBrowserScan;
 pub use catalog_chrome::{
     DeclarativeQuickAccess, DeclarativeRibbon, QatEntry, RibbonPanelGroup, RibbonTabGroup,
     qat_key_tip_for_index,

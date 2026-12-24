@@ -36,6 +36,13 @@ pub enum GuiBrowserChoice {
         sketch: oblikovati_foundation::DocumentSketchId,
         shown: bool,
     },
+    /// Show or hide an attached point cloud.
+    ScanVisible {
+        name: String,
+        visible: bool,
+    },
+    /// Remove an attached point cloud from the part.
+    DeleteScan(String),
     Root,
     /// Choose a plane, an axis, or the center point of the origin.
     Origin(oblikovati_command_core::OriginItem),
