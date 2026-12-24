@@ -6,7 +6,7 @@ use super::{
     SketchConstraintKind, SketchConstraintSlice,
     relation_operands::{Shape, operands},
 };
-use crate::sketch::Sketch2D;
+use crate::{sketch::Sketch2D, tolerances::GEOMETRIC_COINCIDENCE_TOL};
 use oblikovati_api::types::{
     DIM_CONSTRAINT_ARC_LENGTH, DIM_CONSTRAINT_DIAMETER, DIM_CONSTRAINT_RADIUS,
     DimensionConstraintKind,
@@ -65,6 +65,32 @@ fn chosen(values: &BTreeMap<String, PanelValue>) -> Option<&str> {
     match values.get(MEASURE_FIELD) {
         Some(PanelValue::Choice(chosen)) => Some(chosen),
         _ => None,
+    }
+}
+
+/// The orientation that the place of the text asks for: the user drags the text away from the
+/// dimension line, thus the direction that is most square to the drag is the one to measure. A
+/// size of zero, such as the height of a horizontal line, is not a choice.
+///
+/// # Example
+/// `placed_orientation([[0.0; 2], [3.0, 1.0]], [1.5, 4.0]) == "horizontal"`
+pub(super) fn placed_orientation([a, b]: [[f64; 2]; 2], text: [f64; 2]) -> &'static str {
+    let along = [b[0] - a[0], b[1] - a[1]];
+    let length = along[0].hypot(along[1]);
+    let drag = [0, 1].map(|axis| text[axis] - (a[axis] + b[axis]) * 0.5);
+    let square = |direction: [f64; 2]| (direction[0] * drag[0] + direction[1] * drag[1]).abs();
+    let has_size = |size: f64| size.abs() > GEOMETRIC_COINCIDENCE_TOL;
+    if !has_size(length) || !has_size(along[0]) || !has_size(along[1]) {
+        return "aligned";
+    }
+    let aligned = square(along.map(|part| part / length));
+    let [horizontal, vertical] = [square([1.0, 0.0]), square([0.0, 1.0])];
+    if aligned <= horizontal.min(vertical) {
+        "aligned"
+    } else if horizontal <= vertical {
+        "horizontal"
+    } else {
+        "vertical"
     }
 }
 

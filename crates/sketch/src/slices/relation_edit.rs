@@ -5,12 +5,13 @@
 use super::{
     SketchConstraintKind, SketchConstraintSlice,
     constraint_session::TEXT_PLACE,
-    dimension_measure::chosen_measure,
+    dimension_measure::{chosen_measure, placed_orientation},
     dimension_operands::dimensional_creation,
     relation_operands::{Operand, Shape, geometric_creation, operands},
 };
 use crate::sketch::{
-    LineRelation, PlanarConstraint, Sketch2D, SketchConstraintId, SketchError,
+    LineRelation, MeasuredDimensionOperands, PlanarConstraint, Sketch2D, SketchConstraintId,
+    SketchDimensionalConstraintCreation as Dimensional, SketchError,
     SketchGeometricConstraintCreation as Creation, SketchPoint2D, require_position,
 };
 use oblikovati_api::{
@@ -306,7 +307,9 @@ fn dimension_request(
         }
     })?;
     let shapes: Vec<Shape> = selected.iter().map(|operand| operand.shape).collect();
-    let (chosen, orientation) = chosen_measure(values, &shapes)?.unwrap_or_default();
+    let measure = chosen_measure(values, &shapes)?;
+    let automatic = measure.is_none();
+    let (chosen, orientation) = measure.unwrap_or_default();
     let typed = match values.get("value") {
         Some(PanelValue::Expression(raw) | PanelValue::Text(raw)) => raw.trim(),
         _ => "",
@@ -321,10 +324,33 @@ fn dimension_request(
         text_point: text_place(values)?,
         ..Default::default()
     };
+    if automatic {
+        request.orientation = orientation_at_text(sketch, &request)?.into();
+    }
     if typed.is_empty() {
         request.expression = measured_expression(sketch, &request)?;
     }
     encode(METHOD_SKETCH_ADD_DIMENSION, &request)
+}
+
+/// The distance that the place of the text asks for; empty for each other size.
+fn orientation_at_text(
+    sketch: &Sketch2D,
+    request: &AddDimensionArgs,
+) -> Result<&'static str, DomainError> {
+    let creation = dimensional_creation(sketch, request)?;
+    let place = text_position(request)?;
+    let (Dimensional::Measured(MeasuredDimensionOperands::Distance { points, .. }), Some(at)) =
+        (creation, place)
+    else {
+        return Ok("");
+    };
+    let position = |id| sketch.point(id).map(|point| point.position);
+    let ends = [
+        position(points[0]).map_err(invalid)?,
+        position(points[1]).map_err(invalid)?,
+    ];
+    Ok(placed_orientation(ends, at))
 }
 
 fn text_place(values: &BTreeMap<String, PanelValue>) -> Result<Option<Vec<f64>>, DomainError> {
