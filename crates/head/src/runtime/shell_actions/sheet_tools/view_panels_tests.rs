@@ -164,3 +164,31 @@ fn the_browser_menu_changes_the_paper_and_opens_a_view() {
     rt.handle_shell_action(&GuiShellAction::DrawingSheet(edit));
     assert_eq!(rt.status_message(), "Editing drawing view Front");
 }
+
+/// The views on the screen, which can be more than the views of the drawing.
+fn displayed_views(rt: &Runtime) -> Vec<String> {
+    let commands = rt.build_frame_commands();
+    let mut sheets = commands.drawing_sheets.values();
+    let sheet = sheets.next().expect("a sheet").as_ref().expect("a scene");
+    sheet.views.iter().map(|(name, _)| name.clone()).collect()
+}
+
+/// The user sees a change before OK, and Cancel takes it away without an undo step (#4434).
+#[test]
+fn the_sheet_shows_the_open_panel_before_ok() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = block_drawing();
+    let before = displayed_views(&rt);
+    rt.start_command("Drawing.BaseView").unwrap();
+    click_sheet(&mut rt, [120.0, 200.0]);
+    show(&mut rt);
+    assert_eq!(displayed_views(&rt).len(), before.len() + 1);
+    assert_eq!(
+        views(&mut rt).len(),
+        before.len(),
+        "the drawing is the same"
+    );
+    rt.handle_property_panel_event(&PropertyPanelEvent::Cancel);
+    show(&mut rt);
+    assert_eq!(displayed_views(&rt), before);
+}

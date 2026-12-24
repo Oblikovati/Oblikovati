@@ -354,7 +354,7 @@ impl WorkspaceDependencies {
         Ok(views)
     }
 
-    fn project_from_source(
+    pub(crate) fn project_from_source(
         &self,
         doc: &DrawingDocument,
         source_id: DocumentId,

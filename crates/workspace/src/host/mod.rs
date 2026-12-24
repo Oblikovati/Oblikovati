@@ -3,7 +3,7 @@
 //! with zero optional modeling builders.
 
 mod assembly_drawing;
-pub(crate) use assembly_drawing::resolve_drawing_source_part;
+pub(crate) use assembly_drawing::evaluated_source_part;
 #[cfg(test)]
 mod assembly_drawing_tests;
 mod assembly_features;
