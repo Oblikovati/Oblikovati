@@ -3,6 +3,7 @@
 
 pub mod advanced_surfacing;
 pub mod assembly;
+mod camera_view;
 pub mod drawing;
 pub(crate) mod expect;
 mod live_checks;

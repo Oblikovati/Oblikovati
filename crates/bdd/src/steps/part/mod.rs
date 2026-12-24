@@ -2,10 +2,14 @@
 //! Black-box Solid-Model / Part Cucumber step modules covering all 87 `solid-model/*` suites (#4305).
 
 mod live_extrude;
+mod panel;
 mod part_viewport;
+mod preview_view;
 mod shared;
 mod shared_fixtures;
+mod solid_pick;
 mod widget_wait;
+
 
 mod dressup_group;
 mod extrusion_group;
