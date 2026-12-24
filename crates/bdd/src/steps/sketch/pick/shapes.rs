@@ -11,6 +11,8 @@ const SAME_PLACE: f64 = 1.5;
 /// Part of a line from its first end to the pick: away from the ends, and away from the
 /// constraint glyph at the middle.
 const PICK_PART: f64 = 0.35;
+/// Space between the lowest curve and a pick below it, in pixels.
+const BELOW: f64 = 60.0;
 /// Direction from the center of a circle to the pick: away from the axes of the sketch.
 const PERIMETER_ANGLE: f64 = 0.7;
 
@@ -167,20 +169,37 @@ impl ScreenSketch {
         ))
     }
 
-    /// The place of a coarse net over the middle of `window` that is farthest from each
-    /// curve and from `taken`.
+    /// The place of a coarse net over the free part of `window` that is farthest from each
+    /// curve and from `taken`. The panels of the tools cover the left half.
     pub(super) fn empty_place(&self, window: [f64; 4], taken: &[Pixel]) -> Pixel {
         let [left, top, width, height] = window;
         let net = (0..9).flat_map(|row| (0..9).map(move |column| [column, row]));
         let places = net.map(|[column, row]| {
             [
-                left + width * (0.35 + 0.04 * f64::from(column)),
+                left + width * (0.52 + 0.04 * f64::from(column)),
                 top + height * (0.35 + 0.05 * f64::from(row)),
             ]
         });
         let room = |at: &Pixel| self.clearance(*at, taken);
         let best = places.max_by(|a, b| room(a).total_cmp(&room(b)));
         best.unwrap_or([left + width * 0.5, top + height * 0.5])
+    }
+
+    /// The place in `bounds` that is farthest from each curve.
+    pub(super) fn clear_place(&self, [x, y, width, height]: [f64; 4]) -> Pixel {
+        let parts = [0.5, 0.15, 0.3, 0.7, 0.85];
+        let places = parts.map(|part| [x + width * part, y + height * 0.5]);
+        let room = |at: &Pixel| self.clearance(*at, &[]);
+        let better = |best: Pixel, at: Pixel| if room(&at) > room(&best) { at } else { best };
+        places.into_iter().fold(places[0], better)
+    }
+
+    /// Straight below the middle of the first line, away from all curves.
+    pub(super) fn below_line(&self) -> Result<Pixel, String> {
+        let line = self.lines.first().ok_or_else(|| self.missing("a line"))?;
+        let lowest = self.lines.iter().flatten().map(|at| at[1]);
+        let lowest = lowest.fold(f64::NEG_INFINITY, f64::max);
+        Ok([part_of(*line, 0.5)[0], lowest + BELOW])
     }
 
     fn clearance(&self, at: Pixel, taken: &[Pixel]) -> f64 {

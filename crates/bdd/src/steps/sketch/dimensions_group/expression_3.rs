@@ -23,7 +23,7 @@ fn dependent_prefix_red(_world: &mut BddWorld) {
 
 #[when("the user type 2")]
 fn finish_dependent(world: &mut BddWorld) {
-    ops::type_value(world, "25");
+    ops::type_value(world, "2");
 }
 
 #[then("the completed expression is black")]

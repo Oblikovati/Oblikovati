@@ -139,6 +139,7 @@ impl GuiDimensionValueEditor {
                     .read_only(edit.driven)
                     .auto_select_all(true)
                     .build();
+                crate::accessibility::record_input(ui, "Value", &self.text, true);
                 drop(gray_bg);
                 drop(red);
                 let entered = !self.warning_active

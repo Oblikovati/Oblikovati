@@ -139,6 +139,7 @@ pub(crate) fn draw_dialog(
     else {
         return;
     };
+    crate::accessibility::record_dialog(ui, dialog.kind.title());
     for line in dialog.kind.text() {
         ui.plain_text(line);
     }

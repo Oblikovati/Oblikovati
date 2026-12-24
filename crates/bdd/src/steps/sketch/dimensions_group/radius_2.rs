@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-radius` part 2 (#4306).
 
-use super::ops;
+use super::{annotation, ops};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -136,7 +136,9 @@ fn d44_driving_110_dof(world: &mut BddWorld) {
 
 #[when("the user right-click its annotation and choose Driven Dimension")]
 fn right_click_choose_driven(world: &mut BddWorld) {
-    ops::drive_dimension(world, "35 mm", false, false);
+    annotation::note_shape(world);
+    let text = annotation::first_text(world);
+    annotation::choose_in_menu(world, &text, "Driven Dimension");
 }
 
 #[then("its displayed value is (4) and the indicator reads 111 dimensions needed")]

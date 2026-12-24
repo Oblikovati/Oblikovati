@@ -5,6 +5,7 @@ mod aligned_1;
 mod aligned_2;
 mod angular_1;
 mod angular_2;
+mod annotation;
 mod arc_length_1;
 mod arc_length_2;
 mod arc_length_3;

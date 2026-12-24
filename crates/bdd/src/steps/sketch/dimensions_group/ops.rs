@@ -2,9 +2,12 @@
 //! Shared black-box wire, OS-input, and AccessKit helpers for 2D Sketch dimension steps (#4306).
 
 use crate::{a11y::collect_accessible_text, world::BddWorld};
-use oblikovati_api::wire::{
-    AddDimensionArgs, DeleteSketchDimensionArgs, DriveDimensionArgs, MoveSketchDimensionArgs,
-    SketchArgs,
+use oblikovati_api::{
+    types::OVER_CONSTRAINED_PROMPT,
+    wire::{
+        AddDimensionArgs, DeleteSketchDimensionArgs, DriveDimensionArgs, GetSketchSettingsArgs,
+        MoveSketchDimensionArgs, SetSketchSettingsArgs, SketchArgs,
+    },
 };
 
 pub(super) use super::super::shared::*;
@@ -45,6 +48,26 @@ fn build_add_dimension_args(
         driven,
         ..Default::default()
     }
+}
+
+/// Set the document to ask before a dimension over-constrains the sketch.
+///
+/// # Example
+/// `warn_of_over_constraint(world)`
+pub(super) fn warn_of_over_constraint(world: &BddWorld) {
+    let client = world.client().expect("wire client");
+    // The document 0 is the active one.
+    let read = client
+        .documents()
+        .get_sketch_settings(&GetSketchSettingsArgs::default());
+    let mut settings = read.expect("document.getSketchSettings").settings;
+    settings.over_constrained_behavior = OVER_CONSTRAINED_PROMPT;
+    let request = SetSketchSettingsArgs {
+        settings,
+        ..Default::default()
+    };
+    let set = client.documents().set_sketch_settings(&request);
+    set.expect("document.setSketchSettings");
 }
 
 pub(super) fn drive_dimension(world: &mut BddWorld, expr: &str, set_driven: bool, driven: bool) {
@@ -170,7 +193,11 @@ fn parse_positive_mm(value_mm: &str) -> f64 {
     parsed
 }
 
-fn fetch_active_dimensions(world: &BddWorld) -> Vec<oblikovati_api::wire::DimensionInfo> {
+/// # Example
+/// `fetch_active_dimensions(world).len()`
+pub(super) fn fetch_active_dimensions(
+    world: &BddWorld,
+) -> Vec<oblikovati_api::wire::DimensionInfo> {
     let args = SketchArgs {
         sketch_index: active_sketch_index(world),
     };

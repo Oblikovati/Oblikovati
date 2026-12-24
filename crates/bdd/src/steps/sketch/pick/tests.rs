@@ -3,6 +3,7 @@
 use super::{
     chooser::candidate,
     dimension_node,
+    framing::extent,
     shapes::{ScreenSketch, Side},
     view::SketchView,
 };
@@ -175,4 +176,14 @@ fn a_candidate_is_a_row_of_the_list() {
         "3. Curve (Sketch1)"
     );
     assert!(candidate(&nodes[..1], "Curve", 0).is_none());
+}
+
+#[test]
+fn the_view_frames_all_curves_with_their_radius() {
+    let shapes = [
+        entity("circle", &[[1.0, 1.0]], 2.0),
+        entity("line", &[[0.0, 0.0], [7.0, 1.0]], 0.0),
+    ];
+    assert_eq!(extent(&shapes), Some(([3.0, 1.0], 8.0)));
+    assert_eq!(extent(&[]), None);
 }

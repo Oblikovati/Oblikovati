@@ -6,6 +6,7 @@
 //! does not have the thing that the step names.
 
 mod chooser;
+mod framing;
 mod seed;
 mod shapes;
 #[cfg(test)]
@@ -13,6 +14,7 @@ mod tests;
 mod view;
 
 pub(super) use chooser::{choose_candidate, chooser_open};
+pub(super) use framing::look_at_sketch;
 pub(super) use seed::{
     seed_crossed_rectangle, seed_dimensioned_arc, seed_rectangle, seed_rectangle_and_circle,
     seed_separate_line,
@@ -51,6 +53,8 @@ pub(super) enum Target {
     RadiusLeader,
     /// The place where the radius leader touches the arc.
     RadiusLeaderEnd,
+    /// Straight below the middle of the first line, away from all curves.
+    BelowLine,
     Empty,
 }
 
@@ -109,10 +113,29 @@ fn locate(world: &BddWorld, target: Target) -> [i16; 2] {
         Target::CircleCenter => shapes.circle_center(),
         Target::CirclePerimeter => shapes.circle_perimeter(),
         Target::Arc => shapes.arc(),
-        Target::Empty => Ok(shapes.empty_place(view.window(), &[])),
+        Target::BelowLine => shapes.below_line(),
+        Target::Empty => Ok(shapes.empty_place(view.window(), &label_places(world))),
         _ => on_dimension(world, &shapes, target),
     };
     rounded(place.unwrap_or_else(|cause| panic!("{target:?}: {cause}")))
+}
+
+/// The places of the texts of the dimensions and of the other labels with a number.
+fn label_places(world: &BddWorld) -> Vec<Pixel> {
+    let nodes = world.query_widgets().unwrap_or_default().into_iter();
+    let has_number = |node: &A11yNode| node.name.contains(|c: char| c.is_ascii_digit());
+    let places = nodes.filter(has_number).filter_map(|node| node.center());
+    places.map(|at| at.map(f64::from)).collect()
+}
+
+/// The place in `bounds` that is farthest from each curve: a click on a text can also touch the
+/// curve behind it.
+///
+/// # Example
+/// `pick::clear_place(world, [100, 50, 40, 14])`
+pub(super) fn clear_place(world: &BddWorld, bounds: [i16; 4]) -> [i16; 2] {
+    let (shapes, _) = screen_sketch(world);
+    rounded(shapes.clear_place(bounds.map(f64::from)))
 }
 
 fn on_dimension(world: &BddWorld, shapes: &ScreenSketch, target: Target) -> Result<Pixel, String> {
