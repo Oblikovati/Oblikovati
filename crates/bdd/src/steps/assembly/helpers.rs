@@ -79,6 +79,24 @@ pub(crate) fn wait_for_widget(world: &BddWorld, query: &str) -> A11yNode {
     })
 }
 
+/// The field with the name `label` gets the content `value`; typing needs one frame for each key.
+pub(crate) fn wait_for_field(world: &BddWorld, label: &str, value: &str) {
+    let deadline = std::time::Instant::now() + WIDGET_WAIT_TIMEOUT;
+    loop {
+        let nodes = world.query_widgets().expect("query accessible widgets");
+        let mut fields = nodes.iter().filter(|n| n.name == label);
+        if fields.any(|n| n.value == value) {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "field {label:?}: expected {value:?}, got {:?}",
+            nodes.iter().find(|n| n.name == label).map(|n| &n.value)
+        );
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
 pub(crate) fn wait_for_widget_enabled(world: &BddWorld, query: &str, expected: bool) -> A11yNode {
     let reached = || {
         world

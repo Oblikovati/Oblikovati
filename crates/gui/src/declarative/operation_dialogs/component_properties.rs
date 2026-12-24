@@ -209,7 +209,7 @@ fn field(ui: &Ui, label: &str, value: &str) {
     ui.input_text(format!("##component-{label}"), &mut text)
         .read_only(true)
         .build();
-    crate::accessibility::record_input(ui, label, false);
+    crate::accessibility::record_input(ui, label, value, false);
 }
 
 fn physical_page(ui: &Ui, mass: &GuiComponentMass) {

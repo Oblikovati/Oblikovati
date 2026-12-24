@@ -86,8 +86,6 @@ impl Chooser {
         }
         ui.separator();
         let entered = file_name_field(ui, &mut self.name);
-        let shown = format!("File name: {}", self.name);
-        crate::accessibility::record_input(ui, &shown, true);
         file_type_field(ui, &self.types, &mut self.file_type);
         let can_save = !file_stem(&self.name).is_empty();
         dialog_buttons(ui, "Save", can_save, entered, &mut self.escape)

@@ -8,7 +8,7 @@ use crate::{
     steps::{
         assembly::helpers::{
             capture_assembly_frame, click_widget_live, ensure_assembly_document, find_occ,
-            list_occurrences, record_wire, refresh_assembly_state, wait_for_widget,
+            list_occurrences, record_wire, refresh_assembly_state, wait_for_field, wait_for_widget,
         },
         expect,
     },
@@ -109,7 +109,7 @@ fn navigate_to_component_placement_folder(world: &mut BddWorld) {
 #[when("selects \"LayoutComponent.opd\"")]
 fn select_layout_component_file(world: &mut BddWorld) {
     click_widget_live(world, "LayoutComponent.opd");
-    expect::text_shown(world, &["File name: LayoutComponent.opd"]);
+    wait_for_field(world, "File name", "LayoutComponent.opd");
 }
 
 #[when("selects \"LayoutComponent.opd\" in the \"Place Component\" file chooser")]

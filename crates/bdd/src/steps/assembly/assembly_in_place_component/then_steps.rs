@@ -4,7 +4,7 @@
 use super::{assert_new_component_row, assert_template, wait_for_browser_row};
 use crate::{
     steps::assembly::helpers::{
-        assert_widget_absent, list_occurrences, record_wire, wait_for_widget,
+        assert_widget_absent, list_occurrences, record_wire, wait_for_field, wait_for_widget,
     },
     world::BddWorld,
 };
@@ -44,7 +44,7 @@ fn then_bom_offers_all_five(world: &mut BddWorld) {
 
 #[then("a generated component name is selected for editing")]
 fn then_generated_virtual_name(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "New Component Name: Component");
+    wait_for_field(world, "New Component Name", "Component");
 }
 
 #[then("the template and file location controls and browse buttons are disabled")]
@@ -262,13 +262,7 @@ fn then_message_offers_ok_and_help(world: &mut BddWorld) {
 #[then("the creation dialog remains open with the name empty")]
 #[then("the creation dialog remains open with an empty name")]
 fn then_dialog_open_with_empty_name(world: &mut BddWorld) {
-    let node = wait_for_widget(world, "New Component Name:");
-    assert_eq!(
-        node.name.trim(),
-        "New Component Name:",
-        "expected empty New Component Name input, got {:?}",
-        node.name
-    );
+    wait_for_field(world, "New Component Name", "");
 }
 
 #[then("Virtual Component remains checked")]
@@ -328,7 +322,7 @@ fn then_no_new_occurrence_added(world: &mut BddWorld) {
 #[then("the generated component name changes to an assembly-style name")]
 #[then("a generated assembly name replaces the generated part name and is selected")]
 fn then_generated_assembly_name(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "New Component Name: Assembly");
+    wait_for_field(world, "New Component Name", "Assembly");
 }
 
 #[then("the sketch-plane constraint option is disabled")]
@@ -408,7 +402,7 @@ fn then_dialog_displays_metric_part(world: &mut BddWorld) {
 #[then("a Save As window opens with the component name in its filename field")]
 fn then_save_as_opens_with_name(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Save As");
-    let _ = wait_for_widget(world, "File name: Part");
+    wait_for_field(world, "File name", "Part");
 }
 
 #[then("it offers a location selector, file list, file type, Save and Cancel")]

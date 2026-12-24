@@ -97,6 +97,11 @@ impl WindowFixture {
         self.widgets.iter().any(|it| it.label == name)
     }
 
+    fn field(&self, name: &str) -> Option<&str> {
+        let found = self.widgets.iter().rfind(|it| it.label == name);
+        found.and_then(|it| it.value.as_deref())
+    }
+
     fn click(&mut self, name: &str) {
         let [left, top, right, bottom] = self.widget(name).bounds;
         let at = [
@@ -157,21 +162,17 @@ fn ok_sends_the_standard_part_with_the_next_free_name() {
 fn a_virtual_component_keeps_the_values_of_the_file() {
     let mut fixture = WindowFixture::new();
     fixture.click("Virtual Component");
-    assert!(
-        fixture.shows("New Component Name: Component2"),
-        "{:?}",
-        fixture.names()
-    );
+    assert_eq!(fixture.field("New Component Name"), Some("Component2"));
     for name in [
         "Template: Metric/Standard (mm).opd",
-        "New File Location: /work",
+        "New File Location",
         PLANE,
     ] {
         assert!(!fixture.widget(name).enabled, "{name}");
     }
     assert_eq!(fixture.widget(PLANE).checked, Some(true));
     fixture.click("Virtual Component");
-    assert!(fixture.shows("New Component Name: Part2"));
+    assert_eq!(fixture.field("New Component Name"), Some("Part2"));
     assert!(fixture.widget(PLANE).enabled);
 }
 
@@ -186,7 +187,7 @@ fn an_empty_name_gives_a_message_and_keeps_the_window() {
     assert!(fixture.shows(NAME_HELP));
     fixture.click("OK");
     assert!(!fixture.shows(EMPTY_NAME));
-    assert!(fixture.shows("New Component Name:"));
+    assert_eq!(fixture.field("New Component Name"), Some(""));
     assert!(fixture.actions.is_empty(), "{:?}", fixture.actions);
 }
 
@@ -204,11 +205,7 @@ fn the_template_window_needs_a_choice_before_ok() {
     assert!(fixture.widget("OK").enabled);
     fixture.click("OK");
     assert!(!fixture.shows("Open Template"));
-    assert!(
-        fixture.shows("New Component Name: Assembly1"),
-        "{:?}",
-        fixture.names()
-    );
+    assert_eq!(fixture.field("New Component Name"), Some("Assembly1"));
     assert!(
         !fixture.widget(PLANE).enabled,
         "an assembly has no sketch plane"
@@ -222,8 +219,8 @@ fn the_folder_window_has_the_name_of_the_component_and_cancel_changes_nothing() 
     assert!(fixture.shows("Save As"), "{:?}", fixture.names());
     fixture.click("Cancel");
     assert!(!fixture.shows("Save As"));
-    assert!(fixture.shows("New File Location: /work"));
-    assert!(fixture.shows("New Component Name: Part2"));
+    assert_eq!(fixture.field("New File Location"), Some("/work"));
+    assert_eq!(fixture.field("New Component Name"), Some("Part2"));
 }
 
 #[test]

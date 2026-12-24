@@ -56,7 +56,9 @@ fn input_widget_center(world: &BddWorld, widget: &str) -> Option<[i16; 2]> {
     });
     // A field can have its name also in a label beside it; a click on the label gives no focus.
     let first = named.clone().next();
-    let input = named.find(|n| n.role == "text" || n.role == "entry").or(first)?;
+    let input = named
+        .find(|n| n.role == "text" || n.role == "entry")
+        .or(first)?;
     input.bounds.map(bounds_center)
 }
 

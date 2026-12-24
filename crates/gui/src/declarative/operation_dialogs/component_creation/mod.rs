@@ -113,8 +113,7 @@ impl ComponentCreationUi {
         ui.input_text("##component-name", &mut self.draft.name)
             .auto_select_all(true)
             .build();
-        let shown = format!("New Component Name: {}", self.draft.name);
-        record_input(ui, &shown, true);
+        record_input(ui, "New Component Name", &self.draft.name, true);
         ui.same_line_with_pos(SECOND_COLUMN);
         self.template_choice(ui);
     }
@@ -154,8 +153,7 @@ impl ComponentCreationUi {
         ui.set_next_item_width(-(BROWSE_WIDTH + 8.));
         ui.input_text("##component-location", &mut self.draft.location)
             .build();
-        let shown = format!("New File Location: {}", self.draft.location);
-        record_input(ui, &shown, enabled);
+        record_input(ui, "New File Location", &self.draft.location, enabled);
         ui.same_line();
         if ui.button_with_size("...##component-folder", [BROWSE_WIDTH, 0.]) {
             self.chooser.open(&self.draft);

@@ -2,7 +2,6 @@
 //! The Place Component window: it chooses the file of a component (#4433). The host opens and
 //! closes it, and it also owns the placement that follows.
 
-use crate::accessibility::record_input;
 use crate::accessible_controls::AccessibleControls;
 use crate::application::document_opening::FileInspections;
 use crate::application::document_saving::file_list::FileRequest;
@@ -108,7 +107,6 @@ impl Chooser {
         ui.columns(1, "place-component-layout-end", false);
         ui.separator();
         let entered = file_name_field(ui, &mut self.name);
-        record_input(ui, &format!("File name: {}", self.name), true);
         file_type_field(ui, &self.types, &mut self.file_type);
         if let FileRequest::Open(name) = self.browser.take_request() {
             return Some(self.file(&name));

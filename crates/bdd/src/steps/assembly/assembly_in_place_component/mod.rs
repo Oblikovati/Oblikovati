@@ -10,7 +10,7 @@ use crate::{
     a11y::A11yNode,
     steps::assembly::helpers::{
         assert_widget_absent, click_widget_live, ensure_assembly_document, refresh_assembly_state,
-        wait_for_widget, wait_for_widget_checked,
+        wait_for_field, wait_for_widget, wait_for_widget_checked,
     },
     world::BddWorld,
 };
@@ -53,17 +53,13 @@ pub(super) fn create_virtual_component(
 /// Replace the generated name and see the new one in the field.
 pub(super) fn enter_component_name(world: &mut BddWorld, name: &str) {
     replace_field_text(world, "New Component Name", name);
-    let _ = wait_for_widget(world, &format!("New Component Name: {name}"));
+    wait_for_field(world, "New Component Name", &name);
 }
 
 /// Choose OK and keep the name in the field, by which the next steps find the component.
 pub(in crate::steps::assembly) fn confirm_component(world: &mut BddWorld) {
-    let shown = wait_for_widget(world, "New Component Name:").name;
-    let name = shown
-        .trim()
-        .trim_start_matches("New Component Name:")
-        .trim();
-    world.assembly.selected_occurrence = Some(name.to_owned());
+    let name = wait_for_widget(world, "New Component Name").value;
+    world.assembly.selected_occurrence = Some(name);
     let _ = click_widget_live(world, "OK");
     assert_widget_absent(world, "New Component Name");
     world.assembly.active_dialog = None;
