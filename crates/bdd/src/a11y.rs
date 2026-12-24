@@ -210,7 +210,9 @@ def walk(node, depth):
     try:
         st = node.get_state_set()
         enabled = bool(st.contains(Atspi.StateType.ENABLED))
-        checked = bool(st.contains(Atspi.StateType.CHECKED) or st.contains(Atspi.StateType.SELECTED))
+        # A button that stays down, for example the header of an open section, is PRESSED.
+        states = (Atspi.StateType.CHECKED, Atspi.StateType.SELECTED, Atspi.StateType.PRESSED)
+        checked = any(st.contains(state) for state in states)
     except Exception:
         pass
     try:

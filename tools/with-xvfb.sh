@@ -234,7 +234,8 @@ base="$(find_display_base)"
 idx=0
 while [ "$idx" -lt "$slots" ]; do
     disp=$((base + idx))
-    Xvfb ":${disp}" -screen 0 1920x1080x24 -noreset -nolisten tcp >/dev/null 2>&1 &
+    # A slow frame must not repeat a key that a test holds for a short time (#4434).
+    Xvfb ":${disp}" -r -screen 0 1920x1080x24 -noreset -nolisten tcp >/dev/null 2>&1 &
     pids="$pids $!"
     idx=$((idx + 1))
 done

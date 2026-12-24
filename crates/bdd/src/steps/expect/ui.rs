@@ -3,7 +3,7 @@
 
 use super::{
     SETTLE_TIME,
-    text::{has_words, missing, named, normalized, on_screen, shown_text},
+    text::{has_words, missing, named, named_control, normalized, on_screen, shown_text},
 };
 use crate::{a11y::A11yNode, wait::wait_for, world::BddWorld};
 
@@ -64,7 +64,7 @@ pub(crate) fn label_shown(world: &BddWorld, label: &str) {
 /// # Example
 /// `expect::field_value(world, "Distance A", "8 mm")`
 pub(crate) fn field_value(world: &BddWorld, label: &str, value: &str) {
-    settle(world, |nodes| match named(nodes, label) {
+    settle(world, |nodes| match named_control(nodes, label) {
         None => Some(format!(
             "field {label:?}: expected on the screen, found none"
         )),
