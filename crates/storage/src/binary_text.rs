@@ -6,6 +6,7 @@ use base64::{
     engine::general_purpose::GeneralPurposeConfig,
     engine::{DecodePaddingMode, GeneralPurpose},
 };
+use std::borrow::Cow;
 
 pub fn decode_base64(owner: &str, encoded: &str) -> Result<Vec<u8>, PackageCodecError> {
     decode_go_base64(
@@ -35,15 +36,16 @@ fn decode_go_base64(
     expected: &str,
 ) -> Result<Vec<u8>, PackageCodecError> {
     // Go's decoders ignore CR/LF and permit nonzero unused trailing bits.
-    let compact: Vec<u8> = encoded
-        .bytes()
-        .filter(|byte| !matches!(byte, b'\r' | b'\n'))
-        .collect();
+    let compact = if encoded.contains('\n') || encoded.contains('\r') {
+        Cow::Owned(encoded.replace(['\r', '\n'], ""))
+    } else {
+        Cow::Borrowed(encoded)
+    };
     let config = GeneralPurposeConfig::new()
         .with_decode_allow_trailing_bits(true)
         .with_decode_padding_mode(padding);
     GeneralPurpose::new(alphabet, config)
-        .decode(compact)
+        .decode(compact.as_bytes())
         .map_err(|error| {
             PackageCodecError(format!(
                 "{owner} value {encoded:?}: expected {expected} base64: {error}"

@@ -99,7 +99,7 @@ fn an_emboss_names_the_arguments_that_it_cannot_do() {
     let base = json!({ "sketchIndex": sketch, "profileIndex": 0, "depth": "1 mm" });
     let cases = [
         ("profileIndices", json!([0, 1])),
-        ("textEntity", json!(4)),
+        ("textEntity", json!(100)),
         ("wrapToFace", json!("00ff")),
         ("depth", json!("0 mm")),
         ("taper", json!("90 deg")),

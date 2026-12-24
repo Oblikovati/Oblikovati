@@ -8,6 +8,7 @@ use super::{
     default_part_policy,
     evaluated::{EvaluatedPart, eval_err},
     surface_pick::VisibleSpan,
+    text_item::text_item,
 };
 use crate::{
     document::PartDocument,
@@ -284,7 +285,7 @@ impl EvaluatedPart {
         Ok(points)
     }
 
-    /// The closed profile under the cursor of the sketch that is nearest to the eye.
+    /// The closed profile or the text under the cursor of the sketch that is nearest to the eye.
     fn profile_item(
         &self,
         snapshot: &PartEvalSnapshot,
@@ -298,6 +299,10 @@ impl EvaluatedPart {
             let found = pick_sketch_region_index(solved, default_part_policy(), sight.line);
             if let Some(index) = found.map_err(|cause| eval_err("pick_profile", cause))? {
                 return Ok(Some(format!("sketch:{}/profile/{index}", sketch.id.0)));
+            }
+            let text = SketchKernelService::text_at(sketch.geometry, sketch.at);
+            if let Some(text) = text {
+                return Ok(Some(text_item(sketch.id, text)));
             }
         }
         Ok(None)

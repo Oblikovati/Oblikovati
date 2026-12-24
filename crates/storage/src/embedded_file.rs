@@ -8,9 +8,9 @@ use std::{fmt, sync::Arc};
 ///
 /// # Example
 /// ```
-/// use oblikovati_part::feature::embedded_file::EmbeddedFile;
+/// use oblikovati_storage::EmbeddedFile;
 /// let file = EmbeddedFile::from(b"solid".to_vec());
-/// assert_eq!(serde_json::to_string(&file).unwrap(), "\"c29saWQ=\"");
+/// assert_eq!(serde_yaml_ng::to_string(&file).unwrap(), "c29saWQ=\n");
 /// ```
 #[derive(Clone, Eq)]
 pub struct EmbeddedFile(Arc<[u8]>);

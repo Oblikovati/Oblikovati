@@ -316,6 +316,7 @@ fn emboss_feature_mirror_succeeds_in_identical_and_fails_in_adjust() {
 
     // Create 1 mm (0.1 cm) raised Emboss1.
     let emboss_def = SketchEmbossDefinition::from_recipe(&SketchEmbossRecipe {
+        text: None,
         version: 1,
         sketch: circle_sketch_id,
         selection: SketchPrismSelection {

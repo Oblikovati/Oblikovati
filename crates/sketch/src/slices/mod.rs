@@ -22,6 +22,7 @@ mod sketch3d_slice;
 #[cfg(test)]
 mod sketch3d_tool_tests;
 mod sketch3d_wire;
+mod text_markup;
 mod tool_eval;
 mod tool_fields;
 mod tool_format;

@@ -18,7 +18,8 @@ type Vec3 = [f64; 3];
 impl SpatialSketch {
     /// Add the result of a `sketch3d.addSurfaceCurve` request on a curved face. The host computes
     /// `paths`, because only the evaluated part has the surface. `face_index` is the number of
-    /// the face. An intersection can have more than one path; the reply names the last one.
+    /// the face. The path of a curve on a face has the same number of spans between two `[u, v]`
+    /// pairs of the request. An intersection can have more than one path; the reply names the last one.
     ///
     /// # Example
     /// ```
@@ -43,7 +44,7 @@ impl SpatialSketch {
             last = Some(match request.kind.as_str() {
                 "intersection" => push_intersection(&mut recipe, ids, path)?,
                 "projectToSurface" => push_projection(&mut recipe, ids, request, path)?,
-                "onFace" => push_on_face(&mut recipe, ids, face_index, &path)?,
+                "onFace" => push_on_face(&mut recipe, ids, request, face_index, path)?,
                 other => return Err(refused(other, "no curve on a curved face")),
             });
         }
@@ -105,10 +106,16 @@ fn push_projection(
 fn push_on_face(
     recipe: &mut SpatialSketchRecipe,
     ids: &mut RecipeIdAllocator,
+    request: &AddSketch3DSurfaceCurveArgs,
     face_index: usize,
-    path: &[Vec3],
+    path: Vec<Vec3>,
 ) -> Result<SketchEntityId, Error> {
-    let fits = path.iter().map(|at| push_new_point(recipe, ids, *at));
+    // The path has the same number of spans between two `[u, v]` pairs of the request.
+    let pairs = request.uv.as_deref().unwrap_or_default().len() / 2;
+    let spans = pairs.saturating_sub(1).max(1);
+    let step = path.len().saturating_sub(1) / spans;
+    let fits = path.iter().step_by(step.max(1));
+    let fits = fits.map(|at| push_new_point(recipe, ids, *at));
     let fit_points = fits.collect::<Result<_, _>>()?;
     let id = alloc_entity_id(ids)?;
     let ordinal = next_ordinal(recipe.curves_on_face.iter().map(|c| c.ordinal));
@@ -120,6 +127,7 @@ fn push_on_face(
         closed: false,
         link_broken: false,
         construction: false,
+        path,
     });
     Ok(id)
 }

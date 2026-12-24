@@ -13,7 +13,7 @@ fn is_false(value: &bool) -> bool {
 }
 
 /// An associative 3D spline curve constrained to lie on a solid model face.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpatialSketchCurveOnFace {
     pub id: SketchEntityId,
@@ -26,6 +26,10 @@ pub struct SpatialSketchCurveOnFace {
     pub link_broken: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub construction: bool,
+    /// The points on a curved face, with the same number of spans between two fit points.
+    /// Empty on a flat face, where the curve through the fit points is already on the face.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub path: Vec<[f64; 3]>,
 }
 
 impl SpatialSketchCurveOnFace {
@@ -58,6 +62,13 @@ impl SpatialSketchCurveOnFace {
             }
         }
         Ok(())
+    }
+
+    /// The points of `path` at the fit points. The fit points divide the path into equal parts.
+    fn path_at_fits(&self) -> impl Iterator<Item = &[f64; 3]> {
+        let spans = self.fit_points.len().saturating_sub(1).max(1);
+        let step = self.path.len().saturating_sub(1) / spans;
+        self.path.iter().step_by(step.max(1))
     }
 
     /// Browser display label such as `"Curve On Face1"`.
@@ -142,11 +153,33 @@ impl SpatialSketch {
     /// ```
     pub fn curve_on_face_samples(&self, curve: &SpatialSketchCurveOnFace) -> Option<Vec<[f64; 3]>> {
         let positions = self.curve_on_face_positions(curve)?;
+        // A fit point that moved is not on the saved path, thus the path is not used.
+        if !curve.path.is_empty() && curve.path_at_fits().eq(&positions) {
+            return Some(curve.path.clone());
+        }
         // Two points make an exact straight line, which needs no samples.
         if positions.len() <= 2 {
             return Some(positions);
         }
         Some(smooth_through(&positions, curve.closed))
+    }
+
+    /// Parameters on a surface for a smooth curve through `fits`, which are `[u, v]` pairs. The
+    /// points of the surface at these parameters are a curve that does not leave the surface.
+    ///
+    /// # Example
+    /// ```
+    /// let line = oblikovati_sketch::Sketch3D::smooth_parameters(&[[0.0, 0.0], [2.0, 4.0]]);
+    /// assert_eq!(line[line.len() / 2], [1.0, 2.0]);
+    /// assert_eq!(line.last(), Some(&[2.0, 4.0]));
+    /// ```
+    pub fn smooth_parameters(fits: &[[f64; 2]]) -> Vec<[f64; 2]> {
+        if fits.len() < 2 {
+            return fits.to_vec();
+        }
+        let flat: Vec<_> = fits.iter().map(|[u, v]| [*u, *v, 0.0]).collect();
+        let smooth = smooth_through(&flat, false).into_iter();
+        smooth.map(|[u, v, _]| [u, v]).collect()
     }
 
     /// Replace Curves On Face while preserving all other sketch geometry.

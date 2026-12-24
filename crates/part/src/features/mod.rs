@@ -168,6 +168,8 @@ mod spatial_item_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod text_emboss_tests;
+#[cfg(test)]
 mod thread_tests;
 #[cfg(test)]
 mod tool_tests;

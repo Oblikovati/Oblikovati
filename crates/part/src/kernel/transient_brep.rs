@@ -39,6 +39,7 @@ mod nurbs_tests;
 mod ops;
 mod recorded_trim;
 mod shell_nesting;
+pub(super) use shell_nesting::nest_solids;
 mod stitch_split;
 #[cfg(test)]
 mod stitch_split_tests;

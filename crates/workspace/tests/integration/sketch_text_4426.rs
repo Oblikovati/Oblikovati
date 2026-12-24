@@ -114,3 +114,22 @@ fn the_text_tool_links_a_name_in_angle_brackets_and_styles_the_text() {
     let runs = style(&mut bench, id)["formattingRuns"].clone();
     assert_eq!(runs, json!([{"start": 0, "end": 10, "bold": true}]));
 }
+
+#[test]
+fn the_text_tool_styles_the_characters_between_two_marks() {
+    let mut bench = bench();
+    bench.type_line("TEXT");
+    let typed = PanelValue::Text("M<b>8<i>x</i></b> <width>".into());
+    let edited = bench.workspace.edit_active_tool_field("text", typed);
+    assert_eq!(edited.error, "");
+    bench.type_line("0,0");
+    bench.type_line("");
+    assert_eq!(shown(&bench), "M8x 25.000");
+    let id = bench.of_kind("text")[0]["id"].as_u64().expect("text");
+    let runs = style(&mut bench, id)["formattingRuns"].clone();
+    let expected = json!([
+        {"start": 1, "end": 2, "bold": true},
+        {"start": 2, "end": 3, "bold": true, "italic": true}
+    ]);
+    assert_eq!(runs, expected);
+}

@@ -48,6 +48,8 @@ pub struct GuiModelBrowser {
     /// 2D equation curves owned by each planar sketch.
     pub equation_curves: Vec<GuiBrowserEquationCurve>,
     pub features: Vec<GuiBrowserFeature>,
+    /// The attached point clouds.
+    pub scans: Vec<crate::GuiBrowserScan>,
     /// Authored datum features currently marked hidden in the model.
     pub hidden_datums: std::collections::BTreeSet<FeatureId>,
     /// Sketches whose single-body target lies on the +normal side (Cut stays Positive).

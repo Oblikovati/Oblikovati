@@ -169,6 +169,7 @@ fn centered_emboss_part() -> (DocumentEditHistory, FeatureId, Vec<u8>) {
         .expect("top planar face");
 
     let emboss_def = SketchEmbossDefinition::from_recipe(&SketchEmbossRecipe {
+        text: None,
         version: 1,
         sketch: DocumentSketchId(2),
         selection: SketchPrismSelection {

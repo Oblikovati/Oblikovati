@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The attached scans as a part of the document.
 
-use super::wire;
+use super::{cloud::PointCloud, wire};
 use crate::{document::PartDocument, surfacing::curve_tools::plane_through};
 use oblikovati_api::wire::{PointCloudInfo, ViewportPickedEvent};
 use oblikovati_foundation::DomainError;
@@ -28,6 +28,21 @@ impl PartDocument {
         let info = info.map_err(refused)?;
         self.mark_mutated();
         Ok(info)
+    }
+
+    /// Each attached scan, and why it has no points when its saved content cannot be read.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// let mut part = oblikovati_part::PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// part.attach_point_cloud("A", "a.xyz", b"0 0 0\n".to_vec()).unwrap();
+    /// assert!(part.point_cloud_reports()[0].1.is_none());
+    /// ```
+    pub fn point_cloud_reports(&self) -> Vec<(PointCloudInfo, Option<String>)> {
+        let clouds = self.point_clouds().list().iter();
+        let report = |cloud| (wire::cloud_info(cloud), PointCloud::issue(cloud));
+        clouds.map(report).collect()
     }
 
     /// Answer a `pointClouds.*` question; `None` for a method that changes the document.

@@ -83,11 +83,8 @@ fn an_assembly_file_has_its_components_at_their_places() {
         let [low, high] = range(&host, bodies);
         assert!((low - 10.0).abs() < 1e-4, "{format}: {low}");
         assert!((high - 15.0).abs() < 1e-4, "{format}: {high}");
-        // The host reads two separate shells of one STL file as a surface, which has no volume.
-        if format == "step" {
-            let volume = volume_mm3(&host, bodies);
-            assert!((volume - 2000.0).abs() < 1e-3, "{volume}");
-        }
+        let volume = volume_mm3(&host, bodies);
+        assert!((volume - 2000.0).abs() < 1e-3, "{format}: {volume}");
     }
 }
 

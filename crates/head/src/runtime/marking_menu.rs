@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The configured marking menu at the right mouse button in a part and in its sketch (#4422).
+//! The configured marking menu at the right mouse button in a part and in its sketches (#4422).
 
 use super::{DesktopRuntime, shell_actions::command_names};
 use oblikovati_api::{
-    types::{BASE_ENVIRONMENT, Environment, SKETCH_ENVIRONMENT},
+    types::{BASE_ENVIRONMENT, Environment, SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT},
     wire::MarkingMenuView,
 };
 use oblikovati_command_core::{MarkingMenuDisplay, MarkingMenuOverflow};
@@ -28,6 +28,8 @@ pub(super) enum OpenMenu {
 pub(super) struct ViewportMenuState {
     token: u64,
     open: Option<OpenMenu>,
+    /// Where the user pressed the right button. A drag to a command must not change the item.
+    pub(super) pressed_at: Option<[i32; 2]>,
     /// The relation under the cursor when the menu opened.
     pub(super) relation: Option<u64>,
 }
@@ -46,10 +48,12 @@ impl ViewportMenuState {
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    /// Open the menu of the part, after the click selected the item under the cursor.
+    /// Open the menu of the part or of its 3D sketch, after the click selected the item under the
+    /// cursor. The menu of a 2D sketch opens when the user lets go of the button.
     pub(super) fn open_part_menu(&mut self) {
-        if self.menu_environment() == Some(BASE_ENVIRONMENT) {
-            let menu = OpenMenu::Environment(BASE_ENVIRONMENT);
+        let environment = self.menu_environment();
+        if let Some(environment) = environment.filter(|it| *it != SKETCH_ENVIRONMENT) {
+            let menu = OpenMenu::Environment(environment);
             self.frame.viewport_menu.show(menu, None);
         }
     }
@@ -61,9 +65,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let is_free = self.workspace.repl().active_tool().is_none()
             && !self.shell.property_panel().is_open()
+            && self.sketch3d_panels.active_panel().is_none()
             && self.active_sketch_index().is_none();
-        let in_part = self.workspace.active_environment() == BASE_ENVIRONMENT;
-        (is_free && in_part && self.is_active_part()).then_some(BASE_ENVIRONMENT)
+        let environment = self.workspace.active_environment();
+        let has_menu = [BASE_ENVIRONMENT, SKETCH3_D_ENVIRONMENT].contains(&environment);
+        (is_free && has_menu && self.is_active_part()).then_some(environment)
     }
 
     pub(super) fn viewport_menu(&self) -> Option<GuiViewportMenu> {

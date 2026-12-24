@@ -12,7 +12,7 @@ type Point = [f64; 3];
 
 /// Run `test` on a cylinder with a radius of 1 cm from z = 0 to z = 2, with the name of its
 /// round face.
-fn on_cylinder(test: impl Fn(&dyn Caller, &str)) {
+fn on_cylinder(test: impl Fn(&dyn Caller, &str)) -> Workspace<MemoryDocumentFiles> {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = SeqGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "0.171.0");
@@ -25,6 +25,16 @@ fn on_cylinder(test: impl Fn(&dyn Caller, &str)) {
     };
     let round = faces.iter().filter_map(|face| face["key"].as_str());
     test(&host, round.clone().find(is_round).expect("a round face"));
+    ws
+}
+
+/// The points through which the 3D sketch draws its first curve on a face.
+fn drawn_on_face(ws: &Workspace<MemoryDocumentFiles>) -> Vec<Point> {
+    let id = ws.active_document_id().expect("active");
+    let part = ws.document(id).expect("document").as_part().expect("part");
+    let sketch = &part.document().sketches().spatial_sketches()[0];
+    let curve = &sketch.curves_on_face()[0];
+    sketch.curve_on_face_samples(curve).expect("samples")
 }
 
 fn add_line(host: &dyn Caller, points: [Point; 2]) -> u64 {
@@ -166,4 +176,16 @@ fn a_curve_in_the_parameters_of_a_cylinder_is_on_the_cylinder() {
         let refused = surface_curve(host, odd).expect_err("an odd number of parameters");
         assert!(refused.contains("[u, v] pairs"), "{refused}");
     });
+}
+
+#[test]
+fn a_curve_on_a_cylinder_follows_the_face_between_its_points() {
+    let ws = on_cylinder(|host, face| {
+        let request = json!({"kind": "onFace", "faceRefs": [face], "uv": [0, 0, 3, 1, 0, 2]});
+        surface_curve(host, request).expect("curve on face");
+        assert_eq!(curves(host, "onFace")[0].len(), 3, "the fit points");
+    });
+    let path = drawn_on_face(&ws);
+    assert!(path.len() > 20, "{} points", path.len());
+    assert_on_cylinder(&path);
 }

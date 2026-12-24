@@ -4,6 +4,8 @@
 use super::call_wire;
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::{types::ORTHOGRAPHIC_PROJECTION, wire::*};
+use oblikovati_command_core::PanelValue;
+use oblikovati_gui::{GuiBrowserChoice, GuiShellAction};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
 
@@ -112,4 +114,52 @@ fn zoom_all_includes_the_scan() {
     let rt = runtime_over_scan(0.0);
     let corners = rt.point_cloud_corners();
     assert!(corners.contains(&[3.0, 0.0, 0.0]) && corners.contains(&[0.0; 3]));
+}
+
+/// Type the two fields of the panel and press OK; returns the status text.
+fn attach(rt: &mut Runtime, file: &str, name: &str) -> String {
+    rt.start_command("Shell.AttachPointCloud").unwrap();
+    rt.edit_shell_panel_field("scan_file", PanelValue::Text(file.into()));
+    rt.edit_shell_panel_field("scan_name", PanelValue::Text(name.into()));
+    let _ = rt.apply_shell_panel();
+    frame(rt);
+    rt.status_message().to_owned()
+}
+
+#[test]
+fn the_ribbon_panel_attaches_a_scan_that_the_browser_can_hide_and_delete() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_scan(1.0);
+    let refused = attach(&mut rt, "/no/such/scan.xyz", "");
+    assert!(refused.contains("/no/such/scan.xyz"), "{refused}");
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("wall.xyz");
+    std::fs::write(
+        &file,
+        "0 0 0
+1 0 0
+",
+    )
+    .unwrap();
+    attach(&mut rt, file.to_str().unwrap(), "Wall");
+    let rows = |rt: &mut Runtime| {
+        frame(rt);
+        rt.scan_rows(&mut Vec::new())
+    };
+    let found = rows(&mut rt);
+    assert_eq!(
+        (found.len(), found[1].name.as_str(), found[1].points),
+        (2, "Wall", 2)
+    );
+    let document = rt.workspace.active_document_id().unwrap().raw();
+    let mut choose = |choice| {
+        rt.handle_shell_action(&GuiShellAction::BrowserChoice { document, choice });
+        rows(&mut rt)
+    };
+    let hide = GuiBrowserChoice::ScanVisible {
+        name: "Wall".into(),
+        visible: false,
+    };
+    assert!(!choose(hide)[1].visible);
+    assert_eq!(choose(GuiBrowserChoice::DeleteScan("Wall".into())).len(), 1);
 }

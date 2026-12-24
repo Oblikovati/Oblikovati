@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Authored Imported Model feature inputs (STL mesh and STEP BRep, Part program v50).
-use crate::feature::{FeatureReadFootprint, embedded_file::EmbeddedFile};
+use crate::feature::FeatureReadFootprint;
+use oblikovati_storage::EmbeddedFile;
 
 /// Exchange file format handled by Import.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

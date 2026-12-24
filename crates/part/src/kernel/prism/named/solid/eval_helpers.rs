@@ -2,15 +2,12 @@
 //! Shared evaluation helpers for named solid features.
 
 use super::*;
-use crate::kernel::prism::named::blend::extrusion_boolean::BooleanTool;
-use crate::{
-    feature::{
-        FeatureId,
-        sketch_emboss::{EmbossType, ResolvedSketchEmboss},
-        sketch_prism::{PrismBoolean, ResolvedSketchPrism},
-    },
-    history::ResolvedDocumentSketch,
+use crate::feature::{
+    FeatureId,
+    sketch_emboss::{EmbossType, ResolvedSketchEmboss},
+    sketch_prism::PrismBoolean,
 };
+use crate::kernel::prism::named::blend::extrusion_boolean::BooleanTool;
 
 pub(crate) fn prism_failure_kind(
     feature: FeatureId,
@@ -120,6 +117,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<(Vec<u8>, NamedPrismSnapshot, PrismBoolean), PartFeatureFailure<EvaluationFailure>>
     {
         let failure = |cause: String| prism_refusal(feature, cause);
+        emboss.require_one_profile().map_err(failure)?;
         let (signed_depth, operation) = match emboss.emboss_type {
             EmbossType::EmbossFromFace => (
                 if emboss.direction_reversed {
@@ -149,21 +147,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .resolution
             .ok_or_else(|| failure("expected certified prism replay".into()))?;
         let seed = self
-            .evaluate_certified_prism(
-                source,
-                policy,
-                ResolvedSketchPrism {
-                    sketch: ResolvedDocumentSketch { ..emboss.sketch },
-                    sweep_start: emboss.sketch.plane,
-                    selection: emboss.selection,
-                    additional_outputs: &[],
-                    displacement: [0., 0., signed_depth],
-                    taper_radians: emboss.taper,
-                    symmetric: false,
-                    flip_side_to_cut: false,
-                    thin_feature: None,
-                },
-            )
+            .evaluate_certified_prism(source, policy, emboss.prism(signed_depth))
             .map_err(|cause| PartFeatureFailure::Kernel(cause.for_feature(feature)))?;
         Ok((body_parent, seed, operation))
     }

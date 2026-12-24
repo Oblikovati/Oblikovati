@@ -177,6 +177,9 @@ fn crossed_loops(curves: &[ProfileCurve], joints: &Joints, contacts: &Contacts) 
             crossed.entry(chains.of(*a)).or_default().extend([*a, *b]);
         }
     }
+    for curve in &contacts.self_crossings {
+        crossed.entry(chains.of(*curve)).or_default().insert(*curve);
+    }
     let findings = crossed.into_values().map(|members| Finding {
         problem: Problem::SelfIntersectingLoop,
         entities: members.into_iter().map(|curve| curves[curve].id).collect(),

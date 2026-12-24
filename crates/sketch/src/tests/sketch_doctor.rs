@@ -80,6 +80,26 @@ fn a_loop_that_crosses_itself_is_found() {
 }
 
 #[test]
+fn a_spline_that_crosses_itself_is_found() {
+    let mut drawing = Drawing::default();
+    let kind = SketchToolKind::Spline;
+    let ring = [[0.0, 0.0], [3.0, 3.0], [3.0, 0.0], [0.0, 3.0]];
+    let crossed = drawing.draw(kind, &ring, false);
+    let (report, entities) = drawing.check("Self-intersecting loops");
+    assert!(report.contains("Self-intersecting loop: "), "{report}");
+    assert_eq!(entities, crossed);
+}
+
+#[test]
+fn a_smooth_closed_spline_does_not_cross_itself() {
+    for closed in [false, true] {
+        let mut drawing = Drawing::default();
+        drawing.draw(SketchToolKind::Spline, &SQUARE, closed);
+        assert_eq!(drawing.check("Self-intersecting loops").0, GOOD, "{closed}");
+    }
+}
+
+#[test]
 fn curves_with_a_common_part_are_found_and_collinear_neighbours_are_not() {
     let mut drawing = Drawing::default();
     drawing.lines(&[[0.0, 0.0], [1.0, 0.0], [2.0, 0.0]], false);

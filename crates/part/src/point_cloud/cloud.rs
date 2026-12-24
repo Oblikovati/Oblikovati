@@ -23,6 +23,8 @@ pub(super) struct Scan {
     pub(super) source: String,
     pub(super) bytes: Vec<u8>,
     pub(super) samples: Samples,
+    /// Why the saved content gives no points.
+    pub(super) issue: Option<String>,
 }
 
 impl fmt::Debug for Scan {
@@ -73,6 +75,10 @@ impl PointCloud {
             kept: scan.samples.positions.len(),
             scan: Arc::new(scan),
         }
+    }
+
+    pub(super) fn issue(&self) -> Option<String> {
+        self.scan.issue.clone()
     }
 
     pub(super) fn set_mode(&mut self, mode: PointCloudDisplayMode) -> Result<(), String> {
