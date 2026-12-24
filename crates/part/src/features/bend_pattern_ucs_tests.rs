@@ -25,7 +25,7 @@ fn plate() -> (Fixture, u64) {
     let outline = add_outline(&mut part, 300, &sides.map(|[start, _]| start));
     part.add(
         "extrude",
-        json!({ "sketchIndex": outline, "distance": "2 mm" }),
+        json!({ "sketchIndex": part.position(outline), "distance": "2 mm" }),
     );
     let line = add_lines(&mut part, 400, 0.0, &[[[3.0, -1.0], [3.0, 3.0]]]);
     (part, line)
@@ -60,7 +60,7 @@ fn a_bend_turns_one_side_of_the_plate_up_or_down() {
     for (flip, is_up) in [(false, true), (true, false)] {
         let (mut part, line) = plate();
         let args = json!({
-            "sketchIndex": line, "lineIndex": 0, "bendType": "radiusAndAngle",
+            "sketchIndex": part.position(line), "lineIndex": 0, "bendType": "radiusAndAngle",
             "radius": "5 mm", "angle": "90 deg", "flip": flip,
         });
         assert_eq!(part.add("bendPart", args)["name"], "BendPart1");
@@ -71,7 +71,7 @@ fn a_bend_turns_one_side_of_the_plate_up_or_down() {
 #[test]
 fn a_bend_names_the_argument_that_is_wrong() {
     let (mut part, line) = plate();
-    let base = json!({ "sketchIndex": line, "radius": "5 mm", "angle": "90 deg" });
+    let base = json!({ "sketchIndex": part.position(line), "radius": "5 mm", "angle": "90 deg" });
     for (key, value) in [
         ("lineIndex", json!(9)),
         ("arcLength", json!("4 mm")),
@@ -110,7 +110,8 @@ fn pinned(points: &[[f64; 2]]) -> (Fixture, u64, u64) {
     let (mut part, _) = block();
     let corners = [[1.1, 0.1], [1.3, 0.1], [1.3, 0.3], [1.1, 0.3]];
     let pin = add_outline(&mut part, 300, &corners);
-    let pin = json!({ "sketchIndex": pin, "distance": "25 mm", "operation": "join" });
+    let pin =
+        json!({ "sketchIndex": part.position(pin), "distance": "25 mm", "operation": "join" });
     let source = part.add("extrude", pin)["id"].as_u64().unwrap();
     let mut sketch = Sketch2D::default();
     for (id, at) in (500..).zip(points) {
@@ -134,7 +135,7 @@ fn a_sketch_pattern_copies_its_source_to_each_point() {
         let (mut part, source, sketch) = pinned(&places);
         let mut args = args;
         if args.get("sketchIndex").is_some() {
-            args["sketchIndex"] = json!(sketch);
+            args["sketchIndex"] = json!(part.position(sketch));
         }
         args["sourceFeatures"] = json!([source]);
         part.add("patternSketchDriven", args);
@@ -154,7 +155,7 @@ fn a_sketch_pattern_names_the_points_that_it_cannot_use() {
     );
     part.assert_refused("patternSketchDriven", &base, "points", json!([]));
     let mut base = base;
-    base["sketchIndex"] = json!(sketch);
+    base["sketchIndex"] = json!(part.position(sketch));
     part.assert_refused("patternSketchDriven", &base, "pointEntities", json!([300]));
     base["sketchIndex"] = json!(0);
     let error = part.try_add("patternSketchDriven", base).unwrap_err();
@@ -210,7 +211,7 @@ fn the_base_point_of_a_sketch_pattern_goes_to_each_sketch_point() {
     part.panel(Kind::SketchDrivenPattern, &values);
     part.assert_volume(2.0 + 2.0 * PIN);
     let (mut part, source, sketch) = pinned(&[[1.5, 0.5]]);
-    let base = json!({ "sourceFeatures": [source], "sketchIndex": sketch });
+    let base = json!({ "sourceFeatures": [source], "sketchIndex": part.position(sketch) });
     let short = json!([1.0, 2.0]);
     part.assert_refused("patternSketchDriven", &base, "basePoint", short);
 }

@@ -2,6 +2,7 @@
 //! Freeform-to-SubD cage conversion and `NonParametricBase` analytic-to-NURBS face promotion
 //! (#4248, #4251, #4257, #4261).
 
+use crate::eval_source::PartEvalSnapshot;
 use crate::feature::{
     freeform::{
         FreeformBoxDirection, FreeformCylinderDirection, FreeformDefinition, FreeformPrimitive,
@@ -28,20 +29,7 @@ pub fn freeform_to_subd_cage<S: crate::eval_source::PartEvalSource + ?Sized>(
 ) -> Result<SubdCage, String> {
     let part = snapshot.to_part_eval_snapshot();
     let snapshot = &part;
-    let eval = snapshot
-        .work_geometry
-        .evaluate_work_geometry(&snapshot.parameters)
-        .ok();
-    let resolve_plane = |plane_ref: &WorkPlaneReference| -> SketchPlane {
-        match plane_ref {
-            WorkPlaneReference::Origin(o) => crate::sketch::SketchPlane::from_origin(*o),
-            WorkPlaneReference::Feature(fid) => eval
-                .as_ref()
-                .and_then(|e| e.plane(*fid).ok())
-                .unwrap_or_else(crate::sketch::SketchPlane::xy),
-            _ => crate::sketch::SketchPlane::xy(),
-        }
-    };
+    let resolve_plane = |reference: &WorkPlaneReference| freeform_plane(snapshot, reference);
     let mut all_verts: Vec<[f64; 3]> = Vec::new();
     let mut all_faces: Vec<Vec<usize>> = Vec::new();
     for prim in &def.recipe().primitives {
@@ -60,17 +48,17 @@ pub fn freeform_to_subd_cage<S: crate::eval_source::PartEvalSource + ?Sized>(
                     (s.width_faces as usize).max(2),
                     (s.height_faces as usize).max(2),
                 )?;
-                (resolve_plane(&s.plane), s.center_cm, cage)
+                (resolve_plane(&s.plane)?, s.center_cm, cage)
             }
             FreeformPrimitive::Sphere(s) => {
                 let segs = (s.longitude / 4).max(2) as usize;
                 let cage = subd_sphere_cage(s.radius_cm, segs).map_err(|e| e.to_string())?;
-                (resolve_plane(&s.plane), s.center_cm, cage)
+                (resolve_plane(&s.plane)?, s.center_cm, cage)
             }
             FreeformPrimitive::Quadball(s) => {
                 let segs = (s.faces as usize).max(2);
                 let cage = subd_sphere_cage(s.radius_cm, segs).map_err(|e| e.to_string())?;
-                (resolve_plane(&s.plane), s.center_cm, cage)
+                (resolve_plane(&s.plane)?, s.center_cm, cage)
             }
             FreeformPrimitive::Cylinder(s) => {
                 let (z0, z1) = match s.direction {
@@ -81,14 +69,14 @@ pub fn freeform_to_subd_cage<S: crate::eval_source::PartEvalSource + ?Sized>(
                 let prof = [[s.radius_cm, 0.0, z0], [s.radius_cm, 0.0, z1]];
                 let cage = subd_revolve(&prof, [0.0; 3], [0.0, 0.0, 1.0], segs)
                     .map_err(|e| e.to_string())?;
-                (resolve_plane(&s.plane), s.center_cm, cage)
+                (resolve_plane(&s.plane)?, s.center_cm, cage)
             }
             FreeformPrimitive::Torus(s) => {
                 let u_segs = (s.radius_faces as usize).max(6);
                 let v_segs = (s.ring_faces as usize).max(4);
                 let cage = subd_torus_cage(s.radius_cm, s.ring_cm, u_segs, v_segs)
                     .map_err(|e| e.to_string())?;
-                (resolve_plane(&s.plane), s.center_cm, cage)
+                (resolve_plane(&s.plane)?, s.center_cm, cage)
             }
             FreeformPrimitive::Plane(s) => {
                 let cage = plane_subd_cage(
@@ -97,7 +85,7 @@ pub fn freeform_to_subd_cage<S: crate::eval_source::PartEvalSource + ?Sized>(
                     (s.length_faces as usize).max(2),
                     (s.width_faces as usize).max(2),
                 )?;
-                (resolve_plane(&s.plane), s.center_cm, cage)
+                (resolve_plane(&s.plane)?, s.center_cm, cage)
             }
         };
         let base_idx = all_verts.len();
@@ -125,6 +113,29 @@ pub fn freeform_to_subd_cage<S: crate::eval_source::PartEvalSource + ?Sized>(
         }
     }
     SubdCage::new(all_verts, all_faces).map_err(|e| e.to_string())
+}
+
+/// The plane of a freeform shape. A plane that has no position here is refused: a shape on another
+/// plane would be a wrong result without a message.
+fn freeform_plane(
+    snapshot: &PartEvalSnapshot,
+    reference: &WorkPlaneReference,
+) -> Result<SketchPlane, String> {
+    let refused = |cause: String| {
+        format!("freeform on {reference:?}: expected a plane that has a position, got {cause}")
+    };
+    match reference {
+        WorkPlaneReference::Origin(origin) => Ok(SketchPlane::from_origin(*origin)),
+        WorkPlaneReference::Feature(id) => {
+            let geometry = &snapshot.work_geometry;
+            let planes = geometry.evaluate_work_geometry(&snapshot.parameters);
+            let planes = planes.map_err(|cause| refused(cause.to_string()))?;
+            planes
+                .plane(*id)
+                .map_err(|cause| refused(cause.to_string()))
+        }
+        _ => Err(refused("the face of a body".into())),
+    }
 }
 
 pub(crate) fn promote_freeform_face(

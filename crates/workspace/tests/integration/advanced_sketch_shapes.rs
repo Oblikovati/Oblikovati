@@ -362,9 +362,9 @@ fn a_sketch_on_a_feature_that_is_not_a_work_plane_is_refused_and_makes_no_sketch
             METHOD_SKETCH_CREATE,
             json!({ "workPlaneIndex": index }),
         );
-        let named = format!("workPlaneIndex {index}");
+        let named = format!("work-plane index {index}");
         assert!(
-            error.contains(&named) && error.contains("existing work plane"),
+            error.contains(&named) && error.contains("the index of a user work-plane"),
             "{error}"
         );
     }

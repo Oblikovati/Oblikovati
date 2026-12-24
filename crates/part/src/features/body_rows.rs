@@ -2,6 +2,7 @@
 //! The bodies of a part as `body.list` reports them, with or without the keys of their entities.
 use super::{
     PartFeatureSlice,
+    wire_body_queries::numbered_body_name,
     wire_ext::{body_key_and_topo, build_body_info_entry, encode_json},
     wire_helpers::wire_err,
 };
@@ -60,7 +61,7 @@ fn body_row(
 ) -> Result<BodyInfo, DomainError> {
     let (raw_key, topo) = body_key_and_topo(body, evaluated, METHOD_BODY_LIST)?;
     let key = hex_key(raw_key);
-    let default_name = format!("Body{}", producer.0);
+    let default_name = numbered_body_name(index as i64, &topo);
     let mut features = doc.features().features().iter();
     let feature = features.find(|feature| feature.id() == producer);
     Ok(BodyInfo {

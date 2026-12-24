@@ -37,11 +37,12 @@ fn solve(snapshot: &mut DocumentSnapshot) {
 fn sweep_by_index(
     snapshot: &DocumentSnapshot,
     profile_sketch: DocumentSketchId,
-    path_sketch_index: i64,
+    path_sketch: DocumentSketchId,
     path_index: i64,
 ) -> (f64, [f64; 3]) {
     let regions = certified_sketch_regions_with_policy(snapshot, profile_sketch, policy()).unwrap();
     assert_eq!(regions.len(), 1);
+    let path_sketch_index = snapshot.sketches.path_index(path_sketch).unwrap();
     let (path_sketch, traversal) =
         resolve_sweep_path_by_index(snapshot, path_sketch_index, path_index).unwrap();
     let def = SketchSweepDefinition::new(
@@ -109,7 +110,7 @@ fn sweep_along_single_planar_arc_builds_valid_solid() {
         .unwrap();
     solve(&mut snapshot);
 
-    let (vol, _) = sweep_by_index(&snapshot, DocumentSketchId(1), 2, 0);
+    let (vol, _) = sweep_by_index(&snapshot, DocumentSketchId(1), DocumentSketchId(2), 0);
     let expected = PI * r * r * (FRAC_PI_2 * arc_r);
     assert!(
         (vol - expected).abs() < 1e-3,
@@ -157,7 +158,7 @@ fn sweep_along_line_plus_tangent_arc_builds_valid_solid() {
         .unwrap();
     solve(&mut snapshot);
 
-    let (vol, _) = sweep_by_index(&snapshot, DocumentSketchId(1), 2, 0);
+    let (vol, _) = sweep_by_index(&snapshot, DocumentSketchId(1), DocumentSketchId(2), 0);
     let expected = PI * r * r * (len + FRAC_PI_2 * arc_r);
     assert!(
         (vol - expected).abs() < 1e-3,
@@ -196,7 +197,7 @@ fn sweep_along_two_connected_lines_builds_valid_solid() {
         .unwrap();
     solve(&mut snapshot);
 
-    let (vol, _) = sweep_by_index(&snapshot, DocumentSketchId(1), 2, 0);
+    let (vol, _) = sweep_by_index(&snapshot, DocumentSketchId(1), DocumentSketchId(2), 0);
     assert!(vol > 0.5 && vol < 1.0, "two-line sweep volume {vol}");
 }
 
@@ -252,7 +253,7 @@ fn sweep_along_planar_spline_builds_valid_solid() {
         .unwrap();
     solve(&mut snapshot);
 
-    let (vol, _) = sweep_by_index(&snapshot, DocumentSketchId(1), 2, 0);
+    let (vol, _) = sweep_by_index(&snapshot, DocumentSketchId(1), DocumentSketchId(2), 0);
     assert!(vol > 0.4, "planar spline sweep volume {vol}");
 }
 
@@ -287,7 +288,7 @@ fn helix_sweep_for_position(
     let spatial = SpatialSketch::from_recipe(&recipe).unwrap();
     snapshot.sketches.add_spatial(spatial).unwrap();
     solve(&mut snapshot);
-    sweep_by_index(&snapshot, DocumentSketchId(1), 2, 0)
+    sweep_by_index(&snapshot, DocumentSketchId(1), DocumentSketchId(2), 0)
 }
 
 #[test]

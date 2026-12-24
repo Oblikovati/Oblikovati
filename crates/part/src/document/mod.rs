@@ -64,6 +64,7 @@ pub(crate) struct PartExtras {
     /// `None` means the canonical defaults; a file without the section stays without it.
     pub(crate) sketch_settings: Option<oblikovati_api::types::SketchSettings>,
     pub(crate) ipart_factory: Option<IpartFactory>,
+    pub(crate) export_objects: BTreeMap<String, bool>,
     pub(crate) shape_generator: Option<ShapeGeneratorStudy>,
     pub(crate) named_views: NamedViews,
     pub(crate) body_names: BTreeMap<String, String>,

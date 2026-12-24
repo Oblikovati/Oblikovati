@@ -82,12 +82,7 @@ fn setup_sketch_with_line(
 
 fn read_point_cm(ws: &Workspace<MemoryDocumentFiles>, sketch_idx: i64, point_id: u64) -> [f64; 2] {
     let part = ws.active_document().unwrap().as_part().unwrap().document();
-    let sk = part
-        .sketches()
-        .sketches()
-        .iter()
-        .find(|s| s.id().0 == sketch_idx as u64)
-        .unwrap();
+    let sk = part.sketches().at_wire_index(sketch_idx).unwrap();
     sk.geometry()
         .point(SketchEntityId(point_id))
         .unwrap()

@@ -120,7 +120,7 @@ fn the_doctor_selects_the_curves_that_have_a_problem() {
 #[test]
 fn the_coordinate_system_of_a_finished_sketch_changes_as_one_undo_step() {
     let mut bench = SketchBench::new();
-    let sketch = bench.sketch.to_string();
+    let sketch = bench.sketch_id().to_string();
     let fields = [
         ("sketch", sketch.as_str()),
         ("origin", "10 mm, 20 mm, 0"),
@@ -142,7 +142,7 @@ fn the_coordinate_system_command_names_what_it_needs() {
     let mut bench = SketchBench::new();
     let refused = run(&mut bench, "Sketch.EditCoordinateSystem", &[]).unwrap_err();
     assert!(refused.contains("the number of a sketch"), "{refused}");
-    let sketch = bench.sketch.to_string();
+    let sketch = bench.sketch_id().to_string();
     let fields = [("sketch", sketch.as_str())];
     let refused = run(&mut bench, "Sketch.EditCoordinateSystem", &fields).unwrap_err();
     assert!(refused.contains("an origin or an axis"), "{refused}");

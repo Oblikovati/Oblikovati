@@ -30,13 +30,13 @@ impl SketchSource {
         doc: &AssemblyDocument,
         op: &StoredAssemblyFeatureOp,
     ) -> Result<Option<Self>, Failure> {
-        let index = match op {
-            StoredAssemblyFeatureOp::Extrude { sketch_index, .. }
-            | StoredAssemblyFeatureOp::Revolve { sketch_index, .. }
-            | StoredAssemblyFeatureOp::Sweep { sketch_index, .. } => *sketch_index,
+        let id = match op {
+            StoredAssemblyFeatureOp::Extrude { sketch, .. }
+            | StoredAssemblyFeatureOp::Revolve { sketch, .. }
+            | StoredAssemblyFeatureOp::Sweep { sketch, .. } => *sketch,
             _ => return Ok(None),
         };
-        let sketch = doc.sketches().at_wire_index(index).map_err(text)?;
+        let sketch = doc.sketches().get(id).map_err(text)?;
         let plane = sketch.plane(None);
         Ok(Some(Self {
             plane: plane.map_err(|cause| format!("sketch {:?}: {cause}", sketch.name()))?,
@@ -60,7 +60,8 @@ impl SketchSource {
             } => {
                 let args = json!({"profileIndex": profile_index, "distance": cm(*distance)});
                 let (part, sketch) = self.part(self.geometry.clone())?;
-                evaluated(part, "extrude", on_sketch(args, sketch))
+                let args = on_sketch(args, &part, sketch)?;
+                evaluated(part, "extrude", args)
             }
             StoredAssemblyFeatureOp::Revolve {
                 profile_index,
@@ -91,7 +92,8 @@ impl SketchSource {
             "axisRef": format!("entity/{}", line.0),
             "angle": format!("{} deg", angle.to_degrees()),
         });
-        evaluated(part, "revolve", on_sketch(args, sketch))
+        let args = on_sketch(args, &part, sketch)?;
+        evaluated(part, "revolve", args)
     }
 
     /// Two points of the axis in the frame of the sketch.
@@ -131,13 +133,14 @@ impl SketchSource {
         let path = path.map_err(text)?;
         let mut args = json!({
             "profileIndex": profile,
-            "pathSketchIndex": path.0,
+            "pathSketchIndex": part.sketches().path_index(path).map_err(text)?,
             "pathIndex": 0,
         });
         if twist != 0.0 {
             args["twist"] = json!(format!("{twist} deg"));
         }
-        evaluated(part, "sweep", on_sketch(args, sketch))
+        let args = on_sketch(args, &part, sketch)?;
+        evaluated(part, "sweep", args)
     }
 
     fn part(&self, geometry: Sketch2D) -> Result<(PartDocument, DocumentSketchId), Failure> {
@@ -158,9 +161,15 @@ fn path_error(path: &[[f64; 3]], cause: impl ToString) -> oblikovati_foundation:
     }
 }
 
-fn on_sketch(mut args: Value, sketch: DocumentSketchId) -> Value {
-    args["sketchIndex"] = json!(sketch.0);
-    args
+/// The request with the position of the sketch in the tool part, as the API needs it.
+fn on_sketch(
+    mut args: Value,
+    part: &PartDocument,
+    sketch: DocumentSketchId,
+) -> Result<Value, Failure> {
+    let index = part.sketches().wire_index(sketch).map_err(text)?;
+    args["sketchIndex"] = json!(index);
+    Ok(args)
 }
 
 fn cm(length: f64) -> String {

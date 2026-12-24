@@ -28,6 +28,13 @@ pub struct DisplayTriangle {
     pub positions: [[f64; 3]; 3],
     pub normals: Option<[[f64; 3]; 3]>,
 }
+/// The lines of a cosmetic thread or of a mark on one face, by the reference key of the face.
+/// Two triangles that follow each other are one quad of a line.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct FaceLines {
+    pub(crate) face: Vec<u8>,
+    pub(crate) triangles: Vec<DisplayTriangle>,
+}
 #[derive(Clone, Debug, PartialEq)]
 pub struct PrismFaceMesh {
     pub role: PrismFaceRole,

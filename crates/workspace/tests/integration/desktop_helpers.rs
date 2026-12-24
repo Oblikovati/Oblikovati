@@ -332,6 +332,7 @@ fn wire_command_line_submit_drains_pending_commit_into_workspace() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = TestGuids::default();
     let (doc_id, sketch) = create_sketched_part(&mut ws, &mut guids);
+    let sketch = ws.sketch_at_wire_index(sketch).unwrap();
     let profile = format!("sketch:{sketch}/profile/0");
     let done_val = {
         let host = WorkspaceHost::new(&mut ws, &mut guids, "0.1.0");

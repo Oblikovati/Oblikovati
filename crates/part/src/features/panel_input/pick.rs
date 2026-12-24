@@ -21,10 +21,17 @@ use serde_json::{Value, json};
 
 const SKETCH_ITEM: &str = "sketch:<id>, sketch:<id>/profile/<n>, or sketch:<id>/entity/<n>";
 
+/// A sketch of a selection: its identity, and the index that an API request needs (#4437).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct PickedSketch {
+    pub(crate) id: DocumentSketchId,
+    pub(crate) index: i64,
+}
+
 /// A sketch, or one item of it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SketchPick {
-    pub(crate) sketch: u64,
+    pub(crate) sketch: PickedSketch,
     pub(crate) item: Option<(String, u64)>,
 }
 
@@ -261,7 +268,7 @@ impl PanelInput<'_> {
     fn only_sketch(&self, id: &str) -> Result<SketchPick, DomainError> {
         match self.doc.sketches().sketches() {
             [only] => Ok(SketchPick {
-                sketch: only.id().0,
+                sketch: self.picked_sketch(id, only.id())?,
                 item: None,
             }),
             all => {
@@ -271,12 +278,22 @@ impl PanelInput<'_> {
         }
     }
 
+    fn picked_sketch(
+        &self,
+        field: &str,
+        id: DocumentSketchId,
+    ) -> Result<PickedSketch, DomainError> {
+        let index = self.doc.sketches().path_index(id);
+        let index = index.map_err(|cause| self.refuse(field, cause))?;
+        Ok(PickedSketch { id, index })
+    }
+
     pub(super) fn sketch_pick(&self, id: &str, item: &str) -> Result<SketchPick, DomainError> {
         let refuse = || self.refuse(id, SKETCH_ITEM);
         let text = item.trim().strip_prefix("sketch:").ok_or_else(refuse)?;
         let mut parts = text.splitn(3, '/');
         let sketch = parts.next().and_then(|text| text.parse().ok());
-        let sketch = sketch.ok_or_else(refuse)?;
+        let sketch = self.picked_sketch(id, DocumentSketchId(sketch.ok_or_else(refuse)?))?;
         let item = match (parts.next(), parts.next()) {
             (None, _) => None,
             (Some(kind), Some(number)) => {
@@ -288,7 +305,10 @@ impl PanelInput<'_> {
     }
 
     /// The sketch and the profile numbers of a selection; all profiles are in one sketch.
-    pub(crate) fn profiles(&mut self, id: &'static str) -> Result<(u64, Vec<u64>), DomainError> {
+    pub(crate) fn profiles(
+        &mut self,
+        id: &'static str,
+    ) -> Result<(PickedSketch, Vec<u64>), DomainError> {
         let picks = self.sketch_picks(id)?;
         let sketch = picks[0].sketch;
         if picks.iter().any(|pick| pick.sketch != sketch) {
@@ -303,7 +323,7 @@ impl PanelInput<'_> {
         Ok((sketch, profiles?))
     }
 
-    pub(crate) fn profile(&mut self, id: &'static str) -> Result<(u64, u64), DomainError> {
+    pub(crate) fn profile(&mut self, id: &'static str) -> Result<(PickedSketch, u64), DomainError> {
         match self.profiles(id)? {
             (sketch, profiles) if profiles.len() == 1 => Ok((sketch, profiles[0])),
             (_, profiles) => {
@@ -317,7 +337,7 @@ impl PanelInput<'_> {
     pub(crate) fn profile_or_text(
         &mut self,
         id: &'static str,
-    ) -> Result<(u64, &'static str, u64), DomainError> {
+    ) -> Result<(PickedSketch, &'static str, u64), DomainError> {
         let picks = self.sketch_picks(id)?;
         if let [SketchPick { sketch, item }] = picks.as_slice()
             && let Some((kind, number)) = item
@@ -330,7 +350,10 @@ impl PanelInput<'_> {
     }
 
     /// The sketch and the number of the path that has all selected curves.
-    pub(crate) fn sweep_path(&mut self, id: &'static str) -> Result<(u64, usize), DomainError> {
+    pub(crate) fn sweep_path(
+        &mut self,
+        id: &'static str,
+    ) -> Result<(PickedSketch, usize), DomainError> {
         self.required_picks(id)?;
         let picks = self.sketch_picks(id)?;
         let mut paths = Vec::with_capacity(picks.len());
@@ -351,7 +374,7 @@ impl PanelInput<'_> {
         if kind != "entity" {
             return Err(self.refuse(id, "sketch:<id> or sketch:<id>/entity/<n>"));
         }
-        let sketch = self.doc.sketches().get(DocumentSketchId(pick.sketch));
+        let sketch = self.doc.sketches().get(pick.sketch.id);
         let sketch = sketch.map_err(|cause| self.refuse(id, cause))?;
         let curve = SketchEntityId(*number);
         let paths = planar_sweep_paths(sketch.geometry());

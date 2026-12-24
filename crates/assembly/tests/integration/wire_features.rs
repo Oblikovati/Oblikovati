@@ -2,16 +2,20 @@
 //! Wire requests for the features of an assembly.
 use crate::wire_fixture::WireAssembly;
 use oblikovati_api::wire::*;
+use oblikovati_sketch::{Sketch2D, SketchPlane};
 use serde_json::{Value, json};
 use std::f64::consts::PI;
 
-/// Three components; the second is suppressed.
+/// Three components, of which the second is suppressed, and one sketch.
 fn trio() -> WireAssembly {
     let mut assembly = WireAssembly::with_bolts(&[[0.0; 3]; 3]);
     assembly
         .document
         .set_occurrence_suppressed(2, true)
         .unwrap();
+    let sketch = (SketchPlane::xy(), Sketch2D::default());
+    let added = assembly.document.add_sketch("Sketch1", sketch.0, sketch.1);
+    let _ = added.unwrap();
     assembly
 }
 

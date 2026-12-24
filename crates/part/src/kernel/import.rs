@@ -84,14 +84,22 @@ impl CertifiedNamedSolidEvaluator<'_> {
         };
         let shape = imported_shape(&input)
             .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
-        let topology =
-            BlendNamedTopology::from_derived(self.history, self.document, feature, shape, None)
-                .map_err(|cause| {
-                    failure(
-                        EvaluationFailureKind::InvalidReference,
-                        format!("import topology: {cause}"),
-                    )
-                })?;
+        let resolution = self
+            .source_body_resolution(&shape)
+            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
+        let topology = BlendNamedTopology::from_derived(
+            self.history,
+            self.document,
+            feature,
+            shape,
+            resolution,
+        )
+        .map_err(|cause| {
+            failure(
+                EvaluationFailureKind::InvalidReference,
+                format!("import topology: {cause}"),
+            )
+        })?;
         Ok(NamedSolid::Derived(Box::new(topology)))
     }
 }

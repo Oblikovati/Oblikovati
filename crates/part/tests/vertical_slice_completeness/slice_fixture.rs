@@ -178,7 +178,7 @@ impl PartFixture {
         match kind {
             PartFeatureKind::Extrude => self.add_feature(
                 featureargs::KIND_EXTRUDE,
-                json!({ "sketchIndex": self.rect_sketch.0, "distance": 2.0 }),
+                json!({ "sketchIndex": self.position(self.rect_sketch), "distance": 2.0 }),
             ),
             PartFeatureKind::Revolve => self.create_revolve(),
             PartFeatureKind::Sweep => self.create_sweep(),
@@ -383,7 +383,7 @@ impl PartFixture {
         let sk = self.doc.add_sketch("RevSk", xy_plane(0.0), sk_2d).unwrap();
         self.add_feature(
             featureargs::KIND_REVOLVE,
-            json!({ "sketchIndex": sk.0, "profileIndex": 0, "axisRef": format!("entity/{axis_id}"), "angle": "270 deg" }),
+            json!({ "sketchIndex": self.position(sk), "profileIndex": 0, "axisRef": format!("entity/{axis_id}"), "angle": "270 deg" }),
         )
     }
 
@@ -400,18 +400,7 @@ impl PartFixture {
             .unwrap();
         self.add_feature(
             featureargs::KIND_SWEEP,
-            json!({ "sketchIndex": prof_sk.0, "profileIndex": 0, "pathSketchIndex": path_sk.0, "pathIndex": 0 }),
-        )
-    }
-
-    fn create_loft(&mut self) -> u64 {
-        let (s1, _) = circle_sketch_2d(1.5);
-        let (s2, _) = circle_sketch_2d(0.8);
-        let sk1 = self.doc.add_sketch("Loft1", xy_plane(0.0), s1).unwrap();
-        let sk2 = self.doc.add_sketch("Loft2", xy_plane(3.0), s2).unwrap();
-        self.add_feature(
-            featureargs::KIND_LOFT,
-            json!({ "sections": [{ "sketchIndex": sk1.0 }, { "sketchIndex": sk2.0 }] }),
+            json!({ "sketchIndex": self.position(prof_sk), "profileIndex": 0, "pathSketchIndex": self.position(path_sk), "pathIndex": 0 }),
         )
     }
 
@@ -425,7 +414,8 @@ impl PartFixture {
             .unwrap_or_else(|e| panic!("{method} failed: {e}"));
         let val: Value = serde_json::from_str(&resp).unwrap();
         assert_eq!(val["healthy"].as_bool(), Some(true), "{json}: {val}");
-        val["index"].as_u64().unwrap()
+        let (_, identity) = val["ref"].as_str().unwrap().rsplit_once('/').unwrap();
+        identity.parse().unwrap()
     }
 
     pub(crate) fn create_plane(

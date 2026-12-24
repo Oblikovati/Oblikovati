@@ -6,7 +6,9 @@ use super::{
     resolve_sketch_id, silhouette,
 };
 use crate::{
-    document_sketch::{DocumentSketchId, DocumentSketchReferenceIndex, SketchReferenceTarget},
+    document_sketch::{
+        DocumentSketchId, DocumentSketchReferenceIndex, DocumentSketches, SketchReferenceTarget,
+    },
     sketch::{Sketch2D, SketchEntityId, SketchSplineHandle2D, SketchSplineHandleMode},
 };
 use oblikovati_api::{Error, wire::*};
@@ -163,27 +165,32 @@ fn resolve_reference(ctx: &SketchWireContext<'_>, request: &[u8]) -> Result<Vec<
     let index = DocumentSketchReferenceIndex::new(ctx.sketches, ctx.guid)
         .map_err(|e| Error(e.to_string()))?;
     let reply = match index.resolve(&args.reference_key) {
-        Some(target) => map_reference_target(target),
+        Some(target) => map_reference_target(ctx.sketches, target)?,
         None => ResolveSketchReferenceResult::default(),
     };
     encode_reply(&reply)
 }
 
-fn map_reference_target(target: SketchReferenceTarget) -> ResolveSketchReferenceResult {
-    match target.entity {
+fn map_reference_target(
+    sketches: &DocumentSketches,
+    target: SketchReferenceTarget,
+) -> Result<ResolveSketchReferenceResult, Error> {
+    let sketch_index = sketches.wire_index(target.sketch);
+    let sketch_index = sketch_index.map_err(|cause| Error(cause.to_string()))?;
+    Ok(match target.entity {
         Some(entity) => ResolveSketchReferenceResult {
             found: true,
             kind: "entity".into(),
-            sketch_index: target.sketch.0 as i64,
+            sketch_index,
             entity_id: entity.0,
         },
         None => ResolveSketchReferenceResult {
             found: true,
             kind: "sketch".into(),
-            sketch_index: target.sketch.0 as i64,
+            sketch_index,
             entity_id: 0,
         },
-    }
+    })
 }
 
 fn clone_geom(ctx: &SketchWireContext<'_>, id: DocumentSketchId) -> Result<Sketch2D, Error> {

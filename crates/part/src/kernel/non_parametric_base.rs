@@ -30,6 +30,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
         certify_shape(&shape, "nonParametricBaseFeature")
             .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
+        let resolution = self
+            .source_body_resolution(&shape)
+            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
         let topology = BlendNamedTopology::from_non_parametric_base(
             self.history,
             self.document,
@@ -37,7 +40,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             input.output_type,
             has_faces,
             shape,
-            None,
+            resolution,
         )
         .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
         Ok(NamedSolid::Derived(Box::new(topology)))

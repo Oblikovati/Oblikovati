@@ -44,7 +44,7 @@ fn model_select(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Erro
     if !is_add && !is_toggle {
         ws.selection.clear();
     }
-    for r in args.refs.unwrap_or_default() {
+    for r in selection_items(ws, args.refs)? {
         apply_select_ref(ws, doc_id, r, is_toggle);
     }
     encode_wire_reply(&selection_snapshot(ws))
@@ -66,7 +66,7 @@ fn model_clear_selection(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
 
 fn model_deselect(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: DeselectArgs = decode_wire_arguments(METHOD_MODEL_DESELECT, request)?;
-    let to_remove = args.refs.unwrap_or_default();
+    let to_remove = selection_items(ws, args.refs)?;
     let kept: Vec<SelectionItem> = ws
         .selection
         .items()
@@ -79,6 +79,18 @@ fn model_deselect(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Er
         let _ = ws.selection.add(item);
     }
     encode_wire_reply(&selection_snapshot(ws))
+}
+
+/// The item texts of the window for the references of an add-in.
+fn selection_items(ws: &WorkspaceState, refs: Option<Vec<String>>) -> Result<Vec<String>, Error> {
+    let refs = refs.unwrap_or_default();
+    let document = ws.active_document_id();
+    let Some(part) = document.and_then(|document| ws.require_part(document).ok()) else {
+        return Ok(refs);
+    };
+    let part = part.document();
+    let items = part.sketches().selection_items(part.guid(), refs);
+    items.map_err(|cause| Error(cause.to_string()))
 }
 
 fn selection_item_from_ref(doc_id: DocumentId, reference_key: String) -> SelectionItem {

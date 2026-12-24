@@ -88,7 +88,7 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
     });
     if !input.picks("centerline")?.is_empty() {
         let (sketch, path) = input.sweep_path("centerline")?;
-        args["centerline"] = json!({ "pathSketchIndex": sketch, "pathIndex": path });
+        args["centerline"] = json!({ "pathSketchIndex": sketch.index, "pathIndex": path });
     }
     if input.choice("start")? == "Angle" {
         args["first"] = json!({
@@ -116,9 +116,9 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
 fn sections(input: &mut PanelInput<'_>) -> Result<Vec<Value>, DomainError> {
     let picks = input.sketch_picks("sections")?;
     let section = |pick: &SketchPick| match &pick.item {
-        None => Ok(json!({ "sketchIndex": pick.sketch, "profileIndex": 0 })),
+        None => Ok(json!({ "sketchIndex": pick.sketch.index, "profileIndex": 0 })),
         Some((kind, profile)) if kind == "profile" => {
-            Ok(json!({ "sketchIndex": pick.sketch, "profileIndex": profile }))
+            Ok(json!({ "sketchIndex": pick.sketch.index, "profileIndex": profile }))
         }
         Some(_) => Err(input.refuse("sections", "profiles, not other sketch items")),
     };

@@ -43,6 +43,7 @@ mod types;
 use crate::sketch::SketchPlane;
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakePrism;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
+pub(crate) use mesh::FaceLines;
 pub use mesh::{DisplayTriangle, PrismMeshOptions, PrismPresentation};
 #[cfg(test)]
 pub use snapshot::retain_prism_on_plane;

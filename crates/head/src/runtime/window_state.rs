@@ -2,7 +2,7 @@
 //! What the status line, the title, and the menus must know about the document and the view (#4308).
 
 use super::DesktopRuntime;
-use oblikovati_foundation::{DocumentSketchId, convert_value};
+use oblikovati_foundation::convert_value;
 use oblikovati_gui::GuiCommandState;
 use oblikovati_viewport::{VIEWPORT_PROJECTION_MIN_NORMAL_COSINE, ViewportCamera};
 use oblikovati_workspace::DocumentFiles;
@@ -16,7 +16,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.transaction_open = document.in_transaction();
         let edited = self.frame.edited_sketch;
         let edited = edited.filter(|sketch| sketch.document == document.id());
-        commands.active_sketch = edited.map(|it| DocumentSketchId(it.index.unsigned_abs()));
+        commands.active_sketch = edited.map(|it| it.sketch);
         commands.active_spatial_sketch = self.edited_spatial_sketch();
         if let Some(part) = document.as_part() {
             commands.origin_visibility = part.document().origin_visibility().clone();
