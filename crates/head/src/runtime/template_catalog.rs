@@ -21,7 +21,8 @@ const BUILT_IN: [GuiTemplateKind; 5] = [
     GuiTemplateKind::Presentation,
 ];
 
-/// The catalog stays until the project changes, because a read of all files is too slow for a frame.
+/// The catalog stays until the project changes or the New window opens, because a read of all files
+/// is too slow for each frame.
 #[derive(Default)]
 pub(super) struct TemplateCatalog {
     project: Option<DesignProject>,
@@ -36,20 +37,27 @@ pub(super) struct TemplateCatalog {
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn refresh_template_catalog(&mut self) {
         let project = self.workspace.project();
-        if self.frame.templates.project.as_ref() == Some(project) {
-            return;
+        if self.frame.templates.project.as_ref() != Some(project) {
+            self.read_template_catalog();
         }
-        let project = project.clone();
+    }
+
+    pub(super) fn read_template_catalog(&mut self) {
+        let project = self.workspace.project().clone();
         let (files, issues) = self.workspace.project_templates();
         let (sizes, size_issue) = match self.built_in_sizes() {
             Ok(sizes) => (sizes, None),
             Err(cause) => (Vec::new(), Some(cause)),
         };
+        let templates: Arc<[_]> = files.into_iter().map(shown_template).collect();
+        let known = &self.frame.templates;
+        // A new revision clears the choice of the user in the New window.
+        let changed = known.project.as_ref() != Some(&project) || known.templates != templates;
         self.frame.templates = TemplateCatalog {
             project: Some(project),
-            templates: files.into_iter().map(shown_template).collect(),
+            templates,
             issue: (!issues.is_empty()).then(|| issues.join("\n")),
-            revision: self.frame.templates.revision + 1,
+            revision: known.revision + u64::from(changed),
             sizes,
             size_issue,
             material: Some(shown_material(self.workspace.new_part_material())),

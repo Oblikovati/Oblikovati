@@ -113,7 +113,7 @@ impl SketchConstraintTool {
         if self.is_dimension() {
             controls.push(PanelControlSpec::TextInput {
                 id: "value".into(),
-                label: "Dimension (empty: measured size)".into(),
+                label: "Size (optional)".into(),
                 value: self.value.clone(),
                 required: false,
             });

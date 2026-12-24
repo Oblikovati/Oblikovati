@@ -33,7 +33,7 @@ impl TemplateChooser {
         actions: &mut Vec<GuiShellAction>,
         icons: &GuiRibbonIcons,
     ) {
-        self.open_requested_chooser(ui, state);
+        self.open_requested_chooser(ui, state, actions);
         let Some(_dialog) = ui.begin_modal_popup(TITLE) else {
             self.clear_gallery_navigation();
             return;
@@ -43,8 +43,14 @@ impl TemplateChooser {
         self.buttons(ui, state, actions);
     }
 
-    fn open_requested_chooser(&mut self, ui: &Ui, state: &GuiCommandState) {
+    fn open_requested_chooser(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         if std::mem::take(&mut self.requested) {
+            actions.push(GuiShellAction::ReadProjectTemplates);
             self.reveal_project_folder(state);
             self.restore_project_selection(state);
             ui.open_popup(TITLE);

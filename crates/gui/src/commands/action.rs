@@ -150,6 +150,8 @@ pub enum GuiShellAction {
     NewPart,
     CreateDocument(crate::GuiDocumentTemplate),
     CreateProjectTemplate(crate::GuiProjectTemplate),
+    /// The New window opens and shows the template files of this moment.
+    ReadProjectTemplates,
     CaptureWindowPreview,
     CaptureIsometricPreview {
         document: u64,
