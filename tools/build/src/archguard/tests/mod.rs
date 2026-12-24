@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 mod ratchets;
+mod step_checks;
 
 use super::*;
 use crate::{
