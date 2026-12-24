@@ -7,6 +7,7 @@
 use super::{
     base_view::BASE_VIEW,
     pick::{self, Need, Shape, distance},
+    section,
 };
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::CommandLineResult;
@@ -129,6 +130,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if tool.is_some_and(|tool| tool.command_id() == BASE_VIEW) {
             return self.give_base_view_click(click.sheet_mm);
         }
+        if self.bend_section_line(click) {
+            self.status_message = self.view_tool_prompt();
+            return;
+        }
+        let tool = self.workspace.repl().active_tool();
         let field = tool.and_then(|tool| next_field(&tool.panel_spec()));
         let (Some(field), Some(scene)) = (field, self.active_sheet()) else {
             self.status_message = "expected a sheet in the window".into();
@@ -155,10 +161,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let tool = self.workspace.repl().active_tool();
         if let Some(spec) = tool.map(|tool| tool.panel_spec()) {
             if !refused {
-                self.status_message = panel_prompt(&spec);
+                self.status_message = self.view_tool_prompt();
             }
-            self.shell.update_property_panel(spec);
+            // The panel of a section stays closed until its line is complete.
+            if !self.draws_section_line() {
+                self.shell.update_property_panel(spec);
+            }
         }
+    }
+
+    /// What the open command needs next.
+    fn view_tool_prompt(&self) -> String {
+        let tool = self.workspace.repl().active_tool();
+        tool.map_or_else(String::new, missing_click)
     }
 
     /// The location is the last click of a new section, detail, or auxiliary view, thus it also
@@ -182,7 +197,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(panel) = tool.map(|tool| tool.panel_spec()) else {
             return;
         };
-        self.status_message = panel_prompt(&panel);
+        self.status_message = self.view_tool_prompt();
         let field = next_field(&panel).filter(|field| field.is_empty);
         let takes_view = field.is_some_and(|field| VIEW_FIELDS.contains(&field.id.as_str()));
         if takes_view && let Some(id) = self.selected_sheet_view() {
@@ -206,6 +221,9 @@ pub(super) fn waits_for_click(panel: &PropertyPanelSpec) -> bool {
 
 /// What the user must click before OK can do its work.
 pub(super) fn missing_click(tool: &dyn InteractiveTool) -> String {
+    if tool.command_id() == section::SECTION_VIEW && tool.launch_mode() == ToolLaunchMode::Create {
+        return section::prompt(tool).to_owned();
+    }
     if is_view_panel(tool.command_id()) {
         return panel_prompt(&tool.panel_spec());
     }
@@ -234,7 +252,7 @@ fn marks(values: &BTreeMap<String, PanelValue>) -> Vec<Vec<[f64; 2]>> {
     };
     let place = point("placement").or_else(|| point("location"));
     let line = [point("start"), point("end")].into_iter().flatten();
-    let line: Vec<_> = line.collect();
+    let line: Vec<_> = line.chain(section::bends_of(values)).collect();
     let mut marks = Vec::new();
     marks.extend(line.iter().chain(&place).flat_map(|at| cross(*at)));
     if line.len() > 1 {
@@ -245,6 +263,25 @@ fn marks(values: &BTreeMap<String, PanelValue>) -> Vec<Vec<[f64; 2]>> {
         marks.push(fence(center, rim, is_box));
     }
     marks
+}
+
+/// The view that a new view comes from.
+pub(super) fn parent_name(values: &BTreeMap<String, PanelValue>) -> Option<&str> {
+    match values.get("parent") {
+        Some(PanelValue::Selection(tags)) => tags.first()?.strip_prefix("view:"),
+        _ => None,
+    }
+}
+
+pub(super) fn parent_bounds(
+    values: &BTreeMap<String, PanelValue>,
+    scene: &SheetScene,
+) -> Option<[[f64; 2]; 2]> {
+    let parent = parent_name(values)?;
+    let mut views = scene.views.iter();
+    views
+        .find(|(name, _)| name == parent)
+        .map(|(_, box_mm)| *box_mm)
 }
 
 /// The points of a selection field.

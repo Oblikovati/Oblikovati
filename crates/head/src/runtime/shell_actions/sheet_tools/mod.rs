@@ -9,6 +9,7 @@ mod base_view;
 mod commands;
 mod dimension;
 mod pick;
+mod section;
 mod sheet_menu;
 #[cfg(test)]
 mod tests;
@@ -146,6 +147,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Enter finishes a command that takes many points.
     pub(in crate::runtime) fn finish_sheet_points(&mut self) -> bool {
+        if self.finish_section_line() {
+            return true;
+        }
         let tool = &self.frame.sheet_tool;
         let Some(command) = tool.command.filter(|command| command.repeats) else {
             return false;

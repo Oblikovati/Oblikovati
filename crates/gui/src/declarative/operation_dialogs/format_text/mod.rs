@@ -52,6 +52,8 @@ pub struct GuiTextEditor {
     pub property: Vec<GuiTextChoice>,
     /// What the insert button puts into the text; empty when no value is selected.
     pub inserted: String,
+    /// The text is near the left edge of the sheet, thus the window goes to the right one.
+    pub is_text_at_left: bool,
 }
 
 /// What the user did in the window.
@@ -91,8 +93,15 @@ impl FormatTextUi {
         }
         // The user reads the result on the sheet behind the window.
         let _clear = crate::widget_abi::push_style_color(ui, StyleColor::ModalWindowDimBg, [0.; 4]);
-        let corner = ui.io().display_size.map(|side| side - CORNER_GAP);
-        crate::widget_abi::window_position_with_pivot(ui, corner, [1.; 2], Condition::Appearing);
+        let [width, height] = ui.io().display_size;
+        let (x, side) = if editor.is_text_at_left {
+            (width - CORNER_GAP, 1.)
+        } else {
+            (CORNER_GAP, 0.)
+        };
+        let corner = [x, height - CORNER_GAP];
+        let pivot = [side, 1.];
+        crate::widget_abi::window_position_with_pivot(ui, corner, pivot, Condition::Appearing);
         let window = ui.modal_popup_config(TITLE).always_auto_resize(true);
         let Some(_modal) = window.begin_popup() else {
             return;

@@ -91,6 +91,28 @@ pub enum GuiDrawingSheetAction {
         note: String,
         clockwise: bool,
     },
+    /// Let a section look to the other side of its cutting line.
+    ReverseSection {
+        drawing: u64,
+        view: String,
+    },
+    /// Show the entire cutting line of a section, or only its ends.
+    ShowSectionLine {
+        drawing: u64,
+        view: String,
+        entire: bool,
+    },
+    /// Open the window for the depth of a section.
+    EditSection {
+        drawing: u64,
+        view: String,
+    },
+    /// Open the window for the first or for the last arrowhead of a cutting line.
+    EditSectionArrow {
+        drawing: u64,
+        view: String,
+        is_first: bool,
+    },
     /// Open the panel of a break of a view.
     EditBreak {
         drawing: u64,

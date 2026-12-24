@@ -5,7 +5,7 @@
 use super::{
     commands::{ALIGN_HORIZONTAL, ALIGN_IN_POSITION, ALIGN_VERTICAL},
     pick::{self, Need, SheetPick},
-    text_editor,
+    section, text_editor,
     view_panels::{self, is_view_panel},
 };
 use crate::runtime::{DesktopRuntime, shell_actions::WireRequest};
@@ -65,7 +65,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some(menu) => Some(menu),
             None => match self.text_menu(click) {
                 Some(menu) => Some(menu),
-                None => self.view_menu(click)?,
+                None => match self.section_line_menu(click) {
+                    Some(menu) => Some(menu),
+                    None => self.view_menu(click)?,
+                },
             },
         };
         if let Some(menu) = menu {
@@ -78,6 +81,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn running_command_menu(&self, drawing: u64) -> Option<SheetMenu> {
         let tool = self.workspace.repl().active_tool();
         let (label, is_ready) = match tool {
+            Some(tool) if self.draws_section_line() => {
+                let ends = section::ends_of(&tool.commit_values());
+                ("Continue", ends.is_some())
+            }
             Some(tool) if is_view_panel(tool.command_id()) => {
                 ("Create", tool.panel_spec().is_valid())
             }

@@ -47,7 +47,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         let spec = self.resolve_drawing_panel_spec(kind, mode);
-        self.shell.open_property_panel(spec);
+        self.open_tool_panel(spec);
         self.drawing_canvas.activate(kind);
         self.status_message = kind.canvas_prompt().to_owned();
         self.note_view_orientation();

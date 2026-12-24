@@ -3,7 +3,7 @@
 
 use super::{
     base_view::preview_mark,
-    view_panels::{AUXILIARY_VIEW, points_of},
+    view_panels::{AUXILIARY_VIEW, parent_bounds, points_of},
 };
 use crate::runtime::DesktopRuntime;
 use oblikovati_command_core::{InteractiveTool, PanelValue};
@@ -28,11 +28,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let edge = waiting_edge(tool)?;
         let scene = self.active_sheet()?;
         let values = tool.commit_values();
-        let Some(PanelValue::Selection(parents)) = values.get("parent") else {
-            return None;
-        };
-        let parent = parents.first()?.strip_prefix("view:")?;
-        let bounds = scene.views.iter().find(|(name, _)| name == parent)?.1;
+        let bounds = parent_bounds(&values, &scene)?;
         let from = [0, 1].map(|k| 0.5 * (bounds[0][k] + bounds[1][k]));
         let half = [0, 1].map(|k| 0.5 * (bounds[1][k] - bounds[0][k]));
         let to = beside_edge(edge, from, half, self.frame.sheet_tool.pointer)?;

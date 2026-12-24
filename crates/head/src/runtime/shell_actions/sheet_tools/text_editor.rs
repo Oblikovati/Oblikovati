@@ -21,6 +21,8 @@ const LABEL_FIELDS: Fields = ["label_text", "label_runs"];
 /// The button of the panel of a view that opens the window.
 const EDIT_LABEL: &str = "edit_label";
 
+/// The part of the sheet that a window at the left edge of the display can cover.
+const LEFT_PART: f64 = 0.3;
 const SHEET_KIND: &str = "Sheet Properties";
 const KINDS: [&str; 9] = [
     "Parameters - Model",
@@ -58,7 +60,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Open the panel of a tool. A text has its own window, which opens after the click for the
     /// location; a panel in front of that window takes the keyboard and the mouse from it.
     pub(in crate::runtime) fn open_tool_panel(&mut self, spec: PropertyPanelSpec) {
-        if is_text_command(&spec.command_id) {
+        if is_text_command(&spec.command_id) || self.draws_section_line() {
             self.shell.close_property_panel();
             return;
         }
@@ -183,7 +185,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    fn give_text_field(&mut self, field: &str, value: PanelValue) -> Result<(), String> {
+    pub(super) fn give_text_field(&mut self, field: &str, value: PanelValue) -> Result<(), String> {
         let reply = self.workspace.edit_active_tool_field(field, value);
         let tool = self.workspace.repl().active_tool();
         if let Some(spec) = tool.map(|tool| tool.panel_spec())
@@ -301,7 +303,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             format: format_choices(tool),
             property: property_choices(session, source, &values),
             inserted: selected.map_or_else(String::new, |[.., inserted]| inserted.clone()),
+            is_text_at_left: self.is_text_at_left(tool),
         })
+    }
+
+    /// The window must not cover the text that the user writes.
+    fn is_text_at_left(&self, tool: &dyn InteractiveTool) -> bool {
+        let values = tool.commit_values();
+        let mut places = ["points", "anchor", "location", "placement"].into_iter();
+        let place = places.find_map(|field| super::view_panels::points_of(&values, field).pop());
+        let Some((place, scene)) = place.zip(self.active_sheet()) else {
+            return false;
+        };
+        place[0] < LEFT_PART * scene.size_mm[0]
     }
 }
 

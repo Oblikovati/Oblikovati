@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Change the active sheet of a drawing, and delete a sheet (#4308).
 
-use super::{WireRequest, unavailable};
+use super::WireRequest;
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::{
     METHOD_DRAWING_REMOVE_SHEET, METHOD_DRAWING_SET_ACTIVE_SHEET, RemoveSheetArgs,
@@ -105,8 +105,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.require_active(*drawing)?;
                 self.turn_sheet_text(note, *clockwise)
             }
-            // The API cannot change a break.
-            other => Err(unavailable(other)),
+            other => self.run_section_action(other),
         }
     }
 

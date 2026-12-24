@@ -95,14 +95,16 @@ fn a_section_and_a_projected_view_come_from_clicks() {
     }
     ok(&mut rt);
     rt.start_command("Drawing.SectionView").unwrap();
-    for at in [
-        [100.0, 150.0],
-        [100.0, 130.0],
-        [100.0, 170.0],
-        [300.0, 140.0],
-    ] {
+    for at in [[100.0, 150.0], [100.0, 130.0], [100.0, 170.0]] {
         click_sheet(&mut rt, at);
+        assert!(!is_open(&rt), "the panel would cover the parent");
     }
+    assert!(rt.status_message().ends_with("choose Continue"));
+    assert!(rt.finish_sheet_points());
+    show(&mut rt);
+    assert!(is_open(&rt) && rt.status_message() == "Select view location");
+    assert_eq!(rt.shown_sheet_tool().marks.len(), 1, "a preview");
+    click_sheet(&mut rt, [300.0, 140.0]);
     assert!(!is_open(&rt), "the location is the last click");
     show(&mut rt);
     let status = rt.status_message().to_owned();
@@ -209,4 +211,43 @@ fn the_sheet_shows_the_open_panel_before_ok() {
     rt.handle_property_panel_event(&PropertyPanelEvent::Cancel);
     show(&mut rt);
     assert_eq!(displayed_views(&rt), before);
+}
+
+#[test]
+fn the_menu_of_a_cutting_line_changes_the_section() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = block_drawing();
+    rt.start_command("Drawing.SectionView").unwrap();
+    for at in [[100.0, 150.0], [100.0, 130.0], [100.0, 170.0]] {
+        click_sheet(&mut rt, at);
+    }
+    rt.finish_sheet_points();
+    click_sheet(&mut rt, [300.0, 150.0]);
+    let section = views(&mut rt)[1].clone();
+    let view = section["name"].as_str().unwrap().to_owned();
+    let drawing = rt.active_drawing().unwrap();
+    let mut run = |action| {
+        rt.run_section_action(&action).unwrap();
+        show(&mut rt);
+    };
+    run(GuiDrawingSheetAction::ReverseSection {
+        drawing,
+        view: view.clone(),
+    });
+    let entire = false;
+    run(GuiDrawingSheetAction::ShowSectionLine {
+        drawing,
+        view: view.clone(),
+        entire,
+    });
+    run(GuiDrawingSheetAction::EditSection {
+        drawing,
+        view: view.clone(),
+    });
+    assert_eq!(views(&mut rt)[1]["sectionReverse"], true);
+    let near = |rt: &Runtime, y| rt.workspace.section_line_near([100.0, y], 1.0).is_some();
+    assert!(near(&rt, 133.0) && !near(&rt, 150.0));
+    set_field(&mut rt, "depth", PanelValue::Choice("Distance".into()));
+    ok(&mut rt);
+    assert_eq!(views(&mut rt)[1]["sectionDepthMm"], 10.0);
 }
