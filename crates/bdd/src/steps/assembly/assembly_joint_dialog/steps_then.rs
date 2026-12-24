@@ -21,9 +21,9 @@ const ALL_JOINT_TYPES: [&str; 7] = [
 )]
 fn then_place_joint_open(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     if step.value.contains("Automatic") {
-        super::wait_for_all_widgets(world, &["Place Joint", "Automatic"]);
+        super::wait_for_all_widgets(world, &["Place Joint", "Type: Automatic"]);
     } else if step.value.contains("Planar") {
-        super::wait_for_all_widgets(world, &["Place Joint", "Planar", "Gap"]);
+        super::wait_for_all_widgets(world, &["Place Joint", "Type: Planar", "Gap"]);
     } else {
         wait_for_widget(world, "Place Joint");
     }
@@ -75,14 +75,13 @@ fn then_gap_state(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
         );
         return;
     }
-    let gap_node = wait_for_widget(world, "Gap");
-    if s.contains("disabled") {
-        assert!(!gap_node.enabled, "expected Gap disabled");
-        return;
-    }
-    if s.contains("field appears active") || s.contains("editable") {
-        assert!(gap_node.enabled, "expected Gap enabled");
-    }
+    let is_usable = |node: &A11yNode| node.name == "Gap" && node.role == "text" && node.enabled;
+    let nodes = world.query_widgets().expect("query live widgets");
+    assert_eq!(
+        nodes.iter().any(is_usable),
+        !s.contains("disabled"),
+        "{s}: wrong state of the Gap field"
+    );
 }
 
 #[then("Name is empty")]

@@ -98,32 +98,23 @@ fn when_drive_angular_forward(world: &mut BddWorld) {
 
 #[when("the user sets the Drive End to 20 mm and plays forward")]
 fn when_drive_set_end_20_play(world: &mut BddWorld) {
-    let found = super::wait_for_all_widgets(world, &["End", "Play Forward"]);
-    super::type_into_center(world, found[0].center().expect("End"), "End", "20 mm");
+    replace_field_text(world, "End", "20 mm");
     preview_joint_drive_wire(world, "linear", 10.0, 20.0, 1.0);
-    world
-        .click_at(found[1].center().expect("Play Forward"))
-        .expect("click Play Forward");
+    click_widget_live(world, "Play Forward");
 }
 
 #[when("the user changes Drive End to 25 mm and cancels without playing")]
 fn when_drive_set_end_25_cancel(world: &mut BddWorld) {
-    let found = super::wait_for_all_widgets(world, &["End", "Cancel"]);
-    super::type_into_center(world, found[0].center().expect("End"), "End", "25 mm");
-    world
-        .click_at(found[1].center().expect("Cancel"))
-        .expect("click Cancel");
+    replace_field_text(world, "End", "25 mm");
+    click_widget_live(world, "Cancel");
     world.assembly.active_dialog = None;
 }
 
 #[when("the user changes Drive End to minus 60 degrees and plays in reverse again")]
 fn when_drive_set_end_neg60_reverse(world: &mut BddWorld) {
-    let found = super::wait_for_all_widgets(world, &["End", "Play Reverse"]);
-    super::type_into_center(world, found[0].center().expect("End"), "End", "-60 deg");
+    replace_field_text(world, "End", "-60 deg");
     preview_joint_drive_wire(world, "angular", 0.0, -60.0, 5.0);
-    world
-        .click_at(found[1].center().expect("Play Reverse"))
-        .expect("click Play Reverse");
+    click_widget_live(world, "Play Reverse");
 }
 
 #[when("the user opens Drive and plays forward")]
@@ -222,14 +213,8 @@ fn when_open_modify_set_linear(world: &mut BddWorld, a: String, b: String) {
 
 #[when("enters 4 mm in Linear and 30 degrees in Angular")]
 fn when_modify_linear_4_angular_30(world: &mut BddWorld) {
-    let found = super::wait_for_all_widgets(world, &["Linear", "Angular"]);
-    super::type_into_center(world, found[0].center().expect("Linear"), "Linear", "4 mm");
-    super::type_into_center(
-        world,
-        found[1].center().expect("Angular"),
-        "Angular",
-        "30 deg",
-    );
+    replace_field_text(world, "Linear", "4 mm");
+    replace_field_text(world, "Angular", "30 deg");
 }
 
 #[when(
@@ -251,16 +236,8 @@ fn when_modify_set_angular(world: &mut BddWorld, step: &cucumber::gherkin::Step)
 
 #[when("the user replaces the Angular value with 30 degrees and cancels Modify")]
 fn when_modify_angular_30_cancel(world: &mut BddWorld) {
-    let found = super::wait_for_all_widgets(world, &["Angular", "Cancel"]);
-    super::type_into_center(
-        world,
-        found[0].center().expect("Angular"),
-        "Angular",
-        "30 deg",
-    );
-    world
-        .click_at(found[1].center().expect("Cancel"))
-        .expect("click Cancel");
+    replace_field_text(world, "Angular", "30 deg");
+    click_widget_live(world, "Cancel");
     world.assembly.active_dialog = None;
 }
 
@@ -270,31 +247,15 @@ fn when_modify_angular_30_cancel(world: &mut BddWorld) {
 fn when_open_modify_accept_angular(world: &mut BddWorld, a: String, b: String) {
     open_modify_joint(world);
     let val = if !a.is_empty() { a } else { b };
-    let found = super::wait_for_all_widgets(world, &["Angular", "Accept"]);
-    super::type_into_center(
-        world,
-        found[0].center().expect("Angular"),
-        "Angular",
-        &format!("-{val} deg"),
-    );
-    world
-        .click_at(found[1].center().expect("Accept"))
-        .expect("click Accept");
+    replace_field_text(world, "Angular", &format!("-{val} deg"));
+    click_widget_live(world, "Accept");
     world.assembly.active_dialog = None;
 }
 
 #[when("the user replaces Angular with minus 15 degrees and accepts")]
 fn when_modify_angular_neg15_accept(world: &mut BddWorld) {
-    let found = super::wait_for_all_widgets(world, &["Angular", "Accept"]);
-    super::type_into_center(
-        world,
-        found[0].center().expect("Angular"),
-        "Angular",
-        "-15 deg",
-    );
-    world
-        .click_at(found[1].center().expect("Accept"))
-        .expect("click Accept");
+    replace_field_text(world, "Angular", "-15 deg");
+    click_widget_live(world, "Accept");
     world.assembly.active_dialog = None;
 }
 
@@ -305,21 +266,15 @@ fn when_modify_gap_5_accept(world: &mut BddWorld) {
     if world.assembly.active_dialog.as_deref() != Some("Modify Joint") {
         open_modify_joint(world);
     }
-    let found = super::wait_for_all_widgets(world, &["Gap", "Accept"]);
-    super::type_into_center(world, found[0].center().expect("Gap"), "Gap", "5 mm");
-    world
-        .click_at(found[1].center().expect("Accept"))
-        .expect("click Accept");
+    replace_field_text(world, "Gap", "5 mm");
+    click_widget_live(world, "Accept");
     world.assembly.active_dialog = None;
 }
 
 #[when("the user enters 12 mm and accepts the modification")]
 fn when_modify_linear_12_accept(world: &mut BddWorld) {
-    let found = super::wait_for_all_widgets(world, &["Linear", "Accept"]);
-    super::type_into_center(world, found[0].center().expect("Linear"), "Linear", "12 mm");
-    world
-        .click_at(found[1].center().expect("Accept"))
-        .expect("click Accept");
+    replace_field_text(world, "Linear", "12 mm");
+    click_widget_live(world, "Accept");
     world.assembly.active_dialog = None;
 }
 

@@ -125,9 +125,9 @@ pub(crate) fn type_into_center(world: &mut BddWorld, center: [i16; 2], field: &s
 }
 
 pub(crate) fn replace_field_text(world: &mut BddWorld, field: &str, text: &str) {
-    let center = wait_for_widget_cached(world, field)
-        .center()
-        .unwrap_or_else(|| panic!("accessible widget {field:?} has no bounds"));
+    let _ = wait_for_widget_cached(world, field);
+    let center = super::assembly_constraint_dialog::actions::input_widget_center(world, field)
+        .unwrap_or_else(|| panic!("input field {field:?} has no bounds"));
     type_into_center(world, center, field, text);
 }
 

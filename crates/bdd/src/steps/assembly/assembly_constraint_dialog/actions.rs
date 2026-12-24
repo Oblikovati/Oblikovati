@@ -49,7 +49,10 @@ const ASSEMBLY_TYPES: &[&str] = &["Mate", "Angle", "Tangent", "Insert", "Symmetr
 const MOTION_TYPES: &[&str] = &["Rotation", "Rotation-Translation"];
 
 /// Center of the first live non-button widget named `widget`, when it has bounds.
-fn input_widget_center(world: &BddWorld, widget: &str) -> Option<[i16; 2]> {
+pub(in crate::steps::assembly) fn input_widget_center(
+    world: &BddWorld,
+    widget: &str,
+) -> Option<[i16; 2]> {
     let nodes = world.query_widgets().expect("query live AccessKit widgets");
     let mut named = nodes.iter().filter(|n| {
         n.name.eq_ignore_ascii_case(widget) && n.role != "push button" && n.role != "button"

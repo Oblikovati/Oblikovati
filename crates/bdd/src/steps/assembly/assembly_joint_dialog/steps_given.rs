@@ -103,7 +103,7 @@ fn given_occurrences_visible(world: &mut BddWorld) {
 )]
 fn given_conflicting_rotational_assembly(world: &mut BddWorld) {
     open_rigid_separated(world);
-    super::create_joint_gui(world, "Rigid", None, None);
+    super::create_joint_gui(world, "Rigid", Some(5.0), None);
 }
 
 #[given(
@@ -221,7 +221,7 @@ fn given_captured_ball_locked(world: &mut BddWorld) {
 )]
 fn given_captured_conflict_assembly(world: &mut BddWorld) {
     open_rigid_separated(world);
-    super::create_joint_gui(world, "Rigid", None, None);
+    super::create_joint_gui(world, "Rigid", Some(5.0), None);
 }
 
 #[given(

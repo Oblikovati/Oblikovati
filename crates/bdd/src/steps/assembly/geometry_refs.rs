@@ -57,19 +57,23 @@ fn local_direction(own: &OccurrenceInfo, other: &OccurrenceInfo) -> [f64; 3] {
     [0, 1, 2].map(|axis| (0..3).map(|row| cells[4 * row + axis] * delta[row]).sum())
 }
 
-/// The open document of the component; an occurrence has the name of its document and a number.
+/// The open document of the component. The API does not tell it, but an assembly loads its parts in
+/// the order of their first occurrence; more occurrences than parts share the last part.
 fn component_document(world: &BddWorld, occurrence: &OccurrenceInfo) -> u64 {
-    let stem = occurrence.name.split(':').next().unwrap_or_default();
+    let placed = list_occurrences(world);
+    let index = placed.iter().position(|placed| placed.id == occurrence.id);
     let client = world.client().expect("wire client");
     let listed = client.documents().list();
     let open = listed.expect("documents.list should succeed").documents;
-    let open = open.unwrap_or_default();
-    let mut parts = open.iter().filter(|document| document.type_ == "part");
-    let found = parts.find(|part| part.name.trim_end_matches(".opd").ends_with(stem));
-    found.map(|part| part.id).unwrap_or_else(|| {
-        let names: Vec<&str> = open.iter().map(|document| document.name.as_str()).collect();
-        panic!("document of {stem:?}: expected an open part, got {names:?}")
-    })
+    let parts: Vec<_> = open.into_iter().flatten().filter(is_part).collect();
+    let index = index.unwrap_or_default().min(parts.len().saturating_sub(1));
+    let part = parts.get(index);
+    part.unwrap_or_else(|| panic!("{:?}: expected an open part, got none", occurrence.name))
+        .id
+}
+
+fn is_part(document: &oblikovati_api::wire::DocumentInfo) -> bool {
+    document.type_ == "part"
 }
 
 fn face_keys(world: &mut BddWorld) -> Vec<String> {

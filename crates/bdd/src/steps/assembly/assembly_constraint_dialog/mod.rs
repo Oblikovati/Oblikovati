@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `features/assembly/assembly-constraint-dialog/` (#4302).
 
-mod actions;
+pub(super) mod actions;
 mod actions_commit;
 mod actions_drive;
 mod state;
