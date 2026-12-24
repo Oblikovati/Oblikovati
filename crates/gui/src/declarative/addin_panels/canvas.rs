@@ -150,7 +150,7 @@ fn draw_schematic(pen: &mut PanelPen, control: &PanelControlSpec, canvas: &Panel
         Ok(picture) => picture,
         Err(cause) => {
             let color = crate::theme::error_accent(ui);
-            return ui.text_colored(color, cause);
+            return ui.colored_text(color, cause);
         }
     };
     let space = [pen.width, height_of(canvas)];

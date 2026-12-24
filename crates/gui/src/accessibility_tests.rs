@@ -250,3 +250,71 @@ fn a_row_of_the_viewport_menu_is_one_menu_item_and_no_button() {
         .collect();
     assert_eq!(roles, [GuiAccessibleRole::ListItem]);
 }
+
+/// A list of 40 rows with a height for four of them.
+fn long_list_widgets() -> Vec<GuiAccessibleWidget> {
+    use crate::accessible_controls::AccessibleControls;
+    let mut context = crate::test_context::create();
+    context.io_mut().display_size = [400., 400.];
+    context.fonts().build_rgba32_texture();
+    let ui = context.new_frame();
+    let guard = begin_frame_capture();
+    ui.window("Rows")
+        .size([300., 300.], imgui::Condition::Always)
+        .build(|| {
+            ui.child_window("##list").size([200., 80.]).build(|| {
+                for row in 0..40 {
+                    ui.choice_row(format!("Row {row}"));
+                }
+            });
+            let _name = name_hidden_caption("Large: Row 0");
+            ui.check_row("##large-0", &mut true);
+        });
+    let widgets = finish_frame_capture(guard, [1.; 2]);
+    context.render();
+    widgets
+}
+
+#[test]
+fn a_row_below_the_edge_of_its_list_has_a_name_but_no_place() {
+    let widgets = long_list_widgets();
+    let named = |name: &str| widgets.iter().find(|one| one.label == name).unwrap();
+    assert!(!named("Row 0").is_scrolled_away());
+    assert!(named("Row 39").is_scrolled_away(), "{:?}", named("Row 39"));
+    // A place outside the list belongs to the check box below it.
+    let below = named("Large: Row 0").bounds[1];
+    assert!(
+        widgets
+            .iter()
+            .filter(|one| one.label.starts_with("Row"))
+            .all(|one| one.bounds[3] <= below)
+    );
+}
+
+#[test]
+fn a_control_without_a_caption_tells_the_name_that_its_owner_gives() {
+    let widgets = long_list_widgets();
+    let option = widgets
+        .iter()
+        .find(|one| one.label == "Large: Row 0")
+        .unwrap();
+    assert_eq!(
+        (option.role, option.checked),
+        (GuiAccessibleRole::CheckBox, Some(true))
+    );
+}
+
+#[test]
+fn a_ribbon_panel_tells_its_title() {
+    let _lease = crate::test_context::acquire();
+    let mut engine = GuiFrameEngine::new().expect("gui engine");
+    let frame = engine
+        .frame(&drawing_frame_request(Vec::new()))
+        .expect("frame");
+    let title = |one: &&GuiAccessibleWidget| one.label.ends_with(" panel");
+    assert!(
+        frame.accessible_widgets.iter().any(|one| title(&one)),
+        "{:?}",
+        frame.accessible_widgets
+    );
+}

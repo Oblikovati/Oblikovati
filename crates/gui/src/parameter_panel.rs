@@ -404,6 +404,7 @@ impl ParameterPanel {
         ui.set_next_item_width(-1.);
         ui.input_text("##parameter-search", &mut self.search)
             .build();
+        ui.tell_field("Search parameters", &self.search);
         if let Some(issue) = &self.metadata_issue {
             ui.plain_text("Parameter view unavailable:");
             ui.plain_text_wrapped(issue.replace('\0', "\\0"));

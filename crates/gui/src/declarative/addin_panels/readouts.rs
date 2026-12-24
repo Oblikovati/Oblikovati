@@ -30,7 +30,7 @@ pub(super) fn label(pen: &mut PanelPen, control: &PanelControlSpec) {
 }
 
 pub(super) fn button(pen: &mut PanelPen, control: &PanelControlSpec) {
-    let clicked = pen.ui.button(format!("{}##button", control.text));
+    let clicked = pen.ui.push_button(format!("{}##button", control.text));
     crate::accessibility::record_button(pen.ui, &control.text, true);
     if clicked && !control.command_id.is_empty() {
         pen.run(&control.command_id);
@@ -66,7 +66,7 @@ pub(super) fn readout(pen: &mut PanelPen, control: &PanelControlSpec) {
         false => format!("{} {}", control.value, control.unit),
     };
     let width = ui.calc_text_size(&value)[0];
-    ui.text_disabled(&control.text);
+    ui.muted_text(&control.text);
     crate::accessibility::record_last_item(ui, Role::StaticText, &control.text, true);
     let caption = ui.item_rect_size()[0] + 8.;
     if caption + width <= pen.width {

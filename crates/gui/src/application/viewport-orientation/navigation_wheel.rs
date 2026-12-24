@@ -295,7 +295,7 @@ impl NavigationWheel {
             );
             drop(list);
             if let Some(tool) = under.filter(|_| self.options.tool_tips) {
-                ui.tooltip_text(tool);
+                ui.tip_text(tool);
             }
             return;
         }
@@ -329,11 +329,11 @@ impl NavigationWheel {
     fn wheel_controls(&mut self, ui: &Ui, center: [f32; 2], side: f32) {
         let top = center[1] - side / 2. + 4.;
         ui.set_cursor_screen_pos([center[0] + side / 2. - 48., top]);
-        if ui.small_button("v##wheel-menu-button") {
+        if ui.small_sign_button("v##wheel-menu-button", "Wheel menu") {
             ui.open_popup(MENU);
         }
         ui.same_line();
-        if ui.small_button("x##wheel-close-button") {
+        if ui.small_sign_button("x##wheel-close-button", "Close wheel") {
             self.open = false;
         }
     }
@@ -433,6 +433,7 @@ impl NavigationWheel {
                 &mut self.editing.walk_on_plane,
             );
             ui.slider("Walk Speed Factor", 0.1, 10., &mut self.editing.walk_speed);
+            ui.tell_field("Walk Speed Factor", &self.editing.walk_speed.to_string());
             ui.separator();
             close = self.options_buttons(ui)
                 || ui.is_window_focused() && ui.is_key_pressed_no_repeat(Key::Escape);
@@ -467,7 +468,7 @@ fn muted_row(ui: &Ui, label: &str) {
     ui.menu_row(label);
 }
 fn choice_list(ui: &Ui, label: &str, choices: &[&str], chosen: &mut usize) {
-    let Some(_list) = ui.begin_combo(label, choices[*chosen]) else {
+    let Some(_list) = ui.drop_list(label, choices[*chosen]).open() else {
         return;
     };
     for (index, row) in choices.iter().enumerate() {

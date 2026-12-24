@@ -104,7 +104,7 @@ impl CatalogCommandSearch {
         if shortcut {
             self.open();
         }
-        if ui.small_button("Search Commands...##global-search-trigger") {
+        if ui.small_push_button("Search Commands...##global-search-trigger") {
             self.open();
         }
         if std::mem::take(&mut self.open_requested) {
@@ -141,7 +141,7 @@ fn draw_match_rows(
     events: &mut Vec<DeclarativeGuiEvent>,
 ) {
     if rows.is_empty() {
-        ui.text_disabled("No matching commands");
+        ui.muted_text("No matching commands");
         return;
     }
     let mut first_enabled: Option<&str> = None;

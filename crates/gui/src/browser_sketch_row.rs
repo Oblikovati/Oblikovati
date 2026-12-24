@@ -218,7 +218,7 @@ fn sketch_selectable(ui: &Ui, row: &GuiBrowserSketch, view: &BrowserView, select
         );
     }
     if ui.is_item_hovered() {
-        ui.tooltip_text(sketch_tooltip(row));
+        ui.tip_text(sketch_tooltip(row));
     }
     activated
 }

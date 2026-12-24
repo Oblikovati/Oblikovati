@@ -2,6 +2,7 @@
 //! One dockable window of an add-in (#4411).
 
 use super::{pen::PanelPen, text_drafts::TextDrafts};
+use crate::accessible_controls::AccessibleControls;
 use crate::{
     DeclarativeGuiEvent, GuiAccessibleRole as Role,
     dockable_lifecycle::{DockRegistry, DockableState},
@@ -153,10 +154,10 @@ fn draw_breadcrumbs(pen: &mut PanelPen, spec: &DockableWindowSpec) {
     for (index, item) in spec.breadcrumbs.iter().flatten().enumerate() {
         if index > 0 {
             ui.same_line();
-            ui.text_disabled("/");
+            ui.muted_text("/");
             ui.same_line();
         }
-        if ui.small_button(format!("{}##breadcrumb-{index}", item.label)) {
+        if ui.small_push_button(format!("{}##breadcrumb-{index}", item.label)) {
             pen.send(AddInPanelEvent::BreadcrumbClicked {
                 window: spec.id.clone(),
                 breadcrumb: item.id.clone(),
@@ -180,7 +181,7 @@ pub(super) fn draw_header(
         let known = commands.and_then(|catalog| catalog.get(id));
         let name = known.map_or(id, |command| &command.display_name);
         let _state = pen.ui.begin_disabled(known.is_some_and(|one| !one.enabled));
-        if pen.ui.small_button(format!("{name}##header-{index}")) {
+        if pen.ui.small_push_button(format!("{name}##header-{index}")) {
             pen.run(id);
         }
         crate::accessibility::record_button(pen.ui, name, true);
@@ -213,7 +214,7 @@ fn draw_footer(pen: &mut PanelPen, footer: &PanelFooterSpec) {
 /// One button of the last row of a panel.
 pub(super) fn draw_answer(pen: &mut PanelPen, label: &str, enabled: bool) -> bool {
     let _state = pen.ui.begin_disabled(!enabled);
-    let clicked = pen.ui.button(format!("{label}##answer-{label}"));
+    let clicked = pen.ui.push_button(format!("{label}##answer-{label}"));
     crate::accessibility::record_button(pen.ui, label, enabled);
     pen.ui.same_line();
     clicked

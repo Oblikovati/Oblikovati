@@ -64,7 +64,7 @@ impl PartOptionsDraft {
         draw_startup_plane(ui, &mut edited.startup_sketch_plane);
         draw_flat_corners(ui, edited.chamfer_flat_corners);
         if self.original != Some(accepted) {
-            ui.text_colored(
+            ui.colored_text(
                 crate::theme::error_accent(ui),
                 "Part settings changed. Cancel and reopen before applying.",
             );
@@ -92,7 +92,11 @@ fn draw_startup_plane(ui: &Ui, plane: &mut Option<WorkPlaneOrigin>) {
     }]
     .1;
     crate::theme::property_label(ui, "New part sketch");
-    let Some(_combo) = ui.begin_combo("##new-part-sketch", label) else {
+    let Some(_combo) = ui
+        .drop_list("##new-part-sketch", label)
+        .name("New part sketch")
+        .open()
+    else {
         return;
     };
     for (value, name) in STARTUP_PLANES {

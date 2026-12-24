@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: GPL-2.0-only
+use super::find_widget_by_name;
+use crate::a11y::A11yNode;
+
+fn node(role: &str, name: &str, bounds: [i16; 4]) -> A11yNode {
+    A11yNode {
+        name: name.into(),
+        role: role.into(),
+        bounds: Some(bounds),
+        enabled: true,
+        checked: false,
+        value: String::new(),
+    }
+}
+
+#[test]
+fn a_name_means_the_button_of_the_front_dialog() {
+    let nodes = [
+        node("button", "Open", [0, 0, 20, 20]),
+        node("dialog", "Open", [100, 100, 400, 300]),
+        node("label", "Open", [100, 100, 40, 20]),
+        node("button", "Open", [300, 350, 60, 20]),
+    ];
+    let found = find_widget_by_name(&nodes, "Open").unwrap();
+    assert_eq!(found.bounds, Some([300, 350, 60, 20]));
+}
+
+#[test]
+fn a_widget_beside_a_docked_panel_is_not_in_it() {
+    let nodes = [
+        node("dialog", "Model", [0, 100, 300, 600]),
+        node("tree item", "Origin", [10, 120, 80, 20]),
+        node("button", "Origin", [500, 10, 40, 40]),
+    ];
+    let found = find_widget_by_name(&nodes, "Origin").unwrap();
+    assert_eq!(found.role, "tree item");
+}
+
+#[test]
+fn an_open_menu_covers_the_dialog() {
+    let nodes = [
+        node("menu item", "Delete", [10, 10, 80, 20]),
+        node("dialog", "Table", [0, 0, 400, 300]),
+        node("button", "Delete", [20, 200, 60, 20]),
+    ];
+    assert_eq!(
+        find_widget_by_name(&nodes, "Delete").unwrap().role,
+        "menu item"
+    );
+}
+
+#[test]
+fn a_part_of_a_word_is_not_a_name() {
+    let nodes = [
+        node("button", "Look At", [0, 0, 20, 20]),
+        node("tree item", "Extrusion1", [0, 40, 20, 20]),
+        node("button", "Browse...", [0, 80, 20, 20]),
+    ];
+    assert!(find_widget_by_name(&nodes, "OK").is_none());
+    assert_eq!(
+        find_widget_by_name(&nodes, "extrusion").unwrap().name,
+        "Extrusion1"
+    );
+    assert_eq!(
+        find_widget_by_name(&nodes, "Browse").unwrap().name,
+        "Browse..."
+    );
+}

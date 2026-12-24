@@ -143,29 +143,7 @@ pub fn parse_a11y_tree_json(raw: &str) -> Result<Vec<A11yNode>, String> {
     Ok(nodes)
 }
 
-/// Find the first accessible widget whose name matches `query` (exact case-insensitive first,
-/// then case-insensitive substring fallback).
-///
-/// # Example
-/// ```
-/// use oblikovati_bdd::{A11yNode, find_widget_by_name};
-/// let nodes = [A11yNode { name: "Apply".into(), role: "push button".into(), bounds: None, enabled: true, checked: false, value: String::new() }];
-/// assert_eq!(find_widget_by_name(&nodes, "apply").unwrap().name, "Apply");
-/// ```
-pub fn find_widget_by_name<'a>(nodes: &'a [A11yNode], query: &str) -> Option<&'a A11yNode> {
-    let needle = query.trim().to_ascii_lowercase();
-    if needle.is_empty() {
-        return None;
-    }
-    nodes
-        .iter()
-        .find(|n| n.name.trim().to_ascii_lowercase() == needle)
-        .or_else(|| {
-            nodes
-                .iter()
-                .find(|n| n.name.to_ascii_lowercase().contains(&needle))
-        })
-}
+pub use crate::a11y_find::find_widget_by_name;
 
 /// Concatenate all non-empty accessible widget names in tree order for dialog/panel assertions.
 ///

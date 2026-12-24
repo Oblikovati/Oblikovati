@@ -2,7 +2,7 @@
 //! The button and the table of a property panel (#4424).
 
 use super::PropertyPanelEvent;
-use crate::{GuiAccessibleRole as Role, accessible_controls::AccessibleControls as _};
+use crate::accessible_controls::AccessibleControls as _;
 use imgui::{TableFlags, Ui};
 use oblikovati_command_core::{PanelControlSpec, PanelValue};
 
@@ -18,9 +18,7 @@ pub(super) fn draw_button_or_table(
     match control {
         PanelControlSpec::Button { id, label, enabled } => {
             let _disabled = ui.begin_disabled(!*enabled);
-            let clicked = ui.button(format!("{label}##btn-{id}"));
-            crate::accessibility::record_last_item(ui, Role::Button, label, *enabled);
-            if clicked {
+            if ui.push_button(format!("{label}##btn-{id}")) {
                 events.push(changed(id, PanelValue::Toggle(true)));
             }
         }
@@ -85,7 +83,7 @@ fn draw_cell(ui: &Ui, cell: &mut PanelControlSpec, events: &mut Vec<PropertyPane
     match cell {
         PanelControlSpec::TextInput { id, value, .. } => {
             let edited = ui.input_text(format!("##{id}"), value).build();
-            crate::accessibility::record_last_item(ui, Role::TextInput, value, true);
+            ui.tell_field(value, value);
             if edited {
                 events.push(changed(id, PanelValue::Text(value.clone())));
             }
@@ -105,11 +103,8 @@ fn draw_cell(ui: &Ui, cell: &mut PanelControlSpec, events: &mut Vec<PropertyPane
 }
 
 fn draw_choice_cell(ui: &Ui, id: &str, options: &[String], selected: &str) -> Option<String> {
-    let list = ui.begin_combo(format!("##{id}"), selected);
-    if list.is_none() {
-        crate::accessibility::record_last_item(ui, Role::ListItem, selected, true);
-    }
-    let _list = list?;
+    let list = ui.drop_list(format!("##{id}"), selected).name(selected);
+    let _list = list.open()?;
     let mut chosen = None;
     for option in options {
         if crate::accessibility::menu_item_enabled(ui, option, true) {

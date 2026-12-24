@@ -10,6 +10,7 @@ use crate::{
 };
 use oblikovati_api::types::{INFERENCE_SCOPE_CURRENT_COMMAND, INFERENCE_SCOPE_SELECTED_GEOMETRY};
 use oblikovati_command_core::ApplicationPrompt;
+use oblikovati_command_core::PromptFrequency;
 use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId};
 
 const DISPLAY: [f32; 2] = [1280., 720.];

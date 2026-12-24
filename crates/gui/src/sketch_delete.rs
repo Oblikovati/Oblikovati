@@ -87,9 +87,10 @@ impl SketchDeleteConfirmation {
         else {
             return;
         };
+        crate::accessibility::record_dialog(ui, DELETE_SKETCH_TITLE);
         let sketches_label = pending.sketch_names.join(", ");
         let features_label = pending.dependent_feature_names.join(", ");
-        ui.text_colored(WARNING_COLOR, "!");
+        ui.colored_text(WARNING_COLOR, "!");
         ui.same_line();
         ui.plain_text(format!(
             "Deleting {sketches_label} will affect dependent feature(s): {features_label}."

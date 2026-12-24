@@ -170,7 +170,7 @@ impl OpenDialog {
         if let Some((position, size)) = draft.geometry.take() {
             crate::widget_abi::window_geometry(ui, position, size, imgui::Condition::Always);
         }
-        let Some(_dialog) = ui.begin_modal_popup(TITLE) else {
+        let Some(_dialog) = ui.modal_dialog(TITLE) else {
             return;
         };
         self.dialog_contents(ui, state, actions);
@@ -228,7 +228,7 @@ impl OpenDialog {
         if std::mem::take(&mut self.defer_opening) {
             ui.open_popup(DEFER_TITLE);
         }
-        let Some(_message) = ui.begin_modal_popup(DEFER_TITLE) else {
+        let Some(_message) = ui.modal_dialog(DEFER_TITLE) else {
             return;
         };
         ui.plain_text_wrapped(DEFER_MESSAGE);
@@ -339,7 +339,7 @@ fn preview(ui: &Ui, inspections: &FileInspections, browser: &FolderBrowser, path
                 browser.highlighted_folder().is_some() || !browser.several_selected().is_empty();
             match inspections.picture_of(path).filter(|_| !placeholder) {
                 Some(image) => crate::declarative::preview_picture::draw_preview_image(ui, image),
-                None => ui.text_disabled(NO_PREVIEW),
+                None => ui.muted_text(NO_PREVIEW),
             }
         });
 }

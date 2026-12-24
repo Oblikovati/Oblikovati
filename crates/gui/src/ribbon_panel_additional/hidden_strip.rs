@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Keep the unpinned Modify title visible while its selector entry is unchecked.
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 
 pub(super) fn retains(
     panel: RibbonPanel,
@@ -34,11 +35,11 @@ pub(super) fn draw(context: &PanelDrawContext<'_>, panel: RibbonPanel, expansion
         )
         .build(|| {
             let muted = ui.begin_disabled(true);
-            ui.small_button("   Pin##additional-pin");
+            ui.small_push_button("   Pin##additional-pin");
             draw_pin(ui);
             drop(muted);
             ui.same_line();
             // Clicking the strip closes the checklist, which retires the hidden expansion.
-            ui.small_button(panel.label());
+            ui.small_push_button(panel.label());
         });
 }

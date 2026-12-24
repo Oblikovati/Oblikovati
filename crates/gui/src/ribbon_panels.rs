@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Per-owner panel measurements keep the Go ribbon's width-dependent collapse behavior.
+use crate::accessible_controls::AccessibleControls;
 use crate::application::ribbon_display::{RibbonDisplay, RibbonDisplayState, TemporaryPanel};
 use crate::ribbon::RibbonTab;
 use crate::ribbon_panel_contents::highlight_new;
@@ -90,7 +91,7 @@ impl PanelDrawContext<'_> {
                 self.ui,
                 origin,
                 self.owners.icons,
-                false,
+                crate::shell_ribbon::large_in_main(self.owners.customization),
             );
         }
         acted
@@ -452,35 +453,14 @@ fn draw_collapsed(
     }
     let anchor = ui.item_rect_min()[0];
     if ui.is_item_hovered() {
-        ui.tooltip_text(format!("Show {} commands", panel.label()));
+        ui.tip_text(format!("Show {} commands", panel.label()));
     }
     draw_panel_popup(context, tab, panel, &identity, anchor, layout);
 }
 
-fn place_group_caption(
-    ui: &Ui,
-    panel: RibbonPanel,
-    width: f32,
-    expandable: bool,
-    shown: bool,
-) -> f32 {
-    let _font = crate::ui_scale::group_caption_font(ui);
-    let caption = panel.label().to_uppercase();
-    let advance = ui.calc_text_size(&caption)[0] + if expandable { 16. } else { 0. };
-    let width = width.max(advance + 16.);
-    let [x, y] = ui.cursor_pos();
-    crate::widget_abi::cursor_position(ui, [x + (width - advance) * 0.5, y]);
-    if shown {
-        ui.text_colored(ui.style_color(imgui::StyleColor::TextDisabled), caption);
-    }
-    width
-}
-fn retain_caption_width(ui: &Ui, origin: [f32; 2], content_width: f32, caption_width: f32) {
-    if caption_width > content_width {
-        crate::widget_abi::cursor_position(ui, origin);
-        crate::widget_abi::dummy(ui, [caption_width, 0.]);
-    }
-}
+#[path = "ribbon_panel_caption.rs"]
+mod caption;
+use caption::{panel_name, place_group_caption, retain_caption_width};
 
 #[path = "ribbon_collapsed.rs"]
 mod collapsed;

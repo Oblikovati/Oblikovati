@@ -31,10 +31,9 @@ fn cucumber_tee_writers_emit_real_cucumber_json_and_junit_xml() {
     let report_dir = tmp.path().join("reports");
     let provenance_err = Arc::new(Mutex::new(None));
     let recorded_provenance = Arc::new(Mutex::new(Vec::new()));
-    let targets = vec![(feature_path.clone(), "Emit real steps and hooks".to_owned())];
-    let stats = crate::cucumber_runner::run_cucumber_targets(
+    let stats = crate::cucumber_runner::run_cucumber_scenarios(
         &feature_path,
-        &targets,
+        Some("emit real".to_owned()),
         None,
         Some(&report_dir),
         &provenance_err,
@@ -321,4 +320,28 @@ fn a_feature_filter_accepts_the_folder_and_the_path() {
     for filter in ["crop", "view", "slice-view"] {
         assert!(!crate::areas::selects(filter, feature), "{filter:?}");
     }
+}
+
+#[test]
+fn an_unknown_feature_does_not_start_the_complete_area() {
+    let tmp = tempfile::tempdir().unwrap();
+    let area = crate::BddArea::Sketch;
+    std::fs::create_dir_all(tmp.path().join("features/sketch/line")).unwrap();
+    let check = |filter: &str| {
+        let found = crate::resolve_feature_path(tmp.path(), area, Some(filter));
+        crate::require_known_feature(tmp.path(), area, Some(filter), &found)
+    };
+    assert!(check("line").is_ok());
+    assert!(check("").is_ok());
+    assert!(check("lien").unwrap_err().contains("lien"));
+}
+
+#[test]
+fn frozen_time_does_not_use_up_the_patience() {
+    let second = std::time::Duration::from_secs(1);
+    let mut patience = crate::wait::Patience::new(second);
+    patience.spend(60 * second);
+    assert!(!patience.is_over());
+    patience.spend(60 * second);
+    assert!(patience.is_over());
 }

@@ -36,7 +36,7 @@ impl ScanRows<'_> {
         drop(faded);
         crate::accessibility::record_tree_item(self.ui, &label, true);
         if let Some(issue) = scan.issue.as_ref().filter(|_| self.ui.is_item_hovered()) {
-            self.ui.tooltip_text(issue);
+            self.ui.tip_text(issue);
         }
         self.menu(scan, actions);
     }

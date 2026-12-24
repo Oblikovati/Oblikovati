@@ -214,7 +214,7 @@ impl RelationshipsDialog {
             .border(true)
             .build(|| {
                 if rows.is_empty() {
-                    ui.text_disabled(NO_ROWS);
+                    ui.muted_text(NO_ROWS);
                 }
                 for row in rows {
                     let _row = ui.push_id(format!("{row:?}"));

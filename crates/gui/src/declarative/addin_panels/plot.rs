@@ -247,7 +247,7 @@ fn draw_axis_name(pen: &PanelPen, axis: &PlotAxisSpec) {
     let width = pen.ui.calc_text_size(&name)[0];
     let middle = left + ((pen.width - width) / 2.).max(0.);
     crate::widget_abi::cursor_position(pen.ui, [middle, pen.ui.cursor_pos()[1]]);
-    pen.ui.text_disabled(name);
+    pen.ui.muted_text(name);
 }
 
 fn draw_legend(pen: &PanelPen, plot: &PanelPlotSpec) {
@@ -275,7 +275,7 @@ fn draw_legend(pen: &PanelPen, plot: &PanelPlotSpec) {
 }
 
 fn draw_export(pen: &PanelPen, plot: &PanelPlotSpec) {
-    if pen.ui.small_button("Copy data") {
+    if pen.ui.small_push_button("Copy data") {
         pen.ui.set_clipboard_text(plot_csv(plot));
     }
     crate::accessibility::record_button(pen.ui, "Copy data", true);
