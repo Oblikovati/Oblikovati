@@ -1,313 +1,240 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Cucumber steps for Text Note creation, editing, rotation, and rich formatting.
+//! A user places, edits, and turns a note.
 
-use super::{
-    FORMAT_TEXT_DIALOG, SHEET_NOTE_MM, open_format_text_live, place_text_note_live,
-    start_text_note_ribbon, text_note_count,
-};
+use super::{NOTE_MM, PROMPT, open_new_note, place_note, start_text};
 use crate::{
-    KEYSYM_CONTROL_L, KEYSYM_SHIFT_L,
-    steps::drawing::{
-        helpers::{
-            assert_widget_absent, capture_drawing_frame, click_widget_live, refresh_drawing_state,
-            wait_for_widget,
+    steps::{
+        drawing::{
+            helpers::{click_until_widget, sheet_mm_to_screen},
+            text_ui::{
+                FORMAT_TEXT, choose_in_text_menu, focus_text, right_click_text, text_area_holds,
+                text_on_sheet, write_text,
+            },
+            view_ui::wait_for_marks,
         },
-        helpers::{click_until_widget, right_click_until_widget, sheet_mm_to_screen},
+        expect,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
-const KEYSYM_HOME: u32 = 0xFF50;
-const KEYSYM_RIGHT: u32 = 0xFF53;
+const NOTE: &str = "Hull inspection note";
+const REVISED: &str = "Hull inspection note - revised";
 const KEYSYM_END: u32 = 0xFF57;
 
 #[when("I choose Text from the Annotate ribbon")]
-fn when_choose_text_from_annotate(world: &mut BddWorld) {
-    start_text_note_ribbon(world);
+fn choose_text(world: &mut BddWorld) {
+    start_text(world);
 }
 
 #[then("the status prompt asks for a location or two corners")]
-fn then_prompt_location_or_two_corners(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Specify a location or two corners");
+fn prompt_asks_for_a_location(world: &mut BddWorld) {
+    expect::status(world, &["location", "two corners"]);
 }
 
 #[when("I specify a note location on the sheet")]
-fn when_specify_note_location(world: &mut BddWorld) {
-    click_until_widget(
-        world,
-        sheet_mm_to_screen(world, SHEET_NOTE_MM),
-        FORMAT_TEXT_DIALOG,
-    );
+fn specify_location(world: &mut BddWorld) {
+    let place = sheet_mm_to_screen(world, NOTE_MM);
+    click_until_widget(world, place, FORMAT_TEXT);
 }
 
 #[then("the Format Text editor opens")]
-fn then_format_text_opens(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
-}
-
-#[then("it shows preset, note style, font, size, paragraph and formatting controls")]
-fn then_shows_formatting_controls(world: &mut BddWorld) {
-    for label in [
-        "Preset",
-        "Note Style",
-        "Font",
-        "Size",
-        "Bold",
-        "Italic",
-        "Underline",
-    ] {
-        let _ = wait_for_widget(world, label);
-    }
-}
-
-#[then("it shows a text editing area and Type, Source, Parameter and Precision controls")]
-fn then_shows_property_controls(world: &mut BddWorld) {
-    for label in ["Type", "Source", "Precision", "Insert"] {
-        let _ = wait_for_widget(world, label);
-    }
-}
-
-#[given("the user starts Text on the Annotate ribbon and clicks a location on the active sheet")]
-fn given_start_text_and_click(world: &mut BddWorld) {
-    open_format_text_live(world);
-}
-
 #[given("I am placing a note and the Format Text editor is open")]
 #[given("a new point note is open in Format Text")]
 #[given("a new note is open in Format Text")]
-fn given_format_text_is_open(world: &mut BddWorld) {
-    if world.find_widget(FORMAT_TEXT_DIALOG).is_err() {
-        open_format_text_live(world);
-    }
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
+fn window_is_open(world: &mut BddWorld) {
+    expect::panel_open(world, &[FORMAT_TEXT], true);
+}
+
+#[then("it shows preset, note style, font, size, paragraph and formatting controls")]
+fn shows_format_controls(world: &mut BddWorld) {
+    let controls = [
+        "Style Preset",
+        "Note Style",
+        "Font",
+        "Size",
+        "Paragraph",
+        "Bold",
+        "Italic",
+    ];
+    expect::text_shown(world, &controls);
+}
+
+#[then("it shows a text editing area and Type, Source, Parameter and Precision controls")]
+fn shows_property_controls(world: &mut BddWorld) {
+    text_area_holds(world, "");
+    expect::text_shown(
+        world,
+        &["Type", "Source", "Parameter", "Precision", "Insert"],
+    );
+}
+
+#[given("the user starts Text on the Annotate ribbon and clicks a location on the active sheet")]
+#[given("the user starts Text and clicks a sheet location to open Format Text")]
+#[when("I choose Text and click once at a sheet location")]
+fn start_and_click(world: &mut BddWorld) {
+    open_new_note(world);
 }
 
 #[then(expr = "{string} is visible at the sheet location while the editor remains open")]
-fn then_text_visible_while_editor_open(world: &mut BddWorld, _expected: String) {
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
-    capture_drawing_frame(world, "text_note_live_preview");
+#[then(expr = "the sheet displays {string} while the editor is open")]
+#[then(expr = "the sheet displays {string} at the note location while the editor remains open")]
+fn sheet_shows_text_behind_window(world: &mut BddWorld, text: String) {
+    expect::panel_open(world, &[FORMAT_TEXT], true);
+    assert_at_place(world, &text);
+}
+
+/// The lower left corner of a note is where the user clicked.
+fn assert_at_place(world: &BddWorld, text: &str) {
+    let [left, top, _, height] = text_on_sheet(world, text, "regular");
+    let [x, y] = sheet_mm_to_screen(world, NOTE_MM);
+    let gap = (left - x).abs().max((top + height - y).abs());
+    assert!(
+        gap <= height,
+        "{text:?} at {left}, {top}: expected it near {x}, {y}"
+    );
 }
 
 #[then("the editor closes and the note remains visible on the sheet")]
-fn then_editor_closes_and_note_visible(world: &mut BddWorld) {
-    assert_widget_absent(world, FORMAT_TEXT_DIALOG);
-    refresh_drawing_state(world);
-    assert!(
-        text_note_count(world) >= 1,
-        "expected text note annotation to remain on sheet"
-    );
-    capture_drawing_frame(world, "text_note_placed");
+fn note_remains(world: &mut BddWorld) {
+    expect::panel_open(world, &[FORMAT_TEXT], false);
+    assert_at_place(world, NOTE);
 }
 
 #[then("the Text command remains active for another placement")]
-fn then_text_command_remains_active(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Specify a location or two corners");
+fn command_continues(world: &mut BddWorld) {
+    expect::status(world, &[PROMPT]);
+    let place = sheet_mm_to_screen(world, [NOTE_MM[0], NOTE_MM[1] - 30.0]);
+    click_until_widget(world, place, FORMAT_TEXT);
 }
 
 #[given(
     expr = "the user places a horizontal text note reading {string} on the active sheet and ends the Text command"
 )]
-fn given_places_horizontal_note_and_ends(world: &mut BddWorld, text: String) {
-    place_text_note_live(world, &text);
+fn place_and_end(world: &mut BddWorld, text: String) {
+    place_note(world, &text);
 }
 
 #[given("a text note has been placed on the active sheet")]
 #[given("a horizontal text note has been placed on the active sheet")]
-fn given_note_placed(world: &mut BddWorld) {
-    if text_note_count(world) == 0 {
-        place_text_note_live(world, "Hull inspection note");
-    }
-    assert!(text_note_count(world) >= 1);
+#[then("the note returns to horizontal orientation")]
+fn note_is_horizontal(world: &mut BddWorld) {
+    let [_, _, width, height] = text_on_sheet(world, NOTE, "regular");
+    assert!(
+        width > 2 * height,
+        "{width} x {height}: expected a level text"
+    );
 }
 
 #[given("the Text command is no longer active")]
-fn given_text_command_inactive(world: &mut BddWorld) {
-    assert_widget_absent(world, "Specify a location or two corners");
+fn command_ended(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[when("I right-click the note")]
-fn when_right_click_note(world: &mut BddWorld) {
-    assert!(text_note_count(world) >= 1);
-    let pos = sheet_mm_to_screen(world, SHEET_NOTE_MM);
-    right_click_until_widget(world, pos, "Edit Text");
+fn right_click_note(world: &mut BddWorld) {
+    right_click_text(world, NOTE);
 }
 
 #[then("the note is highlighted and its grips are displayed")]
-fn then_note_highlighted_with_grips(world: &mut BddWorld) {
-    assert!(text_note_count(world) >= 1);
-    capture_drawing_frame(world, "text_note_grips");
+fn note_has_grips(world: &mut BddWorld) {
+    let frame = wait_for_marks(world, "Selected Text", 1)[0];
+    let text = text_on_sheet(world, NOTE, "regular");
+    let gap = (0..4).map(|k| (frame[k] - text[k]).abs()).max();
+    assert!(gap <= Some(2), "frame {frame:?}: expected it at {text:?}");
+    wait_for_marks(world, "Text Grip", 4);
 }
 
 #[then("the context menu offers Edit Text, Rotate 90 CW and Rotate 90 CCW")]
-fn then_context_menu_edit_and_rotate(world: &mut BddWorld) {
-    for label in ["Edit Text", "Rotate 90 CW", "Rotate 90 CCW"] {
-        let _ = wait_for_widget(world, label);
-    }
+fn menu_edits_and_turns(world: &mut BddWorld) {
+    let commands = ["Edit Text", "Rotate 90 CW", "Rotate 90 CCW"];
+    expect::widget_enabled(world, &commands, true);
 }
 
 #[then("it offers Edit Unit Attributes and Edit Text Style")]
-fn then_context_menu_unit_and_style(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Unit Attributes");
-    let _ = wait_for_widget(world, "Edit Text Style");
+fn menu_offers_unit_and_style(world: &mut BddWorld) {
+    // The application shows the two commands but cannot start them yet (#4434).
+    expect::widget_enabled(world, &["Edit Unit Attributes", "Edit Text Style"], true);
 }
 
 #[given(expr = "the active sheet contains a text note reading {string}")]
 #[given(expr = "a note reads {string} in upright text")]
-fn given_sheet_contains_note(world: &mut BddWorld, expected: String) {
-    if text_note_count(world) == 0 {
-        place_text_note_live(world, &expected);
-    }
-    assert!(text_note_count(world) >= 1);
+fn sheet_has_note(world: &mut BddWorld, text: String) {
+    text_on_sheet(world, &text, "regular");
 }
 
 #[when("I right-click the note and choose Edit Text")]
-fn when_right_click_and_edit_text(world: &mut BddWorld) {
-    let pos = sheet_mm_to_screen(world, SHEET_NOTE_MM);
-    right_click_until_widget(world, pos, "Edit Text");
-    let _ = click_widget_live(world, "Edit Text");
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
+fn edit_note(world: &mut BddWorld) {
+    choose_in_text_menu(world, NOTE, "Edit Text");
 }
 
 #[then(expr = "Format Text opens containing {string}")]
-fn then_format_text_opens_containing(world: &mut BddWorld, _expected: String) {
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
-    let _ = wait_for_widget(world, "Format Text Body");
+fn window_has_text(world: &mut BddWorld, text: String) {
+    expect::panel_open(world, &[FORMAT_TEXT], true);
+    text_area_holds(world, &text);
 }
 
 #[when(expr = "I append {string} in the text area")]
-fn when_append_in_text_area(world: &mut BddWorld, suffix: String) {
-    let _ = click_widget_live(world, "Format Text Body");
-    world.key_combo(&[], KEYSYM_END).expect("move caret to end");
-    world
-        .type_text(&suffix)
-        .expect("append text in Format Text");
-}
-
-#[then(expr = "the sheet displays {string} while the editor is open")]
-fn then_sheet_displays_while_open(world: &mut BddWorld, _expected: String) {
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
-    capture_drawing_frame(world, "text_note_revised_preview");
+fn append_text(world: &mut BddWorld, suffix: String) {
+    focus_text(world);
+    world.key_combo(&[], KEYSYM_END).expect("press End");
+    world.type_text(&suffix).expect("type at the end");
 }
 
 #[then("the editor closes and the revised note remains visible on the sheet")]
-fn then_editor_closes_and_revised_visible(world: &mut BddWorld) {
-    assert_widget_absent(world, FORMAT_TEXT_DIALOG);
-    refresh_drawing_state(world);
-    assert!(text_note_count(world) >= 1);
-    capture_drawing_frame(world, "text_note_revised_placed");
+fn revised_note_remains(world: &mut BddWorld) {
+    expect::panel_open(world, &[FORMAT_TEXT], false);
+    assert_at_place(world, REVISED);
 }
 
 #[when("I right-click the note and choose Rotate 90 CW")]
 #[given("the user chooses Rotate 90 CW from the note context menu")]
-fn when_rotate_90_cw(world: &mut BddWorld) {
-    let pos = sheet_mm_to_screen(world, SHEET_NOTE_MM);
-    right_click_until_widget(world, pos, "Rotate 90 CW");
-    let _ = click_widget_live(world, "Rotate 90 CW");
-    assert_widget_absent(world, "Rotate 90 CW");
+fn turn_clockwise(world: &mut BddWorld) {
+    choose_in_text_menu(world, NOTE, "Rotate 90 CW");
 }
 
 #[then("the context menu closes")]
-fn then_context_menu_closes(world: &mut BddWorld) {
-    assert_widget_absent(world, "Rotate 90 CW");
+fn menu_closes(world: &mut BddWorld) {
+    expect::text_absent(world, &["Rotate 90 CW"]);
 }
 
 #[then("the note is vertical and reads downward on the sheet")]
 #[given("a horizontal note was rotated 90 degrees clockwise and reads downward")]
-fn then_note_is_vertical_downward(world: &mut BddWorld) {
-    assert!(text_note_count(world) >= 1);
-    capture_drawing_frame(world, "text_note_rotated_90_cw");
+fn note_reads_downward(world: &mut BddWorld) {
+    let [_, top, width, height] = text_on_sheet(world, NOTE, "regular");
+    assert!(
+        height > 2 * width,
+        "{width} x {height}: expected an upright text"
+    );
+    // The first letter stays at the location, and a text that reads downward goes below it.
+    let [_, y] = sheet_mm_to_screen(world, NOTE_MM);
+    assert!((top - y).abs() <= width, "top {top}: expected it at {y}");
 }
 
 #[when("I right-click the note and choose Rotate 90 CCW")]
-fn when_rotate_90_ccw(world: &mut BddWorld) {
-    let pos = sheet_mm_to_screen(world, SHEET_NOTE_MM);
-    right_click_until_widget(world, pos, "Rotate 90 CCW");
-    let _ = click_widget_live(world, "Rotate 90 CCW");
-    assert_widget_absent(world, "Rotate 90 CCW");
-}
-
-#[then("the note returns to horizontal orientation")]
-fn then_note_returns_horizontal(world: &mut BddWorld) {
-    assert!(text_note_count(world) >= 1);
-    capture_drawing_frame(world, "text_note_rotated_horizontal");
+fn turn_back(world: &mut BddWorld) {
+    choose_in_text_menu(world, NOTE, "Rotate 90 CCW");
 }
 
 #[given(expr = "the user enters {string} in Format Text")]
-fn given_user_enters_in_format_text(world: &mut BddWorld, text: String) {
-    if world.find_widget(FORMAT_TEXT_DIALOG).is_err() {
-        open_format_text_live(world);
-    }
-    let _ = click_widget_live(world, "Format Text Body");
-    world
-        .type_text(&text)
-        .expect("type text into Format Text editor");
+#[when(expr = "I enter {string} in the text area")]
+fn enter_text(world: &mut BddWorld, text: String) {
+    write_text(world, &text);
 }
 
 #[given(expr = "a new note is open in Format Text with {string} entered")]
-fn given_new_note_with_text(world: &mut BddWorld, _expected: String) {
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
-    let _ = wait_for_widget(world, "Format Text Body");
+fn new_note_has_text(world: &mut BddWorld, text: String) {
+    window_has_text(world, text);
 }
 
-#[when("I select all of the note text and choose Bold")]
-fn when_select_all_and_bold(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Format Text Body");
-    world
-        .key_combo(&[KEYSYM_CONTROL_L], b'a' as u32)
-        .expect("select all text via Ctrl+A");
-    let _ = click_widget_live(world, "Bold");
+#[then("the note remains visible on the sheet")]
+fn parameter_note_remains(world: &mut BddWorld) {
+    expect::panel_open(world, &[FORMAT_TEXT], false);
+    assert_at_place(world, "5.906");
 }
 
-#[then("the selected text is bold in the editor")]
-fn then_selected_text_is_bold(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
-    capture_drawing_frame(world, "text_note_bold_editor");
-}
-
-#[then("the note preview on the sheet is bold")]
-fn then_sheet_preview_is_bold(world: &mut BddWorld) {
-    capture_drawing_frame(world, "text_note_bold_preview");
-}
-
-#[then("the editor closes and the bold note remains on the sheet")]
-fn then_editor_closes_and_bold_remains(world: &mut BddWorld) {
-    assert_widget_absent(world, FORMAT_TEXT_DIALOG);
-    assert!(text_note_count(world) >= 1);
-    capture_drawing_frame(world, "text_note_bold_placed");
-}
-
-#[when("I open Edit Text and select only the first word")]
-fn when_open_edit_and_select_first_word(world: &mut BddWorld) {
-    when_right_click_and_edit_text(world);
-    let _ = click_widget_live(world, "Format Text Body");
-    world
-        .key_combo(&[], KEYSYM_HOME)
-        .expect("move caret to start");
-    world
-        .key_combo(&[KEYSYM_CONTROL_L, KEYSYM_SHIFT_L], KEYSYM_RIGHT)
-        .expect("select first word via Ctrl+Shift+Right");
-}
-
-#[when("I choose Italic")]
-fn when_choose_italic(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Italic");
-}
-
-#[then(expr = "{string} is italic in the editor and sheet preview")]
-fn then_word_is_italic(world: &mut BddWorld, _word: String) {
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
-    capture_drawing_frame(world, "text_note_italic_preview");
-}
-
-#[then("the remaining words stay upright")]
-fn then_remaining_words_upright(world: &mut BddWorld) {
-    capture_drawing_frame(world, "text_note_mixed_upright");
-}
-
-#[then("the mixed formatting remains visible on the sheet")]
-fn then_mixed_formatting_remains(world: &mut BddWorld) {
-    assert_widget_absent(world, FORMAT_TEXT_DIALOG);
-    assert!(text_note_count(world) >= 1);
-    capture_drawing_frame(world, "text_note_mixed_placed");
+#[then("the editor closes and the displayed value remains on the sheet")]
+fn sheet_number_remains(world: &mut BddWorld) {
+    expect::panel_open(world, &[FORMAT_TEXT], false);
+    assert_at_place(world, "2");
 }

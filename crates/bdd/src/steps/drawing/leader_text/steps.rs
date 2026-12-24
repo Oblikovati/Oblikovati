@@ -1,351 +1,302 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Cucumber steps for Leader Text placement, multi-segment leaders, and editing.
+//! A user places and edits a leader text.
 
 use super::{
-    FORMAT_TEXT_DIALOG, LEADER_EDGE_MM, LEADER_END_MM, LEADER_TEXT_MM, assert_widget_enabled,
-    ensure_leader_view, leader_annotation_count, place_leader_note_live, start_leader_text_ribbon,
+    AWAY_MM, FARTHER_MM, NOTE, PROMPT, assert_leader, choose_continue, click_edge_and_point,
+    click_mm, edge_mm, end_command, moved, start_leader, write_and_accept,
 };
 use crate::{
-    steps::drawing::{
-        helpers::{
-            assert_widget_absent, capture_drawing_frame, click_widget_live, list_views,
-            refresh_drawing_state, wait_for_widget,
+    steps::{
+        drawing::{
+            helpers::{right_click_until_widget, sheet_mm_to_screen},
+            text_ui::{FORMAT_TEXT, focus_text, text_area_holds, text_on_sheet},
+            view_ui::{click_button_of, marks, middle, wait_for_marks},
         },
-        helpers::{click_until_widget, right_click_until_widget, sheet_mm_to_screen},
+        expect,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
+const PREVIEW: &str = "Command Preview";
+const PIXELS: i16 = 3;
+const KEYSYM_HOME: u32 = 0xFF50;
+
 #[given("a visible straight edge is available in the view")]
-fn given_visible_straight_edge(world: &mut BddWorld) {
-    let _ = ensure_leader_view(world);
-    assert!(
-        !list_views(world).is_empty(),
-        "expected at least one drawing view with a visible straight edge"
-    );
+fn view_has_straight_edge(world: &mut BddWorld) {
+    edge_mm(world);
 }
 
 #[when("I start Leader Text from the Annotate ribbon")]
-fn when_start_leader_text(world: &mut BddWorld) {
-    start_leader_text_ribbon(world);
+fn start(world: &mut BddWorld) {
+    start_leader(world);
 }
 
 #[then("the software prompts for a location")]
-fn then_prompts_for_location(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Select a location");
+#[then("the software remains ready to place another leader")]
+fn prompts_for_location(world: &mut BddWorld) {
+    expect::status(world, &[PROMPT]);
 }
 
 #[when("I click the view edge")]
-fn when_click_view_edge(world: &mut BddWorld) {
-    let _ = ensure_leader_view(world);
-    click_until_widget(
-        world,
-        sheet_mm_to_screen(world, LEADER_EDGE_MM),
-        "Select next leader point",
-    );
+fn click_edge(world: &mut BddWorld) {
+    let edge = edge_mm(world);
+    click_mm(world, edge);
 }
 
 #[when("I click a point away from the edge")]
-fn when_click_point_away(world: &mut BddWorld) {
-    let pos = sheet_mm_to_screen(world, LEADER_END_MM);
-    world.click_at(pos).expect("click leader point away");
-    std::thread::sleep(std::time::Duration::from_millis(60));
+fn click_away(world: &mut BddWorld) {
+    let away = moved(edge_mm(world), AWAY_MM);
+    click_mm(world, away);
+}
+
+/// The preview has an arrow at the edge and a line that goes from the edge to `end`.
+fn assert_preview(world: &BddWorld, end: [f64; 2]) {
+    let shown = wait_for_marks(world, PREVIEW, 2);
+    let [x, y] = sheet_mm_to_screen(world, edge_mm(world));
+    let [right, top] = sheet_mm_to_screen(world, end);
+    let near = |a: i16, b: i16| (a - b).abs() <= PIXELS;
+    let spans = shown.iter().any(|[left, upper, width, height]| {
+        near(*left, x) && near(*upper, top) && near(left + width, right) && near(upper + height, y)
+    });
+    assert!(
+        spans,
+        "{shown:?}: expected a line from {x}, {y} to {right}, {top}"
+    );
+    let arrow = shown
+        .iter()
+        .min_by_key(|[_, _, width, height]| width.max(height));
+    let [left, upper, width, height] = arrow.expect("an arrow");
+    assert!(
+        near(*left, x) && near(upper + height, y) && *width > 0,
+        "{shown:?}: expected an arrow at {x}, {y}"
+    );
 }
 
 #[then("a leader preview connects that point to an arrow at the edge")]
-fn then_leader_preview_connects(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Select next leader point");
-    capture_drawing_frame(world, "leader_preview_single");
+#[given("Leader Text is active and an edge and another leader point have been picked")]
+fn preview_connects(world: &mut BddWorld) {
+    let end = moved(edge_mm(world), AWAY_MM);
+    assert_preview(world, end);
+}
+
+fn right_click_and_continue(world: &mut BddWorld) {
+    let at = moved(edge_mm(world), FARTHER_MM);
+    choose_continue(world, at);
 }
 
 #[then("the Format Text dialog opens while the leader remains visible")]
-fn then_format_text_opens_with_leader(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
-    capture_drawing_frame(world, "leader_format_text_open");
-}
-
-#[when(expr = "I enter {string} in the text area")]
-fn when_enter_text_in_area(world: &mut BddWorld, text: String) {
-    let _ = click_widget_live(world, "Format Text Body");
-    world
-        .type_text(&text)
-        .expect("type note text into Format Text via OS input");
+fn window_opens_with_leader(world: &mut BddWorld) {
+    expect::panel_open(world, &[FORMAT_TEXT], true);
+    preview_connects(world);
 }
 
 #[then("the note text appears on the sheet beside the leader before acceptance")]
-fn then_note_preview_appears_before_ok(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
-    capture_drawing_frame(world, "leader_live_preview");
+fn text_is_beside_leader(world: &mut BddWorld) {
+    expect::panel_open(world, &[FORMAT_TEXT], true);
+    assert_text_at(world, NOTE, AWAY_MM);
+}
+
+fn assert_text_at(world: &BddWorld, text: &str, end: [f64; 2]) {
+    let [left, top, _, height] = text_on_sheet(world, text, "regular");
+    let [x, y] = sheet_mm_to_screen(world, moved(edge_mm(world), end));
+    let gap = (left - x).abs().max((top + height / 2 - y).abs());
+    assert!(
+        gap <= 2 * height,
+        "{text:?} at {left}, {top}: expected it beside {x}, {y}"
+    );
 }
 
 #[then("the dialog closes and the sheet retains the note and arrowed leader")]
-fn then_dialog_closes_retaining_note(world: &mut BddWorld) {
-    assert_widget_absent(world, FORMAT_TEXT_DIALOG);
-    assert!(
-        leader_annotation_count(world) >= 1,
-        "expected placed leader note annotation on sheet"
-    );
-    capture_drawing_frame(world, "leader_placed_retained");
-}
-
-#[then("the software remains ready to place another leader")]
-fn then_ready_for_another_leader(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Select a location");
+fn note_and_leader_stay(world: &mut BddWorld) {
+    expect::panel_open(world, &[FORMAT_TEXT], false);
+    assert_leader(world, NOTE, 1);
+    assert_text_at(world, NOTE, AWAY_MM);
 }
 
 #[then("the placement command ends and the placed note remains")]
-fn then_command_ends_note_remains(world: &mut BddWorld) {
-    assert_widget_absent(world, "Select a location");
-    assert!(
-        leader_annotation_count(world) >= 1,
-        "expected placed leader note to remain after Escape"
-    );
+fn command_ends(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
+    assert_leader(world, NOTE, 1);
 }
 
 #[given(
     "the user starts Leader Text, selects a straight view edge and a point away from the edge, and chooses Continue"
 )]
-fn given_user_starts_picks_and_continues(world: &mut BddWorld) {
-    start_leader_text_ribbon(world);
-    click_until_widget(
-        world,
-        sheet_mm_to_screen(world, LEADER_EDGE_MM),
-        "Select next leader point",
-    );
-    let end_px = sheet_mm_to_screen(world, LEADER_END_MM);
-    world.click_at(end_px).expect("click leader point");
-    std::thread::sleep(std::time::Duration::from_millis(60));
-    right_click_until_widget(world, end_px, "Continue");
-    let _ = click_widget_live(world, "Continue");
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
+fn start_pick_continue(world: &mut BddWorld) {
+    start_leader(world);
+    click_edge_and_point(world, 0.0);
+    right_click_and_continue(world);
 }
 
 #[given(expr = "the user enters {string}, accepts the note and ends the Leader Text command")]
-fn given_user_enters_accepts_and_ends(world: &mut BddWorld, text: String) {
-    let _ = click_widget_live(world, "Format Text Body");
-    world.type_text(&text).expect("type leader note text");
-    let _ = click_widget_live(world, "OK");
-    assert_widget_absent(world, FORMAT_TEXT_DIALOG);
-    crate::steps::drawing::canvas_coords::dismiss_widget_with_escape(
-        world,
-        "status bar",
-        "Select a location",
-    );
-    assert_widget_absent(world, "Select a location");
-    refresh_drawing_state(world);
+fn enter_accept_end(world: &mut BddWorld, text: String) {
+    write_and_accept(world, &text);
+    end_command(world);
 }
 
 #[given(expr = "a leader note reading {string} has been placed on a view edge")]
-fn given_leader_note_placed_with_text(world: &mut BddWorld, text: String) {
-    if leader_annotation_count(world) == 0 {
-        place_leader_note_live(world, &text, true);
-    }
-    assert!(leader_annotation_count(world) >= 1);
-    assert!(!list_views(world).is_empty());
+fn leader_is_placed(world: &mut BddWorld, text: String) {
+    assert_leader(world, &text, 1);
 }
 
 #[given("the Leader Text placement command has ended")]
-fn given_leader_command_ended(world: &mut BddWorld) {
-    assert_widget_absent(world, "Select a location");
+fn command_has_ended(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
 }
 
 #[when("I double-click the note text")]
-fn when_double_click_note_text(world: &mut BddWorld) {
-    let pos = sheet_mm_to_screen(world, LEADER_TEXT_MM);
-    for _ in 0..3 {
-        world
-            .double_click_at(pos)
-            .expect("double-click leader note text on canvas");
-        std::thread::sleep(std::time::Duration::from_millis(120));
-        if world.find_widget(FORMAT_TEXT_DIALOG).is_ok() {
-            return;
-        }
-    }
+fn double_click_text(world: &mut BddWorld) {
+    let at = middle(text_on_sheet(world, NOTE, "regular"));
+    world.double_click_at(at).expect("double-click the note");
 }
 
 #[then("Format Text opens with the existing note text")]
-fn then_format_text_opens_with_existing(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
-    capture_drawing_frame(world, "leader_edit_existing");
+fn window_has_existing_text(world: &mut BddWorld) {
+    expect::panel_open(world, &[FORMAT_TEXT], true);
+    text_area_holds(world, NOTE);
 }
 
 #[then("the note and leader are highlighted with grip markers")]
-fn then_note_and_leader_highlighted(world: &mut BddWorld) {
-    assert!(leader_annotation_count(world) >= 1);
-    capture_drawing_frame(world, "leader_grips_highlighted");
+fn note_has_grips(world: &mut BddWorld) {
+    wait_for_marks(world, "Selected Text", 1);
+    wait_for_marks(world, "Text Grip", 4);
+    // The two ends of the leader.
+    wait_for_marks(world, "Leader Grip", 2);
 }
 
 #[when("I insert text at a position in the existing note")]
-fn when_insert_text_in_existing(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Format Text Body");
-    world
-        .type_text(" - rev")
-        .expect("insert revision text in Format Text");
+fn insert_text(world: &mut BddWorld) {
+    focus_text(world);
+    world.key_combo(&[], KEYSYM_HOME).expect("press Home");
+    world.type_text("Rev ").expect("type at the start");
 }
 
 #[then("the sheet preview updates while Format Text is open")]
-fn then_sheet_preview_updates(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
-    capture_drawing_frame(world, "leader_edit_live_preview");
+fn preview_updates(world: &mut BddWorld) {
+    expect::panel_open(world, &[FORMAT_TEXT], true);
+    text_on_sheet(world, "Rev Inspect edge", "regular");
 }
 
 #[then("the changed note remains on the sheet")]
-fn then_changed_note_remains(world: &mut BddWorld) {
-    assert_widget_absent(world, FORMAT_TEXT_DIALOG);
-    refresh_drawing_state(world);
-    assert!(leader_annotation_count(world) >= 1);
-    capture_drawing_frame(world, "leader_changed_retained");
+fn changed_note_stays(world: &mut BddWorld) {
+    expect::panel_open(world, &[FORMAT_TEXT], false);
+    assert_leader(world, "Rev Inspect edge", 1);
 }
 
 #[then("the leader still points to the same view edge")]
-fn then_leader_still_points_to_same_edge(world: &mut BddWorld) {
-    assert!(!list_views(world).is_empty());
-    assert!(leader_annotation_count(world) >= 1);
+fn leader_points_to_edge(world: &mut BddWorld) {
+    assert_text_at(world, "Rev Inspect edge", AWAY_MM);
+    // The menu of the leader opens near its tip.
+    let near_tip = moved(edge_mm(world), AWAY_MM.map(|by| 0.2 * by));
+    let place = sheet_mm_to_screen(world, near_tip);
+    right_click_until_widget(world, place, "Edit Leader Text");
 }
 
 #[given(
     "the user starts Leader Text, selects a straight view edge and clicks a point away from the edge"
 )]
-fn given_user_starts_and_picks_two_points(world: &mut BddWorld) {
-    start_leader_text_ribbon(world);
-    click_until_widget(
-        world,
-        sheet_mm_to_screen(world, LEADER_EDGE_MM),
-        "Select next leader point",
-    );
-    world
-        .click_at(sheet_mm_to_screen(world, LEADER_END_MM))
-        .expect("click leader point");
-    std::thread::sleep(std::time::Duration::from_millis(60));
-}
-
-#[given("Leader Text is active and an edge and another leader point have been picked")]
-fn given_leader_active_two_points_picked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Select next leader point");
+fn start_and_pick(world: &mut BddWorld) {
+    start_leader(world);
+    click_edge_and_point(world, 0.0);
 }
 
 #[when("I right-click at the leader point")]
-fn when_right_click_leader_point(world: &mut BddWorld) {
-    let pos = sheet_mm_to_screen(world, LEADER_END_MM);
-    right_click_until_widget(world, pos, "Back");
+fn right_click_at_point(world: &mut BddWorld) {
+    let at = sheet_mm_to_screen(world, moved(edge_mm(world), AWAY_MM));
+    world.right_click_at(at).expect("right-click the point");
 }
 
 #[then("the context menu offers Back and view navigation commands")]
-fn then_context_menu_back_and_nav(world: &mut BddWorld) {
-    for item in ["Back", "Zoom Window", "Zoom All", "Pan"] {
-        let _ = wait_for_widget(world, item);
-    }
+fn menu_offers_back(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["Back", "Zoom All"], true);
 }
 
 #[then("Single-segment Leader is disabled in this state")]
-fn then_single_segment_disabled(world: &mut BddWorld) {
-    assert_widget_enabled(world, "Single-segment Leader", false);
+fn single_segment_is_disabled(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["Single-segment Leader"], false);
 }
 
 #[when("I start Leader Text and click a drawing-view edge")]
-fn when_start_and_click_edge(world: &mut BddWorld) {
-    start_leader_text_ribbon(world);
-    click_until_widget(
-        world,
-        sheet_mm_to_screen(world, LEADER_EDGE_MM),
-        "Select next leader point",
-    );
+fn start_and_click_edge(world: &mut BddWorld) {
+    start_leader(world);
+    click_edge(world);
 }
 
 #[when("I click two distinct points away from the edge")]
-fn when_click_two_points_away(world: &mut BddWorld) {
-    world
-        .click_at(sheet_mm_to_screen(world, [145.0, 125.0]))
-        .expect("click first elbow point");
-    std::thread::sleep(std::time::Duration::from_millis(60));
-    world
-        .click_at(sheet_mm_to_screen(world, [185.0, 150.0]))
-        .expect("click second end point");
-    std::thread::sleep(std::time::Duration::from_millis(60));
+fn click_two_points(world: &mut BddWorld) {
+    let edge = edge_mm(world);
+    click_mm(world, moved(edge, AWAY_MM));
+    click_mm(world, moved(edge, FARTHER_MM));
 }
 
 #[then("the leader preview has two straight segments joined at the first point")]
-fn then_preview_has_two_segments(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Select next leader point");
-    capture_drawing_frame(world, "leader_two_segment_preview");
+fn preview_has_two_segments(world: &mut BddWorld) {
+    let end = moved(edge_mm(world), FARTHER_MM);
+    assert_preview(world, end);
 }
 
 #[then("its arrow points to the selected edge")]
-fn then_arrow_points_to_selected_edge(world: &mut BddWorld) {
-    capture_drawing_frame(world, "leader_arrow_at_edge");
+fn arrow_points_to_edge(world: &mut BddWorld) {
+    assert_eq!(marks(world, PREVIEW).len(), 2, "a line and its arrow");
 }
 
 #[then("Format Text opens while the bent leader remains visible")]
-fn then_format_text_opens_with_bent_leader(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
-    capture_drawing_frame(world, "leader_bent_with_format_text");
+fn window_opens_with_bent_leader(world: &mut BddWorld) {
+    expect::panel_open(world, &[FORMAT_TEXT], true);
+    preview_has_two_segments(world);
 }
 
 #[when(expr = "I enter {string} and click OK")]
-fn when_enter_and_click_ok(world: &mut BddWorld, text: String) {
-    let _ = click_widget_live(world, "Format Text Body");
-    world.type_text(&text).expect("type leader note text");
-    let _ = click_widget_live(world, "OK");
-    assert_widget_absent(world, FORMAT_TEXT_DIALOG);
-    refresh_drawing_state(world);
+fn enter_and_click_ok(world: &mut BddWorld, text: String) {
+    write_and_accept(world, &text);
 }
 
 #[then("the sheet retains the note at the free end of the two-segment leader")]
-fn then_sheet_retains_two_segment_note(world: &mut BddWorld) {
-    assert_widget_absent(world, FORMAT_TEXT_DIALOG);
-    assert!(leader_annotation_count(world) >= 1);
-    capture_drawing_frame(world, "leader_two_segment_retained");
+fn bent_leader_stays(world: &mut BddWorld) {
+    assert_leader(world, "Inspect tip", 2);
+    assert_text_at(world, "Inspect tip", FARTHER_MM);
 }
 
 #[then("the arrow remains at the view edge")]
-fn then_arrow_remains_at_view_edge(world: &mut BddWorld) {
-    assert!(!list_views(world).is_empty());
-    assert!(leader_annotation_count(world) >= 1);
+fn arrow_stays(world: &mut BddWorld) {
+    let near_tip = moved(edge_mm(world), AWAY_MM.map(|by| 0.2 * by));
+    let place = sheet_mm_to_screen(world, near_tip);
+    end_command(world);
+    right_click_until_widget(world, place, "Edit Leader Text");
 }
 
 #[given(
     expr = "the user starts Leader Text, selects a straight view edge and a point away from the edge, chooses Continue, enters {string} and accepts"
 )]
-fn given_place_first_note_stay_active(world: &mut BddWorld, text: String) {
-    place_leader_note_live(world, &text, false);
+fn place_and_stay(world: &mut BddWorld, text: String) {
+    start_pick_continue(world);
+    write_and_accept(world, &text);
 }
 
 #[given(
     "the user selects the view edge and another point for a second leader and chooses Continue"
 )]
-fn given_start_second_blank_leader(world: &mut BddWorld) {
-    click_until_widget(
-        world,
-        sheet_mm_to_screen(world, [100.0, 115.0]),
-        "Select next leader point",
-    );
-    let end_px = sheet_mm_to_screen(world, [180.0, 165.0]);
-    world.click_at(end_px).expect("click point for second");
-    std::thread::sleep(std::time::Duration::from_millis(60));
-    right_click_until_widget(world, end_px, "Continue");
-    let _ = click_widget_live(world, "Continue");
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
+fn start_second_leader(world: &mut BddWorld) {
+    click_edge_and_point(world, -10.0);
+    right_click_and_continue(world);
 }
 
 #[given("a leader note has been placed and the Leader Text command remains active")]
-fn given_leader_placed_and_active(world: &mut BddWorld) {
-    assert_eq!(leader_annotation_count(world), 1);
+#[then("the previously placed note remains on the sheet")]
+fn first_leader_stays(world: &mut BddWorld) {
+    assert_leader(world, NOTE, 1);
+    text_on_sheet(world, NOTE, "regular");
 }
 
 #[given("I have started another leader and opened its blank Format Text editor")]
-fn given_second_blank_editor_open(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
+fn blank_window_is_open(world: &mut BddWorld) {
+    expect::panel_open(world, &[FORMAT_TEXT], true);
+    text_area_holds(world, "");
 }
 
 #[when("I cancel the blank editor")]
-fn when_cancel_blank_editor(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Cancel");
-    assert_widget_absent(world, FORMAT_TEXT_DIALOG);
-}
-
-#[then("the previously placed note remains on the sheet")]
-fn then_previous_note_remains(world: &mut BddWorld) {
-    assert_widget_absent(world, FORMAT_TEXT_DIALOG);
-    assert_eq!(leader_annotation_count(world), 1);
+fn cancel_blank_window(world: &mut BddWorld) {
+    click_button_of(world, FORMAT_TEXT, "Cancel");
+    expect::panel_open(world, &[FORMAT_TEXT], false);
 }

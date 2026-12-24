@@ -8,7 +8,7 @@ mod steps;
 use crate::{
     steps::drawing::{
         helpers::list_views,
-        view_ui::{browser_row, open_view, view_of_kind},
+        view_ui::{assert_nested, open_view, view_of_kind},
     },
     world::BddWorld,
 };
@@ -39,15 +39,6 @@ fn model_path(world: &BddWorld) -> String {
 fn assert_child_row(world: &BddWorld) {
     let (base, child) = (base(world), child(world));
     assert_eq!(child.base_view, base.name, "the parent of {:?}", child.name);
-    let place = |name: &str| {
-        browser_row(world, name)
-            .bounds
-            .expect("a row on the screen")
-    };
-    let [parent, nested] = [place(&base.name), place(&child.name)];
-    assert!(
-        nested[1] > parent[1] && nested[0] > parent[0],
-        "browser rows: expected {nested:?} in {parent:?}"
-    );
+    assert_nested(world, &child.name, &base.name);
     assert_eq!(list_views(world).len(), 2);
 }

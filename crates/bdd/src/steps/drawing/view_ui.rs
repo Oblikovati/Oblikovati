@@ -171,3 +171,17 @@ pub(crate) fn browser_row(world: &BddWorld, view: &str) -> A11yNode {
     let row = rows.find(|node| node.name.starts_with(view));
     row.unwrap_or_else(|| panic!("browser row {view:?}: expected it in the browser"))
 }
+
+/// The browser shows the child below its parent, with a larger indent.
+pub(crate) fn assert_nested(world: &BddWorld, child: &str, parent: &str) {
+    let place = |name: &str| {
+        let row = browser_row(world, name);
+        row.bounds
+            .unwrap_or_else(|| panic!("row {name:?}: no place"))
+    };
+    let [above, below] = [place(parent), place(child)];
+    assert!(
+        below[1] > above[1] && below[0] > above[0],
+        "browser rows: expected {below:?} in {above:?}"
+    );
+}

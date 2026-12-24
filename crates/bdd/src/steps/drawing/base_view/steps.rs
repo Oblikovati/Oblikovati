@@ -175,7 +175,7 @@ fn verify_component_tab_controls(world: &mut BddWorld) {
 #[when("I open Display Options")]
 fn open_display_options(world: &mut BddWorld) {
     click_control(world, "Display Options");
-    expect::widget_checked(world, &["Display Options"], true);
+    expect::text_shown(world, &["Thread Feature"]);
 }
 
 #[then("it shows Thread Feature, Tangent Edges, Interference Edges and View Justification")]

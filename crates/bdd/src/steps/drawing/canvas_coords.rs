@@ -130,20 +130,6 @@ pub(crate) fn click_until_widget(world: &mut BddWorld, pos: [i16; 2], expected_w
     click_until_any_widget(world, pos, &[expected_widget]);
 }
 
-/// Double-click screen point `pos` until `expected_widget` appears (retries on slow frames).
-pub(crate) fn double_click_until_widget(
-    world: &mut BddWorld,
-    pos: [i16; 2],
-    expected_widget: &str,
-) {
-    retry_with_state(
-        world,
-        4,
-        |w| w.double_click_at(pos).expect("double-click drawing canvas"),
-        |w| poll_any_widget_briefly(w, &[expected_widget]),
-    );
-}
-
 /// Right-click screen point `pos` until `expected_widget` appears (retries on slow frames).
 pub(crate) fn right_click_until_widget(world: &mut BddWorld, pos: [i16; 2], expected_widget: &str) {
     retry_with_state(
