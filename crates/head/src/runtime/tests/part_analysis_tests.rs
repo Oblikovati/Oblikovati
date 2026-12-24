@@ -105,3 +105,26 @@ fn a_command_that_cannot_work_tells_the_reason() {
     assert!(refused.contains("Surface.CenterPivot"), "{refused}");
     assert!(refused.contains("no pivot"), "{refused}");
 }
+
+/// After Apply the items are used up, and the panel is ready for the next ones (#4432).
+#[test]
+fn apply_makes_the_feature_and_clears_the_selection() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    click_model(&mut rt, TOP_FACE, false);
+    rt.start_command("Modify.ThickenOffset").unwrap();
+    let faces = |rt: &Runtime| {
+        let tool = rt.workspace.repl().active_tool().expect("an open tool");
+        tool.commit_values().get("faces").cloned()
+    };
+    assert!(matches!(faces(&rt), Some(PanelValue::Selection(items)) if items.len() == 1));
+    rt.handle_property_panel_event(&PropertyPanelEvent::Apply);
+    assert!(
+        matches!(faces(&rt), Some(PanelValue::Selection(items)) if items.is_empty()),
+        "{}",
+        rt.status_message
+    );
+    let panel = rt.shell.property_panel().active_spec().unwrap();
+    assert_eq!(panel.actions.cancel_label, "Done");
+    assert!(!panel.is_valid(), "OK must wait for the next face");
+}

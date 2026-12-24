@@ -8,7 +8,8 @@ use crate::{
 };
 use oblikovati_api::wire::{CommandLineResult, SubmitCommandLineArgs};
 use oblikovati_command_core::{
-    InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolStepOutcome,
+    InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
+    ToolStepOutcome,
 };
 use oblikovati_foundation::{DocumentId, DocumentKind, DomainError, FeatureId};
 use oblikovati_part::PartDocument;
@@ -158,7 +159,7 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 }
 
-fn restore_tool_for_apply(state: &mut WorkspaceState, fallback: Box<dyn InteractiveTool>) {
+fn restore_tool_for_apply(state: &mut WorkspaceState, mut fallback: Box<dyn InteractiveTool>) {
     if let ToolLaunchMode::Edit { target_id } = fallback.launch_mode()
         && let Some(doc_id) = state.active_document_id()
         && let Ok(fresh) = state.edit_feature_tool(doc_id, target_id)
@@ -177,7 +178,22 @@ fn restore_tool_for_apply(state: &mut WorkspaceState, fallback: Box<dyn Interact
         state.repl.restore_active_tool(fresh);
         return;
     }
+    clear_selections(fallback.as_mut());
     state.repl.restore_active_tool(fallback);
+}
+
+/// The feature that Apply made used the selected items. Without them, the next Apply or OK cannot
+/// make the same feature again; the sizes and the options stay for the next items.
+fn clear_selections(tool: &mut dyn InteractiveTool) {
+    let sections = tool.panel_spec().sections;
+    let controls = sections.into_iter().flat_map(|section| section.controls);
+    let selectors = controls.filter_map(|control| match control {
+        PanelControlSpec::Selector { id, .. } => Some(id),
+        _ => None,
+    });
+    for id in selectors.collect::<Vec<_>>() {
+        let _ = tool.on_panel_edit(&id, PanelValue::Selection(Vec::new()));
+    }
 }
 
 /// The state after `next`, with the output of the two steps.
