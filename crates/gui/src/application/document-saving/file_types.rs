@@ -91,6 +91,19 @@ pub(crate) struct FileTypeList {
     declared: Vec<(String, Vec<String>)>,
 }
 impl FileTypeList {
+    /// The picture files that a texture can use; example: `FileTypeList::pictures()`.
+    pub(crate) fn pictures() -> Self {
+        Self {
+            rows: vec![
+                (
+                    "Image Files (*.png;*.jpg;*.jpeg;*.bmp)",
+                    FileFilter::Extensions(&["png", "jpg", "jpeg", "bmp"]),
+                ),
+                (ALL_FILES, FileFilter::Everything),
+            ],
+            declared: Vec::new(),
+        }
+    }
     /// One document's own type and All Files; example: `FileTypeList::saving(PART_FILES)`.
     pub(crate) fn saving(native: NativeFileType) -> Self {
         Self {

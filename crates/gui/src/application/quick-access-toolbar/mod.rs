@@ -70,7 +70,6 @@ pub(crate) struct QuickAccessRequests {
     pub choose_plane_for_extrude: bool,
     pub open_extrude: bool,
     pub open_material_browser: bool,
-    pub open_appearance_browser: bool,
     pub open_projects: bool,
     pub open_parameters: bool,
 }
@@ -200,12 +199,7 @@ impl QuickAccessToolbar {
                 self.open_materials = true;
                 return;
             }
-            Some(StandardCommand::AppearanceBrowser)
-                if state.authoring == crate::GuiAuthoringContext::Part =>
-            {
-                self.requests.open_appearance_browser = true;
-                return;
-            }
+            Some(StandardCommand::AppearanceBrowser) => crate::GuiAppearanceAction::OPEN,
             Some(StandardCommand::Parameters) if state.document.is_some() => {
                 self.requests.open_parameters = true;
                 return;

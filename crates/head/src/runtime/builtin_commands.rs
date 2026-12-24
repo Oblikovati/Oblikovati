@@ -40,6 +40,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.status_message = "Parameters".into();
                 return Ok(true);
             }
+            "Tools.AppearanceBrowser" => {
+                self.appearance_action(&oblikovati_gui::GuiAppearanceAction::OpenBrowser);
+                return Ok(true);
+            }
             _ => {}
         }
         if self.try_view_command(command_id)

@@ -90,13 +90,15 @@ impl QuickAccessToolbar {
             StandardCommand::Materials => {
                 materials::button(ui, icons, state, actions, &mut self.open_materials)
             }
-            StandardCommand::AppearanceBrowser => {
-                let disabled =
-                    ui.begin_disabled(state.authoring != crate::GuiAuthoringContext::Part);
-                self.requests.open_appearance_browser |=
-                    icons.compact_button(ui, label, crate::icons::IconGlyph::AppearanceBrowser);
-                drop(disabled);
-            }
+            StandardCommand::AppearanceBrowser => compact_action(
+                ui,
+                icons,
+                label,
+                crate::icons::IconGlyph::AppearanceBrowser,
+                crate::GuiAppearanceAction::OPEN,
+                state,
+                actions,
+            ),
             StandardCommand::Parameters => {
                 let disabled = ui.begin_disabled(state.document.is_none());
                 self.requests.open_parameters |=

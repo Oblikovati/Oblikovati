@@ -169,6 +169,10 @@ impl GuiShellAction {
                     && !state.transaction_open
             }
             Self::Motion(_) => state.motion_window.is_some(),
+            Self::Appearance(crate::GuiAppearanceAction::OpenBrowser) => {
+                state.authoring == crate::GuiAuthoringContext::Part
+            }
+            Self::Appearance(_) => state.appearance.is_some(),
             Self::Relationship(_) => state.relationship_window.is_some(),
             Self::CloseComponentProperties => state.component_properties.is_some(),
             Self::Placement(_) => {

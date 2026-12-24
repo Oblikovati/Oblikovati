@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dialogs of multi-step operations whose stage the host owns: Section View, sketch Move, the
 //! Create Constraint notice, Create In-Place Component, and the menu of the viewport (#4308).
+pub mod appearance;
 pub mod component_creation;
 pub mod component_properties;
 pub mod constraint_dialog;
@@ -45,6 +46,7 @@ pub(crate) struct OperationDialogs {
     suppression: suppression_notice::SuppressionNoticeUi,
     place_component: place_component::PlaceComponentUi,
     relationship: relationship_window::RelationshipWindowUi,
+    appearance: appearance::AppearanceUi,
 }
 
 impl OperationDialogs {
@@ -54,6 +56,7 @@ impl OperationDialogs {
         self.component_creation.register_dockable(registry)?;
         self.component_properties.register_dockable(registry)?;
         self.relationship.register_dockable(registry)?;
+        self.appearance.register_dockable(registry)?;
         self.precise_input.register_dockable(registry)
     }
 
@@ -63,6 +66,7 @@ impl OperationDialogs {
         self.component_creation.sync_before_docking(state);
         self.component_properties.sync_before_docking(state);
         self.relationship.sync_before_docking(state);
+        self.appearance.sync_before_docking(state);
         self.precise_input.sync_before_docking(state);
     }
 
@@ -93,6 +97,7 @@ impl OperationDialogs {
         self.component_creation.draw(ui, state, actions);
         self.component_properties.draw(ui, state, actions);
         self.relationship.draw(ui, state, actions);
+        self.appearance.draw(ui, state, actions);
         motion_windows::draw(ui, state, actions);
         self.suppression.draw(ui, state, actions);
         self.place_component.draw(ui, state, actions);

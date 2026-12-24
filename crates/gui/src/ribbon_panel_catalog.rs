@@ -228,6 +228,7 @@ impl RibbonPanel {
             Self::ToolMeasure | Self::PartExplore => {
                 ("Measure", GuiShellAction::Command("Inspect.Measure"))
             }
+            Self::ToolAssets => ("Appearance", crate::GuiAppearanceAction::OPEN),
             _ => return None,
         })
     }
