@@ -226,3 +226,27 @@ fn push_or_refresh_widget_merges_only_an_identical_consecutive_item() {
     push_or_refresh_widget(&mut widgets, moved.clone());
     assert_eq!(widgets, vec![ok(false), moved]);
 }
+
+#[test]
+fn a_row_of_the_viewport_menu_is_one_menu_item_and_no_button() {
+    let mut request = drawing_frame_request(Vec::new());
+    request.commands.viewport_menu = Some(crate::GuiViewportMenu {
+        token: 1,
+        sectors: Vec::new(),
+        rows: vec![crate::GuiViewportMenuRow {
+            label: "Suppress All".into(),
+            checked: false,
+            enabled: true,
+            action: crate::GuiShellAction::RunCommand("Test.Row".into()),
+        }],
+    });
+    let mut engine = GuiFrameEngine::new().expect("engine");
+    engine.frame(&request).expect("the menu opens");
+    let shown = engine.frame(&request).expect("the menu is open");
+    let widgets = shown.accessible_widgets.iter();
+    let roles: Vec<_> = widgets
+        .filter(|widget| widget.label == "Suppress All")
+        .map(|widget| widget.role)
+        .collect();
+    assert_eq!(roles, [GuiAccessibleRole::ListItem]);
+}
