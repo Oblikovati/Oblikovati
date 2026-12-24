@@ -182,7 +182,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(true)
     }
 
-    fn open_spatial_sketch(&self) -> Option<(DocumentId, DocumentSketchId)> {
+    pub(in crate::runtime) fn open_spatial_sketch(&self) -> Option<(DocumentId, DocumentSketchId)> {
         let document = self.workspace.active_document()?.id();
         Some((document, self.edited_spatial_sketch()?))
     }
@@ -222,8 +222,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let open = self.open_spatial_sketch();
         let running = self.frame.spatial_relation.as_ref();
-        if self.frame.popup_open || running.is_none_or(|tool| Some(tool.sketch) != open) {
+        if self.frame.popup_open {
             return false;
+        }
+        if running.is_none_or(|tool| Some(tool.sketch) != open) {
+            return self.choose_marks_at(*position);
         }
         if let Err(reason) = self.pick_for_relation(*position) {
             self.status_message = reason;
@@ -259,17 +262,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         position: [i32; 2],
     ) -> Result<Option<(u64, bool)>, String> {
         if takes == Takes::PointOrCurve
-            && let Some(point) = self.own_item(SelectorKind::Vertex, "point:", position)?
+            && let Some(point) = self.own_spatial_item(SelectorKind::Vertex, "point:", position)?
         {
             return Ok(Some((point, true)));
         }
-        let curve = self.own_item(SelectorKind::SketchEntity, "entity:", position)?;
+        let curve = self.own_spatial_item(SelectorKind::SketchEntity, "entity:", position)?;
         Ok(curve
             .filter(|id| self.relation_takes(takes, *id))
             .map(|id| (id, false)))
     }
 
-    fn own_item(
+    /// The point or else the curve of the open 3D sketch at `position`.
+    pub(in crate::runtime) fn point_or_curve_at(
+        &mut self,
+        position: [i32; 2],
+    ) -> Result<Option<u64>, String> {
+        let item = self.relation_item(Takes::PointOrCurve, position)?;
+        Ok(item.map(|(id, _)| id))
+    }
+
+    pub(in crate::runtime) fn own_spatial_item(
         &mut self,
         kind: SelectorKind,
         prefix: &str,

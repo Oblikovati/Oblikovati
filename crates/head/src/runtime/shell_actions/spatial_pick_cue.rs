@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! A click in the open 3D sketch without a command: it selects the relation mark, the point, or
+//! the curve there, and the cue beside the click offers the other ones (#4431).
+
+use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
+use oblikovati_command_core::SelectorKind;
+use oblikovati_foundation::DocumentId;
+use oblikovati_gui::{GuiPickCueChoice, GuiSketchPickCue};
+use oblikovati_workspace::DocumentFiles;
+
+#[derive(Clone, Debug, PartialEq)]
+enum SpatialItem {
+    Mark(u64),
+    /// A point or a curve, in the text of the model selection.
+    Entity(String),
+}
+
+pub(in crate::runtime) struct SpatialPick {
+    /// An edit or an undo can remove the items, thus the cue is only for this document state.
+    state: (DocumentId, u64),
+    pixel: [i32; 2],
+    items: Vec<(SpatialItem, String)>,
+    active: usize,
+    list_open: bool,
+}
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Select the first item of the open 3D sketch at `pixel`; false when no item is there.
+    pub(in crate::runtime) fn select_in_spatial_sketch(
+        &mut self,
+        pixel: [i32; 2],
+        mode: ClickMode,
+    ) -> Result<bool, String> {
+        self.frame.spatial_pick = None;
+        if self.open_spatial_sketch().is_none() || self.panel_takes_items() {
+            return Ok(false);
+        }
+        let items = self.spatial_items_at(pixel)?;
+        let kept = items.iter().position(|(item, _)| self.is_chosen(item));
+        let active = kept.filter(|_| mode == ClickMode::Keep).unwrap_or(0);
+        let Some((item, _)) = items.get(active).cloned() else {
+            self.drop_spatial_mark();
+            return Ok(false);
+        };
+        self.choose_spatial_item(item, mode);
+        self.frame.spatial_pick = self.document_state().map(|state| SpatialPick {
+            state,
+            pixel,
+            items,
+            active,
+            list_open: false,
+        });
+        Ok(true)
+    }
+
+    fn spatial_items_at(&mut self, pixel: [i32; 2]) -> Result<Vec<(SpatialItem, String)>, String> {
+        let sketch = self.spatial_sketch_name();
+        let point = self.own_spatial_item(SelectorKind::Vertex, "point:", pixel)?;
+        let curve = self.own_spatial_item(SelectorKind::SketchEntity, "entity:", pixel)?;
+        let marks = self.spatial_marks_at(pixel, point);
+        let marks = marks.into_iter();
+        let mut items: Vec<_> = marks
+            .map(|id| (SpatialItem::Mark(id), "Constraint".to_owned()))
+            .collect();
+        let entity = |prefix: &str, word: &str, id: u64| {
+            let item = SpatialItem::Entity(format!("{prefix}{id}"));
+            (item, format!("{word} ({sketch})"))
+        };
+        items.extend(point.map(|id| entity("point:", "Point", id)));
+        items.extend(curve.map(|id| entity("entity:", "Curve", id)));
+        Ok(items)
+    }
+
+    fn spatial_sketch_name(&self) -> String {
+        let open = self.edited_spatial_sketch();
+        let browser = self.frame.projection.browser();
+        let mut rows = browser.iter().flat_map(|browser| &browser.sketches);
+        let row = rows.find(|row| Some(row.id) == open);
+        row.map_or_else(|| "3D Sketch".into(), |row| row.name.clone())
+    }
+
+    fn is_chosen(&self, item: &SpatialItem) -> bool {
+        match item {
+            SpatialItem::Mark(id) => self.selected_spatial_mark() == Some(*id),
+            SpatialItem::Entity(item) => self.selected_model_items().contains(item),
+        }
+    }
+
+    fn choose_spatial_item(&mut self, item: SpatialItem, mode: ClickMode) {
+        match item {
+            SpatialItem::Mark(id) => self.choose_spatial_mark(id),
+            SpatialItem::Entity(item) => {
+                self.drop_spatial_mark();
+                self.click_model_item(item, mode);
+            }
+        }
+    }
+
+    fn shown_spatial_pick(&self) -> Option<&SpatialPick> {
+        let pick = self.frame.spatial_pick.as_ref()?;
+        let (item, _) = pick.items.get(pick.active)?;
+        let current = Some(pick.state) == self.document_state() && self.is_chosen(item);
+        pick.items.first().filter(|_| current).map(|_| pick)
+    }
+
+    pub(in crate::runtime) fn spatial_pick_cue(&self) -> Option<GuiSketchPickCue> {
+        let pick = self.shown_spatial_pick()?;
+        let rows = pick.items.iter().enumerate();
+        Some(GuiSketchPickCue {
+            pixel: pick.pixel,
+            candidates: rows
+                .map(|(index, (_, label))| format!("{}. {label}", index + 1))
+                .collect(),
+            active: pick.active,
+            list_open: pick.list_open,
+        })
+    }
+
+    /// Use the cue of the 3D sketch; `None` when it does not show.
+    pub(in crate::runtime) fn use_spatial_pick_cue(
+        &mut self,
+        choice: GuiPickCueChoice,
+    ) -> Option<Result<(), String>> {
+        let count = self.shown_spatial_pick()?.items.len();
+        let pick = self.frame.spatial_pick.as_mut()?;
+        let index = match choice {
+            GuiPickCueChoice::ShowList(open) => {
+                pick.list_open = open;
+                return Some(Ok(()));
+            }
+            GuiPickCueChoice::Choose(index) => index,
+        };
+        let Some((item, _)) = pick.items.get(index).cloned() else {
+            let refused = format!("sketch candidate {index}: expected a number below {count}");
+            return Some(Err(refused));
+        };
+        (pick.active, pick.list_open) = (index, false);
+        self.choose_spatial_item(item, ClickMode::Replace);
+        Some(Ok(()))
+    }
+
+    /// Escape closes the list before it clears the selection; false when no list is open.
+    pub(in crate::runtime) fn close_spatial_pick_list(&mut self) -> bool {
+        let open = self.shown_spatial_pick().is_some_and(|pick| pick.list_open);
+        if let Some(pick) = self.frame.spatial_pick.as_mut() {
+            pick.list_open = false;
+        }
+        open
+    }
+}

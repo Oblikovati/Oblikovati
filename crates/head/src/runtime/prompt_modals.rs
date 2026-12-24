@@ -22,6 +22,9 @@ const RELATION_METHODS: [&str; 3] = [
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_prompt_modal_shell_action(&mut self, action: &GuiShellAction) -> bool {
+        if self.try_spatial_mark_action(action) {
+            return true;
+        }
         if let GuiShellAction::SetPromptFrequency { prompt, frequency } = action {
             self.apply_prompt_frequency_action(*prompt, *frequency);
             return true;

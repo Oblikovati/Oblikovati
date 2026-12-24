@@ -49,6 +49,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_return_command(command_id)?
             || self.try_start_measure(command_id)?
             || self.try_start_spatial_relation(command_id)?
+            || self.try_spatial_marks_command(command_id)?
         {
             return Ok(true);
         }

@@ -82,6 +82,13 @@ fn relation_name(text: &str) -> &str {
         "G2" => "Smooth",
         "Sym" => "Symmetric",
         "Proj" => "Projected",
+        "Face" => "On Face",
+        "X" => "Parallel to X Axis",
+        "Y" => "Parallel to Y Axis",
+        "Z" => "Parallel to Z Axis",
+        "XY" => "Parallel to XY Plane",
+        "YZ" => "Parallel to YZ Plane",
+        "XZ" => "Parallel to XZ Plane",
         other => other,
     }
 }

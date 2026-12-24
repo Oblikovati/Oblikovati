@@ -25,6 +25,7 @@ pub(crate) fn constrain_controls(
         ("XY Parallel", "Sketch3D.ParallelXY"),
         ("YZ Parallel", "Sketch3D.ParallelYZ"),
         ("XZ Parallel", "Sketch3D.ParallelXZ"),
+        ("Show Constraints", "Sketch3D.ShowConstraints"),
         ("Constraint Visibility", "Sketch3D.ConstraintVisibility"),
     ];
     for (idx, &(label, cmd)) in entries.iter().enumerate() {

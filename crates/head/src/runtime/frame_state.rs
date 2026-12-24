@@ -37,6 +37,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketch3d_selector_explicit: bool,
     /// The running relation command of the 3D sketch.
     pub(super) spatial_relation: Option<shell_actions::spatial_relations::SpatialRelationTool>,
+    pub(super) spatial_marks: shell_actions::spatial_marks::SpatialMarks,
+    pub(super) spatial_pick: Option<shell_actions::spatial_pick_cue::SpatialPick>,
     pub(super) prompt_prefs_path: Option<std::path::PathBuf>,
     /// The window has a renderer that can draw a picture of the model.
     pub(super) takes_pictures: bool,
@@ -111,6 +113,7 @@ impl RuntimeFrameState {
     pub(super) fn end_canvas_tools(&mut self) {
         self.sheet_tool.end();
         self.spatial_relation = None;
+        self.spatial_marks.end_choice();
         self.sketch3d_selector_explicit = false;
     }
 

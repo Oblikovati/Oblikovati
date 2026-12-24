@@ -231,6 +231,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.cancel_label_drag()
             || self.end_measure()
             || self.end_spatial_relation()
+            || self.close_spatial_pick_list()
+            || self.end_spatial_marks()
             || self.dismiss_active_domain_panel()
             || self.end_sheet_command()
             || self.clear_selection_without_tool()

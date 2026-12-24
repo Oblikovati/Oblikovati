@@ -74,9 +74,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 pixel,
                 toggle,
                 ..
-            } => self.click_model(*document, *pixel, mode_of(*toggle)),
+            } => self.click_view(*document, *pixel, mode_of(*toggle)),
             GuiShellAction::ContextClickModel { document, pixel } => {
-                let done = self.click_model(*document, *pixel, ClickMode::Keep);
+                let done = self.click_view(*document, *pixel, ClickMode::Keep);
                 self.open_part_menu();
                 done
             }
@@ -98,6 +98,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.model_selection().click(row, mode);
         self.report_model_selection();
         Ok(())
+    }
+
+    /// The items of the open 3D sketch are in front of the model.
+    fn click_view(
+        &mut self,
+        document: u64,
+        pixel: [i32; 2],
+        mode: ClickMode,
+    ) -> Result<(), String> {
+        self.require_active(document)?;
+        if self.select_in_spatial_sketch(pixel, mode)? {
+            return Ok(());
+        }
+        self.click_model(document, pixel, mode)
+    }
+
+    pub(super) fn click_model_item(&mut self, item: String, mode: ClickMode) {
+        self.model_selection().click(item, mode);
+        self.report_model_selection();
     }
 
     /// A click on the model without a panel selects the curve, the edge, or the face there, and in

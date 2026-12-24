@@ -7,6 +7,7 @@ mod dimension_text;
 mod placement;
 mod preview;
 mod relation_marks;
+mod spatial_marks;
 
 #[cfg(test)]
 mod annotation_tests;
@@ -37,7 +38,7 @@ struct SketchAnnotator<'a> {
 }
 
 impl DocumentSketches {
-    /// The labels and marks of each visible 2D sketch, in model space.
+    /// The labels and marks of each visible 2D sketch and of the open 3D sketch, in model space.
     ///
     /// `resolve` gives the frame of a sketch. An item that cannot be shown becomes a
     /// `SketchAnnotation::Declined` with its reason.
@@ -68,6 +69,7 @@ impl DocumentSketches {
                 Err(cause) => annotations.push(declined(sketch, cause)),
             }
         }
+        annotations.extend(self.spatial_marks());
         annotations
     }
 }

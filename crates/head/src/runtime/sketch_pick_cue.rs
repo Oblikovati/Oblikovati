@@ -77,7 +77,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         [covering, beside]
     }
 
-    fn document_state(&self) -> Option<(DocumentId, u64)> {
+    pub(super) fn document_state(&self) -> Option<(DocumentId, u64)> {
         let document = self.workspace.active_document()?;
         Some((document.id(), document.generation()))
     }
@@ -127,15 +127,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn apply_sketch_pick(&self, commands: &mut GuiCommandState) {
         let numbered =
             |(index, (_, label)): (usize, &(PickedItem, String))| format!("{}. {label}", index + 1);
-        commands.sketch_pick_cue = self.shown_pick().map(|(pick, active)| GuiSketchPickCue {
+        let planar = self.shown_pick().map(|(pick, active)| GuiSketchPickCue {
             pixel: pick.pixel,
             candidates: pick.items.iter().enumerate().map(numbered).collect(),
             active,
             list_open: pick.list_open,
         });
+        commands.sketch_pick_cue = planar.or_else(|| self.spatial_pick_cue());
     }
 
     pub(super) fn use_sketch_pick_cue(&mut self, choice: GuiPickCueChoice) -> Result<(), String> {
+        if let Some(done) = self.use_spatial_pick_cue(choice) {
+            return done;
+        }
         match choice {
             GuiPickCueChoice::ShowList(open) => {
                 self.set_pick_list_open(open);

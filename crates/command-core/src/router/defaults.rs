@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The operations of the shell that no document command registers.
 use super::{BindableOperation, BindingScope, ShortcutChord, TriggerMode};
-use oblikovati_api::types::{BASE_ENVIRONMENT, Environment, SKETCH_ENVIRONMENT};
+use oblikovati_api::types::{
+    BASE_ENVIRONMENT, Environment, SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT,
+};
 
 const DEFAULT_GLOBAL_OPS: &[(&str, &str, &str, TriggerMode, &str)] = &[
     (
@@ -96,6 +98,18 @@ const DEFAULT_ENVIRONMENT_OPS: &[(&str, &str, Environment, &str)] = &[
         "Show Constraints",
         SKETCH_ENVIRONMENT,
         "F8",
+    ),
+    (
+        "Sketch3D.ShowAllConstraints",
+        "Show All Constraints",
+        SKETCH3_D_ENVIRONMENT,
+        "F8",
+    ),
+    (
+        "Sketch3D.HideAllConstraints",
+        "Hide All Constraints",
+        SKETCH3_D_ENVIRONMENT,
+        "F9",
     ),
     (
         "Sketch.SelectionPriority",

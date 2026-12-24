@@ -123,11 +123,7 @@ fn contexts_overlap(a: KeymapContext, b: KeymapContext) -> bool {
     if a == b || a == KeymapContext::Global || b == KeymapContext::Global {
         return true;
     }
-    let is_part_family = |ctx| {
-        matches!(
-            ctx,
-            KeymapContext::Part | KeymapContext::Sketch2D | KeymapContext::Sketch3D
-        )
-    };
-    is_part_family(a) && is_part_family(b)
+    // A part can be active below each sketch, but a 2D and a 3D sketch are never open together.
+    let is_sketch = |ctx| matches!(ctx, KeymapContext::Sketch2D | KeymapContext::Sketch3D);
+    (a == KeymapContext::Part && is_sketch(b)) || (b == KeymapContext::Part && is_sketch(a))
 }

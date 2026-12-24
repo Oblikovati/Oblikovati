@@ -2,6 +2,7 @@
 //! Dialogs of multi-step operations whose stage the host owns: Section View, sketch Move, the
 //! Create Constraint notice, and the menu of the viewport (#4308).
 pub mod constraint_dialog;
+pub(super) mod constraint_visibility;
 pub(crate) mod inference_scope;
 mod marking_flick;
 pub(crate) mod precise_input;
@@ -26,6 +27,7 @@ pub(crate) enum OperationWindow {
 pub(crate) struct OperationDialogs {
     section_view: section_view::SectionViewUi,
     constraint: constraint_dialog::ConstraintDialogUi,
+    visibility: constraint_visibility::ConstraintVisibilityUi,
     sketch_move: sketch_move::SketchMoveUi,
     viewport_menu: viewport_menu::ViewportMenuUi,
     inference_scope: inference_scope::InferenceScopeUi,
@@ -63,6 +65,7 @@ impl OperationDialogs {
         constraint_dialog::draw_tool_aids(ui, request);
         self.section_view.draw(ui, state, actions);
         self.constraint.draw(ui, state, actions);
+        self.visibility.draw(ui, state, actions);
         self.sketch_move.draw(ui, state, actions);
         self.viewport_menu.draw(ui, state, look, actions);
         self.inference_scope.draw(ui, state, actions);

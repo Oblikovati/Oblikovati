@@ -114,6 +114,8 @@ pub struct GuiCommandState {
     pub section_view: crate::GuiSectionViewState,
     /// The Create Constraint notice that the host wants to show.
     pub constraint_dialog: Option<crate::GuiConstraintDialogState>,
+    /// The types of relation marks that the open Constraint Visibility dialog changes.
+    pub constraint_filters: Option<crate::GuiConstraintFilters>,
     /// The menu of the right mouse button in the viewport.
     pub viewport_menu: Option<crate::GuiViewportMenu>,
     pub sketch_move: Option<crate::GuiSketchMoveStatus>,

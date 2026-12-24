@@ -74,6 +74,7 @@ pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use operation_dialogs::constraint_dialog::{
     GuiConstraintDialogKind, GuiConstraintDialogState, GuiNoticedDimension,
 };
+pub use operation_dialogs::constraint_visibility::GuiConstraintFilters;
 pub use operation_dialogs::section_view::types::*;
 pub use operation_dialogs::sketch_move::{
     GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,

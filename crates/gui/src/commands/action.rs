@@ -55,6 +55,9 @@ pub enum GuiShellAction {
     Measure(crate::GuiMeasureChoice),
     /// Show or hide the marks of all relations of the open sketch.
     SetSketchConstraintMarks(bool),
+    /// Show only the marks of these relation types in the 3D sketches.
+    SetConstraintFilters(crate::GuiConstraintFilters),
+    CloseConstraintFilters,
     EditDimensionValue(crate::GuiDimensionValue),
     SetTheme(String),
     EditThemeColor {

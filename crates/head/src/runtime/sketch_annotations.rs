@@ -2,7 +2,7 @@
 
 //! Dimension labels, relation marks, and freedom marks of the sketches at their pixels (#4308).
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, shell_actions::spatial_marks::SpatialMarks};
 use oblikovati_api::wire::{METHOD_PARAMETERS_SET, ParameterSetArgs};
 use oblikovati_command_core::{SketchAnnotation, SketchDimensionLabel};
 use oblikovati_foundation::{DocumentSketchId, SketchConstraintId, SketchLocalEntityId};
@@ -17,6 +17,7 @@ use oblikovati_workspace::DocumentFiles;
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Read the labels and marks of the document state that the window shows now.
     pub(super) fn refresh_sketch_annotations(&mut self) {
+        self.follow_spatial_marks();
         let read = self.workspace.sketch_annotations();
         self.frame.annotations = match read {
             Ok(annotations) => annotations,
@@ -54,7 +55,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         ] = self.workspace.sketch_marks_shown();
     }
 
-    fn mark_projection(&self) -> MarkProjection {
+    fn mark_projection(&self) -> MarkProjection<'_> {
         let open = self.active_sketch();
         MarkProjection {
             camera: self.current_camera,
@@ -64,6 +65,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             chosen: self.workspace.selected_sketch_constraints(),
             hovered: self.hovered_mark(),
             dragged: self.dragged_label(),
+            spatial: &self.frame.spatial_marks,
         }
     }
 
@@ -133,7 +135,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 }
 
 /// The view that shows the marks, and the conditions for the marks of the open sketch.
-struct MarkProjection {
+struct MarkProjection<'a> {
     camera: ViewportCamera,
     extent: [u32; 2],
     open: Option<u64>,
@@ -142,9 +144,10 @@ struct MarkProjection {
     chosen: Vec<u64>,
     hovered: Option<u64>,
     dragged: Option<(u64, [i32; 2])>,
+    spatial: &'a SpatialMarks,
 }
 
-impl MarkProjection {
+impl MarkProjection<'_> {
     fn pixel(&self, point: [f64; 3]) -> Option<[i32; 2]> {
         self.camera.model_pixel(point, self.extent).ok().flatten()
     }
@@ -226,7 +229,8 @@ impl MarkProjection {
             return None;
         };
         let of_selection = related.iter().any(|id| self.selected.contains(id));
-        if self.open != Some(*sketch) || !(*shown || of_selection) {
+        let in_open = self.open == Some(*sketch) && (*shown || of_selection);
+        if !in_open && !self.spatial.shows(*sketch, *constraint, text) {
             return None;
         }
         Some(GuiConstraintGlyph {
@@ -235,7 +239,8 @@ impl MarkProjection {
             related: related.iter().copied().map(SketchLocalEntityId).collect(),
             pixel: self.pixel(*at)?,
             text: (*text).to_owned(),
-            selected: self.chosen.contains(constraint),
+            selected: self.chosen.contains(constraint)
+                || self.spatial.is_selected(*sketch, *constraint),
             hovered: self.hovered == Some(*constraint),
         })
     }
