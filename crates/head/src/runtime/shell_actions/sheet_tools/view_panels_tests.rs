@@ -4,7 +4,7 @@
 use super::tests::set_field;
 use crate::runtime::tests::{
     call_wire,
-    sheet_view_tests::{block_drawing, click_sheet, show},
+    sheet_view_tests::{block_drawing, click_sheet, named, show},
     sketch_tool_input_tests::Runtime,
 };
 use oblikovati_api::wire::*;
@@ -96,6 +96,10 @@ fn a_section_and_a_projected_view_come_from_clicks() {
     }
     let sheet = rt.active_sheet().expect("a sheet");
     assert!(sheet.defects.is_empty(), "{:?}", sheet.defects);
+    assert!(
+        named(&rt, "SECTION A-A").is_some(),
+        "the browser shows the letter of the section"
+    );
 }
 
 #[test]

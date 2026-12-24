@@ -73,7 +73,10 @@ fn pixel_of(rt: &Runtime, [x, y]: [f64; 2]) -> [i32; 2] {
     pixel.map(|value| value.round() as i32)
 }
 
-fn named<'a>(rt: &'a Runtime, name: &str) -> Option<&'a GuiAccessibleWidget> {
+pub(in crate::runtime) fn named<'a>(
+    rt: &'a Runtime,
+    name: &str,
+) -> Option<&'a GuiAccessibleWidget> {
     let mut widgets = rt.frame.accessible_widgets.iter();
     widgets.find(|widget| widget.label == name)
 }
