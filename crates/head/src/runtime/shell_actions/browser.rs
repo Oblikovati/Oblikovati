@@ -75,6 +75,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiBrowserChoice::AssemblyFeature { id, choice } => {
                 self.assembly_feature_choice(*id, *choice)
             }
+            GuiBrowserChoice::ComponentPattern { id, choice } => self.pattern_choice(*id, *choice),
             GuiBrowserChoice::Nothing => {
                 self.clear_model_items();
                 Ok(())

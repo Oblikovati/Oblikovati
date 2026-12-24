@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The tabs, the types, the selections, the value, and the solutions of a constraint.
 
+use super::super::rows::toggle;
 use super::{GuiConstraintDraft, GuiConstraintKind, GuiConstraintTab, GuiRelationshipWindow};
-use crate::accessibility::{record_input, record_last_item_checked};
+use crate::accessibility::record_input;
 use crate::accessible_controls::AccessibleControls;
-use crate::{GuiAccessibleRole, widget_abi};
+use crate::widget_abi;
 use imgui::Ui;
 
 const FIELD_WIDTH: f32 = 150.;
@@ -55,17 +56,6 @@ fn row<T>(ui: &Ui, items: impl Iterator<Item = T>, mut draw: impl FnMut(T)) {
         }
         draw(item);
     }
-}
-
-/// A button that stays lit while its choice is active.
-pub(super) fn toggle(ui: &Ui, label: &str, active: bool, enabled: bool) -> bool {
-    let _disabled = ui.begin_disabled(!enabled);
-    let lit = ui.style_color(imgui::StyleColor::ButtonActive);
-    let color = active.then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
-    let pressed = widget_abi::button(ui, label, [0.; 2]);
-    drop(color);
-    record_last_item_checked(ui, GuiAccessibleRole::Button, label, enabled, Some(active));
-    pressed
 }
 
 impl GuiConstraintDraft {

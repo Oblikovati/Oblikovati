@@ -95,6 +95,8 @@ pub struct GuiCommandState {
     pub relationship_window: Option<crate::GuiRelationshipWindow>,
     /// The Drive or the Modify window of a relationship is open.
     pub motion_window: Option<crate::GuiMotionWindow>,
+    /// Pattern Component or Edit Component Pattern is open.
+    pub pattern_window: Option<crate::GuiPatternWindow>,
     /// The notice before a component is suppressed or comes back is open.
     pub suppression_notice: bool,
     /// The Place Component window is open.

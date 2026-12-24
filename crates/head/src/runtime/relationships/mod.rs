@@ -10,6 +10,7 @@ mod rows;
 mod sides;
 mod window;
 
+pub(super) use definition::value_text;
 pub(super) use drive::Motion;
 pub(super) use rows::browser_row;
 pub(super) use window::RelationshipWindow;

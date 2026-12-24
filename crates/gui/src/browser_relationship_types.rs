@@ -56,6 +56,34 @@ pub enum GuiAssemblyFeatureChoice {
     Suppress(bool),
 }
 
+/// A pattern of a component, with its components below it (#4433).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiComponentPattern {
+    pub id: u64,
+    pub name: String,
+    pub elements: Vec<GuiPatternElement>,
+}
+
+/// One element of a component pattern.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct GuiPatternElement {
+    /// The place in the pattern; the element that the user selected is 0.
+    pub index: usize,
+    /// The place of its component in the list of the placed components.
+    pub occurrence: usize,
+    pub suppressed: bool,
+    /// The component is on the first level of the browser again.
+    pub independent: bool,
+}
+
+/// What a press on the row of a component pattern, or on the menu of an element, asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuiPatternChoice {
+    Edit,
+    Suppress(usize, bool),
+    Independent(usize, bool),
+}
+
 /// What a press on the row, or on its menu, asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GuiRelationshipChoice {

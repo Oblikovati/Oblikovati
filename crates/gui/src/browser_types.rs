@@ -66,6 +66,8 @@ pub struct GuiModelBrowser {
     pub features: Vec<GuiBrowserFeature>,
     /// The features that the assembly itself has.
     pub assembly_features: Vec<GuiAssemblyFeature>,
+    /// The component patterns of the assembly.
+    pub component_patterns: Vec<GuiComponentPattern>,
     /// The attached point clouds.
     pub scans: Vec<crate::GuiBrowserScan>,
     /// Authored datum features currently marked hidden in the model.

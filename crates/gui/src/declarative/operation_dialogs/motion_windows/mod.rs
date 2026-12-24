@@ -11,9 +11,9 @@ pub use types::{
     GuiMotionWindow,
 };
 
-use crate::accessibility::record_input;
+use super::rows::button;
 use crate::accessible_controls::AccessibleControls;
-use crate::{GuiCommandState, GuiShellAction, widget_abi};
+use crate::{GuiCommandState, GuiShellAction};
 use imgui::{Condition, StyleColor, Ui, WindowFlags};
 
 const POSITION: [f32; 2] = [460., 200.];
@@ -81,16 +81,6 @@ fn footer(
     }
 }
 
-fn button(ui: &Ui, label: &str, enabled: bool) -> bool {
-    let _disabled = ui.begin_disabled(!enabled);
-    widget_abi::button(ui, label, [0.; 2])
-}
-
 fn input(ui: &Ui, caption: &str, text: &mut String) -> bool {
-    ui.plain_text(caption);
-    ui.same_line_with_pos(130.);
-    ui.set_next_item_width(-1.);
-    let changed = ui.input_text(format!("##motion-{caption}"), text).build();
-    record_input(ui, caption, text, true);
-    changed
+    super::rows::input(ui, caption, text, true)
 }

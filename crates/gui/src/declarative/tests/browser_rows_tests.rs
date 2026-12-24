@@ -44,6 +44,13 @@ impl Probe {
         found.unwrap_or_else(|| panic!("no {label:?} in {labels:?}"))
     }
 
+    /// The names of all widgets of one frame.
+    pub(super) fn labels(&mut self) -> Vec<String> {
+        self.frame(Vec::new());
+        let widgets = self.frame(Vec::new()).accessible_widgets;
+        widgets.into_iter().map(|widget| widget.label).collect()
+    }
+
     pub(super) fn press(&mut self, label: &str, button: GuiPointerButton) -> Vec<GuiShellAction> {
         let [left, top, right, bottom] = self.find(label).bounds;
         // A row of the browser is as wide as its panel; its text is on the left.
@@ -57,7 +64,7 @@ impl Probe {
     }
 
     /// Open the branch below a row with a press on its arrow.
-    fn expand(&mut self, label: &str) {
+    pub(super) fn expand(&mut self, label: &str) {
         let [left, top, _, bottom] = self.find(label).bounds;
         let at = [left + 8., (top + bottom) / 2.];
         self.frame(vec![GuiInputEvent::PointerMoved(at)]);

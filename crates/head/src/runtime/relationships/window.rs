@@ -19,7 +19,7 @@ const GROUNDED: &str = "A grounded component is selected to move. Do you want to
 const JOINED: &str = "The selected components already have a joint that can be edited to change \
     alignment. Adding another joint may create a conflict. Continue?";
 
-pub(super) type Segments = Vec<[[f64; 3]; 2]>;
+pub(in crate::runtime) type Segments = Vec<[[f64; 3]; 2]>;
 
 /// The open window; with only a waiting change it is the warning of the solver.
 #[derive(Default)]
@@ -417,7 +417,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    pub(super) fn draw_lines(
+    pub(in crate::runtime) fn draw_lines(
         &self,
         commands: &mut GuiCommandState,
         color: [f32; 4],

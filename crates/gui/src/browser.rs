@@ -134,7 +134,7 @@ impl BrowserTree<'_> {
         self.sketches(view, actions);
         self.features(view, actions);
         self.scans(actions);
-        self.components().draw(&self.browser.occurrences, actions);
+        self.components().components_and_patterns(actions);
         if self.browser.has_origin {
             browser_art::rollback_marker(self.ui, end_marker);
         }

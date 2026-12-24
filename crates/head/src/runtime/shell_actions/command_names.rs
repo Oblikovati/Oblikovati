@@ -78,18 +78,6 @@ const PANEL_NAMES: &[(&str, &str)] = &[
 
 /// A command that opens a panel with one choice made: (command, panel, field, choice).
 const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
-    (
-        "Assembly.CircularPattern",
-        "Assembly.Pattern",
-        "mode",
-        "Circular",
-    ),
-    (
-        "Assembly.RectangularPattern",
-        "Assembly.Pattern",
-        "mode",
-        "Rectangular",
-    ),
     ("Surface.DeformBend", "Surface.Deform", "mode", "Bend"),
     ("Surface.DeformLattice", "Surface.Deform", "mode", "Lattice"),
     ("Surface.DeformStretch", "Surface.Deform", "mode", "Stretch"),

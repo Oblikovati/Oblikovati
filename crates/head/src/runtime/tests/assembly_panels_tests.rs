@@ -18,12 +18,12 @@ fn desktop_runtime_launches_assembly_panels_routes_picks_and_commits_or_cancels(
     verify_all_assembly_panel_specs_and_cancel(&mut rt);
     verify_all_assembly_panel_wire_commits(&mut rt, part_doc_id, asm_doc_id);
     rt.open_assembly_panel(
-        AssemblyPanelKind::Pattern,
+        AssemblyPanelKind::Mirror,
         ToolLaunchMode::Edit {
             target_id: oblikovati_foundation::FeatureId::new(1).unwrap(),
         },
     );
-    assert_eq!(rt.active_assembly_panel(), Some(AssemblyPanelKind::Pattern));
+    assert_eq!(rt.active_assembly_panel(), Some(AssemblyPanelKind::Mirror));
     assert_eq!(rt.cancel_assembly_panel(), AssemblyViewportAction::Cancel);
 }
 
@@ -137,22 +137,8 @@ fn verify_all_assembly_panel_wire_commits(
     part_doc_id: u64,
     asm_doc_id: oblikovati_foundation::DocumentId,
 ) {
-    commit_pattern_panels(rt);
     commit_body_pick_panels(rt, asm_doc_id);
     commit_replace_panel(rt, part_doc_id, asm_doc_id);
-}
-
-fn commit_pattern_panels(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
-    for mode in ["Rectangular", "Circular"] {
-        open_default_asm_panel(rt, AssemblyPanelKind::Pattern);
-        give(rt, "components", "occurrence/1");
-        edit_panel_field(rt, "mode", PanelValue::Choice(mode.into()));
-        assert!(
-            rt.commit_assembly_panel_via_wire(AssemblyPanelKind::Pattern)
-                .is_ok()
-        );
-        let _ = rt.cancel_assembly_panel();
-    }
 }
 
 const BODY_PICK_PANELS: &[AssemblyPanelKind] = &[

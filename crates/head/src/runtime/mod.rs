@@ -18,6 +18,7 @@ mod client_graphics;
 mod command_start;
 mod command_words;
 mod component_creation;
+mod component_pattern;
 mod component_placement;
 mod component_properties;
 mod desktop_open;

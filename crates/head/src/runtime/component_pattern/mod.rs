@@ -1,0 +1,304 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Pattern Component and Edit Component Pattern (#4433). The window keeps the texts, and this
+//! module keeps the selected component, axes, edges, and point.
+
+mod arrows;
+mod layout;
+
+use super::{DesktopRuntime, assembly_panels_helpers::component_number};
+use arrows::direction_arrows;
+use layout::Solved;
+use oblikovati_api::wire::*;
+use oblikovati_command_core::SelectorKind;
+use oblikovati_foundation::DocumentId;
+use oblikovati_gui::{
+    GuiCommandState, GuiPatternAction, GuiPatternChoice, GuiPatternDraft, GuiPatternMode,
+    GuiPatternPick, GuiPatternWindow, GuiRelationshipSide,
+};
+use oblikovati_workspace::DocumentFiles;
+
+const ARROW: [f32; 4] = [1.0, 0.75, 0.1, 1.0];
+
+/// The open window. The directions are the columns, the rows, and the turn axis.
+#[derive(Clone, Debug)]
+pub(super) struct PatternWindow {
+    assembly: DocumentId,
+    editing: Option<u64>,
+    draft: GuiPatternDraft,
+    seed: Option<OccurrenceInfo>,
+    directions: [Option<GuiRelationshipSide>; 3],
+    radius_point: Option<GuiRelationshipSide>,
+    /// The layout and the places of its copies, or why there are none yet.
+    solved: Solved,
+}
+
+impl PatternWindow {
+    fn new(assembly: DocumentId, mode: GuiPatternMode) -> Self {
+        Self {
+            assembly,
+            editing: None,
+            draft: GuiPatternDraft {
+                mode,
+                ..GuiPatternDraft::default()
+            },
+            seed: None,
+            directions: [None, None, None],
+            radius_point: None,
+            solved: Err(String::new()),
+        }
+    }
+
+    fn shown(&self) -> GuiPatternWindow {
+        let label = |side: &Option<GuiRelationshipSide>| {
+            let label = side.as_ref().map(|side| side.label.clone());
+            label.unwrap_or_default()
+        };
+        let seed = self.seed.as_ref();
+        GuiPatternWindow {
+            is_edit: self.editing.is_some(),
+            draft: self.draft.clone(),
+            component: seed.map_or_else(String::new, |seed| seed.name.clone()),
+            directions: self.directions.each_ref().map(label),
+            radius_point: label(&self.radius_point),
+            can_accept: self.solved.is_ok(),
+            refusal: self.solved.as_ref().err().cloned().unwrap_or_default(),
+        }
+    }
+}
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// The commands that open Pattern Component, two of them with a mode.
+    pub(super) fn try_pattern_command(&mut self, command: &str) -> Result<bool, String> {
+        let mode = match command {
+            "Assembly.Pattern" => GuiPatternMode::Associative,
+            "Assembly.RectangularPattern" => GuiPatternMode::Rectangular,
+            "Assembly.CircularPattern" => GuiPatternMode::Circular,
+            _ => return Ok(false),
+        };
+        let front = self.workspace.active_document();
+        let front = front.filter(|it| it.as_assembly().is_some());
+        let assembly = front.map(|it| it.id());
+        let assembly =
+            assembly.ok_or_else(|| format!("{command}: expected an open assembly in front"))?;
+        let selected = self.selected_model_items().to_vec();
+        self.show_pattern_window(PatternWindow::new(assembly, mode));
+        if let Some(item) = selected.iter().find(|item| component_number(item).is_ok()) {
+            self.offer_pattern_item(item)?;
+        }
+        Ok(true)
+    }
+
+    fn show_pattern_window(&mut self, window: PatternWindow) {
+        self.dismiss_all_domain_panels(true);
+        self.shell.close_property_panel();
+        self.clear_model_items();
+        self.frame.pattern = Some(window);
+        self.solve_pattern();
+    }
+
+    fn edit_component_pattern(&mut self, id: u64) -> Result<(), String> {
+        let assembly = self.workspace.active_document_id();
+        let assembly = assembly.ok_or("Edit Component Pattern: expected an open assembly")?;
+        let records = self.workspace.pattern_records();
+        let record = records.into_iter().find(|record| record.id == id);
+        let record = record.ok_or_else(|| format!("pattern {id}: expected a pattern"))?;
+        let layout = record.layout.ok_or_else(|| {
+            let name = &record.name;
+            format!("{name}: expected a pattern with axes, got one that the API made from numbers")
+        })?;
+        let mut window = PatternWindow::new(assembly, GuiPatternMode::Rectangular);
+        window.editing = Some(id);
+        window.draft.active = None;
+        if let Some(seed) = record.elements.first() {
+            window.seed = Some(self.placed_component(seed.occurrence)?);
+        }
+        self.read_layout(&mut window, &layout)?;
+        self.show_pattern_window(window);
+        Ok(())
+    }
+
+    pub(super) fn pattern_action(&mut self, action: &GuiPatternAction) {
+        let done = match action {
+            GuiPatternAction::Change(draft) => {
+                self.change_pattern_draft(draft);
+                Ok(())
+            }
+            GuiPatternAction::Accept => self.accept_pattern(),
+            GuiPatternAction::Close => {
+                let _ = self.close_pattern_window();
+                Ok(())
+            }
+        };
+        if let Err(reason) = done {
+            self.status_message = reason;
+        }
+    }
+
+    fn change_pattern_draft(&mut self, draft: &GuiPatternDraft) {
+        let Some(window) = &mut self.frame.pattern else {
+            return;
+        };
+        let was_active = window.draft.active;
+        window.draft = draft.clone();
+        if draft.active == Some(GuiPatternPick::RadiusPoint) && !draft.keeps_orientation {
+            window.draft.active = None;
+        }
+        if window.draft.active != was_active {
+            self.status_message = prompt(window.draft.active).into();
+        }
+        self.solve_pattern();
+    }
+
+    fn accept_pattern(&mut self) -> Result<(), String> {
+        let window = self.frame.pattern.clone();
+        let window = window.ok_or("Pattern Component: expected an open window")?;
+        let (layout, _) = window.solved?;
+        let done = match (window.editing, window.seed) {
+            (Some(id), _) => self.workspace.edit_pattern(window.assembly, id, &layout),
+            (None, Some(seed)) => {
+                let made = self
+                    .workspace
+                    .add_pattern(window.assembly, seed.id, &layout);
+                made.map(drop)
+            }
+            (None, None) => return Err("Pattern Component: expected a component".into()),
+        };
+        done.map_err(|cause| cause.to_string())?;
+        let _ = self.close_pattern_window();
+        self.sync_display_from_workspace().map(drop)
+    }
+
+    /// Escape and Cancel close the window and change nothing; false when no window is open.
+    pub(super) fn close_pattern_window(&mut self) -> bool {
+        let was_open = self.frame.pattern.take().is_some();
+        if was_open {
+            self.status_message = "Ready".into();
+        }
+        was_open
+    }
+
+    /// True while a selection button of the window waits for a click.
+    pub(super) fn takes_pattern_items(&self) -> bool {
+        let front = self.workspace.active_document_id();
+        let window = self.frame.pattern.as_ref();
+        window.is_some_and(|it| Some(it.assembly) == front && it.draft.active.is_some())
+    }
+
+    /// A click in the view gives its geometry to the active selection button.
+    pub(super) fn pick_pattern_item(&mut self, position: [i32; 2]) {
+        for kind in self.wanted_pattern_kinds() {
+            let picked = match self.item_at(*kind, position) {
+                Ok(None) => continue,
+                Ok(Some(item)) => self.offer_pattern_item(&item),
+                Err(reason) => Err(reason),
+            };
+            if let Err(reason) = picked {
+                self.status_message = reason;
+            }
+            return;
+        }
+    }
+
+    fn wanted_pattern_kinds(&self) -> &'static [SelectorKind] {
+        let window = self.frame.pattern.as_ref();
+        match window.and_then(|window| window.draft.active) {
+            Some(GuiPatternPick::RadiusPoint) => &[SelectorKind::Vertex],
+            Some(GuiPatternPick::Column | GuiPatternPick::Row | GuiPatternPick::Axis) => {
+                &[SelectorKind::Edge, SelectorKind::Face]
+            }
+            _ => &[SelectorKind::Body],
+        }
+    }
+
+    /// Give a row or a picked item to the active button; the button is then complete.
+    pub(super) fn offer_pattern_item(&mut self, item: &str) -> Result<(), String> {
+        let window = self.frame.pattern.as_ref();
+        let Some(pick) = window.and_then(|window| window.draft.active) else {
+            return Ok(());
+        };
+        if pick == GuiPatternPick::PartPattern {
+            return Err(format!(
+                "Feature Pattern Select: expected a pattern of a part, got {item:?}. This \
+                 version cannot follow the pattern of a part; use Rectangular or Circular."
+            ));
+        }
+        if pick == GuiPatternPick::Component {
+            let seed = self.placed_component(component_number(item)?)?;
+            return self.finish_pattern_pick(|window| window.seed = Some(seed));
+        }
+        let side = Some(self.relationship_side(item)?);
+        self.finish_pattern_pick(|window| match pick {
+            GuiPatternPick::Column => window.directions[0] = side,
+            GuiPatternPick::Row => window.directions[1] = side,
+            GuiPatternPick::Axis => window.directions[2] = side,
+            _ => window.radius_point = side,
+        })
+    }
+
+    fn finish_pattern_pick(
+        &mut self,
+        store: impl FnOnce(&mut PatternWindow),
+    ) -> Result<(), String> {
+        if let Some(window) = &mut self.frame.pattern {
+            store(window);
+            window.draft.active = None;
+        }
+        self.status_message = prompt(None).into();
+        self.solve_pattern();
+        Ok(())
+    }
+
+    pub(super) fn pattern_choice(
+        &mut self,
+        id: u64,
+        choice: GuiPatternChoice,
+    ) -> Result<(), String> {
+        match choice {
+            GuiPatternChoice::Edit => self.edit_component_pattern(id),
+            GuiPatternChoice::Suppress(element, suppressed) => {
+                let args = SetPatternElementSuppressedArgs {
+                    pattern: id,
+                    element: element as i64,
+                    suppressed,
+                };
+                let method = METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS;
+                let _ = self.call_assembly_wire(method, &args)?;
+                self.sync_display_from_workspace().map(drop)
+            }
+            GuiPatternChoice::Independent(element, independent) => {
+                let assembly = self.workspace.active_document_id();
+                let assembly = assembly.ok_or("Independent: expected an open assembly")?;
+                let element = (id, element);
+                let done = self
+                    .workspace
+                    .free_pattern_element(assembly, element, independent);
+                done.map_err(|cause| cause.to_string())?;
+                self.sync_display_from_workspace().map(drop)
+            }
+        }
+    }
+
+    pub(super) fn apply_pattern_window(&self, commands: &mut GuiCommandState) {
+        let front = self.workspace.active_document_id();
+        let window = self.frame.pattern.as_ref();
+        let Some(window) = window.filter(|window| Some(window.assembly) == front) else {
+            return;
+        };
+        commands.pattern_window = Some(window.shown());
+        if let (Some(seed), Ok((layout, places))) = (&window.seed, &window.solved) {
+            let lines = direction_arrows(&seed.transform, layout, places);
+            self.draw_lines(commands, ARROW, &lines);
+        }
+    }
+}
+
+const fn prompt(active: Option<GuiPatternPick>) -> &'static str {
+    match active {
+        None => "Ready",
+        Some(GuiPatternPick::Component) => "Select a component",
+        Some(GuiPatternPick::PartPattern) => "Select a feature pattern of a part",
+        Some(GuiPatternPick::Column | GuiPatternPick::Row) => "Select an edge or an axis",
+        Some(GuiPatternPick::Axis) => "Select an axis, an edge, or a round face",
+        Some(GuiPatternPick::RadiusPoint) => "Define Radius Point",
+    }
+}

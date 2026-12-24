@@ -10,7 +10,6 @@ use std::collections::BTreeMap;
 /// and commit/cancel lifecycle (#4302).
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AssemblyPanelKind {
-    Pattern,
     Mirror,
     Copy,
     Bom,
@@ -29,12 +28,6 @@ pub enum AssemblyPanelKind {
 }
 
 const ASSEMBLY_PANEL_META: &[(AssemblyPanelKind, &str, &str, &str)] = &[
-    (
-        AssemblyPanelKind::Pattern,
-        "Assembly.Pattern",
-        "Pattern Component",
-        "Select component occurrences and pattern direction",
-    ),
     (
         AssemblyPanelKind::Mirror,
         "Assembly.Mirror",
@@ -126,7 +119,6 @@ const _: () = assert!(ASSEMBLY_PANEL_META.len() == AssemblyPanelKind::ALL.len())
 impl AssemblyPanelKind {
     /// Complete ordered list of every declarative Assembly property panel kind.
     pub const ALL: &'static [Self] = &[
-        Self::Pattern,
         Self::Mirror,
         Self::Copy,
         Self::Bom,

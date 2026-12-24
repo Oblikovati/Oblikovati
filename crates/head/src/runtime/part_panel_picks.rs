@@ -42,6 +42,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.pick_relationship_side(position);
             return true;
         }
+        if !over_ui && self.takes_pattern_items() {
+            self.pick_pattern_item(position);
+            return true;
+        }
         if over_ui || !(self.part_panel_is_open() || self.assembly_panel_takes_items()) {
             return false;
         }

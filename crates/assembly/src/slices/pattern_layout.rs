@@ -14,6 +14,7 @@ use crate::{
         wire_settle::Before,
     },
 };
+use oblikovati_api::types::Matrix;
 use oblikovati_api::wire::{ConstraintGeomRef, CreatePatternArgs};
 use oblikovati_foundation::{DomainError, Vec3 as Math};
 use serde::{Deserialize, Serialize};
@@ -46,6 +47,8 @@ pub enum PatternLayout {
 /// One element of a pattern in the order of the layout; the first one is the seed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PatternElement {
+    /// The number of the element in the wire requests; the seed is 0.
+    pub index: usize,
     pub occurrence: u64,
     pub suppressed: bool,
     /// The user moves this component; the pattern no longer does.
@@ -77,10 +80,11 @@ impl AssemblyDocument {
 }
 
 fn record(doc: &AssemblyDocument, stored: &StoredWirePattern) -> PatternRecord {
-    let own = stored.element_occurrences.iter();
+    let own = stored.element_occurrences.iter().enumerate();
     // The user can delete the component of an element.
-    let present = own.filter_map(|own| doc.find_occurrence(*own).ok());
-    let element = |own: &crate::AssemblyOccurrenceRecipe| PatternElement {
+    let present = own.filter_map(|(index, own)| Some((index, doc.find_occurrence(*own).ok()?)));
+    let element = |(index, own): (usize, &crate::AssemblyOccurrenceRecipe)| PatternElement {
+        index,
         occurrence: own.session_id,
         suppressed: own.suppressed,
         independent: stored.independent.contains(&own.session_id),
@@ -153,6 +157,28 @@ impl AssemblyCommandSlice {
         replace(doc, stored);
         before.settle(doc, &sources.components)?;
         Ok(())
+    }
+
+    /// The placement of each element after the seed, without a change of the assembly.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::*;
+    /// let doc = AssemblyDocument::new(oblikovati_foundation::DocumentId::new(1).unwrap(), "A");
+    /// let layout = PatternLayout::Rectangular {
+    ///     along: [None, None], reversed: [false; 2], counts: [2, 1], spacings: [1.0; 2],
+    /// };
+    /// let sources = AssemblySources::default();
+    /// assert!(AssemblyCommandSlice::pattern_places(&doc, &sources, 1, &layout).is_err());
+    /// ```
+    pub fn pattern_places(
+        doc: &AssemblyDocument,
+        sources: &AssemblySources,
+        seed: u64,
+        layout: &PatternLayout,
+    ) -> Result<Vec<Matrix>, DomainError> {
+        let places = placements(doc, &sources.components, seed, layout)?;
+        Ok(places.into_iter().map(|cells| Matrix { cells }).collect())
     }
 
     /// Take the component of an element out of the control of its pattern, or give it back.

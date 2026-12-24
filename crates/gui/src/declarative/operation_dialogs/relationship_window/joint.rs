@@ -2,8 +2,8 @@
 //! The controls of Place Joint and Edit Joint: the type, the origins, the gap, and the limits.
 
 use super::{
-    GuiConstraintDraft, GuiConstraintKind, GuiJointKind, GuiJointRange, GuiRelationshipAction,
-    controls::{selected_names, toggle},
+    super::rows::toggle, GuiConstraintDraft, GuiConstraintKind, GuiJointKind, GuiJointRange,
+    GuiRelationshipAction, controls::selected_names,
 };
 use crate::accessibility::record_input;
 use crate::accessible_controls::AccessibleControls;

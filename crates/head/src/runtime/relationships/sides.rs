@@ -19,7 +19,10 @@ const ORIGIN: [(&str, &str); 7] = [
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The side for an item of the browser or of the view, such as `occurrence/2/origin/plane/yz`.
-    pub(super) fn relationship_side(&mut self, item: &str) -> Result<GuiRelationshipSide, String> {
+    pub(in crate::runtime) fn relationship_side(
+        &mut self,
+        item: &str,
+    ) -> Result<GuiRelationshipSide, String> {
         let row = self.work_feature_item(item)?;
         let item = row.as_str();
         let reference = item_reference(item)?;
@@ -42,7 +45,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The side that a saved relationship has.
-    pub(super) fn saved_side(
+    pub(in crate::runtime) fn saved_side(
         &mut self,
         reference: &ConstraintGeomRef,
     ) -> Result<GuiRelationshipSide, String> {

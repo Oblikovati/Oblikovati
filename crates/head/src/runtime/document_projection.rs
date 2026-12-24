@@ -27,7 +27,7 @@ use oblikovati_foundation::{DocumentId, DocumentKind, DocumentSketchId};
 use oblikovati_gui::declarative::view_models::drawing::GuiDrawingDocument;
 use oblikovati_gui::{
     GuiBrowserFeature, GuiBrowserKind, GuiBrowserOccurrence, GuiBrowserSketch, GuiCommandState,
-    GuiModelBrowser, GuiOccurrencePath,
+    GuiComponentPattern, GuiModelBrowser, GuiOccurrencePath, GuiPatternElement,
 };
 use oblikovati_workspace::{DocumentFiles, OpenDocument};
 use serde::de::DeserializeOwned;
@@ -158,6 +158,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     self.query(METHOD_ASSEMBLY_OCCURRENCES, issues);
                 *components = browser_rows::component_items(key, placed.as_ref());
                 let relationships = self.read_relationships();
+                browser.component_patterns = self.read_patterns(components);
                 browser.occurrences = browser_rows::occurrences(key, placed, &relationships);
                 let structures = self.workspace.component_structures();
                 let documents = self.workspace.component_documents();
@@ -207,6 +208,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn read_relationships(&self) -> Vec<browser_rows::Relationship> {
         let records = self.workspace.relationship_records();
         records.iter().map(browser_row).collect()
+    }
+
+    /// Each component pattern with the places of its components in the list of the assembly.
+    fn read_patterns(
+        &self,
+        components: &[(String, GuiOccurrencePath)],
+    ) -> Vec<GuiComponentPattern> {
+        let place = |occurrence: u64| {
+            let item = format!("occurrence/{occurrence}");
+            components.iter().position(|(own, _)| *own == item)
+        };
+        let records = self.workspace.pattern_records().into_iter();
+        let rows = records.map(|record| {
+            let elements = record.elements.iter().filter_map(|element| {
+                Some(GuiPatternElement {
+                    index: element.index,
+                    occurrence: place(element.occurrence)?,
+                    suppressed: element.suppressed,
+                    independent: element.independent,
+                })
+            });
+            GuiComponentPattern {
+                id: record.id,
+                elements: elements.collect(),
+                name: record.name,
+            }
+        });
+        rows.collect()
     }
 
     fn read_part_rows(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {

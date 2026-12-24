@@ -20,7 +20,18 @@ pub(crate) struct ComponentRows<'a> {
 
 impl ComponentRows<'_> {
     pub(crate) fn draw(&self, rows: &[GuiBrowserOccurrence], actions: &mut Vec<GuiShellAction>) {
-        for (index, row) in rows.iter().enumerate() {
+        self.draw_where(rows, |_| true, actions);
+    }
+
+    /// The rows whose place in `rows` the caller wants.
+    pub(super) fn draw_where(
+        &self,
+        rows: &[GuiBrowserOccurrence],
+        is_wanted: impl Fn(usize) -> bool,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let rows = rows.iter().enumerate();
+        for (index, row) in rows.filter(|(index, _)| is_wanted(*index)) {
             // Each document has its own open branches; a document that opens again has none.
             let document = row.path.first().map_or(0, |(document, ..)| *document);
             let _id = self.ui.push_id(format!("component-{document}-{index}"));

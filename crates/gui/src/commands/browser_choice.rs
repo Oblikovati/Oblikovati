@@ -7,6 +7,11 @@ pub enum GuiBrowserChoice {
         id: u64,
         choice: crate::GuiAssemblyFeatureChoice,
     },
+    /// Edit a component pattern, or change one of its elements.
+    ComponentPattern {
+        id: u64,
+        choice: crate::GuiPatternChoice,
+    },
     /// Copy a stored part design view.
     CopyPartView(u64),
     /// Rename an authored part design view.

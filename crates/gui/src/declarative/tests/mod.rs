@@ -6,6 +6,7 @@ mod asset_panel_tests;
 mod browser_rows_tests;
 mod chrome_tests;
 mod component_menu_tests;
+mod component_pattern_tests;
 mod coverage_render_tests;
 mod drawing_panels_tests;
 mod motion_window_tests;

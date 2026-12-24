@@ -23,7 +23,6 @@ pub(super) fn build_assembly_panel_spec(
 
 fn sections_for_kind(kind: AssemblyPanelKind) -> Vec<PanelSection> {
     match kind {
-        AssemblyPanelKind::Pattern => pattern_sections(),
         AssemblyPanelKind::Mirror => mirror_sections(),
         AssemblyPanelKind::Copy => copy_sections(),
         AssemblyPanelKind::Bom => bom_sections(),
@@ -108,25 +107,6 @@ fn text_input(id: &str, label: &str, value: &str, required: bool) -> PanelContro
         value: value.into(),
         required,
     }
-}
-
-fn pattern_sections() -> Vec<PanelSection> {
-    vec![section(
-        "pattern",
-        "Pattern",
-        vec![
-            // The API takes one seed for a pattern.
-            selector("components", "Component", SelectorKind::Body, 1, Some(1)),
-            choice(
-                "mode",
-                "Mode",
-                &["Associative", "Rectangular", "Circular"],
-                "Rectangular",
-            ),
-            quantity("count", "Count", Dimension::Unitless, "2"),
-            quantity("spacing", "Spacing", Dimension::Length, "25 mm"),
-        ],
-    )]
 }
 
 fn mirror_sections() -> Vec<PanelSection> {

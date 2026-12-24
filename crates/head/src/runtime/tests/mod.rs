@@ -17,6 +17,7 @@ mod close_prompt_tests;
 mod color_scheme_tests;
 mod command_words_tests;
 mod component_creation_tests;
+mod component_pattern_tests;
 mod component_properties_tests;
 mod design_view_tests;
 mod document_loading_tests;
