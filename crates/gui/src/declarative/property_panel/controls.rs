@@ -124,15 +124,7 @@ fn draw_simple_control(
 ) {
     match control {
         PanelControlSpec::Toggle { id, label, checked } => {
-            let changed = ui.check_row(format!("{label}##{id}"), checked);
-            crate::accessibility::record_last_item_checked(
-                ui,
-                crate::GuiAccessibleRole::CheckBox,
-                label,
-                true,
-                Some(*checked),
-            );
-            if changed {
+            if draw_check_box(ui, id, label, checked) {
                 events.push(PropertyPanelEvent::FieldChanged {
                     field_id: id.clone(),
                     value: PanelValue::Toggle(*checked),
@@ -150,6 +142,23 @@ fn draw_simple_control(
         }
         other => super::table::draw_button_or_table(ui, other, events),
     }
+}
+
+fn draw_check_box(ui: &Ui, id: &str, label: &str, checked: &mut bool) -> bool {
+    let changed = ui.check_row(format!("{label}##{id}"), checked);
+    crate::accessibility::record_last_item_checked(
+        ui,
+        crate::GuiAccessibleRole::CheckBox,
+        label,
+        true,
+        Some(*checked),
+    );
+    changed
+}
+
+/// The box that shows or hides the result in the view while the panel is open.
+pub(super) fn draw_preview_switch(ui: &Ui, shown: &mut bool) {
+    draw_check_box(ui, "panel-preview", "Preview", shown);
 }
 
 fn draw_custom_view(
@@ -315,14 +324,18 @@ fn draw_combo_choice(
     selected: &mut String,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
-    let mut current = options.iter().position(|o| o == selected).unwrap_or(0);
     ui.set_next_item_width(160.);
-    let changed = ui.combo_simple_string(format!("{label}##cmb-{id}"), &mut current, options);
-    let shown = options.get(current).map_or("", String::as_str);
+    let list = ui.begin_combo(format!("{label}##cmb-{id}"), selected.as_str());
     let role = crate::GuiAccessibleRole::ListItem;
-    crate::accessibility::record_last_value(ui, role, label, shown, true);
-    if changed && let Some(chosen) = options.get(current) {
-        push_choice_event(id, chosen, selected, events);
+    if list.is_none() {
+        crate::accessibility::record_last_value(ui, role, label, selected, true);
+    }
+    let Some(_list) = list else {
+        return;
+    };
+    let chosen = super::table::draw_options(ui, options);
+    if let Some(chosen) = chosen.filter(|option| option != selected) {
+        push_choice_event(id, &chosen, selected, events);
     }
 }
 

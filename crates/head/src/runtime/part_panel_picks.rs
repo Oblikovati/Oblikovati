@@ -38,7 +38,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_route_panel_click(&mut self, position: [i32; 2]) -> bool {
         let over_ui = self.frame.popup_open
             || point_hits_any_widget(&self.frame.accessible_widgets, position);
-        if over_ui || !(self.part_panel.is_active() || self.assembly_panel_takes_items()) {
+        if over_ui || !(self.part_panel_is_open() || self.assembly_panel_takes_items()) {
             return false;
         }
         let Some(field) = self.selector_for_click() else {
@@ -65,6 +65,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.workspace.repl().active_tool().is_some()
     }
 
+    /// The panel of a new feature, or the panel that changes a feature.
+    fn part_panel_is_open(&self) -> bool {
+        self.part_panel.is_active() || self.workspace.panel_feature_kind().is_some()
+    }
+
     fn assembly_panel_takes_items(&self) -> bool {
         let is_open = self.assembly_viewport.active_panel().is_some() || self.has_tool();
         is_open && self.is_active_kind(DocumentKind::Assembly)
@@ -72,7 +77,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// True when a click on an item puts it into the open panel.
     pub(super) fn panel_takes_items(&self) -> bool {
-        (self.part_panel.is_active() && self.has_tool()) || self.assembly_panel_takes_items()
+        (self.part_panel_is_open() && self.has_tool()) || self.assembly_panel_takes_items()
     }
 
     /// The selector that the user activated, or the first one that needs an item, or the first

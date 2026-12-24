@@ -54,6 +54,7 @@ pub(super) struct RuntimeFrameState {
         std::collections::BTreeSet<oblikovati_foundation::ApplicationPrompt>,
     pub(super) sketch_input: sketch_tool_input::SketchToolInput,
     pub(super) sketch_preview: sketch_preview::SketchPreviewState,
+    pub(super) feature_preview: super::feature_preview::FeaturePreviewState,
     pub(super) section_view: oblikovati_gui::GuiSectionViewState,
     pub(super) section_planes: [section_view_modals::SectionPlaneDraft; 2],
     pub(super) constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,

@@ -22,6 +22,7 @@ mod drawing_canvas_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod drawing_window_tests;
 mod express_producer_tests;
+mod feature_preview_tests;
 mod frame_command_guard_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod front_picture_tests;

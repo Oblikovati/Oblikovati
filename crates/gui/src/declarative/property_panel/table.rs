@@ -110,13 +110,18 @@ fn draw_choice_cell(ui: &Ui, id: &str, options: &[String], selected: &str) -> Op
         crate::accessibility::record_last_item(ui, Role::ListItem, selected, true);
     }
     let _list = list?;
+    draw_options(ui, options).filter(|option| option != selected)
+}
+
+/// The rows of an open list. Assistive technology reads each row, thus it can also select it.
+pub(super) fn draw_options(ui: &Ui, options: &[String]) -> Option<String> {
     let mut chosen = None;
     for option in options {
         if crate::accessibility::menu_item_enabled(ui, option, true) {
             chosen = Some(option.clone());
         }
     }
-    chosen.filter(|option| option != selected)
+    chosen
 }
 
 fn draw_row_menu(

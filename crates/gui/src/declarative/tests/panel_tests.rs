@@ -129,3 +129,71 @@ fn the_fields_of_a_panel_tell_their_values() {
         assert_eq!(shown, Some(value), "{label}: {widgets:?}");
     }
 }
+
+type Widgets = Vec<crate::GuiAccessibleWidget>;
+
+fn draw_once(panel: &mut GenericPropertyPanel, ctx: &mut imgui::Context) -> Widgets {
+    let guard = crate::accessibility::begin_frame_capture();
+    panel.draw(ctx.frame(), None, &mut Vec::new());
+    let widgets = crate::accessibility::finish_frame_capture(guard, [1., 1.]);
+    let _ = ctx.render();
+    widgets
+}
+
+/// Click the widget `label`, and give the widgets of the window after the click.
+fn click(panel: &mut GenericPropertyPanel, ctx: &mut imgui::Context, label: &str) -> Widgets {
+    draw_once(panel, ctx);
+    let widgets = draw_once(panel, ctx);
+    let found = widgets.iter().find(|widget| widget.label == label);
+    let [x, y, _, _] = found
+        .unwrap_or_else(|| panic!("{label}: {widgets:?}"))
+        .bounds;
+    ctx.io_mut().mouse_pos = [x + 4., y + 4.];
+    for down in [false, true, false, false] {
+        ctx.io_mut().mouse_down[0] = down;
+        draw_once(panel, ctx);
+    }
+    draw_once(panel, ctx)
+}
+
+fn small_context() -> crate::test_context::TestContext {
+    let mut ctx = crate::test_context::create();
+    ctx.set_ini_filename(None);
+    ctx.io_mut().display_size = [1024., 768.];
+    ctx.fonts().build_rgba32_texture();
+    ctx
+}
+
+/// The rows of an open list had no accessible name, thus only the mouse could find them.
+#[test]
+fn the_rows_of_an_open_list_have_names_and_can_be_selected() {
+    let mut panel = GenericPropertyPanel::default();
+    panel.open(full_test_panel_spec());
+    let mut ctx = small_context();
+    let open = click(&mut panel, &mut ctx, "Direction");
+    let row = open.iter().find(|widget| widget.label == "Symmetric");
+    assert!(row.is_some(), "no row in {open:?}");
+    let after = click(&mut panel, &mut ctx, "Symmetric");
+    let list = after.iter().find(|widget| widget.label == "Direction");
+    let shown = list.and_then(|widget| widget.value.as_deref());
+    assert_eq!(shown, Some("Symmetric"), "{after:?}");
+}
+
+#[test]
+fn a_feature_panel_has_a_box_that_hides_its_preview() {
+    let mut panel = GenericPropertyPanel::default();
+    panel.open(full_test_panel_spec());
+    let mut ctx = small_context();
+    let plain = draw_once(&mut panel, &mut ctx);
+    assert!(plain.iter().all(|widget| widget.label != "Preview"));
+    assert!(!panel.shows_preview(), "only a feature has a preview");
+    panel.offer_preview();
+    assert!(panel.shows_preview());
+    click(&mut panel, &mut ctx, "Preview");
+    assert!(!panel.shows_preview());
+    panel.open(full_test_panel_spec());
+    assert!(
+        !panel.shows_preview(),
+        "a new panel starts without a preview"
+    );
+}

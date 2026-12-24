@@ -69,7 +69,7 @@ pub(super) fn drawing_browser_items(doc: &DrawingDocument) -> Vec<WorkspaceBrows
         .collect()
 }
 
-pub(super) fn collect_part_face_meshes(
+pub(crate) fn collect_part_face_meshes(
     part: &PartDocument,
     evaluated: &EvaluatedPart,
 ) -> Result<Vec<WorkspaceFaceMesh>, WorkspaceError> {

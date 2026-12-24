@@ -30,6 +30,7 @@ mod document_windows;
 mod edited_sketch;
 mod events;
 mod express_producer;
+mod feature_preview;
 mod frame_state;
 mod gui_documents;
 mod guid_source;
@@ -352,6 +353,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sync_display_options();
         self.note_open_files();
         let _ = self.sync_display_from_workspace()?;
+        self.refresh_feature_preview()?;
         self.refresh_sketch_preview();
         Ok(gui_events)
     }

@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The view shows the feature of the open panel before OK (#4432).
+
+use super::part_panel_picks_tests::{frame, runtime_over_box};
+use crate::runtime::DesktopRuntime;
+use oblikovati_command_core::PanelValue;
+use oblikovati_gui::{DeclarativeGuiEvent, PropertyPanelEvent};
+use oblikovati_workspace::MemoryDocumentFiles;
+
+type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+
+fn change(rt: &mut Runtime, field: &str, value: PanelValue) {
+    let event = PropertyPanelEvent::FieldChanged {
+        field_id: field.into(),
+        value,
+    };
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(event));
+    settle(rt);
+}
+
+/// A preview waits as long as the one before it was slow.
+fn settle(rt: &mut Runtime) {
+    let done = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    frame(rt);
+    while rt.frame.feature_preview.is_waiting() {
+        assert!(std::time::Instant::now() < done, "the preview never came");
+        frame(rt);
+    }
+}
+
+fn top_face(rt: &mut Runtime) -> PanelValue {
+    super::part_panel_picks_tests::click_at(rt, [1.0, 0.5]);
+    let tool = rt.workspace().repl().active_tool().expect("tool");
+    tool.commit_values()["remove_faces"].clone()
+}
+
+#[test]
+fn a_panel_shows_its_feature_in_the_view_before_ok() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = runtime_over_box();
+    let accepted = rt.current_scene().clone();
+    rt.start_command("Part.Shell").unwrap();
+    settle(&mut rt);
+    assert_eq!(*rt.current_scene(), accepted, "no face is selected");
+    let face = top_face(&mut rt);
+    assert_eq!(face, PanelValue::Selection(vec![only_item(&face)]));
+    settle(&mut rt);
+    let thin = rt.current_scene().clone();
+    assert_ne!(thin, accepted, "{}", rt.status_message);
+    let thickness = PanelValue::Expression("1 mm".into());
+    change(&mut rt, "thickness", thickness);
+    assert_ne!(*rt.current_scene(), thin);
+    let part = rt.workspace().active_document().unwrap().as_part().unwrap();
+    assert_eq!(part.document().features().features().len(), 1);
+}
+
+#[test]
+fn a_cancelled_or_wrong_panel_gives_the_accepted_model_again() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = runtime_over_box();
+    let accepted = rt.current_scene().clone();
+    rt.start_command("Part.Shell").unwrap();
+    top_face(&mut rt);
+    settle(&mut rt);
+    assert_ne!(*rt.current_scene(), accepted);
+    change(&mut rt, "thickness", PanelValue::Expression("0 mm".into()));
+    assert_eq!(*rt.current_scene(), accepted, "zero makes no shell");
+    change(&mut rt, "thickness", PanelValue::Expression("1 mm".into()));
+    assert_ne!(*rt.current_scene(), accepted);
+    let cancel = DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Cancel);
+    rt.handle_gui_event(&cancel);
+    settle(&mut rt);
+    assert_eq!(*rt.current_scene(), accepted);
+}
+
+fn only_item(value: &PanelValue) -> String {
+    match value {
+        PanelValue::Selection(items) if items.len() == 1 => items[0].clone(),
+        other => panic!("one face expected, got {other:?}"),
+    }
+}
+
+/// The panel of an existing feature had no preview, and a click on the model did not go to it.
+#[test]
+fn the_panel_of_an_existing_feature_takes_clicks_and_has_a_preview() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = runtime_over_box();
+    rt.start_command("Part.Shell").unwrap();
+    top_face(&mut rt);
+    rt.commit_part_panel(false).unwrap();
+    let part = rt.workspace().active_document().unwrap().as_part().unwrap();
+    let shell = part.document().features().features().last().unwrap().id();
+    let shell = oblikovati_foundation::FeatureId::new(shell.0).unwrap();
+    rt.open_feature_edit(shell).unwrap();
+    settle(&mut rt);
+    let accepted = rt.current_scene().clone();
+    change(&mut rt, "thickness", PanelValue::Expression("1 mm".into()));
+    assert_ne!(*rt.current_scene(), accepted, "{}", rt.status_message);
+    let activate = PropertyPanelEvent::SelectorActivated {
+        field_id: "override_faces".into(),
+        kind: oblikovati_command_core::SelectorKind::Face,
+    };
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(activate));
+    super::part_panel_picks_tests::click_at(&mut rt, [1.0, 0.5]);
+    let tool = rt.workspace().repl().active_tool().expect("tool");
+    only_item(&tool.commit_values()["override_faces"]);
+}
