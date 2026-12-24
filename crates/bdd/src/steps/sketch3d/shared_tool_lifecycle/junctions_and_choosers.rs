@@ -73,7 +73,7 @@ fn given_shared_branch_coincident(world: &mut BddWorld) {
 fn when_open_junction_candidates(world: &mut BddWorld) {
     click_viewport_offset(world, 0, 0);
     world
-        .click_widget("Select Other")
+        .click_widget("Show candidates")
         .expect("open selection candidate chooser");
 }
 
@@ -200,7 +200,9 @@ fn then_compact_cue_point(world: &mut BddWorld) {
 
 #[when("the user reopens the chooser and chooses \"1. Point (3D Sketch1)\"")]
 fn when_reopen_and_choose_point(world: &mut BddWorld) {
-    world.click_widget("Select Other").expect("reopen chooser");
+    world
+        .click_widget("Show candidates")
+        .expect("reopen chooser");
     world
         .click_widget("1. Point (3D Sketch1)")
         .expect("choose 1. Point (3D Sketch1)");

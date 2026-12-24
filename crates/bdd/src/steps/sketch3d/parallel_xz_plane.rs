@@ -86,13 +86,7 @@ fn click_constrained_line(world: &mut BddWorld) {
 
 #[then("a constraint glyph appears beside the line")]
 fn constraint_glyph_appears_beside_line(world: &mut BddWorld) {
-    let sid = current_sketch3d(world);
-    assert!(has_constraint(
-        world,
-        sid,
-        GEO3_D_PARALLEL_TO_XZ_PLANE.0.as_ref()
-    ));
-    capture_and_verify_vulkan_frame(world, "parallel-xz-glyph");
+    super::marks::is_shown(world, "Parallel to XZ Plane", true);
 }
 
 #[then("a \"1. Constraint\" cue remains beside the line")]

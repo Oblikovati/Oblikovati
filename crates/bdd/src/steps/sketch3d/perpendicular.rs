@@ -95,9 +95,13 @@ fn contains_two_separate_nonperp_lines(world: &mut BddWorld) {
     assert!(ids_of_kind(world, sid, SKETCH3_D_ENTITY_LINE.0.as_ref()).len() >= 2);
 }
 
+#[then("a red angular relation glyph appears beside the geometry")]
+fn perpendicular_glyph_is_visible(world: &mut BddWorld) {
+    super::marks::is_shown(world, "Perpendicular", true);
+}
+
 #[then("the line geometry changes position and direction")]
 #[then("the perpendicular relation remains applied to both lines")]
-#[then("a red angular relation glyph appears beside the geometry")]
 fn perpendicular_applied_frame(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     assert!(has_constraint(world, sid, GEO3_D_PERPENDICULAR.0.as_ref()));

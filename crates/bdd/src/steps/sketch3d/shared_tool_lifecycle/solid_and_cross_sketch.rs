@@ -76,7 +76,7 @@ fn then_overlap_part_bodies_present(world: &mut BddWorld) {
 #[when("opens the pick cue dropdown")]
 fn when_open_pick_cue_dropdown(world: &mut BddWorld) {
     world
-        .click_widget("Select Other")
+        .click_widget("Show candidates")
         .expect("open pick cue dropdown");
 }
 

@@ -6,7 +6,7 @@ use super::constraint_ops::{
     assert_tooltip_any, constraints3d, create_named_sketch3d, has_constraint, ids_of_kind,
     search_commands, start_tool,
 };
-use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::{GEO3_D_PARALLEL, SKETCH3_D_ENTITY_LINE};
 
@@ -76,15 +76,12 @@ fn status_reports_one_constraint(world: &mut BddWorld) {
 
 #[then("a red double-slash glyph appears beside the relation")]
 fn red_double_slash_glyph_appears(world: &mut BddWorld) {
-    lines_are_parallel(world);
-    capture_and_verify_vulkan_frame(world, "parallel-double-slash-glyph");
+    super::marks::is_shown(world, "Parallel", true);
 }
 
 #[then("the relation glyph remains visible")]
 fn relation_glyph_remains_visible(world: &mut BddWorld) {
-    let sid = active_sketch3d(world);
-    assert!(!constraints3d(world, sid).is_empty());
-    capture_and_verify_vulkan_frame(world, "sketch3d-relation-glyph");
+    super::marks::is_shown(world, "Parallel", true);
 }
 
 #[when("the user clicks Command Search and types \"Parallel\"")]

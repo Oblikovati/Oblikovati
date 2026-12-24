@@ -225,7 +225,7 @@ fn then_interior_vertex_selected_spline_unselected(_world: &mut BddWorld) {
 #[when("the user clicks the same endpoint and opens the selection chooser")]
 fn when_click_endpoint_and_open_chooser(world: &mut BddWorld) {
     click_viewport(world, 0, 0);
-    click_control(world, "Select Other");
+    click_control(world, "Show candidates");
 }
 
 #[then("the chooser lists a Point followed by two Curve candidates for the active sketch")]

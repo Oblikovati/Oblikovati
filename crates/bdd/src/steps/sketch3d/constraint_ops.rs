@@ -18,10 +18,7 @@ use cucumber as _;
 use oblikovati_api::{
     json::EmptyObject,
     types::{Point, SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_LINE, Vector},
-    wire::{
-        BodyInfo, Constraint3DInfo, SearchCommandsArgs, SetCameraArgs, Sketch3DArgs,
-        Sketch3DEntityInfo,
-    },
+    wire::{BodyInfo, Constraint3DInfo, SetCameraArgs, Sketch3DArgs, Sketch3DEntityInfo},
 };
 
 pub(super) fn current_sketch3d(world: &BddWorld) -> i64 {
@@ -159,36 +156,34 @@ pub(super) fn assert_command_active(world: &BddWorld, expected: &str) {
     }
 }
 
-fn search_command_infos(world: &BddWorld, query: &str) -> Vec<oblikovati_api::wire::CommandInfo> {
-    let args = SearchCommandsArgs {
-        query: query.into(),
-    };
-    world
-        .client()
-        .expect("wire client")
-        .ui()
-        .search(&args)
-        .expect("ui.search")
-        .commands
-        .unwrap_or_default()
-}
-
 pub(super) fn search_commands(world: &mut BddWorld, query: &str) {
     super::command_search::search(world, query);
 }
 
+/// The points of a line come before a free point that the step made after it.
+pub(super) fn aim_and_click_last_point(world: &mut BddWorld) {
+    let sid = current_sketch3d(world);
+    let points = ids_of_kind(
+        world,
+        sid,
+        oblikovati_api::types::SKETCH3_D_ENTITY_POINT.0.as_ref(),
+    );
+    let last = points
+        .len()
+        .checked_sub(1)
+        .expect("a point in the 3D sketch");
+    aim_and_click_nth_entity(world, "point", last);
+}
+
+/// The help below the pointer, which is on the button `query`, in small letters.
 pub(super) fn command_tooltip(world: &BddWorld, query: &str) -> String {
-    let hits = search_command_infos(world, query);
-    let needle = query.to_ascii_lowercase();
-    let hit = hits
-        .iter()
-        .find(|c| c.display_name.to_ascii_lowercase().contains(&needle))
-        .unwrap_or_else(|| panic!("expected {query:?} in command registry"));
-    format!(
-        "{} {} {}",
-        hit.tooltip_title, hit.tooltip, hit.tooltip_expanded
-    )
-    .to_ascii_lowercase()
+    let is_help = |node: &crate::a11y::A11yNode| node.name.contains('\n');
+    let help = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
+        let nodes = world.query_widgets().expect("accessible widgets");
+        nodes.into_iter().find(is_help)
+    });
+    let help = help.unwrap_or_else(|| panic!("help of {query:?}: expected it below the pointer"));
+    help.name.to_ascii_lowercase()
 }
 
 pub(super) fn assert_tooltip_any(world: &BddWorld, query: &str, needles: &[&str]) {

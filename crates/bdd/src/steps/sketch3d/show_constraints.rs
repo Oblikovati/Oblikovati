@@ -198,16 +198,7 @@ fn status_reads_one_constraint(world: &mut BddWorld) {
 #[then("a constraint glyph appears for the endpoint")]
 #[then("the constraint glyph remains visible")]
 fn constraint_glyph_is_visible(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    let constraints = world
-        .client()
-        .expect("wire client")
-        .sketch3_d()
-        .constraints(&Sketch3DArgs { sketch_index: sid })
-        .expect("sketch3d.constraints")
-        .constraints
-        .unwrap_or_default();
-    assert!(!constraints.is_empty(), "expected visible constraint glyph");
+    super::marks::are_shown(world, true);
 }
 
 #[given("the user creates two connected 3D lines and displays their Coincident glyphs")]
@@ -236,8 +227,7 @@ fn sketch3_is_active(world: &mut BddWorld) {
 
 #[given("the coincident constraint glyphs for the connected line pair are displayed")]
 fn coincident_glyphs_are_displayed(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(sketch3d_entities(world, sid).len() >= 2);
+    super::marks::is_shown(world, "Coincident", true);
 }
 
 #[given("all available Constraint Visibility filters are selected")]
@@ -334,13 +324,9 @@ fn only_specified_filter_checked(world: &mut BddWorld, name: String) {
 #[then("constraint glyphs reappear along the curve")]
 #[then("the coincident glyphs reappear")]
 #[then("the original glyph markers are visible again")]
-fn constraint_glyphs_visibility_updated(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
-}
-
 #[then("the constraint glyphs are visible again")]
-fn constraint_glyphs_visibility_updated_2(world: &mut BddWorld) {
-    expect::constraint_glyphs(world, true);
+fn constraint_glyphs_visibility_updated(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::marks::are_shown(world, !step.value.contains("disappear"));
 }
 
 #[given(
@@ -352,21 +338,13 @@ fn create_perpendicular_lines_and_show_glyphs(world: &mut BddWorld) {
     let l2 = add_line_3d(world, sid, [0.0, 0.0, 0.0], [0.0, 5.0, 0.0], false);
     add_constraint_3d(world, sid, &GEO3_D_PERPENDICULAR.0, vec![l1, l2]);
     world.sketch.entity_count = sketch3d_entities(world, sid).len();
+    super::constraint_ops::tap_key_live(world, "F8");
+    super::marks::is_shown(world, "Perpendicular", true);
 }
 
 #[then(
     regex = r"^the previously visible glyph markers (remain visible|disappear) on the captured curve$"
 )]
 fn perpendicular_glyphs_filter_outcome(world: &mut BddWorld, outcome: String) {
-    assert!(matches!(outcome.as_str(), "remain visible" | "disappear"));
-    let sid = active_sketch3d_index(world);
-    let constraints = world
-        .client()
-        .expect("wire client")
-        .sketch3_d()
-        .constraints(&Sketch3DArgs { sketch_index: sid })
-        .expect("sketch3d.constraints")
-        .constraints
-        .unwrap_or_default();
-    assert!(!constraints.is_empty());
+    super::marks::are_shown(world, outcome == "remain visible");
 }

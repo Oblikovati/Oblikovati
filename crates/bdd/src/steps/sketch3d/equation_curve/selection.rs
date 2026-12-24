@@ -167,9 +167,9 @@ fn has_candidate_button(world: &BddWorld) -> bool {
 
 fn pick_and_open_select_other(world: &mut BddWorld) {
     click_aimed_center(world);
-    click_control(world, "Select Other");
+    click_control(world, "Show candidates");
     if !has_candidate_button(world) {
-        click_control(world, "Select Other");
+        click_control(world, "Show candidates");
     }
 }
 
@@ -269,12 +269,8 @@ fn equation_curve_loses_selection_remains_in_place(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^the separate line's geometric constraint glyph is (visible|hidden)$")]
-fn separate_line_constraint_glyph_visibility(
-    _world: &mut BddWorld,
-    _expected: String,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn separate_line_constraint_glyph_visibility(world: &mut BddWorld, expected: String) {
+    crate::steps::sketch3d::marks::are_shown(world, expected == "visible");
 }
 
 #[then("the separate line remains in place")]

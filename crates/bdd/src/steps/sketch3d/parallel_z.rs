@@ -58,9 +58,13 @@ fn click_z_parallel_in_ribbon(world: &mut BddWorld) {
     start_tool(world, "Z Parallel", "Z Parallel");
 }
 
-#[then("the line is no longer visible in its previous projected span")]
 #[then("a small red Z-axis relation glyph appears at the pointer")]
 #[then("the Z-axis relation glyph remains visible")]
+fn z_glyph_is_visible(world: &mut BddWorld) {
+    super::marks::is_shown(world, "Parallel to Z Axis", true);
+}
+
+#[then("the line is no longer visible in its previous projected span")]
 #[then("the spline changes shape and the handle changes direction")]
 #[then("a Z-axis constraint glyph is visible beside the spline handle")]
 fn z_parallel_visual_applied(world: &mut BddWorld) {

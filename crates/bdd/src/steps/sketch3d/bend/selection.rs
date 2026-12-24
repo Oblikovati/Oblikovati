@@ -174,7 +174,7 @@ fn view_presents_bend_and_line_close(world: &mut BddWorld) {
 #[when("the user clicks near their visible junction and opens the candidate list")]
 fn click_near_junction_and_open_candidates(world: &mut BddWorld) {
     click_viewport(world, 25, 0);
-    click_control(world, "Select Other");
+    click_control(world, "Show candidates");
 }
 
 #[then("the list contains two Curve entries for Empty3DSketch")]

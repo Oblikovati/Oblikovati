@@ -6,7 +6,7 @@ use super::state::{
     assert_menu_absent, assert_menu_has, open_fixture, right_click_viewport_offset,
     setup_two_segments, start_3d_sketch, toggle_constraints_key,
 };
-use crate::steps::expect;
+use crate::steps::{expect, sketch3d::marks};
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, click_viewport_offset, ensure_active_sketch3d,
@@ -15,11 +15,8 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::{
-    types::{
-        GEO3_D_PARALLEL_TO_X_AXIS, GEO3_D_PARALLEL_TO_Z_AXIS, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE,
-    },
-    wire::Sketch3DArgs,
+use oblikovati_api::types::{
+    GEO3_D_PARALLEL_TO_X_AXIS, GEO3_D_PARALLEL_TO_Z_AXIS, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE,
 };
 
 #[given("the user creates and edits a 3D sketch")]
@@ -86,7 +83,7 @@ fn then_active_sketch_entities_present_2(world: &mut BddWorld) {
 
 #[then("the constraint glyphs are shown")]
 fn then_active_sketch_entities_present_3(world: &mut BddWorld) {
-    expect::constraint_glyphs(world, true);
+    marks::are_shown(world, true);
 }
 
 #[then("the context controls include Construction and Display Curvature")]
@@ -155,17 +152,8 @@ fn given_select_line_away(world: &mut BddWorld) {
 #[then(regex = r"^the line's geometric constraint glyphs are (shown|hidden)$")]
 #[then(regex = r"^the 3D constraint glyphs are (shown|hidden)$")]
 #[then(regex = r"^the spatial sketch's geometric constraint glyphs are (shown|hidden)$")]
-fn then_glyphs_result_vis(world: &mut BddWorld, _vis: String) {
-    let sid = active_sketch3d_index(world);
-    let constraints = world
-        .client()
-        .expect("wire client")
-        .sketch3_d()
-        .constraints(&Sketch3DArgs { sketch_index: sid })
-        .expect("sketch3d.constraints")
-        .constraints
-        .unwrap_or_default();
-    assert!(!constraints.is_empty());
+fn then_glyphs_result_vis(world: &mut BddWorld, vis: String) {
+    marks::are_shown(world, vis == "shown");
 }
 
 #[then("the empty-space marking menu offers Line and Finish 3D Sketch")]
@@ -197,7 +185,8 @@ fn given_3d_z_marked_seg(world: &mut BddWorld) {
 #[when("the user clicks that constraint glyph")]
 #[when("the user clicks the Z-marked constraint glyph")]
 fn when_click_z_glyph(world: &mut BddWorld) {
-    click_viewport_offset(world, 0, 15);
+    let at = marks::place(world, 0);
+    world.click_at(at).expect("click the glyph");
 }
 
 #[given(
@@ -257,6 +246,7 @@ fn then_context_hide_and_hide_all(world: &mut BddWorld) {
 #[when("the user right-clicks the first segment's constraint glyph and chooses Hide")]
 #[when("the user hides the first segment's constraint using its context menu")]
 fn when_rclick_glyph1_and_hide(world: &mut BddWorld) {
-    right_click_viewport_offset(world, -20, 15);
+    let at = marks::place(world, 0);
+    world.right_click_at(at).expect("right-click the glyph");
     world.click_widget("Hide").expect("choose Hide");
 }

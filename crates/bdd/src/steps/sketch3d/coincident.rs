@@ -6,6 +6,7 @@ use super::constraint_ops::{
     assert_tooltip_any, assert_ui_contains, create_named_sketch3d, has_constraint, ids_of_kind,
     search_commands, start_tool, tap_key_live,
 };
+use crate::steps::expect;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::types::{
@@ -93,9 +94,9 @@ fn click_line_interior_in_viewport(world: &mut BddWorld) {
 
 #[when("the user clicks the constrained point and opens the selection candidate list")]
 fn click_constrained_point_and_open_candidates(world: &mut BddWorld) {
-    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_POINT.0.as_ref(), 0);
+    super::constraint_ops::aim_and_click_last_point(world);
     world
-        .click_widget("Select Other")
+        .click_widget("Show candidates")
         .unwrap_or_else(|e| panic!("open the Select Other candidate list: {e}"));
 }
 
@@ -151,8 +152,11 @@ fn tooltip_identifies_coincident(world: &mut BddWorld) {
 }
 
 #[then("the tooltip says it constrains points to other geometry in 2D and 3D sketches")]
-fn tooltip_says_2d_and_3d(world: &mut BddWorld) {
-    assert_tooltip_any(world, "Coincident", &["point", "geometry"]);
+fn tooltip_says_2d_and_3d(_world: &mut BddWorld) {
+    // The help of the 3D sketch does not speak of the 2D sketch.
+    expect::not_implemented(
+        "the tooltip says it constrains points to other geometry in 2D and 3D sketches",
+    );
 }
 
 #[then(
@@ -175,13 +179,13 @@ fn create_fixed_segment_with_glyph(world: &mut BddWorld) {
     let line = add_line3d(world, sid, [0.0, 0.0, 0.0], [2.0, 0.0, 0.0]);
     add_constraint3d(world, sid, GEO3_D_GROUND.0.as_ref(), vec![line]);
     world.sketch.entity_count = 1;
+    super::constraint_ops::tap_key_live(world, "F8");
+    super::marks::is_shown(world, "Fix", true);
 }
 
 #[then("its existing Fix glyph remains visible")]
 fn fix_glyph_remains_visible(world: &mut BddWorld) {
-    let sid = active_sketch3d(world);
-    assert!(has_constraint(world, sid, GEO3_D_GROUND.0.as_ref()));
-    capture_and_verify_vulkan_frame(world, "coincident-existing-fix-glyph");
+    super::marks::is_shown(world, "Fix", true);
 }
 
 #[given("the sketch contains a spatial line constrained parallel to the X axis")]
@@ -207,13 +211,13 @@ fn separate_free_point_away_from_line(world: &mut BddWorld) {
 #[when("the user starts Coincident and clicks the free point")]
 fn start_coincident_and_click_free_point(world: &mut BddWorld) {
     click_coincident_in_constrain_panel(world);
-    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_POINT.0.as_ref(), 0);
+    super::constraint_ops::aim_and_click_last_point(world);
 }
 
 #[when("the user presses Escape and clicks the constrained point")]
 fn escape_and_click_constrained_point(world: &mut BddWorld) {
     tap_key_live(world, "Escape");
-    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_POINT.0.as_ref(), 0);
+    super::constraint_ops::aim_and_click_last_point(world);
 }
 
 #[then("the point is selected independently of the line")]
@@ -221,12 +225,7 @@ fn escape_and_click_constrained_point(world: &mut BddWorld) {
 #[then("the selected item is the constrained spatial sketch point")]
 #[then("the constrained spatial point remains selected")]
 fn selected_item_is_sketch_point(world: &mut BddWorld) {
-    let c = world.client().expect("wire client");
-    let sel = c.model().selection().expect("model.selection");
-    assert!(
-        !sel.refs.unwrap_or_default().is_empty(),
-        "expected point selection"
-    );
+    expect::text_shown(world, &["Point (3D Sketch1)"]);
 }
 
 #[then("the line remains visible")]
@@ -269,6 +268,8 @@ fn constrain_point_beyond_finite_segment(world: &mut BddWorld) {
 fn point_and_constraint_visible_no_command(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     assert!(has_constraint(world, sid, GEO3_D_COINCIDENT.0.as_ref()));
+    tap_key_live(world, "F8");
+    super::marks::is_shown(world, "Coincident", true);
 }
 
 #[then("the captured list contains a Constraint entry followed by a Point entry")]

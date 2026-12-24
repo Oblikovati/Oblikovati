@@ -99,7 +99,6 @@ fn point_marker_is_white_cross(world: &mut BddWorld) {
 }
 
 #[given("the active 3D sketch contains a free straight segment")]
-#[then("the Fix lock glyph disappears")]
 fn segment_is_not_fixed(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     assert!(!has_fix_on_kind(
@@ -109,14 +108,23 @@ fn segment_is_not_fixed(world: &mut BddWorld) {
     ));
 }
 
+#[then("the Fix lock glyph disappears")]
+fn lock_glyph_disappears(world: &mut BddWorld) {
+    super::marks::is_shown(world, "Fix", false);
+}
+
+#[then("a lock glyph appears beside the segment")]
+#[then("the lock glyph remains visible")]
+fn lock_glyph_is_visible(world: &mut BddWorld) {
+    super::marks::is_shown(world, "Fix", true);
+}
+
 #[then("the segment appears white")]
 #[then("the fixed segment remains white")]
 #[then("the segment returns to white")]
 #[given("the active 3D sketch contains a fixed straight segment")]
 #[given("the active 3D sketch contains a straight segment with a Fix relation")]
 #[then("the segment remains at its original position")]
-#[then("a lock glyph appears beside the segment")]
-#[then("the lock glyph remains visible")]
 fn segment_is_fixed_and_visible(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     assert!(has_fix_on_kind(

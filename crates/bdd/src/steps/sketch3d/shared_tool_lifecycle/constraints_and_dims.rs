@@ -4,6 +4,7 @@
 use super::state::{
     assert_menu_has, right_click_viewport_offset, setup_two_segments, toggle_constraints_key,
 };
+use crate::steps::{expect, sketch3d::marks};
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, click_viewport_offset, sketch3d_entities,
@@ -11,7 +12,6 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::Sketch3DArgs;
 
 const CONSTRAINT_MENU: &[&str] = &[
     "Hide",
@@ -43,20 +43,7 @@ fn show_all_constraints_f8(world: &mut BddWorld) {
 
 #[given("an axis-alignment glyph is visible beside each segment")]
 fn given_axis_glyphs_visible(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    let constraints = world
-        .client()
-        .expect("wire client")
-        .sketch3_d()
-        .constraints(&Sketch3DArgs { sketch_index: sid })
-        .expect("sketch3d.constraints")
-        .constraints
-        .unwrap_or_default();
-    assert!(
-        constraints.len() >= 2,
-        "expected >= 2 axis constraints, got {}",
-        constraints.len()
-    );
+    marks::count_is(world, 2);
 }
 
 #[given("the user clicks the first segment's axis-alignment constraint glyph")]
@@ -64,19 +51,22 @@ fn given_axis_glyphs_visible(world: &mut BddWorld) {
 #[when("the user selects the first segment's constraint glyph")]
 #[when("the user clicks the axis-alignment constraint glyph beside the first segment")]
 fn click_first_axis_glyph(world: &mut BddWorld) {
-    click_viewport_offset(world, -20, 15);
+    let at = marks::place(world, 0);
+    world.click_at(at).expect("click the glyph");
 }
 
 #[when(
     "the user clicks the second segment's axis-alignment constraint glyph without a modifier key"
 )]
 fn click_second_axis_glyph(world: &mut BddWorld) {
-    click_viewport_offset(world, 20, 15);
+    let at = marks::place(world, 1);
+    world.click_at(at).expect("click the glyph");
 }
 
 #[when("the user right-clicks the second segment's axis-alignment constraint glyph")]
 fn right_click_second_axis_glyph(world: &mut BddWorld) {
-    right_click_viewport_offset(world, 20, 15);
+    let at = marks::place(world, 1);
+    world.right_click_at(at).expect("right-click the glyph");
 }
 
 #[when("the user right-clicks the first segment's axis-alignment constraint glyph")]
@@ -84,7 +74,8 @@ fn right_click_second_axis_glyph(world: &mut BddWorld) {
 #[when("the user right-clicks the first segment's axis-marked constraint glyph")]
 #[when("the user right-clicks the first segment's restored constraint glyph")]
 fn right_click_first_axis_glyph(world: &mut BddWorld) {
-    right_click_viewport_offset(world, -20, 15);
+    let at = marks::place(world, 0);
+    world.right_click_at(at).expect("right-click the glyph");
 }
 
 #[given("the user clicks an unobstructed interior portion of the second segment")]
@@ -116,11 +107,6 @@ fn choose_hide_from_constraint_list(world: &mut BddWorld) {
         .expect("choose Hide from constraint context list");
 }
 
-#[then("the second segment is blue while the context menu is open")]
-#[then("the second segment appears blue as the selected geometry")]
-#[then("the second segment appears blue")]
-#[then("the menu closes and the second segment remains blue")]
-#[then("the first segment is purple rather than selected blue")]
 #[then("both segments remain in place")]
 #[then("both sketch segments remain in place")]
 #[then("both sketch segments remain visible")]
@@ -129,6 +115,37 @@ fn choose_hide_from_constraint_list(world: &mut BddWorld) {
 #[then("the dimension and both sketch segments remain in place")]
 #[then("the dimension and both segments remain visible")]
 #[then("both segments and the dimension remain visible")]
+fn then_two_segments_present(world: &mut BddWorld) {
+    let sid = active_sketch3d_index(world);
+    assert!(
+        sketch3d_entities(world, sid).len() >= 2,
+        "expected both segments in active 3D sketch"
+    );
+}
+
+#[then("the selected constraint glyph is red and its segment and reference line are blue")]
+#[then("the selected constraint glyph appears red")]
+fn first_mark_selected(world: &mut BddWorld) {
+    marks::selection_is(world, &[true, false]);
+}
+
+#[then("the first constraint glyph is hidden")]
+#[then("the second constraint glyph remains visible")]
+fn one_mark_left(world: &mut BddWorld) {
+    marks::count_is(world, 1);
+}
+
+#[then("the first and second constraint glyphs are visible again")]
+#[then("both constraint glyphs are visible")]
+fn both_marks_visible(world: &mut BddWorld) {
+    marks::count_is(world, 2);
+}
+
+#[then("the second segment is blue while the context menu is open")]
+#[then("the second segment appears blue as the selected geometry")]
+#[then("the second segment appears blue")]
+#[then("the menu closes and the second segment remains blue")]
+#[then("the first segment is purple rather than selected blue")]
 #[then("the first segment and its corresponding reference line appear green")]
 #[then("the first segment and reference line appear blue")]
 #[then("the first segment and its corresponding reference line appear blue")]
@@ -136,38 +153,28 @@ fn choose_hide_from_constraint_list(world: &mut BddWorld) {
 #[then("the associated segment and its reference line are highlighted blue")]
 #[then("the first constraint glyph is red and its segment and reference line are blue")]
 #[then("the first constraint glyph remains red and its segment and reference line remain blue")]
-#[then("the selected constraint glyph is red and its segment and reference line are blue")]
 #[then("the unrelated second segment remains purple")]
-#[then("the selected constraint glyph appears red")]
 #[then("the selected relation glyph appears red and the dimension remains green")]
 #[then("the relation glyph appears red and the dimension returns to green")]
-#[then("the first constraint glyph is hidden")]
 #[then("the first constraint glyph and its selection reference line are no longer displayed")]
-#[then("the second constraint glyph remains visible")]
 #[then("the second segment's constraint glyph and the linear dimension remain visible")]
-#[then("the first and second constraint glyphs are visible again")]
-#[then("both constraint glyphs are visible")]
 #[then("the second glyph is red and its segment and corresponding reference line are blue")]
 #[then("the second glyph appears red and its segment and long reference line appear blue")]
 #[then("the first segment is purple and its constraint glyph is no longer red")]
-#[then(
-    "the first segment returns to its unselected color and its reference line is no longer shown"
-)]
 #[then("the second segment and its reference line appear green under the pointer")]
-#[then(
-    "the second segment returns to its unselected color and its reference line is no longer shown"
-)]
 #[then("the second segment appears green under the pointer")]
 #[then("the first segment and its constraint reference line appear green under the pointer")]
 #[then(
+    "the first segment returns to its unselected color and its reference line is no longer shown"
+)]
+#[then(
+    "the second segment returns to its unselected color and its reference line is no longer shown"
+)]
+#[then(
     "the first segment and its geometric constraint reference line appear green under the pointer"
 )]
-fn then_two_segments_present(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(
-        sketch3d_entities(world, sid).len() >= 2,
-        "expected both segments in active 3D sketch"
-    );
+fn color_of_a_segment(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the context list offers Hide, Delete, Show All Constraints, and Hide All Constraints")]
