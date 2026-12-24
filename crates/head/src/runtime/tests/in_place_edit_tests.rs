@@ -3,10 +3,7 @@
 
 use super::*;
 use oblikovati_api::wire::*;
-use oblikovati_command_core::PanelValue;
-use oblikovati_gui::{
-    AssemblyPanelKind, GuiBrowserChoice, GuiInPlaceReturns, GuiShellAction, PropertyPanelEvent,
-};
+use oblikovati_gui::{GuiBrowserChoice, GuiInPlaceReturns, GuiShellAction};
 use oblikovati_viewport::ViewportTriangle;
 use serde_json::json;
 
@@ -127,56 +124,4 @@ fn the_return_button_ends_an_open_sketch_first() {
     assert_eq!(front(&desktop), "Box");
     desktop.start_command("Assembly.Return").unwrap();
     assert_eq!(front(&desktop), "Sub");
-}
-
-fn create_in_place(desktop: &mut Desktop, changes: &[(&str, PanelValue)]) -> String {
-    desktop.start_command("Assembly.CreateInPlace").unwrap();
-    for (field, value) in changes {
-        let field_id = (*field).to_owned();
-        let value = value.clone();
-        desktop.handle_property_panel_event(&PropertyPanelEvent::FieldChanged { field_id, value });
-    }
-    let made = desktop.commit_assembly_panel_via_wire(AssemblyPanelKind::InPlaceEdit);
-    show(desktop);
-    made.unwrap()
-}
-
-#[test]
-fn create_in_place_makes_a_part_and_edits_it_in_the_assembly() {
-    let _lease = lock_gui_runtime();
-    let mut desktop = nested();
-    let name = ("component_name", PanelValue::Text("Cover".into()));
-    let bom = ("bom_structure", PanelValue::Choice("Purchased".into()));
-    create_in_place(&mut desktop, &[name, bom]);
-    assert_eq!(
-        (front(&desktop).as_str(), returns(&desktop)),
-        ("Cover", [true, false])
-    );
-    desktop.start_command("Assembly.Return").unwrap();
-    let placed = call_wire(&mut desktop, METHOD_ASSEMBLY_OCCURRENCES, json!({}));
-    assert_eq!(placed["occurrences"][2]["name"], "Cover:1", "{placed}");
-    assert_ne!(placed["occurrences"][2]["virtual"], true, "{placed}");
-    // The return, the edit in place, and the new component.
-    for _ in 0..3 {
-        desktop.start_command("Edit.Undo").unwrap();
-    }
-    let placed = call_wire(&mut desktop, METHOD_ASSEMBLY_OCCURRENCES, json!({}));
-    assert_eq!(
-        placed["occurrences"].as_array().unwrap().len(),
-        2,
-        "{placed}"
-    );
-}
-
-#[test]
-fn a_virtual_component_has_no_document_to_edit() {
-    let _lease = lock_gui_runtime();
-    let mut desktop = nested();
-    let documents = desktop.workspace.documents().len();
-    let grease = ("component_name", PanelValue::Text("Grease".into()));
-    let kind = ("virtual_component", PanelValue::Toggle(true));
-    let status = create_in_place(&mut desktop, &[grease, kind]);
-    assert_eq!(status, "Created virtual component Grease");
-    assert_eq!(front(&desktop), "Top");
-    assert_eq!(desktop.workspace.documents().len(), documents);
 }

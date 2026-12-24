@@ -105,10 +105,58 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(item)
     }
 
+    /// Each component of the active Assembly that a view line (point, unit direction) goes
+    /// through, from the front to the back, with the first point on it. `spans` are the visible
+    /// parts of the line, as in [`Self::pick_active_surface`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let line = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
+    /// assert!(ws.components_on_line(line, &[]).is_err());
+    /// ```
+    pub fn components_on_line(
+        &mut self,
+        line: [Point; 2],
+        spans: &[([f64; 2], bool)],
+    ) -> Result<Vec<(u64, Point)>, WorkspaceError> {
+        let shown = self.shown_components()?;
+        let sight = ViewSight {
+            line,
+            spans: spans.to_vec(),
+            aperture: [0.0; 2],
+        };
+        let mut faces = Vec::new();
+        for placed in &shown {
+            faces.extend(self.face_of_component(placed, &sight)?);
+        }
+        faces.sort_by(|a, b| a.reach.total_cmp(&b.reach));
+        let mut found: Vec<(u64, Point)> = Vec::new();
+        for face in faces {
+            let id = face.placed.occurrence_path[0];
+            if found.iter().all(|(other, _)| *other != id) {
+                let [start, along] = line;
+                found.push((
+                    id,
+                    std::array::from_fn(|i| start[i] + along[i] * face.reach),
+                ));
+            }
+        }
+        Ok(found)
+    }
+
     fn shown_components(&mut self) -> Result<Vec<EvaluatedOccurrence>, WorkspaceError> {
         let id = self.active_assembly().ok_or_else(|| {
             refused("pick of a component: expected an active Assembly".to_owned())
         })?;
+        self.shown_components_of(id)
+    }
+
+    pub(crate) fn shown_components_of(
+        &mut self,
+        id: DocumentId,
+    ) -> Result<Vec<EvaluatedOccurrence>, WorkspaceError> {
         self.state.ensure_component_evaluated(id)?;
         let evaluated = self.evaluate_assembly(id)?;
         if evaluated.load_mode() == AssemblyLoadMode::Express {
@@ -196,11 +244,17 @@ impl<F: DocumentFiles> Workspace<F> {
 
     /// The open part at the end of an occurrence path of the active assembly.
     fn component_part(&self, path: &[u64]) -> Result<&PartDocument, WorkspaceError> {
-        let missing = || {
-            let reason = format!("component {path:?}: expected the path of an open Part");
-            refused(reason)
-        };
-        let mut id = self.active_assembly().ok_or_else(missing)?;
+        let assembly = self.active_assembly();
+        self.part_below(assembly.ok_or_else(|| missing_part(path))?, path)
+    }
+
+    fn part_below(
+        &self,
+        assembly: DocumentId,
+        path: &[u64],
+    ) -> Result<&PartDocument, WorkspaceError> {
+        let missing = || missing_part(path);
+        let mut id = assembly;
         for step in path {
             id = self.component_document(id, *step).ok_or_else(missing)?;
         }
@@ -224,22 +278,25 @@ impl<F: DocumentFiles> Workspace<F> {
         }
         let (path, geometry) = component_path(item)?;
         let shown = self.shown_components()?;
+        let assembly = self.active_assembly();
+        let assembly = assembly.ok_or_else(|| missing_part(&path))?;
         let mut lines = Segments::new();
         for placed in &shown {
             if placed.occurrence_path.starts_with(&path) {
-                lines.extend(self.outline_in_assembly(placed, geometry)?);
+                lines.extend(self.outline_below(assembly, placed, geometry)?);
             }
         }
         Ok(lines)
     }
 
     /// The border of one item of a placed part, or of all its bodies.
-    fn outline_in_assembly(
+    pub(crate) fn outline_below(
         &self,
+        assembly: DocumentId,
         placed: &EvaluatedOccurrence,
         geometry: Option<&str>,
     ) -> Result<Segments, WorkspaceError> {
-        let part = self.component_part(&placed.occurrence_path)?;
+        let part = self.part_below(assembly, &placed.occurrence_path)?;
         let bodies = (0..placed.bodies.len()).map(|index| format!("body/{index}"));
         let items = geometry.map_or_else(|| bodies.collect(), |item| vec![item.to_owned()]);
         let mut lines = Segments::new();
@@ -364,4 +421,10 @@ fn key_bytes(hex: &str) -> Option<Vec<u8>> {
 
 fn refused(reason: String) -> WorkspaceError {
     WorkspaceError::Invalid(reason)
+}
+
+fn missing_part(path: &[u64]) -> WorkspaceError {
+    refused(format!(
+        "component {path:?}: expected the path of an open Part"
+    ))
 }

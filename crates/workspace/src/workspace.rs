@@ -81,6 +81,9 @@ impl<F: DocumentFiles> Workspace<F> {
         guids: &mut dyn GuidSource,
     ) -> Result<DocumentId, WorkspaceError> {
         let (canonical, bytes) = self.read_canonical(path)?;
+        if let Some(id) = self.show_background_file(&canonical)? {
+            return Ok(id);
+        }
         let id = self.state.allocate_document_id()?;
         let undo = self.state.preferences.options.undo_depth;
         let (mut session, camera) =
@@ -94,6 +97,9 @@ impl<F: DocumentFiles> Workspace<F> {
             .insert_opened_with_camera(id, kind, session, camera);
         self.state.auto_link_references(id);
         self.state.refresh_links(id)?;
+        if kind == DocumentKind::Assembly {
+            let _ = self.open_components_behind(id, version, guids)?;
+        }
         Ok(id)
     }
 
@@ -154,6 +160,7 @@ impl<F: DocumentFiles> Workspace<F> {
         copy: Option<&NewFileMetadata>,
         guids: &mut dyn GuidSource,
     ) -> Result<(FileIdentity, Vec<u8>, Vec<SaveWarning>), WorkspaceError> {
+        let express = self.state.refresh_express_view(id);
         let snap = self.state.linked_part_snapshot(id);
         let (cam, proj) = self.state.camera_for_document(id);
         let ctx = SaveEncodeContext {
@@ -167,7 +174,10 @@ impl<F: DocumentFiles> Workspace<F> {
             camera: (&cam, proj),
             picture: self.state.session_scalars.document_pictures.get(&id),
         };
-        encode_for_save(self.state.require_document(id)?, ctx)
+        let (identity, bytes, mut warnings) =
+            encode_for_save(self.state.require_document(id)?, ctx)?;
+        warnings.extend(express);
+        Ok((identity, bytes, warnings))
     }
 
     /// Save a copy of an open document to `destination` without changing its live path or identity.

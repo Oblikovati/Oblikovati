@@ -188,7 +188,7 @@ def walk(node, depth):
     try:
         st = node.get_state_set()
         enabled = bool(st.contains(Atspi.StateType.ENABLED))
-        checked = bool(st.contains(Atspi.StateType.CHECKED) or st.contains(Atspi.StateType.SELECTED))
+        checked = bool(st.contains(Atspi.StateType.CHECKED) or st.contains(Atspi.StateType.PRESSED) or st.contains(Atspi.StateType.SELECTED))
     except Exception:
         pass
     try:

@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The relationships of an assembly for its windows and its browser (#4433).
+
+use crate::{types::WorkspaceError, workspace::Workspace};
+use oblikovati_api::types::Matrix;
+use oblikovati_assembly::{
+    AssemblyCommandSlice, AssemblyDocument, RelationshipChange, RelationshipKey, RelationshipRecord,
+};
+use oblikovati_foundation::{Dimension, DocumentId};
+use oblikovati_storage::DocumentFiles;
+use std::collections::BTreeSet;
+
+/// What a change of a relationship does, before the assembly changes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RelationshipPreview {
+    /// The relationship that the change makes or changes.
+    pub key: RelationshipKey,
+    /// The components that move, with their new placement.
+    pub moved: Vec<(u64, Matrix)>,
+    /// The relationships that the solver can no longer hold together with the others.
+    pub conflicts: Vec<RelationshipKey>,
+}
+
+impl<F: DocumentFiles> Workspace<F> {
+    /// The constraints and the joints of the assembly in front.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.relationship_records().is_empty());
+    /// ```
+    pub fn relationship_records(&self) -> Vec<RelationshipRecord> {
+        let session = self.active_document().and_then(|it| it.as_assembly());
+        session.map_or_else(Vec::new, |it| it.document().relationship_records())
+    }
+
+    /// Change one relationship of an assembly as one undo step.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::{RelationshipChange, RelationshipKey};
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let id = oblikovati_foundation::DocumentId::new(7).unwrap();
+    /// let change = RelationshipChange::Delete(RelationshipKey::Joint(1));
+    /// assert!(ws.change_relationship(id, "Delete", &change).is_err());
+    /// ```
+    pub fn change_relationship(
+        &mut self,
+        assembly: DocumentId,
+        label: &str,
+        change: &RelationshipChange,
+    ) -> Result<RelationshipKey, WorkspaceError> {
+        let sources = self.state.assembly_sources(assembly);
+        let edited = self.edit_assembly(assembly, label, |doc| {
+            AssemblyCommandSlice::change_relationship(doc, &sources, change)
+        });
+        edited.map(|(key, _)| key)
+    }
+
+    /// The number that a text means, in centimeters, radians, or without a unit. A number without
+    /// a unit is in `unit`: "mm", "deg", "s" (seconds), or "ul". The text can use the parameters of
+    /// the assembly.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let id = oblikovati_foundation::DocumentId::new(7).unwrap();
+    /// assert!(ws.assembly_quantity(id, "15 mm", "mm").is_err(), "no assembly is open");
+    /// ```
+    pub fn assembly_quantity(
+        &self,
+        assembly: DocumentId,
+        text: &str,
+        unit: &str,
+    ) -> Result<f64, WorkspaceError> {
+        let document = self.state.require_assembly(assembly)?.document();
+        let wanted = match unit {
+            "mm" => Dimension::Length,
+            "deg" => Dimension::Angle,
+            "s" => Dimension::Time,
+            _ => Dimension::Unitless,
+        };
+        let read = |text: &str| document.parameters().evaluate_expression(text.trim());
+        let refused = |cause: String| {
+            WorkspaceError::Invalid(format!(
+                "value {text:?}: expected a value in {unit}; {cause}"
+            ))
+        };
+        let value = read(text).map_err(|cause| refused(cause.to_string()))?;
+        if value.dimension == wanted {
+            return Ok(value.value);
+        }
+        if value.dimension != Dimension::Unitless {
+            return Err(refused(format!("got {:?}", value.dimension)));
+        }
+        let with_unit = read(&format!("({}) * 1 {unit}", text.trim()));
+        Ok(with_unit.map_err(|cause| refused(cause.to_string()))?.value)
+    }
+
+    /// Solve a change on a copy of the assembly.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::{RelationshipChange, RelationshipKey};
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let id = oblikovati_foundation::DocumentId::new(7).unwrap();
+    /// let change = RelationshipChange::Suppress(RelationshipKey::Joint(1), true);
+    /// assert!(ws.preview_relationship(id, &change).is_err());
+    /// ```
+    pub fn preview_relationship(
+        &mut self,
+        assembly: DocumentId,
+        change: &RelationshipChange,
+    ) -> Result<RelationshipPreview, WorkspaceError> {
+        let sources = self.state.assembly_sources(assembly);
+        let before = self.state.require_assembly(assembly)?.document();
+        let mut after = before.clone();
+        let key = AssemblyCommandSlice::change_relationship(&mut after, &sources, change)?;
+        let known = unhealthy(before);
+        Ok(RelationshipPreview {
+            key,
+            moved: moved_components(before, &after)?,
+            conflicts: unhealthy(&after).difference(&known).copied().collect(),
+        })
+    }
+}
+
+fn unhealthy(assembly: &AssemblyDocument) -> BTreeSet<RelationshipKey> {
+    let records = assembly.relationship_records().into_iter();
+    let unhealthy = records.filter(|record| !record.is_healthy());
+    unhealthy.map(|record| record.key()).collect()
+}
+
+fn moved_components(
+    before: &AssemblyDocument,
+    after: &AssemblyDocument,
+) -> Result<Vec<(u64, Matrix)>, WorkspaceError> {
+    let pairs = before.occurrences().iter().zip(after.occurrences());
+    let moved = pairs.filter(|(old, new)| old.transform != new.transform);
+    moved
+        .map(|(_, new)| {
+            let placement = new.placement().map_err(WorkspaceError::Invalid)?;
+            Ok((new.session_id, placement))
+        })
+        .collect()
+}

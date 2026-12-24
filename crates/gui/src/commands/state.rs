@@ -87,6 +87,22 @@ pub struct GuiCommandState {
     pub transaction_open: bool,
     /// Where Return can go from a component that is edited in its assembly.
     pub in_place_returns: crate::declarative::GuiInPlaceReturns,
+    /// The Create In-Place Component window is open.
+    pub component_creation: Option<crate::GuiComponentCreation>,
+    /// The component whose Properties window is open.
+    pub component_properties: Option<crate::GuiComponentProperties>,
+    /// Place Constraint or Edit Constraint, or its warning, is open.
+    pub relationship_window: Option<crate::GuiRelationshipWindow>,
+    /// The Drive or the Modify window of a relationship is open.
+    pub motion_window: Option<crate::GuiMotionWindow>,
+    /// The notice before a component is suppressed or comes back is open.
+    pub suppression_notice: bool,
+    /// The Place Component window is open.
+    pub choosing_component: bool,
+    /// Components below the last click, for Select Other.
+    pub select_other: Option<crate::GuiPartSelectOther>,
+    /// The next drag in the viewport moves a component.
+    pub free_move_active: bool,
     /// The owner has a certified extrusion service.
     pub extrude_available: bool,
     /// The Dimension tool runs: one click on a label opens its value.

@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Place Constraint and Edit Constraint with a real pointer (#4433).
+
+use super::browser_rows_tests::Probe;
+use crate::{
+    GuiCommandState, GuiConflictAnswer, GuiConstraintDraft, GuiConstraintKind, GuiJointKind,
+    GuiPointerButton, GuiRelationshipAction, GuiRelationshipConflict, GuiRelationshipId,
+    GuiRelationshipSide, GuiRelationshipWindow, GuiShellAction,
+};
+
+fn side(label: &str) -> GuiRelationshipSide {
+    GuiRelationshipSide {
+        component: 1,
+        entity: "YZ Plane".into(),
+        label: label.into(),
+        item: String::new(),
+    }
+}
+
+fn window() -> GuiRelationshipWindow {
+    GuiRelationshipWindow {
+        draft: Some(GuiConstraintDraft {
+            value: "0.000 mm".into(),
+            preview: true,
+            ..Default::default()
+        }),
+        ..Default::default()
+    }
+}
+
+fn probe(window: GuiRelationshipWindow) -> Probe {
+    Probe::new(GuiCommandState {
+        document: Some(12),
+        authoring: crate::GuiAuthoringContext::OtherDocument,
+        relationship_window: Some(window),
+        ..Default::default()
+    })
+}
+
+fn asked(probe: &mut Probe, label: &str) -> Vec<GuiRelationshipAction> {
+    let actions = probe.press(label, GuiPointerButton::Left).into_iter();
+    actions
+        .filter_map(|action| match action {
+            GuiShellAction::Relationship(action) => Some(action),
+            _ => None,
+        })
+        .collect()
+}
+
+fn changed(probe: &mut Probe, label: &str) -> GuiConstraintDraft {
+    match asked(probe, label).into_iter().next() {
+        Some(GuiRelationshipAction::Change(draft)) => *draft,
+        other => panic!("{label}: expected changed inputs, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_type_brings_its_own_value_and_solutions() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = probe(window());
+    let angle = changed(&mut probe, "Angle");
+    assert_eq!(
+        (angle.kind, angle.value.as_str()),
+        (GuiConstraintKind::Angle, "0.000 deg")
+    );
+    let motion = changed(&mut probe, "Motion");
+    assert_eq!(
+        (motion.kind, motion.value.as_str()),
+        (GuiConstraintKind::Rotation, "1.000 ul")
+    );
+    assert_eq!(changed(&mut probe, "Flush").solution, 1);
+}
+
+#[test]
+fn a_reference_vector_opens_the_third_selection() {
+    let _lease = crate::test_context::acquire();
+    let mut open = window();
+    let draft = open.draft.as_mut().unwrap();
+    draft.kind = GuiConstraintKind::Angle;
+    draft.sides[0] = vec![side("A")];
+    draft.sides[1] = vec![side("B")];
+    let mut probe = probe(open);
+    assert!(!probe.find("3").enabled);
+    let vector = changed(&mut probe, "Explicit Reference Vector");
+    assert_eq!((vector.solution, vector.active), (2, 2));
+}
+
+#[test]
+fn only_inputs_that_make_a_relationship_can_be_accepted() {
+    let _lease = crate::test_context::acquire();
+    let mut open = window();
+    open.refusal = "value \"x\": expected a value in mm".into();
+    let mut refused = probe(open.clone());
+    assert!(!refused.find("OK").enabled);
+    assert!(asked(&mut refused, "Apply").is_empty());
+    open.can_accept = true;
+    open.refusal.clear();
+    refused.request.commands.relationship_window = Some(open);
+    assert_eq!(asked(&mut refused, "OK"), [GuiRelationshipAction::Accept]);
+    assert_eq!(asked(&mut refused, "Apply"), [GuiRelationshipAction::Apply]);
+    assert_eq!(
+        asked(&mut refused, "Cancel"),
+        [GuiRelationshipAction::Close]
+    );
+}
+
+#[test]
+fn the_limits_open_below_the_buttons() {
+    let _lease = crate::test_context::acquire();
+    let mut open = window();
+    open.editing = Some(GuiRelationshipId::Constraint(1));
+    let mut probe = probe(open.clone());
+    let expanded = changed(&mut probe, ">>");
+    assert!(expanded.expanded);
+    open.draft = Some(expanded);
+    probe.request.commands.relationship_window = Some(open);
+    assert!(!probe.find("Maximum Value").enabled);
+    assert_eq!(
+        changed(&mut probe, "Maximum").maximum.as_deref(),
+        Some("0.000 mm")
+    );
+    assert!(changed(&mut probe, "Use Offset As Resting Position").resting);
+}
+
+#[test]
+fn the_warning_waits_for_an_answer() {
+    let _lease = crate::test_context::acquire();
+    let mut open = window();
+    open.conflict = Some(GuiRelationshipConflict {
+        count: 1,
+        unsuppress: false,
+    });
+    let mut probe = probe(open.clone());
+    let answer = GuiRelationshipAction::Answer;
+    let accept = asked(&mut probe, "Accept the relationship");
+    assert_eq!(accept, [answer(GuiConflictAnswer::Accept)]);
+    open.conflict.as_mut().unwrap().unsuppress = true;
+    probe.request.commands.relationship_window = Some(open);
+    let undo = asked(&mut probe, "Undo this change to suppression status");
+    assert_eq!(undo, [answer(GuiConflictAnswer::Cancel)]);
+}
+
+#[test]
+fn the_type_of_a_joint_decides_which_limits_are_active() {
+    let _lease = crate::test_context::acquire();
+    let mut open = window();
+    let draft = open.draft.as_mut().unwrap();
+    draft.kind = GuiConstraintKind::Joint(GuiJointKind::Rotational);
+    let mut probe = probe(open.clone());
+    assert!(!probe.find("Gap").enabled, "there are no origins yet");
+    assert!(probe.find("Place Joint").enabled);
+    let limits = changed(&mut probe, "Limits");
+    assert!(limits.joint.shows_limits);
+    open.draft = Some(limits);
+    probe.request.commands.relationship_window = Some(open);
+    assert!(probe.find("Angular Current (i)").enabled);
+    assert!(!probe.find("Linear Current (i)").enabled);
+    assert!(!probe.find("Angular Start").enabled);
+}
+
+#[test]
+fn a_question_about_an_origin_has_two_answers() {
+    let _lease = crate::test_context::acquire();
+    let mut open = window();
+    open.draft.as_mut().unwrap().kind = GuiConstraintKind::Joint(GuiJointKind::Automatic);
+    open.question = "Do you want to continue?".into();
+    let mut probe = probe(open);
+    assert_eq!(
+        asked(&mut probe, "Yes"),
+        [GuiRelationshipAction::Confirm(true)]
+    );
+    assert_eq!(
+        asked(&mut probe, "No"),
+        [GuiRelationshipAction::Confirm(false)]
+    );
+}

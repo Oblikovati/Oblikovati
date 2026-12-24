@@ -181,7 +181,14 @@ impl OpenDocument {
         }
     }
 
-    pub(crate) fn metadata(&self) -> &DocumentMetadata {
+    /// The type, the author, and the other facts of the document itself.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # let document: oblikovati_workspace::OpenDocument = todo!();
+    /// let sub_type = &document.metadata().sub_type;
+    /// ```
+    pub fn metadata(&self) -> &DocumentMetadata {
         match self {
             Self::Part(s) => s.document().base().metadata(),
             Self::Assembly(s) => s.document().base().metadata(),

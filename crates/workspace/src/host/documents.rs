@@ -228,6 +228,10 @@ fn close_one_document<F: DocumentFiles>(
     force: bool,
 ) -> Result<Vec<SaveWarning>, Error> {
     let mut warnings = Vec::new();
+    if ws.state.document(id).is_none() {
+        // A component closed together with the last assembly that used it.
+        return Ok(warnings);
+    }
     let dirty = ws.state.document(id).is_some_and(OpenDocument::is_dirty);
     if !force && dirty {
         let saved = ws.save_document(id, version, guids).map_err(ws_err)?;
@@ -453,7 +457,7 @@ pub(super) fn document_info(ws: &WorkspaceState, id: DocumentId) -> Result<Docum
         type_: doc_kind_label(doc.kind()).to_owned(),
         sub_type: doc.metadata().sub_type.clone(),
         dirty: doc.is_dirty(),
-        visible: true,
+        visible: !ws.is_background(id),
         active: ws.active_document_id() == Some(id),
         express: ws.is_express_document(id),
     })

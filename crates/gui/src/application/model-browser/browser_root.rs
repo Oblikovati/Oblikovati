@@ -71,7 +71,13 @@ pub(crate) fn root_row(
     let position = ui.cursor_screen_pos();
     let chosen =
         crate::widget_abi::selectable(ui, "##browser-root-row", browser.root_selected, false);
-    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::TreeItem, &caption, true);
+    crate::accessibility::record_last_item_checked(
+        ui,
+        crate::GuiAccessibleRole::TreeItem,
+        &caption,
+        true,
+        Some(browser.root_selected),
+    );
     crate::browser::browser_art::prefix(ui, view, glyph, position);
     crate::widget_abi::literal_text(
         ui,

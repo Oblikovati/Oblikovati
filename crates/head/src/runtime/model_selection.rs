@@ -17,6 +17,8 @@ pub(super) struct ModelSelection {
     whole_document: bool,
     /// Model position of the click that selected a face.
     face_point: Option<[f64; 3]>,
+    /// The row that stays marked after a click beside the model, as the place in the browser.
+    last_component: Option<String>,
 }
 
 /// How a click changes the items that are selected already.
@@ -41,6 +43,11 @@ impl ModelSelection {
         }
         self.whole_document = false;
         self.face_point = None;
+        self.last_component = None;
+    }
+
+    fn marks_component(&self, item: &String) -> bool {
+        self.items.contains(item) || self.last_component.as_ref() == Some(item)
     }
 
     fn numbers(&self, prefix: &str) -> impl Iterator<Item = u64> {
@@ -76,12 +83,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 ..
             } => self.click_model(*document, *pixel, mode_of(*toggle)),
             GuiShellAction::ContextClickModel { document, pixel } => {
+                if self.is_active_kind(DocumentKind::Assembly) {
+                    return Some(self.context_click_assembly(*document, *pixel));
+                }
                 let done = self.click_model(*document, *pixel, ClickMode::Keep);
                 self.open_part_menu();
                 done
             }
             _ => return None,
         })
+    }
+
+    fn context_click_assembly(&mut self, document: u64, pixel: [i32; 2]) -> Result<(), String> {
+        if !self.places_component() {
+            self.click_model(document, pixel, ClickMode::Keep)?;
+        }
+        self.open_assembly_menu(document, pixel)
     }
 
     /// A click on a browser row; an open panel takes the row for its active field.
@@ -92,6 +109,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         mode: ClickMode,
     ) -> Result<(), String> {
         self.require_active(document)?;
+        if self.waits_for_base_plane() {
+            return self.place_waiting_component(&row);
+        }
+        if self.takes_relationship_items() {
+            return self.offer_relationship_item(&row);
+        }
         if self.panel_takes_items() {
             return self.offer_row_to_panel(&row);
         }
@@ -109,13 +132,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         mode: ClickMode,
     ) -> Result<(), String> {
         self.require_active(document)?;
+        if self.places_component() {
+            return self.place_component_at(pixel);
+        }
+        self.close_select_other();
         let shows_items = self.is_active_part() || self.is_active_kind(DocumentKind::Assembly);
         if self.panel_takes_items() || !shows_items {
             return Ok(());
         }
         match self.filtered_item_at(pixel)? {
             Some(item) => self.select_model_item(item, pixel, mode)?,
-            None if mode == ClickMode::Replace => self.clear_model_items(),
+            None if mode == ClickMode::Replace => self.leave_component_row(),
             None => {}
         }
         self.report_model_selection();
@@ -171,6 +198,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.selection = ModelSelection::default();
     }
 
+    /// A click beside the model selects nothing, but the browser keeps its place.
+    fn leave_component_row(&mut self) {
+        let selection = self.model_selection();
+        let last = match selection.items.as_slice() {
+            [only] if only.starts_with("occurrence/") => Some(only.clone()),
+            _ => None,
+        };
+        self.clear_model_items();
+        self.model_selection().last_component = last;
+    }
+
     /// Escape without a panel; false when nothing was selected.
     pub(super) fn clear_model_selection(&mut self) -> bool {
         let selection = &self.frame.selection;
@@ -203,7 +241,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         mark_rows(browser, selection);
         let mut components = self.frame.projection.components().iter();
-        let chosen = components.find(|(item, _)| selection.items.contains(item));
+        let chosen = components.find(|(item, _)| selection.marks_component(item));
         browser.selected_occurrence = chosen.map(|(_, path)| path.clone());
         browser
             .focused_occurrence

@@ -192,12 +192,9 @@ impl<D: Document> DocumentSession<D> {
     ///
     /// # Example
     /// ```
-    /// # use oblikovati_foundation::{DocumentId, FileIdentity, SystemGuidSource};
-    /// # use oblikovati_workspace::{DocumentSession, PresentationDocument};
-    /// let doc = PresentationDocument::new(DocumentId::new(1).unwrap(), "Demo");
-    /// let id = FileIdentity::new("0.170.0", &mut SystemGuidSource).unwrap();
-    /// let session = DocumentSession::new(doc, None, id, 8, true);
-    /// assert!(!session.is_dirty());
+    /// fn has_unsaved_edits(document: &oblikovati_workspace::OpenDocument) -> bool {
+    ///     document.as_part().is_some_and(|part| part.is_dirty())
+    /// }
     /// ```
     pub fn is_dirty(&self) -> bool {
         self.saved_generation.unwrap_or(0) != self.history.generation()

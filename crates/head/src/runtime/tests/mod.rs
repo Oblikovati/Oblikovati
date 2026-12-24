@@ -3,9 +3,9 @@
 //! keyboard routing, Model Browser unified edit, `AccessKit`, and zero-Martensite isolation.
 
 mod accessibility_tests;
+mod angle_field_tests;
 mod api_inventory_tests;
 mod application_options_tests;
-mod assembly_constraint_request_tests;
 mod assembly_panel_helper_tests;
 mod assembly_panel_picks_tests;
 mod assembly_panels_tests;
@@ -14,6 +14,8 @@ mod client_graphics_tests;
 mod close_prompt_tests;
 mod color_scheme_tests;
 mod command_words_tests;
+mod component_creation_tests;
+mod component_properties_tests;
 mod design_view_tests;
 mod document_loading_tests;
 mod document_projection_tests;
@@ -24,6 +26,7 @@ mod drawing_window_tests;
 mod express_producer_tests;
 mod feature_preview_tests;
 mod frame_command_guard_tests;
+mod free_move_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod front_picture_tests;
 mod gizmo_tests;
@@ -40,8 +43,11 @@ mod parameter_editor_tests;
 mod part_analysis_tests;
 mod part_panel_picks_tests;
 mod part_panels_tests;
+mod place_component_tests;
 mod point_cloud_tests;
 mod prompt_modals_tests;
+mod relationship_motion_tests;
+mod relationship_window_tests;
 mod ribbon_command_guard_tests;
 mod runtime_source_tests;
 pub(super) mod sheet_view_tests;
@@ -181,7 +187,7 @@ fn desktop_runtime_routes_keyboard_commands_display_host_wire_and_accesskit() {
         "Modify.Shell",
         "WorkPlane.Offset",
         "Sketch.Line",
-        "Assembly.Place",
+        "Assembly.Copy",
         "Drawing.BaseView",
     ] {
         rt.start_command(cmd_id).unwrap();

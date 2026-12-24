@@ -53,6 +53,14 @@ pub(crate) fn park_reusable(mut process: AppProcess, window: Option<OsWindowInfo
     });
 }
 
+/// Close the process that waits in the pool, so that only one window can take the native input.
+pub(crate) fn discard_parked() {
+    let parked = POOLED_APP.with(|slot| slot.borrow_mut().take());
+    if let Some(mut app) = parked {
+        app.process.shutdown();
+    }
+}
+
 fn refuse_open_dialog(process: &AppProcess) -> Result<(), String> {
     let nodes = crate::a11y::query_accessible_widgets(process.pid())?;
     match nodes.iter().find(|node| node.role == "dialog") {

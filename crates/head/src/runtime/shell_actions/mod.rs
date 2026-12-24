@@ -3,14 +3,17 @@
 //!
 //! An action does its work, or the status line says by name that it is not available.
 
+pub(in crate::runtime) mod assembly_menu;
 mod browser;
 pub(in crate::runtime) mod command_names;
+pub(super) mod components;
 pub(super) mod documents;
 mod drawing_sheets;
 mod panels;
 mod parameters;
 mod part_analysis;
 pub(in crate::runtime) mod pictures;
+pub(in crate::runtime) mod place_component;
 mod preferences;
 pub(in crate::runtime) mod properties;
 mod representations;

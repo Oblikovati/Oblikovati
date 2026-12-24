@@ -14,6 +14,8 @@ pub(super) use appearance_tools::highlight_new;
 mod appearance_view;
 #[path = "ribbon_panel_contents/factory_scope.rs"]
 mod factory_scope;
+#[path = "ribbon_panel_contents/free_move_button.rs"]
+mod free_move_button;
 #[path = "ribbon_panel_contents/freeform.rs"]
 mod freeform;
 #[path = "ribbon_panel_contents/muted.rs"]

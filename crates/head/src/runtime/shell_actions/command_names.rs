@@ -48,7 +48,6 @@ const PANEL_NAMES: &[(&str, &str)] = &[
     ),
     ("Work.Plane.ThreePoints", "WorkPlane.ThroughThreePoints"),
     ("Work.Plane.TwoCoplanarEdges", "WorkPlane.TwoEdges"),
-    ("Assembly.CreateInPlace", "Assembly.InPlaceEdit"),
     ("Assembly.Mate", "Assembly.Constraint"),
     ("Modify.BendPart", "Part.BendPart"),
     ("Modify.Finish", "Part.Finish"),
@@ -80,26 +79,6 @@ const PANEL_NAMES: &[(&str, &str)] = &[
 
 /// A command that opens a panel with one choice made: (command, panel, field, choice).
 const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
-    ("Assembly.Angle", "Assembly.Constraint", "type", "Angle"),
-    ("Assembly.Flush", "Assembly.Constraint", "type", "Flush"),
-    ("Assembly.Insert", "Assembly.Constraint", "type", "Insert"),
-    ("Assembly.Tangent", "Assembly.Constraint", "type", "Tangent"),
-    ("Assembly.JointBall", "Assembly.Joint", "type", "Ball"),
-    (
-        "Assembly.JointCylindrical",
-        "Assembly.Joint",
-        "type",
-        "Cylindrical",
-    ),
-    ("Assembly.JointPlanar", "Assembly.Joint", "type", "Planar"),
-    ("Assembly.JointRigid", "Assembly.Joint", "type", "Rigid"),
-    (
-        "Assembly.JointRotational",
-        "Assembly.Joint",
-        "type",
-        "Rotational",
-    ),
-    ("Assembly.JointSlider", "Assembly.Joint", "type", "Slider"),
     (
         "Assembly.CircularPattern",
         "Assembly.Pattern",

@@ -7,6 +7,7 @@ use oblikovati_api::{
     wire::MarkingMenuView,
 };
 use oblikovati_command_core::{MarkingMenuDisplay, MarkingMenuOverflow};
+use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::{
     GuiMarkingSector, GuiShellAction, GuiViewportMenu, GuiViewportMenuRow, marking_commands,
 };
@@ -21,6 +22,9 @@ pub(super) enum OpenMenu {
     Measure,
     /// What a click in the open sketch selects first.
     Priority,
+    Assembly,
+    /// The controls of the component that follows the cursor.
+    Placement,
 }
 
 /// The menu that is open, or that was open last.
@@ -78,12 +82,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             OpenMenu::Measure => self.measure_rows(),
             OpenMenu::Priority if self.marks_take_the_mouse() => self.priority_rows(),
             OpenMenu::Priority => Vec::new(),
+            OpenMenu::Assembly => return self.assembly_menu(),
+            OpenMenu::Placement if self.places_component() => {
+                let sectors = self.placement_sectors();
+                return Some(self.menu_of(sectors, self.placement_rows()));
+            }
+            OpenMenu::Placement => Vec::new(),
         };
-        (!rows.is_empty()).then(|| GuiViewportMenu {
+        (!rows.is_empty()).then(|| self.menu_of(Vec::new(), rows))
+    }
+
+    fn assembly_menu(&self) -> Option<GuiViewportMenu> {
+        let is_shown = self.is_active_kind(DocumentKind::Assembly) && !self.places_component();
+        is_shown.then(|| self.menu_of(self.assembly_sectors(), self.assembly_rows()))
+    }
+
+    fn menu_of(
+        &self,
+        sectors: Vec<GuiMarkingSector>,
+        rows: Vec<GuiViewportMenuRow>,
+    ) -> GuiViewportMenu {
+        GuiViewportMenu {
             token: self.frame.viewport_menu.token,
-            sectors: Vec::new(),
+            sectors,
             rows,
-        })
+        }
     }
 
     fn environment_menu(&self, environment: Environment) -> Option<GuiViewportMenu> {
@@ -127,7 +150,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The row of a command that the user chose; a command without work in this version is gray.
-    fn command_row(&self, environment: Environment, command: &str) -> GuiViewportMenuRow {
+    pub(super) fn command_row(
+        &self,
+        environment: Environment,
+        command: &str,
+    ) -> GuiViewportMenuRow {
         let catalog = self.workspace.repl().catalog();
         let known = catalog.resolve_id_or_alias(command);
         let mut names = marking_commands(environment).iter();

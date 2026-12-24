@@ -3,6 +3,7 @@
 //! `features/assembly/assembly-document-saving` (#4302).
 
 use super::{active_doc_wire, expect_occurrences_visible};
+use crate::steps::expect;
 use crate::{
     steps::assembly::helpers::{
         assert_widget_absent, capture_assembly_frame, click_widget_live, ensure_assembly_document,
@@ -104,7 +105,7 @@ fn component_geometry_displayed(world: &mut BddWorld) {
 #[then("the Save As window does not open")]
 #[then("no Save As window opens")]
 fn save_as_does_not_open(world: &mut BddWorld) {
-    assert_widget_absent(world, "Save As");
+    expect::panel_open(world, &["Save As"], false);
 }
 
 #[then("the saved assembly remains active")]

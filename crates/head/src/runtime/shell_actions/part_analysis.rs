@@ -2,7 +2,6 @@
 //! Commands that use the selected items of a part: Measure, and the Symmetric Modeling commands
 //! (#4395).
 
-use super::requests::WireRequest;
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::{
     json::EmptyObject,
@@ -13,7 +12,6 @@ use oblikovati_api::{
     },
 };
 use oblikovati_workspace::DocumentFiles;
-use serde::{Serialize, de::DeserializeOwned};
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Do the work of a command that uses the selection; `false` for each other command.
@@ -143,15 +141,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             show_zebra: state.show_zebra,
         };
         self.run_wire_change(METHOD_SYMMETRY_SET, &args)
-    }
-
-    fn read_reply<T: DeserializeOwned>(
-        &mut self,
-        method: &'static str,
-        args: &impl Serialize,
-    ) -> Result<T, String> {
-        let reply = self.request_reply(&WireRequest::new(method, args)?)?;
-        serde_json::from_slice(&reply).map_err(|cause| format!("{method} reply: {cause}"))
     }
 }
 

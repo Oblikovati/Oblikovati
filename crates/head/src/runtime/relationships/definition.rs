@@ -1,0 +1,307 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The inputs of the constraint window as a request, and a saved constraint as inputs.
+
+use oblikovati_api::wire::*;
+use oblikovati_gui::{
+    GuiConstraintDraft, GuiConstraintKind, GuiJointInputs, GuiJointKind, GuiJointRange,
+    GuiRelationshipSide,
+};
+use oblikovati_workspace::{RelationshipRecord, RelationshipRequest};
+use serde_json::{Value, json};
+
+const ANGLES: [&str; 3] = ["directed", "undirected", "reference-vector"];
+
+/// The numbers behind the texts of the window, in centimeters and radians.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct DraftValues {
+    pub(super) value: f64,
+    pub(super) maximum: Option<f64>,
+    pub(super) minimum: Option<f64>,
+    /// The slide and the turn of a joint: start, position, end.
+    pub(super) linear: [Option<f64>; 3],
+    pub(super) angular: [Option<f64>; 3],
+}
+
+/// One relationship for each selection of the second button.
+pub(super) fn requests(
+    draft: &GuiConstraintDraft,
+    values: &DraftValues,
+) -> Result<Vec<RelationshipRequest>, String> {
+    let needed = draft.kind.needed(draft.solution);
+    let is_empty = |side: &&Vec<GuiRelationshipSide>| side.is_empty();
+    let missing = draft.sides[..needed].iter().filter(is_empty).count();
+    if missing > 0 {
+        return Err(String::new());
+    }
+    let second = draft.sides[1].iter();
+    second.map(|b| request(draft, values, b)).collect()
+}
+
+fn request(
+    draft: &GuiConstraintDraft,
+    values: &DraftValues,
+    b: &GuiRelationshipSide,
+) -> Result<RelationshipRequest, String> {
+    let (method, mut arguments) = method(draft, values.value)?;
+    arguments["a"] = reference(&draft.sides[0][0]);
+    arguments["b"] = reference(b);
+    // One name cannot belong to more than one relationship.
+    let is_only = draft.sides[1].len() == 1;
+    Ok(RelationshipRequest {
+        method: method.to_owned(),
+        arguments: arguments.to_string(),
+        name: match is_only && !is_automatic_name(draft) {
+            true => draft.name.clone(),
+            false => String::new(),
+        },
+        suppressed: draft.suppressed,
+        value: (draft.kind == GuiConstraintKind::Tangent).then_some(values.value),
+        limits: draft.kind.has_limits().then(|| limits(draft, values)),
+        joint_limits: is_joint(draft.kind).then(|| joint_limits(values)),
+        joint_position: joint_position(values),
+    })
+}
+
+/// "Slider:1" of a joint that is now rotational. The assembly gives it a name of its new type.
+fn is_automatic_name(draft: &GuiConstraintDraft) -> bool {
+    let GuiConstraintKind::Joint(kind) = draft.kind else {
+        return false;
+    };
+    let mut others = GuiJointKind::ALL.into_iter().filter(|other| *other != kind);
+    others.any(|other| {
+        let rest = draft.name.strip_prefix(other.label());
+        let number = rest.and_then(|rest| rest.strip_prefix(':'));
+        number.is_some_and(|number| number.parse::<u64>().is_ok())
+    })
+}
+
+const fn is_joint(kind: GuiConstraintKind) -> bool {
+    matches!(kind, GuiConstraintKind::Joint(_))
+}
+
+fn joint_limits(values: &DraftValues) -> JointLimits {
+    let ([linear_min, _, linear_max], [angular_min, _, angular_max]) =
+        (values.linear, values.angular);
+    JointLimits {
+        has_linear_min: linear_min.is_some(),
+        linear_min: linear_min.unwrap_or_default(),
+        has_linear_max: linear_max.is_some(),
+        linear_max: linear_max.unwrap_or_default(),
+        has_angular_min: angular_min.is_some(),
+        angular_min: angular_min.unwrap_or_default(),
+        has_angular_max: angular_max.is_some(),
+        angular_max: angular_max.unwrap_or_default(),
+    }
+}
+
+/// None for a joint that rests at zero and for each constraint.
+fn joint_position(values: &DraftValues) -> Option<[f64; 2]> {
+    let position = [values.linear[1], values.angular[1]];
+    let moves = position.iter().any(Option::is_some);
+    moves.then(|| position.map(Option::unwrap_or_default))
+}
+
+const fn joint_method(kind: GuiJointKind) -> &'static str {
+    match kind {
+        // The window resolves Automatic when it has the two origins.
+        GuiJointKind::Automatic | GuiJointKind::Rigid => METHOD_ASSEMBLY_JOINTS_ADD_RIGID,
+        GuiJointKind::Rotational => METHOD_ASSEMBLY_JOINTS_ADD_ROTATIONAL,
+        GuiJointKind::Slider => METHOD_ASSEMBLY_JOINTS_ADD_SLIDER,
+        GuiJointKind::Cylindrical => METHOD_ASSEMBLY_JOINTS_ADD_CYLINDRICAL,
+        GuiJointKind::Planar => METHOD_ASSEMBLY_JOINTS_ADD_PLANAR,
+        GuiJointKind::Ball => METHOD_ASSEMBLY_JOINTS_ADD_BALL,
+    }
+}
+
+fn method(draft: &GuiConstraintDraft, value: f64) -> Result<(&'static str, Value), String> {
+    let is_second = draft.solution == 1;
+    let third = || draft.sides[2].first().map(reference).unwrap_or_default();
+    // The second solution of a motion turns the second component in the other direction.
+    let motion = if is_second { -value } else { value };
+    Ok(match draft.kind {
+        GuiConstraintKind::Mate if is_second => (
+            METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH,
+            json!({"offset": value}),
+        ),
+        GuiConstraintKind::Mate => (
+            METHOD_ASSEMBLY_CONSTRAINTS_ADD_MATE,
+            json!({"offset": value}),
+        ),
+        GuiConstraintKind::Angle => (
+            METHOD_ASSEMBLY_CONSTRAINTS_ADD_ANGLE,
+            json!({"angle": value, "solution": ANGLES[draft.solution.min(2)],
+                "referenceVector": angle_vector(draft)}),
+        ),
+        GuiConstraintKind::Tangent => (
+            METHOD_ASSEMBLY_CONSTRAINTS_ADD_TANGENT,
+            json!({"inside": !is_second}),
+        ),
+        GuiConstraintKind::Insert => (
+            METHOD_ASSEMBLY_CONSTRAINTS_ADD_INSERT,
+            json!({"offset": value, "aligned": is_second}),
+        ),
+        GuiConstraintKind::Symmetry => (
+            METHOD_ASSEMBLY_CONSTRAINTS_ADD_SYMMETRY,
+            json!({"plane": third()}),
+        ),
+        GuiConstraintKind::Rotation => (
+            METHOD_ASSEMBLY_CONSTRAINTS_ADD_ROTATE_ROTATE,
+            json!({"ratio": motion}),
+        ),
+        GuiConstraintKind::RotationTranslation => (
+            METHOD_ASSEMBLY_CONSTRAINTS_ADD_ROTATE_TRANSLATE,
+            json!({"distance": motion}),
+        ),
+        GuiConstraintKind::Transitional => {
+            (METHOD_ASSEMBLY_CONSTRAINTS_ADD_TRANSITIONAL, json!({}))
+        }
+        GuiConstraintKind::Joint(kind) => (
+            joint_method(kind),
+            json!({"flip": draft.joint.flip, "gap": value}),
+        ),
+        GuiConstraintKind::ConstraintSet => {
+            return Err(
+                "Constraint Set: expected a user coordinate system on each side. This \
+                        version has no user coordinate systems in an assembly."
+                    .into(),
+            );
+        }
+    })
+}
+
+/// The contract wants the vector also for a solution that does not use it.
+fn angle_vector(draft: &GuiConstraintDraft) -> Value {
+    match draft.sides[2].first() {
+        Some(side) => reference(side),
+        None => json!({"occurrence": 0, "entity": ""}),
+    }
+}
+
+fn reference(side: &GuiRelationshipSide) -> Value {
+    json!({"occurrence": side.component, "entity": side.entity})
+}
+
+fn limits(draft: &GuiConstraintDraft, values: &DraftValues) -> ConstraintLimits {
+    ConstraintLimits {
+        has_min: values.minimum.is_some(),
+        min: values.minimum.unwrap_or_default(),
+        has_max: values.maximum.is_some(),
+        max: values.maximum.unwrap_or_default(),
+        has_resting: draft.resting,
+        resting: if draft.resting { values.value } else { 0.0 },
+    }
+}
+
+/// A saved relationship without its sides, because their labels come from the assembly.
+pub(super) fn saved_draft(record: &RelationshipRecord) -> Result<GuiConstraintDraft, String> {
+    match record {
+        RelationshipRecord::Constraint { info, .. } => saved_constraint(info),
+        RelationshipRecord::Joint { info, .. } => saved_joint(info),
+    }
+}
+
+fn saved_joint(info: &JointInfo) -> Result<GuiConstraintDraft, String> {
+    let same = |kind: &GuiJointKind| kind.label().eq_ignore_ascii_case(&info.type_);
+    let kind = GuiJointKind::ALL.into_iter().find(same);
+    let kind = kind.ok_or_else(|| {
+        let (name, found) = (&info.name, &info.type_);
+        format!("edit {name}: expected a joint type of Place Joint, got {found:?}")
+    })?;
+    let limits = info.limits.as_deref().cloned().unwrap_or_default();
+    let end = |is_on: bool, value: f64, unit: &str| is_on.then(|| value_text(value, unit));
+    let joint = GuiJointInputs {
+        shows_limits: false,
+        flip: info.flip,
+        angular: GuiJointRange {
+            start: end(limits.has_angular_min, limits.angular_min, "deg"),
+            current: value_text(info.angular_position, "deg"),
+            end: end(limits.has_angular_max, limits.angular_max, "deg"),
+        },
+        linear: GuiJointRange {
+            start: end(limits.has_linear_min, limits.linear_min, "mm"),
+            current: value_text(info.linear_position, "mm"),
+            end: end(limits.has_linear_max, limits.linear_max, "mm"),
+        },
+    };
+    Ok(GuiConstraintDraft {
+        kind: GuiConstraintKind::Joint(kind),
+        value: value_text(info.gap, "mm"),
+        name: info.name.clone(),
+        suppressed: info.suppressed,
+        preview: true,
+        joint,
+        ..GuiConstraintDraft::default()
+    })
+}
+
+fn saved_constraint(info: &AssemblyConstraintInfo) -> Result<GuiConstraintDraft, String> {
+    let (kind, solution) = saved_kind(info)?;
+    let unit = kind.value().map_or("", |(_, unit, _)| unit);
+    let text = |value: f64| value_text(value, unit);
+    let limits = info.limits.as_deref().cloned().unwrap_or_default();
+    // The sign of a motion is in the solution.
+    let is_motion = matches!(
+        kind,
+        GuiConstraintKind::Rotation | GuiConstraintKind::RotationTranslation
+    );
+    let value = if is_motion {
+        info.value.abs()
+    } else {
+        info.value
+    };
+    Ok(GuiConstraintDraft {
+        kind,
+        solution,
+        value: if unit.is_empty() {
+            String::new()
+        } else {
+            text(value)
+        },
+        name: info.name.clone(),
+        suppressed: info.suppressed,
+        preview: true,
+        resting: limits.has_resting,
+        maximum: limits.has_max.then(|| text(limits.max)),
+        minimum: limits.has_min.then(|| text(limits.min)),
+        ..GuiConstraintDraft::default()
+    })
+}
+
+fn saved_kind(info: &AssemblyConstraintInfo) -> Result<(GuiConstraintKind, usize), String> {
+    use GuiConstraintKind as Kind;
+    let is = |solution: &str| usize::from(info.solution == solution);
+    let reverse = usize::from(info.value < 0.0);
+    Ok(match info.type_.as_str() {
+        "mate" => (Kind::Mate, 0),
+        "flush" => (Kind::Mate, 1),
+        "angle" => (Kind::Angle, angle_solution(&info.solution)),
+        "tangent" => (Kind::Tangent, is("outside")),
+        "insert" => (Kind::Insert, is("aligned")),
+        "symmetry" => (Kind::Symmetry, 0),
+        "rotateRotate" => (Kind::Rotation, reverse),
+        "rotateTranslate" => (Kind::RotationTranslation, reverse),
+        "transitional" => (Kind::Transitional, 0),
+        other => {
+            return Err(format!(
+                "edit {}: expected a constraint type of Place Constraint, got {other:?}",
+                info.name
+            ));
+        }
+    })
+}
+
+/// The record of an undirected angle has no solution name.
+fn angle_solution(name: &str) -> usize {
+    ANGLES.iter().position(|known| *known == name).unwrap_or(1)
+}
+
+/// A stored value in the unit of the window.
+pub(super) fn value_text(value: f64, unit: &str) -> String {
+    let shown = match unit {
+        "mm" => value * 10.0,
+        "deg" => value.to_degrees(),
+        _ => value,
+    };
+    // The sum with zero removes the sign of a negative zero.
+    format!("{:.3} {unit}", shown + 0.0)
+}

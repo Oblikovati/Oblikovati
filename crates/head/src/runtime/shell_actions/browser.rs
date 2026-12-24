@@ -30,6 +30,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(request) = request {
             return self.run_request(&request?);
         }
+        if let Some(done) = self.run_component_choice(document, choice) {
+            return done;
+        }
         if let Some((path, request)) = occurrence_request(choice) {
             let id = self.occurrence_id(path)?;
             return self.run_request(&request(id)?);
@@ -63,7 +66,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 let item = format!("occurrence/{}", self.occurrence_id(path)?);
                 self.click_row(document, item, ClickMode::Replace)
             }
-            GuiBrowserChoice::EditOccurrence(path) => self.edit_browser_component(path),
+            GuiBrowserChoice::OccurrenceOrigin { path, item } => {
+                let component = self.occurrence_id(path)?;
+                let item = format!("occurrence/{component}/{}", origin_reference(*item));
+                self.click_row(document, item, ClickMode::Replace)
+            }
+            GuiBrowserChoice::Relationship { id, choice } => self.relationship_choice(*id, *choice),
             GuiBrowserChoice::Nothing => {
                 self.clear_model_items();
                 Ok(())
@@ -123,7 +131,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The path holds the ordinal of the component at each level.
-    fn occurrence_id(&mut self, path: &GuiOccurrencePath) -> Result<u64, String> {
+    pub(super) fn occurrence_id(&mut self, path: &GuiOccurrencePath) -> Result<u64, String> {
         let list = WireRequest::without_arguments(METHOD_ASSEMBLY_OCCURRENCES);
         let reply = self.request_reply(&list)?;
         let reply: OccurrencesResult = decode(METHOD_ASSEMBLY_OCCURRENCES, &reply)?;
@@ -207,13 +215,16 @@ fn occurrence_request(
     choice: &GuiBrowserChoice,
 ) -> Option<(&GuiOccurrencePath, OccurrenceRequest)> {
     match choice {
-        GuiBrowserChoice::SetOccurrenceSuppressed { path, suppressed } => {
-            let suppressed = *suppressed;
+        GuiBrowserChoice::SetOccurrenceStructure { path, structure } => {
+            let structure = structure.clone();
             Some((
                 path,
-                Box::new(move |id| {
-                    let args = SuppressOccurrenceArgs { id, suppressed };
-                    WireRequest::new(METHOD_ASSEMBLY_SUPPRESS, &args)
+                Box::new(move |occurrence| {
+                    let args = SetBOMStructureArgs {
+                        occurrence,
+                        structure,
+                    };
+                    WireRequest::new(METHOD_ASSEMBLY_SET_BOM_STRUCTURE, &args)
                 }),
             ))
         }

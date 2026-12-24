@@ -23,7 +23,9 @@ pub(super) use joint_wire::{
 };
 
 use crate::{
-    steps::assembly::helpers::{ensure_assembly_document, list_occurrences, wait_for_widget},
+    steps::assembly::helpers::{
+        ensure_assembly_document, list_occurrences, shown_center, wait_for_widget,
+    },
     world::BddWorld,
 };
 use oblikovati_api::{json::EmptyObject, wire::JointInfo};
@@ -70,11 +72,6 @@ fn joint_browser_row(
 }
 
 pub(super) fn latest_joint_name(world: &BddWorld) -> String {
-    if let Ok(nodes) = world.query_widgets()
-        && let Some((prefix, _)) = joint_browser_row(&nodes)
-    {
-        return prefix.to_owned();
-    }
     if let Some(j) = list_joints(world).pop() {
         return j.name;
     }
@@ -87,10 +84,7 @@ pub(super) fn latest_joint_name(world: &BddWorld) -> String {
 }
 
 pub(super) fn fast_click(world: &mut BddWorld, query: &str) {
-    let node = wait_for_widget_cached(world, query);
-    let center = node
-        .center()
-        .unwrap_or_else(|| panic!("accessible widget {query:?} has no bounds"));
+    let center = shown_center(world, query);
     invalidate_a11y_cache();
     world
         .click_at(center)
@@ -98,10 +92,7 @@ pub(super) fn fast_click(world: &mut BddWorld, query: &str) {
 }
 
 pub(super) fn fast_right_click(world: &mut BddWorld, query: &str) {
-    let node = wait_for_widget_cached(world, query);
-    let center = node
-        .center()
-        .unwrap_or_else(|| panic!("accessible widget {query:?} has no bounds"));
+    let center = shown_center(world, query);
     invalidate_a11y_cache();
     world
         .right_click_at(center)
@@ -125,9 +116,9 @@ pub(crate) fn type_into_center(world: &mut BddWorld, center: [i16; 2], field: &s
 }
 
 pub(crate) fn replace_field_text(world: &mut BddWorld, field: &str, text: &str) {
-    let center = wait_for_widget_cached(world, field)
-        .center()
-        .unwrap_or_else(|| panic!("accessible widget {field:?} has no bounds"));
+    let _ = wait_for_widget_cached(world, field);
+    let center = super::assembly_constraint_dialog::actions::input_widget_center(world, field)
+        .unwrap_or_else(|| panic!("input field {field:?} has no bounds"));
     type_into_center(world, center, field, text);
 }
 
@@ -145,12 +136,9 @@ pub(super) fn collapse_assembly_origin(world: &mut BddWorld) {
 }
 
 pub(crate) fn expand_assembly_browser(world: &mut BddWorld) {
-    let root = world
-        .shell
-        .active_document_name
-        .clone()
-        .unwrap_or_else(|| ".oad".into());
-    fast_right_click(world, &root);
+    let root = super::assembly_root_context_menu::root_row_name(world);
+    invalidate_a11y_cache();
+    super::helpers::right_click_browser_row(world, &root);
     fast_click(world, "Expand All Children");
 }
 
@@ -162,9 +150,6 @@ pub(crate) fn ensure_relationships_visible_in_browser(world: &mut BddWorld, expe
         }
         std::thread::sleep(std::time::Duration::from_millis(40));
     }
-    fast_click(world, "Constrain");
-    wait_for_widget(world, "Place Constraint");
-    fast_click(world, "Cancel");
     wait_for_widget(world, expected);
 }
 
@@ -342,7 +327,7 @@ pub(super) fn ensure_edit_joint_origins(world: &mut BddWorld) {
     invalidate_a11y_cache();
     show_joint_tab_if_hidden(world, &all);
     if crate::a11y::find_widget_by_name(&all, &p2).is_none() {
-        expand_browser_from_root(world, &all);
+        expand_assembly_browser(world);
     }
     click_joint_origins(world, &p1, &p2);
 }
@@ -361,20 +346,6 @@ fn show_joint_tab_if_hidden(world: &mut BddWorld, all: &[crate::a11y::A11yNode])
         world.click_at(pt).expect("click Joint tab in Edit Joint");
         std::thread::sleep(std::time::Duration::from_millis(60));
     }
-}
-
-/// Expands every browser child from the document root row, or the browser itself.
-fn expand_browser_from_root(world: &mut BddWorld, all: &[crate::a11y::A11yNode]) {
-    let root = world
-        .shell
-        .active_document_name
-        .clone()
-        .unwrap_or_else(|| ".oad".into());
-    let Some(pt) = crate::a11y::find_widget_by_name(all, &root).and_then(|n| n.center()) else {
-        return expand_assembly_browser(world);
-    };
-    world.right_click_at(pt).expect("right-click root");
-    fast_click(world, "Expand All Children");
 }
 
 /// Clicks Origin 1, the second YZ plane, Origin 2, then the first YZ plane.

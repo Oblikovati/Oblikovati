@@ -24,7 +24,9 @@ impl GuiShellAction {
                 .get(document)
                 .and_then(|storage| storage.path.as_deref())
                 .is_some_and(|path| std::path::Path::new(path).is_absolute()),
-            Self::DismissConstraintDialog | Self::MakeRefusedDimensionDriven => true,
+            Self::DismissConstraintDialog
+            | Self::MakeRefusedDimensionDriven
+            | Self::AnswerSuppression(_) => true,
             Self::OpenAssemblyBom => {
                 state.document.is_some()
                     && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
@@ -166,6 +168,14 @@ impl GuiShellAction {
                 state.document_type == Some(oblikovati_api::types::DOCUMENT_PART)
                     && !state.transaction_open
             }
+            Self::Motion(_) => state.motion_window.is_some(),
+            Self::Relationship(_) => state.relationship_window.is_some(),
+            Self::CloseComponentProperties => state.component_properties.is_some(),
+            Self::Placement(_) => {
+                state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
+                    && !state.transaction_open
+            }
+            Self::ComponentCreation(_) => state.component_creation.is_some(),
             Self::OpenHistoryBrowser => !state.histories.is_empty(),
             Self::JumpHistoryTo { document, position } => {
                 !state.transaction_open

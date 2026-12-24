@@ -396,7 +396,7 @@ impl WorkspaceState {
         Ok((faces, Some(sketches), browser))
     }
 
-    fn assembly_display_data(
+    pub(crate) fn assembly_display_data(
         &mut self,
         id: DocumentId,
     ) -> Result<DisplaySnapshotPayload, WorkspaceError> {

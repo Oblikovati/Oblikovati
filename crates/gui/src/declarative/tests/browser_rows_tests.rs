@@ -7,13 +7,13 @@ use crate::declarative::operation_dialogs::constraint_dialog::{
 use crate::declarative::view_models::part_views::{GuiModelStateMembers, GuiPartDesignViews};
 use crate::*;
 
-struct Probe {
+pub(super) struct Probe {
     engine: GuiFrameEngine,
-    request: GuiFrameRequest,
+    pub(super) request: GuiFrameRequest,
 }
 
 impl Probe {
-    fn new(commands: GuiCommandState) -> Self {
+    pub(super) fn new(commands: GuiCommandState) -> Self {
         let mut probe = Self {
             engine: GuiFrameEngine::new().unwrap(),
             request: GuiFrameRequest {
@@ -36,7 +36,7 @@ impl Probe {
         self.engine.frame(&self.request).unwrap()
     }
 
-    fn find(&mut self, label: &str) -> GuiAccessibleWidget {
+    pub(super) fn find(&mut self, label: &str) -> GuiAccessibleWidget {
         self.frame(Vec::new());
         let widgets = self.frame(Vec::new()).accessible_widgets;
         let labels: Vec<_> = widgets.iter().map(|it| it.label.clone()).collect();
@@ -44,7 +44,7 @@ impl Probe {
         found.unwrap_or_else(|| panic!("no {label:?} in {labels:?}"))
     }
 
-    fn press(&mut self, label: &str, button: GuiPointerButton) -> Vec<GuiShellAction> {
+    pub(super) fn press(&mut self, label: &str, button: GuiPointerButton) -> Vec<GuiShellAction> {
         let [left, top, right, bottom] = self.find(label).bounds;
         // A row of the browser is as wide as its panel; its text is on the left.
         let at = [left + ((right - left) / 2.).min(60.), (top + bottom) / 2.];
@@ -56,13 +56,24 @@ impl Probe {
         actions
     }
 
-    fn choose(&mut self, row: &str, item: &str) -> Vec<GuiShellAction> {
+    /// Open the branch below a row with a press on its arrow.
+    fn expand(&mut self, label: &str) {
+        let [left, top, _, bottom] = self.find(label).bounds;
+        let at = [left + 8., (top + bottom) / 2.];
+        self.frame(vec![GuiInputEvent::PointerMoved(at)]);
+        for pressed in [true, false] {
+            let button = GuiPointerButton::Left;
+            self.frame(vec![GuiInputEvent::PointerButton { button, pressed }]);
+        }
+    }
+
+    pub(super) fn choose(&mut self, row: &str, item: &str) -> Vec<GuiShellAction> {
         self.press(row, GuiPointerButton::Right);
         self.press(item, GuiPointerButton::Left)
     }
 }
 
-fn asks(actions: &[GuiShellAction], expected: &GuiBrowserChoice) -> bool {
+pub(super) fn asks(actions: &[GuiShellAction], expected: &GuiBrowserChoice) -> bool {
     actions.iter().any(|action| {
         matches!(action, GuiShellAction::BrowserChoice { document: 12, choice } if choice == expected)
     })
@@ -77,7 +88,7 @@ fn state(browser: GuiModelBrowser, authoring: GuiAuthoringContext) -> GuiCommand
     }
 }
 
-fn bolt() -> GuiBrowserOccurrence {
+pub(super) fn bolt() -> GuiBrowserOccurrence {
     GuiBrowserOccurrence {
         path: vec![(12, 1, 0)],
         name: "Bolt:1".into(),
@@ -88,6 +99,8 @@ fn bolt() -> GuiBrowserOccurrence {
         grounded: true,
         virtual_: false,
         bom_default: String::new(),
+        model_state: "[Primary]".into(),
+        file: "/parts/Bolt.opd".into(),
         bom_override: String::new(),
         deferred: false,
         error: None,
@@ -96,7 +109,7 @@ fn bolt() -> GuiBrowserOccurrence {
     }
 }
 
-fn assembly() -> Probe {
+pub(super) fn assembly() -> Probe {
     let browser = GuiModelBrowser {
         name: "Frame".into(),
         kind: GuiBrowserKind::Assembly,
@@ -111,8 +124,67 @@ fn the_relationships_of_an_assembly_are_rows_of_its_tree() {
     let _lease = crate::test_context::acquire();
     let mut probe = assembly();
     let browser = probe.request.commands.browser.as_mut().unwrap();
-    browser.assembly_relationships = vec!["Mate:1".into()];
-    assert_eq!(probe.find("Mate:1").label, "Mate:1");
+    browser.assembly_relationships = vec![mate()];
+    let row = probe.find("Mate:1");
+    assert_eq!((row.label.as_str(), row.enabled), ("Mate:1", true));
+    assert_eq!(row.value.as_deref(), Some("5.000 mm"));
+}
+
+fn mate() -> crate::GuiBrowserRelationship {
+    crate::GuiBrowserRelationship {
+        id: crate::GuiRelationshipId::Constraint(1),
+        name: "Mate:1".into(),
+        value: "5.000 mm".into(),
+        suppressed: false,
+        shown: true,
+        moves: true,
+        drives: true,
+        healthy: true,
+        other_half: None,
+        guards: None,
+    }
+}
+
+#[test]
+fn the_menu_of_a_relationship_changes_it() {
+    use crate::GuiRelationshipChoice::{Delete, Edit, OtherHalf, Suppress};
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    let browser = probe.request.commands.browser.as_mut().unwrap();
+    browser.occurrences[0].relationships = vec![crate::GuiBrowserRelationship {
+        other_half: Some(7),
+        ..mate()
+    }];
+    probe.expand("Bolt:1");
+    for (label, choice) in [
+        ("Edit", Edit),
+        ("Suppress", Suppress(true)),
+        ("Other Half", OtherHalf(7)),
+        ("Delete", Delete),
+    ] {
+        let id = mate().id;
+        let wanted = GuiBrowserChoice::Relationship { id, choice };
+        assert!(asks(&probe.choose("Mate:1", label), &wanted), "{label}");
+    }
+}
+
+/// The scenarios of the joint dialog: a Ball joint has no Drive, and a Rigid joint has no motion to
+/// lock (#4433).
+#[test]
+fn a_joint_without_a_motion_has_no_drive() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    let browser = probe.request.commands.browser.as_mut().unwrap();
+    browser.assembly_relationships = vec![crate::GuiBrowserRelationship {
+        drives: false,
+        guards: Some(crate::GuiJointGuards::default()),
+        ..mate()
+    }];
+    let _ = probe.choose("Mate:1", "Lock");
+    assert!(!probe.find("Lock").enabled);
+    assert!(probe.find("Modify").enabled);
+    let widgets = probe.frame(Vec::new()).accessible_widgets;
+    assert!(widgets.iter().all(|widget| widget.label != "Drive"));
 }
 
 #[test]
@@ -206,7 +278,7 @@ fn part() -> Probe {
 }
 
 /// The arrow opens a closed branch.
-fn open_branch(probe: &mut Probe, label: &str) {
+pub(super) fn open_branch(probe: &mut Probe, label: &str) {
     let [left, top, _, bottom] = probe.find(label).bounds;
     probe.frame(vec![GuiInputEvent::PointerMoved([
         left + 8.,

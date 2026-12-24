@@ -4,31 +4,28 @@
 //! come from the same rows, without the keys of their faces and edges.
 
 mod asset_choices;
-mod browser_rows;
+pub(super) mod browser_rows;
 mod drawing_sheets;
 mod representations;
 
-use super::DesktopRuntime;
-use browser_rows::Relationship;
+use super::{DesktopRuntime, relationships::browser_row};
 use oblikovati_api::{
-    types::SketchSettings,
+    types::{SUB_TYPE_SHEET_METAL_PART, SketchSettings},
     wire::{
-        AssemblyJointsResult, BodyInfo, ConstraintsResult, DocumentUnitsInfo,
-        ListAppearancesResult, ListMaterialsResult, ListParametersResult, ListPropertiesResult,
-        ListSketches3DResult, ListSketchesResult, METHOD_APPEARANCES_LIST,
-        METHOD_ASSEMBLY_CONSTRAINTS_LIST, METHOD_ASSEMBLY_JOINTS_LIST, METHOD_ASSEMBLY_OCCURRENCES,
-        METHOD_DOCUMENT_GET_SKETCH_SETTINGS, METHOD_DOCUMENTS_GET_UNITS,
-        METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_MATERIALS_LIST, METHOD_MODEL_STATES_LIST,
-        METHOD_PARAMETERS_LIST, METHOD_PART_DESIGN_VIEWS_LIST, METHOD_SKETCH_LIST,
-        METHOD_SKETCH3_D_LIST, METHOD_TRANSACTION_HISTORY, ModelStatesResult, OccurrencesResult,
-        ParameterInfo, PartDesignViewsResult, PropertyInfo, SketchInfo, SketchSettingsResult,
-        TransactionHistory,
+        BodyInfo, DocumentUnitsInfo, ListAppearancesResult, ListMaterialsResult,
+        ListParametersResult, ListPropertiesResult, ListSketches3DResult, ListSketchesResult,
+        METHOD_APPEARANCES_LIST, METHOD_ASSEMBLY_OCCURRENCES, METHOD_DOCUMENT_GET_SKETCH_SETTINGS,
+        METHOD_DOCUMENTS_GET_UNITS, METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_MATERIALS_LIST,
+        METHOD_MODEL_STATES_LIST, METHOD_PARAMETERS_LIST, METHOD_PART_DESIGN_VIEWS_LIST,
+        METHOD_SKETCH_LIST, METHOD_SKETCH3_D_LIST, METHOD_TRANSACTION_HISTORY, ModelStatesResult,
+        OccurrencesResult, ParameterInfo, PartDesignViewsResult, PropertyInfo, SketchInfo,
+        SketchSettingsResult, TransactionHistory,
     },
 };
 use oblikovati_foundation::{DocumentId, DocumentKind, DocumentSketchId};
 use oblikovati_gui::declarative::view_models::drawing::GuiDrawingDocument;
 use oblikovati_gui::{GuiBrowserKind, GuiCommandState, GuiModelBrowser, GuiOccurrencePath};
-use oblikovati_workspace::DocumentFiles;
+use oblikovati_workspace::{DocumentFiles, OpenDocument};
 use serde::de::DeserializeOwned;
 
 /// State of one document at one revision of the workspace.
@@ -97,6 +94,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             });
         projection.key = key;
         self.frame.projection = projection;
+        self.refresh_component_properties();
         if let Some(issue) = issues.first() {
             self.status_message = format!("Model browser is not complete: {issue}");
         }
@@ -139,7 +137,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let kind = document.kind();
         let mut browser = GuiModelBrowser {
             name: key.name.clone(),
-            kind: browser_kind(kind),
+            edited_in: self.edited_levels(),
+            kind: browser_kind(kind, is_sheet_metal(document)),
             document_guid: Some(document.guid()),
             has_origin: matches!(kind, DocumentKind::Part | DocumentKind::Assembly),
             path: document
@@ -154,10 +153,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 let placed: Option<OccurrencesResult> =
                     self.query(METHOD_ASSEMBLY_OCCURRENCES, issues);
                 *components = browser_rows::component_items(key, placed.as_ref());
-                let relationships = self.read_relationships(issues);
+                let relationships = self.read_relationships();
                 browser.occurrences = browser_rows::occurrences(key, placed, &relationships);
+                let structures = self.workspace.component_structures();
+                let documents = self.workspace.component_documents();
+                browser_rows::show_facts(&mut browser.occurrences, structures, documents);
                 browser.assembly_relationships =
-                    relationships.into_iter().map(|it| it.name).collect();
+                    relationships.into_iter().map(|(row, _)| row).collect();
                 browser.features.clear();
             }
             DocumentKind::Drawing | DocumentKind::Presentation => {}
@@ -165,22 +167,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some(browser)
     }
 
+    /// The components that have a constraint or a joint with this one.
+    pub(super) fn related_components(&mut self, component: u64) -> Vec<u64> {
+        let rows = self.read_relationships().into_iter();
+        let pairs = rows.filter(|(_, sides)| sides.contains(&component));
+        let mut related: Vec<u64> = pairs.flat_map(|(_, sides)| sides).collect();
+        related.sort_unstable();
+        related.dedup();
+        related.retain(|other| *other != component);
+        related
+    }
+
     /// The constraints and the joints, each with the two components that it holds.
-    fn read_relationships(&mut self, issues: &mut Vec<String>) -> Vec<Relationship> {
-        let constraints: Option<ConstraintsResult> =
-            self.query(METHOD_ASSEMBLY_CONSTRAINTS_LIST, issues);
-        let joints: Option<AssemblyJointsResult> = self.query(METHOD_ASSEMBLY_JOINTS_LIST, issues);
-        let constraints = constraints.and_then(|reply| reply.constraints);
-        let joints = joints.and_then(|reply| reply.joints);
-        let constraints = constraints.into_iter().flatten().map(|row| Relationship {
-            components: [row.a.occurrence, row.b.occurrence],
-            name: row.name,
-        });
-        let joints = joints.into_iter().flatten().map(|row| Relationship {
-            components: [row.a.occurrence, row.b.occurrence],
-            name: row.name,
-        });
-        constraints.chain(joints).collect()
+    fn read_relationships(&self) -> Vec<browser_rows::Relationship> {
+        let records = self.workspace.relationship_records();
+        records.iter().map(browser_row).collect()
     }
 
     fn read_part_rows(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
@@ -311,8 +312,13 @@ fn apply_history(commands: &mut GuiCommandState, history: &TransactionHistory) {
     commands.histories = vec![history.clone()];
 }
 
-fn browser_kind(kind: DocumentKind) -> GuiBrowserKind {
+fn is_sheet_metal(document: &OpenDocument) -> bool {
+    document.metadata().sub_type == SUB_TYPE_SHEET_METAL_PART.0
+}
+
+fn browser_kind(kind: DocumentKind, sheet_metal: bool) -> GuiBrowserKind {
     match kind {
+        DocumentKind::Part if sheet_metal => GuiBrowserKind::SheetMetal,
         DocumentKind::Part => GuiBrowserKind::Part,
         DocumentKind::Assembly => GuiBrowserKind::Assembly,
         DocumentKind::Drawing => GuiBrowserKind::Drawing,

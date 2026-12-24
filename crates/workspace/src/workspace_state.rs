@@ -300,18 +300,6 @@ impl WorkspaceState {
         provider().map_err(WorkspaceError::Invalid)
     }
 
-    pub(crate) fn is_express_document(&self, id: DocumentId) -> bool {
-        self.session_scalars.express_documents.contains(&id)
-    }
-
-    pub(crate) fn mark_express(&mut self, id: DocumentId) {
-        self.session_scalars.express_documents.insert(id);
-    }
-
-    pub(crate) fn clear_express(&mut self, id: DocumentId) {
-        self.session_scalars.express_documents.remove(&id);
-    }
-
     pub(crate) fn link_documents(
         &mut self,
         source: DocumentId,
@@ -416,6 +404,7 @@ impl WorkspaceState {
     }
 
     fn after_document_closed(&mut self, id: DocumentId, kind: DocumentKind) {
+        let sources = self.direct_sources(id);
         self.dependencies.remove_document(id);
         self.forget_in_place(id);
         self.session_scalars.document_cameras.remove(&id);
@@ -435,6 +424,7 @@ impl WorkspaceState {
             self.activate_after_close(id);
         }
         self.session_scalars.activation_order.retain(|it| *it != id);
+        self.release_background(sources);
         self.sync_catalog_state();
     }
 
