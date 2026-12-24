@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Ellipse steps (`sketch/ellipse/alias.rs`, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,8 +18,8 @@ fn center_selected(world: &mut BddWorld) {
 }
 
 #[then("Select first axis point appears without a visible numeric field")]
-fn no_axis_editor(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn no_axis_editor(_world: &mut BddWorld) {
+    expect::not_implemented("Select first axis point appears without a visible numeric field");
 }
 
 #[when("the 8 key is pressed")]
@@ -33,13 +34,13 @@ fn type_six(world: &mut BddWorld) {
 }
 
 #[then("the status shows Command alias input: 8")]
-fn alias_eight(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn alias_eight(_world: &mut BddWorld) {
+    expect::not_implemented("the status shows Command alias input: 8");
 }
 
 #[then("Command alias input displays 6 instead of an axis-length editor")]
-fn alias_six(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn alias_six(_world: &mut BddWorld) {
+    expect::not_implemented("Command alias input displays 6 instead of an axis-length editor");
 }
 
 #[when("Escape is pressed")]
@@ -48,6 +49,6 @@ fn escape_alias(world: &mut BddWorld) {
 }
 
 #[then("Ready appears with no added ellipse visible")]
-fn retained_after_alias(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn retained_after_alias(_world: &mut BddWorld) {
+    expect::not_implemented("Ready appears with no added ellipse visible");
 }

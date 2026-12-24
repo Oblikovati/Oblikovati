@@ -43,6 +43,7 @@ pub fn resolve_root_with(explicit: Option<OsString>, strict: bool) -> Result<Pat
 
 /// Resolve a fixture file inside the verified pinned `MCAD-Scenarios` checkout.
 ///
+/// A file that the snapshot describes but does not have is made by `made_fixtures` (#4402).
 /// Outside strict `OBK_BDD_REQUIRE_PINNED=1` runs a fixture missing from the snapshot falls
 /// back to the repository's `test-utilities/fixtures`; strict runs never do, because such a
 /// fixture is not pinned acceptance evidence.
@@ -73,6 +74,9 @@ pub fn pinned_fixture_path_with(
     // A fixture can be a directory: a configuration profile or a folder of documents.
     if path.exists() {
         return Ok(path);
+    }
+    if let Some(made) = crate::made_fixtures::find(relative)? {
+        return Ok(made);
     }
     if !strict && let Some(bundled) = bundled_fixture_fallback(relative) {
         return Ok(bundled);

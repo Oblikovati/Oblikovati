@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Extract iFeature (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::select_refs,
@@ -65,13 +66,13 @@ fn save_is_clicked(world: &mut BddWorld) {
 }
 
 #[then("a Save As dialog offers a reusable-feature file")]
-fn save_as_offers_reusable_feature_file(world: &mut BddWorld) {
-    assert_widget_visible(world, "Save As");
+fn save_as_offers_reusable_feature_file(_world: &mut BddWorld) {
+    expect::not_implemented("a Save As dialog offers a reusable-feature file");
 }
 
 #[then("the extraction dialog remains open.")]
-fn extraction_dialog_remains_open(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extract iFeature");
+fn extraction_dialog_remains_open(_world: &mut BddWorld) {
+    expect::not_implemented("the extraction dialog remains open.");
 }
 
 #[when("Sheet Metal Punch iFeature is selected")]

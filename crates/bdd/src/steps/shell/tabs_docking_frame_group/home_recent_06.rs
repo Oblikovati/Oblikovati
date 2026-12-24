@@ -2,25 +2,18 @@
 //! Home and recent documents black-box Cucumber steps (part 6 of 10) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the part remains checked")]
-fn then_selection_and_properties_part_remains_checked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part"],
-        "then_selection_and_properties_part_remains_checked",
-    );
+fn then_selection_and_properties_part_remains_checked(_world: &mut BddWorld) {
+    expect::not_implemented("the part remains checked");
 }
 
 #[then("the assembly is displayed again unchecked")]
-fn then_selection_and_properties_assembly_back_clear(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Assembly"],
-        "then_selection_and_properties_assembly_back_clear",
-    );
+fn then_selection_and_properties_assembly_back_clear(_world: &mut BddWorld) {
+    expect::not_implemented("the assembly is displayed again unchecked");
 }
 
 #[given("recent documents with different known file sizes are displayed in List View")]
@@ -49,21 +42,13 @@ fn when_selection_and_properties_select_size_header_4(world: &mut BddWorld) {
 }
 
 #[then("the visible rows with known sizes are ordered from larger to smaller")]
-fn then_selection_and_properties_larger_first(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["rows", "known", "sizes"],
-        "then_selection_and_properties_larger_first",
-    );
+fn then_selection_and_properties_larger_first(_world: &mut BddWorld) {
+    expect::not_implemented("the visible rows with known sizes are ordered from larger to smaller");
 }
 
 #[then("the visible rows with known sizes are ordered from smaller to larger")]
-fn then_selection_and_properties_smaller_first(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["rows", "known", "sizes"],
-        "then_selection_and_properties_smaller_first",
-    );
+fn then_selection_and_properties_smaller_first(_world: &mut BddWorld) {
+    expect::not_implemented("the visible rows with known sizes are ordered from smaller to larger");
 }
 
 #[given(regex = r#"^a recent part named "Part26" is displayed in List View$"#)]
@@ -77,30 +62,18 @@ fn given_selection_and_properties_search_and_filter(world: &mut BddWorld) {
 }
 
 #[then("the matching part is displayed as a card")]
-fn then_selection_and_properties_shown_as_card(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part", "Card"],
-        "then_selection_and_properties_shown_as_card",
-    );
+fn then_selection_and_properties_shown_as_card(_world: &mut BddWorld) {
+    expect::not_implemented("the matching part is displayed as a card");
 }
 
 #[then("the filter control still indicates one active filter")]
-fn then_selection_and_properties_still_one(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Filter"],
-        "then_selection_and_properties_still_one",
-    );
+fn then_selection_and_properties_still_one(_world: &mut BddWorld) {
+    expect::not_implemented("the filter control still indicates one active filter");
 }
 
 #[then("the matching part is displayed as a row")]
-fn then_selection_and_properties_shown_as_row(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part"],
-        "then_selection_and_properties_shown_as_row",
-    );
+fn then_selection_and_properties_shown_as_row(_world: &mut BddWorld) {
+    expect::not_implemented("the matching part is displayed as a row");
 }
 
 #[then("the Location column disappears")]
@@ -123,39 +96,23 @@ fn when_selection_and_properties_reset_columns_2(world: &mut BddWorld) {
 }
 
 #[then("Location is checked in Available Columns")]
-fn then_selection_and_properties_location_checked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Location", "checked", "Columns"],
-        "then_selection_and_properties_location_checked",
-    );
+fn then_selection_and_properties_location_checked(_world: &mut BddWorld) {
+    expect::not_implemented("Location is checked in Available Columns");
 }
 
 #[then("Location is displayed immediately after Name again")]
-fn then_selection_and_properties_location_after_name_again(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Location", "immediately", "after"],
-        "then_selection_and_properties_location_after_name_again",
-    );
+fn then_selection_and_properties_location_after_name_again(_world: &mut BddWorld) {
+    expect::not_implemented("Location is displayed immediately after Name again");
 }
 
 #[then("Column Settings remains open")]
 fn then_selection_and_properties_columns_open(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Open"],
-        "then_selection_and_properties_columns_open",
-    );
+    expect::panel_open(world, &["Column Settings"], true);
 }
 
 #[then("the Filter panel remains open")]
-fn then_selection_and_properties_filter_open(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Open", "Filter"],
-        "then_selection_and_properties_filter_open",
-    );
+fn then_selection_and_properties_filter_open(_world: &mut BddWorld) {
+    expect::not_implemented("the Filter panel remains open");
 }
 
 #[given("recent documents with different names are shown in Grid View")]
@@ -175,10 +132,16 @@ fn when_sort_and_rows_open_sort_2(world: &mut BddWorld) {
 
 #[then("it offers Name, Location, Date Modified, Last Opened, Size and Area")]
 fn then_sort_and_rows_sort_offers(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
+    expect::text_shown(
         world,
-        &["offers", "Name", "Location"],
-        "then_sort_and_rows_sort_offers",
+        &[
+            "Name",
+            "Location",
+            "Date Modified",
+            "Last Opened",
+            "Size",
+            "Area",
+        ],
     );
 }
 
@@ -194,25 +157,17 @@ fn when_sort_and_rows_choose_name_2(world: &mut BddWorld) {
 
 #[then("the sort field shows Name")]
 fn then_sort_and_rows_field_name(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Sort"], "then_sort_and_rows_field_name");
+    expect::text_shown(world, &["Name"]);
 }
 
 #[then("the visible cards are ordered by name in descending order")]
-fn then_sort_and_rows_cards_descending(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["cards", "ordered", "name"],
-        "then_sort_and_rows_cards_descending",
-    );
+fn then_sort_and_rows_cards_descending(_world: &mut BddWorld) {
+    expect::not_implemented("the visible cards are ordered by name in descending order");
 }
 
 #[then("the visible rows are ordered by name in descending order")]
-fn then_sort_and_rows_cards_descending_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["rows", "ordered", "name"],
-        "then_sort_and_rows_cards_descending_2",
-    );
+fn then_sort_and_rows_cards_descending_2(_world: &mut BddWorld) {
+    expect::not_implemented("the visible rows are ordered by name in descending order");
 }
 
 #[when("the user activates the sort direction control")]
@@ -226,30 +181,18 @@ fn when_sort_and_rows_sort_direction_2(world: &mut BddWorld) {
 }
 
 #[then("the visible cards are ordered by name in ascending order")]
-fn then_sort_and_rows_cards_ascending(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["cards", "ordered", "name"],
-        "then_sort_and_rows_cards_ascending",
-    );
+fn then_sort_and_rows_cards_ascending(_world: &mut BddWorld) {
+    expect::not_implemented("the visible cards are ordered by name in ascending order");
 }
 
 #[then("the visible rows are ordered by name in ascending order")]
-fn then_sort_and_rows_cards_ascending_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["rows", "ordered", "name"],
-        "then_sort_and_rows_cards_ascending_2",
-    );
+fn then_sort_and_rows_cards_ascending_2(_world: &mut BddWorld) {
+    expect::not_implemented("the visible rows are ordered by name in ascending order");
 }
 
 #[then("the visible cards follow the ascending name order")]
-fn then_sort_and_rows_cards_ascending_3(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["cards", "follow", "ascending"],
-        "then_sort_and_rows_cards_ascending_3",
-    );
+fn then_sort_and_rows_cards_ascending_3(_world: &mut BddWorld) {
+    expect::not_implemented("the visible cards follow the ascending name order");
 }
 
 #[given("no recent-document checkboxes are selected")]

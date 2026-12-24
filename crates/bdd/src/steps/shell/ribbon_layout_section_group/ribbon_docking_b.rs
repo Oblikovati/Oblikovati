@@ -2,25 +2,23 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon-docking` part B (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the sheet-metal part is active")]
-fn document_switch_sheet_metal_active(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn document_switch_sheet_metal_active(_world: &mut BddWorld) {
+    expect::not_implemented("the sheet-metal part is active");
 }
 
 #[then("the browser and viewport show the assembly")]
-fn document_switch_shows_assembly(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn document_switch_shows_assembly(_world: &mut BddWorld) {
+    expect::not_implemented("the browser and viewport show the assembly");
 }
 
 #[then("the browser and viewport show the sheet-metal part")]
-fn document_switch_shows_sheet_metal(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn document_switch_shows_sheet_metal(_world: &mut BddWorld) {
+    expect::not_implemented("the browser and viewport show the sheet-metal part");
 }
 
 #[given("a part is active in the MCAD Software with the full 3D Model ribbon docked at the top")]
@@ -82,9 +80,8 @@ fn expanded_title_select_current_left(world: &mut BddWorld) {
 }
 
 #[then("\"Top\" is checked and the Modify additional commands remain visible")]
-fn expanded_title_top_checked_with_modify(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn expanded_title_top_checked_with_modify(_world: &mut BddWorld) {
+    expect::not_implemented("\"Top\" is checked and the Modify additional commands remain visible");
 }
 
 #[when("the user selects the checked \"Top\" position")]
@@ -95,29 +92,25 @@ fn expanded_title_select_current_top(world: &mut BddWorld) {
 #[then("the menus and Modify additional command area close")]
 #[then("the menus and additional command area close")]
 #[then("the menus and Modify command area close")]
-fn expanded_title_menus_and_modify_close(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn expanded_title_menus_and_modify_close(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the full 3D Model ribbon remains docked at the top")]
 #[then("the ribbon remains docked at the top")]
-fn expanded_title_full_ribbon_at_top(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn expanded_title_full_ribbon_at_top(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the 3D Model ribbon is docked vertically on the left")]
 #[then("the ribbon tabs and command groups are arranged vertically on the left")]
-fn expanded_title_model_on_left(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn expanded_title_model_on_left(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("Modify is represented by a compact panel button")]
-fn expanded_title_compact_modify(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn expanded_title_compact_modify(_world: &mut BddWorld) {
+    expect::not_implemented("Modify is represented by a compact panel button");
 }
 
 #[when("the user opens \"Docking Positions\" from the left-docked ribbon context menu")]
@@ -139,15 +132,15 @@ fn expanded_title_choose_open_top(world: &mut BddWorld) {
 
 #[then("the full 3D Model ribbon returns to the top")]
 #[then("the full ribbon returns to the top")]
-fn expanded_title_model_returns_to_top(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn expanded_title_model_returns_to_top(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the ribbon returns to the top with the additional command area closed")]
-fn expanded_title_top_without_modify(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn expanded_title_top_without_modify(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the ribbon returns to the top with the additional command area closed",
+    );
 }
 
 #[given(
@@ -175,33 +168,28 @@ fn finish_sketch_dock_sketch_tab_left(world: &mut BddWorld) {
 }
 
 #[then("the sketch tools appear in a vertical group column")]
-fn finish_sketch_sketch_groups_stack(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn finish_sketch_sketch_groups_stack(_world: &mut BddWorld) {
+    expect::not_implemented("the sketch tools appear in a vertical group column");
 }
 
 #[then("Finish remains visible in the Exit group at the bottom")]
-fn finish_sketch_finish_is_direct(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn finish_sketch_finish_is_direct(_world: &mut BddWorld) {
+    expect::not_implemented("Finish remains visible in the Exit group at the bottom");
 }
 
 #[then("sketch editing ends and the part model view returns")]
-fn finish_sketch_returns_to_part(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn finish_sketch_returns_to_part(_world: &mut BddWorld) {
+    expect::not_implemented("sketch editing ends and the part model view returns");
 }
 
 #[then("the 3D Model tab and groups are active")]
-fn finish_sketch_left_model_groups_visible(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn finish_sketch_left_model_groups_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the 3D Model tab and groups are active");
 }
 
 #[then("no sketch geometry has changed")]
-fn finish_sketch_finish_keeps_sketch_geometry(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn finish_sketch_finish_keeps_sketch_geometry(_world: &mut BddWorld) {
+    expect::not_implemented("no sketch geometry has changed");
 }
 
 #[given("the floating 3D Model ribbon shows Start 2D Sketch above the lower groups")]

@@ -192,6 +192,26 @@ impl BddWorld {
         Ok(new_pid)
     }
 
+    /// Start the application with `profile` as its configuration folder. The profile is a
+    /// writable copy, thus the session can change it.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut world = oblikovati_bdd::BddWorld::new();
+    /// let profile = world.copy_pinned_fixture("fixtures/preferences/ribbon-normal").unwrap();
+    /// world.launch_app_with_profile(&profile).unwrap();
+    /// ```
+    pub fn launch_app_with_profile(&mut self, profile: &std::path::Path) -> Result<(), String> {
+        self.require_fresh_profile();
+        let mode = crate::driver::LaunchMode::from_env();
+        let folder = profile.to_string_lossy();
+        let env = [("OBK_CONFIG_DIR", folder.as_ref())];
+        let process = crate::driver::AppProcess::spawn_with_env(mode, &[], &env)?;
+        self.attach_os_window(mode, &process)?;
+        self.process = Some(process);
+        Ok(())
+    }
+
     fn prepare_restart_config_dir(&mut self) -> Result<std::path::PathBuf, String> {
         let cfg_dir = self.ensure_scratch_dir()?.join("obk-config");
         std::fs::create_dir_all(&cfg_dir)

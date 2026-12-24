@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `viewport_orbit_02` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -24,8 +25,8 @@ fn when_steps_click_pan(world: &mut BddWorld) {
 }
 
 #[then("the circular orbit guide disappears")]
-fn then_steps_orbit_guide_gone(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_steps_orbit_guide_gone(_world: &mut BddWorld) {
+    expect::not_implemented("the circular orbit guide disappears");
 }
 
 #[when("I open the orbit context menu")]

@@ -2,17 +2,18 @@
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-edit` part 3 (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("PartAngTol2 is Text with value 2 deg")]
-fn part_ang_tol2_text(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn part_ang_tol2_text(_world: &mut BddWorld) {
+    expect::not_implemented("PartAngTol2 is Text with value 2 deg");
 }
 
 #[then("PartLinTol3 is Text with value 1 mm")]
-fn part_lin_tol3_text(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn part_lin_tol3_text(_world: &mut BddWorld) {
+    expect::not_implemented("PartLinTol3 is Text with value 1 mm");
 }
 
 #[when("Close then Control+S are performed")]
@@ -21,8 +22,10 @@ fn close_and_ctrl_s(world: &mut BddWorld) {
 }
 
 #[then("the document returns Ready and the saved native checkpoint is retained")]
-fn doc_ready_checkpoint_retained(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn doc_ready_checkpoint_retained(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the document returns Ready and the saved native checkpoint is retained",
+    );
 }
 
 #[given(
@@ -47,13 +50,17 @@ fn choose_limits_fits_show_tol(world: &mut BddWorld) {
 }
 
 #[then("manual upper and lower fields are disabled and Hole and Shaft selectors are available")]
-fn fit_selectors_available(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn fit_selectors_available(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "manual upper and lower fields are disabled and Hole and Shaft selectors are available",
+    );
 }
 
 #[then("the initial H7 Hole with Shaft N/A shows upper 0.012 mm and lower 0.000 mm")]
-fn h7_6mm_values(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn h7_6mm_values(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the initial H7 Hole with Shaft N/A shows upper 0.012 mm and lower 0.000 mm",
+    );
 }
 
 #[when("the user change Hole to H8")]
@@ -62,8 +69,8 @@ fn change_hole_h8(world: &mut BddWorld) {
 }
 
 #[then("upper changes to 0.018 mm and lower remains 0.000 mm")]
-fn h8_6mm_values(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn h8_6mm_values(_world: &mut BddWorld) {
+    expect::not_implemented("upper changes to 0.018 mm and lower remains 0.000 mm");
 }
 
 #[when("the user click Cancel without Apply")]
@@ -72,8 +79,8 @@ fn cancel_without_apply(world: &mut BddWorld) {
 }
 
 #[then("the fit trial closes without committing it")]
-fn fit_trial_closed(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn fit_trial_closed(_world: &mut BddWorld) {
+    expect::not_implemented("the fit trial closes without committing it");
 }
 
 #[given("Dimension Properties is open for the d63 component at nominal 30 mm")]
@@ -91,13 +98,13 @@ fn select_limits_fits_zc7_apply(world: &mut BddWorld) {
 #[then("the annotation displays 30 zc7 with stacked positive 0.239 and 0.218")]
 #[then("the annotation retains 30 zc7 with the two positive tolerance numbers")]
 #[then("30 zc7 and positive 0.239 and 0.218 return")]
-fn annotation_30_zc7_tol(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_30_zc7_tol(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the annotation retains nominal 30 with the shaft-fit deviations")]
-fn annotation_retains_nominal_30_zc7(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_retains_nominal_30_zc7(_world: &mut BddWorld) {
+    expect::not_implemented("the annotation retains nominal 30 with the shaft-fit deviations");
 }
 
 #[when("Cancel closes Properties and Properties is reopened")]
@@ -107,13 +114,13 @@ fn cancel_and_reopen_d63(world: &mut BddWorld) {
 
 #[then("the applied shaft choice and calculated tolerance magnitudes remain")]
 #[then("the selected type, shaft and tolerance numbers persist")]
-fn zc7_persists_in_props(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn zc7_persists_in_props(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("Hole H7 and Shaft N/A show upper 0.021 mm and lower 0.000 mm")]
-fn h7_30mm_values(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn h7_30mm_values(_world: &mut BddWorld) {
+    expect::not_implemented("Hole H7 and Shaft N/A show upper 0.021 mm and lower 0.000 mm");
 }
 
 #[when("the user select shaft zc7 from its visible choices")]
@@ -124,8 +131,10 @@ fn select_shaft_zc7(world: &mut BddWorld) {
 #[then(
     "Hole changes to N/A and the displayed magnitudes are upper 0.239 mm and lower 0.218 mm with positive signs"
 )]
-fn hole_na_zc7_displayed(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn hole_na_zc7_displayed(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Hole changes to N/A and the displayed magnitudes are upper 0.239 mm and lower 0.218 mm with positive signs",
+    );
 }
 
 #[when("the user click Apply and then Cancel")]
@@ -146,8 +155,8 @@ fn shaft_fit_annotation_remains(world: &mut BddWorld) {
 }
 
 #[then("the annotation displays plain 30")]
-fn annotation_plain_30(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_plain_30(_world: &mut BddWorld) {
+    expect::not_implemented("the annotation displays plain 30");
 }
 
 #[given("d63 has nominal 30 mm and shaft fit zc7 with deviations +0.239 and +0.218 mm")]
@@ -165,19 +174,23 @@ fn select_upper_eval(world: &mut BddWorld) {
 }
 
 #[then("Value remains 30 mm before Apply")]
-fn value_remains_30_before_apply(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn value_remains_30_before_apply(_world: &mut BddWorld) {
+    expect::not_implemented("Value remains 30 mm before Apply");
 }
 
 #[then("the disabled Value field shows 30.239 mm")]
-#[then("Value shows 30.239 mm before Apply")]
 fn value_shows_30_239(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::text_shown(world, &["30.239 mm"]);
+}
+
+#[then("Value shows 30.239 mm before Apply")]
+fn value_shows_30_239_2(_world: &mut BddWorld) {
+    expect::not_implemented("Value shows 30.239 mm before Apply");
 }
 
 #[then("Upper remains selected and Value shows 30.239 mm")]
 fn upper_remains_selected_30_239(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::text_shown(world, &["30.239 mm"]);
 }
 
 #[given("the line endpoints have nominal component separations 30 mm and 60 mm")]

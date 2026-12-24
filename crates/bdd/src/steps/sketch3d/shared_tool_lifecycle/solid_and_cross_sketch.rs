@@ -2,10 +2,9 @@
 //! Black-box step bindings for solid/sketch overlap disambiguation in `sketch3d/shared-tool-lifecycle` (#4303).
 
 use super::state::{edit_3d_sketch, open_fixture, sketch3d_count};
+use crate::steps::expect;
 use crate::{
-    steps::sketch3d::shared_live::{
-        assert_accessible_contains, assert_widget_visible, click_viewport_offset,
-    },
+    steps::sketch3d::shared_live::{assert_accessible_contains, click_viewport_offset},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -133,8 +132,8 @@ fn then_cand_list_closes(world: &mut BddWorld) {
 }
 
 #[then("Extrusion1 is selected in the model browser")]
-fn then_extrusion1_selected_in_browser(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrusion1");
+fn then_extrusion1_selected_in_browser(_world: &mut BddWorld) {
+    expect::not_implemented("Extrusion1 is selected in the model browser");
 }
 
 #[given(

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part `thicken-offset` Cucumber step bindings (part 2) (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
@@ -22,8 +23,8 @@ fn disable_automatic_blending(world: &mut BddWorld) {
 }
 
 #[then("the Boolean controls and third direction choice reappear")]
-fn boolean_and_third_direction_reappear(world: &mut BddWorld) {
-    assert_widget_visible(world, "Thicken/Offset");
+fn boolean_and_third_direction_reappear(_world: &mut BddWorld) {
+    expect::not_implemented("the Boolean controls and third direction choice reappear");
 }
 
 #[given("the two-body part has an exposed circular planar end face")]

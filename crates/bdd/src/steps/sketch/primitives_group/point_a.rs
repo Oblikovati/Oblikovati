@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `point` (point_a) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -26,13 +27,15 @@ fn press_escape_short(world: &mut BddWorld) {
 }
 
 #[then("the pick cue closes")]
-fn pick_cue_closes(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn pick_cue_closes(_world: &mut BddWorld) {
+    expect::not_implemented("the pick cue closes");
 }
 
 #[then("the placed sketch point remains visible at the shared viewport location")]
-fn placed_point_remains_at_shared_location(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn placed_point_remains_at_shared_location(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the placed sketch point remains visible at the shared viewport location",
+    );
 }
 
 #[given("a writable copy of `fixtures/cad/planar-sketch-empty-xy.opd` is open for sketch editing")]
@@ -83,55 +86,59 @@ fn press_visibility_key_and_right_click_empty(world: &mut BddWorld, key: String)
 }
 
 #[then("the marking menu shows Center Point checked and offers Finish 2D Sketch")]
-fn marking_menu_center_point_checked_and_finish(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn marking_menu_center_point_checked_and_finish(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the marking menu shows Center Point checked and offers Finish 2D Sketch",
+    );
 }
 
 #[then("the marking menu again shows Center Point checked")]
-fn marking_menu_again_center_point_checked(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn marking_menu_again_center_point_checked(_world: &mut BddWorld) {
+    expect::not_implemented("the marking menu again shows Center Point checked");
 }
 
 #[then("the marking menu offers Center Point without a check mark and offers Finish 2D Sketch")]
-fn marking_menu_center_point_unchecked_and_finish(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn marking_menu_center_point_unchecked_and_finish(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the marking menu offers Center Point without a check mark and offers Finish 2D Sketch",
+    );
 }
 
 #[then("the marking menu again offers Center Point without a check mark")]
-fn marking_menu_again_center_point_unchecked(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn marking_menu_again_center_point_unchecked(_world: &mut BddWorld) {
+    expect::not_implemented("the marking menu again offers Center Point without a check mark");
 }
 
 #[then("the center-point cross remains selected in blue")]
 fn center_point_cross_selected_blue(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::selected(world, 1);
 }
 
 #[then("the point remains selected as a blue dot")]
-fn regular_point_dot_selected_blue(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn regular_point_dot_selected_blue(_world: &mut BddWorld) {
+    expect::not_implemented("the point remains selected as a blue dot");
 }
 
 #[then("the point is no longer selected in blue")]
 #[then("the regular point is no longer selected in blue")]
-fn point_no_longer_selected(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn point_no_longer_selected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the general sketch marking menu offers Create Line and Finish 2D Sketch")]
 fn general_sketch_marking_menu(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["Create Line", "Finish 2D Sketch"]);
 }
 
 #[then("the point-specific checked Center Point action is absent")]
 #[then("the point-specific Center Point action is absent")]
-fn point_specific_center_point_absent(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn point_specific_center_point_absent(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the point and rectangle remain in place")]
-fn point_and_rectangle_remain(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn point_and_rectangle_remain(_world: &mut BddWorld) {
+    expect::not_implemented("the point and rectangle remain in place");
 }
 
 #[given(

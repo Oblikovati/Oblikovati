@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `arc-tangent` (arc_tangent_a) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -11,8 +12,8 @@ fn select_major_source_arc_endpoint(world: &mut BddWorld) {
 }
 
 #[then("the command requests an end point")]
-fn command_requests_end_point(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn command_requests_end_point(_world: &mut BddWorld) {
+    expect::not_implemented("the command requests an end point");
 }
 
 #[when("the user selects the free target point at (-7.525, -12.417) mm")]
@@ -21,13 +22,13 @@ fn select_major_target_point(world: &mut BddWorld) {
 }
 
 #[then("a joined major arc commits with a tangent glyph")]
-fn major_arc_committed_with_glyph(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn major_arc_committed_with_glyph(_world: &mut BddWorld) {
+    expect::not_implemented("a joined major arc commits with a tangent glyph");
 }
 
 #[then("the start-point prompt returns")]
-fn start_point_prompt_returns(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn start_point_prompt_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the start-point prompt returns");
 }
 
 #[when("the user presses Escape and opens Measure")]
@@ -42,17 +43,17 @@ fn select_continuation_away_from_midpoint(world: &mut BddWorld) {
 
 #[then("radius is 4.386 mm and diameter is 8.772 mm")]
 fn major_arc_radius_diameter(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::text_shown(world, &["radius", "4.386 mm", "diameter", "8.772 mm"]);
 }
 
 #[then("length is 20.864 mm and sweep is 272.56 degrees")]
 fn major_arc_length_sweep(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::text_shown(world, &["length", "20.864 mm", "sweep", "272.56"]);
 }
 
 #[then("center is (0.000, -7.721, -8.036) mm")]
 fn major_arc_center(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::text_shown(world, &["0.000", "-7.721", "-8.036"]);
 }
 
 #[when("the user opens the radial dimension, enters 5, and presses Escape")]
@@ -62,7 +63,7 @@ fn cancel_radial_edit(world: &mut BddWorld) {
 
 #[then("the radius annotation remains 4.386 mm")]
 fn radius_annotation_remains(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::label_shown(world, "4.386 mm");
 }
 
 #[when("the user reopens the radial dimension")]
@@ -72,7 +73,7 @@ fn reopen_radial_dimension(world: &mut BddWorld) {
 
 #[then("its stored value remains 4.386 mm")]
 fn stored_value_remains(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::text_shown(world, &["4.386 mm"]);
 }
 
 #[when("the user opens the radial dimension, enters 5, and presses Return")]
@@ -87,12 +88,12 @@ fn exit_edit_and_measure(world: &mut BddWorld) {
 
 #[then("radius is 5.000 mm and diameter is 10.000 mm")]
 fn edited_radius_diameter(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["radius", "5.000 mm", "diameter", "10.000 mm"]);
 }
 
 #[then("length is 23.785 mm and sweep is 272.56 degrees")]
 fn edited_length_sweep(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["length", "23.785 mm", "sweep", "272.56"]);
 }
 
 #[when("the user closes Measure and presses Ctrl+Z")]
@@ -101,13 +102,13 @@ fn close_measure_and_undo(world: &mut BddWorld) {
 }
 
 #[then("the 4.386 mm radius and smaller continuation return")]
-fn smaller_continuation_returns(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn smaller_continuation_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the 4.386 mm radius and smaller continuation return");
 }
 
 #[then("the 5 mm radius and enlarged continuation return")]
-fn enlarged_continuation_returns(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn enlarged_continuation_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the 5 mm radius and enlarged continuation return");
 }
 
 #[when("the user presses F8")]
@@ -119,8 +120,8 @@ fn press_f8(world: &mut BddWorld) {
 }
 
 #[then("a tangent glyph remains visible at the source-arc join")]
-fn tangent_glyph_at_source_arc_join(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn tangent_glyph_at_source_arc_join(_world: &mut BddWorld) {
+    expect::not_implemented("a tangent glyph remains visible at the source-arc join");
 }
 
 #[given(

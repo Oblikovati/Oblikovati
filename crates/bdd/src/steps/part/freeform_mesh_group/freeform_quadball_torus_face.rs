@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Quadball, Torus, and Face (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count_at_least, select_refs},
@@ -25,8 +26,8 @@ fn ff_quadball_then_default_radius_and_faces(world: &mut BddWorld) {
 }
 
 #[then("the preview appears and OK becomes available")]
-fn ff_quadball_then_preview_appears_and_ok_available(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn ff_quadball_then_preview_appears_and_ok_available(_world: &mut BddWorld) {
+    expect::not_implemented("the preview appears and OK becomes available");
 }
 
 #[given("a Quadball preview is placed on XY Plane with Faces set to 2 Span")]
@@ -50,8 +51,8 @@ fn ff_quadball_then_faces_displays_3_span(world: &mut BddWorld) {
 }
 
 #[then("the preview grid changes")]
-fn ff_quadball_then_preview_grid_changes(world: &mut BddWorld) {
-    assert_widget_visible(world, "Quadball");
+fn ff_quadball_then_preview_grid_changes(_world: &mut BddWorld) {
+    expect::not_implemented("the preview grid changes");
 }
 
 #[when("the user enables X, Y and Z symmetry in sequence")]
@@ -62,8 +63,10 @@ fn ff_quadball_when_enables_xyz_symmetry_in_sequence(world: &mut BddWorld) {
 }
 
 #[then("the corresponding blue guide planes and highlighted symmetry edges appear cumulatively")]
-fn ff_quadball_then_blue_guides_and_symmetry_edges_cumulative(world: &mut BddWorld) {
-    assert_widget_visible(world, "Quadball");
+fn ff_quadball_then_blue_guides_and_symmetry_edges_cumulative(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the corresponding blue guide planes and highlighted symmetry edges appear cumulatively",
+    );
 }
 
 #[when("the user replaces the radius with 30 mm")]
@@ -133,14 +136,17 @@ fn ff_torus_then_default_torus_faces(world: &mut BddWorld) {
 }
 
 #[then("X, Y, and Z symmetry are cleared")]
-fn ff_torus_then_xyz_symmetry_cleared(world: &mut BddWorld) {
-    assert_widget_visible(world, "Torus");
+fn ff_torus_then_xyz_symmetry_cleared(_world: &mut BddWorld) {
+    expect::not_implemented("X, Y, and Z symmetry are cleared");
 }
 
 #[then("a torus preview appears and OK becomes available")]
 #[then("a torus preview appears and OK is enabled")]
-fn ff_torus_then_torus_preview_appears_and_ok_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn ff_torus_then_torus_preview_appears_and_ok_enabled(
+    _world: &mut BddWorld,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("a torus preview is placed on XY Plane with Faces values 8 and 4")]

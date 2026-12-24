@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-expression` part 1 (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -20,8 +21,8 @@ fn enter_circle_reference(world: &mut BddWorld) {
 }
 
 #[then("the expression is accepted")]
-fn accepted_circle_reference(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn accepted_circle_reference(_world: &mut BddWorld) {
+    expect::not_implemented("the expression is accepted");
 }
 
 #[when("the user reopen d1")]
@@ -30,8 +31,8 @@ fn reopen_line_dimension(world: &mut BddWorld) {
 }
 
 #[then("its retained expression is d0")]
-fn retained_circle_reference(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn retained_circle_reference(_world: &mut BddWorld) {
+    expect::not_implemented("its retained expression is d0");
 }
 
 #[given("the MCAD Software is editing an editable metric sketch")]
@@ -67,8 +68,8 @@ fn click_overlapping_annotation(world: &mut BddWorld) {
 }
 
 #[then("Driven Dimension d78 opens showing 67.082 mm")]
-fn reference_viewer(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn reference_viewer(_world: &mut BddWorld) {
+    expect::not_implemented("Driven Dimension d78 opens showing 67.082 mm");
 }
 
 #[when("the user press Escape and select the component dimension line away from the overlap")]
@@ -77,8 +78,8 @@ fn select_separate_line(world: &mut BddWorld) {
 }
 
 #[then("Edit Dimension d64 opens showing d63 * 2 ul")]
-fn component_editor(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn component_editor(_world: &mut BddWorld) {
+    expect::not_implemented("Edit Dimension d64 opens showing d63 * 2 ul");
 }
 
 #[given("the earlier d50 fixture evaluates to 10")]
@@ -92,8 +93,8 @@ fn reject_incomplete(world: &mut BddWorld) {
 }
 
 #[then("the expression-evaluation warning appears")]
-fn warning_shown(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn warning_shown(_world: &mut BddWorld) {
+    expect::not_implemented("the expression-evaluation warning appears");
 }
 
 #[when("the user acknowledge it and complete 2*6 and accept")]
@@ -102,8 +103,8 @@ fn recover_expression(world: &mut BddWorld) {
 }
 
 #[then("the annotation reads 12 and the geometry changes")]
-fn changed_height(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn changed_height(_world: &mut BddWorld) {
+    expect::not_implemented("the annotation reads 12 and the geometry changes");
 }
 
 #[when("the user exit General Dimension and measure its top and bottom curves")]
@@ -112,8 +113,8 @@ fn measure_opposite_sides(world: &mut BddWorld) {
 }
 
 #[then("Measure reports minimum separation 12.000 mm")]
-fn measured_height(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn measured_height(_world: &mut BddWorld) {
+    expect::not_implemented("Measure reports minimum separation 12.000 mm");
 }
 
 #[given("rectangle height d50 evaluates to 10.000 mm")]
@@ -127,13 +128,13 @@ fn enter_incomplete(world: &mut BddWorld) {
 }
 
 #[then("the incomplete expression 2* is red")]
-fn incomplete_red(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn incomplete_red(_world: &mut BddWorld) {
+    expect::not_implemented("the incomplete expression 2* is red");
 }
 
 #[then("the message says The expression cannot be evaluated.")]
 fn evaluation_warning(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["The expression cannot be evaluated"]);
 }
 
 #[when("the user acknowledge the message")]
@@ -142,8 +143,8 @@ fn acknowledge_evaluation_warning(world: &mut BddWorld) {
 }
 
 #[then("the editor remains open with the invalid expression selected")]
-fn invalid_selected(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn invalid_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the editor remains open with the invalid expression selected");
 }
 
 #[when("the user press End and type 6")]

@@ -2,13 +2,13 @@
 //! Black-box Cucumber steps for `customization_10` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("both commands return to the available list")]
-fn both_rows_in_source(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn both_rows_in_source(_world: &mut BddWorld) {
+    expect::not_implemented("both commands return to the available list");
 }
 
 #[given("the user has staged \"2D Sketches\" followed by \"3D Annotations\"")]
@@ -25,22 +25,24 @@ fn both_large_clear(world: &mut BddWorld) {
 }
 
 #[given("both commands have Large and Text unchecked")]
-#[then("both commands still have Large and Text unchecked")]
 fn both_options_clear(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_ribbon_populated(world);
 }
 
+#[then("both commands still have Large and Text unchecked")]
+fn both_options_clear_2(_world: &mut BddWorld) {
+    expect::not_implemented("both commands still have Large and Text unchecked");
+}
+
 #[then("both staged command rows are highlighted")]
-fn staged_rows_selected(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn staged_rows_selected(_world: &mut BddWorld) {
+    expect::not_implemented("both staged command rows are highlighted");
 }
 
 #[then("Part Tools remains marked as having pending changes")]
-fn tools_remains_pending(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn tools_remains_pending(_world: &mut BddWorld) {
+    expect::not_implemented("Part Tools remains marked as having pending changes");
 }
 
 #[when("the user selects \"2D Sketches\" and presses Shift+Down")]
@@ -54,21 +56,18 @@ fn check_sketches_large(world: &mut BddWorld) {
 }
 
 #[then("Large is checked for \"2D Sketches\"")]
-fn sketches_large_checked(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn sketches_large_checked(_world: &mut BddWorld) {
+    expect::not_implemented("Large is checked for \"2D Sketches\"");
 }
 
 #[then("Large remains clear for \"3D Annotations\"")]
-fn annotations_large_clear(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn annotations_large_clear(_world: &mut BddWorld) {
+    expect::not_implemented("Large remains clear for \"3D Annotations\"");
 }
 
 #[then("both rows remain selected")]
-fn both_target_rows_selected(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn both_target_rows_selected(_world: &mut BddWorld) {
+    expect::not_implemented("both rows remain selected");
 }
 
 #[given("the customization dialog is open on Ribbon for an empty Part Tools custom panel")]
@@ -84,15 +83,13 @@ fn select_marking_menu(world: &mut BddWorld) {
 }
 
 #[then("the marking menu customization controls are displayed")]
-fn marking_controls(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn marking_controls(_world: &mut BddWorld) {
+    expect::not_implemented("the marking menu customization controls are displayed");
 }
 
 #[then("Apply and cancels remain available")]
-fn pending_edit_controls(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn pending_edit_controls(_world: &mut BddWorld) {
+    expect::not_implemented("Apply and cancels remain available");
 }
 
 #[when("the user returns to the Ribbon customization tab")]
@@ -123,10 +120,14 @@ fn open_marking_menu_tab(world: &mut BddWorld) {
 }
 
 #[given("\"Use Classic Context Menu\" is unchecked")]
-#[then("\"Use Classic Context Menu\" is unchecked")]
 fn classic_unchecked(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_ribbon_populated(world);
+}
+
+#[then("\"Use Classic Context Menu\" is unchecked")]
+fn classic_unchecked_2(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Use Classic Context Menu"], false);
 }
 
 #[when("the user checks \"Use Classic Context Menu\"")]
@@ -135,15 +136,13 @@ fn stage_classic_menu(world: &mut BddWorld) {
 }
 
 #[then("the option is checked")]
-fn staged_classic_checked(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn staged_classic_checked(_world: &mut BddWorld) {
+    expect::not_implemented("the option is checked");
 }
 
 #[then("\"OK\", \"Cancel\" and \"Apply\" are available")]
 fn marking_actions_enabled(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+    expect::widget_enabled(world, &["OK", "Cancel", "Apply"], true);
 }
 
 #[given("a part with an active sketch is open in The MCAD Software")]
@@ -178,29 +177,30 @@ fn reopen_customization(world: &mut BddWorld) {
 }
 
 #[then("the customization dialog opens on the \"Keyboard\" tab")]
-fn keyboard_visible(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn keyboard_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the customization dialog opens on the \"Keyboard\" tab");
 }
 
 #[then("the customization dialog opens on the Marking Menu tab")]
-fn marking_visible(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn marking_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the customization dialog opens on the Marking Menu tab");
 }
 
 #[then("Environment remains \"2D Sketch\"")]
-fn environment_unchanged(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn environment_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("Environment remains \"2D Sketch\"");
 }
 
-#[then("Sub-Environment remains \"None Selected\"")]
-#[then("Sub-Environment is \"None Selected\"")]
 #[given("Sub-Environment is \"None Selected\"")]
 fn sub_environment_unchanged(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_ribbon_populated(world);
+}
+
+#[then("Sub-Environment remains \"None Selected\"")]
+#[then("Sub-Environment is \"None Selected\"")]
+fn sub_environment_unchanged_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("no keyboard or ribbon changes are pending")]
@@ -226,9 +226,8 @@ fn no_pending(world: &mut BddWorld) {
 #[then("the editable sketch remains active and unchanged")]
 #[then("the part and editable sketch remain active and unchanged")]
 #[then("sketch editing remains active and unchanged")]
-fn sketch_unchanged(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn sketch_unchanged(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(
@@ -245,9 +244,8 @@ fn move_annotations_up(world: &mut BddWorld) {
 }
 
 #[then("\"3D Annotations\" appears above \"2D Sketches\"")]
-fn annotations_precede_sketches(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn annotations_precede_sketches(_world: &mut BddWorld) {
+    expect::not_implemented("\"3D Annotations\" appears above \"2D Sketches\"");
 }
 
 #[when("the user selects the \"Large\" checkbox for \"3D Annotations\"")]
@@ -257,8 +255,7 @@ fn select_annotations_large(world: &mut BddWorld) {
 
 #[then("its \"Large\" checkbox is checked")]
 fn annotations_large_is_checked(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+    expect::widget_checked(world, &["Large"], true);
 }
 
 #[when("the user removes \"3D Annotations\" with the left transfer button")]
@@ -267,15 +264,13 @@ fn remove_annotations(world: &mut BddWorld) {
 }
 
 #[then("\"3D Annotations\" returns to the available commands list")]
-fn annotations_return_to_source(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn annotations_return_to_source(_world: &mut BddWorld) {
+    expect::not_implemented("\"3D Annotations\" returns to the available commands list");
 }
 
 #[then("\"2D Sketches\" remains in the custom panel list")]
-fn sketches_are_the_only_target_row(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn sketches_are_the_only_target_row(_world: &mut BddWorld) {
+    expect::not_implemented("\"2D Sketches\" remains in the custom panel list");
 }
 
 #[when("the user adds \"Circle (Center Point)\" and a separator to the custom panel list")]
@@ -284,9 +279,10 @@ fn add_circle_and_separator(world: &mut BddWorld) {
 }
 
 #[then("the custom panel list contains the circle command followed by a separator")]
-fn circle_before_separator(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn circle_before_separator(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the custom panel list contains the circle command followed by a separator",
+    );
 }
 
 #[when("the user removes the separator and the circle command from the custom panel list")]
@@ -295,9 +291,8 @@ fn remove_separator_and_circle(world: &mut BddWorld) {
 }
 
 #[then("the \"User Commands\" panel appears on the active ribbon")]
-fn user_panel_is_visible(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn user_panel_is_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the \"User Commands\" panel appears on the active ribbon");
 }
 
 #[given(

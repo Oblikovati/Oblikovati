@@ -2,17 +2,18 @@
 //! Black-box Cucumber steps for 2D Sketch Polygon (part 7) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the floating dialog closes and the status is Ready")]
-fn then_dialog_closes_status_ready(world: &mut BddWorld) {
-    ops::assert_status_ready(world);
+fn then_dialog_closes_status_ready(_world: &mut BddWorld) {
+    expect::not_implemented("the floating dialog closes and the status is Ready");
 }
 
 #[then("the placed polygon remains visible")]
-fn then_placed_polygon_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_placed_polygon_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the placed polygon remains visible");
 }
 
 #[given("the user opens Polygon and selects the side-count field")]

@@ -18,7 +18,7 @@ pub use derived::{CheckedParent, DerivedReferenceName, topology_reference_docume
 pub use envelope::{ReferenceEnvelope, ReferenceEnvelopeError, ReferenceScheme};
 pub use file::{FileIdentity, RecipeDigest};
 pub use occurrence_ref::{OccurrencePath, OccurrenceReference};
-pub use record::{FileIdentityRecord, IdentityRecordError};
+pub use record::FileIdentityRecord;
 pub use semantic::SemanticReferenceName;
 pub use source::{GuidSource, IdentityTransitionError, SystemGuidSource};
 pub use workspace::{DocumentIdentityIndex, IdentityRegistration, IdentityRegistrationError};

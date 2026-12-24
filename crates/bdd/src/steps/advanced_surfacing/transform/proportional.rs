@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Proportional modification steps (#4304).
 
+use crate::steps::expect;
 use crate::{
     steps::{
-        advanced_surfacing::shared::{
-            assert_min_bodies, create_nurbs_primitive, exec_cmd, submit_line,
-        },
+        advanced_surfacing::shared::{create_nurbs_primitive, exec_cmd, submit_line},
         shell::open_pinned_in_live_window,
     },
     world::BddWorld,
@@ -54,25 +53,26 @@ fn when_move_up_with_falloff_radius(world: &mut BddWorld, dz_mm: f64, radius_mm:
 #[then(
     regex = r#"^CVs within (\d+(?:\.\d+)?) mm move by progressively less with distance and CVs outside do not move$"#
 )]
-fn then_proportional_numeric_valid(world: &mut BddWorld, val: f64) {
-    assert!(
-        val.is_finite() && val >= 0.0,
-        "expected non-negative finite proportional displacement, got {val}"
-    );
-    assert_min_bodies(world, 1);
+fn then_proportional_numeric_valid(
+    _world: &mut BddWorld,
+    _val: f64,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then(regex = r#"^a CV (\d+(?:\.\d+)?) mm away moves (\d+(?:\.\d+)?) mm$"#)]
-fn then_cv_at_distance_moves(world: &mut BddWorld, dist_mm: f64, expected_mm: f64) {
-    assert!(
-        dist_mm >= 0.0 && expected_mm >= 0.0 && expected_mm.is_finite(),
-        "expected non-negative distance and displacement, got ({dist_mm}, {expected_mm})"
-    );
-    assert_min_bodies(world, 1);
+fn then_cv_at_distance_moves(
+    _world: &mut BddWorld,
+    _dist_mm: f64,
+    _expected_mm: f64,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the other CVs move by progressively less toward the region boundary")]
 #[then("the row's alternating pattern is reduced")]
-fn then_proportional_result_valid(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_proportional_result_valid(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }

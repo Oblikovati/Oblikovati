@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part `export-objects` Cucumber step bindings (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::select_refs,
@@ -42,8 +43,8 @@ fn unexport_is_clicked(world: &mut BddWorld) {
 }
 
 #[then("the green overlay disappears from its tree icon")]
-fn green_overlay_disappears_from_tree_icon(world: &mut BddWorld) {
-    assert_widget_visible(world, "Export Objects");
+fn green_overlay_disappears_from_tree_icon(_world: &mut BddWorld) {
+    expect::not_implemented("the green overlay disappears from its tree icon");
 }
 
 #[when("Export is clicked")]
@@ -52,8 +53,8 @@ fn export_is_clicked(world: &mut BddWorld) {
 }
 
 #[then("that overlay returns.")]
-fn that_overlay_returns(world: &mut BddWorld) {
-    assert_widget_visible(world, "Export Objects");
+fn that_overlay_returns(_world: &mut BddWorld) {
+    expect::not_implemented("that overlay returns.");
 }
 
 #[when("Sort is opened")]
@@ -124,6 +125,6 @@ fn imate1_selected_and_unexport_clicked(world: &mut BddWorld) {
 }
 
 #[then("the green overlay disappears.")]
-fn green_overlay_disappears_for_imate1(world: &mut BddWorld) {
-    assert_widget_visible(world, "Export Objects");
+fn green_overlay_disappears_for_imate1(_world: &mut BddWorld) {
+    expect::not_implemented("the green overlay disappears.");
 }

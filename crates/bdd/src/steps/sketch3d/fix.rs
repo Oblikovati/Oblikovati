@@ -6,6 +6,7 @@ use super::constraint_ops::{
     assert_ui_contains, constraints3d, drag_viewport, entities3d, first_entity_of_kind,
     search_commands, start_tool,
 };
+use crate::steps::expect;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::types::{
@@ -152,8 +153,8 @@ fn drag_fixed_entity(world: &mut BddWorld) {
 
 #[then("the segment is highlighted blue while under the pointer")]
 #[then("the arc is highlighted blue while under the pointer")]
-fn fixed_entity_blue_under_pointer(world: &mut BddWorld) {
-    capture_and_verify_vulkan_frame(world, "fix-entity-blue-hover");
+fn fixed_entity_blue_under_pointer(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("the active 3D sketch contains a free arc")]

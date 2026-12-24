@@ -69,15 +69,6 @@ pub(super) fn execute_command(world: &mut BddWorld, id: &str) {
         .unwrap_or_else(|err| panic!("commands.execute({id:?}): {err}"));
 }
 
-pub(super) fn assert_doc_count_at_least(world: &BddWorld, min: usize, context: &str) {
-    let docs = list_documents(world);
-    assert!(
-        docs.len() >= min,
-        "{context}: expected at least {min} open document(s), got {}",
-        docs.len()
-    );
-}
-
 pub(super) fn assert_active_doc_type(world: &BddWorld, expected: &str, context: &str) {
     let docs = list_documents(world);
     let active = docs

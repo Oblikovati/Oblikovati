@@ -2,9 +2,9 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_layers_create.rs` (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_model_healthy, assert_model_tree_active, assert_workspace_panels_ready, click_ui,
-    ensure_part_doc, ensure_surface_patch,
+    click_ui, ensure_part_doc, ensure_surface_patch,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -54,35 +54,35 @@ fn when_create_new_layer(world: &mut BddWorld) {
 }
 
 #[then("the folder contains the two layers")]
-fn then_folder_contains_two(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_folder_contains_two(_world: &mut BddWorld) {
+    expect::not_implemented("the folder contains the two layers");
 }
 
 #[then("A and B are inside the new folder")]
-fn then_a_b_inside_folder(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_a_b_inside_folder(_world: &mut BddWorld) {
+    expect::not_implemented("A and B are inside the new folder");
 }
 
 #[then("a new layer containing those surfaces is created")]
-fn then_new_layer_contains_surfaces(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_new_layer_contains_surfaces(_world: &mut BddWorld) {
+    expect::not_implemented("a new layer containing those surfaces is created");
 }
 
 #[then("only the two surfaces move to the new layer")]
-fn then_only_two_move_to_new_layer(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_only_two_move_to_new_layer(_world: &mut BddWorld) {
+    expect::not_implemented("only the two surfaces move to the new layer");
 }
 
 #[then(
     "a new collection layer appears under Collections / Layers in the Model Browser and becomes active"
 )]
-fn then_new_layer_tab_current(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_new_layer_tab_current(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a new collection layer appears under Collections / Layers in the Model Browser and becomes active",
+    );
 }
 
 #[then(regex = r#"^layer "([^"]+)" exists and is the current layer$"#)]
-fn then_named_layer_current(world: &mut BddWorld, name: String) {
-    assert_workspace_panels_ready(world);
-    assert!(!name.is_empty(), "expected non-empty step parameter");
+fn then_named_layer_current(_world: &mut BddWorld, _name: String, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }

@@ -2,6 +2,7 @@
 //! Quick Access Toolbar black-box Cucumber steps (part 3 of 4) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -22,7 +23,7 @@ fn given_steps_extrude_added_2(world: &mut BddWorld) {
 
 #[then("the context menu offers Add Separator")]
 fn then_steps_offers_separator(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Menu"], "then_steps_offers_separator");
+    expect::text_shown(world, &["Add Separator"]);
 }
 
 #[when("I choose Add Separator")]
@@ -36,12 +37,8 @@ fn when_steps_choose_separator_2(world: &mut BddWorld) {
 }
 
 #[then("the quick access row gains a narrow divider beside the added command")]
-fn then_steps_divider_drawn(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["quick", "access", "gains"],
-        "then_steps_divider_drawn",
-    );
+fn then_steps_divider_drawn(_world: &mut BddWorld) {
+    expect::not_implemented("the quick access row gains a narrow divider beside the added command");
 }
 
 #[when("I select the Extrude quick access icon")]
@@ -55,30 +52,18 @@ fn when_steps_select_shortcut_2(world: &mut BddWorld) {
 }
 
 #[then("the workspace displays the origin planes for selection")]
-fn then_steps_planes_shown(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["workspace", "origin", "planes"],
-        "then_steps_planes_shown",
-    );
+fn then_steps_planes_shown(_world: &mut BddWorld) {
+    expect::not_implemented("the workspace displays the origin planes for selection");
 }
 
 #[then("the origin planes are displayed for selection")]
-fn then_steps_planes_shown_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["origin", "planes", "selection"],
-        "then_steps_planes_shown_2",
-    );
+fn then_steps_planes_shown_2(_world: &mut BddWorld) {
+    expect::not_implemented("the origin planes are displayed for selection");
 }
 
 #[then("Start 2D Sketch is highlighted on the ribbon")]
-fn then_steps_start_highlighted(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Start", "Sketch", "highlighted"],
-        "then_steps_start_highlighted",
-    );
+fn then_steps_start_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("Start 2D Sketch is highlighted on the ribbon");
 }
 
 #[then("the origin plane selection display closes")]
@@ -87,22 +72,18 @@ fn then_steps_planes_closed(world: &mut BddWorld) {
 }
 
 #[then("the empty part remains active")]
-fn then_steps_empty_remains(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part"], "then_steps_empty_remains");
+fn then_steps_empty_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the empty part remains active");
 }
 
 #[then("the Extrude quick access icon remains visible")]
-fn then_steps_icon_visible(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Extrude", "quick", "access"],
-        "then_steps_icon_visible",
-    );
+fn then_steps_icon_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the Extrude quick access icon remains visible");
 }
 
 #[then("the View ribbon remains displayed")]
-fn then_steps_view_ribbon(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["View", "ribbon"], "then_steps_view_ribbon");
+fn then_steps_view_ribbon(_world: &mut BddWorld) {
+    expect::not_implemented("the View ribbon remains displayed");
 }
 
 #[given("two parts and an assembly are open in the MCAD Software")]
@@ -157,17 +138,13 @@ fn when_steps_reactivate_first_3(world: &mut BddWorld) {
 }
 
 #[then("the Extrude shortcut is visible again")]
-fn then_steps_on_part(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Extrude", "shortcut"], "then_steps_on_part");
+fn then_steps_on_part(_world: &mut BddWorld) {
+    expect::not_implemented("the Extrude shortcut is visible again");
 }
 
 #[then("the Extrude shortcut is visible there as well")]
-fn then_steps_on_part_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Extrude", "shortcut", "there"],
-        "then_steps_on_part_2",
-    );
+fn then_steps_on_part_2(_world: &mut BddWorld) {
+    expect::not_implemented("the Extrude shortcut is visible there as well");
 }
 
 #[when("I activate the second part")]
@@ -186,23 +163,23 @@ fn when_steps_activate_second_3(world: &mut BddWorld) {
 }
 
 #[then("the second part remains active")]
-fn then_steps_second_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part"], "then_steps_second_active");
+fn then_steps_second_active(_world: &mut BddWorld) {
+    expect::not_implemented("the second part remains active");
 }
 
 #[then("PartTwo.opd remains active")]
-fn then_steps_second_active_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["PartTwo.opd"], "then_steps_second_active_2");
+fn then_steps_second_active_2(_world: &mut BddWorld) {
+    expect::not_implemented("PartTwo.opd remains active");
 }
 
 #[then("Add to Quick Access Toolbar is enabled")]
 fn then_steps_add_enabled(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Quick Access Toolbar"], "then_steps_add_enabled");
+    expect::widget_enabled(world, &["Add to Quick Access Toolbar"], true);
 }
 
 #[then("Add to Quick Access Toolbar is disabled")]
 fn then_steps_add_disabled(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Quick Access Toolbar"], "then_steps_add_disabled");
+    expect::widget_enabled(world, &["Add to Quick Access Toolbar"], false);
 }
 
 #[when("I dismiss the menu and remove the Extrude quick access icon")]

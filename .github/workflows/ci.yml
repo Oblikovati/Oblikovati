@@ -64,6 +64,12 @@ jobs:
           CARGO_BUILD_JOBS: '2'
           OBK_NEXTEST_PARTITION: hash:${{ matrix.shard }}/4
         run: ./tools/with-xvfb.sh --window-manager --slots 2 cargo xtask gate-shard "target/quality/shard-${{ matrix.shard }}.lcov"
+      - name: Click a control on Wayland
+        # The other native tests run on X11. The runner has no seat, thus ydotool cannot send input (#4406).
+        if: matrix.shard == 1
+        env:
+          CARGO_BUILD_JOBS: '2'
+        run: cargo xtask bdd run --test live_native_click --compositor wayland-weston --software-vulkan
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:

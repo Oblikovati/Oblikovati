@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for `customization_01` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -23,41 +24,35 @@ fn add_to_assembly(world: &mut BddWorld) {
 
 #[then("the Part | Tools target is marked as changed")]
 #[then("the Part | Tools target remains marked as changed")]
-fn tools_pending(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn tools_pending(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the Assembly | Design target is marked as changed")]
-fn assembly_pending(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn assembly_pending(_world: &mut BddWorld) {
+    expect::not_implemented("the Assembly | Design target is marked as changed");
 }
 
 #[then("\"2D Sketches\" appears in the assembly target list")]
 #[then("\"2D Sketches\" remains in the part target list")]
-fn one_sketch_command(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn one_sketch_command(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the Part | Tools target is empty")]
-fn tools_empty(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn tools_empty(_world: &mut BddWorld) {
+    expect::not_implemented("the Part | Tools target is empty");
 }
 
 #[then("the assembly target is empty")]
 #[then("the assembly target list is empty")]
-fn assembly_empty(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn assembly_empty(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the part document remains active")]
 fn original_part_active(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+    expect::active_document(world, "part");
 }
 
 #[given("a part is active in the MCAD Software with the full 3D Model ribbon in Normal appearance")]
@@ -87,9 +82,8 @@ fn open_button_size(world: &mut BddWorld) {
 }
 
 #[then("\"Standard\" is selected and \"Large\" is available")]
-fn standard_selected(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn standard_selected(_world: &mut BddWorld) {
+    expect::not_implemented("\"Standard\" is selected and \"Large\" is available");
 }
 
 #[when("the user chooses Large from the Shell button size menu")]
@@ -105,10 +99,13 @@ fn select_standard(world: &mut BddWorld) {
 }
 
 #[then("\"Large\" is selected")]
+fn large_selected(_world: &mut BddWorld) {
+    expect::not_implemented("\"Large\" is selected");
+}
+
 #[then("Large is checked")]
-fn large_selected(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn large_selected_2(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Large"], true);
 }
 
 #[when("the user selects the Tools tab and then returns to 3D Model")]
@@ -117,31 +114,27 @@ fn switch_tabs(world: &mut BddWorld) {
 }
 
 #[then("its button size menu marks Large as selected")]
-fn retained_menu_selection(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn retained_menu_selection(_world: &mut BddWorld) {
+    expect::not_implemented("its button size menu marks Large as selected");
 }
 
 #[then("\"Shell\" is displayed with a larger icon and its label below")]
 #[then("Shell is still shown as a large button")]
 #[then("Shell appears as a large labeled button")]
-fn shell_large(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn shell_large(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the other commands in the panel reflow")]
-fn chamfer_reflows(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn chamfer_reflows(_world: &mut BddWorld) {
+    expect::not_implemented("the other commands in the panel reflow");
 }
 
 #[then("\"Shell\" returns to a small icon with its label beside it")]
 #[then("Shell returns to its standard button presentation")]
 #[then("Shell returns to its standard labeled presentation")]
-fn shell_standard(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn shell_standard(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user selects Text Off from Ribbon Appearance")]
@@ -155,15 +148,13 @@ fn restore_normal(world: &mut BddWorld) {
 }
 
 #[then("command labels are hidden and the Modify panel title remains visible")]
-fn modify_labels_hidden(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn modify_labels_hidden(_world: &mut BddWorld) {
+    expect::not_implemented("command labels are hidden and the Modify panel title remains visible");
 }
 
 #[then("Shell appears as a large icon without its label")]
-fn large_without_label(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn large_without_label(_world: &mut BddWorld) {
+    expect::not_implemented("Shell appears as a large icon without its label");
 }
 
 #[when("the user opens the Shell button size submenu")]
@@ -199,15 +190,13 @@ fn open_clean_customization(world: &mut BddWorld) {
 
 #[then("the command-source list closes")]
 #[then("the command-source list is not open")]
-fn source_list_closed(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn source_list_closed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the customization dialog remains open with All Commands selected")]
-fn all_commands_open(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn all_commands_open(_world: &mut BddWorld) {
+    expect::not_implemented("the customization dialog remains open with All Commands selected");
 }
 
 #[when("the user clicks Close again")]
@@ -216,15 +205,13 @@ fn close_again(world: &mut BddWorld) {
 }
 
 #[then("the command-source list opens with All Commands selected")]
-fn source_list_selected(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn source_list_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the command-source list opens with All Commands selected");
 }
 
 #[then("All Commands and other categories are visible in the list")]
-fn categories_visible(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn categories_visible(_world: &mut BddWorld) {
+    expect::not_implemented("All Commands and other categories are visible in the list");
 }
 
 #[when("the user presses Down")]
@@ -240,28 +227,24 @@ fn open_and_down(world: &mut BddWorld) {
 
 #[then("Macros has the keyboard focus in the open list")]
 #[then("Macros has keyboard focus in the open category list")]
-fn macros_highlighted(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn macros_highlighted(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the customization dialog and category list close")]
 #[then("the category list and customization dialog close")]
-fn category_and_dialog_closed(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn category_and_dialog_closed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the Tools ribbon and part remain visible")]
-fn tools_and_part_remain(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn tools_and_part_remain(_world: &mut BddWorld) {
+    expect::not_implemented("the Tools ribbon and part remain visible");
 }
 
 #[then("the category shows All Commands")]
-fn all_commands_restored(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn all_commands_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the category shows All Commands");
 }
 
 #[given("the Part Tools custom panel target is initially empty")]
@@ -291,7 +274,6 @@ fn confirm_customization(world: &mut BddWorld) {
 #[then("a User Commands panel is visible on Tools")]
 #[then("the User Commands panel is visible behind the dialog")]
 #[then("the User Commands panel remains visible behind the dialog")]
-fn user_panel_visible(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn user_panel_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }

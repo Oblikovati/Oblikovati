@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `workspace_layout_05` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -50,9 +51,8 @@ fn given_drawing_browser_title_block_open(world: &mut BddWorld) {
 }
 
 #[then("the nested title block branch appears expanded")]
-fn then_drawing_browser_title_block_open_check(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_title_block_open_check(_world: &mut BddWorld) {
+    expect::not_implemented("the nested title block branch appears expanded");
 }
 
 #[given("the browser has expanded branches containing nested entries")]
@@ -71,28 +71,24 @@ fn when_drawing_browser_open_drawing_menu(world: &mut BddWorld) {
 }
 
 #[then("the drawing resources and sheet remain visible as collapsed branches")]
-fn then_drawing_browser_branches_collapsed(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_branches_collapsed(_world: &mut BddWorld) {
+    expect::not_implemented("the drawing resources and sheet remain visible as collapsed branches");
 }
 
 #[then("their nested entries are hidden")]
-fn then_drawing_browser_nested_hidden(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_nested_hidden(_world: &mut BddWorld) {
+    expect::not_implemented("their nested entries are hidden");
 }
 
 #[then("the drawing sheet remains visible")]
 #[then("the drawing sheet remains displayed")]
-fn then_drawing_browser_sheet_visible(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_sheet_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("nested entries under the drawing resources and sheet are displayed")]
-fn then_drawing_browser_nested_shown(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_nested_shown(_world: &mut BddWorld) {
+    expect::not_implemented("nested entries under the drawing resources and sheet are displayed");
 }
 
 #[when("I open the drawing browser search field")]
@@ -105,35 +101,32 @@ fn when_drawing_browser_open_drawing_search(world: &mut BddWorld) {
 }
 
 #[then("matching border entries are displayed beneath their respective parent branches")]
-fn then_drawing_browser_borders_under_parents(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_borders_under_parents(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "matching border entries are displayed beneath their respective parent branches",
+    );
 }
 
 #[then("matching text is highlighted")]
 #[then("the matching text is highlighted")]
-fn then_drawing_browser_border_marked(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_border_marked(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("unrelated browser entries are hidden")]
-fn then_drawing_browser_unrelated_hidden(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_unrelated_hidden(_world: &mut BddWorld) {
+    expect::not_implemented("unrelated browser entries are hidden");
 }
 
 #[then("the unfiltered drawing browser tree is displayed")]
 #[then("the unfiltered drawing browser tree is displayed in the floating panel")]
-fn then_drawing_browser_drawing_tree_back(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_drawing_tree_back(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the search field is hidden")]
-fn then_drawing_browser_drawing_search_hidden(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_drawing_search_hidden(_world: &mut BddWorld) {
+    expect::not_implemented("the search field is hidden");
 }
 
 #[when("I enter a query that matches no drawing browser entry")]
@@ -144,9 +137,8 @@ fn when_drawing_browser_no_drawing_match(world: &mut BddWorld) {
 
 #[then("a no-results message is displayed in place of the browser tree")]
 #[then("the floating browser displays a no-results message instead of its tree")]
-fn then_drawing_browser_drawing_no_results(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_drawing_no_results(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I select the sheet border entry in the drawing browser")]
@@ -156,9 +148,8 @@ fn when_drawing_browser_select_border(world: &mut BddWorld) {
 }
 
 #[then("the border entry is highlighted in the browser")]
-fn then_drawing_browser_border_highlighted(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_border_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the border entry is highlighted in the browser");
 }
 
 #[when("I select the sheet title block entry in the drawing browser")]
@@ -168,15 +159,13 @@ fn when_drawing_browser_select_title_block(world: &mut BddWorld) {
 }
 
 #[then("the title block entry is highlighted in the browser")]
-fn then_drawing_browser_title_highlighted(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_title_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the title block entry is highlighted in the browser");
 }
 
 #[then("the border entry is no longer highlighted as the active selection")]
-fn then_drawing_browser_border_cleared(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_border_cleared(_world: &mut BddWorld) {
+    expect::not_implemented("the border entry is no longer highlighted as the active selection");
 }
 
 #[given("the drawing browser floats over the drawing sheet")]
@@ -192,21 +181,18 @@ fn when_drawing_browser_drawing_header_right(world: &mut BddWorld) {
 }
 
 #[then("the drawing browser docks on the right")]
-fn then_drawing_browser_drawing_docks_right(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_drawing_docks_right(_world: &mut BddWorld) {
+    expect::not_implemented("the drawing browser docks on the right");
 }
 
 #[then("its drawing resources and sheet tree remain visible")]
-fn then_drawing_browser_drawing_tree_remains(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_drawing_tree_remains(_world: &mut BddWorld) {
+    expect::not_implemented("its drawing resources and sheet tree remain visible");
 }
 
 #[then("the drawing sheet remains visible to its left")]
-fn then_drawing_browser_sheet_to_left(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_sheet_to_left(_world: &mut BddWorld) {
+    expect::not_implemented("the drawing sheet remains visible to its left");
 }
 
 #[when("I drag the drawing browser header to the left edge of the workspace")]
@@ -216,15 +202,13 @@ fn when_drawing_browser_drawing_header_left(world: &mut BddWorld) {
 }
 
 #[then("the drawing browser docks on the left")]
-fn then_drawing_browser_drawing_docks_left(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_drawing_docks_left(_world: &mut BddWorld) {
+    expect::not_implemented("the drawing browser docks on the left");
 }
 
 #[then("the drawing sheet remains visible to its right")]
-fn then_drawing_browser_sheet_to_right(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_sheet_to_right(_world: &mut BddWorld) {
+    expect::not_implemented("the drawing sheet remains visible to its right");
 }
 
 #[when("I select the expansion control beside the sheet branch")]
@@ -236,13 +220,11 @@ fn when_drawing_browser_toggle_sheet_branch(world: &mut BddWorld) {
 }
 
 #[then("the sheet branch collapses and its child entries are hidden")]
-fn then_drawing_browser_sheet_collapsed(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_sheet_collapsed(_world: &mut BddWorld) {
+    expect::not_implemented("the sheet branch collapses and its child entries are hidden");
 }
 
 #[then("the drawing resources branch remains expanded")]
-fn then_drawing_browser_resources_expanded(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_drawing_browser_resources_expanded(_world: &mut BddWorld) {
+    expect::not_implemented("the drawing resources branch remains expanded");
 }

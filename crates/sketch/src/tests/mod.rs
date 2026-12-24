@@ -65,7 +65,7 @@ mod model_compat {
         pub use crate::tests::legacy::sketch::*;
     }
     pub mod sketch_settings {
-        use crate::{SketchInferenceError, SketchSettingsService};
+        use crate::{SketchSettingsService, settings::SketchInferenceError};
         pub use oblikovati_api::types::SketchSettings;
         use oblikovati_api::wire::InferenceOptionsView;
         pub fn default_sketch_settings() -> SketchSettings {

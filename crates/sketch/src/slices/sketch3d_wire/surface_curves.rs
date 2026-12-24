@@ -205,7 +205,6 @@ fn project_segment_endpoints(
     Ok(vec![on_plane(a)?, on_plane(b)?])
 }
 
-#[allow(clippy::too_many_arguments)]
 fn push_projected_curve(
     recipe: &mut SpatialSketchRecipe,
     ids: &mut RecipeIdAllocator,

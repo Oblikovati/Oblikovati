@@ -2,12 +2,13 @@
 //! Black-box 2D Sketch Cucumber steps for `image` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("no Resolve Link prompt for p.png appears")]
-fn no_resolve_link_prompt(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn no_resolve_link_prompt(_world: &mut BddWorld) {
+    expect::not_implemented("no Resolve Link prompt for p.png appears");
 }
 
 #[when("the user edit Sketch2")]
@@ -17,7 +18,7 @@ fn edit_sketch2(world: &mut BddWorld) {
 
 #[then("Image1 and Image2 remain")]
 fn image1_and_image2_remain(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+    expect::browser_rows(world, &["Image1", "Image2"], true);
 }
 
 #[when("the user toggle Image2 Visibility off")]
@@ -27,8 +28,8 @@ fn toggle_image2_visibility(world: &mut BddWorld) {
 }
 
 #[then("its bitmap is hidden and its browser node remains")]
-fn bitmap_hidden_browser_remains(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn bitmap_hidden_browser_remains(_world: &mut BddWorld) {
+    expect::not_implemented("its bitmap is hidden and its browser node remains");
 }
 
 #[when("the user reopen the menu")]
@@ -37,8 +38,8 @@ fn reopen_browser_menu(world: &mut BddWorld) {
 }
 
 #[then("its bitmap returns")]
-fn bitmap_returns(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn bitmap_returns(_world: &mut BddWorld) {
+    expect::not_implemented("its bitmap returns");
 }
 
 #[given("a copy of `fixtures/cad/sketch-image/sketch2-52.opd` is open with Sketch2 being edited")]
@@ -91,14 +92,16 @@ fn click_open_and_place(world: &mut BddWorld) {
 }
 
 #[then("the checkerboard appears and the command remains ready for another placement")]
-fn checkerboard_appears_and_ready(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn checkerboard_appears_and_ready(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the checkerboard appears and the command remains ready for another placement",
+    );
 }
 
 #[then("the image remains and the sketch returns Ready")]
 #[then("the already placed image remains and the sketch returns Ready")]
-fn image_remains_and_ready(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn image_remains_and_ready(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user open Image and cancel its file chooser")]

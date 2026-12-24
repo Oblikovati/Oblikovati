@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Create iPart (part 1: parameters, suppression, options, editing) (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::assert_body_valid,
@@ -123,8 +124,8 @@ fn options_controls_and_previews_displayed(world: &mut BddWorld) {
 }
 
 #[then("the table returns.")]
-fn table_returns(world: &mut BddWorld) {
-    assert_widget_visible(world, "iPart Author");
+fn table_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the table returns.");
 }
 
 #[given(

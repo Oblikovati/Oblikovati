@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch move (precise part b) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,8 +13,8 @@ fn place_copy(world: &mut BddWorld) {
 
 #[then("a second ellipse appears while the original remains")]
 #[then("both outlines remain visible")]
-fn both_ellipses(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn both_ellipses(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("Done is clicked")]
@@ -28,13 +29,13 @@ fn copied_ellipse(world: &mut BddWorld) {
 
 #[then("only the original ellipse remains in the pair")]
 #[then("the trial copy is removed again")]
-fn original_only(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn original_only(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the displaced ellipse returns")]
-fn copied_again(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn copied_again(_world: &mut BddWorld) {
+    expect::not_implemented("the displaced ellipse returns");
 }
 
 #[given("the precise ellipse Move has been accepted and Move closed")]
@@ -54,11 +55,11 @@ fn redo_move(world: &mut BddWorld) {
 
 #[then("the ellipse returns to its original screen position")]
 #[then("the original fixture position is restored again")]
-fn original_precise_position(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn original_precise_position(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the ellipse returns to its displaced screen position")]
-fn displaced_precise_position(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn displaced_precise_position(_world: &mut BddWorld) {
+    expect::not_implemented("the ellipse returns to its displaced screen position");
 }

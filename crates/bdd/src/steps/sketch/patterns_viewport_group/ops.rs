@@ -6,6 +6,7 @@ use oblikovati_api::wire::{AddSketchEntityArgs, AddSketchPatternArgs};
 
 pub(super) use super::super::shared::*;
 pub(super) use super::super::shared_asserts::*;
+pub(super) use crate::steps::live_checks::assert_camera_valid;
 
 pub(super) fn scroll_viewport(world: &mut BddWorld, delta_y: i16) {
     world
@@ -78,20 +79,4 @@ pub(super) fn add_polygon(world: &mut BddWorld, sides: i64, variant: &str) {
             ..Default::default()
         })
         .expect("sketch.addEntity(polygon)");
-}
-
-pub(super) fn assert_camera_valid(world: &BddWorld) {
-    let cam = world
-        .client()
-        .expect("wire client")
-        .view()
-        .camera()
-        .expect("view.camera");
-    let mode = world
-        .client()
-        .expect("wire client")
-        .view()
-        .display_mode()
-        .expect("view.display_mode");
-    assert!(cam.fov.is_finite() && !mode.name.is_empty());
 }

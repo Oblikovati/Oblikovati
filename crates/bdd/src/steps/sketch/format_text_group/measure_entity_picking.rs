@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch `measure-entity-picking` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -21,8 +22,8 @@ fn select_midpoint(world: &mut BddWorld) {
 }
 
 #[then("the selection is identified as a Middle Point")]
-fn midpoint_identified(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn midpoint_identified(_world: &mut BddWorld) {
+    expect::not_implemented("the selection is identified as a Middle Point");
 }
 
 #[when("the user clears the selection and selects the arc near its start")]
@@ -31,8 +32,8 @@ fn clear_and_select_curve(world: &mut BddWorld) {
 }
 
 #[then("the selection is identified as a Curve")]
-fn curve_identified(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn curve_identified(_world: &mut BddWorld) {
+    expect::not_implemented("the selection is identified as a Curve");
 }
 
 #[given("Measure is open and the isolated measured line is visible")]
@@ -46,11 +47,11 @@ fn select_isolated_line(world: &mut BddWorld) {
 }
 
 #[then("Measure reports Selection 1 as Curve")]
-fn measure_reports_curve(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn measure_reports_curve(_world: &mut BddWorld) {
+    expect::not_implemented("Measure reports Selection 1 as Curve");
 }
 
 #[then("Measure reports the line length as 13.854 millimeters")]
-fn measure_reports_line_length(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn measure_reports_line_length(_world: &mut BddWorld) {
+    expect::not_implemented("Measure reports the line length as 13.854 millimeters");
 }

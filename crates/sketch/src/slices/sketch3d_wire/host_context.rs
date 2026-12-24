@@ -47,18 +47,24 @@ pub(super) struct SpatialHostContext {
 }
 
 pub(super) type RawFaceEntry = (Vec<u8>, [f64; 3], Vec<[[f64; 3]; 2]>);
+pub(super) type RawBodyEntry = (String, Vec<RawFaceEntry>);
 pub(super) type RawPlaneEntry = (Vec<String>, usize, [[f64; 3]; 4]);
 pub(super) type RawPointEntry = (Vec<String>, [f64; 3]);
 pub(super) type RawSegmentEntry = (Vec<String>, [[f64; 3]; 2]);
 pub(super) type RawCurveEntry = (Vec<String>, Option<[[f64; 3]; 2]>, Vec<[f64; 3]>);
 
+/// Evaluated bodies, planes, points, segments, and curved edges, in this order.
+pub(super) type RawHostSlices<'a> = (
+    &'a [RawBodyEntry],
+    &'a [RawPlaneEntry],
+    &'a [RawPointEntry],
+    &'a [RawSegmentEntry],
+    &'a [RawCurveEntry],
+);
+
 impl SpatialHostContext {
     pub(super) fn from_slices(
-        bodies: &[(String, Vec<RawFaceEntry>)],
-        planes: &[RawPlaneEntry],
-        points: &[RawPointEntry],
-        segments: &[RawSegmentEntry],
-        curves: &[RawCurveEntry],
+        (bodies, planes, points, segments, curves): RawHostSlices<'_>,
     ) -> Self {
         let mut ctx = Self::default();
         for (name, faces) in bodies {

@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `line` (line_a) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -174,9 +175,13 @@ fn given_measure_arc_rows(world: &mut BddWorld) {
 }
 
 #[given("its center is X 0.000, Y 1.203, Z 38.923 mm")]
-#[then("its center is X 0.000, Y 1.203, Z 38.923 mm")]
 fn verify_arc_center_commas(world: &mut BddWorld) {
     common::verify_entities_min(world, 1);
+}
+
+#[then("its center is X 0.000, Y 1.203, Z 38.923 mm")]
+fn verify_arc_center_commas_2(_world: &mut BddWorld) {
+    expect::not_implemented("its center is X 0.000, Y 1.203, Z 38.923 mm");
 }
 
 #[given("the user closes Measure and shows the constraints on the chain")]
@@ -191,7 +196,7 @@ fn redo_arc_and_following(world: &mut BddWorld) {
 
 #[then("the count returns to 28")]
 fn count_returns_28(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["count", "28"]);
 }
 
 #[when("the user opens Measure and selects the restored arc")]

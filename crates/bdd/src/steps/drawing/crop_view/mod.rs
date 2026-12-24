@@ -15,11 +15,12 @@ use crate::{
             list_views, record_wire, refresh_drawing_state, wait_for_widget,
         },
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use oblikovati_api::wire::AddViewCropArgs;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 fn has_crop_notice_dialog(world: &BddWorld) -> bool {
     world
@@ -30,10 +31,8 @@ fn has_crop_notice_dialog(world: &BddWorld) -> bool {
 fn dismiss_crop_notice_if_open(world: &mut BddWorld) {
     if has_crop_notice_dialog(world) {
         let _ = click_widget_live(world, "OK");
-        let deadline = Instant::now() + Duration::from_secs(2);
-        while Instant::now() < deadline && has_crop_notice_dialog(world) {
-            std::thread::sleep(Duration::from_millis(50));
-        }
+        let closed = || (!has_crop_notice_dialog(world)).then_some(());
+        wait_for(Duration::from_secs(2), closed).expect("OK closes the Crop message");
     }
 }
 
@@ -74,14 +73,8 @@ fn open_crop_browser_context_menu(world: &mut BddWorld) {
 }
 
 fn crop_ready_within(world: &BddWorld, wait: Duration) -> bool {
-    let deadline = Instant::now() + wait;
-    while Instant::now() < deadline {
-        if find_projected_view(world).crop_count > 0 {
-            return true;
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    false
+    let cropped = || (find_projected_view(world).crop_count > 0).then_some(());
+    wait_for(wait, cropped).is_some()
 }
 
 fn wait_for_projected_crop(world: &mut BddWorld) {
@@ -379,15 +372,10 @@ fn when_start_crop(world: &mut BddWorld) {
 
 #[then("an informational message says the view does not contain a sketch with a closed profile")]
 fn then_no_closed_profile_message(world: &mut BddWorld) {
-    let deadline = Instant::now() + Duration::from_secs(3);
-    while Instant::now() < deadline {
-        if has_crop_notice_dialog(world) {
-            let _ = wait_for_widget(world, "OK");
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    panic!("expected Crop closed-profile notice dialog to appear");
+    let shown = || has_crop_notice_dialog(world).then_some(());
+    wait_for(Duration::from_secs(3), shown)
+        .expect("expected Crop closed-profile notice dialog to appear");
+    let _ = wait_for_widget(world, "OK");
 }
 
 #[when("I acknowledge the message")]

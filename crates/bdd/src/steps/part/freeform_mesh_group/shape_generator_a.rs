@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Shape Generator (part 1: generate, promote, report, pressure, constraints) (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::select_refs,
         shared::{
-            assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
-            double_click_part_widget, type_part_text,
+            assert_panel_closed, assert_text_visible, click_part_widget, double_click_part_widget,
+            type_part_text,
         },
     },
     world::BddWorld,
@@ -158,8 +159,8 @@ fn sg_open_pressure_top_1mpa(world: &mut BddWorld) {
 }
 
 #[then("pressure arrows are displayed and OK is enabled")]
-fn sg_pressure_arrows_and_ok(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn sg_pressure_arrows_and_ok(_world: &mut BddWorld) {
+    expect::not_implemented("pressure arrows are displayed and OK is enabled");
 }
 
 #[when("the user expands the dialog and clicks OK")]
@@ -190,8 +191,8 @@ fn sg_open_frictionless_select_side(world: &mut BddWorld) {
 }
 
 #[then("the face is highlighted and OK is enabled")]
-fn sg_face_highlighted_ok_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn sg_face_highlighted_ok_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("the face is highlighted and OK is enabled");
 }
 
 #[then("Frictionless Constraint:1 appears under Constraints.")]

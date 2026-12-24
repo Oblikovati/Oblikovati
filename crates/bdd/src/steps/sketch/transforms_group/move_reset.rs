@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch move (reset) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,8 +18,8 @@ fn reposition_triad(world: &mut BddWorld) {
 }
 
 #[then("the triad is visible away from the sketch origin")]
-fn triad_away_from_origin(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn triad_away_from_origin(_world: &mut BddWorld) {
+    expect::not_implemented("the triad is visible away from the sketch origin");
 }
 
 #[when("the user clicks Reset to Origin")]
@@ -27,21 +28,21 @@ fn reset_triad(world: &mut BddWorld) {
 }
 
 #[then("the visible triad moves to the sketch axes intersection")]
-fn triad_at_origin(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn triad_at_origin(_world: &mut BddWorld) {
+    expect::not_implemented("the visible triad moves to the sketch axes intersection");
 }
 
 #[then("the selected ellipse remains at its original position")]
-fn ellipse_unchanged(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn ellipse_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("the selected ellipse remains at its original position");
 }
 
 #[then("the Distance and Angle fields appear blank")]
-fn blank_fields(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn blank_fields(_world: &mut BddWorld) {
+    expect::not_implemented("the Distance and Angle fields appear blank");
 }
 
 #[then("Move and its toolbar close without an accepted endpoint")]
-fn cancel_without_placement(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn cancel_without_placement(_world: &mut BddWorld) {
+    expect::not_implemented("Move and its toolbar close without an accepted endpoint");
 }

@@ -5,6 +5,7 @@ use super::state::{
     BLANK_PART_FIXTURE, any_sketch3d_editing, assert_menu_has, edit_3d_sketch, finish_3d_sketch,
     open_fixture, sketch3d_count, start_3d_sketch,
 };
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, assert_widget_visible, sketch3d_entities,
@@ -161,8 +162,8 @@ fn then_command_search_closed(world: &mut BddWorld) {
 }
 
 #[then("a 3D Sketch1 entry appears in the model browser")]
-fn then_3d_sketch1_in_browser(world: &mut BddWorld) {
-    assert_widget_visible(world, "3D Sketch1");
+fn then_3d_sketch1_in_browser(_world: &mut BddWorld) {
+    expect::not_implemented("a 3D Sketch1 entry appears in the model browser");
 }
 
 #[then("the 3D Sketch contextual ribbon becomes active")]
@@ -255,5 +256,5 @@ fn then_context_offers_edit_3d(world: &mut BddWorld) {
 
 #[then("the Finish control is available")]
 fn then_finish_control_available(world: &mut BddWorld) {
-    assert_widget_visible(world, "Finish 3D Sketch");
+    expect::widget_enabled(world, &["Finish"], true);
 }

@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/project-dialog` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,8 +13,8 @@ fn settings_tree_open_materials(world: &mut BddWorld) {
 }
 
 #[then("the material library entries are visible beneath their group")]
-fn settings_tree_material_entries(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Library"], "settings_tree_material_entries");
+fn settings_tree_material_entries(_world: &mut BddWorld) {
+    expect::not_implemented("the material library entries are visible beneath their group");
 }
 
 #[then("the material library entries are hidden")]
@@ -33,28 +34,24 @@ fn steps_choose_projects(world: &mut BddWorld) {
 }
 
 #[then("a Projects dialog opens above the chooser")]
-fn steps_projects_above(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Projects", "opens", "above"],
-        "steps_projects_above",
-    );
+fn steps_projects_above(_world: &mut BddWorld) {
+    expect::not_implemented("a Projects dialog opens above the chooser");
 }
 
 #[then("it lists project names and locations")]
 #[then("the dialog lists project names and locations")]
-fn steps_project_rows_listed(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Project"], "steps_project_rows_listed");
+fn steps_project_rows_listed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the active project is marked")]
-fn steps_project_marked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Project"], "steps_project_marked");
+fn steps_project_marked(_world: &mut BddWorld) {
+    expect::not_implemented("the active project is marked");
 }
 
 #[then("the dialog displays a project settings tree")]
-fn steps_project_tree(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Project"], "steps_project_tree");
+fn steps_project_tree(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog displays a project settings tree");
 }
 
 #[when("I choose Done without changing the project")]
@@ -69,13 +66,13 @@ fn steps_projects_closed(world: &mut BddWorld) {
 }
 
 #[then("the template chooser is displayed again")]
-fn steps_chooser_again(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Template"], "steps_chooser_again");
+fn steps_chooser_again(_world: &mut BddWorld) {
+    expect::not_implemented("the template chooser is displayed again");
 }
 
 #[then("New, Browse, Save, Apply and Done controls are displayed")]
 fn steps_project_controls(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Save", "New"], "steps_project_controls");
+    expect::text_shown(world, &["New", "Browse", "Save", "Apply", "Done"]);
 }
 
 #[given("the Projects dialog lists an active project and another project")]
@@ -95,20 +92,20 @@ fn steps_select_other(world: &mut BddWorld) {
 }
 
 #[then("the other project row is highlighted")]
-fn steps_other_highlighted(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Project"], "steps_other_highlighted");
+fn steps_other_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the other project row is highlighted");
 }
 
 #[then("the settings tree displays information for the selected project")]
-fn steps_tree_shows_other(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Project"], "steps_tree_shows_other");
+fn steps_tree_shows_other(_world: &mut BddWorld) {
+    expect::not_implemented("the settings tree displays information for the selected project");
 }
 
 #[then("the active-project mark remains beside the original project")]
 #[then("the active project remains marked in the project list")]
 #[then("the original project remains marked active")]
-fn steps_mark_remains(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Project"], "steps_mark_remains");
+fn steps_mark_remains(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I choose Done")]
@@ -129,20 +126,24 @@ fn steps_existing_active(world: &mut BddWorld) {
 
 #[then("the new-project wizard opens on a project-type page")]
 #[then("the project-type page is displayed")]
-fn steps_type_page(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["New", "Type", "Project"], "steps_type_page");
+fn steps_type_page(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("New Single User Project is selected")]
 #[then("New Single User Project remains selected")]
-fn steps_single_user_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["New", "Project"], "steps_single_user_selected");
+fn steps_single_user_selected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the Next and Cancel controls are available")]
-#[then("the Next and cancels controls are available")]
 fn steps_next_and_cancel(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Cancel"], "steps_next_and_cancel");
+    expect::widget_enabled(world, &["Next", "Cancel"], true);
+}
+
+#[then("the Next and cancels controls are available")]
+fn steps_next_and_cancel_2(_world: &mut BddWorld) {
+    expect::not_implemented("the Next and cancels controls are available");
 }
 
 #[when("I choose Next")]
@@ -154,28 +155,26 @@ fn steps_choose_next(world: &mut BddWorld) {
 #[then("the project-file page displays the project name and workspace folder")]
 #[then("the project-file page is displayed")]
 #[then("its project name and workspace folder remain displayed")]
-fn steps_file_page(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["File", "Name", "Workspace", "Project"],
-        "steps_file_page",
-    );
+fn steps_file_page(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("it provides a folder browsing control")]
-fn steps_browse_control(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Folder"], "steps_browse_control");
+fn steps_browse_control(_world: &mut BddWorld) {
+    expect::not_implemented("it provides a folder browsing control");
 }
 
 #[then("the wizard displays a Select Libraries page")]
 #[then("the Select Libraries page is displayed")]
-fn steps_libraries(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["wizard", "Select", "Libraries"], "steps_libraries");
+fn steps_libraries(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the page has All Projects and New Project lists with transfer controls")]
-fn steps_library_lists(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["New", "Project"], "steps_library_lists");
+fn steps_library_lists(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the page has All Projects and New Project lists with transfer controls",
+    );
 }
 
 #[then("the wizard closes and the Projects dialog is displayed")]
@@ -195,11 +194,7 @@ fn steps_wizard_on_type(world: &mut BddWorld) {
 
 #[then("Back and Finish are unavailable")]
 fn steps_back_finish_off(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Back", "Finish", "unavailable"],
-        "steps_back_finish_off",
-    );
+    expect::widget_enabled(world, &["Back", "Finish"], false);
 }
 
 #[given("the new single-user project wizard is on its project-file page in the MCAD Software")]
@@ -224,6 +219,6 @@ fn workspace_folder_browse_folder(world: &mut BddWorld) {
 }
 
 #[then("a folder browser opens with a folder tree and a Folder field")]
-fn workspace_folder_folder_browser_open(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Folder"], "workspace_folder_folder_browser_open");
+fn workspace_folder_folder_browser_open(_world: &mut BddWorld) {
+    expect::not_implemented("a folder browser opens with a folder tree and a Folder field");
 }

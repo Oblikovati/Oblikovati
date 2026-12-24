@@ -2,12 +2,13 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-opening` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
 #[then("the Open dialog remains open")]
 fn steps_dialog_stays(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Open"], "steps_dialog_stays");
+    expect::panel_open(world, &["Open"], true);
 }
 
 #[when("I choose the selected file's properties link")]
@@ -17,13 +18,13 @@ fn steps_choose_properties(world: &mut BddWorld) {
 }
 
 #[then("a separate properties window opens for that part")]
-fn steps_properties_open(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part", "Properties"], "steps_properties_open");
+fn steps_properties_open(_world: &mut BddWorld) {
+    expect::not_implemented("a separate properties window opens for that part");
 }
 
 #[then("its General tab shows file type, location, size and file dates")]
-fn steps_general_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["File", "Type", "Size"], "steps_general_rows");
+fn steps_general_rows(_world: &mut BddWorld) {
+    expect::not_implemented("its General tab shows file type, location, size and file dates");
 }
 
 #[when("I choose the Summary tab")]
@@ -33,11 +34,9 @@ fn steps_summary_tab(world: &mut BddWorld) {
 }
 
 #[then("fields including Title, Subject, Author, Category and Comments are displayed")]
-fn steps_summary_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["fields", "including", "Title"],
-        "steps_summary_rows",
+fn steps_summary_rows(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "fields including Title, Subject, Author, Category and Comments are displayed",
     );
 }
 
@@ -48,8 +47,10 @@ fn steps_project_tab(world: &mut BddWorld) {
 }
 
 #[then("fields including Part Number, Description, Revision Number and Designer are displayed")]
-fn steps_project_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part"], "steps_project_rows");
+fn steps_project_rows(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "fields including Part Number, Description, Revision Number and Designer are displayed",
+    );
 }
 
 #[when("I choose the Thumbnail tab")]
@@ -59,8 +60,8 @@ fn steps_thumbnail_tab(world: &mut BddWorld) {
 }
 
 #[then("the saved part preview is displayed")]
-fn steps_thumbnail_shown(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part", "Preview"], "steps_thumbnail_shown");
+fn steps_thumbnail_shown(_world: &mut BddWorld) {
+    expect::not_implemented("the saved part preview is displayed");
 }
 
 #[when("I cancel the properties window without editing")]
@@ -71,16 +72,12 @@ fn steps_cancel_properties(world: &mut BddWorld) {
 
 #[then("the Open dialog is displayed again")]
 fn steps_open_again(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Open"], "steps_open_again");
+    expect::text_shown(world, &["Open"]);
 }
 
 #[then("the same part remains selected with its file name and preview displayed")]
 #[then("the selected part remains selected with its file name and preview displayed")]
 #[then("the selected part, file name and preview remain displayed")]
-fn steps_part_stays_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part", "File", "Preview", "Name"],
-        "steps_part_stays_selected",
-    );
+fn steps_part_stays_selected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }

@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Control-vertex spline steps (menu_and_visibility part a, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -67,26 +68,33 @@ fn dismiss_menu_and_undo(world: &mut BddWorld) {
 
 #[then("Insert Vertex and Convert to Interpolation are available")]
 fn insert_and_convert_available(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::widget_enabled(world, &["Insert Vertex", "Convert to Interpolation"], true);
 }
 
 #[then("Close Loop is available and Polygon Visibility is checked")]
-#[then("Close Loop and checked Polygon Visibility are visible")]
 fn close_loop_and_checked_poly_vis(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::widget_enabled(world, &["Close Loop"], true);
+    expect::widget_checked(world, &["Polygon Visibility"], true);
+}
+
+#[then("Close Loop and checked Polygon Visibility are visible")]
+fn close_loop_and_checked_poly_vis_2(_world: &mut BddWorld) {
+    expect::not_implemented("Close Loop and checked Polygon Visibility are visible");
 }
 
 #[then("no Close Spline toggle is visible in that menu")]
-fn no_close_spline_in_menu(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn no_close_spline_in_menu(_world: &mut BddWorld) {
+    expect::not_implemented("no Close Spline toggle is visible in that menu");
 }
 
 #[then("Polygon Visibility is checked")]
 fn polygon_visibility_is_checked(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::widget_checked(world, &["Polygon Visibility"], true);
 }
 
 #[then("the dotted off-curve polygon disappears while the curve remains visible")]
-fn polygon_hidden_curve_visible(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn polygon_hidden_curve_visible(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the dotted off-curve polygon disappears while the curve remains visible",
+    );
 }

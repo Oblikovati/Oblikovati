@@ -171,13 +171,27 @@ For a focused native run, pass `--area`, `--feature`, and (when needed)
 `--scenario` to `cargo xtask bdd run`. The command allocates a guaranteed-fresh
 `OBK_BDD_REPORTS` directory under `target/benchmarks/<area>/`, enforces
 `--test-threads=1` and `XMODIFIERS=@im=none`, selects the hardware Vulkan GPU
-locally (or pinned Lavapipe with `--software-vulkan`), and manages the display
+locally (or pinned Lavapipe with `--software-vulkan` or on a private Xvfb), and manages the display
 or compositor harness automatically:
 
 ```sh
 cargo xtask bdd run --area sketch --feature pattern-rectangular
 cargo xtask bdd run --area solid-model --feature extrude --scenario "blind"
 ```
+
+To run one live test, give its name (or the start of its name) to `--test`. A
+name without a match is an error:
+
+```sh
+cargo xtask bdd run --test live_native_click
+cargo xtask bdd run --test live_native_click --compositor wayland-weston
+```
+
+Live tests use a private X11 display, and Lavapipe draws on it, because Xvfb has
+no DRI3 for a hardware driver. A direct `cargo test` or `nextest` run on the
+desktop of the user is refused: its clicks can go to other applications. Add
+`--desktop` to give the desktop to the test (it sets
+`OBK_BDD_USE_DESKTOP=1`). The display must have a window manager.
 
 Use `cargo xtask bdd steps` to find undefined or ambiguous steps without
 opening a window (`step-bindings.json` is written to a fresh report folder):
@@ -214,7 +228,8 @@ and Python GI bindings first) and checks screen bounds on X11 or
 window-relative bounds on Wayland.
 
 For nested Weston runs (`--compositor wayland-weston`), the harness starts a
-private Weston compositor with `--debug` inside Xvfb, sets
+private Weston compositor with `--debug` inside Xvfb, thus XTest input goes
+through Weston to the application and `ydotool` is not necessary. It sets
 `OBK_BDD_WESTON_DEBUG` and `OBK_BDD_WESTON_NESTED_X11=1`, and tears down all
 processes on exit or signal. For perimeter-resize cursor tests, run
 `python3 tools/bdd/compositor/cursor_theme.py "$XCURSOR_PATH"`

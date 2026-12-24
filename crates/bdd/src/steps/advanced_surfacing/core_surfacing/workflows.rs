@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Core surfacing workflow steps (section/projection, stitch, SubD mirror, unified UX) (#4304).
 
+use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
         add_feature, assert_feature_present, assert_live_ui_text, assert_min_bodies,
@@ -52,8 +53,10 @@ fn then_sketch_contains_associative_curves_on_plane(world: &mut BddWorld) {
 }
 
 #[then("each curve point is within the modelling tolerance of the surface and the plane")]
-fn then_each_curve_point_within_tolerance(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_each_curve_point_within_tolerance(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "each curve point is within the modelling tolerance of the surface and the plane",
+    );
 }
 
 #[given("a Class-A fender surface body")]
@@ -152,8 +155,10 @@ fn then_sketch_holds_silhouette_curves(world: &mut BddWorld) {
 }
 
 #[then("the surface holds a Curve on Surface that Trim and Surface Fillet accept directly")]
-fn then_surface_holds_cos_accepted_by_trim_and_fillet(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_surface_holds_cos_accepted_by_trim_and_fillet(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the surface holds a Curve on Surface that Trim and Surface Fillet accept directly",
+    );
 }
 
 #[given("a surface body made by an existing tool, for example an extruded surface")]
@@ -187,13 +192,15 @@ fn then_one_stitched_feature_in_browser(world: &mut BddWorld) {
 }
 
 #[then("the two input surface bodies are superseded by one stitched surface body")]
-fn then_two_inputs_superseded_by_one_stitched(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_two_inputs_superseded_by_one_stitched(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the two input surface bodies are superseded by one stitched surface body",
+    );
 }
 
 #[then("the shared boundary has no free edge")]
-fn then_shared_boundary_has_no_free_edge(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_shared_boundary_has_no_free_edge(_world: &mut BddWorld) {
+    expect::not_implemented("the shared boundary has no free edge");
 }
 
 #[then("the stitched result can be selected as a surface body by other commands")]
@@ -222,8 +229,8 @@ fn when_stitch_two_surfacing_bodies(world: &mut BddWorld) {
 }
 
 #[then("one shell results with no free edge on the shared boundary")]
-fn then_one_shell_no_free_edge(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_one_shell_no_free_edge(_world: &mut BddWorld) {
+    expect::not_implemented("one shell results with no free edge on the shared boundary");
 }
 
 #[given("a Freeform subdivision body shaped with Edit Form and a creased edge")]
@@ -258,8 +265,10 @@ fn then_valid_nurbs_surface_in_browser(world: &mut BddWorld) {
 }
 
 #[then("Trim, Surface Fillet, Thicken and 2D Sketch Project Cut Edges accept its faces and edges")]
-fn then_downstream_tools_accept_subd_nurbs(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_downstream_tools_accept_subd_nurbs(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Trim, Surface Fillet, Thicken and 2D Sketch Project Cut Edges accept its faces and edges",
+    );
 }
 
 #[given("a half-hood surface body touching the XZ Origin Plane with Symmetric Modeling enabled")]

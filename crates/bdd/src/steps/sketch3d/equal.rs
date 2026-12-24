@@ -6,6 +6,7 @@ use super::constraint_ops::{
     assert_ui_contains, constraints3d, has_constraint, ids_of_kind, search_commands,
     set_camera_view, start_tool,
 };
+use crate::steps::expect;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::types::{GEO3_D_EQUAL, SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_LINE};
@@ -211,8 +212,8 @@ fn existing_segments_unchanged(world: &mut BddWorld) {
 }
 
 #[then("the selected curve appears blue")]
-fn selected_curve_appears_blue(world: &mut BddWorld) {
-    capture_and_verify_vulkan_frame(world, "equal-selected-curve-blue");
+fn selected_curve_appears_blue(_world: &mut BddWorld) {
+    expect::not_implemented("the selected curve appears blue");
 }
 
 #[then("the pick cue identifies \"1. Curve (3D Sketch1)\"")]

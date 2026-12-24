@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Part Modify Combine multi-tool and edit flows (`solid-model/combine`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_valid_solid_body, assert_widget_visible, cancel_part_panel, click_part_widget,
-        ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
+        accept_part_panel, assert_panel_closed, assert_widget_visible, cancel_part_panel,
+        click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
     },
     world::BddWorld,
 };
@@ -24,9 +24,8 @@ fn choose_block_and_both_cylinders(world: &mut BddWorld) {
 }
 
 #[then("Combine shows one base solid and two tool solids")]
-fn combine_shows_one_base_and_two_tools(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn combine_shows_one_base_and_two_tools(_world: &mut BddWorld) {
+    expect::not_implemented("Combine shows one base solid and two tool solids");
 }
 
 #[then("OK is available")]
@@ -51,9 +50,8 @@ fn select_cut_and_click_ok(world: &mut BddWorld) {
 }
 
 #[then("Combine1 appears and the Solid Bodies folder shows one solid")]
-fn combine1_appears_and_one_solid_remains(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn combine1_appears_and_one_solid_remains(_world: &mut BddWorld) {
+    expect::not_implemented("Combine1 appears and the Solid Bodies folder shows one solid");
 }
 
 #[when("I reopen Combine1")]
@@ -62,8 +60,10 @@ fn reopen_combine1_step(world: &mut BddWorld) {
 }
 
 #[then("the dialog shows one base, two tools, the second option, and Keep Toolbodies unchecked")]
-fn verify_two_tool_cut_reopened(world: &mut BddWorld) {
-    assert_widget_visible(world, "Combine");
+fn verify_two_tool_cut_reopened(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the dialog shows one base, two tools, the second option, and Keep Toolbodies unchecked",
+    );
 }
 
 #[given(
@@ -84,9 +84,8 @@ fn clear_base_selection(world: &mut BddWorld) {
 }
 
 #[then("Basebody requests a solid and OK is disabled")]
-fn basebody_requests_solid_ok_disabled(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn basebody_requests_solid_ok_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("Basebody requests a solid and OK is disabled");
 }
 
 #[when("I clear the tool selection")]
@@ -95,9 +94,8 @@ fn clear_tool_selection(world: &mut BddWorld) {
 }
 
 #[then("Toolbodies requests solids")]
-fn toolbodies_requests_solids(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn toolbodies_requests_solids(_world: &mut BddWorld) {
+    expect::not_implemented("Toolbodies requests solids");
 }
 
 #[when("I cancel and reopen Combine1")]
@@ -106,9 +104,8 @@ fn cancel_and_reopen_combine1(world: &mut BddWorld) {
 }
 
 #[then("the base and tool each show one solid")]
-fn base_and_tool_each_show_one_solid(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn base_and_tool_each_show_one_solid(_world: &mut BddWorld) {
+    expect::not_implemented("the base and tool each show one solid");
 }
 
 #[then("the Combine panel closes")]

@@ -2,12 +2,13 @@
 //! Black-box Application / Shell Cucumber steps for `section-view` part C (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the plane and editing toolbar remain visible")]
-fn plane_and_toolbar_remain_visible(world: &mut BddWorld) {
-    assert_a11y_active(world);
+fn plane_and_toolbar_remain_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the plane and editing toolbar remain visible");
 }
 
 #[given(
@@ -30,20 +31,18 @@ fn enter_5mm_offset(world: &mut BddWorld) {
 }
 
 #[then("the section plane moves")]
-fn section_plane_moves(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn section_plane_moves(_world: &mut BddWorld) {
+    expect::not_implemented("the section plane moves");
 }
 
 #[then("the clipped model preview updates")]
-fn clipped_preview_updates(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn clipped_preview_updates(_world: &mut BddWorld) {
+    expect::not_implemented("the clipped model preview updates");
 }
 
 #[then("the offset field displays 5 mm")]
 fn offset_displays_5mm(world: &mut BddWorld) {
-    assert_a11y_active(world);
+    expect::text_shown(world, &["5 mm"]);
 }
 
 #[when("I choose Rotate")]
@@ -52,14 +51,13 @@ fn step_choose_rotate(world: &mut BddWorld) {
 }
 
 #[then("an angular manipulator appears on the section plane")]
-fn angular_manipulator_appears(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn angular_manipulator_appears(_world: &mut BddWorld) {
+    expect::not_implemented("an angular manipulator appears on the section plane");
 }
 
 #[then("the numeric field displays an angle initially at zero degrees")]
-fn angle_displays_zero_deg(world: &mut BddWorld) {
-    assert_a11y_active(world);
+fn angle_displays_zero_deg(_world: &mut BddWorld) {
+    expect::not_implemented("the numeric field displays an angle initially at zero degrees");
 }
 
 #[when("I enter 30 degrees and leave the field")]
@@ -68,9 +66,8 @@ fn enter_30_degrees(world: &mut BddWorld) {
 }
 
 #[then("the plane rotates and the clipped model preview updates")]
-fn plane_rotates_and_preview_updates(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn plane_rotates_and_preview_updates(_world: &mut BddWorld) {
+    expect::not_implemented("the plane rotates and the clipped model preview updates");
 }
 
 #[given(
@@ -93,12 +90,11 @@ fn step_cancel_editing_toolbar(world: &mut BddWorld) {
 }
 
 #[then("the toolbar and manipulation plane disappear")]
-fn toolbar_and_plane_disappear(world: &mut BddWorld) {
-    assert_a11y_active(world);
+fn toolbar_and_plane_disappear(_world: &mut BddWorld) {
+    expect::not_implemented("the toolbar and manipulation plane disappear");
 }
 
 #[then("the previous accepted section display is restored")]
-fn previous_accepted_section_restored(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn previous_accepted_section_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the previous accepted section display is restored");
 }

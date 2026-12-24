@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Feature Properties (part 1: matrix, docking, viewport bounds) (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count_at_least, model_tree},
@@ -101,8 +102,8 @@ fn ok_and_cancel_in_footer(world: &mut BddWorld) {
 }
 
 #[then("the viewport remains visible alongside the panel")]
-fn viewport_visible_alongside_panel(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn viewport_visible_alongside_panel(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport remains visible alongside the panel");
 }
 
 #[given("a feature Properties panel is floating over a part workspace")]
@@ -123,13 +124,13 @@ fn restart_same_command(world: &mut BddWorld) {
 }
 
 #[then("Properties opens in its saved dock region")]
-fn properties_opens_in_saved_dock(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn properties_opens_in_saved_dock(_world: &mut BddWorld) {
+    expect::not_implemented("Properties opens in its saved dock region");
 }
 
 #[then("the model viewport remains accessible outside the dock")]
-fn model_viewport_accessible_outside_dock(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn model_viewport_accessible_outside_dock(_world: &mut BddWorld) {
+    expect::not_implemented("the model viewport remains accessible outside the dock");
 }
 
 #[given("no user-saved floating position overrides the default placement")]
@@ -148,13 +149,15 @@ fn anchored_near_upper_left(world: &mut BddWorld, surface: String) {
 }
 
 #[then("it does not overlap the ViewCube, Navigation Bar, or side docks")]
-fn clears_viewcube_nav_and_docks(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn clears_viewcube_nav_and_docks(_world: &mut BddWorld) {
+    expect::not_implemented("it does not overlap the ViewCube, Navigation Bar, or side docks");
 }
 
 #[then("its height fits its expanded content without empty trailing void or premature scrolling")]
-fn height_fits_expanded_content(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn height_fits_expanded_content(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "its height fits its expanded content without empty trailing void or premature scrolling",
+    );
 }
 
 #[then("its numeric fields display bordered editors and consistent document-unit formatting")]
@@ -174,13 +177,17 @@ fn shrink_main_window(world: &mut BddWorld) {
 }
 
 #[then("the Properties panel stays strictly within the visible viewport bounds")]
-fn properties_panel_stays_within_viewport(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn properties_panel_stays_within_viewport(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the Properties panel stays strictly within the visible viewport bounds",
+    );
 }
 
 #[then("it does not overlap the right dock, ViewCube, document tabs, or status bar")]
-fn does_not_overlap_chrome(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn does_not_overlap_chrome(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "it does not overlap the right dock, ViewCube, document tabs, or status bar",
+    );
 }
 
 #[then("its body scrolls internally while keeping the OK and Cancel footer pinned and reachable")]

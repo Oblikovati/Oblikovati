@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Symmetry and Mirror (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::select_refs,
@@ -126,8 +127,8 @@ fn ff_mirror_when_yz_origin_plane_selected(world: &mut BddWorld) {
 }
 
 #[then("a mirrored preview appears and OK becomes available")]
-fn ff_mirror_then_mirrored_preview_and_ok_available(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn ff_mirror_then_mirrored_preview_and_ok_available(_world: &mut BddWorld) {
+    expect::not_implemented("a mirrored preview appears and OK becomes available");
 }
 
 #[given("the Mirror dialog is open with Weld checked and a tolerance displayed")]

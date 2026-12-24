@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 10) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -11,13 +12,13 @@ fn when_esc_and_ctrl_z(world: &mut BddWorld) {
 }
 
 #[then("the copied circle disappears and the seed remains")]
-fn then_copy_disappears(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_copy_disappears(_world: &mut BddWorld) {
+    expect::not_implemented("the copied circle disappears and the seed remains");
 }
 
 #[then("the copied circle returns at its prior visible position")]
-fn then_copy_returns(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_copy_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the copied circle returns at its prior visible position");
 }
 
 #[given(
@@ -39,13 +40,13 @@ fn when_fitted_selected(world: &mut BddWorld) {
 }
 
 #[then("the middle and last preview occurrences move closer to the seed")]
-fn then_fitted_moves_closer(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn then_fitted_moves_closer(_world: &mut BddWorld) {
+    expect::not_implemented("the middle and last preview occurrences move closer to the seed");
 }
 
 #[then("the former middle position becomes the last preview position")]
-fn then_former_middle_is_last(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn then_former_middle_is_last(_world: &mut BddWorld) {
+    expect::not_implemented("the former middle position becomes the last preview position");
 }
 
 #[then("the dialog closes and three circles remain visible")]
@@ -55,7 +56,7 @@ fn then_dialog_closes_three_circles(world: &mut BddWorld) {
 
 #[then("Sketch Rectangular Pattern2 appears in the browser")]
 fn then_pattern2_in_browser(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+    expect::browser_rows(world, &["Sketch Rectangular Pattern2"], true);
 }
 
 #[given(
@@ -79,8 +80,8 @@ fn when_measure_seed_and_middle(world: &mut BddWorld) {
 
 #[then("Minimum Distance is 50.000 mm and Delta X and Y are zero")]
 #[then("Minimum Distance is 50.000 mm with Delta X and Y zero")]
-fn then_min_dist_50_delta_zero(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_min_dist_50_delta_zero(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("Measure is restarted and selects the seed center and final center")]
@@ -91,8 +92,8 @@ fn when_measure_seed_and_last(world: &mut BddWorld) {
 
 #[then("Minimum Distance is 100.000 mm and Delta X and Y are zero")]
 #[then("Minimum Distance is 100.000 mm with Delta X and Y zero")]
-fn then_min_dist_100_delta_zero(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_min_dist_100_delta_zero(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("Edit Pattern is opened and options expanded")]
@@ -102,12 +103,13 @@ fn when_edit_pattern2_expanded(world: &mut BddWorld) {
 
 #[then("Direction 1 shows 3 ul and 100.000 mm")]
 fn then_dir1_3_100(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Direction 1", "3 ul"]);
+    expect::text_shown(world, &["Direction 1", "100.000 mm"]);
 }
 
 #[then("Associative and Fitted remain checked")]
 fn then_assoc_and_fitted_checked(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::widget_checked(world, &["Associative", "Fitted"], true);
 }
 
 #[then("the dialog closes with the accepted circles visible")]
@@ -133,6 +135,6 @@ fn when_finish_and_save(world: &mut BddWorld) {
 }
 
 #[then("Save As opens with a proposed filename")]
-fn then_save_as_ready(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_save_as_ready(_world: &mut BddWorld) {
+    expect::not_implemented("Save As opens with a proposed filename");
 }

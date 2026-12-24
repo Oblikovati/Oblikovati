@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch copy (ellipse_steps part a) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -22,14 +23,14 @@ fn select_ellipse_perimeter(world: &mut BddWorld) {
 }
 
 #[then("Base Point becomes active without clicking its button")]
-fn base_point_active_automatically(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn base_point_active_automatically(_world: &mut BddWorld) {
+    expect::not_implemented("Base Point becomes active without clicking its button");
 }
 
 #[then("the status requests a base point")]
 #[then("Copy requests a base point")]
-fn status_requests_base_point(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn status_requests_base_point(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(
@@ -65,8 +66,8 @@ fn enter_x20_y0(world: &mut BddWorld) {
 
 #[then("both the source and the upper ellipse remain visible")]
 #[then("the upper ellipse returns while the source remains")]
-fn source_and_upper_ellipse_visible(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn source_and_upper_ellipse_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("only the upper ellipse disappears")]
@@ -74,8 +75,8 @@ fn source_and_upper_ellipse_visible(world: &mut BddWorld) {
 #[then("only the source ellipse remains")]
 #[then("the added ellipse disappears")]
 #[then("the copy disappears")]
-fn only_original_ellipse_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn only_original_ellipse_remains(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("Copy has Clipboard checked and the ellipse selected")]
@@ -90,8 +91,8 @@ fn click_center_base_and_endpoint(world: &mut BddWorld) {
 
 #[then("the source and first displaced ellipse remain")]
 #[then("only the pasted ellipse disappears")]
-fn source_and_first_ellipse_remain(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn source_and_first_ellipse_remain(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("Ctrl+V is pressed at the pointer position")]
@@ -101,13 +102,15 @@ fn ctrl_v_at_pointer(world: &mut BddWorld) {
 
 #[then("a third ellipse appears without a paste dialog or additional placement click")]
 #[then("the pasted ellipse returns")]
-fn third_ellipse_appears(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn third_ellipse_appears(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the pasted ellipse and first displaced copy are removed and the source remains")]
-fn pasted_and_first_removed_source_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn pasted_and_first_removed_source_remains(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the pasted ellipse and first displaced copy are removed and the source remains",
+    );
 }
 
 #[given(
@@ -128,13 +131,15 @@ fn reopen_copy(world: &mut BddWorld) {
 }
 
 #[then("Clipboard is unchecked and Precise Input and optimization are checked")]
-fn reopened_copy_options(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn reopened_copy_options(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Clipboard is unchecked and Precise Input and optimization are checked",
+    );
 }
 
 #[then("Copy and its toolbar close without an added ellipse")]
-fn copy_and_toolbar_close_no_ellipse(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn copy_and_toolbar_close_no_ellipse(_world: &mut BddWorld) {
+    expect::not_implemented("Copy and its toolbar close without an added ellipse");
 }
 
 #[given("Copy has the ellipse selected with X/Y precise input")]
@@ -151,16 +156,16 @@ fn select_absolute_reference(world: &mut BddWorld) {
 
 #[then("the triad moves to the visible sketch origin")]
 #[then("the triad moves back to the visible origin")]
-fn triad_at_visible_origin(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn triad_at_visible_origin(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("Copy requests an endpoint and the triad returns to the source center")]
-fn copy_requests_endpoint_triad_at_center(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn copy_requests_endpoint_triad_at_center(_world: &mut BddWorld) {
+    expect::not_implemented("Copy requests an endpoint and the triad returns to the source center");
 }
 
 #[then("the reference icon returns to the Relative appearance")]
-fn reference_icon_relative(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn reference_icon_relative(_world: &mut BddWorld) {
+    expect::not_implemented("the reference icon returns to the Relative appearance");
 }

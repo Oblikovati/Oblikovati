@@ -90,21 +90,6 @@ pub(super) fn set_inference_scope(world: &mut BddWorld, scope: SketchInferenceSc
         .expect("sketch.setInferenceScope");
 }
 
-pub(super) fn verify_constraints_min(world: &BddWorld, min_count: usize) {
-    let sid = active_sketch_index(world);
-    let reply = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .constraints(&SketchArgs { sketch_index: sid })
-        .expect("sketch.constraints");
-    let count = reply.constraints.as_ref().map_or(0, Vec::len);
-    assert!(
-        count >= min_count,
-        "expected >= {min_count} sketch constraints, got {count}"
-    );
-}
-
 pub(super) fn verify_glyphs_visible(world: &BddWorld, expected: bool) {
     let sid = active_sketch_index(world);
     let vis = world
@@ -118,21 +103,4 @@ pub(super) fn verify_glyphs_visible(world: &BddWorld, expected: bool) {
         "expected constraint glyph visibility {expected}, got {}",
         vis.shown
     );
-}
-
-pub(super) fn verify_inference_options_queried(world: &BddWorld, expected_infer: Option<bool>) {
-    let client = world.client().expect("wire client");
-    let opts = client
-        .sketch()
-        .inference_options()
-        .expect("sketch.inferenceOptions");
-    if let Some(exp) = expected_infer {
-        assert_eq!(opts.infer_enabled, exp, "expected infer_enabled == {exp}");
-    }
-    let sid = active_sketch_index(world);
-    let info = client
-        .sketch()
-        .get(&SketchArgs { sketch_index: sid })
-        .expect("sketch.get");
-    assert_eq!(info.index, sid, "expected active sketch index {sid}");
 }
