@@ -37,8 +37,8 @@ pub(crate) use scroll_region::{child_region, scroll_region};
 #[path = "widget_scalars.rs"]
 mod scalars;
 pub(crate) use scalars::{
-    document_tab_underline, filled_circle, filled_rect, frame_padding, image, invisible_button,
-    line, push_style_color, window_min_size, window_padding,
+    StyleColorGuard, document_tab_underline, filled_circle, filled_rect, frame_padding, image,
+    invisible_button, line, push_style_color, window_min_size, window_padding,
 };
 #[path = "widget_window_abi.rs"]
 mod window;
