@@ -70,6 +70,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_relationship_window(&mut commands);
         self.apply_motion_window(&mut commands);
         self.apply_pattern_window(&mut commands);
+        self.apply_analysis(&mut commands);
         commands
     }
 

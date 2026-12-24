@@ -33,7 +33,7 @@ pub(in crate::runtime) struct RelationshipWindow {
     /// The change waits for the answer to the warning.
     asks: bool,
     /// The window stays open after the change, as Apply does.
-    keeps_open: bool,
+    pub(super) keeps_open: bool,
     unsuppress: bool,
     pub(super) lines: Vec<([f32; 4], Segments)>,
     /// A selection that waits for the answer to a question.
@@ -322,9 +322,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 let _ = self.escape_relationship();
                 Ok(())
             }
-            GuiConflictAnswer::Diagnose => Err("Diagnose the relationship: this version has no \
-                Relationship Conflict Analysis window"
-                .into()),
+            GuiConflictAnswer::Diagnose => self.diagnose_conflict(),
         }
     }
 
@@ -346,7 +344,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn store_relationships(&mut self) -> Result<(), String> {
+    pub(super) fn store_relationships(&mut self) -> Result<(), String> {
         let Some(window) = self.frame.relationship.take() else {
             return Ok(());
         };

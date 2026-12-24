@@ -65,6 +65,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) component_properties: Option<super::component_properties::OpenComponent>,
     pub(super) relationship: Option<super::relationships::RelationshipWindow>,
     pub(super) motion: super::relationships::Motion,
+    pub(super) analysis: Option<super::relationships::ConflictAnalysis>,
     pub(super) pattern: Option<super::component_pattern::PatternWindow>,
     pub(super) free_move: Option<super::free_move::FreeMove>,
     pub(super) placement: shell_actions::place_component::Placement,

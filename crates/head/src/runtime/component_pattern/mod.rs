@@ -241,9 +241,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<(), String> {
         if let Some(window) = &mut self.frame.pattern {
             store(window);
-            window.draft.active = None;
+            // The next click on a component replaces it; a preselected one is often the wrong one.
+            if window.draft.active != Some(GuiPatternPick::Component) {
+                window.draft.active = None;
+            }
         }
-        self.status_message = prompt(None).into();
+        self.status_message = "Ready".into();
         self.solve_pattern();
         Ok(())
     }

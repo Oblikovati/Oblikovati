@@ -71,6 +71,21 @@ fn with_row_of(columns: &str) -> Runtime {
     rt
 }
 
+/// The second click must not go to the selection of the browser.
+#[test]
+fn a_click_on_another_component_replaces_the_selected_one() {
+    let mut rt = runtime_over_two_boxes();
+    let browser = rt.build_frame_commands().browser.expect("a browser");
+    let rows = browser.occurrences.iter();
+    let paths: Vec<_> = rows.map(|row| row.path.clone()).collect();
+    choose(&mut rt, GuiBrowserChoice::Occurrence(paths[0].clone()));
+    rt.start_command("Assembly.Pattern").expect("the window");
+    frame(&mut rt);
+    assert_eq!(window(&mut rt).component, "Box:1");
+    choose(&mut rt, GuiBrowserChoice::Occurrence(paths[1].clone()));
+    assert_eq!(window(&mut rt).component, "Box:2");
+}
+
 #[test]
 fn a_rectangular_pattern_needs_a_column_direction_only() {
     let mut rt = opened(GuiPatternMode::Rectangular);

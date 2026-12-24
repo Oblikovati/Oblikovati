@@ -88,6 +88,10 @@ fn content(
     let _ = input(ui, "Start", &mut inputs.start);
     let _ = input(ui, "End", &mut inputs.end);
     let _ = input(ui, "Pause Delay", &mut inputs.pause);
+    // This version does not record a drive, thus the user cannot change this preference.
+    ui.disabled(true, || {
+        ui.check_row("Minimize dialog during recording", &mut true);
+    });
     ui.plain_text(format!("Position: {}", window.position));
     transport(ui, window, asked);
     if inputs.expanded {
@@ -163,10 +167,6 @@ fn more(ui: &Ui, inputs: &mut GuiDriveInputs) {
         inputs.returns = true;
     }
     let _ = input(ui, "Repetition Count", &mut inputs.repetitions);
-    // This version does not record a drive, thus the user cannot change this preference.
-    ui.disabled(true, || {
-        ui.check_row("Minimize dialog during recording", &mut true);
-    });
 }
 
 fn choice(ui: &Ui, label: &str, selected: bool) -> bool {

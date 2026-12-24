@@ -81,6 +81,9 @@ pub use operation_dialogs::component_creation::types::*;
 pub use operation_dialogs::component_properties::{
     GuiComponentMass, GuiComponentProperties, GuiPropertyTab,
 };
+pub use operation_dialogs::conflict_analysis::{
+    GuiAnalysisAction, GuiAnalysisChoices, GuiAnalysisComponent, GuiConflictAnalysis,
+};
 pub use operation_dialogs::constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState};
 pub use operation_dialogs::drawing_prompt::GuiDrawingPrompt;
 pub use operation_dialogs::format_text::{
