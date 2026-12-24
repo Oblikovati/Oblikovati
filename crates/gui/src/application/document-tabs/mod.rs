@@ -158,10 +158,9 @@ impl WindowSwitcher {
         if std::mem::take(&mut self.opening) {
             ui.open_popup(SELECT_WINDOW);
         }
-        let Some(_dialog) = ui.begin_modal_popup(SELECT_WINDOW) else {
+        let Some(_dialog) = ui.modal_dialog(SELECT_WINDOW) else {
             return;
         };
-        crate::accessibility::record_dialog(ui, SELECT_WINDOW);
         self.document_list(ui, state);
         if crate::widget_abi::button(ui, "OK", [80., 0.]) {
             actions.extend(self.selected.map(activate));

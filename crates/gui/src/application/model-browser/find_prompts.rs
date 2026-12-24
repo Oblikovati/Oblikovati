@@ -28,7 +28,7 @@ pub(super) struct SavedSearch {
 /// True for Yes, false for No, while the question stands nothing.
 pub(super) fn group_prompt(ui: &Ui) -> Option<bool> {
     center_dialog(ui, PROMPT_SIZE);
-    let _prompt = ui.begin_modal_popup(GROUP_TITLE)?;
+    let _prompt = ui.modal_dialog(GROUP_TITLE)?;
     ui.plain_text(GROUP_MESSAGE);
     ui.plain_text(GROUP_QUESTION);
     let yes = crate::widget_abi::button(ui, "Yes", BUTTON);
@@ -42,7 +42,7 @@ pub(super) fn group_prompt(ui: &Ui) -> Option<bool> {
 }
 pub(super) fn no_match_message(ui: &Ui) {
     center_dialog(ui, PROMPT_SIZE);
-    let Some(_message) = ui.begin_modal_popup(NO_MATCH_TITLE) else {
+    let Some(_message) = ui.modal_dialog(NO_MATCH_TITLE) else {
         return;
     };
     ui.plain_text(NO_MATCH_MESSAGE);
@@ -56,7 +56,7 @@ pub(super) fn no_match_message(ui: &Ui) {
 /// The name typed, when OK takes it; a name is what makes it possible to find the search again.
 pub(super) fn save_prompt(ui: &Ui, name: &mut String) -> Option<String> {
     center_dialog(ui, PROMPT_SIZE);
-    let _prompt = ui.begin_modal_popup(SAVE_TITLE)?;
+    let _prompt = ui.modal_dialog(SAVE_TITLE)?;
     if ui.is_window_appearing() {
         ui.set_keyboard_focus_here();
     }
@@ -88,7 +88,7 @@ pub(super) fn open_picker(
     chosen: &mut usize,
 ) -> Option<PickerAnswer> {
     center_dialog(ui, PICKER_SIZE);
-    let _picker = ui.begin_modal_popup(OPEN_TITLE)?;
+    let _picker = ui.modal_dialog(OPEN_TITLE)?;
     ui.child_window("##saved-searches")
         .size([0., PICKER_LIST_HEIGHT])
         .border(true)

@@ -145,7 +145,7 @@ impl RibbonCustomization {
             ui.open_popup("Ribbon Settings Error");
         }
         crate::application::document_saving::folder_browser::center_dialog(ui, [600., 160.]);
-        let Some(_popup) = ui.begin_modal_popup("Ribbon Settings Error") else {
+        let Some(_popup) = ui.modal_dialog("Ribbon Settings Error") else {
             return;
         };
         ui.plain_text_wrapped(error);

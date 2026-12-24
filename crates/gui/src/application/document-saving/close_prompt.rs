@@ -280,7 +280,7 @@ impl ClosePrompt {
         if std::mem::take(&mut self.opening_exit) {
             ui.open_popup(EXIT_ENVIRONMENT);
         }
-        let Some(_prompt) = ui.begin_modal_popup(EXIT_ENVIRONMENT) else {
+        let Some(_prompt) = ui.modal_dialog(EXIT_ENVIRONMENT) else {
             return;
         };
         let message = if self.leaving_for_save {
@@ -331,7 +331,7 @@ impl ClosePrompt {
         if std::mem::take(&mut self.opening_save) {
             ui.open_popup(SAVE_CHANGES);
         }
-        let Some(_prompt) = ui.begin_modal_popup(SAVE_CHANGES) else {
+        let Some(_prompt) = ui.modal_dialog(SAVE_CHANGES) else {
             return;
         };
         let message = format!(

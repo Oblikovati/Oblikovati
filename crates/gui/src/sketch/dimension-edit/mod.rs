@@ -175,7 +175,7 @@ impl GuiDimensionValueEditor {
         if std::mem::take(&mut self.warning_requested) {
             ui.open_popup(WARNING);
         }
-        let Some(_warning) = ui.begin_modal_popup(WARNING) else {
+        let Some(_warning) = ui.modal_dialog(WARNING) else {
             return false;
         };
         ui.plain_text("Failed to edit dimension value.");

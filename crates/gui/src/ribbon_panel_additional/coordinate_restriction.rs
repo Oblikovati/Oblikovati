@@ -14,7 +14,7 @@ pub(super) fn open(ui: &Ui) {
     ui.open_popup(MESSAGE);
 }
 pub(super) fn dialog(ui: &Ui) {
-    let Some(_popup) = ui.begin_modal_popup(MESSAGE) else {
+    let Some(_popup) = ui.modal_dialog(MESSAGE) else {
         return;
     };
     ui.plain_text("Finish the sketch to edit its coordinate system from the browser context menu.");

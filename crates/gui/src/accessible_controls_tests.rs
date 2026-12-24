@@ -10,6 +10,8 @@ fn reported(draw: impl Fn(&imgui::Ui)) -> Vec<GuiAccessibleWidget> {
     let mut ctx = crate::test_context::create();
     ctx.set_ini_filename(None);
     ctx.io_mut().display_size = [800., 600.];
+    // A tooltip stands at the pointer; this place is outside the probe window.
+    ctx.io_mut().mouse_pos = [700., 500.];
     ctx.fonts().build_rgba32_texture();
     let _layout = reported_frame(&mut ctx, &draw);
     reported_frame(&mut ctx, &draw)
@@ -53,6 +55,41 @@ fn menu_rows_report_their_state_and_shortcut() {
 }
 
 #[test]
+fn a_tool_window_reports_its_title_as_a_dialog() {
+    struct Probe;
+    impl crate::dockable_window::DockableWindow for Probe {}
+    use crate::dockable_window::DockableWindow;
+    let widgets = reported(|ui| {
+        let mut open = true;
+        Probe::dockable_window(ui, "Customize###tool", &mut open).build(|| ui.plain_text("Ready"));
+    });
+    let expected = [
+        (Role::Dialog, "Customize", true, None),
+        (Role::StaticText, "Ready", true, None),
+    ];
+    assert_eq!(states(&widgets), expected);
+}
+
+#[test]
+fn a_modal_dialog_a_tooltip_and_a_submenu_row_are_told() {
+    let widgets = reported(|ui| {
+        ui.tip_text("Finish the sketch");
+        let _closed = ui.sub_menu("Button Size");
+        ui.open_popup("Save As");
+        if let Some(_dialog) = ui.modal_dialog("Save As") {
+            ui.plain_text("File name");
+        }
+    });
+    let expected = [
+        (Role::StaticText, "Finish the sketch", true, None),
+        (Role::ListItem, "Button Size", true, None),
+        (Role::Dialog, "Save As", true, None),
+        (Role::StaticText, "File name", true, None),
+    ];
+    assert_eq!(states(&widgets), expected);
+}
+
+#[test]
 fn choices_checks_and_text_report_their_state() {
     let widgets = reported(|ui| {
         ui.check_row("Status Bar", &mut false);
@@ -90,7 +127,7 @@ fn only_the_open_page_tab_is_checked() {
     assert_eq!(states(&widgets), expected);
 }
 
-const RAW_CONTROLS: [&str; 18] = [
+const RAW_CONTROLS: [&str; 19] = [
     "ui.menu_item(",
     "ui.menu_item_config(",
     "ui.checkbox(",
@@ -103,6 +140,7 @@ const RAW_CONTROLS: [&str; 18] = [
     "ui.text_wrapped(",
     "ui.text_disabled(",
     "ui.tooltip_text(",
+    "ui.begin_modal_popup(",
     "ui.begin_menu(",
     "ui.text_colored(",
     "ui.button(",

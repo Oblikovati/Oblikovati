@@ -137,7 +137,7 @@ impl ColorDialog {
         let [width, height] = ui.io().display_size;
         let centered = [(width - size[0]) / 2., (height - size[1]) / 2.];
         widget_abi::window_geometry(ui, centered, size, imgui::Condition::Always);
-        let _dialog = ui.begin_modal_popup(TITLE)?;
+        let _dialog = ui.modal_dialog(TITLE)?;
         self.contents(ui);
         let answer = answer_buttons(ui, self.color);
         if answer.is_some() {

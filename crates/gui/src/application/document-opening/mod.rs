@@ -170,7 +170,7 @@ impl OpenDialog {
         if let Some((position, size)) = draft.geometry.take() {
             crate::widget_abi::window_geometry(ui, position, size, imgui::Condition::Always);
         }
-        let Some(_dialog) = ui.begin_modal_popup(TITLE) else {
+        let Some(_dialog) = ui.modal_dialog(TITLE) else {
             return;
         };
         self.dialog_contents(ui, state, actions);
@@ -228,7 +228,7 @@ impl OpenDialog {
         if std::mem::take(&mut self.defer_opening) {
             ui.open_popup(DEFER_TITLE);
         }
-        let Some(_message) = ui.begin_modal_popup(DEFER_TITLE) else {
+        let Some(_message) = ui.modal_dialog(DEFER_TITLE) else {
             return;
         };
         ui.plain_text_wrapped(DEFER_MESSAGE);

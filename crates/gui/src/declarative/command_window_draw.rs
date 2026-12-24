@@ -30,7 +30,7 @@ fn configure_window<'ui, 'p>(
     ui: &'ui Ui,
     open: &'p mut bool,
     focus: bool,
-) -> imgui::Window<'ui, 'p, &'static str>
+) -> crate::dockable_window::ToolWindow<'ui, 'p>
 where
     'ui: 'p,
 {

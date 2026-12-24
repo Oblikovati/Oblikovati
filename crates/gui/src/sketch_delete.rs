@@ -87,6 +87,7 @@ impl SketchDeleteConfirmation {
         else {
             return;
         };
+        crate::accessibility::record_dialog(ui, DELETE_SKETCH_TITLE);
         let sketches_label = pending.sketch_names.join(", ");
         let features_label = pending.dependent_feature_names.join(", ");
         ui.colored_text(WARNING_COLOR, "!");

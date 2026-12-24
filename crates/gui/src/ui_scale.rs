@@ -291,8 +291,7 @@ impl GuiScalePreferences {
         let mut open = self.open.is_open();
         let mut close_requested = false;
         let escape = Self::dockable_window(ui, "Application Options", &mut open)
-            .scroll_bar(false)
-            .scrollable(false)
+            .without_scroll()
             .build(|| {
                 let body = crate::widget_abi::child_region(
                     ui,

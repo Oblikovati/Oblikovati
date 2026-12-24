@@ -158,7 +158,7 @@ impl SettingsDialog {
             ui.open_popup(draft.mode.title());
         }
         center_dialog(ui, [760., 480.]);
-        let _dialog = ui.begin_modal_popup(draft.mode.title())?;
+        let _dialog = ui.modal_dialog(draft.mode.title())?;
         let chosen = self
             .browser
             .controls(ui, "Look in", FileFilter::Extension("xml"));
@@ -225,7 +225,7 @@ fn missing_warning(ui: &Ui, draft: &mut DialogDraft) {
         ui.open_popup(MISSING_FILE);
     }
     center_dialog(ui, [460., 140.]);
-    let Some(_warning) = ui.begin_modal_popup(MISSING_FILE) else {
+    let Some(_warning) = ui.modal_dialog(MISSING_FILE) else {
         return;
     };
     ui.plain_text_wrapped(format!("File {path:?} was not found."));

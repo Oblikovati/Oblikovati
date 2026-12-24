@@ -92,11 +92,6 @@ impl DeclarativeSoftwareUpdate {
         let mut open = true;
         crate::widget_abi::window_size(ui, [440., 320.], Condition::FirstUseEver);
         Self::dockable_window(ui, DECLARATIVE_SOFTWARE_UPDATE_TITLE, &mut open).build(|| {
-            crate::accessibility::record_current_window(
-                ui,
-                crate::GuiAccessibleRole::Dialog,
-                "Software Update",
-            );
             draw_header(ui, &self.snapshot);
             draw_availability(ui, &self.snapshot);
             draw_actions(ui, &self.snapshot, events);

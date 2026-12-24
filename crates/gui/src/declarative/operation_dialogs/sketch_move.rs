@@ -236,7 +236,7 @@ fn dim_relax_dialog(
     if asking {
         ui.open_popup(DIM_RELAX_POPUP);
     }
-    let Some(_popup) = ui.begin_modal_popup(DIM_RELAX_POPUP) else {
+    let Some(_popup) = ui.modal_dialog(DIM_RELAX_POPUP) else {
         return;
     };
     if !asking {
@@ -271,7 +271,7 @@ fn constraint_removal_dialog(
     if asking {
         ui.open_popup(CONSTRAINT_REMOVAL_POPUP);
     }
-    let Some(_popup) = ui.begin_modal_popup(CONSTRAINT_REMOVAL_POPUP) else {
+    let Some(_popup) = ui.modal_dialog(CONSTRAINT_REMOVAL_POPUP) else {
         return;
     };
     if !asking {
@@ -317,7 +317,7 @@ fn rejected_move_dialog(
     if rejection.is_some() {
         ui.open_popup(REJECTION_POPUP);
     }
-    let Some(_popup) = ui.begin_modal_popup(REJECTION_POPUP) else {
+    let Some(_popup) = ui.modal_dialog(REJECTION_POPUP) else {
         return;
     };
     let Some((detail, message)) = rejection else {

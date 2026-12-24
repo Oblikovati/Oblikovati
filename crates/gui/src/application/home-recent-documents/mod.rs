@@ -352,7 +352,7 @@ impl HomeWorkspace {
         if std::mem::take(&mut self.notice_opening) {
             ui.open_popup(NOTICE_TITLE);
         }
-        let Some(_notice) = ui.begin_modal_popup(NOTICE_TITLE) else {
+        let Some(_notice) = ui.modal_dialog(NOTICE_TITLE) else {
             return;
         };
         ui.plain_text("These properties come from the file on disk.");

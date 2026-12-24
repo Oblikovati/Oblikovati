@@ -17,6 +17,7 @@ pub(super) fn draw(ui: &Ui, show_hint: bool) {
                 ui.plain_text("Show Panels");
                 ui.separator();
                 ui.plain_text(ARROW);
+                crate::accessibility::record_dialog(ui, HELP);
                 ui.plain_text(SHOW);
                 ui.plain_text(HIDE);
                 ui.spacing();

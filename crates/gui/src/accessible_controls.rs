@@ -5,9 +5,12 @@
 
 use crate::GuiAccessibleRole as Role;
 use crate::accessibility::{
-    ShownValue, record_input, record_last_item, record_last_item_checked, record_tip, record_value,
+    ShownValue, record_dialog, record_input, record_last_item, record_last_item_checked,
+    record_tip, record_value,
 };
-use imgui::{ComboBoxFlags, ComboBoxToken, MenuToken, SelectableFlags, TabItemToken, Ui};
+use imgui::{
+    ComboBoxFlags, ComboBoxToken, MenuToken, PopupToken, SelectableFlags, TabItemToken, Ui,
+};
 
 /// The accessible twins of the raw `Ui` controls; the source guard refuses the raw ones.
 pub(crate) trait AccessibleControls {
@@ -31,6 +34,8 @@ pub(crate) trait AccessibleControls {
     fn muted_text(&self, text: impl AsRef<str>);
     /// Example: `ui.colored_text(crate::theme::error_accent(ui), cause)`.
     fn colored_text(&self, color: [f32; 4], text: impl AsRef<str>);
+    /// A dialog that stops the rest of the window; example: `let _dialog = ui.modal_dialog("Save As")?;`.
+    fn modal_dialog(&self, title: &str) -> Option<PopupToken<'_>>;
     /// The text beside the pointer; example: `ui.tip_text("Finish the sketch")`.
     fn tip_text(&self, text: impl AsRef<str>);
     /// A menu row that opens more rows; example: `if let Some(_rows) = ui.sub_menu("Size") { … }`.
@@ -115,6 +120,12 @@ impl AccessibleControls for Ui {
     fn colored_text(&self, color: [f32; 4], text: impl AsRef<str>) {
         self.text_colored(color, text.as_ref());
         record_last_item(self, Role::StaticText, text.as_ref(), true);
+    }
+
+    fn modal_dialog(&self, title: &str) -> Option<PopupToken<'_>> {
+        let dialog = self.begin_modal_popup(title)?;
+        record_dialog(self, title);
+        Some(dialog)
     }
 
     fn tip_text(&self, text: impl AsRef<str>) {
