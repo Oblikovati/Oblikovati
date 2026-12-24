@@ -190,7 +190,7 @@ fn the_member_table_of_an_ipart_opens_and_activates_a_member() {
     open_branch(&mut probe, "Table");
     let actions = probe.choose("Plate-02", "Activate");
     assert!(asks(&actions, &GuiBrowserChoice::ActivateIpartMember(2)));
-    assert!(probe.choose("Plate-01", "Activate").is_empty());
+    assert!(probe.choose("Plate-01 (Active)", "Activate").is_empty());
 }
 
 #[test]

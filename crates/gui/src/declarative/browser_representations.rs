@@ -68,7 +68,6 @@ impl<'a> RepresentationRows<'a> {
             let mark = if *active { " (Active)" } else { "" };
             let row = ui.choice_row_config(format!("{name}{mark}###row"));
             row.selected(*active).build();
-            crate::accessibility::record_tree_item(ui, name, true);
             let mut activate =
                 ui.is_item_hovered() && ui.is_mouse_double_clicked(MouseButton::Left);
             if let Some(_menu) = ui.begin_popup_context_item() {

@@ -286,6 +286,7 @@ fn shell_control_semantics(control: &PanelControlSpec) -> (accesskit::Role, &str
         C::Selector { label, .. } | C::Button { label, .. } => {
             (Role::Button, label.as_str(), String::new())
         }
+        C::Note { text, .. } => (Role::Label, text.as_str(), String::new()),
         C::Table { id, .. } => (Role::Table, id.as_str(), String::new()),
         C::CustomView { label, .. } => (Role::GenericContainer, label.as_str(), String::new()),
     }

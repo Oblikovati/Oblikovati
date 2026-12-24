@@ -24,6 +24,10 @@ pub(super) fn draw_button_or_table(
                 events.push(changed(id, PanelValue::Toggle(true)));
             }
         }
+        PanelControlSpec::Note { text, .. } => {
+            ui.text_wrapped(&*text);
+            crate::accessibility::record_last_item(ui, Role::StaticText, text, true);
+        }
         PanelControlSpec::Table {
             id,
             columns,
@@ -93,15 +97,27 @@ fn draw_cell(ui: &Ui, cell: &mut PanelControlSpec, events: &mut Vec<PropertyPane
             selected,
             ..
         } => {
-            let mut current = options.iter().position(|it| it == selected).unwrap_or(0);
-            let edited = ui.combo_simple_string(format!("##{id}"), &mut current, options);
-            crate::accessibility::record_last_item(ui, Role::ListItem, selected, true);
-            if let Some(chosen) = options.get(current).filter(|_| edited) {
-                events.push(changed(id, PanelValue::Choice(chosen.clone())));
+            if let Some(chosen) = draw_choice_cell(ui, id, options, selected) {
+                events.push(changed(id, PanelValue::Choice(chosen)));
             }
         }
         _ => {}
     }
+}
+
+fn draw_choice_cell(ui: &Ui, id: &str, options: &[String], selected: &str) -> Option<String> {
+    let list = ui.begin_combo(format!("##{id}"), selected);
+    if list.is_none() {
+        crate::accessibility::record_last_item(ui, Role::ListItem, selected, true);
+    }
+    let _list = list?;
+    let mut chosen = None;
+    for option in options {
+        if crate::accessibility::menu_item_enabled(ui, option, true) {
+            chosen = Some(option.clone());
+        }
+    }
+    chosen.filter(|option| option != selected)
 }
 
 fn draw_row_menu(

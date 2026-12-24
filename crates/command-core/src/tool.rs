@@ -90,6 +90,7 @@ fn insert_control_value(control: &PanelControlSpec, out: &mut BTreeMap<String, P
         PanelControlSpec::Selector { .. }
         | PanelControlSpec::CustomView { .. }
         | PanelControlSpec::Button { .. }
+        | PanelControlSpec::Note { .. }
         | PanelControlSpec::Table { .. } => {}
     }
 }

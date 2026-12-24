@@ -61,9 +61,14 @@ impl PropertyPanelRenderer {
         events: &mut Vec<PropertyPanelEvent>,
     ) {
         controls::draw_presets(ui, &spec.presets, events);
-        for section in &mut spec.sections {
-            controls::draw_section(ui, section, active_selector, &mut custom_drawer, events);
-        }
+        // The buttons stay in view; only the fields scroll.
+        let footer = controls::footer_height(ui, &spec.validate());
+        let fields = ui.child_window("##panel-fields").size([0., -footer]);
+        fields.build(|| {
+            for section in &mut spec.sections {
+                controls::draw_section(ui, section, active_selector, &mut custom_drawer, events);
+            }
+        });
         let diagnostics = spec.validate();
         controls::draw_diagnostics(ui, &diagnostics);
         ui.separator();
@@ -383,10 +388,11 @@ impl GenericPropertyPanel {
             self.open.set_open(false);
             return true;
         };
-        let title = format!("{}###generic-property-panel", spec.title);
+        let (window, size) = window_for(spec);
+        let title = format!("{}###{window}", spec.title);
         let _ = self.open.set_title(&title);
         let mut open = true;
-        crate::widget_abi::window_size(ui, [310., 420.], imgui::Condition::FirstUseEver);
+        crate::widget_abi::window_size(ui, size, imgui::Condition::FirstUseEver);
         if let Some(corner) = self.first_corner {
             crate::widget_abi::window_position(ui, corner, imgui::Condition::FirstUseEver);
         }
@@ -400,6 +406,15 @@ impl GenericPropertyPanel {
             PropertyPanelRenderer::draw_spec(ui, spec, sel, custom_drawer, events);
         });
         open
+    }
+}
+
+/// A table needs more room, and the user can give its window a size of its own.
+fn window_for(spec: &PropertyPanelSpec) -> (&'static str, [f32; 2]) {
+    let mut controls = spec.sections.iter().flat_map(|section| &section.controls);
+    match controls.any(|control| matches!(control, PanelControlSpec::Table { .. })) {
+        true => ("table-property-panel", [720., 560.]),
+        false => ("generic-property-panel", [310., 420.]),
     }
 }
 

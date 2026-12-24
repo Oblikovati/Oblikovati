@@ -167,9 +167,13 @@ fn naming_controls(naming: &IpartNamingOptions) -> Vec<PanelControlSpec> {
         naming.member_name_digits.to_string(),
     ];
     let fields = NAMING.iter().zip(&values);
-    fields
-        .map(|((id, label), value)| text(*id, label, value))
-        .collect()
+    let fields = fields.map(|((id, label), value)| text(*id, label, value));
+    let (number, name) = (naming.format_part_number(0), naming.format_member_name(0));
+    let preview = PanelControlSpec::Note {
+        id: "preview".into(),
+        text: format!("First member: Part Number {number}, Member Name {name}"),
+    };
+    fields.chain([preview]).collect()
 }
 
 pub(super) fn set_naming(

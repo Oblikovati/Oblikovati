@@ -62,6 +62,13 @@ pub(super) fn draw_section(
         .build(ui);
     section.collapsed = !opened;
     if !opened {
+        // The text of an open section can be the same as the label of a control in it.
+        crate::accessibility::record_last_item(
+            ui,
+            crate::GuiAccessibleRole::Button,
+            &section.title,
+            true,
+        );
         return;
     }
     for control in &mut section.controls {
@@ -338,6 +345,18 @@ fn draw_text_input(
             value: PanelValue::Text(value.clone()),
         });
     }
+}
+
+/// The room that the messages and the buttons below the fields need.
+pub(super) fn footer_height(ui: &Ui, diagnostics: &[Diagnostic]) -> f32 {
+    let spacing = ui.clone_style().item_spacing[1];
+    let width = ui.content_region_avail()[0];
+    let lines = diagnostics.iter().map(|diagnostic| {
+        let size = ui.calc_text_size_with_opts(&diagnostic.message, false, width);
+        size[1] + spacing
+    });
+    let separators = if diagnostics.is_empty() { 1. } else { 2. };
+    lines.sum::<f32>() + separators * (spacing + 1.) + ui.frame_height() + spacing
 }
 
 pub(super) fn draw_diagnostics(ui: &Ui, diagnostics: &[Diagnostic]) {

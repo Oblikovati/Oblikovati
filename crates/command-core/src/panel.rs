@@ -109,6 +109,8 @@ pub enum PanelControlSpec {
         label: String,
         enabled: bool,
     },
+    /// A text that only informs the user; the panel gives no value for it.
+    Note { id: String, text: String },
     /// Rows of fields with one title for each column. A row action gives the field with the
     /// identity of the row the value [`PanelValue::Choice`] with the name of the action.
     Table {
@@ -141,6 +143,7 @@ impl PanelControlSpec {
             | Self::TextInput { id, .. }
             | Self::CustomView { id, .. }
             | Self::Button { id, .. }
+            | Self::Note { id, .. }
             | Self::Table { id, .. } => id,
         }
     }

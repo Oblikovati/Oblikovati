@@ -69,6 +69,7 @@ fn panel_control_summary(control: &PanelControlSpec) -> (&str, Role) {
         PanelControlSpec::EnumChoice { label, .. } => (label, Role::ComboBox),
         PanelControlSpec::Toggle { label, .. } => (label, Role::CheckBox),
         PanelControlSpec::CustomView { label, .. } => (label, Role::GenericContainer),
+        PanelControlSpec::Note { text, .. } => (text, Role::Label),
         PanelControlSpec::Table { id, .. } => (id, Role::Table),
     }
 }

@@ -257,9 +257,9 @@ fn expected_value_kind(control: &PanelControlSpec) -> &'static str {
         PanelControlSpec::Toggle { .. } => "PanelValue::Toggle",
         PanelControlSpec::TextInput { .. } => "PanelValue::Text",
         PanelControlSpec::Button { .. } => "PanelValue::Toggle",
-        PanelControlSpec::CustomView { .. } | PanelControlSpec::Table { .. } => {
-            "no PanelValue (only its parts are editable)"
-        }
+        PanelControlSpec::CustomView { .. }
+        | PanelControlSpec::Note { .. }
+        | PanelControlSpec::Table { .. } => "no PanelValue (only its parts are editable)",
     }
 }
 
