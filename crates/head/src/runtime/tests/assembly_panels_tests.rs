@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unit tests for `DesktopRuntime` declarative Assembly panels, command launch, viewport picks,
-//! and OK/Apply/Cancel + all 14 wire-backed panel commits (#4302).
+//! and OK/Apply/Cancel + all wire-backed panel commits (#4302).
 
 use super::*;
 use oblikovati_command_core::{PanelValue, ToolLaunchMode};
@@ -14,7 +14,7 @@ use oblikovati_workspace::MemoryDocumentFiles;
 fn desktop_runtime_launches_assembly_panels_routes_picks_and_commits_or_cancels() {
     let _guard = lock_gui_runtime();
     let (mut rt, part_doc_id, asm_doc_id) = setup_assembly_panel_runtime();
-    verify_constraint_apply_and_ok(&mut rt);
+    verify_joint_apply_and_ok(&mut rt);
     verify_all_assembly_panel_specs_and_cancel(&mut rt);
     verify_all_assembly_panel_wire_commits(&mut rt, part_doc_id, asm_doc_id);
     rt.open_assembly_panel(
@@ -78,34 +78,24 @@ fn setup_assembly_panel_runtime() -> (
     (rt, part_id, asm_id)
 }
 
-fn verify_constraint_apply_and_ok(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
-    rt.start_command("Assembly.Constraint").unwrap();
-    assert_eq!(
-        rt.active_assembly_panel(),
-        Some(AssemblyPanelKind::Constraint)
-    );
+fn verify_joint_apply_and_ok(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
+    rt.start_command("Assembly.Joint").unwrap();
+    assert_eq!(rt.active_assembly_panel(), Some(AssemblyPanelKind::Joint));
     assert_eq!(
         rt.active_assembly_prompt(),
-        Some("Select two component geometries to constrain")
+        Some("Select first and second joint origins")
     );
     assert!(rt.shell().property_panel().is_open());
-    pick_two_constraint_faces(rt);
+    pick_two_faces(rt, ["origin_one", "origin_two"]);
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
         PropertyPanelEvent::Apply,
     ));
-    assert_eq!(
-        rt.active_assembly_panel(),
-        Some(AssemblyPanelKind::Constraint)
-    );
+    assert_eq!(rt.active_assembly_panel(), Some(AssemblyPanelKind::Joint));
     assert!(rt.shell().property_panel().is_open());
-    pick_two_constraint_faces(rt);
+    pick_two_faces(rt, ["origin_one", "origin_two"]);
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
     assert_eq!(rt.active_assembly_panel(), None);
     assert!(!rt.shell().property_panel().is_open());
-}
-
-fn pick_two_constraint_faces(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
-    pick_two_faces(rt, ["first_ref", "second_ref"]);
 }
 
 /// Pick the same real face of the seed part on the components 1 and 2.
@@ -160,24 +150,10 @@ fn verify_all_assembly_panel_wire_commits(
     part_doc_id: u64,
     asm_doc_id: oblikovati_foundation::DocumentId,
 ) {
-    commit_constraint_panels(rt);
     commit_joint_panels(rt);
     commit_pattern_panels(rt);
     commit_body_pick_panels(rt, asm_doc_id);
     commit_replace_panel(rt, part_doc_id, asm_doc_id);
-}
-
-fn commit_constraint_panels(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
-    for ctype in ["Flush", "Angle", "Tangent", "Insert", "Mate"] {
-        open_default_asm_panel(rt, AssemblyPanelKind::Constraint);
-        pick_two_constraint_faces(rt);
-        edit_panel_field(rt, "type", PanelValue::Choice(ctype.into()));
-        let outcome = rt.commit_assembly_panel_via_wire(AssemblyPanelKind::Constraint);
-        // Two flat faces have no tangent and no common axis for an insert.
-        let needs_round = matches!(ctype, "Tangent" | "Insert");
-        assert_eq!(outcome.is_err(), needs_round, "{ctype}: {outcome:?}");
-        let _ = rt.cancel_assembly_panel();
-    }
 }
 
 fn commit_joint_panels(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
@@ -293,36 +269,19 @@ fn set_panel_field(
 fn sliceless_assembly_field_change_clears_prior_commit_error_diagnostics() {
     let _guard = lock_gui_runtime();
     let (mut rt, _, _) = setup_assembly_panel_runtime();
-    rt.start_command("Assembly.Constraint").unwrap();
-    pick_two_constraint_faces(&mut rt);
+    rt.start_command("Assembly.Joint").unwrap();
+    pick_two_faces(&mut rt, ["origin_one", "origin_two"]);
     let offset = |text: &str| PanelValue::Expression(text.into());
-    set_panel_field(&mut rt, "offset", offset("no_such_parameter"));
+    set_panel_field(&mut rt, "gap", offset("no_such_parameter"));
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
     let before = rt.shell().property_panel().active_spec().unwrap();
     assert_eq!(before.diagnostics.len(), 1);
     assert!(rt.shell_mut().property_panel_mut().trigger_ok().is_none());
-    set_panel_field(&mut rt, "offset", offset("1 mm"));
+    set_panel_field(&mut rt, "gap", offset("1 mm"));
     let after = rt.shell().property_panel().active_spec().unwrap();
     assert!(after.diagnostics.is_empty() && after.is_valid());
     let ok = rt.shell_mut().property_panel_mut().trigger_ok();
     assert_eq!(ok, Some(PropertyPanelEvent::Ok));
-}
-
-#[test]
-fn constraint_panel_switches_offset_units_on_angle_type_change() {
-    let _guard = lock_gui_runtime();
-    let (mut rt, _, _) = setup_assembly_panel_runtime();
-    rt.start_command("Assembly.Constraint").unwrap();
-    set_panel_field(&mut rt, "type", PanelValue::Choice("Angle".into()));
-    assert_eq!(
-        offset_unit_state(&rt),
-        (oblikovati_foundation::Dimension::Angle, "0 deg".into())
-    );
-    set_panel_field(&mut rt, "type", PanelValue::Choice("Mate".into()));
-    assert_eq!(
-        offset_unit_state(&rt),
-        (oblikovati_foundation::Dimension::Length, "0 mm".into())
-    );
 }
 
 #[test]
@@ -346,10 +305,10 @@ fn unknown_sliceless_assembly_field_reports_expected_field_ids() {
 fn sliceless_assembly_field_variant_mismatch_reports_type_error() {
     let _guard = lock_gui_runtime();
     let (mut rt, _, _) = setup_assembly_panel_runtime();
-    rt.start_command("Assembly.Constraint").unwrap();
-    set_panel_field(&mut rt, "offset", PanelValue::Toggle(true));
+    rt.start_command("Assembly.Joint").unwrap();
+    set_panel_field(&mut rt, "gap", PanelValue::Toggle(true));
     assert!(rt.status_message().contains("invalid value"));
-    assert!(rt.status_message().contains("offset"));
+    assert!(rt.status_message().contains("gap"));
     assert!(rt.status_message().contains("PanelValue::Expression"));
     assert!(!rt.status_message().contains("unknown assembly panel field"));
     let spec = rt.shell().property_panel().active_spec().unwrap();
@@ -395,23 +354,4 @@ fn start_command_assembly_replace_picks_occurrence_and_commits_ok() {
     assert_eq!(rt.active_assembly_panel(), None);
     assert!(!rt.shell().property_panel().is_open());
     assert!(rt.status_message().contains("Replaced"));
-}
-
-fn offset_unit_state(
-    rt: &DesktopRuntime<MemoryDocumentFiles>,
-) -> (oblikovati_foundation::Dimension, String) {
-    let spec = rt.shell().property_panel().active_spec().unwrap();
-    spec.sections
-        .iter()
-        .flat_map(|s| s.controls.iter())
-        .find_map(|c| match c {
-            oblikovati_command_core::PanelControlSpec::QuantityInput {
-                id,
-                dimension,
-                expression,
-                ..
-            } if id == "offset" => Some((*dimension, expression.clone())),
-            _ => None,
-        })
-        .expect("offset control")
 }

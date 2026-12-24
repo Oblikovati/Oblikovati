@@ -230,6 +230,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.close_viewport_menu()
             || self.cancel_viewport_pick()
             || self.cancel_base_plane()
+            || self.escape_relationship()
             || self.escape_free_move()
             || self.escape_placement()
             || self.close_select_other()

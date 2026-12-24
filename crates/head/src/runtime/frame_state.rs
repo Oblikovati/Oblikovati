@@ -58,6 +58,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) section_planes: [section_view_modals::SectionPlaneDraft; 2],
     pub(super) component_creation: super::component_creation::ComponentCreation,
     pub(super) component_properties: Option<super::component_properties::OpenComponent>,
+    pub(super) relationship: Option<super::relationships::RelationshipWindow>,
     pub(super) free_move: Option<super::free_move::FreeMove>,
     pub(super) placement: shell_actions::place_component::Placement,
     pub(super) select_other: shell_actions::assembly_menu::SelectOther,

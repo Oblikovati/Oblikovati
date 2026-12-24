@@ -8,21 +8,18 @@ pub(super) mod browser_rows;
 mod drawing_sheets;
 mod representations;
 
-use super::DesktopRuntime;
-use browser_rows::Relationship;
+use super::{DesktopRuntime, relationships::browser_row};
 use oblikovati_api::{
     types::{SUB_TYPE_SHEET_METAL_PART, SketchSettings},
     wire::{
-        AssemblyJointsResult, BodyInfo, ConstraintsResult, DocumentUnitsInfo,
-        ListAppearancesResult, ListMaterialsResult, ListParametersResult, ListPropertiesResult,
-        ListSketches3DResult, ListSketchesResult, METHOD_APPEARANCES_LIST,
-        METHOD_ASSEMBLY_CONSTRAINTS_LIST, METHOD_ASSEMBLY_JOINTS_LIST, METHOD_ASSEMBLY_OCCURRENCES,
-        METHOD_DOCUMENT_GET_SKETCH_SETTINGS, METHOD_DOCUMENTS_GET_UNITS,
-        METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_MATERIALS_LIST, METHOD_MODEL_STATES_LIST,
-        METHOD_PARAMETERS_LIST, METHOD_PART_DESIGN_VIEWS_LIST, METHOD_SKETCH_LIST,
-        METHOD_SKETCH3_D_LIST, METHOD_TRANSACTION_HISTORY, ModelStatesResult, OccurrencesResult,
-        ParameterInfo, PartDesignViewsResult, PropertyInfo, SketchSettingsResult,
-        TransactionHistory,
+        BodyInfo, DocumentUnitsInfo, ListAppearancesResult, ListMaterialsResult,
+        ListParametersResult, ListPropertiesResult, ListSketches3DResult, ListSketchesResult,
+        METHOD_APPEARANCES_LIST, METHOD_ASSEMBLY_OCCURRENCES, METHOD_DOCUMENT_GET_SKETCH_SETTINGS,
+        METHOD_DOCUMENTS_GET_UNITS, METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_MATERIALS_LIST,
+        METHOD_MODEL_STATES_LIST, METHOD_PARAMETERS_LIST, METHOD_PART_DESIGN_VIEWS_LIST,
+        METHOD_SKETCH_LIST, METHOD_SKETCH3_D_LIST, METHOD_TRANSACTION_HISTORY, ModelStatesResult,
+        OccurrencesResult, ParameterInfo, PartDesignViewsResult, PropertyInfo,
+        SketchSettingsResult, TransactionHistory,
     },
 };
 use oblikovati_foundation::{DocumentId, DocumentKind};
@@ -156,13 +153,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 let placed: Option<OccurrencesResult> =
                     self.query(METHOD_ASSEMBLY_OCCURRENCES, issues);
                 *components = browser_rows::component_items(key, placed.as_ref());
-                let relationships = self.read_relationships(issues);
+                let relationships = self.read_relationships();
                 browser.occurrences = browser_rows::occurrences(key, placed, &relationships);
                 let structures = self.workspace.component_structures();
                 let documents = self.workspace.component_documents();
                 browser_rows::show_facts(&mut browser.occurrences, structures, documents);
                 browser.assembly_relationships =
-                    relationships.into_iter().map(|it| it.name).collect();
+                    relationships.into_iter().map(|(row, _)| row).collect();
                 browser.features.clear();
             }
             DocumentKind::Drawing | DocumentKind::Presentation => {}
@@ -172,9 +169,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The components that have a constraint or a joint with this one.
     pub(super) fn related_components(&mut self, component: u64) -> Vec<u64> {
-        let rows = self.read_relationships(&mut Vec::new()).into_iter();
-        let pairs = rows.filter(|row| row.components.contains(&component));
-        let mut related: Vec<u64> = pairs.flat_map(|row| row.components).collect();
+        let rows = self.read_relationships().into_iter();
+        let pairs = rows.filter(|(_, sides)| sides.contains(&component));
+        let mut related: Vec<u64> = pairs.flat_map(|(_, sides)| sides).collect();
         related.sort_unstable();
         related.dedup();
         related.retain(|other| *other != component);
@@ -182,21 +179,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The constraints and the joints, each with the two components that it holds.
-    fn read_relationships(&mut self, issues: &mut Vec<String>) -> Vec<Relationship> {
-        let constraints: Option<ConstraintsResult> =
-            self.query(METHOD_ASSEMBLY_CONSTRAINTS_LIST, issues);
-        let joints: Option<AssemblyJointsResult> = self.query(METHOD_ASSEMBLY_JOINTS_LIST, issues);
-        let constraints = constraints.and_then(|reply| reply.constraints);
-        let joints = joints.and_then(|reply| reply.joints);
-        let constraints = constraints.into_iter().flatten().map(|row| Relationship {
-            components: [row.a.occurrence, row.b.occurrence],
-            name: row.name,
-        });
-        let joints = joints.into_iter().flatten().map(|row| Relationship {
-            components: [row.a.occurrence, row.b.occurrence],
-            name: row.name,
-        });
-        constraints.chain(joints).collect()
+    fn read_relationships(&self) -> Vec<browser_rows::Relationship> {
+        let records = self.workspace.relationship_records();
+        records.iter().map(browser_row).collect()
     }
 
     fn read_part_rows(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {

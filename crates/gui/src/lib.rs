@@ -25,8 +25,9 @@ pub use browser::{
     GuiBrowserBlockInstance, GuiBrowserBody, GuiBrowserCircularPattern, GuiBrowserCurveOnFace,
     GuiBrowserEquationCurve, GuiBrowserFeature, GuiBrowserKind, GuiBrowserLayer,
     GuiBrowserOccurrence, GuiBrowserProjected2dSketch, GuiBrowserProjectedCurve,
-    GuiBrowserRectangularPattern, GuiBrowserSilhouetteCurve, GuiBrowserSketch, GuiEditedLevel,
-    GuiMaterialChoice, GuiModelBrowser, GuiOccurrencePath, GuiPartSelectOther,
+    GuiBrowserRectangularPattern, GuiBrowserRelationship, GuiBrowserSilhouetteCurve,
+    GuiBrowserSketch, GuiEditedLevel, GuiMaterialChoice, GuiModelBrowser, GuiOccurrencePath,
+    GuiPartSelectOther, GuiRelationshipChoice, GuiRelationshipId,
 };
 mod clipboard;
 pub use activity::GuiFrameActivity;

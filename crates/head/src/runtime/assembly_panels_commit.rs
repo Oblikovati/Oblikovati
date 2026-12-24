@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Wire-backed commit execution for all 14 declarative [`AssemblyPanelKind`] panels on
+//! Wire-backed commit execution for all declarative [`AssemblyPanelKind`] panels on
 //! [`DesktopRuntime`] (#4302).
 
 use super::{
     DesktopRuntime,
-    assembly_constraint_requests::constraint_request,
     assembly_panels_helpers::{
         build_pattern_args, component_number, geometry_ref, joint_method_for_choice,
         remove_style_for_min_volume, shrinkwrap_envelope_style, simplify_envelope_style,
@@ -50,7 +49,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         spec: &PropertyPanelSpec,
     ) -> Result<String, String> {
         match kind {
-            AssemblyPanelKind::Constraint => self.commit_panel_constraint(spec),
             AssemblyPanelKind::Joint => self.commit_panel_joint(spec),
             AssemblyPanelKind::Pattern => self.commit_panel_pattern(spec),
             AssemblyPanelKind::Mirror => self.commit_panel_mirror(spec),
@@ -76,12 +74,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 kind.command_id()
             )),
         }
-    }
-
-    fn commit_panel_constraint(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
-        let [a, b] = self.two_geometry_refs(["first_ref", "second_ref"])?;
-        let (method, payload, msg) = constraint_request(spec, a, b)?;
-        self.send_ok(method, &payload, msg)
     }
 
     fn commit_panel_joint(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {

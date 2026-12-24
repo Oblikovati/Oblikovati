@@ -48,6 +48,16 @@ pub enum GuiBrowserChoice {
     Origin(oblikovati_command_core::OriginItem),
     /// Choose a placed component by its generation-scoped owner path.
     Occurrence(crate::GuiOccurrencePath),
+    /// Choose a plane, an axis, or the center point of the origin of a component.
+    OccurrenceOrigin {
+        path: crate::GuiOccurrencePath,
+        item: oblikovati_command_core::OriginItem,
+    },
+    /// A command on a constraint or a joint of the assembly.
+    Relationship {
+        id: crate::GuiRelationshipId,
+        choice: crate::GuiRelationshipChoice,
+    },
     /// Edit a component in its assembly; the path can go through subassemblies.
     EditOccurrence(crate::GuiOccurrencePath),
     /// Show the document of a component by itself.

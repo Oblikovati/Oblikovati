@@ -239,6 +239,19 @@ fn replace(
     request: &RelationshipRequest,
 ) -> Result<RelationshipKey, DomainError> {
     let old = record(doc, key)?;
+    let name = match &old {
+        RelationshipRecord::Constraint { info, .. } => &info.name,
+        RelationshipRecord::Joint { info, .. } => &info.name,
+    };
+    if !name.is_empty() && request.name.trim() == name {
+        // The old relationship has this name until the new one takes its place.
+        let unnamed = RelationshipRequest {
+            name: String::new(),
+            ..request.clone()
+        };
+        let _ = replace(doc, sources, key, &unnamed)?;
+        return rename(doc, key, name);
+    }
     let made = add(doc, sources, request)?;
     match (key, made) {
         (RelationshipKey::Constraint(id), RelationshipKey::Constraint(new)) => {

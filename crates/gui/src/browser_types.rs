@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Browser snapshots and their identity validation.
+
+#[path = "browser_relationship_types.rs"]
+mod relationship_types;
 use oblikovati_foundation::{DatumFeatureId as FeatureId, DocumentSketchId};
+pub use relationship_types::*;
 
 #[path = "browser_types_validate.rs"]
 mod validate;
@@ -71,7 +75,7 @@ pub struct GuiModelBrowser {
     /// Placed components in assembly order, including their reference status.
     pub occurrences: Vec<GuiBrowserOccurrence>,
     /// Top-level assembly relationships listed under the Relationships folder.
-    pub assembly_relationships: Vec<String>,
+    pub assembly_relationships: Vec<GuiBrowserRelationship>,
     /// The selected occurrence path, scoped to the current document generations.
     pub selected_occurrence: Option<GuiOccurrencePath>,
     /// The browser-focused occurrence path, retained when empty viewport space clears shading.
@@ -124,7 +128,7 @@ pub struct GuiBrowserOccurrence {
     pub file: String,
     pub deferred: bool,
     pub error: Option<String>,
-    pub relationships: Vec<String>,
+    pub relationships: Vec<GuiBrowserRelationship>,
     pub children: Vec<GuiBrowserOccurrence>,
 }
 /// Pattern identity, authored settings and spacing source text for the browser editor.

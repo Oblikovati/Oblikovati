@@ -8,6 +8,7 @@ pub(crate) mod inference_scope;
 mod marking_flick;
 pub mod place_component;
 pub(crate) mod precise_input;
+pub mod relationship_window;
 pub mod section_view;
 pub mod sketch_move;
 mod suppression_notice;
@@ -39,6 +40,7 @@ pub(crate) struct OperationDialogs {
     component_properties: component_properties::ComponentPropertiesUi,
     suppression: suppression_notice::SuppressionNoticeUi,
     place_component: place_component::PlaceComponentUi,
+    relationship: relationship_window::RelationshipWindowUi,
 }
 
 impl OperationDialogs {
@@ -47,6 +49,7 @@ impl OperationDialogs {
         self.inference_scope.register_dockable(registry)?;
         self.component_creation.register_dockable(registry)?;
         self.component_properties.register_dockable(registry)?;
+        self.relationship.register_dockable(registry)?;
         self.precise_input.register_dockable(registry)
     }
 
@@ -55,6 +58,7 @@ impl OperationDialogs {
         self.inference_scope.sync_before_docking(state);
         self.component_creation.sync_before_docking(state);
         self.component_properties.sync_before_docking(state);
+        self.relationship.sync_before_docking(state);
         self.precise_input.sync_before_docking(state);
     }
 
@@ -82,6 +86,7 @@ impl OperationDialogs {
         self.precise_input.draw(ui, state, actions);
         self.component_creation.draw(ui, state, actions);
         self.component_properties.draw(ui, state, actions);
+        self.relationship.draw(ui, state, actions);
         self.suppression.draw(ui, state, actions);
         self.place_component.draw(ui, state, actions);
     }

@@ -65,6 +65,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 let item = format!("occurrence/{}", self.occurrence_id(path)?);
                 self.click_row(document, item, ClickMode::Replace)
             }
+            GuiBrowserChoice::OccurrenceOrigin { path, item } => {
+                let component = self.occurrence_id(path)?;
+                let item = format!("occurrence/{component}/{}", origin_reference(*item));
+                self.click_row(document, item, ClickMode::Replace)
+            }
+            GuiBrowserChoice::Relationship { id, choice } => self.relationship_choice(*id, *choice),
             GuiBrowserChoice::Nothing => {
                 self.clear_model_items();
                 Ok(())

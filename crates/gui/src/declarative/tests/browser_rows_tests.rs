@@ -13,7 +13,7 @@ pub(super) struct Probe {
 }
 
 impl Probe {
-    fn new(commands: GuiCommandState) -> Self {
+    pub(super) fn new(commands: GuiCommandState) -> Self {
         let mut probe = Self {
             engine: GuiFrameEngine::new().unwrap(),
             request: GuiFrameRequest {
@@ -54,6 +54,17 @@ impl Probe {
             actions.extend(self.frame(vec![event]).actions);
         }
         actions
+    }
+
+    /// Open the branch below a row with a press on its arrow.
+    fn expand(&mut self, label: &str) {
+        let [left, top, _, bottom] = self.find(label).bounds;
+        let at = [left + 8., (top + bottom) / 2.];
+        self.frame(vec![GuiInputEvent::PointerMoved(at)]);
+        for pressed in [true, false] {
+            let button = GuiPointerButton::Left;
+            self.frame(vec![GuiInputEvent::PointerButton { button, pressed }]);
+        }
     }
 
     pub(super) fn choose(&mut self, row: &str, item: &str) -> Vec<GuiShellAction> {
@@ -113,8 +124,45 @@ fn the_relationships_of_an_assembly_are_rows_of_its_tree() {
     let _lease = crate::test_context::acquire();
     let mut probe = assembly();
     let browser = probe.request.commands.browser.as_mut().unwrap();
-    browser.assembly_relationships = vec!["Mate:1".into()];
-    assert_eq!(probe.find("Mate:1").label, "Mate:1");
+    browser.assembly_relationships = vec![mate()];
+    let row = probe.find("Mate:1");
+    assert_eq!((row.label.as_str(), row.enabled), ("Mate:1", true));
+    assert_eq!(row.value.as_deref(), Some("5.000 mm"));
+}
+
+fn mate() -> crate::GuiBrowserRelationship {
+    crate::GuiBrowserRelationship {
+        id: crate::GuiRelationshipId::Constraint(1),
+        name: "Mate:1".into(),
+        value: "5.000 mm".into(),
+        suppressed: false,
+        shown: true,
+        healthy: true,
+        other_half: None,
+    }
+}
+
+#[test]
+fn the_menu_of_a_relationship_changes_it() {
+    use crate::GuiRelationshipChoice::{Delete, Edit, OtherHalf, Suppress};
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    let browser = probe.request.commands.browser.as_mut().unwrap();
+    browser.occurrences[0].relationships = vec![crate::GuiBrowserRelationship {
+        other_half: Some(7),
+        ..mate()
+    }];
+    probe.expand("Bolt:1");
+    for (label, choice) in [
+        ("Edit", Edit),
+        ("Suppress", Suppress(true)),
+        ("Other Half", OtherHalf(7)),
+        ("Delete", Delete),
+    ] {
+        let id = mate().id;
+        let wanted = GuiBrowserChoice::Relationship { id, choice };
+        assert!(asks(&probe.choose("Mate:1", label), &wanted), "{label}");
+    }
 }
 
 #[test]

@@ -51,7 +51,6 @@ fn a_saved_assembly_opens_in_the_express_mode() {
     let args = json!({"fullDocumentName": TOP, "express": true});
     let opened = call(&host, METHOD_DOCUMENTS_OPEN, args);
     assert_eq!(opened["express"], json!(true), "{opened}");
-    drop(host);
     let id = ws.active_document_id().unwrap();
     let shown = ws.dependencies().assembly_snapshot(id).unwrap();
     // A block has six flat faces with two triangles each.

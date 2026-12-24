@@ -38,6 +38,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_route_panel_click(&mut self, position: [i32; 2]) -> bool {
         let over_ui = self.frame.popup_open
             || point_hits_any_widget(&self.frame.accessible_widgets, position);
+        if !over_ui && self.takes_relationship_items() {
+            self.pick_relationship_side(position);
+            return true;
+        }
         if over_ui || !(self.part_panel.is_active() || self.assembly_panel_takes_items()) {
             return false;
         }

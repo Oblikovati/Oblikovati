@@ -196,6 +196,8 @@ pub enum GuiShellAction {
     /// Place Component: the file, the turn, and the end of the command.
     Placement(crate::GuiPlacementAction),
     CloseComponentProperties,
+    /// Place Constraint, Edit Constraint, and the warning of the solver.
+    Relationship(crate::GuiRelationshipAction),
     Dimension(crate::GuiDimensionAction),
     Save,
     UpdatePart,

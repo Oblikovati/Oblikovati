@@ -54,24 +54,39 @@ impl ComponentRows<'_> {
         self.menu(row, actions);
         if let Some(_children) = token {
             if !row.model_state.is_empty() {
-                self.document_branches(row);
+                self.document_branches(row, actions);
             }
-            relationship_rows(self.ui, &row.relationships);
+            self.relationships(&row.relationships, actions);
             self.draw(&row.children, actions);
         }
     }
 
-    /// The branches of the document of a component; the rows only show, because they change with
-    /// the document itself.
-    fn document_branches(&self, row: &GuiBrowserOccurrence) {
+    /// The branches of the document of a component. The model state only shows, because it changes
+    /// with the document itself.
+    fn document_branches(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
         if let Some(_states) = self.branch("Representations") {
             let state = format!("Model State: {}", row.model_state);
             self.ui.text_disabled(&state);
             crate::accessibility::record_tree_item(self.ui, &state, false);
         }
         if let Some(_origin) = self.branch("Origin") {
-            for name in crate::browser::ORIGIN_ROWS {
-                self.ui.text_disabled(name);
+            self.origin_rows(row, actions);
+        }
+    }
+
+    /// The origin of a component is geometry for a constraint. The API has no path into a
+    /// subassembly, thus only a component of the open assembly gives it.
+    fn origin_rows(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
+        let owned = row.path.len() == 1;
+        for item in oblikovati_command_core::OriginItem::ALL {
+            let name = item.label();
+            let _disabled = self.ui.begin_disabled(!owned);
+            let pressed = self.ui.selectable(name);
+            let label = format!("{name} ({})", row.name);
+            crate::accessibility::record_tree_item(self.ui, &label, owned);
+            if pressed {
+                let path = row.path.clone();
+                actions.push(self.action(GuiBrowserChoice::OccurrenceOrigin { path, item }));
             }
         }
     }
@@ -107,12 +122,4 @@ impl ComponentRows<'_> {
 
 fn is_leaf(row: &GuiBrowserOccurrence) -> bool {
     row.model_state.is_empty() && row.children.is_empty() && row.relationships.is_empty()
-}
-
-/// Constraints and joints by name; example: in the Relationships folder of an assembly.
-pub(crate) fn relationship_rows(ui: &Ui, names: &[String]) {
-    for name in names {
-        ui.bullet_text(name);
-        crate::accessibility::record_tree_item(ui, name, true);
-    }
 }

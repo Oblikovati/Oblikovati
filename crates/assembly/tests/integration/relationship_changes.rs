@@ -106,6 +106,13 @@ fn a_new_definition_keeps_the_identity_the_name_and_the_glyph() {
     near(height(&mut assembly), 5.0);
     let (info, shown) = only(&assembly);
     assert_eq!((info.name.as_str(), info.value, shown), ("Seat", 6.0, true));
+    let own_name = RelationshipRequest {
+        name: "Seat".into(),
+        ..mate(&faces, 4.0)
+    };
+    let same = change(&mut assembly, Change::Replace(key, own_name));
+    assert_eq!(same, Ok(key), "its own name is not taken");
+    assert_eq!(only(&assembly).0.name, "Seat");
     let next = change(&mut assembly, Change::Add(mate(&faces, 0.0))).unwrap();
     assert_eq!(next, Key::Constraint(2), "the replacement used no number");
 }

@@ -134,13 +134,7 @@ impl BrowserTree<'_> {
         self.sketches(view, actions);
         self.features(view, actions);
         self.scans(actions);
-        crate::declarative::browser_components::ComponentRows {
-            ui: self.ui,
-            state: self.state,
-            browser: self.browser,
-            expansion: self.expansion,
-        }
-        .draw(&self.browser.occurrences, actions);
+        self.components().draw(&self.browser.occurrences, actions);
         if self.browser.has_origin {
             browser_art::rollback_marker(self.ui, end_marker);
         }
@@ -184,12 +178,18 @@ impl BrowserTree<'_> {
             self.ui.text_disabled("Position");
         }
         if let Some(_rels) = self.branch("Relationships", true) {
-            crate::declarative::browser_components::relationship_rows(
-                self.ui,
-                &self.browser.assembly_relationships,
-            );
+            let rows = &self.browser.assembly_relationships;
+            self.components().relationships(rows, actions);
         }
         self.modeling("End of Assembly", view, actions);
+    }
+    fn components(&self) -> crate::declarative::browser_components::ComponentRows<'_> {
+        crate::declarative::browser_components::ComponentRows {
+            ui: self.ui,
+            state: self.state,
+            browser: self.browser,
+            expansion: self.expansion,
+        }
     }
     fn drawing(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
         let drawing = self

@@ -112,6 +112,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.waits_for_base_plane() {
             return self.place_waiting_component(&row);
         }
+        if self.takes_relationship_items() {
+            return self.offer_relationship_item(&row);
+        }
         if self.panel_takes_items() {
             return self.offer_row_to_panel(&row);
         }

@@ -35,8 +35,10 @@ impl DownstreamRefreshReport {
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_workspace::DownstreamRefreshReport;
-    /// let report = DownstreamRefreshReport::default();
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let part = oblikovati_foundation::DocumentId::new(1).unwrap();
+    /// let (_, report) = ws.edit_part(part, "Edit", |_| Ok(())).unwrap();
     /// assert!(report.affected_documents().is_empty());
     /// ```
     pub fn affected_documents(&self) -> Vec<DocumentId> {

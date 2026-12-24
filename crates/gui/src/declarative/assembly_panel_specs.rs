@@ -23,7 +23,6 @@ pub(super) fn build_assembly_panel_spec(
 
 fn sections_for_kind(kind: AssemblyPanelKind) -> Vec<PanelSection> {
     match kind {
-        AssemblyPanelKind::Constraint => constraint_sections(),
         AssemblyPanelKind::Joint => joint_sections(),
         AssemblyPanelKind::Pattern => pattern_sections(),
         AssemblyPanelKind::Mirror => mirror_sections(),
@@ -98,53 +97,6 @@ fn text_input(id: &str, label: &str, value: &str, required: bool) -> PanelContro
         value: value.into(),
         required,
     }
-}
-
-const CONSTRAINT_TYPE_OPTIONS: &[&str] = &["Mate", "Flush", "Angle", "Tangent", "Insert"];
-
-fn constraint_sections() -> Vec<PanelSection> {
-    constraint_sections_for_type("Mate")
-}
-
-/// Constraint panel sections whose `type` choice is `constraint_type`.
-pub(super) fn constraint_sections_for_type(constraint_type: &str) -> Vec<PanelSection> {
-    let geometry = constraint_geometry(constraint_type);
-    vec![section(
-        "constraint",
-        "Constraint",
-        vec![
-            choice("type", "Type", CONSTRAINT_TYPE_OPTIONS, constraint_type),
-            selector("first_ref", "Selection 1", geometry, 1, Some(1)),
-            selector("second_ref", "Selection 2", geometry, 1, Some(1)),
-            constraint_offset_control(constraint_type),
-        ],
-    )]
-}
-
-/// What a constraint connects: an insert goes from edge to edge, and each other type uses faces.
-pub(super) fn constraint_geometry(constraint_type: &str) -> SelectorKind {
-    if constraint_type == "Insert" {
-        SelectorKind::Edge
-    } else {
-        SelectorKind::Face
-    }
-}
-
-/// Default `(label, dimension, expression)` for the Constraint panel `offset` control.
-pub(super) fn constraint_offset_defaults(
-    constraint_type: &str,
-) -> (&'static str, Dimension, &'static str) {
-    if constraint_type == "Angle" {
-        ("Angle", Dimension::Angle, "0 deg")
-    } else {
-        ("Offset", Dimension::Length, "0 mm")
-    }
-}
-
-/// `offset` quantity typed as an angle for `Angle` constraints and a length otherwise.
-fn constraint_offset_control(constraint_type: &str) -> PanelControlSpec {
-    let (label, dimension, expr) = constraint_offset_defaults(constraint_type);
-    quantity("offset", label, dimension, expr)
 }
 
 const JOINT_TYPE_OPTIONS: &[&str] = &[

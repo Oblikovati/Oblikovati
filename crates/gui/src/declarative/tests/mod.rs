@@ -11,6 +11,7 @@ mod drawing_panels_tests;
 mod panel_tests;
 mod part_panels_tests;
 mod prompt_prefs_tests;
+mod relationship_window_tests;
 mod shell_panels_tests;
 mod shell_tests;
 mod sketch3d_panels_tests;

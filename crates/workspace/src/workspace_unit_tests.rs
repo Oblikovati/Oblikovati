@@ -3,12 +3,12 @@
 //! DomainEventBus, DocumentSession, OpenDocument, and OwnerDispatch/QueuedCaller.
 
 use crate::{
-    ApplicationOptions, DesignProject, DispatchWakeup, DomainEvent, OpenDocument,
-    PresentationDocument, Workspace,
+    ApplicationOptions, DesignProject, DispatchWakeup, DomainEvent, OpenDocument, Workspace,
     events::DomainEventBus,
     owner_dispatch,
     preferences::WorkspacePreferences,
     selection::{SelectionEngine, SelectionItem, SelectionKind},
+    session::PresentationDocument,
 };
 use oblikovati_api::{Error, client::Caller};
 use oblikovati_foundation::{

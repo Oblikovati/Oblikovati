@@ -114,12 +114,15 @@ pub use dispatch::{DispatchWakeup, OwnerDispatch, QueuedCaller, owner_dispatch};
 pub use drawing_views::DrawingViewLocation;
 pub use events::{DomainEvent, DomainEventBus};
 pub use host::{WorkspaceHost, decode_wire_arguments, encode_wire_reply};
+pub use oblikovati_assembly::{
+    RelationshipChange, RelationshipKey, RelationshipRecord, RelationshipRequest,
+};
 pub use oblikovati_parameters::ParameterSheet;
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};
 pub use preferences::ApplicationOptions;
 pub use project::DesignProject;
-pub use propagation::{DownstreamRefreshReport, WorkspaceDependencies};
-pub use session::{DocumentSession, OpenDocument, PresentationDocument};
+pub use propagation::WorkspaceDependencies;
+pub use session::OpenDocument;
 pub use update_slice::CheckForUpdatesSlice;
 pub use workspace::{CameraState, Workspace, WorkspaceError};
 pub use workspace_addin_panels::AddInPanelRevision;

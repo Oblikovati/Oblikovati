@@ -30,6 +30,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::DismissConstraintDialog => self.frame.constraint_dialog = None,
             GuiShellAction::AnswerSuppression(accepted) => self.answer_suppression(*accepted),
             GuiShellAction::CloseComponentProperties => self.frame.component_properties = None,
+            GuiShellAction::Relationship(it) => self.relationship_action(it),
             GuiShellAction::Placement(it) => self.placement_action(it),
             GuiShellAction::ComponentCreation(it) => self.component_creation_action(it),
             GuiShellAction::SketchMove(mv) => self.apply_sketch_move_shell_action(*mv),

@@ -48,6 +48,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_open_priority_menu(command_id)?
             || self.try_return_command(command_id)?
             || self.try_component_creation_command(command_id)?
+            || self.try_relationship_command(command_id)?
             || self.try_free_move_command(command_id)?
             || self.try_place_command(command_id)?
         {

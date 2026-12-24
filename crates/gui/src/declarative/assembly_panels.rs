@@ -2,19 +2,14 @@
 //! Declarative Assembly property panel catalog and viewport pick interaction hooks
 //! wired from `DesktopRuntime` (#4302).
 
-use super::assembly_panel_specs::{
-    build_assembly_panel_spec, constraint_geometry, constraint_offset_defaults,
-    constraint_sections_for_type,
-};
-use oblikovati_command_core::{PropertyPanelSpec, SelectorKind, ToolLaunchMode};
-use oblikovati_foundation::Dimension;
+use super::assembly_panel_specs::build_assembly_panel_spec;
+use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
 use std::collections::BTreeMap;
 
 /// Declarative Assembly property panel kinds wired to `DesktopRuntime` launch, viewport picks,
 /// and commit/cancel lifecycle (#4302).
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AssemblyPanelKind {
-    Constraint,
     Joint,
     Pattern,
     Mirror,
@@ -28,12 +23,6 @@ pub enum AssemblyPanelKind {
 }
 
 const ASSEMBLY_PANEL_META: &[(AssemblyPanelKind, &str, &str, &str)] = &[
-    (
-        AssemblyPanelKind::Constraint,
-        "Assembly.Constraint",
-        "Place Constraint",
-        "Select two component geometries to constrain",
-    ),
     (
         AssemblyPanelKind::Joint,
         "Assembly.Joint",
@@ -101,7 +90,6 @@ const _: () = assert!(ASSEMBLY_PANEL_META.len() == AssemblyPanelKind::ALL.len())
 impl AssemblyPanelKind {
     /// Complete ordered list of every declarative Assembly property panel kind.
     pub const ALL: &'static [Self] = &[
-        Self::Constraint,
         Self::Joint,
         Self::Pattern,
         Self::Mirror,
@@ -119,7 +107,7 @@ impl AssemblyPanelKind {
     /// # Example
     /// ```
     /// use oblikovati_gui::AssemblyPanelKind;
-    /// assert_eq!(AssemblyPanelKind::Constraint.command_id(), "Assembly.Constraint");
+    /// assert_eq!(AssemblyPanelKind::Joint.command_id(), "Assembly.Joint");
     /// ```
     pub const fn command_id(self) -> &'static str {
         ASSEMBLY_PANEL_META[self as usize].1
@@ -173,52 +161,6 @@ impl AssemblyPanelKind {
     pub fn default_panel_spec(self, mode: ToolLaunchMode) -> PropertyPanelSpec {
         build_assembly_panel_spec(self, mode)
     }
-
-    /// Build the Constraint panel spec for `constraint_type`, typing `offset` as an angle
-    /// (`"0 deg"`) for `Angle` and as a length (`"0 mm"`) otherwise.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_command_core::ToolLaunchMode;
-    /// use oblikovati_gui::AssemblyPanelKind;
-    /// let spec = AssemblyPanelKind::constraint_panel_spec("Angle", ToolLaunchMode::Create);
-    /// assert_eq!(spec.sections[0].controls.len(), 4);
-    /// ```
-    pub fn constraint_panel_spec(constraint_type: &str, mode: ToolLaunchMode) -> PropertyPanelSpec {
-        let mut spec = build_assembly_panel_spec(Self::Constraint, mode);
-        spec.sections = constraint_sections_for_type(constraint_type);
-        spec
-    }
-
-    /// The kind of geometry that a constraint of this type connects.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_command_core::SelectorKind;
-    /// use oblikovati_gui::AssemblyPanelKind;
-    /// assert_eq!(AssemblyPanelKind::constraint_geometry("Insert"), SelectorKind::Edge);
-    /// assert_eq!(AssemblyPanelKind::constraint_geometry("Mate"), SelectorKind::Face);
-    /// ```
-    pub fn constraint_geometry(constraint_type: &str) -> SelectorKind {
-        constraint_geometry(constraint_type)
-    }
-
-    /// Return `(label, dimension, default_expression)` for the Constraint `offset` control.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_foundation::Dimension;
-    /// use oblikovati_gui::AssemblyPanelKind;
-    /// assert_eq!(
-    ///     AssemblyPanelKind::constraint_offset_defaults("Angle"),
-    ///     ("Angle", Dimension::Angle, "0 deg")
-    /// );
-    /// ```
-    pub fn constraint_offset_defaults(
-        constraint_type: &str,
-    ) -> (&'static str, Dimension, &'static str) {
-        constraint_offset_defaults(constraint_type)
-    }
 }
 
 /// How the interaction of an assembly panel ended.
@@ -243,8 +185,8 @@ impl AssemblyViewportInteraction {
     /// ```
     /// use oblikovati_gui::{AssemblyPanelKind, AssemblyViewportInteraction};
     /// let mut vp = AssemblyViewportInteraction::default();
-    /// vp.activate(AssemblyPanelKind::Constraint);
-    /// assert_eq!(vp.active_panel(), Some(AssemblyPanelKind::Constraint));
+    /// vp.activate(AssemblyPanelKind::Joint);
+    /// assert_eq!(vp.active_panel(), Some(AssemblyPanelKind::Joint));
     /// ```
     pub fn activate(&mut self, kind: AssemblyPanelKind) {
         self.active_panel = Some(kind);

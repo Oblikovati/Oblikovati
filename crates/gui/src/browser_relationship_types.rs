@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The constraints and the joints of an assembly in the Model Browser (#4433).
+
+/// The number of a constraint or of a joint. The two kinds have separate numbers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum GuiRelationshipId {
+    Constraint(u64),
+    Joint(u64),
+}
+
+/// One row of the Relationships folder; a component shows the same row below its own name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiBrowserRelationship {
+    pub id: GuiRelationshipId,
+    pub name: String,
+    /// The offset, the angle, or the gap with its unit; empty for a kind without a value.
+    pub value: String,
+    pub suppressed: bool,
+    /// The glyph is on in the model view.
+    pub shown: bool,
+    /// The solver holds the relationship together with the others.
+    pub healthy: bool,
+    /// The component on the other side, below the row of a component; none for the assembly.
+    pub other_half: Option<u64>,
+}
+
+/// What a press on the row, or on its menu, asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuiRelationshipChoice {
+    Edit,
+    Suppress(bool),
+    Show(bool),
+    /// Select this component, which is on the other side.
+    OtherHalf(u64),
+    Delete,
+}

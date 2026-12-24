@@ -222,7 +222,7 @@ fn opening_sketch3d_panel_clears_unclosed_assembly_panel_for_edits_and_commit() 
     let _guard = super::lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").expect("runtime");
     rt.open_assembly_panel(
-        oblikovati_gui::AssemblyPanelKind::Constraint,
+        oblikovati_gui::AssemblyPanelKind::Joint,
         ToolLaunchMode::Create,
     );
     rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
@@ -310,7 +310,7 @@ fn domain_panels_and_repl_tools_symmetrically_cancel_sketch3d_panel() {
     let mut rt = part_runtime("SymIsoPart");
     rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
     rt.open_assembly_panel(
-        oblikovati_gui::AssemblyPanelKind::Constraint,
+        oblikovati_gui::AssemblyPanelKind::Joint,
         ToolLaunchMode::Create,
     );
     assert_eq!(rt.active_sketch3d_panel(), None);

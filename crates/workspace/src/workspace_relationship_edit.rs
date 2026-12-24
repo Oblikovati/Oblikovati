@@ -6,7 +6,7 @@ use oblikovati_api::types::Matrix;
 use oblikovati_assembly::{
     AssemblyCommandSlice, AssemblyDocument, RelationshipChange, RelationshipKey, RelationshipRecord,
 };
-use oblikovati_foundation::DocumentId;
+use oblikovati_foundation::{Dimension, DocumentId};
 use oblikovati_storage::DocumentFiles;
 use std::collections::BTreeSet;
 
@@ -57,6 +57,45 @@ impl<F: DocumentFiles> Workspace<F> {
             AssemblyCommandSlice::change_relationship(doc, &sources, change)
         });
         edited.map(|(key, _)| key)
+    }
+
+    /// The number that a text means, in centimeters, radians, or without a unit. A number without
+    /// a unit is in `unit`: "mm", "deg", or "ul". The text can use the parameters of the assembly.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let id = oblikovati_foundation::DocumentId::new(7).unwrap();
+    /// assert!(ws.assembly_quantity(id, "15 mm", "mm").is_err(), "no assembly is open");
+    /// ```
+    pub fn assembly_quantity(
+        &self,
+        assembly: DocumentId,
+        text: &str,
+        unit: &str,
+    ) -> Result<f64, WorkspaceError> {
+        let document = self.state.require_assembly(assembly)?.document();
+        let wanted = match unit {
+            "mm" => Dimension::Length,
+            "deg" => Dimension::Angle,
+            _ => Dimension::Unitless,
+        };
+        let read = |text: &str| document.parameters().evaluate_expression(text.trim());
+        let refused = |cause: String| {
+            WorkspaceError::Invalid(format!(
+                "value {text:?}: expected a value in {unit}; {cause}"
+            ))
+        };
+        let value = read(text).map_err(|cause| refused(cause.to_string()))?;
+        if value.dimension == wanted {
+            return Ok(value.value);
+        }
+        if value.dimension != Dimension::Unitless {
+            return Err(refused(format!("got {:?}", value.dimension)));
+        }
+        let with_unit = read(&format!("({}) * 1 {unit}", text.trim()));
+        Ok(with_unit.map_err(|cause| refused(cause.to_string()))?.value)
     }
 
     /// Solve a change on a copy of the assembly.
