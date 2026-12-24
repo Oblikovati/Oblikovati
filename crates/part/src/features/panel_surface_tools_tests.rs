@@ -146,7 +146,7 @@ fn a_mixture_of_references_and_explicit_curves_is_refused() {
     assert_corner(&part, [6.0, 4.0, 0.0]);
     lines(&mut part, "Rail", [[[0.0, 0.0], [6.0, 0.0]]]);
     let sketch = part.doc.sketches().sketches().last().unwrap().id().0;
-    let reference = json!({ "sketchIndex": sketch, "entityId": 0 });
+    let reference = json!({ "sketchIndex": part.position(sketch), "entityId": 0 });
     let base = json!({ "profile": line });
     let mut mixed = base;
     mixed["rail1"] = reference;

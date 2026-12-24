@@ -48,7 +48,7 @@ fn a_click_selects_and_an_extending_click_adds_or_removes() {
     assert_eq!(select(&mut bench, ON_FIRST, true), [second]);
     assert_eq!(select(&mut bench, [9.0, 9.0], true), [second]);
     let refs = bench.ok(METHOD_MODEL_SELECTION, json!({}))["refs"].clone();
-    let expected = format!("sketch:{}/entity/{second}", bench.sketch);
+    let expected = format!("sketch:{}/entity/{second}", bench.sketch_id());
     assert_eq!(refs, json!([expected]), "add-ins see the selection");
     assert!(select(&mut bench, [9.0, 9.0], false).is_empty());
 }

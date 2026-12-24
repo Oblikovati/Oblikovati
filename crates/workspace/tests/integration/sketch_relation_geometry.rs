@@ -239,7 +239,7 @@ fn each_dimension_kind_follows_its_parameter() {
 
 /// Run a sketch tool with API methods only: select, start the tool, and type its input.
 fn run_tool(bench: &mut SketchBench, word: &str, entities: &[u64], input: &[&str]) {
-    let sketch = bench.sketch;
+    let sketch = bench.sketch_id();
     let refs: Vec<String> = entities
         .iter()
         .map(|id| format!("sketch:{sketch}/entity/{id}"))

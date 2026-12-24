@@ -14,9 +14,9 @@ use crate::{a11y::A11yNode, steps::expect, wait::wait_for, world::BddWorld};
 use std::time::Duration;
 
 const LABEL_TIME: Duration = Duration::from_millis(3000);
-/// The place in the scenario state for the shape before an action.
 /// One Escape must end its action before the next one: the first closes the editor only.
 const ESCAPE_TIME: Duration = Duration::from_millis(500);
+/// The place in the scenario state for the shape before an action.
 const SHAPE_BEFORE: &str = "shape_before";
 /// A movement below this length, in centimeters, is not visible.
 const VISIBLE_MOVE_CM: f64 = 0.001;

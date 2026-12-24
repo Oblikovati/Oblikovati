@@ -153,7 +153,8 @@ fn send_request(
 ) -> Result<String, WorkspaceError> {
     let part = state.require_part(document)?.document();
     let placed = part.sketches().get(sketch).map_err(sketch_error)?;
-    let request = tool.contract_request(sketch.0, values, placed.geometry(), part.parameters());
+    let index = part.sketches().wire_index(sketch).map_err(sketch_error)?;
+    let request = tool.contract_request(index, values, placed.geometry(), part.parameters());
     let (method, body) = request?;
     let units = part.parameters().units().clone();
     let reply = dispatch(state, method, &body)?;
@@ -224,12 +225,9 @@ fn add_new_relation(
     (slice, values): (SketchConstraintSlice, &PanelValues),
     over_constrained: OverConstrainedDimensionBehavior,
 ) -> Result<(), DomainError> {
-    let geometry = part
-        .sketches()
-        .get(sketch)
-        .map_err(sketch_error)?
-        .geometry();
-    let (method, body) = slice.contract_request(sketch.0 as i64, values, geometry)?;
+    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
+    let index = part.sketches().wire_index(sketch).map_err(sketch_error)?;
+    let (method, body) = slice.contract_request(index, values, placed.geometry())?;
     match method {
         METHOD_SKETCH_ADD_CONSTRAINT => {
             let request: AddConstraintArgs = decode(method, &body)?;

@@ -66,6 +66,7 @@ pub(crate) struct PartExtras {
     pub(crate) sketch_settings: Option<oblikovati_api::types::SketchSettings>,
     pub(crate) dimension_names: oblikovati_sketch::SketchDimensionNameReservations,
     pub(crate) ipart_factory: Option<IpartFactory>,
+    pub(crate) export_objects: BTreeMap<String, bool>,
     pub(crate) shape_generator: Option<ShapeGeneratorStudy>,
     pub(crate) named_views: NamedViews,
     pub(crate) body_names: BTreeMap<String, String>,

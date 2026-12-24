@@ -74,7 +74,7 @@ pub(super) fn new_env() -> WireEnv2D {
         guid,
         units,
         ses,
-        id: sk_id.0 as i64,
+        id: 0,
     }
 }
 
@@ -104,7 +104,7 @@ pub(super) fn draw2d(
     build: impl FnOnce(&mut Sketch2D, [SketchEntityId; 4]) -> SketchEntityId,
 ) -> u64 {
     let ids = std::array::from_fn(|_| SketchEntityId(e.ids.allocate().expect("id")));
-    let sketch = DocumentSketchId(e.id as u64);
+    let sketch = e.sk.at_wire_index(e.id).expect("sketch").id();
     let mut geometry = e.sk.get(sketch).expect("sketch").geometry().clone();
     let curve = build(&mut geometry, ids);
     e.sk.replace_geometry(sketch, geometry).expect("geometry");

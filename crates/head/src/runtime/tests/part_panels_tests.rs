@@ -37,7 +37,17 @@ fn verify_extrude_panel_and_a11y(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
 fn each_part_panel_has_a_tool_that_refuses_an_empty_panel() {
     let _guard = super::lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    let editors = [PartPanelKind::IPart, PartPanelKind::ExportObjects];
+    for kind in editors {
+        rt.start_command(kind.command_id()).unwrap();
+        assert_eq!(rt.active_part_panel(), None, "{kind:?} shows an open part");
+        let message = &rt.status_message;
+        assert!(message.contains("expected an active part"), "{message}");
+    }
     for &kind in PartPanelKind::ALL {
+        if editors.contains(&kind) {
+            continue;
+        }
         rt.start_command(kind.command_id()).unwrap();
         assert_eq!(rt.shell.active_part_panel(), Some(kind));
         let tool = rt.workspace().repl().active_tool();

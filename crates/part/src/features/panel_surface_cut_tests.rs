@@ -2,7 +2,7 @@
 //! The trim, extend, and stitch panels use the geometry that the user selects (#4308).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
-    args_fixture::{Fixture, chosen, fixture, selected, typed},
+    args_fixture::{Fixture, chosen, fixture, identity_in, selected, typed},
 };
 use crate::feature::{
     part::PartFeatureDefinition as Definition, surfacing_feature::SurfacingOperation,
@@ -41,9 +41,7 @@ fn surface_and_plane() -> (Fixture, String, u64) {
         ("base_plane", selected(["origin/plane/yz"])),
         ("distance", typed("20 mm")),
     ];
-    let plane = part.panel(Kind::WorkPlaneOffset, &values)["index"]
-        .as_u64()
-        .unwrap();
+    let plane = identity_in(&part.panel(Kind::WorkPlaneOffset, &values));
     (part, surface, plane)
 }
 

@@ -78,10 +78,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn open_sketch_name(&self) -> String {
-        let open = self.active_sketch_index().map(i64::cast_unsigned);
+        let open = self.active_sketch();
         let browser = self.frame.projection.browser();
         let mut rows = browser.iter().flat_map(|browser| &browser.sketches);
-        let row = rows.find(|row| Some(row.id.0) == open);
+        let row = rows.find(|row| Some(row.id.0) == open.map(|sketch| sketch.0));
         row.map_or_else(|| "Sketch".into(), |row| row.name.clone())
     }
 

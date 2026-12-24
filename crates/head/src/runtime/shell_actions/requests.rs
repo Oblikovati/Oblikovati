@@ -60,9 +60,6 @@ fn sketch_request(action: &GuiShellAction) -> Option<Result<WireRequest, String>
         GuiShellAction::SetInferenceScope(view) => {
             WireRequest::new(METHOD_SKETCH_SET_INFERENCE_SCOPE, view)
         }
-        GuiShellAction::SetSketchVisibility {
-            sketch, visible, ..
-        } => sketch_property(sketch.0, "visible", visible.to_string()),
         _ => return None,
     })
 }
@@ -86,18 +83,13 @@ fn settings_request(action: &GuiShellAction) -> Option<Result<WireRequest, Strin
     })
 }
 
-/// The API sends the saved sketch identity as a signed number.
-pub(super) fn wire_index(sketch: u64) -> i64 {
-    i64::try_from(sketch).unwrap_or(i64::MAX)
-}
-
 pub(super) fn sketch_property(
-    sketch: u64,
+    sketch_index: i64,
     property: &str,
     value: String,
 ) -> Result<WireRequest, String> {
     let args = SetSketchPropertyArgs {
-        sketch_index: wire_index(sketch),
+        sketch_index,
         property: property.into(),
         value,
     };
@@ -106,7 +98,7 @@ pub(super) fn sketch_property(
 
 /// An unset part goes back to the default of the application. The API has no line type scale.
 pub(super) fn line_style_requests(
-    sketch: u64,
+    sketch_index: i64,
     style: &GuiSketchLineStyle,
 ) -> Result<Vec<WireRequest>, String> {
     if let Some(scale) = style.scale {
@@ -124,6 +116,6 @@ pub(super) fn line_style_requests(
         ("lineWeight", weight),
     ]
     .into_iter()
-    .map(|(property, value)| sketch_property(sketch, property, value.unwrap_or_default()))
+    .map(|(property, value)| sketch_property(sketch_index, property, value.unwrap_or_default()))
     .collect()
 }

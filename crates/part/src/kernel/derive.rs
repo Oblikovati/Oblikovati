@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Derived Part features against external source Part snapshots.
+use crate::kernel::body_queries::hex_key;
 use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
     NamedSolid, PrismResolution,
@@ -17,6 +18,7 @@ use crate::{
 use martensite_tkbrep::topods::Shape;
 use martensite_tkmath::gp::{Axis2, Direction3, Point3, Transform3};
 use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform};
+use oblikovati_foundation::HasEvaluationScope;
 
 const SCALE_EPSILON: f64 = 1e-12;
 
@@ -76,10 +78,14 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .evaluate_private_candidate(history.snapshot())
             .map_err(|cause| format!("derive source {name:?}: {cause}"))?;
         require_healthy(source, evaluation.health(), name)?;
-        let solids = evaluation
-            .ordered_bodies()
-            .filter(|body| !body.is_surface());
-        let solids: Vec<_> = solids.collect();
+        let scope = history.evaluation_scope();
+        let mut solids = Vec::new();
+        for body in evaluation.ordered_bodies().filter(|it| !it.is_surface()) {
+            let key = body.body_reference_key(&scope, source.document)?;
+            if !source.withheld.contains(&hex_key(key)) {
+                solids.push(body);
+            }
+        }
         let shapes = solids
             .iter()
             .map(|body| body.native_shape(history, source.document));
@@ -115,7 +121,7 @@ fn require_healthy(
 fn join_solids(shapes: &[&Shape], name: &str) -> Result<Shape, String> {
     let Some((first, others)) = shapes.split_first() else {
         return Err(format!(
-            "derive source {name:?} has 0 solid bodies: expected at least one"
+            "derive source {name:?} has 0 exported solid bodies: expected at least one"
         ));
     };
     let join = |joined: Shape, other: &&Shape| fuse_shapes(&joined, other);

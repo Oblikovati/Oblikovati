@@ -141,18 +141,7 @@ fn find_control<'a>(spec: &'a PropertyPanelSpec, target: &str) -> Option<&'a Pan
     spec.sections
         .iter()
         .flat_map(|s| s.controls.iter())
-        .find(|c| control_id(c) == target)
-}
-
-fn control_id(control: &PanelControlSpec) -> &str {
-    match control {
-        PanelControlSpec::Selector { id, .. }
-        | PanelControlSpec::QuantityInput { id, .. }
-        | PanelControlSpec::EnumChoice { id, .. }
-        | PanelControlSpec::Toggle { id, .. }
-        | PanelControlSpec::TextInput { id, .. } => id.as_str(),
-        PanelControlSpec::CustomView { .. } => "",
-    }
+        .find(|c| c.id() == target)
 }
 
 pub(super) fn spec_text(spec: &PropertyPanelSpec, id: &str) -> String {

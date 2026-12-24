@@ -37,6 +37,12 @@ impl SketchBench {
         bench
     }
 
+    /// The identity of the sketch, which its reference texts and tool fields use.
+    pub fn sketch_id(&self) -> u64 {
+        let identity = self.workspace.sketch_at_wire_index(self.sketch);
+        identity.expect("the sketch of the bench")
+    }
+
     pub fn open() -> Self {
         let mut bench = Self::new();
         bench.ok(METHOD_SKETCH_EDIT, json!({"sketchIndex": bench.sketch}));

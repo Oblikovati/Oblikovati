@@ -68,11 +68,14 @@ fn sketch_create(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Err
     if let Some(reply) = super::sketch_placement::try_create_face_sketch(ws, id, &args)? {
         return encode_wire_reply(&reply);
     }
-    let (sketch_id, _) = ws
-        .edit_part(id, "Create Sketch", |doc| create_placed_sketch(doc, &args))
+    let (sketch_index, _) = ws
+        .edit_part(id, "Create Sketch", |doc| {
+            let sketch = create_placed_sketch(doc, &args)?;
+            doc.sketches().wire_index(sketch).map_err(sketch_err)
+        })
         .map_err(|e| Error(e.to_string()))?;
     encode_wire_reply(&CreateSketchResult {
-        sketch_index: sketch_id.0 as i64,
+        sketch_index,
         ..CreateSketchResult::default()
     })
 }
@@ -114,12 +117,13 @@ fn resolve_sketch_plane_target(
     doc: &PartDocument,
     args: &CreateSketchArgs,
 ) -> Result<SketchPlaneTarget, DomainError> {
-    if let Some(wp) = args.work_plane_index.as_deref().copied().filter(|&v| v > 0) {
-        let spec = format!("workPlaneIndex {wp}");
-        return find_work_plane_by_id(doc, DatumFeatureId(wp as u64), &spec)
-            .map(SketchPlaneTarget::WorkPlane);
+    if let Some(index) = args.work_plane_index.as_deref() {
+        return resolve_plane_text(doc, &doc.work_plane_reference(*index)?);
     }
-    let trimmed = args.plane.trim();
+    resolve_plane_text(doc, args.plane.trim())
+}
+
+fn resolve_plane_text(doc: &PartDocument, trimmed: &str) -> Result<SketchPlaneTarget, DomainError> {
     if let Some(origin) = parse_origin_plane(trimmed) {
         return Ok(SketchPlaneTarget::Origin(origin));
     }
@@ -127,7 +131,8 @@ fn resolve_sketch_plane_target(
 }
 
 fn parse_origin_plane(trimmed: &str) -> Option<SketchPlane> {
-    match trimmed.to_ascii_lowercase().as_str() {
+    let name = trimmed.to_ascii_lowercase();
+    match name.strip_prefix("origin/plane/").unwrap_or(&name) {
         "" | "xy" | "xy plane" => Some(SketchPlane::xy()),
         "xz" | "xz plane" => Some(SketchPlane::xz()),
         "yz" | "yz plane" => Some(SketchPlane::yz()),

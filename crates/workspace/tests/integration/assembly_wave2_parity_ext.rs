@@ -269,6 +269,7 @@ fn assembly_wave2_derive_substitute_mirror_into_part_and_assembly_features() {
         call_err(&host, METHOD_ASSEMBLY_DERIVE_UPDATE, json!({ "id": did })).contains("broken")
     );
 
+    call(&host, METHOD_SKETCH_CREATE, json!({"plane": "XY"}));
     let f_box = call(
         &host,
         METHOD_ASSEMBLY_FEATURES_ADD,
@@ -435,6 +436,7 @@ fn assembly_wave2_multi_doc_derive_out_of_date_and_strict_validation() {
         )
         .contains("720")
     );
+    call(&host, METHOD_SKETCH_CREATE, json!({"plane": "XY"}));
     let valid_ext = call(
         &host,
         METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE,

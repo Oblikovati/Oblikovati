@@ -55,11 +55,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn mark_projection(&self) -> MarkProjection {
-        let open = self.active_sketch_index();
+        let open = self.active_sketch();
         MarkProjection {
             camera: self.current_camera,
             extent: self.frame.pick.extent.unwrap_or_default(),
-            open: open.and_then(|id| u64::try_from(id).ok()),
+            open: open.map(|sketch| sketch.0),
             selected: self.marks_of_selection(),
             chosen: self.workspace.selected_sketch_constraints(),
             hovered: self.hovered_mark(),

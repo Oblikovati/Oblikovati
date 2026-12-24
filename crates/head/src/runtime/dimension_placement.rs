@@ -9,8 +9,7 @@ use oblikovati_workspace::DocumentFiles;
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The newest dimension of the open sketch; its constraint has the highest number.
     pub(super) fn newest_dimension(&self) -> Option<&SketchDimensionLabel> {
-        let open = self.active_sketch_index();
-        let open = open.and_then(|index| u64::try_from(index).ok())?;
+        let open = self.active_sketch()?.0;
         let labels = self.frame.annotations.iter().filter_map(|row| match row {
             SketchAnnotation::Dimension(label) if label.sketch == open => Some(label.as_ref()),
             _ => None,

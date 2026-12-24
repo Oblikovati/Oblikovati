@@ -74,13 +74,16 @@ impl CertifiedNamedSolidEvaluator<'_> {
             }
         }
         .map_err(|cause| simplify_failure(feature, cause))?;
+        let resolution = self
+            .source_body_resolution(&shape)
+            .map_err(|cause| simplify_failure(feature, cause))?;
         let named = BlendNamedTopology::from_simplify_envelope(
             self.history,
             self.document,
             feature,
             output_index,
             shape,
-            None,
+            resolution,
         )
         .map_err(|cause| simplify_failure(feature, cause))?;
         Ok(NamedSolid::Derived(Box::new(named)))

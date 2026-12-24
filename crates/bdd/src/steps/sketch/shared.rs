@@ -22,16 +22,15 @@ use oblikovati_api::{
 const KEY_TIME: std::time::Duration = std::time::Duration::from_millis(150);
 
 pub(crate) fn active_sketch_index(world: &BddWorld) -> i64 {
-    if let Some(id) = world.sketch.active_sketch_index.filter(|&id| id > 0) {
-        return id;
+    if let Some(index) = world.sketch.active_sketch_index {
+        return index;
     }
     world
         .client()
         .ok()
         .and_then(|c| c.sketch().list().ok())
         .and_then(|l| l.sketches?.first().map(|s| s.index))
-        .filter(|&id| id > 0)
-        .unwrap_or(1)
+        .unwrap_or(0)
 }
 
 pub(super) fn open_fixture(world: &mut BddWorld, relative: &str) {
@@ -208,11 +207,7 @@ pub(super) fn resolve_or_create_sketch(world: &BddWorld) -> i64 {
     let client = world.client().expect("wire client");
     let listed = client.sketch().list().expect("sketch.list");
     if let Some(first) = listed.sketches.as_deref().and_then(|s| s.first()) {
-        return world
-            .sketch
-            .active_sketch_index
-            .filter(|&id| id > 0)
-            .unwrap_or(first.index);
+        return world.sketch.active_sketch_index.unwrap_or(first.index);
     }
     client
         .sketch()

@@ -22,7 +22,7 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         }
     };
     let args = json!({
-        "sketchIndex": sketch,
+        "sketchIndex": sketch.index,
         "profileIndices": profiles,
         "extent": extent,
         "distance": distance,

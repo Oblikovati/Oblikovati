@@ -24,7 +24,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         position: [i32; 2],
         extend: bool,
     ) -> bool {
-        if self.active_sketch_index().is_none() {
+        if self.active_sketch().is_none() {
             return false;
         }
         if self.measure_click(position) {
@@ -171,10 +171,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The sketch state that enables the sketch buttons of the window.
     pub(in crate::runtime) fn apply_sketch_state(&self, commands: &mut GuiCommandState) {
-        let Some(sketch) = self
-            .active_sketch_index()
-            .and_then(|id| u64::try_from(id).ok())
-        else {
+        let Some(sketch) = self.active_sketch() else {
             return;
         };
         let idle = self.workspace.repl().active_tool().is_none();
@@ -187,12 +184,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             tool.and_then(|tool| crate::runtime::prompt_modals::constraint_at_cursor(&tool));
         commands.sketch_format_available = idle;
         commands.sketch_selection.entities = selected
-            .map(|entity| (DocumentSketchId(sketch), SketchLocalEntityId(entity)))
+            .map(|entity| (sketch, SketchLocalEntityId(entity)))
             .collect();
         commands.sketch_delete_available = idle && self.has_sketch_selection();
-        commands.sketch_inference_scope = Some(self.workspace.sketch_inference_scope(sketch));
+        commands.sketch_inference_scope = Some(self.workspace.sketch_inference_scope(sketch.0));
         commands.sketch_formats = self.workspace.sketch_format_modes();
-        commands.dimensions_needed = dimensions_needed(commands, DocumentSketchId(sketch));
+        commands.dimensions_needed = dimensions_needed(commands, sketch);
         commands.center_point_format = commands.sketch_formats.center_point;
     }
 }

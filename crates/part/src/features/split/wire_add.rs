@@ -100,12 +100,15 @@ fn cutting_tool(doc: &PartDocument, v: &Value) -> Result<SplitTool, DomainError>
 fn cutting_plane(doc: &PartDocument, v: &Value) -> Result<SplitTool, DomainError> {
     let Some(plane) = v.get("workPlaneRef").and_then(Value::as_str) else {
         let index = index_arg(v, "workPlaneIndex")?;
-        return resolve_work_plane_id(doc, index, "workPlaneIndex").map(SplitTool::WorkPlane);
+        let index = i64::try_from(index).map_err(|cause| wire_err("workPlaneIndex", cause))?;
+        return plane_at_index(doc, index).map(split_plane);
     };
-    Ok(
-        match resolve_origin_or_work_plane(doc, plane, "workPlaneRef")? {
-            ResolvedPlaneRef::Origin(plane) => SplitTool::OriginPlane(plane),
-            ResolvedPlaneRef::WorkPlane(id) => SplitTool::WorkPlane(id),
-        },
-    )
+    resolve_origin_or_work_plane(doc, plane, "workPlaneRef").map(split_plane)
+}
+
+fn split_plane(plane: ResolvedPlaneRef) -> SplitTool {
+    match plane {
+        ResolvedPlaneRef::Origin(plane) => SplitTool::OriginPlane(plane),
+        ResolvedPlaneRef::WorkPlane(id) => SplitTool::WorkPlane(id),
+    }
 }
