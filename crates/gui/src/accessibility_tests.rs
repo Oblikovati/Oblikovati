@@ -227,6 +227,12 @@ fn push_or_refresh_widget_merges_only_an_identical_consecutive_item() {
     assert_eq!(widgets, vec![ok(false), moved]);
 }
 
+/// A test context must not write its window places into the source tree (#4432).
+#[test]
+fn a_test_context_has_no_settings_file() {
+    assert_eq!(crate::test_context::create().ini_filename(), None);
+}
+
 /// A list of 40 rows with a height for four of them.
 fn long_list_widgets() -> Vec<GuiAccessibleWidget> {
     use crate::accessible_controls::AccessibleControls;
