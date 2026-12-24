@@ -271,7 +271,6 @@ pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Freeform.WeldVertices",
     "Inspect.Measure",
     "Manage.ContentCenter",
-    "Manage.ExportObjects",
     "Manage.ExtractIFeature",
     "Manage.InsertIFeature",
     "Part.FinishAnalysis",

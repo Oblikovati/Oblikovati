@@ -47,6 +47,7 @@ pub enum PartPanelKind {
     CopyObject,
     Derive,
     IPart,
+    ExportObjects,
 }
 
 struct PartPanelMeta {
@@ -361,6 +362,13 @@ const PART_PANEL_META: &[PartPanelMeta] = &[
         "iPart Author",
         "Choose the columns of the table and enter the values of each member",
     ),
+    meta(
+        PartPanelKind::ExportObjects,
+        "Part.ExportObjects",
+        "Manage.ExportObjects",
+        "Export Objects",
+        "Select the objects that a derived part gets from this part",
+    ),
 ];
 
 const _: () = assert!(PART_PANEL_META.len() == PartPanelKind::ALL.len());
@@ -409,6 +417,7 @@ impl PartPanelKind {
         Self::CopyObject,
         Self::Derive,
         Self::IPart,
+        Self::ExportObjects,
     ];
 
     /// Canonical `Part.*` command ID for this Part panel.

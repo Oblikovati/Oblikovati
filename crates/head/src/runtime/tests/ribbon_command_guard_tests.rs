@@ -37,7 +37,6 @@ const FAMILIES: [&str; 22] = [
 const STEP_COMMANDS_WITHOUT_WORK: &[&str] = &[
     "Inspect.Measure",
     "Part.Decal",
-    "Part.ExportObjects",
     "Part.ExtractIFeature",
     "Part.Import",
     "Part.InsertIFeature",

@@ -8,7 +8,6 @@ use crate::{
     types::WorkspaceError,
     workspace::Workspace,
     workspace_assembly_commit::commit_assembly_tool,
-    workspace_desktop::IPART_AUTHOR,
     workspace_state::WorkspaceState,
 };
 use oblikovati_api::wire::{CommandLineResult, SubmitCommandLineArgs};
@@ -17,6 +16,7 @@ use oblikovati_command_core::{
 };
 use oblikovati_drawing::DrawingCommandSlice;
 use oblikovati_foundation::{DocumentId, DocumentKind, DomainError, FeatureId};
+use oblikovati_part::PartDocument;
 use oblikovati_storage::DocumentFiles;
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -40,7 +40,10 @@ impl<F: DocumentFiles> Workspace<F> {
         command_id: &str,
         mode: ToolLaunchMode,
     ) -> Result<PropertyPanelSpec, WorkspaceError> {
-        let tool = self.state.start_command_tool(command_id, mode)?;
+        let tool = match PartDocument::has_editor(command_id) {
+            true => self.state.part_editor(command_id)?,
+            false => self.state.start_command_tool(command_id, mode)?,
+        };
         let spec = tool.panel_spec();
         let _ = self.state.repl.install_tool(tool);
         Ok(spec)
@@ -216,12 +219,13 @@ fn commit_part_tool(
             state, doc_id, target_id, spec, values, source,
         );
     }
-    if tool.command_id() == IPART_AUTHOR {
-        state.edit_part(doc_id, "Edit iPart Table", |part| {
-            part.adopt_ipart_table(values)
+    if PartDocument::has_editor(tool.command_id()) {
+        let command = tool.command_id();
+        state.edit_part(doc_id, &spec.title, |part| {
+            part.adopt_editor(command, values)
         })?;
         state.evaluate_part(doc_id)?;
-        return Ok("Stored the iPart table".into());
+        return Ok(format!("Stored the changes of {}", spec.title));
     }
     if tool.command_id().starts_with("Sketch3D.") {
         return crate::workspace_sketch3d_commit::commit_sketch3d_repl_tool(

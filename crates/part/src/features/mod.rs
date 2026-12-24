@@ -117,6 +117,8 @@ mod dressup_args_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
+mod export_objects_tests;
+#[cfg(test)]
 mod finish_mark_tests;
 #[cfg(test)]
 mod fit_mesh_face_tests;

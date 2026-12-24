@@ -431,6 +431,14 @@ impl PartDocument {
         self.bump_generation();
     }
 
+    pub(crate) fn set_export_objects(
+        &mut self,
+        statuses: std::collections::BTreeMap<String, bool>,
+    ) {
+        self.extras.export_objects = statuses;
+        self.bump_generation();
+    }
+
     fn validate_reads(&self, def: &PartFeatureDefinition) -> Result<(), DomainError> {
         invariants::validate_feature_reads(def, &self.features, &self.sketches, &self.parameters)
     }

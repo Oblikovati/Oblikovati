@@ -6,12 +6,8 @@ use super::{
     draft::{IpartDraft, OTHER, PARAMETERS, TABS},
     panel::{panel, set_naming},
 };
-use oblikovati_command_core::{
-    CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolPick, ToolStepOutcome,
-};
-use std::collections::BTreeMap;
-
-const PROMPT: &str = "Choose the columns of the table and enter the values of each member";
+use crate::document_editor::{DocumentEditor, EditorValues};
+use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
 
 /// The open tab and the identity of the chosen item in it.
 pub(super) struct Choice {
@@ -77,7 +73,7 @@ impl IpartAuthor {
         renamed.then_some(()).ok_or_else(expected)
     }
 
-    fn edit(&mut self, field: &str, value: PanelValue) -> Result<(), String> {
+    fn change(&mut self, field: &str, value: PanelValue) -> Result<(), String> {
         if let Some(cell) = field.strip_prefix("cell/") {
             return self.draft.edit_cell(cell, value);
         }
@@ -101,74 +97,26 @@ impl IpartAuthor {
             (field, value) => Err(format!("field {field:?}: unexpected value {value:?}")),
         }
     }
-
-    fn only_in_the_panel(input: impl std::fmt::Debug) -> ToolStepOutcome {
-        ToolStepOutcome::Rejected {
-            reason: format!("{COMMAND} {input:?}: expected an input in the iPart Author panel"),
-        }
-    }
 }
 
-impl InteractiveTool for IpartAuthor {
-    fn command_id(&self) -> &str {
-        COMMAND
-    }
+impl DocumentEditor for IpartAuthor {
+    const COMMAND: &'static str = COMMAND;
+    const NAME: &'static str = "Create iPart";
+    const PROMPT: &'static str =
+        "Choose the columns of the table and enter the values of each member";
+    const DONE: &'static str = "Stored the iPart table";
 
-    fn prompt(&self) -> &str {
-        PROMPT
-    }
-
-    fn options(&self) -> &[&str] {
-        &[]
-    }
-
-    fn panel_spec(&self) -> PropertyPanelSpec {
+    fn panel(&self) -> PropertyPanelSpec {
         panel(&self.draft, &self.choice)
     }
 
-    fn on_viewport_pick(&mut self, pick: ToolPick) -> ToolStepOutcome {
-        Self::only_in_the_panel(pick)
+    fn edit(&mut self, field: &str, value: PanelValue) -> Result<(), String> {
+        self.change(field, value)
     }
 
-    fn on_panel_edit(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
-        match self.edit(field_id, value) {
-            Ok(()) => ToolStepOutcome::Continue {
-                prompt: PROMPT.into(),
-                message: None,
-            },
-            Err(reason) => ToolStepOutcome::Rejected { reason },
-        }
-    }
-
-    fn on_command_token(&mut self, token: &CommandToken) -> ToolStepOutcome {
-        match token {
-            CommandToken::Keyword(word) if ["OK", "DONE"].contains(&word.as_str()) => {
-                self.on_enter()
-            }
-            other => Self::only_in_the_panel(other),
-        }
-    }
-
-    fn on_enter(&mut self) -> ToolStepOutcome {
-        match self.panel_spec().diagnostics.into_iter().next() {
-            Some(problem) => ToolStepOutcome::Rejected {
-                reason: problem.message,
-            },
-            None => ToolStepOutcome::Committed {
-                message: "Stored the iPart table".into(),
-            },
-        }
-    }
-
-    fn on_escape(&mut self) -> ToolStepOutcome {
-        ToolStepOutcome::Cancelled {
-            message: "Cancelled Create iPart".into(),
-        }
-    }
-
-    fn commit_values(&self) -> BTreeMap<String, PanelValue> {
+    fn values(&self) -> EditorValues {
         // A table has only texts and numbers, thus the encoder has nothing to refuse.
         let table = serde_json::to_string(&self.draft.table).unwrap_or_default();
-        BTreeMap::from([(TABLE_VALUE.to_owned(), PanelValue::Text(table))])
+        EditorValues::from([(TABLE_VALUE.to_owned(), PanelValue::Text(table))])
     }
 }

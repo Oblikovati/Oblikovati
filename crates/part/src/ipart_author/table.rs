@@ -4,41 +4,22 @@
 use super::{TABLE_VALUE, draft::IpartDraft, tool::IpartAuthor};
 use crate::{
     document::PartDocument,
+    document_editor::{EditorTool, EditorValues},
     feature::FeatureId,
     ipart_factory::{IpartColumnKind, IpartFactory, suppression_text},
 };
 use oblikovati_api::types::VariantValue;
 use oblikovati_command_core::{InteractiveTool, PanelValue};
 use oblikovati_foundation::{DESIGN_TRACKING, Document, DomainError};
-use std::collections::BTreeMap;
 
 impl PartDocument {
     /// The editor of the member table, with a new table when the part has none.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_foundation::DocumentId;
-    /// let part = oblikovati_part::PartDocument::new(DocumentId::new(1).unwrap(), "Bolt");
-    /// assert_eq!(part.ipart_author().panel_spec().title, "iPart Author");
-    /// ```
-    pub fn ipart_author(&self) -> Box<dyn InteractiveTool> {
-        Box::new(IpartAuthor::new(IpartDraft::of(self)))
+    pub(crate) fn ipart_author(&self) -> Box<dyn InteractiveTool> {
+        Box::new(EditorTool(IpartAuthor::new(IpartDraft::of(self))))
     }
 
     /// Store the table that the editor made, and use the values of its active member.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_foundation::DocumentId;
-    /// let mut part = oblikovati_part::PartDocument::new(DocumentId::new(1).unwrap(), "Bolt");
-    /// let values = part.ipart_author().commit_values();
-    /// part.adopt_ipart_table(&values).unwrap();
-    /// assert_eq!(part.ipart_factory().unwrap().members[0].member_name, "Bolt-01");
-    /// ```
-    pub fn adopt_ipart_table(
-        &mut self,
-        values: &BTreeMap<String, PanelValue>,
-    ) -> Result<(), DomainError> {
+    pub(crate) fn adopt_ipart_table(&mut self, values: &EditorValues) -> Result<(), DomainError> {
         let Some(PanelValue::Text(table)) = values.get(TABLE_VALUE) else {
             return Err(refused(format!(
                 "values {:?}: expected the member table in {TABLE_VALUE:?}",
