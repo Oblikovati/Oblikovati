@@ -60,7 +60,8 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// The number that a text means, in centimeters, radians, or without a unit. A number without
-    /// a unit is in `unit`: "mm", "deg", or "ul". The text can use the parameters of the assembly.
+    /// a unit is in `unit`: "mm", "deg", "s" (seconds), or "ul". The text can use the parameters of
+    /// the assembly.
     ///
     /// # Example
     /// ```
@@ -79,6 +80,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let wanted = match unit {
             "mm" => Dimension::Length,
             "deg" => Dimension::Angle,
+            "s" => Dimension::Time,
             _ => Dimension::Unitless,
         };
         let read = |text: &str| document.parameters().evaluate_expression(text.trim());

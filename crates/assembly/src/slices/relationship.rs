@@ -64,6 +64,8 @@ pub enum RelationshipChange {
     Rename(RelationshipKey, String),
     /// The offset (cm), the angle (rad), or the ratio of a constraint; the gap (cm) of a joint.
     Value(RelationshipKey, f64),
+    /// The gap (cm), the slide (cm), and the turn (rad) of a joint; none keeps the present one.
+    Move(RelationshipKey, [Option<f64>; 3]),
     Delete(RelationshipKey),
 }
 
@@ -151,6 +153,7 @@ impl AssemblyCommandSlice {
             RelationshipChange::Show(key, shown) => show(doc, *key, *shown)?,
             RelationshipChange::Rename(key, name) => rename(doc, *key, name)?,
             RelationshipChange::Value(key, value) => set_value(doc, *key, *value)?,
+            RelationshipChange::Move(key, motion) => move_joint(doc, sources, *key, *motion)?,
             RelationshipChange::Delete(key) => delete(doc, *key)?,
         };
         before.settle(doc, &sources.components)?;
@@ -225,25 +228,38 @@ fn store_limits(
     result.map(drop)
 }
 
-/// The wire command knows which motions the joint has.
 fn store_position(
     doc: &mut AssemblyDocument,
     sources: &AssemblySources,
     key: RelationshipKey,
     request: &RelationshipRequest,
 ) -> Result<(), DomainError> {
-    let (RelationshipKey::Joint(id), Some([linear, angular])) = (key, request.joint_position)
-    else {
+    let Some([linear, angular]) = request.joint_position else {
         return Ok(());
+    };
+    move_joint(doc, sources, key, [None, Some(linear), Some(angular)]).map(drop)
+}
+
+/// The wire command knows which motions the joint has.
+fn move_joint(
+    doc: &mut AssemblyDocument,
+    sources: &AssemblySources,
+    key: RelationshipKey,
+    [gap, linear, angular]: [Option<f64>; 3],
+) -> Result<RelationshipKey, DomainError> {
+    let RelationshipKey::Joint(id) = key else {
+        return Err(refused(format!("a joint that can move, got {key:?}")));
     };
     let args = SetJointStateArgs {
         id,
-        linear_position: Some(Box::new(linear)),
-        angular_position: Some(Box::new(angular)),
+        gap: gap.map(Box::new),
+        linear_position: linear.map(Box::new),
+        angular_position: angular.map(Box::new),
         ..SetJointStateArgs::default()
     };
     let json = wire::encode_json(&args)?;
-    wire::apply_command(doc, sources, METHOD_ASSEMBLY_JOINTS_SET_STATE, &json).map(drop)
+    let _ = wire::apply_command(doc, sources, METHOD_ASSEMBLY_JOINTS_SET_STATE, &json)?;
+    Ok(key)
 }
 
 fn command(

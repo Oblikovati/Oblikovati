@@ -168,6 +168,7 @@ impl GuiShellAction {
                 state.document_type == Some(oblikovati_api::types::DOCUMENT_PART)
                     && !state.transaction_open
             }
+            Self::Motion(_) => state.motion_window.is_some(),
             Self::Relationship(_) => state.relationship_window.is_some(),
             Self::CloseComponentProperties => state.component_properties.is_some(),
             Self::Placement(_) => {

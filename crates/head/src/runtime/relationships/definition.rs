@@ -50,16 +50,28 @@ fn request(
     Ok(RelationshipRequest {
         method: method.to_owned(),
         arguments: arguments.to_string(),
-        name: if is_only {
-            draft.name.clone()
-        } else {
-            String::new()
+        name: match is_only && !is_automatic_name(draft) {
+            true => draft.name.clone(),
+            false => String::new(),
         },
         suppressed: draft.suppressed,
         value: (draft.kind == GuiConstraintKind::Tangent).then_some(values.value),
         limits: draft.kind.has_limits().then(|| limits(draft, values)),
         joint_limits: is_joint(draft.kind).then(|| joint_limits(values)),
         joint_position: joint_position(values),
+    })
+}
+
+/// "Slider:1" of a joint that is now rotational. The assembly gives it a name of its new type.
+fn is_automatic_name(draft: &GuiConstraintDraft) -> bool {
+    let GuiConstraintKind::Joint(kind) = draft.kind else {
+        return false;
+    };
+    let mut others = GuiJointKind::ALL.into_iter().filter(|other| *other != kind);
+    others.any(|other| {
+        let rest = draft.name.strip_prefix(other.label());
+        let number = rest.and_then(|rest| rest.strip_prefix(':'));
+        number.is_some_and(|number| number.parse::<u64>().is_ok())
     })
 }
 

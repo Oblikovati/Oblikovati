@@ -18,6 +18,8 @@ pub struct GuiBrowserRelationship {
     pub suppressed: bool,
     /// The glyph is on in the model view.
     pub shown: bool,
+    /// The relationship has a value or a motion that Drive and Modify can change.
+    pub moves: bool,
     /// The solver holds the relationship together with the others.
     pub healthy: bool,
     /// The component on the other side, below the row of a component; none for the assembly.
@@ -41,6 +43,8 @@ pub enum GuiRelationshipChoice {
     Show(bool),
     /// Select this component, which is on the other side.
     OtherHalf(u64),
+    Drive,
+    Modify,
     /// Place another relationship of the same type.
     Repeat,
     Lock(bool),

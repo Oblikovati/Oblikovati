@@ -93,6 +93,8 @@ pub struct GuiCommandState {
     pub component_properties: Option<crate::GuiComponentProperties>,
     /// Place Constraint or Edit Constraint, or its warning, is open.
     pub relationship_window: Option<crate::GuiRelationshipWindow>,
+    /// The Drive or the Modify window of a relationship is open.
+    pub motion_window: Option<crate::GuiMotionWindow>,
     /// The notice before a component is suppressed or comes back is open.
     pub suppression_notice: bool,
     /// The Place Component window is open.

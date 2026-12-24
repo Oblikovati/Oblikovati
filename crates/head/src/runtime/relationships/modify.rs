@@ -1,0 +1,221 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Modify: a new value for a constraint or a new position for a joint without its whole window.
+//! Drive uses the same values.
+
+use super::definition::{saved_draft, value_text};
+use crate::runtime::DesktopRuntime;
+use oblikovati_foundation::DocumentId;
+use oblikovati_gui::{GuiConstraintKind, GuiModifyField, GuiModifyWindow};
+use oblikovati_workspace::{
+    DocumentFiles, RelationshipChange, RelationshipKey, RelationshipRecord,
+};
+
+/// One value of a relationship that moves its components.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Parameter {
+    pub(super) caption: &'static str,
+    pub(super) unit: &'static str,
+    /// The place in the change of a joint: the gap, the slide, the turn.
+    slot: usize,
+    pub(super) value: f64,
+    pub(super) limits: [Option<f64>; 2],
+}
+
+impl Parameter {
+    /// The slide or the turn of a joint.
+    pub(super) const fn is_motion(&self) -> bool {
+        self.slot > 0
+    }
+}
+
+/// The gap first, then the turn and the slide that the joint has.
+pub(super) fn parameters(record: &RelationshipRecord) -> Vec<Parameter> {
+    let Ok(draft) = saved_draft(record) else {
+        return Vec::new();
+    };
+    let Some((caption, unit, _)) = draft.kind.value() else {
+        return Vec::new();
+    };
+    let own = |value, limits| Parameter {
+        caption,
+        unit,
+        slot: 0,
+        value,
+        limits,
+    };
+    match record {
+        RelationshipRecord::Constraint { info, .. } => {
+            let limits = info.limits.as_deref().cloned().unwrap_or_default();
+            let minimum = limits.has_min.then_some(limits.min);
+            let maximum = limits.has_max.then_some(limits.max);
+            vec![own(info.value, [minimum, maximum])]
+        }
+        RelationshipRecord::Joint { info, .. } => {
+            let mut found = vec![own(info.gap, [None; 2])];
+            found.extend(motions(draft.kind, info));
+            found
+        }
+    }
+}
+
+fn motions(
+    kind: GuiConstraintKind,
+    info: &oblikovati_api::wire::JointInfo,
+) -> impl Iterator<Item = Parameter> {
+    let GuiConstraintKind::Joint(kind) = kind else {
+        return [None, None].into_iter().flatten();
+    };
+    let limits = info.limits.as_deref().cloned().unwrap_or_default();
+    let (turns, slides) = kind.motions();
+    let turn = Parameter {
+        caption: "Angular",
+        unit: "deg",
+        slot: 2,
+        value: info.angular_position,
+        limits: [
+            limits.has_angular_min.then_some(limits.angular_min),
+            limits.has_angular_max.then_some(limits.angular_max),
+        ],
+    };
+    let slide = Parameter {
+        caption: "Linear",
+        unit: "mm",
+        slot: 1,
+        value: info.linear_position,
+        limits: [
+            limits.has_linear_min.then_some(limits.linear_min),
+            limits.has_linear_max.then_some(limits.linear_max),
+        ],
+    };
+    [turns.then_some(turn), slides.then_some(slide)]
+        .into_iter()
+        .flatten()
+}
+
+pub(super) fn has_motion(record: &RelationshipRecord) -> bool {
+    !parameters(record).is_empty()
+}
+
+/// The change that gives `values` to the parameters.
+pub(super) fn change(key: RelationshipKey, values: &[(Parameter, f64)]) -> RelationshipChange {
+    if let (RelationshipKey::Constraint(_), [(_, value)]) = (key, values) {
+        return RelationshipChange::Value(key, *value);
+    }
+    let mut motion = [None; 3];
+    for (parameter, value) in values {
+        motion[parameter.slot] = Some(*value);
+    }
+    RelationshipChange::Move(key, motion)
+}
+
+/// The open Modify window.
+#[derive(Clone, Debug)]
+pub(in crate::runtime) struct Modify {
+    pub(super) assembly: DocumentId,
+    key: RelationshipKey,
+    name: String,
+    fields: Vec<(Parameter, String)>,
+    change: Option<RelationshipChange>,
+    refusal: String,
+    wrong: Option<usize>,
+}
+
+impl Modify {
+    pub(super) fn shown(&self) -> GuiModifyWindow {
+        let is_joint = matches!(self.key, RelationshipKey::Joint(_));
+        let fields = self.fields.iter().enumerate();
+        let fields = fields.map(|(index, (parameter, text))| GuiModifyField {
+            caption: match is_joint {
+                true => parameter.caption.into(),
+                false => "Dimension".into(),
+            },
+            text: text.clone(),
+            is_wrong: self.wrong == Some(index),
+        });
+        GuiModifyWindow {
+            name: self.name.clone(),
+            is_joint,
+            fields: fields.collect(),
+            can_accept: self.change.is_some(),
+            refusal: self.refusal.clone(),
+        }
+    }
+}
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    pub(super) fn open_modify(&mut self, key: RelationshipKey) -> Result<(), String> {
+        let record = self.relationship_record(key)?;
+        let assembly = self.workspace.active_document_id();
+        let fields = parameters(&record).into_iter();
+        let fields = fields.map(|own| (own, value_text(own.value, own.unit)));
+        self.frame.relationship = None;
+        self.frame.motion.drive = None;
+        self.frame.motion.modify = Some(Modify {
+            assembly: assembly.ok_or("Modify: expected an open assembly, got none")?,
+            key,
+            name: saved_draft(&record)?.name,
+            fields: fields.collect(),
+            change: None,
+            refusal: String::new(),
+            wrong: None,
+        });
+        self.solve_modify();
+        Ok(())
+    }
+
+    pub(super) fn change_modify_field(&mut self, index: usize, text: &str) {
+        let window = self.frame.motion.modify.as_mut();
+        if let Some(field) = window.and_then(|window| window.fields.get_mut(index)) {
+            text.clone_into(&mut field.1);
+        }
+        self.solve_modify();
+    }
+
+    fn solve_modify(&mut self) {
+        let Some(mut window) = self.frame.motion.modify.take() else {
+            return;
+        };
+        (window.change, window.wrong) = (None, None);
+        window.refusal.clear();
+        match self.modified_values(&window) {
+            Ok(values) => match self.try_motion(window.assembly, change(window.key, &values)) {
+                Ok(change) => window.change = Some(change),
+                Err(reason) => window.refusal = reason,
+            },
+            Err((index, reason)) => (window.wrong, window.refusal) = (Some(index), reason),
+        }
+        self.frame.motion.modify = Some(window);
+    }
+
+    /// Only the changed values, because an unused motion of a joint has no position. The solver
+    /// gets the present value when nothing is different.
+    fn modified_values(&self, window: &Modify) -> Result<Vec<(Parameter, f64)>, (usize, String)> {
+        let mut values = Vec::new();
+        for (index, (own, text)) in window.fields.iter().enumerate() {
+            let is_same = *text == value_text(own.value, own.unit);
+            let read = self
+                .workspace
+                .assembly_quantity(window.assembly, text, own.unit);
+            let value = read.map_err(|cause| (index, cause.to_string()))?;
+            if !is_same {
+                values.push((*own, value));
+            }
+        }
+        if values.is_empty() {
+            values.extend(window.fields.first().map(|(own, _)| (*own, own.value)));
+        }
+        Ok(values)
+    }
+
+    pub(super) fn accept_modify(&mut self) -> Result<(), String> {
+        let Some(window) = &self.frame.motion.modify else {
+            return Ok(());
+        };
+        let Some(change) = window.change.clone() else {
+            return Err(format!("Modify {}: {}", window.name, window.refusal));
+        };
+        self.change_relationship("Modify", &change)?;
+        self.frame.motion = std::mem::take(&mut self.frame.motion).closed();
+        Ok(())
+    }
+}

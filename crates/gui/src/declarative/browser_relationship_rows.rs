@@ -10,7 +10,7 @@ use crate::{
 use imgui::{MouseButton, StyleColor};
 
 /// Commands that this version does not have; they stay visible and disabled.
-const LATER_ROWS: [&str; 3] = ["Drive", "Modify", "Recover"];
+const LATER_ROWS: [&str; 1] = ["Recover"];
 
 impl ComponentRows<'_> {
     /// Constraints and joints; example: in the Relationships folder of an assembly.
@@ -44,6 +44,11 @@ impl ComponentRows<'_> {
             actions.push(self.relationship_action(row, GuiRelationshipChoice::Edit));
         }
         self.relationship_menu(row, actions);
+        if row.shown {
+            // The mark tells which relationship has its glyph in the view.
+            self.ui.same_line();
+            self.ui.plain_text("[V]");
+        }
     }
 
     fn relationship_menu(&self, row: &GuiBrowserRelationship, actions: &mut Vec<GuiShellAction>) {
@@ -59,6 +64,10 @@ impl ComponentRows<'_> {
             }
         };
         item("Edit", false, can_change, GuiRelationshipChoice::Edit);
+        let can_move = can_change && !suppressed && row.moves;
+        item("Drive", false, can_move, GuiRelationshipChoice::Drive);
+        let can_modify = can_change && row.moves;
+        item("Modify", false, can_modify, GuiRelationshipChoice::Modify);
         let suppress = GuiRelationshipChoice::Suppress(!suppressed);
         item("Suppress", suppressed, can_change, suppress);
         let show = GuiRelationshipChoice::Show(!shown);

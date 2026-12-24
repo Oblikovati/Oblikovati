@@ -76,6 +76,7 @@ pub use operation_dialogs::component_properties::{
     GuiComponentMass, GuiComponentProperties, GuiPropertyTab,
 };
 pub use operation_dialogs::constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState};
+pub use operation_dialogs::motion_windows::*;
 pub use operation_dialogs::place_component::GuiPlacementAction;
 pub use operation_dialogs::relationship_window::*;
 pub use operation_dialogs::section_view::types::*;

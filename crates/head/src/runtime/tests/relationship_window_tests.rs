@@ -40,13 +40,13 @@ fn act(rt: &mut Runtime, action: Action) {
     rt.handle_shell_action(&GuiShellAction::Relationship(action));
 }
 
-fn change(rt: &mut Runtime, edit: impl Fn(&mut GuiConstraintDraft)) {
+pub(super) fn change(rt: &mut Runtime, edit: impl Fn(&mut GuiConstraintDraft)) {
     let mut draft = draft(rt);
     edit(&mut draft);
     act(rt, Action::Change(Box::new(draft)));
 }
 
-fn choose(rt: &mut Runtime, choice: GuiBrowserChoice) {
+pub(super) fn choose(rt: &mut Runtime, choice: GuiBrowserChoice) {
     let document = rt.workspace().active_document_id().unwrap().raw();
     rt.handle_shell_action(&GuiShellAction::BrowserChoice { document, choice });
 }
@@ -57,12 +57,12 @@ fn on_row(rt: &mut Runtime, choice: Choice) {
 }
 
 /// Select an origin item below a component in the browser.
-fn origin(rt: &mut Runtime, component: usize, item: OriginItem) {
+pub(super) fn origin(rt: &mut Runtime, component: usize, item: OriginItem) {
     let path = browser(rt).occurrences[component].path.clone();
     choose(rt, GuiBrowserChoice::OccurrenceOrigin { path, item });
 }
 
-fn constraints(rt: &mut Runtime) -> Vec<Value> {
+pub(super) fn constraints(rt: &mut Runtime) -> Vec<Value> {
     let list = call_wire(rt, METHOD_ASSEMBLY_CONSTRAINTS_LIST, json!({}));
     list["constraints"].as_array().cloned().unwrap_or_default()
 }
@@ -291,13 +291,13 @@ fn escape_closes_the_window_and_keeps_the_assembly() {
     assert!(constraints(&mut rt).is_empty());
 }
 
-fn joints(rt: &mut Runtime) -> Vec<Value> {
+pub(super) fn joints(rt: &mut Runtime) -> Vec<Value> {
     let list = call_wire(rt, METHOD_ASSEMBLY_JOINTS_LIST, json!({}));
     list["joints"].as_array().cloned().unwrap_or_default()
 }
 
 /// Open Place Joint with the centers of the two boxes; the second box moves.
-fn center_joint(rt: &mut Runtime) {
+pub(super) fn center_joint(rt: &mut Runtime) {
     rt.start_command("Assembly.Joint").unwrap();
     origin(rt, 1, OriginItem::CenterPoint);
     origin(rt, 0, OriginItem::CenterPoint);

@@ -231,6 +231,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.cancel_viewport_pick()
             || self.cancel_base_plane()
             || self.escape_relationship()
+            || self.close_motion_window()
             || self.escape_free_move()
             || self.escape_placement()
             || self.close_select_other()

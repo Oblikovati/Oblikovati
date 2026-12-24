@@ -350,11 +350,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(window) = self.frame.relationship.take() else {
             return Ok(());
         };
-        let label = if window.editing.is_some() {
-            EDIT
-        } else {
-            PLACE
-        };
+        let label = window.label();
         for change in &window.changes {
             self.change_relationship(label, change)?;
         }
@@ -416,14 +412,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         commands.relationship_window = Some(window.shown());
+        for (color, lines) in &window.lines {
+            self.draw_lines(commands, *color, lines);
+        }
+    }
+
+    pub(super) fn draw_lines(
+        &self,
+        commands: &mut GuiCommandState,
+        color: [f32; 4],
+        lines: &Segments,
+    ) {
         let extent = self.frame.pick.extent.unwrap_or_default();
         let pixel = |at: [f64; 3]| self.current_camera.model_pixel(at, extent).ok().flatten();
-        for (color, lines) in &window.lines {
-            for [from, to] in lines {
-                if let (Some(from), Some(to)) = (pixel(*from), pixel(*to)) {
-                    let line = (vec![from, to], *color, String::new());
-                    commands.gizmo_lines.push(line);
-                }
+        for [from, to] in lines {
+            if let (Some(from), Some(to)) = (pixel(*from), pixel(*to)) {
+                let line = (vec![from, to], color, String::new());
+                commands.gizmo_lines.push(line);
             }
         }
     }
@@ -434,7 +439,9 @@ fn without_unusable(draft: &GuiConstraintDraft) -> GuiConstraintDraft {
     let mut draft = draft.clone();
     let unwanted = match draft.kind {
         GuiConstraintKind::Insert => "/face:",
-        GuiConstraintKind::Mate | GuiConstraintKind::Angle => return draft,
+        GuiConstraintKind::Mate | GuiConstraintKind::Angle | GuiConstraintKind::Joint(_) => {
+            return draft;
+        }
         _ => "/edge:",
     };
     let mut is_changed = false;

@@ -74,7 +74,8 @@ impl RelationshipWindowUi {
             (false, true) => PLACE_JOINT,
             (true, true) => EDIT_JOINT,
         };
-        let size = if shown.expanded { EXPANDED } else { COMPACT };
+        let tall = shown.expanded || (is_joint && shown.joint.shows_limits);
+        let size = if tall { EXPANDED } else { COMPACT };
         Self::fit_dockable(ui, PLACE, POSITION, size);
         let mut draft = shown.clone();
         let mut open = true;

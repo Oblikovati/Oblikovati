@@ -6,6 +6,7 @@ pub mod component_properties;
 pub mod constraint_dialog;
 pub(crate) mod inference_scope;
 mod marking_flick;
+pub mod motion_windows;
 pub mod place_component;
 pub(crate) mod precise_input;
 pub mod relationship_window;
@@ -87,6 +88,7 @@ impl OperationDialogs {
         self.component_creation.draw(ui, state, actions);
         self.component_properties.draw(ui, state, actions);
         self.relationship.draw(ui, state, actions);
+        motion_windows::draw(ui, state, actions);
         self.suppression.draw(ui, state, actions);
         self.place_component.draw(ui, state, actions);
     }

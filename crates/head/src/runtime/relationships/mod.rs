@@ -3,11 +3,14 @@
 //! Constraint, and the warning of the solver (#4433).
 
 mod definition;
+mod drive;
+mod modify;
 mod preview;
 mod rows;
 mod sides;
 mod window;
 
+pub(super) use drive::Motion;
 pub(super) use rows::browser_row;
 pub(super) use window::RelationshipWindow;
 

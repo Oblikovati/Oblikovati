@@ -165,7 +165,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         lines
     }
 
-    fn moved_outline(&mut self, component: u64, to: &Matrix) -> Result<Segments, String> {
+    pub(super) fn moved_outline(
+        &mut self,
+        component: u64,
+        to: &Matrix,
+    ) -> Result<Segments, String> {
         let from = self.placed_component(component)?.transform;
         let outline = self.outline_of(&format!("occurrence/{component}"))?;
         let place = |point: [f64; 3]| placed(to, taken_back(&from, point));

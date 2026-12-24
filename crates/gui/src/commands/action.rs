@@ -198,6 +198,8 @@ pub enum GuiShellAction {
     CloseComponentProperties,
     /// Place Constraint, Edit Constraint, and the warning of the solver.
     Relationship(crate::GuiRelationshipAction),
+    /// Drive and Modify of a relationship.
+    Motion(crate::GuiMotionAction),
     Dimension(crate::GuiDimensionAction),
     Save,
     UpdatePart,

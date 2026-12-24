@@ -137,6 +137,7 @@ fn mate() -> crate::GuiBrowserRelationship {
         value: "5.000 mm".into(),
         suppressed: false,
         shown: true,
+        moves: true,
         healthy: true,
         other_half: None,
         guards: None,

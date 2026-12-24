@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The rows of the constraints and joints in the Model Browser, and the commands of their menu.
 
-use super::{definition::value_text, id_of, key_of};
+use super::{definition::value_text, id_of, key_of, modify::has_motion};
 use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
 use oblikovati_api::wire::{
     AssemblyConstraintInfo, JointInfo, METHOD_ASSEMBLY_JOINTS_SET_STATE, SetJointStateArgs,
@@ -27,6 +27,7 @@ pub(in crate::runtime) fn browser_row(
                 value,
                 suppressed: info.suppressed,
                 shown: *shown,
+                moves: has_motion(record),
                 healthy,
                 other_half: None,
                 guards: None,
@@ -40,6 +41,7 @@ pub(in crate::runtime) fn browser_row(
                 value: joint_value(info),
                 suppressed: info.suppressed,
                 shown: *shown,
+                moves: has_motion(record),
                 healthy,
                 other_half: None,
                 guards: Some(GuiJointGuards {
@@ -66,11 +68,17 @@ fn constraint_value(info: &AssemblyConstraintInfo) -> String {
     format!("{}{mark}", value_text(info.value, unit))
 }
 
+/// The gap, and the mark of a joint that moves between limits.
 fn joint_value(info: &JointInfo) -> String {
-    if info.gap == 0.0 {
-        return String::new();
-    }
-    value_text(info.gap, "mm")
+    let limits = info.limits.as_deref().cloned().unwrap_or_default();
+    let turns = limits.has_angular_min || limits.has_angular_max;
+    let is_limited = turns || limits.has_linear_min || limits.has_linear_max;
+    let mark = if is_limited { "(+/-)" } else { "" };
+    let gap = match info.gap == 0.0 {
+        true => String::new(),
+        false => value_text(info.gap, "mm"),
+    };
+    format!("{gap} {mark}").trim().to_owned()
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -88,6 +96,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiRelationshipChoice::Show(shown) => {
                 self.change_relationship("Visibility", &RelationshipChange::Show(key, shown))
             }
+            GuiRelationshipChoice::Drive => self.open_drive(key),
+            GuiRelationshipChoice::Modify => self.open_modify(key),
             GuiRelationshipChoice::Repeat => self.repeat_relationship(key),
             GuiRelationshipChoice::Lock(locked) => self.guard_joint(id, |args| {
                 args.locked = Some(Box::new(locked));

@@ -64,6 +64,7 @@ fn model_browser_renders_part_assembly_and_drawing_trees_with_dialogs() {
             value: "5.000 mm".into(),
             suppressed: false,
             shown: true,
+            moves: true,
             healthy: true,
             other_half: None,
             guards: None,
