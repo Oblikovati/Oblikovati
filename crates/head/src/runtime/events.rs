@@ -227,6 +227,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    /// A tool can stay after Escape, because only a page of its panel closed.
+    fn show_panel_after_escape(&mut self) {
+        match self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+            Some(spec) => self.shell.update_property_panel(spec),
+            None => self.shell.close_property_panel(),
+        }
+    }
+
     pub(super) fn escape_active_interaction(&mut self) {
         if self.close_viewport_menu()
             || self.cancel_drawing_prompt()
@@ -246,7 +254,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         let res = self.workspace.escape_command_line();
-        self.shell.close_property_panel();
+        self.show_panel_after_escape();
         self.status_message = if res.prompt.is_empty() {
             "Ready".into()
         } else {
@@ -430,10 +438,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.part_panel.is_active() {
             self.clear_active_sketch_for_part_feature();
         }
-        // A tool that could not start again is not there, thus its panel closes too.
-        let next = self.workspace.repl().active_tool().filter(|_| keep_open);
+        // A tool that could not start again is not there, thus its panel closes too. A tool that
+        // closed only a page of its panel is there also after OK.
+        let next = self.workspace.repl().active_tool();
         if let Some(mut spec) = next.map(|tool| tool.panel_spec()) {
-            spec.actions.cancel_label = "Done";
+            if keep_open {
+                spec.actions.cancel_label = "Done";
+            }
             self.shell.update_property_panel(spec);
         } else {
             let _ = self.part_panel.cancel();

@@ -51,6 +51,7 @@ impl<F: DocumentFiles> Workspace<F> {
         value: PanelValue,
     ) -> CommandLineResult {
         let reply = self.state.repl.apply_panel_edit(field_id, value);
+        self.follow_chamfer_edge(field_id);
         self.follow_parent_view(reply)
     }
 
@@ -125,8 +126,16 @@ impl<F: DocumentFiles> Workspace<F> {
     /// When `keep_open` is `true` (`Apply`), the tool stays installed and re-hydrated.
     pub fn commit_active_tool(&mut self, keep_open: bool) -> Result<String, WorkspaceError> {
         let mut tool = self.take_active_tool_or_err()?;
-        if let ToolStepOutcome::Rejected { reason } = tool.on_enter() {
-            return Err(self.reject_tool_commit(tool, reason));
+        match tool.on_enter() {
+            ToolStepOutcome::Rejected { reason } => {
+                return Err(self.reject_tool_commit(tool, reason));
+            }
+            // The tool closed only a page of its panel, thus it has nothing to store yet.
+            ToolStepOutcome::Continue { prompt, .. } => {
+                self.state.repl.restore_active_tool(tool);
+                return Ok(prompt);
+            }
+            _ => {}
         }
         let message = match commit_tool_into_workspace(self, tool.as_ref()) {
             Ok(msg) => msg,

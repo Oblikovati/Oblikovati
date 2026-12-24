@@ -80,6 +80,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn cancel_part_panel(&mut self) -> Option<PartPanelKind> {
         let _ = self.workspace.escape_command_line();
+        if let Some(page) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+            // Only a page of the panel closed; the panel shows the page before it.
+            self.shell.update_property_panel(page);
+            return None;
+        }
         self.shell.close_property_panel();
         let dismissed = self.part_panel.cancel();
         self.status_message = "Ready".into();

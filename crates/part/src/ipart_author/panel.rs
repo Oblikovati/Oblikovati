@@ -26,16 +26,27 @@ pub(super) const NAMING: [(&str, &str); 10] = [
     ("name_digits", "Member Name Digits"),
 ];
 
+/// The button that opens the page of the naming options.
+pub(super) const OPTIONS: &str = "options";
+
+/// The page of the naming options. It is in the place of the table until OK or Cancel.
+pub(super) fn naming_page(naming: &IpartNamingOptions) -> PropertyPanelSpec {
+    let mut spec = PropertyPanelSpec::new(COMMAND, "iPart Author: Options");
+    spec.actions.can_apply = false;
+    spec.sections = vec![section("naming", "Names", naming_controls(naming))];
+    spec
+}
+
 pub(super) fn panel(draft: &IpartDraft, chosen: &Choice) -> PropertyPanelSpec {
     let mut spec = PropertyPanelSpec::new(COMMAND, "iPart Author");
     spec.actions.can_apply = false;
     spec.sections = vec![
         section("source", "Columns", source_controls(draft, chosen)),
-        section("members", "Members", vec![member_table(draft)]),
-        PanelSection {
-            collapsed: true,
-            ..section("options", "Options", naming_controls(&draft.table.naming))
-        },
+        section(
+            "members",
+            "Members",
+            vec![member_table(draft), button(OPTIONS, "Options", true)],
+        ),
     ];
     if let Err(reason) = check(draft) {
         spec.diagnostics
