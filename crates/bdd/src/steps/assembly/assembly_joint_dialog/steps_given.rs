@@ -372,12 +372,12 @@ fn parse_angular_limits(txt: &str, l: &mut JointLimits) {
     } else if txt.contains("End minus 30 degrees") {
         (l.has_angular_min, l.angular_min) = (true, degrees(-30.0));
         (l.has_angular_max, l.angular_max) = (true, degrees(0.0));
-    } else if txt.contains("both Angular") && txt.contains("0 degrees") {
-        (l.has_angular_min, l.has_angular_max) = (true, true);
     } else if txt.contains("disables both Angular limits")
         || txt.contains("both Angular endpoints unchecked")
     {
         (l.has_angular_min, l.has_angular_max) = (false, false);
+    } else if txt.contains("both Angular") && txt.contains("0 degrees") {
+        (l.has_angular_min, l.has_angular_max) = (true, true);
     }
 }
 

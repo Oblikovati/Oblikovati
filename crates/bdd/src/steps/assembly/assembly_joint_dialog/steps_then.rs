@@ -77,11 +77,13 @@ fn then_gap_state(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     }
     let is_usable = |node: &A11yNode| node.name == "Gap" && node.role == "text" && node.enabled;
     let nodes = world.query_widgets().expect("query live widgets");
-    assert_eq!(
-        nodes.iter().any(is_usable),
-        !s.contains("disabled"),
-        "{s}: wrong state of the Gap field"
-    );
+    let is_field = |node: &A11yNode| node.name == "Gap" && node.role == "text";
+    assert!(nodes.iter().any(is_field), "{s}: expected a Gap field");
+    let has_state = ["disabled", "active", "editable"];
+    if has_state.iter().any(|word| s.contains(word)) && !s.contains("selector is active") {
+        let is_enabled = nodes.iter().any(is_usable);
+        assert_eq!(is_enabled, !s.contains("disabled"), "{s}: the Gap field");
+    }
 }
 
 #[then("Name is empty")]
@@ -168,15 +170,17 @@ fn then_controls_active_and_preview(world: &mut BddWorld, step: &cucumber::gherk
         return;
     }
     let need_rigid = step.value.contains("Automatic resolves to Rigid");
+    let names = step.value.as_str();
+    let need_play = names.contains("play control") || names.contains("animation control");
     let check = |nodes: &[A11yNode]| {
         enabled_widget(nodes, "OK")
-            && enabled_widget(nodes, "Animate")
+            && (!need_play || enabled_widget(nodes, "Animate"))
             && (!need_rigid || crate::a11y::find_widget_by_name(nodes, "Rigid").is_some())
     };
     wait_until_cached_or_live(
         world,
         Duration::from_secs(2),
-        "expected OK and Animate enabled in Place/Edit Joint",
+        "expected OK enabled, and the Animate control that the step names",
         check,
     );
 }

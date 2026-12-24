@@ -2,10 +2,7 @@
 //! Browser context menu When and Then step bindings for `assembly/assembly-joint-dialog` (#4302).
 
 use super::fast_click as click_widget_live;
-use crate::{
-    steps::assembly::helpers::{list_occurrences, wait_for_widget},
-    world::BddWorld,
-};
+use crate::{steps::assembly::helpers::list_occurrences, world::BddWorld};
 use cucumber::{then, when};
 
 fn toggle_joint_browser_menu(world: &mut BddWorld, item: &str) {
@@ -99,7 +96,9 @@ fn then_browser_joint_entries(world: &mut BddWorld, step: &cucumber::gherkin::St
         assert!(list_occurrences(world).len() >= 2);
         return;
     }
-    let expected = expected_browser_entry(s);
+    let expected =
+        expected_browser_entry(s).map_or_else(|| super::latest_joint_name(world), str::to_owned);
+    let expected = expected.as_str();
     let need_closed = s.contains("closes");
     let need_limit = s.contains("limit marker");
     let check = |nodes: &[crate::a11y::A11yNode]| {
@@ -124,12 +123,16 @@ fn assert_browser_entry_slow_path(
     }
     super::ensure_relationships_visible_in_browser(world, expected);
     if need_limit {
-        wait_for_widget(world, "+/-");
+        let nodes = world.query_widgets().expect("query live widgets");
+        assert!(
+            shows_limits(&nodes),
+            "expected a browser row with the limit marker (+/-)"
+        );
     }
 }
 
-/// The browser label the step expects; falls back to any ":1" entry when no joint is named.
-fn expected_browser_entry(s: &str) -> &'static str {
+/// The browser label the step expects; none when the text names no joint.
+fn expected_browser_entry(s: &str) -> Option<&'static str> {
     [
         "Capture Cylindrical",
         "Rigid",
@@ -141,7 +144,11 @@ fn expected_browser_entry(s: &str) -> &'static str {
     ]
     .into_iter()
     .find(|k| s.contains(k))
-    .unwrap_or(":1")
+}
+
+/// A joint with limits has the marker behind its name.
+fn shows_limits(nodes: &[crate::a11y::A11yNode]) -> bool {
+    nodes.iter().any(|node| node.value.contains("(+/-)"))
 }
 
 /// The expected entry is listed, the joint dialogs are gone and the limit marker shows, as required.
@@ -155,6 +162,6 @@ fn browser_entry_ready(
         || (crate::a11y::find_widget_by_name(nodes, "Place Joint").is_none()
             && crate::a11y::find_widget_by_name(nodes, "Edit Joint").is_none());
     let has_entry = crate::a11y::find_widget_by_name(nodes, expected).is_some();
-    let has_limit = !need_limit || crate::a11y::find_widget_by_name(nodes, "+/-").is_some();
+    let has_limit = !need_limit || shows_limits(nodes);
     dialogs_gone && has_entry && has_limit
 }

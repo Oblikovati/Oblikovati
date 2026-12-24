@@ -23,7 +23,9 @@ pub(super) use joint_wire::{
 };
 
 use crate::{
-    steps::assembly::helpers::{ensure_assembly_document, list_occurrences, wait_for_widget},
+    steps::assembly::helpers::{
+        ensure_assembly_document, list_occurrences, shown_center, wait_for_widget,
+    },
     world::BddWorld,
 };
 use oblikovati_api::{json::EmptyObject, wire::JointInfo};
@@ -70,11 +72,6 @@ fn joint_browser_row(
 }
 
 pub(super) fn latest_joint_name(world: &BddWorld) -> String {
-    if let Ok(nodes) = world.query_widgets()
-        && let Some((prefix, _)) = joint_browser_row(&nodes)
-    {
-        return prefix.to_owned();
-    }
     if let Some(j) = list_joints(world).pop() {
         return j.name;
     }
@@ -87,10 +84,7 @@ pub(super) fn latest_joint_name(world: &BddWorld) -> String {
 }
 
 pub(super) fn fast_click(world: &mut BddWorld, query: &str) {
-    let node = wait_for_widget_cached(world, query);
-    let center = node
-        .center()
-        .unwrap_or_else(|| panic!("accessible widget {query:?} has no bounds"));
+    let center = shown_center(world, query);
     invalidate_a11y_cache();
     world
         .click_at(center)
@@ -98,10 +92,7 @@ pub(super) fn fast_click(world: &mut BddWorld, query: &str) {
 }
 
 pub(super) fn fast_right_click(world: &mut BddWorld, query: &str) {
-    let node = wait_for_widget_cached(world, query);
-    let center = node
-        .center()
-        .unwrap_or_else(|| panic!("accessible widget {query:?} has no bounds"));
+    let center = shown_center(world, query);
     invalidate_a11y_cache();
     world
         .right_click_at(center)
@@ -159,9 +150,6 @@ pub(crate) fn ensure_relationships_visible_in_browser(world: &mut BddWorld, expe
         }
         std::thread::sleep(std::time::Duration::from_millis(40));
     }
-    fast_click(world, "Constrain");
-    wait_for_widget(world, "Place Constraint");
-    fast_click(world, "Cancel");
     wait_for_widget(world, expected);
 }
 

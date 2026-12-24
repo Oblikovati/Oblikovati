@@ -79,6 +79,21 @@ pub(crate) fn wait_for_widget(world: &BddWorld, query: &str) -> A11yNode {
     })
 }
 
+/// The place of a widget on the screen. A menu has no visible part in its first frame, and a row of
+/// a long list needs the wheel, thus the first answer can have no place.
+pub(crate) fn shown_center(world: &mut BddWorld, query: &str) -> [i16; 2] {
+    const SETTLE_TIME: Duration = Duration::from_millis(500);
+    let found = wait_for_widget(world, query);
+    let placed = || world.find_widget(query).ok()?.center();
+    if let Some(center) = wait_for(SETTLE_TIME, placed) {
+        return center;
+    }
+    let shown = world.scroll_into_view(found);
+    let shown = shown.unwrap_or_else(|e| panic!("accessible widget {query:?}: {e}"));
+    let center = shown.center();
+    center.unwrap_or_else(|| panic!("accessible widget {query:?}: expected on the screen"))
+}
+
 /// The field with the name `label` gets the content `value`; typing needs one frame for each key.
 pub(crate) fn wait_for_field(world: &BddWorld, label: &str, value: &str) {
     let deadline = std::time::Instant::now() + WIDGET_WAIT_TIMEOUT;
