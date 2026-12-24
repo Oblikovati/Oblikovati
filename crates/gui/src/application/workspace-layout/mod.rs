@@ -431,7 +431,7 @@ impl WorkspaceLayout {
         if clicked {
             ui.open_popup("##user-interface");
         }
-        if let Some(_menu) = ui.begin_popup("##user-interface") {
+        if let Some(_menu) = ui.popup_menu("##user-interface") {
             ui.check_row("ViewCube", &mut self.view_cube_visible);
             ui.check_row("Navigation Bar", &mut self.navigation_bar_visible);
             ui.check_row("Mini-Toolbar", &mut self.selection_toolbar_visible);

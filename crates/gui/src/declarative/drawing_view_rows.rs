@@ -2,6 +2,7 @@
 //! The views of a sheet in the Model Browser. Each view has its changes and the views that come
 //! from it below its own row, at all levels (#4434).
 
+use crate::accessible_controls::AccessibleControls;
 use crate::{
     GuiAccessibleRole, GuiDrawingSheetAction as Sheet, GuiShellAction,
     accessibility::{menu_item, menu_item_checked, menu_item_enabled, record_last_item_checked},
@@ -138,7 +139,7 @@ impl DrawingViewRows<'_> {
                 item,
             });
         }
-        if let Some(_menu) = self.ui.begin_popup(&menu) {
+        if let Some(_menu) = self.ui.popup_menu(&menu) {
             self.item_menu(item, actions);
         }
         if token.is_some() && !node.is_leaf {

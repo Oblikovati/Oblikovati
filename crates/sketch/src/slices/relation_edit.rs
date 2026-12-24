@@ -4,12 +4,14 @@
 
 use super::{
     SketchConstraintKind, SketchConstraintSlice,
-    dimension_measure::chosen_measure,
+    constraint_session::TEXT_PLACE,
+    dimension_measure::{chosen_measure, placed_orientation},
     dimension_operands::dimensional_creation,
     relation_operands::{Operand, Shape, geometric_creation, operands},
 };
 use crate::sketch::{
-    LineRelation, PlanarConstraint, Sketch2D, SketchConstraintId, SketchError,
+    LineRelation, MeasuredDimensionOperands, PlanarConstraint, Sketch2D, SketchConstraintId,
+    SketchDimensionalConstraintCreation as Dimensional, SketchError,
     SketchGeometricConstraintCreation as Creation, SketchPoint2D, require_position,
 };
 use oblikovati_api::{
@@ -20,7 +22,7 @@ use oblikovati_api::{
     },
 };
 use oblikovati_command_core::PanelValue;
-use oblikovati_foundation::{Dimension, DomainError};
+use oblikovati_foundation::{Dimension, DomainError, Quantity};
 use oblikovati_parameters::ParameterSheet;
 use oblikovati_solve::nonlinear::{SolveOptions, SolveTermination};
 use std::collections::BTreeMap;
@@ -78,6 +80,24 @@ impl SketchConstraintSlice {
         request: &AddDimensionArgs,
     ) -> Result<Dimension, DomainError> {
         dimensional_creation(sketch, request).map(|creation| creation.dimension())
+    }
+
+    /// The current size that the dimension of `request` measures.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_api::wire::AddDimensionArgs;
+    /// use oblikovati_sketch::{Sketch2D, SketchConstraintSlice};
+    /// fn size(sketch: &Sketch2D, request: &AddDimensionArgs) {
+    ///     println!("{:?}", SketchConstraintSlice::measured_size(sketch, request));
+    /// }
+    /// ```
+    pub fn measured_size(
+        sketch: &Sketch2D,
+        request: &AddDimensionArgs,
+    ) -> Result<Quantity, DomainError> {
+        let creation = dimensional_creation(sketch, request)?;
+        sketch.measure_dimension_input(&creation).map_err(invalid)
     }
 
     /// Add the dimension of `request` to `sketch`, driven by `parameter`.
@@ -287,7 +307,9 @@ fn dimension_request(
         }
     })?;
     let shapes: Vec<Shape> = selected.iter().map(|operand| operand.shape).collect();
-    let (chosen, orientation) = chosen_measure(values, &shapes)?.unwrap_or_default();
+    let measure = chosen_measure(values, &shapes)?;
+    let automatic = measure.is_none();
+    let (chosen, orientation) = measure.unwrap_or_default();
     let typed = match values.get("value") {
         Some(PanelValue::Expression(raw) | PanelValue::Text(raw)) => raw.trim(),
         _ => "",
@@ -299,12 +321,47 @@ fn dimension_request(
         entities: Some(entities),
         expression: typed.into(),
         driven: matches!(values.get("driven"), Some(PanelValue::Toggle(true))),
+        text_point: text_place(values)?,
         ..Default::default()
     };
+    if automatic {
+        request.orientation = orientation_at_text(sketch, &request)?.into();
+    }
     if typed.is_empty() {
         request.expression = measured_expression(sketch, &request)?;
     }
     encode(METHOD_SKETCH_ADD_DIMENSION, &request)
+}
+
+/// The distance that the place of the text asks for; empty for each other size.
+fn orientation_at_text(
+    sketch: &Sketch2D,
+    request: &AddDimensionArgs,
+) -> Result<&'static str, DomainError> {
+    let creation = dimensional_creation(sketch, request)?;
+    let place = text_position(request)?;
+    let (Dimensional::Measured(MeasuredDimensionOperands::Distance { points, .. }), Some(at)) =
+        (creation, place)
+    else {
+        return Ok("");
+    };
+    let position = |id| sketch.point(id).map(|point| point.position);
+    let ends = [
+        position(points[0]).map_err(invalid)?,
+        position(points[1]).map_err(invalid)?,
+    ];
+    Ok(placed_orientation(ends, at))
+}
+
+fn text_place(values: &BTreeMap<String, PanelValue>) -> Result<Option<Vec<f64>>, DomainError> {
+    let Some(PanelValue::Text(place)) = values.get(TEXT_PLACE) else {
+        return Ok(None);
+    };
+    let read: Result<Vec<f64>, _> = place.split(',').map(str::parse).collect();
+    read.map(Some).map_err(|cause| DomainError::Validation {
+        subject: format!("place of the dimension text {place:?}"),
+        expected: format!("two sketch coordinates: {cause}"),
+    })
 }
 
 /// The current size, so a dimension without a typed value does not change the sketch.
@@ -312,8 +369,7 @@ fn measured_expression(
     sketch: &Sketch2D,
     request: &AddDimensionArgs,
 ) -> Result<String, DomainError> {
-    let creation = dimensional_creation(sketch, request)?;
-    let size = sketch.measure_dimension_input(&creation).map_err(invalid)?;
+    let size = SketchConstraintSlice::measured_size(sketch, request)?;
     let unit = if size.dimension == Dimension::Angle {
         "rad"
     } else {

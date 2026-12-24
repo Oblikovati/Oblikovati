@@ -67,7 +67,7 @@ fn curves_on_face(
             ui.style_color(StyleColor::Text),
             &format!("Curve On Face{}", row.ordinal),
         );
-        if let Some(_popup) = ui.begin_popup_context_item() {
+        if let Some(_popup) = ui.item_menu(None) {
             if ui.menu_row("Repeat Curve on Face") {
                 actions.push(GuiShellAction::Command("Sketch3D.CurveOnFace"));
             }
@@ -108,7 +108,7 @@ fn circular_patterns(
             ui.style_color(StyleColor::Text),
             &format!("Circular Pattern{}", row.ordinal),
         );
-        if let Some(_popup) = ui.begin_popup_context_item()
+        if let Some(_popup) = ui.item_menu(None)
             && ui
                 .menu_row_config("Edit Pattern")
                 .enabled(edit_action.dispatchable(state))
@@ -149,7 +149,7 @@ fn rectangular_patterns(
             ui.style_color(StyleColor::Text),
             &format!("Rectangular Pattern{}", row.ordinal),
         );
-        if let Some(_popup) = ui.begin_popup_context_item()
+        if let Some(_popup) = ui.item_menu(None)
             && ui
                 .menu_row_config("Edit Pattern")
                 .enabled(action.dispatchable(state))
@@ -267,7 +267,7 @@ fn sketch_context_menu(
         view.origin_folder_chosen = false;
         actions.push(select);
     }
-    let Some(_popup) = ui.begin_popup_context_item() else {
+    let Some(_popup) = ui.item_menu(None) else {
         return;
     };
     let is_spatial = row.inspection.as_ref().is_ok_and(|info| info.plane == "3D");

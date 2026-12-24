@@ -39,6 +39,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_selection_view(&mut commands);
         commands.section_view = self.frame.section_view.clone();
         commands.constraint_dialog = self.frame.constraint_dialog;
+        self.apply_constraint_filters(&mut commands);
         commands.text_editor = self.shown_text_editor();
         commands.drawing_prompt = self.frame.drawing_prompt.shown.clone();
         commands.chooses_model_file = self.frame.drawing_prompt.chooses_model;
@@ -56,6 +57,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_sketch_grid(&mut commands);
         self.apply_origin_items(&mut commands);
         self.apply_sketch_annotations(&mut commands);
+        self.apply_sketch_pick(&mut commands);
+        self.apply_measure(&mut commands);
         self.apply_gizmo_lines(&mut commands);
         self.apply_free_move(&mut commands);
         self.apply_placement(&mut commands);

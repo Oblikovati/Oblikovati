@@ -123,11 +123,6 @@ fn parameters_opens_table(_world: &mut BddWorld) {
     expect::not_implemented("Parameters opens with the model-parameter table");
 }
 
-#[when("Done is clicked without editing a parameter")]
-fn done_without_editing_param(world: &mut BddWorld) {
-    ops::run_transform(world, "rotate", [0.0, 0.0], "45 deg");
-}
-
 #[then("Rotate remains open with blank Angle and disabled Apply")]
 fn rotate_remains_open_blank_disabled(_world: &mut BddWorld) {
     expect::not_implemented("Rotate remains open with blank Angle and disabled Apply");

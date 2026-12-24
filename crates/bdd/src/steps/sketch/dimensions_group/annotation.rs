@@ -1,0 +1,274 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Mouse and keyboard work with the text of a dimension in the live window (#4430).
+//!
+//! A step names a dimension by the text that the user reads, such as "(15)". A step fails if the
+//! window does not show that text.
+
+use super::super::{
+    pick::{self, Target},
+    shared::{open_ribbon_tool, tap_key},
+    shared_asserts::active_sketch_entities,
+};
+use super::ops::fetch_active_dimensions;
+use crate::{a11y::A11yNode, steps::expect, wait::wait_for, world::BddWorld};
+use std::time::Duration;
+
+const LABEL_TIME: Duration = Duration::from_millis(3000);
+/// One Escape must end its action before the next one: the first closes the editor only.
+const ESCAPE_TIME: Duration = Duration::from_millis(500);
+/// The place in the scenario state for the shape before an action.
+const SHAPE_BEFORE: &str = "shape_before";
+/// The place in the scenario state for the text of the dimension in work.
+const TEXT_IN_WORK: &str = "text_in_work";
+/// A movement below this length, in centimeters, is not visible.
+const VISIBLE_MOVE_CM: f64 = 0.001;
+/// Signs that the application writes before the number of a radius or a diameter.
+const SIZE_SIGNS: [char; 3] = ['\u{2300}', '\u{00D8}', 'R'];
+
+/// The number and the parentheses of a label, without the unit and the sign of a diameter.
+///
+/// # Example
+/// `plain_text("\u{2300}40 mm") == "40"`
+pub(super) fn plain_text(label: &str) -> &str {
+    let is_unit = |c: char| c.is_alphabetic() || c == '\u{00B0}';
+    let text = label.trim().trim_end_matches(is_unit).trim_end();
+    text.trim_start_matches(SIZE_SIGNS).trim()
+}
+
+fn is_label(node: &A11yNode, text: &str) -> bool {
+    node.role != "button" && plain_text(&node.name) == text && node.center().is_some()
+}
+
+/// The position on the screen of the dimension with the text `text`.
+///
+/// # Example
+/// `annotation::place(world, "(15)")`
+pub(super) fn place(world: &BddWorld, text: &str) -> [i16; 2] {
+    let found = wait_for(LABEL_TIME, || {
+        let nodes = world.query_widgets().ok()?;
+        nodes.iter().find(|node| is_label(node, text))?.bounds
+    });
+    let found = found.map(|bounds| pick::clear_place(world, bounds));
+    found.unwrap_or_else(|| {
+        let nodes = world.query_widgets().unwrap_or_default();
+        let with_digit = |name: &String| name.contains(|c: char| c.is_ascii_digit());
+        let names = nodes.into_iter().map(|node| node.name);
+        let shown: Vec<_> = names.filter(with_digit).collect();
+        panic!("dimension {text:?}: expected its text in the view, found {shown:?}")
+    })
+}
+
+/// The text that the view writes for the first dimension of the sketch.
+///
+/// # Example
+/// `annotation::first_text(world) == "(15)"`
+pub(super) fn first_text(world: &BddWorld) -> String {
+    let rows = fetch_active_dimensions(world);
+    let first = rows.first().expect("a dimension in the sketch");
+    let number = (first.value * 10.0 * 1000.0).round() / 1000.0;
+    match first.driven {
+        true => format!("({number})"),
+        false => number.to_string(),
+    }
+}
+
+/// True when the view shows the dimension `text` now.
+///
+/// # Example
+/// `annotation::is_shown(world, "(20)")`
+pub(super) fn is_shown(world: &BddWorld, text: &str) -> bool {
+    let nodes = world.query_widgets().expect("query widgets");
+    nodes.iter().any(|node| is_label(node, text))
+}
+
+/// The view shows each dimension text of `texts`.
+///
+/// # Example
+/// `annotation::shown(world, &["40", "(20)"])`
+pub(super) fn shown(world: &BddWorld, texts: &[&str]) {
+    for text in texts {
+        place(world, text);
+    }
+}
+
+/// The view does not show the dimension `text`.
+///
+/// # Example
+/// `annotation::absent(world, "(20)")`
+pub(super) fn absent(world: &BddWorld, text: &str) {
+    let gone = wait_for(LABEL_TIME, || (!is_shown(world, text)).then_some(()));
+    assert!(gone.is_some(), "dimension {text:?}: expected no such text");
+}
+
+/// Click the text of a dimension, as with the active Dimension tool.
+///
+/// # Example
+/// `annotation::click(world, "(15)")`
+pub(super) fn click(world: &mut BddWorld, text: &str) {
+    let at = place(world, text);
+    world.click_at(at).expect("click the dimension");
+}
+
+/// Right-click the text of a dimension.
+///
+/// # Example
+/// `annotation::right_click(world, "8")`
+pub(super) fn right_click(world: &mut BddWorld, text: &str) {
+    let at = place(world, text);
+    world.right_click_at(at).expect("right-click the dimension");
+}
+
+/// Right-click the dimension `text` and choose `row` in its menu.
+///
+/// # Example
+/// `annotation::choose_in_menu(world, "15", "Driven Dimension")`
+pub(super) fn choose_in_menu(world: &mut BddWorld, text: &str, row: &str) {
+    right_click(world, text);
+    choose_row(world, row);
+}
+
+/// Choose `row` in the open menu.
+///
+/// # Example
+/// `annotation::choose_row(world, "Aligned")`
+pub(super) fn choose_row(world: &mut BddWorld, row: &str) {
+    expect::text_shown(world, &[row]);
+    let clicked = world.click_widget(row);
+    clicked.unwrap_or_else(|cause| panic!("menu row {row:?}: {cause}"));
+    expect::menu_open(world, false);
+}
+
+/// Start General Dimension from the ribbon.
+///
+/// # Example
+/// `annotation::start_tool(world)`
+pub(super) fn start_tool(world: &mut BddWorld) {
+    open_ribbon_tool(world, "Constrain", "Dimension");
+    expect::status(world, &["Select an entity"]);
+}
+
+/// Pick `target` with the active tool and choose what the dimension measures.
+///
+/// # Example
+/// `annotation::pick_and_measure(world, Target::Line, "Aligned")`
+pub(super) fn pick_and_measure(world: &mut BddWorld, target: Target, measure: &str) {
+    pick::click(world, target);
+    expect::status(world, &["Click the place of the text"]);
+    pick::right_click(world, Target::Empty);
+    choose_row(world, measure);
+}
+
+/// Click a free place: the active tool puts the text of the dimension there.
+///
+/// # Example
+/// `annotation::place_text(world)`
+pub(super) fn place_text(world: &mut BddWorld) {
+    pick::click(world, Target::Empty);
+}
+
+/// Type `value` in the open value editor and accept it with Return.
+///
+/// # Example
+/// `annotation::type_value(world, "40")`
+pub(super) fn type_value(world: &mut BddWorld, value: &str) {
+    expect::text_shown(world, &["Edit Dimension"]);
+    world.type_text(value).expect("type the size");
+    tap_key(world, "Return");
+    expect::text_absent(world, &["Edit Dimension"]);
+}
+
+/// Press Escape `times` times, each time as a separate action.
+///
+/// # Example
+/// `annotation::escape(world, 2)`
+pub(super) fn escape(world: &mut BddWorld, times: usize) {
+    for _ in 0..times {
+        tap_key(world, "Escape");
+        std::thread::sleep(ESCAPE_TIME);
+    }
+}
+
+/// Keep the text of the dimension that later steps call "the annotation".
+///
+/// # Example
+/// `annotation::note_text(world, "45"); annotation::noted_text(world)`
+pub(super) fn note_text(world: &mut BddWorld, text: &str) {
+    shown(world, &[text]);
+    world.sketch.kv.insert(TEXT_IN_WORK.into(), text.into());
+}
+
+/// The text that [`note_text`] keeps.
+///
+/// # Example
+/// `annotation::noted_text(world)`
+pub(super) fn noted_text(world: &BddWorld) -> String {
+    let text = world.sketch.kv.get(TEXT_IN_WORK).cloned();
+    text.expect("the annotation: expected an earlier step that names it")
+}
+
+/// Keep the positions and the radii of the sketch, to compare them after an action.
+///
+/// # Example
+/// `annotation::note_shape(world); annotation::shape_unmoved(world)`
+pub(super) fn note_shape(world: &mut BddWorld) {
+    let shape = serde_json::to_string(&shape(world)).expect("shape as JSON");
+    world.sketch.kv.insert(SHAPE_BEFORE.into(), shape);
+}
+
+/// No point and no radius of the sketch changed visibly after [`note_shape`].
+///
+/// # Example
+/// `annotation::shape_unmoved(world)`
+pub(super) fn shape_unmoved(world: &BddWorld) {
+    let same = wait_for(LABEL_TIME, || same_shape(world).then_some(()));
+    let (before, now) = (noted_shape(world), shape(world));
+    assert!(
+        same.is_some(),
+        "sketch shape: expected {before:?}, got {now:?}"
+    );
+}
+
+fn noted_shape(world: &BddWorld) -> Vec<f64> {
+    let before = world.sketch.kv.get(SHAPE_BEFORE);
+    let before = before.expect("shape before the action: expected a step that keeps it");
+    serde_json::from_str(before).expect("shape as JSON")
+}
+
+fn same_shape(world: &BddWorld) -> bool {
+    let (before, now) = (noted_shape(world), shape(world));
+    let mut pairs = before.iter().zip(&now);
+    before.len() == now.len() && pairs.all(|(a, b)| (a - b).abs() < VISIBLE_MOVE_CM)
+}
+
+/// A point or a radius of the sketch changed visibly after [`note_shape`].
+///
+/// # Example
+/// `annotation::note_shape(world); annotation::shape_changed(world)`
+pub(super) fn shape_changed(world: &BddWorld) {
+    let changed = wait_for(LABEL_TIME, || (!same_shape(world)).then_some(()));
+    assert!(changed.is_some(), "sketch shape: expected a visible change");
+}
+
+/// The first circle of the sketch has the radius `millimetres`.
+///
+/// # Example
+/// `annotation::circle_has_radius(world, 20.0)`
+pub(super) fn circle_has_radius(world: &BddWorld, millimetres: f64) {
+    let rows = active_sketch_entities(world);
+    let circle = rows.iter().find(|row| row.kind == "circle");
+    let radius = circle.expect("a circle in the sketch").radius * 10.0;
+    let same = (radius - millimetres).abs() < VISIBLE_MOVE_CM;
+    assert!(
+        same,
+        "circle radius: expected {millimetres} mm, got {radius} mm"
+    );
+}
+
+fn shape(world: &BddWorld) -> Vec<f64> {
+    let rows = active_sketch_entities(world).into_iter();
+    let numbers = |row: oblikovati_api::wire::SketchEntityInfo| {
+        let points = row.points.unwrap_or_default().into_iter().flatten();
+        points.flatten().chain([row.radius]).collect::<Vec<f64>>()
+    };
+    rows.flat_map(numbers).collect()
+}

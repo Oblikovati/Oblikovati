@@ -75,6 +75,10 @@ fn a_modal_dialog_a_tooltip_and_a_submenu_row_are_told() {
     let widgets = reported(|ui| {
         ui.tip_text("Finish the sketch");
         let _closed = ui.sub_menu("Button Size");
+        ui.open_popup("##row");
+        if let Some(_menu) = ui.popup_menu("##row") {
+            ui.menu_row("Close");
+        }
         ui.open_popup("Save As");
         if let Some(_dialog) = ui.modal_dialog("Save As") {
             ui.plain_text("File name");
@@ -83,7 +87,9 @@ fn a_modal_dialog_a_tooltip_and_a_submenu_row_are_told() {
     let expected = [
         (Role::StaticText, "Finish the sketch", true, None),
         (Role::ListItem, "Button Size", true, None),
-        (Role::Dialog, "Save As", true, None),
+        (Role::Menu, "Menu", true, None),
+        (Role::ListItem, "Close", true, None),
+        (Role::ModalDialog, "Save As", true, None),
         (Role::StaticText, "File name", true, None),
     ];
     assert_eq!(states(&widgets), expected);
@@ -127,7 +133,7 @@ fn only_the_open_page_tab_is_checked() {
     assert_eq!(states(&widgets), expected);
 }
 
-const RAW_CONTROLS: [&str; 19] = [
+const RAW_CONTROLS: [&str; 21] = [
     "ui.menu_item(",
     "ui.menu_item_config(",
     "ui.checkbox(",
@@ -141,6 +147,8 @@ const RAW_CONTROLS: [&str; 19] = [
     "ui.text_disabled(",
     "ui.tooltip_text(",
     "ui.begin_modal_popup(",
+    "ui.begin_popup(",
+    "ui.begin_popup_context_item(",
     "ui.begin_menu(",
     "ui.text_colored(",
     "ui.button(",

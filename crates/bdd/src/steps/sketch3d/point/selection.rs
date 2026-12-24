@@ -181,12 +181,8 @@ fn given_editing_sketch_no_command(world: &mut BddWorld) {
 
 #[given(regex = r"^the line's geometric constraint glyph is (shown|hidden)$")]
 fn given_set_line_constraint_glyph_visibility(world: &mut BddWorld, vis: String) {
-    let label = if vis == "shown" {
-        "Show All Constraints"
-    } else {
-        "Hide All Constraints"
-    };
-    click_control(world, label);
+    let key = if vis == "shown" { "F8" } else { "F9" };
+    world.tap_key(key).expect("key of the glyphs");
 }
 
 #[given("the center point is selected")]
@@ -202,12 +198,8 @@ fn then_center_point_unselected_color(_world: &mut BddWorld, step: &cucumber::gh
 }
 
 #[then(regex = r"^the line's constraint glyph is (shown|hidden)$")]
-fn then_assert_line_constraint_glyph_visibility(
-    _world: &mut BddWorld,
-    _vis: String,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn then_assert_line_constraint_glyph_visibility(world: &mut BddWorld, vis: String) {
+    crate::steps::sketch3d::marks::are_shown(world, vis == "shown");
 }
 
 #[then("the generic 3D sketch marking menu offers Line and Finish 3D Sketch")]

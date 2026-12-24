@@ -38,6 +38,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_route_free_move_event(event)
             || self.try_route_navigation_event(event)
             || self.try_route_pointer_event(event)
+            || self.try_route_relation_click(event)
             || self.try_route_sketch3d_pointer_event(event)
     }
 
@@ -228,7 +229,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn escape_active_interaction(&mut self) {
-        if self.close_viewport_menu()
+        if self.dismiss_constraint_dialog()
+            || self.close_viewport_menu()
             || self.cancel_drawing_prompt()
             || self.cancel_text()
             || self.cancel_viewport_pick()
@@ -239,6 +241,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.escape_placement()
             || self.close_select_other()
             || self.cancel_label_drag()
+            || self.end_measure()
+            || self.end_spatial_relation()
+            || self.close_spatial_pick_list()
+            || self.end_spatial_marks()
             || self.dismiss_active_domain_panel()
             || self.end_sheet_command()
             || self.clear_selection_without_tool()
@@ -463,25 +469,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-/// The events of the next frame; a press or a wheel turn that follows a pointer move waits for one frame more.
+/// The events of the next frame; a button or a wheel turn that follows a pointer move waits for one frame more.
 ///
 /// Dear ImGui refuses the press on a tab while the pointer was above another control in the frame
 /// before. A slow frame receives the move and the press together, and the click was lost (#4308).
 /// The wheel waits too: the panel that the pointer left would take it until the next frame.
+/// A release waits, because a window that the user drags would lose the last part of the move.
 ///
 /// Example: `take_frame_events(&mut pending)` with a move and a press leaves the press in `pending`.
 pub(super) fn take_frame_events(pending: &mut Vec<ViewportEvent>) -> Vec<ViewportEvent> {
     let mut moved = false;
-    let press_after_move = pending.iter().position(|event| match event {
+    let next_after_move = pending.iter().position(|event| match event {
         ViewportEvent::Input(ViewportInput::Motion { .. }) => {
             moved = true;
             false
         }
-        ViewportEvent::Input(
-            ViewportInput::Button { pressed: true, .. } | ViewportInput::Wheel { .. },
-        ) => moved,
+        ViewportEvent::Input(ViewportInput::Button { .. } | ViewportInput::Wheel { .. }) => moved,
         _ => false,
     });
-    let later = press_after_move.map(|index| pending.split_off(index));
+    let later = next_after_move.map(|index| pending.split_off(index));
     std::mem::replace(pending, later.unwrap_or_default())
 }

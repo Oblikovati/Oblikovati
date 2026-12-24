@@ -34,6 +34,7 @@ pub(crate) mod gizmo_lines;
 pub mod icon_bank_cache;
 pub(crate) mod in_place_return;
 mod marking_commands;
+pub(crate) mod measure_panel;
 pub mod model_browser;
 pub mod operation_dialogs;
 pub mod part_panel_interaction;
@@ -48,6 +49,7 @@ pub mod shell_panels;
 pub mod sketch3d_interaction;
 pub mod sketch3d_panels;
 mod sketch_options_panel;
+pub(crate) mod sketch_pick_cue;
 pub mod software_update;
 pub mod view_models;
 mod viewport_legends;
@@ -79,7 +81,10 @@ pub use operation_dialogs::component_creation::types::*;
 pub use operation_dialogs::component_properties::{
     GuiComponentMass, GuiComponentProperties, GuiPropertyTab,
 };
-pub use operation_dialogs::constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState};
+pub use operation_dialogs::constraint_dialog::{
+    GuiConstraintDialogKind, GuiConstraintDialogState, GuiNoticedDimension,
+};
+pub use operation_dialogs::constraint_visibility::GuiConstraintFilters;
 pub use operation_dialogs::drawing_prompt::GuiDrawingPrompt;
 pub use operation_dialogs::format_text::{
     GuiRichText, GuiTextChoice, GuiTextEdit, GuiTextEditor, GuiTextEmphasis, GuiTextRun,
@@ -163,6 +168,7 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) command_window: DeclarativeCommandWindow,
     pub(crate) model_browser: DeclarativeModelBrowser,
     pub(crate) software_update: DeclarativeSoftwareUpdate,
+    pub(crate) measure: measure_panel::MeasureWindow,
     pub(crate) command_search: CatalogCommandSearch,
     pub(crate) quick_access: DeclarativeQuickAccess,
     pub(crate) ribbon: DeclarativeRibbon,
@@ -189,6 +195,7 @@ impl EngineDeclarativeDocks {
         self.operation_dialogs.register_dockable(registry)?;
         self.command_window.register_dockable(registry)?;
         self.model_browser.register_dockable(registry)?;
+        self.measure.register_dockable(registry)?;
         self.software_update.register_dockable(registry)
     }
 }

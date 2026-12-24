@@ -90,7 +90,7 @@ pub(crate) fn document_list_control(
                 ui.open_popup(DOCUMENT_LIST_MENU);
             }
             drop(border);
-            if let Some(_menu) = ui.begin_popup(DOCUMENT_LIST_MENU) {
+            if let Some(_menu) = ui.popup_menu(DOCUMENT_LIST_MENU) {
                 arrangement_rows(ui);
                 ui.separator();
                 document_rows(ui, state, actions);
@@ -127,7 +127,7 @@ impl WindowSwitcher {
         if clicked {
             ui.open_popup(SWITCH_MENU);
         }
-        let Some(_menu) = ui.begin_popup(SWITCH_MENU) else {
+        let Some(_menu) = ui.popup_menu(SWITCH_MENU) else {
             return;
         };
         if ui.menu_row("Home") {
@@ -205,7 +205,7 @@ impl TabMenu {
         if ui.is_item_clicked_with_button(imgui::MouseButton::Right) {
             ui.open_popup(&identity);
         }
-        if let Some(_menu) = ui.begin_popup(&identity) {
+        if let Some(_menu) = ui.popup_menu(&identity) {
             self.items(ui, state, row, actions);
             ui.dummy([0., 4.]);
         }
@@ -221,7 +221,7 @@ impl TabMenu {
         if ui.is_item_clicked_with_button(imgui::MouseButton::Right) {
             ui.open_popup(IDENTITY);
         }
-        if let Some(_menu) = ui.begin_popup(IDENTITY)
+        if let Some(_menu) = ui.popup_menu(IDENTITY)
             && (ui.menu_row("Close Tabs") || ui.menu_row("Close All"))
         {
             actions.extend(tab_closes(state, None));

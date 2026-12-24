@@ -34,6 +34,7 @@ pub(super) fn draw(context: &PanelDrawContext<'_>, panel: RibbonPanel, expansion
                 | imgui::WindowFlags::NO_FOCUS_ON_APPEARING,
         )
         .build(|| {
+            tell_window(ui, panel, "title strip");
             let muted = ui.begin_disabled(true);
             ui.small_push_button("   Pin##additional-pin");
             draw_pin(ui);

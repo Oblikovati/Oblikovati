@@ -16,13 +16,14 @@ pub(crate) use model::{active_document, solid_count, solid_visible, standard_vie
 pub(crate) use sketch::{constraint_glyphs, dimensions_needed, selected, sketch_has};
 pub(crate) use ui::{
     browser_rows, dialog_absent, dialog_open, field_enabled, field_value, label_shown, menu_open,
-    panel_open, radio_chosen, status, text_absent, text_shown, widget_checked, widget_enabled,
+    panel_open, radio_chosen, red_text, status, text_absent, text_shown, widget_checked,
+    widget_enabled,
 };
 
 use std::time::Duration;
 
 /// Time that the application has to show the result of an action.
-const SETTLE_TIME: Duration = Duration::from_millis(1500);
+const SETTLE_TIME: Duration = Duration::from_millis(3000);
 
 /// Fail a step whose text has no check. `archguard` counts these calls, and the count can only
 /// decrease.

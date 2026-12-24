@@ -96,7 +96,8 @@ pub use document_sketch::{
     SketchPlaneResolver, SketchReadinessError, SketchSolveDiagnostics, WorkPlaneOrigin,
     WrappedCylinderPlacement,
 };
-pub use kernel::{PlanarSplineDefinition, PlanarSplineSample, SketchKernelService};
+pub use kernel::{SketchKernelService, SketchMeasurePick};
+pub use reservations::SketchDimensionNameReservations;
 pub use settings::SketchSettingsService;
 pub use sketch::{
     OwnedSketchGeometry, Sketch2D, SketchEntityId, SketchError, SketchPlane, SketchPlaneOptions,

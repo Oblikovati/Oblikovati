@@ -6,7 +6,6 @@ use super::constraint_ops::{
     assert_ui_contains, constraints3d, has_constraint, ids_of_kind, search_commands,
     set_camera_view, start_tool,
 };
-use crate::steps::expect;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::types::{GEO3_D_EQUAL, SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_LINE};
@@ -65,14 +64,8 @@ fn click_command_search_and_type_equal(world: &mut BddWorld) {
 #[then("the top visible result is \"Equal\" under \"3D Sketch > Constrain > Equal\"")]
 #[then("the next visible result is \"Equal\" under \"Sketch > Constrain > Equal\"")]
 #[then("a further visible result is \"Mirror\" under \"3D Model > Pattern > Mirror\"")]
-fn equal_search_results(world: &mut BddWorld) {
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|h| h.contains("Equal"))
-    );
+fn equal_search_results(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[when("the user clicks the result under \"3D Sketch > Constrain > Equal\"")]
@@ -212,8 +205,8 @@ fn existing_segments_unchanged(world: &mut BddWorld) {
 }
 
 #[then("the selected curve appears blue")]
-fn selected_curve_appears_blue(_world: &mut BddWorld) {
-    expect::not_implemented("the selected curve appears blue");
+fn selected_curve_appears_blue(world: &mut BddWorld) {
+    super::pick_colour::is_highlighted(world);
 }
 
 #[then("the pick cue identifies \"1. Curve (3D Sketch1)\"")]

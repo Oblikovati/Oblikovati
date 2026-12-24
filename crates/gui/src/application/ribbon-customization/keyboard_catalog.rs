@@ -297,7 +297,8 @@ mod tests {
         let bindings = oblikovati_command_core::Keymap::desktop_defaults().catalog();
         assert_eq!(filtered(&bindings, "home", 2, 1).len(), 1);
         assert!(filtered(&bindings, "home", 1, 1).is_empty());
-        assert_eq!(filtered(&bindings, "constraints", 3, 2).len(), 1);
+        // F9 of a 2D sketch, and F8 and F9 of a 3D sketch (#4431).
+        assert_eq!(filtered(&bindings, "constraints", 3, 2).len(), 3);
         let table = clipboard_table(&bindings);
         assert!(table.contains("Ctrl+Z\tUndo\tbuiltin\tApplication"));
         let names: Vec<_> = table

@@ -74,6 +74,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.active_sketch().is_some()
             && self.frame.sketch_move.is_none()
             && self.workspace.repl().active_tool().is_none()
+            && !self.workspace.sketch_measure_runs()
     }
 
     /// Select the mark at `position`, and start the drag of a dimension label. `None` when there is
@@ -91,6 +92,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .select_sketch_constraint(mark.constraint, extend)
         {
+            let place = self.sketch_position(position).ok();
+            let near =
+                place.map(|(point, radius)| self.workspace.sketch_entities_near(point, radius));
+            self.note_sketch_pick(position, &near.unwrap_or_default());
             self.report_sketch_selection();
         }
         self.frame.marks.drag = mark.dimension.then_some(LabelDrag {

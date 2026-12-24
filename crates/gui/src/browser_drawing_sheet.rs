@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Drawing browser sheet-branch rendering, context menus, double-click activation, and root paste menu.
+use crate::accessible_controls::AccessibleControls;
 use crate::application::workspace_layout::browser_view::BrowserView;
 use crate::declarative::view_models::drawing::GuiDrawingDocument as DrawingDocument;
 use crate::{GuiCommandState, GuiDrawingSheetAction, GuiShellAction};
@@ -86,7 +87,7 @@ pub(crate) fn sheet_branch_node<'a>(
         view.selected_drawing_sheet = Some(sheet_index);
         ui.open_popup(&popup_id);
     }
-    if let Some(_popup) = ui.begin_popup(&popup_id)
+    if let Some(_popup) = ui.popup_menu(&popup_id)
         && let (Some(doc_id), Some(doc)) = (state.document, drawing)
     {
         sheet_context_menu(ui, doc_id, doc, sheet_index, view, actions);
@@ -198,7 +199,7 @@ pub(crate) fn drawing_root_row(
     if ui.is_item_hovered() && ui.is_mouse_released(MouseButton::Right) {
         ui.open_popup(DRAWING_ROOT_MENU);
     }
-    if let Some(_popup) = ui.begin_popup(DRAWING_ROOT_MENU)
+    if let Some(_popup) = ui.popup_menu(DRAWING_ROOT_MENU)
         && let Some(doc_id) = state.document
     {
         let has_copied = view.copied_drawing_sheet;

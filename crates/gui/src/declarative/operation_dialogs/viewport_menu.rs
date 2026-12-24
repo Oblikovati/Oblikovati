@@ -162,7 +162,7 @@ fn draw_popup(
     look: &ViewportMenuLook<'_>,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let Some(_popup) = ui.begin_popup(POPUP) else {
+    let Some(_popup) = ui.popup_menu(POPUP) else {
         return;
     };
     let Some(menu) = menu else {
@@ -284,8 +284,6 @@ fn draw_row(
     if item.enabled(enabled).build() {
         actions.push(row.action.clone());
     }
-    let role = crate::GuiAccessibleRole::Button;
-    crate::accessibility::record_last_item(ui, role, &row.label, enabled);
 }
 
 /// A row that opens more rows beside it.

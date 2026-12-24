@@ -10,7 +10,7 @@ use crate::{
     workspace::Workspace,
     workspace_sketch_commit::{edited_sketch, tool_session},
 };
-use oblikovati_api::wire::CommandLineResult;
+use oblikovati_api::{types::SketchEntityKind, wire::CommandLineResult};
 use oblikovati_command_core::{SketchOverlaySampler, SketchRenderPlane, ToolPick};
 use oblikovati_foundation::DocumentId;
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchKernelService};
@@ -52,6 +52,28 @@ impl<F: DocumentFiles> Workspace<F> {
     pub fn sketch_entity_near(&self, point: [f64; 2], radius: f64) -> Option<(u64, [f64; 2])> {
         let found = SketchKernelService::pick_nearest(self.edited_geometry()?, point, radius)?;
         Some((found.entity.0, found.position))
+    }
+
+    /// Each entity of the edited sketch at most `radius` from `point`, with its kind: first the
+    /// points and then the curves, the nearest one first. All lengths are in centimeters.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.sketch_entities_near([0.0, 0.0], 0.5).is_empty());
+    /// ```
+    pub fn sketch_entities_near(
+        &self,
+        point: [f64; 2],
+        radius: f64,
+    ) -> Vec<(u64, SketchEntityKind)> {
+        let Some(sketch) = self.edited_geometry() else {
+            return Vec::new();
+        };
+        let near = SketchKernelService::pick_all_near(sketch, point, radius).into_iter();
+        near.filter_map(|found| Some((found.entity.0, sketch.entity_kind(found.entity).ok()?)))
+            .collect()
     }
 
     /// Give a click on the sketch plane to the active sketch tool. A tool that has all its picks
@@ -144,9 +166,19 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 }
 
-/// The entity at most `radius` from `point` as a pick of a tool.
-pub(crate) fn entity_pick(sketch: &Sketch2D, point: [f64; 2], radius: f64) -> Option<ToolPick> {
-    let found = SketchKernelService::pick_nearest(sketch, point, radius)?;
+/// The entity at most the radius from the point as a pick of a tool. With `curve_points`, the ends
+/// and the centers of the curves come before the curves.
+pub(crate) fn entity_pick(
+    sketch: &Sketch2D,
+    (point, radius): ([f64; 2], f64),
+    curve_points: bool,
+) -> Option<ToolPick> {
+    let found = if curve_points {
+        let near = SketchKernelService::pick_all_near(sketch, point, radius);
+        near.into_iter().next()?
+    } else {
+        SketchKernelService::pick_nearest(sketch, point, radius)?
+    };
     let [x, y] = found.position;
     let is_curve = found.curve.is_some();
     Some(ToolPick::Entity {

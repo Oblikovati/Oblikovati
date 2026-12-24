@@ -8,7 +8,10 @@ use crate::{
     steps::{
         drawing::{
             helpers::{list_views, refresh_drawing_state, sheet_mm_to_screen},
-            view_ui::{PREVIEW, middle, start_view_command, view_on_screen, wait_for_marks},
+            view_ui::{
+                PREVIEW, middle, parent_view as parent, start_view_command, view_on_screen,
+                wait_for_marks,
+            },
         },
         expect,
     },
@@ -22,15 +25,6 @@ const PANEL: &str = "Auxiliary View";
 const SELECT_PARENT: &str = "Select a parent view";
 const SELECT_EDGE: &str = "Select a linear model edge for view orientation";
 const SELECT_LOCATION: &str = "Select the view location";
-
-/// The base view that the user placed last.
-fn parent(world: &BddWorld) -> DrawingViewInfo {
-    let views = list_views(world);
-    let parent = views.iter().rfind(|view| view.type_ == "base");
-    parent
-        .cloned()
-        .unwrap_or_else(|| panic!("expected a base view, got {views:?}"))
-}
 
 fn auxiliary_views(world: &BddWorld) -> Vec<DrawingViewInfo> {
     let views = list_views(world).into_iter();

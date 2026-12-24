@@ -43,7 +43,7 @@ impl SectionViewUi {
             );
         }
         drop(disabled);
-        let Some(_popup) = ui.begin_popup(MENU_POPUP) else {
+        let Some(_popup) = ui.popup_menu(MENU_POPUP) else {
             return false;
         };
         for mode in [

@@ -75,6 +75,7 @@ fn create_constraint_reports_over_constrained(_world: &mut BddWorld) {
 
 #[when("the user click Cancel and press Escape")]
 fn click_cancel_and_press_escape(world: &mut BddWorld) {
+    common::click_ui(world, "Cancel");
     common::tap_key_step(world, "Escape");
 }
 

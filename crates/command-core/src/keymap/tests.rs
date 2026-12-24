@@ -247,6 +247,9 @@ fn a_chord_is_free_only_in_a_context_of_another_document() {
     let sketch = action("sketch", KeymapContext::Sketch2D);
     let drawing = action("drawing", KeymapContext::Drawing);
     assert!(Keymap::new(vec![sketch.clone(), drawing]).is_ok());
+    // A 2D and a 3D sketch are never open together, thus F8 can show the glyphs of each.
+    let spatial = action("spatial", KeymapContext::Sketch3D);
+    assert!(Keymap::new(vec![sketch.clone(), spatial]).is_ok());
     let refused = Keymap::new(vec![sketch, action("part", KeymapContext::Part)]);
     assert!(refused.unwrap_err().contains("\"sketch\""));
 }

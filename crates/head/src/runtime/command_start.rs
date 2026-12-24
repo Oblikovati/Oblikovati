@@ -38,8 +38,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.report_closed_placement();
         self.part_panel.cancel();
         self.sketch3d_panels.cancel();
-        self.frame.sheet_tool.end();
-        self.frame.sketch3d_selector_explicit = false;
+        self.frame.end_canvas_tools();
         if escape_repl {
             drop(self.workspace.escape_command_line());
         }

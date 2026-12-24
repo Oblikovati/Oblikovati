@@ -1,41 +1,52 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-diameter` part 3 (#4306).
 
-use super::ops;
+use super::super::pick::{self, Target};
+use super::{annotation, ops, round_tool};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
+/// The separate point of the fixture, on the sketch plane in centimeters.
+const RADIUS_TARGET: [f64; 2] = [0.395_398_75, 0.0];
+
 #[given("a separate point lies 3.9539875 mm to the right of the sketch origin")]
 fn separate_radius_target_point(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    expect::sketch_has(world, "point", 2);
 }
 
 #[when(
     "the user create a center-point circle using separate canvas clicks on the origin and that point"
 )]
 fn create_circle_on_origin_and_target(world: &mut BddWorld) {
-    ops::add_dimension(world, "diameter", "", "25 mm", false);
+    ops::open_ribbon_tool(world, "Sketch", "Circle");
+    pick::click(world, Target::At([0.0, 0.0]));
+    pick::click(world, Target::At(RADIUS_TARGET));
+    round_tool::has_radius(world, "circle", 3.953_987_5);
 }
 
 #[when("the user press Escape and invoke General Dimension with D")]
 fn escape_and_invoke_d(world: &mut BddWorld) {
-    ops::tap_key(world, "Escape");
+    round_tool::leave(world);
+    round_tool::press_d(world);
 }
 
 #[when("the user select the circle edge and place its annotation")]
 fn select_circle_edge_and_place(world: &mut BddWorld) {
-    ops::add_dimension(world, "diameter", "", "25 mm", false);
+    pick::click(world, Target::CirclePerimeter);
+    expect::status(world, &["Click the place of the text"]);
+    annotation::place_text(world);
 }
 
 #[then("Edit Dimension d45 initially shows 7.9079750 mm")]
-fn d45_shows_79079750(_world: &mut BddWorld) {
-    expect::not_implemented("Edit Dimension d45 initially shows 7.9079750 mm");
+fn d45_shows_79079750(world: &mut BddWorld) {
+    round_tool::editor_holds(world, "d45", "7.9079750 mm");
 }
 
 #[when("the user type 6 and press Enter then Escape")]
 fn type_6_enter_escape(world: &mut BddWorld) {
-    ops::tap_key(world, "Escape");
+    annotation::type_value(world, "6");
+    round_tool::leave(world);
 }
 
 #[then("the indicator reads 113 dimensions needed")]
@@ -45,23 +56,23 @@ fn indicator_113(world: &mut BddWorld) {
 
 #[then("the 7.908 annotation returns and the indicator reads 112 dimensions needed")]
 fn annotation_7908_and_112(world: &mut BddWorld) {
-    expect::label_shown(world, "7.908");
+    annotation::shown(world, &["7.908"]);
     expect::dimensions_needed(world, 112);
 }
 
 #[when("the user invoke General Dimension and select that circle")]
 fn invoke_d_and_select_circle(world: &mut BddWorld) {
-    ops::add_dimension(world, "diameter", "", "25 mm", false);
+    round_tool::select(world, Target::CirclePerimeter);
 }
 
 #[when("the user click to place another diameter annotation")]
 fn click_to_place_another_diameter(world: &mut BddWorld) {
-    ops::add_dimension(world, "diameter", "", "25 mm", false);
+    annotation::place_text(world);
 }
 
 #[then("Create Diameter Dimension reports Sketch dimension already exists")]
-fn create_diameter_reports_duplicate(_world: &mut BddWorld) {
-    expect::not_implemented("Create Diameter Dimension reports Sketch dimension already exists");
+fn create_diameter_reports_duplicate(world: &mut BddWorld) {
+    round_tool::exists_already(world, "Create Diameter Dimension");
 }
 
 #[then("Cancel is offered")]
@@ -70,72 +81,74 @@ fn cancel_is_offered(world: &mut BddWorld) {
 }
 
 #[then("General Dimension requests geometry again")]
-fn general_dimension_requests_geometry_again(_world: &mut BddWorld) {
-    expect::not_implemented("General Dimension requests geometry again");
+fn general_dimension_requests_geometry_again(world: &mut BddWorld) {
+    round_tool::asks_for_geometry(world);
 }
 
 #[when("the user invoke General Dimension and click the d45 annotation")]
 fn invoke_d_and_click_d45(world: &mut BddWorld) {
-    ops::add_dimension(world, "diameter", "", "25 mm", false);
+    round_tool::reopen(world, "6");
 }
 
 #[when("the user type 8 in place of its selected expression")]
 fn type_8_replacing_expression(world: &mut BddWorld) {
-    ops::type_value(world, "25");
+    round_tool::type_keys(world, "8");
 }
 
 #[then("the editor closes and General Dimension requests geometry")]
 fn editor_closes_and_d_requests_geometry(world: &mut BddWorld) {
-    ops::assert_widget_closed(world, "Cancel");
+    round_tool::asks_for_geometry(world);
 }
 
 #[then("the editor shows 6 mm")]
 fn editor_shows_6_mm(world: &mut BddWorld) {
-    expect::text_shown(world, &["6 mm"]);
+    round_tool::editor_holds(world, "d45", "6 mm");
 }
 
 #[then("the editor and General Dimension close and the MCAD Software is Ready")]
-fn editor_and_d_close_ready(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the editor and General Dimension close and the MCAD Software is Ready",
-    );
+fn editor_and_d_close_ready(world: &mut BddWorld) {
+    round_tool::editor_closed(world);
+    expect::status(world, &["Ready"]);
 }
 
 #[given(
     "the user opens Application Options, selects Sketch, enables Auto scale sketch geometries on initial dimension, and applies the setting"
 )]
-fn enable_auto_scale_in_application_options(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Scale");
+fn enable_auto_scale_in_application_options(_world: &mut BddWorld) {
+    expect::not_implemented("the option Auto scale sketch geometries on initial dimension");
 }
 
 #[given("the sketch contains a center-point circle and other geometry")]
 fn sketch_contains_circle_and_line(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    expect::sketch_has(world, "circle", 1);
+    expect::sketch_has(world, "line", 1);
 }
 
 #[when("General Dimension selects the circle edge and places a diameter annotation")]
 fn d_selects_circle_and_places_diameter(world: &mut BddWorld) {
-    ops::add_dimension(world, "diameter", "", "25 mm", false);
+    round_tool::select(world, Target::CirclePerimeter);
+    annotation::place_text(world);
 }
 
 #[then("Edit Dimension d0 opens with its value selected")]
-fn d0_opens_selected(_world: &mut BddWorld) {
-    expect::not_implemented("Edit Dimension d0 opens with its value selected");
+fn d0_opens_selected(world: &mut BddWorld) {
+    expect::text_shown(world, &["Edit Dimension : d0"]);
 }
 
 #[when("8 then Enter are pressed")]
 fn eight_then_enter_pressed(world: &mut BddWorld) {
-    ops::add_dimension(world, "diameter", "", "25 mm", false);
+    annotation::note_shape(world);
+    annotation::type_value(world, "8");
 }
 
 #[then("the 8 mm diameter is accepted")]
-fn eight_mm_diameter_accepted(_world: &mut BddWorld) {
-    expect::not_implemented("the 8 mm diameter is accepted");
+fn eight_mm_diameter_accepted(world: &mut BddWorld) {
+    round_tool::shows_size(world, "8", ("circle", 4.0));
 }
 
 #[then("existing sketch geometry visibly changes scale and placement")]
-fn existing_geometry_scales_and_moves(_world: &mut BddWorld) {
-    expect::not_implemented("existing sketch geometry visibly changes scale and placement");
+fn existing_geometry_scales_and_moves(world: &mut BddWorld) {
+    annotation::shape_changed(world);
 }
 
 #[given(

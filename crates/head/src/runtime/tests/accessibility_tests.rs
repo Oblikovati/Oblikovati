@@ -5,7 +5,7 @@
 use crate::accessibility::frame::FrameSemantics;
 use crate::runtime::{
     accessibility_legacy::collect_runtime_fallback_nodes,
-    accessibility_ui::{MAX_UI_ACCESSIBLE_NODES, UiNodeCollector, collect_gui_widgets_ui_nodes},
+    accessibility_ui::{MAX_HIDDEN_NODES, UiNodeCollector, collect_gui_widgets_ui_nodes},
 };
 use accesskit::{Role, Toggled};
 use oblikovati_command_core::{
@@ -15,20 +15,35 @@ use oblikovati_foundation::{Dimension, FeatureId};
 use oblikovati_gui::{BrowserFeatureRow, GuiAccessibleRole, GuiAccessibleWidget, GuiFrameEngine};
 
 #[test]
-fn collector_filters_empty_deduplicates_and_caps_at_max_nodes() {
+fn collector_removes_empty_and_double_nodes() {
     let mut out = UiNodeCollector::new();
     out.push("   ", Role::Label, [0.0, 0.0, 20.0, 12.0]);
     out.push("Degenerate", Role::Label, [10.0, 10.0, 10.0, 20.0]);
     out.push("Apply", Role::Button, [10.0, 20.0, 50.0, 34.0]);
     out.push("Apply", Role::Button, [10.0, 20.0, 50.0, 34.0]);
-    for i in 0..(MAX_UI_ACCESSIBLE_NODES + 20) {
-        let y = (i as f64) * 10.0;
-        out.push(&format!("Item{i}"), Role::Label, [0.0, y, 50.0, y + 8.0]);
-    }
     let nodes = out.finish();
-    assert_eq!(nodes.len(), MAX_UI_ACCESSIBLE_NODES);
-    assert_eq!(nodes[0].name, "Apply");
-    assert_eq!(nodes[0].role, Role::Button);
+    assert_eq!(nodes.len(), 1);
+    assert_eq!((&*nodes[0].name, nodes[0].role), ("Apply", Role::Button));
+}
+
+/// The Keyboard page of Customize lost its buttons below a list with more than 512 cells (#4404).
+#[test]
+fn a_long_list_does_not_remove_the_button_below_it() {
+    let widget = |label: String, bounds| GuiAccessibleWidget {
+        role: GuiAccessibleRole::Button,
+        label,
+        bounds,
+        enabled: true,
+        focused: false,
+        checked: None,
+        value: None,
+    };
+    let row = |index| widget(format!("Row {index}"), [0.; 4]);
+    let mut widgets: Vec<_> = (0..MAX_HIDDEN_NODES + 20).map(row).collect();
+    widgets.push(widget("Close".into(), [10., 20., 50., 34.]));
+    let nodes = collect_gui_widgets_ui_nodes(&widgets);
+    assert_eq!(nodes.len(), MAX_HIDDEN_NODES + 1);
+    assert_eq!(nodes.last().unwrap().name, "Close");
 }
 
 #[test]
@@ -195,4 +210,21 @@ fn radio_button_checked_emits_accesskit_radio_role_and_toggled_state() {
     assert_eq!(join.toggled(), Some(Toggled::True));
     assert_eq!(cut.role(), Role::RadioButton);
     assert_eq!(cut.toggled(), Some(Toggled::False));
+}
+
+#[test]
+fn the_window_button_tells_that_it_restores_a_maximized_window() {
+    let _lease = crate::test_context::acquire();
+    let _gui = super::lock_gui_runtime();
+    let files = oblikovati_workspace::MemoryDocumentFiles::default();
+    let mut rt = crate::runtime::DesktopRuntime::new(files, "0.171.0").unwrap();
+    let has = |tree: &accesskit::TreeUpdate, name: &str| {
+        tree.nodes
+            .iter()
+            .any(|(_, node)| node.label() == Some(name))
+    };
+    assert!(has(&rt.frame_semantics([1440, 900]).tree(), "Maximize"));
+    rt.frame.window_maximized = true;
+    let tree = rt.frame_semantics([1440, 900]).tree();
+    assert!(has(&tree, "Restore") && !has(&tree, "Maximize"));
 }

@@ -190,6 +190,9 @@ fn compact_row(
         let lit = ui.style_color(imgui::StyleColor::ButtonActive);
         let _lit = open.then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
         let clicked = crate::widget_abi::button(ui, panel.label(), size);
+        // A command can have the same name as its panel, such as Pattern (#4404).
+        let role = crate::GuiAccessibleRole::Button;
+        crate::accessibility::record_last_item(ui, role, &caption::panel_name(panel), true);
         group_key_tip(ui, panel, &context.owners);
         if clicked || display.take_keyboard_group(panel) {
             display.open_temporary(TemporaryPanel::Group(panel));
@@ -229,6 +232,8 @@ fn temporary_panel(
         .collapsible(false)
         .focused(focus)
         .build(|| {
+            let role = crate::GuiAccessibleRole::Toolbar;
+            crate::accessibility::record_current_window(ui, role, "Temporary ribbon panel");
             let local = temporary_contents(context, tab, layout, shown, display);
             keep = !local
                 && (ui.is_window_hovered_with_flags(

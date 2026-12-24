@@ -455,8 +455,14 @@ fn match_rank(desc: &CommandDescriptor, query: &str) -> Option<u8> {
     (name.contains(query)
         || id.contains(query)
         || alias.contains(query)
+        || has_each_word(&name, query)
         || matches_meta(desc, query))
     .then_some(2)
+}
+
+/// "X Parallel" also finds "XY Parallel" and "XZ Parallel", but not "Y Parallel".
+fn has_each_word(name: &str, query: &str) -> bool {
+    query.split_whitespace().all(|word| name.contains(word))
 }
 
 fn matches_meta(desc: &CommandDescriptor, query: &str) -> bool {

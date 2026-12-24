@@ -43,7 +43,7 @@ pub(super) fn model_state_indicator(
         ui.open_popup("##feature-model-states");
     }
     let indicator_hovered = ui.is_item_hovered();
-    if let Some(_popup) = ui.begin_popup("##feature-model-states") {
+    if let Some(_popup) = ui.popup_menu("##feature-model-states") {
         for (name, suppressed) in values {
             ui.plain_text(format!(
                 "{}: {}",

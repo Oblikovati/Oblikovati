@@ -6,6 +6,7 @@ use super::state::{
     right_click_viewport_offset, setup_two_segments, start_3d_sketch, toggle_constraints_key,
 };
 use crate::steps::expect;
+use crate::steps::sketch3d::marks;
 use crate::{
     steps::sketch3d::shared_live::{active_sketch3d_index, click_viewport_offset},
     world::BddWorld,
@@ -74,7 +75,7 @@ fn given_click_first_dim_line(world: &mut BddWorld) {
 
 #[given("the user clicks the first segment's geometric constraint glyph")]
 fn given_click_first_geom_glyph(world: &mut BddWorld) {
-    click_viewport_offset(world, -20, 15);
+    marks::click(world, 0);
 }
 
 #[when("the user right-clicks an unobstructed portion of its dimension line")]
@@ -207,13 +208,13 @@ fn when_esc_and_click_empty(world: &mut BddWorld) {
 #[when("the user clicks the same Z-marked glyph and right-clicks empty viewport space")]
 #[when("the user clicks the glyph on the first segment and right-clicks empty viewport space")]
 fn when_click_axis1_and_rclick_empty(world: &mut BddWorld) {
-    click_viewport_offset(world, -20, 15);
+    marks::click(world, 0);
     right_click_viewport_offset(world, -120, -120);
 }
 
 #[when("the user clicks the glyph on the second segment and right-clicks empty viewport space")]
 fn when_click_axis2_and_rclick_empty(world: &mut BddWorld) {
-    click_viewport_offset(world, 20, 15);
+    marks::click(world, 1);
     right_click_viewport_offset(world, -120, -120);
 }
 
@@ -239,7 +240,7 @@ fn when_esc_click_dim_and_rclick(world: &mut BddWorld, comp: String) {
 )]
 fn when_esc_click_axis1_rclick(world: &mut BddWorld) {
     world.tap_key("Escape").expect("press Escape");
-    click_viewport_offset(world, -20, 15);
+    marks::click(world, 0);
     right_click_viewport_offset(world, -120, -120);
 }
 

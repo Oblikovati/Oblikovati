@@ -4,6 +4,7 @@
 pub mod component_creation;
 pub mod component_properties;
 pub mod constraint_dialog;
+pub(super) mod constraint_visibility;
 pub mod drawing_prompt;
 pub mod format_text;
 pub(crate) mod inference_scope;
@@ -35,6 +36,7 @@ pub(crate) enum OperationWindow {
 pub(crate) struct OperationDialogs {
     section_view: section_view::SectionViewUi,
     constraint: constraint_dialog::ConstraintDialogUi,
+    visibility: constraint_visibility::ConstraintVisibilityUi,
     drawing_prompt: drawing_prompt::DrawingPromptUi,
     format_text: format_text::FormatTextUi,
     sketch_move: sketch_move::SketchMoveUi,
@@ -86,6 +88,7 @@ impl OperationDialogs {
         constraint_dialog::draw_tool_aids(ui, request);
         self.section_view.draw(ui, state, actions);
         self.constraint.draw(ui, state, actions);
+        self.visibility.draw(ui, state, actions);
         self.drawing_prompt.draw(ui, state, actions);
         self.format_text.draw(ui, state, actions);
         self.sketch_move.draw(ui, state, actions);

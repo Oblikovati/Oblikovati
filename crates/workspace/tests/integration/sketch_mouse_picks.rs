@@ -124,3 +124,27 @@ fn the_axes_of_the_edited_sketch_follow_its_plane() {
     let axes = bench.workspace.edited_sketch_axes().expect("yz");
     assert_eq!(axes[1][0], 0.0, "the axes of a YZ sketch have no X part");
 }
+
+#[test]
+fn the_dimension_tool_shows_the_chosen_size_before_the_click_that_places_it() {
+    let mut bench = SketchBench::open();
+    bench.add("circle", json!({"points": [[0.0, 0.0]], "radius": "20 mm"}));
+    start(&mut bench, "Sketch.Dimension");
+    assert_eq!(bench.workspace.dimension_preview([5.0, 5.0]), None);
+    click(&mut bench, [2.0, 0.0]);
+    let shown = |bench: &SketchBench| bench.workspace.dimension_preview([5.0, 5.0]);
+    assert_eq!(shown(&bench).expect("diameter").text, "40");
+    let radius = PanelValue::Choice("Radius".into());
+    bench.workspace.edit_active_tool_field("measure", radius);
+    let label = shown(&bench).expect("radius");
+    assert_eq!((label.text.as_str(), label.at), ("20", [5.0, 5.0, 0.0]));
+    let listed = bench.ok(
+        METHOD_SKETCH_DIMENSIONS,
+        json!({"sketchIndex": bench.sketch}),
+    );
+    assert_eq!(
+        listed["dimensions"],
+        json!([]),
+        "the document has no dimension"
+    );
+}

@@ -56,6 +56,27 @@ impl SketchConstraintSlice {
     pub const fn kind(&self) -> SketchConstraintKind {
         self.kind
     }
+
+    /// True for the relations that can hold a point. Their tools select the end of a line when
+    /// the click is on it; the other tools select the line.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{SketchConstraintKind, SketchConstraintSlice};
+    /// assert!(SketchConstraintSlice::new(SketchConstraintKind::Coincident).relates_points());
+    /// assert!(!SketchConstraintSlice::new(SketchConstraintKind::Tangent).relates_points());
+    /// ```
+    pub const fn relates_points(&self) -> bool {
+        matches!(
+            self.kind,
+            SketchConstraintKind::Coincident
+                | SketchConstraintKind::Fix
+                | SketchConstraintKind::Horizontal
+                | SketchConstraintKind::Vertical
+                | SketchConstraintKind::Symmetric
+                | SketchConstraintKind::GeneralDimension
+        )
+    }
 }
 
 impl CommandSlice for SketchConstraintSlice {

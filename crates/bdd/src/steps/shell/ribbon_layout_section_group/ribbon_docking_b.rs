@@ -3,6 +3,7 @@
 
 use super::common::*;
 use crate::steps::expect;
+use crate::steps::shell::tabs_docking_frame_group::{assert_sketch_environment, edit_sketch};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -29,11 +30,6 @@ fn document_switch_shows_sheet_metal(_world: &mut BddWorld) {
 fn expanded_title_part_with_top_ribbon(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_ribbon_populated(world);
-}
-
-#[when("the user right-clicks the lower Modify title")]
-fn expanded_title_right_click_lower_title(world: &mut BddWorld) {
-    right_click_control(world, "Ribbon");
 }
 
 #[when("the user right-clicks the lower Modify title and opens \"Docking Positions\"")]
@@ -89,7 +85,6 @@ fn expanded_title_select_current_top(world: &mut BddWorld) {
     click_control(world, "Top");
 }
 
-#[then("the menus and Modify additional command area close")]
 #[then("the menus and additional command area close")]
 #[then("the menus and Modify command area close")]
 fn expanded_title_menus_and_modify_close(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
@@ -149,11 +144,10 @@ fn expanded_title_top_without_modify(_world: &mut BddWorld) {
 #[given(
     "`fixtures/cad/planar-sketch-empty-xy.opd` is open with Sketch1 being edited in the MCAD Software"
 )]
-#[given(
-    "`fixtures/cad/planar-sketch-empty-xy.opd` is open and active in the MCAD Software with Sketch1 being edited"
-)]
 fn finish_sketch_open_top_docked_sketch(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/planar-sketch-empty-xy.opd");
+    edit_sketch(world, 0);
+    assert_sketch_environment(world);
 }
 
 #[given("an existing sketch is being edited with the ribbon docked at the top")]

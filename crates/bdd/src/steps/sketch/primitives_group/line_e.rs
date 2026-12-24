@@ -24,7 +24,7 @@ fn measure_closed_five(world: &mut BddWorld) {
 #[when("I press Ctrl+Z")]
 #[when("the user press Ctrl+Z")]
 fn ctrl_z(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Line");
+    common::undo_step(world);
 }
 
 #[then("annotation 4 and the shorter segment return")]

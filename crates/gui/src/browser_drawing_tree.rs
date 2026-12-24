@@ -50,7 +50,7 @@ pub(crate) fn use_sheet_format(
     if is_hovered && ui.is_mouse_released(imgui::MouseButton::Right) {
         ui.open_popup(&menu);
     }
-    if let Some(_menu) = ui.begin_popup(&menu) {
+    if let Some(_menu) = ui.popup_menu(&menu) {
         is_chosen |= crate::accessibility::menu_item(ui, "New Sheet");
     }
     if is_chosen {

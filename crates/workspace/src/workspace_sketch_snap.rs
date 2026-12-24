@@ -3,7 +3,9 @@
 //! Snap of a click in the edited sketch: to its entities first, then to its grid (#4308).
 
 use crate::{
-    workspace::Workspace, workspace_sketch_commit::tool_of, workspace_sketch_pick::entity_pick,
+    workspace::Workspace,
+    workspace_sketch_commit::{constraint_of, tool_of},
+    workspace_sketch_pick::entity_pick,
 };
 use oblikovati_command_core::{SketchApplicationOptions, ToolPick};
 use oblikovati_storage::DocumentFiles;
@@ -40,9 +42,20 @@ impl<F: DocumentFiles> Workspace<F> {
     pub(crate) fn sketch_pick_at(&self, point: [f64; 2], radius: f64) -> ToolPick {
         let sketch = self.edited_geometry().filter(|_| self.tool_uses_entities());
         sketch
-            .and_then(|sketch| entity_pick(sketch, point, radius))
+            .and_then(|sketch| entity_pick(sketch, (point, radius), self.tool_takes_points()))
             .or_else(|| self.chain_start_near(point, radius))
             .unwrap_or_else(|| ToolPick::Point2D(self.on_sketch_grid(point)))
+    }
+
+    /// True when the tool can use the end or the center of a curve. A tool that changes a curve,
+    /// such as Trim, needs the curve also when the click is near its end.
+    fn tool_takes_points(&self) -> bool {
+        let Some(tool) = self.state.repl.active_tool() else {
+            return false;
+        };
+        let id = tool.command_id();
+        let draws = tool_of(id).is_some_and(|tool| tool.draws_geometry());
+        draws || constraint_of(id).is_some_and(|relation| relation.relates_points())
     }
 
     /// The start of the line chain that the user draws, thus a click can close the chain.

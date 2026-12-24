@@ -9,7 +9,10 @@ mod sketches;
 pub use legacy_sketch::LegacySketchCandidate;
 pub use sketches::RestoredDocumentSketches;
 
-use crate::{document_sketch::DocumentSketches, reservations::SketchReservationMarks};
+use crate::{
+    document_sketch::DocumentSketches,
+    reservations::{SketchDimensionNameReservations, SketchReservationMarks},
+};
 use oblikovati_api::types::SketchSettings;
 use oblikovati_storage::{PackageCodecError, RawDocumentPackage};
 
@@ -56,6 +59,15 @@ impl SketchCodec {
         marks: SketchReservationMarks,
     ) -> Result<RawDocumentPackage, PackageCodecError> {
         sketches::with_sketch_reservations(package, value, marks)
+    }
+
+    /// Write the next dimension names into a package that has the sketches already. A name that a
+    /// deleted dimension had thus stays used after the document is opened again.
+    pub fn with_dimension_names(
+        package: &RawDocumentPackage,
+        names: &SketchDimensionNameReservations,
+    ) -> Result<RawDocumentPackage, PackageCodecError> {
+        sketches::with_dimension_names(package, names)
     }
 
     /// Convert supported legacy `model.sketches` without mutating or adopting the source package.

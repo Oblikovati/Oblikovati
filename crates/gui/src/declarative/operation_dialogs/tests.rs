@@ -2,11 +2,11 @@
 //! A pointer that tries each position of the window finds all controls of a dialog (#4308).
 use super::*;
 use crate::{
-    GuiConstraintDialogKind as Notice, GuiConstraintDialogState, GuiDrawingPrompt, GuiInputEvent,
-    GuiPointerButton, GuiSectionManipulationMode as Manipulation, GuiSectionStage as Stage,
-    GuiSectionViewAction, GuiSectionViewMode as Mode, GuiSectionViewSession,
-    GuiSketchMoveAction as Move, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy,
-    GuiSketchMoveStage, GuiSketchMoveStatus,
+    GuiConstraintDialogKind as Notice, GuiConstraintDialogState, GuiConstraintFilters,
+    GuiDrawingPrompt, GuiInputEvent, GuiNoticedDimension, GuiPointerButton,
+    GuiSectionManipulationMode as Manipulation, GuiSectionStage as Stage, GuiSectionViewAction,
+    GuiSectionViewMode as Mode, GuiSectionViewSession, GuiSketchMoveAction as Move,
+    GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage, GuiSketchMoveStatus,
 };
 use oblikovati_api::types::{INFERENCE_SCOPE_CURRENT_COMMAND, INFERENCE_SCOPE_SELECTED_GEOMETRY};
 use oblikovati_command_core::ApplicationPrompt;
@@ -193,6 +193,41 @@ fn a_notice_without_a_prompt_has_only_cancel() {
         let found = fixture.click_all(WHOLE);
         let dismiss = |action: &GuiShellAction| *action == GuiShellAction::DismissConstraintDialog;
         assert!(!found.is_empty() && found.iter().all(dismiss), "{found:?}");
+    }
+}
+
+#[test]
+fn a_dimension_notice_names_the_kind_and_accept_makes_it_driven() {
+    let over = Notice::OverConstrainedDimension(GuiNoticedDimension::Linear);
+    let found = DialogFixture::new(notice(over)).click_all(WHOLE);
+    assert!(found.contains(&GuiShellAction::MakeRefusedDimensionDriven));
+    let kinds = [
+        (over, "Create Linear Dimension"),
+        (
+            Notice::DimensionExists(GuiNoticedDimension::Radial),
+            "Create Radial Dimension",
+        ),
+        (
+            Notice::DimensionExists(GuiNoticedDimension::Angular),
+            "Create Angular Dimension",
+        ),
+        (
+            Notice::DimensionExists(GuiNoticedDimension::ArcLength),
+            "Create Arc Length Dimension",
+        ),
+        (
+            Notice::DimensionExists(GuiNoticedDimension::Diameter),
+            "Create Diameter Dimension",
+        ),
+        (
+            Notice::DimensionStaysDriven,
+            "Change Style of Multiple Sketch Objects",
+        ),
+    ];
+    for (kind, title) in kinds {
+        assert_eq!(kind.title(), title);
+        let dismisses = DialogFixture::new(notice(kind)).click_all(WHOLE);
+        assert!(!dismisses.is_empty(), "{title}");
     }
 }
 
@@ -397,4 +432,21 @@ fn each_mode_of_precise_input_has_its_own_text() {
         assert_eq!(mode.point_text(["1.5", "-2"]).as_deref(), Some(text));
         assert_eq!(mode.point_text(["1.5", "inf"]), None);
     }
+}
+
+#[test]
+fn the_visibility_dialog_sends_the_types_that_the_user_changes() {
+    let filters = GuiConstraintFilters::default();
+    let mut fixture = DialogFixture::new(GuiCommandState {
+        constraint_filters: Some(filters),
+        ..Default::default()
+    });
+    let found = fixture.click_all(WHOLE);
+    assert!(found.contains(&GuiShellAction::CloseConstraintFilters));
+    let sent = found.iter().filter_map(|action| match action {
+        GuiShellAction::SetConstraintFilters(sent) => Some(*sent),
+        _ => None,
+    });
+    let sent: Vec<_> = sent.collect();
+    assert!(sent.iter().any(|it| *it != filters), "{sent:?}");
 }

@@ -96,13 +96,13 @@ fn when_click_select_in_mirror(world: &mut BddWorld) {
 #[when("the user clicks one visible line segment")]
 #[when("the user clicks the first curve")]
 fn when_click_first_free_line(world: &mut BddWorld) {
-    click_viewport_offset(world, 20, 0);
+    super::constraint_ops::aim_and_click_nth_entity(world, "line", 0);
 }
 
 #[when("the user clicks the second line segment without leaving source selection")]
 #[when("the user clicks the second curve")]
 fn when_click_second_free_line(world: &mut BddWorld) {
-    click_viewport_offset(world, 20, 20);
+    super::constraint_ops::aim_and_click_nth_entity(world, "line", 1);
 }
 
 #[when("the user clicks Mirror Plane in the Mirror palette")]

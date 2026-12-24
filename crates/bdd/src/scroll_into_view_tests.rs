@@ -13,7 +13,9 @@ fn list(shown: std::ops::Range<i16>) -> Vec<A11yNode> {
             .then_some([10, 100 + 20 * index, 80, 20]),
         enabled: true,
         checked: false,
+        focused: false,
         value: String::new(),
+        modal: false,
     };
     (0..10).map(row).collect()
 }
@@ -40,4 +42,22 @@ fn a_row_above_the_list_turns_the_wheel_up() {
 fn a_list_that_shows_no_row_gives_no_place_for_the_wheel() {
     let nodes = list(0..0);
     assert_eq!(wheel_turn(&nodes, &nodes[1]), None);
+}
+
+#[test]
+fn a_closed_list_above_the_rows_does_not_give_the_direction() {
+    let mut nodes = list(6..10);
+    let above = |role: &str, name: &str| A11yNode {
+        name: name.into(),
+        role: role.into(),
+        bounds: Some([10, 40, 80, 20]),
+        ..nodes[0].clone()
+    };
+    let controls = [
+        above("list item", "Available commands"),
+        above("button", "Name"),
+    ];
+    nodes.splice(0..0, controls);
+    let turn = wheel_turn(&nodes, &nodes[2]).unwrap();
+    assert_eq!(turn.notches, 1);
 }

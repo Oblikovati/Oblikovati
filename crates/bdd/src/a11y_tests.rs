@@ -162,7 +162,9 @@ fn client_bounds_from_nodes_excludes_titlebar_and_borders() {
         bounds: Some(bounds),
         enabled: true,
         checked: false,
+        focused: false,
         value: String::new(),
+        modal: false,
     };
     let nodes = vec![
         node("frame", "Oblikovati", [10, 20, 1280, 748]),
@@ -170,6 +172,15 @@ fn client_bounds_from_nodes_excludes_titlebar_and_borders() {
         node("status bar", "Ready", [10, 744, 1280, 24]),
     ];
     assert_eq!(client_bounds_from_nodes(&nodes, None), [10, 48, 1280, 720]);
+}
+
+/// A button that stays pressed, such as the pin, has its own state in AT-SPI.
+#[test]
+fn the_atspi_probe_reads_the_state_of_a_pressed_button() {
+    let script = crate::a11y::ATSPI_PROBE_SCRIPT;
+    for state in ["CHECKED", "SELECTED", "PRESSED"] {
+        assert!(script.contains(&format!("StateType.{state}")), "{state}");
+    }
 }
 
 #[test]
@@ -216,4 +227,18 @@ fn retry_with_state_stops_when_ready_and_bounds_attempts() {
     let mut misses = 0usize;
     assert!(!retry_with_state(&mut misses, 4, |n| *n += 1, |_| false));
     assert_eq!(misses, 4);
+}
+
+#[test]
+fn red_pixels_are_counted_only_in_the_given_place() {
+    use crate::steps::drawing::frame_probe::{RgbaImage, red_pixels};
+    let (gray, red) = ([200_u8, 200, 200, 255], [240_u8, 50, 50, 255]);
+    let img = RgbaImage {
+        width: 3,
+        height: 1,
+        pixels: [gray, red, red].concat(),
+    };
+    assert_eq!(red_pixels(&img, [0, 0, 2, 1]), 1);
+    assert_eq!(red_pixels(&img, [0, 0, 9, 9]), 2, "outside is not red");
+    assert_eq!(red_pixels(&img, [0, 0, 1, 1]), 0);
 }

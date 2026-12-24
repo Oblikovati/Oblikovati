@@ -210,11 +210,19 @@ impl GuiShellAction {
             Self::Dimension(action) => sketch_enabled::dimension_action(state, action),
             Self::ToggleSketchFormat(_) => sketch_enabled::format_available(state),
             Self::PlaceSketchTool(tool) => sketch_enabled::placement_available(state, *tool),
-            Self::ConstrainSketch(_)
-            | Self::FinishSketch
-            | Self::HideSketchConstraint(_)
-            | Self::SetSketchConstraintMarks(_) => {
+            Self::ConstrainSketch(_) | Self::FinishSketch | Self::Measure(_) => {
                 state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open
+            }
+            Self::HideSketchConstraint(_)
+            | Self::SketchPickCue(_)
+            | Self::SetSketchConstraintMarks(_)
+            | Self::SetConstraintFilters(_)
+            | Self::CloseConstraintFilters => {
+                let in_sketch = state.authoring == GuiAuthoringContext::Sketch;
+                (in_sketch || state.active_spatial_sketch.is_some()) && !state.transaction_open
+            }
+            Self::RemoveSpatialRelations(_) => {
+                state.active_spatial_sketch.is_some() && !state.transaction_open
             }
             Self::SetMarkingMenu(_)
             | Self::SetMarkingMenuPreferences(..)

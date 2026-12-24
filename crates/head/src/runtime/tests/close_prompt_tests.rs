@@ -315,6 +315,7 @@ fn constraint_and_sketch_move_prompt_modals_are_reachable_in_desktop_runtime() {
     assert!(rt.build_frame_commands().constraint_dialog.is_some());
     rt.handle_shell_action(&GuiShellAction::DismissConstraintDialog);
     assert!(rt.build_frame_commands().constraint_dialog.is_none());
+    assert_eq!(rt.status_message(), "Ready");
     rt.open_constraint_dialog(GuiConstraintDialogKind::OverConstrained);
     assert!(rt.build_frame_commands().constraint_dialog.is_some());
     rt.request_sketch_move_constraint_removal();

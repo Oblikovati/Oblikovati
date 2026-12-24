@@ -11,7 +11,7 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::{types::SKETCH3_D_ENTITY_EQUATION_CURVE, wire::SearchCommandsArgs};
+use oblikovati_api::types::SKETCH3_D_ENTITY_EQUATION_CURVE;
 
 #[given("the user creates and enters a new empty 3D Sketch1")]
 fn create_and_enter_empty_3d_sketch1(world: &mut BddWorld) {
@@ -52,33 +52,12 @@ fn sketch1_is_active_and_ready(world: &mut BddWorld) {
 
 #[when("the user clicks Command Search and types \"Equation Curve\"")]
 fn click_command_search_equation_curve(world: &mut BddWorld) {
-    let reply = world
-        .client()
-        .expect("wire client")
-        .ui()
-        .search(&SearchCommandsArgs {
-            query: "Equation Curve".into(),
-        })
-        .expect("ui.search(Equation Curve)");
-    world.shell.last_search_hits = reply
-        .commands
-        .unwrap_or_default()
-        .into_iter()
-        .map(|h| h.display_name)
-        .collect();
+    super::super::command_search::search(world, "Equation Curve");
 }
 
 #[then("a matching result appears under \"3D Sketch > Draw > Equation Curve\"")]
-fn search_result_3d_equation_curve(world: &mut BddWorld) {
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|name| name.contains("Equation Curve")),
-        "expected Equation Curve in search hits: {:?}",
-        world.shell.last_search_hits
-    );
+fn search_result_3d_equation_curve(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[when("the user clicks the \"3D Sketch > Draw > Equation Curve\" result")]

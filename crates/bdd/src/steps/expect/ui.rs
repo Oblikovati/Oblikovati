@@ -5,7 +5,10 @@ use super::{
     SETTLE_TIME,
     text::{has_words, missing, named, named_control, normalized, on_screen, shown_text},
 };
-use crate::{a11y::A11yNode, wait::wait_for, world::BddWorld};
+use crate::{
+    a11y::A11yNode, steps::drawing::frame_probe::red_pixels_of_widget, wait::wait_for,
+    world::BddWorld,
+};
 
 /// Wait until `failure` gives no message for the live widgets; then fail with its last message.
 fn settle(world: &BddWorld, failure: impl Fn(&[A11yNode]) -> Option<String>) {
@@ -48,6 +51,18 @@ pub(crate) fn text_absent(world: &BddWorld, unwanted: &[&str]) {
     });
 }
 
+/// The text in the field `name` is red, as the application shows a value that it cannot use.
+///
+/// # Example
+/// `expect::red_text(world, "Value")`
+pub(crate) fn red_text(world: &mut BddWorld, name: &str) {
+    let red = red_pixels_of_widget(world, name);
+    assert!(
+        red > 0,
+        "field {name:?}: expected red text, got no red pixel"
+    );
+}
+
 /// A visible widget, such as the text of a dimension, has exactly the name `label`.
 ///
 /// # Example
@@ -68,12 +83,20 @@ pub(crate) fn field_value(world: &BddWorld, label: &str, value: &str) {
         None => Some(format!(
             "field {label:?}: expected on the screen, found none"
         )),
-        Some(node) if !has_words(&node.value, value) => Some(format!(
+        Some(node) if !holds(&node.value, value) => Some(format!(
             "field {label:?}: expected {value:?}, got {:?}",
             node.value
         )),
         Some(_) => None,
     });
+}
+
+/// An empty value has no words, thus only an empty field holds it.
+fn holds(shown: &str, value: &str) -> bool {
+    if value.is_empty() {
+        return shown.is_empty();
+    }
+    has_words(shown, value)
 }
 
 /// Each widget of `labels` has the check state `checked`.
@@ -216,7 +239,7 @@ pub(crate) fn dialog_open(world: &BddWorld, open: bool) {
 /// # Example
 /// `expect::menu_open(world, false)`
 pub(crate) fn menu_open(world: &BddWorld, open: bool) {
-    any_of_kind(world, |n| n.role.contains("menu item"), "menu", open);
+    any_of_kind(world, |n| n.role == "menu", "menu", open);
 }
 
 fn any_of_kind(world: &BddWorld, of_kind: impl Fn(&A11yNode) -> bool, kind: &str, open: bool) {

@@ -67,7 +67,7 @@ pub use selection_filter::{GuiSelectionFilter, GuiSelectionFilterEntry, GuiSelec
 mod sketch;
 pub use sketch::{
     constraint_glyphs::{GuiConstraintGlyph, GuiSketchMark},
-    dimension_edit::{GuiDimensionEdit, GuiDimensionValue},
+    dimension_edit::{GuiDimensionEdit, GuiDimensionValue, GuiDimensionValueRequest},
 };
 mod sketch_flyouts;
 mod sketch_formats;
@@ -84,6 +84,8 @@ mod widget_abi;
 pub use crate::declarative::view_models::feature::SketchPrismDirection as GuiExtrudeDirection;
 pub use application::ribbon_customization::GuiRibbonSettingsStore;
 pub use commands::*;
+pub use declarative::measure_panel::{GuiMeasureChoice, GuiMeasurePanel};
+pub use declarative::sketch_pick_cue::{GuiPickCueChoice, GuiSketchPickCue};
 pub use engine::{
     GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiWindowAction, GuiWindowControls,
 };

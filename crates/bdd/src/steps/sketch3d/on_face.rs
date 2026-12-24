@@ -19,14 +19,8 @@ fn click_command_search_and_type_on_face(world: &mut BddWorld) {
 #[then(
     "a further visible result is \"Construction Surfaces\" under a path beginning \"View > Visibility > Object Visibility\""
 )]
-fn command_result_on_face(world: &mut BddWorld) {
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|h| h.contains("On Face"))
-    );
+fn command_result_on_face(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[given(

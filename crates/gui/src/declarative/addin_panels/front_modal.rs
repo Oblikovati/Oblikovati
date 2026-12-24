@@ -87,7 +87,7 @@ impl FrontModal {
         let Some(_popup) = config.resizable(false).movable(false).begin_popup() else {
             return;
         };
-        crate::accessibility::record_current_window(ui, Role::Dialog, front.title());
+        crate::accessibility::record_current_window(ui, Role::ModalDialog, front.title());
         self.draw_contents(ui, &front, drafts, out);
     }
 

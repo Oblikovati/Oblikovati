@@ -335,7 +335,9 @@ mod tests {
             bounds: Some([x, 0, 10, 10]),
             enabled: true,
             checked: false,
+            focused: false,
             value: String::new(),
+            modal: false,
         }
     }
 
