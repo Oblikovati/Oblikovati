@@ -83,8 +83,8 @@ fn column_and_row_controls_displayed(world: &mut BddWorld) {
 #[then("the displayed Column count is 2 and spacing is 2 mm")]
 #[then("Column count is 2 and spacing is 2 mm")]
 fn column_count_2_spacing_2mm(world: &mut BddWorld) {
-    assert_input(world, "Column Count", "2");
-    assert_input(world, "Column Spacing", "2 mm");
+    assert_input(world, "Column Count", 2.0);
+    assert_input(world, "Column Spacing", 2.0);
 }
 
 #[when("the user activates the Column direction selector")]
@@ -190,7 +190,7 @@ fn edit_pattern_opens_axis_highlighted(world: &mut BddWorld) {
 
 #[then("the unused Row count is 1")]
 fn unused_row_count_is_1(world: &mut BddWorld) {
-    assert_input(world, "Row Count", "1");
+    assert_input(world, "Row Count", 1.0);
 }
 
 #[when("the user changes the Column count to 3 and chooses OK")]
@@ -226,8 +226,8 @@ fn placement_and_orientation_displayed(world: &mut BddWorld) {
 
 #[then("the displayed count is 4 and the angle is 90 degrees")]
 fn displayed_count_4_angle_90(world: &mut BddWorld) {
-    assert_input(world, "Count", "4");
-    assert_input(world, "Angle", "90");
+    assert_input(world, "Count", 4.0);
+    assert_input(world, "Angle", 90.0);
 }
 
 #[then("Incremental positioning is selected and OK is disabled")]

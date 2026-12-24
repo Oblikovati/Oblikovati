@@ -108,8 +108,8 @@ fn verify_fitted_circular(world: &mut BddWorld) {
 fn circular_editor_fitted_4_90(world: &mut BddWorld) {
     let _ = wait_for_widget(world, EDIT_TITLE);
     let _ = wait_for_widget_checked(world, "Fitted", true);
-    assert_input(world, "Count", "4");
-    assert_input(world, "Angle", "90");
+    assert_input(world, "Count", 4.0);
+    assert_input(world, "Angle", 90.0);
 }
 
 #[then("the selected axis and circular direction arrow are shown in the viewport")]
@@ -223,12 +223,7 @@ fn choose_suppress_menu_item(world: &mut BddWorld) {
 
 #[then("the second element appears dimmed in the browser")]
 fn second_element_dimmed(world: &mut BddWorld) {
-    let node = wait_for_widget(world, "Element:2");
-    assert!(
-        !node.enabled,
-        "expected Element:2 to be dimmed/disabled when suppressed, got {:?}",
-        node
-    );
+    let _ = wait_for_widget_enabled(world, "Element:2", false);
 }
 
 #[then("all six element rows remain listed")]
@@ -244,12 +239,7 @@ fn suppress_checked_independent_absent(world: &mut BddWorld) {
 
 #[then("the second element returns to its normal browser appearance")]
 fn second_element_normal(world: &mut BddWorld) {
-    let node = wait_for_widget(world, "Element:2");
-    assert!(
-        node.enabled,
-        "expected Element:2 to be enabled when unsuppressed, got {:?}",
-        node
-    );
+    let _ = wait_for_widget_enabled(world, "Element:2", true);
 }
 
 #[given(
