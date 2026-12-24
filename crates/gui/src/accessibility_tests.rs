@@ -226,3 +226,21 @@ fn push_or_refresh_widget_merges_only_an_identical_consecutive_item() {
     push_or_refresh_widget(&mut widgets, moved.clone());
     assert_eq!(widgets, vec![ok(false), moved]);
 }
+
+/// A screen reader must hear "tree item" for a row of the browser, not "list item" (#4434).
+#[test]
+fn a_row_of_the_browser_is_a_tree_item() {
+    let row = |role| GuiAccessibleWidget {
+        role,
+        label: "Default Border".into(),
+        bounds: [0.0, 0.0, 90.0, 20.0],
+        enabled: true,
+        focused: false,
+        checked: None,
+        value: None,
+    };
+    let mut widgets = Vec::new();
+    push_or_refresh_widget(&mut widgets, row(GuiAccessibleRole::ListItem));
+    push_or_refresh_widget(&mut widgets, row(GuiAccessibleRole::TreeItem));
+    assert_eq!(widgets, vec![row(GuiAccessibleRole::TreeItem)]);
+}
