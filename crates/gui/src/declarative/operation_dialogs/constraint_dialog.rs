@@ -15,6 +15,7 @@ pub enum GuiNoticedDimension {
     Linear,
     Radial,
     Diameter,
+    ArcLength,
     Angular,
 }
 
@@ -24,6 +25,7 @@ impl GuiNoticedDimension {
             Self::Linear => "Create Linear Dimension",
             Self::Radial => "Create Radial Dimension",
             Self::Diameter => "Create Diameter Dimension",
+            Self::ArcLength => "Create Arc Length Dimension",
             Self::Angular => "Create Angular Dimension",
         }
     }

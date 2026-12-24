@@ -277,6 +277,7 @@ fn noticed_dimension(refusal: &str) -> GuiNoticedDimension {
     {
         kind if kind.contains("radius") => GuiNoticedDimension::Radial,
         kind if kind.contains("diameter") => GuiNoticedDimension::Diameter,
+        kind if kind == "arclength" => GuiNoticedDimension::ArcLength,
         kind if kind.contains("angle") => GuiNoticedDimension::Angular,
         _ => GuiNoticedDimension::Linear,
     }

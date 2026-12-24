@@ -211,6 +211,10 @@ fn a_dimension_notice_names_the_kind_and_accept_makes_it_driven() {
             "Create Angular Dimension",
         ),
         (
+            Notice::DimensionExists(GuiNoticedDimension::ArcLength),
+            "Create Arc Length Dimension",
+        ),
+        (
             Notice::DimensionExists(GuiNoticedDimension::Diameter),
             "Create Diameter Dimension",
         ),
