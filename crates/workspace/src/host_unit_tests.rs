@@ -168,13 +168,11 @@ fn workspace_host_handles_documents_transactions_parameters_assets_and_camera() 
         json!({"mode": oblikovati_api::types::WIREFRAME_RENDERING.0}),
     );
     assert_eq!(dm["name"], "Wireframe");
-    assert!(
-        call_json(&host, "view.listDisplayModes", json!({}))["modes"]
-            .as_array()
-            .unwrap()
-            .len()
-            >= 11
-    );
+    let listed = call_json(&host, "view.listDisplayModes", json!({}))["modes"].clone();
+    for mode in listed.as_array().unwrap() {
+        let shown = call_json(&host, "view.setDisplayMode", json!({"mode": mode["mode"]}));
+        assert_eq!(shown["name"], mode["name"], "each listed mode can be shown");
+    }
 
     assert!(
         call_json(&host, "commands.list", json!({}))["commands"]
