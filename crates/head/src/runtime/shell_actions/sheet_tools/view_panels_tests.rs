@@ -274,7 +274,9 @@ fn the_menu_of_a_fence_opens_the_window_of_its_detail() {
     let edit = GuiDrawingSheetAction::EditDetail { drawing, view };
     rt.run_section_action(&edit).unwrap();
     show(&mut rt);
+    let lines = |rt: &Runtime| rt.active_sheet().unwrap().strokes.len();
+    let before = lines(&rt);
     set_field(&mut rt, "connection_line", PanelValue::Toggle(true));
     ok(&mut rt);
-    assert!(!is_open(&rt) && rt.status_message().starts_with("Changed detail"));
+    assert_eq!(lines(&rt), before + 1, "{}", rt.status_message());
 }
