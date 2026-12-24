@@ -416,10 +416,10 @@ pub(crate) fn file_type_field(ui: &Ui, types: &FileTypeList, file_type: &mut usi
     ui.same_line_with_pos(110.);
     ui.set_next_item_width(-1.);
     let labels = types.labels();
-    ui.combo_simple_string("##file-type", file_type, &labels);
-    if let Some(current) = labels.get(*file_type) {
-        crate::accessibility::record_list_item(ui, current, true);
-    }
+    let shown = labels.get(*file_type).map_or("", |label| label.as_ref());
+    ui.drop_list("##file-type", shown)
+        .name("Files of type")
+        .choose(file_type, &labels);
 }
 /// Escape cancels a dialog only when no list or nested dialog inside it took that press.
 #[derive(Default)]

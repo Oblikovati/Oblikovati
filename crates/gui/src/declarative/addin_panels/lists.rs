@@ -15,12 +15,12 @@ pub(super) fn references(pen: &mut PanelPen, control: &PanelControlSpec) {
     draw_reference_rows(pen, control);
     let ui = pen.ui;
     let at = pen.at(control);
-    if ui.button("Add from selection") {
+    if ui.push_button("Add from selection") {
         pen.send(AddInPanelEvent::SelectionAdded { at: at.clone() });
     }
     crate::accessibility::record_button(ui, "Add from selection", true);
     ui.same_line();
-    if ui.button("Clear") {
+    if ui.push_button("Clear") {
         pen.send(AddInPanelEvent::ReferencesCleared { at });
     }
     crate::accessibility::record_button(ui, "Clear", true);
@@ -46,7 +46,7 @@ fn draw_reference_rows(pen: &mut PanelPen, control: &PanelControlSpec) {
             &row.label
         };
         let _id = ui.push_id_usize(index);
-        if ui.small_button("x") {
+        if ui.small_push_button("x") {
             let (at, reference) = (pen.at(control), row.ref_.clone());
             pen.send(AddInPanelEvent::ReferenceRemoved { at, reference });
         }

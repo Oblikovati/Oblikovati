@@ -65,7 +65,7 @@ impl InferenceScopeUi {
                 actions.extend(scope_row(ui, state, current, (*label, scope)));
             }
             ui.spacing();
-            close = ui.button("Close");
+            close = ui.push_button("Close");
         });
         if !open || close {
             self.dock.set_open(false);

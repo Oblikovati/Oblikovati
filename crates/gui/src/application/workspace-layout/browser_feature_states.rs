@@ -39,7 +39,7 @@ pub(super) fn model_state_indicator(
         return false;
     }
     ui.same_line();
-    if ui.small_button("States") {
+    if ui.small_push_button("States") {
         ui.open_popup("##feature-model-states");
     }
     let indicator_hovered = ui.is_item_hovered();

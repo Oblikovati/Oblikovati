@@ -3,6 +3,7 @@
 //! driven directly from `CommandCatalog`.
 
 use super::DeclarativeGuiEvent;
+use crate::accessible_controls::AccessibleControls;
 use imgui::{TabItem, TabItemFlags, Ui};
 use oblikovati_api::types::RibbonKey;
 use oblikovati_command_core::{CatalogState, CommandCatalog, CommandDescriptor};
@@ -117,7 +118,7 @@ fn draw_qat_button(
         format!("{}##qat-{idx}", entry.display_name)
     };
     let _dis = (!entry.enabled).then(|| ui.begin_disabled(true));
-    if ui.small_button(&caption) && entry.enabled {
+    if ui.small_push_button(&caption) && entry.enabled {
         events.push(DeclarativeGuiEvent::ExecuteCommand(
             entry.command_id.clone(),
         ));
@@ -280,7 +281,7 @@ fn draw_panel_buttons(
         }
         let enabled = cmd.is_enabled_for(state);
         let _dis = (!enabled).then(|| ui.begin_disabled(true));
-        if ui.small_button(format!("{}##rib-{p_idx}-{c_idx}", cmd.display_name)) && enabled {
+        if ui.small_push_button(format!("{}##rib-{p_idx}-{c_idx}", cmd.display_name)) && enabled {
             events.push(DeclarativeGuiEvent::ExecuteCommand(cmd.id.clone()));
         }
     }

@@ -68,7 +68,7 @@ impl ParameterGroupManager {
         for group in &snapshot.groups {
             ui.plain_text(format!("{} ({})", group.display_name, group.key));
             ui.same_line();
-            if ui.small_button(format!("Edit##group:{}", group.key)) {
+            if ui.small_push_button(format!("Edit##group:{}", group.key)) {
                 self.selected = Some(group.key.clone());
                 self.edit_display_name.clone_from(&group.display_name);
                 self.delete_parameters = false;
@@ -91,7 +91,7 @@ impl ParameterGroupManager {
                 continue;
             };
             ui.same_line();
-            let clicked = ui.small_button(format!(
+            let clicked = ui.small_push_button(format!(
                 "Remove {}##group:{}:member:{member}",
                 row.detail.parameter_info.name, group.key
             ));
@@ -112,10 +112,13 @@ impl ParameterGroupManager {
         ui.plain_text("New group");
         ui.input_text("Internal name##new-group", &mut self.internal_name)
             .build();
+        ui.tell_field("Internal name", &self.internal_name);
         ui.input_text("Display name##new-group", &mut self.create_display_name)
             .build();
+        ui.tell_field("Display name", &self.create_display_name);
         ui.input_text("Client ID##new-group", &mut self.client_id)
             .build();
+        ui.tell_field("Client ID", &self.client_id);
         self.queue(
             actions,
             GuiParameterGroupAction::Create {
@@ -147,6 +150,7 @@ impl ParameterGroupManager {
         ui.plain_text(format!("Edit {key}"));
         ui.input_text("Display name##edit-group", &mut self.edit_display_name)
             .build();
+        ui.tell_field("Display name", &self.edit_display_name);
         self.queue(
             actions,
             GuiParameterGroupAction::Rename {

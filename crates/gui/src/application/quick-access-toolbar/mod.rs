@@ -281,7 +281,7 @@ impl QuickAccessToolbar {
         if label == "Move Bodies" {
             let action = GuiShellAction::OpenMoveBody;
             let disabled = ui.begin_disabled(!action.dispatchable(state));
-            if ui.button(label) {
+            if ui.push_button(label) {
                 actions.push(action);
             }
             drop(disabled);
@@ -325,7 +325,7 @@ impl QuickAccessToolbar {
         ui.dummy([0., 2.]);
     }
     fn customize_control(&mut self, ui: &Ui, state: &GuiCommandState) {
-        if ui.button("...") {
+        if ui.sign_button("...", "Quick Access options", [0.; 2]) {
             ui.open_popup(CUSTOMIZE_MENU);
         }
         let Some(_menu) = ui.begin_popup(CUSTOMIZE_MENU) else {
@@ -463,7 +463,7 @@ fn add_separator_after(selection: &mut KindSelection, label: &str) {
 fn muted_button(ui: &Ui, label: &str) {
     {
         let _muted = ui.begin_disabled(true);
-        ui.button(label);
+        ui.push_button(label);
     }
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip_text(NOT_AVAILABLE);

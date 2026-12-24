@@ -39,10 +39,13 @@ impl FavoritesPane {
         ui.input_text("##favorites-search", &mut self.search)
             .hint("Search")
             .build();
+        ui.tell_field("Search", &self.search);
         if self.view == FavoritesView::Thumbnails {
             ui.plain_text("Content Location");
             ui.set_next_item_width(-1.);
-            ui.combo_simple_string("##content-location", &mut self.location, &LOCATION_CHOICES);
+            ui.drop_list("##content-location", LOCATION_CHOICES[self.location])
+                .name("Content Location")
+                .choose(&mut self.location, &LOCATION_CHOICES);
         }
         ui.text_disabled(EMPTY);
     }

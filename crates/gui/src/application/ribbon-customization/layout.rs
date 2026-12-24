@@ -11,7 +11,7 @@ pub(super) fn source_sort_header(ui: &Ui, width: f32) -> bool {
     let padding_x = ui.clone_style().frame_padding[0];
     let _padding = ui.push_style_var(StyleVar::FramePadding([padding_x, 0.]));
     let _align = ui.push_style_var(StyleVar::ButtonTextAlign([0., 0.5]));
-    ui.button_with_size("Name##available-sort", [width, 0.])
+    ui.sign_button("Name##available-sort", "Name", [width, 0.])
 }
 
 pub(super) fn target_headings(ui: &Ui) {

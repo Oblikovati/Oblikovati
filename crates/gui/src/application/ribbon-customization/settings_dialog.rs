@@ -42,6 +42,8 @@ pub(super) enum Mode {
     Import,
     Export,
 }
+/// The buttons of the Customize dialog that open a settings file.
+pub(super) const BUTTONS: [(&str, Mode); 2] = [("Import", Mode::Import), ("Export", Mode::Export)];
 impl Mode {
     fn title(self) -> &'static str {
         match self {
@@ -228,7 +230,7 @@ fn missing_warning(ui: &Ui, draft: &mut DialogDraft) {
     };
     ui.plain_text_wrapped(format!("File {path:?} was not found."));
     ui.plain_text("Check the file name.");
-    if ui.button("OK") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+    if ui.push_button("OK") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
         draft.missing = None;
         draft.focus_name = true;
         ui.close_current_popup();

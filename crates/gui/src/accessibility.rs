@@ -187,14 +187,34 @@ pub(crate) fn record_last_value(
     enabled: bool,
 ) {
     let (min, max) = (ui.item_rect_min(), ui.item_rect_max());
-    record_raw_widget(GuiAccessibleWidget {
+    let bounds = [min[0], min[1], max[0], max[1]];
+    let shown = ShownValue {
         role,
-        label: strip_imgui_id(label).trim().to_owned(),
-        bounds: [min[0], min[1], max[0], max[1]],
+        label,
+        value,
+        bounds,
+    };
+    record_value(ui, shown, enabled);
+}
+
+/// A control with a caption, a content, and a place on the screen.
+pub(crate) struct ShownValue<'a> {
+    pub role: GuiAccessibleRole,
+    pub label: &'a str,
+    pub value: &'a str,
+    pub bounds: [f32; 4],
+}
+
+/// Tell a control whose place is not that of the last item; an open list is an example.
+pub(crate) fn record_value(ui: &imgui::Ui, shown: ShownValue<'_>, enabled: bool) {
+    record_raw_widget(GuiAccessibleWidget {
+        role: shown.role,
+        label: strip_imgui_id(shown.label).trim().to_owned(),
+        bounds: shown.bounds,
         enabled: enabled && !crate::widget_abi::current_item_disabled(ui),
         focused: ui.is_item_focused(),
         checked: None,
-        value: Some(value.to_owned()),
+        value: Some(shown.value.to_owned()),
     });
 }
 

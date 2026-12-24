@@ -61,6 +61,7 @@ pub(super) fn save_prompt(ui: &Ui, name: &mut String) -> Option<String> {
         ui.set_keyboard_focus_here();
     }
     ui.input_text("Search name", name).build();
+    ui.tell_field("Search name", name);
     let chosen = {
         let _muted = ui.begin_disabled(name.trim().is_empty());
         crate::widget_abi::button(ui, "OK", BUTTON)

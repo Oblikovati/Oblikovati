@@ -67,7 +67,7 @@ fn draw_body(
         true,
     );
     ui.same_line();
-    if ui.small_button("X##part-select-other-close") {
+    if ui.small_push_button("X##part-select-other-close") {
         actions.push(GuiShellAction::BrowserChoice {
             document,
             choice: GuiBrowserChoice::PartSelectOtherDismiss,

@@ -12,7 +12,7 @@ pub(super) fn button(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShel
     let action = action(state);
     let enabled = action.as_ref().is_some_and(|value| value.enabled(state));
     let disabled = ui.begin_disabled(!enabled);
-    let clicked = ui.button("Clear");
+    let clicked = ui.push_button("Clear");
     drop(disabled);
     if !enabled && ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip_text("Open Clear Appearance to select a body.");

@@ -107,6 +107,7 @@ pub mod declarative;
 mod icons;
 mod part_options_ui;
 mod popup_press;
+mod prompt_frequency;
 mod prompts_options_ui;
 mod ribbon_advanced_surfacing;
 mod sketch_delete;

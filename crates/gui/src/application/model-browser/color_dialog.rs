@@ -332,6 +332,7 @@ impl ColorDialog {
 fn text_number_row(ui: &Ui, label: &str, buffer: &mut String, value: &mut i32, limit: i32) -> bool {
     ui.set_next_item_width(FIELD_WIDTH);
     let edited = ui.input_text(label, buffer).chars_decimal(true).build();
+    ui.tell_field(label, buffer);
     if !edited {
         return false;
     }

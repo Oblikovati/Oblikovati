@@ -135,5 +135,5 @@ fn view_button(ui: &Ui, label: &str, active: bool) -> bool {
     let _fill = ui.push_style_color(StyleColor::Button, fill);
     let _edge = ui.push_style_color(StyleColor::Border, border);
     let _bw = ui.push_style_var(imgui::StyleVar::FrameBorderSize(1.));
-    ui.button(label)
+    ui.push_button(label)
 }

@@ -53,7 +53,7 @@ impl BendNotice {
             return false;
         };
         ui.plain_text_wrapped(message);
-        if !ui.button("OK") && !ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+        if !ui.push_button("OK") && !ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
             return false;
         }
         ui.close_current_popup();

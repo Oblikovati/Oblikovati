@@ -227,6 +227,7 @@ impl ParameterToleranceEditor {
         self.draw_bounds(ui);
         self.draw_type(ui);
         ui.input_scalar("Precision", &mut self.precision).build();
+        ui.tell_field("Precision", &self.precision.to_string());
         if ui.is_item_hovered() {
             ui.tooltip_text("Use 0 for the document precision");
         }
@@ -239,23 +240,26 @@ impl ParameterToleranceEditor {
         ui.input_scalar("Upper", &mut self.upper)
             .display_format("%.17g")
             .build();
-        let _symmetric = ui.begin_disabled(self.kind == TOLERANCE_SYMMETRIC);
-        if self.kind == TOLERANCE_SYMMETRIC {
-            ui.input_scalar("Lower", &mut -self.upper)
-                .display_format("%.17g")
-                .build();
-        } else {
-            ui.input_scalar("Lower", &mut self.lower)
-                .display_format("%.17g")
-                .build();
+        ui.tell_field("Upper", &self.upper.to_string());
+        let symmetric = self.kind == TOLERANCE_SYMMETRIC;
+        let mut lower = if symmetric { -self.upper } else { self.lower };
+        let _symmetric = ui.begin_disabled(symmetric);
+        ui.input_scalar("Lower", &mut lower)
+            .display_format("%.17g")
+            .build();
+        ui.tell_field("Lower", &lower.to_string());
+        if !symmetric {
+            self.lower = lower;
         }
     }
     fn draw_type(&mut self, ui: &Ui) {
         let Some(label) = format::kind_label(self.kind) else {
             return;
         };
-        let Some(_list) =
-            ui.begin_combo_with_flags("Type", label, imgui::ComboBoxFlags::HEIGHT_LARGEST)
+        let Some(_list) = ui
+            .drop_list("Type", label)
+            .flags(imgui::ComboBoxFlags::HEIGHT_LARGEST)
+            .open()
         else {
             return;
         };
@@ -275,7 +279,9 @@ impl ParameterToleranceEditor {
     fn draw_fits(&mut self, ui: &Ui) {
         let _disabled = ui.begin_disabled(!format::is_fit(self.kind));
         ui.input_text("Hole", &mut self.hole).build();
+        ui.tell_field("Hole", &self.hole);
         ui.input_text("Shaft", &mut self.shaft).build();
+        ui.tell_field("Shaft", &self.shaft);
     }
     fn draft_band(&self) -> Result<Tolerance, String> {
         if format::is_fit(self.kind) {
@@ -317,7 +323,7 @@ impl ParameterToleranceEditor {
         let Ok(label) = selection_label(selection) else {
             return;
         };
-        let Some(_combo) = ui.begin_combo("Evaluated Size", label) else {
+        let Some(_combo) = ui.drop_list("Evaluated Size", label).open() else {
             return;
         };
         for (value, _, label) in MODEL_SELECTIONS {

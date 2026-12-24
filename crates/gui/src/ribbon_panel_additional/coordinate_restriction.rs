@@ -18,7 +18,7 @@ pub(super) fn dialog(ui: &Ui) {
         return;
     };
     ui.plain_text("Finish the sketch to edit its coordinate system from the browser context menu.");
-    if ui.button("OK") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+    if ui.push_button("OK") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
         ui.close_current_popup();
     }
 }

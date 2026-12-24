@@ -36,6 +36,7 @@ impl ParameterExportXml {
         ui.set_next_item_width(280.);
         ui.input_text("##export-xml-file", &mut self.filename)
             .build();
+        ui.tell_field("File name", &self.filename);
         let mode_label = if self.key_only {
             "Key Parameters Only"
         } else {

@@ -30,7 +30,7 @@ pub(super) fn label(pen: &mut PanelPen, control: &PanelControlSpec) {
 }
 
 pub(super) fn button(pen: &mut PanelPen, control: &PanelControlSpec) {
-    let clicked = pen.ui.button(format!("{}##button", control.text));
+    let clicked = pen.ui.push_button(format!("{}##button", control.text));
     crate::accessibility::record_button(pen.ui, &control.text, true);
     if clicked && !control.command_id.is_empty() {
         pen.run(&control.command_id);

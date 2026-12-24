@@ -16,8 +16,9 @@ pub(super) fn editor(
     ui.input_text("##marking-search", query)
         .hint("Type keyword")
         .build();
+    ui.tell_field("Search command", query);
     ui.same_line();
-    if ui.small_button("Clear##marking-search-clear") {
+    if ui.small_push_button("Clear##marking-search-clear") {
         query.clear();
     }
     ui.plain_text("All Commands");

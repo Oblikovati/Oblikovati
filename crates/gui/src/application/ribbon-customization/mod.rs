@@ -149,7 +149,7 @@ impl RibbonCustomization {
             return;
         };
         ui.plain_text_wrapped(error);
-        if ui.button("Close") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+        if ui.push_button("Close") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
             self.command_error = None;
             ui.close_current_popup();
         }
@@ -223,7 +223,8 @@ impl RibbonCustomization {
         let size = layout::list_size(ui, 230., 150.);
         ui.plain_text("Available commands");
         ui.set_next_item_width(size[0]);
-        let category = ui.begin_combo("##command-category", self.draft.category.label());
+        let list = ui.drop_list("##command-category", self.draft.category.label());
+        let category = list.name("Available commands").open();
         if category.is_some() && !self.category_open {
             self.category_cursor = category::category_index(self.draft.category);
         }
@@ -291,12 +292,12 @@ impl RibbonCustomization {
         } else {
             self.focus_add_from_source(ui);
         }
-        if ui.button(">##custom-add") {
+        if ui.sign_button(">##custom-add", "Add to panel", [0.; 2]) {
             self.transfer_source();
         }
         drop(disabled);
         let disabled = ui.begin_disabled(self.draft.selected.is_none());
-        if ui.button("<##custom-remove") {
+        if ui.sign_button("<##custom-remove", "Remove from panel", [0.; 2]) {
             self.draft.remove();
         }
         drop(disabled);
@@ -311,11 +312,11 @@ impl RibbonCustomization {
         };
         let target = target_selector::target_caption(self.draft.target, suffix);
         ui.set_next_item_width(size[0]);
-        let targets = ui.begin_combo_with_flags(
-            "##custom-target",
-            &target,
-            imgui::ComboBoxFlags::HEIGHT_LARGEST,
-        );
+        let targets = ui
+            .drop_list("##custom-target", &target)
+            .name("Custom panel")
+            .flags(imgui::ComboBoxFlags::HEIGHT_LARGEST)
+            .open();
         if targets.is_some() && !self.target_selector_open {
             self.target_cursor = target_selector::target_index(self.draft.target);
         }
@@ -390,10 +391,10 @@ impl RibbonCustomization {
     fn reorder(&mut self, ui: &Ui) {
         ui.dummy([1., 55.]);
         let disabled = ui.begin_disabled(self.draft.selected.is_none());
-        if ui.button("Up") {
+        if ui.push_button("Up") {
             self.draft.move_selected(-1);
         }
-        if ui.button("Down") {
+        if ui.push_button("Down") {
             self.draft.move_selected(1);
         }
         drop(disabled);
@@ -448,7 +449,7 @@ impl RibbonCustomization {
         let changed = self.has_pending_changes();
         let conflict = self.keyboard_conflict || self.marking_conflict;
         let disabled = ui.begin_disabled(!changed || conflict);
-        if ui.button("OK") {
+        if ui.push_button("OK") {
             match self.apply(retain_empty_panels) {
                 Ok(()) => {
                     self.settings_error = None;
@@ -466,13 +467,13 @@ impl RibbonCustomization {
         drop(disabled);
         ui.same_line();
         let cancel_disabled = ui.begin_disabled(!changed);
-        if ui.button("Cancel") {
+        if ui.push_button("Cancel") {
             self.open.set_open(false);
         }
         drop(cancel_disabled);
         ui.same_line();
         let disabled = ui.begin_disabled(!changed || conflict);
-        if ui.button("Apply") {
+        if ui.push_button("Apply") {
             self.settings_error = self.apply(retain_empty_panels).err();
             if self.settings_error.is_none() {
                 self.submit_keyboard(actions);
@@ -481,16 +482,14 @@ impl RibbonCustomization {
         }
         drop(disabled);
         ui.same_line();
-        if ui.button("Close") {
+        if ui.push_button("Close") {
             self.open.set_open(false);
         }
-        ui.same_line();
-        if ui.button("Import") {
-            self.settings.request(settings_dialog::Mode::Import);
-        }
-        ui.same_line();
-        if ui.button("Export") {
-            self.settings.request(settings_dialog::Mode::Export);
+        for (label, mode) in settings_dialog::BUTTONS {
+            ui.same_line();
+            if ui.push_button(label) {
+                self.settings.request(mode);
+            }
         }
     }
 }

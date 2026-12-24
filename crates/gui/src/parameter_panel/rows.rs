@@ -106,6 +106,7 @@ fn draw_text_editor(
         let mut text = drafts.text(target).unwrap_or(seed).to_owned();
         let _disabled = ui.begin_disabled(true);
         ui.input_text(label, &mut text).build();
+        ui.tell_field(spoken_name(target.field), &text);
         return;
     }
     let outcome = edit_text_widget(ui, label, seed, target, drafts);
@@ -121,6 +122,14 @@ fn draw_text_editor(
     }
     draw_parameter_draft_issue(ui, drafts, target);
 }
+/// The column gives the caption of a cell, thus the label of its field is hidden.
+fn spoken_name(field: GuiParameterTextField) -> &'static str {
+    match field {
+        GuiParameterTextField::Name => "Name",
+        GuiParameterTextField::Equation => "Equation",
+        GuiParameterTextField::Comment => "Comment",
+    }
+}
 fn edit_text_widget(
     ui: &Ui,
     label: &str,
@@ -128,8 +137,9 @@ fn edit_text_widget(
     target: GuiParameterTextTarget,
     drafts: &mut GuiParameterDrafts,
 ) -> Result<Option<GuiParameterTextEdit>, String> {
-    ui.input_text(label, drafts.text_buffer(target, seed)?)
-        .build();
+    let text = drafts.text_buffer(target, seed)?;
+    ui.input_text(label, text).build();
+    ui.tell_field(spoken_name(target.field), text);
     if !ui.is_item_deactivated_after_edit() {
         return Ok(None);
     }
@@ -206,7 +216,10 @@ fn draw_parameter_choice_combo(
     actions: &mut Vec<GuiParameterAction>,
 ) {
     let _disabled = ui.begin_disabled(!editable || drafts.is_pending(target));
-    let Some(_combo) = ui.begin_combo("##equation-list", &row.detail.parameter_info.expression)
+    let Some(_combo) = ui
+        .drop_list("##equation-list", &row.detail.parameter_info.expression)
+        .name("Equation")
+        .open()
     else {
         return;
     };

@@ -163,7 +163,9 @@ fn chosen(paths: &[&str]) -> Vec<DeclarativeGuiEvent> {
 #[test]
 fn a_file_dialog_opens_only_a_file_that_exists() {
     let mut window = PanelWindow::new(file_dialog(false, "Manifest|*.toml|All|*.*"));
-    assert!(window.has("Pick a file") && window.has("Manifest"));
+    assert!(window.has("Pick a file"));
+    let filter = window.widget("Files of type").value;
+    assert_eq!(filter.as_deref(), Some("Manifest"));
     window.click("File name");
     window.type_text("absent.toml");
     assert!(window.click("Open").is_empty());

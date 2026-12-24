@@ -354,6 +354,7 @@ impl BrowserView {
         ui.input_text("##browser-search", query)
             .hint(SEARCH_HINT)
             .build();
+        ui.tell_field("Search", query);
         let focused = ui.is_item_active();
         drop(hint);
         drop(field);

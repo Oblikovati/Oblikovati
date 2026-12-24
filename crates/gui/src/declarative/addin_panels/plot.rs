@@ -275,7 +275,7 @@ fn draw_legend(pen: &PanelPen, plot: &PanelPlotSpec) {
 }
 
 fn draw_export(pen: &PanelPen, plot: &PanelPlotSpec) {
-    if pen.ui.small_button("Copy data") {
+    if pen.ui.small_push_button("Copy data") {
         pen.ui.set_clipboard_text(plot_csv(plot));
     }
     crate::accessibility::record_button(pen.ui, "Copy data", true);

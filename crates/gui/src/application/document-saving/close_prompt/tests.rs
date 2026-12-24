@@ -460,7 +460,7 @@ fn a_suppressed_exit_prompt_finishes_the_sketch_at_once() {
 fn every_frequency_has_its_own_label() {
     let labels: std::collections::BTreeSet<&str> = PromptFrequency::ALL
         .into_iter()
-        .map(frequency_label)
+        .map(PromptFrequency::label)
         .collect();
     assert_eq!(labels.len(), PromptFrequency::ALL.len());
 }

@@ -92,7 +92,11 @@ fn draw_startup_plane(ui: &Ui, plane: &mut Option<WorkPlaneOrigin>) {
     }]
     .1;
     crate::theme::property_label(ui, "New part sketch");
-    let Some(_combo) = ui.begin_combo("##new-part-sketch", label) else {
+    let Some(_combo) = ui
+        .drop_list("##new-part-sketch", label)
+        .name("New part sketch")
+        .open()
+    else {
         return;
     };
     for (value, name) in STARTUP_PLANES {

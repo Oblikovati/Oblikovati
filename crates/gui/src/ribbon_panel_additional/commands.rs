@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Render additional ribbon commands and their context menus.
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 #[path = "coordinate_restriction.rs"]
 mod coordinate_restriction;
 pub(super) fn options_flyout(
@@ -20,13 +21,13 @@ pub(super) fn options_flyout(
 
 pub(in super::super) fn tool_options(ui: &Ui, display: &mut RibbonDisplayState) -> bool {
     let left = ui.cursor_pos()[0];
-    let reset = ui.button("Reset UI Layout");
+    let reset = ui.push_button("Reset UI Layout");
     if reset {
         display.request_reset();
     }
     let _disabled = ui.begin_disabled(true);
     crate::widget_abi::cursor_position(ui, [left, ui.cursor_pos()[1]]);
-    ui.button("iLogic Configuration");
+    ui.push_button("iLogic Configuration");
     reset
 }
 

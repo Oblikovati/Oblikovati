@@ -121,6 +121,7 @@ fn duplicate_controls(
     ui.same_line();
     ui.set_next_item_width((ui.content_region_avail()[0] - 108.).clamp(1., 230.));
     ui.input_text("##theme-name", &mut editor.new_name).build();
+    ui.tell_field("New name", &editor.new_name);
     ui.same_line_with_spacing(0., 6.);
     let _disabled = ui.begin_disabled(!theme.creation_available());
     if crate::theme::secondary_button(ui, "Duplicate", [100., 24.]) {
@@ -160,7 +161,9 @@ fn color_row(
     let value = &theme.palette()[&row.token];
     let mut channels = [value.r, value.g, value.b, value.a];
     let label = format!("{}##{}", row.label, row.token.0);
-    if ui.color_edit4(label, &mut channels) {
+    let edited = ui.color_edit4(label, &mut channels);
+    ui.tell_field(row.label, &format!("{channels:?}"));
+    if edited {
         let [r, g, b, a] = channels;
         actions.push(GuiShellAction::EditThemeColor {
             name: theme.active_name().into(),

@@ -30,7 +30,7 @@ fn draw_preset_button(
     if idx > 0 {
         ui.same_line();
     }
-    let clicked = ui.small_button(format!("{}##panel-preset-{idx}", preset.name));
+    let clicked = ui.small_push_button(format!("{}##panel-preset-{idx}", preset.name));
     crate::accessibility::record_last_item(
         ui,
         crate::GuiAccessibleRole::Button,
@@ -180,7 +180,7 @@ fn draw_selector(
             ui.style_color(StyleColor::ButtonActive),
         )
     });
-    let clicked = ui.button(format!("{label}: {range}##sel-{id}"));
+    let clicked = ui.push_button(format!("{label}: {range}##sel-{id}"));
     let role = crate::GuiAccessibleRole::Button;
     crate::accessibility::record_last_value(ui, role, label, &range, true);
     if clicked {
@@ -218,7 +218,7 @@ fn draw_quantity_input(
 
 fn draw_parameter_menu(ui: &Ui, id: &str) {
     ui.same_line();
-    if ui.small_button(format!("fx##fx-{id}")) {
+    if ui.small_push_button(format!("fx##fx-{id}")) {
         ui.open_popup(format!("##fx-popup-{id}"));
     }
     if let Some(_popup) = ui.begin_popup(format!("##fx-popup-{id}")) {
@@ -301,10 +301,9 @@ fn draw_combo_choice(
 ) {
     let mut current = options.iter().position(|o| o == selected).unwrap_or(0);
     ui.set_next_item_width(160.);
-    let changed = ui.combo_simple_string(format!("{label}##cmb-{id}"), &mut current, options);
     let shown = options.get(current).map_or("", String::as_str);
-    let role = crate::GuiAccessibleRole::ListItem;
-    crate::accessibility::record_last_value(ui, role, label, shown, true);
+    let list = ui.drop_list(format!("{label}##cmb-{id}"), shown);
+    let changed = list.choose(&mut current, options);
     if changed && let Some(chosen) = options.get(current) {
         push_choice_event(id, chosen, selected, events);
     }
@@ -390,7 +389,7 @@ fn draw_action_button(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let _dis = ui.begin_disabled(!enabled);
-    let clicked = ui.button(label);
+    let clicked = ui.push_button(label);
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::Button, label, enabled);
     if clicked {
         events.push(event);

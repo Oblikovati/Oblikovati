@@ -4,8 +4,10 @@
 //! A raw `Ui` control draws only pixels: nothing outside the window knows its name or state.
 
 use crate::GuiAccessibleRole as Role;
-use crate::accessibility::{record_last_item, record_last_item_checked};
-use imgui::{SelectableFlags, TabItemToken, Ui};
+use crate::accessibility::{
+    ShownValue, record_input, record_last_item, record_last_item_checked, record_value,
+};
+use imgui::{ComboBoxFlags, ComboBoxToken, SelectableFlags, TabItemToken, Ui};
 
 /// The accessible twins of the raw `Ui` controls; the source guard refuses the raw ones.
 pub(crate) trait AccessibleControls {
@@ -27,6 +29,18 @@ pub(crate) trait AccessibleControls {
     fn plain_text(&self, text: impl AsRef<str>);
     /// Example: `ui.plain_text_wrapped("Save changes to Part1?")`.
     fn plain_text_wrapped(&self, text: impl AsRef<str>);
+    /// Example: `if ui.push_button("OK") { … }`.
+    fn push_button(&self, label: impl AsRef<str>) -> bool;
+    /// A button without frame padding; example: `ui.small_push_button("Clear")`.
+    fn small_push_button(&self, label: impl AsRef<str>) -> bool;
+    /// A button that shows a sign; example: `ui.sign_button("×##clear", "Clear search", [0.; 2])`.
+    fn sign_button(&self, label: impl AsRef<str>, name: &str, size: [f32; 2]) -> bool;
+    /// A sign button without frame padding; example: `ui.small_sign_button("x##close", "Close")`.
+    fn small_sign_button(&self, label: impl AsRef<str>, name: &str) -> bool;
+    /// Example: `if let Some(_rows) = ui.drop_list("Environment", "Part").open() { … }`.
+    fn drop_list(&self, label: impl AsRef<str>, shown: impl AsRef<str>) -> DropList<'_>;
+    /// Tell the text of the field that was drawn last; example: `ui.tell_field("Name", &name)`.
+    fn tell_field(&self, name: &str, value: &str);
 }
 
 impl AccessibleControls for Ui {
@@ -88,6 +102,98 @@ impl AccessibleControls for Ui {
     fn plain_text_wrapped(&self, text: impl AsRef<str>) {
         self.text_wrapped(text.as_ref());
         record_last_item(self, Role::StaticText, text.as_ref(), true);
+    }
+
+    fn push_button(&self, label: impl AsRef<str>) -> bool {
+        let clicked = self.button(label.as_ref());
+        record_last_item(self, Role::Button, label.as_ref(), true);
+        clicked
+    }
+
+    fn small_push_button(&self, label: impl AsRef<str>) -> bool {
+        let clicked = self.small_button(label.as_ref());
+        record_last_item(self, Role::Button, label.as_ref(), true);
+        clicked
+    }
+
+    fn sign_button(&self, label: impl AsRef<str>, name: &str, size: [f32; 2]) -> bool {
+        let clicked = self.button_with_size(label.as_ref(), size);
+        record_last_item(self, Role::Button, name, true);
+        clicked
+    }
+
+    fn small_sign_button(&self, label: impl AsRef<str>, name: &str) -> bool {
+        let clicked = self.small_button(label.as_ref());
+        record_last_item(self, Role::Button, name, true);
+        clicked
+    }
+
+    fn drop_list(&self, label: impl AsRef<str>, shown: impl AsRef<str>) -> DropList<'_> {
+        DropList {
+            ui: self,
+            label: label.as_ref().to_owned(),
+            name: label.as_ref().to_owned(),
+            shown: shown.as_ref().to_owned(),
+            flags: ComboBoxFlags::empty(),
+        }
+    }
+
+    fn tell_field(&self, name: &str, value: &str) {
+        record_input(self, name, value, true);
+    }
+}
+
+/// A closed list that shows the chosen row, and opens to let a person choose a different one.
+#[must_use]
+pub(crate) struct DropList<'ui> {
+    ui: &'ui Ui,
+    label: String,
+    name: String,
+    shown: String,
+    flags: ComboBoxFlags,
+}
+
+impl<'ui> DropList<'ui> {
+    /// The name of a list whose label is hidden, or is a separate text.
+    pub(crate) fn name(mut self, name: impl AsRef<str>) -> Self {
+        self.name = name.as_ref().to_owned();
+        self
+    }
+
+    pub(crate) fn flags(mut self, flags: ComboBoxFlags) -> Self {
+        self.flags = flags;
+        self
+    }
+
+    pub(crate) fn open(self) -> Option<ComboBoxToken<'ui>> {
+        let [x, y] = self.ui.cursor_screen_pos();
+        let (width, height) = (self.ui.calc_item_width(), self.ui.frame_height());
+        let list = self
+            .ui
+            .begin_combo_with_flags(&self.label, &self.shown, self.flags);
+        // The last item of an open list is its popup, thus the frame gives the position.
+        let value = ShownValue {
+            role: Role::ListItem,
+            label: &self.name,
+            value: &self.shown,
+            bounds: [x, y, x + width, y + height],
+        };
+        record_value(self.ui, value, true);
+        list
+    }
+
+    /// Draw one row for each entry of `rows`; true when a person chose a different one.
+    pub(crate) fn choose(self, chosen: &mut usize, rows: &[impl AsRef<str>]) -> bool {
+        let (ui, before) = (self.ui, *chosen);
+        let Some(_list) = self.open() else {
+            return false;
+        };
+        for (index, row) in rows.iter().enumerate() {
+            if ui.choice_row_config(row).selected(index == before).build() {
+                *chosen = index;
+            }
+        }
+        *chosen != before
     }
 }
 
