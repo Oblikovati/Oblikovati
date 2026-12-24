@@ -169,14 +169,17 @@ fn draw_input_row(
 
 fn build_input_widget(window_state: &mut DeclarativeCommandWindow, ui: &Ui) -> bool {
     ui.set_next_item_width(-1.);
-    ui.input_text("##declarative-cmd-input", &mut window_state.input)
+    let entered = ui
+        .input_text("##declarative-cmd-input", &mut window_state.input)
         .hint("Enter command, alias, distance, or coordinate...")
         .enter_returns_true(true)
         .callback(
             InputTextCallback::ALWAYS,
             CursorToEndCallback(&mut window_state.cursor_to_end),
         )
-        .build()
+        .build();
+    crate::accessibility::record_input(ui, "Command input", &window_state.input, true);
+    entered
 }
 
 fn handle_keys(

@@ -89,7 +89,8 @@ static void walk_ax(AXUIElementRef el, int depth, NSMutableArray *out) {
         @"role": role ?: @"",
         @"bounds": copy_ax_bounds(el),
         @"enabled": @(enabled),
-        @"checked": @(copy_ax_checked(el, role))
+        @"checked": @(copy_ax_checked(el, role)),
+        @"value": copy_ax_string(el, kAXValueAttribute) ?: @""
     }];
     id kids = copy_ax_attr(el, kAXChildrenAttribute);
     if (![kids isKindOfClass:[NSArray class]]) return;

@@ -263,7 +263,7 @@ impl FolderBrowser {
             .auto_select_all(true)
             .enter_returns_true(true)
             .build();
-        crate::accessibility::record_input(ui, label, true);
+        crate::accessibility::record_input(ui, label, &self.folder, true);
         ui.same_line();
         let up = crate::widget_abi::button(ui, "Up", [0.; 2]);
         ui.same_line();
@@ -406,7 +406,7 @@ pub(crate) fn file_name_field_focused(ui: &Ui, name: &mut String, focus: bool) -
         .auto_select_all(true)
         .enter_returns_true(true)
         .build();
-    crate::accessibility::record_input(ui, "File name", true);
+    crate::accessibility::record_input(ui, "File name", name, true);
     entered
 }
 /// Draw the file type list; example: `file_type_field(ui, &types, &mut draft.file_type)`.

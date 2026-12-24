@@ -235,7 +235,7 @@ pub(super) fn scale_row(ui: &Ui, editing: &mut Editing) {
         ui.input_text("##line-scale", &mut varies)
             .read_only(true)
             .build();
-        crate::accessibility::record_input(ui, "Scale value", scaled);
+        crate::accessibility::record_input(ui, "Scale value", VARIES, scaled);
         return;
     }
     let invalid = editing.scale_checked && parse_scale(&editing.scale_text).is_none();
@@ -248,7 +248,7 @@ pub(super) fn scale_row(ui: &Ui, editing: &mut Editing) {
         .input_text("##line-scale", &mut editing.scale_text)
         .auto_select_all(true)
         .build();
-    crate::accessibility::record_input(ui, "Scale value", scaled);
+    crate::accessibility::record_input(ui, "Scale value", &editing.scale_text, scaled);
     if edited
         && editing.scale_checked
         && let Some(value) = parse_scale(&editing.scale_text)

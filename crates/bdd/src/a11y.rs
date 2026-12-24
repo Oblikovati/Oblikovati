@@ -20,6 +20,9 @@ pub struct A11yNode {
     pub enabled: bool,
     #[serde(default)]
     pub checked: bool,
+    /// The content of a field or the chosen row of a list, such as "8 mm".
+    #[serde(default)]
+    pub value: String,
 }
 
 impl A11yNode {
@@ -28,7 +31,7 @@ impl A11yNode {
     /// # Example
     /// ```
     /// use oblikovati_bdd::A11yNode;
-    /// let node = A11yNode { name: "OK".into(), role: "push button".into(), bounds: Some([10, 20, 40, 20]), enabled: true, checked: false };
+    /// let node = A11yNode { name: "OK".into(), role: "push button".into(), bounds: Some([10, 20, 40, 20]), enabled: true, checked: false, value: String::new() };
     /// assert_eq!(node.center(), Some([30, 30]));
     /// ```
     pub fn center(&self) -> Option<[i16; 2]> {
@@ -146,7 +149,7 @@ pub fn parse_a11y_tree_json(raw: &str) -> Result<Vec<A11yNode>, String> {
 /// # Example
 /// ```
 /// use oblikovati_bdd::{A11yNode, find_widget_by_name};
-/// let nodes = [A11yNode { name: "Apply".into(), role: "push button".into(), bounds: None, enabled: true, checked: false }];
+/// let nodes = [A11yNode { name: "Apply".into(), role: "push button".into(), bounds: None, enabled: true, checked: false, value: String::new() }];
 /// assert_eq!(find_widget_by_name(&nodes, "apply").unwrap().name, "Apply");
 /// ```
 pub fn find_widget_by_name<'a>(nodes: &'a [A11yNode], query: &str) -> Option<&'a A11yNode> {
@@ -169,7 +172,7 @@ pub fn find_widget_by_name<'a>(nodes: &'a [A11yNode], query: &str) -> Option<&'a
 /// # Example
 /// ```
 /// use oblikovati_bdd::{A11yNode, collect_accessible_text};
-/// let nodes = [A11yNode { name: "Sheet:1".into(), role: "label".into(), bounds: None, enabled: true, checked: false }];
+/// let nodes = [A11yNode { name: "Sheet:1".into(), role: "label".into(), bounds: None, enabled: true, checked: false, value: String::new() }];
 /// assert_eq!(collect_accessible_text(&nodes), "Sheet:1");
 /// ```
 pub fn collect_accessible_text(nodes: &[A11yNode]) -> String {
@@ -218,7 +221,15 @@ def walk(node, depth):
         role = node.get_role_name() or ""
     except Exception:
         role = ""
-    out.append({"name": name, "role": role, "bounds": bounds, "enabled": enabled, "checked": checked})
+    value = ""
+    try:
+        if role != "label" and node.get_text_iface() is not None:
+            value = Atspi.Text.get_text(node, 0, Atspi.Text.get_character_count(node)) or ""
+        else:
+            value = node.get_description() or ""
+    except Exception:
+        pass
+    out.append({"name": name, "role": role, "bounds": bounds, "enabled": enabled, "checked": checked, "value": value})
     try:
         count = node.get_child_count()
         for i in range(count):
@@ -262,12 +273,18 @@ function Walk-Node($node, [int]$depth) {
     if (-not $chk -and $node.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$sp)) {
         $chk = [bool]$sp.Current.IsSelected
     }
+    $val = ''
+    $vp = $null
+    if ($node.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vp)) {
+        $val = [string]$vp.Current.Value
+    }
     [void]$out.Add([PSCustomObject]@{
         name = [string]$node.Current.Name
         role = if ($depth -gt 0 -and [string]$node.Current.ControlType.ProgrammaticName -eq 'ControlType.Window') { 'dialog' } else { [string]$node.Current.ControlType.ProgrammaticName }
         bounds = $b
         enabled = [bool]$node.Current.IsEnabled
         checked = $chk
+        value = $val
     })
     $child = $walker.GetFirstChild($node)
     while ($null -ne $child) {
@@ -316,7 +333,9 @@ function run(argv) {
     var checked = false;
     try { var v = el.value(); if (v === 1 || v === true || v === '1') checked = true; } catch (e) {}
     if (!checked) { try { if (Boolean(el.selected())) checked = true; } catch (e) {} }
-    out.push({name: readName(el, role), role: role, bounds: readBounds(el), enabled: enabled, checked: checked});
+    var value = '';
+    try { var held = el.value(); if (typeof held === 'string') value = held; } catch (e) {}
+    out.push({name: readName(el, role), role: role, bounds: readBounds(el), enabled: enabled, checked: checked, value: value});
     try {
       var children = el.uiElements();
       for (var i = 0; i < children.length; i++) walk(children[i], depth + 1);

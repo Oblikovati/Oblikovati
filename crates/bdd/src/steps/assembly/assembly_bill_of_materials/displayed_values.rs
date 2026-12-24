@@ -80,6 +80,7 @@ mod tests {
             bounds: Some(bounds),
             enabled: true,
             checked: false,
+            value: String::new(),
         }
     }
 

@@ -89,6 +89,27 @@ fn live_4439_right_button_chooses_what_the_dimension_tool_measures() {
     world.shutdown_app();
 }
 
+/// AT-SPI, UI Automation, and macOS each have a different way to read the content of a field.
+#[test]
+fn live_4401_a_field_tells_its_value_and_not_only_its_name() {
+    let mut world = BddWorld::new();
+    world.launch_app(&[]).expect("launch the live window");
+    create_part(&world, "Plate");
+    let started = json!({"id": "Part.Extrude"});
+    call(&world, "commands.execute", &started);
+    wait_for(&world, "Distance");
+    let nodes = world.query_widgets().expect("widgets");
+    let value = |name: &str| {
+        let node = nodes.iter().find(|node| node.name == name);
+        node.unwrap_or_else(|| panic!("{name}: {nodes:?}"))
+            .value
+            .clone()
+    };
+    assert_eq!(value("Distance"), "10 mm");
+    assert_eq!(value("Profiles").split(['/', ' ']).next(), Some("0"));
+    world.shutdown_app();
+}
+
 fn first_dimension(world: &BddWorld) -> Value {
     let deadline = Instant::now() + PATIENCE;
     loop {

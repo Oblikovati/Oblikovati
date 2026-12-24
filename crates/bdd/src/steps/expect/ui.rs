@@ -3,7 +3,7 @@
 
 use super::{
     SETTLE_TIME,
-    text::{has_words, missing, named, normalized, on_screen},
+    text::{has_words, missing, named, normalized, on_screen, shown_text},
 };
 use crate::{a11y::A11yNode, wait::wait_for, world::BddWorld};
 
@@ -37,7 +37,8 @@ pub(crate) fn text_shown(world: &BddWorld, wanted: &[&str]) {
 /// `expect::text_absent(world, &["Reset Handle"])`
 pub(crate) fn text_absent(world: &BddWorld, unwanted: &[&str]) {
     settle(world, |nodes| {
-        let found = on_screen(nodes).find(|n| unwanted.iter().any(|name| has_words(&n.name, name)));
+        let found =
+            on_screen(nodes).find(|n| unwanted.iter().any(|name| has_words(&shown_text(n), name)));
         found.map(|n| {
             format!(
                 "visible text: expected none of {unwanted:?}, got {:?}",
@@ -55,6 +56,23 @@ pub(crate) fn label_shown(world: &BddWorld, label: &str) {
     settle(world, |nodes| {
         let exact = on_screen(nodes).any(|n| normalized(&n.name) == normalized(label));
         (!exact).then(|| format!("visible label {label:?}: expected on the canvas, found none"))
+    });
+}
+
+/// The field or the list `label` holds `value`; the end zeros of a number have no effect.
+///
+/// # Example
+/// `expect::field_value(world, "Distance A", "8 mm")`
+pub(crate) fn field_value(world: &BddWorld, label: &str, value: &str) {
+    settle(world, |nodes| match named(nodes, label) {
+        None => Some(format!(
+            "field {label:?}: expected on the screen, found none"
+        )),
+        Some(node) if !has_words(&node.value, value) => Some(format!(
+            "field {label:?}: expected {value:?}, got {:?}",
+            node.value
+        )),
+        Some(_) => None,
     });
 }
 

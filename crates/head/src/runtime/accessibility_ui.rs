@@ -23,37 +23,31 @@ impl UiNodeCollector {
     }
 
     pub(crate) fn push(&mut self, name: &str, role: Role, bounds: [f64; 4]) {
-        self.push_with_state(name, role, bounds, true, None);
+        self.push_node(UiAccessibleNode {
+            name: name.to_owned(),
+            role,
+            bounds,
+            enabled: true,
+            checked: None,
+            value: None,
+        });
     }
 
-    pub(super) fn push_with_state(
-        &mut self,
-        name: &str,
-        role: Role,
-        bounds: [f64; 4],
-        enabled: bool,
-        checked: Option<bool>,
-    ) {
-        let trimmed = name.trim();
-        if trimmed.is_empty() || self.nodes.len() >= MAX_UI_ACCESSIBLE_NODES {
+    fn push_node(&mut self, mut node: UiAccessibleNode) {
+        let bounds = node.bounds;
+        node.name = node.name.trim().to_owned();
+        if node.name.is_empty() || self.nodes.len() >= MAX_UI_ACCESSIBLE_NODES {
             return;
         }
         if bounds[2] <= bounds[0] || bounds[3] <= bounds[1] {
             return;
         }
-        if !self
+        if self
             .seen
-            .insert((trimmed.to_owned(), quantize_bounds(bounds)))
+            .insert((node.name.clone(), quantize_bounds(bounds)))
         {
-            return;
+            self.nodes.push(node);
         }
-        self.nodes.push(UiAccessibleNode {
-            name: trimmed.to_owned(),
-            role,
-            bounds,
-            enabled,
-            checked,
-        });
     }
 
     pub(crate) fn finish(self) -> Vec<UiAccessibleNode> {
@@ -67,13 +61,14 @@ pub(crate) fn collect_gui_widgets_ui_nodes(
 ) -> Vec<UiAccessibleNode> {
     let mut out = UiNodeCollector::new();
     for widget in widgets {
-        out.push_with_state(
-            &widget.label,
-            map_accessible_role(widget.role, widget.checked),
-            widget.bounds.map(f64::from),
-            widget.enabled,
-            widget.checked,
-        );
+        out.push_node(UiAccessibleNode {
+            name: widget.label.clone(),
+            role: map_accessible_role(widget.role, widget.checked),
+            bounds: widget.bounds.map(f64::from),
+            enabled: widget.enabled,
+            checked: widget.checked,
+            value: widget.value.clone(),
+        });
     }
     out.finish()
 }

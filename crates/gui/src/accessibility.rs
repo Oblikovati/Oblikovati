@@ -28,6 +28,8 @@ pub struct GuiAccessibleWidget {
     pub enabled: bool,
     pub focused: bool,
     pub checked: Option<bool>,
+    /// What a field holds or a list shows, such as "8 mm"; the label is only its caption.
+    pub value: Option<String>,
 }
 
 thread_local! {
@@ -70,26 +72,11 @@ pub(crate) fn finish_frame_capture(
     widgets
 }
 
-fn record_raw_widget(
-    role: GuiAccessibleRole,
-    label: &str,
-    bounds: [f32; 4],
-    enabled: bool,
-    focused: bool,
-    checked: Option<bool>,
-) {
-    let clean = label.trim();
-    if clean.is_empty() || bounds[2] <= bounds[0] || bounds[3] <= bounds[1] {
+fn record_raw_widget(widget: GuiAccessibleWidget) {
+    let bounds = widget.bounds;
+    if widget.label.is_empty() || bounds[2] <= bounds[0] || bounds[3] <= bounds[1] {
         return;
     }
-    let widget = GuiAccessibleWidget {
-        role,
-        label: clean.to_owned(),
-        bounds,
-        enabled,
-        focused,
-        checked,
-    };
     FRAME_WIDGETS.with(|slot| {
         if let Some(widgets) = slot.borrow_mut().as_mut() {
             push_or_refresh_widget(widgets, widget);
@@ -105,14 +92,15 @@ pub(crate) fn record_widget_with_checked(
     focused: bool,
     checked: Option<bool>,
 ) {
-    record_raw_widget(
+    record_raw_widget(GuiAccessibleWidget {
         role,
-        strip_imgui_id(label),
+        label: strip_imgui_id(label).trim().to_owned(),
         bounds,
         enabled,
         focused,
         checked,
-    );
+        value: None,
+    });
 }
 
 pub(crate) fn record_widget(
@@ -136,6 +124,7 @@ fn push_or_refresh_widget(widgets: &mut Vec<GuiAccessibleWidget>, widget: GuiAcc
         last.enabled = widget.enabled;
         last.focused = widget.focused;
         last.checked = widget.checked.or(last.checked);
+        last.value = widget.value.or(last.value.take());
         return;
     }
     widgets.push(widget);
@@ -182,8 +171,31 @@ pub(crate) fn record_button(ui: &imgui::Ui, label: &str, enabled: bool) {
     record_last_item(ui, GuiAccessibleRole::Button, label, enabled);
 }
 
-pub(crate) fn record_input(ui: &imgui::Ui, label: &str, enabled: bool) {
-    record_last_item(ui, GuiAccessibleRole::TextInput, label, enabled);
+/// Tell the caption and the content of the text field that was drawn last.
+/// Example: `record_input(ui, "Distance A", "8 mm", true)`.
+pub(crate) fn record_input(ui: &imgui::Ui, label: &str, value: &str, enabled: bool) {
+    record_last_value(ui, GuiAccessibleRole::TextInput, label, value, enabled);
+}
+
+/// Tell the caption and the content of the control that was drawn last.
+/// Example: `record_last_value(ui, GuiAccessibleRole::ListItem, "Direction", "Reversed", true)`.
+pub(crate) fn record_last_value(
+    ui: &imgui::Ui,
+    role: GuiAccessibleRole,
+    label: &str,
+    value: &str,
+    enabled: bool,
+) {
+    let (min, max) = (ui.item_rect_min(), ui.item_rect_max());
+    record_raw_widget(GuiAccessibleWidget {
+        role,
+        label: strip_imgui_id(label).trim().to_owned(),
+        bounds: [min[0], min[1], max[0], max[1]],
+        enabled: enabled && !crate::widget_abi::current_item_disabled(ui),
+        focused: ui.is_item_focused(),
+        checked: None,
+        value: Some(value.to_owned()),
+    });
 }
 
 pub(crate) fn record_list_item(ui: &imgui::Ui, label: &str, enabled: bool) {

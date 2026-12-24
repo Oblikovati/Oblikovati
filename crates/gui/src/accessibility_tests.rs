@@ -213,6 +213,7 @@ fn push_or_refresh_widget_merges_only_an_identical_consecutive_item() {
         enabled,
         focused: false,
         checked: None,
+        value: None,
     };
     let mut widgets = Vec::new();
     push_or_refresh_widget(&mut widgets, ok(true));
