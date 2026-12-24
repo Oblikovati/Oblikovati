@@ -351,4 +351,6 @@ mod area_and_face_menu;
 
 mod icon_commands;
 
+mod tabs_and_tips;
+
 mod command_menu;

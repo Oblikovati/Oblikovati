@@ -312,6 +312,7 @@ fn draw_window(
                 && ui.is_mouse_clicked(imgui::MouseButton::Left)
                 && !inside_window(ui)
                 && !inside(ui.io().mouse_pos, expansion.trigger)
+                && !over_command_row(context, display)
                 && !(panel == RibbonPanel::ToolOptions && context.options_menu_hovered)
                 && !display.context_contains(ui.io().mouse_pos)
                 && !display.selector_open
@@ -367,6 +368,17 @@ fn draw_pin(ui: &Ui) {
         draw.add_line(point(from[0], from[1]), point(to[0], to[1]), ink)
             .build();
     }
+}
+/// A command of the ribbon can start while the additional commands stay open (#4429).
+fn over_command_row(context: &PanelDrawContext<'_>, display: &RibbonDisplayState) -> bool {
+    use crate::application::ribbon_display::RibbonPlacement;
+    if display.placement != RibbonPlacement::Top || display.mode != RibbonDisplay::Full {
+        return false;
+    }
+    let icons = context.owners.icons;
+    let height = icons.appearance.full_row_height() * icons.layout_factor();
+    let y = context.ui.io().mouse_pos[1];
+    (context.ribbon_bottom - height..context.ribbon_bottom).contains(&y)
 }
 fn inside_window(ui: &Ui) -> bool {
     let position = ui.window_pos();
