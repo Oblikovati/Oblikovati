@@ -184,7 +184,9 @@ impl GuiFrameEngine {
             self.part_context_open = false;
             crate::declarative::part_select_other::draw(ui, &request.commands, area, &mut selected);
             crate::declarative::sketch_pick_cue::draw(ui, request, &mut selected);
-            crate::declarative::measure_panel::draw(ui, &request.commands, area, &mut selected);
+            self.declarative
+                .measure
+                .draw(ui, &request.commands, area, &mut selected);
             self.workspace
                 .selection_toolbar(ui, request, &mut selected, self.part_context_open);
         } else {

@@ -150,6 +150,7 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) command_window: DeclarativeCommandWindow,
     pub(crate) model_browser: DeclarativeModelBrowser,
     pub(crate) software_update: DeclarativeSoftwareUpdate,
+    pub(crate) measure: measure_panel::MeasureWindow,
     pub(crate) command_search: CatalogCommandSearch,
     pub(crate) quick_access: DeclarativeQuickAccess,
     pub(crate) ribbon: DeclarativeRibbon,
@@ -176,6 +177,7 @@ impl EngineDeclarativeDocks {
         self.operation_dialogs.register_dockable(registry)?;
         self.command_window.register_dockable(registry)?;
         self.model_browser.register_dockable(registry)?;
+        self.measure.register_dockable(registry)?;
         self.software_update.register_dockable(registry)
     }
 }

@@ -3,13 +3,24 @@
 
 use crate::accessible_controls::AccessibleControls;
 use crate::application::document_creation::workspaces::WorkspaceArea;
+use crate::dockable_lifecycle::{DockRegistry, DockableState};
+use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
-use imgui::{Condition, Ui, WindowFlags};
+use imgui::Ui;
 
 const TITLE: &str = "Measure";
 const PROMPT: &str = "Select a point or a curve.";
 /// Space between the panel and the corner of the view.
 const MARGIN: f32 = 12.0;
+/// The longest report has two circles, and it fits without a scroll bar.
+const SIZE: [f32; 2] = [330.0, 460.0];
+
+/// The window is open while Measure runs.
+#[derive(Default)]
+pub(crate) struct MeasureWindow {
+    open: DockableState,
+}
+impl DockableWindow for MeasureWindow {}
 
 /// What Measure reports now.
 ///
@@ -33,25 +44,31 @@ pub enum GuiMeasureChoice {
     Done,
 }
 
-pub(crate) fn draw(
-    ui: &Ui,
-    commands: &GuiCommandState,
-    area: WorkspaceArea,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let Some(panel) = &commands.measure_panel else {
-        return;
-    };
-    ui.window(TITLE)
-        .position(
-            [area.left + MARGIN, area.top + MARGIN],
-            Condition::Appearing,
-        )
-        .flags(WindowFlags::ALWAYS_AUTO_RESIZE | WindowFlags::NO_SAVED_SETTINGS)
-        .build(|| {
-            crate::accessibility::record_dialog(ui, TITLE);
+impl MeasureWindow {
+    pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
+        registry.register::<Self>(TITLE, &self.open)
+    }
+
+    pub(crate) fn draw(
+        &self,
+        ui: &Ui,
+        commands: &GuiCommandState,
+        area: WorkspaceArea,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        self.open.set_open(commands.measure_panel.is_some());
+        let Some(panel) = &commands.measure_panel else {
+            return;
+        };
+        Self::fit_dockable(ui, TITLE, [area.left + MARGIN, area.top + MARGIN], SIZE);
+        let mut open = true;
+        Self::dockable_window(ui, TITLE, &mut open).build(|| {
             actions.extend(draw_body(ui, panel).map(GuiShellAction::Measure));
         });
+        if !open {
+            actions.push(GuiShellAction::Measure(GuiMeasureChoice::Done));
+        }
+    }
 }
 
 fn draw_body(ui: &Ui, panel: &GuiMeasurePanel) -> Option<GuiMeasureChoice> {

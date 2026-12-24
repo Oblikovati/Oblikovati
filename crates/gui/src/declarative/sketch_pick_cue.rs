@@ -67,20 +67,17 @@ pub(crate) fn draw(ui: &Ui, request: &GuiFrameRequest, actions: &mut Vec<GuiShel
 
 fn draw_cue(ui: &Ui, cue: &GuiSketchPickCue) -> Option<GuiPickCueChoice> {
     let name = cue.candidates.get(cue.active)?;
-    let mut opens = ui.small_button(name);
-    crate::accessibility::record_button(ui, name, true);
+    let mut opens = ui.small_push_button(name);
     ui.same_line();
-    opens |= ui.small_button("▼##sketch-pick-cue-open");
-    crate::accessibility::record_button(ui, "Show candidates", true);
+    opens |= ui.small_sign_button("▼##sketch-pick-cue-open", "Show candidates");
     opens.then_some(GuiPickCueChoice::ShowList(true))
 }
 
 fn draw_list(ui: &Ui, cue: &GuiSketchPickCue) -> Option<GuiPickCueChoice> {
     crate::accessibility::record_dialog(ui, TITLE);
-    ui.text_disabled(TITLE);
+    ui.muted_text(TITLE);
     ui.same_line();
-    let closed = ui.small_button("X##sketch-pick-cue-close");
-    crate::accessibility::record_button(ui, "Close candidates", true);
+    let closed = ui.small_sign_button("X##sketch-pick-cue-close", "Close candidates");
     let mut choice = closed.then_some(GuiPickCueChoice::ShowList(false));
     for (index, name) in cue.candidates.iter().enumerate() {
         let is_active = index == cue.active;

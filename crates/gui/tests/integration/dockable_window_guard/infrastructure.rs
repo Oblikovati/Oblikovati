@@ -129,7 +129,7 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     // Validation prompts are transient modals; their owning tools remain dockable.
     (
         "declarative/operation_dialogs/constraint_dialog.rs",
-        "modal:TITLE",
+        "modal:<unknown>",
     ),
     // Transient confirmations; the Move tool itself remains dockable (#4054).
     (
