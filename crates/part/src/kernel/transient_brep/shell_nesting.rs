@@ -4,7 +4,7 @@
 //! A definition lists the shells of a lump but does not name the outer one. The nesting depth
 //! tells: a shell at an even depth holds material, a shell at an odd depth is a void in it.
 use super::definition_lumps::promote_solid_or_keep;
-use crate::tolerances::CONFUSION_TOL;
+use crate::{kernel::overlap::bounds, tolerances::CONFUSION_TOL};
 use martensite_tkbrep::{
     brep::{BRepBuilder, BRepTool},
     topexp::Explorer,
@@ -27,7 +27,15 @@ pub(super) fn nest_shells(sewn: &[Shape]) -> Result<Vec<Shape>, String> {
             None => pieces.push(piece),
         }
     }
+    pieces.extend(nest_solids(closed)?);
+    Ok(pieces)
+}
+
+/// Join each void with the solid around it. The input solids have one closed shell each, with
+/// the material inside. Example: `nest_solids(vec![outer, inner])?.len() == 1`.
+pub(in crate::kernel) fn nest_solids(closed: Vec<Solid>) -> Result<Vec<Shape>, String> {
     let around = containment(&closed)?;
+    let mut pieces = Vec::new();
     let depth = |index: usize| around[index].iter().filter(|inside| **inside).count();
     for outer in (0..closed.len()).filter(|index| depth(*index) % 2 == 0) {
         let voids = (0..closed.len())
@@ -56,12 +64,27 @@ fn shell_of(solid: &Solid) -> Result<Shape, Failure> {
 
 /// Row i, column j: shell i is inside solid j.
 fn containment(solids: &[Solid]) -> Result<Vec<Vec<bool>>, String> {
+    if solids.len() < 2 {
+        return Ok(vec![vec![false]; solids.len()]);
+    }
+    let limits = |solid: &Solid| bounds(solid)?.get().map_err(text);
+    let boxes: Vec<Limits> = solids.iter().map(limits).collect::<Result<_, _>>()?;
     let row = |inner: usize| {
-        let contains =
-            |outer: usize| Ok(outer != inner && is_inside(&solids[inner], &solids[outer])?);
+        // The box test is cheap; a file can have thousands of separate shells.
+        let contains = |outer: usize| {
+            let may = outer != inner && covers(&boxes[outer], &boxes[inner]);
+            Ok(may && is_inside(&solids[inner], &solids[outer])?)
+        };
         (0..solids.len()).map(contains).collect()
     };
     (0..solids.len()).map(row).collect()
+}
+
+/// The lowest and the highest corner of a box.
+type Limits = [f64; 6];
+
+fn covers(outer: &Limits, inner: &Limits) -> bool {
+    (0..3).all(|axis| outer[axis] <= inner[axis] && outer[axis + 3] >= inner[axis + 3])
 }
 
 /// Shells of one body do not cross, so the first vertex off the boundary decides.

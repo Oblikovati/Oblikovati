@@ -5,6 +5,7 @@ pub mod component_creation;
 pub mod component_properties;
 pub mod constraint_dialog;
 pub(crate) mod inference_scope;
+mod marking_flick;
 pub(crate) mod precise_input;
 pub mod section_view;
 pub mod sketch_move;

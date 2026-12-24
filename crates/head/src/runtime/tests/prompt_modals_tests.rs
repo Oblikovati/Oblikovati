@@ -17,6 +17,7 @@ use oblikovati_gui::{
     GuiShellAction, GuiSketchConstraint, GuiSketchMoveAction as Sma, GuiSketchMoveStage,
     PartPanelKind,
 };
+use oblikovati_viewport::{ViewportScene, ViewportTriangle};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
 
@@ -254,4 +255,34 @@ fn section_view_once_per_operation_resets_on_replace_existing_and_cancel() {
         Svm::ThreeQuarter,
     )));
     assert_eq!(prompt_mode(&rt), Some(Svm::ThreeQuarter));
+}
+
+/// A single facet has a cut line but no closed border (#4400).
+#[test]
+fn a_section_cut_without_a_cap_tells_the_user_one_time() {
+    let _guard = lock_gui_runtime();
+    let mut rt = make_runtime();
+    let _ = call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
+    rt.handle_shell_action(&GuiShellAction::SectionView(Sva::RequestMode(Svm::Half)));
+    rt.handle_shell_action(&GuiShellAction::SectionView(Sva::Accept));
+    let (_, planes) = rt.workspace().active_part_section_view().unwrap();
+    let [origin, normal, u_axis] = planes[0];
+    let at = |n: f64, u: f64| [0, 1, 2].map(|k| (origin[k] + n * normal[k] + u * u_axis[k]) as f32);
+    let facet = ViewportTriangle {
+        positions: [at(-1.0, 0.0), at(1.0, 0.0), at(0.0, 1.0)],
+        normals: None,
+        color: [0.5; 4],
+        face_index: None,
+    };
+    let scene = ViewportScene {
+        background: [0.0; 3],
+        triangles: vec![facet],
+    };
+    let kept = rt.clip_display_scene(scene.clone());
+    assert!(!kept.triangles.is_empty());
+    let message = rt.status_message().to_owned();
+    assert!(message.contains("without a cap"), "{message}");
+    rt.status_message = "Ready".into();
+    rt.clip_display_scene(scene);
+    assert_eq!(rt.status_message(), "Ready");
 }

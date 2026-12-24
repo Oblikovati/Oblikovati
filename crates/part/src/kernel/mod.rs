@@ -10,15 +10,19 @@ pub mod coil;
 pub mod copy_object;
 pub mod decal;
 pub mod derive;
+pub(crate) mod edge_projection;
 pub mod emboss;
 pub mod evaluation_failure;
 pub mod export;
+pub(crate) mod face_outline;
 pub mod fit_mesh_face;
 pub mod freeform;
 pub mod import;
+mod kernel_messages;
 pub mod loft;
 pub mod mass_system;
 mod mass_wire;
+mod mesh_shells;
 mod named_bytes;
 pub mod non_parametric_base;
 pub(crate) mod overlap;
@@ -28,6 +32,7 @@ pub mod region_identity;
 pub mod revolve;
 pub mod rib;
 mod rib_to_next;
+pub(crate) mod section_cut;
 pub mod sketch_prism;
 pub mod step_bodies;
 mod stl_shape;
@@ -64,12 +69,11 @@ pub use prism::{
 };
 pub use prism::{
     BlendNamedTopology, BodyPresentationSource, CertifiedNamedSolidEvaluator,
-    CertifiedPrismSnapshot, DisplayTriangle, DrawingProjectedCurve, DrawingProjection,
-    DrawingProjectionFrame, NamedEdgeHit, NamedFaceMesh, NamedSolid, NamedSurfaceHit,
-    PartKernelEvaluator, PrismAchievedTolerance, PrismMeshOptions, PrismPresentation,
-    PrismProbeDefinition, PrismProbeLoop, PrismProbeSnapshot, PrismResolution,
+    CertifiedPrismSnapshot, DisplayTriangle, DrawingProjectionFrame, NamedEdgeHit, NamedFaceMesh,
+    NamedSolid, NamedSurfaceHit, PartKernelEvaluator, PrismAchievedTolerance, PrismMeshOptions,
+    PrismPresentation, PrismProbeDefinition, PrismProbeLoop, PrismProbeSnapshot, PrismResolution,
     PrismResolutionPolicy, PrismSurfaceKind, RigidMotion, TopologySummary,
-    drawing_projection_solids, retain_named_sketch_prism,
+    retain_named_sketch_prism,
 };
 pub use prism_types::ReleaseProbeProperties;
 pub use region_identity::{

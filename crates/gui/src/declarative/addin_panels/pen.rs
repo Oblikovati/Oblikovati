@@ -113,8 +113,7 @@ impl PanelPen<'_> {
     /// Text that stays in the width of the control.
     pub(super) fn text(&self, text: &str) {
         let _wrap = self.wrap();
-        self.ui.text_wrapped(text);
-        crate::accessibility::record_last_item(self.ui, Role::StaticText, text, true);
+        self.ui.plain_text_wrapped(text);
     }
 
     fn wrap(&self) -> imgui::TextWrapPosStackToken<'_> {

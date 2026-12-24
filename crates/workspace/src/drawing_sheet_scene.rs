@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! What the active sheet of an open drawing shows, for hosts that display it (#4399, #4421).
+
+use crate::{
+    DocumentFiles, OpenDocument, Workspace, WorkspaceDependencies, WorkspaceError,
+    host::resolve_drawing_source_part, workspace_state::WorkspaceState,
+};
+use oblikovati_api::{
+    types::BOM_PARTS_ONLY,
+    wire::{BOMRowInfo, BOMViewResult, METHOD_ASSEMBLY_BOM_VIEW},
+};
+use oblikovati_assembly::AssemblyCommandSlice;
+use oblikovati_drawing::{
+    DrawingCommandSlice, DrawingPartsListRow, DrawingSheetModel, ProjectedDrawingView,
+};
+use oblikovati_foundation::{Defect, DocumentId, SheetScene};
+use serde_json::json;
+use std::collections::BTreeSet;
+
+impl<F: DocumentFiles> Workspace<F> {
+    /// All that the active sheet of the drawing `id` shows now, from the current model. The
+    /// drawing can be behind another document. A model that cannot be shown is a defect.
+    ///
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// let missing = oblikovati_foundation::DocumentId::new(7).unwrap();
+    /// assert!(workspace.drawing_sheet_scene(missing).is_err());
+    /// ```
+    pub fn drawing_sheet_scene(&mut self, id: DocumentId) -> Result<SheetScene, WorkspaceError> {
+        sheet_scene(&mut self.state, id)
+    }
+
+    /// Changes when the drawing `id` or a document that it shows changes, directly or through an
+    /// assembly.
+    ///
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// let missing = oblikovati_foundation::DocumentId::new(7).unwrap();
+    /// assert_eq!(workspace.drawing_sheet_revision(missing), None);
+    /// ```
+    pub fn drawing_sheet_revision(&self, id: DocumentId) -> Option<Vec<(u64, u64)>> {
+        self.document(id).and_then(OpenDocument::as_drawing)?;
+        let shown = shown_documents(self.state.dependencies(), id);
+        let documents = shown.into_iter().filter_map(|id| self.document(id));
+        Some(
+            documents
+                .map(|document| (document.id().raw(), document.generation()))
+                .collect(),
+        )
+    }
+}
+
+fn shown_documents(links: &WorkspaceDependencies, id: DocumentId) -> BTreeSet<DocumentId> {
+    let edges = links.edges();
+    let mut shown = BTreeSet::from([id]);
+    let mut open = vec![id];
+    while let Some(consumer) = open.pop() {
+        let sources = edges.iter().filter(|edge| edge.consumer == consumer);
+        open.extend(
+            sources
+                .map(|edge| edge.source)
+                .filter(|id| shown.insert(*id)),
+        );
+    }
+    shown
+}
+
+fn sheet_scene(state: &mut WorkspaceState, id: DocumentId) -> Result<SheetScene, WorkspaceError> {
+    let part = resolve_drawing_source_part(state, id);
+    let part = part.map_err(|cause| WorkspaceError::Invalid(cause.to_string()))?;
+    let (projected, defect) = match shown_views(state, id) {
+        Ok(views) => (views, None),
+        Err(cause) => (Vec::new(), Some(views_defect(id, &cause))),
+    };
+    let model = DrawingSheetModel {
+        projected,
+        part: part.as_deref(),
+        parts: parts_list_rows(state, id),
+    };
+    let drawing = state.require_drawing(id)?.document();
+    let mut scene = DrawingCommandSlice::sheet_scene(drawing, &model)?;
+    scene.defects.extend(defect);
+    Ok(scene)
+}
+
+/// Write the sheet that the display shows. A model that cannot be shown stops the export, because
+/// a file cannot tell its reader that views are missing.
+pub(crate) fn export_sheet_dxf(
+    state: &mut WorkspaceState,
+    id: DocumentId,
+    request_json: &str,
+) -> Result<String, WorkspaceError> {
+    let part = resolve_drawing_source_part(state, id);
+    let part = part.map_err(|cause| WorkspaceError::Invalid(cause.to_string()))?;
+    let model = DrawingSheetModel {
+        projected: shown_views(state, id)?,
+        part: part.as_deref(),
+        parts: parts_list_rows(state, id),
+    };
+    let drawing = state.require_drawing(id)?.document();
+    let reply = DrawingCommandSlice::export_dxf(drawing, &model, request_json)?;
+    Ok(reply)
+}
+
+/// The parts-only BOM of the model, or why the model has none.
+fn parts_list_rows(
+    state: &WorkspaceState,
+    drawing: DocumentId,
+) -> Result<Vec<DrawingPartsListRow>, String> {
+    let source = state.dependencies().primary_source_of(drawing);
+    let source = source.and_then(|id| state.document(id));
+    let source = source.ok_or("the model of the drawing is not open")?;
+    let assembly = source.as_assembly();
+    let assembly = assembly.ok_or("the model is a part, not an assembly")?;
+    let request = json!({ "view": BOM_PARTS_ONLY }).to_string();
+    let reply = AssemblyCommandSlice::dispatch_query(
+        assembly.document(),
+        METHOD_ASSEMBLY_BOM_VIEW,
+        &request,
+    );
+    let reply = reply.map_err(|cause| cause.to_string())?;
+    let bom: BOMViewResult = serde_json::from_str(&reply).map_err(|cause| cause.to_string())?;
+    let rows = bom.rows.unwrap_or_default().into_iter();
+    Ok(rows.map(parts_list_row).collect())
+}
+
+fn parts_list_row(row: BOMRowInfo) -> DrawingPartsListRow {
+    DrawingPartsListRow {
+        item: row.item_number,
+        part_number: row.part_number,
+        description: row.description,
+        quantity: row.quantity,
+    }
+}
+
+fn shown_views(
+    state: &mut WorkspaceState,
+    id: DocumentId,
+) -> Result<Vec<ProjectedDrawingView>, WorkspaceError> {
+    evaluate_new_assembly(state, id)?;
+    state.project_drawing(id)
+}
+
+fn views_defect(id: DocumentId, cause: &WorkspaceError) -> Defect {
+    let expected = "views that show the model of the drawing";
+    let at = id.raw().to_string();
+    Defect::new("drawing.views", at, cause.to_string(), expected)
+}
+
+/// The first drawing of an assembly can be older than the first evaluation of the assembly.
+fn evaluate_new_assembly(state: &mut WorkspaceState, id: DocumentId) -> Result<(), WorkspaceError> {
+    let Some(source) = state.dependencies().primary_source_of(id) else {
+        return Ok(());
+    };
+    let model = state.document(source).and_then(OpenDocument::as_assembly);
+    if model.is_some() && state.dependencies().assembly_snapshot(source).is_none() {
+        state.evaluate_assembly(source)?;
+    }
+    Ok(())
+}

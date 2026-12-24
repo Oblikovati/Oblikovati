@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The panels of the drawing commands: open one for a dimension, and do the work of OK (#4399).
+
+use crate::{panel_values::text_value, types::WorkspaceError, workspace::Workspace};
+use oblikovati_command_core::{InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode};
+use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+use oblikovati_foundation::{DocumentId, DocumentKind, DomainError};
+use oblikovati_storage::DocumentFiles;
+use std::{collections::BTreeMap, path::Path};
+
+impl<F: DocumentFiles> Workspace<F> {
+    /// Open the panel of a dimension of the active sheet, with the values of the dimension.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.edit_dimension_in_repl("DIM1").is_err(), "no drawing is open");
+    /// ```
+    pub fn edit_dimension_in_repl(
+        &mut self,
+        name: &str,
+    ) -> Result<PropertyPanelSpec, WorkspaceError> {
+        self.open_drawing_tool(|drawing| DrawingCommandSlice::dimension_tool(drawing, name))
+    }
+
+    /// Open the panel of a view of the active drawing, with the values of the view. `ordinal` is
+    /// [`crate::DrawingViewLocation::ordinal`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.edit_drawing_view_in_repl(1).is_err(), "no drawing is open");
+    /// ```
+    pub fn edit_drawing_view_in_repl(
+        &mut self,
+        ordinal: u64,
+    ) -> Result<PropertyPanelSpec, WorkspaceError> {
+        self.open_drawing_tool(|drawing| DrawingCommandSlice::view_tool(drawing, ordinal))
+    }
+
+    /// Open the panel of the table at a point of the active sheet. The result is `None` where the
+    /// sheet has no table; the open tool then stays.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.edit_table_in_repl([10.0, 10.0]).is_err(), "no drawing is open");
+    /// ```
+    pub fn edit_table_in_repl(
+        &mut self,
+        point_mm: [f64; 2],
+    ) -> Result<Option<PropertyPanelSpec>, WorkspaceError> {
+        let found = DrawingCommandSlice::table_tool_at(self.drawing_in_front()?, point_mm)?;
+        Ok(found.map(|tool| self.install_drawing_tool(tool)))
+    }
+
+    /// Open the panel of a sheet of the active drawing, with the values of the sheet. `ordinal` is
+    /// the one-based position of the sheet.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.edit_drawing_sheet_in_repl(1).is_err(), "no drawing is open");
+    /// ```
+    pub fn edit_drawing_sheet_in_repl(
+        &mut self,
+        ordinal: u64,
+    ) -> Result<PropertyPanelSpec, WorkspaceError> {
+        self.open_drawing_tool(|drawing| DrawingCommandSlice::sheet_tool(drawing, ordinal))
+    }
+
+    fn open_drawing_tool(
+        &mut self,
+        tool: impl FnOnce(&DrawingDocument) -> Result<Box<dyn InteractiveTool>, DomainError>,
+    ) -> Result<PropertyPanelSpec, WorkspaceError> {
+        let tool = tool(self.drawing_in_front()?)?;
+        Ok(self.install_drawing_tool(tool))
+    }
+
+    fn drawing_in_front(&self) -> Result<&DrawingDocument, WorkspaceError> {
+        let no_drawing = || WorkspaceError::NotFound("edit: expected an open drawing".into());
+        let id = self.state.active_document_id().ok_or_else(no_drawing)?;
+        Ok(self.state.require_drawing(id)?.document())
+    }
+
+    fn install_drawing_tool(&mut self, tool: Box<dyn InteractiveTool>) -> PropertyPanelSpec {
+        let spec = tool.panel_spec();
+        let _ = self.state.repl.install_tool(tool);
+        spec
+    }
+}
+
+pub(crate) fn commit_drawing_tool<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    doc_id: DocumentId,
+    tool: &dyn InteractiveTool,
+    values: &BTreeMap<String, PanelValue>,
+) -> Result<String, WorkspaceError> {
+    let source = source_text(ws, values)?;
+    let model = model_of_new_view(ws, doc_id, tool, values)?;
+    let label = tool.panel_spec().title;
+    let (message, _) = ws.state.edit_drawing(doc_id, label, |doc| {
+        if let Some(model) = &model {
+            doc.set_model_reference(model)
+                .map_err(|cause| DomainError::Validation {
+                    subject: "drawing.model".into(),
+                    expected: cause.to_string(),
+                })?;
+        }
+        DrawingCommandSlice::commit_panel(doc, tool, source.as_deref())
+    })?;
+    if model.is_some() || tool.command_id() == "Drawing.SetModelReference" {
+        ws.state.relink_document_references(doc_id);
+    }
+    Ok(message)
+}
+
+/// The model that a new base view gives to its drawing. A drawing without a model takes the part
+/// or the assembly that the user had in front last.
+fn model_of_new_view<F: DocumentFiles>(
+    ws: &Workspace<F>,
+    doc_id: DocumentId,
+    tool: &dyn InteractiveTool,
+    values: &BTreeMap<String, PanelValue>,
+) -> Result<Option<String>, WorkspaceError> {
+    if tool.command_id() != "Drawing.BaseView" || tool.launch_mode() != ToolLaunchMode::Create {
+        return Ok(None);
+    }
+    let wanted = text_value(values, "model").unwrap_or_default();
+    let wanted = wanted.trim();
+    let drawing = ws.state.require_drawing(doc_id)?.document();
+    let current = drawing.model_reference();
+    let has_views = drawing.sheets().iter().any(|sheet| !sheet.views.is_empty());
+    if !current.is_empty() && (wanted.is_empty() || wanted == current) {
+        return Ok(None);
+    }
+    if has_views {
+        return Err(WorkspaceError::Invalid(format!(
+            "model {wanted:?}: expected {current:?}, the model of the other views of the drawing"
+        )));
+    }
+    if wanted.is_empty() {
+        return last_model(ws).map(Some);
+    }
+    Ok(Some(wanted.to_owned()))
+}
+
+fn last_model<F: DocumentFiles>(ws: &Workspace<F>) -> Result<String, WorkspaceError> {
+    let used = ws.state.session_scalars.activation_order.iter().rev();
+    let mut open = used.filter_map(|id| ws.state.document(*id));
+    let model = open.find(|doc| matches!(doc.kind(), DocumentKind::Part | DocumentKind::Assembly));
+    let refusal = |cause: &str| WorkspaceError::Invalid(format!("base view model: {cause}"));
+    let model = model.ok_or_else(|| refusal("expected an open part or assembly, got none"))?;
+    let unsaved = || {
+        let name = model.display_name();
+        refusal(&format!(
+            "expected a saved file, got {name:?}; save it first"
+        ))
+    };
+    let path = model.path().ok_or_else(unsaved)?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+/// The text of the file that the panel names; a panel without a file has none.
+fn source_text<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    values: &BTreeMap<String, PanelValue>,
+) -> Result<Option<String>, WorkspaceError> {
+    let path = text_value(values, "source").unwrap_or_default();
+    let path = path.trim();
+    if path.is_empty() {
+        return Ok(None);
+    }
+    let bytes = ws.files_mut().read(Path::new(path));
+    let bytes =
+        bytes.map_err(|cause| WorkspaceError::Io(format!("table source {path:?}: {cause}")))?;
+    let text = String::from_utf8(bytes);
+    let refusal =
+        |cause| WorkspaceError::Codec(format!("table source {path:?}: expected UTF-8: {cause}"));
+    text.map(Some).map_err(refusal)
+}

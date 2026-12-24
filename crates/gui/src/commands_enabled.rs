@@ -212,6 +212,7 @@ impl GuiShellAction {
             | Self::SetKeymap(_)
             | Self::RunCommand(_)
             | Self::PickSheet(_)
+            | Self::PointAtSheet(..)
             | Self::NewPart
             | Self::Home => true,
             _ => false,

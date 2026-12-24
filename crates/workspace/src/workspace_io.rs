@@ -16,7 +16,7 @@ use oblikovati_drawing::{
 use oblikovati_foundation::{
     Document, DocumentId, DocumentKind, FileIdentity, FileIdentityRecord, GuidSource, RecipeDigest,
 };
-use oblikovati_part::{EvaluatedPart, PartCodec, PartEvaluationService};
+use oblikovati_part::{EvaluatedPart, PartCodec, PartDocument, PartEvaluationService};
 use oblikovati_storage::{
     DocumentFiles, DocumentPackageCodec, RawDocumentPackage, SavedPicture, encode_preview_section,
     replace_file,
@@ -105,7 +105,13 @@ fn open_part(
     guids: &mut dyn GuidSource,
     undo: usize,
 ) -> Result<OpenDocument, WorkspaceError> {
-    let mut doc = PartCodec::load_opd(bytes).map_err(codec_err)?;
+    let is_inventor_part = oblikovati_storage::is_ole_compound_file(bytes);
+    let doc = if is_inventor_part {
+        PartCodec::load_opd(bytes)
+    } else {
+        PartDocument::decode_package(pkg)
+    };
+    let mut doc = doc.map_err(codec_err)?;
     let id = restore_identity(pkg, version, guids)?;
     // The codec gives each part the same identifier; the workspace keeps this one under `document`.
     doc.base_mut().set_id(document);
@@ -318,8 +324,9 @@ fn project_all_sheets(
     let mut saved = Vec::new();
     for sheet in drawing.sheets() {
         for view in &sheet.views {
-            let projected = DrawingProjectionService::project_part(view, part)
-                .map_err(|e| WorkspaceError::Domain(e.to_string()))?;
+            let projected =
+                DrawingProjectionService::project_part_on_sheet(&sheet.views, view, part)
+                    .map_err(|e| WorkspaceError::Domain(e.to_string()))?;
             saved.push(SavedDrawingView {
                 sheet: sheet.name.clone(),
                 view: view.name.clone(),

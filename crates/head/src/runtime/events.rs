@@ -56,9 +56,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.frame.marks.entity_first = self.entity_has_priority(*position);
             self.drag_sketch_label(*position);
         }
+        if let Some(position) = input_routing::right_button_press_position(event) {
+            self.frame.viewport_menu.pressed_at = Some(position);
+        }
         match input_routing::released_button(event) {
             Some((ViewportButton::Left, position)) => self.release_sketch_label(position),
-            Some((ViewportButton::Right, position)) => self.open_sketch_menu(position),
+            Some((ViewportButton::Right, position)) => {
+                let pressed = self.frame.viewport_menu.pressed_at.take();
+                self.open_sketch_menu(pressed.unwrap_or(position));
+            }
             _ => {}
         }
         let Some(position) = input_routing::left_button_press_position(event) else {
@@ -224,6 +230,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.cancel_base_plane()
             || self.cancel_label_drag()
             || self.dismiss_active_domain_panel()
+            || self.end_sheet_command()
             || self.clear_selection_without_tool()
         {
             return;
@@ -345,8 +352,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn commit_panel_tool(&mut self, keep_open: bool) {
-        if self.commit_owned_declarative_panel(keep_open) {
+    pub(super) fn commit_panel_tool(&mut self, keep_open: bool) {
+        if self.commit_owned_declarative_panel(keep_open) || self.ask_for_sheet_location() {
             return;
         }
         let is_sketch_tool = self
@@ -354,15 +361,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .repl()
             .active_tool()
             .is_some_and(|t| super::prompt_modals::is_sketch_command_id(t.command_id()));
-        let result = if self.part_panel.is_active() && self.workspace.repl().active_tool().is_none()
-        {
-            self.commit_part_panel(keep_open)
-        } else {
-            self.workspace
-                .commit_active_tool(keep_open)
-                .map_err(|err| err.to_string())
-        };
-        match result {
+        match self.commit_open_tool(keep_open) {
             Ok(msg) => {
                 if !is_sketch_tool {
                     self.clear_active_sketch_for_part_feature();
@@ -371,6 +370,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             Err(err) => self.on_panel_commit_err(err),
         }
+    }
+
+    fn commit_open_tool(&mut self, keep_open: bool) -> Result<String, String> {
+        if self.part_panel.is_active() && self.workspace.repl().active_tool().is_none() {
+            return self.commit_part_panel(keep_open);
+        }
+        let committed = self.workspace.commit_active_tool(keep_open);
+        committed.map_err(|err| err.to_string())
     }
 
     /// Commit the shell, assembly, sketch, or 3D sketch panel that owns OK/Apply, if one is open.
@@ -412,6 +419,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
         } else {
             let _ = self.part_panel.cancel();
+            let _ = self.drawing_canvas.cancel();
             self.shell.close_property_panel();
         }
         if let Err(err) = self.sync_display_from_workspace() {

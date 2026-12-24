@@ -416,6 +416,9 @@ impl DrawingDocument {
         if let Some(cutout) = edit.cutout_shape {
             next.cutout_shape = cutout;
         }
+        if let Some(extents) = edit.fence_extents_mm {
+            next.fence_extents_mm = extents;
+        }
         if let Some(attach) = edit.attach_fence {
             next.attach_fence = attach;
         }
@@ -426,27 +429,6 @@ impl DrawingDocument {
             next.connection_line = conn;
         }
         target.views[index].detail = Some(next.normalized()?);
-        Ok(())
-    }
-    /// Update section-specific properties of an existing section view on one sheet.
-    pub fn edit_section_properties(
-        &mut self,
-        sheet: usize,
-        name: &str,
-        edit: super::DrawingSectionPropertiesEdit,
-    ) -> Result<(), DrawingError> {
-        let target = self.sheet_mut(sheet)?;
-        let index = view_index(target, name)?;
-        let parent_orientation = target.views[index].orientation;
-        let Some(mut next) = target.views[index].section.clone() else {
-            return Err(DrawingError(format!(
-                "drawing view {name:?}: expected a section view"
-            )));
-        };
-        next.apply_edit(edit)?;
-        let frame = super::section_frame_from_cutting_line(parent_orientation, &next)?;
-        target.views[index].auxiliary_frame = Some(frame);
-        target.views[index].section = Some(next);
         Ok(())
     }
     /// Break or restore parent alignment for a projected view on one sheet.

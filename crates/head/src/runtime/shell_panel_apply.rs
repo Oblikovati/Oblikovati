@@ -31,6 +31,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ShellPanelKind::ModelStateTable => self.apply_model_state_table(spec),
             ShellPanelKind::CommandSearch => self.apply_command_search(spec),
             ShellPanelKind::WindowLayoutDocking => self.apply_window_layout(spec),
+            ShellPanelKind::AttachPointCloud => self.attach_typed_scan(spec),
             ShellPanelKind::SketchOptions => self.apply_sketch_options(spec),
         }
     }

@@ -9,10 +9,12 @@ mod break_out;
 mod break_view;
 mod centerlines;
 mod crop_view;
-pub use break_out::{DrawingBreakOutDepthMode, DrawingBreakOutSpec, next_break_out_name};
+pub use break_out::{
+    DrawingBreakOutDepthMode, DrawingBreakOutEdit, DrawingBreakOutSpec, next_break_out_name,
+};
 pub use break_view::{
-    DEFAULT_BREAK_DISPLAY, DEFAULT_BREAK_GAP_MM, DEFAULT_BREAK_SYMBOLS, DrawingBreakOrientation,
-    DrawingBreakSpec, DrawingBreakStyle, next_break_name,
+    DEFAULT_BREAK_DISPLAY, DEFAULT_BREAK_GAP_MM, DEFAULT_BREAK_SYMBOLS, DrawingBreakEdit,
+    DrawingBreakOrientation, DrawingBreakSpec, DrawingBreakStyle, next_break_name,
 };
 pub use centerlines::{DrawingCenterlines, drawing_view_bounds};
 pub use crop_view::{
@@ -26,6 +28,7 @@ pub use detail::{
     next_detail_identifier,
 };
 mod dimension;
+mod dimension_anchor;
 mod dimension_ops;
 mod dimension_style;
 #[cfg(test)]
@@ -41,19 +44,28 @@ pub use dimension::{
     DrawingArrowheadStyle, DrawingDimensionDefinition, DrawingDimensionKind,
     DrawingInspectionShape, DrawingTextAlignment, DrawingToleranceMethod,
 };
+pub use dimension_anchor::{DrawingEdgeAnchor, DrawingEdgeSpot};
 pub use dimension_style::DrawingDimensionStyle;
-pub use general_table::DrawingGeneralTableDefinition;
+pub(crate) use general_table::TableSortKey;
+pub use general_table::{
+    DrawingGeneralTableDefinition, TableAutoWrapMode, TableColumnDefinition, TableDirection,
+    TableHeadingPlacement, TableJustification, TableRowDefinition, TableWrapDirection,
+};
 pub use leader_text::{DrawingLeaderTextDefinition, DrawingLeaderUnitAttributes};
 pub use ordinate_dimension::{
     DrawingOrdinateAxis, DrawingOrdinateDimension, DrawingOrdinateOrigin,
 };
 pub use text_note::DrawingTextNoteDefinition;
 mod section;
+mod section_legs;
+#[cfg(test)]
+mod section_legs_tests;
 pub use section::{
     DEFAULT_SECTION_DEPTH_MM, DrawingSectionPropertiesEdit, DrawingSectionSpec,
     SectionArrowheadStyle, SectionCutEdges, SectionDepthMode, SectionMethod,
-    next_section_identifier, section_frame_from_cutting_line,
+    next_section_identifier,
 };
+pub(crate) use section_legs::{HALF_SECTION, SectionLeg, stepped_line};
 mod document;
 mod document_trait;
 mod format;
@@ -64,6 +76,7 @@ mod note;
 mod overlay_view;
 pub use overlay_view::DrawingOverlaySpec;
 mod parts_list;
+pub use parts_list::DrawingPartsListRow;
 mod projected_direction;
 mod recipe;
 mod revision;
@@ -72,6 +85,7 @@ mod sheet;
 mod sheet_format;
 pub use sheet_format::DrawingSheetFormat;
 mod sheet_ops;
+pub(crate) use sheet_ops::DrawingSheetEdit;
 mod sheet_sketch;
 pub use sheet_sketch::{DrawingSheetSketch, DrawingSheetSketchEntity};
 mod slice_view;
@@ -91,6 +105,7 @@ mod tables_tests;
 mod validation;
 mod view;
 mod view_api_ops;
+mod view_placement;
 pub use annotation::DrawingAnnotationDefinition;
 pub use document::DrawingDocument;
 pub use error::DrawingError;
@@ -99,7 +114,8 @@ pub use recipe::{DrawingRecipe, DrawingSheetRecipe};
 pub use revision::DrawingRevisionRow;
 pub use surface_texture::parse_material_removal;
 pub use table::{DrawingTableLine, DrawingTablePresentation};
+pub(crate) use view::auxiliary_frame_from_parent_edge;
 pub use view::{
     AuxiliaryProjectionFrame, DrawingBaseViewDefinition, DrawingBaseViewEdit, DrawingViewLabelEdit,
-    ProjectedDirection, auxiliary_frame_from_parent_edge, format_scale, projected_orientation,
+    ProjectedDirection, format_scale, projected_orientation,
 };

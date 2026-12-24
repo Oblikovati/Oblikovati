@@ -4,7 +4,7 @@ use crate::feature::{
     FeatureId,
     part::PartFeatureFailure,
     sketch_emboss::{EmbossType, ResolvedSketchEmboss},
-    sketch_prism::{PrismBoolean, ResolvedSketchPrism, ThroughAllDirection},
+    sketch_prism::{PrismBoolean, ThroughAllDirection},
 };
 use crate::kernel::{
     CertifiedNamedSolidEvaluator, EvaluationEntity, EvaluationFailure, EvaluationFailureKind,
@@ -46,21 +46,6 @@ impl CertifiedNamedSolidEvaluator<'_> {
             self.resolve_planar_face(body, face_key)
                 .map_err(|cause| failure(format!("emboss wrap face: {cause}")))?;
         }
-        let make_prism = |signed_depth: f64| ResolvedSketchPrism {
-            sketch: crate::history::ResolvedDocumentSketch {
-                sketch: input.sketch.sketch,
-                plane: input.sketch.plane,
-                verification: input.sketch.verification,
-            },
-            sweep_start: input.sketch.plane,
-            selection: input.selection,
-            additional_outputs: &[],
-            displacement: [0., 0., signed_depth],
-            taper_radians: input.taper,
-            symmetric: false,
-            flip_side_to_cut: false,
-            thin_feature: None,
-        };
         match input.emboss_type {
             EmbossType::EmbossFromFace => {
                 let signed = if input.direction_reversed {
@@ -71,7 +56,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 let solids = self.evaluate_named_prism_boolean(
                     feature,
                     body,
-                    make_prism(signed),
+                    input.prism(signed),
                     PrismBoolean::Join,
                 )?;
                 single_emboss_solid(feature, solids)
@@ -85,7 +70,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 let solids = self.evaluate_named_prism_boolean(
                     feature,
                     body,
-                    make_prism(signed),
+                    input.prism(signed),
                     PrismBoolean::Cut,
                 )?;
                 single_emboss_solid(feature, solids)
@@ -104,14 +89,14 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     self.evaluate_named_prism_boolean(
                         feature,
                         body,
-                        make_prism(input.depth),
+                        input.prism(input.depth),
                         PrismBoolean::Join,
                     )?,
                 )?;
                 let solids = self.evaluate_named_prism_boolean(
                     feature,
                     &raised,
-                    make_prism(-input.depth),
+                    input.prism(-input.depth),
                     PrismBoolean::Cut,
                 )?;
                 single_emboss_solid(feature, solids)

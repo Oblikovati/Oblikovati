@@ -24,6 +24,8 @@ pub enum GuiShellAction {
     DrawingSheet(GuiDrawingSheetAction),
     /// A click on the sheet of the active drawing.
     PickSheet(crate::GuiSheetPick),
+    /// The pointer moved to this point of the sheet of a drawing, while its command needs it.
+    PointAtSheet(u64, [f64; 2]),
     OpenAssemblyBom,
     SetUiScale(oblikovati_command_core::UiScaleOptions),
     SetPromptFrequency {

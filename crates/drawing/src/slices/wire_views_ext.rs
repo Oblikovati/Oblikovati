@@ -16,6 +16,7 @@ use crate::{
         decode_json, encode_json, find_view, handle_list_views, next_view_name, project_counts,
         to_view_info, wire_err,
     },
+    view_frame::ViewFrame,
 };
 use oblikovati_api::{
     types::{BASE_VIEW_FRONT, DRAWING_VIEW_DRAFT, HIDDEN_LINE_VIEW_STYLE},
@@ -66,7 +67,7 @@ pub(super) fn handle_view_curves(
     let segments = if let Some([w, h]) = view.draft_size_mm {
         draft_box_segments(view.center_x_mm, view.center_y_mm, w, h)
     } else if let Some(part) = src {
-        project_view_segments(view, part)?
+        project_view_segments(&doc.sheets()[doc.active_sheet()].views, view, part)?
     } else {
         Vec::new()
     };
@@ -91,10 +92,11 @@ fn draft_box_segments(cx: f64, cy: f64, w: f64, h: f64) -> Vec<DrawingCurveSegme
 }
 
 fn project_view_segments(
-    view: &crate::model::DrawingBaseViewDefinition,
+    views: &[DrawingBaseViewDefinition],
+    view: &DrawingBaseViewDefinition,
     part: &EvaluatedPart,
 ) -> Result<Vec<DrawingCurveSegment>, DomainError> {
-    let projected = DrawingProjectionService::project_part(view, part)?;
+    let projected = DrawingProjectionService::project_part_on_sheet(views, view, part)?;
     let mut segments = Vec::new();
     for line in projected.lines {
         append_line_segments(&mut segments, &line.points, !line.hidden);
@@ -128,7 +130,7 @@ fn handle_add_auxiliary(
     let parent = find_view(doc, doc.active_sheet(), &args.parent_view)?.clone();
     let name = next_view_name(doc, &args.name);
     let def = build_auxiliary_def(&name, &parent, &args)?;
-    let counts = project_counts(&def, src)?;
+    let counts = project_counts(&doc.sheets()[doc.active_sheet()].views, &def, src)?;
     doc.add_view_definition(doc.active_sheet(), def.clone())
         .map_err(|e| wire_err("addAuxiliary", e))?;
     encode_json(&ViewResult {
@@ -142,7 +144,20 @@ fn build_auxiliary_def(
     args: &AddAuxiliaryViewArgs,
 ) -> Result<DrawingBaseViewDefinition, DomainError> {
     let rad = args.fold_angle_deg.to_radians();
-    let frame = auxiliary_frame_from_parent_edge(parent.orientation, [rad.cos(), rad.sin()], 1.0)
+    let edge = [rad.cos(), rad.sin()];
+    auxiliary_view(name, parent, edge, 1.0, [args.center_xmm, args.center_ymm])
+}
+
+/// The view across an edge of the parent. `side` selects from which side of the edge it looks.
+pub(super) fn auxiliary_view(
+    name: &str,
+    parent: &DrawingBaseViewDefinition,
+    edge: [f64; 2],
+    side: f64,
+    center_mm: [f64; 2],
+) -> Result<DrawingBaseViewDefinition, DomainError> {
+    let across = ViewFrame::of_view(parent).map_err(|e| wire_err("addAuxiliary", e))?;
+    let frame = auxiliary_frame_from_parent_edge(across, edge, side)
         .map_err(|e| wire_err("addAuxiliary", e))?;
     DrawingBaseViewDefinition::new_auxiliary(
         name,
@@ -150,7 +165,7 @@ fn build_auxiliary_def(
         parent.orientation,
         frame,
         parent.scale,
-        [args.center_xmm, args.center_ymm],
+        center_mm,
     )
     .map_err(|e| wire_err("addAuxiliary", e))
 }
@@ -318,12 +333,26 @@ fn handle_add_slice(
     let sheet = doc.active_sheet();
     let parent = find_view(doc, sheet, &args.parent_view)?.clone();
     let related = find_related_slice_view(doc, sheet, &parent.name)?;
-    let line = slice_line_relative(&related, &args);
-    let sketch_name = add_slice_sketch_line(doc, sheet, &related.name, line)?;
-    let spec = build_slice_spec(&parent, related.name, sketch_name, line, &args.name);
-    doc.add_view_slice(sheet, &parent.name, spec)
-        .map_err(|e| wire_err("addSlice", e))?;
+    let line = [[args.x1, args.y1], [args.x2, args.y2]];
+    add_slice(doc, &parent, related, line, &args.name)?;
     encode_view_reply(doc, sheet, &parent.name, src)
+}
+
+/// Slice `parent` along a line that is on `related`, in sheet millimetres.
+pub(super) fn add_slice(
+    doc: &mut DrawingDocument,
+    parent: &DrawingBaseViewDefinition,
+    related: DrawingBaseViewDefinition,
+    line: [[f64; 2]; 2],
+    name: &str,
+) -> Result<(), DomainError> {
+    let sheet = doc.active_sheet();
+    let line = line.map(|[x, y]| [x - related.center_x_mm, y - related.center_y_mm]);
+    let sketch_name = add_slice_sketch_line(doc, sheet, &related.name, line)?;
+    let spec = build_slice_spec(parent, related.name, sketch_name, line, name);
+    doc.add_view_slice(sheet, &parent.name, spec)
+        .map(drop)
+        .map_err(|e| wire_err("addSlice", e))
 }
 
 fn build_slice_spec(
@@ -340,16 +369,6 @@ fn build_slice_spec(
         slice_line_mm,
         slice_whole_part: false,
     }
-}
-
-fn slice_line_relative(
-    related: &DrawingBaseViewDefinition,
-    args: &AddSliceViewArgs,
-) -> [[f64; 2]; 2] {
-    [
-        [args.x1 - related.center_x_mm, args.y1 - related.center_y_mm],
-        [args.x2 - related.center_x_mm, args.y2 - related.center_y_mm],
-    ]
 }
 
 fn find_related_slice_view(
@@ -394,7 +413,7 @@ fn encode_view_reply(
     src: Option<&EvaluatedPart>,
 ) -> Result<String, DomainError> {
     let updated = find_view(doc, sheet, view_name)?;
-    let counts = project_counts(updated, src)?;
+    let counts = project_counts(&doc.sheets()[sheet].views, updated, src)?;
     encode_json(&ViewResult {
         view: to_view_info(updated, counts),
     })

@@ -33,6 +33,7 @@ fn persists_curve_on_face_in_recipe_round_trip() {
         closed: false,
         link_broken: false,
         construction: false,
+        path: Vec::new(),
     };
     let updated = sketch
         .with_curves_on_face(vec![curve.clone()])
@@ -59,4 +60,29 @@ fn persists_curve_on_face_in_recipe_round_trip() {
     assert!(fits.iter().all(|fit| around.contains(fit)));
     let restored = SpatialSketch::from_recipe(&updated.recipe()).expect("restored");
     assert_eq!(restored.curves_on_face(), &[curve]);
+}
+
+#[test]
+fn a_moved_fit_point_does_not_keep_the_old_path() {
+    let point = |id, x| SpatialSketchPoint {
+        id: SketchEntityId(id),
+        position: [x, 0.0, 0.0],
+    };
+    let points = vec![point(1, 0.0), point(2, 2.0)];
+    let sketch = SpatialSketch::new(DocumentSketchId(1), None, points, Vec::new()).unwrap();
+    let arch = vec![[0.0; 3], [1.0, 1.0, 0.0], [2.0, 0.0, 0.0]];
+    let mut curve = SpatialSketchCurveOnFace {
+        id: SketchEntityId(3),
+        ordinal: 1,
+        face_index: 0,
+        fit_points: vec![SketchEntityId(1), SketchEntityId(2)],
+        closed: false,
+        link_broken: false,
+        construction: false,
+        path: arch.clone(),
+    };
+    assert_eq!(sketch.curve_on_face_samples(&curve), Some(arch));
+    curve.path[2] = [3.0, 0.0, 0.0];
+    let fits = sketch.curve_on_face_positions(&curve);
+    assert_eq!(sketch.curve_on_face_samples(&curve), fits);
 }

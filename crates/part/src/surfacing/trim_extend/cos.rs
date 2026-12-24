@@ -280,60 +280,95 @@ fn coarse_closest_uv(patch: &NurbsSurfacePatch, q: [f64; 3], seed: Option<[f64; 
     best
 }
 
+/// A line can meet a closed surface two times. The foot of the sample beside `q` keeps the curve on
+/// one side; the scan of the full patch can change the side, thus it runs only when that foot does
+/// not lead to a hit.
 fn ray_intersect_patch(
     patch: &NurbsSurfacePatch,
     q: [f64; 3],
     dir: [f64; 3],
     seed: Option<[f64; 2]>,
 ) -> Result<[f64; 2], TrimExtendError> {
-    let (u_min, u_max) = patch.u_domain();
-    let (v_min, v_max) = patch.v_domain();
-    let mut best = coarse_ray_uv(patch, q, dir, seed);
-    let mut s = vec3::dot(vec3::sub(patch.eval(best[0], best[1]), q), dir);
-
-    for _ in 0..MAX_NEWTON_ITERS {
-        let p = patch.eval(best[0], best[1]);
-        let f = vec3::sub(vec3::sub(p, q), vec3::scale(dir, s));
-        let err = vec3::norm(f);
-        if err < NEWTON_TOL {
-            return Ok(best);
-        }
-        let su = patch.du(best[0], best[1]);
-        let sv = patch.dv(best[0], best[1]);
-        let mat = vec![
-            vec![su[0], sv[0], -dir[0]],
-            vec![su[1], sv[1], -dir[1]],
-            vec![su[2], sv[2], -dir[2]],
-        ];
-        let rhs = vec![vec![-f[0]], vec![-f[1]], vec![-f[2]]];
-        let delta = solve_dense_system(mat, rhs)?;
-        let (du, dv, ds) = (delta[0][0], delta[1][0], delta[2][0]);
-        let mut step = 1.0;
-        let mut accepted = false;
-        while step >= 1e-4 {
-            let nu = (best[0] + step * du).clamp(u_min, u_max);
-            let nv = (best[1] + step * dv).clamp(v_min, v_max);
-            let ns = s + step * ds;
-            let nf = vec3::sub(vec3::sub(patch.eval(nu, nv), q), vec3::scale(dir, ns));
-            if vec3::norm(nf) < err {
-                best = [nu, nv];
-                s = ns;
-                accepted = true;
-                break;
-            }
-            step *= 0.5;
-        }
-        if !accepted {
-            break;
-        }
+    let miss = |uv: [f64; 2]| ray_perp_dist(patch.eval(uv[0], uv[1]), q, dir);
+    if let Some(seed) = seed
+        && let Ok(near) = descend_to_ray(patch, q, dir, seed)
+        && miss(near) <= RESIDUAL_LIMIT
+    {
+        return Ok(near);
     }
-    let perp = ray_perp_dist(patch.eval(best[0], best[1]), q, dir);
+    let hit = descend_to_ray(patch, q, dir, coarse_ray_uv(patch, q, dir, seed))?;
+    let perp = miss(hit);
     if perp > RESIDUAL_LIMIT {
         return Err(TrimExtendError::SolverDidNotConverge(format!(
             "ray-surface projection missed patch (perp distance {perp:.3e})"
         )));
     }
+    Ok(hit)
+}
+
+/// Damped Newton steps to the point where the line through `q` meets the patch.
+fn descend_to_ray(
+    patch: &NurbsSurfacePatch,
+    q: [f64; 3],
+    dir: [f64; 3],
+    start: [f64; 2],
+) -> Result<[f64; 2], TrimExtendError> {
+    let mut best = start;
+    let mut s = vec3::dot(vec3::sub(patch.eval(best[0], best[1]), q), dir);
+    for _ in 0..MAX_NEWTON_ITERS {
+        let f = ray_gap(patch, q, dir, (best, s));
+        if vec3::norm(f) < NEWTON_TOL {
+            break;
+        }
+        let step = ray_step(patch, dir, best, f)?;
+        let Some(next) = shorter_gap(patch, (q, dir), (best, s), step) else {
+            break;
+        };
+        (best, s) = next;
+    }
     Ok(best)
+}
+
+/// The vector from the point `s` on the line to the point `uv` on the patch.
+fn ray_gap(
+    patch: &NurbsSurfacePatch,
+    q: [f64; 3],
+    dir: [f64; 3],
+    (uv, s): ([f64; 2], f64),
+) -> [f64; 3] {
+    vec3::sub(vec3::sub(patch.eval(uv[0], uv[1]), q), vec3::scale(dir, s))
+}
+
+fn ray_step(
+    patch: &NurbsSurfacePatch,
+    dir: [f64; 3],
+    at: [f64; 2],
+    gap: [f64; 3],
+) -> Result<[f64; 3], TrimExtendError> {
+    let (su, sv) = (patch.du(at[0], at[1]), patch.dv(at[0], at[1]));
+    let matrix = (0..3).map(|i| vec![su[i], sv[i], -dir[i]]).collect();
+    let right = gap.iter().map(|part| vec![-part]).collect();
+    let delta = solve_dense_system(matrix, right)?;
+    Ok([delta[0][0], delta[1][0], delta[2][0]])
+}
+
+fn shorter_gap(
+    patch: &NurbsSurfacePatch,
+    (q, dir): ([f64; 3], [f64; 3]),
+    (at, s): ([f64; 2], f64),
+    step: [f64; 3],
+) -> Option<([f64; 2], f64)> {
+    let (u_min, u_max) = patch.u_domain();
+    let (v_min, v_max) = patch.v_domain();
+    let limit = vec3::norm(ray_gap(patch, q, dir, (at, s)));
+    std::iter::successors(Some(1.0_f64), |part| Some(part * 0.5))
+        .take_while(|part| *part >= 1e-4)
+        .map(|part| {
+            let u = (at[0] + part * step[0]).clamp(u_min, u_max);
+            let v = (at[1] + part * step[1]).clamp(v_min, v_max);
+            ([u, v], s + part * step[2])
+        })
+        .find(|next| vec3::norm(ray_gap(patch, q, dir, *next)) < limit)
 }
 
 fn coarse_ray_uv(

@@ -155,6 +155,9 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                     let resolved = emboss
                         .resolve_for_replay(snapshot, &self.datums)
                         .map_err(PartFeatureFailure::EmbossInput)?;
+                    resolved
+                        .require_one_profile()
+                        .map_err(PartFeatureFailure::EmbossInput)?;
                     push_emboss_sources(source, &resolved, &mut sources);
                     target_keys.push(body_key);
                 }

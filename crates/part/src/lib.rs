@@ -108,8 +108,8 @@ pub use feature::{
 pub use features::{PartFeatureKind, PartFeatureSlice};
 pub use ipart_factory::IpartFactory;
 pub use kernel::{
-    DrawingProjection, DrawingProjectionFrame, MassRollup, NamedEdgeHit, NamedFaceMesh,
-    PrismMeshOptions, PrismResolution, PrismResolutionPolicy,
+    DrawingProjectionFrame, MassRollup, NamedEdgeHit, NamedFaceMesh, PrismMeshOptions,
+    PrismResolution, PrismResolutionPolicy,
 };
 pub use kernel::{ReferenceShape, SolidOverlap};
 pub use model_state::{ModelStateMember, ModelStateMembers};

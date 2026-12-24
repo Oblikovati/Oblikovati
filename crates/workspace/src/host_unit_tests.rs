@@ -168,12 +168,13 @@ fn workspace_host_handles_documents_transactions_parameters_assets_and_camera() 
         json!({"mode": oblikovati_api::types::WIREFRAME_RENDERING.0}),
     );
     assert_eq!(dm["name"], "Wireframe");
+    // The host lists only the modes that it can draw, and one of them is active.
+    let listed = call_json(&host, "view.listDisplayModes", json!({}));
+    let modes = listed["modes"].as_array().unwrap().iter();
+    let active: Vec<_> = modes.filter(|mode| mode["active"] == true).collect();
     assert!(
-        call_json(&host, "view.listDisplayModes", json!({}))["modes"]
-            .as_array()
-            .unwrap()
-            .len()
-            >= 11
+        active.len() == 1 && active[0]["name"] == "Wireframe",
+        "{listed}"
     );
 
     assert!(

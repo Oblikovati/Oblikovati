@@ -60,7 +60,10 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         return InitialPanelValues::new();
     };
     let recipe = emboss.recipe();
-    let profile = profile_tag(doc, recipe.sketch, &recipe.selection);
+    let profile = match recipe.text {
+        Some(text) => Some(format!("sketch:{}/entity/{}", recipe.sketch.0, text.0)),
+        None => profile_tag(doc, recipe.sketch, &recipe.selection),
+    };
     let mode = match recipe.emboss_type {
         EmbossType::EmbossFromFace => "EmbossFromFace",
         EmbossType::EngraveFromFace => "EngraveFromFace",

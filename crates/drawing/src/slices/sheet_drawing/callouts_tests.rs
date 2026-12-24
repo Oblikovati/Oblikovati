@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The parent view shows where its section and its detail come from.
+
+use super::draw_callouts;
+use crate::model::{DrawingBaseViewDefinition as View, DrawingSectionSpec};
+use oblikovati_api::types::{BASE_VIEW_FRONT, FROM_BASE_VIEW_STYLE};
+use oblikovati_foundation::SheetScene;
+use serde_json::json;
+
+fn front() -> View {
+    View::new("Front", BASE_VIEW_FRONT, 1., [100., 150.]).unwrap()
+}
+
+fn drawn(child: View) -> SheetScene {
+    let mut scene = SheetScene::empty("S", [420.0, 297.0]);
+    draw_callouts(&mut scene, &[front(), child]);
+    scene
+}
+
+fn section(entire: bool) -> View {
+    let spec = json!({"identifier": "K", "sketchName": "Cut", "showEntireLine": entire,
+        "linePointsMm": [[5., -20.], [5., 20.]]});
+    let spec: DrawingSectionSpec = serde_json::from_value(spec).unwrap();
+    View::new_section("S", &front(), 1., FROM_BASE_VIEW_STYLE, [200., 150.], spec).unwrap()
+}
+
+fn has_point(scene: &SheetScene, at: [f64; 2]) -> bool {
+    let mut points = scene.strokes.iter().flat_map(|(_, points)| points);
+    points.any(|point| *point == at)
+}
+
+#[test]
+fn a_section_shows_its_line_two_arrows_and_two_letters_on_the_parent() {
+    let scene = drawn(section(true));
+    for at in [[105., 130.], [105., 170.], [115., 130.], [115., 170.]] {
+        assert!(has_point(&scene, at), "{at:?} in {:?}", scene.strokes);
+    }
+    let letters: Vec<_> = scene.texts.iter().map(|text| text.text.as_str()).collect();
+    assert_eq!(letters, ["K", "K"]);
+    let short = drawn(section(false));
+    assert!(short.strokes.len() < scene.strokes.len());
+    assert!(has_point(&short, [105., 138.]) && has_point(&short, [105., 162.]));
+}
+
+#[test]
+fn a_detail_shows_its_fence_and_its_letter_on_the_parent() {
+    for (shape, on_fence) in [("circular", [115., 155.]), ("rectangular", [115., 159.])] {
+        let spec = json!({"identifier": "B", "fenceShape": shape,
+            "fenceCenterMm": [10., 5.], "fenceExtentsMm": [5., if shape == "circular" { 5. } else { 4. }]});
+        let spec = serde_json::from_value(spec).unwrap();
+        let (style, at) = (FROM_BASE_VIEW_STYLE, [250., 60.]);
+        let view = View::new_detail("D", "Front", BASE_VIEW_FRONT, 2., style, at, spec, None);
+        let scene = drawn(view.unwrap());
+        assert!(has_point(&scene, on_fence), "{shape}: {:?}", scene.strokes);
+        assert_eq!(scene.texts[0].text, "B");
+    }
+}

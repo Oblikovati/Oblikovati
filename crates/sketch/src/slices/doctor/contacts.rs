@@ -4,19 +4,21 @@
 use super::curves::ProfileCurve;
 use crate::{
     kernel::planar_curve::{
-        PlanarIntersectionPoint, PlanarIntersectionReport, PlanarOverlap, intersect_planar_curves,
-        sketch::default_split_options,
+        PlanarGeometry, PlanarIntersectionPoint, PlanarIntersectionReport, PlanarOverlap,
+        intersect_planar_curve_with_itself, intersect_planar_curves, sketch::default_split_options,
     },
     tolerances::GEOMETRIC_COINCIDENCE_TOL,
 };
 use oblikovati_foundation::DomainError;
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, fmt::Display};
 
 /// The meetings of all pairs of curves; a number is the place of the curve in the list.
 #[derive(Default)]
 pub(super) struct Contacts {
     /// Pairs that meet inside both curves.
     pub crossings: Vec<[usize; 2]>,
+    /// Curves that cross themselves away from their ends.
+    pub self_crossings: Vec<usize>,
     /// Pairs that have a common part.
     pub overlaps: Vec<[usize; 2]>,
     /// The ends, as (curve, end), that are on the inside of another curve.
@@ -38,10 +40,35 @@ pub(super) fn contacts(curves: &[ProfileCurve]) -> Result<Contacts, DomainError>
             }
         }
     }
+    for (number, curve) in curves.iter().enumerate() {
+        if crosses_itself(curve)? {
+            found.self_crossings.push(number);
+        }
+    }
     found.crossings.sort_unstable();
     found.crossings.dedup();
     found.overlaps.sort_unstable();
     Ok(found)
+}
+
+/// Only a free curve can cross itself; a line, a circle, and an ellipse cannot.
+fn crosses_itself(curve: &ProfileCurve) -> Result<bool, DomainError> {
+    if !matches!(curve.shape.geometry, PlanarGeometry::Spline(_)) {
+        return Ok(false);
+    }
+    let options = default_split_options().intersection;
+    let found = intersect_planar_curve_with_itself(&curve.shape, options);
+    let found = found.map_err(|cause| no_intersection(&[curve], &cause))?;
+    let mut points = found.points.iter();
+    Ok(points.any(|point| end_at(curve, point.position).is_none()))
+}
+
+fn no_intersection(curves: &[&ProfileCurve], cause: &impl Display) -> DomainError {
+    let names: Vec<_> = curves.iter().map(|curve| curve.id.0.to_string()).collect();
+    DomainError::Validation {
+        subject: format!("Sketch Doctor, curves {}", names.join(" and ")),
+        expected: format!("curves that can be intersected: {cause}"),
+    }
 }
 
 fn boxes_meet(a: &ProfileCurve, b: &ProfileCurve) -> bool {
@@ -56,10 +83,8 @@ fn meetings(
 ) -> Result<PlanarIntersectionReport, DomainError> {
     let [a, b] = pair.map(|curve| &curves[curve]);
     let options = default_split_options().intersection;
-    intersect_planar_curves(&a.shape, &b.shape, options).map_err(|cause| DomainError::Validation {
-        subject: format!("Sketch Doctor, curves {} and {}", a.id.0, b.id.0),
-        expected: format!("curves that can be intersected: {cause}"),
-    })
+    intersect_planar_curves(&a.shape, &b.shape, options)
+        .map_err(|cause| no_intersection(&[a, b], &cause))
 }
 
 impl Contacts {

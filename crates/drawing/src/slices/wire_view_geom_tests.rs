@@ -7,10 +7,12 @@ use crate::{
         DrawingAnnotationDefinition, DrawingDocument, DrawingViewSketchEntity,
         DrawingViewSketchSpec,
     },
+    projection::SheetCurve,
     slices::{
         DrawingCommandSlice,
         wire_view_geom::{
-            ViewArc, ViewGeometry, ViewSegment, resolve_key_index, unique_arcs, view_centroid_mm,
+            ViewArc, ViewGeometry, ViewSegment, append_curve, resolve_key_index, unique_arcs,
+            view_centroid_mm,
         },
     },
 };
@@ -18,6 +20,7 @@ use oblikovati_api::wire::{
     METHOD_DRAWING_ANNOTATIONS_ADD_CHAMFER_NOTE, METHOD_DRAWING_ANNOTATIONS_ADD_CO_G,
     METHOD_DRAWING_DIMENSIONS_ADD_ANGULAR, METHOD_DRAWING_VIEWS_ADD_DRAFT,
 };
+use oblikovati_foundation::PlanarCurve;
 use serde_json::{Value, json};
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
@@ -43,6 +46,7 @@ fn arc_centroid_and_weighted_view_centroid_match_exact_geometry() {
         segments: vec![seg_a, seg_b],
         arcs: Vec::new(),
         polylines: Vec::new(),
+        ..ViewGeometry::default()
     };
     let c = view_centroid_mm(&geom, [0.0, 0.0]);
     assert!((c[0] - 8.75).abs() < 1e-9);
@@ -91,6 +95,7 @@ fn unique_arcs_deduplicates_coincident_projections_and_keeps_distinct_holes() {
             points: vec![[0.0, 0.0], [1.0, 1.0]],
             hidden: false,
         }],
+        ..ViewGeometry::default()
     };
     assert_eq!(unique_arcs(&geom).len(), 2);
 }
@@ -168,4 +173,26 @@ fn angular_dimension_chamfer_note_and_cog_use_real_view_sketch_geometry() {
         })
         .expect("CG1 stored");
     assert!(cog_pos[0] > 101.0 && cog_pos[1] > 100.5, "got {cog_pos:?}");
+}
+
+/// An ellipse that is 0.5 percent flat is in the old fit tolerance of an arc (#4397).
+#[test]
+fn a_nearly_round_ellipse_is_not_an_arc_and_a_circle_is_exact() {
+    let mut geom = ViewGeometry::default();
+    for (v, sweep) in [(9.95, TAU), (10.0, TAU), (10.0, -FRAC_PI_2)] {
+        let curve = PlanarCurve::from_conic([5.0, 6.0], [10.0, 0.0], [0.0, v], [0.0, sweep], 1e-6);
+        append_curve(
+            SheetCurve {
+                curve,
+                hidden: false,
+            },
+            &mut geom,
+        );
+    }
+    assert_eq!((geom.arcs.len(), geom.polylines.len()), (2, 1));
+    let [full, quarter] = geom.arcs[..] else {
+        unreachable!()
+    };
+    assert!(full.is_full_circle && full.radius_mm == 10.0 && full.center_mm == [5.0, 6.0]);
+    assert!(!quarter.is_full_circle && (quarter.sweep_rad - FRAC_PI_2).abs() < 1e-12);
 }

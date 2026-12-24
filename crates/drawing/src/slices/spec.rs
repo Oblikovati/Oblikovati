@@ -38,6 +38,7 @@ pub(crate) enum FieldKind {
     Choice(&'static [&'static str], &'static str),
     /// Optional free text; blank means that the command selects the value.
     Text,
+    Toggle(bool),
 }
 
 /// Declarative panel field blueprint for Drawing tools.
@@ -86,6 +87,14 @@ impl FieldBlueprint {
             id,
             label,
             kind: FieldKind::Choice(options, def),
+        }
+    }
+
+    pub(crate) const fn toggle(id: &'static str, label: &'static str, checked: bool) -> Self {
+        Self {
+            id,
+            label,
+            kind: FieldKind::Toggle(checked),
         }
     }
 
@@ -221,6 +230,14 @@ fn build_control(f: FieldBlueprint, v: &BTreeMap<String, PanelValue>) -> PanelCo
         FieldKind::Quantity(d, e) => qty_ctrl(f.id, f.label, d, e, v),
         FieldKind::Choice(o, d) => choice_ctrl(f.id, f.label, o, d, v),
         FieldKind::Text => text_ctrl(f.id, f.label, v),
+        FieldKind::Toggle(checked) => PanelControlSpec::Toggle {
+            id: f.id.into(),
+            label: f.label.into(),
+            checked: match v.get(f.id) {
+                Some(PanelValue::Toggle(value)) => *value,
+                _ => checked,
+            },
+        },
     }
 }
 

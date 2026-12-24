@@ -143,14 +143,23 @@ fn take_scan(
     }
 }
 
-/// A scan that cannot be read must not close the way to the part: the cloud then has no points,
-/// and it keeps its settings and the content of the file.
+/// A scan that cannot be read must not close the way to the part: the cloud then has no points
+/// and the cause, and it keeps its settings and the content of the file.
 fn restore(stored: StoredCloud, bytes: Vec<u8>) -> Result<PointCloud, String> {
-    let samples = decode(&stored.source, &bytes).unwrap_or_else(|_| Samples::default());
+    let decoded = if bytes.is_empty() {
+        Err("the document has no content of the scan file".to_owned())
+    } else {
+        decode(&stored.source, &bytes)
+    };
+    let (samples, issue) = match decoded {
+        Ok(samples) => (samples, None),
+        Err(cause) => (Samples::default(), Some(cause)),
+    };
     let scan = Scan {
         source: stored.source,
         bytes,
         samples,
+        issue,
     };
     let mut cloud = PointCloud::new(stored.name, scan);
     cloud.visible = stored.visible;

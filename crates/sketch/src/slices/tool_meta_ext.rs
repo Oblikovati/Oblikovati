@@ -180,7 +180,7 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         primary_word: "TEXT",
         aliases: &["TXT", "MTEXT"],
         syntax: "TEXT <x,y> <content>",
-        prompt: "Specify text anchor; <name> in the text links a parameter",
+        prompt: "Specify text anchor; <b>, <i>, <u>, <s> style characters, <name> links a parameter",
         options: &["Done", "Undo"],
         default_chord: None,
         wire_method: METHOD_SKETCH_ADD_TEXT,

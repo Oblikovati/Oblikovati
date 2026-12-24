@@ -16,8 +16,6 @@ pub enum DrawingPanelKind {
     SliceView,
     OverlayView,
     Sheet,
-    Dimension,
-    Table,
 }
 
 const DRAWING_VIEW_META: &[(DrawingPanelKind, &str, &str, &str)] = &[
@@ -81,18 +79,6 @@ const DRAWING_VIEW_META: &[(DrawingPanelKind, &str, &str, &str)] = &[
         "Edit Sheet",
         "Configure drawing sheet name, size, and orientation",
     ),
-    (
-        DrawingPanelKind::Dimension,
-        "Drawing.GeneralDimension",
-        "Edit Dimension",
-        "Select model or sketch geometry to place dimension",
-    ),
-    (
-        DrawingPanelKind::Table,
-        "Drawing.GeneralTable",
-        "General Table",
-        "Click on sheet to place table",
-    ),
 ];
 
 const _: () = assert!(DRAWING_VIEW_META.len() == DrawingPanelKind::ALL.len());
@@ -110,8 +96,6 @@ impl DrawingPanelKind {
         Self::SliceView,
         Self::OverlayView,
         Self::Sheet,
-        Self::Dimension,
-        Self::Table,
     ];
 
     /// Canonical command ID for this drawing view panel.
@@ -198,8 +182,6 @@ fn default_non_view_section(
 ) -> Option<oblikovati_command_core::PanelSection> {
     let (id, title, controls) = match kind {
         DrawingPanelKind::Sheet => ("sheet", "Sheet", sheet_controls()),
-        DrawingPanelKind::Dimension => ("dimension", "Dimension", dimension_controls()),
-        DrawingPanelKind::Table => ("table", "General Table", table_controls()),
         _ => return None,
     };
     Some(oblikovati_command_core::PanelSection {
@@ -251,54 +233,6 @@ fn sheet_controls() -> Vec<oblikovati_command_core::PanelControlSpec> {
             "Landscape",
             true,
         ),
-    ]
-}
-
-fn dimension_controls() -> Vec<oblikovati_command_core::PanelControlSpec> {
-    vec![
-        panel_text("text", "Dimension Text", "<<>>", false),
-        panel_choice(
-            "precision",
-            "Primary Unit",
-            DIMENSION_PRECISIONS,
-            "0.12",
-            false,
-        ),
-        panel_choice(
-            "tolerance",
-            "Tolerance Method",
-            DIMENSION_TOLERANCE_METHODS,
-            "Default",
-            false,
-        ),
-        hide_dimension_value_toggle(),
-    ]
-}
-
-const DIMENSION_PRECISIONS: &[&str] = &["0", "0.1", "0.12", "0.123"];
-const DIMENSION_TOLERANCE_METHODS: &[&str] =
-    &["Default", "Basic", "Reference", "Deviation", "MAX", "MIN"];
-
-fn hide_dimension_value_toggle() -> oblikovati_command_core::PanelControlSpec {
-    oblikovati_command_core::PanelControlSpec::Toggle {
-        id: "hide_value".into(),
-        label: "Hide Dimension Value".into(),
-        checked: false,
-    }
-}
-
-fn table_controls() -> Vec<oblikovati_command_core::PanelControlSpec> {
-    vec![
-        panel_text("title", "Title", "TABLE", false),
-        panel_choice(
-            "heading",
-            "Heading",
-            &["Top", "Bottom", "No Heading"],
-            "Top",
-            false,
-        ),
-        panel_text("columns", "Columns", "4", true),
-        panel_text("rows", "Rows", "4", true),
     ]
 }
 

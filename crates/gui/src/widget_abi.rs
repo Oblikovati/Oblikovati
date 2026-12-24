@@ -102,6 +102,14 @@ unsafe extern "C" {
         color: u32,
         background: bool,
     );
+    fn oblikovati_gui_sized_text(
+        text: *const u8,
+        length: usize,
+        x: f32,
+        y: f32,
+        height: f32,
+        color: u32,
+    );
 }
 /// Set the row height for one native multiline input, for example `text_line_advance(ui, 2.)`.
 #[cfg(test)]
@@ -264,6 +272,18 @@ pub(crate) fn popup_choice<Row: AsRef<str>>(
     let _list = ui.begin_popup(popup)?;
     rows.iter().position(|row| ui.menu_row(row.as_ref()))
 }
+/// Draw fields that scroll above a fixed row of `below` pixels.
+/// The keyboard goes through the fields and the row as in one window. With its own order, the area
+/// would give the first focus to a button, and Enter would press Cancel in a new panel.
+pub(crate) fn scrolling_fields(_: &Ui, id: &std::ffi::CStr, below: f32, draw: impl FnOnce()) {
+    let size = imgui::sys::ImVec2 { x: 0., y: -below };
+    let flags = imgui::sys::ImGuiWindowFlags_NavFlattened as i32;
+    // The borrowed UI keeps the window live; End belongs to each Begin, also for a hidden area.
+    if unsafe { imgui::sys::igBeginChild_Str(id.as_ptr(), size, false, flags) } {
+        draw();
+    }
+    unsafe { imgui::sys::igEndChild() };
+}
 /// Focus the current window, for example after selecting a row with a secondary click.
 pub(crate) fn focus_current_window(_: &Ui) {
     // The borrowed UI keeps the current window and its context live during the call.
@@ -311,6 +331,21 @@ pub(crate) fn literal_text(ui: &Ui, position: [f32; 2], color: [f32; 4], text: &
 /// Draw below windows without a vector ABI; example: `background_literal_text(ui, point, color, "d0 = 10 mm")`.
 pub(crate) fn background_literal_text(ui: &Ui, position: [f32; 2], color: [f32; 4], text: &str) {
     draw_literal_text(ui, position, color, text, true);
+}
+/// Draw in the current window with a given font height; example: `sized_text(ui, point, 9., color, "A3")`.
+pub(crate) fn sized_text(_: &Ui, position: [f32; 2], height: f32, color: [f32; 4], text: &str) {
+    let color: ImColor32 = color.into();
+    // The byte slice outlives AddText, which copies its glyph vertices into the draw list.
+    unsafe {
+        oblikovati_gui_sized_text(
+            text.as_ptr(),
+            text.len(),
+            position[0],
+            position[1],
+            height,
+            color.to_bits(),
+        )
+    };
 }
 fn draw_literal_text(_: &Ui, position: [f32; 2], color: [f32; 4], text: &str, background: bool) {
     let color: ImColor32 = color.into();

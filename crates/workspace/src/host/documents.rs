@@ -135,6 +135,14 @@ fn doc_open<F: DocumentFiles>(
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let args: OpenDocumentArgs = decode_wire_arguments(METHOD_DOCUMENTS_OPEN, request)?;
+    if args.defer_content {
+        // The caller expects a document that does not read or update its sources.
+        return Err(Error(format!(
+            "documents.open {:?}, deferContent true: expected false, because this version \
+             always reads the content",
+            args.full_document_name
+        )));
+    }
     let id = ws
         .open_document_with_options(
             Path::new(&args.full_document_name),

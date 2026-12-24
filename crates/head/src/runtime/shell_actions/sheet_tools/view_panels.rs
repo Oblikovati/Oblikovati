@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Clicks on the sheet for the panels of the view commands, for example Base View (#4399).
+//!
+//! The first selection field of the panel that is empty tells what a click selects. After all
+//! fields are full, a click moves the last one, and OK makes the view.
+
+use super::pick::{self, Need, Shape, distance};
+use crate::runtime::DesktopRuntime;
+use oblikovati_command_core::{
+    InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolPick,
+};
+use oblikovati_foundation::SheetScene;
+use oblikovati_gui::GuiSheetPick;
+use oblikovati_workspace::DocumentFiles;
+use std::{collections::BTreeMap, f64::consts::TAU};
+
+const VIEW_PANELS: &[&str] = &[
+    "Drawing.BaseView",
+    "Drawing.ProjectedView",
+    "Drawing.SectionView",
+    "Drawing.DetailView",
+    "Drawing.AuxiliaryView",
+    "Drawing.BreakView",
+    "Drawing.BreakOutView",
+    "Drawing.SliceView",
+    "Drawing.OverlayView",
+    "Drawing.AddCenterline",
+];
+/// Half the length of the mark at a selected location.
+const MARK_MM: f64 = 3.0;
+const FENCE_SEGMENTS: u32 = 48;
+
+/// A selection field of a panel, and whether it waits for a click.
+struct SheetField {
+    id: String,
+    label: String,
+    is_empty: bool,
+}
+
+pub(super) fn is_view_panel(command: &str) -> bool {
+    VIEW_PANELS.contains(&command)
+}
+
+/// The first empty selection field, or the last field when all are full.
+fn next_field(panel: &PropertyPanelSpec) -> Option<SheetField> {
+    let controls = panel.sections.iter().flat_map(|section| &section.controls);
+    let fields = controls.filter_map(|control| match control {
+        PanelControlSpec::Selector {
+            id,
+            label,
+            min_count,
+            selected_count,
+            ..
+        } => Some(SheetField {
+            id: id.clone(),
+            label: label.clone(),
+            is_empty: selected_count < min_count,
+        }),
+        _ => None,
+    });
+    let mut fields: Vec<_> = fields.collect();
+    let first = fields.iter().position(|field| field.is_empty);
+    let index = first.or(fields.len().checked_sub(1))?;
+    Some(fields.swap_remove(index))
+}
+
+/// What the click selects for a field; `Err` names what the field needs.
+fn picked(
+    scene: &SheetScene,
+    field: &SheetField,
+    at: [f64; 2],
+    reach: f64,
+) -> Result<ToolPick, String> {
+    let entity = |role: &str, id: String| ToolPick::Entity {
+        id,
+        role: role.to_owned(),
+    };
+    let missing = |what| format!("{}: click {what}", field.label);
+    match field.id.as_str() {
+        "parent" | "view" | "source" => {
+            let found = pick::find(scene, Need::View, at, reach).and_then(|pick| pick.view);
+            let index = found.ok_or_else(|| missing("a view"))?;
+            Ok(entity("view", scene.views[index].0.clone()))
+        }
+        "edge" => {
+            let found = pick::find(scene, Need::Geometry, at, reach);
+            let Some(Shape::Line([a, b])) = found.map(|pick| pick.shape) else {
+                return Err(missing("the middle of a straight edge"));
+            };
+            let ends = format!("{},{};{},{}", a[0], a[1], b[0], b[1]);
+            Ok(entity("line", ends))
+        }
+        "placement" | "location" => Ok(ToolPick::Point2D(at)),
+        // A cutting line or a fence usually goes through the centre of a hole or through a corner.
+        _ => {
+            let snapped = pick::find(scene, Need::Point, at, reach);
+            Ok(ToolPick::Point2D(snapped.map_or(at, |pick| pick.at)))
+        }
+    }
+}
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    pub(super) fn give_view_panel_click(&mut self, click: &GuiSheetPick) {
+        // The first press of a double-click was a click, and the same place is not a second value.
+        if click.double_click {
+            return;
+        }
+        let tool = self.workspace.repl().active_tool();
+        let field = tool.and_then(|tool| next_field(&tool.panel_spec()));
+        let (Some(field), Some(scene)) = (field, self.active_sheet()) else {
+            self.status_message = "expected a sheet in the window".into();
+            return;
+        };
+        let reach = super::REACH_PX * click.mm_per_pixel;
+        match picked(&scene, &field, click.sheet_mm, reach) {
+            Ok(pick) => self.give_pick_to_panel(pick),
+            Err(reason) => self.status_message = reason,
+        }
+    }
+
+    fn give_pick_to_panel(&mut self, pick: ToolPick) {
+        let step = self.workspace.repl_mut().apply_viewport_pick(pick);
+        self.record_field_edit_feedback(step.error, step.prompt);
+        let tool = self.workspace.repl().active_tool();
+        if let Some(spec) = tool.map(|tool| tool.panel_spec()) {
+            self.status_message = panel_prompt(&spec);
+            self.shell.update_property_panel(spec);
+        }
+    }
+
+    /// The lines that show the selections of the open panel on the sheet.
+    pub(super) fn panel_marks(&self) -> Vec<Vec<[f64; 2]>> {
+        let tool = self.workspace.repl().active_tool();
+        let tool = tool.filter(|tool| is_view_panel(tool.command_id()));
+        tool.map_or_else(Vec::new, |tool| marks(&tool.commit_values()))
+    }
+}
+
+/// A selection field is empty. A different fault of the panel is for the panel to report.
+pub(super) fn waits_for_click(panel: &PropertyPanelSpec) -> bool {
+    next_field(panel).is_some_and(|field| field.is_empty)
+}
+
+/// What the user must click before OK can do its work.
+pub(super) fn missing_click(tool: &dyn InteractiveTool) -> String {
+    if is_view_panel(tool.command_id()) {
+        return panel_prompt(&tool.panel_spec());
+    }
+    tool.prompt().to_owned()
+}
+
+fn panel_prompt(panel: &PropertyPanelSpec) -> String {
+    match next_field(panel) {
+        Some(field) if field.is_empty => format!("{}: click the {}", panel.title, field.label),
+        _ => format!("{}: press OK, or click a different location", panel.title),
+    }
+}
+
+fn marks(values: &BTreeMap<String, PanelValue>) -> Vec<Vec<[f64; 2]>> {
+    let point = |id: &str| match values.get(id) {
+        Some(PanelValue::Selection(tags)) => location(tags.first()?),
+        _ => None,
+    };
+    let place = point("placement").or_else(|| point("location"));
+    let line = [point("start"), point("end")].into_iter().flatten();
+    let line: Vec<_> = line.collect();
+    let mut marks = Vec::new();
+    marks.extend(line.iter().chain(&place).flat_map(|at| cross(*at)));
+    if line.len() > 1 {
+        marks.push(line);
+    }
+    if let Some((center, rim)) = point("center").zip(point("rim")) {
+        let is_box = matches!(values.get("fence"), Some(PanelValue::Choice(shape)) if shape == "Rectangular");
+        marks.push(fence(center, rim, is_box));
+    }
+    marks
+}
+
+fn location(tag: &str) -> Option<[f64; 2]> {
+    let (x, y) = tag.strip_prefix("pt2:")?.split_once(',')?;
+    Some([x.parse().ok()?, y.parse().ok()?])
+}
+
+fn cross([x, y]: [f64; 2]) -> [Vec<[f64; 2]>; 2] {
+    [
+        vec![[x - MARK_MM, y], [x + MARK_MM, y]],
+        vec![[x, y - MARK_MM], [x, y + MARK_MM]],
+    ]
+}
+
+fn fence(center: [f64; 2], rim: [f64; 2], is_box: bool) -> Vec<[f64; 2]> {
+    if is_box {
+        let [dx, dy] = [0, 1].map(|k| rim[k] - center[k]);
+        let corners = [
+            [1.0, 1.0],
+            [-1.0, 1.0],
+            [-1.0, -1.0],
+            [1.0, -1.0],
+            [1.0, 1.0],
+        ];
+        return corners
+            .map(|[x, y]| [center[0] + x * dx, center[1] + y * dy])
+            .to_vec();
+    }
+    let radius = distance(center, rim);
+    let angle = |step: u32| TAU * f64::from(step) / f64::from(FENCE_SEGMENTS);
+    let on_circle = |a: f64| [center[0] + radius * a.cos(), center[1] + radius * a.sin()];
+    (0..=FENCE_SEGMENTS)
+        .map(|step| on_circle(angle(step)))
+        .collect()
+}

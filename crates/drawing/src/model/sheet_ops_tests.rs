@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::model::DrawingBaseViewDefinition;
 use oblikovati_api::types::{
-    BOTTOM_RIGHT_TITLE_BLOCK, SHEET_LANDSCAPE, SHEET_PORTRAIT, SHEET_SIZE_A4, TOP_LEFT_TITLE_BLOCK,
+    BASE_VIEW_FRONT, BOTTOM_RIGHT_TITLE_BLOCK, SHEET_LANDSCAPE, SHEET_PORTRAIT, SHEET_SIZE_A4,
+    TOP_LEFT_TITLE_BLOCK,
 };
 
 #[test]
@@ -95,4 +97,26 @@ fn paste_sheet_copy_preserves_active_sheet_and_counts_copy() {
     assert_eq!(doc.sheets()[0].display_size_label(), "Custom Size (mm)");
     assert_eq!(doc.sheets()[0].orientation, SHEET_PORTRAIT);
     assert_ne!(doc.sheets()[0].orientation, SHEET_LANDSCAPE);
+}
+
+#[test]
+fn a_pasted_sheet_keeps_its_content_and_needs_the_same_model() {
+    let mut doc = DrawingDocument::new();
+    doc.set_model_reference("block.opd").unwrap();
+    let view = DrawingBaseViewDefinition::new("Front", BASE_VIEW_FRONT, 1.0, [100.0, 150.0]);
+    doc.add_base_view_definition(0, view.unwrap()).unwrap();
+    doc.add_note("N1", [20.0, 20.0], "DEBURR", [0.0, 0.0])
+        .unwrap();
+    let copied = doc.clone();
+    let index = doc.paste_sheet_from(&copied, 0).unwrap();
+    assert_eq!(doc.sheets()[index].views, copied.sheets()[0].views);
+    assert_eq!(
+        doc.sheets()[index].annotations,
+        copied.sheets()[0].annotations
+    );
+
+    let mut other = DrawingDocument::new();
+    let refused = other.paste_sheet_from(&copied, 0).unwrap_err().to_string();
+    assert!(refused.contains("block.opd"), "{refused}");
+    assert_eq!(other.sheets().len(), 1);
 }

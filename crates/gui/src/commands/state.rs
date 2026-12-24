@@ -60,7 +60,7 @@ pub struct GuiCommandState {
     /// Current drawing recipes, including drawings in detached windows.
     pub drawing_documents: std::collections::BTreeMap<u64, GuiDrawingDocument>,
     /// The sheets that a window shows: of the active drawing and of each drawing in its own window.
-    pub drawing_sheets: std::collections::BTreeMap<u64, std::sync::Arc<crate::GuiDrawingSheet>>,
+    pub drawing_sheets: std::collections::BTreeMap<u64, crate::GuiDrawingSheet>,
     pub prompts: oblikovati_command_core::PromptPreferences,
     pub projects: Vec<GuiProject>,
     /// Native template files in the selected project, if it supplies a catalog.
@@ -107,6 +107,8 @@ pub struct GuiCommandState {
     pub addin_menu_rows: Vec<(String, oblikovati_api::wire::ContextMenuItemSpec)>,
     /// The lines of the add-in gizmos: window pixels, a color, and a name at the first pixel.
     pub gizmo_lines: Vec<(Vec<[i32; 2]>, [f32; 4], String)>,
+    /// The running command of the drawing in front.
+    pub sheet_tool: crate::GuiSheetTool,
     pub section_view: crate::GuiSectionViewState,
     /// The Create Constraint notice that the host wants to show.
     pub constraint_dialog: Option<crate::GuiConstraintDialogState>,

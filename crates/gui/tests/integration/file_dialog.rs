@@ -146,7 +146,10 @@ fn file_menu_new_and_save_reuse_owner_commands() {
     let mut request = file_request();
     engine.frame(&request).unwrap();
     engine.frame(&request).unwrap();
-    assert!(choose_file_item(&mut engine, &mut request, "New").is_empty());
+    assert_eq!(
+        choose_file_item(&mut engine, &mut request, "New"),
+        [GuiShellAction::ReadProjectTemplates]
+    );
     assert!(key_frames(&mut engine, &mut request, GuiKey::Escape).is_empty());
     assert_eq!(
         choose_file_item(&mut engine, &mut request, "Save"),

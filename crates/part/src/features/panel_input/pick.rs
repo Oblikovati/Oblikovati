@@ -313,6 +313,22 @@ impl PanelInput<'_> {
         }
     }
 
+    /// The sketch, the name of the argument, and the number of a profile or of a text.
+    pub(crate) fn profile_or_text(
+        &mut self,
+        id: &'static str,
+    ) -> Result<(u64, &'static str, u64), DomainError> {
+        let picks = self.sketch_picks(id)?;
+        if let [SketchPick { sketch, item }] = picks.as_slice()
+            && let Some((kind, number)) = item
+            && kind == "entity"
+        {
+            return Ok((*sketch, "textEntity", *number));
+        }
+        let (sketch, profile) = self.profile(id)?;
+        Ok((sketch, "profileIndex", profile))
+    }
+
     /// The sketch and the number of the path that has all selected curves.
     pub(crate) fn sweep_path(&mut self, id: &'static str) -> Result<(u64, usize), DomainError> {
         self.required_picks(id)?;

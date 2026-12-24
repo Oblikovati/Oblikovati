@@ -119,11 +119,14 @@ fn a_refused_menu_changes_nothing() {
 #[test]
 fn each_command_that_the_user_can_choose_has_work_or_is_gray() {
     let _guard = lock_gui_runtime();
-    for environment in [BASE_ENVIRONMENT, SKETCH_ENVIRONMENT] {
+    for environment in [BASE_ENVIRONMENT, SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT] {
         for (command, name) in marking_commands(environment) {
             let mut rt = part();
             if environment == SKETCH_ENVIRONMENT {
                 rt.start_sketch_on_plane("XY").unwrap();
+            }
+            if environment == SKETCH3_D_ENVIRONMENT {
+                rt.start_command("Sketch3D.Start").unwrap();
             }
             let refusal = rt.start_command(command).err().unwrap_or_default();
             // A new document has nothing to do again.
@@ -132,4 +135,19 @@ fn each_command_that_the_user_can_choose_has_work_or_is_gray() {
             assert!(refusal.is_empty() || is_expected, "{name}: {refusal}");
         }
     }
+}
+
+#[test]
+fn a_right_click_in_a_3d_sketch_opens_its_own_menu() {
+    let _guard = lock_gui_runtime();
+    let mut rt = part();
+    rt.start_command("Sketch3D.Start").unwrap();
+    let menu = right_click(&mut rt).expect("a menu");
+    let shown = sectors(&menu);
+    assert!(shown.contains(&(0, "Line", true)), "{shown:?}");
+    assert!(shown.contains(&(4, "Finish 3D Sketch", true)), "{shown:?}");
+    let line = menu.sectors.iter().find(|it| it.quadrant == 0).unwrap();
+    rt.handle_shell_action(&line.row.action);
+    assert!(rt.active_sketch3d_panel().is_some());
+    assert!(right_click(&mut rt).is_none(), "the tool keeps the mouse");
 }

@@ -17,6 +17,7 @@ pub enum ShellPanelKind {
     CommandSearch,
     WindowLayoutDocking,
     SketchOptions,
+    AttachPointCloud,
 }
 
 const SHELL_PANEL_META: &[(ShellPanelKind, &str, &str, &str)] = &[
@@ -92,6 +93,12 @@ const SHELL_PANEL_META: &[(ShellPanelKind, &str, &str, &str)] = &[
         "Sketch Options",
         "Configure the grid, the snap, and the constraints of sketches",
     ),
+    (
+        ShellPanelKind::AttachPointCloud,
+        "Shell.AttachPointCloud",
+        "Attach Point Cloud",
+        "Type the path of a scan file: LAS, PLY, or text with x y z",
+    ),
 ];
 
 const _: () = assert!(SHELL_PANEL_META.len() == ShellPanelKind::ALL.len());
@@ -111,6 +118,7 @@ impl ShellPanelKind {
         Self::CommandSearch,
         Self::WindowLayoutDocking,
         Self::SketchOptions,
+        Self::AttachPointCloud,
     ];
 
     /// Canonical command ID for this application shell panel.

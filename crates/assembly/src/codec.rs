@@ -13,7 +13,7 @@ use oblikovati_foundation::{
 };
 use oblikovati_parameters::ParameterCodec;
 use oblikovati_sketch::SketchCodec;
-use oblikovati_storage::RawDocumentPackage;
+use oblikovati_storage::{RawDocumentPackage, read_document_properties, write_document_properties};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_yaml_ng::{Mapping as YamlMapping, Value as YamlValue};
 use std::collections::BTreeMap;
@@ -42,6 +42,8 @@ impl AssemblyCodec {
         write_model_fields(&mut model, doc)?;
         pkg.root_mut()
             .insert("model".into(), YamlValue::Mapping(model));
+        write_document_properties(pkg.root_mut(), &doc.base().metadata().properties)
+            .map_err(|e| codec_err("properties", e))?;
         write_express_stream(pkg, doc.express_view())
     }
 
@@ -121,14 +123,18 @@ fn decode_restored_fields(
 ) -> Result<RestoredAssemblyFields, DomainError> {
     let m = decode_model_sections(&model_mapping(pkg))?;
     let s = decode_shared_sections(pkg)?;
-    let mut fields = build_restored_fields(
-        DocumentBase::new(id, pkg.manifest().display_name.clone()),
-        m,
-        s,
-    );
+    let mut fields = build_restored_fields(restored_base(id, pkg)?, m, s);
     fields.express_view = read_express_stream(pkg)?;
     fields.preserved_package = Some(pkg.clone());
     Ok(fields)
+}
+
+fn restored_base(id: DocumentId, pkg: &RawDocumentPackage) -> Result<DocumentBase, DomainError> {
+    let mut base = DocumentBase::new(id, pkg.manifest().display_name.clone());
+    base.metadata_mut().properties =
+        read_document_properties(pkg).map_err(|e| codec_err("properties", e))?;
+    base.mark_clean();
+    Ok(base)
 }
 
 fn decode_model_sections(model: &YamlMapping) -> Result<DecodedModel, DomainError> {

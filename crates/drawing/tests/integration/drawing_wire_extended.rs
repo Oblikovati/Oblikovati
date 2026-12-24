@@ -86,6 +86,14 @@ fn sheet_formats_and_real_dxf_export_work_over_drawing_slice() {
     );
     assert!(missing_fmt.contains("NoSuchFormat"), "{missing_fmt}");
 
+    // The border, the zones, and the title block come from the format of the sheet.
+    let frame_path = temp_dxf_path("frame");
+    let frame = json!({ "path": frame_path.to_string_lossy() });
+    let frame = query(&doc, &[], METHOD_DRAWING_EXPORT_DXF, frame);
+    let _ = std::fs::remove_file(&frame_path);
+    let frame = frame["entities"].as_i64().unwrap();
+    assert!(frame > 4, "{frame}: the edge of the paper is only 4 lines");
+
     // Add a draft view + circular breakout sketch + dimension + note, then export real DXF.
     call(
         &mut doc,
@@ -140,8 +148,9 @@ fn sheet_formats_and_real_dxf_export_work_over_drawing_slice() {
         json!({ "path": out_path.to_string_lossy(), "version": "R2010" }),
     );
     assert_eq!(res["path"], out_path.to_string_lossy().as_ref());
-    // 4 border lines + 4 draft lines + 1 circle + 2 dim entities + 1 note text = 12 entities.
-    assert_eq!(res["entities"].as_i64().unwrap(), 12);
+    // 4 draft lines + 1 circle + 1 view label + 1 note text = 7 entities, and the dimension:
+    // 2 extension lines + 2 parts of its line + 2 arrows + 1 text = 7 entities.
+    assert_eq!(res["entities"].as_i64().unwrap(), frame + 14);
 
     let dxf = std::fs::read_to_string(&out_path).expect("read exported DXF");
     let _ = std::fs::remove_file(&out_path);

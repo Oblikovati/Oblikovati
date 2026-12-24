@@ -18,6 +18,7 @@ mod export_tests;
 mod face_curves;
 mod face_wire;
 mod health_text;
+mod hlr_curves;
 mod item_outline;
 mod item_pick;
 mod item_plane;
@@ -25,6 +26,7 @@ mod machining;
 #[cfg(test)]
 mod machining_tests;
 mod mass;
+mod named_edge_curves;
 mod overlap;
 #[cfg(test)]
 mod overlap_tests;
@@ -33,11 +35,16 @@ mod reference_shape;
 #[cfg(test)]
 mod reference_shape_tests;
 mod row_item;
+mod silhouette;
 mod sketch_overlay;
 mod spatial_item;
 mod surface_pick;
 #[cfg(test)]
 mod surface_pick_tests;
+mod text_item;
+mod view_cut_curves;
+#[cfg(test)]
+mod view_edges_tests;
 mod wrapped_cylinder;
 
 pub use evaluated::{AssemblyBodySummary, EvaluatedPart, EvaluationStats, PickedFace};

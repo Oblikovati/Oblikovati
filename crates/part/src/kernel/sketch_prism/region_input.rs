@@ -20,10 +20,12 @@ pub fn profile(
         let geometry = index
             .entity(id)
             .map_err(|cause| Phase::Input.sketch(Entity::SketchEntity(id.0), cause))?;
-        if matches!(geometry, OwnedSketchGeometry::Point(_))
-            || index
-                .is_construction(id)
-                .map_err(|cause| Phase::Input.sketch(Entity::SketchEntity(id.0), cause))?
+        if matches!(
+            geometry,
+            OwnedSketchGeometry::Point(_) | OwnedSketchGeometry::Text(_)
+        ) || index
+            .is_construction(id)
+            .map_err(|cause| Phase::Input.sketch(Entity::SketchEntity(id.0), cause))?
         {
             continue;
         }
