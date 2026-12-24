@@ -36,6 +36,12 @@ const ONE_VIEW_PANELS: &[&str] = &[
     "Drawing.DetailView",
     "Drawing.AuxiliaryView",
 ];
+pub(super) const AUXILIARY_VIEW: &str = "Drawing.AuxiliaryView";
+const AUXILIARY_PROMPTS: [(&str, &str); 3] = [
+    ("parent", "Select a parent view"),
+    ("edge", "Select a linear model edge for view orientation"),
+    ("location", "Select the view location"),
+];
 const PROJECTED_VIEW: &str = "Drawing.ProjectedView";
 const ANOTHER_LOCATION: &str = "Select another view location or right-click and choose Create";
 /// The fields that take a view of the sheet.
@@ -212,6 +218,10 @@ fn panel_prompt(panel: &PropertyPanelSpec) -> String {
             let next = ["Select view location", ANOTHER_LOCATION];
             next[usize::from(!field.is_empty)].to_owned()
         }
+        Some(field) if panel.command_id == AUXILIARY_VIEW && field.is_empty => {
+            let known = AUXILIARY_PROMPTS.iter().find(|(id, _)| *id == field.id);
+            known.map_or(field.label, |(_, prompt)| (*prompt).to_owned())
+        }
         Some(field) if field.is_empty => format!("{}: click the {}", panel.title, field.label),
         _ => format!("{}: press OK, or click a different location", panel.title),
     }
@@ -235,6 +245,14 @@ fn marks(values: &BTreeMap<String, PanelValue>) -> Vec<Vec<[f64; 2]>> {
         marks.push(fence(center, rim, is_box));
     }
     marks
+}
+
+/// The points of a selection field.
+pub(super) fn points_of(values: &BTreeMap<String, PanelValue>, field: &str) -> Vec<[f64; 2]> {
+    match values.get(field) {
+        Some(PanelValue::Selection(tags)) => tags.iter().filter_map(|tag| location(tag)).collect(),
+        _ => Vec::new(),
+    }
 }
 
 fn location(tag: &str) -> Option<[f64; 2]> {

@@ -64,6 +64,10 @@ pub(super) fn draw_section(
         .build(ui);
     let role = crate::GuiAccessibleRole::Button;
     crate::accessibility::record_last_item_checked(ui, role, &section.title, true, Some(opened));
+    if section.collapsed && opened {
+        // The controls of the last section are below the visible part of the panel.
+        ui.set_scroll_here_y_with_ratio(0.);
+    }
     section.collapsed = !opened;
     if !opened {
         return;

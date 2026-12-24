@@ -154,14 +154,19 @@ fn a_projected_view_leaves_the_line_and_comes_back() {
         rt.handle_shell_action(&row.action);
         show(rt);
     };
-    align(&mut rt, "Break");
+    align(&mut rt, "Break Alignment");
     let free = &views(&mut rt)[1];
     assert!(
         free["aligned"].is_null() && free["showLabel"] == true,
         "{free}"
     );
+    click_sheet(&mut rt, [100.0, 220.0]);
+    rt.start_command("Drawing.AlignView").unwrap();
+    let menu = rt.build_frame_commands().viewport_menu.expect("a menu");
+    assert!(!menu_row(&menu.rows, "Break Alignment").enabled);
+    rt.close_viewport_menu();
     align(&mut rt, "Vertical");
-    assert_eq!(rt.status_message(), "Select a base view");
+    assert_eq!(rt.status_message(), "Select base view");
     click_sheet(&mut rt, [105.0, 152.0]);
     let back = &views(&mut rt)[1];
     assert!(

@@ -206,6 +206,25 @@ pub(crate) fn record_last_value(
     });
 }
 
+/// Tell a name and a value of something that is not a widget, between two corners of the window.
+/// Example: `record_value(GuiAccessibleRole::StaticText, "Hull", "bold", [[0., 0.], [40., 9.]])`.
+pub(crate) fn record_value(
+    role: GuiAccessibleRole,
+    label: &str,
+    value: &str,
+    [min, max]: [[f32; 2]; 2],
+) {
+    record_raw_widget(GuiAccessibleWidget {
+        role,
+        label: strip_imgui_id(label).trim().to_owned(),
+        bounds: [min[0], min[1], max[0], max[1]],
+        enabled: true,
+        focused: false,
+        checked: None,
+        value: Some(value.to_owned()),
+    });
+}
+
 pub(crate) fn record_list_item(ui: &imgui::Ui, label: &str, enabled: bool) {
     record_last_item(ui, GuiAccessibleRole::ListItem, label, enabled);
 }

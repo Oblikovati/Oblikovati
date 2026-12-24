@@ -3,6 +3,7 @@
 //! Create Constraint notice, and the menu of the viewport (#4308).
 pub mod constraint_dialog;
 pub mod drawing_prompt;
+pub mod format_text;
 pub(crate) mod inference_scope;
 mod marking_flick;
 pub(crate) mod precise_input;
@@ -29,6 +30,7 @@ pub(crate) struct OperationDialogs {
     section_view: section_view::SectionViewUi,
     constraint: constraint_dialog::ConstraintDialogUi,
     drawing_prompt: drawing_prompt::DrawingPromptUi,
+    format_text: format_text::FormatTextUi,
     sketch_move: sketch_move::SketchMoveUi,
     viewport_menu: viewport_menu::ViewportMenuUi,
     inference_scope: inference_scope::InferenceScopeUi,
@@ -67,6 +69,7 @@ impl OperationDialogs {
         self.section_view.draw(ui, state, actions);
         self.constraint.draw(ui, state, actions);
         self.drawing_prompt.draw(ui, state, actions);
+        self.format_text.draw(ui, state, actions);
         self.sketch_move.draw(ui, state, actions);
         self.viewport_menu.draw(ui, state, look, actions);
         self.inference_scope.draw(ui, state, actions);

@@ -3,6 +3,7 @@
 //! a click on it picks it up, the next click puts it down, and a click beside it adds a view that
 //! is projected from it.
 
+use super::text_editor;
 use crate::runtime::DesktopRuntime;
 use oblikovati_command_core::{PanelValue, ToolLaunchMode, ToolPick};
 use oblikovati_foundation::SheetScene;
@@ -69,6 +70,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(tool) = self.workspace.repl().active_tool() else {
             return self.selected_view_mark().into_iter().collect();
         };
+        if text_editor::is_text_command(tool.command_id()) {
+            return self.leader_grips(tool);
+        }
         if tool.launch_mode() != ToolLaunchMode::Create {
             let edited = self.preview_of_named_view();
             return edited.iter().map(preview_mark).collect();
@@ -116,7 +120,7 @@ fn added_views<'a>(
     after.views.iter().filter(move |(name, _)| is_new(name))
 }
 
-fn preview_mark((_, bounds_mm): &(String, Bounds)) -> GuiSheetMark {
+pub(super) fn preview_mark((_, bounds_mm): &(String, Bounds)) -> GuiSheetMark {
     GuiSheetMark {
         name: "View Preview".into(),
         bounds_mm: *bounds_mm,

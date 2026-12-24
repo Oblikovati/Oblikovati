@@ -28,6 +28,8 @@ pub enum GuiShellAction {
     OpenSheetMenu(crate::GuiSheetPick),
     /// The answer to [`crate::GuiDrawingPrompt`]: continue, or cancel.
     AnswerDrawingPrompt(bool),
+    /// A change in the Format Text window, or its answer.
+    EditText(crate::GuiTextEdit),
     /// The user closed the file dialog without a model for the base view.
     CancelModelFile,
     /// The pointer moved to this point of the sheet of a drawing, while its command needs it.

@@ -105,7 +105,10 @@ fn ui_entry_nodes(index: usize, entry: &UiAccessibleNode) -> Vec<(NodeId, Node)>
     let Some(value) = &entry.value else {
         return vec![(id, node)];
     };
-    node.set_value(value.as_str());
+    // The value of a caption is its name.
+    if entry.role != Role::Label {
+        node.set_value(value.as_str());
+    }
     if entry.role != Role::TextInput {
         node.set_description(value.as_str());
         return vec![(id, node)];

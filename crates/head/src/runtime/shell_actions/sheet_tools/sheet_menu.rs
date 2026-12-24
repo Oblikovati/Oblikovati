@@ -5,7 +5,8 @@
 use super::{
     commands::{ALIGN_HORIZONTAL, ALIGN_IN_POSITION, ALIGN_VERTICAL},
     pick::{self, Need, SheetPick},
-    view_panels::is_view_panel,
+    text_editor,
+    view_panels::{self, is_view_panel},
 };
 use crate::runtime::{DesktopRuntime, shell_actions::WireRequest};
 use oblikovati_api::wire::{
@@ -41,6 +42,15 @@ const ALIGNMENTS: [(&str, GuiViewAlignment); 3] = [
     ("In Position", GuiViewAlignment::InPosition),
 ];
 
+const LATER_NOTE_COMMANDS: [&str; 2] = ["Edit Unit Attributes", "Edit Text Style"];
+const LATER_LEADER_COMMANDS: [&str; 5] = [
+    "Edit Unit Attributes",
+    "Edit Arrowhead",
+    "Add Vertex / Leader",
+    "Delete Leader",
+    "Attach Text to Leader",
+];
+
 /// The commands around the pointer, and the rows below them.
 pub(in crate::runtime) type SheetMenu = (Vec<GuiMarkingSector>, Vec<Row>);
 
@@ -53,7 +63,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.viewport_menu.close();
         let menu = match self.running_command_menu(click.drawing) {
             Some(menu) => Some(menu),
-            None => self.view_menu(click)?,
+            None => match self.text_menu(click) {
+                Some(menu) => Some(menu),
+                None => self.view_menu(click)?,
+            },
         };
         if let Some(menu) = menu {
             self.frame.viewport_menu.show_on_sheet(menu);
@@ -68,6 +81,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some(tool) if is_view_panel(tool.command_id()) => {
                 ("Create", tool.panel_spec().is_valid())
             }
+            Some(tool) if tool.command_id() == text_editor::LEADER => {
+                let points = view_panels::points_of(&tool.commit_values(), "points");
+                ("Continue", points.len() > 1)
+            }
             Some(tool) if tool.command_id().starts_with("Drawing.") => {
                 ("OK", tool.panel_spec().is_valid())
             }
@@ -80,7 +97,37 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ..Row::new(label, finish)
         };
         let cancel = Row::new("Cancel", GuiShellAction::RunCommand("Tool.Cancel".into()));
-        Some((vec![sector(EAST, finish), sector(WEST, cancel)], Vec::new()))
+        let mut rows = self.leader_rows(drawing);
+        let zoom_all = GuiShellAction::RunCommand("View.ZoomAll".into());
+        rows.push(Row::new("Zoom All", zoom_all));
+        Some((vec![sector(EAST, finish), sector(WEST, cancel)], rows))
+    }
+
+    /// The rows below the menu of a leader that has some of its points.
+    fn leader_rows(&self, drawing: u64) -> Vec<Row> {
+        let tool = self.workspace.repl().active_tool();
+        let Some(tool) = tool.filter(|tool| tool.command_id() == text_editor::LEADER) else {
+            return Vec::new();
+        };
+        let points = view_panels::points_of(&tool.commit_values(), "points");
+        let back = GuiShellAction::DrawingSheet(Sheet::RemoveLastPoint { drawing });
+        let row = |label: &str, enabled| Row {
+            enabled,
+            ..Row::new(label, back.clone())
+        };
+        // A leader with one line is the usual result here, thus the option has no use yet.
+        vec![
+            row("Back", !points.is_empty()),
+            row("Single-segment Leader", false),
+        ]
+    }
+
+    /// The menu of the note or of the leader text under the pointer; it becomes the selected one.
+    fn text_menu(&mut self, click: &GuiSheetPick) -> Option<SheetMenu> {
+        let name = self.text_under(click)?;
+        self.frame.sheet_tool.selected_text.clone_from(&name);
+        let is_note = !self.workspace.is_leader_text(&name);
+        Some((Vec::new(), text_rows(click.drawing, &name, is_note)))
     }
 
     /// The menu of the view under the pointer; the view becomes the selected one.
@@ -100,6 +147,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             view_sectors(click.drawing, &name),
             view_rows(click.drawing, &info),
         )))
+    }
+
+    /// The ribbon command for a selected view offers its alignments; `false` without one.
+    pub(super) fn open_alignment_menu(&mut self) -> Result<bool, String> {
+        let Some((view, drawing)) = self.selected_sheet_view().zip(self.active_drawing()) else {
+            return Ok(false);
+        };
+        let info = self.listed_view(&view)?;
+        let rows = alignment_rows(drawing, &info);
+        self.frame.viewport_menu.show_on_sheet((Vec::new(), rows));
+        Ok(true)
     }
 
     fn listed_view(&mut self, name: &str) -> Result<DrawingViewInfo, String> {
@@ -193,6 +251,43 @@ fn view_sectors(drawing: u64, view: &str) -> Vec<GuiMarkingSector> {
     commands.chain([sector(EDIT_VIEW, edit)]).collect()
 }
 
+/// A row without an action names a command that the application does not have yet.
+fn text_rows(drawing: u64, name: &str, is_note: bool) -> Vec<Row> {
+    let row = |label: &str, action: Sheet| Row::new(label, GuiShellAction::DrawingSheet(action));
+    let note = || name.to_owned();
+    let edit = Sheet::EditNote {
+        drawing,
+        note: note(),
+    };
+    let later = |label: &&str| Row {
+        enabled: false,
+        ..row(label, edit.clone())
+    };
+    if !is_note {
+        let mut rows = vec![row("Edit Leader Text", edit.clone())];
+        rows.extend(LATER_LEADER_COMMANDS.iter().map(later));
+        return rows;
+    }
+    let turn = |label: &str, clockwise| {
+        let note = note();
+        row(
+            label,
+            Sheet::TurnNote {
+                drawing,
+                note,
+                clockwise,
+            },
+        )
+    };
+    let mut rows = vec![
+        row("Edit Text", edit.clone()),
+        turn("Rotate 90 CW", true),
+        turn("Rotate 90 CCW", false),
+    ];
+    rows.extend(LATER_NOTE_COMMANDS.iter().map(later));
+    rows
+}
+
 fn view_rows(drawing: u64, info: &DrawingViewInfo) -> Vec<Row> {
     let row = |label: &str, action: Sheet| Row::new(label, GuiShellAction::DrawingSheet(action));
     let view = || info.name.clone();
@@ -248,7 +343,7 @@ fn alignment_rows(drawing: u64, info: &DrawingViewInfo) -> Vec<Row> {
         .collect();
     let view = view();
     rows.push(row(
-        "Break",
+        "Break Alignment",
         info.aligned,
         Sheet::BreakAlignment { drawing, view },
     ));

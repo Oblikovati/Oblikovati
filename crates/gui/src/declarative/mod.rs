@@ -39,6 +39,7 @@ pub(crate) mod part_select_other;
 pub(crate) mod preview_picture;
 pub mod property_panel;
 pub(crate) mod sheet_canvas;
+pub(crate) mod sheet_text;
 mod shell_panel_specs;
 pub mod shell_panels;
 pub mod sketch3d_interaction;
@@ -73,6 +74,9 @@ pub use marking_commands::marking_commands;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use operation_dialogs::constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState};
 pub use operation_dialogs::drawing_prompt::GuiDrawingPrompt;
+pub use operation_dialogs::format_text::{
+    GuiRichText, GuiTextChoice, GuiTextEdit, GuiTextEditor, GuiTextEmphasis, GuiTextRun,
+};
 pub use operation_dialogs::section_view::types::*;
 pub use operation_dialogs::sketch_move::{
     GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,

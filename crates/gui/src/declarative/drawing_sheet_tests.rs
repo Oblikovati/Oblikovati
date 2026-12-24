@@ -14,6 +14,17 @@ const AREA: WorkspaceArea = WorkspaceArea {
 const A3: [f64; 2] = [420., 297.];
 
 #[test]
+fn a_new_request_shows_the_full_sheet_again() {
+    let mut view = SheetView::default();
+    let full = view.placement(AREA, A3);
+    view.zoom_at(AREA, A3, [300., 200.], 5.);
+    view.fit_on_request(0);
+    assert_ne!(view.placement(AREA, A3), full, "no new request");
+    view.fit_on_request(1);
+    assert_eq!(view.placement(AREA, A3), full);
+}
+
+#[test]
 fn a_new_sheet_fits_its_window_with_its_lower_left_corner_at_zero() {
     let placement = SheetView::default().placement(AREA, A3);
     let [x, y] = placement.to_sheet([524., 374.]);

@@ -70,13 +70,14 @@ const fn one_shot(
 }
 
 /// The commands that bring a view in line in one way.
+pub(super) const ALIGN_VIEW: &str = "Drawing.AlignView";
 pub(super) const ALIGN_HORIZONTAL: &str = "Drawing.AlignHorizontal";
 pub(super) const ALIGN_VERTICAL: &str = "Drawing.AlignVertical";
 pub(super) const ALIGN_IN_POSITION: &str = "Drawing.AlignInPosition";
 
 const ALIGN_STEPS: &[(Need, &str)] = &[
     (Need::View, "Select the view to align"),
-    (Need::View, "Select a base view"),
+    (Need::View, "Select base view"),
 ];
 
 const fn aligned(
@@ -151,7 +152,7 @@ const COMMANDS: &[SheetCommand] = &[
         },
     ),
     one_shot(
-        "Drawing.AlignView",
+        ALIGN_VIEW,
         &[
             (Need::View, "Select the view to align"),
             (Need::View, "Select the view to align it with"),

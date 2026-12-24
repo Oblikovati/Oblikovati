@@ -110,7 +110,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn active_drawing(&self) -> Option<u64> {
+    pub(super) fn active_drawing(&self) -> Option<u64> {
         let active = self.workspace.active_document()?;
         (active.kind() == DocumentKind::Drawing).then(|| active.id().raw())
     }

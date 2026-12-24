@@ -109,6 +109,8 @@ pub struct GuiCommandState {
     pub selected_sheet_view: Option<String>,
     /// A question about a drawing command that waits for its answer.
     pub drawing_prompt: Option<crate::GuiDrawingPrompt>,
+    /// The text of a note or of a caption that the user edits.
+    pub text_editor: Option<crate::GuiTextEditor>,
     /// The panel of a base view waits for the file of its model.
     pub chooses_model_file: bool,
     pub section_view: crate::GuiSectionViewState,

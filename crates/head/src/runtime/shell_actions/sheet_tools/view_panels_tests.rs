@@ -28,6 +28,29 @@ fn is_open(rt: &Runtime) -> bool {
 }
 
 #[test]
+fn an_auxiliary_view_shows_its_guide_before_it_has_a_location() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = block_drawing();
+    rt.start_command("Drawing.AuxiliaryView").unwrap();
+    assert_eq!(rt.status_message(), "Select a parent view");
+    click_sheet(&mut rt, [100.0, 150.0]);
+    assert!(
+        rt.status_message()
+            .starts_with("Select a linear model edge")
+    );
+    assert!(rt.shown_sheet_tool().marks.is_empty());
+    // The right edge of the view, thus the new view is at its side.
+    click_sheet(&mut rt, [120.0, 150.0]);
+    assert_eq!(rt.status_message(), "Select the view location");
+    let shown = rt.shown_sheet_tool();
+    assert_eq!((shown.preview.len(), shown.marks.len()), (1, 1));
+    assert!(shown.follows_pointer);
+    click_sheet(&mut rt, [200.0, 150.0]);
+    assert_eq!(views(&mut rt).len(), 2, "{}", rt.status_message());
+    assert!(rt.shown_sheet_tool().preview.is_empty());
+}
+
+#[test]
 fn a_base_view_in_a_new_drawing_shows_the_part_that_was_in_front() {
     let _lease = crate::test_context::acquire();
     let (mut rt, _) = block_drawing();

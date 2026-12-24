@@ -216,6 +216,25 @@ fn each_question_of_a_drawing_takes_both_answers() {
     }
 }
 
+#[test]
+fn the_text_window_inserts_a_value_changes_a_style_and_takes_both_answers() {
+    use crate::{GuiRichText, GuiTextEdit, GuiTextEditor};
+    let mut fixture = DialogFixture::new(GuiCommandState {
+        text_editor: Some(GuiTextEditor {
+            text: GuiRichText::plain("Hull "),
+            inserted: "<Sheet Number>".into(),
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    let found = fixture.click_all(WHOLE);
+    let inserted = GuiTextEdit::Text(GuiRichText::plain("Hull <Sheet Number>"));
+    for wanted in [inserted, GuiTextEdit::Accept, GuiTextEdit::Cancel] {
+        let wanted = GuiShellAction::EditText(wanted);
+        assert!(found.contains(&wanted), "{wanted:?} in {found:?}");
+    }
+}
+
 fn section(stage: Stage, manipulation: Manipulation) -> GuiCommandState {
     let mut state = GuiCommandState::default();
     state.section_view.session = Some(GuiSectionViewSession {

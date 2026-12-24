@@ -76,6 +76,21 @@ pub enum GuiDrawingSheetAction {
         drawing: u64,
         view: String,
     },
+    /// Open the text editor of a note or of a leader text of the active sheet.
+    EditNote {
+        drawing: u64,
+        note: String,
+    },
+    /// Take back the last point of the leader that the user places.
+    RemoveLastPoint {
+        drawing: u64,
+    },
+    /// Turn a note a quarter of a turn around its position.
+    TurnNote {
+        drawing: u64,
+        note: String,
+        clockwise: bool,
+    },
     /// Open the panel of a break of a view.
     EditBreak {
         drawing: u64,

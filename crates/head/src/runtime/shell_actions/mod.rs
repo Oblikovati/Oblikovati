@@ -133,6 +133,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.frame.drawing_prompt.chooses_model = false;
                 Ok(())
             }
+            GuiShellAction::EditText(edit) => self.edit_text(edit),
             GuiShellAction::AnswerDrawingPrompt(accepted) => self.answer_drawing_prompt(*accepted),
             GuiShellAction::PointAtSheet(drawing, at) => {
                 self.require_active(*drawing)?;

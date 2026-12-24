@@ -77,6 +77,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) viewport_menu: marking_menu::ViewportMenuState,
     pub(super) annotations: Vec<oblikovati_command_core::SketchAnnotation>,
     pub(super) sheet_tool: shell_actions::sheet_tools::SheetToolState,
+    pub(super) text_session: Option<shell_actions::sheet_tools::text_editor::TextSession>,
     pub(super) drawing_prompt: super::drawing_prompts::DrawingPromptState,
     pub(super) projection: document_projection::DocumentProjection,
     pub(super) theme: Option<oblikovati_gui::GuiThemeState>,

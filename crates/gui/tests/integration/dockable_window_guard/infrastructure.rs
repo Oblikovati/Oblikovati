@@ -134,6 +134,11 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "declarative/operation_dialogs/drawing_prompt.rs",
         "modal:title",
     ),
+    // The editor of one text; the panel of its view stays dockable (#4434).
+    (
+        "declarative/operation_dialogs/format_text/mod.rs",
+        "modal:TITLE",
+    ),
     // Transient confirmations; the Move tool itself remains dockable (#4054).
     (
         "declarative/operation_dialogs/sketch_move.rs",

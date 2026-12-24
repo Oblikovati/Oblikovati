@@ -2,17 +2,16 @@
 //! Paints a sheet scene in the current window (#4399).
 
 use super::drawing_sheet::{GuiSheetMark, GuiSheetMarkShape, SheetPlacement};
+use super::sheet_text::TextLayout;
 use crate::GuiAccessibleRole;
 use imgui::{DrawListMut, Ui};
-use oblikovati_foundation::{SheetInk, SheetScene, SheetText};
+use oblikovati_foundation::{SheetInk, SheetScene};
 
 const PAPER: [f32; 4] = [0.97, 0.97, 0.95, 1.0];
 /// Length of a dash and of the space after it, in sheet millimetres.
 const DASH_MM: [f64; 2] = [2.5, 1.25];
-/// A drafting height is the height of a capital letter, and a font has also space for descenders.
-const FONT_PER_LETTER: f64 = 1.4;
-/// Below this height a text is a smudge that costs time.
-const SMALLEST_TEXT_PIXELS: f32 = 2.;
+/// Half the side of a grip, in logical pixels.
+const GRIP: f32 = 3.;
 const NAME: &str = "Drawing Sheet Canvas";
 /// Marks are not a part of the drawing, thus they have a colour that no line of it has.
 const MARK: [f32; 4] = [0.95, 0.45, 0.05, 1.0];
@@ -38,12 +37,40 @@ impl<'a> SheetPainter<'a> {
         for (shade, points) in &scene.fills {
             self.fill(*shade, points);
         }
-        for (ink, points) in scene.strokes.iter().chain(preview) {
+        for (ink, points) in &scene.strokes {
             self.stroke(*ink, points);
         }
-        for text in &scene.texts {
-            self.text(text);
+        for (ink, points) in preview {
+            self.stroke(*ink, points);
+            self.record_preview(points);
         }
+        for text in &scene.texts {
+            TextLayout::of(self.ui, self.place, text).draw(self.ui, colour(text.ink));
+        }
+    }
+
+    /// The place of a line of the running command, for a reader that cannot see it.
+    fn record_preview(&self, points: &[[f64; 2]]) {
+        let mut ends = points.iter().map(|point| self.place.to_window(*point));
+        let Some(first) = ends.next() else {
+            return;
+        };
+        let [min, max] = ends.fold([first, first], |[low, high], end| {
+            [
+                [0, 1].map(|k| low[k].min(end[k])),
+                [0, 1].map(|k| high[k].max(end[k])),
+            ]
+        });
+        // A level line has no height, and a reader ignores a place without a size.
+        record(
+            "Command Preview",
+            min.map(|low| low - 0.5),
+            max.map(|high| high + 0.5),
+        );
+    }
+
+    pub(super) fn paint_selection(&self, scene: &SheetScene, item: &str) {
+        self.selected_text(scene, item);
     }
 
     pub(super) fn paint_marks(&self, marks: &[GuiSheetMark]) {
@@ -93,25 +120,25 @@ impl<'a> SheetPainter<'a> {
         }
     }
 
-    fn text(&self, text: &SheetText) {
-        let height = (text.height_mm * FONT_PER_LETTER * self.place.pixels_per_mm) as f32;
-        if height < SMALLEST_TEXT_PIXELS {
+    /// A frame with a grip at each corner around all the lines of the selected text.
+    fn selected_text(&self, scene: &SheetScene, item: &str) {
+        let texts = scene.texts.iter();
+        let own = texts.filter(|text| !item.is_empty() && text.item == item);
+        let boxes = own.map(|text| TextLayout::of(self.ui, self.place, text).bounds());
+        let around = boxes.reduce(|a, b| {
+            let low = [0, 1].map(|k| a[0][k].min(b[0][k]));
+            [low, [0, 1].map(|k| a[1][k].max(b[1][k]))]
+        });
+        let Some([min, max]) = around else {
             return;
-        }
-        let factor = height / self.ui.current_font_size();
-        let size = self.ui.calc_text_size(&text.text).map(|side| side * factor);
-        let [x, y] = self.place.to_window(text.position_mm);
-        let corner = if text.centred {
-            [x - 0.5 * size[0], y - 0.5 * size[1]]
-        } else {
-            [x, y - size[1]]
         };
-        crate::widget_abi::sized_text(self.ui, corner, height, colour(text.ink), &text.text);
-        record(
-            &text.text,
-            corner,
-            [corner[0] + size[0], corner[1] + size[1]],
-        );
+        self.list.add_rect(min, max, MARK).thickness(1.5).build();
+        record("Selected Text", min, max);
+        for corner in [min, [max[0], min[1]], max, [min[0], max[1]]] {
+            let [low, high] = [-GRIP, GRIP].map(|by| corner.map(|side| side + by));
+            self.list.add_rect(low, high, MARK).filled(true).build();
+            record("Text Grip", low, high);
+        }
     }
 }
 

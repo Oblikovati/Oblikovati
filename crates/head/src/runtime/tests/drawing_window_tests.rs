@@ -106,6 +106,7 @@ fn a_double_click_on_a_view_of_the_sheet_edits_it() {
         sheet_mm: [150.0, 100.0],
         mm_per_pixel: 0.5,
         double_click: true,
+        text: None,
     };
     rt.run_action(&GuiShellAction::PickSheet(pick)).unwrap();
     assert_eq!(rt.active_drawing_panel(), Some(DrawingPanelKind::BaseView));

@@ -214,6 +214,7 @@ impl GuiShellAction {
             | Self::OpenSheetMenu(_)
             | Self::DrawingSheet(_)
             | Self::AnswerDrawingPrompt(_)
+            | Self::EditText(_)
             | Self::PointAtSheet(..)
             | Self::NewPart
             | Self::Home => true,

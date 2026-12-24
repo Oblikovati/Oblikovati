@@ -315,10 +315,15 @@ fn placed_commands_add_one_annotation() {
             rt.status_message()
         );
     }
-    rt.start_command("Drawing.Text").unwrap();
-    set_field(&mut rt, "text", PanelValue::Text("DEBURR".into()));
-    click_sheet(&mut rt, [250.0, 200.0]);
-    assert_eq!(annotations(&mut rt), 3, "{}", rt.status_message());
+}
+
+#[test]
+fn zoom_all_asks_for_the_full_sheet() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = block_drawing();
+    let before = rt.shown_sheet_tool().fits;
+    rt.start_command("View.ZoomAll").unwrap();
+    assert_eq!(rt.shown_sheet_tool().fits, before + 1);
 }
 
 #[test]

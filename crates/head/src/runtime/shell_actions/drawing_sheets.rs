@@ -49,7 +49,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             Sheet::FinishCommand { drawing } => {
                 self.require_active(*drawing)?;
-                if !self.finish_sheet_points() {
+                if !self.finish_leader_points() && !self.finish_sheet_points() {
                     self.commit_panel_tool(false);
                 }
                 Ok(())
@@ -88,6 +88,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Sheet::BreakAlignment { drawing, view } => {
                 self.require_active(*drawing)?;
                 self.break_alignment(view)
+            }
+            Sheet::EditNote { drawing, note } => {
+                self.require_active(*drawing)?;
+                self.edit_sheet_text(note)
+            }
+            Sheet::RemoveLastPoint { drawing } => {
+                self.require_active(*drawing)?;
+                self.remove_last_leader_point()
+            }
+            Sheet::TurnNote {
+                drawing,
+                note,
+                clockwise,
+            } => {
+                self.require_active(*drawing)?;
+                self.turn_sheet_text(note, *clockwise)
             }
             // The API cannot change a break.
             other => Err(unavailable(other)),

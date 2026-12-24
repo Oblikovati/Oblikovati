@@ -4,6 +4,7 @@
 //! The main window and the window of a detached drawing use the same view.
 
 use super::sheet_canvas::SheetPainter;
+use super::sheet_text::TextLayout;
 use crate::application::document_creation::workspaces::WorkspaceArea;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{MouseButton, Ui};
@@ -31,6 +32,10 @@ pub struct GuiSheetTool {
     pub follows_pointer: bool,
     /// The places on the sheet that a click can use now, for example around a new view.
     pub marks: Vec<GuiSheetMark>,
+    /// The name of the selected note; empty when no note is selected.
+    pub selected_text: String,
+    /// The number of times that the user asked for the full sheet; a new number fits it again.
+    pub fits: u32,
 }
 
 /// A named place on a sheet, shown while a command runs or while a view is selected.
@@ -69,6 +74,9 @@ pub struct GuiSheetPick {
     /// The length on the sheet of one logical pixel; the reach of a pick depends on the zoom.
     pub mm_per_pixel: f64,
     pub double_click: bool,
+    /// The text under the pointer, as its position in the texts of the sheet. Only the window knows
+    /// how long a text is.
+    pub text: Option<usize>,
 }
 
 /// Where the sheet is in the window.
@@ -99,6 +107,7 @@ pub(crate) struct SheetView {
     zoom: f32,
     offset: [f32; 2],
     pointer: [f32; 2],
+    fits: u32,
 }
 
 impl Default for SheetView {
@@ -108,6 +117,7 @@ impl Default for SheetView {
             zoom: 1.,
             offset: [0.; 2],
             pointer: [0.; 2],
+            fits: 0,
         }
     }
 }
@@ -130,13 +140,16 @@ impl SheetView {
             Some(Err(issue)) => return centered_text(ui, area, issue),
             None => return centered_text(ui, area, "The sheet is not ready."),
         };
+        // A command runs only on the drawing in front.
+        let tool = (state.document == Some(drawing)).then_some(&state.sheet_tool);
+        if let Some(tool) = tool {
+            self.fit_on_request(tool.fits);
+        }
         let under_pointer = ui.is_window_hovered() && contains(area, ui.io().mouse_pos);
         if under_pointer {
             self.navigate(ui, area, scene.size_mm);
         }
         let placement = self.placement(area, scene.size_mm);
-        // A command runs only on the drawing in front.
-        let tool = (state.document == Some(drawing)).then_some(&state.sheet_tool);
         let preview = tool.map_or(&[][..], |tool| &tool.preview);
         let marks = tool.map_or(&[][..], |tool| &tool.marks);
         let list = ui.get_window_draw_list();
@@ -144,18 +157,19 @@ impl SheetView {
             let painter = SheetPainter::new(ui, &list, placement);
             painter.paint(scene, preview);
             painter.paint_marks(marks);
+            painter.paint_selection(scene, tool.map_or("", |tool| &tool.selected_text));
         });
         // A view can be beside the paper, thus the clicks there count too.
         if under_pointer {
             let follows = tool.is_some_and(|tool| tool.follows_pointer);
-            self.report_pointer(ui, (placement, drawing), follows, actions);
+            self.report_pointer(ui, (placement, drawing, scene), follows, actions);
         }
     }
 
     fn report_pointer(
         &mut self,
         ui: &Ui,
-        (placement, drawing): (SheetPlacement, u64),
+        (placement, drawing, scene): (SheetPlacement, u64, &SheetScene),
         follows: bool,
         actions: &mut Vec<GuiShellAction>,
     ) {
@@ -170,12 +184,20 @@ impl SheetView {
             sheet_mm,
             mm_per_pixel: placement.pixels_per_mm.recip(),
             double_click: ui.is_mouse_double_clicked(MouseButton::Left),
+            text: None,
         };
+        let text = || text_at(ui, placement, scene);
         if ui.is_mouse_clicked(MouseButton::Left) {
-            actions.push(GuiShellAction::PickSheet(pick));
+            actions.push(GuiShellAction::PickSheet(GuiSheetPick {
+                text: text(),
+                ..pick
+            }));
         }
         if ui.is_mouse_clicked(MouseButton::Right) {
-            actions.push(GuiShellAction::OpenSheetMenu(pick));
+            actions.push(GuiShellAction::OpenSheetMenu(GuiSheetPick {
+                text: text(),
+                ..pick
+            }));
         }
     }
 
@@ -195,6 +217,12 @@ impl SheetView {
                 y + size_mm[1] * pixels_per_mm * 0.5,
             ],
             pixels_per_mm,
+        }
+    }
+
+    pub(crate) fn fit_on_request(&mut self, fits: u32) {
+        if std::mem::replace(&mut self.fits, fits) != fits {
+            (self.zoom, self.offset) = (1., [0.; 2]);
         }
     }
 
@@ -228,6 +256,13 @@ impl SheetView {
         let moved = self.placement(area, size_mm).to_window(held);
         self.offset = [0, 1].map(|axis| self.offset[axis] + pointer[axis] - moved[axis]);
     }
+}
+
+/// The last text is on top of the others.
+fn text_at(ui: &Ui, placement: SheetPlacement, scene: &SheetScene) -> Option<usize> {
+    let pointer = ui.io().mouse_pos;
+    let mut texts = scene.texts.iter();
+    texts.rposition(|text| TextLayout::of(ui, placement, text).contains(pointer))
 }
 
 fn contains(area: WorkspaceArea, point: [f32; 2]) -> bool {
