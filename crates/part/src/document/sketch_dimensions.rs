@@ -37,12 +37,11 @@ impl PartDocument {
         changed: &ParameterSheet,
     ) -> Result<(), DomainError> {
         let sketches = self.sketches.sketches().iter();
-        let good_now = sketches
+        let mut good_now = sketches
             .map(|placed| placed.geometry())
             .filter(|sketch| sketch.require_dimension_values(&self.parameters).is_ok());
         good_now
-            .map(|sketch| sketch.require_dimension_values(changed))
-            .collect::<Result<(), _>>()
+            .try_for_each(|sketch| sketch.require_dimension_values(changed))
             .map_err(super::sketch_relations::invalid)
     }
 
