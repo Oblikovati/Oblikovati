@@ -63,6 +63,9 @@ pub(crate) enum StoredAssemblyFeatureOp {
         sketch: DocumentSketchId,
         profile_index: i64,
         distance: f64,
+        /// Against the normal of the sketch, as a cut from the face of a component needs it.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        reversed: bool,
     },
     Revolve {
         operation: String,

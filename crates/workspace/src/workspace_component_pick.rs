@@ -7,10 +7,10 @@
 
 use crate::{DocumentFiles, Workspace, WorkspaceError};
 use oblikovati_api::types::{WORK_REF_XY_PLANE, WORK_REF_XZ_PLANE, WORK_REF_YZ_PLANE};
-use oblikovati_assembly::{AssemblyLoadMode, EvaluatedOccurrence};
+use oblikovati_assembly::{AssemblyLoadMode, EvaluatedAssembly, EvaluatedOccurrence};
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::DocumentId;
-use oblikovati_part::PartDocument;
+use oblikovati_part::{EvaluatedPart, PartDocument};
 use std::path::Path;
 
 const COMPONENT: &str = "occurrence/";
@@ -88,6 +88,9 @@ impl<F: DocumentFiles> Workspace<F> {
         kind: SelectorKind,
         sight: &ViewSight,
     ) -> Result<Option<String>, WorkspaceError> {
+        if is_sketch_kind(kind) {
+            return self.sketch_item_of_assembly(kind, sight);
+        }
         let shown = self.shown_components()?;
         if kind == SelectorKind::Edge {
             return self.edge_of_component(&shown, sight);
@@ -103,6 +106,23 @@ impl<F: DocumentFiles> Workspace<F> {
             other => return Err(unknown_pick(other)),
         };
         Ok(item)
+    }
+
+    /// The item of a sketch that belongs to the assembly itself (#4428).
+    fn sketch_item_of_assembly(
+        &mut self,
+        kind: SelectorKind,
+        sight: &ViewSight,
+    ) -> Result<Option<String>, WorkspaceError> {
+        let id = self.picked_assembly()?;
+        self.state.read_sketch_owner(id, |sketches, part| {
+            sketches.pick_item(part, kind, sight.line, &sight.spans, sight.aperture)
+        })
+    }
+
+    fn picked_assembly(&self) -> Result<DocumentId, WorkspaceError> {
+        let id = self.active_assembly();
+        id.ok_or_else(|| refused("pick of a component: expected an active Assembly".to_owned()))
     }
 
     /// Each component of the active Assembly that a view line (point, unit direction) goes
@@ -147,9 +167,7 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     fn shown_components(&mut self) -> Result<Vec<EvaluatedOccurrence>, WorkspaceError> {
-        let id = self.active_assembly().ok_or_else(|| {
-            refused("pick of a component: expected an active Assembly".to_owned())
-        })?;
+        let id = self.picked_assembly()?;
         self.shown_components_of(id)
     }
 
@@ -276,10 +294,14 @@ impl<F: DocumentFiles> Workspace<F> {
         if origin_plane(item).is_some() {
             return Ok(Segments::new());
         }
+        let assembly = self.picked_assembly()?;
+        if !item.starts_with(COMPONENT) {
+            let outline =
+                |sketches: &EvaluatedPart, part: &PartDocument| sketches.item_outline(part, item);
+            return self.state.read_sketch_owner(assembly, outline);
+        }
         let (path, geometry) = component_path(item)?;
         let shown = self.shown_components()?;
-        let assembly = self.active_assembly();
-        let assembly = assembly.ok_or_else(|| missing_part(&path))?;
         let mut lines = Segments::new();
         for placed in &shown {
             if placed.occurrence_path.starts_with(&path) {
@@ -310,10 +332,16 @@ impl<F: DocumentFiles> Workspace<F> {
 
     /// Change a row of the Model Browser into the item that a selector of `kind` takes.
     pub(crate) fn component_row_item(
-        &self,
+        &mut self,
         kind: SelectorKind,
         row: &str,
     ) -> Result<String, WorkspaceError> {
+        if is_sketch_kind(kind) {
+            let id = self.picked_assembly()?;
+            let item =
+                |sketches: &EvaluatedPart, part: &PartDocument| sketches.row_item(part, kind, row);
+            return self.state.read_sketch_owner(id, item);
+        }
         let takes_plane = matches!(kind, SelectorKind::Face | SelectorKind::WorkPlane);
         let is_component = component_path(row).is_ok_and(|(_, geometry)| geometry.is_none());
         if (takes_plane && origin_plane(row).is_some())
@@ -356,6 +384,36 @@ fn placed_plane(shown: &[EvaluatedOccurrence], item: &str) -> Option<[Point; 2]>
     let [origin, _, _, normal] = face_frame(placed, key)?;
     let origin = placed.point_in_assembly(origin);
     Some([origin, placed.normal_in_assembly(normal)])
+}
+
+/// The origin and the two axes in the assembly of a planar face of a shown component.
+pub(crate) fn component_face_axes(
+    evaluated: &EvaluatedAssembly,
+    item: &str,
+) -> Result<[Point; 3], WorkspaceError> {
+    let (path, geometry) = component_path(item)?;
+    let mut placed = evaluated.occurrences().iter();
+    let placed = placed.find(|it| it.occurrence_path == path);
+    let key = geometry.and_then(|geometry| geometry.strip_prefix("face:"));
+    let frame = placed.zip(key);
+    let frame = frame.and_then(|(placed, key)| Some((placed, face_frame(placed, key)?)));
+    let (placed, [origin, x, y, _]) = frame.ok_or_else(|| {
+        refused(format!(
+            "selected plane {item:?}: expected a planar face of a component"
+        ))
+    })?;
+    let start = placed.point_in_assembly(origin);
+    let along = |axis: Point| {
+        let end = placed.point_in_assembly(std::array::from_fn(|i| origin[i] + axis[i]));
+        std::array::from_fn(|i| end[i] - start[i])
+    };
+    Ok([start, along(x), along(y)])
+}
+
+/// An item of a sketch or of the origin of the assembly, and not of a component.
+fn is_sketch_kind(kind: SelectorKind) -> bool {
+    use SelectorKind::{Axis, Profile, SketchEntity, Vertex};
+    matches!(kind, Axis | Profile | SketchEntity | Vertex)
 }
 
 fn unknown_pick(kind: SelectorKind) -> WorkspaceError {

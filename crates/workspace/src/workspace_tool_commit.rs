@@ -230,7 +230,14 @@ fn commit_tool_into_workspace<F: DocumentFiles>(
             let source = ws.panel_source(doc_id, tool.command_id(), &values)?;
             commit_part_tool(&mut ws.state, doc_id, tool, (&spec, &values), source)
         }
-        DocumentKind::Assembly => commit_assembly_tool(ws, doc_id, tool.command_id(), &values),
+        DocumentKind::Assembly => {
+            let command = tool.command_id();
+            let state = &mut ws.state;
+            let drawn = crate::workspace_sketch_commit::try_commit_in_assembly(
+                state, doc_id, command, &values,
+            );
+            drawn.unwrap_or_else(|| commit_assembly_tool(ws, doc_id, command, &values))
+        }
         DocumentKind::Drawing => {
             crate::workspace_drawing_commit::commit_drawing_tool(ws, doc_id, tool, &values)
         }

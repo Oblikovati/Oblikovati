@@ -9,6 +9,7 @@ mod wire;
 mod wire_copy;
 mod wire_derive;
 mod wire_drive;
+mod wire_extrude;
 mod wire_features;
 mod wire_features_edit;
 mod wire_joints;

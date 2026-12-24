@@ -23,14 +23,12 @@ impl<F: DocumentFiles> Workspace<F> {
         let Some(id) = self.active_document_id() else {
             return Ok(Vec::new());
         };
-        if self.state.require_document(id)?.as_part().is_none() {
+        let sketches = self.state.sketches_of(id);
+        if sketches.is_none_or(|sketches| sketches.sketches().is_empty()) {
             return Ok(Vec::new());
         }
-        let evaluated = self.evaluate_part(id)?;
-        let part = self.state.require_document(id)?.as_part();
-        Ok(part.map_or_else(Vec::new, |part| {
-            evaluated.sketch_annotations(part.document())
-        }))
+        self.state
+            .read_sketch_owner(id, |evaluated, part| Ok(evaluated.sketch_annotations(part)))
     }
 
     /// Change the visibility of the relation marks (`Sketch.ShowConstraints`) or of the freedom
@@ -61,8 +59,8 @@ impl<F: DocumentFiles> Workspace<F> {
         })?;
         let edit = self
             .state
-            .edit_part(document, label, |part| toggle(part, sketch));
-        Ok(Some(edit?.0))
+            .edit_sketch_owner(document, label, |part| toggle(part, sketch));
+        edit.map(Some)
     }
 
     /// Whether the open sketch shows its relation marks and its freedom marks.
@@ -76,13 +74,7 @@ impl<F: DocumentFiles> Workspace<F> {
     pub fn sketch_marks_shown(&self) -> [bool; 2] {
         let open = self.open_sketch();
         let shown = open.and_then(|(document, sketch)| {
-            let part = self
-                .state
-                .require_document(document)
-                .ok()?
-                .as_part()?
-                .document();
-            let placed = part.sketches().get(sketch).ok()?;
+            let placed = self.state.sketches_of(document)?.get(sketch).ok()?;
             Some([
                 placed.constraints_shown(),
                 placed.degrees_of_freedom_shown(),

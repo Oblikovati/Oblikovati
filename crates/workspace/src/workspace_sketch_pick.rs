@@ -33,11 +33,10 @@ impl<F: DocumentFiles> Workspace<F> {
     pub fn edited_sketch_axes(&mut self) -> Result<[[f64; 3]; 3], WorkspaceError> {
         let document = self.active_sketch_document()?;
         let sketch = edited_sketch(&self.state, document)?;
-        let evaluated = self.evaluate_part(document)?;
-        let part = self.state.require_part(document)?.document();
-        evaluated
-            .sketch_axes(part, sketch)
-            .map_err(WorkspaceError::Invalid)
+        let axes = self.state.read_sketch_owner(document, |evaluated, part| {
+            Ok(evaluated.sketch_axes(part, sketch))
+        });
+        axes?.map_err(WorkspaceError::Invalid)
     }
 
     /// The entity of the edited sketch at most `radius` from `point`, with its nearest position.
@@ -105,8 +104,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let document = self.state.active_document_id()?;
         let sketch_id = edited_sketch(&self.state, document).ok()?;
         let session = tool_session(&self.state, document).ok()?;
-        let part = self.state.require_part(document);
-        let parameters = part.ok()?.document().parameters();
+        let parameters = self.state.sketch_parameters(document)?;
         let tool = self.state.repl.active_tool();
         let values = tool.map(|tool| tool.commit_values()).unwrap_or_default();
         let command = tool.map(|tool| (tool.command_id(), &values));
@@ -136,11 +134,8 @@ impl<F: DocumentFiles> Workspace<F> {
     pub(crate) fn edited_geometry(&self) -> Option<&Sketch2D> {
         let document = self.state.active_document_id()?;
         let sketch = edited_sketch(&self.state, document).ok()?;
-        let part = self.state.require_part(document).ok()?.document();
-        part.sketches()
-            .get(sketch)
-            .ok()
-            .map(|placed| placed.geometry())
+        let placed = self.state.sketches_of(document)?.get(sketch).ok()?;
+        Some(placed.geometry())
     }
 }
 

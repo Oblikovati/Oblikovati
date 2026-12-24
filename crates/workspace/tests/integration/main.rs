@@ -12,6 +12,7 @@ mod addin_panels;
 mod advanced_sketch_shapes;
 mod application_options;
 mod assembly_export_host;
+mod assembly_face_sketch_4428;
 mod assembly_features_host;
 mod assembly_move_panel;
 mod assembly_positioning_host;

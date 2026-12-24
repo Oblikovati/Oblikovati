@@ -1,40 +1,37 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The sketch requests on an assembly (#4428). A sketch of an assembly is the same thing as a
-//! sketch of a part, thus a part borrows the sketches and the parameters of the assembly, the
-//! request runs on that part, and the assembly takes them back as one change.
-//!
-//! The part has no body and no work plane. A request that needs one is refused as in a part that
-//! does not have it.
+//! The sketch requests on an assembly (#4428). They run on the part that borrows the sketches of
+//! the assembly. A new sketch can also use a planar face of a component.
 
-use super::{sketch, sketch_extra, sketch_regions, sketch3d};
+use super::{
+    decode_wire_arguments, encode_wire_reply, sketch, sketch_extra, sketch_regions, sketch3d,
+};
 use crate::{
-    events::DomainEventBus,
-    open_document::OpenDocument,
-    propagation::WorkspaceDependencies,
-    session::{DocumentSession, HistoryLabel},
-    types::WorkspaceError,
+    types::WorkspaceError, workspace_component_pick::component_face_axes,
     workspace_state::WorkspaceState,
 };
-use oblikovati_api::Error;
-use oblikovati_assembly::AssemblyDocument;
-use oblikovati_foundation::{Document, DocumentId, DomainError};
-use oblikovati_part::PartDocument;
-use std::collections::BTreeMap;
+use oblikovati_api::{
+    Error,
+    wire::{CreateSketchArgs, CreateSketchResult, METHOD_SKETCH_CREATE},
+};
+use oblikovati_foundation::DocumentId;
+use oblikovati_sketch::{Sketch2D, SketchPlane, SketchPlaneOptions};
 
 type Reply = Result<Vec<u8>, Error>;
-
-/// One change of a sketch needs one step; the assembly has the history.
-const UNDO_DEPTH: usize = 1;
 
 /// `None` when the document in front is not an assembly, or when the method is not for a sketch.
 pub(super) fn try_dispatch(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Option<Reply> {
     let front = ws.active_document_id()?;
-    let assembly = ws.document(front)?.as_assembly()?;
+    ws.document(front)?.as_assembly()?;
     if !is_sketch_method(method) {
         return None;
     }
-    let part = borrower(front, assembly).map_err(|cause| Error(cause.to_string()));
-    Some(part.and_then(|part| run(ws, part, (method, request))))
+    if method == METHOD_SKETCH_CREATE
+        && let Some(reply) = sketch_on_component(ws, front, request)
+    {
+        return Some(reply);
+    }
+    let done = ws.on_sketch_owner(front, |ws| dispatch(ws, method, request));
+    Some(done.unwrap_or_else(|cause| Err(Error(cause.to_string()))))
 }
 
 fn is_sketch_method(method: &str) -> bool {
@@ -44,75 +41,38 @@ fn is_sketch_method(method: &str) -> bool {
         || oblikovati_sketch::SketchToolSlice::EXTRA_WIRE_METHODS.contains(&method)
 }
 
-/// The part that borrows the sketches. It has the identity of the assembly, thus the options and
-/// the open sketch session of that document apply to the request.
-fn borrower(
-    id: DocumentId,
-    assembly: &DocumentSession<AssemblyDocument>,
-) -> Result<OpenDocument, DomainError> {
-    let (sketches, parameters, last_id) = assembly.document().lend_sketches();
-    let mut part = PartDocument::new(id, "Assembly Sketches");
-    part.edit_spatial_sketches(|own, _, ids| {
-        *own = sketches;
-        ids.reserve_through(last_id);
-        Ok(())
-    })?;
-    // This also solves the sketches for the present values of the parameters.
-    part.replace_parameters(parameters)?;
-    let identity = assembly.identity().clone();
-    let session = DocumentSession::new(part, None, identity, UNDO_DEPTH, false);
-    Ok(OpenDocument::Part(Box::new(session)))
-}
-
-fn run(ws: &mut WorkspaceState, part: OpenDocument, (method, request): (&str, &[u8])) -> Reply {
-    let id = part.id();
-    let mut aside = SetAside {
-        documents: BTreeMap::from([(id, part)]),
-        dependencies: WorkspaceDependencies::new(),
-        events: DomainEventBus::new(),
+/// `None` when the plane of the request is not on a component.
+fn sketch_on_component(ws: &mut WorkspaceState, id: DocumentId, request: &[u8]) -> Option<Reply> {
+    let args: CreateSketchArgs = match decode_wire_arguments(METHOD_SKETCH_CREATE, request) {
+        Ok(args) => args,
+        Err(cause) => return Some(Err(cause)),
     };
-    aside.trade(ws);
-    let reply = dispatch(ws, method, request);
-    aside.trade(ws);
-    let part = aside.documents.remove(&id);
-    let part = part.as_ref().and_then(OpenDocument::as_part);
-    let reply = reply?;
-    if let Some((part, label)) = part.and_then(|part| Some((part, part.undo_labels().last()?))) {
-        let given = give_back(ws, part.document(), label);
-        given.map_err(|cause| Error(cause.to_string()))?;
+    let face = args.plane.trim();
+    if !face.starts_with("occurrence/") {
+        return None;
     }
-    Ok(reply)
+    let made = add_on_face(ws, id, face).map_err(|cause| Error(cause.to_string()));
+    Some(made.and_then(|sketch_index| {
+        encode_wire_reply(&CreateSketchResult {
+            sketch_index,
+            plane: "face".into(),
+        })
+    }))
 }
 
-/// The documents of the user are out of the workspace while the part is in it, thus nobody gets an
-/// event about the part.
-struct SetAside {
-    documents: BTreeMap<DocumentId, OpenDocument>,
-    dependencies: WorkspaceDependencies,
-    events: DomainEventBus,
-}
-
-impl SetAside {
-    fn trade(&mut self, ws: &mut WorkspaceState) {
-        std::mem::swap(&mut self.documents, &mut ws.documents);
-        std::mem::swap(&mut self.dependencies, &mut ws.dependencies);
-        std::mem::swap(&mut self.events, &mut ws.events);
-    }
-}
-
-fn give_back(
-    ws: &mut WorkspaceState,
-    part: &PartDocument,
-    label: &HistoryLabel,
-) -> Result<(), WorkspaceError> {
-    let sketches = part.sketches().clone();
-    let last_id = part.base().reservations().high_water();
-    let returned = (sketches, part.parameters().clone(), last_id);
-    let edited = ws.edit_assembly(part.base().id(), label.name.clone(), |doc| {
-        doc.return_sketches(returned);
-        Ok(())
-    });
-    edited.map(drop)
+/// The sketch takes the present place of the face. The assembly has no reference to geometry of
+/// a component in a sketch, thus the sketch stays there when the component moves.
+fn add_on_face(ws: &mut WorkspaceState, id: DocumentId, face: &str) -> Result<i64, WorkspaceError> {
+    let [origin, x, y] = component_face_axes(&*ws.evaluate_assembly(id)?, face)?;
+    let refused = |cause: String| WorkspaceError::Invalid(format!("sketch on {face:?}: {cause}"));
+    let plane = SketchPlane::from_axis_directions(origin, x, y, SketchPlaneOptions::default());
+    let plane = plane.map_err(|cause| refused(cause.to_string()))?;
+    ws.edit_sketch_owner(id, "Create Sketch", |part| {
+        let name = format!("Sketch{}", part.sketches().sketches().len() + 1);
+        let sketch = part.add_sketch(&name, plane, Sketch2D::default())?;
+        let index = part.sketches().wire_index(sketch);
+        index.map_err(sketch::sketch_err)
+    })
 }
 
 fn dispatch(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Reply {
