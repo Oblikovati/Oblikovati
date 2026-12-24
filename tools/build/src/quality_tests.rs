@@ -358,7 +358,7 @@ mod xvfb_wrapper {
         assert_eq!(result.status.code(), Some(37));
         assert_eq!(
             String::from_utf8(result.stdout).unwrap(),
-            "@im=none\n-a\n-s\n-screen 0 1920x1080x24 -noreset\nexample command\ntwo words\n"
+            "@im=none\n-a\n-s\n-screen 0 1920x1080x24 -r -noreset\nexample command\ntwo words\n"
         );
     }
 

@@ -159,7 +159,7 @@ if ! command -v Xvfb >/dev/null 2>&1; then
     if [ "$managed" -eq 0 ] && [ "$slots" -eq 1 ] && command -v xvfb-run >/dev/null 2>&1; then
         start_atspi_session
         status=0
-        xvfb-run -a -s "-screen 0 1920x1080x24 -noreset" "$@" || status=$?
+        xvfb-run -a -s "-screen 0 1920x1080x24 -r -noreset" "$@" || status=$?
         cleanup_atspi
         exit "$status"
     fi
@@ -234,7 +234,8 @@ base="$(find_display_base)"
 idx=0
 while [ "$idx" -lt "$slots" ]; do
     disp=$((base + idx))
-    Xvfb ":${disp}" -screen 0 1920x1080x24 -noreset -nolisten tcp >/dev/null 2>&1 &
+    # -r: a slow computer must not repeat a key that a test holds for a moment.
+    Xvfb ":${disp}" -screen 0 1920x1080x24 -r -noreset -nolisten tcp >/dev/null 2>&1 &
     pids="$pids $!"
     idx=$((idx + 1))
 done
