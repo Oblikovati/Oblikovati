@@ -4,8 +4,7 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_widget_visible, click_part_widget, ensure_live_solid_box, select_first_body_face,
-        type_part_text,
+        click_part_widget, ensure_live_solid_box, select_first_body_face, type_part_text,
     },
     world::BddWorld,
 };
@@ -33,13 +32,13 @@ fn verify_two_distance_chamfer_volume(_world: &mut BddWorld) {
 }
 
 #[then("swapping the two distances mirrors the bevel")]
-fn verify_swapping_two_distances_mirrors_bevel(world: &mut BddWorld) {
-    assert_widget_visible(world, "Chamfer");
+fn verify_swapping_two_distances_mirrors_bevel(_world: &mut BddWorld) {
+    expect::not_implemented("swapping the two distances mirrors the bevel");
 }
 
 #[then("the accepted chamfer types are listed by `list_feature_kinds`")]
-fn verify_chamfer_types_in_list_feature_kinds(world: &mut BddWorld) {
-    assert_widget_visible(world, "Chamfer");
+fn verify_chamfer_types_in_list_feature_kinds(_world: &mut BddWorld) {
+    expect::not_implemented("the accepted chamfer types are listed by `list_feature_kinds`");
 }
 
 #[given("a part with a 26 mm diameter, 5 mm thick disc and a 10 mm bore")]
@@ -66,13 +65,17 @@ fn verify_both_annular_edges_chamfered(_world: &mut BddWorld) {
 #[then(
     "the chamfer arguments accept `faceRefs` or `facesGeom` in addition to `edgeRefs` and `edgesGeom`"
 )]
-fn verify_chamfer_accepts_face_refs(world: &mut BddWorld) {
-    assert_widget_visible(world, "Chamfer");
+fn verify_chamfer_accepts_face_refs(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the chamfer arguments accept `faceRefs` or `facesGeom` in addition to `edgeRefs` and `edgesGeom`",
+    );
 }
 
 #[then("a cylindrical face selection chamfers the circles at both ends of the face")]
-fn verify_cylindrical_face_chamfers_both_ends(world: &mut BddWorld) {
-    assert_widget_visible(world, "Chamfer");
+fn verify_cylindrical_face_chamfers_both_ends(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a cylindrical face selection chamfers the circles at both ends of the face",
+    );
 }
 
 #[given("a cylinder 10 mm in diameter and 12 mm long")]

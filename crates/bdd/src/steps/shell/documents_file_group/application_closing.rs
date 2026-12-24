@@ -285,12 +285,8 @@ fn steps_document_remains_open_2(world: &mut BddWorld) {
 }
 
 #[then("the prompt shows the \"Always show this message\" setting")]
-fn steps_prompt_shows_frequency(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Always show this message"],
-        "steps_prompt_shows_frequency",
-    );
+fn steps_prompt_shows_frequency(_world: &mut BddWorld) {
+    expect::not_implemented("the prompt shows the \"Always show this message\" setting");
 }
 
 #[then("the MCAD Software remains open")]

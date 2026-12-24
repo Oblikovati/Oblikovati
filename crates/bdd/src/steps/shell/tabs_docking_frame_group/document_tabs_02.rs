@@ -2,6 +2,7 @@
 //! Document tabs black-box Cucumber steps (part 2 of 10) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -46,26 +47,20 @@ fn given_detached_detach_saved_drawing_2(world: &mut BddWorld) {
 }
 
 #[then("the drawing is displayed in a separate window with its own document tab")]
-fn then_detached_drawing_detached(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Tab", "Drawing", "Window"],
-        "then_detached_drawing_detached",
+fn then_detached_drawing_detached(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the drawing is displayed in a separate window with its own document tab",
     );
 }
 
 #[then("the drawing sheet remains visible in that window")]
-fn then_detached_sheet_in_window(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Drawing", "Sheet", "Window"],
-        "then_detached_sheet_in_window",
-    );
+fn then_detached_sheet_in_window(_world: &mut BddWorld) {
+    expect::not_implemented("the drawing sheet remains visible in that window");
 }
 
 #[then("the part remains open in the main workspace")]
-fn then_detached_part_in_main(world: &mut BddWorld) {
-    ops::assert_active_doc_open(world, "then_detached_part_in_main");
+fn then_detached_part_in_main(_world: &mut BddWorld) {
+    expect::not_implemented("the part remains open in the main workspace");
 }
 
 #[when("I select another open part tab in the main workspace")]
@@ -89,18 +84,18 @@ fn when_detached_select_main_part_tab_4(world: &mut BddWorld) {
 }
 
 #[then("that part becomes active in the main workspace")]
-fn then_detached_that_part_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part"], "then_detached_that_part_active");
+fn then_detached_that_part_active(_world: &mut BddWorld) {
+    expect::not_implemented("that part becomes active in the main workspace");
 }
 
 #[then("the drawing remains open in its separate window")]
-fn then_detached_drawing_window_remains(world: &mut BddWorld) {
-    ops::assert_active_doc_open(world, "then_detached_drawing_window_remains");
+fn then_detached_drawing_window_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the drawing remains open in its separate window");
 }
 
 #[then("the detached drawing remains open")]
-fn then_detached_drawing_window_remains_2(world: &mut BddWorld) {
-    ops::assert_active_doc_open(world, "then_detached_drawing_window_remains_2");
+fn then_detached_drawing_window_remains_2(_world: &mut BddWorld) {
+    expect::not_implemented("the detached drawing remains open");
 }
 
 #[given("the drawing has a document tab in that window")]

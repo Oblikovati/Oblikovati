@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_widget_visible, cancel_part_panel, click_part_widget,
-        double_click_part_widget, ensure_live_solid_box, open_part_fixture, open_part_panel,
+        accept_part_panel, cancel_part_panel, click_part_widget, double_click_part_widget,
+        ensure_live_solid_box, open_part_fixture, open_part_panel,
     },
     world::BddWorld,
 };
@@ -103,8 +103,8 @@ fn select_cut_and_accept(world: &mut BddWorld) {
 
 #[then("the MCAD Software reports problems executing the Edit Combine Feature command")]
 #[then("the MCAD Software reports a problem executing Edit Combine Feature")]
-fn reports_edit_combine_feature_error(world: &mut BddWorld) {
-    assert_widget_visible(world, "Combine");
+fn reports_edit_combine_feature_error(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I cancel the error")]

@@ -4,9 +4,9 @@
 use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
-        add_spline_mm, assert_a11y_absent, assert_a11y_contains, assert_widget_visible,
-        click_control, click_viewport, count_kind, ensure_active_sketch3d, record_entity_baseline,
-        right_click_viewport, sketch_index, tap_key_checked, verify_frame,
+        add_spline_mm, assert_a11y_absent, assert_a11y_contains, click_control, click_viewport,
+        count_kind, ensure_active_sketch3d, record_entity_baseline, right_click_viewport,
+        sketch_index, tap_key_checked, verify_frame,
     },
     world::BddWorld,
 };
@@ -183,7 +183,7 @@ fn then_handle_remains_sole_selected(_world: &mut BddWorld) {
 
 #[then("the context menu offers Hide")]
 fn then_context_menu_offers_hide(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hide");
+    expect::text_shown(world, &["Hide"]);
 }
 
 #[then(regex = r"^its constraint glyph is (visible|hidden)$")]

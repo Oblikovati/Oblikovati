@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_panel_closed, assert_widget_disabled, assert_widget_visible, click_part_widget,
-        double_click_part_widget, ensure_live_solid_box, open_part_fixture, open_part_panel,
+        assert_panel_closed, assert_widget_disabled, click_part_widget, double_click_part_widget,
+        ensure_live_solid_box, open_part_fixture, open_part_panel,
     },
     world::BddWorld,
 };
@@ -39,8 +39,8 @@ fn when_double_click_feature(world: &mut BddWorld) {
 }
 
 #[then("the Extrusion panel restores 1 Profile from 1 Sketch Plane")]
-fn then_input_restored(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_input_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the Extrusion panel restores 1 Profile from 1 Sketch Plane");
 }
 
 #[then("Distance A is 20 mm and a body name is displayed")]
@@ -115,8 +115,8 @@ fn when_show_preview(world: &mut BddWorld) {
 }
 
 #[then("it returns using the same definition")]
-fn then_assert_preview(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_assert_preview(_world: &mut BddWorld) {
+    expect::not_implemented("it returns using the same definition");
 }
 
 #[given("a feature Properties panel stays open while values are edited")]
@@ -136,8 +136,8 @@ fn when_tab_to_second_distance(world: &mut BddWorld) {
 }
 
 #[then("focus advances to the next available field in reading order")]
-fn then_second_distance_has_focus(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_second_distance_has_focus(_world: &mut BddWorld) {
+    expect::not_implemented("focus advances to the next available field in reading order");
 }
 
 #[when("the user presses Shift+Tab")]
@@ -146,11 +146,11 @@ fn when_tab_back_to_first_distance(world: &mut BddWorld) {
 }
 
 #[then("focus returns to the original field")]
-fn then_first_distance_has_focus(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_first_distance_has_focus(_world: &mut BddWorld) {
+    expect::not_implemented("focus returns to the original field");
 }
 
 #[then("no feature has been committed")]
-fn then_draft_stays_uncommitted(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_draft_stays_uncommitted(_world: &mut BddWorld) {
+    expect::not_implemented("no feature has been committed");
 }

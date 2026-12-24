@@ -3,9 +3,7 @@
 
 use crate::steps::expect;
 use crate::{
-    steps::part::shared::{
-        assert_panel_closed, assert_widget_visible, click_part_widget, ensure_live_sketch_rect,
-    },
+    steps::part::shared::{assert_panel_closed, click_part_widget, ensure_live_sketch_rect},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -22,13 +20,13 @@ fn press_r_shortcut(world: &mut BddWorld) {
 }
 
 #[then("Revolution reopens with 1 Profile and no selected axis")]
-fn revolution_reopens_clean(world: &mut BddWorld) {
-    assert_widget_visible(world, "Revolve");
+fn revolution_reopens_clean(_world: &mut BddWorld) {
+    expect::not_implemented("Revolution reopens with 1 Profile and no selected axis");
 }
 
 #[then("the full 360 degree setting and first direction are shown")]
-fn full_360_and_first_direction_shown(world: &mut BddWorld) {
-    assert_widget_visible(world, "Revolve");
+fn full_360_and_first_direction_shown(_world: &mut BddWorld) {
+    expect::not_implemented("the full 360 degree setting and first direction are shown");
 }
 
 #[given("the rectangular profile and its long edge at Y=0 are selected with the full-turn setting")]

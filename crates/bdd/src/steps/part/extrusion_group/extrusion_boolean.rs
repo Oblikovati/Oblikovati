@@ -4,9 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_panel_closed, assert_widget_visible, click_part_widget, ensure_live_sketch_rect,
-        ensure_live_solid_box, open_part_fixture, open_part_panel, select_first_body_face,
-        undo_part_wire,
+        assert_panel_closed, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
+        open_part_fixture, open_part_panel, select_first_body_face, undo_part_wire,
     },
     world::BddWorld,
 };
@@ -70,8 +69,8 @@ fn when_preview_joined_boss(world: &mut BddWorld) {
 }
 
 #[then("a cylindrical boss and Extrusion2 are visible")]
-fn then_joined_result(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_joined_result(_world: &mut BddWorld) {
+    expect::not_implemented("a cylindrical boss and Extrusion2 are visible");
 }
 
 #[then("the browser still shows Solid Bodies(1)")]
@@ -160,13 +159,13 @@ fn then_one_intersected_body(_world: &mut BddWorld) {
 }
 
 #[then("the cylinder replaces the visible rectangular base result")]
-fn then_retained_cylinder(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_retained_cylinder(_world: &mut BddWorld) {
+    expect::not_implemented("the cylinder replaces the visible rectangular base result");
 }
 
 #[then("the base returns then the cylinder returns")]
-fn then_intersect_after_history_and_reopen(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_intersect_after_history_and_reopen(_world: &mut BddWorld) {
+    expect::not_implemented("the base returns then the cylinder returns");
 }
 
 #[given(
@@ -192,6 +191,6 @@ fn then_circular_cap_area(_world: &mut BddWorld) {
 }
 
 #[then("the cylindrical face diameter is 3.000 mm and radius 1.500 mm")]
-fn then_cylindrical_face_dimensions(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_cylindrical_face_dimensions(_world: &mut BddWorld) {
+    expect::not_implemented("the cylindrical face diameter is 3.000 mm and radius 1.500 mm");
 }

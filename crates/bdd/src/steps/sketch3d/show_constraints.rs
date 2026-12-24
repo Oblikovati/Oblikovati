@@ -274,8 +274,8 @@ fn click_constraint_visibility_search_result(world: &mut BddWorld) {
 }
 
 #[then("a modal dialog shows constraint-type filters in two columns")]
-fn modal_dialog_shows_two_columns(world: &mut BddWorld) {
-    assert_widget_visible(world, "Constraint Visibility");
+fn modal_dialog_shows_two_columns(_world: &mut BddWorld) {
+    expect::not_implemented("a modal dialog shows constraint-type filters in two columns");
 }
 
 #[then(

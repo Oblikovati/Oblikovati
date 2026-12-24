@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Shape Generator (part 3: readiness, symmetry, mesh, run, force) (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count, select_refs},
@@ -57,8 +58,8 @@ fn sg_given_force_on_top(world: &mut BddWorld) {
 }
 
 #[then("the dialog says the study is ready and enables Run")]
-fn sg_dialog_says_ready_enables_run(world: &mut BddWorld) {
-    assert_widget_visible(world, "Run");
+fn sg_dialog_says_ready_enables_run(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog says the study is ready and enables Run");
 }
 
 #[then(
@@ -83,8 +84,8 @@ fn sg_open_symmetry_and_enable_second_plane(world: &mut BddWorld) {
 }
 
 #[then("two shaded plane glyphs are visible in the preview")]
-fn sg_two_symmetry_glyphs_visible(world: &mut BddWorld) {
-    assert_widget_visible(world, "Symmetry Plane");
+fn sg_two_symmetry_glyphs_visible(_world: &mut BddWorld) {
+    expect::not_implemented("two shaded plane glyphs are visible in the preview");
 }
 
 #[then("the expanded dialog shows Display Glyph checked and the name Symmetry Plane:1.")]
@@ -115,8 +116,8 @@ fn sg_click_mesh_view(world: &mut BddWorld) {
 }
 
 #[then("the model displays a triangular mesh")]
-fn sg_model_displays_mesh(world: &mut BddWorld) {
-    assert_widget_visible(world, "Mesh View");
+fn sg_model_displays_mesh(_world: &mut BddWorld) {
+    expect::not_implemented("the model displays a triangular mesh");
 }
 
 #[when("the user clicks Mesh View again")]
@@ -125,8 +126,8 @@ fn sg_click_mesh_view_again(world: &mut BddWorld) {
 }
 
 #[then("the mesh display is hidden.")]
-fn sg_mesh_display_hidden(world: &mut BddWorld) {
-    assert_widget_visible(world, "Mesh View");
+fn sg_mesh_display_hidden(_world: &mut BddWorld) {
+    expect::not_implemented("the mesh display is hidden.");
 }
 
 #[when("the user opens Mesh Settings")]

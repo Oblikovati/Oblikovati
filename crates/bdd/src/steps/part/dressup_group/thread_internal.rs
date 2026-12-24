@@ -5,8 +5,8 @@ use crate::steps::expect;
 use crate::{
     steps::part::shared::{
         accept_part_panel, assert_panel_closed, assert_thread_resolves,
-        assert_thread_table_has_size, assert_widget_visible, click_part_widget,
-        ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
+        assert_thread_table_has_size, click_part_widget, ensure_live_sketch_rect,
+        ensure_live_solid_box, open_part_panel,
     },
     world::BddWorld,
 };
@@ -48,8 +48,8 @@ fn select_full_depth(world: &mut BddWorld) {
 }
 
 #[then("the depth is shown as 2.000 mm")]
-fn depth_shown_2_000_mm(world: &mut BddWorld) {
-    assert_widget_visible(world, "Thread");
+fn depth_shown_2_000_mm(_world: &mut BddWorld) {
+    expect::not_implemented("the depth is shown as 2.000 mm");
 }
 
 #[then("Thread1 appears in the browser and the upper wall displays a thread")]
@@ -93,7 +93,7 @@ fn open_thread1_and_designation_list(world: &mut BddWorld) {
 
 #[then("M9x1.25, M9x1, M9x0.75 and M9x0.5 are offered")]
 fn four_m9_designations_offered(world: &mut BddWorld) {
-    assert_widget_visible(world, "Thread");
+    expect::text_shown(world, &["M9x1.25", "M9x1", "M9x0.75", "M9x0.5"]);
 }
 
 #[when("the user selects M9x0.75 and accepts with class 6H")]
@@ -102,8 +102,8 @@ fn select_m9x075_and_accept_6h(world: &mut BddWorld) {
 }
 
 #[then("the thread display remains visible with more closely spaced bands")]
-fn thread_display_more_closely_spaced_bands(world: &mut BddWorld) {
-    assert_widget_visible(world, "Thread");
+fn thread_display_more_closely_spaced_bands(_world: &mut BddWorld) {
+    expect::not_implemented("the thread display remains visible with more closely spaced bands");
 }
 
 #[given("Thread1 is open for editing with a full depth of 2 mm")]
@@ -124,7 +124,9 @@ fn editable_depth_and_offset_shown(world: &mut BddWorld) {
 
 #[then("Depth shows 2 mm, Offset is hidden, and OK is enabled")]
 fn depth_2mm_offset_hidden_ok_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    expect::text_shown(world, &["2 mm"]);
+    expect::text_absent(world, &["Offset"]);
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[then("the Thread panel closes")]

@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_widget_visible, click_part_widget, ensure_live_solid_box,
-        open_part_fixture, open_part_panel, select_first_body_face, type_part_text,
+        accept_part_panel, click_part_widget, ensure_live_solid_box, open_part_fixture,
+        open_part_panel, select_first_body_face, type_part_text,
     },
     world::BddWorld,
 };
@@ -74,7 +74,7 @@ fn press_enter_and_reopen_hole(world: &mut BddWorld) {
 
 #[then("the diameter is 4 mm")]
 fn diameter_is_4mm(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hole");
+    expect::text_shown(world, &["diameter", "4 mm"]);
 }
 
 #[when("the user chooses To Surface and select the XY origin plane")]
@@ -83,8 +83,8 @@ fn choose_to_surface_xy(world: &mut BddWorld) {
 }
 
 #[then("the selector shows one surface and OK is enabled")]
-fn selector_shows_one_surface_ok_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn selector_shows_one_surface_ok_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("the selector shows one surface and OK is enabled");
 }
 
 #[when("the user accepts and reopen the feature")]
@@ -94,8 +94,8 @@ fn accept_and_reopen_hole1(world: &mut BddWorld) {
 }
 
 #[then("To Surface and the selected surface remain shown")]
-fn to_surface_retained(world: &mut BddWorld) {
-    assert_widget_visible(world, "Surface");
+fn to_surface_retained(_world: &mut BddWorld) {
+    expect::not_implemented("To Surface and the selected surface remain shown");
 }
 
 #[given("the user reopens Hole1, sets its diameter to 4 mm, accepts it and reopens it for editing")]
@@ -130,8 +130,8 @@ fn accept_hole_edit(world: &mut BddWorld) {
 }
 
 #[then("the opening shows a recessed seat")]
-fn opening_shows_recessed_seat(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hole");
+fn opening_shows_recessed_seat(_world: &mut BddWorld) {
+    expect::not_implemented("the opening shows a recessed seat");
 }
 
 #[given("the user edits Hole1 to a 4 mm diameter with a 6 mm stepped seat and accepts the edit")]
@@ -145,11 +145,11 @@ fn edit_and_select_countersink(world: &mut BddWorld) {
 }
 
 #[then("the diagram shows a 6 mm seat with a 90-degree angle")]
-fn diagram_shows_6mm_90deg(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hole");
+fn diagram_shows_6mm_90deg(_world: &mut BddWorld) {
+    expect::not_implemented("the diagram shows a 6 mm seat with a 90-degree angle");
 }
 
 #[then("the opening shows a conical seat")]
-fn opening_shows_conical_seat(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hole");
+fn opening_shows_conical_seat(_world: &mut BddWorld) {
+    expect::not_implemented("the opening shows a conical seat");
 }

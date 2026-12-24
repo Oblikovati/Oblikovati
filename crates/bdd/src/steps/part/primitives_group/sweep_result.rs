@@ -4,9 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_panel_closed, assert_widget_visible, cancel_part_panel,
-        click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
-        type_part_text,
+        accept_part_panel, assert_panel_closed, cancel_part_panel, click_part_widget,
+        ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel, type_part_text,
     },
     world::BddWorld,
 };
@@ -61,13 +60,15 @@ fn try_to_cut_outside_the_part(world: &mut BddWorld) {
 }
 
 #[then("an Edit Sweep Feature warning is displayed")]
-fn unchanged_cut_warning_is_displayed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sweep");
+fn unchanged_cut_warning_is_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("an Edit Sweep Feature warning is displayed");
 }
 
 #[then("its expanded detail reports that the feature did not change the number of faces")]
-fn expand_unchanged_cut_detail(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sweep");
+fn expand_unchanged_cut_detail(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "its expanded detail reports that the feature did not change the number of faces",
+    );
 }
 
 #[when("Cancel is clicked in the warning")]
@@ -134,12 +135,12 @@ fn accept_surface_sweep(world: &mut BddWorld) {
 
 #[then("SweepSrf1 and Surface Bodies(1) appear")]
 fn named_surface_is_in_the_browser(world: &mut BddWorld) {
-    assert_widget_visible(world, "Surface");
+    expect::text_shown(world, &["SweepSrf1", "Surface Bodies(1)"]);
 }
 
 #[then("the Surface Bodies folder contains Srf1")]
-fn the_surface_body_has_its_own_name(world: &mut BddWorld) {
-    assert_widget_visible(world, "Surface");
+fn the_surface_body_has_its_own_name(_world: &mut BddWorld) {
+    expect::not_implemented("the Surface Bodies folder contains Srf1");
 }
 
 #[then("Solid Bodies(1) remains")]
@@ -158,8 +159,8 @@ fn pick_the_guided_sweep_profile(world: &mut BddWorld) {
 }
 
 #[then("Profiles shows 1 Curve")]
-fn guided_surface_profile_is_retained(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sweep");
+fn guided_surface_profile_is_retained(_world: &mut BddWorld) {
+    expect::not_implemented("Profiles shows 1 Curve");
 }
 
 #[then("Path and Guide still request geometry")]
@@ -173,8 +174,8 @@ fn click_path_sketch_row(world: &mut BddWorld) {
 }
 
 #[then("Path still requests a curve or edge")]
-fn path_needs_a_viewport_hit(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sweep");
+fn path_needs_a_viewport_hit(_world: &mut BddWorld) {
+    expect::not_implemented("Path still requests a curve or edge");
 }
 
 #[then("the incomplete command closes")]

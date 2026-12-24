@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_widget_visible, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
-        open_part_fixture, open_part_panel,
+        click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_fixture,
+        open_part_panel,
     },
     world::BddWorld,
 };
@@ -51,8 +51,8 @@ fn browser_shows_one_solid_2(world: &mut BddWorld) {
 }
 
 #[then("the original block and the XZ sketch return")]
-fn original_block_and_xz_sketch_return(world: &mut BddWorld) {
-    assert_widget_visible(world, "Revolve");
+fn original_block_and_xz_sketch_return(_world: &mut BddWorld) {
+    expect::not_implemented("the original block and the XZ sketch return");
 }
 
 #[given(
@@ -68,8 +68,8 @@ fn switch_boolean_style_to_dropdown(world: &mut BddWorld) {
 }
 
 #[then("the current selection is named Join")]
-fn boolean_selection_is_join(world: &mut BddWorld) {
-    assert_widget_visible(world, "Join");
+fn boolean_selection_is_join(_world: &mut BddWorld) {
+    expect::not_implemented("the current selection is named Join");
 }
 
 #[then("Join Cut Intersect and New Solid are listed")]
@@ -83,8 +83,8 @@ fn select_cut_and_accept(world: &mut BddWorld) {
 }
 
 #[then("the protrusion is replaced by a recess")]
-fn protrusion_replaced_by_recess(world: &mut BddWorld) {
-    assert_widget_visible(world, "Revolve");
+fn protrusion_replaced_by_recess(_world: &mut BddWorld) {
+    expect::not_implemented("the protrusion is replaced by a recess");
 }
 
 #[given("I edit Revolution1, select Cut, accept it and reopen the feature for editing")]
@@ -130,8 +130,8 @@ fn body_name_displays_solid2(_world: &mut BddWorld) {
 }
 
 #[then("the block and revolved shape are visible")]
-fn block_and_revolved_shape_visible(world: &mut BddWorld) {
-    assert_widget_visible(world, "Revolve");
+fn block_and_revolved_shape_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the block and revolved shape are visible");
 }
 
 #[given("a solid and a sketch containing a closed profile and a centerline on one side of it")]
@@ -157,8 +157,10 @@ fn open_revolve_panel(world: &mut BddWorld) {
 #[then(
     "the Revolution Properties panel opens at 280px default width with content-fitted height anchored upper-left clear of the ViewCube and XYZ Triad"
 )]
-fn revolution_panel_280px_anchored_upper_left(world: &mut BddWorld) {
-    assert_widget_visible(world, "Revolve");
+fn revolution_panel_280px_anchored_upper_left(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the Revolution Properties panel opens at 280px default width with content-fitted height anchored upper-left clear of the ViewCube and XYZ Triad",
+    );
 }
 
 #[then(

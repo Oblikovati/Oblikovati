@@ -5,9 +5,9 @@ use crate::steps::expect;
 use crate::{
     steps::part::patterns_work_group::ops::{assert_body_count, assert_feature_exists},
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_widget_disabled, assert_widget_visible,
-        cancel_part_panel, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
-        open_part_panel, select_first_body_face,
+        accept_part_panel, assert_model_healthy, assert_widget_disabled, cancel_part_panel,
+        click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
+        select_first_body_face,
     },
     world::BddWorld,
 };
@@ -24,8 +24,8 @@ fn open_coil_and_select_xy_base_face(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software starts a sketch on that face")]
-fn starts_sketch_on_face(world: &mut BddWorld) {
-    assert_widget_visible(world, "Coil");
+fn starts_sketch_on_face(_world: &mut BddWorld) {
+    expect::not_implemented("the MCAD Software starts a sketch on that face");
 }
 
 #[when("a circle is drawn and the sketch is finished")]
@@ -34,8 +34,8 @@ fn draw_circle_and_finish(world: &mut BddWorld) {
 }
 
 #[then("Coil opens with one profile selected and requests an axis")]
-fn coil_opens_with_profile_requests_axis(world: &mut BddWorld) {
-    assert_widget_visible(world, "Coil");
+fn coil_opens_with_profile_requests_axis(_world: &mut BddWorld) {
+    expect::not_implemented("Coil opens with one profile selected and requests an axis");
 }
 
 #[when("the origin Y axis is selected")]
@@ -94,7 +94,7 @@ fn open_coil_method_dropdown(world: &mut BddWorld) {
 
 #[then("Pitch and Revolution, Revolution and Height, Pitch and Height, and Spiral are offered")]
 fn all_four_methods_offered(world: &mut BddWorld) {
-    assert_widget_visible(world, "Coil");
+    expect::text_shown(world, &["Pitch", "Revolution", "Height", "Spiral"]);
 }
 
 #[when("I select Revolution and Height")]
@@ -104,7 +104,7 @@ fn select_rev_and_height(world: &mut BddWorld) {
 
 #[then("Revolution and Height fields are shown")]
 fn rev_and_height_fields_shown(world: &mut BddWorld) {
-    assert_widget_visible(world, "Coil");
+    expect::text_shown(world, &["Revolution", "Height"]);
 }
 
 #[when("I select Pitch and Height")]
@@ -114,7 +114,7 @@ fn select_pitch_and_height(world: &mut BddWorld) {
 
 #[then("Pitch and Height fields are shown")]
 fn pitch_and_height_fields_shown(world: &mut BddWorld) {
-    assert_widget_visible(world, "Coil");
+    expect::text_shown(world, &["Pitch", "Height"]);
 }
 
 #[when("I select Spiral")]
@@ -135,8 +135,8 @@ fn accept_and_reopen_coil1(world: &mut BddWorld) {
 }
 
 #[then("Spiral remains selected")]
-fn spiral_remains_selected(world: &mut BddWorld) {
-    assert_widget_visible(world, "Coil");
+fn spiral_remains_selected(_world: &mut BddWorld) {
+    expect::not_implemented("Spiral remains selected");
 }
 
 #[when("I select right-hand rotation")]
@@ -155,13 +155,13 @@ fn enable_close_start_and_end(world: &mut BddWorld) {
 }
 
 #[then("each end exposes Flat Angle and Transition Angle fields")]
-fn end_angle_fields_exposed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Coil");
+fn end_angle_fields_exposed(_world: &mut BddWorld) {
+    expect::not_implemented("each end exposes Flat Angle and Transition Angle fields");
 }
 
 #[then("right-hand rotation and both end options remain selected")]
-fn right_hand_and_ends_retained(world: &mut BddWorld) {
-    assert_widget_visible(world, "Coil");
+fn right_hand_and_ends_retained(_world: &mut BddWorld) {
+    expect::not_implemented("right-hand rotation and both end options remain selected");
 }
 
 #[when("I enter zero for Pitch")]

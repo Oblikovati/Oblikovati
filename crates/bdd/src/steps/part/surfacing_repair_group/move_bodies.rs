@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part `move-bodies` Cucumber step bindings (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_valid, select_refs},
@@ -25,8 +26,8 @@ fn choose_move_bodies_from_expanded_modify(world: &mut BddWorld) {
 }
 
 #[then("a dialog displays body selection, offsets and a move list")]
-fn dialog_displays_body_offsets_and_move_list(world: &mut BddWorld) {
-    assert_widget_visible(world, "Move Bodies");
+fn dialog_displays_body_offsets_and_move_list(_world: &mut BddWorld) {
+    expect::not_implemented("a dialog displays body selection, offsets and a move list");
 }
 
 #[then("OK and Apply are disabled before selection.")]
@@ -47,8 +48,8 @@ fn select_cylindrical_body(world: &mut BddWorld) {
 }
 
 #[then("a highlighted preview appears")]
-fn highlighted_preview_appears(world: &mut BddWorld) {
-    assert_widget_visible(world, "Move Bodies");
+fn highlighted_preview_appears(_world: &mut BddWorld) {
+    expect::not_implemented("a highlighted preview appears");
 }
 
 #[then("OK and Apply become available.")]
@@ -134,8 +135,8 @@ fn select_x_axis_direction(world: &mut BddWorld) {
 }
 
 #[then("OK becomes available and an axis direction is displayed")]
-fn ok_available_and_axis_direction_displayed(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn ok_available_and_axis_direction_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("OK becomes available and an axis direction is displayed");
 }
 
 #[when("the user reverses the direction")]
@@ -144,8 +145,8 @@ fn reverse_ray_direction(world: &mut BddWorld) {
 }
 
 #[then("the displayed arrow and preview change direction.")]
-fn displayed_arrow_and_preview_change_direction(world: &mut BddWorld) {
-    assert_widget_visible(world, "Move Bodies");
+fn displayed_arrow_and_preview_change_direction(_world: &mut BddWorld) {
+    expect::not_implemented("the displayed arrow and preview change direction.");
 }
 
 #[given("an added move entry is set to Rotate about line")]
@@ -159,8 +160,8 @@ fn select_y_axis_rotate(world: &mut BddWorld) {
 }
 
 #[then("OK becomes available and a rotation preview appears")]
-fn ok_available_and_rotation_preview_appears(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn ok_available_and_rotation_preview_appears(_world: &mut BddWorld) {
+    expect::not_implemented("OK becomes available and a rotation preview appears");
 }
 
 #[when("the user reverses the rotation direction")]
@@ -169,8 +170,8 @@ fn reverse_rotation_direction(world: &mut BddWorld) {
 }
 
 #[then("the displayed rotation arrow and preview change")]
-fn displayed_rotation_arrow_and_preview_change(world: &mut BddWorld) {
-    assert_widget_visible(world, "Move Bodies");
+fn displayed_rotation_arrow_and_preview_change(_world: &mut BddWorld) {
+    expect::not_implemented("the displayed rotation arrow and preview change");
 }
 
 #[then("the user can cancel the edit.")]

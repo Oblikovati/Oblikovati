@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part `import` Cucumber step bindings (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::assert_body_count,
@@ -23,8 +24,10 @@ fn disposable_import_fixture_in_3d_model(world: &mut BddWorld, relative: String)
 }
 
 #[then("the MCAD Software opens an Import file picker with a file type filter.")]
-fn opens_import_picker_with_filter(world: &mut BddWorld) {
-    assert_widget_visible(world, "Open");
+fn opens_import_picker_with_filter(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the MCAD Software opens an Import file picker with a file type filter.",
+    );
 }
 
 #[given(expr = "the user opens Import and selects {string} in the picker")]
@@ -206,8 +209,10 @@ fn user_chooses_edit_import(world: &mut BddWorld) {
 }
 
 #[then("the Import panel reopens for that file and displays its reference options")]
-fn import_panel_reopens_with_reference_options(world: &mut BddWorld) {
-    assert_widget_visible(world, "Import");
+fn import_panel_reopens_with_reference_options(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the Import panel reopens for that file and displays its reference options",
+    );
 }
 
 #[then("the panel closes and the reference entry remains in the browser.")]

@@ -156,8 +156,8 @@ fn click_same_point_again(world: &mut BddWorld) {
 }
 
 #[then("a modal window titled \"Create Line\" opens")]
-fn modal_create_line_opens(world: &mut BddWorld) {
-    assert_widget_visible(world, "Create Line");
+fn modal_create_line_opens(_world: &mut BddWorld) {
+    expect::not_implemented("a modal window titled \"Create Line\" opens");
 }
 
 #[then("the dialog says \"Failed to create a 3D line because the end points were coincident\"")]

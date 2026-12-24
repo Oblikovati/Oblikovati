@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_widget_disabled, assert_widget_visible, click_part_widget,
-        ensure_live_sketch_rect, open_part_fixture, open_part_panel,
+        accept_part_panel, assert_widget_disabled, click_part_widget, ensure_live_sketch_rect,
+        open_part_fixture, open_part_panel,
     },
     world::BddWorld,
 };
@@ -38,25 +38,29 @@ fn when_apply_first_extrusion(world: &mut BddWorld) {
 }
 
 #[then("the first feature is committed")]
-fn then_one_extrusion_committed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_one_extrusion_committed(_world: &mut BddWorld) {
+    expect::not_implemented("the first feature is committed");
 }
 
 #[then("the first extrusion is committed")]
-fn then_one_extrusion_committed_2(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_one_extrusion_committed_2(_world: &mut BddWorld) {
+    expect::not_implemented("the first extrusion is committed");
 }
 
 #[then("the sketch remains visible for selecting a profile for the next feature")]
-fn then_awaiting_new_profile(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_awaiting_new_profile(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the sketch remains visible for selecting a profile for the next feature",
+    );
 }
 
 #[then(
     "the same sketch remains visible with the separate circular profile available for selection"
 )]
-fn then_awaiting_new_profile_2(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_awaiting_new_profile_2(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the same sketch remains visible with the separate circular profile available for selection",
+    );
 }
 
 #[when("the user selects the circular profile for the next draft")]
@@ -65,8 +69,10 @@ fn when_pick_circular_region(world: &mut BddWorld) {
 }
 
 #[then("the second draft uses that profile without changing the first extrusion")]
-fn then_circular_draft(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_circular_draft(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the second draft uses that profile without changing the first extrusion",
+    );
 }
 
 #[given(
@@ -88,8 +94,8 @@ fn when_accept_shared_profile(world: &mut BddWorld) {
 }
 
 #[then("the source sketch is shared by both features")]
-fn then_both_features_reference_one_sketch(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_both_features_reference_one_sketch(_world: &mut BddWorld) {
+    expect::not_implemented("the source sketch is shared by both features");
 }
 
 #[given(
@@ -149,8 +155,8 @@ fn when_pick_two_rectangles(world: &mut BddWorld) {
 }
 
 #[then("Profiles shows 2 Profiles")]
-fn then_two_profiles_reported(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_two_profiles_reported(_world: &mut BddWorld) {
+    expect::not_implemented("Profiles shows 2 Profiles");
 }
 
 #[then("the extrusion preview includes both regions")]
@@ -181,11 +187,13 @@ fn when_choose_breadcrumb_sketch(world: &mut BddWorld) {
 }
 
 #[then("the source sketch becomes the active edit context")]
-fn then_source_is_active(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_source_is_active(_world: &mut BddWorld) {
+    expect::not_implemented("the source sketch becomes the active edit context");
 }
 
 #[then("the breadcrumb distinguishes the current sketch from its parent feature")]
-fn then_source_receives_active_accent(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_source_receives_active_accent(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the breadcrumb distinguishes the current sketch from its parent feature",
+    );
 }

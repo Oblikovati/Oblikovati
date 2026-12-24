@@ -2,10 +2,9 @@
 //! Selection switching, overlap chooser, right-click hover, and fixture steps for 3D Sketch Arc (#4303).
 
 use super::live::{
-    add_arc_mm, add_line_mm, assert_a11y_absent, assert_a11y_contains, assert_widget_visible,
-    click_control, click_viewport, count_kind, ensure_active_sketch3d,
-    open_fixture_and_enter_sketch3d, record_entity_baseline, right_click_viewport, tap_key_checked,
-    verify_frame,
+    add_arc_mm, add_line_mm, assert_a11y_absent, assert_a11y_contains, click_control,
+    click_viewport, count_kind, ensure_active_sketch3d, open_fixture_and_enter_sketch3d,
+    record_entity_baseline, right_click_viewport, tap_key_checked, verify_frame,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -143,8 +142,10 @@ fn right_click_arc_endpoint(world: &mut BddWorld) {
 }
 
 #[then("the context menu offers Select Other for the overlapping endpoint and curve")]
-fn menu_offers_select_other(world: &mut BddWorld) {
-    assert_widget_visible(world, "Select Other");
+fn menu_offers_select_other(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the context menu offers Select Other for the overlapping endpoint and curve",
+    );
 }
 
 #[when("the user chooses Select Other and expands its candidate list")]

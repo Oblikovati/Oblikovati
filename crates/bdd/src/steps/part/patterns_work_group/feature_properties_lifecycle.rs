@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Feature Properties (part 3: dismissal, Chamfer, Direct Edit, Fit Mesh Face) (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
@@ -170,8 +171,8 @@ fn click_direct_edit_red_x(world: &mut BddWorld) {
 }
 
 #[then("the pending selection clears and the toolbar remains open")]
-fn direct_edit_clears_and_stays_open(world: &mut BddWorld) {
-    assert_widget_visible(world, "Direct Edit");
+fn direct_edit_clears_and_stays_open(_world: &mut BddWorld) {
+    expect::not_implemented("the pending selection clears and the toolbar remains open");
 }
 
 #[given(expr = "the user imports `{word}` into the part")]
@@ -198,8 +199,8 @@ fn fitted_surface_added(world: &mut BddWorld) {
 }
 
 #[then("the task dialog stays open with its selection cleared")]
-fn fit_mesh_face_stays_open_cleared(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fit Mesh Face");
+fn fit_mesh_face_stays_open_cleared(_world: &mut BddWorld) {
+    expect::not_implemented("the task dialog stays open with its selection cleared");
 }
 
 #[when("the user cancels a subsequent uncommitted selection")]

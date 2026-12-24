@@ -12,8 +12,8 @@ fn when_dock_menu_steps_select_and_close_log(world: &mut BddWorld) {
 }
 
 #[then("Log is removed from the tab bar")]
-fn then_dock_menu_steps_log_removed(world: &mut BddWorld) {
-    ops::assert_tab_count_at_least(world, 1, "then_dock_menu_steps_log_removed");
+fn then_dock_menu_steps_log_removed(_world: &mut BddWorld) {
+    expect::not_implemented("Log is removed from the tab bar");
 }
 
 #[then("Model is still available in the same dock region")]
@@ -27,12 +27,8 @@ fn when_edges_scenario_dock_right(world: &mut BddWorld) {
 }
 
 #[then("the panel is attached along the right edge")]
-fn then_edges_scenario_right_edge(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["panel", "attached", "along"],
-        "then_edges_scenario_right_edge",
-    );
+fn then_edges_scenario_right_edge(_world: &mut BddWorld) {
+    expect::not_implemented("the panel is attached along the right edge");
 }
 
 #[when("the user docks the panel to the top workspace edge")]
@@ -41,17 +37,13 @@ fn when_edges_scenario_dock_top(world: &mut BddWorld) {
 }
 
 #[then("the panel is attached below the ribbon")]
-fn then_edges_scenario_top_edge(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["panel", "attached", "below"],
-        "then_edges_scenario_top_edge",
-    );
+fn then_edges_scenario_top_edge(_world: &mut BddWorld) {
+    expect::not_implemented("the panel is attached below the ribbon");
 }
 
 #[then("the viewport occupies the workspace below the panel")]
-fn then_edges_scenario_viewport_below(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Viewport"], "then_edges_scenario_viewport_below");
+fn then_edges_scenario_viewport_below(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport occupies the workspace below the panel");
 }
 
 #[when("the user docks the panel to the bottom workspace edge")]
@@ -60,17 +52,13 @@ fn when_edges_scenario_dock_bottom(world: &mut BddWorld) {
 }
 
 #[then("the panel is attached above the document tabs and status area")]
-fn then_edges_scenario_bottom_edge(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["panel", "attached", "above"],
-        "then_edges_scenario_bottom_edge",
-    );
+fn then_edges_scenario_bottom_edge(_world: &mut BddWorld) {
+    expect::not_implemented("the panel is attached above the document tabs and status area");
 }
 
 #[then("the viewport occupies the workspace above the panel")]
-fn then_edges_scenario_viewport_above(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Viewport"], "then_edges_scenario_viewport_above");
+fn then_edges_scenario_viewport_above(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport occupies the workspace above the panel");
 }
 
 #[when("the user drags its title bar away from the dock targets")]
@@ -79,17 +67,13 @@ fn when_float_scenario_float_docked_panel(world: &mut BddWorld) {
 }
 
 #[then("the panel floats above the workspace")]
-fn then_float_scenario_panel_is_floating(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["panel", "floats", "above"],
-        "then_float_scenario_panel_is_floating",
-    );
+fn then_float_scenario_panel_is_floating(_world: &mut BddWorld) {
+    expect::not_implemented("the panel floats above the workspace");
 }
 
 #[then("the viewport expands into the space released by the panel")]
-fn then_float_scenario_viewport_expands(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Viewport"], "then_float_scenario_viewport_expands");
+fn then_float_scenario_viewport_expands(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport expands into the space released by the panel");
 }
 
 #[when("the user drags the floating panel to a workspace dock target")]
@@ -103,8 +87,8 @@ fn then_float_scenario_panel_is_redocked(_world: &mut BddWorld) {
 }
 
 #[then("the viewport adjusts to the resulting workspace layout")]
-fn then_float_scenario_viewport_adjusts(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Viewport"], "then_float_scenario_viewport_adjusts");
+fn then_float_scenario_viewport_adjusts(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport adjusts to the resulting workspace layout");
 }
 
 #[given("the Model Browser is docked on the left")]
@@ -124,21 +108,13 @@ fn when_floating_appearance_scenario_switch_to_part_one(world: &mut BddWorld) {
 }
 
 #[then("the viewport and Model Browser show the newly active document")]
-fn then_floating_appearance_scenario_part_one_is_visible(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Model Browser", "Viewport"],
-        "then_floating_appearance_scenario_part_one_is_visible",
-    );
+fn then_floating_appearance_scenario_part_one_is_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport and Model Browser show the newly active document");
 }
 
 #[then("the floating Appearance Browser remains open in the same position")]
-fn then_floating_appearance_scenario_floating_appearance_retained(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Appearance Browser", "Open"],
-        "then_floating_appearance_scenario_floating_appearance_retained",
-    );
+fn then_floating_appearance_scenario_floating_appearance_retained(_world: &mut BddWorld) {
+    expect::not_implemented("the floating Appearance Browser remains open in the same position");
 }
 
 #[when("the user switches back to `docking-visible-solid-current.opd`")]
@@ -147,12 +123,8 @@ fn when_floating_appearance_scenario_switch_to_solid_part(world: &mut BddWorld) 
 }
 
 #[then("that document is active again")]
-fn then_floating_appearance_scenario_solid_part_is_visible(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["document"],
-        "then_floating_appearance_scenario_solid_part_is_visible",
-    );
+fn then_floating_appearance_scenario_solid_part_is_visible(_world: &mut BddWorld) {
+    expect::not_implemented("that document is active again");
 }
 
 #[given("a dockable panel is floating over the workspace")]
@@ -181,8 +153,8 @@ fn then_preview_scenario_panel_on_left(_world: &mut BddWorld) {
 }
 
 #[then("the viewport resizes to occupy the remaining workspace")]
-fn then_preview_scenario_viewport_fits(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Viewport"], "then_preview_scenario_viewport_fits");
+fn then_preview_scenario_viewport_fits(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport resizes to occupy the remaining workspace");
 }
 
 #[given(

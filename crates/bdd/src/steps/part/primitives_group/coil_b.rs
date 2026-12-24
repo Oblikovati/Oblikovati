@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_panel_closed, assert_widget_disabled, assert_widget_visible,
-        cancel_part_panel, click_part_widget,
+        accept_part_panel, assert_panel_closed, assert_widget_disabled, cancel_part_panel,
+        click_part_widget,
     },
     world::BddWorld,
 };
@@ -13,8 +13,8 @@ use cucumber::{then, when};
 
 #[then("the previous coil remains displayed")]
 #[then("the previously accepted coil remains displayed")]
-fn previous_coil_remains_displayed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Coil");
+fn previous_coil_remains_displayed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I set Taper to 5 degrees and accept")]
@@ -65,7 +65,7 @@ fn cancel_and_reopen_coil1(world: &mut BddWorld) {
 
 #[then("Pitch shows 15 mm")]
 fn pitch_shows_15_mm(world: &mut BddWorld) {
-    assert_widget_visible(world, "Coil");
+    expect::text_shown(world, &["15 mm"]);
 }
 
 #[when("I replace Revolution with zero")]

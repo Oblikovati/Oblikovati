@@ -2,6 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `model_state_table_core` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -16,18 +17,18 @@ fn open_table(world: &mut BddWorld) {
 }
 
 #[then("the model-state table dialog opens")]
-fn table_opens(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Table"], "table_opens");
+fn table_opens(_world: &mut BddWorld) {
+    expect::not_implemented("the model-state table dialog opens");
 }
 
 #[then("its member table lists Primary and both named states")]
-fn members_listed(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Primary", "Table"], "members_listed");
+fn members_listed(_world: &mut BddWorld) {
+    expect::not_implemented("its member table lists Primary and both named states");
 }
 
 #[then("the member table has a Member column")]
-fn member_column(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Table"], "member_column");
+fn member_column(_world: &mut BddWorld) {
+    expect::not_implemented("the member table has a Member column");
 }
 
 #[when("the user selects the Properties category")]
@@ -46,17 +47,13 @@ fn add_category(world: &mut BddWorld) {
 }
 
 #[then("Category appears in the chosen-property list")]
-fn category_chosen(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Category", "chosen-property", "list"],
-        "category_chosen",
-    );
+fn category_chosen(_world: &mut BddWorld) {
+    expect::not_implemented("Category appears in the chosen-property list");
 }
 
 #[then("a Category column appears in the member table")]
-fn category_in_grid(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Table"], "category_in_grid");
+fn category_in_grid(_world: &mut BddWorld) {
+    expect::not_implemented("a Category column appears in the member table");
 }
 
 #[then("it does not have a Category column")]
@@ -85,13 +82,13 @@ fn reopen_table(world: &mut BddWorld) {
 }
 
 #[then("the member table has Member and Category columns")]
-fn member_and_category(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Table"], "member_and_category");
+fn member_and_category(_world: &mut BddWorld) {
+    expect::not_implemented("the member table has Member and Category columns");
 }
 
 #[then("it lists Primary and both named states")]
-fn lists_named_states(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Primary"], "lists_named_states");
+fn lists_named_states(_world: &mut BddWorld) {
+    expect::not_implemented("it lists Primary and both named states");
 }
 
 #[given("the second named state is active")]
@@ -125,13 +122,13 @@ fn replace_cell(world: &mut BddWorld, text: String) {
 
 #[then(regex = r#"^the cell displays "([^"]*)"$"#)]
 #[then(regex = r#"^the active state's Category cell displays "([^"]*)"$"#)]
-fn cell_text(world: &mut BddWorld, text: String) {
-    ops::assert_ui_contains_any(world, &[text.as_str()], "cell_text");
+fn cell_text(_world: &mut BddWorld, _text: String, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the other states' Category cells are empty")]
-fn other_cells_empty(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["other", "states", "Category"], "other_cells_empty");
+fn other_cells_empty(_world: &mut BddWorld) {
+    expect::not_implemented("the other states' Category cells are empty");
 }
 
 #[when("the user cancels the table")]
@@ -165,8 +162,8 @@ fn select_chosen_category(world: &mut BddWorld) {
 }
 
 #[then("the remove transfer control is enabled")]
-fn remove_enabled(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["remove", "transfer", "control"], "remove_enabled");
+fn remove_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("the remove transfer control is enabled");
 }
 
 #[when("the user removes the selected property from the table")]
@@ -190,21 +187,13 @@ fn cancel_table_and_reopen(world: &mut BddWorld) {
 }
 
 #[then("the Category column is present")]
-fn category_present(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Category", "column", "present"],
-        "category_present",
-    );
+fn category_present(_world: &mut BddWorld) {
+    expect::not_implemented("the Category column is present");
 }
 
 #[then("the active state's Category value is \"Prototype\"")]
-fn retained_category_value(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["state's", "Category", "value"],
-        "retained_category_value",
-    );
+fn retained_category_value(_world: &mut BddWorld) {
+    expect::not_implemented("the active state's Category value is \"Prototype\"");
 }
 
 #[given("the model-state table contains the Category property column")]
@@ -223,14 +212,14 @@ fn add_comments(world: &mut BddWorld) {
 }
 
 #[then("the chosen properties include Category and Comments")]
-fn selected_properties(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Properties"], "selected_properties");
+fn selected_properties(_world: &mut BddWorld) {
+    expect::not_implemented("the chosen properties include Category and Comments");
 }
 
 #[then("the member grid contains Category and Comments columns")]
 #[then("the member grid still contains Category and Comments columns")]
-fn grid_columns(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["member", "grid", "contains"], "grid_columns");
+fn grid_columns(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user selects the Suppression category")]

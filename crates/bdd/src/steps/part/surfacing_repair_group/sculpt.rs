@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part `sculpt` Cucumber step bindings (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
@@ -82,8 +83,8 @@ fn when_open_side_selector(world: &mut BddWorld) {
 }
 
 #[then("three icon choices are displayed")]
-fn then_three_side_choices_displayed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sculpt");
+fn then_three_side_choices_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("three icon choices are displayed");
 }
 
 #[given("the user opens Sculpt and selects Form3 and the spherical solid")]
@@ -137,8 +138,8 @@ fn when_toggle_preview_checkbox(world: &mut BddWorld) {
 }
 
 #[then("the red preview curves disappear and reappear.")]
-fn then_red_preview_curves_disappear_and_reappear(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sculpt");
+fn then_red_preview_curves_disappear_and_reappear(_world: &mut BddWorld) {
+    expect::not_implemented("the red preview curves disappear and reappear.");
 }
 
 #[when("the user selects the third operation icon")]

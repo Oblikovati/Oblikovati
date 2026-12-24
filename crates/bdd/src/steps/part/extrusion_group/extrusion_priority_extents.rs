@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_widget_visible, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
-        select_first_body_face, type_part_text,
+        ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel, select_first_body_face,
+        type_part_text,
     },
     world::BddWorld,
 };
@@ -74,8 +74,8 @@ fn then_assert_to_and_blind_4mm_preview(_world: &mut BddWorld) {
 }
 
 #[then("accepting creates one feature that reports healthy")]
-fn then_accept_one_healthy_feature(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_accept_one_healthy_feature(_world: &mut BddWorld) {
+    expect::not_implemented("accepting creates one feature that reports healthy");
 }
 
 #[given("a solid with a cylindrical outer face and a sketch whose profile faces the cylinder axis")]

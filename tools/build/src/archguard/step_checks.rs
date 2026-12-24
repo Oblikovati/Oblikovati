@@ -16,12 +16,13 @@ pub(crate) const MAX_GENERAL_THEN_BINDINGS: usize = 24;
 
 /// Highest number of `#[then]` bindings that fail because they have no check. Decrease this
 /// number when you write a check; never increase it.
-pub(crate) const MAX_UNIMPLEMENTED_THEN_BINDINGS: usize = 6792;
+pub(crate) const MAX_UNIMPLEMENTED_THEN_BINDINGS: usize = 8096;
 
 /// Helpers whose result is the same for almost every state of the application, or that only do
 /// an action or save a picture. The deleted ones stay here, so that they cannot come back.
 const GENERAL_CHECKS: &[&str] = &[
     "assert_a11y_active",
+    "assert_active_doc_open",
     "assert_appearances_listed",
     "assert_block_definitions_present",
     "assert_block_instances_present",
@@ -47,6 +48,7 @@ const GENERAL_CHECKS: &[&str] = &[
     "assert_status_readable",
     "assert_status_ready",
     "assert_studio_visualization_ready",
+    "assert_ui_contains_any",
     "assert_valid_solid_body",
     "assert_workspace_layout_valid",
     "assert_workspace_panels_ready",

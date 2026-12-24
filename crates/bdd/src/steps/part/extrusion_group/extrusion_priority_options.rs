@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_volume_reduced, assert_widget_visible, ensure_live_sketch_rect,
-        ensure_live_solid_box, open_part_panel, type_part_text,
+        assert_volume_reduced, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
+        type_part_text,
     },
     world::BddWorld,
 };
@@ -27,8 +27,8 @@ fn then_assert_up_to_body_preview(_world: &mut BddWorld) {
 }
 
 #[then("accepting creates the feature and the model reports healthy")]
-fn then_accept_up_to_body_and_check_healthy(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_accept_up_to_body_and_check_healthy(_world: &mut BddWorld) {
+    expect::not_implemented("accepting creates the feature and the model reports healthy");
 }
 
 #[given("a solid and a sketch with one closed profile that lies inside the solid footprint")]
@@ -68,13 +68,13 @@ fn when_extrude_pick_outer_and_one_inner(world: &mut BddWorld) {
 }
 
 #[then("Profiles shows 2 Profiles and the third region is not extruded")]
-fn then_assert_two_profiles_third_excluded(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_assert_two_profiles_third_excluded(_world: &mut BddWorld) {
+    expect::not_implemented("Profiles shows 2 Profiles and the third region is not extruded");
 }
 
 #[then("accepting creates one feature, not one per region")]
-fn then_accept_single_feature_for_two_profiles(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_accept_single_feature_for_two_profiles(_world: &mut BddWorld) {
+    expect::not_implemented("accepting creates one feature, not one per region");
 }
 
 #[given("a sketch with one closed profile on the XY plane")]

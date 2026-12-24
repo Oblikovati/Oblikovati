@@ -287,7 +287,7 @@ fn selected_is_coincident(world: &mut BddWorld) {
 
 #[then("the constraint context list offers Hide")]
 fn constraint_context_offers_hide(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hide");
+    expect::text_shown(world, &["Hide"]);
 }
 
 #[then("both lines remain visible")]

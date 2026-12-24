@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_widget_disabled, assert_widget_visible, click_part_widget,
-        ensure_live_solid_box, open_part_panel, select_first_body_face, type_part_text,
+        accept_part_panel, assert_widget_disabled, click_part_widget, ensure_live_solid_box,
+        open_part_panel, select_first_body_face, type_part_text,
     },
     world::BddWorld,
 };
@@ -57,8 +57,8 @@ fn change_slot_width_to_2mm(world: &mut BddWorld) {
 }
 
 #[then("those indicators disappear")]
-fn validation_indicators_disappear(world: &mut BddWorld) {
-    assert_widget_visible(world, "Slot");
+fn validation_indicators_disappear(_world: &mut BddWorld) {
+    expect::not_implemented("those indicators disappear");
 }
 
 #[given(
@@ -103,8 +103,8 @@ fn accept_and_reopen_slot1(world: &mut BddWorld) {
 }
 
 #[then("those settings remain selected")]
-fn rect_rotation_depth_retained(world: &mut BddWorld) {
-    assert_widget_visible(world, "Slot");
+fn rect_rotation_depth_retained(_world: &mut BddWorld) {
+    expect::not_implemented("those settings remain selected");
 }
 
 #[when("the user selects To Surface")]
@@ -123,8 +123,8 @@ fn select_xy_origin_plane_for_slot(world: &mut BddWorld) {
 }
 
 #[then("the selected surface remains shown")]
-fn slot_selected_surface_retained(world: &mut BddWorld) {
-    assert_widget_visible(world, "Slot");
+fn slot_selected_surface_retained(_world: &mut BddWorld) {
+    expect::not_implemented("the selected surface remains shown");
 }
 
 #[when("the user selects the second Seat icon")]
@@ -133,13 +133,13 @@ fn select_slot_counterbore_seat(world: &mut BddWorld) {
 }
 
 #[then("the diagram and Counterbore field show the seat dimensions")]
-fn diagram_and_counterbore_field_show_seat(world: &mut BddWorld) {
-    assert_widget_visible(world, "Counterbore");
+fn diagram_and_counterbore_field_show_seat(_world: &mut BddWorld) {
+    expect::not_implemented("the diagram and Counterbore field show the seat dimensions");
 }
 
 #[then("the counterbore seat remains selected")]
-fn counterbore_seat_retained(world: &mut BddWorld) {
-    assert_widget_visible(world, "Slot");
+fn counterbore_seat_retained(_world: &mut BddWorld) {
+    expect::not_implemented("the counterbore seat remains selected");
 }
 
 #[when("the user selects the fourth Seat icon")]
@@ -149,12 +149,12 @@ fn select_slot_countersink_seat(world: &mut BddWorld) {
 
 #[then("the Countersink field shows 90 degrees")]
 fn countersink_field_shows_90_deg(world: &mut BddWorld) {
-    assert_widget_visible(world, "Countersink");
+    expect::text_shown(world, &["Countersink", "90"]);
 }
 
 #[then("the fourth Seat icon and angle remain selected")]
-fn countersink_and_angle_retained(world: &mut BddWorld) {
-    assert_widget_visible(world, "Slot");
+fn countersink_and_angle_retained(_world: &mut BddWorld) {
+    expect::not_implemented("the fourth Seat icon and angle remain selected");
 }
 
 #[when("the user chooses the second Hole type and Loose fit")]
@@ -163,8 +163,8 @@ fn choose_clearance_and_loose_fit(world: &mut BddWorld) {
 }
 
 #[then("Fastener fields appear and the displayed width changes")]
-fn fastener_fields_appear_and_width_changes(world: &mut BddWorld) {
-    assert_widget_visible(world, "Slot");
+fn fastener_fields_appear_and_width_changes(_world: &mut BddWorld) {
+    expect::not_implemented("Fastener fields appear and the displayed width changes");
 }
 
 #[when("the user selects the fourth Center Marks icon and accepts the edit")]
@@ -178,8 +178,8 @@ fn reopen_slot1_when(world: &mut BddWorld) {
 }
 
 #[then("Loose fit and the fourth Center Marks icon remain selected")]
-fn loose_fit_and_center_marks_retained(world: &mut BddWorld) {
-    assert_widget_visible(world, "Slot");
+fn loose_fit_and_center_marks_retained(_world: &mut BddWorld) {
+    expect::not_implemented("Loose fit and the fourth Center Marks icon remain selected");
 }
 
 #[given("the user starts a new Slot with no position or target surface selected")]

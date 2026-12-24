@@ -4,9 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_panel_closed, assert_widget_disabled, assert_widget_visible,
-        click_part_widget, ensure_live_part, ensure_live_sketch_rect, open_part_panel,
-        undo_part_wire,
+        accept_part_panel, assert_panel_closed, assert_widget_disabled, click_part_widget,
+        ensure_live_part, ensure_live_sketch_rect, open_part_panel, undo_part_wire,
     },
     world::BddWorld,
 };
@@ -38,8 +37,8 @@ fn geometry_tip(_world: &mut BddWorld) {
 }
 
 #[then("the panel shows 1 Profile and 1 Curve")]
-fn chosen_sources(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sweep");
+fn chosen_sources(_world: &mut BddWorld) {
+    expect::not_implemented("the panel shows 1 Profile and 1 Curve");
 }
 
 #[then("a solid preview and enabled OK are displayed")]
@@ -86,8 +85,8 @@ fn reopen_sweep(world: &mut BddWorld) {
 }
 
 #[then("1 Profile 1 Curve and taper 5 deg are retained")]
-fn taper_is_retained(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sweep");
+fn taper_is_retained(_world: &mut BddWorld) {
+    expect::not_implemented("1 Profile 1 Curve and taper 5 deg are retained");
 }
 
 #[when("taper is replaced with 0")]
@@ -122,7 +121,7 @@ fn twisted_sweep_stays_in_the_browser(_world: &mut BddWorld) {
 
 #[then("Twist displays 90 deg")]
 fn twist_is_retained(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sweep");
+    expect::text_shown(world, &["Twist", "90"]);
 }
 
 #[when("q is entered as the Twist expression")]
@@ -157,8 +156,8 @@ fn clear_sweep_path(world: &mut BddWorld) {
 }
 
 #[then("the path selector requests a curve or edge")]
-fn sweep_requests_a_path(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sweep");
+fn sweep_requests_a_path(_world: &mut BddWorld) {
+    expect::not_implemented("the path selector requests a curve or edge");
 }
 
 #[then("the solid preview disappears and OK is disabled")]

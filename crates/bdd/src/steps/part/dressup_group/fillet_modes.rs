@@ -38,8 +38,8 @@ fn select_setbacks_vertex_and_minimal(world: &mut BddWorld) {
 }
 
 #[then("Corner Setback Behavior shows three edge values of 2 mm")]
-fn corner_setback_shows_three_2mm(world: &mut BddWorld) {
-    assert_widget_visible(world, "Behavior");
+fn corner_setback_shows_three_2mm(_world: &mut BddWorld) {
+    expect::not_implemented("Corner Setback Behavior shows three edge values of 2 mm");
 }
 
 #[when("I enable Minimal and accept the feature")]
@@ -47,10 +47,14 @@ fn enable_minimal_and_accept(world: &mut BddWorld) {
     accept_part_panel(world);
 }
 
-#[then("the corner setback shows one vertex and Minimal")]
 #[given("the corner setback uses Minimal")]
 fn corner_setback_shows_vertex_and_minimal(world: &mut BddWorld) {
     assert_widget_visible(world, "Fillet");
+}
+
+#[then("the corner setback shows one vertex and Minimal")]
+fn corner_setback_shows_vertex_and_minimal_2(_world: &mut BddWorld) {
+    expect::not_implemented("the corner setback shows one vertex and Minimal");
 }
 
 #[when("I clear Minimal and change Edge 1 to 3 mm")]
@@ -60,7 +64,7 @@ fn clear_minimal_and_change_edge1_to_3mm(world: &mut BddWorld) {
 
 #[then("Edge 1 is 3 mm and Edges 2 and 3 are 2 mm")]
 fn edge1_3mm_edges2_3_2mm(world: &mut BddWorld) {
-    assert_widget_visible(world, "Edge");
+    expect::text_shown(world, &["Edge 1", "3 mm", "Edge 2", "Edge 3", "2 mm"]);
 }
 
 #[when("I choose feature selection and click the extrusion")]
@@ -70,8 +74,8 @@ fn choose_feature_selection_and_click_block(world: &mut BddWorld) {
 }
 
 #[then("the selection set shows 12 edges")]
-fn selection_set_shows_12_edges(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+fn selection_set_shows_12_edges(_world: &mut BddWorld) {
+    expect::not_implemented("the selection set shows 12 edges");
 }
 
 #[given(
@@ -90,8 +94,8 @@ fn cancel_reopen_loop_click_rounded_body(world: &mut BddWorld) {
 }
 
 #[then("the selection set shows five edges and a loop indicator")]
-fn selection_set_shows_5_edges_and_loop(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+fn selection_set_shows_5_edges_and_loop(_world: &mut BddWorld) {
+    expect::not_implemented("the selection set shows five edges and a loop indicator");
 }
 
 #[given("I open Fillet, choose edge-loop selection, and select a loop on the solid")]
@@ -156,8 +160,10 @@ fn selection_lists_1_and_3_edge_groups(world: &mut BddWorld) {
 }
 
 #[then("Create Fillet reports that one of four edges cannot be blended at the current size")]
-fn create_fillet_reports_1_of_4_failed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+fn create_fillet_reports_1_of_4_failed(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Create Fillet reports that one of four edges cannot be blended at the current size",
+    );
 }
 
 #[then("accepting successful blends and changing the body selection to edge selection is checked")]
@@ -173,11 +179,11 @@ fn accept_partial_option_and_reopen(world: &mut BddWorld) {
 }
 
 #[then("the feature lists edge sets of one and two edges at 2 mm")]
-fn feature_lists_1_and_2_edges_at_2mm(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+fn feature_lists_1_and_2_edges_at_2mm(_world: &mut BddWorld) {
+    expect::not_implemented("the feature lists edge sets of one and two edges at 2 mm");
 }
 
 #[then("the created fillet remains visible")]
-fn created_fillet_remains_visible(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+fn created_fillet_remains_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the created fillet remains visible");
 }

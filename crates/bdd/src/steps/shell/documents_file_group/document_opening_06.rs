@@ -13,11 +13,9 @@ fn selections_right_click_tile(world: &mut BddWorld) {
 }
 
 #[then("a context menu appears with Open, Copy, Rename and Properties choices")]
-fn selections_tile_menu(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Properties", "Open", "Rename", "Copy"],
-        "selections_tile_menu",
+fn selections_tile_menu(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a context menu appears with Open, Copy, Rename and Properties choices",
     );
 }
 
@@ -62,27 +60,23 @@ fn selections_drag_rectangle(world: &mut BddWorld) {
 }
 
 #[then("both drawing thumbnails are selected")]
-fn selections_both_lit(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Drawing"], "selections_both_lit");
+fn selections_both_lit(_world: &mut BddWorld) {
+    expect::not_implemented("both drawing thumbnails are selected");
 }
 
 #[then("the status area reports two selected items")]
-fn selections_two_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["status", "area", "reports"],
-        "selections_two_selected",
-    );
+fn selections_two_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the status area reports two selected items");
 }
 
 #[then("the file name field contains both drawing names in quotes")]
-fn selections_quoted(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Drawing", "File", "Name"], "selections_quoted");
+fn selections_quoted(_world: &mut BddWorld) {
+    expect::not_implemented("the file name field contains both drawing names in quotes");
 }
 
 #[then("the separate preview area displays a placeholder")]
-fn selections_several_placeholder(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Preview"], "selections_several_placeholder");
+fn selections_several_placeholder(_world: &mut BddWorld) {
+    expect::not_implemented("the separate preview area displays a placeholder");
 }
 
 #[then("individual drawing loading options are not displayed")]
@@ -97,22 +91,18 @@ fn selections_select_one(world: &mut BddWorld) {
 }
 
 #[then("only that drawing is selected")]
-fn selections_only_one(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Drawing"], "selections_only_one");
+fn selections_only_one(_world: &mut BddWorld) {
+    expect::not_implemented("only that drawing is selected");
 }
 
 #[then("the file name field identifies that drawing")]
-fn selections_name_that(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Drawing", "File", "Name"], "selections_name_that");
+fn selections_name_that(_world: &mut BddWorld) {
+    expect::not_implemented("the file name field identifies that drawing");
 }
 
 #[then("its sheet preview and drawing loading options are displayed")]
-fn selections_its_options(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Drawing", "Sheet", "Options", "Preview"],
-        "selections_its_options",
-    );
+fn selections_its_options(_world: &mut BddWorld) {
+    expect::not_implemented("its sheet preview and drawing loading options are displayed");
 }
 
 #[given("a folder contains a saved part with a preview and recorded metadata")]
@@ -132,28 +122,26 @@ fn steps_select_saved_part(world: &mut BddWorld) {
 }
 
 #[then("the part row is selected and the file name field identifies it")]
-fn steps_part_row_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part", "File", "Name"], "steps_part_row_selected");
+fn steps_part_row_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the part row is selected and the file name field identifies it");
 }
 
 #[then("the preview displays the part")]
 #[then("the preview remains visible")]
 #[then("the part preview remains visible")]
-fn steps_preview_shown(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part", "Preview"], "steps_preview_shown");
+fn steps_preview_shown(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the Options pane displays Model State and Design View controls")]
-fn steps_part_options(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Options"], "steps_part_options");
+fn steps_part_options(_world: &mut BddWorld) {
+    expect::not_implemented("the Options pane displays Model State and Design View controls");
 }
 
 #[then("the details include the file type, modification date, size, author and part number")]
-fn steps_part_details(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part", "File", "Details", "Type"],
-        "steps_part_details",
+fn steps_part_details(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the details include the file type, modification date, size, author and part number",
     );
 }
 
@@ -163,8 +151,8 @@ fn steps_cancel_open(world: &mut BddWorld) {
 }
 
 #[then("the previously active part document remains displayed")]
-fn steps_part_still_shown(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part"], "steps_part_still_shown");
+fn steps_part_still_shown(_world: &mut BddWorld) {
+    expect::not_implemented("the previously active part document remains displayed");
 }
 
 #[given("the Open dialog is displaying a folder containing a saved part and drawing with previews")]
@@ -185,22 +173,18 @@ fn steps_select_drawing(world: &mut BddWorld) {
 }
 
 #[then("the file name field identifies the drawing")]
-fn steps_name_is_drawing(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Drawing", "File", "Name"], "steps_name_is_drawing");
+fn steps_name_is_drawing(_world: &mut BddWorld) {
+    expect::not_implemented("the file name field identifies the drawing");
 }
 
 #[then("the preview displays the drawing sheet")]
-fn steps_drawing_preview(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Drawing", "Sheet", "Preview"],
-        "steps_drawing_preview",
-    );
+fn steps_drawing_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the preview displays the drawing sheet");
 }
 
 #[then("the Details pane identifies the drawing and displays its metadata")]
-fn steps_drawing_details(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Drawing", "Details"], "steps_drawing_details");
+fn steps_drawing_details(_world: &mut BddWorld) {
+    expect::not_implemented("the Details pane identifies the drawing and displays its metadata");
 }
 
 #[when("the user chooses Options")]
@@ -209,8 +193,10 @@ fn steps_choose_options(world: &mut BddWorld) {
 }
 
 #[then("the drawing options include Load in Defer Mode and Skip all unresolved files")]
-fn steps_drawing_options(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Drawing", "Options"], "steps_drawing_options");
+fn steps_drawing_options(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the drawing options include Load in Defer Mode and Skip all unresolved files",
+    );
 }
 
 #[then("the dialog closes without opening the selected drawing")]
@@ -235,7 +221,6 @@ fn steps_saved_part_selected(world: &mut BddWorld) {
 }
 
 #[given("its Design View field displays Last Active")]
-#[then("the Design View field still displays Last Active")]
 fn steps_view_last_active(world: &mut BddWorld) {
     ops::ensure_app_running(world);
     ops::assert_ui_contains_any(
@@ -243,4 +228,9 @@ fn steps_view_last_active(world: &mut BddWorld) {
         &["Last Active", "Design View"],
         "steps_view_last_active",
     );
+}
+
+#[then("the Design View field still displays Last Active")]
+fn steps_view_last_active_2(world: &mut BddWorld) {
+    expect::text_shown(world, &["Last Active"]);
 }

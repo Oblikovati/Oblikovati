@@ -60,8 +60,10 @@ fn reopen_combine1_step(world: &mut BddWorld) {
 }
 
 #[then("the dialog shows one base, two tools, the second option, and Keep Toolbodies unchecked")]
-fn verify_two_tool_cut_reopened(world: &mut BddWorld) {
-    assert_widget_visible(world, "Combine");
+fn verify_two_tool_cut_reopened(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the dialog shows one base, two tools, the second option, and Keep Toolbodies unchecked",
+    );
 }
 
 #[given(

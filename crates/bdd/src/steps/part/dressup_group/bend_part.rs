@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_panel_closed, assert_widget_visible, click_part_widget, double_click_part_widget,
-        ensure_live_solid_box, open_part_fixture, open_part_panel,
+        assert_panel_closed, click_part_widget, double_click_part_widget, ensure_live_solid_box,
+        open_part_fixture, open_part_panel,
     },
     world::BddWorld,
 };
@@ -58,7 +58,7 @@ fn select_radius_and_arc_length(world: &mut BddWorld) {
 
 #[then("Radius and Arc Length fields are displayed")]
 fn radius_and_arc_length_displayed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Bend Part");
+    expect::text_shown(world, &["Radius", "Arc Length"]);
 }
 
 #[when("Arc Length and Angle is selected")]
@@ -68,7 +68,7 @@ fn select_arc_length_and_angle(world: &mut BddWorld) {
 
 #[then("Arc Length and Angle fields are displayed.")]
 fn arc_length_and_angle_displayed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Bend Part");
+    expect::text_shown(world, &["Arc Length", "Angle"]);
 }
 
 #[when("Bend Minimum is cleared")]
@@ -77,8 +77,8 @@ fn clear_bend_minimum(world: &mut BddWorld) {
 }
 
 #[then("its checkbox is unchecked.")]
-fn bend_minimum_unchecked(world: &mut BddWorld) {
-    assert_widget_visible(world, "Bend Part");
+fn bend_minimum_unchecked(_world: &mut BddWorld) {
+    expect::not_implemented("its checkbox is unchecked.");
 }
 
 #[given("its sketch line crossing the top planar face of the solid is selectable")]
@@ -120,8 +120,8 @@ fn double_click_bend_part1_in_browser(world: &mut BddWorld) {
 }
 
 #[then("the panel reopens with those selections and the radius and angle")]
-fn panel_reopened_with_authored_values(world: &mut BddWorld) {
-    assert_widget_visible(world, "Bend Part");
+fn panel_reopened_with_authored_values(_world: &mut BddWorld) {
+    expect::not_implemented("the panel reopens with those selections and the radius and angle");
 }
 
 #[when("the second Side and Direction options are chosen")]

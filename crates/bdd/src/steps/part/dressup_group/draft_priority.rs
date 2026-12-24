@@ -3,9 +3,7 @@
 
 use crate::steps::expect;
 use crate::{
-    steps::part::shared::{
-        assert_widget_visible, click_part_widget, ensure_live_solid_box, select_first_body_face,
-    },
+    steps::part::shared::{click_part_widget, ensure_live_solid_box, select_first_body_face},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -40,8 +38,8 @@ fn when_draft_one_face_12_deg_tangent_on(world: &mut BddWorld) {
 }
 
 #[then("every face of the loop is drafted by 12 degrees")]
-fn then_every_face_of_loop_drafted_12_deg(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face Draft");
+fn then_every_face_of_loop_drafted_12_deg(_world: &mut BddWorld) {
+    expect::not_implemented("every face of the loop is drafted by 12 degrees");
 }
 
 #[given("a part with twenty earlier features")]
@@ -55,8 +53,8 @@ fn when_apply_2_deg_face_draft(world: &mut BddWorld) {
 }
 
 #[then("the draft is accepted and every earlier feature reports healthy")]
-fn then_draft_accepted_and_all_earlier_healthy(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face Draft");
+fn then_draft_accepted_and_all_earlier_healthy(_world: &mut BddWorld) {
+    expect::not_implemented("the draft is accepted and every earlier feature reports healthy");
 }
 
 #[given(
@@ -100,8 +98,8 @@ fn when_create_12_deg_and_2_deg_drafts(world: &mut BddWorld) {
 }
 
 #[then("both features report healthy and each face keeps its own angle")]
-fn then_both_drafts_healthy_and_keep_angles(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face Draft");
+fn then_both_drafts_healthy_and_keep_angles(_world: &mut BddWorld) {
+    expect::not_implemented("both features report healthy and each face keeps its own angle");
 }
 
 #[given("a solid with a 4 degree tapered planar flank face tangent to a conical face")]
@@ -117,8 +115,8 @@ fn when_draft_tilted_plane_and_tangent_cone_60_deg(world: &mut BddWorld) {
 }
 
 #[then("the draft succeeds and both faces tilt to 60 degrees")]
-fn then_draft_60_deg_plane_and_cone_succeed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face Draft");
+fn then_draft_60_deg_plane_and_cone_succeed(_world: &mut BddWorld) {
+    expect::not_implemented("the draft succeeds and both faces tilt to 60 degrees");
 }
 
 #[given("a 3-feature connecting rod solid with 4 degree tapered flanks")]

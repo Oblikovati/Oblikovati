@@ -3,9 +3,7 @@
 
 use crate::steps::expect;
 use crate::{
-    steps::part::shared::{
-        assert_widget_visible, click_part_widget, ensure_live_solid_box, open_part_panel,
-    },
+    steps::part::shared::{click_part_widget, ensure_live_solid_box, open_part_panel},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -22,13 +20,13 @@ fn select_clearance_loose_4(world: &mut BddWorld) {
 }
 
 #[then("the displayed hole and seat dimensions change")]
-fn displayed_hole_and_seat_dimensions_change(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hole");
+fn displayed_hole_and_seat_dimensions_change(_world: &mut BddWorld) {
+    expect::not_implemented("the displayed hole and seat dimensions change");
 }
 
 #[then("size #4 and Loose fit remain selected")]
-fn size_4_and_loose_retained(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hole");
+fn size_4_and_loose_retained(_world: &mut BddWorld) {
+    expect::not_implemented("size #4 and Loose fit remain selected");
 }
 
 #[when("the user selects the third Hole type and ISO Metric profile")]
@@ -42,8 +40,8 @@ fn enable_full_depth_and_left_direction(world: &mut BddWorld) {
 }
 
 #[then("the ISO profile, Full Depth and left direction remain selected")]
-fn iso_full_depth_left_retained(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hole");
+fn iso_full_depth_left_retained(_world: &mut BddWorld) {
+    expect::not_implemented("the ISO profile, Full Depth and left direction remain selected");
 }
 
 #[given("the user edits Hole1 to use an ISO Metric thread and a 6 mm, 90-degree conical seat")]
@@ -68,8 +66,8 @@ fn select_no_seat(world: &mut BddWorld) {
 }
 
 #[then("the 1/16–27 NPT designation remains displayed")]
-fn npt_designation_retained(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hole");
+fn npt_designation_retained(_world: &mut BddWorld) {
+    expect::not_implemented("the 1/16–27 NPT designation remains displayed");
 }
 
 #[given(
@@ -86,13 +84,13 @@ fn select_spotface_and_extend_start(world: &mut BddWorld) {
 }
 
 #[then("the third Seat icon remains selected")]
-fn spotface_remains_selected(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hole");
+fn spotface_remains_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the third Seat icon remains selected");
 }
 
 #[then("Extend Start remains checked")]
 fn extend_start_remains_checked(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hole");
+    expect::widget_checked(world, &["Extend Start"], true);
 }
 
 #[given(
@@ -109,8 +107,8 @@ fn select_flat_drill_point(world: &mut BddWorld) {
 }
 
 #[then("the diagram shows a flat end without a point angle")]
-fn diagram_shows_flat_end(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hole");
+fn diagram_shows_flat_end(_world: &mut BddWorld) {
+    expect::not_implemented("the diagram shows a flat end without a point angle");
 }
 
 #[given("a Part document with a visible solid is open")]
@@ -142,13 +140,17 @@ fn hole_panel_layout_contract(_world: &mut BddWorld) {
 #[then(
     "face/position selection renders as a Teal selection pill alongside 1px-bordered 40/60 numeric inputs with consistent unit precision"
 )]
-fn hole_panel_pill_and_inputs_contract(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hole");
+fn hole_panel_pill_and_inputs_contract(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "face/position selection renders as a Teal selection pill alongside 1px-bordered 40/60 numeric inputs with consistent unit precision",
+    );
 }
 
 #[then(
     "the pinned 44px footer displays primary Indigo OK, 1px-bordered Cancel, and far-right Apply and Create New (+)"
 )]
-fn hole_panel_footer_contract(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn hole_panel_footer_contract(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the pinned 44px footer displays primary Indigo OK, 1px-bordered Cancel, and far-right Apply and Create New (+)",
+    );
 }

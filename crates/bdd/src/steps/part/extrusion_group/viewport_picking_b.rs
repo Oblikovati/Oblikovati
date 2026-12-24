@@ -3,31 +3,29 @@
 
 use crate::steps::expect;
 use crate::{
-    steps::part::shared::{
-        assert_panel_closed, assert_widget_visible, cancel_part_panel, click_part_widget,
-    },
+    steps::part::shared::{assert_panel_closed, cancel_part_panel, click_part_widget},
     world::BddWorld,
 };
 use cucumber::{then, when};
 
 #[then("the edge appears bright green while the pointer remains over it")]
-fn then_edge_bright_green_while_hovered(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_edge_bright_green_while_hovered(_world: &mut BddWorld) {
+    expect::not_implemented("the edge appears bright green while the pointer remains over it");
 }
 
 #[then("a compact contextual toolbar appears beside the picked edge")]
-fn then_compact_toolbar_beside_picked_edge(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_compact_toolbar_beside_picked_edge(_world: &mut BddWorld) {
+    expect::not_implemented("a compact contextual toolbar appears beside the picked edge");
 }
 
 #[then("the face remains selected with a blue fill while the pointer is away")]
-fn then_face_remains_selected_away(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_face_remains_selected_away(_world: &mut BddWorld) {
+    expect::not_implemented("the face remains selected with a blue fill while the pointer is away");
 }
 
 #[then("the selected face remains blue while the pointer is away")]
-fn then_face_remains_selected_away_2(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_face_remains_selected_away_2(_world: &mut BddWorld) {
+    expect::not_implemented("the selected face remains blue while the pointer is away");
 }
 
 #[then("the viewport context menu appears")]
@@ -41,33 +39,33 @@ fn then_edge_remains_highlighted_away(_world: &mut BddWorld) {
 }
 
 #[then("the selected edge remains blue while the pointer is away")]
-fn then_edge_remains_highlighted_away_2(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_edge_remains_highlighted_away_2(_world: &mut BddWorld) {
+    expect::not_implemented("the selected edge remains blue while the pointer is away");
 }
 
 #[then("the selection indicator reports 1 Edge")]
-fn then_selection_indicator_reports_one_edge(world: &mut BddWorld) {
-    assert_widget_visible(world, "Edge");
+fn then_selection_indicator_reports_one_edge(_world: &mut BddWorld) {
+    expect::not_implemented("the selection indicator reports 1 Edge");
 }
 
 #[then("the marking menu offers Fillet")]
 fn then_marking_menu_offers_fillet(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+    expect::text_shown(world, &["Fillet"]);
 }
 
 #[then("the marking menu offers Extrude and Select Tangencies")]
 fn then_marking_menu_offers_extrude_and_select_tangencies(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+    expect::text_shown(world, &["Extrude", "Select Tangencies"]);
 }
 
 #[then("the context menu offers Export Face As")]
 fn then_context_menu_offers_export_face_as(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face");
+    expect::text_shown(world, &["Export Face As"]);
 }
 
 #[then("the context menu offers Look At and Home View")]
 fn then_context_menu_offers_look_at_and_home_view(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+    expect::text_shown(world, &["Look At", "Home View"]);
 }
 
 #[when("the user chooses Fillet from the marking menu")]
@@ -76,8 +74,8 @@ fn when_choose_fillet_from_marking_menu(world: &mut BddWorld) {
 }
 
 #[then("the Fillet panel reports 1 Edge and a 2 mm constant radius")]
-fn then_fillet_panel_reports_one_edge_and_2mm(world: &mut BddWorld) {
-    assert_widget_visible(world, "Edge");
+fn then_fillet_panel_reports_one_edge_and_2mm(_world: &mut BddWorld) {
+    expect::not_implemented("the Fillet panel reports 1 Edge and a 2 mm constant radius");
 }
 
 #[then("a fillet preview appears on the selected edge")]
@@ -101,21 +99,21 @@ fn then_original_solid_remains_visible(world: &mut BddWorld) {
 }
 
 #[then("the face returns to its neutral appearance")]
-fn then_face_returns_neutral(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_face_returns_neutral(_world: &mut BddWorld) {
+    expect::not_implemented("the face returns to its neutral appearance");
 }
 
 #[then("the face is no longer selected")]
-fn then_face_no_longer_selected(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_face_no_longer_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the face is no longer selected");
 }
 
 #[then("the edge returns to its neutral appearance")]
-fn then_edge_returns_neutral(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_edge_returns_neutral(_world: &mut BddWorld) {
+    expect::not_implemented("the edge returns to its neutral appearance");
 }
 
 #[then("the edge is no longer selected")]
-fn then_edge_no_longer_selected(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_edge_no_longer_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the edge is no longer selected");
 }

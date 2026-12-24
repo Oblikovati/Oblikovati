@@ -29,21 +29,13 @@ fn then_browser_scenarios_appearance_on_right(_world: &mut BddWorld) {
 }
 
 #[then("the Model Browser remains visible on the left")]
-fn then_browser_scenarios_model_browser_left(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Model Browser"],
-        "then_browser_scenarios_model_browser_left",
-    );
+fn then_browser_scenarios_model_browser_left(_world: &mut BddWorld) {
+    expect::not_implemented("the Model Browser remains visible on the left");
 }
 
 #[then("the viewport occupies the space between both browser panels")]
-fn then_browser_scenarios_viewport_between_browsers(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Viewport"],
-        "then_browser_scenarios_viewport_between_browsers",
-    );
+fn then_browser_scenarios_viewport_between_browsers(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport occupies the space between both browser panels");
 }
 
 #[then("the viewport remains visible to the left of the dock region")]
@@ -53,7 +45,7 @@ fn then_browser_scenarios_viewport_between_browsers_2(_world: &mut BddWorld) {
 
 #[then("the active part document remains open")]
 fn then_browser_scenarios_active_part_remains(world: &mut BddWorld) {
-    ops::assert_active_doc_open(world, "then_browser_scenarios_active_part_remains");
+    expect::active_document(world, "part");
 }
 
 #[when("the user drags the shared boundary toward the viewport to widen Appearance Browser")]
@@ -62,21 +54,13 @@ fn when_browser_scenarios_widen_appearance(world: &mut BddWorld) {
 }
 
 #[then("Appearance Browser becomes wider")]
-fn then_browser_scenarios_appearance_wider(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Appearance Browser"],
-        "then_browser_scenarios_appearance_wider",
-    );
+fn then_browser_scenarios_appearance_wider(_world: &mut BddWorld) {
+    expect::not_implemented("Appearance Browser becomes wider");
 }
 
 #[then("the view orientation control remains visible in the viewport")]
-fn then_browser_scenarios_orientation_visible(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Viewport"],
-        "then_browser_scenarios_orientation_visible",
-    );
+fn then_browser_scenarios_orientation_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the view orientation control remains visible in the viewport");
 }
 
 #[when("the user restores the boundary to its earlier position")]
@@ -111,12 +95,8 @@ fn then_browser_scenarios_browsers_share_dock_2(_world: &mut BddWorld) {
 }
 
 #[then("one browser is active while the other remains available")]
-fn then_browser_scenarios_one_browser_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["browser", "while", "other"],
-        "then_browser_scenarios_one_browser_active",
-    );
+fn then_browser_scenarios_one_browser_active(_world: &mut BddWorld) {
+    expect::not_implemented("one browser is active while the other remains available");
 }
 
 #[when("the user selects the Appearance Browser tab")]
@@ -145,8 +125,8 @@ fn when_browser_scenarios_close_appearance(world: &mut BddWorld) {
 }
 
 #[then("Appearance Browser is removed from the tab group")]
-fn then_browser_scenarios_appearance_closed(world: &mut BddWorld) {
-    ops::assert_tab_count_at_least(world, 1, "then_browser_scenarios_appearance_closed");
+fn then_browser_scenarios_appearance_closed(_world: &mut BddWorld) {
+    expect::not_implemented("Appearance Browser is removed from the tab group");
 }
 
 #[then("Material Browser remains visible in the right dock region")]
@@ -166,12 +146,8 @@ fn when_browser_scenarios_restore_appearance(world: &mut BddWorld) {
 }
 
 #[then("a single tab bar contains both browser tabs")]
-fn then_browser_scenarios_browser_tabs_share_one_bar(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Tab"],
-        "then_browser_scenarios_browser_tabs_share_one_bar",
-    );
+fn then_browser_scenarios_browser_tabs_share_one_bar(_world: &mut BddWorld) {
+    expect::not_implemented("a single tab bar contains both browser tabs");
 }
 
 #[then("the panel presents appearance choices without a second browser tab bar")]
@@ -217,10 +193,14 @@ fn when_dock_menu_steps_open_model_menu(world: &mut BddWorld) {
 
 #[then("the panel menu offers Log Panel, Favorites, Material Browser and Appearance Browser")]
 fn then_dock_menu_steps_panel_menu_offers_windows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
+    expect::text_shown(
         world,
-        &["Appearance Browser", "Material Browser", "Menu"],
-        "then_dock_menu_steps_panel_menu_offers_windows",
+        &[
+            "Log Panel",
+            "Favorites",
+            "Material Browser",
+            "Appearance Browser",
+        ],
     );
 }
 

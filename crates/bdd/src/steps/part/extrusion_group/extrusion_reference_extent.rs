@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_widget_disabled, assert_widget_visible, click_part_widget, ensure_live_sketch_rect,
-        ensure_live_solid_box, open_part_fixture, open_part_panel,
+        assert_widget_disabled, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
+        open_part_fixture, open_part_panel,
     },
     world::BddWorld,
 };
@@ -60,8 +60,8 @@ fn when_activate_from(world: &mut BddWorld) {
 }
 
 #[then("missing From and To references show Select Face")]
-fn then_both_faces_required(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face");
+fn then_both_faces_required(_world: &mut BddWorld) {
+    expect::not_implemented("missing From and To references show Select Face");
 }
 
 #[then("OK is disabled without a shaded solid preview")]
@@ -90,6 +90,6 @@ fn when_activate_to(world: &mut BddWorld) {
 }
 
 #[then("a To reference selector appears")]
-fn then_to_face_required(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_to_face_required(_world: &mut BddWorld) {
+    expect::not_implemented("a To reference selector appears");
 }

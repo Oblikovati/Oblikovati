@@ -4,9 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_panel_closed, assert_widget_visible, click_part_widget,
-        ensure_live_solid_box, open_part_fixture, open_part_panel, select_first_body_edge,
-        type_part_text,
+        accept_part_panel, assert_panel_closed, click_part_widget, ensure_live_solid_box,
+        open_part_fixture, open_part_panel, select_first_body_edge, type_part_text,
     },
     world::BddWorld,
 };
@@ -31,13 +30,13 @@ fn click_ok_on_part(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software reports that creating the chamfer feature failed")]
-fn reports_chamfer_creation_failed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Chamfer");
+fn reports_chamfer_creation_failed(_world: &mut BddWorld) {
+    expect::not_implemented("the MCAD Software reports that creating the chamfer feature failed");
 }
 
 #[then("the Chamfer dialog returns with the selection and distance visible")]
-fn chamfer_dialog_returns_with_selection_and_distance(world: &mut BddWorld) {
-    assert_widget_visible(world, "Chamfer");
+fn chamfer_dialog_returns_with_selection_and_distance(_world: &mut BddWorld) {
+    expect::not_implemented("the Chamfer dialog returns with the selection and distance visible");
 }
 
 #[given("I open Chamfer")]
@@ -53,8 +52,8 @@ fn choose_second_chamfer_type(world: &mut BddWorld) {
 }
 
 #[then("the dialog shows edge and face selectors, Distance, and Angle")]
-fn shows_dist_angle_controls(world: &mut BddWorld) {
-    assert_widget_visible(world, "Chamfer");
+fn shows_dist_angle_controls(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog shows edge and face selectors, Distance, and Angle");
 }
 
 #[when("I choose the third chamfer type")]
@@ -64,7 +63,7 @@ fn choose_third_chamfer_type(world: &mut BddWorld) {
 
 #[then("the dialog shows Distance1 and Distance2")]
 fn shows_two_distance_controls(world: &mut BddWorld) {
-    assert_widget_visible(world, "Chamfer");
+    expect::text_shown(world, &["Distance1", "Distance2"]);
 }
 
 #[when("I open the Partial tab")]
@@ -73,8 +72,8 @@ fn open_partial_tab(world: &mut BddWorld) {
 }
 
 #[then("a table and a Set Driven Dimension control are shown")]
-fn shows_partial_table_and_driven_dimension(world: &mut BddWorld) {
-    assert_widget_visible(world, "Chamfer");
+fn shows_partial_table_and_driven_dimension(_world: &mut BddWorld) {
+    expect::not_implemented("a table and a Set Driven Dimension control are shown");
 }
 
 #[when("I open equal-distance Chamfer, select an upper edge and accept the 2 mm preview")]
@@ -126,8 +125,8 @@ fn accept_current_chamfer(world: &mut BddWorld) {
 }
 
 #[then("a second bevel and Chamfer2 appear")]
-fn verify_chamfer2_appears(world: &mut BddWorld) {
-    assert_widget_visible(world, "Chamfer");
+fn verify_chamfer2_appears(_world: &mut BddWorld) {
+    expect::not_implemented("a second bevel and Chamfer2 appear");
 }
 
 #[given(
@@ -157,8 +156,8 @@ fn verify_reversed_two_distances(_world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software creates Chamfer3 on the block")]
-fn verify_chamfer3_created(world: &mut BddWorld) {
-    assert_widget_visible(world, "Chamfer");
+fn verify_chamfer3_created(_world: &mut BddWorld) {
+    expect::not_implemented("the MCAD Software creates Chamfer3 on the block");
 }
 
 #[given("I open Chamfer and select an unmodified edge")]
@@ -176,8 +175,10 @@ fn select_second_edge_chain_and_setback_1mm(world: &mut BddWorld) {
 }
 
 #[then("Chamfer2 appears in the browser and the dialog remains open for another selection")]
-fn verify_apply_created_chamfer2_and_kept_open(world: &mut BddWorld) {
-    assert_widget_visible(world, "Chamfer");
+fn verify_apply_created_chamfer2_and_kept_open(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Chamfer2 appears in the browser and the dialog remains open for another selection",
+    );
 }
 
 #[then("the dialog closes and Chamfer2 remains in the browser")]
@@ -197,8 +198,8 @@ fn replace_chamfer_distance_with_zero(world: &mut BddWorld) {
 }
 
 #[then("the value is displayed in red")]
-fn verify_zero_value_displayed_in_red(world: &mut BddWorld) {
-    assert_widget_visible(world, "Chamfer");
+fn verify_zero_value_displayed_in_red(_world: &mut BddWorld) {
+    expect::not_implemented("the value is displayed in red");
 }
 
 #[when("the Distance value is replaced with 1")]

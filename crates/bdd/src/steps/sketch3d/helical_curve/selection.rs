@@ -4,9 +4,9 @@
 use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
-        a11y_text, assert_a11y_absent, assert_a11y_contains, assert_widget_visible, click_control,
-        click_viewport, count_kind, ensure_active_sketch3d, pts3, record_entity_baseline,
-        right_click_viewport, tap_key_checked, verify_frame,
+        a11y_text, assert_a11y_absent, assert_a11y_contains, click_control, click_viewport,
+        count_kind, ensure_active_sketch3d, pts3, record_entity_baseline, right_click_viewport,
+        tap_key_checked, verify_frame,
     },
     world::BddWorld,
 };
@@ -143,7 +143,7 @@ fn diameter_annotation_highlighted(_world: &mut BddWorld) {
 
 #[then("the context menu offers Dimension Properties")]
 fn context_menu_offers_dimension_properties(world: &mut BddWorld) {
-    assert_widget_visible(world, "Dimension Properties");
+    expect::text_shown(world, &["Dimension Properties"]);
 }
 
 #[then("the helical curve and dotted axis remain in their unselected colors")]

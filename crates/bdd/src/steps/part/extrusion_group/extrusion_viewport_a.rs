@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_widget_visible, cancel_part_panel, click_part_widget,
-        ensure_live_solid_box, open_part_panel, select_first_body_edge, type_part_text,
+        accept_part_panel, cancel_part_panel, click_part_widget, ensure_live_solid_box,
+        open_part_panel, select_first_body_edge, type_part_text,
     },
     world::BddWorld,
 };
@@ -23,8 +23,8 @@ fn when_click_block_edge(world: &mut BddWorld) {
 }
 
 #[then("the edge remains selected in the tool")]
-fn then_chamfer_edge_is_selected(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_chamfer_edge_is_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the edge remains selected in the tool");
 }
 
 #[then("a bevel preview appears")]
@@ -64,8 +64,8 @@ fn then_chamfer_edit_preview_is_private(_world: &mut BddWorld) {
 }
 
 #[then("the committed chamfer distance is still 3 mm")]
-fn then_cancelled_chamfer_edit_is_unchanged(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_cancelled_chamfer_edit_is_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("the committed chamfer distance is still 3 mm");
 }
 
 #[when("the user reopens the chamfer editor")]
@@ -80,7 +80,7 @@ fn when_accept_chamfer_edit(world: &mut BddWorld) {
 
 #[then("the committed chamfer distance is 2 mm")]
 fn then_committed_chamfer_is_updated(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+    expect::text_shown(world, &["2 mm"]);
 }
 
 #[given("a valid solid model is open and a feature tool has a viewport selection field active")]
@@ -112,8 +112,8 @@ fn when_pick_fillet_edge_2(world: &mut BddWorld) {
 }
 
 #[then("the field identifies the selected entity and its type")]
-fn then_selected_edge_is_identified(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_selected_edge_is_identified(_world: &mut BddWorld) {
+    expect::not_implemented("the field identifies the selected entity and its type");
 }
 
 #[then("the feature preview reflects the selected geometry and current parameters")]
@@ -124,8 +124,10 @@ fn then_selected_fillet_is_previewed(_world: &mut BddWorld) {
 }
 
 #[then("the tool's confirmation state reflects whether its required inputs are complete")]
-fn then_fillet_can_commit(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_fillet_can_commit(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the tool's confirmation state reflects whether its required inputs are complete",
+    );
 }
 
 #[given("a solid feature tool displays a valid preview after viewport selection")]

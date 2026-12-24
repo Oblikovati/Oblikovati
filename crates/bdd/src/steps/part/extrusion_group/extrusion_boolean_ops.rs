@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_widget_disabled, assert_widget_visible, click_part_widget, ensure_live_solid_box,
-        open_part_fixture, open_part_panel,
+        assert_widget_disabled, click_part_widget, ensure_live_solid_box, open_part_fixture,
+        open_part_panel,
     },
     world::BddWorld,
 };
@@ -63,8 +63,10 @@ fn then_named_options(world: &mut BddWorld) {
 }
 
 #[then("switching the selector style has not changed the currently selected operation")]
-fn then_still_join(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_still_join(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "switching the selector style has not changed the currently selected operation",
+    );
 }
 
 #[given(
@@ -94,23 +96,23 @@ fn when_select_auxiliary_extent(world: &mut BddWorld) {
 }
 
 #[then("direction shows Flipped and Boolean shows Cut")]
-fn then_auxiliary_extent_sets_inward_cut(world: &mut BddWorld) {
-    assert_widget_visible(world, "Flipped");
+fn then_auxiliary_extent_sets_inward_cut(_world: &mut BddWorld) {
+    expect::not_implemented("direction shows Flipped and Boolean shows Cut");
 }
 
 #[then("the displayed distance is parenthesized")]
-fn then_retained_distance_is_parenthesized(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_retained_distance_is_parenthesized(_world: &mut BddWorld) {
+    expect::not_implemented("the displayed distance is parenthesized");
 }
 
 #[then("the opening is retained")]
-fn then_auxiliary_cut_is_saved(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_auxiliary_cut_is_saved(_world: &mut BddWorld) {
+    expect::not_implemented("the opening is retained");
 }
 
 #[then("the circular sketch and the uncut top face return")]
-fn then_undo_auxiliary_cut(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_undo_auxiliary_cut(_world: &mut BddWorld) {
+    expect::not_implemented("the circular sketch and the uncut top face return");
 }
 
 #[then("Join is unavailable with this extent")]

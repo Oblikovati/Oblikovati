@@ -96,8 +96,8 @@ fn click_equation_curve_in_draw_panel(world: &mut BddWorld) {
 }
 
 #[then("a floating Equation Curve toolbar appears")]
-fn floating_equation_curve_toolbar_appears(world: &mut BddWorld) {
-    assert_widget_visible(world, "Equation Curve");
+fn floating_equation_curve_toolbar_appears(_world: &mut BddWorld) {
+    expect::not_implemented("a floating Equation Curve toolbar appears");
 }
 
 #[then("the coordinate system is Cartesian")]
@@ -251,8 +251,8 @@ fn xt_input_field_has_keyboard_focus(world: &mut BddWorld) {
 }
 
 #[then("the floating Equation Curve toolbar remains open")]
-fn floating_equation_curve_toolbar_remains_open(world: &mut BddWorld) {
-    assert_widget_visible(world, "tmin");
+fn floating_equation_curve_toolbar_remains_open(_world: &mut BddWorld) {
+    expect::not_implemented("the floating Equation Curve toolbar remains open");
 }
 
 #[when("the user clicks the red cancel control on the toolbar")]

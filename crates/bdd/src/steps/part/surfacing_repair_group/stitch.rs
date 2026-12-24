@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part `stitch` Cucumber step bindings (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
@@ -111,8 +112,8 @@ fn stitch_surface1_and_srf4_appear(world: &mut BddWorld) {
 
 #[then("remaining free edges are listed")]
 #[then("the remaining free-edge list is populated.")]
-fn remaining_free_edges_are_listed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Stitch");
+fn remaining_free_edges_are_listed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(

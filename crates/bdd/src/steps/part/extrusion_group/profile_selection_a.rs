@@ -3,7 +3,7 @@
 
 use crate::steps::expect;
 use crate::{
-    steps::part::shared::{assert_widget_visible, click_part_widget, ensure_live_sketch_rect},
+    steps::part::shared::{click_part_widget, ensure_live_sketch_rect},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -80,8 +80,8 @@ fn then_hover_moved_to_adjacent_region_2(_world: &mut BddWorld) {
 }
 
 #[then("no profile is added by hovering")]
-fn then_no_profile_added_by_hover(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_no_profile_added_by_hover(_world: &mut BddWorld) {
+    expect::not_implemented("no profile is added by hovering");
 }
 
 #[then("no feature preview is committed by the hover")]
@@ -107,8 +107,8 @@ fn when_click_same_region_again(world: &mut BddWorld) {
 }
 
 #[then("Profiles still shows 1 Profile")]
-fn then_profiles_still_one(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_profiles_still_one(_world: &mut BddWorld) {
+    expect::not_implemented("Profiles still shows 1 Profile");
 }
 
 #[when("the user clicks the adjacent unselected region at sketch coordinates (9, 3.1) mm")]
@@ -145,6 +145,6 @@ fn then_loop_outline_and_area_highlighted(_world: &mut BddWorld) {
 }
 
 #[then("the status prompt offers to add regions within the loop")]
-fn then_status_prompt_offers_loop_add(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_status_prompt_offers_loop_add(_world: &mut BddWorld) {
+    expect::not_implemented("the status prompt offers to add regions within the loop");
 }

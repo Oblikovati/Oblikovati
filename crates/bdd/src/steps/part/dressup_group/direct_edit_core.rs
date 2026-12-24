@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_panel_closed, assert_widget_checked, assert_widget_visible, click_part_widget,
-        ensure_live_solid_box, open_part_panel, select_first_body_face, verify_live_viewport,
+        assert_panel_closed, assert_widget_checked, click_part_widget, ensure_live_solid_box,
+        open_part_panel, select_first_body_face, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -23,7 +23,7 @@ fn open_direct_edit(world: &mut BddWorld) {
 
 #[then("the floating toolbar displays Move, Size, Scale, Rotate, and Delete")]
 fn floating_toolbar_displays_five_modes(world: &mut BddWorld) {
-    assert_widget_visible(world, "Direct Edit");
+    expect::text_shown(world, &["Move", "Size", "Scale", "Rotate", "Delete"]);
 }
 
 #[when("I select the circular face in Move mode")]

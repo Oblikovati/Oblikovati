@@ -5,9 +5,8 @@ use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
         add_arc_mm, add_line_mm, add_spline_mm, assert_a11y_contains, assert_widget_absent,
-        assert_widget_visible, click_control, click_viewport, count_kind, ensure_active_sketch3d,
-        entities, open_fixture_and_enter_sketch3d, record_entity_baseline, sketch_index,
-        tap_key_checked,
+        click_control, click_viewport, count_kind, ensure_active_sketch3d, entities,
+        open_fixture_and_enter_sketch3d, record_entity_baseline, sketch_index, tap_key_checked,
     },
     world::BddWorld,
 };
@@ -178,12 +177,12 @@ fn given_create_cv_spline_and_select(world: &mut BddWorld) {
 
 #[then("the marking menu offers Display Curvature")]
 fn then_marking_offers_display_curvature(world: &mut BddWorld) {
-    assert_widget_visible(world, "Display Curvature");
+    expect::text_shown(world, &["Display Curvature"]);
 }
 
 #[then("the adjacent context menu offers Repeat Control Vertex Spline")]
 fn then_context_offers_repeat_cv_spline(world: &mut BddWorld) {
-    assert_widget_visible(world, "Repeat Control Vertex Spline");
+    expect::text_shown(world, &["Repeat Control Vertex Spline"]);
 }
 
 #[then(

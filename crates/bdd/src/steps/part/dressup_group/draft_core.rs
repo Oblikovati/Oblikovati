@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_panel_closed, assert_widget_visible, cancel_part_panel,
-        click_part_widget, ensure_live_solid_box, open_part_panel, select_first_body_face,
+        accept_part_panel, assert_panel_closed, cancel_part_panel, click_part_widget,
+        ensure_live_solid_box, open_part_panel, select_first_body_face,
     },
     world::BddWorld,
 };
@@ -35,13 +35,13 @@ fn accept_2_5_deg_draft_triggering_failure(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software reports that face draft creation failed")]
-fn reports_face_draft_creation_failed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face Draft");
+fn reports_face_draft_creation_failed(_world: &mut BddWorld) {
+    expect::not_implemented("the MCAD Software reports that face draft creation failed");
 }
 
 #[then("the Face Draft dialog returns with the selection visible")]
-fn face_draft_dialog_returns_with_selection(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face");
+fn face_draft_dialog_returns_with_selection(_world: &mut BddWorld) {
+    expect::not_implemented("the Face Draft dialog returns with the selection visible");
 }
 
 #[then("the dialog closes without adding a Draft feature")]
@@ -110,8 +110,8 @@ fn select_pull_direction_and_origin_plane(world: &mut BddWorld) {
 }
 
 #[then("the Faces selector becomes active")]
-fn faces_selector_becomes_active(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face Draft");
+fn faces_selector_becomes_active(_world: &mut BddWorld) {
+    expect::not_implemented("the Faces selector becomes active");
 }
 
 #[when("I cancel the incomplete setup")]
@@ -120,8 +120,8 @@ fn cancel_incomplete_draft_setup(world: &mut BddWorld) {
 }
 
 #[then("no additional Draft feature appears")]
-fn no_additional_draft_feature(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face Draft");
+fn no_additional_draft_feature(_world: &mut BddWorld) {
+    expect::not_implemented("no additional Draft feature appears");
 }
 
 #[given("the rectangular block has a top planar face and an XZ origin work plane")]
@@ -147,8 +147,8 @@ fn reopen_face_draft1_and_expand_options(world: &mut BddWorld) {
 }
 
 #[then("the parting-tool controls and Relative angle setting are shown")]
-fn parting_tool_and_relative_shown(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face Draft");
+fn parting_tool_and_relative_shown(_world: &mut BddWorld) {
+    expect::not_implemented("the parting-tool controls and Relative angle setting are shown");
 }
 
 #[given(
@@ -170,13 +170,13 @@ fn replace_angle_with_zero_and_click_ok(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software reports that editing the face draft failed")]
-fn reports_editing_face_draft_failed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face Draft");
+fn reports_editing_face_draft_failed(_world: &mut BddWorld) {
+    expect::not_implemented("the MCAD Software reports that editing the face draft failed");
 }
 
 #[then("the expanded detail reports errors during the part update")]
-fn expanded_detail_reports_errors_during_part_update(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face Draft");
+fn expanded_detail_reports_errors_during_part_update(_world: &mut BddWorld) {
+    expect::not_implemented("the expanded detail reports errors during the part update");
 }
 
 #[when("I cancel the failure and reopen FaceDraft1")]
@@ -185,8 +185,8 @@ fn cancel_failure_and_reopen_face_draft1(world: &mut BddWorld) {
 }
 
 #[then("the draft angle is 2.5 degrees")]
-fn verify_draft_angle_is_2_5_deg(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face Draft");
+fn verify_draft_angle_is_2_5_deg(_world: &mut BddWorld) {
+    expect::not_implemented("the draft angle is 2.5 degrees");
 }
 
 #[then("the Draft dialog closes")]

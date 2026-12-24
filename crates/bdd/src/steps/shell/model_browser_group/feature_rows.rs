@@ -20,8 +20,8 @@ fn select_extrusion(world: &mut BddWorld) {
 }
 
 #[then("the extrusion row is highlighted")]
-fn extrusion_lit(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Extrusion"], "extrusion_lit");
+fn extrusion_lit(_world: &mut BddWorld) {
+    expect::not_implemented("the extrusion row is highlighted");
 }
 
 #[then("the visible block edges are highlighted in blue")]
@@ -32,13 +32,13 @@ fn edges_blue(world: &mut BddWorld) {
 }
 
 #[then("a contextual toolbar appears over the model")]
-fn toolbar_up(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["contextual", "toolbar", "over"], "toolbar_up");
+fn toolbar_up(_world: &mut BddWorld) {
+    expect::not_implemented("a contextual toolbar appears over the model");
 }
 
 #[then("the blue edge highlighting and contextual toolbar disappear")]
-fn toolbar_gone(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["blue", "edge", "highlighting"], "toolbar_gone");
+fn toolbar_gone(_world: &mut BddWorld) {
+    expect::not_implemented("the blue edge highlighting and contextual toolbar disappear");
 }
 
 #[then("the block remains visible")]
@@ -60,8 +60,8 @@ fn sketch_folded(world: &mut BddWorld) {
 }
 
 #[then("the sketch row appears beneath the extrusion")]
-fn sketch_back(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Extrusion", "Sketch"], "sketch_back");
+fn sketch_back(_world: &mut BddWorld) {
+    expect::not_implemented("the sketch row appears beneath the extrusion");
 }
 
 #[when("I right-click the extrusion row")]
@@ -78,29 +78,35 @@ fn collapse_extrusion_children(world: &mut BddWorld) {
 }
 
 #[then("the direct sketch row remains visible under the extrusion")]
-fn direct_sketch_remains(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Extrusion", "Sketch"], "direct_sketch_remains");
+fn direct_sketch_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the direct sketch row remains visible under the extrusion");
 }
 
 #[then("the row is highlighted and the block edges are highlighted in blue")]
-fn row_and_edges(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["highlighted", "block", "edges"], "row_and_edges");
+fn row_and_edges(_world: &mut BddWorld) {
+    expect::not_implemented("the row is highlighted and the block edges are highlighted in blue");
 }
 
 #[then("the context menu offers Edit Sketch and Edit Feature")]
 fn edit_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Sketch", "Edit"], "edit_rows");
+    expect::text_shown(world, &["Edit Sketch", "Edit Feature"]);
 }
 
 #[then("the context menu offers Show Dimensions, Measure and Properties")]
 fn show_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Properties"], "show_rows");
+    expect::text_shown(world, &["Show Dimensions", "Measure", "Properties"]);
 }
 
 #[then("the context menu offers Expand All Children and Collapse All Children")]
-#[then("the context menu offers Expand All Children and collapses All Children")]
 fn expand_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["context", "menu", "offers"], "expand_rows");
+    expect::text_shown(world, &["Expand All Children", "Collapse All Children"]);
+}
+
+#[then("the context menu offers Expand All Children and collapses All Children")]
+fn expand_rows_2(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the context menu offers Expand All Children and collapses All Children",
+    );
 }
 
 #[when("I dismiss the menu and click empty viewport space")]
@@ -110,8 +116,8 @@ fn dismiss_and_click(world: &mut BddWorld) {
 }
 
 #[then("the context menu and blue edge highlighting disappear")]
-fn menu_and_edges_gone(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["context", "menu", "blue"], "menu_and_edges_gone");
+fn menu_and_edges_gone(_world: &mut BddWorld) {
+    expect::not_implemented("the context menu and blue edge highlighting disappear");
 }
 
 #[when("I click empty viewport space")]
@@ -131,13 +137,13 @@ fn choose_find_in_window(world: &mut BddWorld) {
 }
 
 #[then("the block appears larger and fits within the viewport")]
-fn block_larger(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["block", "larger", "fits"], "block_larger");
+fn block_larger(_world: &mut BddWorld) {
+    expect::not_implemented("the block appears larger and fits within the viewport");
 }
 
 #[then("the extrusion row remains selected")]
-fn row_stays(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Extrusion"], "row_stays");
+fn row_stays(_world: &mut BddWorld) {
+    expect::not_implemented("the extrusion row remains selected");
 }
 
 #[then("the apparent orientation is unchanged")]
@@ -151,8 +157,8 @@ fn body_row_shown(world: &mut BddWorld) {
 }
 
 #[then("the body and its feature remain represented in the browser")]
-fn body_listed(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Browser"], "body_listed");
+fn body_listed(_world: &mut BddWorld) {
+    expect::not_implemented("the body and its feature remain represented in the browser");
 }
 
 #[when("I right-click the solid body row")]
@@ -164,8 +170,8 @@ fn right_click_body(world: &mut BddWorld) {
 }
 
 #[then("the block faces are highlighted in blue")]
-fn faces_blue(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["block", "faces", "highlighted"], "faces_blue");
+fn faces_blue(_world: &mut BddWorld) {
+    expect::not_implemented("the block faces are highlighted in blue");
 }
 
 #[then("Visibility is not checked")]
@@ -206,8 +212,8 @@ fn expand_bodies(world: &mut BddWorld) {
 }
 
 #[then("the body row remains visible under the folder")]
-fn body_stays(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["body", "under", "folder"], "body_stays");
+fn body_stays(_world: &mut BddWorld) {
+    expect::not_implemented("the body row remains visible under the folder");
 }
 
 #[then("the extrusion and sketch rows under the body are hidden")]
@@ -216,8 +222,8 @@ fn body_folded(world: &mut BddWorld) {
 }
 
 #[then("the body's extrusion and nested sketch rows are visible again")]
-fn body_open(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Extrusion", "Sketch"], "body_open");
+fn body_open(_world: &mut BddWorld) {
+    expect::not_implemented("the body's extrusion and nested sketch rows are visible again");
 }
 
 #[given("the Solid Bodies folder is visible in the model browser")]
@@ -234,8 +240,10 @@ fn right_click_folder(world: &mut BddWorld) {
 }
 
 #[then("its context menu offers Visibility, Expand All Children and collapses All Children")]
-fn body_folder_menu(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Visibility"], "body_folder_menu");
+fn body_folder_menu(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "its context menu offers Visibility, Expand All Children and collapses All Children",
+    );
 }
 
 #[given("the document root row is visible in the model browser")]
@@ -255,20 +263,35 @@ fn root_lit(world: &mut BddWorld) {
 }
 
 #[then("the context menu offers Open File Location and Copy File Path")]
-#[then("the context menu offers file-location and file-path actions")]
 fn file_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Copy"], "file_rows");
+    expect::text_shown(world, &["Open File Location", "Copy File Path"]);
+}
+
+#[then("the context menu offers file-location and file-path actions")]
+fn file_rows_2(_world: &mut BddWorld) {
+    expect::not_implemented("the context menu offers file-location and file-path actions");
 }
 
 #[then("the context menu offers Create Drawing View and Open Drawing")]
-#[then("the context menu offers drawing actions")]
 fn drawing_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["View"], "drawing_rows");
+    expect::text_shown(world, &["Create Drawing View", "Open Drawing"]);
+}
+
+#[then("the context menu offers drawing actions")]
+fn drawing_rows_2(_world: &mut BddWorld) {
+    expect::not_implemented("the context menu offers drawing actions");
 }
 
 #[then("the context menu offers Expand All Children, Collapse All Children and Find in Window")]
 fn root_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Find"], "root_rows");
+    expect::text_shown(
+        world,
+        &[
+            "Expand All Children",
+            "Collapse All Children",
+            "Find in Window",
+        ],
+    );
 }
 
 #[then("the context menu closes and the block edges remain highlighted")]
@@ -289,22 +312,23 @@ fn right_click_sketch(world: &mut BddWorld) {
 }
 
 #[then("its rectangular geometry and dimensions appear highlighted in the viewport")]
-fn sketch_shown(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["rectangular", "geometry", "dimensions"],
-        "sketch_shown",
+fn sketch_shown(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "its rectangular geometry and dimensions appear highlighted in the viewport",
     );
 }
 
 #[then("the sketch context menu offers Edit Sketch, Redefine, Share Sketch and Properties")]
 fn sketch_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Sketch", "Properties", "Edit"], "sketch_rows");
+    expect::text_shown(
+        world,
+        &["Edit Sketch", "Redefine", "Share Sketch", "Properties"],
+    );
 }
 
 #[then("the menu offers Visibility and Export Sketch As")]
 fn sketch_more(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Sketch", "Visibility"], "sketch_more");
+    expect::text_shown(world, &["Visibility", "Export Sketch As"]);
 }
 
 #[when("I dismiss the menu and clear the selection")]

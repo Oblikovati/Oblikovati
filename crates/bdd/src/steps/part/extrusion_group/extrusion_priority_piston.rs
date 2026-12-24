@@ -4,9 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_volume_reduced, assert_widget_visible, click_part_widget, ensure_live_sketch_rect,
-        ensure_live_solid_box, open_part_fixture, open_part_panel, select_first_body_face,
-        type_part_text,
+        assert_volume_reduced, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
+        open_part_fixture, open_part_panel, select_first_body_face, type_part_text,
     },
     world::BddWorld,
 };
@@ -52,8 +51,10 @@ fn then_assert_offset_preview_55mm(_world: &mut BddWorld) {
 }
 
 #[then("accepting creates a Join extrusion whose end face is 55 mm from the selected face")]
-fn then_accept_offset_join_and_verify(world: &mut BddWorld) {
-    assert_widget_visible(world, "Join");
+fn then_accept_offset_join_and_verify(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "accepting creates a Join extrusion whose end face is 55 mm from the selected face",
+    );
 }
 
 #[given("a 10 mm cylinder is extruded from the XY plane")]
@@ -67,8 +68,10 @@ fn when_add_fifty_1mm_cuts(world: &mut BddWorld) {
 }
 
 #[then("every cut is accepted and every earlier feature still reports healthy")]
-fn then_assert_fifty_cuts_healthy(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_assert_fifty_cuts_healthy(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "every cut is accepted and every earlier feature still reports healthy",
+    );
 }
 
 #[then("the part volume decreases after each cut")]
@@ -77,8 +80,8 @@ fn then_assert_volume_decreases_each_cut(world: &mut BddWorld) {
 }
 
 #[then("reopening the first cut for edit succeeds")]
-fn then_assert_reopen_first_cut_for_edit(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_assert_reopen_first_cut_for_edit(_world: &mut BddWorld) {
+    expect::not_implemented("reopening the first cut for edit succeeds");
 }
 
 #[given("a solid whose bottom face carries a sketch with a closed profile")]

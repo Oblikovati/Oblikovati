@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_widget_visible, click_part_widget, ensure_live_solid_box, open_part_panel,
-        select_first_body_edge, type_part_text,
+        click_part_widget, ensure_live_solid_box, open_part_panel, select_first_body_edge,
+        type_part_text,
     },
     world::BddWorld,
 };
@@ -28,8 +28,8 @@ fn eight_tangent_edges_selected(_world: &mut BddWorld, step: &cucumber::gherkin:
 }
 
 #[then("a 3 mm constant radius accepted once rounds all eight edges")]
-fn accept_3mm_rounds_all_eight_edges(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+fn accept_3mm_rounds_all_eight_edges(_world: &mut BddWorld) {
+    expect::not_implemented("a 3 mm constant radius accepted once rounds all eight edges");
 }
 
 #[given("Fillet is open with one edge selected and tangent propagation on")]
@@ -44,8 +44,8 @@ fn turn_tangent_propagation_off(world: &mut BddWorld) {
 }
 
 #[then("only the selected edge remains in the selection set")]
-fn only_selected_edge_remains(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+fn only_selected_edge_remains(_world: &mut BddWorld) {
+    expect::not_implemented("only the selected edge remains in the selection set");
 }
 
 #[when("the user turns tangent propagation on again")]
@@ -64,13 +64,13 @@ fn select_cut_edge_and_apply_3mm_fillet(world: &mut BddWorld) {
 }
 
 #[then("the fillet is accepted and every feature reports healthy")]
-fn fillet_accepted_and_every_feature_healthy(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+fn fillet_accepted_and_every_feature_healthy(_world: &mut BddWorld) {
+    expect::not_implemented("the fillet is accepted and every feature reports healthy");
 }
 
 #[then("the filleted edge is the one that was selected")]
-fn filleted_edge_matches_selected(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+fn filleted_edge_matches_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the filleted edge is the one that was selected");
 }
 
 #[given("Fillet is open with one edge selected")]
@@ -102,8 +102,8 @@ fn apply_10mm_and_continue_with_2mm(world: &mut BddWorld) {
 }
 
 #[then("both fillets exist as separate history entries with their radii")]
-fn both_fillets_exist_with_radii(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+fn both_fillets_exist_with_radii(_world: &mut BddWorld) {
+    expect::not_implemented("both fillets exist as separate history entries with their radii");
 }
 
 #[given(
@@ -126,6 +126,8 @@ fn four_tangent_edges_selected(_world: &mut BddWorld) {
 }
 
 #[then("a 10 mm constant radius accepted once rounds the entire tangent chain")]
-fn accept_10mm_rounds_entire_tangent_chain(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+fn accept_10mm_rounds_entire_tangent_chain(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a 10 mm constant radius accepted once rounds the entire tangent chain",
+    );
 }

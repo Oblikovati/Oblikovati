@@ -186,8 +186,8 @@ fn when_right_click_visible_sketch_curve(world: &mut BddWorld) {
 
 #[then("a floating dialog titled \"Mirror\" appears")]
 #[then("the Mirror palette remains open")]
-fn then_floating_mirror_dialog_appears(world: &mut BddWorld) {
-    assert_widget_visible(world, "Mirror");
+fn then_floating_mirror_dialog_appears(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the dialog provides Select and Mirror Plane controls")]
@@ -220,18 +220,18 @@ fn then_blue_plane_cue_visible(world: &mut BddWorld) {
 }
 
 #[then("the YZ Plane browser row is highlighted")]
-fn then_yz_plane_highlighted(world: &mut BddWorld) {
-    assert_widget_visible(world, "YZ Plane");
+fn then_yz_plane_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the YZ Plane browser row is highlighted");
 }
 
 #[then("the XZ Plane browser entry is highlighted")]
-fn then_xz_plane_highlighted(world: &mut BddWorld) {
-    assert_widget_visible(world, "XZ Plane");
+fn then_xz_plane_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the XZ Plane browser entry is highlighted");
 }
 
 #[then("the XY Plane browser entry is highlighted")]
-fn then_xy_plane_highlighted(world: &mut BddWorld) {
-    assert_widget_visible(world, "XY Plane");
+fn then_xy_plane_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the XY Plane browser entry is highlighted");
 }
 
 #[then("Apply remains disabled until a mirror plane is selected")]

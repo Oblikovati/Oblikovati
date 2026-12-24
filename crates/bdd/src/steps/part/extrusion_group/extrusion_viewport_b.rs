@@ -4,9 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_panel_closed, assert_widget_visible, cancel_part_panel,
-        click_part_widget, ensure_live_solid_box, open_part_panel, select_first_body_edge,
-        type_part_text,
+        accept_part_panel, assert_panel_closed, cancel_part_panel, click_part_widget,
+        ensure_live_solid_box, open_part_panel, select_first_body_edge, type_part_text,
     },
     world::BddWorld,
 };
@@ -45,8 +44,8 @@ fn given_open_published_edit(world: &mut BddWorld) {
 }
 
 #[then("its current selection and parameters are displayed")]
-fn then_restored_parameters(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_restored_parameters(_world: &mut BddWorld) {
+    expect::not_implemented("its current selection and parameters are displayed");
 }
 
 #[when("the user changes a parameter or requested viewport selection")]
@@ -107,8 +106,8 @@ fn then_edit_closed(world: &mut BddWorld) {
 }
 
 #[then("the previously committed model remains visible")]
-fn then_original_result(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_original_result(_world: &mut BddWorld) {
+    expect::not_implemented("the previously committed model remains visible");
 }
 
 #[given("the user opens Fillet with its edge selector empty")]
@@ -139,8 +138,8 @@ fn when_pick_upper_front_edge_2(world: &mut BddWorld) {
 }
 
 #[then("the field reports 1 Edge")]
-fn then_field_reports_one_edge(world: &mut BddWorld) {
-    assert_widget_visible(world, "Edge");
+fn then_field_reports_one_edge(_world: &mut BddWorld) {
+    expect::not_implemented("the field reports 1 Edge");
 }
 
 #[then("the selected region and preview are highlighted in the viewport")]

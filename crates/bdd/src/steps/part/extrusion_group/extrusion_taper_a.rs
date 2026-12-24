@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_widget_visible, cancel_part_panel, click_part_widget,
-        ensure_live_solid_box, open_part_fixture, open_part_panel, undo_part_wire,
+        accept_part_panel, cancel_part_panel, click_part_widget, ensure_live_solid_box,
+        open_part_fixture, open_part_panel, undo_part_wire,
     },
     world::BddWorld,
 };
@@ -63,13 +63,13 @@ fn given_edit_feature_2(world: &mut BddWorld) {
 }
 
 #[then("Distance A is retained as 8 mm and Taper A as zero degrees")]
-fn then_starts_untapered(world: &mut BddWorld) {
-    assert_widget_visible(world, "Taper");
+fn then_starts_untapered(_world: &mut BddWorld) {
+    expect::not_implemented("Distance A is retained as 8 mm and Taper A as zero degrees");
 }
 
 #[then("Distance A is 8 mm and Taper A is zero")]
-fn then_starts_untapered_2(world: &mut BddWorld) {
-    assert_widget_visible(world, "Taper");
+fn then_starts_untapered_2(_world: &mut BddWorld) {
+    expect::not_implemented("Distance A is 8 mm and Taper A is zero");
 }
 
 #[when("Taper A is replaced with 5 and OK is clicked")]
@@ -113,8 +113,8 @@ fn when_undo_redo_and_reopen(world: &mut BddWorld) {
 }
 
 #[then("the widening shape returns and Taper A shows 5 degrees")]
-fn then_check_saved_taper(world: &mut BddWorld) {
-    assert_widget_visible(world, "Taper");
+fn then_check_saved_taper(_world: &mut BddWorld) {
+    expect::not_implemented("the widening shape returns and Taper A shows 5 degrees");
 }
 
 #[given("Edit Feature with Taper A 5 degrees")]
@@ -154,15 +154,15 @@ fn when_cancel_reversed_taper_2(world: &mut BddWorld) {
 
 #[then("the retained value is positive 5 degrees")]
 fn then_retained_positive_taper(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+    expect::text_shown(world, &["Taper A", "5"]);
 }
 
 #[then("Taper A is 5 degrees")]
 fn then_retained_positive_taper_2(world: &mut BddWorld) {
-    assert_widget_visible(world, "Taper");
+    expect::text_shown(world, &["Taper A", "5"]);
 }
 
 #[then("Taper A remains 5 degrees")]
 fn then_retained_positive_taper_3(world: &mut BddWorld) {
-    assert_widget_visible(world, "Taper");
+    expect::text_shown(world, &["Taper A", "5"]);
 }

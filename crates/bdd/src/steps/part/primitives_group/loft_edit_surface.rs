@@ -4,9 +4,9 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_widget_disabled, assert_widget_visible, cancel_part_panel, click_part_widget,
-        double_click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
-        select_first_body_edge, select_first_body_face,
+        assert_widget_disabled, cancel_part_panel, click_part_widget, double_click_part_widget,
+        ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel, select_first_body_edge,
+        select_first_body_face,
     },
     world::BddWorld,
 };
@@ -40,8 +40,8 @@ fn committed_loft_remains_visible(world: &mut BddWorld) {
 }
 
 #[then("both options are unchecked")]
-fn saved_options_remain_unchecked(world: &mut BddWorld) {
-    assert_widget_visible(world, "Loft");
+fn saved_options_remain_unchecked(_world: &mut BddWorld) {
+    expect::not_implemented("both options are unchecked");
 }
 
 #[given("Loft1 is open for editing in its default Rails mode")]
@@ -66,8 +66,8 @@ fn view_placed_sections_mode(world: &mut BddWorld) {
 }
 
 #[then("the dialog requests a Center Line and offers Placed Sections")]
-fn section_placement_needs_a_center_line(world: &mut BddWorld) {
-    assert_widget_visible(world, "Loft");
+fn section_placement_needs_a_center_line(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog requests a Center Line and offers Placed Sections");
 }
 
 #[when("the first mode is selected again")]
@@ -114,8 +114,8 @@ fn open_surface_transition(world: &mut BddWorld) {
 }
 
 #[then("sets 1 and map-point rows for Sketch1 and Sketch2 are displayed")]
-fn default_mapping_shows_both_point_rows(world: &mut BddWorld) {
-    assert_widget_visible(world, "Loft");
+fn default_mapping_shows_both_point_rows(_world: &mut BddWorld) {
+    expect::not_implemented("sets 1 and map-point rows for Sketch1 and Sketch2 are displayed");
 }
 
 #[when("Click to add is selected")]
@@ -134,6 +134,6 @@ fn cancel_incomplete_mapping(world: &mut BddWorld) {
 }
 
 #[then("the existing surface Loft remains visible")]
-fn surface_loft_stays_visible(world: &mut BddWorld) {
-    assert_widget_visible(world, "Loft");
+fn surface_loft_stays_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the existing surface Loft remains visible");
 }

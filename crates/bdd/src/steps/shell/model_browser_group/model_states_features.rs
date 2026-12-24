@@ -2,6 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `model_states_features` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -23,13 +24,15 @@ fn create_sketch_extrusion(world: &mut BddWorld) {
 }
 
 #[then("the extrusion is computed in Copy State")]
-fn extrusion_computed(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Extrusion", "Copy"], "extrusion_computed");
+fn extrusion_computed(_world: &mut BddWorld) {
+    expect::not_implemented("the extrusion is computed in Copy State");
 }
 
 #[then("its model-state indicator lists the extrusion as suppressed in Primary and Capture State")]
-fn other_members_suppressed(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Extrusion", "Primary"], "other_members_suppressed");
+fn other_members_suppressed(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "its model-state indicator lists the extrusion as suppressed in Primary and Capture State",
+    );
 }
 
 #[when("the user shows the solid using All Visible on the active view representation")]
@@ -84,13 +87,13 @@ fn activate_copy(world: &mut BddWorld) {
 }
 
 #[then("the Primary model state is marked active")]
-fn primary_marked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Model State", "Primary"], "primary_marked");
+fn primary_marked(_world: &mut BddWorld) {
+    expect::not_implemented("the Primary model state is marked active");
 }
 
 #[then("Copy State is marked active")]
-fn copy_marked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Copy"], "copy_marked");
+fn copy_marked(_world: &mut BddWorld) {
+    expect::not_implemented("Copy State is marked active");
 }
 
 #[then("the solid body is absent from the viewport")]
@@ -104,8 +107,8 @@ fn solid_visible(world: &mut BddWorld) {
 }
 
 #[then("the extrusion row is dimmed and struck through")]
-fn suppressed_row(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Extrusion"], "suppressed_row");
+fn suppressed_row(_world: &mut BddWorld) {
+    expect::not_implemented("the extrusion row is dimmed and struck through");
 }
 
 #[then("the extrusion row is no longer struck through")]

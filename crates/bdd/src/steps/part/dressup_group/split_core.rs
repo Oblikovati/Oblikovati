@@ -4,9 +4,9 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_panel_closed, assert_widget_disabled, assert_widget_visible,
-        click_part_widget, double_click_part_widget, ensure_live_sketch_rect,
-        ensure_live_solid_box, open_part_panel, select_first_body_face,
+        accept_part_panel, assert_panel_closed, assert_widget_disabled, click_part_widget,
+        double_click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
+        select_first_body_face,
     },
     world::BddWorld,
 };
@@ -30,8 +30,10 @@ fn select_visible_sketch_line_tool(world: &mut BddWorld) {
 }
 
 #[then("the tool selector displays 1 Curve and the faces selector displays 14 Faces")]
-fn verify_1_curve_and_14_faces(world: &mut BddWorld) {
-    assert_widget_visible(world, "Split");
+fn verify_1_curve_and_14_faces(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the tool selector displays 1 Curve and the faces selector displays 14 Faces",
+    );
 }
 
 #[given(
@@ -63,8 +65,8 @@ fn reopen_split1(world: &mut BddWorld) {
 }
 
 #[then("its properties reopen with the curve and 14 faces selected")]
-fn verify_reopened_curve_and_14_faces(world: &mut BddWorld) {
-    assert_widget_visible(world, "Split");
+fn verify_reopened_curve_and_14_faces(_world: &mut BddWorld) {
+    expect::not_implemented("its properties reopen with the curve and 14 faces selected");
 }
 
 #[given("the user creates Split1 using the open sketch line with All Faces enabled")]
@@ -89,8 +91,8 @@ fn select_one_planar_face(world: &mut BddWorld) {
 }
 
 #[then("the selector displays 1 Face and OK becomes enabled")]
-fn verify_1_face_and_ok_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face");
+fn verify_1_face_and_ok_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("the selector displays 1 Face and OK becomes enabled");
 }
 
 #[then("the property panel closes and Split1 remains in the browser")]
@@ -115,6 +117,6 @@ fn selector_changes_to_solid(_world: &mut BddWorld) {
 }
 
 #[then("three Keep Side options appear")]
-fn three_keep_side_options_appear(world: &mut BddWorld) {
-    assert_widget_visible(world, "Split");
+fn three_keep_side_options_appear(_world: &mut BddWorld) {
+    expect::not_implemented("three Keep Side options appear");
 }

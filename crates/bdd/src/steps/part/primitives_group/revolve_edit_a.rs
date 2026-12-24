@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_panel_closed, assert_widget_visible, click_part_widget, ensure_live_sketch_rect,
-        ensure_live_solid_box, open_part_fixture, open_part_panel, select_first_body_edge,
+        assert_panel_closed, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
+        open_part_fixture, open_part_panel, select_first_body_edge,
     },
     world::BddWorld,
 };
@@ -29,8 +29,8 @@ fn edit_revolution1_from_context_menu(world: &mut BddWorld) {
 }
 
 #[then("its profile axis and full angle setting are retained")]
-fn retained_full_revolve_edit(world: &mut BddWorld) {
-    assert_widget_visible(world, "Revolve");
+fn retained_full_revolve_edit(_world: &mut BddWorld) {
+    expect::not_implemented("its profile axis and full angle setting are retained");
 }
 
 #[when("Angle A is made editable and replaced with 90")]
@@ -45,8 +45,8 @@ fn partial_revolution1_remains(_world: &mut BddWorld, step: &cucumber::gherkin::
 }
 
 #[then("the full cylinder returns")]
-fn full_cylinder_returns(world: &mut BddWorld) {
-    assert_widget_visible(world, "Revolve");
+fn full_cylinder_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the full cylinder returns");
 }
 
 #[given(
@@ -63,8 +63,8 @@ fn enter_400_degrees(world: &mut BddWorld) {
 }
 
 #[then("400 shows a red error marker and disables OK")]
-fn angle_400_shows_error_and_disables_ok(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn angle_400_shows_error_and_disables_ok(_world: &mut BddWorld) {
+    expect::not_implemented("400 shows a red error marker and disables OK");
 }
 
 #[when("the full revolution control is clicked")]
@@ -73,8 +73,8 @@ fn click_full_revolution_control(world: &mut BddWorld) {
 }
 
 #[then("the angle displays the full 360 degree setting")]
-fn angle_displays_full_360(world: &mut BddWorld) {
-    assert_widget_visible(world, "Revolve");
+fn angle_displays_full_360(_world: &mut BddWorld) {
+    expect::not_implemented("the angle displays the full 360 degree setting");
 }
 
 #[then("the cylinder preview and enabled OK return")]
@@ -94,13 +94,13 @@ fn select_to_extent_control(world: &mut BddWorld) {
 }
 
 #[then("From shows 1 Sketch Plane")]
-fn from_shows_sketch_plane(world: &mut BddWorld) {
-    assert_widget_visible(world, "Revolve");
+fn from_shows_sketch_plane(_world: &mut BddWorld) {
+    expect::not_implemented("From shows 1 Sketch Plane");
 }
 
 #[then("To requests a face")]
-fn to_requests_a_face(world: &mut BddWorld) {
-    assert_widget_visible(world, "Revolve");
+fn to_requests_a_face(_world: &mut BddWorld) {
+    expect::not_implemented("To requests a face");
 }
 
 #[given(
@@ -139,8 +139,8 @@ fn click_output_type_control(world: &mut BddWorld) {
 }
 
 #[then("Profiles displays 4 Curves")]
-fn profiles_displays_4_curves(world: &mut BddWorld) {
-    assert_widget_visible(world, "Revolve");
+fn profiles_displays_4_curves(_world: &mut BddWorld) {
+    expect::not_implemented("Profiles displays 4 Curves");
 }
 
 #[then("Body Name displays Srf1")]

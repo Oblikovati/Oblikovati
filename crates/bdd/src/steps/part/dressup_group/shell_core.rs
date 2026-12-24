@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_widget_disabled, assert_widget_visible, click_part_widget,
-        ensure_live_solid_box, open_part_panel, select_first_body_face,
+        accept_part_panel, assert_widget_disabled, click_part_widget, ensure_live_solid_box,
+        open_part_panel, select_first_body_face,
     },
     world::BddWorld,
 };
@@ -65,13 +65,15 @@ fn accept_and_reopen_shell_feature(world: &mut BddWorld) {
 }
 
 #[then("the third direction is selected and the override set lists 1 Face at 1 mm")]
-fn third_dir_and_override_retained(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face");
+fn third_dir_and_override_retained(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the third direction is selected and the override set lists 1 Face at 1 mm",
+    );
 }
 
 #[then("the base thickness remains 2 mm")]
-fn base_thickness_remains_2mm(world: &mut BddWorld) {
-    assert_widget_visible(world, "Shell");
+fn base_thickness_remains_2mm(_world: &mut BddWorld) {
+    expect::not_implemented("the base thickness remains 2 mm");
 }
 
 #[given("Shell is open with Allow Approximation enabled in its advanced properties")]
@@ -86,8 +88,8 @@ fn open_approx_type_dropdown(world: &mut BddWorld) {
 }
 
 #[then("Never too thin, Never too thick, and Mean are offered")]
-fn approx_type_choices_offered(world: &mut BddWorld) {
-    assert_widget_visible(world, "Shell");
+fn approx_type_choices_offered(_world: &mut BddWorld) {
+    expect::not_implemented("Never too thin, Never too thick, and Mean are offered");
 }
 
 #[when("the user chooses Never too thin and selects Specified tolerance")]
@@ -96,8 +98,8 @@ fn choose_never_too_thin_and_specified_tolerance(world: &mut BddWorld) {
 }
 
 #[then("a percentage field appears with 10.0 percent displayed")]
-fn percentage_field_displays_10_percent(world: &mut BddWorld) {
-    assert_widget_visible(world, "Shell");
+fn percentage_field_displays_10_percent(_world: &mut BddWorld) {
+    expect::not_implemented("a percentage field appears with 10.0 percent displayed");
 }
 
 #[when("the user clears Allow Approximation")]

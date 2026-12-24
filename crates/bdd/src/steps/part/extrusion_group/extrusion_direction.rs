@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_widget_visible, click_part_widget, ensure_live_sketch_rect, open_part_fixture,
-        open_part_panel, select_first_body_face, type_part_text,
+        click_part_widget, ensure_live_sketch_rect, open_part_fixture, open_part_panel,
+        select_first_body_face, type_part_text,
     },
     world::BddWorld,
 };
@@ -42,7 +42,7 @@ fn when_choose_asymmetric(world: &mut BddWorld) {
 
 #[then("Distance B and Taper B controls appear")]
 fn then_asymmetric_controls_appear(world: &mut BddWorld) {
-    assert_widget_visible(world, "Taper");
+    expect::text_shown(world, &["Distance B", "Taper B"]);
 }
 
 #[then("the preview extends on both sides of the source plane")]
@@ -91,8 +91,8 @@ fn then_check_measured_extent(
 }
 
 #[then("the command is ready to accept")]
-fn then_measured_draft_is_ready(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_measured_draft_is_ready(_world: &mut BddWorld) {
+    expect::not_implemented("the command is ready to accept");
 }
 
 #[given("the rectangle extrusion preview is open with icon direction controls")]
@@ -116,12 +116,12 @@ fn when_open_style_menu(world: &mut BddWorld) {
 
 #[then("Selector Style offers Icons and Dropdown")]
 fn then_menu_offers_styles(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+    expect::text_shown(world, &["Icons", "Dropdown"]);
 }
 
 #[then("Icons is selected")]
-fn then_icons_is_selected(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_icons_is_selected(_world: &mut BddWorld) {
+    expect::not_implemented("Icons is selected");
 }
 
 #[when("the user chooses Dropdown")]
@@ -131,7 +131,7 @@ fn when_choose_dropdown(world: &mut BddWorld) {
 
 #[then("the Direction field displays Default")]
 fn then_field_displays_default(world: &mut BddWorld) {
-    assert_widget_visible(world, "Default");
+    expect::text_shown(world, &["Default"]);
 }
 
 #[when("the user opens the Direction list")]
@@ -141,7 +141,7 @@ fn when_open_direction_list(world: &mut BddWorld) {
 
 #[then("it offers Default, Flipped, Symmetric and Asymmetric")]
 fn then_all_directions_in_list(world: &mut BddWorld) {
-    assert_widget_visible(world, "Asymmetric");
+    expect::text_shown(world, &["Default", "Flipped", "Symmetric", "Asymmetric"]);
 }
 
 #[when("the user opens the Direction menu and chooses Icons")]
@@ -150,8 +150,8 @@ fn when_choose_icons(world: &mut BddWorld) {
 }
 
 #[then("the four direction icons are visible again")]
-fn then_icons_restored(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_icons_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the four direction icons are visible again");
 }
 
 #[given(
@@ -192,6 +192,6 @@ fn then_spans_the_two_caps(_world: &mut BddWorld) {
 }
 
 #[then("neither cap lies on the original sketch plane")]
-fn then_independent_of_sketch_plane(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_independent_of_sketch_plane(_world: &mut BddWorld) {
+    expect::not_implemented("neither cap lies on the original sketch plane");
 }

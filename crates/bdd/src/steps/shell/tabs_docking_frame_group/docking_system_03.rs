@@ -130,39 +130,23 @@ fn then_retention_scenario_arrangement_remains(_world: &mut BddWorld) {
 }
 
 #[then("the panel arrangement remains available")]
-fn then_retention_scenario_arrangement_remains_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["panel", "arrangement"],
-        "then_retention_scenario_arrangement_remains_2",
-    );
+fn then_retention_scenario_arrangement_remains_2(_world: &mut BddWorld) {
+    expect::not_implemented("the panel arrangement remains available");
 }
 
 #[then("the left Model Browser and right tabbed browsers remain in place")]
-fn then_retention_scenario_tabbed_arrangement_remains(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Model Browser"],
-        "then_retention_scenario_tabbed_arrangement_remains",
-    );
+fn then_retention_scenario_tabbed_arrangement_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the left Model Browser and right tabbed browsers remain in place");
 }
 
 #[then("the left Model Browser and right tabbed browsers remain available")]
-fn then_retention_scenario_tabbed_arrangement_remains_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Model Browser"],
-        "then_retention_scenario_tabbed_arrangement_remains_2",
-    );
+fn then_retention_scenario_tabbed_arrangement_remains_2(_world: &mut BddWorld) {
+    expect::not_implemented("the left Model Browser and right tabbed browsers remain available");
 }
 
 #[then("the active document changes in the viewport")]
-fn then_retention_scenario_other_document_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Viewport"],
-        "then_retention_scenario_other_document_active",
-    );
+fn then_retention_scenario_other_document_active(_world: &mut BddWorld) {
+    expect::not_implemented("the active document changes in the viewport");
 }
 
 #[when("the user returns to the first document")]
@@ -191,22 +175,18 @@ fn when_steps_grow_panel(world: &mut BddWorld) {
 }
 
 #[then("the panel becomes wider")]
-fn then_steps_panel_grew(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["panel", "becomes", "wider"],
-        "then_steps_panel_grew",
-    );
+fn then_steps_panel_grew(_world: &mut BddWorld) {
+    expect::not_implemented("the panel becomes wider");
 }
 
 #[then("the viewport becomes narrower by the corresponding amount")]
-fn then_steps_viewport_shrank(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Viewport"], "then_steps_viewport_shrank");
+fn then_steps_viewport_shrank(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport becomes narrower by the corresponding amount");
 }
 
 #[then("the panel contents and active part remain visible")]
-fn then_steps_content_remains(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part"], "then_steps_content_remains");
+fn then_steps_content_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the panel contents and active part remain visible");
 }
 
 #[when("the user drags the boundary back")]
@@ -215,8 +195,8 @@ fn when_steps_restore_boundary(world: &mut BddWorld) {
 }
 
 #[then("the panel and viewport return to their previous proportions")]
-fn then_steps_proportions_restored(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Viewport"], "then_steps_proportions_restored");
+fn then_steps_proportions_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the panel and viewport return to their previous proportions");
 }
 
 #[given("a dockable panel is the active tab in a dock region")]

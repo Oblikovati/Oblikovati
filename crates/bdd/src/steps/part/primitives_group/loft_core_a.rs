@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_panel_closed, assert_widget_disabled, assert_widget_visible, click_part_widget,
-        ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel, select_first_body_edge,
+        assert_panel_closed, assert_widget_disabled, click_part_widget, ensure_live_sketch_rect,
+        ensure_live_solid_box, open_part_panel, select_first_body_edge,
     },
     world::BddWorld,
 };
@@ -54,8 +54,10 @@ fn pick_center_then_circumference(world: &mut BddWorld) {
 }
 
 #[then("the Sections list contains Point Sketch1 and Sketch1 as separate entries")]
-fn loft_lists_both_sketch_entities(world: &mut BddWorld) {
-    assert_widget_visible(world, "Loft");
+fn loft_lists_both_sketch_entities(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the Sections list contains Point Sketch1 and Sketch1 as separate entries",
+    );
 }
 
 #[given("both circular sketches on separate parallel planes are visible")]
@@ -103,13 +105,13 @@ fn toggle_automatic_mapping(world: &mut BddWorld) {
 }
 
 #[then("the Point Set list offers Click to add")]
-fn manual_mapping_offers_a_point_set(world: &mut BddWorld) {
-    assert_widget_visible(world, "Loft");
+fn manual_mapping_offers_a_point_set(_world: &mut BddWorld) {
+    expect::not_implemented("the Point Set list offers Click to add");
 }
 
 #[then("that entry is no longer shown")]
-fn automatic_mapping_hides_point_sets(world: &mut BddWorld) {
-    assert_widget_visible(world, "Loft");
+fn automatic_mapping_hides_point_sets(_world: &mut BddWorld) {
+    expect::not_implemented("that entry is no longer shown");
 }
 
 #[given("the two circular sections and straight sketch between their centers are visible")]
@@ -154,8 +156,8 @@ fn choose_angled_condition(world: &mut BddWorld) {
 }
 
 #[then("its weight changes from zero to one")]
-fn weight_defaults_to_one(world: &mut BddWorld) {
-    assert_widget_visible(world, "Loft");
+fn weight_defaults_to_one(_world: &mut BddWorld) {
+    expect::not_implemented("its weight changes from zero to one");
 }
 
 #[when("the first-section weight is replaced with 2 and OK is clicked")]

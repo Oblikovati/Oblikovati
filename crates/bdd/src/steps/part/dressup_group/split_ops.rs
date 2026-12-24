@@ -4,9 +4,9 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_panel_closed, assert_widget_disabled, assert_widget_visible,
-        click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_fixture,
-        open_part_panel, select_first_body_face,
+        accept_part_panel, assert_panel_closed, assert_widget_disabled, click_part_widget,
+        ensure_live_sketch_rect, ensure_live_solid_box, open_part_fixture, open_part_panel,
+        select_first_body_face,
     },
     world::BddWorld,
 };
@@ -80,8 +80,8 @@ fn select_second_keep_side_and_ok(world: &mut BddWorld) {
 }
 
 #[then("the second option is selected")]
-fn verify_second_keep_side_selected(world: &mut BddWorld) {
-    assert_widget_visible(world, "Split");
+fn verify_second_keep_side_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the second option is selected");
 }
 
 #[when("the user selects the third Keep Side option and clicks OK")]
@@ -90,8 +90,8 @@ fn select_third_keep_side_and_ok(world: &mut BddWorld) {
 }
 
 #[then("the third option is selected")]
-fn verify_third_keep_side_selected(world: &mut BddWorld) {
-    assert_widget_visible(world, "Split");
+fn verify_third_keep_side_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the third option is selected");
 }
 
 #[then("the work plane and solid selections are still present")]
@@ -123,8 +123,8 @@ fn split_requests_tool_and_ok_disabled(world: &mut BddWorld) {
 }
 
 #[then("Tool shows one curve and OK is enabled")]
-fn tool_shows_one_curve_and_ok_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn tool_shows_one_curve_and_ok_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("Tool shows one curve and OK is enabled");
 }
 
 #[when("the user clears the selected face")]

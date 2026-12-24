@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_panel_closed, assert_widget_disabled, assert_widget_visible,
-        click_part_widget, ensure_live_solid_box, open_part_panel, select_first_body_face,
+        accept_part_panel, assert_panel_closed, assert_widget_disabled, click_part_widget,
+        ensure_live_solid_box, open_part_panel, select_first_body_face,
     },
     world::BddWorld,
 };
@@ -71,8 +71,8 @@ fn error_indicator_and_ok_disabled(world: &mut BddWorld) {
 }
 
 #[then("the previous shell remains")]
-fn previous_shell_remains(world: &mut BddWorld) {
-    assert_widget_visible(world, "Shell");
+fn previous_shell_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the previous shell remains");
 }
 
 #[given("the user opens Shell, sets Thickness to 1 mm and enables Allow Approximation")]
@@ -92,8 +92,8 @@ fn select_upper_planar_face_for_removal(world: &mut BddWorld) {
 }
 
 #[then("removes shows 1 Face")]
-fn removes_shows_1_face(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face");
+fn removes_shows_1_face(_world: &mut BddWorld) {
+    expect::not_implemented("removes shows 1 Face");
 }
 
 #[when("the lower rounded face is clicked")]
@@ -102,8 +102,8 @@ fn click_lower_rounded_face(world: &mut BddWorld) {
 }
 
 #[then("removes shows 3 Faces")]
-fn removes_shows_3_faces(world: &mut BddWorld) {
-    assert_widget_visible(world, "Shell");
+fn removes_shows_3_faces(_world: &mut BddWorld) {
+    expect::not_implemented("removes shows 3 Faces");
 }
 
 #[when("the user accepts and reopens Shell1")]
@@ -112,8 +112,8 @@ fn accept_and_reopen_shell1(world: &mut BddWorld) {
 }
 
 #[then("removes shows 3 Faces and Thickness shows 1 mm")]
-fn removes_3_faces_and_thickness_1mm(world: &mut BddWorld) {
-    assert_widget_visible(world, "Shell");
+fn removes_3_faces_and_thickness_1mm(_world: &mut BddWorld) {
+    expect::not_implemented("removes shows 3 Faces and Thickness shows 1 mm");
 }
 
 #[then("the Shell property panel closes")]

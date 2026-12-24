@@ -4,8 +4,7 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_panel_closed, assert_widget_disabled, assert_widget_visible, click_part_widget,
-        ensure_live_sketch_rect,
+        assert_panel_closed, assert_widget_disabled, click_part_widget, ensure_live_sketch_rect,
     },
     world::BddWorld,
 };
@@ -17,8 +16,8 @@ fn when_click_last_perimeter(world: &mut BddWorld) {
 }
 
 #[then("the regions enclosed by that loop are selected together")]
-fn then_loop_regions_selected_together(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_loop_regions_selected_together(_world: &mut BddWorld) {
+    expect::not_implemented("the regions enclosed by that loop are selected together");
 }
 
 #[then("the profile count and preview reflect the selected regions")]
@@ -39,8 +38,8 @@ fn when_click_clear_on_profiles(world: &mut BddWorld) {
 }
 
 #[then("Profiles requests a selection again")]
-fn then_profiles_requests_selection_again(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_profiles_requests_selection_again(_world: &mut BddWorld) {
+    expect::not_implemented("Profiles requests a selection again");
 }
 
 #[then("the extrusion preview disappears and OK is disabled")]
@@ -63,8 +62,8 @@ fn when_modifier_click_first_region(world: &mut BddWorld, modifier: String) {
 }
 
 #[then("that region is deselected while the other remains selected")]
-fn then_first_region_deselected_other_remains(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_first_region_deselected_other_remains(_world: &mut BddWorld) {
+    expect::not_implemented("that region is deselected while the other remains selected");
 }
 
 #[then("the profile count and preview update")]
@@ -78,8 +77,8 @@ fn then_sketch_paths_visible_without_preview(_world: &mut BddWorld) {
 }
 
 #[then("the pointer shows an add cue")]
-fn then_pointer_shows_add_cue(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_pointer_shows_add_cue(_world: &mut BddWorld) {
+    expect::not_implemented("the pointer shows an add cue");
 }
 
 #[then("Profiles still requests a selection and OK remains disabled")]
@@ -88,18 +87,18 @@ fn then_profiles_still_requests_selection(world: &mut BddWorld) {
 }
 
 #[then("the sketch paths remain visible")]
-fn then_sketch_paths_remain_visible(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_sketch_paths_remain_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the sketch paths remain visible");
 }
 
 #[then("the intersecting sketch paths remain visible")]
-fn then_sketch_paths_remain_visible_2(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_sketch_paths_remain_visible_2(_world: &mut BddWorld) {
+    expect::not_implemented("the intersecting sketch paths remain visible");
 }
 
 #[then("the underlying sketch paths remain visible")]
-fn then_sketch_paths_remain_visible_3(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_sketch_paths_remain_visible_3(_world: &mut BddWorld) {
+    expect::not_implemented("the underlying sketch paths remain visible");
 }
 
 #[when(
@@ -127,8 +126,8 @@ fn then_pale_shaded_solid_preview_visible(_world: &mut BddWorld) {
 }
 
 #[then("an on-canvas distance control is displayed")]
-fn then_on_canvas_distance_control_displayed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_on_canvas_distance_control_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("an on-canvas distance control is displayed");
 }
 
 #[then("that adjacent region is prehighlighted green")]

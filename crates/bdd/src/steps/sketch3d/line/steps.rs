@@ -5,9 +5,9 @@ use crate::steps::expect;
 use crate::{
     KEYSYM_CONTROL_L, KEYSYM_SHIFT_L,
     steps::sketch3d::arc::live::{
-        add_line_mm, assert_a11y_contains, assert_widget_absent, assert_widget_visible,
-        click_control, click_viewport, count_kind, create_named_sketch3d, ensure_active_sketch3d,
-        entities, record_entity_baseline, sketch_index, tap_key_checked, verify_frame,
+        add_line_mm, assert_a11y_contains, assert_widget_absent, click_control, click_viewport,
+        count_kind, create_named_sketch3d, ensure_active_sketch3d, entities,
+        record_entity_baseline, sketch_index, tap_key_checked, verify_frame,
     },
     world::BddWorld,
 };
@@ -213,8 +213,8 @@ fn guide_orientation_returned(_world: &mut BddWorld) {
 
 #[then("a dynamic length input is visible")]
 #[then("the dynamic length input is displayed")]
-fn dynamic_length_input_visible(world: &mut BddWorld) {
-    assert_widget_visible(world, "Length");
+fn dynamic_length_input_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the status hint includes Ctrl+R for Ortho Mode and Shift+Space to switch sketch plane")]

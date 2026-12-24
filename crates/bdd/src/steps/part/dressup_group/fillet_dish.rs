@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_widget_disabled, assert_widget_visible, cancel_part_panel,
-        click_part_widget, ensure_live_solid_box, open_part_panel, type_part_text,
+        accept_part_panel, assert_widget_disabled, cancel_part_panel, click_part_widget,
+        ensure_live_solid_box, open_part_panel, type_part_text,
     },
     world::BddWorld,
 };
@@ -23,8 +23,8 @@ fn add_fillet_on_all_ten_dish_edges(world: &mut BddWorld) {
 }
 
 #[then("the fillet is created and the result passes the tolerance budget")]
-fn verify_dish_fillet_created_and_healthy(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+fn verify_dish_fillet_created_and_healthy(_world: &mut BddWorld) {
+    expect::not_implemented("the fillet is created and the result passes the tolerance budget");
 }
 
 #[then("the result matches the SolidWorks volume")]
@@ -52,8 +52,8 @@ fn add_position_0_5_radius_1mm(world: &mut BddWorld) {
 }
 
 #[then("the edge summary shows a range from 1 to 2 mm")]
-fn edge_summary_shows_1_to_2mm(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+fn edge_summary_shows_1_to_2mm(_world: &mut BddWorld) {
+    expect::not_implemented("the edge summary shows a range from 1 to 2 mm");
 }
 
 #[when("I accept and reopen the fillet")]
@@ -63,8 +63,8 @@ fn accept_and_reopen_the_fillet(world: &mut BddWorld) {
 }
 
 #[then("the position rows show 0.0 with 2 mm and 0.5 with 1 mm")]
-fn position_rows_retained(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+fn position_rows_retained(_world: &mut BddWorld) {
+    expect::not_implemented("the position rows show 0.0 with 2 mm and 0.5 with 1 mm");
 }
 
 #[when("I clear Smooth Radius Transition and accept the edit")]
@@ -80,12 +80,12 @@ fn reopen_fillet_when(world: &mut BddWorld) {
 
 #[then("Smooth Radius Transition is unchecked")]
 fn smooth_transition_unchecked(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+    expect::widget_checked(world, &["Smooth Radius Transition"], false);
 }
 
 #[then("the two radius positions remain present")]
-fn two_radius_positions_remain(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+fn two_radius_positions_remain(_world: &mut BddWorld) {
+    expect::not_implemented("the two radius positions remain present");
 }
 
 #[when("I open the edge continuity menu")]
@@ -95,7 +95,7 @@ fn open_continuity_menu(world: &mut BddWorld) {
 
 #[then("Tangent and Smooth G2 are offered")]
 fn tangent_and_smooth_g2_offered(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+    expect::text_shown(world, &["Tangent", "Smooth G2"]);
 }
 
 #[when("I select Smooth G2, accept, and reopen the feature")]
@@ -124,6 +124,6 @@ fn cancel_and_reopen_fillet(world: &mut BddWorld) {
 }
 
 #[then("the previously accepted radius is restored")]
-fn previously_accepted_radius_restored(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+fn previously_accepted_radius_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the previously accepted radius is restored");
 }

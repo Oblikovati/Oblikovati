@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_widget_visible, click_part_viewport_center, ensure_live_solid_box,
-        open_part_fixture, open_part_panel, select_first_body_edge, select_first_body_face,
+        click_part_viewport_center, ensure_live_solid_box, open_part_fixture, open_part_panel,
+        select_first_body_edge, select_first_body_face,
     },
     world::BddWorld,
 };
@@ -57,8 +57,8 @@ fn when_click_one_boundary_edge(world: &mut BddWorld) {
 }
 
 #[then("the selector collects four connected edges")]
-fn then_boundary_patch_collects_four_edges(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_boundary_patch_collects_four_edges(_world: &mut BddWorld) {
+    expect::not_implemented("the selector collects four connected edges");
 }
 
 #[then("the preview appears")]
@@ -114,26 +114,28 @@ fn when_click_lower_front_edge(world: &mut BddWorld) {
 }
 
 #[then("the face appears cyan with a bright green outline and a mini-toolbar appears")]
-fn then_face_cyan_green_and_mini_toolbar(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_face_cyan_green_and_mini_toolbar(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the face appears cyan with a bright green outline and a mini-toolbar appears",
+    );
 }
 
 #[then("the face shows a cyan fill with a bright green outline")]
-fn then_face_shows_cyan_fill_and_green_outline(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_face_shows_cyan_fill_and_green_outline(_world: &mut BddWorld) {
+    expect::not_implemented("the face shows a cyan fill with a bright green outline");
 }
 
 #[then("a nearby pick cue identifies 1 Face")]
-fn then_nearby_pick_cue_identifies_one_face(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face");
+fn then_nearby_pick_cue_identifies_one_face(_world: &mut BddWorld) {
+    expect::not_implemented("a nearby pick cue identifies 1 Face");
 }
 
 #[then("a compact contextual toolbar appears beside the picked face")]
-fn then_compact_toolbar_beside_picked_face(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_compact_toolbar_beside_picked_face(_world: &mut BddWorld) {
+    expect::not_implemented("a compact contextual toolbar appears beside the picked face");
 }
 
 #[then("the edge appears bright green and a mini-toolbar appears")]
-fn then_edge_bright_green_and_mini_toolbar(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_edge_bright_green_and_mini_toolbar(_world: &mut BddWorld) {
+    expect::not_implemented("the edge appears bright green and a mini-toolbar appears");
 }

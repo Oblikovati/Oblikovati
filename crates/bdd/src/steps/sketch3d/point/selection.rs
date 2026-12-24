@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
-        add_line_mm, add_point_mm, assert_a11y_absent, assert_a11y_contains, assert_widget_visible,
-        click_control, click_viewport, count_kind, double_click_viewport, ensure_active_sketch3d,
+        add_line_mm, add_point_mm, assert_a11y_absent, assert_a11y_contains, click_control,
+        click_viewport, count_kind, double_click_viewport, ensure_active_sketch3d,
         open_fixture_and_enter_sketch3d, record_entity_baseline, right_click_viewport,
         tap_key_checked,
     },
@@ -83,8 +83,8 @@ fn then_point_remains_selected(world: &mut BddWorld) {
 }
 
 #[then("the marking menu offers 3D Transform")]
-fn then_marking_menu_offers_3d_transform(world: &mut BddWorld) {
-    assert_widget_visible(world, "3D Transform");
+fn then_marking_menu_offers_3d_transform(_world: &mut BddWorld) {
+    expect::not_implemented("the marking menu offers 3D Transform");
 }
 
 #[given("the user creates and edits a 3D sketch with a line and a separate center point")]
@@ -114,7 +114,7 @@ fn then_center_point_blue_and_line_unselected(_world: &mut BddWorld) {
 
 #[then("the context menu offers Edit 3D Sketch")]
 fn then_context_menu_offers_edit_3d_sketch(world: &mut BddWorld) {
-    assert_widget_visible(world, "Edit 3D Sketch");
+    expect::text_shown(world, &["Edit 3D Sketch"]);
 }
 
 #[then("the menus close and the center point remains selected in blue")]

@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_widget_disabled, assert_widget_visible, click_part_widget, ensure_live_solid_box,
-        open_part_panel, select_first_body_face,
+        assert_widget_disabled, click_part_widget, ensure_live_solid_box, open_part_panel,
+        select_first_body_face,
     },
     world::BddWorld,
 };
@@ -44,8 +44,8 @@ fn when_user_chooses_zn12_process(world: &mut BddWorld) {
 }
 
 #[then("Appearance shows Turquoise and Thickness shows 12 micron.")]
-fn then_appearance_turquoise_thickness_12_micron(world: &mut BddWorld) {
-    assert_widget_visible(world, "Finish");
+fn then_appearance_turquoise_thickness_12_micron(_world: &mut BddWorld) {
+    expect::not_implemented("Appearance shows Turquoise and Thickness shows 12 micron.");
 }
 
 #[then("the face preview updates.")]
@@ -66,7 +66,7 @@ fn when_user_chooses_third_type(world: &mut BddWorld) {
 
 #[then("the properties include Hardness and Depth.")]
 fn then_properties_include_hardness_and_depth(world: &mut BddWorld) {
-    assert_widget_visible(world, "Finish");
+    expect::text_shown(world, &["Hardness", "Depth"]);
 }
 
 #[when("the user chooses the fifth type")]
@@ -75,8 +75,8 @@ fn when_user_chooses_fifth_type(world: &mut BddWorld) {
 }
 
 #[then("the defaults show Prime/Paint RAL 3018, Red, and 50 micron.")]
-fn then_defaults_show_ral_3018_red_50_micron(world: &mut BddWorld) {
-    assert_widget_visible(world, "Finish");
+fn then_defaults_show_ral_3018_red_50_micron(_world: &mut BddWorld) {
+    expect::not_implemented("the defaults show Prime/Paint RAL 3018, Red, and 50 micron.");
 }
 
 #[given("the fifth type is selected and Export all Finish Parameters is enabled")]
@@ -85,8 +85,8 @@ fn given_fifth_type_and_export_enabled(world: &mut BddWorld) {
 }
 
 #[then("the properties close and the face appears red.")]
-fn then_properties_close_and_face_appears_red(world: &mut BddWorld) {
-    assert_widget_visible(world, "Finish");
+fn then_properties_close_and_face_appears_red(_world: &mut BddWorld) {
+    expect::not_implemented("the properties close and the face appears red.");
 }
 
 #[then("expanding Finishes in the browser shows Finish1.")]
@@ -119,8 +119,10 @@ fn when_open_finish1_for_editing(world: &mut BddWorld) {
 #[then(
     "the panel shows Prime/Paint RAL 3018, Red, 50 micron, and Export all Finish Parameters checked"
 )]
-fn then_panel_shows_saved_paint_settings(world: &mut BddWorld) {
-    assert_widget_visible(world, "Parameters");
+fn then_panel_shows_saved_paint_settings(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the panel shows Prime/Paint RAL 3018, Red, 50 micron, and Export all Finish Parameters checked",
+    );
 }
 
 #[then("Include is empty and OK is disabled in this later model state")]
@@ -145,5 +147,5 @@ fn when_activate_exclude_and_click_visible_face(world: &mut BddWorld) {
 
 #[then("Exclude remains at Select Faces")]
 fn then_exclude_remains_at_select_faces(world: &mut BddWorld) {
-    assert_widget_visible(world, "Finish");
+    expect::status(world, &["Select Faces"]);
 }

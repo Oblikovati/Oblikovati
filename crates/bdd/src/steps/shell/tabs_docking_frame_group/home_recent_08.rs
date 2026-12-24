@@ -7,17 +7,13 @@ use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("a Pin control appears on the card")]
-fn then_sort_and_rows_pin_offered(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Card"], "then_sort_and_rows_pin_offered");
+fn then_sort_and_rows_pin_offered(_world: &mut BddWorld) {
+    expect::not_implemented("a Pin control appears on the card");
 }
 
 #[then("the control offers Pin again")]
 fn then_sort_and_rows_pin_offered_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["control", "offers"],
-        "then_sort_and_rows_pin_offered_2",
-    );
+    expect::text_shown(world, &["Pin"]);
 }
 
 #[when("the user activates Pin")]
@@ -32,20 +28,12 @@ fn when_sort_and_rows_activate_pin_2(world: &mut BddWorld) {
 
 #[then("the control offers Unpin")]
 fn then_sort_and_rows_unpin_offered(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["control", "offers", "Unpin"],
-        "then_sort_and_rows_unpin_offered",
-    );
+    expect::text_shown(world, &["Unpin"]);
 }
 
 #[then("the part remains in the recent grid")]
-fn then_sort_and_rows_stays_in_grid(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Recent", "Part", "Grid"],
-        "then_sort_and_rows_stays_in_grid",
-    );
+fn then_sort_and_rows_stays_in_grid(_world: &mut BddWorld) {
+    expect::not_implemented("the part remains in the recent grid");
 }
 
 #[when("the user activates Unpin")]
@@ -70,12 +58,8 @@ fn when_sort_and_rows_clear_location_2(world: &mut BddWorld) {
 }
 
 #[then("Location is unchecked in Available Columns")]
-fn then_sort_and_rows_location_unchecked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Location", "unchecked", "Columns"],
-        "then_sort_and_rows_location_unchecked",
-    );
+fn then_sort_and_rows_location_unchecked(_world: &mut BddWorld) {
+    expect::not_implemented("Location is unchecked in Available Columns");
 }
 
 #[when("the user selects Location again")]
@@ -89,12 +73,8 @@ fn when_sort_and_rows_select_location_2(world: &mut BddWorld) {
 }
 
 #[then("Location appears after the other adjustable columns")]
-fn then_sort_and_rows_location_last(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Location", "after", "other"],
-        "then_sort_and_rows_location_last",
-    );
+fn then_sort_and_rows_location_last(_world: &mut BddWorld) {
+    expect::not_implemented("Location appears after the other adjustable columns");
 }
 
 #[when("the user drags Location above Date Modified in Displayed Columns")]
@@ -108,8 +88,8 @@ fn when_sort_and_rows_drag_location_2(world: &mut BddWorld) {
 }
 
 #[then("Location appears immediately after Name in the list")]
-fn then_sort_and_rows_location_back(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["List"], "then_sort_and_rows_location_back");
+fn then_sort_and_rows_location_back(_world: &mut BddWorld) {
+    expect::not_implemented("Location appears immediately after Name in the list");
 }
 
 #[given("the MCAD Software is launched without opening a document")]
@@ -118,21 +98,13 @@ fn given_startup_observation_start_without_recent_document(world: &mut BddWorld)
 }
 
 #[then("the Get Started tab is selected")]
-fn then_startup_observation_startup_ribbon_is_get_started(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Tab"],
-        "then_startup_observation_startup_ribbon_is_get_started",
-    );
+fn then_startup_observation_startup_ribbon_is_get_started(_world: &mut BddWorld) {
+    expect::not_implemented("the Get Started tab is selected");
 }
 
 #[then("the Home workspace offers a New Part action")]
-fn then_startup_observation_home_offers_new_part(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Home", "New", "Part"],
-        "then_startup_observation_home_offers_new_part",
-    );
+fn then_startup_observation_home_offers_new_part(_world: &mut BddWorld) {
+    expect::not_implemented("the Home workspace offers a New Part action");
 }
 
 #[then("the Model browser reports that no document is open")]
@@ -146,11 +118,9 @@ fn then_startup_observation_startup_asset_browsers_are_docked(world: &mut BddWor
 }
 
 #[then("the selected browser panel asks the user to select a part to browse its assets")]
-fn then_startup_observation_selected_asset_browser_requests_a_part(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part"],
-        "then_startup_observation_selected_asset_browser_requests_a_part",
+fn then_startup_observation_selected_asset_browser_requests_a_part(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the selected browser panel asks the user to select a part to browse its assets",
     );
 }
 
@@ -180,21 +150,21 @@ fn given_steps_recent_list_filled(world: &mut BddWorld) {
 }
 
 #[then("the Home workspace displays Open and New actions in a left navigation rail")]
-fn then_steps_rail_actions(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Home", "Open", "New"], "then_steps_rail_actions");
+fn then_steps_rail_actions(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the Home workspace displays Open and New actions in a left navigation rail",
+    );
 }
 
 #[then("a Recent area appears to the right of the rail")]
-fn then_steps_recent_area(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Recent"], "then_steps_recent_area");
+fn then_steps_recent_area(_world: &mut BddWorld) {
+    expect::not_implemented("a Recent area appears to the right of the rail");
 }
 
 #[then("the Recent area offers list view, grid view, search and filter controls")]
-fn then_steps_recent_controls(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Recent", "Search", "Filter", "List"],
-        "then_steps_recent_controls",
+fn then_steps_recent_controls(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the Recent area offers list view, grid view, search and filter controls",
     );
 }
 
@@ -214,12 +184,8 @@ fn given_steps_home_behind_menu_3(world: &mut BddWorld) {
 }
 
 #[then("the Home recent-documents view remains visible around the menu")]
-fn then_steps_home_behind_menu(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Home", "Recent", "Menu"],
-        "then_steps_home_behind_menu",
-    );
+fn then_steps_home_behind_menu(_world: &mut BddWorld) {
+    expect::not_implemented("the Home recent-documents view remains visible around the menu");
 }
 
 #[given("recent documents are in List View")]

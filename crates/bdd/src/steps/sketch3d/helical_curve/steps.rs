@@ -40,9 +40,13 @@ fn window_opens_with_tabs(world: &mut BddWorld) {
 }
 
 #[then("the Helical Curve dialog opens before selecting an axis")]
+fn helical_curve_dialog_opens(_world: &mut BddWorld) {
+    expect::not_implemented("the Helical Curve dialog opens before selecting an axis");
+}
+
 #[then("the Helical Curve dialog opens")]
-fn helical_curve_dialog_opens(world: &mut BddWorld) {
-    assert_widget_visible(world, "Helical Curve");
+fn helical_curve_dialog_opens_2(world: &mut BddWorld) {
+    expect::panel_open(world, &["Helical Curve"], true);
 }
 
 #[then("the Definition control defaults to Pitch and Revolution")]
@@ -321,8 +325,8 @@ fn table_contains_two_rows(world: &mut BddWorld) {
 
 #[then("a \"Click to add\" entry appears below the rows")]
 #[then("another \"Click to add\" entry remains below the rows")]
-fn click_to_add_entry_visible(world: &mut BddWorld) {
-    assert_widget_visible(world, "Click to add");
+fn click_to_add_entry_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user clicks \"Click to add\"")]
@@ -331,13 +335,13 @@ fn click_click_to_add(world: &mut BddWorld) {
 }
 
 #[then("a third parameter row appears")]
-fn third_parameter_row_appears(world: &mut BddWorld) {
-    assert_widget_visible(world, "Row 3");
+fn third_parameter_row_appears(_world: &mut BddWorld) {
+    expect::not_implemented("a third parameter row appears");
 }
 
 #[then("the Helical Curve dialog is open in table form")]
-fn dialog_open_in_table_form(world: &mut BddWorld) {
-    assert_widget_visible(world, "Click to add");
+fn dialog_open_in_table_form(_world: &mut BddWorld) {
+    expect::not_implemented("the Helical Curve dialog is open in table form");
 }
 
 #[when("the user double-clicks a Pitch cell")]

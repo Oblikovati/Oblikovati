@@ -95,8 +95,8 @@ fn then_x_field_locked_10mm(world: &mut BddWorld) {
 }
 
 #[then("focus moves to the Y field")]
-fn then_focus_moves_to_y(world: &mut BddWorld) {
-    assert_widget_visible(world, "Y");
+fn then_focus_moves_to_y(_world: &mut BddWorld) {
+    expect::not_implemented("focus moves to the Y field");
 }
 
 #[when(expr = "the user types {string} in the active Y coordinate field and presses Tab")]
@@ -111,8 +111,8 @@ fn then_y_field_locked_20mm(world: &mut BddWorld) {
 }
 
 #[then("focus moves to the Z field")]
-fn then_focus_moves_to_z(world: &mut BddWorld) {
-    assert_widget_visible(world, "Z");
+fn then_focus_moves_to_z(_world: &mut BddWorld) {
+    expect::not_implemented("focus moves to the Z field");
 }
 
 #[when(expr = "the user types {string} in the active Z coordinate field and presses Return")]

@@ -4,9 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_widget_visible, click_part_widget, ensure_live_sketch_rect,
-        ensure_live_solid_box, open_part_fixture, open_part_panel, select_first_body_face,
-        type_part_text,
+        accept_part_panel, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
+        open_part_fixture, open_part_panel, select_first_body_face, type_part_text,
     },
     world::BddWorld,
 };
@@ -40,8 +39,8 @@ fn then_preview_starts_at_plane(_world: &mut BddWorld) {
 }
 
 #[then("the other cap is 8 mm farther in the default direction")]
-fn then_preview_ends_at_distance(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_preview_ends_at_distance(_world: &mut BddWorld) {
+    expect::not_implemented("the other cap is 8 mm farther in the default direction");
 }
 
 #[given("`fixtures/cad/revolve/revolve-profile.opd` is open in Extrude with a distance preview")]
@@ -139,8 +138,8 @@ fn when_click_circle_dimension(world: &mut BddWorld) {
 }
 
 #[then("Distance A references d2 instead of adding another profile")]
-fn then_preview_uses_measured_parameter(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_preview_uses_measured_parameter(_world: &mut BddWorld) {
+    expect::not_implemented("Distance A references d2 instead of adding another profile");
 }
 
 #[then("a later pick produces invalid d2d2 and disabled OK")]
@@ -149,8 +148,8 @@ fn then_repeated_pick_validates_as_authored(_world: &mut BddWorld) {
 }
 
 #[then("no new extrusion is accepted")]
-fn then_cancel_keeps_source_only(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_cancel_keeps_source_only(_world: &mut BddWorld) {
+    expect::not_implemented("no new extrusion is accepted");
 }
 
 #[given("a 6 mm diameter cylinder 8 mm long with a 60 deg conical dimple cut into its end face")]
@@ -166,8 +165,8 @@ fn when_cut_hexagon_pocket_offset_from_cone(world: &mut BddWorld) {
 }
 
 #[then("the pocket floor lies 3 mm beyond the cone apex")]
-fn then_assert_pocket_floor_beyond_cone_apex(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_assert_pocket_floor_beyond_cone_apex(_world: &mut BddWorld) {
+    expect::not_implemented("the pocket floor lies 3 mm beyond the cone apex");
 }
 
 #[then("the volume removed is about 27 mm3 for a 1.732 mm circumradius hexagon")]

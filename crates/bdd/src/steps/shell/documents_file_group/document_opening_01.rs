@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-opening` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -20,11 +21,9 @@ fn dialog_layout_contract_no_standalone_maximize_in_body(world: &mut BddWorld) {
 }
 
 #[then("Look in, File name, and Files of type render with visible 1px borders")]
-fn dialog_layout_contract_open_dialog_inputs_present(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["File", "Name", "Type"],
-        "dialog_layout_contract_open_dialog_inputs_present",
+fn dialog_layout_contract_open_dialog_inputs_present(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Look in, File name, and Files of type render with visible 1px borders",
     );
 }
 
@@ -38,11 +37,9 @@ fn dialog_layout_contract_file_list_fills_body(world: &mut BddWorld) {
 #[then(
     "a pinned 48px bottom footer displays a primary Indigo Open button beside a bordered Cancel button"
 )]
-fn dialog_layout_contract_pinned_footer_open_and_cancel(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Open", "Cancel"],
-        "dialog_layout_contract_pinned_footer_open_and_cancel",
+fn dialog_layout_contract_pinned_footer_open_and_cancel(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a pinned 48px bottom footer displays a primary Indigo Open button beside a bordered Cancel button",
     );
 }
 
@@ -81,11 +78,9 @@ fn drawing_fixture_both_drawing_tabs(world: &mut BddWorld) {
 }
 
 #[then("one of the drawings is active with its sheet and saved geometry displayed")]
-fn drawing_fixture_one_drawing_with_geometry(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Sheet"],
-        "drawing_fixture_one_drawing_with_geometry",
+fn drawing_fixture_one_drawing_with_geometry(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "one of the drawings is active with its sheet and saved geometry displayed",
     );
 }
 
@@ -138,8 +133,8 @@ fn drawing_fixture_second_drawing_active(world: &mut BddWorld) {
 }
 
 #[then("its sheet, border and saved views are displayed")]
-fn drawing_fixture_second_drawing_sheet(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Sheet"], "drawing_fixture_second_drawing_sheet");
+fn drawing_fixture_second_drawing_sheet(_world: &mut BddWorld) {
+    expect::not_implemented("its sheet, border and saved views are displayed");
 }
 
 #[then("the assembly tab remains available")]
@@ -163,24 +158,22 @@ fn drawing_fixture_select_deferred_drawing(world: &mut BddWorld) {
 }
 
 #[then("an information message states that drawing updates are deferred")]
-fn drawing_fixture_deferred_message(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Drawing"], "drawing_fixture_deferred_message");
+fn drawing_fixture_deferred_message(_world: &mut BddWorld) {
+    expect::not_implemented("an information message states that drawing updates are deferred");
 }
 
 #[then(
     "it indicates that defer status must change to update views and associate added annotations"
 )]
-fn drawing_fixture_deferred_explanation(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["indicates", "defer", "status"],
-        "drawing_fixture_deferred_explanation",
+fn drawing_fixture_deferred_explanation(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "it indicates that defer status must change to update views and associate added annotations",
     );
 }
 
 #[then("the message offers a display preference and an OK control")]
-fn drawing_fixture_deferred_controls(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["OK"], "drawing_fixture_deferred_controls");
+fn drawing_fixture_deferred_controls(_world: &mut BddWorld) {
+    expect::not_implemented("the message offers a display preference and an OK control");
 }
 
 #[when("the user acknowledges the message")]
@@ -194,22 +187,18 @@ fn drawing_fixture_deferred_drawing_active(world: &mut BddWorld) {
 }
 
 #[then("the sheet, border and saved view geometry are displayed")]
-fn drawing_fixture_deferred_sheet(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Sheet"], "drawing_fixture_deferred_sheet");
+fn drawing_fixture_deferred_sheet(_world: &mut BddWorld) {
+    expect::not_implemented("the sheet, border and saved view geometry are displayed");
 }
 
 #[then("the drawing browser shows the sheet and a view")]
-fn drawing_fixture_deferred_browser(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Drawing", "Sheet"],
-        "drawing_fixture_deferred_browser",
-    );
+fn drawing_fixture_deferred_browser(_world: &mut BddWorld) {
+    expect::not_implemented("the drawing browser shows the sheet and a view");
 }
 
 #[then("drawing view creation commands in the ribbon are unavailable")]
-fn drawing_fixture_deferred_commands_off(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Drawing"], "drawing_fixture_deferred_commands_off");
+fn drawing_fixture_deferred_commands_off(_world: &mut BddWorld) {
+    expect::not_implemented("drawing view creation commands in the ribbon are unavailable");
 }
 
 #[then("the original part tab remains available")]
@@ -228,19 +217,11 @@ fn drawing_fixture_drawing_active(world: &mut BddWorld) {
 }
 
 #[then("the drawing sheet and border are displayed")]
-fn drawing_fixture_sheet_and_border(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Drawing", "Sheet"],
-        "drawing_fixture_sheet_and_border",
-    );
+fn drawing_fixture_sheet_and_border(_world: &mut BddWorld) {
+    expect::not_implemented("the drawing sheet and border are displayed");
 }
 
 #[then("the drawing browser lists the sheet and a view")]
-fn drawing_fixture_browser_has_view(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Drawing", "Sheet"],
-        "drawing_fixture_browser_has_view",
-    );
+fn drawing_fixture_browser_has_view(_world: &mut BddWorld) {
+    expect::not_implemented("the drawing browser lists the sheet and a view");
 }

@@ -4,8 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_widget_visible, click_part_widget, ensure_live_sketch_rect,
-        ensure_live_solid_box, type_part_text,
+        accept_part_panel, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
+        type_part_text,
     },
     world::BddWorld,
 };
@@ -39,8 +39,8 @@ fn accept_helix_and_finish_3d_sketch(world: &mut BddWorld) {
 }
 
 #[then("the helical sketch curve remains visible")]
-fn helical_curve_remains_visible(world: &mut BddWorld) {
-    assert_widget_visible(world, "Coil");
+fn helical_curve_remains_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the helical sketch curve remains visible");
 }
 
 #[when("the user creates a work plane normal to the helix at its endpoint")]
@@ -73,8 +73,8 @@ fn select_helix_path_and_follow_path(world: &mut BddWorld) {
 }
 
 #[then("Sweep shows 1 Profile and 1 Curve")]
-fn sweep_shows_one_profile_and_curve(world: &mut BddWorld) {
-    assert_widget_visible(world, "Coil");
+fn sweep_shows_one_profile_and_curve(_world: &mut BddWorld) {
+    expect::not_implemented("Sweep shows 1 Profile and 1 Curve");
 }
 
 #[then("a solid spring preview appears with OK enabled")]
@@ -119,8 +119,8 @@ fn edit_3d_sketch_and_open_edit_helix(world: &mut BddWorld) {
 }
 
 #[then("the dialog shows diameter 20 mm, pitch 6 mm and 5 revolutions")]
-fn verify_reopened_helix_values(world: &mut BddWorld) {
-    assert_widget_visible(world, "Coil");
+fn verify_reopened_helix_values(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog shows diameter 20 mm, pitch 6 mm and 5 revolutions");
 }
 
 #[when("the user changes the diameter to 24 mm and accepts the helix edit")]
@@ -134,8 +134,8 @@ fn finish_3d_sketch(world: &mut BddWorld) {
 }
 
 #[then("the spring recomputes with the larger helix diameter")]
-fn verify_spring_recomputed_larger(world: &mut BddWorld) {
-    assert_widget_visible(world, "Coil");
+fn verify_spring_recomputed_larger(_world: &mut BddWorld) {
+    expect::not_implemented("the spring recomputes with the larger helix diameter");
 }
 
 #[then("the Model browser still shows Sweep1 and Solid Bodies(1)")]

@@ -5,7 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::shared::{
         assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_widget_disabled, assert_widget_enabled, assert_widget_visible, cancel_part_panel,
+        assert_widget_disabled, assert_widget_enabled, cancel_part_panel,
         click_part_viewport_center, click_part_widget, ensure_live_part, ensure_live_sketch_rect,
         first_body_edge_lengths_mm, open_part_fixture, open_part_panel, replace_part_field_text,
         select_first_body_face, tap_part_key, undo_part_wire,
@@ -31,8 +31,8 @@ fn when_extrude_on_origin_plane(world: &mut BddWorld) {
 }
 
 #[then("Sketch1 opens for profile creation")]
-fn then_first_sketch_is_open(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_first_sketch_is_open(_world: &mut BddWorld) {
+    expect::not_implemented("Sketch1 opens for profile creation");
 }
 
 #[given("a rectangle was drawn in the sketch requested by Extrude")]
@@ -46,8 +46,8 @@ fn when_finish_requested_profile(world: &mut BddWorld) {
 }
 
 #[then("the Extrusion panel shows one selected profile")]
-fn then_waiting_extrusion_shows_profile(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_waiting_extrusion_shows_profile(_world: &mut BddWorld) {
+    expect::not_implemented("the Extrusion panel shows one selected profile");
 }
 
 #[then("a solid preview displays Distance A of 10 mm")]
@@ -104,8 +104,8 @@ fn when_press_extrude_key(world: &mut BddWorld) {
 }
 
 #[then("the extrusion panel reopens for the source sketch")]
-fn then_extrusion_reopens_for_sketch(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_extrusion_reopens_for_sketch(_world: &mut BddWorld) {
+    expect::not_implemented("the extrusion panel reopens for the source sketch");
 }
 
 #[given("Distance A 8 mm and zero taper")]
@@ -177,8 +177,10 @@ fn then_first_extrusion_committed(_world: &mut BddWorld) {
 #[then(
     "Properties stays open for another feature with the carried configuration and fresh input requirements"
 )]
-fn then_configuration_carried(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_configuration_carried(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Properties stays open for another feature with the carried configuration and fresh input requirements",
+    );
 }
 
 #[when("the user cancels the second feature")]
