@@ -141,7 +141,7 @@ fn draw_simple_control(
         PanelControlSpec::CustomView { label, view_id, .. } => {
             draw_custom_view(ui, label, view_id, custom_drawer);
         }
-        _ => {}
+        other => super::table::draw_button_or_table(ui, other, events),
     }
 }
 
@@ -252,7 +252,19 @@ fn draw_radio_choice(
     ui.plain_text(label);
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, label, true);
     for (idx, opt) in options.iter().enumerate() {
+        if idx > 0 {
+            continue_line(ui, opt);
+        }
         draw_radio_option(ui, id, idx, opt, selected, events);
+    }
+}
+
+/// Stay on this line while the next option fits in the panel.
+fn continue_line(ui: &Ui, option: &str) {
+    ui.same_line();
+    let mark = ui.frame_height() + ui.clone_style().item_inner_spacing[0];
+    if ui.content_region_avail()[0] < mark + ui.calc_text_size(option)[0] {
+        ui.new_line();
     }
 }
 
@@ -277,9 +289,6 @@ fn draw_radio_option(
     selected: &mut String,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
-    if idx > 0 {
-        ui.same_line();
-    }
     let is_selected = selected == opt;
     let clicked = ui.radio_row(format!("{opt}##rad-{id}-{idx}"), is_selected);
     let checked = Some(is_selected || clicked);

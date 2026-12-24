@@ -283,7 +283,10 @@ fn shell_control_semantics(control: &PanelControlSpec) -> (accesskit::Role, &str
         C::QuantityInput {
             label, expression, ..
         } => (Role::TextInput, label.as_str(), expression.clone()),
-        C::Selector { label, .. } => (Role::Button, label.as_str(), String::new()),
+        C::Selector { label, .. } | C::Button { label, .. } => {
+            (Role::Button, label.as_str(), String::new())
+        }
+        C::Table { id, .. } => (Role::Table, id.as_str(), String::new()),
         C::CustomView { label, .. } => (Role::GenericContainer, label.as_str(), String::new()),
     }
 }

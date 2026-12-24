@@ -46,6 +46,7 @@ pub enum PartPanelKind {
     RepairBodies,
     CopyObject,
     Derive,
+    IPart,
 }
 
 struct PartPanelMeta {
@@ -353,6 +354,13 @@ const PART_PANEL_META: &[PartPanelMeta] = &[
         "Derive",
         "Enter the path of the Part to derive from",
     ),
+    meta(
+        PartPanelKind::IPart,
+        "Part.CreateIPart",
+        "Manage.CreateIPart",
+        "iPart Author",
+        "Choose the columns of the table and enter the values of each member",
+    ),
 ];
 
 const _: () = assert!(PART_PANEL_META.len() == PartPanelKind::ALL.len());
@@ -400,6 +408,7 @@ impl PartPanelKind {
         Self::RepairBodies,
         Self::CopyObject,
         Self::Derive,
+        Self::IPart,
     ];
 
     /// Canonical `Part.*` command ID for this Part panel.

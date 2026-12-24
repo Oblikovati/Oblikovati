@@ -36,7 +36,6 @@ const FAMILIES: [&str; 22] = [
 /// `View.Navigate` is not a product command: those steps use it in place of a click on the sketch.
 const STEP_COMMANDS_WITHOUT_WORK: &[&str] = &[
     "Inspect.Measure",
-    "Part.CreateIPart",
     "Part.Decal",
     "Part.ExportObjects",
     "Part.ExtractIFeature",

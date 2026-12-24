@@ -123,6 +123,8 @@ mod fit_mesh_face_tests;
 #[cfg(test)]
 mod imate_simplify_repair_tests;
 #[cfg(test)]
+mod ipart_author_tests;
+#[cfg(test)]
 mod item_outline_tests;
 #[cfg(test)]
 mod item_pick_tests;

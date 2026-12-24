@@ -8,6 +8,7 @@ use crate::{
     types::WorkspaceError,
     workspace::Workspace,
     workspace_assembly_commit::commit_assembly_tool,
+    workspace_desktop::IPART_AUTHOR,
     workspace_state::WorkspaceState,
 };
 use oblikovati_api::wire::{CommandLineResult, SubmitCommandLineArgs};
@@ -214,6 +215,13 @@ fn commit_part_tool(
         return crate::part_panel_commit::commit_part_feature_edit(
             state, doc_id, target_id, spec, values, source,
         );
+    }
+    if tool.command_id() == IPART_AUTHOR {
+        state.edit_part(doc_id, "Edit iPart Table", |part| {
+            part.adopt_ipart_table(values)
+        })?;
+        state.evaluate_part(doc_id)?;
+        return Ok("Stored the iPart table".into());
     }
     if tool.command_id().starts_with("Sketch3D.") {
         return crate::workspace_sketch3d_commit::commit_sketch3d_repl_tool(

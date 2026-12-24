@@ -3,6 +3,7 @@
 //! `oblikovati_command_core::PropertyPanelSpec` with zero per-feature dialog structs.
 
 mod controls;
+mod table;
 mod values;
 
 use crate::dockable_lifecycle::{DockRegistry, DockableState};

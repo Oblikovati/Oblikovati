@@ -19,21 +19,10 @@ fn apply_value_to_control(
     field_id: &str,
     value: &PanelValue,
 ) -> bool {
-    if control_id(control) != Some(field_id) {
+    if control.id() != field_id {
         return false;
     }
     apply_scalar_value(control, value) || apply_state_value(control, value)
-}
-
-fn control_id(control: &PanelControlSpec) -> Option<&str> {
-    match control {
-        PanelControlSpec::QuantityInput { id, .. }
-        | PanelControlSpec::EnumChoice { id, .. }
-        | PanelControlSpec::TextInput { id, .. }
-        | PanelControlSpec::Selector { id, .. }
-        | PanelControlSpec::Toggle { id, .. } => Some(id.as_str()),
-        _ => None,
-    }
 }
 
 fn apply_scalar_value(control: &mut PanelControlSpec, value: &PanelValue) -> bool {

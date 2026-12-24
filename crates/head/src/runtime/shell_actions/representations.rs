@@ -27,6 +27,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         })
     }
 
+    pub(super) fn activate_ipart_member(&mut self, member: u64) -> Result<(), String> {
+        let part = self.workspace.active_document_id();
+        let part = part.ok_or_else(|| format!("iPart member {member}: expected an open part"))?;
+        let changed = self
+            .workspace
+            .edit_part(part, "Activate iPart Member", |part| {
+                part.activate_ipart_member(member)
+            });
+        changed.map_err(|cause| cause.to_string())?;
+        self.sync_display_from_workspace().map(|_| ())
+    }
+
     /// An active view shows the model from its saved camera, or from its standard side.
     fn show_design_view(&mut self, id: u64) -> Result<(), String> {
         let method = METHOD_PART_DESIGN_VIEWS_ACTIVATE;

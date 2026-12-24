@@ -180,6 +180,20 @@ fn a_model_state_can_be_activated_and_duplicated() {
 }
 
 #[test]
+fn the_member_table_of_an_ipart_opens_and_activates_a_member() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = part();
+    let browser = probe.request.commands.browser.as_mut().unwrap();
+    browser.ipart_members = vec![(1, "Plate-01".into(), true), (2, "Plate-02".into(), false)];
+    let actions = probe.choose("Table", "Edit Table");
+    assert_eq!(actions, [GuiShellAction::Command("Manage.CreateIPart")]);
+    open_branch(&mut probe, "Table");
+    let actions = probe.choose("Plate-02", "Activate");
+    assert!(asks(&actions, &GuiBrowserChoice::ActivateIpartMember(2)));
+    assert!(probe.choose("Plate-01", "Activate").is_empty());
+}
+
+#[test]
 fn a_design_view_can_be_activated_saved_and_locked() {
     let _lease = crate::test_context::acquire();
     let mut probe = part();
@@ -248,18 +262,10 @@ fn each_shell_panel_has_controls_with_their_own_names() {
     for &kind in ShellPanelKind::ALL {
         let spec = crate::declarative::shell_panel_specs::build_shell_panel_spec(kind);
         let controls = spec.sections.iter().flat_map(|section| &section.controls);
-        let ids: Vec<_> = controls.map(control_id).collect();
+        let ids: Vec<_> = controls
+            .map(oblikovati_command_core::PanelControlSpec::id)
+            .collect();
         let unique: std::collections::BTreeSet<_> = ids.iter().collect();
         assert!(!ids.is_empty() && unique.len() == ids.len(), "{kind:?}");
-    }
-}
-
-fn control_id(control: &oblikovati_command_core::PanelControlSpec) -> &str {
-    use oblikovati_command_core::PanelControlSpec as Control;
-    match control {
-        Control::Toggle { id, .. }
-        | Control::TextInput { id, .. }
-        | Control::EnumChoice { id, .. } => id,
-        other => panic!("{other:?}: expected a toggle, a text, or a choice"),
     }
 }

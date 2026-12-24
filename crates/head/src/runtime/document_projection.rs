@@ -219,6 +219,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let changes = part.document().model_states().suppression_table();
             representations::model_states(states, changes)
         });
+        browser.ipart_members = part
+            .map(|part| part.document().ipart_members())
+            .unwrap_or_default();
         let views: Option<PartDesignViewsResult> =
             self.query(METHOD_PART_DESIGN_VIEWS_LIST, issues);
         browser.part_design_views = views

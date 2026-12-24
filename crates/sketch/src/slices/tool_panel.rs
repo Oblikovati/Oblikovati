@@ -26,18 +26,7 @@ pub(crate) fn panel_has_control(spec: &PropertyPanelSpec, field_id: &str) -> boo
     spec.sections
         .iter()
         .flat_map(|s| &s.controls)
-        .any(|c| control_id(c) == field_id)
-}
-
-fn control_id(ctrl: &PanelControlSpec) -> &str {
-    match ctrl {
-        PanelControlSpec::Selector { id, .. }
-        | PanelControlSpec::QuantityInput { id, .. }
-        | PanelControlSpec::EnumChoice { id, .. }
-        | PanelControlSpec::Toggle { id, .. }
-        | PanelControlSpec::TextInput { id, .. }
-        | PanelControlSpec::CustomView { id, .. } => id,
-    }
+        .any(|c| c.id() == field_id)
 }
 
 fn controls_for(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {

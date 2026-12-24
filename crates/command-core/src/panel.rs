@@ -103,6 +103,47 @@ pub enum PanelControlSpec {
         label: String,
         view_id: CustomViewId,
     },
+    /// A push button. A click gives its field the value [`PanelValue::Toggle`] with `true`.
+    Button {
+        id: String,
+        label: String,
+        enabled: bool,
+    },
+    /// Rows of fields with one title for each column. A row action gives the field with the
+    /// identity of the row the value [`PanelValue::Choice`] with the name of the action.
+    Table {
+        id: String,
+        columns: Vec<String>,
+        rows: Vec<(String, Vec<PanelControlSpec>)>,
+        row_actions: Vec<String>,
+    },
+}
+
+impl PanelControlSpec {
+    /// The identity of the field that this control changes.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PanelControlSpec;
+    /// let grounded = PanelControlSpec::Toggle {
+    ///     id: "grounded".into(),
+    ///     label: "Grounded".into(),
+    ///     checked: false,
+    /// };
+    /// assert_eq!(grounded.id(), "grounded");
+    /// ```
+    pub fn id(&self) -> &str {
+        match self {
+            Self::Selector { id, .. }
+            | Self::QuantityInput { id, .. }
+            | Self::EnumChoice { id, .. }
+            | Self::Toggle { id, .. }
+            | Self::TextInput { id, .. }
+            | Self::CustomView { id, .. }
+            | Self::Button { id, .. }
+            | Self::Table { id, .. } => id,
+        }
+    }
 }
 
 /// Named grouping of controls within a [`PropertyPanelSpec`].

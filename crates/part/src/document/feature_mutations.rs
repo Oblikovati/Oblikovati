@@ -159,6 +159,12 @@ impl PartDocument {
             .get(id)
             .map_err(|e| validation_err("set suppressed", e))?
             .suppressed();
+        let factory = self.extras.ipart_factory.as_mut();
+        if factory.is_some_and(|table| table.set_suppressed(id.0, suppressed)) {
+            // The member table has this feature, and its value is the one that the part uses.
+            self.bump_generation();
+            return Ok(());
+        }
         self.extras
             .model_states
             .set_suppressed(id.0, authored, suppressed);

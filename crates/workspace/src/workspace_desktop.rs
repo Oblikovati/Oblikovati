@@ -54,6 +54,9 @@ pub struct WorkspaceDisplaySnapshot {
     pub display_mode: DisplayModeEnum,
 }
 
+/// The command of the member table; its editor needs the open part (#4424).
+pub(crate) const IPART_AUTHOR: &str = "Manage.CreateIPart";
+
 impl<F: DocumentFiles> Workspace<F> {
     /// Return the live authoring environment (e.g. Base vs Sketch) synced to `CommandCatalog`.
     ///
@@ -270,11 +273,21 @@ impl WorkspaceState {
         if let Some(tool) = self.try_edit_active_part(mode) {
             return Ok(tool);
         }
+        if command_id == IPART_AUTHOR {
+            return self.ipart_author();
+        }
         let resolved_id =
             crate::workspace_sketch3d_commit::resolve_enabled_command_id(self, command_id)?;
         start_slice_tool(&resolved_id, mode, self.active_part_parameters()).ok_or_else(|| {
             WorkspaceError::NotFound(format!("interactive tool for command {command_id:?}"))
         })
+    }
+
+    fn ipart_author(&self) -> Result<Box<dyn InteractiveTool>, WorkspaceError> {
+        let id = self.active_document_id().ok_or_else(|| {
+            WorkspaceError::Invalid(format!("{IPART_AUTHOR}: expected an active part"))
+        })?;
+        Ok(self.require_part(id)?.document().ipart_author())
     }
 
     fn try_edit_active_part(&self, mode: ToolLaunchMode) -> Option<Box<dyn InteractiveTool>> {

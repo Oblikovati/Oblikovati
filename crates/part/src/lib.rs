@@ -11,6 +11,7 @@ mod eval;
 mod eval_source;
 mod feature;
 mod features;
+mod ipart_author;
 mod ipart_factory;
 mod kernel;
 mod model_state;

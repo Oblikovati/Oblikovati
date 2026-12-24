@@ -86,6 +86,10 @@ fn insert_control_value(control: &PanelControlSpec, out: &mut BTreeMap<String, P
         PanelControlSpec::TextInput { id, value, .. } => {
             out.insert(id.clone(), PanelValue::Text(value.clone()));
         }
-        PanelControlSpec::Selector { .. } | PanelControlSpec::CustomView { .. } => {}
+        // The tool itself has the state of a table.
+        PanelControlSpec::Selector { .. }
+        | PanelControlSpec::CustomView { .. }
+        | PanelControlSpec::Button { .. }
+        | PanelControlSpec::Table { .. } => {}
     }
 }

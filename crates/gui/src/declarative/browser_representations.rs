@@ -38,11 +38,45 @@ impl<'a> RepresentationRows<'a> {
                 self.row(&state_row(member, active), None, actions);
             }
         }
+        if !browser.ipart_members.is_empty() {
+            self.ipart_table(&browser.ipart_members, actions);
+        }
         if let Some(views) = &browser.part_design_views
             && let Some(_branch) = self.branch("View", self.views_open)
         {
             for view in views.list() {
                 self.row(&view_row(view), Some(view), actions);
+            }
+        }
+    }
+
+    /// The members of an iPart; the menu of the branch opens the table (#4424).
+    fn ipart_table(&self, members: &[(u64, String, bool)], actions: &mut Vec<GuiShellAction>) {
+        let ui = self.ui;
+        let branch = self.branch("Table", false);
+        let free = !self.state.transaction_open;
+        if let Some(_menu) = ui.begin_popup_context_item()
+            && crate::accessibility::menu_item_enabled(ui, "Edit Table", free)
+        {
+            actions.push(GuiShellAction::Command("Manage.CreateIPart"));
+        }
+        if branch.is_none() {
+            return;
+        }
+        for (id, name, active) in members {
+            let _id = ui.push_id(format!("ipart-member-{id}"));
+            let mark = if *active { " (Active)" } else { "" };
+            let row = ui.choice_row_config(format!("{name}{mark}###row"));
+            row.selected(*active).build();
+            crate::accessibility::record_tree_item(ui, name, true);
+            let mut activate =
+                ui.is_item_hovered() && ui.is_mouse_double_clicked(MouseButton::Left);
+            if let Some(_menu) = ui.begin_popup_context_item() {
+                activate |=
+                    crate::accessibility::menu_item_enabled(ui, "Activate", free && !active);
+            }
+            if activate && !active {
+                actions.push(self.action(GuiBrowserChoice::ActivateIpartMember(*id)));
             }
         }
     }
