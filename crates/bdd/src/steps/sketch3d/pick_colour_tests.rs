@@ -1,23 +1,40 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{differ, parse, target_color};
+use super::{new_color, parse, target_colors};
 use crate::steps::drawing::frame_probe::RgbaImage;
 
-#[test]
-fn the_line_near_the_middle_gives_the_color() {
+const LINE: [i32; 3] = [150, 140, 255];
+const HIGHLIGHT: [i32; 3] = [60, 200, 220];
+
+fn picture(line: &[[i32; 3]]) -> RgbaImage {
     let mut pixels = vec![20_u8; 40 * 40 * 4];
-    let at = (18 * 40 + 22) * 4;
-    pixels[at..at + 3].copy_from_slice(&[150, 140, 255]);
-    let img = RgbaImage {
+    for (index, color) in line.iter().enumerate() {
+        let at = (18 * 40 + 20 + index) * 4;
+        pixels[at..at + 3].copy_from_slice(&color.map(|channel| channel as u8));
+    }
+    RgbaImage {
         width: 40,
         height: 40,
         pixels,
-    };
-    assert_eq!(target_color(&img), [150, 140, 255]);
-    assert_eq!(parse(&format!("{:?}", target_color(&img))), [150, 140, 255]);
+    }
 }
 
 #[test]
-fn a_small_difference_is_the_same_color() {
-    assert!(!differ([150, 140, 255], [140, 150, 240]));
-    assert!(differ([150, 140, 255], [90, 220, 200]));
+fn the_kept_colors_are_the_colors_near_the_middle() {
+    let colors = target_colors(&picture(&[LINE]));
+    assert_eq!(colors, [[20; 3], LINE]);
+    assert_eq!(parse(&format!("{colors:?}")), colors);
+}
+
+#[test]
+fn a_highlight_that_leaves_a_part_of_the_line_is_a_new_color() {
+    let before = target_colors(&picture(&[LINE]));
+    let now = target_colors(&picture(&[LINE, HIGHLIGHT]));
+    assert_eq!(new_color(&before, &now), Some(HIGHLIGHT));
+}
+
+#[test]
+fn a_small_difference_is_not_a_new_color() {
+    let before = target_colors(&picture(&[LINE]));
+    let now = target_colors(&picture(&[[140, 150, 240]]));
+    assert_eq!(new_color(&before, &now), None);
 }

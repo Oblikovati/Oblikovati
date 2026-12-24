@@ -121,5 +121,13 @@ fn tooltip_describes_parallel(world: &mut BddWorld) {
     "the tooltip lists sketch geometry, axes, planes, spline handles, and model geometry as possible inputs"
 )]
 fn tooltip_lists_parallel_inputs(world: &mut BddWorld) {
-    assert_tooltip_any(world, "Parallel", &["sketch", "geometry", "axes"]);
+    for input in [
+        "sketch",
+        "axes",
+        "planes",
+        "spline handles",
+        "model geometry",
+    ] {
+        assert_tooltip_any(world, "Parallel", &[input]);
+    }
 }

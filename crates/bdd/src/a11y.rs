@@ -50,7 +50,14 @@ impl A11yNode {
 pub(crate) const ROLE_ALIASES: &[(&str, &[&str])] = &[
     (
         "button",
-        &["push button", "button", "controltype.button", "axbutton"],
+        // AT-SPI names a button that has a state "toggle button".
+        &[
+            "push button",
+            "toggle button",
+            "button",
+            "controltype.button",
+            "axbutton",
+        ],
     ),
     (
         "tab",

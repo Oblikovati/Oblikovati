@@ -70,6 +70,16 @@ pub(super) fn selection_is(world: &BddWorld, wanted: &[bool]) {
     );
 }
 
+/// Click the glyph `index` with the mouse.
+///
+/// # Example
+/// `marks::click(world, 0)`
+pub(super) fn click(world: &mut BddWorld, index: usize) {
+    let at = place(world, index);
+    let clicked = world.click_at(at);
+    clicked.unwrap_or_else(|error| panic!("click glyph {index}: {error}"));
+}
+
 /// The middle of the glyph `index`, for a click.
 ///
 /// # Example

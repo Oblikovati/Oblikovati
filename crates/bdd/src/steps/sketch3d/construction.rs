@@ -194,6 +194,10 @@ fn clear_selection_in_empty_space(world: &mut BddWorld) {
 }
 
 #[when("the user clicks the arc")]
+fn click_the_arc(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_nth_entity(world, "arc", 0);
+}
+
 #[when("the user clicks the arc body away from its endpoints")]
 #[when("the user clicks the spline body")]
 #[when("the user clicks the spline body away from its vertices without a modifier")]
