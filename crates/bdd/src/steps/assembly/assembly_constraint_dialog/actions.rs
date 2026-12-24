@@ -51,9 +51,12 @@ const MOTION_TYPES: &[&str] = &["Rotation", "Rotation-Translation"];
 /// Center of the first live non-button widget named `widget`, when it has bounds.
 fn input_widget_center(world: &BddWorld, widget: &str) -> Option<[i16; 2]> {
     let nodes = world.query_widgets().expect("query live AccessKit widgets");
-    let input = nodes.iter().find(|n| {
+    let mut named = nodes.iter().filter(|n| {
         n.name.eq_ignore_ascii_case(widget) && n.role != "push button" && n.role != "button"
-    })?;
+    });
+    // A field can have its name also in a label beside it; a click on the label gives no focus.
+    let first = named.clone().next();
+    let input = named.find(|n| n.role == "text" || n.role == "entry").or(first)?;
     input.bounds.map(bounds_center)
 }
 

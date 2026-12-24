@@ -17,7 +17,7 @@ use imgui::Ui;
 use std::rc::Rc;
 
 const WINDOW: &str = "Place Component";
-const SIZE: [f32; 2] = [980., 500.];
+const SIZE: [f32; 2] = [980., 520.];
 const PREVIEW_HEIGHT: f32 = 160.;
 /// The API places the active state of a file, thus each list has one entry.
 const MODEL_STATES: [&str; 1] = ["[Primary]"];
