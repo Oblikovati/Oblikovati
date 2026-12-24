@@ -5,6 +5,8 @@ use crate::icons::{GuiRibbonIcons, IconGlyph, IconSize};
 
 pub(crate) const DENSITY_CONTROL_WIDTH: f32 = 52.;
 const DISPLAY_OPTIONS: &str = "Ribbon Display Options";
+/// The room for the longest row with its mark, from the right edge of the ribbon.
+const MENU_WIDTH: f32 = 180.;
 const DENSITY_BUTTON_SIZE: [f32; 2] = [24., 22.];
 
 impl RibbonDisplayState {
@@ -76,6 +78,9 @@ impl RibbonDisplayState {
         }
         self.keep_temporary_on_click =
             ui.is_item_hovered() && ui.is_mouse_clicked(imgui::MouseButton::Left);
+        // The menu is below the tabs, thus the panel selector beside this button stays free.
+        let edge = ui.window_pos()[0] + ui.window_size()[0];
+        crate::widget_abi::next_window_position(ui, [edge - MENU_WIDTH, bottom + 6.]);
         if let Some(_menu) = ui.popup_menu("##ribbon-display-menu") {
             self.menu(ui);
         } else {

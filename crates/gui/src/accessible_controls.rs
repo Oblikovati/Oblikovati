@@ -103,6 +103,7 @@ impl AccessibleControls for Ui {
             selected: None,
             flags: SelectableFlags::empty(),
             size: [0., 0.],
+            role: Role::ListItem,
         }
     }
 
@@ -338,6 +339,7 @@ pub(crate) struct ChoiceRow<'ui> {
     selected: Option<bool>,
     flags: SelectableFlags,
     size: [f32; 2],
+    role: Role,
 }
 
 impl ChoiceRow<'_> {
@@ -362,12 +364,18 @@ impl ChoiceRow<'_> {
         self
     }
 
+    /// The row shows a page, as a tab in a column does.
+    pub(crate) fn tab_role(mut self) -> Self {
+        self.role = Role::Tab;
+        self
+    }
+
     pub(crate) fn build(self) -> bool {
         let row = self.ui.selectable_config(&self.label).flags(self.flags);
         let chosen = self.selected.unwrap_or(false);
         let clicked = row.selected(chosen).size(self.size).build();
         let enabled = !self.flags.contains(SelectableFlags::DISABLED);
-        record_last_item_checked(self.ui, Role::ListItem, &self.label, enabled, self.selected);
+        record_last_item_checked(self.ui, self.role, &self.label, enabled, self.selected);
         clicked
     }
 }

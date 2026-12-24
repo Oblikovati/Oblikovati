@@ -258,9 +258,10 @@ pub(crate) fn follow_view_click(
     let scale = view.layout_scale;
     let document = state.document.unwrap_or(0);
     let pixel = [(x * scale[0]) as i32, (y * scale[1]) as i32];
-    if context_click {
+    // The right-click that closes the panel list only chooses the face, without its menu (#3856).
+    if context_click && !selector_context_gesture {
         actions.push(GuiShellAction::ContextClickModel { document, pixel });
-    } else if left_click {
+    } else {
         actions.push(GuiShellAction::ClickModel {
             document,
             pixel,

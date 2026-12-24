@@ -269,6 +269,9 @@ impl RibbonDisplayState {
             if ui.menu_row_config(panel.label()).selected(shown).build() {
                 self.toggle_panel(tab, *panel);
                 self.finish_title_context_selection();
+                if self.mode == RibbonDisplay::Tabs {
+                    self.temporary = None;
+                }
             }
         }
     }

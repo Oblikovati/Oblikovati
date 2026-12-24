@@ -99,7 +99,7 @@ pub(crate) fn ribbon_band(
         crate::accessibility::record_current_window(
             ui,
             crate::GuiAccessibleRole::Toolbar,
-            "Ribbon",
+            band_name(owners.ribbon.display.placement),
         );
         ribbon_contents(
             ui,
@@ -111,7 +111,7 @@ pub(crate) fn ribbon_band(
             actions,
         );
         if !owners.quick_access.command_took_right_click {
-            request_context_menu_when_clicked(ui, owners.ribbon);
+            tab_click::request_context_menu_when_clicked(ui, owners.ribbon);
         }
         let tab = owners.ribbon.active;
         let panels = crate::ribbon_panels::panels_for_placement(
@@ -152,6 +152,15 @@ pub(crate) fn ribbon_band(
         &owners.ribbon.tips,
     );
     height + owners.quick_access.below_height(owners.icons)
+}
+
+/// The band at the top keeps the File button when the ribbon is at a side (#4404).
+fn band_name(placement: RibbonPlacement) -> &'static str {
+    if placement == RibbonPlacement::Top {
+        "Ribbon"
+    } else {
+        "Application bar"
+    }
 }
 
 fn apply_key_tip(
@@ -240,14 +249,6 @@ fn apply_key_tip(
         Some(KeyTipAction::Extrude) | None => {}
     }
     false
-}
-fn request_context_menu_when_clicked(ui: &Ui, ribbon: &mut DocumentRibbon) {
-    let hovered = ui.is_window_hovered_with_flags(imgui::WindowHoveredFlags::CHILD_WINDOWS);
-    if hovered && ui.is_mouse_clicked(imgui::MouseButton::Right) {
-        ribbon
-            .display
-            .request_context_menu(ribbon.panels.context_title.take());
-    }
 }
 fn begin_ribbon_band(ui: &Ui, width: f32, height: f32) -> Option<imgui::WindowToken<'_>> {
     // #3798: chrome owns a fixed band; wheel input must never move its commands.
