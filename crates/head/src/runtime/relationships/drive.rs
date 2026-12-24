@@ -5,7 +5,7 @@
 use super::{
     definition::{saved_draft, value_text},
     id_of,
-    modify::{Modify, Parameter, change, parameters},
+    modify::{Modify, Parameter, change, drivable},
     window::Segments,
 };
 use crate::runtime::DesktopRuntime;
@@ -148,11 +148,7 @@ fn path(from: f64, to: f64, step: f64) -> impl Iterator<Item = f64> {
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn open_drive(&mut self, key: RelationshipKey) -> Result<(), String> {
         let record = self.relationship_record(key)?;
-        let mut found = parameters(&record);
-        // The gap of a joint that moves is a size and not its motion.
-        if found.len() > 1 {
-            let _ = found.remove(0);
-        }
+        let found = drivable(&record);
         let name = saved_draft(&record)?.name;
         let first = found.first().ok_or_else(|| {
             format!("Drive {name}: expected a relationship with an offset, an angle, or a motion")

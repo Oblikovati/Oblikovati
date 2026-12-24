@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The rows of the constraints and joints in the Model Browser, and the commands of their menu.
 
-use super::{definition::value_text, id_of, key_of, modify::has_motion};
+use super::{
+    definition::value_text,
+    id_of, key_of,
+    modify::{can_drive, has_motion},
+};
 use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
 use oblikovati_api::wire::{
     AssemblyConstraintInfo, JointInfo, METHOD_ASSEMBLY_JOINTS_SET_STATE, SetJointStateArgs,
@@ -28,6 +32,7 @@ pub(in crate::runtime) fn browser_row(
                 suppressed: info.suppressed,
                 shown: *shown,
                 moves: has_motion(record),
+                drives: can_drive(record),
                 healthy,
                 other_half: None,
                 guards: None,
@@ -42,9 +47,11 @@ pub(in crate::runtime) fn browser_row(
                 suppressed: info.suppressed,
                 shown: *shown,
                 moves: has_motion(record),
+                drives: can_drive(record),
                 healthy,
                 other_half: None,
                 guards: Some(GuiJointGuards {
+                    has_motion: info.type_ != "rigid",
                     locked: info.locked,
                     protected: info.protected,
                 }),

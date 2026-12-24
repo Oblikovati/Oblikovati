@@ -18,8 +18,10 @@ pub struct GuiBrowserRelationship {
     pub suppressed: bool,
     /// The glyph is on in the model view.
     pub shown: bool,
-    /// The relationship has a value or a motion that Drive and Modify can change.
+    /// The relationship has a value or a motion that Modify can change.
     pub moves: bool,
+    /// Drive can play the relationship. The gap of a joint is a size and not a motion.
+    pub drives: bool,
     /// The solver holds the relationship together with the others.
     pub healthy: bool,
     /// The component on the other side, below the row of a component; none for the assembly.
@@ -31,6 +33,8 @@ pub struct GuiBrowserRelationship {
 /// The lock keeps the position of a joint; the protection refuses relationships against it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GuiJointGuards {
+    /// A rigid joint has no motion to lock or to protect.
+    pub has_motion: bool,
     pub locked: bool,
     pub protected: bool,
 }

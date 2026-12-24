@@ -64,8 +64,11 @@ impl ComponentRows<'_> {
             }
         };
         item("Edit", false, can_change, GuiRelationshipChoice::Edit);
-        let can_move = can_change && !suppressed && row.moves;
-        item("Drive", false, can_move, GuiRelationshipChoice::Drive);
+        // A joint without a motion has no Drive at all.
+        if row.drives || row.guards.is_none() {
+            let can_drive = can_change && !suppressed && row.drives;
+            item("Drive", false, can_drive, GuiRelationshipChoice::Drive);
+        }
         let can_modify = can_change && row.moves;
         item("Modify", false, can_modify, GuiRelationshipChoice::Modify);
         let suppress = GuiRelationshipChoice::Suppress(!suppressed);
@@ -81,7 +84,7 @@ impl ComponentRows<'_> {
         };
         item(repeat, false, can_change, GuiRelationshipChoice::Repeat);
         if let Some(guards) = row.guards {
-            let can_guard = can_change && !suppressed;
+            let can_guard = can_change && !suppressed && guards.has_motion;
             let lock = GuiRelationshipChoice::Lock(!guards.locked);
             item("Lock", guards.locked, can_guard, lock);
             let protect = GuiRelationshipChoice::Protect(!guards.protected);

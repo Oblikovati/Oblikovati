@@ -138,6 +138,7 @@ fn mate() -> crate::GuiBrowserRelationship {
         suppressed: false,
         shown: true,
         moves: true,
+        drives: true,
         healthy: true,
         other_half: None,
         guards: None,
@@ -165,6 +166,25 @@ fn the_menu_of_a_relationship_changes_it() {
         let wanted = GuiBrowserChoice::Relationship { id, choice };
         assert!(asks(&probe.choose("Mate:1", label), &wanted), "{label}");
     }
+}
+
+/// The scenarios of the joint dialog: a Ball joint has no Drive, and a Rigid joint has no motion to
+/// lock (#4433).
+#[test]
+fn a_joint_without_a_motion_has_no_drive() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    let browser = probe.request.commands.browser.as_mut().unwrap();
+    browser.assembly_relationships = vec![crate::GuiBrowserRelationship {
+        drives: false,
+        guards: Some(crate::GuiJointGuards::default()),
+        ..mate()
+    }];
+    let _ = probe.choose("Mate:1", "Lock");
+    assert!(!probe.find("Lock").enabled);
+    assert!(probe.find("Modify").enabled);
+    let widgets = probe.frame(Vec::new()).accessible_widgets;
+    assert!(widgets.iter().all(|widget| widget.label != "Drive"));
 }
 
 #[test]

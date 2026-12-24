@@ -65,6 +65,7 @@ fn model_browser_renders_part_assembly_and_drawing_trees_with_dialogs() {
             suppressed: false,
             shown: true,
             moves: true,
+            drives: true,
             healthy: true,
             other_half: None,
             guards: None,

@@ -96,6 +96,18 @@ pub(super) fn has_motion(record: &RelationshipRecord) -> bool {
     !parameters(record).is_empty()
 }
 
+/// The parameters that Drive can play: the value of a constraint, or the motions of a joint.
+pub(super) fn drivable(record: &RelationshipRecord) -> Vec<Parameter> {
+    let is_joint = matches!(record, RelationshipRecord::Joint { .. });
+    let mut found = parameters(record);
+    found.retain(|own| !is_joint || own.is_motion());
+    found
+}
+
+pub(super) fn can_drive(record: &RelationshipRecord) -> bool {
+    !drivable(record).is_empty()
+}
+
 /// The change that gives `values` to the parameters.
 pub(super) fn change(key: RelationshipKey, values: &[(Parameter, f64)]) -> RelationshipChange {
     if let (RelationshipKey::Constraint(_), [(_, value)]) = (key, values) {
