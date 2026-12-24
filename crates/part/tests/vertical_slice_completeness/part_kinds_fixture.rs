@@ -50,7 +50,7 @@ impl PartFixture {
         self.add_feature(
             featureargs::KIND_COIL,
             json!({
-                "sketchIndex": sketch.0, "profileIndex": 0, "axisRef": format!("entity/{axis}"),
+                "sketchIndex": self.position(sketch), "profileIndex": 0, "axisRef": format!("entity/{axis}"),
                 "pitch": "30 mm", "revolutions": "1",
             }),
         )
@@ -62,7 +62,7 @@ impl PartFixture {
         let sketch = self.doc.add_sketch("Mark", xy_plane(4.0), square).unwrap();
         self.add_feature(
             featureargs::KIND_EMBOSS,
-            json!({ "sketchIndex": sketch.0, "profileIndex": 0, "depth": "1 mm" }),
+            json!({ "sketchIndex": self.position(sketch), "profileIndex": 0, "depth": "1 mm" }),
         )
     }
 
@@ -72,7 +72,7 @@ impl PartFixture {
         let tower = rect_sketch_2d(0.0, 0.0, 1.0, 4.0);
         let tower = self.doc.add_sketch("Tower", xy_plane(0.0), tower).unwrap();
         let tower = json!({
-            "sketchIndex": tower.0, "distance": "80 mm", "operation": "join",
+            "sketchIndex": self.position(tower), "distance": "80 mm", "operation": "join",
         });
         self.add_feature(featureargs::KIND_EXTRUDE, tower);
         let line = line_sketch_2d([1.0, 7.0], [3.0, 4.0]);
@@ -80,7 +80,7 @@ impl PartFixture {
         self.add_feature(
             featureargs::KIND_RIB,
             json!({
-                "sketchIndex": sketch.0, "profileIndex": 0, "thickness": "2 mm",
+                "sketchIndex": self.position(sketch), "profileIndex": 0, "thickness": "2 mm",
                 "direction": "parallelToSketchPlane", "thickenSide": "side2", "toNext": true,
             }),
         )

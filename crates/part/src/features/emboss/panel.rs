@@ -32,7 +32,7 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         ("FromPlane", "fromPlane"),
     ];
     let args = json!({
-        "sketchIndex": sketch,
+        "sketchIndex": sketch.index,
         "profileIndex": profile,
         "depth": input.expression("depth")?,
         "type": input.choice_as("mode", &modes)?,

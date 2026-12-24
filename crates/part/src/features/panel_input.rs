@@ -20,7 +20,7 @@ mod pick;
 mod selected_item;
 mod surface_pick;
 pub(crate) use datum_link::VertexOrPoint;
-pub(crate) use pick::{SketchPick, TargetPick, along};
+pub(crate) use pick::{PickedSketch, SketchPick, TargetPick, along};
 pub(crate) use selected_item::{SelectedItem, selected_item};
 pub(crate) use surface_pick::point_text;
 

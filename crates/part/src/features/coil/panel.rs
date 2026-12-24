@@ -4,7 +4,7 @@ use crate::{
     feature::sketch_coil::CoilEndTreatment,
     features::{
         field::{choice, one_pick, quantity, size, toggle},
-        panel_input::{PanelInput, PanelRequest},
+        panel_input::{PanelInput, PanelRequest, PickedSketch},
         spec::{open_section, prelude::*},
     },
 };
@@ -87,7 +87,7 @@ pub(super) const END: EndFields = EndFields {
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let (sketch, profile) = input.profile("profile")?;
     let mut args = json!({
-        "sketchIndex": sketch,
+        "sketchIndex": sketch.index,
         "profileIndex": profile,
         "axisRef": axis_ref(input, sketch)?,
         "flipDirection": input.toggle("flip_axis")?,
@@ -106,7 +106,7 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
 }
 
 /// A line of the profile sketch, or an axis of the part.
-fn axis_ref(input: &mut PanelInput<'_>, sketch: u64) -> Result<String, DomainError> {
+fn axis_ref(input: &mut PanelInput<'_>, sketch: PickedSketch) -> Result<String, DomainError> {
     let item = input.single_pick("axis")?;
     if !item.starts_with("sketch:") {
         return Ok(item);

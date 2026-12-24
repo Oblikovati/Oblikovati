@@ -4,7 +4,7 @@
 
 use crate::{types::WorkspaceError, workspace::Workspace};
 use oblikovati_part::{PartDesignViewSection, SectionPlaneSpec, SectionViewMode};
-use oblikovati_sketch::{Sketch2D, SketchEntityId};
+use oblikovati_sketch::{DocumentSketchId, DocumentSketches, Sketch2D, SketchEntityId};
 use oblikovati_storage::DocumentFiles;
 
 impl<F: DocumentFiles> Workspace<F> {
@@ -74,10 +74,47 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     fn active_sketch_geometry(&self, sketch_index: i64) -> Option<&Sketch2D> {
-        let doc_id = self.state.active_document_id()?;
-        let part = self.state.require_part(doc_id).ok()?;
-        let sketch = part.document().sketches().at_wire_index(sketch_index);
+        let sketch = self.active_sketches()?.at_wire_index(sketch_index);
         sketch.ok().map(|item| item.geometry())
+    }
+
+    fn active_sketches(&self) -> Option<&DocumentSketches> {
+        let document = self.state.active_document_id()?;
+        let part = self.state.require_part(document).ok()?;
+        Some(part.document().sketches())
+    }
+
+    /// The API index of a 2D sketch of the active part: its position in the list of sketches.
+    ///
+    /// # Example
+    /// ```
+    /// let ws = oblikovati_workspace::Workspace::new(
+    ///     oblikovati_workspace::MemoryDocumentFiles::default(),
+    /// );
+    /// assert!(ws.sketch_wire_index(1).is_err());
+    /// ```
+    pub fn sketch_wire_index(&self, sketch: u64) -> Result<i64, WorkspaceError> {
+        let sketches = self.active_sketches();
+        let index = sketches.map(|sketches| sketches.wire_index(DocumentSketchId(sketch)));
+        let index = index.and_then(Result::ok);
+        index.ok_or_else(|| {
+            let expected = "expected a 2D sketch of the active part";
+            WorkspaceError::Invalid(format!("sketch {sketch}: {expected}"))
+        })
+    }
+
+    /// The identity of the 2D sketch at an API index of the active part.
+    ///
+    /// # Example
+    /// ```
+    /// let ws = oblikovati_workspace::Workspace::new(
+    ///     oblikovati_workspace::MemoryDocumentFiles::default(),
+    /// );
+    /// assert_eq!(ws.sketch_at_wire_index(0), None);
+    /// ```
+    pub fn sketch_at_wire_index(&self, index: i64) -> Option<u64> {
+        let sketch = self.active_sketches()?.at_wire_index(index);
+        sketch.ok().map(|sketch| sketch.id().0)
     }
 }
 

@@ -95,7 +95,7 @@ fn a_point_with_one_coordinate_is_refused() {
 }
 
 #[test]
-fn a_sketch_index_is_a_saved_id_or_a_position_and_never_another_sketch() {
+fn a_sketch_index_is_a_position_and_never_another_sketch() {
     with_sketch(|host, first| {
         call(host, METHOD_SKETCH_CREATE, json!({"plane": "xz"}));
         let circle = |index: i64| json!({"sketchIndex": index, "kind": "circle", "points": [[0.0, 0.0]], "radius": "9 mm"});
@@ -104,7 +104,10 @@ fn a_sketch_index_is_a_saved_id_or_a_position_and_never_another_sketch() {
         let kinds = entities["entities"].as_array().unwrap().iter();
         assert_eq!(kinds.filter(|item| item["kind"] == "circle").count(), 1);
         let cause = call_err(host, METHOD_SKETCH_ADD_ENTITY, circle(99));
-        assert!(cause.contains("sketchIndex 99: expected one of"), "{cause}");
+        assert!(
+            cause.contains("sketchIndex 99: expected a position below 2"),
+            "{cause}"
+        );
 
         let extrude = json!({"kind": "extrude", "args": {"sketchIndex": 0, "distance": "5 mm"}});
         call(host, METHOD_FEATURES_ADD, extrude);

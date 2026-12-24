@@ -6,11 +6,11 @@ use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
     feature::{FeatureId, part::PartFeatureDefinition, work_geometry::DatumLength},
-    features::feature_args::refuse_unused,
     features::wire_helpers::{
         dto::{json_selector_str, reject_unsupported_choice},
         point_ref, scalar, scalar_f64_at, vec3_from, wire_err,
     },
+    features::{feature_args::refuse_unused, wire_index::WorkList},
 };
 use oblikovati_api::{
     types::{WORK_POINT_ON_POINT, WORK_POINT_POSITION},
@@ -34,7 +34,7 @@ pub(crate) fn create(
     let evaluated = eval.evaluate(doc)?;
     let (healthy, reason) = point_health(&evaluated, id);
     Ok(CreateWorkPointResult {
-        index: id.0 as i64,
+        index: WorkList::Points.index_of(doc, id)?,
         ref_: format!("point/{}", id.0),
         name,
         healthy,
@@ -49,7 +49,9 @@ pub(crate) fn list(doc: &PartDocument, eval: &EvaluatedPart) -> ListWorkPointsRe
         .features()
         .iter()
         .filter(|f| f.definition().kind() == "work-point")
-        .map(|f| WorkPointInfo {
+        .zip(WorkList::Points.origin_items()..)
+        .map(|(f, index)| WorkPointInfo {
+            index: index as i64,
             visible: f.is_visible(),
             ..point_info(f.id(), f.name(), f.definition(), eval)
         });
@@ -192,7 +194,6 @@ fn point_info(
 ) -> WorkPointInfo {
     let (position, healthy, reason) = point_eval_fields(eval, id);
     WorkPointInfo {
-        index: id.0 as i64,
         name: name.into(),
         ref_: format!("point/{}", id.0),
         position,

@@ -48,7 +48,7 @@ pub(super) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
     let base = input.vertex_or_point("base_point")?;
     let mut args = json!({
         "sourceFeatures": input.source_features("sources")?,
-        "sketchIndex": sketch,
+        "sketchIndex": sketch.index,
         "pointEntities": entities,
     });
     if !input.picks("reference_face")?.is_empty() {

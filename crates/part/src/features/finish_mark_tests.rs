@@ -114,7 +114,8 @@ fn mark_triangles(part: &mut Fixture) -> usize {
 fn marked(args: Value) -> Fixture {
     let (mut part, _) = block();
     let mut args = args;
-    args["sketchIndex"] = json!(add_lines(&mut part, 100, 2.5, &CROSS));
+    let cross = add_lines(&mut part, 100, 2.5, &CROSS);
+    args["sketchIndex"] = json!(part.position(cross));
     assert_eq!(part.add("mark", args)["name"], "Mark1");
     part.assert_volume(2.0);
     part
@@ -133,7 +134,7 @@ fn a_mark_shows_its_curves_and_goes_through_the_body() {
 fn a_mark_names_the_arguments_that_it_cannot_do() {
     let (mut part, top) = block();
     let sketch = add_lines(&mut part, 100, 2.5, &CROSS);
-    let base = json!({ "sketchIndex": sketch });
+    let base = json!({ "sketchIndex": part.position(sketch) });
     for (key, value) in [
         ("entities", json!([])),
         ("entities", json!([100])),
@@ -151,7 +152,7 @@ fn a_mark_does_not_wrap_on_a_round_face() {
     let mut part = rod();
     let sketch = add_lines(&mut part, 200, 1.0, &[[[0.6, 0.0], [0.7, 0.1]]]);
     let args = json!({
-        "sketchIndex": sketch, "method": "wrap", "faceRefs": [part.round_face()],
+        "sketchIndex": part.position(sketch), "method": "wrap", "faceRefs": [part.round_face()],
     });
     let error = part.try_add("mark", args).unwrap_err();
     assert!(
@@ -194,7 +195,7 @@ fn a_body_keeps_its_threads_its_marks_and_its_colors() {
         })
     };
     part.add("finish", json!({ "faceRefs": [top], "appearance": "Gold" }));
-    part.add("mark", json!({ "sketchIndex": line }));
+    part.add("mark", json!({ "sketchIndex": part.position(line) }));
     part.add("thread", thread("0 mm"));
     let one = shown(&mut part);
     part.add("thread", thread("20 mm"));

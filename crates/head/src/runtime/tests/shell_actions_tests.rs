@@ -123,7 +123,7 @@ fn sketch_tools_work_on_the_sketch_that_the_user_opened() {
     assert_eq!(commands.authoring, GuiAuthoringContext::Part);
     let edit = GuiShellAction::EditSketch {
         document: active(&rt),
-        sketch: DocumentSketchId(u64::try_from(first).unwrap()),
+        sketch: DocumentSketchId(rt.workspace.sketch_at_wire_index(first).unwrap()),
     };
     rt.handle_shell_action(&edit);
     assert_eq!(rt.active_sketch_index(), Some(first));
@@ -137,10 +137,11 @@ fn an_action_on_a_document_in_the_background_is_refused() {
     let mut rt = runtime_with_part();
     let first = active(&rt);
     let sketch = sketch_with_rectangle(&mut rt, 10.0);
+    let sketch = rt.workspace.sketch_at_wire_index(sketch).unwrap();
     rt.handle_shell_action(&GuiShellAction::NewPart);
     let edit = GuiShellAction::EditSketch {
         document: first,
-        sketch: DocumentSketchId(u64::try_from(sketch).unwrap()),
+        sketch: DocumentSketchId(sketch),
     };
     rt.handle_shell_action(&edit);
     let status = rt.status_message();

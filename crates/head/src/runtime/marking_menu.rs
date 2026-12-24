@@ -50,7 +50,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let is_free = self.workspace.repl().active_tool().is_none()
             && !self.shell.property_panel().is_open()
-            && self.active_sketch_index().is_none();
+            && self.active_sketch().is_none();
         let in_part = self.workspace.active_environment() == BASE_ENVIRONMENT;
         (is_free && in_part && self.is_active_part()).then_some(BASE_ENVIRONMENT)
     }

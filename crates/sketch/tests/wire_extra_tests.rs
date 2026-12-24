@@ -25,7 +25,7 @@ fn extra_wire_catalog_contains_all_54_methods_with_no_duplicates() {
 #[test]
 fn lifecycle_properties_solve_and_copy_to_round_trip() {
     let mut h = Harness::new();
-    let sk = h.sketch_id.0 as i64;
+    let sk = 0;
     let listed: ListSketchesResult = h.call(METHOD_SKETCH_LIST, &serde_json::json!({}));
     assert_eq!(listed.sketches.as_deref().map(<[_]>::len), Some(1));
 
@@ -61,7 +61,7 @@ fn lifecycle_properties_solve_and_copy_to_round_trip() {
 #[test]
 fn blocks_text_media_format_inference_and_geometry_ops_round_trip() {
     let mut h = Harness::new();
-    let sk = h.sketch_id.0 as i64;
+    let sk = 0;
 
     // Blocks
     let def: SketchBlockDefinitionInfo = h.call(
@@ -208,7 +208,7 @@ fn blocks_text_media_format_inference_and_geometry_ops_round_trip() {
 #[test]
 fn project_geometry_projects_circles_arcs_ellipses_and_splines() {
     let mut h = Harness::new();
-    let src = h.sketch_id.0 as i64;
+    let src = 0;
     let ids = seed_rich_curves_for_projection(&mut h, src);
     let xy_dst = add_empty_test_sketch(&mut h, "DstXY", SketchPlane::xy());
     let xz_dst = add_empty_test_sketch(&mut h, "DstXZ", SketchPlane::xz());

@@ -70,6 +70,7 @@ mod wire_documents;
 pub(crate) mod wire_ext;
 pub(crate) mod wire_freeform;
 pub(crate) mod wire_helpers;
+mod wire_index;
 mod wire_kinds;
 mod wire_lifecycle;
 mod wire_measure;

@@ -104,7 +104,7 @@ fn two_bodies() -> (Fixture, [String; 2]) {
     let sketch = sketch.unwrap().0;
     part.add(
         "extrude",
-        json!({ "sketchIndex": sketch, "distance": "2 mm" }),
+        json!({ "sketchIndex": part.position(sketch), "distance": "2 mm" }),
     );
     let [big, small] = body_keys(&mut part).try_into().unwrap();
     (part, [big, small])

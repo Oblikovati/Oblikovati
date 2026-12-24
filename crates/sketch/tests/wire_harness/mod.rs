@@ -73,7 +73,7 @@ pub fn add_empty_test_sketch(h: &mut Harness, name: &str, plane: SketchPlane) ->
     h.sketches
         .add(id, name, plane, Sketch2D::default())
         .expect("add sketch");
-    id.0 as i64
+    h.sketches.wire_index(id).expect("position")
 }
 
 /// Draw in a sketch with four new identities; the reply is the identity of the curve.

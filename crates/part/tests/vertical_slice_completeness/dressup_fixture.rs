@@ -140,14 +140,14 @@ impl PartFixture {
     }
 
     fn create_split(&mut self) -> u64 {
-        let _wp_id = self.create_plane(
+        self.create_plane(
             WORK_PLANE_OFFSET.0.as_ref(),
             vec![oblikovati_api::types::WORK_REF_XY_PLANE.into()],
             "2.0",
             "",
         );
         let dto = featureargs::SplitSolid {
-            work_plane_index: 0,
+            work_plane_index: 3,
             keep: "both".into(),
             type_: "splitSolid".into(),
             ..Default::default()

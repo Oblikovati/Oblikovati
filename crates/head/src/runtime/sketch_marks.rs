@@ -67,7 +67,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn marks_take_the_mouse(&self) -> bool {
-        self.active_sketch_index().is_some()
+        self.active_sketch().is_some()
             && self.frame.sketch_move.is_none()
             && self.workspace.repl().active_tool().is_none()
     }
@@ -162,7 +162,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if marked.is_empty() {
             return Vec::new();
         }
-        let open = self.active_sketch_index();
+        let open = self.active_sketch().map(|sketch| sketch.0);
         let rows = self.frame.annotations.iter();
         let related = rows.filter_map(|row| match row {
             SketchAnnotation::Relation {
@@ -170,7 +170,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 constraint,
                 related,
                 ..
-            } if i64::try_from(*sketch).ok() == open && marked.contains(constraint) => {
+            } if Some(*sketch) == open && marked.contains(constraint) => {
                 Some(related.iter().copied())
             }
             _ => None,

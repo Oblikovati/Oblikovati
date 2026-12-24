@@ -112,4 +112,5 @@ mod wire_ext_shell_ui;
 mod wire_ext_shell_ui_extended;
 mod wire_ext_views_styles;
 mod wire_ext_w3a;
+mod wire_positions_4437;
 mod wrapped_cylinder_host;

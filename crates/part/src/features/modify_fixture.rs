@@ -20,7 +20,7 @@ pub(super) fn rod() -> Fixture {
     let sketch = sketch.unwrap().0;
     part.add(
         "extrude",
-        json!({ "sketchIndex": sketch, "distance": "30 mm" }),
+        json!({ "sketchIndex": part.position(sketch), "distance": "30 mm" }),
     );
     part
 }

@@ -3,12 +3,11 @@
 use crate::{
     features::{
         field::{choice, one_pick, size, toggle},
-        panel_input::{PanelInput, PanelRequest, SketchPick},
+        panel_input::{PanelInput, PanelRequest, PickedSketch, SketchPick},
         spec::{open_section, prelude::*},
     },
     sketch::SketchEntityId,
 };
-use oblikovati_sketch::DocumentSketchId;
 use serde_json::json;
 
 const METHODS: &[&str] = &[
@@ -39,7 +38,7 @@ pub(super) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
     ];
     let method = input.choice_as("method", &methods)?;
     let mut args = json!({
-        "sketchIndex": sketch,
+        "sketchIndex": sketch.index,
         "lineIndex": line,
         "bendType": method,
         "flip": input.toggle("flip")?,
@@ -58,7 +57,7 @@ pub(super) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
 }
 
 /// The sketch, and the position of the picked line in the lines of that sketch.
-fn bend_line(input: &mut PanelInput<'_>) -> Result<(u64, usize), DomainError> {
+fn bend_line(input: &mut PanelInput<'_>) -> Result<(PickedSketch, usize), DomainError> {
     input.single_pick("line")?;
     let expected = "a line of a 2D sketch (sketch:<id>/entity/<n>)";
     let pick = input.sketch_picks("line")?.remove(0);
@@ -67,7 +66,7 @@ fn bend_line(input: &mut PanelInput<'_>) -> Result<(u64, usize), DomainError> {
         Some((kind, number)) if kind == "entity" => SketchEntityId(number),
         _ => return Err(input.refuse("line", expected)),
     };
-    let placed = input.doc.sketches().get(DocumentSketchId(sketch));
+    let placed = input.doc.sketches().get(sketch.id);
     let placed = placed.map_err(|cause| input.refuse("line", cause))?;
     let mut lines = placed.geometry().lines().iter();
     let line = lines.position(|line| line.id == entity);
