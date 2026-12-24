@@ -7,7 +7,11 @@ use oblikovati_api::wire::MarkingMenuView;
 pub(super) fn editor(ui: &Ui, menu: &mut MarkingMenuView, available: &[(&str, &str)]) {
     ui.plain_text("Overflow commands");
     ui.set_next_item_width(190.);
-    if let Some(_combo) = ui.begin_combo("##add-marking-overflow", "Add command") {
+    if let Some(_combo) = ui
+        .drop_list("##add-marking-overflow", "Add command")
+        .name("Add command")
+        .open()
+    {
         for &(id, name) in available {
             if ui.choice_row(name) {
                 menu.overflow.get_or_insert_default().push(id.into());
@@ -42,7 +46,10 @@ pub(super) fn editor(ui: &Ui, menu: &mut MarkingMenuView, available: &[(&str, &s
 fn overflow_row(ui: &Ui, index: usize, command: &mut String, available: &[(&str, &str)]) -> bool {
     let preview = super::marking_menu::command_label(command, available);
     ui.set_next_item_width(160.);
-    if let Some(_combo) = ui.begin_combo(format!("##marking-overflow-{index}"), preview) {
+    if let Some(_combo) = ui
+        .drop_list(format!("##marking-overflow-{index}"), preview)
+        .open()
+    {
         for &(id, name) in available {
             if ui.choice_row(name) {
                 *command = id.into();
@@ -50,5 +57,5 @@ fn overflow_row(ui: &Ui, index: usize, command: &mut String, available: &[(&str,
         }
     }
     ui.same_line();
-    ui.button(format!("Remove##marking-overflow-{index}"))
+    ui.push_button(format!("Remove##marking-overflow-{index}"))
 }

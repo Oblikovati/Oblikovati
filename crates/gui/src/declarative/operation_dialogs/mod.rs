@@ -15,7 +15,6 @@ pub mod viewport_menu;
 
 use crate::dockable_lifecycle::DockRegistry;
 use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction};
-use oblikovati_command_core::PromptFrequency;
 
 /// A window that a ribbon button opens; the host does not know of it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,14 +73,5 @@ impl OperationDialogs {
         self.viewport_menu.draw(ui, state, look, actions);
         self.inference_scope.draw(ui, state, actions);
         self.precise_input.draw(ui, state, actions);
-    }
-}
-
-pub(crate) fn frequency_label(frequency: PromptFrequency) -> &'static str {
-    match frequency {
-        PromptFrequency::AlwaysShow => "Always show this message",
-        PromptFrequency::OncePerOperation => "Show once per operation",
-        PromptFrequency::SuppressForSession => "Suppress for this session",
-        PromptFrequency::SuppressPermanently => "Suppress permanently",
     }
 }

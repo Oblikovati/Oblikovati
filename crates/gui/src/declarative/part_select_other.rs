@@ -59,7 +59,7 @@ fn draw_body(
     actions: &mut Vec<GuiShellAction>,
 ) {
     crate::accessibility::record_dialog(ui, "Select Other");
-    ui.text_disabled("Select Other");
+    ui.muted_text("Select Other");
     crate::accessibility::record_last_item(
         ui,
         crate::GuiAccessibleRole::Button,
@@ -67,7 +67,7 @@ fn draw_body(
         true,
     );
     ui.same_line();
-    if ui.small_button("X##part-select-other-close") {
+    if ui.small_push_button("X##part-select-other-close") {
         actions.push(GuiShellAction::BrowserChoice {
             document,
             choice: GuiBrowserChoice::PartSelectOtherDismiss,

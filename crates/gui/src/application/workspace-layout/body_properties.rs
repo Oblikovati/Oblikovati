@@ -147,7 +147,7 @@ impl BodyPropertiesDialog {
             .iter()
             .find(|choice| choice.id == chosen)
             .map_or(AS_PART, |choice| choice.name.as_str());
-        let Some(_list) = ui.begin_combo("Body Appearance", preview) else {
+        let Some(_list) = ui.drop_list("Body Appearance", preview).open() else {
             return;
         };
         if ui

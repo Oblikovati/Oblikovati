@@ -126,7 +126,7 @@ impl ObjectVisibility {
             let hovered =
                 ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED);
             if not_drawn && hovered {
-                ui.tooltip_text(NOT_DRAWN_REASON);
+                ui.tip_text(NOT_DRAWN_REASON);
             }
         }
         changed

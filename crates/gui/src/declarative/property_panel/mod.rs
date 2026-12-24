@@ -406,11 +406,6 @@ impl GenericPropertyPanel {
         }
         let sel = &mut self.active_selector;
         Self::dockable_window(ui, &title, &mut open).build(|| {
-            crate::accessibility::record_current_window(
-                ui,
-                crate::GuiAccessibleRole::Dialog,
-                &spec.title,
-            );
             PropertyPanelRenderer::draw_spec(ui, spec, sel, custom_drawer, events);
         });
         open

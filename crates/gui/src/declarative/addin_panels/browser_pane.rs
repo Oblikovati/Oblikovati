@@ -199,6 +199,6 @@ fn draw_icon(pen: &mut PanelPen, node: &BrowserNodeSpec) {
             super::canvas::draw_cells(ui, &cells, [edge; 2]);
             ui.same_line_with_spacing(0., 2.);
         }
-        Err(cause) => ui.text_colored(crate::theme::error_accent(ui), cause),
+        Err(cause) => ui.colored_text(crate::theme::error_accent(ui), cause),
     }
 }

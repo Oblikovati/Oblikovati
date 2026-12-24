@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::accessible_controls::AccessibleControls;
+use crate::prompt_frequency::frequency_list;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_api::wire::{CloseDocumentArgs, DocumentInfo};
@@ -11,16 +12,6 @@ mod accessibility;
 
 const SAVE_CHANGES: &str = "Save changes";
 const EXIT_ENVIRONMENT: &str = "Exit environment";
-const FREQUENCY_LIST_WIDTH: f32 = 280.;
-
-fn frequency_label(frequency: PromptFrequency) -> &'static str {
-    match frequency {
-        PromptFrequency::AlwaysShow => "Always show this message",
-        PromptFrequency::OncePerOperation => "Show once per operation",
-        PromptFrequency::SuppressForSession => "Suppress for this session",
-        PromptFrequency::SuppressPermanently => "Suppress permanently",
-    }
-}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CloseAnswer {
     Save,
@@ -289,7 +280,7 @@ impl ClosePrompt {
         if std::mem::take(&mut self.opening_exit) {
             ui.open_popup(EXIT_ENVIRONMENT);
         }
-        let Some(_prompt) = ui.begin_modal_popup(EXIT_ENVIRONMENT) else {
+        let Some(_prompt) = ui.modal_dialog(EXIT_ENVIRONMENT) else {
             return;
         };
         let message = if self.leaving_for_save {
@@ -299,7 +290,11 @@ impl ClosePrompt {
         };
         self.begin_semantics(ui, EXIT_ENVIRONMENT, message.into());
         ui.plain_text(message);
-        frequency_list(ui, state, ApplicationPrompt::ExitEnvironment, outcome);
+        outcome.actions.extend(frequency_list(
+            ui,
+            state,
+            ApplicationPrompt::ExitEnvironment,
+        ));
         let choice = self.accessible_choice.take();
         let accepted = self.prompt_button(ui, "OK", crate::GuiClosePromptChoice::ContinueSketch)
             || choice == Some(crate::GuiClosePromptChoice::ContinueSketch);
@@ -336,7 +331,7 @@ impl ClosePrompt {
         if std::mem::take(&mut self.opening_save) {
             ui.open_popup(SAVE_CHANGES);
         }
-        let Some(_prompt) = ui.begin_modal_popup(SAVE_CHANGES) else {
+        let Some(_prompt) = ui.modal_dialog(SAVE_CHANGES) else {
             return;
         };
         let message = format!(
@@ -346,7 +341,9 @@ impl ClosePrompt {
         self.begin_semantics(ui, SAVE_CHANGES, message.clone());
         ui.plain_text(message);
         self.show_shared_exit_documents(ui, state, id);
-        frequency_list(ui, state, ApplicationPrompt::SaveChanges, outcome);
+        outcome
+            .actions
+            .extend(frequency_list(ui, state, ApplicationPrompt::SaveChanges));
         if let Some(choice) = self.save_changes_buttons(ui) {
             self.resolve(state, choice, outcome);
             self.opening_save = !self.asking.is_empty();
@@ -406,26 +403,6 @@ impl ClosePrompt {
         let current = self.asking.first().copied();
         let documents = other_edited_documents(state, current);
         self.shared_exit_answer = Some((choice, documents));
-    }
-}
-fn frequency_list(
-    ui: &Ui,
-    state: &GuiCommandState,
-    prompt: ApplicationPrompt,
-    outcome: &mut CloseOutcome,
-) {
-    let current = state.prompts.frequency(prompt);
-    // Wide enough for the longest choice: a clipped choice cannot be read or matched.
-    ui.set_next_item_width(FREQUENCY_LIST_WIDTH);
-    let Some(_list) = ui.begin_combo("##prompt-frequency", frequency_label(current)) else {
-        return;
-    };
-    for frequency in PromptFrequency::ALL {
-        if ui.choice_row(frequency_label(frequency)) && frequency != current {
-            outcome
-                .actions
-                .push(GuiShellAction::SetPromptFrequency { prompt, frequency });
-        }
     }
 }
 fn unforced_close(action: &GuiShellAction) -> Option<u64> {

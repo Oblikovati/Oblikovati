@@ -348,3 +348,5 @@ mod sketch_formats;
 mod panel_overflow;
 
 mod icon_commands;
+
+mod command_menu;

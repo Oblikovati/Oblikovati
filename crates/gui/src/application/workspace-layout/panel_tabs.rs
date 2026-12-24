@@ -220,10 +220,10 @@ impl DockPanels {
     /// Draw application messages in the Log Panel window.
     pub(crate) fn log_area(&self, ui: &imgui::Ui) {
         if self.messages.is_empty() {
-            ui.text_disabled("Application messages: none yet");
+            ui.muted_text("Application messages: none yet");
             return;
         }
-        ui.text_disabled("Application messages");
+        ui.muted_text("Application messages");
         for message in &self.messages {
             ui.plain_text_wrapped(message);
         }

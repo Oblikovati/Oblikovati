@@ -15,7 +15,7 @@ pub(super) fn draw_presets(ui: &Ui, presets: &[PanelPreset], events: &mut Vec<Pr
     if presets.is_empty() {
         return;
     }
-    ui.text_disabled("Presets");
+    ui.muted_text("Presets");
     for (idx, preset) in presets.iter().enumerate() {
         draw_preset_button(ui, idx, preset, events);
     }
@@ -31,7 +31,7 @@ fn draw_preset_button(
     if idx > 0 {
         ui.same_line();
     }
-    let clicked = ui.small_button(format!("{}##panel-preset-{idx}", preset.name));
+    let clicked = ui.small_push_button(format!("{}##panel-preset-{idx}", preset.name));
     crate::accessibility::record_last_item(
         ui,
         crate::GuiAccessibleRole::Button,
@@ -164,7 +164,7 @@ fn draw_custom_view(
     if let Some(drawer) = custom_drawer.as_deref_mut() {
         drawer(ui, view_id);
     } else {
-        ui.text_disabled(format!("{label} [{}]", view_id.0));
+        ui.muted_text(format!("{label} [{}]", view_id.0));
     }
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, label, true);
 }
@@ -190,7 +190,7 @@ fn draw_selector(
             ui.style_color(StyleColor::ButtonActive),
         )
     });
-    let clicked = ui.button(format!("{label}: {range}##sel-{id}"));
+    let clicked = ui.push_button(format!("{label}: {range}##sel-{id}"));
     let role = crate::GuiAccessibleRole::Button;
     crate::accessibility::record_last_value(ui, role, label, &range, true);
     if clicked {
@@ -228,11 +228,11 @@ fn draw_quantity_input(
 
 fn draw_parameter_menu(ui: &Ui, id: &str) {
     ui.same_line();
-    if ui.small_button(format!("fx##fx-{id}")) {
+    if ui.small_push_button(format!("fx##fx-{id}")) {
         ui.open_popup(format!("##fx-popup-{id}"));
     }
     if let Some(_popup) = ui.begin_popup(format!("##fx-popup-{id}")) {
-        ui.text_disabled("Enter expression or parameter name");
+        ui.muted_text("Enter expression or parameter name");
     }
 }
 
@@ -319,27 +319,15 @@ fn draw_combo_choice(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     ui.set_next_item_width(160.);
+    let mut current = options.iter().position(|o| o == selected).unwrap_or(0);
+    let shown = options.get(current).map_or("", String::as_str);
+    let list = ui.drop_list(format!("{label}##cmb-{id}"), shown);
     // Each option is an accessible row, thus the list must show all of them.
-    let flags = imgui::ComboBoxFlags::HEIGHT_LARGEST;
-    let list = ui.begin_combo_with_flags(format!("{label}##cmb-{id}"), &*selected, flags);
-    let chosen = list.and_then(|_list| draw_combo_options(ui, options, selected));
-    // The end of the list makes the field the last item again.
-    let role = crate::GuiAccessibleRole::ListItem;
-    crate::accessibility::record_last_value(ui, role, label, selected, true);
-    if let Some(chosen) = chosen {
-        push_choice_event(id, &chosen, selected, events);
+    let list = list.flags(imgui::ComboBoxFlags::HEIGHT_LARGEST);
+    let changed = list.choose(&mut current, options);
+    if changed && let Some(chosen) = options.get(current) {
+        push_choice_event(id, chosen, selected, events);
     }
-}
-
-fn draw_combo_options(ui: &Ui, options: &[String], selected: &str) -> Option<String> {
-    let mut chosen = None;
-    for option in options {
-        let row = ui.choice_row_config(option).selected(option == selected);
-        if row.build() {
-            chosen = Some(option.clone());
-        }
-    }
-    chosen
 }
 
 fn draw_text_input(
@@ -422,7 +410,7 @@ fn draw_action_button(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let _dis = ui.begin_disabled(!enabled);
-    let clicked = ui.button(label);
+    let clicked = ui.push_button(label);
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::Button, label, enabled);
     if clicked {
         events.push(event);

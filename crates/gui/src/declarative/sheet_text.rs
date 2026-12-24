@@ -3,7 +3,7 @@
 
 use super::drawing_sheet::SheetPlacement;
 use super::operation_dialogs::format_text::style_name;
-use crate::accessibility::record_value;
+use crate::accessibility::record_drawn_value;
 use crate::{GuiAccessibleRole as Role, ui_scale::sketch_content_font, widget_abi};
 use imgui::Ui;
 use oblikovati_foundation::SheetText;
@@ -61,7 +61,7 @@ impl<'a> TextLayout<'a> {
         let bounds = self.bounds();
         let style = self.pieces.iter().find(|piece| piece.bold || piece.italic);
         let style = style.map_or("regular", |piece| style_name(piece.bold, piece.italic));
-        record_value(Role::StaticText, &self.text.text, style, bounds);
+        record_drawn_value(Role::StaticText, &self.text.text, style, bounds);
     }
 
     fn draw_pieces(&self, ui: &Ui, ink: [f32; 4]) {

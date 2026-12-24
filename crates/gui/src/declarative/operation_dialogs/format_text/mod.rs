@@ -127,9 +127,9 @@ impl FormatTextUi {
         edit = choices(ui, &editor.property).or(edit);
         edit = self.insert_button(ui, &editor.inserted).or(edit);
         ui.separator();
-        let accepted = crate::widget_abi::button(ui, "OK", [0.; 2]);
+        let accepted = ui.push_button("OK");
         ui.same_line();
-        let cancelled = crate::widget_abi::button(ui, "Cancel", [0.; 2]);
+        let cancelled = ui.push_button("Cancel");
         match (accepted, cancelled) {
             (true, _) => Some(GuiTextEdit::Accept),
             (_, true) => Some(GuiTextEdit::Cancel),
@@ -180,7 +180,7 @@ impl FormatTextUi {
     fn insert_button(&mut self, ui: &Ui, inserted: &str) -> Option<GuiTextEdit> {
         let label = "Insert";
         let _disabled = ui.begin_disabled(inserted.is_empty());
-        if !crate::widget_abi::button(ui, label, [0.; 2]) {
+        if !ui.push_button(label) {
             return None;
         }
         self.buffer = with_inserted(&self.buffer, self.selection.clone(), inserted);
@@ -207,13 +207,9 @@ fn choice_list(ui: &Ui, choice: &GuiTextChoice) -> Option<GuiTextEdit> {
     ui.set_next_item_width(FIELD_WIDTH);
     let _disabled = ui.begin_disabled(choice.options.is_empty());
     let flags = imgui::ComboBoxFlags::HEIGHT_LARGEST;
-    let name = format!("{}##format-{}", choice.label, choice.id);
-    let list = ui.begin_combo_with_flags(name, &choice.selected, flags);
+    let label = format!("{}##format-{}", choice.label, choice.id);
+    let list = ui.drop_list(label, &choice.selected).flags(flags).open();
     let chosen = list.and_then(|_list| options(ui, choice));
-    // The end of the list makes the field the last item again.
-    let enabled = !choice.options.is_empty();
-    let shown = (choice.label, choice.selected.as_str());
-    crate::accessibility::record_last_value(ui, Role::ListItem, shown.0, shown.1, enabled);
     chosen.map(|option| GuiTextEdit::Choose(choice.id, option))
 }
 

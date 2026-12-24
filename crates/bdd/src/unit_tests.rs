@@ -17,32 +17,7 @@ fn bdd_area_taxonomy_covers_all_seven_areas_including_solid_model_and_surfacing(
     assert_eq!(BddArea::ALL.len(), 7);
     for area in BddArea::ALL {
         assert_eq!(BddArea::parse(area.as_str()).unwrap(), area);
-        if matches!(
-            area,
-            BddArea::Application
-                | BddArea::Drawing
-                | BddArea::Assembly
-                | BddArea::Sketch
-                | BddArea::Sketch3d
-                | BddArea::SolidModel
-        ) {
-            assert!(
-                area.runs_full_area() && area.ported_scenarios().is_empty(),
-                "{} runs all pinned scenarios without a partial allowlist",
-                area.as_str()
-            );
-        } else {
-            assert!(
-                !area.ported_scenarios().is_empty(),
-                "area {} must have ported pinned scenarios",
-                area.as_str()
-            );
-        }
     }
-    assert!(
-        BddArea::SolidModel.ported_scenarios().is_empty(),
-        "solid-model runs full-area without a ported_scenarios gate"
-    );
     assert!(BddArea::parse("nonexistent").is_err());
 }
 

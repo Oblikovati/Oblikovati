@@ -232,8 +232,8 @@ impl QuickAccessToolbar {
             })
             .nth(index);
         let action = match label {
-            Some("Move Bodies") => GuiShellAction::OpenMoveBody,
-            Some("Shell") => GuiShellAction::OpenShellFeature,
+            Some(crate::move_body_ribbon::LABEL) => GuiShellAction::OpenMoveBody,
+            Some(crate::shell_ribbon::LABEL) => GuiShellAction::OpenShellFeature,
             _ => return,
         };
         if action.dispatchable(state) {
@@ -278,14 +278,14 @@ impl QuickAccessToolbar {
             separator(ui);
             return;
         };
-        if label == "Move Bodies" {
+        if label == crate::move_body_ribbon::LABEL {
             let action = GuiShellAction::OpenMoveBody;
             let disabled = ui.begin_disabled(!action.dispatchable(state));
-            if ui.button(label) {
+            if ui.push_button(label) {
                 actions.push(action);
             }
             drop(disabled);
-        } else if label == "Shell" {
+        } else if label == crate::shell_ribbon::LABEL {
             let action = GuiShellAction::OpenShellFeature;
             let _disabled = ui.begin_disabled(!action.dispatchable(state));
             if icons.compact_button(ui, label, crate::icons::IconGlyph::Shell) {
@@ -325,7 +325,7 @@ impl QuickAccessToolbar {
         ui.dummy([0., 2.]);
     }
     fn customize_control(&mut self, ui: &Ui, state: &GuiCommandState) {
-        if ui.button("...") {
+        if ui.sign_button("...", "Quick Access options", [0.; 2]) {
             ui.open_popup(CUSTOMIZE_MENU);
         }
         let Some(_menu) = ui.begin_popup(CUSTOMIZE_MENU) else {
@@ -344,7 +344,7 @@ impl QuickAccessToolbar {
             if !command.implemented()
                 && ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
             {
-                ui.tooltip_text(NOT_AVAILABLE);
+                ui.tip_text(NOT_AVAILABLE);
             }
         }
         ui.separator();
@@ -463,10 +463,10 @@ fn add_separator_after(selection: &mut KindSelection, label: &str) {
 fn muted_button(ui: &Ui, label: &str) {
     {
         let _muted = ui.begin_disabled(true);
-        ui.button(label);
+        ui.push_button(label);
     }
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text(NOT_AVAILABLE);
+        ui.tip_text(NOT_AVAILABLE);
     }
 }
 fn separator(ui: &Ui) {

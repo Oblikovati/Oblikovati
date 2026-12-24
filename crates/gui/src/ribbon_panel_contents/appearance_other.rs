@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Document-specific ribbon controls share icon layout without changing their actions.
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 use crate::icons::IconGlyph as Glyph;
 #[path = "drawing_panels.rs"]
 mod drawing_panels;
@@ -402,6 +403,6 @@ fn manage_author(
 
 fn unavailable_tooltip(ui: &Ui) {
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text(NOT_PORTED);
+        ui.tip_text(NOT_PORTED);
     }
 }

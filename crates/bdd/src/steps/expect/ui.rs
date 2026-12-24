@@ -165,6 +165,18 @@ fn rows_of(
     });
 }
 
+/// The dialog or panel `title` closes, but a different one, such as the browser, can stay open.
+///
+/// # Example
+/// `expect::dialog_absent(world, "Save As")`
+pub(crate) fn dialog_absent(world: &BddWorld, title: &str) {
+    settle(world, |nodes| {
+        let mut dialogs = nodes.iter().filter(|node| is_dialog(node));
+        let found = dialogs.find(|node| normalized(&node.name) == normalized(title));
+        found.map(|_| format!("dialog {title:?}: expected it to be closed"))
+    });
+}
+
 /// A dialog is open, or no dialog is open.
 ///
 /// # Example

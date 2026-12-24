@@ -475,12 +475,20 @@ pub(crate) fn icon_button(ui: &Ui, label: &str, presentation: IconButtonPresenta
     clicked
 }
 
-/// Find the active draw-list clip bottom; example: align a label within the window clip.
-pub(crate) fn window_draw_clip_bottom(_ui: &Ui) -> f32 {
-    let mut maximum = imgui::sys::ImVec2 { x: 0., y: 0. };
+/// The part of the current window that shows its content, as left, top, right, and bottom.
+/// Example: `let [_, top, _, bottom] = window_draw_clip(ui)` gives the visible rows of a list.
+pub(crate) fn window_draw_clip(_ui: &Ui) -> [f32; 4] {
+    let [mut minimum, mut maximum] = [imgui::sys::ImVec2 { x: 0., y: 0. }; 2];
     // The current window and its draw list remain live for the enclosing ImGui frame.
     unsafe {
-        imgui::sys::ImDrawList_GetClipRectMax(&mut maximum, imgui::sys::igGetWindowDrawList())
+        let list = imgui::sys::igGetWindowDrawList();
+        imgui::sys::ImDrawList_GetClipRectMin(&mut minimum, list);
+        imgui::sys::ImDrawList_GetClipRectMax(&mut maximum, list);
     };
-    maximum.y
+    [minimum.x, minimum.y, maximum.x, maximum.y]
+}
+
+/// Find the active draw-list clip bottom; example: align a label within the window clip.
+pub(crate) fn window_draw_clip_bottom(ui: &Ui) -> f32 {
+    window_draw_clip(ui)[3]
 }

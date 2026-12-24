@@ -10,6 +10,8 @@ fn reported(draw: impl Fn(&imgui::Ui)) -> Vec<GuiAccessibleWidget> {
     let mut ctx = crate::test_context::create();
     ctx.set_ini_filename(None);
     ctx.io_mut().display_size = [800., 600.];
+    // A tooltip stands at the pointer; this place is outside the probe window.
+    ctx.io_mut().mouse_pos = [700., 500.];
     ctx.fonts().build_rgba32_texture();
     let _layout = reported_frame(&mut ctx, &draw);
     reported_frame(&mut ctx, &draw)
@@ -53,6 +55,41 @@ fn menu_rows_report_their_state_and_shortcut() {
 }
 
 #[test]
+fn a_tool_window_reports_its_title_as_a_dialog() {
+    struct Probe;
+    impl crate::dockable_window::DockableWindow for Probe {}
+    use crate::dockable_window::DockableWindow;
+    let widgets = reported(|ui| {
+        let mut open = true;
+        Probe::dockable_window(ui, "Customize###tool", &mut open).build(|| ui.plain_text("Ready"));
+    });
+    let expected = [
+        (Role::Dialog, "Customize", true, None),
+        (Role::StaticText, "Ready", true, None),
+    ];
+    assert_eq!(states(&widgets), expected);
+}
+
+#[test]
+fn a_modal_dialog_a_tooltip_and_a_submenu_row_are_told() {
+    let widgets = reported(|ui| {
+        ui.tip_text("Finish the sketch");
+        let _closed = ui.sub_menu("Button Size");
+        ui.open_popup("Save As");
+        if let Some(_dialog) = ui.modal_dialog("Save As") {
+            ui.plain_text("File name");
+        }
+    });
+    let expected = [
+        (Role::StaticText, "Finish the sketch", true, None),
+        (Role::ListItem, "Button Size", true, None),
+        (Role::Dialog, "Save As", true, None),
+        (Role::StaticText, "File name", true, None),
+    ];
+    assert_eq!(states(&widgets), expected);
+}
+
+#[test]
 fn choices_checks_and_text_report_their_state() {
     let widgets = reported(|ui| {
         ui.check_row("Status Bar", &mut false);
@@ -90,7 +127,7 @@ fn only_the_open_page_tab_is_checked() {
     assert_eq!(states(&widgets), expected);
 }
 
-const RAW_CONTROLS: [&str; 10] = [
+const RAW_CONTROLS: [&str; 19] = [
     "ui.menu_item(",
     "ui.menu_item_config(",
     "ui.checkbox(",
@@ -101,6 +138,30 @@ const RAW_CONTROLS: [&str; 10] = [
     "ui.tab_item(",
     "ui.text(",
     "ui.text_wrapped(",
+    "ui.text_disabled(",
+    "ui.tooltip_text(",
+    "ui.begin_modal_popup(",
+    "ui.begin_menu(",
+    "ui.text_colored(",
+    "ui.button(",
+    "ui.small_button(",
+    "ui.button_with_size(",
+    "ui.combo_simple_string(",
+];
+
+/// A field or a list keeps its raw builder, which has many options; a later call tells the text.
+const RAW_FIELDS: [&str; 5] = [
+    "input_text(",
+    "input_float(",
+    "input_scalar(",
+    ".slider(",
+    "begin_combo(",
+];
+const TOLD_FIELD: [&str; 4] = [
+    "tell_field(",
+    "record_input(",
+    "record_field(",
+    "record_last_value(",
 ];
 
 fn production_sources(folder: &Path, found: &mut Vec<PathBuf>) {
@@ -108,12 +169,31 @@ fn production_sources(folder: &Path, found: &mut Vec<PathBuf>) {
     for path in entries.map(|entry| entry.expect("source entry").path()) {
         let name = path.file_name().and_then(|name| name.to_str());
         let test = name.is_some_and(|name| name.contains("test"));
+        if test {
+            continue;
+        }
         if path.is_dir() {
             production_sources(&path, found);
-        } else if !test && path.extension().is_some_and(|it| it == "rs") {
+        } else if path.extension().is_some_and(|it| it == "rs") {
             found.push(path);
         }
     }
+}
+
+/// Each raw field of `source` (without spaces) that no later call tells before the next field.
+fn untold_fields(source: &str) -> usize {
+    let starts = |raw: &&str| {
+        let found = source.match_indices(*raw);
+        found.map(|(at, _)| at).collect::<Vec<_>>()
+    };
+    let mut fields: Vec<usize> = RAW_FIELDS.iter().flat_map(starts).collect();
+    fields.sort_unstable();
+    fields.push(source.len());
+    let told = |text: &str| TOLD_FIELD.iter().any(|call| text.contains(call));
+    let pairs = fields.windows(2);
+    pairs
+        .filter(|pair| !told(&source[pair[0]..pair[1]]))
+        .count()
 }
 
 /// Without this guard a new menu is again invisible to screen readers and UI tests.
@@ -140,5 +220,57 @@ fn production_code_draws_no_control_that_stays_silent() {
     assert!(
         silent.is_empty(),
         "expected AccessibleControls instead of: {silent:#?}"
+    );
+}
+
+/// Before, 175 buttons, lists, and fields told nothing: no test could find their OK (#4404).
+#[test]
+fn buttons_lists_and_fields_report_their_name_and_value() {
+    let widgets = reported(|ui| {
+        ui.push_button("OK##dialog");
+        ui.small_push_button("Clear");
+        ui.sign_button("×##clear", "Clear search", [20., 20.]);
+        ui.drop_list("##kind", "Text")
+            .name("Kind")
+            .choose(&mut 1, &["Numeric", "Text"]);
+        ui.input_text("##name", &mut "Width".to_owned()).build();
+        ui.tell_field("Name", "Width");
+    });
+    let shown = |it: &GuiAccessibleWidget| (it.role, it.label.clone(), it.value.clone());
+    let expected = [
+        (Role::Button, "OK", None),
+        (Role::Button, "Clear", None),
+        (Role::Button, "Clear search", None),
+        (Role::ListItem, "Kind", Some("Text")),
+        (Role::TextInput, "Name", Some("Width")),
+    ];
+    let expected = expected.map(|(role, name, value)| (role, name.into(), value.map(String::from)));
+    assert_eq!(widgets.iter().map(shown).collect::<Vec<_>>(), expected);
+    let has_area = |it: &GuiAccessibleWidget| it.bounds[2] > it.bounds[0];
+    assert!(widgets.iter().all(has_area), "{widgets:?}");
+}
+
+#[test]
+fn production_code_tells_the_text_of_each_field() {
+    let mut sources = Vec::new();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    production_sources(&root, &mut sources);
+    let own = [
+        "accessible_controls.rs",
+        "widget_abi.rs",
+        "widget_control_abi.rs",
+    ];
+    sources.retain(|path| !own.iter().any(|name| path.ends_with(name)));
+    sources.retain(|path| {
+        let text = std::fs::read_to_string(path).expect("source text");
+        let code = text
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("//"));
+        let code: String = code.flat_map(str::split_whitespace).collect();
+        untold_fields(&code) > 0
+    });
+    assert!(
+        sources.is_empty(),
+        "expected tell_field after each field of: {sources:#?}"
     );
 }

@@ -67,11 +67,11 @@ impl HomeWorkspace {
         if self.checks.paths.is_empty() {
             return;
         }
-        if ui.button("Open Selected") {
+        if ui.push_button("Open Selected") {
             self.open_selected(actions);
         }
         ui.same_line();
-        if ui.button("Remove Selected") {
+        if ui.push_button("Remove Selected") {
             self.remove_selected(actions);
         }
     }
@@ -151,7 +151,7 @@ impl HomeWorkspace {
             },
         );
         let _weight = crate::ui_scale::ui_medium_font(ui);
-        if ui.button(format!("{shown}###header-{}", column.label())) {
+        if ui.push_button(format!("{shown}###header-{}", column.label())) {
             self.sort.choose(column);
         }
         reveal_full_cell(ui, &label, &shown);
@@ -223,7 +223,7 @@ impl HomeWorkspace {
         let _bg = ui.push_style_color(imgui::StyleColor::Button, [0.; 4]);
         let _bw = ui.push_style_var(imgui::StyleVar::FrameBorderSize(0.));
         let _weight = crate::ui_scale::ui_medium_font(ui);
-        if ui.button(format!("{shown}###open-{}", row.path)) {
+        if ui.push_button(format!("{shown}###open-{}", row.path)) {
             actions.push(open_action(&row.path));
         }
         reveal_full_cell(ui, &row.name, &shown);
@@ -279,7 +279,7 @@ impl HomeWorkspace {
     }
     fn row_menu(&mut self, ui: &Ui, row: &GuiRecentDocument, actions: &mut Vec<GuiShellAction>) {
         let identity = format!("##actions-{}", row.path);
-        if ui.button(format!("...##actions-button-{}", row.path)) {
+        if ui.push_button(format!("...##actions-button-{}", row.path)) {
             ui.open_popup(&identity);
             self.menu_row = Some(row.path.clone());
         }
@@ -309,7 +309,7 @@ impl HomeWorkspace {
         };
         ui.menu_row_config(label).enabled(false).build();
         if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-            ui.tooltip_text(NOT_AVAILABLE);
+            ui.tip_text(NOT_AVAILABLE);
         }
     }
     fn single_row_items(
@@ -331,7 +331,7 @@ impl HomeWorkspace {
         for label in ["Open Containing Folder", "Explore Containing Folder"] {
             ui.menu_row_config(label).enabled(false).build();
             if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-                ui.tooltip_text(NOT_AVAILABLE);
+                ui.tip_text(NOT_AVAILABLE);
             }
         }
         if ui.menu_row("Document Properties") {
@@ -432,7 +432,7 @@ fn recent_cards_wrap_at_the_available_width() {
 
 fn pin_control(ui: &Ui, row: &GuiRecentDocument, actions: &mut Vec<GuiShellAction>) {
     let label = if row.pinned { "Unpin" } else { "Pin" };
-    if ui.button(format!("{label}###pin-{}", row.path)) {
+    if ui.push_button(format!("{label}###pin-{}", row.path)) {
         actions.push(GuiShellAction::Recent(GuiRecentAction::SetPinned {
             path: row.path.clone(),
             pinned: !row.pinned,

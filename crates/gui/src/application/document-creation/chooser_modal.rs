@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Present the template chooser modal.
 use super::{GuiCommandState, GuiShellAction, TemplateChooser};
+use crate::accessible_controls::AccessibleControls;
 use crate::icons::GuiRibbonIcons;
 use imgui::{Condition, Key, Ui};
 
@@ -34,11 +35,10 @@ impl TemplateChooser {
         icons: &GuiRibbonIcons,
     ) {
         self.open_requested_chooser(ui, state, actions);
-        let Some(_dialog) = ui.begin_modal_popup(TITLE) else {
+        let Some(_dialog) = ui.modal_dialog(TITLE) else {
             self.clear_gallery_navigation();
             return;
         };
-        crate::accessibility::record_dialog(ui, TITLE);
         self.contents(ui, state, icons);
         self.buttons(ui, state, actions);
     }
