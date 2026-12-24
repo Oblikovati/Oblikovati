@@ -5,6 +5,7 @@
 
 mod addin_events;
 mod body_rows;
+mod chamfer_edge;
 mod client_graphics;
 mod derived_sources;
 mod derived_tables;
@@ -91,6 +92,8 @@ mod workspace_work_overlay;
 #[cfg(test)]
 use tempfile as _;
 
+#[cfg(test)]
+mod apply_again_tests;
 #[cfg(test)]
 mod coverage_unit_tests;
 #[cfg(test)]

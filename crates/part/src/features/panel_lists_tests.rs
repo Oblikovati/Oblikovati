@@ -1,0 +1,263 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The list fields of the Fillet and Move Bodies panels, the driven dimension of a partial
+//! chamfer, and the exchange of its distances (#4432).
+use super::{
+    PartFeatureKind as Kind,
+    args_fixture::{Fixture, ON, chosen, fixture, selected, typed},
+};
+use crate::feature::part::PartFeatureDefinition;
+use oblikovati_command_core::{
+    CommandSlice, InteractiveTool, PanelControlSpec, PanelValue, ToolLaunchMode, ToolStepOutcome,
+};
+use serde_json::json;
+
+fn box_part() -> Fixture {
+    let mut part = fixture();
+    part.add_box();
+    part
+}
+
+/// An edge of the box that is 2 cm long.
+fn long_edge(part: &mut Fixture) -> String {
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let body = evaluated.evaluation().ordered_bodies().next().unwrap();
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
+    let keys = body.edge_reference_keys(scope, guid).unwrap();
+    let is_long = |key: &Vec<u8>| body.edge_length(scope, guid, key).unwrap() > 1.5;
+    format!("body/0/edge/{}", keys.iter().position(is_long).unwrap())
+}
+
+fn rows(cells: &[[&str; 2]]) -> PanelValue {
+    PanelValue::Text(json!(cells).to_string())
+}
+
+fn tool(kind: Kind) -> Box<dyn InteractiveTool> {
+    let slice = super::PartFeatureSlice::new(kind);
+    let tool = slice.start_tool(ToolLaunchMode::Create);
+    tool.into_option().unwrap()
+}
+
+fn accept(tool: &mut dyn InteractiveTool, field: &str, value: PanelValue) {
+    let outcome = tool.on_panel_edit(field, value);
+    let is_accepted = matches!(outcome, ToolStepOutcome::Continue { .. });
+    assert!(is_accepted, "{field}: {outcome:?}");
+}
+
+fn refusal(tool: &mut dyn InteractiveTool, field: &str, value: PanelValue) -> String {
+    match tool.on_panel_edit(field, value) {
+        ToolStepOutcome::Rejected { reason } => reason,
+        other => panic!("{field}: {other:?}"),
+    }
+}
+
+fn control_ids(tool: &dyn InteractiveTool) -> Vec<String> {
+    let panel = tool.panel_spec();
+    let controls = panel.sections.iter().flat_map(|section| &section.controls);
+    controls.map(|control| control.id().to_owned()).collect()
+}
+
+fn committed(part: &mut Fixture, kind: Kind, tool: &dyn InteractiveTool) {
+    let values = tool.commit_values();
+    let values: Vec<_> = values
+        .iter()
+        .map(|(id, v)| (id.as_str(), v.clone()))
+        .collect();
+    part.panel(kind, &values);
+}
+
+#[test]
+fn a_fillet_has_a_radius_at_each_position_in_the_sequence_of_the_edge() {
+    let mut part = box_part();
+    let edge = long_edge(&mut part);
+    let radii = rows(&[["0", "1 mm"], ["1", "2 mm"], ["0.25", "3 mm"]]);
+    let values = [
+        ("edges", selected([&edge])),
+        ("type", chosen("Variable")),
+        ("positions", radii),
+    ];
+    part.panel(Kind::Fillet, &values);
+    let PartFeatureDefinition::Fillet(made) = part.last() else {
+        panic!("{:?}", part.last());
+    };
+    let points = made.recipe().options.variable_points;
+    let positions: Vec<_> = points.iter().map(|point| point.position).collect();
+    assert_eq!(positions, [0.0, 0.25, 1.0]);
+    let shown = super::panel_edit::shown_values(&part.doc, last_id(&part))
+        .unwrap()
+        .1;
+    let radii = rows(&[["0", "1 mm"], ["0.25", "3 mm"], ["1", "2 mm"]]);
+    assert_eq!(
+        shown.get("positions"),
+        Some(&radii),
+        "the unit is that of the part"
+    );
+}
+
+fn last_id(part: &Fixture) -> crate::feature::FeatureId {
+    part.doc.features().features().last().unwrap().id()
+}
+
+#[test]
+fn a_fillet_needs_a_radius_at_both_ends_of_the_edge() {
+    let mut part = box_part();
+    let edge = long_edge(&mut part);
+    let values = [
+        ("edges", selected([&edge])),
+        ("type", chosen("Variable")),
+        ("positions", rows(&[["0", "1 mm"], ["0.5", "2 mm"]])),
+    ];
+    part.assert_panel_refused(Kind::Fillet, &values, "position 1");
+}
+
+#[test]
+fn the_fillet_table_adds_changes_and_removes_a_position() {
+    let mut tool = tool(Kind::Fillet);
+    assert!(!control_ids(&*tool).contains(&"positions".to_owned()));
+    accept(&mut *tool, "type", chosen("Variable"));
+    let shown = control_ids(&*tool);
+    assert!(shown.contains(&"positions".to_owned()), "{shown:?}");
+    assert!(!shown.contains(&"radius".to_owned()), "{shown:?}");
+    accept(&mut *tool, "positions/add", ON);
+    accept(&mut *tool, "positions/2/1", PanelValue::Text("4 mm".into()));
+    let made = rows(&[["0", "2 mm"], ["1", "2 mm"], ["0.5", "4 mm"]]);
+    assert_eq!(tool.commit_values()["positions"], made);
+    let panel = tool.panel_spec();
+    let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
+    let is_range = |control: &&PanelControlSpec| control.id() == "positions/range";
+    let PanelControlSpec::Note { text, .. } = controls.find(is_range).unwrap() else {
+        panic!("the range is a note");
+    };
+    assert_eq!(text, "Radius from 2 mm to 4 mm");
+    accept(&mut *tool, "positions/2", chosen("Remove"));
+    let wrong = refusal(&mut *tool, "positions/0/1", PanelValue::Text("0 mm".into()));
+    assert!(wrong.contains("positions/0/1"), "{wrong}");
+    assert!(!tool.panel_spec().is_valid());
+    refusal(&mut *tool, "positions/7", chosen("Remove"));
+}
+
+#[test]
+fn the_edges_that_continue_smoothly_follow_the_toggle() {
+    let mut part = box_part();
+    let edge = long_edge(&mut part);
+    part.panel(Kind::Fillet, &[("edges", selected([&edge]))]);
+    // The arc of the fillet joins two straight edges of the top face.
+    let arc = part.edges().into_iter().find(|(_, middle)| {
+        let is_off_the_box = |x: f64| x.fract() != 0.0 && x.fract() != 0.5;
+        middle[2] == 2.0 && is_off_the_box(middle[0]) && is_off_the_box(middle[1])
+    });
+    let (arc, _) = arc.expect("the fillet has an arc in the top face");
+    for (chain, count) in [(true, 3), (false, 1)] {
+        let args = json!({ "edgeRefs": [&arc], "distance": "0.1 mm", "tangentPropagation": chain });
+        let mut copy = part.clone_of();
+        let made = super::chamfer::wire_add(&mut copy.doc, &mut copy.eval, &args).unwrap();
+        let PartFeatureDefinition::Chamfer(made) = made.1 else {
+            panic!("{:?}", made.1);
+        };
+        let recipe = made.recipe();
+        assert_eq!(recipe.edges.len(), count);
+        assert_eq!(recipe.options.automatic_edge_chain, chain);
+    }
+}
+
+#[test]
+fn the_driven_dimension_of_a_partial_chamfer_is_the_rest_of_the_edge() {
+    let cases = [
+        (
+            "To End",
+            [("partial_start", "5 mm"), ("partial_length", "6 mm")],
+        ),
+        (
+            "Chamfer",
+            [("partial_start", "5 mm"), ("partial_end", "9 mm")],
+        ),
+        (
+            "To Start",
+            [("partial_length", "6 mm"), ("partial_end", "9 mm")],
+        ),
+    ];
+    for (driven, sizes) in cases {
+        let mut part = box_part();
+        let mut values = vec![
+            ("edges", selected([&long_edge(&mut part)])),
+            ("partial", ON),
+            ("partial_driven", chosen(driven)),
+        ];
+        values.extend(sizes.map(|(id, size)| (id, typed(size))));
+        part.panel(Kind::Chamfer, &values);
+        // An equal chamfer of 2 mm removes 0.02 cm2 along 0.6 cm.
+        part.assert_volume(2.0 - 0.02 * 0.6);
+    }
+}
+
+#[test]
+fn a_partial_chamfer_can_go_to_the_end_of_the_edge() {
+    let mut part = box_part();
+    let values = [
+        ("edges", selected([&long_edge(&mut part)])),
+        ("partial", ON),
+        ("partial_start", typed("7 mm")),
+        ("partial_length", typed("13 mm")),
+    ];
+    part.panel(Kind::Chamfer, &values);
+    part.assert_volume(2.0 - 0.02 * 1.3);
+}
+
+#[test]
+fn the_swap_button_exchanges_the_two_distances() {
+    let mut tool = tool(Kind::Chamfer);
+    assert!(!control_ids(&*tool).contains(&"swap".to_owned()));
+    accept(&mut *tool, "mode", chosen("TwoDistances"));
+    assert!(control_ids(&*tool).contains(&"swap".to_owned()));
+    accept(&mut *tool, "distance", typed("5 mm"));
+    accept(&mut *tool, "swap", ON);
+    let values = tool.commit_values();
+    assert_eq!(values["distance"], typed("2 mm"));
+    assert_eq!(values["distance2"], typed("5 mm"));
+    assert!(!values.contains_key("swap"));
+}
+
+#[test]
+fn the_moves_of_a_body_occur_in_sequence() {
+    let mut part = box_part();
+    let mut tool = tool(Kind::MoveBody);
+    accept(&mut *tool, "bodies", selected(["body/0"]));
+    accept(&mut *tool, "dx", typed("20 mm"));
+    accept(&mut *tool, "moves/add", ON);
+    accept(&mut *tool, "mode", chosen("RotateAboutLine"));
+    accept(&mut *tool, "axis", selected(["origin/axis/z"]));
+    accept(&mut *tool, "reverse", ON);
+    assert!(!control_ids(&*tool).contains(&"dx".to_owned()));
+    committed(&mut part, Kind::MoveBody, &*tool);
+    // The box is in x 3..4 and y 0..1 after the first move; the turn of -90 deg gives y -4..-3.
+    part.face([0.5, -4.0, 1.0], [0.0, -1.0, 0.0]);
+    let shown = super::panel_edit::shown_values(&part.doc, last_id(&part))
+        .unwrap()
+        .1;
+    let Some(PanelValue::Text(moves)) = shown.get("moves") else {
+        panic!("{shown:?}");
+    };
+    assert!(moves.contains("20 mm") && !moves.contains(" cm"), "{moves}");
+}
+
+#[test]
+fn the_move_list_shows_a_step_and_removes_one() {
+    let mut tool = tool(Kind::MoveBody);
+    accept(&mut *tool, "dx", typed("20 mm"));
+    accept(&mut *tool, "moves/add", ON);
+    accept(&mut *tool, "dy", typed("7 mm"));
+    accept(&mut *tool, "moves/0", chosen("Edit"));
+    let values = tool.commit_values();
+    assert_eq!(values.get("dx"), Some(&typed("20 mm")));
+    assert_eq!(values.get("dy"), None);
+    accept(&mut *tool, "moves/0", chosen("Remove"));
+    assert_eq!(tool.commit_values().get("dy"), Some(&typed("7 mm")));
+    let last = refusal(&mut *tool, "moves/0", chosen("Remove"));
+    assert!(last.contains("one row must stay"), "{last}");
+    let panel = tool.panel_spec();
+    let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
+    let is_list = |control: &&PanelControlSpec| control.id() == "moves";
+    let PanelControlSpec::Table { rows, .. } = controls.find(is_list).unwrap() else {
+        panic!("the moves have a table");
+    };
+    assert_eq!(rows.len(), 1);
+}

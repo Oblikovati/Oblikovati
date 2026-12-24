@@ -16,10 +16,11 @@ use crate::{
 };
 use cucumber::{given, then, when};
 
-const COMMAND: &str = "Part.Chamfer";
-const TITLE: &str = "Chamfer";
+pub(super) const COMMAND: &str = "Part.Chamfer";
+pub(super) const TITLE: &str = "Chamfer";
+pub(super) const DRIVEN: &str = "Set Driven Dimension";
 const ANGLE_MODE: &str = "DistanceAndAngle";
-const TWO_DISTANCES: &str = "TwoDistances";
+pub(super) const TWO_DISTANCES: &str = "TwoDistances";
 /// The camera of a new view looks from this side, with Y up.
 const TO_CAMERA: [f64; 3] = [1.0, 1.0, 1.0];
 const UPPER_FRONT: [f64; 3] = [0.0, 1.0, 1.0];
@@ -38,7 +39,7 @@ fn start_on_edge(world: &mut BddWorld, side: [f64; 3]) {
 }
 
 /// Keep the volume before the bevel and the length of the edge, open the panel and pick the edge.
-fn start_on(world: &mut BddWorld, edge: String) {
+pub(super) fn start_on(world: &mut BddWorld, edge: String) {
     world.part.last_volume_cm3 = Some(body_volume_cm3(world, 0));
     world.part.edge_length_cm = Some(straight_length(world, 0, &edge));
     panel::open(world, COMMAND, TITLE);
@@ -60,7 +61,7 @@ fn free_edge(world: &BddWorld, index: usize) -> String {
         .1
 }
 
-fn start_on_free_edge(world: &mut BddWorld, index: usize) {
+pub(super) fn start_on_free_edge(world: &mut BddWorld, index: usize) {
     let edge = free_edge(world, index);
     start_on(world, edge);
 }
@@ -95,9 +96,10 @@ fn verify_two_body_fillet_history(world: &mut BddWorld) {
 fn select_rounded_cylinder_circular_edge_2mm(world: &mut BddWorld) {
     let (_, cylinders) = panel::block_and_cylinders(world);
     let rounded = *cylinders.first().expect("the rounded cylinder");
+    let edge = solid_pick::edge_toward(world, rounded, TO_CAMERA);
+    solid_pick::look_at_edge(world, rounded, &edge);
     panel::open(world, COMMAND, TITLE);
     panel::press(world, "Edges", "button");
-    let edge = solid_pick::edge_toward(world, rounded, TO_CAMERA);
     solid_pick::click_edge(world, rounded, &edge);
     expect::field_value(world, "Edges", "1 (min 1)");
     expect::field_value(world, "Distance", "2 mm");
@@ -159,7 +161,7 @@ fn open_partial_tab(world: &mut BddWorld) {
 fn shows_partial_table_and_driven_dimension(world: &mut BddWorld) {
     expect::field_value(world, "Distance to Start", "0 mm");
     expect::field_value(world, "Partial Length", "10 mm");
-    expect::not_implemented("the Chamfer panel has no Set Driven Dimension control (#4425)");
+    expect::field_value(world, DRIVEN, "To End");
 }
 
 #[when("I open equal-distance Chamfer, select an upper edge and accept the 2 mm preview")]
@@ -266,14 +268,21 @@ fn open_two_distance_and_select_edge(world: &mut BddWorld) {
 fn set_two_distances_and_reverse(world: &mut BddWorld) {
     panel::enter(world, "Distance", "1 mm");
     expect::field_value(world, "Second Distance", "2 mm");
-    expect::not_implemented("the Chamfer panel has no control that swaps the distances (#4425)");
+    world.part.last_preview = Some(preview_view::shown(world).numbers());
+    panel::press(world, "Swap Distances", "button");
 }
 
 #[then("the displayed values swap to 2 mm and 1 mm and the preview changes orientation")]
-fn verify_reversed_two_distances(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the displayed values swap to 2 mm and 1 mm and the preview changes orientation",
-    );
+fn verify_reversed_two_distances(world: &mut BddWorld) {
+    expect::field_value(world, "Distance", "2 mm");
+    expect::field_value(world, "Second Distance", "1 mm");
+    let before = world
+        .part
+        .last_preview
+        .expect("the preview before the change");
+    preview_view::wait_until(world, "another preview", |now| {
+        now.pixels > 0 && now.numbers() != before
+    });
 }
 
 #[then("the MCAD Software creates Chamfer3 on the block")]

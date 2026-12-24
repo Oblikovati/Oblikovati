@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! What Escape closes: a menu, a tool, a panel, or the selection, one at a time.
+
+use super::DesktopRuntime;
+use oblikovati_workspace::DocumentFiles;
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// A tool can stay after Escape, because only a page of its panel closed.
+    fn show_panel_after_escape(&mut self) {
+        match self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+            Some(spec) => self.shell.update_property_panel(spec),
+            None => self.shell.close_property_panel(),
+        }
+    }
+
+    pub(super) fn escape_active_interaction(&mut self) {
+        if self.dismiss_constraint_dialog()
+            || self.close_viewport_menu()
+            || self.cancel_drawing_prompt()
+            || self.cancel_text()
+            || self.cancel_viewport_pick()
+            || self.cancel_base_plane()
+            || self.escape_relationship()
+            || self.close_motion_window()
+            || self.close_pattern_window()
+            || self.close_analysis()
+            || self.escape_free_move()
+            || self.escape_placement()
+            || self.close_select_other()
+            || self.cancel_label_drag()
+            || self.end_measure()
+            || self.end_spatial_relation()
+            || self.close_spatial_pick_list()
+            || self.end_spatial_marks()
+            || self.dismiss_active_domain_panel()
+            || self.end_sheet_command()
+            || self.clear_selection_without_tool()
+        {
+            return;
+        }
+        let res = self.workspace.escape_command_line();
+        self.show_panel_after_escape();
+        self.status_message = if res.prompt.is_empty() {
+            "Ready".into()
+        } else {
+            res.prompt
+        };
+    }
+
+    /// The items that were selected before a tool started must not keep Cancel from the tool.
+    fn clear_selection_without_tool(&mut self) -> bool {
+        self.workspace.repl().active_tool().is_none()
+            && (self.clear_sketch_selection() || self.clear_model_selection())
+    }
+
+    fn dismiss_active_domain_panel(&mut self) -> bool {
+        if self.try_cancel_doc_or_part_panel() {
+            return true;
+        }
+        if self.shell.active_shell_panel().is_some()
+            || self.shell.peek_cancelled_shell_panel().is_some()
+        {
+            let _ = self.cancel_shell_panel();
+            return true;
+        }
+        if self.frame.sketch_move.is_some() {
+            self.finish_sketch_move_session();
+            return true;
+        }
+        self.cancel_sketch3d_panel()
+    }
+
+    fn try_cancel_doc_or_part_panel(&mut self) -> bool {
+        if self.drawing_canvas.active_panel().is_some() {
+            let _ = self.cancel_drawing_panel();
+            return true;
+        }
+        if self.assembly_viewport.active_panel().is_some() {
+            let _ = self.cancel_assembly_panel();
+            return true;
+        }
+        if self.part_panel.is_active() {
+            let _ = self.cancel_part_panel();
+            return true;
+        }
+        false
+    }
+}

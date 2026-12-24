@@ -61,6 +61,7 @@ const FIELDS: &[FieldBlueprint] = &[
         min_count: 0,
         max_count: Some(1),
     },
+    panel::REVERSE_1,
     FieldBlueprint::PositiveQuantity {
         id: "spacing1",
         label: "Direction 1 Spacing",
@@ -80,6 +81,7 @@ const FIELDS: &[FieldBlueprint] = &[
         min_count: 0,
         max_count: Some(1),
     },
+    panel::REVERSE_2,
     FieldBlueprint::Quantity {
         id: "spacing2",
         label: "Direction 2 Spacing",

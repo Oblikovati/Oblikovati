@@ -18,6 +18,7 @@ mod fillet_piston;
 mod hole_core;
 mod hole_presets;
 mod hole_types;
+mod pocket;
 mod shell_core;
 mod shell_ops;
 mod split_core;

@@ -6,7 +6,10 @@ use super::{
     patterns_work_group::ops::{
         PlanarFace, assert_body_valid, body_count, body_volume_cm3, dot, model_tree, planar_faces,
     },
-    shared::{execute_part_command, replace_part_field_text},
+    shared::{
+        execute_part_command, replace_part_field_text, select_all_text, tap_part_key,
+        type_part_text,
+    },
     solid_pick,
 };
 use crate::{
@@ -120,6 +123,17 @@ pub(super) fn pick_edges(world: &mut BddWorld, field: &str, keys: &[String]) {
     }
 }
 
+/// Click one edge of the first body. The edges that continue it smoothly come with it, for example
+/// the other half of a side that has a point in its middle.
+///
+/// # Example
+/// `panel::pick_edge_chain(world, "Edges", &key)`
+pub(super) fn pick_edge_chain(world: &mut BddWorld, field: &str, key: &str) {
+    press(world, field, "button");
+    solid_pick::click_edge(world, 0, key);
+    expect::status(world, &[&format!("{field}: edge selected, ")]);
+}
+
 /// Make the selection field `field` active, then click each of the bodies.
 ///
 /// # Example
@@ -132,14 +146,13 @@ pub(super) fn pick_bodies(world: &mut BddWorld, field: &str, bodies: &[usize]) {
     }
 }
 
-/// Make the selection field `field` active, then click a row of the browser: an origin plane or
-/// axis is a "list item", and a work feature is a "tree item".
+/// Make the selection field `field` active, then click a row of the browser.
 ///
 /// # Example
-/// `panel::pick_row(world, "Cutting Plane / Sketch Curve", "XY Plane", "list item")`
-pub(super) fn pick_row(world: &mut BddWorld, field: &str, row: &str, role: &str) {
+/// `panel::pick_row(world, "Cutting Plane / Sketch Curve", "XY Plane")`
+pub(super) fn pick_row(world: &mut BddWorld, field: &str, row: &str) {
     press(world, field, "button");
-    press(world, row, role);
+    press(world, row, "tree item");
 }
 
 /// Click the button that removes all items of a selection field.
@@ -157,6 +170,57 @@ pub(super) fn clear(world: &mut BddWorld, field: &str) {
 pub(super) fn enter(world: &mut BddWorld, field: &str, value: &str) {
     replace_part_field_text(world, field, value);
     expect::field_value(world, field, value);
+}
+
+/// The cells of a table column, the top row first. The title of the column is their name.
+///
+/// # Example
+/// `panel::cells(world, "Position")[0].value`
+pub(super) fn cells(world: &BddWorld, title: &str) -> Vec<A11yNode> {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let is_cell = |node: &A11yNode| node.role == "text" && node.name == title;
+    let mut cells: Vec<_> = nodes.into_iter().filter(is_cell).collect();
+    cells.sort_by_key(|node| node.bounds.map(|[_, top, ..]| top));
+    cells
+}
+
+/// Wait until the rows of a table have these cells in two columns.
+///
+/// # Example
+/// `panel::rows_shown(world, ["Position", "Radius"], &[["0", "2 mm"], ["1", "2 mm"]])`
+pub(super) fn rows_shown(world: &BddWorld, titles: [&str; 2], rows: &[[&str; 2]]) {
+    let mut shown = Vec::new();
+    let found = wait_for(CONTROL_TIME, || {
+        let [first, second] = titles.map(|title| cells(world, title));
+        let pairs = first.into_iter().zip(second);
+        shown = pairs.map(|(a, b)| [a.value, b.value]).collect();
+        let has = |row: &[&str; 2]| shown.iter().any(|cells| cells == row);
+        rows.iter().all(has).then_some(())
+    });
+    assert!(
+        found.is_some(),
+        "table: expected the rows {rows:?}, got {shown:?}"
+    );
+}
+
+/// Type a value into the cell of a table row, and wait until the cell shows it.
+///
+/// # Example
+/// `panel::enter_cell(world, "Radius", 2, "1 mm")`
+pub(super) fn enter_cell(world: &mut BddWorld, title: &str, row: usize, value: &str) {
+    let found = wait_for(CONTROL_TIME, || cells(world, title).get(row)?.center());
+    let at = found.unwrap_or_else(|| panic!("column {title:?}: expected a cell in row {row}"));
+    world.click_at(at).expect("click the cell");
+    select_all_text(world);
+    tap_part_key(world, "BackSpace");
+    type_part_text(world, value);
+    let shown = wait_for(CONTROL_TIME, || {
+        (cells(world, title).get(row)?.value == value).then_some(())
+    });
+    assert!(
+        shown.is_some(),
+        "{title:?} in row {row}: expected {value:?}"
+    );
 }
 
 /// Click a control of the open panel. The ribbon can have a button with the same name.

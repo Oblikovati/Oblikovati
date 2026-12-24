@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Mirror (part 2: plane editing, mode switching) (#4305).
 
-use crate::steps::expect;
-use crate::{
-    steps::part::{
-        patterns_work_group::ops::{assert_feature_exists, select_refs},
-        shared::{
-            add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_disabled,
-            assert_widget_visible, click_part_widget, execute_part_command,
-            right_click_part_widget,
+use crate::steps::{
+    expect,
+    part::{
+        panel,
+        patterns_work_group::{
+            mirror::{
+                PANEL, PLANE, choose_yz_origin_plane_shortcut, mirror1_appears_in_browser,
+                open_mirror_and_select_chamfer1,
+            },
+            pattern_panel,
         },
+        preview_view,
     },
-    world::BddWorld,
 };
+use crate::{steps::part::shared::assert_panel_closed, world::BddWorld};
 use cucumber::{given, then, when};
-use serde_json::json;
 
 #[then("the MCAD Software returns to the part display")]
 fn returns_to_part_display(world: &mut BddWorld) {
@@ -23,62 +25,68 @@ fn returns_to_part_display(world: &mut BddWorld) {
 
 #[given("the user creates Mirror1 from Chamfer1 across the YZ origin plane")]
 fn create_mirror1_from_chamfer1_yz(world: &mut BddWorld) {
-    add_feature_wire(
-        world,
-        "mirror",
-        json!({ "sourceFeatures": ["Chamfer1"], "workPlaneRef": "origin/plane/yz" }),
-    );
-    assert_feature_exists(world, "Mirror1");
+    open_mirror_and_select_chamfer1(world);
+    choose_yz_origin_plane_shortcut(world);
+    panel::accept(world, PANEL.title);
+    mirror1_appears_in_browser(world);
 }
 
 #[given("Mirror1 is open and its YZ Plane is highlighted")]
 fn mirror1_open_with_yz_highlighted(world: &mut BddWorld) {
-    right_click_part_widget(world, "Mirror1");
-    click_part_widget(world, "Edit Feature");
-    assert_widget_visible(world, "Mirror");
+    panel::reopen(world, "Mirror1", PANEL.title);
+    expect::field_value(world, PLANE, "1/1");
 }
 
 #[when("the user chooses the XZ Plane shortcut")]
 fn choose_xz_plane_shortcut(world: &mut BddWorld) {
-    select_refs(world, &["origin/plane/xz"]);
+    world.part.last_preview = Some(preview_view::shown(world).numbers());
+    panel::clear(world, PLANE);
+    panel::pick_row(world, PLANE, "XZ Plane");
 }
 
 #[then("the plane highlight and mirror preview change")]
-fn plane_highlight_and_preview_change(_world: &mut BddWorld) {
-    expect::not_implemented("the plane highlight and mirror preview change");
+fn plane_highlight_and_preview_change(world: &mut BddWorld) {
+    expect::field_value(world, PLANE, "1/1");
+    let before = world.part.last_preview.expect("the preview before");
+    preview_view::wait_until(world, "a preview at another place", |now| {
+        now.pixels > 0 && now.numbers() != before
+    });
 }
 
 #[when("the user accepts and reopens Mirror1")]
 fn accept_and_reopen_mirror1(world: &mut BddWorld) {
-    click_part_widget(world, "OK");
-    right_click_part_widget(world, "Mirror1");
-    click_part_widget(world, "Edit Feature");
+    PANEL.accept_and_reopen(world, "Mirror1");
 }
 
 #[then("XZ Plane is highlighted and its plane preview is displayed")]
 fn xz_highlighted_and_preview_displayed(world: &mut BddWorld) {
-    assert_text_visible(world, "XZ");
+    expect::field_value(world, PLANE, "1/1");
+    preview_view::shown(world);
 }
 
 #[given("a new Mirror dialog is open in feature mode with no selections")]
 fn new_mirror_dialog_open_no_selections(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Mirror");
-    assert_widget_visible(world, "Mirror");
+    panel::open(world, PANEL.command, PANEL.title);
+    panel::press(world, "Features", "radio button");
+    // The panel takes the only solid of the part when it opens.
+    panel::clear(world, pattern_panel::SOURCES);
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[then("the plane is highlighted and OK remains disabled")]
 #[then("the plane remains highlighted and OK is disabled")]
 fn plane_highlighted_and_ok_disabled(world: &mut BddWorld) {
-    assert_widget_disabled(world, "OK");
+    expect::field_value(world, PLANE, "1/1");
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[when("the user selects Chamfer1")]
 fn select_chamfer1_in_browser(world: &mut BddWorld) {
-    select_refs(world, &["feature/Chamfer1"]);
+    panel::pick_row(world, pattern_panel::SOURCES, "Chamfer1");
 }
 
 #[when("the user switches to solid-body mode and then back to feature mode")]
 fn switch_solid_and_back_to_feature_mode(world: &mut BddWorld) {
-    click_part_widget(world, "Mirror a solid");
-    click_part_widget(world, "Mirror individual features");
+    panel::press(world, "Solid", "radio button");
+    panel::press(world, "Features", "radio button");
 }

@@ -43,7 +43,8 @@ pub(crate) use scalars::{
 #[path = "widget_window_abi.rs"]
 mod window;
 pub(crate) use window::{
-    next_window_position, window_geometry, window_position, window_position_with_pivot, window_size,
+    input_waits, next_window_position, window_geometry, window_position,
+    window_position_with_pivot, window_size,
 };
 #[path = "widget_control_abi.rs"]
 mod control;

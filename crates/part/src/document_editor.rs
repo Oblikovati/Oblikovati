@@ -21,6 +21,11 @@ pub(crate) trait DocumentEditor: Send + Sync {
 
     fn panel(&self) -> PropertyPanelSpec;
     fn edit(&mut self, field: &str, value: PanelValue) -> Result<(), String>;
+    /// Close the page that is open in the place of the first one, and keep its values or not.
+    /// The answer is false when no such page is open; then the window itself closes.
+    fn leave_page(&mut self, _keep: bool) -> bool {
+        false
+    }
     /// What the document stores after OK.
     fn values(&self) -> EditorValues;
 }
@@ -29,6 +34,13 @@ pub(crate) trait DocumentEditor: Send + Sync {
 pub(crate) struct EditorTool<E>(pub(crate) E);
 
 impl<E: DocumentEditor> EditorTool<E> {
+    fn stay_open() -> ToolStepOutcome {
+        ToolStepOutcome::Continue {
+            prompt: E::PROMPT.into(),
+            message: None,
+        }
+    }
+
     fn only_in_the_panel(input: impl std::fmt::Debug) -> ToolStepOutcome {
         ToolStepOutcome::Rejected {
             reason: format!(
@@ -63,10 +75,7 @@ impl<E: DocumentEditor> InteractiveTool for EditorTool<E> {
 
     fn on_panel_edit(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
         match self.0.edit(field_id, value) {
-            Ok(()) => ToolStepOutcome::Continue {
-                prompt: E::PROMPT.into(),
-                message: None,
-            },
+            Ok(()) => Self::stay_open(),
             Err(reason) => ToolStepOutcome::Rejected { reason },
         }
     }
@@ -81,6 +90,9 @@ impl<E: DocumentEditor> InteractiveTool for EditorTool<E> {
     }
 
     fn on_enter(&mut self) -> ToolStepOutcome {
+        if self.0.leave_page(true) {
+            return Self::stay_open();
+        }
         match self.panel_spec().diagnostics.into_iter().next() {
             Some(problem) => ToolStepOutcome::Rejected {
                 reason: problem.message,
@@ -92,6 +104,9 @@ impl<E: DocumentEditor> InteractiveTool for EditorTool<E> {
     }
 
     fn on_escape(&mut self) -> ToolStepOutcome {
+        if self.0.leave_page(false) {
+            return Self::stay_open();
+        }
         ToolStepOutcome::Cancelled {
             message: format!("Cancelled {}", E::NAME),
         }

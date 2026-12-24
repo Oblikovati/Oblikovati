@@ -15,6 +15,8 @@ use crate::{
         work_geometry::DatumLength,
     },
     features::{
+        field::toggle,
+        list_field::Steps,
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             panel_map,
@@ -32,6 +34,7 @@ use oblikovati_api::{
 use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
+use panel::MOVES;
 pub(crate) use panel::panel_request;
 
 const WIRE: &[WireEndpoint] = &[
@@ -47,6 +50,10 @@ const FIELDS: &[FieldBlueprint] = &[
         kind: SelectorKind::Body,
         min_count: 1,
         max_count: None,
+    },
+    FieldBlueprint::Steps {
+        id: "moves",
+        spec: &MOVES,
     },
     FieldBlueprint::Choice {
         id: "mode",
@@ -80,6 +87,7 @@ const FIELDS: &[FieldBlueprint] = &[
         min_count: 0,
         max_count: Some(1),
     },
+    toggle("reverse", "Reverse Direction", false),
     FieldBlueprint::Quantity {
         id: "distance",
         label: "Distance Along Axis",
@@ -134,9 +142,10 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
     };
     let r = d.recipe();
     let mut values = panel_map([("bodies", body_values([&r.body]))]);
-    // The panel has one step. Without a mode value, a feature with more steps is refused.
-    if let [step] = r.operations.as_slice() {
-        values.extend(panel::shown_step(step, doc));
+    let steps = r.operations.iter();
+    let steps: Vec<_> = steps.map(|step| panel::shown_step(step, doc)).collect();
+    if !steps.is_empty() {
+        MOVES.show("moves", &mut values, &Steps { active: 0, steps });
     }
     values
 }

@@ -6,10 +6,10 @@ use crate::runtime::DesktopRuntime;
 use oblikovati_api::{types::ORTHOGRAPHIC_PROJECTION, wire::*};
 use oblikovati_command_core::PanelValue;
 use oblikovati_gui::{GuiBrowserChoice, GuiShellAction};
-use oblikovati_workspace::MemoryDocumentFiles;
+use oblikovati_workspace::NativeDocumentFiles;
 use serde_json::{Value, json};
 
-type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+type Runtime = DesktopRuntime<NativeDocumentFiles>;
 
 fn frame(rt: &mut Runtime) {
     rt.step_frame([1280, 800], [1.0, 1.0], 1.0 / 60.0).unwrap();
@@ -18,7 +18,7 @@ fn frame(rt: &mut Runtime) {
 /// Look down on a cube of 2 cm at the origin, and on three red scan points at `z` centimeters:
 /// at x = 0, 0.5, and 3 cm.
 fn runtime_over_scan(z: f64) -> Runtime {
-    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
+    let mut rt = DesktopRuntime::new(NativeDocumentFiles, "0.171.0").unwrap();
     let part = json!({"type": "part", "name": "Scanned"});
     call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, part);
     let cube = json!({"kind": "block", "min": [-1, -1, -1], "max": [1, 1, 1]});

@@ -23,6 +23,7 @@ mod mirror;
 mod mirror_2;
 mod mirror_fixtures;
 mod mirror_priority;
+mod pattern_panel;
 mod rectangular_pattern;
 mod rectangular_pattern_extents;
 mod sketch_driven_pattern;

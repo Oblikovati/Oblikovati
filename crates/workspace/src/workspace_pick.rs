@@ -91,6 +91,26 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(evaluated.pick_spatial_item(part, kind, line, spans, aperture)?)
     }
 
+    /// The edges that one click selects in the active Part. The rules are as in
+    /// [`EvaluatedPart::edge_group`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.edge_group(&[], "Chain", [0.0; 3]).is_err(), "no part is open");
+    /// ```
+    pub fn edge_group(
+        &mut self,
+        items: &[String],
+        rule: &str,
+        at: [f64; 3],
+    ) -> Result<Vec<String>, WorkspaceError> {
+        let id = self.picked_part()?;
+        let (evaluated, _) = self.part_with_result(id)?;
+        Ok(evaluated.edge_group(items, rule, at)?)
+    }
+
     /// Change a Model Browser row of the active Part into the item that a selector of `kind`
     /// takes. The rows are as in [`EvaluatedPart::row_item`].
     ///

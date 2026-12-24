@@ -4,9 +4,12 @@
 use super::{
     COMMAND, TABLE_VALUE,
     draft::{IpartDraft, OTHER, PARAMETERS, TABS},
-    panel::{panel, set_naming},
+    panel::{OPTIONS, naming_page, panel, set_naming},
 };
-use crate::document_editor::{DocumentEditor, EditorValues};
+use crate::{
+    document_editor::{DocumentEditor, EditorValues},
+    ipart_factory::IpartNamingOptions,
+};
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
 
 /// The open tab and the identity of the chosen item in it.
@@ -18,6 +21,8 @@ pub(super) struct Choice {
 pub(super) struct IpartAuthor {
     draft: IpartDraft,
     choice: Choice,
+    /// The naming options while their page is open in the place of the table.
+    naming: Option<IpartNamingOptions>,
 }
 
 impl IpartAuthor {
@@ -28,6 +33,7 @@ impl IpartAuthor {
                 tab: PARAMETERS,
                 item: String::new(),
             },
+            naming: None,
         };
         author.choose_first();
         author
@@ -74,10 +80,17 @@ impl IpartAuthor {
     }
 
     fn change(&mut self, field: &str, value: PanelValue) -> Result<(), String> {
+        if let Some(naming) = &mut self.naming {
+            return change_naming(naming, field, &value);
+        }
         if let Some(cell) = field.strip_prefix("cell/") {
             return self.draft.edit_cell(cell, value);
         }
         match (field, value) {
+            (OPTIONS, _) => {
+                self.naming = Some(self.draft.table.naming.clone());
+                Ok(())
+            }
             ("tab", PanelValue::Choice(name)) => self.open_tab(&name),
             ("item", PanelValue::Choice(label)) => self.choose(&label),
             ("add", _) => self.draft.add(&self.choice.item),
@@ -91,11 +104,19 @@ impl IpartAuthor {
                 Some(row) => self.draft.edit_row(row, &action),
                 None => Err(format!("field {field:?}: expected a row of the table")),
             },
-            (field, PanelValue::Text(value)) => {
-                set_naming(&mut self.draft.table.naming, field, &value)
-            }
             (field, value) => Err(format!("field {field:?}: unexpected value {value:?}")),
         }
+    }
+}
+
+fn change_naming(
+    naming: &mut IpartNamingOptions,
+    field: &str,
+    value: &PanelValue,
+) -> Result<(), String> {
+    match value {
+        PanelValue::Text(text) => set_naming(naming, field, text),
+        other => Err(format!("field {field:?}, {other:?}: expected a text")),
     }
 }
 
@@ -107,7 +128,20 @@ impl DocumentEditor for IpartAuthor {
     const DONE: &'static str = "Stored the iPart table";
 
     fn panel(&self) -> PropertyPanelSpec {
-        panel(&self.draft, &self.choice)
+        match &self.naming {
+            Some(naming) => naming_page(naming),
+            None => panel(&self.draft, &self.choice),
+        }
+    }
+
+    fn leave_page(&mut self, keep: bool) -> bool {
+        let Some(naming) = self.naming.take() else {
+            return false;
+        };
+        if keep {
+            self.draft.table.naming = naming;
+        }
+        true
     }
 
     fn edit(&mut self, field: &str, value: PanelValue) -> Result<(), String> {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Fillet core dialog and advanced options (`solid-model/fillet`, #4305).
 
+use super::fillet_dish::COLUMNS;
 use crate::{
     steps::{
         expect,
@@ -21,7 +22,7 @@ pub(super) const UPPER_FRONT: [f64; 3] = [0.0, 1.0, 1.0];
 
 pub(super) fn pick_front_edge(world: &mut BddWorld) {
     let edge = solid_pick::edge_toward(world, 0, UPPER_FRONT);
-    panel::pick_edges(world, "Edges", &[edge]);
+    panel::pick_edge_chain(world, "Edges", &edge);
 }
 
 #[given("a writable copy of `fixtures/cad/docking-visible-solid-current.opd` is open")]
@@ -142,7 +143,7 @@ fn choose_variable_radius_icon(world: &mut BddWorld) {
 #[then("a Variable Radius Fillets edge selection row appears")]
 fn variable_radius_row_appears(world: &mut BddWorld) {
     expect::field_value(world, "Edges", "1 (min 1)");
-    expect::field_value(world, "End Radius", "2 mm");
+    panel::rows_shown(world, COLUMNS, &[["0", "2 mm"], ["1", "2 mm"]]);
 }
 
 #[given("Smooth Radius Transition is checked")]

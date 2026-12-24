@@ -15,7 +15,9 @@ use cucumber::{given, then, when};
 use oblikovati_api::wire::BodyRangeBoxArgs;
 
 const TITLE: &str = "Move Bodies";
-const ONE_ENTRY: &str = "the Move Bodies panel has one move, not a list (Oblikovati issue 4432)";
+const AXIS: &str = "Direction or Rotation Axis";
+const RAY: &str = "MoveAlongRay";
+const TURN: &str = "RotateAboutLine";
 /// The two bounds of a place that did not change (cm).
 const PLACE_TOL_CM: f64 = 1.0e-6; // tol:display
 
@@ -57,6 +59,7 @@ fn dialog_displays_body_offsets_and_move_list(world: &mut BddWorld) {
     expect::label_shown(world, "X Offset");
     expect::label_shown(world, "Y Offset");
     expect::label_shown(world, "Z Offset");
+    expect::text_shown(world, &["FreeDrag", "10 mm, 0 mm, 0 mm", "Add Move"]);
 }
 
 #[then("OK and Apply are disabled before selection.")]
@@ -149,29 +152,58 @@ fn move1_open_for_editing(world: &mut BddWorld) {
     expect::field_value(world, "Bodies", "1 (min 1)");
 }
 
+fn add_entry(world: &mut BddWorld, mode: &str) {
+    panel::press(world, "Add Move", "button");
+    panel::choose(world, "Move Type", mode);
+}
+
+/// Show the fields of an entry of the list.
+fn open_entry(world: &mut BddWorld, mode: &str) {
+    panel::press(world, mode, "list item");
+    expect::field_value(world, "Move Type", mode);
+}
+
 #[given("an added entry is set to Move along ray")]
+fn added_ray(world: &mut BddWorld) {
+    add_entry(world, RAY);
+}
+
 #[given("an added move entry is set to Rotate about line")]
+fn added_turn(world: &mut BddWorld) {
+    add_entry(world, TURN);
+}
+
 #[given("an added Move along ray entry has a 10 mm offset and X Axis direction")]
+fn added_ray_along_x(world: &mut BddWorld) {
+    added_ray(world);
+    select_x_axis_direction(world);
+    panel::enter(world, "Distance Along Axis", "10 mm");
+}
+
 #[given("an added Rotate about line entry has a 90 degree angle and Y Axis")]
-fn added_entry(_world: &mut BddWorld) {
-    expect::not_implemented(ONE_ENTRY);
+fn added_turn_about_y(world: &mut BddWorld) {
+    world.part.last_place_cm = Some(left_side(world));
+    added_turn(world);
+    select_y_axis_rotate(world);
+    panel::enter(world, "Rotation Angle", "90 deg");
 }
 
 #[when("the user selects X Axis as its direction")]
 fn select_x_axis_direction(world: &mut BddWorld) {
-    panel::pick_row(world, "Direction or Rotation Axis", "X Axis", "list item");
+    panel::pick_row(world, AXIS, "X Axis");
 }
 
 #[then("OK becomes available and an axis direction is displayed")]
 fn ok_available_and_axis_direction_displayed(world: &mut BddWorld) {
-    expect::field_value(world, "Direction or Rotation Axis", "1/1");
+    expect::field_value(world, AXIS, "1/1");
     expect::widget_enabled(world, &["OK"], true);
 }
 
 #[when("the user reverses the direction")]
 #[when("the user reverses the rotation direction")]
-fn reverse_direction(_world: &mut BddWorld) {
-    expect::not_implemented("the Move Bodies panel has no control that reverses a direction");
+fn reverse_direction(world: &mut BddWorld) {
+    panel::press(world, "Reverse Direction", "check box");
+    expect::widget_checked(world, &["Reverse Direction"], true);
 }
 
 #[then("the displayed arrow and preview change direction.")]
@@ -182,7 +214,7 @@ fn displayed_arrow_and_preview_change_direction(_world: &mut BddWorld) {
 
 #[when("the user selects Y Axis as the rotate axis")]
 fn select_y_axis_rotate(world: &mut BddWorld) {
-    panel::pick_row(world, "Direction or Rotation Axis", "Y Axis", "list item");
+    panel::pick_row(world, AXIS, "Y Axis");
 }
 
 #[then("OK becomes available and a rotation preview appears")]
@@ -204,8 +236,9 @@ fn click_ok_and_reopen_move1(world: &mut BddWorld) {
 
 #[then("the ray entry displays 10 mm and the selected X Axis.")]
 fn ray_entry_displays_10mm_and_x_axis(world: &mut BddWorld) {
+    open_entry(world, RAY);
     expect::field_value(world, "Distance Along Axis", "10 mm");
-    expect::field_value(world, "Direction or Rotation Axis", "1/1");
+    expect::field_value(world, AXIS, "1/1");
 }
 
 #[then("the cylindrical body appears in a changed position")]
@@ -221,6 +254,7 @@ fn cylindrical_body_appears_in_changed_position(world: &mut BddWorld) {
 #[then("reopening Move1 displays the rotation entry, 90 degrees and Y Axis.")]
 fn reopening_move1_displays_rotation_90deg_y_axis(world: &mut BddWorld) {
     move1_open_for_editing(world);
-    expect::field_value(world, "Move Type", "RotateAboutLine");
+    open_entry(world, TURN);
+    expect::field_value(world, AXIS, "1/1");
     expect::field_value(world, "Rotation Angle", "90 deg");
 }

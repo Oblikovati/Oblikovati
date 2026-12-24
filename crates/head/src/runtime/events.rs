@@ -228,78 +228,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    pub(super) fn escape_active_interaction(&mut self) {
-        if self.dismiss_constraint_dialog()
-            || self.close_viewport_menu()
-            || self.cancel_drawing_prompt()
-            || self.cancel_text()
-            || self.cancel_viewport_pick()
-            || self.cancel_base_plane()
-            || self.escape_relationship()
-            || self.close_motion_window()
-            || self.close_pattern_window()
-            || self.close_analysis()
-            || self.escape_free_move()
-            || self.escape_placement()
-            || self.close_select_other()
-            || self.cancel_label_drag()
-            || self.end_measure()
-            || self.end_spatial_relation()
-            || self.close_spatial_pick_list()
-            || self.end_spatial_marks()
-            || self.dismiss_active_domain_panel()
-            || self.end_sheet_command()
-            || self.clear_selection_without_tool()
-        {
-            return;
-        }
-        let res = self.workspace.escape_command_line();
-        self.shell.close_property_panel();
-        self.status_message = if res.prompt.is_empty() {
-            "Ready".into()
-        } else {
-            res.prompt
-        };
-    }
-
-    /// The items that were selected before a tool started must not keep Cancel from the tool.
-    fn clear_selection_without_tool(&mut self) -> bool {
-        self.workspace.repl().active_tool().is_none()
-            && (self.clear_sketch_selection() || self.clear_model_selection())
-    }
-
-    fn dismiss_active_domain_panel(&mut self) -> bool {
-        if self.try_cancel_doc_or_part_panel() {
-            return true;
-        }
-        if self.shell.active_shell_panel().is_some()
-            || self.shell.peek_cancelled_shell_panel().is_some()
-        {
-            let _ = self.cancel_shell_panel();
-            return true;
-        }
-        if self.frame.sketch_move.is_some() {
-            self.finish_sketch_move_session();
-            return true;
-        }
-        self.cancel_sketch3d_panel()
-    }
-
-    fn try_cancel_doc_or_part_panel(&mut self) -> bool {
-        if self.drawing_canvas.active_panel().is_some() {
-            let _ = self.cancel_drawing_panel();
-            return true;
-        }
-        if self.assembly_viewport.active_panel().is_some() {
-            let _ = self.cancel_assembly_panel();
-            return true;
-        }
-        if self.part_panel.is_active() {
-            let _ = self.cancel_part_panel();
-            return true;
-        }
-        false
-    }
     pub(super) fn handle_property_panel_event(&mut self, event: &PropertyPanelEvent) {
         match event {
             PropertyPanelEvent::FieldChanged { field_id, value } => {
@@ -349,6 +277,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let local_panel = self.part_panel.is_active();
         if !local_panel || self.workspace.repl().active_tool().is_some() {
             self.forward_repl_field_change(field_id, value);
+            self.follow_edge_chain(field_id);
         }
     }
 
@@ -437,11 +366,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.part_panel.is_active() {
             self.clear_active_sketch_for_part_feature();
         }
-        if keep_open {
-            if let Some(mut spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+        // A tool that could not start again is not there, thus its panel closes too. A tool that
+        // closed only a page of its panel is there also after OK.
+        let next = self.workspace.repl().active_tool();
+        if let Some(mut spec) = next.map(|tool| tool.panel_spec()) {
+            if keep_open {
                 spec.actions.cancel_label = "Done";
-                self.shell.update_property_panel(spec);
             }
+            self.shell.update_property_panel(spec);
         } else {
             let _ = self.part_panel.cancel();
             let _ = self.drawing_canvas.cancel();

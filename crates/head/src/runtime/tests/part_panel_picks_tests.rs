@@ -224,3 +224,91 @@ fn colors_in_the_picture(rt: &mut Runtime) -> std::collections::BTreeSet<[u32; 4
     let triangles = scene.triangles.iter();
     triangles.map(|it| it.color.map(f32::to_bits)).collect()
 }
+
+fn change(rt: &mut Runtime, field: &str, value: PanelValue) {
+    rt.handle_property_panel_event(&oblikovati_gui::PropertyPanelEvent::FieldChanged {
+        field_id: field.into(),
+        value,
+    });
+}
+
+#[test]
+fn one_click_selects_a_loop_a_feature_or_a_solid_for_a_fillet() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    start(&mut rt, "Modify.Fillet");
+    for (mode, count) in [("Loop", 4), ("Feature", 12), ("Solid", 12)] {
+        change(&mut rt, "select", PanelValue::Choice(mode.into()));
+        click_at(&mut rt, [1.0, 0.5]);
+        assert_eq!(selection(&rt, "edges").len(), count, "{mode}");
+        // A second click removes the group.
+        click_at(&mut rt, [1.0, 0.5]);
+        assert!(selection(&rt, "edges").is_empty(), "{mode}");
+    }
+    click_at(&mut rt, [4.0, 0.5]);
+    assert!(
+        rt.status_message().contains("no face"),
+        "{}",
+        rt.status_message()
+    );
+}
+
+#[test]
+fn the_edges_that_continue_smoothly_come_and_go_with_the_toggle() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    start(&mut rt, "Modify.Fillet");
+    change(&mut rt, "select", PanelValue::Choice("Feature".into()));
+    click_at(&mut rt, [1.0, 0.5]);
+    let upright = upright_edges(&mut rt);
+    change(&mut rt, "edges", PanelValue::Selection(upright));
+    type_expression(&mut rt, "radius", "2 mm");
+    rt.commit_part_panel(false).unwrap();
+    frame(&mut rt);
+    start(&mut rt, "Modify.Fillet");
+    // The top face has four straight edges and four arcs now.
+    click_at(&mut rt, [1.0, 0.0]);
+    assert_eq!(selection(&rt, "edges").len(), 8);
+    change(&mut rt, "chain", PanelValue::Toggle(false));
+    assert_eq!(selection(&rt, "edges").len(), 1);
+    change(&mut rt, "chain", PanelValue::Toggle(true));
+    assert_eq!(selection(&rt, "edges").len(), 8);
+}
+
+#[test]
+fn a_partial_chamfer_shows_the_dimension_that_the_edge_gives() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    start(&mut rt, "Modify.Chamfer");
+    click_at(&mut rt, [1.0, 0.0]);
+    let note = |rt: &Runtime| {
+        format!(
+            "{:?}",
+            rt.workspace().repl().active_tool().unwrap().panel_spec()
+        )
+    };
+    assert!(!note(&rt).contains("Distance to End 10 mm"));
+    change(&mut rt, "partial", PanelValue::Toggle(true));
+    assert!(note(&rt).contains("Distance to End 10 mm"), "{}", note(&rt));
+    change(
+        &mut rt,
+        "partial_driven",
+        PanelValue::Choice("Chamfer".into()),
+    );
+    type_expression(&mut rt, "partial_end", "4 mm");
+    assert!(note(&rt).contains("Partial Length 16 mm"), "{}", note(&rt));
+}
+
+/// The edges of the box that are parallel to Z.
+fn upright_edges(rt: &mut Runtime) -> Vec<String> {
+    let all = selection(rt, "edges");
+    let doc = rt.workspace().active_document_id().unwrap();
+    let evaluated = rt.workspace_mut().evaluate_part(doc).unwrap();
+    let part = rt.workspace().active_document().unwrap();
+    let part = part.as_part().unwrap().document();
+    let is_upright = |item: &String| {
+        let outline = evaluated.item_outline(part, item).unwrap();
+        outline.iter().all(|[start, end]| start[2] != end[2])
+    };
+    all.into_iter().filter(is_upright).collect()
+}

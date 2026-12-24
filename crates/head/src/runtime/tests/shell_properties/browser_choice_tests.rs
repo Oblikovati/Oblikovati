@@ -80,6 +80,11 @@ fn the_window_makes_an_ipart_and_changes_its_member() {
     call_wire(&mut rt, METHOD_FEATURES_ADD, higher);
     rt.handle_shell_action(&GuiShellAction::Command("Manage.CreateIPart"));
     assert_eq!(rt.active_part_panel(), Some(PartPanelKind::IPart));
+    for close in [PropertyPanelEvent::Cancel, PropertyPanelEvent::Ok] {
+        enter(&mut rt, "options", PanelValue::Toggle(true));
+        panel_event(&mut rt, close);
+        assert_eq!(rt.active_part_panel(), Some(PartPanelKind::IPart));
+    }
     enter(&mut rt, "item", PanelValue::Choice("height".into()));
     enter(&mut rt, "add", PanelValue::Toggle(true));
     enter(&mut rt, "row/1", PanelValue::Choice("Insert Row".into()));

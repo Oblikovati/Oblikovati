@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Circular Pattern (part 2: distribution, creation method, extents) (#4305).
 
+use crate::steps::part::{panel, patterns_work_group::circular_pattern::COUNT};
 use crate::{
     steps::part::{
         patterns_work_group::ops::select_refs,
@@ -45,16 +46,12 @@ fn extents_controls_shown(world: &mut BddWorld) {
 
 #[when("I enter 0 for Count")]
 fn enter_0_for_count(world: &mut BddWorld) {
-    click_part_widget(world, "Count");
-    type_part_text(world, "0");
-    tap_part_key(world, "Return");
+    panel::enter(world, COUNT, "0");
 }
 
 #[when("I replace 0 with 1")]
 fn replace_0_with_1(world: &mut BddWorld) {
-    click_part_widget(world, "Count");
-    type_part_text(world, "1");
-    tap_part_key(world, "Return");
+    panel::enter(world, COUNT, "1");
 }
 
 #[given(

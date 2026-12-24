@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Make the `features.add` request of the Chamfer panel.
-use crate::features::panel_input::{PanelInput, PanelRequest};
+use crate::features::{
+    panel_input::{PanelInput, PanelRequest},
+    panel_values::value_text,
+    spec::{InitialPanelValues, expr_val},
+};
 use oblikovati_api::wire::featureargs;
-use oblikovati_foundation::DomainError;
+use oblikovati_command_core::PanelValue;
+use oblikovati_foundation::{Dimension, DomainError};
+use oblikovati_parameters::ParameterSheet;
 use serde_json::json;
 
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
@@ -16,6 +22,7 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "edgeRefs": input.edges("edges")?,
         "distance": input.expression("distance")?,
         "chamferType": mode,
+        "tangentPropagation": input.toggle("chain")?,
     });
     if mode != "distance"
         && let Some(face) = input.optional_pick("reference_face")?
@@ -28,8 +35,10 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         _ => {}
     }
     if input.toggle("partial")? {
-        args["partialStart"] = json!(input.expression("partial_start")?);
-        args["partialLength"] = json!(input.expression("partial_length")?);
+        let edges: Vec<String> = input.edges("edges")?;
+        let [start, length] = partial_span(input, &edges)?;
+        args["partialStart"] = json!(start);
+        args["partialLength"] = json!(length);
     }
     input.not_applicable(&[
         "reference_face",
@@ -37,6 +46,85 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "angle",
         "partial_start",
         "partial_length",
+        "partial_end",
+        "partial_driven",
+        super::EDGE_LENGTH,
+        // The selection mode has an effect on the clicks only; the edges are its result.
+        "select",
     ]);
     Ok(PanelRequest::feature(featureargs::KIND_CHAMFER, args))
+}
+
+/// The start and the length of a partial chamfer. The driven dimension is the rest of the edge.
+fn partial_span(input: &mut PanelInput<'_>, edges: &[String]) -> Result<[String; 2], DomainError> {
+    let driven = input.choice("partial_driven")?;
+    if driven == "To End" {
+        let start = input.expression("partial_start")?;
+        return Ok([start, input.expression("partial_length")?]);
+    }
+    let edge = sole_edge_cm(input, edges)?;
+    let end = input.length_cm("partial_end")?;
+    if driven == "Chamfer" {
+        let start = input.length_cm("partial_start")?;
+        return Ok([start, edge - start - end].map(centimeters));
+    }
+    let length = input.length_cm("partial_length")?;
+    Ok([edge - length - end, length].map(centimeters))
+}
+
+fn centimeters(value: f64) -> String {
+    value_text(&expr_val(value, "cm"))
+}
+
+fn sole_edge_cm(input: &PanelInput<'_>, edges: &[String]) -> Result<f64, DomainError> {
+    let [edge] = edges else {
+        return Err(input.refuse("partial", "one edge for a partial chamfer"));
+    };
+    input.part.edge_length(edge)
+}
+
+/// The text of the dimension that follows from the other two, for the panel.
+pub(crate) fn driven_note(
+    values: &InitialPanelValues,
+    parameters: &ParameterSheet,
+) -> Option<String> {
+    let length = |id: &str, default: &str| {
+        let text = values
+            .get(id)
+            .map_or_else(|| default.to_owned(), value_text);
+        let quantity = parameters.evaluate_expression(&text).ok()?;
+        // A number without a unit is in the length unit of the document, as in the request.
+        match quantity.dimension {
+            Dimension::Length => Some(quantity.value),
+            _ => parameters
+                .evaluate_expression(&format!("{text} mm"))
+                .ok()
+                .map(|q| q.value),
+        }
+    };
+    let edge = length(super::EDGE_LENGTH, "0 mm").filter(|edge| *edge > 0.0)?;
+    let start = length("partial_start", "0 mm")?;
+    let chamfer = length("partial_length", "10 mm")?;
+    let end = length("partial_end", "0 mm")?;
+    let driven = match values.get("partial_driven") {
+        Some(PanelValue::Choice(driven)) => driven.as_str(),
+        _ => "To End",
+    };
+    let (label, rest) = match driven {
+        "To Start" => ("Distance to Start", edge - chamfer - end),
+        "Chamfer" => ("Partial Length", edge - start - end),
+        _ => ("Distance to End", edge - start - chamfer),
+    };
+    let millimeters = value_text(&expr_val(rest * 10.0, "mm"));
+    Some(format!("{label} {millimeters}"))
+}
+
+/// Exchange the two distances of the panel.
+pub(super) fn swap_distances(values: &mut InitialPanelValues) {
+    // Both fields show the same default until the user changes them.
+    let default = || PanelValue::Expression("2 mm".into());
+    let first = values.remove("distance").unwrap_or_else(default);
+    let second = values.remove("distance2").unwrap_or_else(default);
+    values.insert("distance".into(), second);
+    values.insert("distance2".into(), first);
 }
