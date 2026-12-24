@@ -90,7 +90,7 @@ fn given_uncommitted_rectangle_preview(world: &mut BddWorld) {
 
 #[when("Cancel is clicked")]
 fn when_cancel_extrusion(world: &mut BddWorld) {
-    cancel_part_panel(world);
+    click_part_widget(world, "Cancel");
 }
 
 #[then("the shaded preview disappears and Sketch1 remains")]

@@ -14,6 +14,7 @@ fn list(shown: std::ops::Range<i16>) -> Vec<A11yNode> {
         enabled: true,
         checked: false,
         value: String::new(),
+        modal: false,
     };
     (0..10).map(row).collect()
 }

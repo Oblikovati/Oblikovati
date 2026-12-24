@@ -5,8 +5,8 @@
 
 use crate::GuiAccessibleRole as Role;
 use crate::accessibility::{
-    ShownValue, record_dialog, record_input, record_last_item, record_last_item_checked,
-    record_tip, record_value,
+    ShownValue, record_input, record_last_item, record_last_item_checked, record_modal, record_tip,
+    record_value,
 };
 use imgui::{
     ComboBoxFlags, ComboBoxToken, MenuToken, PopupToken, SelectableFlags, TabItemToken, Ui,
@@ -124,7 +124,7 @@ impl AccessibleControls for Ui {
 
     fn modal_dialog(&self, title: &str) -> Option<PopupToken<'_>> {
         let dialog = self.begin_modal_popup(title)?;
-        record_dialog(self, title);
+        record_modal(self, title);
         Some(dialog)
     }
 

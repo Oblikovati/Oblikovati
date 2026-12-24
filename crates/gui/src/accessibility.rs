@@ -10,6 +10,8 @@ pub enum GuiAccessibleRole {
     Tab,
     TreeItem,
     Dialog,
+    /// A dialog that stops the rest of the window until the user answers it.
+    ModalDialog,
     StaticText,
     TextInput,
     CheckBox,
@@ -244,6 +246,11 @@ pub(crate) fn record_tree_item(ui: &imgui::Ui, label: &str, enabled: bool) {
 
 pub(crate) fn record_dialog(ui: &imgui::Ui, title: &str) {
     record_current_window(ui, GuiAccessibleRole::Dialog, title);
+}
+
+/// Example: `record_modal(ui, "Create Linear Dimension")` in the modal popup.
+pub(crate) fn record_modal(ui: &imgui::Ui, title: &str) {
+    record_current_window(ui, GuiAccessibleRole::ModalDialog, title);
 }
 
 pub(crate) fn record_button(ui: &imgui::Ui, label: &str, enabled: bool) {

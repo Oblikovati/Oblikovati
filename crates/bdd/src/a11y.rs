@@ -23,6 +23,9 @@ pub struct A11yNode {
     /// The content of a field or the chosen row of a list, such as "8 mm".
     #[serde(default)]
     pub value: String,
+    /// The dialog stops the rest of the window until the user answers it.
+    #[serde(default)]
+    pub modal: bool,
 }
 
 impl A11yNode {
@@ -31,7 +34,7 @@ impl A11yNode {
     /// # Example
     /// ```
     /// use oblikovati_bdd::A11yNode;
-    /// let node = A11yNode { name: "OK".into(), role: "push button".into(), bounds: Some([10, 20, 40, 20]), enabled: true, checked: false, value: String::new() };
+    /// let node = A11yNode { name: "OK".into(), role: "push button".into(), bounds: Some([10, 20, 40, 20]), enabled: true, checked: false, value: String::new(), modal: false };
     /// assert_eq!(node.center(), Some([30, 30]));
     /// ```
     pub fn center(&self) -> Option<[i16; 2]> {
@@ -150,7 +153,7 @@ pub use crate::a11y_find::find_widget_by_name;
 /// # Example
 /// ```
 /// use oblikovati_bdd::{A11yNode, collect_accessible_text};
-/// let nodes = [A11yNode { name: "Sheet:1".into(), role: "label".into(), bounds: None, enabled: true, checked: false, value: String::new() }];
+/// let nodes = [A11yNode { name: "Sheet:1".into(), role: "label".into(), bounds: None, enabled: true, checked: false, value: String::new(), modal: false }];
 /// assert_eq!(collect_accessible_text(&nodes), "Sheet:1");
 /// ```
 pub fn collect_accessible_text(nodes: &[A11yNode]) -> String {
@@ -185,10 +188,12 @@ def walk(node, depth):
         pass
     enabled = True
     checked = False
+    modal = False
     try:
         st = node.get_state_set()
         enabled = bool(st.contains(Atspi.StateType.ENABLED))
         checked = bool(st.contains(Atspi.StateType.CHECKED) or st.contains(Atspi.StateType.SELECTED))
+        modal = bool(st.contains(Atspi.StateType.MODAL))
     except Exception:
         pass
     try:
@@ -207,7 +212,7 @@ def walk(node, depth):
             value = node.get_description() or ""
     except Exception:
         pass
-    out.append({"name": name, "role": role, "bounds": bounds, "enabled": enabled, "checked": checked, "value": value})
+    out.append({"name": name, "role": role, "bounds": bounds, "enabled": enabled, "checked": checked, "value": value, "modal": modal})
     try:
         count = node.get_child_count()
         for i in range(count):

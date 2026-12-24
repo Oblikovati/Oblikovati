@@ -144,6 +144,7 @@ fn bdd_world_widget_helpers_fail_closed_without_process_and_validate_bounds() {
         enabled: true,
         checked: false,
         value: String::new(),
+        modal: false,
     };
     assert_eq!(widget_center(&ok, "OK").unwrap(), [30, 30]);
     let missing = A11yNode {
@@ -153,6 +154,7 @@ fn bdd_world_widget_helpers_fail_closed_without_process_and_validate_bounds() {
         enabled: true,
         checked: false,
         value: String::new(),
+        modal: false,
     };
     assert!(widget_center(&missing, "Hidden").is_err());
 }

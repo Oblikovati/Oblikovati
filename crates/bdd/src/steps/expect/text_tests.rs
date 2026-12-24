@@ -11,6 +11,7 @@ fn node(name: &str, bounds: Option<[i16; 4]>) -> A11yNode {
         enabled: true,
         checked: false,
         value: String::new(),
+        modal: false,
     }
 }
 

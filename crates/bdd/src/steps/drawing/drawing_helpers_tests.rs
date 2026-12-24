@@ -15,6 +15,7 @@ fn node(role: &str, name: &str) -> A11yNode {
         enabled: true,
         checked: false,
         value: String::new(),
+        modal: false,
     }
 }
 

@@ -282,6 +282,7 @@ mod tests {
             enabled: true,
             checked: false,
             value: String::new(),
+            modal: false,
         }
     }
 

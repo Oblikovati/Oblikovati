@@ -12,7 +12,7 @@ use crate::a11y::A11yNode;
 /// # Example
 /// ```
 /// use oblikovati_bdd::{A11yNode, find_widget_by_name};
-/// let nodes = [A11yNode { name: "Apply".into(), role: "push button".into(), bounds: None, enabled: true, checked: false, value: String::new() }];
+/// let nodes = [A11yNode { name: "Apply".into(), role: "push button".into(), bounds: None, enabled: true, checked: false, value: String::new(), modal: false }];
 /// assert_eq!(find_widget_by_name(&nodes, "apply").unwrap().name, "Apply");
 /// ```
 pub fn find_widget_by_name<'a>(nodes: &'a [A11yNode], query: &str) -> Option<&'a A11yNode> {
@@ -69,10 +69,14 @@ impl Rank {
     }
 }
 
+/// More than the number of dialogs of a window, thus a modal dialog is in front of all others.
+const FRONT: usize = 1_000_000;
+
 /// The dialogs that the tree walk has found, with the number of the one that has a node.
 #[derive(Default)]
 struct Dialogs {
     count: usize,
+    layer: usize,
     area: Option<[i16; 4]>,
 }
 
@@ -82,13 +86,14 @@ impl Dialogs {
         if node.role == "dialog" && node.bounds.is_some() {
             self.count += 1;
             self.area = node.bounds;
-            return self.count;
+            self.layer = self.count + if node.modal { FRONT } else { 0 };
+            return self.layer;
         }
         let inside = self
             .area
             .zip(node.center())
             .is_some_and(|(area, at)| contains(area, at));
-        if inside { self.count } else { 0 }
+        if inside { self.layer } else { 0 }
     }
 }
 

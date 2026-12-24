@@ -19,6 +19,8 @@ pub(crate) struct UiAccessibleNode {
     pub checked: Option<bool>,
     /// The content of a field or the chosen row of a list.
     pub value: Option<String>,
+    /// A dialog that stops the rest of the window until the user answers it.
+    pub modal: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -136,6 +138,9 @@ fn ui_accessible_node(entry: &UiAccessibleNode) -> Node {
     }
     if !entry.enabled {
         node.set_disabled();
+    }
+    if entry.modal {
+        node.set_modal();
     }
     if let Some(checked) = entry.checked {
         node.set_toggled(accesskit::Toggled::from(checked));
@@ -278,6 +283,7 @@ mod tests {
                     enabled: true,
                     checked: None,
                     value: None,
+                    modal: false,
                 },
                 UiAccessibleNode {
                     name: "OK".into(),
@@ -286,6 +292,7 @@ mod tests {
                     enabled: false,
                     checked: None,
                     value: None,
+                    modal: false,
                 },
             ],
         };
@@ -313,6 +320,7 @@ mod tests {
             enabled: true,
             checked: None,
             value: Some(value.into()),
+            modal: false,
         };
         let distance = ui_entry_nodes(0, &field("Distance A", Role::TextInput, "8 µm"));
         assert_eq!(distance[0].1.label(), Some("Distance A"));

@@ -10,6 +10,7 @@ fn node(role: &str, name: &str, bounds: [i16; 4]) -> A11yNode {
         enabled: true,
         checked: false,
         value: String::new(),
+        modal: false,
     }
 }
 
@@ -65,4 +66,20 @@ fn a_part_of_a_word_is_not_a_name() {
         find_widget_by_name(&nodes, "Browse").unwrap().name,
         "Browse..."
     );
+}
+
+#[test]
+fn a_modal_dialog_is_in_front_of_a_panel_that_the_tree_gives_later() {
+    let notice = A11yNode {
+        modal: true,
+        ..node("dialog", "Create Linear Dimension", [600, 400, 180, 90])
+    };
+    let nodes = [
+        notice,
+        node("button", "Cancel", [640, 460, 50, 24]),
+        node("dialog", "General Dimension", [370, 160, 310, 420]),
+        node("button", "Cancel", [475, 545, 50, 24]),
+    ];
+    let found = find_widget_by_name(&nodes, "Cancel").unwrap();
+    assert_eq!(found.bounds, Some([640, 460, 50, 24]));
 }

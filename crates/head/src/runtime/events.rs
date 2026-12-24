@@ -225,7 +225,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn escape_active_interaction(&mut self) {
-        if self.close_viewport_menu()
+        if self.frame.constraint_dialog.take().is_some()
+            || self.close_viewport_menu()
             || self.cancel_viewport_pick()
             || self.cancel_label_drag()
             || self.end_measure()

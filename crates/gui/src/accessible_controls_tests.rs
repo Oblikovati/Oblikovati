@@ -83,7 +83,7 @@ fn a_modal_dialog_a_tooltip_and_a_submenu_row_are_told() {
     let expected = [
         (Role::StaticText, "Finish the sketch", true, None),
         (Role::ListItem, "Button Size", true, None),
-        (Role::Dialog, "Save As", true, None),
+        (Role::ModalDialog, "Save As", true, None),
         (Role::StaticText, "File name", true, None),
     ];
     assert_eq!(states(&widgets), expected);
