@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::pick::{self, Side, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -24,12 +25,13 @@ fn line_blue_with_menu(_world: &mut BddWorld) {
 #[when("the user presses Escape and clicks empty sketch space")]
 fn escape_and_click_empty(world: &mut BddWorld) {
     ops::tap_key(world, "Escape");
+    pick::click(world, Target::Empty);
 }
 
 #[given("the user creates a separate Two Point Rectangle in-session and exits the command")]
 #[given("the user creates a separate Two Point Rectangle and exits the command")]
 fn create_separate_rect_exit(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::seed_rectangle(world);
 }
 
 #[given("that rectangle is visible and no command is active")]
@@ -40,12 +42,13 @@ fn rect_visible_ready(world: &mut BddWorld) {
 #[when("the user clicks the middle of one rectangle edge")]
 #[when("the user clicks the middle of its top edge away from endpoints and constraint glyphs")]
 fn click_rect_top_edge(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::Edge(Side::Top));
 }
 
 #[then("the picked edge is highlighted blue")]
-fn picked_edge_blue(_world: &mut BddWorld) {
-    expect::not_implemented("the picked edge is highlighted blue");
+fn picked_edge_blue(world: &mut BddWorld) {
+    // Blue is the color of the selection.
+    expect::selected(world, 1);
 }
 
 #[then("a nearby pick cue identifies a constraint target")]
@@ -70,7 +73,7 @@ fn menus_close_edge_stays_blue(_world: &mut BddWorld) {
 
 #[when("the user left-clicks empty sketch space")]
 fn left_click_empty_space(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::Empty);
 }
 
 #[then("the edge returns to purple")]
@@ -80,7 +83,7 @@ fn edge_returns_to_purple(_world: &mut BddWorld) {
 
 #[when("the user clicks the middle of its right edge without a modifier key")]
 fn click_rect_right_edge(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::Edge(Side::Right));
 }
 
 #[then("the right edge appears blue while the context menu is open")]
@@ -116,7 +119,8 @@ fn glyphs_hidden_none_selected(world: &mut BddWorld) {
 
 #[when("the user clicks the rectangle's upper-left corner and opens the nearby pick chooser")]
 fn click_ul_corner_open_chooser(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::UpperLeftCorner);
+    pick::chooser_open(world);
 }
 
 #[then(r#"the chooser lists "1. Point (Sketch1)", "2. Constraint", "3. Curve (Sketch1)", and "4. Curve (Sketch1)""#)]

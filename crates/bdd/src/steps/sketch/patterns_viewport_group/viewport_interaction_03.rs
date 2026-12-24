@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::pick::{self, Side, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,25 +20,26 @@ fn vertical_sides_and_glyphs_unselected(_world: &mut BddWorld, step: &cucumber::
 }
 
 #[when("the user clicks the other glyph for the same horizontal-side relation")]
-fn click_other_horizontal_parallel_glyph(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+fn click_other_horizontal_parallel_glyph(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("the user creates a rectangle and a horizontal line crossing both of its vertical edges")]
 #[given("the user creates a rectangle and a horizontal line crossing its left edge")]
 fn given_rect_and_crossing(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::seed_crossed_rectangle(world);
 }
 
 #[when("the user clicks the crossing of the horizontal line and the rectangle's left edge")]
 fn click_crossing(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::Crossing);
 }
 
 #[when("the user clicks the crossing and opens the nearby selection chooser")]
 #[given("the user clicks the crossing and opens its two-curve selection chooser")]
 fn click_crossing_open_chooser(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::Crossing);
+    pick::chooser_open(world);
 }
 
 #[then("the chooser lists two curve candidates belonging to the active sketch")]
@@ -48,12 +50,12 @@ fn chooser_lists_two_curves(_world: &mut BddWorld, step: &cucumber::gherkin::Ste
 
 #[when("the user chooses the first curve candidate")]
 fn choose_first_crossing_curve(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::choose_candidate(world, "Curve", 0);
 }
 
 #[when("the user chooses the second curve candidate")]
 fn choose_second_crossing_curve(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::choose_candidate(world, "Curve", 1);
 }
 
 #[then("the chooser closes and the left rectangle edge is selected in blue along its full length")]
@@ -94,7 +96,7 @@ fn ready_left_rect_edge_selected(world: &mut BddWorld) {
 
 #[when("the user clicks that edge away from its endpoints and the crossing without a modifier")]
 fn reclick_left_rect_edge(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::Edge(Side::Left));
 }
 
 #[then("the candidate list closes and the compact curve cue remains visible")]
@@ -111,7 +113,7 @@ fn cue_closes_left_edge_blue(_world: &mut BddWorld) {
 
 #[when("the user clicks empty viewport space outside the chooser")]
 fn click_empty_outside_chooser(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::Empty);
 }
 
 #[then("the expanded list and compact cue close")]
@@ -132,7 +134,7 @@ fn both_crossing_curves_unselected(_world: &mut BddWorld) {
 )]
 #[given("the user creates a rectangle and adds a length dimension to its top edge")]
 fn create_rect_and_top_dim(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::seed_rectangle(world);
 }
 
 #[given("the user adds a length dimension to the top edge and exits the Dimension command")]

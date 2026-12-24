@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::pick::{self, Side, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -23,7 +24,8 @@ fn isolated_source_line_visible(world: &mut BddWorld) {
 
 #[when("the user starts Line and clicks a new start point and a distinct endpoint")]
 fn start_line_and_place_segment(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    ops::click_ui(world, "Line");
+    pick::click_two_places(world);
 }
 
 #[then("a new segment appears and Line continues from its accepted endpoint")]
@@ -38,18 +40,19 @@ fn ready_returns_segment_visible(world: &mut BddWorld) {
 }
 
 #[given("the user opens Chamfer and chooses two-distance mode with distances 1 mm and 2 mm")]
-fn open_chamfer_two_distance(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+fn open_chamfer_two_distance(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user selects only the top edge and presses Escape")]
 fn chamfer_select_top_and_escape(world: &mut BddWorld) {
+    pick::click(world, Target::Edge(Side::Top));
     ops::tap_key(world, "Escape");
 }
 
 #[when("the user reopens Chamfer")]
 fn reopen_chamfer(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    ops::click_ui(world, "Chamfer");
 }
 
 #[then("two-distance mode and the values 1 mm and 2 mm are retained")]
@@ -59,7 +62,8 @@ fn chamfer_values_retained(_world: &mut BddWorld) {
 
 #[given("the user opens Offset with Loop Select and Constrain Offset enabled")]
 fn open_offset_loop_constrain(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    ops::click_ui(world, "Offset");
+    expect::widget_checked(world, &["Loop Select", "Constrain Offset"], true);
 }
 
 #[when("the user presses Escape to dismiss the menu and then presses Escape again")]
@@ -83,8 +87,8 @@ fn frame_nearby_ellipses(world: &mut BddWorld) {
 }
 
 #[when("the user clicks between the nearby perimeters and opens the pick chooser")]
-fn click_between_ellipses_open_chooser(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+fn click_between_ellipses_open_chooser(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then(r#"the chooser lists "1. Ellipse (Sketch1)" and "2. Ellipse (Sketch1)""#)]

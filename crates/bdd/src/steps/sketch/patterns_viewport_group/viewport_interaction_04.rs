@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::pick::{self, Side, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -20,12 +21,14 @@ fn select_first_dimension(world: &mut BddWorld) {
 
 #[when("the user clicks the dimension text and right-clicks empty sketch space")]
 fn click_dim_text_right_click_empty(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::DimensionText);
+    pick::right_click(world, Target::Empty);
 }
 
 #[when("the user clicks the length dimension line and right-clicks empty sketch space")]
 fn click_dim_line_right_click_empty(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::DimensionLine);
+    pick::right_click(world, Target::Empty);
 }
 
 #[then("the rectangle edges remain purple")]
@@ -60,7 +63,7 @@ fn menu_closes_dim_selected(_world: &mut BddWorld, step: &cucumber::gherkin::Ste
 #[when("the user double-clicks the dimension text")]
 #[when("the user double-clicks the radius value")]
 fn double_click_dim_text(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::double_click(world, Target::DimensionText);
 }
 
 #[then("an Edit Dimension window opens for the dimension parameter")]
@@ -85,7 +88,8 @@ fn edit_dim_confirmation_present(_world: &mut BddWorld, step: &cucumber::gherkin
     "the user clicks the rectangle's right edge without a modifier and right-clicks empty sketch space"
 )]
 fn click_right_edge_and_menu(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::Edge(Side::Right));
+    pick::right_click(world, Target::Empty);
 }
 
 #[then("the right edge appears blue and the dimension returns to green")]
@@ -114,6 +118,8 @@ fn edge_menu_construction_centerline_2(world: &mut BddWorld) {
 )]
 fn escape_click_dim_line_menu(world: &mut BddWorld) {
     ops::tap_key(world, "Escape");
+    pick::click(world, Target::DimensionLine);
+    pick::right_click(world, Target::Empty);
 }
 
 #[then("the dimension annotation appears blue and the right edge returns to purple")]
@@ -124,8 +130,8 @@ fn dim_blue_right_edge_purple(_world: &mut BddWorld) {
 }
 
 #[when("the user clicks the parallel glyph on the top edge and right-clicks empty sketch space")]
-fn click_top_parallel_and_menu(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+fn click_top_parallel_and_menu(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the top and bottom edges appear blue and the parallel glyphs appear red")]
@@ -161,6 +167,6 @@ fn parallel_glyphs_visible_not_red(_world: &mut BddWorld, step: &cucumber::gherk
 #[when(
     "the user presses Escape, clicks the top parallel glyph, and right-clicks empty sketch space"
 )]
-fn escape_click_top_parallel_menu(world: &mut BddWorld) {
-    ops::tap_key(world, "Escape");
+fn escape_click_top_parallel_menu(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }

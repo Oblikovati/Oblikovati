@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::pick::{self, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -48,8 +49,8 @@ fn select_circle_center(world: &mut BddWorld) {
 }
 
 #[when("the user clicks the separate line's visible constraint glyph")]
-fn click_separate_line_glyph(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+fn click_separate_line_glyph(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("the line's geometric constraint glyph is selected")]
@@ -92,13 +93,13 @@ fn line_circle_glyph_in_place(_world: &mut BddWorld, step: &cucumber::gherkin::S
 
 #[when("the user clicks the separate circle center without a modifier")]
 fn click_separate_circle_center(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::CircleCenter);
 }
 
 #[when("the user right-clicks the separate circle center")]
 #[when("the user right-clicks the circle center marker")]
 fn right_click_circle_center(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::right_click(world, Target::CircleCenter);
 }
 
 #[then("the center marker is blue")]
@@ -118,7 +119,7 @@ fn line_unselected_glyph_not_red(_world: &mut BddWorld) {
     "the user creates a Two Point Rectangle and a separate circle, then exits the creation command"
 )]
 fn create_rect_and_circle(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::seed_rectangle_and_circle(world);
 }
 
 #[given("the rectangle's parallel constraint glyphs are visible")]
@@ -128,13 +129,13 @@ fn rect_parallel_glyphs_visible(world: &mut BddWorld) {
 
 #[given("the user selects a parallel glyph on a vertical rectangle edge")]
 #[when("the user clicks a parallel glyph on a vertical rectangle edge")]
-fn click_vertical_parallel_glyph(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+fn click_vertical_parallel_glyph(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user right-clicks a parallel glyph on a vertical rectangle edge")]
-fn right_click_vertical_parallel_glyph(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+fn right_click_vertical_parallel_glyph(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("both vertical rectangle edges are blue and their parallel glyphs are red")]

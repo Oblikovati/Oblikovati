@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::pick::{self, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -11,8 +12,8 @@ use cucumber::{given, then, when};
 #[given("the user chooses the Point entry at the junction")]
 #[given("the user chooses the shared junction Point from the candidate list")]
 fn select_junction_point_from_list(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
-    world.sketch.selected_entities = vec!["shared_junction_point".into()];
+    pick::click(world, Target::Junction);
+    pick::choose_candidate(world, "Point", 0);
 }
 
 #[given("the user clicks the junction and chooses its Constraint candidate")]
@@ -82,18 +83,17 @@ fn second_branch_only_selected(_world: &mut BddWorld, step: &cucumber::gherkin::
 
 #[when("the user right-clicks the shared junction point")]
 fn right_click_shared_junction_point(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
-    world.sketch.selected_entities = vec!["shared_junction_point".into()];
+    pick::right_click(world, Target::Junction);
 }
 
 #[given("an editable sketch contains a curve and a selectable point at the same screen location")]
 fn point_on_line(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::seed_separate_line(world);
 }
 
 #[when("the user clicks the overlapping location")]
 fn click_overlap(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::LineEnd);
 }
 
 #[then("the MCAD Software identifies the picked entity type")]
@@ -108,7 +108,8 @@ fn select_other_identifies_and_selects_line(_world: &mut BddWorld) {
 
 #[given("a sketch modification tool is requesting existing geometry")]
 fn move_is_open(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::seed_separate_line(world);
+    ops::invoke_command(world, "Sketch.Move");
 }
 
 #[given("the tool has not committed its result")]
@@ -118,7 +119,7 @@ fn no_move_committed(world: &mut BddWorld) {
 
 #[when("the user picks the required sketch entities")]
 fn select_line_and_base(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::Line);
 }
 
 #[then("the tool displays a pending preview of the modification")]
@@ -128,7 +129,7 @@ fn move_preview_is_visible(_world: &mut BddWorld) {
 
 #[when("the user cancels before committing the result")]
 fn cancel_move(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    ops::tap_key(world, "Escape");
 }
 
 #[then("the original sketch geometry remains unchanged")]
@@ -138,12 +139,12 @@ fn move_keeps_source(_world: &mut BddWorld) {
 
 #[given("a sketch geometry tool is active and requesting viewport input")]
 fn line_tool_active(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Line");
 }
 
 #[when("the user selects the positions required by that tool")]
 fn place_line(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click_two_places(world);
 }
 
 #[then("accepted geometry appears in the sketch")]

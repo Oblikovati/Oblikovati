@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::pick::{self, Side, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -58,12 +59,12 @@ fn dim_and_rect_in_place(_world: &mut BddWorld, step: &cucumber::gherkin::Step) 
 
 #[when("the user right-clicks the dimension text")]
 fn right_click_dim_text(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::right_click(world, Target::DimensionText);
 }
 
 #[when("the user right-clicks the rectangle's right edge away from its endpoints")]
 fn right_click_rect_right_edge(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::right_click(world, Target::Edge(Side::Right));
 }
 
 #[given(
@@ -104,13 +105,13 @@ fn select_rect_parallel_relation(world: &mut BddWorld) {
 }
 
 #[when("the user right-clicks the rectangle's Parallel constraint glyph")]
-fn right_click_rect_parallel_glyph(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+fn right_click_rect_parallel_glyph(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user clicks the separate rectangle's Parallel constraint glyph without a modifier")]
-fn click_rect_parallel_glyph(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+fn click_rect_parallel_glyph(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the Parallel relation is selected instead of the circle")]
@@ -137,12 +138,12 @@ fn circle_perimeter_remains_blue(_world: &mut BddWorld) {
 
 #[when("the user right-clicks the circle perimeter away from its center and other curves")]
 fn right_click_circle_perimeter(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::right_click(world, Target::CirclePerimeter);
 }
 
 #[when(
     "the user clicks the circle perimeter away from its center and other curves without a modifier"
 )]
 fn click_circle_perimeter(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::CirclePerimeter);
 }

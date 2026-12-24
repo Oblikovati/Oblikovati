@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::pick::{self, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,7 +13,7 @@ use cucumber::{given, then, when};
     "the user creates an arc and applies a radius dimension with a visible leader ending on the arc"
 )]
 fn create_arc_radius_dim(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::seed_dimensioned_arc(world);
 }
 
 #[given("no sketch command is active and the radius dimension is selected")]
@@ -22,12 +23,13 @@ fn ready_radius_dim_selected(world: &mut BddWorld) {
 
 #[when("the user clicks the radius dimension leader away from the arc and value text")]
 fn click_radius_leader(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::RadiusLeader);
 }
 
 #[when("the user presses Escape and clicks the radius leader away from the arc and value text")]
 fn escape_click_radius_leader(world: &mut BddWorld) {
     ops::tap_key(world, "Escape");
+    pick::click(world, Target::RadiusLeader);
 }
 
 #[then(
@@ -42,7 +44,7 @@ fn radius_selected_arc_unselected(_world: &mut BddWorld, step: &cucumber::gherki
 
 #[when("the user clicks the arc away from its endpoints and dimension leader")]
 fn click_arc_away(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::Arc);
 }
 
 #[then("the arc is selected in blue and the radius annotation returns to its unselected color")]
@@ -69,7 +71,7 @@ fn editor_closes_arc_radius_in_place(world: &mut BddWorld) {
 
 #[when("the user clicks where the radius leader meets the arc")]
 fn click_radius_leader_arc_meeting(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::RadiusLeaderEnd);
 }
 
 #[then(
@@ -83,7 +85,7 @@ fn compact_cue_dim_and_selected(_world: &mut BddWorld) {
 
 #[when("the user opens the pick chooser")]
 fn open_pick_chooser_at_last_click(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::chooser_open(world);
 }
 
 #[then("it lists a Dimension in Sketch1 followed by a Curve in Sketch1")]
@@ -93,7 +95,7 @@ fn chooser_lists_dim_then_curve(_world: &mut BddWorld) {
 
 #[when("the user chooses the Dimension candidate")]
 fn choose_dim_candidate(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::choose_candidate(world, "Dimension", 0);
 }
 
 #[then("the chooser closes and the radius annotation is selected in blue")]
@@ -121,7 +123,7 @@ fn chooser_closed_arc_blue(_world: &mut BddWorld) {
     "the user creates a rectangle with separate Parallel relations between each pair of opposite sides"
 )]
 fn create_rect_with_parallels(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::seed_rectangle(world);
 }
 
 #[given("geometric constraint glyphs are visible and no sketch command is active")]
@@ -136,8 +138,8 @@ fn given_click_top_parallel_glyph(world: &mut BddWorld) {
 }
 
 #[when("the user clicks the same glyph again without a modifier")]
-fn click_same_glyph_again(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+fn click_same_glyph_again(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the relation marking menu offers Hide and Hide All Constraints")]

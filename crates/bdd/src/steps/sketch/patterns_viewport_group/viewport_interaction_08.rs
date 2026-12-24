@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::pick::{self, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -59,7 +60,7 @@ fn verify_2d_3d_overlap(world: &mut BddWorld) {
 
 #[when("the user clicks their overlapping viewport location")]
 fn click_2d_3d_overlap(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::LineEnd);
 }
 
 #[given(
@@ -115,7 +116,8 @@ fn hide_constraints_f9_step(world: &mut BddWorld) {
 
 #[when("the user clicks the shared junction and opens the selection candidate list")]
 fn click_shared_junction_open_list(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::Junction);
+    pick::chooser_open(world);
 }
 
 #[then("the captured list contains Point, Constraint, Curve and Curve entries")]
@@ -132,12 +134,12 @@ fn captured_list_three_line_junction(_world: &mut BddWorld) {
 
 #[when("the user chooses the Curve candidate for the rectangle edge")]
 fn choose_junction_rect_edge(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::choose_candidate(world, "Curve", 0);
 }
 
 #[when("the user chooses the Curve candidate for the branch line")]
 fn choose_junction_first_branch(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::choose_candidate(world, "Curve", 1);
 }
 
 #[then("the other line remains in its unselected color")]

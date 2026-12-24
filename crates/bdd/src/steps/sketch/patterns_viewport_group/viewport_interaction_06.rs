@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::pick::{self, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -78,7 +79,7 @@ fn circle_blue_ellipse_unselected(_world: &mut BddWorld) {
 
 #[when("the user right-clicks the separate arc's radius dimension leader")]
 fn right_click_arc_radius_leader(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::right_click(world, Target::RadiusLeader);
 }
 
 #[then("the radius dimension is selected instead of the ellipse relation")]
@@ -120,13 +121,13 @@ fn open_planar_kit(world: &mut BddWorld) {
 
 #[given("General Dimension is active and requesting geometry")]
 fn general_dimension_active(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[when("the pointer rests over the candidate line without clicking")]
 #[when("the pointer rests over the line without drawing")]
 fn pointer_rests_over_line(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::hover(world, Target::Line);
 }
 
 #[then("the candidate line receives pointer highlight feedback before it is selected")]
@@ -144,7 +145,7 @@ fn pointer_away_from_line(world: &mut BddWorld) {
 
 #[when("the pointer moves away from the line")]
 fn pointer_moves_away(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Move");
+    pick::hover(world, Target::Empty);
 }
 
 #[then("the line returns to its purple resting appearance")]
@@ -154,5 +155,5 @@ fn line_returns_to_purple(_world: &mut BddWorld) {
 
 #[when("the pointer rests over the endpoint")]
 fn pointer_rests_over_endpoint(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::hover(world, Target::LineEnd);
 }
