@@ -160,6 +160,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         let (sizes, picks) = (self.kept_sizes(), self.sketch_picks("").len());
+        let newest = self.newest_dimension().map(|label| label.constraint);
         let step = self.workspace.pick_with_sketch_tool(point, radius);
         // The document refused the finished tool: its picks are used, and the next click must not
         // add to them.
@@ -167,6 +168,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.restart_sketch_tool(&command, Some(sizes.clone()));
         }
         self.follow_sketch_step(&command, &step, Some(sizes));
+        if self.dimension_tool_is_active() {
+            self.edit_placed_dimension(newest);
+        }
     }
 
     /// The picks in `field` of the active tool, or all picks when `field` is empty.

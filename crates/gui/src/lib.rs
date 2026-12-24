@@ -66,7 +66,7 @@ pub use selection_filter::{GuiSelectionFilter, GuiSelectionFilterEntry, GuiSelec
 mod sketch;
 pub use sketch::{
     constraint_glyphs::{GuiConstraintGlyph, GuiSketchMark},
-    dimension_edit::{GuiDimensionEdit, GuiDimensionValue},
+    dimension_edit::{GuiDimensionEdit, GuiDimensionValue, GuiDimensionValueRequest},
 };
 mod sketch_flyouts;
 mod sketch_formats;

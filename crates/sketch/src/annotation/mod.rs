@@ -163,6 +163,13 @@ impl SketchAnnotator<'_> {
         };
         label.basic_box = basic_box;
         label.unit = reading.unit();
+        // The parameter of a driven dimension keeps its old source, thus only the size is true.
+        let expression = if label.driven {
+            let shown = self.parameters.units().format_display(measured);
+            shown.map_err(|cause| cause.to_string())?
+        } else {
+            expression
+        };
         label.parameter = state.name.clone();
         label.expression = expression;
         Ok(())

@@ -15,6 +15,7 @@ mod close_prompt_tests;
 mod color_scheme_tests;
 mod command_words_tests;
 mod design_view_tests;
+mod dimension_placement_tests;
 mod document_loading_tests;
 mod document_projection_tests;
 mod document_window_tests;

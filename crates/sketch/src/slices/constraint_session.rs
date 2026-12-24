@@ -13,6 +13,8 @@ use oblikovati_command_core::{
 };
 use std::collections::BTreeMap;
 
+/// The place of the text of a dimension: two sketch coordinates with a comma between them.
+pub(super) const TEXT_PLACE: &str = "text_place";
 /// The role of a pick on a point of the sketch, such as a line end.
 const SKETCH_POINT_ROLE: &str = "point";
 
@@ -28,6 +30,7 @@ pub(super) fn create_constraint_tool(
         value: String::new(),
         driven: false,
         measure: AUTOMATIC.into(),
+        text_place: None,
         dim_focused: false,
     })
 }
@@ -44,6 +47,8 @@ struct SketchConstraintTool {
     driven: bool,
     /// The size that the dimension measures, such as the radius of a circle.
     measure: String,
+    /// The free place that the user clicked for the text of the dimension.
+    text_place: Option<[f64; 2]>,
     dim_focused: bool,
 }
 
@@ -92,6 +97,12 @@ impl SketchConstraintTool {
             return self.on_enter();
         }
         self.proceed("Entity selected")
+    }
+
+    /// A click beside the geometry says where the text goes, and finishes the dimension.
+    fn place_text(&mut self, at: [f64; 2]) -> ToolStepOutcome {
+        self.text_place = Some(at);
+        self.on_enter()
     }
 
     fn set_value(&mut self, value: String) -> ToolStepOutcome {
@@ -143,8 +154,8 @@ impl InteractiveTool for SketchConstraintTool {
         match (self.entities.len(), self.is_dimension()) {
             (0, true) => "Select an entity or two entities to dimension",
             (0, false) => "Select sketch entities to constrain",
-            (1, true) => "Type the value, select a second entity, or press Enter to finish",
-            (_, true) => "Type the value, or press Enter to finish",
+            (1, true) => "Click the place of the text, type the value, or select a second entity",
+            (_, true) => "Click the place of the text, or type the value",
             (_, false) => "Select the next entity",
         }
     }
@@ -175,6 +186,9 @@ impl InteractiveTool for SketchConstraintTool {
                 PanelValue::Choice(self.measure.clone()),
             );
             values.insert("driven".into(), PanelValue::Toggle(self.driven));
+            if let Some([x, y]) = self.text_place {
+                values.insert(TEXT_PLACE.into(), PanelValue::Text(format!("{x},{y}")));
+            }
         }
         values
     }
@@ -190,6 +204,7 @@ impl InteractiveTool for SketchConstraintTool {
     fn on_viewport_pick(&mut self, pick: ToolPick) -> ToolStepOutcome {
         match pick {
             ToolPick::Entity { id, role } => self.select(&id, &role),
+            ToolPick::Point2D(at) if self.is_dimension() => self.place_text(at),
             other => self.reject(format_args!("expected a sketch entity, got {other:?}")),
         }
     }

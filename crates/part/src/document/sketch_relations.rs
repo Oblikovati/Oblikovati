@@ -186,6 +186,29 @@ impl PartDocument {
         })
     }
 
+    /// The current size that `request` measures, as source text in the units of the document. A
+    /// dimension with this size moves nothing.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_api::wire::AddDimensionArgs;
+    /// use oblikovati_part::PartDocument;
+    /// use oblikovati_sketch::DocumentSketchId;
+    /// fn print(part: &PartDocument, sketch: DocumentSketchId, length: &AddDimensionArgs) {
+    ///     println!("{:?}", part.measured_dimension_source(sketch, length)); // "6.5750132 mm"
+    /// }
+    /// ```
+    pub fn measured_dimension_source(
+        &self,
+        sketch: DocumentSketchId,
+        request: &AddDimensionArgs,
+    ) -> Result<String, DomainError> {
+        let geometry = self.sketch_geometry(sketch)?;
+        let size = SketchConstraintSlice::measured_size(geometry, request)?;
+        let source = self.parameters.units().measured_expression(size);
+        source.map_err(|cause| validation_err("measured dimension", cause))
+    }
+
     /// Add a dimension that an interactive tool makes. When it over-constrains the sketch,
     /// `over_constrained` says what it becomes; the document setting is the usual value. A second
     /// driving dimension of the same size is an error.

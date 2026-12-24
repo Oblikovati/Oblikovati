@@ -236,12 +236,23 @@ fn add_new_relation(
             part.add_new_sketch_constraint(sketch, &request)?;
         }
         METHOD_SKETCH_ADD_DIMENSION => {
-            let request: AddDimensionArgs = decode(method, &body)?;
+            let mut request: AddDimensionArgs = decode(method, &body)?;
+            if !has_typed_size(values) {
+                request.expression = part.measured_dimension_source(sketch, &request)?;
+            }
             part.add_tool_sketch_dimension(sketch, &request, over_constrained)?;
         }
         other => return Err(unknown_relation(other)),
     }
     Ok(())
+}
+
+/// Without a typed size, the dimension keeps the current one.
+fn has_typed_size(values: &PanelValues) -> bool {
+    match values.get("value") {
+        Some(PanelValue::Expression(typed) | PanelValue::Text(typed)) => !typed.trim().is_empty(),
+        _ => false,
+    }
 }
 
 fn unknown_relation(method: &str) -> DomainError {

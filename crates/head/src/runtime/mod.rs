@@ -26,6 +26,7 @@ mod document_projection;
 mod drawing_canvas;
 mod gizmos;
 pub use drawing_canvas::DrawingViewEditTarget;
+mod dimension_placement;
 mod document_windows;
 mod edited_sketch;
 mod events;

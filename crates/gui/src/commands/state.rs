@@ -91,6 +91,8 @@ pub struct GuiCommandState {
     pub extrude_available: bool,
     /// The Dimension tool runs: one click on a label opens its value.
     pub dimension_tool_active: bool,
+    /// The new dimension whose value the user can type now.
+    pub dimension_value_request: Option<crate::GuiDimensionValueRequest>,
     /// The edited sketch's remaining freedom; `None` outside a sketch.
     pub dimensions_needed: Option<usize>,
     /// The items at the place of the last click in a sketch.
