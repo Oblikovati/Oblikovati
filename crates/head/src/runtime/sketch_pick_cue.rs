@@ -5,6 +5,7 @@
 
 use super::{DesktopRuntime, part_panels::bounds_contain};
 use oblikovati_api::types::SketchEntityKind;
+use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::{GuiCommandState, GuiConstraintGlyph, GuiPickCueChoice, GuiSketchPickCue};
 use oblikovati_workspace::DocumentFiles;
@@ -40,7 +41,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let points = entities.iter().take_while(|(_, kind)| is_point(kind));
         let curves = entities.iter().skip_while(|(_, kind)| is_point(kind));
-        let [covering, beside] = self.marks_around(pixel);
+        // A tool cannot use a mark, thus the marks are no candidates for it.
+        let [covering, beside] = match self.active_sketch_tool() {
+            Some(_) => Default::default(),
+            None => self.marks_around(pixel),
+        };
         let mut items = covering;
         items.extend(points.map(entity));
         items.extend(beside);
@@ -97,10 +102,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         pick.items.iter().position(|(item, _)| *item == selected)
     }
 
+    /// The candidate that the active tool took last.
+    fn tool_candidate(&self, pick: &SketchPick) -> Option<usize> {
+        let taken = self.sketch_picks("entities").pop()?;
+        let id = taken.split('@').next()?.parse().ok()?;
+        let is_taken = |(item, _): &(PickedItem, String)| *item == PickedItem::Entity(id);
+        pick.items.iter().position(is_taken)
+    }
+
     fn shown_pick(&self) -> Option<(&SketchPick, usize)> {
         let pick = self.frame.sketch_pick.as_ref()?;
-        let current = Some(pick.state) == self.document_state() && self.marks_take_the_mouse();
-        let active = self.selected_candidate(pick).filter(|_| current)?;
+        if Some(pick.state) != self.document_state() {
+            return None;
+        }
+        let active = if self.active_sketch_tool().is_some() {
+            self.tool_candidate(pick)?
+        } else {
+            let free = self.marks_take_the_mouse();
+            self.selected_candidate(pick).filter(|_| free)?
+        };
         Some((pick, active))
     }
 
@@ -133,12 +153,35 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .map(|(item, _)| *item);
         let item = item
             .ok_or_else(|| format!("sketch candidate {index}: expected a number below {count}"))?;
+        if self.active_sketch_tool().is_some() {
+            return self.give_tool_candidate(item);
+        }
         match item {
             PickedItem::Entity(id) => self.workspace.select_sketch_entity(id, false),
             PickedItem::Constraint(id) => self.workspace.select_sketch_constraint(id, false),
         };
         self.set_pick_list_open(false);
         self.report_sketch_selection();
+        Ok(())
+    }
+
+    /// Put the candidate in the place of the last pick of the active tool.
+    fn give_tool_candidate(&mut self, item: PickedItem) -> Result<(), String> {
+        let PickedItem::Entity(id) = item else {
+            return Err(format!(
+                "sketch candidate {item:?}: expected an entity for a tool"
+            ));
+        };
+        let mut picks = self.sketch_picks("entities");
+        picks.pop();
+        picks.push(id.to_string());
+        let changed = PanelValue::Selection(picks);
+        let step = self.workspace.edit_active_tool_field("entities", changed);
+        if !step.error.is_empty() {
+            return Err(step.error);
+        }
+        self.set_pick_list_open(false);
+        self.show_sketch_tool_panel();
         Ok(())
     }
 

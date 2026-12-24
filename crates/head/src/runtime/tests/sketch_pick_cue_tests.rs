@@ -92,3 +92,21 @@ fn a_relation_mark_is_a_constraint_and_does_not_cover_the_sketch_for_a_tool() {
     let shown = cue(&rt).expect("cue");
     assert_eq!(shown.candidates[shown.active], "1. Constraint");
 }
+
+#[test]
+fn the_dimension_tool_names_its_pick_and_takes_the_other_candidate() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = dimensioned_line();
+    rt.start_command("Sketch.Dimension").expect("tool");
+    frame(&mut rt);
+    click(&mut rt, [4.0, 1.0]);
+    let shown = cue(&rt).expect("a cue for the pick of the tool");
+    assert_eq!(shown.candidates[shown.active], "1. Point (Sketch1)");
+    let point = rt.sketch_picks("entities");
+    give(&mut rt, GuiPickCueChoice::Choose(1));
+    let shown = cue(&rt).expect("cue");
+    assert_eq!(shown.candidates[shown.active], "2. Curve (Sketch1)");
+    let line = rt.sketch_picks("entities");
+    assert_eq!((point.len(), line.len()), (1, 1));
+    assert_ne!(point, line);
+}

@@ -6,7 +6,7 @@ use super::{
     sketch_tool_input_tests::{Runtime, click, frame, hover, open_sketch},
 };
 use oblikovati_api::wire::*;
-use oblikovati_gui::GuiDimensionLabelRole;
+use oblikovati_gui::{GuiDimensionLabelRole, GuiDimensionValue, GuiShellAction};
 use serde_json::{Value, json};
 
 fn sloping_line() -> Runtime {
@@ -83,4 +83,23 @@ fn the_document_setting_keeps_the_value_editor_closed() {
     call_wire(&mut rt, METHOD_DOCUMENT_SET_SKETCH_SETTINGS, request);
     place(&mut rt);
     assert!(!editor_is_open(&mut rt));
+}
+
+/// Return in the editor kept the size and made one more step, thus Undo seemed to do nothing.
+#[test]
+fn a_value_that_stays_the_same_is_no_undo_step() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = sloping_line();
+    place(&mut rt);
+    let label = rt.newest_dimension().expect("dimension");
+    let value = GuiDimensionValue {
+        sketch: label.sketch,
+        constraint: label.constraint,
+        expression: label.expression.clone(),
+    };
+    rt.handle_shell_action(&GuiShellAction::EditDimensionValue(value));
+    call_wire(&mut rt, METHOD_TRANSACTION_UNDO, json!({}));
+    let left = call_wire(&mut rt, METHOD_SKETCH_DIMENSIONS, json!({"sketchIndex": 0}));
+    let left = left["dimensions"].as_array().map_or(0, Vec::len);
+    assert_eq!(left, 0);
 }

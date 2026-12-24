@@ -67,12 +67,16 @@ pub(crate) fn commit_with(
             over_constrained,
         ));
     }
+    constraint_of(command_id)
+        .map(|slice| commit_constraint(state, document, (slice, values), over_constrained))
+}
+
+/// The relation or dimension tool with this command.
+pub(crate) fn constraint_of(command_id: &str) -> Option<SketchConstraintSlice> {
     let mut constraints = SketchConstraintKind::ALL
         .iter()
         .map(|kind| SketchConstraintSlice::new(*kind));
-    constraints
-        .find(|slice| has_id(slice, command_id))
-        .map(|slice| commit_constraint(state, document, (slice, values), over_constrained))
+    constraints.find(|slice| has_id(slice, command_id))
 }
 
 /// The 2D sketch tool with this command.

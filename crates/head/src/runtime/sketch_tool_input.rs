@@ -99,7 +99,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn give_sketch_click(&mut self, position: [i32; 2]) {
         match self.sketch_position(position) {
-            Ok((point, radius)) => self.give_sketch_point(point, radius),
+            Ok((point, radius)) => {
+                let near = self.workspace.sketch_entities_near(point, radius);
+                self.give_sketch_point(point, radius);
+                self.note_sketch_pick(position, &near);
+            }
             Err(reason) => self.status_message = reason,
         }
     }
@@ -179,7 +183,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The picks in `field` of the active tool, or all picks when `field` is empty.
-    fn sketch_picks(&self, field: &str) -> Vec<String> {
+    pub(super) fn sketch_picks(&self, field: &str) -> Vec<String> {
         let tool = self.workspace.repl().active_tool();
         let values = tool.map(|tool| tool.commit_values()).unwrap_or_default();
         let picks = values.into_iter().filter_map(|(id, value)| match value {

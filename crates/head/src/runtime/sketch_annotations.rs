@@ -102,6 +102,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let name = &label.parameter;
             return Err(format!("dimension {name}: expected a driving dimension"));
         }
+        // The same text is no change, thus Undo must remove the dimension and not this step.
+        if value.expression.trim() == label.expression.trim() {
+            return Ok(());
+        }
         let change = ParameterSetArgs {
             name: label.parameter.clone(),
             expression: value.expression.clone(),

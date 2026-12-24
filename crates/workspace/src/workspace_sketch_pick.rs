@@ -166,9 +166,19 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 }
 
-/// The entity at most `radius` from `point` as a pick of a tool.
-pub(crate) fn entity_pick(sketch: &Sketch2D, point: [f64; 2], radius: f64) -> Option<ToolPick> {
-    let found = SketchKernelService::pick_nearest(sketch, point, radius)?;
+/// The entity at most the radius from the point as a pick of a tool. With `curve_points`, the ends
+/// and the centers of the curves come before the curves.
+pub(crate) fn entity_pick(
+    sketch: &Sketch2D,
+    (point, radius): ([f64; 2], f64),
+    curve_points: bool,
+) -> Option<ToolPick> {
+    let found = if curve_points {
+        let near = SketchKernelService::pick_all_near(sketch, point, radius);
+        near.into_iter().next()?
+    } else {
+        SketchKernelService::pick_nearest(sketch, point, radius)?
+    };
     let [x, y] = found.position;
     let is_curve = found.curve.is_some();
     Some(ToolPick::Entity {
