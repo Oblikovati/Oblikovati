@@ -18,6 +18,8 @@ const LABEL_TIME: Duration = Duration::from_millis(3000);
 const ESCAPE_TIME: Duration = Duration::from_millis(500);
 /// The place in the scenario state for the shape before an action.
 const SHAPE_BEFORE: &str = "shape_before";
+/// The place in the scenario state for the text of the dimension in work.
+const TEXT_IN_WORK: &str = "text_in_work";
 /// A movement below this length, in centimeters, is not visible.
 const VISIBLE_MOVE_CM: f64 = 0.001;
 /// Signs that the application writes before the number of a radius or a diameter.
@@ -184,6 +186,24 @@ pub(super) fn escape(world: &mut BddWorld, times: usize) {
         tap_key(world, "Escape");
         std::thread::sleep(ESCAPE_TIME);
     }
+}
+
+/// Keep the text of the dimension that later steps call "the annotation".
+///
+/// # Example
+/// `annotation::note_text(world, "45"); annotation::noted_text(world)`
+pub(super) fn note_text(world: &mut BddWorld, text: &str) {
+    shown(world, &[text]);
+    world.sketch.kv.insert(TEXT_IN_WORK.into(), text.into());
+}
+
+/// The text that [`note_text`] keeps.
+///
+/// # Example
+/// `annotation::noted_text(world)`
+pub(super) fn noted_text(world: &BddWorld) -> String {
+    let text = world.sketch.kv.get(TEXT_IN_WORK).cloned();
+    text.expect("the annotation: expected an earlier step that names it")
 }
 
 /// Keep the positions and the radii of the sketch, to compare them after an action.

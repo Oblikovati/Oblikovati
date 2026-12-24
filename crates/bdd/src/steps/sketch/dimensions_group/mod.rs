@@ -3,6 +3,7 @@
 
 mod aligned_1;
 mod aligned_2;
+mod angle_tool;
 mod angular_1;
 mod angular_2;
 mod annotation;
@@ -27,6 +28,7 @@ mod driven_2;
 mod expression_1;
 mod expression_2;
 mod expression_3;
+mod line_tool;
 mod linear_1;
 mod linear_2;
 mod linear_3;

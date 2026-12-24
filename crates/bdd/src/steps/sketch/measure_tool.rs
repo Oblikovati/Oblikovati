@@ -94,7 +94,10 @@ pub(super) fn close(world: &mut BddWorld) {
 }
 
 /// The texts from the title of the panel to its button Done; empty without the panel.
-fn rows(world: &BddWorld) -> Vec<String> {
+///
+/// # Example
+/// `measure_tool::rows(world)`
+pub(super) fn rows(world: &BddWorld) -> Vec<String> {
     let nodes = world.query_widgets().unwrap_or_default();
     let names: Vec<String> = nodes.into_iter().map(|node| node.name).collect();
     let is_first = |name: &String| name == PROMPT || name.starts_with("Selection 1: ");

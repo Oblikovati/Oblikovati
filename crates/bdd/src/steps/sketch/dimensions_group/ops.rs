@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared black-box wire, OS-input, and AccessKit helpers for 2D Sketch dimension steps (#4306).
 
-use crate::{a11y::collect_accessible_text, world::BddWorld};
+use crate::world::BddWorld;
 use oblikovati_api::{
     types::OVER_CONSTRAINED_PROMPT,
     wire::{
@@ -123,24 +123,6 @@ pub(super) fn auto_dimension(world: &mut BddWorld) {
         .sketch()
         .auto_dimension(&SketchArgs { sketch_index: idx })
         .expect("sketch.autoDimension");
-}
-
-pub(super) fn assert_ui_or_status_contains(world: &BddWorld, needle: &str) {
-    let nodes = world.query_widgets().expect("query_widgets");
-    let a11y = collect_accessible_text(&nodes);
-    let status = world
-        .client()
-        .expect("wire client")
-        .status()
-        .text()
-        .expect("status.text");
-    let needle_low = needle.to_lowercase();
-    assert!(
-        a11y.to_lowercase().contains(&needle_low)
-            || status.text.to_lowercase().contains(&needle_low),
-        "expected {needle:?} in UI ({a11y:?}) or status ({:?})",
-        status.text
-    );
 }
 
 pub(super) fn assert_dimensions_present(world: &BddWorld) {

@@ -241,7 +241,10 @@ pub(super) fn preview_gone(world: &mut BddWorld) {
 }
 
 /// How many texts of the view are the size of a dimension.
-fn numbers_in_view(world: &BddWorld) -> usize {
+///
+/// # Example
+/// `round_tool::numbers_in_view(world)`
+pub(super) fn numbers_in_view(world: &BddWorld) -> usize {
     let nodes = world.query_widgets().expect("query widgets");
     let is_size = |name: &str| {
         let text = annotation::plain_text(name);
