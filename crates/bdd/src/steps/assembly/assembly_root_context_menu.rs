@@ -9,8 +9,9 @@ use crate::{
     steps::assembly::external_window_focus::wait_for_external_window_focus,
     steps::assembly::helpers::{
         assert_widget_absent, click_widget_live, ensure_assembly_document, find_open_doc_id,
-        right_click_widget_live, wait_for_widget,
+        right_click_browser_row, wait_for_widget,
     },
+    steps::expect,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -48,15 +49,18 @@ fn no_command_or_dialog_active(world: &mut BddWorld) {
     world.tap_key("Escape").expect("dismiss active command");
 }
 
+/// The row shows the name of the document without the extension of its file.
+fn root_row_name(world: &BddWorld) -> String {
+    let name = world.shell.active_document_name.as_deref();
+    let name = name.expect("expected active document name");
+    name.trim_end_matches(".oad").to_owned()
+}
+
 #[when("the user opens the secondary-button menu for the assembly root browser entry")]
 fn open_assembly_root_context_menu(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    let root = world
-        .shell
-        .active_document_name
-        .clone()
-        .unwrap_or_else(|| "suppression-two-occurrences.oad".into());
-    right_click_widget_live(world, &root);
+    let root = root_row_name(world);
+    right_click_browser_row(world, &root);
     wait_for_widget(world, "iProperties");
 }
 
@@ -67,12 +71,9 @@ fn assembly_root_context_menu_opens(world: &mut BddWorld) {
 
 #[then("the assembly root browser entry remains selected")]
 fn assembly_root_remains_selected(world: &mut BddWorld) {
-    let root = world
-        .shell
-        .active_document_name
-        .clone()
-        .expect("expected active document name");
-    wait_for_widget(world, &root);
+    let root = root_row_name(world);
+    expect::browser_rows(world, &[&root], true);
+    expect::widget_checked(world, &[&root], true);
 }
 
 #[then("the menu includes a Repeat command")]
@@ -138,7 +139,7 @@ fn menu_includes_measure_and_note(world: &mut BddWorld) {
 
 #[then("Measure shows the M shortcut")]
 fn measure_shows_shortcut(world: &mut BddWorld) {
-    wait_for_widget(world, "Measure");
+    expect::label_shown(world, "Measure (M)");
 }
 
 #[then("the menu includes Expand All Children and Collapse All Children")]

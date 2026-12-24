@@ -2,9 +2,12 @@
 //! Black-box Cucumber steps for `features/assembly/common-relationship-suppression` (#4302).
 
 use crate::{
-    steps::assembly::helpers::{
-        assert_widget_absent, click_widget_live, ensure_assembly_document, list_occurrences,
-        record_wire, right_click_widget_live, wait_for_widget,
+    steps::{
+        assembly::helpers::{
+            assert_widget_absent, click_widget_live, ensure_assembly_document, list_occurrences,
+            record_wire, right_click_widget_live, wait_for_widget,
+        },
+        expect,
     },
     world::BddWorld,
 };
@@ -229,11 +232,7 @@ fn when_user_opens_its_editor(world: &mut BddWorld) {
 
 #[then("Suppress is checked")]
 fn then_suppress_is_checked(world: &mut BddWorld) {
-    let node = wait_for_widget(world, "Suppress");
-    assert!(
-        node.enabled,
-        "expected Suppress control visible and enabled"
-    );
+    expect::widget_checked(world, &["Suppress"], true);
 }
 
 #[when("the user clears Suppress and confirms the editor")]

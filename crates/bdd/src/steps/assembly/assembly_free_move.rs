@@ -3,30 +3,20 @@
 
 use crate::{
     KEYSYM_SHIFT_L,
-    steps::assembly::helpers::{
-        assert_widget_absent, click_widget_live, ensure_assembly_document, list_occurrences,
-        open_assembly_fixture, target_name, wait_for_widget,
+    steps::{
+        assembly::{
+            helpers::{
+                click_widget_live, ensure_assembly_document, list_occurrences,
+                open_assembly_fixture, target_name, wait_for_widget,
+            },
+            occurrence_selection::empty_viewport_point,
+        },
+        expect,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use std::time::{Duration, Instant};
-
-const FREE_MOVE_PROMPT: &str = "Drag a component to a new location";
-const FREE_MOVE_GROUNDED: &str = "Cannot drag ground component";
-
-fn wait_free_move_active(world: &BddWorld) {
-    let deadline = Instant::now() + Duration::from_secs(3);
-    while Instant::now() < deadline {
-        if world.find_widget(FREE_MOVE_PROMPT).is_ok()
-            || world.find_widget(FREE_MOVE_GROUNDED).is_ok()
-        {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    wait_for_widget(world, FREE_MOVE_PROMPT);
-}
+use std::time::Duration;
 
 fn first_ungrounded_name(world: &BddWorld) -> String {
     list_occurrences(world)
@@ -51,13 +41,12 @@ fn no_assembly_geometry_selected(world: &mut BddWorld) {
 #[when("the user presses V")]
 fn user_presses_v(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    if let Some(win) = world.shell.os_window.as_ref() {
-        let [wx, wy, ww, wh] = win.bounds;
-        world
-            .click_at([wx.saturating_add(ww / 2), wy.saturating_add(wh / 2)])
-            .expect("focus viewport before pressing V");
-        std::thread::sleep(Duration::from_millis(120));
-    }
+    // The click gives the keyboard to the viewport; it must not select a component.
+    let empty = empty_viewport_point(world);
+    world
+        .click_at(empty)
+        .expect("focus the viewport before pressing V");
+    std::thread::sleep(Duration::from_millis(120));
     world
         .key_combo(&[KEYSYM_SHIFT_L], b'v' as u32)
         .expect("press Shift+V for Free Move");
@@ -72,12 +61,12 @@ fn user_presses_escape_twice(world: &mut BddWorld) {
 
 #[then("the Free Move ribbon command is active")]
 fn free_move_ribbon_command_is_active(world: &mut BddWorld) {
-    wait_free_move_active(world);
+    expect::widget_checked(world, &["Free Move"], true);
 }
 
 #[then("the Free Move ribbon command is inactive")]
 fn free_move_ribbon_command_is_inactive(world: &mut BddWorld) {
-    assert_widget_absent(world, "Drag a component to a new location");
+    expect::widget_checked(world, &["Free Move"], false);
 }
 
 #[given("a disposable native assembly contains an ungrounded occurrence")]
@@ -112,10 +101,5 @@ fn command_status_requests_dragging_component(world: &mut BddWorld) {
 #[then("the occurrence browser row remains highlighted")]
 fn occurrence_browser_row_remains_highlighted(world: &mut BddWorld) {
     let name = target_name(world);
-    wait_for_widget(world, &name);
-    assert_eq!(
-        world.assembly.selected_occurrence.as_deref(),
-        Some(name.as_str()),
-        "expected occurrence browser row {name:?} highlighted"
-    );
+    expect::widget_checked(world, &[&name], true);
 }

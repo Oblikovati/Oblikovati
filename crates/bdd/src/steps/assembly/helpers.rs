@@ -123,6 +123,20 @@ pub(crate) fn right_click_widget_live(world: &mut BddWorld, query: &str) -> A11y
         .unwrap_or_else(|e| panic!("right-click accessible widget {query:?}: {e}"))
 }
 
+/// Open the menu of a row of the Model Browser. The tab of a document can have the same name.
+pub(crate) fn right_click_browser_row(world: &mut BddWorld, name: &str) {
+    let row = || {
+        let nodes = world.query_widgets().ok()?;
+        let mut rows = nodes.iter().filter(|node| node.role == "tree item");
+        rows.find(|node| node.name == name)?.center()
+    };
+    let center = wait_for(WIDGET_WAIT_TIMEOUT, row)
+        .unwrap_or_else(|| panic!("browser row {name:?}: expected on the screen, found none"));
+    world
+        .right_click_at(center)
+        .unwrap_or_else(|e| panic!("right-click browser row {name:?}: {e}"));
+}
+
 pub(crate) fn double_click_widget_live(world: &mut BddWorld, query: &str) -> A11yNode {
     let _ = wait_for_widget(world, query);
     world
