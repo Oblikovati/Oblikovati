@@ -4,7 +4,7 @@
 
 use super::{annotation, line_tool, ops, round_tool};
 use crate::{
-    steps::{expect, sketch::pick},
+    steps::{drawing::panel_fields::choose_option, expect, sketch::pick},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -58,6 +58,7 @@ fn panel_is_open(world: &mut BddWorld) {
 fn first_preferences(world: &mut BddWorld) {
     set_edit(world, true);
     other_options_are_kept(world);
+    choose_option(world, OVER_CONSTRAINED, "Warn");
     warning_is_kept(world);
     accept(world);
 }
