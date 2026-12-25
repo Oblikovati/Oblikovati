@@ -86,20 +86,20 @@ impl Obstacles {
         sets.is_none_or(|sets| sets.iter().any(|members| members.contains(&body)))
     }
 
-    /// True when a driven component has a common volume with another component. A pair that keeps
+    /// The first driven component and other component that have a common volume. A pair that keeps
     /// its relative placement is not examined, because a press fit does not stop a motion. Contact
     /// without a common volume is not a collision.
-    pub(crate) fn collide(&self, now: &Placements) -> Result<bool, DomainError> {
+    pub(crate) fn colliding(&self, now: &Placements) -> Result<Option<[u64; 2]>, DomainError> {
         for (index, a) in self.all.iter().enumerate() {
             for b in &self.all[index + 1..] {
                 let pair = [a.body, b.body];
                 let is_wanted = self.is_examined(pair) && self.is_moving(pair, now);
                 if is_wanted && have_common_volume(a, b, now)? {
-                    return Ok(true);
+                    return Ok(Some(pair));
                 }
             }
         }
-        Ok(false)
+        Ok(None)
     }
 
     fn is_examined(&self, pair: [u64; 2]) -> bool {

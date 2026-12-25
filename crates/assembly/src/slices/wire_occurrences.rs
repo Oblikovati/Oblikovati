@@ -119,7 +119,8 @@ fn handle_options_set(doc: &mut AssemblyDocument, json: &str) -> Result<String, 
 fn handle_copy(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: CopyComponentsArgs = decode_json(METHOD_ASSEMBLY_COPY, json)?;
     let sources = resolve_source_ids(doc, args.sources.as_deref(), METHOD_ASSEMBLY_COPY)?;
-    let copies = super::wire_copy::copy_components(doc, &sources, false)?;
+    let copies = super::wire_copy::copy_components(doc, &sources, args.copy_relationships)?;
+    super::wire_copy::add_suffix(doc, &sources, &copies, &args.name_suffix)?;
     let created = created_rows(doc, &copies)?;
     encode_json(&NewOccurrencesResult {
         created: Some(created),

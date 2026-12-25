@@ -5,6 +5,8 @@ use crate::wire_fixture::WireAssembly;
 use oblikovati_api::wire::*;
 use serde_json::{Value, json};
 
+const NEAR: f64 = 1e-6; // tol:test
+
 fn pair() -> WireAssembly {
     WireAssembly::with_bolts(&[[0.0; 3], [5.0, 0.0, 0.0]])
 }
@@ -173,6 +175,49 @@ fn constraint_limits_need_an_order_and_a_constraint() {
         refused.contains("existing constraint id, got 8"),
         "{refused}"
     );
+}
+
+#[test]
+fn a_new_value_keeps_the_constraint_and_moves_the_component() {
+    let mut assembly = pair();
+    let flush = METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH;
+    let old = constrain(&mut assembly, flush, json!({"offset": 1}));
+    let method = METHOD_ASSEMBLY_CONSTRAINTS_SET_VALUE;
+    let height = |assembly: &mut WireAssembly| {
+        let [first, second] = [1, 2].map(|id| assembly.component(id).transform.cells[11]);
+        (second - first).abs()
+    };
+    assert!((height(&mut assembly) - 1.0).abs() < NEAR);
+    for value in [4.0, 0.0] {
+        let request = json!({"id": old.id, "value": value});
+        let changed: ConstraintResult = assembly.call(method, request);
+        let expected = AssemblyConstraintInfo {
+            value,
+            ..old.clone()
+        };
+        assert_eq!(changed.constraint, expected);
+        assert!((height(&mut assembly) - value).abs() < NEAR);
+    }
+}
+
+#[test]
+fn a_new_value_needs_a_constraint_that_has_one() {
+    let mut assembly = pair();
+    let method = METHOD_ASSEMBLY_CONSTRAINTS_SET_VALUE;
+    let ratio = json!({"ratio": 2});
+    let gear = METHOD_ASSEMBLY_CONSTRAINTS_ADD_TRANSLATE_TRANSLATE;
+    let gear = constrain(&mut assembly, gear, ratio).id;
+    let symmetry = json!({"plane": {"occurrence": 1, "entity": "YZ Plane"}});
+    let other = METHOD_ASSEMBLY_CONSTRAINTS_ADD_SYMMETRY;
+    let other = constrain(&mut assembly, other, symmetry).id;
+    for (id, value, expected) in [
+        (gear, 0, "non-zero finite value, got 0"),
+        (other, 1, "got kind \"symmetry\""),
+        (8, 1, "existing constraint id, got 8"),
+    ] {
+        let refused = assembly.refusal(method, json!({"id": id, "value": value}));
+        assert!(refused.contains(expected), "{refused}");
+    }
 }
 
 #[test]

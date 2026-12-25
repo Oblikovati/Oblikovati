@@ -37,6 +37,39 @@ fn a_copy_has_the_placement_of_its_source_and_a_free_name() {
 }
 
 #[test]
+fn a_copy_takes_a_suffix_before_its_instance_number() {
+    let mut assembly = WireAssembly::with_bolts(&[[0.0; 3], [4.0, 0.0, 0.0]]);
+    let mut names = |sources: [u64; 2]| -> Vec<String> {
+        let request = json!({"sources": sources, "nameSuffix": "_CPY"});
+        let copies: NewOccurrencesResult = assembly.call(METHOD_ASSEMBLY_COPY, request);
+        let rows = copies.created.unwrap().into_iter();
+        rows.map(|copy| copy.name).collect()
+    };
+    assert_eq!(names([1, 2]), ["Bolt_CPY:1", "Bolt_CPY:2"]);
+    assert_eq!(names([2, 1]), ["Bolt_CPY:3", "Bolt_CPY:4"]);
+}
+
+#[test]
+fn a_copy_takes_only_the_relationships_between_its_sources() {
+    let mut assembly = WireAssembly::with_bolts(&[[0.0; 3], [4.0, 0.0, 0.0], [8.0, 0.0, 0.0]]);
+    let on = |occurrence: u64| json!({"occurrence": occurrence, "entity": "XY Plane"});
+    for other in [2, 3] {
+        let mate = json!({"a": on(1), "b": on(other), "offset": other});
+        let _: ConstraintResult = assembly.call(METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH, mate);
+    }
+    let mut copied = |with: bool| -> Vec<(u64, u64, f64)> {
+        let request = json!({"sources": [1, 2], "copyRelationships": with});
+        let _: NewOccurrencesResult = assembly.call(METHOD_ASSEMBLY_COPY, request);
+        let all: ConstraintsResult = assembly.call(METHOD_ASSEMBLY_CONSTRAINTS_LIST, json!({}));
+        let rows = all.constraints.unwrap().into_iter().skip(2);
+        rows.map(|row| (row.a.occurrence, row.b.occurrence, row.value))
+            .collect()
+    };
+    assert_eq!(copied(false), []);
+    assert_eq!(copied(true), [(6, 7, 2.0)]);
+}
+
+#[test]
 fn a_mirror_reflects_the_placement_about_the_plane() {
     let mut assembly = WireAssembly::with_bolts(&[[2.0, 1.0, 0.0]]);
     let plane = json!({"sources": [1], "origin": [5, 0, 0], "normal": [2, 0, 0]});

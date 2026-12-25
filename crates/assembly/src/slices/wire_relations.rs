@@ -8,7 +8,7 @@ use crate::{
     positioning::{Change, HEALTHY, assess, constraint_relation, extras::ConstraintExtras, settle},
     slices::{
         wire::{decode_json, encode_json, wire_err},
-        wire_relation_kinds::{ConstraintDraft, draft},
+        wire_relation_kinds::{ConstraintDraft, draft, driven_value},
     },
 };
 use oblikovati_api::wire::*;
@@ -41,6 +41,7 @@ pub(super) fn try_dispatch_command(
     Some(match method {
         METHOD_ASSEMBLY_CONSTRAINTS_DELETE => handle_delete(doc, json),
         METHOD_ASSEMBLY_CONSTRAINTS_SET_LIMITS => handle_limits(doc, json),
+        METHOD_ASSEMBLY_CONSTRAINTS_SET_VALUE => handle_value(doc, json),
         METHOD_ASSEMBLY_CONSTRAINTS_SOLVE => handle_solve(doc, components),
         _ => {
             let draft = draft(doc, components, method, json)?;
@@ -112,16 +113,31 @@ fn handle_delete(doc: &mut AssemblyDocument, json: &str) -> Result<String, Domai
     })
 }
 
+/// The solver runs after the command, thus the reply has the health with the new value.
+fn handle_value(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
+    let args: SetConstraintValueArgs = decode_json(METHOD_ASSEMBLY_CONSTRAINTS_SET_VALUE, json)?;
+    let mut constraint = find(doc, args.id, METHOD_ASSEMBLY_CONSTRAINTS_SET_VALUE)?.clone();
+    constraint.value = driven_value(&constraint.type_, args.value)?;
+    store(doc, constraint)
+}
+
 fn handle_limits(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: SetConstraintLimitsArgs = decode_json(METHOD_ASSEMBLY_CONSTRAINTS_SET_LIMITS, json)?;
     validate_limits(&args.limits)?;
     let mut constraint = find(doc, args.id, METHOD_ASSEMBLY_CONSTRAINTS_SET_LIMITS)?.clone();
     constraint.limits = Some(Box::new(args.limits));
+    store(doc, constraint)
+}
+
+/// Put a changed constraint in the place of the one with its identity.
+fn store(
+    doc: &mut AssemblyDocument,
+    constraint: AssemblyConstraintInfo,
+) -> Result<String, DomainError> {
     doc.mutate_wire_state(|state| {
-        let mut rows = state.constraints.iter_mut();
-        rows.by_ref()
-            .filter(|row| row.id == args.id)
-            .for_each(|row| *row = constraint.clone());
+        let rows = state.constraints.iter_mut();
+        rows.filter(|row| row.id == constraint.id)
+            .for_each(|row| row.clone_from(&constraint));
     });
     encode_json(&ConstraintResult { constraint })
 }

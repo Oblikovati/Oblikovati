@@ -35,7 +35,11 @@ fn last_value(assembly: &mut WireAssembly) -> (f64, bool) {
     let request = json!({"joint": 1, "settings": settings});
     let driven: DriveResult = assembly.call(METHOD_ASSEMBLY_DRIVE_PREVIEW, request);
     let last = driven.frames.unwrap().pop().unwrap();
-    assert!(!last.collided);
+    assert!(!last.collided && last.collision.is_none());
+    let pair = driven
+        .collision
+        .map(|it| [it.occurrence_a, it.occurrence_b]);
+    assert_eq!(pair, driven.stopped_by_collision.then_some([1, 2]));
     (last.value, driven.stopped_by_collision)
 }
 
