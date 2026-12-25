@@ -19,7 +19,7 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::given;
-use oblikovati_api::wire::{JointLimits, SetJointStateArgs};
+use oblikovati_api::wire::SetJointStateArgs;
 
 fn open_rigid_separated(world: &mut BddWorld) {
     super::invalidate_a11y_cache();

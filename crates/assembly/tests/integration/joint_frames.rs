@@ -256,3 +256,23 @@ fn a_joint_alone_moves_the_component_that_another_joint_holds() {
     assert!(AssemblyCommandSlice::connect_alone(document, sources, &change).unwrap());
     near(blocks.place(), [0.0, 0.0, 0.0]);
 }
+
+#[test]
+fn a_joint_with_another_type_keeps_the_position_of_the_motion_that_it_lost() {
+    let mut blocks = Blocks::new();
+    let slider = RelationshipRequest {
+        joint_position: Some([1.4, 0.0]),
+        ..blocks.request(METHOD_ASSEMBLY_JOINTS_ADD_SLIDER)
+    };
+    let key = blocks.change(&Change::Add(slider)).unwrap();
+    let rotational = blocks.request(METHOD_ASSEMBLY_JOINTS_ADD_ROTATIONAL);
+    blocks.change(&Change::Replace(key, rotational)).unwrap();
+    let joints: AssemblyJointsResult = blocks.assembly.call(METHOD_ASSEMBLY_JOINTS_LIST, json!({}));
+    let joint = joints.joints.unwrap().remove(0);
+    let position = (joint.linear_position, joint.angular_position);
+    assert_eq!((joint.type_.as_str(), position), ("rotational", (1.4, 0.0)));
+    assert!(
+        joint.health.is_empty() || joint.health == "healthy",
+        "{joint:?}"
+    );
+}

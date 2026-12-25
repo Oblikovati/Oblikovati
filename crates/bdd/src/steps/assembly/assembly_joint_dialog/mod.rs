@@ -5,6 +5,7 @@ mod a11y_cache;
 mod browser_entry;
 mod corner_clicks;
 mod joint_wire;
+mod limit_claims;
 mod limit_text;
 mod steps_browser;
 mod steps_given;
@@ -120,8 +121,27 @@ pub(crate) fn type_into_center(world: &mut BddWorld, center: [i16; 2], field: &s
 pub(crate) fn replace_field_text(world: &mut BddWorld, field: &str, text: &str) {
     // A button can have the name of the field, thus the button does not show that the field is
     // ready (#4433).
+    focus_field(world, field);
     let center = enabled_field_center(world, field);
     type_into_center(world, center, field, text);
+}
+
+/// A window that opens now can miss the first click, and then the keys open the command window.
+fn focus_field(world: &mut BddWorld, field: &str) {
+    for _ in 0..3 {
+        let center = enabled_field_center(world, field);
+        world.click_at(center).expect("click the field");
+        let has_focus = || {
+            let nodes = world.query_widgets().ok()?;
+            let mut fields = nodes.iter().filter(|node| node.focused);
+            fields
+                .any(|node| node.name.eq_ignore_ascii_case(field))
+                .then_some(())
+        };
+        if crate::wait::wait_for(std::time::Duration::from_secs(1), has_focus).is_some() {
+            return;
+        }
+    }
 }
 
 /// The keys for a disabled field would go to the command window.

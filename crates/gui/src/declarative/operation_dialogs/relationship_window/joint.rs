@@ -160,7 +160,7 @@ fn range(ui: &Ui, rows: &MotionRows, enabled: bool, range: &mut GuiJointRange) {
     let _id = ui.push_id(motion);
     ui.plain_text(motion);
     let _disabled = ui.begin_disabled(!enabled);
-    end(ui, rows, 0, range);
+    end(ui, rows, (0, enabled), range);
     if range.current.is_empty() {
         rows.zero.clone_into(&mut range.current);
     }
@@ -177,11 +177,11 @@ fn range(ui: &Ui, rows: &MotionRows, enabled: bool, range: &mut GuiJointRange) {
     if ui.is_item_hovered() {
         ui.tip_text("The position of the joint between Start and End");
     }
-    end(ui, rows, 1, range);
+    end(ui, rows, (1, enabled), range);
 }
 
 /// A check box with the value of one end of the motion.
-fn end(ui: &Ui, rows: &MotionRows, index: usize, range: &mut GuiJointRange) {
+fn end(ui: &Ui, rows: &MotionRows, (index, has_motion): (usize, bool), range: &mut GuiJointRange) {
     let (motion, caption) = (rows.caption, ["Start", "End"][index]);
     let mut is_on = range.end_mut(index).is_some();
     if ui.check_row(caption, &mut is_on) {
@@ -197,7 +197,7 @@ fn end(ui: &Ui, rows: &MotionRows, index: usize, range: &mut GuiJointRange) {
         kept => kept.to_owned(),
     };
     let value = range.end_mut(index);
-    let is_active = value.is_some();
+    let is_active = has_motion && value.is_some();
     let _disabled = ui.begin_disabled(!is_active);
     let mut text = value.clone().unwrap_or(kept);
     let changed = ui

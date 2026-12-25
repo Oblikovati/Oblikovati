@@ -37,7 +37,7 @@ impl ComponentRows<'_> {
             actions.push(self.pattern_action(row.id, GuiPatternChoice::Edit));
         }
         if !row.lost.is_empty() {
-            self.ui.text_disabled(&row.lost);
+            self.ui.muted_text(&row.lost);
         }
         if let Some(_elements) = token {
             for element in &row.elements {
