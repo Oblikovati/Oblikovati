@@ -88,7 +88,7 @@ const SKETCH3D_PANEL_META: &[(Sketch3DPanelKind, &str, &str, &str)] = &[
         Sketch3DPanelKind::EquationCurve,
         "Sketch3D.EquationCurve",
         "Equation Curve",
-        "Enter parametric equations x(t), y(t), z(t) and t range",
+        "Select a dimension to reference the parameter",
     ),
     (
         Sketch3DPanelKind::IntersectionCurve,
@@ -302,7 +302,7 @@ fn parametric_curve_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
             qty("radius", "Bend Radius", Dimension::Length, "5 mm"),
         ],
         Sketch3DPanelKind::HelicalCurve => helical_controls(),
-        _ => equation_controls(),
+        _ => super::sketch3d_equation::controls(),
     }
 }
 
@@ -323,21 +323,6 @@ fn helical_controls() -> Vec<PanelControlSpec> {
         qty("pitch", "Pitch", Dimension::Length, "10 mm"),
         text_input("revolutions", "Revolutions", "3"),
         toggle("clockwise", "Clockwise", false),
-    ]
-}
-
-fn equation_controls() -> Vec<PanelControlSpec> {
-    vec![
-        enum_choice(
-            "coordinateSystem",
-            "Coordinate System",
-            &["Cartesian", "Cylindrical", "Spherical"],
-        ),
-        text_input("xExpr", "x(t)", "t"),
-        text_input("yExpr", "y(t)", "sin(t)"),
-        text_input("zExpr", "z(t)", "cos(t)"),
-        text_input("t0", "t min", "0"),
-        text_input("t1", "t max", "6.283185"),
     ]
 }
 
@@ -449,7 +434,7 @@ fn toggle(id: &str, label: &str, checked: bool) -> PanelControlSpec {
     }
 }
 
-fn text_input(id: &str, label: &str, value: &str) -> PanelControlSpec {
+pub(super) fn text_input(id: &str, label: &str, value: &str) -> PanelControlSpec {
     PanelControlSpec::TextInput {
         id: id.into(),
         label: label.into(),
@@ -458,7 +443,7 @@ fn text_input(id: &str, label: &str, value: &str) -> PanelControlSpec {
     }
 }
 
-fn enum_choice(id: &str, label: &str, options: &[&str]) -> PanelControlSpec {
+pub(super) fn enum_choice(id: &str, label: &str, options: &[&str]) -> PanelControlSpec {
     let selected = options.first().copied().unwrap_or_default().to_owned();
     PanelControlSpec::EnumChoice {
         id: id.into(),
