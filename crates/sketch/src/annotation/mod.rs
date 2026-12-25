@@ -109,6 +109,7 @@ impl SketchAnnotator<'_> {
         let geometry = self.sketch.geometry();
         let at = self.label_position(id)?;
         let line = measurement_line(geometry, id, at);
+        let bend = line.iter().flat_map(|shape| &shape.bend);
         let to_model = |[a, b]: [[f64; 2]; 2]| Ok::<_, String>([self.model(a)?, self.model(b)?]);
         let mut label = SketchDimensionLabel {
             sketch: self.sketch.id().0,
@@ -118,6 +119,7 @@ impl SketchAnnotator<'_> {
                 .as_ref()
                 .map(|shape| to_model(shape.line))
                 .transpose()?,
+            bend: bend.map(|at| self.model(*at)).collect::<Result<_, _>>()?,
             witnesses: line
                 .and_then(|shape| shape.witnesses)
                 .map(to_model)

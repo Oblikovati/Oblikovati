@@ -307,6 +307,7 @@ fn dimension_labels_follow_theme_colours_and_physical_projection_at_both_scales(
             request.commands.dimension_labels.push(GuiDimensionLabel {
                 pixel: [800 * scale as i32, y * scale as i32],
                 line: None,
+                bend: Vec::new(),
                 witnesses: None,
                 unit: None,
                 text: "d0 = 10 mm".into(),

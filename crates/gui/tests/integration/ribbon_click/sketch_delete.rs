@@ -52,6 +52,7 @@ fn open_value_editor(engine: &mut GuiFrameEngine) -> GuiFrameRequest {
     request.commands.dimension_labels = vec![GuiDimensionLabel {
         pixel: [700, 450],
         line: None,
+        bend: Vec::new(),
         witnesses: None,
         unit: None,
         text: "10".into(),

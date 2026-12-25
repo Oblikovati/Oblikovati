@@ -75,7 +75,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let labels = self.frame.annotations.iter();
         let labels = labels.filter_map(|row| marks.label(row));
         let lines = labels.filter(|label| label.edit.is_some());
-        lines.filter_map(|label| label.line).collect()
+        lines
+            .flat_map(|label| label.segments().collect::<Vec<_>>())
+            .collect()
     }
 
     /// The relation marks of the open sketch that the window shows now.
@@ -170,8 +172,9 @@ impl MarkProjection<'_> {
         let mut pixel = self.pixel(label.at)?;
         if let Some((_, offset)) = self.dragged.filter(|(id, _)| self.owns(label, *id)) {
             pixel = add(pixel, offset);
-            // The line of a radius ends at the curve, thus only a line with witnesses moves.
-            let moves = label.witnesses.is_some();
+            // The line of a radius ends at the curve, thus only a line with witnesses moves. A
+            // curved line gets its new radius when the label has its place.
+            let moves = label.witnesses.is_some() && label.bend.is_empty();
             line = line.map(|line| {
                 if moves {
                     shifted_line(line, offset)
@@ -183,6 +186,7 @@ impl MarkProjection<'_> {
         Some(GuiDimensionLabel {
             pixel,
             line,
+            bend: label.bend.iter().filter_map(|at| self.pixel(*at)).collect(),
             witnesses: self.segment(label.witnesses),
             unit: Some(label.unit.clone()).filter(|unit| !unit.is_empty()),
             text: label.text.clone(),

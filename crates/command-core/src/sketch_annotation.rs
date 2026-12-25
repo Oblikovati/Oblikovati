@@ -13,8 +13,10 @@ pub struct SketchDimensionLabel {
     pub sketch: u64,
     pub constraint: u64,
     pub at: [f64; 3],
-    /// The measurement line, when the dimension has a straight one.
+    /// The ends of the measurement line, when the dimension has one.
     pub line: Option<[[f64; 3]; 2]>,
+    /// The points between the ends of a curved line, as for an angle; empty for a straight one.
+    pub bend: Vec<[f64; 3]>,
     /// The measured points for the two ends of `line`.
     pub witnesses: Option<[[f64; 3]; 2]>,
     pub text: String,

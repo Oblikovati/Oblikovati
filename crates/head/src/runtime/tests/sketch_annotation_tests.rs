@@ -120,3 +120,31 @@ fn freedom_marks_have_unit_directions_in_the_window() {
     }
     frame(&mut rt);
 }
+
+/// The line of an angle is an arc around the corner, and its ends are at the two sides.
+#[test]
+fn the_line_of_an_angle_is_an_arc_around_the_corner() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    for end in [[4.0, 0.0], [0.0, 4.0]] {
+        let side = json!({"sketchIndex": 0, "kind": "line", "points": [[0.0, 0.0], end]});
+        call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, side);
+    }
+    let rows = super::sketch_tool_input_tests::entities(&mut rt, "line");
+    let sides = [&rows[0]["id"], &rows[1]["id"]];
+    let angle = json!({"sketchIndex": 0, "kind": "angle", "entities": sides,
+        "expression": "90 deg", "textPoint": [1.5, 1.5]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_DIMENSION, angle);
+    frame(&mut rt);
+    let shown = label(&rt);
+    let corner = pixel(&rt, [0.0, 0.0]);
+    let reach = |at: [i32; 2]| f64::from(at[0] - corner[0]).hypot(f64::from(at[1] - corner[1]));
+    let radius = reach(shown.pixel);
+    assert!(shown.bend.len() > 10, "{shown:?}");
+    let parts: Vec<_> = shown.segments().flatten().collect();
+    // Each point is rounded to a pixel.
+    assert!(
+        parts.iter().all(|at| (reach(*at) - radius).abs() < 2.0),
+        "{shown:?}"
+    );
+}

@@ -123,7 +123,35 @@ fn an_angle_line_stays_in_the_sector_of_its_label() {
     ] {
         let shape = measurement_line(&sketch, ID, label).expect("angle line");
         assert_line(shape.line, expected);
+        assert_on_arc(&shape, [0., 0.], label);
     }
+}
+
+/// The curved line stays on the circle through `label`, and one of its points is near the label.
+fn assert_on_arc(shape: &MeasurementLine, center: [f64; 2], label: [f64; 2]) {
+    let away = |at: [f64; 2], from: [f64; 2]| (at[0] - from[0]).hypot(at[1] - from[1]);
+    let radius = away(label, center);
+    let round = shape
+        .bend
+        .iter()
+        .all(|at| (away(*at, center) - radius).abs() < NEAR);
+    let gaps = shape.bend.iter().map(|at| away(*at, label));
+    let gap = gaps.fold(f64::INFINITY, f64::min);
+    assert!(round && gap < radius * 0.05, "{shape:?} for {label:?}");
+}
+
+#[test]
+fn the_line_of_an_arc_length_follows_the_arc() {
+    let mut sketch = sketch_with_points(&[[0., 0.], [2., 0.], [-2., 0.]]);
+    let ends = [entity(2), entity(3)];
+    sketch.add_arc(entity(4), entity(1), ends, true).unwrap();
+    let relation = PlanarConstraint::ArcLength {
+        arc: entity(4),
+        parameter: 9,
+    };
+    let shape = line_for(&mut sketch, relation, [0., 5.]);
+    assert_line(shape.line, [[5., 0.], [-5., 0.]]);
+    assert_on_arc(&shape, [0., 0.], [0., 5.]);
 }
 
 #[test]

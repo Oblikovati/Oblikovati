@@ -68,10 +68,11 @@ fn dimension_line_distance(
 ) -> Option<f32> {
     let leader = (position.anchor != position.center)
         .then(|| line_distance(mouse, position.anchor, position.center));
-    let dimension = label.line.map(|[a, b]| {
-        let point = |p: [i32; 2]| [p[0] as f32 / scale[0], p[1] as f32 / scale[1]];
-        line_distance(mouse, point(a), point(b))
-    });
+    let point = |p: [i32; 2]| [p[0] as f32 / scale[0], p[1] as f32 / scale[1]];
+    let parts = label.segments();
+    let dimension = parts
+        .map(|[a, b]| line_distance(mouse, point(a), point(b)))
+        .min_by(f32::total_cmp);
     match (leader, dimension) {
         (Some(a), Some(b)) => Some(a.min(b)),
         (Some(a), None) | (None, Some(a)) => Some(a),
@@ -179,6 +180,7 @@ mod tests {
         GuiDimensionLabel {
             pixel: [100, 100],
             line,
+            bend: Vec::new(),
             witnesses: None,
             unit: None,
             text: id.to_string(),

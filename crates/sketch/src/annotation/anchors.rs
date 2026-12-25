@@ -67,18 +67,29 @@ pub(super) fn on_round_curve(
     Some([center[0] + side * offset, center[1] + offset])
 }
 
-fn arc_middle(geometry: &Sketch2D, curve: SketchEntityId) -> Option<Point> {
-    let (center, radius) = circular(geometry, curve)?;
+/// The angle at the start of an arc, and the signed angle from there to its end.
+pub(super) fn arc_span(geometry: &Sketch2D, curve: SketchEntityId) -> Option<[f64; 2]> {
     let arc = geometry.arc(curve).ok()?;
+    let center = point_at(geometry, arc.center)?;
     let angle = |id| {
         let point = point_at(geometry, id)?;
         Some((point[1] - center[1]).atan2(point[0] - center[0]))
     };
     let (start, end) = (angle(arc.start)?, angle(arc.end)?);
-    let sweep = match arc.counter_clockwise {
+    Some([start, turn_to(start, end, arc.counter_clockwise)])
+}
+
+/// The signed angle from `start` to `end` in one direction.
+pub(super) fn turn_to(start: f64, end: f64, counter_clockwise: bool) -> f64 {
+    match counter_clockwise {
         true => (end - start).rem_euclid(TAU),
         false => -(start - end).rem_euclid(TAU),
-    };
+    }
+}
+
+fn arc_middle(geometry: &Sketch2D, curve: SketchEntityId) -> Option<Point> {
+    let (center, radius) = circular(geometry, curve)?;
+    let [start, sweep] = arc_span(geometry, curve)?;
     let (sin, cos) = (start + sweep / 2.0).sin_cos();
     Some([center[0] + radius * cos, center[1] + radius * sin])
 }
