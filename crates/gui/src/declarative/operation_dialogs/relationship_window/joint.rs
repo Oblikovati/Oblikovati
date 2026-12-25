@@ -64,6 +64,7 @@ fn origins(ui: &Ui, draft: &mut GuiConstraintDraft) {
         ui.same_line();
         if toggle(ui, label, draft.active == index, true) {
             draft.active = index;
+            draft.joint.replaces_origin = !draft.sides[index].is_empty();
         }
     }
     ui.same_line();

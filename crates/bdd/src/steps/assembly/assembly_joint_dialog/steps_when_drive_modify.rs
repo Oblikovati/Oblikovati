@@ -3,7 +3,7 @@
 
 use super::{
     fast_click as click_widget_live, open_drive_joint, open_edit_joint, open_modify_joint,
-    preview_joint_drive_wire, replace_field_text,
+    replace_field_text,
 };
 use crate::{steps::assembly::helpers::wait_for_widget, world::BddWorld};
 use cucumber::when;
@@ -57,13 +57,11 @@ fn when_select_start_end_start(world: &mut BddWorld) {
     regex = r#"^the user (?:plays forward from Start to End|starts forward playback|plays in the opposite direction|plays the (?:angular|linear) drive forward)$"#
 )]
 fn when_drive_play_forward(world: &mut BddWorld) {
-    preview_joint_drive_wire(world, "natural", 0.0, 10.0, 1.0);
     click_widget_live(world, "Play Forward");
 }
 
 #[when(regex = r#"^the user (?:plays in reverse|plays the (?:angular|linear) drive backward)$"#)]
 fn when_drive_play_backward(world: &mut BddWorld) {
-    preview_joint_drive_wire(world, "natural", 10.0, 0.0, 1.0);
     click_widget_live(world, "Play Reverse");
 }
 
@@ -71,7 +69,6 @@ fn when_drive_play_backward(world: &mut BddWorld) {
 fn when_drive_linear_forward(world: &mut BddWorld) {
     click_widget_live(world, "Parameter");
     click_widget_live(world, "Linear");
-    preview_joint_drive_wire(world, "linear", 0.0, 10.0, 1.0);
     click_widget_live(world, "Play Forward");
 }
 
@@ -99,7 +96,6 @@ fn when_drive_angular_forward(world: &mut BddWorld) {
 #[when("the user sets the Drive End to 20 mm and plays forward")]
 fn when_drive_set_end_20_play(world: &mut BddWorld) {
     replace_field_text(world, "End", "20 mm");
-    preview_joint_drive_wire(world, "linear", 10.0, 20.0, 1.0);
     click_widget_live(world, "Play Forward");
 }
 
@@ -113,7 +109,6 @@ fn when_drive_set_end_25_cancel(world: &mut BddWorld) {
 #[when("the user changes Drive End to minus 60 degrees and plays in reverse again")]
 fn when_drive_set_end_neg60_reverse(world: &mut BddWorld) {
     replace_field_text(world, "End", "-60 deg");
-    preview_joint_drive_wire(world, "angular", 0.0, -60.0, 5.0);
     click_widget_live(world, "Play Reverse");
 }
 
@@ -137,7 +132,6 @@ fn when_open_drive_set_end_neg25(world: &mut BddWorld) {
 
 #[when("plays in reverse and accepts at Position minus 25 degrees")]
 fn when_drive_reverse_and_accept(world: &mut BddWorld) {
-    preview_joint_drive_wire(world, "angular", 0.0, -25.0, 5.0);
     click_widget_live(world, "Play Reverse");
     click_widget_live(world, "OK");
     world.assembly.active_dialog = None;

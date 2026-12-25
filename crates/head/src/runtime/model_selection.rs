@@ -230,10 +230,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Show one item in the view and in the browser as the selected one.
     pub(super) fn show_selected_item(&mut self, item: String) {
         self.model_selection().click(item, ClickMode::Replace);
+        self.share_model_selection();
     }
 
     pub(super) fn clear_model_items(&mut self) {
         self.frame.selection = ModelSelection::default();
+        self.share_model_selection();
+    }
+
+    /// An add-in reads the selected components of the window with `model.selection` (#4378).
+    fn share_model_selection(&mut self) {
+        let Some(assembly) = self.workspace.active_document_id() else {
+            return;
+        };
+        if self.is_active_kind(DocumentKind::Assembly) {
+            let items = self.selected_model_items().to_vec();
+            self.workspace.share_window_selection(assembly, &items);
+        }
     }
 
     /// A click beside the model selects nothing, but the browser keeps its place.
@@ -263,6 +276,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn report_model_selection(&mut self) {
+        self.share_model_selection();
         self.status_message = match self.selected_model_items().len() {
             0 => "Ready".into(),
             1 => "1 item selected".into(),

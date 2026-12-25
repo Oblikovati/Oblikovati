@@ -239,6 +239,8 @@ pub struct GuiJointRange {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GuiJointInputs {
     pub shows_limits: bool,
+    /// The user pressed the button of a selected origin, and did not select the new one yet.
+    pub replaces_origin: bool,
     /// The first component comes from the other side.
     pub flip: bool,
     pub angular: GuiJointRange,

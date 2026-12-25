@@ -3,6 +3,7 @@
 
 mod a11y_cache;
 mod joint_wire;
+mod limit_text;
 mod steps_browser;
 mod steps_given;
 mod steps_then;
@@ -207,6 +208,11 @@ fn pick_joint_yz_planes(world: &mut BddWorld) {
     world
         .click_at(planes[2].center().expect("second plane center"))
         .expect("click second plane");
+    // A second joint between the same components needs an answer first.
+    if !list_joints(world).is_empty() {
+        let _ = wait_for_widget(world, "Joint Confirmation");
+        fast_click(world, "Yes");
+    }
 }
 
 /// Types the optional Gap and Name, then presses OK.

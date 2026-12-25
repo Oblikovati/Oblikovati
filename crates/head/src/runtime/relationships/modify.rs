@@ -26,6 +26,25 @@ impl Parameter {
     pub(super) const fn is_motion(&self) -> bool {
         self.slot > 0
     }
+
+    /// The user can give the end of a motion before its start, thus the smaller limit is not
+    /// always the first one.
+    pub(super) fn permits(&self, value: f64) -> bool {
+        let [first, last] = self.limits;
+        match (first, last) {
+            (Some(first), Some(last)) => (first.min(last)..=first.max(last)).contains(&value),
+            _ => first.is_none_or(|low| value >= low) && last.is_none_or(|high| value <= high),
+        }
+    }
+
+    fn expected_range(&self, text: &str) -> String {
+        let shown = |limit: Option<f64>| limit.map(|limit| value_text(limit, self.unit));
+        let [first, last] = self
+            .limits
+            .map(|limit| shown(limit).unwrap_or("free".into()));
+        let caption = self.caption;
+        format!("{caption}: expected a position between {first} and {last}, got {text:?}")
+    }
 }
 
 /// The gap first, then the turn and the slide that the joint has.
@@ -212,6 +231,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .workspace
                 .assembly_quantity(window.assembly, text, own.unit);
             let value = read.map_err(|cause| (index, cause.to_string()))?;
+            if !is_same && own.is_motion() && !own.permits(value) {
+                return Err((index, own.expected_range(text)));
+            }
             if !is_same {
                 values.push((*own, value));
             }

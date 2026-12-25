@@ -325,6 +325,14 @@ impl WorkspaceState {
         self.tell_selection_change();
     }
 
+    pub(crate) fn replace_selection(&mut self, of: DocumentId, items: Vec<SelectionItem>) -> bool {
+        let is_new = self.selection.replace(of, items);
+        if is_new {
+            self.tell_selection_change();
+        }
+        is_new
+    }
+
     fn tell_selection_change(&mut self) {
         self.sync_catalog_state();
         let count = self.selection.items().len();

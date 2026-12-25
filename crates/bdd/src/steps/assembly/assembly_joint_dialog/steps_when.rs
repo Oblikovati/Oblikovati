@@ -260,7 +260,7 @@ fn when_enter_angular_end_neg30_confirm(world: &mut BddWorld) {
 
 #[when("enters 45 degrees in Angular Current")]
 fn when_enter_45_angular_current(world: &mut BddWorld) {
-    replace_field_text(world, "Current (i)", "45 deg");
+    replace_field_text(world, "Angular Current (i)", "45 deg");
 }
 
 #[when("the user checks Linear Start")]
@@ -306,12 +306,7 @@ fn when_enable_linear_start_val(world: &mut BddWorld, val: String) {
 
 #[when(regex = r#"^enters 10 mm (?:in|for) [Ll]inear Current$"#)]
 fn when_enter_linear_current_10(world: &mut BddWorld) {
-    click_last_widget(world, "Current (i)");
-    let ctrl = crate::named_key_keysym("ctrl").expect("ctrl keysym");
-    let key_a = crate::named_key_keysym("a").expect("a keysym");
-    world.key_combo(&[ctrl], key_a).expect("select all");
-    world.tap_key("BackSpace").expect("clear");
-    world.type_text("10 mm").expect("type 10 mm");
+    replace_field_text(world, "Linear Current (i)", "10 mm");
 }
 
 #[when(

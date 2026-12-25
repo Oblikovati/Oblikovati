@@ -116,6 +116,12 @@ fn a_browser_row_and_a_click_select_the_same_component() {
     let choice = GuiBrowserChoice::Occurrence(path.clone());
     rt.handle_shell_action(&GuiShellAction::BrowserChoice { document, choice });
     assert_eq!(rt.selected_model_items(), ["occurrence/2"]);
+    // An add-in reads the same selection (#4378).
+    let told = call_wire(&mut rt, METHOD_MODEL_SELECTION, json!({}));
+    assert_eq!(
+        (&told["count"], &told["refs"]),
+        (&json!(1), &json!(["occurrence/2"]))
+    );
     let browser = rt.build_frame_commands().browser.expect("browser");
     assert_eq!(browser.selected_occurrence, Some(path));
 }

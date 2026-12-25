@@ -211,6 +211,7 @@ fn saved_joint(info: &JointInfo) -> Result<GuiConstraintDraft, String> {
     let end = |is_on: bool, value: f64, unit: &str| is_on.then(|| value_text(value, unit));
     let joint = GuiJointInputs {
         shows_limits: false,
+        replaces_origin: false,
         flip: info.flip,
         angular: GuiJointRange {
             start: end(limits.has_angular_min, limits.angular_min, "deg"),

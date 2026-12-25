@@ -5,7 +5,13 @@
 use crate::{
     document::AssemblyDocument,
     positioning::{HEALTHY, collides_after},
-    slices::{AssemblyCommandSlice, AssemblySources, wire, wire::wire_err, wire_settle::Before},
+    slices::{
+        AssemblyCommandSlice, AssemblySources,
+        joint_motion::{drive_joint, move_joint},
+        wire,
+        wire::wire_err,
+        wire_settle::Before,
+    },
 };
 use oblikovati_api::wire::*;
 use oblikovati_foundation::DomainError;
@@ -66,6 +72,8 @@ pub enum RelationshipChange {
     Value(RelationshipKey, f64),
     /// The gap (cm), the slide (cm), and the turn (rad) of a joint; none keeps the present one.
     Move(RelationshipKey, [Option<f64>; 3]),
+    /// As `Move`, and a motion that stops past its limits has no limits after that.
+    Drive(RelationshipKey, [Option<f64>; 3]),
     Delete(RelationshipKey),
 }
 
@@ -154,6 +162,7 @@ impl AssemblyCommandSlice {
             RelationshipChange::Rename(key, name) => rename(doc, *key, name)?,
             RelationshipChange::Value(key, value) => set_value(doc, *key, *value)?,
             RelationshipChange::Move(key, motion) => move_joint(doc, sources, *key, *motion)?,
+            RelationshipChange::Drive(key, motion) => drive_joint(doc, sources, *key, *motion)?,
             RelationshipChange::Delete(key) => delete(doc, *key)?,
         };
         before.settle(doc, &sources.components)?;
@@ -256,28 +265,6 @@ fn store_position(
         return Ok(());
     };
     move_joint(doc, sources, key, [None, Some(linear), Some(angular)]).map(drop)
-}
-
-/// The wire command knows which motions the joint has.
-fn move_joint(
-    doc: &mut AssemblyDocument,
-    sources: &AssemblySources,
-    key: RelationshipKey,
-    [gap, linear, angular]: [Option<f64>; 3],
-) -> Result<RelationshipKey, DomainError> {
-    let RelationshipKey::Joint(id) = key else {
-        return Err(refused(format!("a joint that can move, got {key:?}")));
-    };
-    let args = SetJointStateArgs {
-        id,
-        gap: gap.map(Box::new),
-        linear_position: linear.map(Box::new),
-        angular_position: angular.map(Box::new),
-        ..SetJointStateArgs::default()
-    };
-    let json = wire::encode_json(&args)?;
-    let _ = wire::apply_command(doc, sources, METHOD_ASSEMBLY_JOINTS_SET_STATE, &json)?;
-    Ok(key)
 }
 
 fn command(

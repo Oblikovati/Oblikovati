@@ -79,6 +79,25 @@ impl SelectionEngine {
         true
     }
 
+    /// Replace the items of one document, but not those of its open sketch, which has its own
+    /// selection. Returns `true` if the selection changed.
+    pub(crate) fn replace(&mut self, document: DocumentId, items: Vec<SelectionItem>) -> bool {
+        let is_replaced = |item: &SelectionItem| {
+            item.document == document && item.kind != SelectionKind::SketchEntity
+        };
+        if self
+            .items
+            .iter()
+            .filter(|item| is_replaced(item))
+            .eq(&items)
+        {
+            return false;
+        }
+        self.items.retain(|item| !is_replaced(item));
+        self.items.extend(items);
+        true
+    }
+
     /// Remove all selection entries belonging to `document` (e.g., on document close).
     pub(crate) fn remove_document(&mut self, document: DocumentId) -> bool {
         let before = self.items.len();

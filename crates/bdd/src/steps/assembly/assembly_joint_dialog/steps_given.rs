@@ -4,8 +4,10 @@
 use super::{
     add_joint_wire, fast_click as click_widget_live, fast_right_click as right_click_widget_live,
     joint_wire::{degrees, mm},
-    latest_joint, list_joints, open_drive_joint, open_place_joint, preview_joint_drive_wire,
-    replace_field_text, update_joint_limits_wire, update_joint_state_wire,
+    latest_joint,
+    limit_text::asked_state,
+    list_joints, open_drive_joint, open_place_joint, preview_joint_drive_wire, replace_field_text,
+    update_joint_limits_wire, update_joint_state_wire,
 };
 use crate::{
     steps::assembly::helpers::{
@@ -365,56 +367,6 @@ fn given_modify_neg15_conflict_canceled(world: &mut BddWorld) {
     );
 }
 
-fn parse_angular_limits(txt: &str, l: &mut JointLimits) {
-    if txt.contains("minus 30 and 30 degrees") {
-        (l.has_angular_min, l.angular_min) = (true, degrees(-30.0));
-        (l.has_angular_max, l.angular_max) = (true, degrees(30.0));
-    } else if txt.contains("End minus 30 degrees") {
-        (l.has_angular_min, l.angular_min) = (true, degrees(-30.0));
-        (l.has_angular_max, l.angular_max) = (true, degrees(0.0));
-    } else if txt.contains("disables both Angular limits")
-        || txt.contains("both Angular endpoints unchecked")
-    {
-        (l.has_angular_min, l.has_angular_max) = (false, false);
-    } else if txt.contains("both Angular") && txt.contains("0 degrees") {
-        (l.has_angular_min, l.has_angular_max) = (true, true);
-    }
-}
-
-fn parse_linear_limits(txt: &str, l: &mut JointLimits) {
-    if txt.contains("10 and 5 mm") || txt.contains("Start enabled at 10 mm") {
-        (l.has_linear_min, l.linear_min) = (true, mm(5.0));
-        (l.has_linear_max, l.linear_max) = (true, mm(10.0));
-    } else if txt.contains("Linear End") && txt.contains("5 mm") {
-        (l.has_linear_max, l.linear_max) = (true, mm(5.0));
-    }
-    if txt.contains("15 mm") {
-        (l.has_linear_min, l.linear_min) = (true, mm(5.0));
-        (l.has_linear_max, l.linear_max) = (true, mm(15.0));
-    }
-}
-
-fn parse_positions(txt: &str) -> (Option<f64>, Option<f64>) {
-    let ang = [
-        ("to 30 degrees", 30.0),
-        ("minus 25", -25.0),
-        ("minus 20", -20.0),
-        ("minus 15", -15.0),
-    ]
-    .into_iter()
-    .find(|(k, _)| txt.contains(k))
-    .map(|(_, v)| v);
-    let lin = [14.0, 12.0, 10.0, 6.0, 5.0, 4.0, 3.0, 2.0, 0.0]
-        .into_iter()
-        .find(|v| {
-            let n = *v as i64;
-            txt.contains(&format!("Linear Current to {n} mm"))
-                || txt.contains(&format!("linear Current {n} mm"))
-                || txt.contains(&format!("Linear Current at {n} mm"))
-        });
-    (ang, lin)
-}
-
 #[given(
     regex = r#"^(?:the user (?:configures (?:Linear|the joint's Drive range|its Drive range to 0 degrees)|enables (?:both|Angular|its (?:Start|End|Angular|Linear|Lock|Protect))|disables (?:both|Angular|Linear|angular|linear|its (?:Start|End|Angular|Linear|Lock|Protect))|sets (?:both Angular|Drive|Angular|Linear|angular|linear|the joint|its (?:Start|End|Angular|Linear|Current|Drive|Offset|Angle|Lock|Protect))|clears Protect,) .+|angular Current is 0 degrees with enabled Start 0 degrees and End minus 30 degrees|both Angular limits and Angular Current are 0 degrees)$"#
 )]
@@ -424,26 +376,19 @@ fn given_configure_joint_limits_and_flags(world: &mut BddWorld, step: &cucumber:
         return;
     }
     let joint = latest_joint(world);
-    update_limits_from_step(world, txt, joint.limits.map(|b| *b).unwrap_or_default());
-    let (ang, lin) = parse_positions(txt);
+    let asked = asked_state(txt, joint.limits.map(|limits| *limits).unwrap_or_default());
+    update_joint_limits_wire(world, asked.limits);
     update_joint_state_wire(
         world,
         SetJointStateArgs {
             id: joint.id,
-            linear_position: lin.map(mm).map(Box::new),
-            angular_position: ang.map(degrees).map(Box::new),
+            linear_position: asked.linear.map(Box::new),
+            angular_position: asked.angular.map(Box::new),
             locked: parse_flag_toggle(txt, "enables Lock", "clears Lock").map(Box::new),
             protected: parse_flag_toggle(txt, "enables Protect", "clears Protect").map(Box::new),
             ..Default::default()
         },
     );
-}
-
-/// Applies the step's angular and linear limit phrases on top of the joint's current limits.
-fn update_limits_from_step(world: &mut BddWorld, txt: &str, mut limits: JointLimits) {
-    parse_angular_limits(txt, &mut limits);
-    parse_linear_limits(txt, &mut limits);
-    update_joint_limits_wire(world, limits);
 }
 
 /// Drives the step phrases that must go through the live dialogs; true when one matched.
@@ -459,14 +404,17 @@ fn apply_limit_step_through_gui(world: &mut BddWorld, txt: &str) -> bool {
         );
         return true;
     }
-    if !txt.contains("enables Angular Start and End at 0 degrees") {
+    let Some((_, range)) = txt.split_once("Drive range to ") else {
         return false;
-    }
-    super::open_edit_joint(world);
-    super::ensure_edit_joint_origins(world);
-    click_widget_live(world, "Limits");
-    click_widget_live(world, "Start");
-    click_widget_live(world, "OK");
+    };
+    let range = range.trim_end_matches(" in-session").replace("minus ", "-");
+    let ends = range.replace("degrees", "deg");
+    let (start, end) = ends.split_once(" through ").expect("a range with two ends");
+    open_drive_joint(world);
+    replace_field_text(world, "Start", start);
+    replace_field_text(world, "End", end);
+    // The window keeps its inputs for the next time.
+    click_widget_live(world, "Cancel");
     true
 }
 

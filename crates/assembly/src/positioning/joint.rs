@@ -15,7 +15,7 @@ use crate::{
     document::AssemblyDocument, document_ops::doc_err, eval::ComponentSnapshotRegistry,
     tolerances::POSITION_ANGLE_TOL,
 };
-use oblikovati_api::wire::JointInfo;
+use oblikovati_api::wire::{JointInfo, JointLimits};
 use oblikovati_foundation::DomainError;
 use std::f64::consts::TAU;
 
@@ -33,6 +33,8 @@ pub(crate) struct JointModel {
     pub(crate) a: Anchor,
     pub(crate) b: Anchor,
     locked: Option<LockedFrame>,
+    /// The motions whose limits the user just changed.
+    has_new_limits: Vec<JointVariable>,
 }
 
 /// The variables that the user can set, limit, and drive on a joint of this type.
@@ -75,7 +77,20 @@ impl JointModel {
             a,
             b,
             locked: extras.locked.filter(|_| row.locked),
+            has_new_limits: Vec::new(),
         })
+    }
+
+    /// Bring the joint into the limits that the user just gave to `variable`.
+    pub(super) fn enforce_limits(&mut self, variable: JointVariable) {
+        self.has_new_limits.push(variable);
+    }
+
+    const fn rest(&self, variable: JointVariable) -> f64 {
+        match variable {
+            JointVariable::Linear => self.row.linear_position,
+            JointVariable::Angular => self.row.angular_position,
+        }
     }
 
     const fn sense(&self) -> f64 {
@@ -152,19 +167,15 @@ impl JointModel {
         }
     }
 
-    /// The bound that `value` violates, if there is one.
+    /// The bound that `value` violates, if there is one. A joint that the user put past a limit can
+    /// stay there, but it does not go farther: only new limits bring it back.
     pub(crate) fn violated_bound(&self, variable: JointVariable, value: f64) -> Option<f64> {
-        let limits = self.row.limits.as_deref()?;
-        let (low, high) = match variable {
-            JointVariable::Linear => (
-                limits.has_linear_min.then_some(limits.linear_min),
-                limits.has_linear_max.then_some(limits.linear_max),
-            ),
-            JointVariable::Angular => (
-                limits.has_angular_min.then_some(limits.angular_min),
-                limits.has_angular_max.then_some(limits.angular_max),
-            ),
-        };
+        let (mut low, mut high) = bounds(self.row.limits.as_deref()?, variable);
+        if !self.has_new_limits.contains(&variable) {
+            let rest = self.rest(variable);
+            low = low.map(|bound| bound.min(rest));
+            high = high.map(|bound| bound.max(rest));
+        }
         let margin = crate::tolerances::LIMIT_TOL;
         low.filter(|bound| value < bound - margin)
             .or_else(|| high.filter(|bound| value > bound + margin))
@@ -178,6 +189,25 @@ impl JointModel {
             along: direction_in_component(poses[0], b.along),
             across: direction_in_component(poses[0], b.across),
         }
+    }
+}
+
+/// The smaller and the larger limit of a motion. The window keeps a start after the end, thus the
+/// two can have the opposite order.
+pub(crate) fn bounds(limits: &JointLimits, variable: JointVariable) -> (Option<f64>, Option<f64>) {
+    let (first, last) = match variable {
+        JointVariable::Linear => (
+            limits.has_linear_min.then_some(limits.linear_min),
+            limits.has_linear_max.then_some(limits.linear_max),
+        ),
+        JointVariable::Angular => (
+            limits.has_angular_min.then_some(limits.angular_min),
+            limits.has_angular_max.then_some(limits.angular_max),
+        ),
+    };
+    match (first, last) {
+        (Some(first), Some(last)) => (Some(first.min(last)), Some(first.max(last))),
+        ends => ends,
     }
 }
 

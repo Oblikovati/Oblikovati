@@ -93,6 +93,7 @@ mod workspace_sketch_steps;
 mod workspace_state;
 mod workspace_templates;
 mod workspace_tool_commit;
+mod workspace_window_selection;
 mod workspace_windows;
 mod workspace_work_overlay;
 
