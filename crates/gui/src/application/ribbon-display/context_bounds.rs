@@ -93,11 +93,11 @@ impl RibbonDisplayState {
             && ui.is_key_pressed_no_repeat(imgui::Key::Escape)
     }
     pub(super) fn capture_context_bounds(&mut self, ui: &Ui) {
-        self.context_bounds = Some(window_bounds(ui));
+        self.context_bounds = Some(crate::widget_abi::window_bounds(ui));
         self.submenu_bounds = None;
     }
     pub(super) fn capture_submenu_bounds(&mut self, ui: &Ui) {
-        self.submenu_bounds = Some(window_bounds(ui));
+        self.submenu_bounds = Some(crate::widget_abi::window_bounds(ui));
         self.context_had_submenu = true;
     }
     pub(crate) fn context_contains(&self, point: [f32; 2]) -> bool {
@@ -107,6 +107,9 @@ impl RibbonDisplayState {
             .any(|bounds| {
                 (0..2).all(|axis| point[axis] >= bounds[0][axis] && point[axis] < bounds[1][axis])
             })
+    }
+    pub(crate) fn context_menu_open(&self) -> bool {
+        self.context_bounds.is_some()
     }
     /// Forward a tab press that dismisses its context menu, if the menu does not cover the tab.
     pub(crate) fn context_tab_press(&self, ui: &Ui) -> bool {
@@ -129,12 +132,6 @@ fn move_to_main(customization: &mut RibbonCustomization, label: &str) -> Result<
         return customization.relocate_builtin(shell_ribbon::ID, false);
     }
     move_body_ribbon::set_main(customization, true)
-}
-
-fn window_bounds(ui: &Ui) -> [[f32; 2]; 2] {
-    let position = ui.window_pos();
-    let size = ui.window_size();
-    [position, [position[0] + size[0], position[1] + size[1]]]
 }
 
 fn muted_context_item(ui: &Ui, label: &str) {

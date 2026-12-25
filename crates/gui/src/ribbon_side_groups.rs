@@ -21,6 +21,7 @@ pub(crate) fn draw_side_groups(
     let shown = display.temporary;
     layout.use_appearance(display.appearance);
     layout.additional.use_document(state.document);
+    layout.additional.use_authoring(state.authoring);
     layout.additional.use_mode(display.mode);
     layout
         .additional
@@ -104,7 +105,8 @@ fn side_group_pressed(
     };
     let clicked = crate::widget_abi::button(ui, panel.label(), size);
     let role = crate::GuiAccessibleRole::Button;
-    crate::accessibility::record_last_item(ui, role, &caption::panel_name(panel), true);
+    let name = caption::panel_name(panel);
+    crate::accessibility::record_last_item_checked(ui, role, &name, true, Some(open));
     group_key_tip(ui, panel, &context.owners);
     clicked
 }

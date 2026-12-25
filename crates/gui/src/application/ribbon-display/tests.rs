@@ -15,12 +15,12 @@ fn the_control_cycles_through_every_mode_and_returns_to_full() {
     }
 }
 #[test]
-fn the_default_policy_toggles_between_full_and_tabs() {
+fn the_default_policy_toggles_between_full_and_panel_buttons() {
     let mut state = RibbonDisplayState::default();
     assert_eq!(state.mode, RibbonDisplay::Full);
-    assert_eq!(state.minimized, Some(RibbonDisplay::Tabs));
+    assert_eq!(state.minimized, Some(RibbonDisplay::PanelButtons));
     state.advance_from_tab();
-    assert_eq!(state.mode, RibbonDisplay::Tabs);
+    assert_eq!(state.mode, RibbonDisplay::PanelButtons);
     assert!(!state.take_tab_release());
     state.advance_from_tab();
     assert_eq!(state.mode, RibbonDisplay::Full);
@@ -81,6 +81,7 @@ fn switching_tabs_expands_only_an_open_compact_group() {
 fn a_double_click_advances_and_its_release_opens_no_panel() {
     let mut state = RibbonDisplayState {
         mode: RibbonDisplay::PanelTitles,
+        minimized: None,
         ..Default::default()
     };
     state.advance_from_tab();
@@ -139,4 +140,23 @@ fn parameters_start_hidden_on_the_model_tab_and_shown_on_manage() {
             .hidden_panels
             .contains(&(RibbonTab::Manage, RibbonPanel::Parameters))
     );
+}
+#[test]
+fn a_wider_window_closes_only_the_panel_that_has_room_again() {
+    let mut state = RibbonDisplayState::default();
+    state.open_temporary(TemporaryPanel::Group(RibbonPanel::Windows));
+    state.close_panel_with_room(RibbonPanel::Appearance);
+    assert_eq!(
+        state.temporary,
+        Some(TemporaryPanel::Group(RibbonPanel::Windows))
+    );
+    state.close_panel_with_room(RibbonPanel::Windows);
+    assert_eq!(state.temporary, None);
+}
+#[test]
+fn another_tab_closes_the_open_panel_of_a_full_ribbon() {
+    let mut state = RibbonDisplayState::default();
+    state.open_temporary(TemporaryPanel::Group(RibbonPanel::Windows));
+    state.switch_from_open_compact_panel();
+    assert_eq!((state.mode, state.temporary), (RibbonDisplay::Full, None));
 }

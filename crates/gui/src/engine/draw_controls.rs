@@ -31,6 +31,7 @@ impl GuiFrameEngine {
         }
         let selector_context_gesture = self.selector_context_gesture;
         self.selector_context_gesture &= ui.is_mouse_down(imgui::MouseButton::Right);
+        self.ribbon.panels.command_panel = self.declarative.property_panel.bounds();
         let band_height = crate::chrome::ribbon_band(
             ui,
             request,

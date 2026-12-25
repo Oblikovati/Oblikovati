@@ -119,6 +119,9 @@ mod tests;
 #[cfg(test)]
 #[path = "engine_resources/panel_selector_tests.rs"]
 mod panel_selector_tests;
+#[cfg(test)]
+#[path = "engine_resources/title_menu_tests.rs"]
+mod title_menu_tests;
 
 #[cfg(test)]
 #[path = "engine_resources/browser_click_tests/mod.rs"]

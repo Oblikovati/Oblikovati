@@ -97,20 +97,26 @@ pub(super) fn manage_insert_commands(
         actions,
     );
 }
-// Put these unavailable commands after the existing grid, including optional Move Bodies.
-const COMPACT_MODIFY_COMMANDS: [(usize, &str); 3] = [(5, "Slot"), (6, "Draft"), (7, "Thread")];
+/// These commands come after the grid of the main panel, including the optional Move Bodies.
+const COMPACT_MODIFY_COMMANDS: [(usize, &str, &str); 3] = [
+    (5, "Slot", "Modify.Slot"),
+    (6, "Draft", "Modify.Draft"),
+    (7, "Thread", "Modify.Thread"),
+];
 
-/// Show available names in the side pane without enabling unported commands.
-/// For example, the left-docked Modify pane lists a disabled Draft button.
+/// A side pane has no area for additional commands, thus it shows them after the main commands.
+/// For example, the left-docked Modify pane starts Draft.
 pub(crate) fn compact_modify_commands(
     ui: &Ui,
     origin: [f32; 2],
-    icons: &crate::icons::GuiRibbonIcons,
-    large_shell: bool,
+    (icons, large_shell): (&crate::icons::GuiRibbonIcons, bool),
+    state: &crate::GuiCommandState,
+    actions: &mut Vec<crate::GuiShellAction>,
 ) {
-    for (slot, label) in COMPACT_MODIFY_COMMANDS {
+    for (slot, label, command) in COMPACT_MODIFY_COMMANDS {
         let size = muted_command_position(ui, origin, icons, slot + usize::from(large_shell));
-        muted_command(ui, label, NOT_PORTED, icons, None, false, size);
+        let action = crate::GuiShellAction::Command(command);
+        icons.command_button(ui, label, action, state, size, actions);
     }
 }
 
@@ -122,7 +128,7 @@ pub(crate) fn compact_modify_width(
 ) -> f32 {
     COMPACT_MODIFY_COMMANDS
         .iter()
-        .map(|&(slot, _)| {
+        .map(|&(slot, ..)| {
             let (position, size) = appearance.cell(slot + usize::from(large_shell));
             position[0] + size[0]
         })

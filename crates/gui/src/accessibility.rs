@@ -117,6 +117,14 @@ pub(crate) fn finish_frame_capture(
     widgets
 }
 
+/// Draw without a report, for example controls that only give their size to a layout.
+pub(crate) fn without_capture<R>(draw: impl FnOnce() -> R) -> R {
+    let kept = FRAME_WIDGETS.with(|slot| slot.borrow_mut().take());
+    let result = draw();
+    FRAME_WIDGETS.with(|slot| *slot.borrow_mut() = kept);
+    result
+}
+
 fn record_raw_widget(widget: GuiAccessibleWidget) {
     if widget.label.is_empty() || is_empty(widget.bounds) {
         return;

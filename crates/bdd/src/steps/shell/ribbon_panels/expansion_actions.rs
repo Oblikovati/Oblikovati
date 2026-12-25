@@ -196,6 +196,8 @@ fn right_click_command(world: &mut BddWorld, step: &Step) {
     world
         .right_click_at(center(&command))
         .expect("right-click the command");
+    // Without the menu, the next step opened a different menu from a title.
+    check(world, &[Claim::Menu(true)]);
 }
 
 pub(super) fn move_to_expanded(world: &mut BddWorld, command: &str) {
