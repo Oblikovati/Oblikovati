@@ -118,16 +118,6 @@ pub(super) fn reopen(world: &mut BddWorld) {
     ready(world);
 }
 
-/// Show one of the two pages.
-///
-/// # Example
-/// `window::fields(world)`
-pub(super) fn fields(world: &mut BddWorld) {
-    ready(world);
-    ops::click_ui(world, FIELDS);
-    expect::text_shown(world, &["Evaluated Size"]);
-}
-
 /// Show the page with the settings of the document.
 ///
 /// # Example
