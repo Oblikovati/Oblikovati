@@ -127,6 +127,33 @@ fn an_angle_line_stays_in_the_sector_of_its_label() {
     }
 }
 
+/// Two lines whose middles are in the sector of 150 degrees; the measured angle is the other one.
+#[test]
+fn a_label_without_a_place_is_in_the_sector_of_the_measured_angle() {
+    let (sin, cos) = 30_f64.to_radians().sin_cos();
+    let ends = [[0., 0.], [6., 0.], [-6. * cos, -6. * sin], [0., 0.]];
+    for (supplement, wanted) in [(false, 30_f64), (true, 150_f64)] {
+        let mut sketch = sketch_with_points(&ends);
+        let lines = [entity(5), entity(6)];
+        sketch.add_line(lines[0], [entity(1), entity(2)]).unwrap();
+        sketch.add_line(lines[1], [entity(3), entity(4)]).unwrap();
+        let relation = PlanarConstraint::Angle {
+            lines,
+            parameter: 9,
+            turn: AngleTurn::CounterClockwise,
+            supplement,
+        };
+        sketch.add_constraint(ID, relation).unwrap();
+        let label = default_position(&sketch, ID).expect("label place");
+        let shape = measurement_line(&sketch, ID, label).expect("angle line");
+        let [a, b] = shape.line;
+        let size = (a[0] * b[1] - a[1] * b[0])
+            .abs()
+            .atan2(a[0] * b[0] + a[1] * b[1]);
+        assert!((size - wanted.to_radians()).abs() < NEAR, "{shape:?}");
+    }
+}
+
 /// The curved line stays on the circle through `label`, and one of its points is near the label.
 fn assert_on_arc(shape: &MeasurementLine, center: [f64; 2], label: [f64; 2]) {
     let away = |at: [f64; 2], from: [f64; 2]| (at[0] - from[0]).hypot(at[1] - from[1]);

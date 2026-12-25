@@ -207,17 +207,17 @@ fn arc_length_line(
 }
 
 /// Where a label is between two lines that cross.
-struct Sector {
-    corner: Point,
-    directions: [Point; 2],
+pub(super) struct Sector {
+    pub(super) corner: Point,
+    pub(super) directions: [Point; 2],
     /// The distance from the corner to the label.
-    reach: f64,
+    pub(super) reach: f64,
     /// The label along each direction; a negative one is on the other side of the corner.
-    signs: [f64; 2],
+    pub(super) signs: [f64; 2],
 }
 
 /// `None` for parallel lines.
-fn sector(first: [Point; 2], second: [Point; 2], label: Point) -> Option<Sector> {
+pub(super) fn sector(first: [Point; 2], second: [Point; 2], label: Point) -> Option<Sector> {
     let (u, v) = (toward(first[0], first[1])?, toward(second[0], second[1])?);
     let det = cross(u, v);
     if det.abs() <= DIRECTION_TOL {

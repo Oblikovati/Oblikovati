@@ -74,7 +74,14 @@ fn every_dimension_has_a_label_near_its_geometry() {
             [10.0 - 3.0 * 0.1_f64.cos(), 8.0 - 3.0 * 0.1_f64.sin()],
             false,
         ),
-        ("angle", &[FLAT_LINE, STEEP_LINE], [4.55, 0.8], true),
+        // On the bisector below the flat line, at the distance of its middle from the corner. The
+        // place between the lines is in the sector of the supplement.
+        (
+            "angle",
+            &[FLAT_LINE, STEEP_LINE],
+            [3.437472242291, -3.175696174410],
+            true,
+        ),
         ("threePointAngle", &[14, 15, 16], [1.0, 9.0], false),
         ("offsetDim", &[4, FLAT_LINE], [1.0, 1.05], true),
         (
