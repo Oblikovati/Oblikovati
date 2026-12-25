@@ -16,7 +16,7 @@ pub(crate) const MAX_GENERAL_THEN_BINDINGS: usize = 24;
 
 /// Highest number of `#[then]` bindings that fail because they have no check. Decrease this
 /// number when you write a check; never increase it.
-pub(crate) const MAX_UNIMPLEMENTED_THEN_BINDINGS: usize = 8015;
+pub(crate) const MAX_UNIMPLEMENTED_THEN_BINDINGS: usize = 6740;
 
 /// Helpers whose result is the same for almost every state of the application, or that only do
 /// an action or save a picture. The deleted ones stay here, so that they cannot come back.

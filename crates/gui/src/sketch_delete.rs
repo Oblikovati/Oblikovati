@@ -142,6 +142,8 @@ pub(crate) fn append_keyboard_delete(
     if !ui.is_key_pressed_no_repeat(imgui::Key::Delete)
         || ui.io().want_text_input
         || ui.is_any_item_active()
+        // The key deletes a row of a tolerance table there, and not the selected dimension.
+        || state.dimension_properties.is_some()
     {
         return;
     }

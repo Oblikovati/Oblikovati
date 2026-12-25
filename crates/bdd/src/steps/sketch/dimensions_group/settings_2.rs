@@ -6,21 +6,6 @@ use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
-#[then("labels include d17 = 127.910725 deg, (d18 = 8) and fx:d1 = d0")]
-fn labels_include_expressions(_world: &mut BddWorld) {
-    expect::not_implemented("labels include d17 = 127.910725 deg, (d18 = 8) and fx:d1 = d0");
-}
-
-#[then("Expression is checked")]
-fn expression_is_checked(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Expression"], true);
-}
-
-#[then("numeric labels including (8) are displayed")]
-fn numeric_labels_including_8(_world: &mut BddWorld) {
-    expect::not_implemented("numeric labels including (8) are displayed");
-}
-
 #[given("d50 has nominal 12,000 mm and applied Symmetric tolerance 1,000 mm")]
 fn d50_symmetric_1000_open(world: &mut BddWorld) {
     ops::ensure_active_sketch(world);

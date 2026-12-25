@@ -77,6 +77,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         }
         self.note_cursor(position);
+        if self.click_is_for_dimension_line(position) {
+            return false;
+        }
         if !waits {
             return self.select_in_sketch(position, extend);
         }

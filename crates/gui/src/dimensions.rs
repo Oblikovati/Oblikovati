@@ -18,4 +18,12 @@ pub enum GuiDimensionAction {
     /// Make the selected dimensions driven, or let them set their sizes again.
     ToggleSelectedDriven,
     SetSelectionPriority(GuiSketchSelectionPriority),
+    /// Open the Properties window of the selected dimension.
+    OpenProperties,
+    CloseProperties,
+    ApplyProperties(Box<crate::GuiDimensionPropertiesChange>),
+    /// The user read why the document refused the last change.
+    DismissRefusal,
+    /// What the texts of the dimensions show, for example "value" or "tolerance".
+    SetDisplay(&'static str),
 }

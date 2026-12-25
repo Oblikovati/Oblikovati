@@ -179,12 +179,7 @@ fn create_and_accept_helix_in_same_sketch(world: &mut BddWorld) {
 )]
 fn set_initial_constraint_glyph_visibility(world: &mut BddWorld, vis: String) {
     tap_key_checked(world, "Escape");
-    let label = if vis == "visible" {
-        "Show All Constraints"
-    } else {
-        "Hide All Constraints"
-    };
-    click_control(world, label);
+    crate::steps::sketch3d::show_constraints::set_all_marks(world, vis == "visible");
 }
 
 #[given("the user right-clicks the helix body and dismisses its context menu with Escape")]

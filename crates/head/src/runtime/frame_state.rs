@@ -39,6 +39,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
     pub(super) close_prompt: Option<oblikovati_gui::GuiClosePrompt>,
     pub(super) sketch3d_selector_explicit: bool,
+    /// The coordinate system of the last equation curve in this session.
+    pub(super) equation_system: Option<String>,
     /// The running relation command of the 3D sketch.
     pub(super) spatial_relation: Option<shell_actions::spatial_relations::SpatialRelationTool>,
     pub(super) spatial_marks: shell_actions::spatial_marks::SpatialMarks,
@@ -69,6 +71,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) section_planes: [section_view_modals::SectionPlaneDraft; 2],
     pub(super) component_creation: super::component_creation::ComponentCreation,
     pub(super) component_properties: Option<super::component_properties::OpenComponent>,
+    /// The dimension whose Properties window is open.
+    pub(super) dimension_properties: Option<oblikovati_gui::GuiDimensionProperties>,
     pub(super) relationship: Option<super::relationships::RelationshipWindow>,
     pub(super) motion: super::relationships::Motion,
     pub(super) analysis: Option<super::relationships::ConflictAnalysis>,

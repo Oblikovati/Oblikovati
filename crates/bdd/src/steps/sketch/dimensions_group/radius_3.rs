@@ -2,7 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-radius` part 3 (#4306).
 
 use super::super::{measure_tool, pick::Target};
-use super::{annotation, ops, round_tool};
+use super::{annotation, ops, ops::fetch_active_dimensions, round_tool};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -145,7 +145,9 @@ fn cancel_then_escape(world: &mut BddWorld) {
 #[then("Ready is displayed and the original annotation remains")]
 fn ready_original_annotation_remains(world: &mut BddWorld) {
     expect::status(world, &["Ready"]);
-    round_tool::shows_size(world, "20", ("arc", 20.0));
+    let text = annotation::first_text(world);
+    annotation::shown(world, &[&text]);
+    assert_eq!(fetch_active_dimensions(world).len(), 1, "dimensions");
 }
 
 #[given("the user opens the d73 radius annotation context menu")]

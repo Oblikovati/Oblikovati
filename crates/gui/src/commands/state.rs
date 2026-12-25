@@ -91,6 +91,8 @@ pub struct GuiCommandState {
     pub component_creation: Option<crate::GuiComponentCreation>,
     /// The component whose Properties window is open.
     pub component_properties: Option<crate::GuiComponentProperties>,
+    /// The sketch dimension whose Properties window is open.
+    pub dimension_properties: Option<crate::GuiDimensionProperties>,
     /// Place Constraint or Edit Constraint, or its warning, is open.
     pub relationship_window: Option<crate::GuiRelationshipWindow>,
     /// The Drive or the Modify window of a relationship is open.

@@ -44,10 +44,7 @@ fn enter_cartesian_20t_curve(world: &mut BddWorld) {
 fn accept_curve_no_command_active(world: &mut BddWorld) {
     crate::steps::sketch3d::shared_live::assert_widget_enabled(world, "OK");
     click_control(world, "OK");
-    if world.find_widget("tmin").is_ok() {
-        click_control(world, "OK");
-    }
-    crate::steps::sketch3d::arc::live::assert_widget_absent(world, "tmin");
+    expect::panel_open(world, &["Equation Curve"], false);
     assert_eq!(
         count_kind(world, SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref()),
         1,

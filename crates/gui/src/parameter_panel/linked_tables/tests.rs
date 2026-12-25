@@ -12,6 +12,7 @@ fn linked_health_is_explicit_and_keeps_source_failure_reasons() {
 #[test]
 fn link_picker_emits_one_owned_selection_and_retires_after_matching_result() {
     let snapshot = GuiParameterSnapshot {
+        document_name: "Part1".into(),
         document: 7,
         rows: Vec::new(),
         linked_tables: Vec::new(),
@@ -45,6 +46,7 @@ fn link_picker_emits_one_owned_selection_and_retires_after_matching_result() {
 fn canonical_linked_tables_build_owned_draws_in_the_parameter_panel() {
     let mut engine = crate::GuiFrameEngine::new().unwrap();
     let snapshot = GuiParameterSnapshot {
+        document_name: "Part1".into(),
         document: 7,
         rows: Vec::new(),
         linked_tables: vec![DerivedParameterTableInfo {

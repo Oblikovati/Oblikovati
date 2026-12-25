@@ -49,6 +49,7 @@ pub(crate) mod sheet_canvas;
 pub(crate) mod sheet_text;
 mod shell_panel_specs;
 pub mod shell_panels;
+mod sketch3d_equation;
 pub mod sketch3d_interaction;
 pub mod sketch3d_panels;
 mod sketch_options_panel;
@@ -94,6 +95,9 @@ pub use operation_dialogs::constraint_dialog::{
     GuiConstraintDialogKind, GuiConstraintDialogState, GuiNoticedDimension,
 };
 pub use operation_dialogs::constraint_visibility::GuiConstraintFilters;
+pub use operation_dialogs::dimension_properties::{
+    GuiDimensionChange, GuiDimensionProperties, GuiDimensionPropertiesChange,
+};
 pub use operation_dialogs::drawing_prompt::GuiDrawingPrompt;
 pub use operation_dialogs::format_text::{
     GuiRichText, GuiTextChoice, GuiTextEdit, GuiTextEditor, GuiTextEmphasis, GuiTextRun,
@@ -112,6 +116,7 @@ pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
 pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
 pub use sketch_options_panel::{read_sketch_options, sketch_options_sections};
+pub use sketch3d_equation::{EQUATION_SYSTEM, equation_in_system};
 pub use sketch3d_interaction::{
     Sketch3DPanelInteraction, Sketch3DTriadAxis, Sketch3DTriadDrag, Sketch3DViewportAction,
 };

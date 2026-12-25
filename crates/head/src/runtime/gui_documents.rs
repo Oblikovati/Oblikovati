@@ -71,6 +71,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_in_place_edit(&mut commands);
         self.apply_component_creation(&mut commands);
         self.apply_component_properties(&mut commands);
+        self.apply_dimension_properties(&mut commands);
         self.apply_relationship_window(&mut commands);
         self.apply_motion_window(&mut commands);
         self.apply_pattern_window(&mut commands);
