@@ -99,11 +99,11 @@ fn files(world: &BddWorld, ending: &str) -> Vec<PathBuf> {
 /// # Example
 /// `open_saved(world)`
 pub(super) fn open_saved(world: &mut BddWorld) {
-    let files = files(world, ".opd");
-    let [file] = &files[..] else {
-        panic!("saved document: expected one file, got {files:?}");
-    };
-    open_document_wire(world, file);
+    // The folder also has the fixtures of the scenario; the save is the last change in it.
+    let time = |path: &PathBuf| path.metadata().and_then(|data| data.modified()).ok();
+    let saved = files(world, ".opd").into_iter().max_by_key(time);
+    let saved = saved.expect("a saved document in the scenario folder");
+    open_document_wire(world, &saved);
     world.sketch.active_sketch_index = None;
     ops::ensure_active_sketch(world);
 }
@@ -173,7 +173,9 @@ fn close_and_save(world: &mut BddWorld) {
 
 #[then("the document returns Ready and the saved native checkpoint is retained")]
 fn saved_file(world: &mut BddWorld) {
-    expect::status(world, &["Ready"]);
+    // The status line tells the result of the save, and no tool or window waits for the user.
+    expect::status(world, &["Saved document"]);
+    expect::no_dialog_except(world, &[]);
     close(world);
     open_saved(world);
     open_custom_page(world);

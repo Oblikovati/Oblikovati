@@ -138,7 +138,7 @@ fn place_diameter(world: &mut BddWorld) {
 
 #[then("the dimension value editor opens when the annotation is placed")]
 fn editor_opens(world: &mut BddWorld) {
-    expect::text_shown(world, &["Edit Dimension : d"]);
+    expect::text_shown(world, &[EDITOR]);
 }
 
 #[then("the diameter annotation is placed without automatically opening the value editor")]
