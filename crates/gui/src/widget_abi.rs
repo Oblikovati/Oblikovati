@@ -8,7 +8,7 @@ mod dockspace;
 pub(crate) use dockspace::{
     DockSide, close_dock_tab, dock_tab_button, dock_tab_is_selected, dock_window_at,
     dock_window_beside, dock_window_identity, exchange_model_dock_tab, move_window_to,
-    outer_dockspace, place_next_window, prepare_dock_hit_test, workspace_dockspace,
+    outer_dockspace, panel_tab, place_next_window, prepare_dock_hit_test, workspace_dockspace,
 };
 #[cfg(test)]
 pub(crate) use dockspace::{dock_selected_tab_id, select_dock_tab};

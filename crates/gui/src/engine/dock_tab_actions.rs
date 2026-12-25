@@ -18,28 +18,70 @@ pub(super) fn draw(
 ) -> Option<crate::GuiShellAction> {
     let (tab_action, ink_changed) = crate::widget_abi::dock_tab_action(ui);
     owners.workspace.pending_layout |= ink_changed;
-    record_buttons(ui);
+    record_tabs(ui);
     let launcher_action = workspace_area
         .filter(|_| browser_available)
         .and_then(|area| owners.workspace.empty_browser_menu(ui, area));
+    // After the launcher: it adds its own control while no panel is open.
+    record_buttons(ui);
     let action = tab_action.or(launcher_action);
     let request = action.and_then(asset_window);
     apply(action, browser_available, owners);
     request
 }
 
-/// Tell the name and the place of each control beside the dock tabs, which show only an icon.
+/// Tell the tabs of the panels, which ImGui draws itself. A floating panel has its title bar.
+fn record_tabs(ui: &imgui::Ui) {
+    for title in [c"Model", c"Log", c"Favorites"] {
+        let Some(bounds) = crate::widget_abi::panel_tab(ui, title) else {
+            continue;
+        };
+        let name = title.to_str().unwrap_or_default();
+        let role = crate::GuiAccessibleRole::Tab;
+        let front = Some(crate::widget_abi::dock_tab_is_selected(ui, title));
+        crate::accessibility::record_widget_with_checked(role, name, bounds, true, false, front);
+    }
+}
+
+/// The bit that the native side adds for the panel menu and its rows.
+const PANEL_MENU: u32 = 1 << 16;
+/// The rows of the panel menu, in the order of their bits.
+const PANEL_ROWS: [&str; 8] = [
+    "Model Browser",
+    "Log Panel",
+    "Favorites",
+    "Material Browser",
+    "Appearance Browser",
+    "Parameters",
+    "Selection Filter",
+    "History Browser",
+];
+
+/// Tell the name and the place of each control beside the dock tabs, which show only an icon,
+/// and of the open panel menu.
 fn record_buttons(ui: &imgui::Ui) {
     let controls = (0..).map_while(|index| crate::widget_abi::dock_tab_button(ui, index));
     for (action, bounds) in controls {
-        let name = match action {
-            256 => "Find in Model Browser",
-            512 => "Model Browser menu",
-            _ => "Open dockable windows",
-        };
-        let role = crate::GuiAccessibleRole::Button;
+        let (role, name) = dock_control(action);
         crate::accessibility::record_widget(role, name, bounds, true, false);
     }
+}
+
+fn dock_control(action: u32) -> (crate::GuiAccessibleRole, &'static str) {
+    use crate::GuiAccessibleRole::{Button, ListItem, Menu};
+    if action == PANEL_MENU {
+        return (Menu, "Menu");
+    }
+    if action & PANEL_MENU != 0 {
+        let row = (action & !PANEL_MENU).trailing_zeros() as usize;
+        return (ListItem, PANEL_ROWS.get(row).copied().unwrap_or_default());
+    }
+    let name = match action {
+        256 => "Find in Model Browser",
+        512 => "Model Browser menu",
+        _ => "Open dockable windows",
+    };
+    (Button, name)
 }
 
 /// The host owns the windows for assets, thus a tab menu asks for them.
@@ -138,6 +180,17 @@ pub(super) fn apply(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The rows of the panel menu had no name for a screen reader (#4404).
+    #[test]
+    fn each_row_of_the_panel_menu_has_the_name_of_its_panel() {
+        use crate::GuiAccessibleRole::{Button, ListItem, Menu};
+        assert_eq!(dock_control(PANEL_MENU), (Menu, "Menu"));
+        for (row, name) in PANEL_ROWS.into_iter().enumerate() {
+            assert_eq!(dock_control(PANEL_MENU | 1 << row), (ListItem, name));
+        }
+        assert_eq!(dock_control(1), (Button, "Open dockable windows"));
+    }
 
     #[test]
     fn the_rows_for_assets_ask_the_host_for_their_window() {

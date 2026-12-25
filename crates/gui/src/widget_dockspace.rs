@@ -33,6 +33,7 @@ unsafe extern "C" {
     ) -> bool;
     fn oblikovati_gui_close_dock_tab(title: *const std::ffi::c_char);
     fn oblikovati_gui_dock_tab_is_selected(title: *const std::ffi::c_char) -> bool;
+    fn oblikovati_gui_panel_tab(title: *const std::ffi::c_char, bounds: *mut f32) -> bool;
     fn oblikovati_gui_dock_tab_button(index: u32, bounds: *mut f32) -> u32;
     #[cfg(test)]
     fn oblikovati_gui_dock_selected_tab_id(title: *const std::ffi::c_char) -> u32;
@@ -143,6 +144,17 @@ pub(crate) fn close_dock_tab(_ui: &Ui, title: &std::ffi::CStr) {
 /// Report whether `title` is currently the selected/visible tab in its ImGui dock node.
 pub(crate) fn dock_tab_is_selected(_ui: &Ui, title: &std::ffi::CStr) -> bool {
     unsafe { oblikovati_gui_dock_tab_is_selected(title.as_ptr()) }
+}
+
+/// The place of the tab of a panel, or of its title bar while the panel floats alone.
+///
+/// # Example
+/// `panel_tab(ui, c"Model")` is `None` while the browser is closed.
+pub(crate) fn panel_tab(_ui: &Ui, title: &std::ffi::CStr) -> Option<[f32; 4]> {
+    let mut bounds = [0.; 4];
+    // SAFETY: the native side reads a terminated text and writes four numbers.
+    let shown = unsafe { oblikovati_gui_panel_tab(title.as_ptr(), bounds.as_mut_ptr()) };
+    shown.then_some(bounds)
 }
 
 /// The action code and the place of the control `index` beside the dock tabs of this frame.

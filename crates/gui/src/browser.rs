@@ -235,7 +235,11 @@ impl BrowserTree<'_> {
                         .choice_row_config(format!("     {name}###draw-row-{branch}-{row}"))
                         .selected(selected)
                         .build();
-                    crate::accessibility::record_tree_item(self.ui, raw_name, true);
+                    let role = crate::GuiAccessibleRole::TreeItem;
+                    let chosen = Some(selected);
+                    crate::accessibility::record_last_item_checked(
+                        self.ui, role, raw_name, true, chosen,
+                    );
                     let shown = (drawing, self.state.document);
                     let min = self.ui.item_rect_min();
                     drawing_tree::use_sheet_format(self.ui, shown, (branch, row), actions);

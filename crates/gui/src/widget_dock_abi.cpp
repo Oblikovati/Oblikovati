@@ -266,6 +266,20 @@ bool oblikovati_gui_dock_tab_is_selected(const char* title) {
     return window->DockNode->SelectedTabId == window->TabId;
 }
 
+// The place of the tab of a panel, or of its title bar while the panel floats alone.
+bool oblikovati_gui_panel_tab(const char* title, float bounds[4]) {
+    const ImGuiWindow* window = ImGui::FindWindowByName(title);
+    if (!window || !window->Active) return false;
+    const bool docked = window->DockIsActive;
+    if (docked && (!window->DockNode || window->DockNode->IsHiddenTabBar())) return false;
+    const ImRect tab = docked ? window->DockTabItemRect : window->TitleBarRect();
+    bounds[0] = tab.Min.x;
+    bounds[1] = tab.Min.y;
+    bounds[2] = tab.Max.x;
+    bounds[3] = tab.Max.y;
+    return tab.GetWidth() > 0.0f && tab.GetHeight() > 0.0f;
+}
+
 std::uint32_t oblikovati_gui_dock_selected_tab_id(const char* title) {
     ImGuiWindow* window = ImGui::FindWindowByName(title);
     if (!window || !window->DockNode) return 0;

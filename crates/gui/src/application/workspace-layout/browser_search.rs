@@ -311,7 +311,8 @@ fn drawing_results(
         return;
     }
     for (branch, rows) in branches {
-        ui.plain_text(branch);
+        ui.plain_text(&branch);
+        crate::accessibility::record_tree_item(ui, &branch, true);
         ui.indent();
         for row in rows {
             result_row(ui, &row, query);
