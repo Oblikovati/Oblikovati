@@ -185,13 +185,11 @@ fn edit_a_table(world: &mut BddWorld) {
 }
 
 fn move_the_drawing_to_its_own_window(world: &mut BddWorld) {
-    let app = world.app().expect("a running application");
-    let before = app.wait_for_os_window(FRAMES).expect("the main window");
+    let [left, top, width, height] = world.window_bounds().expect("the main window");
     let tab = wait_for(world, "Sheets")
         .bounds
         .expect("the tab has bounds");
     let start = [tab[0] + 20, tab[1] + tab[3] / 2];
-    let [left, top, width, height] = before.bounds;
     let middle = [left + width / 2, top + height / 2];
     world.drag_between(start, middle, 20).expect("drag the tab");
     // The harness reads the widgets of the main window only.

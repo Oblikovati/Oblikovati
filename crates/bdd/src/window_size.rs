@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Change the size of the main window through the window system.
 
-use crate::{input::NativeOsInput, world::BddWorld};
+use crate::{driver::AppProcess, input::OsWindowInfo, world::BddWorld};
 
 impl BddWorld {
     /// Ask the window manager for a new size of the main window, in points of the screen.
@@ -30,11 +30,20 @@ impl BddWorld {
     /// assert!(oblikovati_bdd::BddWorld::new().window_bounds().is_err());
     /// ```
     pub fn window_bounds(&self) -> Result<[i16; 4], String> {
-        let pid = self.app()?.pid();
-        let found = NativeOsInput::find_window_by_pid(pid)?;
-        let found = found.ok_or_else(|| format!("process {pid}: expected its main window"))?;
-        Ok(found.bounds)
+        Ok(main_window(self.app()?)?.bounds)
     }
+}
+
+#[cfg(target_os = "linux")]
+fn main_window(app: &AppProcess) -> Result<OsWindowInfo, String> {
+    let pid = app.pid();
+    let found = crate::input::NativeOsInput::find_window_by_pid(pid)?;
+    found.ok_or_else(|| format!("process {pid}: expected its main window"))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn main_window(app: &AppProcess) -> Result<OsWindowInfo, String> {
+    crate::world_widgets::probe_non_linux_window(app, 1)
 }
 
 #[cfg(target_os = "linux")]
