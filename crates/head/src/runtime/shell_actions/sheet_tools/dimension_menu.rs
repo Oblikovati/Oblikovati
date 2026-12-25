@@ -22,7 +22,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn open_dimension_editor(&mut self, name: &str) -> Result<(), String> {
         let spec = self.workspace.edit_dimension_in_repl(name);
         let spec = spec.map_err(|cause| cause.to_string())?;
+        let asks = spec.sections.iter().flat_map(|section| &section.controls).any(
+            |control| matches!(control, PanelControlSpec::Toggle { id, .. } if id == WHEN_CREATED),
+        );
         self.shell.open_property_panel(spec);
+        if !asks {
+            return Ok(());
+        }
         let opens = PanelValue::Toggle(!self.frame.places_dimension_only);
         self.give_text_field(WHEN_CREATED, opens)
     }
@@ -63,6 +69,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn dimension_menu(&mut self, click: &GuiSheetPick) -> Option<SheetMenu> {
+        // An ordinate has the same editor, but its own options.
+        if let Some(menu) = self.ordinate_menu_at(click) {
+            return Some(menu);
+        }
         let name = self.dimension_at(click.sheet_mm)?;
         let panel = self.workspace.drawing_dimension_panel(&name)?;
         let mut rows = dimension_rows(click.drawing, &name, &panel);

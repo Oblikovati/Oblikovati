@@ -14,7 +14,9 @@ use crate::runtime::tests::{
 use oblikovati_api::wire::*;
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{PlanarArc, PlanarCurve, SheetScene};
-use oblikovati_gui::{GuiDrawingSheetAction, GuiSheetTool, GuiShellAction, PropertyPanelEvent};
+use oblikovati_gui::{
+    GuiDrawingSheetAction, GuiSheetDrag, GuiSheetTool, GuiShellAction, PropertyPanelEvent,
+};
 use oblikovati_viewport::ViewportPhysicalKey;
 use serde_json::{Value, json};
 use std::f64::consts::PI;
@@ -327,6 +329,26 @@ fn zoom_all_asks_for_the_full_sheet() {
     let before = rt.shown_sheet_tool().fits;
     rt.start_command("View.ZoomAll").unwrap();
     assert_eq!(rt.shown_sheet_tool().fits, before + 1);
+}
+
+#[test]
+fn pan_and_previous_view_leave_the_running_command() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = block_drawing();
+    rt.start_command("Drawing.GeneralDimension").unwrap();
+    let asked = rt.status_message().to_owned();
+    rt.start_command("View.Pan").unwrap();
+    assert_eq!(rt.shown_sheet_tool().drag, Some(GuiSheetDrag::Pan));
+    rt.escape_active_interaction();
+    assert_eq!(rt.shown_sheet_tool().drag, None);
+    assert_eq!(
+        rt.status_message(),
+        asked,
+        "the command waits for its click"
+    );
+    let before = rt.shown_sheet_tool().returns;
+    rt.start_command("View.Previous").unwrap();
+    assert_eq!(rt.shown_sheet_tool().returns, before + 1);
 }
 
 #[test]

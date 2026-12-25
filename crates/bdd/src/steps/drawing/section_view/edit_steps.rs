@@ -183,7 +183,6 @@ fn open_is_selected(world: &mut BddWorld) {
 #[when("I secondary-click the cutting line and choose Edit")]
 fn open_line_sketch(world: &mut BddWorld) {
     open_line_menu(world);
-    // The application shows the command, but a drawing has no sketches yet (#4434).
     expect::widget_enabled(world, &["Edit"], true);
     click_menu_item_live(world, "Edit");
 }

@@ -253,6 +253,39 @@ fn the_menu_of_a_cutting_line_changes_the_section() {
 }
 
 #[test]
+fn the_cutting_line_opens_as_a_sketch_and_gets_a_leg() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = block_drawing();
+    rt.start_command("Drawing.SectionView").unwrap();
+    for at in [[100.0, 150.0], [100.0, 130.0], [100.0, 170.0]] {
+        click_sheet(&mut rt, at);
+    }
+    rt.finish_sheet_points();
+    click_sheet(&mut rt, [300.0, 150.0]);
+    let view = views(&mut rt)[1]["name"].as_str().unwrap().to_owned();
+    let points = |rt: &Runtime| rt.workspace.section_line_sketch(&view).unwrap().2;
+    let before = points(&rt);
+    let drawing = rt.active_drawing().unwrap();
+    let edit = GuiDrawingSheetAction::EditSectionLine {
+        drawing,
+        view: view.clone(),
+    };
+    rt.run_section_action(&edit).unwrap();
+    assert!(rt.status_message().contains("Drawing Sketch"));
+    assert_eq!(rt.open_sketch_lines(), std::slice::from_ref(&before));
+    let last = *before.last().unwrap();
+    for (command, count) in [("Drawing.SketchCircle", 0), ("Drawing.SketchLine", 1)] {
+        rt.start_command(command).unwrap();
+        for at in [last, [120.0, last[1]]] {
+            click_sheet(&mut rt, at);
+        }
+        assert_eq!(points(&rt).len(), before.len() + count, "{command}");
+    }
+    rt.start_command("Drawing.FinishSketch").unwrap();
+    assert!(rt.open_sketch_lines().is_empty());
+}
+
+#[test]
 fn the_menu_of_a_fence_opens_the_window_of_its_detail() {
     let _lease = crate::test_context::acquire();
     let (mut rt, _) = block_drawing();

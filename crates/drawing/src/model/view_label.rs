@@ -10,6 +10,9 @@ use oblikovati_api::types::{DRAWING_VIEW_DETAIL, DRAWING_VIEW_PROJECTED, DRAWING
 /// The places in a caption that show a value of the view.
 const IDENTIFIER: &str = "<View Identifier>";
 const SCALE: &str = "<Scale>";
+/// The sheet of the parent, for a detail on a different sheet. A detail and its parent are on one
+/// sheet now, and there the caption does not name it.
+const PARENT_SHEET: &str = "<Parent Sheet>";
 
 impl DrawingBaseViewDefinition {
     /// The caption as the sheet shows it; empty when the user hides it.
@@ -60,16 +63,17 @@ impl DrawingBaseViewDefinition {
     fn with_values(&self, text: &str) -> String {
         text.replace(IDENTIFIER, self.display_identifier())
             .replace(SCALE, &format_scale(self.scale))
+            .replace(PARENT_SHEET, "")
     }
 
     fn standard_label(&self) -> String {
         let title = match self.kind {
-            DRAWING_VIEW_DETAIL => format!("DETAIL {IDENTIFIER}"),
+            DRAWING_VIEW_DETAIL => format!("DETAIL {IDENTIFIER}{PARENT_SHEET}"),
             DRAWING_VIEW_SECTION => format!("SECTION {IDENTIFIER}-{IDENTIFIER}"),
-            DRAWING_VIEW_PROJECTED if self.alignment_broken => {
-                let callout = self.alignment_callout.as_deref().unwrap_or("A");
-                format!("VIEW {callout}-{callout}")
-            }
+            DRAWING_VIEW_PROJECTED => match self.alignment_callout.as_deref() {
+                Some(callout) if self.alignment_broken => format!("VIEW {callout}-{callout}"),
+                _ => IDENTIFIER.to_owned(),
+            },
             _ => IDENTIFIER.to_owned(),
         };
         match (self.show_name(), self.show_scale()) {

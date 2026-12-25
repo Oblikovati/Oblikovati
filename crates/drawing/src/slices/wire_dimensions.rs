@@ -6,26 +6,27 @@ pub(super) use crate::slices::wire_dimensions_fmt::{next_dim_name, safe_scale, t
 use crate::{
     model::{
         DrawingBaseViewDefinition, DrawingDimensionDefinition, DrawingDimensionKind,
-        DrawingDocument, DrawingEdgeAnchor, DrawingInspectionShape, DrawingOrdinateAxis,
-        DrawingOrdinateDimension, DrawingOrdinateOrigin,
+        DrawingDocument, DrawingEdgeAnchor, DrawingInspectionShape,
     },
     models::DrawingModels,
     presentation::ModelEdges,
     slices::{
         followed_dimensions::{followed_dimension, followed_dimensions},
+        followed_ordinates::shown_ordinates,
         wire::{decode_json, encode_json, find_view, wire_err},
         wire_dimensions_ext::require_finite_coords,
         wire_dimensions_fmt::{
             extract_point_pairs, map_tolerance_method, measure_linear_mm, ordinate_to_info,
             parse_linear_kind,
         },
+        wire_ordinates::handle_add_ordinate,
         wire_radial_dimensions::{build_radial_dim, decode_radial},
         wire_view_geom::ViewSegment,
     },
 };
 use oblikovati_api::wire::{
-    AddDimensionSetArgs, AddLinearDimensionArgs, AddOrdinateDimensionsArgs, DeleteDimensionArgs,
-    DimensionResult, DimensionSetResult, DrawingDimensionInfo, ListDrawingDimensionsResult,
+    AddDimensionSetArgs, AddLinearDimensionArgs, DeleteDimensionArgs, DimensionResult,
+    DimensionSetResult, DrawingDimensionInfo, ListDrawingDimensionsResult,
     METHOD_DRAWING_DIMENSIONS_ADD_BASELINE, METHOD_DRAWING_DIMENSIONS_ADD_CHAIN,
     METHOD_DRAWING_DIMENSIONS_ADD_LINEAR, METHOD_DRAWING_DIMENSIONS_ADD_ORDINATE,
     METHOD_DRAWING_DIMENSIONS_ADD_RADIAL, METHOD_DRAWING_DIMENSIONS_DELETE,
@@ -69,7 +70,7 @@ impl<'a> DimensionTarget<'a> {
         })
     }
 
-    fn anchor_at(&self, at: [f64; 2]) -> Option<DrawingEdgeAnchor> {
+    pub(super) fn anchor_at(&self, at: [f64; 2]) -> Option<DrawingEdgeAnchor> {
         self.edges.as_ref()?.anchor_at(at)
     }
 
@@ -115,7 +116,7 @@ pub(super) fn try_dispatch_dimensions(
         METHOD_DRAWING_DIMENSIONS_ADD_RADIAL => handle_add_radial(doc, models, json),
         METHOD_DRAWING_DIMENSIONS_ADD_BASELINE => handle_add_dim_set(doc, models, json, true),
         METHOD_DRAWING_DIMENSIONS_ADD_CHAIN => handle_add_dim_set(doc, models, json, false),
-        METHOD_DRAWING_DIMENSIONS_ADD_ORDINATE => handle_add_ordinate(doc, json),
+        METHOD_DRAWING_DIMENSIONS_ADD_ORDINATE => handle_add_ordinate(doc, models, json),
         METHOD_DRAWING_DIMENSIONS_LIST => handle_list_dimensions(doc, models),
         METHOD_DRAWING_DIMENSIONS_DELETE => handle_delete_dimension(doc, models, json),
         METHOD_DRAWING_DIMENSIONS_SET_TOLERANCE => handle_set_tolerance(doc, models, json),
@@ -197,15 +198,6 @@ fn handle_add_radial(
     encode_json(&DimensionResult { dimension })
 }
 
-struct OrdinateCtx<'a> {
-    sheet: usize,
-    view: &'a DrawingBaseViewDefinition,
-    origin_name: &'a str,
-    set_id: &'a str,
-    axis: DrawingOrdinateAxis,
-    datum: [f64; 2],
-}
-
 fn handle_add_dim_set(
     doc: &mut DrawingDocument,
     models: &DrawingModels<'_>,
@@ -259,103 +251,6 @@ fn dim_set(
         dim
     };
     (1..points.len()).map(member).collect()
-}
-
-fn handle_add_ordinate(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
-    let args: AddOrdinateDimensionsArgs =
-        decode_json(METHOD_DRAWING_DIMENSIONS_ADD_ORDINATE, json)?;
-    let sheet = doc.active_sheet();
-    let view = find_view(doc, sheet, &args.view_name)?.clone();
-    let datum = parse_datum_point(args.datum.as_deref())?;
-    let created = create_ordinate_set(doc, sheet, &view, datum, &args)?;
-    encode_json(&DimensionSetResult {
-        dimensions: Some(created),
-    })
-}
-
-fn create_ordinate_set(
-    doc: &mut DrawingDocument,
-    sheet: usize,
-    view: &DrawingBaseViewDefinition,
-    datum: [f64; 2],
-    args: &AddOrdinateDimensionsArgs,
-) -> Result<Vec<DrawingDimensionInfo>, DomainError> {
-    let origin_name = register_ordinate_origin(doc, sheet, &view.name, datum)?;
-    let set_id = doc.next_ordinate_set_id(sheet);
-    let axis = parse_ordinate_axis(&args.axis);
-    let ctx = OrdinateCtx {
-        sheet,
-        view,
-        origin_name: &origin_name,
-        set_id: &set_id,
-        axis,
-        datum,
-    };
-    create_ordinate_items(doc, &ctx, args.points.as_deref().unwrap_or_default())
-}
-
-fn create_ordinate_items(
-    doc: &mut DrawingDocument,
-    ctx: &OrdinateCtx<'_>,
-    raw_points: &[Option<Vec<f64>>],
-) -> Result<Vec<DrawingDimensionInfo>, DomainError> {
-    extract_point_pairs(raw_points)?
-        .into_iter()
-        .map(|pt| append_ordinate_item(doc, ctx, pt))
-        .collect()
-}
-
-fn register_ordinate_origin(
-    doc: &mut DrawingDocument,
-    sheet: usize,
-    view_name: &str,
-    datum: [f64; 2],
-) -> Result<String, DomainError> {
-    let origin_name = doc.next_ordinate_origin_name(sheet);
-    let origin = DrawingOrdinateOrigin::new(origin_name.clone(), view_name.to_owned(), datum);
-    doc.add_ordinate_origin(sheet, origin)
-        .map_err(|e| wire_err("addOrdinate", e))?;
-    Ok(origin_name)
-}
-
-fn parse_datum_point(raw: Option<&[f64]>) -> Result<[f64; 2], DomainError> {
-    let vals = raw.unwrap_or_default();
-    if vals.len() < 2 {
-        return Err(wire_err("addOrdinate", "datum [x, y] coordinates"));
-    }
-    Ok([vals[0], vals[1]])
-}
-
-fn parse_ordinate_axis(raw: &str) -> DrawingOrdinateAxis {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "vertical" | "y" => DrawingOrdinateAxis::Vertical,
-        _ => DrawingOrdinateAxis::Horizontal,
-    }
-}
-
-fn append_ordinate_item(
-    doc: &mut DrawingDocument,
-    ctx: &OrdinateCtx<'_>,
-    pt: [f64; 2],
-) -> Result<DrawingDimensionInfo, DomainError> {
-    let name = doc.next_ordinate_dimension_name(ctx.sheet);
-    let delta = match ctx.axis {
-        DrawingOrdinateAxis::Horizontal => (pt[0] - ctx.datum[0]) / safe_scale(ctx.view.scale),
-        DrawingOrdinateAxis::Vertical => (pt[1] - ctx.datum[1]) / safe_scale(ctx.view.scale),
-    };
-    let mut ord = DrawingOrdinateDimension::new(
-        name,
-        ctx.view.name.clone(),
-        ctx.origin_name.to_owned(),
-        ctx.axis,
-        pt,
-        [pt[0], pt[1] + 8.0],
-        delta,
-    );
-    ord.ordinate_set_id = Some(ctx.set_id.to_owned());
-    doc.add_ordinate_dimension(ctx.sheet, ord.clone())
-        .map_err(|e| wire_err("addOrdinate", e))?;
-    Ok(ordinate_to_info(doc, &ord))
 }
 
 fn handle_delete_dimension(
@@ -484,8 +379,9 @@ fn list_dimensions_result(
         .iter()
         .map(|now| to_dim_info(doc, &now.dimension))
         .collect();
+    let (doc, _) = shown_ordinates(doc, sheet, models);
     for ord in doc.ordinate_dimensions_on_sheet(sheet) {
-        dims.push(ordinate_to_info(doc, ord));
+        dims.push(ordinate_to_info(&doc, ord));
     }
     ListDrawingDimensionsResult {
         dimensions: Some(dims),

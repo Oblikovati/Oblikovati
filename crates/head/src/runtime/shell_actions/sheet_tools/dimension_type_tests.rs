@@ -10,8 +10,8 @@ use crate::runtime::tests::{
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_gui::{
-    GuiDimensionChange, GuiDrawingSheetAction as Sheet, GuiShellAction, GuiViewportMenuRow as Row,
-    PropertyPanelEvent,
+    GuiDrawingSheetAction as Sheet, GuiSheetDimensionChange, GuiShellAction,
+    GuiViewportMenuRow as Row, PropertyPanelEvent,
 };
 
 const COMMAND: &str = "Drawing.GeneralDimension";
@@ -147,7 +147,7 @@ fn the_menu_opens_the_window_of_one_arrowhead() {
     click_sheet(&mut rt, LOW_EDGE);
     click_sheet(&mut rt, [100.0, 125.0]);
     let dimension = dimensions(&mut rt)[0]["name"].as_str().unwrap().to_owned();
-    let change = GuiDimensionChange::FirstArrowhead;
+    let change = GuiSheetDimensionChange::FirstArrowhead;
     let edit = Sheet::ChangeDimension {
         drawing,
         dimension,

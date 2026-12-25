@@ -50,7 +50,7 @@ pub use dimension::{
     DrawingInspectionShape, DrawingTextAlignment, DrawingToleranceMethod,
 };
 pub use dimension_anchor::{DrawingEdgeAnchor, DrawingEdgeSpot};
-pub use dimension_style::DrawingDimensionStyle;
+pub use dimension_style::{DrawingDimensionStyle, DrawingLinearUnit};
 #[cfg(test)]
 mod dimension_unit_tests;
 pub(crate) use general_table::TableSortKey;
@@ -60,7 +60,7 @@ pub use general_table::{
 };
 pub use leader_text::{DrawingLeaderTextDefinition, DrawingLeaderUnitAttributes};
 pub use ordinate_dimension::{
-    DrawingOrdinateAxis, DrawingOrdinateDimension, DrawingOrdinateOrigin,
+    DrawingOrdinateAxis, DrawingOrdinateDimension, DrawingOrdinateOrigin, DrawingOrdinateSetOptions,
 };
 pub(crate) use text_note::sync_runs_with_text;
 pub use text_note::{DrawingTextNoteDefinition, DrawingTextStyleRun};
@@ -118,6 +118,7 @@ mod validation;
 mod view;
 mod view_api_ops;
 mod view_label;
+mod view_links;
 mod view_placement;
 pub use annotation::DrawingAnnotationDefinition;
 pub use document::DrawingDocument;
@@ -132,4 +133,5 @@ pub use view::{
     AuxiliaryProjectionFrame, DrawingBaseViewDefinition, DrawingBaseViewEdit, DrawingViewLabelEdit,
     ProjectedDirection, format_scale, projected_orientation,
 };
+pub(crate) use view_links::BaseLinks;
 pub(crate) use view_placement::side_of_viewer;

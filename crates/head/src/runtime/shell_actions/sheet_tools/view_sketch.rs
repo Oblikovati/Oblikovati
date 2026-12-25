@@ -8,7 +8,7 @@ use super::pick::{self, Need};
 use crate::runtime::DesktopRuntime;
 use oblikovati_foundation::{SheetItem, SheetSketchShape as Shape};
 use oblikovati_gui::GuiSheetPick;
-use oblikovati_workspace::DocumentFiles;
+use oblikovati_workspace::{DocumentFiles, WorkspaceError};
 
 const START: &str = "Drawing.StartSketch";
 const FINISH: &str = "Drawing.FinishSketch";
@@ -60,6 +60,8 @@ pub(super) struct OpenSketch {
     first: Option<[f64; 2]>,
     /// The break-out command asked for this sketch.
     for_break_out: bool,
+    /// The section whose cutting line is this sketch.
+    cuts: Option<String>,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -113,14 +115,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Open a sketch that is on the view, or a new one.
     pub(super) fn open_view_sketch(&mut self, view: &str, name: &str, for_break_out: bool) {
-        self.frame.sheet_tool.end();
-        self.frame.sheet_tool.sketch = ViewSketch::Open(OpenSketch {
+        self.enter_sketch(OpenSketch {
             view: view.to_owned(),
             name: name.to_owned(),
             shape: None,
             first: None,
             for_break_out,
+            cuts: None,
         });
+    }
+
+    /// Open the cutting line of a section as a sketch of its parent view.
+    pub(super) fn open_section_line(&mut self, section: &str) -> Result<(), WorkspaceError> {
+        let (view, name, _) = self.workspace.section_line_sketch(section)?;
+        self.shell.close_property_panel();
+        self.enter_sketch(OpenSketch {
+            view,
+            name,
+            shape: None,
+            first: None,
+            for_break_out: false,
+            cuts: Some(section.to_owned()),
+        });
+        Ok(())
+    }
+
+    fn enter_sketch(&mut self, sketch: OpenSketch) {
+        self.frame.sheet_tool.end();
+        self.frame.sheet_tool.sketch = ViewSketch::Open(sketch);
         self.show_sketch_prompt();
     }
 
@@ -130,8 +152,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         self.status_message = match sketch.shape {
             Some(shape) => SHAPES[shape].2[usize::from(sketch.first.is_some())].into(),
+            None if sketch.cuts.is_some() => format!(
+                "Drawing Sketch {} of view {}: select Line to make the cutting line longer, or Finish Sketch",
+                sketch.name, sketch.view
+            ),
             None => format!(
-                "{} of view {}: select Line, Circle, Rectangle, or Finish Sketch",
+                "Drawing Sketch {} of view {}: select Line, Circle, Rectangle, or Finish Sketch",
                 sketch.name, sketch.view
             ),
         };
@@ -172,7 +198,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             },
             // The second press of a double-click is not a second point.
             ViewSketch::Open(open) if click.double_click && open.first.is_some() => Ok(()),
-            ViewSketch::Open(_) => self.draw_view_sketch(click.sheet_mm),
+            ViewSketch::Open(_) => self.draw_view_sketch(click),
         };
         if let Err(reason) = given {
             self.status_message = reason;
@@ -180,7 +206,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    fn draw_view_sketch(&mut self, at: [f64; 2]) -> Result<(), String> {
+    fn draw_view_sketch(&mut self, click: &GuiSheetPick) -> Result<(), String> {
+        let at = click.sheet_mm;
         let sketch = self.open_sketch(FINISH)?;
         let Some(shape) = sketch.shape else {
             return Err("expected a shape: select Line, Circle, or Rectangle".into());
@@ -190,13 +217,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.show_sketch_prompt();
             return Ok(());
         };
-        let place = (sketch.view.clone(), sketch.name.clone());
-        let drawn =
-            self.workspace
-                .draw_in_view_sketch((&place.0, &place.1), SHAPES[shape].1, [first, at]);
-        drawn.map_err(|cause| cause.to_string())?;
+        let sketch = sketch.clone();
+        let reach = super::REACH_PX * click.mm_per_pixel;
+        self.draw_shape(&sketch, SHAPES[shape].1, [first, at], reach)?;
         self.show_sketch_prompt();
         self.sync_display_from_workspace().map(drop)
+    }
+
+    fn draw_shape(
+        &mut self,
+        sketch: &OpenSketch,
+        shape: Shape,
+        points: [[f64; 2]; 2],
+        reach: f64,
+    ) -> Result<(), String> {
+        let place = (sketch.view.as_str(), sketch.name.as_str());
+        let drawn = match &sketch.cuts {
+            None => self.workspace.draw_in_view_sketch(place, shape, points),
+            Some(section) if shape == Shape::Line => {
+                self.workspace.extend_section_line(section, points, reach)
+            }
+            Some(_) => {
+                return Err(format!(
+                    "{}: expected a Line in a cutting line, got {shape:?}",
+                    sketch.name
+                ));
+            }
+        };
+        drawn.map_err(|cause| cause.to_string())
     }
 
     /// Escape ends the shape, and then the sketch stays open.
@@ -236,6 +284,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let ViewSketch::Open(sketch) = &self.frame.sheet_tool.sketch else {
             return Vec::new();
         };
+        if let Some(section) = &sketch.cuts {
+            let line = self.workspace.section_line_sketch(section);
+            return line.map(|(.., points)| vec![points]).unwrap_or_default();
+        }
         let item = self.sheet_item(&sketch.view, &sketch.name);
         item.map(|item| item.marks).unwrap_or_default()
     }

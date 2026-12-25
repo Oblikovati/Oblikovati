@@ -40,7 +40,13 @@ pub enum GuiNavigationMode {
     ZoomSelected,
 }
 impl GuiNavigationMode {
-    fn prompt(self) -> &'static str {
+    /// What the user can do while the command runs.
+    ///
+    /// # Example
+    /// ```
+    /// assert!(oblikovati_gui::GuiNavigationMode::Pan.prompt().starts_with("Pan: drag"));
+    /// ```
+    pub fn prompt(self) -> &'static str {
         match self {
             Self::Pan => "Pan: drag to pan the current view. Escape cancels.",
             Self::Zoom => "Zoom: drag to zoom in or out. Escape cancels.",

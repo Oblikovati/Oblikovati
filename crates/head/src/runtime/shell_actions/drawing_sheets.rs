@@ -114,7 +114,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 change,
             } => {
                 self.require_active(*drawing)?;
-                self.change_dimension(dimension, *change)
+                self.change_sheet_dimension(dimension, *change)
             }
             Sheet::ChooseForOrdinates {
                 drawing,

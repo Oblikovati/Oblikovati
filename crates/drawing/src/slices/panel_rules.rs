@@ -42,6 +42,7 @@ pub(super) fn adapt(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode, values:
         "Drawing.BreakOutView" => adapt_break_out(panel, values),
         "Drawing.OverlayView" => adapt_overlay(panel, mode),
         "Drawing.GeneralDimension" => adapt_dimension(panel),
+        "Drawing.OrdinateEditor" => panel.set_enabled("model_value", false),
         command if view_panel::makes_a_view(command) => view_panel::adapt(panel, mode),
         _ => {}
     }

@@ -87,7 +87,6 @@ fn text_dialog_opens(world: &mut BddWorld) {
 #[then("it shows a text editing area with view identifier and parent sheet reference fields")]
 fn text_has_fields(world: &mut BddWorld) {
     expect::field_value(world, "Text", "<View Identifier>");
-    // The label of a detail has no reference to the sheet of its parent (#4434).
     expect::field_value(world, "Text", "<Parent Sheet>");
 }
 

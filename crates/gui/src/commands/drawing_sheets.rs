@@ -137,6 +137,11 @@ pub enum GuiDrawingSheetAction {
         view: String,
         entire: bool,
     },
+    /// Open the sketch of the cutting line of a section.
+    EditSectionLine {
+        drawing: u64,
+        view: String,
+    },
     /// Open the window for the depth of a section.
     EditSection {
         drawing: u64,
@@ -197,6 +202,8 @@ pub enum GuiSheetDimensionChange {
     /// Open the window for the form of the first arrowhead.
     FirstArrowhead,
     SecondArrowhead,
+    /// Open the editor with the style of the dimension.
+    Style,
 }
 
 /// How a view stays in line with a different view.

@@ -37,6 +37,8 @@ pub struct BaselineLayout {
     pub is_set: bool,
     /// The dimensions that the new members continue; they give the set and the place of the line.
     pub joins: Vec<String>,
+    /// The rows of the menu of ordinates that the user turned before the set was on the sheet.
+    pub turned: Vec<String>,
 }
 
 impl DrawingCommandSlice {

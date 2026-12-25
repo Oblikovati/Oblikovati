@@ -247,6 +247,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn show_previous_view(&mut self) {
+        if self.active_sheet().is_some() {
+            self.frame.sheet_tool.returns = self.frame.sheet_tool.returns.wrapping_add(1);
+            return;
+        }
         match self.frame.navigation.history.pop() {
             Some(camera) => self.show_view(camera),
             None => self.status_message = "View Previous: there is no earlier view".into(),

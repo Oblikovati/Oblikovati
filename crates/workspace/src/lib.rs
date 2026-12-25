@@ -20,6 +20,7 @@ mod drawing_ordinate;
 mod drawing_save;
 mod drawing_section_line;
 mod drawing_sheet_scene;
+mod drawing_styles;
 mod drawing_text_values;
 mod drawing_views;
 mod events;

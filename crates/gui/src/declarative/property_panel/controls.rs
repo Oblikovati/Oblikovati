@@ -71,9 +71,32 @@ pub(super) fn draw_section(
         ui.set_scroll_here_y_with_ratio(0.);
     }
     section.collapsed = !opened;
-    if !opened {
-        return;
+    if opened {
+        draw_controls(ui, section, fields, active_selector, custom_drawer, events);
     }
+}
+
+impl super::PropertyPanelRenderer {
+    /// The controls of one page of a window that has its own title and its own buttons.
+    pub(crate) fn draw_page(
+        ui: &Ui,
+        page: &mut PanelSection,
+        events: &mut Vec<PropertyPanelEvent>,
+    ) {
+        let spec = PropertyPanelSpec::new("", "");
+        let fields = FieldStates::of(&spec);
+        draw_controls(ui, page, &fields, &mut None, &mut None, events);
+    }
+}
+
+pub(super) fn draw_controls(
+    ui: &Ui,
+    section: &mut PanelSection,
+    fields: &FieldStates<'_>,
+    active_selector: &mut Option<String>,
+    custom_drawer: &mut Option<CustomViewDrawer<'_>>,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
     for control in &mut section.controls {
         let _state = ui.begin_disabled(fields.disabled.contains(control.id()));
         let _refused = fields.refusal_color(ui, control.id());

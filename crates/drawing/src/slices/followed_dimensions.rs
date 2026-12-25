@@ -69,7 +69,7 @@ pub(super) fn followed_dimension(
         .unwrap_or_else(|| dimension.clone())
 }
 
-fn edges_of<'a>(
+pub(super) fn edges_of<'a>(
     views: &'a [DrawingBaseViewDefinition],
     name: &str,
     models: &DrawingModels<'_>,
@@ -127,7 +127,7 @@ fn follow_length(
 
 /// Returns the point on the view plane, in model centimetres. A point in a removed part of a break
 /// has no sheet position; its last position stays, but its value is still correct.
-fn move_end(
+pub(super) fn move_end(
     end: &mut [f64; 2],
     anchor: Option<&DrawingEdgeAnchor>,
     edges: &ModelEdges<'_>,

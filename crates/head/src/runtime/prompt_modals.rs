@@ -34,6 +34,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::DismissConstraintDialog => drop(self.dismiss_constraint_dialog()),
             GuiShellAction::AnswerSuppression(accepted) => self.answer_suppression(*accepted),
             GuiShellAction::CloseSheetNotice => self.frame.sheet_notice = None,
+            GuiShellAction::StyleEditor(it) => self.style_editor_action(it),
             GuiShellAction::CloseComponentProperties => self.frame.component_properties = None,
             GuiShellAction::Appearance(it) => self.appearance_action(it),
             GuiShellAction::Relationship(it) => self.relationship_action(it),

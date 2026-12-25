@@ -13,7 +13,7 @@ fn drawing_with_a_set() -> (DrawingDocument, Vec<String>) {
         vertical: false,
         line_mm: [100.0, 60.0],
         is_set: true,
-        joins: Vec::new(),
+        ..BaselineLayout::default()
     };
     let points = [[95.0, 100.0], [110.0, 90.0], [120.0, 90.0]];
     let models = DrawingModels::default();

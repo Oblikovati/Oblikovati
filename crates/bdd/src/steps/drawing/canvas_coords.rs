@@ -140,6 +140,11 @@ pub(crate) fn right_click_until_widget(world: &mut BddWorld, pos: [i16; 2], expe
     );
 }
 
+fn first_widget_within<'a>(world: &BddWorld, names: &[&'a str], wait: Duration) -> Option<&'a str> {
+    let shown = |name: &&&str| world.find_widget(name).is_ok();
+    wait_for(wait, || names.iter().find(shown).copied())
+}
+
 /// Format up to 25 `role:name` summaries of accessible widgets for diagnostics.
 pub(crate) fn format_widget_summary(nodes: &[A11yNode]) -> String {
     nodes

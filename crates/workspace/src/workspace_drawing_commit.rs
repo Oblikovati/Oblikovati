@@ -331,8 +331,16 @@ pub(crate) fn commit_drawing_tool<F: DocumentFiles>(
     let source = source_text(ws, values)?;
     let model = model_of_new_view(ws, doc_id, tool, values)?;
     let label = tool.panel_spec().title;
-    let (message, _) = ws.state.edit_drawing(doc_id, label, |doc| {
-        change_drawing(doc, model.as_deref(), tool, source.as_deref())
+    let mut changed = ws.state.require_drawing(doc_id)?.document().clone();
+    let message = change_drawing(&mut changed, model.as_deref(), tool, source.as_deref())?;
+    if values.get("justification") == Some(&PanelValue::Choice("Fixed".into())) {
+        // Only the changed drawing knows the models of its new views.
+        let open = ws.state.drawing_models(doc_id, &changed)?;
+        DrawingCommandSlice::hold_fixed_views(&mut changed, &open.models())?;
+    }
+    ws.state.edit_drawing(doc_id, label, |doc| {
+        *doc = changed;
+        Ok(())
     })?;
     ws.state.relink_document_references(doc_id);
     Ok(message)

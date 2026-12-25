@@ -22,6 +22,7 @@ mod shell_panels_tests;
 mod shell_tests;
 mod sketch3d_panels_tests;
 mod sketch_options_tests;
+mod style_editor_tests;
 
 use super::*;
 use oblikovati_api::types::PART_RIBBON;

@@ -111,6 +111,42 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
+    /// The parent view, the name of the sketch, and the points on the sheet of a cutting line.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.section_line_sketch("A").is_err(), "no drawing is open");
+    /// ```
+    pub fn section_line_sketch(
+        &self,
+        section: &str,
+    ) -> Result<(String, String, Vec<[f64; 2]>), WorkspaceError> {
+        let drawing = self.drawing_in_front()?;
+        Ok(DrawingCommandSlice::section_line_sketch(drawing, section)?)
+    }
+
+    /// Make a cutting line longer with a line that touches one of its ends.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// let line = [[0.0, 0.0], [5.0, 0.0]];
+    /// assert!(workspace.extend_section_line("A", line, 1.0).is_err(), "no drawing is open");
+    /// ```
+    pub fn extend_section_line(
+        &mut self,
+        section: &str,
+        line: [[f64; 2]; 2],
+        reach_mm: f64,
+    ) -> Result<(), WorkspaceError> {
+        self.change_sheet_in_front("Edit Section Line", |drawing| {
+            DrawingCommandSlice::extend_section_line(drawing, section, line, reach_mm)
+        })
+    }
+
     /// Change the drawing in front as one step of the undo.
     pub(crate) fn change_sheet_in_front(
         &mut self,

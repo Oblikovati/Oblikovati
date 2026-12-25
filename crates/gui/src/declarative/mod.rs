@@ -46,6 +46,7 @@ pub(crate) mod preview_picture;
 pub mod property_panel;
 pub(crate) mod select_other;
 pub(crate) mod sheet_canvas;
+pub(crate) mod sheet_motion;
 pub(crate) mod sheet_text;
 mod shell_panel_specs;
 pub mod shell_panels;
@@ -74,7 +75,8 @@ pub use drawing_panels::{
     DrawingCanvasAction, DrawingCanvasInteraction, DrawingPanelKind, DrawingViewHitBox,
 };
 pub use drawing_sheet::{
-    GuiDrawingSheet, GuiSheetMark, GuiSheetMarkShape, GuiSheetPick, GuiSheetTool,
+    GuiDimensionStyles, GuiDrawingSheet, GuiSheetMark, GuiSheetMarkShape, GuiSheetPick,
+    GuiSheetTool,
 };
 pub use engine_host::DeclarativeFrameContext;
 pub use freedom_marks::GuiFreedomMark;
@@ -115,9 +117,11 @@ pub use operation_dialogs::sketch_move::{
     GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,
     GuiSketchMoveStatus,
 };
+pub use operation_dialogs::style_editor::{GuiStyleEditor, GuiStyleEditorAction};
 pub use operation_dialogs::viewport_menu::{GuiMarkingSector, GuiViewportMenu, GuiViewportMenuRow};
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
+pub use sheet_motion::GuiSheetDrag;
 pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
 pub use sketch_options_panel::{read_sketch_options, sketch_options_sections};
 pub use sketch3d_equation::{EQUATION_SYSTEM, equation_in_system};

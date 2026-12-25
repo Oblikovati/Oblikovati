@@ -116,6 +116,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let (Sheet::ReverseSection { drawing, .. }
         | Sheet::ShowSectionLine { drawing, .. }
         | Sheet::EditSection { drawing, .. }
+        | Sheet::EditSectionLine { drawing, .. }
         | Sheet::EditDetail { drawing, .. }
         | Sheet::EditSectionArrow { drawing, .. }) = action
         else {
@@ -140,6 +141,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.status_message = format!("Changed the line of section {view}");
                 return Ok(());
             }
+            Sheet::EditSectionLine { view, .. } => return self.open_section_line(view),
             Sheet::EditSection { view, .. } => self.workspace.edit_section_in_repl(view)?,
             Sheet::EditDetail { view, .. } => self.workspace.edit_detail_in_repl(view)?,
             Sheet::EditSectionArrow { view, is_first, .. } => {
@@ -214,6 +216,10 @@ fn line_rows(drawing: u64, view: &str, is_entire: bool) -> Vec<Row> {
             },
         )
     };
+    let line = Sheet::EditSectionLine {
+        drawing,
+        view: view(),
+    };
     let properties = Sheet::EditSection {
         drawing,
         view: view(),
@@ -228,11 +234,7 @@ fn line_rows(drawing: u64, view: &str, is_entire: bool) -> Vec<Row> {
         view: view(),
     };
     vec![
-        // A drawing has no sketches, thus the line has no sketch to open (#4434).
-        Row {
-            enabled: false,
-            ..row("Edit", properties.clone())
-        },
+        row("Edit", line),
         row("Reverse Direction", reverse),
         row("Edit Section Properties", properties),
         Row {

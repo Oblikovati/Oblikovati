@@ -3,7 +3,7 @@
 
 use super::{
     dimension::{DrawingDimensionDefinition, FormattedDrawingDimension},
-    dimension_style::DrawingDimensionStyle,
+    dimension_style::{DrawingDimensionStyle, DrawingLinearUnit},
     dimension_tolerance::plain_formatted,
 };
 
@@ -32,7 +32,11 @@ impl DrawingDimensionDefinition {
             .text_template
             .split_once(VALUE_MARK)
             .unwrap_or_default();
-        let after = format!("{}{after}{}", self.dual_unit_text(type_str), self.suffix);
+        let after = format!(
+            "{}{after}{}",
+            self.dual_unit_text(type_str, style),
+            self.suffix
+        );
         shown.primary_text = format!("{}{before}{}", self.prefix, shown.primary_text);
         if shown.stacked_upper.is_some() {
             shown.trailing_text = after;
@@ -42,10 +46,17 @@ impl DrawingDimensionDefinition {
         shown
     }
 
-    pub(super) fn dual_unit_text(&self, type_str: &str) -> String {
-        if !self.dual_unit || type_str == "angular" {
+    /// The value in the other system of units, in brackets.
+    pub(super) fn dual_unit_text(&self, type_str: &str, style: &DrawingDimensionStyle) -> String {
+        let is_shown = self.dual_unit || style.alternate_units_enabled;
+        if !is_shown || type_str == "angular" {
             return String::new();
         }
-        format!(" [{:.3} in]", self.model_value_mm / 25.4)
+        let (unit, places) = match style.linear_unit {
+            DrawingLinearUnit::Inches => (DrawingLinearUnit::Millimeters, 2),
+            _ => (DrawingLinearUnit::Inches, 3),
+        };
+        let value = style.number(unit.from_mm(self.model_value_mm), places);
+        format!(" [{value} {}]", unit.suffix())
     }
 }

@@ -25,6 +25,9 @@ mod pick;
 mod section;
 mod sheet_menu;
 mod sketch_use;
+mod style_editor;
+#[cfg(test)]
+mod style_editor_tests;
 #[cfg(test)]
 mod tests;
 pub(in crate::runtime) mod text_editor;
@@ -40,7 +43,7 @@ use commands::{GENERAL_DIMENSION, Picked, SheetCommand, command};
 use oblikovati_api::wire::DimensionResult;
 use oblikovati_command_core::{ToolLaunchMode, ToolPick};
 use oblikovati_foundation::SheetInk;
-use oblikovati_gui::{GuiSheetPick, GuiSheetTool};
+use oblikovati_gui::{GuiSheetDrag, GuiSheetPick, GuiSheetTool};
 use oblikovati_workspace::DocumentFiles;
 use pick::{Need, Shape, SheetPick};
 pub(in crate::runtime) use sheet_menu::SheetMenu;
@@ -76,10 +79,15 @@ pub(in crate::runtime) struct SheetToolState {
     /// The next click is the new place of this dimension.
     moved_dimension: Option<String>,
     dimension_options: dimension_type::DimensionOptions,
+    style_editing: Option<style_editor::StyleEditing>,
     /// The user picked up the view of the open panel, and the next click puts it down.
     holds_view: bool,
     /// How many times the user asked for the full sheet.
     pub(in crate::runtime) fits: u32,
+    /// How many times the user asked for the earlier view of the sheet.
+    pub(in crate::runtime) returns: u32,
+    /// Pan or Zoom has the left button until it ends.
+    pub(in crate::runtime) drag: Option<GuiSheetDrag>,
 }
 
 impl SheetToolState {
@@ -106,6 +114,7 @@ impl SheetToolState {
     pub(in crate::runtime) fn end(&mut self) -> bool {
         self.forget_picks();
         self.holds_view = false;
+        self.drag = None;
         self.selected_text.clear();
         self.selected_dimension = None;
         let had_baseline = self.baseline.take().is_some();
@@ -166,6 +175,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.close_view_sketch();
         self.frame.sheet_tool.forget_picks();
+        self.frame.sheet_tool.drag = None;
         (
             self.frame.sheet_tool.command,
             self.frame.sheet_tool.baseline,
@@ -177,7 +187,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(true)
     }
 
-    fn show_sheet_prompt(&mut self) {
+    pub(in crate::runtime) fn show_sheet_prompt(&mut self) {
         if let Some((_, prompt)) = self.frame.sheet_tool.step() {
             self.status_message = prompt.to_owned();
         }
@@ -432,6 +442,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             marks,
             selected_text: self.frame.sheet_tool.selected_text.clone(),
             fits: self.frame.sheet_tool.fits,
+            returns: self.frame.sheet_tool.returns,
+            drag: self.frame.sheet_tool.drag,
+            styles: self.offered_styles(),
         }
     }
 

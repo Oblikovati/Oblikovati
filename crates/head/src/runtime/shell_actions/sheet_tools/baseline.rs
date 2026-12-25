@@ -43,6 +43,8 @@ pub(super) struct BaselineRun {
     /// The view of the ordinates, and their origin when the user selected it.
     pub(super) view: Option<String>,
     pub(super) origin: Option<[f64; 2]>,
+    /// The options of the menu that the user turned before the set is on the sheet.
+    pub(super) turned: Vec<String>,
     /// The members go to a set that is on the sheet.
     is_adding: bool,
     stage: Stage,
@@ -88,6 +90,11 @@ impl BaselineRun {
 
     fn is_set(&self) -> bool {
         [SET, ORDINATE_SET].contains(&self.command)
+    }
+
+    /// The new set of ordinates is not on the sheet yet, thus the menu can change its options.
+    pub(super) fn chooses_options(&self) -> bool {
+        self.command == ORDINATE_SET && !matches!(self.stage, Stage::More(..))
     }
 
     /// The next click selects the origin of the ordinates.
@@ -260,6 +267,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             line_mm: at,
             is_set: run.is_set(),
             joins: Vec::new(),
+            turned: run.turned.clone(),
         };
         Ok((layout, origin, points))
     }

@@ -62,7 +62,7 @@ impl SheetPresenter<'_> {
         Ok(ModelView {
             view,
             frame: frame_of(view)?,
-            origin: EvaluatedPart::transformed_bounds_center(&self.instances)?,
+            origin: view.model_center(EvaluatedPart::transformed_bounds_center(&self.instances)?),
             sheet: SheetPlacement::of_view(view),
             deflection: crate::DISPLAY_MESH.chord_error / (view.scale * look.magnification) / 10.0,
             style: look.style,

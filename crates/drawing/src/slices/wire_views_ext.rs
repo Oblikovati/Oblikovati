@@ -480,6 +480,7 @@ fn handle_align_view(
         just,
     )
     .map_err(|e| wire_err("align", e))?;
+    super::DrawingCommandSlice::hold_fixed_views(doc, models)?;
     handle_list_views(doc, models)
 }
 

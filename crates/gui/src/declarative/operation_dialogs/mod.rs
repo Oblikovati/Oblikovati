@@ -23,6 +23,7 @@ mod rows;
 pub mod section_view;
 mod sheet_notice;
 pub mod sketch_move;
+pub mod style_editor;
 mod suppression_notice;
 #[cfg(test)]
 mod tests;
@@ -55,6 +56,7 @@ pub(crate) struct OperationDialogs {
     dimension_properties: dimension_properties::DimensionPropertiesUi,
     suppression: suppression_notice::SuppressionNoticeUi,
     sheet_notice: sheet_notice::SheetNoticeUi,
+    style_editor: style_editor::StyleEditorUi,
     place_component: place_component::PlaceComponentUi,
     relationship: relationship_window::RelationshipWindowUi,
     appearance: appearance::AppearanceUi,
@@ -77,6 +79,7 @@ impl OperationDialogs {
         self.pattern.register_dockable(registry)?;
         self.analysis.register_dockable(registry)?;
         self.bill.register_dockable(registry)?;
+        self.style_editor.register_dockable(registry)?;
         self.precise_input.register_dockable(registry)
     }
 
@@ -92,6 +95,7 @@ impl OperationDialogs {
         self.pattern.sync_before_docking(state);
         self.analysis.sync_before_docking(state);
         self.bill.sync_before_docking(state);
+        self.style_editor.sync_before_docking(state);
         self.precise_input.sync_before_docking(state);
     }
 
@@ -136,6 +140,7 @@ impl OperationDialogs {
         self.bill.draw(ui, state, look.icons, actions);
         self.suppression.draw(ui, state, actions);
         self.sheet_notice.draw(ui, state, actions);
+        self.style_editor.draw(ui, state, actions);
         self.place_component.draw(ui, state, actions);
     }
 }

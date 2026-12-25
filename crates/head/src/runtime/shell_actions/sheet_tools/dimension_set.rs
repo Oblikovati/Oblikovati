@@ -10,7 +10,8 @@ use oblikovati_gui::{
 };
 use oblikovati_workspace::DocumentFiles;
 
-const COMMANDS: [(&str, Change); 4] = [
+const COMMANDS: [(&str, Change); 5] = [
+    ("Edit Dimension Style", Change::Style),
     ("Edit 1st Arrowhead", Change::FirstArrowhead),
     ("Edit 2nd Arrowhead", Change::SecondArrowhead),
     ("Text", Change::Text),
@@ -47,7 +48,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         rows
     }
 
-    pub(in crate::runtime::shell_actions) fn change_dimension(
+    pub(in crate::runtime::shell_actions) fn change_sheet_dimension(
         &mut self,
         name: &str,
         change: Change,
@@ -63,6 +64,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 return self
                     .run_request(&WireRequest::new(METHOD_DRAWING_DIMENSIONS_DELETE, &args)?);
             }
+            Change::Style => return self.open_style_editor(name),
             Change::Text => return self.edit_dimension_text(name),
             Change::FirstArrowhead => return self.edit_dimension_arrowhead(name, true),
             Change::SecondArrowhead => return self.edit_dimension_arrowhead(name, false),
@@ -95,12 +97,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let baseline = self.workspace.baseline_layout(name);
         let baseline = baseline.map(|(layout, origin)| BaselineRun::adding(layout, origin));
-        let ordinate = || {
+        let mut ordinate = || {
             let (layout, origin) = self.workspace.ordinate_layout(name)?;
             Some(BaselineRun::adding(layout, origin).of_ordinates())
         };
         let missing = || format!("Add Member: expected a member of a set, got {name:?}");
-        let run = baseline.or_else(ordinate).ok_or_else(missing)?;
+        let run = baseline.or_else(&mut ordinate).ok_or_else(missing)?;
         self.frame.sheet_tool.baseline = Some(run);
         Ok(())
     }

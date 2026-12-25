@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Edit Dimension panel: read a dimension into it, and write its values back.
 
-use super::PanelInput;
+use super::{PanelInput, ordinate_edit::ordinate_tool};
 use crate::{
     model::{
         DrawingDimensionDefinition, DrawingDocument, DrawingInspectionShape,
@@ -31,6 +31,9 @@ pub(in crate::slices) fn dimension_tool(
     models: &DrawingModels<'_>,
     name: &str,
 ) -> Result<Box<dyn InteractiveTool>, DomainError> {
+    if let Some(tool) = ordinate_tool(doc, models, name)? {
+        return Ok(tool);
+    }
     let index = position_of(doc, name)?;
     let sheet = doc.active_sheet();
     let own = doc.dimensions_on_sheet(sheet)[index];
@@ -68,7 +71,7 @@ pub(super) fn edited(
 }
 
 /// The number that a calculation gave, without the digits of its rounding errors.
-fn model_value(value: f64) -> String {
+pub(super) fn model_value(value: f64) -> String {
     let shown = format!("{value:.MODEL_PLACES$}");
     shown.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
@@ -138,16 +141,21 @@ pub(super) fn edit(
     Ok(format!("Edited dimension {name}"))
 }
 
-fn apply_text(
-    dimension: &mut DrawingDimensionDefinition,
-    input: &PanelInput,
-) -> Result<(), DomainError> {
+/// The text around the value; the value is in it one time.
+pub(super) fn template(input: &PanelInput) -> Result<String, DomainError> {
     let text = input.shown("text")?;
     if text.matches(VALUE_MARK).count() != 1 {
         let expected = format!("a text with {VALUE_MARK} one time for the value, got {text:?}");
         return Err(wire_err("dimensionText", expected));
     }
-    dimension.text_template = text.to_owned();
+    Ok(text.to_owned())
+}
+
+fn apply_text(
+    dimension: &mut DrawingDimensionDefinition,
+    input: &PanelInput,
+) -> Result<(), DomainError> {
+    dimension.text_template = template(input)?;
     dimension.hide_dimension_value = input.is_checked("hide_value")?;
     dimension.displayed_value_override = input.shown("override")?.to_owned();
     dimension.override_displayed_value = input.is_checked("overridden")?;

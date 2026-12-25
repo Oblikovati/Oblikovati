@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panels of the views: OK makes a view, or it changes the view that the panel edits (#4399).
 
-use super::{PanelInput, notes, sheet_position, view_values::view_at};
+use super::{PanelInput, notes, sheet_position, view_links, view_values::view_at};
 use crate::{
     model::{
         DetailCutoutShape, DetailFenceShape, DrawingBaseViewDefinition, DrawingBaseViewEdit,
@@ -258,7 +258,8 @@ fn edit_look(
     }
     let shows_tangent = input.is_checked("tangent")?;
     doc.set_view_display_tangent_edges(sheet, new_name, shows_tangent)
-        .map_err(|cause| wire_err("tangent", cause))
+        .map_err(|cause| wire_err("tangent", cause))?;
+    view_links::commit(doc, sheet, new_name, input)
 }
 
 fn looks<'a>(

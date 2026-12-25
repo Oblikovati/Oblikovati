@@ -32,6 +32,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.end_spatial_relation()
             || self.close_spatial_pick_list()
             || self.end_spatial_marks()
+            || self.close_style_editor()
+            || self.end_sheet_drag()
             || self.dismiss_active_domain_panel()
             || self.end_sheet_command()
             || self.stop_triad()

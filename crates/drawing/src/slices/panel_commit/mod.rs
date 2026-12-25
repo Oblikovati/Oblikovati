@@ -14,6 +14,7 @@ mod items;
 #[cfg(test)]
 mod items_tests;
 mod notes;
+mod ordinate_edit;
 mod overlays;
 mod section_edit;
 #[cfg(test)]
@@ -28,6 +29,7 @@ mod table_edit_tests;
 #[cfg(test)]
 mod tests;
 mod view_changes;
+mod view_links;
 mod view_values;
 mod views;
 #[cfg(test)]
@@ -239,6 +241,7 @@ pub(super) fn commit_panel(
         "Drawing.SectionArrowhead" => {
             section_edit::commit_arrowhead(doc, &input, tool.launch_mode())
         }
+        ordinate_edit::COMMAND => ordinate_edit::commit(doc, &input, tool.launch_mode()),
         dimension_arrow::COMMAND => dimension_arrow::commit(doc, &input, tool.launch_mode()),
         "Drawing.BreakView" => breaks::commit(doc, &input, tool.launch_mode()),
         "Drawing.BreakOutView" => break_outs::commit(doc, &input, tool.launch_mode()),
