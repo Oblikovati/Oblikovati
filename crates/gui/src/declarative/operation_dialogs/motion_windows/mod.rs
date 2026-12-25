@@ -19,10 +19,15 @@ use imgui::{Condition, StyleColor, Ui, WindowFlags};
 const POSITION: [f32; 2] = [460., 200.];
 const WRONG: [f32; 4] = [0.95, 0.25, 0.2, 1.];
 
-pub(super) fn draw(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+pub(super) fn draw(
+    drive: &DriveWindowUi,
+    ui: &Ui,
+    state: &GuiCommandState,
+    actions: &mut Vec<GuiShellAction>,
+) {
     let mut asked = Vec::new();
     match &state.motion_window {
-        Some(GuiMotionWindow::Drive(window)) => DriveWindowUi::draw(ui, window, &mut asked),
+        Some(GuiMotionWindow::Drive(window)) => drive.draw(ui, window, &mut asked),
         Some(GuiMotionWindow::Modify(window)) => modify(ui, window, &mut asked),
         None => {}
     }

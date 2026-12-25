@@ -104,6 +104,8 @@ fn then_browser_joint_entries(world: &mut BddWorld, step: &cucumber::gherkin::St
 
 /// Wait until the browser shows the joint as the text tells.
 pub(super) fn assert_joint_entry(world: &BddWorld, text: &str) {
-    let wanted = WantedEntry::of(text, &super::latest_joint_name(world));
+    let used = world.assembly.menu_joint.clone();
+    let last = used.unwrap_or_else(|| super::latest_joint_name(world));
+    let wanted = WantedEntry::of(text, &last);
     eventually(text, || wanted.check(&world.query_widgets()?));
 }

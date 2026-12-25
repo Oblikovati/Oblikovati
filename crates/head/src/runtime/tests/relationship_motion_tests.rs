@@ -105,6 +105,26 @@ fn a_drive_keeps_its_inputs_and_goes_back_to_the_start() {
     assert_eq!(drive(&mut rt).inputs.end, "4 mm");
 }
 
+/// The start can be after the end, for example when the joint rests past its limit (#4378).
+#[test]
+fn reverse_goes_to_the_smaller_value_and_forward_to_the_larger_one() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_two_boxes();
+    place_joint(&mut rt, GuiJointKind::Slider);
+    open(
+        &mut rt,
+        GuiRelationshipId::Joint(1),
+        GuiRelationshipChoice::Drive,
+    );
+    let mut inputs = drive(&mut rt).inputs;
+    (inputs.start, inputs.end) = ("10 mm".into(), "5 mm".into());
+    ask(&mut rt, GuiMotionAction::Drive(Box::new(inputs)));
+    play(&mut rt, GuiDrivePlay::Reverse);
+    assert_eq!(drive(&mut rt).position, "5.000 mm");
+    play(&mut rt, GuiDrivePlay::Forward);
+    assert_eq!(drive(&mut rt).position, "10.000 mm");
+}
+
 /// The turn has other units than the slide, thus its inputs cannot drive the slide (#4378).
 #[test]
 fn a_drive_of_another_motion_starts_with_its_own_units() {

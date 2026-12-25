@@ -145,9 +145,9 @@ impl OperationDialogs {
         self.dimension_properties.draw(ui, state, actions);
         self.relationship.draw(ui, state, actions);
         self.appearance.draw(ui, state, actions);
-        motion_windows::draw(ui, state, actions);
+        motion_windows::draw(&self.drive, ui, state, actions);
         pattern_window::PatternWindowUi::draw(ui, state, actions);
-        copy_window::CopyWindowUi::draw(ui, state, actions);
+        self.copies.draw(ui, state, actions);
         conflict_analysis::ConflictAnalysisUi::draw(ui, state, actions);
         self.bill.draw(ui, state, look.icons, actions);
         simplify_window::SimplifyWindowUi::draw(ui, state, actions);

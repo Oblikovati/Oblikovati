@@ -120,15 +120,17 @@ impl Drive {
         })
     }
 
-    /// A joint goes back to its start. The reverse of a constraint goes to the smaller value.
+    /// Forward goes to the larger end of the range and reverse to the smaller one, also when the
+    /// start is after the end (#4378).
     fn target(&self, range: &Range, play: GuiDrivePlay) -> f64 {
         match play {
-            GuiDrivePlay::Forward | GuiDrivePlay::ToEnd => range.end,
-            GuiDrivePlay::Reverse if !self.is_joint() => range.start.min(range.end),
+            GuiDrivePlay::Forward => range.start.max(range.end),
+            GuiDrivePlay::Reverse => range.start.min(range.end),
+            GuiDrivePlay::ToEnd => range.end,
             GuiDrivePlay::StepForward => self.stepped(range, range.end),
             GuiDrivePlay::StepBack => self.stepped(range, range.start),
             GuiDrivePlay::Stop => self.position,
-            GuiDrivePlay::Reverse | GuiDrivePlay::ToStart => range.start,
+            GuiDrivePlay::ToStart => range.start,
         }
     }
 

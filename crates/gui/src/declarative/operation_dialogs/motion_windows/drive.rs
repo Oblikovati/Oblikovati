@@ -9,7 +9,7 @@ use super::{
 use crate::GuiCommandState;
 use crate::accessible_controls::AccessibleControls;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
-use crate::dockable_window::DockableWindow;
+use crate::dockable_window::{ContentSize, DockableWindow, retitled};
 use imgui::Ui;
 
 type Buttons = [(&'static str, GuiDrivePlay); 6];
@@ -39,13 +39,14 @@ const EXPANDED: [f32; 2] = [460., 560.];
 #[derive(Default)]
 pub(crate) struct DriveWindowUi {
     dock: DockableState,
+    size: ContentSize,
 }
 
 impl DockableWindow for DriveWindowUi {}
 
 impl DriveWindowUi {
     pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
-        registry.register::<Self>(DRIVE, &self.dock)
+        registry.register::<Self>(&retitled(DRIVE, DRIVE), &self.dock)
     }
 
     pub(crate) fn sync_before_docking(&self, state: &GuiCommandState) {
@@ -53,7 +54,7 @@ impl DriveWindowUi {
         self.dock.set_open(is_open);
     }
 
-    pub(super) fn draw(ui: &Ui, window: &GuiDriveWindow, asked: &mut Vec<GuiMotionAction>) {
+    pub(super) fn draw(&self, ui: &Ui, window: &GuiDriveWindow, asked: &mut Vec<GuiMotionAction>) {
         let title = if window.is_joint {
             "Drive Joint"
         } else {
@@ -61,10 +62,11 @@ impl DriveWindowUi {
         };
         let mut inputs = window.inputs.clone();
         let size = if inputs.expanded { EXPANDED } else { COMPACT };
-        Self::fit_dockable(ui, DRIVE, POSITION, size);
+        let caption = retitled(title, DRIVE);
+        Self::fit_dockable(ui, &caption, POSITION, size);
         let mut open = true;
-        let caption = format!("{title}###{DRIVE}");
-        Self::dockable_window(ui, &caption, &mut open).build(|| {
+        let shell = Self::dockable_window(ui, &caption, &mut open).sized_for(&self.size, size);
+        shell.build(|| {
             crate::accessibility::record_dialog(ui, title);
             content(ui, window, &mut inputs, asked);
         });

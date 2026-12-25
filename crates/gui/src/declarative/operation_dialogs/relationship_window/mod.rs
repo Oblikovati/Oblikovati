@@ -17,7 +17,7 @@ pub use types::{
 use super::rows::button;
 use crate::accessible_controls::AccessibleControls;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
-use crate::dockable_window::DockableWindow;
+use crate::dockable_window::{ContentSize, DockableWindow, retitled};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 
@@ -33,13 +33,14 @@ const EXPANDED: [f32; 2] = [440., 540.];
 #[derive(Default)]
 pub(crate) struct RelationshipWindowUi {
     dock: DockableState,
+    size: ContentSize,
 }
 
 impl DockableWindow for RelationshipWindowUi {}
 
 impl RelationshipWindowUi {
     pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
-        registry.register::<Self>(PLACE, &self.dock)
+        registry.register::<Self>(&retitled(PLACE, PLACE), &self.dock)
     }
 
     pub(crate) fn sync_before_docking(&self, state: &GuiCommandState) {
@@ -55,12 +56,13 @@ impl RelationshipWindowUi {
         let mut asked = Vec::new();
         match &window.conflict {
             Some(warning) => conflict::draw(ui, *warning, &mut asked),
-            None => Self::constraint_window(ui, window, &mut asked),
+            None => self.constraint_window(ui, window, &mut asked),
         }
         actions.extend(asked.into_iter().map(GuiShellAction::Relationship));
     }
 
     fn constraint_window(
+        &self,
         ui: &Ui,
         window: &GuiRelationshipWindow,
         asked: &mut Vec<GuiRelationshipAction>,
@@ -77,11 +79,12 @@ impl RelationshipWindowUi {
         };
         let tall = shown.expanded || (is_joint && shown.joint.shows_limits);
         let size = if tall { EXPANDED } else { COMPACT };
-        Self::fit_dockable(ui, PLACE, POSITION, size);
+        let caption = retitled(title, PLACE);
+        Self::fit_dockable(ui, &caption, POSITION, size);
         let mut draft = shown.clone();
         let mut open = true;
-        let caption = format!("{title}###{PLACE}");
-        Self::dockable_window(ui, &caption, &mut open).build(|| {
+        let shell = Self::dockable_window(ui, &caption, &mut open).sized_for(&self.size, size);
+        shell.build(|| {
             crate::accessibility::record_dialog(ui, title);
             match draft.kind {
                 GuiConstraintKind::Joint(kind) => {

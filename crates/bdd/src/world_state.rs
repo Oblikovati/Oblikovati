@@ -86,6 +86,8 @@ pub struct AssemblyBddState {
     pub occurrence_names: Vec<String>,
     pub grounded_occurrences: Vec<String>,
     pub relationship_names: Vec<String>,
+    /// The joint whose browser menu the scenario used last; "the joint" in the next checks.
+    pub menu_joint: Option<String>,
     pub selected_occurrence: Option<String>,
     pub active_dialog: Option<String>,
     pub last_error: Option<String>,

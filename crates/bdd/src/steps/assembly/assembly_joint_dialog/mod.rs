@@ -162,7 +162,9 @@ pub(crate) fn ensure_relationships_visible_in_browser(world: &mut BddWorld, expe
 
 pub(super) fn right_click_latest_joint(world: &mut BddWorld) {
     let nodes = a11y_cache::query_cached(world);
-    if let Some(pt) = joint_browser_row(&nodes).and_then(|(_, n)| n.center()) {
+    let row = joint_browser_row(&nodes).map(|(_, row)| row);
+    world.assembly.menu_joint = row.map(|row| row.name.trim().to_owned());
+    if let Some(pt) = row.and_then(|row| row.center()) {
         invalidate_a11y_cache();
         world.right_click_at(pt).expect("right-click joint");
         return;
