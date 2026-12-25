@@ -21,7 +21,7 @@ impl<F: DocumentFiles> Workspace<F> {
         session.map_or_else(Vec::new, |it| it.document().pattern_records())
     }
 
-    /// Where a pattern of the component `seed` puts its copies; nothing changes.
+    /// Where a pattern of the components `seeds` puts the copies of each one; nothing changes.
     ///
     /// # Example
     /// ```
@@ -31,22 +31,22 @@ impl<F: DocumentFiles> Workspace<F> {
     /// let layout = PatternLayout::Rectangular {
     ///     along: [None, None], reversed: [false; 2], counts: [2, 1], spacings: [1.0; 2],
     /// };
-    /// assert!(ws.pattern_places(id, 1, &layout).is_err(), "no assembly is open");
+    /// assert!(ws.pattern_places(id, &[1], &layout).is_err(), "no assembly is open");
     /// ```
     pub fn pattern_places(
         &mut self,
         assembly: DocumentId,
-        seed: u64,
+        seeds: &[u64],
         layout: &PatternLayout,
-    ) -> Result<Vec<Matrix>, WorkspaceError> {
+    ) -> Result<Vec<Vec<Matrix>>, WorkspaceError> {
         let sources = self.state.assembly_sources(assembly);
         let session = self.state.require_assembly(assembly)?;
         let places =
-            AssemblyCommandSlice::pattern_places(session.document(), &sources, seed, layout);
+            AssemblyCommandSlice::pattern_places(session.document(), &sources, seeds, layout);
         Ok(places?)
     }
 
-    /// Make a pattern of the component `seed` as one undo step.
+    /// Make a pattern of the components `seeds` as one undo step.
     ///
     /// # Example
     /// ```
@@ -56,17 +56,17 @@ impl<F: DocumentFiles> Workspace<F> {
     /// let layout = PatternLayout::Rectangular {
     ///     along: [None, None], reversed: [false; 2], counts: [2, 1], spacings: [1.0; 2],
     /// };
-    /// assert!(ws.add_pattern(id, 1, &layout).is_err(), "no assembly is open");
+    /// assert!(ws.add_pattern(id, &[1], &layout).is_err(), "no assembly is open");
     /// ```
     pub fn add_pattern(
         &mut self,
         assembly: DocumentId,
-        seed: u64,
+        seeds: &[u64],
         layout: &PatternLayout,
     ) -> Result<u64, WorkspaceError> {
         let sources = self.state.assembly_sources(assembly);
         let edited = self.edit_assembly(assembly, "Pattern Component", |doc| {
-            AssemblyCommandSlice::add_pattern(doc, &sources, seed, layout)
+            AssemblyCommandSlice::add_pattern(doc, &sources, seeds, layout)
         });
         edited.map(|(id, _)| id)
     }

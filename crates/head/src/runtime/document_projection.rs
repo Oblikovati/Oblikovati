@@ -223,9 +223,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let records = self.workspace.pattern_records().into_iter();
         let rows = records.map(|record| {
             let elements = record.elements.iter().filter_map(|element| {
+                let own = element.occurrences.iter();
                 Some(GuiPatternElement {
                     index: element.index,
-                    occurrence: place(element.occurrence)?,
+                    occurrences: own.map(|own| place(*own)).collect::<Option<_>>()?,
                     suppressed: element.suppressed,
                     independent: element.independent,
                 })

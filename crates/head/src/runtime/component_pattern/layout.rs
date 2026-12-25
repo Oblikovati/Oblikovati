@@ -76,16 +76,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn solved_pattern(&mut self, window: &PatternWindow) -> Solved {
-        let seed = window.seed.as_ref().ok_or_else(String::new)?;
+        if window.seeds.is_empty() {
+            return Err(String::new());
+        }
         let layout = match window.draft.mode {
             GuiPatternMode::Associative => return Err(String::new()),
             GuiPatternMode::Rectangular => self.rectangular_layout(window)?,
             GuiPatternMode::Circular => self.circular_layout(window)?,
         };
         let assembly = window.assembly;
-        let places = self.workspace.pattern_places(assembly, seed.id, &layout);
+        let seeds = window.seed_ids();
+        let places = self.workspace.pattern_places(assembly, &seeds, &layout);
         let places = places.map_err(|cause| cause.to_string())?;
-        Ok((layout, places))
+        // The arrows start at the first component.
+        Ok((layout, places.into_iter().next().unwrap_or_default()))
     }
 
     fn rectangular_layout(&self, window: &PatternWindow) -> Result<PatternLayout, String> {

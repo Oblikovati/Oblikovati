@@ -11,7 +11,7 @@ use crate::{
 fn element(index: usize) -> GuiPatternElement {
     GuiPatternElement {
         index,
-        occurrence: index,
+        occurrences: vec![index],
         ..Default::default()
     }
 }
@@ -51,6 +51,20 @@ fn the_components_of_a_pattern_are_rows_of_its_elements() {
     probe.expand("Element:1");
     assert!(has(&mut probe, "Bolt:1"));
     assert!(!has(&mut probe, "Bolt:2"));
+}
+
+#[test]
+fn an_element_shows_all_its_components() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = patterned(GuiPatternElement {
+        occurrences: vec![0, 1],
+        ..element(1)
+    });
+    probe.expand("Element:2");
+    let labels = probe.labels();
+    for name in ["Bolt:1", "Bolt:2"] {
+        assert!(labels.contains(&name.to_owned()), "{name}: {labels:?}");
+    }
 }
 
 #[test]

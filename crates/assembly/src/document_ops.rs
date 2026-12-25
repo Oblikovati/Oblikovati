@@ -23,6 +23,9 @@ use std::collections::BTreeMap;
 pub(crate) struct StoredWirePattern {
     pub(crate) info: PatternInfo,
     pub(crate) element_occurrences: Vec<u64>,
+    /// One list like `element_occurrences` for each more component that the pattern repeats (#4378).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) others: Vec<Vec<u64>>,
     /// The source of the places; a pattern of the API has none (#4433).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) layout: Option<crate::slices::PatternLayout>,

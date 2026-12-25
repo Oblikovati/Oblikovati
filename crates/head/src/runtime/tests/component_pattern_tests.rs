@@ -7,8 +7,8 @@ use super::{
 };
 use oblikovati_command_core::OriginItem;
 use oblikovati_gui::{
-    GuiBrowserChoice, GuiComponentPattern, GuiPatternAction, GuiPatternChoice, GuiPatternDraft,
-    GuiPatternMode, GuiPatternPick, GuiPatternWindow, GuiShellAction,
+    GuiBrowserChoice, GuiComponentPattern, GuiOccurrencePath, GuiPatternAction, GuiPatternChoice,
+    GuiPatternDraft, GuiPatternMode, GuiPatternPick, GuiPatternWindow, GuiShellAction,
 };
 
 fn choose(rt: &mut Runtime, choice: GuiBrowserChoice) {
@@ -71,19 +71,43 @@ fn with_row_of(columns: &str) -> Runtime {
     rt
 }
 
-/// The second click must not go to the selection of the browser.
-#[test]
-fn a_click_on_another_component_replaces_the_selected_one() {
-    let mut rt = runtime_over_two_boxes();
+fn paths(rt: &mut Runtime) -> Vec<GuiOccurrencePath> {
     let browser = rt.build_frame_commands().browser.expect("a browser");
     let rows = browser.occurrences.iter();
-    let paths: Vec<_> = rows.map(|row| row.path.clone()).collect();
+    rows.map(|row| row.path.clone()).collect()
+}
+
+/// The second click must not go to the selection of the browser.
+#[test]
+fn a_click_on_another_component_replaces_the_preselected_one() {
+    let mut rt = runtime_over_two_boxes();
+    let paths = paths(&mut rt);
     choose(&mut rt, GuiBrowserChoice::Occurrence(paths[0].clone()));
     rt.start_command("Assembly.Pattern").expect("the window");
     frame(&mut rt);
     assert_eq!(window(&mut rt).component, "Box:1");
     choose(&mut rt, GuiBrowserChoice::Occurrence(paths[1].clone()));
     assert_eq!(window(&mut rt).component, "Box:2");
+}
+
+#[test]
+fn each_click_adds_a_component_or_removes_a_selected_one() {
+    let mut rt = opened(GuiPatternMode::Rectangular);
+    let paths = paths(&mut rt);
+    let first = || GuiBrowserChoice::Occurrence(paths[0].clone());
+    choose(&mut rt, first());
+    assert_eq!(window(&mut rt).component, "Box:2, Box:1");
+    choose(&mut rt, first());
+    assert_eq!(window(&mut rt).component, "Box:2");
+    choose(&mut rt, first());
+    pick(&mut rt, GuiPatternPick::Column, OriginItem::XAxis);
+    ask(&mut rt, GuiPatternAction::Accept);
+    let made = pattern(&mut rt);
+    let places = made.elements.iter().map(|it| it.occurrences.clone());
+    assert_eq!(places.collect::<Vec<_>>(), [vec![1, 0], vec![2, 3]]);
+    let (id, choice) = (made.id, GuiPatternChoice::Edit);
+    choose(&mut rt, GuiBrowserChoice::ComponentPattern { id, choice });
+    assert_eq!(window(&mut rt).component, "Box:2, Box:1");
 }
 
 #[test]
@@ -103,8 +127,8 @@ fn a_rectangular_pattern_needs_a_column_direction_only() {
     assert_eq!(rt.status_message(), "Ready");
     let made = pattern(&mut rt);
     assert_eq!(made.name, "Component Pattern 1:1");
-    let places: Vec<_> = made.elements.iter().map(|it| it.occurrence).collect();
-    assert_eq!(places, [1, 2]);
+    let places = made.elements.iter().map(|it| it.occurrences.clone());
+    assert_eq!(places.collect::<Vec<_>>(), [vec![1], vec![2]]);
 }
 
 #[test]
@@ -170,7 +194,7 @@ fn an_element_can_be_suppressed_or_independent() {
     let id = pattern(&mut rt).id;
     let element = |rt: &mut Runtime, choice: GuiPatternChoice| {
         choose(rt, GuiBrowserChoice::ComponentPattern { id, choice });
-        pattern(rt).elements[1]
+        pattern(rt).elements.remove(1)
     };
     assert!(element(&mut rt, GuiPatternChoice::Suppress(1, true)).suppressed);
     assert!(!element(&mut rt, GuiPatternChoice::Suppress(1, false)).suppressed);

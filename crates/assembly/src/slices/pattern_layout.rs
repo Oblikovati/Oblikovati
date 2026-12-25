@@ -9,6 +9,7 @@ use crate::{
     positioning::{Pose, Primitive, placed_point, resolve, vector::Vec3},
     slices::{
         AssemblyCommandSlice, AssemblySources,
+        pattern_components::{fit_elements, places_beside, pose_of, require_seeds},
         wire::wire_err,
         wire_patterns::{compute_pattern_transforms, element_list, store_wire_pattern},
         wire_settle::Before,
@@ -45,13 +46,14 @@ pub enum PatternLayout {
 }
 
 /// One element of a pattern in the order of the layout; the first one is the seed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PatternElement {
     /// The number of the element in the wire requests; the seed is 0.
     pub index: usize,
-    pub occurrence: u64,
+    /// One component for each one that the pattern repeats.
+    pub occurrences: Vec<u64>,
     pub suppressed: bool,
-    /// The user moves this component; the pattern no longer does.
+    /// The user moves the components; the pattern no longer does.
     pub independent: bool,
 }
 
@@ -80,25 +82,33 @@ impl AssemblyDocument {
 }
 
 fn record(doc: &AssemblyDocument, stored: &StoredWirePattern) -> PatternRecord {
-    let own = stored.element_occurrences.iter().enumerate();
-    // The user can delete the component of an element.
-    let present = own.filter_map(|(index, own)| Some((index, doc.find_occurrence(*own).ok()?)));
-    let element = |(index, own): (usize, &crate::AssemblyOccurrenceRecipe)| PatternElement {
-        index,
-        occurrence: own.session_id,
-        suppressed: own.suppressed,
-        independent: stored.independent.contains(&own.session_id),
+    let element = |index: usize| {
+        let own = stored.components(index).into_iter();
+        // The user can delete a component of an element.
+        let rows: Vec<_> = own
+            .filter_map(|own| doc.find_occurrence(own).ok())
+            .collect();
+        let first = rows.first()?;
+        Some(PatternElement {
+            index,
+            occurrences: rows.iter().map(|row| row.session_id).collect(),
+            suppressed: first.suppressed,
+            independent: stored.independent.contains(&first.session_id),
+        })
     };
     PatternRecord {
         id: stored.info.id,
         name: stored.info.name.clone(),
         layout: stored.layout.clone(),
-        elements: present.map(element).collect(),
+        elements: (0..stored.element_occurrences.len())
+            .filter_map(element)
+            .collect(),
     }
 }
 
 impl AssemblyCommandSlice {
-    /// Make a pattern of the component `seed`; returns its number.
+    /// Make a pattern of the components `seeds`; returns its number. The layout is the one of the
+    /// first component, and the others keep their places beside it.
     ///
     /// # Example
     /// ```
@@ -108,14 +118,18 @@ impl AssemblyCommandSlice {
     ///     along: [None, None], reversed: [false; 2], counts: [2, 1], spacings: [1.0; 2],
     /// };
     /// let sources = AssemblySources::default();
-    /// assert!(AssemblyCommandSlice::add_pattern(&mut doc, &sources, 7, &layout).is_err());
+    /// assert!(AssemblyCommandSlice::add_pattern(&mut doc, &sources, &[7], &layout).is_err());
     /// ```
     pub fn add_pattern(
         doc: &mut AssemblyDocument,
         sources: &AssemblySources,
-        seed: u64,
+        seeds: &[u64],
         layout: &PatternLayout,
     ) -> Result<u64, DomainError> {
+        let seed = require_seeds(seeds)?;
+        for other in seeds {
+            let _ = doc.find_occurrence(*other)?;
+        }
         let _ = placements(doc, &sources.components, seed, layout)?;
         let suppressed = doc.find_occurrence(seed)?.suppressed;
         let kind = match layout {
@@ -124,6 +138,9 @@ impl AssemblyCommandSlice {
         };
         let elements = element_list(&[suppressed]);
         let id = store_wire_pattern(doc, kind.into(), elements, vec![seed]).id;
+        let mut stored = pattern(doc, id)?.clone();
+        stored.others = seeds[1..].iter().map(|other| vec![*other]).collect();
+        replace(doc, stored);
         Self::edit_pattern(doc, sources, id, layout)?;
         Ok(id)
     }
@@ -150,8 +167,7 @@ impl AssemblyCommandSlice {
         let mut stored = pattern(doc, id)?.clone();
         let seed = stored.element_occurrences[0];
         let places = placements(doc, &sources.components, seed, layout)?;
-        let copies = &mut stored.element_occurrences;
-        copies.retain(|own| doc.find_occurrence(*own).is_ok());
+        stored.drop_deleted(doc);
         fit_elements(doc, &mut stored, &places)?;
         stored.layout = Some(layout.clone());
         replace(doc, stored);
@@ -159,7 +175,7 @@ impl AssemblyCommandSlice {
         Ok(())
     }
 
-    /// The placement of each element after the seed, without a change of the assembly.
+    /// The placements of the copies of each component, without a change of the assembly.
     ///
     /// # Example
     /// ```
@@ -169,19 +185,24 @@ impl AssemblyCommandSlice {
     ///     along: [None, None], reversed: [false; 2], counts: [2, 1], spacings: [1.0; 2],
     /// };
     /// let sources = AssemblySources::default();
-    /// assert!(AssemblyCommandSlice::pattern_places(&doc, &sources, 1, &layout).is_err());
+    /// assert!(AssemblyCommandSlice::pattern_places(&doc, &sources, &[1], &layout).is_err());
     /// ```
     pub fn pattern_places(
         doc: &AssemblyDocument,
         sources: &AssemblySources,
-        seed: u64,
+        seeds: &[u64],
         layout: &PatternLayout,
-    ) -> Result<Vec<Matrix>, DomainError> {
-        let places = placements(doc, &sources.components, seed, layout)?;
-        Ok(places.into_iter().map(|cells| Matrix { cells }).collect())
+    ) -> Result<Vec<Vec<Matrix>>, DomainError> {
+        let first = require_seeds(seeds)?;
+        let places = placements(doc, &sources.components, first, layout)?;
+        let beside = |seed: &u64| {
+            let own = places_beside(doc, first, *seed, &places)?;
+            Ok(own.into_iter().map(|cells| Matrix { cells }).collect())
+        };
+        seeds.iter().map(beside).collect()
     }
 
-    /// Take the component of an element out of the control of its pattern, or give it back.
+    /// Take the components of an element out of the control of its pattern, or give it back.
     ///
     /// # Example
     /// ```
@@ -197,19 +218,16 @@ impl AssemblyCommandSlice {
         independent: bool,
     ) -> Result<(), DomainError> {
         let mut stored = pattern(doc, id)?.clone();
-        let copies = stored.element_occurrences.iter().skip(1);
-        let occurrence = copies.copied().nth(element.wrapping_sub(1));
-        let occurrence = occurrence.ok_or_else(|| {
-            let last = stored.element_occurrences.len() - 1;
-            wire_err(
-                "pattern element",
-                format!("a copy in 1..={last}, got {element}"),
-            )
-        })?;
+        let last = stored.element_occurrences.len() - 1;
+        if !(1..=last).contains(&element) {
+            let expected = format!("a copy in 1..={last}, got {element}");
+            return Err(wire_err("pattern element", expected));
+        }
+        let own = stored.components(element);
         if independent {
-            stored.independent.insert(occurrence);
+            stored.independent.extend(own);
         } else {
-            stored.independent.remove(&occurrence);
+            stored.independent.retain(|other| !own.contains(other));
         }
         let layout = stored.layout.clone();
         replace(doc, stored);
@@ -233,36 +251,6 @@ fn replace(doc: &mut AssemblyDocument, stored: StoredWirePattern) {
             *own = stored;
         }
     });
-}
-
-/// Give each element after the seed one component at its place.
-fn fit_elements(
-    doc: &mut AssemblyDocument,
-    stored: &mut StoredWirePattern,
-    places: &[Pose],
-) -> Result<(), DomainError> {
-    let seed = stored.element_occurrences[0];
-    let keeps = stored.element_occurrences.len().min(places.len() + 1);
-    for extra in stored.element_occurrences.split_off(keeps) {
-        if !stored.independent.remove(&extra) {
-            doc.remove_occurrence(extra)?;
-        }
-    }
-    for (index, place) in places.iter().enumerate() {
-        match stored.element_occurrences.get(index + 1) {
-            Some(own) if stored.independent.contains(own) => {}
-            Some(own) => doc.set_occurrence_transform(*own, place.to_vec())?,
-            None => {
-                let made = doc.clone_occurrence_with_transform(seed, place.to_vec())?;
-                stored.element_occurrences.push(made);
-            }
-        }
-    }
-    let own = stored.element_occurrences.iter();
-    let suppressed = own.map(|own| Ok(doc.find_occurrence(*own)?.suppressed));
-    let suppressed = suppressed.collect::<Result<Vec<bool>, DomainError>>()?;
-    stored.info.elements = Some(element_list(&suppressed));
-    Ok(())
 }
 
 /// The placement of each element after the seed.
@@ -350,14 +338,6 @@ fn kept_upright(base: &Pose, turned: &Pose, point: Vec3) -> Pose {
         kept[4 * row + 3] += part;
     }
     kept
-}
-
-fn pose_of(doc: &AssemblyDocument, occurrence: u64) -> Result<Pose, DomainError> {
-    let row = doc.find_occurrence(occurrence)?;
-    let placement = row
-        .placement()
-        .map_err(|cause| wire_err("pattern", cause))?;
-    Ok(placement.cells)
 }
 
 /// The geometry of a reference in the assembly.

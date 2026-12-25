@@ -25,7 +25,10 @@ pub(super) struct PatternWindow {
     assembly: DocumentId,
     editing: Option<u64>,
     draft: GuiPatternDraft,
-    seed: Option<OccurrenceInfo>,
+    /// The components that the pattern repeats; the layout is the one of the first component.
+    seeds: Vec<OccurrenceInfo>,
+    /// The components come from the selection before the command, thus the next one replaces them.
+    is_preselected: bool,
     directions: [Option<GuiRelationshipSide>; 3],
     radius_point: Option<GuiRelationshipSide>,
     /// The layout and the places of its copies, or why there are none yet.
@@ -41,7 +44,8 @@ impl PatternWindow {
                 mode,
                 ..GuiPatternDraft::default()
             },
-            seed: None,
+            seeds: Vec::new(),
+            is_preselected: false,
             directions: [None, None, None],
             radius_point: None,
             solved: Err(String::new()),
@@ -53,15 +57,31 @@ impl PatternWindow {
             let label = side.as_ref().map(|side| side.label.clone());
             label.unwrap_or_default()
         };
-        let seed = self.seed.as_ref();
+        let seeds: Vec<_> = self.seeds.iter().map(|seed| seed.name.as_str()).collect();
         GuiPatternWindow {
             is_edit: self.editing.is_some(),
             draft: self.draft.clone(),
-            component: seed.map_or_else(String::new, |seed| seed.name.clone()),
+            component: seeds.join(", "),
             directions: self.directions.each_ref().map(label),
             radius_point: label(&self.radius_point),
             can_accept: self.solved.is_ok(),
             refusal: self.solved.as_ref().err().cloned().unwrap_or_default(),
+        }
+    }
+
+    fn seed_ids(&self) -> Vec<u64> {
+        self.seeds.iter().map(|seed| seed.id).collect()
+    }
+
+    /// Add a component, or remove one that the user selects again.
+    fn choose_seed(&mut self, seed: OccurrenceInfo) {
+        if std::mem::take(&mut self.is_preselected) {
+            self.seeds.clear();
+        }
+        let known = self.seeds.iter().position(|own| own.id == seed.id);
+        match known {
+            Some(index) => drop(self.seeds.remove(index)),
+            None => self.seeds.push(seed),
         }
     }
 }
@@ -82,8 +102,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             assembly.ok_or_else(|| format!("{command}: expected an open assembly in front"))?;
         let selected = self.selected_model_items().to_vec();
         self.show_pattern_window(PatternWindow::new(assembly, mode));
-        if let Some(item) = selected.iter().find(|item| component_number(item).is_ok()) {
+        let components = selected.iter();
+        for item in components.filter(|item| component_number(item).is_ok()) {
             self.offer_pattern_item(item)?;
+        }
+        if let Some(window) = &mut self.frame.pattern {
+            window.is_preselected = true;
         }
         Ok(true)
     }
@@ -109,8 +133,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut window = PatternWindow::new(assembly, GuiPatternMode::Rectangular);
         window.editing = Some(id);
         window.draft.active = None;
-        if let Some(seed) = record.elements.first() {
-            window.seed = Some(self.placed_component(seed.occurrence)?);
+        for seed in record
+            .elements
+            .first()
+            .iter()
+            .flat_map(|it| &it.occurrences)
+        {
+            window.seeds.push(self.placed_component(*seed)?);
         }
         self.read_layout(&mut window, &layout)?;
         self.show_pattern_window(window);
@@ -152,16 +181,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn accept_pattern(&mut self) -> Result<(), String> {
         let window = self.frame.pattern.clone();
         let window = window.ok_or("Pattern Component: expected an open window")?;
-        let (layout, _) = window.solved?;
-        let done = match (window.editing, window.seed) {
-            (Some(id), _) => self.workspace.edit_pattern(window.assembly, id, &layout),
-            (None, Some(seed)) => {
-                let made = self
-                    .workspace
-                    .add_pattern(window.assembly, seed.id, &layout);
+        let (layout, _) = window.solved.clone()?;
+        let (assembly, seeds) = (window.assembly, window.seed_ids());
+        let done = match window.editing {
+            Some(id) => self.workspace.edit_pattern(assembly, id, &layout),
+            None => {
+                let made = self.workspace.add_pattern(assembly, &seeds, &layout);
                 made.map(drop)
             }
-            (None, None) => return Err("Pattern Component: expected a component".into()),
         };
         done.map_err(|cause| cause.to_string())?;
         let _ = self.close_pattern_window();
@@ -224,7 +251,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if pick == GuiPatternPick::Component {
             let seed = self.placed_component(component_number(item)?)?;
-            return self.finish_pattern_pick(|window| window.seed = Some(seed));
+            return self.finish_pattern_pick(|window| window.choose_seed(seed));
         }
         let side = Some(self.relationship_side(item)?);
         self.finish_pattern_pick(|window| match pick {
@@ -241,7 +268,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<(), String> {
         if let Some(window) = &mut self.frame.pattern {
             store(window);
-            // The next click on a component replaces it; a preselected one is often the wrong one.
+            // The next click on a component adds it.
             if window.draft.active != Some(GuiPatternPick::Component) {
                 window.draft.active = None;
             }
@@ -288,7 +315,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         commands.pattern_window = Some(window.shown());
-        if let (Some(seed), Ok((layout, places))) = (&window.seed, &window.solved) {
+        if let (Some(seed), Ok((layout, places))) = (window.seeds.first(), &window.solved) {
             let lines = direction_arrows(&seed.transform, layout, places);
             self.draw_lines(commands, ARROW, &lines);
         }
@@ -298,7 +325,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 const fn prompt(active: Option<GuiPatternPick>) -> &'static str {
     match active {
         None => "Ready",
-        Some(GuiPatternPick::Component) => "Select a component",
+        Some(GuiPatternPick::Component) => "Select components",
         Some(GuiPatternPick::PartPattern) => "Select a feature pattern of a part",
         Some(GuiPatternPick::Column | GuiPatternPick::Row) => "Select an edge or an axis",
         Some(GuiPatternPick::Axis) => "Select an axis, an edge, or a round face",
