@@ -36,7 +36,7 @@ use oblikovati_api::{
         METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{SelectorKind, WireEndpoint};
+use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
 #[cfg(test)]
@@ -175,6 +175,20 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         ("taper", optional_angle_value(r.taper.as_ref(), doc)),
         ("boolean", boolean_value(operation)),
     ])
+}
+
+/// The extent to a face needs that face; the other extents have no such field.
+pub(crate) fn missing_face(
+    command: &str,
+    field: &str,
+    values: &InitialPanelValues,
+) -> Option<String> {
+    let is_to_face = command == COMMAND
+        && field == "to_face"
+        && values.get("extent") == Some(&PanelValue::Choice("ToFace".into()));
+    let is_empty = |items: &PanelValue| matches!(items, PanelValue::Selection(s) if s.is_empty());
+    (is_to_face && values.get(field).is_none_or(is_empty))
+        .then(|| "End Face: expected 1 selected face, got 0".to_owned())
 }
 
 fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {

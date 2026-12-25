@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The creation method in the Mirror panel (#4432).
 use super::{
-    PartFeatureKind as Kind,
+    PartFeatureKind as Kind, PartFeatureSlice,
     args_fixture::{Fixture, chosen, fixture, selected, typed},
     shown_fields::is_shown,
     spec::panel_map,
 };
-use oblikovati_command_core::PanelValue;
+use oblikovati_command_core::{CommandSlice, InteractiveTool, PanelValue, ToolLaunchMode};
 
 type Field = (&'static str, PanelValue);
 
@@ -43,4 +43,24 @@ fn only_a_mirror_of_features_has_a_creation_method() {
         )
     };
     assert!(shown("Features") && !shown("Solid"));
+}
+
+fn mirror_tool() -> Box<dyn InteractiveTool> {
+    let tool = PartFeatureSlice::new(Kind::Mirror).start_tool(ToolLaunchMode::Create);
+    tool.into_option().expect("the tool of a mirror")
+}
+
+/// The solid of the first mode is not a feature, thus the other mode must not keep it.
+#[test]
+fn another_mode_starts_without_sources_and_keeps_the_plane() {
+    let mut tool = mirror_tool();
+    tool.on_panel_edit("sources", selected(["body:0"]));
+    tool.on_panel_edit("mirror_plane", selected(["origin/plane/yz"]));
+    tool.on_panel_edit("mode", chosen("Solid"));
+    assert_eq!(tool.commit_values()["sources"], selected(["body:0"]));
+    tool.on_panel_edit("mode", chosen("Features"));
+    let values = tool.commit_values();
+    assert_eq!(values["sources"], PanelValue::Selection(Vec::new()));
+    assert_eq!(values["mirror_plane"], selected(["origin/plane/yz"]));
+    assert!(!tool.panel_spec().is_valid());
 }

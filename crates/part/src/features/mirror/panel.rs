@@ -5,10 +5,12 @@ use crate::{
     features::{
         panel_input::{PanelInput, PanelRequest},
         pattern_args::HOST_OPTIONS,
+        spec::InitialPanelValues,
     },
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use oblikovati_api::wire::featureargs;
+use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DomainError;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -62,5 +64,21 @@ fn plane(input: &mut PanelInput<'_>) -> Result<String, DomainError> {
     match plane.contains('/') {
         true => Ok(plane),
         false => Err(input.refuse("mirror_plane", "a work plane or an origin plane")),
+    }
+}
+
+/// A mirror of features cannot use a solid, and a mirror of a solid cannot use a feature. Thus
+/// another mode starts with no sources; the plane stays, because both modes use it.
+pub(crate) fn leave_other_sources(
+    command: &str,
+    field: &str,
+    value: &PanelValue,
+    values: &mut InitialPanelValues,
+) {
+    let first = PanelValue::Choice("Solid".into());
+    let is_mode = command == super::SPEC.meta.command_id && field == "mode";
+    // A new panel has no value for a choice that the user did not change yet.
+    if is_mode && values.get(field).unwrap_or(&first) != value {
+        values.insert("sources".into(), PanelValue::Selection(Vec::new()));
     }
 }
