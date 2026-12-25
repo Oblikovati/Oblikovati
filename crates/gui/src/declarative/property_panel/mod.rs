@@ -73,7 +73,8 @@ impl PropertyPanelRenderer {
         let diagnostics = spec.validate();
         // A long panel scrolls above its buttons, thus the user always sees OK and Cancel.
         let spacing = ui.clone_style().item_spacing[1];
-        let reasons = diagnostics::diagnostics_height(ui, &diagnostics);
+        let (faults, hints) = diagnostics::faults_and_hints(&diagnostics);
+        let reasons = diagnostics::diagnostics_height(ui, &faults);
         let buttons = ui.frame_height() + 2.0 * spacing + reasons;
         crate::widget_abi::scrolling_fields(ui, c"##panel-fields", buttons, || {
             controls::draw_presets(ui, &spec.presets, events);
@@ -88,8 +89,9 @@ impl PropertyPanelRenderer {
                 }
             }
             spec.sections = sections;
+            diagnostics::draw_diagnostics(ui, &hints);
         });
-        diagnostics::draw_diagnostics(ui, &diagnostics);
+        diagnostics::draw_diagnostics(ui, &faults);
         ui.separator();
         controls::draw_lifecycle_actions(ui, spec, &diagnostics, events);
     }
