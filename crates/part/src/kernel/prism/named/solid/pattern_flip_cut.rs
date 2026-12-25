@@ -25,7 +25,7 @@ use martensite_tktopalgo::brep_builder_api::BRepBuilderAPITransform;
 
 pub(super) enum PatternPrismSeed {
     Certified(Vec<NamedPrismSnapshot>),
-    SymmetricTaper {
+    TwoSidedTaper {
         shapes: Vec<Shape>,
         resolution: Option<PrismResolution>,
     },
@@ -188,8 +188,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         source: &PatternPrismSource<'_>,
     ) -> Result<PatternPrismSeed, PartFeatureFailure<EvaluationFailure>> {
-        if source.prism.symmetric && source.prism.taper_radians != 0.0 {
-            return self.evaluate_symmetric_taper_seed(feature, source);
+        if source.prism.neutral.is_some() {
+            return self.evaluate_two_sided_taper_seed(feature, source);
         }
         let policy = self
             .resolution
@@ -218,7 +218,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .map_err(wrap)
     }
 
-    fn evaluate_symmetric_taper_seed(
+    fn evaluate_two_sided_taper_seed(
         &mut self,
         feature: FeatureId,
         source: &PatternPrismSource<'_>,
@@ -227,12 +227,12 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let mut resolution = None;
         for selection in prism_profile_selections(&source.prism) {
             let (solid, res) = self
-                .build_symmetric_tapered_solid(source.source, &source.prism, selection)
+                .build_two_sided_tapered_solid(source.source, &source.prism, selection)
                 .map_err(|cause| PartFeatureFailure::Kernel(cause.for_feature(feature)))?;
             resolution = resolution.or(res);
             shapes.push(solid);
         }
-        Ok(PatternPrismSeed::SymmetricTaper { shapes, resolution })
+        Ok(PatternPrismSeed::TwoSidedTaper { shapes, resolution })
     }
 
     pub(super) fn append_transformed_seed_tools(
@@ -244,7 +244,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             PatternPrismSeed::Certified(snaps) => {
                 self.append_certified_tools(snaps, req.motion, req.marker, tools)
             }
-            PatternPrismSeed::SymmetricTaper { shapes, resolution } => {
+            PatternPrismSeed::TwoSidedTaper { shapes, resolution } => {
                 self.append_symmetric_tools(req, shapes, *resolution, tools)
             }
         }
@@ -342,7 +342,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<[f64; 3], String> {
         match seed {
             PatternPrismSeed::Certified(snaps) => self.certified_seed_center(snaps),
-            PatternPrismSeed::SymmetricTaper { shapes, .. } => symmetric_seed_center(shapes),
+            PatternPrismSeed::TwoSidedTaper { shapes, .. } => symmetric_seed_center(shapes),
         }
     }
 
@@ -364,7 +364,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             PatternPrismSeed::Certified(snaps) => {
                 self.transform_certified_profile_shapes(snaps, motion, marker)
             }
-            PatternPrismSeed::SymmetricTaper { shapes, resolution } => {
+            PatternPrismSeed::TwoSidedTaper { shapes, resolution } => {
                 Ok((transform_shapes_by_motion(shapes, motion)?, *resolution))
             }
         }
@@ -408,7 +408,8 @@ fn non_flipped_prism<'a>(prism: &ResolvedSketchPrism<'a>) -> ResolvedSketchPrism
         additional_outputs: prism.additional_outputs,
         displacement: prism.displacement,
         taper_radians: prism.taper_radians,
-        symmetric: prism.symmetric,
+        second_taper_radians: prism.second_taper_radians,
+        neutral: prism.neutral,
         flip_side_to_cut: false,
         thin_feature: prism.thin_feature,
     }

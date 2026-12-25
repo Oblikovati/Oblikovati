@@ -20,6 +20,8 @@ pub enum SelectorKind {
     SketchEntity,
     WorkPlane,
     AnyEntity,
+    /// Where a feature starts or ends: a face, a work plane, or a point.
+    Boundary,
     /// A copy that the pattern in the panel makes.
     Occurrence,
 }
@@ -160,13 +162,6 @@ pub struct PanelSection {
     pub controls: Vec<PanelControlSpec>,
 }
 
-/// Saved preset values applicable to a property panel.
-#[derive(Clone, Debug, PartialEq)]
-pub struct PanelPreset {
-    pub name: String,
-    pub values: Vec<(String, PanelValue)>,
-}
-
 /// Lifecycle action availability (`Apply`, `OK`, `Cancel`) on a property panel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PanelLifecycleActions {
@@ -201,7 +196,6 @@ pub struct PropertyPanelSpec {
     pub sections: Vec<PanelSection>,
     /// Each section is a page behind a tab, and the panel shows one page.
     pub has_pages: bool,
-    pub presets: Vec<PanelPreset>,
     pub actions: PanelLifecycleActions,
     pub diagnostics: Vec<Diagnostic>,
     /// Fields that the user sees but cannot change now, because another field gives their value.
@@ -215,6 +209,10 @@ pub struct PropertyPanelSpec {
     pub locked_fields: BTreeSet<String>,
     /// The values that empty fields have now, such as a size that follows the pointer.
     pub live_values: BTreeMap<String, String>,
+    /// The parameters of the document that a quantity field can name: name, dimension, and value.
+    pub parameters: Vec<(String, Dimension, String)>,
+    /// Choice fields that the user wants as a list, and not as a row of icons.
+    pub list_fields: BTreeSet<String>,
 }
 
 impl PropertyPanelSpec {
@@ -228,7 +226,6 @@ impl PropertyPanelSpec {
             title: title.into(),
             sections: Vec::new(),
             has_pages: false,
-            presets: Vec::new(),
             actions: PanelLifecycleActions::default(),
             diagnostics: Vec::new(),
             disabled_fields: BTreeSet::new(),
@@ -236,6 +233,8 @@ impl PropertyPanelSpec {
             has_small_tables: false,
             locked_fields: BTreeSet::new(),
             live_values: BTreeMap::new(),
+            parameters: Vec::new(),
+            list_fields: BTreeSet::new(),
         }
     }
 

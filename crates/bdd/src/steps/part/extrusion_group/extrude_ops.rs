@@ -6,7 +6,7 @@ use crate::{
         expect,
         part::{
             panel,
-            patterns_work_group::ops::{PlanarFace, planar_faces},
+            patterns_work_group::ops::{PlanarFace, model_tree, planar_faces},
             preview_view,
             shared::open_part_fixture,
         },
@@ -20,7 +20,7 @@ pub(super) const TITLE: &str = "Extrude";
 pub(super) const FIRST: &str = "Extrusion1";
 pub(super) const SECOND: &str = "Extrusion2";
 pub(super) const DIRECTION: &str = "Direction";
-pub(super) const TAPER: &str = "Taper Angle";
+pub(super) const TAPER: &str = "Taper A";
 /// The rectangle of 40 x 30 mm, 8 mm deep (cm³).
 pub(super) const BLOCK_CM3: f64 = 4.0 * 3.0 * 0.8;
 /// The circle with a diameter of 3 mm, 8 mm deep (cm³).
@@ -30,10 +30,28 @@ const HEIGHT_CM: f64 = 1.0e-6; // tol:metric
 
 /// Open Extrude and click the row of the profile sketch in the browser.
 pub(super) fn open_with_profile(world: &mut BddWorld) {
+    open_with_sketch(world, "Sketch1");
+}
+
+/// Open Extrude with the only profile of the sketch that has this name.
+pub(super) fn open_with_sketch(world: &mut BddWorld, sketch: &str) {
     panel::open(world, COMMAND, TITLE);
     panel::make_empty(world, "Profiles");
-    panel::pick_row(world, "Profiles", "Sketch1");
+    panel::pick_row(world, "Profiles", sketch);
     expect::field_value(world, "Profiles", "1");
+}
+
+/// The name of the last feature of the part.
+pub(super) fn newest_feature(world: &BddWorld) -> String {
+    let features = model_tree(world).features.unwrap_or_default();
+    features.last().expect("a feature in the part").name.clone()
+}
+
+/// The volume (cm³) over a rectangle when each side leans out by `degrees` over the depth.
+pub(super) fn frustum_cm3([a, b]: [f64; 2], depth: f64, degrees: f64) -> f64 {
+    let lean = degrees.to_radians().tan();
+    let sides = lean * (a + b) * depth.powi(2);
+    a * b * depth + sides + 4.0 / 3.0 * lean.powi(2) * depth.powi(3)
 }
 
 /// Open the part with a rectangle of 12 x 5 mm, and select this profile.
@@ -89,10 +107,15 @@ pub(super) fn one_solid(world: &BddWorld, volume_cm3: f64) {
     panel::volume_near(world, volume_cm3);
 }
 
-/// The two faces that are normal to Z are at these heights (cm).
+/// The first body has two faces that are normal to Z at these heights (cm).
 pub(super) fn ends_at(world: &BddWorld, low: f64, high: f64) {
+    body_ends_at(world, 0, low, high);
+}
+
+/// The body has two faces that are normal to Z at these heights (cm).
+pub(super) fn body_ends_at(world: &BddWorld, body: usize, low: f64, high: f64) {
     let height = |face: &PlanarFace| face.offset * face.normal[2];
-    let faces = planar_faces(world, 0);
+    let faces = planar_faces(world, body);
     let level = faces.iter().filter(|face| face.normal[2].abs() > 0.5);
     let heights: Vec<f64> = level.map(height).collect();
     let has = |wanted: f64| heights.iter().any(|h| (h - wanted).abs() < HEIGHT_CM);

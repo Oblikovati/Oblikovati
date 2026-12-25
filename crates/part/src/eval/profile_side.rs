@@ -42,6 +42,21 @@ impl EvaluatedPart {
         Ok(!reaches(1.0)? && reaches(-1.0)?)
     }
 
+    /// True when the part has a solid; surfaces do not count.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
+    /// let mut part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let evaluated = PartEvaluationService::new().evaluate(&mut part).unwrap();
+    /// assert!(!evaluated.has_solid());
+    /// ```
+    pub fn has_solid(&self) -> bool {
+        let mut bodies = self.evaluation().ordered_bodies();
+        bodies.any(|body| !body.is_surface())
+    }
+
     /// True when a solid is in this direction from the point.
     fn reaches_solid(&self, point: [f64; 3], direction: [f64; 3]) -> Result<bool, DomainError> {
         let bodies = self.evaluation().ordered_bodies();

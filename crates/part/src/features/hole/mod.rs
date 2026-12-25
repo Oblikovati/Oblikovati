@@ -3,13 +3,15 @@
 
 mod clearance;
 mod edit;
+mod fields;
 mod panel;
 mod placement;
 mod shown;
 mod wire_add;
 
 use crate::features::panel_values::{face_values, length_value};
-pub(crate) use panel::{SEAT, TERMINATION, add_seat, add_termination, panel_request};
+pub(crate) use fields::{SEAT, TERMINATION, bore_note, is_shown, refusal};
+pub(crate) use panel::{add_seat, add_termination, panel_request};
 pub(crate) use placement::{extent, placement_face, position, seat};
 pub(crate) use shown::{extent as extent_values, seat as seat_values};
 pub(crate) use wire_add::wire_add;
@@ -40,6 +42,8 @@ use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
 use serde_json::Value;
 
+pub(crate) const COMMAND: &str = "Modify.Hole";
+
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Hole feature"),
     WireEndpoint::host_command(METHOD_FEATURES_EDIT, "Edit a Hole feature"),
@@ -48,7 +52,7 @@ const WIRE: &[WireEndpoint] = &[
 
 pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
-        command_id: "Modify.Hole",
+        command_id: COMMAND,
         label: "Hole",
         tab: "3D Model",
         category: "Modify",
@@ -64,7 +68,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
         supports_dim_input: true,
         wire_endpoints: WIRE,
     },
-    sections: panel::SECTIONS,
+    sections: fields::SECTIONS,
     primary_quantity_id: Some("diameter"),
     require_positive_primary: true,
     hydrate_edit,
@@ -252,5 +256,7 @@ fn resolve_body_face_key(
     })
 }
 
+#[cfg(test)]
+mod panel_tests;
 #[cfg(test)]
 mod tests;

@@ -9,6 +9,7 @@ mod extrusion_direction;
 mod extrusion_distance_a;
 mod extrusion_distance_b;
 mod extrusion_edit;
+mod extrusion_ends;
 mod extrusion_presets_a;
 mod extrusion_presets_b;
 mod extrusion_priority_extents;

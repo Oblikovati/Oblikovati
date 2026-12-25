@@ -3,6 +3,7 @@
 
 mod boolean_target;
 mod direction;
+pub(crate) mod ends;
 mod extent;
 mod panel;
 mod wire_add;
@@ -21,6 +22,8 @@ use crate::{
         work_geometry::{DatumAngle, DatumLength},
     },
     features::{
+        body_name,
+        field::{NEW_SOLID, note},
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             panel_map, sel_val,
@@ -28,7 +31,6 @@ use crate::{
         wire_helpers::{first_scalar_f64, scalar, scalar_f64_at, wire_err},
     },
 };
-pub(crate) use direction::ASYMMETRIC;
 use oblikovati_api::{
     types::LARGE_ICON_BUTTON,
     wire::{
@@ -36,7 +38,7 @@ use oblikovati_api::{
         METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
+use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
 #[cfg(test)]
@@ -60,19 +62,15 @@ const INPUT_FIELDS: &[FieldBlueprint] = &[FieldBlueprint::Selector {
 }];
 
 const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
-    FieldBlueprint::Choice {
-        id: "extent",
-        label: "Extent",
-        options: &["Distance", "ThroughAll", "ToNext", "ToFace"],
-        default_selected: "Distance",
-        radio: false,
-    },
+    ends::START,
+    ends::START_PLANE,
+    ends::EXTENT,
     FieldBlueprint::Choice {
         id: "direction",
         label: "Direction",
         options: direction::DIRECTIONS,
         default_selected: "Default",
-        radio: false,
+        radio: true,
     },
     FieldBlueprint::Quantity {
         id: "distance",
@@ -80,22 +78,20 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         dimension: Dimension::Length,
         default_expr: "10 mm",
     },
+    ends::END_FACE,
+    ends::OFFSET,
+    ends::REVERSE_OFFSET,
+    ends::SECOND_EXTENT,
     FieldBlueprint::PositiveQuantity {
         id: "distance2",
         label: "Distance B",
         dimension: Dimension::Length,
         default_expr: "10 mm",
     },
-    FieldBlueprint::Selector {
-        id: "to_face",
-        label: "End Face",
-        kind: SelectorKind::Face,
-        min_count: 0,
-        max_count: Some(1),
-    },
+    ends::SECOND_FACE,
     FieldBlueprint::Quantity {
         id: "taper",
-        label: "Taper Angle",
+        label: "Taper A",
         dimension: Dimension::Angle,
         default_expr: "0 deg",
     },
@@ -104,13 +100,20 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         label: "Reverse Taper",
         press: direction::reverse_taper,
     },
+    ends::SECOND_TAPER,
+    FieldBlueprint::Button {
+        id: "swap_sides",
+        label: "Swap Sides",
+        press: ends::swap_sides,
+    },
     FieldBlueprint::Choice {
         id: "boolean",
         label: "Boolean",
-        options: &["Join", "Cut", "Intersect", "NewBody"],
+        options: &["Join", "Cut", "Intersect", NEW_SOLID],
         default_selected: "Join",
         radio: true,
     },
+    note(body_name::FIELD, "Body Name"),
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[
@@ -137,9 +140,9 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
         alias: "E",
         primary_word: "EXTRUDE",
         aliases: &["EXT"],
-        syntax: "EXTRUDE (profile) <distance> [Join|Cut|Intersect|NewBody]",
+        syntax: "EXTRUDE (profile) <distance> [Join|Cut|Intersect|NewSolid]",
         prompt: "Select profile and enter extrusion distance",
-        options: &["Join", "Cut", "Intersect", "NewBody", "Symmetric"],
+        options: &["Join", "Cut", "Intersect", "NewSolid", "Symmetric"],
         default_chord: Some("Shift+E"),
         button_style: LARGE_ICON_BUTTON,
         min_picks: 1,
@@ -160,35 +163,20 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let (extent, face) = panel::shown_extent(&r);
     let outputs = r.additional_outputs.iter().map(|output| &output.selection);
     let profiles = std::iter::once(&r.selection).chain(outputs);
     let profiles = profiles.filter_map(|profile| profile_tag(doc, r.sketch, profile));
     let operation = d.boolean_target().map(|target| target.operation());
-    panel_map([
+    let second_taper = r.second_taper.as_ref().or(r.taper.as_ref());
+    let mut values = panel_map([
         ("profiles", sel_val(profiles.collect())),
-        ("extent", choice_value(extent)),
         ("direction", choice_value(direction::shown(&r))),
-        ("distance", panel::shown_distance(&r, doc)),
-        ("distance2", direction::shown_second_distance(&r, doc)),
-        ("to_face", sel_val(face.into_iter().collect())),
         ("taper", optional_angle_value(r.taper.as_ref(), doc)),
+        ("taper2", optional_angle_value(second_taper, doc)),
         ("boolean", boolean_value(operation)),
-    ])
-}
-
-/// The extent to a face needs that face; the other extents have no such field.
-pub(crate) fn missing_face(
-    command: &str,
-    field: &str,
-    values: &InitialPanelValues,
-) -> Option<String> {
-    let is_to_face = command == COMMAND
-        && field == "to_face"
-        && values.get("extent") == Some(&PanelValue::Choice("ToFace".into()));
-    let is_empty = |items: &PanelValue| matches!(items, PanelValue::Selection(s) if s.is_empty());
-    (is_to_face && values.get(field).is_none_or(is_empty))
-        .then(|| "End Face: expected 1 selected face, got 0".to_owned())
+    ]);
+    values.extend(ends::shown(&r, doc));
+    values
 }
 
 fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {

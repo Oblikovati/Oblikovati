@@ -6,7 +6,7 @@ use oblikovati_command_core::{CustomViewId, PanelValue};
 use oblikovati_foundation::{Diagnostic, Severity};
 
 #[test]
-fn generic_property_panel_renders_all_controls_presets_validation_and_custom_views() {
+fn generic_property_panel_renders_all_controls_validation_and_custom_views() {
     let mut panel = GenericPropertyPanel::default();
     let spec = full_test_panel_spec();
     panel.open(spec);
@@ -15,8 +15,6 @@ fn generic_property_panel_renders_all_controls_presets_validation_and_custom_vie
     assert_eq!(panel.trigger_ok(), Some(PropertyPanelEvent::Ok));
     assert_eq!(panel.trigger_apply(), Some(PropertyPanelEvent::Apply));
 
-    let preset_events = panel.apply_preset("10 mm Cut");
-    assert_eq!(preset_events.len(), 4);
     assert!(
         panel
             .edit_field("label", PanelValue::Text(String::new()))
@@ -148,6 +146,18 @@ fn draw_into(
     widgets
 }
 
+/// Draw two frames, and give the events of the panel.
+pub(super) fn events_of_frames(
+    panel: &mut GenericPropertyPanel,
+    ctx: &mut imgui::Context,
+) -> Vec<PropertyPanelEvent> {
+    let mut events = Vec::new();
+    for _ in 0..2 {
+        draw_into(panel, ctx, &mut events);
+    }
+    events
+}
+
 /// Click the widget `label`, and give the widgets of the window after the click.
 pub(super) fn click(
     panel: &mut GenericPropertyPanel,
@@ -159,7 +169,7 @@ pub(super) fn click(
 }
 
 /// Click the widget `label`, and give the events of the panel.
-fn click_events(
+pub(super) fn click_events(
     panel: &mut GenericPropertyPanel,
     ctx: &mut imgui::Context,
     label: &str,

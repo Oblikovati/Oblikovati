@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The bore that lets a metric fastener through (ISO 273).
+//! The bore that lets a fastener through (ISO 273 for metric sizes, ASME B18.2.8 for inch sizes).
 use crate::{
     feature::hole::{HoleFastenerFit, HoleFastenerSpec},
     features::wire_helpers::wire_err,
@@ -7,7 +7,21 @@ use crate::{
 use oblikovati_api::wire::featureargs::HoleClearance;
 use oblikovati_foundation::DomainError;
 
-const STANDARD: &str = "ISO 273";
+const METRIC: &str = "ISO 273";
+const INCH: &str = "ASME B18.2.8";
+
+/// The nominal size, and the bore in inches for a close, a medium, and a free fit.
+const INCH_BORES: &[(&str, [f64; 3])] = &[
+    ("#2", [0.094, 0.102, 0.116]),
+    ("#4", [0.120, 0.129, 0.144]),
+    ("#6", [0.154, 0.170, 0.185]),
+    ("#8", [0.180, 0.196, 0.213]),
+    ("#10", [0.206, 0.221, 0.238]),
+    ("1/4", [0.266, 0.281, 0.297]),
+    ("5/16", [0.328, 0.344, 0.359]),
+    ("3/8", [0.391, 0.406, 0.422]),
+    ("1/2", [0.531, 0.562, 0.609]),
+];
 
 /// The nominal size, and the bore in mm for a close, a medium, and a free fit.
 const BORES: &[(&str, [f64; 3])] = &[
@@ -45,28 +59,51 @@ const BORES: &[(&str, [f64; 3])] = &[
 pub(super) fn clearance_bore(
     request: &HoleClearance,
 ) -> Result<(HoleFastenerSpec, f64), DomainError> {
-    let standard = request.standard.trim();
-    if !standard.is_empty() && !standard.eq_ignore_ascii_case(STANDARD) {
-        let subject = format!("hole clearance standard {standard:?}");
-        return Err(wire_err(subject, STANDARD));
-    }
     let (fit, column) = fit(&request.fit)?;
-    // The pitch does not change the bore, so M6 and M6x1 are the same fastener here.
-    let size = request.fastener.trim().split(['x', 'X']).next();
-    let size = size.unwrap_or_default();
-    let row = BORES.iter().find(|(name, _)| *name == size);
-    let (size, bores) = row.ok_or_else(|| {
-        let sizes: Vec<_> = BORES.iter().map(|(name, _)| *name).collect();
+    let (size, bores, is_metric) = size_row(&request.fastener).ok_or_else(|| {
+        let rows = BORES.iter().chain(INCH_BORES);
+        let sizes: Vec<_> = rows.map(|(name, _)| *name).collect();
         let subject = format!("hole clearance fastener {:?}", request.fastener);
         wire_err(subject, format!("one of {}", sizes.join(", ")))
     })?;
+    let (standard, fastener_type) = match is_metric {
+        true => (METRIC, "Metric"),
+        false => (INCH, "Inch"),
+    };
+    let given = request.standard.trim();
+    if !given.is_empty() && !given.eq_ignore_ascii_case(standard) {
+        let subject = format!("hole clearance standard {given:?} of {size}");
+        return Err(wire_err(subject, standard));
+    }
     let fastener = HoleFastenerSpec {
-        standard: STANDARD.into(),
-        fastener_type: "Metric".into(),
-        size: (*size).into(),
+        standard: standard.into(),
+        fastener_type: fastener_type.into(),
+        size: size.into(),
         fit,
     };
-    Ok((fastener, bores[column] / 10.0))
+    Ok((fastener, bores[column]))
+}
+
+/// The name of a size, its bores in cm, and if it is a metric size.
+fn size_row(fastener: &str) -> Option<(&'static str, [f64; 3], bool)> {
+    // The pitch does not change the bore, so M6 and M6x1 are the same fastener here.
+    let size = fastener.trim().split(['x', 'X']).next().unwrap_or_default();
+    let find = |rows: &'static [(&'static str, [f64; 3])], unit: f64| {
+        let row = rows.iter().find(|(name, _)| *name == size)?;
+        Some((row.0, row.1.map(|bore| bore * unit)))
+    };
+    let metric = find(BORES, 0.1).map(|(name, bores)| (name, bores, true));
+    metric.or_else(|| find(INCH_BORES, 2.54).map(|(name, bores)| (name, bores, false)))
+}
+
+/// The bore in cm for a size and a fit of the panel.
+pub(super) fn clearance_size(size: &str, fit: &str) -> Option<f64> {
+    let column = match fit {
+        "Close" => 0,
+        "Loose" => 2,
+        _ => 1,
+    };
+    size_row(size).map(|(_, bores, _)| bores[column])
 }
 
 fn fit(text: &str) -> Result<(HoleFastenerFit, usize), DomainError> {

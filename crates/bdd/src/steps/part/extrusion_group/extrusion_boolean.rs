@@ -75,7 +75,7 @@ fn then_assert_original_shape(world: &mut BddWorld) {
 #[when("Extrude uses New Solid with Distance A 8 mm and zero taper")]
 fn when_preview_separate_boss(world: &mut BddWorld) {
     set_eight_millimeters(world);
-    change_boolean(world, "NewBody");
+    change_boolean(world, "New Solid");
 }
 
 #[when("Body Name is replaced with b and OK is clicked")]

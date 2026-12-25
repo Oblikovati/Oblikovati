@@ -246,7 +246,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             PropertyPanelEvent::Confirm => self.commit_panel_tool(false),
             PropertyPanelEvent::Apply => self.commit_panel_tool(true),
             PropertyPanelEvent::Cancel => self.escape_active_interaction(),
-            PropertyPanelEvent::PresetSelected(_) => {}
+            PropertyPanelEvent::OpenParameters => self.run_command_or_status("Manage.Parameters"),
+            PropertyPanelEvent::Preset(action) => self.apply_preset_action(action),
+            PropertyPanelEvent::SelectorStyle { .. } => {}
         }
     }
 
@@ -260,7 +262,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.hold_view_for(field_id);
     }
 
-    fn apply_panel_field_change(&mut self, field_id: &str, value: PanelValue) {
+    pub(super) fn apply_panel_field_change(&mut self, field_id: &str, value: PanelValue) {
         if self.shell.active_shell_panel().is_some() {
             self.edit_shell_panel_field(field_id, value);
             return;
@@ -327,8 +329,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .repl()
             .active_tool()
             .is_some_and(|t| super::prompt_modals::is_sketch_command_id(t.command_id()));
+        let used = self.new_feature_settings();
         match self.commit_open_tool(keep_open) {
             Ok(msg) => {
+                self.note_used_settings(used);
                 if !is_sketch_tool {
                     self.clear_active_sketch_for_part_feature();
                 }

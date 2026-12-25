@@ -4,16 +4,13 @@
 mod panel;
 mod wire_parse;
 
-use crate::features::{
-    panel_values::{body_values, choice_value, feature_values},
-    pattern_fields::{advanced, creation_method},
-};
+use crate::features::pattern_fields::{advanced, creation_method};
+use panel::hydrate_edit;
 pub(crate) use panel::{leave_other_sources, panel_request};
 
 use self::wire_parse::{
-    MirrorPlaneArgs, build_feature_mirror_recipe, build_solid_mirror_from_wire,
-    format_custom_mirror_plane, mirror_plane_args, parse_custom_mirror_plane, parse_mirror_mode,
-    parse_selector_list, resolve_feature_selector,
+    MirrorPlaneArgs, build_feature_mirror_recipe, build_solid_mirror_from_wire, mirror_plane_args,
+    parse_custom_mirror_plane, parse_mirror_mode, parse_selector_list, resolve_feature_selector,
 };
 use crate::{
     document::PartDocument,
@@ -28,10 +25,8 @@ use crate::{
         part::PartFeatureDefinition,
     },
     features::{
-        spec::{
-            FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            panel_map, sel_val,
-        },
+        field::{NEW_SOLID, picks},
+        spec::{FieldBlueprint, PartSliceMeta, PartSliceSpec, SectionBlueprint},
         wire_helpers::{
             ResolvedPlaneRef,
             dto::{json_selector_str, primary_solid_body_key, resolve_body_selector},
@@ -46,7 +41,7 @@ use oblikovati_api::{
         METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
+use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
 use serde_json::Value;
@@ -56,6 +51,9 @@ const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_EDIT, "Edit a Mirror feature"),
     WireEndpoint::host_query(METHOD_FEATURES_GET, "Inspect a Mirror feature"),
 ];
+
+/// The surfaces that a mirror of a solid also copies.
+pub(crate) const SURFACES: &str = "surfaces";
 
 const FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Selector {
@@ -76,14 +74,14 @@ const FIELDS: &[FieldBlueprint] = &[
         id: "mode",
         label: "Mirror Mode",
         options: &["Features", "Solid"],
-        default_selected: "Solid",
+        default_selected: panel::FIRST_MODE,
         radio: true,
     },
     FieldBlueprint::Choice {
         id: "operation",
         label: "Solid Output",
-        options: &["NewSolid", "Join"],
-        default_selected: "NewSolid",
+        options: &[NEW_SOLID, "Join"],
+        default_selected: NEW_SOLID,
         radio: true,
     },
     FieldBlueprint::Toggle {
@@ -91,6 +89,13 @@ const FIELDS: &[FieldBlueprint] = &[
         label: "Remove Original",
         default_checked: false,
     },
+    picks(
+        SURFACES,
+        "Include Work/Surface Features",
+        SelectorKind::Body,
+        0,
+        None,
+    ),
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[
@@ -152,53 +157,6 @@ pub(crate) fn wire_add(
         json_name(v, "Mirror"),
         PartFeatureDefinition::Mirror(Box::new(def)),
     ))
-}
-
-fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
-    let PartFeatureDefinition::Mirror(d) = def else {
-        return InitialPanelValues::new();
-    };
-    let r = d.recipe();
-    let (mode, operation) = mirror_labels(r.mode, r.solid_operation);
-    let sources = match r.mode {
-        MirrorMode::Features => feature_values(&r.sources),
-        MirrorMode::Solid => body_values(r.target_body.iter().chain(&r.additional_target_bodies)),
-    };
-    panel_map([
-        ("sources", sources),
-        ("mirror_plane", sel_val(vec![mirror_plane_tag(r)])),
-        ("mode", choice_value(mode)),
-        ("operation", choice_value(operation)),
-        ("remove_original", PanelValue::Toggle(r.remove_original)),
-        ("creation_method", choice_value(r.compute_method.label())),
-    ])
-}
-
-fn mirror_plane_tag(r: &MirrorRecipe) -> String {
-    match r.plane_ref {
-        Some(MirrorPlaneRef::Origin(MirrorOriginPlane::Xy)) => "origin/plane/xy".into(),
-        Some(MirrorPlaneRef::Origin(MirrorOriginPlane::Xz)) => "origin/plane/xz".into(),
-        Some(MirrorPlaneRef::Origin(MirrorOriginPlane::Yz)) => "origin/plane/yz".into(),
-        Some(MirrorPlaneRef::WorkPlane(id)) => format!("plane/{}", id.0),
-        Some(MirrorPlaneRef::Custom { origin, normal }) => {
-            format_custom_mirror_plane(origin, normal)
-        }
-        None => format_custom_mirror_plane(r.origin, r.normal),
-    }
-}
-
-fn mirror_labels(mode: MirrorMode, op: MirrorSolidOperation) -> (&'static str, &'static str) {
-    let m = if mode == MirrorMode::Features {
-        "Features"
-    } else {
-        "Solid"
-    };
-    let o = if op == MirrorSolidOperation::Join {
-        "Join"
-    } else {
-        "NewSolid"
-    };
-    (m, o)
 }
 
 fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<FeatureScalar> {
@@ -474,7 +432,7 @@ fn apply_mirror_operation(
     if recipe.mode == MirrorMode::Features && op == MirrorSolidOperation::Join {
         return Err(wire_err(
             format!("edit mirror operation {raw:?} in Features mode"),
-            "NewSolid in Features mode, or Solid/Body mode for Join",
+            "New Solid in Features mode, or Solid/Body mode for Join",
         ));
     }
     recipe.solid_operation = op;

@@ -32,6 +32,8 @@ impl PatternPanel {
     pub(super) fn open_on(&self, world: &mut BddWorld, source: &str) {
         world.part.last_volume_cm3 = Some(body_volume_cm3(world, 0));
         panel::open(world, self.command, self.title);
+        // The click that gives the keyboard to a new window can select a feature before this.
+        panel::make_empty(world, SOURCES);
         panel::pick_row(world, SOURCES, source);
         one_source(world);
     }

@@ -63,6 +63,7 @@ fn rectangular_pattern_rejects_non_positive_secondary_quantities() {
 fn hole_rejects_non_positive_depth_and_disables_ok() {
     let mut tool = make_tool(PartFeatureKind::Hole);
     let _ = tool.on_panel_edit("placement", PanelValue::Selection(vec!["face:1".into()]));
+    let _ = tool.on_panel_edit("termination", PanelValue::Choice("Distance".into()));
     assert!(tool.panel_spec().is_valid());
     assert!(matches!(
         tool.on_panel_edit("depth", PanelValue::Expression("0 mm".into())),

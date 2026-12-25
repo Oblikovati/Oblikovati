@@ -38,6 +38,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         self.shell.open_part_property_panel(kind, spec);
         self.part_panel.activate(kind);
+        self.start_with_presets();
         self.status_message = kind.viewport_prompt().to_owned();
         if mode == ToolLaunchMode::Create {
             self.use_selection_in_panel();

@@ -5,6 +5,9 @@ mod add_registry;
 mod arg_edit;
 mod arg_schema;
 mod bend_part;
+mod body_name;
+#[cfg(test)]
+mod body_name_tests;
 mod body_rows;
 mod chamfer;
 mod circular_pattern;
@@ -129,6 +132,8 @@ mod emboss_wrap_tests;
 mod export_objects_tests;
 #[cfg(test)]
 mod extrude_direction_tests;
+#[cfg(test)]
+mod extrude_ends_tests;
 #[cfg(test)]
 mod extrude_side_tests;
 #[cfg(test)]

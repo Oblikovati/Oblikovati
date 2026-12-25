@@ -6,7 +6,7 @@ use super::revolve_core::{
     select_profile,
 };
 use crate::{
-    steps::{expect, part::panel},
+    steps::{expect, part::panel, shell::live_controls::nodes},
     world::BddWorld,
 };
 use cucumber::{gherkin::Step, given, then, when};
@@ -52,8 +52,9 @@ fn direction_uses_icons(world: &mut BddWorld) {
 
 #[when("Dropdown is selected from Selector Style")]
 fn switch_direction_to_dropdown(world: &mut BddWorld) {
-    panel::press(world, "Selector Style", "button");
+    panel::press(world, "Direction menu", "button");
     panel::press(world, "Dropdown", "list item");
+    panel::has_style(world, DIRECTION, "Dropdown");
 }
 
 #[then("Direction displays Default in a dropdown")]
@@ -132,9 +133,19 @@ fn set_angle_a(world: &mut BddWorld, step: &Step) {
 
 #[then("a red validation indicator appears and OK is disabled")]
 #[then("the field reports Out of Range and OK is disabled")]
-#[then("a validation indicator appears and OK is disabled")]
 fn field_reports_out_of_range(world: &mut BddWorld) {
     angle_refused(world);
+}
+
+/// A step of Revolve and of Hole.
+#[then("a validation indicator appears and OK is disabled")]
+fn a_reason_shows_and_ok_is_disabled(world: &mut BddWorld) {
+    if nodes(world).iter().any(|node| node.name == ANGLE) {
+        return angle_refused(world);
+    }
+    // The other fields give their reason as "<field>: expected <shape>, got <value>".
+    expect::text_shown(world, &["expected", "got"]);
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[then("the error indicator clears and OK is enabled")]

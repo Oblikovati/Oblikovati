@@ -1,0 +1,336 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Where the extrusion of the panel starts, and where each of its sides ends (#4424, #4425).
+use super::direction::{self, ASYMMETRIC};
+use crate::document::PartDocument;
+use crate::feature::sketch_prism::{ExtrudeEndCondition, SketchPrismExtent, SketchPrismRecipe};
+use crate::features::{
+    field::{choice, picks, quantity, size, toggle},
+    panel_input::{PanelInput, point_text},
+    panel_values::{choice_value, length_value},
+    spec::{FieldBlueprint, InitialPanelValues, expr_val, sel_val},
+    wire_helpers::dto::format_plane_ref,
+};
+use oblikovati_command_core::{PanelValue, SelectorKind};
+use oblikovati_foundation::{Dimension, DomainError};
+use serde_json::{Map, Value, json};
+
+const SKETCH_PLANE: &str = "Sketch Plane";
+const REFERENCE: &str = "Reference";
+
+pub(super) const START: FieldBlueprint =
+    choice("start", "From", &[SKETCH_PLANE, REFERENCE], SKETCH_PLANE);
+pub(super) const START_PLANE: FieldBlueprint = picks(
+    "from_face",
+    "Start Plane",
+    SelectorKind::WorkPlane,
+    0,
+    Some(1),
+);
+pub(super) const EXTENT: FieldBlueprint = choice(
+    "extent",
+    "Extent",
+    &[
+        "Distance",
+        "Through All",
+        "To Next",
+        "To Face",
+        "Offset From Face",
+    ],
+    "Distance",
+);
+pub(super) const END_FACE: FieldBlueprint =
+    picks("to_face", "End Face", SelectorKind::Boundary, 0, Some(1));
+pub(super) const OFFSET: FieldBlueprint = size("offset", "Offset", Dimension::Length, "10 mm");
+pub(super) const REVERSE_OFFSET: FieldBlueprint = toggle("reverse_offset", "Reverse Offset", false);
+pub(super) const SECOND_EXTENT: FieldBlueprint = choice(
+    "extent2",
+    "Extent B",
+    &["Distance", "Through All", "To Next", "To Face"],
+    "Distance",
+);
+pub(super) const SECOND_FACE: FieldBlueprint =
+    picks("to_face2", "End Face B", SelectorKind::Boundary, 0, Some(1));
+pub(super) const SECOND_TAPER: FieldBlueprint =
+    quantity("taper2", "Taper B", Dimension::Angle, "0 deg");
+
+/// The fields and the arguments of one side.
+struct Side {
+    extent: &'static str,
+    distance: &'static str,
+    face: &'static str,
+    args: [&'static str; 4],
+}
+
+const FIRST: Side = Side {
+    extent: "extent",
+    distance: "distance",
+    face: "to_face",
+    args: ["extent", "distance", "toFace", "toVertexGeom"],
+};
+const SECOND: Side = Side {
+    extent: "extent2",
+    distance: "distance2",
+    face: "to_face2",
+    args: ["extent2", "distance2", "toFace2", "toVertexGeom2"],
+};
+const ENDS: &[(&str, &str)] = &[
+    ("Distance", "distance"),
+    ("Through All", "through-all"),
+    ("To Next", "to-next"),
+    ("To Face", "to-face"),
+    ("Offset From Face", "offset-from-surface"),
+];
+
+/// The value of a choice; a field without a value has its default.
+fn chosen<'a>(values: &'a InitialPanelValues, field: &str, default: &'a str) -> &'a str {
+    match values.get(field) {
+        Some(PanelValue::Choice(choice)) => choice,
+        _ => default,
+    }
+}
+
+/// Two references give the start and the end, thus there is no direction to choose.
+fn is_between(values: &InitialPanelValues) -> bool {
+    chosen(values, "start", "") == REFERENCE && chosen(values, "extent", "") == "To Face"
+}
+
+fn is_asymmetric(values: &InitialPanelValues) -> bool {
+    chosen(values, "direction", "") == ASYMMETRIC && !is_between(values)
+}
+
+/// If the panel shows a field for the choices of the user.
+pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
+    let first = chosen(values, "extent", "Distance");
+    let second = chosen(values, "extent2", "Distance");
+    match field {
+        "from_face" => chosen(values, "start", "") == REFERENCE,
+        "direction" => !is_between(values),
+        "distance" => first == "Distance",
+        "to_face" => matches!(first, "To Face" | "Offset From Face"),
+        "offset" | "reverse_offset" => first == "Offset From Face",
+        "extent2" | "taper2" | "swap_sides" => is_asymmetric(values),
+        "distance2" => is_asymmetric(values) && second == "Distance",
+        "to_face2" => is_asymmetric(values) && second == "To Face",
+        _ => true,
+    }
+}
+
+/// A visible selector of a start or an end that has no reference.
+pub(crate) fn missing_face(field: &str, values: &InitialPanelValues) -> Option<String> {
+    let label = match field {
+        "from_face" => "Start Plane",
+        "to_face" => "End Face",
+        "to_face2" => "End Face B",
+        _ => return None,
+    };
+    let is_empty = |items: &PanelValue| matches!(items, PanelValue::Selection(s) if s.is_empty());
+    let is_missing = is_shown(field, values) && values.get(field).is_none_or(is_empty);
+    is_missing.then(|| format!("{label}: Select Face or a different reference, got 0 of 1"))
+}
+
+/// The arguments for the start, the two ends, the direction, and the tapers.
+pub(super) fn arguments(input: &mut PanelInput<'_>) -> Result<Map<String, Value>, DomainError> {
+    let mut args = side(input, &FIRST)?;
+    let start = input.choice_as("start", &[(SKETCH_PLANE, ""), (REFERENCE, REFERENCE)])?;
+    if start.is_empty() {
+        input.not_applicable(&["from_face"]);
+    } else {
+        let extent = match args["extent"].as_str() {
+            Some("distance") => "distance-from-face",
+            Some("to-face") => "from-to",
+            _ => return Err(input.refuse("start", "the extent Distance, or ToFace with a plane")),
+        };
+        args.insert("extent".into(), json!(extent));
+        args.insert("fromFace".into(), json!(input.plane_ref("from_face")?));
+    }
+    let taper = input.nonzero_expression("taper")?;
+    args.extend(taper.map(|taper| ("taper".into(), json!(taper))));
+    if args["extent"] == "from-to" {
+        input.not_applicable(&["direction"]);
+        without_second_side(input);
+        return Ok(args);
+    }
+    match direction::argument(input)? {
+        Some(ASYMMETRIC) => second_side(input, &mut args)?,
+        direction => {
+            without_second_side(input);
+            args.extend(direction.map(|name| ("direction".into(), json!(name))));
+        }
+    }
+    Ok(args)
+}
+
+fn without_second_side(input: &mut PanelInput<'_>) {
+    input.not_applicable(&["extent2", "distance2", "to_face2", "taper2"]);
+}
+
+fn second_side(
+    input: &mut PanelInput<'_>,
+    args: &mut Map<String, Value>,
+) -> Result<(), DomainError> {
+    let second = side(input, &SECOND)?;
+    let from_distance = matches!(
+        args["extent"].as_str(),
+        Some("distance" | "distance-from-face")
+    );
+    if from_distance && second["extent2"] == "distance" {
+        args.insert("secondDistance".into(), second["distance2"].clone());
+    } else {
+        args.extend(second);
+    }
+    let taper = input.expression("taper2")?;
+    let is_tapered = args.contains_key("taper") || input.nonzero_expression("taper2")?.is_some();
+    // Without this argument the second side has the taper of the first one.
+    args.extend(is_tapered.then(|| ("secondTaper".into(), json!(taper))));
+    Ok(())
+}
+
+fn side(input: &mut PanelInput<'_>, side: &Side) -> Result<Map<String, Value>, DomainError> {
+    let extent = input.choice_as(side.extent, ENDS)?;
+    let [extent_arg, distance_arg, _, _] = side.args;
+    let mut args = Map::from_iter([(extent_arg.to_owned(), json!(extent))]);
+    match extent {
+        "distance" => {
+            args.insert(distance_arg.into(), json!(input.expression(side.distance)?));
+            input.not_applicable(&[side.face]);
+        }
+        "to-face" | "offset-from-surface" => {
+            args.extend(target(input, side)?);
+            input.not_applicable(&[side.distance]);
+        }
+        _ => input.not_applicable(&[side.distance, side.face]),
+    }
+    if side.extent == FIRST.extent {
+        args.extend(offset(input, extent)?);
+    }
+    Ok(args)
+}
+
+fn offset(input: &mut PanelInput<'_>, extent: &str) -> Result<Map<String, Value>, DomainError> {
+    if extent != "offset-from-surface" {
+        input.not_applicable(&["offset", "reverse_offset"]);
+        return Ok(Map::new());
+    }
+    let mut args = Map::from_iter([("offset".to_owned(), json!(input.expression("offset")?))]);
+    let is_reversed = input.toggle("reverse_offset")?;
+    args.extend(is_reversed.then(|| ("reverseOffset".to_owned(), json!(true))));
+    Ok(args)
+}
+
+/// A point gives the plane through it that is parallel to the sketch.
+fn target(input: &mut PanelInput<'_>, side: &Side) -> Result<Map<String, Value>, DomainError> {
+    let [extent_arg, _, face_arg, vertex_arg] = side.args;
+    let item = input.single_pick(side.face)?;
+    let is_point = item.contains(',') || item.trim_start_matches("origin/").starts_with("point/");
+    if !is_point {
+        let face = input.plane_ref(side.face)?;
+        return Ok(Map::from_iter([(face_arg.to_owned(), json!(face))]));
+    }
+    if input.choice_as(side.extent, ENDS)? != "to-face" {
+        return Err(input.refuse(side.face, "a face or a plane for an offset"));
+    }
+    let points = input.points(side.face)?;
+    Ok(Map::from_iter([
+        (extent_arg.to_owned(), json!("to-vertex")),
+        (vertex_arg.to_owned(), json!(points[0])),
+    ]))
+}
+
+/// The panel values for the start and the ends of an existing extrusion.
+///
+/// A form that the panel does not have becomes the nearest choice; the edit then finds a different
+/// feature and refuses.
+pub(super) fn shown(recipe: &SketchPrismRecipe, doc: &PartDocument) -> InitialPanelValues {
+    let mut values = InitialPanelValues::new();
+    let depth = length_value(&recipe.displacement[2], doc);
+    let mut start = |plane| {
+        values.insert("start".into(), choice_value(REFERENCE));
+        values.insert("from_face".into(), sel_val(vec![format_plane_ref(plane)]));
+    };
+    match &recipe.extent {
+        None => _ = values.insert("distance".into(), depth),
+        Some(SketchPrismExtent::DistanceFromPlane { from }) => {
+            start(from);
+            values.insert("distance".into(), depth);
+        }
+        Some(SketchPrismExtent::ToFace { to }) => values.extend(shown_face(&FIRST, to)),
+        Some(SketchPrismExtent::FromTo { from, to }) => {
+            start(from);
+            values.extend(shown_face(&FIRST, to));
+        }
+        Some(SketchPrismExtent::Directional { first, second }) => {
+            values.extend(shown_side(&FIRST, first, doc));
+            let second = second.as_ref();
+            values.extend(
+                second
+                    .map(|end| shown_side(&SECOND, end, doc))
+                    .unwrap_or_default(),
+            );
+        }
+        Some(SketchPrismExtent::ThroughAll { .. }) => {
+            values.insert("extent".into(), choice_value("Through All"));
+        }
+    }
+    if let Some(second) = &recipe.second_depth {
+        values.insert("distance2".into(), length_value(second, doc));
+    }
+    values
+}
+
+fn shown_face(
+    side: &Side,
+    face: &crate::feature::work_plane::WorkPlaneReference,
+) -> InitialPanelValues {
+    InitialPanelValues::from([
+        (side.extent.into(), choice_value("To Face")),
+        (side.face.into(), sel_val(vec![format_plane_ref(face)])),
+    ])
+}
+
+fn shown_side(side: &Side, end: &ExtrudeEndCondition, doc: &PartDocument) -> InitialPanelValues {
+    let named = |name| InitialPanelValues::from([(side.extent.into(), choice_value(name))]);
+    match end {
+        ExtrudeEndCondition::Blind { distance } => {
+            let mut values = named("Distance");
+            values.insert(side.distance.into(), length_value(distance, doc));
+            values
+        }
+        ExtrudeEndCondition::UpToNext => named("To Next"),
+        ExtrudeEndCondition::UpToSurface { target } => shown_face(side, target),
+        ExtrudeEndCondition::UpToVertex { point } => {
+            let mut values = named("To Face");
+            values.insert(side.face.into(), sel_val(vec![point_text(*point)]));
+            values
+        }
+        ExtrudeEndCondition::OffsetFromSurface {
+            target,
+            offset,
+            reverse_offset,
+        } => {
+            let mut values = shown_face(side, target);
+            values.insert(side.extent.into(), choice_value("Offset From Face"));
+            values.insert("offset".into(), length_value(offset, doc));
+            values.insert("reverse_offset".into(), PanelValue::Toggle(*reverse_offset));
+            values
+        }
+        ExtrudeEndCondition::ThroughAll | ExtrudeEndCondition::UpToBody { .. } => {
+            named("Through All")
+        }
+    }
+}
+
+/// Exchange the distances, the ends, and the tapers of the two sides.
+pub(super) fn swap_sides(values: &mut InitialPanelValues) {
+    let defaults = [
+        ("extent", "extent2", choice_value("Distance")),
+        ("distance", "distance2", expr_val(10.0, "mm")),
+        ("to_face", "to_face2", sel_val(Vec::new())),
+        ("taper", "taper2", expr_val(0.0, "deg")),
+    ];
+    for (first, second, default) in defaults {
+        let one = values.remove(first).unwrap_or_else(|| default.clone());
+        let other = values.remove(second).unwrap_or(default);
+        values.insert(first.into(), other);
+        values.insert(second.into(), one);
+    }
+}

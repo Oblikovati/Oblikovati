@@ -7,9 +7,7 @@ use crate::{
         expect,
         part::{
             panel, preview_view,
-            shared::{
-                click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
-            },
+            shared::{ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel},
         },
     },
     world::BddWorld,
@@ -60,17 +58,22 @@ fn given_native_fixture_preview_4(world: &mut BddWorld) {
 
 #[when("the From reference control is activated")]
 fn when_activate_from(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+    panel::choose(world, "From", "Reference");
+    panel::choose(world, "Extent", "To Face");
 }
 
 #[then("missing From and To references show Select Face")]
-fn then_both_faces_required(_world: &mut BddWorld) {
-    expect::not_implemented("missing From and To references show Select Face");
+fn then_both_faces_required(world: &mut BddWorld) {
+    for field in ["Start Plane", "End Face"] {
+        panel::field_holds(world, field, "0/1");
+        expect::text_shown(world, &[&format!("{field}: Select Face")]);
+    }
 }
 
 #[then("OK is disabled without a shaded solid preview")]
-fn then_missing_faces_disable_extrusion(_world: &mut BddWorld) {
-    expect::not_implemented("OK is disabled without a shaded solid preview");
+fn then_missing_faces_disable_extrusion(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], false);
+    preview_view::absent(world);
 }
 
 #[then("no reference means disabled OK")]
@@ -80,17 +83,20 @@ fn then_missing_faces_disable_extrusion_2(world: &mut BddWorld) {
 
 #[when("the reference control is restored")]
 fn when_restore_numeric(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+    panel::choose(world, "Extent", "Distance");
+    panel::choose(world, "From", "Sketch Plane");
 }
 
 #[then("Sketch Plane and the numeric distance preview return")]
-fn then_numeric_preview_returns(_world: &mut BddWorld) {
-    expect::not_implemented("Sketch Plane and the numeric distance preview return");
+fn then_numeric_preview_returns(world: &mut BddWorld) {
+    panel::field_holds(world, "From", "Sketch Plane");
+    panel::field_holds(world, "Distance", "10 mm");
+    preview_view::shown(world);
 }
 
 #[when("the user activates the termination control")]
 fn when_activate_to(world: &mut BddWorld) {
-    panel::choose(world, "Extent", "ToFace");
+    panel::choose(world, "Extent", "To Face");
 }
 
 #[then("a To reference selector appears")]

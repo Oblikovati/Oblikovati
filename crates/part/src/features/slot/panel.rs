@@ -23,7 +23,7 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[
             toggle("extend_start", "Extend Start", false),
         ],
     ),
-    open_section("end", "Termination", TERMINATION),
+    open_section("behavior", "Behavior", TERMINATION),
     open_section("seat", "Seat", SEAT),
 ];
 

@@ -37,7 +37,9 @@ impl EngineDeclarativeDocks {
             }
             PropertyPanelEvent::Cancel => self.cancel_active_shell_panel(),
             PropertyPanelEvent::SelectorActivated { .. }
-            | PropertyPanelEvent::PresetSelected(_) => {}
+            | PropertyPanelEvent::SelectorStyle { .. }
+            | PropertyPanelEvent::OpenParameters
+            | PropertyPanelEvent::Preset(_) => {}
         }
     }
 

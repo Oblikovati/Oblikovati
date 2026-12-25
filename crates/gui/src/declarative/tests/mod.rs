@@ -17,10 +17,13 @@ mod drawing_panels_tests;
 mod drawing_table_rows_tests;
 mod motion_window_tests;
 mod panel_input_tests;
+mod panel_menu_tests;
+mod panel_preset_tests;
 mod panel_section_tests;
 mod panel_table_tests;
 mod panel_tests;
 mod part_panels_tests;
+mod preset_store_tests;
 mod prompt_prefs_tests;
 mod relationship_window_tests;
 mod shell_panels_tests;
@@ -34,22 +37,13 @@ use super::*;
 use oblikovati_api::types::PART_RIBBON;
 use oblikovati_command_core::{
     BindableOperation, BindingScope, CommandAvailability, CommandCatalog, CommandDescriptor,
-    CustomViewId, InteractiveTool, KeyboardRouter, PanelControlSpec, PanelPreset, PanelSection,
-    PanelValue, PropertyPanelSpec, SelectorKind, ShortcutChord, ToolPick, ToolStepOutcome,
-    TriggerMode,
+    CustomViewId, InteractiveTool, KeyboardRouter, PanelControlSpec, PanelSection, PanelValue,
+    PropertyPanelSpec, SelectorKind, ShortcutChord, ToolPick, ToolStepOutcome, TriggerMode,
 };
 use oblikovati_foundation::Dimension;
 
 pub(super) fn full_test_panel_spec() -> PropertyPanelSpec {
     let mut spec = PropertyPanelSpec::new("Create.Extrude", "Extrude");
-    spec.presets.push(PanelPreset {
-        name: "10 mm Cut".into(),
-        values: vec![
-            ("distance".into(), PanelValue::Expression("10 mm".into())),
-            ("operation".into(), PanelValue::Choice("Cut".into())),
-            ("flip".into(), PanelValue::Toggle(true)),
-        ],
-    });
     spec.sections.push(PanelSection {
         id: "geometry".into(),
         title: "Input Geometry".into(),

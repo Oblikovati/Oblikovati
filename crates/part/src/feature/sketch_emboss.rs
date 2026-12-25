@@ -134,7 +134,8 @@ impl ResolvedSketchEmboss<'_> {
             additional_outputs: letters.map_or(&[], |letters| &letters.others),
             displacement: [0.0, 0.0, signed_depth],
             taper_radians: self.taper,
-            symmetric: false,
+            second_taper_radians: 0.0,
+            neutral: None,
             flip_side_to_cut: false,
             thin_feature: None,
         }

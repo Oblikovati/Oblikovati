@@ -106,6 +106,25 @@ fn the_panel_of_an_existing_feature_takes_clicks_and_has_a_preview() {
     only_item(&tool.commit_values()["override_faces"]);
 }
 
+/// The panel of a feature that did not change yet showed the model without a mark (#4425).
+#[test]
+fn an_edit_without_a_change_shows_the_faces_of_the_feature() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = runtime_over_box();
+    let part = rt.workspace().active_document().unwrap().as_part().unwrap();
+    let solid = part.document().features().features().last().unwrap().id();
+    let solid = oblikovati_foundation::FeatureId::new(solid.0).unwrap();
+    settle(&mut rt);
+    let accepted = rt.current_scene().clone();
+    rt.open_feature_edit(solid).unwrap();
+    settle(&mut rt);
+    assert_ne!(*rt.current_scene(), accepted, "{}", rt.status_message);
+    let cancel = DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Cancel);
+    rt.handle_gui_event(&cancel);
+    settle(&mut rt);
+    assert_eq!(*rt.current_scene(), accepted);
+}
+
 /// The scenarios accept a pattern with Enter in the field of its count (#4432).
 #[test]
 fn enter_in_a_field_makes_the_feature_of_the_panel() {

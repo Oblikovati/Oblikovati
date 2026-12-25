@@ -2,10 +2,14 @@
 //! Generic `PropertyPanelRenderer` driving Create & Edit feature panels from
 //! `oblikovati_command_core::PropertyPanelSpec` with zero per-feature dialog structs.
 
+mod choices;
 mod controls;
 pub(super) mod diagnostics;
+mod icons;
 mod inputs;
 mod pages;
+mod parameter_menu;
+mod preset_row;
 mod table;
 mod triggers;
 mod values;
@@ -13,6 +17,7 @@ mod values;
 #[cfg(test)]
 pub(crate) use inputs::fitted_width;
 
+use crate::declarative::panel_presets::PresetAction;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use imgui::Ui;
@@ -34,7 +39,14 @@ pub enum PropertyPanelEvent {
         field_id: String,
         kind: SelectorKind,
     },
-    PresetSelected(String),
+    Preset(PresetAction),
+    /// The user wants a choice field as a list, or as a row of icons. The panel keeps it.
+    SelectorStyle {
+        field_id: String,
+        is_list: bool,
+    },
+    /// Show the table with the parameters of the document.
+    OpenParameters,
     Apply,
     Ok,
     /// Enter in a field of a panel that can be accepted. A sketch tool uses Enter for its sizes,
@@ -50,7 +62,7 @@ pub type CustomViewDrawer<'a> = &'a mut dyn FnMut(&Ui, &CustomViewId);
 pub struct PropertyPanelRenderer;
 
 impl PropertyPanelRenderer {
-    /// Render the interior controls, presets, diagnostics, and lifecycle actions of `spec`.
+    /// Render the interior controls, diagnostics, and lifecycle actions of `spec`.
     ///
     /// # Example
     /// ```no_run
@@ -77,7 +89,6 @@ impl PropertyPanelRenderer {
         let reasons = diagnostics::diagnostics_height(ui, &faults);
         let buttons = ui.frame_height() + 2.0 * spacing + reasons;
         crate::widget_abi::scrolling_fields(ui, c"##panel-fields", buttons, || {
-            controls::draw_presets(ui, &spec.presets, events);
             let mut sections = std::mem::take(&mut spec.sections);
             let fields = inputs::FieldStates::of(spec);
             let (selector, drawer) = (active_selector, &mut custom_drawer);
@@ -106,11 +117,13 @@ pub struct GenericPropertyPanel {
     open: DockableState,
     spec: Option<PropertyPanelSpec>,
     active_selector: Option<String>,
-    selected_preset: Option<String>,
+    presets: preset_row::PresetControls,
     first_corner: Option<[f32; 2]>,
     bounds: Option<[[f32; 2]; 2]>,
     /// The state of the Preview box; a panel that makes no feature has none.
     preview: Option<bool>,
+    /// The choice fields that the user wants as a list, in the panels of all features.
+    list_fields: std::collections::BTreeSet<String>,
 }
 
 impl DockableWindow for GenericPropertyPanel {}
@@ -144,7 +157,7 @@ impl GenericPropertyPanel {
     /// ```
     pub fn open(&mut self, spec: PropertyPanelSpec) {
         self.active_selector = first_selector_id(&spec);
-        self.selected_preset = None;
+        self.presets = preset_row::PresetControls::default();
         self.preview = None;
         self.spec = Some(spec);
         self.open.set_open(true);
@@ -221,7 +234,7 @@ impl GenericPropertyPanel {
         self.spec = None;
         self.bounds = None;
         self.active_selector = None;
-        self.selected_preset = None;
+        self.presets = preset_row::PresetControls::default();
         self.open.set_open(false);
     }
 
@@ -328,27 +341,6 @@ impl GenericPropertyPanel {
         }
     }
 
-    /// Programmatically apply a named preset to the active spec, returning emitted events.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_gui::GenericPropertyPanel;
-    /// let mut panel = GenericPropertyPanel::default();
-    /// assert!(panel.apply_preset("Default").is_empty());
-    /// ```
-    pub fn apply_preset(&mut self, preset_name: &str) -> Vec<PropertyPanelEvent> {
-        let Some(spec) = self.spec.as_mut() else {
-            return Vec::new();
-        };
-        let Some(preset) = spec.presets.iter().find(|p| p.name == preset_name).cloned() else {
-            return Vec::new();
-        };
-        self.selected_preset = Some(preset.name.clone());
-        let mut events = vec![PropertyPanelEvent::PresetSelected(preset.name)];
-        apply_preset_values(spec, preset.values, &mut events);
-        events
-    }
-
     /// Programmatically edit one control value (used by headless tests and automation).
     ///
     /// # Example
@@ -408,6 +400,7 @@ impl GenericPropertyPanel {
         let (window, size) = pages::window_for(spec);
         let title = format!("{}###{window}", spec.title);
         let _ = self.open.set_title(&title);
+        spec.list_fields.clone_from(&self.list_fields);
         let mut open = true;
         crate::widget_abi::window_size(ui, size, imgui::Condition::FirstUseEver);
         if let Some(corner) = self.first_corner {
@@ -416,27 +409,20 @@ impl GenericPropertyPanel {
         let sel = &mut self.active_selector;
         let preview = &mut self.preview;
         let bounds = &mut self.bounds;
+        let presets = &mut self.presets;
         Self::dockable_window(ui, &title, &mut open).build(|| {
             *bounds = Some(crate::widget_abi::window_bounds(ui));
             if let Some(shown) = preview {
                 controls::draw_preview_switch(ui, shown);
+                presets.draw_advanced_menu(ui, events);
+                let command = spec.title.trim_start_matches("Edit ").to_owned();
+                presets.draw(ui, &command, events);
             }
             PropertyPanelRenderer::draw_spec(ui, spec, sel, custom_drawer, events);
         });
+        choices::take_styles(events, &mut self.list_fields);
         open
     }
-}
-
-fn apply_preset_values(
-    spec: &mut PropertyPanelSpec,
-    values: Vec<(String, PanelValue)>,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    let changed = values.into_iter().filter_map(|(field_id, value)| {
-        values::apply_value_to_spec(spec, &field_id, &value)
-            .then_some(PropertyPanelEvent::FieldChanged { field_id, value })
-    });
-    events.extend(changed);
 }
 
 fn first_selector_id(spec: &PropertyPanelSpec) -> Option<String> {

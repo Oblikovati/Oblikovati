@@ -9,12 +9,13 @@ use crate::{
         expect,
         part::{
             panel,
-            patterns_work_group::ops::{assert_solids, body_volume_cm3},
+            patterns_work_group::ops::{assert_solids, body_count, body_volume_cm3},
             preview_view,
             shared::open_part_fixture,
         },
         shell::workspace_viewport_group::common::set_view_orientation,
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -35,8 +36,8 @@ fn block_changed_by(world: &BddWorld, change_cm3: f64) {
 }
 
 fn change_boolean(world: &mut BddWorld, operation: &str) {
-    panel::press(world, operation, "radio button");
-    expect::radio_chosen(world, operation);
+    // The field can be a list, because a step before this one can change its style.
+    panel::choose(world, "Boolean", operation);
 }
 
 #[given(
@@ -102,8 +103,9 @@ fn create_full_turn_join_revolve(world: &mut BddWorld) {
 #[when("Boolean selector style is changed to Dropdown")]
 fn switch_boolean_style_to_dropdown(world: &mut BddWorld) {
     reopen(world, SOLID);
-    panel::press(world, "Selector Style", "button");
+    panel::press(world, "Boolean menu", "button");
     panel::press(world, "Dropdown", "list item");
+    panel::has_style(world, "Boolean", "Dropdown");
 }
 
 #[then("the current selection is named Join")]
@@ -113,7 +115,10 @@ fn boolean_selection_is_join(world: &mut BddWorld) {
 
 #[then("Join Cut Intersect and New Solid are listed")]
 fn all_four_booleans_listed(world: &mut BddWorld) {
+    panel::press(world, "Boolean", "list item");
     expect::text_shown(world, &["Join", "Cut", "Intersect", "New Solid"]);
+    // A click on the selected row closes the open list and changes nothing.
+    panel::press(world, "Join", "list item");
 }
 
 #[when("Cut is selected and OK is clicked")]
@@ -167,17 +172,20 @@ fn edit_cut_to_intersect_and_reopen(world: &mut BddWorld) {
 
 #[when("New Solid is selected")]
 fn select_new_solid(world: &mut BddWorld) {
-    change_boolean(world, "NewBody");
+    change_boolean(world, "New Solid");
 }
 
 #[then("Body Name displays Solid2 and a preview appears")]
 fn body_name_displays_solid2(world: &mut BddWorld) {
-    expect::field_value(world, "Body Name", "Solid2");
+    panel::field_holds(world, "Body Name", "Solid2");
     preview_view::shown_on_a_side(world);
 }
 
 #[then("the block and revolved shape are visible")]
 fn block_and_revolved_shape_visible(world: &mut BddWorld) {
+    // The step that clicks OK does not wait for the new solid.
+    let two_solids = || (body_count(world) == 2).then_some(());
+    wait_for(std::time::Duration::from_secs(15), two_solids);
     assert_solids(world, 2);
     let block = world.part.last_volume_cm3.expect("the volume of the block");
     let volumes = body_volume_cm3(world, 0) + body_volume_cm3(world, 1);

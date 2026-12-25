@@ -5,8 +5,8 @@ use oblikovati_api::wire::SubmitCommandLineArgs;
 use oblikovati_command_core::{
     BindableOperation, BindingScope, CommandAvailability, CommandCatalog, CommandDescriptor,
     CommandRepl, CommandToken, CustomViewId, InteractiveTool, KeyboardRouter, PanelControlSpec,
-    PanelPreset, PanelSection, PanelValue, PropertyPanelSpec, RouteDecision, SelectorKind,
-    ShortcutChord, ToolPick, ToolStepOutcome, TriggerMode,
+    PanelSection, PanelValue, PropertyPanelSpec, RouteDecision, SelectorKind, ShortcutChord,
+    ToolPick, ToolStepOutcome, TriggerMode,
 };
 use oblikovati_foundation::{Diagnostic, Dimension, FeatureId, Severity};
 use oblikovati_gui::declarative::{
@@ -173,14 +173,6 @@ fn extra_section() -> PanelSection {
 
 fn rich_panel_spec() -> PropertyPanelSpec {
     let mut spec = PropertyPanelSpec::new("Create.Extrude", "Extrude");
-    spec.presets.push(PanelPreset {
-        name: "10 mm Cut".into(),
-        values: vec![("distance".into(), PanelValue::Expression("10 mm".into()))],
-    });
-    spec.presets.push(PanelPreset {
-        name: "20 mm Join".into(),
-        values: vec![("operation".into(), PanelValue::Choice("Join".into()))],
-    });
     spec.sections.push(primary_section());
     spec.sections.push(extra_section());
     spec.sections.push(PanelSection {
@@ -348,7 +340,6 @@ fn property_panel_and_engine_accessors_render_via_frame_with_declarative() {
         engine.open_property_panel(rich_panel_spec());
         engine.update_property_panel(rich_panel_spec());
         let out = render_decl(engine, &ctx, &[], [f32::NAN, 0.0]);
-        let out = click_widget(engine, &ctx, &out, "10 mm Cut");
         let out = click_widget(engine, &ctx, &out, "Flip");
         let _ = click_widget(engine, &ctx, &out, "Cut");
         exercise_engine_accessors(engine);

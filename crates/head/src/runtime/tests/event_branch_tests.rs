@@ -112,7 +112,9 @@ fn runtime_events_input_routing_and_display_host_errors_achieve_full_branch_cove
         },
     ));
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
-        PropertyPanelEvent::PresetSelected("Default".into()),
+        PropertyPanelEvent::Preset(
+            oblikovati_gui::declarative::panel_presets::PresetAction::SaveNew,
+        ),
     ));
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
         PropertyPanelEvent::Cancel,

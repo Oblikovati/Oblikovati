@@ -7,7 +7,6 @@ use crate::GuiAccessibleWidget;
 /// A long first section, and a second one that is closed until the user opens it.
 fn spec_with_closed_section() -> PropertyPanelSpec {
     let mut spec = full_test_panel_spec();
-    spec.presets.clear();
     let boxes = |name: &str, count: usize| {
         let toggle = |at: usize| PanelControlSpec::Toggle {
             id: format!("{name}{at}"),

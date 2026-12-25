@@ -31,6 +31,7 @@ mod in_place_view;
 mod linked_documents;
 mod new_window_options;
 mod open_document;
+mod panel_body_name;
 mod panel_values;
 mod part_panel_commit;
 mod pattern_members;

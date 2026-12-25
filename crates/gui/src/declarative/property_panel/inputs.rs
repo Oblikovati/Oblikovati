@@ -2,12 +2,11 @@
 //! The typed fields of a property panel: a value, a refused value, or the value of an empty field.
 
 use super::PropertyPanelEvent;
-use super::diagnostics::error_text;
-use crate::{
-    GuiAccessibleRole, accessible_controls::AccessibleControls, widget_abi::StyleColorGuard,
-};
+use super::{diagnostics::error_text, parameter_menu::draw_parameter_menu};
+use crate::{GuiAccessibleRole, widget_abi::StyleColorGuard};
 use imgui::{StyleColor, Ui};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
+use oblikovati_foundation::Dimension;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// What the owner of the panel says about its fields.
@@ -16,6 +15,8 @@ pub(super) struct FieldStates<'a> {
     refused: &'a BTreeSet<String>,
     locked: &'a BTreeSet<String>,
     live: &'a BTreeMap<String, String>,
+    pub(super) parameters: &'a [(String, Dimension, String)],
+    pub(super) lists: &'a BTreeSet<String>,
 }
 
 impl<'a> FieldStates<'a> {
@@ -25,6 +26,8 @@ impl<'a> FieldStates<'a> {
             refused: &spec.refused_fields,
             locked: &spec.locked_fields,
             live: &spec.live_values,
+            parameters: &spec.parameters,
+            lists: &spec.list_fields,
         }
     }
 
@@ -102,14 +105,24 @@ fn draw_lock(ui: &Ui, label: &str) {
     shackle.rounding(side * 0.18).build();
 }
 
+/// Draw a field for a size or an expression; false when `control` is a different control.
 pub(super) fn draw_quantity_input(
     ui: &Ui,
-    (id, label): (&str, &str),
-    expression: &mut String,
-    parameter_menu: bool,
+    control: &mut PanelControlSpec,
+    parameters: &[(String, Dimension, String)],
     events: &mut Vec<PropertyPanelEvent>,
-) {
-    let button = if parameter_menu { fx_width(ui) } else { 0.0 };
+) -> bool {
+    let PanelControlSpec::QuantityInput {
+        id,
+        label,
+        dimension,
+        expression,
+        parameter_menu,
+    } = control
+    else {
+        return false;
+    };
+    let button = if *parameter_menu { fx_width(ui) } else { 0.0 };
     ui.set_next_item_width(field_width(ui, label, button));
     let changed = ui
         .input_text(format!("{label}##qty-{id}"), expression)
@@ -118,24 +131,30 @@ pub(super) fn draw_quantity_input(
     crate::accessibility::record_input(ui, label, expression, true);
     if changed {
         events.push(PropertyPanelEvent::FieldChanged {
-            field_id: id.to_owned(),
+            field_id: id.clone(),
             value: PanelValue::Expression(expression.clone()),
         });
     }
     push_confirm(ui, events);
-    if parameter_menu {
-        draw_parameter_menu(ui, id);
+    if *parameter_menu {
+        draw_parameter_menu(ui, (id, label, *dimension), parameters, events);
     }
+    true
 }
 
 /// Enter in the field that was drawn last accepts the panel, after the change of the field.
 fn push_confirm(ui: &Ui, events: &mut Vec<PropertyPanelEvent>) {
+    if enter_pressed(ui) {
+        events.push(PropertyPanelEvent::Confirm);
+    }
+}
+
+/// Whether the user ended the field that was drawn last with Enter.
+pub(super) fn enter_pressed(ui: &Ui) -> bool {
     // The library ends the text input at Enter, thus the field has no focus in this frame.
     let keys = [imgui::Key::Enter, imgui::Key::KeypadEnter];
     let is_enter = keys.into_iter().any(|key| ui.is_key_pressed_no_repeat(key));
-    if is_enter && ui.is_item_deactivated() {
-        events.push(PropertyPanelEvent::Confirm);
-    }
+    is_enter && ui.is_item_deactivated()
 }
 
 /// The room for a field before its label and a button of `button` pixels.
@@ -155,14 +174,4 @@ pub(crate) fn fitted_width(line: f32, others: f32) -> f32 {
 fn fx_width(ui: &Ui) -> f32 {
     let style = ui.clone_style();
     ui.calc_text_size("fx")[0] + 2.0 * style.frame_padding[0] + style.item_spacing[0]
-}
-
-fn draw_parameter_menu(ui: &Ui, id: &str) {
-    ui.same_line();
-    if ui.small_push_button(format!("fx##fx-{id}")) {
-        ui.open_popup(format!("##fx-popup-{id}"));
-    }
-    if let Some(_popup) = ui.popup_menu(format!("##fx-popup-{id}")) {
-        ui.muted_text("Enter expression or parameter name");
-    }
 }

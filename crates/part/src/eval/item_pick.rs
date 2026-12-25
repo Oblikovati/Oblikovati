@@ -123,6 +123,7 @@ impl EvaluatedPart {
             SelectorKind::WorkPlane => self.plane_item(&sight),
             SelectorKind::Body => self.body_item(&sight),
             SelectorKind::AnyEntity => self.any_item(&snapshot, &sight),
+            SelectorKind::Boundary => self.boundary_item(&snapshot, &sight),
             SelectorKind::Edge => Ok(self.edge_hit(&sight)?.map(|(edge, _)| edge)),
             // Only the panel knows the occurrences of a pattern that is not accepted.
             SelectorKind::Occurrence => Err(eval_err("pick_item occurrence", "a pattern panel")),
@@ -169,6 +170,21 @@ impl EvaluatedPart {
         match self.edge_hit(sight)? {
             Some((edge, _)) => Ok(Some(edge)),
             None => self.plane_item(sight),
+        }
+    }
+
+    /// The smallest boundary under the cursor: a point, then a plane, then a curved face.
+    fn boundary_item(
+        &self,
+        snapshot: &PartEvalSnapshot,
+        sight: &Sight<'_>,
+    ) -> Result<Option<String>, DomainError> {
+        if let Some(point) = self.point_item(snapshot, sight)? {
+            return Ok(Some(point));
+        }
+        match self.plane_item(sight)? {
+            Some(plane) => Ok(Some(plane)),
+            None => self.face_item(sight),
         }
     }
 

@@ -3,9 +3,12 @@
 
 use crate::steps::expect;
 use crate::{
-    steps::part::shared::{
-        assert_text_absent, assert_text_visible, click_part_widget, execute_part_command,
-        open_part_fixture, tap_part_key, type_part_text,
+    steps::part::{
+        panel, preset_ops,
+        shared::{
+            assert_text_visible, click_part_widget, execute_part_command, open_part_fixture,
+            tap_part_key, type_part_text,
+        },
     },
     world::BddWorld,
 };
@@ -63,69 +66,66 @@ fn error_clears_preview_updates_ok_enabled(_world: &mut BddWorld) {
 )]
 fn open_revolve_profile_and_activate_properties(world: &mut BddWorld, command: String) {
     open_part_fixture(world, "fixtures/cad/revolve/revolve-profile.opd");
-    execute_part_command(world, &format!("Part.{command}"));
+    panel::open(world, &format!("Create.{command}"), &command);
 }
 
 #[given("Hide Presets is checked and no preset is selected")]
 fn hide_presets_checked_no_preset(world: &mut BddWorld) {
-    assert_text_absent(world, "No Preset");
+    preset_ops::row_shown(world, true);
+    preset_ops::set_row_shown(world, false);
 }
 
 #[when("the user clears Hide Presets in Advanced Settings")]
 fn clear_hide_presets(world: &mut BddWorld) {
-    click_part_widget(world, "Advanced Settings");
-    click_part_widget(world, "Hide Presets");
+    preset_ops::set_row_shown(world, true);
 }
 
 #[then(
     "a No Preset selector, add button and management button appear between the breadcrumb and Input Geometry"
 )]
 fn preset_row_appears_between_breadcrumb_and_input_geometry(world: &mut BddWorld) {
-    assert_text_visible(world, "No Preset");
+    preset_ops::row_shown(world, true);
+    preset_ops::is_above(world, "Input Geometry");
 }
 
 #[when("the user opens preset management")]
 fn open_preset_management_menu(world: &mut BddWorld) {
-    click_part_widget(world, "Preset");
+    preset_ops::open_settings(world);
 }
 
 #[then("Save Current, Rename Current and Delete Current are disabled")]
 fn preset_current_actions_disabled(world: &mut BddWorld) {
-    assert_text_visible(world, "Save Current");
-    assert_text_visible(world, "Rename Current");
-    assert_text_visible(world, "Delete Current");
+    preset_ops::current_is_unavailable(world);
 }
 
 #[then("the new-command default offers Last Used, Use Current Preset and No Preset")]
 fn new_command_default_offers_all_three(world: &mut BddWorld) {
-    assert_text_visible(world, "Last Used");
-    assert_text_visible(world, "Use Current Preset");
-    assert_text_visible(world, "No Preset");
+    preset_ops::offers_starts(world);
 }
 
 #[then("Recently Used and No Preset are checked in their respective groups in a clean profile")]
 fn default_preset_checks_clean_profile(world: &mut BddWorld) {
-    assert_text_visible(world, "Recently Used");
-    assert_text_visible(world, "No Preset");
+    expect::widget_checked(world, &["Recently Used", "No Preset"], true);
 }
 
 #[when("the user clicks the panel header")]
 fn click_panel_header(world: &mut BddWorld) {
-    click_part_widget(world, "Properties");
+    panel::click_title(world);
 }
 
 #[then("the management menu closes and Properties remains open")]
 fn management_menu_closes_panel_stays_open(world: &mut BddWorld) {
-    assert_text_visible(world, "Properties");
+    expect::text_absent(world, &["Sort Order"]);
+    let command = preset_ops::open_command(world);
+    expect::panel_open(world, &[command], true);
 }
 
 #[when("the user checks Hide Presets again")]
 fn check_hide_presets_again(world: &mut BddWorld) {
-    click_part_widget(world, "Advanced Settings");
-    click_part_widget(world, "Hide Presets");
+    preset_ops::set_row_shown(world, false);
 }
 
 #[then("the entire preset row is hidden")]
 fn preset_row_is_hidden(world: &mut BddWorld) {
-    assert_text_absent(world, "No Preset");
+    preset_ops::row_shown(world, false);
 }

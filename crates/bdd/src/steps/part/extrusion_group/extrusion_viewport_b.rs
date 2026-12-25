@@ -4,9 +4,8 @@
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_panel_closed, cancel_part_panel, click_part_widget,
-        ensure_live_part, ensure_live_solid_box, open_part_panel, select_first_body_edge,
-        type_part_text,
+        accept_part_panel, cancel_part_panel, click_part_widget, ensure_live_part,
+        ensure_live_solid_box, open_part_panel, select_first_body_edge, type_part_text,
     },
     world::BddWorld,
 };
@@ -102,7 +101,8 @@ fn when_cancel_edit(world: &mut BddWorld) {
 
 #[then("the edit panel closes")]
 fn then_edit_closed(world: &mut BddWorld) {
-    assert_panel_closed(world, "Extrude");
+    let titles = ["Edit Extrude", "Edit Revolve"];
+    expect::panel_open(world, &titles, false);
 }
 
 #[then("the previously committed model remains visible")]

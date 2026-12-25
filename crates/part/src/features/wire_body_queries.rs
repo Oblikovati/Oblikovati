@@ -13,6 +13,7 @@ use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
     features::{
+        body_name::numbered,
         wire_ext::{body_key_and_topo, build_body_info_entry, decode_json, encode_json},
         wire_helpers::wire_err,
         wire_surfacing_inspect::resolve_body,
@@ -103,16 +104,10 @@ fn handle_body_rename(
 ) -> Result<String, DomainError> {
     let args: BodyRenameArgs = decode_json(METHOD_BODY_RENAME, json)?;
     let (key, topo) = resolve_body_key_and_topo(doc, eval, args.body_index, METHOD_BODY_RENAME)?;
+    let default_name = numbered(&eval.evaluate(doc)?, args.body_index, topo.solid);
     apply_body_name(doc, &key, args.name);
-    let default_name = numbered_body_name(args.body_index, &topo);
     let info = build_body_info_entry(doc, args.body_index, default_name, key, &topo);
     encode_json(&info)
-}
-
-/// The name of a body that the user did not name; a surface is not a solid (#4377).
-pub(super) fn numbered_body_name(index: i64, topo: &crate::kernel::TopologySummary) -> String {
-    let kind = if topo.solid { "Solid" } else { "Srf" };
-    format!("{kind}{}", index + 1)
 }
 
 fn apply_body_name(doc: &mut PartDocument, key: &str, name: String) {
@@ -146,7 +141,7 @@ fn handle_body_set_visible(
     let (raw_key, topo) = body_key_and_topo(solid, &evaluated, METHOD_BODY_SET_VISIBLE)?;
     let key = hex_key(raw_key);
     doc.set_body_visible(key.clone(), args.visible);
-    let default_name = numbered_body_name(args.body_index, &topo);
+    let default_name = numbered(&evaluated, args.body_index, topo.solid);
     encode_json(&build_body_info_entry(
         doc,
         args.body_index,

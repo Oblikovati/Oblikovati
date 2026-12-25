@@ -26,6 +26,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .edit_feature_in_repl(doc_id, feature_id)
             .map_err(|e| e.to_string())?;
         self.activate_repl_panel(spec);
+        self.start_with_presets();
         Ok(())
     }
 
@@ -93,6 +94,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         self.restart_table_panel();
         self.activate_repl_panel(spec);
+        self.start_with_presets();
         self.prepare_sketch_tool(command_id);
         true
     }

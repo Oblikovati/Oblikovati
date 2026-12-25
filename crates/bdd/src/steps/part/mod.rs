@@ -6,6 +6,7 @@ mod panel;
 mod panel_scroll;
 mod part_viewport;
 pub(crate) use part_viewport::part_viewport_center;
+mod preset_ops;
 mod preview_view;
 mod shared;
 pub(crate) use shared::replace_part_field_text;

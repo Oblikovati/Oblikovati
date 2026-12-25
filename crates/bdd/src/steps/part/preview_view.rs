@@ -11,8 +11,8 @@ use crate::{
 use oblikovati_api::{
     types::{
         BACK_VIEW_ORIENTATION, BOTTOM_VIEW_ORIENTATION, FRONT_VIEW_ORIENTATION,
-        LEFT_VIEW_ORIENTATION, RIGHT_VIEW_ORIENTATION, TOP_VIEW_ORIENTATION,
-        ViewOrientationTypeEnum,
+        ISO_BOTTOM_LEFT_VIEW_ORIENTATION, ISO_TOP_RIGHT_VIEW_ORIENTATION, LEFT_VIEW_ORIENTATION,
+        RIGHT_VIEW_ORIENTATION, TOP_VIEW_ORIENTATION, ViewOrientationTypeEnum,
     },
     wire::CaptureViewportArgs,
 };
@@ -33,6 +33,12 @@ pub(super) const SIDES: [ViewOrientationTypeEnum; 6] = [
     RIGHT_VIEW_ORIENTATION,
     TOP_VIEW_ORIENTATION,
     BOTTOM_VIEW_ORIENTATION,
+];
+
+/// The wall of a hole is not in view from a side; these views show each end of it.
+const CORNERS: [ViewOrientationTypeEnum; 2] = [
+    ISO_TOP_RIGHT_VIEW_ORIENTATION,
+    ISO_BOTTOM_LEFT_VIEW_ORIENTATION,
 ];
 
 /// The part of the window that the changed faces cover.
@@ -91,12 +97,12 @@ pub(super) fn shown_on_a_side(world: &BddWorld) -> PreviewArea {
         })
     };
     visible(PREVIEW_TIME / 4).unwrap_or_else(|| {
-        let mut sides = SIDES.into_iter();
+        let mut sides = SIDES.into_iter().chain(CORNERS);
         let found = sides.find_map(|side| {
             set_view_orientation(world, side);
             visible(PREVIEW_TIME / 4)
         });
-        found.unwrap_or_else(|| panic!("view: expected a preview on one of the six sides"))
+        found.unwrap_or_else(|| panic!("view: expected a preview from a side or a corner"))
     })
 }
 

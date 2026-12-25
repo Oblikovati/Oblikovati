@@ -490,6 +490,6 @@ mod stitch_evaluation;
 mod surface_extrude;
 mod surface_trim_evaluation;
 mod surfacing_evaluation;
-mod symmetric_taper;
 mod thicken_offset_evaluation;
 mod thread_evaluation;
+mod two_sided_taper;

@@ -12,7 +12,7 @@ use crate::{
     workspace_face_mesh::WorkspaceFaceMesh,
 };
 use oblikovati_command_core::{InteractiveTool, PanelValue, ToolLaunchMode};
-use oblikovati_foundation::{DocumentId, DocumentKind};
+use oblikovati_foundation::{DocumentId, DocumentKind, ReferenceEnvelope};
 use oblikovati_part::PartFeatureKind;
 use oblikovati_storage::DocumentFiles;
 use std::collections::BTreeMap;
@@ -48,7 +48,11 @@ impl<F: DocumentFiles> Workspace<F> {
             return Ok(None);
         };
         let mut faces = self.previewed_faces(&request)?;
-        tint_changes(&snapshot.faces, &mut faces, change_color(&request.values));
+        let color = change_color(&request.values);
+        tint_changes(&snapshot.faces, &mut faces, color);
+        if let ToolLaunchMode::Edit { target_id } = request.mode {
+            tint_faces_of(target_id.raw(), &mut faces, color);
+        }
         snapshot.faces = faces;
         Ok(Some(snapshot))
     }
@@ -111,9 +115,22 @@ fn is_complete(tool: &dyn InteractiveTool) -> bool {
 }
 
 fn change_color(values: &BTreeMap<String, PanelValue>) -> [f32; 4] {
-    match values.get("operation") {
-        Some(PanelValue::Choice(operation)) if operation == "Cut" => REMOVED_RGBA,
-        _ => ADDED_RGBA,
+    let is_cut = |field| matches!(values.get(field), Some(PanelValue::Choice(it)) if it == "Cut");
+    if ["operation", "boolean"].into_iter().any(is_cut) {
+        return REMOVED_RGBA;
+    }
+    ADDED_RGBA
+}
+
+/// Give a color to each face that the feature made. A panel that just opened to change a feature
+/// has no change yet, but the user must see what the feature does (#4425).
+fn tint_faces_of(feature: u64, faces: &mut [WorkspaceFaceMesh], color: [f32; 4]) {
+    let is_its_own = |face: &&mut WorkspaceFaceMesh| {
+        let name = ReferenceEnvelope::decode(&face.face_key);
+        !face.is_overlay && name.is_ok_and(|name| name.context == feature)
+    };
+    for face in faces.iter_mut().filter(is_its_own) {
+        face.color = Some(color);
     }
 }
 

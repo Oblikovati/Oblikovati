@@ -58,7 +58,7 @@ pub use marking_menu::{
 };
 pub use origin_visibility::{OriginItem, OriginVisibility};
 pub use panel::{
-    CustomViewId, PanelControlSpec, PanelLifecycleActions, PanelPreset, PanelSection, PanelValue,
+    CustomViewId, PanelControlSpec, PanelLifecycleActions, PanelSection, PanelValue,
     PropertyPanelSpec, SelectorKind, collect_selected_tags,
 };
 pub use repl::{CommandRepl, REPL_WIRE_METHOD};

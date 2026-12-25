@@ -7,7 +7,8 @@ use crate::{
     eval::PartEvaluationService,
     feature::{part::PartFeatureDefinition, work_geometry::DatumAngle},
     features::{
-        field::quantity,
+        body_name,
+        field::{NEW_SOLID, note, quantity},
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             expr_val, panel_map, sel_val,
@@ -71,7 +72,7 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         label: "Direction",
         options: &["Default", "Flipped", "Symmetric", ASYMMETRIC],
         default_selected: "Default",
-        radio: false,
+        radio: true,
     },
     quantity("angle", "Angle A", Dimension::Angle, FULL_TURN),
     FieldBlueprint::Button {
@@ -83,8 +84,8 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
         id: "boolean",
         label: "Boolean",
-        options: &["NewBody", "Join", "Cut", "Intersect"],
-        default_selected: "NewBody",
+        options: &["Join", "Cut", "Intersect", NEW_SOLID],
+        default_selected: NEW_SOLID,
         radio: true,
     },
     FieldBlueprint::Toggle {
@@ -92,6 +93,7 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         label: "Surface Output",
         default_checked: false,
     },
+    note(body_name::FIELD, "Body Name"),
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[
@@ -120,7 +122,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
         aliases: &["REV"],
         syntax: "REVOLVE (profile) (axis) <angle> [Full|Join|Cut|Surface]",
         prompt: "Select profile, axis, and revolution angle",
-        options: &["NewBody", "Join", "Cut", "Intersect"],
+        options: &["NewSolid", "Join", "Cut", "Intersect"],
         default_chord: Some("Shift+R"),
         button_style: LARGE_ICON_BUTTON,
         min_picks: 2,

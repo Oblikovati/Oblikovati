@@ -16,6 +16,7 @@ mod fillet_dish;
 mod fillet_modes;
 mod fillet_piston;
 mod hole_core;
+mod hole_ops;
 mod hole_presets;
 mod hole_types;
 mod pocket;

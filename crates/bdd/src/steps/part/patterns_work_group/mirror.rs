@@ -12,12 +12,9 @@ use crate::{
     steps::part::{
         patterns_work_group::ops::{
             assert_body_count_at_least, assert_feature_exists, body_count, body_volume_cm3,
-            circular_end_face, planar_faces, select_refs, thicken_face,
+            circular_end_face, planar_faces, thicken_face,
         },
-        shared::{
-            add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_visible,
-            click_part_widget, right_click_part_widget,
-        },
+        shared::{add_feature_wire, click_part_widget},
     },
     world::BddWorld,
 };
@@ -28,6 +25,7 @@ pub(super) const PANEL: PatternPanel = PatternPanel {
     title: "Mirror",
 };
 pub(super) const PLANE: &str = "Mirror Plane";
+const SURFACES: &str = "Include Work/Surface Features";
 use serde_json::json;
 
 #[when("the user opens Mirror and selects Chamfer1")]
@@ -144,26 +142,26 @@ fn mirror_disk_across_xz_creating_mirror1(world: &mut BddWorld) {
 
 #[when("the user edits Mirror1 and activates Include Work/Surface Features")]
 fn edit_mirror1_and_activate_include_surfaces(world: &mut BddWorld) {
-    right_click_part_widget(world, "Mirror1");
-    click_part_widget(world, "Edit Feature");
-    click_part_widget(world, "Include Work/Surface Features");
+    panel::reopen(world, "Mirror1", PANEL.title);
+    panel::press(world, SURFACES, "button");
 }
 
 #[when("the user selects OffsetSrf1 in the browser")]
 fn select_offsetsrf1_in_browser(world: &mut BddWorld) {
-    select_refs(world, &["feature/OffsetSrf1"]);
+    panel::press(world, "OffsetSrf1", "tree item");
 }
 
 #[then("OffsetSrf1 is highlighted and OK is available")]
 fn offsetsrf1_highlighted_and_ok_available(world: &mut BddWorld) {
-    assert_text_visible(world, "OffsetSrf1");
-    assert_widget_visible(world, "OK");
+    panel::field_holds(world, SURFACES, "1 (min 0)");
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[then("the dialog closes and the part is displayed with Mirror1 in the browser")]
 fn dialog_closes_and_part_displayed_with_mirror1(world: &mut BddWorld) {
-    assert_panel_closed(world, "Mirror");
-    assert_feature_exists(world, "Mirror1");
+    // The ribbon has a button with the name Mirror.
+    expect::panel_open(world, &["Mirror", "Edit Mirror"], false);
+    panel::healthy(world, "Mirror1");
 }
 
 #[given("the user creates Mirror1 from Emboss1 across the YZ plane")]

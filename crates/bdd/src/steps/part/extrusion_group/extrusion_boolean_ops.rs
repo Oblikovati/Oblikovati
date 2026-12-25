@@ -11,7 +11,7 @@ use crate::{
             panel,
             patterns_work_group::ops::planar_faces,
             preview_view,
-            shared::{assert_widget_disabled, click_part_widget, ensure_live_solid_box},
+            shared::{click_part_widget, ensure_live_solid_box},
         },
     },
     world::BddWorld,
@@ -54,12 +54,15 @@ fn given_start_with_icons(world: &mut BddWorld) {
 
 #[when("the user changes the Boolean selector style from Icons to Dropdown")]
 fn when_switch_to_dropdown(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+    expect::radio_chosen(world, "Join");
+    panel::press(world, "Boolean menu", "button");
+    panel::press(world, "Dropdown", "list item");
+    panel::has_style(world, "Boolean", "Dropdown");
 }
 
 #[when("the user opens the Boolean dropdown")]
 fn when_open_dropdown(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+    panel::press(world, "Boolean", "list item");
 }
 
 #[then("it offers Join, Cut, Intersect and New Solid")]
@@ -68,10 +71,9 @@ fn then_named_options(world: &mut BddWorld) {
 }
 
 #[then("switching the selector style has not changed the currently selected operation")]
-fn then_still_join(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "switching the selector style has not changed the currently selected operation",
-    );
+fn then_still_join(world: &mut BddWorld) {
+    panel::press(world, "Join", "list item");
+    panel::field_holds(world, "Boolean", "Join");
 }
 
 #[given(
@@ -90,14 +92,14 @@ fn given_open_top_circle_2(world: &mut BddWorld) {
 
 #[when("the user selects Through All and Cut in the direction into the base")]
 fn when_select_through_all(world: &mut BddWorld) {
-    panel::choose(world, "Extent", "ThroughAll");
+    panel::choose(world, "Extent", "Through All");
     panel::choose(world, DIRECTION, "Flipped");
     change_boolean(world, "Cut");
 }
 
 #[when("the first auxiliary extent icon beside Distance A is clicked")]
 fn when_select_auxiliary_extent(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+    panel::choose(world, "Extent", "Through All");
 }
 
 #[then("direction shows Flipped and Boolean shows Cut")]
@@ -126,7 +128,9 @@ fn then_undo_auxiliary_cut(world: &mut BddWorld) {
 
 #[then("Join is unavailable with this extent")]
 fn then_only_cut(world: &mut BddWorld) {
-    assert_widget_disabled(world, "Join");
+    // The field has the other operations, but not this one.
+    expect::radio_chosen(world, "Cut");
+    expect::text_absent(world, &["Join"]);
 }
 
 #[then("the preview crosses the complete thickness")]

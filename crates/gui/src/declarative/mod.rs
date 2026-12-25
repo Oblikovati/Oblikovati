@@ -42,6 +42,7 @@ mod marking_commands;
 pub(crate) mod measure_panel;
 pub mod model_browser;
 pub mod operation_dialogs;
+pub mod panel_presets;
 pub mod part_panel_interaction;
 pub mod part_panels;
 pub(crate) mod preview_picture;

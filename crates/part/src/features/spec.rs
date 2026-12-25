@@ -3,7 +3,11 @@
 //! used by all vertical Part `FeatureSlice` modules.
 
 pub(crate) use super::field::FieldBlueprint;
-use super::{field::build_controls, panel_input::PanelRequestFn, shown_fields::is_shown};
+use super::{
+    field::build_controls,
+    panel_input::PanelRequestFn,
+    shown_fields::{is_shown, without_unavailable},
+};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -212,6 +216,7 @@ fn build_section(
     let controls = fields
         .filter(|field| is_shown(command, field.id(), values))
         .flat_map(|field| build_controls(field, values))
+        .map(|control| without_unavailable(command, control, values))
         .collect();
     PanelSection {
         id: sec.id.into(),

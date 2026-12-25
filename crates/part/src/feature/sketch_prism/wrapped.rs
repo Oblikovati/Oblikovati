@@ -61,7 +61,7 @@ impl SketchPrismDefinition {
     }
 
     fn reject_unsupported_wrapped_options(&self) -> Result<(), SketchPrismError> {
-        if self.taper.is_some() {
+        if self.taper.is_some() || self.second_taper.is_some() {
             return Err(self.decline(SketchPrismCause::Definition(
                 "wrapped cylinder extrusion taper: taper is not supported on cylindrical normal extrusions".into(),
             )));

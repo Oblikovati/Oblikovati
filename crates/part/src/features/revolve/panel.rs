@@ -10,6 +10,7 @@ use serde_json::json;
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let (sketch, profile) = input.profile("profile")?;
     let (direction, second_angle) = direction(input)?;
+    let (surface, operation) = input.body_output()?;
     let args = json!({
         "sketchIndex": sketch.index,
         "profileIndex": profile,
@@ -17,8 +18,8 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "angle": input.expression("angle")?,
         "angle2": second_angle,
         "direction": direction,
-        "operation": input.body_operation("boolean")?,
-        "surface": input.toggle("surface")?,
+        "operation": operation,
+        "surface": surface,
     });
     Ok(PanelRequest::feature(featureargs::KIND_REVOLVE, args))
 }

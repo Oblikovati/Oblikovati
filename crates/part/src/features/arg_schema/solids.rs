@@ -8,6 +8,7 @@ pub(crate) const EXTRUDE: ArgTable = ArgTable {
         "distance",
         "secondDistance",
         "taper",
+        "secondTaper",
         "toFace",
         "fromFace",
         "distance2",
@@ -342,7 +343,7 @@ pub(crate) const HOLE: ArgTable = ArgTable {
         "toFace",
         "fromFace",
     ],
-    boolean: &["leftHanded", "placementFlipped"],
+    boolean: &["leftHanded", "fullDepth", "extendStart", "placementFlipped"],
     list: &["center", "centerExpr"],
     object: &[
         "placementFaceGeom",

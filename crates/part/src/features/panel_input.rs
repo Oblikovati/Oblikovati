@@ -5,6 +5,8 @@
 //! fields here and makes the contract arguments. A field that a slice does not read is an
 //! error, because the user would see a value that has no effect (#4308).
 use super::{
+    body_name,
+    field::NEW_SOLID,
     list_field::{RowSpec, StepSpec},
     spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, SectionBlueprint},
     wire_helpers::{json_opt_length_cm, wire_err},
@@ -101,7 +103,10 @@ impl<'a> PanelInput<'a> {
         let fields = self.sections.iter().flat_map(|section| section.fields);
         // A button changes other fields and has no value of its own.
         let fields = fields.filter(|field| !matches!(field, FieldBlueprint::Button { .. }));
-        let unread = fields.map(|field| field.id());
+        // The part keeps the name of a body; it is not an argument of the feature.
+        let unread = fields
+            .map(|field| field.id())
+            .filter(|id| *id != body_name::FIELD);
         let unread: Vec<_> = unread.filter(|id| !self.read.contains(id)).collect();
         match unread.is_empty() {
             true => Ok(request),
@@ -265,10 +270,20 @@ impl<'a> PanelInput<'a> {
         }
     }
 
+    /// Whether the feature makes a surface, and its operation. A surface changes no solid, thus the
+    /// operation has no effect then, and the panel does not show it.
+    pub(crate) fn body_output(&mut self) -> Result<(bool, &'static str), DomainError> {
+        if self.toggle("surface")? {
+            self.not_applicable(&["boolean"]);
+            return Ok((true, "new"));
+        }
+        Ok((false, self.body_operation("boolean")?))
+    }
+
     /// The boolean of a feature that makes material: a part without a solid gets a new one.
     pub(crate) fn body_operation(&mut self, id: &'static str) -> Result<&'static str, DomainError> {
         let names = [
-            ("NewBody", "new"),
+            (NEW_SOLID, "new"),
             ("Join", "join"),
             ("Cut", "cut"),
             ("Intersect", "intersect"),

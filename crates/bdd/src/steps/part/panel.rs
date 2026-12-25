@@ -90,6 +90,13 @@ fn panel_bounds(world: &BddWorld, title: &str) -> Option<[i16; 4]> {
     nodes.iter().find(is_panel).and_then(|node| node.bounds)
 }
 
+/// Click the title of the open panel: an open menu closes.
+pub(super) fn click_title(world: &mut BddWorld) {
+    let title = open_title(world);
+    let [x, y, ..] = wait_for_panel(world, &title);
+    world.click_at([x + 80, y + 11]).expect("click the title");
+}
+
 /// The middle of the browser row of a feature.
 pub(super) fn feature_row(world: &BddWorld, feature: &str) -> [i16; 2] {
     let row = wait_for(FEATURE_TIME, || {
@@ -269,14 +276,39 @@ fn settled_place(world: &BddWorld, name: &str, role: &str) -> [i16; 2] {
     place.unwrap_or_else(|| panic!("press {name:?}: expected a {role} on the screen"))
 }
 
-/// Choose a row of a list field.
+/// Choose an option of a choice field: a list that opens, or a row of icons or radio buttons.
 ///
 /// # Example
 /// `panel::choose(world, "Shell Type", "Rounded")`
-pub(super) fn choose(world: &mut BddWorld, field: &str, row: &str) {
-    press(world, field, "list item");
-    press(world, row, "list item");
-    expect::field_value(world, field, row);
+pub(super) fn choose(world: &mut BddWorld, field: &str, option: &str) {
+    reveal(world, field);
+    if is_list(world, field) {
+        press(world, field, "list item");
+        press(world, option, "list item");
+    } else {
+        press(world, option, "radio button");
+    }
+    expect::field_value(world, field, option);
+}
+
+/// Wait until a choice field is a list ("Dropdown") or a row of icons ("Icons").
+///
+/// # Example
+/// `panel::has_style(world, "Direction", "Icons")`
+pub(super) fn has_style(world: &BddWorld, field: &str, style: &str) {
+    let wants_list = style == "Dropdown";
+    let changed = || (is_list(world, field) == wants_list).then_some(());
+    assert!(
+        wait_for(CONTROL_TIME, changed).is_some(),
+        "{field:?}: expected the style {style}"
+    );
+}
+
+/// A choice field is a list now, and not a row of icons or radio buttons.
+fn is_list(world: &BddWorld, field: &str) -> bool {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let is_it = |node: &A11yNode| node.role == "list item" && node.name == field;
+    nodes.iter().any(is_it)
 }
 
 /// Click OK, and wait until the panel closes. A refused feature fails here with its reason.

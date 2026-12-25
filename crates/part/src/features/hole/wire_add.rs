@@ -16,7 +16,7 @@ use crate::{
         work_geometry::DatumLength,
     },
     features::{
-        feature_args::{contract_args, positive_length, require_unused},
+        feature_args::{contract_args, flag_arg, positive_length, require_unused},
         selection::BodySelection,
         wire_helpers::{json_name, wire_err},
     },
@@ -105,6 +105,7 @@ fn options(
         drill_point: drill_point(doc, v, args, extent)?,
         fastener,
         thread,
+        extend_start: flag_arg(v, "extendStart", "hole")?,
         ..HoleOptions::default()
     })
 }
@@ -115,7 +116,11 @@ fn thread(v: &Value, args: &Hole) -> Result<(HoleKind, Option<HoleThreadSpec>), 
         ("tapped", _) | ("", "tapped") => HoleKind::Tapped,
         ("taperTapped", _) => HoleKind::TaperTapped,
         ("" | "none", _) => {
-            require_unused(v, &["designation", "leftHanded"], "hole without a thread:")?;
+            require_unused(
+                v,
+                &["designation", "leftHanded", "fullDepth"],
+                "hole without a thread:",
+            )?;
             return Ok((HoleKind::Simple, None));
         }
         (other, _) => {
@@ -127,7 +132,7 @@ fn thread(v: &Value, args: &Hole) -> Result<(HoleKind, Option<HoleThreadSpec>), 
     let thread = HoleThreadSpec {
         profile: thread_profile(kind, designation)?.into(),
         designation: designation.into(),
-        full_depth: false,
+        full_depth: flag_arg(v, "fullDepth", "hole")?,
         left_hand: args.left_handed,
     };
     Ok((kind, Some(thread)))

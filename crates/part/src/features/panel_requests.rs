@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Make a feature from the values of its property panel.
 use super::{
-    PartFeatureSlice, panel_input::PanelInput, spec::InitialPanelValues, spec_for,
+    PartFeatureSlice, body_name, panel_input::PanelInput, spec::InitialPanelValues, spec_for,
     wire_helpers::wire_err, wire_index::WorkList,
 };
-use crate::{document::PartDocument, eval::PartEvaluationService};
+use crate::{document::PartDocument, eval::PartEvaluationService, feature::FeatureId};
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
@@ -35,8 +35,23 @@ impl PartFeatureSlice {
         let request = input.request(spec.panel_request)?;
         let reply = Self::dispatch_wire(doc, eval, request.method, &request.body.to_string())?;
         require_healthy(doc, eval, &reply, spec.meta.command_id)?;
+        name_new_body(doc, eval, (&reply, spec.meta.command_id), values)?;
         Ok(reply)
     }
+}
+
+fn name_new_body(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    (reply, command): (&str, &str),
+    values: &InitialPanelValues,
+) -> Result<(), DomainError> {
+    let reply: Value = serde_json::from_str(reply).map_err(|cause| wire_err(command, cause))?;
+    let Some(id) = reply["id"].as_u64() else {
+        // A work plane has no body.
+        return Ok(());
+    };
+    body_name::store(doc, eval, (command, FeatureId(id)), values).map(|_| ())
 }
 
 /// A panel stays open with the reason when the kernel cannot make the feature.
