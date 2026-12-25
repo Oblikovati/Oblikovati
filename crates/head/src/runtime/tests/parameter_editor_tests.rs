@@ -224,6 +224,19 @@ fn an_export_writes_only_key_parameters_with_escaped_text() {
 }
 
 #[test]
+fn an_exported_file_gets_the_name_of_the_document() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_part();
+    let path = SaveDocumentAsArgs {
+        document: document(&rt),
+        new_full_document_name: "/work/bracket.opd".into(),
+    };
+    rt.handle_shell_action(&GuiShellAction::SaveDocumentAs(path));
+    let snapshot = rt.parameter_snapshot().unwrap().unwrap();
+    assert_eq!(snapshot.document_name, "bracket");
+}
+
+#[test]
 fn the_picker_links_a_parameter_of_another_document_and_the_table_deletes_it() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with_part();
