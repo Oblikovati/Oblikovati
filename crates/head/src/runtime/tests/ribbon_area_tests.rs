@@ -24,7 +24,7 @@ fn click(rt: &mut Runtime, position: [i32; 2]) {
     frame(rt);
 }
 
-fn click_on(rt: &mut Runtime, name: &str) {
+pub(super) fn click_on(rt: &mut Runtime, name: &str) {
     let [left, top, right, bottom] = bounds(rt, name).unwrap_or_else(|| panic!("no {name:?}"));
     click(
         rt,
@@ -107,4 +107,42 @@ fn the_key_tips_take_a_letter_that_is_also_a_shortcut() {
         frame(&mut rt);
         assert!(bounds(&rt, tip).is_some(), "{tip}");
     }
+}
+
+/// Dear ImGui closes the popups at the end of a frame with a right press on a place without an
+/// item, such as the title of a panel that has no additional commands.
+#[test]
+fn the_menu_of_a_panel_title_stays_open() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    for title in ["Sketch panel", "Modify panel"] {
+        let [left, top, right, bottom] = bounds(&rt, title).expect("title");
+        let title_at = [(left + right) / 2., (top + bottom) / 2.].map(|it| it as i32);
+        right_click(&mut rt, title_at);
+        for _ in 0..4 {
+            frame(&mut rt);
+        }
+        assert!(bounds(&rt, "Show Panel Titles").is_some(), "{title}");
+        press(&mut rt, &[ViewportPhysicalKey::Escape]);
+        frame(&mut rt);
+    }
+}
+
+#[test]
+fn a_face_pick_keeps_the_commands_that_the_keys_opened() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let keys = [
+        ViewportPhysicalKey::LeftAlt,
+        ViewportPhysicalKey::M,
+        ViewportPhysicalKey::Y,
+    ];
+    for key in keys {
+        press(&mut rt, &[key]);
+        frame(&mut rt);
+    }
+    assert!(bounds(&rt, MODIFY).is_some());
+    let face = pixel_at(&rt, [1.8, 0.2]);
+    click(&mut rt, face);
+    assert!(bounds(&rt, MODIFY).is_some());
 }

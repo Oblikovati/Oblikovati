@@ -15,7 +15,10 @@ impl GuiFrameEngine {
     /// The owner took a press in the view, thus the ribbon did not get it. A press beside the
     /// open commands closes them; example: `engine.note_view_press()` after a face pick.
     pub fn note_view_press(&mut self) {
-        self.ribbon.tips.dismiss();
+        // The commands that a person opened with the keys stay until the keys close them.
+        if self.ribbon.tips.active() {
+            return;
+        }
         self.ribbon.panels.close_unpinned_additional();
         self.ribbon.display.temporary = None;
     }

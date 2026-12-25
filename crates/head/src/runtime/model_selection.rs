@@ -81,7 +81,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 pixel,
                 toggle,
                 ..
-            } => self.click_model(*document, *pixel, mode_of(*toggle)),
+            } => {
+                let done = self.click_model(*document, *pixel, mode_of(*toggle));
+                // A click that picks nothing must not leave the ribbon in wait.
+                self.shell.resolve_ribbon_model_pick(false);
+                done
+            }
             GuiShellAction::ContextClickModel { document, pixel } => {
                 if self.is_active_kind(DocumentKind::Assembly) {
                     return Some(self.context_click_assembly(*document, *pixel));
@@ -140,7 +145,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.panel_takes_items() || !shows_items {
             return Ok(());
         }
-        match self.filtered_item_at(pixel)? {
+        let item = self.filtered_item_at(pixel)?;
+        let is_face = item.as_ref().is_some_and(|it| it.starts_with("face:"));
+        // Commands that the keys opened stay open over a selected face (#4099).
+        self.shell.resolve_ribbon_model_pick(is_face);
+        match item {
             Some(item) => self.select_model_item(item, pixel, mode)?,
             None if mode == ClickMode::Replace => self.leave_component_row(),
             None => {}
