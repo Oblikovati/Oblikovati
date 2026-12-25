@@ -133,6 +133,7 @@ impl NativeLoopContext {
         sync_live_viewport_camera(desktop, &self.view);
         clients.answer(self, desktop, addins);
         clients.publish(&addins.poll(desktop, self)?);
+        clients.tell_all(&addins.take_changes());
         pump_window_events(desktop, &mut self.view, &mut self.accessibility)?;
         #[cfg(target_os = "macos")]
         drain_macos_lifecycle(desktop);

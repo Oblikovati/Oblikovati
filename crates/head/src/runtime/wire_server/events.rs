@@ -8,13 +8,16 @@ use serde::Serialize;
 use std::{
     collections::BTreeMap,
     io::Write,
-    sync::mpsc::{self, Sender},
+    sync::{
+        Arc, Mutex, MutexGuard, PoisonError,
+        mpsc::{self, Sender},
+    },
     thread,
 };
 
 #[derive(Serialize)]
-struct EventLine<'a> {
-    event: &'a ViewportPickedEvent,
+struct EventLine<'a, E> {
+    event: &'a E,
 }
 
 /// The ordered output lines of one TCP client. A thread writes them, thus a client that does not
@@ -46,6 +49,50 @@ impl ClientOutbox {
         self.0
             .send(json_line(value)?)
             .map_err(|_| "automation client: expected an open connection".into())
+    }
+}
+
+/// All clients with an open connection.
+#[derive(Clone, Default)]
+pub(super) struct OpenClients(Arc<Mutex<BTreeMap<u64, ClientOutbox>>>);
+
+impl OpenClients {
+    /// Keep `client` until the result is dropped. A client that stays here after its connection
+    /// would keep its socket open.
+    pub(super) fn join(&self, client: ClientOutbox) -> OpenClient {
+        let mut clients = self.lock();
+        let number = clients.last_key_value().map_or(0, |(last, _)| last + 1);
+        clients.insert(number, client);
+        OpenClient {
+            number,
+            clients: self.clone(),
+        }
+    }
+
+    pub(super) fn publish<E: Serialize>(&self, events: &[E]) {
+        let clients = self.lock();
+        for event in events {
+            for client in clients.values() {
+                // A closed connection leaves the list when its thread ends.
+                let _ = client.send(&EventLine { event });
+            }
+        }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, BTreeMap<u64, ClientOutbox>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// The place of one client in the list.
+pub(super) struct OpenClient {
+    number: u64,
+    clients: OpenClients,
+}
+
+impl Drop for OpenClient {
+    fn drop(&mut self) {
+        self.clients.lock().remove(&self.number);
     }
 }
 

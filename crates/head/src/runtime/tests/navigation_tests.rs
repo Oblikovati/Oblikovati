@@ -146,6 +146,25 @@ fn zoom_all_centres_the_model() {
     assert_eq!(eye_direction(&rt), [0.57735; 3]);
 }
 
+/// The contract gives these units, also when the document shows millimeters (#4378).
+#[test]
+fn the_camera_of_the_wire_is_in_centimeters_and_radians() {
+    let _lease = crate::test_context::acquire();
+    let _gui = lock_gui_runtime();
+    let mut rt = runtime_with_box();
+    rt.start_command("View.ZoomAll").unwrap();
+    let camera = super::call_wire(&mut rt, "view.getCamera", serde_json::json!({}));
+    let numbers =
+        |name: &str| -> [f64; 3] { serde_json::from_value(camera[name].clone()).unwrap() };
+    let near = |a: [f64; 3], b: [f64; 3]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-6);
+    // The box is 20 x 10 x 20 mm.
+    assert!(near(numbers("target"), [1., 0.5, 1.]), "{camera}");
+    assert!(near(numbers("eye"), rt.current_camera().eye), "{camera}");
+    let default = oblikovati_workspace::CameraState::default().fov_degrees;
+    let fov = camera["fov"].as_f64().unwrap();
+    assert!((fov - default.to_radians()).abs() < 1e-9, "{camera}");
+}
+
 #[test]
 fn the_navigation_bar_moves_marks_and_restores_the_view() {
     let _lease = crate::test_context::acquire();

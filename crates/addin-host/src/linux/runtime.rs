@@ -11,6 +11,7 @@ use std::{
     thread::{self, JoinHandle},
     time::Duration,
 };
+mod changes;
 mod controls;
 mod peers;
 mod queries;
@@ -56,6 +57,7 @@ pub struct NativeAddInRuntime<W: DispatchWakeup> {
     worker: Option<JoinHandle<()>>,
     pending: Option<Receiver<NativeReply>>,
     catalog: Vec<AddInInfo>,
+    changes: Vec<AddInsChangedEvent>,
     states: Vec<(String, AddInState)>,
     counts: HostBufferCounts,
 }
@@ -84,6 +86,7 @@ impl<W: DispatchWakeup + 'static> NativeAddInRuntime<W> {
             worker: Some(worker),
             pending: None,
             catalog: Vec::new(),
+            changes: Vec::new(),
             states: Vec::new(),
             counts: HostBufferCounts::default(),
         })
@@ -131,6 +134,11 @@ impl<W: DispatchWakeup + 'static> NativeAddInRuntime<W> {
             let _ = self.awake.recv_timeout(Duration::from_millis(20));
         }
     }
+    /// The add-ins that started or stopped since the last call, in the order of the controls.
+    /// Example: `for change in runtime.take_changes() { publish(&change); }`.
+    pub fn take_changes(&mut self) -> Vec<AddInsChangedEvent> {
+        std::mem::take(&mut self.changes)
+    }
     fn begin(&mut self, action: NativeAction) -> Result<(), Error> {
         if self.pending.is_some() || self.worker.is_none() {
             return Err(Error(format!(
@@ -148,6 +156,8 @@ impl<W: DispatchWakeup + 'static> NativeAddInRuntime<W> {
     }
     fn complete(&mut self, reply: NativeReply) -> Result<Result<NativeCompletion, Error>, Error> {
         self.pending = None;
+        self.changes
+            .extend(changes::changes(&self.catalog, &reply.catalog));
         self.catalog = reply.catalog;
         self.states = reply.states;
         self.counts = reply.counts;
