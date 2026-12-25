@@ -98,6 +98,7 @@ fn a_feature_row_stays_selected_until_escape_and_has_an_outline() {
     let outline = rt.take_work_overlay().expect("outline").lines;
     assert_eq!(outline.len(), 12, "a box has 12 edges");
     rt.escape_active_interaction();
+    assert_eq!(rt.status_message, "Ready");
     let browser = shown(&mut rt).browser.unwrap();
     assert!(browser.selected_features.is_empty());
     assert!(rt.take_work_overlay().expect("no outline").lines.is_empty());

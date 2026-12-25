@@ -2,10 +2,7 @@
 //! Black-box step bindings for viewport zoom, F6, ViewCube Top, and F5 in `sketch3d/shared-tool-lifecycle` (#4303).
 
 use super::state::{finish_3d_sketch, sketch3d_count, start_3d_sketch};
-use crate::{
-    steps::sketch3d::shared_live::{add_line_3d, status_text},
-    world::BddWorld,
-};
+use crate::{steps::sketch3d::shared_live::add_line_3d, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::wire::CameraView;
 
@@ -103,11 +100,7 @@ fn given_finish_sketch1_visible(world: &mut BddWorld) {
 #[given("no sketch tool is active")]
 #[given("no sketch tool is placing geometry")]
 fn given_no_sketch_tool_active(world: &mut BddWorld) {
-    let text = status_text(world);
-    assert!(
-        text.contains("Ready"),
-        "expected Ready status with no active tool, got {text:?}"
-    );
+    crate::steps::sketch3d::shared_live::assert_command_idle(world);
 }
 
 #[when("the user scrolls downward at an empty viewport point beside the model")]

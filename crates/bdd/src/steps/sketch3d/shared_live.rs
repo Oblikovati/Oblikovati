@@ -267,11 +267,20 @@ pub(crate) fn assert_accessible_absent(world: &BddWorld, needle: &str) {
 }
 
 pub(crate) fn assert_command_idle(world: &BddWorld) {
+    let client = world.client().expect("wire client");
+    let state = client.interaction().state().expect("interaction.state");
+    let running = (state.active_command.as_str(), state.active_tool.as_str());
+    assert_eq!(running, ("", ""), "expected no active command");
     let status = status_text(world);
     assert!(
-        status.eq_ignore_ascii_case("Ready") || status.contains("Ready"),
-        "expected idle Ready status with no active command, got {status:?}"
+        is_idle_text(&status),
+        "expected the status of no active command, got {status:?}"
     );
+}
+
+/// The status bar without a command is "Ready", or the number of the selected items.
+fn is_idle_text(status: &str) -> bool {
+    status.contains("Ready") || status.ends_with(" selected") && !status.contains(':')
 }
 
 pub(crate) fn viewport_offset(world: &BddWorld, dx: i16, dy: i16) -> [i16; 2] {
