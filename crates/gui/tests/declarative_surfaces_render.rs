@@ -244,6 +244,7 @@ fn sample_browser_rows() -> Vec<BrowserFeatureRow> {
             suppressed: false,
             healthy: true,
             health_summary: String::new(),
+            extended_name: None,
             editable: true,
         },
         BrowserFeatureRow {
@@ -253,6 +254,7 @@ fn sample_browser_rows() -> Vec<BrowserFeatureRow> {
             suppressed: true,
             healthy: true,
             health_summary: String::new(),
+            extended_name: None,
             editable: true,
         },
         BrowserFeatureRow {
@@ -262,6 +264,7 @@ fn sample_browser_rows() -> Vec<BrowserFeatureRow> {
             suppressed: false,
             healthy: false,
             health_summary: "Degenerate face".into(),
+            extended_name: None,
             editable: false,
         },
     ]

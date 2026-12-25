@@ -10,7 +10,8 @@ use oblikovati_assembly::AssemblyDocument;
 use oblikovati_drawing::DrawingDocument;
 use oblikovati_foundation::FeatureId;
 use oblikovati_part::{
-    EvaluatedPart, FeatureEvaluationStatus, PartDocument, PartFeatureKind, PrismMeshOptions,
+    EvaluatedPart, FeatureEvaluationStatus, PartDocument, PartFeatureKind, PartFeatureSlice,
+    PrismMeshOptions,
 };
 
 const DISPLAY_CHORD_ERROR: f64 = 0.05; // tol:tessellation display linear chord deflection
@@ -45,6 +46,7 @@ pub(super) fn assembly_browser_items(doc: &AssemblyDocument) -> Vec<WorkspaceBro
                 suppressed: occ.suppressed,
                 healthy: true,
                 health_summary: String::new(),
+                extended_name: None,
             })
         })
         .collect()
@@ -64,6 +66,7 @@ pub(super) fn drawing_browser_items(doc: &DrawingDocument) -> Vec<WorkspaceBrows
                 suppressed: false,
                 healthy: true,
                 health_summary: String::new(),
+                extended_name: None,
             })
         })
         .collect()
@@ -105,7 +108,11 @@ pub(super) fn collect_part_browser_items(
             let suppressed = part
                 .feature_suppressed(feat.id())
                 .unwrap_or(feat.suppressed());
-            part_browser_item(feat.id().0, feat.name(), kind, suppressed, evaluated)
+            let item = part_browser_item(feat.id().0, feat.name(), kind, suppressed, evaluated)?;
+            Some(WorkspaceBrowserItem {
+                extended_name: PartFeatureSlice::extended_name(part, feat.id()),
+                ..item
+            })
         })
         .collect()
 }
@@ -127,6 +134,7 @@ fn part_browser_item(
         suppressed,
         healthy,
         health_summary,
+        extended_name: None,
     })
 }
 

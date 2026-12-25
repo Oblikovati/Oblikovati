@@ -141,6 +141,7 @@ fn runtime_fallback_includes_property_panel_browser_command_window_and_status() 
         suppressed: false,
         healthy: true,
         health_summary: String::new(),
+        extended_name: None,
     }];
     let nodes = collect_runtime_fallback_nodes(&shell, &rows, "Ready", [1280, 800]);
     let names: Vec<&str> = nodes.iter().map(|n| n.name.as_str()).collect();

@@ -238,6 +238,16 @@ fn resolved_depth(d: &SketchPrismDefinition, params: &ParameterSheet) -> f64 {
     crate::vec3::norm(vec)
 }
 
+/// The end of an extrusion that stops at the model and not at a depth.
+pub(super) fn end_without_depth(d: &SketchPrismDefinition) -> Option<&'static str> {
+    match panel::shown_extent(&d.recipe()).0 {
+        "ToFace" => Some("To Face"),
+        "ToNext" => Some("To Next"),
+        "ThroughAll" => Some("Through All"),
+        _ => None,
+    }
+}
+
 fn unit_displacement(d: &SketchPrismDefinition, params: &ParameterSheet) -> [f64; 3] {
     let vec = d.displacement().map(|l| l.resolve(params).unwrap_or(0.0));
     let len = crate::vec3::norm(vec);

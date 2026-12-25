@@ -19,6 +19,7 @@ mod derive_component_tests;
 mod direct_edit;
 mod draft;
 mod emboss;
+mod extended_name;
 mod extrude;
 mod feature_args;
 mod field;
@@ -127,6 +128,8 @@ mod edit_tests;
 mod emboss_wrap_tests;
 #[cfg(test)]
 mod export_objects_tests;
+#[cfg(test)]
+mod extended_name_tests;
 #[cfg(test)]
 mod extrude_direction_tests;
 #[cfg(test)]

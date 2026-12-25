@@ -50,6 +50,7 @@ fn command_window_model_browser_and_gui_frame_engine_run_full_declarative_frame(
         suppressed: false,
         healthy: true,
         health_summary: String::new(),
+        extended_name: None,
     };
     let occurrence_row = BrowserFeatureRow {
         id: FeatureId::new(1).unwrap(),
@@ -59,6 +60,7 @@ fn command_window_model_browser_and_gui_frame_engine_run_full_declarative_frame(
         suppressed: false,
         healthy: true,
         health_summary: String::new(),
+        extended_name: None,
     };
     evs.clear();
     browser.trigger_edit_row(&occurrence_row, &mut evs);
@@ -137,6 +139,7 @@ fn command_window_model_browser_and_gui_frame_engine_run_full_declarative_frame(
             suppressed: true,
             healthy: true,
             health_summary: String::new(),
+            extended_name: None,
         },
         BrowserFeatureRow {
             id: FeatureId::new(8).unwrap(),
@@ -146,6 +149,7 @@ fn command_window_model_browser_and_gui_frame_engine_run_full_declarative_frame(
             suppressed: false,
             healthy: false,
             health_summary: "zero thickness".into(),
+            extended_name: None,
         },
     ];
     let _ = engine

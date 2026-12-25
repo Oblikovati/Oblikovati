@@ -25,4 +25,6 @@ pub struct WorkspaceBrowserItem {
     pub suppressed: bool,
     pub healthy: bool,
     pub health_summary: String,
+    /// What the browser adds to the name while Show Extended Names is on.
+    pub extended_name: Option<String>,
 }
