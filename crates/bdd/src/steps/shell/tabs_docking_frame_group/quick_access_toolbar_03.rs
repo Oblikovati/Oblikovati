@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::shell::gestures;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -134,7 +135,7 @@ fn when_steps_reactivate_first_2(world: &mut BddWorld) {
 
 #[when("the user reactivates PartOne.opd")]
 fn when_steps_reactivate_first_3(world: &mut BddWorld) {
-    ops::click_control(world, "reactivates");
+    gestures::activate_document_tab(world, "PartOne.opd");
 }
 
 #[then("the Extrude shortcut is visible again")]
@@ -159,7 +160,7 @@ fn when_steps_activate_second_2(world: &mut BddWorld) {
 
 #[when("the user activates PartTwo.opd")]
 fn when_steps_activate_second_3(world: &mut BddWorld) {
-    ops::click_control(world, "activates");
+    gestures::activate_document_tab(world, "PartTwo.opd");
 }
 
 #[then("the second part remains active")]

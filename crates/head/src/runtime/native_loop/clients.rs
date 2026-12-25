@@ -10,7 +10,7 @@ use crate::runtime::{
         dispatch_wire_request,
     },
 };
-use oblikovati_api::wire::{METHOD_SCRIPT_RUN, ViewportPickedEvent};
+use oblikovati_api::wire::{AddInsChangedEvent, METHOD_SCRIPT_RUN, ViewportPickedEvent};
 use oblikovati_viewport::ViewportWake;
 use oblikovati_workspace::NativeDocumentFiles;
 use std::{collections::BTreeMap, io::Write};
@@ -44,6 +44,13 @@ impl AutomationClients {
     pub(super) fn publish(&self, events: &[ViewportPickedEvent]) {
         if let Some(server) = &self.server {
             server.publish(events);
+        }
+    }
+
+    /// Tell each client which add-ins started or stopped (#4440).
+    pub(super) fn tell_all(&self, changes: &[AddInsChangedEvent]) {
+        if let Some(server) = &self.server {
+            server.publish_to_all(changes);
         }
     }
 

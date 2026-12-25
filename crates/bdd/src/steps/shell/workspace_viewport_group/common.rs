@@ -3,9 +3,8 @@
 //! [`crate::steps::shell::shared`].
 
 pub(crate) use crate::steps::shell::shared::{
-    assert_a11y_absent, assert_a11y_active, assert_a11y_contains, assert_camera_valid,
-    assert_table_in_a11y, click_control, ensure_live_part, open_fixture_live as open_fixture,
-    right_click_control, tap_live_key, type_live_text,
+    assert_a11y_active, assert_camera_valid, assert_table_in_a11y, click_control, ensure_live_part,
+    open_fixture_live as open_fixture, right_click_control, tap_live_key,
 };
 use crate::world::BddWorld;
 use oblikovati_api::{
@@ -16,7 +15,7 @@ use oblikovati_api::{
     },
     wire::{
         ClickViewportArgs, ObjectVisibilityView, ScrollViewportArgs, SetObjectVisibilityArgs,
-        SetOrientationArgs, SetWorkspaceLayoutArgs,
+        SetOrientationArgs,
     },
 };
 
@@ -187,20 +186,6 @@ pub(crate) fn assert_display_mode_valid(world: &BddWorld) {
     );
 }
 
-pub(crate) fn assert_workspace_layout_valid(world: &BddWorld) {
-    let client = world.client().expect("wire client");
-    let layout = client.ui().workspace_layout().expect("workspaceLayout");
-    let res = client.windows().frames().expect("listFrames");
-    let frames = res.frames.unwrap_or_default();
-    assert!(
-        !frames.is_empty()
-            && frames[0].width > 0
-            && frames[0].height > 0
-            && layout.left_width_px >= 0,
-        "expected non-empty positive window frame and workspace layout"
-    );
-}
-
 pub(crate) fn assert_regions_share_vertical_borders(world: &BddWorld) {
     let nodes = world.query_widgets().expect("query AT-SPI widgets");
     let (ribbon, status) = find_ribbon_and_status_bounds(&nodes);
@@ -228,52 +213,15 @@ pub(crate) fn assert_controls_contained_within_regions(world: &BddWorld) {
     }
 }
 
-pub(crate) fn assert_ribbon_controls_non_overlapping_gaps(world: &BddWorld) {
-    let nodes = world.query_widgets().expect("query AT-SPI widgets");
-    let (ribbon, _) = find_ribbon_and_status_bounds(&nodes);
-    let mut row: Vec<[i32; 4]> = ribbon_button_bounds(&nodes, ribbon);
-    row.sort_by_key(|b| (b[1] / 12, b[0]));
-    for pair in row.windows(2) {
-        if (pair[0][1] - pair[1][1]).abs() <= 6 {
-            let gap = pair[1][0] - (pair[0][0] + pair[0][2]);
-            assert!(
-                (-2..=160).contains(&gap),
-                "expected non-overlapping bounded gap between {pair:?}, got {gap}px"
-            );
-        }
-    }
-}
-
-pub(crate) fn assert_chrome_bands_align_outer_edges(world: &BddWorld) {
-    let nodes = world.query_widgets().expect("query AT-SPI widgets");
-    let (ribbon, status) = find_ribbon_and_status_bounds(&nodes);
-    assert!(
-        (ribbon[0] - status[0]).abs() <= 6
-            && ((ribbon[0] + ribbon[2]) - (status[0] + status[2])).abs() <= 6,
-        "expected Ribbon {ribbon:?} and StatusBar {status:?} to share aligned outer left/right edges"
-    );
-}
-
 pub(crate) fn assert_no_extra_shell_outer_margin(world: &BddWorld) {
     let nodes = world.query_widgets().expect("query AT-SPI widgets");
     let (ribbon, status) = find_ribbon_and_status_bounds(&nodes);
-    let frame = find_outer_frame_bounds(&nodes)
-        .expect("expected a frame or window node with bounds in the AccessKit tree");
+    let frame = world.window_bounds().expect("main window").map(i32::from);
     assert!(
         (ribbon[0] - frame[0]).abs() <= 8
             && ((frame[1] + frame[3]) - (status[1] + status[3])).abs() <= 12,
         "expected zero stray outer shell margin: frame={frame:?}, ribbon={ribbon:?}, status={status:?}"
     );
-}
-
-fn find_outer_frame_bounds(nodes: &[crate::a11y::A11yNode]) -> Option<[i32; 4]> {
-    nodes
-        .iter()
-        .find(|n| {
-            let role = n.role.to_ascii_lowercase();
-            role.contains("frame") || role.contains("window")
-        })
-        .and_then(|n| n.bounds.map(|b| b.map(i32::from)))
 }
 
 fn find_ribbon_and_status_bounds(nodes: &[crate::a11y::A11yNode]) -> ([i32; 4], [i32; 4]) {
@@ -314,19 +262,4 @@ fn ribbon_button_bounds(nodes: &[crate::a11y::A11yNode], ribbon: [i32; 4]) -> Ve
             b[2] > 0 && b[3] > 0 && b[1] >= ribbon[1] && b[1] + b[3] <= ribbon[1] + ribbon[3] + 2
         })
         .collect()
-}
-
-pub(crate) fn roundtrip_workspace_layout(world: &BddWorld) {
-    let layout = world
-        .client()
-        .expect("wire client")
-        .ui()
-        .workspace_layout()
-        .expect("ui.getWorkspaceLayout should succeed");
-    world
-        .client()
-        .expect("wire client")
-        .ui()
-        .set_workspace_layout(&SetWorkspaceLayoutArgs { layout })
-        .expect("ui.setWorkspaceLayout should succeed");
 }

@@ -6,7 +6,7 @@
 //! and size there when its window comes to the front.
 
 use super::{DesktopRuntime, scene_upload};
-use oblikovati_api::types::DisplayModeEnum;
+use oblikovati_api::{types::DisplayModeEnum, wire::ObjectVisibilityView};
 use oblikovati_gui::{GuiAtlas, GuiFrameOutput, GuiWindowTile};
 use oblikovati_viewport::{
     Viewport, ViewportBackground, ViewportCapture, ViewportLook, ViewportRuntime,
@@ -21,6 +21,27 @@ pub(super) struct TiledWindows {
     pictures: BTreeMap<u64, PictureState>,
 }
 
+type Regions = BTreeMap<u64, [u32; 4]>;
+
+/// The windows whose part of the frame is known before and after a change.
+///
+/// One window alone has the whole document area before or after its time as a tile.
+fn moves(
+    [before, after]: [&Regions; 2],
+    whole: [Option<[u32; 4]>; 2],
+) -> BTreeMap<u64, [[u32; 4]; 2]> {
+    let place = |tiles: &Regions, window: &u64, alone: Option<[u32; 4]>| {
+        let own = tiles.get(window).copied();
+        own.or(alone.filter(|_| tiles.is_empty()))
+    };
+    let windows = before.keys().chain(after.keys());
+    let moved = windows.filter_map(|window| {
+        let from = place(before, window, whole[0])?;
+        Some((*window, [from, place(after, window, whole[1])?]))
+    });
+    moved.collect()
+}
+
 /// All that a picture depends on: an equal state needs no new picture.
 #[derive(Clone, PartialEq)]
 pub(super) struct PictureState {
@@ -31,6 +52,15 @@ pub(super) struct PictureState {
     extent: [u32; 2],
     background: Option<ViewportBackground>,
     look: ViewportLook,
+    overlays: OverlayState,
+}
+
+/// What the work features and the client graphics of a picture depend on.
+#[derive(Clone, PartialEq)]
+struct OverlayState {
+    visible: ObjectVisibilityView,
+    theme: Option<u64>,
+    graphics: u64,
 }
 
 impl TiledWindows {
@@ -39,7 +69,7 @@ impl TiledWindows {
         self.tiles.iter().map(|tile| tile.document)
     }
 
-    fn regions(&self) -> BTreeMap<u64, [u32; 4]> {
+    fn regions(&self) -> Regions {
         let tiles = self.tiles.iter();
         tiles.map(|tile| (tile.window, tile.region)).collect()
     }
@@ -58,21 +88,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if before == after {
             return;
         }
-        // One window alone has the whole document area before or after its time as a tile.
-        let place = |tiles: &BTreeMap<u64, [u32; 4]>, window: u64, alone: Option<[u32; 4]>| {
-            let own = tiles.get(&window).copied();
-            own.or(alone.filter(|_| tiles.is_empty()))
-        };
-        let windows: Vec<u64> = before.keys().chain(after.keys()).copied().collect();
-        for window in windows
-            .into_iter()
-            .collect::<std::collections::BTreeSet<_>>()
-        {
-            let from = place(&before, window, whole);
-            let to = place(&after, window, output.document_area);
-            if let Some((from, to)) = from.zip(to) {
-                self.move_window_view(window, from, to);
-            }
+        for (window, [from, to]) in moves([&before, &after], [whole, output.document_area]) {
+            self.move_window_view(window, from, to);
         }
         self.sync_camera_from_workspace();
     }
@@ -131,7 +148,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             extent: self.view_extent(),
             background: self.viewport_background(),
             look: self.look_for(mode),
+            overlays: self.overlay_state(),
         })
+    }
+
+    fn overlay_state(&self) -> OverlayState {
+        OverlayState {
+            visible: self.workspace.object_visibility().clone(),
+            theme: self.frame.theme_revision,
+            graphics: self.workspace.client_graphics_revision(),
+        }
     }
 
     pub(super) fn render_window(
@@ -143,15 +169,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let shown = self.workspace.window_display_snapshot(window);
         let shown = shown.map_err(|cause| cause.to_string())?;
         let mut view = renderer.open_offscreen(state.extent)?;
-        let capture = self.capture_window(&mut view, &shown, state);
+        let capture = self.capture_window(&mut view, (window, &shown), state);
         view.close();
         cut_to_region(&capture?, state.region)
     }
 
     fn capture_window(
-        &self,
+        &mut self,
         view: &mut Viewport,
-        shown: &WorkspaceDisplaySnapshot,
+        (window, shown): (u64, &WorkspaceDisplaySnapshot),
         state: &PictureState,
     ) -> Result<ViewportCapture, String> {
         if let Some(background) = state.background {
@@ -159,11 +185,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         view.set_look(None, &state.look)?;
         view.submit(&scene_upload::build_viewport_scene(shown))?;
-        view.set_camera(scene_upload::build_viewport_camera(&state.camera))?;
+        let camera = scene_upload::build_viewport_camera(&state.camera);
+        let view_height = camera.scale;
+        view.set_camera(camera)?;
         if self.workspace.object_visibility().sketches {
             view.set_sketch_overlay_source(super::sketch_overlay::strokes_of(shown))?;
         }
+        self.draw_overlays(view, window, view_height)?;
         view.redraw()
+    }
+
+    /// The work features, the client graphics, and the laser scans of the window.
+    fn draw_overlays(
+        &mut self,
+        view: &mut Viewport,
+        window: u64,
+        view_height: f64,
+    ) -> Result<(), String> {
+        let work = self.window_work_overlay(window, view_height)?;
+        view.set_datum_planes(&work.planes)?;
+        view.set_datum_axes(&work.lines)?;
+        view.set_client_graphics(self.window_graphics(window)?)?;
+        view.set_point_cloud(&self.window_points(window)?)?;
+        Ok(())
     }
 }
 

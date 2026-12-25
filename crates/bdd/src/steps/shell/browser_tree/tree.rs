@@ -3,7 +3,10 @@
 
 use crate::{
     a11y::A11yNode,
-    steps::shell::live_controls::{await_absent, await_control, center, click, eventually, nodes},
+    steps::shell::live_controls::{
+        await_absent, await_control, await_menu_row, center, click, click_menu_row, eventually,
+        menu_row, nodes,
+    },
     world::BddWorld,
 };
 
@@ -43,9 +46,28 @@ pub(super) fn row(world: &BddWorld, start: &str) -> A11yNode {
     })
 }
 
+/// One part of the scenarios has an "Extrusion1" of "Sketch1", the other an "Extrude1" of "Profile".
 fn is_named(name: &str, start: &str) -> bool {
-    let rest = name.strip_prefix(start);
-    rest.is_some_and(|it| !it.starts_with(char::is_alphabetic))
+    let has = |start: &str| name.strip_prefix(start).is_some_and(ends_name);
+    let other = match start {
+        "Extrusion" => "Extrude",
+        "Sketch" => "Profile",
+        same => same,
+    };
+    has(start) || has(other)
+}
+
+/// A number or a remark can follow a name, but a word makes another name: "Solid Bodies".
+fn ends_name(rest: &str) -> bool {
+    !rest.trim_start().starts_with(char::is_alphabetic)
+}
+
+/// The row of the document is the first one of the tree.
+pub(super) fn root(world: &BddWorld) -> A11yNode {
+    eventually("row of the document", || {
+        let first = rows(world).into_iter().next();
+        first.ok_or_else(|| "expected a row in the browser, got none".to_owned())
+    })
 }
 
 /// Wait until the tree shows each of these rows, or none of them.
@@ -59,6 +81,34 @@ pub(super) fn expect_rows(world: &BddWorld, wanted: &[&str], shown: bool) {
     });
 }
 
+/// Wait until the window shows no tree.
+pub(super) fn expect_none(world: &BddWorld) {
+    eventually("closed browser", || {
+        let names = names(world);
+        let message = || format!("expected no rows, got {names:?}");
+        names.is_empty().then_some(()).ok_or_else(message)
+    });
+}
+
+/// Open or fold a branch, if it is not yet so; the child tells its state.
+///
+/// # Example
+/// `tree::set_open(world, ["Origin", "YZ Plane"], false)`
+pub(super) fn set_open(world: &mut BddWorld, [branch, child]: [&str; 2], open: bool) {
+    expect_rows(world, &[branch], true);
+    if (count_rows(world, child) > 0) != open {
+        click_arrow(world, branch);
+    }
+    expect_rows(world, &[child], open);
+}
+
+/// Wait until the open menu has each of these rows.
+pub(super) fn expect_menu(world: &BddWorld, rows: &[&str]) {
+    for row in rows {
+        let _ = await_menu_row(world, row);
+    }
+}
+
 /// How many rows have this start: a feature is below its body and below Features.
 pub(super) fn count_rows(world: &BddWorld, start: &str) -> usize {
     let names = names(world);
@@ -68,7 +118,12 @@ pub(super) fn count_rows(world: &BddWorld, start: &str) -> usize {
 pub(super) fn expect_chosen(world: &BddWorld, start: &str, chosen: bool) {
     eventually("chosen row", || {
         let row = row(world, start);
-        let message = || format!("expected chosen = {chosen}, got {row:?}");
+        let message = || {
+            let mut marked = rows(world);
+            marked.retain(|it| it.checked);
+            let marked: Vec<_> = marked.into_iter().map(|it| it.name).collect();
+            format!("expected chosen = {chosen}, got {row:?}; chosen rows: {marked:?}")
+        };
         (row.checked == chosen).then_some(()).ok_or_else(message)
     });
 }
@@ -94,18 +149,27 @@ pub(super) fn open_menu(world: &mut BddWorld, start: &str) {
 
 pub(super) fn choose_in_menu(world: &mut BddWorld, start: &str, choice: &str) {
     open_menu(world, start);
-    click(world, "list item", choice);
+    click_menu_row(world, choice);
 }
 
 pub(super) fn open_browser_menu(world: &mut BddWorld) {
     click(world, "button", "Model Browser menu");
-    let _ = await_control(world, "list item", FIRST_MENU_ROW);
+    let _ = await_menu_row(world, FIRST_MENU_ROW);
 }
 
 pub(super) fn open_preferences(world: &mut BddWorld) {
     open_browser_menu(world);
-    click(world, "list item", "Display Preferences");
-    let _ = await_control(world, "list item", "Show Extended Names");
+    click_menu_row(world, "Display Preferences");
+    let _ = await_menu_row(world, "Show Extended Names");
+}
+
+/// Choose a row of the display preferences, which open first when they are closed.
+pub(super) fn choose_preference(world: &mut BddWorld, name: &str) {
+    if menu_row(world, name).is_err() {
+        close_menus(world);
+        open_preferences(world);
+    }
+    click_menu_row(world, name);
 }
 
 /// Close the menu of the browser, if a step before left it open.

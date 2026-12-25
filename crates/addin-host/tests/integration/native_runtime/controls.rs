@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use oblikovati_api::wire::{AUTOMATION_DESCRIBE, AutomationDescription};
 pub(super) struct RuntimeEcho;
 impl Caller for RuntimeEcho {
     fn call(&self, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -71,6 +72,7 @@ fn verify_affinity_library(runtime: &mut NativeAddInRuntime<NativeWakeCount>, pa
     );
     verify_native_exports(runtime, &id);
     if id == "rust-fixture" {
+        verify_description(runtime, &id);
         verify_cleanup_failure(runtime, &id);
     }
 }
@@ -85,6 +87,17 @@ fn verify_native_exports(runtime: &mut NativeAddInRuntime<NativeWakeCount>, id: 
         runtime.wait(&RuntimeEcho).unwrap(),
         NativeCompletion::Automation(_)
     ));
+}
+/// The host gives `automation.describe` to the add-in as it gives each other method.
+fn verify_description(runtime: &mut NativeAddInRuntime<NativeWakeCount>, id: &str) {
+    let text = br#"{"methods":[{"name":"rust.echo","summary":"Replies the request."}]}"#;
+    unsafe { runtime.start_automation(id, AUTOMATION_DESCRIBE, text) }.unwrap();
+    let NativeCompletion::Automation(reply) = runtime.wait(&RuntimeEcho).unwrap() else {
+        panic!("{id}: expected an automation reply");
+    };
+    let description: AutomationDescription = serde_json::from_slice(&reply).unwrap();
+    description.validate().unwrap();
+    assert_eq!(description.methods.unwrap()[0].name, "rust.echo");
 }
 fn verify_cleanup_failure(runtime: &mut NativeAddInRuntime<NativeWakeCount>, id: &str) {
     runtime.start_policy(id, LOAD_DISABLED).unwrap();

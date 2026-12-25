@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::shell::gestures;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -145,22 +146,22 @@ fn when_history_and_checks_header_box_2(world: &mut BddWorld) {
 
 #[when("the user activates the partially selected header checkbox")]
 fn when_history_and_checks_header_box_3(world: &mut BddWorld) {
-    ops::activate_tab_index(world, 0);
+    gestures::click_recent_header(world);
 }
 
 #[when("I activate the partially selected header checkbox")]
 fn when_history_and_checks_header_box_4(world: &mut BddWorld) {
-    ops::click_control(world, "activate");
+    gestures::click_recent_header(world);
 }
 
 #[when("the user clears the header checkbox")]
 fn when_history_and_checks_header_box_5(world: &mut BddWorld) {
-    ops::click_control(world, "clears");
+    gestures::click_recent_header(world);
 }
 
 #[when("I clear the header checkbox")]
 fn when_history_and_checks_header_box_6(world: &mut BddWorld) {
-    ops::click_control(world, "clear");
+    gestures::click_recent_header(world);
 }
 
 #[then("all visible recent-document rows are checked and highlighted")]
@@ -175,12 +176,12 @@ fn then_history_and_checks_all_checked_2(_world: &mut BddWorld) {
 
 #[when("the user clears one visible row's checkbox")]
 fn when_history_and_checks_clear_one(world: &mut BddWorld) {
-    ops::click_control(world, "clears");
+    gestures::check_recent_row(world, 0, false);
 }
 
 #[when("I clear one visible row's checkbox")]
 fn when_history_and_checks_clear_one_2(world: &mut BddWorld) {
-    ops::click_control(world, "clear");
+    gestures::check_recent_row(world, 0, false);
 }
 
 #[then("that row is unchecked while the other visible rows remain checked")]

@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::shell::gestures;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -161,22 +162,22 @@ fn then_steps_extrude_remains(_world: &mut BddWorld) {
 
 #[when("I right-click the added quick access icon")]
 fn when_steps_right_click_shortcut(world: &mut BddWorld) {
-    ops::right_click_control(world, "right-click");
+    gestures::open_quick_access_menu(world, "Extrude");
 }
 
 #[when("the user right-clicks the added quick access icon")]
 fn when_steps_right_click_shortcut_2(world: &mut BddWorld) {
-    ops::right_click_control(world, "right-clicks");
+    gestures::open_quick_access_menu(world, "Extrude");
 }
 
 #[when("I right-click its quick access icon")]
 fn when_steps_right_click_shortcut_3(world: &mut BddWorld) {
-    ops::right_click_control(world, "right-click");
+    gestures::open_quick_access_menu(world, "Extrude");
 }
 
 #[when("the user right-clicks its quick access icon")]
 fn when_steps_right_click_shortcut_4(world: &mut BddWorld) {
-    ops::right_click_control(world, "right-clicks");
+    gestures::open_quick_access_menu(world, "Extrude");
 }
 
 #[then("its context menu offers Remove from Quick Access Toolbar")]

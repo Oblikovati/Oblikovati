@@ -107,7 +107,7 @@ impl<F: DocumentFiles> Workspace<F> {
 }
 
 impl WorkspaceState {
-    fn drawn_client_graphics(
+    pub(crate) fn drawn_client_graphics(
         &mut self,
         id: DocumentId,
         colors: &dyn GraphicsColors,

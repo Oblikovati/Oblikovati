@@ -239,18 +239,19 @@ impl GuiDocumentFiles {
     /// Save As opens beside the menu with its related commands; only Save As itself is available.
     fn save_as_menu_item(&mut self, ui: &Ui, state: &GuiCommandState) {
         let enabled = state.document.is_some() && !state.transaction_open && !self.home_in_front;
-        ui.menu_with_enabled(menu_art::label("Save As"), enabled, || {
-            let chosen = ui.menu_row("Save As...");
-            ui.muted_text("Save under a new name and keep working on the new file.");
-            if let Some(document) = state.document.filter(|_| chosen) {
-                self.save_as
-                    .request(document, active_name(state), state.document_type, false);
-            }
-            for (label, description) in SAVE_AS_COMMANDS {
-                unavailable_file_item(ui, label, NOT_AVAILABLE);
-                ui.muted_text(description);
-            }
-        });
+        let Some(_menu) = ui.sub_menu_enabled(menu_art::label("Save As"), enabled) else {
+            return;
+        };
+        let chosen = ui.menu_row("Save As...");
+        ui.muted_text("Save under a new name and keep working on the new file.");
+        if let Some(document) = state.document.filter(|_| chosen) {
+            self.save_as
+                .request(document, active_name(state), state.document_type, false);
+        }
+        for (label, description) in SAVE_AS_COMMANDS {
+            unavailable_file_item(ui, label, NOT_AVAILABLE);
+            ui.muted_text(description);
+        }
     }
     pub(crate) fn validate(&self) -> Result<(), String> {
         self.open.validate()?;

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{frame_inputs::sketch_activation, *};
+use super::{
+    frame_inputs::{close_menu_level, sketch_activation},
+    *,
+};
 #[path = "feature_actions.rs"]
 pub(super) mod feature_actions;
 impl GuiFrameEngine {
@@ -20,9 +23,10 @@ impl GuiFrameEngine {
         crate::widget_abi::prepare_dock_hit_test(ptr);
         let accessible_capture = crate::accessibility::begin_frame_capture();
         let ui = self.context.frame();
+        close_menu_level(ui, request, self.popup_was_open);
         self.dock_lifecycle.reconcile_native_tabs(ui)?;
         self.workspace.sync_origin_document(doc);
-        self.workspace.draw_selected_origin(ui, request);
+        self.workspace.draw_origin_items(ui, request);
         self.document_files.home_in_front = self.home.active;
         let home_was_active = self.home.active;
         // The selector can close before the same gesture releases over the viewport.

@@ -64,8 +64,8 @@ fn ok_off(_world: &mut BddWorld) {
 
 #[when("I open the comparison operator list")]
 #[when("the user opens the comparison operator list")]
-fn open_operators(world: &mut BddWorld) {
-    ops::click_control(world, "comparison");
+fn open_operators(_world: &mut BddWorld) {
+    expect::not_implemented("the user opens the comparison operator list");
 }
 
 #[then(

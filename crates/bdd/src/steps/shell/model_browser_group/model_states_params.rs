@@ -52,8 +52,8 @@ fn angular_parameter_table(world: &mut BddWorld) {
 }
 
 #[when("the user right-clicks the d1 column header")]
-fn column_menu(world: &mut BddWorld) {
-    ops::right_click_control(world, "right-clicks");
+fn column_menu(_world: &mut BddWorld) {
+    expect::not_implemented("the user right-clicks the d1 column header");
 }
 
 #[then("the column context menu offers Delete Column")]
@@ -108,8 +108,8 @@ fn four_members(world: &mut BddWorld) {
 }
 
 #[when("the user adds d1 to the chosen parameters")]
-fn add_taper_parameter(world: &mut BddWorld) {
-    ops::click_control(world, "adds");
+fn add_taper_parameter(_world: &mut BddWorld) {
+    expect::not_implemented("the user adds d1 to the chosen parameters");
 }
 
 #[then("the table shows both d0 and d1 columns")]

@@ -173,13 +173,13 @@ fn given_selection_and_properties_notice_after_properties_2(world: &mut BddWorld
 }
 
 #[when("the user dismisses the informational notice")]
-fn when_selection_and_properties_dismiss_notice(world: &mut BddWorld) {
-    ops::click_control(world, "dismisses");
+fn when_selection_and_properties_dismiss_notice(_world: &mut BddWorld) {
+    expect::not_implemented("the user dismisses the informational notice");
 }
 
 #[when("I dismiss the informational notice")]
-fn when_selection_and_properties_dismiss_notice_2(world: &mut BddWorld) {
-    ops::click_control(world, "dismiss");
+fn when_selection_and_properties_dismiss_notice_2(_world: &mut BddWorld) {
+    expect::not_implemented("I dismiss the informational notice");
 }
 
 #[then("a file properties window for the part is displayed")]

@@ -87,8 +87,31 @@ fn browser_origin_rows_and_viewport_overlays_render() {
         for (idx, label) in ORIGIN_ROWS.iter().enumerate() {
             origin_row(ui, &commands, &mut view, idx, label, &mut actions);
         }
-        draw_selected_origin(ui, &request, Some(0), 0..ORIGIN_ROWS.len(), &view, true);
+        draw_origin_items(ui, &request, 0..ORIGIN_ROWS.len(), &view);
         follow_view_click(ui, &commands, &mut view, false, false, &mut actions);
     });
     ctx.render();
+}
+
+/// The view shows the selected plane in the selection color, also below the pointer (#4404).
+#[test]
+fn a_selected_origin_item_has_no_second_surface_below_the_pointer() {
+    let mut view = BrowserView::default();
+    view.hovered_origin_row = Some(0);
+    assert_eq!(highlighted_row(&view), Some(0));
+    view.selected_origin_row = Some(0);
+    assert_eq!(highlighted_row(&view), None);
+    view.hovered_origin_row = Some(1);
+    assert_eq!(highlighted_row(&view), Some(1));
+}
+
+/// The solid hid the part of a chosen axis that is inside it (#4404).
+#[test]
+fn a_selected_axis_is_drawn_over_the_model_and_a_plane_is_not() {
+    let mut view = BrowserView::default();
+    let chosen = [0, 2, 3, 5, 6].map(|row| {
+        view.selected_origin_row = Some(row);
+        selected_line(&view)
+    });
+    assert_eq!(chosen, [None, None, Some(3), Some(5), Some(6)]);
 }

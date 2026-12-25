@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::shell::gestures;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -128,12 +129,12 @@ fn then_sort_and_rows_selected_shown_4(world: &mut BddWorld) {
 
 #[when("the user clears the second row's checkbox")]
 fn when_sort_and_rows_clear_second(world: &mut BddWorld) {
-    ops::click_control(world, "clears");
+    gestures::check_recent_row(world, 1, false);
 }
 
 #[when("I clear the second row's checkbox")]
 fn when_sort_and_rows_clear_second_2(world: &mut BddWorld) {
-    ops::click_control(world, "clear");
+    gestures::check_recent_row(world, 1, false);
 }
 
 #[then("the first row remains checked")]
@@ -143,12 +144,12 @@ fn then_sort_and_rows_first_checked(_world: &mut BddWorld) {
 
 #[when("the user clears the first row's checkbox")]
 fn when_sort_and_rows_clear_first(world: &mut BddWorld) {
-    ops::click_control(world, "clears");
+    gestures::check_recent_row(world, 0, false);
 }
 
 #[when("I clear the first row's checkbox")]
 fn when_sort_and_rows_clear_first_2(world: &mut BddWorld) {
-    ops::click_control(world, "clear");
+    gestures::check_recent_row(world, 0, false);
 }
 
 #[then("no recent-document rows are checked")]

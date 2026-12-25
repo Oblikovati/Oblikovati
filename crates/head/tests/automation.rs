@@ -14,6 +14,8 @@ use std::{
 pub(crate) struct Window {
     process: Child,
     pub(crate) lines: BufReader<TcpStream>,
+    /// The events that came before the answer of a call.
+    events: Vec<Value>,
     _profile: tempfile::TempDir,
 }
 
@@ -45,6 +47,7 @@ impl Window {
         Self {
             process,
             lines,
+            events: Vec::new(),
             _profile: profile,
         }
     }
@@ -52,13 +55,21 @@ impl Window {
     pub(crate) fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
         let request = json!({"id": 7, "method": method, "params": params});
         writeln!(self.lines.get_mut(), "{request}").unwrap();
-        let mut line = String::new();
-        self.lines.read_line(&mut line).unwrap();
-        let mut reply: Value = serde_json::from_str(&line).unwrap();
+        let mut reply = self.next_line();
+        while !reply["event"].is_null() {
+            self.events.push(reply["event"].take());
+            reply = self.next_line();
+        }
         match reply["error"].as_str() {
             Some(cause) => Err(cause.to_owned()),
             None => Ok(reply["ok"].take()),
         }
+    }
+
+    fn next_line(&mut self) -> Value {
+        let mut line = String::new();
+        self.lines.read_line(&mut line).unwrap();
+        serde_json::from_str(&line).unwrap()
     }
 }
 
@@ -265,6 +276,8 @@ fn a_client_controls_a_native_addin() {
     std::fs::copy(library, selected.join("workflow.so")).unwrap();
     let mut window = Window::with_addins(&selected);
     wait_until_active(&mut window);
+    // A client that connects before the end of the startup hears it too.
+    window.events.clear();
 
     let this = || json!({"id": ADDIN});
     let ask = json!({"id": ADDIN, "method": "report"});
@@ -293,12 +306,16 @@ fn a_client_controls_a_native_addin() {
         window.call("addins.deactivate", this()).unwrap()["ok"],
         true
     );
+    let told =
+        |activated: bool| json!({"type": "addins.changed", "id": ADDIN, "activated": activated});
+    assert_eq!(window.events.pop(), Some(told(false)));
     let left = windows_of(&mut window);
     assert_eq!(left, [""; 0], "the window goes away with its add-in");
     assert_eq!(fixture(&mut window).unwrap()["activated"], false);
     std::fs::remove_file(&saved).unwrap();
     assert_eq!(window.call("addins.activate", this()).unwrap()["ok"], true);
     assert!(saved.is_file(), "the activation runs the add-in again");
+    assert_eq!(window.events.pop(), Some(told(true)));
 
     let demand = json!({"id": ADDIN, "loadBehavior": 1});
     window.call("addins.setLoadBehavior", demand).unwrap();
@@ -339,6 +356,11 @@ fn refuse_wrong_controls(window: &mut Window) {
     let absent = window
         .call("addins.activate", json!({"id": "absent"}))
         .unwrap_err();
+    assert_eq!(
+        window.events,
+        [json!(null); 0],
+        "a failed start has no event"
+    );
     assert!(absent.contains("absent"), "{absent}");
     let wrong = json!({"id": ADDIN, "loadBehavior": 99});
     let wrong = window.call("addins.setLoadBehavior", wrong).unwrap_err();

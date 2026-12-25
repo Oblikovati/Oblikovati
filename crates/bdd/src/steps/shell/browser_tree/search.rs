@@ -6,22 +6,22 @@ use crate::{
     input_actions::KEYSYM_CONTROL_L,
     steps::{
         expect,
-        shell::live_controls::{await_absent, await_control, click},
+        shell::live_controls::{await_absent, await_control, click, control},
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
-const FIELD: &str = "Search";
+pub(super) const FIELD: &str = "Search";
 const CLEAR: &str = "×";
-const NO_RESULTS: &str = "No matching entries";
+pub(super) const NO_RESULTS: &str = "No matching entries";
 
-fn open_field(world: &mut BddWorld) {
+pub(super) fn open_field(world: &mut BddWorld) {
     click(world, "button", "Find in Model Browser");
     let _ = await_control(world, "text", FIELD);
 }
 
-fn write_query(world: &mut BddWorld, query: &str) {
+pub(super) fn write_query(world: &mut BddWorld, query: &str) {
     world.type_text(query).expect("type the query");
     expect::field_value(world, FIELD, query);
 }
@@ -50,6 +50,9 @@ fn open_search(world: &mut BddWorld) {
 }
 
 #[when("the user clears the search text")]
+#[when("the user clears the search query")]
+#[when("I activate the search field close control")]
+#[when("the user activates the search field close control")]
 #[when("the user clears the search using the search close control")]
 fn clear_query(world: &mut BddWorld) {
     click(world, "button", CLEAR);
@@ -58,7 +61,9 @@ fn clear_query(world: &mut BddWorld) {
 
 #[when("the user closes browser search")]
 #[when("the user activates the search close control again")]
-fn close_field(world: &mut BddWorld) {
+#[when("I activate the close control again")]
+#[when("the user activates the close control again")]
+pub(super) fn close_field(world: &mut BddWorld) {
     click(world, "button", CLEAR);
 }
 
@@ -70,9 +75,33 @@ fn clear_and_close(world: &mut BddWorld) {
     field_is_closed(world);
 }
 
+#[then("the search text is cleared")]
+fn field_is_empty(world: &mut BddWorld) {
+    expect::field_value(world, FIELD, "");
+}
+
+#[then("the search query remains visible in the field")]
+fn field_keeps_query(world: &mut BddWorld) {
+    expect::field_value(world, FIELD, "zzq-nomatch");
+}
+
+/// The application keeps an open field from the scenario before: the first click on the close
+/// control removes the query, and the second one closes the field.
+pub(super) fn start_closed(world: &mut BddWorld) {
+    // The browser is away for some frames while a document opens; its field comes back with it.
+    let _ = await_control(world, "button", "Find in Model Browser");
+    if let Ok(field) = control(world, "text", FIELD) {
+        if !field.value.is_empty() {
+            clear_query(world);
+        }
+        close_field(world);
+    }
+    field_is_closed(world);
+}
+
 #[then("the search field disappears")]
 #[then("the search field closes")]
-fn field_is_closed(world: &mut BddWorld) {
+pub(super) fn field_is_closed(world: &mut BddWorld) {
     await_absent(world, "text", FIELD);
 }
 

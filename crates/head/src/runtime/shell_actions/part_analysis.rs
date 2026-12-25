@@ -93,9 +93,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
+/// An origin plane or a work plane by its API name.
+pub(in crate::runtime) fn is_plane_item(item: &str) -> bool {
+    item.starts_with("plane/") || item.starts_with("origin/plane/")
+}
+
 /// The API name of a selected plane. The browser row of a work plane is a feature.
 fn plane_ref(item: &str) -> Option<String> {
-    if item.starts_with("plane/") || item.starts_with("origin/plane/") {
+    if is_plane_item(item) {
         return Some(item.to_owned());
     }
     let feature = item.strip_prefix("feature:")?;

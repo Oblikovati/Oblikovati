@@ -29,7 +29,11 @@ fn steps_open_document(world: &mut BddWorld) {
 
 #[given("a part document is active in the MCAD Software")]
 fn steps_part_is_active(world: &mut BddWorld) {
-    ops::create_document(world, "part", "Part1");
+    ops::ensure_app_running(world);
+    // A step before can have opened the part of the scenario; an empty part must not hide it.
+    if crate::steps::shell::active_document_type(world).as_deref() != Some("part") {
+        ops::create_document(world, "part", "Part1");
+    }
 }
 
 #[given(

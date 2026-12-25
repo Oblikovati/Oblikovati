@@ -104,6 +104,22 @@ fn a_feature_row_stays_selected_until_escape_and_has_an_outline() {
     assert!(rt.take_work_overlay().expect("no outline").lines.is_empty());
 }
 
+/// The four lines of a selected plane alone looked like a sketch rectangle (#4404).
+#[test]
+fn a_selected_origin_plane_is_a_filled_surface_and_an_axis_is_a_line() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    choose(&mut rt, GuiBrowserChoice::Origin(OriginItem::YzPlane));
+    frame(&mut rt);
+    let shown = rt.take_work_overlay().expect("the plane");
+    assert_eq!((shown.planes.len(), shown.lines.len()), (1, 4), "{shown:?}");
+    assert!(shown.planes[0].fill.a > 0.1 && shown.planes[0].fill.a < 0.9);
+    choose(&mut rt, GuiBrowserChoice::Origin(OriginItem::YAxis));
+    frame(&mut rt);
+    let shown = rt.take_work_overlay().expect("the axis");
+    assert_eq!((shown.planes.len(), shown.lines.len()), (0, 1), "{shown:?}");
+}
+
 /// An add-in read an empty selection while the window showed "1 item selected" (#4429).
 #[test]
 fn the_selection_of_the_window_is_the_selection_of_an_add_in() {

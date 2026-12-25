@@ -60,6 +60,7 @@ fn sketch_is_hidden(world: &mut BddWorld) {
 }
 
 #[then("the sketch row appears beneath the extrusion")]
+#[then("the direct sketch row remains visible under the extrusion")]
 fn sketch_is_below(world: &mut BddWorld) {
     let top = |name| tree::row(world, name).bounds.expect("a row on the screen")[1];
     let [feature, sketch] = [top("Extrusion"), top("Sketch")];
@@ -160,6 +161,8 @@ fn only_block_stays(world: &mut BddWorld) {
     expect::solid_visible(world);
 }
 
+#[when("I press Shift and Down Arrow together")]
+#[when("I press Shift and Down Arrow together again")]
 #[when("the user presses Shift and Down Arrow together")]
 #[when("the user presses Shift and Down Arrow together again")]
 fn next_with_shift(world: &mut BddWorld) {

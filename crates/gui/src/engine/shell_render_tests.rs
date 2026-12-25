@@ -264,3 +264,29 @@ fn declarative_drawing_panels_build_specs_and_round_trip_command_ids() {
         }
     }
 }
+
+/// ImGui draws the tabs of the panels, thus no name told a user where the browser is (#4404).
+#[test]
+fn the_tabs_of_the_panels_tell_their_name_and_which_one_is_in_front() {
+    use crate::application::workspace_layout::panel_tabs::DockPanel;
+    let mut engine = GuiFrameEngine::new().unwrap();
+    let mut request = base_request(DOCUMENT_PART, crate::GuiAuthoringContext::Part);
+    request.commands.browser = Some(Default::default());
+    let _ = engine.frame(&request).unwrap();
+    engine.workspace.panels.open_panel(DockPanel::Log);
+    for _ in 0..3 {
+        let _ = engine.frame(&request).unwrap();
+    }
+    let widgets = engine.frame(&request).unwrap().accessible_widgets;
+    let tab = |name: &str| {
+        let is_tab = |it: &&crate::GuiAccessibleWidget| {
+            it.role == crate::GuiAccessibleRole::Tab && it.label == name
+        };
+        let found: Vec<_> = widgets.iter().filter(is_tab).collect();
+        assert_eq!(found.len(), 1, "{name}: expected one tab, got {found:?}");
+        (found[0].checked, found[0].bounds)
+    };
+    let [(model, left), (log, right)] = ["Model", "Log"].map(tab);
+    assert_eq!([model, log], [Some(false), Some(true)]);
+    assert!(left[2] <= right[0] + 1., "{left:?} {right:?}");
+}

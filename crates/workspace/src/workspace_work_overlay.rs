@@ -2,6 +2,7 @@
 //! Work features and outlines of selected items that a window draws over the active part (#4308).
 
 use crate::{DocumentFiles, Workspace, WorkspaceError};
+use oblikovati_foundation::DocumentId;
 
 /// The objects of a selected node of an add-in pane; a color between the ones of the selection
 /// and of a warning.
@@ -13,7 +14,7 @@ const NODE_COLOR: oblikovati_api::types::Rgba = oblikovati_api::types::Rgba {
 };
 
 /// The reference of a work feature, and its corners, its ends, or its position.
-type DatumShape = (String, Vec<[f64; 3]>);
+pub(crate) type DatumShape = (String, Vec<[f64; 3]>);
 
 impl<F: DocumentFiles> Workspace<F> {
     /// The visible work planes (four corners), axes (two ends), and points (one position) of the
@@ -27,16 +28,24 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(ws.shown_datums().unwrap().is_empty());
     /// ```
     pub fn shown_datums(&mut self) -> Result<Vec<DatumShape>, WorkspaceError> {
-        if let Some(id) = self.active_assembly() {
+        match self.active_document_id() {
+            Some(document) => self.datums_of(document),
+            None => Ok(Vec::new()),
+        }
+    }
+
+    pub(crate) fn datums_of(&mut self, id: DocumentId) -> Result<Vec<DatumShape>, WorkspaceError> {
+        let document = self.document(id);
+        if document.is_some_and(|document| document.as_assembly().is_some()) {
             let own = self
                 .state
                 .read_sketch_owner(id, |own, part| Ok(own.shown_datums(part)))?;
             let is_work = |(name, _): &DatumShape| !name.starts_with("origin/");
             return Ok(own.into_iter().filter(is_work).collect());
         }
-        let Ok(id) = self.picked_part() else {
+        if document.is_none_or(|document| document.as_part().is_none()) {
             return Ok(Vec::new());
-        };
+        }
         let (evaluated, part) = self.part_with_result(id)?;
         Ok(evaluated.shown_datums(part))
     }

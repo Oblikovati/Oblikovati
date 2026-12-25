@@ -194,12 +194,28 @@ pub(super) fn set_dock(world: &mut BddWorld, dock: Dock) {
     check(world, &[Claim::Dock(dock)]);
 }
 
+/// The row of the display menu for a small form of the ribbon; the full form has no row.
+fn row_of(display: Display) -> Option<&'static str> {
+    match display {
+        Display::Tabs => Some("Minimize to Tabs"),
+        Display::Titles => Some("Minimize to Panel Titles"),
+        Display::Buttons => Some("Minimize to Panel Buttons"),
+        Display::Full => None,
+    }
+}
+
+/// The control goes between the full ribbon and only this small form after its row is chosen,
+/// also when it went through all forms before.
+pub(super) fn set_policy(world: &mut BddWorld, small: Display) {
+    let row = row_of(small).expect("a small form of the ribbon");
+    click(world, "button", "Ribbon Display Options");
+    click(world, "list item", row);
+    check(world, &[Claim::Display(small)]);
+}
+
 pub(super) fn set_display(world: &mut BddWorld, display: Display) {
-    let row = match display {
-        Display::Tabs => "Minimize to Tabs",
-        Display::Titles => "Minimize to Panel Titles",
-        Display::Buttons => "Minimize to Panel Buttons",
-        Display::Full => return show_full(world),
+    let Some(row) = row_of(display) else {
+        return show_full(world);
     };
     click(world, "button", "Ribbon Display Options");
     let cycles = eventually("display menu", || {

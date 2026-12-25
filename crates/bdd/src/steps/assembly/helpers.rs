@@ -71,6 +71,17 @@ pub(crate) fn target_name(world: &BddWorld) -> String {
         .unwrap_or_else(|| panic!("expected at least one assembly occurrence"))
 }
 
+/// A part has no occurrences and no joints: the row of its open menu tells the state. False when
+/// the active document is an assembly, whose own objects tell it.
+pub(crate) fn part_menu_tells(world: &BddWorld, command: &str, on: bool) -> bool {
+    use crate::steps::shell::{active_document_type, live_controls::expect_mark};
+    let is_assembly = active_document_type(world).as_deref() == Some("assembly");
+    if !is_assembly {
+        expect_mark(world, command, on);
+    }
+    !is_assembly
+}
+
 pub(crate) fn wait_for_widget(world: &BddWorld, query: &str) -> A11yNode {
     wait_for(WIDGET_WAIT_TIMEOUT, || world.find_widget(query).ok()).unwrap_or_else(|| {
         panic!(

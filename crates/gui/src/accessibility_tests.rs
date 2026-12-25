@@ -277,6 +277,24 @@ fn a_row_of_the_browser_is_a_tree_item() {
     assert_eq!(widgets, vec![row(GuiAccessibleRole::TreeItem)]);
 }
 
+/// The browser showed the results of a search as texts, and no test could find the rows (#4404).
+#[test]
+fn a_text_that_is_a_row_of_a_tree_is_one_tree_row() {
+    let row = |role| GuiAccessibleWidget {
+        role,
+        label: "Extrusion1".into(),
+        bounds: [0., 0., 80., 20.],
+        enabled: true,
+        focused: false,
+        checked: None,
+        value: None,
+    };
+    let mut widgets = Vec::new();
+    push_or_refresh_widget(&mut widgets, row(GuiAccessibleRole::StaticText));
+    push_or_refresh_widget(&mut widgets, row(GuiAccessibleRole::TreeItem));
+    assert_eq!(widgets, vec![row(GuiAccessibleRole::TreeItem)]);
+}
+
 /// A list of 40 rows with a height for four of them.
 fn long_list_widgets() -> Vec<GuiAccessibleWidget> {
     use crate::accessible_controls::AccessibleControls;

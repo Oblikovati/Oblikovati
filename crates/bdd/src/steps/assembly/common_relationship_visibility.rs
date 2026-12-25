@@ -8,7 +8,8 @@ use super::{
 use crate::{
     steps::assembly::helpers::{
         capture_assembly_frame, click_widget_live, ensure_assembly_document, list_occurrences,
-        open_assembly_fixture, record_wire, right_click_widget_live, wait_for_widget,
+        open_assembly_fixture, part_menu_tells, record_wire, right_click_widget_live,
+        wait_for_widget,
     },
     world::BddWorld,
 };
@@ -173,6 +174,9 @@ fn when_choose_visibility_again(world: &mut BddWorld) {
 
 #[then("Visibility is unchecked")]
 fn then_visibility_unchecked(world: &mut BddWorld) {
+    if part_menu_tells(world, "Visibility", false) {
+        return;
+    }
     let vis = wait_for_widget(world, "Visibility");
     assert!(vis.enabled, "expected Visibility menu item enabled");
     if world.assembly.relationship_names.is_empty() {

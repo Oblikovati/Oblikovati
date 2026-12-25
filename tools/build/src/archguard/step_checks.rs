@@ -4,7 +4,7 @@
 use crate::process::BuildResult;
 use std::{ops::AddAssign, path::Path};
 use syn::{
-    Attribute, Expr, File, ItemFn, Meta, Stmt,
+    Attribute, Expr, ExprCall, File, ItemFn, Lit, Meta, Stmt,
     visit::{self, Visit},
 };
 
@@ -16,7 +16,45 @@ pub(crate) const MAX_GENERAL_THEN_BINDINGS: usize = 24;
 
 /// Highest number of `#[then]` bindings that fail because they have no check. Decrease this
 /// number when you write a check; never increase it.
-pub(crate) const MAX_UNIMPLEMENTED_THEN_BINDINGS: usize = 6046;
+pub(crate) const MAX_UNIMPLEMENTED_THEN_BINDINGS: usize = 5860;
+
+/// Highest number of steps that look for a control with the name of an action, such as "drags".
+/// No window has that control, thus the step fails always and tells a wrong cause (#4404).
+/// Decrease this number when you write the action; never increase it.
+pub(crate) const MAX_ACTION_NAMED_CONTROLS: usize = 0;
+
+/// Names that a generator took from the sentence of a step, not from a window.
+const ACTION_NAMES: &[&str] = &[
+    "activate",
+    "activates",
+    "adds",
+    "attempts",
+    "clear",
+    "clears",
+    "click",
+    "clicks",
+    "dismiss",
+    "dismisses",
+    "docks",
+    "double-click",
+    "double-clicks",
+    "drag",
+    "drags",
+    "hover",
+    "hovers",
+    "inserts",
+    "reactivates",
+    "releases",
+    "reopen",
+    "reopens",
+    "restarts",
+    "restores",
+    "right-click",
+    "right-clicks",
+    "selects",
+    "switch",
+    "transfers",
+];
 
 /// Helpers whose result is the same for almost every state of the application, or that only do
 /// an action or save a picture. The deleted ones stay here, so that they cannot come back.
@@ -74,6 +112,7 @@ pub(crate) struct StepCounts {
     pub(crate) bindings: usize,
     pub(crate) general: usize,
     pub(crate) unimplemented: usize,
+    pub(crate) action_names: usize,
 }
 
 impl AddAssign for StepCounts {
@@ -81,6 +120,7 @@ impl AddAssign for StepCounts {
         self.bindings += other.bindings;
         self.general += other.general;
         self.unimplemented += other.unimplemented;
+        self.action_names += other.action_names;
     }
 }
 
@@ -104,6 +144,16 @@ impl<'ast> Visit<'ast> for StepCounts {
             .any(|k| is_step_attr(attr, k));
         self.bindings += usize::from(is_step);
         visit::visit_attribute(self, attr);
+    }
+
+    fn visit_expr_call(&mut self, call: &'ast ExprCall) {
+        let name = function_name(call).unwrap_or_default();
+        let finds_control = name.ends_with("_control") || name.contains("widget");
+        let is_action = |argument: &Expr| {
+            text_of(argument).is_some_and(|text| ACTION_NAMES.contains(&text.as_str()))
+        };
+        self.action_names += usize::from(finds_control && call.args.iter().any(is_action));
+        visit::visit_expr_call(self, call);
     }
 
     fn visit_item_fn(&mut self, item: &'ast ItemFn) {
@@ -136,6 +186,20 @@ fn called_function(statement: &Stmt) -> Option<String> {
     let Stmt::Expr(Expr::Call(call), _) = statement else {
         return None;
     };
+    function_name(call)
+}
+
+fn text_of(argument: &Expr) -> Option<String> {
+    let Expr::Lit(literal) = argument else {
+        return None;
+    };
+    let Lit::Str(text) = &literal.lit else {
+        return None;
+    };
+    Some(text.value())
+}
+
+fn function_name(call: &ExprCall) -> Option<String> {
     let Expr::Path(function) = call.func.as_ref() else {
         return None;
     };
@@ -180,6 +244,12 @@ pub(crate) fn check_step_ratchets(
             MAX_UNIMPLEMENTED_THEN_BINDINGS,
         ),
     ];
+    if steps.action_names > MAX_ACTION_NAMED_CONTROLS {
+        violations.push(format!(
+            "Ratchet: {} steps in crates/bdd look for a control with the name of an action (maximum is {MAX_ACTION_NAMED_CONTROLS}); do the action with real input (#4404)",
+            steps.action_names
+        ));
+    }
     for (what, count, limit) in limits {
         if count > limit {
             violations.push(format!(

@@ -55,6 +55,37 @@ pub(crate) fn await_absent(world: &BddWorld, role: &str, name: &str) {
     });
 }
 
+/// A row of the open menu; a row with a mark is a check box for a screen reader.
+///
+/// # Example
+/// `menu_row(world, "Autoscroll")`
+pub(crate) fn menu_row(world: &BddWorld, name: &str) -> Result<A11yNode, String> {
+    control(world, "list item", name).or_else(|cause| {
+        let mark = control(world, "check box", name);
+        mark.map_err(|other| format!("{cause}; {other}"))
+    })
+}
+
+/// Wait for a row of the open menu, with or without a mark.
+///
+/// # Example
+/// `await_menu_row(world, "Expand All")`
+pub(crate) fn await_menu_row(world: &BddWorld, name: &str) -> A11yNode {
+    eventually("row of the menu", || menu_row(world, name))
+}
+
+/// Wait until a row of the open menu has a check mark, or has none.
+///
+/// # Example
+/// `expect_mark(world, "Visibility", true)`
+pub(crate) fn expect_mark(world: &BddWorld, name: &str, on: bool) {
+    eventually("mark in the menu", || {
+        let row = menu_row(world, name)?;
+        let message = || format!("expected checked = {on}, got {row:?}");
+        (row.checked == on).then_some(()).ok_or_else(message)
+    });
+}
+
 pub(crate) fn center(node: &A11yNode) -> [i16; 2] {
     widget_center(node, &node.name).expect("a control with an area")
 }
@@ -80,6 +111,15 @@ pub(crate) fn still_control(world: &BddWorld, role: &str, name: &str) -> A11yNod
             std::mem::replace(&mut before, place)
         ))
     })
+}
+
+/// Click a row of the open menu, also when it has a mark.
+///
+/// # Example
+/// `click_menu_row(world, "Status Bar")`
+pub(crate) fn click_menu_row(world: &mut BddWorld, name: &str) {
+    let row = await_menu_row(world, name);
+    click(world, &row.role, name);
 }
 
 pub(crate) fn click(world: &mut BddWorld, role: &str, name: &str) {

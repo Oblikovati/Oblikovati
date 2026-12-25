@@ -115,6 +115,7 @@ pub fn build_browser_rows(items: &[WorkspaceBrowserItem]) -> Vec<BrowserFeatureR
             suppressed: item.suppressed,
             healthy: item.healthy,
             health_summary: item.health_summary.clone(),
+            extended_name: item.extended_name.clone(),
             editable: item.editable,
         })
         .collect()

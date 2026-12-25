@@ -15,6 +15,7 @@ use martensite_tkservice::{
     graphic3d::*,
 };
 use martensite_tkv3d::v3d::V3dViewer;
+use std::{cell::Cell, rc::Rc};
 
 /// The color of a visible edge and of an edge behind a face, over a dark or a light picture.
 const VISIBLE_ON_FACES: [f64; 3] = [0.02; 3];
@@ -32,15 +33,29 @@ const DEPTH_STEPS: f32 = -1.;
 pub(super) struct SolidLook {
     pub(super) look: ViewportLook,
     pub(super) lights: LightOverlay,
-    layers: Option<EdgeLayers>,
+    layers: SharedEdgeLayers,
     edges: Vec<SketchStructure>,
 }
 
+/// The edge layers of all views of one graphic driver. The driver keeps the layers of all views in
+/// one list, but each viewer counts its layers from 1. Thus a second viewer cannot add its own
+/// ones, and the first view with edges makes the layers for all (#4422).
+pub(crate) type SharedEdgeLayers = Rc<Cell<Option<EdgeLayers>>>;
+
 /// The dashed lines come over the faces without a depth test. The visible lines come after them.
 #[derive(Clone, Copy)]
-struct EdgeLayers {
+pub(crate) struct EdgeLayers {
     dashed: Graphic3dZLayerId,
     visible: Graphic3dZLayerId,
+}
+
+impl SolidLook {
+    pub(super) fn with_layers(layers: SharedEdgeLayers) -> Self {
+        Self {
+            layers,
+            ..Self::default()
+        }
+    }
 }
 
 impl RenderView {
@@ -146,13 +161,13 @@ impl RenderView {
     }
 
     fn edge_layers(&mut self) -> Result<EdgeLayers, String> {
-        if let Some(layers) = self.solid.layers {
+        if let Some(layers) = self.solid.layers.get() {
             return Ok(layers);
         }
         let dashed = add_layer(&self.viewer, GRAPHIC3D_ZLAYER_ID_DEFAULT, false)?;
         let visible = add_layer(&self.viewer, dashed, true)?;
         let layers = EdgeLayers { dashed, visible };
-        self.solid.layers = Some(layers);
+        self.solid.layers.set(Some(layers));
         Ok(layers)
     }
 }

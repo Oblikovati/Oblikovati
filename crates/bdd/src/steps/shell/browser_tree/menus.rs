@@ -7,14 +7,20 @@ use crate::{
         expect,
         shell::{
             click_free_space,
-            live_controls::{await_control, center, click, eventually},
+            live_controls::{
+                await_control, await_menu_row, center, click_menu_row, eventually, expect_mark,
+            },
         },
     },
     world::BddWorld,
 };
 use cucumber::{gherkin::Step, given, then, when};
 
-const PREFERENCES: [&str; 2] = ["Show Extended Names", "Hide Work Features"];
+const PREFERENCES: [&str; 3] = [
+    "Show Extended Names",
+    "Hide Work Features",
+    "Design View Expansion",
+];
 /// A menu starts at the pointer, thus not farther than this from the center of its row.
 const NEAR: i16 = 24;
 
@@ -57,8 +63,10 @@ fn menu_of_extrusion(world: &mut BddWorld) {
 #[then("a context menu opens beside the axis row")]
 #[then("a context menu opens beside the point row")]
 #[then("a context menu opens beside the feature row")]
+#[then("a context menu opens beside the sketch row")]
 fn menu_is_beside(world: &mut BddWorld, step: &Step) {
     let rows = [
+        ("sketch", "Sketch"),
         ("plane", "YZ Plane"),
         ("axis", "Y Axis"),
         ("point", tree::POINT),
@@ -77,28 +85,20 @@ fn menu_is_beside(world: &mut BddWorld, step: &Step) {
 #[then("its context menu offers Expand All Children and Collapse All Children")]
 fn menu_has_folds(world: &mut BddWorld) {
     for row in ["Expand All Children", "Collapse All Children"] {
-        let _ = await_control(world, "list item", row);
+        let _ = await_menu_row(world, row);
     }
 }
 
 #[then("its context menu offers Visibility, Expand All Children and collapses All Children")]
 #[then("its context menu offers Visibility, Expand All Children and Collapse All Children")]
 fn menu_has_visibility(world: &mut BddWorld) {
-    let _ = await_control(world, "list item", "Visibility");
+    let _ = await_menu_row(world, "Visibility");
     menu_has_folds(world);
 }
 
 #[then("Auto-Resize is checked in this session")]
 fn resize_is_checked(world: &mut BddWorld) {
     expect_mark(world, "Auto-Resize", true);
-}
-
-fn expect_mark(world: &BddWorld, name: &str, on: bool) {
-    eventually("mark in the menu", || {
-        let row = crate::steps::shell::live_controls::control(world, "list item", name)?;
-        let message = || format!("expected checked = {on}, got {row:?}");
-        (row.checked == on).then_some(()).ok_or_else(message)
-    });
 }
 
 #[then("Visibility is not checked")]
@@ -108,12 +108,12 @@ fn visibility_is_off(world: &mut BddWorld) {
 
 #[when("the user chooses Expand All Children")]
 fn choose_expand(world: &mut BddWorld) {
-    click(world, "list item", "Expand All Children");
+    click_menu_row(world, "Expand All Children");
 }
 
 #[when("the user chooses Collapse All Children")]
 fn choose_collapse(world: &mut BddWorld) {
-    click(world, "list item", "Collapse All Children");
+    click_menu_row(world, "Collapse All Children");
 }
 
 #[when("the user right-clicks Origin and chooses Collapse All Children")]
@@ -201,18 +201,19 @@ fn feature_is_free(world: &mut BddWorld) {
 #[when("the user opens the model browser menu and chooses Collapse All")]
 fn collapse_all(world: &mut BddWorld) {
     tree::open_browser_menu(world);
-    click(world, "list item", "Collapse All");
+    click_menu_row(world, "Collapse All");
 }
 
 #[when("the user opens the model browser menu and chooses Expand All")]
 fn expand_all(world: &mut BddWorld) {
     tree::open_browser_menu(world);
-    click(world, "list item", "Expand All");
+    click_menu_row(world, "Expand All");
 }
 
 #[given("Show Extended Names is disabled in the model browser display preferences")]
 #[given("the Hide Work Features display preference is disabled")]
 #[given("Hide Work Features is unchecked in browser Display Preferences")]
+#[given("Design View Expansion is unchecked in the browser Display Preferences menu")]
 fn preference_is_off(world: &mut BddWorld, step: &Step) {
     let named = PREFERENCES.iter().find(|it| step.value.contains(**it));
     tree::open_preferences(world);
@@ -226,12 +227,14 @@ fn enable_preference(world: &mut BddWorld, step: &Step) {
     let named = PREFERENCES.iter().find(|it| step.value.contains(**it));
     tree::close_menus(world);
     tree::open_preferences(world);
-    click(world, "list item", named.expect("a known preference"));
+    click_menu_row(world, named.expect("a known preference"));
 }
 
 #[when("the user reopens the browser display preferences")]
 #[when("the user opens the browser display preferences")]
 #[when("the user reopens browser Display Preferences")]
+#[when("I reopen the Display Preferences menu")]
+#[when("the user reopens the Display Preferences menu")]
 fn show_preferences(world: &mut BddWorld) {
     tree::close_menus(world);
     tree::open_preferences(world);
@@ -239,14 +242,35 @@ fn show_preferences(world: &mut BddWorld) {
 
 #[when("the user chooses Show Extended Names again")]
 fn names_again(world: &mut BddWorld) {
-    click(world, "list item", PREFERENCES[0]);
+    tree::choose_preference(world, PREFERENCES[0]);
 }
 
 #[when("the user disables Hide Work Features")]
 #[when("the user selects Hide Work Features")]
 #[when("the user selects Hide Work Features again")]
 fn switch_work_features(world: &mut BddWorld) {
-    click(world, "list item", PREFERENCES[1]);
+    tree::choose_preference(world, PREFERENCES[1]);
+}
+
+/// The step before can leave the menu closed.
+#[when("I choose Design View Expansion")]
+#[when("the user chooses Design View Expansion")]
+#[when("I choose Design View Expansion again")]
+#[when("the user chooses Design View Expansion again")]
+fn choose_expansion(world: &mut BddWorld) {
+    tree::close_menus(world);
+    tree::open_preferences(world);
+    click_menu_row(world, PREFERENCES[2]);
+}
+
+#[then("Design View Expansion is checked")]
+fn expansion_is_on(world: &mut BddWorld) {
+    expect_mark(world, PREFERENCES[2], true);
+}
+
+#[then("Design View Expansion is unchecked")]
+fn expansion_is_off(world: &mut BddWorld) {
+    expect_mark(world, PREFERENCES[2], false);
 }
 
 #[then("the Origin branch is absent from the model browser")]

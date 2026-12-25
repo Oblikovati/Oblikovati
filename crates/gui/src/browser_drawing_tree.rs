@@ -140,7 +140,9 @@ pub(crate) fn title_block_row(
         Some(open) => node.opened(open, imgui::Condition::Always).push(),
         None => node.push(),
     };
-    crate::accessibility::record_tree_item(ui, SHEET_TITLE_BLOCK, true);
+    let role = crate::GuiAccessibleRole::TreeItem;
+    let state = Some(selected);
+    crate::accessibility::record_last_item_checked(ui, role, SHEET_TITLE_BLOCK, true, state);
     super::browser_art::prefix(
         ui,
         view,
@@ -150,6 +152,7 @@ pub(crate) fn title_block_row(
     let chosen = ui.is_item_clicked() && !ui.is_item_toggled_open();
     if token.is_some() {
         ui.plain_text(TITLE_BLOCK_FIELD);
+        crate::accessibility::record_tree_item(ui, TITLE_BLOCK_FIELD, true);
     }
     chosen
 }

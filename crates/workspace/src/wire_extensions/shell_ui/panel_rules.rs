@@ -76,6 +76,7 @@ fn check_series(series: &PlotSeriesSpec) -> Result<(), String> {
             series.id, series.kind.0
         ));
     }
+    series.validate().map_err(|cause| cause.to_string())?;
     let count = |values: &Option<Vec<f64>>| values.as_ref().map_or(0, Vec::len);
     let points = count(&series.x);
     let columns = [&series.y, &series.y_low, &series.y_high];

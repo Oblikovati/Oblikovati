@@ -52,6 +52,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some(points)
     }
 
+    /// The scan points of a window behind the front one.
+    pub(super) fn window_points(&self, window: u64) -> Result<Vec<ViewportCloudPoint>, String> {
+        let mut points = Vec::new();
+        let drawn = self
+            .workspace
+            .draw_window_point_clouds(window, &mut |at, color| {
+                let at = at.map(|cell| cell as f32);
+                points.push(ViewportCloudPoint { at, color });
+            });
+        drawn.map_err(|cause| cause.to_string())?;
+        Ok(points)
+    }
+
     /// Attach the scan file that the user typed in the panel.
     pub(super) fn attach_typed_scan(
         &mut self,

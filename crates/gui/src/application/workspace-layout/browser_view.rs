@@ -204,31 +204,32 @@ impl BrowserView {
     }
     /// Display preferences that control the browser tree; unsupported choices stay unavailable.
     fn display_preferences(&mut self, ui: &Ui) {
-        ui.menu("Display Preferences", || {
-            muted_menu_item(ui, "Hide UCS");
-            let hidden = self.hide_work_features;
-            if ui
-                .menu_row_config("Hide Work Features")
-                .selected(hidden)
-                .build()
-            {
-                self.hide_work_features = !hidden;
-                self.origin_closes_on_return = hidden;
-            }
-            let [notes, documents, warnings, rest @ ..] = LISTED_DISPLAY_PREFERENCES;
-            for row in [notes, documents, warnings] {
-                muted_menu_item(ui, row);
-            }
-            ui.menu_row_config("Show Extended Names")
-                .build_with_ref(&mut self.show_extended_names);
-            for row in rest {
-                muted_menu_item(ui, row);
-            }
-            ui.menu_row_config("Auto expand Representations Folder on Open")
-                .build_with_ref(&mut self.auto_expand_representations.0);
-            ui.menu_row_config("Design View Expansion")
-                .build_with_ref(&mut self.design_view_expansion);
-        });
+        let Some(_menu) = ui.sub_menu("Display Preferences") else {
+            return;
+        };
+        muted_menu_item(ui, "Hide UCS");
+        self.work_feature_preference(ui);
+        let [notes, documents, warnings, rest @ ..] = LISTED_DISPLAY_PREFERENCES;
+        for row in [notes, documents, warnings] {
+            muted_menu_item(ui, row);
+        }
+        ui.menu_row_config("Show Extended Names")
+            .build_with_ref(&mut self.show_extended_names);
+        for row in rest {
+            muted_menu_item(ui, row);
+        }
+        ui.menu_row_config("Auto expand Representations Folder on Open")
+            .build_with_ref(&mut self.auto_expand_representations.0);
+        ui.menu_row_config("Design View Expansion")
+            .build_with_ref(&mut self.design_view_expansion);
+    }
+    fn work_feature_preference(&mut self, ui: &Ui) {
+        let hidden = self.hide_work_features;
+        let row = ui.menu_row_config("Hide Work Features").selected(hidden);
+        if row.build() {
+            self.hide_work_features = !hidden;
+            self.origin_closes_on_return = hidden;
+        }
     }
     /// The View branch of a part opens with the document.
     pub(crate) fn design_view_expansion(&self) -> bool {

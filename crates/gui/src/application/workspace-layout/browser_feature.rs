@@ -211,7 +211,8 @@ pub(crate) fn body_row<'ui>(
     actions: &mut Vec<GuiShellAction>,
 ) -> Option<imgui::TreeNodeToken<'ui>> {
     let mut flags = TreeNodeFlags::OPEN_ON_ARROW | TreeNodeFlags::SPAN_AVAIL_WIDTH;
-    if state.selected_body_keys.contains(&body.key) {
+    let is_selected = state.selected_body_keys.contains(&body.key);
+    if is_selected {
         flags |= TreeNodeFlags::SELECTED;
     }
     let node = ui
@@ -229,6 +230,8 @@ pub(crate) fn body_row<'ui>(
         )
     });
     let token = node.push();
+    let role = crate::GuiAccessibleRole::TreeItem;
+    crate::accessibility::record_last_item_checked(ui, role, &body.name, true, Some(is_selected));
     drop(muted);
     let label = crate::browser::browser_art::tree_label_anchor(ui);
     crate::browser::browser_art::prefix(ui, view, crate::icons::IconGlyph::NewPart, label);

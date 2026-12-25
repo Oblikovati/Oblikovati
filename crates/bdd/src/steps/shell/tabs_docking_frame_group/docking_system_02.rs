@@ -22,8 +22,8 @@ fn then_dock_menu_steps_model_remains(world: &mut BddWorld) {
 }
 
 #[when("the user docks the panel to the right workspace edge")]
-fn when_edges_scenario_dock_right(world: &mut BddWorld) {
-    ops::click_control(world, "docks");
+fn when_edges_scenario_dock_right(_world: &mut BddWorld) {
+    expect::not_implemented("the user docks the panel to the right workspace edge");
 }
 
 #[then("the panel is attached along the right edge")]
@@ -32,8 +32,8 @@ fn then_edges_scenario_right_edge(_world: &mut BddWorld) {
 }
 
 #[when("the user docks the panel to the top workspace edge")]
-fn when_edges_scenario_dock_top(world: &mut BddWorld) {
-    ops::click_control(world, "docks");
+fn when_edges_scenario_dock_top(_world: &mut BddWorld) {
+    expect::not_implemented("the user docks the panel to the top workspace edge");
 }
 
 #[then("the panel is attached below the ribbon")]
@@ -47,8 +47,8 @@ fn then_edges_scenario_viewport_below(_world: &mut BddWorld) {
 }
 
 #[when("the user docks the panel to the bottom workspace edge")]
-fn when_edges_scenario_dock_bottom(world: &mut BddWorld) {
-    ops::click_control(world, "docks");
+fn when_edges_scenario_dock_bottom(_world: &mut BddWorld) {
+    expect::not_implemented("the user docks the panel to the bottom workspace edge");
 }
 
 #[then("the panel is attached above the document tabs and status area")]
@@ -143,8 +143,8 @@ fn then_preview_scenario_target_preview(_world: &mut BddWorld) {
 }
 
 #[when("the user releases the panel over that target")]
-fn when_preview_scenario_release_target(world: &mut BddWorld) {
-    ops::click_control(world, "releases");
+fn when_preview_scenario_release_target(_world: &mut BddWorld) {
+    expect::not_implemented("the user releases the panel over that target");
 }
 
 #[then("the panel docks along the left edge of the workspace")]

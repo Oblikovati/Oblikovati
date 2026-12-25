@@ -30,6 +30,9 @@ struct WireReply {
     error: Option<String>,
 }
 
+/// An event line has no `id`: `{"event":{"type":"addins.changed","id":"cam","activated":true}}`.
+const EVENT_START: &str = "{\"event\":";
+
 pub(crate) enum TransportIo {
     Stdio {
         writer: ChildStdin,
@@ -48,7 +51,13 @@ impl TransportIo {
             Self::Tcp { writer, reader } => (writer, reader),
         };
         write_line(method, writer, request_line)?;
-        read_line(method, reader)
+        loop {
+            // The host can push an event at each time; it is not the answer of this call.
+            let line = read_line(method, reader)?;
+            if !line.starts_with(EVENT_START) {
+                return Ok(line);
+            }
+        }
     }
 }
 

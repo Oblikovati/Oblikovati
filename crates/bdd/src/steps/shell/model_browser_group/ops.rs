@@ -61,19 +61,17 @@ pub(super) fn search_commands(world: &mut BddWorld, query: &str) {
         .collect();
 }
 
+/// The body can come back some frames after the click that shows it.
 pub(super) fn assert_solid_visible(world: &BddWorld, context: &str) {
-    let bodies = world
-        .client()
-        .expect("wire client")
-        .body()
-        .list(&EmptyObject::default())
-        .expect("body.list should succeed")
-        .bodies
-        .unwrap_or_default();
-    assert!(
-        bodies.iter().any(|b| b.visible),
-        "{context}: expected at least one visible solid body"
-    );
+    crate::steps::shell::live_controls::eventually(context, || {
+        let client = world.client()?;
+        let listed = client.body().list(&EmptyObject::default());
+        let bodies = listed.map_err(|cause| cause.to_string())?.bodies;
+        let bodies = bodies.unwrap_or_default();
+        let message = || format!("expected at least one visible solid body, got {bodies:?}");
+        let is_shown = bodies.iter().any(|it| it.visible);
+        is_shown.then_some(()).ok_or_else(message)
+    });
 }
 
 pub(super) fn assert_model_states_at_least(world: &BddWorld, min: usize, context: &str) {

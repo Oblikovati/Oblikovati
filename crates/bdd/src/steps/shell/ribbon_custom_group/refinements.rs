@@ -147,31 +147,6 @@ fn browser_menu_rest(world: &mut BddWorld) {
     expect::text_shown(world, &["Find", "Display Preferences", "Help"]);
 }
 
-#[when("I activate the search field close control")]
-#[when("the user activates the search field close control")]
-#[when("the user clears the search query")]
-#[when("I activate the close control again")]
-#[when("the user activates the close control again")]
-fn activate_close(world: &mut BddWorld) {
-    click_control(world, "Customize");
-}
-
-#[then("the search text is cleared")]
-fn search_cleared(_world: &mut BddWorld) {
-    expect::not_implemented("the search text is cleared");
-}
-
-#[then("the search query remains visible in the field")]
-fn query_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the search query remains visible in the field");
-}
-
-#[given("the drawing browser is visible")]
-fn drawing_browser_visible(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
 #[then("the menu offers Expand All, Collapse All and Help")]
 fn drawing_menu(world: &mut BddWorld) {
     expect::text_shown(world, &["Expand All", "Collapse All", "Help"]);

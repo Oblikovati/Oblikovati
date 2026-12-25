@@ -153,47 +153,39 @@ impl WindowTiles {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if self.placed.is_empty() {
-            return;
-        }
-        let overlapped = self.arrangement == GuiWindowArrangement::Cascade;
         let placed = std::mem::take(&mut self.placed);
-        if overlapped {
-            self.cascade_backdrop(ui, &placed, actions);
-        }
-        for (index, tile) in placed.iter().enumerate() {
-            if tile.front || !overlapped {
-                caption_window(ui, tile, actions);
-            }
-            if !tile.front && !overlapped {
-                self.back_window(ui, (index, tile), state, actions);
-            }
+        if self.arrangement == GuiWindowArrangement::Cascade {
+            self.cascade(ui, &placed, actions);
+        } else {
+            self.side_by_side(ui, &placed, state, actions);
         }
         self.placed = placed;
     }
 
-    /// The covered windows: without them the live view would show around the front window.
-    ///
-    /// Their title bars are part of this window. A window for each would have no certain order,
-    /// because Dear ImGui puts a new background window behind the older ones.
-    fn cascade_backdrop(
-        &self,
+    fn side_by_side(
+        &mut self,
         ui: &Ui,
         placed: &[PlacedWindow],
+        state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
+        for (index, tile) in placed.iter().enumerate() {
+            caption_window(ui, tile, actions);
+            if !tile.front {
+                self.back_window(ui, (index, tile), state, actions);
+            }
+        }
+    }
+
+    /// The covered windows: without them the live view would show around the front window.
+    ///
+    /// Their title bars are part of one window. A window for each would have no certain order,
+    /// because Dear ImGui puts a new background window behind the older ones.
+    fn cascade(&self, ui: &Ui, placed: &[PlacedWindow], actions: &mut Vec<GuiShellAction>) {
         let (Some(outer), Some(front)) = (self.outer, placed.last()) else {
             return;
         };
-        let above = WorkspaceArea {
-            bottom: front.frame.top,
-            ..outer
-        };
-        let beside = WorkspaceArea {
-            top: front.frame.top,
-            right: front.frame.left,
-            ..outer
-        };
+        let [above, beside] = around(outer, front.frame);
         tile_window(ui, "##cascade-beside", beside, || outlines(ui, placed));
         tile_window(ui, "##cascade-above", above, || {
             outlines(ui, placed);
@@ -201,6 +193,7 @@ impl WindowTiles {
                 caption(ui, tile, actions);
             }
         });
+        caption_window(ui, front, actions);
     }
 
     fn back_window(
@@ -213,13 +206,9 @@ impl WindowTiles {
         let area = content(tile.frame);
         tile_window(ui, &format!("##tile-{}", tile.window), area, || {
             if tile.drawing {
-                let sheet = self.sheets.entry(tile.window).or_default();
-                // The first click only brings the drawing to the front.
-                sheet.show(ui, (area, tile.document), state, &mut Vec::new());
-            } else if self.pictures.contains_key(&tile.window) {
-                self.picture(ui, index, (tile, area));
+                self.sheet(ui, (tile, area), state);
             } else {
-                centered_text(ui, area, "The view is not ready.");
+                self.picture(ui, index, (tile, area));
             }
             if ui.is_window_hovered() && ui.is_mouse_clicked(imgui::MouseButton::Left) {
                 actions.extend(tile.activation.clone());
@@ -227,9 +216,22 @@ impl WindowTiles {
         });
     }
 
+    /// The first click only brings the drawing to the front, thus the sheet reports no action.
+    fn sheet(
+        &mut self,
+        ui: &Ui,
+        (tile, area): (&PlacedWindow, WorkspaceArea),
+        state: &GuiCommandState,
+    ) {
+        let sheet = self.sheets.entry(tile.window).or_default();
+        sheet.show(ui, (area, tile.document), state, &mut Vec::new());
+    }
+
     fn picture(&self, ui: &Ui, index: usize, (tile, area): (&PlacedWindow, WorkspaceArea)) {
-        let Ok(key) = picture_key(index) else {
-            return;
+        let key = picture_key(index).ok();
+        let key = key.filter(|_| self.pictures.contains_key(&tile.window));
+        let Some(key) = key else {
+            return centered_text(ui, area, "The view is not ready.");
         };
         let [low, high] = corners(area);
         crate::widget_abi::image(ui, key.raw(), [high[0] - low[0], high[1] - low[1]]);
@@ -237,6 +239,20 @@ impl WindowTiles {
         let role = crate::GuiAccessibleRole::StaticText;
         crate::accessibility::record_last_item(ui, role, &name, true);
     }
+}
+
+/// The parts of `outer` above and to the left of the front window of a cascade.
+fn around(outer: WorkspaceArea, front: WorkspaceArea) -> [WorkspaceArea; 2] {
+    let above = WorkspaceArea {
+        bottom: front.top,
+        ..outer
+    };
+    let beside = WorkspaceArea {
+        top: front.top,
+        right: front.left,
+        ..outer
+    };
+    [above, beside]
 }
 
 /// The key after the one of the tab preview, downward: the icons count upward from 2.
@@ -264,7 +280,14 @@ fn placed_windows(
         rows.sort_by_key(|tab| is_active_window(state, tab));
     }
     let frames = frames(arrangement, area, rows.len());
-    let placed = rows.iter().zip(frames).map(|(tab, frame)| PlacedWindow {
+    let placed = rows.iter().zip(frames);
+    placed
+        .map(|(tab, frame)| placed_window(state, tab, frame))
+        .collect()
+}
+
+fn placed_window(state: &GuiCommandState, tab: &TabRow<'_>, frame: WorkspaceArea) -> PlacedWindow {
+    PlacedWindow {
         window: tab.window,
         document: tab.row.id,
         name: tab.name.clone(),
@@ -272,8 +295,7 @@ fn placed_windows(
         front: is_active_window(state, tab),
         drawing: tab.row.type_ == DRAWING_TYPE,
         activation: activation(state, tab),
-    });
-    placed.collect()
+    }
 }
 
 fn corners(area: WorkspaceArea) -> [[f32; 2]; 2] {
@@ -304,28 +326,31 @@ fn caption_window(ui: &Ui, tile: &PlacedWindow, actions: &mut Vec<GuiShellAction
 /// The title bar of one window. A click brings the window to the front.
 fn caption(ui: &Ui, tile: &PlacedWindow, actions: &mut Vec<GuiShellAction>) {
     let [low, high] = corners(title_bar(tile));
-    let color = if tile.front {
-        StyleColor::TitleBgActive
-    } else {
-        StyleColor::TitleBg
-    };
-    let list = ui.get_window_draw_list();
-    list.add_rect(low, high, ui.style_color(color))
-        .filled(true)
-        .build();
+    paint_caption(ui, tile, [low, high]);
     ui.set_cursor_screen_pos(low);
     crate::widget_abi::dummy(ui, [high[0] - low[0], high[1] - low[1]]);
     // The menus have a row with the plain name, thus the title bar has a name of its own.
     let name = format!("Window {}", tile.name);
     let role = crate::GuiAccessibleRole::Button;
     crate::accessibility::record_last_item_checked(ui, role, &name, true, Some(tile.front));
-    let at = [0, 1].map(|axis| low[axis] + CAPTION_PADDING[axis]);
-    let text = ui.style_color(StyleColor::Text);
-    crate::widget_abi::literal_text(ui, at, text, &tile.name);
     let pressed = ui.is_mouse_clicked(imgui::MouseButton::Left);
     if pressed && ui.is_window_hovered() && ui.is_mouse_hovering_rect(low, high) {
         actions.extend(tile.activation.clone());
     }
+}
+
+fn paint_caption(ui: &Ui, tile: &PlacedWindow, [low, high]: [[f32; 2]; 2]) {
+    let color = if tile.front {
+        StyleColor::TitleBgActive
+    } else {
+        StyleColor::TitleBg
+    };
+    let list = ui.get_window_draw_list();
+    let bar = list.add_rect(low, high, ui.style_color(color));
+    bar.filled(true).build();
+    let at = [0, 1].map(|axis| low[axis] + CAPTION_PADDING[axis]);
+    let text = ui.style_color(StyleColor::Text);
+    crate::widget_abi::literal_text(ui, at, text, &tile.name);
 }
 
 /// A fixed part of the document area that stays behind the panels.

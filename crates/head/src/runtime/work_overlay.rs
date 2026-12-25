@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Work planes, work axes, work points, and the outline of the selected items (#4308).
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, shell_actions::is_plane_item};
 use oblikovati_api::{
     types::{Rgba, TOKEN_PLANE_FAINT, TOKEN_PLANE_FILL, TOKEN_PLANE_SELECTED, ThemeToken},
     wire::ObjectVisibilityView,
@@ -20,6 +20,8 @@ const AXIS_COLOR: Rgba = Rgba {
 };
 const AXIS_WIDTH: f32 = 1.5;
 const SELECTED_WIDTH: f32 = 3.0;
+/// How much a selected plane covers the model behind it.
+const SELECTED_FILL: f32 = 0.3;
 /// Half the size of the cross of a point, as a part of the view height.
 const CROSS_RATIO: f64 = 0.008;
 
@@ -128,12 +130,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         // A sketch has its own axes; work features in front of it make it hard to read.
         if !self.frame.in_sketch {
             let datums = self.workspace.shown_datums();
-            let visible = self.workspace.object_visibility().clone();
-            for (_, shape) in datums.map_err(|cause| cause.to_string())? {
-                if shows_shape(&visible, &shape) {
-                    overlay.add_datum(&shape, &palette, cross);
-                }
-            }
+            let datums = datums.map_err(|cause| cause.to_string())?;
+            overlay.add_datums(
+                &datums,
+                self.workspace.object_visibility(),
+                (&palette, cross),
+            );
         }
         // The selection is the last one, thus its color wins on a common edge.
         for (color, items) in &key.highlighted {
@@ -143,10 +145,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(overlay)
     }
 
+    /// The work features of a window behind the front one. The selection belongs to the front one.
+    pub(super) fn window_work_overlay(
+        &mut self,
+        window: u64,
+        view_height: f64,
+    ) -> Result<WorkOverlay, String> {
+        let mut overlay = WorkOverlay::default();
+        let Some(palette) = self.overlay_palette() else {
+            return Ok(overlay);
+        };
+        let datums = self.workspace.window_datums(window);
+        let datums = datums.map_err(|cause| cause.to_string())?;
+        let style = (&palette, view_height * CROSS_RATIO);
+        overlay.add_datums(&datums, self.workspace.object_visibility(), style);
+        Ok(overlay)
+    }
+
     fn outline_items(&mut self, overlay: &mut WorkOverlay, items: &[String], style: (&Rgba, f64)) {
         for item in items.iter().filter(|item| has_outline(item)) {
             match self.outline_of(item) {
-                Ok(lines) => overlay.add_outline(&lines, style),
+                Ok(lines) => {
+                    overlay.fill_plane(item, &lines, style.0);
+                    overlay.add_outline(&lines, style);
+                }
                 Err(cause) => self.status_message = format!("{item:?} is not shown: {cause}"),
             }
         }
@@ -191,6 +213,18 @@ fn shows_shape(visible: &ObjectVisibilityView, shape: &[[f64; 3]]) -> bool {
 }
 
 impl WorkOverlay {
+    fn add_datums(
+        &mut self,
+        datums: &[(String, Vec<[f64; 3]>)],
+        visible: &ObjectVisibilityView,
+        (palette, cross): (&Palette, f64),
+    ) {
+        let shapes = datums.iter().map(|(_, shape)| shape);
+        for shape in shapes.filter(|shape| shows_shape(visible, shape)) {
+            self.add_datum(shape, palette, cross);
+        }
+    }
+
     fn add_datum(&mut self, shape: &[[f64; 3]], palette: &Palette, cross: f64) {
         match shape {
             &[a, b, c, d] => self.planes.push(ViewportDatumPlane {
@@ -209,6 +243,24 @@ impl WorkOverlay {
                 let arms = points.iter().flat_map(|at| cross_at(*at, cross));
                 self.lines.extend(arms.map(|arm| solid(arm, &AXIS_COLOR)));
             }
+        }
+    }
+
+    /// A selected plane is a surface, also when its own display is off. Four thin lines did not
+    /// tell a plane from a sketch rectangle (#4404).
+    fn fill_plane(&mut self, item: &str, lines: &[[[f64; 3]; 2]], color: &Rgba) {
+        let &[[a, _], [b, _], [c, _], [d, _]] = lines else {
+            return;
+        };
+        if is_plane_item(item) {
+            self.planes.push(ViewportDatumPlane {
+                corners: [a, b, c, d],
+                fill: Rgba {
+                    a: SELECTED_FILL,
+                    ..color.clone()
+                },
+                border: color.clone(),
+            });
         }
     }
 

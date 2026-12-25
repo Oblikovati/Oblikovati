@@ -167,6 +167,19 @@ bool oblikovati_gui_dock_window_beside(const char* title, const char* group) {
     return true;
 }
 
+// The seeded place of a panel that never opened is the first dock at the left. When the user moved
+// the browser away from there, the panel opened in a dock of its own (#4404). A place that the
+// user gave to the panel stays.
+void oblikovati_gui_follow_tab_group(const char* title, const char* group) {
+    if (ImGui::FindWindowByName(title)) return;
+    const ImGuiWindow* leader = ImGui::FindWindowByName(group);
+    const ImGuiWindowSettings* saved = ImGui::FindWindowSettings(ImHashStr(title));
+    if (!leader || !leader->DockNode || !saved || saved->DockId == 0) return;
+    const ImGuiDockNode* seeded = ImGui::DockBuilderGetNode(saved->DockId);
+    if (seeded && seeded->Windows.Size > 0) return;
+    ImGui::DockBuilderDockWindow(title, leader->DockNode->ID);
+}
+
 void oblikovati_gui_ensure_tabbed_window(const char* title, const char* group) {
     oblikovati_gui_dock_window_beside(title, group);
 }
@@ -264,6 +277,20 @@ bool oblikovati_gui_dock_tab_is_selected(const char* title) {
         return bar->SelectedTabId == window->TabId || bar->VisibleTabId == window->TabId;
     }
     return window->DockNode->SelectedTabId == window->TabId;
+}
+
+// The place of the tab of a panel, or of its title bar while the panel floats alone.
+bool oblikovati_gui_panel_tab(const char* title, float bounds[4]) {
+    const ImGuiWindow* window = ImGui::FindWindowByName(title);
+    if (!window || !window->Active) return false;
+    const bool docked = window->DockIsActive;
+    if (docked && (!window->DockNode || window->DockNode->IsHiddenTabBar())) return false;
+    const ImRect tab = docked ? window->DockTabItemRect : window->TitleBarRect();
+    bounds[0] = tab.Min.x;
+    bounds[1] = tab.Min.y;
+    bounds[2] = tab.Max.x;
+    bounds[3] = tab.Max.y;
+    return tab.GetWidth() > 0.0f && tab.GetHeight() > 0.0f;
 }
 
 std::uint32_t oblikovati_gui_dock_selected_tab_id(const char* title) {

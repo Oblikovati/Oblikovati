@@ -26,16 +26,7 @@ impl Stage {
         .expect("viewport runtime");
         let extent = [SIDE as u32; 2];
         let mut view = runtime.open_offscreen(extent).expect("offscreen view");
-        let camera = ViewportCamera {
-            eye: [0., 0., 10.],
-            target: [0.; 3],
-            up: [0., 1., 0.],
-            scale: 4.,
-            near: 1.,
-            far: 20.,
-            perspective: false,
-        };
-        view.set_camera(camera).expect("camera from above");
+        view.set_camera(from_above()).expect("camera from above");
         let faces = squares.iter().enumerate();
         let scene = ViewportScene {
             background: [0.; 3],
@@ -80,6 +71,18 @@ impl Stage {
     }
 }
 
+fn from_above() -> ViewportCamera {
+    ViewportCamera {
+        eye: [0., 0., 10.],
+        target: [0.; 3],
+        up: [0., 1., 0.],
+        scale: 4.,
+        near: 1.,
+        far: 20.,
+        perspective: false,
+    }
+}
+
 fn pixel_of(picture: &[u8], [x, y]: [usize; 2]) -> [u8; 3] {
     std::array::from_fn(|channel| picture[(y * SIDE + x) * 4 + channel])
 }
@@ -118,6 +121,24 @@ fn an_edge_shows_and_an_edge_behind_a_face_shows_only_when_asked() {
     assert!((10..48).contains(&on), "a dashed line: {on}");
     stage.look(&ViewportLook::default());
     assert_eq!(stage.picture(), plain);
+}
+
+/// The desktop shows edges in its window, and renders the other document windows at the same time.
+#[test]
+fn two_views_of_one_runtime_show_edges() {
+    let mut stage = Stage::new(&[(1., 0., GRAY)]);
+    let plain = stage.picture();
+    let edges = with_edges(ViewportFaces::Lit, ViewportEdges::Visible);
+    stage.look(&edges);
+    let first = stage.changed(0., &plain);
+    assert!(first > 0);
+    let second = stage.runtime.open_offscreen([SIDE as u32; 2]);
+    let mut shown = std::mem::replace(&mut stage.view, second.expect("a second view"));
+    stage.view.set_camera(from_above()).expect("camera");
+    stage.view.submit(&stage.scene).expect("scene");
+    stage.look(&edges);
+    assert_eq!(stage.changed(0., &plain), first);
+    shown.close();
 }
 
 #[test]

@@ -45,6 +45,8 @@ fn a_part_shows_its_sketch_below_the_feature_and_its_body() {
         (GuiBrowserKind::Part, true)
     );
     assert_eq!(browser.features[0].kind, "Extrusion");
+    let extended = browser.features[0].extended.as_deref();
+    assert_eq!(extended, Some("New Solid, 20 mm"));
     assert_eq!(
         browser.sketches[0].consumed_by,
         Some(browser.features[0].id)

@@ -49,7 +49,6 @@ impl ScanRows<'_> {
         for (label, checked, choice) in scan_choices(scan) {
             let item = self.ui.menu_row_config(label);
             let chosen = item.selected(checked).enabled(enabled).build();
-            crate::accessibility::record_list_item(self.ui, label, enabled);
             if chosen {
                 actions.push(GuiShellAction::BrowserChoice {
                     document: self.state.document.unwrap_or(0),

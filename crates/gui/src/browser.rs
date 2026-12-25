@@ -249,7 +249,11 @@ impl BrowserTree<'_> {
                         .choice_row_config(format!("     {name}###draw-row-{branch}-{row}"))
                         .selected(selected)
                         .build();
-                    crate::accessibility::record_tree_item(self.ui, raw_name, true);
+                    let role = crate::GuiAccessibleRole::TreeItem;
+                    let chosen = Some(selected);
+                    crate::accessibility::record_last_item_checked(
+                        self.ui, role, raw_name, true, chosen,
+                    );
                     let shown = (drawing, self.state.document);
                     let min = self.ui.item_rect_min();
                     drawing_tree::use_sheet_format(self.ui, shown, (branch, row), actions);
@@ -301,7 +305,9 @@ impl BrowserTree<'_> {
             (None, false, false, None) => node,
         };
         let token = node.push();
-        crate::accessibility::record_tree_item(self.ui, "Origin", true);
+        let role = crate::GuiAccessibleRole::TreeItem;
+        let chosen = Some(view.origin_folder_chosen);
+        crate::accessibility::record_last_item_checked(self.ui, role, "Origin", true, chosen);
         view.origin_open = token.is_some();
         browser_origin::origin_branch_menu(self.ui, view);
         if let Some(_origin) = token {

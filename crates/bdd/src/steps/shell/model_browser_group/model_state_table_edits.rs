@@ -226,8 +226,8 @@ fn choose_insert_row(world: &mut BddWorld) {
 }
 
 #[when("the user inserts a row after Capture State")]
-fn insert_capture_row(world: &mut BddWorld) {
-    ops::click_control(world, "inserts");
+fn insert_capture_row(_world: &mut BddWorld) {
+    expect::not_implemented("the user inserts a row after Capture State");
 }
 
 #[then("a generated member row appears immediately after Capture State")]
@@ -265,8 +265,8 @@ fn copy_stays_active(_world: &mut BddWorld) {
 }
 
 #[when("the user activates the generated member")]
-fn activate_generated(world: &mut BddWorld) {
-    ops::click_control(world, "activates");
+fn activate_generated(_world: &mut BddWorld) {
+    expect::not_implemented("the user activates the generated member");
 }
 
 #[then("the generated member is marked active")]

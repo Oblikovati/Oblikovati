@@ -154,35 +154,6 @@ fn bodies_remain(world: &mut BddWorld) {
     ops::assert_solid_visible(world, "bodies_remain");
 }
 
-#[given("Design View Expansion is unchecked in the browser Display Preferences menu")]
-fn expansion_off(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
-}
-
-#[when("I choose Design View Expansion")]
-#[when("the user chooses Design View Expansion")]
-#[when("I choose Design View Expansion again")]
-#[when("the user chooses Design View Expansion again")]
-fn choose_expansion(world: &mut BddWorld) {
-    ops::click_control(world, "View");
-}
-
-#[when("I reopen the Display Preferences menu")]
-#[when("the user reopens the Display Preferences menu")]
-fn reopen_display_menu(world: &mut BddWorld) {
-    ops::click_control(world, "reopen");
-}
-
-#[then("Design View Expansion is checked")]
-fn expansion_on(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Design View Expansion"], true);
-}
-
-#[then("Design View Expansion is unchecked")]
-fn expansion_clear(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Design View Expansion"], false);
-}
-
 #[given("the user opens a Part, an Assembly, and a Drawing document in the MCAD Software")]
 fn open_part_assembly_and_drawing(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);

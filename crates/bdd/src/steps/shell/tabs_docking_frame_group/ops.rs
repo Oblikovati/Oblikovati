@@ -50,22 +50,6 @@ pub(super) fn set_dockable_visible(world: &mut BddWorld, id: &str, visible: bool
         .expect("dockableWindows.setVisible should succeed");
 }
 
-pub(super) fn assert_frame_count_at_least(world: &BddWorld, min: usize, context: &str) {
-    let frames = world
-        .client()
-        .expect("wire client")
-        .windows()
-        .frames()
-        .expect("windows.frames should succeed")
-        .frames
-        .unwrap_or_default();
-    assert!(
-        frames.len() >= min,
-        "{context}: expected at least {min} view frame(s), got {}",
-        frames.len()
-    );
-}
-
 pub(super) fn assert_dockable_windows_available(world: &BddWorld, context: &str) {
     let res = world
         .client()

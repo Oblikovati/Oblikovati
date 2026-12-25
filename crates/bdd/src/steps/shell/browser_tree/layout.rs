@@ -17,21 +17,22 @@ const GAP: i16 = 14;
 const DRAG: i16 = 120;
 const DIVIDER: &str = "divider";
 
-type Place = [i16; 4];
+pub(super) type Place = [i16; 4];
 
-fn place(node: &A11yNode) -> Place {
+pub(super) fn place(node: &A11yNode) -> Place {
     node.bounds.expect("a node on the screen")
 }
 
-fn window(world: &BddWorld) -> Place {
+pub(super) fn window(world: &BddWorld) -> Place {
     world.window_bounds().expect("main window")
 }
 
 /// The row of the document is as wide as the browser.
-fn browser(world: &BddWorld) -> Place {
+pub(super) fn browser(world: &BddWorld) -> Place {
     let first = eventually("root of the browser", || {
         let mut rows = nodes(world).into_iter();
-        let root = rows.find(|it| it.role == "tree item");
+        // A panel that the user drags has no place for one or two frames.
+        let root = rows.find(|it| it.role == "tree item" && it.bounds.is_some());
         root.ok_or_else(|| "expected a row in the browser".to_owned())
     });
     place(&first)
@@ -43,7 +44,7 @@ fn browser_right(world: &BddWorld) -> i16 {
 }
 
 /// The strip of the document tabs starts with Home, at the left side of the view.
-fn home_tab(world: &BddWorld) -> Place {
+pub(super) fn home_tab(world: &BddWorld) -> Place {
     place(&await_control(world, "tab", "Home"))
 }
 
@@ -51,13 +52,31 @@ fn ribbon_tab(world: &BddWorld, name: &str) -> Place {
     place(&await_control(world, "tab", name))
 }
 
-fn status(world: &BddWorld) -> Place {
+pub(super) fn status(world: &BddWorld) -> Place {
     let all = nodes(world);
     let bar = all.iter().find(|it| it.role.contains("status"));
     place(bar.expect("a status area"))
 }
 
-fn assert_near(what: &str, got: i16, wanted: i16) {
+/// Where the panels of the ribbon end and the workspace starts.
+pub(super) fn ribbon_end(world: &BddWorld) -> i16 {
+    let [_, y, _, height] = place(&await_control(world, "tool bar", "Ribbon"));
+    y + height
+}
+
+/// The view is above the tabs of the documents, beside the browser when it is docked.
+pub(in crate::steps) fn view_place(world: &BddWorld) -> Place {
+    let [left, _, full, _] = window(world);
+    let [x, bottom, ..] = home_tab(world);
+    let top = ribbon_end(world);
+    let panel = nodes(world).into_iter().find(|it| it.role == "tree item");
+    let is_after = |it: &Place| it[0] > left + full / 2;
+    let end = panel.and_then(|it| it.bounds).filter(is_after);
+    let right = end.map_or(left + full, |it| it[0]);
+    [x, top, right - x, bottom - top]
+}
+
+pub(super) fn assert_near(what: &str, got: i16, wanted: i16) {
     let is_near = got.abs_diff(wanted) <= GAP.unsigned_abs();
     assert!(is_near, "{what}: expected {wanted}, got {got}");
 }
@@ -186,12 +205,16 @@ fn drag_divider(world: &mut BddWorld, by: i16) {
     moved.expect("drag the divider");
 }
 
+#[when("I drag the divider between the browser and viewport to the right")]
+#[when("I drag the boundary between the model browser and viewport to the right")]
 #[when("the user drags the divider between the browser and viewport to the right")]
 #[when("the user drags the boundary between the model browser and viewport to the right")]
 fn widen(world: &mut BddWorld) {
     drag_divider(world, DRAG);
 }
 
+#[when("I drag the divider back to the left")]
+#[when("I drag the boundary back to its original position")]
 #[when("the user drags the divider back to the left")]
 #[when("the user drags the boundary back to its original position")]
 fn narrow(world: &mut BddWorld) {

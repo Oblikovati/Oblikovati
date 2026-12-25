@@ -26,7 +26,7 @@ use oblikovati_api::{
     Error,
     client::Caller,
     contract::AddInRegistry,
-    wire::{BeginPickArgs, ViewportPickedEvent},
+    wire::{AddInsChangedEvent, BeginPickArgs, ViewportPickedEvent},
     wire::{
         METHOD_ADD_INS_GET, METHOD_ADD_INS_LIST, METHOD_INTERACTION_BEGIN_PICK, METHOD_SCRIPT_RUN,
     },
@@ -57,6 +57,8 @@ pub(in crate::runtime) struct NativeAddInBridge<W: DispatchWakeup + 'static> {
     pick: Option<String>,
     /// Events that wait for the add-in thread: the add-in ID and the JSON payload.
     events: VecDeque<(String, Vec<u8>)>,
+    /// The add-ins that started or stopped; the other clients must hear it too (#4440).
+    changes: Vec<AddInsChangedEvent>,
     controls: ClientControls,
     /// The end of a control that a program of a client had to wait for.
     earlier: Option<Completed>,
@@ -84,6 +86,7 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
             startup: StartupQueue::new(libraries),
             pick: None,
             events: VecDeque::new(),
+            changes: Vec::new(),
             controls: ClientControls::default(),
             earlier: None,
         })
@@ -112,6 +115,7 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
         for completed in self.earlier.take().into_iter().chain(completed) {
             self.accept(completed)?;
         }
+        self.tell_changes();
         self.start_next_control()?;
         if let Some(problems) = self.startup.take_problems() {
             desktop.report_addin_problems(&problems);
@@ -222,6 +226,24 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
             Some(completed) => self.startup.complete(&mut self.runtime, completed),
             None => Ok(()),
         }
+    }
+
+    /// Tell each active add-in which add-ins started or stopped.
+    fn tell_changes(&mut self) {
+        for change in self.runtime.take_changes() {
+            if !change.activated {
+                // A library that stopped cannot take the events that still wait for it.
+                self.events.retain(|(id, _)| *id != change.id);
+            }
+            self.queue_event(&change);
+            self.changes.push(change);
+        }
+    }
+
+    /// The add-ins that started or stopped since the last call, for the clients that are not
+    /// add-ins.
+    pub(in crate::runtime) fn take_changes(&mut self) -> Vec<AddInsChangedEvent> {
+        std::mem::take(&mut self.changes)
     }
 
     fn start_next_control(&mut self) -> Result<(), String> {

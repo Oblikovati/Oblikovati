@@ -25,6 +25,7 @@ impl ViewportRuntime {
                 #[cfg(any(target_os = "windows", target_os = "macos"))]
                 native_windows: true,
                 next_view: Cell::new(1),
+                edge_layers: Default::default(),
             }),
         })
     }
@@ -40,6 +41,7 @@ impl ViewportRuntime {
                 #[cfg(any(target_os = "windows", target_os = "macos"))]
                 native_windows: false,
                 next_view: Cell::new(1),
+                edge_layers: Default::default(),
             }),
         })
     }
@@ -56,6 +58,7 @@ impl ViewportRuntime {
                 #[cfg(any(target_os = "windows", target_os = "macos"))]
                 native_windows: false,
                 next_view: Cell::new(1),
+                edge_layers: Default::default(),
             }),
         })
     }
@@ -159,7 +162,8 @@ impl ViewportRuntime {
             .checked_add(1)
             .ok_or("viewport id exhausted: expected an unused u64 view id")?;
         let extent = target.extent();
-        let render = RenderView::new(&self.state.driver, &target.window(), extent)?;
+        let layers = self.state.edge_layers.clone();
+        let render = RenderView::new(&self.state.driver, &target.window(), extent, layers)?;
         self.state.next_view.set(next);
         Ok(Viewport {
             render: Some(render),

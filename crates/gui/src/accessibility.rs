@@ -198,8 +198,9 @@ pub(crate) fn record_annotation(text: &str, value: &str, bounds: [f32; 4], selec
 
 /// Append `widget`, or refresh the state of the previous entry when the same item is
 /// recorded twice in a row (a draw helper and its caller both record the last item).
-/// A row of a tree is drawn as a row of a list or as a text, thus both reports are for one control.
-/// AccessKit keeps only the first of two nodes with one name and one place (#4433).
+/// A row of a tree is drawn as a row of a list, or as a text in the results of a search, thus both
+/// reports are for one control. AccessKit keeps only the first of two nodes with one name and one
+/// place (#4433).
 fn is_same_control(last: &GuiAccessibleWidget, next: &GuiAccessibleWidget) -> bool {
     use GuiAccessibleRole::{ListItem, StaticText, TreeItem};
     let is_tree_row = matches!((last.role, next.role), (ListItem | StaticText, TreeItem));

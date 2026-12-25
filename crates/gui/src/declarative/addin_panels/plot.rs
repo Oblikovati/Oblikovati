@@ -3,6 +3,7 @@
 
 use super::{
     pen::PanelPen,
+    plot_points::{keyed_points, select},
     plot_scale::{PlotScale, plot_csv, plot_scales, thin_line},
 };
 use crate::{
@@ -18,10 +19,10 @@ const DEFAULT_HEIGHT: f32 = 200.;
 const TICKS: usize = 5;
 
 /// The rectangle of the data in screen pixels, and its two axes.
-struct Chart<'a> {
+pub(super) struct Chart<'a> {
     ui: &'a Ui,
-    low: [f32; 2],
-    high: [f32; 2],
+    pub(super) low: [f32; 2],
+    pub(super) high: [f32; 2],
     scales: [PlotScale; 2],
 }
 
@@ -31,12 +32,19 @@ impl Chart<'_> {
         Some(self.low[0] + part * (self.high[0] - self.low[0]))
     }
 
-    fn y(&self, value: f64) -> Option<f32> {
+    pub(super) fn y(&self, value: f64) -> Option<f32> {
         let part = self.scales[1].part(value)?;
         Some(self.high[1] - part * (self.high[1] - self.low[1]))
     }
 
-    fn points(&self, x: &Option<Vec<f64>>, y: &Option<Vec<f64>>) -> Vec<[f32; 2]> {
+    /// The pixel of a point, or `None` outside of the visible range.
+    pub(super) fn place(&self, x: f64, y: f64) -> Option<[f32; 2]> {
+        let at = [self.x(x)?, self.y(y)?];
+        let shown = |axis: usize| (self.low[axis]..=self.high[axis]).contains(&at[axis]);
+        (shown(0) && shown(1)).then_some(at)
+    }
+
+    pub(super) fn points(&self, x: &Option<Vec<f64>>, y: &Option<Vec<f64>>) -> Vec<[f32; 2]> {
         let pairs = x.iter().flatten().zip(y.iter().flatten());
         pairs
             .filter_map(|(x, y)| Some([self.x(*x)?, self.y(*y)?]))
@@ -72,7 +80,7 @@ pub(super) fn draw(pen: &mut PanelPen, control: &PanelControlSpec) {
     if !title.is_empty() {
         pen.text(title);
     }
-    draw_chart(pen, plot);
+    draw_chart(pen, control, plot);
     let name = if title.is_empty() { &control.id } else { title };
     crate::accessibility::record_last_item(
         pen.ui,
@@ -87,7 +95,33 @@ pub(super) fn draw(pen: &mut PanelPen, control: &PanelControlSpec) {
     }
 }
 
-fn draw_chart(pen: &PanelPen, plot: &PanelPlotSpec) {
+fn draw_chart(pen: &mut PanelPen, control: &PanelControlSpec, plot: &PanelPlotSpec) {
+    let (ui, height) = (pen.ui, height_of(plot));
+    let chart = place_chart(pen, plot, height);
+    let list = ui.get_window_draw_list();
+    list.with_clip_rect_intersect(chart.low, chart.high, || {
+        for (index, series) in plot.series.iter().flatten().enumerate() {
+            draw_series(&chart, series, categorical_color(index));
+        }
+    });
+    draw_reference_lines(&chart, plot);
+    let points = keyed_points(&chart, plot);
+    if points.is_empty() {
+        return crate::widget_abi::dummy(ui, [pen.width, height]);
+    }
+    crate::widget_abi::invisible_button(ui, c"##points", [pen.width, height]);
+    select(pen, control, &points);
+}
+
+fn height_of(plot: &PanelPlotSpec) -> f32 {
+    match plot.height_px > 0 {
+        true => plot.height_px as f32,
+        false => DEFAULT_HEIGHT,
+    }
+}
+
+/// The chart at the cursor, with its frame and its numbers.
+fn place_chart<'a>(pen: &PanelPen<'a>, plot: &PanelPlotSpec, height: f32) -> Chart<'a> {
     let ui = pen.ui;
     let scales = plot_scales(plot);
     let line = ui.text_line_height();
@@ -96,11 +130,6 @@ fn draw_chart(pen: &PanelPen, plot: &PanelPlotSpec) {
         .map(|text| ui.calc_text_size(text)[0])
         .fold(0., f32::max)
         + 6.;
-    let height = if plot.height_px > 0 {
-        plot.height_px as f32
-    } else {
-        DEFAULT_HEIGHT
-    };
     let [left, top] = ui.cursor_screen_pos();
     let head = if axis_name(&plot.y_axis).is_empty() {
         0.
@@ -116,14 +145,7 @@ fn draw_chart(pen: &PanelPen, plot: &PanelPlotSpec) {
     let muted = ui.style_color(StyleColor::TextDisabled);
     crate::widget_abi::literal_text(ui, [left, top], muted, &axis_name(&plot.y_axis));
     draw_frame(&chart, left, muted);
-    let list = ui.get_window_draw_list();
-    list.with_clip_rect_intersect(chart.low, chart.high, || {
-        for (index, series) in plot.series.iter().flatten().enumerate() {
-            draw_series(&chart, series, categorical_color(index));
-        }
-    });
-    draw_reference_lines(&chart, plot);
-    crate::widget_abi::dummy(ui, [pen.width, height]);
+    chart
 }
 
 fn draw_frame(chart: &Chart, left: f32, muted: [f32; 4]) {
@@ -189,12 +211,17 @@ fn draw_scatter(chart: &Chart, mut points: Vec<[f32; 2]>, color: [f32; 4]) {
     }
 }
 
-fn draw_bars(chart: &Chart, points: &[[f32; 2]], color: [f32; 4]) {
+/// Half of the width of each bar: the nearest two bars do not touch.
+pub(super) fn bar_half(points: &[[f32; 2]]) -> f32 {
     let mut places: Vec<f32> = points.iter().map(|point| point[0]).collect();
     places.sort_by(f32::total_cmp);
     let gaps = places.windows(2).map(|pair| pair[1] - pair[0]);
     let gap = gaps.filter(|gap| *gap > 0.).fold(40., f32::min);
-    let half = (gap * 0.4).max(0.5);
+    (gap * 0.4).max(0.5)
+}
+
+fn draw_bars(chart: &Chart, points: &[[f32; 2]], color: [f32; 4]) {
+    let half = bar_half(points);
     let foot = chart.y(0.).unwrap_or(chart.high[1]);
     for [x, y] in points {
         chart.rect([x - half, *y], [x + half, foot], color);

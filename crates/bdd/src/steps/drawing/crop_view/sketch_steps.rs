@@ -79,6 +79,10 @@ fn acknowledge(world: &mut BddWorld) {
 
 #[then("the drawing remains visible")]
 fn drawing_is_visible(world: &mut BddWorld) {
+    // The scenarios of the browser share this step text, and their drawing has no view (#4404).
+    if crate::steps::shell::browser_tree::has_blank_drawing(world) {
+        return crate::steps::shell::browser_tree::expect_sheet(world);
+    }
     expect::dialog_absent(world, NOTICE);
     assert_eq!(list_views(world).len(), 2, "the two views");
     assert_eq!(cropped_views(world), 0, "no crop");

@@ -31,13 +31,27 @@ void draw_ribbon_icon(const char* label, std::uint32_t texture, ImVec2 icon, boo
     if (show_caption) draw->AddText(caption, ImGui::GetColorU32(ImGuiCol_Text), label, end);
     draw->PopClipRect();
 }
+// The dock draws these controls itself, thus the accessibility tree gets their places from here.
+struct DockTabButton { float bounds[4]; std::uint32_t action; };
+ImVector<DockTabButton> dock_tab_buttons;
+// Marks a row of the panel menu; without the bit of a panel, it marks the menu itself.
+constexpr std::uint32_t panel_menu = 1u << 16;
+void note_dock_place(ImVec2 low, ImVec2 high, std::uint32_t action) {
+    dock_tab_buttons.push_back({{low.x, low.y, high.x, high.y}, action});
+}
+void note_dock_tab_button(std::uint32_t action) {
+    note_dock_place(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), action);
+}
 std::uint32_t dock_panel_menu() {
     if (!ImGui::BeginPopup("##dock-panel-menu-popup")) return 0;
+    const ImVec2 corner = ImGui::GetWindowPos(), size = ImGui::GetWindowSize();
+    note_dock_place(corner, ImVec2(corner.x + size.x, corner.y + size.y), panel_menu);
     const char* labels[] = {"Model Browser", "Log Panel", "Favorites", "Material Browser",
                             "Appearance Browser", "Parameters", "Selection Filter", "History Browser"};
     std::uint32_t actions = 0;
     for (std::uint32_t index = 0; index < sizeof(labels) / sizeof(labels[0]); ++index) {
         if (ImGui::MenuItem(labels[index])) actions |= 1u << index;
+        note_dock_tab_button(panel_menu | 1u << index);
     }
     ImGui::EndPopup();
     return actions;
@@ -255,13 +269,6 @@ void oblikovati_gui_sized_text(const unsigned char* text, std::size_t length,
     ImGui::GetWindowDrawList()->AddText(ImGui::GetFont(), height, ImVec2(x, y), color,
                                         begin, begin + length);
 }
-// The dock draws these controls itself, thus the accessibility tree gets their places from here.
-struct DockTabButton { float bounds[4]; std::uint32_t action; };
-static ImVector<DockTabButton> dock_tab_buttons;
-static void note_dock_tab_button(std::uint32_t action) {
-    const ImVec2 low = ImGui::GetItemRectMin(), high = ImGui::GetItemRectMax();
-    dock_tab_buttons.push_back({{low.x, low.y, high.x, high.y}, action});
-}
 // The place of one control of the last frame and its action; 0 after the last control.
 std::uint32_t oblikovati_gui_dock_tab_button(std::uint32_t index, float* bounds) {
     if (index >= static_cast<std::uint32_t>(dock_tab_buttons.Size)) return 0;
@@ -366,8 +373,13 @@ std::uint32_t oblikovati_gui_draw_dock_tab_actions() {
     return actions;
 }
 
+// Escape closes a submenu, but the pointer that rests on its row opened it again in the next frame,
+// thus Escape never closed the menu (#4404). The keyboard leads until the pointer moves.
+void oblikovati_gui_rest_pointer_hover() { ImGui::GetCurrentContext()->NavDisableMouseHover = true; }
+
 std::uint32_t oblikovati_gui_draw_workspace_panel_menu() {
     if (ImGui::Button("+##workspace-panel-add")) ImGui::OpenPopup("##dock-panel-menu-popup");
+    note_dock_tab_button(1u);
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Open dockable windows");
     return dock_panel_menu();
 }

@@ -45,6 +45,8 @@ pub(crate) trait AccessibleControls {
     fn tip_text(&self, text: impl AsRef<str>);
     /// A menu row that opens more rows; example: `if let Some(_rows) = ui.sub_menu("Size") { … }`.
     fn sub_menu(&self, label: impl AsRef<str>) -> Option<MenuToken<'_>>;
+    /// A menu row that can be unavailable; example: `ui.sub_menu_enabled("Save As", has_document)`.
+    fn sub_menu_enabled(&self, label: impl AsRef<str>, enabled: bool) -> Option<MenuToken<'_>>;
     /// Example: `ui.plain_text_wrapped("Save changes to Part1?")`.
     fn plain_text_wrapped(&self, text: impl AsRef<str>);
     /// Example: `if ui.push_button("OK") { … }`.
@@ -157,10 +159,14 @@ impl AccessibleControls for Ui {
     }
 
     fn sub_menu(&self, label: impl AsRef<str>) -> Option<MenuToken<'_>> {
+        self.sub_menu_enabled(label, true)
+    }
+
+    fn sub_menu_enabled(&self, label: impl AsRef<str>, enabled: bool) -> Option<MenuToken<'_>> {
         let [x, y] = self.cursor_screen_pos();
         let width = self.content_region_avail()[0].max(self.calc_text_size(label.as_ref())[0]);
         let clip = window_draw_clip(self);
-        let menu = self.begin_menu(label.as_ref());
+        let menu = self.begin_menu_with_enabled(label.as_ref(), enabled);
         // The last item of an open menu is its popup, thus the row gives the position.
         let value = ShownValue {
             role: Role::ListItem,
@@ -169,7 +175,7 @@ impl AccessibleControls for Ui {
             bounds: [x, y, x + width, y + self.text_line_height()],
             clip,
         };
-        record_value(self, value, true);
+        record_value(self, value, enabled);
         if menu.is_some() {
             record_menu(self);
         }

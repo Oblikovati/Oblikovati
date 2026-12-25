@@ -16,7 +16,11 @@ pub(super) fn features(rows: &[BrowserFeatureRow]) -> Vec<GuiBrowserFeature> {
             id: DatumFeatureId(row.id.raw()),
             name: row.name.clone(),
             suppressed: row.suppressed,
-            extended: (!row.healthy).then(|| row.health_summary.clone()),
+            // The cause of a failure is more important than the size of the feature.
+            extended: match row.healthy {
+                true => row.extended_name.clone(),
+                false => Some(row.health_summary.clone()),
+            },
             kind: browser_kind(row.kind),
             perf_summary: None,
         })

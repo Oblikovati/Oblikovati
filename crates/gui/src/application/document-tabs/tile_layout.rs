@@ -16,18 +16,26 @@ pub(super) fn frames(
     let frame = |index: usize| match arrangement {
         GuiWindowArrangement::Restored => area,
         GuiWindowArrangement::Cascade => cascaded(area, index, count),
-        GuiWindowArrangement::HorizontalTile => WorkspaceArea {
-            top: share(area.top, area.bottom, index, count),
-            bottom: share(area.top, area.bottom, index + 1, count),
-            ..area
-        },
-        GuiWindowArrangement::VerticalTile => WorkspaceArea {
-            left: share(area.left, area.right, index, count),
-            right: share(area.left, area.right, index + 1, count),
-            ..area
-        },
+        GuiWindowArrangement::HorizontalTile => row(area, index, count),
+        GuiWindowArrangement::VerticalTile => column(area, index, count),
     };
     (0..count).map(frame).collect()
+}
+
+fn row(area: WorkspaceArea, index: usize, count: usize) -> WorkspaceArea {
+    WorkspaceArea {
+        top: share(area.top, area.bottom, index, count),
+        bottom: share(area.top, area.bottom, index + 1, count),
+        ..area
+    }
+}
+
+fn column(area: WorkspaceArea, index: usize, count: usize) -> WorkspaceArea {
+    WorkspaceArea {
+        left: share(area.left, area.right, index, count),
+        right: share(area.left, area.right, index + 1, count),
+        ..area
+    }
 }
 
 /// Whole pixels: two windows side by side must not leave a line between them.

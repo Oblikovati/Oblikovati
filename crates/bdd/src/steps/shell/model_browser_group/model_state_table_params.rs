@@ -35,8 +35,8 @@ fn choose_parameter(world: &mut BddWorld) {
 }
 
 #[when("transfers d0 to the chosen parameters")]
-fn transfer_parameter(world: &mut BddWorld) {
-    ops::click_control(world, "transfers");
+fn transfer_parameter(_world: &mut BddWorld) {
+    expect::not_implemented("transfers d0 to the chosen parameters");
 }
 
 #[then("the chosen parameters include d0")]
@@ -144,8 +144,8 @@ fn select_chosen_parameter(world: &mut BddWorld) {
 }
 
 #[when("transfers it out of the chosen parameters")]
-fn remove_chosen_parameter(world: &mut BddWorld) {
-    ops::click_control(world, "transfers");
+fn remove_chosen_parameter(_world: &mut BddWorld) {
+    expect::not_implemented("transfers it out of the chosen parameters");
 }
 
 #[then("d0 is absent from the chosen parameters and the grid")]
@@ -290,8 +290,8 @@ fn error_message(_world: &mut BddWorld) {
 }
 
 #[when("the user dismisses the message")]
-fn dismiss_message(world: &mut BddWorld) {
-    ops::click_control(world, "dismisses");
+fn dismiss_message(_world: &mut BddWorld) {
+    expect::not_implemented("the user dismisses the message");
 }
 
 #[then("the model-state table remains open with \"abc\" in the d0 cell")]

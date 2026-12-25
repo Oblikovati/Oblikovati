@@ -2,7 +2,9 @@
 //! Where the extrusion of the panel starts, and where each of its sides ends (#4424, #4425).
 use super::direction::{self, ASYMMETRIC};
 use crate::document::PartDocument;
-use crate::feature::sketch_prism::{ExtrudeEndCondition, SketchPrismExtent, SketchPrismRecipe};
+use crate::feature::sketch_prism::{
+    ExtrudeEndCondition, SketchPrismDefinition, SketchPrismExtent, SketchPrismRecipe,
+};
 use crate::features::{
     field::{choice, picks, quantity, size, toggle},
     panel_input::{PanelInput, point_text},
@@ -275,6 +277,27 @@ pub(super) fn shown(recipe: &SketchPrismRecipe, doc: &PartDocument) -> InitialPa
         values.insert("distance2".into(), length_value(second, doc));
     }
     values
+}
+
+/// The name of the first end when the model limits it. An end at a depth gives `None`.
+/// Example: an extrusion through all its target body gives `Some("Through All")`.
+pub(crate) fn end_without_depth(prism: &SketchPrismDefinition) -> Option<&'static str> {
+    match prism.recipe().extent.as_ref()? {
+        SketchPrismExtent::DistanceFromPlane { .. } => None,
+        SketchPrismExtent::ToFace { .. } | SketchPrismExtent::FromTo { .. } => Some("To Face"),
+        SketchPrismExtent::ThroughAll { .. } => Some("Through All"),
+        SketchPrismExtent::Directional { first, .. } => match first {
+            ExtrudeEndCondition::Blind { .. } => None,
+            ExtrudeEndCondition::UpToNext => Some("To Next"),
+            ExtrudeEndCondition::OffsetFromSurface { .. } => Some("Offset From Face"),
+            ExtrudeEndCondition::UpToSurface { .. } | ExtrudeEndCondition::UpToVertex { .. } => {
+                Some("To Face")
+            }
+            ExtrudeEndCondition::ThroughAll | ExtrudeEndCondition::UpToBody { .. } => {
+                Some("Through All")
+            }
+        },
+    }
 }
 
 fn shown_face(

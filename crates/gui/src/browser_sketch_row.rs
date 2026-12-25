@@ -20,15 +20,9 @@ pub(super) fn sketch_row(
             sketch: row.id,
         }
     };
-    if sketch_selectable(
-        ui,
-        row,
-        view,
-        state
-            .browser
-            .as_ref()
-            .is_some_and(|browser| browser.selected_sketches.contains(&row.id)),
-    ) {
+    let browser = state.browser.as_ref();
+    let chosen = browser.is_some_and(|it| it.selected_sketches.contains(&row.id));
+    if sketch_selectable(ui, row, view, chosen) {
         view.selected_origin_row = None;
         view.origin_folder_chosen = false;
         sketch_activation(ui, state, row.id, &action, actions);
@@ -36,7 +30,8 @@ pub(super) fn sketch_row(
     #[cfg(test)]
     view.test_sketch_bounds
         .insert(row.id.0, [ui.item_rect_min(), ui.item_rect_max()]);
-    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::TreeItem, &row.name, true);
+    let role = crate::GuiAccessibleRole::TreeItem;
+    crate::accessibility::record_last_item_checked(ui, role, &row.name, true, Some(chosen));
     sketch_context_menu(ui, state, row, view, action, actions);
     rectangular_patterns(ui, state, row.id, actions);
     circular_patterns(ui, state, row.id, actions);

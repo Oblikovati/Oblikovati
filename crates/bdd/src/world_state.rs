@@ -34,6 +34,10 @@ pub struct ShellBddState {
     pub marks_before: BTreeMap<String, bool>,
     /// The staged commands that the last step changed; "its" and "both" in a step mean them.
     pub rows_in_hand: Vec<String>,
+    /// The height and the direction of the view before a command that moves it near the model.
+    pub far_view: Option<(f64, [f64; 3])>,
+    /// The number of the pointer shape before it goes to an edge of the window.
+    pub pointer_before: Option<u32>,
     pub(crate) appearance: crate::steps::shell::appearance::AppearanceMemory,
 }
 
