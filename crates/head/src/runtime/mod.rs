@@ -218,6 +218,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .active_document()
             .map(|doc| (doc.id(), doc.generation(), clip_revision));
         if stamp == self.frame.last_scene_stamp {
+            self.follow_opened_marks();
             return Ok(false);
         }
         self.frame.last_scene_stamp = stamp;

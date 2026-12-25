@@ -139,6 +139,20 @@ fn the_triad_moves_to_a_line_end_and_back_and_typed_positions_start_there() {
     assert!(places.any(|x| (x - 0.1).abs() < 1e-9));
 }
 
+/// The scenario arc-three-point-01: three clicks alone make the arc.
+#[test]
+fn three_clicks_make_an_arc_without_a_typed_radius() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Arc").expect("3-point arc");
+    for at in [[-0.6, 0.3], [0.6, 0.3], [0.0, 0.7]] {
+        hover(&mut rt, at);
+        click(&mut rt, at);
+    }
+    assert_eq!(rt.status_message(), "Select start of arc");
+    assert_eq!(entities(&mut rt, "arc").len(), 1);
+}
+
 /// The scenario arc-three-point-15: Tab locks the typed radius, and the third click gives the side.
 #[test]
 fn an_arc_has_a_locked_radius_and_a_side_from_the_pointer() {

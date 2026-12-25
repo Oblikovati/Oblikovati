@@ -47,6 +47,17 @@ fn a_click_on_an_end_names_the_point_and_offers_the_line() {
     assert_ne!(point, line);
 }
 
+/// Scenario "Switch selection from an arc radius dimension to its curve".
+#[test]
+fn a_click_on_the_line_of_a_dimension_selects_it() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = dimensioned_line();
+    click(&mut rt, [0.4, 2.0]);
+    assert_eq!(rt.workspace.selected_sketch_constraints().len(), 1);
+    let shown = cue(&rt).expect("a cue beside the click");
+    assert_eq!(shown.candidates, ["1. Dimension"]);
+}
+
 #[test]
 fn escape_closes_the_list_and_then_clears_the_selection() {
     let _lease = crate::test_context::acquire();

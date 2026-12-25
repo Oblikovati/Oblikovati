@@ -135,6 +135,9 @@ fn a_click_on_the_dimension_line_opens_its_value() {
 fn a_refused_size_keeps_the_prompt_of_the_tool() {
     let _lease = crate::test_context::acquire();
     let mut rt = sloping_line();
+    rt.start_command("Sketch.Dimension").expect("dimension");
+    let prompt = rt.status_message.clone();
+    assert!(prompt.starts_with("Select an entity"), "{prompt}");
     place(&mut rt);
     let label = rt.newest_dimension().expect("dimension");
     let value = GuiDimensionValue {
@@ -144,9 +147,11 @@ fn a_refused_size_keeps_the_prompt_of_the_tool() {
     };
     let before = label.expression.clone();
     rt.handle_shell_action(&GuiShellAction::EditDimensionValue(value));
-    assert_eq!(rt.status_message, "Select an entity");
+    assert_eq!(rt.status_message, prompt);
     let kept = &rt.newest_dimension().expect("dimension").expression;
     assert_eq!(*kept, before);
+    call_wire(&mut rt, METHOD_TRANSACTION_UNDO, json!({}));
+    assert_eq!(sizes(&mut rt), 0, "a refused size is not an undo step");
 }
 
 /// Ellipse-13 and 15: the place of the text chooses the radius, and the value editor opens.

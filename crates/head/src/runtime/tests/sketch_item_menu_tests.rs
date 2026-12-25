@@ -95,7 +95,12 @@ fn the_curvature_row_shows_and_hides_the_comb() {
         found.next().expect("the row of a curve").checked
     };
     assert!(!checked(&mut rt));
+    rt.take_sketch_overlay();
     choose(&mut rt, "Display Curvature");
+    assert!(
+        rt.take_sketch_overlay().is_some(),
+        "the window draws the comb"
+    );
     assert!(checked(&mut rt), "{}", rt.status_message());
     choose(&mut rt, "Display Curvature");
     assert!(!checked(&mut rt));
@@ -123,8 +128,10 @@ fn cancel_gives_the_applied_curvature_look_back() {
     menu_of(&mut rt, ON_CURVE);
     choose(&mut rt, "Setup Curvature Display");
     assert_eq!(rt.build_frame_commands().curvature_settings, Some(first));
+    rt.take_sketch_overlay();
     use_window(&mut rt, GuiCurvatureChange::Preview(dense));
     assert_eq!(look(&rt), dense);
+    assert!(rt.take_sketch_overlay().is_some(), "a new picture");
     use_window(&mut rt, GuiCurvatureChange::Cancel);
     assert_eq!(look(&rt), first);
     assert_eq!(rt.build_frame_commands().curvature_settings, None);

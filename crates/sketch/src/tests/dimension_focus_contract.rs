@@ -84,6 +84,17 @@ fn a_tool_finishes_at_its_last_pick_and_focuses_dimension_input_before_it() {
     }
 }
 
+/// Scenarios ellipse-12 and arc-center-point-10: a digit is a command alias in these tools.
+#[test]
+fn a_step_without_a_size_leaves_the_keys_to_the_command_aliases() {
+    for kind in [SketchToolKind::Ellipse, SketchToolKind::CenterPointArc] {
+        let mut tool = start(kind);
+        let step = tool.on_viewport_pick(ToolPick::Point2D([0.0, 0.0]));
+        assert!(matches!(step, ToolStepOutcome::Continue { .. }), "{kind:?}");
+        assert!(!tool.dimension_input_focused(), "{kind:?}");
+    }
+}
+
 #[test]
 fn a_line_takes_points_until_enter_and_undo_removes_the_last_one() {
     let mut line = start(SketchToolKind::Line);

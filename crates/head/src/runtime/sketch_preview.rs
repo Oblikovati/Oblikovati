@@ -5,13 +5,16 @@
 use super::{DesktopRuntime, scene_upload};
 use oblikovati_api::types::Rgba;
 use oblikovati_command_core::{
-    PanelValue, SketchOverlayPalette, SketchOverlaySampler, SketchRenderPlane,
+    PanelValue, SketchAnnotation, SketchOverlayPalette, SketchOverlaySampler, SketchRenderPlane,
     SketchRenderPrimitive,
 };
 use oblikovati_foundation::DocumentId;
 use oblikovati_viewport::{ViewportCamera, ViewportPlaneFrame, ViewportSketchPreviewSource};
 use oblikovati_workspace::DocumentFiles;
 use std::{collections::BTreeMap, sync::Arc};
+
+/// tol:metric — a point this near to the plane of a sketch, in centimeters, belongs to its view.
+const ON_PLANE: f64 = 1.0e-3;
 
 /// Everything that can change the strokes at the cursor.
 #[derive(Clone, Debug, PartialEq)]
@@ -165,9 +168,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         let plane = self.edited_sketch_plane();
-        if let Err(cause) = plane.and_then(|plane| self.face_plane(plane)) {
-            self.status_message = cause;
+        let faced = plane.and_then(|plane| {
+            self.face_plane(plane)?;
+            Ok(self.sketch_points_on(plane))
+        });
+        match faced {
+            Ok(points) => self.show_hidden_points(points),
+            Err(cause) => self.status_message = cause,
         }
+    }
+
+    /// The curves and the dimension texts of the sketches on `plane`. The camera looks at the
+    /// origin of the plane, and a sketch can be far from it (scenario ellipse-19).
+    fn sketch_points_on(&self, plane: ViewportPlaneFrame) -> Vec<[f64; 3]> {
+        let labels = self.frame.annotations.iter().filter_map(|row| match row {
+            SketchAnnotation::Dimension(label) => Some(label.at),
+            _ => None,
+        });
+        let points = self.frame.sketches.model_points().into_iter().chain(labels);
+        let height = |point: &[f64; 3]| {
+            let parts = [0, 1, 2].map(|i| (point[i] - plane.origin[i]) * plane.normal[i]);
+            parts.iter().sum::<f64>().abs()
+        };
+        points.filter(|point| height(point) <= ON_PLANE).collect()
     }
 
     /// Turn the camera to a plane, and keep the old view for View Previous.

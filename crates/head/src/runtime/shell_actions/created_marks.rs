@@ -55,6 +55,15 @@ impl CreatedMarks {
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// A sketch that opens or closes does not change the document, thus the annotations stay as they
+    /// are. The marks must know the open sketch before its next change.
+    pub(in crate::runtime) fn follow_opened_marks(&mut self) {
+        let document = self.workspace.active_document_id();
+        if self.frame.created_marks.sketch != document.zip(self.active_sketch()) {
+            self.follow_created_marks();
+        }
+    }
+
     /// Look for new relations in the annotations that the window shows now.
     pub(in crate::runtime) fn follow_created_marks(&mut self) {
         let document = self.workspace.active_document_id();

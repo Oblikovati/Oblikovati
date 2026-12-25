@@ -44,8 +44,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn toggle_curvature_combs(&mut self) -> Result<(), String> {
         let status = self.workspace.toggle_curvature_combs();
         self.status_message = status.map_err(|cause| cause.to_string())?;
-        self.sync_display_from_workspace()?;
-        Ok(())
+        // The combs are not a part of the document, thus it has the same generation.
+        self.show_accepted_scene()
     }
 
     fn shading_args(&self) -> Option<DiagnosticShadingArgs> {

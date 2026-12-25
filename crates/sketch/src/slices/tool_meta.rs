@@ -216,7 +216,8 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         default_chord: None,
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Add sketch ellipse entity",
-        supports_dim_input: true,
+        // The keys after the center are a command alias (scenarios ellipse-12 and ellipse-20).
+        supports_dim_input: false,
     },
     ToolMeta {
         command_id: "Sketch.Fillet",

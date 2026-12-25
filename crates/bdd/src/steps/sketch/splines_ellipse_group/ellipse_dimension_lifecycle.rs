@@ -146,10 +146,9 @@ fn finish_dimensioned_sketch(world: &mut BddWorld) {
 }
 
 #[then("the ellipse and its dimension annotations remain visible in the oblique view")]
-fn dimensions_after_finish(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the ellipse and its dimension annotations remain visible in the oblique view",
-    );
+fn dimensions_after_finish(world: &mut BddWorld) {
+    annotation::shown(world, &["8", "4"]);
+    expect::text_absent(world, &["Finish Sketch"]);
 }
 
 #[when("the sketch is right-clicked in the browser")]

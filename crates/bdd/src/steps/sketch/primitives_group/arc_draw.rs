@@ -24,11 +24,12 @@ const ASKS_POINT: &str = "Select point on arc";
 const ARCS_BEFORE: &str = "arcs_before";
 /// The place in the scenario state for the points of the sketch before an edit of the arc.
 const ARC_BEFORE: &str = "arc_before";
-/// The ends of the arcs, in centimeters. A user sees them on one row or on one column.
 const ORIGIN: Place = [0.0, 0.0];
-pub(super) const ACROSS: [Place; 2] = [[-0.6, 0.3], [0.6, 0.3]];
-/// The distance from the middle of the ends to the third pick, in centimeters.
-const BOW: f64 = 0.4;
+/// The ends of the arcs on one row of the screen, in millimeters to the right of the origin and
+/// above it. The axes of a sketch can have each direction on the screen.
+const ACROSS: [Place; 2] = [[-5.0, 3.0], [5.0, 3.0]];
+/// The distance from the middle of the ends to the third pick, in millimeters.
+const BOW: f64 = 4.0;
 /// A click is at a whole pixel, and the sketch can put the pick on a grid line near it.
 const CLICKED_MM: f64 = 0.5; // tol:test
 
@@ -41,6 +42,15 @@ pub(super) enum Side {
 }
 
 impl Side {
+    /// The direction to the right and up.
+    fn on_screen(self) -> Place {
+        match self {
+            Self::Above => [0.0, 1.0],
+            Self::Below => [0.0, -1.0],
+            Self::Left => [-1.0, 0.0],
+        }
+    }
+
     /// How far `from` the pixel `to` is in this direction.
     fn reach(self, from: [i16; 2], to: [i16; 2]) -> i16 {
         match self {
@@ -76,15 +86,21 @@ pub(super) fn click_origin(world: &mut BddWorld) {
     pick::click(world, Target::At(ORIGIN));
 }
 
-/// Click a place on the positive vertical axis of the sketch.
+/// Click a place on the vertical axis of the screen, above the origin of the sketch.
 pub(super) fn click_on_axis(world: &mut BddWorld) {
-    pick::click(world, Target::At([0.0, 1.2]));
+    let place = pick::from_view(world, [0.0, 12.0]);
+    pick::click(world, Target::At(place));
+}
+
+/// The two ends on the sketch plane.
+fn ends_across(world: &BddWorld) -> [Place; 2] {
+    ACROSS.map(|end| pick::from_view(world, end))
 }
 
 /// Start the command and click two ends on one row of the screen.
 pub(super) fn pick_ends(world: &mut BddWorld) {
     start(world);
-    for (end, prompt) in ACROSS.into_iter().zip([ASKS_END, ASKS_POINT]) {
+    for (end, prompt) in ends_across(world).into_iter().zip([ASKS_END, ASKS_POINT]) {
         pick::click(world, Target::At(end));
         expect::status(world, &[prompt]);
     }
@@ -97,14 +113,16 @@ pub(super) fn pick_column(world: &mut BddWorld) {
     expect::status(world, &[ASKS_POINT]);
 }
 
-/// The place beside the middle of `ends` that is farthest to `side` on the screen.
+/// The place at `side` of the middle of the ends on the screen.
 fn beside(world: &BddWorld, side: Side) -> Place {
-    let middle = [0, 1].map(|axis| (ACROSS[0][axis] + ACROSS[1][axis]) / 2.0);
-    let from = pick::pixel_at(world, middle);
-    let around = [[BOW, 0.0], [-BOW, 0.0], [0.0, BOW], [0.0, -BOW]];
-    let places = around.map(|way| [middle[0] + way[0], middle[1] + way[1]]);
-    let reach = |place: &Place| side.reach(from, pick::pixel_at(world, *place));
-    places.into_iter().max_by_key(reach).expect("four places")
+    let [right, up] = side.on_screen();
+    let middle = middle_across();
+    pick::from_view(world, [middle[0] + BOW * right, middle[1] + BOW * up])
+}
+
+/// The place between the ends, in millimeters on the screen.
+fn middle_across() -> Place {
+    [0, 1].map(|axis| (ACROSS[0][axis] + ACROSS[1][axis]) / 2.0)
 }
 
 /// Click the third point at `side` of the ends.
@@ -115,7 +133,7 @@ pub(super) fn click_beside(world: &mut BddWorld, side: Side) {
 
 /// Click the middle of the ends, which gives no arc.
 pub(super) fn click_between(world: &mut BddWorld) {
-    let middle = [0, 1].map(|axis| (ACROSS[0][axis] + ACROSS[1][axis]) / 2.0);
+    let middle = pick::from_view(world, middle_across());
     pick::click(world, Target::At(middle));
 }
 
@@ -142,7 +160,8 @@ pub(super) fn added(world: &BddWorld, count: usize) {
     let found = arcs(world).len();
     assert!(
         settled.is_some(),
-        "arcs of the sketch: expected {wanted}, got {found}"
+        "arcs of the sketch: expected {wanted}, got {found}; status bar: {:?}",
+        world.client().expect("wire client").status().text()
     );
 }
 
@@ -154,7 +173,7 @@ pub(super) fn goes_through_picks(world: &BddWorld, side: Side) {
     let [center, ends @ ..] = points.as_slice() else {
         panic!("arc {arc:?}: expected a center and two ends");
     };
-    for wanted in ACROSS {
+    for wanted in ends_across(world) {
         let gaps = ends.iter().map(|end| gap_mm(*end, wanted));
         let gap = gaps.fold(f64::INFINITY, f64::min);
         assert!(gap < CLICKED_MM, "ends {ends:?}: expected {wanted:?}");

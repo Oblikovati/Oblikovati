@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch `construction` (#4306).
 
+use super::super::splines_ellipse_group::ellipse_fixture;
 use super::ops;
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -10,10 +11,8 @@ use cucumber::{given, then, when};
     "a writable copy of `fixtures/cad/ellipse/horizontal-selection-candidate.opd` is open with Sketch1 being edited"
 )]
 fn open_horizontal_ellipse_writable(world: &mut BddWorld) {
-    ops::open_fixture(
-        world,
-        "fixtures/cad/ellipse/horizontal-selection-candidate.opd",
-    );
+    let fixture = "horizontal-selection-candidate";
+    ellipse_fixture::open(world, fixture);
 }
 
 #[given("the ellipse's Horizontal major-axis constraint glyph is visible")]
@@ -67,8 +66,6 @@ fn ellipse_remains_construction(_world: &mut BddWorld) {
 }
 
 #[then("its position and shape remain unchanged")]
-#[then("the ellipse remains in place")]
-#[then("the construction ellipse remains in place")]
 fn ellipse_remains_in_place(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     expect::not_implemented(&step.value);
 }
