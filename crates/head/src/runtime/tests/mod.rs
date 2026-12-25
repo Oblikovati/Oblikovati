@@ -39,6 +39,7 @@ mod front_picture_tests;
 mod gizmo_tests;
 mod in_place_edit_tests;
 mod keymap_tests;
+mod line_menu_tests;
 mod live_clipping_tests;
 mod marking_menu_tests;
 mod model_pictures_tests;

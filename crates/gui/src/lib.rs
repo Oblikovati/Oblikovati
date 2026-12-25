@@ -102,10 +102,12 @@ pub use sketch_tools::GuiSketchTool;
 mod sketch_constraints;
 pub use sketch_constraints::GuiSketchConstraint;
 mod dimensions;
+mod line_choice;
 pub use application::model_browser::feature_properties::{GuiFeatureCondition, GuiFeatureEdit};
 mod command_search;
 mod feature_properties;
 pub use dimensions::*;
+pub use line_choice::GuiLineChoice;
 mod dimension_labels;
 pub use dimension_labels::{GuiDimensionLabel, GuiDimensionLabelRole};
 #[cfg(test)]

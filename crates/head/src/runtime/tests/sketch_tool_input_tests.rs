@@ -82,7 +82,7 @@ pub(super) fn entities(rt: &mut Runtime, kind: &str) -> Vec<Value> {
     rows
 }
 
-fn active_tool(rt: &Runtime) -> Option<String> {
+pub(super) fn active_tool(rt: &Runtime) -> Option<String> {
     let tool = rt.workspace().repl().active_tool()?;
     Some(tool.command_id().to_owned())
 }

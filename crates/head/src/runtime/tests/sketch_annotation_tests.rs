@@ -126,14 +126,15 @@ fn freedom_marks_have_unit_directions_in_the_window() {
 fn the_line_of_an_angle_is_an_arc_around_the_corner() {
     let _lease = crate::test_context::acquire();
     let mut rt = open_sketch();
-    for end in [[4.0, 0.0], [0.0, 4.0]] {
+    // Sides that are along the axes would get relations that already set the angle.
+    for end in [[4.0, 1.0], [1.0, 4.0]] {
         let side = json!({"sketchIndex": 0, "kind": "line", "points": [[0.0, 0.0], end]});
         call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, side);
     }
     let rows = super::sketch_tool_input_tests::entities(&mut rt, "line");
     let sides = [&rows[0]["id"], &rows[1]["id"]];
     let angle = json!({"sketchIndex": 0, "kind": "angle", "entities": sides,
-        "expression": "90 deg", "textPoint": [1.5, 1.5]});
+        "expression": "60 deg", "textPoint": [1.5, 1.5]});
     call_wire(&mut rt, METHOD_SKETCH_ADD_DIMENSION, angle);
     frame(&mut rt);
     let shown = label(&rt);

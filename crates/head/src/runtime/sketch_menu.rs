@@ -19,7 +19,10 @@ use oblikovati_workspace::DocumentFiles;
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Open the menu for the mark, the entity, or the free position under the cursor.
     pub(super) fn open_sketch_menu(&mut self, position: [i32; 2]) {
-        if self.open_measure_menu(position) || !self.marks_take_the_mouse() {
+        if self.open_measure_menu(position)
+            || self.open_line_menu(position)
+            || !self.marks_take_the_mouse()
+        {
             return;
         }
         let entity_first = self.entity_has_priority(position);
@@ -96,6 +99,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             GuiShellAction::MakeRefusedDimensionDriven => Some(self.make_dimension_driven()),
             GuiShellAction::Dimension(action) => Some(self.dimension_action(action)),
+            GuiShellAction::Line(choice) => Some(self.line_choice(*choice)),
             _ => None,
         }
     }

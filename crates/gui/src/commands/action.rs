@@ -61,6 +61,8 @@ pub enum GuiShellAction {
     CloseSheetNotice,
     /// Make the dimension that the document refused a driven dimension.
     MakeRefusedDimensionDriven,
+    /// Use the menu of the active Line command.
+    Line(crate::GuiLineChoice),
     /// Hide the mark of one relation of the open sketch.
     HideSketchConstraint(u64),
     /// Remove relations of the open 3D sketch by their identity.

@@ -47,6 +47,7 @@ mod guid_source;
 pub mod in_place_edit;
 mod input_routing;
 mod key_routing;
+mod line_menu;
 mod live_clipping;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_accessibility;

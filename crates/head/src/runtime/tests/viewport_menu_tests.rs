@@ -83,7 +83,7 @@ fn the_menu_of_an_entity_deletes_it_and_a_free_position_has_no_delete_row() {
 }
 
 #[test]
-fn the_menu_changes_the_view_options_and_an_active_tool_has_no_menu() {
+fn the_menu_changes_the_view_options_and_a_circle_has_no_menu() {
     let _lease = crate::test_context::acquire();
     let mut rt = marked_line();
     let free = pixel(&rt, [-2.0, -2.0]);
@@ -97,7 +97,7 @@ fn the_menu_changes_the_view_options_and_an_active_tool_has_no_menu() {
     assert_eq!(rt.active_shell_panel(), Some(ShellPanelKind::SketchOptions));
     rt.cancel_shell_panel();
 
-    rt.start_command("Sketch.Line").expect("line tool");
+    rt.start_command("Sketch.Circle").expect("circle tool");
     frame(&mut rt);
     right_click(&mut rt, free);
     assert!(rows(&rt).is_empty());
