@@ -49,7 +49,8 @@ pub(crate) fn feature_row<'ui>(
     let mut flags = TreeNodeFlags::OPEN_ON_ARROW
         | TreeNodeFlags::SPAN_AVAIL_WIDTH
         | TreeNodeFlags::ALLOW_ITEM_OVERLAP;
-    if edit::is_feature_selected(browser, feature.id) {
+    let is_selected = edit::is_feature_selected(browser, feature.id);
+    if is_selected {
         flags |= TreeNodeFlags::SELECTED;
     }
     let glyph = crate::browser::browser_art::feature_glyph(feature.kind);
@@ -77,7 +78,13 @@ pub(crate) fn feature_row<'ui>(
         )
     });
     let token = node.push();
-    crate::accessibility::record_tree_item(ui, &feature.name, !feature.suppressed);
+    crate::accessibility::record_last_item_checked(
+        ui,
+        crate::GuiAccessibleRole::TreeItem,
+        &feature.name,
+        !feature.suppressed,
+        Some(is_selected),
+    );
     drop(muted);
     let label = crate::browser::browser_art::tree_label_anchor(ui);
     if let Some(glyph) = glyph {
