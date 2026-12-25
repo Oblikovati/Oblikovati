@@ -40,6 +40,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.part_panel.cancel();
         self.sketch3d_panels.cancel();
         self.frame.end_canvas_tools();
+        self.frame.model_measure = None;
         if escape_repl {
             drop(self.workspace.escape_command_line());
         }

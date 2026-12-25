@@ -167,6 +167,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.panel_takes_items() || !shows_items {
             return Ok(());
         }
+        let adds = mode == ClickMode::Replace && self.measure_takes_second_item();
+        let mode = if adds { ClickMode::Toggle } else { mode };
         let item = self.filtered_item_at(pixel)?;
         let is_face = item.as_ref().is_some_and(|it| it.starts_with("face:"));
         // Commands that the keys opened stay open over a selected face (#4099).
@@ -267,6 +269,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let items = self.selected_model_items().to_vec();
         self.workspace.show_window_selection(&items);
+        self.report_measured_items();
     }
 
     /// Mark the selected rows in the browser of this frame.

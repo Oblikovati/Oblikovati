@@ -9,7 +9,7 @@ use oblikovati_api::wire::{
     METHOD_BODY_LIST, METHOD_DOCUMENTS_EXPORT, METHOD_SYMMETRY_GET, METHOD_WORK_PLANES_CREATE,
 };
 use oblikovati_command_core::PanelValue;
-use oblikovati_gui::PropertyPanelEvent;
+use oblikovati_gui::{GuiMeasureChoice, GuiMeasurePanel, GuiShellAction, PropertyPanelEvent};
 use oblikovati_workspace::DocumentFiles;
 use serde_json::json;
 use std::path::Path;
@@ -23,14 +23,38 @@ fn body_count(rt: &mut Runtime) -> usize {
 
 /// The top face of the box is 20 mm by 10 mm.
 #[test]
-fn measure_gives_the_area_of_the_selected_face_and_refuses_an_empty_selection() {
+fn measure_opens_its_panel_and_reports_each_selected_face() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_over_box();
-    let refused = rt.start_command("Inspect.Measure").unwrap_err();
-    assert!(refused.contains("one or two selected faces"), "{refused}");
-    click_model(&mut rt, TOP_FACE, false);
     rt.start_command("Inspect.Measure").unwrap();
+    let asks = GuiMeasurePanel {
+        rows: Vec::new(),
+        on_model: true,
+    };
+    assert_eq!(rt.build_frame_commands().measure_panel, Some(asks.clone()));
+    click_model(&mut rt, TOP_FACE, false);
     assert_eq!(rt.status_message, "Area: 200 mm²");
+    let rows = rt.build_frame_commands().measure_panel.unwrap().rows;
+    assert_eq!(rows, ["Selection 1: Face", "Area 200 mm²"]);
+    click_model(&mut rt, TOP_FACE, false);
+    assert_eq!(rt.build_frame_commands().measure_panel, Some(asks.clone()));
+    rt.handle_shell_action(&GuiShellAction::Measure(GuiMeasureChoice::ClearSelections));
+    assert_eq!(rt.build_frame_commands().measure_panel, Some(asks));
+    rt.handle_shell_action(&GuiShellAction::Measure(GuiMeasureChoice::Done));
+    assert_eq!(rt.build_frame_commands().measure_panel, None);
+}
+
+#[test]
+fn another_command_and_escape_end_measure_on_the_model() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    rt.start_command("Inspect.Measure").unwrap();
+    rt.start_command("Modify.ThickenOffset").unwrap();
+    assert_eq!(rt.build_frame_commands().measure_panel, None);
+    rt.start_command("Inspect.Measure").unwrap();
+    assert!(rt.build_frame_commands().measure_panel.is_some());
+    rt.escape_active_interaction();
+    assert_eq!(rt.build_frame_commands().measure_panel, None);
 }
 
 #[test]

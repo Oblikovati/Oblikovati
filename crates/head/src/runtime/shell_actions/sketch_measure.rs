@@ -9,11 +9,14 @@ use oblikovati_workspace::DocumentFiles;
 const COMMAND: &str = "Inspect.Measure";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    /// Start Measure in the open 2D sketch. False for each other command, and without such a
-    /// sketch: then Measure is for the selected faces and edges of the model.
+    /// Start Measure in the open 2D sketch, or on the model without such a sketch. False for each
+    /// other command.
     pub(in crate::runtime) fn try_start_measure(&mut self, command: &str) -> Result<bool, String> {
-        if command != COMMAND || self.active_sketch_index().is_none() {
+        if command != COMMAND {
             return Ok(false);
+        }
+        if self.active_sketch_index().is_none() {
+            return self.start_model_measure().map(|()| true);
         }
         if self.workspace.repl().active_tool().is_some() {
             self.escape_active_interaction();
@@ -51,28 +54,43 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 Vec::new()
             }
         };
+        self.report_measured_items();
     }
 
     /// Escape and the button Done end Measure; false when it does not run.
     pub(in crate::runtime) fn end_measure(&mut self) -> bool {
         self.frame.measure_rows.clear();
-        self.workspace.end_sketch_measure()
+        let on_model = self.frame.model_measure.take().is_some();
+        self.workspace.end_sketch_measure() || on_model
     }
 
     pub(super) fn use_measure_panel(&mut self, choice: GuiMeasureChoice) -> Result<(), String> {
         match choice {
-            GuiMeasureChoice::ClearSelections => self.workspace.clear_sketch_measure(),
+            GuiMeasureChoice::ClearSelections => {
+                self.workspace.clear_sketch_measure();
+                if self.frame.model_measure.is_some() {
+                    self.clear_model_items();
+                }
+            }
             GuiMeasureChoice::Done => drop(self.end_measure()),
         }
-        self.refresh_measure_report();
         self.status_message = "Ready".into();
+        self.refresh_measure_report();
         Ok(())
     }
 
     pub(in crate::runtime) fn apply_measure(&self, commands: &mut GuiCommandState) {
         let runs = self.workspace.sketch_measure_runs();
-        commands.measure_panel = runs.then(|| GuiMeasurePanel {
+        let in_sketch = runs.then(|| GuiMeasurePanel {
             rows: self.frame.measure_rows.clone(),
+            on_model: false,
+        });
+        commands.measure_panel = in_sketch.or_else(|| {
+            let rows = self.measured_rows()?;
+            Some(GuiMeasurePanel {
+                rows,
+                on_model: true,
+            })
         });
     }
 }

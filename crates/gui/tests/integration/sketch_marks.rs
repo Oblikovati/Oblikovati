@@ -189,8 +189,17 @@ fn the_measure_panel_shows_its_report_and_gives_its_buttons() {
     };
     request.commands.measure_panel = Some(GuiMeasurePanel::default());
     assert!(shown(&request).contains(&"Select a point or a curve.".into()));
+    let on_model = GuiMeasurePanel {
+        on_model: true,
+        ..GuiMeasurePanel::default()
+    };
+    request.commands.measure_panel = Some(on_model);
+    assert!(shown(&request).contains(&"Select a face or an edge.".into()));
     let rows = vec!["Selection 1: Curve".into(), "Length 8.000 mm".into()];
-    request.commands.measure_panel = Some(GuiMeasurePanel { rows });
+    request.commands.measure_panel = Some(GuiMeasurePanel {
+        rows,
+        on_model: false,
+    });
     let texts = shown(&request);
     assert!(texts.contains(&"Length 8.000 mm".into()), "{texts:?}");
     for (name, choice) in [
