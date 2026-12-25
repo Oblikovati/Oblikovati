@@ -27,6 +27,7 @@ fn a_then_step_with_only_general_checks_is_counted_for_each_binding() {
         bindings: 4,
         general: 3,
         unimplemented: 0,
+        action_names: 0,
     };
     assert_eq!(counts(source), expected);
 }
@@ -52,6 +53,7 @@ fn a_step_that_is_not_implemented_has_its_own_count() {
         bindings: 1,
         general: 0,
         unimplemented: 1,
+        action_names: 0,
     };
     assert_eq!(counts(source), expected);
 }
@@ -83,4 +85,17 @@ fn violations_of(steps: usize, body: &str) -> Vec<String> {
     let mut violations = Vec::new();
     check_step_ratchets(tree.root(), 0, &mut violations).unwrap();
     violations
+}
+
+#[test]
+fn a_control_with_the_name_of_an_action_is_counted() {
+    let source = r#"
+        #[when("the user drags the tab")]
+        fn drag(w: &W) { ops::click_control(w, "drags"); }
+        #[when("the user clicks the icon")]
+        fn icon(w: &W) { ops::right_click_control(w, "right-clicks"); }
+        #[when("the user opens the menu")]
+        fn menu(w: &W) { click_control(w, "Drag Handle"); press(w, "drags"); }
+    "#;
+    assert_eq!(counts(source).action_names, 2);
 }
