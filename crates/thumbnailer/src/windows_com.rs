@@ -78,9 +78,17 @@ impl Read for ComStreamReader {
     }
 }
 
-#[implement(IInitializeWithStream, IThumbnailProvider)]
+/// A stream of the caller. It is valid only in the apartment that supplied it.
+#[derive(Clone)]
+struct ApartmentStream(IStream);
+
+// SAFETY: The provider is not agile, thus COM marshals each call and each release from a different
+// apartment to the apartment of this stream. The threads of one apartment can share the pointer.
+unsafe impl Send for ApartmentStream {}
+
+#[implement(IInitializeWithStream, IThumbnailProvider, Agile = false)]
 struct OblikovatiThumbnailProvider {
-    stream: Mutex<Option<IStream>>,
+    stream: Mutex<Option<ApartmentStream>>,
 }
 
 impl OblikovatiThumbnailProvider {
@@ -99,7 +107,7 @@ impl OblikovatiThumbnailProvider {
             .stream
             .lock()
             .map_err(|_| windows_core::Error::from(E_FAIL))?;
-        *guard = Some(stream.clone());
+        *guard = Some(ApartmentStream(stream.clone()));
         Ok(())
     }
 
@@ -135,7 +143,7 @@ impl OblikovatiThumbnailProvider {
     }
 
     fn rewound_stream(&self) -> windows_core::Result<IStream> {
-        let stream = self
+        let ApartmentStream(stream) = self
             .stream
             .lock()
             .map_err(|_| windows_core::Error::from(E_FAIL))?
@@ -294,7 +302,9 @@ pub extern "system" fn DllCanUnloadNow() -> HRESULT {
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
-    use windows::Win32::{Graphics::Gdi::DeleteObject, UI::Shell::SHCreateMemStream};
+    use windows::Win32::{
+        Graphics::Gdi::DeleteObject, System::Com::IAgileObject, UI::Shell::SHCreateMemStream,
+    };
 
     fn create_factory() -> IClassFactory {
         let mut raw: *mut c_void = std::ptr::null_mut();
@@ -324,6 +334,7 @@ mod tests {
         assert_eq!(DllCanUnloadNow(), S_FALSE);
 
         let (init, provider) = create_provider(&factory);
+        assert!(init.cast::<IAgileObject>().is_err());
         let stream = mem_stream(&bytes);
         // Leave the stream at a non-zero offset to verify GetThumbnail rewinds to 0.
         unsafe { stream.Seek(16, STREAM_SEEK_SET, None) }.unwrap();
