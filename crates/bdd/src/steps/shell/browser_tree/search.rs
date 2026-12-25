@@ -88,10 +88,11 @@ fn field_keeps_query(world: &mut BddWorld) {
 /// The application keeps an open field from the scenario before: the first click on the close
 /// control removes the query, and the second one closes the field.
 pub(super) fn start_closed(world: &mut BddWorld) {
-    for _ in 0..2 {
-        if control(world, "text", FIELD).is_ok() {
-            close_field(world);
+    if let Ok(field) = control(world, "text", FIELD) {
+        if !field.value.is_empty() {
+            clear_query(world);
         }
+        close_field(world);
     }
     field_is_closed(world);
 }

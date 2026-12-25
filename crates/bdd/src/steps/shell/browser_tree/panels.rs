@@ -258,8 +258,11 @@ fn browser_is_shown(world: &mut BddWorld) {
 #[given("the View ribbon tab is active")]
 fn view_tab_is_active(world: &mut BddWorld) {
     click(world, "tab", "View");
-    let tab = await_control(world, "tab", "View");
-    assert!(tab.checked, "expected View in front, got {tab:?}");
+    eventually("View tab", || {
+        let tab = control(world, "tab", "View")?;
+        let message = || format!("expected View in front, got {tab:?}");
+        tab.checked.then_some(()).ok_or_else(message)
+    });
 }
 
 #[when("the user opens the User Interface menu")]

@@ -79,6 +79,11 @@ fn command_is_checked_in_menu(world: &mut BddWorld, command: String) {
 
 #[when(regex = r"^the user chooses (Visibility|Grounded|Enabled)$")]
 fn user_chooses_occurrence_command(world: &mut BddWorld, command: String) {
+    // The browser of a part has a menu with the same command.
+    if crate::steps::shell::active_document_type(world).as_deref() == Some("part") {
+        crate::steps::shell::live_controls::click_menu_row(world, &command);
+        return;
+    }
     click_occurrence_menu_command(world, &command);
 }
 

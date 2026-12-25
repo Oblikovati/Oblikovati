@@ -83,7 +83,6 @@ pub(super) fn is_floating(world: &mut BddWorld) {
 }
 
 #[then("the viewport occupies the space formerly used by the docked panel")]
-#[then("the viewport occupies the remaining workspace")]
 pub(super) fn view_is_wide(world: &mut BddWorld) {
     assert_near(
         "left side of the view",
@@ -115,6 +114,12 @@ pub(super) fn is_right(world: &mut BddWorld) {
     await_places(world, "browser at the right", |[x, _, wide, _], view| {
         x + wide > left + width - FREE && view < left + FREE
     });
+}
+
+#[then("the viewport occupies the remaining workspace")]
+fn view_is_beside(world: &mut BddWorld) {
+    let ([x, _, wide, _], view) = (browser(world), home_tab(world)[0]);
+    assert_near("left side of the view", view, x + wide);
 }
 
 #[then("its tree remains visible")]

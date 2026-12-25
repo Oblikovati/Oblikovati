@@ -2,7 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `panes` (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{expect, shell::live_controls};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,18 +14,26 @@ fn model_active(world: &mut BddWorld) {
 #[when("I open the add-pane menu in the browser header")]
 #[when("the user opens the add-pane menu in the browser header")]
 fn open_add_menu(world: &mut BddWorld) {
-    ops::click_control(world, "Browser");
+    live_controls::click(world, "button", "Open dockable windows");
 }
 
 #[when("I choose Favorites")]
 #[when("the user chooses Favorites")]
 fn choose_favorites(world: &mut BddWorld) {
-    ops::click_control(world, "Favorites");
+    live_controls::click_menu_row(world, "Favorites");
 }
 
 #[then("a Favorites tab appears beside the Model tab and becomes active")]
-fn favorites_active(_world: &mut BddWorld) {
-    expect::not_implemented("a Favorites tab appears beside the Model tab and becomes active");
+fn favorites_active(world: &mut BddWorld) {
+    live_controls::eventually("tabs of the browser", || {
+        let [model, own] =
+            ["Model", "Favorites"].map(|it| live_controls::control(world, "tab", it));
+        let (model, own) = (model?, own?);
+        let row = |it: &crate::a11y::A11yNode| it.bounds.map(|it| it[1]);
+        let is_right = own.checked && !model.checked && row(&own) == row(&model);
+        let message = || format!("expected Favorites in front, got {own:?} and {model:?}");
+        is_right.then_some(()).ok_or_else(message)
+    });
 }
 
 #[then("the Favorites pane shows its content controls")]
@@ -36,23 +44,33 @@ fn favorites_controls(_world: &mut BddWorld) {
 #[when("I select the Model tab")]
 #[when("the user selects the Model tab")]
 fn select_model(world: &mut BddWorld) {
-    ops::click_control(world, "Model");
+    live_controls::click(world, "tab", "Model");
 }
 
 #[then("the model hierarchy is visible again")]
-fn tree_again(_world: &mut BddWorld) {
-    expect::not_implemented("the model hierarchy is visible again");
+fn tree_again(world: &mut BddWorld) {
+    tree_is_shown(world);
+}
+
+fn tree_is_shown(world: &BddWorld) {
+    let _ = live_controls::await_control(world, "tree item", "Features");
 }
 
 #[when("I select Favorites and close its tab")]
 #[when("the user selects Favorites and closes its tab")]
 fn select_and_close(world: &mut BddWorld) {
-    ops::click_control(world, "Close");
+    live_controls::click(world, "tab", "Favorites");
+    let tab = live_controls::await_control(world, "tab", "Favorites").bounds;
+    let [x, y, width, height] = tab.expect("a tab on the screen");
+    // The close mark is at the right end of the tab in front.
+    let mark = [x + width - 10, y + height / 2];
+    world.click_at(mark).expect("click the close mark");
 }
 
 #[then("the Favorites tab disappears and the Model hierarchy is visible")]
 fn favorites_gone(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Favorites", "favorites_gone");
+    live_controls::await_absent(world, "tab", "Favorites");
+    tree_is_shown(world);
 }
 
 #[given("the Favorites pane is open with Tree View selected")]

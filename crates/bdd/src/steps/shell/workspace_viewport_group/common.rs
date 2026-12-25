@@ -216,23 +216,12 @@ pub(crate) fn assert_controls_contained_within_regions(world: &BddWorld) {
 pub(crate) fn assert_no_extra_shell_outer_margin(world: &BddWorld) {
     let nodes = world.query_widgets().expect("query AT-SPI widgets");
     let (ribbon, status) = find_ribbon_and_status_bounds(&nodes);
-    let frame = find_outer_frame_bounds(&nodes)
-        .expect("expected a frame or window node with bounds in the AccessKit tree");
+    let frame = world.window_bounds().expect("main window").map(i32::from);
     assert!(
         (ribbon[0] - frame[0]).abs() <= 8
             && ((frame[1] + frame[3]) - (status[1] + status[3])).abs() <= 12,
         "expected zero stray outer shell margin: frame={frame:?}, ribbon={ribbon:?}, status={status:?}"
     );
-}
-
-fn find_outer_frame_bounds(nodes: &[crate::a11y::A11yNode]) -> Option<[i32; 4]> {
-    nodes
-        .iter()
-        .find(|n| {
-            let role = n.role.to_ascii_lowercase();
-            role.contains("frame") || role.contains("window")
-        })
-        .and_then(|n| n.bounds.map(|b| b.map(i32::from)))
 }
 
 fn find_ribbon_and_status_bounds(nodes: &[crate::a11y::A11yNode]) -> ([i32; 4], [i32; 4]) {

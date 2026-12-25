@@ -191,6 +191,11 @@ fn direction_stays(world: &mut BddWorld) {
 }
 
 #[given("the solid body row is visible in the model browser")]
+fn body_starts_listed(world: &mut BddWorld) {
+    tree::set_open(world, ["Solid Bodies", BODY], true);
+    body_is_listed(world);
+}
+
 #[then("the body and its feature remain represented in the browser")]
 fn body_is_listed(world: &mut BddWorld) {
     tree::expect_rows(world, &[BODY, "Extrusion"], true);

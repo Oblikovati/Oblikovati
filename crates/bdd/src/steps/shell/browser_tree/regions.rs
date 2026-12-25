@@ -32,8 +32,9 @@ fn titles(world: &BddWorld) -> Vec<A11yNode> {
     all
 }
 
+/// Home and a part have different tabs, but both have Tools.
 fn tab_row(world: &BddWorld) -> i16 {
-    let [_, y, _, height] = place(&await_control(world, "tab", "View"));
+    let [_, y, _, height] = place(&await_control(world, "tab", "Tools"));
     y + height
 }
 
@@ -210,8 +211,8 @@ fn tabs_are_below_view(world: &mut BddWorld) {
 
 #[then("the model browser begins at the left content edge directly below the ribbon")]
 fn browser_is_at_corner(world: &mut BddWorld) {
-    // The button that adds a panel is the first control of the dock.
-    let [x, ..] = place(&await_control(world, "button", "Open dockable windows"));
+    // The tab stands after the menu of the dock, but the row of the document starts at the side.
+    let [x, ..] = browser(world);
     let [_, y, ..] = place(&await_control(world, "tab", "Model"));
     assert_near("left side of the browser", x, window(world)[0]);
     assert_near("top of the browser", y, ribbon_end(world));
