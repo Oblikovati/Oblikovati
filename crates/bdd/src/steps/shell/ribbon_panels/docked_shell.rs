@@ -15,7 +15,6 @@ use crate::{
         shell::{
             live_controls::{center, click, control, eventually},
             ribbon_custom_group::add_user_command,
-            shared as ops,
         },
     },
     world::BddWorld,
@@ -84,15 +83,6 @@ fn prompt_is_ready(world: &mut BddWorld) {
     expect::status(world, &["Ready"]);
 }
 
-#[given("the 3D Model Modify additional command area is open using Alt, \"M\", and \"Y\"")]
-fn open_area_with_keys(world: &mut BddWorld) {
-    drive::show_tab(world, "3D Model");
-    for key in ["Alt", "m", "y"] {
-        ops::tap_live_key(world, key);
-    }
-    check(world, &[Claim::Area(Some("Modify"), true)]);
-}
-
 #[then("the original solid remains visible without a new Shell or Move Bodies feature")]
 fn no_new_feature(world: &mut BddWorld) {
     expect::solid_count(world, 1);
@@ -101,12 +91,12 @@ fn no_new_feature(world: &mut BddWorld) {
 }
 
 fn thickness(world: &BddWorld) -> Result<A11yNode, String> {
-    control(world, "edit", THICKNESS)
+    control(world, "text", THICKNESS)
 }
 
 #[when("the user clicks the Shell thickness field")]
 fn click_thickness(world: &mut BddWorld) {
-    click(world, "edit", THICKNESS);
+    click(world, "text", THICKNESS);
 }
 
 /// A digit replaces a selected value, but it goes into a value that is not selected.

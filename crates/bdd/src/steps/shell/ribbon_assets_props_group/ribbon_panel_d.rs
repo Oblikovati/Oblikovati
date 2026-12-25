@@ -26,21 +26,6 @@ fn sketch_remains_active(_world: &mut BddWorld) {
     expect::not_implemented("the sketch remains active and unchanged");
 }
 
-#[when("the user presses Alt, then S, then D")]
-fn open_create_by_keys(world: &mut BddWorld) {
-    tap_live_key(world, "Alt");
-}
-
-#[when("the user enters sketch edit from the model browser")]
-fn edit_sketch(world: &mut BddWorld) {
-    click_control(world, "3D Model");
-}
-
-#[when("the user selects Finish without changing sketch geometry")]
-fn finish_sketch(world: &mut BddWorld) {
-    click_control(world, "3D Model");
-}
-
 #[then(
     "the title context menu offers Ribbon Appearance, Show Panels, Customize User Commands, Undock Ribbon and Docking Positions"
 )]
@@ -81,22 +66,8 @@ fn coordinate_command_menu(world: &mut BddWorld) {
     );
 }
 
-#[then(
-    "the Edit Coordinate System help tooltip appears while the pointer remains over that command"
-)]
-fn unavailable_command_tooltip(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Edit Coordinate System help tooltip appears while the pointer remains over that command",
-    );
-}
-
 #[given("the MCAD Software has an active part containing an existing sketch")]
 fn part_with_existing_sketch(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_ribbon_populated(world);
-}
-
-#[when("the user opens the existing sketch for editing")]
-fn edit_existing_sketch(world: &mut BddWorld) {
-    click_control(world, "3D Model");
 }

@@ -16,7 +16,7 @@ use crate::{
 
 const SELECTOR: &str = "Ribbon panel selector";
 
-fn view(world: &BddWorld) -> RibbonView {
+pub(super) fn view(world: &BddWorld) -> RibbonView {
     RibbonView::read(world).expect("accessible widgets")
 }
 
@@ -48,13 +48,28 @@ pub(super) fn open_menu(world: &mut BddWorld) {
     open_title_menu(world, name);
 }
 
+/// The panels move while the first frames of a tab measure them.
+fn await_rest(world: &BddWorld) {
+    let mut before = Vec::new();
+    eventually("panels at rest", || {
+        let now = RibbonView::read(world)?.panels();
+        let rests = now == before;
+        before = now;
+        rests
+            .then_some(())
+            .ok_or_else(|| "expected the panels at rest".into())
+    });
+}
+
 pub(super) fn open_title_menu(world: &mut BddWorld, panel: &str) {
+    await_rest(world);
     remember(world);
     ops::right_click_control(world, &format!("{panel} panel"));
     check(world, &[Claim::Menu(true)]);
 }
 
 pub(super) fn open_tab_menu(world: &mut BddWorld, tab: &str) {
+    await_rest(world);
     remember(world);
     let node = eventually("ribbon tab", || control(world, "tab", tab));
     world.right_click_at(center(&node)).expect("open the menu");
@@ -134,12 +149,15 @@ pub(super) fn open_area(world: &mut BddWorld, panel: &str) {
 }
 
 pub(super) fn click_pin(world: &mut BddWorld) {
+    click_pin_of(world, None);
+}
+
+pub(super) fn click_pin_of(world: &mut BddWorld, panel: Option<&str>) {
     // The window gets its height from its commands, thus the pin moves in the first frames.
     let mut before = None;
     let pin = eventually("pin at rest", || {
         let view = RibbonView::read(world)?;
-        let pin = view.named("Pin").cloned();
-        let pin = pin.ok_or("expected a pin below the additional commands")?;
+        let pin = view.pin(panel)?.clone();
         let rests = before == Some(pin.bounds);
         before = Some(pin.bounds);
         rests
@@ -148,7 +166,11 @@ pub(super) fn click_pin(world: &mut BddWorld) {
     });
     let on = pin.checked;
     click_node(world, &pin);
-    check(world, &[Claim::Pinned(!on)]);
+    eventually("pin", || {
+        let now = RibbonView::read(world)?.pin(panel)?.checked;
+        let message = || format!("expected the pin on = {}, got {now}", !on);
+        (now != on).then_some(()).ok_or_else(message)
+    });
 }
 
 /// Choose a row of the context menu, in one of its lists when `list` has a name.

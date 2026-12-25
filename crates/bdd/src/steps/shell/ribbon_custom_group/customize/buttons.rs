@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The shortcut menu of a ribbon command: button size and the quick access toolbar.
 
-use super::drive::{open_panel_menu, show_ribbon_tab};
+use super::drive::show_ribbon_tab;
 use crate::{
     a11y::A11yNode,
     steps::{
@@ -216,20 +216,9 @@ fn shell_is_standard_again(world: &mut BddWorld) {
     });
 }
 
-fn choose_appearance(world: &mut BddWorld, name: &str) {
-    open_panel_menu(world, "Modify");
-    click(world, "list item", "Ribbon Appearance");
-    click(world, "list item", name);
-}
-
-#[when("the user selects Text Off from Ribbon Appearance")]
-fn hide_labels(world: &mut BddWorld) {
-    choose_appearance(world, "Text Off");
-}
-
 #[when("the user restores Normal ribbon appearance")]
 fn restore_labels(world: &mut BddWorld) {
-    choose_appearance(world, "Normal");
+    crate::steps::shell::ribbon_panels::choose_appearance(world, "Normal");
 }
 
 /// A button keeps its accessible name without a label, thus its width tells the difference.

@@ -49,7 +49,7 @@ fn choose_display(world: &mut BddWorld, step: &Step) {
 /// The control then goes through each form of the ribbon.
 #[given("the ribbon display control is configured to cycle through all modes")]
 #[given("the ribbon display control is set to cycle through all modes")]
-fn control_cycles(world: &mut BddWorld) {
+pub(super) fn control_cycles(world: &mut BddWorld) {
     ops::ensure_app_running(world);
     choose_row(world, CYCLE);
     drive::set_display(world, Display::Full);
@@ -66,6 +66,7 @@ fn control_cycles(world: &mut BddWorld) {
 )]
 fn control_toggles(world: &mut BddWorld, step: &Step) {
     ops::ensure_app_running(world);
+    let before = drive::view(world).display();
     let buttons = step.value.contains("group buttons");
     let small = if buttons {
         Display::Buttons
@@ -74,6 +75,10 @@ fn control_toggles(world: &mut BddWorld, step: &Step) {
     };
     drive::set_display(world, small);
     drive::set_display(world, Display::Full);
+    // This step comes after the state of the ribbon, and must not change it.
+    if step.value.contains('"') && before == small {
+        drive::set_display(world, small);
+    }
 }
 
 #[when("the user dismisses the menu with Escape")]
@@ -141,7 +146,7 @@ fn scroll_over(world: &mut BddWorld, [x, y]: [i16; 2], down: bool) {
 
 const WHEEL: &str = "pointer on the tabs";
 
-fn visible_tabs(world: &BddWorld) -> Vec<crate::a11y::A11yNode> {
+pub(super) fn visible_tabs(world: &BddWorld) -> Vec<crate::a11y::A11yNode> {
     let own = |name: &str| super::claims::TABS.contains(&name);
     let mut tabs = nodes(world);
     tabs.retain(|it| it.role == "tab" && own(&it.name));
@@ -176,7 +181,7 @@ fn scroll_over_last_tab(world: &mut BddWorld) {
 }
 
 /// Click the tab of the first open document of a type.
-fn show_document(world: &mut BddWorld, kind: &str) {
+pub(super) fn show_document(world: &mut BddWorld, kind: &str) {
     let listed = ops::list_documents(world);
     let row = listed.iter().find(|it| it.type_ == kind);
     let name = &row

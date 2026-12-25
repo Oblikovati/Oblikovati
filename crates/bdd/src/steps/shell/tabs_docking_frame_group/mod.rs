@@ -45,4 +45,6 @@ mod tab_sketch_steps;
 mod tab_switch_steps;
 mod tab_window_steps;
 
-pub(super) use tab_sketch_steps::{assert_sketch_environment, edit_sketch};
+pub(super) use tab_sketch_steps::{
+    assert_sketch_environment, assert_sketch_unchanged, edit_sketch,
+};

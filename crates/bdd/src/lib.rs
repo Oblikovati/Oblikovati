@@ -37,6 +37,7 @@ pub mod step_bindings;
 pub mod step_index;
 pub mod steps;
 pub mod wait;
+mod window_size;
 pub mod world;
 mod world_state;
 mod world_widgets;

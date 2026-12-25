@@ -17,7 +17,6 @@ mod ribbon_cmd_e;
 mod ribbon_cmd_f;
 mod ribbon_cmd_g;
 mod ribbon_cmd_h;
-mod ribbon_panel_a;
 mod ribbon_panel_b;
 mod ribbon_panel_c;
 mod ribbon_panel_d;

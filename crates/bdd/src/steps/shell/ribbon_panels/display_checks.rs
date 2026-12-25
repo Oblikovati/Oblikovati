@@ -107,6 +107,7 @@ fn compact_buttons(world: &mut BddWorld, step: &Step) {
 #[then("Tools becomes the active tab")]
 #[then("View becomes the active tab")]
 #[then("Manage becomes the active tab")]
+#[then("Manage remains active in tabs-only display")]
 #[then("View remains the active tab in tabs-only display")]
 #[then("Tools remains the active tab in tabs-only display")]
 #[then("the ribbon remains minimized to tabs with Tools selected")]
@@ -180,7 +181,7 @@ fn finish_is_there(world: &mut BddWorld) {
 
 #[then("sketch editing ends and the part model is displayed")]
 fn sketch_is_closed(world: &mut BddWorld) {
-    await_absent(world, "button", "Finish Sketch");
+    check(world, &[Claim::Sketch(false)]);
     check(world, &[Claim::Part]);
 }
 

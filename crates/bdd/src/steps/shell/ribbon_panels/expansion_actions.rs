@@ -54,10 +54,16 @@ fn click_lower(world: &mut BddWorld, panel: &str) {
 }
 
 fn set_pin(world: &mut BddWorld, on: bool) {
-    if RibbonView::read(world).is_ok_and(|it| it.is_pinned() == Ok(!on)) {
-        drive::click_pin(world);
+    set_pin_of(world, None, on);
+}
+
+fn set_pin_of(world: &mut BddWorld, panel: Option<&str>, on: bool) {
+    let pin = eventually("pin", || {
+        RibbonView::read(world).and_then(|it| it.pin(panel).cloned())
+    });
+    if pin.checked != on {
+        drive::click_pin_of(world, panel);
     }
-    check(world, &[Claim::Pinned(on)]);
 }
 
 #[when("the user selects the expansion arrow on the Create panel title")]
@@ -83,7 +89,7 @@ fn open_area(world: &mut BddWorld, step: &Step) {
 #[when("the user opens and pins the Modify additional-command area")]
 fn open_and_pin(world: &mut BddWorld, step: &Step) {
     drive::open_area(world, panel_in(step));
-    set_pin(world, true);
+    set_pin_of(world, Some(panel_in(step)), true);
 }
 
 #[given("the 3D Model Modify panel is expanded with its pin control unselected")]
@@ -141,8 +147,10 @@ fn unpin(world: &mut BddWorld) {
 #[when("the user unpins Modify and clicks empty viewport space")]
 #[when("the user unpins Simplification and clicks empty viewport space")]
 #[when("the user unpins the additional-command area and clicks empty viewport space")]
-fn unpin_and_leave(world: &mut BddWorld) {
-    set_pin(world, false);
+fn unpin_and_leave(world: &mut BddWorld, step: &Step) {
+    let named = ["Modify", "Simplification"];
+    let panel = named.into_iter().find(|it| step.value.contains(it));
+    set_pin_of(world, panel, false);
     drive::click_free_space(world);
 }
 

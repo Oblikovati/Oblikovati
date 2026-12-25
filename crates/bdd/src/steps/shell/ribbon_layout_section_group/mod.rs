@@ -9,7 +9,6 @@ mod ribbon_display_d;
 mod ribbon_display_e;
 mod ribbon_display_f;
 mod ribbon_display_g;
-mod ribbon_display_h;
 mod ribbon_panel_visibility_a;
 mod ribbon_panel_visibility_c;
 mod ribbon_panel_visibility_e;

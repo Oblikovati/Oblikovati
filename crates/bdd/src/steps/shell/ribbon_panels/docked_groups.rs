@@ -18,6 +18,7 @@ use crate::{
             live_controls::{await_absent, await_control, click, eventually},
             live_shell::active_document_type,
             shared as ops,
+            tabs_docking_frame_group::assert_sketch_unchanged,
         },
     },
     world::BddWorld,
@@ -108,18 +109,19 @@ fn ribbon_floats(world: &mut BddWorld) {
 
 /// Each panel is a button in the window of the ribbon.
 fn expect_groups(world: &BddWorld, names: &[&str]) {
-    eventually("panels of the ribbon", || {
-        let view = RibbonView::read(world)?;
-        let [_, top, _, height] = ribbon_place(&view)?;
-        let is_shown = |name: &&&str| {
-            let node = view.named(&format!("{name} panel"));
-            let place = node.and_then(|it| it.bounds);
-            place.is_some_and(|it| it[1] + it[3] > top && it[1] < top + height)
-        };
-        let missing: Vec<_> = names.iter().filter(|it| !is_shown(it)).collect();
-        let message = || format!("expected them in the ribbon: {missing:?}");
-        missing.is_empty().then_some(()).ok_or_else(message)
-    });
+    eventually("panels of the ribbon", || shows_groups(world, names));
+}
+
+fn shows_groups(world: &BddWorld, names: &[&str]) -> Result<(), String> {
+    let view = RibbonView::read(world)?;
+    let [_, top, _, height] = ribbon_place(&view)?;
+    let is_shown = |name: &&&str| {
+        let place = view.strip_place(name);
+        place.is_some_and(|it| it[1] + it[3] > top && it[1] < top + height)
+    };
+    let missing: Vec<_> = names.iter().filter(|it| !is_shown(it)).collect();
+    let message = || format!("expected them in the ribbon: {missing:?}");
+    missing.is_empty().then_some(()).ok_or_else(message)
 }
 
 #[then("its tabs and 3D Model group buttons remain visible")]
@@ -129,6 +131,11 @@ fn expect_groups(world: &BddWorld, names: &[&str]) {
 #[then("the 3D Model tab and groups are active")]
 fn model_groups_are_there(world: &mut BddWorld) {
     check(world, &[MODEL]);
+    // A floating ribbon keeps its scroll position, thus the first groups can be above its edge.
+    if view(world).dock() == Ok(Dock::Floating) {
+        await_control(world, "button", START);
+        return expect_groups(world, &["Modify"]);
+    }
     expect_groups(world, &["Sketch", "Create", "Modify"]);
 }
 
@@ -171,8 +178,9 @@ pub(super) fn open_group(world: &mut BddWorld, step: &Step) {
 
 /// The button of the open panel has the color of a selected control.
 fn expect_blue(world: &mut BddWorld, panel: &str) {
-    let button = await_control(world, "button", &format!("{panel} panel"));
-    let place = button.bounds.expect("a button on the screen");
+    // The open window has a title with the same name.
+    let place = view(world).strip_place(panel);
+    let place = place.expect("a button on the screen");
     let picture = pictures_at(world, &[place], 12).remove(0);
     let is_blue = |it: &&[u8; 3]| it[2] > it[0].saturating_add(40);
     let count = picture.iter().filter(is_blue).count();
@@ -293,31 +301,40 @@ fn start_is_first(world: &mut BddWorld) {
 fn scroll_groups(world: &mut BddWorld) {
     let [x, y, width, height] = ribbon_place(&view(world)).expect("floating ribbon");
     let [x, y] = [x + width * 3 / 4, y + height / 2];
-    world.scroll_at(x, y, -30).expect("turn the wheel");
+    // The user stops when the lower groups are in the list.
+    eventually("start command above the list", || {
+        world.scroll_at(x, y, -1)?;
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        start_is_out(world)?;
+        shows_groups(world, &LOWER_GROUPS)
+    });
+}
+
+fn start_is_out(world: &BddWorld) -> Result<(), String> {
+    let view = RibbonView::read(world)?;
+    let top = ribbon_place(&view)?[1];
+    let place = view.named(START).and_then(|it| it.bounds);
+    let is_out = place.is_none_or(|it| it[1] + it[3] / 2 < top + 20);
+    let message = || format!("expected it above {top}, got {place:?}");
+    is_out.then_some(()).ok_or_else(message)
 }
 
 #[then("Start 2D Sketch scrolls out of view")]
 fn start_is_hidden(world: &mut BddWorld) {
-    eventually("start command above the list", || {
-        let view = RibbonView::read(world)?;
-        let top = ribbon_place(&view)?[1];
-        let place = view.named(START).and_then(|it| it.bounds);
-        let is_out = place.is_none_or(|it| it[1] + it[3] / 2 < top + 20);
-        let message = || format!("expected it above {top}, got {place:?}");
-        is_out.then_some(()).ok_or_else(message)
-    });
+    start_is_out(world).expect("start command above the list");
 }
 
 #[then("Shape Generator, Work Features, Pattern, and Create Freeform are visible")]
 fn last_groups_are_there(world: &mut BddWorld) {
-    let names = [
-        "Shape Generator",
-        "Work Features",
-        "Pattern",
-        "Create Freeform",
-    ];
-    expect_groups(world, &names);
+    expect_groups(world, &LOWER_GROUPS);
 }
+
+const LOWER_GROUPS: [&str; 4] = [
+    "Shape Generator",
+    "Work Features",
+    "Pattern",
+    "Create Freeform",
+];
 
 #[when("the user selects the Annotate tab on the floating ribbon")]
 #[when("the user selects Annotate")]
@@ -364,7 +381,7 @@ fn sketch_ends(world: &mut BddWorld) {
 
 #[then("no sketch geometry has changed")]
 fn sketch_is_empty(world: &mut BddWorld) {
-    expect::sketch_has(world, "point", 0);
+    assert_sketch_unchanged(world);
     expect::browser_rows(world, &["Sketch1"], true);
 }
 
@@ -373,7 +390,8 @@ fn sketch_is_empty(world: &mut BddWorld) {
 )]
 fn three_documents(world: &mut BddWorld) {
     for file in DOCUMENTS {
-        ops::open_fixture_live(world, file);
+        // A live open starts the application again, thus it closes the document before it.
+        ops::open_fixture_doc(world, file);
     }
 }
 
@@ -384,12 +402,10 @@ fn part_with_left_ribbon(world: &mut BddWorld) {
 }
 
 fn choose_file(world: &mut BddWorld, index: usize) {
-    let open = world.shell.open_documents.iter();
-    let place = open
-        .enumerate()
-        .find(|(_, it)| DOCUMENTS[index].ends_with(&it.0));
-    let place = place.expect("an open document of the scenario").0;
-    super::specials::choose_document(world, place);
+    // The documents have titles that are not the names of their files.
+    let open = world.shell.open_documents.len();
+    assert_eq!(open, DOCUMENTS.len(), "open documents: {DOCUMENTS:?}");
+    super::specials::choose_document(world, index);
 }
 
 #[when("the user activates `blank-metric-assembly.oad`")]

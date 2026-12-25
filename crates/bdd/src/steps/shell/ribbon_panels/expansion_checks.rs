@@ -5,7 +5,7 @@ use super::{checks::check, claims::Claim, expansion_actions::in_area, view::Ribb
 use crate::{
     steps::{
         expect,
-        shell::live_controls::{await_absent, await_control, eventually},
+        shell::live_controls::{await_control, eventually},
     },
     world::BddWorld,
 };
@@ -50,7 +50,6 @@ fn commands_in(text: &str) -> Vec<&'static str> {
 #[then("Shell is available in the expanded panel")]
 #[then("Copy appears there as an unavailable command")]
 #[then("Create Block and Precise Input are visible but unavailable")]
-#[then("Create Block is available")]
 #[then("Edit Coordinate System and Constraint Inference Scope are available")]
 #[then("Edit Coordinate System and Constraint Inference Scope are unavailable")]
 #[then("Edit Coordinate System and Constraint Inference Scope are visible")]
@@ -111,7 +110,6 @@ fn main_has(world: &mut BddWorld, step: &Step) {
 
 #[then("a context menu offers \"Move to Main Panel\"")]
 #[then("its context menu offers Move to Expanded Panel")]
-#[then("its context menu offers \"Ungroup Commands from Drop-Down Menu\"")]
 #[then("the context menu offers \"Customize User Commands\"")]
 #[then("the context menu offers \"Move to Main Panel\" and \"Add to Quick Access Toolbar\"")]
 #[then("the menu offers \"Add to Quick Access Toolbar\"")]
@@ -119,7 +117,6 @@ fn menu_offers(world: &mut BddWorld, step: &Step) {
     let rows = [
         "Move to Main Panel",
         "Move to Expanded Panel",
-        "Ungroup Commands from Drop-Down Menu",
         "Customize User Commands",
         "Add to Quick Access Toolbar",
     ];
@@ -153,7 +150,7 @@ fn block_is_open(world: &mut BddWorld) {
 
 #[then("no sketch edit is active")]
 fn sketch_is_closed(world: &mut BddWorld) {
-    await_absent(world, "button", "Finish Sketch");
+    check(world, &[Claim::Sketch(false)]);
 }
 
 #[then("the additional commands and Shell properties are both visible")]

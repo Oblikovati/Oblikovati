@@ -145,7 +145,7 @@ fn choose_home(world: &mut BddWorld) {
 #[when("the user finishes the sketch without changing geometry")]
 fn finish_sketch(world: &mut BddWorld) {
     click(world, "button", "Finish Sketch");
-    await_absent(world, "button", "Finish Sketch");
+    check(world, &[Claim::Sketch(false)]);
 }
 
 #[when("the user reopens the same sketch from the model browser")]

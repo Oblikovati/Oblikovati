@@ -6,43 +6,6 @@ use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
-#[then("\"Small\" is marked as selected")]
-fn small_selected(_world: &mut BddWorld) {
-    expect::not_implemented("\"Small\" is marked as selected");
-}
-
-#[then("\"Compact\" is marked as selected")]
-fn compact_selected(_world: &mut BddWorld) {
-    expect::not_implemented("\"Compact\" is marked as selected");
-}
-
-#[then("\"Large\" is marked as selected")]
-fn large_selected(_world: &mut BddWorld) {
-    expect::not_implemented("\"Large\" is marked as selected");
-}
-
-#[then("the command icons are smaller and the command area is shorter")]
-fn small_icons_and_band(_world: &mut BddWorld) {
-    expect::not_implemented("the command icons are smaller and the command area is shorter");
-}
-
-#[then("multiple command icons are arranged in a single horizontal row")]
-fn compact_single_row(_world: &mut BddWorld) {
-    expect::not_implemented("multiple command icons are arranged in a single horizontal row");
-}
-
-#[then("at least one group is displayed as a compact panel button")]
-fn compact_group_button(_world: &mut BddWorld) {
-    expect::not_implemented("at least one group is displayed as a compact panel button");
-}
-
-#[then("larger command icons appear in two rows without visible command labels")]
-fn large_two_rows(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "larger command icons appear in two rows without visible command labels",
-    );
-}
-
 #[then("the ribbon shows its mixed-size icons and command labels again")]
 fn normal_mixed_icons(_world: &mut BddWorld) {
     expect::not_implemented("the ribbon shows its mixed-size icons and command labels again");
@@ -62,13 +25,6 @@ fn part_with_tools(world: &mut BddWorld) {
 )]
 fn saved_part_with_tools(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/workspace-layout-native.opd");
-}
-
-#[when("the user opens Ribbon Appearance")]
-#[when("the user opens the Ribbon Appearance submenu")]
-#[when("the user opens Ribbon Appearance again")]
-fn open_appearance(world: &mut BddWorld) {
-    click_control(world, "Customize");
 }
 
 #[when("the user selects Reset Ribbon")]
@@ -115,76 +71,14 @@ fn standard_tools_after_reset(_world: &mut BddWorld) {
     );
 }
 
-#[given("the full 3D Model ribbon uses the Normal appearance")]
-fn model_normal_appearance(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[given("the Sketch ribbon uses Normal appearance")]
-fn sketch_normal_appearance(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[given("ribbon appearance is set to Normal")]
-fn record_normal_sketch_ribbon(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[then("the Ribbon Appearance submenu remains open")]
-fn appearance_submenu_stays_open(world: &mut BddWorld) {
-    expect::panel_open(world, &["Ribbon Appearance"], true);
-}
-
-#[then("the ribbon remains in Normal appearance")]
-fn normal_sketch_ribbon_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the ribbon remains in Normal appearance");
-}
-
-#[when("the user opens Ribbon Appearance from the Create panel title context menu")]
-fn sketch_appearance_submenu(world: &mut BddWorld) {
-    click_control(world, "Customize");
-}
-
 #[when("the user clicks the Tools tab while the submenu is open")]
 fn tools_tab_with_appearance_open(world: &mut BddWorld) {
-    click_control(world, "Customize");
-}
-
-#[when("the user selects the Sketch tab")]
-fn sketch_tab(world: &mut BddWorld) {
     click_control(world, "Customize");
 }
 
 #[then("the Sketch ribbon is displayed")]
 fn sketch_ribbon_displayed(_world: &mut BddWorld) {
     expect::not_implemented("the Sketch ribbon is displayed");
-}
-
-#[given("the Ribbon Appearance submenu is open from a panel context menu")]
-#[given("the Modify panel context menu is open with Ribbon Appearance expanded")]
-fn appearance_submenu_open(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[then("the appearance submenu and panel context menu close")]
-#[then("the Ribbon Appearance submenu and panel context menu close")]
-fn appearance_menus_closed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
-}
-
-#[given("Normal is the checked ribbon appearance")]
-fn normal_appearance_is_checked(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[then("the full ribbon remains displayed in Normal appearance")]
-fn full_normal_ribbon(_world: &mut BddWorld) {
-    expect::not_implemented("the full ribbon remains displayed in Normal appearance");
 }
 
 #[then("the Tools ribbon is displayed")]

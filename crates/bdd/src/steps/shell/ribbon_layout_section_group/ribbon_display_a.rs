@@ -44,21 +44,6 @@ fn command_geometry_combo_labels_are_leading(_world: &mut BddWorld) {
     );
 }
 
-#[then(
-    "the trailing ribbon display control menu opens clamped within the application window bounds"
-)]
-fn command_geometry_display_menu_is_clamped(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the trailing ribbon display control menu opens clamped within the application window bounds",
-    );
-}
-
-#[given("the Tools ribbon is minimized to panel buttons")]
-fn compact_options_compact_tools(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
 #[then("the Options panel button is highlighted")]
 #[then("the Options panel button remains highlighted")]
 fn compact_options_options_highlighted(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
@@ -98,21 +83,10 @@ fn compact_options_click_face_outside_panel(world: &mut BddWorld) {
     click_control(world, "Ribbon");
 }
 
-#[given("a part is active in the MCAD Software with the full Tools ribbon displayed")]
-fn document_settings_part_with_tools(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
 #[given(
     "`fixtures/cad/blank-metric-part.opd` is open with the full Tools ribbon displayed in the MCAD Software"
 )]
 fn document_settings_named_part_with_tools(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/blank-metric-part.opd");
     click(world, "tab", "Tools");
-}
-
-#[given("the narrow window shows Options as a compact panel button")]
-fn document_settings_narrow_options(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
 }

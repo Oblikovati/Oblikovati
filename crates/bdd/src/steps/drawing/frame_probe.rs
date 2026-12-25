@@ -200,9 +200,8 @@ pub(crate) fn pictures_at(
     side: usize,
 ) -> Vec<Vec<[u8; 3]>> {
     let img = capture_framebuffer(world);
-    let nodes = world.query_widgets().unwrap_or_default();
-    let fallback = world.shell.os_window.as_ref().map(|w| w.bounds);
-    let client = client_bounds_from_nodes(&nodes, fallback);
+    // The image is the full window. A ribbon at a side or free of the window is smaller.
+    let client = world.window_bounds().expect("bounds of the window");
     let areas = places.iter().map(|place| frame_rect(client, *place, &img));
     areas.map(|area| probes(&img, area, side)).collect()
 }

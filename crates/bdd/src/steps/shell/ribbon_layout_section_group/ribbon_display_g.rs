@@ -42,41 +42,7 @@ fn back_to_tabs_only(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     expect::not_implemented(&step.value);
 }
 
-#[given("the ribbon is in tabs-only display with View active")]
-fn tabs_only_view_in_tabs_only(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[given("a part is active in the MCAD Software with the full View ribbon displayed")]
-fn view_compaction_part_on_view(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[given("the narrow window shows Appearance and Windows as compact panel buttons")]
-fn view_compaction_narrow_view_panels(world: &mut BddWorld) {
-    ensure_live_part(world);
-    tap_live_key(world, "Escape");
-}
-
-#[given("the narrow window shows Windows as a compact panel button")]
-fn view_compaction_narrow_windows_panel(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
-}
-
-#[given("the 3D Model tab is the first visible command tab and is active")]
-fn wheel_tools_model_is_first(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
 #[when("the user scrolls down over that tab")]
 fn wheel_tools_wheel_down_on_last(world: &mut BddWorld) {
     click_control(world, "Ribbon");
-}
-
-#[then("the last visible command tab remains active")]
-fn wheel_tools_last_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the last visible command tab remains active");
 }

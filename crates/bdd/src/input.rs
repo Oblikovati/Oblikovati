@@ -203,7 +203,6 @@ impl NativeOsInput {
     /// ```
     #[cfg(target_os = "linux")]
     pub fn send_window_close(window_id: u32) -> Result<(), String> {
-        use x11rb::connection::Connection;
         use x11rb::protocol::xproto::{
             ClientMessageData, ClientMessageEvent, ConnectionExt as _, EventMask,
         };
@@ -211,9 +210,11 @@ impl NativeOsInput {
         let atoms = X11Atoms::intern(&conn)?;
         let message_payload = ClientMessageData::from([atoms.wm_delete, 0, 0, 0, 0]);
         let event = ClientMessageEvent::new(32, window_id, atoms.wm_protocols, message_payload);
+        // The answer of the server proves the delivery; a closed connection can lose the request.
         conn.send_event(false, window_id, EventMask::NO_EVENT, event)
-            .map_err(|e| format!("X11 send WM_DELETE_WINDOW: {e}"))?;
-        conn.flush().map_err(|e| format!("X11 flush: {e}"))
+            .map_err(|e| format!("X11 send WM_DELETE_WINDOW: {e}"))?
+            .check()
+            .map_err(|e| format!("X11 window {window_id} refused WM_DELETE_WINDOW: {e}"))
     }
 
     /// Send a real left mouse click at screen coordinates `[x, y]` through Linux X11 XTest.

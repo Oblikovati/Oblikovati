@@ -13,13 +13,14 @@ use crate::{
             live_controls::{click, control, eventually},
             live_shell::{active_document_type, capture_and_verify_vulkan_frame},
             shared as ops,
-            tabs_docking_frame_group::{assert_sketch_environment, edit_sketch},
+            tabs_docking_frame_group::{
+                assert_sketch_environment, assert_sketch_unchanged, edit_sketch,
+            },
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::SketchArgs;
 
 const SOLID: &str = "fixtures/cad/docking-visible-solid-current.opd";
 const SKETCH: &str = "fixtures/cad/planar-sketch-empty-xy.opd";
@@ -42,26 +43,13 @@ fn sketch_goes_on(world: &mut BddWorld) {
     assert_sketch_environment(world);
 }
 
-/// The sketch of the fixture has no geometry, thus a new curve shows a wrong change.
 #[then("the active sketch remains unchanged")]
 #[then("the editable sketch remains active and unchanged")]
 #[then("the part and editable sketch remain active and unchanged")]
 #[then("sketch editing remains active and unchanged")]
 #[then("the sketch remains in edit mode")]
 fn sketch_is_unchanged(world: &mut BddWorld) {
-    let client = world.client().expect("wire client");
-    let sketches = client.sketch().list().expect("sketch.list").sketches;
-    let sketches = sketches.unwrap_or_default();
-    let edited = sketches.iter().find(|it| it.editing);
-    let sketch_index = edited.expect("a sketch in edit mode").index;
-    let listed = client.sketch().entities(&SketchArgs { sketch_index });
-    let entities = listed
-        .expect("sketch.entities")
-        .entities
-        .unwrap_or_default();
-    // Each new sketch has the projected origin of the part.
-    let own: Vec<_> = entities.iter().filter(|it| !it.reference).collect();
-    assert!(own.is_empty(), "expected the empty sketch, got {own:?}");
+    assert_sketch_unchanged(world);
     let _ = eventually("sketch edit", || control(world, "button", "Finish Sketch"));
 }
 
