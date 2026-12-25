@@ -28,6 +28,8 @@ pub(super) struct SketchToolInput {
     plane: Option<(PlaneKey, ViewportPlaneFrame)>,
     cursor: Option<[i32; 2]>,
     pub(super) typing: SizeTyping,
+    /// A press on the last corner of a line chain that waits for its release.
+    pub(super) corner_press: Option<[i32; 2]>,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -84,7 +86,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !waits {
             return self.select_in_sketch(position, extend);
         }
-        if !self.give_triad_click(position) {
+        if !self.give_triad_click(position) && !self.holds_last_corner(position) {
             self.give_sketch_click(position);
         }
         true

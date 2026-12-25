@@ -4,13 +4,14 @@
 //! (#4430).
 
 use super::{
+    sketch_marks_tests::push_button,
     sketch_tool_input_tests::{
         Runtime, active_tool, click, entities, frame, hover, open_sketch, pixel, press,
     },
     viewport_menu_tests::right_click,
 };
 use oblikovati_gui::GuiViewportMenuRow;
-use oblikovati_viewport::ViewportPhysicalKey as Key;
+use oblikovati_viewport::{ViewportButton, ViewportPhysicalKey as Key};
 
 const START: &str = "Select start of line or enter coordinates";
 
@@ -129,4 +130,19 @@ fn undo_keeps_the_segments_of_an_open_chain() {
     choose(&mut rt, "OK");
     rt.start_command("Edit.Undo").expect("undo at Ready");
     assert_eq!(line_count(&mut rt), 1);
+}
+
+/// A drag starts at the last corner, thus only its release tells that it is not a click.
+#[test]
+fn a_drag_from_the_last_corner_keeps_the_chain() {
+    let _lease = crate::test_context::acquire();
+    for (release, start_again) in [([2.0, 2.0], false), ([3.0, 0.0], true)] {
+        let mut rt = chain(&[[0.0, 0.0], [3.0, 0.0]]);
+        let [from, to] = [[3.0, 0.0], release].map(|at| pixel(&rt, at));
+        push_button(&mut rt, ViewportButton::Left, from, true);
+        assert_ne!(rt.status_message(), START, "a press alone ends nothing");
+        push_button(&mut rt, ViewportButton::Left, to, false);
+        assert_eq!(rt.status_message() == START, start_again, "{release:?}");
+        assert_eq!(line_count(&mut rt), 1);
+    }
 }

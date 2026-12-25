@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The menu of the right mouse button while the Line command draws in a 2D sketch (#4430).
 
-use super::{DesktopRuntime, marking_menu::OpenMenu, sketch_tool_input::LINE};
+use super::{
+    DesktopRuntime, marking_menu::OpenMenu, sketch_marks::DRAG_START_PIXELS,
+    sketch_tool_input::LINE,
+};
+use oblikovati_command_core::SketchPickCheck;
 use oblikovati_gui::{GuiLineChoice, GuiMarkingSector, GuiShellAction, GuiViewportMenuRow};
 use oblikovati_workspace::DocumentFiles;
 
@@ -26,6 +30,33 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Line waits for the end of a segment.
     pub(super) fn line_has_open_chain(&self) -> bool {
         self.line_is_active() && !self.sketch_picks("points").is_empty()
+    }
+
+    /// A press on the last corner of the chain waits for its release: a click ends the chain, and a
+    /// drag keeps the segment that follows the pointer.
+    pub(super) fn holds_last_corner(&mut self, position: [i32; 2]) -> bool {
+        if !self.line_has_open_chain() {
+            return false;
+        }
+        let Ok((point, radius)) = self.sketch_position(position) else {
+            return false;
+        };
+        let holds = self.workspace.check_sketch_pick(point, radius) != SketchPickCheck::Fits;
+        self.frame.sketch_input.corner_press = holds.then_some(position);
+        holds
+    }
+
+    pub(super) fn release_last_corner(&mut self, position: [i32; 2]) {
+        let Some(pressed) = self.frame.sketch_input.corner_press.take() else {
+            return;
+        };
+        let is_drag = [0, 1].iter().any(|axis| {
+            let way: i32 = position[*axis] - pressed[*axis];
+            way.abs() >= DRAG_START_PIXELS
+        });
+        if !is_drag && self.line_has_open_chain() {
+            self.give_sketch_click(pressed);
+        }
     }
 
     pub(super) fn line_sectors(&self) -> Vec<GuiMarkingSector> {

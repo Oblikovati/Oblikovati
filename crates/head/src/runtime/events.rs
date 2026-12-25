@@ -63,7 +63,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.frame.viewport_menu.pressed_at = Some(position);
         }
         match input_routing::released_button(event) {
-            Some((ViewportButton::Left, position)) => self.release_sketch_label(position),
+            Some((ViewportButton::Left, position)) => {
+                self.release_sketch_label(position);
+                self.release_last_corner(position);
+            }
             Some((ViewportButton::Right, position)) => {
                 let pressed = self.frame.viewport_menu.pressed_at.take();
                 self.open_sketch_menu(pressed.unwrap_or(position));

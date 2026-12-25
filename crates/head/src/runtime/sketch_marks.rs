@@ -14,7 +14,7 @@ use oblikovati_gui::{GuiSketchMark, GuiSketchSelectionPriority};
 use oblikovati_workspace::DocumentFiles;
 
 /// A shorter movement during a click is not a drag.
-const DRAG_START_PIXELS: i32 = 4;
+pub(super) const DRAG_START_PIXELS: i32 = 4;
 
 #[derive(Default)]
 pub(super) struct SketchMarkState {
