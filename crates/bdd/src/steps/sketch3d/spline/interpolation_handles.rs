@@ -59,7 +59,7 @@ fn given_activate_endpoint_handle_and_constrain_z(world: &mut BddWorld) {
             weight: 1.0,
         })
         .expect("sketch3d.setSplineHandle");
-    click_control(world, "Show All Constraints");
+    crate::steps::sketch3d::show_constraints::set_all_marks(world, true);
 }
 
 #[given("the spline body and the handle constraint glyph are separately pickable")]
