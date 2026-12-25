@@ -52,6 +52,7 @@ impl<F: DocumentFiles> Workspace<F> {
     ) -> CommandLineResult {
         let reply = self.state.repl.apply_panel_edit(field_id, value);
         self.follow_chamfer_edge(field_id);
+        self.follow_extrude_side(field_id);
         self.follow_pattern_member(field_id);
         self.follow_parent_view(reply)
     }

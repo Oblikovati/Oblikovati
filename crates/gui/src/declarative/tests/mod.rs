@@ -11,6 +11,7 @@ mod conflict_analysis_tests;
 mod coverage_render_tests;
 mod drawing_panels_tests;
 mod motion_window_tests;
+mod panel_section_tests;
 mod panel_table_tests;
 mod panel_tests;
 mod part_panels_tests;
