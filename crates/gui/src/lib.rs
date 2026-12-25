@@ -83,6 +83,7 @@ pub use theme_state::GuiThemeState;
 #[allow(unsafe_code)]
 mod widget_abi;
 pub use crate::declarative::view_models::feature::SketchPrismDirection as GuiExtrudeDirection;
+pub use application::file_system::utc_date;
 pub use application::ribbon_customization::GuiRibbonSettingsStore;
 pub use commands::*;
 pub use declarative::measure_panel::{GuiMeasureChoice, GuiMeasurePanel};

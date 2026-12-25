@@ -238,6 +238,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.escape_relationship()
             || self.close_motion_window()
             || self.close_pattern_window()
+            || self.close_copy_window()
             || self.close_analysis()
             || self.escape_free_move()
             || self.escape_placement()

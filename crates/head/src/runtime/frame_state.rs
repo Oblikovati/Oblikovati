@@ -72,6 +72,10 @@ pub(super) struct RuntimeFrameState {
     pub(super) analysis: Option<super::relationships::ConflictAnalysis>,
     pub(super) bill: Option<super::bill_window::BillWindow>,
     pub(super) pattern: Option<super::component_pattern::PatternWindow>,
+    pub(super) pointed: super::pointed_component::PointedComponent,
+    pub(super) copies: Option<super::component_copies::CopyWindow>,
+    /// The last choice of Ground New Components in this session.
+    pub(super) grounds_copies: bool,
     pub(super) free_move: Option<super::free_move::FreeMove>,
     pub(super) placement: shell_actions::place_component::Placement,
     pub(super) select_other: shell_actions::assembly_menu::SelectOther,

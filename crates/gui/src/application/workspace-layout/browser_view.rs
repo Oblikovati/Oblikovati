@@ -64,8 +64,6 @@ pub(crate) struct BrowserView {
     /// The Work Plane / Work Axis / Work Point feature currently hovered in the browser (#4194).
     pub hovered_datum_feature: Option<oblikovati_foundation::DatumFeatureId>,
     last_sent_hovered_datum: Option<oblikovati_foundation::DatumFeatureId>,
-    /// Additional origin rows highlighted by active multi-axis dialogs (e.g. Component Pattern).
-    pub extra_origin_highlights: Vec<usize>,
     pub(super) picked_plane_reference: Option<String>,
     pub(super) picked_axis_reference: Option<oblikovati_foundation::WorkAxisReference>,
     /// The last origin row retains a focus outline after viewport selection clears.

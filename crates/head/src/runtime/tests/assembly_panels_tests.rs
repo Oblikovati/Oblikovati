@@ -18,12 +18,12 @@ fn desktop_runtime_launches_assembly_panels_routes_picks_and_commits_or_cancels(
     verify_all_assembly_panel_specs_and_cancel(&mut rt);
     verify_all_assembly_panel_wire_commits(&mut rt, part_doc_id, asm_doc_id);
     rt.open_assembly_panel(
-        AssemblyPanelKind::Mirror,
+        AssemblyPanelKind::Replace,
         ToolLaunchMode::Edit {
             target_id: oblikovati_foundation::FeatureId::new(1).unwrap(),
         },
     );
-    assert_eq!(rt.active_assembly_panel(), Some(AssemblyPanelKind::Mirror));
+    assert_eq!(rt.active_assembly_panel(), Some(AssemblyPanelKind::Replace));
     assert_eq!(rt.cancel_assembly_panel(), AssemblyViewportAction::Cancel);
 }
 
@@ -142,8 +142,6 @@ fn verify_all_assembly_panel_wire_commits(
 }
 
 const BODY_PICK_PANELS: &[AssemblyPanelKind] = &[
-    AssemblyPanelKind::Mirror,
-    AssemblyPanelKind::Copy,
     AssemblyPanelKind::FreeRotate,
     AssemblyPanelKind::Shrinkwrap,
     AssemblyPanelKind::Simplify,
@@ -157,10 +155,7 @@ fn commit_body_pick_panels(
     for &kind in BODY_PICK_PANELS {
         let _ = rt.workspace_mut().set_active_document(asm_doc_id);
         open_default_asm_panel(rt, kind);
-        for field in ["components", "occurrence"] {
-            give(rt, field, "occurrence/1");
-        }
-        give(rt, "mirror_plane", "origin/plane/yz");
+        give(rt, "occurrence", "occurrence/1");
         rt.commit_assembly_panel_via_wire(kind)
             .unwrap_or_else(|e| panic!("{kind:?} wire commit failed: {e}"));
         let _ = rt.cancel_assembly_panel();
@@ -189,7 +184,7 @@ fn sliceless_assembly_panel_field_change_preserves_ok_and_apply() {
     let (mut rt, _, _) = setup_assembly_panel_runtime();
     rt.start_command("Assembly.Simplify").unwrap();
     assert!(rt.workspace().repl().active_tool().is_none());
-    set_panel_field(&mut rt, "preset", PanelValue::Choice("Simple".into()));
+    set_panel_field(&mut rt, "envelopes", PanelValue::Choice("Each Part".into()));
     let spec = rt
         .shell()
         .property_panel()
@@ -242,7 +237,7 @@ fn unknown_sliceless_assembly_field_reports_expected_field_ids() {
     rt.start_command("Assembly.Simplify").unwrap();
     set_panel_field(&mut rt, "bogus", PanelValue::Text("x".into()));
     assert!(rt.status_message().contains("bogus"));
-    assert!(rt.status_message().contains("preset"));
+    assert!(rt.status_message().contains("envelopes"));
     let spec = rt.shell().property_panel().active_spec().unwrap();
     assert!(!spec.is_valid());
     assert!(spec.diagnostics.iter().any(|d| {

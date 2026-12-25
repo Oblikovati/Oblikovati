@@ -7,6 +7,7 @@ pub mod component_properties;
 pub mod conflict_analysis;
 pub mod constraint_dialog;
 pub(super) mod constraint_visibility;
+pub mod copy_window;
 pub mod drawing_prompt;
 pub mod format_text;
 pub(crate) mod inference_scope;
@@ -53,6 +54,7 @@ pub(crate) struct OperationDialogs {
     relationship: relationship_window::RelationshipWindowUi,
     drive: motion_windows::DriveWindowUi,
     pattern: pattern_window::PatternWindowUi,
+    copies: copy_window::CopyWindowUi,
     analysis: conflict_analysis::ConflictAnalysisUi,
     bill: bom_window::BomWindowUi,
 }
@@ -66,6 +68,7 @@ impl OperationDialogs {
         self.relationship.register_dockable(registry)?;
         self.drive.register_dockable(registry)?;
         self.pattern.register_dockable(registry)?;
+        self.copies.register_dockable(registry)?;
         self.analysis.register_dockable(registry)?;
         self.bill.register_dockable(registry)?;
         self.precise_input.register_dockable(registry)
@@ -79,6 +82,7 @@ impl OperationDialogs {
         self.relationship.sync_before_docking(state);
         self.drive.sync_before_docking(state);
         self.pattern.sync_before_docking(state);
+        self.copies.sync_before_docking(state);
         self.analysis.sync_before_docking(state);
         self.bill.sync_before_docking(state);
         self.precise_input.sync_before_docking(state);
@@ -114,6 +118,7 @@ impl OperationDialogs {
         self.relationship.draw(ui, state, actions);
         motion_windows::draw(ui, state, actions);
         pattern_window::PatternWindowUi::draw(ui, state, actions);
+        copy_window::CopyWindowUi::draw(ui, state, actions);
         conflict_analysis::ConflictAnalysisUi::draw(ui, state, actions);
         self.bill.draw(ui, state, look.icons, actions);
         self.suppression.draw(ui, state, actions);

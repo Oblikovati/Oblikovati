@@ -172,6 +172,7 @@ impl GuiShellAction {
             Self::Analysis(_) => state.conflict_analysis.is_some(),
             Self::Bill(_) => state.bill_window.is_some(),
             Self::Pattern(_) => state.pattern_window.is_some(),
+            Self::CopyComponents(_) => state.copy_window.is_some(),
             Self::Relationship(_) => state.relationship_window.is_some(),
             Self::CloseComponentProperties => state.component_properties.is_some(),
             Self::Placement(_) => {

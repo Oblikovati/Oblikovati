@@ -23,8 +23,6 @@ pub(super) fn build_assembly_panel_spec(
 
 fn sections_for_kind(kind: AssemblyPanelKind) -> Vec<PanelSection> {
     match kind {
-        AssemblyPanelKind::Mirror => mirror_sections(),
-        AssemblyPanelKind::Copy => copy_sections(),
         AssemblyPanelKind::FreeRotate => free_rotate_sections(),
         AssemblyPanelKind::Replace => replace_sections(),
         AssemblyPanelKind::Shrinkwrap => shrinkwrap_sections(),
@@ -108,36 +106,6 @@ fn text_input(id: &str, label: &str, value: &str, required: bool) -> PanelContro
     }
 }
 
-fn mirror_sections() -> Vec<PanelSection> {
-    vec![section(
-        "mirror",
-        "Mirror Components",
-        vec![
-            selector("components", "Components", SelectorKind::Body, 1, None),
-            selector(
-                "mirror_plane",
-                "Mirror Plane",
-                SelectorKind::WorkPlane,
-                1,
-                Some(1),
-            ),
-            toggle("opposite_hand", "Make Opposite-Hand Parts", false),
-        ],
-    )]
-}
-
-fn copy_sections() -> Vec<PanelSection> {
-    vec![section(
-        "copy",
-        "Copy Components",
-        vec![
-            selector("components", "Components", SelectorKind::Body, 1, None),
-            text_input("suffix", "Suffix", "_CPY", false),
-            toggle("copy_relationships", "Copy Relationships", true),
-        ],
-    )]
-}
-
 fn free_rotate_sections() -> Vec<PanelSection> {
     vec![section(
         "free_rotate",
@@ -190,17 +158,15 @@ fn shrinkwrap_sections() -> Vec<PanelSection> {
 }
 
 fn simplify_sections() -> Vec<PanelSection> {
-    let presets = &["Simple", "Moderate", "Detailed", "Custom"];
-    let envelopes = &["None", "All in One Envelope", "Each Top Level", "Each Part"];
+    // The simplified part of the contract has these three choices (#4433). A control for fillets,
+    // chamfers, or a preset would have no effect.
+    let envelopes = &["None", "All in One Envelope", "Each Part"];
     vec![section(
         "simplify",
         "Simplify Assembly",
         vec![
-            choice("preset", "Preset", presets, "Moderate"),
             choice("envelopes", "Replace with Envelopes", envelopes, "None"),
             toggle("remove_holes", "Remove Holes", false),
-            toggle("remove_fillets", "Remove Fillets", false),
-            toggle("remove_chamfers", "Remove Chamfers", false),
         ],
     )]
 }

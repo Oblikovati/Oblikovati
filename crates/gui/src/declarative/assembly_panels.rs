@@ -10,8 +10,6 @@ use std::collections::BTreeMap;
 /// and commit/cancel lifecycle (#4302).
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AssemblyPanelKind {
-    Mirror,
-    Copy,
     FreeRotate,
     Replace,
     Shrinkwrap,
@@ -27,18 +25,6 @@ pub enum AssemblyPanelKind {
 }
 
 const ASSEMBLY_PANEL_META: &[(AssemblyPanelKind, &str, &str, &str)] = &[
-    (
-        AssemblyPanelKind::Mirror,
-        "Assembly.Mirror",
-        "Mirror Components",
-        "Select components and mirror plane",
-    ),
-    (
-        AssemblyPanelKind::Copy,
-        "Assembly.Copy",
-        "Copy Components",
-        "Select components to copy",
-    ),
     (
         AssemblyPanelKind::FreeRotate,
         "Assembly.FreeRotate",
@@ -112,8 +98,6 @@ const _: () = assert!(ASSEMBLY_PANEL_META.len() == AssemblyPanelKind::ALL.len())
 impl AssemblyPanelKind {
     /// Complete ordered list of every declarative Assembly property panel kind.
     pub const ALL: &'static [Self] = &[
-        Self::Mirror,
-        Self::Copy,
         Self::FreeRotate,
         Self::Replace,
         Self::Shrinkwrap,
@@ -132,7 +116,7 @@ impl AssemblyPanelKind {
     /// # Example
     /// ```
     /// use oblikovati_gui::AssemblyPanelKind;
-    /// assert_eq!(AssemblyPanelKind::Copy.command_id(), "Assembly.Copy");
+    /// assert_eq!(AssemblyPanelKind::Replace.command_id(), "Assembly.Replace");
     /// ```
     pub const fn command_id(self) -> &'static str {
         ASSEMBLY_PANEL_META[self as usize].1
@@ -144,8 +128,8 @@ impl AssemblyPanelKind {
     /// ```
     /// use oblikovati_gui::AssemblyPanelKind;
     /// assert_eq!(
-    ///     AssemblyPanelKind::from_command_id("Assembly.Copy"),
-    ///     Some(AssemblyPanelKind::Copy)
+    ///     AssemblyPanelKind::from_command_id("Assembly.Replace"),
+    ///     Some(AssemblyPanelKind::Replace)
     /// );
     /// ```
     pub fn from_command_id(id: &str) -> Option<Self> {
@@ -157,7 +141,7 @@ impl AssemblyPanelKind {
     /// # Example
     /// ```
     /// use oblikovati_gui::AssemblyPanelKind;
-    /// assert_eq!(AssemblyPanelKind::Copy.title(), "Copy Components");
+    /// assert_eq!(AssemblyPanelKind::Replace.title(), "Replace Component");
     /// ```
     pub const fn title(self) -> &'static str {
         ASSEMBLY_PANEL_META[self as usize].2
@@ -210,8 +194,8 @@ impl AssemblyViewportInteraction {
     /// ```
     /// use oblikovati_gui::{AssemblyPanelKind, AssemblyViewportInteraction};
     /// let mut vp = AssemblyViewportInteraction::default();
-    /// vp.activate(AssemblyPanelKind::Copy);
-    /// assert_eq!(vp.active_panel(), Some(AssemblyPanelKind::Copy));
+    /// vp.activate(AssemblyPanelKind::Replace);
+    /// assert_eq!(vp.active_panel(), Some(AssemblyPanelKind::Replace));
     /// ```
     pub fn activate(&mut self, kind: AssemblyPanelKind) {
         self.active_panel = Some(kind);
@@ -300,7 +284,7 @@ impl AssemblyViewportInteraction {
     /// ```
     /// use oblikovati_gui::{AssemblyPanelKind, AssemblyViewportInteraction};
     /// let mut vp = AssemblyViewportInteraction::default();
-    /// vp.activate(AssemblyPanelKind::Mirror);
+    /// vp.activate(AssemblyPanelKind::Replace);
     /// assert!(vp.commit(false).is_some());
     /// assert_eq!(vp.active_panel(), None);
     /// ```

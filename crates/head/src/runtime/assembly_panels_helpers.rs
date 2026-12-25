@@ -78,7 +78,7 @@ pub(super) fn shrinkwrap_envelope_style(style: &str) -> ShrinkwrapEnvelopeStyle 
 pub(super) fn simplify_envelope_style(choice: &str) -> ShrinkwrapEnvelopeStyle {
     match choice {
         "All in One Envelope" => ENVELOPE_WHOLE,
-        "Each Top Level" | "Each Part" => ENVELOPE_PER_PART,
+        "Each Part" => ENVELOPE_PER_PART,
         _ => ENVELOPE_NONE,
     }
 }

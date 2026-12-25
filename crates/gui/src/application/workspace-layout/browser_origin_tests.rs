@@ -15,7 +15,6 @@ fn browser_origin_rows_and_viewport_overlays_render() {
     view.selected_origin_row = Some(0);
     view.focused_origin_row = Some(1);
     view.hovered_origin_row = Some(3);
-    view.extra_origin_highlights.push(6);
     view.document_area = Some(WorkspaceArea {
         left: 0.,
         top: 0.,
@@ -23,8 +22,13 @@ fn browser_origin_rows_and_viewport_overlays_render() {
         bottom: 768.,
     });
 
+    let browser = crate::GuiModelBrowser {
+        selected_origin_rows: vec![6],
+        ..Default::default()
+    };
     let commands = GuiCommandState {
         document: Some(1),
+        browser: Some(browser),
         authoring: GuiAuthoringContext::Part,
         origin_center: Some([400, 300]),
         origin_planes: vec![

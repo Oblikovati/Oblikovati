@@ -37,6 +37,8 @@ pub struct GuiModelBrowser {
     /// Persistent document identity used to emit document-qualified datum references (#3983).
     pub document_guid: Option<oblikovati_foundation::DocumentGuid>,
     pub has_origin: bool,
+    /// The rows below Origin that the owner selected, by their number in the branch.
+    pub selected_origin_rows: Vec<usize>,
     /// Part members owned by the document, including its active member.
     pub model_states: Option<crate::declarative::view_models::part_views::GuiModelStateMembers>,
     /// Persisted part views, including the active row and stored display settings.

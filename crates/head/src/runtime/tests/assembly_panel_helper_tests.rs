@@ -47,7 +47,6 @@ fn shrinkwrap_and_simplify_envelope_choices_map_to_wire_styles() {
         simplify_envelope_style("All in One Envelope"),
         ENVELOPE_WHOLE
     );
-    assert_eq!(simplify_envelope_style("Each Top Level"), ENVELOPE_PER_PART);
     assert_eq!(simplify_envelope_style("Each Part"), ENVELOPE_PER_PART);
     assert_eq!(simplify_envelope_style("None"), ENVELOPE_NONE);
 }

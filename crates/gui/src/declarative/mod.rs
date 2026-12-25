@@ -93,6 +93,7 @@ pub use operation_dialogs::constraint_dialog::{
     GuiConstraintDialogKind, GuiConstraintDialogState, GuiNoticedDimension,
 };
 pub use operation_dialogs::constraint_visibility::GuiConstraintFilters;
+pub use operation_dialogs::copy_window::*;
 pub use operation_dialogs::drawing_prompt::GuiDrawingPrompt;
 pub use operation_dialogs::format_text::{
     GuiRichText, GuiTextChoice, GuiTextEdit, GuiTextEditor, GuiTextEmphasis, GuiTextRun,

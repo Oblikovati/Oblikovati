@@ -223,6 +223,8 @@ pub enum GuiShellAction {
     Bill(crate::GuiBillAction),
     /// Pattern Component and Edit Component Pattern.
     Pattern(crate::GuiPatternAction),
+    /// An action in the Copy Components or Mirror Components window.
+    CopyComponents(crate::GuiCopyAction),
     Dimension(crate::GuiDimensionAction),
     Save,
     UpdatePart,

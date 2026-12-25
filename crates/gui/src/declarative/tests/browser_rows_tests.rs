@@ -175,6 +175,21 @@ fn the_menu_of_a_relationship_changes_it() {
     }
 }
 
+/// A reader does not see the color of the row, thus the value tells about the conflict (#4433).
+#[test]
+fn a_relationship_in_conflict_tells_it_in_its_value() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    let browser = probe.request.commands.browser.as_mut().unwrap();
+    browser.assembly_relationships = vec![crate::GuiBrowserRelationship {
+        healthy: false,
+        ..mate()
+    }];
+    let _ = probe.labels();
+    let row = probe.find("Mate:1");
+    assert_eq!(row.value.as_deref(), Some("5.000 mm (conflict)"));
+}
+
 /// The scenarios of the joint dialog: a Ball joint has no Drive, and a Rigid joint has no motion to
 /// lock (#4433).
 #[test]

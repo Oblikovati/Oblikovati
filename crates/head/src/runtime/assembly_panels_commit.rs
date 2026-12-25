@@ -13,10 +13,9 @@ use super::{
 use oblikovati_api::{
     types::REMOVE_INTERNAL_PARTS,
     wire::{
-        AssemblyOptionsResult, METHOD_ASSEMBLY_MIRROR, METHOD_ASSEMBLY_MIRROR_INTO_PART,
-        METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET,
-        METHOD_ASSEMBLY_SHRINKWRAP_CREATE, METHOD_ASSEMBLY_TRANSFORM, MirrorComponentsArgs,
-        MirrorIntoPartArgs, SetAssemblyOptionsArgs, ShrinkwrapCreateArgs, TransformOccurrenceArgs,
+        AssemblyOptionsResult, METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET,
+        METHOD_ASSEMBLY_SHRINKWRAP_CREATE, METHOD_ASSEMBLY_TRANSFORM, SetAssemblyOptionsArgs,
+        ShrinkwrapCreateArgs, TransformOccurrenceArgs,
     },
 };
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
@@ -47,18 +46,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         spec: &PropertyPanelSpec,
     ) -> Result<String, String> {
         match kind {
-            AssemblyPanelKind::Mirror => self.commit_panel_mirror(spec),
-            AssemblyPanelKind::Copy => self.commit_panel_copy(spec),
-            _ => self.dispatch_secondary_assembly_panel(kind, spec),
-        }
-    }
-
-    fn dispatch_secondary_assembly_panel(
-        &mut self,
-        kind: AssemblyPanelKind,
-        spec: &PropertyPanelSpec,
-    ) -> Result<String, String> {
-        match kind {
             AssemblyPanelKind::FreeRotate => self.commit_panel_free_rotate(spec),
             AssemblyPanelKind::Replace => self.commit_panel_replace(spec),
             AssemblyPanelKind::Shrinkwrap => self.commit_panel_shrinkwrap(spec),
@@ -66,48 +53,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             AssemblyPanelKind::ExpressMode => self.commit_panel_express(spec),
             _ => self.commit_assembly_feature_panel(kind, spec),
         }
-    }
-
-    fn commit_panel_mirror(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
-        let plane = self
-            .assembly_viewport
-            .items("mirror_plane")
-            .first()
-            .cloned();
-        let plane = plane.ok_or("Mirror Components: no mirror plane, expected a selected plane")?;
-        let plane = self.workspace.item_plane(&plane);
-        let [origin, normal] = plane.map_err(|cause| cause.to_string())?;
-        let args = MirrorComponentsArgs {
-            sources: Some(self.chosen_components("components")?),
-            origin,
-            normal,
-        };
-        if !spec_toggle(spec, "opposite_hand", false) {
-            return self.send_ok(METHOD_ASSEMBLY_MIRROR, &args, "Mirrored components");
-        }
-        let args = MirrorIntoPartArgs {
-            sources: args.sources,
-            origin,
-            normal,
-        };
-        let done = "Mirrored components into new parts";
-        self.send_ok(METHOD_ASSEMBLY_MIRROR_INTO_PART, &args, done)
-    }
-
-    /// The request of the API has only the components. The suffix and the relationships are choices
-    /// of this panel, thus the panel asks the workspace.
-    fn commit_panel_copy(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
-        let sources = self.chosen_components("components")?;
-        let suffix = spec_text(spec, "suffix");
-        let with_relationships = spec_toggle(spec, "copy_relationships", true);
-        let assembly = self.workspace.active_document_id();
-        let assembly = assembly.ok_or("Copy Components: no document, expected an open assembly")?;
-        let suffix = suffix.trim();
-        let copies = self
-            .workspace
-            .copy_components(assembly, &sources, suffix, with_relationships);
-        let copies = copies.map_err(|cause| cause.to_string())?;
-        Ok(format!("Copied {} components", copies.len()))
     }
 
     fn commit_panel_free_rotate(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
@@ -195,18 +140,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The components in a selection field; an empty field is refused.
-    fn chosen_components(&self, field: &str) -> Result<Vec<u64>, String> {
-        let items = self.assembly_viewport.items(field);
-        if items.is_empty() {
-            return Err(format!(
-                "{field}: nothing is selected, expected a component"
-            ));
-        }
-        items.iter().map(|item| component_number(item)).collect()
-    }
-
     fn first_component(&self, field: &str) -> Result<u64, String> {
-        Ok(self.chosen_components(field)?[0])
+        let item = self.assembly_viewport.items(field).first();
+        let item =
+            item.ok_or_else(|| format!("{field}: expected a selected component, got none"))?;
+        component_number(item)
     }
 
     /// Raw id of the active document that Shrinkwrap and Simplify read as their source.

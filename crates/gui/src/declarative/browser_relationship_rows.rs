@@ -36,7 +36,7 @@ impl ComponentRows<'_> {
             self.ui,
             GuiAccessibleRole::TreeItem,
             &row.name,
-            &row.value,
+            &shown_value(row),
             !row.suppressed,
         );
         let is_double = self.ui.is_mouse_double_clicked(MouseButton::Left);
@@ -107,9 +107,18 @@ impl ComponentRows<'_> {
 }
 
 fn shown_text(row: &GuiBrowserRelationship) -> String {
-    let conflict = if row.healthy { "" } else { " (conflict)" };
     if row.value.is_empty() {
-        return format!("{}{conflict}", row.name);
+        return format!("{}{}", row.name, shown_value(row));
     }
+    let conflict = conflict_mark(row);
     format!("{} ({}){conflict}", row.name, row.value)
+}
+
+/// The value with the mark, because a reader does not see the color or the text of the row.
+fn shown_value(row: &GuiBrowserRelationship) -> String {
+    format!("{}{}", row.value, conflict_mark(row))
+}
+
+const fn conflict_mark(row: &GuiBrowserRelationship) -> &'static str {
+    if row.healthy { "" } else { " (conflict)" }
 }
