@@ -4,6 +4,7 @@ use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
+        fillet::reference_identity,
         part::PartFeatureDefinition,
         sketch_emboss::{EmbossType, SketchEmbossDefinition, SketchEmbossRecipe},
         sketch_prism::SketchPrismSelection,
@@ -14,7 +15,7 @@ use crate::{
             contract_args, flag_arg, index_arg, named_arg, positive_length, profile_args,
             refuse_unavailable, sole_solid_key, tilt_angle,
         },
-        wire_helpers::{json_name, sketch_at_index, wire_err},
+        wire_helpers::{dto::decode_wire_ref, json_name, sketch_at_index, wire_err},
     },
     sketch::SketchEntityId,
 };
@@ -24,13 +25,10 @@ use oblikovati_sketch::DocumentSketchId;
 use serde_json::Value;
 
 const SUBJECT: &str = "emboss";
-const NOT_AVAILABLE: &[(&str, &str)] = &[
-    (
-        "profileIndices",
-        "an emboss has one profile; use profileIndex",
-    ),
-    ("wrapToFace", "the kernel cannot bend a profile onto a face"),
-];
+const NOT_AVAILABLE: &[(&str, &str)] = &[(
+    "profileIndices",
+    "an emboss has one profile; use profileIndex",
+)];
 
 /// Make an Emboss on the only solid body of the part.
 pub(crate) fn wire_add(
@@ -41,6 +39,7 @@ pub(crate) fn wire_add(
     let args: Emboss = contract_args(v, featureargs::KIND_EMBOSS)?;
     refuse_unavailable(v, NOT_AVAILABLE, SUBJECT)?;
     let (sketch, selection, text) = profile_source(doc, v, args.text_entity)?;
+    let wrap_face = wrap_face(&args)?;
     let recipe = SketchEmbossRecipe {
         version: 1,
         sketch,
@@ -50,14 +49,30 @@ pub(crate) fn wire_add(
         emboss_type: emboss_type(v, args.engrave)?,
         direction_reversed: flag_arg(v, "flipDirection", SUBJECT)?,
         taper: tilt_angle(doc, v, "taper", SUBJECT)?,
-        wrap_to_face: false,
-        wrap_face: None,
+        wrap_to_face: wrap_face.is_some(),
+        wrap_face,
         target_body: sole_solid_key(doc, eval, SUBJECT)?,
     };
     let emboss = SketchEmbossDefinition::from_recipe(&recipe);
     let emboss = emboss.map_err(|cause| wire_err(SUBJECT, cause))?;
     let emboss = PartFeatureDefinition::SketchEmboss(Box::new(emboss));
     Ok((json_name(v, "Emboss"), emboss))
+}
+
+/// The kernel finds out if the profile can follow the face; a curved face has no way to do it yet.
+fn wrap_face(args: &Emboss) -> Result<Option<Vec<u8>>, DomainError> {
+    let face = (!args.wrap_to_face.is_empty()).then_some(&args.wrap_to_face);
+    let subject = "emboss wrapToFace";
+    let face = face
+        .map(|face| decode_wire_ref(face, subject))
+        .transpose()?;
+    let named = face
+        .as_deref()
+        .map(|key| reference_identity(key, 1, subject));
+    named
+        .transpose()
+        .map_err(|cause| wire_err(subject, cause))?;
+    Ok(face)
 }
 
 type ProfileSource = (

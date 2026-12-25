@@ -10,7 +10,7 @@ use crate::{
         spec::{FEATURE_WIRE, PartSliceMeta, prelude::*},
     },
 };
-pub(crate) use panel::panel_request;
+pub(crate) use panel::{FROM_PLANE, panel_request};
 pub(crate) use wire_add::wire_add;
 
 const SCALARS: [ScalarArg; 2] = [
@@ -26,8 +26,10 @@ const SCALARS: [ScalarArg; 2] = [
     },
 ];
 
+pub(crate) const COMMAND: &str = "Create.Emboss";
+
 const META: PartSliceMeta = PartSliceMeta {
-    command_id: "Create.Emboss",
+    command_id: COMMAND,
     label: "Emboss",
     tab: "3D Model",
     category: "Create",
@@ -67,7 +69,7 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
     let mode = match recipe.emboss_type {
         EmbossType::EmbossFromFace => "EmbossFromFace",
         EmbossType::EngraveFromFace => "EngraveFromFace",
-        EmbossType::EmbossEngraveFromPlane => "FromPlane",
+        EmbossType::EmbossEngraveFromPlane => panel::FROM_PLANE,
     };
     panel_map([
         ("profile", sel_val(profile.into_iter().collect())),
@@ -75,6 +77,8 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         ("mode", choice_value(mode)),
         ("flip", PanelValue::Toggle(recipe.direction_reversed)),
         ("taper", angle_value(&recipe.taper, doc)),
+        ("wrap", PanelValue::Toggle(recipe.wrap_to_face)),
+        ("wrap_face", face_values(recipe.wrap_face.as_slice())),
     ])
 }
 

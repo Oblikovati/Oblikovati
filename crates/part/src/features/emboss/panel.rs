@@ -7,6 +7,9 @@ use crate::features::{
 };
 use serde_json::json;
 
+/// This mode starts at the plane of the sketch, thus it has no face to follow.
+pub(crate) const FROM_PLANE: &str = "FromPlane";
+
 pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
     "emboss",
     "Emboss",
@@ -16,11 +19,13 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
         choice(
             "mode",
             "Mode",
-            &["EmbossFromFace", "EngraveFromFace", "FromPlane"],
+            &["EmbossFromFace", "EngraveFromFace", FROM_PLANE],
             "EmbossFromFace",
         ),
         toggle("flip", "Flip Direction", false),
         quantity("taper", "Taper", Dimension::Angle, "0 deg"),
+        toggle("wrap", "Wrap to Face", false),
+        one_pick("wrap_face", "Face", SelectorKind::Face),
     ],
 )];
 
@@ -29,7 +34,7 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
     let modes = [
         ("EmbossFromFace", "fromFace"),
         ("EngraveFromFace", "engraveFromFace"),
-        ("FromPlane", "fromPlane"),
+        (FROM_PLANE, "fromPlane"),
     ];
     let mut args = json!({
         "sketchIndex": sketch.index,
@@ -39,5 +44,9 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "taper": input.nonzero_expression("taper")?,
     });
     args[source] = json!(number);
+    input.not_applicable(&["wrap", "wrap_face"]);
+    if input.choice("mode")? != FROM_PLANE && input.toggle("wrap")? {
+        args["wrapToFace"] = json!(input.faces("wrap_face")?.remove(0));
+    }
     Ok(PanelRequest::feature(featureargs::KIND_EMBOSS, args))
 }
