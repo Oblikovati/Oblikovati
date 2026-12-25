@@ -132,6 +132,16 @@ pub(in crate::steps::sketch) fn change(world: &mut BddWorld, text: &str, value: 
     leave(world);
 }
 
+/// Close the window that refuses a value; the editor of `name` gets the keys with `value` again.
+///
+/// # Example
+/// `round_tool::back_to_editor(world, "d72", "/")`
+pub(in crate::steps::sketch) fn back_to_editor(world: &mut BddWorld, name: &str, value: &str) {
+    super::ops::click_ui(world, "OK");
+    expect::text_absent(world, &["Failed to edit dimension value"]);
+    editor_holds(world, name, value);
+}
+
 /// Type into the open editor without accepting.
 ///
 /// # Example

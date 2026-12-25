@@ -119,7 +119,7 @@ fn dialog_closes_no_angle(world: &mut BddWorld) {
 
 #[then("General Dimension remains active")]
 fn general_dimension_remains_active(world: &mut BddWorld) {
-    round_tool::asks_for_geometry(world);
+    expect::panel_open(world, &["General Dimension"], true);
 }
 
 #[then("the sketch returns to Ready with both lines and prior dimensions retained")]
@@ -141,7 +141,8 @@ fn duplicate_angular_dialog(world: &mut BddWorld) {
 
 #[then("General Dimension remains active and the annotation displays 127.92")]
 fn general_dim_active_and_127_91(world: &mut BddWorld) {
-    round_tool::asks_for_geometry(world);
+    // The status line shows the accepted value, thus the panel tells that the tool is active.
+    expect::panel_open(world, &["General Dimension"], true);
     angle_tool::text(world, 127.91);
 }
 

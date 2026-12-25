@@ -97,7 +97,6 @@ fn return_and_escape(world: &mut BddWorld) {
     ops::tap_key(world, "Escape");
 }
 
-#[then("the annotation remains")]
 #[then("the spacing dimension remains")]
 fn annotation_remains(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     expect::not_implemented(&step.value);

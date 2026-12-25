@@ -65,10 +65,14 @@ pub(in crate::steps::sketch) fn place(world: &BddWorld, text: &str) -> [i16; 2] 
 pub(in crate::steps::sketch) fn first_text(world: &BddWorld) -> String {
     let rows = fetch_active_dimensions(world);
     let first = rows.first().expect("a dimension in the sketch");
-    let number = (first.value * 10.0 * 1000.0).round() / 1000.0;
+    let number = match first.kind.as_str() {
+        // The view writes an angle in degrees with two decimals.
+        "angle" => format!("{:.2}", first.value.to_degrees()),
+        _ => ((first.value * 10.0 * 1000.0).round() / 1000.0).to_string(),
+    };
     match first.driven {
         true => format!("({number})"),
-        false => number.to_string(),
+        false => number,
     }
 }
 
@@ -136,6 +140,20 @@ pub(in crate::steps::sketch) fn choose_row(world: &mut BddWorld, row: &str) {
     let clicked = world.click_widget(row);
     clicked.unwrap_or_else(|cause| panic!("menu row {row:?}: {cause}"));
     expect::menu_open(world, false);
+}
+
+/// Choose the row of the open list whose name starts with `start`.
+///
+/// # Example
+/// `annotation::choose_starting_with(world, "d78: ")`
+pub(in crate::steps::sketch) fn choose_starting_with(world: &mut BddWorld, start: &str) {
+    let found = wait_for(LABEL_TIME, || {
+        let nodes = world.query_widgets().ok()?;
+        let node = nodes.iter().find(|node| node.name.starts_with(start))?;
+        node.center()
+    });
+    let at = found.unwrap_or_else(|| panic!("list: expected a row {start:?}"));
+    world.click_at(at).expect("click the row");
 }
 
 /// Start General Dimension from the ribbon.

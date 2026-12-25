@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The sketch curves at their screen positions, and the places that the steps name (#4401).
 
-use super::view::{Pixel, SketchView};
+use super::{
+    sector::in_sector,
+    view::{Pixel, SketchView},
+};
 use oblikovati_api::wire::SketchEntityInfo;
 
 type Segment = [Pixel; 2];
@@ -33,7 +36,7 @@ pub(super) struct ScreenSketch {
     /// The center and the middle of the arc.
     pub(super) arcs: Vec<Segment>,
     /// The center and a place near the start of the arc.
-    arc_starts: Vec<Segment>,
+    pub(super) arc_starts: Vec<Segment>,
     pub(super) points: Vec<Pixel>,
 }
 
@@ -193,6 +196,34 @@ impl ScreenSketch {
     /// curve and from `taken`. The panels of the tools cover the left half.
     pub(super) fn empty_place(&self, window: [f64; 4], taken: &[Pixel]) -> Pixel {
         let [left, top, width, height] = window;
+        let best = self.freest(window, taken, |_| true);
+        best.unwrap_or([left + width * 0.5, top + height * 0.5])
+    }
+
+    /// The freest place of the net in a sector of `degrees` between two of the lines.
+    pub(super) fn place_in_sector(
+        &self,
+        window: [f64; 4],
+        taken: &[Pixel],
+        degrees: f64,
+    ) -> Result<Pixel, String> {
+        let pairs = self.lines.iter().enumerate();
+        let pairs = pairs.flat_map(|(at, first)| {
+            let later = self.lines[at + 1..].iter();
+            later.map(move |second| [*first, *second])
+        });
+        let pairs: Vec<_> = pairs.collect();
+        let fits = |at: &Pixel| pairs.iter().any(|pair| in_sector(*pair, degrees, *at));
+        let place = self.freest(window, taken, fits);
+        place.ok_or_else(|| self.missing(&format!("a free sector of {degrees} degrees")))
+    }
+
+    fn freest(
+        &self,
+        [left, top, width, height]: [f64; 4],
+        taken: &[Pixel],
+        fits: impl Fn(&Pixel) -> bool,
+    ) -> Option<Pixel> {
         let net = (0..9).flat_map(|row| (0..9).map(move |column| [column, row]));
         let places = net.map(|[column, row]| {
             [
@@ -201,8 +232,8 @@ impl ScreenSketch {
             ]
         });
         let room = |at: &Pixel| self.clearance(*at, taken);
-        let best = places.max_by(|a, b| room(a).total_cmp(&room(b)));
-        best.unwrap_or([left + width * 0.5, top + height * 0.5])
+        let fitting = places.filter(fits);
+        fitting.max_by(|a, b| room(a).total_cmp(&room(b)))
     }
 
     /// The place in `bounds` that is farthest from each curve.

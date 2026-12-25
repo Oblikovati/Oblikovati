@@ -7,6 +7,7 @@
 
 mod chooser;
 mod framing;
+mod sector;
 mod seed;
 mod shapes;
 #[cfg(test)]
@@ -57,6 +58,8 @@ pub(super) enum Target {
     RadiusLeaderEnd,
     /// A place on the sketch plane, in centimeters.
     At([f64; 2]),
+    /// A free place in the sector of this angle, in degrees, between two of the lines.
+    Sector(f64),
     /// Straight below the middle of the first line, away from all curves.
     BelowLine,
     Empty,
@@ -146,6 +149,9 @@ fn locate(world: &BddWorld, target: Target) -> [i16; 2] {
             .ok_or_else(|| "expected a place in the view".into()),
         Target::BelowLine => shapes.below_line(),
         Target::Empty => Ok(shapes.empty_place(view.window(), &label_places(world))),
+        Target::Sector(degrees) => {
+            shapes.place_in_sector(view.window(), &label_places(world), degrees)
+        }
         _ => on_dimension(world, &shapes, target),
     };
     rounded(place.unwrap_or_else(|cause| panic!("{target:?}: {cause}")))

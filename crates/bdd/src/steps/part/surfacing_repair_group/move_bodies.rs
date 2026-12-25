@@ -88,7 +88,6 @@ fn open_select_and_enter_10mm_x(world: &mut BddWorld) {
     panel::enter(world, "X Offset", "10 mm");
 }
 
-#[when("Apply is clicked")]
 fn click_apply(world: &mut BddWorld) {
     panel::press(world, "Apply", "button");
     expect::browser_rows(world, &["Move1"], true);

@@ -63,6 +63,15 @@ pub(crate) fn red_text(world: &mut BddWorld, name: &str) {
     );
 }
 
+/// The text in the field `name` is not red: the application can use the value.
+///
+/// # Example
+/// `expect::normal_text(world, "Value")`
+pub(crate) fn normal_text(world: &mut BddWorld, name: &str) {
+    let red = red_pixels_of_widget(world, name);
+    assert_eq!(red, 0, "field {name:?}: expected no red text");
+}
+
 /// A visible widget, such as the text of a dimension, has exactly the name `label`.
 ///
 /// # Example

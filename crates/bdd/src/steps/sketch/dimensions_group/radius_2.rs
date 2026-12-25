@@ -91,7 +91,8 @@ fn press_0_then_return(world: &mut BddWorld) {
 #[then("the editor closes without an error dialog")]
 fn editor_closes_without_warning(world: &mut BddWorld) {
     round_tool::editor_closed(world);
-    expect::dialog_open(world, false);
+    // The panel of the dimension tool is still open, because the tool is active.
+    expect::no_dialog_except(world, &["General Dimension"]);
 }
 
 #[then("the annotation becomes 0 and the arc collapses visually to its center")]

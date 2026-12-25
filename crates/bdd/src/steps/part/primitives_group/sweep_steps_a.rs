@@ -66,11 +66,6 @@ fn sweep_was_undone(_world: &mut BddWorld) {
     expect::not_implemented("the two sketches return without the solid");
 }
 
-#[when("Redo is invoked")]
-fn redo(world: &mut BddWorld) {
-    click_part_widget(world, "Sweep");
-}
-
 #[given(
     "the user creates Sweep1 from its circle profile and straight path with Follow Path orientation and 5 degrees taper"
 )]
