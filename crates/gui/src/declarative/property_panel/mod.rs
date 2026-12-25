@@ -2,7 +2,7 @@
 //! Generic `PropertyPanelRenderer` driving Create & Edit feature panels from
 //! `oblikovati_command_core::PropertyPanelSpec` with zero per-feature dialog structs.
 
-mod controls;
+pub(super) mod controls;
 mod inputs;
 mod table;
 mod values;

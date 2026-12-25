@@ -208,6 +208,9 @@ pub struct PropertyPanelSpec {
 }
 
 impl PropertyPanelSpec {
+    /// The diagnostic code of a selector that has too few items.
+    pub const MISSING_SELECTION: &'static str = "P001";
+
     /// Construct an empty property panel specification for one command.
     pub fn new(command_id: impl Into<String>, title: impl Into<String>) -> Self {
         Self {
@@ -316,7 +319,7 @@ fn validate_selector(
     let actual = selected.to_string();
     if selected < min_count {
         let exp = format!("at least {min_count} selection(s)");
-        out.push(panel_error("P001", id, &actual, &exp));
+        out.push(panel_error(PropertyPanelSpec::MISSING_SELECTION, id, &actual, &exp));
     }
     if let Some(max) = max_count
         && selected > max
