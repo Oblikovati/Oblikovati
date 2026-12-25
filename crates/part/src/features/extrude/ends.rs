@@ -125,7 +125,7 @@ pub(crate) fn missing_face(field: &str, values: &InitialPanelValues) -> Option<S
     };
     let is_empty = |items: &PanelValue| matches!(items, PanelValue::Selection(s) if s.is_empty());
     let is_missing = is_shown(field, values) && values.get(field).is_none_or(is_empty);
-    is_missing.then(|| format!("{label}: expected 1 selected reference, got 0"))
+    is_missing.then(|| format!("{label}: Select Face or a different reference, got 0 of 1"))
 }
 
 /// The arguments for the start, the two ends, the direction, and the tapers.

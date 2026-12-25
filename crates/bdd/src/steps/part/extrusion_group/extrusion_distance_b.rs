@@ -1,47 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Extrusion plane offset, handle, driven distance, dimension pick, and cone offset steps (#4305).
+//! Extrusion handle, driven distance, dimension pick, and cone offset steps (#4305).
 
 use crate::steps::expect;
 use crate::{
     steps::part::shared::{
         accept_part_panel, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
-        open_part_fixture, open_part_panel, select_first_body_face, type_part_text,
+        open_part_fixture, open_part_panel, type_part_text,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-
-#[given("a fresh copy of `fixtures/cad/extrusion/profile-from-plane-3mm.opd` is open")]
-fn given_open_part(world: &mut BddWorld) {
-    open_part_fixture(world, "fixtures/cad/extrusion/profile-from-plane-3mm.opd");
-}
-
-#[given(
-    "the user makes Sketch1 and Work Plane1 visible and selects the sketch's rectangular profile"
-)]
-fn given_start_from_rectangle(world: &mut BddWorld) {
-    let _ = ensure_live_sketch_rect(world);
-}
-
-#[given("Work Plane1 is parallel to and 3 mm from the sketch plane in the default direction")]
-fn given_offset_plane_is_visible(world: &mut BddWorld) {
-    let _ = ensure_live_sketch_rect(world);
-}
-
-#[when("the user selects that work plane as From and specifies a distance of 8 mm")]
-fn when_select_eight_millimeter_extent(world: &mut BddWorld) {
-    let _ = select_first_body_face(world);
-}
-
-#[then("a valid extrusion starts at the work plane")]
-fn then_preview_starts_at_plane(_world: &mut BddWorld) {
-    expect::not_implemented("a valid extrusion starts at the work plane");
-}
-
-#[then("the other cap is 8 mm farther in the default direction")]
-fn then_preview_ends_at_distance(_world: &mut BddWorld) {
-    expect::not_implemented("the other cap is 8 mm farther in the default direction");
-}
 
 #[given("`fixtures/cad/revolve/revolve-profile.opd` is open in Extrude with a distance preview")]
 fn given_open_preview(world: &mut BddWorld) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Extrusion direction, selector, and between-faces steps (#4305).
+//! Extrusion direction and selector steps (#4305).
 
 use super::extrude_ops::{
     DIRECTION, FIRST, TAPER, accept, ends_at, keep_preview, open_rectangle, preview_changed, reopen,
@@ -9,10 +9,7 @@ use crate::{
         expect,
         part::{
             panel, preview_view,
-            shared::{
-                click_part_widget, ensure_live_sketch_rect, open_part_fixture, open_part_panel,
-                select_first_body_face,
-            },
+            shared::{ensure_live_sketch_rect, open_part_panel},
         },
     },
     world::BddWorld,
@@ -129,7 +126,7 @@ fn given_published_icon_preview(world: &mut BddWorld) {
 
 #[when("the user opens the Direction menu")]
 fn when_open_style_menu(world: &mut BddWorld) {
-    click_part_widget(world, "Direction");
+    panel::press(world, "Direction menu", "button");
 }
 
 #[then("Selector Style offers Icons and Dropdown")]
@@ -138,23 +135,28 @@ fn then_menu_offers_styles(world: &mut BddWorld) {
 }
 
 #[then("Icons is selected")]
-fn then_icons_is_selected(_world: &mut BddWorld) {
-    expect::not_implemented("Icons is selected");
+fn then_icons_is_selected(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Icons"], true);
+    expect::widget_checked(world, &["Dropdown"], false);
 }
 
 #[when("the user chooses Dropdown")]
 fn when_choose_dropdown(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+    panel::press(world, "Dropdown", "list item");
 }
 
 #[then("the Direction field displays Default")]
 fn then_field_displays_default(world: &mut BddWorld) {
+    assert!(
+        panel::is_list(world, DIRECTION),
+        "Direction: expected a list"
+    );
     panel::field_holds(world, DIRECTION, "Default");
 }
 
 #[when("the user opens the Direction list")]
 fn when_open_direction_list(world: &mut BddWorld) {
-    click_part_widget(world, "Direction");
+    panel::press(world, DIRECTION, "list item");
 }
 
 #[then("it offers Default, Flipped, Symmetric and Asymmetric")]
@@ -164,52 +166,18 @@ fn then_all_directions_in_list(world: &mut BddWorld) {
 
 #[when("the user opens the Direction menu and chooses Icons")]
 fn when_choose_icons(world: &mut BddWorld) {
-    click_part_widget(world, "Direction");
+    // A click on the selected row closes the open list and changes nothing.
+    panel::press(world, "Default", "list item");
+    panel::press(world, "Direction menu", "button");
+    panel::press(world, "Icons", "list item");
 }
 
 #[then("the four direction icons are visible again")]
-fn then_icons_restored(_world: &mut BddWorld) {
-    expect::not_implemented("the four direction icons are visible again");
-}
-
-#[given(
-    "a writable copy of `fixtures/cad/extrusion/midplane-circle-between-faces-candidate.opd` is open"
-)]
-fn given_open_midplane_part(world: &mut BddWorld) {
-    open_part_fixture(
-        world,
-        "fixtures/cad/extrusion/midplane-circle-between-faces-candidate.opd",
+fn then_icons_restored(world: &mut BddWorld) {
+    expect::radio_chosen(world, "Default");
+    assert!(
+        !panel::is_list(world, DIRECTION),
+        "Direction: expected icons"
     );
-}
-
-#[given("the user makes Sketch2 visible and starts Extrude with its circle selected")]
-fn given_start_from_circle(world: &mut BddWorld) {
-    let _ = ensure_live_sketch_rect(world);
-}
-
-#[given("the profile plane lies between the block's top and bottom planar faces")]
-fn given_profile_on_midplane(world: &mut BddWorld) {
-    let _ = ensure_live_sketch_rect(world);
-}
-
-#[given("the projected profile lies inside both face boundaries")]
-fn given_projection_inside_faces(world: &mut BddWorld) {
-    let _ = ensure_live_sketch_rect(world);
-}
-
-#[when("the user selects the first face as From and the second as To")]
-fn when_supply_faces(world: &mut BddWorld) {
-    let _ = select_first_body_face(world);
-}
-
-#[then("the extrusion preview starts on the first face and terminates on the second")]
-fn then_spans_the_two_caps(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the extrusion preview starts on the first face and terminates on the second",
-    );
-}
-
-#[then("neither cap lies on the original sketch plane")]
-fn then_independent_of_sketch_plane(_world: &mut BddWorld) {
-    expect::not_implemented("neither cap lies on the original sketch plane");
+    expect::text_shown(world, &["Flipped", "Symmetric", "Asymmetric"]);
 }

@@ -2,7 +2,7 @@
 //! Extrusion taper angle and preview steps (#4305, #4424).
 
 use super::extrude_ops::{
-    BLOCK_CM3, FIRST, TAPER, TITLE, accept, edit_from_menu, keep_preview, one_solid,
+    BLOCK_CM3, FIRST, TAPER, TITLE, accept, edit_from_menu, frustum_cm3, keep_preview, one_solid,
     preview_changed, reopen, undo_and_redo,
 };
 use crate::{
@@ -16,9 +16,7 @@ use cucumber::{given, then, when};
 
 /// The volume of the block when each side goes out by 5 degrees over the depth (cm³).
 fn widened_cm3() -> f64 {
-    let (depth, out) = (0.8, 0.8 * 5.0_f64.to_radians().tan());
-    let area = |share: f64| (4.0 + 2.0 * out * share) * (3.0 + 2.0 * out * share);
-    depth / 6.0 * (area(0.0) + 4.0 * area(0.5) + area(1.0))
+    frustum_cm3([4.0, 3.0], 0.8, 5.0)
 }
 
 #[given(
