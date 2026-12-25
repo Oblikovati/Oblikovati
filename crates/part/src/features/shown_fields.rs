@@ -3,8 +3,8 @@
 //! chosen type stays out of the panel (#4432).
 
 use super::{
-    chamfer, emboss, extrude, list_field::has_steps, pattern_fields::BY_POINT, revolve,
-    spec::InitialPanelValues,
+    body_name, chamfer, emboss, extrude, list_field::has_steps, mirror, pattern_fields::BY_POINT,
+    revolve, spec::InitialPanelValues,
 };
 use oblikovati_command_core::PanelValue;
 
@@ -25,6 +25,7 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
     };
     let is_on = |id: &str| values.get(id) == Some(&PanelValue::Toggle(true));
     match (command, field) {
+        (_, body_name::FIELD) => body_name::makes_body(command, values),
         // A radius that changes needs exactly one edge, thus a chain has no effect there.
         ("Modify.Fillet", "radius" | "chain") => choice("type", "Constant") == "Constant",
         ("Modify.Fillet", "positions") => choice("type", "Constant") == "Variable",
@@ -51,6 +52,7 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
         ("Modify.MoveBodies", "axis" | "reverse") => choice("mode", "FreeDrag") != "FreeDrag",
         ("Modify.MoveBodies", "distance") => choice("mode", "FreeDrag") == "MoveAlongRay",
         ("Modify.MoveBodies", "angle") => choice("mode", "FreeDrag") == "RotateAboutLine",
+        ("Pattern.Mirror", mirror::SURFACES) => choice("mode", "Solid") == "Solid",
         // A mirrored solid is always an exact copy.
         ("Pattern.Mirror", "creation_method") => choice("mode", "Solid") == "Features",
         ("Pattern.Circular", "base_point") => choice("orientation", "Rotational") == "Fixed",

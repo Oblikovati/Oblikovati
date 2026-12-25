@@ -1,11 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Make the `features.add` request of the Mirror panel.
+use super::wire_parse::format_custom_mirror_plane;
 use crate::{
-    feature::mirror::MirrorComputeMethod as Method,
+    document::PartDocument,
+    feature::{
+        mirror::{
+            MirrorComputeMethod as Method, MirrorMode, MirrorOriginPlane, MirrorPlaneRef,
+            MirrorRecipe, MirrorSolidOperation,
+        },
+        part::PartFeatureDefinition,
+    },
     features::{
         panel_input::{PanelInput, PanelRequest},
+        panel_values::{body_values, choice_value, feature_values},
         pattern_args::HOST_OPTIONS,
-        spec::InitialPanelValues,
+        spec::{InitialPanelValues, panel_map, sel_val},
     },
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -29,8 +38,10 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         args["bodyKeys"] = json!(keys);
         args["operation"] = json!(operation);
         args["removeOriginal"] = json!(remove_original);
+        args["includedSurfaceKeys"] = json!(input.body_keys(super::SURFACES)?);
         return Ok(PanelRequest::feature(featureargs::KIND_MIRROR, args));
     }
+    input.not_applicable(&[super::SURFACES]);
     if operation == "join" {
         return Err(input.refuse("operation", "NewSolid for a mirror of features"));
     }
@@ -79,6 +90,56 @@ pub(crate) fn leave_other_sources(
     let is_mode = command == super::SPEC.meta.command_id && field == "mode";
     // A new panel has no value for a choice that the user did not change yet.
     if is_mode && values.get(field).unwrap_or(&first) != value {
-        values.insert("sources".into(), PanelValue::Selection(Vec::new()));
+        for field in ["sources", super::SURFACES] {
+            values.insert(field.into(), PanelValue::Selection(Vec::new()));
+        }
     }
+}
+
+pub(super) fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
+    let PartFeatureDefinition::Mirror(d) = def else {
+        return InitialPanelValues::new();
+    };
+    let r = d.recipe();
+    let (mode, operation) = mirror_labels(r.mode, r.solid_operation);
+    let sources = match r.mode {
+        MirrorMode::Features => feature_values(&r.sources),
+        MirrorMode::Solid => body_values(r.target_body.iter().chain(&r.additional_target_bodies)),
+    };
+    panel_map([
+        ("sources", sources),
+        ("mirror_plane", sel_val(vec![mirror_plane_tag(r)])),
+        ("mode", choice_value(mode)),
+        ("operation", choice_value(operation)),
+        ("remove_original", PanelValue::Toggle(r.remove_original)),
+        ("creation_method", choice_value(r.compute_method.label())),
+        (super::SURFACES, feature_values(&r.included_surfaces)),
+    ])
+}
+
+fn mirror_plane_tag(r: &MirrorRecipe) -> String {
+    match r.plane_ref {
+        Some(MirrorPlaneRef::Origin(MirrorOriginPlane::Xy)) => "origin/plane/xy".into(),
+        Some(MirrorPlaneRef::Origin(MirrorOriginPlane::Xz)) => "origin/plane/xz".into(),
+        Some(MirrorPlaneRef::Origin(MirrorOriginPlane::Yz)) => "origin/plane/yz".into(),
+        Some(MirrorPlaneRef::WorkPlane(id)) => format!("plane/{}", id.0),
+        Some(MirrorPlaneRef::Custom { origin, normal }) => {
+            format_custom_mirror_plane(origin, normal)
+        }
+        None => format_custom_mirror_plane(r.origin, r.normal),
+    }
+}
+
+fn mirror_labels(mode: MirrorMode, op: MirrorSolidOperation) -> (&'static str, &'static str) {
+    let m = if mode == MirrorMode::Features {
+        "Features"
+    } else {
+        "Solid"
+    };
+    let o = if op == MirrorSolidOperation::Join {
+        "Join"
+    } else {
+        "NewSolid"
+    };
+    (m, o)
 }

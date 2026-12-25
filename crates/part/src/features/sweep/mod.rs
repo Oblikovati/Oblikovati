@@ -4,6 +4,7 @@
 use crate::features::panel_values::{
     boolean_value, choice_value, optional_angle_value, profile_tag,
 };
+use crate::features::{body_name, field::note};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -89,6 +90,7 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         default_selected: "NewBody",
         radio: true,
     },
+    note(body_name::FIELD, "Body Name"),
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[

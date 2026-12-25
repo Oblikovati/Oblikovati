@@ -3,7 +3,8 @@
 use crate::{
     feature::sketch_coil::CoilEndTreatment,
     features::{
-        field::{choice, one_pick, quantity, size, toggle},
+        body_name,
+        field::{choice, note, one_pick, quantity, size, toggle},
         panel_input::{PanelInput, PanelRequest, PickedSketch},
         spec::{open_section, prelude::*},
     },
@@ -21,6 +22,7 @@ const SHAPE_FIELDS: &[FieldBlueprint] = &[
         &["NewBody", "Join", "Cut", "Intersect"],
         "NewBody",
     ),
+    note(body_name::FIELD, "Body Name"),
 ];
 
 const SIZE_FIELDS: &[FieldBlueprint] = &[

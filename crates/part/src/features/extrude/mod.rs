@@ -21,6 +21,8 @@ use crate::{
         work_geometry::{DatumAngle, DatumLength},
     },
     features::{
+        body_name,
+        field::note,
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             panel_map, sel_val,
@@ -72,7 +74,7 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         label: "Direction",
         options: direction::DIRECTIONS,
         default_selected: "Default",
-        radio: false,
+        radio: true,
     },
     FieldBlueprint::Quantity {
         id: "distance",
@@ -111,6 +113,7 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         default_selected: "Join",
         radio: true,
     },
+    note(body_name::FIELD, "Body Name"),
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[

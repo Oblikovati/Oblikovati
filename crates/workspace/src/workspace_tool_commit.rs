@@ -22,7 +22,8 @@ impl<F: DocumentFiles> Workspace<F> {
         doc_id: DocumentId,
         feature_id: FeatureId,
     ) -> Result<PropertyPanelSpec, WorkspaceError> {
-        let tool = self.state.edit_feature_tool(doc_id, feature_id)?;
+        let mut tool = self.state.edit_feature_tool(doc_id, feature_id)?;
+        self.show_body_name(tool.as_mut());
         let spec = tool.panel_spec();
         let _ = self.state.repl.install_tool(tool);
         Ok(spec)
@@ -39,6 +40,7 @@ impl<F: DocumentFiles> Workspace<F> {
             false => self.state.start_command_tool(command_id, mode)?,
         };
         self.start_drawing_panel(tool.as_mut())?;
+        self.show_body_name(tool.as_mut());
         let spec = tool.panel_spec();
         let _ = self.state.repl.install_tool(tool);
         Ok(spec)
@@ -53,6 +55,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let reply = self.state.repl.apply_panel_edit(field_id, value);
         self.follow_chamfer_edge(field_id);
         self.follow_extrude_side(field_id);
+        self.follow_body_name(field_id);
         self.follow_pattern_member(field_id);
         self.follow_parent_view(reply)
     }

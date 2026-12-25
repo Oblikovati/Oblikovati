@@ -7,7 +7,8 @@ use crate::{
     eval::PartEvaluationService,
     feature::{part::PartFeatureDefinition, work_geometry::DatumAngle},
     features::{
-        field::quantity,
+        body_name,
+        field::{note, quantity},
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             expr_val, panel_map, sel_val,
@@ -71,7 +72,7 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         label: "Direction",
         options: &["Default", "Flipped", "Symmetric", ASYMMETRIC],
         default_selected: "Default",
-        radio: false,
+        radio: true,
     },
     quantity("angle", "Angle A", Dimension::Angle, FULL_TURN),
     FieldBlueprint::Button {
@@ -92,6 +93,7 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         label: "Surface Output",
         default_checked: false,
     },
+    note(body_name::FIELD, "Body Name"),
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[

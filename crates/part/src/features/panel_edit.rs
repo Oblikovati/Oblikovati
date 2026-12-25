@@ -4,7 +4,7 @@
 //! An edit makes the feature again at its place in the history, through the same request as a new
 //! feature. So a panel has one meaning for each of its fields (#4308).
 use super::{
-    PartFeatureKind, PartFeatureSlice,
+    PartFeatureKind, PartFeatureSlice, body_name,
     field::FieldBlueprint,
     linked_args::{adopt_parameters, remove_parameters},
     list_field::change_sizes,
@@ -46,9 +46,12 @@ impl PartFeatureSlice {
         values: &InitialPanelValues,
     ) -> Result<bool, DomainError> {
         let (slice, shown) = shown_values(doc, id)?;
-        let merged = with_shown(&shown, values);
+        let command = spec_for(slice.kind()).meta.command_id;
+        let named = with_shown(&shown, values);
+        let mut merged = named.clone();
+        merged.remove(body_name::FIELD);
         if merged == shown {
-            return Ok(false);
+            return body_name::store(doc, eval, (command, id), &named);
         }
         slice.require_complete(doc, eval, id, &shown)?;
         let (copy, changed) = slice.rebuild(doc, eval, id, &merged)?;
@@ -60,6 +63,7 @@ impl PartFeatureSlice {
             remove_parameters(doc, &added)?;
             return Err(cause);
         }
+        body_name::store(doc, eval, (command, id), &named)?;
         Ok(true)
     }
 

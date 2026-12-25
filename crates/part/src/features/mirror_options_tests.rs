@@ -64,3 +64,30 @@ fn another_mode_starts_without_sources_and_keeps_the_plane() {
     assert_eq!(values["mirror_plane"], selected(["origin/plane/yz"]));
     assert!(!tool.panel_spec().is_valid());
 }
+
+/// The mirror of a solid also copies the surfaces that the user adds (#4402).
+#[test]
+fn a_mirror_of_a_solid_can_include_a_surface() {
+    let mut part = fixture();
+    part.add_box();
+    let solid = part.doc.features().features().last().unwrap().id().0;
+    let surface = part.add_surface(4.0, 1.0).replace("body:", "feature:");
+    let mut fields = vec![
+        ("sources", selected([&format!("feature:{solid}")])),
+        ("mirror_plane", selected(["origin/plane/yz"])),
+    ];
+    let mut alone = part.clone_of();
+    alone.panel(Kind::Mirror, &fields);
+    fields.push(("surfaces", selected([&surface])));
+    part.panel(Kind::Mirror, &fields);
+    assert_eq!(part.body_count(), alone.body_count() + 1);
+}
+
+#[test]
+fn only_a_mirror_of_a_solid_has_surfaces() {
+    let shown = |mode| {
+        let values = panel_map([("mode", chosen(mode))]);
+        is_shown("Pattern.Mirror", "surfaces", &values)
+    };
+    assert!(shown("Solid") && !shown("Features"));
+}

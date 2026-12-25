@@ -5,6 +5,7 @@
 //! fields here and makes the contract arguments. A field that a slice does not read is an
 //! error, because the user would see a value that has no effect (#4308).
 use super::{
+    body_name,
     list_field::{RowSpec, StepSpec},
     spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, SectionBlueprint},
     wire_helpers::{json_opt_length_cm, wire_err},
@@ -101,7 +102,10 @@ impl<'a> PanelInput<'a> {
         let fields = self.sections.iter().flat_map(|section| section.fields);
         // A button changes other fields and has no value of its own.
         let fields = fields.filter(|field| !matches!(field, FieldBlueprint::Button { .. }));
-        let unread = fields.map(|field| field.id());
+        // The part keeps the name of a body; it is not an argument of the feature.
+        let unread = fields
+            .map(|field| field.id())
+            .filter(|id| *id != body_name::FIELD);
         let unread: Vec<_> = unread.filter(|id| !self.read.contains(id)).collect();
         match unread.is_empty() {
             true => Ok(request),
