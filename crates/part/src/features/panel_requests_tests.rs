@@ -144,18 +144,30 @@ fn the_sweep_panel_follows_the_path_that_has_the_selected_curve() {
     ];
     // The panel does not show the twist of a fixed section, thus the value has no effect.
     part.panel(Kind::Sweep, &twisted);
-    let id = part.doc.features().features().last().unwrap().id();
     part.assert_volume(6.0);
-    let surface = [
-        ("surface".to_owned(), ON),
-        ("boolean".to_owned(), chosen("Join")),
-        ("orientation".to_owned(), chosen("Follow Path")),
-        ("twist".to_owned(), typed("0 deg")),
-    ]
-    .into();
-    PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &surface)
-        .expect("a surface has no operation");
-    part.assert_volume(3.0);
+}
+
+#[test]
+fn a_sweep_with_a_surface_output_uses_no_operation() {
+    let mut part = box_part();
+    let mut circle = Sketch2D::default();
+    circle.add_point(SketchEntityId(1), [1.0, 0.0]).unwrap();
+    circle
+        .add_circle(SketchEntityId(2), SketchEntityId(1), 0.2)
+        .unwrap();
+    let circle = part.doc.add_sketch("Circle", SketchPlane::xy(), circle);
+    let profile = format!("sketch:{}", circle.unwrap().0);
+    let path = format!("sketch:{}/entity/26", add_path(&mut part));
+    let values = [
+        ("profile", selected([&profile])),
+        ("path", selected([&path])),
+        ("surface", ON),
+        // The panel hides this field, thus the value of the time before has no effect.
+        ("boolean", chosen("Join")),
+    ];
+    let made = part.panel(Kind::Sweep, &values);
+    assert_eq!(made["name"], "SweepSrf1", "{made}");
+    assert_eq!(part.body_count(), 2);
 }
 
 #[test]
