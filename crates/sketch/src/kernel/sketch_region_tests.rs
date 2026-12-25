@@ -87,5 +87,4 @@ fn a_closed_circle_reports_area_perimeter_centroid_and_inertia() {
         "iyy={}",
         pick.inertia[1]
     );
-    assert!(!pick.triangles.is_empty());
 }

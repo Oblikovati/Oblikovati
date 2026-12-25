@@ -65,6 +65,30 @@ f 1/1/1 2/2/1 3/3/1 4/4/1
     assert!((roundtrip.surface_area() - 4.0).abs() < 1e-9);
 }
 
+/// The arrow has its inner corner opposite its first corner, and it is in an oblique plane.
+#[test]
+fn an_obj_polygon_that_is_not_convex_keeps_its_area_and_its_side() {
+    let corners = [[0.0, 0.0], [4.0, 1.0], [1.0, 1.0], [1.0, 4.0]];
+    for start in 0..4 {
+        let vertices = (0..4).map(|at| corners[(start + at) % 4]);
+        let lines = vertices.map(|[x, y]| format!("v {x} {y} {}\n", x + 2.0 * y));
+        let obj = lines.collect::<String>() + "f 1 2 3 4\n";
+        let mesh = TriangleMesh::from_obj_str(&obj).expect("arrow");
+        // The plane z = x + 2y makes each area larger by the length of [-1, -2, 1].
+        let expected = 3.0 * 6.0_f64.sqrt();
+        assert!((mesh.surface_area() - expected).abs() < 1e-12, "{start}");
+        assert!(mesh.face_normals().iter().all(|normal| normal[2] > 0.0));
+    }
+}
+
+#[test]
+fn an_obj_polygon_with_sides_that_cross_is_refused_with_its_line() {
+    let bow = "v 0 0 0\nv 2 2 0\nv 2 0 0\nv 0 2 0\nf 1 2 3 4\n";
+    let refused = TriangleMesh::from_obj_str(bow).expect_err("a bow tie");
+    let text = refused.to_string();
+    assert!(text.contains("line 5") && text.contains("cross"), "{text}");
+}
+
 #[test]
 fn obj_parse_rejects_bad_indices_and_non_finite() {
     assert!(TriangleMesh::from_obj_str("v 0 NaN 0\n").is_err());

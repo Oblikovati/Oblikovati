@@ -3182,7 +3182,6 @@ dependencies = [
  "martensite-tkgeomalgo",
  "martensite-tkgeombase",
  "martensite-tkmath",
- "martensite-tkmesh",
  "martensite-tkservice",
  "martensite-tktopalgo",
  "martensite-tkv3d",
