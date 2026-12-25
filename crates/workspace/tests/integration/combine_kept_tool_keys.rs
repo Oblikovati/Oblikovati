@@ -7,7 +7,10 @@ use crate::{
 };
 use oblikovati_api::{
     json::EmptyObject,
-    wire::{BodyInfo, ConvexityEdgesArgs, FaceFacetsArgs, METHOD_FEATURES_ADD},
+    wire::{
+        BodyInfo, ConvexityEdgesArgs, FaceFacetsArgs, METHOD_BODY_BIND_TRANSIENT_KEY,
+        METHOD_FEATURES_ADD,
+    },
 };
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -39,9 +42,21 @@ fn bodies(part: &mut TestPart) -> Vec<BodyInfo> {
     listed.expect("body.list").bodies.unwrap_or_default()
 }
 
-fn keys_of(body: &BodyInfo) -> BTreeSet<&String> {
-    let faces = body.face_keys.iter().flatten();
-    faces.chain(body.edge_keys.iter().flatten()).collect()
+/// The keys of the faces, the edges, and the vertices of the body at `body_index`. The list of
+/// `model.referenceKeys` has no vertices, thus the numbers of the entities give the keys.
+fn keys_by_kind(part: &mut TestPart, body_index: i64) -> [BTreeSet<String>; 3] {
+    let host = part.host();
+    let mut keys = [const { BTreeSet::new() }; 3];
+    for number in 1.. {
+        let args = json!({"bodyIndex": body_index, "transientKey": number});
+        let entity = call(&host, METHOD_BODY_BIND_TRANSIENT_KEY, args);
+        let kinds = ["face", "edge", "vertex"];
+        let Some(kind) = kinds.iter().position(|kind| entity["kind"] == *kind) else {
+            break;
+        };
+        keys[kind].insert(entity["key"].as_str().expect("a key").to_owned());
+    }
+    keys
 }
 
 /// The key of the convex edge with its middle at `point`, in centimetres.
@@ -80,11 +95,14 @@ fn face_at_x0(part: &mut TestPart, body: &BodyInfo) -> String {
 fn a_combine_with_kept_tools_gives_no_key_to_two_bodies() {
     for operation in ["join", "cut", "intersect"] {
         let mut part = combined_part(operation, true);
-        let bodies = bodies(&mut part);
-        assert_eq!(bodies.len(), 2, "{operation}");
-        let tool = keys_of(&bodies[0]);
-        let shared: Vec<_> = tool.intersection(&keys_of(&bodies[1])).copied().collect();
-        assert!(shared.is_empty(), "{operation}: shared keys {shared:?}");
+        assert_eq!(bodies(&mut part).len(), 2, "{operation}");
+        let bodies = [0, 1].map(|index| keys_by_kind(&mut part, index));
+        assert_eq!(bodies[0].each_ref().map(BTreeSet::len), [6, 12, 8]);
+        for (tool, combined) in bodies[0].iter().zip(&bodies[1]) {
+            assert!(!combined.is_empty(), "{operation}");
+            let shared: Vec<_> = tool.intersection(combined).collect();
+            assert!(shared.is_empty(), "{operation}: shared keys {shared:?}");
+        }
     }
 }
 
