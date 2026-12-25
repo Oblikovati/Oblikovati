@@ -129,3 +129,22 @@ fn a_click_on_the_dimension_line_opens_its_value() {
     click(&mut rt, [1.5, 0.5]);
     assert!(!rt.click_is_for_dimension_line(on_line), "places the text");
 }
+
+/// Ellipse-18: the warning window has the reason, and the tool still asks for geometry.
+#[test]
+fn a_refused_size_keeps_the_prompt_of_the_tool() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = sloping_line();
+    place(&mut rt);
+    let label = rt.newest_dimension().expect("dimension");
+    let value = GuiDimensionValue {
+        sketch: label.sketch,
+        constraint: label.constraint,
+        expression: "no_such_parameter".into(),
+    };
+    let before = label.expression.clone();
+    rt.handle_shell_action(&GuiShellAction::EditDimensionValue(value));
+    assert_eq!(rt.status_message, "Select an entity");
+    let kept = &rt.newest_dimension().expect("dimension").expression;
+    assert_eq!(*kept, before);
+}

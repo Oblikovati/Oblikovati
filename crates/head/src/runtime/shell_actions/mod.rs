@@ -154,7 +154,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::EditDimensionValue(value) => {
                 let edited = self.edit_dimension_value(value);
                 // The editor closed when it sent the value; the user corrects the text there.
-                edited.inspect_err(|cause| self.shell.reject_dimension_edit(value, cause))
+                let shown =
+                    edited.inspect_err(|cause| self.shell.reject_dimension_edit(value, cause));
+                self.prompt_after_refused_size(shown)
             }
             _ => self.run_file_action(action),
         }

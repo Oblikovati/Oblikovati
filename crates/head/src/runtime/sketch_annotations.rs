@@ -125,6 +125,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
+    /// The warning window tells the reason of a refused size. The Dimension tool still waits for
+    /// geometry, thus the status bar keeps its prompt.
+    pub(super) fn prompt_after_refused_size(
+        &mut self,
+        edited: Result<(), String>,
+    ) -> Result<(), String> {
+        if edited.is_ok() || !self.dimension_tool_is_active() {
+            return edited;
+        }
+        self.show_sketch_tool_panel();
+        Ok(())
+    }
+
     /// Run `Sketch.ShowConstraints` or `Sketch.ShowDegreesOfFreedom`; false for other commands.
     pub(super) fn try_toggle_sketch_marks(&mut self, command: &str) -> Result<bool, String> {
         let toggled = self.workspace.toggle_sketch_marks(command);
