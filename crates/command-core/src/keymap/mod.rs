@@ -2,18 +2,19 @@
 //! Ordered command bindings and validated customization overlays.
 mod action_ids;
 mod chord;
-mod context;
 mod keyboard;
 mod overlay;
 use crate::router::{BindableOperation, BindingScope, KeyboardRouter, ShortcutChord};
 pub use chord::{format_chord, parse_chord};
-pub use context::{ChordMatchOutcome, ChordSequenceMatcher, DEFAULT_CHORD_TIMEOUT, KeymapContext};
 pub use keyboard::PhysicalKey;
 use oblikovati_api::{
     types::{SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT},
     wire::{BindingInfo, KeymapExport},
 };
 use std::collections::{BTreeMap, BTreeSet};
+
+/// Authoring context that limits where a keyboard shortcut works.
+pub type KeymapContext = crate::cmdline::CommandContext;
 
 /// Desktop keyboard preferences, including the separate default alias choice.
 #[derive(Clone, Debug, Default, PartialEq)]

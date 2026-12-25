@@ -50,8 +50,7 @@ pub use cmdline::{
 };
 pub use color_scheme::{ColorScheme, ColorSchemeRegistry};
 pub use keymap::{
-    ChordMatchOutcome, ChordSequenceMatcher, DEFAULT_CHORD_TIMEOUT, Keymap, KeymapAction,
-    KeymapContext, KeymapPreferenceAccess, KeymapPreferences, PhysicalKey,
+    Keymap, KeymapAction, KeymapContext, KeymapPreferenceAccess, KeymapPreferences, PhysicalKey,
 };
 pub use marking_menu::{
     MarkingMenuDisplay, MarkingMenuOverflow, MarkingMenuPreferenceAccess, MarkingMenuStyle,
