@@ -25,7 +25,10 @@ const CORNER: i16 = 60;
 
 /// Close a panel with the mark on its tab, which is there while the tab is in front.
 fn close_tab(world: &mut BddWorld, name: &str) {
-    click(world, "tab", name);
+    // A second click on the tab in front could be a double-click, thus it gets none.
+    if !await_control(world, "tab", name).checked {
+        click(world, "tab", name);
+    }
     let tab = await_control(world, "tab", name).bounds;
     let [x, y, width, height] = tab.expect("a tab on the screen");
     let mark = [x + width - CLOSE, y + height / 2];

@@ -88,6 +88,8 @@ fn field_keeps_query(world: &mut BddWorld) {
 /// The application keeps an open field from the scenario before: the first click on the close
 /// control removes the query, and the second one closes the field.
 pub(super) fn start_closed(world: &mut BddWorld) {
+    // The browser is away for some frames while a document opens; its field comes back with it.
+    let _ = await_control(world, "button", "Find in Model Browser");
     if let Ok(field) = control(world, "text", FIELD) {
         if !field.value.is_empty() {
             clear_query(world);

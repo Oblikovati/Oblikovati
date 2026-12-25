@@ -254,6 +254,7 @@ fn expand_bodies(world: &mut BddWorld) {
 
 #[given("the Solid Bodies folder is visible in the model browser")]
 fn folder_is_listed(world: &mut BddWorld) {
+    tree::set_open(world, ["Solid Bodies", BODY], true);
     tree::expect_rows(world, &["Solid Bodies"], true);
 }
 

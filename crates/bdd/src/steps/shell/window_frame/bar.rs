@@ -69,10 +69,19 @@ fn bar_is_at_top(world: &mut BddWorld) {
 #[then("quick access command icons sit at the leading side of the application bar")]
 fn quick_access_leads(world: &mut BddWorld) {
     let [left, top, width, _] = bounds(world);
+    let is_leading = |[x, y, ..]: [i16; 4]| x < left + width / 2 && y < top + BAR;
     for name in QUICK_ACCESS {
-        let [x, y, ..] = place_of(world, "button", name);
-        let is_leading = x < left + width / 2 && y < top + BAR;
-        assert!(is_leading, "{name}: expected it at the left, got {x}, {y}");
+        // The Home page has buttons with the same names below the bar.
+        eventually("quick access button", || {
+            let nodes = nodes(world);
+            let same = nodes
+                .iter()
+                .filter(|it| it.role.contains("button") && it.name == name);
+            let places: Vec<_> = same.filter_map(|it| it.bounds).collect();
+            let found = places.iter().any(|place| is_leading(*place));
+            let message = || format!("{name}: expected it at the left of the bar, got {places:?}");
+            found.then_some(()).ok_or_else(message)
+        });
     }
 }
 

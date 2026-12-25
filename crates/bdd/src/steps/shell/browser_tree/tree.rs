@@ -118,7 +118,12 @@ pub(super) fn count_rows(world: &BddWorld, start: &str) -> usize {
 pub(super) fn expect_chosen(world: &BddWorld, start: &str, chosen: bool) {
     eventually("chosen row", || {
         let row = row(world, start);
-        let message = || format!("expected chosen = {chosen}, got {row:?}");
+        let message = || {
+            let mut marked = rows(world);
+            marked.retain(|it| it.checked);
+            let marked: Vec<_> = marked.into_iter().map(|it| it.name).collect();
+            format!("expected chosen = {chosen}, got {row:?}; chosen rows: {marked:?}")
+        };
         (row.checked == chosen).then_some(()).ok_or_else(message)
     });
 }
