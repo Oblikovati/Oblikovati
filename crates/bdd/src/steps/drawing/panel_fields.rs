@@ -15,6 +15,16 @@ pub(crate) fn choose_option(world: &mut BddWorld, label: &str, option: &str) {
     expect::field_value(world, label, option);
 }
 
+/// Show the fields of a panel section. A section that the user opened before stays open.
+pub(crate) fn open_section(world: &mut BddWorld, title: &str, first_field: &str) {
+    let _ = wait_for_widget(world, title);
+    let nodes = world.query_widgets().unwrap_or_default();
+    if !nodes.iter().any(|node| node.name == first_field) {
+        crate::steps::shell::shared::click_control(world, title);
+    }
+    expect::text_shown(world, &[first_field]);
+}
+
 /// Replace the text of a field with the keyboard.
 pub(crate) fn enter_text(world: &mut BddWorld, label: &str, text: &str) {
     let _ = wait_for_widget(world, label);

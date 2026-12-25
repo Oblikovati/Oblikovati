@@ -13,6 +13,7 @@ use crate::{
             view_ui::{marks, middle, panel_offers, view_of_kind, view_on_screen, wait_for_marks},
         },
         expect,
+        shell::shared::click_control,
     },
     wait::wait_for,
     world::BddWorld,
@@ -199,7 +200,7 @@ fn finish_is_available(world: &mut BddWorld) {
 
 #[when("I finish the sketch without modifying it")]
 fn finish_sketch(world: &mut BddWorld) {
-    click_dialog_button_live(world, "Finish Sketch");
+    click_control(world, "Finish Sketch");
 }
 
 #[then("the drawing returns with the section view and cutting indicator still visible")]
