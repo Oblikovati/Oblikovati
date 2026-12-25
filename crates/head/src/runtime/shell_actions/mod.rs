@@ -42,6 +42,7 @@ use oblikovati_api::wire::{
 use oblikovati_foundation::DocumentSketchId;
 use oblikovati_gui::{GuiShellAction, GuiSketchLineStyle, GuiViewCommand};
 use oblikovati_workspace::DocumentFiles;
+pub(super) use part_analysis::is_plane_item;
 use requests::WireRequest;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {

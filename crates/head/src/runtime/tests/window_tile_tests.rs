@@ -90,12 +90,11 @@ fn assert_complete(picture: &oblikovati_gui::GuiAtlas) {
     assert!(middle.abs_diff(width / 2) < 8, "{middle} of {width}");
 }
 
-/// The number of pixels of a picture that are not background. The background is a gradient from
-/// the top to the bottom, and the first pixel of each row shows it.
-fn covered(picture: &oblikovati_gui::GuiAtlas) -> usize {
-    let rows = picture.rgba.chunks(picture.extent[0] as usize);
-    let shown = rows.map(|row| row.iter().filter(|it| **it != row[0]).count());
-    shown.sum()
+/// The number of pixels that are different in two pictures of one window.
+fn changed(before: &oblikovati_gui::GuiAtlas, after: &oblikovati_gui::GuiAtlas) -> usize {
+    assert_eq!(before.extent, after.extent);
+    let pairs = before.rgba.iter().zip(after.rgba.iter());
+    pairs.filter(|(old, new)| old != new).count()
 }
 
 #[test]
@@ -103,7 +102,7 @@ fn a_window_behind_the_front_one_shows_its_work_plane_and_its_client_graphics() 
     let _guard = lock_gui_runtime();
     let (mut rt, [left, right]) = two_blocks();
     let tiles = arrange(&mut rt, GuiWindowArrangement::VerticalTile);
-    let bare = covered(&picture_of(&mut rt, &tiles[0]));
+    let bare = picture_of(&mut rt, &tiles[0]);
     let activate = |rt: &mut Runtime, id: u64| {
         call_wire(rt, METHOD_DOCUMENTS_ACTIVATE, json!({"id": id}));
     };
@@ -111,20 +110,22 @@ fn a_window_behind_the_front_one_shows_its_work_plane_and_its_client_graphics() 
     let plane = json!({"kind": "plane-offset", "refs": ["origin/plane/xy"], "offset": "30 mm"});
     call_wire(&mut rt, METHOD_WORK_PLANES_CREATE, plane);
     activate(&mut rt, right);
-    let with_plane = covered(&picture_of(&mut rt, &tiles[0]));
-    assert!(with_plane > bare, "{with_plane} pixels after {bare}");
+    let overlay = rt.window_work_overlay(left, 10.).unwrap();
+    assert_eq!(overlay.planes.len(), 1, "{overlay:?}");
+    let with_plane = picture_of(&mut rt, &tiles[0]);
+    let pixels = changed(&bare, &with_plane);
+    assert!(pixels > 500, "the work plane changes {pixels} pixels");
     activate(&mut rt, left);
-    let corners = [-9., -9., 5., 9., -9., 5., 0., 9., 5.];
+    // Just above the block, in centimeters: farther away it is behind the eye.
+    let corners = [-1., -1., 1.2, 3., -1., 1.2, 1., 2., 1.2];
     let mesh = json!({"kind": "triangles", "coordinates": corners});
     let node = json!({"id": "mesh", "primitives": [mesh]});
     let group = json!({"clientId": "fea", "nodes": [node]});
     call_wire(&mut rt, METHOD_CLIENT_GRAPHICS_SET, group);
     activate(&mut rt, right);
-    let with_graphics = covered(&picture_of(&mut rt, &tiles[0]));
-    assert!(
-        with_graphics > with_plane,
-        "{with_graphics} pixels after {with_plane}"
-    );
+    assert_eq!(rt.window_graphics(left).unwrap().len(), 1);
+    let pixels = changed(&with_plane, &picture_of(&mut rt, &tiles[0]));
+    assert!(pixels > 500, "the graphics change {pixels} pixels");
 }
 
 #[test]

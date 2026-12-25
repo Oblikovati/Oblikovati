@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Work planes, work axes, work points, and the outline of the selected items (#4308).
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, shell_actions::is_plane_item};
 use oblikovati_api::{
     types::{Rgba, TOKEN_PLANE_FAINT, TOKEN_PLANE_FILL, TOKEN_PLANE_SELECTED, ThemeToken},
     wire::ObjectVisibilityView,
@@ -20,6 +20,8 @@ const AXIS_COLOR: Rgba = Rgba {
 };
 const AXIS_WIDTH: f32 = 1.5;
 const SELECTED_WIDTH: f32 = 3.0;
+/// How much a selected plane covers the model behind it.
+const SELECTED_FILL: f32 = 0.3;
 /// Half the size of the cross of a point, as a part of the view height.
 const CROSS_RATIO: f64 = 0.008;
 
@@ -163,7 +165,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn outline_items(&mut self, overlay: &mut WorkOverlay, items: &[String], style: (&Rgba, f64)) {
         for item in items.iter().filter(|item| has_outline(item)) {
             match self.outline_of(item) {
-                Ok(lines) => overlay.add_outline(&lines, style),
+                Ok(lines) => {
+                    overlay.fill_plane(item, &lines, style.0);
+                    overlay.add_outline(&lines, style);
+                }
                 Err(cause) => self.status_message = format!("{item:?} is not shown: {cause}"),
             }
         }
@@ -238,6 +243,24 @@ impl WorkOverlay {
                 let arms = points.iter().flat_map(|at| cross_at(*at, cross));
                 self.lines.extend(arms.map(|arm| solid(arm, &AXIS_COLOR)));
             }
+        }
+    }
+
+    /// A selected plane is a surface, also when its own display is off. Four thin lines did not
+    /// tell a plane from a sketch rectangle (#4404).
+    fn fill_plane(&mut self, item: &str, lines: &[[[f64; 3]; 2]], color: &Rgba) {
+        let &[[a, _], [b, _], [c, _], [d, _]] = lines else {
+            return;
+        };
+        if is_plane_item(item) {
+            self.planes.push(ViewportDatumPlane {
+                corners: [a, b, c, d],
+                fill: Rgba {
+                    a: SELECTED_FILL,
+                    ..color.clone()
+                },
+                border: color.clone(),
+            });
         }
     }
 
