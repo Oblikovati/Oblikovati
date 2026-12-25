@@ -127,6 +127,20 @@ fn an_insert_leaves_one_turn_about_the_common_axis() {
 }
 
 #[test]
+fn an_insert_of_origin_axes_puts_the_origins_together() {
+    let (mut assembly, _) = blocks(&[[5.0, 3.0, 7.0]]);
+    let axis = |occurrence: u64| json!({"occurrence": occurrence, "entity": "Z Axis"});
+    let request = json!({"a": axis(1), "b": axis(2), "offset": 2, "aligned": true});
+    let added = constrain(
+        &mut assembly,
+        METHOD_ASSEMBLY_CONSTRAINTS_ADD_INSERT,
+        request,
+    );
+    assert_eq!(added.health, "healthy");
+    near(position(&assembly.component(2)), [0.0, 0.0, 2.0]);
+}
+
+#[test]
 fn three_faces_fix_a_block_and_a_repeated_mate_is_over_constrained() {
     let part = block([1.0; 3]);
     let sides = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], UP].map(|along| face(&part, along));

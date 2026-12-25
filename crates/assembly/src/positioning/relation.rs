@@ -143,11 +143,14 @@ pub(crate) fn flush(mut base: Relation, offset: f64) -> Result<Relation, String>
     Ok(base)
 }
 
-/// Two circular edges on one axis, with their planes at an offset.
+/// Two circular edges on one axis, with their planes at an offset. An origin axis has a point too,
+/// thus it stands for a circle about the origin.
 pub(crate) fn insert(mut base: Relation, offset: f64, aligned: bool) -> Result<Relation, String> {
     let (a, b) = (base.a.primitive, base.b.primitive);
-    if a.form != Form::Circle || b.form != Form::Circle {
-        return Err(wrong_pair("insert", "two circular edges", &a, &b));
+    let has_seat = |side: &Primitive| matches!(side.form, Form::Circle | Form::OriginAxis);
+    if !(has_seat(&a) && has_seat(&b)) {
+        let expected = "two circular edges or origin axes";
+        return Err(wrong_pair("insert", expected, &a, &b));
     }
     let sense = if aligned { 1.0 } else { -1.0 };
     base.rows = vec![

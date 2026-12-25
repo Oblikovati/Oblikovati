@@ -12,6 +12,8 @@ use oblikovati_part::ReferenceShape;
 pub(crate) enum Form {
     Point,
     Axis,
+    /// An axis of the origin of a component; its point is the origin.
+    OriginAxis,
     Plane,
     Circle,
     Cylinder,
@@ -73,7 +75,10 @@ impl Primitive {
     }
 
     pub(crate) fn has_axis(&self) -> bool {
-        matches!(self.form, Form::Axis | Form::Circle | Form::Cylinder)
+        matches!(
+            self.form,
+            Form::Axis | Form::OriginAxis | Form::Circle | Form::Cylinder
+        )
     }
 
     pub(crate) fn is_point(&self) -> bool {
@@ -85,6 +90,7 @@ impl Primitive {
         match self.form {
             Form::Point => "a point",
             Form::Axis => "an axis",
+            Form::OriginAxis => "an origin axis",
             Form::Plane => "a plane",
             Form::Circle => "a circular edge",
             Form::Cylinder => "a cylindrical face",
