@@ -6,6 +6,8 @@ use oblikovati_command_core::SketchAnnotation;
 use oblikovati_gui::{GuiShellAction, GuiViewportMenuRow};
 use oblikovati_workspace::DocumentFiles;
 
+const TRANSFORM: &str = "Sketch3D.Transform";
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The rows for the clicked mark or the clicked item, and the rows for all marks.
     pub(in crate::runtime) fn spatial_mark_rows(&self) -> Vec<GuiViewportMenuRow> {
@@ -20,6 +22,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ],
             None => self.item_relation_rows(),
         };
+        rows.push(row(
+            "3D Transform",
+            GuiShellAction::RunCommand(TRANSFORM.into()),
+        ));
         let marks = GuiShellAction::SetSketchConstraintMarks;
         rows.push(row("Show All Constraints", marks(true)));
         rows.push(row("Hide All Constraints", marks(false)));
