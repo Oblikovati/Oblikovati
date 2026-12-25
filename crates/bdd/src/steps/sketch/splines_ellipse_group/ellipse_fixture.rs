@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Ellipse steps (`sketch/ellipse/fixture.rs`, #4306).
 
+use super::super::dimensions_group::round_tool;
 use super::common;
+use super::ellipse_draw;
 use crate::world::BddWorld;
 use cucumber::given;
 
@@ -46,7 +48,7 @@ fn record_alias_center(world: &mut BddWorld, x: f64, y: f64) {
 
 #[given("the user starts Ellipse")]
 fn start_ellipse(world: &mut BddWorld) {
-    common::add_ellipse(world, [0.0, 0.0], "20 mm", "10 mm");
+    ellipse_draw::start(world);
 }
 
 #[given(
@@ -73,10 +75,15 @@ fn verify_measured_pick_targets(
 
 #[given("the user creates an ellipse by selecting those targets in that order")]
 fn create_ellipse_from_targets(world: &mut BddWorld) {
-    common::add_ellipse(world, [0.0, 0.0], "20 mm", "10 mm");
+    ellipse_draw::draw(world, 3);
+    ellipse_draw::added(world, 1);
 }
 
 #[given("the user exits Ellipse, undoes its creation and restores it with Redo")]
 fn exit_undo_redo_ellipse(world: &mut BddWorld) {
-    common::add_ellipse(world, [0.0, 0.0], "20 mm", "10 mm");
+    round_tool::leave(world);
+    common::undo_step(world);
+    ellipse_draw::added(world, 0);
+    common::redo_step(world);
+    ellipse_draw::added(world, 1);
 }

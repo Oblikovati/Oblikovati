@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Ellipse steps (`sketch/ellipse/dimension_lifecycle.rs`, #4306).
 
+use super::super::dimensions_group::annotation;
+use super::super::dimensions_group::round_tool;
 use super::common;
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -10,7 +12,8 @@ use cucumber::{given, then, when};
     "the recorded ellipse has major-radius annotation 8 and minor radius approximately 2.979 mm"
 )]
 fn recorded_ellipse(world: &mut BddWorld) {
-    common::add_ellipse(world, [0.0, 0.0], "20 mm", "10 mm");
+    expect::sketch_has(world, "ellipse", 1);
+    annotation::shown(world, &["8"]);
 }
 
 #[when("General Dimension selects its curve and places the vertical center-to-axis dimension")]
@@ -80,39 +83,42 @@ fn ellipse_remains(_world: &mut BddWorld) {
 
 #[given("the recorded ellipse has a driving minor-radius dimension storing 4 mm")]
 fn dimensioned_ellipse(world: &mut BddWorld) {
-    common::add_ellipse(world, [0.0, 0.0], "20 mm", "10 mm");
+    annotation::shown(world, &["8", "4"]);
 }
 
 #[when(
     "General Dimension opens the minor-radius dimension and 0 followed by Return attempts an edit"
 )]
 fn reject_zero(world: &mut BddWorld) {
+    round_tool::reopen(world, "4");
+    round_tool::type_keys(world, "0");
     common::tap_key_step(world, "Return");
 }
 
 #[when("Cancel dismisses the failure window")]
 fn dismiss_refusal(world: &mut BddWorld) {
-    common::tap_key_step(world, "Escape");
+    common::click_ui(world, "Cancel");
 }
 
 #[then("General Dimension remains active with annotations 8 and 4 visible")]
-fn dimensions_remain(_world: &mut BddWorld) {
-    expect::not_implemented("General Dimension remains active with annotations 8 and 4 visible");
+fn dimensions_remain(world: &mut BddWorld) {
+    round_tool::asks_for_geometry(world);
+    annotation::shown(world, &["8", "4"]);
 }
 
 #[when("the minor-radius dimension is reopened")]
 fn reopen_minor(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Ellipse");
+    annotation::click(world, "4");
 }
 
 #[then("its stored expression is 4 mm")]
 fn retained_minor_value(world: &mut BddWorld) {
-    expect::text_shown(world, &["4 mm"]);
+    expect::field_value(world, "Value", "4 mm");
 }
 
 #[when("Escape closes the editor and another Escape exits the command")]
 fn close_dimension_command(world: &mut BddWorld) {
-    common::tap_key_step(world, "Escape");
+    annotation::escape(world, 2);
 }
 
 #[then("Ready appears and the ellipse remains visible")]
