@@ -28,6 +28,8 @@ pub struct DeclarativeCommandWindow {
     /// The text started with a key in the viewport, not with a click into the command line.
     pub(super) from_viewport: bool,
     pub(super) had_keyboard: bool,
+    /// The input had the keyboard in the last frame. The input widget drops it on Escape.
+    pub(super) keyboard_before: bool,
     pub(super) last_scrollback_len: usize,
 }
 
@@ -46,6 +48,7 @@ impl Default for DeclarativeCommandWindow {
             cursor_to_end: false,
             from_viewport: false,
             had_keyboard: false,
+            keyboard_before: false,
             last_scrollback_len: 0,
         }
     }

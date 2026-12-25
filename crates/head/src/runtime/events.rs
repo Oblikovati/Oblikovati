@@ -53,7 +53,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.exit_requested = true;
     }
 
-    fn try_route_pointer_event(&mut self, event: &ViewportEvent) -> bool {
+    pub(super) fn try_route_pointer_event(&mut self, event: &ViewportEvent) -> bool {
         if let ViewportEvent::Input(ViewportInput::Motion { position, .. }) = event {
             self.note_cursor(*position);
             self.frame.marks.entity_first = self.entity_has_priority(*position);
@@ -76,6 +76,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(position) = input_routing::left_button_press_position(event) else {
             return false;
         };
+        self.note_text_press(position);
         let is_taken = self.try_route_pick_click(position)
             || self.try_pick_base_plane(position)
             || self.try_route_sketch_click(position, input_routing::extends_selection(event))

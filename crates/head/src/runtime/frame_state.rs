@@ -29,6 +29,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) normal_debug: bool,
     pub(super) mesh_colors: (bool, bool),
     pub(super) want_text_input: bool,
+    /// The frame in which the user pressed a text field; the field takes the keys some frames later.
+    pub(super) text_press: Option<u64>,
     /// The user does not want the editor for each new dimension.
     pub(super) places_dimension_only: bool,
     pub(super) popup_open: bool,

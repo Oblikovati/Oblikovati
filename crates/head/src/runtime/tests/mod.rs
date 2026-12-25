@@ -3,6 +3,7 @@
 //! keyboard routing, Model Browser unified edit, `AccessKit`, and zero-Martensite isolation.
 
 mod accessibility_tests;
+mod alias_key_tests;
 mod angle_field_tests;
 mod api_inventory_tests;
 mod appearance_windows_tests;

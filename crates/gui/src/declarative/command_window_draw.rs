@@ -14,7 +14,7 @@ pub(super) fn draw_window(
     repl: &CommandRepl,
     events: &mut Vec<DeclarativeGuiEvent>,
 ) {
-    window_state.had_keyboard = false;
+    window_state.keyboard_before = std::mem::take(&mut window_state.had_keyboard);
     if !window_state.open.is_open() {
         return;
     }
@@ -157,11 +157,9 @@ fn draw_input_row(
     if std::mem::take(&mut window_state.focus_input_next) {
         ui.set_keyboard_focus_here();
     }
-    let had_keyboard = window_state.had_keyboard;
     let entered = build_input_widget(window_state, ui);
     window_state.had_keyboard = ui.is_item_active();
-    // The input widget itself drops the keyboard on Escape, thus the last frame counts for it.
-    if had_keyboard && ui.is_key_pressed_no_repeat(Key::Escape) {
+    if window_state.keyboard_before && ui.is_key_pressed_no_repeat(Key::Escape) {
         window_state.handle_escape(events);
     } else if window_state.had_keyboard {
         handle_keys(window_state, ui, repl);
