@@ -37,18 +37,6 @@ const UNAVAILABLE: &[(&str, &str)] = &[
     ("fillVoids", "false; the engine does not fill a void"),
 ];
 
-const ENVELOPE_TYPES: [(&str, SimplifyEnvelopeType); 3] = [
-    ("orthogonalBox", SimplifyEnvelopeType::OrthogonalBoundingBox),
-    (
-        "orientedBox",
-        SimplifyEnvelopeType::OrientedMinimumBoundingBox,
-    ),
-    (
-        "orientedCylinder",
-        SimplifyEnvelopeType::OrientedMinimumBoundingCylinder,
-    ),
-];
-
 /// The diagonal that a recipe without a size limit keeps; it has no effect.
 const NO_LIMIT_CM: f64 = 1.0;
 
@@ -70,7 +58,7 @@ pub(crate) fn wire_add(
     recipe.exclude_by_size = limit.is_some();
     recipe.max_diagonal_cm = limit.unwrap_or(NO_LIMIT_CM);
     recipe.envelope_mode = envelope_mode(v)?;
-    recipe.envelope_type = named_arg(v, "envelopeType", &ENVELOPE_TYPES, SUBJECT)?;
+    recipe.envelope_type = named_arg(v, "envelopeType", &SimplifyEnvelopeType::WORDS, SUBJECT)?;
     recipe.remove_internal_bodies = flag_arg(v, "removeInternal", SUBJECT)?;
     recipe.envelope_bodies = body_key_list(doc, eval, v, SUBJECT, "envelopeBodyKeys")?;
     require_work(&recipe)?;
@@ -88,7 +76,12 @@ fn envelope_mode(v: &Value) -> Result<SimplifyEnvelopeMode, DomainError> {
         ("selected", SimplifyEnvelopeMode::SelectedBodies),
     ];
     let mode = named_arg(v, "envelope", &envelopes, SUBJECT)?;
-    if mode != SimplifyEnvelopeMode::SelectedBodies {
+    // One envelope can go around some of the bodies; the others stay as they are.
+    let has_bodies = [
+        SimplifyEnvelopeMode::SelectedBodies,
+        SimplifyEnvelopeMode::AllInOne,
+    ];
+    if !has_bodies.contains(&mode) {
         require_unused(v, &["envelopeBodyKeys"], SUBJECT)?;
     }
     Ok(mode)

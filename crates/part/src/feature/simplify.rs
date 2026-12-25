@@ -98,6 +98,23 @@ pub enum SimplifyEnvelopeType {
 }
 
 impl SimplifyEnvelopeType {
+    /// The words of the wire for each type.
+    pub(crate) const WORDS: [(&'static str, Self); 3] = [
+        ("orthogonalBox", Self::OrthogonalBoundingBox),
+        ("orientedBox", Self::OrientedMinimumBoundingBox),
+        ("orientedCylinder", Self::OrientedMinimumBoundingCylinder),
+    ];
+
+    /// The type for a word of the wire; example: `SimplifyEnvelopeType::from_word("orientedBox")?`.
+    pub(crate) fn from_word(word: &str) -> Result<Self, String> {
+        let mut words = Self::WORDS.iter();
+        let found = words.find(|(name, _)| *name == word).map(|(_, kind)| *kind);
+        found.ok_or_else(|| {
+            let names = Self::WORDS.map(|(name, _)| name);
+            format!("envelope type {word:?}: expected one of {names:?}")
+        })
+    }
+
     /// All envelope geometry types in selector order.
     pub const ALL: [Self; 3] = [
         Self::OrthogonalBoundingBox,

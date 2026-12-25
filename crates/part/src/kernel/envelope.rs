@@ -24,6 +24,85 @@ pub(crate) struct Envelope {
     pub(crate) placement: [f64; 16],
 }
 
+/// The lines of a cylinder that go around it.
+const ROUND_LINES: usize = 48;
+
+/// Two ends of a line, in centimeters.
+pub(crate) type Line = [[f64; 3]; 2];
+
+impl Envelope {
+    /// The edges of the box; or two times the diameter, and the height, of the cylinder.
+    pub(crate) fn extents(&self, kind: SimplifyEnvelopeType) -> [f64; 3] {
+        if kind != SimplifyEnvelopeType::OrientedMinimumBoundingCylinder {
+            return self.sizes;
+        }
+        let axis = cylinder_axis(self.sizes);
+        let diameter = 2.0 * cylinder_radius(self.sizes, axis);
+        [diameter, diameter, self.sizes[axis]]
+    }
+
+    pub(crate) fn volume(&self, kind: SimplifyEnvelopeType) -> f64 {
+        if kind != SimplifyEnvelopeType::OrientedMinimumBoundingCylinder {
+            return self.sizes.iter().product();
+        }
+        cylinder_volume(self.sizes, cylinder_axis(self.sizes))
+    }
+
+    /// The lines that show the solid. The first three lines of a box have the three directions.
+    pub(crate) fn outline(&self, kind: SimplifyEnvelopeType) -> Vec<Line> {
+        let local = match kind {
+            SimplifyEnvelopeType::OrientedMinimumBoundingCylinder => cylinder_lines(self.sizes),
+            _ => box_lines(self.sizes),
+        };
+        let placed = |line: Line| line.map(|at| self.place(at));
+        local.into_iter().map(placed).collect()
+    }
+
+    fn place(&self, at: [f64; 3]) -> [f64; 3] {
+        std::array::from_fn(|row| {
+            let cells = &self.placement[4 * row..];
+            let turned: f64 = (0..3).map(|column| cells[column] * at[column]).sum();
+            turned + cells[3]
+        })
+    }
+}
+
+fn box_lines(sizes: [f64; 3]) -> Vec<Line> {
+    let sides = [[-1.0, -1.0], [-1.0, 1.0], [1.0, -1.0], [1.0, 1.0]];
+    let line = |[a, b]: [f64; 2], axis: usize| {
+        [-1.0, 1.0].map(|end| {
+            let mut at = [0.0; 3];
+            for (step, side) in [end, a, b].into_iter().enumerate() {
+                let index = (axis + step) % 3;
+                at[index] = 0.5 * side * sizes[index];
+            }
+            at
+        })
+    };
+    let around = |side| (0..3).map(move |axis| line(side, axis));
+    sides.into_iter().flat_map(around).collect()
+}
+
+fn cylinder_lines(sizes: [f64; 3]) -> Vec<Line> {
+    let axis = cylinder_axis(sizes);
+    let radius = cylinder_radius(sizes, axis);
+    let at = |index: usize, end: f64| {
+        let angle = 2.0 * PI * (index % ROUND_LINES) as f64 / ROUND_LINES as f64;
+        let mut at = [0.0; 3];
+        at[axis] = 0.5 * end * sizes[axis];
+        at[(axis + 1) % 3] = radius * angle.cos();
+        at[(axis + 2) % 3] = radius * angle.sin();
+        at
+    };
+    let lines = (0..ROUND_LINES).flat_map(|index| {
+        let circles = [-1.0, 1.0].map(|end| [at(index, end), at(index + 1, end)]);
+        let is_side = index % (ROUND_LINES / 4) == 0;
+        let side = is_side.then(|| [at(index, -1.0), at(index, 1.0)]);
+        circles.into_iter().chain(side)
+    });
+    lines.collect()
+}
+
 /// The box around `shapes`. Example: `envelope_box(&[&shape], kind)?.sizes`.
 pub(crate) fn envelope_box(
     shapes: &[&Shape],
@@ -126,20 +205,31 @@ fn centered_box(sizes: [f64; 3]) -> Result<Shape, String> {
         .map_err(|cause| format!("simplify box solid: {cause}"))
 }
 
+fn cylinder_radius(sizes: [f64; 3], axis: usize) -> f64 {
+    0.5 * sizes[(axis + 1) % 3].hypot(sizes[(axis + 2) % 3])
+}
+
+fn cylinder_volume(sizes: [f64; 3], axis: usize) -> f64 {
+    PI * cylinder_radius(sizes, axis).powi(2) * sizes[axis]
+}
+
 /// The axis that gives the smallest cylinder around the box.
-fn cylinder(sizes: [f64; 3]) -> Result<Shape, String> {
-    let radius = |axis: usize| 0.5 * sizes[(axis + 1) % 3].hypot(sizes[(axis + 2) % 3]);
-    let volume = |axis: usize| PI * radius(axis).powi(2) * sizes[axis];
+fn cylinder_axis(sizes: [f64; 3]) -> usize {
+    let volume = |axis: usize| cylinder_volume(sizes, axis);
     // Z is first, thus equal volumes give an upright cylinder.
-    let axis = [2, 0, 1]
-        .into_iter()
-        .min_by(|a, b| volume(*a).total_cmp(&volume(*b)))
-        .unwrap_or(2);
+    let axes = [2, 0, 1].into_iter();
+    let smallest = axes.min_by(|a, b| volume(*a).total_cmp(&volume(*b)));
+    smallest.unwrap_or(2)
+}
+
+fn cylinder(sizes: [f64; 3]) -> Result<Shape, String> {
+    let axis = cylinder_axis(sizes);
     let unit: [f64; 3] = std::array::from_fn(|i| f64::from(u8::from(i == axis)));
     let [x, y, z] = unit.map(|cell| -0.5 * sizes[axis] * cell);
     let direction = Direction3::new(unit[0], unit[1], unit[2]).map_err(|it| it.to_string())?;
     let axes = Axis2::new(Point3::new(x, y, z), direction).map_err(|it| it.to_string())?;
-    let mut maker = BRepPrimAPIMakeCylinder::with_axes(axes, radius(axis), sizes[axis]);
+    let mut maker =
+        BRepPrimAPIMakeCylinder::with_axes(axes, cylinder_radius(sizes, axis), sizes[axis]);
     let solid = maker.solid();
     solid
         .map(Into::into)

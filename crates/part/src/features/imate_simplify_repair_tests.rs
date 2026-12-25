@@ -144,6 +144,16 @@ fn a_simplify_removes_bodies_and_makes_envelopes() {
     }
 }
 
+/// The bodies that are not in the selection stay as they are.
+#[test]
+fn one_envelope_goes_around_the_selected_bodies() {
+    let (mut part, [_, small]) = two_bodies();
+    let args = json!({ "envelope": "allInOne", "envelopeBodyKeys": [small] });
+    part.add("simplify", args);
+    part.assert_volume(BIG + SMALL);
+    assert_eq!(body_keys(&mut part).len(), 2);
+}
+
 #[test]
 fn a_simplify_removes_a_body_that_another_one_hides() {
     let hidden = json!({ "removeInternal": true });

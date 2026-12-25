@@ -371,27 +371,29 @@ impl EvaluatedPart {
             .map_err(|e| eval_err("transformed_bounds_center", e))
     }
 
-    /// The box around the placed parts, or the smallest one in any direction when `is_oriented`:
-    /// its sizes in centimeters, and the place of its center as a matrix of 4 rows (#4433).
+    /// The envelope of Simplify around the placed parts, in centimeters: its edges (of a cylinder,
+    /// two times the diameter, and the height), its volume, and the lines that show it (#4433).
     ///
     /// # Example
     /// ```
     /// use oblikovati_part::EvaluatedPart;
-    /// assert!(EvaluatedPart::envelope_of(&[], false).is_err());
+    /// assert!(EvaluatedPart::envelope_of(&[], "orthogonalBox").is_err());
     /// ```
     pub fn envelope_of(
         instances: &[(&Self, [f64; 16])],
-        is_oriented: bool,
-    ) -> Result<([f64; 3], [f64; 16]), DomainError> {
+        shape: &str,
+    ) -> Result<([f64; 3], f64, Vec<[[f64; 3]; 2]>), DomainError> {
+        let kind = SimplifyEnvelopeType::from_word(shape);
+        let kind = kind.map_err(|cause| eval_err("envelope", cause))?;
         let shapes = collect_transformed_shapes(instances)?;
         let refs: Vec<_> = shapes.iter().collect();
-        let kind = match is_oriented {
-            true => SimplifyEnvelopeType::OrientedMinimumBoundingBox,
-            false => SimplifyEnvelopeType::OrthogonalBoundingBox,
-        };
         let around = crate::kernel::envelope::envelope_box(&refs, kind);
         let around = around.map_err(|cause| eval_err("envelope", cause))?;
-        Ok((around.sizes, around.placement))
+        Ok((
+            around.extents(kind),
+            around.volume(kind),
+            around.outline(kind),
+        ))
     }
 
     /// Produce read-only analytic body summaries for Assembly consumers.
