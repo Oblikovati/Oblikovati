@@ -127,7 +127,7 @@ impl SheetToolState {
             return Some(run.step());
         }
         if self.moved_dimension.is_some() {
-            return Some((Need::Place, baseline::LOCATE));
+            return Some((Need::ViewOrPlace, dimension_set::MOVE_PROMPT));
         }
         let command = self.command?;
         let own = self.dimension_options.step(self.picks.len());

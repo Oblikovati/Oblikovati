@@ -10,7 +10,7 @@ use super::{
 use crate::runtime::DesktopRuntime;
 use oblikovati_command_core::{InteractiveTool, PanelValue, ToolLaunchMode, ToolPick};
 use oblikovati_foundation::SheetItemKind;
-use oblikovati_gui::{DrawingPanelKind, GuiSheetPick};
+use oblikovati_gui::{DrawingPanelKind, GuiSheetNotice, GuiSheetPick};
 use oblikovati_workspace::DocumentFiles;
 
 const NO_PROFILE: &str = "The view does not contain a sketch with a closed profile.";
@@ -148,7 +148,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// A message that the user must confirm.
     fn show_sheet_notice(&mut self, text: &str) {
         self.status_message = text.to_owned();
-        self.frame.sheet_notice = Some(text.to_owned());
+        self.frame.sheet_notice = Some(GuiSheetNotice {
+            title: "Drawing View",
+            text: text.to_owned(),
+            answer: "OK",
+        });
     }
 
     /// The sketches, and the part, that the open panel uses, with the name of each mark.

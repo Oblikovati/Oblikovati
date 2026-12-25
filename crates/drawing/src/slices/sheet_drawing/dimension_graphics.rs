@@ -66,7 +66,7 @@ impl DimensionInk<'_> {
         let Some(along) = self.direction(ends) else {
             return;
         };
-        let feet = ends.map(|end| foot(self.dimension.text_position_mm, along, end));
+        let feet = ends.map(|end| foot(self.dimension.line_point_mm(), along, end));
         for (end, foot) in ends.into_iter().zip(feet) {
             self.extension(pen, end, foot);
         }
@@ -78,7 +78,20 @@ impl DimensionInk<'_> {
         for (k, style) in styles.into_iter().enumerate() {
             self.end_arrow(pen, [feet[k], feet[1 - k]], style, inside[k]);
         }
-        self.line_around_text(pen, feet, along);
+        if self.is_text_off_line(along) {
+            let middle = [0, 1].map(|k| 0.5 * (feet[0][k] + feet[1][k]));
+            pen.line(self.ink, feet[0], feet[1]);
+            self.line_from_text(pen, middle);
+        } else {
+            self.line_around_text(pen, feet, along);
+        }
+    }
+
+    /// A leader is necessary only when the text does not touch the dimension line.
+    fn is_text_off_line(&self, along: Point) -> bool {
+        let text = self.dimension.text_position_mm;
+        let on_line = foot(self.dimension.line_point_mm(), along, text);
+        unit(text, on_line).is_some_and(|away| distance(text, on_line) > self.half_gap(away))
     }
 
     /// An arrow outside the extension lines points back to its line, on a tail of its own.
@@ -156,6 +169,13 @@ impl DimensionInk<'_> {
 
     /// A line from the text to an arrow at `tip`.
     fn leader(&self, pen: &mut dyn SheetPen, tip: Point) {
+        self.line_from_text(pen, tip);
+        let text = self.dimension.text_position_mm;
+        self.arrow(pen, tip, text, self.arrow_styles()[1]);
+    }
+
+    /// The line starts at the border of the free space around the text.
+    fn line_from_text(&self, pen: &mut dyn SheetPen, tip: Point) {
         let text = self.dimension.text_position_mm;
         let Some(along) = unit(text, tip) else {
             return;
@@ -164,7 +184,6 @@ impl DimensionInk<'_> {
         if gap < distance(text, tip) {
             pen.line(self.ink, shifted(text, along, gap), tip);
         }
-        self.arrow(pen, tip, text, self.arrow_styles()[1]);
     }
 
     fn arrow_styles(&self) -> [DrawingArrowheadStyle; 2] {

@@ -90,6 +90,38 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
+    /// The name of the view that a dimension measures.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.view_of_dimension("DIM1").is_none(), "no drawing is open");
+    /// ```
+    pub fn view_of_dimension(&self, name: &str) -> Option<&str> {
+        let drawing = self.drawing_in_front().ok()?;
+        let mut own = drawing
+            .dimensions_on_sheet(drawing.active_sheet())
+            .into_iter();
+        let own = own.find(|dimension| dimension.name == name)?;
+        Some(own.view_name.as_str())
+    }
+
+    /// Attach a dimension to the same model edges in another view of the sheet.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.move_dimension_to_view("DIM1", "VIEW2").is_err(), "no drawing is open");
+    /// ```
+    pub fn move_dimension_to_view(&mut self, name: &str, view: &str) -> Result<(), WorkspaceError> {
+        let (_, open) = self.drawing_with_models()?;
+        self.change_sheet_in_front("Move Dimension", |drawing| {
+            DrawingCommandSlice::move_dimension_to_view(drawing, &open.models(), name, view)
+        })
+    }
+
     /// Give fields of the dimension editor to all members of a set.
     ///
     /// # Example

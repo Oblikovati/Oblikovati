@@ -183,6 +183,15 @@ pub enum GuiDrawingSheetAction {
     },
 }
 
+/// A message about the sheet that the user must confirm.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiSheetNotice {
+    pub title: &'static str,
+    pub text: String,
+    /// The label of the only button.
+    pub answer: &'static str,
+}
+
 /// The commands of the menu of a dimension. Those from `MakeOrigin` to `Arrange` need a baseline
 /// set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -197,7 +206,7 @@ pub enum GuiSheetDimensionChange {
     Arrange,
     /// Open the window for the text around the value.
     Text,
-    /// The next click is the new place of the line and of the text.
+    /// The next click is the new view of the dimension, or the new place in its view.
     Move,
     /// Open the window for the form of the first arrowhead.
     FirstArrowhead,

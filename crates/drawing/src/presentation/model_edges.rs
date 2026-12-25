@@ -108,7 +108,10 @@ impl<'a> ModelEdges<'a> {
 
     /// The edge end, the centre, or the point on a straight edge that is at a sheet position.
     pub(crate) fn anchor_at(&self, at: [f64; 2]) -> Option<DrawingEdgeAnchor> {
-        let ends = self.edges.iter().flat_map(|(key, curve)| {
+        // An edge along the view direction is one point: the edges that end there are the better
+        // choice, because they show what the point is.
+        let shown = self.edges.iter().filter(|(_, curve)| !is_end_on(curve));
+        let ends = shown.flat_map(|(key, curve)| {
             let on_edge = move |(spot, point)| (key, spot, point);
             spots(curve).into_iter().map(on_edge)
         });
@@ -190,12 +193,13 @@ fn anchor(edge_key: &str, spot: DrawingEdgeSpot) -> DrawingEdgeAnchor {
     }
 }
 
+fn is_end_on(curve: &PlanarCurve) -> bool {
+    matches!(curve, PlanarCurve::Segment { start, end } if distance(*start, *end) <= GEOM_EPS)
+}
+
 fn spots(curve: &PlanarCurve) -> Vec<(DrawingEdgeSpot, [f64; 2])> {
     use DrawingEdgeSpot::{Center, End, Start};
     match curve {
-        // An edge along the view direction is one point: the edges that end there are the better
-        // choice, because they show what the point is.
-        PlanarCurve::Segment { start, end } if distance(*start, *end) <= GEOM_EPS => Vec::new(),
         PlanarCurve::Segment { start, end } => vec![(Start, *start), (End, *end)],
         PlanarCurve::Arc(arc) if arc.is_closed() => vec![(Center, arc.center)],
         PlanarCurve::Arc(arc) => vec![

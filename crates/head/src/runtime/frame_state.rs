@@ -100,7 +100,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) placement: shell_actions::place_component::Placement,
     pub(super) select_other: shell_actions::assembly_menu::SelectOther,
     pub(super) waiting_suppression: Option<shell_actions::components::WaitingSuppression>,
-    pub(super) sheet_notice: Option<String>,
+    pub(super) sheet_notice: Option<oblikovati_gui::GuiSheetNotice>,
     pub(super) constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,
     pub(super) sketch_move: Option<oblikovati_gui::GuiSketchMoveStatus>,
     pub(super) sketch_move_picked: Vec<u64>,

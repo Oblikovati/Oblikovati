@@ -13,6 +13,7 @@ pub(super) enum Need {
     /// An end of a curve or the centre of a circle.
     Point,
     View,
+    ViewOrPlace,
     Place,
 }
 
@@ -89,16 +90,19 @@ pub(super) fn find_with(
     snaps: Snaps,
 ) -> Option<SheetPick> {
     let geometry_at = |scene, at, reach| geometry_at(scene, at, reach, snaps);
-    let view = || view_at(scene, at);
+    let view = || {
+        view_at(scene, at).map(|view| SheetPick {
+            view: Some(view),
+            at,
+            shape: Shape::View,
+        })
+    };
     match need {
         Need::Geometry => geometry_at(scene, at, reach),
         Need::GeometryOrPlace => geometry_at(scene, at, reach).or(Some(SheetPick::place(at))),
         Need::Point => geometry_at(scene, at, reach).and_then(as_point),
-        Need::View => view().map(|view| SheetPick {
-            view: Some(view),
-            at,
-            shape: Shape::View,
-        }),
+        Need::View => view(),
+        Need::ViewOrPlace => view().or(Some(SheetPick::place(at))),
         Need::Place => Some(SheetPick::place(at)),
     }
 }

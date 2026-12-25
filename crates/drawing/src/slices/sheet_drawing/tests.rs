@@ -50,6 +50,23 @@ fn sheet_drawing_keeps_the_dimension_line_whole_beside_its_text() {
 }
 
 #[test]
+fn sheet_drawing_joins_a_text_beside_the_line_with_a_leader() {
+    let kind = DrawingDimensionKind::LinearHorizontal;
+    let ends = [[100.0, 50.0], [140.0, 50.0]];
+    let mut dimension =
+        DrawingDimensionDefinition::new("D1", "", kind, ends[0], ends[1], [120.0, 60.0], 40.0);
+    dimension.set_leader(true);
+    dimension.text_position_mm = [120.0, 90.0];
+    let mut scene = SheetScene::empty("S", [420.0, 297.0]);
+    let doc = DrawingDocument::new();
+    draw_dimension(&mut scene, &doc, &dimension, SheetInk::Dimension);
+    let lines = straight(&scene);
+    assert_eq!(lines[2], [[100.0, 60.0], [140.0, 60.0]], "the whole line");
+    let [from, to] = lines[3];
+    assert!(from[0] == 120.0 && from[1] < 90.0 && to == [120.0, 60.0]);
+}
+
+#[test]
 fn sheet_drawing_puts_vertical_and_aligned_dimensions_beside_their_edge() {
     let ends = [[100.0, 50.0], [100.0, 90.0]];
     let scene = length(DrawingDimensionKind::LinearVertical, ends, [80.0, 70.0]);

@@ -30,6 +30,7 @@ pub(crate) use view_items::items_of;
 mod dimension;
 mod dimension_anchor;
 mod dimension_display;
+mod dimension_leader;
 mod dimension_ops;
 mod dimension_style;
 #[cfg(test)]

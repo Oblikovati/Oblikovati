@@ -26,7 +26,7 @@ impl DrawingCommandSlice {
         let layout = BaselineLayout {
             view: first.view_name.clone(),
             vertical: is_vertical(first),
-            line_mm: first.text_position_mm,
+            line_mm: first.line_point_mm(),
             is_set: true,
             joins: members.iter().map(|member| member.name.clone()).collect(),
             ..BaselineLayout::default()
@@ -95,7 +95,8 @@ impl DrawingCommandSlice {
         replace(doc, members)
     }
 
-    /// Move the line and the text of a dimension to a point of the sheet.
+    /// Move the text of a dimension to a point of the sheet. The line goes with it, but not when
+    /// the dimension has a leader.
     pub fn move_dimension(
         doc: &mut DrawingDocument,
         name: &str,
@@ -150,16 +151,13 @@ fn across(member: &DrawingDimensionDefinition) -> usize {
 fn nearest_line(members: &[DrawingDimensionDefinition]) -> (f64, f64) {
     let gap = |member: &DrawingDimensionDefinition| {
         let k = across(member);
-        member.text_position_mm[k] - member.anchor_start_mm[k]
+        member.line_point_mm()[k] - member.anchor_start_mm[k]
     };
     let near = members
         .iter()
         .min_by(|a, b| gap(a).abs().total_cmp(&gap(b).abs()));
     near.map_or((0.0, 1.0), |member| {
-        (
-            member.text_position_mm[across(member)],
-            gap(member).signum(),
-        )
+        (member.line_point_mm()[across(member)], gap(member).signum())
     })
 }
 
@@ -171,6 +169,8 @@ fn turn_around(member: &mut DrawingDimensionDefinition) {
 fn arrange(members: &mut [DrawingDimensionDefinition], (line, side): (f64, f64)) {
     members.sort_by(|a, b| a.model_value_mm.total_cmp(&b.model_value_mm));
     for (row, member) in (0_u32..).zip(members) {
+        // A text beside its line goes back to it.
+        member.set_leader(false);
         let k = across(member);
         let along = 1 - k;
         let ends = member.anchor_start_mm[along] + member.anchor_end_mm[along];
@@ -189,7 +189,7 @@ fn replace(
 
 fn outline(dimension: &DrawingDimensionDefinition) -> Vec<[f64; 2]> {
     let (a, b) = (dimension.anchor_start_mm, dimension.anchor_end_mm);
-    let text = dimension.text_position_mm;
+    let text = dimension.line_point_mm();
     match dimension.kind {
         DrawingDimensionKind::LinearVertical => vec![a, [text[0], a[1]], [text[0], b[1]], b],
         DrawingDimensionKind::LinearHorizontal => vec![a, [a[0], text[1]], [b[0], text[1]], b],

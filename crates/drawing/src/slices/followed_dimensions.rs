@@ -86,7 +86,10 @@ fn kept(dimension: &DrawingDimensionDefinition, lost: Option<String>) -> Followe
     FollowedDimension { dimension, lost }
 }
 
-fn follow(dimension: &DrawingDimensionDefinition, edges: &ModelEdges<'_>) -> FollowedDimension {
+pub(super) fn follow(
+    dimension: &DrawingDimensionDefinition,
+    edges: &ModelEdges<'_>,
+) -> FollowedDimension {
     let mut now = dimension.clone();
     let result = match wire_kind_str(dimension) {
         "radius" | "diameter" => follow_circle(&mut now, edges),
@@ -210,9 +213,13 @@ fn move_text(now: &mut DrawingDimensionDefinition, before: &DrawingDimensionDefi
         let start = now.anchor_start_mm[k] - before.anchor_start_mm[k];
         let end = now.anchor_end_mm[k] - before.anchor_end_mm[k];
         // The text of a radius is at its arrow and not between the centre and the arrow.
-        now.text_position_mm[k] += match now.kind {
+        let moved = match now.kind {
             DrawingDimensionKind::Radius => end,
             _ => 0.5 * (start + end),
         };
+        now.text_position_mm[k] += moved;
+        if let Some(line) = &mut now.line_through_mm {
+            line[k] += moved;
+        }
     }
 }

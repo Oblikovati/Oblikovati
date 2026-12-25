@@ -55,9 +55,11 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// The drawing in front and the models as they are now.
-    fn drawing_with_models(&mut self) -> Result<(DrawingDocument, OpenModels), WorkspaceError> {
+    pub(crate) fn drawing_with_models(
+        &mut self,
+    ) -> Result<(DrawingDocument, OpenModels), WorkspaceError> {
         let drawing = self.drawing_in_front()?.clone();
-        let missing = || WorkspaceError::NotFound("ordinate dimensions: no document".into());
+        let missing = || WorkspaceError::NotFound("dimensions: no document".into());
         let id = self.state.active_document_id().ok_or_else(missing)?;
         let open = self.state.drawing_models(id, &drawing)?;
         Ok((drawing, open))

@@ -8,6 +8,7 @@ mod followed_dimensions;
 mod followed_dimensions_tests;
 mod followed_ordinates;
 mod item_tools;
+mod moved_dimension;
 mod ordinate;
 mod panel_commit;
 mod panel_rules;

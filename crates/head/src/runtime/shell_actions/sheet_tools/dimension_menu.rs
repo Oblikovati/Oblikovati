@@ -178,6 +178,9 @@ fn dimension_rows(drawing: u64, name: &str, panel: &PropertyPanelSpec) -> Vec<Ro
         let now = is_inside(field);
         set(label, vec![(*field, PanelValue::Toggle(!now))], now)
     }));
+    let has_leader = is_inside("leader");
+    let turned = vec![("leader", PanelValue::Toggle(!has_leader))];
+    options.push(set("Leader", turned, has_leader));
     let edit = Sheet::EditDimension {
         drawing,
         dimension: name.to_owned(),

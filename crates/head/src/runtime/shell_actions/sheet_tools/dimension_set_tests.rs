@@ -3,15 +3,17 @@
 
 use super::tests::dimensions;
 use crate::runtime::tests::{
+    call_wire,
     sheet_view_tests::{block_drawing, click_sheet, show},
     sketch_tool_input_tests::Runtime,
 };
+use oblikovati_api::wire::METHOD_DRAWING_VIEWS_ADD_BASE;
 use oblikovati_command_core::PanelValue;
 use oblikovati_gui::{
     GuiDrawingSheetAction as Sheet, GuiRichText, GuiSheetDimensionChange as Change, GuiShellAction,
     GuiTextEdit,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// A set of the two ends of the left edge and the upper end of the right edge.
 fn placed_set(rt: &mut Runtime) -> Vec<String> {
@@ -108,7 +110,7 @@ fn a_dimension_moves_to_the_next_click() {
     let names = placed_set(&mut rt);
     let before: Vec<Value> = dimensions(&mut rt);
     change(&mut rt, drawing, &names[0], Change::Move);
-    assert_eq!(rt.status_message(), "Select a dimension location");
+    assert_eq!(rt.status_message(), super::dimension_set::MOVE_PROMPT);
     click_sheet(&mut rt, [60.0, 150.0]);
     assert_eq!(rt.status_message(), "Ready");
     let sheet = rt.active_sheet().expect("a sheet");
@@ -117,4 +119,34 @@ fn a_dimension_moves_to_the_next_click() {
     // A click is on a whole pixel, thus its place is not exact.
     assert!((x - 60.0).hypot(y - 150.0) < 0.5, "moved to {:?}", [x, y]);
     assert_eq!(dimensions(&mut rt).len(), before.len());
+}
+
+fn add_view(rt: &mut Runtime, name: &str, orientation: &str, center: [f64; 2]) {
+    let view = json!({
+        "name": name, "orientation": orientation, "scale": 1.0,
+        "centerXmm": center[0], "centerYmm": center[1]
+    });
+    call_wire(rt, METHOD_DRAWING_VIEWS_ADD_BASE, view);
+    show(rt);
+}
+
+#[test]
+fn a_dimension_moves_to_a_view_that_shows_its_edges_and_stays_with_a_notice_otherwise() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, [_, drawing]) = block_drawing();
+    let names = placed_set(&mut rt);
+    add_view(&mut rt, "Side", "right", [250.0, 150.0]);
+    add_view(&mut rt, "Above", "top", [250.0, 230.0]);
+    change(&mut rt, drawing, &names[0], Change::Move);
+    click_sheet(&mut rt, [250.0, 230.0]);
+    let notice = rt.frame.sheet_notice.take().expect("a notice");
+    assert_eq!(
+        (notice.title, notice.answer),
+        ("Move Dimension to New View", "Cancel")
+    );
+    assert_eq!(rt.workspace.view_of_dimension(&names[0]), Some("Front"));
+    change(&mut rt, drawing, &names[0], Change::Move);
+    click_sheet(&mut rt, [250.0, 150.0]);
+    assert!(rt.frame.sheet_notice.is_none(), "{}", rt.status_message());
+    assert_eq!(rt.workspace.view_of_dimension(&names[0]), Some("Side"));
 }

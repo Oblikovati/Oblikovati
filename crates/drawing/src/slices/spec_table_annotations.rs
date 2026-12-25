@@ -253,6 +253,7 @@ const DIMENSION_SECTIONS: &[SectionBlueprint] = &[
         &[
             FieldBlueprint::toggle("first_inside", "1st Arrowhead Inside", true),
             FieldBlueprint::toggle("second_inside", "2nd Arrowhead Inside", true),
+            FieldBlueprint::toggle("leader", "Leader", false),
         ],
     )
     .closed(),

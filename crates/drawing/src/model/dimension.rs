@@ -173,6 +173,9 @@ pub struct DrawingDimensionDefinition {
     pub second_arrowhead_inside: bool,
     #[serde(default)]
     pub leader: bool,
+    /// A point of the dimension line, when a leader lets the text leave it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_through_mm: Option<[f64; 2]>,
     #[serde(default)]
     pub first_arrowhead_style: DrawingArrowheadStyle,
     #[serde(default)]
@@ -262,6 +265,7 @@ impl DrawingDimensionDefinition {
             first_arrowhead_inside: true,
             second_arrowhead_inside: true,
             leader: kind == DrawingDimensionKind::Radius,
+            line_through_mm: None,
             first_arrowhead_style: DrawingArrowheadStyle::ByStyle,
             second_arrowhead_style: DrawingArrowheadStyle::ByStyle,
             style_name: None,

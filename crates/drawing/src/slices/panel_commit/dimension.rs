@@ -115,6 +115,7 @@ fn panel_values(
             "second_inside",
             PanelValue::Toggle(from.second_arrowhead_inside),
         ),
+        ("leader", PanelValue::Toggle(from.leader)),
         ("inspected", PanelValue::Toggle(from.inspection_enabled)),
         ("precision", choice(PRECISIONS[places])),
         ("shape", choice(shape_label(from.inspection_shape))),
@@ -135,6 +136,7 @@ pub(super) fn edit(
     apply_inspection(&mut dimension, input)?;
     dimension.first_arrowhead_inside = input.is_checked("first_inside")?;
     dimension.second_arrowhead_inside = input.is_checked("second_inside")?;
+    dimension.set_leader(input.is_checked("leader")?);
     let name = dimension.name.clone();
     doc.update_drawing_dimension(doc.active_sheet(), dimension)
         .map_err(|cause| wire_err("editDimension", cause))?;
@@ -199,6 +201,7 @@ pub(in crate::slices) fn apply_display(
         ("precision", PanelValue::Choice(label)) => dimension.precision = Some(places_of(label)?),
         ("first_inside", PanelValue::Toggle(on)) => dimension.first_arrowhead_inside = *on,
         ("second_inside", PanelValue::Toggle(on)) => dimension.second_arrowhead_inside = *on,
+        ("leader", PanelValue::Toggle(on)) => dimension.set_leader(*on),
         _ => {
             let expected = format!("a precision or an arrowhead, got {field:?} = {value:?}");
             return Err(wire_err("dimensionSet", expected));
