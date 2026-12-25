@@ -323,7 +323,10 @@ fn when_open_edit_joint(world: &mut BddWorld) {
 
 #[when("the user chooses Edit")]
 fn when_choose_edit_from_open_menu(world: &mut BddWorld) {
-    if world.find_widget("Edit").is_ok() {
+    if refused_feature_is_open(world) {
+        // The panel of a refused feature stays open with the reason, thus the edit goes on in it.
+        crate::steps::expect::dialog_open(world, true);
+    } else if world.find_widget("Edit").is_ok() {
         click_widget_live(world, "Edit");
         wait_for_widget(world, "Edit Joint");
         super::ensure_edit_joint_origins(world);
@@ -331,6 +334,12 @@ fn when_choose_edit_from_open_menu(world: &mut BddWorld) {
     } else {
         open_edit_joint(world);
     }
+}
+
+fn refused_feature_is_open(world: &BddWorld) -> bool {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let mut dialogs = nodes.iter().filter(|node| node.role == "dialog");
+    dialogs.any(|node| node.name.starts_with("Edit ") && node.name != "Edit Joint")
 }
 
 #[when(

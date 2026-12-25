@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model extrusion, profile-selection, viewport-picking, finish, and projection steps (#4305).
 
+mod extrude_ops;
 mod extrusion_boolean;
 mod extrusion_boolean_ops;
 mod extrusion_core;

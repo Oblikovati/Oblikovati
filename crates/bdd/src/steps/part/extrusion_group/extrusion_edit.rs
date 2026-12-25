@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion property editing, enter preference, preview visibility, and focus steps (#4305).
 
-use crate::steps::expect;
+use super::extrude_ops::{FIRST, one_solid, reopen};
 use crate::{
-    steps::part::shared::{
-        assert_panel_closed, assert_widget_disabled, click_part_widget, double_click_part_widget,
-        ensure_live_solid_box, open_part_fixture, open_part_panel,
+    steps::{
+        expect,
+        part::{
+            panel, preview_view,
+            shared::{
+                assert_panel_closed, assert_widget_disabled, click_part_widget,
+                ensure_live_solid_box, open_part_fixture, open_part_panel,
+            },
+        },
     },
     world::BddWorld,
 };
@@ -16,15 +22,16 @@ use cucumber::{given, then, when};
 )]
 fn given_open_part(world: &mut BddWorld) {
     open_part_fixture(world, "fixtures/cad/extrusion/extrusion-rect-20mm.opd");
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    expect::browser_rows(world, &[FIRST], true);
+    one_solid(world, 24.0);
 }
 
 #[given(
     "a copy of `fixtures/cad/extrusion/extrusion-rect-20mm.opd` is open with Edit Feature active for Extrusion1"
 )]
 fn given_start_published_edit(world: &mut BddWorld) {
-    open_part_fixture(world, "fixtures/cad/extrusion/extrusion-rect-20mm.opd");
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    given_open_part(world);
+    reopen(world, FIRST);
 }
 
 #[given("Edit Feature is open for the captured solid extrusion")]
@@ -35,17 +42,20 @@ fn given_start_pinned_edit(world: &mut BddWorld) {
 
 #[when("the user double-clicks Extrusion1 in the model browser")]
 fn when_double_click_feature(world: &mut BddWorld) {
-    double_click_part_widget(world, "Extrude");
+    reopen(world, FIRST);
 }
 
 #[then("the Extrusion panel restores 1 Profile from 1 Sketch Plane")]
-fn then_input_restored(_world: &mut BddWorld) {
-    expect::not_implemented("the Extrusion panel restores 1 Profile from 1 Sketch Plane");
+fn then_input_restored(world: &mut BddWorld) {
+    panel::field_holds(world, "Profiles", "1");
+    panel::field_holds(world, "Extent", "Distance");
+    panel::field_holds(world, "Distance", "20 mm");
 }
 
 #[then("Distance A is 20 mm and a body name is displayed")]
-fn then_output_restored(_world: &mut BddWorld) {
-    expect::not_implemented("Distance A is 20 mm and a body name is displayed");
+fn then_output_restored(world: &mut BddWorld) {
+    panel::field_holds(world, "Distance", "20 mm");
+    expect::field_value(world, "Body Name", "Solid1");
 }
 
 #[then("Match Shape is visible and disabled")]
@@ -59,13 +69,15 @@ fn then_fixed_shape_and_taper(world: &mut BddWorld) {
 }
 
 #[then("a 20 mm viewport preview appears")]
-fn then_depth_preview(_world: &mut BddWorld) {
-    expect::not_implemented("a 20 mm viewport preview appears");
+fn then_depth_preview(world: &mut BddWorld) {
+    preview_view::shown_on_a_side(world);
+    panel::field_holds(world, "Distance", "20 mm");
 }
 
 #[then("the panel closes and the committed solid remains unchanged")]
 fn then_solid_is_unchanged(world: &mut BddWorld) {
-    assert_panel_closed(world, "Extrude");
+    expect::dialog_open(world, false);
+    one_solid(world, 24.0);
 }
 
 #[given(

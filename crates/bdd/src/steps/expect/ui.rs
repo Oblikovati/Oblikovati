@@ -208,7 +208,11 @@ fn rows_of(
     shown: bool,
 ) {
     settle(world, |nodes| {
-        let has = |name: &&&str| on_screen(nodes).any(|n| of_kind(n) && has_words(&n.name, name));
+        // The application has a space before a count, "Solid Bodies (1)", and a step has none.
+        let close = |text: &str| text.replace(" (", "(");
+        let is_row =
+            |n: &A11yNode, name: &str| of_kind(n) && has_words(&close(&n.name), &close(name));
+        let has = |name: &&&str| on_screen(nodes).any(|n| is_row(n, name));
         let wrong = names.iter().find(|name| has(name) != shown);
         wrong.map(|name| format!("{kind} {name:?}: expected shown = {shown}"))
     });

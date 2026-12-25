@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box solid-model `revolve` (revolve_steps_b) Cucumber steps (#4305).
+//! Black-box solid-model `revolve` (revolve_steps_b) Cucumber steps (#4305, #4425).
 
-use crate::steps::expect;
+use super::revolve_core::{ANGLE, DIRECTION, SOLID, cylinder_share, select_axis};
 use crate::{
-    steps::part::shared::{assert_panel_closed, click_part_widget, ensure_live_sketch_rect},
+    steps::{
+        expect,
+        part::{panel, shared::tap_part_key},
+    },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -11,31 +14,38 @@ use cucumber::{given, then, when};
 #[then("Sketch1 remains without a solid body")]
 #[then("Sketch1 remains and the solid disappears")]
 fn sketch1_remains_without_solid(world: &mut BddWorld) {
-    assert_panel_closed(world, "Revolve");
+    expect::browser_rows(world, &["Sketch1"], true);
+    expect::browser_rows(world, &[SOLID], false);
+    expect::solid_count(world, 0);
 }
 
 #[when("R is pressed")]
 fn press_r_shortcut(world: &mut BddWorld) {
-    click_part_widget(world, "Revolve");
+    tap_part_key(world, "r");
 }
 
 #[then("Revolution reopens with 1 Profile and no selected axis")]
-fn revolution_reopens_clean(_world: &mut BddWorld) {
-    expect::not_implemented("Revolution reopens with 1 Profile and no selected axis");
+fn revolution_reopens_clean(world: &mut BddWorld) {
+    expect::field_value(world, "Profile", "1/1");
+    expect::field_value(world, "Axis", "0/1");
 }
 
 #[then("the full 360 degree setting and first direction are shown")]
-fn full_360_and_first_direction_shown(_world: &mut BddWorld) {
-    expect::not_implemented("the full 360 degree setting and first direction are shown");
+fn full_360_and_first_direction_shown(world: &mut BddWorld) {
+    panel::field_holds(world, ANGLE, "360 deg");
+    panel::field_holds(world, DIRECTION, "Default");
 }
 
 #[given("the rectangular profile and its long edge at Y=0 are selected with the full-turn setting")]
 fn profile_and_axis_full_turn(world: &mut BddWorld) {
-    let _ = ensure_live_sketch_rect(world);
+    select_axis(world);
+    expect::field_value(world, ANGLE, "360 deg");
 }
 
 #[then("Revolution1 and Solid Bodies(1) appear with a cylinder")]
 #[then("Revolution1 and the solid return")]
-fn revolution1_and_cylinder_appear(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn revolution1_and_cylinder_appear(world: &mut BddWorld) {
+    expect::browser_rows(world, &[SOLID, "Solid Bodies(1)"], true);
+    panel::healthy(world, SOLID);
+    cylinder_share(world, 1.0);
 }

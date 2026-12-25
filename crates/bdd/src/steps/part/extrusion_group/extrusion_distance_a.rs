@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion distance editor and tolerance steps (#4305).
 
-use crate::steps::expect;
+use super::extrude_ops::{FIRST, one_solid, reopen};
 use crate::{
-    steps::part::shared::{
-        assert_panel_closed, assert_widget_visible, cancel_part_panel, click_part_widget,
-        ensure_live_solid_box, open_part_fixture, open_part_panel,
+    steps::{
+        expect,
+        part::{
+            panel,
+            shared::{
+                assert_widget_visible, cancel_part_panel, click_part_widget, ensure_live_solid_box,
+                open_part_fixture, open_part_panel,
+            },
+        },
     },
     world::BddWorld,
 };
@@ -22,12 +28,12 @@ fn given_existing_extrusion_editor(world: &mut BddWorld) {
 )]
 fn given_published_extrusion_editor(world: &mut BddWorld) {
     open_part_fixture(world, "fixtures/cad/extrusion/extrusion-rect-8mm.opd");
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    reopen(world, FIRST);
 }
 
 #[given("Extrusion1 in `fixtures/cad/extrusion/extrusion-rect-8mm.opd` is open for editing")]
 fn given_published_extrusion_editor_2(world: &mut BddWorld) {
-    open_part_fixture(world, "fixtures/cad/extrusion/extrusion-rect-8mm.opd");
+    given_published_extrusion_editor(world);
 }
 
 #[given("Edit Feature with Distance A 8 mm")]
@@ -111,13 +117,13 @@ fn when_cancel_tolerance_2(world: &mut BddWorld) {
 }
 
 #[then("the extrusion panel remains at Distance A 8 mm")]
-fn then_original_distance_survives_tolerance_cancel(_world: &mut BddWorld) {
-    expect::not_implemented("the extrusion panel remains at Distance A 8 mm");
+fn then_original_distance_survives_tolerance_cancel(world: &mut BddWorld) {
+    panel::field_holds(world, "Distance", "8 mm");
 }
 
 #[then("Distance A still shows 8 mm")]
 fn then_original_distance_survives_tolerance_cancel_2(world: &mut BddWorld) {
-    expect::text_shown(world, &["8 mm"]);
+    panel::field_holds(world, "Distance", "8 mm");
 }
 
 #[when("the user opens the Distance A editor menu")]
@@ -151,12 +157,15 @@ fn then_parameters_are_listed(_world: &mut BddWorld) {
 
 #[then("the extrusion edit closes without changing the feature")]
 fn then_accepted_extrusion_stays_unchanged(world: &mut BddWorld) {
-    assert_panel_closed(world, "Extrude");
+    expect::dialog_open(world, false);
+    then_accepted_extrusion_stays_unchanged_2(world);
 }
 
 #[then("the accepted feature remains unchanged")]
-fn then_accepted_extrusion_stays_unchanged_2(_world: &mut BddWorld) {
-    expect::not_implemented("the accepted feature remains unchanged");
+fn then_accepted_extrusion_stays_unchanged_2(world: &mut BddWorld) {
+    panel::healthy(world, FIRST);
+    let before = world.part.last_volume_cm3;
+    one_solid(world, before.expect("the volume of the opened part"));
 }
 
 #[when("the user opens the Distance A editor menu and chooses Select Feature Dimension")]
@@ -196,6 +205,6 @@ fn then_table_headers(_world: &mut BddWorld) {
 }
 
 #[then("the extrusion panel remains open")]
-fn then_distance_draft_remains_open(_world: &mut BddWorld) {
-    expect::not_implemented("the extrusion panel remains open");
+fn then_distance_draft_remains_open(world: &mut BddWorld) {
+    panel::field_holds(world, "Distance", "8 mm");
 }

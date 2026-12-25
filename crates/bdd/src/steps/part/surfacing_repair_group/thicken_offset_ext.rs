@@ -213,7 +213,7 @@ fn reports_edit_thicken_error(world: &mut BddWorld) {
 
 #[when("the user cancels the error")]
 fn cancel_edit_thicken_error(world: &mut BddWorld) {
-    panel::cancel(world, TITLE);
+    panel::cancel_open(world);
 }
 
 #[then("the model view returns with Thicken1 in the browser")]

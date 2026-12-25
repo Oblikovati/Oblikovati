@@ -3,9 +3,12 @@
 
 use crate::steps::expect;
 use crate::{
-    steps::part::shared::{
-        accept_part_panel, assert_panel_closed, assert_widget_disabled, click_part_widget,
-        ensure_live_part, ensure_live_sketch_rect, open_part_panel, undo_part_wire,
+    steps::part::{
+        panel,
+        shared::{
+            assert_panel_closed, assert_widget_disabled, click_part_widget, ensure_live_part,
+            ensure_live_sketch_rect, open_part_panel, undo_part_wire,
+        },
     },
     world::BddWorld,
 };
@@ -68,7 +71,8 @@ fn sweep_was_undone(_world: &mut BddWorld) {
 
 #[when("Redo is invoked")]
 fn redo(world: &mut BddWorld) {
-    click_part_widget(world, "Sweep");
+    let client = world.client().expect("wire client");
+    client.transactions().redo().expect("transactions.redo");
 }
 
 #[given(
@@ -110,8 +114,8 @@ fn set_twist(world: &mut BddWorld) {
 }
 
 #[when("the edit is accepted")]
-fn accept_twisted_sweep(world: &mut BddWorld) {
-    accept_part_panel(world);
+fn accept_the_open_edit(world: &mut BddWorld) {
+    panel::accept_open(world);
 }
 
 #[then("Sweep1 and its solid remain")]

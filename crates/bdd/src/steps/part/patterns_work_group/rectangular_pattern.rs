@@ -5,26 +5,29 @@ use crate::steps::expect;
 use crate::steps::part::{
     panel,
     patterns_work_group::pattern_panel::{self, PatternPanel},
-    preview_view,
+    preview_view::{self, FACE_PIXELS, PreviewArea},
 };
 use crate::{
-    steps::part::{
-        patterns_work_group::ops::{assert_body_count_at_least, assert_feature_exists},
-        shared::{
-            assert_text_visible, click_part_widget, open_part_fixture, right_click_part_widget,
+    steps::{
+        part::{
+            patterns_work_group::ops::{assert_body_count_at_least, assert_feature_exists},
+            shared::open_part_fixture,
         },
+        shell::workspace_viewport_group::common::set_view_orientation,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use oblikovati_api::types::FRONT_VIEW_ORIENTATION;
 
-const PANEL: PatternPanel = PatternPanel {
+pub(super) const PANEL: PatternPanel = PatternPanel {
     command: "Part.RectangularPattern",
     title: "Rectangular Pattern",
 };
-const PATTERN: &str = "RectangularPattern1";
+pub(super) const PATTERN: &str = "RectangularPattern1";
 const DIRECTION_A: &str = "Direction 1 (default: X axis)";
 const DIRECTION_B: &str = "Direction 2 (default: Y axis)";
+pub(super) const MEMBER_DISTANCE: &str = "Member Distance";
 
 #[given("the part contains a saved 1 mm raised Emboss1 from the circular top-face profile")]
 fn verify_saved_emboss1(world: &mut BddWorld) {
@@ -58,7 +61,7 @@ fn input_selector_shows_one_feature(world: &mut BddWorld) {
 #[when("the user selects an origin axis for Direction A")]
 fn select_origin_axis_direction_a(world: &mut BddWorld) {
     panel::pick_row(world, DIRECTION_A, "Y Axis");
-    expect::field_value(world, DIRECTION_A, "1/1");
+    panel::field_holds(world, DIRECTION_A, "1/1");
     // The default of 10 mm is outside the small block of this part.
     panel::enter(world, "Direction 1 Spacing", "5 mm");
 }
@@ -77,7 +80,7 @@ fn ok_becomes_available(world: &mut BddWorld) {
 fn pattern_open_emboss_two_along_y(world: &mut BddWorld) {
     PANEL.open_on(world, "Emboss1");
     select_origin_axis_direction_a(world);
-    expect::field_value(world, "Direction 1 Count", "2");
+    panel::field_holds(world, "Direction 1 Count", "2");
 }
 
 #[when("the user reverses Direction A and enters 5 mm as the distance")]
@@ -100,32 +103,35 @@ fn rectangular_pattern1_in_browser(world: &mut BddWorld) {
 #[given("a rectangular pattern using Chamfer1 and an origin axis is being configured")]
 fn chamfer_pattern_being_configured(world: &mut BddWorld) {
     PANEL.open_on(world, "Chamfer1");
-    select_origin_axis_direction_a(world);
+    // The edge of Chamfer1 is parallel to the Y axis. A copy along Y is in the air and removes
+    // nothing, thus the application refuses it; a copy along X cuts the front of the block.
+    panel::pick_row(world, DIRECTION_A, "X Axis");
+    panel::field_holds(world, DIRECTION_A, "1/1");
 }
 
 #[when("the user adds an irregular distance")]
 fn user_adds_irregular_distance(world: &mut BddWorld) {
-    click_part_widget(world, "Irregular Distance");
+    pattern_panel::add_irregular(world, "Irregular Distance 1", MEMBER_DISTANCE);
 }
 
 #[then("a row appears with Select Members and a distance field")]
 fn row_shows_select_members_and_distance(world: &mut BddWorld) {
-    assert_text_visible(world, "Select Members");
+    expect::text_shown(world, &["Select Members"]);
+    panel::reveal(world, MEMBER_DISTANCE);
+    expect::label_shown(world, MEMBER_DISTANCE);
 }
 
 #[when("the user removes the row and later edit the created pattern")]
 fn remove_row_and_edit_created_pattern(world: &mut BddWorld) {
-    click_part_widget(world, "Remove");
-    click_part_widget(world, "OK");
-    right_click_part_widget(world, "Rectangular Pattern1");
-    click_part_widget(world, "Edit Feature");
+    pattern_panel::remove_row(world, "> Select Members");
+    expect::text_absent(world, &["Select Members"]);
+    PANEL.accept_and_reopen(world, PATTERN);
 }
 
 #[then("Creation Method offers Optimized, Identical, and Adjust")]
 fn creation_method_offers_three_options(world: &mut BddWorld) {
-    assert_text_visible(world, "Optimized");
-    assert_text_visible(world, "Identical");
-    assert_text_visible(world, "Adjust");
+    pattern_panel::open_creation_methods(world);
+    pattern_panel::creation_methods_shown(world);
 }
 
 #[given(
@@ -139,14 +145,21 @@ fn given_creates_base_pattern1(world: &mut BddWorld) {
 }
 
 #[given("Rectangular Pattern1 is open for editing")]
-fn given_pattern1_open_for_editing(world: &mut BddWorld) {
+pub(super) fn given_pattern1_open_for_editing(world: &mut BddWorld) {
     panel::reopen(world, PATTERN, PANEL.title);
 }
 
+/// The discs are on the front of the block. The panel can hide them in the first view, and two
+/// previews are only comparable from the same side.
+pub(super) fn look_at_the_source(world: &BddWorld) {
+    set_view_orientation(world, FRONT_VIEW_ORIENTATION);
+}
+
 #[when("the user sets Direction B to the X axis with two occurrences and 5 mm distance")]
-fn set_direction_b_x_2_5mm(world: &mut BddWorld) {
+pub(super) fn set_direction_b_x_2_5mm(world: &mut BddWorld) {
+    look_at_the_source(world);
     // The occurrences of the saved pattern are no part of the preview of its change.
-    world.part.last_preview = Some(preview_view::shown(world).numbers());
+    pattern_panel::remember_preview(world);
     panel::pick_row(world, DIRECTION_B, "X Axis");
     panel::enter(world, "Direction 2 Count", "2");
     panel::enter(world, "Direction 2 Spacing", "5 mm");
@@ -156,7 +169,8 @@ fn set_direction_b_x_2_5mm(world: &mut BddWorld) {
 #[then("the preview displays additional occurrences")]
 fn additional_occurrences_in_preview(world: &mut BddWorld) {
     let [before, ..] = world.part.last_preview.expect("the preview before");
-    preview_view::wait_until(world, "more occurrences", |now| now.pixels > before);
+    let has_more = |now: &PreviewArea| now.pixels > before + FACE_PIXELS;
+    preview_view::wait_until(world, "more occurrences", has_more);
 }
 
 #[when("the user accepts and reopens the pattern")]
@@ -166,8 +180,12 @@ fn accept_and_reopen_pattern(world: &mut BddWorld) {
 
 #[then("Direction B shows the X axis, two occurrences and 5 mm")]
 fn direction_b_shows_x_2_5mm(world: &mut BddWorld) {
-    expect::field_value(world, DIRECTION_B, "1/1");
-    expect::field_value(world, "Direction 2 Count", "2");
-    expect::field_value(world, "Direction 2 Spacing", "5 mm");
+    direction_b_shows_two(world);
     pattern_panel::made_discs(world, PATTERN, 4);
+}
+
+pub(super) fn direction_b_shows_two(world: &mut BddWorld) {
+    panel::field_holds(world, DIRECTION_B, "1/1");
+    panel::field_holds(world, "Direction 2 Count", "2");
+    panel::field_holds(world, "Direction 2 Spacing", "5 mm");
 }

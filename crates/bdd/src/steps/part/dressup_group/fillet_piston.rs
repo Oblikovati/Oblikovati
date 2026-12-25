@@ -205,7 +205,7 @@ fn both_fillets_exist_with_radii(world: &mut BddWorld) {
 fn solid_with_short_edge_tangent_pocket(world: &mut BddWorld) {
     let [left, right] = [-1.5, 1.5];
     pocket::block(world, [80.0, 80.0]);
-    pocket::cut(
+    pocket::cut_through(
         world,
         &[
             Side::Line([left, -15.0], [right, -15.0]),

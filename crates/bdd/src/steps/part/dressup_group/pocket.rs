@@ -55,8 +55,23 @@ pub(super) fn block(world: &mut BddWorld, [width, height]: [f64; 2]) {
 
 /// Cut a pocket from the top face down to the XY plane.
 pub(super) fn cut(world: &mut BddWorld, sides: &[Side]) {
+    cut_along(world, sides, ["10 mm", "positive"]);
+}
+
+/// Cut a pocket through the block. A fillet of its rim needs a wall that is higher than the
+/// radius, because the kernel cannot round a wall that disappears fully (#4432).
+pub(super) fn cut_through(world: &mut BddWorld, sides: &[Side]) {
+    cut_along(world, sides, ["20 mm", "symmetric"]);
+}
+
+fn cut_along(world: &mut BddWorld, sides: &[Side], [distance, direction]: [&str; 2]) {
     let sketch = profile(world, sides);
-    let args = json!({ "sketchIndex": sketch, "distance": "10 mm", "operation": "cut" });
+    let args = json!({
+        "sketchIndex": sketch,
+        "distance": distance,
+        "direction": direction,
+        "operation": "cut",
+    });
     add_feature_wire(world, "extrude", args);
 }
 

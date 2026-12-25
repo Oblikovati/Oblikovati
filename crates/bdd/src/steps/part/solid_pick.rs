@@ -4,8 +4,12 @@
 //! A step that says "selects the top face" must move the pointer to a visible place of this face.
 
 use super::patterns_work_group::ops::{body_count, dot, edge_keys, face_keys};
+use super::preview_view::SIDES;
 use crate::{
-    steps::camera_view::{Pixel, ScreenCamera, Space},
+    steps::{
+        camera_view::{Pixel, ScreenCamera, Space},
+        shell::workspace_viewport_group::common::set_view_orientation,
+    },
     world::BddWorld,
 };
 use oblikovati_api::types::Point;
@@ -20,6 +24,8 @@ const PLACE_TOLERANCE_CM: f64 = 0.05; // tol:display
 const EDGE_REACH_CM: f64 = 0.02; // tol:pick
 /// A panel can hide the middle of a face, thus each triangle has a grid with this many steps.
 const TRIANGLE_STEPS: u32 = 12;
+/// The places of a face that a search tries in one view.
+const MOST_PLACES: usize = 100;
 /// Share of the parameter range of an edge for each place that a click can use.
 const EDGE_PLACES: [f64; 9] = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9];
 
@@ -29,10 +35,9 @@ const EDGE_PLACES: [f64; 9] = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9];
 /// `solid_pick::click_face(world, 0, &top_planar_face(world, 0).key)`
 pub(super) fn click_face(world: &mut BddWorld, body: usize, key: &str) {
     let places = face_places(world, body, key);
-    let at = visible_place(world, body, key, places, 0.0);
-    world
-        .click_at(at.unwrap_or_else(|| hidden(body, key)))
-        .expect("click the face");
+    let at = on_a_side(world, || visible_place(world, body, key, &places, 0.0));
+    let at = at.unwrap_or_else(|| hidden_face(world, body, key, places.first().copied()));
+    world.click_at(at).expect("click the face");
 }
 
 /// Click a visible place of the body, on one of its faces.
@@ -41,12 +46,61 @@ pub(super) fn click_face(world: &mut BddWorld, body: usize, key: &str) {
 /// `solid_pick::click_body(world, 1)`
 pub(super) fn click_body(world: &mut BddWorld, body: usize) {
     let keys = face_keys(world, body);
-    let mut places = keys.iter().filter_map(|key| {
-        let places = face_places(world, body, key);
-        visible_place(world, body, key, places, 0.0)
+    let faces: Vec<_> = keys
+        .iter()
+        .map(|key| (key, face_places(world, body, key)))
+        .collect();
+    let at = on_a_side(world, || {
+        let mut faces = faces.iter();
+        faces.find_map(|(key, places)| visible_place(world, body, key, places, 0.0))
     });
-    let at = places.next().unwrap_or_else(|| hidden(body, "each face"));
-    world.click_at(at).expect("click the body");
+    world
+        .click_at(at.unwrap_or_else(|| hidden(body, "each face")))
+        .expect("click the body");
+}
+
+/// Click a place of the model that is not on a body, for example a point of a sketch line.
+///
+/// # Example
+/// `solid_pick::click_space(world, [0.3, 0.0, 0.0])`
+pub(super) fn click_space(world: &mut BddWorld, place: Space) {
+    let covered = covered_areas(world);
+    let pixel = view_camera(world).pixel(place);
+    let free = pixel.filter(|at| is_free(*at, &covered));
+    let at = free.unwrap_or_else(|| {
+        panic!("place {place:?} at {pixel:?}: expected in the view and free of widgets")
+    });
+    world
+        .click_at(at.map(|value| value.round() as i16))
+        .expect("click the place");
+}
+
+/// Look for a place in the view as it is, and then from each side of the model, as a user turns
+/// the view when another body or the panel hides the item.
+fn on_a_side(world: &BddWorld, find: impl Fn() -> Option<[i16; 2]>) -> Option<[i16; 2]> {
+    find().or_else(|| {
+        SIDES.into_iter().find_map(|side| {
+            set_view_orientation(world, side);
+            find()
+        })
+    })
+}
+
+/// Stop with the reason why the middle of a face is not visible.
+fn hidden_face(world: &BddWorld, body: usize, key: &str, middle: Option<Space>) -> ! {
+    let Some(middle) = middle else {
+        hidden(body, &format!("{key} without triangles"));
+    };
+    let camera = view_camera(world);
+    let at = camera.pixel(middle);
+    let covered = covered_areas(world);
+    let is_open = at.is_some_and(|at| is_free(at, &covered));
+    let hits = hits_of_body(world, body, camera.sight(middle), 0.0);
+    let hits: Vec<_> = hits.iter().map(|hit| (&hit.key, hit.distance)).collect();
+    hidden(
+        body,
+        &format!("{key} at {at:?} (free of widgets: {is_open}, on the sight: {hits:?})"),
+    )
 }
 
 fn hidden(body: usize, what: &str) -> ! {
@@ -59,7 +113,7 @@ fn hidden(body: usize, what: &str) -> ! {
 /// `solid_pick::click_edge(world, 0, &key)`
 pub(super) fn click_edge(world: &mut BddWorld, body: usize, key: &str) {
     let places = edge_places(world, body, key);
-    let at = visible_place(world, body, key, places, EDGE_REACH_CM);
+    let at = visible_place(world, body, key, &places, EDGE_REACH_CM);
     world
         .click_at(at.unwrap_or_else(|| hidden(body, key)))
         .expect("click the edge");
@@ -275,22 +329,29 @@ fn wire_index(body: usize) -> i64 {
     i64::try_from(body).expect("body index")
 }
 
+fn view_camera(world: &BddWorld) -> ScreenCamera {
+    let client = world.client().expect("wire client");
+    let camera = client.view().camera().expect("view.getCamera");
+    let window = world.shell.os_window.as_ref().expect("live OS window");
+    ScreenCamera::new(&camera, window.bounds).expect("camera of the view")
+}
+
 /// The first place that no part of a solid body and no panel hides.
 fn visible_place(
     world: &BddWorld,
     body: usize,
     key: &str,
-    places: Vec<Space>,
+    places: &[Space],
     reach: f64,
 ) -> Option<[i16; 2]> {
-    let client = world.client().expect("wire client");
-    let camera = client.view().camera().expect("view.getCamera");
-    let window = world.shell.os_window.as_ref().expect("live OS window");
-    let camera = ScreenCamera::new(&camera, window.bounds).expect("camera of the view");
+    let camera = view_camera(world);
     let covered = covered_areas(world);
-    let seen = places.into_iter().find_map(|place| {
-        let pixel = camera.pixel(place).filter(|at| is_free(*at, &covered))?;
-        is_first_on_sight(world, body, key, camera.sight(place), reach).then_some(pixel)
+    // Each place needs an answer of the application. A hidden face of a round body has thousands of
+    // places, and they took a quarter of an hour.
+    let step = places.len().div_ceil(MOST_PLACES).max(1);
+    let seen = places.iter().step_by(step).find_map(|place| {
+        let pixel = camera.pixel(*place).filter(|at| is_free(*at, &covered))?;
+        is_first_on_sight(world, body, key, camera.sight(*place), reach).then_some(pixel)
     });
     seen.map(|pixel| pixel.map(|value| value.round() as i16))
 }

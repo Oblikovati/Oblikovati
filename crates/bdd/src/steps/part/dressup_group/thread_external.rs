@@ -3,11 +3,14 @@
 
 use crate::steps::expect;
 use crate::{
-    steps::part::shared::{
-        accept_part_panel, assert_panel_closed, assert_text_visible, assert_thread_resolves,
-        assert_thread_table_has_designation, assert_widget_disabled, assert_widget_enabled,
-        click_part_widget, ensure_live_conical_solid, ensure_live_solid_box, open_part_panel,
-        type_part_text,
+    steps::part::{
+        panel,
+        shared::{
+            accept_part_panel, assert_panel_closed, assert_text_visible, assert_thread_resolves,
+            assert_thread_table_has_designation, assert_widget_disabled, assert_widget_enabled,
+            click_part_widget, ensure_live_conical_solid, ensure_live_solid_box, open_part_panel,
+            type_part_text,
+        },
     },
     world::BddWorld,
 };
@@ -127,8 +130,8 @@ fn panel_shows_iso_taper_r6_10mm(world: &mut BddWorld) {
 
 #[when("the user accepts the settings")]
 #[when("the user accepts")]
-fn accept_thread_settings(world: &mut BddWorld) {
-    accept_part_panel(world);
+fn accept_the_open_panel(world: &mut BddWorld) {
+    panel::accept_open(world);
 }
 
 #[then("Thread1 appears in the browser and the thread is displayed at one end")]

@@ -282,8 +282,13 @@ pub(in crate::steps::part) fn create_angled_work_plane(
         angle: angle.to_owned(),
         ..Default::default()
     };
+    add_work_plane(world, &args)
+}
+
+/// Make a work plane; the result is its position in the list of the work planes.
+pub(in crate::steps::part) fn add_work_plane(world: &BddWorld, args: &CreateWorkPlaneArgs) -> i64 {
     let client = world.client().expect("wire client");
-    let created = client.work_planes().create(&args);
+    let created = client.work_planes().create(args);
     created
         .unwrap_or_else(|e| panic!("workPlanes.create({args:?}) failed: {e}"))
         .index
@@ -317,17 +322,13 @@ pub(in crate::steps::part) fn create_work_plane(
     refs: &[&str],
     offset: &str,
 ) {
-    world
-        .client()
-        .expect("wire client")
-        .work_planes()
-        .create(&CreateWorkPlaneArgs {
-            kind: kind.to_owned(),
-            refs: Some(refs.iter().map(|s| (*s).to_owned()).collect()),
-            offset: offset.to_owned(),
-            ..Default::default()
-        })
-        .unwrap_or_else(|e| panic!("workPlanes.create({kind:?}) failed: {e}"));
+    let args = CreateWorkPlaneArgs {
+        kind: kind.to_owned(),
+        refs: Some(refs.iter().map(|s| (*s).to_owned()).collect()),
+        offset: offset.to_owned(),
+        ..Default::default()
+    };
+    add_work_plane(world, &args);
 }
 
 /// Return the live work plane count via `workPlanes.list`.

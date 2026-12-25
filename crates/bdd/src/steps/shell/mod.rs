@@ -20,4 +20,4 @@ mod ribbon_custom_group;
 mod ribbon_layout_section_group;
 mod ribbon_panels;
 mod tabs_docking_frame_group;
-mod workspace_viewport_group;
+pub(crate) mod workspace_viewport_group;
