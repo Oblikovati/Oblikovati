@@ -4,6 +4,7 @@
 
 mod controls;
 mod inputs;
+mod pages;
 mod table;
 mod values;
 
@@ -68,15 +69,14 @@ impl PropertyPanelRenderer {
         crate::widget_abi::scrolling_fields(ui, c"##panel-fields", buttons, || {
             controls::draw_presets(ui, &spec.presets, events);
             let mut sections = std::mem::take(&mut spec.sections);
-            for section in &mut sections {
-                controls::draw_section(
-                    ui,
-                    section,
-                    &inputs::FieldStates::of(spec),
-                    active_selector,
-                    &mut custom_drawer,
-                    events,
-                );
+            let fields = inputs::FieldStates::of(spec);
+            let (selector, drawer) = (active_selector, &mut custom_drawer);
+            if spec.has_pages {
+                pages::draw_pages(ui, &mut sections, &fields, selector, drawer, events);
+            } else {
+                for section in &mut sections {
+                    controls::draw_section(ui, section, &fields, selector, drawer, events);
+                }
             }
             spec.sections = sections;
             controls::draw_diagnostics(ui, &diagnostics);
@@ -97,6 +97,7 @@ pub struct GenericPropertyPanel {
     active_selector: Option<String>,
     selected_preset: Option<String>,
     first_corner: Option<[f32; 2]>,
+    bounds: Option<[[f32; 2]; 2]>,
     /// The state of the Preview box; a panel that makes no feature has none.
     preview: Option<bool>,
 }
@@ -113,6 +114,11 @@ impl GenericPropertyPanel {
     /// does not cover the ribbon and the Model Browser.
     pub(crate) fn set_document_corner(&mut self, corner: [f32; 2]) {
         self.first_corner = Some(corner.map(|value| value + DOCUMENT_MARGIN));
+    }
+
+    /// The place of the open panel in the last frame.
+    pub(crate) fn bounds(&self) -> Option<[[f32; 2]; 2]> {
+        self.bounds
     }
 
     /// Open (or replace) the panel with a fresh Create or Edit [`PropertyPanelSpec`].
@@ -202,6 +208,7 @@ impl GenericPropertyPanel {
     /// ```
     pub fn close(&mut self) {
         self.spec = None;
+        self.bounds = None;
         self.active_selector = None;
         self.selected_preset = None;
         self.open.set_open(false);
@@ -437,7 +444,7 @@ impl GenericPropertyPanel {
             self.open.set_open(false);
             return true;
         };
-        let (window, size) = window_for(spec);
+        let (window, size) = pages::window_for(spec);
         let title = format!("{}###{window}", spec.title);
         let _ = self.open.set_title(&title);
         let mut open = true;
@@ -447,23 +454,15 @@ impl GenericPropertyPanel {
         }
         let sel = &mut self.active_selector;
         let preview = &mut self.preview;
+        let bounds = &mut self.bounds;
         Self::dockable_window(ui, &title, &mut open).build(|| {
+            *bounds = Some(crate::widget_abi::window_bounds(ui));
             if let Some(shown) = preview {
                 controls::draw_preview_switch(ui, shown);
             }
             PropertyPanelRenderer::draw_spec(ui, spec, sel, custom_drawer, events);
         });
         open
-    }
-}
-
-/// A table needs more room, and the user can give its window a size of its own.
-fn window_for(spec: &PropertyPanelSpec) -> (&'static str, [f32; 2]) {
-    let mut controls = spec.sections.iter().flat_map(|section| &section.controls);
-    let has_table = controls.any(|control| matches!(control, PanelControlSpec::Table { .. }));
-    match has_table && !spec.has_small_tables {
-        true => ("table-property-panel", [720., 560.]),
-        false => ("generic-property-panel", [310., 420.]),
     }
 }
 

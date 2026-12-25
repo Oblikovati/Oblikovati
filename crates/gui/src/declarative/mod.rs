@@ -26,6 +26,7 @@ pub mod customize;
 #[allow(unsafe_code)]
 mod detached_drawing;
 pub(crate) mod disabled_reason;
+mod document_settings_panel;
 pub mod drawing_canvas;
 pub mod drawing_panels;
 pub(crate) mod drawing_sheet;
@@ -70,6 +71,9 @@ pub use catalog_search::{CatalogCommandSearch, CatalogSearchMatch};
 pub use command_window::DeclarativeCommandWindow;
 pub use customize::{CustomizeRow, DeclarativeCustomize};
 pub use detached_drawing::{GuiDetachedDrawing, GuiDetachedDrawingFrame, GuiDrawingWindowFrame};
+pub use document_settings_panel::{
+    GuiDocumentSettings, document_settings_pages, read_document_settings,
+};
 pub use drawing_panels::{
     DrawingCanvasAction, DrawingCanvasInteraction, DrawingPanelKind, DrawingViewHitBox,
 };

@@ -482,3 +482,10 @@ pub(crate) fn window_draw_clip(_ui: &Ui) -> [f32; 4] {
 pub(crate) fn window_draw_clip_bottom(ui: &Ui) -> f32 {
     window_draw_clip(ui)[3]
 }
+
+/// The left, top corner and the right, bottom corner of the window that is drawn now.
+pub(crate) fn window_bounds(ui: &imgui::Ui) -> [[f32; 2]; 2] {
+    let position = ui.window_pos();
+    let size = ui.window_size();
+    [position, [position[0] + size[0], position[1] + size[1]]]
+}

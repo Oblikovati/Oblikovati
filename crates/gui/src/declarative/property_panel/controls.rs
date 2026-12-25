@@ -71,9 +71,20 @@ pub(super) fn draw_section(
         ui.set_scroll_here_y_with_ratio(0.);
     }
     section.collapsed = !opened;
-    if !opened {
-        return;
+    if opened {
+        draw_section_controls(ui, section, fields, active_selector, custom_drawer, events);
     }
+}
+
+/// Draw the controls of a section below its header or on its page.
+pub(super) fn draw_section_controls(
+    ui: &Ui,
+    section: &mut PanelSection,
+    fields: &FieldStates<'_>,
+    active_selector: &mut Option<String>,
+    custom_drawer: &mut Option<CustomViewDrawer<'_>>,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
     for control in &mut section.controls {
         let _state = ui.begin_disabled(fields.disabled.contains(control.id()));
         let _refused = fields.refusal_color(ui, control.id());
@@ -343,7 +354,7 @@ pub(super) fn draw_lifecycle_actions(
     let valid = !diagnostics.iter().any(|d| d.severity == Severity::Error);
     draw_action_button(
         ui,
-        "OK##panel-ok",
+        &format!("{}##panel-ok", spec.actions.ok_label),
         spec.actions.can_ok && valid,
         PropertyPanelEvent::Ok,
         events,

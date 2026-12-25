@@ -171,6 +171,9 @@ pub struct PanelLifecycleActions {
     pub can_apply: bool,
     pub can_ok: bool,
     pub can_cancel: bool,
+    /// The text of the button that takes the values and closes the panel: "Close" as long as the
+    /// user changed nothing in a panel of settings.
+    pub ok_label: &'static str,
     /// The text of the button that closes the panel: "Done" after an Apply, because nothing is
     /// then left to cancel.
     pub cancel_label: &'static str,
@@ -182,6 +185,7 @@ impl Default for PanelLifecycleActions {
             can_apply: true,
             can_ok: true,
             can_cancel: true,
+            ok_label: "OK",
             cancel_label: "Cancel",
         }
     }
@@ -193,6 +197,8 @@ pub struct PropertyPanelSpec {
     pub command_id: String,
     pub title: String,
     pub sections: Vec<PanelSection>,
+    /// Each section is a page behind a tab, and the panel shows one page.
+    pub has_pages: bool,
     pub presets: Vec<PanelPreset>,
     pub actions: PanelLifecycleActions,
     pub diagnostics: Vec<Diagnostic>,
@@ -214,6 +220,7 @@ impl PropertyPanelSpec {
             command_id: command_id.into(),
             title: title.into(),
             sections: Vec::new(),
+            has_pages: false,
             presets: Vec::new(),
             actions: PanelLifecycleActions::default(),
             diagnostics: Vec::new(),

@@ -7,6 +7,7 @@ use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec}
 /// Build a populated [`PropertyPanelSpec`] with real sections and controls for `kind`.
 pub(super) fn build_shell_panel_spec(kind: ShellPanelKind) -> PropertyPanelSpec {
     let mut spec = PropertyPanelSpec::new(kind.command_id(), kind.title());
+    spec.has_pages = kind == ShellPanelKind::DocumentSettings;
     spec.sections = sections_for_kind(kind);
     spec
 }
@@ -15,7 +16,10 @@ fn sections_for_kind(kind: ShellPanelKind) -> Vec<PanelSection> {
     match kind {
         ShellPanelKind::HomeNewDocument => home_new_document_sections(),
         ShellPanelKind::Projects => projects_sections(),
-        ShellPanelKind::DocumentSettings => document_settings_sections(),
+        // The host puts the settings of the active document in the panel when it opens.
+        ShellPanelKind::DocumentSettings => {
+            super::document_settings_panel::document_settings_pages(&Default::default())
+        }
         ShellPanelKind::ApplicationOptions => application_options_sections(),
         // The host puts the current values in the panel when it opens.
         ShellPanelKind::SketchOptions => super::sketch_options_panel::sketch_options_sections(
@@ -96,18 +100,6 @@ fn projects_sections() -> Vec<PanelSection> {
         vec![
             text("project_name", "Project Name", "Default", true),
             text("workspace_path", "Workspace Path", ".", false),
-        ],
-    )]
-}
-
-fn document_settings_sections() -> Vec<PanelSection> {
-    vec![section(
-        "units",
-        "Units & Recompute",
-        vec![
-            choice("length_unit", "Length Unit", &["mm", "cm", "m", "in"], "mm"),
-            choice("angle_unit", "Angle Unit", &["deg", "rad"], "deg"),
-            toggle("auto_recompute", "Auto Recompute Downstream", true),
         ],
     )]
 }

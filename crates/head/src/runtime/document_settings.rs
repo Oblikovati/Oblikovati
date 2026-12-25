@@ -1,16 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The Document Settings panel shows the units of the active document and changes only them.
+//! The Document Settings panel shows the settings of the active document and changes only them.
 
-use super::{
-    DesktopRuntime,
-    shell_panel_apply::{spec_choice, spec_toggle},
+use super::DesktopRuntime;
+use oblikovati_api::{
+    json::EmptyObject,
+    wire::{
+        DocumentUnitsInfo, GetDisplaySettingsArgs, ListDisplayModesResult,
+        METHOD_DOCUMENT_GET_DISPLAY_SETTINGS, METHOD_DOCUMENT_SET_DISPLAY_SETTINGS,
+        METHOD_DOCUMENT_SET_SKETCH_SETTINGS, METHOD_DOCUMENTS_GET_UNITS,
+        METHOD_DOCUMENTS_SET_UNITS, METHOD_PARAMETERS_GET_SETTINGS, METHOD_PARAMETERS_SET_SETTINGS,
+        METHOD_VIEW_LIST_DISPLAY_MODES, ParameterSettingsInfo, ParameterSettingsUpdateArgs,
+        SetDisplaySettingsArgs, SetDocumentUnitsArgs, SetSketchSettingsArgs,
+    },
 };
-use oblikovati_api::wire::METHOD_DOCUMENTS_SET_UNITS;
-use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
+use oblikovati_command_core::{PanelLifecycleActions, PropertyPanelSpec};
+use oblikovati_foundation::DocumentId;
+use oblikovati_gui::{GuiDocumentSettings, document_settings_pages, read_document_settings};
 use oblikovati_workspace::DocumentFiles;
-
-const LENGTH: &str = "length_unit";
-const ANGLE: &str = "angle_unit";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Without this, the panel shows millimetres for each document, and OK writes them.
@@ -18,58 +24,133 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(mut spec) = self.shell.property_panel().spec().cloned() else {
             return;
         };
-        let units = self.build_frame_commands().document_units;
-        let recompute = self
-            .workspace
-            .preferences()
-            .options
-            .auto_recompute_downstream;
-        for control in spec.sections.iter_mut().flat_map(|it| &mut it.controls) {
-            if let PanelControlSpec::Toggle { checked, .. } = control {
-                *checked = recompute;
-            } else if let Some(units) = &units {
-                show_unit(control, LENGTH, &units.length_unit);
-                show_unit(control, ANGLE, &units.angle_unit);
-            }
+        match self.document_settings() {
+            Ok(settings) => spec.sections = document_settings_pages(&settings),
+            Err(reason) => self.status_message = reason,
         }
+        spec.actions = unchanged_actions();
         self.shell.update_property_panel(spec);
+    }
+
+    /// The first change of the user gives the panel its buttons OK, Apply, and Cancel.
+    pub(super) fn offer_changed_document_settings(&mut self) {
+        if let Some(mut spec) = self.shell.property_panel().spec().cloned() {
+            spec.actions = PanelLifecycleActions::default();
+            self.shell.update_property_panel(spec);
+        }
     }
 
     pub(super) fn apply_document_settings(
         &mut self,
         spec: Option<&PropertyPanelSpec>,
     ) -> Result<String, String> {
-        if self.workspace.active_document_id().is_none() {
-            return Err("Document Settings: expected an open document, got none".into());
+        let panel = spec.ok_or("Document Settings: expected an open panel, got none")?;
+        let document = self.settings_document()?;
+        let before = self.document_settings()?;
+        let after = read_document_settings(panel, before.clone())?;
+        if after.display != before.display {
+            let args = SetDisplaySettingsArgs {
+                settings: after.display.clone(),
+                ..SetDisplaySettingsArgs::default()
+            };
+            self.call_workspace_json(METHOD_DOCUMENT_SET_DISPLAY_SETTINGS, &args)?;
         }
-        let unit = |id| spec_choice(spec, id).ok_or_else(|| format!("{id}: expected a unit"));
-        let [length, angle] = [unit(LENGTH)?, unit(ANGLE)?];
-        let args = serde_json::json!({ "lengthUnit": length, "angleUnit": angle });
-        self.call_workspace_json(METHOD_DOCUMENTS_SET_UNITS, &args)?;
-        if let Some(auto) = spec_toggle(spec, "auto_recompute") {
-            let options = &mut self.workspace.preferences_mut().options;
-            options.auto_recompute_downstream = auto;
-        }
+        self.write_document_settings(document, &before, &after)?;
+        let options = &mut self.workspace.preferences_mut().options;
+        options.auto_recompute_downstream = after.recompute;
+        let units = &after.units;
+        let (length, angle) = (&units.length_unit, &units.angle_unit);
         Ok(format!("Applied Document Settings ({length}/{angle})"))
+    }
+
+    /// The settings that the file keeps change in one undo step.
+    fn write_document_settings(
+        &mut self,
+        document: DocumentId,
+        before: &GuiDocumentSettings,
+        after: &GuiDocumentSettings,
+    ) -> Result<(), String> {
+        let sketch = after
+            .sketch
+            .clone()
+            .filter(|_| after.sketch != before.sketch);
+        let tolerances = after.tolerances.as_ref();
+        let tolerances = tolerances.filter(|_| after.tolerances != before.tolerances);
+        if after.units == before.units && sketch.is_none() && tolerances.is_none() {
+            return Ok(());
+        }
+        self.in_one_step("Document Settings", |rt| {
+            if after.units != before.units {
+                rt.call_workspace_json(METHOD_DOCUMENTS_SET_UNITS, &unit_changes(&after.units))?;
+            }
+            if let Some(settings) = sketch {
+                let document = document.raw();
+                let args = SetSketchSettingsArgs { document, settings };
+                rt.call_workspace_json(METHOD_DOCUMENT_SET_SKETCH_SETTINGS, &args)?;
+            }
+            if let Some(settings) = tolerances {
+                let args = tolerance_changes(settings);
+                rt.call_workspace_json(METHOD_PARAMETERS_SET_SETTINGS, &args)?;
+            }
+            Ok(())
+        })
+    }
+
+    fn settings_document(&self) -> Result<DocumentId, String> {
+        let document = self.workspace.active_document_id();
+        document.ok_or_else(|| "Document Settings: expected an open document, got none".into())
+    }
+
+    fn document_settings(&mut self) -> Result<GuiDocumentSettings, String> {
+        self.settings_document()?;
+        let nothing = EmptyObject::default();
+        let modes: ListDisplayModesResult =
+            self.read_reply(METHOD_VIEW_LIST_DISPLAY_MODES, &nothing)?;
+        let modes = modes.modes.unwrap_or_default().into_iter();
+        let display = GetDisplaySettingsArgs::default();
+        Ok(GuiDocumentSettings {
+            display: self.read_reply(METHOD_DOCUMENT_GET_DISPLAY_SETTINGS, &display)?,
+            display_modes: modes.map(|it| (it.name, it.mode)).collect(),
+            units: self.read_reply(METHOD_DOCUMENTS_GET_UNITS, &nothing)?,
+            sketch: self.active_sketch_settings(),
+            recompute: self
+                .workspace
+                .preferences()
+                .options
+                .auto_recompute_downstream,
+            tolerances: Some(self.read_reply(METHOD_PARAMETERS_GET_SETTINGS, &nothing)?),
+        })
     }
 }
 
-/// A document can have a unit that the list of the panel does not have, such as feet.
-fn show_unit(control: &mut PanelControlSpec, wanted: &str, unit: &str) {
-    let PanelControlSpec::EnumChoice {
-        id,
-        options,
-        selected,
-        ..
-    } = control
-    else {
-        return;
-    };
-    if id != wanted {
-        return;
+/// Before a change there is nothing to apply and nothing to cancel, only a panel to close.
+fn unchanged_actions() -> PanelLifecycleActions {
+    PanelLifecycleActions {
+        can_apply: false,
+        can_cancel: false,
+        ok_label: "Close",
+        ..PanelLifecycleActions::default()
     }
-    if !options.iter().any(|it| it == unit) {
-        options.push(unit.to_owned());
+}
+
+fn unit_changes(units: &DocumentUnitsInfo) -> SetDocumentUnitsArgs {
+    SetDocumentUnitsArgs {
+        length_unit: Some(Box::new(units.length_unit.clone())),
+        angle_unit: Some(Box::new(units.angle_unit.clone())),
+        length_display_precision: Some(Box::new(units.length_display_precision)),
+        angle_display_precision: Some(Box::new(units.angle_display_precision)),
+        ..SetDocumentUnitsArgs::default()
     }
-    unit.clone_into(selected);
+}
+
+fn tolerance_changes(settings: &ParameterSettingsInfo) -> ParameterSettingsUpdateArgs {
+    ParameterSettingsUpdateArgs {
+        linear_standard_tolerance: Some(Box::new(settings.linear_standard_tolerance.clone())),
+        angular_standard_tolerance: Some(Box::new(settings.angular_standard_tolerance.clone())),
+        use_standard_tolerances: Some(Box::new(settings.use_standard_tolerances)),
+        export_standard_tolerances: Some(Box::new(settings.export_standard_tolerances)),
+        linear_dimension_precision: Some(Box::new(settings.linear_dimension_precision)),
+        angular_dimension_precision: Some(Box::new(settings.angular_dimension_precision)),
+        ..ParameterSettingsUpdateArgs::default()
+    }
 }
