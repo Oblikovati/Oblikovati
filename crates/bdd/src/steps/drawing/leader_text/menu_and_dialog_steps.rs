@@ -7,7 +7,7 @@ use crate::{
         drawing::{
             helpers::{click_menu_item_live, sheet_mm_to_screen},
             panel_fields::{choose_option, open_options},
-            view_ui::click_button_of,
+            view_ui::{click_button_of, panel_offers},
         },
         expect,
         shell::shared::click_control,
@@ -147,7 +147,8 @@ fn then_primary_and_alt_disabled(world: &mut BddWorld) {
 
 #[then("the current standard is identified")]
 fn then_current_standard_identified(world: &mut BddWorld) {
-    expect::text_shown(world, &["ANSI"]);
+    // The blank drawing has the standard of a new drawing.
+    expect::field_value(world, "Standard", "ISO");
 }
 
 #[when("I clear Use Standards Notation")]
@@ -163,6 +164,8 @@ fn then_primary_controls_enabled(world: &mut BddWorld) {
 #[then("alternate-unit controls remain disabled while Alternate Units is unchecked")]
 fn then_alt_controls_remain_disabled(world: &mut BddWorld) {
     expect::widget_checked(world, &["Alternate Units"], false);
+    // The last field stands below the part of the window that is on the screen.
+    panel_offers(world, &["Alternate Linear", "Display Style"]);
     expect::widget_enabled(world, &["Display Style"], false);
 }
 

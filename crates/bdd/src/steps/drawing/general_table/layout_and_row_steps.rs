@@ -268,7 +268,10 @@ fn given_reopened_hidden_row(world: &mut BddWorld) {
 #[when("I right-click its row selector")]
 #[when("I right-click that row selector")]
 fn right_click_target_row(world: &mut BddWorld) {
-    right_click_editor_row_selector(world, 1);
+    // "That row" is the row that wraps the table, or else the hidden row at the top.
+    let nodes = world.query_widgets().expect("query widgets");
+    let wraps = nodes.iter().any(|node| node.name == WRAPPED_ROW);
+    right_click_editor_row_selector(world, if wraps { 5 } else { 1 });
 }
 
 #[then("Visible is unchecked in the row menu")]

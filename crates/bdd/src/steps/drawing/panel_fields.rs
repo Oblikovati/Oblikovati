@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The choice of an option in the list of a tool panel, with the mouse (#4434).
 
-use super::helpers::wait_for_widget;
+use super::{helpers::wait_for_widget, view_ui::panel_offers};
 use crate::{KEYSYM_CONTROL_L, steps::expect, wait::wait_for, world::BddWorld};
 use std::time::Duration;
 
@@ -25,7 +25,8 @@ pub(crate) fn open_section(world: &mut BddWorld, title: &str, first_field: &str)
     if wait_for(OPEN_SECTION_TIME, || is_open().then_some(())).is_none() {
         crate::steps::shell::shared::click_control(world, title);
     }
-    expect::text_shown(world, &[first_field]);
+    // A panel that opens again keeps its scroll position, and the fields can stand above it.
+    panel_offers(world, &[first_field]);
 }
 
 /// Replace the text of a field with the keyboard.
