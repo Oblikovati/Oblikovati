@@ -31,6 +31,7 @@ mod new_window_options;
 mod open_document;
 mod panel_values;
 mod part_panel_commit;
+mod pattern_members;
 mod point_cloud_view;
 mod preferences;
 mod project;
@@ -111,6 +112,8 @@ mod coverage_unit_tests;
 mod express_unit_tests;
 #[cfg(test)]
 mod host_unit_tests;
+#[cfg(test)]
+mod pattern_members_tests;
 #[cfg(test)]
 mod sketch_drag_unit_tests;
 #[cfg(test)]

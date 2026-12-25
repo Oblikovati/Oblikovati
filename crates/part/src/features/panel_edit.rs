@@ -85,7 +85,7 @@ impl PartFeatureSlice {
     }
 
     /// Make the feature again in a copy of the part that stops before it, and give both.
-    fn rebuild(
+    pub(super) fn rebuild(
         &self,
         doc: &PartDocument,
         eval: &mut PartEvaluationService,

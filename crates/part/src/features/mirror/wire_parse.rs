@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Wire argument parsing and validation for `Pattern.Mirror` (`features.add`).
 
-use super::unit_normal;
+use super::{panel::MirrorOptions, unit_normal};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -10,6 +10,7 @@ use crate::{
         mirror::{MirrorMode, MirrorRecipe, MirrorSolidOperation, select_solid_or_surface_bodies},
     },
     features::feature_args::{source_features, vector_arg},
+    features::pattern_args::host_options,
     features::wire_helpers::{
         decode_base64_body_key, dto::decode_wire_ref, resolve_body_key, wire_err,
     },
@@ -48,7 +49,8 @@ pub(super) fn build_feature_mirror_recipe(
 ) -> Result<MirrorRecipe, DomainError> {
     reject_feature_mode_body_options(v)?;
     let sources = mirrored_features(doc, v)?;
-    let recipe = MirrorRecipe::v1_features(sources, origin, normal);
+    let mut recipe = MirrorRecipe::v1_features(sources, origin, normal);
+    recipe.compute_method = host_options::<MirrorOptions>(v)?.compute_method;
     Ok(recipe)
 }
 

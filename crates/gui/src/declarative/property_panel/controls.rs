@@ -318,22 +318,6 @@ fn draw_combo_choice(
     }
 }
 
-pub(super) fn draw_diagnostics(ui: &Ui, diagnostics: &[Diagnostic]) {
-    if diagnostics.is_empty() {
-        return;
-    }
-    ui.separator();
-    for diag in diagnostics {
-        let color = match diag.severity {
-            Severity::Error => [0.95, 0.36, 0.36, 1.0],
-            Severity::Warning => [0.96, 0.72, 0.22, 1.0],
-            Severity::Info => ui.style_color(StyleColor::TextDisabled),
-        };
-        let _col = crate::widget_abi::push_style_color(ui, StyleColor::Text, color);
-        ui.plain_text_wrapped(&diag.message);
-    }
-}
-
 pub(super) fn draw_lifecycle_actions(
     ui: &Ui,
     spec: &PropertyPanelSpec,
@@ -341,13 +325,9 @@ pub(super) fn draw_lifecycle_actions(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let valid = !diagnostics.iter().any(|d| d.severity == Severity::Error);
-    draw_action_button(
-        ui,
-        "OK##panel-ok",
-        spec.actions.can_ok && valid,
-        PropertyPanelEvent::Ok,
-        events,
-    );
+    let can_ok = spec.actions.can_ok && valid;
+    events.retain(|event| can_ok || *event != PropertyPanelEvent::Confirm);
+    draw_action_button(ui, "OK##panel-ok", can_ok, PropertyPanelEvent::Ok, events);
     ui.same_line();
     draw_action_button(
         ui,

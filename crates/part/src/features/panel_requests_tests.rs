@@ -43,7 +43,7 @@ fn the_extrude_panel_uses_its_extent_distance_taper_and_operation() {
     );
     part.assert_volume(2.5);
     let symmetric = [
-        ("extent", chosen("Symmetric")),
+        ("direction", chosen("Symmetric")),
         ("boolean", chosen("NewBody")),
     ];
     part.panel(Kind::Extrude, &symmetric);

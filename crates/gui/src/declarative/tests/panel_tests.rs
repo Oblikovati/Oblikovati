@@ -322,3 +322,67 @@ fn a_panel_that_opens_again_shows_its_first_fields() {
     scrolled_frame(&mut ctx, true, None);
     assert_eq!(scrolled_frame(&mut ctx, true, None), 0.0);
 }
+
+/// The scenarios accept a pattern with Enter in the field of its count (#4432).
+#[test]
+fn enter_in_a_field_accepts_only_a_panel_that_can_be_accepted() {
+    for can_ok in [true, false] {
+        let mut spec = full_test_panel_spec();
+        spec.actions.can_ok = can_ok;
+        let mut panel = GenericPropertyPanel::default();
+        panel.open(spec);
+        let mut ctx = small_context();
+        click_events(&mut panel, &mut ctx, "Distance");
+        ctx.io_mut().add_input_character('7');
+        let mut events = Vec::new();
+        draw_into(&mut panel, &mut ctx, &mut events);
+        for down in [true, false] {
+            ctx.io_mut().add_key_event(imgui::Key::Enter, down);
+            draw_into(&mut panel, &mut ctx, &mut events);
+        }
+        let is_change = |event: &PropertyPanelEvent| matches!(event, PropertyPanelEvent::FieldChanged { field_id, .. } if field_id == "distance");
+        assert!(is_change(&events[0]), "{events:?}");
+        let confirms = events[1..] == [PropertyPanelEvent::Confirm];
+        assert_eq!(confirms, can_ok, "{events:?}");
+    }
+}
+
+#[test]
+fn a_long_label_makes_the_field_smaller_and_not_the_button_invisible() {
+    use crate::declarative::property_panel::fitted_width;
+    assert_eq!(
+        fitted_width(300.0, 90.0),
+        160.0,
+        "a short label keeps the usual width"
+    );
+    assert_eq!(fitted_width(300.0, 180.0), 120.0);
+    assert_eq!(fitted_width(120.0, 180.0), 64.0, "a value stays readable");
+}
+
+/// The user must see which field has the value that stops OK.
+#[test]
+fn a_refused_field_has_red_text() {
+    let mut spec = full_test_panel_spec();
+    let quantity = spec.sections.iter().flat_map(|section| &section.controls);
+    let quantity = quantity.filter(|c| matches!(c, PanelControlSpec::QuantityInput { .. }));
+    let id = quantity.map(|c| c.id().to_owned()).next().expect("a size");
+    assert_eq!(red_vertices(&spec), 0);
+    // The command gives the reason elsewhere, thus only the field can be red here.
+    spec.refused_fields.insert(id);
+    assert!(red_vertices(&spec) > 0);
+}
+
+fn red_vertices(spec: &PropertyPanelSpec) -> usize {
+    let mut panel = GenericPropertyPanel::default();
+    panel.open(spec.clone());
+    let mut ctx = crate::test_context::create();
+    ctx.set_ini_filename(None);
+    ctx.io_mut().display_size = [1024., 768.];
+    ctx.fonts().build_rgba32_texture();
+    let ui = ctx.frame();
+    let red = crate::theme::error_accent(ui).map(|part| (part * 255.).round() as u8);
+    panel.draw(ui, None, &mut Vec::new());
+    let lists: Vec<_> = ctx.render().draw_lists().collect();
+    let vertices = lists.iter().flat_map(|list| list.vtx_buffer());
+    vertices.filter(|vertex| vertex.col == red).count()
+}

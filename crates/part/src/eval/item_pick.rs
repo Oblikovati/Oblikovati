@@ -121,6 +121,8 @@ impl EvaluatedPart {
             SelectorKind::Body => self.body_item(&sight),
             SelectorKind::AnyEntity => self.any_item(&snapshot, &sight),
             SelectorKind::Edge => Ok(self.edge_hit(&sight)?.map(|(edge, _)| edge)),
+            // Only the panel knows the occurrences of a pattern that is not accepted.
+            SelectorKind::Occurrence => Err(eval_err("pick_item occurrence", "a pattern panel")),
             SelectorKind::Vertex => self.point_item(&snapshot, &sight),
             SelectorKind::Profile => self.profile_item(&snapshot, &sight),
             SelectorKind::SketchEntity => Ok(self.curve_item(&snapshot, &sight, false)),

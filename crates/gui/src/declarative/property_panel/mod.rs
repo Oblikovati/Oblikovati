@@ -3,9 +3,13 @@
 //! `oblikovati_command_core::PropertyPanelSpec` with zero per-feature dialog structs.
 
 mod controls;
+mod diagnostics;
 mod inputs;
 mod table;
 mod values;
+
+#[cfg(test)]
+pub(crate) use inputs::fitted_width;
 
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
@@ -31,6 +35,9 @@ pub enum PropertyPanelEvent {
     PresetSelected(String),
     Apply,
     Ok,
+    /// Enter in a field of a panel that can be accepted. A sketch tool uses Enter for its sizes,
+    /// thus the host decides if it is OK.
+    Confirm,
     Cancel,
 }
 
@@ -64,7 +71,8 @@ impl PropertyPanelRenderer {
         let diagnostics = spec.validate();
         // A long panel scrolls above its buttons, thus the user always sees OK and Cancel.
         let spacing = ui.clone_style().item_spacing[1];
-        let buttons = ui.frame_height() + 2.0 * spacing;
+        let reasons = diagnostics::diagnostics_height(ui, &diagnostics);
+        let buttons = ui.frame_height() + 2.0 * spacing + reasons;
         crate::widget_abi::scrolling_fields(ui, c"##panel-fields", buttons, || {
             controls::draw_presets(ui, &spec.presets, events);
             let mut sections = std::mem::take(&mut spec.sections);
@@ -79,8 +87,8 @@ impl PropertyPanelRenderer {
                 );
             }
             spec.sections = sections;
-            controls::draw_diagnostics(ui, &diagnostics);
         });
+        diagnostics::draw_diagnostics(ui, &diagnostics);
         ui.separator();
         controls::draw_lifecycle_actions(ui, spec, &diagnostics, events);
     }

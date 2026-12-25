@@ -43,7 +43,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         rows
     }
 
-    pub(in crate::runtime::shell_actions) fn change_dimension(
+    pub(in crate::runtime::shell_actions) fn change_sheet_dimension(
         &mut self,
         name: &str,
         change: Change,

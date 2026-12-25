@@ -105,3 +105,18 @@ fn the_panel_of_an_existing_feature_takes_clicks_and_has_a_preview() {
     let tool = rt.workspace().repl().active_tool().expect("tool");
     only_item(&tool.commit_values()["override_faces"]);
 }
+
+/// The scenarios accept a pattern with Enter in the field of its count (#4432).
+#[test]
+fn enter_in_a_field_makes_the_feature_of_the_panel() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = runtime_over_box();
+    rt.start_command("Part.Shell").unwrap();
+    top_face(&mut rt);
+    let confirm = DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Confirm);
+    rt.handle_gui_event(&confirm);
+    let part = rt.workspace().active_document().unwrap().as_part().unwrap();
+    let features = part.document().features().features();
+    assert_eq!(features.len(), 2, "{}", rt.status_message);
+    assert!(rt.active_part_panel().is_none(), "the panel closes");
+}

@@ -10,8 +10,15 @@ use crate::kernel::{
     CertifiedNamedSolidEvaluator, EvaluationEntity, EvaluationFailure, EvaluationFailureKind,
     EvaluationPhase, NamedSolid,
 };
+use crate::{
+    sketch::SketchPlane,
+    tolerances::{DIRECTION_TOL, GEOMETRIC_COINCIDENCE_TOL},
+    vec3::{cross, dot, norm, sub},
+};
 
 const PLANE_INTERIOR_EPS: f64 = 1e-6;
+/// A plane on a face of the solid has no material on one side, thus the span has no end there.
+const NOT_INSIDE: &str = "Edit Emboss Feature Failed: Emboss/Engrave from Plane requires the sketch plane to intersect the solid interior";
 
 impl CertifiedNamedSolidEvaluator<'_> {
     /// Evaluate an Emboss (raise, engrave, or level-to-plane) against a live named target solid.
@@ -43,7 +50,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     "emboss: Wrap to Face requires a selected face".into(),
                 ));
             };
-            self.resolve_planar_face(body, face_key)
+            let face = self.resolve_planar_face(body, face_key);
+            face.and_then(|face| require_on_sketch(&face, &input.sketch.plane))
                 .map_err(|cause| failure(format!("emboss wrap face: {cause}")))?;
         }
         match input.emboss_type {
@@ -78,11 +86,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
             EmbossType::EmbossEngraveFromPlane => {
                 let (min_t, max_t) = self
                     .prism_through_all_span(body, input.sketch.plane, ThroughAllDirection::Positive)
-                    .map_err(|cause| failure(format!("emboss from plane: {cause}")))?;
+                    .map_err(|cause| failure(format!("{NOT_INSIDE}: {cause}")))?;
                 if min_t >= -PLANE_INTERIOR_EPS || max_t <= PLANE_INTERIOR_EPS {
-                    return Err(failure(
-                        "Edit Emboss Feature Failed: Emboss/Engrave from Plane requires the sketch plane to intersect the solid interior".into(),
-                    ));
+                    return Err(failure(NOT_INSIDE.into()));
                 }
                 let raised = single_emboss_solid(
                     feature,
@@ -103,6 +109,20 @@ impl CertifiedNamedSolidEvaluator<'_> {
             }
         }
     }
+}
+
+/// On its own plane a profile follows the face without a bend. The kernel cannot move or bend a
+/// profile, thus the result would be wrong for each other face.
+fn require_on_sketch(face: &SketchPlane, sketch: &SketchPlane) -> Result<(), String> {
+    let normal = face.normal();
+    let turn = norm(cross(normal, sketch.normal()));
+    let height = dot(sub(sketch.recipe().origin, face.recipe().origin), normal);
+    if turn < DIRECTION_TOL && height.abs() < GEOMETRIC_COINCIDENCE_TOL {
+        return Ok(());
+    }
+    Err(format!(
+        "face {height} cm from the sketch, with a turn of {turn}: expected a face on the plane of the sketch"
+    ))
 }
 
 fn single_emboss_solid(

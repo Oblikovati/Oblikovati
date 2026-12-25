@@ -170,6 +170,19 @@ fn tab_goes_to_the_next_size_of_the_tool() {
     assert_near(&json!(highest(1)), 2.0);
 }
 
+/// A sketch tool uses Enter for its own sizes, thus the panel must not end the tool (#4432).
+#[test]
+fn enter_in_a_panel_field_does_not_end_a_sketch_tool() {
+    use oblikovati_gui::{DeclarativeGuiEvent, PropertyPanelEvent};
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Rectangle")
+        .expect("rectangle tool");
+    let confirm = DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Confirm);
+    rt.handle_gui_event(&confirm);
+    assert_eq!(active_tool(&rt).as_deref(), Some("Sketch.Rectangle"));
+}
+
 #[test]
 fn a_fillet_keeps_its_radius_for_the_next_corner() {
     let _lease = crate::test_context::acquire();

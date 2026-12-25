@@ -144,7 +144,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn outline_items(&mut self, overlay: &mut WorkOverlay, items: &[String], style: (&Rgba, f64)) {
-        for item in items {
+        for item in items.iter().filter(|item| has_outline(item)) {
             match self.outline_of(item) {
                 Ok(lines) => overlay.add_outline(&lines, style),
                 Err(cause) => self.status_message = format!("{item:?} is not shown: {cause}"),
@@ -173,6 +173,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             },
         })
     }
+}
+
+/// The preview shows an occurrence of a pattern. The part has no geometry with that name, thus an
+/// outline would only put an error in the status bar (#4432).
+pub(super) fn has_outline(item: &str) -> bool {
+    !item.starts_with("occurrence:")
 }
 
 /// Object Visibility hides all work planes, all work axes, or all work points.

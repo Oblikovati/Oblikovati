@@ -4,8 +4,18 @@
 //! The view draws each face that a feature makes or changes in green, or in red for a cut.
 
 use super::solid_pick;
-use crate::{wait::wait_for, world::BddWorld};
-use oblikovati_api::wire::CaptureViewportArgs;
+use crate::{
+    steps::shell::workspace_viewport_group::common::set_view_orientation, wait::wait_for,
+    world::BddWorld,
+};
+use oblikovati_api::{
+    types::{
+        BACK_VIEW_ORIENTATION, BOTTOM_VIEW_ORIENTATION, FRONT_VIEW_ORIENTATION,
+        LEFT_VIEW_ORIENTATION, RIGHT_VIEW_ORIENTATION, TOP_VIEW_ORIENTATION,
+        ViewOrientationTypeEnum,
+    },
+    wire::CaptureViewportArgs,
+};
 use std::{path::Path, time::Duration};
 
 /// A preview can need a replay of the part.
@@ -13,7 +23,17 @@ const PREVIEW_TIME: Duration = Duration::from_secs(10);
 /// The lines of the axis triad and the letters are thinner than this run of pixels.
 const FACE_RUN: usize = 8;
 /// A mark of the window can have a few pixels with the color of a preview, but no changed face.
-const FACE_PIXELS: usize = 300;
+pub(super) const FACE_PIXELS: usize = 300;
+
+/// The six sides from which a user can look at the model.
+pub(super) const SIDES: [ViewOrientationTypeEnum; 6] = [
+    FRONT_VIEW_ORIENTATION,
+    BACK_VIEW_ORIENTATION,
+    LEFT_VIEW_ORIENTATION,
+    RIGHT_VIEW_ORIENTATION,
+    TOP_VIEW_ORIENTATION,
+    BOTTOM_VIEW_ORIENTATION,
+];
 
 /// The part of the window that the changed faces cover.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -48,6 +68,36 @@ impl PreviewArea {
 /// `let before = preview_view::shown(world);`
 pub(super) fn shown(world: &BddWorld) -> PreviewArea {
     wait_until(world, "a preview", |area| area.pixels >= FACE_PIXELS)
+}
+
+/// The preview area at this moment; it has no pixels when the view shows no preview.
+///
+/// # Example
+/// `let before = preview_view::now(world);`
+pub(super) fn now(world: &BddWorld) -> PreviewArea {
+    measure(world)
+}
+
+/// Turn the view to each side of the model until a side shows a preview. The changed faces can be
+/// on the back of the model or behind the panel.
+///
+/// # Example
+/// `preview_view::shown_on_a_side(world);`
+pub(super) fn shown_on_a_side(world: &BddWorld) -> PreviewArea {
+    let visible = |time| {
+        wait_for(time, || {
+            let area = measure(world);
+            (area.pixels >= FACE_PIXELS).then_some(area)
+        })
+    };
+    visible(PREVIEW_TIME / 4).unwrap_or_else(|| {
+        let mut sides = SIDES.into_iter();
+        let found = sides.find_map(|side| {
+            set_view_orientation(world, side);
+            visible(PREVIEW_TIME / 4)
+        });
+        found.unwrap_or_else(|| panic!("view: expected a preview on one of the six sides"))
+    })
 }
 
 /// Wait until the view shows no preview.

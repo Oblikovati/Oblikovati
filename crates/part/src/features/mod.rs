@@ -39,6 +39,8 @@ pub(crate) mod panel_input;
 mod panel_requests;
 mod panel_values;
 mod pattern_args;
+mod pattern_fields;
+mod pattern_occurrences;
 mod quantity_check;
 mod rectangular_pattern;
 mod registry;
@@ -122,7 +124,11 @@ mod dressup_args_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
+mod emboss_wrap_tests;
+#[cfg(test)]
 mod export_objects_tests;
+#[cfg(test)]
+mod extrude_direction_tests;
 #[cfg(test)]
 mod finish_mark_tests;
 #[cfg(test)]
@@ -137,6 +143,8 @@ mod item_outline_tests;
 mod item_pick_tests;
 #[cfg(test)]
 mod linked_args_tests;
+#[cfg(test)]
+mod mirror_options_tests;
 #[cfg(test)]
 mod modify_fixture;
 #[cfg(test)]
@@ -173,6 +181,10 @@ mod panel_surface_refine_tests;
 mod panel_surface_tools_tests;
 #[cfg(test)]
 mod part_kinds_tests;
+#[cfg(test)]
+mod pattern_options_tests;
+#[cfg(test)]
+mod revolve_direction_tests;
 #[cfg(test)]
 mod slot_tests;
 #[cfg(test)]

@@ -2,6 +2,7 @@
 //! The property panel of a part feature, used as a user does it: with the mouse and the keyboard
 //! (#4432).
 
+pub(super) use super::panel_scroll::reveal;
 use super::{
     patterns_work_group::ops::{
         PlanarFace, assert_body_valid, body_count, body_volume_cm3, dot, model_tree, planar_faces,
@@ -163,11 +164,25 @@ pub(super) fn clear(world: &mut BddWorld, field: &str) {
     press(world, &format!("Clear {field}"), "button");
 }
 
+/// Remove all items of a selection field. A panel can take the only solid of the part when it
+/// opens, and it has the button only when it did.
+///
+/// # Example
+/// `panel::make_empty(world, "Features / Solid")`
+pub(super) fn make_empty(world: &mut BddWorld, field: &str) {
+    let button = format!("Clear {field}");
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    if nodes.iter().any(|node| node.name == button) {
+        press(world, &button, "button");
+    }
+}
+
 /// Type a value into a field, and wait until the field shows it.
 ///
 /// # Example
 /// `panel::enter(world, "Thickness", "1 mm")`
 pub(super) fn enter(world: &mut BddWorld, field: &str, value: &str) {
+    reveal(world, field);
     replace_part_field_text(world, field, value);
     expect::field_value(world, field, value);
 }
@@ -228,8 +243,18 @@ pub(super) fn enter_cell(world: &mut BddWorld, title: &str, row: usize, value: &
 /// # Example
 /// `panel::press(world, "Both", "radio button")`
 pub(super) fn press(world: &mut BddWorld, name: &str, role: &str) {
+    reveal(world, name);
     let at = settled_place(world, name, role);
     world.click_at(at).expect("click the control");
+}
+
+/// The field `name` of the open panel shows `value`; the panel scrolls to it when necessary.
+///
+/// # Example
+/// `panel::field_holds(world, "Boundary", "1/1")`
+pub(super) fn field_holds(world: &mut BddWorld, name: &str, value: &str) {
+    reveal(world, name);
+    expect::field_value(world, name, value);
 }
 
 /// The middle of a control that does not move: a list that opens can change its place.
@@ -268,6 +293,33 @@ pub(super) fn accept(world: &mut BddWorld, title: &str) {
 /// `panel::cancel(world, "Shell")`
 pub(super) fn cancel(world: &mut BddWorld, title: &str) {
     close_with(world, "Cancel", title);
+}
+
+/// Click Cancel in the panel that is open now. A refused feature keeps its panel, thus this also
+/// cancels the error.
+///
+/// # Example
+/// `panel::cancel_open(world)`
+pub(super) fn cancel_open(world: &mut BddWorld) {
+    let title = open_title(world);
+    cancel(world, &title);
+}
+
+/// Click OK in the panel that is open now, for a step that does not name the feature.
+///
+/// # Example
+/// `panel::accept_open(world)`
+pub(super) fn accept_open(world: &mut BddWorld) {
+    let title = open_title(world);
+    accept(world, &title);
+}
+
+/// The title of the open panel, without the word that a reopened feature adds.
+fn open_title(world: &BddWorld) -> String {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let dialog = nodes.iter().find(|node| node.role == "dialog");
+    let name = &dialog.expect("an open panel").name;
+    name.strip_prefix("Edit ").unwrap_or(name).to_owned()
 }
 
 /// The panel stays open after OK and shows the reason, and the status bar has the same reason.

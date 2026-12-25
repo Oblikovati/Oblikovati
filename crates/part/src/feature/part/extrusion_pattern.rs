@@ -10,7 +10,9 @@ use crate::{
             ExtrusionPatternOccurrence, PatternFeatureSource, PatternPrismSource,
             ResolvedPatternBoundary,
         },
-        rectangular_pattern::{PatternTargetMode, RectangularPatternDefinition},
+        rectangular_pattern::{
+            PatternBoundaryInclusion, PatternTargetMode, RectangularPatternDefinition,
+        },
         sketch_emboss::EmbossType,
         sketch_prism::{PrismBoolean, ResolvedSketchPrism},
         work_geometry::DatumFaceResolver,
@@ -462,6 +464,8 @@ fn resolve_boundary(
         offset_cm: boundary.offset_cm,
         inclusion: boundary.inclusion,
         occurrence_base: boundary.occurrence_base.map(|pt| pt.coordinates()),
+        needs_contact: boundary.inclusion == PatternBoundaryInclusion::OccurrenceBase,
+        pattern: "rectangular",
     })
 }
 

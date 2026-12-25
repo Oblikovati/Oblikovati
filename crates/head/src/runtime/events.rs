@@ -238,6 +238,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.activate_panel_selector(field_id);
             }
             PropertyPanelEvent::Ok => self.commit_panel_tool(false),
+            PropertyPanelEvent::Confirm if self.active_sketch_tool().is_some() => {}
+            PropertyPanelEvent::Confirm => self.commit_panel_tool(false),
             PropertyPanelEvent::Apply => self.commit_panel_tool(true),
             PropertyPanelEvent::Cancel => self.escape_active_interaction(),
             PropertyPanelEvent::PresetSelected(_) => {}

@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Keep only the occurrences of a pattern that are inside its boundary face (#3918, #4432).
+use super::{
+    feature_pattern::tools::{add3, dot3, face_vertices, sub3},
+    *,
+};
+use crate::{
+    feature::{
+        extrusion_pattern::{ExtrusionPatternOccurrence, ResolvedPatternBoundary},
+        rectangular_pattern::PatternBoundaryInclusion,
+    },
+    identity::{DerivedReferenceName, ReferenceEnvelope},
+    tolerances::GEOMETRIC_COINCIDENCE_TOL,
+};
+use martensite_tkmath::bnd::BoundingBox3;
+use martensite_tktopalgo::brep_bnd_lib::BRepBndLib;
+
+/// A point that the pattern must keep on the plane of the boundary face can miss it by this.
+const CONTACT_CM: f64 = 1.0e-3; // tol:pick
+
+/// The kind number of a face in a reference name.
+const FACE: u32 = 1;
+
+/// The box of the boundary face in the axes of its plane, smaller by the offset.
+struct BoundaryArea {
+    origin: [f64; 3],
+    axes: [[f64; 3]; 2],
+    normal: [f64; 3],
+    ranges: [[f64; 2]; 2],
+}
+
+impl BoundaryArea {
+    fn contains(&self, point: [f64; 3]) -> bool {
+        let from_origin = sub3(point, self.origin);
+        let mut sides = self.axes.iter().zip(self.ranges);
+        sides.all(|(axis, [low, high])| {
+            let at = dot3(from_origin, *axis);
+            at >= low - GEOMETRIC_COINCIDENCE_TOL && at <= high + GEOMETRIC_COINCIDENCE_TOL
+        })
+    }
+
+    fn touches(&self, point: [f64; 3]) -> bool {
+        dot3(sub3(point, self.origin), self.normal).abs() <= CONTACT_CM
+    }
+}
+
+impl CertifiedNamedSolidEvaluator<'_> {
+    /// The occurrences whose points are inside the boundary. `body` has the boundary face and the
+    /// faces of the sources.
+    pub(crate) fn occurrences_inside(
+        &self,
+        body: &NamedSolid,
+        sources: &[FeatureId],
+        boundary: &ResolvedPatternBoundary,
+        occurrences: &[ExtrusionPatternOccurrence],
+    ) -> Result<Vec<ExtrusionPatternOccurrence>, String> {
+        let area = self.boundary_area(body, boundary)?;
+        let points = self.tested_points(body, sources, boundary)?;
+        let is_inside = |occurrence: &&ExtrusionPatternOccurrence| {
+            points.iter().all(|point| {
+                let point = occurrence.motion.moved(*point);
+                area.contains(point) && (!boundary.needs_contact || area.touches(point))
+            })
+        };
+        let kept: Vec<_> = occurrences.iter().filter(is_inside).copied().collect();
+        match kept.is_empty() && !occurrences.is_empty() {
+            true => Err(boundary.failure(&format!(
+                "no occurrences satisfy the selected boundary: expected the points {points:?} inside \
+                 {:?} after a motion",
+                area.ranges
+            ))),
+            false => Ok(kept),
+        }
+    }
+
+    fn boundary_area(
+        &self,
+        body: &NamedSolid,
+        boundary: &ResolvedPatternBoundary,
+    ) -> Result<BoundaryArea, String> {
+        let plane = body.face_plane(self.history, self.document, &boundary.face)?;
+        let face = body.native_face(self.history, self.document, &boundary.face)?;
+        let corners = face_vertices(face)?;
+        if corners.is_empty() {
+            return Err(boundary.failure("expected a boundary face with vertices"));
+        }
+        let frame = plane.recipe();
+        let axes = [frame.x_axis, frame.y_axis];
+        let ranges = axes.map(|axis| {
+            let along = corners.iter().map(|at| dot3(sub3(*at, frame.origin), axis));
+            let [low, high] = along.fold([f64::INFINITY, f64::NEG_INFINITY], |[low, high], at| {
+                [low.min(at), high.max(at)]
+            });
+            [low + boundary.offset_cm, high - boundary.offset_cm]
+        });
+        if ranges.iter().any(|[low, high]| low > high) {
+            return Err(boundary.failure("boundary offset exceeds boundary face extent"));
+        }
+        Ok(BoundaryArea {
+            origin: frame.origin,
+            axes,
+            normal: plane.normal(),
+            ranges,
+        })
+    }
+
+    fn tested_points(
+        &self,
+        body: &NamedSolid,
+        sources: &[FeatureId],
+        boundary: &ResolvedPatternBoundary,
+    ) -> Result<Vec<[f64; 3]>, String> {
+        let missing = || boundary.failure("Occurrence Base requires a selected point");
+        match boundary.inclusion {
+            PatternBoundaryInclusion::OccurrenceBase => {
+                Ok(vec![boundary.occurrence_base.ok_or_else(missing)?])
+            }
+            PatternBoundaryInclusion::Centroid => {
+                self.source_center(body, sources).map(|at| vec![at])
+            }
+            PatternBoundaryInclusion::AllInside => self.source_corners(body, sources),
+        }
+    }
+
+    fn source_center(&self, body: &NamedSolid, sources: &[FeatureId]) -> Result<[f64; 3], String> {
+        match body.source_center(self.history, self.document, sources)? {
+            Some(center) => Ok(center),
+            None => {
+                let body_key = body.body_reference_key(self.history, self.document)?;
+                body.body_bounds_center(self.history, self.document, body_key)
+            }
+        }
+    }
+
+    /// The corners of the box around the sources; a round source has no vertices at its sides.
+    fn source_corners(
+        &self,
+        body: &NamedSolid,
+        sources: &[FeatureId],
+    ) -> Result<Vec<[f64; 3]>, String> {
+        let failed = |cause: String| format!("pattern sources {sources:?} bounds: {cause}");
+        let mut around = BoundingBox3::default();
+        for key in body.source_faces(self.history, self.document, sources)? {
+            let face = body.native_face(self.history, self.document, &key)?;
+            BRepBndLib::add_optimal(face, &mut around, false, false)
+                .map_err(|cause| failed(cause.to_string()))?;
+        }
+        let around = around.get().map_err(|cause| failed(cause.to_string()))?;
+        let corner = |at: usize| std::array::from_fn(|i| around[i + 3 * (at >> i & 1)]);
+        Ok((0..8).map(corner).collect())
+    }
+}
+
+impl NamedSolid {
+    /// The faces that the sources made and that the body still has.
+    fn source_faces(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        sources: &[FeatureId],
+    ) -> Result<Vec<Vec<u8>>, String> {
+        let mut keys = self.face_reference_keys(history, document)?;
+        keys.retain(|key| is_made_by(key, sources));
+        Ok(keys)
+    }
+
+    /// The middle of the faces of the sources; nothing when this body has none of them.
+    pub(crate) fn source_center(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        sources: &[FeatureId],
+    ) -> Result<Option<[f64; 3]>, String> {
+        let keys = self.source_faces(history, document, sources)?;
+        let mut sum = [0.0; 3];
+        for key in &keys {
+            sum = add3(sum, self.face_bounds_center(history, document, key)?);
+        }
+        Ok((!keys.is_empty()).then(|| sum.map(|part| part / keys.len() as f64)))
+    }
+}
+
+/// A source also gives its name to a face of the body that it only cuts or continues. The parents
+/// of such a name have a face of another feature.
+fn is_made_by(key: &[u8], sources: &[FeatureId]) -> bool {
+    let is_own = |key: &[u8]| {
+        let name = ReferenceEnvelope::decode(key);
+        name.is_ok_and(|name| sources.iter().any(|source| source.0 == name.context))
+    };
+    let is_other_face = |key: &Vec<u8>| {
+        let is_face = ReferenceEnvelope::decode(key).is_ok_and(|name| name.kind == FACE);
+        is_face && !is_made_by(key, sources)
+    };
+    let parents = DerivedReferenceName::decode(key);
+    is_own(key) && !parents.is_ok_and(|name| name.parents().iter().any(is_other_face))
+}

@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion reference extent steps (#4305).
 
-use crate::steps::expect;
+use super::extrude_ops::{DIRECTION, open_rectangle};
 use crate::{
-    steps::part::shared::{
-        assert_widget_disabled, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
-        open_part_fixture, open_part_panel,
+    steps::{
+        expect,
+        part::{
+            panel, preview_view,
+            shared::{
+                click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
+            },
+        },
     },
     world::BddWorld,
 };
@@ -26,32 +31,31 @@ fn given_numeric_preview_2(world: &mut BddWorld) {
     "a copy of `fixtures/cad/revolve/revolve-profile.opd` is open with a selected profile in an active Extrude preview"
 )]
 fn given_native_fixture_preview(world: &mut BddWorld) {
-    open_part_fixture(world, "fixtures/cad/revolve/revolve-profile.opd");
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_rectangle(world);
 }
 
 #[given(
     "a copy of `fixtures/cad/revolve/revolve-profile.opd` is open with a selected profile and numeric Distance A preview"
 )]
 fn given_native_fixture_preview_2(world: &mut BddWorld) {
-    open_part_fixture(world, "fixtures/cad/revolve/revolve-profile.opd");
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_rectangle(world);
+    panel::field_holds(world, "Distance", "10 mm");
 }
 
 #[given(
     "a copy of `fixtures/cad/revolve/revolve-profile.opd` is open with an uncommitted rectangular Extrude preview"
 )]
 fn given_native_fixture_preview_3(world: &mut BddWorld) {
-    open_part_fixture(world, "fixtures/cad/revolve/revolve-profile.opd");
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_rectangle(world);
+    preview_view::shown(world);
 }
 
 #[given(
     "a copy of `fixtures/cad/revolve/revolve-profile.opd` is open with a selected rectangular profile and Default direction"
 )]
 fn given_native_fixture_preview_4(world: &mut BddWorld) {
-    open_part_fixture(world, "fixtures/cad/revolve/revolve-profile.opd");
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_rectangle(world);
+    panel::field_holds(world, DIRECTION, "Default");
 }
 
 #[when("the From reference control is activated")]
@@ -71,7 +75,7 @@ fn then_missing_faces_disable_extrusion(_world: &mut BddWorld) {
 
 #[then("no reference means disabled OK")]
 fn then_missing_faces_disable_extrusion_2(world: &mut BddWorld) {
-    assert_widget_disabled(world, "OK");
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[when("the reference control is restored")]
@@ -86,10 +90,10 @@ fn then_numeric_preview_returns(_world: &mut BddWorld) {
 
 #[when("the user activates the termination control")]
 fn when_activate_to(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+    panel::choose(world, "Extent", "ToFace");
 }
 
 #[then("a To reference selector appears")]
-fn then_to_face_required(_world: &mut BddWorld) {
-    expect::not_implemented("a To reference selector appears");
+fn then_to_face_required(world: &mut BddWorld) {
+    panel::field_holds(world, "End Face", "0/1");
 }

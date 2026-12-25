@@ -26,6 +26,7 @@ pub(super) use crate::steps::live_checks::assert_model_healthy;
 
 #[then("accepting reduces the part volume")]
 fn then_accepting_reduces_part_volume(world: &mut BddWorld) {
+    super::panel::accept_open(world);
     assert_volume_reduced(world);
 }
 

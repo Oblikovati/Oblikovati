@@ -3,6 +3,7 @@
 
 mod live_extrude;
 mod panel;
+mod panel_scroll;
 mod part_viewport;
 pub(crate) use part_viewport::part_viewport_center;
 mod preview_view;

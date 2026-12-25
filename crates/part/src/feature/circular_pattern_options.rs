@@ -194,10 +194,8 @@ pub enum ResolvedCircularPatternFeatureKind<'a> {
 /// Resolved circular-pattern feature inputs ready for Martensite evaluation.
 #[derive(Debug)]
 pub struct ResolvedCircularPatternFeature<'a> {
-    pub axis: ResolvedCircularAxis,
     pub orientation: CircularPatternOrientation,
     pub base_point: Option<[f64; 3]>,
-    pub compute_method: CircularPatternComputeMethod,
     pub occurrences: Vec<ExtrusionPatternOccurrence>,
     pub target: ResolvedCircularPatternFeatureKind<'a>,
 }

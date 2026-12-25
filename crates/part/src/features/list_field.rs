@@ -26,8 +26,12 @@ pub(crate) struct StepSpec {
     pub(crate) add_label: &'static str,
     /// The fields that each step has.
     pub(crate) fields: &'static [&'static str],
+    /// The titles of the two texts of a step.
+    pub(crate) titles: [&'static str; 2],
     /// The text of one step in the list.
     pub(crate) summary: fn(&InitialPanelValues) -> [String; 2],
+    /// The list can have no steps, thus its fields are not in the panel at the start.
+    pub(crate) is_optional: bool,
 }
 
 impl RowSpec {
@@ -113,16 +117,23 @@ impl StepSpec {
             Some(PanelValue::Text(text)) => read_steps(text),
             _ => None,
         }
-        .unwrap_or(Steps {
-            active: 0,
-            steps: vec![InitialPanelValues::new()],
-        });
+        .unwrap_or_else(|| self.first_steps());
         let is_own = |(field, _): &(&String, &PanelValue)| self.fields.contains(&field.as_str());
         let shown = values.iter().filter(is_own);
-        list.steps[list.active] = shown
-            .map(|(id, value)| (id.clone(), value.clone()))
-            .collect();
+        if let Some(active) = list.steps.get_mut(list.active) {
+            *active = shown
+                .map(|(id, value)| (id.clone(), value.clone()))
+                .collect();
+        }
         list
+    }
+
+    fn first_steps(&self) -> Steps {
+        let count = usize::from(!self.is_optional);
+        Steps {
+            active: 0,
+            steps: vec![InitialPanelValues::new(); count],
+        }
     }
 
     pub(crate) fn controls(&self, id: &str, values: &InitialPanelValues) -> Vec<PanelControlSpec> {
@@ -139,15 +150,22 @@ impl StepSpec {
             let cells = cells.collect();
             (row, cells)
         });
-        let titles = vec!["Move".into(), "Value".into()];
-        let actions: &[&str] = match list.steps.len() {
-            1 => &[EDIT],
-            _ => &[EDIT, REMOVE],
+        let titles = self.titles.map(str::to_owned).to_vec();
+        let actions: &[&str] = match self.can_remove(&list) {
+            false => &[EDIT],
+            true => &[EDIT, REMOVE],
         };
+        if list.steps.is_empty() {
+            return vec![add_button(id, self.add_label)];
+        }
         vec![
             table(id, titles, rows.collect(), actions),
             add_button(id, self.add_label),
         ]
+    }
+
+    fn can_remove(&self, list: &Steps) -> bool {
+        self.is_optional || list.steps.len() > 1
     }
 
     /// Add a step, remove one, or show another one in the fields of the panel.
@@ -168,11 +186,12 @@ impl StepSpec {
             }
             (_, Some(row), PanelValue::Choice(action)) if action == EDIT => list.active = row,
             (_, Some(row), PanelValue::Choice(action))
-                if action == REMOVE && list.steps.len() > 1 =>
+                if action == REMOVE && self.can_remove(&list) =>
             {
                 list.steps.remove(row);
                 let before = usize::from(row < list.active);
-                list.active = (list.active - before).min(list.steps.len() - 1);
+                let last = list.steps.len().saturating_sub(1);
+                list.active = (list.active - before).min(last);
             }
             _ => {
                 return Err(format!(
@@ -187,7 +206,7 @@ impl StepSpec {
     /// Put the active step into the fields, and all steps into the value of the list.
     pub(crate) fn show(&self, id: &str, values: &mut InitialPanelValues, list: &Steps) {
         values.retain(|field, _| !self.fields.contains(&field.as_str()));
-        values.extend(list.steps[list.active].clone());
+        values.extend(list.steps.get(list.active).cloned().unwrap_or_default());
         values.insert(id.to_owned(), PanelValue::Text(written(list)));
     }
 }
@@ -248,6 +267,14 @@ fn written(list: &Steps) -> String {
     json!({ "active": list.active, "steps": steps }).to_string()
 }
 
+/// True when the value of a list has at least one step.
+pub(crate) fn has_steps(value: Option<&PanelValue>) -> bool {
+    let Some(PanelValue::Text(text)) = value else {
+        return false;
+    };
+    read_steps(text).is_some_and(|list| !list.steps.is_empty())
+}
+
 fn read_steps(text: &str) -> Option<Steps> {
     let raw: Value = serde_json::from_str(text).ok()?;
     let steps = raw["steps"].as_array()?.iter().map(|step| {
@@ -258,7 +285,7 @@ fn read_steps(text: &str) -> Option<Steps> {
     });
     let steps: Vec<InitialPanelValues> = steps.collect::<Option<_>>()?;
     let active = usize::try_from(raw["active"].as_u64()?).ok()?;
-    (active < steps.len()).then_some(Steps { active, steps })
+    (active < steps.len().max(1)).then_some(Steps { active, steps })
 }
 
 fn stored(value: &PanelValue) -> Value {

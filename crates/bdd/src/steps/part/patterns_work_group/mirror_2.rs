@@ -15,12 +15,12 @@ use crate::steps::{
         preview_view,
     },
 };
-use crate::{steps::part::shared::assert_panel_closed, world::BddWorld};
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the MCAD Software returns to the part display")]
 fn returns_to_part_display(world: &mut BddWorld) {
-    assert_panel_closed(world, "Mirror");
+    expect::dialog_open(world, false);
 }
 
 #[given("the user creates Mirror1 from Chamfer1 across the YZ origin plane")]
@@ -34,23 +34,25 @@ fn create_mirror1_from_chamfer1_yz(world: &mut BddWorld) {
 #[given("Mirror1 is open and its YZ Plane is highlighted")]
 fn mirror1_open_with_yz_highlighted(world: &mut BddWorld) {
     panel::reopen(world, "Mirror1", PANEL.title);
-    expect::field_value(world, PLANE, "1/1");
+    panel::field_holds(world, PLANE, "1/1");
 }
 
 #[when("the user chooses the XZ Plane shortcut")]
 fn choose_xz_plane_shortcut(world: &mut BddWorld) {
-    world.part.last_preview = Some(preview_view::shown(world).numbers());
+    world.part.last_preview = Some(preview_view::shown_on_a_side(world).numbers());
     panel::clear(world, PLANE);
     panel::pick_row(world, PLANE, "XZ Plane");
 }
 
 #[then("the plane highlight and mirror preview change")]
 fn plane_highlight_and_preview_change(world: &mut BddWorld) {
-    expect::field_value(world, PLANE, "1/1");
+    panel::field_holds(world, PLANE, "1/1");
     let before = world.part.last_preview.expect("the preview before");
     preview_view::wait_until(world, "a preview at another place", |now| {
-        now.pixels > 0 && now.numbers() != before
+        now.numbers() != before
     });
+    // The new place can be on a side that this view does not show.
+    preview_view::shown_on_a_side(world);
 }
 
 #[when("the user accepts and reopens Mirror1")]
@@ -60,8 +62,8 @@ fn accept_and_reopen_mirror1(world: &mut BddWorld) {
 
 #[then("XZ Plane is highlighted and its plane preview is displayed")]
 fn xz_highlighted_and_preview_displayed(world: &mut BddWorld) {
-    expect::field_value(world, PLANE, "1/1");
-    preview_view::shown(world);
+    panel::field_holds(world, PLANE, "1/1");
+    preview_view::shown_on_a_side(world);
 }
 
 #[given("a new Mirror dialog is open in feature mode with no selections")]
@@ -69,14 +71,14 @@ fn new_mirror_dialog_open_no_selections(world: &mut BddWorld) {
     panel::open(world, PANEL.command, PANEL.title);
     panel::press(world, "Features", "radio button");
     // The panel takes the only solid of the part when it opens.
-    panel::clear(world, pattern_panel::SOURCES);
+    panel::make_empty(world, pattern_panel::SOURCES);
     expect::widget_enabled(world, &["OK"], false);
 }
 
 #[then("the plane is highlighted and OK remains disabled")]
 #[then("the plane remains highlighted and OK is disabled")]
 fn plane_highlighted_and_ok_disabled(world: &mut BddWorld) {
-    expect::field_value(world, PLANE, "1/1");
+    panel::field_holds(world, PLANE, "1/1");
     expect::widget_enabled(world, &["OK"], false);
 }
 

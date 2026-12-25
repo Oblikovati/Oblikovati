@@ -74,7 +74,9 @@ pub(crate) fn begin_table_with_sizing<'ui>(
             inner_width,
         )
     };
-    opened.then_some(TableToken { _ui: ui })
+    // `then_some` would make the token for a table that is not open too, and its end stops the
+    // application: each table outside of the visible part of a panel did this (#4432).
+    opened.then(|| TableToken { _ui: ui })
 }
 
 /// Draw a selectable with an explicit scalar size; example: `selectable_sized(ui, "##tile", true, flags, [96., 112.])`.

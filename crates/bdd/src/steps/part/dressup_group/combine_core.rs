@@ -129,7 +129,7 @@ fn reports_edit_combine_feature_error(world: &mut BddWorld) {
 
 #[when("I cancel the error")]
 fn cancel_combine_error(world: &mut BddWorld) {
-    panel::cancel(world, "Combine");
+    panel::cancel_open(world);
 }
 
 #[then("the model and Combine1 return to view")]

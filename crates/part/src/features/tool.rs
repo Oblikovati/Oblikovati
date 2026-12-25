@@ -4,8 +4,10 @@
 use crate::features::{
     chamfer, direct_edit,
     quantity_check::{
-        extract_quantity_value, note_after, range_note, rows_error, validate_quantity_value,
+        extract_quantity_value, note_after, range_note, rows_error, turn_error,
+        validate_quantity_value,
     },
+    revolve,
     shown_fields::is_shown,
     spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, build_panel},
     thicken_offset,
@@ -181,9 +183,6 @@ impl PartInteractiveTool {
     }
 
     fn requires_positive(&self, id: &str) -> bool {
-        if self.spec.meta.command_id == "Pattern.Rectangular" && id == "spacing2" {
-            return self.rect_pattern_count2_gt_one();
-        }
         if self.offsets_a_surface(id) {
             return false;
         }
@@ -286,6 +285,14 @@ impl PartInteractiveTool {
         let err = validate_quantity_value(id, val, dimension, &self.parameters, positive);
         err.or_else(|| self.unit_interval_error(id, val))
             .or_else(|| self.negative_offset_error(id, val))
+            .or_else(|| self.revolve_turn_error(id, val))
+    }
+
+    fn revolve_turn_error(&self, id: &str, val: &PanelValue) -> Option<String> {
+        let is_revolve = self.spec.meta.command_id == revolve::COMMAND;
+        is_revolve
+            .then(|| turn_error(id, val, &self.parameters))
+            .flatten()
     }
 
     /// The direction has its own field, thus the distance has no sign.
@@ -307,16 +314,6 @@ impl PartInteractiveTool {
         Some(format!(
             "field {id:?} got {raw:?}; expected Unitless quantity strictly between 0 and 1"
         ))
-    }
-
-    fn rect_pattern_count2_gt_one(&self) -> bool {
-        let Some(val) = self.values.get("count2") else {
-            return false;
-        };
-        let Some((Ok(qty), _)) = extract_quantity_value(val, &self.parameters) else {
-            return false;
-        };
-        qty.value.is_finite() && qty.value.round() > 1.0
     }
 
     fn enter_rejection(&self) -> Option<String> {
@@ -358,13 +355,11 @@ impl InteractiveTool for PartInteractiveTool {
             // Without a partial chamfer the panel has no such control, and thus no note.
             note_after(&mut panel, "partial_driven", "value", text);
         }
-        for reason in self
-            .all_fields()
-            .filter_map(|f| self.field_quantity_error(f))
-        {
-            panel
-                .diagnostics
-                .push(Diagnostic::new(Severity::Error, "P006", reason));
+        for field in self.all_fields() {
+            if let Some(reason) = self.field_quantity_error(field) {
+                let reason = Diagnostic::new(Severity::Error, "P006", reason);
+                panel.refuse_field(field.id(), reason);
+            }
         }
         panel
     }

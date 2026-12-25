@@ -18,7 +18,7 @@ use oblikovati_storage::MemoryDocumentFiles;
 use serde_json::{Value, json};
 
 #[derive(Default)]
-struct EditGuids(u64);
+pub(crate) struct EditGuids(u64);
 
 impl GuidSource for EditGuids {
     fn generate(&mut self) -> Result<DocumentGuid, IdentityTransitionError> {
@@ -29,7 +29,7 @@ impl GuidSource for EditGuids {
     }
 }
 
-fn call_part(
+pub(crate) fn call_part(
     ws: &mut Workspace<MemoryDocumentFiles>,
     guids: &mut EditGuids,
     m: &str,
@@ -40,7 +40,7 @@ fn call_part(
     serde_json::from_slice(&raw).unwrap()
 }
 
-fn new_part_ws(name: &str) -> (Workspace<MemoryDocumentFiles>, EditGuids) {
+pub(crate) fn new_part_ws(name: &str) -> (Workspace<MemoryDocumentFiles>, EditGuids) {
     let (mut ws, mut guids) = (
         Workspace::new(MemoryDocumentFiles::default()),
         EditGuids::default(),
@@ -54,7 +54,7 @@ fn new_part_ws(name: &str) -> (Workspace<MemoryDocumentFiles>, EditGuids) {
     (ws, guids)
 }
 
-fn add_feature(
+pub(crate) fn add_feature(
     ws: &mut Workspace<MemoryDocumentFiles>,
     guids: &mut EditGuids,
     kind: &str,

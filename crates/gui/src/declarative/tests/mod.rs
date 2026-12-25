@@ -15,6 +15,7 @@ mod coverage_render_tests;
 mod drawing_panels_tests;
 mod motion_window_tests;
 mod panel_input_tests;
+mod panel_table_tests;
 mod panel_tests;
 mod part_panels_tests;
 mod prompt_prefs_tests;

@@ -5,7 +5,8 @@ use crate::steps::expect;
 use crate::{
     steps::part::shared::{
         accept_part_panel, assert_panel_closed, cancel_part_panel, click_part_widget,
-        ensure_live_solid_box, open_part_panel, select_first_body_edge, type_part_text,
+        ensure_live_part, ensure_live_solid_box, open_part_panel, select_first_body_edge,
+        type_part_text,
     },
     world::BddWorld,
 };
@@ -13,8 +14,7 @@ use cucumber::{given, then, when};
 
 #[given("the MCAD Software is displaying a part in the solid modeling workspace")]
 fn given_open_part(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    ensure_live_part(world);
 }
 
 #[given("the part contains an editable solid feature")]

@@ -4,7 +4,10 @@
 mod panel;
 mod wire_parse;
 
-use crate::features::panel_values::{body_values, choice_value, feature_values};
+use crate::features::{
+    panel_values::{body_values, choice_value, feature_values},
+    pattern_fields::{advanced, creation_method},
+};
 pub(crate) use panel::panel_request;
 
 use self::wire_parse::{
@@ -90,12 +93,16 @@ const FIELDS: &[FieldBlueprint] = &[
     },
 ];
 
-const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "mirror",
-    title: "Mirror",
-    collapsed: false,
-    fields: FIELDS,
-}];
+const SECTIONS: &[SectionBlueprint] = &[
+    SectionBlueprint {
+        id: "mirror",
+        title: "Mirror",
+        collapsed: false,
+        fields: FIELDS,
+    },
+    advanced(ADVANCED),
+];
+const ADVANCED: &[FieldBlueprint] = &[creation_method("Identical")];
 
 pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
@@ -163,6 +170,7 @@ fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPane
         ("mode", choice_value(mode)),
         ("operation", choice_value(operation)),
         ("remove_original", PanelValue::Toggle(r.remove_original)),
+        ("creation_method", choice_value(r.compute_method.label())),
     ])
 }
 

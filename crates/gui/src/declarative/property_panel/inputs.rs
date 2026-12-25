@@ -2,15 +2,11 @@
 //! The typed fields of a property panel: a value, a refused value, or the value of an empty field.
 
 use super::PropertyPanelEvent;
-use crate::{
-    accessible_controls::AccessibleControls,
-    widget_abi::{StyleColorGuard, push_style_color},
-};
-use imgui::{StyleColor, Ui};
+use super::diagnostics::error_text;
+use crate::{accessible_controls::AccessibleControls, widget_abi::StyleColorGuard};
+use imgui::Ui;
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use std::collections::{BTreeMap, BTreeSet};
-
-const REFUSED_TEXT: [f32; 4] = [0.95, 0.2, 0.2, 1.0];
 
 /// What the owner of the panel says about its fields.
 pub(super) struct FieldStates<'a> {
@@ -35,7 +31,7 @@ impl<'a> FieldStates<'a> {
         field: &str,
     ) -> Option<StyleColorGuard<'ui>> {
         let is_refused = self.refused.contains(field);
-        is_refused.then(|| push_style_color(ui, StyleColor::Text, REFUSED_TEXT))
+        is_refused.then(|| error_text(ui))
     }
 }
 
@@ -73,6 +69,7 @@ pub(super) fn draw_text_input(
             value: PanelValue::Text(value.clone()),
         });
     }
+    push_confirm(ui, events);
     true
 }
 
@@ -83,7 +80,8 @@ pub(super) fn draw_quantity_input(
     parameter_menu: bool,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
-    ui.set_next_item_width(160.);
+    let button = if parameter_menu { fx_width(ui) } else { 0.0 };
+    ui.set_next_item_width(field_width(ui, label, button));
     let changed = ui
         .input_text(format!("{label}##qty-{id}"), expression)
         .build();
@@ -94,9 +92,39 @@ pub(super) fn draw_quantity_input(
             value: PanelValue::Expression(expression.clone()),
         });
     }
+    push_confirm(ui, events);
     if parameter_menu {
         draw_parameter_menu(ui, id);
     }
+}
+
+/// Enter in the field that was drawn last accepts the panel, after the change of the field.
+fn push_confirm(ui: &Ui, events: &mut Vec<PropertyPanelEvent>) {
+    // The library ends the text input at Enter, thus the field has no focus in this frame.
+    let keys = [imgui::Key::Enter, imgui::Key::KeypadEnter];
+    let is_enter = keys.into_iter().any(|key| ui.is_key_pressed_no_repeat(key));
+    if is_enter && ui.is_item_deactivated() {
+        events.push(PropertyPanelEvent::Confirm);
+    }
+}
+
+/// The room for a field before its label and a button of `button` pixels.
+fn field_width(ui: &Ui, label: &str, button: f32) -> f32 {
+    let label = ui.calc_text_size(label)[0] + ui.clone_style().item_inner_spacing[0];
+    fitted_width(ui.content_region_avail()[0], label + button)
+}
+
+/// The width of a field on a line of `line` pixels with `others` pixels after the field. A long
+/// label makes the field smaller; before, the panel cut the button at the end of the line (#4432).
+pub(crate) fn fitted_width(line: f32, others: f32) -> f32 {
+    const USUAL: f32 = 160.0;
+    const LEAST: f32 = 64.0;
+    (line - others).clamp(LEAST, USUAL)
+}
+
+fn fx_width(ui: &Ui) -> f32 {
+    let style = ui.clone_style();
+    ui.calc_text_size("fx")[0] + 2.0 * style.frame_padding[0] + style.item_spacing[0]
 }
 
 fn draw_parameter_menu(ui: &Ui, id: &str) {

@@ -71,7 +71,8 @@ fn enter_zero_distance_solid(world: &mut BddWorld) {
 #[then("the properties show a validation error and OK is disabled")]
 #[then("the field shows a validation indicator and OK is disabled")]
 fn validation_error_and_ok_disabled(world: &mut BddWorld) {
-    expect::text_shown(world, &["field \"distance\" got"]);
+    // The panel writes the wrong field and its value below the fields.
+    expect::text_shown(world, &["got", "expected"]);
     expect::widget_enabled(world, &["OK"], false);
 }
 

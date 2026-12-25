@@ -193,7 +193,7 @@ fn name_transformed_tool_faces(
     Ok(sources)
 }
 
-pub(super) fn face_vertices(face: &Shape) -> Result<Vec<[f64; 3]>, String> {
+pub(in super::super) fn face_vertices(face: &Shape) -> Result<Vec<[f64; 3]>, String> {
     let mut verts = IndexedMapOfShape::default();
     topexp::map_shapes_of_type(face, ShapeEnum::Vertex, &mut verts)
         .map_err(|cause| cause.to_string())?;
@@ -209,20 +209,13 @@ pub(super) fn face_vertices(face: &Shape) -> Result<Vec<[f64; 3]>, String> {
     Ok(points)
 }
 
-pub(super) fn apply_translation(point: [f64; 3], motion: &ResolvedBodyMotion) -> [f64; 3] {
-    match motion {
-        ResolvedBodyMotion::Translation(delta) => add3(point, *delta),
-        _ => point,
-    }
-}
-
-pub(super) fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
+pub(in super::super) fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
-pub(super) fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+pub(in super::super) fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
-pub(super) fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+pub(in super::super) fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 use crate::vec3::scale as scale3;
