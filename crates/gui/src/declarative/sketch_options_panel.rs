@@ -49,7 +49,12 @@ const APPLICATION_SWITCHES: [Switch<SketchApplicationOptions>; 7] = [
     ),
 ];
 
-const DOCUMENT_SWITCHES: [Switch<SketchSettings>; 2] = [
+const DOCUMENT_SWITCHES: [Switch<SketchSettings>; 3] = [
+    (
+        "edit_when_created",
+        "Edit Dimension When Created",
+        |settings| &mut settings.edit_dimensions_when_created,
+    ),
     ("infer_constraints", "Infer Constraints", |settings| {
         &mut settings.infer_constraints
     }),
