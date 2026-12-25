@@ -16,6 +16,8 @@ use std::time::Duration;
 type Place = [f64; 2];
 
 pub(super) const WINDOW: &str = "Precise Input";
+pub(super) const MODE_LIST: &str = "Coordinate mode";
+const FIRST_MODE: &str = "X and Y coordinate";
 const TOOL: &str = "Point";
 /// The place of the scenarios, in millimeters.
 pub(super) const TYPED: Place = [5.0, 6.0];
@@ -82,16 +84,16 @@ pub(super) fn start(world: &mut BddWorld) {
     expect::status(world, &[PROMPT]);
 }
 
-/// Open Precise Input from the ribbon and remember the place of the triad.
+/// Open Precise Input from the additional commands of the Create panel in its first mode, and
+/// remember the place of the triad.
 pub(super) fn open(world: &mut BddWorld) {
-    let nodes = world.query_widgets().expect("query widgets");
-    let buttons: Vec<&str> = nodes.iter().map(|node| node.name.as_str()).collect();
-    assert!(
-        buttons.contains(&WINDOW),
-        "expected {WINDOW:?} in the ribbon, got {buttons:?}"
-    );
+    click_ui(world, "More Create commands");
+    expect::text_shown(world, &[WINDOW]);
     click_ui(world, WINDOW);
     expect::panel_open(world, &[WINDOW], true);
+    // The window keeps the mode of the user, thus an earlier scenario can leave another one.
+    click_ui(world, MODE_LIST);
+    click_ui(world, FIRST_MODE);
     let [x, y] = triad(world);
     world
         .sketch

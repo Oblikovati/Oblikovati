@@ -35,9 +35,6 @@ pub(crate) mod view_visibility;
 use muted::muted_icon_commands;
 use part_modify::part_modify_controls;
 
-/// Beside the format toggles, which fill the panel's height.
-const PRECISE_INPUT_COLUMN: f32 = 116.;
-
 pub(crate) fn draw_panel_content(
     ui: &Ui,
     panel: RibbonPanel,
@@ -131,22 +128,6 @@ pub(crate) fn draw_panel_content(
         }
         RibbonPanel::Format => {
             crate::sketch_formats::sketch_format_controls(ui, origin, state, owners.icons, actions);
-            let (position, size) = if owners.icons.appearance
-                == crate::ribbon_command_layout::RibbonAppearance::Normal
-            {
-                ([PRECISE_INPUT_COLUMN, 0.], [108., 20.])
-            } else {
-                owners.icons.appearance.cell(3)
-            };
-            owners.icons.cursor(ui, origin, position);
-            owners.icons.command_button(
-                ui,
-                "Precise Input",
-                GuiShellAction::OpenPreciseInput,
-                state,
-                size,
-                actions,
-            );
         }
         RibbonPanel::Parameters => {
             let clicked = owners.parameters.toolbar(ui, state, owners.icons);
