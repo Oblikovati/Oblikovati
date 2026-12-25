@@ -79,3 +79,41 @@ fn one_envelope_goes_around_all_parts() {
     let solid = envelope_solid(&[&near, &far], kind).unwrap();
     assert_near(volume(&solid), 27.0);
 }
+
+fn length([from, to]: [[f64; 3]; 2]) -> f64 {
+    let squares = from.iter().zip(to).map(|(a, b)| (a - b).powi(2));
+    squares.sum::<f64>().sqrt()
+}
+
+/// The labels in the view use the first three lines of a box.
+#[test]
+fn the_lines_of_a_box_have_its_edges() {
+    let corner = |at: [f64; 3]| Point3::new(at[0], at[1], at[2]);
+    let (low, high) = (corner([1.0; 3]), corner([2.0, 3.0, 4.0]));
+    let mut maker = BRepPrimAPIMakeBox::from_points(low, high).unwrap();
+    let solid: Shape = maker.solid().unwrap().into();
+    let kind = SimplifyEnvelopeType::OrthogonalBoundingBox;
+    let around = envelope_box(&[&solid], kind).unwrap();
+    let lines = around.outline(kind);
+    assert_eq!(lines.len(), 12);
+    for (line, size) in lines.iter().zip(around.extents(kind)) {
+        assert_near(length(*line), size);
+    }
+    let cells = lines.iter().flatten();
+    let lowest = cells.map(|at| at[0]).fold(f64::INFINITY, f64::min);
+    assert_near(lowest, 1.0);
+    assert_near(around.volume(kind), 6.0);
+}
+
+#[test]
+fn the_lines_of_a_cylinder_are_on_the_solid() {
+    let kind = SimplifyEnvelopeType::OrientedMinimumBoundingCylinder;
+    let around = envelope_box(&[&cube(0.0, 2.0)], kind).unwrap();
+    let [diameter, _, height] = around.extents(kind);
+    assert_near(diameter, 8.0_f64.sqrt());
+    assert_near(height, 2.0);
+    let solid = envelope_solid(&[&cube(0.0, 2.0)], kind).unwrap();
+    assert_near(around.volume(kind), volume(&solid));
+    let longest = around.outline(kind).into_iter().map(length);
+    assert_near(longest.fold(0.0, f64::max), 2.0);
+}

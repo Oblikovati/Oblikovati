@@ -3,6 +3,7 @@
 //! and the outlines of the components that move.
 
 use super::{
+    animation::Animation,
     definition::{DraftValues, requests},
     window::{RelationshipWindow, Segments},
 };
@@ -10,14 +11,24 @@ use crate::runtime::DesktopRuntime;
 use oblikovati_api::types::Matrix;
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::{GuiConstraintDraft, GuiConstraintKind, GuiJointKind};
-use oblikovati_workspace::{DocumentFiles, RelationshipChange};
+use oblikovati_workspace::{
+    DocumentFiles, RelationshipChange, RelationshipKey, RelationshipRequest,
+};
 
-const PREVIEW_COLOR: [f32; 4] = [0.95, 0.65, 0.15, 1.0];
+pub(super) const PREVIEW_COLOR: [f32; 4] = [0.95, 0.65, 0.15, 1.0];
 const SIDE_COLORS: [[f32; 4]; 3] = [
     [0.20, 0.55, 1.0, 1.0],
     [0.20, 0.85, 0.40, 1.0],
     [0.90, 0.35, 0.85, 1.0],
 ];
+
+/// What one request of the window does, before the assembly changes.
+pub(super) struct SolvedRequest {
+    change: RelationshipChange,
+    has_conflict: bool,
+    /// The components that move, with their new placement.
+    pub(super) moved: Vec<(u64, Matrix)>,
+}
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Solve the inputs on a copy of the assembly, and write the prompt.
@@ -33,13 +44,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.status_message = prompt(&draft).into();
         window.lines = self.side_lines(&draft);
         window.changes.clear();
+        window.preview.clear();
+        window.animation = Animation::default();
         window.refusal.clear();
         window.has_conflict = false;
         match self.solved_changes(&window, &draft) {
             Ok((changes, has_conflict, lines)) => {
                 (window.changes, window.has_conflict) = (changes, has_conflict);
                 if draft.preview {
-                    window.lines.push((PREVIEW_COLOR, lines));
+                    window.preview = lines;
                 }
             }
             Err(reason) => window.refusal = reason,
@@ -56,18 +69,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .assembly
             .ok_or("expected an open assembly, got none")?;
         let values = self.draft_values(assembly, draft)?;
-        let requests = requests(draft, &values)?.into_iter();
-        let changes: Vec<_> = requests
-            .map(|request| match window.editing {
-                Some(key) => RelationshipChange::Replace(key, request),
-                None => RelationshipChange::Add(request),
-            })
-            .collect();
         let (mut has_conflict, mut lines) = (false, Segments::new());
-        for change in &changes {
-            let solved = self.workspace.preview_relationship(assembly, change);
-            let solved = solved.map_err(|cause| cause.to_string())?;
-            has_conflict |= !solved.conflicts.is_empty();
+        let mut changes = Vec::new();
+        for request in requests(draft, &values)? {
+            let solved = self.solved_request(assembly, window.editing, request)?;
+            changes.push(solved.change);
+            has_conflict |= solved.has_conflict;
             for (component, placement) in solved.moved {
                 lines.extend(self.moved_outline(component, &placement)?);
             }
@@ -75,7 +82,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok((changes, has_conflict, lines))
     }
 
-    fn draft_values(
+    /// Solve one request on a copy of the assembly.
+    pub(super) fn solved_request(
+        &mut self,
+        assembly: DocumentId,
+        editing: Option<RelationshipKey>,
+        request: RelationshipRequest,
+    ) -> Result<SolvedRequest, String> {
+        let change = match editing {
+            Some(key) => RelationshipChange::Replace(key, request),
+            None => RelationshipChange::Add(request),
+        };
+        let solved = self.workspace.preview_relationship(assembly, &change);
+        let solved = solved.map_err(|cause| cause.to_string())?;
+        Ok(SolvedRequest {
+            has_conflict: !solved.conflicts.is_empty(),
+            moved: solved.moved,
+            change,
+        })
+    }
+
+    pub(super) fn draft_values(
         &self,
         assembly: DocumentId,
         draft: &GuiConstraintDraft,
@@ -142,7 +169,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         draft
     }
 
-    fn is_closed_edge(&mut self, item: &str) -> bool {
+    pub(super) fn is_closed_edge(&mut self, item: &str) -> bool {
         if !item.contains("/edge:") {
             return false;
         }
@@ -178,6 +205,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 }
 
 const fn prompt(draft: &GuiConstraintDraft) -> &'static str {
+    match draft.joint.aligning {
+        Some(0) => return "Select the direction of the first origin",
+        Some(_) => return "Select the direction of the second origin",
+        None => {}
+    }
     match (draft.active, draft.kind) {
         (0, GuiConstraintKind::Joint(_)) => "Select an origin on the first component",
         (_, GuiConstraintKind::Joint(_)) => "Select an origin on the next component",

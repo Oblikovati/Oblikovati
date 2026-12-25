@@ -23,6 +23,7 @@ pub mod relationship_window;
 mod rows;
 pub mod section_view;
 mod sheet_notice;
+pub mod simplify_window;
 pub mod sketch_move;
 pub mod style_editor;
 mod suppression_notice;
@@ -66,6 +67,7 @@ pub(crate) struct OperationDialogs {
     copies: copy_window::CopyWindowUi,
     analysis: conflict_analysis::ConflictAnalysisUi,
     bill: bom_window::BomWindowUi,
+    simplify: simplify_window::SimplifyWindowUi,
 }
 
 impl OperationDialogs {
@@ -83,6 +85,7 @@ impl OperationDialogs {
         self.analysis.register_dockable(registry)?;
         self.bill.register_dockable(registry)?;
         self.style_editor.register_dockable(registry)?;
+        self.simplify.register_dockable(registry)?;
         self.precise_input.register_dockable(registry)
     }
 
@@ -100,6 +103,7 @@ impl OperationDialogs {
         self.analysis.sync_before_docking(state);
         self.bill.sync_before_docking(state);
         self.style_editor.sync_before_docking(state);
+        self.simplify.sync_before_docking(state);
         self.precise_input.sync_before_docking(state);
     }
 
@@ -143,6 +147,7 @@ impl OperationDialogs {
         copy_window::CopyWindowUi::draw(ui, state, actions);
         conflict_analysis::ConflictAnalysisUi::draw(ui, state, actions);
         self.bill.draw(ui, state, look.icons, actions);
+        simplify_window::SimplifyWindowUi::draw(ui, state, actions);
         self.suppression.draw(ui, state, actions);
         self.sheet_notice.draw(ui, state, actions);
         self.style_editor.draw(ui, state, actions);

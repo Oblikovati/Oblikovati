@@ -6,7 +6,7 @@ use super::{
     joint::{JointModel, JointVariable, joint_freedom, joint_variables},
     model::{Model, Pin},
     relation::{Relation, RelationId},
-    seed::seed,
+    seed::{SEEDS, seed},
     state::Placements,
     system::System,
 };
@@ -29,7 +29,7 @@ pub(crate) struct Problem<'a> {
 impl Problem<'_> {
     /// Find placements that satisfy the relations, the pins, and the joint limits, from the first
     /// `seeds` start placements. A joint that passes a limit is held there, and the solve starts
-    /// again.
+    /// again. A pin is a position that the user asked for, thus its motion has no limit.
     pub(crate) fn satisfy(
         &self,
         start: &Placements,
@@ -42,7 +42,7 @@ impl Problem<'_> {
             let relations: Vec<&Relation> = relations.iter().collect();
             let mut reached = self.solve(&relations, start, seeds)?;
             self.model.track(&mut reached, &held);
-            let Some(bound) = self.passed_limit(&reached) else {
+            let Some(bound) = self.passed_limit(&reached, pins) else {
                 return self.keeps_protected(&reached).then_some(reached);
             };
             if held.iter().any(|pin| pin.is_same_motion(&bound)) {
@@ -77,9 +77,36 @@ impl Problem<'_> {
         })
     }
 
-    fn passed_limit(&self, reached: &Placements) -> Option<Pin> {
-        self.joints()
-            .find_map(|joint| self.model.passed_limit(joint, reached))
+    /// Turn the components of `joints`, which have a new orientation. The solver makes the least
+    /// motion, thus a joint that permits the turn would keep the old orientation (#4378).
+    pub(crate) fn oriented(&self, start: Placements, joints: &[u64]) -> Placements {
+        let own = |relation: &Relation| match relation.id {
+            RelationId::Joint(id) if joints.contains(&id) => self.model.joints.get(&id),
+            _ => None,
+        };
+        let mut relations = self.model.pinned(self.relations, &[]);
+        let turns = relations
+            .iter()
+            .map(|it| own(it).map(JointModel::orientation));
+        let turns: Vec<_> = turns.collect();
+        if turns.iter().all(Option::is_none) {
+            return start;
+        }
+        for (relation, turn) in relations.iter_mut().zip(turns) {
+            relation.rows.extend(turn.into_iter().flatten());
+        }
+        let relations: Vec<&Relation> = relations.iter().collect();
+        // Another relationship can hold the component; the normal solve then tells the result.
+        let Some(mut reached) = self.solve(&relations, &start, SEEDS) else {
+            return start;
+        };
+        self.model.track(&mut reached, &[]);
+        reached
+    }
+
+    fn passed_limit(&self, reached: &Placements, pins: &[Pin]) -> Option<Pin> {
+        let mut joints = self.joints();
+        joints.find_map(|joint| self.model.passed_limit(joint, reached, pins))
     }
 
     /// A protected joint must keep each motion of its type, whatever the other relations do. A pin
@@ -105,8 +132,8 @@ impl Problem<'_> {
     }
 
     /// Move one joint to the position of `pin` in small steps, while `held` stay in place. The
-    /// other components follow, also through gears. `None`: a limit or another relation stops the
-    /// joint before the position.
+    /// other components follow, also through gears. `None`: another relation, or the limit of
+    /// another joint, stops the joint before the position.
     pub(crate) fn travel(&self, start: &Placements, held: &[Pin], pin: Pin) -> Option<Placements> {
         let joint = self.model.joints.get(&pin.joint)?;
         let mut now = self.model.position(joint, pin.variable, start);
@@ -198,17 +225,17 @@ impl Model {
         }
     }
 
-    fn passed_limit(&self, joint: &JointModel, reached: &Placements) -> Option<Pin> {
-        joint_variables(&joint.row.type_)
-            .iter()
-            .find_map(|variable| {
-                let now = self.position(joint, *variable, reached);
-                let value = joint.violated_bound(*variable, now)?;
-                Some(Pin {
-                    joint: joint.row.id,
-                    variable: *variable,
-                    value,
-                })
-            })
+    fn passed_limit(&self, joint: &JointModel, reached: &Placements, pins: &[Pin]) -> Option<Pin> {
+        let mut variables = joint_variables(&joint.row.type_).iter();
+        variables.find_map(|variable| {
+            let now = self.position(joint, *variable, reached);
+            let bound = Pin {
+                joint: joint.row.id,
+                variable: *variable,
+                value: joint.violated_bound(*variable, now)?,
+            };
+            let is_asked = pins.iter().any(|pin| pin.is_same_motion(&bound));
+            (!is_asked).then_some(bound)
+        })
     }
 }

@@ -5,18 +5,14 @@
 use super::{
     DesktopRuntime,
     assembly_panels_helpers::{
-        component_number, remove_style_for_min_volume, shrinkwrap_envelope_style,
-        simplify_envelope_style, spec_choice, spec_scalar_cm, spec_scalar_deg, spec_text,
-        spec_toggle, turned_about_z,
+        component_number, remove_style_for_min_volume, shrinkwrap_envelope_style, spec_choice,
+        spec_scalar_cm, spec_scalar_deg, spec_text, spec_toggle, turned_about_z,
     },
 };
-use oblikovati_api::{
-    types::REMOVE_INTERNAL_PARTS,
-    wire::{
-        AssemblyOptionsResult, METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET,
-        METHOD_ASSEMBLY_SHRINKWRAP_CREATE, METHOD_ASSEMBLY_TRANSFORM, SetAssemblyOptionsArgs,
-        ShrinkwrapCreateArgs, TransformOccurrenceArgs,
-    },
+use oblikovati_api::wire::{
+    AssemblyOptionsResult, METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET,
+    METHOD_ASSEMBLY_SHRINKWRAP_CREATE, METHOD_ASSEMBLY_TRANSFORM, SetAssemblyOptionsArgs,
+    ShrinkwrapCreateArgs, TransformOccurrenceArgs,
 };
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
 use oblikovati_gui::AssemblyPanelKind;
@@ -49,7 +45,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             AssemblyPanelKind::FreeRotate => self.commit_panel_free_rotate(spec),
             AssemblyPanelKind::Replace => self.commit_panel_replace(spec),
             AssemblyPanelKind::Shrinkwrap => self.commit_panel_shrinkwrap(spec),
-            AssemblyPanelKind::Simplify => self.commit_panel_simplify(spec),
             AssemblyPanelKind::ExpressMode => self.commit_panel_express(spec),
             _ => self.commit_assembly_feature_panel(kind, spec),
         }
@@ -104,22 +99,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         )
     }
 
-    fn commit_panel_simplify(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
-        let args = ShrinkwrapCreateArgs {
-            source: self.active_assembly_source("Simplify Assembly")?,
-            remove_style: REMOVE_INTERNAL_PARTS,
-            min_part_volume: 0.0,
-            envelope_style: simplify_envelope_style(&spec_choice(spec, "envelopes", "None")),
-            patch_holes: spec_toggle(spec, "remove_holes", false),
-            max_hole_diameter: 0.0,
-        };
-        self.send_ok(
-            METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
-            &args,
-            "Simplified assembly",
-        )
-    }
-
     fn commit_panel_express(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
         let reply = self.call_assembly_wire(METHOD_ASSEMBLY_OPTIONS_GET, &serde_json::json!({}))?;
         let mut cur: AssemblyOptionsResult =
@@ -147,7 +126,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         component_number(item)
     }
 
-    /// Raw id of the active document that Shrinkwrap and Simplify read as their source.
+    /// Raw id of the active document that Shrinkwrap reads as its source.
     fn active_assembly_source(&self, context: &str) -> Result<u64, String> {
         self.workspace
             .active_document_id()

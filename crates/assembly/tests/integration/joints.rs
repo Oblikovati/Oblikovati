@@ -70,7 +70,7 @@ fn a_slider_aligns_the_component_and_measures_its_position() {
 }
 
 #[test]
-fn a_position_past_a_limit_is_refused_and_a_new_limit_moves_the_component() {
+fn a_new_limit_moves_the_component_and_a_position_past_it_stays() {
     let mut assembly = blocks(&[[4.0, 0.0, 0.0]]);
     join(
         &mut assembly,
@@ -84,9 +84,12 @@ fn a_position_past_a_limit_is_refused_and_a_new_limit_moves_the_component() {
     let changed: AssemblyJointResult = assembly.call(METHOD_ASSEMBLY_JOINTS_SET_LIMITS, limits);
     near(changed.joint.linear_position, 3.0);
     near(position(&assembly.component(2))[0], 3.0);
-    let request = json!({"id": 1, "linearPosition": 5});
-    let refused = assembly.refusal(METHOD_ASSEMBLY_JOINTS_SET_STATE, request);
-    assert!(refused.contains("5 cm of joint 1"), "{refused}");
+    // The user can put a joint past its limit, and the next solve does not bring it back (#4378).
+    let state = set_state(&mut assembly, json!({"id": 1, "linearPosition": 5}));
+    assert_eq!(state.linear_position, 5.0);
+    let state = set_state(&mut assembly, json!({"id": 1, "protected": true}));
+    assert_eq!(state.linear_position, 5.0);
+    near(position(&assembly.component(2))[0], 5.0);
     let request = json!({"id": 1, "angularPosition": 1});
     let refused = assembly.refusal(METHOD_ASSEMBLY_JOINTS_SET_STATE, request);
     assert!(refused.contains("Angular"), "{refused}");
@@ -207,7 +210,7 @@ fn a_drive_turns_the_component_and_a_gear_follows_for_more_than_one_turn() {
 }
 
 #[test]
-fn a_drive_past_a_limit_is_refused() {
+fn a_drive_goes_past_a_limit() {
     let mut assembly = blocks(&[[0.0, 0.0, 0.0]]);
     join(
         &mut assembly,
@@ -221,8 +224,10 @@ fn a_drive_past_a_limit_is_refused() {
     let _: AssemblyJointResult = assembly.call(METHOD_ASSEMBLY_JOINTS_SET_LIMITS, limits);
     let settings = json!({"start": 0, "end": 2, "step": 0.5});
     let request = json!({"joint": 1, "settings": settings});
-    let refused = assembly.refusal(METHOD_ASSEMBLY_DRIVE_PREVIEW, request);
-    assert!(refused.contains("1.5 rad of joint 1"), "{refused}");
+    let driven: DriveResult = assembly.call(METHOD_ASSEMBLY_DRIVE_PREVIEW, request);
+    let frames = driven.frames.unwrap_or_default();
+    let values: Vec<f64> = frames.iter().map(|frame| frame.value).collect();
+    assert_eq!(values, [0.0, 0.5, 1.0, 1.5, 2.0]);
 }
 
 #[test]

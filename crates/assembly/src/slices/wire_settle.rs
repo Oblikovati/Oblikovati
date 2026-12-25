@@ -6,9 +6,9 @@ use crate::{
     document::AssemblyDocument,
     eval::ComponentSnapshotRegistry,
     positioning::{
-        Change, JointVariable, Pin, Travel,
+        Change, JointVariable, Pin, Travel, bounds,
         extras::{ConstraintExtras, JointExtras},
-        settle,
+        joint_variables, settle,
     },
     slices::wire::{encode_json, to_occurrence_info, wire_err},
 };
@@ -66,6 +66,8 @@ impl Before {
         drop_orphans(doc);
         let change = Change {
             travels: self.travels(doc),
+            limited: self.limited(doc),
+            oriented: self.oriented(doc),
             moved: self.moved(doc),
         };
         settle(doc, components, &change)?;
@@ -94,6 +96,39 @@ impl Before {
             }
         }
         travels
+    }
+
+    /// The joint motions whose limits the command changed; a new joint has new limits.
+    fn limited(&self, doc: &AssemblyDocument) -> Vec<(u64, JointVariable)> {
+        let of = |row: &JointInfo, variable| row.limits.as_deref().map(|it| bounds(it, variable));
+        let mut limited = Vec::new();
+        for new in &doc.wire_state().joints {
+            let old = self.joints.iter().find(|row| row.id == new.id);
+            let is_new = |variable: &JointVariable| {
+                let before = old.map(|old| of(old, *variable));
+                before != Some(of(new, *variable))
+            };
+            let variables = joint_variables(&new.type_).iter().copied();
+            limited.extend(variables.filter(is_new).map(|variable| (new.id, variable)));
+        }
+        limited
+    }
+
+    /// The joints that the command turned over. A new joint makes the least motion, but not when it
+    /// starts with an orientation that the user chose.
+    fn oriented(&self, doc: &AssemblyDocument) -> Vec<u64> {
+        let turn = |row: &JointInfo, extras: Option<&JointExtras>| {
+            let extras = extras.cloned().unwrap_or_default();
+            (row.flip, extras.inverted, extras.alignment)
+        };
+        let state = doc.wire_state();
+        let is_turned = |new: &&JointInfo| {
+            let old = self.joints.iter().find(|old| old.id == new.id);
+            let before = old.map(|old| turn(old, self.joint_extras.get(&old.id)));
+            turn(new, state.joint_extras.get(&new.id)) != before.unwrap_or_default()
+        };
+        let turned = state.joints.iter().filter(is_turned);
+        turned.map(|row| row.id).collect()
     }
 
     /// The component that the command moved, when it is only one.

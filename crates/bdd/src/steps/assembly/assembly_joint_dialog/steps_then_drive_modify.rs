@@ -5,9 +5,16 @@ use super::{
     assert_all_widgets_absent, latest_joint, steps_then::wait_until_cached_or_live,
     wait_for_widget_cached as wait_for_widget,
 };
-use crate::world::BddWorld;
+use crate::{
+    a11y::A11yNode,
+    steps::{expect, shell::live_controls::eventually},
+    world::BddWorld,
+};
 use cucumber::then;
 use oblikovati_api::wire::JointInfo;
+
+/// The windows show three digits after the point.
+const SHOWN_DIGIT: f64 = 5e-4;
 
 fn assert_widget_absent(world: &BddWorld, query: &str) {
     assert_all_widgets_absent(world, &[query]);
@@ -36,7 +43,7 @@ fn then_joint_context_menu_flags(world: &mut BddWorld, step: &cucumber::gherkin:
         }
         return;
     }
-    assert_joint_lock_protect_flags(&latest_joint(world), s);
+    expect_lock_and_protect(world, s);
 }
 
 /// Asserts the context menu for a non-drivable joint: Edit shown, Drive absent, Modify per step.
@@ -51,23 +58,31 @@ fn assert_menu_without_drive(world: &BddWorld, s: &str) {
     }
 }
 
-/// Checks the joint's persisted Lock/Protect state against each phrase the step names.
-fn assert_joint_lock_protect_flags(joint: &JointInfo, s: &str) {
-    if s.contains("Lock is checked")
-        || s.contains("Lock remains checked")
-        || (s.contains("lock marker") && !s.contains("removed"))
-    {
-        assert!(joint.locked, "expected Lock checked");
+/// The Lock and the Protect state that the step names; the click works in a later frame.
+fn expect_lock_and_protect(world: &mut BddWorld, s: &str) {
+    let locked = flag_named(
+        s,
+        "Lock",
+        s.contains("lock marker") && !s.contains("removed"),
+    );
+    let protected = flag_named(s, "Protect", false);
+    eventually(s, || {
+        let joint = latest_joint(world);
+        let is_reached = locked.is_none_or(|on| on == joint.locked)
+            && protected.is_none_or(|on| on == joint.protected);
+        let shown = (joint.locked, joint.protected);
+        is_reached
+            .then_some(())
+            .ok_or_else(|| format!("expected {locked:?} and {protected:?}, got {shown:?}"))
+    });
+}
+
+fn flag_named(s: &str, flag: &str, is_marked: bool) -> Option<bool> {
+    let has = |state: &str| s.contains(&format!("{flag} {state}"));
+    if has("is unchecked") {
+        return Some(false);
     }
-    if s.contains("Lock is unchecked") {
-        assert!(!joint.locked, "expected Lock unchecked");
-    }
-    if s.contains("Protect is checked") {
-        assert!(joint.protected, "expected Protect checked");
-    }
-    if s.contains("Protect is unchecked") {
-        assert!(!joint.protected, "expected Protect unchecked");
-    }
+    (is_marked || has("is checked") || has("remains checked")).then_some(true)
 }
 
 #[then(
@@ -114,8 +129,37 @@ fn then_drive_dialog_state(world: &mut BddWorld, step: &cucumber::gherkin::Step)
 #[then(
     regex = r#"^(?:Position reaches (?:End and the linked solid visibly rotates|the angular End and the linked solid visibly rotates|10 mm and the linked solid visibly translates|minus 30 degrees and the ungrounded solid visibly rotates|minus 60 degrees and the (?:solid rotates further|ungrounded solid visibly rotates))|Position returns to Start and the solid returns to its prior visible pose|the linked solid moves and the captured Position reaches the End value|the linked solid visibly translates and Position reaches 10 mm|the displayed (?:Drive )?Position (?:reaches (?:10 degrees|10 mm|5 mm|25 mm(?: and the ungrounded component visibly shifts)?)|returns to (?:0 degrees|0 mm|10 mm))|Drive displays Position 20 mm and the ungrounded component visibly shifts)$"#
 )]
-fn then_drive_position(world: &mut BddWorld) {
-    super::wait_for_all_widgets(world, &["Drive Joint", "Position:"]);
+fn then_drive_position(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    eventually(&step.value, || {
+        let nodes = world.query_widgets()?;
+        let wanted = asked_position(&nodes, &step.value)?;
+        let mut names = nodes
+            .iter()
+            .filter_map(|node| node.name.strip_prefix("Position: "));
+        let shown = names.next().and_then(first_number);
+        match shown {
+            Some(shown) if (shown - wanted).abs() < SHOWN_DIGIT => Ok(()),
+            _ => Err(format!("expected the position {wanted}, got {shown:?}")),
+        }
+    });
+}
+
+/// The number in the step, or the number in the Start or the End field that the step names.
+fn asked_position(nodes: &[A11yNode], text: &str) -> Result<f64, String> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let numbers = words.windows(2);
+    let mut numbers = numbers.filter_map(|pair| Some((pair[0], pair[1].parse::<f64>().ok()?)));
+    if let Some((before, number)) = numbers.next() {
+        return Ok(if before == "minus" { -number } else { number });
+    }
+    let field = if text.contains("End") { "End" } else { "Start" };
+    let mut fields = nodes.iter().filter(|node| node.name == field);
+    let value = fields.find_map(|node| first_number(&node.value));
+    value.ok_or_else(|| format!("field {field:?}: expected a number"))
+}
+
+fn first_number(text: &str) -> Option<f64> {
+    text.split_whitespace().next()?.parse().ok()
 }
 
 #[then(
@@ -126,7 +170,7 @@ fn then_modify_toolbar_state(world: &mut BddWorld, step: &cucumber::gherkin::Ste
     if s.contains("closes") {
         assert_widget_absent(world, "Modify Joint");
         if s.contains("5 mm") {
-            wait_for_widget(world, "5.000 mm");
+            expect::browser_rows(world, &["Rigid:1 (5.000 mm)"], true);
         }
         return;
     }

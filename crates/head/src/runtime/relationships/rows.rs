@@ -39,7 +39,7 @@ pub(in crate::runtime) fn browser_row(
             };
             (row, [info.a.occurrence, info.b.occurrence])
         }
-        RelationshipRecord::Joint { info, shown } => {
+        RelationshipRecord::Joint { info, shown, .. } => {
             let row = GuiBrowserRelationship {
                 id,
                 name: info.name.clone(),

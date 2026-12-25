@@ -4,18 +4,16 @@
 use super::{
     constraint::require_two_bodies,
     equation::Equation,
-    extras::{FacePair, JointExtras, LockedFrame},
+    extras::{JointExtras, LockedFrame},
+    joint_frame::OriginFrames,
     pose::{Pose, direction_in_component, point_in_component},
     primitive::{Form, Primitive},
     relation::{Relation, RelationId},
     resolve::{Anchor, resolve},
-    vector::{cross, dot, minus, plus, scaled, signed_angle},
+    vector::{dot, minus, scaled, signed_angle},
 };
-use crate::{
-    document::AssemblyDocument, document_ops::doc_err, eval::ComponentSnapshotRegistry,
-    tolerances::POSITION_ANGLE_TOL,
-};
-use oblikovati_api::wire::JointInfo;
+use crate::{document::AssemblyDocument, eval::ComponentSnapshotRegistry};
+use oblikovati_api::wire::{JointInfo, JointLimits};
 use oblikovati_foundation::DomainError;
 use std::f64::consts::TAU;
 
@@ -33,6 +31,8 @@ pub(crate) struct JointModel {
     pub(crate) a: Anchor,
     pub(crate) b: Anchor,
     locked: Option<LockedFrame>,
+    /// The motions whose limits the user just changed.
+    has_new_limits: Vec<JointVariable>,
 }
 
 /// The variables that the user can set, limit, and drive on a joint of this type.
@@ -67,15 +67,35 @@ impl JointModel {
         require_two_bodies(&row.name, a.body, b.body)?;
         let one = [row.origin_one_x_offset, row.origin_one_y_offset];
         let two = [row.origin_two_x_offset, row.origin_two_y_offset];
-        let [first, second] = &extras.origin_faces;
-        a.primitive = origin(a.primitive, one, faces(doc, components, a.body, first)?);
-        b.primitive = origin(b.primitive, two, faces(doc, components, b.body, second)?);
+        let frames = OriginFrames {
+            doc,
+            components,
+            extras,
+        };
+        a.primitive = frames.placed(a, one, 0)?;
+        b.primitive = frames.placed(b, two, 1)?;
+        if extras.inverted {
+            b.primitive.across = scaled(b.primitive.across, -1.0);
+        }
         Ok(Self {
             row: row.clone(),
             a,
             b,
             locked: extras.locked.filter(|_| row.locked),
+            has_new_limits: Vec::new(),
         })
+    }
+
+    /// Bring the joint into the limits that the user just gave to `variable`.
+    pub(super) fn enforce_limits(&mut self, variable: JointVariable) {
+        self.has_new_limits.push(variable);
+    }
+
+    const fn rest(&self, variable: JointVariable) -> f64 {
+        match variable {
+            JointVariable::Linear => self.row.linear_position,
+            JointVariable::Angular => self.row.angular_position,
+        }
     }
 
     const fn sense(&self) -> f64 {
@@ -126,6 +146,21 @@ impl JointModel {
         }
     }
 
+    /// The turn that the joint permits, but that a new orientation gives to the component one time.
+    pub(super) fn orientation(&self) -> Vec<Equation> {
+        let facing = Equation::SameDirection {
+            sense: self.sense(),
+        };
+        let roll = Equation::Roll {
+            angle: self.row.angular_position,
+        };
+        match self.row.type_.as_str() {
+            "ball" => vec![facing, roll],
+            "rotational" | "cylindrical" | "planar" => vec![roll],
+            _ => Vec::new(),
+        }
+    }
+
     /// The equation that holds `variable` at `value`.
     pub(crate) fn pin(&self, variable: JointVariable, value: f64) -> Equation {
         match variable {
@@ -152,19 +187,15 @@ impl JointModel {
         }
     }
 
-    /// The bound that `value` violates, if there is one.
+    /// The bound that `value` violates, if there is one. A joint that the user put past a limit can
+    /// stay there, but it does not go farther: only new limits bring it back.
     pub(crate) fn violated_bound(&self, variable: JointVariable, value: f64) -> Option<f64> {
-        let limits = self.row.limits.as_deref()?;
-        let (low, high) = match variable {
-            JointVariable::Linear => (
-                limits.has_linear_min.then_some(limits.linear_min),
-                limits.has_linear_max.then_some(limits.linear_max),
-            ),
-            JointVariable::Angular => (
-                limits.has_angular_min.then_some(limits.angular_min),
-                limits.has_angular_max.then_some(limits.angular_max),
-            ),
-        };
+        let (mut low, mut high) = bounds(self.row.limits.as_deref()?, variable);
+        if !self.has_new_limits.contains(&variable) {
+            let rest = self.rest(variable);
+            low = low.map(|bound| bound.min(rest));
+            high = high.map(|bound| bound.max(rest));
+        }
         let margin = crate::tolerances::LIMIT_TOL;
         low.filter(|bound| value < bound - margin)
             .or_else(|| high.filter(|bound| value > bound + margin))
@@ -181,43 +212,21 @@ impl JointModel {
     }
 }
 
-/// The joint origin on the picked geometry: moved in its plane, or centred between two faces.
-fn origin(picked: Primitive, [x, y]: [f64; 2], between: Option<[Primitive; 2]>) -> Primitive {
-    let second = cross(picked.along, picked.across);
-    let mut at = plus(picked.at, plus(scaled(picked.across, x), scaled(second, y)));
-    if let Some([first, last]) = between {
-        let middle = scaled(plus(first.at, last.at), 0.5);
-        let excess = dot(minus(at, middle), first.along);
-        at = minus(at, scaled(first.along, excess));
-    }
-    Primitive { at, ..picked }
-}
-
-fn faces(
-    doc: &AssemblyDocument,
-    components: &ComponentSnapshotRegistry,
-    body: u64,
-    pair: &Option<FacePair>,
-) -> Result<Option<[Primitive; 2]>, DomainError> {
-    let Some([first, last]) = pair else {
-        return Ok(None);
+/// The smaller and the larger limit of a motion. The window keeps a start after the end, thus the
+/// two can have the opposite order.
+pub(crate) fn bounds(limits: &JointLimits, variable: JointVariable) -> (Option<f64>, Option<f64>) {
+    let (first, last) = match variable {
+        JointVariable::Linear => (
+            limits.has_linear_min.then_some(limits.linear_min),
+            limits.has_linear_max.then_some(limits.linear_max),
+        ),
+        JointVariable::Angular => (
+            limits.has_angular_min.then_some(limits.angular_min),
+            limits.has_angular_max.then_some(limits.angular_max),
+        ),
     };
-    let found = [
-        resolve(doc, components, first)?,
-        resolve(doc, components, last)?,
-    ];
-    let [first, last] = found.map(|anchor| anchor.primitive);
-    let on_body = found.iter().all(|anchor| anchor.body == body);
-    let flat = first.is_plane() && last.is_plane();
-    let slope = cross(first.along, last.along);
-    if on_body && flat && slope.iter().all(|part| part.abs() <= POSITION_ANGLE_TOL) {
-        return Ok(Some([first, last]));
+    match (first, last) {
+        (Some(first), Some(last)) => (Some(first.min(last)), Some(first.max(last))),
+        ends => ends,
     }
-    let expected = "expected two parallel flat faces of the component of this joint origin";
-    let words = [first.word(), last.word()];
-    let bodies = found.map(|anchor| anchor.body);
-    Err(doc_err(
-        "joint origin",
-        format!("faces {words:?} of occurrences {bodies:?} for occurrence {body}: {expected}"),
-    ))
 }

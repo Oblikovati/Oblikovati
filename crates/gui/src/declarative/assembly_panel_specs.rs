@@ -26,7 +26,6 @@ fn sections_for_kind(kind: AssemblyPanelKind) -> Vec<PanelSection> {
         AssemblyPanelKind::FreeRotate => free_rotate_sections(),
         AssemblyPanelKind::Replace => replace_sections(),
         AssemblyPanelKind::Shrinkwrap => shrinkwrap_sections(),
-        AssemblyPanelKind::Simplify => simplify_sections(),
         AssemblyPanelKind::ExpressMode => express_mode_sections(),
         AssemblyPanelKind::Extrude => features::extrude(),
         AssemblyPanelKind::Revolve => features::revolve(),
@@ -153,20 +152,6 @@ fn shrinkwrap_sections() -> Vec<PanelSection> {
                 "0 mm",
             ),
             toggle("fill_voids", "Fill Internal Voids", true),
-        ],
-    )]
-}
-
-fn simplify_sections() -> Vec<PanelSection> {
-    // The simplified part of the contract has these three choices (#4433). A control for fillets,
-    // chamfers, or a preset would have no effect.
-    let envelopes = &["None", "All in One Envelope", "Each Part"];
-    vec![section(
-        "simplify",
-        "Simplify Assembly",
-        vec![
-            choice("envelopes", "Replace with Envelopes", envelopes, "None"),
-            toggle("remove_holes", "Remove Holes", false),
         ],
     )]
 }

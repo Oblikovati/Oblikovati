@@ -128,6 +128,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.takes_copy_items() {
             return self.offer_copy_item(&row);
         }
+        if self.takes_simplify_items() {
+            return self.offer_simplify_item(&row);
+        }
         if self.panel_takes_items() {
             return self.offer_row_to_panel(&row);
         }
@@ -238,6 +241,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Show one item in the view and in the browser as the selected one.
     pub(super) fn show_selected_item(&mut self, item: String) {
         self.model_selection().click(item, ClickMode::Replace);
+        self.tell_model_selection();
+    }
+
+    /// An add-in reads the selected items of the window with `model.selection` (#4378, #4429).
+    fn tell_model_selection(&mut self) {
+        let items = self.selected_model_items().to_vec();
+        self.workspace.show_window_selection(&items);
     }
 
     pub(super) fn clear_model_items(&mut self) {
@@ -280,8 +290,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             1 => "1 item selected".into(),
             count => format!("{count} items selected"),
         };
-        let items = self.selected_model_items().to_vec();
-        self.workspace.show_window_selection(&items);
+        self.tell_model_selection();
         self.report_measured_items();
     }
 

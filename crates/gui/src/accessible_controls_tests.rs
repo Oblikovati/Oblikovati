@@ -258,6 +258,24 @@ fn buttons_lists_and_fields_report_their_name_and_value() {
     assert!(widgets.iter().all(has_area), "{widgets:?}");
 }
 
+/// The open list is a small window of its own, and its area does not hide the field (#4433).
+#[test]
+fn a_field_keeps_its_place_while_its_list_is_open() {
+    let widgets = reported(|ui| {
+        let field = crate::accessibility::ShownValue {
+            role: Role::ListItem,
+            label: "Kind",
+            value: "Text",
+            bounds: [10., 10., 90., 30.],
+            clip: [0., 0., 50., 100.],
+        };
+        ui.child_window("##list").size([5., 5.]).build(|| {
+            crate::accessibility::record_value(ui, field, true);
+        });
+    });
+    assert_eq!(widgets[0].bounds, [10., 10., 50., 30.]);
+}
+
 #[test]
 fn production_code_tells_the_text_of_each_field() {
     let mut sources = Vec::new();

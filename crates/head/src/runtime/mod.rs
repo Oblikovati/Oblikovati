@@ -14,6 +14,7 @@ mod assembly_feature_panels;
 mod assembly_panels;
 mod assembly_panels_commit;
 mod assembly_panels_helpers;
+mod assembly_simplify;
 mod bill_window;
 mod builtin_commands;
 mod client_graphics;

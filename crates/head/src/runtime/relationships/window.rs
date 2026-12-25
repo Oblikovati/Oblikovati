@@ -2,13 +2,13 @@
 //! Place Constraint and Edit Constraint. Each change of the inputs is solved on a copy of the
 //! assembly, thus the window shows the result and the conflicts before the assembly changes.
 
-use super::{definition::saved_draft, id_of};
+use super::{animation::Animation, definition::saved_draft, id_of, preview::PREVIEW_COLOR};
 use crate::runtime::DesktopRuntime;
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::{DocumentId, DocumentKind};
 use oblikovati_gui::{
-    GuiCommandState, GuiConflictAnswer, GuiConstraintDraft, GuiConstraintKind, GuiJointKind,
-    GuiRelationshipAction, GuiRelationshipConflict, GuiRelationshipSide, GuiRelationshipWindow,
+    GuiCommandState, GuiConstraintDraft, GuiConstraintKind, GuiJointKind, GuiRelationshipAction,
+    GuiRelationshipConflict, GuiRelationshipSide, GuiRelationshipWindow,
 };
 use oblikovati_workspace::DocumentFiles;
 use oblikovati_workspace::{RelationshipChange, RelationshipKey, RelationshipRecord};
@@ -31,11 +31,14 @@ pub(in crate::runtime) struct RelationshipWindow {
     pub(super) refusal: String,
     pub(super) has_conflict: bool,
     /// The change waits for the answer to the warning.
-    asks: bool,
+    pub(super) asks: bool,
     /// The window stays open after the change, as Apply does.
     pub(super) keeps_open: bool,
     unsuppress: bool,
     pub(super) lines: Vec<([f32; 4], Segments)>,
+    /// The outlines of the components that move.
+    pub(super) preview: Segments,
+    pub(super) animation: Animation,
     /// A selection that waits for the answer to a question.
     pending: Option<(GuiRelationshipSide, &'static str)>,
 }
@@ -52,6 +55,11 @@ impl RelationshipWindow {
         }
     }
 
+    fn waits_for_origin(&self) -> bool {
+        let draft = self.draft.as_ref();
+        draft.is_some_and(|draft| draft.joint.replaces_origin)
+    }
+
     fn shown(&self) -> GuiRelationshipWindow {
         let warning = GuiRelationshipConflict {
             count: self.changes.len(),
@@ -60,7 +68,7 @@ impl RelationshipWindow {
         GuiRelationshipWindow {
             editing: self.editing.map(id_of),
             draft: self.draft.clone(),
-            can_accept: !self.changes.is_empty(),
+            can_accept: !self.changes.is_empty() && !self.waits_for_origin(),
             refusal: self.refusal.clone(),
             conflict: self.asks.then_some(warning),
             question: self
@@ -109,11 +117,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(true)
     }
 
-    fn open_relationship_window(
+    pub(super) fn open_relationship_window(
         &mut self,
         editing: Option<RelationshipKey>,
-        draft: GuiConstraintDraft,
+        mut draft: GuiConstraintDraft,
     ) {
+        draft.joint.plays_by_hand = self.frame.plays_joints_by_hand;
         self.dismiss_all_domain_panels(true);
         self.shell.close_property_panel();
         self.clear_model_items();
@@ -129,7 +138,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn edit_relationship(&mut self, key: RelationshipKey) -> Result<(), String> {
         let record = self.relationship_record(key)?;
         let mut draft = saved_draft(&record)?;
-        let (a, b, third) = match record {
+        let (a, b, third) = match record.clone() {
             RelationshipRecord::Constraint { info, third, .. } => (info.a, info.b, third),
             RelationshipRecord::Joint { info, .. } => (info.a, info.b, None),
         };
@@ -138,6 +147,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(third) = third {
             draft.sides[2] = vec![self.saved_side(&third)?];
         }
+        self.read_joint_frames(&record, &mut draft)?;
         self.open_relationship_window(Some(key), draft);
         Ok(())
     }
@@ -165,7 +175,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(in crate::runtime) fn relationship_action(&mut self, action: &GuiRelationshipAction) {
         let done = match action {
+            GuiRelationshipAction::Animate => self.animate_joint(),
             GuiRelationshipAction::Change(draft) => {
+                self.frame.plays_joints_by_hand = draft.joint.plays_by_hand;
                 if let Some(window) = &mut self.frame.relationship {
                     window.draft = Some(without_unusable(draft));
                 }
@@ -209,24 +221,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// A click in the view gives its geometry to the active selection button.
     pub(in crate::runtime) fn pick_relationship_side(&mut self, position: [i32; 2]) {
-        for kind in self.wanted_geometry() {
-            let picked = match self.item_at(*kind, position) {
-                Ok(None) => continue,
-                Ok(Some(item)) => self.offer_relationship_item(&item),
-                Err(reason) => Err(reason),
-            };
-            if let Err(reason) = picked {
-                self.status_message = reason;
-            }
-            return;
+        if let Err(reason) = self.offer_geometry_at(position) {
+            self.status_message = reason;
         }
+    }
+
+    fn offer_geometry_at(&mut self, position: [i32; 2]) -> Result<(), String> {
+        if let Some(corner) = self.joint_corner(position)? {
+            return self.offer_side(corner);
+        }
+        for kind in self.wanted_geometry() {
+            if let Some(item) = self.item_at(*kind, position)? {
+                return self.offer_relationship_item(&item);
+            }
+        }
+        Ok(())
     }
 
     /// An edge is narrower than its faces, thus it has the first chance.
     fn wanted_geometry(&self) -> &'static [SelectorKind] {
-        let window = self.frame.relationship.as_ref();
-        let draft = window.and_then(|window| window.draft.as_ref());
-        match draft.map(|draft| draft.kind) {
+        match self.relationship_draft().map(|draft| draft.kind) {
             Some(GuiConstraintKind::Insert) => &[SelectorKind::Edge],
             Some(
                 GuiConstraintKind::Mate | GuiConstraintKind::Angle | GuiConstraintKind::Joint(_),
@@ -237,6 +251,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(in crate::runtime) fn offer_relationship_item(&mut self, item: &str) -> Result<(), String> {
         let side = self.relationship_side(item)?;
+        self.offer_side(side)
+    }
+
+    fn offer_side(&mut self, side: GuiRelationshipSide) -> Result<(), String> {
+        if self.align_origin(&side)? {
+            self.solve_relationship_draft();
+            self.animate_alone();
+            return Ok(());
+        }
         if let Some(text) = self.side_question(&side)? {
             if let Some(window) = &mut self.frame.relationship {
                 window.pending = Some((side, text));
@@ -253,6 +276,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             take_side(draft, side);
         }
         self.solve_relationship_draft();
+        self.animate_alone();
     }
 
     fn confirm_side(&mut self, accepted: bool) {
@@ -314,36 +338,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.store_relationships()
     }
 
-    fn answer_conflict(&mut self, answer: GuiConflictAnswer) -> Result<(), String> {
-        match answer {
-            GuiConflictAnswer::Edit => self.edit_conflict(),
-            GuiConflictAnswer::Accept => self.store_relationships(),
-            GuiConflictAnswer::Cancel => {
-                let _ = self.escape_relationship();
-                Ok(())
-            }
-            GuiConflictAnswer::Diagnose => self.diagnose_conflict(),
-        }
-    }
-
-    /// Go back to the inputs; the warning about a suppression has no inputs yet.
-    fn edit_conflict(&mut self) -> Result<(), String> {
-        let Some(window) = &mut self.frame.relationship else {
-            return Ok(());
-        };
-        if window.draft.is_some() {
-            window.asks = false;
-            return Ok(());
-        }
-        match window.changes.first() {
-            Some(RelationshipChange::Suppress(key, _)) => {
-                let key = *key;
-                self.edit_relationship(key)
-            }
-            _ => Ok(()),
-        }
-    }
-
     pub(super) fn store_relationships(&mut self) -> Result<(), String> {
         let Some(window) = self.frame.relationship.take() else {
             return Ok(());
@@ -353,17 +347,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.change_relationship(label, change)?;
         }
         self.status_message = "Ready".into();
-        if let Some(draft) = window.draft.filter(|_| window.keeps_open) {
-            self.open_relationship_window(
-                None,
-                GuiConstraintDraft {
-                    sides: Default::default(),
-                    name: String::new(),
-                    active: 0,
-                    ..draft
-                },
-            );
-        }
+        self.reopen_after_apply(window);
         Ok(())
     }
 
@@ -413,6 +397,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         for (color, lines) in &window.lines {
             self.draw_lines(commands, *color, lines);
         }
+        self.draw_lines(commands, PREVIEW_COLOR, &window.preview);
     }
 
     pub(in crate::runtime) fn draw_lines(
@@ -466,7 +451,13 @@ fn joint_kind(command: &str) -> Option<GuiJointKind> {
 
 /// Put a selection into the active button, and go to the next button that needs one.
 fn take_side(draft: &mut GuiConstraintDraft, side: GuiRelationshipSide) {
+    draft.joint.replaces_origin = false;
     let active = draft.active;
+    // The direction of an origin is on the same component as the origin.
+    let turns_to = draft.joint.alignment.get_mut(active);
+    if let Some(to) = turns_to {
+        let _ = to.take_if(|to| to.component != side.component);
+    }
     let sides = &mut draft.sides[active];
     let known = sides.iter().position(|own| {
         (own.component, own.entity.as_str()) == (side.component, side.entity.as_str())

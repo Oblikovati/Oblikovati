@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Semantics, rendered widget bounds, and actions for GUI accessibility (#4301).
 
+use crate::widget_abi::window_draw_clip;
 use std::cell::RefCell;
 
 /// Semantic role for a rendered GUI widget exposed to AccessKit.
@@ -134,11 +135,11 @@ fn record_raw_widget(widget: GuiAccessibleWidget) {
 
 /// The rectangle of an item continues below the edge of its list. Without the cut, a hidden row
 /// tells a place that belongs to a different widget (#4404).
-fn record_visible_part(ui: &imgui::Ui, mut widget: GuiAccessibleWidget) {
+fn record_visible_part(clip: [f32; 4], mut widget: GuiAccessibleWidget) {
     if widget.label.is_empty() || is_empty(widget.bounds) {
         return;
     }
-    let [left, top, right, bottom] = crate::widget_abi::window_draw_clip(ui);
+    let [left, top, right, bottom] = clip;
     let [x0, y0, x1, y1] = widget.bounds;
     widget.bounds = [x0.max(left), y0.max(top), x1.min(right), y1.min(bottom)];
     keep_widget(widget);
@@ -247,7 +248,7 @@ pub(crate) fn record_last_item_checked(
         checked,
         value: None,
     };
-    record_visible_part(ui, widget);
+    record_visible_part(window_draw_clip(ui), widget);
 }
 
 /// The tooltip is a window of its own below the pointer, with no item to read a place from.
@@ -302,6 +303,7 @@ pub(crate) fn record_last_value(
         label,
         value,
         bounds,
+        clip: window_draw_clip(ui),
     };
     record_value(ui, shown, enabled);
 }
@@ -312,6 +314,9 @@ pub(crate) struct ShownValue<'a> {
     pub label: &'a str,
     pub value: &'a str,
     pub bounds: [f32; 4],
+    /// The visible area of the window with the control. An open list is a window of its own, and
+    /// its area hid the place of the closed field (#4433).
+    pub clip: [f32; 4],
 }
 
 /// Tell a control whose place is not that of the last item; an open list is an example.
@@ -325,7 +330,7 @@ pub(crate) fn record_value(ui: &imgui::Ui, shown: ShownValue<'_>, enabled: bool)
         checked: None,
         value: Some(shown.value.to_owned()),
     };
-    record_visible_part(ui, widget);
+    record_visible_part(shown.clip, widget);
 }
 
 /// Tell a name and a value of something that is not a widget, between two corners of the window.

@@ -111,6 +111,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .get(&doc_id)
             .and_then(OpenDocument::path)
             .is_some();
+        if !has_path && self.save_simplified(doc_id)? {
+            return Ok(());
+        }
         if !has_path {
             self.shell.request_save_path(doc_id.raw())?;
             self.status_message = "Save As required for unsaved document".into();

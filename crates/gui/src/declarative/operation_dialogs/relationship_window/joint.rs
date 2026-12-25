@@ -2,8 +2,9 @@
 //! The controls of Place Joint and Edit Joint: the type, the origins, the gap, and the limits.
 
 use super::{
-    super::rows::toggle, GuiConstraintDraft, GuiConstraintKind, GuiJointKind, GuiJointRange,
-    GuiRelationshipAction, controls::selected_names,
+    super::rows::{button, toggle},
+    GuiConstraintDraft, GuiConstraintKind, GuiJointKind, GuiJointRange, GuiRelationshipAction,
+    controls::selected_names,
 };
 use crate::accessibility::record_input;
 use crate::accessible_controls::AccessibleControls;
@@ -13,7 +14,12 @@ use imgui::{Condition, Ui, WindowFlags};
 const FIELD_COLUMN: f32 = 130.;
 const QUESTION: &str = "Joint Confirmation";
 
-pub(super) fn draw(ui: &Ui, kind: GuiJointKind, draft: &mut GuiConstraintDraft) {
+pub(super) fn draw(
+    ui: &Ui,
+    kind: GuiJointKind,
+    draft: &mut GuiConstraintDraft,
+    asked: &mut Vec<GuiRelationshipAction>,
+) {
     let shows_limits = draft.joint.shows_limits;
     if toggle(ui, "Joint##tab", !shows_limits, true) {
         draft.joint.shows_limits = false;
@@ -38,6 +44,20 @@ pub(super) fn draw(ui: &Ui, kind: GuiJointKind, draft: &mut GuiConstraintDraft) 
     ui.check_row("Suppress", &mut draft.suppressed);
     ui.same_line();
     ui.check_row("Preview", &mut draft.preview);
+    if animation(ui, draft) {
+        asked.push(GuiRelationshipAction::Animate);
+    }
+}
+
+/// True when the user presses Animate.
+fn animation(ui: &Ui, draft: &mut GuiConstraintDraft) -> bool {
+    let is_pressed = button(ui, "Animate", has_origins(draft));
+    ui.same_line();
+    let mut plays_alone = !draft.joint.plays_by_hand;
+    if ui.check_row("Automatic Playing", &mut plays_alone) {
+        draft.joint.plays_by_hand = !plays_alone;
+    }
+    is_pressed
 }
 
 fn type_list(ui: &Ui, kind: GuiJointKind, draft: &mut GuiConstraintDraft) {
@@ -62,15 +82,49 @@ fn origins(ui: &Ui, draft: &mut GuiConstraintDraft) {
     ui.plain_text("Connect");
     for (index, label) in ["Origin 1", "Origin 2"].into_iter().enumerate() {
         ui.same_line();
-        if toggle(ui, label, draft.active == index, true) {
+        let takes_click = draft.joint.aligning.is_none() && draft.active == index;
+        if toggle(ui, label, takes_click, true) {
+            draft.joint.aligning = None;
             draft.active = index;
+            draft.joint.replaces_origin = !draft.sides[index].is_empty();
         }
     }
     ui.same_line();
     if toggle(ui, "Flip Connect", draft.joint.flip, has_origins(draft)) {
         draft.joint.flip = !draft.joint.flip;
     }
+    alignment(ui, draft);
     selected_names(ui, draft);
+    for (index, side) in draft.joint.alignment.iter().enumerate() {
+        if let Some(side) = side {
+            ui.plain_text(format!("Align {}: {}", index + 1, side.label));
+        }
+    }
+}
+
+/// The direction of each origin about the axis of the joint. A second click on a button with a
+/// direction removes the direction.
+fn alignment(ui: &Ui, draft: &mut GuiConstraintDraft) {
+    ui.plain_text("Align");
+    let has_origins = has_origins(draft);
+    let joint = &mut draft.joint;
+    for (index, label) in ["Align 1", "Align 2"].into_iter().enumerate() {
+        ui.same_line();
+        let is_active = joint.aligning == Some(index);
+        if toggle(
+            ui,
+            label,
+            is_active || joint.alignment[index].is_some(),
+            has_origins,
+        ) {
+            let removed = joint.alignment[index].take().is_some();
+            joint.aligning = (!removed && !is_active).then_some(index);
+        }
+    }
+    ui.same_line();
+    if toggle(ui, "Invert Align", joint.inverted, has_origins) {
+        joint.inverted = !joint.inverted;
+    }
 }
 
 fn field(ui: &Ui, caption: &str, enabled: bool, value: &mut String) {

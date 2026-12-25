@@ -5,7 +5,9 @@
 #![allow(unused_crate_dependencies)]
 
 mod codec_express_roundtrip;
+mod contact_sets;
 mod copies;
+mod joint_frames;
 mod joints;
 mod machining;
 mod machining_dress_up;

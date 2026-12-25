@@ -2,7 +2,7 @@
 //! Then step bindings for Place/Edit Joint, Limits, Tooltip, and Browser state (#4302).
 
 use super::wait_for_widget_cached as wait_for_widget;
-use crate::{a11y::A11yNode, world::BddWorld};
+use crate::{a11y::A11yNode, steps::expect, world::BddWorld};
 use cucumber::then;
 use std::time::{Duration, Instant};
 
@@ -102,7 +102,8 @@ fn then_dialog_checkboxes(world: &mut BddWorld, step: &cucumber::gherkin::Step) 
     } else if s.contains("Suppress") {
         wait_for_widget(world, "Suppress");
     } else {
-        wait_for_widget(world, "Automatic Playing");
+        let is_checked = wait_for_widget(world, "Automatic Playing").checked;
+        assert_eq!(is_checked, !s.contains("unchecked"), "{s}");
     }
 }
 
@@ -152,10 +153,7 @@ fn then_controls_inactive(world: &mut BddWorld, step: &cucumber::gherkin::Step) 
         assert!(!found[2].enabled, "expected Animate disabled");
         return;
     }
-    assert!(
-        !wait_for_widget(world, "OK").enabled,
-        "expected OK disabled"
-    );
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[then(

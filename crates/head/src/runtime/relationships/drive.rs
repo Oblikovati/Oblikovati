@@ -90,9 +90,16 @@ impl Drive {
 
     /// A position outside the limits can be shown but not stored.
     fn is_permitted(&self) -> bool {
-        let [minimum, maximum] = self.parameter().limits;
-        minimum.is_none_or(|low| self.position >= low)
-            && maximum.is_none_or(|high| self.position <= high)
+        self.is_joint() || self.parameter().permits(self.position)
+    }
+
+    /// A joint that stops past its limits loses them; a constraint cannot stop there.
+    fn accepted_change(&self) -> Option<RelationshipChange> {
+        let change = self.change.clone().filter(|_| self.is_permitted())?;
+        Some(match change {
+            RelationshipChange::Move(key, motion) => RelationshipChange::Drive(key, motion),
+            other => other,
+        })
     }
 
     /// A joint goes back to its start. The reverse of a constraint goes to the smaller value.
@@ -333,7 +340,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             &drive.name,
             value_text(drive.position, drive.parameter().unit),
         );
-        let change = drive.change.clone().filter(|_| drive.is_permitted());
+        let change = drive.accepted_change();
         let change = change.ok_or_else(|| {
             format!("Drive {name}: expected a position between the limits, got {position}")
         })?;
@@ -364,7 +371,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         output: &mut GuiFrameOutput,
     ) {
         self.count_loading_frame(loads, output);
-        output.activity.pending_layout |= self.advance_drive(f64::from(seconds));
+        let seconds = f64::from(seconds);
+        let plays = [self.advance_drive(seconds), self.advance_animation(seconds)];
+        output.activity.pending_layout |= plays.contains(&true);
     }
 
     pub(in crate::runtime) fn apply_motion_window(&self, commands: &mut GuiCommandState) {

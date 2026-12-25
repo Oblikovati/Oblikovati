@@ -78,6 +78,7 @@ mod saved_document_links;
 mod scene_gizmos;
 mod seq_guids;
 mod shell_and_assembly_coverage;
+mod simplify_view_4433;
 mod sketch3d_and_shapes_coverage;
 mod sketch3d_command_line;
 mod sketch3d_curved_faces_4426;

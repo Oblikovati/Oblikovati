@@ -8,6 +8,7 @@ use crate::accessibility::{
     ShownValue, record_input, record_last_item, record_last_item_checked, record_menu,
     record_modal, record_tip, record_value,
 };
+use crate::widget_abi::window_draw_clip;
 use imgui::{
     ComboBoxFlags, ComboBoxToken, MenuToken, PopupToken, SelectableFlags, TabItemToken, Ui,
 };
@@ -158,6 +159,7 @@ impl AccessibleControls for Ui {
     fn sub_menu(&self, label: impl AsRef<str>) -> Option<MenuToken<'_>> {
         let [x, y] = self.cursor_screen_pos();
         let width = self.content_region_avail()[0].max(self.calc_text_size(label.as_ref())[0]);
+        let clip = window_draw_clip(self);
         let menu = self.begin_menu(label.as_ref());
         // The last item of an open menu is its popup, thus the row gives the position.
         let value = ShownValue {
@@ -165,6 +167,7 @@ impl AccessibleControls for Ui {
             label: label.as_ref(),
             value: "",
             bounds: [x, y, x + width, y + self.text_line_height()],
+            clip,
         };
         record_value(self, value, true);
         if menu.is_some() {
@@ -256,6 +259,7 @@ impl<'ui> DropList<'ui> {
     pub(crate) fn open(self) -> Option<ComboBoxToken<'ui>> {
         let [x, y] = self.ui.cursor_screen_pos();
         let (width, height) = (self.ui.calc_item_width(), self.ui.frame_height());
+        let clip = window_draw_clip(self.ui);
         let list = self
             .ui
             .begin_combo_with_flags(&self.label, &self.shown, self.flags);
@@ -265,6 +269,7 @@ impl<'ui> DropList<'ui> {
             label: &self.name,
             value: &self.shown,
             bounds: [x, y, x + width, y + height],
+            clip,
         };
         record_value(self.ui, value, self.enabled);
         list

@@ -32,6 +32,12 @@ pub(crate) struct JointExtras {
     pub(crate) sequence: u64,
     /// The faces of each origin in the mode "betweenTwoFaces".
     pub(crate) origin_faces: [Option<FacePair>; 2],
+    /// The vertex where each origin is. The side of the joint gives only the directions there.
+    pub(crate) origin_points: [Option<ConstraintGeomRef>; 2],
+    /// The geometry that each origin turns to. Without it the origin has the direction of its side.
+    pub(crate) alignment: [Option<ConstraintGeomRef>; 2],
+    /// The second component has a half turn about the axis of the joint.
+    pub(crate) inverted: bool,
     /// Where the side `b` was in the frame of the side `a` when the user locked the joint.
     pub(crate) locked: Option<LockedFrame>,
     /// The view shows the glyph of the relationship.

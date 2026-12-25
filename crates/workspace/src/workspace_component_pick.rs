@@ -34,7 +34,7 @@ pub(crate) struct ViewSight {
 
 impl ViewSight {
     /// This sight in the frame of a component, and the length there of one unit along the line.
-    fn in_component(&self, placed: &EvaluatedOccurrence) -> (Self, f64) {
+    pub(crate) fn in_component(&self, placed: &EvaluatedOccurrence) -> (Self, f64) {
         let (line, stretch) = placed.line_in_component(self.line);
         let spans = self.spans.iter();
         let spans =
@@ -70,9 +70,9 @@ impl ViewSight {
 }
 
 /// The nearest face of the assembly at the cursor.
-struct FrontFace<'a> {
-    placed: &'a EvaluatedOccurrence,
-    face_key: String,
+pub(crate) struct FrontFace<'a> {
+    pub(crate) placed: &'a EvaluatedOccurrence,
+    pub(crate) face_key: String,
     reach: f64,
 }
 
@@ -189,14 +189,14 @@ impl<F: DocumentFiles> Workspace<F> {
                     .to_owned(),
             ));
         }
-        let shown = evaluated
-            .occurrences()
-            .iter()
-            .filter(|placed| !placed.hidden);
+        let veiled = &self.state.veiled;
+        let is_shown =
+            |it: &&EvaluatedOccurrence| !it.hidden && !veiled.has(id, &it.occurrence_path);
+        let shown = evaluated.occurrences().iter().filter(is_shown);
         Ok(shown.cloned().collect())
     }
 
-    fn front_face<'a>(
+    pub(crate) fn front_face<'a>(
         &self,
         shown: &'a [EvaluatedOccurrence],
         sight: &ViewSight,
@@ -267,7 +267,7 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// The open part at the end of an occurrence path of the active assembly.
-    fn component_part(&self, path: &[u64]) -> Result<&PartDocument, WorkspaceError> {
+    pub(crate) fn component_part(&self, path: &[u64]) -> Result<&PartDocument, WorkspaceError> {
         let assembly = self.active_assembly();
         self.part_below(assembly.ok_or_else(|| missing_part(path))?, path)
     }
@@ -286,7 +286,7 @@ impl<F: DocumentFiles> Workspace<F> {
         part.map(|part| part.document()).ok_or_else(missing)
     }
 
-    fn component_document(&self, assembly: DocumentId, step: u64) -> Option<DocumentId> {
+    pub(crate) fn component_document(&self, assembly: DocumentId, step: u64) -> Option<DocumentId> {
         let owner = self.document(assembly)?;
         let folder = owner.path().and_then(Path::parent);
         let mut rows = owner.as_assembly()?.document().occurrences().iter();
@@ -386,7 +386,7 @@ fn component_text(path: &[u64]) -> String {
     format!("{COMPONENT}{}", steps.join("/"))
 }
 
-fn face_text(front: &FrontFace<'_>) -> String {
+pub(crate) fn face_text(front: &FrontFace<'_>) -> String {
     let component = component_text(&front.placed.occurrence_path);
     format!("{component}/face:{}", front.face_key)
 }

@@ -137,6 +137,32 @@ fn a_cylindrical_joint_turns_to_a_position_between_its_limits() {
     assert_eq!(joints(&mut rt)[0]["angularPosition"], json!(-0.35));
 }
 
+/// A drive can go past the limits, and Modify cannot (#4378).
+#[test]
+fn an_accepted_drive_past_the_limits_removes_them() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_two_boxes();
+    place_joint(&mut rt, GuiJointKind::Slider);
+    let limits = json!({"hasLinearMin": true, "hasLinearMax": true, "linearMax": 0.5});
+    let args = json!({"id": 1, "limits": limits});
+    let _ = call_wire(&mut rt, METHOD_ASSEMBLY_JOINTS_SET_LIMITS, args);
+    let id = GuiRelationshipId::Joint(1);
+    open(&mut rt, id, GuiRelationshipChoice::Modify);
+    ask(&mut rt, GuiMotionAction::Field(1, "8 mm".into()));
+    let refused = modify(&mut rt);
+    assert!(refused.fields[1].is_wrong && !refused.can_accept);
+    assert!(refused.refusal.contains("5.000 mm"), "{}", refused.refusal);
+    open(&mut rt, id, GuiRelationshipChoice::Drive);
+    let mut inputs = drive(&mut rt).inputs;
+    inputs.end = "10 mm".into();
+    ask(&mut rt, GuiMotionAction::Drive(Box::new(inputs)));
+    play(&mut rt, GuiDrivePlay::ToEnd);
+    ask(&mut rt, GuiMotionAction::Accept);
+    let joint = joints(&mut rt).remove(0);
+    assert_eq!(joint["linearPosition"], json!(1.0));
+    assert_ne!(joint["limits"]["hasLinearMax"], json!(true), "{joint}");
+}
+
 type Triangles = Vec<[[f32; 3]; 3]>;
 
 fn shown_triangles(rt: &Runtime) -> Triangles {

@@ -144,7 +144,6 @@ fn verify_all_assembly_panel_wire_commits(
 const BODY_PICK_PANELS: &[AssemblyPanelKind] = &[
     AssemblyPanelKind::FreeRotate,
     AssemblyPanelKind::Shrinkwrap,
-    AssemblyPanelKind::Simplify,
     AssemblyPanelKind::ExpressMode,
 ];
 
@@ -182,14 +181,18 @@ fn commit_replace_panel(
 fn sliceless_assembly_panel_field_change_preserves_ok_and_apply() {
     let _guard = lock_gui_runtime();
     let (mut rt, _, _) = setup_assembly_panel_runtime();
-    rt.start_command("Assembly.Simplify").unwrap();
+    rt.start_command("Assembly.Shrinkwrap").unwrap();
     assert!(rt.workspace().repl().active_tool().is_none());
-    set_panel_field(&mut rt, "envelopes", PanelValue::Choice("Each Part".into()));
+    set_panel_field(
+        &mut rt,
+        "style",
+        PanelValue::Choice("Maintain Each Solid".into()),
+    );
     let spec = rt
         .shell()
         .property_panel()
         .active_spec()
-        .expect("Simplify panel open");
+        .expect("Shrinkwrap panel open");
     assert!(
         spec.diagnostics.is_empty(),
         "unexpected diagnostics: {:?}",
@@ -234,10 +237,10 @@ fn sliceless_assembly_field_change_clears_prior_commit_error_diagnostics() {
 fn unknown_sliceless_assembly_field_reports_expected_field_ids() {
     let _guard = lock_gui_runtime();
     let (mut rt, _, _) = setup_assembly_panel_runtime();
-    rt.start_command("Assembly.Simplify").unwrap();
+    rt.start_command("Assembly.Shrinkwrap").unwrap();
     set_panel_field(&mut rt, "bogus", PanelValue::Text("x".into()));
     assert!(rt.status_message().contains("bogus"));
-    assert!(rt.status_message().contains("envelopes"));
+    assert!(rt.status_message().contains("style"));
     let spec = rt.shell().property_panel().active_spec().unwrap();
     assert!(!spec.is_valid());
     assert!(spec.diagnostics.iter().any(|d| {
@@ -270,7 +273,7 @@ fn sliceless_assembly_field_variant_mismatch_reports_type_error() {
 fn sliceless_assembly_field_errors_do_not_accumulate_stale_diagnostics() {
     let _guard = lock_gui_runtime();
     let (mut rt, _, _) = setup_assembly_panel_runtime();
-    rt.start_command("Assembly.Simplify").unwrap();
+    rt.start_command("Assembly.Shrinkwrap").unwrap();
     set_panel_field(&mut rt, "bogus_one", PanelValue::Text("x".into()));
     set_panel_field(&mut rt, "bogus_two", PanelValue::Text("y".into()));
     let diags = &rt

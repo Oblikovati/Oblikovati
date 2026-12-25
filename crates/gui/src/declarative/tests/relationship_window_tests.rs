@@ -13,7 +13,7 @@ fn side(label: &str) -> GuiRelationshipSide {
         component: 1,
         entity: "YZ Plane".into(),
         label: label.into(),
-        item: String::new(),
+        ..Default::default()
     }
 }
 
@@ -186,4 +186,42 @@ fn a_question_about_an_origin_has_two_answers() {
         asked(&mut probe, "No"),
         [GuiRelationshipAction::Confirm(false)]
     );
+}
+
+#[test]
+fn the_align_buttons_wait_for_the_origins_of_a_joint() {
+    let _lease = crate::test_context::acquire();
+    let mut open = window();
+    let draft = open.draft.as_mut().unwrap();
+    draft.kind = GuiConstraintKind::Joint(GuiJointKind::Rigid);
+    let mut probe = probe(open.clone());
+    assert!(!probe.find("Align 1").enabled, "there are no origins yet");
+    let draft = open.draft.as_mut().unwrap();
+    draft.sides[0] = vec![side("A")];
+    draft.sides[1] = vec![side("B")];
+    draft.joint.alignment[1] = Some(side("Edge"));
+    probe.request.commands.relationship_window = Some(open);
+    assert_eq!(changed(&mut probe, "Align 1").joint.aligning, Some(0));
+    let removed = changed(&mut probe, "Align 2").joint;
+    assert_eq!((removed.aligning, removed.alignment), (None, [None, None]));
+    assert!(changed(&mut probe, "Invert Align").joint.inverted);
+}
+
+#[test]
+fn animate_waits_for_the_origins_and_automatic_playing_can_be_cleared() {
+    let _lease = crate::test_context::acquire();
+    let mut open = window();
+    let draft = open.draft.as_mut().unwrap();
+    draft.kind = GuiConstraintKind::Joint(GuiJointKind::Rigid);
+    let mut probe = probe(open.clone());
+    assert!(!probe.find("Animate").enabled);
+    assert!(probe.find("Automatic Playing").checked);
+    let cleared = changed(&mut probe, "Automatic Playing");
+    assert!(cleared.joint.plays_by_hand);
+    let draft = open.draft.as_mut().unwrap();
+    draft.sides[0] = vec![side("A")];
+    draft.sides[1] = vec![side("B")];
+    probe.request.commands.relationship_window = Some(open);
+    let animate = [GuiRelationshipAction::Animate];
+    assert_eq!(asked(&mut probe, "Animate"), animate);
 }

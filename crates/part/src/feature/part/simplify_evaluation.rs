@@ -61,6 +61,9 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         match resolved.envelope_mode {
             SimplifyEnvelopeMode::None => Ok(()),
             SimplifyEnvelopeMode::AllInOne => {
+                // Without a selection, the envelope goes around all bodies.
+                let has_all = resolved.envelope_bodies.is_empty();
+                kept.retain(|(_, selected)| has_all || *selected);
                 if kept.is_empty() {
                     return Ok(());
                 }

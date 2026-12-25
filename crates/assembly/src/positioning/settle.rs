@@ -47,6 +47,10 @@ pub(crate) struct Travel {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Change {
     pub(crate) travels: Vec<Travel>,
+    /// The joint motions with new limits. Each of them comes back between its limits.
+    pub(crate) limited: Vec<(u64, JointVariable)>,
+    /// The joints with a new orientation.
+    pub(crate) oriented: Vec<u64>,
     /// The component that the user moved. It stays there when nothing else fixes its group.
     pub(crate) moved: Option<u64>,
 }
@@ -59,7 +63,12 @@ pub(crate) fn settle(
     components: &ComponentSnapshotRegistry,
     change: &Change,
 ) -> Result<(), DomainError> {
-    let model = Model::read(doc, components);
+    let mut model = Model::read(doc, components);
+    for (joint, variable) in &change.limited {
+        if let Some(joint) = model.joints.get_mut(joint) {
+            joint.enforce_limits(*variable);
+        }
+    }
     let mut placements = Placements::read(doc)?;
     for travel in &change.travels {
         if travel.pin.variable == JointVariable::Angular {
@@ -93,6 +102,7 @@ fn settle_cluster(
         relations: &cluster.relations,
         free: &free,
     };
+    let start = whole.oriented(start, &change.oriented);
     // The step by step search of a known contradiction asks for all relations at its end.
     let is_known = findings.before.is_known(&whole.question(&start));
     let together = (!is_known).then(|| whole.satisfy(&start, &[], SEEDS));
@@ -130,7 +140,7 @@ pub(crate) fn out_of_reach(pin: &Pin) -> DomainError {
         JointVariable::Linear => "cm",
         JointVariable::Angular => "rad",
     };
-    let expected = "expected a position that the limits and the other relationships permit";
+    let expected = "expected a position that the other relationships permit";
     let (value, joint) = (pin.value, pin.joint);
     doc_err(
         "joint position",

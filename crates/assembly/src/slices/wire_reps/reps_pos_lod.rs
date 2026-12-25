@@ -52,13 +52,26 @@ fn pos_capture(ctx: &mut RepsMutContext<'_>, args: CaptureRepArgs) -> Result<Str
         name,
         active: false,
         constraint_values,
-        joint_values: BTreeMap::new(),
+        joint_values: joint_positions(ctx),
         flexible: BTreeMap::new(),
     };
     ctx.state.positionals.push(rep.clone());
     encode(&PositionalResult {
         representation: positional_info(&rep),
     })
+}
+
+/// The position of each joint that a representation can drive. Without it, the captured position
+/// does not come back after another representation moved the joint (#4391).
+fn joint_positions(ctx: &RepsMutContext<'_>) -> BTreeMap<u64, f64> {
+    let joints = ctx.joints.iter();
+    joints
+        .filter_map(|(id, kind, _, linear, angular)| match kind.as_str() {
+            "slider" => Some((*id, *linear)),
+            "rotational" | "cylindrical" => Some((*id, *angular)),
+            _ => None,
+        })
+        .collect()
 }
 
 fn pos_activate(ctx: &mut RepsMutContext<'_>, args: RepRef) -> Result<String, DomainError> {
@@ -116,6 +129,17 @@ fn pos_set_override(
     ctx: &mut RepsMutContext<'_>,
     args: SetPositionalOverrideArgs,
 ) -> Result<String, DomainError> {
+    let is_known = match args.is_joint {
+        true => ctx.joints.iter().any(|row| row.0 == args.relationship),
+        false => ctx.constraints.iter().any(|row| row.0 == args.relationship),
+    };
+    if !is_known {
+        let kind = if args.is_joint { "joint" } else { "constraint" };
+        return Err(err(format!(
+            "{METHOD_POSITIONAL_REPS_SET_OVERRIDE}: no {kind} with id {}",
+            args.relationship
+        )));
+    }
     let rep = ctx
         .state
         .positionals

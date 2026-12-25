@@ -22,6 +22,23 @@ pub(crate) enum SelectionKind {
     Any,
 }
 
+impl SelectionKind {
+    /// "occurrence/2" is a component, but "occurrence/2/face:3" is a face of that component.
+    fn of_text(text: &str) -> Self {
+        let mut words = text.split(['/', ':']).peekable();
+        let in_component = words.next_if_eq(&"occurrence").is_some();
+        while in_component && words.next_if(|word| word.parse::<u64>().is_ok()).is_some() {}
+        match words.next() {
+            Some("face") => Self::Face,
+            Some("edge") => Self::Edge,
+            Some("vertex") => Self::Vertex,
+            Some("body") => Self::Body,
+            None if in_component => Self::Occurrence,
+            _ => Self::Any,
+        }
+    }
+}
+
 /// One uniquely identified selected entity within an open document.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -35,16 +52,9 @@ pub(crate) struct SelectionItem {
 impl SelectionItem {
     /// The item for a text of the window ("face:3") or for a reference ("face/3").
     pub(crate) fn from_text(document: DocumentId, text: String) -> Self {
-        let kind = match text.split(['/', ':']).next() {
-            Some("face") => SelectionKind::Face,
-            Some("edge") => SelectionKind::Edge,
-            Some("vertex") => SelectionKind::Vertex,
-            Some("body") => SelectionKind::Body,
-            _ => SelectionKind::Any,
-        };
         Self {
             document,
-            kind,
+            kind: SelectionKind::of_text(&text),
             label: text.clone(),
             reference_key: text,
         }

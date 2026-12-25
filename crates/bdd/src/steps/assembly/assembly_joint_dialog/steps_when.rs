@@ -3,7 +3,8 @@
 
 use super::steps_when_origin_pick::{cached_center_or_wait, pick_origin_for_occ};
 use super::{
-    fast_click as click_widget_live, open_edit_joint, open_place_joint, replace_field_text,
+    corner_clicks::click_visible_corner, fast_click as click_widget_live, open_edit_joint,
+    open_place_joint, replace_field_text,
 };
 use crate::{a11y::A11yNode, steps::assembly::helpers::wait_for_widget, world::BddWorld};
 use cucumber::when;
@@ -126,7 +127,7 @@ fn when_confirm_joint(world: &mut BddWorld) {
 #[when("the user chooses Joint and picks a corner on the first component")]
 fn when_choose_joint_pick_first(world: &mut BddWorld) {
     open_place_joint(world);
-    pick_origin_for_occ(world, Some("Origin 1"), 1);
+    click_visible_corner(world, 1);
 }
 
 #[when("the user chooses Joint and picks an origin on each solid")]
@@ -158,7 +159,11 @@ fn when_select_second_or_grounded_origin(world: &mut BddWorld, step: &cucumber::
     } else {
         1
     };
-    pick_origin_for_occ(world, None, idx);
+    if step.value.contains("picks a corner") {
+        click_visible_corner(world, idx);
+    } else {
+        pick_origin_for_occ(world, None, idx);
+    }
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
     while std::time::Instant::now() < deadline {
         if let Ok(nodes) = world.query_widgets() {
@@ -177,12 +182,13 @@ fn when_select_second_or_grounded_origin(world: &mut BddWorld, step: &cucumber::
 
 #[when("the user picks a different visible corner on the movable occurrence")]
 fn when_pick_different_movable_corner(world: &mut BddWorld) {
-    pick_origin_for_occ(world, Some("Origin 1"), 1);
+    click_visible_corner(world, 1);
 }
 
 #[when("activates the first Connect selector and picks the captured component corner")]
 fn when_activate_first_connect_and_pick_captured(world: &mut BddWorld) {
-    pick_origin_for_occ(world, Some("Origin 1"), 1);
+    click_widget_live(world, "Origin 1");
+    click_visible_corner(world, 1);
 }
 
 #[when(
@@ -260,7 +266,7 @@ fn when_enter_angular_end_neg30_confirm(world: &mut BddWorld) {
 
 #[when("enters 45 degrees in Angular Current")]
 fn when_enter_45_angular_current(world: &mut BddWorld) {
-    replace_field_text(world, "Current (i)", "45 deg");
+    replace_field_text(world, "Angular Current (i)", "45 deg");
 }
 
 #[when("the user checks Linear Start")]
@@ -306,12 +312,7 @@ fn when_enable_linear_start_val(world: &mut BddWorld, val: String) {
 
 #[when(regex = r#"^enters 10 mm (?:in|for) [Ll]inear Current$"#)]
 fn when_enter_linear_current_10(world: &mut BddWorld) {
-    click_last_widget(world, "Current (i)");
-    let ctrl = crate::named_key_keysym("ctrl").expect("ctrl keysym");
-    let key_a = crate::named_key_keysym("a").expect("a keysym");
-    world.key_combo(&[ctrl], key_a).expect("select all");
-    world.tap_key("BackSpace").expect("clear");
-    world.type_text("10 mm").expect("type 10 mm");
+    replace_field_text(world, "Linear Current (i)", "10 mm");
 }
 
 #[when(
@@ -431,7 +432,8 @@ fn when_edit_joint_activate_first_connect(world: &mut BddWorld) {
 fn when_edit_joint_replace_origin_captured(world: &mut BddWorld) {
     open_edit_joint(world);
     super::ensure_edit_joint_origins(world);
-    pick_origin_for_occ(world, Some("Origin 1"), 1);
+    click_widget_live(world, "Origin 1");
+    click_visible_corner(world, 1);
 }
 
 #[when("the user clears Automatic Playing and selects the Animate play control")]

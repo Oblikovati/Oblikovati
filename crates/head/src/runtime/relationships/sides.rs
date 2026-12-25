@@ -32,6 +32,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             entity: reference.entity,
             label,
             item: item.to_owned(),
+            ..GuiRelationshipSide::default()
         })
     }
 
@@ -53,7 +54,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             component: reference.occurrence,
             entity: reference.entity.clone(),
             label: self.side_label(reference, "")?,
-            item: String::new(),
+            ..GuiRelationshipSide::default()
         })
     }
 

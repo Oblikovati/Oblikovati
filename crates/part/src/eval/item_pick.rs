@@ -272,6 +272,12 @@ impl EvaluatedPart {
     }
 
     pub(super) fn vertices(&self, part: &PartDocument) -> Result<Vec<[f64; 3]>, DomainError> {
+        let named = self.named_vertices(part)?;
+        Ok(named.into_iter().map(|(_, at)| at).collect())
+    }
+
+    /// Each vertex of the visible bodies with its reference key.
+    fn named_vertices(&self, part: &PartDocument) -> Result<Vec<(Vec<u8>, [f64; 3])>, DomainError> {
         let (scope, guid) = (self.scope(), self.document_guid());
         let failed = |cause: String| eval_err("pick_vertex", cause);
         let mut points = Vec::new();
@@ -280,11 +286,46 @@ impl EvaluatedPart {
             for key in body.subentity_reference_keys(scope, guid).map_err(failed)? {
                 let envelope = ReferenceEnvelope::decode(&key);
                 if envelope.map_err(|cause| failed(cause.to_string()))?.kind == VERTEX_KEY {
-                    points.push(body.subentity_point(scope, guid, &key).map_err(failed)?);
+                    let at = body.subentity_point(scope, guid, &key).map_err(failed)?;
+                    points.push((key.to_vec(), at));
                 }
             }
         }
         Ok(points)
+    }
+
+    /// The key of the visible vertex of a body that is nearest to a view line, and its position.
+    /// The arguments are as in [`Self::pick_item`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
+    /// let mut part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let evaluated = PartEvaluationService::new().evaluate(&mut part).unwrap();
+    /// let line = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
+    /// let vertex = evaluated.pick_vertex(&part, line, &[([0.0, 100.0], false)], [0.1, 0.0]);
+    /// assert_eq!(vertex.unwrap(), None);
+    /// ```
+    pub fn pick_vertex(
+        &self,
+        part: &PartDocument,
+        line: [[f64; 3]; 2],
+        spans: &[([f64; 2], bool)],
+        aperture: [f64; 2],
+    ) -> Result<Option<(String, [f64; 3])>, DomainError> {
+        let sight = Sight::new(part, line, spans, aperture);
+        let mut nearest: Option<(f64, (Vec<u8>, [f64; 3]))> = None;
+        for (key, at) in self.named_vertices(part)? {
+            let Some(distance) = sight.near(at) else {
+                continue;
+            };
+            let closer = nearest.as_ref().is_none_or(|(best, _)| distance < *best);
+            if closer && self.is_seen(&sight, at)? {
+                nearest = Some((distance, (key, at)));
+            }
+        }
+        Ok(nearest.map(|(_, (key, at))| (hex_key(&key), at)))
     }
 
     /// The closed profile or the text under the cursor of the sketch that is nearest to the eye.

@@ -210,6 +210,14 @@ fn a_conflict_waits_for_the_answer_before_the_assembly_changes() {
     act(&mut rt, Action::Accept);
     act(&mut rt, Action::Answer(GuiConflictAnswer::Cancel));
     assert_eq!((window(&mut rt), constraints(&mut rt).len()), (None, 1));
+    // After Apply the window stays for the next selections (#4378).
+    flush(&mut rt, OriginItem::XyPlane, "40 mm");
+    act(&mut rt, Action::Apply);
+    act(&mut rt, Action::Answer(GuiConflictAnswer::Cancel));
+    let next = draft(&mut rt);
+    assert_eq!((next.solution, next.active), (1, 0));
+    assert!(next.sides.iter().all(Vec::is_empty) && constraints(&mut rt).len() == 1);
+    act(&mut rt, Action::Close);
     flush(&mut rt, OriginItem::XyPlane, "40 mm");
     act(&mut rt, Action::Accept);
     act(&mut rt, Action::Answer(GuiConflictAnswer::Accept));
@@ -339,6 +347,20 @@ fn a_joint_resolves_its_type_and_keeps_its_limits_and_its_position() {
     let saved = draft(&mut rt);
     assert_eq!(saved.joint.linear.end.as_deref(), Some("20.000 mm"));
     assert_eq!(saved.joint.linear.current, "10.000 mm");
+}
+
+/// OK stored the old origin while the user looked for the new one (#4378).
+#[test]
+fn ok_waits_for_the_new_origin_of_a_joint() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_two_boxes();
+    center_joint(&mut rt);
+    assert!(window(&mut rt).unwrap().can_accept);
+    change(&mut rt, |draft| draft.active = 0);
+    change(&mut rt, |draft| draft.joint.replaces_origin = true);
+    assert!(!window(&mut rt).unwrap().can_accept);
+    origin(&mut rt, 1, OriginItem::CenterPoint);
+    assert!(window(&mut rt).unwrap().can_accept);
 }
 
 #[test]

@@ -50,6 +50,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.pick_copy_item(position);
             return true;
         }
+        if !over_ui && self.takes_simplify_items() {
+            self.pick_simplify_item(position);
+            return true;
+        }
         if over_ui || !(self.part_panel_is_open() || self.assembly_panel_takes_items()) {
             return false;
         }

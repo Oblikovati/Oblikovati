@@ -79,6 +79,8 @@ pub struct PartBddState {
 /// Assembly occurrence, relationship, dialog, and BOM state tracked across assembly BDD steps.
 #[derive(Clone, Debug, Default)]
 pub struct AssemblyBddState {
+    /// The pinned file of the assembly that the scenario opened.
+    pub opened_fixture: Option<String>,
     pub occurrence_names: Vec<String>,
     pub grounded_occurrences: Vec<String>,
     pub relationship_names: Vec<String>,

@@ -26,14 +26,6 @@ pub(super) fn point_inside_bounds(pt: [i16; 2], bounds: Option<[i16; 4]>) -> boo
     })
 }
 
-/// Screen point at fractions `(fx, fy)` of the window bounds `wb` (`[x, y, w, h]`).
-pub(super) fn window_fraction_point(wb: [i16; 4], fx: f32, fy: f32) -> [i16; 2] {
-    [
-        wb[0] + (wb[2] as f32 * fx) as i16,
-        wb[1] + (wb[3] as f32 * fy) as i16,
-    ]
-}
-
 /// Left edge of the viewport: right of the browser panel, or a fixed inset from the window.
 fn viewport_left_edge(world: &BddWorld, wx: i16) -> i16 {
     world

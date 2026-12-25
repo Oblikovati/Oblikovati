@@ -3,7 +3,7 @@
 
 use oblikovati_api::{
     types::{
-        ENVELOPE_NONE, ENVELOPE_PER_PART, ENVELOPE_WHOLE, Matrix, REMOVE_NONE, REMOVE_SMALL_PARTS,
+        ENVELOPE_PER_PART, ENVELOPE_WHOLE, Matrix, REMOVE_NONE, REMOVE_SMALL_PARTS,
         ShrinkwrapEnvelopeStyle, ShrinkwrapRemoveStyle,
     },
     wire::ConstraintGeomRef,
@@ -71,15 +71,6 @@ pub(super) fn shrinkwrap_envelope_style(style: &str) -> ShrinkwrapEnvelopeStyle 
         ENVELOPE_PER_PART
     } else {
         ENVELOPE_WHOLE
-    }
-}
-
-/// Simplify `envelopes` choice to the wire envelope style.
-pub(super) fn simplify_envelope_style(choice: &str) -> ShrinkwrapEnvelopeStyle {
-    match choice {
-        "All in One Envelope" => ENVELOPE_WHOLE,
-        "Each Part" => ENVELOPE_PER_PART,
-        _ => ENVELOPE_NONE,
     }
 }
 
