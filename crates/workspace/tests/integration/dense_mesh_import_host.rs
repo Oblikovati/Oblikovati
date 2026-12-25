@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! A dense STL with many coplanar triangles imports in linear time (#4410).
+//! A dense STL with many coplanar triangles imports, gives its datum shapes, and answers a vertex
+//! pick in linear time (#4410).
 
 use crate::{host_caller::call, mass_rollup_host::create_document, seq_guids::SeqGuids};
 use oblikovati_api::wire::*;
+use oblikovati_command_core::SelectorKind;
 use oblikovati_storage::NativeDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
 use serde_json::{Value, json};
@@ -53,13 +55,43 @@ fn write_stl(path: &Path, triangles: &[[[f32; 3]; 3]]) {
     std::fs::write(path, bytes).unwrap();
 }
 
-/// Import the box, prepare its display and give the time with the body.
-fn import_and_display(path: &Path) -> (Duration, Value) {
-    let mut ws = Workspace::new(NativeDocumentFiles);
-    let mut guids = SeqGuids::default();
-    let host = WorkspaceHost::new(&mut ws, &mut guids, "0.171.0");
-    create_document(&host, "part", "Dense");
+/// The measured parts of the work, in the order of the times in a `Run`.
+const PARTS: [&str; 3] = ["import and display", "datum bounds", "vertex pick"];
+
+/// The time of each part, and the row of the body.
+type Run = ([Duration; PARTS.len()], Value);
+
+fn timed<T>(work: impl FnOnce() -> T) -> (Duration, T) {
     let start = Instant::now();
+    let result = work();
+    (start.elapsed(), result)
+}
+
+/// Import the box and do the work of the desktop that reads all its vertices.
+fn measured_run(path: &Path) -> Run {
+    let mut ws = Workspace::new(NativeDocumentFiles);
+    let (import, body) = timed(|| import_and_display(&mut ws, path));
+    let (bounds, datums) = timed(|| ws.shown_datums().unwrap());
+    // An axis goes past the box of 4 cm by a part of its size, thus the bounds are those of the mesh.
+    let axis = datums.iter().find(|(name, _)| name == "origin/axis/z");
+    assert!(axis.unwrap().1[1][2] > 5.0, "{axis:?}");
+    let sight = [[0.0, 0.0, 100.0], [0.0, 0.0, -1.0]];
+    let (pick, corner) = timed(|| {
+        let all = [([0.0, 1000.0], false)];
+        ws.pick_active_item(SelectorKind::Vertex, sight, &all, [0.01, 0.0])
+    });
+    let corner = corner.unwrap().expect("the corner of the box");
+    let corner: Vec<f64> = corner.split(',').map(|it| it.parse().unwrap()).collect();
+    assert!(corner[0] == 0.0 && corner[1] == 0.0 && (corner[2] - 4.0).abs() < 1e-6);
+    ([import, bounds, pick], body)
+}
+
+fn import_and_display(ws: &mut Workspace<NativeDocumentFiles>, path: &Path) -> Value {
+    let mut guids = SeqGuids::default();
+    let host = WorkspaceHost::new(ws, &mut guids, "0.171.0");
+    create_document(&host, "part", "Dense");
+    let axis = json!({"ref": "origin/axis/z", "visible": true});
+    call(&host, METHOD_WORK_FEATURES_SET_VISIBLE, axis);
     call(
         &host,
         METHOD_DOCUMENTS_IMPORT,
@@ -67,31 +99,35 @@ fn import_and_display(path: &Path) -> (Duration, Value) {
     );
     let body = call(&host, METHOD_BODY_LIST, json!({}))["bodies"][0].clone();
     let snapshot = ws.active_display_snapshot().unwrap().unwrap();
-    let elapsed = start.elapsed();
     let shown: usize = snapshot.faces.iter().map(|face| face.triangles.len()).sum();
     assert_eq!(body["faces"], shown, "one display triangle for each facet");
-    (elapsed, body)
+    body
 }
 
-fn best_time(squares: usize) -> Duration {
+/// The shortest time of each part, because another process can only make a run longer.
+fn best_times(squares: usize) -> [Duration; PARTS.len()] {
     let name = format!("oblikovati_dense_{}_{squares}.stl", std::process::id());
     let path = std::env::temp_dir().join(name);
     write_stl(&path, &box_triangles(squares));
-    let runs = [(); 3].map(|()| import_and_display(&path));
+    let runs = [(); 3].map(|()| measured_run(&path));
     std::fs::remove_file(&path).unwrap();
     let triangles = 12 * squares * squares;
     for (_, body) in &runs {
         assert_eq!(body["faces"], triangles, "{squares} squares");
         assert_eq!(body["edges"], triangles * 3 / 2, "{squares} squares");
     }
-    runs.iter().map(|(time, _)| *time).min().unwrap()
+    std::array::from_fn(|part| runs.iter().map(|(times, _)| times[part]).min().unwrap())
 }
 
 #[test]
-fn import_time_of_a_dense_box_does_not_grow_quadratically() {
-    let small = best_time(12);
-    let large = best_time(36);
-    // Nine times the triangles: linear work gives a ratio near 9, quadratic work gives 81.
-    let ratio = large.as_secs_f64() / small.as_secs_f64();
-    assert!(ratio < 27.0, "{small:?} -> {large:?}: ratio {ratio:.1}");
+fn the_work_on_a_dense_box_does_not_grow_quadratically() {
+    let (small, large) = (best_times(12), best_times(36));
+    for (part, (small, large)) in PARTS.iter().zip(small.iter().zip(&large)) {
+        // Nine times the triangles: linear work gives a ratio near 9, quadratic work gives 81.
+        let ratio = large.as_secs_f64() / small.as_secs_f64();
+        assert!(
+            ratio < 27.0,
+            "{part}: {small:?} -> {large:?}: ratio {ratio:.1}"
+        );
+    }
 }
