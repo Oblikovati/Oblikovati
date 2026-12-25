@@ -116,9 +116,13 @@ pub(crate) fn type_into_center(world: &mut BddWorld, center: [i16; 2], field: &s
 }
 
 pub(crate) fn replace_field_text(world: &mut BddWorld, field: &str, text: &str) {
-    let _ = wait_for_widget_cached(world, field);
-    let center = super::assembly_constraint_dialog::actions::input_widget_center(world, field)
-        .unwrap_or_else(|| panic!("input field {field:?} has no bounds"));
+    // A button can have the name of the field, thus the button does not show that the field is
+    // ready (#4433).
+    let center = crate::wait::wait_for(super::component_copy_window::PATIENCE, || {
+        invalidate_a11y_cache();
+        super::assembly_constraint_dialog::actions::input_widget_center(world, field)
+    })
+    .unwrap_or_else(|| panic!("input field {field:?}: expected on the screen, found none"));
     type_into_center(world, center, field, text);
 }
 

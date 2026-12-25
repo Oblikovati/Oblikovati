@@ -62,11 +62,16 @@ pub(super) fn node_center(world: &BddWorld, role: &str, name: &str) -> [i16; 2] 
         .unwrap_or_else(|| panic!("{role} {name:?}: expected on the screen, found none"))
 }
 
-/// Click the row of the Model Browser, and wait for the row in the window.
+/// Click the row of the Model Browser, and wait for the component in the open window.
 pub(super) fn select_in_browser(world: &mut BddWorld, name: &str) {
     let row = node_center(world, "tree item", name);
     world.click_at(row).expect("click the browser row");
-    let _ = node_center(world, ROW, name);
+    // The Pattern window takes one component, and it has a text and not a list.
+    if world.find_widget("Pattern Component").is_ok() {
+        expect::label_shown(world, &format!("Selected: {name}"));
+    } else {
+        let _ = node_center(world, ROW, name);
+    }
     world.assembly.selected_occurrence = Some(name.into());
 }
 
