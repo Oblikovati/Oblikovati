@@ -5,7 +5,7 @@
 use super::{
     SketchConstraintKind, SketchConstraintSlice,
     constraint_session::TEXT_PLACE,
-    dimension_measure::{chosen_measure, placed_orientation},
+    dimension_measure::{chosen_measure, placed_orientation, placed_radius},
     dimension_operands::dimensional_creation,
     relation_operands::{Operand, Shape, geometric_creation, operands},
 };
@@ -325,12 +325,29 @@ fn dimension_request(
         ..Default::default()
     };
     if automatic {
+        request.kind = kind_at_text(sketch, selected, &request)?;
         request.orientation = orientation_at_text(sketch, &request)?.into();
     }
     if typed.is_empty() {
         request.expression = measured_expression(sketch, &request)?;
     }
     encode(METHOD_SKETCH_ADD_DIMENSION, &request)
+}
+
+/// The size that the place of the text asks for: an ellipse has two radii.
+fn kind_at_text(
+    sketch: &Sketch2D,
+    selected: &[Operand],
+    request: &AddDimensionArgs,
+) -> Result<String, DomainError> {
+    let place = text_position(request)?;
+    let placed = match (selected, place) {
+        ([single], Some(at)) if single.shape == Shape::Ellipse => {
+            placed_radius(sketch, single.id, at)
+        }
+        _ => None,
+    };
+    Ok(placed.map_or_else(|| request.kind.clone(), |kind| kind.0.into_owned()))
 }
 
 /// The distance that the place of the text asks for; empty for each other size.

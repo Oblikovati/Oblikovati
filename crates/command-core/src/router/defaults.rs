@@ -108,10 +108,16 @@ const DEFAULT_GLOBAL_OPS: &[(&str, &str, &str, TriggerMode, &str)] = &[
 
 const DEFAULT_ENVIRONMENT_OPS: &[(&str, &str, Environment, &str)] = &[
     (
-        "Sketch.ShowConstraints",
-        "Show Constraints",
+        "Sketch.ShowAllConstraints",
+        "Show All Constraints",
         SKETCH_ENVIRONMENT,
         "F8",
+    ),
+    (
+        "Sketch.HideAllConstraints",
+        "Hide All Constraints",
+        SKETCH_ENVIRONMENT,
+        "F9",
     ),
     (
         "Sketch3D.ShowAllConstraints",

@@ -24,6 +24,7 @@ mod sketch3d_slice;
 mod sketch3d_tool_tests;
 mod sketch3d_wire;
 mod text_markup;
+mod tool_arc;
 mod tool_direction;
 mod tool_eval;
 mod tool_fields;

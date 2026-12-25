@@ -95,6 +95,7 @@ pub use operation_dialogs::constraint_dialog::{
     GuiConstraintDialogKind, GuiConstraintDialogState, GuiNoticedDimension,
 };
 pub use operation_dialogs::constraint_visibility::GuiConstraintFilters;
+pub use operation_dialogs::curvature_settings::GuiCurvatureChange;
 pub use operation_dialogs::dimension_properties::{
     GuiDimensionChange, GuiDimensionProperties, GuiDimensionPropertiesChange,
 };

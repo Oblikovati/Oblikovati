@@ -88,7 +88,8 @@ fn the_show_constraints_command_changes_the_marks() {
         let texts = commands.constraint_glyphs.into_iter().map(|mark| mark.text);
         (commands.sketch_constraints_shown, texts.collect::<Vec<_>>())
     };
-    assert_eq!(marks(&rt), (false, Vec::new()));
+    let new = vec!["H".to_owned()];
+    assert_eq!(marks(&rt), (false, new), "only the new relation");
     rt.start_command("Sketch.ShowConstraints").expect("marks");
     assert_eq!(marks(&rt), (true, vec!["Fix".to_owned(), "H".to_owned()]));
     rt.start_command("Sketch.ShowConstraints").expect("marks");
@@ -102,6 +103,8 @@ fn a_selected_line_shows_its_marks_when_the_option_is_on() {
     let mut options = rt.workspace().sketch_options().clone();
     options.show_constraints_for_selected_objects = true;
     rt.handle_shell_action(&GuiShellAction::SetSketchOptions(options));
+    rt.handle_shell_action(&GuiShellAction::SetSketchConstraintMarks(false));
+    frame(&mut rt);
     assert!(rt.build_frame_commands().constraint_glyphs.is_empty());
     click(&mut rt, [3.0, 1.0]);
     assert_eq!(rt.build_frame_commands().constraint_glyphs.len(), 1);

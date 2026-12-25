@@ -76,7 +76,7 @@ pub(super) fn sketch_constraint_controls(
         )
     });
     if ui.is_item_hovered() {
-        ui.tip_text("Show Constraints (F8)\nToggle visibility of sketch relation glyphs.");
+        ui.tip_text("Show Constraints\nShow or hide the marks of all constraints. F8 shows them, and F9 hides them.");
     }
 }
 pub(super) fn sketch_create_controls(

@@ -14,8 +14,12 @@ use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("Select end of arc is shown with zero distance and angle fields")]
-fn end_of_arc_zero_fields(_world: &mut BddWorld) {
-    expect::not_implemented("Select end of arc is shown with zero distance and angle fields");
+fn end_of_arc_zero_fields(world: &mut BddWorld) {
+    arc_draw::asks_for_end(world);
+    for field in ["Length", "Angle"] {
+        let shown = expect::number_in_field(world, field);
+        assert_eq!(shown, 0.0, "field {field:?}");
+    }
 }
 
 #[then("no new arc is visible")]

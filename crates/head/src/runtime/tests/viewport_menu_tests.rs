@@ -58,7 +58,7 @@ fn the_menu_of_a_relation_hides_it_and_shows_all_again() {
             "Show Degrees of Freedom",
             "Snap to Grid",
             "Sketch Options...",
-            "Finish Sketch"
+            "Finish 2D Sketch"
         ]
     );
     choose(&mut rt, "Hide");

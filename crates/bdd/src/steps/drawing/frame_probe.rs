@@ -223,6 +223,28 @@ pub(crate) fn assert_label_has_rectangular_frame(world: &mut BddWorld, label: &s
     );
 }
 
+/// The different colors in a rectangle of the screen (left, top, width, height).
+pub(crate) fn colors_at(world: &mut BddWorld, place: [i16; 4]) -> Vec<[u8; 3]> {
+    let (img, [x, y, width, height]) = capture_place(world, place);
+    let points = (y..=y + height).flat_map(|py| (x..=x + width).map(move |px| [px, py]));
+    let colors = points.filter_map(|[px, py]| rgb_at(&img, px, py));
+    let colors: std::collections::BTreeSet<_> = colors.collect();
+    colors.into_iter().collect()
+}
+
+/// The green points in a rectangle of the screen (left, top, width, height), from its corner.
+pub(crate) fn green_points(world: &mut BddWorld, place: [i16; 4]) -> Vec<[f64; 2]> {
+    let (img, [x, y, width, height]) = capture_place(world, place);
+    let points = (0..=height).flat_map(|down| (0..=width).map(move |right| [right, down]));
+    let green =
+        points.filter(|[right, down]| rgb_at(&img, x + right, y + down).is_some_and(is_green));
+    // One picture pixel can be a part of a screen pixel.
+    let scale = f64::from(place[2].max(1)) / f64::from(width.max(1));
+    green
+        .map(|at| at.map(|part| f64::from(part) * scale))
+        .collect()
+}
+
 /// Capture the window, and find a rectangle of the screen (left, top, width, height) in the picture.
 fn capture_place(world: &mut BddWorld, place: [i16; 4]) -> (RgbaImage, [i32; 4]) {
     let img = capture_framebuffer(world);

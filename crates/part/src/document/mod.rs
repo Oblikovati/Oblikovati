@@ -77,6 +77,7 @@ pub(crate) struct PartExtras {
     pub(crate) diagnostic_shading: Option<oblikovati_api::wire::DiagnosticShadingArgs>,
     /// The sketch curves that show a curvature comb in this session; a file does not keep them.
     pub(crate) curvature_combs: BTreeSet<oblikovati_sketch::SketchEntityId>,
+    pub(crate) curvature_comb_look: oblikovati_command_core::CurvatureCombLook,
     pub(crate) collections: Vec<oblikovati_api::wire::BodyCollectionInfo>,
     pub(crate) next_collection_id: u64,
     pub(crate) preview_picture: Option<Vec<u8>>,

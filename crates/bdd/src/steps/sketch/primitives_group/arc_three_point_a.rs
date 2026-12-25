@@ -8,6 +8,7 @@ use super::super::pick::Target;
 use super::arc_draw;
 use super::arc_draw::Side;
 use super::common;
+use super::rect_tool;
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -147,15 +148,17 @@ fn start_tool_and_origin(world: &mut BddWorld) {
 
 #[when("the user enter 6 in the endpoint distance field")]
 fn enter_6_endpoint_distance(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.ThreePointArc");
+    rect_tool::keys(world, &["6"]);
 }
 
 #[when("the user enter 0 in the angle field")]
 fn enter_0_angle(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.ThreePointArc");
+    rect_tool::locked_then(world, ("Length", "6 mm"), "Angle");
+    rect_tool::keys(world, &["0"]);
 }
 
 #[then("Select point on arc is shown with 3.000 mm in the selected field")]
-fn point_on_arc_with_3mm(_world: &mut BddWorld) {
-    expect::not_implemented("Select point on arc is shown with 3.000 mm in the selected field");
+fn point_on_arc_with_3mm(world: &mut BddWorld) {
+    arc_draw::asks_for_point(world);
+    expect::field_value(world, "Radius", "3.000 mm");
 }

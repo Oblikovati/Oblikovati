@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch spline, equation-curve, and ellipse Cucumber steps (#4306).
 
 mod common;
+mod curvature_window;
 
 mod ellipse_alias;
 mod ellipse_curvature;
@@ -11,6 +12,7 @@ mod ellipse_dimension_major;
 mod ellipse_draw;
 mod ellipse_fixture;
 mod ellipse_measure;
+mod ellipse_pick;
 mod ellipse_selection_a;
 mod ellipse_selection_b;
 mod ellipse_steps;

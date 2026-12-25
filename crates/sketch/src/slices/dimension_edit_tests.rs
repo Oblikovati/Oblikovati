@@ -297,6 +297,30 @@ fn the_place_of_the_text_chooses_the_distance() {
     assert_eq!(at(&[BIG_CIRCLE], "Automatic", "40,0"), "", "a diameter");
 }
 
+/// Ellipse-13 and 15 (#4430): the text beside the ellipse asks for the radius along that side.
+#[test]
+fn the_place_of_the_text_chooses_the_radius_of_an_ellipse() {
+    let sketch = sketch_of_each_shape();
+    let ellipse = sketch.ellipses()[0];
+    let [x, y] = ellipse.major_axis();
+    let center = sketch.point(ellipse.center()).expect("center").position;
+    let kind_at = |along: f64, across: f64, measure: &str| {
+        let place = [
+            center[0] + along * x - across * y,
+            center[1] + along * y + across * x,
+        ];
+        let mut values = measure_values(&[ELLIPSE], measure);
+        SketchConstraintSlice::place_dimension_text(&mut values, place);
+        let slice = SketchConstraintSlice::new(SketchConstraintKind::GeneralDimension);
+        let sent = slice.contract_request(1, &values, &sketch);
+        sent.expect("request").1["kind"].clone()
+    };
+    assert_eq!(kind_at(1.0, 9.0, "Automatic"), "ellipseRadius");
+    assert_eq!(kind_at(1.0, -9.0, "Automatic"), "ellipseRadius");
+    assert_eq!(kind_at(-9.0, 1.0, "Automatic"), "ellipseMinorRadius");
+    assert_eq!(kind_at(9.0, 1.0, "Major Radius"), "ellipseRadius");
+}
+
 #[test]
 fn a_measure_that_does_not_fit_the_selection_is_refused_by_name() {
     for (entities, measure) in [(&[FLAT_LINE][..], "Radius"), (&[CIRCLE], "Arc Length")] {
@@ -322,7 +346,9 @@ fn the_offered_measures_mark_the_chosen_one() {
     assert_eq!(offered(&[FLAT_LINE], "Automatic"), line);
     let circle = [("Diameter", false), ("Radius", true)];
     assert_eq!(offered(&[CIRCLE], "Radius"), circle);
-    assert!(offered(&[ELLIPSE], "Automatic").is_empty());
+    let radii = [("Major Radius", true), ("Minor Radius", false)];
+    assert_eq!(offered(&[ELLIPSE], "Automatic"), radii);
+    assert!(offered(&[OFFSET_SPLINE], "Automatic").is_empty());
     let level = SketchConstraintSlice::new(SketchConstraintKind::Horizontal);
     assert!(
         level

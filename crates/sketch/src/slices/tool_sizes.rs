@@ -106,6 +106,11 @@ fn size_of(
             return Some(dimension(minor, &ellipse, "", typed));
         }
         (K::Ellipse, _) => "Major",
+        // The arc has no curve between its ends; the typed angle only gives the place of the end.
+        (K::ThreePointArc, "primary") => {
+            return bound_dimension(SketchPlacementBinding::Distance([1, 2]), placed, typed);
+        }
+        (K::ThreePointArc, "secondary") => "Radius",
         (_, "angle") => "Angle",
         (kind, "primary") if aimed_share(kind).is_some() => "Length",
         (K::Rectangle | K::CenterRectangle, "secondary") => "Height",

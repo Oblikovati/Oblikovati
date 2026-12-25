@@ -7,6 +7,7 @@
 
 mod chooser;
 mod framing;
+mod ink;
 mod sector;
 mod seed;
 mod shapes;
@@ -16,6 +17,7 @@ mod view;
 
 pub(super) use chooser::{choose_candidate, chooser_closed, chooser_lists, chooser_open};
 pub(super) use framing::{from_view, look_at_area, look_at_sketch, to_view};
+pub(super) use ink::has_selection_color;
 pub(super) use seed::{
     seed_crossed_rectangle, seed_dimensioned_arc, seed_rectangle, seed_rectangle_and_circle,
     seed_separate_line,

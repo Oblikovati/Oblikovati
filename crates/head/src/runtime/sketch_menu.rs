@@ -61,10 +61,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn sketch_menu_rows(&self) -> Vec<GuiViewportMenuRow> {
         let options = self.workspace.sketch_options();
-        let mut rows = Vec::new();
-        if self.has_sketch_selection() {
-            rows.push(row("Delete", GuiShellAction::DeleteSketchSelection));
-        }
+        let mut rows: Vec<_> = self.repeat_row().into_iter().collect();
+        rows.extend(self.sketch_item_rows());
         rows.extend(self.driven_row());
         rows.extend(self.properties_row());
         rows.extend(self.display_group());
@@ -83,7 +81,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         rows.push(snap_row(options));
         let panel = ShellPanelKind::SketchOptions.command_id();
         rows.push(row("Sketch Options...", GuiShellAction::Command(panel)));
-        rows.push(row("Finish Sketch", GuiShellAction::FinishSketch));
+        rows.push(row("Finish 2D Sketch", GuiShellAction::FinishSketch));
         rows
     }
 
@@ -116,17 +114,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             visible: false,
         };
         self.run_wire_change(METHOD_SKETCH_SET_CONSTRAINT_GLYPH_VISIBILITY, &request)?;
+        self.frame.created_marks.hide(constraint_id);
         self.workspace.clear_selection();
         self.status_message = "The constraint mark is hidden".into();
         Ok(())
     }
 
-    fn set_all_constraint_marks(&mut self, visible: bool) -> Result<(), String> {
+    pub(super) fn set_all_constraint_marks(&mut self, visible: bool) -> Result<(), String> {
         let request = AllConstraintGlyphsVisibilityArgs {
             sketch_index: self.open_sketch_index()?,
             visible,
         };
         self.run_wire_change(METHOD_SKETCH_SET_ALL_CONSTRAINT_GLYPHS_VISIBILITY, &request)?;
+        if !visible {
+            self.frame.created_marks.hide_all();
+        }
+        // The user looks at the marks now, thus no curve keeps the color of the selection.
+        self.workspace.clear_selection();
         let state = if visible { "visible" } else { "hidden" };
         self.status_message = format!("Constraint marks are {state}");
         Ok(())

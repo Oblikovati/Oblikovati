@@ -203,6 +203,8 @@ pub struct PropertyPanelSpec {
     pub has_small_tables: bool,
     /// Fields with a value that the tool refused; the panel shows their text in red.
     pub refused_fields: BTreeSet<String>,
+    /// Fields with a typed size that the pointer does not change; the panel shows a lock there.
+    pub locked_fields: BTreeSet<String>,
     /// The values that empty fields have now, such as a size that follows the pointer.
     pub live_values: BTreeMap<String, String>,
 }
@@ -223,6 +225,7 @@ impl PropertyPanelSpec {
             disabled_fields: BTreeSet::new(),
             has_small_tables: false,
             refused_fields: BTreeSet::new(),
+            locked_fields: BTreeSet::new(),
             live_values: BTreeMap::new(),
         }
     }
@@ -319,7 +322,12 @@ fn validate_selector(
     let actual = selected.to_string();
     if selected < min_count {
         let exp = format!("at least {min_count} selection(s)");
-        out.push(panel_error(PropertyPanelSpec::MISSING_SELECTION, id, &actual, &exp));
+        out.push(panel_error(
+            PropertyPanelSpec::MISSING_SELECTION,
+            id,
+            &actual,
+            &exp,
+        ));
     }
     if let Some(max) = max_count
         && selected > max

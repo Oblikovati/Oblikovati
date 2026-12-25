@@ -106,6 +106,12 @@ const AIMED_WIDTH_FIELDS: &[ToolField] = &[
     length("secondary", "Width", ""),
 ];
 
+const AIMED_ARC_FIELDS: &[ToolField] = &[
+    length("primary", "Length", ""),
+    angle("angle", "Angle", ""),
+    length("secondary", "Radius", ""),
+];
+
 /// The typed inputs of `kind`, in the order in which the command line fills them.
 pub(crate) fn fields_for(kind: SketchToolKind) -> &'static [ToolField] {
     use SketchToolKind as K;
@@ -141,6 +147,7 @@ pub(crate) fn fields_for(kind: SketchToolKind) -> &'static [ToolField] {
         | K::StraightSlot
         | K::SlotOverall
         | K::SlotCenterPoint => AIMED_WIDTH_FIELDS,
+        K::ThreePointArc => AIMED_ARC_FIELDS,
         K::ArcSlot | K::SlotCenterPointArc => const { &[length("secondary", "Width", "")] },
         K::Text => {
             const {

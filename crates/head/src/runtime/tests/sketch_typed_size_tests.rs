@@ -138,3 +138,43 @@ fn the_triad_moves_to_a_line_end_and_back_and_typed_positions_start_there() {
     let mut places = places.map(|point| point["points"][0][0].as_f64().expect("number"));
     assert!(places.any(|x| (x - 0.1).abs() < 1e-9));
 }
+
+/// The scenario arc-three-point-15: Tab locks the typed radius, and the third click gives the side.
+#[test]
+fn an_arc_has_a_locked_radius_and_a_side_from_the_pointer() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = start("Sketch.Arc");
+    click(&mut rt, [0.8, 0.0]);
+    let prompt = "Select point on arc";
+    assert_eq!(rt.status_message(), prompt);
+    press(&mut rt, &[Key::Alpha6, Key::Tab]);
+    assert_eq!(rt.status_message(), prompt);
+    let shown = panel(&rt);
+    assert!(shown.locked_fields.contains("secondary"), "{shown:?}");
+    assert!(format!("{shown:?}").contains("6 mm"), "{shown:?}");
+    click(&mut rt, [0.4, 0.3]);
+    let arcs = entities(&mut rt, "arc");
+    let radius = arcs[0]["radius"].as_f64().expect("a radius");
+    assert!((radius - 0.6).abs() < 1e-9, "{arcs:?}"); // tol:test
+    assert_eq!(rt.status_message(), "Select start of arc");
+}
+
+/// The scenario arc-three-point-14: the keyboard alone gives no side of the arc.
+#[test]
+fn a_typed_radius_without_a_side_asks_for_the_end_again() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Arc").expect("3-point arc");
+    click(&mut rt, [0.0, 0.0]);
+    press(&mut rt, &[Key::Alpha6, Key::Tab, Key::Alpha0, Key::Enter]);
+    assert_eq!(rt.status_message(), "Select point on arc");
+    let live = panel(&rt).live_values;
+    assert_eq!(live["secondary"], "3.000 mm");
+    press(&mut rt, &[Key::Alpha4, Key::Enter]);
+    assert_eq!(rt.status_message(), "Select end of arc");
+    frame(&mut rt);
+    let shown = panel(&rt);
+    assert!(shown.locked_fields.is_empty(), "{shown:?}");
+    assert_eq!(shown.live_values["primary"], "0.000 mm");
+    assert!(entities(&mut rt, "arc").is_empty());
+}

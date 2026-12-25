@@ -24,12 +24,27 @@ const PICKS: [&str; 3] = [
     "ellipse.axis_mm",
     "ellipse.perimeter_mm",
 ];
+/// The place in the scenario state for the name of the open fixture.
+pub(super) const FIXTURE: &str = "ellipse.fixture";
 /// The place in the scenario state for the number of ellipses before the command.
 const ELLIPSES_BEFORE: &str = "ellipses_before";
 /// The visible area is this many times larger than the distance between two picks.
 const AREA: f64 = 3.0;
 /// The direction from the center to a pick that is not on a named point of the curve.
 const BESIDE_AXIS: f64 = 0.7;
+/// Directions near the ends of the two axes, where a different radius is far away on the screen.
+const NEAR_AXES: [f64; 2] = [0.25, 1.32];
+/// The view of the shape check is this many times larger than the major radius.
+const CLOSE_AREA: f64 = 2.5;
+/// The text of a radius is this many major radii away from the center.
+const TEXT_PART: f64 = 1.3;
+
+/// The radius that a dimension measures.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Radius {
+    Major,
+    Minor,
+}
 
 /// The size and the direction of an ellipse, in centimeters. The contract gives only its center.
 #[derive(Clone, Copy, Debug)]
@@ -53,6 +68,11 @@ const fn level(radii: Place) -> Oval {
         axis: [1.0, 0.0],
         radii,
     }
+}
+
+/// The center of the first ellipse.
+pub(super) fn center(world: &BddWorld) -> Place {
+    *centers(world).first().expect("an ellipse in the sketch")
 }
 
 fn centers(world: &BddWorld) -> Vec<Place> {
@@ -128,9 +148,18 @@ pub(super) fn ended_empty(world: &BddWorld) {
 
 /// A place on the first ellipse of the sketch, away from its named points.
 fn on_curve(world: &BddWorld, oval: Oval) -> Target {
-    let center = *centers(world).first().expect("an ellipse in the sketch");
-    let along = oval.radii[0] * BESIDE_AXIS.cos();
-    let across = oval.radii[1] * BESIDE_AXIS.sin();
+    on_curve_at(world, oval, BESIDE_AXIS)
+}
+
+pub(super) fn on_curve_at(world: &BddWorld, oval: Oval, angle: f64) -> Target {
+    Target::At(place_on_curve(world, oval, angle))
+}
+
+/// The place on the curve at the parameter `angle`, from the major axis.
+pub(super) fn place_on_curve(world: &BddWorld, oval: Oval, angle: f64) -> Place {
+    let center = center(world);
+    let along = oval.radii[0] * angle.cos();
+    let across = oval.radii[1] * angle.sin();
     let [x, y] = oval.axis;
     Target::At([
         center[0] + along * x - across * y,
@@ -139,8 +168,8 @@ fn on_curve(world: &BddWorld, oval: Oval) -> Target {
 }
 
 /// Look at the ellipse, which fills a third of the view.
-fn look(world: &BddWorld, oval: Oval) {
-    let center = *centers(world).first().expect("an ellipse in the sketch");
+pub(super) fn look(world: &BddWorld, oval: Oval) {
+    let center = center(world);
     pick::look_at_area(world, center, oval.radii[0] * 2.0 * AREA);
 }
 
@@ -152,11 +181,33 @@ pub(super) fn measure(world: &mut BddWorld, oval: Oval) {
     pick::click(world, on_curve(world, oval));
 }
 
-/// Select the curve with General Dimension and click the place of the text.
-pub(super) fn place_size(world: &mut BddWorld, oval: Oval) {
+/// Select the curve with General Dimension and put the text beside the axis of `radius`: the place
+/// of the text chooses the radius.
+pub(super) fn place_size(world: &mut BddWorld, oval: Oval, radius: Radius) {
     look(world, oval);
     annotation::start_tool(world);
     pick::click(world, on_curve(world, oval));
     expect::status(world, &["Click the place of the text"]);
-    annotation::place_text(world);
+    let reach = oval.radii[0] * TEXT_PART;
+    let [x, y] = match radius {
+        Radius::Major => [-oval.axis[1], oval.axis[0]],
+        Radius::Minor => oval.axis,
+    };
+    let [from_x, from_y] = *centers(world).first().expect("an ellipse in the sketch");
+    let text = [from_x + reach * x, from_y + reach * y];
+    pick::click(world, Target::At(text));
+}
+
+/// The curve goes through the ends of both axes of `oval`: a click there selects it. No tool is
+/// active.
+pub(super) fn has_shape(world: &mut BddWorld, oval: Oval) {
+    let center = *centers(world).first().expect("an ellipse in the sketch");
+    pick::look_at_area(world, center, oval.radii[0] * CLOSE_AREA);
+    for angle in NEAR_AXES {
+        pick::click(world, Target::Empty);
+        expect::selected(world, 0);
+        pick::click(world, on_curve_at(world, oval, angle));
+        expect::selected(world, 1);
+    }
+    pick::click(world, Target::Empty);
 }

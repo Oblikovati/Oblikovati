@@ -67,6 +67,8 @@ pub enum GuiShellAction {
     HideSketchConstraint(u64),
     /// Remove relations of the open 3D sketch by their identity.
     RemoveSpatialRelations(Vec<u64>),
+    /// Remove relations of the open 2D sketch by their identity.
+    RemoveSketchRelations(Vec<u64>),
     /// Use the cue beside the last click in a sketch.
     SketchPickCue(crate::GuiPickCueChoice),
     /// Use a button of the Measure panel.
@@ -76,6 +78,8 @@ pub enum GuiShellAction {
     /// Show only the marks of these relation types in the 3D sketches.
     SetConstraintFilters(crate::GuiConstraintFilters),
     CloseConstraintFilters,
+    /// Open the Curvature Settings window, or use one of its controls.
+    CurvatureSettings(crate::GuiCurvatureChange),
     EditDimensionValue(crate::GuiDimensionValue),
     SetTheme(String),
     EditThemeColor {

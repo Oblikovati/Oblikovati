@@ -2,6 +2,7 @@
 //! A typed field shows a live value while it is empty, and a refused value in red (#4430).
 
 use super::*;
+use crate::GuiAccessibleWidget;
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec};
 
 fn length_panel(value: &str) -> PropertyPanelSpec {
@@ -23,23 +24,28 @@ fn length_panel(value: &str) -> PropertyPanelSpec {
 
 /// The value of the field for a screen reader, and the number of red corners in the picture.
 fn draw(spec: PropertyPanelSpec) -> (Option<String>, usize) {
+    let (widgets, red) = rendered(spec);
+    let field = widgets.into_iter().find(|widget| widget.label == "Length");
+    (field.and_then(|field| field.value), red)
+}
+
+fn rendered(spec: PropertyPanelSpec) -> (Vec<GuiAccessibleWidget>, usize) {
     let mut panel = GenericPropertyPanel::default();
     panel.open(spec);
     let mut ctx = crate::test_context::create();
     ctx.set_ini_filename(None);
     ctx.io_mut().display_size = [1024., 768.];
     ctx.fonts().build_rgba32_texture();
-    let mut shown = (None, 0);
+    let mut shown = (Vec::new(), 0);
     for _ in 0..2 {
         let guard = crate::accessibility::begin_frame_capture();
         panel.draw(ctx.frame(), None, &mut Vec::new());
         let widgets = crate::accessibility::finish_frame_capture(guard, [1., 1.]);
-        let field = widgets.into_iter().find(|widget| widget.label == "Length");
         let lists = ctx.render().draw_lists();
         let is_red = |color: [u8; 4]| color[0] > 200 && color[1] < 80 && color[2] < 80;
         let corners = lists.flat_map(|list| list.vtx_buffer());
         let red = corners.filter(|corner| is_red(corner.col)).count();
-        shown = (field.and_then(|field| field.value), red);
+        shown = (widgets, red);
     }
     shown
 }
@@ -62,4 +68,16 @@ fn a_typed_value_hides_the_live_value_and_a_refused_one_is_red() {
     let (value, red) = draw(spec);
     assert_eq!(value.as_deref(), Some("0"));
     assert!(red > 0, "expected the refused value in red");
+}
+
+#[test]
+fn a_locked_field_has_a_lock_with_a_name() {
+    let mut spec = length_panel("6 mm");
+    let has_lock = |spec| {
+        let (widgets, _) = rendered(spec);
+        widgets.iter().any(|it| it.label == "Length is locked")
+    };
+    assert!(!has_lock(spec.clone()));
+    spec.locked_fields.insert("primary".into());
+    assert!(has_lock(spec));
 }

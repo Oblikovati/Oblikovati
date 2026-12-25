@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `arc-three-point` (arc_three_point_c) Cucumber steps (#4306).
 
+use super::super::pick::{self, Target};
 use super::arc_draw;
 use super::arc_pick;
 use super::common;
@@ -44,34 +45,35 @@ fn marking_offers_center_point_and_finish(world: &mut BddWorld) {
 }
 
 #[then("the context menu offers Repeat Three Point Arc but not Display Curvature or Close Loop")]
-fn context_repeat_without_curvature_or_close_loop(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the context menu offers Repeat Three Point Arc but not Display Curvature or Close Loop",
-    );
+fn context_repeat_without_curvature_or_close_loop(world: &mut BddWorld) {
+    expect::text_shown(world, &["Repeat Three Point Arc"]);
+    expect::text_absent(world, &["Display Curvature", "Close Loop"]);
 }
 
 #[when("the user presses Escape, clicks the arc center, and right-clicks empty sketch space")]
 fn escape_click_center_right_click_empty(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
+    expect::menu_open(world, false);
+    let center = arc_pick::center(world);
+    arc_pick::select_and_open_menu(world, center);
 }
 
 #[then("the center marker is blue and the endpoint and arc are unselected")]
-fn center_selected_others_not(_world: &mut BddWorld) {
-    expect::not_implemented("the center marker is blue and the endpoint and arc are unselected");
+fn center_selected_others_not(world: &mut BddWorld) {
+    arc_pick::only_center_is_blue(world);
 }
 
 #[when(
     "the user clicks the radius dimension leader away from the arc and right-clicks empty sketch space"
 )]
 fn click_leader_right_click_empty(world: &mut BddWorld) {
-    common::add_point(world, [5.0, 5.0]);
+    arc_pick::select_and_open_menu(world, Target::RadiusLeader);
 }
 
 #[then("the dimension text and leader appear blue while the arc remains purple")]
-fn dimension_selected_arc_unselected(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the dimension text and leader appear blue while the arc remains purple",
-    );
+fn dimension_selected_arc_unselected(world: &mut BddWorld) {
+    arc_pick::no_curve_is_selected(world);
+    arc_pick::arc_is_free(world);
 }
 
 #[then("the marking menu offers Driven Dimension and Dimension Properties")]
@@ -82,18 +84,20 @@ fn marking_offers_driven_and_properties(world: &mut BddWorld) {
 #[when("the user presses Escape and clicks the arc away from its endpoints and dimension leader")]
 fn escape_and_click_arc_away(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
+    expect::menu_open(world, false);
+    pick::click(world, Target::ArcNearStart);
 }
 
 #[when("the user right-clicks empty sketch space")]
 fn right_click_empty(world: &mut BddWorld) {
-    common::add_point(world, [5.0, 5.0]);
+    pick::right_click(world, Target::Empty);
+    expect::menu_open(world, true);
 }
 
 #[then("the entire arc appears blue and the dimension annotation returns to green")]
-fn arc_selected_dim_unselected(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the entire arc appears blue and the dimension annotation returns to green",
-    );
+fn arc_selected_dim_unselected(world: &mut BddWorld) {
+    // Only one item is selected, and it is the arc: the dimension has its usual color again.
+    arc_pick::arc_is_selected(world);
 }
 
 #[then("the context menu offers Display Curvature and Close Loop")]

@@ -156,7 +156,7 @@ impl<F: DocumentFiles> Workspace<F> {
         Some(SketchKernelService::preview_click(
             command,
             pick.as_ref(),
-            &strong,
+            (&strong, &self.selected_sketch_constraints()),
             (sketch, plane),
             parameters,
             (&session, sketch_id.0),

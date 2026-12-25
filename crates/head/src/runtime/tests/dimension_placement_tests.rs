@@ -148,3 +148,30 @@ fn a_refused_size_keeps_the_prompt_of_the_tool() {
     let kept = &rt.newest_dimension().expect("dimension").expression;
     assert_eq!(*kept, before);
 }
+
+/// Ellipse-13 and 15: the place of the text chooses the radius, and the value editor opens.
+#[test]
+fn the_place_of_the_text_chooses_the_radius_of_an_ellipse() {
+    let _lease = crate::test_context::acquire();
+    for (text, kind) in [
+        ([0.0, 2.5], "ellipseRadius"),
+        ([3.0, 0.0], "ellipseMinorRadius"),
+    ] {
+        let mut rt = open_sketch();
+        let ellipse = json!({"sketchIndex": 0, "kind": "ellipse", "points": [[0.0, 0.0]],
+            "axis": [1, 0], "majorRadius": "20 mm", "minorRadius": "10 mm"});
+        call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, ellipse);
+        frame(&mut rt);
+        rt.start_command("Sketch.Dimension").expect("dimension");
+        frame(&mut rt);
+        click(&mut rt, [2.0 * 0.7_f64.cos(), 0.7_f64.sin()]);
+        click(&mut rt, text);
+        let listed = call_wire(&mut rt, METHOD_SKETCH_DIMENSIONS, json!({"sketchIndex": 0}));
+        assert_eq!(
+            listed["dimensions"][0]["kind"], kind,
+            "{}",
+            rt.status_message
+        );
+        assert!(editor_is_open(&mut rt), "{kind}: {}", rt.status_message);
+    }
+}

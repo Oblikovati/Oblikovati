@@ -11,6 +11,7 @@ use oblikovati_command_core::{
     KeyInputEvent, PanelControlSpec, PanelValue, PhysicalKey, PropertyPanelSpec,
 };
 use oblikovati_workspace::DocumentFiles;
+use std::collections::BTreeSet;
 
 /// The field for a text, a name, or an equation; the other fields are sizes and counts.
 const TEXT_FIELD: &str = "text";
@@ -69,13 +70,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    /// The status names the field, because the keys go there without a click.
+    /// The status names the next field, because the keys go there without a click. A step with one
+    /// field keeps its prompt.
     fn go_to_next_size(&mut self) {
+        if let Some(left) = self.typed_field().filter(|field| field.optional) {
+            self.workspace.complete_sketch_size(&left.id);
+        }
         let typing = &mut self.frame.sketch_input.typing;
         typing.field += 1;
         typing.typed.clear();
         typing.replaces = false;
-        if let Some(field) = self.typed_field() {
+        self.show_sketch_tool_panel();
+        let has_next = self.size_fields().len() > 1;
+        if let Some(field) = self.typed_field().filter(|_| has_next) {
             self.status_message = format!("{}: {}", field.label, field.value);
         }
     }
@@ -170,8 +177,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.show_sketch_tool_panel();
             }
             SketchPickCheck::Refused { field, reason } => self.refuse_size(field, reason),
+            SketchPickCheck::StepsBack => self.step_back(),
         }
         true
+    }
+
+    /// Remove the last pick and all typed sizes of the tool, thus the user gives them again.
+    fn step_back(&mut self) {
+        self.clear_optional_sizes();
+        let step = self.workspace.submit_command_line("undo");
+        self.clear_optional_sizes();
+        self.frame.sketch_input.typing = SizeTyping::default();
+        self.show_sketch_tool_panel();
+        if !step.error.is_empty() {
+            self.status_message = step.error;
+        }
+    }
+
+    /// Clear the fields of this step that the pointer can also give.
+    fn clear_optional_sizes(&mut self) {
+        let typed = self.size_fields().into_iter().filter(|it| it.optional);
+        for field in typed {
+            let empty = PanelValue::Expression(String::new());
+            self.workspace.edit_active_tool_field(&field.id, empty);
+        }
     }
 
     /// The step stays active. The user types again and does not have to delete the old text.
@@ -203,10 +232,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
+    /// The typed sizes that the user completed with Tab.
+    fn locked_sizes(&self) -> BTreeSet<String> {
+        let typing = &self.frame.sketch_input.typing;
+        let in_work = self.typed_field().filter(|_| !typing.typed.is_empty());
+        let in_work = in_work.map(|field| field.id);
+        let sizes = self.size_fields().into_iter();
+        let locked = sizes.filter(|it| it.optional && !it.value.is_empty());
+        let ids = locked.map(|field| field.id);
+        ids.filter(|id| Some(id) != in_work.as_ref()).collect()
+    }
+
     /// Add the size at the pointer and the refused field to the panel of the tool.
     pub(super) fn describe_sizes(&self, spec: &mut PropertyPanelSpec) {
         let refused = self.frame.sketch_input.typing.refused;
         spec.refused_fields.extend(refused.map(str::to_owned));
+        spec.locked_fields = self.locked_sizes();
         spec.live_values = self.frame.sketch_preview.sizes().clone();
     }
 }

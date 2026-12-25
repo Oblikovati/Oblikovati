@@ -7,10 +7,13 @@ use super::{
     constraint_session::TEXT_PLACE,
     relation_operands::{Shape, operands},
 };
-use crate::{sketch::Sketch2D, tolerances::GEOMETRIC_COINCIDENCE_TOL};
+use crate::{
+    sketch::{Sketch2D, SketchEntityId},
+    tolerances::GEOMETRIC_COINCIDENCE_TOL,
+};
 use oblikovati_api::types::{
-    DIM_CONSTRAINT_ARC_LENGTH, DIM_CONSTRAINT_DIAMETER, DIM_CONSTRAINT_RADIUS,
-    DimensionConstraintKind,
+    DIM_CONSTRAINT_ARC_LENGTH, DIM_CONSTRAINT_DIAMETER, DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS,
+    DIM_CONSTRAINT_ELLIPSE_RADIUS, DIM_CONSTRAINT_RADIUS, DimensionConstraintKind,
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DomainError;
@@ -24,9 +27,19 @@ const LINEAR: [&str; 3] = ["Aligned", "Vertical", "Horizontal"];
 const RADIUS: &str = "Radius";
 const DIAMETER: &str = "Diameter";
 const ARC_LENGTH: &str = "Arc Length";
+const MAJOR_RADIUS: &str = "Major Radius";
+const MINOR_RADIUS: &str = "Minor Radius";
 /// All values of the field.
-pub(super) const MEASURES: [&str; 7] = [
-    AUTOMATIC, LINEAR[0], LINEAR[1], LINEAR[2], DIAMETER, RADIUS, ARC_LENGTH,
+pub(super) const MEASURES: [&str; 9] = [
+    AUTOMATIC,
+    LINEAR[0],
+    LINEAR[1],
+    LINEAR[2],
+    DIAMETER,
+    RADIUS,
+    ARC_LENGTH,
+    MAJOR_RADIUS,
+    MINOR_RADIUS,
 ];
 
 /// The measures that fit the selected shapes; the first one is the usual size.
@@ -35,6 +48,7 @@ fn fitting(shapes: &[Shape]) -> &'static [&'static str] {
         [Shape::Line] | [Shape::Point, Shape::Point] => &LINEAR,
         [Shape::Circle] => &[DIAMETER, RADIUS],
         [Shape::Arc] => &[RADIUS, DIAMETER, ARC_LENGTH],
+        [Shape::Ellipse] => &[MAJOR_RADIUS, MINOR_RADIUS],
         _ => &[],
     }
 }
@@ -57,6 +71,8 @@ pub(super) fn chosen_measure(
         RADIUS => DIM_CONSTRAINT_RADIUS,
         DIAMETER => DIM_CONSTRAINT_DIAMETER,
         ARC_LENGTH => DIM_CONSTRAINT_ARC_LENGTH,
+        MAJOR_RADIUS => DIM_CONSTRAINT_ELLIPSE_RADIUS,
+        MINOR_RADIUS => DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS,
         orientation => return Ok(Some((None, orientation.to_ascii_lowercase()))),
     };
     Ok(Some((Some(kind), String::new())))
@@ -93,6 +109,30 @@ pub(super) fn placed_orientation([a, b]: [[f64; 2]; 2], text: [f64; 2]) -> &'sta
     } else {
         "vertical"
     }
+}
+
+/// The radius of the ellipse that the place of the text asks for. As for a sloping line, the text is
+/// beside the measured size: a text above a level ellipse asks for the size along its level axis.
+///
+/// # Example
+/// `placed_radius(&sketch, ellipse, [0.0, 5.0]) == Some(DIM_CONSTRAINT_ELLIPSE_RADIUS)` for a level
+/// ellipse at the origin.
+pub(super) fn placed_radius(
+    sketch: &Sketch2D,
+    ellipse: SketchEntityId,
+    text: [f64; 2],
+) -> Option<DimensionConstraintKind> {
+    let ellipse = sketch.ellipse(ellipse).ok()?;
+    let center = sketch.point(ellipse.center()).ok()?.position;
+    let drag = [text[0] - center[0], text[1] - center[1]];
+    let [x, y] = ellipse.major_axis();
+    let along = (drag[0] * x + drag[1] * y).abs();
+    let across = (drag[1] * x - drag[0] * y).abs();
+    Some(if along <= across {
+        DIM_CONSTRAINT_ELLIPSE_RADIUS
+    } else {
+        DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS
+    })
 }
 
 impl SketchConstraintSlice {

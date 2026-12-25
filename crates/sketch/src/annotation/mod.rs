@@ -27,6 +27,7 @@ pub(crate) use dimension_line::sector_signs;
 use dimension_text::{DimensionReading, DimensionText};
 use oblikovati_command_core::{SketchAnnotation, SketchDimensionLabel};
 use oblikovati_parameters::ParameterSheet;
+pub(crate) use relation_marks::held_axis;
 use relation_marks::{is_fix, relation_mark};
 
 /// The diameter sign, for a diameter that is measured between lines.

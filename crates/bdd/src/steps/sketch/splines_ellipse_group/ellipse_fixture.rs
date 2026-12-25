@@ -11,7 +11,14 @@ use cucumber::given;
     regex = r"^a copy of `fixtures/cad/ellipse/(empty-yz|circle-midpoint-line|axis-initial|axis-major-8|axis-both-8-4|axis-both-8-4-measure|rotated-measured|measured-pick-targets|horizontal-selection-candidate)\.opd` is open with Sketch1 being edited in RIGHT view$"
 )]
 fn open_ellipse_yz_fixture(world: &mut BddWorld, fixture: String) {
-    common::open_sketch_fixture(world, &format!("fixtures/cad/ellipse/{}.opd", fixture));
+    open(world, &fixture);
+}
+
+/// Open a fixture of the feature; its name tells the size of its ellipse.
+pub(super) fn open(world: &mut BddWorld, fixture: &str) {
+    common::open_sketch_fixture(world, &format!("fixtures/cad/ellipse/{fixture}.opd"));
+    let kv = &mut world.sketch.kv;
+    kv.insert(ellipse_draw::FIXTURE.into(), fixture.to_owned());
 }
 
 #[given(

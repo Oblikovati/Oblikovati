@@ -10,12 +10,8 @@ use crate::kernel::planar_curve::{
 };
 use crate::sketch::{OwnedSketchGeometry, Sketch2D, SketchEntityId};
 use oblikovati_api::types::Rgba;
+use oblikovati_command_core::CurvatureCombLook;
 use std::collections::BTreeSet;
-
-/// Teeth of a comb on one curve.
-const COMB_INTERVALS: u16 = 64;
-/// The longest tooth, as a part of the span of the curve.
-const COMB_REACH: f64 = 0.25;
 
 impl Sketch2D {
     /// True for a curve that can show a curvature comb. A line has no curvature.
@@ -41,13 +37,13 @@ impl Sketch2D {
 /// The combs of the curves that this sketch still has.
 pub(super) fn comb_requests(
     sketch: &Sketch2D,
-    combs: &BTreeSet<SketchEntityId>,
+    (combs, look): (&BTreeSet<SketchEntityId>, CurvatureCombLook),
 ) -> Vec<ViewportSketchCurvature> {
     let curves = combs.iter().filter(|id| sketch.has_curvature(**id));
     let request = |entity: &SketchEntityId| ViewportSketchCurvature {
         entity: *entity,
-        intervals: COMB_INTERVALS,
-        envelope_ratio: COMB_REACH,
+        intervals: look.teeth(),
+        envelope_ratio: look.reach(),
     };
     curves.map(request).collect()
 }

@@ -147,8 +147,9 @@ fn radius_tab(world: &mut BddWorld) {
 }
 
 #[then("the field shows 6.000 mm with a lock icon")]
-fn field_locked(_world: &mut BddWorld) {
-    expect::not_implemented("the field shows 6.000 mm with a lock icon");
+fn field_locked(world: &mut BddWorld) {
+    expect::field_value(world, "Radius", "6 mm");
+    expect::text_shown(world, &["Radius is locked"]);
 }
 
 #[when("the user click a suitable canvas location and exit repetition")]

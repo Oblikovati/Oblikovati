@@ -27,6 +27,18 @@ pub(super) fn end(world: &BddWorld) -> Target {
     Target::At(entity_points_cm(&arc(world))[1])
 }
 
+pub(super) fn center(world: &BddWorld) -> Target {
+    Target::At(entity_points_cm(&arc(world))[0])
+}
+
+/// The view shows the center in the color of the selection, and not the start of the arc.
+pub(super) fn only_center_is_blue(world: &mut BddWorld) {
+    no_curve_is_selected(world);
+    let points = entity_points_cm(&arc(world));
+    pick::has_selection_color(world, points[0], true);
+    pick::has_selection_color(world, points[1], false);
+}
+
 /// Click `target`, and then right-click a free place of the sketch.
 pub(super) fn select_and_open_menu(world: &mut BddWorld, target: Target) {
     pick::click(world, target);

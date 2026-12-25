@@ -77,6 +77,12 @@ pub(super) fn measurement_line(
         PlanarConstraint::Radius { curve, .. } => radial_line(geometry, *curve, label),
         PlanarConstraint::Diameter { curve, .. } => diameter_line(geometry, *curve, label),
         PlanarConstraint::Angle { lines, .. } => angle_line(geometry, *lines, label),
+        PlanarConstraint::EllipseRadius { ellipse, .. } => {
+            ellipse_line(geometry, (*ellipse, true), label)
+        }
+        PlanarConstraint::EllipseMinorRadius { ellipse, .. } => {
+            ellipse_line(geometry, (*ellipse, false), label)
+        }
         PlanarConstraint::ArcLength { arc, .. } => arc_length_line(geometry, *arc, label),
         PlanarConstraint::CircleOffset { source, offset, .. } => {
             circle_offset_line(geometry, [*source, *offset], label)
@@ -175,6 +181,27 @@ fn diameter_line(
         [center[0] - radius * x, center[1] - radius * y],
         [center[0] + far * x, center[1] + far * y],
     ]))
+}
+
+/// A radius of an ellipse is the distance from its center to the end of one of its axes.
+fn ellipse_line(
+    geometry: &Sketch2D,
+    (ellipse, major): (SketchEntityId, bool),
+    label: Point,
+) -> Option<MeasurementLine> {
+    let ellipse = geometry.ellipse(ellipse).ok()?;
+    let center = point_at(geometry, ellipse.center())?;
+    let ([x, y], [long, short]) = (ellipse.major_axis(), ellipse.radii());
+    let [x, y] = match major {
+        true => [long * x, long * y],
+        false => [-short * y, short * x],
+    };
+    // The end on the side of the label, thus the dimension line does not cross the ellipse.
+    let side = (label[0] - center[0]) * x + (label[1] - center[1]) * y;
+    let way = if side < 0.0 { -1.0 } else { 1.0 };
+    let end = [center[0] + way * x, center[1] + way * y];
+    let line = aligned_line([center, end], label)?;
+    Some(MeasurementLine::beside([center, end], line))
 }
 
 fn circle_offset_line(

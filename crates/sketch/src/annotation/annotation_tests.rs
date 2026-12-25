@@ -102,6 +102,40 @@ fn a_diameter_line_goes_through_the_centre() {
     assert_eq!(default_position(&sketch, ID), Some([3.8, 3.8]));
 }
 
+/// The line is square to the witnesses, and it is at the side of the label.
+#[test]
+fn a_radius_of_an_ellipse_goes_from_the_center_to_the_end_of_the_axis() {
+    let ellipse = entity(2);
+    for (relation, label, expected, end) in [
+        (
+            PlanarConstraint::EllipseRadius {
+                ellipse,
+                parameter: 9,
+            },
+            [-2., 5.],
+            [[1., 5.], [-3., 5.]],
+            [-3., 1.],
+        ),
+        (
+            PlanarConstraint::EllipseMinorRadius {
+                ellipse,
+                parameter: 9,
+            },
+            [8., 2.],
+            [[8., 1.], [8., 3.]],
+            [1., 3.],
+        ),
+    ] {
+        let mut sketch = sketch_with_points(&[[1., 1.]]);
+        sketch
+            .add_ellipse_xy(ellipse, entity(1), [1., 0.], [4., 2.])
+            .unwrap();
+        let shape = line_for(&mut sketch, relation, label);
+        assert_line(shape.line, expected);
+        assert_line(shape.witnesses.expect("witnesses"), [[1., 1.], end]);
+    }
+}
+
 #[test]
 fn an_angle_line_stays_in_the_sector_of_its_label() {
     let corners = [[0., 0.], [5., 0.], [0., 0.], [0., 5.]];

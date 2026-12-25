@@ -34,17 +34,18 @@ fn type_eight(world: &mut BddWorld) {
 #[when("I press 6")]
 #[when("the user press 6")]
 fn type_six(world: &mut BddWorld) {
-    common::solve_active(world);
+    common::tap_key_step(world, "6");
 }
 
 #[then("the status shows Command alias input: 8")]
-fn alias_eight(_world: &mut BddWorld) {
-    expect::not_implemented("the status shows Command alias input: 8");
+fn alias_eight(world: &mut BddWorld) {
+    expect::text_shown(world, &["Command alias input: 8"]);
 }
 
 #[then("Command alias input displays 6 instead of an axis-length editor")]
-fn alias_six(_world: &mut BddWorld) {
-    expect::not_implemented("Command alias input displays 6 instead of an axis-length editor");
+fn alias_six(world: &mut BddWorld) {
+    expect::text_shown(world, &["Command alias input: 6"]);
+    expect::text_absent(world, &["Edit Dimension"]);
 }
 
 #[when("Escape is pressed")]

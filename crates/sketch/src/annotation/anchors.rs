@@ -117,6 +117,16 @@ pub(super) fn on_ellipse_axis(
     ellipse: SketchEntityId,
     major_axis: bool,
 ) -> Option<Point> {
+    let half = half_axis(geometry, ellipse, major_axis)?;
+    Some(between(half, ELLIPSE_AXIS_PART))
+}
+
+/// The center of an ellipse and one end of its major or minor axis.
+pub(super) fn half_axis(
+    geometry: &Sketch2D,
+    ellipse: SketchEntityId,
+    major_axis: bool,
+) -> Option<[Point; 2]> {
     let shape = geometry.ellipse(ellipse).ok()?;
     let center = point_at(geometry, shape.center())?;
     let ([x, y], [major, minor]) = (shape.major_axis(), shape.radii());
@@ -125,6 +135,6 @@ pub(super) fn on_ellipse_axis(
     } else {
         ([-y, x], minor)
     };
-    let reach = radius * ELLIPSE_AXIS_PART;
-    Some([center[0] + x * reach, center[1] + y * reach])
+    let end = [center[0] + x * radius, center[1] + y * radius];
+    Some([center, end])
 }

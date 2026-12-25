@@ -5,7 +5,7 @@ use super::super::dimensions_group::annotation;
 use super::super::dimensions_group::round_tool;
 use super::super::measure_tool;
 use super::common;
-use super::ellipse_draw;
+use super::ellipse_draw::{self, Radius};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -18,7 +18,7 @@ fn initial_ellipse(world: &mut BddWorld) {
 
 #[when("General Dimension selects its curve and places the horizontal axis extent")]
 fn place_major(world: &mut BddWorld) {
-    ellipse_draw::place_size(world, ellipse_draw::INITIAL);
+    ellipse_draw::place_size(world, ellipse_draw::INITIAL, Radius::Major);
 }
 
 #[then("Edit Dimension displays 6.3832549 mm selected")]
@@ -34,15 +34,16 @@ fn accept_major_edit(world: &mut BddWorld) {
 
 #[then("annotation 8 and a wider ellipse remain")]
 #[then("the wider ellipse and annotation 8 return")]
-fn widened_ellipse(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn widened_ellipse(world: &mut BddWorld) {
+    annotation::shown(world, &["8"]);
+    ellipse_draw::has_shape(world, ellipse_draw::MAJOR_8);
 }
 
 #[given(
     "the user places the major-radius dimension at 6.3832549 mm and edits it to 8 mm in this session"
 )]
 fn edit_major_in_session(world: &mut BddWorld) {
-    ellipse_draw::place_size(world, ellipse_draw::INITIAL);
+    ellipse_draw::place_size(world, ellipse_draw::INITIAL, Radius::Major);
     expect::field_value(world, "Value", "6.3832549 mm");
     common::tap_key_step(world, "Return");
     round_tool::leave(world);
@@ -143,6 +144,7 @@ fn measured_initial_center(world: &mut BddWorld) {
 fn original_radius_returns(world: &mut BddWorld) {
     annotation::shown(world, &["6.383"]);
     annotation::absent(world, "8");
+    ellipse_draw::has_shape(world, ellipse_draw::INITIAL);
 }
 
 #[then("the major-radius dimension remains")]

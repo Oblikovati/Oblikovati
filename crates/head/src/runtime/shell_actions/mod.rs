@@ -7,6 +7,8 @@ pub(in crate::runtime) mod assembly_menu;
 mod browser;
 pub(in crate::runtime) mod command_names;
 pub(super) mod components;
+pub(in crate::runtime) mod created_marks;
+mod curvature_settings;
 pub(super) mod documents;
 mod drawing_sheets;
 mod panels;
@@ -19,6 +21,7 @@ pub(in crate::runtime) mod properties;
 mod representations;
 mod requests;
 pub(in crate::runtime) mod sheet_tools;
+mod sketch_item_menu;
 mod sketch_measure;
 mod sketch_selection;
 mod spatial_mark_menu;
@@ -101,6 +104,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return done;
         }
         if let Some(done) = self.sketch_selection_action(action) {
+            return done;
+        }
+        if let Some(done) = self.curvature_settings_action(action) {
             return done;
         }
         if let Some(done) = self.relation_mark_action(action) {

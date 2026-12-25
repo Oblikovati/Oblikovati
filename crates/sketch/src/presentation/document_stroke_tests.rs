@@ -75,7 +75,12 @@ fn sample(
     cylinder: Option<WrappedCylinderFrame>,
 ) -> SketchRenderBatch {
     let frame = |_: &_| Ok((SketchPlane::xy(), Vec::new(), cylinder));
-    let sampler = sketches.overlay_sampler(&no_parameters(), "Part1.opd", &BTreeSet::new(), frame);
+    let sampler = sketches.overlay_sampler(
+        &no_parameters(),
+        "Part1.opd",
+        (&BTreeSet::new(), Default::default()),
+        frame,
+    );
     sampler.sample(0.01, &palette()).expect("strokes")
 }
 
@@ -155,9 +160,12 @@ fn the_line_color_of_the_sketch_colors_its_curves() {
 #[test]
 fn a_sketch_without_a_frame_is_told_and_a_hidden_sketch_is_not_drawn() {
     let mut sketches = document();
-    let lost = sketches.overlay_sampler(&no_parameters(), "", &BTreeSet::new(), |_| {
-        Err("no face".into())
-    });
+    let lost = sketches.overlay_sampler(
+        &no_parameters(),
+        "",
+        (&BTreeSet::new(), Default::default()),
+        |_| Err("no face".into()),
+    );
     let batch = lost.sample(0.01, &palette()).expect("batch");
     assert!(batch.items.is_empty());
     let [decline] = batch.declines.as_slice() else {

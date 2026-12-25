@@ -3,6 +3,7 @@
 
 use super::{
     SketchToolKind,
+    tool_arc::middle_at_radius,
     tool_direction::typed_end,
     tool_recipe::{SketchToolRecipe, ToolPoint},
     tool_steps::{side_of, width_at},
@@ -301,7 +302,14 @@ impl Drawing<'_> {
 
     /// The picks are the start, the end, and a point on the arc.
     fn arc_through_points(&self) -> Result<PlacedArc, DomainError> {
-        let [start, end, middle] = self.three_points()?;
+        let [start, end, picked] = self.three_points()?;
+        // The typed size of an arc slot is its width.
+        let radius = self.secondary;
+        let radius = radius.filter(|_| self.recipe.kind == SketchToolKind::ThreePointArc);
+        let middle = match radius {
+            Some(typed) => middle_at_radius(self.recipe, [start, end], (picked, typed))?,
+            None => picked,
+        };
         let (center, _) = self.circle_through([start, middle, end])?;
         let ccw = MartensiteSketchConstruction
             .arc_direction([start, middle, end])

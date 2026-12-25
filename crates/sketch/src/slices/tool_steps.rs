@@ -4,6 +4,7 @@
 
 use super::{
     SketchToolKind,
+    tool_arc::{check_typed_radius, radius_through},
     tool_eval::draws_shape,
     tool_fields::{ToolField, fields_for},
     tool_place::placement,
@@ -21,17 +22,22 @@ pub(super) fn aimed_share(kind: SketchToolKind) -> Option<f64> {
     use SketchToolKind as K;
     match kind {
         K::MidpointLine | K::ThreePointCenterRectangle => Some(0.5),
-        K::ThreePointRectangle | K::StraightSlot | K::SlotOverall | K::SlotCenterPoint => Some(1.0),
+        K::ThreePointRectangle
+        | K::ThreePointArc
+        | K::StraightSlot
+        | K::SlotOverall
+        | K::SlotCenterPoint => Some(1.0),
         _ => None,
     }
 }
 
-/// The number of picks before the pick that gives the width.
+/// The number of picks before the pick that gives the width, or the radius of an arc.
 fn picks_before_width(kind: SketchToolKind) -> Option<usize> {
     use SketchToolKind as K;
     match kind {
         K::ThreePointRectangle
         | K::ThreePointCenterRectangle
+        | K::ThreePointArc
         | K::StraightSlot
         | K::SlotOverall
         | K::SlotCenterPoint => Some(2),
@@ -40,9 +46,11 @@ fn picks_before_width(kind: SketchToolKind) -> Option<usize> {
     }
 }
 
-/// True when a typed width replaces the last pick of the tool.
+/// True when a typed width replaces the last pick of the tool. An arc with a typed radius still
+/// needs a pick for its side.
 pub(super) fn has_typed_width(recipe: &SketchToolRecipe) -> bool {
-    picks_before_width(recipe.kind).is_some() && !recipe.text("secondary").is_empty()
+    let needs_side = recipe.kind == SketchToolKind::ThreePointArc;
+    !needs_side && picks_before_width(recipe.kind).is_some() && !recipe.text("secondary").is_empty()
 }
 
 /// The fields for the next pick. A tool with a width step first asks for the length and the angle.
@@ -76,6 +84,12 @@ pub(super) fn picked_sizes(kind: SketchToolKind, points: &[ToolPoint]) -> Vec<(&
         (K::CenterRectangle, _) => sides(2.0),
         (K::Circle | K::Polygon | K::Ellipse, _) => vec![("primary", reach)],
         (K::Line, _) => vec![("primary", reach), ("angle", offset[1].atan2(offset[0]))],
+        (K::ThreePointArc, _) if points.len() > 2 => {
+            vec![(
+                "secondary",
+                radius_through([start.at, end.at], points[2].at),
+            )]
+        }
         (_, Some(share)) => match points.get(2) {
             Some(side) => vec![("secondary", width_at(kind, [start.at, end.at], side.at))],
             None => vec![
@@ -116,6 +130,9 @@ pub(super) fn check_pick(
     sketch: &Sketch2D,
     sheet: &ParameterSheet,
 ) -> SketchPickCheck {
+    if let Some(check) = check_typed_radius(after, sketch, sheet) {
+        return check;
+    }
     if repeats_curve(before, after) || has_no_circle(after, sketch, sheet) {
         return SketchPickCheck::Refused {
             field: None,

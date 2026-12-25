@@ -36,7 +36,7 @@ impl EvaluatedPart {
         snapshot.sketches.overlay_sampler(
             &snapshot.parameters,
             file_name,
-            part.curvature_combs(),
+            (part.curvature_combs(), part.curvature_comb_look()),
             |sketch| self.sketch_frame(&snapshot, &datums, sketch.id()),
         )
     }

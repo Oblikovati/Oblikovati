@@ -49,7 +49,7 @@ const APPLICATION_SWITCHES: [Switch<SketchApplicationOptions>; 7] = [
     ),
 ];
 
-const DOCUMENT_SWITCHES: [Switch<SketchSettings>; 3] = [
+const DOCUMENT_SWITCHES: [Switch<SketchSettings>; 4] = [
     (
         "edit_when_created",
         "Edit Dimension When Created",
@@ -61,6 +61,11 @@ const DOCUMENT_SWITCHES: [Switch<SketchSettings>; 3] = [
     ("persist_constraints", "Persist Constraints", |settings| {
         &mut settings.persist_inferred_constraints
     }),
+    (
+        "constraints_on_creation",
+        "Display Constraints on Creation",
+        |settings| &mut settings.display_constraints_on_creation,
+    ),
 ];
 
 /// The grid steps of the document, in centimeters. The document always has them, thus the panel
