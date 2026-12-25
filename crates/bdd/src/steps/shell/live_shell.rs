@@ -89,12 +89,11 @@ fn final_capture_filename(feature_path: &str, is_outline: bool, line: usize) -> 
     if !is_outline {
         return "final.png".to_owned();
     }
-    use sha2::{Digest, Sha256};
     let normalized = feature_path.replace('\\', "/");
     let rel = normalized
         .find("features/")
         .map_or(normalized.as_str(), |i| &normalized[i..]);
-    format!("example-{:x}-{line}.png", Sha256::digest(rel.as_bytes()))
+    format!("example-{}-{line}.png", crate::digest_text::sha256_hex(rel))
 }
 
 fn scenario_slug(name: &str) -> String {
@@ -195,9 +194,9 @@ fn verify_live_window_and_os_input(world: &mut BddWorld) {
 
 fn validate_rendered_png(path: &Path) {
     let file = std::fs::File::open(path).expect("open captured PNG");
-    let decoder = png::Decoder::new(file);
+    let decoder = png::Decoder::new(std::io::BufReader::new(file));
     let mut reader = decoder.read_info().expect("decode PNG header");
-    let mut buf = vec![0u8; reader.output_buffer_size()];
+    let mut buf = vec![0u8; reader.output_buffer_size().expect("PNG size")];
     let info = reader.next_frame(&mut buf).expect("read PNG pixels");
     assert!(
         info.width >= 64 && info.height >= 64,

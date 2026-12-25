@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Scenario declarations, not acceptance results or expanded example counts.
 use super::{ScenarioSource, describe};
+use crate::digest_text::{lower_hex, sha256_hex};
 use crate::process::{BuildResult, Runner};
 use gherkin::{Background, Feature, Scenario, Step};
 use serde::Serialize;
@@ -143,7 +144,7 @@ fn read_feature_rows(
 ) -> BuildResult<Vec<ScenarioRow>> {
     let feature_source = describe(root, path, source)?;
     let bytes = source.read(path)?;
-    if format!("{:x}", Sha256::digest(&bytes)) != feature_source.sha256 {
+    if sha256_hex(&bytes) != feature_source.sha256 {
         return Err(format!(
             "scenario source {path:?}: expected unchanged bytes during inventory"
         ));
@@ -384,7 +385,7 @@ fn describe_scenario(
     identity.update([0]);
     identity.update(scenario.name.as_bytes());
     ScenarioRow {
-        id: format!("scenario:{:x}", identity.finalize()),
+        id: format!("scenario:{}", lower_hex(&identity.finalize())),
         path: feature.path.clone(),
         area: feature.area.clone(),
         feature: feature.feature.clone(),

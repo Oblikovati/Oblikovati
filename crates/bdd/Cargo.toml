@@ -23,10 +23,10 @@ all = "warn"
 cucumber = { version = "=0.23.0", features = ["output-json", "output-junit"] }
 futures = "=0.3.34"
 oblikovati-api.workspace = true
-png = "=0.17.16"
+png = "=0.18.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sha2 = "0.10"
+sha2 = "=0.11.3"
 tempfile = "=3.27.0"
 zip = { version = "=9.10.1", default-features = false }
 

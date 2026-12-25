@@ -15,6 +15,7 @@ mod a11y_macos;
 pub mod areas;
 mod binary_locator;
 mod cucumber_runner;
+pub mod digest_text;
 mod display_guard;
 pub mod driver;
 mod driver_transport;

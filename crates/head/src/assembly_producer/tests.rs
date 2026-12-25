@@ -27,7 +27,11 @@ fn producer_digest_changes_when_executable_changes() {
     let first = digest_reader(&b"first binary"[..]).unwrap();
     assert_eq!(first, digest_reader(&b"first binary"[..]).unwrap());
     assert_ne!(first, digest_reader(&b"second binary"[..]).unwrap());
-    assert_eq!(first.len(), 64);
+    // The published value of FIPS 180-4: a new version of the package must not change the key.
+    assert_eq!(
+        digest_reader(&b"abc"[..]).unwrap(),
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
     let interrupted = InterruptedExecutable {
         interrupted: false,
         content: b"binary",

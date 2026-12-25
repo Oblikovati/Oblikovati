@@ -48,8 +48,10 @@ fn capture_window_png(proc: &AppProcess, out_dir: &Path, name: &str) -> (PathBuf
         reply.height
     );
     let file = fs::File::open(&path).expect("open captured PNG");
-    let mut reader = png::Decoder::new(file).read_info().expect("decode PNG");
-    let mut buf = vec![0u8; reader.output_buffer_size()];
+    let mut reader = png::Decoder::new(std::io::BufReader::new(file))
+        .read_info()
+        .expect("decode PNG");
+    let mut buf = vec![0u8; reader.output_buffer_size().expect("PNG size")];
     let info = reader.next_frame(&mut buf).expect("read PNG pixels");
     buf.truncate(info.buffer_size());
     (

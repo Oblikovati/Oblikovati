@@ -4,7 +4,6 @@ mod ledger;
 mod source;
 use crate::process::BuildResult;
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 use source::{NativeScenarioSource, ScenarioSource};
 use std::path::Path;
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -100,7 +99,7 @@ fn describe(
         path: components.join("/"),
         area: area.into(),
         feature: feature.into(),
-        sha256: format!("{:x}", Sha256::digest(bytes)),
+        sha256: crate::digest_text::sha256_hex(bytes),
     })
 }
 /// A file directly in an area, such as `advanced-surfacing/integration.feature`, uses the functions

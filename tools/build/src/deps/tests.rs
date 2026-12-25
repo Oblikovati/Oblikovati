@@ -117,10 +117,7 @@ fn deps_check_runs_offline_audit_online_attestation_and_deny_when_present() {
         "source_workspace": {"archive": format!("martensite-{kern_ver}-source-workspace.tar.gz"), "revision": kern_rev, "sha256": "c".repeat(64), "verification": "offline-production-libraries-all-features-and-external-consumer"},
         "packages": pkgs.iter().map(|n| serde_json::json!({"name": n, "version": "0.1.0"})).collect::<Vec<_>>()
     }).to_string();
-    let digest = format!(
-        "sha256:{:x}",
-        <sha2::Sha256 as sha2::Digest>::digest(catalog.as_bytes())
-    );
+    let digest = format!("sha256:{}", crate::digest_text::sha256_hex(&catalog));
     let meta = serde_json::json!({"draft": false, "prerelease": false, "assets": [
         {"name": format!("martensite-{kern_ver}-packages.json"), "digest": digest},
         {"name": format!("martensite-{kern_ver}-source-workspace.tar.gz"), "digest": format!("sha256:{}", "c".repeat(64))}

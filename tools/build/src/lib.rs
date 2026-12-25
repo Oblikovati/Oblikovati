@@ -11,6 +11,7 @@ mod channel;
 mod coverage;
 mod dependencies;
 mod deps;
+mod digest_text;
 mod display_broker;
 mod distribution;
 mod docs;

@@ -25,7 +25,7 @@ test-support = [
 ]
 
 [dependencies]
-png = "=0.17.16"
+png = "=0.18.1"
 tempfile = "=3.27.0"
 oblikovati-addin-host = { path = "../addin-host" }
 oblikovati-command-core = { path = "../command-core" }
@@ -39,7 +39,7 @@ oblikovati-api.workspace = true
 serde_json = "1"
 serde_yaml_ng = "=0.10.0"
 serde = { version = "1", features = ["derive"] }
-sha2 = "=0.10.9"
+sha2 = "=0.11.3"
 accesskit = "=0.25.2"
 zip = { version = "=9.10.1", default-features = false }
 

@@ -55,16 +55,15 @@ impl CommandExecutor for FakeUpdateExecutor {
     }
 }
 
+fn lower_hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
 fn multi_platform_manifest(host_url: &str, payload: &[u8]) -> (String, String, String) {
     let seed = [0x42u8; 32];
     let key = SigningKey::from_bytes(&seed);
-    let pub_hex: String = key
-        .verifying_key()
-        .as_bytes()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    let sha = format!("{:x}", Sha256::digest(payload));
+    let pub_hex = lower_hex(key.verifying_key().as_bytes());
+    let sha = lower_hex(&Sha256::digest(payload));
     let manifest = serde_json::json!({
         "format": 1,
         "channel": "stable",
@@ -82,7 +81,7 @@ fn multi_platform_manifest(host_url: &str, payload: &[u8]) -> (String, String, S
                 "install_kind": "msi",
                 "url": "https://downloads.oblikovati.org/wrong-platform.msi",
                 "size_bytes": 4u64,
-                "sha256": format!("{:x}", Sha256::digest(b"evil"))
+                "sha256": lower_hex(&Sha256::digest(b"evil"))
             },
             {
                 "platform": std::env::consts::OS,

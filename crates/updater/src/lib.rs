@@ -14,6 +14,7 @@
 //! ```
 
 mod apply;
+mod digest_text;
 mod download;
 mod error;
 mod http_transport;

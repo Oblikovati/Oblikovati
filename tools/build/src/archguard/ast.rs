@@ -247,7 +247,7 @@ impl<'ast> Visit<'ast> for SourceVisitor<'_> {
         let prev_test = self.in_cfg_test;
         let prev_slice = self.slice_ctx.clone();
         self.in_cfg_test = prev_test || has_cfg_test(&node.attrs);
-        if let Some((_, trait_path, _)) = &node.trait_
+        if let Some((trait_path, _)) = &node.trait_
             && is_slice_trait(trait_path)
         {
             self.slice_ctx = extract_type_ident(&node.self_ty);
