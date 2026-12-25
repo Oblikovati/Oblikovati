@@ -352,7 +352,8 @@ pub(super) fn draw_lifecycle_actions(
     let valid = !diagnostics.iter().any(|d| d.severity == Severity::Error);
     let can_ok = spec.actions.can_ok && valid;
     events.retain(|event| can_ok || *event != PropertyPanelEvent::Confirm);
-    draw_action_button(ui, "OK##panel-ok", can_ok, PropertyPanelEvent::Ok, events);
+    let ok = format!("{}##panel-ok", spec.actions.ok_label);
+    draw_action_button(ui, &ok, can_ok, PropertyPanelEvent::Ok, events);
     ui.same_line();
     draw_action_button(
         ui,

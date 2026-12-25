@@ -117,6 +117,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if !keep_open {
             self.shell.close_shell_panel();
+        } else if self.shell.active_shell_panel() == Some(ShellPanelKind::DocumentSettings) {
+            self.fill_document_settings_panel();
         }
     }
 
@@ -129,6 +131,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let _ = self.shell.property_panel_mut().edit_field(field_id, value);
         self.shell.shell_panel_interaction_mut().mark_dirty();
+        if self.shell.active_shell_panel() == Some(ShellPanelKind::DocumentSettings) {
+            self.offer_changed_document_settings();
+        }
     }
 
     /// Cancel and close the active declarative shell panel, restoring `"Ready"` status.

@@ -31,11 +31,10 @@ impl RibbonPanelLayout {
         collapsed: f32,
         collapsed_widths: &[f32],
         available: f32,
-        factor: f32,
     ) -> usize {
         let widths: Vec<f32> = panels
             .iter()
-            .map(|panel| self.panel_width(tab, *panel, factor).unwrap_or(0.))
+            .map(|panel| self.panel_width(tab, *panel).unwrap_or(0.))
             .collect();
         let required = panels.iter().position(|panel| panel.stays_expanded());
         if required.is_none()
@@ -66,24 +65,38 @@ impl RibbonPanelLayout {
             &widths, 8., collapsed, available, required,
         )
     }
-    pub(super) fn panel_width(
-        &self,
-        tab: RibbonTab,
-        panel: RibbonPanel,
-        factor: f32,
-    ) -> Option<f32> {
-        if let Some(width) = self.widths.get(&(tab, panel)).copied() {
-            return Some(width);
-        }
-        use crate::ribbon_command_layout::RibbonAppearance;
-        if tab == RibbonTab::Sketch
-            && self.measured_appearance == Some(RibbonAppearance::Normal)
-            && let Some(width) = sketch_normal_width(panel)
-        {
-            return Some(width * factor);
-        }
-        None
+    /// The width of the panel with its commands, as soon as one frame drew it.
+    pub(super) fn panel_width(&self, tab: RibbonTab, panel: RibbonPanel) -> Option<f32> {
+        self.widths.get(&(tab, panel)).copied()
     }
+}
+
+/// Give each new panel its width before the row uses it. A panel without a width that is a small
+/// button would stay a small button, also beside free space (#4429).
+pub(super) fn measure_new_panels(
+    context: &mut PanelDrawContext<'_>,
+    tab: RibbonTab,
+    panels: &[RibbonPanel],
+    layout: &mut RibbonPanelLayout,
+) {
+    let is_new = |panel: &&RibbonPanel| layout.panel_width(tab, **panel).is_none();
+    let new: Vec<RibbonPanel> = panels.iter().filter(is_new).copied().collect();
+    if new.is_empty() {
+        return;
+    }
+    let flags = imgui::WindowFlags::NO_INPUTS | imgui::WindowFlags::NO_SCROLLBAR;
+    // One pixel clips all controls, and their layout stays the same as on the ribbon.
+    let region =
+        crate::widget_abi::child_region(context.ui, "##ribbon-measure", [1.; 2], 0., flags);
+    if !region.visible {
+        return;
+    }
+    crate::accessibility::without_capture(|| {
+        for panel in new {
+            let (width, _) = draw_expanded(context, tab, panel, [0.; 2], layout, None);
+            layout.widths.insert((tab, panel), width);
+        }
+    });
 }
 
 /// A group's panel opens under its button at its measured width; a whole tab spans the window.
@@ -106,7 +119,7 @@ pub(super) fn temporary_geometry(
     let TemporaryPanel::Group(panel) = shown else {
         return ([8., top], [viewport - 16., panel_height]);
     };
-    let measured = layout.panel_width(tab, panel, factor).unwrap_or(108.);
+    let measured = layout.panel_width(tab, panel).unwrap_or(108.);
     let compact_width = if display.side_anchor.is_some() && panel == RibbonPanel::PartModify {
         crate::ribbon_panel_contents::compact_modify_width(
             display.appearance,
@@ -150,17 +163,4 @@ pub(super) fn temporary_content_height(
     } else {
         appearance.full_row_height()
     }
-}
-
-// These authored grids have known bounds before their controls first enter the draw list.
-fn sketch_normal_width(panel: RibbonPanel) -> Option<f32> {
-    Some(match panel {
-        RibbonPanel::Create => 622.,
-        RibbonPanel::Constrain => 588.,
-        RibbonPanel::Layout => 224.,
-        RibbonPanel::Modify => 620.,
-        RibbonPanel::SketchPattern | RibbonPanel::Insert => 172.,
-        RibbonPanel::Format | RibbonPanel::Parameters | RibbonPanel::Exit => 108.,
-        _ => return None,
-    })
 }

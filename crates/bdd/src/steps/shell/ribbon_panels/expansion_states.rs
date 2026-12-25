@@ -186,7 +186,7 @@ fn area_menu_is_open(world: &mut BddWorld) {
 #[then("the area opens while the Shell face selection and preview remain visible")]
 fn area_with_face(world: &mut BddWorld) {
     check(world, &[Claim::Area(None, true)]);
-    expect::text_shown(world, &["Remove Faces: 1"]);
+    expect::field_value(world, "Remove Faces", "1 (min 1)");
 }
 
 #[then("no Shell feature is created")]

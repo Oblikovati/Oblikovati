@@ -133,17 +133,10 @@ fn tree_and_block(world: &mut BddWorld) {
 }
 
 #[when("I drag the divider between the browser and viewport to the right")]
-#[when("the user drags the divider between the browser and viewport to the right")]
 fn divider_right(world: &mut BddWorld) {
     ops::click_control(world, "Browser");
 }
 
-#[then("the browser becomes wider and the viewport becomes narrower")]
-fn browser_wider(_world: &mut BddWorld) {
-    expect::not_implemented("the browser becomes wider and the viewport becomes narrower");
-}
-
-#[then("the tree hierarchy remains visible")]
 #[then("its tree remains visible")]
 #[then("the browser tree remains available in the floating panel")]
 fn tree_stays(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
@@ -157,14 +150,8 @@ fn block_kept(world: &mut BddWorld) {
 }
 
 #[when("I drag the divider back to the left")]
-#[when("the user drags the divider back to the left")]
 fn divider_left(world: &mut BddWorld) {
     ops::click_control(world, "drag");
-}
-
-#[then("the browser becomes narrower and the viewport becomes wider")]
-fn browser_narrower(_world: &mut BddWorld) {
-    expect::not_implemented("the browser becomes narrower and the viewport becomes wider");
 }
 
 #[when("I drag the Model tab into the viewport and release it")]

@@ -22,6 +22,7 @@ mod component_copies_tests;
 mod component_creation_tests;
 mod component_pattern_tests;
 mod component_properties_tests;
+mod deferred_drawing_tests;
 mod design_view_tests;
 mod dimension_placement_tests;
 mod dimension_properties_tests;
@@ -95,6 +96,7 @@ mod viewport_menu_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod viewport_pick_tests;
 mod window_chrome_tests;
+mod window_tile_tests;
 mod wire_server_tests;
 mod workflow_tests;
 

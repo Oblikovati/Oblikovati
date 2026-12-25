@@ -115,7 +115,13 @@ impl RibbonView {
 
     pub(super) fn has_context_menu(&self) -> bool {
         let mut menus = self.menus().into_iter();
-        menus.any(|rows| rows.iter().any(|it| it.name == "Show Panels"))
+        // A command that has no other choice has only the rows of its place.
+        let own = [
+            "Show Panels",
+            "Move to Main Panel",
+            "Move to Expanded Panel",
+        ];
+        menus.any(|rows| rows.iter().any(|it| own.contains(&&*it.name)))
     }
 
     /// The window of the additional commands, or the strip that stays of it.
@@ -183,6 +189,13 @@ impl RibbonView {
         let title = format!("{panel} panel");
         let within = place.map_or_else(Vec::new, |it| self.inside(it));
         Some(within.iter().any(|it| it.name == title))
+    }
+
+    /// All that the user sees in the window of a small ribbon panel.
+    pub(super) fn in_open_panel(&self) -> Vec<&A11yNode> {
+        let window = self.named("Temporary ribbon panel");
+        let place = window.and_then(|it| it.bounds);
+        place.map_or_else(Vec::new, |it| self.inside(it))
     }
 
     fn in_temporary(&self, place: Place) -> bool {

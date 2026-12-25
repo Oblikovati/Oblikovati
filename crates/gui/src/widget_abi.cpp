@@ -255,7 +255,22 @@ void oblikovati_gui_sized_text(const unsigned char* text, std::size_t length,
     ImGui::GetWindowDrawList()->AddText(ImGui::GetFont(), height, ImVec2(x, y), color,
                                         begin, begin + length);
 }
+// The dock draws these controls itself, thus the accessibility tree gets their places from here.
+struct DockTabButton { float bounds[4]; std::uint32_t action; };
+static ImVector<DockTabButton> dock_tab_buttons;
+static void note_dock_tab_button(std::uint32_t action) {
+    const ImVec2 low = ImGui::GetItemRectMin(), high = ImGui::GetItemRectMax();
+    dock_tab_buttons.push_back({{low.x, low.y, high.x, high.y}, action});
+}
+// The place of one control of the last frame and its action; 0 after the last control.
+std::uint32_t oblikovati_gui_dock_tab_button(std::uint32_t index, float* bounds) {
+    if (index >= static_cast<std::uint32_t>(dock_tab_buttons.Size)) return 0;
+    const DockTabButton& button = dock_tab_buttons[static_cast<int>(index)];
+    for (int side = 0; side < 4; ++side) bounds[side] = button.bounds[side];
+    return button.action;
+}
 std::uint32_t oblikovati_gui_draw_dock_tab_actions() {
+    dock_tab_buttons.resize(0);
     ImGuiContext* context = ImGui::GetCurrentContext();
     if (!context) return 0;
     std::uint32_t actions = 0;
@@ -298,6 +313,7 @@ std::uint32_t oblikovati_gui_draw_dock_tab_actions() {
         const float optical = ImClamp(ImGui::GetFontSize() * 0.38f, 4.5f, 6.5f);
         if (ImGui::TabItemButton("   ##dock-panel-menu", trailing))
             ImGui::OpenPopup("##dock-panel-menu-popup");
+        note_dock_tab_button(1u);
         const ImVec2 menu_min = ImGui::GetItemRectMin(), menu_max = ImGui::GetItemRectMax();
         const ImVec2 menu_center(ImFloor((menu_min.x + menu_max.x) * 0.5f), ImFloor((menu_min.y + menu_max.y) * 0.5f));
         const ImU32 icon_color = ImGui::GetColorU32(ImGuiCol_Text);
@@ -311,6 +327,7 @@ std::uint32_t oblikovati_gui_draw_dock_tab_actions() {
         const ImGuiWindow* model = ImGui::FindWindowByName("Model");
         if (model && model->DockNode == node) {
             if (ImGui::TabItemButton("   ##dock-search", trailing)) actions |= 1u << 8;
+            note_dock_tab_button(1u << 8);
             const ImVec2 search_min = ImGui::GetItemRectMin(), search_max = ImGui::GetItemRectMax();
             const ImVec2 search_center(ImFloor((search_min.x + search_max.x) * 0.5f),
                                        ImFloor((search_min.y + search_max.y) * 0.5f));
@@ -327,6 +344,7 @@ std::uint32_t oblikovati_gui_draw_dock_tab_actions() {
                 ImGui::BeginDisabled();
             }
             if (ImGui::TabItemButton("   ##dock-model-menu", trailing)) actions |= 1u << 9;
+            if (visible) note_dock_tab_button(1u << 9);
             if (!visible) {
                 ImGui::EndDisabled();
                 ImGui::PopStyleVar();

@@ -32,6 +32,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             GuiShellAction::Undo => self.start_command("Edit.Undo"),
             GuiShellAction::Redo => self.start_command("Edit.Redo"),
+            GuiShellAction::OpenDeferredDrawing(path) => self.open_deferred_drawing(path),
             GuiShellAction::NewDocumentWindow => self.open_document_window(),
             GuiShellAction::ActivateWindow(id) => self.activate_document_window(*id),
             GuiShellAction::CloseDocumentWindow(id) => self.close_document_window(*id),

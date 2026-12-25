@@ -9,16 +9,18 @@ mod commands;
 pub(super) use commands::tool_options;
 #[path = "ribbon_panel_additional/hidden_strip.rs"]
 mod hidden_strip;
+#[path = "ribbon_panel_additional/placement.rs"]
+mod placement;
 #[path = "ribbon_panel_additional/temporary_tab.rs"]
 mod temporary_tab;
-const ADDITIONAL_WIDTH: f32 = 230.;
-const ADDITIONAL_HEIGHT: f32 = 130.;
+const ADDITIONAL_SIZE: [f32; 2] = [230., 130.];
 const VIEWPORT_MARGIN: f32 = 8.;
 
 #[derive(Default)]
 pub(crate) struct PanelExpansions {
     open: BTreeMap<(RibbonTab, RibbonPanel), Expansion>,
     document: Option<u64>,
+    authoring: crate::GuiAuthoringContext,
     mode: Option<RibbonDisplay>,
     titles_visible: Option<bool>,
     last_ribbon_bottom: f32,
@@ -44,6 +46,12 @@ impl PanelExpansions {
         if self.document != document {
             self.clear();
             self.document = document;
+        }
+    }
+    /// The commands of a sketch have no function after the sketch is finished (#4429).
+    pub(super) fn use_authoring(&mut self, authoring: crate::GuiAuthoringContext) {
+        if std::mem::replace(&mut self.authoring, authoring) != authoring {
+            self.close_unpinned();
         }
     }
     pub(super) fn use_mode(&mut self, mode: RibbonDisplay) {
@@ -186,7 +194,9 @@ pub(super) fn draw(
             .owners
             .workspace
             .document_area(context.ui.io().display_size, context.ribbon_bottom);
-        if draw_window(context, key, area, expansion, display, preserve_tab_press) {
+        let panel = layout.command_panel;
+        let kept = preserve_tab_press;
+        if draw_window(context, key, area, expansion, display, kept, panel) {
             layout.additional.open.remove(&key);
             closed = true;
         }
@@ -202,6 +212,7 @@ fn draw_window(
     expansion: &mut Expansion,
     display: &mut RibbonDisplayState,
     preserve_tab_press: bool,
+    command_panel: placement::PanelBounds,
 ) -> bool {
     let ui = context.ui;
     let scale = context.owners.icons.layout_factor();
@@ -212,8 +223,10 @@ fn draw_window(
     let appearance = context.owners.icons.appearance;
     let command_rows = appearance == crate::ribbon_command_layout::RibbonAppearance::Normal
         || panel == RibbonPanel::ToolOptions;
+    let normal_size = commands::normal_expansion_size(ui, panel, context.owners.customization);
+    let [normal_width, normal_height] = normal_size.unwrap_or(ADDITIONAL_SIZE);
     let preferred_width = if command_rows {
-        ADDITIONAL_WIDTH
+        normal_width
     } else {
         let count = if panel == RibbonPanel::UserCommands {
             context.owners.customization.expanded_command_count(tab)
@@ -232,13 +245,13 @@ fn draw_window(
         };
     let top = anchor_top.min((viewport_height - 1.).max(0.));
     let preferred_height = if command_rows {
-        commands::normal_expansion_height(ui, panel, context.owners.customization)
-            .unwrap_or(ADDITIONAL_HEIGHT)
+        normal_height
     } else {
         appearance.command_height() + 50.
     };
     let height = (preferred_height * scale).min((viewport_height - top).max(1.));
     let x = expansion.anchor[0].clamp(left, (right - width).max(left));
+    let x = placement::beside_command_panel([x, top], [width, height], right, command_panel);
     expansion.bounds = [[x, top], [x + width, top + height]];
     crate::widget_abi::window_geometry(ui, [x, top], [width, height], imgui::Condition::Always);
     let mut close = false;

@@ -12,36 +12,9 @@ fn given_browser_search_axe_part_with_origin(world: &mut BddWorld) {
     assert_workspace_layout_valid(world);
 }
 
-#[given("the browser search field contains \"axis\"")]
-fn given_browser_search_axe_field_contains_axis(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_workspace_layout_valid(world);
-}
-
-#[given("X Axis, Y Axis and Z Axis are displayed under Origin")]
-fn given_browser_search_axe_filtered_axes_present(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_workspace_layout_valid(world);
-}
-
 #[when(regex = r#"^the user selects all search text and replaces it with "([^"]*)"$"#)]
 fn when_browser_search_axe_replace_search(world: &mut BddWorld, query: String) {
     type_live_text(world, &query);
-}
-
-#[then("the browser displays a no-results message instead of the axis rows")]
-fn then_browser_search_axe_no_matching_axes(_world: &mut BddWorld) {
-    expect::not_implemented("the browser displays a no-results message instead of the axis rows");
-}
-
-#[then("the browser displays YZ Plane, XZ Plane and XY Plane under Origin")]
-fn then_browser_search_axe_matching_planes(_world: &mut BddWorld) {
-    expect::not_implemented("the browser displays YZ Plane, XZ Plane and XY Plane under Origin");
-}
-
-#[when("the user clears the query and closes the empty search field")]
-fn when_browser_search_axe_clear_query_and_close(world: &mut BddWorld) {
-    click_control(world, "Model");
 }
 
 #[then("the browser shows Origin as a matching collapsed row")]
@@ -60,7 +33,6 @@ fn when_browser_search_axe_expand_origin_match(world: &mut BddWorld) {
 }
 
 #[then("its plane, axis and center-point children are displayed")]
-#[then("the Origin children are visible")]
 fn then_browser_search_axe_origin_children(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     expect::not_implemented(&step.value);
 }
@@ -68,42 +40,6 @@ fn then_browser_search_axe_origin_children(_world: &mut BddWorld, step: &cucumbe
 #[then("the child labels appear dimmed while the search remains active")]
 fn then_browser_search_axe_origin_children_dimmed(_world: &mut BddWorld) {
     expect::not_implemented("the child labels appear dimmed while the search remains active");
-}
-
-#[when("the user selects X Axis in the filtered results")]
-fn when_browser_search_axe_select_filtered_axis(world: &mut BddWorld) {
-    click_control(world, "Model");
-}
-
-#[then("the X Axis row is highlighted")]
-fn then_browser_search_axe_axis_row_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the X Axis row is highlighted");
-}
-
-#[then("its corresponding axis is highlighted in the viewport")]
-fn then_browser_search_axe_axis_visible(_world: &mut BddWorld) {
-    expect::not_implemented("its corresponding axis is highlighted in the viewport");
-}
-
-#[when("the user clears the search using the search close control")]
-#[when("the user activates the search close control again")]
-fn when_browser_search_axe_use_search_close(world: &mut BddWorld) {
-    click_control(world, "Model");
-}
-
-#[then("X Axis remains selected and highlighted in the viewport")]
-fn then_browser_search_axe_axis_selection_retained(_world: &mut BddWorld) {
-    expect::not_implemented("X Axis remains selected and highlighted in the viewport");
-}
-
-#[then("the search field closes")]
-fn then_browser_search_axe_search_field_closed(_world: &mut BddWorld) {
-    expect::not_implemented("the search field closes");
-}
-
-#[then("the axis highlight disappears from the viewport")]
-fn then_browser_search_axe_axis_no_longer_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the axis highlight disappears from the viewport");
 }
 
 #[given("a part with nested model browser branches is open in the MCAD Software")]
@@ -166,7 +102,6 @@ fn given_browser_tree_browser_visible(world: &mut BddWorld) {
 
 #[when("I open the browser search field")]
 #[when("the user opens the browser search field")]
-#[when("the user opens browser search")]
 #[given("the model browser search field is open")]
 fn when_browser_tree_open_search(world: &mut BddWorld) {
     click_control(world, "Model");

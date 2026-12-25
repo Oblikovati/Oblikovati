@@ -5,7 +5,7 @@ use super::{checks::check, claims::Claim, expansion_actions::in_area, view::Ribb
 use crate::{
     steps::{
         expect,
-        shell::live_controls::{await_control, eventually},
+        shell::live_controls::{await_control, click, control, eventually},
     },
     world::BddWorld,
 };
@@ -59,6 +59,7 @@ fn commands_in(text: &str) -> Vec<&'static str> {
 #[then("it displays \"Remove Details\", \"Fill Voids\", and \"Define Envelopes\"")]
 #[then("the Create Block command is visible")]
 #[then("the additional area shows Move Bodies, Bend Part and Copy Object")]
+#[then("the area shows Move Bodies, Bend Part, and Copy Object")]
 fn area_has(world: &mut BddWorld, step: &Step) {
     let text = &step.value;
     let ready = !text.contains("unavailable");
@@ -79,15 +80,30 @@ fn area_has_three(world: &mut BddWorld) {
     }
 }
 
+/// Plane is on a panel that is a button in a window of this width, thus the user opens it.
+fn show_main_panel(world: &mut BddWorld, command: &str) {
+    const PANEL: &str = "Work Features panel";
+    let is_small = control(world, "button", PANEL).is_ok();
+    if command != "Plane" || !is_small {
+        return;
+    }
+    if super::drive::view(world).in_open_panel().is_empty() {
+        click(world, "button", PANEL);
+    }
+    check(world, &[Claim::Temporary(true)]);
+}
+
 #[then("\"Plane\" is no longer visible in the main panel")]
 #[then("\"Shell\" is no longer visible in the main area")]
 #[then("Copy is no longer visible in the Clipboard main panel")]
 #[then("Shell is absent from the Modify main panel")]
 fn main_has_not(world: &mut BddWorld, step: &Step) {
     let name = commands_in(&step.value)[0];
+    show_main_panel(world, name);
     eventually("command of the main panel", || {
         let view = RibbonView::read(world)?;
-        let on_ribbon = view.ribbon_buttons().into_iter().find(|it| it.name == name);
+        let shown = [view.ribbon_buttons(), view.in_open_panel()].concat();
+        let on_ribbon = shown.into_iter().find(|it| it.name == name);
         on_ribbon.map_or(Ok(()), |it| {
             Err(format!("expected {name:?} gone, got {it:?}"))
         })
@@ -99,9 +115,11 @@ fn main_has_not(world: &mut BddWorld, step: &Step) {
 #[then("Shell appears in the main Modify panel")]
 fn main_has(world: &mut BddWorld, step: &Step) {
     let name = commands_in(&step.value)[0];
+    show_main_panel(world, name);
     eventually("command of the main panel", || {
         let view = RibbonView::read(world)?;
-        let there = view.ribbon_buttons().iter().any(|it| it.name == name);
+        let shown = [view.ribbon_buttons(), view.in_open_panel()].concat();
+        let there = shown.iter().any(|it| it.name == name);
         there
             .then_some(())
             .ok_or_else(|| format!("expected {name:?} on the ribbon"))
@@ -163,7 +181,7 @@ fn area_and_shell(world: &mut BddWorld) {
 #[then("Shell remains active with one face selected and an updated preview")]
 fn shell_has_face(world: &mut BddWorld) {
     expect::panel_open(world, &["Shell"], true);
-    expect::text_shown(world, &["Remove Faces: 1"]);
+    expect::field_value(world, "Remove Faces", "1 (min 1)");
 }
 
 #[then("the properties, preview and additional-command area close")]

@@ -24,6 +24,7 @@ mod component_creation;
 mod component_pattern;
 mod component_placement;
 mod component_properties;
+mod deferred_drawings;
 mod desktop_open;
 pub mod display_host;
 mod document_camera;
@@ -109,6 +110,7 @@ pub(crate) mod view_look;
 pub(crate) mod view_upload;
 mod viewport_pick;
 mod window_state;
+mod window_tiles;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod wire_server;
 mod work_overlay;
@@ -322,6 +324,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.want_text_input = output.capture.text;
         self.frame.popup_open = output.capture.popup;
         self.frame.navigation.gui_has_pointer = output.capture.pointer;
+        self.follow_window_tiles(output);
         self.frame.navigation.document_area = output.document_area;
         self.frame
             .accessible_widgets

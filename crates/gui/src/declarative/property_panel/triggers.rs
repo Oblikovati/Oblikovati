@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The buttons of the panel, started by the host and not by a click.
+
+use super::{GenericPropertyPanel, PropertyPanelEvent};
+
+impl GenericPropertyPanel {
+    /// Trigger `OK` when valid and allowed, returning `Some(PropertyPanelEvent::Ok)`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::{GenericPropertyPanel, PropertyPanelEvent};
+    /// let mut panel = GenericPropertyPanel::default();
+    /// panel.open(PropertyPanelSpec::new("Part.Extrude", "Extrude"));
+    /// assert_eq!(panel.trigger_ok(), Some(PropertyPanelEvent::Ok));
+    /// ```
+    pub fn trigger_ok(&mut self) -> Option<PropertyPanelEvent> {
+        let spec = self.spec.as_ref()?;
+        (spec.actions.can_ok && spec.is_valid()).then_some(PropertyPanelEvent::Ok)
+    }
+
+    /// Trigger `Apply` when valid and allowed, returning `Some(PropertyPanelEvent::Apply)`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::{GenericPropertyPanel, PropertyPanelEvent};
+    /// let mut panel = GenericPropertyPanel::default();
+    /// panel.open(PropertyPanelSpec::new("Part.Extrude", "Extrude"));
+    /// assert_eq!(panel.trigger_apply(), Some(PropertyPanelEvent::Apply));
+    /// ```
+    pub fn trigger_apply(&mut self) -> Option<PropertyPanelEvent> {
+        let spec = self.spec.as_ref()?;
+        (spec.actions.can_apply && spec.is_valid()).then_some(PropertyPanelEvent::Apply)
+    }
+
+    /// Trigger `Cancel` when allowed, closing the panel.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::{GenericPropertyPanel, PropertyPanelEvent};
+    /// let mut panel = GenericPropertyPanel::default();
+    /// panel.open(PropertyPanelSpec::new("Part.Extrude", "Extrude"));
+    /// assert_eq!(panel.trigger_cancel(), Some(PropertyPanelEvent::Cancel));
+    /// assert!(!panel.is_open());
+    /// ```
+    pub fn trigger_cancel(&mut self) -> Option<PropertyPanelEvent> {
+        let spec = self.spec.as_ref()?;
+        if !spec.actions.can_cancel {
+            return None;
+        }
+        self.close();
+        Some(PropertyPanelEvent::Cancel)
+    }
+}

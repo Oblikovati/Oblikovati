@@ -51,7 +51,7 @@ fn document_tabs_menus_and_switch_windows_render() {
         let ui = ctx.frame();
         ui.window("Tabs Probe").build(|| {
             document_rows(ui, &state, &mut actions);
-            arrangement_rows(ui);
+            arrangement_rows(ui, &state, &mut actions);
             document_list_control(ui, [1100., 160.], 92., &state, &mut actions);
             ui.open_popup(DOCUMENT_LIST_MENU);
             ui.open_popup(SWITCH_MENU);

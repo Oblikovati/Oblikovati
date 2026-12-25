@@ -22,7 +22,12 @@ const FULL_INTENSITY: f64 = 3.0;
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The look that `view.*` and `lighting.*` ask for.
     pub(super) fn view_look(&self) -> ViewportLook {
-        let (faces, edges) = faces_and_edges(self.workspace.display_mode());
+        self.look_for(self.workspace.display_mode())
+    }
+
+    /// The look of a view with its own display mode; the lights and the shadows are for all views.
+    pub(super) fn look_for(&self, mode: DisplayModeEnum) -> ViewportLook {
+        let (faces, edges) = faces_and_edges(mode);
         let style = self.workspace.lighting_style();
         let shadows = self.workspace.shadows();
         let shadow = if shadows.object_shadows {

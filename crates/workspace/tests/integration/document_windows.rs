@@ -88,3 +88,35 @@ fn an_added_view_comes_forward_and_the_first_keeps_its_camera() {
     client.views().activate(&back).unwrap();
     assert_eq!(files.camera().eye, [0., 0., 40.]);
 }
+
+/// The window behind the front one has a view too, because both can be on the screen (#4422).
+#[test]
+fn a_window_behind_the_front_one_shows_its_own_view() {
+    let mut files = Files::new(MemoryDocumentFiles::default());
+    let first = create_part(&mut files, "First");
+    let second = create_part(&mut files, "Second");
+    let mut camera = files.window_view(first).unwrap().0;
+    camera.eye = [1., 2., 30.];
+    files.set_window_camera(first, &camera).unwrap();
+    assert_eq!(files.window_view(first).unwrap().0, camera);
+    assert_ne!(files.window_view(second).unwrap().0, camera);
+    let shown = files.window_display_snapshot(first).unwrap();
+    assert_eq!((shown.title.as_str(), &shown.camera), ("First", &camera));
+    assert_eq!(active(&files), Some(second));
+    files.set_active_document(document(first)).unwrap();
+    assert_eq!(files.camera(), &camera);
+}
+
+#[test]
+fn two_windows_of_one_document_keep_two_cameras() {
+    let mut files = Files::new(MemoryDocumentFiles::default());
+    let first = create_part(&mut files, "Bracket");
+    let second = files.open_document_window().unwrap().id();
+    let mut camera = files.window_view(first).unwrap().0;
+    camera.eye = [5., 5., 5.];
+    files.set_window_camera(first, &camera).unwrap();
+    assert_ne!(files.window_view(second).unwrap().0, camera);
+    files.activate_document_window(first).unwrap();
+    assert_eq!(files.camera(), &camera);
+    assert!(files.window_view(second + 1).is_err());
+}

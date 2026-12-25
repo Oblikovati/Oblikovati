@@ -8,6 +8,7 @@ mod asset_kind;
 mod browser_choice;
 #[path = "commands_enabled.rs"]
 mod enabled;
+pub use enabled::drawing_enabled::drawing_command_needs_model;
 #[path = "commands/feature_requests.rs"]
 mod feature_requests;
 #[path = "commands/line_style.rs"]

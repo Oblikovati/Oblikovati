@@ -59,6 +59,10 @@ pub(super) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::SketchMove(action) => {
             crate::declarative::operation_dialogs::sketch_move::sketch_move_enabled(state, *action)
         }
+        // A block takes the geometry of the sketch that is open (#4429).
+        GuiShellAction::Command("Sketch.CreateBlock") => {
+            state.active_sketch.is_some() && !state.transaction_open
+        }
         GuiShellAction::OpenInferenceScope => {
             state.sketch_at_ready
                 && state.sketch_inference_scope.is_some()

@@ -157,6 +157,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.forget_closed_sketch();
         self.forget_windows_of_closed_documents();
+        self.forget_closed_deferred_drawings();
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
         }

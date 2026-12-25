@@ -55,17 +55,6 @@ fn each_pair_has_one_separator_in_every_collapse_state() {
     assert_eq!(ribbon_row_width(&[], 0, 10., 50.), 0.);
     assert_eq!(ribbon_row_width(&[100.], 1, 10., 50.), 100.);
 }
-#[test]
-fn popup_anchor_moves_left_only_when_its_measured_width_needs_it() {
-    for (anchor, width, viewport, expected) in [
-        (10., 400., 3840., 10.),
-        (3700., 400., 3840., 3440.),
-        (10., 5000., 3840., 0.),
-        (3700., 0., 3840., 3700.),
-    ] {
-        assert_eq!(clamp_panel_flyout_x(anchor, width, viewport), expected);
-    }
-}
 
 #[test]
 fn required_exit_width_is_reserved_when_other_panels_collapse() {

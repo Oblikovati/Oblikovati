@@ -199,6 +199,7 @@ fn turn_clockwise(world: &mut BddWorld) {
 #[then("the context menu closes")]
 fn menu_closes(world: &mut BddWorld) {
     expect::text_absent(world, &["Rotate 90 CW"]);
+    expect::menu_open(world, false);
 }
 
 #[then("the note is vertical and reads downward on the sheet")]

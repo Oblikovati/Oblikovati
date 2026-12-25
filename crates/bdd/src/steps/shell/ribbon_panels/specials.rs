@@ -225,8 +225,7 @@ fn help_is_closed(world: &mut BddWorld) {
 
 #[when("the user right-clicks a visible solid face outside the selector")]
 fn right_click_face(world: &mut BddWorld) {
-    let [x, y] = crate::steps::part::part_viewport_center(world);
-    let face = [x - 45, y];
+    let face = super::drive::face_of_block(world);
     world.right_click_at(face).expect("right-click a face");
     let pointer = [face[0], face[1], 0, 0];
     world.shell.places_before.insert(POINTER.into(), pointer);

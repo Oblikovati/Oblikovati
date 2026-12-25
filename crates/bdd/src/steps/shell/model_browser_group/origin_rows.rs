@@ -24,42 +24,17 @@ fn yz_hidden_oblique(world: &mut BddWorld) {
 }
 
 #[when("I select the YZ Plane row")]
-#[when("the user selects the YZ Plane row")]
 #[when("I select the YZ Plane row in the model browser")]
-#[when("the user selects the YZ Plane row in the model browser")]
 fn select_yz(world: &mut BddWorld) {
     ops::click_control(world, "YZ Plane");
 }
 
-#[given("the YZ Plane row is selected and its plane is highlighted")]
-fn yz_selected(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
-}
-
-#[then("the row is highlighted")]
-fn row_lit(_world: &mut BddWorld) {
-    expect::not_implemented("the row is highlighted");
-}
-
-#[then("the plane appears as a translucent blue rectangle in the viewport")]
-#[then("the YZ plane is highlighted in the viewport")]
-fn yz_tinted(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
-}
-
-#[then("the temporary plane highlight disappears")]
-fn yz_cleared(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "temporary", "yz_cleared");
-}
-
-#[then("the plane highlight disappears and the block remains visible")]
 #[then("the plane highlight is cleared and the shaded solid remains visible")]
 fn plane_gone_block_stays(world: &mut BddWorld) {
     ops::assert_solid_visible(world, "plane_gone_block_stays");
 }
 
 #[when("I right-click the YZ Plane row again")]
-#[when("the user right-clicks the YZ Plane row again")]
 fn right_click_yz(world: &mut BddWorld) {
     ops::right_click_control(world, "YZ Plane");
 }
@@ -158,21 +133,17 @@ fn press_right(world: &mut BddWorld) {
 }
 
 #[when("I press Shift and Down Arrow together")]
-#[when("the user presses Shift and Down Arrow together")]
 #[when("I press Shift and Down Arrow together again")]
-#[when("the user presses Shift and Down Arrow together again")]
 fn press_shift_down(world: &mut BddWorld) {
     ops::tap_key(world, "Down");
 }
 
 #[then("the XZ Plane row is selected and the XZ plane is highlighted")]
-#[then("the XZ Plane row is selected and its plane is highlighted")]
 fn xz_chosen(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     expect::not_implemented(&step.value);
 }
 
 #[then("the YZ plane highlight is removed")]
-#[then("the YZ plane is no longer highlighted")]
 fn yz_gone(world: &mut BddWorld) {
     ops::assert_ui_absent(world, "YZ Plane", "yz_gone");
 }
@@ -181,16 +152,6 @@ fn yz_gone(world: &mut BddWorld) {
 #[then("the YZ Plane row is selected and the YZ plane is highlighted")]
 fn yz_chosen(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     expect::not_implemented(&step.value);
-}
-
-#[then("the XY Plane row is selected and its plane is highlighted")]
-fn xy_chosen(_world: &mut BddWorld) {
-    expect::not_implemented("the XY Plane row is selected and its plane is highlighted");
-}
-
-#[then("the XZ plane is no longer highlighted")]
-fn xz_gone(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "XZ Plane", "xz_gone");
 }
 
 #[then("the Origin parent row is selected and the plane highlight is removed")]
@@ -209,13 +170,11 @@ fn branch_opens(_world: &mut BddWorld) {
 }
 
 #[when("I right-click the Origin folder")]
-#[when("the user right-clicks the Origin folder")]
 fn right_click_origin(world: &mut BddWorld) {
     ops::right_click_control(world, "Origin");
 }
 
 #[when("I choose Collapse All Children")]
-#[when("the user chooses Collapse All Children")]
 fn choose_collapse(world: &mut BddWorld) {
     ops::click_control(world, "Collapse All Children");
 }

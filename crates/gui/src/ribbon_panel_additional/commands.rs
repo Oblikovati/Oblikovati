@@ -2,8 +2,11 @@
 //! Render additional ribbon commands and their context menus.
 use super::*;
 use crate::accessible_controls::AccessibleControls;
+#[path = "columns.rs"]
+mod columns;
 #[path = "coordinate_restriction.rs"]
 mod coordinate_restriction;
+use columns::Columns;
 pub(super) fn options_flyout(
     ui: &Ui,
     display: &mut RibbonDisplayState,
@@ -57,10 +60,34 @@ pub(super) fn draw(
         additional_icons(context, tab, panel, display, entries, bend_notice);
         return;
     }
-    for &(label, glyph) in entries {
-        if !additional_visible(label, context.owners.customization) {
-            continue;
-        }
+    additional_rows(context, tab, panel, display, entries, bend_notice);
+}
+
+/// The commands with their text, in columns.
+fn additional_rows(
+    context: &mut PanelDrawContext<'_>,
+    tab: RibbonTab,
+    panel: RibbonPanel,
+    display: &mut RibbonDisplayState,
+    entries: &'static [(&'static str, crate::icons::IconGlyph)],
+    bend_notice: &mut super::bend_notice::BendNotice,
+) {
+    let ui = context.ui;
+    let mut shown = entries.to_vec();
+    shown.retain(|it| additional_visible(it.0, context.owners.customization));
+    let columns = Columns::of(shown.len());
+    let gap = ui.clone_style().item_spacing;
+    let width = columns.cell_width(ui.content_region_avail()[0], gap[0]);
+    let origin = ui.cursor_pos();
+    let height = crate::icons::FLYOUT_ROW_HEIGHT;
+    let at = |column: usize, row: usize| {
+        let x = origin[0] + column as f32 * (width + gap[0]);
+        [x, origin[1] + row as f32 * (height + gap[1])]
+    };
+    for (index, &(label, glyph)) in shown.iter().enumerate() {
+        let [column, row] = columns.place(index);
+        crate::widget_abi::cursor_position(ui, at(column, row));
+        let cell = Cell::Text([width, height]);
         draw_additional_entry(
             context,
             tab,
@@ -68,10 +95,18 @@ pub(super) fn draw(
             display,
             label,
             glyph,
-            None,
+            cell,
             bend_notice,
         );
     }
+    crate::widget_abi::cursor_position(ui, at(0, Columns::rows(shown.len())));
+}
+
+/// How a command looks: an icon with its text, or as the chosen appearance of the ribbon tells.
+#[derive(Clone, Copy)]
+enum Cell {
+    Text([f32; 2]),
+    Icon([f32; 2]),
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -82,7 +117,7 @@ fn draw_additional_entry(
     display: &mut RibbonDisplayState,
     label: &'static str,
     glyph: crate::icons::IconGlyph,
-    button_size: Option<[f32; 2]>,
+    cell: Cell,
     bend_notice: &mut super::bend_notice::BendNotice,
 ) {
     let ui = context.ui;
@@ -96,9 +131,10 @@ fn draw_additional_entry(
                 .as_ref()
                 .is_none_or(|action| !action.dispatchable(context.state)),
     );
-    let pressed = match button_size {
-        Some(size) => context.owners.icons.button(ui, label, glyph, size),
-        None => context.owners.icons.flyout_button(ui, label, glyph),
+    let icons = context.owners.icons;
+    let pressed = match cell {
+        Cell::Icon(size) => icons.button(ui, label, glyph, size),
+        Cell::Text(size) => icons.cell_button(ui, label, glyph, size, true),
     };
     let bend_context_click =
         bend && display.context_tab_press(ui) && !has_visible_sketch(context.state);
@@ -125,12 +161,13 @@ fn draw_additional_entry(
     }
 }
 
-pub(super) fn normal_expansion_height(
+/// The width and the height of the window, when the commands have their text.
+pub(super) fn normal_expansion_size(
     ui: &Ui,
     panel: RibbonPanel,
     customization: &crate::application::ribbon_customization::RibbonCustomization,
-) -> Option<f32> {
-    let rows = if panel == RibbonPanel::ToolOptions {
+) -> Option<[f32; 2]> {
+    let commands = if panel == RibbonPanel::ToolOptions {
         2
     } else {
         additional_icon_entries(panel)?
@@ -138,9 +175,11 @@ pub(super) fn normal_expansion_height(
             .filter(|(label, _)| additional_visible(label, customization))
             .count()
     };
+    let rows = Columns::rows(commands);
     let style = ui.clone_style();
     let footer = ui.text_line_height() + 2. * style.window_padding[1] + 7.;
-    Some(rows as f32 * (crate::icons::FLYOUT_ROW_HEIGHT + style.item_spacing[1]) + footer)
+    let height = rows as f32 * (crate::icons::FLYOUT_ROW_HEIGHT + style.item_spacing[1]) + footer;
+    Some([Columns::of(commands).width(), height])
 }
 
 fn additional_visible(
@@ -177,7 +216,7 @@ fn additional_icons(
             display,
             label,
             glyph,
-            Some(size),
+            Cell::Icon(size),
             bend_notice,
         );
     }

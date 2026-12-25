@@ -135,7 +135,7 @@ impl Default for RibbonDisplayState {
         Self {
             mode: RibbonDisplay::Full,
             appearance: Default::default(),
-            minimized: Some(RibbonDisplay::Tabs),
+            minimized: Some(RibbonDisplay::PanelButtons),
             temporary: None,
             temporary_focus: false,
             control_press: Default::default(),
@@ -197,11 +197,20 @@ impl RibbonDisplayState {
     }
     /// Expand a new tab after an open compact panel; for example, Create to Annotate (#3856).
     pub(crate) fn switch_from_open_compact_panel(&mut self) {
-        if self.mode == RibbonDisplay::PanelButtons
+        // A full ribbon also opens a panel that has no room below its button (#4429).
+        let minimized = self.mode == RibbonDisplay::PanelButtons;
+        if (minimized || self.mode == RibbonDisplay::Full)
             && matches!(self.temporary, Some(TemporaryPanel::Group(_)))
         {
             self.temporary = None;
             self.mode = RibbonDisplay::Full;
+        }
+    }
+    /// A wider window gives a panel its place on the ribbon again, thus its window closes.
+    pub(crate) fn close_panel_with_room(&mut self, panel: RibbonPanel) {
+        let is_open = self.temporary == Some(TemporaryPanel::Group(panel));
+        if self.mode == RibbonDisplay::Full && is_open {
+            self.temporary = None;
         }
     }
     pub(crate) fn open_temporary(&mut self, panel: TemporaryPanel) {

@@ -187,6 +187,8 @@ pub enum GuiShellAction {
     ActivateWindow(u64),
     NewDocumentWindow,
     CloseDocumentWindow(u64),
+    /// Arrange, Horizontal Tile, Vertical Tile, and Restore All of the window menus.
+    ArrangeWindows(crate::GuiWindowArrangement),
     ChooseSketchPlane,
     ChooseSketchPlaneForExtrude,
     StartSketchOn(crate::GuiOriginPlaneKind),

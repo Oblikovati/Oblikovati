@@ -146,11 +146,6 @@ fn then_option_rows_top_restored(_world: &mut BddWorld) {
     expect::not_implemented("the Top View Plane displays XZ(+Y)");
 }
 
-#[then("the active part remains visible")]
-fn then_steps_visible_active_part(_world: &mut BddWorld) {
-    expect::not_implemented("the active part remains visible");
-}
-
 #[given("its compass preference is off")]
 fn given_steps_compass_off(world: &mut BddWorld) {
     ensure_live_part(world);

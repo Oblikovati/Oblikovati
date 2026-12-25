@@ -28,7 +28,6 @@ fn open_create(world: &mut BddWorld) {
     click_control(world, "3D Model");
 }
 
-#[given("a part has an active editable sketch in the MCAD Software")]
 #[given("a part contains an active editable sketch in the MCAD Software")]
 fn active_editable_sketch(world: &mut BddWorld) {
     ensure_live_part(world);

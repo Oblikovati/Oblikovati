@@ -10,6 +10,7 @@ use imgui::Ui;
 
 const TITLE: &str = "Measure";
 const PROMPT: &str = "Select a point or a curve.";
+const MODEL_PROMPT: &str = "Select a face or an edge.";
 /// Space between the panel and the corner of the view.
 const MARGIN: f32 = 12.0;
 /// The longest report has two circles, and it fits without a scroll bar.
@@ -28,6 +29,7 @@ impl DockableWindow for MeasureWindow {}
 /// ```
 /// let panel = oblikovati_gui::GuiMeasurePanel {
 ///     rows: vec!["Selection 1: Curve".into(), "Length 8.000 mm".into()],
+///     on_model: false,
 /// };
 /// assert_eq!(panel.rows[1], "Length 8.000 mm");
 /// ```
@@ -35,6 +37,8 @@ impl DockableWindow for MeasureWindow {}
 pub struct GuiMeasurePanel {
     /// The lines of the report; empty before the first pick.
     pub rows: Vec<String>,
+    /// The command measures faces and edges of the model, not items of a sketch.
+    pub on_model: bool,
 }
 
 /// What the user does with the panel; example: `GuiMeasureChoice::Done` ends the command.
@@ -73,7 +77,7 @@ impl MeasureWindow {
 
 fn draw_body(ui: &Ui, panel: &GuiMeasurePanel) -> Option<GuiMeasureChoice> {
     if panel.rows.is_empty() {
-        ui.plain_text(PROMPT);
+        ui.plain_text(if panel.on_model { MODEL_PROMPT } else { PROMPT });
     }
     for (index, row) in panel.rows.iter().enumerate() {
         if index > 0 && row.starts_with("Selection ") {

@@ -118,14 +118,8 @@ fn given_browser_feature_feature_visible(world: &mut BddWorld) {
 }
 
 #[when("I right-click the extrusion feature in the browser")]
-#[when("the user right-clicks the extrusion feature in the browser")]
 fn when_browser_feature_right_click_extrusion_ro(world: &mut BddWorld) {
     right_click_control(world, "Ribbon");
-}
-
-#[then("a context menu opens beside the feature row")]
-fn then_browser_feature_menu_beside(_world: &mut BddWorld) {
-    expect::not_implemented("a context menu opens beside the feature row");
 }
 
 #[then("the menu offers Edit Sketch, Edit Feature and Show Dimensions")]
@@ -139,26 +133,11 @@ fn then_browser_feature_second_rows(world: &mut BddWorld) {
 }
 
 #[then("it offers Expand All Children and Collapse All Children")]
-#[then("its context menu offers Expand All Children and Collapse All Children")]
 fn then_browser_feature_third_rows(world: &mut BddWorld) {
     expect::text_shown(world, &["Expand All Children", "Collapse All Children"]);
 }
 
-#[then("its context menu offers Expand All Children and collapses All Children")]
-fn then_browser_feature_third_rows_2(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "its context menu offers Expand All Children and collapses All Children",
-    );
-}
-
-#[then("the extrusion row and the solid edges are highlighted")]
-#[then("the extrusion row and solid edges remain highlighted")]
-fn then_browser_feature_highlighted(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
-}
-
 #[when("I click the empty viewport area again")]
-#[when("the user clicks the empty viewport area again")]
 fn when_browser_feature_click_viewport(world: &mut BddWorld) {
     click_control(world, "Model");
 }
@@ -257,12 +236,6 @@ fn then_browser_feature_sketch_gone(_world: &mut BddWorld) {
     "a part with one solid body made from an extrusion and sketch is active in the MCAD Software"
 )]
 fn given_browser_feature_part_with_body(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_workspace_layout_valid(world);
-}
-
-#[given("the Solid Bodies folder is collapsed in the model browser")]
-fn given_browser_feature_bodies_collapsed(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_workspace_layout_valid(world);
 }

@@ -33,12 +33,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let active = self.active_drawing();
         self.frame.sheet_tool.belongs_to(active);
         let detached = self.shell.detached_drawings().iter().copied();
-        let shown: BTreeSet<u64> = detached.chain(active).collect();
+        let shown: BTreeSet<u64> = detached
+            .chain(active)
+            .chain(self.tiled_drawings())
+            .collect();
         self.frame.shown_sheets.retain(|id, _| shown.contains(id));
         for id in shown {
             self.refresh_shown_sheet(id, active == Some(id));
         }
         self.refresh_panel_preview(active);
+    }
+
+    fn tiled_drawings(&self) -> Vec<u64> {
+        let tiled = self.frame.tiled_windows.documents();
+        tiled.filter(|id| self.is_drawing(*id)).collect()
+    }
+
+    fn is_drawing(&self, id: u64) -> bool {
+        let open = DocumentId::new(id).ok();
+        let open = open.and_then(|id| self.workspace.documents().get(&id));
+        open.is_some_and(|document| document.kind() == DocumentKind::Drawing)
     }
 
     /// Show what OK in the open panel will do, before the user presses OK (#4434).
@@ -80,7 +94,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Ok(document) = DocumentId::new(id) else {
             return;
         };
-        let revision = self.workspace.drawing_sheet_revision(document);
+        let mut revision = self.workspace.drawing_sheet_revision(document);
+        if self.frame.deferred_drawings.contains(&id) {
+            // Only a change of the drawing itself counts while it holds its updates.
+            revision
+                .iter_mut()
+                .for_each(|it| it.retain(|row| row.0 == id));
+        }
         let known = self.frame.shown_sheets.get(&id);
         if known.is_some_and(|known| known.revision == revision) {
             return;

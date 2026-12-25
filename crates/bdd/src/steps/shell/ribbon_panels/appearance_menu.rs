@@ -2,6 +2,7 @@
 //! Ribbon Appearance: the size of the commands, and whether they have text.
 
 use super::{
+    appearance_titles::{AREA, area_place},
     checks::{RIBBON, check, remember},
     claims::{Claim, Display},
     drive, setup,
@@ -11,7 +12,7 @@ use crate::{
     a11y::A11yNode,
     steps::{
         expect,
-        shell::live_controls::{await_control, click, control, eventually},
+        shell::live_controls::{await_absent, await_control, click, control, eventually},
     },
     world::BddWorld,
 };
@@ -26,7 +27,7 @@ fn look_in(step: &Step) -> &'static str {
     found.unwrap_or_else(|| panic!("{:?}: expected one of {LOOKS:?}", step.value))
 }
 
-fn open_looks(world: &mut BddWorld) {
+pub(super) fn open_looks(world: &mut BddWorld) {
     if control(world, "list item", LOOKS[0]).is_ok() {
         return;
     }
@@ -65,11 +66,17 @@ fn choose_look(world: &mut BddWorld, step: &Step) {
 }
 
 pub(crate) fn choose_appearance(world: &mut BddWorld, look: &str) {
+    if let Ok(place) = area_place(&drive::view(world)) {
+        let before = &mut world.shell.places_before;
+        before.entry(AREA.into()).or_insert(place);
+    }
     open_looks(world);
     click(world, "list item", look);
+    // The next step must not read the menu that this choice closes.
+    await_absent(world, "list item", LOOKS[0]);
 }
 
-fn assert_look(world: &mut BddWorld, look: &str) {
+pub(super) fn assert_look(world: &mut BddWorld, look: &str) {
     open_looks(world);
     eventually("mark of the appearance", || {
         let row = control(world, "list item", look)?;
@@ -84,6 +91,8 @@ fn assert_look(world: &mut BddWorld, look: &str) {
 #[then("\"Text Off\" is marked as selected")]
 #[then("\"Normal\" is marked as selected")]
 #[then("Text Off is marked as selected")]
+#[then("Normal is marked as selected")]
+#[then("Normal is still marked as selected")]
 #[then("Normal is checked")]
 #[then("the Ribbon Appearance submenu marks \"Compact\" as selected")]
 #[given("Normal is the checked ribbon appearance")]
@@ -143,7 +152,7 @@ fn is_command(node: &A11yNode) -> bool {
     !own && !node.name.starts_with("Ribbon ")
 }
 
-fn commands(world: &BddWorld) -> Result<Vec<[i16; 4]>, String> {
+pub(super) fn commands(world: &BddWorld) -> Result<Vec<[i16; 4]>, String> {
     // The ribbon also holds the quick commands and the buttons of the window, above the tabs.
     let [_, top, _, height] = control(world, "tab", "View")?.bounds.unwrap_or_default();
     let view = RibbonView::read(world)?;
@@ -157,7 +166,7 @@ fn commands(world: &BddWorld) -> Result<Vec<[i16; 4]>, String> {
 }
 
 /// Text stands at the right of a small icon, thus only a button with text is much wider than high.
-fn expect_labels(world: &BddWorld, wanted: bool) {
+pub(super) fn expect_labels(world: &BddWorld, wanted: bool) {
     eventually("text of the commands", || {
         let places = commands(world)?;
         let with_text = places.iter().find(|[_, _, w, h]| w * 2 > h * 5);

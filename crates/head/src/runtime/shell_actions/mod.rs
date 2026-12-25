@@ -9,6 +9,7 @@ pub(in crate::runtime) mod command_names;
 pub(super) mod components;
 pub(super) mod documents;
 mod drawing_sheets;
+pub(in crate::runtime) mod model_measure;
 mod panels;
 pub(super) mod parameters;
 mod part_analysis;

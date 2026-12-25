@@ -21,11 +21,6 @@ fn create_dialog_fields(_world: &mut BddWorld) {
     expect::not_implemented("the block name and description fields are visible");
 }
 
-#[then("the sketch remains active and unchanged")]
-fn sketch_remains_active(_world: &mut BddWorld) {
-    expect::not_implemented("the sketch remains active and unchanged");
-}
-
 #[then(
     "the title context menu offers Ribbon Appearance, Show Panels, Customize User Commands, Undock Ribbon and Docking Positions"
 )]

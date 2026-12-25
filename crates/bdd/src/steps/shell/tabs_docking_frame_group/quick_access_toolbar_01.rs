@@ -48,11 +48,6 @@ fn when_material_browser_close_browser(world: &mut BddWorld) {
     ops::click_control(world, "Material Browser");
 }
 
-#[then("the Tools ribbon and active part remain visible")]
-fn then_material_browser_tools_and_part(_world: &mut BddWorld) {
-    expect::not_implemented("the Tools ribbon and active part remain visible");
-}
-
 #[then(
     "the menu lists New, Open, Save, Undo, Redo, Home, Projects, Update, Select, Refine Appearance, Material Browser, Materials, Appearance Browser, Appearance Override, Adjust, Clear, Parameters, Design Doctor, Print, iProperties, Return, and Measure"
 )]

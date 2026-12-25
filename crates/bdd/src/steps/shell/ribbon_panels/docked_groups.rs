@@ -177,7 +177,7 @@ pub(super) fn open_group(world: &mut BddWorld, step: &Step) {
 }
 
 /// The button of the open panel has the color of a selected control.
-fn expect_blue(world: &mut BddWorld, panel: &str) {
+pub(super) fn expect_blue(world: &mut BddWorld, panel: &str) {
     // The open window has a title with the same name.
     let place = view(world).strip_place(panel);
     let place = place.expect("a button on the screen");
@@ -271,8 +271,8 @@ fn commands_are_left(world: &mut BddWorld) {
 
 #[when("the user selects a face in the viewport outside the command list")]
 fn choose_face(world: &mut BddWorld) {
-    let [x, y] = crate::steps::part::part_viewport_center(world);
-    world.click_at([x - 45, y]).expect("click a face");
+    let face = drive::face_of_block(world);
+    world.click_at(face).expect("click a face");
 }
 
 #[then("the face is highlighted with a one-face selection indicator")]

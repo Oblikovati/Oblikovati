@@ -58,6 +58,10 @@ pub(super) struct RuntimeFrameState {
     pub(super) front_window: Option<u64>,
     /// The sketch edits of the windows that are not in front.
     pub(super) parked_sketches: std::collections::BTreeMap<u64, edited_sketch::EditedSketch>,
+    /// The drawings that hold the updates of their views.
+    pub(super) deferred_drawings: std::collections::BTreeSet<u64>,
+    /// The document windows that share the document area with the one in front.
+    pub(super) tiled_windows: super::window_tiles::TiledWindows,
     /// The user edits a 2D sketch of the active document.
     pub(super) in_sketch: bool,
     /// The environment that the open sketch gave to the workspace.
@@ -111,6 +115,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketch_pick: Option<super::sketch_pick_cue::SketchPick>,
     /// The report of the running Measure command.
     pub(super) measure_rows: Vec<String>,
+    pub(super) model_measure: Option<shell_actions::model_measure::ModelMeasure>,
     pub(super) dimension_value_request: Option<oblikovati_gui::GuiDimensionValueRequest>,
     pub(super) viewport_menu: marking_menu::ViewportMenuState,
     pub(super) annotations: Vec<oblikovati_command_core::SketchAnnotation>,

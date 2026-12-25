@@ -176,6 +176,7 @@ impl NativeLoopContext {
         }
         self.refresh_compiler_resources(&gui_output.draws.resources)?;
         desktop.draw_requested_pictures(&self.renderer);
+        desktop.draw_window_tiles(&self.renderer);
         upload_viewport_state(&mut self.view, desktop, &mut self.state.last_title)?;
         update_accessibility(&mut self.accessibility, &self.view, desktop, extent)?;
         self.state.summary.attempts = self.state.summary.attempts.saturating_add(1);
