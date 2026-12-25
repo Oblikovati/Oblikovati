@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The layout of a general table: title, headings, rows, and the sections of a wrapped table.
 
-use super::{SheetPen, TEXT_HEIGHT_MM, estimated_width_mm, text_at};
+use super::{SheetPen, TEXT_HEIGHT_MM, estimated_width_mm, table_values::shown_value, text_at};
 use crate::model::{
     DrawingGeneralTableDefinition, TableAutoWrapMode, TableColumnDefinition, TableDirection,
     TableHeadingPlacement, TableJustification, TableRowDefinition, TableWrapDirection,
@@ -20,35 +20,34 @@ pub(super) fn draw(pen: &mut dyn SheetPen, table: &DrawingGeneralTableDefinition
         row_mm: ROW_MM * table.line_spacing,
         width_mm: table.columns.iter().map(|column| column.width_mm).sum(),
     };
-    let mut top = 0.0;
-    if table.show_title {
-        layout.title(pen);
-        top -= layout.row_mm;
-    }
     let step = match table.wrap_direction {
         TableWrapDirection::Right => layout.width_mm,
         TableWrapDirection::Left => -layout.width_mm,
     };
     for (index, rows) in sections(table).iter().enumerate() {
-        layout.section(pen, [index as f64 * step, top], rows);
+        layout.section(pen, index as f64 * step, rows);
     }
 }
 
-/// The topmost table of a sheet at a point, as its position among the tables of the sheet.
-pub(in crate::slices) fn table_at(
-    tables: &[&DrawingGeneralTableDefinition],
+/// The smallest rectangle around a table on its sheet; `None` for a table without a stroke.
+pub(in crate::slices) fn bounds(table: &DrawingGeneralTableDefinition) -> Option<[[f64; 2]; 2]> {
+    let mut drawn = SheetScene::empty("", [0.0; 2]);
+    draw(&mut drawn, table);
+    let points = drawn.strokes.iter().flat_map(|(_, points)| points);
+    drawing_view_bounds(points.copied())
+}
+
+/// The topmost table of a sheet at a point.
+pub(in crate::slices) fn table_at<'a>(
+    tables: &[&'a DrawingGeneralTableDefinition],
     [x, y]: [f64; 2],
-) -> Option<usize> {
-    let is_inside = |table: &&DrawingGeneralTableDefinition| {
-        let mut drawn = SheetScene::empty("", [0.0; 2]);
-        draw(&mut drawn, table);
-        let points = drawn.strokes.iter().flat_map(|(_, points)| points);
-        let bounds = drawing_view_bounds(points.copied());
-        bounds.is_some_and(|[low, high]| {
+) -> Option<&'a DrawingGeneralTableDefinition> {
+    let is_inside = |table: &&&DrawingGeneralTableDefinition| {
+        bounds(table).is_some_and(|[low, high]| {
             (low[0]..=high[0]).contains(&x) && (low[1]..=high[1]).contains(&y)
         })
     };
-    tables.iter().rposition(is_inside)
+    tables.iter().rev().find(is_inside).copied()
 }
 
 /// The visible rows in the order of the table, divided where the table wraps.
@@ -88,13 +87,9 @@ struct TableLayout<'a> {
 }
 
 impl TableLayout<'_> {
-    fn title(&self, pen: &mut dyn SheetPen) {
-        self.outline(pen, [0.0, 0.0], [self.width_mm, -self.row_mm]);
-        let middle = [0.5 * self.width_mm, -0.5 * self.row_mm];
-        self.label(pen, middle, &self.table.title);
-    }
-
-    fn section(&self, pen: &mut dyn SheetPen, [left, top]: [f64; 2], rows: &[&TableRowDefinition]) {
+    /// The title and the headings belong to each section. The title is on the far side of the
+    /// headings, thus it is below them when the headings are below the rows.
+    fn section(&self, pen: &mut dyn SheetPen, left: f64, rows: &[&TableRowDefinition]) {
         let mut rows: Vec<_> = rows.iter().map(|row| Some(*row)).collect();
         if self.table.direction == TableDirection::BottomUp {
             rows.reverse();
@@ -104,9 +99,27 @@ impl TableLayout<'_> {
             TableHeadingPlacement::Bottom => rows.push(None),
             TableHeadingPlacement::None => {}
         }
+        let is_below = self.table.heading_placement == TableHeadingPlacement::Bottom;
+        let has_title = self.table.show_title;
+        let above = usize::from(has_title && !is_below);
         for (index, row) in rows.iter().enumerate() {
-            self.band(pen, [left, top - index as f64 * self.row_mm], *row);
+            self.band(pen, [left, self.top_of(above + index)], *row);
         }
+        if has_title {
+            let place = if is_below { rows.len() } else { 0 };
+            self.title(pen, [left, self.top_of(place)]);
+        }
+    }
+
+    fn top_of(&self, band: usize) -> f64 {
+        -(band as f64) * self.row_mm
+    }
+
+    fn title(&self, pen: &mut dyn SheetPen, [left, top]: [f64; 2]) {
+        let end = [left + self.width_mm, top - self.row_mm];
+        self.outline(pen, [left, top], end);
+        let middle = [left + 0.5 * self.width_mm, top - 0.5 * self.row_mm];
+        self.label(pen, middle, &self.table.title);
     }
 
     /// One row of cells, or the headings when `row` is `None`.
@@ -114,11 +127,11 @@ impl TableLayout<'_> {
         for (index, column) in self.table.columns.iter().enumerate() {
             self.outline(pen, [x, y], [x + column.width_mm, y - self.row_mm]);
             let cell = match row {
-                None => (column.heading.as_str(), column.heading_justification),
-                Some(row) => (
-                    row.cells.get(index).map_or("", String::as_str),
-                    column.value_justification,
-                ),
+                None => (column.heading.clone(), column.heading_justification),
+                Some(row) => {
+                    let text = row.cells.get(index).map_or("", String::as_str);
+                    (shown_value(column, text), column.value_justification)
+                }
             };
             self.cell(pen, [x, y - 0.5 * self.row_mm], column, cell);
             x += column.width_mm;
@@ -130,21 +143,22 @@ impl TableLayout<'_> {
         pen: &mut dyn SheetPen,
         [left, middle]: [f64; 2],
         column: &TableColumnDefinition,
-        (text, justification): (&str, TableJustification),
+        (text, justification): (String, TableJustification),
     ) {
-        let half = 0.5 * estimated_width_mm(text, TEXT_HEIGHT_MM);
+        let half = 0.5 * estimated_width_mm(&text, TEXT_HEIGHT_MM);
         let x = match justification {
             TableJustification::Left => left + CELL_MARGIN_MM + half,
             TableJustification::Center => left + 0.5 * column.width_mm,
             TableJustification::Right => left + column.width_mm - CELL_MARGIN_MM - half,
         };
-        self.label(pen, [x, middle], text);
+        self.label(pen, [x, middle], &text);
     }
 
     fn label(&self, pen: &mut dyn SheetPen, at: [f64; 2], text: &str) {
         if !text.is_empty() {
             pen.text(SheetText {
                 centred: true,
+                clockwise_deg: f64::from(self.table.rotation_deg),
                 ..text_at(INK, self.on_sheet(at), text)
             });
         }

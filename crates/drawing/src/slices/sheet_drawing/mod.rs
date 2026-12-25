@@ -13,16 +13,18 @@ mod general_table;
 mod items;
 mod ordinates;
 mod scene;
+mod table_values;
 #[cfg(test)]
 mod tests;
 mod text_notes;
+mod text_wrap;
 
 use annotations::ViewBounds;
 pub(super) use annotations::{LINE_PITCH, draw_annotations, draw_parts_lists};
 pub(super) use callouts::draw_callouts;
 pub(super) use dimension_graphics::draw_dimension;
 pub(super) use frame::draw_frame;
-pub(super) use general_table::table_at;
+pub(super) use general_table::{bounds as table_bounds, table_at};
 pub(super) use ordinates::draw_ordinates;
 pub(super) use scene::{sheet_scene, shown_curves};
 

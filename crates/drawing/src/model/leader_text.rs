@@ -1,83 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Persisted drawing leader text notes, unit attribute overrides, and document operations.
+//! Persisted drawing leader text notes and document operations.
 use super::{
     DrawingAnnotationDefinition, DrawingArrowheadStyle, DrawingDocument, DrawingError,
-    DrawingTextStyleRun, text_note::resolved_runs, validation::require_label,
+    DrawingLeaderUnitAttributes, DrawingTextStyleRun, text_note::resolved_runs,
+    validation::require_label,
 };
 use serde::{Deserialize, Serialize};
 
-/// Per-leader unit attribute overrides shown in the Edit Unit Attributes dialog.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DrawingLeaderUnitAttributes {
-    #[serde(default = "default_true")]
-    pub use_standards_notation: bool,
-    #[serde(default = "default_mm")]
-    pub primary_linear_units: String,
-    #[serde(default = "default_period")]
-    pub primary_decimal_marker: String,
-    #[serde(default)]
-    pub primary_unit_string: bool,
-    #[serde(default = "default_true")]
-    pub primary_leading_zeros: bool,
-    #[serde(default)]
-    pub primary_trailing_zeros: bool,
-    #[serde(default)]
-    pub alternate_units_enabled: bool,
-    #[serde(default = "default_in")]
-    pub alternate_linear_units: String,
-    #[serde(default = "default_period")]
-    pub alternate_decimal_marker: String,
-    #[serde(default)]
-    pub alternate_unit_string: bool,
-    #[serde(default = "default_true")]
-    pub alternate_leading_zeros: bool,
-    #[serde(default)]
-    pub alternate_trailing_zeros: bool,
-    #[serde(default = "default_display_style")]
-    pub alternate_display_style: String,
-    #[serde(default = "default_precision")]
-    pub alternate_precision: u8,
-}
-
-impl Default for DrawingLeaderUnitAttributes {
-    fn default() -> Self {
-        Self {
-            use_standards_notation: true,
-            primary_linear_units: default_mm(),
-            primary_decimal_marker: default_period(),
-            primary_unit_string: false,
-            primary_leading_zeros: true,
-            primary_trailing_zeros: false,
-            alternate_units_enabled: false,
-            alternate_linear_units: default_in(),
-            alternate_decimal_marker: default_period(),
-            alternate_unit_string: false,
-            alternate_leading_zeros: true,
-            alternate_trailing_zeros: false,
-            alternate_display_style: default_display_style(),
-            alternate_precision: default_precision(),
-        }
-    }
-}
-
 fn default_true() -> bool {
     true
-}
-fn default_mm() -> String {
-    "mm".into()
-}
-fn default_in() -> String {
-    "in".into()
-}
-fn default_period() -> String {
-    "Period".into()
-}
-fn default_display_style() -> String {
-    "[Primary]".into()
-}
-fn default_precision() -> u8 {
-    2
 }
 
 /// Persisted drawing leader text note attached to a drawing-view edge or sheet location.

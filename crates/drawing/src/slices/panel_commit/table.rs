@@ -58,7 +58,7 @@ fn count(input: &PanelInput, id: &str, least: usize) -> Result<usize, DomainErro
 
 pub(in crate::slices) const HEADINGS: &[&str] = &["Top", "Bottom", "No Heading"];
 
-pub(super) fn heading_label(placement: TableHeadingPlacement) -> &'static str {
+fn heading_label(placement: TableHeadingPlacement) -> &'static str {
     match placement {
         TableHeadingPlacement::Top => HEADINGS[0],
         TableHeadingPlacement::Bottom => HEADINGS[1],
@@ -66,7 +66,7 @@ pub(super) fn heading_label(placement: TableHeadingPlacement) -> &'static str {
     }
 }
 
-pub(super) fn heading(choice: &str) -> Result<TableHeadingPlacement, DomainError> {
+fn heading(choice: &str) -> Result<TableHeadingPlacement, DomainError> {
     use TableHeadingPlacement as P;
     let mut placements = [P::Top, P::Bottom, P::None].into_iter();
     let found = placements.find(|placement| heading_label(*placement) == choice);

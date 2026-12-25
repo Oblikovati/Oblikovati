@@ -83,6 +83,21 @@ fn the_table_panel_reads_a_csv_file_with_and_without_headings() {
 }
 
 #[test]
+fn a_source_replaces_the_numbers_of_columns_and_rows() {
+    let shown = |tool: &dyn InteractiveTool| {
+        let sections = tool.panel_spec().sections;
+        let controls = sections.iter().flat_map(|section| &section.controls);
+        controls.map(|it| it.id().to_owned()).collect::<Vec<_>>()
+    };
+    let mut tool = started("Drawing.GeneralTable", &[]);
+    let fields = shown(tool.as_ref());
+    assert_eq!(fields[..4], ["source", "select_view", "browse", "columns"]);
+    set(&mut tool, "source", text("cuts.csv"));
+    let fields = shown(tool.as_ref());
+    assert_eq!(fields[3..5], ["first_row_headings", "title"]);
+}
+
+#[test]
 fn the_table_panel_refuses_a_count_that_is_not_a_table() {
     for count in ["0", "2.5", "many", "1000000"] {
         let mut doc = DrawingDocument::new();

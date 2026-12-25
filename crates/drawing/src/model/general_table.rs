@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Persisted drawing general table definition, sorting, column reordering, and document CRUD.
+//! Persisted drawing general table definition and document CRUD.
 pub use super::general_table_types::{
     TableAutoWrapMode, TableColumnUnitFormat, TableDirection, TableHeadingPlacement,
     TableJustification, TableWrapDirection,
@@ -56,13 +56,6 @@ pub enum TableDataSource {
         #[serde(default)]
         last_snapshot: Vec<Vec<String>>,
     },
-}
-
-/// Sort key specification used by Sort Table.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TableSortKey {
-    pub column_index: usize,
-    pub ascending: bool,
 }
 
 /// Complete persisted definition of a drawing general table.
@@ -211,91 +204,23 @@ impl DrawingGeneralTableDefinition {
                 "general table columns: expected at least one column".into(),
             ));
         }
-        Ok(())
+        self.validate_sizes()
     }
 
-    /// Move column at `index` one slot earlier, keeping every row's cell values aligned.
-    pub fn move_column_up(&mut self, index: usize) -> bool {
-        if index == 0 || index >= self.columns.len() {
-            return false;
-        }
-        self.columns.swap(index - 1, index);
-        for row in &mut self.rows {
-            if row.cells.len() < self.columns.len() {
-                row.cells.resize(self.columns.len(), String::new());
-            }
-            row.cells.swap(index - 1, index);
-        }
-        true
-    }
-
-    /// Move column at `index` one slot later, keeping every row's cell values aligned.
-    pub fn move_column_down(&mut self, index: usize) -> bool {
-        if index + 1 >= self.columns.len() {
-            return false;
-        }
-        self.move_column_up(index + 1)
-    }
-
-    /// Insert a new blank local row immediately after `after_row_index` (or at the end).
-    pub fn insert_row_after(&mut self, after_row_index: usize) {
-        let insert_at = (after_row_index + 1).min(self.rows.len());
-        self.rows.insert(
-            insert_at,
-            TableRowDefinition {
-                cells: vec![String::new(); self.columns.len()],
-                visible: true,
-                wrap_at_row: false,
-                source_derived: false,
-                source_key: None,
-                static_value: false,
-            },
-        );
-    }
-
-    /// Remove a row if it is not source-derived.
-    pub fn remove_row(&mut self, index: usize) -> bool {
-        if let Some(row) = self.rows.get(index)
-            && !row.source_derived
-        {
-            self.rows.remove(index);
-            return true;
-        }
-        false
-    }
-
-    /// Sort data rows in place according to ordered sort keys.
-    pub fn sort_rows(&mut self, keys: &[TableSortKey]) {
-        if keys.is_empty() {
-            return;
-        }
-        self.rows.sort_by(|a, b| {
-            for key in keys {
-                let va = a
-                    .cells
-                    .get(key.column_index)
-                    .map(String::as_str)
-                    .unwrap_or("");
-                let vb = b
-                    .cells
-                    .get(key.column_index)
-                    .map(String::as_str)
-                    .unwrap_or("");
-                let ord = match (va.parse::<f64>(), vb.parse::<f64>()) {
-                    (Ok(na), Ok(nb)) => na.total_cmp(&nb),
-                    _ => va.cmp(vb),
+    fn validate_sizes(&self) -> Result<(), DrawingError> {
+        let widths = self.columns.iter().map(|column| column.width_mm);
+        for (index, size) in [self.line_spacing].into_iter().chain(widths).enumerate() {
+            if !(size.is_finite() && size > 0.0) {
+                let name = match index {
+                    0 => "line spacing".to_owned(),
+                    column => format!("width of column {column}"),
                 };
-                if ord != std::cmp::Ordering::Equal {
-                    return if key.ascending { ord } else { ord.reverse() };
-                }
+                return Err(DrawingError(format!(
+                    "general table {name}: expected a positive number, got {size}"
+                )));
             }
-            std::cmp::Ordering::Equal
-        });
-    }
-
-    /// Rotate the table by `delta_deg` (+90 for CW, -90 for CCW).
-    pub fn rotate_by(&mut self, delta_deg: i32) {
-        self.rotation_deg = (self.rotation_deg + delta_deg).rem_euclid(360);
+        }
+        Ok(())
     }
 }
 
@@ -398,14 +323,5 @@ impl DrawingDocument {
             }
         }
         Ok(updated)
-    }
-
-    pub fn delete_general_table(&mut self, sheet: usize, name: &str) -> Result<bool, DrawingError> {
-        let sheet_recipe = self.sheet_mut(sheet)?;
-        let before = sheet_recipe.annotations.len();
-        sheet_recipe.annotations.retain(|ann| {
-            !matches!(ann, DrawingAnnotationDefinition::GeneralTable(existing) if existing.name == name)
-        });
-        Ok(sheet_recipe.annotations.len() < before)
     }
 }

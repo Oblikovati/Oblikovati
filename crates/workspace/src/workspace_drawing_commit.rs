@@ -50,6 +50,22 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
+    /// Open the window for the arrowhead of a leader text of the active sheet.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// let refused = workspace.edit_leader_arrowhead_in_repl("LEADER:1");
+    /// assert!(refused.is_err(), "no drawing is open");
+    /// ```
+    pub fn edit_leader_arrowhead_in_repl(
+        &mut self,
+        name: &str,
+    ) -> Result<PropertyPanelSpec, WorkspaceError> {
+        self.open_drawing_tool(|drawing| DrawingCommandSlice::leader_arrowhead_tool(drawing, name))
+    }
+
     /// The panel with the values that the dimension has now in the model.
     fn dimension_tool(&mut self, name: &str) -> Result<Box<dyn InteractiveTool>, WorkspaceError> {
         let drawing = self.drawing_in_front()?.clone();
@@ -89,23 +105,6 @@ impl<F: DocumentFiles> Workspace<F> {
         ordinal: u64,
     ) -> Result<PropertyPanelSpec, WorkspaceError> {
         self.open_drawing_tool(|drawing| DrawingCommandSlice::view_tool(drawing, ordinal))
-    }
-
-    /// Open the panel of the table at a point of the active sheet. The result is `None` where the
-    /// sheet has no table; the open tool then stays.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
-    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
-    /// assert!(workspace.edit_table_in_repl([10.0, 10.0]).is_err(), "no drawing is open");
-    /// ```
-    pub fn edit_table_in_repl(
-        &mut self,
-        point_mm: [f64; 2],
-    ) -> Result<Option<PropertyPanelSpec>, WorkspaceError> {
-        let found = DrawingCommandSlice::table_tool_at(self.drawing_in_front()?, point_mm)?;
-        Ok(found.map(|tool| self.install_drawing_tool(tool)))
     }
 
     /// Open the panel of a sheet of the active drawing, with the values of the sheet. `ordinal` is
@@ -401,11 +400,19 @@ fn source_text<F: DocumentFiles>(
     if path.is_empty() {
         return Ok(None);
     }
+    table_source(ws, path).map(Some)
+}
+
+/// The text of a file that has the rows of a table.
+pub(crate) fn table_source<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    path: &str,
+) -> Result<String, WorkspaceError> {
     let bytes = ws.files_mut().read(Path::new(path));
     let bytes =
         bytes.map_err(|cause| WorkspaceError::Io(format!("table source {path:?}: {cause}")))?;
     let text = String::from_utf8(bytes);
     let refusal =
         |cause| WorkspaceError::Codec(format!("table source {path:?}: expected UTF-8: {cause}"));
-    text.map(Some).map_err(refusal)
+    text.map_err(refusal)
 }

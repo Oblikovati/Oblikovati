@@ -3,7 +3,7 @@ use super::*;
 use crate::DrawingSheetModel;
 use crate::model::{
     DrawingDimensionDefinition, DrawingDimensionKind, DrawingDocument,
-    DrawingGeneralTableDefinition, TableAutoWrapMode,
+    DrawingGeneralTableDefinition, TableAutoWrapMode, TableHeadingPlacement,
 };
 use oblikovati_foundation::SheetScene;
 
@@ -130,6 +130,35 @@ fn sheet_drawing_wraps_a_general_table_and_does_not_show_hidden_rows() {
     let [first, second] = ["row 1", "row 4"].map(|text| place_of(&scene, text));
     assert_eq!([second[0] - first[0], second[1] - first[1]], [112.0, 0.0]);
     assert!(scene.texts.iter().all(|text| text.text != "row 0"));
+    let titles = scene.texts.iter().filter(|text| text.text == "TABLE");
+    assert_eq!(titles.count(), 2, "each section repeats the title");
+}
+
+#[test]
+fn sheet_drawing_puts_the_title_below_the_headings_that_are_below_the_rows() {
+    let mut table = table(2);
+    table.heading_placement = TableHeadingPlacement::Bottom;
+    let scene = drawn(&table);
+    let heights = ["row 0", "row 1", "Column 1", "TABLE"].map(|text| place_of(&scene, text)[1]);
+    assert_eq!(heights, [216.0, 208.0, 200.0, 192.0]);
+    table.heading_placement = TableHeadingPlacement::None;
+    let scene = drawn(&table);
+    assert_eq!(place_of(&scene, "TABLE")[1], 216.0);
+    assert!(scene.texts.iter().all(|text| text.text != "Column 1"));
+}
+
+#[test]
+fn sheet_drawing_turns_the_texts_of_a_table_with_its_grid() {
+    let mut table = table(1);
+    table.rotation_deg = 90;
+    let scene = drawn(&table);
+    assert!(scene.texts.iter().all(|text| text.clockwise_deg == 90.0));
+    let [x, y] = place_of(&scene, "TABLE");
+    // tol:test
+    assert!(
+        (x - 76.0).abs() < 1e-9 && (y - 164.0).abs() < 1e-9,
+        "{x} {y}"
+    );
 }
 
 #[test]

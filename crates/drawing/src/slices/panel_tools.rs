@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panels of the items that are on a drawing now, with the values of the items.
 
-use super::{DrawingCommandSlice, panel_commit, sheet_drawing, view_panel};
+use super::{DrawingCommandSlice, panel_commit, view_panel};
 use crate::{model::DrawingDocument, models::DrawingModels};
 use oblikovati_command_core::InteractiveTool;
 use oblikovati_foundation::DomainError;
@@ -37,6 +37,36 @@ impl DrawingCommandSlice {
         is_first: bool,
     ) -> Result<Box<dyn InteractiveTool>, DomainError> {
         panel_commit::dimension_arrowhead_tool(doc, name, is_first)
+    }
+
+    /// The window for the arrowhead of a leader text of the active sheet.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// let empty = DrawingDocument::new();
+    /// assert!(DrawingCommandSlice::leader_arrowhead_tool(&empty, "LEADER:1").is_err());
+    /// ```
+    pub fn leader_arrowhead_tool(
+        doc: &DrawingDocument,
+        name: &str,
+    ) -> Result<Box<dyn InteractiveTool>, DomainError> {
+        panel_commit::leader_arrowhead_tool(doc, name)
+    }
+
+    /// The window for the notation of the values in a note or a leader text of the active sheet.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// let empty = DrawingDocument::new();
+    /// assert!(DrawingCommandSlice::unit_attributes_tool(&empty, "TEXT:1").is_err());
+    /// ```
+    pub fn unit_attributes_tool(
+        doc: &DrawingDocument,
+        name: &str,
+    ) -> Result<Box<dyn InteractiveTool>, DomainError> {
+        panel_commit::unit_attributes_tool(doc, name)
     }
 
     /// The panel of a view of the drawing, with the values that the view has now. `ordinal` is the
@@ -122,26 +152,6 @@ impl DrawingCommandSlice {
         is_first: bool,
     ) -> Result<Box<dyn InteractiveTool>, DomainError> {
         panel_commit::arrowhead_tool(doc, name, is_first)
-    }
-
-    /// The panel of the table at a point of the active sheet, or `None` where the sheet has no
-    /// table.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
-    /// let tool = DrawingCommandSlice::table_tool_at(&DrawingDocument::new(), [10.0, 10.0]);
-    /// assert!(tool.unwrap().is_none(), "a new sheet has no table");
-    /// ```
-    pub fn table_tool_at(
-        doc: &DrawingDocument,
-        point_mm: [f64; 2],
-    ) -> Result<Option<Box<dyn InteractiveTool>>, DomainError> {
-        let tables = doc.general_tables_on_sheet(doc.active_sheet());
-        let found = sheet_drawing::table_at(&tables, point_mm);
-        found
-            .map(|index| panel_commit::table_tool(doc, index))
-            .transpose()
     }
 
     /// The panel of a note or of a leader text of the active sheet, with the values that it has now.

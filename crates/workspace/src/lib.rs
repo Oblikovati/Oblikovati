@@ -68,6 +68,7 @@ mod workspace_corner_pick;
 mod workspace_curvature_combs;
 mod workspace_desktop;
 mod workspace_drawing_commit;
+mod workspace_drawing_tables;
 mod workspace_edits;
 mod workspace_express;
 mod workspace_express_save;

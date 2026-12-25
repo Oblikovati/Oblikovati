@@ -23,6 +23,7 @@ mod spec_table_annotations;
 mod spec_table_views;
 mod spec_view_fields;
 mod style_editor;
+mod table_tools;
 mod tool;
 mod view_panel;
 mod view_sketches;

@@ -5,19 +5,74 @@ use super::general_table::{
     DrawingGeneralTableDefinition, TableColumnDefinition, TableColumnUnitFormat, TableDataSource,
     TableJustification, TableRowDefinition,
 };
+use std::collections::HashMap;
 
-/// Parse simple comma-separated rows, trimming cell whitespace and ignoring empty trailing lines.
+/// The rows of a CSV file, without the spaces around a cell and without empty lines. A cell in
+/// quotes can contain commas, line breaks, and doubled quotes (RFC 4180).
 pub fn parse_csv_rows(content: &str) -> Vec<Vec<String>> {
-    content
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .map(|line| {
-            line.split(',')
-                .map(|cell| cell.trim().to_owned())
-                .collect::<Vec<_>>()
-        })
-        .collect()
+    let mut reader = CsvReader::default();
+    let mut rest = content.chars().peekable();
+    while let Some(letter) = rest.next() {
+        match (letter, reader.is_quoted) {
+            // Two quotes in a quoted cell are one quote of its text.
+            ('"', true) if rest.next_if_eq(&'"').is_some() => reader.cell.push('"'),
+            ('"', true) => reader.is_quoted = false,
+            ('"', false) if reader.cell.trim().is_empty() => reader.start_quotes(),
+            (',', false) => reader.end_cell(),
+            ('\n', false) => reader.end_row(),
+            _ => reader.cell.push(letter),
+        }
+    }
+    reader.end_row();
+    reader.rows
+}
+
+#[derive(Default)]
+struct CsvReader {
+    rows: Vec<Vec<String>>,
+    row: Vec<String>,
+    cell: String,
+    is_quoted: bool,
+}
+
+impl CsvReader {
+    fn start_quotes(&mut self) {
+        self.cell.clear();
+        self.is_quoted = true;
+    }
+
+    fn end_cell(&mut self) {
+        let cell = std::mem::take(&mut self.cell);
+        self.row.push(cell.trim().to_owned());
+    }
+
+    fn end_row(&mut self) {
+        self.end_cell();
+        let row = std::mem::take(&mut self.row);
+        if row.len() > 1 || !row[0].is_empty() {
+            self.rows.push(row);
+        }
+    }
+}
+
+/// The rows below the headings, each with one cell for each column.
+fn data_rows(rows: Vec<Vec<String>>, columns: usize) -> Vec<Vec<String>> {
+    let filled = rows.into_iter().skip(1).map(|mut row| {
+        row.resize(columns, String::new());
+        row
+    });
+    filled.collect()
+}
+
+fn source_row(key: usize, cells: Vec<String>) -> TableRowDefinition {
+    TableRowDefinition {
+        cells,
+        visible: true,
+        wrap_at_row: false,
+        source_derived: true,
+        source_key: Some(key),
+        static_value: false,
+    }
 }
 
 impl DrawingGeneralTableDefinition {
@@ -49,117 +104,61 @@ impl DrawingGeneralTableDefinition {
                 unit_format: TableColumnUnitFormat::default(),
             })
             .collect();
-        let data_rows: Vec<Vec<String>> = parsed
-            .into_iter()
-            .skip(1)
-            .map(|mut row| {
-                row.resize(col_count, String::new());
-                row
-            })
-            .collect();
-        let rows: Vec<TableRowDefinition> = data_rows
-            .iter()
-            .enumerate()
-            .map(|(source_idx, cells)| TableRowDefinition {
-                cells: cells.clone(),
-                visible: true,
-                wrap_at_row: false,
-                source_derived: true,
-                source_key: Some(source_idx),
-                static_value: false,
-            })
-            .collect();
+        let data = data_rows(parsed, col_count);
         let mut table = Self::empty(name, origin_mm, col_count, 0);
         table.columns = columns;
-        table.rows = rows;
+        let rows = data.iter().cloned().enumerate();
+        table.rows = rows.map(|(key, cells)| source_row(key, cells)).collect();
         table.source = TableDataSource::Csv {
             path: path.into(),
             use_first_row_as_headers,
-            last_snapshot: data_rows,
+            last_snapshot: data,
         };
         Ok(table)
     }
 
-    /// Return whether the external CSV file on disk differs from the stored snapshot.
-    pub fn is_csv_out_of_date(&self) -> bool {
-        let TableDataSource::Csv {
-            path,
-            last_snapshot,
-            ..
-        } = &self.source
-        else {
+    /// True when the source file has other rows than at the last update.
+    pub fn differs_from_csv(&self, content: &str) -> bool {
+        let TableDataSource::Csv { last_snapshot, .. } = &self.source else {
             return false;
         };
-        let Ok(content) = std::fs::read_to_string(path) else {
-            return false;
-        };
-        let parsed = parse_csv_rows(&content);
-        let col_count = self.columns.len().max(1);
-        let current_data: Vec<Vec<String>> = parsed
-            .into_iter()
-            .skip(1)
-            .map(|mut row| {
-                row.resize(col_count, String::new());
-                row
-            })
-            .collect();
-        current_data != *last_snapshot
+        let rows = parse_csv_rows(content);
+        !rows.is_empty() && data_rows(rows, self.columns.len()) != *last_snapshot
     }
 
-    /// Reconcile CSV updates while preserving row ordering (e.g. sorting) and locally inserted rows.
+    /// Take the rows of the source file. The order of the rows, the rows of the user, and the
+    /// static rows stay; a row that is not in the file now goes away.
     pub fn apply_csv_update(&mut self, content: &str) -> bool {
-        let TableDataSource::Csv { last_snapshot, .. } = &mut self.source else {
+        if !self.differs_from_csv(content) {
             return false;
+        }
+        let data = data_rows(parse_csv_rows(content), self.columns.len());
+        let is_there = |row: &TableRowDefinition| {
+            row.static_value || row.source_key.is_none_or(|key| key < data.len())
         };
-        let parsed = parse_csv_rows(content);
-        if parsed.is_empty() {
-            return false;
+        self.rows.retain(is_there);
+        let places = self.rows.iter().enumerate();
+        let places = places.filter_map(|(place, row)| Some((row.source_key?, place)));
+        let places: HashMap<usize, usize> = places.collect();
+        for (key, cells) in data.iter().enumerate() {
+            self.follow_source(key, places.get(&key), cells);
         }
-        let col_count = self.columns.len().max(1);
-        let new_data: Vec<Vec<String>> = parsed
-            .into_iter()
-            .skip(1)
-            .map(|mut row| {
-                row.resize(col_count, String::new());
-                row
-            })
-            .collect();
-        if new_data == *last_snapshot {
-            return false;
+        if let TableDataSource::Csv { last_snapshot, .. } = &mut self.source {
+            *last_snapshot = data;
         }
-        let col_order: Vec<usize> = self.columns.iter().map(|c| c.id).collect();
-        for row in &mut self.rows {
-            if let Some(src_idx) = row.source_key
-                && row.source_derived
-                && !row.static_value
-                && let Some(src_cells) = new_data.get(src_idx)
-            {
-                row.cells = col_order
-                    .iter()
-                    .map(|&cid| src_cells.get(cid).cloned().unwrap_or_default())
-                    .collect();
-            }
-        }
-        let existing_keys: std::collections::HashSet<usize> =
-            self.rows.iter().filter_map(|r| r.source_key).collect();
-        for (src_idx, src_cells) in new_data.iter().enumerate() {
-            if !existing_keys.contains(&src_idx) {
-                let cells = col_order
-                    .iter()
-                    .map(|&cid| src_cells.get(cid).cloned().unwrap_or_default())
-                    .collect();
-                self.rows.push(TableRowDefinition {
-                    cells,
-                    visible: true,
-                    wrap_at_row: false,
-                    source_derived: true,
-                    source_key: Some(src_idx),
-                    static_value: false,
-                });
-            }
-        }
-        *last_snapshot = new_data;
         true
+    }
+
+    /// Put the cells of the source in their row, or in a new row at the end.
+    fn follow_source(&mut self, key: usize, place: Option<&usize>, source: &[String]) {
+        let cell = |column: &TableColumnDefinition| source.get(column.id).cloned();
+        let cells = self.columns.iter().map(|it| cell(it).unwrap_or_default());
+        let cells = cells.collect();
+        match place.and_then(|place| self.rows.get_mut(*place)) {
+            Some(row) if row.static_value => {}
+            Some(row) => row.cells = cells,
+            None => self.rows.push(source_row(key, cells)),
+        }
     }
 }
 

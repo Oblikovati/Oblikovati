@@ -57,6 +57,19 @@ fn the_second_line_of_a_note_that_reads_downward_is_to_the_left() {
 }
 
 #[test]
+fn a_note_in_a_box_starts_below_its_upper_side_and_breaks_its_lines() {
+    let mut note = DrawingTextNoteDefinition::new("", [0.0; 2], "Hull inspection note");
+    note.place_in_box([90.0, 40.0], [50.0, 80.0]);
+    assert_eq!(note.position_mm, [50.0, 80.0 - note.text_height_mm()]);
+    assert_eq!(note.box_width_mm(), Some(40.0));
+    note.place_in_box([50.0, 40.0], [70.0, 80.0]);
+    let scene = scene_of(note);
+    let lines = texts_of(&scene, "TEXT:1");
+    let lines: Vec<_> = lines.iter().map(|line| line.text.trim_end()).collect();
+    assert_eq!(lines, ["Hull", "inspection", "note"]);
+}
+
+#[test]
 fn a_leader_has_its_arrowhead_and_no_arrowhead_when_the_user_selects_none() {
     let strokes = |style| {
         let mut doc = DrawingDocument::new();
