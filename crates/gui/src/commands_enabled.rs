@@ -2,6 +2,8 @@
 use super::*;
 #[path = "commands/dispatchable.rs"]
 mod dispatchable;
+#[path = "commands/drawing_enabled.rs"]
+pub(super) mod drawing_enabled;
 #[path = "commands/extrude_enabled.rs"]
 mod extrude_enabled;
 #[path = "commands/sketch_enabled.rs"]
@@ -16,7 +18,12 @@ impl GuiShellAction {
         match self {
             Self::Command(id) => {
                 let target = crate::declarative::in_place_return::has_target(id, state);
-                state.document.is_some() && !state.transaction_open && target.unwrap_or(true)
+                let held = state.drawing_updates_deferred
+                    && drawing_enabled::drawing_command_needs_model(id);
+                state.document.is_some()
+                    && !held
+                    && !state.transaction_open
+                    && target.unwrap_or(true)
             }
             Self::OpenTeamWebInBrowser(_) => true,
             Self::OpenDocumentFolder(document) => state

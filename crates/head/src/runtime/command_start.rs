@@ -60,6 +60,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn start_command(&mut self, command_id: &str) -> Result<(), String> {
         let command_id = shell_actions::command_names::panel_name(command_id);
+        self.refuse_deferred_command(command_id)?;
         if self.workspace.start_addin_command(command_id)?
             || self.try_builtin_workspace_command(command_id)?
             || self.try_spatial_sketch_command(command_id)?

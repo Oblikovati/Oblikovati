@@ -58,6 +58,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.write_document_settings(document, &before, &after)?;
         let options = &mut self.workspace.preferences_mut().options;
         options.auto_recompute_downstream = after.recompute;
+        if after.defer_updates != before.defer_updates {
+            self.set_drawing_defers_updates(after.defer_updates == Some(true));
+        }
         let units = &after.units;
         let (length, angle) = (&units.length_unit, &units.angle_unit);
         Ok(format!("Applied Document Settings ({length}/{angle})"))
@@ -108,6 +111,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.read_reply(METHOD_VIEW_LIST_DISPLAY_MODES, &nothing)?;
         let modes = modes.modes.unwrap_or_default().into_iter();
         let display = GetDisplaySettingsArgs::default();
+        let defer_updates = self.drawing_defers_updates();
         Ok(GuiDocumentSettings {
             display: self.read_reply(METHOD_DOCUMENT_GET_DISPLAY_SETTINGS, &display)?,
             display_modes: modes.map(|it| (it.name, it.mode)).collect(),
@@ -118,7 +122,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .preferences()
                 .options
                 .auto_recompute_downstream,
-            tolerances: Some(self.read_reply(METHOD_PARAMETERS_GET_SETTINGS, &nothing)?),
+            // A drawing has no parameters, thus the request for their settings fails.
+            tolerances: match defer_updates {
+                Some(_) => None,
+                None => Some(self.read_reply(METHOD_PARAMETERS_GET_SETTINGS, &nothing)?),
+            },
+            defer_updates,
         })
     }
 }

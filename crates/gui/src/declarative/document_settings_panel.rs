@@ -21,6 +21,7 @@ const PROJECTION: &str = "projection";
 const LENGTH: &str = "length_unit";
 const ANGLE: &str = "angle_unit";
 const RECOMPUTE: &str = "auto_recompute";
+const DEFER: &str = "defer_updates";
 const LINEAR: &str = "linear_tolerance";
 const ANGULAR: &str = "angular_tolerance";
 const ORTHOGRAPHIC: &str = "Orthographic";
@@ -76,6 +77,8 @@ pub struct GuiDocumentSettings {
     /// Only a document with sketches has these settings.
     pub sketch: Option<SketchSettings>,
     pub recompute: bool,
+    /// Only a drawing can hold the updates of its views.
+    pub defer_updates: Option<bool>,
     /// Only a document with parameters has these settings.
     pub tolerances: Option<ParameterSettingsInfo>,
 }
@@ -161,9 +164,17 @@ fn standard_controls(settings: &GuiDocumentSettings) -> Vec<PanelControlSpec> {
     let modes = mode.map(|(name, _)| choice(DISPLAY_MODE, "Display Mode", names, name));
     let projections = vec![ORTHOGRAPHIC, PERSPECTIVE];
     let projection = choice(PROJECTION, "Projection", projections, projection);
+    let defer = settings
+        .defer_updates
+        .map(|checked| PanelControlSpec::Toggle {
+            id: DEFER.into(),
+            label: "Defer Updates".into(),
+            checked,
+        });
     std::iter::once(own)
         .chain(modes)
         .chain([projection])
+        .chain(defer)
         .collect()
 }
 
@@ -269,6 +280,7 @@ fn read_control(
 fn read_toggle(id: &str, checked: bool, settings: &mut GuiDocumentSettings) {
     match id {
         RECOMPUTE => settings.recompute = checked,
+        DEFER => settings.defer_updates = Some(checked),
         OWN_DISPLAY if checked => {
             settings.display.display_mode_source = OVERRIDE_DISPLAY_MODE_SOURCE;
         }

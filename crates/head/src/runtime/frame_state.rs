@@ -56,6 +56,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) front_window: Option<u64>,
     /// The sketch edits of the windows that are not in front.
     pub(super) parked_sketches: std::collections::BTreeMap<u64, edited_sketch::EditedSketch>,
+    /// The drawings that hold the updates of their views.
+    pub(super) deferred_drawings: std::collections::BTreeSet<u64>,
     /// The user edits a 2D sketch of the active document.
     pub(super) in_sketch: bool,
     /// The environment that the open sketch gave to the workspace.

@@ -23,6 +23,7 @@ mod component_creation;
 mod component_pattern;
 mod component_placement;
 mod component_properties;
+mod deferred_drawings;
 mod desktop_open;
 pub mod display_host;
 mod document_camera;

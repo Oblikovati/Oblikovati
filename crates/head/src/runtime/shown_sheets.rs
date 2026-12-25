@@ -80,7 +80,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Ok(document) = DocumentId::new(id) else {
             return;
         };
-        let revision = self.workspace.drawing_sheet_revision(document);
+        let mut revision = self.workspace.drawing_sheet_revision(document);
+        if self.frame.deferred_drawings.contains(&id) {
+            // Only a change of the drawing itself counts while it holds its updates.
+            revision
+                .iter_mut()
+                .for_each(|it| it.retain(|row| row.0 == id));
+        }
         let known = self.frame.shown_sheets.get(&id);
         if known.is_some_and(|known| known.revision == revision) {
             return;

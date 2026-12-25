@@ -21,6 +21,7 @@ mod command_words_tests;
 mod component_creation_tests;
 mod component_pattern_tests;
 mod component_properties_tests;
+mod deferred_drawing_tests;
 mod design_view_tests;
 mod dimension_placement_tests;
 mod dimension_properties_tests;
