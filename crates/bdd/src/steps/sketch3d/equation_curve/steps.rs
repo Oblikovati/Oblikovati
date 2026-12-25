@@ -11,12 +11,16 @@ use crate::{
             type_text_checked,
         },
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use oblikovati_api::types::SKETCH3_D_ENTITY_EQUATION_CURVE;
+use std::time::Duration;
 
 const TOOL: &str = "Equation Curve";
+/// A loaded computer needs more than one frame to show a typed character.
+const FIELD_TIME: Duration = Duration::from_secs(3);
 const SYSTEM: &str = "Coordinate System";
 /// The place in the scenario state for the names of the three equations.
 const NAMES: &str = "equation_names";
@@ -210,12 +214,16 @@ fn click_xt_input_field(world: &mut BddWorld) {
 fn xt_input_field_has_keyboard_focus(world: &mut BddWorld) {
     // A key shows where the keyboard goes; the field gets its text back after it.
     type_text_checked(world, "7");
-    let nodes = world.query_widgets().expect("query Equation Curve widgets");
-    let field = nodes.iter().find(|node| node.name == "x(t)");
-    let text = field.map(|node| node.value.clone()).unwrap_or_default();
+    let text = || {
+        let nodes = world.query_widgets().expect("query Equation Curve widgets");
+        let field = nodes.iter().find(|node| node.name == "x(t)");
+        field.map(|node| node.value.clone()).unwrap_or_default()
+    };
+    let typed = wait_for(FIELD_TIME, || text().contains('7').then_some(()));
     assert!(
-        text.contains('7'),
-        "x(t): expected the typed 7, got {text:?}"
+        typed.is_some(),
+        "x(t): expected the typed 7, got {:?}",
+        text()
     );
     enter_text(world, "x(t)", "0");
     click_control(world, "x(t)");
