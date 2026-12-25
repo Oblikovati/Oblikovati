@@ -33,9 +33,10 @@ fn only_a_solid_behind_the_sketch_turns_a_cut() {
 fn a_cylinder_that_touches_the_sketch_plane_is_behind_it() {
     let mut part = fixture();
     let cylinder = serde_json::json!({
-        "kind": "cylinder", "bottom": [1.5, -1.0, -0.5], "top": [1.5, 2.0, -0.5], "radius": 0.5,
+        "kind": "cylinderCone", "bottom": [1.5, -1.0, -0.5], "top": [1.5, 2.0, -0.5],
+        "bottomRadius": 0.5, "topRadius": 0.5,
     });
-    part.add_primitive(cylinder);
+    part.add_primitive(&cylinder);
     assert!(is_behind(&mut part));
 }
 

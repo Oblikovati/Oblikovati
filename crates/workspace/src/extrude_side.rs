@@ -32,7 +32,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// such as "Symmetric".
     fn other_direction(&self) -> Option<(&'static str, String)> {
         let tool = self.repl().active_tool()?;
-        if tool.command_id() != COMMAND || tool.launch_mode() != &ToolLaunchMode::Create {
+        if tool.command_id() != COMMAND || tool.launch_mode() != ToolLaunchMode::Create {
             return None;
         }
         let mut values = tool.commit_values();

@@ -16,6 +16,7 @@ mod drawing_sheet_scene;
 mod drawing_text_values;
 mod drawing_views;
 mod events;
+mod extrude_side;
 mod host;
 mod in_place_session;
 mod in_place_view;

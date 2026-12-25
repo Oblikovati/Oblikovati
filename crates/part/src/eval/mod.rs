@@ -31,9 +31,9 @@ mod machining_tests;
 mod mass;
 mod named_edge_curves;
 mod overlap;
-mod profile_side;
 #[cfg(test)]
 mod overlap_tests;
+mod profile_side;
 mod reference_mesh;
 mod reference_shape;
 #[cfg(test)]
