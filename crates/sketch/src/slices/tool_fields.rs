@@ -110,8 +110,7 @@ const AIMED_WIDTH_FIELDS: &[ToolField] = &[
 pub(crate) fn fields_for(kind: SketchToolKind) -> &'static [ToolField] {
     use SketchToolKind as K;
     match kind {
-        K::Line => const { &[length("primary", "Length", "")] },
-        K::MidpointLine => AIMED_FIELDS,
+        K::Line | K::MidpointLine => AIMED_FIELDS,
         K::Rectangle | K::CenterRectangle => {
             const {
                 &[

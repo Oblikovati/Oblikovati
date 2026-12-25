@@ -88,10 +88,14 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     fn submit_words(&mut self, line: &str) -> CommandLineResult {
+        if let Some(res) = self.undo_line_segment(line) {
+            return res;
+        }
         let res = self.state.submit_repl(&SubmitCommandLineArgs {
             line: line.to_owned(),
         });
-        self.commit_finished_tool(res)
+        let res = self.commit_finished_tool(res);
+        self.place_line_segments(res)
     }
 
     /// Commit the tool that the last step finished. A refused commit gives the tool back.

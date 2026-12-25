@@ -5,9 +5,9 @@
 use super::{
     SketchToolKind, SketchToolSlice, SketchWireSession,
     line_inference::LineInference,
-    tool_eval::{SketchEvalContext, draws_lines, draws_shape, edit_sketch},
+    tool_eval::{SketchEvalContext, continued_arc, draws_lines, draws_shape, edit_sketch},
     tool_place::placement,
-    tool_recipe::{SketchToolRecipe, TANGENT_ARC, ToolPoint},
+    tool_recipe::{CHAIN, SketchToolRecipe, TANGENT_ARC, ToolPoint},
     tool_request::uses_contract,
     tool_session::SketchInteractiveTool,
 };
@@ -105,6 +105,9 @@ fn shape_of(
     parameters: &ParameterSheet,
     inference: Option<LineInference>,
 ) -> Result<Option<Shape>, DomainError> {
+    if let Some(arc) = continued_arc(recipe) {
+        return shape_of(&arc, sketch, parameters, inference);
+    }
     let mut points = recipe.resolve_points(sketch, parameters)?;
     let complete = SketchInteractiveTool::missing_in(recipe).is_none();
     if !complete {
@@ -168,8 +171,9 @@ fn changed_copy(
 
 /// The entities in all selections of a tool or of a constraint.
 fn held_by(values: &PanelValues) -> Vec<SketchEntityId> {
-    let picks = values.values().filter_map(|value| match value {
-        PanelValue::Selection(picks) => Some(picks),
+    let picks = values.iter().filter_map(|(id, value)| match value {
+        // The finished segments of a line chain are not picks of the next segment.
+        PanelValue::Selection(picks) if id != CHAIN => Some(picks),
         _ => None,
     });
     picks

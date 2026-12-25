@@ -56,7 +56,12 @@ pub(super) fn step_fields(recipe: &SketchToolRecipe) -> impl Iterator<Item = &'s
 /// The sizes that the picks give, with the field of each size. The last pick can be the pointer.
 pub(super) fn picked_sizes(kind: SketchToolKind, points: &[ToolPoint]) -> Vec<(&'static str, f64)> {
     use SketchToolKind as K;
-    let [start, end, ..] = points else {
+    // Each segment of a line chain has its own sizes.
+    let first = match kind {
+        K::Line => points.len().saturating_sub(2),
+        _ => 0,
+    };
+    let [start, end, ..] = &points[first..] else {
         return Vec::new();
     };
     let offset = [end.at[0] - start.at[0], end.at[1] - start.at[1]];
@@ -69,6 +74,7 @@ pub(super) fn picked_sizes(kind: SketchToolKind, points: &[ToolPoint]) -> Vec<(&
         (K::Rectangle, _) => sides(1.0),
         (K::CenterRectangle, _) => sides(2.0),
         (K::Circle | K::Polygon | K::Ellipse, _) => vec![("primary", reach)],
+        (K::Line, _) => vec![("primary", reach), ("angle", offset[1].atan2(offset[0]))],
         (_, Some(share)) => match points.get(2) {
             Some(side) => vec![("secondary", width_at(kind, [start.at, end.at], side.at))],
             None => vec![
@@ -125,6 +131,10 @@ pub(super) fn check_pick(
     };
     match after.resolve_points(sketch, sheet) {
         Err(cause) => refused(Some(cause.to_string())),
+        // The second click of a double-click ends the chain at its last corner.
+        Ok(points) if has_zero_size(before, &points) && !before.chain.is_empty() => {
+            SketchPickCheck::DrawsNothing
+        }
         Ok(points) if has_zero_size(before, &points) => refused(None),
         Ok(_) => SketchPickCheck::Fits,
     }
@@ -135,7 +145,7 @@ fn sizes_have_steps(kind: SketchToolKind) -> bool {
     use SketchToolKind as K;
     let one_step = matches!(
         kind,
-        K::Rectangle | K::CenterRectangle | K::Circle | K::Polygon | K::Ellipse
+        K::Rectangle | K::CenterRectangle | K::Circle | K::Polygon | K::Ellipse | K::Line
     );
     one_step || aimed_share(kind).is_some() || picks_before_width(kind).is_some()
 }

@@ -15,6 +15,7 @@ use oblikovati_workspace::DocumentFiles;
 /// A click at most this far from an entity selects it.
 const PICK_RADIUS_PIXELS: i32 = 8;
 const TOOL_PREFIX: &str = "Sketch.";
+pub(super) const LINE: &str = "Sketch.Line";
 /// These commands change nothing; their result is a text that the user must see.
 const REPORT_COMMANDS: [&str; 2] = ["Sketch.Doctor", "Sketch.RegionProperties"];
 
@@ -214,11 +215,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.on_panel_commit_err(step.error.clone());
             return;
         }
+        // The Line command stays active and puts each segment into the sketch.
+        if (!step.awaiting || command == LINE)
+            && let Err(reason) = self.sync_display_from_workspace()
+        {
+            self.status_message = reason;
+            return;
+        }
         if !step.awaiting {
-            if let Err(reason) = self.sync_display_from_workspace() {
-                self.status_message = reason;
-                return;
-            }
             self.restart_sketch_tool(command, again);
         }
         self.show_sketch_tool_panel();

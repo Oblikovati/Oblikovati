@@ -30,7 +30,12 @@ const MORE_GEOMETRY: &[&str] = &["Select more geometry, or press Enter to finish
 /// The text for the next pick of the tool. The picks that the tool has give the step, thus the
 /// text is also correct after the user removes a pick.
 pub(super) fn next_prompt(recipe: &SketchToolRecipe) -> &'static str {
-    let done = recipe.entities.len() + recipe.points.len();
+    // The segments of a line chain are in the sketch, and only their corners are here.
+    let segments = match recipe.points.is_empty() {
+        true => 0,
+        false => recipe.chain.len().saturating_sub(1),
+    };
+    let done = recipe.entities.len() + recipe.points.len() + segments;
     let later = later_prompts(recipe.kind);
     match (done, later) {
         (0, _) | (_, []) => meta_for(recipe.kind).prompt,

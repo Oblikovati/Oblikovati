@@ -22,13 +22,24 @@ pub(super) fn aim_second_point(
         return Ok(());
     };
     let length = recipe.optional("primary", sheet)?.map(|full| full * share);
-    let at = match (recipe.optional("angle", sheet)?, length) {
-        (None, None) => return Ok(()),
-        (None, Some(length)) => recipe.at_length(start.at, end.at, length)?,
-        (Some(angle), length) => at_angle(recipe, [start.at, end.at], (angle, length))?,
-    };
-    *end = ToolPoint::exact(at);
+    let typed = [length, recipe.optional("angle", sheet)?];
+    if typed != [None, None] {
+        *end = ToolPoint::exact(typed_end(recipe, [start.at, end.at], typed)?);
+    }
     Ok(())
+}
+
+/// The end of a line with the typed length and the typed angle; the picked end gives the others.
+pub(super) fn typed_end(
+    recipe: &SketchToolRecipe,
+    ends: [[f64; 2]; 2],
+    [length, angle]: [Option<f64>; 2],
+) -> Result<[f64; 2], DomainError> {
+    match (angle, length) {
+        (None, None) => Ok(ends[1]),
+        (None, Some(length)) => recipe.at_length(ends[0], ends[1], length),
+        (Some(angle), length) => at_angle(recipe, ends, (angle, length)),
+    }
 }
 
 /// The point at the typed angle. Without a typed length, the pointer gives the distance.

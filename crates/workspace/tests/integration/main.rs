@@ -93,6 +93,7 @@ mod sketch_entity_contract_host;
 mod sketch_frame_host;
 mod sketch_kept_sizes_host;
 mod sketch_line_inference;
+mod sketch_line_segments;
 mod sketch_measure;
 mod sketch_mouse_picks;
 mod sketch_mouse_preview;

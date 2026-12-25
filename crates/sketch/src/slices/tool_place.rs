@@ -3,6 +3,7 @@
 
 use super::{
     SketchToolKind,
+    tool_direction::typed_end,
     tool_recipe::{SketchToolRecipe, ToolPoint},
     tool_steps::{side_of, width_at},
 };
@@ -24,6 +25,7 @@ struct Drawing<'a> {
     points: Vec<ToolPoint>,
     primary: Option<f64>,
     secondary: Option<f64>,
+    angle: Option<f64>,
 }
 
 /// Build the shape of a drawing tool, connected to the sketch points that the user selected.
@@ -38,6 +40,7 @@ pub(super) fn placement(
         points,
         primary: recipe.optional("primary", sheet)?,
         secondary: recipe.optional("secondary", sheet)?,
+        angle: recipe.optional("angle", sheet)?,
     };
     let mut shape = drawing.shape()?;
     connect(&mut shape, &picked);
@@ -173,15 +176,14 @@ impl Drawing<'_> {
         if returns {
             points.pop();
         }
-        // A length that the user typed after the last pick belongs to the last line.
-        if let Some(length) = self.primary.filter(|_| !returns) {
+        // Sizes that the user typed after the last pick belong to the last line.
+        let typed = [self.primary, self.angle];
+        if !returns && typed != [None, None] {
             let last = points.len() - 1;
             if self.points[last].ends_arc {
-                return Err(self.recipe.refused("no typed length for a tangent arc"));
+                return Err(self.recipe.refused("no typed size for a tangent arc"));
             }
-            points[last] = self
-                .recipe
-                .at_length(points[last - 1], points[last], length)?;
+            points[last] = typed_end(self.recipe, [points[last - 1], points[last]], typed)?;
         }
         let arcs: Vec<bool> = self.points[1..].iter().map(|end| end.ends_arc).collect();
         let chain = SketchPlacementRecipe::line_chain(&points, returns || self.recipe.closed);

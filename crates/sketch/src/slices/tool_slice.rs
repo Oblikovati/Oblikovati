@@ -224,33 +224,6 @@ impl SketchToolSlice {
         let recipe = SketchToolRecipe::from_values(SketchToolKind::Doctor, values);
         super::doctor::examine(sketch, recipe.text("check"))
     }
-
-    /// The position where a click closes the shape: the start of a line chain with two lines or
-    /// more. The start is not in the sketch before the tool ends, thus a pick cannot find it there.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_command_core::PanelValue;
-    /// use oblikovati_sketch::{Sketch2D, SketchToolKind, SketchToolSlice};
-    /// let sheet = oblikovati_parameters::ParameterSheet::new(Default::default());
-    /// let points = ["1 cm,0", "2 cm,0", "2 cm,1 cm"].map(String::from).to_vec();
-    /// let values = [("points".to_owned(), PanelValue::Selection(points))].into();
-    /// let line = SketchToolSlice::new(SketchToolKind::Line);
-    /// assert_eq!(line.closing_point(&values, &Sketch2D::default(), &sheet), Some([1.0, 0.0]));
-    /// ```
-    pub fn closing_point(
-        &self,
-        values: &BTreeMap<String, PanelValue>,
-        sketch: &crate::Sketch2D,
-        parameters: &ParameterSheet,
-    ) -> Option<[f64; 2]> {
-        let recipe = SketchToolRecipe::from_values(self.kind, values);
-        if self.kind != SketchToolKind::Line || recipe.points.len() < 3 {
-            return None;
-        }
-        let points = recipe.resolve_points(sketch, parameters).ok()?;
-        points.first().map(|start| start.at)
-    }
 }
 
 fn inference_of(

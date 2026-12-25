@@ -154,16 +154,27 @@ fn commit_tool(
         return send_request(state, (document, sketch), (&tool, values));
     }
     let label = tool_label(&tool);
+    place(state, (document, sketch), (tool, values), over_constrained)?;
+    Ok(label)
+}
+
+/// Draw with the tool as one step of Undo; returns the entities that it made or changed.
+pub(crate) fn place(
+    state: &mut WorkspaceState,
+    (document, sketch): (DocumentId, DocumentSketchId),
+    (tool, values): (SketchToolSlice, &PanelValues),
+    over_constrained: OverConstrainedDimensionBehavior,
+) -> Result<Vec<u64>, WorkspaceError> {
     let session = tool_session(state, document)?;
     let keeps_sizes = state.shell.sketch_options.create_dimensions_on_value_input;
-    state.edit_part(document, label.clone(), |part| {
-        let sizes = draw(part, sketch, tool, values, &session)?;
+    let (made, _) = state.edit_part(document, tool_label(&tool), |part| {
+        let (entities, sizes) = draw(part, sketch, tool, values, &session)?;
         for size in sizes.iter().filter(|_| keeps_sizes) {
             part.add_tool_sketch_dimension(sketch, size, over_constrained)?;
         }
-        Ok(())
+        Ok(entities)
     })?;
-    Ok(label)
+    Ok(made)
 }
 
 /// Let the contract method of the tool do its work; returns what the user sees.
@@ -185,23 +196,23 @@ fn send_request(
     }
 }
 
-/// Do the work of the tool; returns the typed sizes as dimensions of the new geometry.
+/// Do the work of the tool; returns its entities, and the typed sizes as their dimensions.
 fn draw(
     part: &mut PartDocument,
     sketch: DocumentSketchId,
     tool: SketchToolSlice,
     values: &PanelValues,
     session: &SketchWireSession,
-) -> Result<Vec<AddDimensionArgs>, DomainError> {
+) -> Result<(Vec<u64>, Vec<AddDimensionArgs>), DomainError> {
     part.edit_sketches_and_parameters(|sketches, parameters, ids, _| {
         let placed = sketches.get(sketch).map_err(sketch_error)?;
         let mut geometry = placed.geometry().clone();
         let session = Some((session, sketch.0));
-        let (_, sizes) = tool.edit_sketch(values, &mut geometry, parameters, ids, session)?;
+        let made = tool.edit_sketch(values, &mut geometry, parameters, ids, session)?;
         sketches
             .replace_geometry(sketch, geometry)
             .map_err(sketch_error)?;
-        Ok(sizes)
+        Ok(made)
     })
 }
 

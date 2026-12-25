@@ -43,7 +43,6 @@ impl<F: DocumentFiles> Workspace<F> {
         let sketch = self.edited_geometry().filter(|_| self.tool_uses_entities());
         sketch
             .and_then(|sketch| entity_pick(sketch, (point, radius), self.tool_takes_points()))
-            .or_else(|| self.chain_start_near(point, radius))
             .unwrap_or_else(|| ToolPick::Point2D(self.on_sketch_grid(point)))
     }
 
@@ -56,19 +55,6 @@ impl<F: DocumentFiles> Workspace<F> {
         let id = tool.command_id();
         let draws = tool_of(id).is_some_and(|tool| tool.draws_geometry());
         draws || constraint_of(id).is_some_and(|relation| relation.relates_points())
-    }
-
-    /// The start of the line chain that the user draws, thus a click can close the chain.
-    fn chain_start_near(&self, point: [f64; 2], radius: f64) -> Option<ToolPick> {
-        let tool = self.state.repl.active_tool()?;
-        let document = self.state.active_document_id()?;
-        let start = tool_of(tool.command_id())?.closing_point(
-            &tool.commit_values(),
-            self.edited_geometry()?,
-            self.state.sketch_parameters(document)?,
-        )?;
-        let distance = (start[0] - point[0]).hypot(start[1] - point[1]);
-        (distance <= radius).then_some(ToolPick::Point2D(start))
     }
 
     /// A tool that draws uses the points of the sketch only when the user has point snap on. The
