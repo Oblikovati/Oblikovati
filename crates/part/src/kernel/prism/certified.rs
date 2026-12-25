@@ -6,7 +6,13 @@ use martensite_tkbo::profile_extrusion::{
     ExtrudeOptions, HistoryRole, HistorySource, OperationResult, PlanarRegion, Resolution,
     ResultEntity, SketchProfile, ToleranceCap, extrude,
 };
-use std::collections::BTreeSet;
+use std::{
+    collections::BTreeSet,
+    sync::{
+        OnceLock,
+        atomic::{AtomicUsize, Ordering},
+    },
+};
 
 /// A validated solid and its measured maximum vertex, edge and face tolerances.
 pub struct CertifiedPrismSnapshot {
@@ -88,10 +94,7 @@ pub(crate) fn retain_certified_tapered_prisms<'a>(
             Ok(region)
         })
         .collect::<Result<Vec<_>, _>>()?;
-    selected
-        .into_iter()
-        .map(|region| arrangement.retain(region, vector, taper))
-        .collect()
+    arrangement.retain_each(&selected, vector, taper)
 }
 
 pub(crate) fn retain_certified_tapered_prism(
@@ -103,7 +106,7 @@ pub(crate) fn retain_certified_tapered_prism(
 ) -> Result<CertifiedPrismSnapshot, EvaluationFailure> {
     let arrangement = CertifiedPrismRegions::new(profile, resolution)?;
     let (_, region) = arrangement.resolve(selection)?;
-    arrangement.retain(region, vector, taper)
+    arrangement.retain(&arrangement.extruded(region, vector)?, taper)
 }
 
 struct CertifiedPrismRegions<'a> {
@@ -156,22 +159,38 @@ impl<'a> CertifiedPrismRegions<'a> {
             })
     }
 
-    fn retain(
+    fn retain_each(
+        &self,
+        regions: &[&PlanarRegion],
+        vector: [f64; 3],
+        taper: Option<PrismTaper>,
+    ) -> Result<Vec<CertifiedPrismSnapshot>, EvaluationFailure> {
+        let extruded = in_parallel(regions, |region| self.extruded(region, vector));
+        extruded
+            .into_iter()
+            .map(|result| self.retain(&result?, taper))
+            .collect()
+    }
+
+    /// The checked body of the kernel, in the canonical plane of the profile.
+    fn extruded(
         &self,
         region: &PlanarRegion,
         vector: [f64; 3],
+    ) -> Result<OperationResult, EvaluationFailure> {
+        let options = ExtrudeOptions {
+            resolution: self.resolution,
+        };
+        extrude(region, self.placement.to_local_vector(vector), &options)
+            .map_err(|cause| Phase::Prism.operation(Entity::Body, cause))
+    }
+
+    fn retain(
+        &self,
+        result: &OperationResult,
         taper: Option<PrismTaper>,
     ) -> Result<CertifiedPrismSnapshot, EvaluationFailure> {
-        let local_vector = self.placement.to_local_vector(vector);
-        let result = extrude(
-            region,
-            local_vector,
-            &ExtrudeOptions {
-                resolution: self.resolution,
-            },
-        )
-        .map_err(|cause| Phase::Prism.operation(Entity::Body, cause))?;
-        let mut retained = retain_result(&result, &self.placement, taper, self.maximum)?;
+        let mut retained = retain_result(result, &self.placement, taper, self.maximum)?;
         retained.vertex_sources = self
             .profile
             .vertices
@@ -180,6 +199,36 @@ impl<'a> CertifiedPrismRegions<'a> {
             .collect();
         Ok(retained)
     }
+}
+
+/// Do the same work for each item, on all processors. The results have the order of the items.
+///
+/// The regions of a text do not depend on each other, and the kernel needs up to 0.5 s for one
+/// region with splines: 21 letters needed 6.9 s one after the other (#4432).
+fn in_parallel<Item: Sync, Done: Send + Sync>(
+    items: &[Item],
+    work: impl Fn(&Item) -> Done + Sync,
+) -> Vec<Done> {
+    let next = AtomicUsize::new(0);
+    let slots: Vec<_> = items.iter().map(|_| OnceLock::new()).collect();
+    let run = || {
+        while let Some((item, slot)) = {
+            let index = next.fetch_add(1, Ordering::Relaxed);
+            items.get(index).zip(slots.get(index))
+        } {
+            slot.get_or_init(|| work(item));
+        }
+    };
+    // A browser has no threads and answers with an error here.
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    std::thread::scope(|scope| {
+        for _ in 1..threads.min(items.len()) {
+            // Without one more thread, the others do its part of the work.
+            let _started = std::thread::Builder::new().spawn_scoped(scope, run);
+        }
+        run();
+    });
+    slots.into_iter().filter_map(OnceLock::into_inner).collect()
 }
 
 fn retain_result(
