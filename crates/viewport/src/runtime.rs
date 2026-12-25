@@ -28,6 +28,7 @@ struct RuntimeState {
     #[cfg(any(target_os = "windows", target_os = "macos"))]
     native_windows: bool,
     next_view: Cell<u64>,
+    edge_layers: crate::renderer::SharedEdgeLayers,
 }
 /// One owner's renderer runtime. Vulkan resources stay in Martensite; this type cannot be sent to a worker.
 ///

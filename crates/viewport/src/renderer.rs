@@ -28,6 +28,7 @@ mod solid_look;
 mod spatial_preview;
 #[path = "renderer/status_text.rs"]
 mod status_text;
+pub(crate) use solid_look::SharedEdgeLayers;
 pub(crate) struct SavedViewCamera {
     pub state: ViewportCamera,
     members: Graphic3dCamera,
@@ -55,6 +56,7 @@ impl RenderView {
         driver: &Handle<Graphic3dRenderDriver>,
         window: &Handle<dyn AspectWindow>,
         extent: [u32; 2],
+        edge_layers: SharedEdgeLayers,
     ) -> Result<Self, String> {
         let viewer = V3dViewer::new(&driver.cast()).map_err(|error| error.to_string())?;
         let view = viewer.create_view().map_err(|error| error.to_string())?;
@@ -71,7 +73,7 @@ impl RenderView {
             background: None,
             sketch_palette: oblikovati_command_core::SketchOverlayPalette::dark_default(),
             structures: Vec::new(),
-            solid: Default::default(),
+            solid: solid_look::SolidLook::with_layers(edge_layers),
             mesh_debug: Default::default(),
             diagnostic_shader: None,
             datums: Default::default(),
