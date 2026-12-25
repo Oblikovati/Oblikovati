@@ -77,3 +77,17 @@ fn audits_slices_rejects_bare_chords_and_passes_on_live_repo() {
         .unwrap();
     audit_crate_sources(&repo_root).unwrap();
 }
+
+/// A guard makes the arm conditional. syn 3 keeps the guard in the pattern and not in the arm.
+#[test]
+fn only_a_wildcard_without_a_guard_weakens_a_match() {
+    for (arm, expected) in [
+        ("_ => 2", true),
+        ("_ if n > 1 => 2", false),
+        ("n => n", false),
+    ] {
+        let source = format!("match n {{ 1 => 1, {arm} }}");
+        let node: ExprMatch = syn::parse_str(&source).unwrap();
+        assert_eq!(has_unguarded_wildcard(&node), expected, "{arm}");
+    }
+}

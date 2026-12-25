@@ -169,7 +169,7 @@ fn closing_a_window_does_not_close_a_different_instance() {
 struct DockableTypeInventory(std::collections::BTreeSet<String>);
 impl<'ast> syn::visit::Visit<'ast> for DockableTypeInventory {
     fn visit_item_impl(&mut self, item: &'ast syn::ItemImpl) {
-        let dockable = item.trait_.as_ref().is_some_and(|(_, path, _)| {
+        let dockable = item.trait_.as_ref().is_some_and(|(path, _)| {
             path.segments
                 .last()
                 .is_some_and(|part| part.ident == "DockableWindow")

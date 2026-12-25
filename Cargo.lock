@@ -2972,7 +2972,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "syn 2.0.119",
+ "syn 3.0.10",
  "tar",
  "tempfile",
  "toml",
@@ -3068,7 +3068,7 @@ dependencies = [
  "rustix",
  "serde",
  "serde_json",
- "syn 2.0.119",
+ "syn 3.0.10",
  "tempfile",
  "xml",
 ]

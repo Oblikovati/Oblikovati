@@ -50,7 +50,7 @@ impl<'ast> Visit<'ast> for WindowCalls {
         }
     }
     fn visit_item_impl(&mut self, item: &'ast ItemImpl) {
-        if item.trait_.as_ref().is_some_and(|(_, path, _)| {
+        if item.trait_.as_ref().is_some_and(|(path, _)| {
             path.segments
                 .last()
                 .is_some_and(|part| part.ident == "DockableWindow")
@@ -305,7 +305,7 @@ impl<'ast> Visit<'ast> for DockableInventory {
             syn::Type::Path(path) => path.path.segments.last().map(|part| part.ident.to_string()),
             _ => None,
         };
-        if item.trait_.as_ref().is_some_and(|(_, path, _)| {
+        if item.trait_.as_ref().is_some_and(|(path, _)| {
             path.segments
                 .last()
                 .is_some_and(|part| part.ident == "DockableWindow")
