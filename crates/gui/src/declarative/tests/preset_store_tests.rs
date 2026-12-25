@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The named settings of a feature panel (#4401).
 
-use oblikovati_command_core::{
-    FirstSettings, PanelControlSpec, PanelPresets, PanelSection, PresetAction, PresetOrder,
-    PresetValue, PropertyPanelSpec, SelectorKind,
+use crate::declarative::panel_presets::{
+    FirstSettings, PanelPresets, PresetAction, PresetOrder, PresetValue, panel_settings,
 };
+use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec, SelectorKind};
 use oblikovati_foundation::Dimension;
 
 fn size(id: &str, expression: &str) -> PanelControlSpec {
@@ -135,7 +135,7 @@ fn the_list_has_the_order_that_the_user_wants() {
 fn a_new_feature_starts_with_the_settings_that_the_user_wants() {
     let mut presets = saved(&["8 mm"]);
     let used = extrude("12 mm");
-    let settings = oblikovati_command_core::panel_settings(&used);
+    let settings = panel_settings(&used);
     presets.note_used("Create.Extrude", settings);
     assert!(presets.first_settings("Create.Extrude").is_empty());
     assert!(presets.first_settings("Create.Revolve").is_empty());

@@ -7,7 +7,8 @@ use super::{
     part_panel_picks_tests::{change, frame},
 };
 use crate::runtime::DesktopRuntime;
-use oblikovati_command_core::{FirstSettings, PanelValue, PresetAction, PresetRow};
+use oblikovati_command_core::PanelValue;
+use oblikovati_gui::declarative::panel_presets::{FirstSettings, PresetAction, PresetRow};
 use oblikovati_gui::{DeclarativeGuiEvent, PropertyPanelEvent};
 use oblikovati_workspace::MemoryDocumentFiles;
 
@@ -61,6 +62,8 @@ fn a_preset_gives_its_values_back_and_stays_for_the_next_start() {
         &mut rt,
         PresetAction::StartWith(FirstSettings::CurrentPreset),
     );
+    // One thread can have only one window at a time.
+    drop(rt);
     let mut rt = started(&options);
     assert_eq!(row(&rt).names, ["Boss"]);
     rt.start_command("Create.Extrude").expect("extrude");
@@ -75,6 +78,8 @@ fn a_new_feature_can_start_with_the_last_used_settings() {
     choose_profile(&mut rt, 1);
     set_distance(&mut rt, "3 mm");
     send(&mut rt, PropertyPanelEvent::Ok);
+    let open = rt.workspace().repl().active_tool().is_some();
+    assert!(!open, "{}", rt.status_message);
     rt.start_command("Create.Extrude").expect("extrude");
     assert_ne!(
         distance(&rt),

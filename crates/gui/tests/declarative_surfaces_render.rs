@@ -340,7 +340,6 @@ fn property_panel_and_engine_accessors_render_via_frame_with_declarative() {
         engine.open_property_panel(rich_panel_spec());
         engine.update_property_panel(rich_panel_spec());
         let out = render_decl(engine, &ctx, &[], [f32::NAN, 0.0]);
-        let out = click_widget(engine, &ctx, &out, "10 mm Cut");
         let out = click_widget(engine, &ctx, &out, "Flip");
         let _ = click_widget(engine, &ctx, &out, "Cut");
         exercise_engine_accessors(engine);

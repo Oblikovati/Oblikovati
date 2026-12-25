@@ -68,8 +68,7 @@ pub(super) fn save_new(world: &mut BddWorld) -> String {
 
 fn shown(world: &BddWorld) -> String {
     let list = nodes(world).into_iter().find(|it| it.name == LIST);
-    let list = list.expect("the list of presets");
-    list.value.expect("the name of the preset")
+    list.expect("the list of presets").value
 }
 
 pub(super) fn select(world: &mut BddWorld, name: &str) {

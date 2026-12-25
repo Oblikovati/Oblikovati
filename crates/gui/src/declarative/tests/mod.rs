@@ -22,6 +22,7 @@ mod panel_section_tests;
 mod panel_table_tests;
 mod panel_tests;
 mod part_panels_tests;
+mod preset_store_tests;
 mod prompt_prefs_tests;
 mod relationship_window_tests;
 mod shell_panels_tests;

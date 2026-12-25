@@ -6,8 +6,6 @@
 mod catalog_contract;
 #[path = "command_core_contract/mock_tool.rs"]
 mod mock_tool;
-#[path = "command_core_contract/preset_contract.rs"]
-mod preset_contract;
 #[path = "command_core_contract/repl_contract.rs"]
 mod repl_contract;
 #[path = "command_core_contract/router_contract.rs"]

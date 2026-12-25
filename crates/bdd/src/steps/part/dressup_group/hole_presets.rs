@@ -8,8 +8,8 @@ use crate::{
         part::{
             panel, preset_ops,
             shared::{
-                assert_panel_closed, cancel_part_panel, click_part_widget, open_part_fixture,
-                open_part_panel,
+                assert_panel_closed, cancel_part_panel, click_part_widget, ensure_live_sketch_rect,
+                ensure_live_solid_box, open_part_fixture, open_part_panel,
             },
         },
     },

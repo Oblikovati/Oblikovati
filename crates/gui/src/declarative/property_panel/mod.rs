@@ -17,11 +17,12 @@ mod values;
 #[cfg(test)]
 pub(crate) use inputs::fitted_width;
 
+use crate::declarative::panel_presets::PresetAction;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use imgui::Ui;
 use oblikovati_command_core::{
-    CustomViewId, PanelControlSpec, PanelValue, PresetAction, PropertyPanelSpec, SelectorKind,
+    CustomViewId, PanelControlSpec, PanelValue, PropertyPanelSpec, SelectorKind,
 };
 
 /// Stable ImGui window identity suffix so switching between Create/Edit feature specs preserves dock placement.

@@ -8,7 +8,7 @@ use crate::{
         preset_ops, preview_view,
         shared::{
             add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_visible,
-            click_part_widget, execute_part_command, right_click_part_widget, type_part_text,
+            click_part_widget, execute_part_command, right_click_part_widget,
         },
     },
     world::BddWorld,

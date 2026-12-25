@@ -3,11 +3,13 @@
 use super::panel_tests::{click, click_events, draw_once, small_context};
 use super::{full_test_panel_spec, *};
 use crate::GuiAccessibleWidget;
-use oblikovati_command_core::{FirstSettings, PresetAction, PresetOrder, PresetRow};
+use crate::declarative::panel_presets::{FirstSettings, PresetAction, PresetOrder, PresetRow};
 
 fn panel_with(row: PresetRow) -> GenericPropertyPanel {
     let mut panel = GenericPropertyPanel::default();
     panel.open(full_test_panel_spec());
+    // Only the panel of a feature has a preview, and only this panel shows the row.
+    panel.offer_preview();
     panel.offer_presets(row);
     panel
 }

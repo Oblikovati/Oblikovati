@@ -140,7 +140,10 @@ pub(crate) const TERMINATION: &[FieldBlueprint] = &[
     size("depth", "Depth", Dimension::Length, "10 mm"),
 ];
 
-const BOTTOM: &[FieldBlueprint] = &[
+const BEHAVIOR: &[FieldBlueprint] = &[
+    TERMINATION[0],
+    TERMINATION[1],
+    TERMINATION[2],
     row("drill_point", "Drill Point", &["Flat", "Angle"]),
     size(
         "tip_angle",
@@ -171,8 +174,7 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[
     open_section("input", "Input Geometry", INPUT),
     open_section("type", "Type", TYPE),
     open_section("seat", "Seat", SEAT),
-    open_section("end", "Termination", TERMINATION),
-    open_section("bottom", "Behavior", BOTTOM),
+    open_section("behavior", "Behavior", BEHAVIOR),
 ];
 
 fn chosen(values: &InitialPanelValues, id: &str, first: &str) -> String {

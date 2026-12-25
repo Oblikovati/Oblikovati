@@ -127,5 +127,5 @@ pub(super) fn cannot_accept(world: &mut BddWorld, reason: &str) {
 
 pub(super) fn can_accept(world: &mut BddWorld) {
     expect::widget_enabled(world, &["OK"], true);
-    preview_view::shown(world);
+    preview_view::shown_on_a_side(world);
 }

@@ -2,9 +2,9 @@
 //! The named settings of the feature panels, in the profile of the user (#4401, #4424).
 
 use super::{DesktopRuntime, prompt_preferences};
-use oblikovati_command_core::{
-    PanelPresets, PanelSettings, PresetAction, PresetValue, PropertyPanelSpec, ToolLaunchMode,
-    panel_settings,
+use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
+use oblikovati_gui::declarative::panel_presets::{
+    PanelPresets, PanelSettings, PresetAction, PresetValue, panel_settings,
 };
 use oblikovati_workspace::DocumentFiles;
 use std::path::Path;

@@ -136,7 +136,7 @@ pub(super) struct RuntimeFrameState {
     /// The title bar shows Restore in place of Maximize.
     pub(super) window_maximized: bool,
     pub(super) recent: super::recent_documents::RecentFiles,
-    pub(super) panel_presets: oblikovati_command_core::PanelPresets,
+    pub(super) panel_presets: oblikovati_gui::declarative::panel_presets::PanelPresets,
     pub(super) opener: Box<dyn super::desktop_open::DesktopOpener>,
     /// The add-in panels that the window shows.
     pub(super) addin_panels: oblikovati_workspace::AddInPanelRevision,

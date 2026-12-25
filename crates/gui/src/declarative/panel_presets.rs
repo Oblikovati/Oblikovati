@@ -5,7 +5,7 @@
 //! A preset keeps the values of the panel, but not the selected geometry: a face or a profile
 //! belongs to one document, and a preset is for all documents of the user.
 
-use crate::{PanelControlSpec, PanelValue, PropertyPanelSpec};
+use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use serde::{Deserialize, Serialize};
 use std::{cmp::Reverse, collections::BTreeMap};
 
@@ -35,7 +35,8 @@ pub type PanelSettings = BTreeMap<String, PresetValue>;
 ///
 /// # Example
 /// ```
-/// use oblikovati_command_core::{PropertyPanelSpec, panel_settings};
+/// use oblikovati_command_core::PropertyPanelSpec;
+/// use oblikovati_gui::declarative::panel_presets::panel_settings;
 /// let panel = PropertyPanelSpec::new("Create.Extrude", "Extrude");
 /// assert!(panel_settings(&panel).is_empty(), "the panel has no fields");
 /// ```
@@ -273,7 +274,8 @@ impl CommandPresets {
 ///
 /// # Example
 /// ```
-/// use oblikovati_command_core::{PanelPresets, PresetAction, PropertyPanelSpec};
+/// use oblikovati_command_core::PropertyPanelSpec;
+/// use oblikovati_gui::declarative::panel_presets::{PanelPresets, PresetAction};
 /// let mut presets = PanelPresets::default();
 /// let panel = PropertyPanelSpec::new("Create.Extrude", "Extrude");
 /// presets.apply(&PresetAction::SaveNew, &panel).unwrap();

@@ -149,11 +149,29 @@ fn the_sweep_panel_follows_the_path_that_has_the_selected_curve() {
     let surface = [
         ("surface".to_owned(), ON),
         ("boolean".to_owned(), chosen("Join")),
+        ("orientation".to_owned(), chosen("Follow Path")),
+        ("twist".to_owned(), typed("0 deg")),
     ]
     .into();
     PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &surface)
         .expect("a surface has no operation");
     part.assert_volume(3.0);
+}
+
+#[test]
+fn a_sweep_can_keep_only_the_common_part() {
+    let mut part = box_part();
+    let profile = format!("sketch:{}", sketch(&part));
+    let path = format!("sketch:{}", add_path(&mut part));
+    let values = [
+        ("profile", selected([&profile])),
+        ("path", selected([&format!("{path}/entity/26")])),
+        ("boolean", chosen("Intersect")),
+    ];
+    part.panel(Kind::Sweep, &values);
+    assert_eq!(part.body_count(), 1);
+    // The box is 2 cm high and the sweep is 3 cm high.
+    part.assert_volume(2.0);
 }
 
 #[test]

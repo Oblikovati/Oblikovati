@@ -3,8 +3,8 @@
 
 use super::{PropertyPanelEvent, inputs::enter_pressed};
 use crate::accessible_controls::AccessibleControls;
+use crate::declarative::panel_presets::{FirstSettings, PresetAction, PresetOrder, PresetRow};
 use imgui::Ui;
-use oblikovati_command_core::{FirstSettings, PresetAction, PresetOrder, PresetRow};
 
 const MENU: &str = "##preset-settings";
 const ADVANCED: &str = "##panel-advanced";
@@ -23,7 +23,8 @@ impl super::GenericPropertyPanel {
     ///
     /// # Example
     /// ```
-    /// use oblikovati_command_core::{PresetRow, PropertyPanelSpec};
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::declarative::panel_presets::PresetRow;
     /// use oblikovati_gui::GenericPropertyPanel;
     /// let mut panel = GenericPropertyPanel::default();
     /// panel.open(PropertyPanelSpec::new("Create.Extrude", "Extrude"));
