@@ -118,7 +118,7 @@ impl SvgPicture {
     /// Example: `SvgPicture::part(svg, "bore")`.
     pub(crate) fn part(svg: &str, id: &str) -> Option<[f32; 4]> {
         let tree = svg_tree(svg.as_bytes()).ok()?;
-        let bounds = tree.node_by_id(id)?.abs_bounding_box();
+        let bounds = tree.node_by_id(id)?.abs_bounding_box()?;
         let (width, height) = (tree.size().width(), tree.size().height());
         Some([
             bounds.left() / width,
@@ -150,14 +150,13 @@ pub(crate) fn picture_of_svg(svg: &str, edge: u32) -> Result<SvgPicture, String>
 
 /// Read a document without access to files or to the network: its text can come from an add-in.
 fn svg_tree(source: &[u8]) -> Result<usvg::Tree, String> {
-    let options = usvg::Options {
-        image_href_resolver: usvg::ImageHrefResolver {
-            resolve_data: Box::new(|_, _, _| None),
-            resolve_string: Box::new(|_, _| None),
+    let resolvers = usvg::Resolvers {
+        image_href: usvg::ImageHrefResolver {
+            resolve_data: Box::new(|_, _, _, _| None),
+            resolve_string: Box::new(|_, _, _| None),
         },
-        ..Default::default()
     };
-    usvg::Tree::from_data(source, &options)
+    usvg::Tree::from_data(source, &usvg::Options::default(), &resolvers)
         .map_err(|cause| format!("icon SVG: expected a renderable role document: {cause}"))
 }
 
