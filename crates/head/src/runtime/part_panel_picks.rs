@@ -46,6 +46,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.pick_pattern_item(position);
             return true;
         }
+        if !over_ui && self.takes_copy_items() {
+            self.pick_copy_item(position);
+            return true;
+        }
         if over_ui || !(self.part_panel_is_open() || self.assembly_panel_takes_items()) {
             return false;
         }

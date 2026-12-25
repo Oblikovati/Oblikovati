@@ -105,6 +105,8 @@ pub struct GuiCommandState {
     pub bill_window: Option<crate::GuiBillWindow>,
     /// Pattern Component or Edit Component Pattern is open.
     pub pattern_window: Option<crate::GuiPatternWindow>,
+    /// The open Copy Components or Mirror Components window.
+    pub copy_window: Option<crate::GuiCopyWindow>,
     /// The notice before a component is suppressed or comes back is open.
     pub suppression_notice: bool,
     /// A message about the sheet that the user must confirm.

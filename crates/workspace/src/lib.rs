@@ -54,6 +54,7 @@ mod workspace_background;
 mod workspace_bill;
 mod workspace_camera;
 mod workspace_catalog;
+mod workspace_component_copies;
 mod workspace_component_facts;
 mod workspace_component_items;
 mod workspace_component_patterns;

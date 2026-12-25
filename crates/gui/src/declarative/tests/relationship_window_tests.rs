@@ -159,6 +159,19 @@ fn the_type_of_a_joint_decides_which_limits_are_active() {
 }
 
 #[test]
+fn an_empty_gap_can_get_a_new_value() {
+    let _lease = crate::test_context::acquire();
+    let mut open = window();
+    let draft = open.draft.as_mut().unwrap();
+    draft.kind = GuiConstraintKind::Joint(GuiJointKind::Rigid);
+    draft.sides = [vec![side("Face 1")], vec![side("Face 2")], Vec::new()];
+    draft.value.clear();
+    open.can_accept = false;
+    let mut probe = probe(open);
+    assert!(probe.find("Gap").enabled && !probe.find("OK").enabled);
+}
+
+#[test]
 fn a_question_about_an_origin_has_two_answers() {
     let _lease = crate::test_context::acquire();
     let mut open = window();

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exhaustive Assembly `FeatureSlice` / `CommandSlice` registry and wire entrypoint.
 
+mod component_copies;
 mod pattern_layout;
 mod relationship;
 mod spec;

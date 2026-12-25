@@ -7,18 +7,23 @@ use crate::kernel::{
 };
 use crate::{
     document::DerivedSource,
+    eval_source::PartEvalSnapshot,
     feature::{
         FeatureEvaluationStatus, FeatureHealthRecord, FeatureId,
-        derived_part::{DeriveMirrorPlane, ResolvedDerivedPart},
+        derived_part::{DeriveMirrorPlane, DerivedComponent, ResolvedDerivedPart, without_details},
         part::PartFeatureFailure,
     },
     history::SnapshotReplay,
-    kernel::prism::named::solid::fuse_shapes,
+    kernel::{
+        prism::named::{assembly_projection::transform_shape_mat4, solid::fuse_shapes},
+        shape_voids::fill_voids,
+    },
 };
 use martensite_tkbrep::topods::Shape;
 use martensite_tkmath::gp::{Axis2, Direction3, Point3, Transform3};
 use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform};
 use oblikovati_foundation::HasEvaluationScope;
+use std::borrow::Cow;
 
 const SCALE_EPSILON: f64 = 1e-12;
 
@@ -40,9 +45,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
         };
         let source = self.derive_source(&input);
         let source = source.map_err(failure(EvaluationFailureKind::InvalidReference))?;
-        let shape = self.source_shape(source, &input.source_name);
+        let shape = self.source_shape(source, &input);
         let (shape, resolution) = shape.map_err(failure(EvaluationFailureKind::InvalidResult))?;
-        let shape = transform_derived_shape(&shape, input.scale, input.mirror)
+        let shape = transform_derived_shape(&shape, &input)
             .map_err(|cause| format!("derive transform: {cause}"))
             .map_err(failure(EvaluationFailureKind::InvalidResult))?;
         let topology = BlendNamedTopology::from_derived(
@@ -68,8 +73,15 @@ impl CertifiedNamedSolidEvaluator<'_> {
     }
 
     /// Evaluate the source as its own document, and join its solids.
-    fn source_shape(&self, source: &DerivedSource, name: &str) -> Result<SourceShape, String> {
-        let replay = SnapshotReplay::new(&source.snapshot)?;
+    fn source_shape(
+        &self,
+        source: &DerivedSource,
+        input: &ResolvedDerivedPart,
+    ) -> Result<SourceShape, String> {
+        let name = &input.source_name;
+        let snapshot = simplified(&source.snapshot, input.component.as_ref())
+            .map_err(|cause| format!("derive source {name:?}: {cause}"))?;
+        let replay = SnapshotReplay::new(&snapshot)?;
         let (history, policy) = (replay.history(), self.resolution_policy());
         let mut nested =
             CertifiedNamedSolidEvaluator::with_optional_policy(history, source.document, policy)
@@ -95,6 +107,16 @@ impl CertifiedNamedSolidEvaluator<'_> {
             NamedSolid::Derived(derived) => derived.resolution(),
         });
         Ok((join_solids(&shapes, name)?, resolution))
+    }
+}
+
+fn simplified<'a>(
+    source: &'a PartEvalSnapshot,
+    component: Option<&DerivedComponent>,
+) -> Result<Cow<'a, PartEvalSnapshot>, String> {
+    match component.map(|it| it.removed.as_slice()) {
+        None | Some([]) => Ok(Cow::Borrowed(source)),
+        Some(removed) => without_details(source, removed).map(Cow::Owned),
     }
 }
 
@@ -128,11 +150,8 @@ fn join_solids(shapes: &[&Shape], name: &str) -> Result<Shape, String> {
     others.iter().try_fold((*first).clone(), join)
 }
 
-fn transform_derived_shape(
-    source: &Shape,
-    scale: f64,
-    mirror: Option<DeriveMirrorPlane>,
-) -> Result<Shape, String> {
+fn transform_derived_shape(source: &Shape, input: &ResolvedDerivedPart) -> Result<Shape, String> {
+    let (scale, mirror) = (input.scale, input.mirror);
     let mut copier = crate::kernel::checked_shape::copy_shape(source, "derived source")
         .map_err(|cause| cause.to_string())?;
     let mut shape = copier.shape().map_err(|cause| cause.to_string())?.clone();
@@ -141,9 +160,7 @@ fn transform_derived_shape(
         scale_trsf
             .set_scale(Point3::default(), scale)
             .map_err(|cause| cause.to_string())?;
-        let mut scaled = BRepBuilderAPITransform::with_shape(&shape, scale_trsf, true, false)
-            .map_err(|cause| cause.to_string())?;
-        shape = scaled.shape().map_err(|cause| cause.to_string())?.clone();
+        shape = moved(&shape, scale_trsf)?;
     }
     if let Some(plane) = mirror {
         let [nx, ny, nz] = match plane {
@@ -153,14 +170,30 @@ fn transform_derived_shape(
         };
         let direction = Direction3::new(nx, ny, nz).map_err(|cause| cause.to_string())?;
         let frame = Axis2::new(Point3::default(), direction).map_err(|cause| cause.to_string())?;
-        let mirror_trsf = Transform3::mirror_plane(frame);
-        let mut mirrored = BRepBuilderAPITransform::with_shape(&shape, mirror_trsf, true, false)
-            .map_err(|cause| cause.to_string())?;
-        shape = mirrored.shape().map_err(|cause| cause.to_string())?.clone();
+        shape = moved(&shape, Transform3::mirror_plane(frame))?;
+    }
+    if let Some(component) = &input.component {
+        shape = placed(&shape, component)?;
     }
     crate::kernel::checked_shape::require_geometry(&shape, "derived result")
         .map_err(|cause| cause.to_string())?;
     crate::kernel::checked_shape::analytic_properties(&shape, "derived result")
         .map_err(|cause| cause.to_string())?;
     Ok(shape)
+}
+
+fn moved(shape: &Shape, transform: Transform3) -> Result<Shape, String> {
+    let mut moved = BRepBuilderAPITransform::with_shape(shape, transform, true, false)
+        .map_err(|cause| cause.to_string())?;
+    let shape = moved.shape().map_err(|cause| cause.to_string())?;
+    Ok(shape.clone())
+}
+
+/// The body in the frame of its assembly (#4433).
+fn placed(shape: &Shape, component: &DerivedComponent) -> Result<Shape, String> {
+    let shape = match component.fill_voids {
+        true => fill_voids(shape)?,
+        false => shape.clone(),
+    };
+    transform_shape_mat4(&shape, &component.placement)
 }

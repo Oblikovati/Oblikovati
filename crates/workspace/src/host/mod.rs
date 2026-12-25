@@ -30,7 +30,7 @@ pub(crate) mod live_clipping;
 mod mass_properties;
 mod mass_rollup;
 mod occurrence_tree;
-mod opposite_hand;
+pub(crate) mod opposite_hand;
 mod option_checks;
 mod params_assets;
 pub(crate) use params_assets::commit_document_assets;

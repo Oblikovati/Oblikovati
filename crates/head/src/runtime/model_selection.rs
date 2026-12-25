@@ -5,6 +5,8 @@
 //! keeps the items here and draws their outlines.
 
 use super::DesktopRuntime;
+use super::shell_actions::origin_reference;
+use oblikovati_command_core::OriginItem;
 use oblikovati_foundation::{DatumFeatureId, DocumentId, DocumentKind, DocumentSketchId};
 use oblikovati_gui::{GuiCommandState, GuiModelBrowser, GuiShellAction};
 use oblikovati_workspace::DocumentFiles;
@@ -123,6 +125,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.takes_pattern_items() {
             return self.offer_pattern_item(&row);
         }
+        if self.takes_copy_items() {
+            return self.offer_copy_item(&row);
+        }
         if self.panel_takes_items() {
             return self.offer_row_to_panel(&row);
         }
@@ -161,6 +166,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.require_active(document)?;
         if self.places_component() {
             return self.place_component_at(pixel);
+        }
+        if self.places_copies() {
+            return self.place_copies_at(pixel);
         }
         self.close_select_other();
         let shows_items = self.is_active_part() || self.is_active_kind(DocumentKind::Assembly);
@@ -223,6 +231,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn select_whole_document(&mut self) {
         self.clear_model_items();
         self.model_selection().whole_document = true;
+    }
+
+    /// Show one item in the view and in the browser as the selected one.
+    pub(super) fn show_selected_item(&mut self, item: String) {
+        self.model_selection().click(item, ClickMode::Replace);
     }
 
     pub(super) fn clear_model_items(&mut self) {
@@ -314,5 +327,14 @@ fn mark_rows(browser: &mut GuiModelBrowser, selection: &ModelSelection) {
     let sketches = selection.numbers("sketch:").map(DocumentSketchId);
     let listed = |id: &DocumentSketchId| browser.sketches.iter().any(|row| row.id == *id);
     browser.selected_sketches = sketches.filter(listed).collect();
+    let origin = OriginItem::ALL.into_iter().enumerate();
+    let is_chosen = |item| {
+        selection
+            .items
+            .iter()
+            .any(|it| it == origin_reference(item))
+    };
+    let chosen = origin.filter(|(_, item)| is_chosen(*item));
+    browser.selected_origin_rows = chosen.map(|(row, _)| row).collect();
     browser.root_selected = selection.whole_document;
 }

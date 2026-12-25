@@ -223,7 +223,8 @@ fn visibility_request(choice: &GuiBrowserChoice) -> Option<Request> {
     Some(WireRequest::new(METHOD_WORK_FEATURES_SET_VISIBLE, &args))
 }
 
-fn origin_reference(item: OriginItem) -> &'static str {
+/// The text of an origin item in a selection and in a request.
+pub(in crate::runtime) fn origin_reference(item: OriginItem) -> &'static str {
     match item {
         OriginItem::YzPlane => WORK_REF_YZ_PLANE,
         OriginItem::XzPlane => WORK_REF_XZ_PLANE,

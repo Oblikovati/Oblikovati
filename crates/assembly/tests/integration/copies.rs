@@ -30,7 +30,9 @@ fn stacked() -> WireAssembly {
 
 fn copy(assembly: &mut WireAssembly, sources: &[u64], with_relationships: bool) -> Vec<u64> {
     let document = &mut assembly.document;
-    AssemblyCommandSlice::copy_components(document, sources, "_CPY", with_relationships).unwrap()
+    let copies = sources.iter().map(|id| (*id, None, "Bolt_CPY".to_owned()));
+    let copies: Vec<_> = copies.collect();
+    AssemblyCommandSlice::place_copies(document, &copies, [0.0; 3], with_relationships).unwrap()
 }
 
 fn constraints(assembly: &mut WireAssembly) -> Vec<AssemblyConstraintInfo> {
@@ -52,6 +54,21 @@ fn copies_have_the_suffix_and_their_own_relationship() {
     let sides = [rows[1].a.occurrence, rows[1].b.occurrence];
     assert_eq!(sides, [copies[0], copies[1]]);
     assert_ne!((rows[0].id, &rows[0].name), (rows[1].id, &rows[1].name));
+}
+
+#[test]
+fn only_the_copies_stay_in_a_new_assembly() {
+    let mut assembly = stacked();
+    let copies = copy(&mut assembly, &[1, 2], true);
+    AssemblyCommandSlice::keep_only(&mut assembly.document, &copies).unwrap();
+    let ids = assembly.document.occurrences().iter();
+    assert_eq!(ids.map(|row| row.session_id).collect::<Vec<_>>(), copies);
+    let rows = constraints(&mut assembly);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        [rows[0].a.occurrence, rows[0].b.occurrence],
+        [copies[0], copies[1]]
+    );
 }
 
 #[test]

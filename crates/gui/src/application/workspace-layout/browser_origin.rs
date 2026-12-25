@@ -56,10 +56,12 @@ pub(crate) fn origin_row(
     crate::browser::browser_art::prefix(ui, view, glyph, ui.cursor_screen_pos());
     ui.dummy([16., ui.text_line_height()]);
     ui.same_line_with_spacing(0., 4.);
-    let selected =
-        view.selected_origin_row == Some(row) || view.extra_origin_highlights.contains(&row);
+    let browser = state.browser.as_ref();
+    let selected = view.selected_origin_row == Some(row)
+        || browser.is_some_and(|browser| browser.selected_origin_rows.contains(&row));
     let clicked = ui.choice_row_config(label).selected(selected).build();
-    crate::accessibility::record_tree_item(ui, label, true);
+    let role = crate::GuiAccessibleRole::TreeItem;
+    crate::accessibility::record_last_item_checked(ui, role, label, true, Some(selected));
     if clicked {
         choose_origin_row(state, view, row, actions);
         let picked_plane = origin_plane_at_row(row);
@@ -282,11 +284,7 @@ pub(crate) fn draw_selected_origin(
     for row in visible {
         draw_origin_row(ui, request, row, false, view);
     }
-    for row in selected
-        .into_iter()
-        .chain(view.hovered_origin_row)
-        .chain(view.extra_origin_highlights.iter().copied())
-    {
+    for row in selected.into_iter().chain(view.hovered_origin_row) {
         draw_origin_row(ui, request, row, true, view);
     }
 }

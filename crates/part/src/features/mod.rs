@@ -14,6 +14,8 @@ mod copy_object;
 mod datum_refs;
 mod delete_body;
 mod delete_face;
+#[cfg(test)]
+mod derive_component_tests;
 mod direct_edit;
 mod draft;
 mod emboss;

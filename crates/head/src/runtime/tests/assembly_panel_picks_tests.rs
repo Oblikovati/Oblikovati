@@ -63,56 +63,6 @@ pub(super) fn position(row: &Value) -> [f64; 3] {
     [3, 7, 11].map(|cell| row["transform"][cell].as_f64().unwrap())
 }
 
-fn change(rt: &mut Runtime, field: &str, value: PanelValue) {
-    let field_id = field.to_owned();
-    rt.handle_property_panel_event(&PropertyPanelEvent::FieldChanged { field_id, value });
-}
-
-#[test]
-fn a_copy_takes_each_component_that_the_user_clicks() {
-    let _lease = crate::test_context::acquire();
-    let mut rt = runtime_over_two_boxes();
-    open(&mut rt, "Assembly.Copy");
-    click_at(&mut rt, [1.0, 3.0]);
-    assert!(items(&rt, "components").is_empty());
-    let status = rt.status_message();
-    assert!(status.contains("no component"), "{status}");
-    click_at(&mut rt, FIRST);
-    click_at(&mut rt, SECOND);
-    assert_eq!(items(&rt, "components"), ["occurrence/1", "occurrence/2"]);
-    let lines = rt.take_work_overlay().expect("an outline").lines;
-    assert_eq!(lines.len(), 24, "each box has 12 edges");
-    click_at(&mut rt, FIRST);
-    assert_eq!(
-        items(&rt, "components"),
-        ["occurrence/2"],
-        "a second click removes"
-    );
-    click_at(&mut rt, FIRST);
-    change(&mut rt, "suffix", PanelValue::Text("_LEFT".into()));
-    rt.commit_assembly_panel(false).expect("copied");
-    let names = placed(&mut rt).split_off(2);
-    let names: Vec<&Value> = names.iter().map(|row| &row["name"]).collect();
-    assert_eq!(names, ["Box_LEFT:1", "Box_LEFT:2"]);
-}
-
-#[test]
-fn a_mirror_uses_the_plane_of_the_clicked_face() {
-    let _lease = crate::test_context::acquire();
-    let mut rt = runtime_over_two_boxes();
-    open(&mut rt, "Assembly.Mirror");
-    click_at(&mut rt, SECOND);
-    // The first field has its component; the user goes to the plane.
-    let field_id = "mirror_plane".to_owned();
-    let kind = oblikovati_command_core::SelectorKind::WorkPlane;
-    rt.handle_property_panel_event(&PropertyPanelEvent::SelectorActivated { field_id, kind });
-    click_at(&mut rt, FIRST);
-    rt.commit_assembly_panel(false).expect("mirrored");
-    let rows = placed(&mut rt);
-    // The top face is at z = 0.5, thus the origin of the copy goes from 0 to 1.
-    assert_eq!(position(&rows[2]), [3.5, 0.0, 1.0]);
-}
-
 #[test]
 fn a_tool_with_a_component_field_takes_the_click() {
     let _lease = crate::test_context::acquire();
@@ -152,7 +102,8 @@ fn control_click_selects_components_for_the_next_command() {
         .fold(0.0, f64::max);
     assert_eq!(far, 3.5, "the outline is at the placed component");
     open(&mut rt, "Assembly.Copy");
-    assert_eq!(items(&rt, "components").len(), 2);
+    let window = rt.build_frame_commands().copy_window.expect("window");
+    assert_eq!(window.components.len(), 2);
 }
 
 #[test]
@@ -176,9 +127,9 @@ fn a_hidden_component_is_not_drawn_and_not_selected() {
     let hide = json!({"id": 1, "visible": false});
     call_wire(&mut rt, METHOD_ASSEMBLY_SET_VISIBLE, hide);
     frame(&mut rt);
-    open(&mut rt, "Assembly.Copy");
+    open(&mut rt, "Assembly.FreeRotate");
     click_at(&mut rt, FIRST);
-    assert!(items(&rt, "components").is_empty());
+    assert!(items(&rt, "occurrence").is_empty());
     click_at(&mut rt, SECOND);
-    assert_eq!(items(&rt, "components"), ["occurrence/2"]);
+    assert_eq!(items(&rt, "occurrence"), ["occurrence/2"]);
 }

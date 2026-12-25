@@ -18,6 +18,7 @@ mod client_graphics_tests;
 mod close_prompt_tests;
 mod color_scheme_tests;
 mod command_words_tests;
+mod component_copies_tests;
 mod component_creation_tests;
 mod component_pattern_tests;
 mod component_properties_tests;
@@ -202,7 +203,7 @@ fn desktop_runtime_routes_keyboard_commands_display_host_wire_and_accesskit() {
         "Modify.Shell",
         "WorkPlane.Offset",
         "Sketch.Line",
-        "Assembly.Copy",
+        "Assembly.Replace",
         "Drawing.BaseView",
     ] {
         rt.start_command(cmd_id).unwrap();

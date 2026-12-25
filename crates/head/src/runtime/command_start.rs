@@ -35,6 +35,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.assembly_viewport.cancel();
         self.frame.pattern = None;
+        self.frame.copies = None;
         self.end_free_move();
         self.report_closed_placement();
         self.part_panel.cancel();

@@ -233,7 +233,7 @@ fn moved(at: &Matrix, [x, y, z]: [f64; 3]) -> [f64; 3] {
     })
 }
 
-fn preview_lines(outline: Segments) -> Segments {
+pub(in crate::runtime) fn preview_lines(outline: Segments) -> Segments {
     if outline.len() <= MOST_PREVIEW_LINES {
         return outline;
     }

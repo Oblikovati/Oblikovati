@@ -64,7 +64,7 @@ fn unknown(body: u64, entity: &str, cause: &str) -> DomainError {
 
 /// The planes, axes, and centre that each document has.
 fn origin_primitive(entity: &str) -> Option<Primitive> {
-    let axis = |along| Primitive::new(Form::Axis, [0.0; 3], along, 0.0);
+    let axis = |along| Primitive::new(Form::OriginAxis, [0.0; 3], along, 0.0);
     Some(match entity {
         "XY Plane" => origin_plane(SketchPlane::xy()),
         "XZ Plane" => origin_plane(SketchPlane::xz()),

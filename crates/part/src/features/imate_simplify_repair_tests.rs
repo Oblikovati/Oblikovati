@@ -90,9 +90,13 @@ fn the_imate_panel_makes_and_edits_the_feature() {
 
 /// The box of 10 x 10 x 20 mm, and a small box of 2 x 2 x 2 mm far from it; gives their keys.
 fn two_bodies() -> (Fixture, [String; 2]) {
+    small_box_at([5.0, 0.0, 0.0])
+}
+
+fn small_box_at(corner: [f64; 3]) -> (Fixture, [String; 2]) {
     let (mut part, _) = block();
     let mut square = Sketch2D::default();
-    let corners = [[5.0, 0.0], [5.2, 0.0], [5.2, 0.2], [5.0, 0.2]];
+    let corners = [[0.0, 0.0], [0.2, 0.0], [0.2, 0.2], [0.0, 0.2]];
     for (id, corner) in (700..).zip(corners) {
         square.add_point(SketchEntityId(id), corner).unwrap();
     }
@@ -100,7 +104,9 @@ fn two_bodies() -> (Fixture, [String; 2]) {
         let ends = [side, (side + 1) % 4].map(|end| SketchEntityId(700 + end));
         square.add_line(SketchEntityId(750 + side), ends).unwrap();
     }
-    let sketch = part.doc.add_sketch("Small", SketchPlane::xy(), square);
+    let options = oblikovati_sketch::SketchPlaneOptions::default();
+    let plane = SketchPlane::new(corner, [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], options).unwrap();
+    let sketch = part.doc.add_sketch("Small", plane, square);
     let sketch = sketch.unwrap().0;
     part.add(
         "extrude",
@@ -139,6 +145,34 @@ fn a_simplify_removes_bodies_and_makes_envelopes() {
 }
 
 #[test]
+fn a_simplify_removes_a_body_that_another_one_hides() {
+    let hidden = json!({ "removeInternal": true });
+    let (mut part, _) = small_box_at([1.4, 0.4, 0.5]);
+    part.assert_volume(BIG + SMALL);
+    part.add("simplify", hidden.clone());
+    part.assert_volume(BIG);
+    let (mut part, _) = two_bodies();
+    part.add("simplify", hidden);
+    part.assert_volume(BIG + SMALL);
+}
+
+#[test]
+fn a_simplify_has_an_envelope_type() {
+    let (mut part, [_, small]) = two_bodies();
+    // The smallest cylinder around a cube of 2 mm.
+    let cylinder = std::f64::consts::PI * 0.02 * 0.2;
+    part.add(
+        "simplify",
+        json!({
+            "envelope": "selected",
+            "envelopeBodyKeys": [small],
+            "envelopeType": "orientedCylinder",
+        }),
+    );
+    part.assert_volume(BIG + cylinder);
+}
+
+#[test]
 fn a_simplify_names_what_it_cannot_do() {
     let (mut part, [_, small]) = two_bodies();
     let base = json!({ "bodyKeys": [small] });
@@ -149,6 +183,8 @@ fn a_simplify_names_what_it_cannot_do() {
         ("envelopeBodyKeys", json!([small])),
         ("maxDiagonal", json!("0 mm")),
         ("envelope", json!("sphere")),
+        ("envelopeType", json!("sphere")),
+        ("removeInternal", json!("yes")),
     ] {
         part.assert_refused("simplify", &base, key, value);
     }

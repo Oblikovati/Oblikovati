@@ -29,6 +29,8 @@ mod common_relationship_other_half;
 mod common_relationship_placement;
 mod common_relationship_suppression;
 mod common_relationship_visibility;
+mod component_copy_view;
+mod component_copy_window;
 mod external_window_focus;
 mod geometry_refs;
 mod occurrence_browser_tree;

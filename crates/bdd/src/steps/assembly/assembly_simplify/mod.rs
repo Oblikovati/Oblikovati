@@ -105,13 +105,7 @@ pub(super) use crate::steps::assembly::helpers::click_last_widget;
 #[when("the user clicks Cancel")]
 fn user_clicks_cancel(world: &mut BddWorld) {
     click_last_widget(world, "Cancel");
-    if world.find_widget("Preset").is_ok() {
-        std::thread::sleep(std::time::Duration::from_millis(120));
-        if world.find_widget("Preset").is_ok() {
-            click_last_widget(world, "Cancel");
-        }
-    }
-    assert_widget_absent(world, "Preset");
+    expect::dialog_absent(world, "Simplify Assembly");
     world.assembly.active_dialog = None;
 }
 
@@ -151,7 +145,7 @@ fn no_save_as_dialog(world: &mut BddWorld) {
 
 #[then("a Simplify properties panel opens beside the assembly workspace")]
 fn simplify_panel_opens_beside_workspace(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Preset");
+    expect::panel_open(world, &["Simplify Assembly"], true);
     let _ = wait_for_widget(world, "Output");
 }
 

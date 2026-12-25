@@ -30,6 +30,7 @@ mod themes;
 mod view_commands;
 
 use super::DesktopRuntime;
+pub(super) use browser::origin_reference;
 use oblikovati_api::wire::{
     METHOD_TRANSACTION_ABORT, METHOD_TRANSACTION_BEGIN, METHOD_TRANSACTION_END,
     TransactionBeginArgs,

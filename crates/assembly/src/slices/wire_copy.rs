@@ -22,28 +22,6 @@ const MIRROR_X: [f64; 16] = [
 ];
 
 impl AssemblyCommandSlice {
-    /// Copy components at their positions. The copies have `suffix` in their names, and on request
-    /// the relationships that connect only copied components.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_assembly::{AssemblyCommandSlice, AssemblyDocument};
-    /// let id = oblikovati_foundation::DocumentId::new(1).unwrap();
-    /// let mut doc = AssemblyDocument::new(id, "A");
-    /// let at = vec![1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.];
-    /// let bolt = doc.place_occurrence("Bolt:1", "bolt.opd", at).unwrap();
-    /// let copies = AssemblyCommandSlice::copy_components(&mut doc, &[bolt], "_CPY", true).unwrap();
-    /// assert_eq!(doc.find_occurrence(copies[0]).unwrap().name, "Bolt_CPY:1");
-    /// ```
-    pub fn copy_components(
-        doc: &mut AssemblyDocument,
-        occurrences: &[u64],
-        suffix: &str,
-        with_relationships: bool,
-    ) -> Result<Vec<u64>, DomainError> {
-        copy_components(doc, occurrences, suffix, with_relationships)
-    }
-
     /// Place opposite-hand parts. Each pair has a source occurrence and the reference of its
     /// component mirrored in the own YZ plane; `plane` has the origin and the normal of the mirror.
     ///
@@ -73,17 +51,19 @@ impl AssemblyCommandSlice {
     }
 }
 
-/// Copy each source at its own position. A suffix goes after the name of the component.
+/// Copy each source at its own position, with the relationships between them on request.
 pub(super) fn copy_components(
     doc: &mut AssemblyDocument,
     sources: &[u64],
-    suffix: &str,
     with_relationships: bool,
 ) -> Result<Vec<u64>, DomainError> {
     let mut copies = BTreeMap::new();
     let mut created = Vec::with_capacity(sources.len());
     for &source in sources {
-        let copy = copy_one(doc, source, suffix)?;
+        let row = doc.find_occurrence(source)?;
+        let placement = row.placement();
+        let placement = placement.map_err(|cause| wire_err(METHOD_ASSEMBLY_COPY, cause))?;
+        let copy = doc.clone_occurrence_with_transform(source, placement.cells.to_vec())?;
         let _ = copies.insert(source, copy);
         created.push(copy);
     }
@@ -91,19 +71,6 @@ pub(super) fn copy_components(
         doc.mutate_wire_state(|state| copy_relationships(state, &copies));
     }
     Ok(created)
-}
-
-fn copy_one(doc: &mut AssemblyDocument, source: u64, suffix: &str) -> Result<u64, DomainError> {
-    let row = doc.find_occurrence(source)?;
-    let placement = row.placement();
-    let cells = placement.map_err(|cause| wire_err(METHOD_ASSEMBLY_COPY, cause))?;
-    let stem = format!("{}{suffix}", instance_stem(&row.name));
-    let copy = doc.clone_occurrence_with_transform(source, cells.cells.to_vec())?;
-    if !suffix.is_empty() {
-        let name = free_instance_name(doc.occurrences(), &stem, 1);
-        doc.edit_occurrence_by_id(copy, |row| row.name = name)?;
-    }
-    Ok(copy)
 }
 
 /// A relationship to a component outside of the copies stays with the originals only: on the copy
