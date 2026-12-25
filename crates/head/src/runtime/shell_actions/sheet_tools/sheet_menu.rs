@@ -67,7 +67,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 Some(menu) => Some(menu),
                 None => match self.callout_menu(click) {
                     Some(menu) => Some(menu),
-                    None => self.view_menu(click)?,
+                    None => match self.dimension_menu(click) {
+                        Some(menu) => Some(menu),
+                        None => self.view_menu(click)?,
+                    },
                 },
             },
         };
@@ -96,6 +99,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 ("OK", tool.panel_spec().is_valid())
             }
             Some(_) => return None,
+            // The dimensions that the user placed stay on the sheet.
+            None if self.runs_general_dimension() => ("OK", true),
             None => ("Continue", self.frame.sheet_tool.can_finish()?),
         };
         let finish = GuiShellAction::DrawingSheet(Sheet::FinishCommand { drawing });
@@ -105,6 +110,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let cancel = Row::new("Cancel", GuiShellAction::RunCommand("Tool.Cancel".into()));
         let mut rows = self.leader_rows(drawing);
+        rows.extend(self.dimension_command_rows(drawing));
         let zoom_all = GuiShellAction::RunCommand("View.ZoomAll".into());
         rows.push(Row::new("Zoom All", zoom_all));
         Some((vec![sector(EAST, finish), sector(WEST, cancel)], rows))

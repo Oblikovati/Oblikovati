@@ -6,6 +6,11 @@ mod style_steps;
 mod tolerance_steps;
 mod wire_helpers;
 
+use crate::steps::{
+    drawing::{helpers::click_dialog_button_live, panel_fields::choose_option},
+    expect,
+    shell::shared::click_control,
+};
 use crate::{
     steps::drawing::helpers::{
         assert_widget_absent, capture_drawing_frame, click_menu_item_live, click_until_widget,
@@ -23,6 +28,32 @@ use wire_helpers::{
     double_click_until_dialog, pick_edge_screen, place_linear_dim_wire, place_radial_dim_wire,
     select_combo_option,
 };
+
+const EDITOR: &str = "Edit Dimension";
+
+fn select_edge(world: &mut BddWorld, at: [i16; 2]) {
+    let clicked = world.click_at(at);
+    clicked.unwrap_or_else(|cause| panic!("click the edge at {at:?}: {cause}"));
+    expect::status(
+        world,
+        &["Select additional geometry or a dimension location"],
+    );
+}
+
+/// Click the location of a dimension, and wait for its editor.
+fn place_with_editor(world: &mut BddWorld, at: [i16; 2]) {
+    let clicked = world.click_at(at);
+    clicked.unwrap_or_else(|cause| panic!("click the location at {at:?}: {cause}"));
+    expect::panel_open(world, &[EDITOR], true);
+}
+
+/// Open a part of the editor when its first field is not on the screen.
+fn open_tab(world: &mut BddWorld, title: &str, field: &str) {
+    if world.find_widget(field).is_err() {
+        click_control(world, title);
+    }
+    expect::text_shown(world, &[field]);
+}
 
 const TWO_BODIES_FIXTURE: &str = "fixtures/cad/combine/two-bodies.opd";
 const FILLET_FIXTURE: &str = "fixtures/cad/fillet-constant-regenerated.opd";
@@ -43,18 +74,18 @@ fn choose_general_dimension(world: &mut BddWorld) {
     ensure_drawing_document(world);
     open_ribbon_tab(world, "Annotate");
     let _ = click_widget_live(world, "General Dimension");
-    let _ = wait_for_widget(world, "Select model or sketch geometry");
+    expect::status(world, &["Select model or sketch geometry"]);
 }
 
 #[given("General Dimension is active")]
 fn given_general_dimension_active(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "General Dimension");
+    expect::status(world, &["Select"]);
 }
 
 #[then("the command is active")]
 fn then_command_is_active(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "General Dimension");
-    let _ = wait_for_widget(world, "Select model or sketch geometry");
+    expect::status(world, &["Select"]);
+    expect::status(world, &["Select model or sketch geometry"]);
 }
 
 #[then("the status prompt requests model or sketch geometry")]
@@ -62,23 +93,22 @@ fn then_command_is_active(world: &mut BddWorld) {
 #[then("the command requests geometry")]
 #[then("the command returns to its initial geometry-selection prompt")]
 fn then_status_requests_geometry(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Select model or sketch geometry");
+    expect::status(world, &["Select model or sketch geometry"]);
 }
 
 #[when("I select a circular edge in a drawing view")]
 #[given("the user selects a circular edge of the cylindrical body in the base view")]
 fn select_circular_edge(world: &mut BddWorld) {
     let pos = pick_edge_screen(world, "curved");
-    click_until_widget(
-        world,
-        pos,
-        "Select additional geometry or a dimension location",
-    );
+    select_edge(world, pos);
 }
 
 #[given("a circular view edge is selected")]
 fn given_circular_edge_selected(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Select additional geometry or a dimension location");
+    expect::status(
+        world,
+        &["Select additional geometry or a dimension location"],
+    );
 }
 
 #[then("the edge is highlighted")]
@@ -88,13 +118,19 @@ fn then_edge_highlighted(world: &mut BddWorld) {
 
 #[then("a selection indicator identifies one edge")]
 fn then_selection_indicator_one_edge(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Select additional geometry or a dimension location");
+    expect::status(
+        world,
+        &["Select additional geometry or a dimension location"],
+    );
     capture_drawing_frame(world, "general-dim-selection-indicator-1-edge");
 }
 
 #[then("the status prompt requests additional geometry or a dimension location")]
 fn then_status_requests_additional_or_location(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Select additional geometry or a dimension location");
+    expect::status(
+        world,
+        &["Select additional geometry or a dimension location"],
+    );
 }
 
 #[when("I right-click in the drawing area")]
@@ -119,12 +155,12 @@ fn then_context_menu_nav_items(world: &mut BddWorld) {
 
 #[then("General Dimension ends")]
 fn then_general_dimension_ends(world: &mut BddWorld) {
-    assert_widget_absent(world, "Select model or sketch geometry");
+    expect::status(world, &["Ready"]);
 }
 
 #[then("the status returns to Ready")]
 fn then_status_returns_to_ready(world: &mut BddWorld) {
-    assert_widget_absent(world, "Select model or sketch geometry");
+    expect::status(world, &["Ready"]);
 }
 
 #[given(
@@ -147,55 +183,51 @@ fn given_enable_edit_place_linear_close_text_tab(world: &mut BddWorld) {
 
 #[given("Edit dimension when created is enabled")]
 fn given_edit_when_created_enabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "General Dimension");
+    expect::status(world, &["Select"]);
 }
 
 #[given("I last closed Edit Dimension while its Text tab was active")]
 fn given_last_closed_text_tab(world: &mut BddWorld) {
-    assert_widget_absent(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], false);
 }
 
 #[when("I select a curved model edge and choose a dimension location")]
 fn when_select_curved_edge_and_place(world: &mut BddWorld) {
     let edge = pick_edge_screen(world, "curved");
-    click_until_widget(
-        world,
-        edge,
-        "Select additional geometry or a dimension location",
-    );
+    select_edge(world, edge);
     let loc = sheet_mm_to_screen(world, [330.0, 180.0]);
-    click_until_widget(world, loc, "Edit Dimension");
+    place_with_editor(world, loc);
     refresh_drawing_state(world);
 }
 
 #[then("a radius annotation with an R-prefixed value and a leader to the edge appears")]
 fn then_radius_annotation_appears(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     capture_drawing_frame(world, "general-dim-radius-annotation");
 }
 
 #[then("the Edit Dimension dialog opens on the Text tab")]
 fn then_edit_dim_opens_on_text_tab(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     let _ = wait_for_widget(world, "Hide Dimension Value");
 }
 
 #[then("the text area contains the dimension value placeholder")]
 #[given("the text area contains only the dimension value placeholder")]
 fn then_text_area_contains_placeholder(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
-    let _ = wait_for_widget(world, "Dimension Text");
+    expect::panel_open(world, &[EDITOR], true);
+    expect::field_value(world, "Dimension Text", "<<>>");
 }
 
 #[then("the dialog offers alignment controls, Hide Dimension Value and a symbol palette")]
 fn then_dialog_offers_text_controls(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     let _ = wait_for_widget(world, "Hide Dimension Value");
 }
 
 #[then("the dialog closes and the radius annotation remains visible")]
 fn then_dialog_closes_radius_remains(world: &mut BddWorld) {
-    assert_widget_absent(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], false);
     let is_radius = |d: &DrawingDimensionInfo| d.type_ == "radius" || d.text.starts_with('R');
     let dims = poll_state(world, list_dimensions, |dims| dims.iter().any(is_radius));
     assert!(
@@ -226,7 +258,7 @@ fn given_radius_dimension_placed(world: &mut BddWorld) {
 fn when_double_click_dim_and_precision_tab(world: &mut BddWorld) {
     let pos = sheet_mm_to_screen(world, RADIAL_DIM_TEXT_MM);
     double_click_until_dialog(world, pos, "Edit Dimension");
-    let _ = click_widget_live(world, "Precision and Tolerance");
+    open_tab(world, "Precision and Tolerance", "Tolerance Method");
     let _ = wait_for_widget(world, "Override Displayed Value");
 }
 
@@ -234,13 +266,13 @@ fn when_double_click_dim_and_precision_tab(world: &mut BddWorld) {
     "the editor shows model value, displayed-value override, tolerance methods and precision controls"
 )]
 fn then_precision_tab_controls(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     let _ = wait_for_widget(world, "Override Displayed Value");
 }
 
 #[when("I choose the Symmetric tolerance method")]
 fn when_choose_symmetric(world: &mut BddWorld) {
-    select_combo_option(world, "Tolerance Method", "Symmetric");
+    choose_option(world, "Tolerance Method", "Symmetric");
 }
 
 #[then("the Upper tolerance field is enabled and the Lower field is disabled")]
@@ -251,7 +283,7 @@ fn then_upper_enabled_lower_disabled(world: &mut BddWorld) {
 
 #[then("a plus-or-minus tolerance is previewed on the dimension")]
 fn then_plus_minus_previewed(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     capture_drawing_frame(world, "general-dim-symmetric-preview");
 }
 
@@ -262,11 +294,11 @@ pub(super) fn given_place_horizontal_and_end(world: &mut BddWorld) {
     choose_general_dimension(world);
     when_select_horizontal_edge(world);
     when_choose_location_below_edge(world);
-    let _ = click_widget_live(world, "OK");
-    assert_widget_absent(world, "Edit Dimension");
+    click_dialog_button_live(world, "OK");
+    expect::panel_open(world, &[EDITOR], false);
     right_click_drawing_area(world);
     click_menu_item_live(world, "OK");
-    assert_widget_absent(world, "Select model or sketch geometry");
+    expect::status(world, &["Ready"]);
 }
 
 #[given("the user opens Edit Dimension for that linear dimension")]
@@ -277,12 +309,12 @@ fn given_open_edit_for_linear(world: &mut BddWorld) {
 
 #[given("the Edit Dimension dialog is open for a placed dimension")]
 fn given_edit_dim_open(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
 }
 
 #[when("I choose the Inspection Dimension tab")]
 fn when_choose_inspection_tab(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Inspection Dimension");
+    open_tab(world, "Inspection", "Inspection Rate");
 }
 
 #[then("the inspection controls are disabled while Inspection Dimension is unchecked")]
@@ -296,7 +328,7 @@ fn then_inspection_controls_disabled(world: &mut BddWorld) {
 
 #[when("I enable Inspection Dimension")]
 fn when_enable_inspection_dimension(world: &mut BddWorld) {
-    click_checkbox_live(world, "Inspection Dimension");
+    click_control(world, "Inspection Dimension");
 }
 
 #[then("shape choices and Label and Inspection Rate fields are enabled")]
@@ -308,7 +340,7 @@ fn then_inspection_controls_enabled(world: &mut BddWorld) {
 
 #[when("I choose the rounded frame shape")]
 fn when_choose_rounded_frame(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Rounded");
+    choose_option(world, "Shape", "Rounded");
 }
 
 #[then("a rounded frame is previewed around the dimension")]
@@ -319,7 +351,7 @@ fn then_rounded_frame_previewed(world: &mut BddWorld) {
 
 #[then("the dialog closes and the frame remains visible in the drawing")]
 fn then_dialog_closes_frame_visible(world: &mut BddWorld) {
-    assert_widget_absent(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], false);
     let dims = list_dimensions(world);
     assert!(
         dims.iter().any(|d| d.inspection.is_some()),
@@ -335,58 +367,53 @@ fn given_enable_edit_and_start(world: &mut BddWorld) {
 #[when("I select a horizontal straight edge in a drawing view")]
 fn when_select_horizontal_edge(world: &mut BddWorld) {
     let pos = pick_edge_screen(world, "horizontal");
-    click_until_widget(
-        world,
-        pos,
-        "Select additional geometry or a dimension location",
-    );
+    select_edge(world, pos);
 }
 
 #[then(
     "the edge is highlighted and the command requests additional geometry or a dimension location"
 )]
 fn then_edge_highlighted_and_prompt(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Select additional geometry or a dimension location");
+    expect::status(
+        world,
+        &["Select additional geometry or a dimension location"],
+    );
     capture_drawing_frame(world, "general-dim-horiz-edge-highlighted");
 }
 
 #[when("I choose a location below the edge")]
 fn when_choose_location_below_edge(world: &mut BddWorld) {
     let loc = sheet_mm_to_screen(world, LINEAR_DIM_TEXT_MM);
-    click_until_widget(world, loc, "Edit Dimension");
+    place_with_editor(world, loc);
     refresh_drawing_state(world);
 }
 
 #[then("a horizontal linear dimension is shown with arrowheads at the edge endpoints")]
 fn then_horizontal_dim_shown(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     capture_drawing_frame(world, "general-dim-horizontal-shown");
 }
 
 #[then("Edit Dimension opens")]
 fn then_edit_dimension_opens(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
 }
 
 #[then("the dimension remains visible and the command requests geometry")]
 fn then_dim_remains_requests_geometry(world: &mut BddWorld) {
-    assert_widget_absent(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], false);
     assert!(
         !list_dimensions(world).is_empty(),
         "expected placed dimension"
     );
-    let _ = wait_for_widget(world, "Select model or sketch geometry");
+    expect::status(world, &["Select model or sketch geometry"]);
 }
 
 #[when("I select a horizontal edge and a separate vertical edge in the same drawing view")]
 #[given("the user selects a horizontal edge and a separate vertical edge in the base view")]
 fn select_horizontal_and_vertical_edges(world: &mut BddWorld) {
     let horiz = pick_edge_screen(world, "horizontal");
-    click_until_widget(
-        world,
-        horiz,
-        "Select additional geometry or a dimension location",
-    );
+    select_edge(world, horiz);
     let vert = pick_edge_screen(world, "vertical");
     click_edge_twice(world, vert);
 }
@@ -399,12 +426,12 @@ fn then_both_edges_highlighted(world: &mut BddWorld) {
 #[when("I choose a location to the right of the view")]
 fn when_choose_location_right_of_view(world: &mut BddWorld) {
     let loc = sheet_mm_to_screen(world, [185.0, 120.0]);
-    click_until_widget(world, loc, "Edit Dimension");
+    place_with_editor(world, loc);
     refresh_drawing_state(world);
 }
 
 #[then("a vertical linear dimension is shown")]
 fn then_vertical_linear_shown(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     capture_drawing_frame(world, "general-dim-vertical-shown");
 }

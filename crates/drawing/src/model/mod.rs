@@ -37,6 +37,9 @@ mod dimension_tolerance;
 mod general_table;
 mod general_table_csv;
 mod general_table_types;
+mod iso_fits;
+#[cfg(test)]
+mod iso_fits_tests;
 mod leader_text;
 mod ordinate_dimension;
 mod text_note;
@@ -80,6 +83,7 @@ mod error;
 mod feature_control_frame;
 mod note;
 mod overlay_view;
+pub(crate) use iso_fits::{HOLE_FITS, SHAFT_FITS, hole_deviations_mm};
 pub use overlay_view::{DEFAULT_OVERLAY_LABEL_FORMAT, DrawingOverlayLayer, DrawingOverlaySpec};
 mod parts_list;
 pub use parts_list::DrawingPartsListRow;

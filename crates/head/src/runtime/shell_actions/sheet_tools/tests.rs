@@ -138,7 +138,7 @@ fn a_click_selects_the_end_the_curve_or_nothing() {
     assert_eq!((centre.at, centre.shape), ([100.0, 50.0], Shape::Point));
 }
 
-fn dimensions(rt: &mut Runtime) -> Vec<Value> {
+pub(super) fn dimensions(rt: &mut Runtime) -> Vec<Value> {
     let listed = call_wire(rt, METHOD_DRAWING_DIMENSIONS_LIST, json!({}));
     listed["dimensions"].as_array().cloned().unwrap_or_default()
 }

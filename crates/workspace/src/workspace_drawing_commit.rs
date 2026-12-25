@@ -30,6 +30,20 @@ impl<F: DocumentFiles> Workspace<F> {
         self.open_drawing_tool(|drawing| DrawingCommandSlice::dimension_tool(drawing, name))
     }
 
+    /// The panel of a dimension of the active sheet, for a menu that shows some of its values.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.drawing_dimension_panel("DIM1").is_none());
+    /// ```
+    pub fn drawing_dimension_panel(&self, name: &str) -> Option<PropertyPanelSpec> {
+        let drawing = self.drawing_in_front().ok()?;
+        let tool = DrawingCommandSlice::dimension_tool(drawing, name).ok()?;
+        Some(tool.panel_spec())
+    }
+
     /// Open the panel of a view of the active drawing, with the values of the view. `ordinal` is
     /// [`crate::DrawingViewLocation::ordinal`].
     ///

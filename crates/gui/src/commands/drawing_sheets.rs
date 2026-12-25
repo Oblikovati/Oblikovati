@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! GUI shell actions for creating, navigating, copying, and deleting drawing sheets.
+
+use oblikovati_command_core::PanelValue;
+
 /// Actions dispatched by drawing sheet ribbon, browser, shortcut, and dialog controls.
 #[derive(Clone, Debug, PartialEq)]
 pub enum GuiDrawingSheetAction {
@@ -80,6 +83,21 @@ pub enum GuiDrawingSheetAction {
     EditNote {
         drawing: u64,
         note: String,
+    },
+    /// Open the editor of a dimension of the active sheet.
+    EditDimension {
+        drawing: u64,
+        dimension: String,
+    },
+    /// Give fields of a dimension new values, as in its editor.
+    SetDimension {
+        drawing: u64,
+        dimension: String,
+        fields: Vec<(&'static str, PanelValue)>,
+    },
+    /// Open the editor for each new dimension, or place new dimensions without it.
+    ToggleDimensionEditor {
+        drawing: u64,
     },
     /// Take back the last point of the leader that the user places.
     RemoveLastPoint {

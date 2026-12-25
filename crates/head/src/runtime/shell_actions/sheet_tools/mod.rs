@@ -8,6 +8,9 @@ mod auxiliary;
 mod base_view;
 mod commands;
 mod dimension;
+mod dimension_menu;
+#[cfg(test)]
+mod dimension_menu_tests;
 mod items;
 mod pick;
 mod section;
@@ -328,33 +331,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         })?;
         let reply = self.request_reply(&request)?;
         self.sync_display_from_workspace()?;
-        if command.id == GENERAL_DIMENSION {
+        if command.id == GENERAL_DIMENSION && !self.frame.places_dimension_only {
             let added: DimensionResult = serde_json::from_slice(&reply)
                 .map_err(|cause| format!("{}: expected a dimension: {cause}", request.method))?;
             self.open_dimension_editor(&added.dimension.name)?;
         }
         Ok(())
-    }
-
-    fn open_dimension_editor(&mut self, name: &str) -> Result<(), String> {
-        let spec = self.workspace.edit_dimension_in_repl(name);
-        self.shell
-            .open_property_panel(spec.map_err(|cause| cause.to_string())?);
-        Ok(())
-    }
-
-    fn edit_dimension_at(&mut self, at: [f64; 2]) -> bool {
-        let scene = self.active_sheet();
-        let texts = scene.iter().flat_map(|scene| &scene.dimensions);
-        let near = texts.map(|(name, text)| (pick::distance(*text, at), name));
-        let nearest = near.min_by(|a, b| a.0.total_cmp(&b.0));
-        let Some((_, name)) = nearest.filter(|(gap, _)| *gap <= TEXT_REACH_MM) else {
-            return false;
-        };
-        if let Err(reason) = self.open_dimension_editor(name) {
-            self.status_message = reason;
-        }
-        true
     }
 
     fn edit_table_at(&mut self, at: [f64; 2]) -> bool {
@@ -410,11 +392,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let sketch = sketch.map(|line| (SheetInk::Selected, "Sketch Curve", line));
         let used = used.map(|(name, line)| (SheetInk::Selected, name, line));
         guide.chain(selected).chain(sketch).chain(used).collect()
-    }
-
-    fn runs_general_dimension(&self) -> bool {
-        let running = self.frame.sheet_tool.command;
-        running.is_some_and(|command| command.id == GENERAL_DIMENSION)
     }
 
     /// The points of the leader text that the user edits.

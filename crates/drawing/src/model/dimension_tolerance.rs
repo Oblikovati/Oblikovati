@@ -6,6 +6,7 @@ use super::dimension::{
     FormattedDrawingDimension,
 };
 use super::dimension_style::DrawingDimensionStyle;
+use super::iso_fits::hole_deviations_mm;
 
 /// Context bundled for tolerance formatting to keep helper signatures compact.
 pub(super) struct ToleranceFormatCtx<'a> {
@@ -118,7 +119,12 @@ impl DrawingDimensionDefinition {
     }
 
     fn apply_fit_deviations(&self, ctx: &ToleranceFormatCtx<'_>) -> FormattedDrawingDimension {
-        let (up_mm, lo_mm) = iso_hole_fit_deviations_mm(&self.hole_fit, self.model_value_mm);
+        let limits = hole_deviations_mm(&self.hole_fit, self.model_value_mm);
+        let Some([up_mm, lo_mm]) = limits else {
+            // The model can grow out of the ranges of the standard after the user chose the fit.
+            let text = format!("{} {} (N/A)", ctx.nominal, self.hole_fit);
+            return plain_formatted(text, false, ctx.inspection_shape);
+        };
         let (up, lo) = (
             ctx.style.linear_unit.from_mm(up_mm),
             ctx.style.linear_unit.from_mm(lo_mm),
@@ -137,42 +143,6 @@ impl DrawingDimensionDefinition {
             )
         };
         stacked_formatted(primary, top, bot, true, false, ctx.inspection_shape)
-    }
-}
-
-const ISO_IT6_BANDS_MM: &[(f64, f64)] = &[
-    (3.0, 0.006),
-    (6.0, 0.008),
-    (10.0, 0.009),
-    (18.0, 0.011),
-    (30.0, 0.013),
-    (50.0, 0.016),
-    (80.0, 0.019),
-    (120.0, 0.022),
-];
-
-/// Approximate ISO 286 hole fit deviations `(upper_mm, lower_mm)` for common designations.
-///
-/// # Example
-/// ```ignore
-/// use oblikovati_drawing::model::iso_hole_fit_deviations_mm;
-/// let (upper, lower) = iso_hole_fit_deviations_mm("H7", 20.0);
-/// assert!(upper > 0.0 && lower == 0.0);
-/// ```
-pub fn iso_hole_fit_deviations_mm(designation: &str, nominal_mm: f64) -> (f64, f64) {
-    let it_base = ISO_IT6_BANDS_MM
-        .iter()
-        .find(|&&(upper, _)| nominal_mm <= upper)
-        .map_or(0.025, |&(_, v)| v);
-    match designation {
-        "H6" => (it_base, 0.0),
-        "H7" => (it_base * 1.58, 0.0),
-        "H8" => (it_base * 2.42, 0.0),
-        "H9" => (it_base * 3.89, 0.0),
-        "H11" => (it_base * 10.0, 0.0),
-        "G7" => (it_base * 1.58 + 0.010, 0.010),
-        "JS7" => (it_base * 0.79, -it_base * 0.79),
-        _ => (it_base * 1.58, 0.0),
     }
 }
 

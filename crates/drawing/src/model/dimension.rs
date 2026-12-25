@@ -65,6 +65,26 @@ impl DrawingToleranceMethod {
         Self::LimitsFitsShowTolerance,
     ];
 
+    /// The user gives the upper and the lower value for these methods.
+    pub(crate) const fn limits(self) -> [bool; 2] {
+        match self {
+            Self::Symmetric => [true, false],
+            Self::Deviation | Self::LimitsStacked | Self::LimitsLinear => [true; 2],
+            _ => [false; 2],
+        }
+    }
+
+    /// The method shows the classes of the hole and of the shaft.
+    pub(crate) const fn has_fit(self) -> bool {
+        matches!(
+            self,
+            Self::LimitsFitsStacked
+                | Self::LimitsFitsLinear
+                | Self::LimitsFitsShowSize
+                | Self::LimitsFitsShowTolerance
+        )
+    }
+
     /// Display label in the Edit Dimension tolerance method list.
     ///
     /// # Example
@@ -72,7 +92,7 @@ impl DrawingToleranceMethod {
     /// use oblikovati_drawing::model::DrawingToleranceMethod;
     /// assert_eq!(DrawingToleranceMethod::Basic.label(), "Basic");
     /// ```
-    pub fn label(self) -> &'static str {
+    pub const fn label(self) -> &'static str {
         match self {
             Self::Default => "Default",
             Self::Basic => "Basic",

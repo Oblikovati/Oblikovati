@@ -5,9 +5,15 @@ use super::wire_helpers::{
     LINEAR_DIM_TEXT_MM, click_dialog_button, double_click_until_dialog, pick_edge_screen,
     replace_linear_dim_with_span_mm, select_combo_option,
 };
+use super::{EDITOR, open_tab, place_with_editor, select_edge};
 use crate::steps::drawing::drawn_text::{wait_for_drawn_label, wait_for_stacked_labels};
 use crate::steps::drawing::helpers::{
     click_menu_item_live, click_until_widget, right_click_until_widget, sheet_mm_to_screen,
+};
+use crate::steps::{
+    drawing::{helpers::click_dialog_button_live, panel_fields::choose_option},
+    expect,
+    shell::shared::click_control,
 };
 use crate::{
     steps::drawing::helpers::{
@@ -21,7 +27,7 @@ use cucumber::{given, then, when};
 #[given("a horizontal edge and a separate vertical edge in a drawing view are selected")]
 #[given("General Dimension is active with a vertical and horizontal view edge selected")]
 fn given_two_edges_selected(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "General Dimension");
+    expect::status(world, &["Select"]);
 }
 
 #[then("Arrowheads Inside is checked")]
@@ -65,9 +71,9 @@ fn then_horizontal_preview_appears(world: &mut BddWorld) {
 #[when("I click a location above the view and accept Edit Dimension")]
 fn when_click_above_view_and_accept(world: &mut BddWorld) {
     let loc = sheet_mm_to_screen(world, [120.0, 175.0]);
-    click_until_widget(world, loc, "Edit Dimension");
-    let _ = click_widget_live(world, "OK");
-    assert_widget_absent(world, "Edit Dimension");
+    place_with_editor(world, loc);
+    click_dialog_button_live(world, "OK");
+    expect::panel_open(world, &[EDITOR], false);
     refresh_drawing_state(world);
 }
 
@@ -82,38 +88,38 @@ fn then_horizontal_dim_remains_visible(world: &mut BddWorld) {
 
 #[given("the user selects the Text tab")]
 fn given_select_text_tab(world: &mut BddWorld) {
-    click_dialog_button(world, "Text");
+    open_tab(world, "Text", "Hide Dimension Value");
 }
 
 #[given("an existing linear dimension is open in Edit Dimension on the Text tab")]
 fn given_linear_open_on_text_tab(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     let _ = wait_for_widget(world, "Hide Dimension Value");
 }
 
 #[when("I check Hide Dimension Value")]
 #[when("I clear Hide Dimension Value")]
 fn when_toggle_hide_value(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Hide Dimension Value");
+    click_control(world, "Hide Dimension Value");
 }
 
 #[then("the placeholder disappears from the text area")]
 fn then_placeholder_disappears(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
-    let _ = wait_for_widget(world, "Dimension Text");
+    expect::panel_open(world, &[EDITOR], true);
+    expect::field_value(world, "Dimension Text", "<<>>");
 }
 
 #[then("the selected dimension previews <TEXT> in place of its numeric value")]
 fn then_previews_text_placeholder(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     wait_for_drawn_label(world, "<TEXT>");
     capture_drawing_frame(world, "general-dim-hide-value-preview");
 }
 
 #[then("the dimension value placeholder returns to the text area")]
 fn then_placeholder_returns(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
-    let _ = wait_for_widget(world, "Dimension Text");
+    expect::panel_open(world, &[EDITOR], true);
+    expect::field_value(world, "Dimension Text", "<<>>");
 }
 
 /// Dialogs whose scenarios end with the shared "the dialog remains open" step: drawing
@@ -132,7 +138,7 @@ fn then_dialog_remains_open(world: &mut BddWorld) {
 
 #[then("the numeric dimension preview returns")]
 fn then_numeric_preview_returns(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     assert!(
         !list_dimensions(world).is_empty(),
         "expected active linear dimension"
@@ -142,38 +148,38 @@ fn then_numeric_preview_returns(world: &mut BddWorld) {
 
 #[given("the user selects the Precision and Tolerance tab")]
 fn given_select_precision_tab(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Precision and Tolerance");
+    open_tab(world, "Precision and Tolerance", "Tolerance Method");
 }
 
 #[given("a linear dimension is open in Edit Dimension on Precision and Tolerance")]
 #[given("an existing linear dimension is open on Precision and Tolerance")]
 #[given("an existing dimension is open on Precision and Tolerance")]
 fn given_open_on_precision_tab(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     let _ = wait_for_widget(world, "Override Displayed Value");
 }
 
 #[given("its model value is approximately 76.582 and its displayed value is 76.58")]
 fn given_model_value_76_582(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Cancel");
-    assert_widget_absent(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], false);
     replace_linear_dim_with_span_mm(world, 76.582);
     wait_for_drawn_label(world, "76.58");
     let pos = sheet_mm_to_screen(world, LINEAR_DIM_TEXT_MM);
     double_click_until_dialog(world, pos, "Edit Dimension");
-    let _ = click_widget_live(world, "Precision and Tolerance");
+    open_tab(world, "Precision and Tolerance", "Tolerance Method");
     let _ = wait_for_widget(world, "Override Displayed Value");
     wait_for_drawn_label(world, "Model Value: 76.582");
 }
 
 #[when("I choose one decimal place for Primary Unit precision")]
 fn when_choose_one_decimal_primary(world: &mut BddWorld) {
-    select_combo_option(world, "Primary Unit", "0.1");
+    choose_option(world, "Primary Unit", "0.1");
 }
 
 #[then("the drawing previews 76.6")]
 fn then_drawing_previews_76_6(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     let labels = wait_for_drawn_label(world, "76.6");
     assert!(
         !labels.iter().any(|l| l == "76.58"),
@@ -184,18 +190,18 @@ fn then_drawing_previews_76_6(world: &mut BddWorld) {
 
 #[then("the more precise model value remains displayed in the dialog")]
 fn then_precise_model_value_remains(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     wait_for_drawn_label(world, "Model Value: 76.582");
 }
 
 #[when("I select the Basic tolerance method")]
 fn when_select_basic_tolerance(world: &mut BddWorld) {
-    select_combo_option(world, "Tolerance Method", "Basic");
+    choose_option(world, "Tolerance Method", "Basic");
 }
 
 #[then("the dimension value is previewed inside a rectangular frame")]
 fn then_previewed_in_basic_frame(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     let labels = wait_for_drawn_label(world, "76.6");
     assert!(
         !labels.iter().any(|l| l == "(76.6)"),
@@ -207,12 +213,12 @@ fn then_previewed_in_basic_frame(world: &mut BddWorld) {
 
 #[when("I select the Reference tolerance method")]
 fn when_select_reference_tolerance(world: &mut BddWorld) {
-    select_combo_option(world, "Tolerance Method", "Reference");
+    choose_option(world, "Tolerance Method", "Reference");
 }
 
 #[then("the frame is replaced by parentheses around the value")]
 fn then_frame_replaced_by_parens(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     let labels = wait_for_drawn_label(world, "(76.6)");
     assert!(
         !labels.iter().any(|l| l == "76.6"),
@@ -223,7 +229,7 @@ fn then_frame_replaced_by_parens(world: &mut BddWorld) {
 
 #[then("the dialog closes and the parenthesized one-decimal value remains visible")]
 fn then_dialog_closes_paren_visible(world: &mut BddWorld) {
-    assert_widget_absent(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], false);
     wait_for_drawn_label(world, "(76.6)");
     let dims = list_dimensions(world);
     assert!(
@@ -235,7 +241,7 @@ fn then_dialog_closes_paren_visible(world: &mut BddWorld) {
 
 #[when("I choose Deviation")]
 fn when_choose_deviation(world: &mut BddWorld) {
-    select_combo_option(world, "Tolerance Method", "Deviation");
+    choose_option(world, "Tolerance Method", "Deviation");
 }
 
 #[then("separate Upper and Lower fields are enabled")]
@@ -246,7 +252,7 @@ fn then_upper_and_lower_enabled(world: &mut BddWorld) {
 
 #[then("the preview shows stacked positive and negative deviations beside the nominal value")]
 fn then_preview_stacked_deviations(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     wait_for_stacked_labels(
         world,
         "signed +/- deviations",
@@ -258,12 +264,12 @@ fn then_preview_stacked_deviations(world: &mut BddWorld) {
 
 #[when("I choose Limits - Stacked")]
 fn when_choose_limits_stacked(world: &mut BddWorld) {
-    select_combo_option(world, "Tolerance Method", "Limits - Stacked");
+    choose_option(world, "Tolerance Method", "Limits - Stacked");
 }
 
 #[then("the preview shows the upper and lower limits on separate lines")]
 fn then_preview_limits_stacked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     wait_for_stacked_labels(
         world,
         "upper/lower stacked limits",
@@ -275,18 +281,18 @@ fn then_preview_limits_stacked(world: &mut BddWorld) {
 
 #[when("I choose Limits - Linear")]
 fn when_choose_limits_linear(world: &mut BddWorld) {
-    select_combo_option(world, "Tolerance Method", "Limits - Linear");
+    choose_option(world, "Tolerance Method", "Limits - Linear");
 }
 
 #[then("the preview shows the two limits on one line separated by a hyphen")]
 fn then_preview_limits_linear(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     capture_drawing_frame(world, "general-dim-limits-linear");
 }
 
 #[then("the dialog closes and the linear limit display remains visible")]
 fn then_dialog_closes_linear_limit_visible(world: &mut BddWorld) {
-    assert_widget_absent(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], false);
     let dims = list_dimensions(world);
     assert!(
         dims.iter().any(|d| d.tolerance.is_some()),
@@ -296,7 +302,7 @@ fn then_dialog_closes_linear_limit_visible(world: &mut BddWorld) {
 
 #[when("I choose MAX as the tolerance method")]
 fn when_choose_max(world: &mut BddWorld) {
-    select_combo_option(world, "Tolerance Method", "MAX");
+    choose_option(world, "Tolerance Method", "MAX");
 }
 
 #[then("Upper and Lower are disabled")]
@@ -307,24 +313,24 @@ fn then_upper_and_lower_disabled(world: &mut BddWorld) {
 
 #[then("the dimension preview appends MAX to the nominal value")]
 fn then_preview_appends_max(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     capture_drawing_frame(world, "general-dim-max-preview");
 }
 
 #[when("I choose MIN")]
 fn when_choose_min(world: &mut BddWorld) {
-    select_combo_option(world, "Tolerance Method", "MIN");
+    choose_option(world, "Tolerance Method", "MIN");
 }
 
 #[then("the dimension preview appends MIN to the nominal value")]
 fn then_preview_appends_min(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     capture_drawing_frame(world, "general-dim-min-preview");
 }
 
 #[when("I choose Limits/Fits - Stacked")]
 fn when_choose_fits_stacked(world: &mut BddWorld) {
-    select_combo_option(world, "Tolerance Method", "Limits/Fits - Stacked");
+    choose_option(world, "Tolerance Method", "Limits/Fits - Stacked");
 }
 
 #[then("Hole and Shaft selectors are enabled")]
@@ -341,30 +347,30 @@ fn then_upper_lower_na_disabled(world: &mut BddWorld) {
 
 #[then("the preview stacks the selected hole and shaft codes beside the nominal value")]
 fn then_preview_stacks_hole_shaft(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     wait_for_stacked_labels(world, "H7/h7 fit codes", |s| s == "H7", |s| s == "h7");
     capture_drawing_frame(world, "general-dim-fits-stacked");
 }
 
 #[when("I choose Limits/Fits - Linear")]
 fn when_choose_fits_linear(world: &mut BddWorld) {
-    select_combo_option(world, "Tolerance Method", "Limits/Fits - Linear");
+    choose_option(world, "Tolerance Method", "Limits/Fits - Linear");
 }
 
 #[then("the preview displays the hole and shaft codes inline separated by a slash")]
 fn then_preview_fits_linear(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     capture_drawing_frame(world, "general-dim-fits-linear");
 }
 
 #[when("I select Limits/Fits - Show size limits")]
 fn when_select_fits_show_size(world: &mut BddWorld) {
-    select_combo_option(world, "Tolerance Method", "Limits/Fits - Show size limits");
+    choose_option(world, "Tolerance Method", "Limits/Fits - Show size limits");
 }
 
 #[then("the nominal value and hole designation are followed by stacked size limits in parentheses")]
 fn then_fits_show_size_preview(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     let labels = crate::steps::drawing::drawn_text::wait_for_parenthesized_stacked_labels(
         world,
         "stacked fit size limits in parentheses",
@@ -386,14 +392,14 @@ fn then_calc_upper_lower_disabled(world: &mut BddWorld) {
 
 #[when("I select Limits/Fits - Show tolerance")]
 fn when_select_fits_show_tolerance(world: &mut BddWorld) {
-    select_combo_option(world, "Tolerance Method", "Limits/Fits - Show tolerance");
+    choose_option(world, "Tolerance Method", "Limits/Fits - Show tolerance");
 }
 
 #[then(
     "the nominal value and hole designation are followed by stacked signed deviations in parentheses"
 )]
 fn then_fits_show_tolerance_preview(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     let labels = crate::steps::drawing::drawn_text::wait_for_parenthesized_stacked_labels(
         world,
         "stacked signed fit deviations in parentheses",
@@ -409,18 +415,18 @@ fn then_fits_show_tolerance_preview(world: &mut BddWorld) {
 
 #[when("I select H8 from the Hole list")]
 fn when_select_h8_from_hole(world: &mut BddWorld) {
-    select_combo_option(world, "Hole", "H8");
+    choose_option(world, "Hole", "H8");
 }
 
 #[then("the preview shows H8")]
 fn then_preview_shows_h8(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     capture_drawing_frame(world, "general-dim-h8-preview");
 }
 
 #[then("the dialog closes and the fit tolerance display remains visible")]
 fn then_dialog_closes_fit_tol_visible(world: &mut BddWorld) {
-    assert_widget_absent(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], false);
     let dims = list_dimensions(world);
     assert!(
         dims.iter()
@@ -433,35 +439,31 @@ fn then_dialog_closes_fit_tol_visible(world: &mut BddWorld) {
     "the user selects the Inspection Dimension tab, closes the editor and starts General Dimension"
 )]
 fn given_select_inspection_close_and_start(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Inspection Dimension");
-    let _ = click_widget_live(world, "OK");
-    assert_widget_absent(world, "Edit Dimension");
+    open_tab(world, "Inspection", "Inspection Rate");
+    click_dialog_button_live(world, "OK");
+    expect::panel_open(world, &[EDITOR], false);
     open_ribbon_tab(world, "Annotate");
     let _ = click_widget_live(world, "General Dimension");
-    let _ = wait_for_widget(world, "Select model or sketch geometry");
+    expect::status(world, &["Select model or sketch geometry"]);
 }
 
 #[given("I last closed Edit Dimension while its Inspection Dimension tab was active")]
 fn given_last_closed_inspection_tab(world: &mut BddWorld) {
-    assert_widget_absent(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], false);
 }
 
 #[when("I place another linear dimension")]
 fn when_place_another_linear(world: &mut BddWorld) {
     let edge = pick_edge_screen(world, "horizontal");
-    click_until_widget(
-        world,
-        edge,
-        "Select additional geometry or a dimension location",
-    );
+    select_edge(world, edge);
     let loc = sheet_mm_to_screen(world, [120.0, 70.0]);
-    click_until_widget(world, loc, "Edit Dimension");
+    place_with_editor(world, loc);
     refresh_drawing_state(world);
 }
 
 #[then("Edit Dimension opens on the Inspection Dimension tab")]
 fn then_opens_on_inspection_tab(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &[EDITOR], true);
     let _ = wait_for_widget(world, "Rounded");
 }
 
