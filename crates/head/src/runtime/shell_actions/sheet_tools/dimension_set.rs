@@ -6,9 +6,12 @@ use crate::runtime::{DesktopRuntime, shell_actions::WireRequest};
 use oblikovati_api::wire::{DeleteDimensionArgs, METHOD_DRAWING_DIMENSIONS_DELETE};
 use oblikovati_gui::{
     GuiDrawingSheetAction as Sheet, GuiSheetDimensionChange as Change, GuiSheetMark,
-    GuiSheetMarkShape, GuiShellAction, GuiViewportMenuRow as Row,
+    GuiSheetMarkShape, GuiSheetNotice, GuiShellAction, GuiViewportMenuRow as Row,
 };
 use oblikovati_workspace::DocumentFiles;
+
+/// A click beside the other views gives only a new place.
+pub(super) const MOVE_PROMPT: &str = "Select a view, draft view or drawing-sheet sketch";
 
 const COMMANDS: [(&str, Change); 5] = [
     ("Edit Dimension Style", Change::Style),
@@ -112,6 +115,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(name) = self.frame.sheet_tool.moved_dimension.take() else {
             return false;
         };
+        let own = self.view_of_dimension(&name);
+        if let Some(view) = self
+            .view_name(pick)
+            .filter(|view| Some(view) != own.as_ref())
+        {
+            self.move_dimension_to(&name, &view);
+            return true;
+        }
         let moved = self.workspace.move_dimension(&name, pick.at);
         let moved = moved.map_err(|cause| cause.to_string());
         self.status_message = match moved.and_then(|()| self.sync_display_from_workspace()) {
@@ -119,6 +130,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Err(reason) => reason,
         };
         true
+    }
+
+    fn view_name(&self, pick: &SheetPick) -> Option<String> {
+        let scene = self.active_sheet()?;
+        Some(scene.views[pick.view?].0.clone())
+    }
+
+    fn view_of_dimension(&self, name: &str) -> Option<String> {
+        self.workspace.view_of_dimension(name).map(str::to_owned)
+    }
+
+    /// A view that does not show the measured edges keeps the dimension where it is.
+    fn move_dimension_to(&mut self, name: &str, view: &str) {
+        let moved = self.workspace.move_dimension_to_view(name, view);
+        let moved = moved.map_err(|cause| cause.to_string());
+        self.status_message = "Ready".into();
+        if let Err(cause) = moved.and_then(|()| self.sync_display_from_workspace()) {
+            self.frame.sheet_notice = Some(GuiSheetNotice {
+                title: "Move Dimension to New View",
+                text: format!(
+                    "Valid attachment points could not be found. The dimension stays in its view.\n{cause}"
+                ),
+                answer: "Cancel",
+            });
+        }
     }
 
     /// The lines of the selected dimension and of the one under the pointer, with their sets.

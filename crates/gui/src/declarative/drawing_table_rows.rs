@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The general tables of a sheet in the Model Browser, with their menu (#4399).
+
+use crate::accessible_controls::AccessibleControls;
+use crate::{
+    GuiAccessibleRole, GuiDrawingSheetAction as Sheet, GuiShellAction,
+    accessibility::{menu_item, menu_item_enabled, record_last_item_checked},
+    application::workspace_layout::browser_view::BrowserView,
+    browser::browser_art::prefix,
+    declarative::GuiSelectedTable,
+    icons::IconGlyph,
+};
+use imgui::{MouseButton, Ui};
+
+pub(crate) struct DrawingTableRow<'a> {
+    pub ui: &'a Ui,
+    pub drawing: Option<u64>,
+    /// The table that has the marks on the sheet.
+    pub selected: Option<&'a GuiSelectedTable>,
+    /// The name of the table of this row.
+    pub table: &'a str,
+}
+
+type Actions = Vec<GuiShellAction>;
+
+impl DrawingTableRow<'_> {
+    /// Show the row with its label, which also names the source file.
+    pub(crate) fn show(&self, label: &str, browser: &mut BrowserView, actions: &mut Actions) {
+        let ui = self.ui;
+        let (id, is_selected) = (self.table, self.own_selection().is_some());
+        let row = ui.choice_row_config(format!("     {label}###draw-table-{id}"));
+        let clicked = row.selected(is_selected).build();
+        let role = GuiAccessibleRole::TreeItem;
+        record_last_item_checked(ui, role, label, true, Some(is_selected));
+        let [x, y] = ui.item_rect_min();
+        prefix(ui, browser, IconGlyph::DrawingGeneralTable, [x + 2., y]);
+        let is_hovered = ui.is_item_hovered();
+        let menu = format!("##table-menu-{id}");
+        let opens_menu = is_hovered && ui.is_mouse_released(MouseButton::Right);
+        if clicked || opens_menu {
+            browser.selected_row = None;
+            browser.selected_drawing_view = None;
+            browser.selected_drawing_item = None;
+            self.act(actions, |drawing, table| Sheet::SelectTable {
+                drawing,
+                table,
+            });
+        }
+        if opens_menu {
+            ui.open_popup(&menu);
+        }
+        if is_hovered && ui.is_mouse_double_clicked(MouseButton::Left) {
+            self.act(actions, |drawing, table| Sheet::EditTable {
+                drawing,
+                table,
+            });
+        }
+        if let Some(_menu) = ui.popup_menu(&menu) {
+            self.menu(actions);
+        }
+    }
+
+    fn own_selection(&self) -> Option<&GuiSelectedTable> {
+        self.selected.filter(|it| it.name == self.table)
+    }
+
+    fn menu(&self, actions: &mut Actions) {
+        let ui = self.ui;
+        if menu_item(ui, "Edit") {
+            self.act(actions, |drawing, table| Sheet::EditTable {
+                drawing,
+                table,
+            });
+        }
+        let is_outdated = self.own_selection().is_some_and(|it| it.is_outdated);
+        if menu_item_enabled(ui, "Update", is_outdated) {
+            self.act(actions, |drawing, table| Sheet::UpdateTable {
+                drawing,
+                table,
+            });
+        }
+        if let Some(_rows) = ui.sub_menu("Table") {
+            // A table has no parts at different places on the sheet yet.
+            menu_item_enabled(ui, "Split Table", false);
+            menu_item_enabled(ui, "Un-split Table", false);
+        }
+        if let Some(_rows) = ui.sub_menu("Rotate") {
+            for (label, clockwise) in [("Rotate 90 CW", true), ("Rotate 90 CCW", false)] {
+                if menu_item(ui, label) {
+                    self.act(actions, |drawing, table| Sheet::TurnTable {
+                        drawing,
+                        table,
+                        clockwise,
+                    });
+                }
+            }
+        }
+    }
+
+    fn act(&self, actions: &mut Actions, action: impl FnOnce(u64, String) -> Sheet) {
+        let action = self
+            .drawing
+            .map(|drawing| action(drawing, self.table.to_owned()));
+        actions.extend(action.map(GuiShellAction::DrawingSheet));
+    }
+}

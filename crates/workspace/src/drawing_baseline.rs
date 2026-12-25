@@ -25,10 +25,7 @@ impl<F: DocumentFiles> Workspace<F> {
         origin: [f64; 2],
         points: &[[f64; 2]],
     ) -> Result<Vec<String>, WorkspaceError> {
-        let drawing = self.drawing_in_front()?.clone();
-        let no_document = || WorkspaceError::NotFound("baseline dimensions: no document".into());
-        let id = self.state.active_document_id().ok_or_else(no_document)?;
-        let open = self.state.drawing_models(id, &drawing)?;
+        let (_, open) = self.drawing_with_models()?;
         let mut names = Vec::new();
         self.change_sheet_in_front("Baseline Dimensions", |drawing| {
             names = DrawingCommandSlice::place_baseline(

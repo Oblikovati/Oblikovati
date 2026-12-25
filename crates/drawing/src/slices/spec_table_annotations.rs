@@ -24,7 +24,8 @@ const ANCHOR_FIELD: FieldBlueprint = FieldBlueprint::selector(
     "Anchor Point",
     SelectorKind::AnyEntity,
     1,
-    Some(1),
+    // The second click is the opposite corner of a box.
+    Some(2),
 );
 
 const TEXT_FIELD: FieldBlueprint =
@@ -62,7 +63,7 @@ pub(super) const NOTE_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         primary_word: "NOTE",
         aliases: &["DNOTE"],
         syntax: "NOTE <point>",
-        prompt: "Select a location for the text",
+        prompt: "Select a location or two corners for the text",
         options: &["DONE"],
         default_chord: None,
         button_style: LARGE_ICON_BUTTON,
@@ -122,7 +123,8 @@ const TABLE_FIELDS: &[FieldBlueprint] = &[
         "location",
         "Sheet Location",
         SelectorKind::AnyEntity,
-        1,
+        // OK comes first and the click for the place comes after it, thus the panel can be empty.
+        0,
         Some(1),
     ),
 ];
@@ -137,7 +139,7 @@ pub(super) const GENERAL_TABLE_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         primary_word: "GENERALTABLE",
         aliases: &["DTABLE"],
         syntax: "GENERALTABLE <point>",
-        prompt: "Click a location on the sheet to place table",
+        prompt: "Choose the source and the size of the table, then press OK",
         options: &["DONE"],
         default_chord: None,
         button_style: LARGE_ICON_BUTTON,
@@ -253,6 +255,7 @@ const DIMENSION_SECTIONS: &[SectionBlueprint] = &[
         &[
             FieldBlueprint::toggle("first_inside", "1st Arrowhead Inside", true),
             FieldBlueprint::toggle("second_inside", "2nd Arrowhead Inside", true),
+            FieldBlueprint::toggle("leader", "Leader", false),
         ],
     )
     .closed(),

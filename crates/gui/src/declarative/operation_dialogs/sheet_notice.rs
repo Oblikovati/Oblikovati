@@ -7,11 +7,10 @@ use crate::widget_abi::button;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 
-const TITLE: &str = "Drawing View";
-
 #[derive(Default)]
 pub(crate) struct SheetNoticeUi {
-    open: bool,
+    /// The title of the open message; a second message can have a different one.
+    open: Option<&'static str>,
 }
 
 impl SheetNoticeUi {
@@ -21,11 +20,15 @@ impl SheetNoticeUi {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if state.sheet_notice.is_some() && !self.open {
-            ui.open_popup(TITLE);
+        let asked = state.sheet_notice.as_ref().map(|notice| notice.title);
+        if let Some(title) = asked.filter(|_| asked != self.open) {
+            ui.open_popup(title);
         }
-        self.open = state.sheet_notice.is_some();
-        let popup = ui.modal_popup_config(TITLE);
+        let Some(title) = asked.or(self.open) else {
+            return;
+        };
+        self.open = asked;
+        let popup = ui.modal_popup_config(title);
         let Some(_notice) = popup.always_auto_resize(true).begin_popup() else {
             return;
         };
@@ -33,9 +36,9 @@ impl SheetNoticeUi {
             ui.close_current_popup();
             return;
         };
-        crate::accessibility::record_dialog(ui, TITLE);
-        ui.plain_text(notice);
-        if button(ui, "OK", [0.; 2]) || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+        crate::accessibility::record_dialog(ui, title);
+        ui.plain_text(&notice.text);
+        if button(ui, notice.answer, [0.; 2]) || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
             actions.push(GuiShellAction::CloseSheetNotice);
         }
     }

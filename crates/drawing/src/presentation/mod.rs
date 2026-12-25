@@ -5,6 +5,7 @@
 //! sheet, the saved file, the DXF file, the wire API) gets its curves from here.
 
 mod breaks;
+mod edge_traces;
 mod hatch;
 mod model_curves;
 mod model_edges;
@@ -16,7 +17,8 @@ mod tests;
 mod window;
 
 pub(crate) use breaks::{break_line, break_lines};
-pub(crate) use model_edges::ModelEdges;
+pub(crate) use edge_traces::EdgeTraces;
+pub(crate) use model_edges::{ModelEdges, SheetArc};
 pub(crate) use window::{boundary_ring, boundary_window, circle_line};
 
 use crate::{

@@ -10,8 +10,9 @@ use super::view_properties::ViewProperties;
 use super::{GuiBillAction, GuiBillExportOptions, GuiBillNotice, GuiBillWindow};
 use crate::accessible_controls::AccessibleControls;
 use crate::application::document_saving::folder_browser::{
-    DialogEnd, DialogEscape, center_dialog, dialog_buttons,
+    DialogEnd, DialogEscape, dialog_buttons,
 };
+use crate::declarative::operation_dialogs::modal_frame::ModalFrame;
 use imgui::Ui;
 use oblikovati_command_core::{BillTable, BillView, BillViewSettings};
 use std::collections::BTreeSet;
@@ -176,16 +177,19 @@ impl DialogHost {
             return;
         };
         let (options, escape) = (&mut self.options, &mut self.escape);
-        let frame = Frame {
+        let frame = ModalFrame {
             title: dialog.title(),
             size: dialog.size(),
             is_new,
         };
-        let step = frame.draw(ui, || dialog.draw(ui, turn, options, escape));
-        match step {
-            None | Some(Step::Stay) => {}
-            Some(Step::Done) => self.open = None,
-            Some(Step::Next(next)) => self.show(Some(next)),
+        let step = frame.draw(ui, || match dialog.draw(ui, turn, options, escape) {
+            Step::Stay => None,
+            Step::Done => Some(None),
+            Step::Next(next) => Some(Some(next)),
+        });
+        if let Some(next) = step {
+            self.open = None;
+            self.show(next);
         }
     }
 
@@ -195,7 +199,7 @@ impl DialogHost {
         let Some(notice) = &self.notice else {
             return;
         };
-        let frame = Frame {
+        let frame = ModalFrame {
             title: &notice.title,
             size: [380., 150.],
             is_new,
@@ -203,35 +207,10 @@ impl DialogHost {
         let _ = frame.draw(ui, || {
             ui.plain_text_wrapped(&notice.text);
             if !ui.push_button("OK") && !ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
-                return Step::Stay;
+                return None;
             }
             turn.actions.push(GuiBillAction::DismissNotice);
-            Step::Done
+            Some(())
         });
-    }
-}
-
-/// The frame of a modal dialog in the middle of the application.
-pub(super) struct Frame<'a> {
-    pub title: &'a str,
-    pub size: [f32; 2],
-    /// The dialog opens in this frame.
-    pub is_new: bool,
-}
-
-impl Frame<'_> {
-    /// Draw the contents, and close the dialog when they are done.
-    pub(super) fn draw(&self, ui: &Ui, contents: impl FnOnce() -> Step) -> Option<Step> {
-        let title = self.title;
-        if self.is_new {
-            ui.open_popup(title);
-        }
-        center_dialog(ui, self.size);
-        let _dialog = ui.modal_dialog(title)?;
-        let step = contents();
-        if !matches!(step, Step::Stay) {
-            ui.close_current_popup();
-        }
-        Some(step)
     }
 }

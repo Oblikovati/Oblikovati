@@ -4,7 +4,9 @@
 
 use crate::model::DrawingToleranceMethod;
 
-use super::{sheet_paper, spec_view_fields::DEPTH_PICKS, view_panel};
+use super::{
+    panel_commit::unit_attributes, sheet_paper, spec_view_fields::DEPTH_PICKS, view_panel,
+};
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec, ToolLaunchMode};
 use std::collections::BTreeMap;
 
@@ -43,6 +45,8 @@ pub(super) fn adapt(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode, values:
         "Drawing.OverlayView" => adapt_overlay(panel, mode),
         "Drawing.GeneralDimension" => adapt_dimension(panel),
         "Drawing.OrdinateEditor" => panel.set_enabled("model_value", false),
+        "Drawing.GeneralTable" => adapt_table(panel, values),
+        unit_attributes::COMMAND => unit_attributes::adapt(panel),
         command if view_panel::makes_a_view(command) => view_panel::adapt(panel, mode),
         _ => {}
     }
@@ -88,6 +92,21 @@ fn adapt_overlay(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode) {
     panel.set_enabled("foreshortened", shows_tangent);
 }
 
+/// A source gives the columns and the rows of its table, thus the user cannot choose their number.
+fn adapt_table(panel: &mut PropertyPanelSpec, values: &Values) {
+    view_panel::add_button(panel, "source", ("browse", "Browse..."));
+    view_panel::add_button(panel, "source", ("select_view", "Select View"));
+    let has_source =
+        matches!(values.get("source"), Some(PanelValue::Text(path)) if !path.trim().is_empty());
+    let unused: &[&str] = match has_source {
+        true => &["columns", "rows"],
+        false => &["first_row_headings"],
+    };
+    for field in unused {
+        view_panel::remove(panel, field);
+    }
+}
+
 fn adapt_dimension(panel: &mut PropertyPanelSpec) {
     let mut methods = DrawingToleranceMethod::ALL.into_iter();
     let method = methods.find(|it| view_panel::is_chosen(panel, "tolerance", it.label()));
@@ -123,9 +142,10 @@ pub(super) fn title(command: &str, label: &str, mode: ToolLaunchMode) -> String 
     match command {
         "Drawing.BaseView" => view_panel::TITLE.to_owned(),
         // This panel always starts from a sheet, and it makes a new format.
-        "Drawing.CreateSheetFormat" | "Drawing.SectionArrowhead" | "Drawing.DimensionArrowhead" => {
-            label.to_owned()
-        }
+        "Drawing.CreateSheetFormat"
+        | "Drawing.SectionArrowhead"
+        | "Drawing.DimensionArrowhead"
+        | unit_attributes::COMMAND => label.to_owned(),
         _ if is_new => label.to_owned(),
         "Drawing.AddSheet" => "Edit Sheet".to_owned(),
         // One editor changes each kind of view.

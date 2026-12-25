@@ -2,15 +2,14 @@
 //! The export of a view: which view, and then the file. Also the files of the customization.
 
 use super::dialogs::{Dialog, Step, Turn};
-use super::export_options::ExportOptions;
-use super::fields::{pick, radio};
 use super::{GuiBillAction, GuiBillExport, GuiBillExportOptions, GuiBillFormat, GuiBillWindow};
 use crate::accessible_controls::AccessibleControls;
 use crate::application::document_saving::folder_browser::{
     DialogEnd, DialogEscape, dialog_buttons,
 };
 use crate::declarative::addin_panels::file_dialog::FileChoice;
-use crate::declarative::operation_dialogs::rows::button;
+use crate::declarative::operation_dialogs::export_options::{ExportOptions, ExportSource};
+use crate::declarative::operation_dialogs::rows::{button, pick, radio};
 use imgui::Ui;
 use oblikovati_api::wire::ShowFileDialogArgs;
 use oblikovati_command_core::{BillTable, BillView};
@@ -149,9 +148,23 @@ impl SaveTable {
         let Some(open) = &mut self.options else {
             return;
         };
-        if open.draw(ui, turn.bill, format, is_new, options) {
+        let source = export_source(turn.bill);
+        let is_workbook = format == GuiBillFormat::Workbook;
+        if open.draw(ui, &source, is_workbook, is_new, options) {
             self.options = None;
         }
+    }
+}
+
+/// Each column of Parts Only, and the columns that the user added.
+fn export_source(bill: &GuiBillWindow) -> ExportSource<'_> {
+    let own = BillView::PartsOnly.columns().iter().copied();
+    let custom = bill.table.custom.iter().map(|(name, _)| name.as_str());
+    ExportSource {
+        title: "BOM Export Options",
+        columns: own.chain(custom).map(str::to_owned).collect(),
+        has_title: false,
+        folder: &bill.folder,
     }
 }
 
@@ -191,7 +204,7 @@ impl CustomizationFile {
     }
 }
 
-pub(super) fn file_window(bill: &GuiBillWindow, save: bool, filter: &str) -> ShowFileDialogArgs {
+fn file_window(bill: &GuiBillWindow, save: bool, filter: &str) -> ShowFileDialogArgs {
     ShowFileDialogArgs {
         save,
         filter: filter.into(),

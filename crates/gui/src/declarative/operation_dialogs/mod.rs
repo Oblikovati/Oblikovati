@@ -12,9 +12,11 @@ pub mod copy_window;
 pub(super) mod curvature_settings;
 pub mod dimension_properties;
 pub mod drawing_prompt;
+mod export_options;
 pub mod format_text;
 pub(crate) mod inference_scope;
 mod marking_flick;
+mod modal_frame;
 pub mod motion_windows;
 pub mod pattern_window;
 pub mod place_component;
@@ -28,6 +30,7 @@ pub mod simplify_window;
 pub mod sketch_move;
 pub mod style_editor;
 mod suppression_notice;
+pub mod table_editor;
 #[cfg(test)]
 mod tests;
 pub mod viewport_menu;
@@ -61,6 +64,7 @@ pub(crate) struct OperationDialogs {
     suppression: suppression_notice::SuppressionNoticeUi,
     sheet_notice: sheet_notice::SheetNoticeUi,
     style_editor: style_editor::StyleEditorUi,
+    table_editor: table_editor::TableEditorUi,
     place_component: place_component::PlaceComponentUi,
     relationship: relationship_window::RelationshipWindowUi,
     appearance: appearance::AppearanceUi,
@@ -87,6 +91,7 @@ impl OperationDialogs {
         self.analysis.register_dockable(registry)?;
         self.bill.register_dockable(registry)?;
         self.style_editor.register_dockable(registry)?;
+        self.table_editor.register_dockable(registry)?;
         self.simplify.register_dockable(registry)?;
         self.precise_input.register_dockable(registry)
     }
@@ -105,6 +110,7 @@ impl OperationDialogs {
         self.analysis.sync_before_docking(state);
         self.bill.sync_before_docking(state);
         self.style_editor.sync_before_docking(state);
+        self.table_editor.sync_before_docking(state);
         self.simplify.sync_before_docking(state);
         self.precise_input.sync_before_docking(state);
     }
@@ -154,6 +160,7 @@ impl OperationDialogs {
         self.suppression.draw(ui, state, actions);
         self.sheet_notice.draw(ui, state, actions);
         self.style_editor.draw(ui, state, actions);
+        self.table_editor.draw(ui, state, actions);
         self.place_component.draw(ui, state, actions);
     }
 }

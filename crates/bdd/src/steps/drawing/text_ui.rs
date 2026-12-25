@@ -6,7 +6,8 @@ use crate::{a11y::A11yNode, steps::expect, wait::wait_for, world::BddWorld};
 use std::time::Duration;
 
 pub(crate) const FORMAT_TEXT: &str = "Format Text";
-const SHOW_TIME: Duration = Duration::from_secs(5);
+/// The software display of a computer with other work can need seconds for the frames of the keys.
+const SHOW_TIME: Duration = Duration::from_secs(10);
 
 /// Click in the text area and type a text at the cursor.
 pub(crate) fn write_text(world: &mut BddWorld, text: &str) {

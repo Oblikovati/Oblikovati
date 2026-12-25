@@ -4,9 +4,9 @@
 
 use crate::{Workspace, WorkspaceError};
 use oblikovati_api::types::USER_PARAM;
-use oblikovati_command_core::PropertyPanelSpec;
-use oblikovati_drawing::DrawingCommandSlice;
-use oblikovati_foundation::Dimension;
+use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
+use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+use oblikovati_foundation::{Dimension, Quantity, UnitError};
 use oblikovati_parameters::{ParameterSheet, ParameterState};
 use oblikovati_storage::DocumentFiles;
 
@@ -122,40 +122,88 @@ impl<F: DocumentFiles> Workspace<F> {
         let Some(sheet) = source.parameters() else {
             return Ok(None);
         };
-        let values = parameter_values(sheet, wants_user, digits)?;
+        let list = ParameterList {
+            sheet,
+            digits,
+            text: self.edited_text().map(|index| (drawing, index)),
+        };
+        let values = list.values(wants_user)?;
         Ok(Some((source.display_name().to_owned(), values)))
+    }
+
+    /// The text that the user edits, as its position on the sheet; a new text has none.
+    fn edited_text(&self) -> Option<usize> {
+        let ToolLaunchMode::Edit { target_id } = self.repl().active_tool()?.launch_mode() else {
+            return None;
+        };
+        usize::try_from(target_id.raw()).ok()?.checked_sub(1)
+    }
+
+    /// Open the window for the notation of the values in a text of the active sheet.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// let refused = workspace.edit_unit_attributes_in_repl("TEXT:1");
+    /// assert!(refused.is_err(), "no drawing is open");
+    /// ```
+    pub fn edit_unit_attributes_in_repl(
+        &mut self,
+        name: &str,
+    ) -> Result<PropertyPanelSpec, WorkspaceError> {
+        self.open_drawing_tool(|drawing| DrawingCommandSlice::unit_attributes_tool(drawing, name))
     }
 }
 
-fn parameter_values(
-    sheet: &ParameterSheet,
-    wants_user: bool,
+/// The parameters of a model as the list of the text editor shows them.
+struct ParameterList<'a> {
+    sheet: &'a ParameterSheet,
     digits: u8,
-) -> Result<Vec<TextValue>, WorkspaceError> {
-    let states = sheet.ids().iter().filter_map(|id| sheet.get(*id));
-    let wanted = states.filter(|state| (state.kind == USER_PARAM) == wants_user);
-    let values = wanted.filter_map(|state| parameter_value(sheet, state, digits).transpose());
-    values.collect()
+    /// The text that receives a value can have its own notation.
+    text: Option<(&'a DrawingDocument, usize)>,
 }
 
-/// `None` for a parameter without a number.
-fn parameter_value(
-    sheet: &ParameterSheet,
-    state: &ParameterState<u64>,
-    digits: u8,
-) -> Result<Option<TextValue>, WorkspaceError> {
-    let Some(quantity) = state.current_value() else {
-        return Ok(None);
-    };
-    let units = sheet.units();
-    let value = units.format_fixed_value(quantity, digits);
-    let value = value
-        .map_err(|cause| WorkspaceError::Invalid(format!("parameter {:?}: {cause}", state.name)))?;
-    let shown = match quantity.dimension {
-        Dimension::Unitless => value.clone(),
-        dimension => format!("{value} {}", units.preferred_name(dimension)),
-    };
-    Ok(Some([state.name.clone(), shown, value]))
+impl ParameterList<'_> {
+    fn values(&self, wants_user: bool) -> Result<Vec<TextValue>, WorkspaceError> {
+        let states = self.sheet.ids().iter();
+        let states = states.filter_map(|id| self.sheet.get(*id));
+        let wanted = states.filter(|state| (state.kind == USER_PARAM) == wants_user);
+        let values = wanted.filter_map(|state| {
+            let value = self.value(state).transpose()?;
+            let named =
+                |cause| WorkspaceError::Invalid(format!("parameter {:?}: {cause}", state.name));
+            Some(value.map_err(named))
+        });
+        values.collect()
+    }
+
+    /// `None` for a parameter without a number.
+    fn value(&self, state: &ParameterState<u64>) -> Result<Option<TextValue>, UnitError> {
+        let Some(quantity) = state.current_value() else {
+            return Ok(None);
+        };
+        let units = self.sheet.units();
+        let value = units.format_fixed_value(quantity, self.digits)?;
+        let shown = match quantity.dimension {
+            Dimension::Unitless => value.clone(),
+            dimension => format!("{value} {}", units.preferred_name(dimension)),
+        };
+        let own = self.own_notation(quantity)?;
+        Ok(Some([state.name.clone(), shown, own.unwrap_or(value)]))
+    }
+
+    fn own_notation(&self, quantity: Quantity) -> Result<Option<String>, UnitError> {
+        let text = self
+            .text
+            .filter(|_| quantity.dimension == Dimension::Length);
+        let attributes = text.and_then(|(drawing, index)| drawing.unit_attributes_of(index));
+        let Some(attributes) = attributes else {
+            return Ok(None);
+        };
+        let units = self.sheet.units();
+        attributes.length_text(|unit| units.named_value(quantity, unit), self.digits)
+    }
 }
 
 #[cfg(test)]

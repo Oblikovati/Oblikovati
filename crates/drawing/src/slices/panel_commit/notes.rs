@@ -136,9 +136,12 @@ pub(super) fn commit_note(
         },
     };
     (note.text, note.runs) = required_text(input)?;
-    note.position_mm = input.point("anchor")?;
     note.style_name = input.shown("style")?.to_owned();
     note.text_height_label = input.shown("height")?.trim().to_owned();
+    match input.points("anchor")?[..] {
+        [a, b] => note.place_in_box(a, b),
+        _ => note.position_mm = input.point("anchor")?,
+    }
     let refusal = |cause| wire_err("textNote", cause);
     let sheet = doc.active_sheet();
     if mode == ToolLaunchMode::Create {

@@ -22,6 +22,7 @@ mod documents;
 mod documents_files;
 mod documents_lifecycle;
 mod documents_metadata;
+mod drawing_sheets;
 mod drawing_units;
 mod file_imports;
 mod interference;
@@ -216,6 +217,7 @@ fn dispatch_documents<F: DocumentFiles>(
         .or_else(|| clients_and_exchange::try_dispatch(&mut ws.state, method, request))
         .or_else(|| shell_documents::try_dispatch(ws, guids, version, method, request))
         .or_else(|| assembly_drawing::try_dispatch_workspace(ws, guids, version, method, request))
+        .or_else(|| drawing_sheets::try_dispatch(ws, method, request))
         .or_else(|| commands_camera::try_dispatch_workspace(ws, method, request))
 }
 
@@ -264,6 +266,7 @@ fn insert_modeling_methods(methods: &mut BTreeSet<String>) {
     insert_all(methods, &ASSEMBLY_EXTRA_METHODS);
     insert_all(methods, &DRAWING_COMMAND_METHODS);
     insert_all(methods, assembly_drawing::EXTRA_METHODS);
+    insert_all(methods, drawing_sheets::METHODS);
 }
 
 fn insert_shell_methods(methods: &mut BTreeSet<String>) {

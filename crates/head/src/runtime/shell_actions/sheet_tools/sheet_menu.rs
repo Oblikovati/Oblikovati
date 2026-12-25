@@ -50,13 +50,13 @@ const SHEET_COMMANDS: [(&str, &str); 5] = [
     ("Previous View", "View.Previous"),
     ("How To", "Help.CommandManual"),
 ];
-const LATER_NOTE_COMMANDS: [&str; 2] = ["Edit Unit Attributes", "Edit Text Style"];
+const LATER_NOTE_COMMANDS: [&str; 1] = ["Edit Text Style"];
 const LATER_LEADER_COMMANDS: [&str; 5] = [
-    "Edit Unit Attributes",
-    "Edit Arrowhead",
     "Add Vertex / Leader",
     "Delete Leader",
     "Attach Text to Leader",
+    "Copy",
+    "Edit Dimension Style",
 ];
 
 /// The commands around the pointer, and the rows below them.
@@ -281,39 +281,48 @@ fn view_sectors(drawing: u64, view: &str) -> Vec<GuiMarkingSector> {
 
 /// A row without an action names a command that the application does not have yet.
 fn text_rows(drawing: u64, name: &str, is_note: bool) -> Vec<Row> {
-    let row = |label: &str, action: Sheet| Row::new(label, GuiShellAction::DrawingSheet(action));
-    let note = || name.to_owned();
-    let edit = Sheet::EditNote {
-        drawing,
-        note: note(),
+    let row = |label: &str, action: fn(u64, String) -> Sheet| {
+        let action = action(drawing, name.to_owned());
+        Row::new(label, GuiShellAction::DrawingSheet(action))
     };
-    let later = |label: &&str| Row {
-        enabled: false,
-        ..row(label, edit.clone())
+    let edit = |drawing, note| Sheet::EditNote { drawing, note };
+    let (first, later): (_, &[&str]) = match is_note {
+        true => ("Edit Text", &LATER_NOTE_COMMANDS),
+        false => ("Edit Leader Text", &LATER_LEADER_COMMANDS),
     };
-    if !is_note {
-        let mut rows = vec![row("Edit Leader Text", edit.clone())];
-        rows.extend(LATER_LEADER_COMMANDS.iter().map(later));
-        return rows;
+    let mut rows = vec![row(first, edit)];
+    if is_note {
+        rows.push(row("Rotate 90 CW", |drawing, note| {
+            turn(drawing, note, true)
+        }));
+        rows.push(row("Rotate 90 CCW", |drawing, note| {
+            turn(drawing, note, false)
+        }));
+    } else {
+        rows.push(row("Edit Arrowhead", |drawing, note| {
+            Sheet::EditLeaderArrow { drawing, note }
+        }));
     }
-    let turn = |label: &str, clockwise| {
-        let note = note();
-        row(
-            label,
-            Sheet::TurnNote {
-                drawing,
-                note,
-                clockwise,
-            },
-        )
-    };
-    let mut rows = vec![
-        row("Edit Text", edit.clone()),
-        turn("Rotate 90 CW", true),
-        turn("Rotate 90 CCW", false),
-    ];
-    rows.extend(LATER_NOTE_COMMANDS.iter().map(later));
+    rows.push(row("Edit Unit Attributes", |drawing, note| {
+        Sheet::EditUnitAttributes { drawing, note }
+    }));
+    rows.extend(later.iter().map(|label| Row {
+        enabled: false,
+        ..row(label, edit)
+    }));
+    rows.push(row("Delete", |drawing, note| Sheet::DeleteNote {
+        drawing,
+        note,
+    }));
     rows
+}
+
+fn turn(drawing: u64, note: String, clockwise: bool) -> Sheet {
+    Sheet::TurnNote {
+        drawing,
+        note,
+        clockwise,
+    }
 }
 
 fn view_rows(drawing: u64, info: &DrawingViewInfo) -> Vec<Row> {

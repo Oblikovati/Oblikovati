@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Draw the text notes and the leader texts of a sheet with their formatting (#4434).
 
-use super::{SheetPen, annotations::LINE_PITCH, dimension_graphics::leader_arrow, text_at};
+use super::{
+    SheetPen, annotations::LINE_PITCH, dimension_graphics::leader_arrow, text_at, text_wrap::wrap,
+};
 use crate::model::{
     DrawingDocument, DrawingLeaderTextDefinition, DrawingTextNoteDefinition, DrawingTextStyleRun,
 };
@@ -15,6 +17,8 @@ struct Placed<'a> {
     at: [f64; 2],
     height_mm: f64,
     clockwise_deg: f64,
+    /// The lines of a text in a box are not longer than this.
+    width_mm: Option<f64>,
 }
 
 pub(super) fn text_note(
@@ -27,6 +31,7 @@ pub(super) fn text_note(
         at: note.position_mm,
         height_mm: note.text_height_mm(),
         clockwise_deg: f64::from(note.rotation_deg),
+        width_mm: note.box_width_mm(),
     };
     paragraph(pen, &placed, &note.resolved_runs(doc, sheet));
 }
@@ -45,6 +50,7 @@ pub(super) fn leader_text(
         at: leader.text_anchor_mm(),
         height_mm: super::TEXT_HEIGHT_MM,
         clockwise_deg: 0.0,
+        width_mm: None,
     };
     paragraph(pen, &placed, &leader.resolved_runs(doc, sheet));
 }
@@ -64,7 +70,11 @@ pub(super) fn caption(pen: &mut dyn SheetPen, at: [f64; 2], runs: &[DrawingTextS
 /// Each line of the text goes below the line before it, as the reader sees it.
 fn paragraph(pen: &mut dyn SheetPen, placed: &Placed<'_>, runs: &[DrawingTextStyleRun]) {
     let (sin, cos) = placed.clockwise_deg.to_radians().sin_cos();
-    for (index, line) in lines_of(runs).into_iter().enumerate() {
+    let mut lines = lines_of(runs);
+    if let Some(width) = placed.width_mm {
+        lines = wrap(lines, width, placed.height_mm);
+    }
+    for (index, line) in lines.into_iter().enumerate() {
         let below = index as f64 * LINE_PITCH * placed.height_mm;
         let at = [placed.at[0] - below * sin, placed.at[1] - below * cos];
         pen.text(SheetText {

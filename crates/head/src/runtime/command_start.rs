@@ -91,6 +91,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         else {
             return false;
         };
+        self.restart_table_panel();
         self.activate_repl_panel(spec);
         self.prepare_sketch_tool(command_id);
         true

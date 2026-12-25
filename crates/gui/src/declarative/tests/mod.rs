@@ -14,6 +14,7 @@ mod component_pattern_tests;
 mod conflict_analysis_tests;
 mod coverage_render_tests;
 mod drawing_panels_tests;
+mod drawing_table_rows_tests;
 mod motion_window_tests;
 mod panel_input_tests;
 mod panel_section_tests;
@@ -27,6 +28,7 @@ mod shell_tests;
 mod sketch3d_panels_tests;
 mod sketch_options_tests;
 mod style_editor_tests;
+mod table_editor_tests;
 
 use super::*;
 use oblikovati_api::types::PART_RIBBON;

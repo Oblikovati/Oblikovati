@@ -5,9 +5,10 @@ use crate::runtime::tests::{
     sheet_view_tests::{block_drawing, click_sheet, named, right_click_sheet, show},
     sketch_tool_input_tests::Runtime,
 };
+use oblikovati_command_core::PanelValue;
 use oblikovati_gui::{
-    GuiDrawingSheetAction as Sheet, GuiRichText, GuiShellAction, GuiTextChoice, GuiTextEdit,
-    GuiTextEditor, GuiTextEmphasis, PropertyPanelEvent,
+    GuiDrawingSheetAction as Sheet, GuiRichText, GuiSheetDrag, GuiSheetPick, GuiShellAction,
+    GuiTextChoice, GuiTextEdit, GuiTextEditor, GuiTextEmphasis, PropertyPanelEvent,
 };
 
 const PLACE: [f64; 2] = [250.0, 200.0];
@@ -192,6 +193,29 @@ fn the_window_offers_the_values_of_the_sheet_and_of_the_model() {
     assert!(refused.contains("Colour"), "{refused}");
 }
 
+#[test]
+fn two_corners_give_the_note_a_box_that_breaks_its_text() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = block_drawing();
+    rt.start_command("Drawing.Text").unwrap();
+    let drag = rt.build_frame_commands().sheet_tool.drag;
+    assert_eq!(drag, Some(GuiSheetDrag::Box));
+    let corners = GuiSheetPick {
+        drawing: rt.workspace().active_document_id().unwrap().raw(),
+        sheet_mm: [270.0, 160.0],
+        mm_per_pixel: 0.5,
+        double_click: false,
+        from_mm: Some(PLACE),
+        text: None,
+    };
+    rt.run_action(&GuiShellAction::PickSheet(corners)).unwrap();
+    assert_eq!(rt.build_frame_commands().sheet_tool.drag, None);
+    write(&mut rt, "Hull inspection note");
+    for line in ["Hull", "inspection", "note"] {
+        assert!(on_sheet(&rt, line), "{line:?}: {}", rt.status_message());
+    }
+}
+
 /// A panel in front of the window took the letters and the click on OK.
 #[test]
 fn a_text_never_has_a_panel_beside_its_window() {
@@ -230,6 +254,54 @@ fn a_leader_takes_points_until_continue_and_then_its_text() {
     right_click_sheet(&mut rt, [140.0, 165.0]);
     rt.run_action(&row(&rt, "Edit Leader Text")).unwrap();
     assert_eq!(editor(&rt).text.text(), "Inspect edge");
+    edit(&mut rt, GuiTextEdit::Cancel);
+    rt.escape_active_interaction();
+    right_click_sheet(&mut rt, [140.0, 165.0]);
+    rt.run_action(&row(&rt, "Edit Arrowhead")).unwrap();
+    let panel = rt.shell().property_panel();
+    let title = panel.active_spec().map(|panel| panel.title.as_str());
+    assert_eq!(title, Some("Change Arrowhead"));
+    rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
+    assert!(!rt.shell().property_panel().is_open());
+    right_click_sheet(&mut rt, [140.0, 165.0]);
+    rt.run_action(&row(&rt, "Delete")).unwrap();
+    show(&mut rt);
+    assert!(!on_sheet(&rt, "Inspect edge"), "{}", rt.status_message());
+}
+
+/// A value that goes into the text has the notation of the text.
+#[test]
+fn a_note_with_its_own_units_shows_a_parameter_in_inches() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = noted("Hull note");
+    let drawing = rt.workspace().active_document_id().unwrap().raw();
+    let units = Sheet::EditUnitAttributes {
+        drawing,
+        note: "TEXT:1".into(),
+    };
+    rt.run_action(&GuiShellAction::DrawingSheet(units)).unwrap();
+    for (field, value) in [
+        ("standards", PanelValue::Toggle(false)),
+        ("linear", PanelValue::Choice("in".into())),
+        ("unit_string", PanelValue::Toggle(true)),
+    ] {
+        rt.handle_property_panel_event(&PropertyPanelEvent::FieldChanged {
+            field_id: field.into(),
+            value,
+        });
+    }
+    rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
+    let edit_note = Sheet::EditNote {
+        drawing,
+        note: "TEXT:1".into(),
+    };
+    rt.run_action(&GuiShellAction::DrawingSheet(edit_note))
+        .unwrap();
+    let options = list(&rt, "Parameter").options;
+    let size = options.iter().find(|name| name.ends_with("= 40.000 mm"));
+    let size = size.unwrap_or_else(|| panic!("{options:?}")).clone();
+    edit(&mut rt, GuiTextEdit::Choose("name", size));
+    assert_eq!(editor(&rt).inserted, "1.575 in");
 }
 
 #[test]
@@ -239,7 +311,7 @@ fn cancel_keeps_the_caption_and_the_panel_of_the_view() {
     rt.edit_drawing_view("Front").unwrap();
     let open = PropertyPanelEvent::FieldChanged {
         field_id: "edit_label".into(),
-        value: oblikovati_command_core::PanelValue::Toggle(true),
+        value: PanelValue::Toggle(true),
     };
     rt.handle_property_panel_event(&open);
     let before = editor(&rt).text;

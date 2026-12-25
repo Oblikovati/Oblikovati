@@ -34,6 +34,8 @@ pub enum GuiBillFormat {
 pub struct GuiBillExportOptions {
     /// The columns that do not go into the file.
     pub left_out: BTreeSet<String>,
+    /// The title of the table is the first line of the file.
+    pub includes_title: bool,
     pub table_name: String,
     pub formats_cells: bool,
     pub forces_text: bool,
@@ -47,6 +49,7 @@ impl Default for GuiBillExportOptions {
     fn default() -> Self {
         Self {
             left_out: BTreeSet::new(),
+            includes_title: false,
             table_name: "BOM".into(),
             formats_cells: false,
             forces_text: false,

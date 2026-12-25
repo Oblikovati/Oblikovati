@@ -36,6 +36,19 @@ fn a_note_has_the_place_the_height_and_the_format_of_the_window() {
 }
 
 #[test]
+fn two_corners_give_a_note_a_box_that_an_edit_keeps() {
+    let mut doc = DrawingDocument::new();
+    let mut tool = started("Drawing.AddNote", &[[50.0, 60.0], [90.0, 100.0]]);
+    set(&mut tool, "text", text("Hull note"));
+    DrawingCommandSlice::commit_panel(&mut doc, tool.as_ref(), None).unwrap();
+    let before = doc.text_notes_on_sheet(0)[0].clone();
+    assert_eq!(before.box_corner_mm, Some([90.0, 60.0]));
+    let tool = note_tool(&doc, "TEXT:1").unwrap();
+    DrawingCommandSlice::commit_panel(&mut doc, tool.as_ref(), None).unwrap();
+    assert_eq!(*doc.text_notes_on_sheet(0)[0], before);
+}
+
+#[test]
 fn ok_without_a_change_keeps_the_note_and_an_edit_keeps_its_turn() {
     let mut doc = placed_note();
     turn_note(&mut doc, "TEXT:1", true).unwrap();

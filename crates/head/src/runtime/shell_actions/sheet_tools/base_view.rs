@@ -142,7 +142,7 @@ fn direction_mark([min, max]: Bounds, (name, towards): (&str, [f64; 2])) -> GuiS
     }
 }
 
-fn contains([min, max]: Bounds, at: [f64; 2]) -> bool {
+pub(super) fn contains([min, max]: Bounds, at: [f64; 2]) -> bool {
     [0, 1].iter().all(|k| (min[*k]..=max[*k]).contains(&at[*k]))
 }
 

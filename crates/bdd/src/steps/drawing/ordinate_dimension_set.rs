@@ -253,9 +253,9 @@ fn when_right_click_label_in_set(world: &mut BddWorld) {
 #[then("multiple set labels and leaders highlight together with grips")]
 fn then_multiple_set_labels_highlight_with_grips(world: &mut BddWorld) {
     let _ = wait_for_marks(world, "Selected Dimension", 2);
-    // The centre of the circle is at the height of the origin: the ends of the two leaders at
-    // the labels are one point.
-    let _ = wait_for_marks(world, "Dimension Grip", 3);
+    // The centre of the circle is at the height of the origin: the labels are one above the other,
+    // and the knees of the two leaders are one point.
+    let _ = wait_for_marks(world, "Dimension Grip", 5);
 }
 
 #[then("the context menu offers Continuous Running, Reverse Direction and Add Member")]

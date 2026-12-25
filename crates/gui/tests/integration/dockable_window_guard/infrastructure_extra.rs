@@ -60,7 +60,7 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     // A message that the user confirms before the work goes on.
     (
         "declarative/operation_dialogs/sheet_notice.rs",
-        "modal:TITLE",
+        "modal:title",
     ),
     (
         "declarative/operation_dialogs/suppression_notice.rs",
@@ -74,9 +74,14 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
         "declarative/operation_dialogs/relationship_window/joint.rs",
         "QUESTION",
     ),
-    // The dialogs of the Bill of Materials (its properties, sort, and files) wait for OK or Cancel.
+    // The dialogs of the Bill of Materials and of the Table Editor wait for OK or Cancel.
     (
-        "declarative/operation_dialogs/bom_window/dialogs.rs",
+        "declarative/operation_dialogs/modal_frame.rs",
+        "modal:self.title",
+    ),
+    // This one opens no dialog: it closes the dialog that the host took back.
+    (
+        "declarative/operation_dialogs/modal_frame.rs",
         "modal:title",
     ),
     // Edit Dimension and Modify Joint are one small prompt for the values of one relationship.

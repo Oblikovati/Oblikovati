@@ -6,7 +6,7 @@ use crate::{
     steps::{
         drawing::{
             helpers::{list_dimensions, open_ribbon_tab, sheet_mm_to_screen},
-            panel_fields::{enter_text, open_options},
+            panel_fields::{enter_text, open_options, open_section},
             view_ui::{
                 PREVIEW, VIEW_PANEL, assert_nested, browser_row, confirm_view_panel, marks,
                 panel_offers, view_on_screen, wait_for_marks,
@@ -66,8 +66,7 @@ fn select_different_scale(world: &mut BddWorld) {
 #[when("I reopen Display Options for the projected view")]
 fn open_display_options(world: &mut BddWorld) {
     edit_child(world);
-    click_control(world, "Display Options");
-    expect::text_shown(world, &[JUSTIFICATION]);
+    open_section(world, "Display Options", BASE_LINKS[0]);
 }
 
 #[then("Align to Base and Orientation from Base are checked")]

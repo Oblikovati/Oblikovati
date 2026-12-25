@@ -36,6 +36,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.close_spatial_pick_list()
             || self.end_spatial_marks()
             || self.close_style_editor()
+            || self.close_table_editor()
             || self.end_sheet_drag()
             || self.dismiss_active_domain_panel()
             || self.end_sheet_command()
@@ -46,6 +47,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         let res = self.workspace.escape_command_line();
+        self.restart_table_panel();
         self.show_panel_after_escape();
         self.status_message = if res.prompt.is_empty() {
             "Ready".into()

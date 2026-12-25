@@ -5,6 +5,7 @@ use super::{
     wire::{decode_json, wire_err},
     wire_dimensions::DimensionTarget,
     wire_dimensions_ext::require_finite_coords,
+    wire_edge_picks::text_position,
     wire_view_geom::extract_view_geometry,
 };
 use crate::model::{DrawingDimensionDefinition, DrawingDimensionKind, DrawingEdgeAnchor};
@@ -33,7 +34,9 @@ pub(super) fn build_radial_dim(
 ) -> Result<DrawingDimensionDefinition, DomainError> {
     let is_diameter = parse_is_diameter(&args.type_)?;
     let pick = [args.pick_xmm, args.pick_ymm];
-    let circle = circle_at(target, pick)?;
+    let text = text_position(args.text_xmm.as_deref(), args.text_ymm.as_deref())?;
+    let circle = named_circle(target, &args.edge_key)?;
+    let circle = circle.map_or_else(|| circle_at(target, pick), Ok)?;
     let tip = point_toward(&circle, pick);
     let radius = circle.radius_mm / target.view.scale;
     let mut dim = DrawingDimensionDefinition::new(
@@ -42,7 +45,7 @@ pub(super) fn build_radial_dim(
         DrawingDimensionKind::Radius,
         circle.center_mm,
         tip,
-        tip.map(|value| value + TEXT_OFFSET_MM),
+        text.unwrap_or(tip.map(|value| value + TEXT_OFFSET_MM)),
         if is_diameter { 2.0 * radius } else { radius },
     );
     dim.wire_type = is_diameter.then(|| "diameter".into());
@@ -59,6 +62,18 @@ fn parse_is_diameter(raw: &str) -> Result<bool, DomainError> {
             Err(wire_err("dimensionType", expected))
         }
     }
+}
+
+fn named_circle(
+    target: &DimensionTarget<'_>,
+    key: &str,
+) -> Result<Option<PickedCircle>, DomainError> {
+    let edge = target.circular_edge(key)?;
+    Ok(edge.map(|(arc, edge)| PickedCircle {
+        center_mm: arc.center_mm,
+        radius_mm: arc.radius_mm,
+        edge: Some(edge),
+    }))
 }
 
 /// The nearest circle of the model or of a sketch on the view.
@@ -94,7 +109,7 @@ fn point_toward(circle: &PickedCircle, pick: [f64; 2]) -> [f64; 2] {
 
 /// The point of a circle in the direction of `toward`; a pick at the centre has no direction, and
 /// the arrow then points to the upper right.
-fn point_on(center: [f64; 2], radius: f64, toward: [f64; 2]) -> [f64; 2] {
+pub(super) fn point_on(center: [f64; 2], radius: f64, toward: [f64; 2]) -> [f64; 2] {
     let from = [toward[0] - center[0], toward[1] - center[1]];
     let length = from[0].hypot(from[1]);
     let direction = if length > crate::tolerances::GEOM_EPS {

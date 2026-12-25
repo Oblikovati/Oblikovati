@@ -63,7 +63,7 @@ fn an_open_sketch_gives_a_notice_and_no_crop() {
     select_new_sketch(&mut rt, drawing, "Drawing.SketchLine", line);
     rt.start_command("Drawing.CropView").unwrap();
     let notice = rt.frame.sheet_notice.clone().expect("a notice");
-    assert!(notice.contains("closed profile"), "{notice}");
+    assert!(notice.text.contains("closed profile"), "{notice:?}");
     rt.handle_shell_action(&GuiShellAction::CloseSheetNotice);
     assert!(rt.frame.sheet_notice.is_none());
     let kinds: Vec<_> = items(&mut rt).iter().map(|item| item.kind).collect();

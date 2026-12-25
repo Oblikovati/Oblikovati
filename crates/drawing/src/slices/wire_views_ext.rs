@@ -16,19 +16,20 @@ use crate::{
         decode_json, encode_json, find_view, handle_list_views, next_view_name, project_counts,
         to_view_info, wire_err,
     },
+    slices::wire_view_curves::handle_view_curves,
     view_frame::ViewFrame,
 };
 use oblikovati_api::{
     types::{BASE_VIEW_FRONT, DRAWING_VIEW_DRAFT, HIDDEN_LINE_VIEW_STYLE},
     wire::{
         AddAuxiliaryViewArgs, AddBreakViewArgs, AddBreakoutViewArgs, AddDraftViewArgs,
-        AddSliceViewArgs, AddViewCropArgs, AlignViewArgs, DrawingCurveSegment,
+        AddSliceViewArgs, AddViewCropArgs, AlignViewArgs, DeleteViewBreakArgs,
         METHOD_DRAWING_VIEWS_ADD_AUXILIARY, METHOD_DRAWING_VIEWS_ADD_BREAK,
         METHOD_DRAWING_VIEWS_ADD_BREAKOUT, METHOD_DRAWING_VIEWS_ADD_CROP,
         METHOD_DRAWING_VIEWS_ADD_DRAFT, METHOD_DRAWING_VIEWS_ADD_SLICE, METHOD_DRAWING_VIEWS_ALIGN,
-        METHOD_DRAWING_VIEWS_CURVES, METHOD_DRAWING_VIEWS_REMOVE_CROP,
-        METHOD_DRAWING_VIEWS_SET_DISPLAY, RemoveViewCropArgs, SetViewDisplayArgs, ViewCurvesArgs,
-        ViewCurvesResult, ViewResult,
+        METHOD_DRAWING_VIEWS_CURVES, METHOD_DRAWING_VIEWS_DELETE_BREAK,
+        METHOD_DRAWING_VIEWS_REMOVE_CROP, METHOD_DRAWING_VIEWS_SET_DISPLAY, RemoveViewCropArgs,
+        SetViewDisplayArgs, ViewResult,
     },
 };
 use oblikovati_foundation::DomainError;
@@ -43,6 +44,7 @@ pub(super) fn try_dispatch_views_ext(
     Some(match method {
         METHOD_DRAWING_VIEWS_ADD_AUXILIARY => handle_add_auxiliary(doc, models, json),
         METHOD_DRAWING_VIEWS_ADD_BREAK => handle_add_break(doc, models, json),
+        METHOD_DRAWING_VIEWS_DELETE_BREAK => handle_delete_break(doc, models, json),
         METHOD_DRAWING_VIEWS_ADD_BREAKOUT => handle_add_breakout(doc, models, json),
         METHOD_DRAWING_VIEWS_ADD_CROP => handle_add_crop(doc, models, json),
         METHOD_DRAWING_VIEWS_REMOVE_CROP => handle_remove_crop(doc, models, json),
@@ -53,69 +55,6 @@ pub(super) fn try_dispatch_views_ext(
         METHOD_DRAWING_VIEWS_CURVES => handle_view_curves(doc, models, json),
         _ => return None,
     })
-}
-
-/// Dispatch read-only `drawingViews.curves` query without mutating `doc`.
-pub(super) fn handle_view_curves(
-    doc: &DrawingDocument,
-    models: &DrawingModels<'_>,
-    json: &str,
-) -> Result<String, DomainError> {
-    let args: ViewCurvesArgs = decode_json(METHOD_DRAWING_VIEWS_CURVES, json)?;
-    let view = find_view(doc, doc.active_sheet(), &args.view)?;
-    let segments = if let Some([w, h]) = view.draft_size_mm {
-        draft_box_segments(view.center_x_mm, view.center_y_mm, w, h)
-    } else {
-        project_view_segments(&doc.sheets()[doc.active_sheet()].views, view, models)?
-    };
-    encode_json(&ViewCurvesResult {
-        segments: Some(segments),
-    })
-}
-
-fn draft_box_segments(cx: f64, cy: f64, w: f64, h: f64) -> Vec<DrawingCurveSegment> {
-    crate::slices::wire_view_geom::rect_corner_segments(cx, cy, w, h)
-        .into_iter()
-        .map(|(a, b)| DrawingCurveSegment {
-            ax: a[0],
-            ay: a[1],
-            bx: b[0],
-            by: b[1],
-            visible: true,
-            kind: "edge".into(),
-            ..DrawingCurveSegment::default()
-        })
-        .collect()
-}
-
-fn project_view_segments(
-    views: &[DrawingBaseViewDefinition],
-    view: &DrawingBaseViewDefinition,
-    models: &DrawingModels<'_>,
-) -> Result<Vec<DrawingCurveSegment>, DomainError> {
-    let shown = models.project(views, view)?;
-    let mut segments = Vec::new();
-    for line in shown.into_iter().flat_map(|shown| shown.lines) {
-        append_line_segments(&mut segments, &line.points, !line.hidden);
-    }
-    Ok(segments)
-}
-
-fn append_line_segments(
-    segments: &mut Vec<DrawingCurveSegment>,
-    points: &[[f64; 2]],
-    visible: bool,
-) {
-    for pair in points.windows(2) {
-        segments.push(DrawingCurveSegment {
-            ax: pair[0][0],
-            ay: pair[0][1],
-            bx: pair[1][0],
-            by: pair[1][1],
-            visible,
-            ..DrawingCurveSegment::default()
-        });
-    }
 }
 
 fn handle_add_auxiliary(
@@ -197,6 +136,18 @@ fn build_break_spec(
         symbols: DEFAULT_BREAK_SYMBOLS,
         propagate_to_parent: false,
     })
+}
+
+fn handle_delete_break(
+    doc: &mut DrawingDocument,
+    models: &DrawingModels<'_>,
+    json: &str,
+) -> Result<String, DomainError> {
+    let args: DeleteViewBreakArgs = decode_json(METHOD_DRAWING_VIEWS_DELETE_BREAK, json)?;
+    let sheet = doc.active_sheet();
+    doc.remove_view_break(sheet, &args.view, &args.break_)
+        .map_err(|e| wire_err("deleteBreak", e))?;
+    encode_view_reply(doc, sheet, &args.view, models)
 }
 
 fn parse_break_orientation(raw: &str) -> Result<DrawingBreakOrientation, DomainError> {

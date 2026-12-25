@@ -104,6 +104,33 @@ fn a_running_tool_gets_the_pointer_and_the_reach_of_the_zoomed_sheet() {
 }
 
 #[test]
+fn a_tool_for_a_box_gets_two_corners_or_one_point() {
+    let mut drawing = GuiDetachedDrawing::new(DRAWING).unwrap();
+    let mut state = state(DRAWING);
+    state.sheet_tool.drag = Some(crate::GuiSheetDrag::Box);
+    let picked = click(&mut drawing, &state, [450., 310.], GuiPointerButton::Left);
+    let [GuiShellAction::PickSheet(point)] = picked[..] else {
+        panic!("{picked:?}: expected one pick on the sheet");
+    };
+    assert_eq!(point.from_mm, None);
+    let press = |pressed| GuiInputEvent::PointerButton {
+        button: GuiPointerButton::Left,
+        pressed,
+    };
+    let to = GuiInputEvent::PointerMoved([550., 390.]);
+    let mut picked = Vec::new();
+    for step in [press(true), to, press(false)] {
+        picked.extend(drawing.frame(WINDOW, &state, &[step]).unwrap().actions);
+        picked.extend(drawing.frame(WINDOW, &state, &[]).unwrap().actions);
+    }
+    let [GuiShellAction::PickSheet(drawn)] = picked[..] else {
+        panic!("{picked:?}: expected one box on the sheet");
+    };
+    assert_eq!(drawn.from_mm, Some(point.sheet_mm));
+    assert!(drawn.sheet_mm[0] > point.sheet_mm[0] && drawn.sheet_mm[1] < point.sheet_mm[1]);
+}
+
+#[test]
 fn the_tab_has_its_menu() {
     let mut drawing = GuiDetachedDrawing::new(DRAWING).unwrap();
     let state = state(PART);

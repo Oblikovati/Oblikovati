@@ -120,6 +120,21 @@ pub enum GuiDrawingSheetAction {
     RemoveLastPoint {
         drawing: u64,
     },
+    /// Open the window for the arrowhead of a leader text.
+    EditLeaderArrow {
+        drawing: u64,
+        note: String,
+    },
+    /// Open the window for the notation of the values in a note or in a leader text.
+    EditUnitAttributes {
+        drawing: u64,
+        note: String,
+    },
+    /// Remove a note or a leader text from the sheet.
+    DeleteNote {
+        drawing: u64,
+        note: String,
+    },
     /// Turn a note a quarter of a turn around its position.
     TurnNote {
         drawing: u64,
@@ -175,12 +190,41 @@ pub enum GuiDrawingSheetAction {
         view: String,
         item: String,
     },
+    /// Mark a table on the sheet, and look if its source file changed.
+    SelectTable {
+        drawing: u64,
+        table: String,
+    },
+    EditTable {
+        drawing: u64,
+        table: String,
+    },
+    /// Take the rows of the source file.
+    UpdateTable {
+        drawing: u64,
+        table: String,
+    },
+    /// Turn a table a quarter of a turn.
+    TurnTable {
+        drawing: u64,
+        table: String,
+        clockwise: bool,
+    },
     /// Show or hide the lines of the crop of a view.
     ShowCropLines {
         drawing: u64,
         view: String,
         show: bool,
     },
+}
+
+/// A message about the sheet that the user must confirm.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiSheetNotice {
+    pub title: &'static str,
+    pub text: String,
+    /// The label of the only button.
+    pub answer: &'static str,
 }
 
 /// The commands of the menu of a dimension. Those from `MakeOrigin` to `Arrange` need a baseline
@@ -197,7 +241,7 @@ pub enum GuiSheetDimensionChange {
     Arrange,
     /// Open the window for the text around the value.
     Text,
-    /// The next click is the new place of the line and of the text.
+    /// The next click is the new view of the dimension, or the new place in its view.
     Move,
     /// Open the window for the form of the first arrowhead.
     FirstArrowhead,

@@ -11,14 +11,15 @@ use super::{
     open_table_editor_live, right_click_browser_table_entry, right_click_editor_row_selector,
     settled_table_count, start_general_table_ribbon,
     steps::click_apply,
-    table_count,
+    table_checks::{from_left_to_right, from_top_to_bottom, heads_in_order, row_has, sheet_has},
 };
 use crate::{
-    steps::drawing::{
-        helpers::click_menu_item_live,
-        helpers::{
-            capture_drawing_frame, click_widget_live, refresh_drawing_state, wait_for_widget,
+    steps::{
+        drawing::helpers::{
+            assert_widget_absent, capture_drawing_frame, click_menu_item_live, click_widget_live,
+            refresh_drawing_state, wait_for_widget,
         },
+        expect,
     },
     world::BddWorld,
 };
@@ -49,7 +50,8 @@ fn csv_gains_c30(world: &mut BddWorld) {
 
 #[then("the sheet table still shows the previous two rows before update")]
 fn sheet_still_two_rows(world: &mut BddWorld) {
-    assert!(table_count(world) >= 1);
+    from_top_to_bottom(world, &["20", "10"]);
+    sheet_has(world, "30", 0);
     capture_drawing_frame(world, "general_table_before_csv_update");
 }
 
@@ -72,7 +74,7 @@ fn choose_update_menu_item(world: &mut BddWorld) {
 
 #[then("the sheet table shows rows B, 20; A, 10; and C, 30 in that order")]
 fn sheet_shows_b_a_c(world: &mut BddWorld) {
-    assert!(table_count(world) >= 1);
+    from_top_to_bottom(world, &["20", "10", "30"]);
     capture_drawing_frame(world, "general_table_after_csv_update_bac");
 }
 
@@ -99,19 +101,28 @@ fn open_placed_for_edit(world: &mut BddWorld) {
 
 #[then("the two column headings are blank")]
 fn two_headings_blank(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
+    heads_in_order(
+        world,
+        &["Column 1 without heading", "Column 2 without heading"],
+    );
     capture_drawing_frame(world, "general_table_blank_headings");
 }
 
 #[then("the editor shows data rows A, 10; B, 20; and C, 30")]
 fn editor_shows_abc(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
+    let names = ["Column 1", "Column 2"];
+    for (at, [item, length]) in [["A", "10"], ["B", "20"], ["C", "30"]]
+        .into_iter()
+        .enumerate()
+    {
+        row_has(world, at + 1, [(names[0], item), (names[1], length)]);
+    }
     capture_drawing_frame(world, "general_table_editor_abc");
 }
 
 #[then("Item, Length is not shown as a data row")]
 fn item_length_not_data_row(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
+    assert_widget_absent(world, "Row 4");
     capture_drawing_frame(world, "general_table_no_header_as_data");
 }
 
@@ -126,6 +137,8 @@ fn given_place_csv_and_open_editor(world: &mut BddWorld) {
 #[given("the MCAD Software has a CSV table open in its editor with rows A, 10; B, 20; and C, 30")]
 fn given_csv_editor_open_abc(world: &mut BddWorld) {
     let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
+    row_has(world, 1, [("Item", "A"), ("Length", "10")]);
+    row_has(world, 3, [("Item", "C"), ("Length", "30")]);
 }
 
 #[when("I right-click the selector of the source-derived A, 10 row")]
@@ -135,7 +148,7 @@ fn right_click_source_row_a(world: &mut BddWorld) {
 
 #[then("Visible is checked and Wrap Table at Row and Insert Row are available")]
 fn csv_row_menu_available(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Visible");
+    expect::widget_checked(world, &["Visible"], true);
     assert_widget_enabled(world, "Wrap Table at Row", true);
     assert_widget_enabled(world, "Insert Row", true);
 }
@@ -148,7 +161,9 @@ fn remove_disabled_static_available(world: &mut BddWorld) {
 
 #[then("a blank row appears between A, 10 and B, 20")]
 fn blank_row_between_a_b(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
+    row_has(world, 1, [("Item", "A"), ("Length", "10")]);
+    row_has(world, 2, [("Item", ""), ("Length", "")]);
+    row_has(world, 3, [("Item", "B"), ("Length", "20")]);
     capture_drawing_frame(world, "general_table_blank_row_inserted");
 }
 
@@ -209,13 +224,23 @@ fn choose_update_from_first_table_menu(world: &mut BddWorld) {
 
 #[then("that table displays D, 40 and retains the blank row between A, 10 and B, 20")]
 fn first_table_has_d40_and_blank(world: &mut BddWorld) {
-    assert_eq!(table_count(world), 2);
+    let left = sheet_has(world, "40", 2).into_iter().map(|[x, _]| x).min();
+    let column = |text| {
+        let places = sheet_has(world, text, 2).into_iter();
+        let own = places.min_by_key(|place| place[0]).expect("a place");
+        own[1]
+    };
+    let (a, b, c) = (column("10"), column("20"), column("30"));
+    assert!(
+        left.is_some() && b - a > c - b,
+        "blank row: expected after A, got {a}, {b}, {c}"
+    );
     capture_drawing_frame(world, "general_table_first_d40_with_blank");
 }
 
 #[then("the other table referencing the same source also displays D, 40")]
 fn second_table_also_has_d40(world: &mut BddWorld) {
-    assert_eq!(table_count(world), 2);
+    sheet_has(world, "40", 2);
     capture_drawing_frame(world, "general_table_second_d40");
 }
 
@@ -251,7 +276,9 @@ fn choose_rotate_90_cw(world: &mut BddWorld) {
 
 #[then("the table grid, title and values rotate clockwise together on the sheet")]
 fn table_rotated_90_cw(world: &mut BddWorld) {
-    assert!(table_count(world) >= 1);
+    // The rows now go from right to left, and the headings go from top to bottom.
+    from_left_to_right(world, &["20", "10", "Length"]);
+    from_top_to_bottom(world, &["Item", "Length"]);
     capture_drawing_frame(world, "general_table_rotated_90_cw");
 }
 
@@ -265,6 +292,7 @@ fn choose_rotate_90_ccw(world: &mut BddWorld) {
 
 #[then("the table returns to its horizontal orientation")]
 fn table_horizontal_again(world: &mut BddWorld) {
-    assert!(table_count(world) >= 1);
+    from_top_to_bottom(world, &["Length", "10", "20"]);
+    from_left_to_right(world, &["Item", "Length"]);
     capture_drawing_frame(world, "general_table_rotated_horizontal");
 }

@@ -10,6 +10,7 @@ use crate::{
         drawing::{
             helpers::{click_dialog_button_live, click_menu_item_live, right_click_until_widget},
             panel_fields::{choose_option, open_options},
+            view_sketch_ui,
             view_ui::{marks, middle, panel_offers, view_of_kind, view_on_screen, wait_for_marks},
         },
         expect,
@@ -199,12 +200,13 @@ fn finish_is_available(world: &mut BddWorld) {
 
 #[when("I finish the sketch without modifying it")]
 fn finish_sketch(world: &mut BddWorld) {
-    click_dialog_button_live(world, "Finish Sketch");
+    view_sketch_ui::finish(world);
+    expect::status(world, &["Finished"]);
 }
 
 #[then("the drawing returns with the section view and cutting indicator still visible")]
 fn drawing_returns(world: &mut BddWorld) {
-    expect::text_absent(world, &["Finish Sketch"]);
+    expect::text_absent(world, &["Drawing Sketch"]);
     assert_lettered_line(world);
     view_on_screen(world, &view_of_kind(world, "section").name);
 }

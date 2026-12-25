@@ -74,6 +74,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_component_creation(&mut commands);
         self.apply_component_properties(&mut commands);
         commands.style_editor = self.shown_style_editor();
+        commands.table_editor = self.shown_table_editor();
+        commands.table_source_folder = self.table_source_folder();
         self.apply_dimension_properties(&mut commands);
         self.apply_relationship_window(&mut commands);
         self.apply_motion_window(&mut commands);

@@ -6,6 +6,7 @@ use super::{
     wire::{decode_json, encode_json, wire_err},
     wire_dimensions::{DimensionTarget, safe_scale},
     wire_dimensions_fmt::{extract_point_pairs, ordinate_to_info},
+    wire_edge_picks::PickedPlace,
 };
 use crate::{
     model::{
@@ -57,21 +58,23 @@ fn ordinate_set(
 ) -> Result<(DrawingOrdinateOrigin, Vec<DrawingOrdinateDimension>), DomainError> {
     let target = DimensionTarget::find(doc, models, &args.view_name)?;
     let datum = parse_datum_point(args.datum.as_deref())?;
+    let (datum, datum_on) = target.picked(datum, &args.datum_edge_key)?;
     let points = extract_point_pairs(args.points.as_deref().unwrap_or_default())?;
+    let points = target.picked_all(&points, args.edge_keys.as_deref())?;
     let axis = parse_ordinate_axis(&args.axis);
     let along = usize::from(axis == DrawingOrdinateAxis::Vertical);
-    let across = points.iter().map(|point| point[1 - along]);
+    let across = points.iter().map(|(point, _)| point[1 - along]);
     let row = across.fold(datum[1 - along], f64::max) + ROW_GAP_MM;
     let view = target.view.name.as_str();
     let mut origin = DrawingOrdinateOrigin::new("", view, datum);
-    origin.on = target.anchor_at(datum);
-    let member = |point: [f64; 2]| {
+    origin.on = datum_on;
+    let member = |(point, on): PickedPlace| {
         let delta = (point[along] - datum[along]) / safe_scale(target.view.scale);
         let mut text = [row; 2];
         text[along] = point[along];
         let mut own = DrawingOrdinateDimension::new("", view, "", axis, point, text, delta.abs());
         own.signed_delta_mm = Some(delta);
-        own.on = target.anchor_at(point);
+        own.on = on;
         own
     };
     Ok((origin, points.into_iter().map(member).collect()))

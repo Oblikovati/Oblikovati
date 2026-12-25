@@ -5,9 +5,7 @@
 mod column_choice;
 mod custom_columns;
 mod dialogs;
-mod export_options;
 mod exporting;
-mod fields;
 mod renumber;
 mod sorting;
 mod table;

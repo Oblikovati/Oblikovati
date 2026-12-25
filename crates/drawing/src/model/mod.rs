@@ -30,6 +30,7 @@ pub(crate) use view_items::items_of;
 mod dimension;
 mod dimension_anchor;
 mod dimension_display;
+mod dimension_leader;
 mod dimension_ops;
 mod dimension_style;
 #[cfg(test)]
@@ -44,6 +45,7 @@ mod iso_fits_tests;
 mod leader_text;
 mod ordinate_dimension;
 mod text_note;
+mod unit_attributes;
 pub(crate) use dimension::FormattedDrawingDimension;
 pub use dimension::{
     DrawingArrowheadStyle, DrawingDimensionDefinition, DrawingDimensionKind,
@@ -53,17 +55,24 @@ pub use dimension_anchor::{DrawingEdgeAnchor, DrawingEdgeSpot};
 pub use dimension_style::{DrawingDimensionStyle, DrawingLinearUnit};
 #[cfg(test)]
 mod dimension_unit_tests;
-pub(crate) use general_table::TableSortKey;
 pub use general_table::{
     DrawingGeneralTableDefinition, TableAutoWrapMode, TableColumnDefinition, TableDirection,
     TableHeadingPlacement, TableJustification, TableRowDefinition, TableWrapDirection,
 };
-pub use leader_text::{DrawingLeaderTextDefinition, DrawingLeaderUnitAttributes};
+pub(crate) use general_table_csv::TableFirstRow;
+#[cfg(test)]
+pub(crate) use general_table_types::TableNumberFormat;
+pub(crate) use general_table_types::{
+    TableColumnUnitFormat, TableDecimalMarker, TableLengthUnit, TableUnitType,
+};
+pub use leader_text::DrawingLeaderTextDefinition;
 pub use ordinate_dimension::{
     DrawingOrdinateAxis, DrawingOrdinateDimension, DrawingOrdinateOrigin, DrawingOrdinateSetOptions,
 };
 pub(crate) use text_note::sync_runs_with_text;
 pub use text_note::{DrawingTextNoteDefinition, DrawingTextStyleRun};
+pub use unit_attributes::DrawingLeaderUnitAttributes;
+pub(crate) use unit_attributes::{COMMA, DISPLAY_STYLES};
 mod cutting_line;
 mod detail_fence;
 mod section;

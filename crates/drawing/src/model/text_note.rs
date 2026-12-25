@@ -92,6 +92,18 @@ impl DrawingTextNoteDefinition {
         }
     }
 
+    /// Put the note into the box between two corners. The first line is below the upper side.
+    pub(crate) fn place_in_box(&mut self, a: [f64; 2], b: [f64; 2]) {
+        self.position_mm = [a[0].min(b[0]), a[1].max(b[1]) - self.text_height_mm()];
+        self.box_corner_mm = Some([a[0].max(b[0]), a[1].min(b[1])]);
+    }
+
+    /// The width of the box of the note; `None` for a note at a point.
+    pub(crate) fn box_width_mm(&self) -> Option<f64> {
+        let corner = self.box_corner_mm?;
+        Some(corner[0] - self.position_mm[0])
+    }
+
     /// Validate note name, content, and sheet coordinates.
     pub fn validate(&self) -> Result<(), DrawingError> {
         require_label("text note name", &self.name)?;

@@ -23,11 +23,11 @@ mod sheet;
 #[cfg(test)]
 mod sheet_tests;
 mod table;
-mod table_edit;
-#[cfg(test)]
-mod table_edit_tests;
 #[cfg(test)]
 mod tests;
+pub(super) mod unit_attributes;
+#[cfg(test)]
+mod unit_attributes_tests;
 mod view_changes;
 mod view_links;
 mod view_values;
@@ -37,13 +37,13 @@ mod views_tests;
 
 pub(super) use detail_edit::detail_tool;
 pub(super) use dimension::{apply_display, dimension_tool, places_of};
-pub(super) use dimension_arrow::dimension_arrowhead_tool;
+pub(super) use dimension_arrow::{dimension_arrowhead_tool, leader_arrowhead_tool};
 pub(super) use items::item_tool;
 pub(super) use notes::{note_tool, turn_note};
 pub(super) use section_edit::{arrowhead_tool, reverse_section, section_tool, show_section_line};
 pub(super) use sheet::{CORNERS, format_tool, sheet_tool};
 pub(super) use table::HEADINGS;
-pub(super) use table_edit::table_tool;
+pub(super) use unit_attributes::unit_attributes_tool;
 pub(super) use view_values::view_tool;
 
 use super::wire::{encode_json, wire_err};
@@ -227,10 +227,7 @@ pub(super) fn commit_panel(
         "Drawing.CreateSheetFormat" => sheet::commit_format(doc, &input, tool.launch_mode()),
         "Drawing.AddNote" => notes::commit_note(doc, &input, tool.launch_mode()),
         "Drawing.LeaderText" => notes::commit_leader(doc, &input, tool.launch_mode()),
-        "Drawing.GeneralTable" => match tool.launch_mode() {
-            ToolLaunchMode::Create => table::add_table(doc, &input, source),
-            ToolLaunchMode::Edit { target_id } => table_edit::commit(doc, target_id, &input.picks),
-        },
+        "Drawing.GeneralTable" => table::add_table(doc, &input, source),
         "Drawing.BaseView"
         | "Drawing.ProjectedView"
         | "Drawing.SectionView"
@@ -243,6 +240,7 @@ pub(super) fn commit_panel(
         }
         ordinate_edit::COMMAND => ordinate_edit::commit(doc, &input, tool.launch_mode()),
         dimension_arrow::COMMAND => dimension_arrow::commit(doc, &input, tool.launch_mode()),
+        unit_attributes::COMMAND => unit_attributes::commit(doc, &input, tool.launch_mode()),
         "Drawing.BreakView" => breaks::commit(doc, &input, tool.launch_mode()),
         "Drawing.BreakOutView" => break_outs::commit(doc, &input, tool.launch_mode()),
         "Drawing.SliceView" => view_changes::commit_slice(doc, &input, tool.launch_mode()),

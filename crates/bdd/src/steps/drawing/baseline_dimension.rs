@@ -116,8 +116,8 @@ fn given_vertical_and_curved_selected(world: &mut BddWorld) {
 
 #[when("I right-click and choose Continue")]
 fn when_right_click_and_continue(world: &mut BddWorld) {
+    // The next step looks at the result, because each command continues with a different thing.
     choose_in_command_menu(world, "Continue");
-    expect::status(world, &[LOCATE]);
 }
 
 #[then("the status prompt requests a dimension location")]

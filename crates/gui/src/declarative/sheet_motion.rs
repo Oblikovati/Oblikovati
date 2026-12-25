@@ -16,6 +16,8 @@ pub enum GuiSheetDrag {
     Pan,
     /// Up makes the sheet larger, around the point where the button went down.
     Zoom,
+    /// The button goes down at one corner of a box and up at the opposite corner.
+    Box,
 }
 
 /// The zoom and the offset of an earlier view.
@@ -102,6 +104,7 @@ impl SheetView {
             GuiSheetDrag::Pan => {
                 self.offset = [0, 1].map(|axis| self.offset[axis] + moved[axis]);
             }
+            GuiSheetDrag::Box => {}
             GuiSheetDrag::Zoom => {
                 let grip = self.history.grip;
                 self.zoom_at(area, size_mm, grip, -moved[1] / PIXELS_PER_NOTCH);
