@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::drawing_fixture;
 use oblikovati_assembly::AssemblyCodec;
+use oblikovati_drawing::DrawingCodec;
 use oblikovati_foundation::{DocumentId, FileIdentityRecord};
 use oblikovati_storage::RawDocumentPackage;
 use std::{
@@ -37,16 +38,20 @@ fn native_save_as_captures_a_referenced_drawing_view() {
     drawing_fixture::assert_saved_view(&copy);
 }
 #[test]
-fn native_drawing_save_refuses_a_missing_model_without_replacing_destination() {
+fn native_drawing_save_names_a_missing_model_and_keeps_its_view() {
     let directory = tempfile::tempdir().unwrap();
     let drawing = drawing_fixture::saved_drawing(directory.path());
     std::fs::remove_file(directory.path().join("model.opd")).unwrap();
     let copy = directory.path().join("copy.odd");
     std::fs::write(&copy, b"existing destination").unwrap();
     let result = command("save-as", &[drawing.as_os_str(), copy.as_os_str()]);
-    assert!(!result.status.success());
-    assert!(String::from_utf8_lossy(&result.stderr).contains("model.opd"));
-    assert_eq!(std::fs::read(copy).unwrap(), b"existing destination");
+    assert!(result.status.success(), "{result:?}");
+    let told = String::from_utf8_lossy(&result.stdout);
+    let warning = told.lines().find(|line| line.starts_with("Save warning:"));
+    assert!(warning.is_some_and(|it| it.contains("model.opd")), "{told}");
+    let saved = DrawingCodec::decode(DocumentId::new(1).unwrap(), &package(&copy)).unwrap();
+    assert_eq!(saved.model_reference(), "model.opd");
+    assert_eq!(saved.sheets()[0].views.len(), 1);
 }
 #[test]
 fn populated_assembly_save_as_preserves_occurrences_on_reopen() {

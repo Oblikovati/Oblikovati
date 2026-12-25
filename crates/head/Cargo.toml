@@ -40,8 +40,8 @@ serde_json = "1"
 serde_yaml_ng = "=0.10.0"
 serde = { version = "1", features = ["derive"] }
 sha2 = "=0.10.9"
-accesskit = "=0.25.1"
-zip = { version = "=9.0.5", default-features = false }
+accesskit = "=0.25.2"
+zip = { version = "=9.10.1", default-features = false }
 
 [[bin]]
 name = "oblikovati"
@@ -59,10 +59,10 @@ oblikovati-viewport = { path = "../viewport", features = ["test-support"] }
 tempfile = "=3.27.0"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-accesskit_unix = "=0.24.0"
+accesskit_unix = "=0.24.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-accesskit_macos = "=0.27.1"
+accesskit_macos = "=0.27.3"
 
 [target.'cfg(target_os = "windows")'.dependencies]
-accesskit_windows = "=0.35.1"
+accesskit_windows = "=0.35.3"

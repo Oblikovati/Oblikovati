@@ -19,9 +19,9 @@ all = "warn"
 [dependencies]
 oblikovati-foundation = { path = "../foundation" }
 oblikovati-api.workspace = true
-base64 = "=0.22.1"
+base64 = "=0.23.1"
 png = "=0.18.1"
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 serde_yaml_ng = "=0.10.0"
 tempfile = "=3.27.0"
 
