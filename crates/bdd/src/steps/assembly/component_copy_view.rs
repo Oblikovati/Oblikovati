@@ -15,7 +15,7 @@ use crate::{
     wait::wait_for,
     world::BddWorld,
 };
-use std::time::Duration;
+use std::{ops::Range, time::Duration};
 
 /// Wheel steps that make the model smaller.
 const ZOOM_OUT: i16 = -2;
@@ -30,6 +30,10 @@ pub(super) const BLUE: [u8; 3] = [64, 128, 255];
 pub(super) const TURQUOISE: [u8; 3] = [51, 217, 217];
 pub(super) const PREVIEW: [u8; 3] = [89, 204, 242];
 pub(super) const GREEN: [u8; 3] = [51, 217, 77];
+/// The lines of an envelope of Simplify.
+const ENVELOPE: [u8; 3] = [51, 204, 77];
+/// How much one color of a solid is different from the background.
+const SOLID_CONTRAST: u8 = 12;
 
 /// The row of the plane is the selected one, and the view shows the border of the plane.
 pub(super) fn plane_is_highlighted(world: &mut BddWorld, name: &str) {
@@ -72,6 +76,63 @@ fn solid_place(world: &BddWorld, name: &str) -> [i16; 2] {
         turned.sum::<f64>() + cells[row * 4 + 3]
     });
     pixel_of(world, at)
+}
+
+/// The solid is in the view at a point of the model, or the view shows its background there.
+pub(super) fn solid_is_shown(world: &mut BddWorld, at: [f64; 3], expected: bool) {
+    let place = pixel_of(world, at);
+    uncover(world, place);
+    let free = free_place(world);
+    world.hover_at(free).expect("move the pointer away");
+    let beside = background_beside(world, place, free);
+    let is_reached = |world: &mut BddWorld| {
+        let picture = capture_framebuffer(world);
+        let background = mean_color(world, &picture, beside);
+        let shown = mean_color(world, &picture, place);
+        let mut change = shown.iter().zip(background);
+        change.any(|(a, b)| a.abs_diff(b) > SOLID_CONTRAST) == expected
+    };
+    for _ in 0..10 {
+        if is_reached(world) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    panic!("solid at {at:?}: expected shown = {expected}");
+}
+
+/// The background changes from the top to the bottom, thus the height is the same as of `place`.
+/// A tall window can be above the free place, and the strip beside the browser is free then.
+fn background_beside(world: &BddWorld, place: [i16; 2], free: [i16; 2]) -> [i16; 2] {
+    let window = world.shell.os_window.as_ref();
+    let [left, _, width, _] = window.expect("a live window").bounds;
+    let columns = [free[0], left + width / 100 * 28];
+    let mut rows = columns.map(|column| [column, place[1]]).into_iter();
+    let found = rows.find(|at| covering_dialog(world, *at).is_none());
+    found.unwrap_or_else(|| panic!("beside {place:?}: expected a free place of the background"))
+}
+
+/// The mean color of a small square, because a thin line of the grid can go through it.
+fn mean_color(world: &BddWorld, picture: &RgbaImage, [x, y]: [i16; 2]) -> [u8; 3] {
+    let [columns, rows] = picture_area(world, picture, [x - 6, y - 6, 12, 12]);
+    let pixels = rows.flat_map(|row| columns.clone().map(move |column| [column, row]));
+    let (mut sum, mut count) = ([0_u32; 3], 0);
+    for [column, row] in pixels {
+        let index = 4 * (row * picture.width + column) as usize;
+        for (sum, value) in sum.iter_mut().zip(&picture.pixels[index..]) {
+            *sum += u32::from(*value);
+        }
+        count += 1;
+    }
+    assert!(count > 0, "({x}, {y}): expected a place in the picture");
+    sum.map(|sum| (sum / count) as u8)
+}
+
+/// The view has the green lines of an envelope.
+pub(super) fn envelope_is_shown(world: &mut BddWorld, expected: bool) {
+    let window = world.shell.os_window.as_ref();
+    let area = window.expect("a live window").bounds;
+    area_has_color(world, area, ENVELOPE, expected);
 }
 
 /// The place on the screen of a point of the model, in cm.
@@ -157,6 +218,13 @@ pub(super) fn click_solid(world: &mut BddWorld, name: &str) {
     let _ = node_center(world, ROW, name);
 }
 
+/// Click a point of the model in the view.
+pub(super) fn click_place(world: &mut BddWorld, at: [f64; 3]) {
+    let place = pixel_of(world, at);
+    uncover(world, place);
+    world.click_at(place).expect("click in the view");
+}
+
 /// The outline of a component has this color, or no pixel of it.
 pub(super) fn solid_has_color(world: &mut BddWorld, name: &str, color: [u8; 3], expected: bool) {
     let place = solid_place(world, name);
@@ -174,6 +242,10 @@ pub(super) fn place_has_color(
     expected: bool,
 ) {
     let area = [x - NEAR, y - NEAR, 2 * NEAR, 2 * NEAR];
+    area_has_color(world, area, color, expected);
+}
+
+fn area_has_color(world: &mut BddWorld, area: [i16; 4], color: [u8; 3], expected: bool) {
     let mut count = 0;
     for _ in 0..10 {
         let picture = capture_framebuffer(world);
@@ -183,25 +255,26 @@ pub(super) fn place_has_color(
         }
         std::thread::sleep(Duration::from_millis(200));
     }
-    panic!("view at ({x}, {y}): expected color {color:?} is {expected}, got {count} pixels");
+    panic!("view in {area:?}: expected color {color:?} is {expected}, got {count} pixels");
+}
+
+/// The columns and the rows of the picture for an area of the screen.
+fn picture_area(world: &BddWorld, picture: &RgbaImage, area: [i16; 4]) -> [Range<u32>; 2] {
+    let nodes = world.query_widgets().unwrap_or_default();
+    let window = world.shell.os_window.as_ref().map(|window| window.bounds);
+    let client = client_bounds_from_nodes(&nodes, window);
+    let sizes = [picture.width, picture.height];
+    std::array::from_fn(|axis| {
+        let scale = sizes[axis] as f32 / f32::from(client[axis + 2]);
+        let pixel = |at: i16| (f32::from(at - client[axis]) * scale).max(0.0) as u32;
+        let end = area[axis].saturating_add(area[axis + 2]);
+        pixel(area[axis]).min(sizes[axis])..pixel(end).min(sizes[axis])
+    })
 }
 
 /// How many pixels in the area of the screen have nearly this color.
 fn close_pixels(world: &BddWorld, picture: &RgbaImage, area: [i16; 4], color: [u8; 3]) -> usize {
-    let nodes = world.query_widgets().unwrap_or_default();
-    let window = world.shell.os_window.as_ref().map(|window| window.bounds);
-    let [left, top, width, height] = client_bounds_from_nodes(&nodes, window);
-    let scale = [
-        picture.width as f32 / f32::from(width),
-        picture.height as f32 / f32::from(height),
-    ];
-    let pixel = |at: i16, from: i16, scale: f32, limit: u32| {
-        ((f32::from(at - from) * scale).max(0.0) as u32).min(limit)
-    };
-    let [x, y, w, h] = area;
-    let columns =
-        pixel(x, left, scale[0], picture.width)..pixel(x + w, left, scale[0], picture.width);
-    let rows = pixel(y, top, scale[1], picture.height)..pixel(y + h, top, scale[1], picture.height);
+    let [columns, rows] = picture_area(world, picture, area);
     let is_close = |column: u32, row: u32| {
         let index = 4 * (row * picture.width + column) as usize;
         let shown = &picture.pixels[index..index + 3];

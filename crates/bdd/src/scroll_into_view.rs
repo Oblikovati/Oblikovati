@@ -13,23 +13,31 @@ impl BddWorld {
     /// The node with its place on the screen, after the wheel turns that show it.
     pub(crate) fn scroll_into_view(&mut self, wanted: A11yNode) -> Result<A11yNode, String> {
         let mut node = wanted;
+        let mut takes_farther = false;
         for _ in 0..ROUNDS {
             if node.bounds.is_some() {
                 return Ok(node);
             }
             let nodes = self.query_widgets()?;
-            let Some(turn) = wheel_turn(&nodes, &node) else {
+            let Some(turn) = wheel_turn(&nodes, &node, takes_farther) else {
                 return Ok(node);
             };
             self.scroll_at(turn.at[0], turn.at[1], turn.notches)?;
             std::thread::sleep(std::time::Duration::from_millis(40));
-            node = same_node(&self.query_widgets()?, &node).unwrap_or(node);
+            let turned = self.query_widgets()?;
+            // The nearest control can stand beside the part of a panel that scrolls.
+            takes_farther ^= places(&turned) == places(&nodes);
+            node = same_node(&turned, &node).unwrap_or(node);
         }
         Err(format!(
             "{} {:?}: expected it on the screen after {ROUNDS} turns of the wheel",
             node.role, node.name
         ))
     }
+}
+
+fn places(nodes: &[A11yNode]) -> Vec<Option<[i16; 2]>> {
+    nodes.iter().map(A11yNode::center).collect()
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -40,7 +48,8 @@ struct WheelTurn {
 
 /// Rows of one list follow one another in the tree, thus the nearest row on the screen is in the
 /// same list, and its side gives the direction. The controls of a panel have different roles.
-fn wheel_turn(nodes: &[A11yNode], wanted: &A11yNode) -> Option<WheelTurn> {
+/// `takes_farther` selects the other side, because a turn there had no effect.
+fn wheel_turn(nodes: &[A11yNode], wanted: &A11yNode, takes_farther: bool) -> Option<WheelTurn> {
     let position = nodes.iter().position(|node| is_same(node, wanted))?;
     // A closed list of a panel has the role of a row too, but it shows its value.
     let is_row = ROWS.contains(&&*wanted.role) && wanted.value.is_empty();
@@ -60,7 +69,7 @@ fn wheel_turn(nodes: &[A11yNode], wanted: &A11yNode) -> Option<WheelTurn> {
     let before = above.find_map(|at| Some((position - at, place(at)?)));
     let after = below.find_map(|at| Some((at - position, place(at)?)));
     let above_is_near = match (before, after) {
-        (Some((above, _)), Some((below, _))) => above <= below,
+        (Some((above, _)), Some((below, _))) => (above <= below) != takes_farther,
         (above, _) => above.is_some(),
     };
     let (_, at) = if above_is_near { before? } else { after? };

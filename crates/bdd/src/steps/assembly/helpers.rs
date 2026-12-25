@@ -29,6 +29,7 @@ pub(crate) fn record_wire(world: &mut BddWorld, action: &str) {
 
 pub(crate) fn open_assembly_fixture(world: &mut BddWorld, relative: &str) -> u64 {
     let id = open_pinned_in_live_window(world, relative);
+    world.assembly.opened_fixture = Some(relative.to_owned());
     refresh_assembly_state(world);
     id
 }

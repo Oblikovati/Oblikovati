@@ -4,22 +4,47 @@
 mod filters_envelopes_steps;
 mod output_steps;
 mod presets_steps;
+mod view_steps;
 
-use crate::steps::expect;
 use crate::{
+    a11y::A11yNode,
     steps::{
-        assembly::helpers::{
-            assert_widget_absent, click_widget_live, ensure_assembly_document, list_occurrences,
-            open_assembly_fixture, record_wire, refresh_assembly_state, wait_for_widget,
+        assembly::{
+            component_copy_window::{PATIENCE, dialog_bounds},
+            helpers::{
+                ensure_assembly_document, list_occurrences, open_assembly_fixture, record_wire,
+                refresh_assembly_state, wait_for_widget,
+            },
         },
-        shell::open_document_wire,
+        expect,
+        shell::{
+            live_controls::{click, still_control},
+            open_document_wire,
+        },
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::{types::Matrix, wire::PlaceOccurrenceArgs};
+use oblikovati_api::{
+    types::Matrix,
+    wire::{DocumentInfo, PlaceOccurrenceArgs},
+};
 
-pub(super) const SIMPLIFY_WINDOW: &str = "Simplify";
+const COMMAND: &str = "Simplify";
+/// A list and each row of an open list.
+const LIST_ROW: &str = "list item";
+pub(super) const SIMPLIFY_WINDOW: &str = "Simplify Assembly";
+const NEEDS_FILE: &str = "The assembly must be saved before the Simplify operation.";
+/// The sections with a control that only an open section shows.
+const SECTIONS: [(&str, &str); 6] = [
+    ("Input", "Model State"),
+    ("Replace with Envelopes", "Top"),
+    ("Exclude Components", "Exclude parts by size"),
+    ("Remove Features", "Hole"),
+    ("Output", "Template"),
+    ("Advanced Properties", "Fill internal voids"),
+];
 pub(super) const SUPPRESSION_TWO_SRC: &str = "fixtures/cad/suppression-two-occurrences.oad";
 pub(super) const SEPARATED_RIGID_SRC: &str =
     "fixtures/cad/rigid-assembly-separated-relative-candidate.oad";
@@ -27,8 +52,111 @@ const EXTRUSION_PART_SRC: &str = "fixtures/cad/extrusion/extrusion-rect-8mm.opd"
 
 pub(super) fn open_simplify_panel(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    let _ = click_widget_live(world, SIMPLIFY_WINDOW);
+    // A narrow ribbon shows only the name of the group, and a click on it shows the command.
+    if !ribbon_has(world, COMMAND) {
+        click_button(world, "Simplification");
+    }
+    click_button(world, COMMAND);
     world.assembly.active_dialog = Some(SIMPLIFY_WINDOW.into());
+}
+
+fn ribbon_has(world: &BddWorld, command: &str) -> bool {
+    let nodes = world.query_widgets().expect("accessible widgets");
+    let mut buttons = nodes.iter().filter(|node| node.role == "button");
+    buttons.any(|node| node.name == command && node.center().is_some())
+}
+
+pub(super) fn click_button(world: &mut BddWorld, name: &str) {
+    click(world, "button", name);
+}
+
+/// A button of the window that stays lit while its choice is active.
+pub(super) fn button_is_on(world: &BddWorld, name: &str, expected: bool) {
+    let read = || {
+        let nodes = world.query_widgets().ok()?;
+        let mut buttons = nodes.iter().rev().filter(|node| node.role == "button");
+        let on = buttons.find(|node| node.name == name)?.checked;
+        (on == expected).then_some(())
+    };
+    let reached = wait_for(PATIENCE, read);
+    assert!(
+        reached.is_some(),
+        "button {name:?}: expected on = {expected}"
+    );
+}
+
+/// Open a section when it is closed, and show a control in it.
+pub(super) fn open_section(world: &mut BddWorld, title: &str, control: &str) {
+    close_list(world, title);
+    // The state is known only when the window is there.
+    let section = still_control(world, "button", title);
+    if !section.checked {
+        click_button(world, title);
+    }
+    button_is_on(world, title, true);
+    bring_into_view(world, control);
+}
+
+/// A click beside an open list only closes the list.
+fn close_list(world: &mut BddWorld, beside: &str) {
+    if !open_rows(world).is_empty() {
+        click_button(world, beside);
+        rows_of_open_list(world, &[]);
+    }
+}
+
+/// Turn the wheel over the window until the control is in view.
+pub(super) fn bring_into_view(world: &mut BddWorld, name: &str) {
+    let node = wait_for_widget(world, name);
+    let shown = world.scroll_into_view(node);
+    let _ = shown.unwrap_or_else(|e| panic!("show {name:?}: {e}"));
+}
+
+pub(super) fn field_shows(world: &mut BddWorld, field: &str, value: &str) {
+    bring_into_view(world, field);
+    expect::field_value(world, field, value);
+}
+
+pub(super) fn open_list(world: &mut BddWorld, field: &str) {
+    click(world, LIST_ROW, field);
+    let opened = wait_for(PATIENCE, || (!open_rows(world).is_empty()).then_some(()));
+    assert!(opened.is_some(), "{field:?}: expected an open list");
+}
+
+/// Click the row `choice` of the list `field`, which can be open already.
+pub(super) fn choose_in_list(world: &mut BddWorld, field: &str, choice: &str) {
+    if open_rows(world).is_empty() {
+        open_list(world, field);
+    }
+    click(world, LIST_ROW, choice);
+    rows_of_open_list(world, &[]);
+}
+
+/// The rows of the list that is open now. A closed list has the same role, but it has a value, and
+/// the ribbon has rows that are not above the window.
+fn open_rows(world: &BddWorld) -> Vec<String> {
+    let nodes = world.query_widgets().unwrap_or_default();
+    let Some([left, _, width, _]) = dialog_bounds(&nodes, SIMPLIFY_WINDOW) else {
+        return Vec::new();
+    };
+    let is_above = |node: &A11yNode| {
+        let center = node.center();
+        center.is_some_and(|[x, _]| (left..left + width).contains(&x))
+    };
+    let rows = nodes.into_iter().filter(|node| node.role == "list item");
+    let rows = rows.filter(|node| node.value.is_empty() && is_above(node));
+    rows.map(|node| node.name).collect()
+}
+
+/// The open list has these rows, and no other row.
+pub(super) fn rows_of_open_list(world: &BddWorld, wanted: &[&str]) {
+    let same = || (open_rows(world) == wanted).then_some(());
+    let reached = wait_for(PATIENCE, same);
+    let rows = open_rows(world);
+    assert!(
+        reached.is_some(),
+        "rows of the list: expected {wanted:?}, got {rows:?}"
+    );
 }
 
 fn identity_matrix() -> Matrix {
@@ -80,17 +208,47 @@ fn place_two_visible_occurrences_quoted(world: &mut BddWorld) {
 )]
 fn saved_probe_assembly_active(world: &mut BddWorld) {
     open_assembly_fixture(world, SUPPRESSION_TWO_SRC);
-    assert!(
-        list_occurrences(world).len() >= 2,
-        "expected suppression-two-occurrences fixture to have >= 2 occurrences"
-    );
+    record_placements(world);
+    let count = world.assembly.recorded_placements.len();
+    assert_eq!(count, 2, "{SUPPRESSION_TWO_SRC}: expected two occurrences");
+}
+
+/// The name of the file of the source assembly, without its type.
+pub(super) fn source_stem(world: &BddWorld) -> String {
+    let file = world.assembly.opened_fixture.as_deref();
+    let stem = file.and_then(|it| std::path::Path::new(it).file_stem());
+    let stem = stem.unwrap_or_else(|| panic!("{file:?}: expected the file of an assembly"));
+    stem.to_string_lossy().into_owned()
+}
+
+fn placements(world: &BddWorld) -> Vec<(u64, [f64; 16])> {
+    let rows = list_occurrences(world).into_iter();
+    rows.map(|it| (it.id, it.transform.cells)).collect()
+}
+
+/// A step that must not change the assembly compares it with these placements.
+pub(super) fn record_placements(world: &mut BddWorld) {
+    world.assembly.recorded_placements = placements(world);
+}
+
+pub(super) fn open_documents(world: &BddWorld) -> Vec<DocumentInfo> {
+    let listed = world.client().expect("wire client").documents().list();
+    let listed = listed.expect("documents.list");
+    listed.documents.unwrap_or_default()
+}
+
+pub(super) fn active_document(world: &BddWorld) -> DocumentInfo {
+    let mut documents = open_documents(world).into_iter();
+    documents.find(|it| it.active).expect("an active document")
 }
 
 #[given("the assembly is unchanged from its saved state")]
 fn assembly_unchanged_from_saved(world: &mut BddWorld) {
+    let document = active_document(world);
     assert!(
-        list_occurrences(world).len() >= 2,
-        "expected saved probe assembly to retain its occurrences"
+        !document.dirty,
+        "{}: expected no change to save",
+        document.name
     );
 }
 
@@ -100,134 +258,124 @@ pub(super) fn user_chooses_simplify(world: &mut BddWorld) {
     open_simplify_panel(world);
 }
 
-pub(super) use crate::steps::assembly::helpers::click_last_widget;
-
 #[when("the user clicks Cancel")]
 fn user_clicks_cancel(world: &mut BddWorld) {
-    click_last_widget(world, "Cancel");
-    expect::dialog_absent(world, "Simplify Assembly");
+    click_button(world, "Cancel");
+    expect::dialog_absent(world, SIMPLIFY_WINDOW);
     world.assembly.active_dialog = None;
 }
 
 #[when("the user clicks OK")]
 fn user_clicks_ok(world: &mut BddWorld) {
-    click_last_widget(world, "OK");
+    click_button(world, "OK");
     world.assembly.active_dialog = None;
 }
 
 #[then("the MCAD Software reports that the assembly must be saved before the Simplify operation")]
 fn reports_assembly_must_be_saved(world: &mut BddWorld) {
-    let _ = wait_for_widget(
-        world,
-        "The assembly must be saved before the Simplify operation.",
-    );
+    expect::panel_open(world, &[COMMAND], true);
+    expect::text_shown(world, &[NEEDS_FILE]);
+    expect::dialog_absent(world, SIMPLIFY_WINDOW);
 }
 
 #[then("the message offers an OK action")]
 fn message_offers_ok(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "OK");
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[then("the message closes")]
 fn message_closes(world: &mut BddWorld) {
-    assert_widget_absent(
-        world,
-        "The assembly must be saved before the Simplify operation.",
-    );
-    world.assembly.active_dialog = None;
+    expect::text_absent(world, &[NEEDS_FILE]);
+    expect::dialog_absent(world, COMMAND);
 }
 
 #[then("no Save As dialog is opened")]
 #[then("no Save As dialog opens")]
 fn no_save_as_dialog(world: &mut BddWorld) {
-    expect::panel_open(world, &["Save As"], false);
+    expect::dialog_absent(world, "Save As");
 }
 
 #[then("a Simplify properties panel opens beside the assembly workspace")]
 fn simplify_panel_opens_beside_workspace(world: &mut BddWorld) {
-    expect::panel_open(world, &["Simplify Assembly"], true);
-    let _ = wait_for_widget(world, "Output");
+    expect::panel_open(world, &[SIMPLIFY_WINDOW], true);
+    let nodes = world.query_widgets().expect("accessible widgets");
+    let window = dialog_bounds(&nodes, SIMPLIFY_WINDOW).expect("the bounds of the window");
+    let view = world
+        .shell
+        .os_window
+        .as_ref()
+        .expect("a live window")
+        .bounds;
+    let is_beside = window[0] > view[0] + view[2] / 2;
+    assert!(
+        is_beside,
+        "window {window:?}: expected it in the right half of {view:?}"
+    );
 }
 
 #[then(
     "the panel offers Input, Replace with Envelopes, Exclude Components and Remove Features sections"
 )]
 fn panel_offers_four_sections(world: &mut BddWorld) {
-    for section in [
-        "Input",
-        "Replace with Envelopes",
-        "Exclude Components",
-        "Remove Features",
-    ] {
-        let _ = wait_for_widget(world, section);
+    for (section, _) in &SECTIONS[..4] {
+        button_is_on(world, section, false);
     }
 }
 
 #[then("the Output section is expanded")]
 fn output_section_is_expanded(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Output");
+    button_is_on(world, "Output", true);
     let _ = wait_for_widget(world, "Template");
 }
 
 #[then("the panel offers Type, Template, Name, Location, BOM Structure and Style controls")]
 fn panel_offers_output_controls(world: &mut BddWorld) {
-    for label in [
-        "Type",
-        "Template",
-        "Name",
-        "Location",
-        "BOM Structure",
-        "Style",
-    ] {
-        let _ = wait_for_widget(world, label);
-    }
+    let stem = source_stem(world);
+    expect::field_value(world, "Type", "New Part File");
+    expect::field_value(world, "Name", &format!("{stem}_Simplified"));
+    expect::widget_enabled(
+        world,
+        &["Template", "Location", "BOM Structure", "Style"],
+        true,
+    );
 }
 
 #[then("OK and Cancel are available")]
 fn ok_and_cancel_available(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "OK");
-    let _ = wait_for_widget(world, "Cancel");
+    expect::widget_enabled(world, &["OK", "Cancel"], true);
 }
 
 #[then("the saved probe assembly remains active and unchanged")]
 #[then("the disposable probe assembly remains active and unchanged")]
 #[then("the disposable probe assembly remains unchanged")]
 fn probe_assembly_remains_active_and_unchanged(world: &mut BddWorld) {
-    assert!(
-        list_occurrences(world).len() >= 2,
-        "expected probe assembly to remain active and unchanged"
+    let document = active_document(world);
+    assert_eq!(
+        document.type_, "assembly",
+        "{}: active document",
+        document.name
     );
+    assert!(
+        !document.dirty,
+        "{}: expected no change to save",
+        document.name
+    );
+    assert_eq!(placements(world), world.assembly.recorded_placements);
 }
 
 #[when(
     "the user expands Input, Replace with Envelopes, Exclude Components, Remove Features, Output and Advanced Properties"
 )]
 fn expand_all_six_sections(world: &mut BddWorld) {
-    for (section, marker) in [
-        ("Input", "Model State"),
-        ("Replace with Envelopes", "Replace"),
-        ("Exclude Components", "Exclude parts by size"),
-        ("Remove Features", "Hole"),
-        ("Output", "Template"),
-        ("Advanced Properties", "Fill internal voids"),
-    ] {
-        if world.find_widget(marker).is_err() {
-            let _ = click_widget_live(world, section);
-        }
+    for (section, control) in SECTIONS {
+        open_section(world, section, control);
     }
 }
 
 #[then("all six Simplify sections are expanded")]
 #[then("all six Simplify sections remain expanded")]
 fn all_six_sections_expanded(world: &mut BddWorld) {
-    for marker in [
-        "Model State",
-        "Replace",
-        "Exclude parts by size",
-        "Hole",
-        "Template",
-        "Fill internal voids",
-    ] {
-        let _ = wait_for_widget(world, marker);
+    for (section, _) in SECTIONS {
+        button_is_on(world, section, true);
     }
 }

@@ -23,7 +23,7 @@ fn list(shown: std::ops::Range<i16>) -> Vec<A11yNode> {
 #[test]
 fn a_row_below_the_list_turns_the_wheel_down_over_the_last_row_on_the_screen() {
     let nodes = list(0..4);
-    let turn = wheel_turn(&nodes, &nodes[8]);
+    let turn = wheel_turn(&nodes, &nodes[8], false);
     let expected = WheelTurn {
         at: [50, 170],
         notches: -1,
@@ -34,14 +34,14 @@ fn a_row_below_the_list_turns_the_wheel_down_over_the_last_row_on_the_screen() {
 #[test]
 fn a_row_above_the_list_turns_the_wheel_up() {
     let nodes = list(6..10);
-    let turn = wheel_turn(&nodes, &nodes[1]).unwrap();
+    let turn = wheel_turn(&nodes, &nodes[1], false).unwrap();
     assert_eq!((turn.at, turn.notches), ([50, 230], 1));
 }
 
 #[test]
 fn a_list_that_shows_no_row_gives_no_place_for_the_wheel() {
     let nodes = list(0..0);
-    assert_eq!(wheel_turn(&nodes, &nodes[1]), None);
+    assert_eq!(wheel_turn(&nodes, &nodes[1], false), None);
 }
 
 #[test]
@@ -58,7 +58,7 @@ fn a_closed_list_above_the_rows_does_not_give_the_direction() {
         above("button", "Name"),
     ];
     nodes.splice(0..0, controls);
-    let turn = wheel_turn(&nodes, &nodes[2]).unwrap();
+    let turn = wheel_turn(&nodes, &nodes[2], false).unwrap();
     assert_eq!(turn.notches, 1);
 }
 
@@ -77,7 +77,7 @@ fn a_button_below_the_shown_fields_does_not_take_its_direction_from_ok() {
     };
     button("Edit View Label", None);
     button("OK", Some([10, 400, 80, 20]));
-    let turn = wheel_turn(&nodes, &nodes[10]).unwrap();
+    let turn = wheel_turn(&nodes, &nodes[10], false).unwrap();
     assert_eq!((turn.at, turn.notches), ([50, 170], -1));
 }
 
@@ -97,6 +97,19 @@ fn a_list_of_a_panel_takes_its_place_from_a_field_with_a_different_role() {
     control("Edit View Label", "button", Some([10, 330, 80, 20]));
     control("Fence Shape", "list item", None);
     nodes.last_mut().unwrap().value = "Circular".into();
-    let turn = wheel_turn(&nodes, nodes.last().unwrap()).unwrap();
+    let turn = wheel_turn(&nodes, nodes.last().unwrap(), false).unwrap();
     assert_eq!((turn.at, turn.notches), ([50, 310], -1));
+}
+
+/// The Preset list stands above the part of the Simplify window that scrolls, and it is nearer to
+/// the hidden list than the shown controls below are (#4433).
+#[test]
+fn a_turn_without_an_effect_makes_the_other_side_give_the_direction() {
+    let mut nodes = list(5..10);
+    nodes[0].bounds = Some([10, 40, 80, 20]);
+    nodes[0].value = "Moderate".into();
+    nodes[1].value = "[Primary]".into();
+    let turn = |farther| wheel_turn(&nodes, &nodes[1], farther).unwrap();
+    assert_eq!((turn(false).at, turn(false).notches), ([50, 50], -1));
+    assert_eq!((turn(true).at, turn(true).notches), ([50, 210], 1));
 }
