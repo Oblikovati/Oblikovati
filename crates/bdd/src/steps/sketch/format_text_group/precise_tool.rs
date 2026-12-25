@@ -6,7 +6,7 @@ use super::super::{
     measure_tool,
     pick::{self, Target},
     primitives_group::rect_tool,
-    shared::{click_ui, open_folded_tool, open_ribbon_tool, press_ctrl, tap_key, type_value},
+    shared::{click_ui, open_ribbon_tool, press_ctrl, tap_key, type_value},
     shared_asserts::active_sketch_entities,
 };
 use crate::{steps::expect, wait::wait_for, world::BddWorld};

@@ -29,6 +29,9 @@ const VERTEX_KEY: u32 = 3;
 /// The reference of an edge, and a position on it.
 type EdgeHit = (String, [f64; 3]);
 
+/// The reference key of a vertex, and its position.
+type NamedPoint = (Vec<u8>, [f64; 3]);
+
 /// The view line through the cursor, its visible parts, and the pick radius around it.
 pub(super) struct Sight<'a> {
     pub(super) part: &'a PartDocument,
@@ -277,7 +280,7 @@ impl EvaluatedPart {
     }
 
     /// Each vertex of the visible bodies with its reference key.
-    fn named_vertices(&self, part: &PartDocument) -> Result<Vec<(Vec<u8>, [f64; 3])>, DomainError> {
+    fn named_vertices(&self, part: &PartDocument) -> Result<Vec<NamedPoint>, DomainError> {
         let (scope, guid) = (self.scope(), self.document_guid());
         let failed = |cause: String| eval_err("pick_vertex", cause);
         let mut points = Vec::new();
@@ -315,7 +318,7 @@ impl EvaluatedPart {
         aperture: [f64; 2],
     ) -> Result<Option<(String, [f64; 3])>, DomainError> {
         let sight = Sight::new(part, line, spans, aperture);
-        let mut nearest: Option<(f64, (Vec<u8>, [f64; 3]))> = None;
+        let mut nearest: Option<(f64, NamedPoint)> = None;
         for (key, at) in self.named_vertices(part)? {
             let Some(distance) = sight.near(at) else {
                 continue;

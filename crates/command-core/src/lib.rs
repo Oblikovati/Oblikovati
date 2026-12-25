@@ -51,7 +51,7 @@ pub use cmdline::{
 };
 pub use color_scheme::{ColorScheme, ColorSchemeRegistry};
 pub use curvature_look::CurvatureCombLook;
-pub use keymap::{Keymap, KeymapAction, KeymapPreferenceAccess, KeymapPreferences, PhysicalKey};
+pub use keymap::{Keymap, KeymapPreferenceAccess, KeymapPreferences, PhysicalKey};
 pub use marking_menu::{
     MarkingMenuDisplay, MarkingMenuOverflow, MarkingMenuPreferenceAccess, MarkingMenuStyle,
     MarkingMenus,

@@ -48,6 +48,9 @@ pub struct PickedFace {
     pub depth: f64,
 }
 
+/// The edges, the volume, and the lines of an envelope; see [`EvaluatedPart::envelope_of`].
+type EnvelopeFacts = ([f64; 3], f64, Vec<[[f64; 3]; 2]>);
+
 /// Complete evaluated Part snapshot backed by the real Martensite `PartFeatureEvaluation`.
 #[derive(Clone)]
 pub struct EvaluatedPart {
@@ -382,7 +385,7 @@ impl EvaluatedPart {
     pub fn envelope_of(
         instances: &[(&Self, [f64; 16])],
         shape: &str,
-    ) -> Result<([f64; 3], f64, Vec<[[f64; 3]; 2]>), DomainError> {
+    ) -> Result<EnvelopeFacts, DomainError> {
         let kind = SimplifyEnvelopeType::from_word(shape);
         let kind = kind.map_err(|cause| eval_err("envelope", cause))?;
         let shapes = collect_transformed_shapes(instances)?;

@@ -2,6 +2,7 @@
 //! A panel with pages shows one section behind each tab (#4429).
 
 use super::{CustomViewDrawer, PropertyPanelEvent, controls::draw_controls, inputs::FieldStates};
+use crate::accessible_controls::AccessibleControls as _;
 use imgui::Ui;
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec};
 
@@ -17,10 +18,7 @@ pub(super) fn draw_pages(
         return;
     };
     for section in sections {
-        let page = ui.tab_item(format!("{}##page-{}", section.title, section.id));
-        let role = crate::GuiAccessibleRole::Tab;
-        let is_front = Some(page.is_some());
-        crate::accessibility::record_last_item_checked(ui, role, &section.title, true, is_front);
+        let page = ui.page_tab(format!("{}##page-{}", section.title, section.id));
         if page.is_some() {
             draw_controls(ui, section, fields, active_selector, custom_drawer, events);
         }

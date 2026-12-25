@@ -3,7 +3,7 @@
 
 use crate::mm_point;
 use crate::world::BddWorld;
-use oblikovati_api::wire::{AddSketchEntityArgs, SketchArgs};
+use oblikovati_api::wire::AddSketchEntityArgs;
 
 pub(super) use super::super::shared::*;
 pub(super) use super::super::shared_asserts::*;
@@ -75,16 +75,4 @@ pub(super) fn add_point(world: &mut BddWorld, pt: [f64; 2]) -> u64 {
         .expect("sketch.addEntity(point)");
     world.sketch.entity_count += 1;
     reply.entity_id
-}
-
-pub(super) fn verify_profiles_present(world: &BddWorld) {
-    let sid = active_sketch_index(world);
-    let reply = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .profiles(&SketchArgs { sketch_index: sid })
-        .expect("sketch.profiles");
-    let count = reply.profiles.as_ref().map_or(0, Vec::len);
-    assert!(count > 0, "expected at least one closed sketch profile");
 }

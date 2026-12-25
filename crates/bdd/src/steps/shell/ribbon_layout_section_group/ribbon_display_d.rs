@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Application / Shell Cucumber steps for `ribbon-display` part D (#4307).
 
-use super::common::*;
 use crate::steps::expect;
 use crate::world::BddWorld;
-use cucumber::{given, then, when};
+use cucumber::then;
 
 #[then("Minimize to Panel Titles, Minimize to Panel Buttons and Cycle Through All are listed")]
 fn mode_policy_other_policies_listed(world: &mut BddWorld) {

@@ -2,9 +2,8 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon_panel_g` (#4307).
 
 use super::common::*;
-use crate::steps::expect;
 use crate::world::BddWorld;
-use cucumber::{given, then};
+use cucumber::given;
 
 #[given("a part containing an extrusion is active in the MCAD Software")]
 fn extrusion_part(world: &mut BddWorld) {

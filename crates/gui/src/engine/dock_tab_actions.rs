@@ -28,24 +28,17 @@ pub(super) fn draw(
     request
 }
 
-unsafe extern "C" {
-    fn oblikovati_gui_dock_tab_button(index: u32, bounds: *mut f32) -> u32;
-}
-
 /// Tell the name and the place of each control beside the dock tabs, which show only an icon.
 fn record_buttons(ui: &imgui::Ui) {
-    let mut bounds = [0.; 4];
-    for index in 0.. {
-        // SAFETY: the native side writes four numbers, and only while the control exists.
-        let action = unsafe { oblikovati_gui_dock_tab_button(index, bounds.as_mut_ptr()) };
+    let controls = (0..).map_while(|index| crate::widget_abi::dock_tab_button(ui, index));
+    for (action, bounds) in controls {
         let name = match action {
-            0 => return,
             256 => "Find in Model Browser",
             512 => "Model Browser menu",
             _ => "Open dockable windows",
         };
         let role = crate::GuiAccessibleRole::Button;
-        crate::accessibility::record_widget(ui, role, name, bounds, true, false);
+        crate::accessibility::record_widget(role, name, bounds, true, false);
     }
 }
 

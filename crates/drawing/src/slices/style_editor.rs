@@ -90,14 +90,14 @@ impl DrawingCommandSlice {
         }
         let style = style.map(str::to_owned);
         let sheet = doc.active_sheet();
-        let own = doc.dimensions_on_sheet(sheet).into_iter();
-        if let Some(mut own) = own.cloned().find(|own| own.name == dimension) {
+        let mut own = doc.dimensions_on_sheet(sheet).into_iter();
+        if let Some(mut own) = own.find(|own| own.name == dimension).cloned() {
             own.style_name = style;
             let changed = doc.update_drawing_dimension(sheet, own);
             return changed.map(drop).map_err(|cause| wire_err(STYLES, cause));
         }
-        let own = doc.ordinate_dimensions_on_sheet(sheet).into_iter();
-        let own = own.cloned().find(|own| own.name == dimension);
+        let mut own = doc.ordinate_dimensions_on_sheet(sheet).into_iter();
+        let own = own.find(|own| own.name == dimension).cloned();
         let expected = format!("a dimension of the active sheet, got {dimension:?}");
         let mut own = own.ok_or_else(|| wire_err(STYLES, expected))?;
         own.style_name = style;

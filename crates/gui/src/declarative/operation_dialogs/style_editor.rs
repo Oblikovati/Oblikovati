@@ -117,7 +117,7 @@ impl StyleEditorUi {
         ui.plain_text("Dimension");
         let only_offered = self.scope == 1;
         for (name, _) in shown.styles.iter().filter(|(_, on)| *on || !only_offered) {
-            let row = ui.selectable_row_config(name);
+            let row = ui.choice_row_config(name);
             if row.selected(*name == shown.selected).build() {
                 asked.push(GuiStyleEditorAction::Select(name.clone()));
             }

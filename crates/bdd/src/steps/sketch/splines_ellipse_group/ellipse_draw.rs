@@ -161,10 +161,10 @@ pub(super) fn place_on_curve(world: &BddWorld, oval: Oval, angle: f64) -> Place 
     let along = oval.radii[0] * angle.cos();
     let across = oval.radii[1] * angle.sin();
     let [x, y] = oval.axis;
-    Target::At([
+    [
         center[0] + along * x - across * y,
         center[1] + along * y + across * x,
-    ])
+    ]
 }
 
 /// Look at the ellipse, which fills a third of the view.

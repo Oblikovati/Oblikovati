@@ -49,7 +49,7 @@ fn each_switch_changes_only_its_own_option() {
         assert!(!results.contains(&read), "{id} has no option of its own");
         results.push(read);
     }
-    assert_eq!(results.len(), 11);
+    assert_eq!(results.len(), 12);
 }
 
 #[test]

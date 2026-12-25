@@ -215,7 +215,7 @@ fn animate_waits_for_the_origins_and_automatic_playing_can_be_cleared() {
     draft.kind = GuiConstraintKind::Joint(GuiJointKind::Rigid);
     let mut probe = probe(open.clone());
     assert!(!probe.find("Animate").enabled);
-    assert!(probe.find("Automatic Playing").checked);
+    assert_eq!(probe.find("Automatic Playing").checked, Some(true));
     let cleared = changed(&mut probe, "Automatic Playing");
     assert!(cleared.joint.plays_by_hand);
     let draft = open.draft.as_mut().unwrap();

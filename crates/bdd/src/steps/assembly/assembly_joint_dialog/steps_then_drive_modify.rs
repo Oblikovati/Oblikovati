@@ -11,7 +11,6 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::then;
-use oblikovati_api::wire::JointInfo;
 
 /// The windows show three digits after the point.
 const SHOWN_DIGIT: f64 = 5e-4;

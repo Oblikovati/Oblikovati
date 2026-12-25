@@ -69,7 +69,8 @@ fn the_zeros_and_the_marker_of_a_style_show_in_the_value() {
         ("alternate", PanelValue::Toggle(true)),
     ]);
     DrawingCommandSlice::save_dimension_style(&mut doc, ISO, &values).unwrap();
-    assert_eq!(shown(&doc), "(12,7) [.5 in]");
+    // The marker and the zeros of the style are for both units.
+    assert_eq!(shown(&doc), "(12,7) [,5 in]");
 }
 
 #[test]

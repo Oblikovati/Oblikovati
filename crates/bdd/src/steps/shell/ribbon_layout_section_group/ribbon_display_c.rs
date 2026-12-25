@@ -4,7 +4,7 @@
 use super::common::*;
 use crate::steps::expect;
 use crate::world::BddWorld;
-use cucumber::{given, then, when};
+use cucumber::{then, when};
 
 #[when("I click an empty area of the drawing outside the panel")]
 fn drawing_click_drawing(world: &mut BddWorld) {

@@ -33,6 +33,7 @@ unsafe extern "C" {
     ) -> bool;
     fn oblikovati_gui_close_dock_tab(title: *const std::ffi::c_char);
     fn oblikovati_gui_dock_tab_is_selected(title: *const std::ffi::c_char) -> bool;
+    fn oblikovati_gui_dock_tab_button(index: u32, bounds: *mut f32) -> u32;
     #[cfg(test)]
     fn oblikovati_gui_dock_selected_tab_id(title: *const std::ffi::c_char) -> u32;
     #[cfg(test)]
@@ -142,6 +143,17 @@ pub(crate) fn close_dock_tab(_ui: &Ui, title: &std::ffi::CStr) {
 /// Report whether `title` is currently the selected/visible tab in its ImGui dock node.
 pub(crate) fn dock_tab_is_selected(_ui: &Ui, title: &std::ffi::CStr) -> bool {
     unsafe { oblikovati_gui_dock_tab_is_selected(title.as_ptr()) }
+}
+
+/// The action code and the place of the control `index` beside the dock tabs of this frame.
+///
+/// # Example
+/// `dock_tab_button(ui, 0)` is the first control, or `None` when the dock shows no control.
+pub(crate) fn dock_tab_button(_ui: &Ui, index: u32) -> Option<(u32, [f32; 4])> {
+    let mut bounds = [0.; 4];
+    // SAFETY: the native side writes four numbers, and only while the control exists.
+    let action = unsafe { oblikovati_gui_dock_tab_button(index, bounds.as_mut_ptr()) };
+    (action != 0).then_some((action, bounds))
 }
 
 /// Read the selected tab identity in the ImGui dock node owning `title`.

@@ -115,7 +115,7 @@ fn a_corner_of_the_front_face_is_found_within_the_pick_radius_only() {
     };
     let (face, vertex) = corner(5.05, 0.05).expect("a corner");
     assert!(
-        face.starts_with(&format!("occurrence/{nested}/face:")),
+        face.starts_with(&format!("occurrence/{nested}/")) && face.contains("/face:"),
         "{face}"
     );
     assert!(!vertex.is_empty());

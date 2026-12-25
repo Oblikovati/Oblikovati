@@ -66,13 +66,13 @@ fn every_dimension_has_a_label_near_its_geometry() {
             "ellipseRadius",
             &[ELLIPSE],
             [10.0 - 3.0 * 0.1_f64.cos(), 8.0 - 3.0 * 0.1_f64.sin()],
-            false,
+            true,
         ),
         (
             "ellipseMinorRadius",
             &[ELLIPSE],
             [10.0 - 3.0 * 0.1_f64.cos(), 8.0 - 3.0 * 0.1_f64.sin()],
-            false,
+            true,
         ),
         // On the bisector below the flat line, at the distance of its middle from the corner. The
         // place between the lines is in the sector of the supplement.

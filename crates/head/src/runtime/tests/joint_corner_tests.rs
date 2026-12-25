@@ -99,7 +99,7 @@ fn an_align_button_takes_an_edge_of_its_own_component_only() {
 }
 
 /// The highest and the lowest screen row of the preview, which has its own color.
-fn preview_rows(rt: &mut Runtime) -> Option<[f32; 2]> {
+fn preview_rows(rt: &mut Runtime) -> Option<[i32; 2]> {
     let commands = rt.build_frame_commands();
     let lines = commands.gizmo_lines.iter();
     let own = lines.filter(|(_, color, _)| *color == [0.95, 0.65, 0.15, 1.0]);

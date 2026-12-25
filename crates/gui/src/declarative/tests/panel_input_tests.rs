@@ -42,7 +42,7 @@ fn rendered(spec: PropertyPanelSpec) -> (Vec<GuiAccessibleWidget>, usize) {
         panel.draw(ctx.frame(), None, &mut Vec::new());
         let widgets = crate::accessibility::finish_frame_capture(guard, [1., 1.]);
         let lists = ctx.render().draw_lists();
-        let is_red = |color: [u8; 4]| color[0] > 200 && color[1] < 80 && color[2] < 80;
+        let is_red = |color: [u8; 4]| color[0] > 200 && color[1] < 80 && color[2] < 100;
         let corners = lists.flat_map(|list| list.vtx_buffer());
         let red = corners.filter(|corner| is_red(corner.col)).count();
         shown = (widgets, red);

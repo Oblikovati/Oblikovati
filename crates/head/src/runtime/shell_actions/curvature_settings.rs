@@ -47,6 +47,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn show_comb_look(&mut self, look: CurvatureCombLook) -> Result<(), String> {
         let changed = self.workspace.set_curvature_comb_look(look);
         changed.map_err(|cause| cause.to_string())?;
-        self.sync_display_from_workspace()
+        self.sync_display_from_workspace().map(drop)
     }
 }

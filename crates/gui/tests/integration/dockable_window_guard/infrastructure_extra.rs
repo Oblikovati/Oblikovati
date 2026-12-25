@@ -89,4 +89,19 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
         "declarative/operation_dialogs/dimension_properties/mod.rs",
         "modal:CHANGE",
     ),
+    // The frame of one document in Arrange and Tile, not a tool (#4422).
+    ("application/document-tabs/tiles.rs", "name"),
+    // Curvature Settings, the question of Simplify, and the name of a new style need an answer.
+    (
+        "declarative/operation_dialogs/curvature_settings.rs",
+        "modal:TITLE",
+    ),
+    (
+        "declarative/operation_dialogs/simplify_window/mod.rs",
+        "modal:Simplify",
+    ),
+    (
+        "declarative/operation_dialogs/style_editor.rs",
+        "modal:NEW_STYLE",
+    ),
 ];
