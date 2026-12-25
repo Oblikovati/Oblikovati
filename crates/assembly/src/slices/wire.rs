@@ -30,7 +30,7 @@ pub const ASSEMBLY_COMMAND_METHODS: [&str; 6] = [
 /// Extended Assembly wire methods (virtual, state, options, copy/mirror, derive/shrinkwrap,
 /// BOM, constraints, joints, patterns, assembly features, design/positional/LOD reps, contact
 /// sets, DS joints, and drive preview; #4302, #4308).
-pub const ASSEMBLY_EXTRA_METHODS: [&str; 99] = [
+pub const ASSEMBLY_EXTRA_METHODS: [&str; 100] = [
     METHOD_ASSEMBLY_ADD_VIRTUAL,
     METHOD_ASSEMBLY_SET_VISIBLE,
     METHOD_ASSEMBLY_SET_OCCURRENCE_STATE,
@@ -66,6 +66,7 @@ pub const ASSEMBLY_EXTRA_METHODS: [&str; 99] = [
     METHOD_ASSEMBLY_CONSTRAINTS_SNAP,
     METHOD_ASSEMBLY_CONSTRAINTS_DELETE,
     METHOD_ASSEMBLY_CONSTRAINTS_SET_LIMITS,
+    METHOD_ASSEMBLY_CONSTRAINTS_SET_VALUE,
     METHOD_ASSEMBLY_CONSTRAINTS_HEALTH,
     METHOD_ASSEMBLY_CONSTRAINTS_SOLVE,
     METHOD_ASSEMBLY_JOINTS_LIST,

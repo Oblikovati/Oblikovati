@@ -15,7 +15,7 @@ pub use types::{
 use crate::accessible_controls::AccessibleControls;
 use crate::declarative::operation_dialogs::rows::button;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
-use crate::dockable_window::DockableWindow;
+use crate::dockable_window::{ContentSize, DockableWindow, retitled};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 
@@ -30,20 +30,21 @@ const NAMES_SIZE: [f32; 2] = [640., 540.];
 #[derive(Default)]
 pub(crate) struct CopyWindowUi {
     dock: DockableState,
+    size: ContentSize,
 }
 
 impl DockableWindow for CopyWindowUi {}
 
 impl CopyWindowUi {
     pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
-        registry.register::<Self>(DOCK, &self.dock)
+        registry.register::<Self>(&retitled(DOCK, DOCK), &self.dock)
     }
 
     pub(crate) fn sync_before_docking(&self, state: &GuiCommandState) {
         self.dock.set_open(state.copy_window.is_some());
     }
 
-    pub(crate) fn draw(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+    pub(crate) fn draw(&self, ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
         let Some(window) = &state.copy_window else {
             return;
         };
@@ -52,12 +53,13 @@ impl CopyWindowUi {
             true => NAMES_SIZE,
             false => STATUS_SIZE,
         };
-        Self::fit_dockable(ui, DOCK, POSITION, size);
+        let caption = retitled(title, DOCK);
+        Self::fit_dockable(ui, &caption, POSITION, size);
         let mut draft = window.draft.clone();
         let mut asked = Vec::new();
         let mut open = true;
-        let caption = format!("{title}###{DOCK}");
-        Self::dockable_window(ui, &caption, &mut open).build(|| {
+        let shell = Self::dockable_window(ui, &caption, &mut open).sized_for(&self.size, size);
+        shell.build(|| {
             crate::accessibility::record_dialog(ui, title);
             match window.draft.names_files {
                 false => status::draw(ui, window, &mut draft, &mut asked),

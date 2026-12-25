@@ -5,7 +5,7 @@
 use super::{AssemblySources, RelationshipKey, RelationshipRequest};
 use crate::{
     document::AssemblyDocument,
-    positioning::{JointModel, extras::JointExtras},
+    positioning::{JointModel, JointVariable, extras::JointExtras, joint_variables},
 };
 use oblikovati_api::wire::JointInfo;
 use oblikovati_foundation::DomainError;
@@ -54,6 +54,7 @@ pub(super) fn take_joint_place(
             made.name.clone_from(&old.name);
         }
         made.protected = old.protected;
+        keep_absent_positions(old, &mut made);
         if let Some(own) = state.joint_extras.get(&id) {
             (extras.sequence, extras.shown) = (own.sequence, own.shown);
             keep_origins((old, own), (&mut made, &mut extras));
@@ -61,6 +62,18 @@ pub(super) fn take_joint_place(
         *old = made;
         let _ = state.joint_extras.insert(id, extras);
     });
+}
+
+/// A motion that the new type does not have rests where it was, thus a joint that gets its first
+/// type again has its position.
+fn keep_absent_positions(old: &JointInfo, new: &mut JointInfo) {
+    let present = joint_variables(&new.type_);
+    if !present.contains(&JointVariable::Linear) {
+        new.linear_position = old.linear_position;
+    }
+    if !present.contains(&JointVariable::Angular) {
+        new.angular_position = old.angular_position;
+    }
 }
 
 /// The window has no controls for the offsets of an origin, thus an edit must not lose them. An

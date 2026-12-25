@@ -18,10 +18,13 @@ use std::collections::BTreeSet;
 pub struct RelationshipPreview {
     /// The relationship that the change makes or changes.
     pub key: RelationshipKey,
-    /// The components that move, with their new placement.
+    /// The components that move, with their new placement. A relationship that has a conflict or
+    /// that is suppressed moves nothing, and then this is the place that it asks for.
     pub moved: Vec<(u64, Matrix)>,
     /// The relationships that the solver can no longer hold together with the others.
     pub conflicts: Vec<RelationshipKey>,
+    /// The place (cm) of the first origin of a joint, its axis, and the direction of the zero turn.
+    pub frame: Option<[[f64; 3]; 3]>,
     /// A moved component has a common volume with another one; only
     /// [`Workspace::relationship_motion`] examines this.
     pub collides: bool,
@@ -123,8 +126,24 @@ impl<F: DocumentFiles> Workspace<F> {
         change: &RelationshipChange,
     ) -> Result<RelationshipPreview, WorkspaceError> {
         let sources = self.state.assembly_sources(assembly);
-        self.solved_copy(assembly, &sources, change)
-            .map(|(solved, _)| solved)
+        let (mut solved, _) = self.solved_copy(assembly, &sources, change)?;
+        if !solved.conflicts.is_empty() || is_suppressed(change) {
+            solved.moved = self.moved_alone(assembly, &sources, change)?;
+        }
+        Ok(solved)
+    }
+
+    /// The components that move when only the relationship of `change` holds them (#4378).
+    fn moved_alone(
+        &self,
+        assembly: DocumentId,
+        sources: &AssemblySources,
+        change: &RelationshipChange,
+    ) -> Result<Vec<(u64, Matrix)>, WorkspaceError> {
+        let before = self.state.require_assembly(assembly)?.document();
+        let mut alone = before.clone();
+        let _ = AssemblyCommandSlice::connect_alone(&mut alone, sources, change)?;
+        moved_components(before, &alone)
     }
 
     /// Solve a change on a copy of the assembly in front, and give the picture of the copy (#4433).
@@ -165,6 +184,30 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok((solved, picture))
     }
 
+    /// The placement of a component of the assembly in front on the straight way to `to` where a
+    /// contact set stops it, or `to` when nothing stops it (#4391).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let to = oblikovati_api::types::Matrix::default();
+    /// assert!(ws.reach_before_contact(1, &to).is_err(), "no assembly is in front");
+    /// ```
+    pub fn reach_before_contact(
+        &mut self,
+        component: u64,
+        to: &Matrix,
+    ) -> Result<Matrix, WorkspaceError> {
+        let assembly = self.active_document_id().ok_or_else(|| {
+            WorkspaceError::Invalid(format!("move component {component}: expected an assembly"))
+        })?;
+        let sources = self.state.assembly_sources(assembly);
+        let document = self.state.require_assembly(assembly)?.document();
+        let found = AssemblyCommandSlice::reach_before_contact(document, &sources, component, to)?;
+        Ok(found)
+    }
+
     fn solved_copy(
         &self,
         assembly: DocumentId,
@@ -175,13 +218,27 @@ impl<F: DocumentFiles> Workspace<F> {
         let mut after = before.clone();
         let key = AssemblyCommandSlice::change_relationship(&mut after, sources, change)?;
         let known = unhealthy(before);
+        let frame = match key {
+            RelationshipKey::Joint(id) => AssemblyCommandSlice::joint_frame(&after, sources, id),
+            RelationshipKey::Constraint(_) => None,
+        };
         let solved = RelationshipPreview {
             key,
             moved: moved_components(before, &after)?,
             conflicts: unhealthy(&after).difference(&known).copied().collect(),
+            frame,
             collides: false,
         };
         Ok((solved, after))
+    }
+}
+
+const fn is_suppressed(change: &RelationshipChange) -> bool {
+    match change {
+        RelationshipChange::Add(request) | RelationshipChange::Replace(_, request) => {
+            request.suppressed
+        }
+        _ => false,
     }
 }
 

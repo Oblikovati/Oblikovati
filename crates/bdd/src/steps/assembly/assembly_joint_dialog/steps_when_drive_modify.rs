@@ -2,7 +2,9 @@
 //! When step bindings for Joint Drive, Modify, Conflict, Diagnose, and Undo (#4302).
 
 use super::{
-    corner_clicks::{BOTTOM_FIRST, Corner, TOP_FAR, TOP_FIRST, click_corner},
+    corner_clicks::{
+        BOTTOM_FIRST, Corner, TOP_FAR, TOP_FIRST, click_corner, click_grounded_corner,
+    },
     fast_click as click_widget_live, open_drive_joint, open_edit_joint, open_modify_joint,
     replace_field_text,
 };
@@ -133,7 +135,29 @@ fn when_open_drive_set_end_neg25(world: &mut BddWorld) {
 
 #[when("plays in reverse and accepts at Position minus 25 degrees")]
 fn when_drive_reverse_and_accept(world: &mut BddWorld) {
+    reverse_and_accept(world, "Position: -25.000 deg");
+}
+
+/// The first click beside an open menu only closes it.
+fn close_options(world: &mut BddWorld) {
+    if world.find_widget("Auto Fade").is_ok() {
+        click_widget_live(world, "Linear");
+        super::assert_all_widgets_absent(world, &["Auto Fade"]);
+    }
+}
+
+/// Play to the smaller end. OK has no effect while the drive plays, and a long drive needs more
+/// time than one change of a window.
+pub(super) fn reverse_and_accept(world: &mut BddWorld, end: &str) {
     click_widget_live(world, "Play Reverse");
+    let is_there = || world.find_widget(end).ok();
+    let arrived = crate::wait::wait_for(std::time::Duration::from_secs(60), is_there);
+    assert!(
+        arrived.is_some(),
+        "Drive: expected {end:?} at the end of the play"
+    );
+    crate::steps::expect::label_shown(world, end);
+    let _ = super::wait_for_ok_enabled(world);
     click_widget_live(world, "OK");
     world.assembly.active_dialog = None;
 }
@@ -194,6 +218,7 @@ fn when_modify_set_linear_expr(world: &mut BddWorld, step: &cucumber::gherkin::S
     } else {
         "7 mm + 3 mm"
     };
+    close_options(world);
     replace_field_text(world, "Linear", val);
 }
 
@@ -375,7 +400,7 @@ fn when_select_conflict_joint_and_pick_both(world: &mut BddWorld, step: &cucumbe
     let kind = conflict_joint_kind(&step.value);
     if let Some(corner) = named_movable_corner(&step.value) {
         super::steps_when::select_joint_type_gui(world, kind);
-        click_corner(world, 0, TOP_FIRST);
+        click_grounded_corner(world, TOP_FIRST);
         click_corner(world, 1, corner);
         return accept_joint_confirmation_or_ok(world);
     }

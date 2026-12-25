@@ -14,6 +14,25 @@ use imgui::{Condition, Ui, WindowFlags};
 const FIELD_COLUMN: f32 = 130.;
 const QUESTION: &str = "Joint Confirmation";
 
+/// The rows of one motion.
+struct MotionRows {
+    caption: &'static str,
+    zero: &'static str,
+    /// A turn has two limits or none, because one angle does not limit it.
+    has_pair: bool,
+}
+
+const ANGULAR: MotionRows = MotionRows {
+    caption: "Angular",
+    zero: "0.00 deg",
+    has_pair: true,
+};
+const LINEAR: MotionRows = MotionRows {
+    caption: "Linear",
+    zero: "0.000 mm",
+    has_pair: false,
+};
+
 pub(super) fn draw(
     ui: &Ui,
     kind: GuiJointKind,
@@ -32,8 +51,8 @@ pub(super) fn draw(
     type_list(ui, kind, draft);
     if shows_limits {
         let (angular, linear) = kind.motions();
-        range(ui, "Angular", "0.00 deg", angular, &mut draft.joint.angular);
-        range(ui, "Linear", "0.000 mm", linear, &mut draft.joint.linear);
+        range(ui, &ANGULAR, angular, &mut draft.joint.angular);
+        range(ui, &LINEAR, linear, &mut draft.joint.linear);
         return;
     }
     origins(ui, draft);
@@ -136,13 +155,14 @@ fn field(ui: &Ui, caption: &str, enabled: bool, value: &mut String) {
     record_input(ui, caption, value, enabled);
 }
 
-fn range(ui: &Ui, motion: &str, zero: &str, enabled: bool, range: &mut GuiJointRange) {
+fn range(ui: &Ui, rows: &MotionRows, enabled: bool, range: &mut GuiJointRange) {
+    let motion = rows.caption;
     let _id = ui.push_id(motion);
     ui.plain_text(motion);
     let _disabled = ui.begin_disabled(!enabled);
-    end(ui, (motion, "Start"), zero, &mut range.start);
+    end(ui, rows, (0, enabled), range);
     if range.current.is_empty() {
-        zero.clone_into(&mut range.current);
+        rows.zero.clone_into(&mut range.current);
     }
     ui.plain_text("Current");
     ui.same_line_with_pos(FIELD_COLUMN);
@@ -157,20 +177,29 @@ fn range(ui: &Ui, motion: &str, zero: &str, enabled: bool, range: &mut GuiJointR
     if ui.is_item_hovered() {
         ui.tip_text("The position of the joint between Start and End");
     }
-    end(ui, (motion, "End"), zero, &mut range.end);
+    end(ui, rows, (1, enabled), range);
 }
 
 /// A check box with the value of one end of the motion.
-fn end(ui: &Ui, (motion, caption): (&str, &str), zero: &str, value: &mut Option<String>) {
-    let mut is_on = value.is_some();
+fn end(ui: &Ui, rows: &MotionRows, (index, has_motion): (usize, bool), range: &mut GuiJointRange) {
+    let (motion, caption) = (rows.caption, ["Start", "End"][index]);
+    let mut is_on = range.end_mut(index).is_some();
     if ui.check_row(caption, &mut is_on) {
-        *value = is_on.then(|| zero.to_owned());
+        range.switch(index, is_on, rows.zero);
+        if rows.has_pair {
+            range.switch(1 - index, is_on, rows.zero);
+        }
     }
     ui.same_line_with_pos(FIELD_COLUMN);
     ui.set_next_item_width(-1.);
-    let is_active = value.is_some();
+    let kept = match range.kept[index].as_str() {
+        "" => rows.zero.to_owned(),
+        kept => kept.to_owned(),
+    };
+    let value = range.end_mut(index);
+    let is_active = has_motion && value.is_some();
     let _disabled = ui.begin_disabled(!is_active);
-    let mut text = value.clone().unwrap_or_default();
+    let mut text = value.clone().unwrap_or(kept);
     let changed = ui
         .input_text(format!("##{caption}-value"), &mut text)
         .build();

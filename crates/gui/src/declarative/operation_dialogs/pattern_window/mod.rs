@@ -11,7 +11,7 @@ pub use types::{
 use super::rows::{button, input, toggle};
 use crate::accessible_controls::AccessibleControls;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
-use crate::dockable_window::DockableWindow;
+use crate::dockable_window::{DockableWindow, retitled};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 
@@ -30,7 +30,7 @@ impl DockableWindow for PatternWindowUi {}
 
 impl PatternWindowUi {
     pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
-        registry.register::<Self>(CREATE, &self.dock)
+        registry.register::<Self>(&retitled(CREATE, CREATE), &self.dock)
     }
 
     pub(crate) fn sync_before_docking(&self, state: &GuiCommandState) {
@@ -42,11 +42,11 @@ impl PatternWindowUi {
             return;
         };
         let title = if window.is_edit { EDIT } else { CREATE };
-        Self::fit_dockable(ui, CREATE, POSITION, SIZE);
+        let caption = retitled(title, CREATE);
+        Self::fit_dockable(ui, &caption, POSITION, SIZE);
         let mut draft = window.draft.clone();
         let mut asked = Vec::new();
         let mut open = true;
-        let caption = format!("{title}###{CREATE}");
         Self::dockable_window(ui, &caption, &mut open).build(|| {
             crate::accessibility::record_dialog(ui, title);
             content(ui, window, &mut draft);
@@ -71,7 +71,8 @@ fn content(ui: &Ui, window: &GuiPatternWindow, draft: &mut GuiPatternDraft) {
     modes(ui, window.is_edit, draft);
     match draft.mode {
         GuiPatternMode::Associative => {
-            let part = (Pick::PartPattern, "Feature Pattern Select", "");
+            let followed = window.followed.as_str();
+            let part = (Pick::PartPattern, "Feature Pattern Select", followed);
             selector(ui, part, true, draft);
         }
         GuiPatternMode::Rectangular => {

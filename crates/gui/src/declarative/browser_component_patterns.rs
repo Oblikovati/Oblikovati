@@ -15,7 +15,9 @@ impl ComponentRows<'_> {
         let patterns = &self.browser.component_patterns;
         let elements = patterns.iter().flat_map(|pattern| &pattern.elements);
         let owned = elements.filter(|element| !element.independent);
-        let owned: Vec<usize> = owned.map(|element| element.occurrence).collect();
+        let owned: Vec<usize> = owned
+            .flat_map(|element| element.occurrences.iter().copied())
+            .collect();
         self.draw_where(
             &self.browser.occurrences,
             |index| !owned.contains(&index),
@@ -28,11 +30,14 @@ impl ComponentRows<'_> {
     }
 
     fn component_pattern(&self, row: &GuiComponentPattern, actions: &mut Vec<GuiShellAction>) {
-        let token = self.pattern_node(&row.name, (false, false));
+        let token = self.pattern_node(&row.name, (false, !row.lost.is_empty()));
         let is_double = self.ui.is_mouse_double_clicked(MouseButton::Left);
         let on_arrow = self.ui.is_item_toggled_open();
         if self.ui.is_item_hovered() && is_double && !on_arrow {
             actions.push(self.pattern_action(row.id, GuiPatternChoice::Edit));
+        }
+        if !row.lost.is_empty() {
+            self.ui.muted_text(&row.lost);
         }
         if let Some(_elements) = token {
             for element in &row.elements {
@@ -51,9 +56,13 @@ impl ComponentRows<'_> {
         let name = format!("Element:{}", element.index + 1);
         let token = self.pattern_node(&name, (element.independent, element.suppressed));
         self.pattern_element_menu(pattern, element, actions);
-        let own = self.browser.occurrences.get(element.occurrence);
-        if let (Some(_component), Some(own), false) = (token, own, element.independent) {
-            self.draw(std::slice::from_ref(own), actions);
+        let Some(_components) = token.filter(|_| !element.independent) else {
+            return;
+        };
+        for index in &element.occurrences {
+            if let Some(own) = self.browser.occurrences.get(*index) {
+                self.draw(std::slice::from_ref(own), actions);
+            }
         }
     }
 

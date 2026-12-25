@@ -23,6 +23,7 @@ pub(super) struct FreeMove {
 /// One drag; it is one undo step.
 struct Drag {
     component: u64,
+    name: String,
     start: Matrix,
     /// The point of the component below the cursor.
     grabbed: [f64; 3],
@@ -131,8 +132,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             label: "Free Move".into(),
         };
         let _ = self.call_assembly_wire(METHOD_TRANSACTION_BEGIN, &label)?;
+        self.status_message = format!("Moving {}", placed.name);
         let drag = Drag {
             component,
+            name: placed.name,
             start: placed.transform,
             grabbed,
             pointer: position,
@@ -143,7 +146,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             target: Some(component),
             drag: Some(drag),
         });
-        self.status_message = format!("Moving {}", placed.name);
         Ok(())
     }
 
@@ -167,10 +169,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let (id, mut transform) = (drag.component, drag.start);
         let (pointer, grabbed) = (drag.moved_to, drag.grabbed);
+        let name = drag.name.clone();
         let way = Vec3::sub(self.point_beside(pointer, grabbed)?, grabbed);
         for (cell, step) in [3, 7, 11].into_iter().zip(way) {
             transform.cells[cell] += step;
         }
+        let reached = self.workspace.reach_before_contact(id, &transform);
+        let reached = reached.map_err(|cause| cause.to_string())?;
+        self.status_message = match reached.cells == transform.cells {
+            true => format!("Moving {name}"),
+            false => format!("Moving {name}: a contact set stops the component"),
+        };
+        let transform = reached;
         let args = TransformOccurrenceArgs { id, transform };
         self.call_assembly_wire(METHOD_ASSEMBLY_TRANSFORM, &args)
             .map(drop)

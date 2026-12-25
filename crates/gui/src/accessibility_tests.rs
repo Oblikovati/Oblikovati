@@ -271,6 +271,10 @@ fn a_row_of_the_browser_is_a_tree_item() {
     push_or_refresh_widget(&mut widgets, row(GuiAccessibleRole::ListItem));
     push_or_refresh_widget(&mut widgets, row(GuiAccessibleRole::TreeItem));
     assert_eq!(widgets, vec![row(GuiAccessibleRole::TreeItem)]);
+    // The row of a component that is edited in its assembly is a text (#4433).
+    let mut widgets = vec![row(GuiAccessibleRole::StaticText)];
+    push_or_refresh_widget(&mut widgets, row(GuiAccessibleRole::TreeItem));
+    assert_eq!(widgets, vec![row(GuiAccessibleRole::TreeItem)]);
 }
 
 /// A list of 40 rows with a height for four of them.

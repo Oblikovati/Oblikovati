@@ -233,6 +233,22 @@ fn translate_translate(method: &str, json: &str) -> Draft {
     ))
 }
 
+/// The value that a constraint of this kind can take; some kinds have none.
+pub(super) fn driven_value(kind: &str, value: f64) -> Result<f64, DomainError> {
+    let method = METHOD_ASSEMBLY_CONSTRAINTS_SET_VALUE;
+    match kind {
+        "mate" | "flush" | "angle" | "insert" if value.is_finite() => Ok(value),
+        "mate" | "flush" | "angle" | "insert" => {
+            Err(wire_err(method, format!("finite value, got {value}")))
+        }
+        "rotateRotate" | "rotateTranslate" | "translateTranslate" => usable(method, "value", value),
+        _ => Err(wire_err(
+            method,
+            format!("a constraint with an offset, an angle, or a ratio, got kind {kind:?}"),
+        )),
+    }
+}
+
 /// A motion ratio of zero would couple nothing.
 fn usable(method: &str, name: &str, value: f64) -> Result<f64, DomainError> {
     if value.is_finite() && value != 0.0 {

@@ -25,6 +25,7 @@ mod documents_metadata;
 mod drawing_sheets;
 mod drawing_units;
 mod file_imports;
+mod in_place;
 mod interference;
 mod lighting_presets;
 pub(crate) mod live_clipping;
@@ -262,6 +263,7 @@ fn insert_modeling_methods(methods: &mut BTreeSet<String>) {
     insert_all(methods, sketch3d::METHODS);
     insert_all(methods, part_body::METHODS);
     insert_all(methods, assembly_drawing::PLACEMENT_METHODS);
+    insert_all(methods, in_place::METHODS);
     insert_all(methods, &ASSEMBLY_COMMAND_METHODS);
     insert_all(methods, &ASSEMBLY_EXTRA_METHODS);
     insert_all(methods, &DRAWING_COMMAND_METHODS);
@@ -318,6 +320,7 @@ fn dispatch_shell_state(
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     commands_camera::try_dispatch(ws, method, request)
+        .or_else(|| in_place::try_dispatch(ws, method, request))
         .or_else(|| shell_prefs::try_dispatch(ws, method, request))
         .or_else(|| shell_ui::try_dispatch(ws, method, request))
         .or_else(|| shell_views::try_dispatch(ws, method, request))

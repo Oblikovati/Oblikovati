@@ -11,7 +11,7 @@ use crate::GuiAccessibleRole as Role;
 use crate::accessibility::record_last_value;
 use crate::accessible_controls::AccessibleControls;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
-use crate::dockable_window::DockableWindow;
+use crate::dockable_window::{DockableWindow, retitled};
 use imgui::Ui;
 use oblikovati_command_core::{PreviewLight, PreviewScene};
 
@@ -31,7 +31,7 @@ impl DockableWindow for AppearanceEditorUi {}
 
 impl AppearanceEditorUi {
     pub(super) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
-        registry.register::<Self>(WINDOW, &self.dock)
+        registry.register::<Self>(&retitled(WINDOW, WINDOW), &self.dock)
     }
 
     pub(super) fn set_open(&self, is_open: bool) {
@@ -45,9 +45,9 @@ impl AppearanceEditorUi {
         editor: &GuiAppearanceEditor,
         asked: &mut Vec<Ask>,
     ) {
-        Self::fit_dockable(ui, WINDOW, POSITION, SIZE);
+        let title = retitled(&format!("{WINDOW}: {}", editor.information.name), WINDOW);
+        Self::fit_dockable(ui, &title, POSITION, SIZE);
         let mut is_open = true;
-        let title = format!("{WINDOW}: {}###{WINDOW}", editor.information.name);
         let form = &mut self.form;
         Self::dockable_window(ui, &title, &mut is_open)
             .without_scroll()

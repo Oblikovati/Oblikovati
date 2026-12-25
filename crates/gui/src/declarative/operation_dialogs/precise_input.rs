@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Precise Input: exact coordinates for the next position of the active sketch tool (#4395, #4430).
-use super::precise_point::{Coordinates, GuiPrecisePoint, GuiSketchTriad, GuiTriadStep, number};
+use super::{
+    precise_point::{Coordinates, GuiPrecisePoint, GuiSketchTriad, GuiTriadStep, number},
+    toolbar_options::ToolbarOptions,
+};
 use crate::accessible_controls::AccessibleControls;
 use crate::{
     GuiCommandState, GuiFrameRequest, GuiShellAction,
@@ -16,8 +19,6 @@ const POSITION: [f32; 2] = [480., 200.];
 const SIZE: [f32; 2] = [330., 190.];
 const FIELD_WIDTH: f32 = 90.;
 const REFERENCES: &str = "##precise-input-references";
-const OPTIONS: &str = "##precise-input-options";
-const FADED: f32 = 0.45;
 /// The two reference modes: from the triad, or from the origin of the sketch.
 const REFERENCE_ROWS: [(&str, bool); 2] = [("Relative", true), ("Absolute", false)];
 
@@ -32,9 +33,7 @@ pub(crate) struct PreciseInputUi {
     /// The first field takes the keys in the next frame.
     focus: bool,
     is_shown: bool,
-    keeps_place: bool,
-    fades: bool,
-    is_pointed: bool,
+    options: ToolbarOptions,
 }
 
 impl Default for PreciseInputUi {
@@ -47,9 +46,7 @@ impl Default for PreciseInputUi {
             values: Default::default(),
             focus: false,
             is_shown: false,
-            keeps_place: false,
-            fades: false,
-            is_pointed: false,
+            options: ToolbarOptions::default(),
         }
     }
 }
@@ -90,20 +87,14 @@ impl PreciseInputUi {
             self.focus = true;
         }
         draw_triad(ui, request);
-        let moves = !was_shown && !self.keeps_place;
-        let alpha = if self.fades && !self.is_pointed {
-            FADED
-        } else {
-            1.
-        };
-        let _alpha = ui.push_style_var(StyleVar::Alpha(alpha));
+        let moves = !was_shown && !self.options.keeps_place;
+        let _alpha = ui.push_style_var(StyleVar::Alpha(self.options.alpha()));
         Self::fit_dockable(ui, WINDOW, POSITION, SIZE);
         if moves {
             crate::widget_abi::place_next_window(ui, POSITION);
         }
         let mut open = true;
         Self::dockable_window(ui, WINDOW, &mut open).build(|| {
-            self.is_pointed = ui.is_window_hovered();
             self.mode_controls(ui, icons);
             self.value_fields(ui, actions);
             self.triad_controls(ui, actions);
@@ -191,17 +182,8 @@ impl PreciseInputUi {
             actions.push(GuiShellAction::PreciseTriad(GuiTriadStep::Reset));
         }
         ui.same_line();
-        if ui.push_button("Options") {
-            ui.open_popup(OPTIONS);
-        }
-        if let Some(_menu) = ui.popup_menu(OPTIONS) {
-            ui.menu_row_config("Pin Mini-Toolbar Position")
-                .build_with_ref(&mut self.keeps_place);
-            ui.menu_row_config("Auto Fade")
-                .build_with_ref(&mut self.fades);
-            if ui.menu_row("Close") {
-                self.wanted.set(false);
-            }
+        if self.options.draw(ui) {
+            self.wanted.set(false);
         }
     }
 

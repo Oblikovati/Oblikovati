@@ -2,6 +2,7 @@
 use super::{
     PartFeatureDefinition, PartFeatureEvaluation, PartFeatureFailure,
     body_resolution::{resolve_body_face, resolve_body_slot},
+    pattern_trace::resolve_boundary,
 };
 use crate::{
     feature::{
@@ -10,9 +11,7 @@ use crate::{
             ExtrusionPatternOccurrence, PatternFeatureSource, PatternPrismSource,
             ResolvedPatternBoundary,
         },
-        rectangular_pattern::{
-            PatternBoundaryInclusion, PatternTargetMode, RectangularPatternDefinition,
-        },
+        rectangular_pattern::PatternTargetMode,
         sketch_emboss::EmbossType,
         sketch_prism::{PrismBoolean, ResolvedSketchPrism},
         work_geometry::DatumFaceResolver,
@@ -59,6 +58,12 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         };
         let occurrences = occurrences.map_err(PartFeatureFailure::Unsupported)?;
         let boundary = resolve_boundary(rect_def);
+        self.trace_occurrences(
+            backend,
+            (feature, source_ids),
+            &occurrences,
+            boundary.as_ref(),
+        );
         let solid_mode = rect_def.is_some_and(|pattern| {
             pattern.recipe().options.pattern_mode == PatternTargetMode::Solid
         });
@@ -454,20 +459,6 @@ fn push_emboss_sources<'a>(
             out.push(make(-resolved.depth, PrismBoolean::Cut));
         }
     }
-}
-
-fn resolve_boundary(
-    pattern: Option<&RectangularPatternDefinition>,
-) -> Option<ResolvedPatternBoundary> {
-    let boundary = pattern?.recipe().options.boundary.as_ref()?;
-    Some(ResolvedPatternBoundary {
-        face: boundary.face.clone(),
-        offset_cm: boundary.offset_cm,
-        inclusion: boundary.inclusion,
-        occurrence_base: boundary.occurrence_base.map(|pt| pt.coordinates()),
-        needs_contact: boundary.inclusion == PatternBoundaryInclusion::OccurrenceBase,
-        pattern: "rectangular",
-    })
 }
 
 pub(super) fn evaluate_pattern_backend(

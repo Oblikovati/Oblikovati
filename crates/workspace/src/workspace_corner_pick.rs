@@ -12,17 +12,18 @@ const ON_FACE: f64 = oblikovati_foundation::LENGTH_TOLERANCE_CM;
 impl<F: DocumentFiles> Workspace<F> {
     /// The flat face at the cursor as `occurrence/2/face:<key>`, and the key of its vertex that is
     /// inside the pick radius. `None` when no vertex of the front face is there. The arguments are
-    /// as in [`Self::pick_active_item`].
+    /// as in [`Self::pick_item_beside`].
     ///
     /// # Example
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
     /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
     /// let line = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
-    /// assert!(ws.pick_face_corner(line, &[], [0.1, 0.0]).is_err());
+    /// assert!(ws.pick_face_corner(None, line, &[], [0.1, 0.0]).is_err());
     /// ```
     pub fn pick_face_corner(
         &mut self,
+        other: Option<u64>,
         line: [Point; 2],
         spans: &[([f64; 2], bool)],
         aperture: [f64; 2],
@@ -32,7 +33,7 @@ impl<F: DocumentFiles> Workspace<F> {
             spans: spans.to_vec(),
             aperture,
         };
-        let shown = self.shown_components()?;
+        let shown = self.shown_beside(other)?;
         let Some(front) = self.front_face(&shown, &sight)? else {
             return Ok(None);
         };

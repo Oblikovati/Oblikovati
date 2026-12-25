@@ -105,7 +105,7 @@ impl ComponentCreationUi {
     fn name_row(&mut self, ui: &Ui) {
         ui.plain_text("New Component Name");
         ui.same_line_with_pos(SECOND_COLUMN);
-        ui.plain_text("Template");
+        ui.disabled(self.draft.is_virtual, || ui.plain_text("Template"));
         ui.set_next_item_width(NAME_WIDTH);
         if std::mem::take(&mut self.draft.select_name) {
             ui.set_keyboard_focus_here();

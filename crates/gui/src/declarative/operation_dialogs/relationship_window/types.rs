@@ -235,6 +235,33 @@ pub struct GuiJointRange {
     pub start: Option<String>,
     pub current: String,
     pub end: Option<String>,
+    /// The texts of the start and the end that the user turned off.
+    pub kept: [String; 2],
+}
+
+impl GuiJointRange {
+    /// Turn one end on or off. An end that comes back has its earlier text, or else `zero`.
+    pub(super) fn switch(&mut self, index: usize, is_on: bool, zero: &str) {
+        let mut kept = std::mem::take(&mut self.kept[index]);
+        let end = self.end_mut(index);
+        match end.take() {
+            Some(text) if is_on => *end = Some(text),
+            Some(text) => kept = text,
+            None if is_on && kept.is_empty() => *end = Some(zero.to_owned()),
+            None if is_on => *end = Some(kept.clone()),
+            None => {}
+        }
+        self.kept[index] = kept;
+    }
+
+    /// The start for 0, and the end for 1.
+    pub(super) const fn end_mut(&mut self, index: usize) -> &mut Option<String> {
+        if index == 0 {
+            &mut self.start
+        } else {
+            &mut self.end
+        }
+    }
 }
 
 /// The inputs that only a joint has.
@@ -293,8 +320,8 @@ pub enum GuiConflictAnswer {
 pub struct GuiRelationshipConflict {
     /// How many new relationships the change makes.
     pub count: usize,
-    /// The change takes a relationship out of its suppression.
-    pub unsuppress: bool,
+    /// The button that takes back a change from the browser; none for a window with inputs.
+    pub undo: Option<&'static str>,
 }
 
 /// The state of the relationship windows.

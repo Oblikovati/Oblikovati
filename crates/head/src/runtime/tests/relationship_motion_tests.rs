@@ -105,6 +105,54 @@ fn a_drive_keeps_its_inputs_and_goes_back_to_the_start() {
     assert_eq!(drive(&mut rt).inputs.end, "4 mm");
 }
 
+/// The start can be after the end, for example when the joint rests past its limit (#4378).
+#[test]
+fn reverse_goes_to_the_smaller_value_and_forward_to_the_larger_one() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_two_boxes();
+    place_joint(&mut rt, GuiJointKind::Slider);
+    open(
+        &mut rt,
+        GuiRelationshipId::Joint(1),
+        GuiRelationshipChoice::Drive,
+    );
+    let mut inputs = drive(&mut rt).inputs;
+    (inputs.start, inputs.end) = ("10 mm".into(), "5 mm".into());
+    ask(&mut rt, GuiMotionAction::Drive(Box::new(inputs)));
+    play(&mut rt, GuiDrivePlay::Reverse);
+    assert_eq!(drive(&mut rt).position, "5.000 mm");
+    play(&mut rt, GuiDrivePlay::Forward);
+    assert_eq!(drive(&mut rt).position, "10.000 mm");
+}
+
+/// The turn has other units than the slide, thus its inputs cannot drive the slide (#4378).
+#[test]
+fn a_drive_of_another_motion_starts_with_its_own_units() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_two_boxes();
+    place_joint(&mut rt, GuiJointKind::Cylindrical);
+    let id = GuiRelationshipId::Joint(1);
+    open(&mut rt, id, GuiRelationshipChoice::Drive);
+    let mut inputs = drive(&mut rt).inputs;
+    assert_eq!(inputs.increment, "1.000 deg");
+    inputs.parameter = 1;
+    ask(&mut rt, GuiMotionAction::Drive(Box::new(inputs.clone())));
+    play(&mut rt, GuiDrivePlay::Forward);
+    let played = drive(&mut rt);
+    assert_eq!(played.position, "10.000 mm", "{}", played.refusal);
+    inputs.parameter = 0;
+    ask(&mut rt, GuiMotionAction::Drive(Box::new(inputs)));
+    ask(&mut rt, GuiMotionAction::Close);
+    open(&mut rt, id, GuiRelationshipChoice::Edit);
+    change(&mut rt, |draft| {
+        draft.kind = GuiConstraintKind::Joint(GuiJointKind::Slider);
+    });
+    rt.handle_shell_action(&GuiShellAction::Relationship(GuiRelationshipAction::Accept));
+    open(&mut rt, id, GuiRelationshipChoice::Drive);
+    let shown = drive(&mut rt).inputs;
+    assert_eq!([shown.start, shown.end], ["0.000 mm", "10.000 mm"]);
+}
+
 #[test]
 fn modify_marks_a_wrong_text_and_stores_a_correct_one() {
     let _lease = crate::test_context::acquire();
@@ -161,6 +209,46 @@ fn an_accepted_drive_past_the_limits_removes_them() {
     let joint = joints(&mut rt).remove(0);
     assert_eq!(joint["linearPosition"], json!(1.0));
     assert_ne!(joint["limits"]["hasLinearMax"], json!(true), "{joint}");
+}
+
+/// One limit gives the drive no range, but a joint past it goes back to it (#4378).
+#[test]
+fn one_limit_is_the_end_of_a_drive_only_for_a_joint_past_it() {
+    let _lease = crate::test_context::acquire();
+    for (slide, expected) in [(0.0, "10.000 mm"), (1.0, "5.000 mm")] {
+        let mut rt = runtime_over_two_boxes();
+        place_joint(&mut rt, GuiJointKind::Slider);
+        let args = json!({"id": 1, "limits": {"hasLinearMax": true, "linearMax": 0.5}});
+        let _ = call_wire(&mut rt, METHOD_ASSEMBLY_JOINTS_SET_LIMITS, args);
+        let args = json!({"id": 1, "linearPosition": slide});
+        let _ = call_wire(&mut rt, METHOD_ASSEMBLY_JOINTS_SET_STATE, args);
+        open(
+            &mut rt,
+            GuiRelationshipId::Joint(1),
+            GuiRelationshipChoice::Drive,
+        );
+        assert_eq!(drive(&mut rt).inputs.end, expected, "from {slide} cm");
+    }
+}
+
+/// Only two limits together make a range that Modify keeps (#4378).
+#[test]
+fn modify_goes_past_the_only_limit_and_keeps_it() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_two_boxes();
+    place_joint(&mut rt, GuiJointKind::Slider);
+    let args = json!({"id": 1, "limits": {"hasLinearMax": true, "linearMax": 0.5}});
+    let _ = call_wire(&mut rt, METHOD_ASSEMBLY_JOINTS_SET_LIMITS, args);
+    let id = GuiRelationshipId::Joint(1);
+    open(&mut rt, id, GuiRelationshipChoice::Modify);
+    ask(&mut rt, GuiMotionAction::Field(1, "6 mm".into()));
+    let shown = modify(&mut rt);
+    assert!(shown.can_accept && !shown.fields[1].is_wrong, "{shown:?}");
+    ask(&mut rt, GuiMotionAction::Accept);
+    let joint = joints(&mut rt).remove(0);
+    let slide = joint["linearPosition"].as_f64().unwrap();
+    assert!((slide - 0.6).abs() < 1e-9, "{joint}");
+    assert_eq!(joint["limits"]["hasLinearMax"], json!(true));
 }
 
 type Triangles = Vec<[[f32; 3]; 3]>;

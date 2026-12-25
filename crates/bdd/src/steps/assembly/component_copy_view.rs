@@ -24,6 +24,10 @@ const NEAR: i16 = 70;
 /// The free space in pixels between a click and the window.
 const EDGE: i16 = 20;
 
+/// Each step takes 5 ms. A drag in one frame of the software display moves no window, because the
+/// window sees the press and the release together.
+const DRAG_STEPS: usize = 80;
+
 /// The color of a selected item that is no face.
 const SELECTED: [u8; 3] = [45, 212, 191];
 pub(super) const BLUE: [u8; 3] = [64, 128, 255];
@@ -147,7 +151,7 @@ fn pixel_of(world: &BddWorld, at: [f64; 3]) -> [i16; 2] {
 }
 
 /// Move the window to the other side of the view when it hides `place`, as a user does.
-fn uncover(world: &mut BddWorld, place: [i16; 2]) {
+pub(super) fn uncover(world: &mut BddWorld, place: [i16; 2]) {
     let window = world.shell.os_window.as_ref();
     let [left, _, width, _] = window.expect("a live window").bounds;
     // The Model Browser is at the left border.
@@ -162,7 +166,7 @@ fn uncover(world: &mut BddWorld, place: [i16; 2]) {
             false => left + width - dialog - 10,
         };
         let grip = [from + 80, top + 11];
-        let moved = world.drag_between(grip, [goal + 80, grip[1]], 8);
+        let moved = world.drag_between(grip, [goal + 80, grip[1]], DRAG_STEPS);
         moved.expect("drag the title of the window");
         let is_free = || covering_dialog(world, place).is_none().then_some(());
         let _ = wait_for(Duration::from_secs(1), is_free);
@@ -259,7 +263,11 @@ fn area_has_color(world: &mut BddWorld, area: [i16; 4], color: [u8; 3], expected
 }
 
 /// The columns and the rows of the picture for an area of the screen.
-fn picture_area(world: &BddWorld, picture: &RgbaImage, area: [i16; 4]) -> [Range<u32>; 2] {
+pub(super) fn picture_area(
+    world: &BddWorld,
+    picture: &RgbaImage,
+    area: [i16; 4],
+) -> [Range<u32>; 2] {
     let nodes = world.query_widgets().unwrap_or_default();
     let window = world.shell.os_window.as_ref().map(|window| window.bounds);
     let client = client_bounds_from_nodes(&nodes, window);

@@ -73,6 +73,28 @@ pub(super) fn copy_components(
     Ok(created)
 }
 
+/// Put `suffix` between the name of each source and its instance number: "Bolt:1" with "_CPY"
+/// gives "Bolt_CPY:1", or the next number that is free.
+pub(super) fn add_suffix(
+    doc: &mut AssemblyDocument,
+    sources: &[u64],
+    copies: &[u64],
+    suffix: &str,
+) -> Result<(), DomainError> {
+    if suffix.trim().is_empty() {
+        return Ok(());
+    }
+    for (source, copy) in sources.iter().zip(copies) {
+        let source = &doc.find_occurrence(*source)?.name;
+        let stem = instance_stem(source);
+        let number = source[stem.len()..].trim_start_matches(':');
+        let number = number.parse().unwrap_or(1);
+        let name = free_instance_name(doc.occurrences(), &format!("{stem}{suffix}"), number);
+        doc.edit_occurrence_by_id(*copy, |row| row.name = name)?;
+    }
+    Ok(())
+}
+
 /// A relationship to a component outside of the copies stays with the originals only: on the copy
 /// it would put the copy at the place of its original.
 fn copy_relationships(state: &mut AssemblyWireState, copies: &BTreeMap<u64, u64>) {

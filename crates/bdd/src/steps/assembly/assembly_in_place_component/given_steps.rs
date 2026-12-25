@@ -10,8 +10,8 @@ use crate::{
     steps::{
         assembly::helpers::{
             assert_widget_absent, click_widget_live, ensure_assembly_document, list_occurrences,
-            open_assembly_fixture, refresh_assembly_state, wait_for_field, wait_for_widget,
-            wait_for_widget_checked,
+            open_assembly_fixture, refresh_assembly_state, wait_for_field, wait_for_generated_name,
+            wait_for_widget, wait_for_widget_checked,
         },
         shell::open_document_wire,
     },
@@ -230,7 +230,7 @@ fn given_virtual_checked(world: &mut BddWorld) {
 
 #[given("I configure a new file-backed part with a valid generated name")]
 fn given_valid_generated_name(world: &mut BddWorld) {
-    wait_for_field(world, "New Component Name", "Part");
+    wait_for_generated_name(world, "New Component Name", "Part");
 }
 
 #[given("Constrain sketch plane to selected face or plane is unchecked")]
@@ -251,7 +251,7 @@ fn given_open_part_purchased_checked(world: &mut BddWorld) {
 
 #[given("the generated part name is displayed")]
 fn given_generated_part_name_displayed(world: &mut BddWorld) {
-    wait_for_field(world, "New Component Name", "Part");
+    wait_for_generated_name(world, "New Component Name", "Part");
 }
 
 #[given("Default BOM Structure is Purchased")]

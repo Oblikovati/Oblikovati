@@ -14,7 +14,7 @@ use super::{
 use crate::{document::AssemblyDocument, document_ops::doc_err, eval::ComponentSnapshotRegistry};
 use oblikovati_api::{
     types::Matrix,
-    wire::{DriveFrame, DrivePlacement, DriveResult},
+    wire::{DriveCollision, DriveFrame, DrivePlacement, DriveResult},
 };
 use oblikovati_foundation::DomainError;
 
@@ -62,8 +62,16 @@ struct Barriers {
     contact: Option<Obstacles>,
 }
 
-fn is_hit(obstacles: Option<&Obstacles>, now: &Placements) -> Result<bool, DomainError> {
-    obstacles.map_or(Ok(false), |all| all.collide(now))
+/// The first two components with a common volume.
+fn hit(
+    obstacles: Option<&Obstacles>,
+    now: &Placements,
+) -> Result<Option<DriveCollision>, DomainError> {
+    let pair = obstacles.map_or(Ok(None), |all| all.colliding(now))?;
+    Ok(pair.map(|[occurrence_a, occurrence_b]| DriveCollision {
+        occurrence_a,
+        occurrence_b,
+    }))
 }
 
 /// True when the components that moved from `before` to `after` have a common volume with another
@@ -74,7 +82,8 @@ pub(crate) fn collides_after(
     components: &ComponentSnapshotRegistry,
 ) -> Result<bool, DomainError> {
     let (start, now, moved) = moved_between(before, after)?;
-    Obstacles::new(after, components, &start, &moved)?.collide(&now)
+    let obstacles = Obstacles::new(after, components, &start, &moved)?;
+    Ok(obstacles.colliding(&now)?.is_some())
 }
 
 /// True when a contact set does not permit the motion from `before` to `after`.
@@ -85,7 +94,18 @@ pub(crate) fn contact_stops(
 ) -> Result<bool, DomainError> {
     let (start, now, moved) = moved_between(before, after)?;
     let contact = Obstacles::of_contact_sets(after, components, &start, &moved)?;
-    is_hit(contact.as_ref(), &now)
+    Ok(hit(contact.as_ref(), &now)?.is_some())
+}
+
+/// The longest step of a motion that finds each contact, or none when no contact set can stop a
+/// component.
+pub(crate) fn contact_step(
+    doc: &AssemblyDocument,
+    components: &ComponentSnapshotRegistry,
+) -> Result<Option<f64>, DomainError> {
+    let start = Placements::read(doc)?;
+    let contact = Obstacles::of_contact_sets(doc, components, &start, &[])?;
+    contact.map_or(Ok(None), |all| all.least_side())
 }
 
 fn moved_between(
@@ -106,7 +126,6 @@ fn play(
     drive: &Drive<'_>,
     barriers: &Barriers,
 ) -> Result<DriveResult, DomainError> {
-    let mut result = DriveResult::default();
     let mut frames = Vec::with_capacity(drive.values.len());
     let mut now = start;
     for (step, value) in drive.values.iter().enumerate() {
@@ -117,22 +136,31 @@ fn play(
         };
         let next = problem.travel(&now, &[], pin);
         now = next.ok_or_else(|| out_of_reach(&pin))?;
-        let is_blocked = is_hit(barriers.contact.as_ref(), &now)?;
-        let collided = is_hit(barriers.collision.as_ref(), &now)?;
-        if !is_blocked {
-            frames.push(frame(&now, *value, collided));
+        let blocked = hit(barriers.contact.as_ref(), &now)?;
+        let collided = hit(barriers.collision.as_ref(), &now)?;
+        if blocked.is_none() {
+            frames.push(frame(&now, *value, collided.clone()));
         }
-        if collided || is_blocked {
-            result.stopped_by_collision = true;
-            result.stopped_at_step = i64::try_from(step).unwrap_or(i64::MAX);
-            break;
+        if let Some(pair) = blocked.or(collided) {
+            return Ok(stopped(frames, step, pair));
         }
     }
-    result.frames = Some(frames);
-    Ok(result)
+    Ok(DriveResult {
+        frames: Some(frames),
+        ..DriveResult::default()
+    })
 }
 
-fn frame(placements: &Placements, value: f64, collided: bool) -> DriveFrame {
+fn stopped(frames: Vec<DriveFrame>, step: usize, pair: DriveCollision) -> DriveResult {
+    DriveResult {
+        frames: Some(frames),
+        stopped_by_collision: true,
+        stopped_at_step: i64::try_from(step).unwrap_or(i64::MAX),
+        collision: Some(Box::new(pair)),
+    }
+}
+
+fn frame(placements: &Placements, value: f64, collision: Option<DriveCollision>) -> DriveFrame {
     let rows = placements.poses().map(|(body, pose)| DrivePlacement {
         occurrence: *body,
         transform: Matrix { cells: *pose },
@@ -140,9 +168,8 @@ fn frame(placements: &Placements, value: f64, collided: bool) -> DriveFrame {
     DriveFrame {
         value,
         placements: Some(rows.collect()),
-        collided,
-        // The contract permits a host that does not name the two components.
-        collision: None,
+        collided: collision.is_some(),
+        collision: collision.map(Box::new),
     }
 }
 

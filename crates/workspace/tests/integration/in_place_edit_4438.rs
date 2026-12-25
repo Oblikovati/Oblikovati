@@ -6,7 +6,7 @@ use crate::{
     mass_rollup_host::{IDENTITY, at_x, create_block_part, create_document, place},
     seq_guids::SeqGuids,
 };
-use oblikovati_api::wire::*;
+use oblikovati_api::{client::Caller, wire::*};
 use oblikovati_foundation::DocumentId;
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
@@ -272,4 +272,56 @@ fn a_component_that_cannot_be_edited_is_refused_by_name() {
     bench.call(METHOD_TRANSACTION_BEGIN, json!({"label": "Open work"}));
     let refused = bench.ws.edit_in_place(&[bench.sub_row]).unwrap_err();
     assert!(refused.to_string().contains("Open work"), "{refused}");
+}
+
+#[test]
+fn an_addin_enters_a_component_and_goes_back() {
+    let mut bench = Bench::new();
+    let (part, sub, top) = (bench.part, bench.sub, bench.top);
+    let (leaf_row, sub_row) = (bench.leaf_row, bench.sub_row);
+    let in_top = json!({"assembly": top, "occurrence": sub_row, "name": "Sub:1", "document": sub});
+    let in_sub =
+        json!({"assembly": sub, "occurrence": leaf_row, "name": "Leaf:1", "document": part});
+    let entered = bench.call(METHOD_ASSEMBLY_EDIT_IN_PLACE, json!({"path": [sub_row]}));
+    assert_eq!(entered, json!({"levels": [in_top]}));
+    let entered = bench.call(METHOD_ASSEMBLY_EDIT_IN_PLACE, json!({"path": [leaf_row]}));
+    assert_eq!(entered, json!({"levels": [in_top, in_sub]}));
+    assert_eq!(bench.front(), (part, 2));
+    let now = bench.call(METHOD_ASSEMBLY_IN_PLACE_STATE, json!({}));
+    assert_eq!(now, entered);
+    let back = bench.call(METHOD_ASSEMBLY_RETURN_TO_PARENT, json!({}));
+    assert_eq!(
+        (back, bench.front()),
+        (json!({"levels": [in_top]}), (sub, 1))
+    );
+    let _ = bench.call(METHOD_ASSEMBLY_EDIT_IN_PLACE, json!({"path": [leaf_row]}));
+    let back = bench.call(METHOD_ASSEMBLY_RETURN_TO_TOP, json!({}));
+    assert_eq!((back, bench.front()), (json!({"levels": []}), (top, 0)));
+}
+
+#[test]
+fn an_addin_gets_the_reason_when_no_level_is_there() {
+    let mut bench = Bench::new();
+    let missing = bench.loose_row + 50;
+    for (method, request, expected) in [
+        (
+            METHOD_ASSEMBLY_EDIT_IN_PLACE,
+            json!({"path": []}),
+            "got an empty path",
+        ),
+        (
+            METHOD_ASSEMBLY_EDIT_IN_PLACE,
+            json!({"path": [missing]}),
+            "expected a component of assembly",
+        ),
+        (METHOD_ASSEMBLY_RETURN_TO_PARENT, json!({}), "got level 0"),
+        (METHOD_ASSEMBLY_RETURN_TO_TOP, json!({}), "got level 0"),
+    ] {
+        let host = WorkspaceHost::new(&mut bench.ws, &mut bench.guids, "test");
+        let request = serde_json::to_vec(&request).unwrap();
+        let refused = host.call(method, &request).unwrap_err().0;
+        assert!(refused.contains(expected), "{method}: {refused}");
+    }
+    let top = bench.top;
+    assert_eq!(bench.front(), (top, 0));
 }

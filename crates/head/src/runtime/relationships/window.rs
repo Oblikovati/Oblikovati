@@ -2,7 +2,10 @@
 //! Place Constraint and Edit Constraint. Each change of the inputs is solved on a copy of the
 //! assembly, thus the window shows the result and the conflicts before the assembly changes.
 
-use super::{animation::Animation, definition::saved_draft, id_of, preview::PREVIEW_COLOR};
+use super::{
+    animation::Animation, definition::saved_draft, id_of, manipulator::Manipulator,
+    preview::PREVIEW_COLOR,
+};
 use crate::runtime::DesktopRuntime;
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::{DocumentId, DocumentKind};
@@ -34,13 +37,15 @@ pub(in crate::runtime) struct RelationshipWindow {
     pub(super) asks: bool,
     /// The window stays open after the change, as Apply does.
     pub(super) keeps_open: bool,
-    unsuppress: bool,
+    /// The button that takes back a change that came from the browser.
+    pub(super) undo: Option<&'static str>,
     pub(super) lines: Vec<([f32; 4], Segments)>,
     /// The outlines of the components that move.
     pub(super) preview: Segments,
     pub(super) animation: Animation,
+    pub(super) manipulator: Manipulator,
     /// A selection that waits for the answer to a question.
-    pending: Option<(GuiRelationshipSide, &'static str)>,
+    pub(super) pending: Option<(GuiRelationshipSide, &'static str)>,
 }
 
 impl RelationshipWindow {
@@ -63,7 +68,7 @@ impl RelationshipWindow {
     fn shown(&self) -> GuiRelationshipWindow {
         let warning = GuiRelationshipConflict {
             count: self.changes.len(),
-            unsuppress: self.unsuppress,
+            undo: self.undo,
         };
         GuiRelationshipWindow {
             editing: self.editing.map(id_of),
@@ -154,6 +159,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Place another relationship with the same type, solution, and value.
     pub(super) fn repeat_relationship(&mut self, key: RelationshipKey) -> Result<(), String> {
+        if matches!(key, RelationshipKey::Joint(_)) {
+            // The next joint has its own type, thus the window finds it from the new origins.
+            return self.try_relationship_command("Assembly.Joint").map(drop);
+        }
         let saved = saved_draft(&self.relationship_record(key)?)?;
         let draft = GuiConstraintDraft {
             name: String::new(),
@@ -179,7 +188,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiRelationshipAction::Change(draft) => {
                 self.frame.plays_joints_by_hand = draft.joint.plays_by_hand;
                 if let Some(window) = &mut self.frame.relationship {
-                    window.draft = Some(without_unusable(draft));
+                    let new = without_unusable(draft);
+                    if let Some(old) = window.draft.replace(new.clone()) {
+                        window.manipulator.follow(&old, &new);
+                    }
                 }
                 self.solve_relationship_draft();
                 Ok(())
@@ -226,16 +238,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    /// The second side is on another component than the first one, also when the two are at the
+    /// same place. Without another component there, the click means the front one.
     fn offer_geometry_at(&mut self, position: [i32; 2]) -> Result<(), String> {
-        if let Some(corner) = self.joint_corner(position)? {
-            return self.offer_side(corner);
+        let other = self.relationship_draft().and_then(other_component);
+        let mut side = self.geometry_at(other, position)?;
+        if side.is_none() && other.is_some() {
+            side = self.geometry_at(None, position)?;
         }
+        side.map_or(Ok(()), |side| self.offer_side(side))
+    }
+
+    fn geometry_at(
+        &mut self,
+        other: Option<u64>,
+        position: [i32; 2],
+    ) -> Result<Option<GuiRelationshipSide>, String> {
+        let mut found = self.joint_corner(other, position)?;
         for kind in self.wanted_geometry() {
-            if let Some(item) = self.item_at(*kind, position)? {
-                return self.offer_relationship_item(&item);
+            if found.is_none() {
+                let item = self.item_beside(other, *kind, position)?;
+                found = item.map(|item| self.relationship_side(&item)).transpose()?;
             }
         }
-        Ok(())
+        Ok(found)
     }
 
     /// An edge is narrower than its faces, thus it has the first chance.
@@ -351,30 +377,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    /// A relationship that comes back can conflict with the others, thus the user decides.
-    pub(super) fn suppress_relationship(
-        &mut self,
-        key: RelationshipKey,
-        suppressed: bool,
-    ) -> Result<(), String> {
-        let change = RelationshipChange::Suppress(key, suppressed);
-        let assembly = self.workspace.active_document_id();
-        let assembly = assembly.ok_or("Suppress: expected an open assembly, got none")?;
-        let solved = self.workspace.preview_relationship(assembly, &change);
-        let solved = solved.map_err(|cause| cause.to_string())?;
-        if suppressed || solved.conflicts.is_empty() {
-            return self.change_relationship("Suppress", &change);
-        }
-        self.frame.relationship = Some(RelationshipWindow {
-            assembly: Some(assembly),
-            changes: vec![change],
-            asks: true,
-            unsuppress: true,
-            ..RelationshipWindow::default()
-        });
-        Ok(())
-    }
-
     pub(super) fn change_relationship(
         &mut self,
         label: &str,
@@ -398,6 +400,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.draw_lines(commands, *color, lines);
         }
         self.draw_lines(commands, PREVIEW_COLOR, &window.preview);
+        self.draw_manipulator(commands, &window.manipulator);
     }
 
     pub(in crate::runtime) fn draw_lines(
@@ -447,6 +450,14 @@ fn joint_kind(command: &str) -> Option<GuiJointKind> {
     }
     let mut kinds = GuiJointKind::ALL.into_iter();
     kinds.find(|kind| kind.label() == name)
+}
+
+/// The component of the opposite side, when the active button takes one of the first two sides.
+fn other_component(draft: &GuiConstraintDraft) -> Option<u64> {
+    let takes_side = draft.active < 2 && draft.joint.aligning.is_none();
+    let opposite = draft.sides[1 - draft.active.min(1)].first();
+    let component = opposite.filter(|_| takes_side)?.component;
+    (component != 0).then_some(component)
 }
 
 /// Put a selection into the active button, and go to the next button that needs one.

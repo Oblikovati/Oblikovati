@@ -3,8 +3,8 @@
 
 use super::{
     PLANE_CONSTRAINT, choose_return, choose_template, confirm_component, create_virtual_component,
-    enter_component_name, open_create_dialog, pick_assembly_xy_plane, replace_field_text,
-    set_plane_constraint,
+    enter_component_name, open_create_dialog, open_structure_list, pick_assembly_xy_plane,
+    replace_field_text, set_plane_constraint,
 };
 use crate::{
     steps::assembly::helpers::{
@@ -23,7 +23,7 @@ fn when_choose_create(world: &mut BddWorld) {
 
 #[when("I open Default BOM Structure")]
 fn when_open_default_bom(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Default BOM Structure");
+    open_structure_list(world);
 }
 
 #[when("I enable Virtual Component")]

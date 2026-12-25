@@ -5,6 +5,7 @@
 use super::{
     definition::{saved_draft, value_text},
     id_of,
+    manipulator::JointFrame,
     modify::{Modify, Parameter, change, drivable},
 };
 use crate::runtime::DesktopRuntime;
@@ -26,7 +27,25 @@ const STEP_SECONDS: f64 = 0.05;
 pub(in crate::runtime) struct Motion {
     pub(super) drive: Option<Drive>,
     pub(super) modify: Option<Modify>,
-    inputs: BTreeMap<GuiRelationshipId, GuiDriveInputs>,
+    inputs: BTreeMap<(DocumentId, GuiRelationshipId), EarlierInputs>,
+}
+
+/// The inputs of the last drive of one relationship, and the caption of its parameter. A joint
+/// with a new type can have other motions, and then the inputs have the wrong unit.
+struct EarlierInputs {
+    caption: &'static str,
+    inputs: GuiDriveInputs,
+}
+
+impl EarlierInputs {
+    /// The inputs for the same motion; nothing when the relationship does not have it now.
+    fn for_parameters(&self, found: &[Parameter]) -> Option<GuiDriveInputs> {
+        let parameter = found.iter().position(|own| own.caption == self.caption)?;
+        Some(GuiDriveInputs {
+            parameter,
+            ..self.inputs.clone()
+        })
+    }
 }
 
 impl Motion {
@@ -102,15 +121,17 @@ impl Drive {
         })
     }
 
-    /// A joint goes back to its start. The reverse of a constraint goes to the smaller value.
+    /// Forward goes to the larger end of the range and reverse to the smaller one, also when the
+    /// start is after the end (#4378).
     fn target(&self, range: &Range, play: GuiDrivePlay) -> f64 {
         match play {
-            GuiDrivePlay::Forward | GuiDrivePlay::ToEnd => range.end,
-            GuiDrivePlay::Reverse if !self.is_joint() => range.start.min(range.end),
+            GuiDrivePlay::Forward => range.start.max(range.end),
+            GuiDrivePlay::Reverse => range.start.min(range.end),
+            GuiDrivePlay::ToEnd => range.end,
             GuiDrivePlay::StepForward => self.stepped(range, range.end),
             GuiDrivePlay::StepBack => self.stepped(range, range.start),
             GuiDrivePlay::Stop => self.position,
-            GuiDrivePlay::Reverse | GuiDrivePlay::ToStart => range.start,
+            GuiDrivePlay::ToStart => range.start,
         }
     }
 
@@ -150,6 +171,13 @@ fn path(from: f64, to: f64, step: f64) -> impl Iterator<Item = f64> {
     inner.chain(std::iter::once(to))
 }
 
+/// A change that the solver accepts, and what the window shows of it.
+pub(super) struct SolvedMotion {
+    pub(super) change: RelationshipChange,
+    pub(super) collides: bool,
+    pub(super) frame: Option<JointFrame>,
+}
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn open_drive(&mut self, key: RelationshipKey) -> Result<(), String> {
         let record = self.relationship_record(key)?;
@@ -158,10 +186,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let first = found.first().ok_or_else(|| {
             format!("Drive {name}: expected a relationship with an offset, an angle, or a motion")
         })?;
-        let earlier = self.frame.motion.inputs.get(&id_of(key)).cloned();
         let assembly = self.workspace.active_document_id();
+        let assembly = assembly.ok_or("Drive: expected an open assembly, got none")?;
+        let earlier = self.frame.motion.inputs.get(&(assembly, id_of(key)));
+        let earlier = earlier.and_then(|earlier| earlier.for_parameters(&found));
         let drive = Drive {
-            assembly: assembly.ok_or("Drive: expected an open assembly, got none")?,
+            assembly,
             key,
             name,
             inputs: earlier.unwrap_or_else(|| first_inputs(first)),
@@ -213,8 +243,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         drive.inputs = inputs.clone();
         if changes_parameter {
             let own = drive.parameter();
-            let ends = first_inputs(&own);
-            (drive.inputs.start, drive.inputs.end) = (ends.start, ends.end);
+            let first = first_inputs(&own);
+            (drive.inputs.start, drive.inputs.end) = (first.start, first.end);
+            // A number of steps has no unit, but an amount has the unit of the parameter.
+            if !drive.inputs.counts_steps {
+                drive.inputs.increment = first.increment;
+            }
             self.show_position(own.value);
         }
     }
@@ -295,7 +329,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let wanted = change(drive.key, &[(drive.parameter(), position)]);
         match self.try_motion(drive.assembly, wanted, drive.inputs.finds_collisions) {
-            Ok((change, collides)) => {
+            Ok(SolvedMotion {
+                change, collides, ..
+            }) => {
                 drive.position = position;
                 drive.change = Some(change);
                 if collides && !drive.collides {
@@ -320,7 +356,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         assembly: DocumentId,
         change: RelationshipChange,
         finds_collisions: bool,
-    ) -> Result<(RelationshipChange, bool), String> {
+    ) -> Result<SolvedMotion, String> {
         let solved = self
             .workspace
             .relationship_motion(assembly, &change, finds_collisions);
@@ -329,7 +365,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err("The other relationships do not permit this position".into());
         }
         self.show_scene_of(&picture);
-        Ok((change, solved.collides))
+        Ok(SolvedMotion {
+            change,
+            collides: solved.collides,
+            frame: solved.frame,
+        })
     }
 
     fn accept_drive(&mut self) -> Result<(), String> {
@@ -354,7 +394,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut motion = std::mem::take(&mut self.frame.motion);
         let was_open = motion.drive.is_some() || motion.modify.is_some();
         if let Some(drive) = &motion.drive {
-            let _ = motion.inputs.insert(id_of(drive.key), drive.inputs.clone());
+            let earlier = EarlierInputs {
+                caption: drive.parameter().caption,
+                inputs: drive.inputs.clone(),
+            };
+            let of = (drive.assembly, id_of(drive.key));
+            let _ = motion.inputs.insert(of, earlier);
         }
         self.frame.motion = motion.closed();
         if was_open && let Err(reason) = self.show_accepted_scene() {
@@ -385,7 +430,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let modify = modify.filter(|modify| Some(modify.assembly) == front);
         commands.motion_window = match (drive, modify) {
             (Some(drive), _) => Some(GuiMotionWindow::Drive(drive.shown())),
-            (None, Some(modify)) => Some(GuiMotionWindow::Modify(modify.shown())),
+            (None, Some(modify)) => {
+                self.draw_manipulator(commands, &modify.manipulator);
+                Some(GuiMotionWindow::Modify(modify.shown()))
+            }
             (None, None) => None,
         };
     }
@@ -400,9 +448,11 @@ fn first_inputs(own: &Parameter) -> GuiDriveInputs {
     };
     let away = |limit: &f64| (limit - own.value).abs();
     let limits = own.limits.into_iter().flatten();
-    // Only a joint has a motion between its limits; the limits of a constraint hold its value.
     let farthest = limits.max_by(|a, b| away(a).total_cmp(&away(b)));
-    let end = farthest.filter(|limit| own.is_motion() && away(limit) > 0.0);
+    // Only a joint has a motion between its limits; the limits of a constraint hold its value. One
+    // limit gives no range, but a motion past it goes back to it (#4378).
+    let has_range = own.limits.iter().all(Option::is_some) || !own.permits(own.value);
+    let end = farthest.filter(|limit| own.is_motion() && has_range && away(limit) > 0.0);
     GuiDriveInputs {
         start: value_text(own.value, own.unit),
         end: value_text(end.unwrap_or(own.value + ten), own.unit),

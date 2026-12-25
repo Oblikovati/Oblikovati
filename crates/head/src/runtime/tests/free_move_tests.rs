@@ -144,3 +144,29 @@ fn a_component_is_suppressed_after_the_notice_is_accepted() {
         assert_eq!(is_suppressed(&mut rt), expected);
     }
 }
+
+/// The second box covers x 25..35 mm, and the first one ends at 20 mm.
+#[test]
+fn a_contact_set_stops_the_dragged_component() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_two_boxes();
+    call_wire(&mut rt, METHOD_CONTACT_SETS_CREATE, json!({"name": "Stop"}));
+    for occurrence in [1, 2] {
+        let member = json!({"set": 1, "occurrence": occurrence});
+        call_wire(&mut rt, METHOD_CONTACT_SETS_ADD_MEMBER, member);
+    }
+    let on = json!({"enabled": true});
+    call_wire(&mut rt, METHOD_CONTACT_SOLVER_SET_ENABLED, on);
+    start(&mut rt);
+    button(&mut rt, SECOND, true);
+    motion(&mut rt, [1.0, 1.5]);
+    frame(&mut rt);
+    assert!(
+        rt.status_message
+            .ends_with("a contact set stops the component"),
+        "{}",
+        rt.status_message
+    );
+    button(&mut rt, [1.0, 1.5], false);
+    assert_eq!(second_place(&mut rt), [30, 0, 0]);
+}

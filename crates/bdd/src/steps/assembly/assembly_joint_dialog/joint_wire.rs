@@ -10,8 +10,7 @@ use crate::{
 use oblikovati_api::{
     client::Client,
     wire::{
-        AddJointArgs, AssemblyJointResult, ConstraintGeomRef, DriveJointArgs, DriveResult,
-        DriveSettingsDTO, JointInfo, JointLimits, METHOD_ASSEMBLY_DRIVE_PREVIEW,
+        AddJointArgs, AssemblyJointResult, ConstraintGeomRef, JointInfo, JointLimits,
         METHOD_ASSEMBLY_JOINTS_ADD_BALL, METHOD_ASSEMBLY_JOINTS_ADD_CYLINDRICAL,
         METHOD_ASSEMBLY_JOINTS_ADD_PLANAR, METHOD_ASSEMBLY_JOINTS_ADD_RIGID,
         METHOD_ASSEMBLY_JOINTS_ADD_ROTATIONAL, METHOD_ASSEMBLY_JOINTS_ADD_SLIDER,
@@ -133,35 +132,4 @@ pub(in crate::steps::assembly) fn update_joint_limits_wire(
         .set_limits(&SetJointLimitsArgs { id, limits })
         .unwrap_or_else(|e| panic!("{METHOD_ASSEMBLY_JOINTS_SET_LIMITS} should succeed: {e}"))
         .joint
-}
-
-pub(in crate::steps::assembly) fn preview_joint_drive_wire(
-    world: &mut BddWorld,
-    variable: &str,
-    start: f64,
-    end: f64,
-    step: f64,
-) -> DriveResult {
-    let joint = latest_joint(world);
-    let turns = variable == "angular"
-        || (variable == "natural" && joint.type_.eq_ignore_ascii_case("rotational"));
-    let unit: fn(f64) -> f64 = if turns { degrees } else { mm };
-    record_wire(world, METHOD_ASSEMBLY_DRIVE_PREVIEW);
-    world
-        .client()
-        .expect("wire client")
-        .assembly_drive()
-        .preview(&DriveJointArgs {
-            joint: joint.id,
-            settings: DriveSettingsDTO {
-                variable: variable.into(),
-                start: unit(start),
-                end: unit(end),
-                step: unit(step),
-                repetition_count: 1,
-                repetition_start_end_start: false,
-                collision_detection: false,
-            },
-        })
-        .unwrap_or_else(|e| panic!("{METHOD_ASSEMBLY_DRIVE_PREVIEW} should succeed: {e}"))
 }

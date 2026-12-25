@@ -175,3 +175,104 @@ fn an_edit_keeps_the_offset_of_an_origin_on_the_same_geometry() {
     };
     assert_eq!(info.origin_one_x_offset, 0.25);
 }
+
+#[test]
+fn the_frame_of_a_joint_is_at_its_first_origin() {
+    let mut blocks = Blocks::new();
+    let request = blocks.request(METHOD_ASSEMBLY_JOINTS_ADD_RIGID);
+    blocks.change(&Change::Add(request)).unwrap();
+    let frame = |id: u64| {
+        let (document, sources) = (&blocks.assembly.document, &blocks.assembly.sources);
+        AssemblyCommandSlice::joint_frame(document, sources, id)
+    };
+    let [at, along, across] = frame(1).expect("the joint has its geometry");
+    near(at, UP);
+    near(along, UP);
+    let slope = (0..3).map(|axis| along[axis] * across[axis]).sum::<f64>();
+    assert!(slope.abs() < 1e-9, "{across:?} is not across {along:?}");
+    assert!(frame(2).is_none(), "the assembly has only one joint");
+}
+
+#[test]
+fn a_new_joint_puts_its_origins_together() {
+    for method in [
+        METHOD_ASSEMBLY_JOINTS_ADD_SLIDER,
+        METHOD_ASSEMBLY_JOINTS_ADD_CYLINDRICAL,
+    ] {
+        let mut blocks = Blocks::new();
+        let request = blocks.request(method);
+        blocks.change(&Change::Add(request)).unwrap();
+        near(blocks.place(), [-1.0, 0.0, 0.0]);
+    }
+}
+
+#[test]
+fn a_new_joint_starts_at_the_limit_that_does_not_permit_zero() {
+    let mut blocks = Blocks::new();
+    let request = RelationshipRequest {
+        joint_limits: Some(JointLimits {
+            has_linear_min: true,
+            linear_min: 2.0,
+            ..JointLimits::default()
+        }),
+        ..blocks.request(METHOD_ASSEMBLY_JOINTS_ADD_SLIDER)
+    };
+    blocks.change(&Change::Add(request)).unwrap();
+    let [_, _, height] = blocks.place();
+    assert!((height.abs() - 2.0).abs() < 1e-6, "got {height}");
+}
+
+#[test]
+fn a_new_joint_keeps_the_place_that_another_relationship_holds() {
+    let mut blocks = Blocks::new();
+    let top = face(&blocks.part, UP);
+    let side = |occurrence: u64| json!({"occurrence": occurrence, "entity": top});
+    let flush = RelationshipRequest {
+        method: METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH.into(),
+        arguments: json!({"a": side(1), "b": side(2), "offset": 3.0}).to_string(),
+        ..RelationshipRequest::default()
+    };
+    blocks.change(&Change::Add(flush)).unwrap();
+    let [_, _, held] = blocks.place();
+    let request = blocks.request(METHOD_ASSEMBLY_JOINTS_ADD_SLIDER);
+    blocks.change(&Change::Add(request)).unwrap();
+    near(blocks.place(), [-1.0, 0.0, held]);
+    assert!((held.abs() - 3.0).abs() < 1e-6, "got {held}");
+    let records = blocks.assembly.document.relationship_records();
+    assert!(records.iter().all(RelationshipRecord::is_healthy));
+}
+
+/// The window shows where a joint with a conflict wants the component (#4378).
+#[test]
+fn a_joint_alone_moves_the_component_that_another_joint_holds() {
+    let mut blocks = Blocks::new();
+    let held = blocks.request(METHOD_ASSEMBLY_JOINTS_ADD_RIGID);
+    blocks.change(&Change::Add(held)).unwrap();
+    let mut other = blocks.request(METHOD_ASSEMBLY_JOINTS_ADD_RIGID);
+    other.joint_points[1] = blocks.on(2, blocks.corner([0.0, 0.0, 1.0]));
+    other.suppressed = true;
+    let change = Change::Add(other);
+    let (document, sources) = (&mut blocks.assembly.document, &blocks.assembly.sources);
+    assert!(AssemblyCommandSlice::connect_alone(document, sources, &change).unwrap());
+    near(blocks.place(), [0.0, 0.0, 0.0]);
+}
+
+#[test]
+fn a_joint_with_another_type_keeps_the_position_of_the_motion_that_it_lost() {
+    let mut blocks = Blocks::new();
+    let slider = RelationshipRequest {
+        joint_position: Some([1.4, 0.0]),
+        ..blocks.request(METHOD_ASSEMBLY_JOINTS_ADD_SLIDER)
+    };
+    let key = blocks.change(&Change::Add(slider)).unwrap();
+    let rotational = blocks.request(METHOD_ASSEMBLY_JOINTS_ADD_ROTATIONAL);
+    blocks.change(&Change::Replace(key, rotational)).unwrap();
+    let joints: AssemblyJointsResult = blocks.assembly.call(METHOD_ASSEMBLY_JOINTS_LIST, json!({}));
+    let joint = joints.joints.unwrap().remove(0);
+    let position = (joint.linear_position, joint.angular_position);
+    assert_eq!((joint.type_.as_str(), position), ("rotational", (1.4, 0.0)));
+    assert!(
+        joint.health.is_empty() || joint.health == "healthy",
+        "{joint:?}"
+    );
+}

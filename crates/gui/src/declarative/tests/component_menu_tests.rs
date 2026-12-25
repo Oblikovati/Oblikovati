@@ -42,6 +42,17 @@ fn a_virtual_component_has_no_document_to_open() {
 }
 
 #[test]
+fn the_row_of_a_virtual_component_has_its_picture() {
+    let _lease = crate::test_context::acquire();
+    let has_picture = |mut probe: Probe| {
+        let labels = probe.labels();
+        labels.iter().any(|label| label == "Virtual Component")
+    };
+    assert!(has_picture(grease()));
+    assert!(!has_picture(assembly()), "Bolt has a file");
+}
+
+#[test]
 fn the_menu_sets_and_clears_the_structure() {
     let _lease = crate::test_context::acquire();
     let mut probe = grease();

@@ -384,6 +384,9 @@ fn the_menu_of_a_joint_locks_it() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_over_two_boxes();
     center_joint(&mut rt);
+    change(&mut rt, |draft| {
+        draft.kind = GuiConstraintKind::Joint(GuiJointKind::Rotational);
+    });
     act(&mut rt, Action::Accept);
     let id = GuiRelationshipId::Joint(1);
     choose(
@@ -395,6 +398,40 @@ fn the_menu_of_a_joint_locks_it() {
     );
     let guards = browser(&mut rt).assembly_relationships[0].guards.unwrap();
     assert!(guards.locked && !guards.protected);
+    // A protection keeps the motions that the lock takes, thus the user must decide.
+    let protect = GuiBrowserChoice::Relationship {
+        id,
+        choice: Choice::Protect(true),
+    };
+    choose(&mut rt, protect);
+    let window = rt.build_frame_commands().relationship_window.unwrap();
+    let warning = window.conflict.expect("a warning");
+    assert_eq!(warning.undo, Some("Undo this operation"));
+    act(&mut rt, Action::Answer(GuiConflictAnswer::Cancel));
+    let guards = browser(&mut rt).assembly_relationships[0].guards.unwrap();
+    assert!(guards.locked && !guards.protected);
+}
+
+#[test]
+fn a_ball_joint_has_nothing_to_modify_and_repeats_as_an_automatic_joint() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_two_boxes();
+    center_joint(&mut rt);
+    change(&mut rt, |draft| {
+        draft.kind = GuiConstraintKind::Joint(GuiJointKind::Ball);
+    });
+    act(&mut rt, Action::Accept);
+    let row = browser(&mut rt).assembly_relationships.remove(0);
+    assert!(!row.moves && !row.drives, "{row:?}");
+    let choice = Choice::Repeat;
+    choose(
+        &mut rt,
+        GuiBrowserChoice::Relationship { id: row.id, choice },
+    );
+    let window = rt.build_frame_commands().relationship_window.unwrap();
+    let draft = window.draft.expect("the inputs of a new joint");
+    let automatic = GuiConstraintKind::Joint(GuiJointKind::Automatic);
+    assert_eq!((window.editing, draft.kind), (None, automatic));
 }
 
 /// An assembly with two offsets that no position can hold, and with the analysis open.

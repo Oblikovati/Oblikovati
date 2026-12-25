@@ -37,6 +37,24 @@ pub(crate) trait Window {
 
 impl<T> Window for T {}
 
+/// The label of a window that changes its title and keeps its place and its dock. The dock registry,
+/// the first place, and the window itself all need a label of this function, because ImGui gives
+/// `name` alone a different identity (#4378).
+/// Example: `retitled("Place Joint", "Place Constraint")`.
+pub(crate) fn retitled(title: &str, name: &str) -> String {
+    format!("{title}###{name}")
+}
+
+/// The size that the content of a window asked for last.
+#[derive(Default)]
+pub(crate) struct ContentSize(std::cell::Cell<Option<[f32; 2]>>);
+
+impl ContentSize {
+    fn changed(&self, size: [f32; 2]) -> Option<[f32; 2]> {
+        (self.0.replace(Some(size)) != Some(size)).then_some(size)
+    }
+}
+
 /// A window that tells its title to screen readers as a dialog when it draws its content.
 /// Example: `Self::dockable_window(ui, "Tool", &mut open).focused(true).build(|| {})`.
 pub(crate) struct ToolWindow<'ui, 'open> {
@@ -70,6 +88,14 @@ where
 
     pub(crate) fn size(self, size: [f32; 2], condition: Condition) -> Self {
         self.with(|window| window.size(size, condition))
+    }
+
+    /// Take a size when the content asks for a new one; the user can change it after that.
+    pub(crate) fn sized_for(self, last: &ContentSize, size: [f32; 2]) -> Self {
+        match last.changed(size) {
+            Some(size) => self.size(size, Condition::Always),
+            None => self,
+        }
     }
 
     pub(crate) fn focused(self, focused: bool) -> Self {

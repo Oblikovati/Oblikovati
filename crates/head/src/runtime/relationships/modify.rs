@@ -2,10 +2,13 @@
 //! Modify: a new value for a constraint or a new position for a joint without its whole window.
 //! Drive uses the same values.
 
-use super::definition::{saved_draft, value_text};
+use super::{
+    definition::{saved_draft, value_text},
+    manipulator::{JointFrame, Manipulator},
+};
 use crate::runtime::DesktopRuntime;
 use oblikovati_foundation::DocumentId;
-use oblikovati_gui::{GuiConstraintKind, GuiModifyField, GuiModifyWindow};
+use oblikovati_gui::{GuiConstraintKind, GuiJointKind, GuiModifyField, GuiModifyWindow};
 use oblikovati_workspace::{
     DocumentFiles, RelationshipChange, RelationshipKey, RelationshipRecord,
 };
@@ -35,6 +38,13 @@ impl Parameter {
             (Some(first), Some(last)) => (first.min(last)..=first.max(last)).contains(&value),
             _ => first.is_none_or(|low| value >= low) && last.is_none_or(|high| value <= high),
         }
+    }
+
+    /// A motion between two limits stays there. With only one limit the user can go past it, and
+    /// the joint keeps that limit (#4378).
+    fn refuses(&self, value: f64) -> bool {
+        let is_closed = self.limits.iter().all(Option::is_some);
+        self.is_motion() && is_closed && !self.permits(value)
     }
 
     fn expected_range(&self, text: &str) -> String {
@@ -70,9 +80,10 @@ pub(super) fn parameters(record: &RelationshipRecord) -> Vec<Parameter> {
             vec![own(info.value, [minimum, maximum])]
         }
         RelationshipRecord::Joint { info, .. } => {
-            let mut found = vec![own(info.gap, [None; 2])];
-            found.extend(motions(draft.kind, info));
-            found
+            // The origins of a ball joint are always together, thus it has no gap.
+            let has_gap = draft.kind != GuiConstraintKind::Joint(GuiJointKind::Ball);
+            let gap = has_gap.then(|| own(info.gap, [None; 2]));
+            gap.into_iter().chain(motions(draft.kind, info)).collect()
         }
     }
 }
@@ -149,9 +160,31 @@ pub(in crate::runtime) struct Modify {
     change: Option<RelationshipChange>,
     refusal: String,
     wrong: Option<usize>,
+    pub(super) manipulator: Manipulator,
 }
 
 impl Modify {
+    /// The view shows the last values that the joint can have; `values` has only the changed ones.
+    fn show_values(&mut self, values: &[(Parameter, f64)], frame: Option<JointFrame>) {
+        let new = |own: &Parameter| {
+            let changed = values.iter().find(|(other, _)| other.slot == own.slot);
+            changed.map_or(own.value, |(_, value)| *value)
+        };
+        let motion = |unit: &str| {
+            let mut fields = self.fields.iter().map(|(own, _)| own);
+            let own = fields.find(|own| own.is_motion() && own.unit == unit);
+            own.map(new)
+        };
+        let (turn, slide) = (motion("deg"), motion("mm"));
+        self.manipulator = Manipulator {
+            frame,
+            motions: (turn.is_some(), slide.is_some()),
+            turn,
+            slide,
+            ..Manipulator::default()
+        };
+    }
+
     pub(super) fn shown(&self) -> GuiModifyWindow {
         let is_joint = matches!(self.key, RelationshipKey::Joint(_));
         let fields = self.fields.iter().enumerate();
@@ -189,6 +222,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             change: None,
             refusal: String::new(),
             wrong: None,
+            manipulator: Manipulator::default(),
         });
         self.solve_modify();
         Ok(())
@@ -212,7 +246,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Ok(values) => {
                 let wanted = change(window.key, &values);
                 match self.try_motion(window.assembly, wanted, false) {
-                    Ok((change, _)) => window.change = Some(change),
+                    Ok(solved) => {
+                        window.change = Some(solved.change);
+                        window.show_values(&values, solved.frame);
+                    }
                     Err(reason) => window.refusal = reason,
                 }
             }
@@ -231,7 +268,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .workspace
                 .assembly_quantity(window.assembly, text, own.unit);
             let value = read.map_err(|cause| (index, cause.to_string()))?;
-            if !is_same && own.is_motion() && !own.permits(value) {
+            if !is_same && own.refuses(value) {
                 return Err((index, own.expected_range(text)));
             }
             if !is_same {

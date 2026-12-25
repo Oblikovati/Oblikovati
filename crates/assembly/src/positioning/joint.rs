@@ -10,7 +10,8 @@ use super::{
     primitive::{Form, Primitive},
     relation::{Relation, RelationId},
     resolve::{Anchor, resolve},
-    vector::{dot, minus, scaled, signed_angle},
+    state::Placements,
+    vector::{Vec3, dot, minus, scaled, signed_angle},
 };
 use crate::{document::AssemblyDocument, eval::ComponentSnapshotRegistry};
 use oblikovati_api::wire::{JointInfo, JointLimits};
@@ -43,6 +44,19 @@ pub(crate) fn joint_variables(kind: &str) -> &'static [JointVariable] {
         "cylindrical" => &[JointVariable::Angular, JointVariable::Linear],
         _ => &[],
     }
+}
+
+/// Where the first origin of the joint `id` is in the assembly; none when its geometry is not there.
+pub(crate) fn joint_frame(
+    doc: &AssemblyDocument,
+    components: &ComponentSnapshotRegistry,
+    id: u64,
+) -> Option<[Vec3; 3]> {
+    let state = doc.wire_state();
+    let row = state.joints.iter().find(|row| row.id == id)?;
+    let extras = state.joint_extras.get(&id).cloned().unwrap_or_default();
+    let model = JointModel::resolve(doc, components, row, &extras).ok()?;
+    Some(model.frame(&Placements::read(doc).ok()?))
 }
 
 /// The number of motions that a joint of this type permits between its two components.
@@ -104,6 +118,12 @@ impl JointModel {
 
     pub(super) const fn release(&mut self) {
         self.locked = None;
+    }
+
+    /// The place of the first origin in the assembly, its axis, and the direction of the zero turn.
+    fn frame(&self, placements: &Placements) -> [Vec3; 3] {
+        let own = self.a.primitive.placed(placements.pose(self.a.body));
+        [own.at, own.along, own.across]
     }
 
     /// The equations of the joint. A locked joint holds the complete relative placement.

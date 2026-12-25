@@ -5,6 +5,7 @@
 use super::{
     animation::Animation,
     definition::{DraftValues, requests},
+    manipulator::JointFrame,
     window::{RelationshipWindow, Segments},
 };
 use crate::runtime::DesktopRuntime;
@@ -28,6 +29,34 @@ pub(super) struct SolvedRequest {
     has_conflict: bool,
     /// The components that move, with their new placement.
     pub(super) moved: Vec<(u64, Matrix)>,
+    frame: Option<JointFrame>,
+}
+
+/// What all requests of the window do together.
+#[derive(Default)]
+struct SolvedDraft {
+    changes: Vec<RelationshipChange>,
+    has_conflict: bool,
+    lines: Segments,
+    frame: Option<JointFrame>,
+}
+
+impl RelationshipWindow {
+    fn show(&mut self, solved: Result<SolvedDraft, String>, preview: bool) {
+        self.refusal.clear();
+        self.animation = Animation::default();
+        let solved = solved.unwrap_or_else(|reason| {
+            self.refusal = reason;
+            SolvedDraft::default()
+        });
+        (self.changes, self.has_conflict) = (solved.changes, solved.has_conflict);
+        self.preview = if preview {
+            solved.lines
+        } else {
+            Segments::new()
+        };
+        self.keep_manipulator(solved.frame);
+    }
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -43,19 +72,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         window.draft = Some(draft.clone());
         self.status_message = prompt(&draft).into();
         window.lines = self.side_lines(&draft);
-        window.changes.clear();
-        window.preview.clear();
-        window.animation = Animation::default();
-        window.refusal.clear();
-        window.has_conflict = false;
-        match self.solved_changes(&window, &draft) {
-            Ok((changes, has_conflict, lines)) => {
-                (window.changes, window.has_conflict) = (changes, has_conflict);
-                if draft.preview {
-                    window.preview = lines;
-                }
-            }
-            Err(reason) => window.refusal = reason,
+        let solved = self.solved_changes(&window, &draft);
+        window.show(solved, draft.preview);
+        if let Some(assembly) = window.assembly {
+            self.read_edited_value(assembly, &mut window.manipulator);
         }
         self.frame.relationship = Some(window);
     }
@@ -64,22 +84,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         window: &RelationshipWindow,
         draft: &GuiConstraintDraft,
-    ) -> Result<(Vec<RelationshipChange>, bool, Segments), String> {
+    ) -> Result<SolvedDraft, String> {
         let assembly = window
             .assembly
             .ok_or("expected an open assembly, got none")?;
         let values = self.draft_values(assembly, draft)?;
-        let (mut has_conflict, mut lines) = (false, Segments::new());
-        let mut changes = Vec::new();
+        let mut all = SolvedDraft::default();
         for request in requests(draft, &values)? {
             let solved = self.solved_request(assembly, window.editing, request)?;
-            changes.push(solved.change);
-            has_conflict |= solved.has_conflict;
+            all.changes.push(solved.change);
+            all.has_conflict |= solved.has_conflict;
+            all.frame = solved.frame;
             for (component, placement) in solved.moved {
-                lines.extend(self.moved_outline(component, &placement)?);
+                all.lines.extend(self.moved_outline(component, &placement)?);
             }
         }
-        Ok((changes, has_conflict, lines))
+        Ok(all)
     }
 
     /// Solve one request on a copy of the assembly.
@@ -98,6 +118,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(SolvedRequest {
             has_conflict: !solved.conflicts.is_empty(),
             moved: solved.moved,
+            frame: solved.frame,
             change,
         })
     }

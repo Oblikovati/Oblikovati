@@ -35,7 +35,11 @@ fn last_value(assembly: &mut WireAssembly) -> (f64, bool) {
     let request = json!({"joint": 1, "settings": settings});
     let driven: DriveResult = assembly.call(METHOD_ASSEMBLY_DRIVE_PREVIEW, request);
     let last = driven.frames.unwrap().pop().unwrap();
-    assert!(!last.collided);
+    assert!(!last.collided && last.collision.is_none());
+    let pair = driven
+        .collision
+        .map(|it| [it.occurrence_a, it.occurrence_b]);
+    assert_eq!(pair, driven.stopped_by_collision.then_some([1, 2]));
     (last.value, driven.stopped_by_collision)
 }
 
@@ -71,6 +75,46 @@ fn a_moved_joint_tells_if_a_contact_set_stops_it() {
     };
     assert!(stops(0.5));
     assert!(!stops(1.0), "contact without a common volume");
+}
+
+/// Where the free block 2 comes to on its way from x = 5 to `x`.
+fn reached(assembly: &WireAssembly, x: f64) -> f64 {
+    let mut to = assembly
+        .document
+        .find_occurrence(2)
+        .unwrap()
+        .placement()
+        .unwrap();
+    to.cells[3] = x;
+    let found =
+        AssemblyCommandSlice::reach_before_contact(&assembly.document, &assembly.sources, 2, &to);
+    found.unwrap().cells[3]
+}
+
+#[test]
+fn a_moved_component_goes_as_far_as_the_contact() {
+    let mut assembly = sliding_blocks();
+    join_in_a_set(&mut assembly, &[1, 2]);
+    assert_eq!(reached(&assembly, 0.2), 0.2, "the solver is off");
+    turn_on(&mut assembly);
+    assert_eq!(reached(&assembly, 1.5), 1.5, "nothing is in the way");
+    let stop = reached(&assembly, 0.2);
+    assert!(
+        (1.0..1.02).contains(&stop),
+        "expected the contact at 1, got {stop}"
+    );
+}
+
+#[test]
+fn a_far_goal_behind_the_obstacle_does_not_go_through_it() {
+    let mut assembly = sliding_blocks();
+    join_in_a_set(&mut assembly, &[1, 2]);
+    turn_on(&mut assembly);
+    let stop = reached(&assembly, -3.0);
+    assert!(
+        (1.0..1.04).contains(&stop),
+        "expected the contact at 1, got {stop}"
+    );
 }
 
 #[test]

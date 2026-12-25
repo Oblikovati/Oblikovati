@@ -5,6 +5,8 @@ use crate::wire_fixture::WireAssembly;
 use oblikovati_api::wire::*;
 use serde_json::{Value, json};
 
+const NEAR: f64 = 1e-6; // tol:test
+
 fn pair() -> WireAssembly {
     WireAssembly::with_bolts(&[[0.0; 3], [5.0, 0.0, 0.0]])
 }
@@ -176,6 +178,49 @@ fn constraint_limits_need_an_order_and_a_constraint() {
 }
 
 #[test]
+fn a_new_value_keeps_the_constraint_and_moves_the_component() {
+    let mut assembly = pair();
+    let flush = METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH;
+    let old = constrain(&mut assembly, flush, json!({"offset": 1}));
+    let method = METHOD_ASSEMBLY_CONSTRAINTS_SET_VALUE;
+    let height = |assembly: &mut WireAssembly| {
+        let [first, second] = [1, 2].map(|id| assembly.component(id).transform.cells[11]);
+        (second - first).abs()
+    };
+    assert!((height(&mut assembly) - 1.0).abs() < NEAR);
+    for value in [4.0, 0.0] {
+        let request = json!({"id": old.id, "value": value});
+        let changed: ConstraintResult = assembly.call(method, request);
+        let expected = AssemblyConstraintInfo {
+            value,
+            ..old.clone()
+        };
+        assert_eq!(changed.constraint, expected);
+        assert!((height(&mut assembly) - value).abs() < NEAR);
+    }
+}
+
+#[test]
+fn a_new_value_needs_a_constraint_that_has_one() {
+    let mut assembly = pair();
+    let method = METHOD_ASSEMBLY_CONSTRAINTS_SET_VALUE;
+    let ratio = json!({"ratio": 2});
+    let gear = METHOD_ASSEMBLY_CONSTRAINTS_ADD_TRANSLATE_TRANSLATE;
+    let gear = constrain(&mut assembly, gear, ratio).id;
+    let symmetry = json!({"plane": {"occurrence": 1, "entity": "YZ Plane"}});
+    let other = METHOD_ASSEMBLY_CONSTRAINTS_ADD_SYMMETRY;
+    let other = constrain(&mut assembly, other, symmetry).id;
+    for (id, value, expected) in [
+        (gear, 0, "non-zero finite value, got 0"),
+        (other, 1, "got kind \"symmetry\""),
+        (8, 1, "existing constraint id, got 8"),
+    ] {
+        let refused = assembly.refusal(method, json!({"id": id, "value": value}));
+        assert!(refused.contains(expected), "{refused}");
+    }
+}
+
+#[test]
 fn a_deleted_relationship_leaves_the_others() {
     let mut assembly = pair();
     for _ in 0..2 {
@@ -274,7 +319,7 @@ fn a_joint_origin_keeps_offsets_only_in_the_offset_mode() {
 }
 
 #[test]
-fn joint_limits_need_an_order_and_a_joint() {
+fn joint_limits_have_no_order_but_need_a_joint() {
     let mut assembly = pair();
     join(&mut assembly, METHOD_ASSEMBLY_JOINTS_ADD_CYLINDRICAL);
     let limits = |id, max| {
@@ -284,8 +329,12 @@ fn joint_limits_need_an_order_and_a_joint() {
     let method = METHOD_ASSEMBLY_JOINTS_SET_LIMITS;
     let changed: AssemblyJointResult = assembly.call(method, limits(1, 2));
     assert_eq!(changed.joint.limits.unwrap().angular_max, 2.0);
-    let refused = assembly.refusal(method, limits(1, 0));
-    assert!(refused.contains("angular=(1..0)"), "{refused}");
+    // The window permits a start after the end, thus the API does too (#4378).
+    let changed: AssemblyJointResult = assembly.call(method, limits(1, 0));
+    let stored = changed.joint.limits.unwrap();
+    assert_eq!((stored.angular_min, stored.angular_max), (1.0, 0.0));
+    let refused = assembly.refusal(method, limits(6, 2));
+    assert!(refused.contains("existing joint id, got 6"), "{refused}");
     let flip = json!({"id": 1, "flip": true});
     let changed: AssemblyJointResult = assembly.call(METHOD_ASSEMBLY_JOINTS_SET_FLIP, flip);
     assert!(changed.joint.flip && changed.joint.limits.is_some());

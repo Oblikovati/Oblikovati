@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Domain-scoped BDD state containers owned by [`crate::world::BddWorld`].
 
-use crate::input::OsWindowInfo;
+use crate::{input::OsWindowInfo, steps::drawing::frame_probe::RgbaImage};
 use std::{collections::BTreeMap, path::PathBuf};
 
 /// Shell & OS window state tracked across black-box application lifecycle steps.
@@ -80,6 +80,15 @@ pub struct PartBddState {
     pub mirror_source_change_cm3: Option<f64>,
 }
 
+/// The components when a joint window opened.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct JointView {
+    /// The accepted placements, in the order of the components.
+    pub(crate) poses: Vec<[f64; 16]>,
+    /// The view; only for Drive, because its positions are only there.
+    pub(crate) picture: Option<RgbaImage>,
+}
+
 /// Assembly occurrence, relationship, dialog, and BOM state tracked across assembly BDD steps.
 #[derive(Clone, Debug, Default)]
 pub struct AssemblyBddState {
@@ -88,9 +97,15 @@ pub struct AssemblyBddState {
     pub occurrence_names: Vec<String>,
     pub grounded_occurrences: Vec<String>,
     pub relationship_names: Vec<String>,
+    /// The joint whose browser menu the scenario used last; "the joint" in the next checks.
+    pub menu_joint: Option<String>,
     pub selected_occurrence: Option<String>,
     pub active_dialog: Option<String>,
     pub last_error: Option<String>,
+    /// What the view showed each time that a joint window opened, by the title of the window.
+    pub(crate) joint_views: BTreeMap<String, Vec<JointView>>,
+    /// The borders of the joint preview in the view before each change of its orientation.
+    pub(crate) preview_marks: Vec<Option<[u32; 4]>>,
     /// Occurrence id and placement matrix captured before an action that must not move them.
     pub recorded_placements: Vec<(u64, [f64; 16])>,
 }

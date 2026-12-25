@@ -35,12 +35,11 @@ pub(super) fn draw(
 }
 
 const fn explanation(warning: GuiRelationshipConflict) -> &'static str {
-    match (warning.unsuppress, warning.count) {
-        (true, _) => {
-            "The assembly cannot be solved. The relationship that you turn on conflicts with \
-             existing relationships."
+    match (warning.undo, warning.count) {
+        (Some(_), _) => {
+            "The assembly cannot be solved. The relationship conflicts with existing relationships."
         }
-        (false, 0 | 1) => {
+        (None, 0 | 1) => {
             "The assembly cannot be solved. The new relationship conflicts with existing \
              relationships."
         }
@@ -53,14 +52,14 @@ const fn explanation(warning: GuiRelationshipConflict) -> &'static str {
 
 const fn choices(warning: GuiRelationshipConflict) -> [(&'static str, GuiConflictAnswer); 4] {
     use GuiConflictAnswer::{Accept, Cancel, Diagnose, Edit};
-    match (warning.unsuppress, warning.count) {
-        (true, _) => [
+    match (warning.undo, warning.count) {
+        (Some(undo), _) => [
             ("Edit the relationship", Edit),
-            ("Undo this change to suppression status", Cancel),
+            (undo, Cancel),
             ("Continue", Accept),
             ("Diagnose the relationship", Diagnose),
         ],
-        (false, 0 | 1) => [
+        (None, 0 | 1) => [
             ("Edit the relationship", Edit),
             ("Cancel the operation", Cancel),
             ("Accept the relationship", Accept),

@@ -110,12 +110,11 @@ impl Problem<'_> {
     }
 
     /// A protected joint must keep each motion of its type, whatever the other relations do. A pin
-    /// is a position and not a relation, thus it does not count here.
+    /// is a position and not a relation, thus it does not count here. A lock takes all motions, thus
+    /// a joint cannot have a lock and a protection.
     fn keeps_protected(&self, reached: &Placements) -> bool {
         let protected = self.joints();
-        let mut protected = protected
-            .filter(|joint| joint.row.protected && !joint.row.locked)
-            .peekable();
+        let mut protected = protected.filter(|joint| joint.row.protected).peekable();
         if protected.peek().is_none() {
             return true;
         }

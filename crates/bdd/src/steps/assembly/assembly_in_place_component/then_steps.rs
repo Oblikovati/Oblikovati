@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Core Then steps for `assembly-in-place-component` (#4302).
 
-use super::{assert_new_component_row, assert_template, wait_for_browser_row};
+use super::{
+    PLANE_CONSTRAINT, assert_new_component_row, assert_template, assert_virtual_icon,
+    wait_for_browser_row,
+};
 use crate::{
     steps::assembly::helpers::{
-        assert_widget_absent, list_occurrences, record_wire, wait_for_field, wait_for_widget,
+        assert_widget_absent, list_occurrences, record_wire, wait_for_field,
+        wait_for_generated_name, wait_for_widget, wait_for_widget_checked,
     },
     world::BddWorld,
 };
@@ -45,32 +49,38 @@ fn then_bom_offers_all_five(world: &mut BddWorld) {
 
 #[then("a generated component name is selected for editing")]
 fn then_generated_virtual_name(world: &mut BddWorld) {
-    wait_for_field(world, "New Component Name", "Component");
+    wait_for_generated_name(world, "New Component Name", "Component");
 }
 
 #[then("the template and file location controls and browse buttons are disabled")]
 #[then("the template, location and plane constraint controls are disabled")]
-fn then_file_controls_disabled(world: &mut BddWorld) {
-    assert!(
-        wait_for_widget(world, "Virtual Component").checked,
-        "expected Virtual Component to be checked"
-    );
-    assert!(
-        !wait_for_widget(world, "Template").enabled,
-        "expected Template control to be disabled"
-    );
-    assert!(
-        !wait_for_widget(world, "New File Location").enabled,
-        "expected New File Location control to be disabled"
-    );
+fn then_file_controls_disabled(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    let _ = wait_for_widget_checked(world, "Virtual Component", true);
+    // The list has the caption and the shown template in its name.
+    let mut controls = vec![
+        "Template:",
+        "Browse Templates",
+        "New File Location",
+        "Browse Location",
+    ];
+    if step.value.contains("plane constraint") {
+        controls.push(PLANE_CONSTRAINT);
+    }
+    for control in controls {
+        let found = wait_for_widget(world, control);
+        assert!(
+            !found.enabled,
+            "{control}: expected disabled, got {found:?}"
+        );
+    }
 }
 
 #[then(expr = "the assembly browser contains {string} with a virtual-component icon")]
 fn then_browser_contains_virtual(world: &mut BddWorld, name: String) {
-    let _ = wait_for_widget(world, &name);
+    assert_virtual_icon(world, &name);
     let occs = list_occurrences(world);
     assert!(
-        occs.iter().any(|o| o.name == name),
+        occs.iter().any(|o| o.name == name && o.virtual_),
         "expected virtual occurrence {name:?} in {:?}",
         occs
     );
@@ -282,7 +292,7 @@ fn component_name_and_bom_remain_available(world: &mut BddWorld) {
 
 #[then("the component appears in the assembly browser with a virtual component icon")]
 fn component_appears_with_virtual_icon(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Component1:1");
+    assert_virtual_icon(world, "Component1:1");
     let occs = list_occurrences(world);
     assert!(
         occs.iter().any(|o| o.virtual_),
@@ -323,7 +333,7 @@ fn then_no_new_occurrence_added(world: &mut BddWorld) {
 #[then("the generated component name changes to an assembly-style name")]
 #[then("a generated assembly name replaces the generated part name and is selected")]
 fn then_generated_assembly_name(world: &mut BddWorld) {
-    wait_for_field(world, "New Component Name", "Assembly");
+    wait_for_generated_name(world, "New Component Name", "Assembly");
 }
 
 #[then("the sketch-plane constraint option is disabled")]
@@ -403,7 +413,7 @@ fn then_dialog_displays_metric_part(world: &mut BddWorld) {
 #[then("a Save As window opens with the component name in its filename field")]
 fn then_save_as_opens_with_name(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Save As");
-    wait_for_field(world, "File name", "Part");
+    wait_for_generated_name(world, "File name", "Part");
 }
 
 #[then("it offers a location selector, file list, file type, Save and Cancel")]

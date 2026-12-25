@@ -26,11 +26,13 @@ impl WorkspaceState {
         open.collect()
     }
 
-    /// Solve the relationships on the present components, for example after a part changed. This is
-    /// a derived result, thus it makes no undo step.
+    /// Solve the relationships on the present components, for example after a part changed, and give
+    /// the followers of part patterns their elements. This is a derived result, thus it makes no
+    /// undo step.
     pub(crate) fn settle_assembly(&mut self, id: DocumentId) -> Result<(), WorkspaceError> {
         let session = self.require_assembly(id)?;
-        if !session.document().has_live_relationships() {
+        let document = session.document();
+        if !document.has_live_relationships() && !document.follows_part_patterns() {
             return Ok(());
         }
         let sources = AssemblySources {

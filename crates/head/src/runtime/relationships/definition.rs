@@ -219,11 +219,13 @@ fn saved_joint(info: &JointInfo) -> Result<GuiConstraintDraft, String> {
             start: end(limits.has_angular_min, limits.angular_min, "deg"),
             current: value_text(info.angular_position, "deg"),
             end: end(limits.has_angular_max, limits.angular_max, "deg"),
+            ..GuiJointRange::default()
         },
         linear: GuiJointRange {
             start: end(limits.has_linear_min, limits.linear_min, "mm"),
             current: value_text(info.linear_position, "mm"),
             end: end(limits.has_linear_max, limits.linear_max, "mm"),
+            ..GuiJointRange::default()
         },
         ..GuiJointInputs::default()
     };

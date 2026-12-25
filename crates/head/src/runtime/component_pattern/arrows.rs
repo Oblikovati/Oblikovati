@@ -27,7 +27,7 @@ pub(super) fn direction_arrows(
                 (rows > 1).then(|| columns.saturating_sub(1)),
             ]
         }
-        PatternLayout::Circular { .. } => [Some(0), None],
+        PatternLayout::Circular { .. } | PatternLayout::Associative { .. } => [Some(0), None],
     };
     let copies = firsts.into_iter().flatten();
     let copies = copies.filter_map(|index| places.get(index));

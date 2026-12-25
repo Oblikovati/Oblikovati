@@ -181,6 +181,23 @@ fn a_protected_joint_refuses_a_relationship_that_takes_its_motion() {
 }
 
 #[test]
+fn a_joint_cannot_have_a_lock_and_a_protection() {
+    let mut assembly = blocks(&[[4.0, 0.0, 0.0]]);
+    join(
+        &mut assembly,
+        METHOD_ASSEMBLY_JOINTS_ADD_SLIDER,
+        "X Axis",
+        2,
+    );
+    let locked = set_state(&mut assembly, json!({"id": 1, "locked": true}));
+    assert_eq!(locked.health, "healthy");
+    let both = set_state(&mut assembly, json!({"id": 1, "protected": true}));
+    assert_eq!(both.health, "inconsistent");
+    let free = set_state(&mut assembly, json!({"id": 1, "locked": false}));
+    assert_eq!(free.health, "healthy");
+}
+
+#[test]
 fn a_drive_turns_the_component_and_a_gear_follows_for_more_than_one_turn() {
     let mut assembly = blocks(&[[4.0, 0.0, 0.0], [0.0, 6.0, 0.0]]);
     join(
@@ -242,11 +259,16 @@ fn a_drive_stops_at_the_first_position_with_a_common_volume() {
     let settings = json!({"start": 5, "end": 0, "step": 0.5, "collisionDetection": true});
     let result = drive(&mut assembly, settings);
     assert!(result.stopped_by_collision);
+    let pair = result.collision.unwrap();
+    assert_eq!((pair.occurrence_a, pair.occurrence_b), (1, 2));
     let frames = result.frames.unwrap();
     let last = frames.last().unwrap();
     // The blocks touch at 1 cm, and contact is not a collision.
     assert_eq!((last.value, last.collided), (0.5, true));
     assert_eq!(result.stopped_at_step, 9);
+    assert_eq!(last.collision, Some(pair));
+    let with_pair = frames.iter().filter(|frame| frame.collision.is_some());
+    assert_eq!(with_pair.count(), 1);
     assert_eq!(frames.iter().filter(|frame| frame.collided).count(), 1);
 }
 

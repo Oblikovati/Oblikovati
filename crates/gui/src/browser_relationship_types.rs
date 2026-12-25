@@ -62,17 +62,19 @@ pub struct GuiComponentPattern {
     pub id: u64,
     pub name: String,
     pub elements: Vec<GuiPatternElement>,
+    /// Why the pattern cannot follow its part pattern; empty when it can.
+    pub lost: String,
 }
 
 /// One element of a component pattern.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GuiPatternElement {
     /// The place in the pattern; the element that the user selected is 0.
     pub index: usize,
-    /// The place of its component in the list of the placed components.
-    pub occurrence: usize,
+    /// The places of its components in the list of the placed components.
+    pub occurrences: Vec<usize>,
     pub suppressed: bool,
-    /// The component is on the first level of the browser again.
+    /// The components are on the first level of the browser again.
     pub independent: bool,
 }
 

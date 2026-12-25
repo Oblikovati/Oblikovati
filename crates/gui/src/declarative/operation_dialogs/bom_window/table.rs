@@ -6,7 +6,8 @@ use super::dialogs::Dialog;
 use super::widths::ColumnWidths;
 use crate::GuiTemplateKind;
 use crate::accessible_controls::AccessibleControls;
-use crate::icons::{GuiRibbonIcons, IconSize, document_glyph};
+use crate::declarative::browser_components::VIRTUAL_COMPONENT;
+use crate::icons::{GuiRibbonIcons, IconGlyph, IconSize, document_glyph};
 use imgui::{ListClipper, MouseButton, TableColumnFlags, TableColumnSetup, TableFlags, Ui};
 use imgui::{SelectableFlags, TableRowFlags};
 use oblikovati_command_core::{BillChange, BillRow, BillTable};
@@ -242,18 +243,21 @@ fn shown_columns(table: &BillTable) -> Vec<usize> {
 
 /// The symbol of the document; a component file has no picture that the host can show here.
 fn thumbnail(ui: &Ui, row: &BillRow, icons: &GuiRibbonIcons) {
-    let (kind, name) = match row.is_assembly {
-        true => (GuiTemplateKind::Assembly, "Assembly"),
-        false => (GuiTemplateKind::Part, "Part"),
+    let (glyph, name) = match (row.is_virtual, row.is_assembly) {
+        (true, _) => (IconGlyph::VirtualComponent, VIRTUAL_COMPONENT),
+        (_, true) => (document_glyph(GuiTemplateKind::Assembly), "Assembly"),
+        (_, false) => (document_glyph(GuiTemplateKind::Part), "Part"),
     };
-    if row.is_virtual {
-        return ui.muted_text("Virtual");
-    }
     let edge = ui.text_line_height();
-    let texture = icons.key(document_glyph(kind), IconSize::Small);
+    let texture = icons.key(glyph, IconSize::Small);
     crate::widget_abi::image(ui, texture.raw(), [edge; 2]);
     let role = crate::GuiAccessibleRole::StaticText;
     crate::accessibility::record_last_item(ui, role, name, true);
+    if row.is_virtual {
+        // There is no file, thus there is also no picture of the geometry.
+        ui.same_line();
+        ui.muted_text("N/A");
+    }
 }
 
 /// A narrow head shows a part of its name, but its accessible name is complete.

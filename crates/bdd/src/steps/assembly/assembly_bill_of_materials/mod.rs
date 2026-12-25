@@ -281,8 +281,8 @@ fn narrow_part_number_column(world: &mut BddWorld) {
     open_bom_window(world);
     let [left, top, _, height] = grid::wait_for_head(world, "Part Number");
     let next = grid::wait_for_head(world, "Thumbnail");
-    // The edge is in the space between the texts of two columns.
-    let edge = next[0] - 5;
+    // The text of a column starts 8 pixels after its edge, and the edge takes a press for 4 pixels.
+    let edge = next[0] - 8;
     let y = top + height / 2;
     let moved = world.drag_between([edge, y], [left + 70, y], 6);
     moved.expect("drag the edge of the Part Number column");

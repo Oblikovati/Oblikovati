@@ -7,14 +7,14 @@ use super::{
     modify::{can_drive, has_motion},
 };
 use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
-use oblikovati_api::wire::{
-    AssemblyConstraintInfo, JointInfo, METHOD_ASSEMBLY_JOINTS_SET_STATE, SetJointStateArgs,
-};
+use oblikovati_api::wire::{AssemblyConstraintInfo, JointInfo};
 use oblikovati_gui::{
     GuiBrowserRelationship, GuiJointGuards, GuiRelationshipChoice, GuiRelationshipId,
 };
 use oblikovati_workspace::DocumentFiles;
 use oblikovati_workspace::{RelationshipChange, RelationshipRecord};
+
+const UNDO: &str = "Undo this operation";
 
 /// The row, and the two components that show it below their names.
 pub(in crate::runtime) fn browser_row(
@@ -106,36 +106,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiRelationshipChoice::Drive => self.open_drive(key),
             GuiRelationshipChoice::Modify => self.open_modify(key),
             GuiRelationshipChoice::Repeat => self.repeat_relationship(key),
-            GuiRelationshipChoice::Lock(locked) => self.guard_joint(id, |args| {
-                args.locked = Some(Box::new(locked));
-            }),
-            GuiRelationshipChoice::Protect(protected) => self.guard_joint(id, |args| {
-                args.protected = Some(Box::new(protected));
-            }),
+            GuiRelationshipChoice::Lock(locked) => {
+                let change = RelationshipChange::Guard(key, [Some(locked), None]);
+                self.change_or_ask("Lock", change, UNDO)
+            }
+            GuiRelationshipChoice::Protect(protected) => {
+                let change = RelationshipChange::Guard(key, [None, Some(protected)]);
+                self.change_or_ask("Protect", change, UNDO)
+            }
             GuiRelationshipChoice::Delete => {
                 self.change_relationship("Delete", &RelationshipChange::Delete(key))
             }
             GuiRelationshipChoice::OtherHalf(component) => self.select_component(component),
         }
-    }
-
-    fn guard_joint(
-        &mut self,
-        id: GuiRelationshipId,
-        change: impl Fn(&mut SetJointStateArgs),
-    ) -> Result<(), String> {
-        let GuiRelationshipId::Joint(id) = id else {
-            return Err(format!(
-                "{id:?}: expected a joint, because a constraint has no lock"
-            ));
-        };
-        let mut args = SetJointStateArgs {
-            id,
-            ..SetJointStateArgs::default()
-        };
-        change(&mut args);
-        let _ = self.call_assembly_wire(METHOD_ASSEMBLY_JOINTS_SET_STATE, &args)?;
-        self.sync_display_from_workspace().map(drop)
     }
 
     fn select_component(&mut self, component: u64) -> Result<(), String> {
