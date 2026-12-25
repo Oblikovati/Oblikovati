@@ -5,7 +5,10 @@ use super::{
     SETTLE_TIME,
     text::{has_words, missing, named, named_control, normalized, on_screen, shown_text},
 };
-use crate::{a11y::A11yNode, wait::wait_for, world::BddWorld};
+use crate::{
+    a11y::A11yNode, steps::drawing::frame_probe::red_pixels_of_widget, wait::wait_for,
+    world::BddWorld,
+};
 
 /// Wait until `failure` gives no message for the live widgets; then fail with its last message.
 fn settle(world: &BddWorld, failure: impl Fn(&[A11yNode]) -> Option<String>) {
@@ -48,6 +51,27 @@ pub(crate) fn text_absent(world: &BddWorld, unwanted: &[&str]) {
     });
 }
 
+/// The text in the field `name` is red, as the application shows a value that it cannot use.
+///
+/// # Example
+/// `expect::red_text(world, "Value")`
+pub(crate) fn red_text(world: &mut BddWorld, name: &str) {
+    let red = red_pixels_of_widget(world, name);
+    assert!(
+        red > 0,
+        "field {name:?}: expected red text, got no red pixel"
+    );
+}
+
+/// The text in the field `name` is not red: the application can use the value.
+///
+/// # Example
+/// `expect::normal_text(world, "Value")`
+pub(crate) fn normal_text(world: &mut BddWorld, name: &str) {
+    let red = red_pixels_of_widget(world, name);
+    assert_eq!(red, 0, "field {name:?}: expected no red text");
+}
+
 /// A visible widget, such as the text of a dimension, has exactly the name `label`.
 ///
 /// # Example
@@ -74,6 +98,23 @@ pub(crate) fn field_value(world: &BddWorld, label: &str, value: &str) {
         )),
         Some(_) => None,
     });
+}
+
+/// The number in the field `label`, without its unit.
+///
+/// # Example
+/// `expect::number_in_field(world, "Height") > 0.0`
+pub(crate) fn number_in_field(world: &BddWorld, label: &str) -> f64 {
+    let nodes = world.query_widgets().expect("query widgets");
+    let node = named_control(&nodes, label);
+    let shown = node
+        .unwrap_or_else(|| panic!("field {label:?}: expected on the screen"))
+        .value
+        .clone();
+    let number = shown.split_whitespace().next().unwrap_or_default();
+    number
+        .parse()
+        .unwrap_or_else(|_| panic!("field {label:?}: expected a number, got {shown:?}"))
 }
 
 /// An empty value has no words, thus only an empty field holds it.
@@ -225,6 +266,21 @@ pub(crate) fn dialog_open(world: &BddWorld, open: bool) {
 /// `expect::menu_open(world, false)`
 pub(crate) fn menu_open(world: &BddWorld, open: bool) {
     any_of_kind(world, |n| n.role == "menu", "menu", open);
+}
+
+/// No dialog is open, apart from the panels with a title in `panels`, such as the panel of the
+/// tool in use.
+///
+/// # Example
+/// `expect::no_dialog_except(world, &["Extend"])`
+pub(crate) fn no_dialog_except(world: &BddWorld, panels: &[&str]) {
+    let is_panel = |node: &A11yNode| panels.iter().any(|title| node.name == *title);
+    any_of_kind(
+        world,
+        |node| is_dialog(node) && !is_panel(node),
+        "dialog",
+        false,
+    );
 }
 
 fn any_of_kind(world: &BddWorld, of_kind: impl Fn(&A11yNode) -> bool, kind: &str, open: bool) {

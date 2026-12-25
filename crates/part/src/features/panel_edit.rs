@@ -5,7 +5,9 @@
 //! feature. So a panel has one meaning for each of its fields (#4308).
 use super::{
     PartFeatureKind, PartFeatureSlice,
+    field::FieldBlueprint,
     linked_args::{adopt_parameters, remove_parameters},
+    list_field::change_sizes,
     spec::InitialPanelValues,
     spec_for,
     wire_helpers::wire_err,
@@ -123,25 +125,36 @@ pub(crate) fn shown_values(
         )
     })?;
     let mut shown = (spec_for(kind).hydrate_edit)(definition, doc);
-    let units = doc.parameters().units();
-    shown
-        .values_mut()
-        .for_each(|value| use_document_length(value, units));
+    use_document_lengths(kind, &mut shown, doc.parameters().units());
     Ok((PartFeatureSlice::new(kind), shown))
 }
 
 /// The features keep their lengths in centimeters. The user reads them in the unit of the part, as
 /// the panel of a new feature shows them.
-fn use_document_length(value: &mut PanelValue, units: &UnitsOfMeasure) {
-    let PanelValue::Expression(text) = value else {
-        return;
+fn use_document_lengths(
+    kind: PartFeatureKind,
+    shown: &mut InitialPanelValues,
+    units: &UnitsOfMeasure,
+) {
+    let in_document_unit = |text: &str| {
+        let length = text.strip_suffix(" cm")?.parse().ok()?;
+        let length = Quantity::new(length, Dimension::Length);
+        units.format_precise(length).ok()
     };
-    let Some(Ok(length)) = text.strip_suffix(" cm").map(str::parse) else {
-        return;
-    };
-    let length = Quantity::new(length, Dimension::Length);
-    if let Ok(shown) = units.format_precise(length) {
-        *text = shown;
+    for value in shown.values_mut() {
+        if let PanelValue::Expression(text) = value {
+            *text = in_document_unit(text).unwrap_or_else(|| text.clone());
+        }
+    }
+    let fields = spec_for(kind).sections.iter().flat_map(|it| it.fields);
+    for field in fields {
+        let is_list = matches!(
+            field,
+            FieldBlueprint::Rows { .. } | FieldBlueprint::Steps { .. }
+        );
+        if let Some(value) = shown.get_mut(field.id()).filter(|_| is_list) {
+            change_sizes(value, &in_document_unit);
+        }
     }
 }
 

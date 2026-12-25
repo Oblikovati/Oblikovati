@@ -133,8 +133,16 @@ fn the_fields_of_a_panel_tell_their_values() {
 type Widgets = Vec<crate::GuiAccessibleWidget>;
 
 fn draw_once(panel: &mut GenericPropertyPanel, ctx: &mut imgui::Context) -> Widgets {
+    draw_into(panel, ctx, &mut Vec::new())
+}
+
+fn draw_into(
+    panel: &mut GenericPropertyPanel,
+    ctx: &mut imgui::Context,
+    events: &mut Vec<PropertyPanelEvent>,
+) -> Widgets {
     let guard = crate::accessibility::begin_frame_capture();
-    panel.draw(ctx.frame(), None, &mut Vec::new());
+    panel.draw(ctx.frame(), None, events);
     let widgets = crate::accessibility::finish_frame_capture(guard, [1., 1.]);
     let _ = ctx.render();
     widgets
@@ -142,6 +150,17 @@ fn draw_once(panel: &mut GenericPropertyPanel, ctx: &mut imgui::Context) -> Widg
 
 /// Click the widget `label`, and give the widgets of the window after the click.
 fn click(panel: &mut GenericPropertyPanel, ctx: &mut imgui::Context, label: &str) -> Widgets {
+    click_events(panel, ctx, label);
+    draw_once(panel, ctx)
+}
+
+/// Click the widget `label`, and give the events of the panel.
+fn click_events(
+    panel: &mut GenericPropertyPanel,
+    ctx: &mut imgui::Context,
+    label: &str,
+) -> Vec<PropertyPanelEvent> {
+    let mut events = Vec::new();
     draw_once(panel, ctx);
     let widgets = draw_once(panel, ctx);
     let found = widgets.iter().find(|widget| widget.label == label);
@@ -151,9 +170,9 @@ fn click(panel: &mut GenericPropertyPanel, ctx: &mut imgui::Context, label: &str
     ctx.io_mut().mouse_pos = [x + 4., y + 4.];
     for down in [false, true, false, false] {
         ctx.io_mut().mouse_down[0] = down;
-        draw_once(panel, ctx);
+        draw_into(panel, ctx, &mut events);
     }
-    draw_once(panel, ctx)
+    events
 }
 
 fn small_context() -> crate::test_context::TestContext {
@@ -245,6 +264,31 @@ fn a_cell_of_a_table_has_the_title_of_its_column_as_its_name() {
         let shown = cell.and_then(|widget| widget.value.as_deref());
         assert_eq!(shown, Some(value), "{title}: {widgets:?}");
     }
+}
+
+/// The rows of the list of moves have no fields; a click on a row opens it for a change (#4432).
+#[test]
+fn a_row_of_notes_is_a_list_entry_that_a_click_opens() {
+    let note = PanelControlSpec::Note {
+        id: "moves/0/0".into(),
+        text: "FreeDrag".into(),
+    };
+    let mut spec = full_test_panel_spec();
+    spec.sections[0].controls = vec![PanelControlSpec::Table {
+        id: "moves".into(),
+        columns: vec!["Move".into()],
+        rows: vec![("moves/0".into(), vec![note])],
+        row_actions: vec!["Edit".into(), "Remove".into()],
+    }];
+    let mut panel = GenericPropertyPanel::default();
+    panel.open(spec);
+    let mut ctx = small_context();
+    let events = click_events(&mut panel, &mut ctx, "FreeDrag");
+    let opened = PropertyPanelEvent::FieldChanged {
+        field_id: "moves/0".into(),
+        value: PanelValue::Choice("Edit".into()),
+    };
+    assert_eq!(events, [opened]);
 }
 
 /// One frame of a window with a long list of fields. The result is the scroll position.

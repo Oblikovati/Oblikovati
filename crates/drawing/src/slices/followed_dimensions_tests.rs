@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A dimension reads the model as it is now, and says when its edge is gone (#4399).
 use super::{DrawingCommandSlice as Slice, followed_dimensions::followed_dimensions};
+use crate::models::DrawingModels;
 use crate::{model::DrawingDocument, projection_tests::add_box};
 use oblikovati_api::wire::*;
 use oblikovati_foundation::DocumentId;
@@ -125,7 +126,8 @@ fn a_height_follows_the_model() {
     bench.edit_feature(3.5, 0.);
     assert!((bench.listed("valueMm") - 35.).abs() < TOL);
     let model = bench.model();
-    let now = followed_dimensions(&bench.drawing, 0, Some(&model)).remove(0);
+    let now =
+        followed_dimensions(&bench.drawing, 0, &DrawingModels::of_part(Some(&model))).remove(0);
     assert!(now.lost.is_none());
     // The view keeps its centre on the sheet, thus the two ends move away from it.
     let ends = [
@@ -149,7 +151,8 @@ fn a_break_makes_the_picture_shorter_and_not_the_value() {
     bench.call(METHOD_DRAWING_VIEWS_ADD_BREAK, gap);
     assert!((bench.listed("valueMm") - 20.).abs() < TOL);
     let model = bench.model();
-    let now = followed_dimensions(&bench.drawing, 0, Some(&model)).remove(0);
+    let now =
+        followed_dimensions(&bench.drawing, 0, &DrawingModels::of_part(Some(&model))).remove(0);
     let length = now.dimension.anchor_end_mm[1] - now.dimension.anchor_start_mm[1];
     assert!(length < 40. - TOL, "{length}");
 }
@@ -160,7 +163,7 @@ fn a_dimension_without_its_edge_keeps_its_value_and_says_so() {
     bench.call(METHOD_DRAWING_DIMENSIONS_ADD_LINEAR, height_of_the_block());
     let other = Bench::disc().model();
     for part in [Some(&other), None] {
-        let now = followed_dimensions(&bench.drawing, 0, part).remove(0);
+        let now = followed_dimensions(&bench.drawing, 0, &DrawingModels::of_part(part)).remove(0);
         assert!(now.lost.is_some());
         assert!((now.dimension.model_value_mm - 20.).abs() < TOL);
     }

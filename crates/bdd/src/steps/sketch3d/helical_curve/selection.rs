@@ -156,7 +156,7 @@ fn helix_and_axis_unselected(_world: &mut BddWorld) {
 )]
 fn click_endpoint_and_choose_point(world: &mut BddWorld) {
     click_viewport(world, 30, 40);
-    click_control(world, "Select Other");
+    click_control(world, "Show candidates");
     click_control(world, "Point");
 }
 
@@ -179,12 +179,7 @@ fn create_and_accept_helix_in_same_sketch(world: &mut BddWorld) {
 )]
 fn set_initial_constraint_glyph_visibility(world: &mut BddWorld, vis: String) {
     tap_key_checked(world, "Escape");
-    let label = if vis == "visible" {
-        "Show All Constraints"
-    } else {
-        "Hide All Constraints"
-    };
-    click_control(world, label);
+    crate::steps::sketch3d::show_constraints::set_all_marks(world, vis == "visible");
 }
 
 #[given("the user right-clicks the helix body and dismisses its context menu with Escape")]
@@ -214,7 +209,7 @@ fn view_shows_helix_crossing_axis(world: &mut BddWorld) {
 #[when("the user clicks that crossing and opens the selection candidate list")]
 fn click_crossing_and_open_candidates(world: &mut BddWorld) {
     click_viewport(world, 0, 10);
-    click_control(world, "Select Other");
+    click_control(world, "Show candidates");
 }
 
 #[then("the list contains two Curve entries for 3D Sketch1")]

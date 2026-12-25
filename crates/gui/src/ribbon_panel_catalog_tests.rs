@@ -32,6 +32,7 @@ fn assemble_tab_exposes_all_expected_command_groups() {
             "Relationships",
             "Pattern",
             "Manage",
+            "Features",
             "Work Features",
             "Appearance",
             "Simplification",

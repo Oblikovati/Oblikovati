@@ -64,6 +64,8 @@ impl GuiParameterRow {
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuiParameterSnapshot {
     pub document: u64,
+    /// The name without the file ending; an exported file gets its name from it.
+    pub document_name: String,
     pub rows: Vec<GuiParameterRow>,
     pub linked_tables: Vec<oblikovati_api::wire::DerivedParameterTableInfo>,
     pub link_sources: Vec<GuiParameterLinkSource>,

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A new placed sketch, and its identity, name, and geometry.
 use super::{DocumentSketchId, PlacedSketch, SketchDrafting, SketchLineStyle, SketchPlacement};
-use crate::sketch::Sketch2D;
+use crate::sketch::{Sketch2D, SketchError};
+use oblikovati_parameters::ParameterCollection;
+use oblikovati_solve::diagnostics::ConstraintStructure;
 
 impl PlacedSketch {
     pub(super) fn new(
@@ -41,5 +43,25 @@ impl PlacedSketch {
     /// Inspect the immutable geometry owner; example: `sketch.geometry().points()`.
     pub fn geometry(&self) -> &Sketch2D {
         &self.geometry
+    }
+    /// Count the free directions of `geometry` with the references of this sketch: a projected
+    /// point, such as the origin, belongs to its source and cannot move.
+    pub(crate) fn structure_of(
+        &self,
+        geometry: &Sketch2D,
+        parameters: &ParameterCollection<u64>,
+        rank_tolerance: f64,
+    ) -> Result<ConstraintStructure, SketchError> {
+        let anchors = self.point_projections.iter();
+        let anchors = anchors.map(|projection| geometry.point(projection.anchor).copied());
+        let anchors = anchors.collect::<Result<Vec<_>, _>>()?;
+        geometry.analyze_with_grounded_points(parameters, &anchors, rank_tolerance)
+    }
+    /// A copy with other geometry, for a preview that the document does not keep.
+    pub(crate) fn with_geometry(&self, geometry: Sketch2D) -> Self {
+        Self {
+            geometry,
+            ..self.clone()
+        }
     }
 }

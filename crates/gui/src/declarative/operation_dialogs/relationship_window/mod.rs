@@ -14,6 +14,7 @@ pub use types::{
     GuiRelationshipSide, GuiRelationshipWindow,
 };
 
+use super::rows::button;
 use crate::accessible_controls::AccessibleControls;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
@@ -115,16 +116,16 @@ fn footer(
     asked: &mut Vec<GuiRelationshipAction>,
 ) {
     ui.separator();
-    if command(ui, "OK", window.can_accept) {
+    if button(ui, "OK", window.can_accept) {
         asked.push(GuiRelationshipAction::Accept);
     }
     ui.same_line();
-    if command(ui, "Cancel", true) {
+    if button(ui, "Cancel", true) {
         asked.push(GuiRelationshipAction::Close);
     }
     if window.editing.is_none() {
         ui.same_line();
-        if command(ui, "Apply", window.can_accept) {
+        if button(ui, "Apply", window.can_accept) {
             asked.push(GuiRelationshipAction::Apply);
         }
     }
@@ -132,13 +133,7 @@ fn footer(
         return;
     }
     ui.same_line();
-    if command(ui, if draft.expanded { "<<" } else { ">>" }, true) {
+    if button(ui, if draft.expanded { "<<" } else { ">>" }, true) {
         draft.expanded = !draft.expanded;
     }
-}
-
-/// A button that the accessibility tree has with its enabled state.
-fn command(ui: &Ui, label: &str, enabled: bool) -> bool {
-    let _disabled = ui.begin_disabled(!enabled);
-    crate::widget_abi::button(ui, label, [0.; 2])
 }

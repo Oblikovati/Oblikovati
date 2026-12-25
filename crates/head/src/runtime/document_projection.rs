@@ -7,6 +7,7 @@ mod asset_choices;
 pub(super) mod browser_rows;
 mod drawing_sheets;
 mod representations;
+mod work_features;
 
 use super::{DesktopRuntime, relationships::browser_row};
 use oblikovati_api::{
@@ -24,7 +25,10 @@ use oblikovati_api::{
 };
 use oblikovati_foundation::{DocumentId, DocumentKind, DocumentSketchId};
 use oblikovati_gui::declarative::view_models::drawing::GuiDrawingDocument;
-use oblikovati_gui::{GuiBrowserKind, GuiCommandState, GuiModelBrowser, GuiOccurrencePath};
+use oblikovati_gui::{
+    GuiBrowserFeature, GuiBrowserKind, GuiBrowserOccurrence, GuiBrowserSketch, GuiCommandState,
+    GuiComponentPattern, GuiModelBrowser, GuiOccurrencePath, GuiPatternElement,
+};
 use oblikovati_workspace::{DocumentFiles, OpenDocument};
 use serde::de::DeserializeOwned;
 
@@ -95,6 +99,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         projection.key = key;
         self.frame.projection = projection;
         self.refresh_component_properties();
+        self.refresh_dimension_properties();
         if let Some(issue) = issues.first() {
             self.status_message = format!("Model browser is not complete: {issue}");
         }
@@ -154,17 +159,39 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     self.query(METHOD_ASSEMBLY_OCCURRENCES, issues);
                 *components = browser_rows::component_items(key, placed.as_ref());
                 let relationships = self.read_relationships();
+                browser.component_patterns = self.read_patterns(components);
                 browser.occurrences = browser_rows::occurrences(key, placed, &relationships);
                 let structures = self.workspace.component_structures();
                 let documents = self.workspace.component_documents();
                 browser_rows::show_facts(&mut browser.occurrences, structures, documents);
+                self.show_component_problems(&mut browser.occurrences);
                 browser.assembly_relationships =
                     relationships.into_iter().map(|(row, _)| row).collect();
-                browser.features.clear();
+                browser.features = self.read_work_features(issues);
+                browser.sketches = self.read_sketch_rows(&[], issues);
+                let features = self.assembly_feature_rows();
+                browser.assembly_features = features
+                    .map_err(|issue| issues.push(issue))
+                    .unwrap_or_default();
             }
             DocumentKind::Drawing | DocumentKind::Presentation => {}
         }
         Some(browser)
+    }
+
+    /// The row keeps the problem, and the status bar tells a new one (#4428).
+    fn show_component_problems(&mut self, rows: &mut [GuiBrowserOccurrence]) {
+        let problems = self.workspace.component_problems();
+        for (row, problem) in rows.iter_mut().zip(&problems) {
+            row.error = Some(problem.clone()).filter(|text| !text.is_empty());
+        }
+        let first = problems.iter().position(|text| !text.is_empty());
+        if let Some(index) = first
+            && problems != self.frame.component_problems
+        {
+            self.status_message = format!("{}: {}", rows[index].name, problems[index]);
+        }
+        self.frame.component_problems = problems;
     }
 
     /// The components that have a constraint or a joint with this one.
@@ -184,15 +211,36 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         records.iter().map(browser_row).collect()
     }
 
-    fn read_part_rows(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
-        let sketches: Option<ListSketchesResult> = self.query(METHOD_SKETCH_LIST, issues);
-        let sketches = sketches.and_then(|r| r.sketches).unwrap_or_default();
-        let identity = |info: SketchInfo| {
-            let id = self.workspace.sketch_at_wire_index(info.index)?;
-            Some((DocumentSketchId(id), info))
+    /// Each component pattern with the places of its components in the list of the assembly.
+    fn read_patterns(
+        &self,
+        components: &[(String, GuiOccurrencePath)],
+    ) -> Vec<GuiComponentPattern> {
+        let place = |occurrence: u64| {
+            let item = format!("occurrence/{occurrence}");
+            components.iter().position(|(own, _)| *own == item)
         };
-        let sketches = sketches.into_iter().filter_map(identity).collect();
-        browser.sketches = browser_rows::sketches(sketches, &browser.features);
+        let records = self.workspace.pattern_records().into_iter();
+        let rows = records.map(|record| {
+            let elements = record.elements.iter().filter_map(|element| {
+                Some(GuiPatternElement {
+                    index: element.index,
+                    occurrence: place(element.occurrence)?,
+                    suppressed: element.suppressed,
+                    independent: element.independent,
+                })
+            });
+            GuiComponentPattern {
+                id: record.id,
+                elements: elements.collect(),
+                name: record.name,
+            }
+        });
+        rows.collect()
+    }
+
+    fn read_part_rows(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
+        browser.sketches = self.read_sketch_rows(&browser.features, issues);
         let spatial: Option<ListSketches3DResult> = self.query(METHOD_SKETCH3_D_LIST, issues);
         let spatial = spatial.and_then(|r| r.sketches).unwrap_or_default();
         let spatial = browser_rows::spatial_sketches(spatial, &self.spatial_sketches());
@@ -204,6 +252,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         browser.scans = self.scan_rows(issues);
         self.read_part_assets(browser, issues);
         self.read_representations(browser, issues);
+    }
+
+    /// The 2D sketches of a part or of an assembly.
+    fn read_sketch_rows(
+        &mut self,
+        features: &[GuiBrowserFeature],
+        issues: &mut Vec<String>,
+    ) -> Vec<GuiBrowserSketch> {
+        let sketches: Option<ListSketchesResult> = self.query(METHOD_SKETCH_LIST, issues);
+        let sketches = sketches.and_then(|r| r.sketches).unwrap_or_default();
+        let identity = |info: SketchInfo| {
+            let id = self.workspace.sketch_at_wire_index(info.index)?;
+            Some((DocumentSketchId(id), info))
+        };
+        let sketches = sketches.into_iter().filter_map(identity).collect();
+        browser_rows::sketches(sketches, features)
     }
 
     /// The bodies of the active part, in the order of `body.list`.

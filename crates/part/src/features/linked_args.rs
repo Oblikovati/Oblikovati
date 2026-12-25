@@ -35,14 +35,37 @@ pub(crate) fn link_expressions(
     Ok(with_parameters(doc, args, &kept)?.0)
 }
 
-/// The arguments with a length or an angle that is an expression of parameters.
+/// The place (a JSON pointer) and the text of each length or angle that is an expression of
+/// parameters, also in the rows of a list, for example `/edgeSets/0/radius`.
 fn expressions(doc: &PartDocument, args: &Value) -> Vec<(String, String)> {
-    let given = args.as_object().into_iter().flatten();
-    let texts = given.filter_map(|(key, value)| Some((key, value.as_str()?.trim())));
+    let mut texts = Vec::new();
+    collect_texts(args, String::new(), &mut texts);
+    let name = pointer_step(FEATURE_NAME);
+    texts.retain(|(place, text)| *place != name && is_linked_expression(doc, text));
     texts
-        .filter(|(key, text)| *key != FEATURE_NAME && is_linked_expression(doc, text))
-        .map(|(key, text)| (key.clone(), text.to_owned()))
-        .collect()
+}
+
+/// The depth is that of the request, which the JSON reader limits.
+fn collect_texts(value: &Value, place: String, found: &mut Vec<(String, String)>) {
+    match value {
+        Value::String(text) => found.push((place, text.trim().to_owned())),
+        Value::Array(rows) => {
+            for (index, row) in rows.iter().enumerate() {
+                collect_texts(row, format!("{place}/{index}"), found);
+            }
+        }
+        Value::Object(fields) => {
+            for (key, field) in fields {
+                collect_texts(field, place.clone() + &pointer_step(key), found);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// One step of a JSON pointer (RFC 6901): `~` and `/` in a key have an escape.
+fn pointer_step(key: &str) -> String {
+    format!("/{}", key.replace('~', "~0").replace('/', "~1"))
 }
 
 fn is_linked_expression(doc: &PartDocument, text: &str) -> bool {
@@ -64,9 +87,10 @@ fn with_parameters(
 ) -> Result<(Value, Vec<u64>), DomainError> {
     let mut linked = args.clone();
     let mut ids = Vec::with_capacity(expressions.len());
-    for (key, text) in expressions {
+    for (place, text) in expressions {
         let (id, name, _) = doc.add_model_parameter(text)?;
-        linked[key] = json!(name);
+        let argument = linked.pointer_mut(place);
+        *argument.ok_or_else(|| wire_err(place, "a place in the arguments"))? = json!(name);
         ids.push(id);
     }
     Ok((linked, ids))

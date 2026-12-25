@@ -82,6 +82,9 @@ pub enum PlanarConstraint {
         lines: [SketchEntityId; 2],
         parameter: u64,
         turn: AngleTurn,
+        /// The angle is in the sector between the first line and the other way of the second one.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        supplement: bool,
     },
     ThreePointAngle {
         vertex: SketchEntityId,
@@ -332,7 +335,10 @@ impl Sketch2D {
                 vec![*vertex, points[0], *vertex, points[1]]
             }
             PlanarConstraint::LineAngle { line, .. } => self.line(*line)?.endpoints.to_vec(),
-            PlanarConstraint::Lines { lines, .. } | PlanarConstraint::Angle { lines, .. } => {
+            PlanarConstraint::Angle {
+                lines, supplement, ..
+            } => self.angle_points(*lines, *supplement)?.to_vec(),
+            PlanarConstraint::Lines { lines, .. } => {
                 let first = self.line(lines[0])?.endpoints;
                 let second = self.line(lines[1])?.endpoints;
                 [first, second].concat()

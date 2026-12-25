@@ -9,6 +9,8 @@ use crate::{
     world::BddWorld,
 };
 
+/// The application draws at least one frame in this time.
+const FRAME_TIME: std::time::Duration = std::time::Duration::from_millis(40);
 /// Time that the application has to show a widget after the previous step.
 const FIND_TIME: std::time::Duration = std::time::Duration::from_millis(1500);
 
@@ -156,6 +158,24 @@ impl BddWorld {
         Ok(node)
     }
 
+    /// The widget when two readings give the same place. A menu that opens gets its size and its
+    /// place in its first frames, thus a click on the first reading can hit another row (#4430).
+    fn widget_at_rest(&self, query: &str, first: A11yNode) -> A11yNode {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(450);
+        let mut last = first;
+        while std::time::Instant::now() < deadline {
+            std::thread::sleep(FRAME_TIME);
+            let Ok(next) = self.find_widget(query) else {
+                return last;
+            };
+            if next.bounds == last.bounds {
+                return next;
+            }
+            last = next;
+        }
+        last
+    }
+
     fn perform_widget_action(
         &mut self,
         query: &str,
@@ -165,6 +185,7 @@ impl BddWorld {
             Ok(n) => n,
             Err(err) => self.maybe_expand_sketch3d_ribbon(query, err)?,
         };
+        let node = self.widget_at_rest(query, node);
         let node = self.scroll_into_view(node)?;
         let center = widget_center(&node, query)?;
         dispatch_pointer_action(&mut self.provenance, action, center)?;
@@ -259,9 +280,14 @@ impl BddWorld {
             && let Ok(center) = widget_center(btn, group)
         {
             dispatch_pointer_action(&mut self.provenance, PointerAction::Click, center)?;
-            std::thread::sleep(std::time::Duration::from_millis(35));
         }
-        self.find_widget(query)
+        // A new popup shows its buttons without a place in its first frames.
+        let placed = crate::wait::wait_for(FIND_TIME, || {
+            self.find_widget(query)
+                .ok()
+                .filter(|node| node.bounds.is_some())
+        });
+        placed.ok_or(original_err)
     }
 }
 

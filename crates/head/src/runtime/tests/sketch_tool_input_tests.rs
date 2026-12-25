@@ -49,7 +49,7 @@ pub(super) fn click(rt: &mut Runtime, at: [f64; 2]) {
     frame(rt);
 }
 
-fn hover(rt: &mut Runtime, at: [f64; 2]) {
+pub(super) fn hover(rt: &mut Runtime, at: [f64; 2]) {
     let position = pixel(rt, at);
     let modifiers = ViewportModifiers::default();
     let motion = ViewportInput::Motion {
@@ -136,7 +136,7 @@ fn a_comma_is_the_decimal_sign_of_a_size_and_the_status_names_the_next_pick() {
     let mut rt = open_sketch();
     rt.start_command("Sketch.Line").expect("line tool");
     click(&mut rt, [0.0, 0.0]);
-    assert_eq!(rt.status_message(), "Specify the end of the line");
+    assert_eq!(rt.status_message(), "Select end of line");
     press(&mut rt, &[Alpha1, Alpha2, Comma, Alpha1]);
     assert_eq!(rt.status_message(), "Length: 12.1");
     hover(&mut rt, [3.0, 0.0]);

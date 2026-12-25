@@ -2,8 +2,7 @@
 //! Black-box Cucumber steps for 3D Sketch -> Parallel with XY Plane (`features/sketch3d/parallel-xy-plane`) (#4303).
 
 use super::constraint_ops::{
-    assert_search_hit, assert_status_contains, current_sketch3d, has_constraint, set_camera_view,
-    start_tool,
+    assert_status_contains, current_sketch3d, has_constraint, set_camera_view, start_tool,
 };
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
@@ -41,6 +40,6 @@ fn visible_projection_changes(world: &mut BddWorld) {
 }
 
 #[then("one command result appears under \"3D Sketch > Constrain > XY Parallel\"")]
-fn one_result_xy_parallel(world: &mut BddWorld) {
-    assert_search_hit(world, "XY Parallel");
+fn one_result_xy_parallel(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }

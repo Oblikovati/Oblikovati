@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Populated declarative [`PropertyPanelSpec`] definitions for every [`AssemblyPanelKind`] (#4302).
 
-use super::AssemblyPanelKind;
+use super::{AssemblyPanelKind, assembly_feature_specs as features};
 use oblikovati_command_core::{
     PanelControlSpec, PanelSection, PropertyPanelSpec, SelectorKind, ToolLaunchMode,
 };
@@ -23,19 +23,24 @@ pub(super) fn build_assembly_panel_spec(
 
 fn sections_for_kind(kind: AssemblyPanelKind) -> Vec<PanelSection> {
     match kind {
-        AssemblyPanelKind::Pattern => pattern_sections(),
         AssemblyPanelKind::Mirror => mirror_sections(),
         AssemblyPanelKind::Copy => copy_sections(),
-        AssemblyPanelKind::Bom => bom_sections(),
         AssemblyPanelKind::FreeRotate => free_rotate_sections(),
         AssemblyPanelKind::Replace => replace_sections(),
         AssemblyPanelKind::Shrinkwrap => shrinkwrap_sections(),
         AssemblyPanelKind::Simplify => simplify_sections(),
         AssemblyPanelKind::ExpressMode => express_mode_sections(),
+        AssemblyPanelKind::Extrude => features::extrude(),
+        AssemblyPanelKind::Revolve => features::revolve(),
+        AssemblyPanelKind::Hole => features::hole(),
+        AssemblyPanelKind::Fillet => features::edges("fillet", "Fillet", "Radius"),
+        AssemblyPanelKind::Chamfer => features::edges("chamfer", "Chamfer", "Distance"),
+        // The host adds one field for each size of the chosen feature.
+        AssemblyPanelKind::EditFeature => vec![section("sizes", "Sizes", Vec::new())],
     }
 }
 
-fn section(id: &str, title: &str, controls: Vec<PanelControlSpec>) -> PanelSection {
+pub(super) fn section(id: &str, title: &str, controls: Vec<PanelControlSpec>) -> PanelSection {
     PanelSection {
         id: id.into(),
         title: title.into(),
@@ -44,7 +49,7 @@ fn section(id: &str, title: &str, controls: Vec<PanelControlSpec>) -> PanelSecti
     }
 }
 
-fn selector(
+pub(super) fn selector(
     id: &str,
     label: &str,
     kind: SelectorKind,
@@ -61,7 +66,12 @@ fn selector(
     }
 }
 
-fn quantity(id: &str, label: &str, dimension: Dimension, expression: &str) -> PanelControlSpec {
+pub(super) fn quantity(
+    id: &str,
+    label: &str,
+    dimension: Dimension,
+    expression: &str,
+) -> PanelControlSpec {
     PanelControlSpec::QuantityInput {
         id: id.into(),
         label: label.into(),
@@ -71,7 +81,7 @@ fn quantity(id: &str, label: &str, dimension: Dimension, expression: &str) -> Pa
     }
 }
 
-fn choice(id: &str, label: &str, options: &[&str], selected: &str) -> PanelControlSpec {
+pub(super) fn choice(id: &str, label: &str, options: &[&str], selected: &str) -> PanelControlSpec {
     PanelControlSpec::EnumChoice {
         id: id.into(),
         label: label.into(),
@@ -81,7 +91,7 @@ fn choice(id: &str, label: &str, options: &[&str], selected: &str) -> PanelContr
     }
 }
 
-fn toggle(id: &str, label: &str, checked: bool) -> PanelControlSpec {
+pub(super) fn toggle(id: &str, label: &str, checked: bool) -> PanelControlSpec {
     PanelControlSpec::Toggle {
         id: id.into(),
         label: label.into(),
@@ -96,25 +106,6 @@ fn text_input(id: &str, label: &str, value: &str, required: bool) -> PanelContro
         value: value.into(),
         required,
     }
-}
-
-fn pattern_sections() -> Vec<PanelSection> {
-    vec![section(
-        "pattern",
-        "Pattern",
-        vec![
-            // The API takes one seed for a pattern.
-            selector("components", "Component", SelectorKind::Body, 1, Some(1)),
-            choice(
-                "mode",
-                "Mode",
-                &["Associative", "Rectangular", "Circular"],
-                "Rectangular",
-            ),
-            quantity("count", "Count", Dimension::Unitless, "2"),
-            quantity("spacing", "Spacing", Dimension::Length, "25 mm"),
-        ],
-    )]
 }
 
 fn mirror_sections() -> Vec<PanelSection> {
@@ -143,23 +134,6 @@ fn copy_sections() -> Vec<PanelSection> {
             selector("components", "Components", SelectorKind::Body, 1, None),
             text_input("suffix", "Suffix", "_CPY", false),
             toggle("copy_relationships", "Copy Relationships", true),
-        ],
-    )]
-}
-
-fn bom_sections() -> Vec<PanelSection> {
-    vec![section(
-        "bom",
-        "Bill of Materials",
-        vec![
-            choice(
-                "view",
-                "View",
-                &["Model Data", "Structured", "Parts Only"],
-                "Structured",
-            ),
-            toggle("enable_structured", "Enable Structured View", true),
-            toggle("enable_parts_only", "Enable Parts Only View", false),
         ],
     )]
 }

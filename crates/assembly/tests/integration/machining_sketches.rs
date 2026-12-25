@@ -41,12 +41,10 @@ fn profile(more: Value) -> Value {
 }
 
 fn delete_first_sketch(assembly: &mut WireAssembly) {
-    let (mut sketches, parameters, last_id) = assembly.document.lend_sketches();
-    let first = sketches.at_wire_index(0).unwrap().id();
-    let _ = sketches.remove(first).unwrap();
-    assembly
-        .document
-        .return_sketches((sketches, parameters, last_id));
+    let mut lent = assembly.document.lend_part().unwrap();
+    let first = lent.sketches().at_wire_index(0).unwrap().id();
+    lent.delete_sketch(first).unwrap();
+    assembly.document.take_back(&lent).unwrap();
 }
 
 fn failure(assembly: &WireAssembly, feature: u64) -> Option<String> {

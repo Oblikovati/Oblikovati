@@ -189,6 +189,6 @@ fn when_click_face_near_corner(world: &mut BddWorld) {
 #[when("chooses Select Other from the marking menu")]
 fn when_choose_select_other(world: &mut BddWorld) {
     world
-        .click_widget("Select Other")
+        .click_widget("Show candidates")
         .expect("choose Select Other from marking menu");
 }

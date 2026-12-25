@@ -146,9 +146,17 @@ fn each_typed_size_of_a_shape_becomes_its_dimension() {
 
 #[test]
 fn a_shape_without_typed_sizes_has_no_dimension() {
-    for tool in ["Line", "Circle", "Rectangle", "Slot"] {
+    let picks = [[0.0, 0.0], [3.0, 2.0], [1.0, 3.0]];
+    let shapes = [
+        ("Line", 2),
+        ("Circle", 2),
+        ("Rectangle", 2),
+        ("Slot", 3),
+        ("Rectangle.ThreePoint", 3),
+    ];
+    for (tool, count) in shapes {
         let mut bench = SketchBench::open();
-        draw(&mut bench, tool, &[[0.0, 0.0], [3.0, 2.0]], &[]);
+        draw(&mut bench, tool, &picks[..count], &[]);
         assert_eq!(sizes(&mut bench), [], "{tool}");
     }
 }

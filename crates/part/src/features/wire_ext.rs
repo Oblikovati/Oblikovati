@@ -18,9 +18,9 @@ use crate::{
     kernel::{NamedSolid, body_queries::hex_key},
 };
 use oblikovati_api::wire::{
-    BodyInfo, BodyTopology, ListWorkSurfacesResult, METHOD_BODY_LIST, METHOD_DOCUMENTS_IMPORT,
-    METHOD_MODEL_REFERENCE_KEYS, METHOD_SKETCH_PROJECT_CUT_EDGES, METHOD_WORK_SURFACES_LIST,
-    ReferenceKeysResult, TopologyRef, WorkSurfaceInfo,
+    BodyInfo, BodyTopology, ListWorkSurfacesResult, METHOD_BODY_LIST, METHOD_MODEL_REFERENCE_KEYS,
+    METHOD_SKETCH_PROJECT_CUT_EDGES, METHOD_WORK_SURFACES_LIST, ReferenceKeysResult, TopologyRef,
+    WorkSurfaceInfo,
     featureargs::{KIND_STITCH, Stitch},
 };
 use oblikovati_foundation::DomainError;
@@ -68,9 +68,6 @@ pub(crate) fn dispatch_extended(
     }
     match method {
         METHOD_BODY_LIST => super::body_rows::handle_body_list(doc, eval),
-        METHOD_DOCUMENTS_IMPORT => {
-            crate::features::wire_documents::import::handle_import(doc, eval, json)
-        }
         METHOD_WORK_SURFACES_LIST => handle_work_surfaces_list(doc, eval),
         METHOD_MODEL_REFERENCE_KEYS => handle_reference_keys(doc, eval),
         METHOD_SKETCH_PROJECT_CUT_EDGES => wire_cut_edges::project_cut_edges(doc, eval, json),

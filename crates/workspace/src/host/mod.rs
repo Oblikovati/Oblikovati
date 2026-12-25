@@ -23,6 +23,7 @@ mod documents_files;
 mod documents_lifecycle;
 mod documents_metadata;
 mod drawing_units;
+mod file_imports;
 mod interference;
 mod lighting_presets;
 pub(crate) mod live_clipping;
@@ -175,7 +176,7 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         insert_all(&mut methods, documents_metadata::METHODS);
         insert_all(&mut methods, documents_lifecycle::METHODS);
         insert_all(&mut methods, clients_and_exchange::METHODS);
-        insert_all(&mut methods, &[METHOD_IMPORT_PDF]);
+        insert_all(&mut methods, file_imports::METHODS);
         crate::wire_extensions::WorkspaceWireExtensions::extend_supported_methods(&mut methods);
         methods.into_iter().collect()
     }
@@ -208,6 +209,7 @@ fn dispatch_documents<F: DocumentFiles>(
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
     documents::try_dispatch(ws, guids, version, method, request)
+        .or_else(|| file_imports::try_dispatch(ws, method, request))
         .or_else(|| derived_parts::try_dispatch(ws, method, request))
         .or_else(|| documents_metadata::try_dispatch(&mut ws.state, guids, method, request))
         .or_else(|| documents_lifecycle::try_dispatch(ws, guids, version, method, request))

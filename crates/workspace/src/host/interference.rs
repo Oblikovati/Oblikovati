@@ -32,6 +32,11 @@ pub(super) fn analyze(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>
     )?;
     let evaluated = super::assembly_features::evaluated(ws, assembly);
     let evaluated = evaluated.map_err(|cause| Error(format!("interference.analyze: {cause}")))?;
+    if let Some((_, missing)) = evaluated.unresolved_components().first() {
+        return Err(Error(format!(
+            "interference.analyze: component {missing}: expected a loaded model"
+        )));
+    }
     let rows = rows.iter();
     let placed: Vec<_> = rows
         .map(|row| place_occurrence(&evaluated, row.session_id))

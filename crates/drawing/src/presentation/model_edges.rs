@@ -8,6 +8,7 @@ use super::{
 };
 use crate::{
     model::{DrawingBaseViewDefinition, DrawingEdgeAnchor, DrawingEdgeSpot},
+    models::PlacedPart,
     projection::proj_err,
     tolerances::GEOM_EPS,
     view_frame::SheetPlacement,
@@ -30,7 +31,7 @@ impl<'a> ModelEdges<'a> {
     pub(crate) fn of_view(
         views: &'a [DrawingBaseViewDefinition],
         view: &'a DrawingBaseViewDefinition,
-        part: &EvaluatedPart,
+        parts: &[PlacedPart<'_>],
     ) -> Result<Self, DomainError> {
         let shown = Self {
             views,
@@ -41,9 +42,16 @@ impl<'a> ModelEdges<'a> {
         if model_view.draft_size_mm.is_some() {
             return Ok(shown);
         }
-        let frame = projection_of(frame_of(model_view)?, part.bounds_center()?);
+        let placed: Vec<_> = parts.iter().map(|one| (one.part, one.place)).collect();
+        let center = EvaluatedPart::transformed_bounds_center(&placed)?;
+        let frame = projection_of(frame_of(model_view)?, center);
         let deflection = crate::DISPLAY_MESH.chord_error / view.scale / 10.0;
-        let edges = part.named_edge_curves(frame, deflection)?;
+        let edges = EvaluatedPart::named_edge_curves(&placed, frame, deflection)?;
+        let named = |(index, key, curve): (usize, String, _)| {
+            let part: &PlacedPart<'_> = &parts[index];
+            (part.edge_name(key), curve)
+        };
+        let edges = edges.into_iter().map(named).collect();
         Ok(Self { edges, ..shown })
     }
 

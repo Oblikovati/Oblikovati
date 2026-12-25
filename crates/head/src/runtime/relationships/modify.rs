@@ -190,10 +190,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         (window.change, window.wrong) = (None, None);
         window.refusal.clear();
         match self.modified_values(&window) {
-            Ok(values) => match self.try_motion(window.assembly, change(window.key, &values)) {
-                Ok(change) => window.change = Some(change),
-                Err(reason) => window.refusal = reason,
-            },
+            Ok(values) => {
+                let wanted = change(window.key, &values);
+                match self.try_motion(window.assembly, wanted, false) {
+                    Ok((change, _)) => window.change = Some(change),
+                    Err(reason) => window.refusal = reason,
+                }
+            }
             Err((index, reason)) => (window.wrong, window.refusal) = (Some(index), reason),
         }
         self.frame.motion.modify = Some(window);
@@ -227,7 +230,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err(format!("Modify {}: {}", window.name, window.refusal));
         };
         self.change_relationship("Modify", &change)?;
-        self.frame.motion = std::mem::take(&mut self.frame.motion).closed();
+        let _ = self.close_motion_window();
         Ok(())
     }
 }

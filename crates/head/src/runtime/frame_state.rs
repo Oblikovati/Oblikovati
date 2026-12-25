@@ -17,6 +17,10 @@ pub(super) struct RuntimeFrameState {
     pub(super) scene_dirty: bool,
     /// The section cuts of the last scene that have no cap.
     pub(super) cap_defects: Vec<Defect>,
+    /// The feature whose sizes the open panel changes.
+    pub(super) edited_assembly_feature: Option<u64>,
+    /// The last told problem of each component; the user reads the same one a single time.
+    pub(super) component_problems: Vec<String>,
     pub(super) camera_dirty: bool,
     pub(super) browser_rows: Vec<BrowserFeatureRow>,
     pub(super) pending_events: Vec<ViewportEvent>,
@@ -35,6 +39,12 @@ pub(super) struct RuntimeFrameState {
     pub(super) accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
     pub(super) close_prompt: Option<oblikovati_gui::GuiClosePrompt>,
     pub(super) sketch3d_selector_explicit: bool,
+    /// The coordinate system of the last equation curve in this session.
+    pub(super) equation_system: Option<String>,
+    /// The running relation command of the 3D sketch.
+    pub(super) spatial_relation: Option<shell_actions::spatial_relations::SpatialRelationTool>,
+    pub(super) spatial_marks: shell_actions::spatial_marks::SpatialMarks,
+    pub(super) spatial_pick: Option<shell_actions::spatial_pick_cue::SpatialPick>,
     pub(super) prompt_prefs_path: Option<std::path::PathBuf>,
     /// The window has a renderer that can draw a picture of the model.
     pub(super) takes_pictures: bool,
@@ -52,20 +62,28 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketch_environment: oblikovati_api::types::Environment,
     pub(super) shown_once_prompts:
         std::collections::BTreeSet<oblikovati_foundation::ApplicationPrompt>,
+    pub(super) precise_triad: super::precise_triad::PreciseTriad,
     pub(super) sketch_input: sketch_tool_input::SketchToolInput,
     pub(super) sketch_preview: sketch_preview::SketchPreviewState,
     pub(super) feature_preview: super::feature_preview::FeaturePreviewState,
+    pub(super) edge_clicks: super::edge_groups::EdgeClicks,
     pub(super) section_view: oblikovati_gui::GuiSectionViewState,
     pub(super) section_planes: [section_view_modals::SectionPlaneDraft; 2],
     pub(super) component_creation: super::component_creation::ComponentCreation,
     pub(super) component_properties: Option<super::component_properties::OpenComponent>,
     pub(super) appearance: super::appearance_windows::AppearanceSession,
+    /// The dimension whose Properties window is open.
+    pub(super) dimension_properties: Option<oblikovati_gui::GuiDimensionProperties>,
     pub(super) relationship: Option<super::relationships::RelationshipWindow>,
     pub(super) motion: super::relationships::Motion,
+    pub(super) analysis: Option<super::relationships::ConflictAnalysis>,
+    pub(super) bill: Option<super::bill_window::BillWindow>,
+    pub(super) pattern: Option<super::component_pattern::PatternWindow>,
     pub(super) free_move: Option<super::free_move::FreeMove>,
     pub(super) placement: shell_actions::place_component::Placement,
     pub(super) select_other: shell_actions::assembly_menu::SelectOther,
     pub(super) waiting_suppression: Option<shell_actions::components::WaitingSuppression>,
+    pub(super) sheet_notice: Option<String>,
     pub(super) constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,
     pub(super) sketch_move: Option<oblikovati_gui::GuiSketchMoveStatus>,
     pub(super) sketch_move_picked: Vec<u64>,
@@ -84,6 +102,10 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketches: sketch_overlay::SketchOverlayState,
     pub(super) waiting_files: super::document_loading::WaitingFiles,
     pub(super) marks: sketch_marks::SketchMarkState,
+    pub(super) sketch_pick: Option<super::sketch_pick_cue::SketchPick>,
+    /// The report of the running Measure command.
+    pub(super) measure_rows: Vec<String>,
+    pub(super) dimension_value_request: Option<oblikovati_gui::GuiDimensionValueRequest>,
     pub(super) viewport_menu: marking_menu::ViewportMenuState,
     pub(super) annotations: Vec<oblikovati_command_core::SketchAnnotation>,
     pub(super) sheet_tool: shell_actions::sheet_tools::SheetToolState,
@@ -113,6 +135,14 @@ pub(super) struct RuntimeFrameState {
 }
 
 impl RuntimeFrameState {
+    /// End the tools that work in the view without a panel, because a new command starts.
+    pub(super) fn end_canvas_tools(&mut self) {
+        self.sheet_tool.end();
+        self.spatial_relation = None;
+        self.spatial_marks.end_choice();
+        self.sketch3d_selector_explicit = false;
+    }
+
     pub(super) fn from_env() -> Self {
         let auto_update_check = std::env::var("OBLIKOVATI_DISABLE_AUTO_UPDATE")
             .map(|v| v != "1")

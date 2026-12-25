@@ -7,9 +7,8 @@ use crate::{
     document_ops::{doc_err, normalize_transform, require_placement},
     express::SavedAssemblyView,
 };
-use oblikovati_foundation::{Document, DomainError};
-use oblikovati_parameters::ParameterSheet;
-use oblikovati_sketch::{DocumentSketchId, DocumentSketches, Sketch2D, SketchPlane};
+use oblikovati_foundation::DomainError;
+use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchPlane};
 
 impl AssemblyDocument {
     /// Place a new component occurrence and return its assigned unique `session_id`.
@@ -239,52 +238,6 @@ impl AssemblyDocument {
         self.next_sketch_id += 1;
         self.touch();
         Ok(id)
-    }
-
-    /// The sketches with the parameters that drive them, and the highest identity in use.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_foundation::DocumentId;
-    /// let doc = oblikovati_assembly::AssemblyDocument::new(DocumentId::new(1).unwrap(), "A");
-    /// let (sketches, _parameters, _last_id) = doc.lend_sketches();
-    /// assert!(sketches.sketches().is_empty());
-    /// ```
-    pub fn lend_sketches(&self) -> (DocumentSketches, ParameterSheet, u64) {
-        let own = [
-            self.base().reservations().high_water(),
-            self.next_sketch_id.saturating_sub(1),
-        ];
-        let entities = self.sketches.entity_ids().into_iter();
-        let used = entities.chain(self.sketches.sketch_ids()).chain(own);
-        let last = used.chain(self.parameters.ids().iter().copied()).max();
-        (
-            self.sketches.clone(),
-            self.parameters.clone(),
-            last.unwrap_or_default(),
-        )
-    }
-
-    /// Take the sketches, the parameters, and the highest identity of [`Self::lend_sketches`] back
-    /// after an edit.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_foundation::DocumentId;
-    /// let mut doc = oblikovati_assembly::AssemblyDocument::new(DocumentId::new(1).unwrap(), "A");
-    /// let lent = doc.lend_sketches();
-    /// doc.return_sketches(lent);
-    /// assert!(doc.sketches().sketches().is_empty());
-    /// ```
-    pub fn return_sketches(
-        &mut self,
-        (sketches, parameters, last_id): (DocumentSketches, ParameterSheet, u64),
-    ) {
-        self.sketches = sketches;
-        self.parameters = parameters;
-        self.next_sketch_id = last_id.saturating_add(1);
-        self.base_mut().reservations_mut().reserve_through(last_id);
-        self.touch();
     }
 
     /// Append a relationship of an old file, as the codec reads it.

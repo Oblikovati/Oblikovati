@@ -6,7 +6,7 @@ use oblikovati_api::{
         ENVELOPE_NONE, ENVELOPE_PER_PART, ENVELOPE_WHOLE, Matrix, REMOVE_NONE, REMOVE_SMALL_PARTS,
         ShrinkwrapEnvelopeStyle, ShrinkwrapRemoveStyle,
     },
-    wire::{ConstraintGeomRef, CreatePatternArgs},
+    wire::ConstraintGeomRef,
 };
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 
@@ -89,35 +89,6 @@ pub(super) fn remove_style_for_min_volume(min_volume_cm3: f64) -> ShrinkwrapRemo
         REMOVE_SMALL_PARTS
     } else {
         REMOVE_NONE
-    }
-}
-
-pub(super) fn build_pattern_args(
-    seed: u64,
-    circular: bool,
-    count: i64,
-    spacing: f64,
-) -> CreatePatternArgs {
-    if circular {
-        return CreatePatternArgs {
-            kind: "circular".into(),
-            seed,
-            count,
-            angle: 45.0_f64.to_radians(),
-            axis: [0.0, 0.0, 1.0],
-            ..CreatePatternArgs::default()
-        };
-    }
-    CreatePatternArgs {
-        kind: "rectangular".into(),
-        seed,
-        count1: count,
-        spacing1: spacing,
-        direction1: [1.0, 0.0, 0.0],
-        count2: 1,
-        spacing2: spacing,
-        direction2: [0.0, 1.0, 0.0],
-        ..CreatePatternArgs::default()
     }
 }
 

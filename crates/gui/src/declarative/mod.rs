@@ -7,10 +7,13 @@
 
 pub(crate) mod addin_menu;
 mod addin_panels;
+mod assembly_feature_specs;
 mod assembly_panel_specs;
 pub mod assembly_panels;
 mod asset_panel;
+mod browser_assembly_features;
 mod browser_component_menu;
+mod browser_component_patterns;
 pub(crate) mod browser_components;
 mod browser_relationship_rows;
 pub(crate) mod browser_representations;
@@ -26,6 +29,7 @@ pub(crate) mod disabled_reason;
 pub mod drawing_canvas;
 pub mod drawing_panels;
 pub(crate) mod drawing_sheet;
+pub(crate) mod drawing_view_rows;
 pub mod engine_host;
 mod engine_host_shell;
 pub(crate) mod freedom_marks;
@@ -33,6 +37,7 @@ pub(crate) mod gizmo_lines;
 pub mod icon_bank_cache;
 pub(crate) mod in_place_return;
 mod marking_commands;
+pub(crate) mod measure_panel;
 pub mod model_browser;
 pub mod operation_dialogs;
 pub mod part_panel_interaction;
@@ -44,9 +49,11 @@ pub(crate) mod sheet_canvas;
 pub(crate) mod sheet_text;
 mod shell_panel_specs;
 pub mod shell_panels;
+mod sketch3d_equation;
 pub mod sketch3d_interaction;
 pub mod sketch3d_panels;
 mod sketch_options_panel;
+pub(crate) mod sketch_pick_cue;
 pub mod software_update;
 pub mod view_models;
 mod viewport_legends;
@@ -78,16 +85,29 @@ pub use operation_dialogs::appearance::{
     GuiAppearanceAction, GuiAppearanceBrowser, GuiAppearanceEditor, GuiAppearanceWindows,
     GuiSaveAnswer, GuiTextureEditor,
 };
+pub use operation_dialogs::bom_window::{
+    GuiBillAction, GuiBillExport, GuiBillExportOptions, GuiBillFormat, GuiBillNotice, GuiBillWindow,
+};
 pub use operation_dialogs::component_creation::types::*;
 pub use operation_dialogs::component_properties::{
     GuiComponentMass, GuiComponentProperties, GuiPropertyTab,
 };
-pub use operation_dialogs::constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState};
+pub use operation_dialogs::conflict_analysis::{
+    GuiAnalysisAction, GuiAnalysisChoices, GuiAnalysisComponent, GuiConflictAnalysis,
+};
+pub use operation_dialogs::constraint_dialog::{
+    GuiConstraintDialogKind, GuiConstraintDialogState, GuiNoticedDimension,
+};
+pub use operation_dialogs::constraint_visibility::GuiConstraintFilters;
+pub use operation_dialogs::dimension_properties::{
+    GuiDimensionChange, GuiDimensionProperties, GuiDimensionPropertiesChange,
+};
 pub use operation_dialogs::drawing_prompt::GuiDrawingPrompt;
 pub use operation_dialogs::format_text::{
     GuiRichText, GuiTextChoice, GuiTextEdit, GuiTextEditor, GuiTextEmphasis, GuiTextRun,
 };
 pub use operation_dialogs::motion_windows::*;
+pub use operation_dialogs::pattern_window::*;
 pub use operation_dialogs::place_component::GuiPlacementAction;
 pub use operation_dialogs::relationship_window::*;
 pub use operation_dialogs::section_view::types::*;
@@ -100,6 +120,7 @@ pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
 pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
 pub use sketch_options_panel::{read_sketch_options, sketch_options_sections};
+pub use sketch3d_equation::{EQUATION_SYSTEM, equation_in_system};
 pub use sketch3d_interaction::{
     Sketch3DPanelInteraction, Sketch3DTriadAxis, Sketch3DTriadDrag, Sketch3DViewportAction,
 };
@@ -166,6 +187,7 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) command_window: DeclarativeCommandWindow,
     pub(crate) model_browser: DeclarativeModelBrowser,
     pub(crate) software_update: DeclarativeSoftwareUpdate,
+    pub(crate) measure: measure_panel::MeasureWindow,
     pub(crate) command_search: CatalogCommandSearch,
     pub(crate) quick_access: DeclarativeQuickAccess,
     pub(crate) ribbon: DeclarativeRibbon,
@@ -192,6 +214,7 @@ impl EngineDeclarativeDocks {
         self.operation_dialogs.register_dockable(registry)?;
         self.command_window.register_dockable(registry)?;
         self.model_browser.register_dockable(registry)?;
+        self.measure.register_dockable(registry)?;
         self.software_update.register_dockable(registry)
     }
 }

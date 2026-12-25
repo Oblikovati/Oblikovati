@@ -5,19 +5,18 @@
 use super::{
     DesktopRuntime,
     assembly_panels_helpers::{
-        build_pattern_args, component_number, remove_style_for_min_volume,
-        shrinkwrap_envelope_style, simplify_envelope_style, spec_choice, spec_scalar_cm,
-        spec_scalar_deg, spec_scalar_raw, spec_text, spec_toggle, turned_about_z,
+        component_number, remove_style_for_min_volume, shrinkwrap_envelope_style,
+        simplify_envelope_style, spec_choice, spec_scalar_cm, spec_scalar_deg, spec_text,
+        spec_toggle, turned_about_z,
     },
 };
 use oblikovati_api::{
-    types::{BOM_PARTS_ONLY, BOM_STRUCTURED, REMOVE_INTERNAL_PARTS},
+    types::REMOVE_INTERNAL_PARTS,
     wire::{
-        AssemblyOptionsResult, BOMViewArgs, METHOD_ASSEMBLY_BOM_VIEW, METHOD_ASSEMBLY_MIRROR,
-        METHOD_ASSEMBLY_MIRROR_INTO_PART, METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET,
-        METHOD_ASSEMBLY_PATTERN_CREATE, METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
-        METHOD_ASSEMBLY_TRANSFORM, MirrorComponentsArgs, MirrorIntoPartArgs,
-        SetAssemblyOptionsArgs, ShrinkwrapCreateArgs, TransformOccurrenceArgs,
+        AssemblyOptionsResult, METHOD_ASSEMBLY_MIRROR, METHOD_ASSEMBLY_MIRROR_INTO_PART,
+        METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET,
+        METHOD_ASSEMBLY_SHRINKWRAP_CREATE, METHOD_ASSEMBLY_TRANSFORM, MirrorComponentsArgs,
+        MirrorIntoPartArgs, SetAssemblyOptionsArgs, ShrinkwrapCreateArgs, TransformOccurrenceArgs,
     },
 };
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
@@ -48,10 +47,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         spec: &PropertyPanelSpec,
     ) -> Result<String, String> {
         match kind {
-            AssemblyPanelKind::Pattern => self.commit_panel_pattern(spec),
             AssemblyPanelKind::Mirror => self.commit_panel_mirror(spec),
             AssemblyPanelKind::Copy => self.commit_panel_copy(spec),
-            AssemblyPanelKind::Bom => self.commit_panel_bom(spec),
             _ => self.dispatch_secondary_assembly_panel(kind, spec),
         }
     }
@@ -67,25 +64,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             AssemblyPanelKind::Shrinkwrap => self.commit_panel_shrinkwrap(spec),
             AssemblyPanelKind::Simplify => self.commit_panel_simplify(spec),
             AssemblyPanelKind::ExpressMode => self.commit_panel_express(spec),
-            _ => Err(format!(
-                "unexpected assembly panel kind: {:?}",
-                kind.command_id()
-            )),
+            _ => self.commit_assembly_feature_panel(kind, spec),
         }
-    }
-
-    fn commit_panel_pattern(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
-        let seed = self.first_component("components")?;
-        let mode = spec_choice(spec, "mode", "Rectangular");
-        let count = (spec_scalar_raw(spec, "count")? as i64).max(1);
-        let spacing = spec_scalar_cm(spec, "spacing")?.max(0.1);
-        let is_circ = mode.eq_ignore_ascii_case("circular");
-        let args = build_pattern_args(seed, is_circ, count, spacing);
-        self.send_ok(
-            METHOD_ASSEMBLY_PATTERN_CREATE,
-            &args,
-            "Created component pattern",
-        )
     }
 
     fn commit_panel_mirror(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
@@ -128,19 +108,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .copy_components(assembly, &sources, suffix, with_relationships);
         let copies = copies.map_err(|cause| cause.to_string())?;
         Ok(format!("Copied {} components", copies.len()))
-    }
-
-    fn commit_panel_bom(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
-        let view = if spec_choice(spec, "view", "Structured") == "Parts Only" {
-            BOM_PARTS_ONLY
-        } else {
-            BOM_STRUCTURED
-        };
-        self.send_ok(
-            METHOD_ASSEMBLY_BOM_VIEW,
-            &BOMViewArgs { view },
-            "Updated Bill of Materials view",
-        )
     }
 
     fn commit_panel_free_rotate(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {

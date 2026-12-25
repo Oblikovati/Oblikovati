@@ -10,6 +10,7 @@ use oblikovati_sketch as _;
 
 mod codec;
 mod model;
+mod models;
 mod policy;
 mod presentation;
 mod projection;
@@ -24,6 +25,7 @@ mod view_frame_tests;
 // --- Narrow Public Bounded-Context Facade (17 items <= 30 ceiling) ---
 pub use codec::{DrawingCodec, SavedDrawingLine, SavedDrawingView, SavedDrawingViews};
 pub use model::{DrawingBaseViewDefinition, DrawingDocument, DrawingPartsListRow, DrawingRecipe};
+pub use models::{DrawingModel, DrawingModels};
 pub use policy::{DISPLAY_MESH, modelling_policy};
 pub use projection::{DrawingProjectionService, ProjectedDrawingView};
 pub use shaded::ShadedDrawingTriangle;

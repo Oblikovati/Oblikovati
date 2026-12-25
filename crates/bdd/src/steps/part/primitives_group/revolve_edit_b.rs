@@ -152,8 +152,9 @@ fn field_reports_out_of_range(world: &mut BddWorld) {
 
 #[then("the error indicator clears and OK is enabled")]
 #[then("the indicator clears and OK is enabled")]
-fn indicator_clears_ok_enabled(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn indicator_clears_ok_enabled(world: &mut BddWorld) {
+    expect::text_absent(world, &["expected"]);
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[then("a validation indicator appears and OK is disabled")]

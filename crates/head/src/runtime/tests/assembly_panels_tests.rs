@@ -18,12 +18,12 @@ fn desktop_runtime_launches_assembly_panels_routes_picks_and_commits_or_cancels(
     verify_all_assembly_panel_specs_and_cancel(&mut rt);
     verify_all_assembly_panel_wire_commits(&mut rt, part_doc_id, asm_doc_id);
     rt.open_assembly_panel(
-        AssemblyPanelKind::Pattern,
+        AssemblyPanelKind::Mirror,
         ToolLaunchMode::Edit {
             target_id: oblikovati_foundation::FeatureId::new(1).unwrap(),
         },
     );
-    assert_eq!(rt.active_assembly_panel(), Some(AssemblyPanelKind::Pattern));
+    assert_eq!(rt.active_assembly_panel(), Some(AssemblyPanelKind::Mirror));
     assert_eq!(rt.cancel_assembly_panel(), AssemblyViewportAction::Cancel);
 }
 
@@ -111,10 +111,10 @@ fn verify_all_assembly_panel_specs_and_cancel(rt: &mut DesktopRuntime<MemoryDocu
             .property_panel()
             .active_spec()
             .expect("open spec");
-        assert!(
-            spec.sections.iter().any(|s| !s.controls.is_empty()),
-            "{kind:?} panel must expose controls"
-        );
+        // The fields of Edit Feature are the sizes of the feature that the user chooses (#4428).
+        let has_controls = spec.sections.iter().any(|s| !s.controls.is_empty());
+        let waits_for_feature = kind == AssemblyPanelKind::EditFeature;
+        assert_eq!(has_controls, !waits_for_feature, "{kind:?} controls");
         rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
             PropertyPanelEvent::Cancel,
         ));
@@ -137,28 +137,13 @@ fn verify_all_assembly_panel_wire_commits(
     part_doc_id: u64,
     asm_doc_id: oblikovati_foundation::DocumentId,
 ) {
-    commit_pattern_panels(rt);
     commit_body_pick_panels(rt, asm_doc_id);
     commit_replace_panel(rt, part_doc_id, asm_doc_id);
-}
-
-fn commit_pattern_panels(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
-    for mode in ["Rectangular", "Circular"] {
-        open_default_asm_panel(rt, AssemblyPanelKind::Pattern);
-        give(rt, "components", "occurrence/1");
-        edit_panel_field(rt, "mode", PanelValue::Choice(mode.into()));
-        assert!(
-            rt.commit_assembly_panel_via_wire(AssemblyPanelKind::Pattern)
-                .is_ok()
-        );
-        let _ = rt.cancel_assembly_panel();
-    }
 }
 
 const BODY_PICK_PANELS: &[AssemblyPanelKind] = &[
     AssemblyPanelKind::Mirror,
     AssemblyPanelKind::Copy,
-    AssemblyPanelKind::Bom,
     AssemblyPanelKind::FreeRotate,
     AssemblyPanelKind::Shrinkwrap,
     AssemblyPanelKind::Simplify,
@@ -202,14 +187,14 @@ fn commit_replace_panel(
 fn sliceless_assembly_panel_field_change_preserves_ok_and_apply() {
     let _guard = lock_gui_runtime();
     let (mut rt, _, _) = setup_assembly_panel_runtime();
-    rt.start_command("Assembly.BOM").unwrap();
+    rt.start_command("Assembly.Simplify").unwrap();
     assert!(rt.workspace().repl().active_tool().is_none());
-    set_panel_field(&mut rt, "view", PanelValue::Choice("Parts Only".into()));
+    set_panel_field(&mut rt, "preset", PanelValue::Choice("Simple".into()));
     let spec = rt
         .shell()
         .property_panel()
         .active_spec()
-        .expect("BOM panel open");
+        .expect("Simplify panel open");
     assert!(
         spec.diagnostics.is_empty(),
         "unexpected diagnostics: {:?}",
@@ -254,10 +239,10 @@ fn sliceless_assembly_field_change_clears_prior_commit_error_diagnostics() {
 fn unknown_sliceless_assembly_field_reports_expected_field_ids() {
     let _guard = lock_gui_runtime();
     let (mut rt, _, _) = setup_assembly_panel_runtime();
-    rt.start_command("Assembly.BOM").unwrap();
+    rt.start_command("Assembly.Simplify").unwrap();
     set_panel_field(&mut rt, "bogus", PanelValue::Text("x".into()));
     assert!(rt.status_message().contains("bogus"));
-    assert!(rt.status_message().contains("view"));
+    assert!(rt.status_message().contains("preset"));
     let spec = rt.shell().property_panel().active_spec().unwrap();
     assert!(!spec.is_valid());
     assert!(spec.diagnostics.iter().any(|d| {
@@ -290,7 +275,7 @@ fn sliceless_assembly_field_variant_mismatch_reports_type_error() {
 fn sliceless_assembly_field_errors_do_not_accumulate_stale_diagnostics() {
     let _guard = lock_gui_runtime();
     let (mut rt, _, _) = setup_assembly_panel_runtime();
-    rt.start_command("Assembly.BOM").unwrap();
+    rt.start_command("Assembly.Simplify").unwrap();
     set_panel_field(&mut rt, "bogus_one", PanelValue::Text("x".into()));
     set_panel_field(&mut rt, "bogus_two", PanelValue::Text("y".into()));
     let diags = &rt

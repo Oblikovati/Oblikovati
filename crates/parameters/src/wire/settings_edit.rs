@@ -1,7 +1,53 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 use crate::parameter::{ParameterCollection, parse_dimension_display};
-use oblikovati_api::{Error, wire::ParameterSettingsUpdateArgs};
+use oblikovati_api::{
+    Error,
+    wire::{ParameterSettingsInfo, ParameterSettingsUpdateArgs},
+};
+
+impl ParameterCollection<u64> {
+    /// Read the dimension settings of the document in the form of the API.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_parameters::ParameterSheet;
+    /// let settings = ParameterSheet::default().settings_info().unwrap();
+    /// assert_eq!(settings.dimension_display_type, "value");
+    /// ```
+    pub fn settings_info(&self) -> Result<ParameterSettingsInfo, String> {
+        super::collection::settings(self).map_err(|cause| cause.0)
+    }
+
+    /// Replace all dimension settings of the document.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_parameters::ParameterSheet;
+    /// let mut sheet = ParameterSheet::default();
+    /// let mut settings = sheet.settings_info().unwrap();
+    /// settings.dimension_display_type = "name".into();
+    /// sheet.replace_settings(&settings).unwrap();
+    /// assert_eq!(sheet.settings_info().unwrap(), settings);
+    /// ```
+    pub fn replace_settings(&mut self, settings: &ParameterSettingsInfo) -> Result<(), String> {
+        apply(self, every_setting(settings.clone())).map_err(|cause| cause.0)
+    }
+}
+
+fn every_setting(settings: ParameterSettingsInfo) -> ParameterSettingsUpdateArgs {
+    let text = |value| Some(Box::new(value));
+    ParameterSettingsUpdateArgs {
+        linear_standard_tolerance: text(settings.linear_standard_tolerance),
+        angular_standard_tolerance: text(settings.angular_standard_tolerance),
+        use_standard_tolerances: Some(Box::new(settings.use_standard_tolerances)),
+        export_standard_tolerances: Some(Box::new(settings.export_standard_tolerances)),
+        linear_dimension_precision: Some(Box::new(settings.linear_dimension_precision)),
+        angular_dimension_precision: Some(Box::new(settings.angular_dimension_precision)),
+        dimension_display_type: text(settings.dimension_display_type),
+        display_parameter_as_expression: Some(Box::new(settings.display_parameter_as_expression)),
+    }
+}
 
 pub(super) fn apply(
     parameters: &mut ParameterCollection<u64>,

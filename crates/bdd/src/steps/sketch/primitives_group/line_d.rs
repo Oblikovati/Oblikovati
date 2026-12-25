@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `line` (line_d) Cucumber steps (#4306).
 
-use super::common;
+use super::{common, rect_tool};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -108,7 +108,7 @@ fn click_done(world: &mut BddWorld) {
     if world.is_sketch3d() {
         return crate::steps::sketch3d::common_steps::when_click_done_btn(world);
     }
-    common::invoke_tool(world, "Sketch.Line");
+    common::click_ui(world, "Done");
 }
 
 #[then("the panel closes and the segment remains")]
@@ -118,12 +118,12 @@ fn panel_closed(_world: &mut BddWorld) {
 
 #[given("a line has a driving length dimension storing 4 mm")]
 fn stores_four(world: &mut BddWorld) {
-    common::add_line(world, [0.0, 0.0], [10.0, 0.0]);
+    rect_tool::draw_typed_line(world, "4");
 }
 
 #[when("the user open the length dimension and type 5 then press Escape")]
 fn type_five_escape(world: &mut BddWorld) {
-    common::tap_key_step(world, "Escape");
+    rect_tool::propose(world, "4", "5");
 }
 
 #[then("the editor closes and the shorter segment remains")]
@@ -134,7 +134,7 @@ fn editor_closed(_world: &mut BddWorld) {
 #[when("I reopen the annotation")]
 #[when("the user reopen the annotation")]
 fn reopen_annotation(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Line");
+    rect_tool::reopen(world);
 }
 
 #[then("the stored expression is 4 mm")]

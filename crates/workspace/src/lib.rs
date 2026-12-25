@@ -6,11 +6,15 @@
 mod addin_events;
 mod appearance_editing;
 mod body_rows;
+mod chamfer_edge;
 mod client_graphics;
 mod derived_sources;
 mod derived_tables;
 mod design_view_display;
 mod dispatch;
+mod drawing_items;
+mod drawing_models;
+mod drawing_save;
 mod drawing_section_line;
 mod drawing_sheet_scene;
 mod drawing_text_values;
@@ -33,6 +37,7 @@ mod saved_options;
 mod selection;
 mod session;
 mod shell_state;
+mod sketch_owner;
 mod types;
 mod update_slice;
 mod wire_extensions;
@@ -40,11 +45,15 @@ mod workspace;
 mod workspace_accessors;
 mod workspace_addin_panels;
 mod workspace_assembly_commit;
+mod workspace_assembly_features;
 mod workspace_assembly_resolve;
 mod workspace_background;
+mod workspace_bill;
 mod workspace_camera;
 mod workspace_catalog;
 mod workspace_component_facts;
+mod workspace_component_items;
+mod workspace_component_patterns;
 mod workspace_component_pick;
 mod workspace_component_place;
 mod workspace_components;
@@ -73,11 +82,13 @@ mod workspace_sketch_annotations;
 mod workspace_sketch_choice;
 mod workspace_sketch_commit;
 mod workspace_sketch_format;
+mod workspace_sketch_measure;
 mod workspace_sketch_pick;
 mod workspace_sketch_queries;
 mod workspace_sketch_reports;
 mod workspace_sketch_selection;
 mod workspace_sketch_snap;
+mod workspace_sketch_steps;
 mod workspace_state;
 mod workspace_templates;
 mod workspace_tool_commit;
@@ -88,6 +99,8 @@ mod workspace_work_overlay;
 #[cfg(test)]
 use tempfile as _;
 
+#[cfg(test)]
+mod apply_again_tests;
 #[cfg(test)]
 mod coverage_unit_tests;
 #[cfg(test)]
@@ -120,13 +133,12 @@ pub use drawing_views::DrawingViewLocation;
 pub use events::{DomainEvent, DomainEventBus};
 pub use host::{WorkspaceHost, decode_wire_arguments, encode_wire_reply};
 pub use oblikovati_assembly::{
-    RelationshipChange, RelationshipKey, RelationshipRecord, RelationshipRequest,
+    PatternLayout, RelationshipChange, RelationshipKey, RelationshipRecord, RelationshipRequest,
 };
 pub use oblikovati_parameters::ParameterSheet;
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};
 pub use preferences::ApplicationOptions;
 pub use project::DesignProject;
-pub use propagation::WorkspaceDependencies;
 pub use session::OpenDocument;
 pub use update_slice::CheckForUpdatesSlice;
 pub use workspace::{CameraState, Workspace, WorkspaceError};

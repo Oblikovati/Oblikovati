@@ -114,6 +114,10 @@ impl ViewportMenuUi {
         let menu = state.viewport_menu.as_ref();
         let menu = menu.filter(|menu| shows_sectors(menu, look) || !menu.rows.is_empty());
         let token = menu.map(|menu| menu.token);
+        // A press that the window did not show yet would close the new menu.
+        if token.is_some() && token != self.opened && crate::widget_abi::input_waits(ui) {
+            return;
+        }
         let flicked = menu.and_then(|menu| self.flicked_action(state, menu, look));
         if self.opened.is_none() && token.is_none() {
             self.is_shown = false;
@@ -292,8 +296,6 @@ fn draw_row(
     if item.enabled(enabled).build() {
         actions.push(row.action.clone());
     }
-    let role = crate::GuiAccessibleRole::Button;
-    crate::accessibility::record_last_item(ui, role, &row.label, enabled);
 }
 
 /// A row that opens more rows beside it.

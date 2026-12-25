@@ -100,6 +100,15 @@ fn nearest(hits: Vec<(f64, SpatialHit)>) -> Option<SpatialHit> {
 }
 
 impl SpatialSketch {
+    /// The chords of each curve that has a shape. One read for all is faster than one for each.
+    pub(crate) fn curve_paths(&self) -> std::collections::BTreeMap<u64, Vec<[f64; 3]>> {
+        let strokes = SpatialStrokes::capture(self).strokes(PICK_DEFLECTION);
+        let shown = strokes.into_iter();
+        shown
+            .filter_map(|(entity, path)| Some((entity.0, path.ok()?)))
+            .collect()
+    }
+
     /// The points of one curve, with a chord height of at most `deflection` cm on round curves;
     /// `None` when the sketch has no such curve or the curve has no shape.
     ///

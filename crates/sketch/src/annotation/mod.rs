@@ -5,7 +5,9 @@ mod anchors;
 mod dimension_line;
 mod dimension_text;
 mod placement;
+mod preview;
 mod relation_marks;
+mod spatial_marks;
 
 #[cfg(test)]
 mod annotation_tests;
@@ -13,11 +15,15 @@ mod annotation_tests;
 mod dimension_label_tests;
 #[cfg(test)]
 mod document_mark_tests;
+#[cfg(test)]
+mod preview_tests;
 
 use crate::document_sketch::{DocumentSketches, PlacedSketch};
 use crate::presentation::ResolvedFrame;
 use crate::sketch::{FreedomIndicatorKind, PlanarConstraint, SketchConstraintId};
+pub(crate) use anchors::line_ends;
 use dimension_line::measurement_line;
+pub(crate) use dimension_line::sector_signs;
 use dimension_text::{DimensionReading, DimensionText};
 use oblikovati_command_core::{SketchAnnotation, SketchDimensionLabel};
 use oblikovati_parameters::ParameterSheet;
@@ -34,7 +40,7 @@ struct SketchAnnotator<'a> {
 }
 
 impl DocumentSketches {
-    /// The labels and marks of each visible 2D sketch, in model space.
+    /// The labels and marks of each visible 2D sketch and of the open 3D sketch, in model space.
     ///
     /// `resolve` gives the frame of a sketch. An item that cannot be shown becomes a
     /// `SketchAnnotation::Declined` with its reason.
@@ -65,6 +71,7 @@ impl DocumentSketches {
                 Err(cause) => annotations.push(declined(sketch, cause)),
             }
         }
+        annotations.extend(self.spatial_marks());
         annotations
     }
 }
@@ -163,6 +170,13 @@ impl SketchAnnotator<'_> {
         };
         label.basic_box = basic_box;
         label.unit = reading.unit();
+        // The parameter of a driven dimension keeps its old source, thus only the size is true.
+        let expression = if label.driven {
+            let shown = self.parameters.units().format_display(measured);
+            shown.map_err(|cause| cause.to_string())?
+        } else {
+            expression
+        };
         label.parameter = state.name.clone();
         label.expression = expression;
         Ok(())

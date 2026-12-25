@@ -7,6 +7,7 @@ use crate::{
         DrawingAnnotationDefinition, DrawingDocument, DrawingRevisionRow, DrawingSheetSketch,
         DrawingSheetSketchEntity, parse_geometric_characteristic, parse_material_removal,
     },
+    models::DrawingModels,
     slices::{
         wire::{decode_json, encode_json, wire_err},
         wire_sheets::annotation_reply,
@@ -119,7 +120,7 @@ fn handle_add_custom_table(doc: &mut DrawingDocument, json: &str) -> Result<Stri
     let ann = doc
         .add_custom_table(&args.name, [args.xmm, args.ymm], headers, rows)
         .map_err(|e| wire_err("addCustomTable", e))?;
-    annotation_reply(doc, None, &ann)
+    annotation_reply(doc, &DrawingModels::default(), &ann)
 }
 
 fn handle_add_parts_list(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
@@ -134,7 +135,7 @@ fn handle_add_parts_list(doc: &mut DrawingDocument, json: &str) -> Result<String
         .map_err(|e| wire_err("addPartsList", e))?;
     doc.add_annotation_definition(sheet, ann.clone())
         .map_err(|e| wire_err("addPartsList", e))?;
-    annotation_reply(doc, None, &ann)
+    annotation_reply(doc, &DrawingModels::default(), &ann)
 }
 
 fn handle_add_rev_table(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
@@ -152,7 +153,7 @@ fn handle_add_rev_table(doc: &mut DrawingDocument, json: &str) -> Result<String,
     let ann = doc
         .add_revision_table(&args.name, [args.xmm, args.ymm], rows)
         .map_err(|e| wire_err("addRevisionTable", e))?;
-    annotation_reply(doc, None, &ann)
+    annotation_reply(doc, &DrawingModels::default(), &ann)
 }
 
 fn handle_add_rev_tag(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
@@ -160,7 +161,7 @@ fn handle_add_rev_tag(doc: &mut DrawingDocument, json: &str) -> Result<String, D
     let ann = doc
         .add_revision_tag(&args.name, [args.xmm, args.ymm], &args.revision)
         .map_err(|e| wire_err("addRevisionTag", e))?;
-    annotation_reply(doc, None, &ann)
+    annotation_reply(doc, &DrawingModels::default(), &ann)
 }
 
 fn handle_add_rev_cloud(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
@@ -174,7 +175,7 @@ fn handle_add_rev_cloud(doc: &mut DrawingDocument, json: &str) -> Result<String,
             &args.tag,
         )
         .map_err(|e| wire_err("addRevisionCloud", e))?;
-    annotation_reply(doc, None, &ann)
+    annotation_reply(doc, &DrawingModels::default(), &ann)
 }
 
 fn handle_add_datum(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
@@ -182,7 +183,7 @@ fn handle_add_datum(doc: &mut DrawingDocument, json: &str) -> Result<String, Dom
     let ann = doc
         .add_datum_feature(&args.name, [args.xmm, args.ymm], &args.letter)
         .map_err(|e| wire_err("addDatumFeature", e))?;
-    annotation_reply(doc, None, &ann)
+    annotation_reply(doc, &DrawingModels::default(), &ann)
 }
 
 fn handle_add_fcf(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
@@ -198,7 +199,7 @@ fn handle_add_fcf(doc: &mut DrawingDocument, json: &str) -> Result<String, Domai
             args.datums.unwrap_or_default(),
         )
         .map_err(|e| wire_err("addFeatureControlFrame", e))?;
-    annotation_reply(doc, None, &ann)
+    annotation_reply(doc, &DrawingModels::default(), &ann)
 }
 
 fn handle_add_surface_texture(
@@ -216,7 +217,7 @@ fn handle_add_surface_texture(
     let ann = doc
         .add_surface_texture(&args.name, [args.xmm, args.ymm], &args.roughness, removal)
         .map_err(|e| wire_err("addSurfaceTexture", e))?;
-    annotation_reply(doc, None, &ann)
+    annotation_reply(doc, &DrawingModels::default(), &ann)
 }
 
 fn handle_add_sketch(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {

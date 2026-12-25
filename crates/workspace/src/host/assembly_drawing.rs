@@ -9,7 +9,7 @@ use oblikovati_api::{Error, wire::*};
 use oblikovati_assembly::{
     ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblyCommandSlice, AssemblySources,
 };
-use oblikovati_drawing::{DRAWING_COMMAND_METHODS, DrawingCommandSlice};
+use oblikovati_drawing::{DRAWING_COMMAND_METHODS, DrawingCommandSlice, DrawingModels};
 use oblikovati_foundation::{DocumentId, GuidSource};
 use oblikovati_parameters::{ParameterSheet, ParameterValue};
 use oblikovati_part::EvaluatedPart;
@@ -188,8 +188,6 @@ fn is_assembly_read_only(method: &str) -> bool {
         method,
         METHOD_ASSEMBLY_OCCURRENCES
             | METHOD_ASSEMBLY_OPTIONS_GET
-            | METHOD_ASSEMBLY_BOM_VIEW
-            | METHOD_ASSEMBLY_BOM_EXPORT
             | METHOD_ASSEMBLY_CONSTRAINTS_LIST
             | METHOD_ASSEMBLY_CONSTRAINTS_HEALTH
             | METHOD_ASSEMBLY_JOINTS_LIST
@@ -217,6 +215,11 @@ fn dispatch_assembly(
         return super::occurrence_tree::occurrences(ws, id);
     }
     let json = request_str(request)?;
+    if is_bill_query(method) {
+        let reply = ws.bill_reply(id, method, json);
+        let reply = reply.map_err(|cause| Error(cause.to_string()))?;
+        return Ok(reply.into_bytes());
+    }
     let sources = ws.assembly_sources(id);
     if is_assembly_read_only(method) {
         let reply = dispatch_assembly_query(ws, id, &sources, method, json)?;
@@ -230,6 +233,13 @@ fn dispatch_assembly(
         })
         .map_err(|e| Error(e.to_string()))?;
     feature_reply(ws, id, method, reply.into_bytes())
+}
+
+fn is_bill_query(method: &str) -> bool {
+    matches!(
+        method,
+        METHOD_ASSEMBLY_BOM_VIEW | METHOD_ASSEMBLY_BOM_EXPORT
+    )
 }
 
 /// Only the evaluated assembly knows if a feature could change its components.
@@ -276,19 +286,16 @@ fn dispatch_drawing(
         let reply = reply.map_err(|cause| Error(cause.to_string()))?;
         return Ok(reply.into_bytes());
     }
-    let source_part = resolve_drawing_source_part(ws, id)?;
+    let drawing = ws.require_drawing(id).map_err(|e| Error(e.to_string()))?;
+    let drawing = drawing.document().clone();
+    let open = ws.drawing_models(id, &drawing);
+    let open = open.map_err(|e| Error(e.to_string()))?;
+    let models = open.models();
     let source_params = resolve_drawing_source_params(ws, id);
     if is_drawing_read_only(method) {
-        return dispatch_drawing_query(
-            ws,
-            id,
-            source_part.as_deref(),
-            &source_params,
-            method,
-            json,
-        );
+        return dispatch_drawing_query(ws, id, &models, &source_params, method, json);
     }
-    edit_drawing_wire(ws, id, source_part.as_deref(), &source_params, method, json)
+    edit_drawing_wire(ws, id, &models, &source_params, method, json)
 }
 
 /// Point the drawing at another model; `json` is a `SetModelReferenceArgs`.
@@ -297,26 +304,21 @@ pub(super) fn set_drawing_model(
     id: DocumentId,
     json: &str,
 ) -> Result<(), Error> {
-    edit_drawing_wire(ws, id, None, &[], METHOD_DRAWING_SET_MODEL_REFERENCE, json).map(|_| ())
+    let none = DrawingModels::default();
+    edit_drawing_wire(ws, id, &none, &[], METHOD_DRAWING_SET_MODEL_REFERENCE, json).map(|_| ())
 }
 
 fn edit_drawing_wire(
     ws: &mut WorkspaceState,
     id: DocumentId,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     source_params: &[(String, oblikovati_foundation::Quantity)],
     method: &str,
     json: &str,
 ) -> Result<Vec<u8>, Error> {
     let (reply, _) = ws
         .edit_drawing(id, method, |doc| {
-            DrawingCommandSlice::dispatch_wire_with_params(
-                doc,
-                source_part,
-                source_params,
-                method,
-                json,
-            )
+            DrawingCommandSlice::dispatch_wire_with_params(doc, models, source_params, method, json)
         })
         .map_err(|e| Error(e.to_string()))?;
     if method == METHOD_DRAWING_SET_MODEL_REFERENCE {
@@ -328,7 +330,7 @@ fn edit_drawing_wire(
 fn dispatch_drawing_query(
     ws: &WorkspaceState,
     id: DocumentId,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     source_params: &[(String, oblikovati_foundation::Quantity)],
     method: &str,
     json: &str,
@@ -338,7 +340,7 @@ fn dispatch_drawing_query(
         .and_then(OpenDocument::as_drawing)
         .ok_or_else(|| Error("drawing: active document must be a Drawing".into()))?
         .document();
-    DrawingCommandSlice::dispatch_query_with_params(doc, source_part, source_params, method, json)
+    DrawingCommandSlice::dispatch_query_with_params(doc, models, source_params, method, json)
         .map(String::into_bytes)
         .map_err(|e| Error(e.to_string()))
 }
@@ -347,7 +349,9 @@ fn resolve_drawing_source_params(
     ws: &WorkspaceState,
     drawing_id: DocumentId,
 ) -> Vec<(String, oblikovati_foundation::Quantity)> {
-    let Some(src) = ws.dependencies().primary_source_of(drawing_id) else {
+    let drawing = ws.require_drawing(drawing_id).ok();
+    let source = drawing.and_then(|it| ws.own_model_of(drawing_id, it.document()));
+    let Some(src) = source else {
         return Vec::new();
     };
     ws.document(src)
@@ -390,17 +394,6 @@ fn scaled_positive_quantity(
         scaled.value *= scale;
     }
     Some(scaled)
-}
-
-/// The model of a drawing when it is a part, evaluated as its document is now.
-fn resolve_drawing_source_part(
-    ws: &mut WorkspaceState,
-    drawing_id: DocumentId,
-) -> Result<Option<Arc<EvaluatedPart>>, Error> {
-    match ws.dependencies().primary_source_of(drawing_id) {
-        Some(source) => evaluated_source_part(ws, source),
-        None => Ok(None),
-    }
 }
 
 /// The current result of the part `src`; an assembly has none.

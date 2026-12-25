@@ -8,12 +8,12 @@ use crate::{
     seq_guids::SeqGuids,
 };
 use oblikovati_api::wire::*;
-use oblikovati_storage::MemoryDocumentFiles;
+use oblikovati_storage::NativeDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
 use serde_json::{Value, json};
 
 fn with_host(check: impl FnOnce(&dyn oblikovati_api::client::Caller)) {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut ws = Workspace::new(NativeDocumentFiles);
     let mut guids = SeqGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "0.171.0");
     create_document(&host, "part", "Part1");
@@ -76,7 +76,7 @@ fn a_lighting_style_replaces_the_lights_and_the_view_shadows() {
 
 #[test]
 fn unavailable_operations_give_a_named_error_and_are_not_listed_as_supported() {
-    let supported = WorkspaceHost::<MemoryDocumentFiles>::supported_methods();
+    let supported = WorkspaceHost::<NativeDocumentFiles>::supported_methods();
     with_host(|host| {
         for method in [
             METHOD_SHEET_METAL_UNFOLD,

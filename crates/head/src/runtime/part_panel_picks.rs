@@ -14,10 +14,10 @@ const PICK_RADIUS_PIXELS: i32 = 8;
 
 /// One selector control of the open panel.
 #[derive(Clone)]
-struct SelectorField {
-    id: String,
+pub(super) struct SelectorField {
+    pub(super) id: String,
     label: String,
-    kind: SelectorKind,
+    pub(super) kind: SelectorKind,
     least: usize,
     most: Option<usize>,
     count: usize,
@@ -42,6 +42,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.pick_relationship_side(position);
             return true;
         }
+        if !over_ui && self.takes_pattern_items() {
+            self.pick_pattern_item(position);
+            return true;
+        }
         if over_ui || !(self.part_panel_is_open() || self.assembly_panel_takes_items()) {
             return false;
         }
@@ -51,10 +55,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = format!("{title} has no selection field");
             return true;
         };
-        self.status_message = match self.item_at(field.kind, position) {
-            Ok(Some(item)) => self.toggle_item(&field, item),
+        self.status_message = match self.items_for_click(&field, position) {
+            Ok(Some(items)) => self.toggle_items(&field, items),
             Ok(None) => {
-                let wanted = self.wanted_item(field.kind);
+                let wanted = match self.edge_group_rule(&field) {
+                    Some(_) => "face",
+                    None => self.wanted_item(field.kind),
+                };
                 format!(
                     "{}: no {wanted} at this point. Select a {wanted}.",
                     field.label
@@ -142,6 +149,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         false
     }
 
+    pub(super) fn edge_field(&self) -> Option<SelectorField> {
+        let spec = self.shell.property_panel().active_spec()?;
+        let mut fields = selector_fields(spec).into_iter();
+        fields.find(|field| field.kind == SelectorKind::Edge)
+    }
+
     /// The view line at a pixel, and the pick radius at its start with the growth per centimeter.
     pub(super) fn pick_sight(&self, at: [i32; 2]) -> Result<(ViewLine, [f64; 2]), String> {
         let seen = self.view_line_at(at)?;
@@ -166,21 +179,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         found.map_err(|cause| cause.to_string())
     }
 
-    /// Select `item`, or remove it when it is selected already. The answer is the status text.
     fn toggle_item(&mut self, field: &SelectorField, item: String) -> String {
-        let mut items = self.selected_items(&field.id);
-        let verb = match items.iter().position(|selected| *selected == item) {
-            Some(index) => {
-                items.remove(index);
-                "removed"
-            }
-            None => {
-                // A full selector takes the new item in place of its newest one.
-                items.truncate(field.most.unwrap_or(usize::MAX).saturating_sub(1));
-                items.push(item);
-                "selected"
-            }
+        self.toggle_items(field, vec![item])
+    }
+
+    /// Select the group, or remove it when all of it is selected already. The answer is the
+    /// status text.
+    fn toggle_items(&mut self, field: &SelectorField, clicked: Vec<String>) -> String {
+        let group = match self.with_edge_chain(field, clicked.clone()) {
+            Ok(group) => group,
+            Err(reason) => return reason,
         };
+        let before = self.selected_items(&field.id);
+        let mut items = before.clone();
+        let verb = if group.iter().all(|item| items.contains(item)) {
+            items.retain(|item| !group.contains(item));
+            "removed"
+        } else {
+            items.retain(|item| !group.contains(item));
+            // A full selector takes the new item in place of its newest one.
+            items.truncate(field.most.unwrap_or(usize::MAX).saturating_sub(1));
+            items.extend(group);
+            "selected"
+        };
+        if field.kind == SelectorKind::Edge {
+            self.note_clicked_edges(&before, &clicked, &items);
+        }
         let count = items.len();
         if let Err(reason) = self.store_items(&field.id, items) {
             return reason;
@@ -190,7 +214,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         format!("{}: {wanted} {verb}, {count} in the selection", field.label)
     }
 
-    fn store_items(&mut self, field: &str, items: Vec<String>) -> Result<(), String> {
+    pub(super) fn store_items(&mut self, field: &str, items: Vec<String>) -> Result<(), String> {
         let value = PanelValue::Selection(items.clone());
         if !self.has_tool() {
             self.assembly_viewport.set_items(field, items);
@@ -216,7 +240,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn selected_items(&self, field: &str) -> Vec<String> {
+    pub(super) fn selected_items(&self, field: &str) -> Vec<String> {
         let Some(tool) = self.workspace.repl().active_tool() else {
             return self.assembly_viewport.items(field).to_vec();
         };

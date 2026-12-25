@@ -3,7 +3,6 @@
 
 use super::{
     ENLARGEMENT, FENCE_MM, RIGHT_MM, assert_drawn, beside_parent, last_detail, place_detail,
-    place_top_base,
 };
 use crate::{
     steps::{
@@ -13,7 +12,9 @@ use crate::{
                 click_menu_item_live, list_views, refresh_drawing_state, right_click_until_widget,
             },
             panel_fields::{choose_option, enter_text},
-            view_ui::{click_button_of, confirm_view_panel, open_view, view_of_kind},
+            view_ui::{
+                click_button_of, confirm_view_panel, open_view, parent_view, place_large_base_view,
+            },
         },
         expect,
         shell::shared::click_control,
@@ -131,7 +132,7 @@ fn detail_has_connection(world: &mut BddWorld) {
 )]
 fn place_large_base(world: &mut BddWorld) {
     let model = "fixtures/cad/drawing-large-view/large-block.opd";
-    place_top_base(world, model, 0.01, [160.0, 140.0]);
+    place_large_base_view(world, model, "Top", [160.0, 220.0]);
 }
 
 #[given(
@@ -178,5 +179,5 @@ fn detail_is_smaller(world: &mut BddWorld) {
 
 #[then("the parent view remains visible")]
 fn parent_stays(world: &mut BddWorld) {
-    assert_drawn(world, &view_of_kind(world, "base"));
+    assert_drawn(world, &parent_view(world));
 }

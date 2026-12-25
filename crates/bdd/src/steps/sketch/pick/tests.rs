@@ -3,6 +3,8 @@
 use super::{
     chooser::candidate,
     dimension_node,
+    framing::extent,
+    sector::in_sector,
     shapes::{ScreenSketch, Side},
     view::SketchView,
 };
@@ -77,6 +79,7 @@ fn node(name: &str, role: &str) -> A11yNode {
         checked: false,
         focused: false,
         value: String::new(),
+        modal: false,
     }
 }
 
@@ -176,4 +179,49 @@ fn a_candidate_is_a_row_of_the_list() {
         "3. Curve (Sketch1)"
     );
     assert!(candidate(&nodes[..1], "Curve", 0).is_none());
+}
+
+#[test]
+fn the_view_frames_all_curves_with_their_radius() {
+    let shapes = [
+        entity("circle", &[[1.0, 1.0]], 2.0),
+        entity("line", &[[0.0, 0.0], [7.0, 1.0]], 0.0),
+    ];
+    assert_eq!(extent(&shapes), Some(([3.0, 1.0], 8.0)));
+    assert_eq!(extent(&[]), None);
+}
+
+#[test]
+fn a_place_is_in_one_pair_of_sectors_of_two_lines() {
+    // The second line goes up to the right on the screen, where y goes down.
+    let lines = [[[0.0, 0.0], [100.0, 0.0]], [[300.0, -100.0], [200.0, 0.0]]];
+    for (at, degrees) in [
+        ([300.0, -20.0], 45.0),
+        ([100.0, 20.0], 45.0),
+        ([200.0, -80.0], 135.0),
+        ([200.0, 80.0], 135.0),
+    ] {
+        assert!(in_sector(lines, degrees, at), "{at:?} in {degrees}");
+        assert!(!in_sector(lines, 180.0 - degrees, at), "{at:?}");
+    }
+}
+
+#[test]
+fn a_text_place_is_free_and_in_the_wanted_sector() {
+    let shapes = ScreenSketch {
+        lines: vec![
+            [[500.0, 400.0], [860.0, 400.0]],
+            [[500.0, 300.0], [860.0, 60.0]],
+        ],
+        ..Default::default()
+    };
+    let window = [0.0, 0.0, 1280.0, 800.0];
+    let lines = [shapes.lines[0], shapes.lines[1]];
+    let between = 100.0_f64.atan2(150.0).to_degrees();
+    for degrees in [between, 180.0 - between] {
+        let place = shapes.place_in_sector(window, &[], degrees).unwrap();
+        assert!(in_sector(lines, degrees, place), "{degrees}: {place:?}");
+        assert!(place[0] > 0.5 * window[2], "a panel covers {place:?}");
+    }
+    assert!(shapes.place_in_sector(window, &[], 90.0).is_err());
 }

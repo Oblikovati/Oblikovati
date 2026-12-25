@@ -4,12 +4,16 @@
 mod appearance_windows_tests;
 mod assembly_panels_tests;
 mod asset_panel_tests;
+mod bom_window_tests;
 mod browser_rows_tests;
 mod chrome_tests;
 mod component_menu_tests;
+mod component_pattern_tests;
+mod conflict_analysis_tests;
 mod coverage_render_tests;
 mod drawing_panels_tests;
 mod motion_window_tests;
+mod panel_input_tests;
 mod panel_tests;
 mod part_panels_tests;
 mod prompt_prefs_tests;

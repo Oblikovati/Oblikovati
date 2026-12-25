@@ -67,6 +67,12 @@ pub(in crate::steps::part) struct PlanarFace {
 }
 
 impl PlanarFace {
+    /// Whether this face is on the side of the origin that `side` gives and normal to it.
+    pub(in crate::steps::part) fn points_to(&self, side: [f64; 3]) -> bool {
+        let along: f64 = self.normal.iter().zip(side).map(|(a, b)| a * b).sum();
+        along.abs() > 0.999 && along * self.offset > 0.0 // tol:pick
+    }
+
     /// Whether this face lies on the plane with `normal` and `offset`. The surface normal can
     /// point into the body, thus both directions of the same plane agree.
     pub(in crate::steps::part) fn matches(&self, normal: [f64; 3], offset: f64, tol: f64) -> bool {

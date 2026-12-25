@@ -22,7 +22,7 @@ use oblikovati_storage::DocumentFiles;
 /// These tools use the position of the click, thus a selection is not sufficient for them.
 const CLICKED_POSITION_TOOLS: [&str; 3] = ["Sketch.Trim", "Sketch.Extend", "Sketch.Split"];
 
-const DIMENSION_TOOL: &str = "Sketch.Dimension";
+pub(crate) const DIMENSION_TOOL: &str = "Sketch.Dimension";
 
 /// The role of a pick that comes from the selection, and not from a click.
 const SELECTED_ENTITY_ROLE: &str = "selection";
@@ -39,12 +39,9 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(ws.selected_sketch_entities().is_empty());
     /// ```
     pub fn select_sketch_entity_at(&mut self, point: [f64; 2], radius: f64, extend: bool) {
-        let entity = self.sketch_entity_near(point, radius).map(|(id, _)| id);
-        let place = self.open_sketch();
-        match entity.zip(place) {
-            Some((entity, (document, sketch))) => {
-                self.choose_sketch_item(document, entity_prefix(sketch), entity, extend);
-            }
+        let near = self.sketch_entities_near(point, radius);
+        match near.first() {
+            Some((entity, _)) => drop(self.select_sketch_entity(*entity, extend)),
             None if !extend => drop(self.clear_selection()),
             None => {}
         }
@@ -61,7 +58,8 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(ws.selected_sketch_entities().is_empty());
     /// ```
     pub fn select_sketch_entity_for_menu(&mut self, point: [f64; 2], radius: f64) {
-        let entity = self.sketch_entity_near(point, radius).map(|(id, _)| id);
+        let near = self.sketch_entities_near(point, radius);
+        let entity = near.first().map(|(id, _)| *id);
         let selected = self.selected_sketch_entities();
         if entity.is_some_and(|entity| !selected.contains(&entity)) {
             self.select_sketch_entity_at(point, radius, false);
@@ -80,6 +78,27 @@ impl<F: DocumentFiles> Workspace<F> {
         self.selected_sketch_items(entity_prefix, |sketch, id| {
             sketch.entity_kind(SketchEntityId(id)).is_ok()
         })
+    }
+
+    /// Select an entity of the open sketch by its number. `extend` adds it to the selection or
+    /// takes it away. False when the open sketch does not have it.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(!ws.select_sketch_entity(4, false));
+    /// ```
+    pub fn select_sketch_entity(&mut self, entity: u64, extend: bool) -> bool {
+        let known = self.edited_geometry();
+        if !known.is_some_and(|sketch| sketch.entity_kind(SketchEntityId(entity)).is_ok()) {
+            return false;
+        }
+        let Some((document, sketch)) = self.open_sketch() else {
+            return false;
+        };
+        self.choose_sketch_item(document, entity_prefix(sketch), entity, extend);
+        true
     }
 
     /// Select a dimension or a relation of the open sketch by its number. `extend` adds it to the
@@ -176,11 +195,11 @@ impl<F: DocumentFiles> Workspace<F> {
         } else {
             "Delete Sketch Geometry"
         };
-        let deleted = self.state.edit_part(document, label, |part| {
+        let deleted = self.state.edit_sketch_owner(document, label, |part| {
             part.delete_sketch_items(sketch, &entities, &relations)
         })?;
         self.clear_selection();
-        Ok([deleted.0, relations.len()])
+        Ok([deleted, relations.len()])
     }
 
     /// Put the label of a dimension of the open sketch at `to`, in sketch centimeters, as one undo
@@ -203,13 +222,13 @@ impl<F: DocumentFiles> Workspace<F> {
             ))
         })?;
         let dimension = SketchConstraintId(dimension);
-        let edit = self.state.edit_part(document, "Move Dimension", |part| {
-            part.edit_sketches(|sketches, _, _| {
-                let moved = sketches.set_dimension_text_point(sketch, dimension, to);
-                moved.map_err(sketch_error)
+        self.state
+            .edit_sketch_owner(document, "Move Dimension", |part| {
+                part.edit_sketches(|sketches, _, _| {
+                    let moved = sketches.set_dimension_text_point(sketch, dimension, to);
+                    moved.map_err(sketch_error)
+                })
             })
-        });
-        edit.map(|_| ())
     }
 
     /// The selected dimensions of the open sketch, and for each one if it is driven.
@@ -250,10 +269,13 @@ impl<F: DocumentFiles> Workspace<F> {
             )
         })?;
         let driven = !selected.iter().all(|(_, driven)| *driven);
-        let edit = self.state.edit_part(document, "Driven Dimension", |part| {
-            let mut changed = selected.iter().filter(|(_, before)| *before != driven);
-            changed.try_for_each(|(id, _)| part.set_sketch_dimension_driven(sketch, *id, driven))
-        });
+        let edit = self
+            .state
+            .edit_sketch_owner(document, "Driven Dimension", |part| {
+                let mut changed = selected.iter().filter(|(_, before)| *before != driven);
+                changed
+                    .try_for_each(|(id, _)| part.set_sketch_dimension_driven(sketch, *id, driven))
+            });
         edit.map(|_| driven)
     }
 

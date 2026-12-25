@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Fillet setbacks and selection modes (`solid-model/fillet`, #4305).
 
-use crate::steps::expect;
+use super::fillet_core::{COMMAND, TITLE};
+use crate::steps::{
+    expect,
+    part::{panel, patterns_work_group::ops::assert_body_count, solid_pick},
+};
 use crate::{
     steps::part::shared::{
         accept_part_panel, assert_panel_closed, assert_widget_visible, cancel_part_panel,
@@ -70,43 +74,59 @@ fn edge1_3mm_edges2_3_2mm(world: &mut BddWorld) {
 #[when("I choose feature selection and click the extrusion")]
 #[when("I choose feature selection and click the block")]
 fn choose_feature_selection_and_click_block(world: &mut BddWorld) {
-    click_part_widget(world, "Fillet");
+    let (block, _) = panel::block_and_cylinders(world);
+    panel::choose(world, "Selection Mode", "Feature");
+    panel::press(world, "Edges", "button");
+    solid_pick::click_body(world, block);
 }
 
 #[then("the selection set shows 12 edges")]
-fn selection_set_shows_12_edges(_world: &mut BddWorld) {
-    expect::not_implemented("the selection set shows 12 edges");
+fn selection_set_shows_12_edges(world: &mut BddWorld) {
+    expect::field_value(world, "Edges", "12 (min 1)");
 }
 
 #[given(
     "Fillet is open on the two-body part with existing Extrude1, Extrusion2 and Fillet1 features"
 )]
 fn fillet_open_on_two_body_part(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Fillet", "Fillet");
+    expect::browser_rows(world, &["Extrude1", "Extrusion2", "Fillet1"], true);
+    assert_body_count(world, 2);
+    panel::open(world, COMMAND, TITLE);
 }
 
 #[when(
     "I cancel, reopen Fillet, choose edge-loop selection, and click the right side of the previously rounded body"
 )]
 fn cancel_reopen_loop_click_rounded_body(world: &mut BddWorld) {
-    cancel_part_panel(world);
+    panel::cancel(world, TITLE);
+    panel::open(world, COMMAND, TITLE);
+    panel::choose(world, "Selection Mode", "Loop");
+    panel::press(world, "Edges", "button");
+    let (_, cylinders) = panel::block_and_cylinders(world);
+    solid_pick::click_body(world, *cylinders.first().expect("the rounded body"));
 }
 
 #[then("the selection set shows five edges and a loop indicator")]
-fn selection_set_shows_5_edges_and_loop(_world: &mut BddWorld) {
-    expect::not_implemented("the selection set shows five edges and a loop indicator");
+fn selection_set_shows_5_edges_and_loop(world: &mut BddWorld) {
+    expect::field_value(world, "Edges", "5 (min 1)");
+    expect::field_value(world, "Selection Mode", "Loop");
 }
 
 #[given("I open Fillet, choose edge-loop selection, and select a loop on the solid")]
 fn open_fillet_loop_select_loop(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Fillet", "Fillet");
+    panel::open(world, COMMAND, TITLE);
+    panel::choose(world, "Selection Mode", "Loop");
+    panel::press(world, "Edges", "button");
+    let top = panel::top_face(world);
+    solid_pick::click_face(world, 0, &top);
+    expect::field_value(world, "Edges", "4 (min 1)");
 }
 
 #[when("I choose the solid selection control and click a solid body")]
 fn choose_solid_selection_and_click_body(world: &mut BddWorld) {
-    click_part_widget(world, "Fillet");
+    panel::choose(world, "Selection Mode", "Solid");
+    solid_pick::click_body(world, 0);
+    expect::field_value(world, "Edges", "12 (min 1)");
 }
 
 #[then("the panel lists 1 Solid and displays separate edge groups with radius fields")]

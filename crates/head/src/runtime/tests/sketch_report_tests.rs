@@ -19,7 +19,9 @@ fn add_rectangle(rt: &mut Runtime) {
 /// The Command Window text that enters each position.
 fn enter(rt: &mut Runtime, points: &[&str]) {
     for point in points {
-        rt.handle_shell_action(&GuiShellAction::EnterPrecisePoint((*point).into()));
+        if let Err(refused) = rt.enter_precise_point(point) {
+            rt.status_message = refused;
+        }
     }
 }
 

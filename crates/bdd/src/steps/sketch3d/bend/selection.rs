@@ -75,12 +75,7 @@ fn no_sketch_command_active(world: &mut BddWorld) {
 #[given(expr = "no sketch command is active and geometric constraints are {word}")]
 fn no_command_and_constraints_visibility(world: &mut BddWorld, visibility: String) {
     tap_key_checked(world, "Escape");
-    let label = if visibility == "shown" {
-        "Show All Constraints"
-    } else {
-        "Hide All Constraints"
-    };
-    click_control(world, label);
+    crate::steps::sketch3d::show_constraints::set_all_marks(world, visibility == "shown");
 }
 
 #[when("the user right-clicks an unobstructed interior portion of the rounded bend")]
@@ -174,7 +169,7 @@ fn view_presents_bend_and_line_close(world: &mut BddWorld) {
 #[when("the user clicks near their visible junction and opens the candidate list")]
 fn click_near_junction_and_open_candidates(world: &mut BddWorld) {
     click_viewport(world, 25, 0);
-    click_control(world, "Select Other");
+    click_control(world, "Show candidates");
 }
 
 #[then("the list contains two Curve entries for Empty3DSketch")]
@@ -235,7 +230,7 @@ fn radius_leader_and_value_visible_unselected(world: &mut BddWorld) {
 
 #[given("the user shows all geometric constraints")]
 fn show_all_geometric_constraints(world: &mut BddWorld) {
-    click_control(world, "Show All Constraints");
+    crate::steps::sketch3d::show_constraints::set_all_marks(world, true);
 }
 
 #[given("an axis-alignment glyph is visible beside an adjoining straight segment")]

@@ -94,3 +94,24 @@ fn insert_control_value(control: &PanelControlSpec, out: &mut BTreeMap<String, P
         | PanelControlSpec::Table { .. } => {}
     }
 }
+
+/// What the active tool does with the next pick.
+///
+/// # Example
+/// ```
+/// use oblikovati_command_core::SketchPickCheck;
+/// let zero_width = SketchPickCheck::Refused { field: Some("secondary"), reason: None };
+/// assert_ne!(zero_width, SketchPickCheck::Fits);
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SketchPickCheck {
+    /// The tool takes the pick.
+    Fits,
+    /// The step stays active. `field` has a typed size that the shape cannot have.
+    Refused {
+        field: Option<&'static str>,
+        reason: Option<String>,
+    },
+    /// The user typed a zero size for a rectangle: the tool starts again and draws nothing.
+    DrawsNothing,
+}

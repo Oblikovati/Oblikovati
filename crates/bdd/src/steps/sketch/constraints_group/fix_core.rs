@@ -96,7 +96,7 @@ fn padlock_glyph_appears(world: &mut BddWorld) {
 
 #[when("Control+Z is pressed")]
 fn control_z_pressed(world: &mut BddWorld) {
-    common::apply_constraint(world, "ground", 1);
+    common::undo_step(world);
 }
 
 #[then("its padlock glyph disappears")]

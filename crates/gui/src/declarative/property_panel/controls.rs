@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Stateless ImGui control, diagnostic, and lifecycle action renderers for [`PropertyPanelSpec`].
 
-use super::{CustomViewDrawer, PropertyPanelEvent};
+use super::{
+    CustomViewDrawer, PropertyPanelEvent,
+    inputs::{FieldStates, draw_text_input},
+};
 use crate::accessible_controls::AccessibleControls;
 use imgui::{CollapsingHeader, StyleColor, Ui};
 use oblikovati_command_core::{
@@ -9,7 +12,6 @@ use oblikovati_command_core::{
     SelectorKind,
 };
 use oblikovati_foundation::{Diagnostic, Severity};
-use std::collections::BTreeSet;
 
 pub(super) fn draw_presets(ui: &Ui, presets: &[PanelPreset], events: &mut Vec<PropertyPanelEvent>) {
     if presets.is_empty() {
@@ -53,7 +55,7 @@ fn draw_preset_button(
 pub(super) fn draw_section(
     ui: &Ui,
     section: &mut PanelSection,
-    disabled: &BTreeSet<String>,
+    fields: &FieldStates<'_>,
     active_selector: &mut Option<String>,
     custom_drawer: &mut Option<CustomViewDrawer<'_>>,
     events: &mut Vec<PropertyPanelEvent>,
@@ -73,9 +75,11 @@ pub(super) fn draw_section(
         return;
     }
     for control in &mut section.controls {
-        let is_disabled = disabled.contains(control.id());
-        let _state = ui.begin_disabled(is_disabled);
-        draw_control(ui, control, active_selector, custom_drawer, events);
+        let _state = ui.begin_disabled(fields.disabled.contains(control.id()));
+        let _refused = fields.refusal_color(ui, control.id());
+        if !draw_text_input(ui, control, fields.live, events) {
+            draw_control(ui, control, active_selector, custom_drawer, events);
+        }
     }
 }
 
@@ -107,7 +111,9 @@ fn draw_control(
             expression,
             parameter_menu,
             ..
-        } => draw_quantity_input(ui, id, label, expression, *parameter_menu, events),
+        } => {
+            super::inputs::draw_quantity_input(ui, (id, label), expression, *parameter_menu, events)
+        }
         PanelControlSpec::EnumChoice {
             id,
             label,
@@ -134,12 +140,6 @@ fn draw_simple_control(
                 });
             }
         }
-        PanelControlSpec::TextInput {
-            id,
-            label,
-            value,
-            required,
-        } => draw_text_input(ui, id, label, value, *required, events),
         PanelControlSpec::CustomView { label, view_id, .. } => {
             draw_custom_view(ui, label, view_id, custom_drawer);
         }
@@ -222,40 +222,6 @@ fn draw_selector(
 fn draw_clear_button(ui: &Ui, id: &str, label: &str) -> bool {
     ui.same_line();
     ui.sign_button(format!("x##clear-{id}"), &format!("Clear {label}"), [0.; 2])
-}
-
-fn draw_quantity_input(
-    ui: &Ui,
-    id: &str,
-    label: &str,
-    expression: &mut String,
-    parameter_menu: bool,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    ui.set_next_item_width(160.);
-    let changed = ui
-        .input_text(format!("{label}##qty-{id}"), expression)
-        .build();
-    crate::accessibility::record_input(ui, label, expression, true);
-    if changed {
-        events.push(PropertyPanelEvent::FieldChanged {
-            field_id: id.to_owned(),
-            value: PanelValue::Expression(expression.clone()),
-        });
-    }
-    if parameter_menu {
-        draw_parameter_menu(ui, id);
-    }
-}
-
-fn draw_parameter_menu(ui: &Ui, id: &str) {
-    ui.same_line();
-    if ui.small_push_button(format!("fx##fx-{id}")) {
-        ui.open_popup(format!("##fx-popup-{id}"));
-    }
-    if let Some(_popup) = ui.popup_menu(format!("##fx-popup-{id}")) {
-        ui.muted_text("Enter expression or parameter name");
-    }
 }
 
 fn draw_enum_choice(
@@ -349,30 +315,6 @@ fn draw_combo_choice(
     let changed = list.choose(&mut current, options);
     if changed && let Some(chosen) = options.get(current) {
         push_choice_event(id, chosen, selected, events);
-    }
-}
-
-fn draw_text_input(
-    ui: &Ui,
-    id: &str,
-    label: &str,
-    value: &mut String,
-    required: bool,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    let display = if required {
-        format!("{label} *##txt-{id}")
-    } else {
-        format!("{label}##txt-{id}")
-    };
-    ui.set_next_item_width(180.);
-    let changed = ui.input_text(&display, value).build();
-    crate::accessibility::record_input(ui, label, value, true);
-    if changed {
-        events.push(PropertyPanelEvent::FieldChanged {
-            field_id: id.to_owned(),
-            value: PanelValue::Text(value.clone()),
-        });
     }
 }
 

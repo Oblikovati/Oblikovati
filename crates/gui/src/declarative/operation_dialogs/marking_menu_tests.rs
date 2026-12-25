@@ -139,3 +139,25 @@ fn a_drag_with_the_right_button_starts_the_command_in_its_direction() {
         assert_eq!(found, run("Create.Revolve"), "at press: {opens_at_press}");
     }
 }
+
+/// A slow frame can get a click and a right-click together. The window opens the menu at once, but
+/// it shows one button change in each frame, and the later press closed the menu (#4439).
+#[test]
+fn a_menu_stays_open_when_earlier_clicks_arrive_with_it() {
+    let mut fixture = opened(MarkingMenuStyle::IconAndText);
+    let menu = fixture.request.commands.viewport_menu.take();
+    let mut none = Vec::new();
+    for _ in 0..3 {
+        fixture.frame(&[GuiInputEvent::PointerMoved(CURSOR)], &mut none);
+    }
+    let menu = menu.map(|menu| GuiViewportMenu { token: 2, ..menu });
+    fixture.request.commands.viewport_menu = menu;
+    let clicks = [GuiPointerButton::Left, GuiPointerButton::Right].map(|button| {
+        [true, false].map(|pressed| GuiInputEvent::PointerButton { button, pressed })
+    });
+    fixture.frame(clicks.as_flattened(), &mut none);
+    for _ in 0..6 {
+        fixture.frame(&[], &mut none);
+    }
+    assert_eq!(fixture.choose([90., 0.]), run("Create.Revolve"));
+}

@@ -4,7 +4,7 @@
 
 use crate::sketch_bench::SketchBench;
 use oblikovati_api::wire::*;
-use oblikovati_command_core::ToolLaunchMode;
+use oblikovati_command_core::{PanelValue, ToolLaunchMode};
 use serde_json::{Value, json};
 
 const RADIUS_CM: f64 = 0.1;
@@ -90,4 +90,36 @@ fn sketch_settings_are_saved_and_undone_with_the_document() {
     );
     let opened = bench.ok(METHOD_DOCUMENT_GET_SKETCH_SETTINGS, json!({}));
     assert_eq!(opened, settings);
+}
+
+/// The tools took the position on the curve beside the end, thus the new line did not join it.
+#[test]
+fn a_line_starts_exactly_at_the_end_of_another_line() {
+    let mut bench = SketchBench::open();
+    bench.add("line", json!({"points": [[0.0, 0.0], [4.03, 1.0]]}));
+    let points = draw_line(&mut bench, [[4.0, 0.98], [6.0, 6.0]]);
+    assert_eq!(points[0], json!([4.03, 1.0]));
+}
+
+#[test]
+fn a_tool_that_holds_points_takes_the_end_and_a_tool_that_cuts_takes_the_curve() {
+    let mut bench = SketchBench::open();
+    let ends = json!({"points": [[0.0, 0.0], [4.0, 1.0]]});
+    let (line, points) = bench.add_with_points("line", ends);
+    let mut picked = |command: &str| {
+        let started = bench
+            .workspace
+            .start_command_in_repl(command, ToolLaunchMode::Create);
+        started.expect("tool");
+        bench
+            .workspace
+            .pick_with_sketch_tool([3.98, 0.99], RADIUS_CM);
+        let tool = bench.workspace.repl().active_tool().expect("tool waits");
+        match &tool.commit_values()["entities"] {
+            PanelValue::Selection(ids) => ids.clone(),
+            other => panic!("{command}: expected a selection, got {other:?}"),
+        }
+    };
+    assert_eq!(picked("Sketch.Dimension"), [points[1].to_string()]);
+    assert_eq!(picked("Sketch.Tangent"), [line.to_string()]);
 }

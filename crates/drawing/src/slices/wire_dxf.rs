@@ -38,7 +38,10 @@ pub(super) fn build_active_sheet_dxf(
     draw_frame(&mut writer, doc, index, size);
     let mut bounds = BTreeMap::new();
     for (index, view) in sheet.views.iter().enumerate() {
-        let geometry = view_geometry(view, model.projected.get(index));
+        let geometry = view_geometry(
+            view,
+            super::sheet_drawing::shown_curves(model.projected.get(index)),
+        );
         let corners = draw_view(&mut writer, view, &geometry);
         bounds.extend(corners.map(|corners| (view.name.clone(), corners)));
     }
@@ -46,7 +49,7 @@ pub(super) fn build_active_sheet_dxf(
     draw_sheet_sketches(&mut writer, sheet);
     draw_annotations(&mut writer, doc, index, &bounds);
     draw_parts_lists(&mut writer, sheet, model);
-    for now in followed_dimensions(doc, index, model.part) {
+    for now in followed_dimensions(doc, index, &model.models) {
         draw_dimension(&mut writer, doc, &now.dimension, SheetInk::Dimension);
     }
     Ok(writer.finish())
@@ -68,7 +71,8 @@ fn layer(ink: SheetInk) -> &'static str {
         SheetInk::Visible | SheetInk::Symbol => "VISIBLE",
         SheetInk::Sketch => "SKETCH",
         SheetInk::Annotation => "ANNOTATIONS",
-        SheetInk::Dimension | SheetInk::Lost => "DIMENSIONS",
+        SheetInk::Overlay => "OVERLAY",
+        SheetInk::Dimension | SheetInk::Lost | SheetInk::Selected => "DIMENSIONS",
     }
 }
 

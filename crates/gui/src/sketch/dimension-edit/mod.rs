@@ -22,6 +22,14 @@ pub struct GuiDimensionValue {
     pub constraint: u64,
     pub expression: String,
 }
+/// The owner asks to open the editor of a new dimension. Each request has a new `serial`, thus the
+/// editor opens one time for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GuiDimensionValueRequest {
+    pub serial: u64,
+    pub sketch: u64,
+    pub constraint: u64,
+}
 /// The open editor; closing it by any route drops what was typed.
 #[derive(Default)]
 pub(crate) struct GuiDimensionValueEditor {
@@ -29,6 +37,8 @@ pub(crate) struct GuiDimensionValueEditor {
     driving_dock: crate::dockable_lifecycle::DockableState,
     driven_dock: crate::dockable_lifecycle::DockableState,
     submitted: Option<GuiDimensionEdit>,
+    /// The serial number of the last request of the owner that opened the editor.
+    answered: Option<u64>,
     closed_this_frame: bool,
     /// The pointer is on a label that opens an editor, so its clicks are not a viewport pick.
     pub over_label: bool,
@@ -40,6 +50,8 @@ pub(crate) struct GuiDimensionValueEditor {
     position: [f32; 2],
     overlap_chooser: overlap::DimensionChooser,
 }
+/// The editor must not cover the label that it edits.
+const BESIDE_LABEL: f32 = 16.;
 const TITLE: &str = "Edit Dimension";
 const DRIVEN_TITLE: &str = "Driven Dimension";
 const SIZE: [f32; 2] = [260., 120.];
@@ -94,11 +106,9 @@ impl GuiDimensionValueEditor {
     ) {
         self.closed_this_frame = false;
         self.open_at_pointer(ui, request, dimension_positions);
+        self.open_requested(request, dimension_positions);
         if let Some((edit, position)) = self.overlap_chooser.panel(ui, &request.commands) {
-            self.text.clone_from(&edit.expression);
-            self.set_edit(Some(edit));
-            self.focus = true;
-            self.position = position;
+            self.start(edit, position);
         }
         let state = &request.commands;
         self.sync_before_docking(state);
@@ -113,7 +123,7 @@ impl GuiDimensionValueEditor {
         Self::dockable_window(ui, title, &mut window_open)
             .focused(focus_window)
             .build(|| {
-                ui.plain_text(format!("Edit Dimension : {}", edit.name));
+                ui.plain_text(format!("{title} : {}", edit.name));
                 let refocus = std::mem::take(&mut self.focus);
                 if refocus {
                     ui.set_keyboard_focus_here();
@@ -129,7 +139,7 @@ impl GuiDimensionValueEditor {
                     .read_only(edit.driven)
                     .auto_select_all(true)
                     .build();
-                ui.tell_field("Dimension value", &self.text);
+                ui.tell_field("Value", &self.text);
                 drop(gray_bg);
                 drop(red);
                 let entered = !self.warning_active
@@ -168,6 +178,33 @@ impl GuiDimensionValueEditor {
             self.closed_this_frame = true;
             // Keyboard focus was this editor's; the sketch's own keys work again without a click.
             crate::widget_abi::release_keyboard_focus(ui);
+        }
+    }
+    fn start(&mut self, edit: GuiDimensionEdit, position: [f32; 2]) {
+        self.text.clone_from(&edit.expression);
+        self.set_edit(Some(edit));
+        self.focus = true;
+        self.position = position;
+    }
+    /// The label of a new dimension can come in a later frame; the request waits for it.
+    fn open_requested(
+        &mut self,
+        request: &GuiFrameRequest,
+        positions: &[Option<crate::dimension_labels::LabelPosition>],
+    ) {
+        let asked = request.commands.dimension_value_request;
+        let Some(asked) = asked.filter(|asked| self.answered != Some(asked.serial)) else {
+            return;
+        };
+        let mut labels = request.commands.dimension_labels.iter().zip(positions);
+        let found = labels.find_map(|(label, position)| {
+            let edit = label.edit.as_ref()?;
+            let is_asked = (edit.sketch, edit.constraint) == (asked.sketch, asked.constraint);
+            is_asked.then(|| Some((edit.clone(), position.as_ref()?.center)))?
+        });
+        if let Some((edit, center)) = found {
+            self.answered = Some(asked.serial);
+            self.start(edit, center.map(|at| at + BESIDE_LABEL));
         }
     }
     fn warning(&mut self, ui: &Ui) -> bool {
@@ -231,10 +268,7 @@ impl GuiDimensionValueEditor {
         match hit {
             overlap::DimensionHit::One(edit) => {
                 let mouse = ui.io().mouse_pos;
-                self.text.clone_from(&edit.expression);
-                self.set_edit(Some(edit));
-                self.focus = true;
-                self.position = [mouse[0] + 16., mouse[1] + 16.];
+                self.start(edit, mouse.map(|at| at + BESIDE_LABEL));
             }
             overlap::DimensionHit::Multiple(choices) => {
                 self.overlap_chooser

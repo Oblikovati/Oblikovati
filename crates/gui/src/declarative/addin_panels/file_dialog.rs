@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The file dialog that an add-in opens (#4423).
+//! The file dialog that an add-in opens (#4423), and that the bill of materials uses for its
+//! files (#4433).
 
 use super::pen::PanelPen;
+use crate::accessible_controls::AccessibleControls;
 use crate::application::{
     document_saving::{
         file_list::FileRequest,
@@ -12,12 +14,13 @@ use crate::application::{
     },
     file_system::{GuiFolders, NativeFolders},
 };
+use imgui::Ui;
 use oblikovati_api::wire::ShowFileDialogArgs;
 use oblikovati_command_core::AddInPanelEvent;
 use std::rc::Rc;
 
 /// The folder, the name, and the type that the person chose until now.
-pub(super) struct FileChoice {
+pub(in crate::declarative) struct FileChoice {
     folders: Rc<dyn GuiFolders>,
     browser: FolderBrowser,
     types: FileTypeList,
@@ -38,7 +41,7 @@ pub(super) fn title(spec: &ShowFileDialogArgs) -> &str {
 }
 
 impl FileChoice {
-    pub(super) fn new(spec: &ShowFileDialogArgs) -> Self {
+    pub(in crate::declarative) fn new(spec: &ShowFileDialogArgs) -> Self {
         let folders: Rc<dyn GuiFolders> = Rc::new(NativeFolders);
         let mut browser = FolderBrowser::new(folders.clone());
         browser.show_file_properties = false;
@@ -59,7 +62,15 @@ impl FileChoice {
     }
 
     pub(super) fn draw(&mut self, pen: &mut PanelPen, spec: &ShowFileDialogArgs) {
-        let ui = pen.ui;
+        let entered = self.fields(pen.ui, spec);
+        if let Some(paths) = self.buttons(pen.ui, spec, entered) {
+            let dialog = spec.id.clone();
+            pen.send(AddInPanelEvent::FilesChosen { dialog, paths });
+        }
+    }
+
+    /// The folder, the name, and the type; true when the person accepted a file with them.
+    pub(in crate::declarative) fn fields(&mut self, ui: &Ui, spec: &ShowFileDialogArgs) -> bool {
         let label = if spec.save { "Save in" } else { "Look in" };
         let filter = self.types.filter(self.file_type);
         if let Some(name) = self.browser.controls(ui, label, filter) {
@@ -67,20 +78,34 @@ impl FileChoice {
         }
         let entered = file_name_field(ui, &mut self.name);
         file_type_field(ui, &self.types, &mut self.file_type);
+        let FileRequest::Open(name) = self.browser.take_request() else {
+            return entered;
+        };
+        self.name = name;
+        true
+    }
+
+    /// The row of the chosen type in the filter; example: `choice.file_type() == 0`.
+    pub(in crate::declarative) fn file_type(&self) -> usize {
+        self.file_type
+    }
+
+    /// The answer of the person: the paths, or no path when the person cancelled the dialog.
+    pub(in crate::declarative) fn buttons(
+        &mut self,
+        ui: &Ui,
+        spec: &ShowFileDialogArgs,
+        entered: bool,
+    ) -> Option<Vec<String>> {
         if let Some(problem) = &self.problem {
-            pen.colored_text(crate::theme::error_accent(ui), problem);
-        }
-        let mut opened = false;
-        if let FileRequest::Open(name) = self.browser.take_request() {
-            self.name = name;
-            opened = true;
+            let _wrap = ui.push_text_wrap_pos();
+            ui.colored_text(crate::theme::error_accent(ui), problem);
         }
         let ready = self.browser.highlighted_folder().is_some() || self.paths(spec).is_some();
         let button = self.button(spec);
-        match dialog_buttons(ui, button, ready, entered || opened, &mut self.escape) {
-            Some(DialogEnd::Accepted) => self.accept(pen, spec),
-            Some(DialogEnd::Cancelled) => send(pen, spec, Vec::new()),
-            None => {}
+        match dialog_buttons(ui, button, ready, entered, &mut self.escape)? {
+            DialogEnd::Accepted => self.accept(spec),
+            DialogEnd::Cancelled => Some(Vec::new()),
         }
     }
 
@@ -110,17 +135,13 @@ impl FileChoice {
         Some(vec![full_path(folder, &name)])
     }
 
-    fn accept(&mut self, pen: &mut PanelPen, spec: &ShowFileDialogArgs) {
+    fn accept(&mut self, spec: &ShowFileDialogArgs) -> Option<Vec<String>> {
         if self.browser.enter_highlighted_folder() {
-            return;
+            return None;
         }
-        let Some(paths) = self.paths(spec) else {
-            return;
-        };
-        match self.refusal(spec, &paths) {
-            Some(problem) => self.problem = Some(problem),
-            None => send(pen, spec, paths),
-        }
+        let paths = self.paths(spec)?;
+        self.problem = self.refusal(spec, &paths);
+        self.problem.is_none().then_some(paths)
     }
 
     /// A file to open must exist, and a file to replace needs a second click.
@@ -137,10 +158,4 @@ impl FileChoice {
         self.replacing = Some(path.clone());
         Some(format!("{path} already exists. Do you want to replace it?"))
     }
-}
-
-/// No paths mean that the person cancelled the dialog.
-fn send(pen: &mut PanelPen, spec: &ShowFileDialogArgs, paths: Vec<String>) {
-    let dialog = spec.id.clone();
-    pen.send(AddInPanelEvent::FilesChosen { dialog, paths });
 }

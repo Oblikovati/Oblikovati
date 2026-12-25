@@ -59,7 +59,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(workspace.reverse_section("A").is_err(), "no drawing is open");
     /// ```
     pub fn reverse_section(&mut self, name: &str) -> Result<(), WorkspaceError> {
-        self.edit_section("Reverse Section", |drawing| {
+        self.change_sheet_in_front("Reverse Section", |drawing| {
             DrawingCommandSlice::reverse_section(drawing, name)
         })
     }
@@ -73,7 +73,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(workspace.show_section_line("A", true).is_err(), "no drawing is open");
     /// ```
     pub fn show_section_line(&mut self, name: &str, entire: bool) -> Result<(), WorkspaceError> {
-        self.edit_section("Show Entire Line", |drawing| {
+        self.change_sheet_in_front("Show Entire Line", |drawing| {
             DrawingCommandSlice::show_section_line(drawing, name, entire)
         })
     }
@@ -111,7 +111,8 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
-    fn edit_section(
+    /// Change the drawing in front as one step of the undo.
+    pub(crate) fn change_sheet_in_front(
         &mut self,
         title: &str,
         edit: impl FnOnce(&mut DrawingDocument) -> Result<(), DomainError>,

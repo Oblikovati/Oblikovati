@@ -15,10 +15,10 @@ use crate::{
         DrawingBaseViewDefinition, DrawingDimensionDefinition, DrawingDimensionKind,
         DrawingDocument, DrawingEdgeAnchor,
     },
+    models::DrawingModels,
     presentation::ModelEdges,
 };
 use oblikovati_foundation::PlanarCurve;
-use oblikovati_part::EvaluatedPart;
 use std::collections::BTreeMap;
 
 /// A dimension as the sheet shows it now.
@@ -35,7 +35,7 @@ type EdgesByView<'a> = BTreeMap<&'a str, Result<ModelEdges<'a>, String>>;
 pub(super) fn followed_dimensions(
     doc: &DrawingDocument,
     sheet: usize,
-    part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
 ) -> Vec<FollowedDimension> {
     let mut edges = EdgesByView::new();
     let dimensions = doc.dimensions_on_sheet(sheet).into_iter();
@@ -48,7 +48,7 @@ pub(super) fn followed_dimensions(
             let name = dimension.view_name.as_str();
             let edges = edges
                 .entry(name)
-                .or_insert_with(|| edges_of(views, name, part));
+                .or_insert_with(|| edges_of(views, name, models));
             match edges {
                 Ok(edges) => follow(dimension, edges),
                 Err(cause) => kept(dimension, Some(cause.clone())),
@@ -61,10 +61,10 @@ pub(super) fn followed_dimensions(
 pub(super) fn followed_dimension(
     doc: &DrawingDocument,
     sheet: usize,
-    part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     dimension: &DrawingDimensionDefinition,
 ) -> DrawingDimensionDefinition {
-    let mut all = followed_dimensions(doc, sheet, part).into_iter();
+    let mut all = followed_dimensions(doc, sheet, models).into_iter();
     all.find_map(|now| (now.dimension.name == dimension.name).then_some(now.dimension))
         .unwrap_or_else(|| dimension.clone())
 }
@@ -72,12 +72,13 @@ pub(super) fn followed_dimension(
 fn edges_of<'a>(
     views: &'a [DrawingBaseViewDefinition],
     name: &str,
-    part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
 ) -> Result<ModelEdges<'a>, String> {
     let view = views.iter().find(|view| view.name == name);
     let view = view.ok_or_else(|| format!("view {name:?}: expected a view on the sheet"))?;
-    let part = part.ok_or("model of the drawing: expected an open part")?;
-    ModelEdges::of_view(views, view, part).map_err(|cause| cause.to_string())
+    let edges = models.edges(views, view);
+    let edges = edges.map_err(|cause| cause.to_string())?;
+    edges.ok_or_else(|| "model of the view: expected an open part or assembly".to_owned())
 }
 
 fn kept(dimension: &DrawingDimensionDefinition, lost: Option<String>) -> FollowedDimension {

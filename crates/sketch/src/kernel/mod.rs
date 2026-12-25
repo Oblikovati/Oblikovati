@@ -2,11 +2,14 @@
 //! Direct Martensite Shared Kernel facade for 2D sketch curves, splines, picking,
 //! ray projection, and bounded profile regions. No `martensite-*` types cross this boundary.
 
+mod measure_extent;
+mod measure_report;
 pub(crate) mod planar_curve;
 pub(crate) mod planar_spline;
 pub(crate) mod projection;
 pub(crate) mod sketch_region;
 
+pub use measure_report::SketchMeasurePick;
 pub use planar_curve::sketch::{
     SketchCurveFailure, SketchCurveMeasure as SolvedSketchCurve,
     SketchEntityPickWitness as SketchPickWitness,
@@ -15,6 +18,8 @@ pub use planar_spline::{PlanarSplineDefinition, PlanarSplineSample};
 pub use sketch_region::{SketchRegionFailure, SketchRegionPick as SolvedSketchProfile};
 
 use crate::sketch::{Sketch2D, SketchEntityId, SketchPlane};
+use crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
+use std::collections::BTreeSet;
 
 /// The established point limit of a sampled sketch curve.
 const MAXIMUM_CURVE_POINTS: u32 = 4096;
@@ -76,11 +81,31 @@ impl SketchKernelService {
         query: [f64; 2],
         radius: f64,
     ) -> Option<SketchPickWitness> {
-        let near = entities_near(sketch, query, radius);
-        near.into_iter().min_by(|a, b| {
-            let on_curve = a.curve.is_some().cmp(&b.curve.is_some());
-            on_curve.then(a.distance.total_cmp(&b.distance))
-        })
+        entities_near(sketch, query, radius)
+            .into_iter()
+            .min_by(points_first)
+    }
+
+    /// Each entity at most `radius` away from `query`: first the points and then the curves, and
+    /// in each group the nearest one first. The ends and the centers of the curves are points too;
+    /// of the points that a relation holds together, there is only the first one.
+    pub fn pick_all_near(
+        sketch: &Sketch2D,
+        query: [f64; 2],
+        radius: f64,
+    ) -> Vec<SketchPickWitness> {
+        let mut near = entities_near(sketch, query, radius);
+        for point in defining_points_near(sketch, query, radius) {
+            let known = |other: &SketchPickWitness| {
+                let [dx, dy] = [0, 1].map(|axis| other.position[axis] - point.position[axis]);
+                other.curve.is_none() && dx.hypot(dy) <= GEOMETRIC_COINCIDENCE_TOL
+            };
+            if !near.iter().any(known) {
+                near.push(point);
+            }
+        }
+        near.sort_by(points_first);
+        near
     }
 
     /// The point or, with `curves`, the curve nearest to `query` and at most `radius` away.
@@ -240,15 +265,37 @@ impl SketchKernelService {
     }
 }
 
-/// A curve that the kernel cannot measure is not selectable, and the others stay selectable.
+/// A curve covers the points on it, thus a point comes before each curve.
+fn points_first(a: &SketchPickWitness, b: &SketchPickWitness) -> std::cmp::Ordering {
+    let on_curve = a.curve.is_some().cmp(&b.curve.is_some());
+    on_curve.then(a.distance.total_cmp(&b.distance))
+}
+
 fn entities_near(sketch: &Sketch2D, query: [f64; 2], radius: f64) -> Vec<SketchPickWitness> {
+    entities_at(sketch, sketch.entity_ids(), query, radius)
+}
+
+/// The points that belong to curves and are not entities of the sketch themselves.
+fn defining_points_near(sketch: &Sketch2D, query: [f64; 2], radius: f64) -> Vec<SketchPickWitness> {
+    let entities: BTreeSet<_> = sketch.entity_ids().iter().copied().collect();
+    let points = sketch.points().iter().map(|point| point.id);
+    let hidden: Vec<_> = points.filter(|id| !entities.contains(id)).collect();
+    entities_at(sketch, &hidden, query, radius)
+}
+
+/// A curve that the kernel cannot measure is not selectable, and the others stay selectable.
+fn entities_at(
+    sketch: &Sketch2D,
+    entities: &[SketchEntityId],
+    query: [f64; 2],
+    radius: f64,
+) -> Vec<SketchPickWitness> {
     let options = planar_curve::PlanarPickOptionsV1::default();
     let Ok(pick) = planar_curve::sketch::SketchPickQuery::new(sketch, query, options) else {
         return Vec::new();
     };
-    let index = sketch.read_index();
-    let entities = index.entity_ids().iter();
     entities
+        .iter()
         .filter_map(|id| pick.candidate(*id).ok())
         .filter(|found| found.distance <= radius)
         .collect()

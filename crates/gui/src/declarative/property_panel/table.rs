@@ -71,7 +71,11 @@ fn draw_table(
         ui.table_next_row();
         for (title, cell) in columns.iter().zip(cells) {
             ui.table_next_column();
-            draw_cell(ui, title, cell, events);
+            if let PanelControlSpec::Note { id, text } = &*cell {
+                draw_note_cell(ui, (row, id), text, actions, events);
+            } else {
+                draw_cell(ui, title, cell, events);
+            }
             draw_row_menu(ui, (row, cell.id()), actions, events);
         }
     }
@@ -105,6 +109,20 @@ fn draw_cell(
             }
         }
         _ => {}
+    }
+}
+
+/// A row of notes is a list entry: a click does the first action of the row.
+fn draw_note_cell(
+    ui: &Ui,
+    (row, id): (&str, &str),
+    text: &str,
+    actions: &[String],
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    let is_clicked = ui.choice_row(format!("{text}##{id}"));
+    if let Some(action) = actions.first().filter(|_| is_clicked) {
+        events.push(changed(row, PanelValue::Choice(action.clone())));
     }
 }
 

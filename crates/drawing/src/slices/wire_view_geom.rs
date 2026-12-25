@@ -4,11 +4,12 @@
 use crate::{
     codec::SavedDrawingLine,
     model::{DrawingBaseViewDefinition, DrawingViewSketchEntity},
-    projection::{DrawingProjectionService, ProjectedDrawingView, SheetCurve},
+    models::DrawingModels,
+    presentation::circle_line,
+    projection::{ProjectedDrawingView, SheetCurve},
     tolerances::{GEOM_EPS, NORM_EPS},
 };
 use oblikovati_foundation::{DomainError, PlanarArc, PlanarCurve};
-use oblikovati_part::EvaluatedPart;
 use std::f64::consts::TAU;
 
 const HOLE_DEDUP_TOL_MM: f64 = 1.0e-2; // tol:coincident-center — 0.01 mm projected circle deduplication window
@@ -101,19 +102,17 @@ pub(super) struct ViewGeometry {
     pub polylines: Vec<SavedDrawingLine>,
     /// Hatching and outlines: a dimension or a note must not read them as model curves.
     pub symbols: Vec<PlanarCurve>,
+    /// The curves of each overlay of the view, in the order of the overlays.
+    pub overlays: Vec<Vec<SheetCurve>>,
 }
 
 /// Extract all 2D curves (projected part HLR, draft box, and view sketches) in sheet mm.
 pub(super) fn extract_view_geometry(
     views: &[DrawingBaseViewDefinition],
     view: &DrawingBaseViewDefinition,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
 ) -> Result<ViewGeometry, DomainError> {
-    let part = source_part.filter(|_| view.draft_size_mm.is_none());
-    let projected = part
-        .map(|part| DrawingProjectionService::project_part_on_sheet(views, view, part))
-        .transpose()?;
-    Ok(view_geometry(view, projected.as_ref()))
+    Ok(view_geometry(view, models.project(views, view)?.as_ref()))
 }
 
 /// The curves of a view that is already projected; a draft view has only its box and sketches.
@@ -126,6 +125,7 @@ pub(super) fn view_geometry(
         push_rect_segments(&mut geom.segments, view.center_x_mm, view.center_y_mm, w, h);
     } else if let Some(projected) = projected {
         geom.symbols.clone_from(&projected.symbols);
+        geom.overlays.clone_from(&projected.overlays);
         for placed in united_curves(projected.curves.clone()) {
             append_curve(placed, &mut geom);
         }
@@ -230,6 +230,20 @@ fn append_view_sketches(view: &DrawingBaseViewDefinition, geom: &mut ViewGeometr
             append_sketch_entity(origin, entity, geom);
         }
     }
+}
+
+/// The lines of a sketch of a view on the sheet.
+pub(super) fn sketch_lines(view: &DrawingBaseViewDefinition, name: &str) -> Vec<Vec<[f64; 2]>> {
+    let origin = [view.center_x_mm, view.center_y_mm];
+    let mut shown = ViewGeometry::default();
+    let sketch = view.sketches.iter().find(|sketch| sketch.name == name);
+    for entity in sketch.iter().flat_map(|sketch| &sketch.entities) {
+        append_sketch_entity(origin, entity, &mut shown);
+    }
+    let segments = shown.segments.iter().map(|it| vec![it.start, it.end]);
+    let circles = shown.arcs.iter();
+    let circles = circles.map(|it| circle_line(it.center_mm, it.radius_mm));
+    segments.chain(circles).collect()
 }
 
 fn append_sketch_entity(o: [f64; 2], entity: &DrawingViewSketchEntity, geom: &mut ViewGeometry) {

@@ -184,6 +184,7 @@ fn a11y_tree_parsing_widget_lookup_and_text_collection_work_deterministically() 
         checked: false,
         focused: false,
         value: String::new(),
+        modal: false,
     };
     assert_eq!(empty_bounds.center(), None);
     assert_eq!(

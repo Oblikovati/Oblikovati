@@ -7,6 +7,7 @@ use crate::{
         DrawingBaseViewDefinition, DrawingDimensionDefinition, DrawingDimensionKind,
         DrawingDocument,
     },
+    models::DrawingModels,
     slices::{
         wire::{decode_json, encode_json, find_view, wire_err},
         wire_dimensions::{DimensionTarget, add_dimension},
@@ -23,7 +24,6 @@ use oblikovati_api::wire::{
     RetrieveDimensionsArgs, RetrievedDimensionsResult,
 };
 use oblikovati_foundation::{Dimension, DomainError, Quantity};
-use oblikovati_part::EvaluatedPart;
 
 /// Dispatch read-only `drawingDimensions.listRetrievable` without mutating `doc`.
 pub(super) fn handle_list_retrievable(
@@ -43,14 +43,14 @@ pub(super) fn handle_list_retrievable(
 /// Dispatch `addAngular`, `addArcLength`, `listRetrievable`, and `retrieve` wire methods.
 pub(super) fn try_dispatch_dimensions_ext(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     source_params: &[(String, Quantity)],
     method: &str,
     json: &str,
 ) -> Option<Result<String, DomainError>> {
     Some(match method {
-        METHOD_DRAWING_DIMENSIONS_ADD_ANGULAR => handle_add_angular(doc, source_part, json),
-        METHOD_DRAWING_DIMENSIONS_ADD_ARC_LENGTH => handle_add_arc_length(doc, source_part, json),
+        METHOD_DRAWING_DIMENSIONS_ADD_ANGULAR => handle_add_angular(doc, models, json),
+        METHOD_DRAWING_DIMENSIONS_ADD_ARC_LENGTH => handle_add_arc_length(doc, models, json),
         METHOD_DRAWING_DIMENSIONS_LIST_RETRIEVABLE if !source_params.is_empty() => {
             handle_list_retrievable(doc, source_params, json)
         }
@@ -63,15 +63,15 @@ pub(super) fn try_dispatch_dimensions_ext(
 
 fn handle_add_angular(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddAngularDimensionArgs = decode_json(METHOD_DRAWING_DIMENSIONS_ADD_ANGULAR, json)?;
     require_finite_coords("addAngular", &[args.x1, args.y1, args.x2, args.y2])?;
     let name = next_dim_name(doc, doc.active_sheet(), &args.name);
-    let target = DimensionTarget::find(doc, source_part, &args.view_name)?;
+    let target = DimensionTarget::find(doc, models, &args.view_name)?;
     let dim = build_angular_dim(name, &target, [args.x1, args.y1], [args.x2, args.y2])?;
-    let dimension = add_dimension(doc, source_part, dim)?;
+    let dimension = add_dimension(doc, models, dim)?;
     encode_json(&DimensionResult { dimension })
 }
 
@@ -82,7 +82,7 @@ fn build_angular_dim(
     p2: [f64; 2],
 ) -> Result<DrawingDimensionDefinition, DomainError> {
     let view = target.view;
-    let geometry = extract_view_geometry(target.views, view, target.part)?;
+    let geometry = extract_view_geometry(target.views, view, target.models)?;
     let segments = all_straight_segments(&geometry);
     let (seg_a, seg_b) = pick_two_segments(&view.name, &segments, p1, p2)?;
     let kind = DrawingDimensionKind::LinearAligned;
@@ -208,7 +208,7 @@ fn directed_ray(apex: [f64; 2], seg: ViewSegment, dir: [f64; 2], pick: [f64; 2])
 
 fn handle_add_arc_length(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddArcLengthDimensionArgs =
@@ -217,12 +217,7 @@ fn handle_add_arc_length(
     let sheet = doc.active_sheet();
     let view = find_view(doc, sheet, &args.view_name)?.clone();
     let pick = [args.pick_xmm, args.pick_ymm];
-    let arc = find_nearest_arc(
-        &doc.sheets()[doc.active_sheet()].views,
-        &view,
-        source_part,
-        pick,
-    )?;
+    let arc = find_nearest_arc(&doc.sheets()[doc.active_sheet()].views, &view, models, pick)?;
     let name = next_dim_name(doc, sheet, &args.name);
     let def = build_arc_length_dim(name, &view, arc, pick);
     doc.add_drawing_dimension(sheet, def.clone())
@@ -235,10 +230,10 @@ fn handle_add_arc_length(
 fn find_nearest_arc(
     views: &[DrawingBaseViewDefinition],
     view: &DrawingBaseViewDefinition,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     pick: [f64; 2],
 ) -> Result<ViewArc, DomainError> {
-    let geom = extract_view_geometry(views, view, source_part)?;
+    let geom = extract_view_geometry(views, view, models)?;
     geom.arcs
         .iter()
         .copied()

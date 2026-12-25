@@ -5,6 +5,7 @@
 mod addin_panels;
 mod application_options;
 mod application_prompts;
+mod bill;
 mod catalog;
 mod cmdline;
 mod color_scheme;
@@ -38,6 +39,7 @@ pub use application_options::{
 pub use application_prompts::{
     ApplicationPrompt, PromptFrequency, PromptPreferenceAccess, PromptPreferences,
 };
+pub use bill::{BillChange, BillComponent, BillRow, BillTable, BillView, BillViewSettings};
 pub use catalog::{
     CATALOG_WIRE_METHODS, CatalogState, CommandAvailability, CommandCatalog, CommandDescriptor,
     CommandError, validate_command_id,
@@ -47,11 +49,7 @@ pub use cmdline::{
     tokenize_line,
 };
 pub use color_scheme::{ColorScheme, ColorSchemeRegistry};
-pub use keymap::{
-    ChordMatchOutcome, ChordSequenceMatcher, DEFAULT_CHORD_TIMEOUT, Keymap, KeymapAction,
-    KeymapContext, KeymapPreferenceAccess, KeymapPreferences, PhysicalKey, format_chord,
-    parse_chord,
-};
+pub use keymap::{Keymap, KeymapAction, KeymapPreferenceAccess, KeymapPreferences, PhysicalKey};
 pub use marking_menu::{
     MarkingMenuDisplay, MarkingMenuOverflow, MarkingMenuPreferenceAccess, MarkingMenuStyle,
     MarkingMenus,
@@ -75,12 +73,12 @@ pub use sketch_render::{
 pub use sketch_selection::ViewportSketchSelection;
 pub use slice::{
     CommandBarGrammar, CommandSlice, FeatureSlice, RecipeCodec, Surface, ToolLaunchMode,
-    WireDispatchFn, WireEndpoint, WireHandler,
+    WireDispatchFn, WireEndpoint,
 };
 pub use surface_form::{
     AppearanceEditing, AppearanceRow, PreviewLight, PreviewScene, SurfaceControl, SurfaceField,
     SurfaceInformation, SurfaceNumber, SurfacePicture, SurfaceSection, SurfaceValue,
 };
 pub use theme::{ThemeDefinition, ThemeLibrary, ThemePalette, theme_tokens};
-pub use tool::{InteractiveTool, ToolPick, ToolStepOutcome};
+pub use tool::{InteractiveTool, SketchPickCheck, ToolPick, ToolStepOutcome};
 pub use ui_scale::{UiScaleOptions, UiScalePreferenceAccess};

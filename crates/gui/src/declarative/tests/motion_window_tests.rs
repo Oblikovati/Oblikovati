@@ -74,7 +74,11 @@ fn the_expander_shows_the_increment_and_the_repetitions() {
         probe.find("Increment Value").value.as_deref(),
         Some("1.000 mm")
     );
-    assert!(!probe.find("Collision Detection").enabled);
+    assert!(!probe.find("Drive Adaptivity").enabled);
+    let [GuiMotionAction::Drive(inputs)] = &asked(&mut probe, "Collision Detection")[..] else {
+        panic!("expected the changed inputs of the drive");
+    };
+    assert!(inputs.finds_collisions);
     let [GuiMotionAction::Drive(inputs)] = &asked(&mut probe, "Total number of steps")[..] else {
         panic!("expected the changed inputs of the drive");
     };

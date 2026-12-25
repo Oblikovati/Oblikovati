@@ -57,13 +57,13 @@ fn a_dimension_has_a_label_with_its_value_line_and_editor_text() {
 }
 
 #[test]
-fn a_label_follows_its_new_value_and_marks_a_calculation() {
+fn a_label_follows_its_new_value() {
     let (mut bench, _) = dimensioned("40 mm");
     let name = label(&mut bench).parameter;
     let change = json!({"name": name, "expression": "20 mm * 3"});
     bench.ok(METHOD_PARAMETERS_SET, change);
     let changed = label(&mut bench);
-    assert_eq!(changed.text, "fx:60");
+    assert_eq!(changed.text, "60");
     let [from, to] = changed.witnesses.expect("measured points");
     assert!(((to[0] - from[0]).abs() - 6.0).abs() < 1.0e-6);
 }

@@ -2,7 +2,7 @@
 //! Pattern editing, suppression, and independent element steps for `assembly-component-pattern` (#4302).
 
 use super::{
-    EDIT_TITLE, PATTERN_NAME, create_fitted_circular_pattern, create_rect_pattern,
+    EDIT_TITLE, PATTERN_NAME, assert_input, create_fitted_circular_pattern, create_rect_pattern,
     ensure_pattern_expanded, replace_input_text,
 };
 use crate::{
@@ -107,9 +107,9 @@ fn verify_fitted_circular(world: &mut BddWorld) {
 #[then("Fitted, count 4, and 90 degrees are retained")]
 fn circular_editor_fitted_4_90(world: &mut BddWorld) {
     let _ = wait_for_widget(world, EDIT_TITLE);
-    let _ = wait_for_widget(world, "Fitted");
-    let _ = wait_for_widget(world, "Count");
-    let _ = wait_for_widget(world, "Angle");
+    let _ = wait_for_widget_checked(world, "Fitted", true);
+    assert_input(world, "Count", 4.0);
+    assert_input(world, "Angle", 90.0);
 }
 
 #[then("the selected axis and circular direction arrow are shown in the viewport")]
@@ -125,7 +125,7 @@ fn choose_direction_reversal(world: &mut BddWorld) {
 
 #[then("the circular direction arrow points in the opposite direction")]
 fn arrow_points_opposite(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Flip Direction");
+    let _ = wait_for_widget_checked(world, "Flip Direction", true);
 }
 
 #[when("the user chooses Cancel and reopens the pattern editor")]
@@ -139,7 +139,7 @@ fn cancel_and_reopen_editor(world: &mut BddWorld) {
 #[then("the original arrow direction is restored")]
 fn original_arrow_restored(world: &mut BddWorld) {
     let _ = wait_for_widget(world, EDIT_TITLE);
-    let _ = wait_for_widget(world, "Flip Direction");
+    let _ = wait_for_widget_checked(world, "Flip Direction", false);
 }
 
 #[then("the first Orientation mode is selected and the orientation point selector is disabled")]
@@ -223,12 +223,7 @@ fn choose_suppress_menu_item(world: &mut BddWorld) {
 
 #[then("the second element appears dimmed in the browser")]
 fn second_element_dimmed(world: &mut BddWorld) {
-    let node = wait_for_widget(world, "Element:2");
-    assert!(
-        !node.enabled,
-        "expected Element:2 to be dimmed/disabled when suppressed, got {:?}",
-        node
-    );
+    let _ = wait_for_widget_enabled(world, "Element:2", false);
 }
 
 #[then("all six element rows remain listed")]
@@ -244,12 +239,7 @@ fn suppress_checked_independent_absent(world: &mut BddWorld) {
 
 #[then("the second element returns to its normal browser appearance")]
 fn second_element_normal(world: &mut BddWorld) {
-    let node = wait_for_widget(world, "Element:2");
-    assert!(
-        node.enabled,
-        "expected Element:2 to be enabled when unsuppressed, got {:?}",
-        node
-    );
+    let _ = wait_for_widget_enabled(world, "Element:2", true);
 }
 
 #[given(
@@ -293,6 +283,6 @@ fn second_element_without_expansion(world: &mut BddWorld) {
 
 #[then("Independent is checked and Suppress is disabled")]
 fn independent_checked_suppress_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Independent");
-    let _ = wait_for_widget(world, "Suppress");
+    let _ = wait_for_widget_checked(world, "Independent", true);
+    let _ = wait_for_widget_enabled(world, "Suppress", false);
 }

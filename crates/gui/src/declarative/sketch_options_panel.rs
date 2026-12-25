@@ -49,7 +49,12 @@ const APPLICATION_SWITCHES: [Switch<SketchApplicationOptions>; 7] = [
     ),
 ];
 
-const DOCUMENT_SWITCHES: [Switch<SketchSettings>; 2] = [
+const DOCUMENT_SWITCHES: [Switch<SketchSettings>; 3] = [
+    (
+        "edit_when_created",
+        "Edit Dimension When Created",
+        |settings| &mut settings.edit_dimensions_when_created,
+    ),
     ("infer_constraints", "Infer Constraints", |settings| {
         &mut settings.infer_constraints
     }),
@@ -104,10 +109,10 @@ pub fn sketch_options_sections(
     let controls = switches(&APPLICATION_SWITCHES, options);
     let application = section("sketch_application", "Sketch", controls);
     let document = document.map(|settings| {
-        let mut controls = switches(&DOCUMENT_SWITCHES, settings);
+        let mut controls = vec![over_constrained_choice(settings.over_constrained_behavior)];
+        controls.extend(switches(&DOCUMENT_SWITCHES, settings));
         controls.extend(numbers(&STEPS, settings));
         controls.extend(numbers(&COUNTS, settings));
-        controls.push(over_constrained_choice(settings.over_constrained_behavior));
         section("sketch_document", "Active Document", controls)
     });
     std::iter::once(application).chain(document).collect()

@@ -144,40 +144,6 @@ fn saved_unknown_bindings_survive_known_edits_without_becoming_actions() {
 }
 
 #[test]
-fn chord_sequence_matcher_buffers_prefixes_matches_and_expires() {
-    use super::{ChordMatchOutcome, ChordSequenceMatcher};
-    use std::time::{Duration, Instant};
-
-    let mut matcher = ChordSequenceMatcher::new(Duration::from_millis(500));
-    let t0 = Instant::now();
-    assert_eq!(
-        matcher.push_key('c', KeymapContext::Sketch2D, t0),
-        ChordMatchOutcome::Prefix("C".into())
-    );
-    assert_eq!(matcher.prefix(), "C");
-    assert_eq!(
-        matcher.push_key(
-            'o',
-            KeymapContext::Sketch2D,
-            t0 + Duration::from_millis(100)
-        ),
-        ChordMatchOutcome::Matched {
-            sequence: "CO".into(),
-            action_id: "Sketch.Copy".into(),
-        }
-    );
-    assert_eq!(matcher.prefix(), "");
-
-    // Timeout clears stale prefix cleanly
-    assert_eq!(
-        matcher.push_key('t', KeymapContext::Sketch2D, t0),
-        ChordMatchOutcome::Prefix("T".into())
-    );
-    assert!(matcher.expire_if_needed(t0 + Duration::from_millis(600)));
-    assert_eq!(matcher.prefix(), "");
-}
-
-#[test]
 fn each_action_is_an_operation_of_the_router() {
     let router = KeyboardRouter::with_canonical_defaults();
     let map = Keymap::of_router(&router).unwrap();
@@ -247,6 +213,9 @@ fn a_chord_is_free_only_in_a_context_of_another_document() {
     let sketch = action("sketch", KeymapContext::Sketch2D);
     let drawing = action("drawing", KeymapContext::Drawing);
     assert!(Keymap::new(vec![sketch.clone(), drawing]).is_ok());
+    // A 2D and a 3D sketch are never open together, thus F8 can show the glyphs of each.
+    let spatial = action("spatial", KeymapContext::Sketch3D);
+    assert!(Keymap::new(vec![sketch.clone(), spatial]).is_ok());
     let refused = Keymap::new(vec![sketch, action("part", KeymapContext::Part)]);
     assert!(refused.unwrap_err().contains("\"sketch\""));
 }

@@ -8,7 +8,10 @@ use super::{
 };
 use oblikovati_api::{types::OVER_CONSTRAINED_PROMPT, wire::*};
 use oblikovati_command_core::{PanelControlSpec, PanelValue};
-use oblikovati_gui::{GuiConstraintDialogKind, GuiShellAction, GuiViewportMenuRow, ShellPanelKind};
+use oblikovati_gui::{
+    GuiConstraintDialogKind, GuiDimensionAction, GuiNoticedDimension, GuiShellAction,
+    GuiViewportMenuRow, ShellPanelKind,
+};
 use oblikovati_viewport::{ViewportButton, ViewportPhysicalKey};
 use serde_json::json;
 
@@ -48,6 +51,7 @@ fn the_menu_of_a_relation_hides_it_and_shows_all_again() {
         labels.collect::<Vec<_>>(),
         [
             "Delete",
+            "Dimension Display",
             "Hide",
             "Show All Constraints",
             "Hide All Constraints",
@@ -151,13 +155,15 @@ fn a_bad_number_in_the_options_panel_changes_nothing() {
     assert_eq!(rt.active_sketch_settings(), before);
 }
 
-/// A second horizontal dimension on the line of 40 mm, with the document setting "Warn".
-fn refused_dimension() -> Runtime {
+/// A second dimension on the line of 40 mm, with the document setting "Warn".
+fn refused_dimension(measure: &str) -> Runtime {
     let mut rt = marked_line();
     set_warning(&mut rt);
     rt.start_command("Sketch.Dimension").expect("dimension");
     frame(&mut rt);
     super::sketch_tool_input_tests::click(&mut rt, [3.0, 1.0]);
+    let measure = GuiDimensionAction::SetMeasure(measure.into());
+    rt.handle_shell_action(&GuiShellAction::Dimension(measure));
     press(&mut rt, &[ViewportPhysicalKey::Enter]);
     rt
 }
@@ -168,13 +174,29 @@ fn dimension_count(rt: &mut Runtime) -> usize {
 }
 
 #[test]
+fn an_equal_dimension_exists_already_and_is_not_made_again() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = refused_dimension("Aligned");
+    let dialog = rt.build_frame_commands().constraint_dialog;
+    let linear = GuiNoticedDimension::Linear;
+    assert_eq!(
+        dialog.map(|dialog| dialog.kind),
+        Some(GuiConstraintDialogKind::DimensionExists(linear)),
+        "{}",
+        rt.status_message()
+    );
+    assert_eq!(dimension_count(&mut rt), 1);
+}
+
+#[test]
 fn the_user_makes_a_refused_dimension_driven_or_makes_none() {
     let _lease = crate::test_context::acquire();
-    let mut rt = refused_dimension();
+    let mut rt = refused_dimension("Horizontal");
     let dialog = rt.build_frame_commands().constraint_dialog.expect("dialog");
+    let linear = GuiNoticedDimension::Linear;
     assert_eq!(
         dialog.kind,
-        GuiConstraintDialogKind::OverConstrainedDimension
+        GuiConstraintDialogKind::OverConstrainedDimension(linear)
     );
     assert_eq!(dimension_count(&mut rt), 1);
     rt.handle_shell_action(&GuiShellAction::MakeRefusedDimensionDriven);
@@ -183,7 +205,7 @@ fn the_user_makes_a_refused_dimension_driven_or_makes_none() {
     // One GUI context can be live at a time.
     drop(rt);
 
-    let mut rt = refused_dimension();
+    let mut rt = refused_dimension("Horizontal");
     rt.handle_shell_action(&GuiShellAction::DismissConstraintDialog);
     assert_eq!(dimension_count(&mut rt), 1);
 }

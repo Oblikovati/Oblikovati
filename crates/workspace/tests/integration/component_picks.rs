@@ -90,9 +90,10 @@ fn an_edge_is_found_within_the_pick_radius_only() {
 #[test]
 fn an_item_of_another_kind_is_refused_by_name() {
     let (mut ws, [nested, _]) = placed_blocks();
+    // The points of an assembly are in its own sketches, and this one has none (#4428).
     let line = [[0.0, 0.0, 9.0], [0.0, 0.0, -1.0]];
     let vertex = ws.pick_active_item(SelectorKind::Vertex, line, &[], [0.1, 0.0]);
-    assert!(vertex.unwrap_err().to_string().contains("Vertex"));
+    assert_eq!(vertex.unwrap(), None);
     let row = ws.row_item(SelectorKind::Face, &format!("occurrence/{nested}"));
     assert!(row.unwrap_err().to_string().contains("Face"));
     assert!(

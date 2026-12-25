@@ -38,6 +38,7 @@ impl UiNodeCollector {
             checked: None,
             value: None,
             focused: false,
+            modal: false,
         });
     }
 
@@ -76,6 +77,7 @@ pub(crate) fn collect_gui_widgets_ui_nodes(
             checked: widget.checked,
             value: widget.value.clone(),
             focused: widget.focused,
+            modal: widget.role == GuiAccessibleRole::ModalDialog,
         });
     }
     out.finish()
@@ -86,7 +88,7 @@ fn map_accessible_role(role: GuiAccessibleRole, checked: Option<bool>) -> Role {
         GuiAccessibleRole::Button => Role::Button,
         GuiAccessibleRole::Tab => Role::Tab,
         GuiAccessibleRole::TreeItem => Role::TreeItem,
-        GuiAccessibleRole::Dialog => Role::Dialog,
+        GuiAccessibleRole::Dialog | GuiAccessibleRole::ModalDialog => Role::Dialog,
         GuiAccessibleRole::StaticText => Role::Label,
         GuiAccessibleRole::TextInput => Role::TextInput,
         GuiAccessibleRole::CheckBox => Role::CheckBox,

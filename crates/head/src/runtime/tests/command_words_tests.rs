@@ -146,17 +146,22 @@ fn local_words_write_only_to_the_command_window() {
 }
 
 #[test]
-fn the_update_word_opens_the_dialog_and_an_assembly_sketch_is_refused() {
+fn the_update_word_opens_the_dialog_and_the_sketch_word_goes_to_the_window() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with("assembly");
     assert_eq!(rt.submit_repl_line("UPD").error, "");
     assert!(rt.shell().software_update().is_open());
     assert!(active_tool(&rt).is_none());
-    let refused = rt.submit_repl_line("ASMSKETCH").error;
-    assert_eq!(
-        refused,
-        "Assembly.CreateSketch is not available in this version"
-    );
+    // The window asks for the plane, thus no tool starts in the host (#4428).
+    assert_eq!(rt.submit_repl_line("ASMSKETCH").error, "");
+    assert!(active_tool(&rt).is_none());
+}
+
+#[test]
+fn a_drawing_refuses_the_sketch_word_of_an_assembly() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("drawing");
+    assert_ne!(rt.submit_repl_line("ASMSKETCH").error, "");
 }
 
 #[test]

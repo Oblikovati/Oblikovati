@@ -14,11 +14,8 @@ use super::{
     state::{require_constraint_by_kind, require_last_constraint},
     wire_ops::{add_suppressed_rotational_joint_wire, commit_constraint_wire, set_limits_wire},
 };
-use crate::steps::assembly::geometry_refs::FACING_SIDE;
-use crate::{
-    steps::assembly::helpers::{click_widget_live, ensure_assembly_document, wait_for_widget},
-    world::BddWorld,
-};
+use crate::steps::assembly::geometry_refs::{FACING_SIDE, add_offset_planes};
+use crate::{steps::assembly::helpers::ensure_assembly_document, world::BddWorld};
 use cucumber::given;
 use oblikovati_api::wire::ConstraintLimits;
 
@@ -50,8 +47,7 @@ fn apply_limits_for(
 )]
 fn given_create_wp_45(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    click_widget_live(world, "Plane");
-    wait_for_widget(world, "Work Plane1");
+    add_offset_planes(world, &["45 mm"]);
 }
 
 #[given(
@@ -59,10 +55,7 @@ fn given_create_wp_45(world: &mut BddWorld) {
 )]
 fn given_create_wp_45_55(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    click_widget_live(world, "Plane");
-    wait_for_widget(world, "Work Plane1");
-    click_widget_live(world, "Plane");
-    wait_for_widget(world, "Work Plane2");
+    add_offset_planes(world, &["45 mm", "55 mm"]);
 }
 
 #[given(
@@ -76,7 +69,7 @@ fn given_create_symmetry_sol1(world: &mut BddWorld) {
         0.0,
         FACING_SIDE,
         FACING_SIDE,
-        "Work Plane1",
+        "Work Plane 1",
     );
 }
 
@@ -94,7 +87,7 @@ fn given_create_symmetry_sol2(world: &mut BddWorld) {
         0.0,
         FACING_SIDE,
         FACING_SIDE,
-        "Work Plane1",
+        "Work Plane 1",
     );
 }
 

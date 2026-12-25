@@ -96,14 +96,14 @@ fn the_document_settings_switch_the_relation_off() {
 fn the_prompt_names_the_next_pick() {
     let mut bench = SketchBench::open();
     start(&mut bench, "Line");
-    assert_eq!(pick(&mut bench, [0.0, 0.0]), "Specify the end of the line");
+    assert_eq!(pick(&mut bench, [0.0, 0.0]), "Select end of line");
     let next = pick(&mut bench, [4.0, 2.0]);
     assert!(next.contains("press Enter to finish"), "{next}");
     let undone = bench.workspace.submit_command_line("UNDO");
-    assert_eq!(undone.prompt, "Specify the end of the line");
+    assert_eq!(undone.prompt, "Select end of line");
     bench.workspace.escape_command_line();
 
     start(&mut bench, "Arc");
-    assert_eq!(pick(&mut bench, [0.0, 5.0]), "Specify the end of the arc");
-    assert_eq!(pick(&mut bench, [4.0, 5.0]), "Specify a point on the arc");
+    assert_eq!(pick(&mut bench, [0.0, 5.0]), "Select end point");
+    assert_eq!(pick(&mut bench, [4.0, 5.0]), "Select point on arc");
 }

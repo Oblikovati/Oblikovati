@@ -2,6 +2,8 @@
 //! Global command search popup in the application bar (#3918).
 #[path = "command_search_catalog.rs"]
 mod catalog;
+#[path = "command_search_sketch3d.rs"]
+mod sketch3d;
 
 use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiShellAction, icons::GuiRibbonIcons, icons::IconGlyph};
@@ -74,8 +76,10 @@ impl CommandSearch {
         let mut label_disabled = Vec::new();
         let mut kw_enabled = Vec::new();
         let mut kw_disabled = Vec::new();
-        for entry in COMMANDS {
-            let label_hit = needle.is_empty() || entry.label.to_ascii_lowercase().contains(&needle);
+        for entry in COMMANDS.iter().chain(sketch3d::TOOLS) {
+            // "X Parallel" also finds "XY Parallel", as the search of the catalog does.
+            let label = entry.label.to_ascii_lowercase();
+            let label_hit = needle.split_whitespace().all(|word| label.contains(word));
             let kw_hit = !label_hit && entry.keywords.to_ascii_lowercase().contains(&needle);
             if !label_hit && !kw_hit {
                 continue;

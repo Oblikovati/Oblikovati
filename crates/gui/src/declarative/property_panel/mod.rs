@@ -3,6 +3,7 @@
 //! `oblikovati_command_core::PropertyPanelSpec` with zero per-feature dialog structs.
 
 mod controls;
+mod inputs;
 mod table;
 mod values;
 
@@ -66,17 +67,18 @@ impl PropertyPanelRenderer {
         let buttons = ui.frame_height() + 2.0 * spacing;
         crate::widget_abi::scrolling_fields(ui, c"##panel-fields", buttons, || {
             controls::draw_presets(ui, &spec.presets, events);
-            for section in &mut spec.sections {
-                let off = &spec.disabled_fields;
+            let mut sections = std::mem::take(&mut spec.sections);
+            for section in &mut sections {
                 controls::draw_section(
                     ui,
                     section,
-                    off,
+                    &inputs::FieldStates::of(spec),
                     active_selector,
                     &mut custom_drawer,
                     events,
                 );
             }
+            spec.sections = sections;
             controls::draw_diagnostics(ui, &diagnostics);
         });
         ui.separator();
@@ -272,6 +274,23 @@ impl GenericPropertyPanel {
         }
     }
 
+    /// Give the values that the empty fields have now, such as a size that follows the pointer.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
+    /// panel.open(PropertyPanelSpec::new("Sketch.Rectangle", "Two Point Rectangle"));
+    /// panel.show_live_values([("primary".to_owned(), "6.000 mm".to_owned())].into());
+    /// assert_eq!(panel.spec().unwrap().live_values["primary"], "6.000 mm");
+    /// ```
+    pub fn show_live_values(&mut self, values: std::collections::BTreeMap<String, String>) {
+        if let Some(spec) = self.spec.as_mut() {
+            spec.live_values = values;
+        }
+    }
+
     /// Clear transient diagnostics on the active spec so fixed edits re-enable `OK`/`Apply`.
     ///
     /// # Example
@@ -441,7 +460,8 @@ impl GenericPropertyPanel {
 /// A table needs more room, and the user can give its window a size of its own.
 fn window_for(spec: &PropertyPanelSpec) -> (&'static str, [f32; 2]) {
     let mut controls = spec.sections.iter().flat_map(|section| &section.controls);
-    match controls.any(|control| matches!(control, PanelControlSpec::Table { .. })) {
+    let has_table = controls.any(|control| matches!(control, PanelControlSpec::Table { .. }));
+    match has_table && !spec.has_small_tables {
         true => ("table-property-panel", [720., 560.]),
         false => ("generic-property-panel", [310., 420.]),
     }

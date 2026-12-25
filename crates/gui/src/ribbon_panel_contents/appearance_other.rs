@@ -3,6 +3,8 @@
 use super::*;
 use crate::accessible_controls::AccessibleControls;
 use crate::icons::IconGlyph as Glyph;
+#[path = "assembly_features.rs"]
+mod assembly_features;
 #[path = "drawing_panels.rs"]
 mod drawing_panels;
 
@@ -30,6 +32,9 @@ pub(super) fn draw(
         }
         RibbonPanel::AssembleManage => assemble_manage((ui, origin, state, owners, actions)),
         RibbonPanel::AssemblyPattern => assembly_pattern((ui, origin, state, owners, actions)),
+        RibbonPanel::AssembleFeatures => {
+            assembly_features::draw((ui, origin, state, owners, actions));
+        }
         RibbonPanel::AssembleWorkFeatures => {
             assemble_work_features((ui, origin, state, owners, actions))
         }

@@ -162,6 +162,15 @@ fn prepared_source(
     super::circular_compile::prepare_relation(sketch, &constraint.relation, equation)
 }
 
+/// Refuse a dimension whose value has no equation.
+pub(super) fn require_target(
+    sketch: &Sketch2D,
+    constraint: &SketchConstraint,
+    parameters: &ParameterCollection<u64>,
+) -> Result<(), SketchError> {
+    prepared_source(sketch, constraint, parameters).map(|_| ())
+}
+
 fn equation(
     sketch: &Sketch2D,
     constraint: &SketchConstraint,

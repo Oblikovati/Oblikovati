@@ -2,18 +2,26 @@
 //! Dialogs of multi-step operations whose stage the host owns: Section View, sketch Move, the
 //! Create Constraint notice, Create In-Place Component, and the menu of the viewport (#4308).
 pub mod appearance;
+pub mod bom_window;
 pub mod component_creation;
 pub mod component_properties;
+pub mod conflict_analysis;
 pub mod constraint_dialog;
+pub(super) mod constraint_visibility;
+pub mod dimension_properties;
 pub mod drawing_prompt;
 pub mod format_text;
 pub(crate) mod inference_scope;
 mod marking_flick;
 pub mod motion_windows;
+pub mod pattern_window;
 pub mod place_component;
 pub(crate) mod precise_input;
+pub(crate) mod precise_point;
 pub mod relationship_window;
+mod rows;
 pub mod section_view;
+mod sheet_notice;
 pub mod sketch_move;
 mod suppression_notice;
 #[cfg(test)]
@@ -35,6 +43,7 @@ pub(crate) enum OperationWindow {
 pub(crate) struct OperationDialogs {
     section_view: section_view::SectionViewUi,
     constraint: constraint_dialog::ConstraintDialogUi,
+    visibility: constraint_visibility::ConstraintVisibilityUi,
     drawing_prompt: drawing_prompt::DrawingPromptUi,
     format_text: format_text::FormatTextUi,
     sketch_move: sketch_move::SketchMoveUi,
@@ -43,10 +52,16 @@ pub(crate) struct OperationDialogs {
     precise_input: precise_input::PreciseInputUi,
     component_creation: component_creation::ComponentCreationUi,
     component_properties: component_properties::ComponentPropertiesUi,
+    dimension_properties: dimension_properties::DimensionPropertiesUi,
     suppression: suppression_notice::SuppressionNoticeUi,
+    sheet_notice: sheet_notice::SheetNoticeUi,
     place_component: place_component::PlaceComponentUi,
     relationship: relationship_window::RelationshipWindowUi,
     appearance: appearance::AppearanceUi,
+    drive: motion_windows::DriveWindowUi,
+    pattern: pattern_window::PatternWindowUi,
+    analysis: conflict_analysis::ConflictAnalysisUi,
+    bill: bom_window::BomWindowUi,
 }
 
 impl OperationDialogs {
@@ -55,8 +70,13 @@ impl OperationDialogs {
         self.inference_scope.register_dockable(registry)?;
         self.component_creation.register_dockable(registry)?;
         self.component_properties.register_dockable(registry)?;
+        self.dimension_properties.register_dockable(registry)?;
         self.relationship.register_dockable(registry)?;
         self.appearance.register_dockable(registry)?;
+        self.drive.register_dockable(registry)?;
+        self.pattern.register_dockable(registry)?;
+        self.analysis.register_dockable(registry)?;
+        self.bill.register_dockable(registry)?;
         self.precise_input.register_dockable(registry)
     }
 
@@ -65,8 +85,13 @@ impl OperationDialogs {
         self.inference_scope.sync_before_docking(state);
         self.component_creation.sync_before_docking(state);
         self.component_properties.sync_before_docking(state);
+        self.dimension_properties.sync_before_docking(state);
         self.relationship.sync_before_docking(state);
         self.appearance.sync_before_docking(state);
+        self.drive.sync_before_docking(state);
+        self.pattern.sync_before_docking(state);
+        self.analysis.sync_before_docking(state);
+        self.bill.sync_before_docking(state);
         self.precise_input.sync_before_docking(state);
     }
 
@@ -93,18 +118,24 @@ impl OperationDialogs {
         constraint_dialog::draw_tool_aids(ui, request);
         self.section_view.draw(ui, state, actions);
         self.constraint.draw(ui, state, actions);
+        self.visibility.draw(ui, state, actions);
         self.drawing_prompt.draw(ui, state, actions);
         self.format_text.draw(ui, state, actions);
         self.sketch_move.draw(ui, state, actions);
         self.viewport_menu.draw(ui, state, look, actions);
         self.inference_scope.draw(ui, state, actions);
-        self.precise_input.draw(ui, state, actions);
+        self.precise_input.draw(ui, request, look.icons, actions);
         self.component_creation.draw(ui, state, actions);
         self.component_properties.draw(ui, state, actions);
+        self.dimension_properties.draw(ui, state, actions);
         self.relationship.draw(ui, state, actions);
         self.appearance.draw(ui, state, actions);
         motion_windows::draw(ui, state, actions);
+        pattern_window::PatternWindowUi::draw(ui, state, actions);
+        conflict_analysis::ConflictAnalysisUi::draw(ui, state, actions);
+        self.bill.draw(ui, state, look.icons, actions);
         self.suppression.draw(ui, state, actions);
+        self.sheet_notice.draw(ui, state, actions);
         self.place_component.draw(ui, state, actions);
     }
 }

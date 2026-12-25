@@ -37,6 +37,9 @@ impl EvaluatedPart {
         if let Some(id) = item.strip_prefix("entity:") {
             return spatial_curve_lines(part, id);
         }
+        if let Some(id) = item.strip_prefix("point:") {
+            return spatial_point_cross(part, id);
+        }
         if let Some(lines) = spatial_sketch_lines(part, item) {
             return Ok(lines);
         }
@@ -165,4 +168,14 @@ fn spatial_curve_lines(part: &PartDocument, id: &str) -> Result<Segments, Domain
         )
     })?;
     Ok(path.array_windows().copied().collect())
+}
+
+/// The overlay draws a line without length as a small cross.
+fn spatial_point_cross(part: &PartDocument, id: &str) -> Result<Segments, DomainError> {
+    let sketches = part.sketches().spatial_sketches().iter();
+    let mut points = sketches.flat_map(|sketch| sketch.points());
+    let point = points.find(|point| point.id.0.to_string() == id);
+    let expected = "a point of a 3D sketch";
+    let point = point.ok_or_else(|| eval_err(format!("item \"point:{id}\""), expected))?;
+    Ok(vec![[point.position; 2]])
 }

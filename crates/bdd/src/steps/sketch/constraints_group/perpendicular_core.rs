@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `perpendicular` (perpendicular_core) Cucumber steps (#4306).
 
+use super::super::{
+    dimensions_group::{angle_tool, round_tool},
+    measure_tool,
+};
 use super::common;
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -75,6 +79,7 @@ fn create_constraint_reports_over_constrained(_world: &mut BddWorld) {
 
 #[when("the user click Cancel and press Escape")]
 fn click_cancel_and_press_escape(world: &mut BddWorld) {
+    common::click_ui(world, "Cancel");
     common::tap_key_step(world, "Escape");
 }
 
@@ -106,7 +111,8 @@ fn relation_commits_and_lengths_remain(world: &mut BddWorld) {
 #[when("the user open Measure and select both curves")]
 #[when("the user reopen Measure and select both curves")]
 fn open_measure_select_both(world: &mut BddWorld) {
-    common::apply_constraint(world, "perpendicular", 2);
+    round_tool::leave(world);
+    measure_tool::select(world, &angle_tool::both_lines(world));
 }
 
 #[when("the user close Measure and undo Perpendicular once")]

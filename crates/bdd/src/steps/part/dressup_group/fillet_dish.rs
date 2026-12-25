@@ -11,6 +11,9 @@ use crate::{
 };
 use cucumber::{given, then, when};
 
+/// The columns of the table with the radius positions.
+pub(super) const COLUMNS: [&str; 2] = ["Position", "Radius"];
+
 #[given("a revolved dish with ten circular edges and a 0.1 mm radius")]
 fn build_revolved_dish(_world: &mut BddWorld) {
     expect::not_implemented("no revolved dish with ten circular edges is in the fixtures");
@@ -43,18 +46,23 @@ fn open_variable_fillet_and_pick_circular_edge(world: &mut BddWorld) {
 
 #[given("the initial position 0.0 has a radius of 2 mm")]
 fn initial_pos_0_is_2mm(world: &mut BddWorld) {
-    expect::field_value(world, "Radius", "2 mm");
+    panel::rows_shown(world, COLUMNS, &[["0", "2 mm"]]);
 }
 
 #[when("I add a position and set the 0.5 radius to 1 mm")]
 #[given("I set radius 2 mm at position 0.0 and radius 1 mm at position 0.5")]
-fn add_position_0_5_radius_1mm(_world: &mut BddWorld) {
-    expect::not_implemented("the Fillet panel has a radius at the two ends only (#4425)");
+fn add_position_0_5_radius_1mm(world: &mut BddWorld) {
+    panel::press(world, "Add Position", "button");
+    panel::rows_shown(world, COLUMNS, &[["0.5", "2 mm"]]);
+    let positions = panel::cells(world, COLUMNS[0]);
+    let row = positions.iter().position(|cell| cell.value == "0.5");
+    panel::enter_cell(world, COLUMNS[1], row.expect("the new row"), "1 mm");
 }
 
 #[then("the edge summary shows a range from 1 to 2 mm")]
-fn edge_summary_shows_1_to_2mm(_world: &mut BddWorld) {
-    expect::not_implemented("the edge summary shows a range from 1 to 2 mm");
+fn edge_summary_shows_1_to_2mm(world: &mut BddWorld) {
+    expect::field_value(world, "Edges", "1 (min 1)");
+    expect::text_shown(world, &["Radius from 1 mm to 2 mm"]);
 }
 
 #[when("I accept and reopen the fillet")]
@@ -65,8 +73,9 @@ fn accept_and_reopen_the_fillet(world: &mut BddWorld) {
 }
 
 #[then("the position rows show 0.0 with 2 mm and 0.5 with 1 mm")]
-fn position_rows_retained(_world: &mut BddWorld) {
-    expect::not_implemented("the position rows show 0.0 with 2 mm and 0.5 with 1 mm");
+fn position_rows_retained(world: &mut BddWorld) {
+    panel::healthy(world, "Fillet1");
+    panel::rows_shown(world, COLUMNS, &[["0", "2 mm"], ["0.5", "1 mm"]]);
 }
 
 #[when("I clear Smooth Radius Transition and accept the edit")]
@@ -87,8 +96,8 @@ fn smooth_transition_unchecked(world: &mut BddWorld) {
 }
 
 #[then("the two radius positions remain present")]
-fn two_radius_positions_remain(_world: &mut BddWorld) {
-    expect::not_implemented("the two radius positions remain present");
+fn two_radius_positions_remain(world: &mut BddWorld) {
+    position_rows_retained(world);
 }
 
 #[when("I open the edge continuity menu")]

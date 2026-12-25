@@ -198,6 +198,13 @@ pub struct PropertyPanelSpec {
     pub diagnostics: Vec<Diagnostic>,
     /// Fields that the user sees but cannot change now, because another field gives their value.
     pub disabled_fields: BTreeSet<String>,
+    /// The tables have room in a window of the usual size. A larger window would hide the model
+    /// that the user must click for the other fields.
+    pub has_small_tables: bool,
+    /// Fields with a value that the tool refused; the panel shows their text in red.
+    pub refused_fields: BTreeSet<String>,
+    /// The values that empty fields have now, such as a size that follows the pointer.
+    pub live_values: BTreeMap<String, String>,
 }
 
 impl PropertyPanelSpec {
@@ -211,6 +218,9 @@ impl PropertyPanelSpec {
             actions: PanelLifecycleActions::default(),
             diagnostics: Vec::new(),
             disabled_fields: BTreeSet::new(),
+            has_small_tables: false,
+            refused_fields: BTreeSet::new(),
+            live_values: BTreeMap::new(),
         }
     }
 

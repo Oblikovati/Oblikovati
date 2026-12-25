@@ -18,8 +18,10 @@ pub enum GuiShellAction {
     OpenInferenceScope,
     /// Open the window that takes exact coordinates for the active sketch tool.
     OpenPreciseInput,
-    /// Give a typed position to the active sketch tool, in the text form of the Command Window.
-    EnterPrecisePoint(String),
+    /// Give a typed position to the active sketch tool.
+    EnterPrecisePoint(crate::GuiPrecisePoint),
+    /// Move the triad from which the typed positions start.
+    PreciseTriad(crate::GuiTriadStep),
     SetInferenceScope(oblikovati_api::wire::SketchInferenceScopeView),
     DrawingSheet(GuiDrawingSheetAction),
     /// A click on the sheet of the active drawing.
@@ -55,12 +57,23 @@ pub enum GuiShellAction {
     DismissConstraintDialog,
     /// The answer to the notice before a component is suppressed or comes back.
     AnswerSuppression(bool),
+    /// The user read the message about the sheet.
+    CloseSheetNotice,
     /// Make the dimension that the document refused a driven dimension.
     MakeRefusedDimensionDriven,
     /// Hide the mark of one relation of the open sketch.
     HideSketchConstraint(u64),
+    /// Remove relations of the open 3D sketch by their identity.
+    RemoveSpatialRelations(Vec<u64>),
+    /// Use the cue beside the last click in a sketch.
+    SketchPickCue(crate::GuiPickCueChoice),
+    /// Use a button of the Measure panel.
+    Measure(crate::GuiMeasureChoice),
     /// Show or hide the marks of all relations of the open sketch.
     SetSketchConstraintMarks(bool),
+    /// Show only the marks of these relation types in the 3D sketches.
+    SetConstraintFilters(crate::GuiConstraintFilters),
+    CloseConstraintFilters,
     EditDimensionValue(crate::GuiDimensionValue),
     SetTheme(String),
     EditThemeColor {
@@ -210,6 +223,12 @@ pub enum GuiShellAction {
     Appearance(crate::GuiAppearanceAction),
     /// Drive and Modify of a relationship.
     Motion(crate::GuiMotionAction),
+    /// Relationship Conflict Analysis.
+    Analysis(crate::GuiAnalysisAction),
+    /// The Bill of Materials window.
+    Bill(crate::GuiBillAction),
+    /// Pattern Component and Edit Component Pattern.
+    Pattern(crate::GuiPatternAction),
     Dimension(crate::GuiDimensionAction),
     Save,
     UpdatePart,

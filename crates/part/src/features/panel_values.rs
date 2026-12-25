@@ -37,6 +37,15 @@ pub(crate) fn optional_angle_value(angle: Option<&DatumAngle>, doc: &PartDocumen
     angle.map_or_else(|| expr_val(0.0, "deg"), |angle| angle_value(angle, doc))
 }
 
+/// The text that the user sees for a size.
+pub(crate) fn value_text(value: &PanelValue) -> String {
+    match value {
+        PanelValue::Expression(text) => text.clone(),
+        PanelValue::Quantity(quantity) => quantity.format_expr(),
+        _ => String::new(),
+    }
+}
+
 fn linked(parameter: Option<u64>, doc: &PartDocument) -> Option<PanelValue> {
     let state = doc.parameters().get(parameter?)?;
     Some(PanelValue::Expression(state.name.clone()))

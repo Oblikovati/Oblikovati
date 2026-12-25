@@ -57,6 +57,11 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
         "declarative/operation_dialogs/place_component.rs",
         "modal:WINDOW",
     ),
+    // A message that the user confirms before the work goes on.
+    (
+        "declarative/operation_dialogs/sheet_notice.rs",
+        "modal:TITLE",
+    ),
     (
         "declarative/operation_dialogs/suppression_notice.rs",
         "modal:TITLE",
@@ -69,9 +74,19 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
         "declarative/operation_dialogs/relationship_window/joint.rs",
         "QUESTION",
     ),
-    // Edit Dimension is a small prompt. Drive uses the same call and must become dockable (#4433).
+    // The dialogs of the Bill of Materials (its properties, sort, and files) wait for OK or Cancel.
+    (
+        "declarative/operation_dialogs/bom_window/dialogs.rs",
+        "modal:title",
+    ),
+    // Edit Dimension and Modify Joint are one small prompt for the values of one relationship.
     (
         "declarative/operation_dialogs/motion_windows/mod.rs",
         "title",
+    ),
+    // The question of Dimension Properties about changes that the user did not apply.
+    (
+        "declarative/operation_dialogs/dimension_properties/mod.rs",
+        "modal:CHANGE",
     ),
 ];

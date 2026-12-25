@@ -21,6 +21,8 @@ pub(crate) struct UiAccessibleNode {
     pub value: Option<String>,
     /// The widget has the keyboard focus of the window.
     pub focused: bool,
+    /// A dialog that stops the rest of the window until the user answers it.
+    pub modal: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -149,6 +151,9 @@ fn ui_accessible_node(entry: &UiAccessibleNode) -> Node {
     if !entry.enabled {
         node.set_disabled();
     }
+    if entry.modal {
+        node.set_modal();
+    }
     if let Some(checked) = entry.checked {
         node.set_toggled(accesskit::Toggled::from(checked));
         if matches!(entry.role, Role::ListItem | Role::TreeItem | Role::Tab) {
@@ -255,6 +260,7 @@ mod tests {
             checked: Some(true),
             value: None,
             focused,
+            modal: false,
         };
         let mut frame = FrameSemantics {
             title: "Part1".into(),
@@ -316,6 +322,7 @@ mod tests {
                     checked: None,
                     value: None,
                     focused: false,
+                    modal: false,
                 },
                 UiAccessibleNode {
                     name: "OK".into(),
@@ -325,6 +332,7 @@ mod tests {
                     checked: None,
                     value: None,
                     focused: false,
+                    modal: false,
                 },
             ],
         };
@@ -353,6 +361,7 @@ mod tests {
             checked: None,
             value: Some(value.into()),
             focused: false,
+            modal: false,
         };
         let distance = ui_entry_nodes(0, &field("Distance A", Role::TextInput, "8 µm"));
         assert_eq!(distance[0].1.label(), Some("Distance A"));

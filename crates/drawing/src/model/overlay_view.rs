@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Authored drawing Overlay view specifications attached to a parent placed model view.
 use super::{
-    DrawingBaseViewDefinition, DrawingDocument, DrawingError, break_view::view_index, spelling,
-    validation::require_label,
+    DrawingBaseViewDefinition, DrawingDocument, DrawingError, DrawingTextStyleRun,
+    break_view::view_index, spelling, text_note::sync_runs_with_text, validation::require_label,
+    view_items::replace_named,
 };
 use oblikovati_api::types::{DrawingViewStyle, HIDDEN_LINE_VIEW_STYLE};
 use serde::{Deserialize, Serialize};
@@ -50,6 +51,9 @@ pub struct DrawingOverlaySpec {
     pub show_label: bool,
     #[serde(default = "default_label_format")]
     pub label_format: String,
+    /// The formatting of the label; empty when all of it is plain.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub label_runs: Vec<DrawingTextStyleRun>,
     #[serde(default, with = "spelling::view_style")]
     pub style: DrawingViewStyle,
     #[serde(default)]
@@ -68,6 +72,7 @@ impl DrawingOverlaySpec {
             user_work_features: false,
             show_label: false,
             label_format: DEFAULT_OVERLAY_LABEL_FORMAT.into(),
+            label_runs: Vec::new(),
             style: HIDDEN_LINE_VIEW_STYLE,
             layer: DrawingOverlayLayer::AsOverlay,
         }
@@ -110,36 +115,32 @@ impl DrawingOverlaySpec {
         Ok(())
     }
 
-    /// Expand property tokens in the overlay label template when label visibility is enabled.
+    /// The label as the sheet shows it; empty when the user hides it.
     pub fn rendered_label(&self) -> String {
+        let runs = self.styled_label();
+        runs.iter().map(|run| run.text.as_str()).collect()
+    }
+
+    /// The pieces of the label with their formatting; none when the user hides the label.
+    pub(crate) fn styled_label(&self) -> Vec<DrawingTextStyleRun> {
         if !self.show_label {
-            return String::new();
+            return Vec::new();
         }
-        let template = if self.label_format.is_empty() {
-            DEFAULT_OVERLAY_LABEL_FORMAT
-        } else {
-            self.label_format.as_str()
+        let mut runs = match &self.label_runs[..] {
+            [] => vec![DrawingTextStyleRun::plain(self.label_format.clone())],
+            runs => sync_runs_with_text(runs, &self.label_format),
         };
-        template
-            .replace("<MODEL STATE>", &self.model_state)
+        for run in &mut runs {
+            run.text = self.with_values(&run.text);
+        }
+        runs
+    }
+
+    fn with_values(&self, text: &str) -> String {
+        text.replace("<MODEL STATE>", &self.model_state)
             .replace("<DESIGN VIEW>", &self.design_view)
             .replace("<VIEW>", &self.name)
     }
-}
-
-/// Editable fields for updating an existing Overlay view in place.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct DrawingOverlayEdit {
-    pub name: Option<String>,
-    pub model_state: Option<String>,
-    pub design_view: Option<String>,
-    pub tangent_edges: Option<bool>,
-    pub foreshortened: Option<bool>,
-    pub user_work_features: Option<bool>,
-    pub show_label: Option<bool>,
-    pub label_format: Option<String>,
-    pub style: Option<DrawingViewStyle>,
-    pub layer: Option<DrawingOverlayLayer>,
 }
 
 /// Return the next unused view identifier (`VIEW:2`, `VIEW:3`, ...) across a sheet's views and overlays.
@@ -194,75 +195,19 @@ impl DrawingDocument {
         Ok(assigned)
     }
 
-    /// Update an existing Overlay view on `parent_view` in place.
-    pub fn edit_view_overlay(
+    /// Give an overlay of a view new values. The name of `spec` tells which one changes.
+    pub fn replace_view_overlay(
         &mut self,
         sheet_index: usize,
         parent_view: &str,
-        overlay_name: &str,
-        edit: DrawingOverlayEdit,
-    ) -> Result<String, DrawingError> {
+        spec: DrawingOverlaySpec,
+    ) -> Result<(), DrawingError> {
         let sheet = self.sheet_mut(sheet_index)?;
         let idx = view_index(sheet, parent_view)?;
-        let ov_idx = sheet.views[idx]
-            .overlays
-            .iter()
-            .position(|ov| ov.name == overlay_name)
-            .ok_or_else(|| {
-                DrawingError(format!(
-                    "view {:?}: overlay {:?} not found",
-                    parent_view, overlay_name
-                ))
-            })?;
-        let mut updated = sheet.views[idx].overlays[ov_idx].clone();
-        if let Some(name) = edit.name
-            && !name.trim().is_empty()
-        {
-            updated.name = name;
-        }
-        if let Some(model_state) = edit.model_state {
-            updated.model_state = model_state;
-        }
-        if let Some(design_view) = edit.design_view {
-            updated.design_view = design_view;
-        }
-        if let Some(tangent_edges) = edit.tangent_edges {
-            updated.tangent_edges = tangent_edges;
-        }
-        if let Some(foreshortened) = edit.foreshortened {
-            updated.foreshortened = foreshortened;
-        }
-        if let Some(user_work_features) = edit.user_work_features {
-            updated.user_work_features = user_work_features;
-        }
-        if let Some(show_label) = edit.show_label {
-            updated.show_label = show_label;
-        }
-        if let Some(label_format) = edit.label_format {
-            updated.label_format = label_format;
-        }
-        if let Some(style) = edit.style {
-            updated.style = style;
-        }
-        if let Some(layer) = edit.layer {
-            updated.layer = layer;
-        }
-        updated = updated.normalized();
-        updated.validate()?;
-        if updated.name != overlay_name
-            && sheet.views[idx]
-                .overlays
-                .iter()
-                .any(|ov| ov.name == updated.name)
-        {
-            return Err(DrawingError(format!(
-                "view {:?}: overlay {:?} already exists",
-                parent_view, updated.name
-            )));
-        }
-        let final_name = updated.name.clone();
-        sheet.views[idx].overlays[ov_idx] = updated;
-        Ok(final_name)
+        let spec = spec.normalized();
+        spec.validate()?;
+        let items = &mut sheet.views[idx].overlays;
+        replace_named(items, |item| &item.name, parent_view, spec)
     }
 
     /// Remove an Overlay view from `parent_view` on `sheet_index`.

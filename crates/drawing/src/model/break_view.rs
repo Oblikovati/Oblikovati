@@ -74,6 +74,21 @@ pub struct DrawingBreakSpec {
 }
 
 impl DrawingBreakSpec {
+    /// A break with the usual look between two offsets from the middle of the view.
+    pub fn between(start_offset_mm: f64, end_offset_mm: f64) -> Self {
+        Self {
+            name: String::new(),
+            style: DrawingBreakStyle::default(),
+            orientation: DrawingBreakOrientation::default(),
+            start_offset_mm,
+            end_offset_mm,
+            gap_mm: DEFAULT_BREAK_GAP_MM,
+            display_amplitude: DEFAULT_BREAK_DISPLAY,
+            symbols: DEFAULT_BREAK_SYMBOLS,
+            propagate_to_parent: false,
+        }
+    }
+
     /// Normalize boundary order and validate all break parameters.
     pub fn normalized(mut self) -> Result<Self, DrawingError> {
         if self.start_offset_mm > self.end_offset_mm {
@@ -125,16 +140,6 @@ impl DrawingBreakSpec {
     pub fn removed_span_mm(&self) -> f64 {
         (self.end_offset_mm - self.start_offset_mm - self.gap_mm).max(0.0)
     }
-}
-
-/// Editable fields for an existing break operation on a drawing view.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct DrawingBreakEdit {
-    pub style: Option<DrawingBreakStyle>,
-    pub orientation: Option<DrawingBreakOrientation>,
-    pub gap_mm: Option<f64>,
-    pub display_amplitude: Option<f64>,
-    pub symbols: Option<u8>,
 }
 
 /// Generate the next unique browser name (`Break1`, `Break2`, ...) for a view's breaks.
@@ -211,44 +216,18 @@ impl DrawingDocument {
         Ok(created_name)
     }
 
-    /// Update properties of an existing break operation on a drawing view.
-    /// Example: `drawing.edit_view_break(0, "VIEW:2", "Break1", edit)?`.
-    pub fn edit_view_break(
+    /// Give a break of a view new values. The name of `spec` tells which break changes.
+    pub fn replace_view_break(
         &mut self,
         sheet: usize,
         view_name: &str,
-        break_name: &str,
-        edit: DrawingBreakEdit,
+        spec: DrawingBreakSpec,
     ) -> Result<(), DrawingError> {
         let target = self.sheet_mut(sheet)?;
-        let view_idx = super::document::view_index(target, view_name)?;
-        let break_idx = target.views[view_idx]
-            .breaks
-            .iter()
-            .position(|item| item.name == break_name)
-            .ok_or_else(|| {
-                DrawingError(format!(
-                    "break {break_name:?} on view {view_name:?}: expected an existing break"
-                ))
-            })?;
-        let mut next = target.views[view_idx].breaks[break_idx].clone();
-        if let Some(style) = edit.style {
-            next.style = style;
-        }
-        if let Some(orientation) = edit.orientation {
-            next.orientation = orientation;
-        }
-        if let Some(gap) = edit.gap_mm {
-            next.gap_mm = gap;
-        }
-        if let Some(amplitude) = edit.display_amplitude {
-            next.display_amplitude = amplitude;
-        }
-        if let Some(symbols) = edit.symbols {
-            next.symbols = symbols;
-        }
-        target.views[view_idx].breaks[break_idx] = next.normalized()?;
-        Ok(())
+        let view = super::document::view_index(target, view_name)?;
+        let spec = spec.normalized()?;
+        let breaks = &mut target.views[view].breaks;
+        super::view_items::replace_named(breaks, |item| &item.name, view_name, spec)
     }
 
     /// Remove a named break operation from a drawing view.

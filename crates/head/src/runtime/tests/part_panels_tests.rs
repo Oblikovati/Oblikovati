@@ -79,6 +79,8 @@ fn on_panel_commit_ok_clears_part_panel_and_a11y_nodes() {
     let _guard = super::lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     rt.open_part_panel(PartPanelKind::Thread, ToolLaunchMode::Create);
+    // OK ends the tool. A tool that is still there has only closed a page of its panel.
+    rt.workspace.escape_command_line();
     rt.on_panel_commit_ok("Committed Thread".into(), false);
     assert!(rt.active_part_panel().is_none());
     let tree = rt.accessibility_tree([1280, 800]);

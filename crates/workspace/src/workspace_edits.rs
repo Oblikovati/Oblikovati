@@ -240,18 +240,6 @@ impl WorkspaceState {
         Ok(snapshot)
     }
 
-    pub(crate) fn project_drawing(
-        &mut self,
-        id: DocumentId,
-    ) -> Result<Vec<ProjectedDrawingView>, WorkspaceError> {
-        let doc = self.require_drawing(id)?.document().clone();
-        let views = self.dependencies.project_drawing(id, &doc)?;
-        if let Some(OpenDocument::Drawing(session)) = self.documents.get_mut(&id) {
-            session.mark_evaluated();
-        }
-        Ok(views)
-    }
-
     pub(crate) fn sync_downstream(
         &mut self,
         source: DocumentId,
@@ -478,15 +466,12 @@ fn match_open_doc(
     (doc.display_name() == reference).then_some(id)
 }
 
-fn collect_document_references(doc: &OpenDocument) -> Vec<String> {
+pub(crate) fn collect_document_references(doc: &OpenDocument) -> Vec<String> {
     match doc {
         OpenDocument::Assembly(s) => {
             crate::workspace_assembly_resolve::assembly_component_refs(s.document(), true)
         }
-        OpenDocument::Drawing(s) => Some(s.document().model_reference().trim())
-            .filter(|r| !r.is_empty())
-            .map(|r| vec![r.to_owned()])
-            .unwrap_or_default(),
+        OpenDocument::Drawing(s) => crate::drawing_models::model_references(s.document()),
         OpenDocument::Part(_) | OpenDocument::Presentation(_) => Vec::new(),
     }
 }

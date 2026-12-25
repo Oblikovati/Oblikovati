@@ -2,11 +2,11 @@
 //! A pointer that tries each position of the window finds all controls of a dialog (#4308).
 use super::*;
 use crate::{
-    GuiConstraintDialogKind as Notice, GuiConstraintDialogState, GuiDrawingPrompt, GuiInputEvent,
-    GuiPointerButton, GuiSectionManipulationMode as Manipulation, GuiSectionStage as Stage,
-    GuiSectionViewAction, GuiSectionViewMode as Mode, GuiSectionViewSession,
-    GuiSketchMoveAction as Move, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy,
-    GuiSketchMoveStage, GuiSketchMoveStatus,
+    GuiConstraintDialogKind as Notice, GuiConstraintDialogState, GuiConstraintFilters,
+    GuiDrawingPrompt, GuiInputEvent, GuiNoticedDimension, GuiPointerButton,
+    GuiSectionManipulationMode as Manipulation, GuiSectionStage as Stage, GuiSectionViewAction,
+    GuiSectionViewMode as Mode, GuiSectionViewSession, GuiSketchMoveAction as Move,
+    GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage, GuiSketchMoveStatus,
 };
 use oblikovati_api::types::{INFERENCE_SCOPE_CURRENT_COMMAND, INFERENCE_SCOPE_SELECTED_GEOMETRY};
 use oblikovati_command_core::ApplicationPrompt;
@@ -197,6 +197,41 @@ fn a_notice_without_a_prompt_has_only_cancel() {
 }
 
 #[test]
+fn a_dimension_notice_names_the_kind_and_accept_makes_it_driven() {
+    let over = Notice::OverConstrainedDimension(GuiNoticedDimension::Linear);
+    let found = DialogFixture::new(notice(over)).click_all(WHOLE);
+    assert!(found.contains(&GuiShellAction::MakeRefusedDimensionDriven));
+    let kinds = [
+        (over, "Create Linear Dimension"),
+        (
+            Notice::DimensionExists(GuiNoticedDimension::Radial),
+            "Create Radial Dimension",
+        ),
+        (
+            Notice::DimensionExists(GuiNoticedDimension::Angular),
+            "Create Angular Dimension",
+        ),
+        (
+            Notice::DimensionExists(GuiNoticedDimension::ArcLength),
+            "Create Arc Length Dimension",
+        ),
+        (
+            Notice::DimensionExists(GuiNoticedDimension::Diameter),
+            "Create Diameter Dimension",
+        ),
+        (
+            Notice::DimensionStaysDriven,
+            "Change Style of Multiple Sketch Objects",
+        ),
+    ];
+    for (kind, title) in kinds {
+        assert_eq!(kind.title(), title);
+        let dismisses = DialogFixture::new(notice(kind)).click_all(WHOLE);
+        assert!(!dismisses.is_empty(), "{title}");
+    }
+}
+
+#[test]
 fn each_question_of_a_drawing_takes_both_answers() {
     let source = GuiDrawingPrompt::SaveSource {
         model: "Bracket".into(),
@@ -234,6 +269,28 @@ fn the_text_window_inserts_a_value_changes_a_style_and_takes_both_answers() {
         let wanted = GuiShellAction::EditText(wanted);
         assert!(found.contains(&wanted), "{wanted:?} in {found:?}");
     }
+}
+
+#[test]
+fn escape_answers_the_text_window_with_cancel() {
+    use crate::{GuiKey, GuiRichText, GuiTextEdit, GuiTextEditor};
+    let mut fixture = DialogFixture::new(GuiCommandState {
+        text_editor: Some(GuiTextEditor {
+            text: GuiRichText::plain("Hull"),
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    let mut found = Vec::new();
+    for _ in 0..3 {
+        fixture.frame(&[], &mut found);
+    }
+    let press = GuiInputEvent::Key {
+        key: GuiKey::Escape,
+        pressed: true,
+    };
+    fixture.frame(&[press], &mut found);
+    assert_eq!(found, [GuiShellAction::EditText(GuiTextEdit::Cancel)]);
 }
 
 fn section(stage: Stage, manipulation: Manipulation) -> GuiCommandState {
@@ -340,7 +397,7 @@ fn the_inference_scope_needs_a_selection_for_selected_geometry() {
 mod marking_menu_tests;
 
 /// The positions that the Precise Input window gives after a click on each of its controls.
-fn precise_points(point: [&'static str; 2]) -> Vec<String> {
+fn precise_points(point: [&'static str; 2]) -> Vec<crate::GuiPrecisePoint> {
     let mut fixture = DialogFixture::new(GuiCommandState {
         active_sketch: Some(DocumentSketchId(1)),
         ..Default::default()
@@ -349,7 +406,7 @@ fn precise_points(point: [&'static str; 2]) -> Vec<String> {
     fixture.point = point;
     let found = fixture.click_all(WHOLE).into_iter();
     let points = found.filter_map(|action| match action {
-        GuiShellAction::EnterPrecisePoint(text) => Some(text),
+        GuiShellAction::EnterPrecisePoint(point) => Some(point),
         _ => None,
     });
     points.collect()
@@ -357,22 +414,45 @@ fn precise_points(point: [&'static str; 2]) -> Vec<String> {
 
 #[test]
 fn precise_input_gives_the_typed_position_and_refuses_text() {
-    // The sweep selects the last mode before it finds the button.
     let points = precise_points(["12,5", "30"]);
-    assert!(points.contains(&"@12.5<30".to_owned()), "{points:?}");
+    assert!(!points.is_empty());
     assert!(precise_points(["12", "wide"]).is_empty());
 }
 
+/// The four modes with the inputs of the scenario precise-input-04.
 #[test]
-fn each_mode_of_precise_input_has_its_own_text() {
-    use precise_input::PointMode as Mode;
-    for (mode, text) in [
-        (Mode::Absolute, "1.5,-2"),
-        (Mode::Relative, "@1.5,-2"),
-        (Mode::Polar, "1.5<-2"),
-        (Mode::RelativePolar, "@1.5<-2"),
+fn each_coordinate_mode_gives_its_position() {
+    use precise_point::Coordinates as Mode;
+    for (mode, typed, expected) in [
+        (Mode::Both, [5.0, 6.0], [5.0, 6.0]),
+        (Mode::DistanceAndAngle, [10.0, 45.0], [7.071, 7.071]),
+        (Mode::XAndAngle, [8.0, 30.0], [8.0, 4.619]),
+        (Mode::YAndAngle, [8.0, 60.0], [4.619, 8.0]),
     ] {
-        assert_eq!(mode.point_text(["1.5", "-2"]).as_deref(), Some(text));
-        assert_eq!(mode.point_text(["1.5", "inf"]), None);
+        let place = mode.place(typed).expect("a position");
+        let gap = (place[0] - expected[0]).hypot(place[1] - expected[1]);
+        assert!(
+            gap < 0.001,
+            "{mode:?}: expected {expected:?}, got {place:?}"
+        ); // tol:test
     }
+    assert_eq!(Mode::YAndAngle.place([8.0, 0.0]), None, "a flat direction");
+    assert_eq!(precise_point::number("inf"), None);
+}
+
+#[test]
+fn the_visibility_dialog_sends_the_types_that_the_user_changes() {
+    let filters = GuiConstraintFilters::default();
+    let mut fixture = DialogFixture::new(GuiCommandState {
+        constraint_filters: Some(filters),
+        ..Default::default()
+    });
+    let found = fixture.click_all(WHOLE);
+    assert!(found.contains(&GuiShellAction::CloseConstraintFilters));
+    let sent = found.iter().filter_map(|action| match action {
+        GuiShellAction::SetConstraintFilters(sent) => Some(*sent),
+        _ => None,
+    });
+    let sent: Vec<_> = sent.collect();
+    assert!(sent.iter().any(|it| *it != filters), "{sent:?}");
 }

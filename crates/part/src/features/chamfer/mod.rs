@@ -14,7 +14,7 @@ use crate::{
         chamfer::ChamferDefinition, part::PartFeatureDefinition, work_geometry::DatumLength,
     },
     features::{
-        field::{quantity, size, toggle},
+        field::{EDGE_SELECT_MODES, choice, quantity, size, toggle},
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             expr_val, panel_map,
@@ -32,13 +32,16 @@ use oblikovati_api::{
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
-pub(crate) use panel::panel_request;
+pub(crate) use panel::{driven_note, panel_request};
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Chamfer feature"),
     WireEndpoint::host_command(METHOD_FEATURES_EDIT, "Edit a Chamfer feature"),
     WireEndpoint::host_query(METHOD_FEATURES_GET, "Inspect a Chamfer feature"),
 ];
+
+/// The length of the one selected edge, or zero. The panel does not show this field.
+pub(crate) const EDGE_LENGTH: &str = "edge_length";
 
 const FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Selector {
@@ -75,6 +78,11 @@ const FIELDS: &[FieldBlueprint] = &[
         dimension: Dimension::Length,
         default_expr: "2 mm",
     },
+    FieldBlueprint::Button {
+        id: "swap",
+        label: "Swap Distances",
+        press: panel::swap_distances,
+    },
     FieldBlueprint::Quantity {
         id: "angle",
         label: "Angle",
@@ -94,6 +102,17 @@ const FIELDS: &[FieldBlueprint] = &[
         Dimension::Length,
         "10 mm",
     ),
+    quantity("partial_end", "Distance to End", Dimension::Length, "0 mm"),
+    choice(
+        "partial_driven",
+        "Set Driven Dimension",
+        &["To Start", "Chamfer", "To End"],
+        "To End",
+    ),
+    // The workspace measures the selected edge, because the panel cannot see the model.
+    quantity(EDGE_LENGTH, "Edge Length", Dimension::Length, "0 mm"),
+    choice("select", "Selection Mode", EDGE_SELECT_MODES, "Edge"),
+    toggle("chain", "Automatic Edge Chain", true),
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
@@ -142,13 +161,19 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
     };
     let second = r.options.distance2.as_ref().unwrap_or(&r.distance);
     let partial = r.options.partial;
-    let (start, length) = partial.as_ref().map_or((0.0, 1.0), |span| {
-        (span.to_start_cm, span.chamfer_length_cm)
+    let (start, length, end) = partial.as_ref().map_or((0.0, 1.0, 0.0), |span| {
+        (span.to_start_cm, span.chamfer_length_cm, span.to_end_cm)
     });
     panel_map([
         ("partial", PanelValue::Toggle(partial.is_some())),
         ("partial_start", expr_val(start, "cm")),
         ("partial_length", expr_val(length, "cm")),
+        ("partial_end", expr_val(end, "cm")),
+        (
+            EDGE_LENGTH,
+            expr_val(partial.map_or(0.0, |span| span.edge_length_cm), "cm"),
+        ),
+        ("chain", PanelValue::Toggle(r.options.automatic_edge_chain)),
         ("edges", edge_values(&r.edges)),
         ("distance", length_value(&r.distance, doc)),
         ("mode", choice_value(mode)),

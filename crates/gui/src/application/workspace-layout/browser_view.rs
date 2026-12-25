@@ -49,10 +49,8 @@ pub(crate) struct BrowserView {
     pub selected_drawing_view: Option<String>,
     /// The view that the user selected on the sheet, as this browser saw it last.
     followed_sheet_view: Option<String>,
-    /// The drawing `(view_name, break_name)` currently highlighted in the drawing sheet.
-    pub highlighted_drawing_break: Option<(String, String)>,
-    /// The drawing `(view_name, sketch_name)` selected in the drawing browser.
-    pub selected_drawing_sketch: Option<(String, String)>,
+    /// The selected change of a view, for example a break: the view and the name of the change.
+    pub selected_drawing_item: Option<(String, String)>,
     /// The drawing sheet index selected in the drawing browser.
     pub selected_drawing_sheet: Option<usize>,
     /// Whether a drawing sheet has been copied for Paste on the drawing browser root.
@@ -127,6 +125,16 @@ impl BrowserView {
         self.selected_row = None;
         self.selected_drawing_view
             .clone_from(&self.followed_sheet_view);
+    }
+    pub(crate) fn select_drawing_view(&mut self, view: &str) {
+        self.selected_row = None;
+        self.selected_drawing_item = None;
+        self.selected_drawing_view = Some(view.to_owned());
+    }
+    pub(crate) fn select_drawing_item(&mut self, view: &str, item: &str) {
+        self.selected_row = None;
+        self.selected_drawing_view = None;
+        self.selected_drawing_item = Some((view.to_owned(), item.to_owned()));
     }
     /// Reset per-frame browser hover tracking before drawing tree rows (#4194).
     pub(crate) fn begin_frame_hover(&mut self) {

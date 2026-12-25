@@ -116,10 +116,7 @@ impl PartDocument {
 
     pub(super) fn property_text(&self, set: &str, name: &str) -> Option<String> {
         let property = self.base().metadata().properties.get(set, name)?;
-        match &property.value {
-            VariantValue::String(text) => Some(text.clone()),
-            other => Some(format!("{other:?}")),
-        }
+        Some(property.text())
     }
 
     fn use_table(&mut self, table: IpartFactory) -> Result<(), DomainError> {

@@ -40,15 +40,25 @@ pub(super) fn shorten(shown: &mut ViewCurves, view: &DrawingBaseViewDefinition) 
             .iter()
             .flat_map(|fill| cut.fills_of(fill))
             .collect();
-        let across = 1 - cut.axis;
-        let reach = [
-            bounds[0][across] - OVERSHOOT_MM,
-            bounds[1][across] + OVERSHOOT_MM,
-        ];
-        for at in [cut.start + cut.shift, cut.end - cut.shift] {
-            shown.symbols.push(symbol(spec, cut.axis, at, reach));
+        for at in cut.lines_at() {
+            let line = PlanarCurve::Path(break_line(spec, cut.axis, at, bounds));
+            shown.symbols.push(line);
         }
     }
+}
+
+/// The two lines of a break on the sheet, in a view with these corners. The view has its breaks
+/// already, thus its corners contain the space that each line has outside of the model.
+pub(crate) fn break_lines(
+    view: &DrawingBaseViewDefinition,
+    spec: &DrawingBreakSpec,
+    corners: [[f64; 2]; 2],
+) -> [Vec<[f64; 2]>; 2] {
+    let cut = sheet_break(view, spec);
+    let model = [1.0, -1.0].map(|side| side * OVERSHOOT_MM);
+    let corners = [0, 1].map(|end| corners[end].map(|at| at + model[end]));
+    cut.lines_at()
+        .map(|at| break_line(spec, cut.axis, at, corners))
 }
 
 /// The place of a point of the whole view on the view with its breaks; a point in a removed part
@@ -85,6 +95,11 @@ fn sheet_break(view: &DrawingBaseViewDefinition, spec: &DrawingBreakSpec) -> She
 }
 
 impl SheetBreak {
+    /// Where the two sides of the view end after they moved together.
+    fn lines_at(self) -> [f64; 2] {
+        [self.start + self.shift, self.end - self.shift]
+    }
+
     /// The border of each side that stays, with the movement of that side.
     fn sides(self) -> [(PlanarBorder, [f64; 2]); 2] {
         let direction = |sign: f64| {
@@ -125,8 +140,16 @@ impl SheetBreak {
     }
 }
 
-/// The line that shows the break, across the axis at `at`.
-fn symbol(spec: &DrawingBreakSpec, axis: usize, at: f64, [low, high]: [f64; 2]) -> PlanarCurve {
+/// The line that shows the break, across the axis at `at`, for a model between two corners.
+pub(crate) fn break_line(
+    spec: &DrawingBreakSpec,
+    axis: usize,
+    at: f64,
+    corners: [[f64; 2]; 2],
+) -> Vec<[f64; 2]> {
+    let across = 1 - axis;
+    let low = corners[0][across] - OVERSHOOT_MM;
+    let high = corners[1][across] + OVERSHOOT_MM;
     let reach = (1.6 * spec.display_amplitude).clamp(0.4, 4.5);
     let span = (high - low).max(1.0);
     let offsets = match spec.style {
@@ -138,7 +161,7 @@ fn symbol(spec: &DrawingBreakSpec, axis: usize, at: f64, [low, high]: [f64; 2]) 
         point[axis] = at + across;
         point
     };
-    PlanarCurve::Path(offsets.into_iter().map(point).collect())
+    offsets.into_iter().map(point).collect()
 }
 
 /// Distances along the break line and out of it.

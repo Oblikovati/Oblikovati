@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Each field of a sketch, pattern, or body panel changes the feature that the panel makes (#4308).
 use super::{
-    PartFeatureKind as Kind,
+    PartFeatureKind as Kind, PartFeatureSlice,
     args_fixture::{Fixture, ON, chosen, fixture, selected, typed},
 };
 use crate::feature::part::PartFeatureDefinition as Definition;
@@ -161,6 +161,13 @@ fn a_rectangular_pattern_uses_both_directions() {
         other => panic!("{}", other.kind()),
     };
     assert_eq!(recipe.steps, [[1.0, 0.0, 0.0], [0.0, 0.0, 2.0]]);
+    let id = part.doc.features().features().last().unwrap().id();
+    let back = [("reverse1".to_owned(), ON)].into();
+    PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &back).unwrap();
+    let Definition::RectangularPattern(def) = part.last() else {
+        panic!("expected the same pattern after its edit");
+    };
+    assert_eq!(def.recipe().steps, [[-1.0, 0.0, 0.0], [0.0, 0.0, 2.0]]);
     let half = [("sources", selected([BOX])), ("count1", typed("2.5"))];
     part.assert_panel_refused(Kind::RectangularPattern, &half, "whole number");
 }

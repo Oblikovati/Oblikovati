@@ -54,6 +54,25 @@ fn a_dimension_becomes_driven_and_drives_the_same_size_again() {
 }
 
 #[test]
+fn the_editor_text_of_a_driven_dimension_is_its_current_size() {
+    let mut bench = SketchBench::open();
+    let line = bench.add("line", json!({"points": [[0.0, 0.0], [4.0, 0.0]]}));
+    add(&mut bench, line, true);
+    let editor_text = |bench: &mut SketchBench| {
+        let shown = bench.workspace.sketch_annotations().expect("labels");
+        shown.into_iter().find_map(|row| match row {
+            SketchAnnotation::Dimension(label) if label.driven => Some(label.expression),
+            _ => None,
+        })
+    };
+    assert_eq!(editor_text(&mut bench).as_deref(), Some("40.000 mm"));
+    let request = json!({"sketchIndex": bench.sketch, "kind": "distance", "entities": [line],
+        "expression": "6 cm"});
+    bench.ok(METHOD_SKETCH_ADD_DIMENSION, request);
+    assert_eq!(editor_text(&mut bench).as_deref(), Some("60.000 mm"));
+}
+
+#[test]
 fn a_driven_dimension_that_repeats_a_size_can_not_drive() {
     let mut bench = SketchBench::open();
     let line = bench.add("line", json!({"points": [[0.0, 0.0], [4.0, 0.0]]}));

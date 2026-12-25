@@ -7,7 +7,8 @@ use super::{
     wire::{find_view, next_view_name, style_name, wire_err},
 };
 use crate::model::{
-    DrawingBaseViewDefinition, DrawingDocument, format_scale, next_detail_identifier,
+    DEFAULT_OVERLAY_LABEL_FORMAT, DrawingBaseViewDefinition, DrawingDocument, format_scale,
+    next_detail_identifier,
 };
 use oblikovati_command_core::{
     InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
@@ -86,7 +87,7 @@ fn chosen<'a>(panel: &'a PropertyPanelSpec, field: &str) -> Option<&'a str> {
 }
 
 /// Put a button below a field.
-fn add_button(panel: &mut PropertyPanelSpec, field: &str, (id, label): (&str, &str)) {
+pub(super) fn add_button(panel: &mut PropertyPanelSpec, field: &str, (id, label): (&str, &str)) {
     for section in &mut panel.sections {
         let above = section.controls.iter().position(|it| it.id() == field);
         let Some(above) = above else {
@@ -101,7 +102,7 @@ fn add_button(panel: &mut PropertyPanelSpec, field: &str, (id, label): (&str, &s
     }
 }
 
-fn remove(panel: &mut PropertyPanelSpec, field: &str) {
+pub(super) fn remove(panel: &mut PropertyPanelSpec, field: &str) {
     for section in &mut panel.sections {
         section.controls.retain(|control| control.id() != field);
     }
@@ -114,6 +115,15 @@ pub(super) fn is_checked(panel: &PropertyPanelSpec, field: &str) -> bool {
         _ => None,
     });
     toggles.any(|(id, checked)| id == field && checked)
+}
+
+/// A list or a group of buttons shows this choice.
+pub(super) fn is_chosen(panel: &PropertyPanelSpec, field: &str, choice: &str) -> bool {
+    let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
+    controls.any(|control| match control {
+        PanelControlSpec::EnumChoice { id, selected, .. } => id == field && selected == choice,
+        _ => false,
+    })
 }
 
 /// A new view starts with a free identifier, and a new base view with the model in the middle of
@@ -154,12 +164,46 @@ fn next_letter(doc: &DrawingDocument) -> String {
     next_detail_identifier(used.map(DrawingBaseViewDefinition::display_identifier))
 }
 
+/// The value of the hidden field for the type of the model.
+pub(super) const ASSEMBLY: &str = "assembly";
+
+/// The type of the model of a view, from the file name that the drawing keeps.
+pub(super) fn model_kind(doc: &DrawingDocument, view: &DrawingBaseViewDefinition) -> &'static str {
+    let views = &doc.sheets()[doc.active_sheet()].views;
+    let name = view.resolved_model_reference(views, doc.model_reference());
+    let is_assembly = name.to_ascii_lowercase().ends_with(".oad");
+    if is_assembly { ASSEMBLY } else { "part" }
+}
+
+fn tell_model_kind(
+    doc: &DrawingDocument,
+    tool: &mut dyn InteractiveTool,
+) -> Result<(), DomainError> {
+    let values = tool.commit_values();
+    let Some(PanelValue::Selection(tags)) = values.get("view") else {
+        return Ok(());
+    };
+    let Some(name) = tags.first().and_then(|tag| tag.strip_prefix("view:")) else {
+        return Ok(());
+    };
+    let view = find_view(doc, doc.active_sheet(), name)?;
+    let kind = PanelValue::Text(model_kind(doc, view).to_owned());
+    give(tool, "model_kind", kind)
+}
+
 /// Give the linked fields the values that the parent has now.
 pub(super) fn follow_parent(
     doc: &DrawingDocument,
     tool: &mut dyn InteractiveTool,
 ) -> Result<(), DomainError> {
+    if tool.command_id() == "Drawing.BreakOutView" {
+        return tell_model_kind(doc, tool);
+    }
     let values = tool.commit_values();
+    if tool.command_id() == "Drawing.OverlayView" && !values.contains_key("label_text") {
+        let text = PanelValue::Text(DEFAULT_OVERLAY_LABEL_FORMAT.into());
+        return give(tool, "label_text", text);
+    }
     let Some(PanelValue::Selection(tags)) = values.get("parent") else {
         return Ok(());
     };

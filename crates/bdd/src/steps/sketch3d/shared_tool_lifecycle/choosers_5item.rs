@@ -150,7 +150,7 @@ fn when_dismiss_clear_reopen_ep_chooser(world: &mut BddWorld) {
     click_viewport_offset(world, -120, -120);
     click_viewport_offset(world, 0, 0);
     world
-        .click_widget("Select Other")
+        .click_widget("Show candidates")
         .expect("reopen endpoint chooser");
 }
 
@@ -196,7 +196,7 @@ fn when_click_crossing(world: &mut BddWorld) {
 #[when("the user opens the nearby pick chooser")]
 fn when_open_nearby_chooser(world: &mut BddWorld) {
     world
-        .click_widget("Select Other")
+        .click_widget("Show candidates")
         .expect("open nearby pick chooser");
 }
 

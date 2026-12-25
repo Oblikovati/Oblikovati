@@ -5,13 +5,15 @@ use crate::{
     eval::PartEvaluationService,
     feature::{
         fillet::FilletDefinition,
-        fillet_options::{FilletEdgeSet, FilletMode, FilletOptions, FilletVariablePoint},
+        fillet_options::{
+            FilletAdvancedOptions, FilletEdgeSet, FilletMode, FilletOptions, FilletVariablePoint,
+        },
         part::PartFeatureDefinition,
         work_geometry::DatumLength,
     },
     features::{
         feature_args::{contract_args, positive_length, require_choice, require_unused},
-        selection::{BodySelection, EdgeSource, edge_selection},
+        selection::{BodySelection, EdgeSource, edge_selection, tangent_propagation},
         wire_helpers::{json_name, wire_err},
     },
 };
@@ -66,8 +68,20 @@ fn one_radius(
     Ok(FilletShape {
         picked,
         radius,
-        options: FilletOptions::default(),
+        options: chain_options(tangent_propagation(v, "fillet")?),
     })
+}
+
+/// The recipe has all edges of the chain; the flag tells what the user asked for.
+fn chain_options(automatic_edge_chain: bool) -> FilletOptions {
+    let advanced = FilletAdvancedOptions {
+        automatic_edge_chain,
+        ..FilletAdvancedOptions::default()
+    };
+    FilletOptions {
+        advanced,
+        ..FilletOptions::default()
+    }
 }
 
 /// The edge-set form replaces the flat form (#323).

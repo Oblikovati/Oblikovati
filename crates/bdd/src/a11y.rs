@@ -26,6 +26,9 @@ pub struct A11yNode {
     /// The content of a field or the chosen row of a list, such as "8 mm".
     #[serde(default)]
     pub value: String,
+    /// The dialog stops the rest of the window until the user answers it.
+    #[serde(default)]
+    pub modal: bool,
 }
 
 impl A11yNode {
@@ -34,7 +37,7 @@ impl A11yNode {
     /// # Example
     /// ```
     /// use oblikovati_bdd::A11yNode;
-    /// let node = A11yNode { name: "OK".into(), role: "push button".into(), bounds: Some([10, 20, 40, 20]), enabled: true, checked: false, focused: false, value: String::new() };
+    /// let node = A11yNode { name: "OK".into(), role: "push button".into(), bounds: Some([10, 20, 40, 20]), enabled: true, checked: false, focused: false, value: String::new(), modal: false };
     /// assert_eq!(node.center(), Some([30, 30]));
     /// ```
     pub fn center(&self) -> Option<[i16; 2]> {
@@ -50,7 +53,14 @@ impl A11yNode {
 pub(crate) const ROLE_ALIASES: &[(&str, &[&str])] = &[
     (
         "button",
-        &["push button", "button", "controltype.button", "axbutton"],
+        // AT-SPI names a button that has a state "toggle button".
+        &[
+            "push button",
+            "toggle button",
+            "button",
+            "controltype.button",
+            "axbutton",
+        ],
     ),
     (
         "tab",
@@ -153,7 +163,7 @@ pub use crate::a11y_find::find_widget_by_name;
 /// # Example
 /// ```
 /// use oblikovati_bdd::{A11yNode, collect_accessible_text};
-/// let nodes = [A11yNode { name: "Sheet:1".into(), role: "label".into(), bounds: None, enabled: true, checked: false, focused: false, value: String::new() }];
+/// let nodes = [A11yNode { name: "Sheet:1".into(), role: "label".into(), bounds: None, enabled: true, checked: false, focused: false, value: String::new(), modal: false }];
 /// assert_eq!(collect_accessible_text(&nodes), "Sheet:1");
 /// ```
 pub fn collect_accessible_text(nodes: &[A11yNode]) -> String {
@@ -189,9 +199,11 @@ def walk(node, depth):
     enabled = True
     checked = False
     focused = False
+    modal = False
     try:
         st = node.get_state_set()
         enabled = bool(st.contains(Atspi.StateType.ENABLED))
+        modal = bool(st.contains(Atspi.StateType.MODAL))
         # A button that stays down, for example the header of an open section, is PRESSED.
         states = (Atspi.StateType.CHECKED, Atspi.StateType.SELECTED, Atspi.StateType.PRESSED)
         checked = any(st.contains(state) for state in states)
@@ -214,7 +226,7 @@ def walk(node, depth):
             value = node.get_description() or ""
     except Exception:
         pass
-    out.append({"name": name, "role": role, "bounds": bounds, "enabled": enabled, "checked": checked, "focused": focused, "value": value})
+    out.append({"name": name, "role": role, "bounds": bounds, "enabled": enabled, "checked": checked, "focused": focused, "value": value, "modal": modal})
     try:
         count = node.get_child_count()
         for i in range(count):

@@ -337,6 +337,7 @@ mod tests {
             checked: false,
             focused: false,
             value: String::new(),
+            modal: false,
         }
     }
 

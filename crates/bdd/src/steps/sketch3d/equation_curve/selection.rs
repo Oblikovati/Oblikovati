@@ -44,10 +44,7 @@ fn enter_cartesian_20t_curve(world: &mut BddWorld) {
 fn accept_curve_no_command_active(world: &mut BddWorld) {
     crate::steps::sketch3d::shared_live::assert_widget_enabled(world, "OK");
     click_control(world, "OK");
-    if world.find_widget("tmin").is_ok() {
-        click_control(world, "OK");
-    }
-    crate::steps::sketch3d::arc::live::assert_widget_absent(world, "tmin");
+    expect::panel_open(world, &["Equation Curve"], false);
     assert_eq!(
         count_kind(world, SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref()),
         1,
@@ -167,9 +164,9 @@ fn has_candidate_button(world: &BddWorld) -> bool {
 
 fn pick_and_open_select_other(world: &mut BddWorld) {
     click_aimed_center(world);
-    click_control(world, "Select Other");
+    click_control(world, "Show candidates");
     if !has_candidate_button(world) {
-        click_control(world, "Select Other");
+        click_control(world, "Show candidates");
     }
 }
 
@@ -269,12 +266,8 @@ fn equation_curve_loses_selection_remains_in_place(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^the separate line's geometric constraint glyph is (visible|hidden)$")]
-fn separate_line_constraint_glyph_visibility(
-    _world: &mut BddWorld,
-    _expected: String,
-    step: &cucumber::gherkin::Step,
-) {
-    expect::not_implemented(&step.value);
+fn separate_line_constraint_glyph_visibility(world: &mut BddWorld, expected: String) {
+    crate::steps::sketch3d::marks::are_shown(world, expected == "visible");
 }
 
 #[then("the separate line remains in place")]

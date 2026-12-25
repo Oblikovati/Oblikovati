@@ -11,7 +11,6 @@ use oblikovati_api::{
 };
 
 pub(super) use super::super::shared::*;
-pub(super) use super::super::shared_asserts::*;
 
 pub(super) fn apply_constraint(world: &mut BddWorld, kind: &str, arity: usize) {
     let sid = ensure_active_sketch(world);

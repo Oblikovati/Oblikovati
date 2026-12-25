@@ -99,7 +99,10 @@ fn evaluation_service_full_express_and_error_guards() {
     let _ = top
         .place_occurrence("Sub:1", "sub.opd", identity_transform())
         .unwrap();
-    assert!(svc.evaluate_full(&top, &reg).is_err());
+    let partial = svc.evaluate_full(&top, &reg).unwrap();
+    assert!(partial.occurrences().is_empty());
+    let missing = [(vec![1], "Sub:1 (sub.opd)".to_owned())];
+    assert_eq!(partial.unresolved_components(), missing);
 
     reg.insert_assembly("sub.opd", sub_eval);
     let full = svc.load_full(&top, &reg).unwrap();

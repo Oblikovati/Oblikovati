@@ -129,7 +129,7 @@ fn activate_3d_sketch3_top_view(world: &mut BddWorld) {
 fn open_shared_point_candidates(world: &mut BddWorld) {
     click_control(world, "Line");
     click_viewport(world, 0, 0);
-    click_control(world, "Select Other");
+    click_control(world, "Show candidates");
 }
 
 #[when("the user clicks \"Point (Sketch2)\" in the candidate list")]
@@ -259,7 +259,7 @@ fn new_start_coincident_to_existing(world: &mut BddWorld) {
 
 #[when("the user shows geometric constraints and clicks the junction")]
 fn show_constraints_and_click_junction(world: &mut BddWorld) {
-    click_control(world, "Show All Constraints");
+    crate::steps::sketch3d::show_constraints::set_all_marks(world, true);
     click_viewport(world, 20, 0);
 }
 
@@ -327,7 +327,7 @@ fn verify_t_junction_coincident(world: &mut BddWorld) {
 #[given("the user exits Line and shows all geometric constraints")]
 fn exit_line_and_show_constraints(world: &mut BddWorld) {
     tap_key_checked(world, "Escape");
-    click_control(world, "Show All Constraints");
+    crate::steps::sketch3d::show_constraints::set_all_marks(world, true);
 }
 
 #[when("the user starts Line and clicks the existing junction")]

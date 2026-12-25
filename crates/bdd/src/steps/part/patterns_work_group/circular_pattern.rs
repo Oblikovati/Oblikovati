@@ -1,20 +1,32 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Circular Pattern (#4305).
 
+use crate::steps::{
+    expect,
+    part::{
+        panel,
+        patterns_work_group::pattern_panel::{self, PatternPanel},
+    },
+};
 use crate::{
     steps::part::{
-        patterns_work_group::ops::{
-            assert_body_count_at_least, assert_body_valid, assert_feature_exists, select_refs,
-        },
+        patterns_work_group::ops::{assert_body_count_at_least, assert_feature_exists},
         shared::{
-            add_feature_wire, assert_text_visible, assert_widget_visible, click_part_widget,
-            execute_part_command, right_click_part_widget, tap_part_key, type_part_text,
+            assert_text_visible, assert_widget_visible, click_part_widget, right_click_part_widget,
+            tap_part_key, type_part_text,
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use serde_json::json;
+
+const PANEL: PatternPanel = PatternPanel {
+    command: "Part.CircularPattern",
+    title: "Circular Pattern",
+};
+const PATTERN: &str = "CircularPattern1";
+const AXIS: &str = "Rotation Axis";
+pub(super) const COUNT: &str = "Placement Count";
 
 #[given(
     "the centered solid block has a saved 1 mm raised Emboss1 from the circular profile on the top face"
@@ -26,57 +38,62 @@ fn verify_centered_emboss_seed(world: &mut BddWorld) {
 
 #[when("I open Circular Pattern and select Emboss1")]
 fn open_cp_and_select_emboss1(world: &mut BddWorld) {
-    execute_part_command(world, "Part.CircularPattern");
-    select_refs(world, &["feature/Emboss1"]);
+    PANEL.open_on(world, "Emboss1");
 }
 
 #[then("the panel shows 1 Feature")]
 fn panel_shows_1_feature(world: &mut BddWorld) {
-    assert_text_visible(world, "1 Feature");
+    pattern_panel::one_source(world);
 }
 
 #[when("I select the origin Y axis")]
 fn select_origin_y_axis(world: &mut BddWorld) {
-    select_refs(world, &["origin/axis/y"]);
+    panel::pick_row(world, AXIS, "Y Axis");
 }
 
 #[then("the panel shows that axis, a circular preview appears, and OK is enabled")]
 fn panel_shows_axis_preview_and_ok(world: &mut BddWorld) {
-    assert_widget_visible(world, "Circular Pattern");
-    assert_widget_visible(world, "OK");
+    expect::field_value(world, AXIS, "1/1");
+    pattern_panel::previewed(world);
 }
 
 #[given(
     "Circular Pattern is open with Emboss1 selected around the origin Y axis and a 360 degree distribution"
 )]
 fn cp_open_with_emboss1_y_360(world: &mut BddWorld) {
-    execute_part_command(world, "Part.CircularPattern");
-    select_refs(world, &["feature/Emboss1", "origin/axis/y"]);
-    assert_widget_visible(world, "Circular Pattern");
+    PANEL.open_on(world, "Emboss1");
+    select_origin_y_axis(world);
+    expect::field_value(world, "Placement Angle", "360 deg");
 }
 
 #[when("I enter a count of 4 and press Enter")]
 fn enter_count_4_and_press_enter(world: &mut BddWorld) {
-    click_part_widget(world, "Count");
-    type_part_text(world, "4");
+    panel::enter(world, COUNT, "4");
     tap_part_key(world, "Return");
 }
 
 #[then("Circular Pattern1 appears in the browser")]
 fn circular_pattern1_appears(world: &mut BddWorld) {
-    assert_feature_exists(world, "Circular Pattern1");
+    pattern_panel::made_discs(world, PATTERN, 4);
 }
 
 #[then("a new raised circular occurrence is visible on an adjacent face")]
 fn new_raised_occurrence_visible_on_adjacent_face(world: &mut BddWorld) {
-    assert_body_valid(world, 0);
-    assert_feature_exists(world, "Circular Pattern1");
+    // Four turns of 90 degrees put one disc on each of the four sides around the axis.
+    let discs = pattern_panel::raised_discs(world);
+    let on_side = |side: [f64; 3]| discs.iter().any(|disc| disc.points_to(side));
+    let sides = [
+        [1.0, 0.0, 0.0],
+        [-1.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [0.0, 0.0, -1.0],
+    ];
+    assert!(sides.into_iter().all(on_side), "raised discs {discs:?}");
 }
 
 #[given("I open Circular Pattern properties")]
 fn given_open_cp_properties(world: &mut BddWorld) {
-    execute_part_command(world, "Part.CircularPattern");
-    assert_widget_visible(world, "Circular Pattern");
+    PANEL.open_empty(world);
 }
 
 #[when("I select the second Orientation option")]
@@ -105,24 +122,16 @@ fn irregular_row_appears_with_select_members(world: &mut BddWorld) {
     "the user creates Circular Pattern1 from Emboss1 around the Y axis with four occurrences over 360 degrees"
 )]
 fn given_create_cp1_four_360(world: &mut BddWorld) {
-    add_feature_wire(
-        world,
-        "patternCircular",
-        json!({
-            "sourceFeatures": ["Emboss1"], "count": 4, "angle": "360 deg",
-            "axisPoint": [0.0, 0.0, 0.0], "axisDir": [0.0, 1.0, 0.0],
-        }),
-    );
-    assert_feature_exists(world, "Circular Pattern1");
+    cp_open_with_emboss1_y_360(world);
+    enter_count_4_and_press_enter(world);
+    circular_pattern1_appears(world);
 }
 
 #[given("Circular Pattern1 is open for editing")]
 #[given("Circular Pattern1 is open for editing with the first Orientation option selected")]
 #[given("Circular Pattern1 is open for editing with no Extents boundary")]
 fn given_cp1_open_for_editing(world: &mut BddWorld) {
-    right_click_part_widget(world, "Circular Pattern1");
-    click_part_widget(world, "Edit Feature");
-    assert_widget_visible(world, "Circular Pattern");
+    panel::reopen(world, PATTERN, PANEL.title);
 }
 
 #[when("I add an Irregular Angle row and select a preview occurrence")]
@@ -152,9 +161,7 @@ fn selected_occurrence_moves_in_preview(world: &mut BddWorld) {
 
 #[when("I accept and reopen the pattern")]
 fn accept_and_reopen_pattern(world: &mut BddWorld) {
-    click_part_widget(world, "OK");
-    right_click_part_widget(world, "Circular Pattern1");
-    click_part_widget(world, "Edit Feature");
+    PANEL.accept_and_reopen(world, PATTERN);
 }
 
 #[then("the irregular row shows 1 Member and 60 degrees")]

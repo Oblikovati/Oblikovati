@@ -7,13 +7,13 @@
 
 use crate::{DocumentFiles, Workspace, WorkspaceError};
 use oblikovati_api::types::{WORK_REF_XY_PLANE, WORK_REF_XZ_PLANE, WORK_REF_YZ_PLANE};
-use oblikovati_assembly::{AssemblyLoadMode, EvaluatedOccurrence};
+use oblikovati_assembly::{AssemblyLoadMode, EvaluatedAssembly, EvaluatedOccurrence};
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::DocumentId;
-use oblikovati_part::PartDocument;
+use oblikovati_part::{EvaluatedPart, PartDocument};
 use std::path::Path;
 
-const COMPONENT: &str = "occurrence/";
+pub(crate) const COMPONENT: &str = "occurrence/";
 /// Each origin plane of an assembly with its normal; each goes through the origin.
 const ORIGIN_PLANES: [(&str, [f64; 3]); 3] = [
     (WORK_REF_YZ_PLANE, [1.0, 0.0, 0.0]),
@@ -21,7 +21,7 @@ const ORIGIN_PLANES: [(&str, [f64; 3]); 3] = [
     (WORK_REF_XY_PLANE, [0.0, 0.0, 1.0]),
 ];
 
-type Point = [f64; 3];
+pub(crate) type Point = [f64; 3];
 type Segments = Vec<[Point; 2]>;
 
 /// The view line (point, unit direction), its visible parts, and the pick radius around it.
@@ -88,6 +88,9 @@ impl<F: DocumentFiles> Workspace<F> {
         kind: SelectorKind,
         sight: &ViewSight,
     ) -> Result<Option<String>, WorkspaceError> {
+        if is_sketch_kind(kind) {
+            return self.sketch_item_of_assembly(kind, sight);
+        }
         let shown = self.shown_components()?;
         if kind == SelectorKind::Edge {
             return self.edge_of_component(&shown, sight);
@@ -99,10 +102,33 @@ impl<F: DocumentFiles> Workspace<F> {
                 front.map(|front| component_text(&front.placed.occurrence_path[..1]))
             }
             SelectorKind::Face => front.map(|front| face_text(&front)),
-            SelectorKind::WorkPlane => front.filter(is_plane).map(|front| face_text(&front)),
+            SelectorKind::WorkPlane => {
+                let face = front.filter(is_plane).map(|front| face_text(&front));
+                return match face {
+                    None => self.sketch_item_of_assembly(kind, sight),
+                    found => Ok(found),
+                };
+            }
             other => return Err(unknown_pick(other)),
         };
         Ok(item)
+    }
+
+    /// The item of a sketch that belongs to the assembly itself (#4428).
+    fn sketch_item_of_assembly(
+        &mut self,
+        kind: SelectorKind,
+        sight: &ViewSight,
+    ) -> Result<Option<String>, WorkspaceError> {
+        let id = self.picked_assembly()?;
+        self.state.read_sketch_owner(id, |sketches, part| {
+            sketches.pick_item(part, kind, sight.line, &sight.spans, sight.aperture)
+        })
+    }
+
+    pub(crate) fn picked_assembly(&self) -> Result<DocumentId, WorkspaceError> {
+        let id = self.active_assembly();
+        id.ok_or_else(|| refused("pick of a component: expected an active Assembly".to_owned()))
     }
 
     /// Each component of the active Assembly that a view line (point, unit direction) goes
@@ -146,10 +172,8 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(found)
     }
 
-    fn shown_components(&mut self) -> Result<Vec<EvaluatedOccurrence>, WorkspaceError> {
-        let id = self.active_assembly().ok_or_else(|| {
-            refused("pick of a component: expected an active Assembly".to_owned())
-        })?;
+    pub(crate) fn shown_components(&mut self) -> Result<Vec<EvaluatedOccurrence>, WorkspaceError> {
+        let id = self.picked_assembly()?;
         self.shown_components_of(id)
     }
 
@@ -276,10 +300,14 @@ impl<F: DocumentFiles> Workspace<F> {
         if origin_plane(item).is_some() {
             return Ok(Segments::new());
         }
+        let assembly = self.picked_assembly()?;
+        if !item.starts_with(COMPONENT) {
+            let outline =
+                |sketches: &EvaluatedPart, part: &PartDocument| sketches.item_outline(part, item);
+            return self.state.read_sketch_owner(assembly, outline);
+        }
         let (path, geometry) = component_path(item)?;
         let shown = self.shown_components()?;
-        let assembly = self.active_assembly();
-        let assembly = assembly.ok_or_else(|| missing_part(&path))?;
         let mut lines = Segments::new();
         for placed in &shown {
             if placed.occurrence_path.starts_with(&path) {
@@ -307,55 +335,36 @@ impl<F: DocumentFiles> Workspace<F> {
         }
         Ok(lines)
     }
-
-    /// Change a row of the Model Browser into the item that a selector of `kind` takes.
-    pub(crate) fn component_row_item(
-        &self,
-        kind: SelectorKind,
-        row: &str,
-    ) -> Result<String, WorkspaceError> {
-        let takes_plane = matches!(kind, SelectorKind::Face | SelectorKind::WorkPlane);
-        let is_component = component_path(row).is_ok_and(|(_, geometry)| geometry.is_none());
-        if (takes_plane && origin_plane(row).is_some())
-            || (kind == SelectorKind::Body && is_component)
-        {
-            return Ok(row.to_owned());
-        }
-        Err(refused(format!(
-            "selected item {row:?}: expected an item for a {kind:?} selector"
-        )))
-    }
-
-    /// A position on a selected plane of the active assembly, and its unit normal. The item is an
-    /// origin plane or a planar face of a component.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
-    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    /// assert_eq!(ws.item_plane("origin/plane/xy").unwrap()[1], [0.0, 0.0, 1.0]);
-    /// assert!(ws.item_plane("occurrence/1").is_err(), "a component is not a plane");
-    /// ```
-    pub fn item_plane(&mut self, item: &str) -> Result<[[f64; 3]; 2], WorkspaceError> {
-        if let Some(normal) = origin_plane(item) {
-            return Ok([[0.0; 3], normal]);
-        }
-        let shown = self.shown_components()?;
-        placed_plane(&shown, item).ok_or_else(|| {
-            let expected = "expected a planar face or an origin plane";
-            refused(format!("selected plane {item:?}: {expected}"))
-        })
-    }
 }
 
-/// The plane of a selected face in the assembly; none when the item is not a planar face.
-fn placed_plane(shown: &[EvaluatedOccurrence], item: &str) -> Option<[Point; 2]> {
-    let (path, geometry) = component_path(item).ok()?;
-    let key = geometry?.strip_prefix("face:")?;
-    let placed = shown.iter().find(|it| it.occurrence_path == path)?;
-    let [origin, _, _, normal] = face_frame(placed, key)?;
-    let origin = placed.point_in_assembly(origin);
-    Some([origin, placed.normal_in_assembly(normal)])
+/// The origin and the two axes in the assembly of a planar face of a shown component.
+pub(crate) fn component_face_axes(
+    evaluated: &EvaluatedAssembly,
+    item: &str,
+) -> Result<[Point; 3], WorkspaceError> {
+    let (path, geometry) = component_path(item)?;
+    let mut placed = evaluated.occurrences().iter();
+    let placed = placed.find(|it| it.occurrence_path == path);
+    let key = geometry.and_then(|geometry| geometry.strip_prefix("face:"));
+    let frame = placed.zip(key);
+    let frame = frame.and_then(|(placed, key)| Some((placed, face_frame(placed, key)?)));
+    let (placed, [origin, x, y, _]) = frame.ok_or_else(|| {
+        refused(format!(
+            "selected plane {item:?}: expected a planar face of a component"
+        ))
+    })?;
+    let start = placed.point_in_assembly(origin);
+    let along = |axis: Point| {
+        let end = placed.point_in_assembly(std::array::from_fn(|i| origin[i] + axis[i]));
+        std::array::from_fn(|i| end[i] - start[i])
+    };
+    Ok([start, along(x), along(y)])
+}
+
+/// An item of a sketch or of the origin of the assembly, and not of a component.
+pub(crate) fn is_sketch_kind(kind: SelectorKind) -> bool {
+    use SelectorKind::{Axis, Profile, SketchEntity, Vertex};
+    matches!(kind, Axis | Profile | SketchEntity | Vertex)
 }
 
 fn unknown_pick(kind: SelectorKind) -> WorkspaceError {
@@ -368,7 +377,7 @@ fn reach_of([start, along]: [Point; 2], at: Point) -> f64 {
     (0..3).map(|i| (at[i] - start[i]) * along[i]).sum()
 }
 
-fn origin_plane(item: &str) -> Option<Point> {
+pub(crate) fn origin_plane(item: &str) -> Option<Point> {
     let mut planes = ORIGIN_PLANES.iter();
     planes
         .find(|(name, _)| *name == item)
@@ -386,7 +395,7 @@ fn face_text(front: &FrontFace<'_>) -> String {
 }
 
 /// The occurrence numbers of an item, and its geometry in the part when it has one.
-fn component_path(item: &str) -> Result<(Vec<u64>, Option<&str>), WorkspaceError> {
+pub(crate) fn component_path(item: &str) -> Result<(Vec<u64>, Option<&str>), WorkspaceError> {
     let refusal = || {
         refused(format!(
             "selected item {item:?}: expected \"occurrence/<number>\""
@@ -409,7 +418,7 @@ fn component_path(item: &str) -> Result<(Vec<u64>, Option<&str>), WorkspaceError
 }
 
 /// The plane of a face in its part: origin, two axes, and the outward normal.
-fn face_frame(placed: &EvaluatedOccurrence, key: &str) -> Option<[Point; 4]> {
+pub(crate) fn face_frame(placed: &EvaluatedOccurrence, key: &str) -> Option<[Point; 4]> {
     placed.part.planar_face_frame(&key_bytes(key)?)
 }
 
@@ -419,7 +428,7 @@ fn key_bytes(hex: &str) -> Option<Vec<u8>> {
     digits.map(byte).collect()
 }
 
-fn refused(reason: String) -> WorkspaceError {
+pub(crate) fn refused(reason: String) -> WorkspaceError {
     WorkspaceError::Invalid(reason)
 }
 

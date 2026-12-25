@@ -31,7 +31,7 @@ impl Probe {
         probe
     }
 
-    fn frame(&mut self, events: Vec<GuiInputEvent>) -> GuiFrameOutput {
+    pub(super) fn frame(&mut self, events: Vec<GuiInputEvent>) -> GuiFrameOutput {
         self.request.events = events;
         self.engine.frame(&self.request).unwrap()
     }
@@ -42,6 +42,13 @@ impl Probe {
         let labels: Vec<_> = widgets.iter().map(|it| it.label.clone()).collect();
         let found = widgets.into_iter().rfind(|it| it.label == label);
         found.unwrap_or_else(|| panic!("no {label:?} in {labels:?}"))
+    }
+
+    /// The names of all widgets of one frame.
+    pub(super) fn labels(&mut self) -> Vec<String> {
+        self.frame(Vec::new());
+        let widgets = self.frame(Vec::new()).accessible_widgets;
+        widgets.into_iter().map(|widget| widget.label).collect()
     }
 
     pub(super) fn press(&mut self, label: &str, button: GuiPointerButton) -> Vec<GuiShellAction> {
@@ -57,7 +64,7 @@ impl Probe {
     }
 
     /// Open the branch below a row with a press on its arrow.
-    fn expand(&mut self, label: &str) {
+    pub(super) fn expand(&mut self, label: &str) {
         let [left, top, _, bottom] = self.find(label).bounds;
         let at = [left + 8., (top + bottom) / 2.];
         self.frame(vec![GuiInputEvent::PointerMoved(at)]);
@@ -185,6 +192,24 @@ fn a_joint_without_a_motion_has_no_drive() {
     assert!(probe.find("Modify").enabled);
     let widgets = probe.frame(Vec::new()).accessible_widgets;
     assert!(widgets.iter().all(|widget| widget.label != "Drive"));
+}
+
+/// The feature of an assembly has its own menu, because it is not a feature of a part (#4428).
+#[test]
+fn the_menu_of_an_assembly_feature_edits_and_suppresses_it() {
+    use crate::GuiAssemblyFeatureChoice::{Edit, Suppress};
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    let browser = probe.request.commands.browser.as_mut().unwrap();
+    browser.assembly_features = vec![crate::GuiAssemblyFeature {
+        id: 4,
+        name: "Cut:1".into(),
+        ..Default::default()
+    }];
+    for (label, choice) in [("Edit Feature", Edit), ("Suppress", Suppress(true))] {
+        let wanted = GuiBrowserChoice::AssemblyFeature { id: 4, choice };
+        assert!(asks(&probe.choose("Cut:1", label), &wanted), "{label}");
+    }
 }
 
 #[test]

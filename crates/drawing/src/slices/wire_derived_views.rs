@@ -8,6 +8,7 @@ use crate::{
         SectionArrowheadStyle, SectionCutEdges, SectionDepthMode, SectionMethod,
         next_detail_identifier, next_section_identifier, projected_orientation,
     },
+    models::DrawingModels,
     slices::wire::{
         decode_json, encode_json, find_view, next_view_name, project_counts, to_view_info, wire_err,
     },
@@ -21,44 +22,43 @@ use oblikovati_api::{
     },
 };
 use oblikovati_foundation::DomainError;
-use oblikovati_part::EvaluatedPart;
 
 pub(super) fn handle_add_projected(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddProjectedViewArgs = decode_json(METHOD_DRAWING_VIEWS_ADD_PROJECTED, json)?;
     let def = build_projected_def(doc, &args)?;
-    commit_derived_view(doc, def, source_part)
+    commit_derived_view(doc, def, models)
 }
 
 pub(super) fn handle_add_section(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddSectionViewArgs = decode_json(METHOD_DRAWING_VIEWS_ADD_SECTION, json)?;
     let def = build_section_def(doc, &args)?;
-    commit_derived_view(doc, def, source_part)
+    commit_derived_view(doc, def, models)
 }
 
 pub(super) fn handle_add_detail(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddDetailViewArgs = decode_json(METHOD_DRAWING_VIEWS_ADD_DETAIL, json)?;
     let def = build_detail_def(doc, &args)?;
-    commit_derived_view(doc, def, source_part)
+    commit_derived_view(doc, def, models)
 }
 
 fn commit_derived_view(
     doc: &mut DrawingDocument,
     def: DrawingBaseViewDefinition,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
 ) -> Result<String, DomainError> {
-    let counts = project_counts(&doc.sheets()[doc.active_sheet()].views, &def, source_part)?;
+    let counts = project_counts(&doc.sheets()[doc.active_sheet()].views, &def, models)?;
     doc.add_view_definition(doc.active_sheet(), def.clone())
         .map_err(|e| wire_err("addDerivedView", e))?;
     encode_json(&ViewResult {

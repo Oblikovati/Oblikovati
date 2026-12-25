@@ -130,14 +130,10 @@ impl<F: DocumentFiles> Workspace<F> {
         let Some(id) = self.state.active_document_id() else {
             return Ok(None);
         };
-        let Some((drawing, model)) = self.drawing_after_tool(id)? else {
+        let Some(drawing) = self.drawing_after_tool(id)? else {
             return Ok(None);
         };
-        let source = match model {
-            Some(model) => self.state.find_open_by_reference(&model, None),
-            None => self.state.dependencies().primary_source_of(id),
-        };
-        sheet_scene_of_copy(&mut self.state, (id, &drawing), source).map(Some)
+        sheet_scene_of_copy(&mut self.state, (id, &drawing)).map(Some)
     }
 
     /// Give a click on the sheet to the open panel of a drawing command.
@@ -246,12 +242,11 @@ impl<F: DocumentFiles> Workspace<F> {
         reply
     }
 
-    /// A copy of the drawing with the changes of the open panel, and the model that the panel
-    /// gives to the drawing.
+    /// A copy of the drawing with the changes of the open panel.
     fn drawing_after_tool(
         &mut self,
         id: DocumentId,
-    ) -> Result<Option<ChangedDrawing>, WorkspaceError> {
+    ) -> Result<Option<DrawingDocument>, WorkspaceError> {
         let tool = self.state.repl.active_tool();
         let tool = tool.filter(|tool| tool.command_id().starts_with("Drawing."));
         let ready = tool.filter(|tool| tool.panel_spec().is_valid());
@@ -265,12 +260,9 @@ impl<F: DocumentFiles> Workspace<F> {
         };
         let model = model_of_new_view(self, id, tool, &values)?;
         change_drawing(&mut drawing, model.as_deref(), tool, source.as_deref())?;
-        Ok(Some((drawing, model)))
+        Ok(Some(drawing))
     }
 }
-
-/// A changed copy of a drawing, and its new model.
-type ChangedDrawing = (DrawingDocument, Option<String>);
 
 fn change_drawing(
     drawing: &mut DrawingDocument,
@@ -297,14 +289,13 @@ pub(crate) fn commit_drawing_tool<F: DocumentFiles>(
     let (message, _) = ws.state.edit_drawing(doc_id, label, |doc| {
         change_drawing(doc, model.as_deref(), tool, source.as_deref())
     })?;
-    if model.is_some() || tool.command_id() == "Drawing.SetModelReference" {
-        ws.state.relink_document_references(doc_id);
-    }
+    ws.state.relink_document_references(doc_id);
     Ok(message)
 }
 
-/// The model that a new base view gives to its drawing. A drawing without a model takes the part
-/// or the assembly that the user had in front last.
+/// The model that a new base view gives to its drawing. A drawing without a model takes the model
+/// of the panel, or the part or the assembly that the user had in front last. In a drawing with a
+/// model, a view with a different one keeps the name of its model itself.
 fn model_of_new_view<F: DocumentFiles>(
     ws: &Workspace<F>,
     doc_id: DocumentId,
@@ -317,15 +308,8 @@ fn model_of_new_view<F: DocumentFiles>(
     let wanted = text_value(values, "model").unwrap_or_default();
     let wanted = wanted.trim();
     let drawing = ws.state.require_drawing(doc_id)?.document();
-    let current = drawing.model_reference();
-    let has_views = drawing.sheets().iter().any(|sheet| !sheet.views.is_empty());
-    if !current.is_empty() && (wanted.is_empty() || wanted == current) {
+    if !drawing.model_reference().is_empty() {
         return Ok(None);
-    }
-    if has_views {
-        return Err(WorkspaceError::Invalid(format!(
-            "model {wanted:?}: expected {current:?}, the model of the other views of the drawing"
-        )));
     }
     if wanted.is_empty() {
         return last_model(ws).map(Some);

@@ -40,12 +40,17 @@ fn all_decimal_precisions_preserve_selected_number_values() {
             ..Default::default()
         };
         let places = (precision - PRECISION_ZERO_DECIMAL_PLACE.0) as usize;
+        // The formatter of Rust writes 1.2, but a tie goes away from zero here.
+        let expected = match places {
+            1 => "1.3".to_owned(),
+            _ => format!("{:.places$}", 1.25),
+        };
         let quantity = Quantity::new(1.25, Dimension::Unitless);
         assert_eq!(
             format
                 .format_numeric(quantity, &UnitsOfMeasure::default())
                 .unwrap(),
-            VariantValue::String(format!("{:.places$}", 1.25))
+            VariantValue::String(expected)
         );
         format.property_type = CUSTOM_PROPERTY_NUMBER;
         assert_eq!(

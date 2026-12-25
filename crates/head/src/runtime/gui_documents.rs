@@ -39,6 +39,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_selection_view(&mut commands);
         commands.section_view = self.frame.section_view.clone();
         commands.constraint_dialog = self.frame.constraint_dialog;
+        self.apply_constraint_filters(&mut commands);
         commands.text_editor = self.shown_text_editor();
         commands.drawing_prompt = self.frame.drawing_prompt.shown.clone();
         commands.chooses_model_file = self.frame.drawing_prompt.chooses_model;
@@ -56,20 +57,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_sketch_grid(&mut commands);
         self.apply_origin_items(&mut commands);
         self.apply_sketch_annotations(&mut commands);
+        self.apply_sketch_pick(&mut commands);
+        self.apply_measure(&mut commands);
         self.apply_gizmo_lines(&mut commands);
         self.apply_free_move(&mut commands);
         self.apply_placement(&mut commands);
         self.apply_select_other(&mut commands);
         commands.suppression_notice = self.frame.waiting_suppression.is_some();
+        commands.sheet_notice.clone_from(&self.frame.sheet_notice);
         self.apply_addin_menu(&mut commands);
         self.apply_window_state(&mut commands);
         self.apply_document_windows(&mut commands);
         self.apply_in_place_edit(&mut commands);
         self.apply_component_creation(&mut commands);
         self.apply_component_properties(&mut commands);
+        self.apply_dimension_properties(&mut commands);
         self.apply_relationship_window(&mut commands);
         self.apply_motion_window(&mut commands);
         commands.appearance.clone_from(&self.frame.appearance.shown);
+        self.apply_pattern_window(&mut commands);
+        self.apply_analysis(&mut commands);
+        self.apply_bill_window(&mut commands);
         commands
     }
 

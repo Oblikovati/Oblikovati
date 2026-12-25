@@ -3,7 +3,7 @@
 
 use crate::{host_caller::call, mass_rollup_host::create_document, seq_guids::SeqGuids};
 use oblikovati_api::wire::*;
-use oblikovati_storage::MemoryDocumentFiles;
+use oblikovati_storage::NativeDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
 use serde_json::{Value, json};
 use std::{path::Path, time::Duration, time::Instant};
@@ -55,7 +55,7 @@ fn write_stl(path: &Path, triangles: &[[[f32; 3]; 3]]) {
 
 /// Import the box, prepare its display and give the time with the body.
 fn import_and_display(path: &Path) -> (Duration, Value) {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut ws = Workspace::new(NativeDocumentFiles);
     let mut guids = SeqGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "0.171.0");
     create_document(&host, "part", "Dense");

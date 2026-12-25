@@ -26,7 +26,8 @@ impl GuiShellAction {
                 .is_some_and(|path| std::path::Path::new(path).is_absolute()),
             Self::DismissConstraintDialog
             | Self::MakeRefusedDimensionDriven
-            | Self::AnswerSuppression(_) => true,
+            | Self::AnswerSuppression(_)
+            | Self::CloseSheetNotice => true,
             Self::OpenAssemblyBom => {
                 state.document.is_some()
                     && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
@@ -173,6 +174,9 @@ impl GuiShellAction {
                 state.authoring == crate::GuiAuthoringContext::Part
             }
             Self::Appearance(_) => state.appearance.is_some(),
+            Self::Analysis(_) => state.conflict_analysis.is_some(),
+            Self::Bill(_) => state.bill_window.is_some(),
+            Self::Pattern(_) => state.pattern_window.is_some(),
             Self::Relationship(_) => state.relationship_window.is_some(),
             Self::CloseComponentProperties => state.component_properties.is_some(),
             Self::Placement(_) => {
@@ -206,18 +210,29 @@ impl GuiShellAction {
             | Self::ChooseSketchPlaneForExtrude
             | Self::StartSketchOn(_)
             | Self::StartSketchAt { .. } => {
-                state.authoring == GuiAuthoringContext::Part
-                    && state.active_spatial_sketch.is_none()
+                let is_assembly =
+                    state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY);
+                let takes_sketch = state.authoring == GuiAuthoringContext::Part
+                    || is_assembly && state.authoring == GuiAuthoringContext::OtherDocument;
+                takes_sketch && state.active_spatial_sketch.is_none()
             }
             Self::DeleteSketchSelection => sketch_enabled::delete_selection(state),
             Self::Dimension(action) => sketch_enabled::dimension_action(state, action),
             Self::ToggleSketchFormat(_) => sketch_enabled::format_available(state),
             Self::PlaceSketchTool(tool) => sketch_enabled::placement_available(state, *tool),
-            Self::ConstrainSketch(_)
-            | Self::FinishSketch
-            | Self::HideSketchConstraint(_)
-            | Self::SetSketchConstraintMarks(_) => {
+            Self::ConstrainSketch(_) | Self::FinishSketch | Self::Measure(_) => {
                 state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open
+            }
+            Self::HideSketchConstraint(_)
+            | Self::SketchPickCue(_)
+            | Self::SetSketchConstraintMarks(_)
+            | Self::SetConstraintFilters(_)
+            | Self::CloseConstraintFilters => {
+                let in_sketch = state.authoring == GuiAuthoringContext::Sketch;
+                (in_sketch || state.active_spatial_sketch.is_some()) && !state.transaction_open
+            }
+            Self::RemoveSpatialRelations(_) => {
+                state.active_spatial_sketch.is_some() && !state.transaction_open
             }
             Self::SetMarkingMenu(_)
             | Self::SetMarkingMenuPreferences(..)

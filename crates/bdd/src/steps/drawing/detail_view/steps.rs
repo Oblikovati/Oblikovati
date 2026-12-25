@@ -14,7 +14,7 @@ use crate::{
             panel_fields::choose_option,
             view_ui::{
                 VIEW_PANEL, assert_nested, browser_row, cancel_view_panel, click_button_of,
-                panel_offers, start_view_command, view_of_kind,
+                panel_offers, parent_view, start_view_command,
             },
         },
         expect,
@@ -33,7 +33,7 @@ const SHOWN_PART: f64 = 0.5;
 )]
 fn place_top_two_bodies(world: &mut BddWorld) {
     let model = "fixtures/cad/combine/two-bodies.opd";
-    place_top_base(world, model, 1.0, [210.0, 148.5]);
+    place_top_base(world, model);
 }
 
 #[when("I start Detail from Place Views")]
@@ -48,7 +48,7 @@ fn status_requests_view(world: &mut BddWorld) {
 
 #[when("I select the base view")]
 fn select_base_view(world: &mut BddWorld) {
-    let base = view_of_kind(world, "base").name;
+    let base = parent_view(world).name;
     click_at_mm(world, [0.0, 0.0]);
     world.drawing.selected_view = Some(base);
 }
@@ -105,7 +105,7 @@ fn click_outside_sheet(world: &mut BddWorld) {
 fn detail_is_placed(world: &mut BddWorld) {
     expect::panel_open(world, &[PANEL], false);
     refresh_drawing_state(world);
-    let (base, detail) = (view_of_kind(world, "base"), last_detail(world));
+    let (base, detail) = (parent_view(world), last_detail(world));
     assert_eq!(detail.scale, ENLARGEMENT * base.scale);
     let from_base = detail.center_xmm - base.center_xmm;
     let is_there = (from_base - OFF_SHEET_MM[0]).abs() < 1.0;
@@ -131,7 +131,7 @@ fn detail_has_label(world: &mut BddWorld) {
 
 #[then("a detail view entry appears under the parent in the browser")]
 fn detail_is_in_browser(world: &mut BddWorld) {
-    let parent = view_of_kind(world, "base").name;
+    let parent = parent_view(world).name;
     assert_nested(world, "A", &parent);
 }
 
@@ -221,7 +221,7 @@ fn second_detail_is_placed(world: &mut BddWorld) {
 
 #[then("both detail entries appear beneath the parent in the browser")]
 fn both_are_in_browser(world: &mut BddWorld) {
-    let parent = view_of_kind(world, "base").name;
+    let parent = parent_view(world).name;
     for letter in ["A", "B"] {
         assert_nested(world, letter, &parent);
     }

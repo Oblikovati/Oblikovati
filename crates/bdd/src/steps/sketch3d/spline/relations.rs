@@ -60,17 +60,12 @@ fn given_fixture_with_cv_spline_and_x_parallel_line(world: &mut BddWorld) {
 #[given("the user edits that 3D sketch")]
 fn given_edit_that_3d_sketch(world: &mut BddWorld) {
     ensure_active_sketch3d(world);
-    click_control(world, "Show All Constraints");
+    crate::steps::sketch3d::show_constraints::set_all_marks(world, true);
 }
 
 #[given(regex = r"^geometric constraint glyphs on the separate line are (shown|hidden)$")]
 fn given_line_glyphs_initial_visibility(world: &mut BddWorld, vis: String) {
-    let label = if vis == "shown" {
-        "Show All Constraints"
-    } else {
-        "Hide All Constraints"
-    };
-    click_control(world, label);
+    crate::steps::sketch3d::show_constraints::set_all_marks(world, vis == "shown");
 }
 
 #[given("the user selects the spline curve")]

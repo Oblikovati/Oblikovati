@@ -20,8 +20,8 @@ const TOOL: &str = "Cutting Plane / Sketch Curve";
 const TARGET: &str = "Body / Faces";
 
 /// Click the plane in the browser, then the block in the view.
-fn select_plane_and_block(world: &mut BddWorld, plane: &str, role: &str) {
-    panel::pick_row(world, TOOL, plane, role);
+fn select_plane_and_block(world: &mut BddWorld, plane: &str) {
+    panel::pick_row(world, TOOL, plane);
     expect::field_value(world, TOOL, "1/1");
     let (block, _) = panel::block_and_cylinders(world);
     panel::pick_bodies(world, TARGET, &[block]);
@@ -59,12 +59,12 @@ fn split_is_in_solid_mode(world: &mut BddWorld) {
 
 #[when("the user selects XY Plane as the tool and Solid3 as the solid")]
 fn select_xy_plane_and_solid3(world: &mut BddWorld) {
-    select_plane_and_block(world, "XY Plane", "list item");
+    select_plane_and_block(world, "XY Plane");
 }
 
 #[when("the user selects Work Plane1 as the tool and the rectangular solid")]
 fn select_work_plane1_and_rectangular_solid(world: &mut BddWorld) {
-    select_plane_and_block(world, "Work Plane1", "tree item");
+    select_plane_and_block(world, "Work Plane1");
 }
 
 #[then("the selectors show 1 Work Plane and 1 Solid")]

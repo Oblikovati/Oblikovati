@@ -91,6 +91,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn outlined_items(&self) -> Vec<String> {
+        if let Some(items) = self.relation_items() {
+            return items;
+        }
+        if let Some(items) = self.items_of_spatial_mark() {
+            return items;
+        }
         if self.sketch3d_panels.active_panel().is_some() {
             return self.sketch3d_outlined_items();
         }

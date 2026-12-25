@@ -74,6 +74,8 @@ pub(crate) struct FormatTextUi {
     buffer: String,
     /// The selected letters; the button that uses them takes the focus from the text.
     selection: Range<usize>,
+    /// No list was open in the frame before: Escape closes an open list first.
+    had_keyboard: bool,
 }
 
 impl FormatTextUi {
@@ -107,7 +109,7 @@ impl FormatTextUi {
             return;
         };
         crate::accessibility::record_dialog(ui, TITLE);
-        let edit = self.contents(ui, editor);
+        let edit = self.escape(ui).or(self.contents(ui, editor));
         if matches!(edit, Some(GuiTextEdit::Accept | GuiTextEdit::Cancel)) {
             ui.close_current_popup();
         }
@@ -121,7 +123,15 @@ impl FormatTextUi {
             shown: editor.text.clone(),
             buffer: editor.text.text(),
             selection: end..end,
+            had_keyboard: false,
         };
+    }
+
+    /// The host gives no key to a command while a window is in front, thus the window reads Escape.
+    fn escape(&mut self, ui: &Ui) -> Option<GuiTextEdit> {
+        let is_pressed = self.had_keyboard && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
+        self.had_keyboard = crate::widget_abi::focus::window_has_keyboard(ui);
+        is_pressed.then_some(GuiTextEdit::Cancel)
     }
 
     fn contents(&mut self, ui: &Ui, editor: &GuiTextEditor) -> Option<GuiTextEdit> {

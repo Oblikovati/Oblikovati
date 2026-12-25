@@ -91,14 +91,24 @@ pub struct GuiCommandState {
     pub component_creation: Option<crate::GuiComponentCreation>,
     /// The component whose Properties window is open.
     pub component_properties: Option<crate::GuiComponentProperties>,
+    /// The sketch dimension whose Properties window is open.
+    pub dimension_properties: Option<crate::GuiDimensionProperties>,
     /// Place Constraint or Edit Constraint, or its warning, is open.
     pub relationship_window: Option<crate::GuiRelationshipWindow>,
     /// The Appearance Browser, the Appearance Editor, or its Texture Editor is open.
     pub appearance: Option<std::sync::Arc<crate::GuiAppearanceWindows>>,
     /// The Drive or the Modify window of a relationship is open.
     pub motion_window: Option<crate::GuiMotionWindow>,
+    /// Relationship Conflict Analysis is open.
+    pub conflict_analysis: Option<crate::GuiConflictAnalysis>,
+    /// Bill of Materials is open.
+    pub bill_window: Option<crate::GuiBillWindow>,
+    /// Pattern Component or Edit Component Pattern is open.
+    pub pattern_window: Option<crate::GuiPatternWindow>,
     /// The notice before a component is suppressed or comes back is open.
     pub suppression_notice: bool,
+    /// A message about the sheet that the user must confirm.
+    pub sheet_notice: Option<String>,
     /// The Place Component window is open.
     pub choosing_component: bool,
     /// Components below the last click, for Select Other.
@@ -109,8 +119,16 @@ pub struct GuiCommandState {
     pub extrude_available: bool,
     /// The Dimension tool runs: one click on a label opens its value.
     pub dimension_tool_active: bool,
+    /// The new dimension whose value the user can type now.
+    pub dimension_value_request: Option<crate::GuiDimensionValueRequest>,
     /// The edited sketch's remaining freedom; `None` outside a sketch.
     pub dimensions_needed: Option<usize>,
+    /// The items at the place of the last click in a sketch.
+    pub sketch_pick_cue: Option<crate::GuiSketchPickCue>,
+    /// The start of the typed positions, while a sketch tool can take one.
+    pub sketch_triad: Option<crate::GuiSketchTriad>,
+    /// The report of the running Measure command.
+    pub measure_panel: Option<crate::GuiMeasurePanel>,
     /// Projected by the frame, which owns the camera.
     pub constraint_glyphs: Vec<crate::GuiConstraintGlyph>,
     /// Whether the edited sketch currently shows degrees-of-freedom indicators.
@@ -134,6 +152,8 @@ pub struct GuiCommandState {
     pub section_view: crate::GuiSectionViewState,
     /// The Create Constraint notice that the host wants to show.
     pub constraint_dialog: Option<crate::GuiConstraintDialogState>,
+    /// The types of relation marks that the open Constraint Visibility dialog changes.
+    pub constraint_filters: Option<crate::GuiConstraintFilters>,
     /// The menu of the right mouse button in the viewport.
     pub viewport_menu: Option<crate::GuiViewportMenu>,
     pub sketch_move: Option<crate::GuiSketchMoveStatus>,

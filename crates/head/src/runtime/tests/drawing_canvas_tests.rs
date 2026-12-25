@@ -106,7 +106,8 @@ fn desktop_runtime_opens_drawing_panels_routes_canvas_clicks_and_emits_accesskit
     rt.open_drawing_panel(DrawingPanelKind::SliceView, ToolLaunchMode::Create);
     assert_eq!(rt.active_drawing_panel(), Some(DrawingPanelKind::SliceView));
     assert_eq!(rt.active_drawing_prompt(), Some("Select the view to slice"));
-    assert!(rt.shell().property_panel().is_open());
+    // The panel of a change of a view opens after the user selected the view.
+    assert!(!rt.shell().property_panel().is_open());
 
     let tree = rt.accessibility_tree([1280, 800]);
     assert!(
