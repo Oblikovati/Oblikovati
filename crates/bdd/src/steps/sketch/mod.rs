@@ -8,6 +8,7 @@ mod shared;
 mod shared_asserts;
 
 pub(crate) use format_text_group::typed_point_returned;
+pub(crate) use primitives_group::start_line_at_junction;
 pub(crate) use shared::active_sketch_index;
 
 mod blocks_proj_group;

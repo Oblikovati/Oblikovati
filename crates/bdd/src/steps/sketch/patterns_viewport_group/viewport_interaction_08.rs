@@ -103,8 +103,8 @@ fn verify_branch_point_on_line(world: &mut BddWorld) {
     assert!(
         constraints
             .iter()
-            .any(|c| c.kind.eq_ignore_ascii_case("coincident")),
-        "expected shared point coincident relation on sketch {sid}, got {constraints:?}"
+            .any(|c| ["coincident", "pointOnLine"].contains(&c.kind.as_str())),
+        "expected the relation of a point and a line on sketch {sid}, got {constraints:?}"
     );
 }
 

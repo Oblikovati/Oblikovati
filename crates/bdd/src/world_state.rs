@@ -9,6 +9,8 @@ use std::{collections::BTreeMap, path::PathBuf};
 pub struct ShellBddState {
     pub active_document_id: Option<u64>,
     pub active_document_name: Option<String>,
+    /// The file of the open document, to open it again after a save.
+    pub active_document_path: Option<PathBuf>,
     pub staged_document_path: Option<PathBuf>,
     pub baseline_sketch_count: Option<usize>,
     pub open_documents: Vec<(String, u64)>,

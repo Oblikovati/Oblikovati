@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `arc-three-point` (arc_three_point_d) Cucumber steps (#4306).
 
+use super::super::dimensions_group::{annotation, round_tool};
+use super::super::{measure_tool, pick::Target};
 use super::common;
+use super::rect_tool::keys;
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -33,6 +36,7 @@ fn dimension_shows(world: &mut BddWorld) {
 
 #[when("the user enter 6 and cancel with Escape")]
 fn six_escape(world: &mut BddWorld) {
+    round_tool::type_keys(world, "6");
     common::tap_key_step(world, "Escape");
 }
 
@@ -61,12 +65,12 @@ fn dimension_retained(world: &mut BddWorld) {
 
 #[when("the user enter 6 and accept with Return")]
 fn six_return(world: &mut BddWorld) {
-    common::tap_key_step(world, "Return");
+    annotation::type_value(world, "6");
 }
 
 #[when("the user exit General Dimension and measure the arc")]
 fn exit_dimension_measure(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.ThreePointArc");
+    round_tool::measure(world, Target::ArcNearStart);
 }
 
 #[then("radius is 6.000 mm and diameter is 12.000 mm")]
@@ -86,12 +90,13 @@ fn center_stays(world: &mut BddWorld) {
 
 #[when("the user close Measure and Undo")]
 fn close_and_undo(world: &mut BddWorld) {
+    measure_tool::close(world);
     common::undo_step(world);
 }
 
 #[then("annotation 4.294 and the smaller arc return")]
-fn smaller(_world: &mut BddWorld) {
-    expect::not_implemented("annotation 4.294 and the smaller arc return");
+fn smaller(world: &mut BddWorld) {
+    round_tool::shows_size(world, "4.294", ("arc", 4.294_132_9));
 }
 
 #[when("the user Redo")]
@@ -100,8 +105,8 @@ fn redo(world: &mut BddWorld) {
 }
 
 #[then("annotation 6 and the enlarged arc return")]
-fn enlarged(_world: &mut BddWorld) {
-    expect::not_implemented("annotation 6 and the enlarged arc return");
+fn enlarged(world: &mut BddWorld) {
+    round_tool::shows_size(world, "6", ("arc", 6.0));
 }
 
 #[given("an editable sketch with 9 dimensions needed")]
@@ -138,7 +143,7 @@ fn locked_endpoints(world: &mut BddWorld) {
 
 #[when("the user enter 6 in the radius field and press Tab")]
 fn radius_tab(world: &mut BddWorld) {
-    common::tap_key_step(world, "Tab");
+    keys(world, &["6", "Tab"]);
 }
 
 #[then("the field shows 6.000 mm with a lock icon")]

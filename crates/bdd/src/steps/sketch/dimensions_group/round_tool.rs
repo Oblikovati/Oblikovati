@@ -294,6 +294,15 @@ pub(in crate::steps::sketch) fn radius_is_free(world: &BddWorld) {
     assert!(radius.is_none(), "expected a free radius, got {radius:?}");
 }
 
+/// The sketch has no dimension at all.
+///
+/// # Example
+/// `round_tool::has_no_size(world)`
+pub(in crate::steps::sketch) fn has_no_size(world: &BddWorld) {
+    let sizes = fetch_active_dimensions(world);
+    assert!(sizes.is_empty(), "expected no dimension, got {sizes:?}");
+}
+
 /// The sketch has an arc without a dimension of its length.
 ///
 /// # Example

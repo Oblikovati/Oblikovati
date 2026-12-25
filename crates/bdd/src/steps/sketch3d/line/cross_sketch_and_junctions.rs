@@ -333,6 +333,9 @@ fn exit_line_and_show_constraints(world: &mut BddWorld) {
 #[when("the user starts Line and clicks the existing junction")]
 #[when("the user starts Line and clicks that existing junction")]
 fn start_line_and_click_junction(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return crate::steps::sketch::start_line_at_junction(world);
+    }
     click_control(world, "Line");
     click_viewport(world, 20, 0);
 }

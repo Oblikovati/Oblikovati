@@ -130,6 +130,22 @@ fn a_leader_ends_on_the_arc_below_its_text() {
 }
 
 #[test]
+fn the_bottom_edge_is_the_lowest_side() {
+    let shapes = ScreenSketch::new(&rectangle_and_line(), &right_view());
+    let [top, bottom] = [Side::Top, Side::Bottom].map(|side| shapes.edge(side).unwrap()[1]);
+    assert!(bottom > top, "expected below {top}, got {bottom}");
+}
+
+#[test]
+fn a_major_arc_has_its_curve_at_the_other_side_of_its_start() {
+    let arc = entity("arc", &[[0.0, 0.0], [5.0, 0.0], [0.0, 5.0]], 5.0);
+    let shapes = ScreenSketch::new(&[arc], &right_view());
+    let [minor, major] = [shapes.arc_near_start(), shapes.major_arc_near_start()];
+    let [minor, major] = [minor.unwrap()[1], major.unwrap()[1]];
+    assert!(minor < 350.0 && major > 350.0, "got {minor} and {major}");
+}
+
+#[test]
 fn an_empty_place_is_away_from_each_curve() {
     let shapes = ScreenSketch::new(&rectangle_and_line(), &right_view());
     let window = WINDOW.map(f64::from);

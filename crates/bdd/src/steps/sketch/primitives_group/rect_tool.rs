@@ -23,11 +23,15 @@ pub(in crate::steps::sketch) const THREE_POINT: &str = "Three Point Rectangle";
 pub(in crate::steps::sketch) const THREE_POINT_CENTER: &str = "Three Point Center Rectangle";
 
 /// The panels of these tools stay open; each other dialog is a warning.
-const TOOL_PANELS: [&str; 6] = [
+const TOOL_PANELS: [&str; 10] = [
     TWO_POINT,
     CENTER,
     THREE_POINT,
     THREE_POINT_CENTER,
+    "Line",
+    "Three Point Arc",
+    "Tangent Circle",
+    "Ellipse",
     "Extend",
     "Scale",
 ];
@@ -59,6 +63,7 @@ pub(in crate::steps::sketch) fn open_step_fixture(world: &mut BddWorld, step: &S
         set_view_orientation(world, "RIGHT");
     }
     note_lines(world);
+    note_shape(world);
     // The first click in the new window can select a line of the fixture.
     leave(world);
 }
@@ -74,7 +79,7 @@ fn caption(tool: &str) -> &str {
 }
 
 /// Open the list at the arrow of the ribbon button `button`, and choose `row`.
-fn choose_beside(world: &mut BddWorld, button: &str, row: &str) {
+pub(in crate::steps::sketch) fn choose_beside(world: &mut BddWorld, button: &str, row: &str) {
     expect::text_shown(world, &["Sketch"]);
     click_ui(world, "Sketch");
     expect::label_shown(world, button);
@@ -429,19 +434,6 @@ pub(in crate::steps::sketch) fn accept(world: &mut BddWorld, value: &str) {
 pub(in crate::steps::sketch) fn change(world: &mut BddWorld, text: &str, value: &str) {
     open_editor(world, text);
     accept(world, value);
-}
-
-/// Draw one line with the typed length `length`, and end the command.
-///
-/// # Example
-/// `rect_tool::draw_typed_line(world, "4")`
-pub(in crate::steps::sketch) fn draw_typed_line(world: &mut BddWorld, length: &str) {
-    open_ribbon_tool(world, "Sketch", "Line");
-    pick::click(world, Target::At(FIRST));
-    pick::hover(world, Target::At(OBLIQUE));
-    keys(world, &[length, "Return"]);
-    leave(world);
-    annotation::shown(world, &[length]);
 }
 
 /// The view shows the two sizes and the direction of an oblique rectangle, as driving or as driven

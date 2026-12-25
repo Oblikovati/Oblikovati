@@ -3,9 +3,13 @@
 
 mod common;
 
+pub(crate) use line_draw::start_line_at_junction;
+
 mod arc_center_point_a;
 mod arc_center_point_b;
 mod arc_center_point_c;
+mod arc_draw;
+mod arc_pick;
 mod arc_tangent_a;
 mod arc_tangent_b;
 mod arc_three_point_a;
@@ -22,12 +26,15 @@ mod circle_center_point_e;
 mod circle_tangent_a;
 mod circle_tangent_b;
 mod circle_tangent_c;
+mod circle_tangent_draw;
 mod line_a;
 mod line_b;
 mod line_c;
 mod line_d;
+pub(super) mod line_draw;
 mod line_e;
 mod line_f;
+pub(super) mod line_fixture;
 mod line_g;
 mod line_h;
 mod line_midpoint_a;

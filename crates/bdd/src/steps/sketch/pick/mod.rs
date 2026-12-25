@@ -14,7 +14,7 @@ mod shapes;
 mod tests;
 mod view;
 
-pub(super) use chooser::{choose_candidate, chooser_open};
+pub(super) use chooser::{choose_candidate, chooser_closed, chooser_lists, chooser_open};
 pub(super) use framing::{from_view, look_at_area, look_at_sketch, to_view};
 pub(super) use seed::{
     seed_crossed_rectangle, seed_dimensioned_arc, seed_rectangle, seed_rectangle_and_circle,
@@ -49,6 +49,9 @@ pub(super) enum Target {
     Arc,
     /// On the arc near its start, away from its middle.
     ArcNearStart,
+    /// As `ArcNearStart`, for an arc of more than half a turn. The contract does not give the
+    /// direction of an arc, thus the step must say it.
+    MajorArcNearStart,
     DimensionText,
     /// The line of a linear dimension, beside its text.
     DimensionLine,
@@ -74,6 +77,26 @@ pub(super) fn pixel_at(world: &BddWorld, at: [f64; 2]) -> [i16; 2] {
     pixel
         .unwrap_or_else(|| panic!("place {at:?}: expected in the view"))
         .map(|part| part.round() as i16)
+}
+
+/// The places on the screen of the four sides of the rectangle, in the order of [`Side`]: the height
+/// of a level side, and the distance from the left for an upright side.
+///
+/// # Example
+/// `pick::sides_on_screen(world)[Side::Top as usize]`
+pub(super) fn sides_on_screen(world: &BddWorld) -> [f64; 4] {
+    let shapes = screen_sketch(world).0;
+    let place = |side: Side, axis: usize| {
+        let edge = shapes.edge(side);
+        edge.unwrap_or_else(|cause| panic!("side {side:?}: {cause}"))[axis]
+    };
+    [
+        (Side::Top, 1),
+        (Side::Left, 0),
+        (Side::Right, 0),
+        (Side::Bottom, 1),
+    ]
+    .map(|(side, axis)| place(side, axis))
 }
 
 /// # Example
@@ -125,7 +148,7 @@ const SMALL_RADIUS: f64 = 24.0;
 fn locate(world: &BddWorld, target: Target) -> [i16; 2] {
     let round = match target {
         Target::CirclePerimeter => Some("circle"),
-        Target::Arc | Target::ArcNearStart => Some("arc"),
+        Target::Arc | Target::ArcNearStart | Target::MajorArcNearStart => Some("arc"),
         _ => None,
     };
     let radius = |kind| screen_sketch(world).0.radius_of(kind);
@@ -144,6 +167,7 @@ fn locate(world: &BddWorld, target: Target) -> [i16; 2] {
         Target::CirclePerimeter => shapes.circle_perimeter(),
         Target::Arc => shapes.arc(),
         Target::ArcNearStart => shapes.arc_near_start(),
+        Target::MajorArcNearStart => shapes.major_arc_near_start(),
         Target::At(at) => view
             .pixel(at)
             .ok_or_else(|| "expected a place in the view".into()),

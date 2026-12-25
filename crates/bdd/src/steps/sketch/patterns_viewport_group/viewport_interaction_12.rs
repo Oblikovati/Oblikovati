@@ -3,7 +3,10 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::pick::{self, Side, Target};
+use crate::steps::sketch::{
+    pick::{self, Side, Target},
+    primitives_group::line_draw,
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -24,19 +27,20 @@ fn isolated_source_line_visible(world: &mut BddWorld) {
 
 #[when("the user starts Line and clicks a new start point and a distinct endpoint")]
 fn start_line_and_place_segment(world: &mut BddWorld) {
-    ops::click_ui(world, "Line");
+    line_draw::start(world);
     pick::click_two_places(world);
 }
 
 #[then("a new segment appears and Line continues from its accepted endpoint")]
-fn new_segment_and_line_continues(_world: &mut BddWorld) {
-    expect::not_implemented("a new segment appears and Line continues from its accepted endpoint");
+fn new_segment_and_line_continues(world: &mut BddWorld) {
+    line_draw::added(world, 1);
+    line_draw::asks_for_next(world);
 }
 
 #[then("Ready returns and the accepted segment remains visible")]
 fn ready_returns_segment_visible(world: &mut BddWorld) {
-    expect::status(world, &["Ready"]);
-    expect::sketch_has(world, "line", 1);
+    line_draw::ended(world);
+    line_draw::added(world, 1);
 }
 
 #[given("the user opens Chamfer and chooses two-distance mode with distances 1 mm and 2 mm")]
