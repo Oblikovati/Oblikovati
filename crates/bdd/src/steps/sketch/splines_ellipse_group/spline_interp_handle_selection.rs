@@ -191,5 +191,5 @@ fn glyphs_shown_and_ready(world: &mut BddWorld) {
             world,
         );
     }
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    super::ellipse_selection_b::show_glyphs(world, "F8", true);
 }

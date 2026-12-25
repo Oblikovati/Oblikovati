@@ -108,7 +108,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.scene_dirty = true;
     }
 
-    /// Draw the model of the document in place of a preview.
+    /// Draw the model of the document in place of a preview, or after a change of the view that gives
+    /// the document no new generation.
     pub(super) fn show_accepted_scene(&mut self) -> Result<(), String> {
         self.frame.last_scene_stamp = None;
         self.sync_display_from_workspace().map(drop)

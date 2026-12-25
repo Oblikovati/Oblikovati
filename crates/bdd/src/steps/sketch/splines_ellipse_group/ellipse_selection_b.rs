@@ -81,7 +81,8 @@ fn no_command_glyphs_hidden(world: &mut BddWorld) {
     show_glyphs(world, "F9", false);
 }
 
-fn show_glyphs(world: &mut BddWorld, key: &str, shown: bool) {
+/// Show or hide all marks with a key, as a user does it, and make sure that it worked.
+pub(super) fn show_glyphs(world: &mut BddWorld, key: &str, shown: bool) {
     expect::status(world, &["Ready"]);
     common::tap_key_step(world, key);
     expect::constraint_glyphs(world, shown);
