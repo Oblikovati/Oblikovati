@@ -10,7 +10,6 @@ use super::{ops, precise_tool as tool};
 use crate::{steps::expect, world::BddWorld};
 use cucumber::{gherkin::Step, given, then, when};
 
-const MODE_LIST: &str = "Coordinate mode";
 /// The rows of the scenario: the mode, the first field, the two inputs, and the place in mm.
 const TRIALS: [(&str, &str, [&str; 2], [f64; 2]); 4] = [
     ("X and Y coordinate", "X", ["5", "6"], [5.0, 6.0]),
@@ -68,7 +67,7 @@ fn reopened_numeric(world: &mut BddWorld) {
 
 #[when("the user open the coordinate-mode dropdown")]
 fn open_modes(world: &mut BddWorld) {
-    click_ui(world, MODE_LIST);
+    click_ui(world, tool::MODE_LIST);
 }
 
 #[then("it offers X and Y coordinate")]
@@ -85,7 +84,7 @@ fn offers_modes(world: &mut BddWorld, step: &Step) {
 fn create_in_each_mode(world: &mut BddWorld) {
     for (number, (mode, first, typed, place)) in TRIALS.into_iter().enumerate() {
         if number > 0 {
-            click_ui(world, MODE_LIST);
+            click_ui(world, tool::MODE_LIST);
         }
         click_ui(world, mode);
         tool::enter(world, first, typed);

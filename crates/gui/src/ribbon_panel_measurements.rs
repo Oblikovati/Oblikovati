@@ -157,10 +157,10 @@ fn sketch_normal_width(panel: RibbonPanel) -> Option<f32> {
     Some(match panel {
         RibbonPanel::Create => 622.,
         RibbonPanel::Constrain => 588.,
-        RibbonPanel::Format | RibbonPanel::Layout => 224.,
+        RibbonPanel::Layout => 224.,
         RibbonPanel::Modify => 620.,
         RibbonPanel::SketchPattern | RibbonPanel::Insert => 172.,
-        RibbonPanel::Parameters | RibbonPanel::Exit => 108.,
+        RibbonPanel::Format | RibbonPanel::Parameters | RibbonPanel::Exit => 108.,
         _ => return None,
     })
 }
