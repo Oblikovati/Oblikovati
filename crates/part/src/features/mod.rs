@@ -126,6 +126,8 @@ mod emboss_wrap_tests;
 #[cfg(test)]
 mod export_objects_tests;
 #[cfg(test)]
+mod extrude_direction_tests;
+#[cfg(test)]
 mod finish_mark_tests;
 #[cfg(test)]
 mod fit_mesh_face_tests;
@@ -179,6 +181,8 @@ mod panel_surface_tools_tests;
 mod part_kinds_tests;
 #[cfg(test)]
 mod pattern_options_tests;
+#[cfg(test)]
+mod revolve_direction_tests;
 #[cfg(test)]
 mod slot_tests;
 #[cfg(test)]

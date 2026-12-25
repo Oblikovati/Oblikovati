@@ -2,9 +2,11 @@
 //! Check the sizes that the user types into a Part panel.
 
 use super::list_field::RowSpec;
+use crate::tolerances::DIRECTION_TOL;
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::{Dimension, Quantity};
 use oblikovati_parameters::ParameterSheet;
+use std::f64::consts::TAU;
 
 /// The first cell of a table that does not have a correct size.
 pub(crate) fn rows_error(
@@ -92,6 +94,26 @@ pub(crate) fn validate_quantity_value(
             && (!require_positive || q.value > 0.0)
     });
     (!ok).then(|| quantity_value_error(id, &raw, expected, require_positive))
+}
+
+/// A revolve turns more than nothing, and not more than one full turn.
+pub(crate) fn turn_error(
+    id: &str,
+    val: &PanelValue,
+    parameters: &ParameterSheet,
+) -> Option<String> {
+    let (angle, raw) = extract_quantity_value(val, parameters)?;
+    let turn = angle.ok().map(|angle| match angle.dimension {
+        // A number without a unit is a number of degrees.
+        Dimension::Unitless => angle.value.to_radians(),
+        _ => angle.value,
+    })?;
+    let is_turn = turn > DIRECTION_TOL && turn <= TAU + DIRECTION_TOL;
+    (!is_turn).then(|| {
+        format!(
+            "field {id:?} got {raw:?}; Out of Range, expected more than 0 deg and at most 360 deg"
+        )
+    })
 }
 
 fn eval_quantity_expression(parameters: &ParameterSheet, raw: &str) -> Result<Quantity, ()> {

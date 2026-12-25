@@ -41,7 +41,7 @@ fn an_edit_changes_only_the_edited_input_of_an_earlier_feature() {
     part.assert_volume(4.0);
     assert_eq!(part.doc.features().features().len(), 2);
     assert_eq!(
-        edit(&mut part, base, &[("extent", chosen("Symmetric"))]),
+        edit(&mut part, base, &[("direction", chosen("Symmetric"))]),
         Ok(true)
     );
     part.assert_volume(4.0);
@@ -64,8 +64,11 @@ fn values_that_did_not_change_keep_the_feature() {
 #[test]
 fn an_edit_that_would_lose_an_input_is_refused() {
     let mut part = fixture();
-    let reversed = json!({ "sketchIndex": 0, "distance": "20 mm", "direction": "negative" });
-    part.add("extrude", reversed);
+    let start = "origin/plane/xy";
+    let from_plane = json!({
+        "sketchIndex": 0, "distance": "20 mm", "extent": "distance-from-face", "fromFace": start,
+    });
+    part.add("extrude", from_plane);
     let (id, before) = (newest(&part), part.last().clone());
     let error = edit(&mut part, id, &[("distance", typed("30 mm"))]).unwrap_err();
     assert!(error.contains("use the API"), "{error}");

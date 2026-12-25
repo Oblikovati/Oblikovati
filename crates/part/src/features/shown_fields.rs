@@ -3,7 +3,8 @@
 //! chosen type stays out of the panel (#4432).
 
 use super::{
-    chamfer, emboss, list_field::has_steps, pattern_fields::BY_POINT, spec::InitialPanelValues,
+    chamfer, emboss, extrude, list_field::has_steps, pattern_fields::BY_POINT, revolve,
+    spec::InitialPanelValues,
 };
 use oblikovati_command_core::PanelValue;
 
@@ -39,6 +40,13 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
         }
         (emboss::COMMAND, "wrap") => choice("mode", "") != emboss::FROM_PLANE,
         (emboss::COMMAND, "wrap_face") => is_on("wrap") && choice("mode", "") != emboss::FROM_PLANE,
+        (extrude::COMMAND, "distance") => choice("extent", "Distance") == "Distance",
+        (extrude::COMMAND, "distance2") => {
+            choice("extent", "Distance") == "Distance"
+                && choice("direction", "") == extrude::ASYMMETRIC
+        }
+        (extrude::COMMAND, "to_face") => choice("extent", "Distance") == "ToFace",
+        (revolve::COMMAND, "angle2") => choice("direction", "") == revolve::ASYMMETRIC,
         ("Modify.MoveBodies", "dx" | "dy" | "dz") => choice("mode", "FreeDrag") == "FreeDrag",
         ("Modify.MoveBodies", "axis" | "reverse") => choice("mode", "FreeDrag") != "FreeDrag",
         ("Modify.MoveBodies", "distance") => choice("mode", "FreeDrag") == "MoveAlongRay",

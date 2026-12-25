@@ -4,8 +4,10 @@
 use crate::features::{
     chamfer, direct_edit,
     quantity_check::{
-        extract_quantity_value, note_after, range_note, rows_error, validate_quantity_value,
+        extract_quantity_value, note_after, range_note, rows_error, turn_error,
+        validate_quantity_value,
     },
+    revolve,
     shown_fields::is_shown,
     spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, build_panel},
     thicken_offset,
@@ -283,6 +285,14 @@ impl PartInteractiveTool {
         let err = validate_quantity_value(id, val, dimension, &self.parameters, positive);
         err.or_else(|| self.unit_interval_error(id, val))
             .or_else(|| self.negative_offset_error(id, val))
+            .or_else(|| self.revolve_turn_error(id, val))
+    }
+
+    fn revolve_turn_error(&self, id: &str, val: &PanelValue) -> Option<String> {
+        let is_revolve = self.spec.meta.command_id == revolve::COMMAND;
+        is_revolve
+            .then(|| turn_error(id, val, &self.parameters))
+            .flatten()
     }
 
     /// The direction has its own field, thus the distance has no sign.
