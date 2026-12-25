@@ -270,6 +270,7 @@ fn chain(picked: &Picked<'_>) -> Result<WireRequest, String> {
         view_name: picked.view_name(0)?,
         type_: wide_direction(picked.picks).into(),
         points: Some(points),
+        ..Default::default()
     };
     WireRequest::new(METHOD_DRAWING_DIMENSIONS_ADD_CHAIN, &args)
 }

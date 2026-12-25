@@ -387,6 +387,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
 
 [[package]]
+name = "base64"
+version = "0.23.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
+
+[[package]]
 name = "bit-set"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -756,7 +762,7 @@ checksum = "96a87e18d925b19ebe0fd47ea45316abd216d81ec0879c2448c3f9a0e9da62be"
 dependencies = [
  "Inflector",
  "anyhow",
- "base64",
+ "base64 0.22.1",
  "clap",
  "console",
  "cucumber-codegen",
@@ -2855,10 +2861,10 @@ dependencies = [
 
 [[package]]
 name = "oblikovati-api"
-version = "0.171.0"
-source = "git+https://github.com/Oblikovati/Oblikovati.API.git?rev=f385a7d42f4204ea3c14a97115eca31a23e38ff8#f385a7d42f4204ea3c14a97115eca31a23e38ff8"
+version = "0.172.0"
+source = "git+https://github.com/Oblikovati/Oblikovati.API.git?rev=d494a8f8438789168ddeaa8b261202f1a2e4727b#d494a8f8438789168ddeaa8b261202f1a2e4727b"
 dependencies = [
- "base64",
+ "base64 0.23.1",
  "serde",
  "serde_json",
  "time",
@@ -2900,7 +2906,7 @@ dependencies = [
 name = "oblikovati-bdd"
 version = "0.1.0"
 dependencies = [
- "base64",
+ "base64 0.22.1",
  "cucumber",
  "ed25519-dalek",
  "futures",
@@ -2918,7 +2924,7 @@ dependencies = [
 name = "oblikovati-build"
 version = "0.1.0"
 dependencies = [
- "base64",
+ "base64 0.22.1",
  "chrono",
  "ed25519-dalek",
  "flate2",
@@ -2943,7 +2949,7 @@ dependencies = [
 name = "oblikovati-cli"
 version = "0.1.0"
 dependencies = [
- "base64",
+ "base64 0.22.1",
  "ed25519-dalek",
  "oblikovati-api",
  "oblikovati-assembly",
@@ -2980,7 +2986,7 @@ dependencies = [
 name = "oblikovati-drawing"
 version = "0.1.0"
 dependencies = [
- "base64",
+ "base64 0.22.1",
  "oblikovati-api",
  "oblikovati-assembly",
  "oblikovati-command-core",
@@ -3075,7 +3081,7 @@ dependencies = [
 name = "oblikovati-part"
 version = "0.1.0"
 dependencies = [
- "base64",
+ "base64 0.22.1",
  "corliss",
  "martensite-tkbo",
  "martensite-tkbrep",
@@ -3168,7 +3174,7 @@ dependencies = [
 name = "oblikovati-storage"
 version = "0.1.0"
 dependencies = [
- "base64",
+ "base64 0.22.1",
  "corliss",
  "oblikovati-api",
  "oblikovati-foundation",
@@ -3193,7 +3199,7 @@ dependencies = [
 name = "oblikovati-updater"
 version = "0.1.0"
 dependencies = [
- "base64",
+ "base64 0.22.1",
  "ed25519-dalek",
  "serde",
  "serde_json",
