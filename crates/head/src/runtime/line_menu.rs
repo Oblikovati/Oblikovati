@@ -23,6 +23,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.active_sketch_tool().as_deref() == Some(LINE)
     }
 
+    /// Line waits for the end of a segment.
+    pub(super) fn line_has_open_chain(&self) -> bool {
+        self.line_is_active() && !self.sketch_picks("points").is_empty()
+    }
+
     pub(super) fn line_sectors(&self) -> Vec<GuiMarkingSector> {
         [(OK_QUADRANT, "OK"), (CANCEL_QUADRANT, "Cancel (ESC)")]
             .map(|(quadrant, label)| GuiMarkingSector {

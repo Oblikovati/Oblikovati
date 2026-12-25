@@ -42,7 +42,9 @@ fn menu_row(rt: &mut Runtime, label: &str) -> GuiViewportMenuRow {
 
 fn choose(rt: &mut Runtime, label: &str) {
     let row = menu_row(rt, label);
-    assert!(row.enabled, "{label} is gray");
+    // The window asks the row and its action.
+    let state = rt.build_frame_commands();
+    assert!(row.enabled && row.action.enabled(&state), "{label} is gray");
     rt.handle_shell_action(&row.action);
     // The window closes the menu with the choice, and reports it for two frames more.
     rt.close_viewport_menu();
@@ -114,4 +116,17 @@ fn a_typed_length_and_angle_make_two_dimensions() {
     let labels = rt.build_frame_commands().dimension_labels;
     let texts: Vec<_> = labels.into_iter().map(|label| label.text).collect();
     assert_eq!(texts, ["10", "30.00"]);
+}
+
+/// The next segment needs the end of the last one, thus Undo waits for the end of the command.
+#[test]
+fn undo_keeps_the_segments_of_an_open_chain() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = chain(&[[0.0, 0.0], [3.0, 0.0], [3.0, 2.0]]);
+    rt.start_command("Edit.Undo").expect("undo in Line");
+    assert_eq!(line_count(&mut rt), 2);
+    assert_eq!(active_tool(&rt).as_deref(), Some("Sketch.Line"));
+    choose(&mut rt, "OK");
+    rt.start_command("Edit.Undo").expect("undo at Ready");
+    assert_eq!(line_count(&mut rt), 1);
 }
