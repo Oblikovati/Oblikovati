@@ -117,10 +117,9 @@ fn draw_sign(ui: &Ui, name: &str, bound: &mut Bound, enabled: bool) -> bool {
     let sign = if bound.negative { "-" } else { "+" };
     let pressed = {
         let _disabled = ui.begin_disabled(!enabled);
-        ui.button_with_size(format!("{sign}##{name}"), SIGN_SIZE)
+        let label = format!("{sign}##{name}");
+        ui.sign_button(label, &format!("{name} {sign}"), SIGN_SIZE)
     };
-    let role = crate::GuiAccessibleRole::Button;
-    crate::accessibility::record_last_item(ui, role, &format!("{name} {sign}"), enabled);
     if pressed {
         bound.negative = !bound.negative;
     }

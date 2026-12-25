@@ -65,4 +65,9 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
         "declarative/operation_dialogs/motion_windows/mod.rs",
         "title",
     ),
+    // The question of Dimension Properties about changes that the user did not apply.
+    (
+        "declarative/operation_dialogs/dimension_properties/mod.rs",
+        "modal:CHANGE",
+    ),
 ];
