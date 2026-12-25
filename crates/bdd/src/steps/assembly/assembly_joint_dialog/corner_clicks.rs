@@ -49,7 +49,7 @@ pub(super) fn click_visible_corner(world: &mut BddWorld, occurrence: usize) {
 /// The far corners are first, thus the clicked corner is not the one at the origin of the part.
 fn corners() -> impl Iterator<Item = Corner> {
     (0..8_usize).rev().map(|index| {
-        std::array::from_fn(|axis| match index >> axis & 1 {
+        std::array::from_fn(|axis| match (index >> axis) & 1 {
             0 => 0.0,
             _ => SIZE[axis],
         })
@@ -147,7 +147,7 @@ pub(super) fn free_sight(poses: &[Pose], occurrence: usize, corner: Corner) -> O
     let is_top = corner[2] > 0.0;
     // A view from above is first, because the user has one.
     let mut directions = (0..8_usize).map(|index| {
-        std::array::from_fn(|axis| match index >> axis & 1 {
+        std::array::from_fn(|axis| match (index >> axis) & 1 {
             0 if axis == 2 => SLANT[axis],
             0 => -SLANT[axis],
             _ if axis == 2 => -SLANT[axis],

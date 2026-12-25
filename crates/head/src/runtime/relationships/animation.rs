@@ -118,7 +118,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Show the next picture when its time has come; true while the animation plays.
     pub(super) fn advance_animation(&mut self, seconds: f64) -> bool {
-        let Some(window) = &mut self.frame.relationship else {
+        // The components of another document in front have other numbers.
+        let front = self.workspace.active_document_id();
+        let window = self.frame.relationship.as_mut();
+        let Some(window) = window.filter(|window| window.assembly == front) else {
             return false;
         };
         let animation = &mut window.animation;
