@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! `tools/with-xvfb.sh` stops its command with the process that started it (#4406).
+//! `tools/with-xvfb.sh` stops its command with the process that started it (#4406), and gives each run
+//! its own display (#4429).
 
 use std::{
+    collections::BTreeSet,
     path::{Path, PathBuf},
-    process::{Child, Command},
+    process::{Child, Command, Stdio},
     time::{Duration, Instant},
 };
 
@@ -36,6 +38,21 @@ fn start(pids: &Path) -> Child {
         .unwrap()
 }
 
+/// Print the display, and hold it until each run had the time to choose one.
+fn start_for_display() -> Child {
+    let wrapper = Path::new(env!("CARGO_MANIFEST_DIR")).join("../with-xvfb.sh");
+    Command::new(wrapper)
+        .args(["sh", "-c", "echo $DISPLAY; sleep 3"])
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap()
+}
+
+fn printed(run: Child) -> String {
+    let output = run.wait_with_output().unwrap();
+    String::from_utf8(output.stdout).unwrap().trim().to_owned()
+}
+
 fn running(pids: &Path) -> Vec<PathBuf> {
     let text = std::fs::read_to_string(pids).unwrap();
     let processes = text
@@ -54,4 +71,13 @@ fn a_killed_parent_takes_the_command_and_its_children_with_it() {
     parent.kill().unwrap();
     parent.wait().unwrap();
     wait_until("no process of the command", || running(&pids).is_empty());
+}
+
+/// All runs took display :102 when they started together, thus the tests of two worktrees shared
+/// one screen.
+#[test]
+fn runs_that_start_together_have_different_displays() {
+    let runs: Vec<Child> = (0..4).map(|_| start_for_display()).collect();
+    let displays: BTreeSet<String> = runs.into_iter().map(printed).collect();
+    assert_eq!(displays.len(), 4, "expected 4 displays, got {displays:?}");
 }

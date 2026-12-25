@@ -230,12 +230,19 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# Two runs that start together must not choose the same display: the lock holds from the search until
+# the X servers have their sockets.
+display_lock="${TMPDIR:-/tmp}/oblikovati-xvfb-$(id -u).lock"
+exec 4>"$display_lock"
+if command -v flock >/dev/null 2>&1; then
+    flock 4
+fi
 base="$(find_display_base)"
 idx=0
 while [ "$idx" -lt "$slots" ]; do
     disp=$((base + idx))
     # A slow frame or a late key release must not repeat a key that a test holds (#4434).
-    Xvfb ":${disp}" -r -screen 0 1920x1080x24 -noreset -nolisten tcp >/dev/null 2>&1 &
+    Xvfb ":${disp}" -r -screen 0 1920x1080x24 -noreset -nolisten tcp >/dev/null 2>&1 4>&- &
     pids="$pids $!"
     idx=$((idx + 1))
 done
@@ -254,6 +261,7 @@ while [ "$idx" -lt "$slots" ]; do
     done
     idx=$((idx + 1))
 done
+exec 4>&-
 
 if [ "$managed" -eq 1 ]; then
     idx=0
