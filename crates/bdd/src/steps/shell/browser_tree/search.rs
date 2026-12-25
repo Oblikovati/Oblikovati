@@ -8,12 +8,15 @@ use crate::{
         expect,
         shell::live_controls::{await_absent, await_control, click, control},
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use std::time::Duration;
 
 pub(super) const FIELD: &str = "Search";
 const CLEAR: &str = "×";
+const TIME_OF_A_KEY: Duration = Duration::from_secs(1);
 pub(super) const NO_RESULTS: &str = "No matching entries";
 
 pub(super) fn open_field(world: &mut BddWorld) {
@@ -21,8 +24,14 @@ pub(super) fn open_field(world: &mut BddWorld) {
     let _ = await_control(world, "text", FIELD);
 }
 
+/// The window draws some frames for each key. The software renderer is slower than the keys, thus
+/// a long query needs more time than the other fields.
 pub(super) fn write_query(world: &mut BddWorld, query: &str) {
     world.type_text(query).expect("type the query");
+    let time = TIME_OF_A_KEY * query.len() as u32;
+    let _ = wait_for(time, || {
+        (control(world, "text", FIELD).ok()?.value == query).then_some(())
+    });
     expect::field_value(world, FIELD, query);
 }
 
