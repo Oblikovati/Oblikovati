@@ -64,11 +64,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Action::Assign(style) => self.assign_style(style.as_deref()),
             Action::Create(name, in_standard) => self.create_style(name, *in_standard),
             Action::Save => self.save_style(),
-            Action::SaveAndClose => {
-                self.save_style()?;
+            Action::SaveAndClose => self.save_style().map(|()| {
                 self.close_style_editor();
-                Ok(())
-            }
+            }),
             Action::Close => {
                 self.close_style_editor();
                 Ok(())
