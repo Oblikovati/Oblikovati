@@ -3,13 +3,19 @@
 
 use super::{
     assembly_panel_picks_tests::{Runtime, runtime_over_two_boxes},
-    part_panel_picks_tests::frame,
+    author_extruded_part, call_wire,
+    part_panel_picks_tests::{click_at, frame},
+};
+use oblikovati_api::wire::{
+    METHOD_ASSEMBLY_PLACE, METHOD_DOCUMENTS_ACTIVATE, METHOD_FEATURES_ADD,
+    METHOD_SKETCH_ADD_ENTITY, METHOD_SKETCH_CREATE,
 };
 use oblikovati_command_core::OriginItem;
 use oblikovati_gui::{
     GuiBrowserChoice, GuiComponentPattern, GuiOccurrencePath, GuiPatternAction, GuiPatternChoice,
     GuiPatternDraft, GuiPatternMode, GuiPatternPick, GuiPatternWindow, GuiShellAction,
 };
+use serde_json::json;
 
 fn choose(rt: &mut Runtime, choice: GuiBrowserChoice) {
     let document = rt.workspace().active_document_id().unwrap().raw();
@@ -202,7 +208,7 @@ fn an_element_can_be_suppressed_or_independent() {
 }
 
 #[test]
-fn the_pattern_of_a_part_is_refused_by_name() {
+fn an_item_without_a_part_pattern_is_refused_by_name() {
     let mut rt = opened(GuiPatternMode::Associative);
     change(&mut rt, |draft| {
         draft.active = Some(GuiPatternPick::PartPattern);
@@ -211,4 +217,57 @@ fn the_pattern_of_a_part_is_refused_by_name() {
     let told = rt.status_message();
     assert!(told.contains("Feature Pattern Select"), "{told}");
     assert!(!window(&mut rt).can_accept);
+}
+
+/// A part with two studs in a pattern, below the two boxes; the second stud is at `STUD`.
+fn place_studs(rt: &mut Runtime) {
+    let assembly = rt.workspace().active_document_id().unwrap().raw();
+    author_extruded_part(rt, "Plate", "5 mm");
+    let part = rt.workspace().active_document_id().unwrap().raw();
+    let sketch = call_wire(rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}))["sketchIndex"].clone();
+    let square = json!({
+        "sketchIndex": sketch, "kind": "rectangle", "points": [[0.2, 0.2], [0.4, 0.4]],
+    });
+    call_wire(rt, METHOD_SKETCH_ADD_ENTITY, square);
+    let args = json!({"sketchIndex": sketch, "distance": "10 mm", "operation": "join"});
+    let stud = json!({"kind": "extrude", "args": args});
+    let stud = call_wire(rt, METHOD_FEATURES_ADD, stud)["name"].clone();
+    let args = json!({"sourceFeatures": [stud], "countX": 2, "countY": 1, "stepX": [0.8, 0, 0]});
+    let pattern = json!({"kind": "patternRectangular", "args": args});
+    call_wire(rt, METHOD_FEATURES_ADD, pattern);
+    call_wire(rt, METHOD_DOCUMENTS_ACTIVATE, json!({"id": assembly}));
+    let below = [
+        1., 0., 0., 0., 0., 1., 0., -2., 0., 0., 1., 0., 0., 0., 0., 1.,
+    ];
+    let place = json!({"document": part, "name": "Plate:1", "transform": below});
+    call_wire(rt, METHOD_ASSEMBLY_PLACE, place);
+    frame(rt);
+}
+
+const STUD: [f64; 2] = [1.1, -1.7];
+
+#[test]
+fn a_click_on_a_stud_makes_the_component_follow_the_studs() {
+    let mut rt = opened(GuiPatternMode::Associative);
+    ask(&mut rt, GuiPatternAction::Close);
+    place_studs(&mut rt);
+    rt.start_command("Assembly.Pattern").expect("the window");
+    frame(&mut rt);
+    let paths = paths(&mut rt);
+    choose(&mut rt, GuiBrowserChoice::Occurrence(paths[1].clone()));
+    change(&mut rt, |draft| {
+        draft.active = Some(GuiPatternPick::PartPattern);
+    });
+    click_at(&mut rt, STUD);
+    let shown = window(&mut rt);
+    assert!(!shown.followed.is_empty(), "{}", rt.status_message());
+    assert!(shown.can_accept, "{}", shown.refusal);
+    ask(&mut rt, GuiPatternAction::Accept);
+    let made = pattern(&mut rt);
+    assert_eq!((made.elements.len(), made.lost.as_str()), (2, ""));
+    let (id, choice) = (made.id, GuiPatternChoice::Edit);
+    choose(&mut rt, GuiBrowserChoice::ComponentPattern { id, choice });
+    let edited = window(&mut rt);
+    assert_eq!(edited.draft.mode, GuiPatternMode::Associative);
+    assert_eq!(edited.followed, shown.followed);
 }

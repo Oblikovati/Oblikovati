@@ -71,7 +71,8 @@ fn content(ui: &Ui, window: &GuiPatternWindow, draft: &mut GuiPatternDraft) {
     modes(ui, window.is_edit, draft);
     match draft.mode {
         GuiPatternMode::Associative => {
-            let part = (Pick::PartPattern, "Feature Pattern Select", "");
+            let followed = window.followed.as_str();
+            let part = (Pick::PartPattern, "Feature Pattern Select", followed);
             selector(ui, part, true, draft);
         }
         GuiPatternMode::Rectangular => {

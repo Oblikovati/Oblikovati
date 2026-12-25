@@ -47,6 +47,8 @@ pub use evaluate::{PartBlendKind, PartFeatureEvaluation, PartFeatureFailure};
 pub use perf::FeaturePerfRecord;
 mod extrusion_pattern;
 mod pattern_tool_sources;
+mod pattern_trace;
+pub(crate) use pattern_trace::PatternTrace;
 mod prefix_replay;
 mod prism_multibody_replacement;
 mod prism_replacement;

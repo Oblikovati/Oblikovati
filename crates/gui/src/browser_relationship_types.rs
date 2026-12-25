@@ -62,6 +62,8 @@ pub struct GuiComponentPattern {
     pub id: u64,
     pub name: String,
     pub elements: Vec<GuiPatternElement>,
+    /// Why the pattern cannot follow its part pattern; empty when it can.
+    pub lost: String,
 }
 
 /// One element of a component pattern.

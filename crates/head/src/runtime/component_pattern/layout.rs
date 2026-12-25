@@ -43,6 +43,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     draft.spacings[index] = value_text(spacings[index], "mm");
                 }
             }
+            PatternLayout::Associative { component, feature } => {
+                draft.mode = GuiPatternMode::Associative;
+                let key = (*component, *feature);
+                let name = self.workspace.part_pattern_name(window.assembly, key);
+                // The user can select another pattern when this one is lost.
+                window.followed = name.ok().map(|name| (key, name));
+            }
             PatternLayout::Circular {
                 axis,
                 reversed,
@@ -80,7 +87,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err(String::new());
         }
         let layout = match window.draft.mode {
-            GuiPatternMode::Associative => return Err(String::new()),
+            GuiPatternMode::Associative => {
+                let ((component, feature), _) = window.followed.clone().ok_or_else(String::new)?;
+                PatternLayout::Associative { component, feature }
+            }
             GuiPatternMode::Rectangular => self.rectangular_layout(window)?,
             GuiPatternMode::Circular => self.circular_layout(window)?,
         };

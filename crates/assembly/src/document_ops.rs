@@ -32,6 +32,9 @@ pub(crate) struct StoredWirePattern {
     /// The components of elements that the pattern no longer moves.
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub(crate) independent: std::collections::BTreeSet<u64>,
+    /// Why the pattern cannot follow its part pattern now; the next evaluation finds it again.
+    #[serde(skip)]
+    pub(crate) lost: String,
 }
 
 /// Stored derive or shrinkwrap link tracked for assembly derive wire endpoints (#4302).

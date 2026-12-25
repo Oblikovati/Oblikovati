@@ -60,6 +60,8 @@ pub struct GuiPatternWindow {
     pub draft: GuiPatternDraft,
     /// The names of the selected items; empty for a button without one.
     pub component: String,
+    /// The pattern feature that the components follow.
+    pub followed: String,
     /// The column, the row, and the turn axis.
     pub directions: [String; 3],
     pub radius_point: String,

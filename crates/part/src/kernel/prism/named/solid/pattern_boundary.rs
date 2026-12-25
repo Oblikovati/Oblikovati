@@ -152,6 +152,11 @@ impl CertifiedNamedSolidEvaluator<'_> {
 }
 
 impl NamedSolid {
+    /// Tell if one of the features made the face with this reference key.
+    pub(crate) fn is_face_of(key: &[u8], features: &[FeatureId]) -> bool {
+        is_made_by(key, features)
+    }
+
     /// The faces that the sources made and that the body still has.
     fn source_faces(
         &self,

@@ -10,6 +10,7 @@ use crate::{
     slices::{
         AssemblyCommandSlice, AssemblySources,
         pattern_components::{fit_elements, places_beside, pose_of, require_seeds},
+        pattern_followers::{followed_places, require_other},
         wire::wire_err,
         wire_patterns::{compute_pattern_transforms, element_list, store_wire_pattern},
         wire_settle::Before,
@@ -32,6 +33,9 @@ pub enum PatternLayout {
         counts: [i64; 2],
         spacings: [f64; 2],
     },
+    /// One element on each element of a pattern feature of a placed part. The first element is on
+    /// the source of that pattern (#4378).
+    Associative { component: u64, feature: u64 },
     /// Elements about an axis.
     Circular {
         axis: ConstraintGeomRef,
@@ -65,6 +69,8 @@ pub struct PatternRecord {
     /// None for a pattern that the API made from numbers; it has no axis to edit.
     pub layout: Option<PatternLayout>,
     pub elements: Vec<PatternElement>,
+    /// Why the pattern cannot follow its part pattern; empty when it can.
+    pub lost: String,
 }
 
 impl AssemblyDocument {
@@ -100,6 +106,7 @@ fn record(doc: &AssemblyDocument, stored: &StoredWirePattern) -> PatternRecord {
         id: stored.info.id,
         name: stored.info.name.clone(),
         layout: stored.layout.clone(),
+        lost: stored.lost.clone(),
         elements: (0..stored.element_occurrences.len())
             .filter_map(element)
             .collect(),
@@ -127,6 +134,7 @@ impl AssemblyCommandSlice {
         layout: &PatternLayout,
     ) -> Result<u64, DomainError> {
         let seed = require_seeds(seeds)?;
+        require_other(layout, seeds)?;
         for other in seeds {
             let _ = doc.find_occurrence(*other)?;
         }
@@ -135,6 +143,7 @@ impl AssemblyCommandSlice {
         let kind = match layout {
             PatternLayout::Rectangular { .. } => "rectangular",
             PatternLayout::Circular { .. } => "circular",
+            PatternLayout::Associative { .. } => "associative",
         };
         let elements = element_list(&[suppressed]);
         let id = store_wire_pattern(doc, kind.into(), elements, vec![seed]).id;
@@ -166,6 +175,7 @@ impl AssemblyCommandSlice {
         let before = Before::read(doc);
         let mut stored = pattern(doc, id)?.clone();
         let seed = stored.element_occurrences[0];
+        require_other(layout, &[stored.components(0), stored.copies()].concat())?;
         let places = placements(doc, &sources.components, seed, layout)?;
         stored.drop_deleted(doc);
         fit_elements(doc, &mut stored, &places)?;
@@ -194,6 +204,7 @@ impl AssemblyCommandSlice {
         layout: &PatternLayout,
     ) -> Result<Vec<Vec<Matrix>>, DomainError> {
         let first = require_seeds(seeds)?;
+        require_other(layout, seeds)?;
         let places = placements(doc, &sources.components, first, layout)?;
         let beside = |seed: &u64| {
             let own = places_beside(doc, first, *seed, &places)?;
@@ -238,7 +249,7 @@ impl AssemblyCommandSlice {
     }
 }
 
-fn pattern(doc: &AssemblyDocument, id: u64) -> Result<&StoredWirePattern, DomainError> {
+pub(super) fn pattern(doc: &AssemblyDocument, id: u64) -> Result<&StoredWirePattern, DomainError> {
     let mut patterns = doc.wire_state().patterns.iter();
     let found = patterns.find(|stored| stored.info.id == id);
     found.ok_or_else(|| wire_err("pattern", format!("the number of a pattern, got {id}")))
@@ -254,13 +265,16 @@ fn replace(doc: &mut AssemblyDocument, stored: StoredWirePattern) {
 }
 
 /// The placement of each element after the seed.
-fn placements(
+pub(super) fn placements(
     doc: &AssemblyDocument,
     components: &ComponentSnapshotRegistry,
     seed: u64,
     layout: &PatternLayout,
 ) -> Result<Vec<Pose>, DomainError> {
     let base = pose_of(doc, seed)?;
+    if let Some(followed) = layout.followed() {
+        return followed_places(doc, components, &base, followed);
+    }
     let shape = |reference: &ConstraintGeomRef| placed_shape(doc, components, reference);
     let args = pattern_args(layout, &shape)?;
     let turned = compute_pattern_transforms(&args, &base)?;
@@ -286,6 +300,10 @@ fn pattern_args(
         None => Ok([0.0; 3]),
     };
     match layout {
+        PatternLayout::Associative { feature, .. } => {
+            let expected = format!("a layout with an axis, got the part pattern {feature}");
+            Err(wire_err("pattern layout", expected))
+        }
         PatternLayout::Rectangular {
             along,
             reversed,

@@ -235,6 +235,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 id: record.id,
                 elements: elements.collect(),
                 name: record.name,
+                lost: record.lost,
             }
         });
         rows.collect()

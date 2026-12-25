@@ -257,3 +257,46 @@ fn a_distance_of_zero_fails_when_the_direction_has_more_than_one_occurrence() {
     let values = plate.rectangular(&two[1..]);
     plate.part.panel(Kind::RectangularPattern, &values);
 }
+
+/// A component pattern of an assembly follows these motions (#4378).
+#[test]
+fn a_pattern_tells_its_faces_and_the_motions_inside_its_boundary() {
+    let mut plate = plate();
+    let top = plate.top();
+    let values = plate.rectangular(&[
+        ("count1", typed("4")),
+        ("boundary", selected([&top])),
+        ("creation_method", chosen("Identical")),
+    ]);
+    plate.part.panel(Kind::RectangularPattern, &values);
+    let part = plate.part.eval.evaluate(&mut plate.part.doc).unwrap();
+    let pattern = plate.part.doc.features().features().last().unwrap();
+    let (id, name) = (pattern.id().0, pattern.name().to_owned());
+    assert_eq!(part.pattern_name(id).unwrap(), name);
+    let motions = part.pattern_motions(id).unwrap();
+    let steps: Vec<_> = motions.iter().map(|motion| motion[3]).collect();
+    assert_eq!(steps, [-3.0, -6.0], "the fourth boss is not on the plate");
+    for x in [3.0, 0.0] {
+        let face = plate.part.face([x, 0.0, 2.0], [0.0, 0.0, 1.0]);
+        let key = face.strip_prefix("face:").unwrap();
+        assert_eq!(part.pattern_of_face(key).unwrap(), id, "the boss at {x}");
+    }
+    let top = top.strip_prefix("face:").unwrap();
+    let refused = part.pattern_of_face(top).unwrap_err().to_string();
+    assert!(refused.contains("a face of a pattern feature"), "{refused}");
+}
+
+#[test]
+fn a_circular_pattern_tells_its_turns() {
+    let mut plate = plate();
+    let values = plate.circular(&[]);
+    plate.part.panel(Kind::CircularPattern, &values);
+    let part = plate.part.eval.evaluate(&mut plate.part.doc).unwrap();
+    let id = plate.part.doc.features().features().last().unwrap().id().0;
+    let motions = part.pattern_motions(id).unwrap();
+    assert_eq!(motions.len(), 3);
+    let first = [0, 4, 8].map(|cell| motions[0][cell]);
+    for (actual, expected) in first.into_iter().zip([0.0, 1.0, 0.0]) {
+        assert!((actual - expected).abs() < 1e-12, "{first:?}"); // tol:test
+    }
+}

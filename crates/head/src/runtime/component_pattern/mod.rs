@@ -27,6 +27,8 @@ pub(super) struct PatternWindow {
     draft: GuiPatternDraft,
     /// The components that the pattern repeats; the layout is the one of the first component.
     seeds: Vec<OccurrenceInfo>,
+    /// The component and the number of the pattern feature that this pattern follows, and its name.
+    followed: Option<((u64, u64), String)>,
     /// The components come from the selection before the command, thus the next one replaces them.
     is_preselected: bool,
     directions: [Option<GuiRelationshipSide>; 3],
@@ -45,6 +47,7 @@ impl PatternWindow {
                 ..GuiPatternDraft::default()
             },
             seeds: Vec::new(),
+            followed: None,
             is_preselected: false,
             directions: [None, None, None],
             radius_point: None,
@@ -62,6 +65,10 @@ impl PatternWindow {
             is_edit: self.editing.is_some(),
             draft: self.draft.clone(),
             component: seeds.join(", "),
+            followed: self
+                .followed
+                .as_ref()
+                .map_or_else(String::new, |(_, name)| name.clone()),
             directions: self.directions.each_ref().map(label),
             radius_point: label(&self.radius_point),
             can_accept: self.solved.is_ok(),
@@ -230,6 +237,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let window = self.frame.pattern.as_ref();
         match window.and_then(|window| window.draft.active) {
             Some(GuiPatternPick::RadiusPoint) => &[SelectorKind::Vertex],
+            Some(GuiPatternPick::PartPattern) => &[SelectorKind::Face],
             Some(GuiPatternPick::Column | GuiPatternPick::Row | GuiPatternPick::Axis) => {
                 &[SelectorKind::Edge, SelectorKind::Face]
             }
@@ -244,10 +252,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(());
         };
         if pick == GuiPatternPick::PartPattern {
-            return Err(format!(
-                "Feature Pattern Select: expected a pattern of a part, got {item:?}. This \
-                 version cannot follow the pattern of a part; use Rectangular or Circular."
-            ));
+            return self.follow_part_pattern(item);
         }
         if pick == GuiPatternPick::Component {
             let seed = self.placed_component(component_number(item)?)?;
@@ -260,6 +265,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiPatternPick::Axis => window.directions[2] = side,
             _ => window.radius_point = side,
         })
+    }
+
+    fn follow_part_pattern(&mut self, item: &str) -> Result<(), String> {
+        let side = self.relationship_side(item)?;
+        let assembly = self.workspace.active_document_id();
+        let assembly = assembly.ok_or("Feature Pattern Select: expected an open assembly")?;
+        let found = self
+            .workspace
+            .part_pattern_at(assembly, side.component, &side.entity);
+        let (feature, name) = found.map_err(|cause| format!("Feature Pattern Select: {cause}"))?;
+        let followed = Some(((side.component, feature), name));
+        self.finish_pattern_pick(|window| window.followed = followed)
     }
 
     fn finish_pattern_pick(
@@ -326,7 +343,7 @@ const fn prompt(active: Option<GuiPatternPick>) -> &'static str {
     match active {
         None => "Ready",
         Some(GuiPatternPick::Component) => "Select components",
-        Some(GuiPatternPick::PartPattern) => "Select a feature pattern of a part",
+        Some(GuiPatternPick::PartPattern) => "Select a face of a feature pattern of a part",
         Some(GuiPatternPick::Column | GuiPatternPick::Row) => "Select an edge or an axis",
         Some(GuiPatternPick::Axis) => "Select an axis, an edge, or a round face",
         Some(GuiPatternPick::RadiusPoint) => "Define Radius Point",

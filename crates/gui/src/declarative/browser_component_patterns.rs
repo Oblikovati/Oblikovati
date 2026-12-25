@@ -30,11 +30,14 @@ impl ComponentRows<'_> {
     }
 
     fn component_pattern(&self, row: &GuiComponentPattern, actions: &mut Vec<GuiShellAction>) {
-        let token = self.pattern_node(&row.name, (false, false));
+        let token = self.pattern_node(&row.name, (false, !row.lost.is_empty()));
         let is_double = self.ui.is_mouse_double_clicked(MouseButton::Left);
         let on_arrow = self.ui.is_item_toggled_open();
         if self.ui.is_item_hovered() && is_double && !on_arrow {
             actions.push(self.pattern_action(row.id, GuiPatternChoice::Edit));
+        }
+        if !row.lost.is_empty() {
+            self.ui.text_disabled(&row.lost);
         }
         if let Some(_elements) = token {
             for element in &row.elements {

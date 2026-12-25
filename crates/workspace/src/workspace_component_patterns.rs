@@ -46,6 +46,49 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(places?)
     }
 
+    /// The pattern feature that made or repeats the face `entity` of a component: its number and
+    /// its name (#4378).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let id = oblikovati_foundation::DocumentId::new(7).unwrap();
+    /// assert!(ws.part_pattern_at(id, 1, "0a").is_err(), "no assembly is open");
+    /// ```
+    pub fn part_pattern_at(
+        &mut self,
+        assembly: DocumentId,
+        component: u64,
+        entity: &str,
+    ) -> Result<(u64, String), WorkspaceError> {
+        let sources = self.state.assembly_sources(assembly);
+        let doc = self.state.require_assembly(assembly)?.document();
+        let found = AssemblyCommandSlice::part_pattern_at(doc, &sources, component, entity);
+        Ok(found?)
+    }
+
+    /// The name of a pattern feature (component, number of the feature).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let id = oblikovati_foundation::DocumentId::new(7).unwrap();
+    /// assert!(ws.part_pattern_name(id, (1, 7)).is_err(), "no assembly is open");
+    /// ```
+    pub fn part_pattern_name(
+        &mut self,
+        assembly: DocumentId,
+        followed: (u64, u64),
+    ) -> Result<String, WorkspaceError> {
+        let sources = self.state.assembly_sources(assembly);
+        let doc = self.state.require_assembly(assembly)?.document();
+        Ok(AssemblyCommandSlice::part_pattern_name(
+            doc, &sources, followed,
+        )?)
+    }
+
     /// Make a pattern of the components `seeds` as one undo step.
     ///
     /// # Example

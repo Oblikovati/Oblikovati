@@ -27,6 +27,7 @@ fn patterned(second: GuiPatternElement) -> Probe {
         id: 3,
         name: "Component Pattern 1:1".into(),
         elements: vec![element(0), second],
+        lost: String::new(),
     }];
     probe.expand("Component Pattern 1:1");
     probe
@@ -65,6 +66,19 @@ fn an_element_shows_all_its_components() {
     for name in ["Bolt:1", "Bolt:2"] {
         assert!(labels.contains(&name.to_owned()), "{name}: {labels:?}");
     }
+}
+
+#[test]
+fn a_pattern_without_its_part_pattern_tells_the_reason() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = patterned(element(1));
+    assert!(probe.find("Component Pattern 1:1").enabled);
+    let browser = probe.request.commands.browser.as_mut().unwrap();
+    browser.component_patterns[0].lost = "feature 7: expected a pattern feature".into();
+    assert!(
+        !probe.find("Component Pattern 1:1").enabled,
+        "the row is dim"
+    );
 }
 
 #[test]

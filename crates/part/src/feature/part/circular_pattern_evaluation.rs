@@ -86,6 +86,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         let occurrences = self.occurrences_in_extents(backend, recipe, occurrences)?;
         let base_point = self.resolve_circular_point(recipe.base_point)?;
         let occurrences = in_direction(recipe.orientation, base_point, occurrences);
+        self.trace_occurrences(backend, (feature, &recipe.sources), &occurrences, None);
         let first_id = *recipe.sources.first().ok_or_else(|| {
             PartFeatureFailure::Unsupported(
                 "circular pattern: expected at least one source feature".into(),

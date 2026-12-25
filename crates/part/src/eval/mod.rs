@@ -33,6 +33,7 @@ mod named_edge_curves;
 mod overlap;
 #[cfg(test)]
 mod overlap_tests;
+mod part_pattern;
 mod profile_side;
 mod reference_mesh;
 mod reference_shape;

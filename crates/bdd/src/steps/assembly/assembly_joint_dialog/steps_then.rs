@@ -233,25 +233,6 @@ pub(super) fn wait_until_cached_or_live(
     }
 }
 
-/// Like [`wait_until_cached_or_live`] but without panicking: false once `timeout` elapses.
-pub(super) fn poll_cached_or_live(
-    world: &BddWorld,
-    timeout: Duration,
-    check: impl Fn(&[A11yNode]) -> bool,
-) -> bool {
-    if cached_snapshot_matches(world, &check) {
-        return true;
-    }
-    let deadline = Instant::now() + timeout;
-    while Instant::now() < deadline {
-        if live_snapshot_matches(world, &check) {
-            return true;
-        }
-        std::thread::sleep(Duration::from_millis(40));
-    }
-    false
-}
-
 #[then(
     regex = r#"^(?:the tooltip is titled "Joint"|the tooltip footer says "Press F1 for more help"|the tooltip says joints determine component placement and motion|the tooltip says a joint fully defines component range of motion, placement, and behavior|the tooltip says all joint types except Rigid can be animated|the tooltip contains an illustration of two components joining)$"#
 )]

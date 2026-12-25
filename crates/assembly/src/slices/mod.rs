@@ -6,6 +6,7 @@ mod contact_motion;
 mod joint_definition;
 mod joint_motion;
 mod pattern_components;
+mod pattern_followers;
 mod pattern_layout;
 mod relationship;
 mod spec;
@@ -165,8 +166,9 @@ impl AssemblyCommandSlice {
         wire::dispatch_wire(doc, Some(sources), method, request_json)
     }
 
-    /// Solve the constraints and the joints of `doc` on the components of the workspace. Use it when
-    /// a component changed outside of the assembly.
+    /// Solve the constraints and the joints of `doc` on the components of the workspace, and give
+    /// the followers of part patterns their elements. Use it when a component changed outside of
+    /// the assembly.
     ///
     /// # Example
     /// ```
@@ -179,6 +181,7 @@ impl AssemblyCommandSlice {
         doc: &mut AssemblyDocument,
         sources: &AssemblySources,
     ) -> Result<(), DomainError> {
+        pattern_followers::follow_part_patterns(doc, sources);
         crate::positioning::settle(doc, &sources.components, &Default::default())
     }
 

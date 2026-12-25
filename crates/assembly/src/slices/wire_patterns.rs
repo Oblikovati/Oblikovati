@@ -132,6 +132,7 @@ fn push_wire_pattern(
         info: info.clone(),
         element_occurrences: elem_occs,
         others: Vec::new(),
+        lost: String::new(),
         layout: None,
         independent: std::collections::BTreeSet::new(),
     });
