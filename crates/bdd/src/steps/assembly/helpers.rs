@@ -113,6 +113,34 @@ pub(crate) fn wait_for_field(world: &BddWorld, label: &str, value: &str) {
     }
 }
 
+/// The field gets a name that the application made: `stem`, a number, and perhaps a file extension.
+pub(crate) fn wait_for_generated_name(world: &BddWorld, label: &str, stem: &str) {
+    crate::steps::shell::live_controls::eventually(label, || {
+        let nodes = world.query_widgets()?;
+        let fields = nodes.iter().filter(|node| node.name == label);
+        let shown: Vec<&str> = fields.map(|node| node.value.as_str()).collect();
+        let is_generated = shown.iter().any(|name| is_generated_name(name, stem));
+        let refusal = || format!("expected {stem:?} with a number, got {shown:?}");
+        is_generated.then_some(()).ok_or_else(refusal)
+    });
+}
+
+fn is_generated_name(name: &str, stem: &str) -> bool {
+    let number = name.strip_prefix(stem).map(|rest| rest.split('.').next());
+    let number = number.flatten().unwrap_or_default();
+    !number.is_empty() && number.chars().all(|digit| digit.is_ascii_digit())
+}
+
+#[cfg(test)]
+#[test]
+fn a_generated_name_has_a_number_after_its_stem() {
+    assert!(is_generated_name("Part1", "Part"));
+    assert!(is_generated_name("Part12.opd", "Part"));
+    for other in ["Part", "Partition1", "Assembly1", ""] {
+        assert!(!is_generated_name(other, "Part"), "{other:?}");
+    }
+}
+
 pub(crate) fn wait_for_widget_enabled(world: &BddWorld, query: &str, expected: bool) -> A11yNode {
     let reached = || {
         world

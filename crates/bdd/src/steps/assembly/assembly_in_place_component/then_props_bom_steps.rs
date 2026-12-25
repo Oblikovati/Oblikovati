@@ -2,7 +2,7 @@
 //! BOM, Occurrence Properties, template switching, and Sheet Metal Then steps for `assembly-in-place-component` (#4302).
 
 use crate::{
-    steps::assembly::helpers::{list_occurrences, wait_for_field, wait_for_widget},
+    steps::assembly::helpers::{list_occurrences, wait_for_generated_name, wait_for_widget},
     world::BddWorld,
 };
 use cucumber::then;
@@ -191,7 +191,7 @@ fn then_status_bar_ready(world: &mut BddWorld) {
 
 #[then("a generated virtual component name replaces the part name and is selected")]
 fn then_virtual_name_replaces_part(world: &mut BddWorld) {
-    wait_for_field(world, "New Component Name", "Component");
+    wait_for_generated_name(world, "New Component Name", "Component");
 }
 
 #[then("Default BOM Structure remains Purchased")]
@@ -202,7 +202,7 @@ fn then_bom_remains_purchased(world: &mut BddWorld) {
 #[then("the original generated part name is restored and selected")]
 #[then("the generated part name is restored and selected")]
 fn then_part_name_restored(world: &mut BddWorld) {
-    wait_for_field(world, "New Component Name", "Part");
+    wait_for_generated_name(world, "New Component Name", "Part");
 }
 
 #[then("Default BOM Structure displays Normal")]

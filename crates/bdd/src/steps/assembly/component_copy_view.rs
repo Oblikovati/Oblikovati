@@ -24,6 +24,10 @@ const NEAR: i16 = 70;
 /// The free space in pixels between a click and the window.
 const EDGE: i16 = 20;
 
+/// Each step takes 5 ms. A drag in one frame of the software display moves no window, because the
+/// window sees the press and the release together.
+const DRAG_STEPS: usize = 80;
+
 /// The color of a selected item that is no face.
 const SELECTED: [u8; 3] = [45, 212, 191];
 pub(super) const BLUE: [u8; 3] = [64, 128, 255];
@@ -162,7 +166,7 @@ fn uncover(world: &mut BddWorld, place: [i16; 2]) {
             false => left + width - dialog - 10,
         };
         let grip = [from + 80, top + 11];
-        let moved = world.drag_between(grip, [goal + 80, grip[1]], 8);
+        let moved = world.drag_between(grip, [goal + 80, grip[1]], DRAG_STEPS);
         moved.expect("drag the title of the window");
         let is_free = || covering_dialog(world, place).is_none().then_some(());
         let _ = wait_for(Duration::from_secs(1), is_free);

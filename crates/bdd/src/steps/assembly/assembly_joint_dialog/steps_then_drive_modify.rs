@@ -5,11 +5,7 @@ use super::{
     assert_all_widgets_absent, latest_joint, steps_then::wait_until_cached_or_live,
     wait_for_widget_cached as wait_for_widget,
 };
-use crate::{
-    a11y::A11yNode,
-    steps::{expect, shell::live_controls::eventually},
-    world::BddWorld,
-};
+use crate::{a11y::A11yNode, steps::shell::live_controls::eventually, world::BddWorld};
 use cucumber::then;
 
 /// The windows show three digits after the point.
@@ -169,7 +165,7 @@ fn then_modify_toolbar_state(world: &mut BddWorld, step: &cucumber::gherkin::Ste
     if s.contains("closes") {
         assert_widget_absent(world, "Modify Joint");
         if s.contains("5 mm") {
-            expect::browser_rows(world, &["Rigid:1 (5.000 mm)"], true);
+            super::steps_browser::assert_joint_entry(world, s);
         }
         return;
     }

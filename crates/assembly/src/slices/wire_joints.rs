@@ -134,18 +134,7 @@ fn handle_limits(
     json: &str,
 ) -> Reply {
     let args: SetJointLimitsArgs = decode_json(METHOD_ASSEMBLY_JOINTS_SET_LIMITS, json)?;
-    let l = &args.limits;
-    if (l.has_linear_min && l.has_linear_max && l.linear_min > l.linear_max)
-        || (l.has_angular_min && l.has_angular_max && l.angular_min > l.angular_max)
-    {
-        return Err(wire_err(
-            METHOD_ASSEMBLY_JOINTS_SET_LIMITS,
-            format!(
-                "min limit <= max limit, got linear=({}..{}) angular=({}..{})",
-                l.linear_min, l.linear_max, l.angular_min, l.angular_max
-            ),
-        ));
-    }
+    // The Limits tab permits a start after the end, thus the two limits have no order (#4378).
     let key = (args.id, METHOD_ASSEMBLY_JOINTS_SET_LIMITS);
     edit(doc, components, key, |joint, _| {
         joint.limits = Some(Box::new(args.limits));

@@ -105,6 +105,34 @@ fn a_drive_keeps_its_inputs_and_goes_back_to_the_start() {
     assert_eq!(drive(&mut rt).inputs.end, "4 mm");
 }
 
+/// The turn has other units than the slide, thus its inputs cannot drive the slide (#4378).
+#[test]
+fn a_drive_of_another_motion_starts_with_its_own_units() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_two_boxes();
+    place_joint(&mut rt, GuiJointKind::Cylindrical);
+    let id = GuiRelationshipId::Joint(1);
+    open(&mut rt, id, GuiRelationshipChoice::Drive);
+    let mut inputs = drive(&mut rt).inputs;
+    assert_eq!(inputs.increment, "1.000 deg");
+    inputs.parameter = 1;
+    ask(&mut rt, GuiMotionAction::Drive(Box::new(inputs.clone())));
+    play(&mut rt, GuiDrivePlay::Forward);
+    let played = drive(&mut rt);
+    assert_eq!(played.position, "10.000 mm", "{}", played.refusal);
+    inputs.parameter = 0;
+    ask(&mut rt, GuiMotionAction::Drive(Box::new(inputs)));
+    ask(&mut rt, GuiMotionAction::Close);
+    open(&mut rt, id, GuiRelationshipChoice::Edit);
+    change(&mut rt, |draft| {
+        draft.kind = GuiConstraintKind::Joint(GuiJointKind::Slider);
+    });
+    rt.handle_shell_action(&GuiShellAction::Relationship(GuiRelationshipAction::Accept));
+    open(&mut rt, id, GuiRelationshipChoice::Drive);
+    let shown = drive(&mut rt).inputs;
+    assert_eq!([shown.start, shown.end], ["0.000 mm", "10.000 mm"]);
+}
+
 #[test]
 fn modify_marks_a_wrong_text_and_stores_a_correct_one() {
     let _lease = crate::test_context::acquire();

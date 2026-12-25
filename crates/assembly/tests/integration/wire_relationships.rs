@@ -274,7 +274,7 @@ fn a_joint_origin_keeps_offsets_only_in_the_offset_mode() {
 }
 
 #[test]
-fn joint_limits_need_an_order_and_a_joint() {
+fn joint_limits_have_no_order_but_need_a_joint() {
     let mut assembly = pair();
     join(&mut assembly, METHOD_ASSEMBLY_JOINTS_ADD_CYLINDRICAL);
     let limits = |id, max| {
@@ -284,8 +284,12 @@ fn joint_limits_need_an_order_and_a_joint() {
     let method = METHOD_ASSEMBLY_JOINTS_SET_LIMITS;
     let changed: AssemblyJointResult = assembly.call(method, limits(1, 2));
     assert_eq!(changed.joint.limits.unwrap().angular_max, 2.0);
-    let refused = assembly.refusal(method, limits(1, 0));
-    assert!(refused.contains("angular=(1..0)"), "{refused}");
+    // The window permits a start after the end, thus the API does too (#4378).
+    let changed: AssemblyJointResult = assembly.call(method, limits(1, 0));
+    let stored = changed.joint.limits.unwrap();
+    assert_eq!((stored.angular_min, stored.angular_max), (1.0, 0.0));
+    let refused = assembly.refusal(method, limits(6, 2));
+    assert!(refused.contains("existing joint id, got 6"), "{refused}");
     let flip = json!({"id": 1, "flip": true});
     let changed: AssemblyJointResult = assembly.call(METHOD_ASSEMBLY_JOINTS_SET_FLIP, flip);
     assert!(changed.joint.flip && changed.joint.limits.is_some());

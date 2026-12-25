@@ -83,8 +83,14 @@ pub(super) fn replace_field_text(world: &mut BddWorld, field: &str, text: &str) 
     typed.unwrap_or_else(|e| panic!("type {text:?} in {field}: {e}"));
 }
 
+/// The caption above the list has the start of its name, but only the list opens on a click.
+pub(super) fn open_structure_list(world: &mut BddWorld) {
+    let list = wait_for_widget(world, "Default BOM Structure:").name;
+    let _ = click_widget_live(world, &list);
+}
+
 pub(super) fn choose_default_structure(world: &mut BddWorld, structure: &str) {
-    let _ = click_widget_live(world, "Default BOM Structure");
+    open_structure_list(world);
     let _ = click_widget_live(world, structure);
     let _ = wait_for_widget(world, &format!("Default BOM Structure: {structure}"));
 }

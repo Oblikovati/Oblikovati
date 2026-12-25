@@ -26,7 +26,25 @@ const STEP_SECONDS: f64 = 0.05;
 pub(in crate::runtime) struct Motion {
     pub(super) drive: Option<Drive>,
     pub(super) modify: Option<Modify>,
-    inputs: BTreeMap<GuiRelationshipId, GuiDriveInputs>,
+    inputs: BTreeMap<(DocumentId, GuiRelationshipId), EarlierInputs>,
+}
+
+/// The inputs of the last drive of one relationship, and the caption of its parameter. A joint
+/// with a new type can have other motions, and then the inputs have the wrong unit.
+struct EarlierInputs {
+    caption: &'static str,
+    inputs: GuiDriveInputs,
+}
+
+impl EarlierInputs {
+    /// The inputs for the same motion; nothing when the relationship does not have it now.
+    fn for_parameters(&self, found: &[Parameter]) -> Option<GuiDriveInputs> {
+        let parameter = found.iter().position(|own| own.caption == self.caption)?;
+        Some(GuiDriveInputs {
+            parameter,
+            ..self.inputs.clone()
+        })
+    }
 }
 
 impl Motion {
@@ -158,10 +176,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let first = found.first().ok_or_else(|| {
             format!("Drive {name}: expected a relationship with an offset, an angle, or a motion")
         })?;
-        let earlier = self.frame.motion.inputs.get(&id_of(key)).cloned();
         let assembly = self.workspace.active_document_id();
+        let assembly = assembly.ok_or("Drive: expected an open assembly, got none")?;
+        let earlier = self.frame.motion.inputs.get(&(assembly, id_of(key)));
+        let earlier = earlier.and_then(|earlier| earlier.for_parameters(&found));
         let drive = Drive {
-            assembly: assembly.ok_or("Drive: expected an open assembly, got none")?,
+            assembly,
             key,
             name,
             inputs: earlier.unwrap_or_else(|| first_inputs(first)),
@@ -213,8 +233,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         drive.inputs = inputs.clone();
         if changes_parameter {
             let own = drive.parameter();
-            let ends = first_inputs(&own);
-            (drive.inputs.start, drive.inputs.end) = (ends.start, ends.end);
+            let first = first_inputs(&own);
+            (drive.inputs.start, drive.inputs.end) = (first.start, first.end);
+            // A number of steps has no unit, but an amount has the unit of the parameter.
+            if !drive.inputs.counts_steps {
+                drive.inputs.increment = first.increment;
+            }
             self.show_position(own.value);
         }
     }
@@ -354,7 +378,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut motion = std::mem::take(&mut self.frame.motion);
         let was_open = motion.drive.is_some() || motion.modify.is_some();
         if let Some(drive) = &motion.drive {
-            let _ = motion.inputs.insert(id_of(drive.key), drive.inputs.clone());
+            let earlier = EarlierInputs {
+                caption: drive.parameter().caption,
+                inputs: drive.inputs.clone(),
+            };
+            let of = (drive.assembly, id_of(drive.key));
+            let _ = motion.inputs.insert(of, earlier);
         }
         self.frame.motion = motion.closed();
         if was_open && let Err(reason) = self.show_accepted_scene() {

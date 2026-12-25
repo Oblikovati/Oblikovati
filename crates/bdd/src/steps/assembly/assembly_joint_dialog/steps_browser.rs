@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Browser context menu When and Then step bindings for `assembly/assembly-joint-dialog` (#4302).
 
-use super::fast_click as click_widget_live;
-use crate::{steps::assembly::helpers::list_occurrences, world::BddWorld};
+use super::{browser_entry::WantedEntry, fast_click as click_widget_live};
+use crate::{
+    steps::{assembly::helpers::list_occurrences, shell::live_controls::eventually},
+    world::BddWorld,
+};
 use cucumber::{then, when};
 
 fn toggle_joint_browser_menu(world: &mut BddWorld, item: &str) {
@@ -96,72 +99,11 @@ fn then_browser_joint_entries(world: &mut BddWorld, step: &cucumber::gherkin::St
         assert!(list_occurrences(world).len() >= 2);
         return;
     }
-    let expected =
-        expected_browser_entry(s).map_or_else(|| super::latest_joint_name(world), str::to_owned);
-    let expected = expected.as_str();
-    let need_closed = s.contains("closes");
-    let need_limit = s.contains("limit marker");
-    let check = |nodes: &[crate::a11y::A11yNode]| {
-        browser_entry_ready(nodes, expected, need_closed, need_limit)
-    };
-    if super::steps_then::poll_cached_or_live(world, std::time::Duration::from_millis(600), check) {
-        return;
-    }
-    assert_browser_entry_slow_path(world, expected, need_closed, need_limit);
+    assert_joint_entry(world, s);
 }
 
-/// Slow path once the 600 ms poll missed: asserts each condition separately, revealing the
-/// Relationships branch when the entry is scrolled or collapsed out of view.
-fn assert_browser_entry_slow_path(
-    world: &mut BddWorld,
-    expected: &str,
-    need_closed: bool,
-    need_limit: bool,
-) {
-    if need_closed {
-        super::assert_all_widgets_absent(world, &["Place Joint", "Edit Joint"]);
-    }
-    super::ensure_relationships_visible_in_browser(world, expected);
-    if need_limit {
-        let nodes = world.query_widgets().expect("query live widgets");
-        assert!(
-            shows_limits(&nodes),
-            "expected a browser row with the limit marker (+/-)"
-        );
-    }
-}
-
-/// The browser label the step expects; none when the text names no joint.
-fn expected_browser_entry(s: &str) -> Option<&'static str> {
-    [
-        "Capture Cylindrical",
-        "Rigid",
-        "Rotational",
-        "Slider",
-        "Cylindrical",
-        "Planar",
-        "Ball",
-    ]
-    .into_iter()
-    .find(|k| s.contains(k))
-}
-
-/// A joint with limits has the marker behind its name.
-fn shows_limits(nodes: &[crate::a11y::A11yNode]) -> bool {
-    nodes.iter().any(|node| node.value.contains("(+/-)"))
-}
-
-/// The expected entry is listed, the joint dialogs are gone and the limit marker shows, as required.
-fn browser_entry_ready(
-    nodes: &[crate::a11y::A11yNode],
-    expected: &str,
-    need_closed: bool,
-    need_limit: bool,
-) -> bool {
-    let dialogs_gone = !need_closed
-        || (crate::a11y::find_widget_by_name(nodes, "Place Joint").is_none()
-            && crate::a11y::find_widget_by_name(nodes, "Edit Joint").is_none());
-    let has_entry = crate::a11y::find_widget_by_name(nodes, expected).is_some();
-    let has_limit = !need_limit || shows_limits(nodes);
-    dialogs_gone && has_entry && has_limit
+/// Wait until the browser shows the joint as the text tells.
+pub(super) fn assert_joint_entry(world: &BddWorld, text: &str) {
+    let wanted = WantedEntry::of(text, &super::latest_joint_name(world));
+    eventually(text, || wanted.check(&world.query_widgets()?));
 }

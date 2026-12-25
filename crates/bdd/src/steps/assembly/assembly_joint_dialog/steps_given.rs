@@ -307,24 +307,6 @@ fn given_increment_one_degree(world: &mut BddWorld) {
     wait_for_widget(world, "Amount of value");
 }
 
-#[given(
-    regex = r#"^(?:Lock and Protect are unchecked for that joint|that joint is unsuppressed|the joint Visibility menu option is unchecked|its linear limit endpoints are initially unchecked|both Angular endpoints are unchecked|the joint has a minus 5 mm gap and visible connected components|the unsuppressed joint appears under its original occurrence with a minus 5 mm gap|the Rigid joint appears in the Relationships browser with a minus 5 mm gap|Suppress is checked in the joint context menu|Automatic Playing is checked in the joint editor)$"#
-)]
-fn given_state_precondition_ok(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    ensure_assembly_document(world);
-    if list_joints(world).is_empty() {
-        assert!(list_occurrences(world).len() >= 2);
-        return;
-    }
-    let joint = latest_joint(world);
-    let s = step.value.as_str();
-    if s.contains("Lock and Protect are unchecked") {
-        assert!(!joint.locked && !joint.protected);
-    } else if s.contains("minus 5 mm gap") {
-        assert!((joint.gap - mm(-5.0)).abs() < 1e-3);
-    }
-}
-
 #[given("the Slider Drive window is open at Position 10 mm")]
 fn given_slider_drive_open_10(world: &mut BddWorld) {
     let id = latest_joint(world).id;

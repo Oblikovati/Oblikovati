@@ -2,11 +2,13 @@
 //! Black-box Cucumber steps for `features/assembly/assembly-joint-dialog` (#4302).
 
 mod a11y_cache;
+mod browser_entry;
 mod corner_clicks;
 mod joint_wire;
 mod limit_text;
 mod steps_browser;
 mod steps_given;
+mod steps_given_state;
 mod steps_then;
 mod steps_then_drive_modify;
 mod steps_then_viewport;
