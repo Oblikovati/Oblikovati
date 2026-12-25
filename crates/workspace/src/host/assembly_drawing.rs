@@ -21,6 +21,7 @@ pub(super) const EXTRA_METHODS: &[&str] = &[
     METHOD_DRAWING_LIST_SHEETS,
     METHOD_DRAWING_ADD_SHEET,
     METHOD_DRAWING_REMOVE_SHEET,
+    METHOD_DRAWING_EDIT_SHEET,
     METHOD_DRAWING_SET_ACTIVE_SHEET,
     METHOD_DRAWING_SET_TITLE_BLOCK,
     METHOD_DRAWING_TITLE_BLOCK_FIELDS,
@@ -32,6 +33,7 @@ pub(super) const EXTRA_METHODS: &[&str] = &[
     METHOD_DRAWING_VIEWS_LIST,
     METHOD_DRAWING_VIEWS_ADD_AUXILIARY,
     METHOD_DRAWING_VIEWS_ADD_BREAK,
+    METHOD_DRAWING_VIEWS_DELETE_BREAK,
     METHOD_DRAWING_VIEWS_ADD_BREAKOUT,
     METHOD_DRAWING_VIEWS_ADD_CROP,
     METHOD_DRAWING_VIEWS_REMOVE_CROP,
@@ -429,7 +431,7 @@ pub(super) fn active_assembly_id(ws: &WorkspaceState) -> Result<DocumentId, Erro
     Ok(id)
 }
 
-fn active_drawing_id(ws: &WorkspaceState) -> Result<DocumentId, Error> {
+pub(super) fn active_drawing_id(ws: &WorkspaceState) -> Result<DocumentId, Error> {
     let id = ws
         .active_document_id()
         .ok_or_else(|| Error("drawing: no active document".into()))?;
@@ -439,7 +441,7 @@ fn active_drawing_id(ws: &WorkspaceState) -> Result<DocumentId, Error> {
     Ok(id)
 }
 
-fn request_str(request: &[u8]) -> Result<&str, Error> {
+pub(super) fn request_str(request: &[u8]) -> Result<&str, Error> {
     if request.is_empty() {
         return Ok("{}");
     }
