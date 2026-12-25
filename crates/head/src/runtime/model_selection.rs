@@ -123,6 +123,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.takes_copy_items() {
             return self.offer_copy_item(&row);
         }
+        if self.takes_simplify_items() {
+            return self.offer_simplify_item(&row);
+        }
         if self.panel_takes_items() {
             return self.offer_row_to_panel(&row);
         }

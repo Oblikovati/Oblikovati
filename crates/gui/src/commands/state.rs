@@ -105,6 +105,10 @@ pub struct GuiCommandState {
     pub pattern_window: Option<crate::GuiPatternWindow>,
     /// The open Copy Components or Mirror Components window.
     pub copy_window: Option<crate::GuiCopyWindow>,
+    /// Simplify is open for an assembly.
+    pub simplify_window: Option<crate::GuiSimplifyWindow>,
+    /// The message that Simplify needs a saved assembly is open.
+    pub simplify_needs_file: bool,
     /// The notice before a component is suppressed or comes back is open.
     pub suppression_notice: bool,
     /// A message about the sheet that the user must confirm.

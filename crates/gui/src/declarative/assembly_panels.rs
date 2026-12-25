@@ -13,7 +13,6 @@ pub enum AssemblyPanelKind {
     FreeRotate,
     Replace,
     Shrinkwrap,
-    Simplify,
     ExpressMode,
     Extrude,
     Revolve,
@@ -42,12 +41,6 @@ const ASSEMBLY_PANEL_META: &[(AssemblyPanelKind, &str, &str, &str)] = &[
         "Assembly.Shrinkwrap",
         "Shrinkwrap",
         "Select components to include in shrinkwrap envelope",
-    ),
-    (
-        AssemblyPanelKind::Simplify,
-        "Assembly.Simplify",
-        "Simplify Assembly",
-        "Configure envelope, feature removal, and output options",
     ),
     (
         AssemblyPanelKind::ExpressMode,
@@ -101,7 +94,6 @@ impl AssemblyPanelKind {
         Self::FreeRotate,
         Self::Replace,
         Self::Shrinkwrap,
-        Self::Simplify,
         Self::ExpressMode,
         Self::Extrude,
         Self::Revolve,
@@ -164,7 +156,7 @@ impl AssemblyPanelKind {
     /// ```
     /// use oblikovati_command_core::ToolLaunchMode;
     /// use oblikovati_gui::AssemblyPanelKind;
-    /// let spec = AssemblyPanelKind::Simplify.default_panel_spec(ToolLaunchMode::Create);
+    /// let spec = AssemblyPanelKind::Shrinkwrap.default_panel_spec(ToolLaunchMode::Create);
     /// assert!(!spec.sections.is_empty());
     /// ```
     pub fn default_panel_spec(self, mode: ToolLaunchMode) -> PropertyPanelSpec {

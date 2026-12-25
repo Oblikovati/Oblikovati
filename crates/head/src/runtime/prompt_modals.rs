@@ -41,6 +41,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::Bill(it) => self.bill_action(it),
             GuiShellAction::Pattern(it) => self.pattern_action(it),
             GuiShellAction::CopyComponents(it) => self.copy_action(it),
+            GuiShellAction::SimplifyAssembly(it) => self.simplify_action(it),
             GuiShellAction::Placement(it) => self.placement_action(it),
             GuiShellAction::ComponentCreation(it) => self.component_creation_action(it),
             GuiShellAction::SketchMove(mv) => self.apply_sketch_move_shell_action(*mv),

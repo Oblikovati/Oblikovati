@@ -17,7 +17,7 @@ use std::path::Path;
 const SECOND: [f64; 2] = [3.5, 0.5];
 
 /// Two saved boxes of 2 by 1 by 0.5 cm, at x = 0 and at x = 2.5, in a saved assembly.
-fn over_two_files() -> Runtime {
+pub(super) fn over_two_files() -> Runtime {
     let mut rt = Runtime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
     let mut parts = Vec::new();
     for name in ["Box", "Lid"] {
@@ -45,7 +45,7 @@ fn over_two_files() -> Runtime {
     rt
 }
 
-fn save(rt: &mut Runtime, path: &str) {
+pub(super) fn save(rt: &mut Runtime, path: &str) {
     let document = rt.workspace().active_document_id().unwrap().raw();
     let args = json!({"document": document, "newFullDocumentName": path});
     call_wire(rt, METHOD_DOCUMENTS_SAVE_AS, args);

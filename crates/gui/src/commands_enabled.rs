@@ -174,6 +174,9 @@ impl GuiShellAction {
             Self::Bill(_) => state.bill_window.is_some(),
             Self::Pattern(_) => state.pattern_window.is_some(),
             Self::CopyComponents(_) => state.copy_window.is_some(),
+            Self::SimplifyAssembly(_) => {
+                state.simplify_window.is_some() || state.simplify_needs_file
+            }
             Self::Relationship(_) => state.relationship_window.is_some(),
             Self::CloseComponentProperties => state.component_properties.is_some(),
             Self::Placement(_) => {

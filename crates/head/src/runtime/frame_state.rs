@@ -80,6 +80,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) pattern: Option<super::component_pattern::PatternWindow>,
     pub(super) pointed: super::pointed_component::PointedComponent,
     pub(super) copies: Option<super::component_copies::CopyWindow>,
+    pub(super) simplify: Option<super::assembly_simplify::SimplifyWindow>,
+    pub(super) simplify_memory: super::assembly_simplify::SimplifyMemory,
     /// The last choice of Ground New Components in this session.
     pub(super) grounds_copies: bool,
     pub(super) free_move: Option<super::free_move::FreeMove>,

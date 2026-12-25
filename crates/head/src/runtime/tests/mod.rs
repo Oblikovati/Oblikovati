@@ -10,6 +10,7 @@ mod assembly_feature_panels_tests;
 mod assembly_panel_helper_tests;
 mod assembly_panel_picks_tests;
 mod assembly_panels_tests;
+mod assembly_simplify_tests;
 mod assembly_work_planes_tests;
 mod bill_window_tests;
 mod camera_tests;
