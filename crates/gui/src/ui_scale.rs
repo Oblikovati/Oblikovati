@@ -253,13 +253,6 @@ impl GuiScalePreferences {
     pub(crate) fn request(&mut self) {
         self.open.set_open(true);
     }
-    pub(crate) fn request_document(&mut self, _document: u64) {}
-    pub(crate) fn acknowledge_document_units(
-        &mut self,
-        _document: u64,
-        _result: Result<(), String>,
-    ) {
-    }
     pub(crate) fn validate_constraint_settings(
         &self,
         _action: &GuiShellAction,

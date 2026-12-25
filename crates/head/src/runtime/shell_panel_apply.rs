@@ -90,31 +90,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         format!("Applied Projects ({name})")
     }
 
-    fn apply_document_settings(
-        &mut self,
-        spec: Option<&PropertyPanelSpec>,
-    ) -> Result<String, String> {
-        let unit = spec_choice(spec, "length_unit").unwrap_or("mm").to_owned();
-        let angle = spec_choice(spec, "angle_unit").unwrap_or("deg").to_owned();
-        let opts = &mut self.workspace.preferences_mut().options;
-        opts.default_length_unit.clone_from(&unit);
-        opts.default_angle_unit.clone_from(&angle);
-        if let Some(auto) = spec_toggle(spec, "auto_recompute") {
-            opts.auto_recompute_downstream = auto;
-        }
-        self.sync_active_document_units(&unit, &angle)?;
-        Ok(format!("Applied Document Settings ({unit}/{angle})"))
-    }
-
-    fn sync_active_document_units(&mut self, length: &str, angle: &str) -> Result<(), String> {
-        if self.workspace.active_document_id().is_none() {
-            return Ok(());
-        }
-        let args = serde_json::json!({ "lengthUnit": length, "angleUnit": angle });
-        self.call_workspace_json(METHOD_DOCUMENTS_SET_UNITS, &args)
-            .map(|_| ())
-    }
-
     pub(super) fn set_active_theme(&mut self, label: &str) -> Result<(), String> {
         let themes = &mut self.workspace.preferences_mut().themes;
         themes.select(label).map(|_| ())

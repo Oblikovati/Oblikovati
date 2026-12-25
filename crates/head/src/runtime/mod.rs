@@ -25,6 +25,7 @@ pub mod display_host;
 mod document_camera;
 mod document_loading;
 mod document_projection;
+mod document_settings;
 mod drawing_canvas;
 mod drawing_prompts;
 mod gizmos;

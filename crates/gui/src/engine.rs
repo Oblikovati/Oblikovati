@@ -221,11 +221,6 @@ impl GuiFrameEngine {
     ) {
         self.parameter_editor.acknowledge(action, result);
     }
-    /// Report a document-units commit result to its draft; example: `engine.acknowledge_document_units(1, Ok(()))`.
-    pub fn acknowledge_document_units(&mut self, document: u64, result: Result<(), String>) {
-        self.preferences
-            .acknowledge_document_units(document, result);
-    }
     /// Check the pending settings before a document write; example: `engine.validate_constraint_settings(action)?`.
     pub fn validate_constraint_settings(
         &self,
