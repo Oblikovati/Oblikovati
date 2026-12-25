@@ -6,6 +6,7 @@ use super::{
     SketchToolKind,
     tool_eval::draws_shape,
     tool_fields::{ToolField, fields_for},
+    tool_place::placement,
     tool_recipe::{SketchToolRecipe, ToolPoint},
     tool_request::uses_contract,
 };
@@ -110,6 +111,55 @@ pub(super) fn side_of([a, b]: [[f64; 2]; 2], point: [f64; 2]) -> f64 {
 /// Look at the pick before the tool takes it. `before` has the typed values; `after` also has
 /// the pick.
 pub(super) fn check_pick(
+    before: &SketchToolRecipe,
+    after: &SketchToolRecipe,
+    sketch: &Sketch2D,
+    sheet: &ParameterSheet,
+) -> SketchPickCheck {
+    if repeats_curve(before, after) || has_no_circle(after, sketch, sheet) {
+        return SketchPickCheck::Refused {
+            field: None,
+            reason: None,
+        };
+    }
+    check_sizes(before, after, sketch, sheet)
+}
+
+/// True when the pick is a curve that the tool has already, and the tool needs different curves.
+fn repeats_curve(before: &SketchToolRecipe, after: &SketchToolRecipe) -> bool {
+    use SketchToolKind as K;
+    let needs_different = matches!(
+        after.kind,
+        K::TangentCircle | K::Fillet | K::Chamfer | K::BridgeCurve
+    );
+    let [taken, picked] = [&before.entities, &after.entities];
+    let is_new = picked.len() > taken.len();
+    // The part after "@" is the place of the click on the curve.
+    let curve = |pick: &String| pick.split('@').next().map(str::to_owned);
+    let newest = picked.last().and_then(curve);
+    needs_different && is_new && taken.iter().any(|pick| curve(pick) == newest)
+}
+
+/// True when no circle goes through the picks of a tool with three points on its curve.
+fn has_no_circle(recipe: &SketchToolRecipe, sketch: &Sketch2D, sheet: &ParameterSheet) -> bool {
+    use SketchToolKind as K;
+    if !matches!(recipe.kind, K::ThreePointArc | K::ThreePointCircle) {
+        return false;
+    }
+    let Ok(points) = recipe.resolve_points(sketch, sheet) else {
+        return false;
+    };
+    match points.as_slice() {
+        [first, second] => {
+            let [x, y] = [0, 1].map(|axis| second.at[axis] - first.at[axis]);
+            x.hypot(y) <= DIRECTION_TOL
+        }
+        [_, _, _] => placement(recipe, points, sheet).is_err(),
+        _ => false,
+    }
+}
+
+fn check_sizes(
     before: &SketchToolRecipe,
     after: &SketchToolRecipe,
     sketch: &Sketch2D,

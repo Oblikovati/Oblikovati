@@ -11,7 +11,7 @@ const NEXT_SPLINE: &[&str] = &[
     "Specify the next spline point",
     "Specify the next spline point, or press Enter to finish",
 ];
-const ARC_THROUGH: &[&str] = &["Select end point", "Select point on arc"];
+const ARC_THROUGH: &[&str] = &["Select end of arc", "Select point on arc"];
 const ARC_ABOUT: &[&str] = &["Select start point", "Select end point"];
 /// The center arc of a slot, and then the side of the slot.
 const SLOT_THROUGH: &[&str] = &[
