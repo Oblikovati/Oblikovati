@@ -7,13 +7,12 @@ use super::{
 };
 use crate::runtime::shell_actions::requests::WireRequest;
 use oblikovati_api::wire::{
-    AddDimensionSetArgs, AddHoleNotesArgs, AddHoleTableArgs, AddOrdinateDimensionsArgs,
-    AddPartsListArgs, AddRevisionTableArgs, AddViewCropArgs, AlignViewArgs,
+    AddDimensionSetArgs, AddHoleNotesArgs, AddHoleTableArgs, AddPartsListArgs,
+    AddRevisionTableArgs, AddViewCropArgs, AlignViewArgs,
     METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_NOTES, METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_TABLE,
     METHOD_DRAWING_ANNOTATIONS_ADD_PARTS_LIST, METHOD_DRAWING_ANNOTATIONS_ADD_REV_TABLE,
-    METHOD_DRAWING_DIMENSIONS_ADD_BASELINE, METHOD_DRAWING_DIMENSIONS_ADD_CHAIN,
-    METHOD_DRAWING_DIMENSIONS_ADD_ORDINATE, METHOD_DRAWING_VIEWS_ADD_CROP,
-    METHOD_DRAWING_VIEWS_ALIGN, RevisionTableRow,
+    METHOD_DRAWING_DIMENSIONS_ADD_CHAIN, METHOD_DRAWING_VIEWS_ADD_CROP, METHOD_DRAWING_VIEWS_ALIGN,
+    RevisionTableRow,
 };
 use oblikovati_foundation::SheetScene;
 
@@ -104,13 +103,7 @@ const COMMANDS: &[SheetCommand] = &[
         stays: true,
         request: dimension::request,
     },
-    point_set("Drawing.BaselineDimension", |it| {
-        dimension_set(it, METHOD_DRAWING_DIMENSIONS_ADD_BASELINE)
-    }),
-    point_set("Drawing.ChainDimension", |it| {
-        dimension_set(it, METHOD_DRAWING_DIMENSIONS_ADD_CHAIN)
-    }),
-    point_set("Drawing.OrdinateDimension", ordinate_set),
+    point_set("Drawing.ChainDimension", chain),
     one_shot("Drawing.PartsList", PLACE_STEP, |it| {
         let [xmm, ymm] = it.location()?.0;
         let args = AddPartsListArgs {
@@ -243,14 +236,14 @@ fn revision_table(picked: &Picked<'_>) -> Result<WireRequest, String> {
     WireRequest::new(METHOD_DRAWING_ANNOTATIONS_ADD_REV_TABLE, &args)
 }
 
-fn dimension_set(picked: &Picked<'_>, method: &'static str) -> Result<WireRequest, String> {
+fn chain(picked: &Picked<'_>) -> Result<WireRequest, String> {
     let points = picked.points()?;
     let args = AddDimensionSetArgs {
         view_name: picked.view_name(0)?,
         type_: wide_direction(picked.picks).into(),
         points: Some(points),
     };
-    WireRequest::new(method, &args)
+    WireRequest::new(METHOD_DRAWING_DIMENSIONS_ADD_CHAIN, &args)
 }
 
 /// The members of a set measure along the direction in which the points are far apart.
@@ -264,18 +257,6 @@ fn wide_direction(picks: &[SheetPick]) -> &'static str {
     } else {
         "vertical"
     }
-}
-
-fn ordinate_set(picked: &Picked<'_>) -> Result<WireRequest, String> {
-    let mut points = picked.points()?;
-    let datum = points.remove(0);
-    let args = AddOrdinateDimensionsArgs {
-        view_name: picked.view_name(0)?,
-        axis: wide_direction(picked.picks).into(),
-        datum,
-        points: Some(points),
-    };
-    WireRequest::new(METHOD_DRAWING_DIMENSIONS_ADD_ORDINATE, &args)
 }
 
 /// Views that are beside each other share their height, and views above each other their width.

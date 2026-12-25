@@ -4,6 +4,7 @@
 //!
 //! Each change goes to the open tool at once, thus the sheet shows the result behind the window.
 
+use super::commands::GENERAL_DIMENSION;
 use crate::runtime::DesktopRuntime;
 use oblikovati_command_core::{
     InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
@@ -17,6 +18,8 @@ pub(super) const LEADER: &str = "Drawing.LeaderText";
 /// The fields of a tool that have a text and its styles.
 type Fields = [&'static str; 2];
 const NOTE_FIELDS: Fields = ["text", "runs"];
+/// The text of a dimension has no styles, thus it has no field for them.
+const DIMENSION_FIELDS: Fields = ["text", ""];
 const LABEL_FIELDS: Fields = ["label_text", "label_runs"];
 /// The button of the panel of a view that opens the window.
 const EDIT_LABEL: &str = "edit_label";
@@ -105,6 +108,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
+    /// Open the window for the text around the value of a dimension.
+    pub(super) fn edit_dimension_text(&mut self, name: &str) -> Result<(), String> {
+        self.shell.close_property_panel();
+        let opened = self.workspace.edit_dimension_in_repl(name);
+        opened.map_err(|cause| cause.to_string())?;
+        self.status_message = format!("Editing {name}");
+        self.open_text_editor();
+        Ok(())
+    }
+
     /// Continue in the menu of a leader opens the window for its text; `false` for each other
     /// command.
     pub(in crate::runtime::shell_actions) fn finish_leader_points(&mut self) -> bool {
@@ -179,8 +192,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let encoded = serde_json::to_string(&session.text.runs);
         let encoded = encoded.map_err(|cause| format!("Format Text: {cause}"))?;
         let plain = session.text.text();
-        for (field, value) in [(text, plain), (runs, encoded)] {
-            self.give_text_field(field, PanelValue::Text(value))?;
+        self.give_text_field(text, PanelValue::Text(plain))?;
+        if !runs.is_empty() {
+            self.give_text_field(runs, PanelValue::Text(encoded))?;
         }
         Ok(())
     }
@@ -323,6 +337,9 @@ fn fields_of(tool: &dyn InteractiveTool) -> Option<Fields> {
     let id = tool.command_id();
     if is_text_command(id) {
         return Some(NOTE_FIELDS);
+    }
+    if id == GENERAL_DIMENSION {
+        return Some(DIMENSION_FIELDS);
     }
     super::view_panels::is_view_panel(id).then_some(LABEL_FIELDS)
 }

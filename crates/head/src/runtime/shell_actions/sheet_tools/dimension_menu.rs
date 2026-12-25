@@ -42,7 +42,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The dimension whose text is under the pointer.
-    fn dimension_at(&self, at: [f64; 2]) -> Option<String> {
+    pub(super) fn dimension_at(&self, at: [f64; 2]) -> Option<String> {
         let scene = self.active_sheet()?;
         let texts = scene.dimensions.iter();
         let near = texts.map(|(name, text)| (pick::distance(*text, at), name));
@@ -53,7 +53,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn dimension_menu(&mut self, click: &GuiSheetPick) -> Option<SheetMenu> {
         let name = self.dimension_at(click.sheet_mm)?;
         let panel = self.workspace.drawing_dimension_panel(&name)?;
-        Some((Vec::new(), dimension_rows(click.drawing, &name, &panel)))
+        let mut rows = dimension_rows(click.drawing, &name, &panel);
+        rows.extend(self.dimension_change_rows(click.drawing, &name));
+        self.frame.sheet_tool.select_dimension(Some(name));
+        Some((Vec::new(), rows))
     }
 
     /// Change fields of a dimension as the user does it in its editor.
@@ -63,6 +66,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         fields: &[(&'static str, PanelValue)],
     ) -> Result<(), String> {
         self.dismiss_all_domain_panels(true);
+        if self.is_in_baseline_set(name) {
+            let changed = self.workspace.show_baseline_set(name, fields);
+            changed.map_err(|cause| cause.to_string())?;
+            return self.sync_display_from_workspace().map(drop);
+        }
         self.open_dimension_editor(name)?;
         for (field, value) in fields {
             self.give_text_field(field, value.clone())?;

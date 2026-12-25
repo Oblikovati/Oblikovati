@@ -150,10 +150,32 @@ fn apply_tolerance(
     apply_fit(dimension, input)?;
     dimension.upper_tolerance = limit(input, "upper")?;
     dimension.lower_tolerance = limit(input, "lower")?;
-    let shown = input.shown("precision")?;
+    dimension.precision = Some(places_of(input.shown("precision")?)?);
+    Ok(())
+}
+
+/// The number of decimal places of a label of the list.
+pub(in crate::slices) fn places_of(shown: &str) -> Result<u8, DomainError> {
     let places = PRECISIONS.iter().position(|label| *label == shown);
     let expected = || wire_err("precision", format!("one of {PRECISIONS:?}, got {shown:?}"));
-    dimension.precision = Some(places.ok_or_else(expected)? as u8);
+    Ok(places.ok_or_else(expected)? as u8)
+}
+
+/// Give one field of the editor that the menu of a dimension also has.
+pub(in crate::slices) fn apply_display(
+    dimension: &mut DrawingDimensionDefinition,
+    field: &str,
+    value: &PanelValue,
+) -> Result<(), DomainError> {
+    match (field, value) {
+        ("precision", PanelValue::Choice(label)) => dimension.precision = Some(places_of(label)?),
+        ("first_inside", PanelValue::Toggle(on)) => dimension.first_arrowhead_inside = *on,
+        ("second_inside", PanelValue::Toggle(on)) => dimension.second_arrowhead_inside = *on,
+        _ => {
+            let expected = format!("a precision or an arrowhead, got {field:?} = {value:?}");
+            return Err(wire_err("dimensionSet", expected));
+        }
+    }
     Ok(())
 }
 

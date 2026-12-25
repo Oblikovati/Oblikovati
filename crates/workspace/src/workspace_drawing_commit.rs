@@ -45,7 +45,7 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// Open the panel of a view of the active drawing, with the values of the view. `ordinal` is
-    /// [`crate::DrawingViewLocation::ordinal`].
+    /// the `ordinal` of [`Self::active_drawing_views`].
     ///
     /// # Example
     /// ```

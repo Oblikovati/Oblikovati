@@ -31,7 +31,7 @@ mod views;
 mod views_tests;
 
 pub(super) use detail_edit::detail_tool;
-pub(super) use dimension::dimension_tool;
+pub(super) use dimension::{apply_display, dimension_tool, places_of};
 pub(super) use items::item_tool;
 pub(super) use notes::{note_tool, turn_note};
 pub(super) use section_edit::{arrowhead_tool, reverse_section, section_tool, show_section_line};

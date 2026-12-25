@@ -82,7 +82,7 @@ impl<'a> DimensionTarget<'a> {
     }
 
     /// Tie the two ends of a linear dimension to the model edges under them.
-    fn tie_ends(&self, dim: &mut DrawingDimensionDefinition) {
+    pub(super) fn tie_ends(&self, dim: &mut DrawingDimensionDefinition) {
         dim.start_on = self.anchor_at(dim.anchor_start_mm);
         dim.end_on = self.anchor_at(dim.anchor_end_mm);
     }

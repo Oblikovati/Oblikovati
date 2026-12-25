@@ -243,7 +243,7 @@ fn a_command_does_not_go_to_another_drawing() {
 fn enter_finishes_a_dimension_set() {
     let _lease = crate::test_context::acquire();
     let (mut rt, _) = block_drawing();
-    rt.start_command("Drawing.BaselineDimension").unwrap();
+    rt.start_command("Drawing.ChainDimension").unwrap();
     click_sheet(&mut rt, [80.0, 140.0]);
     press(&mut rt, &[ViewportPhysicalKey::Enter]);
     assert!(

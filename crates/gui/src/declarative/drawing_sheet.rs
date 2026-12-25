@@ -30,6 +30,8 @@ pub struct GuiSheetTool {
     pub preview: Vec<(SheetInk, Vec<[f64; 2]>)>,
     /// If the preview changes with the pointer; the view then reports each movement.
     pub follows_pointer: bool,
+    /// The command that waits for clicks on the sheet; the ribbon shows its button as active.
+    pub command: Option<&'static str>,
     /// The places on the sheet that a click can use now, for example around a new view.
     pub marks: Vec<GuiSheetMark>,
     /// The name of the selected note; empty when no note is selected.
@@ -64,6 +66,8 @@ pub enum GuiSheetMarkShape {
     Boundary,
     /// The sheet shows the lines of this place already, thus the mark only gives it a name.
     NameOnly,
+    /// The name is a text of the preview, at the lower left corner of the place.
+    Text,
     /// A triangle that points along this direction of the sheet.
     Direction([f64; 2]),
 }
