@@ -144,11 +144,11 @@ fn the_document_selects_what_the_text_says() {
     let mut driven = dimension("radius", &[CIRCLE]);
     driven.driven = true;
     for (mode, driving, measured) in [
-        (DIMENSION_DISPLAY_VALUE, "fx:41", "(10)"),
+        (DIMENSION_DISPLAY_VALUE, "41", "(10)"),
         (DIMENSION_DISPLAY_NAME, "d0", "(d0)"),
         (
             DIMENSION_DISPLAY_EXPRESSION,
-            "fx:d0 = 40 mm + 1 mm",
+            "d0 = 40 mm + 1 mm",
             "(d0 = 10)",
         ),
         (DIMENSION_DISPLAY_PRECISE_VALUE, "10", "(10)"),
@@ -163,6 +163,18 @@ fn the_document_selects_what_the_text_says() {
         );
     }
     assert_eq!(text(&shown(DIMENSION_DISPLAY_VALUE, "-1 mm")), "-1");
+}
+
+/// `2*6` had the sign too, and the user looked for the parameter that it follows.
+#[test]
+fn only_a_size_that_follows_a_parameter_has_the_sign() {
+    let mut sheet = no_parameters();
+    for (id, name, source) in [(92, "width", "40 mm"), (PARAMETER, "d0", "width + 1 mm")] {
+        let added = sheet.insert_expression(id, name, MODEL_PARAM, source);
+        added.expect("parameter");
+    }
+    assert_eq!(text(&sheet), "fx:41");
+    assert_eq!(text(&shown(DIMENSION_DISPLAY_VALUE, "2 mm * 6")), "12");
 }
 
 #[test]
