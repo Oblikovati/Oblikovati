@@ -7,16 +7,17 @@ mod tolerance_steps;
 mod wire_helpers;
 
 use crate::steps::{
-    drawing::{helpers::click_dialog_button_live, panel_fields::choose_option},
+    drawing::{
+        helpers::click_dialog_button_live, panel_fields::choose_option, view_ui::wait_for_marks,
+    },
     expect,
     shell::shared::click_control,
 };
 use crate::{
     steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_menu_item_live, click_until_widget,
-        click_widget_live, ensure_drawing_document, ensure_oriented_base_view, list_dimensions,
-        open_ribbon_tab, refresh_drawing_state, right_click_until_widget, set_model_reference,
-        sheet_mm_to_screen, wait_for_widget,
+        capture_drawing_frame, click_menu_item_live, click_widget_live, ensure_drawing_document,
+        ensure_oriented_base_view, list_dimensions, open_ribbon_tab, refresh_drawing_state,
+        right_click_until_widget, set_model_reference, sheet_mm_to_screen, wait_for_widget,
     },
     steps::drawing::state_polling::poll_state,
     world::BddWorld,
@@ -24,9 +25,8 @@ use crate::{
 use cucumber::{given, then, when};
 use oblikovati_api::wire::DrawingDimensionInfo;
 use wire_helpers::{
-    LINEAR_DIM_TEXT_MM, RADIAL_DIM_TEXT_MM, click_checkbox_live, click_edge_twice,
-    double_click_until_dialog, pick_edge_screen, place_linear_dim_wire, place_radial_dim_wire,
-    select_combo_option,
+    LINEAR_DIM_TEXT_MM, RADIAL_DIM_TEXT_MM, click_edge_twice, double_click_until_dialog,
+    pick_edge_screen, place_linear_dim_wire, place_radial_dim_wire,
 };
 
 const EDITOR: &str = "Edit Dimension";
@@ -420,7 +420,7 @@ fn select_horizontal_and_vertical_edges(world: &mut BddWorld) {
 
 #[then("both selected edges are highlighted")]
 fn then_both_edges_highlighted(world: &mut BddWorld) {
-    capture_drawing_frame(world, "general-dim-two-edges-highlighted");
+    let _ = wait_for_marks(world, "Selected Geometry", 2);
 }
 
 #[when("I choose a location to the right of the view")]

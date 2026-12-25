@@ -2,13 +2,13 @@
 //! Black-box Cucumber step definitions for Dimension Type, Hide Value, Precision, Tolerance, and Limits/Fits.
 
 use super::wire_helpers::{
-    LINEAR_DIM_TEXT_MM, click_dialog_button, double_click_until_dialog, pick_edge_screen,
-    replace_linear_dim_with_span_mm, select_combo_option,
+    LINEAR_DIM_TEXT_MM, double_click_until_dialog, pick_edge_screen,
+    replace_linear_dim_with_span_mm,
 };
 use super::{EDITOR, open_tab, place_with_editor, select_edge};
 use crate::steps::drawing::drawn_text::{wait_for_drawn_label, wait_for_stacked_labels};
 use crate::steps::drawing::helpers::{
-    click_menu_item_live, click_until_widget, right_click_until_widget, sheet_mm_to_screen,
+    click_menu_item_live, right_click_until_widget, sheet_mm_to_screen,
 };
 use crate::steps::{
     drawing::{helpers::click_dialog_button_live, panel_fields::choose_option},
@@ -17,8 +17,8 @@ use crate::steps::{
 };
 use crate::{
     steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, list_dimensions,
-        open_ribbon_tab, refresh_drawing_state, wait_for_any_dialog, wait_for_widget,
+        capture_drawing_frame, click_widget_live, list_dimensions, open_ribbon_tab,
+        refresh_drawing_state, wait_for_any_dialog, wait_for_widget,
     },
     world::BddWorld,
 };

@@ -5,7 +5,7 @@ use super::{DIAGONAL, RIGHT, base, child, children, edit_child, stage};
 use crate::{
     steps::{
         drawing::{
-            helpers::{open_ribbon_tab, sheet_mm_to_screen},
+            helpers::{list_dimensions, open_ribbon_tab, sheet_mm_to_screen},
             panel_fields::{enter_text, open_options},
             view_ui::{
                 PREVIEW, VIEW_PANEL, assert_nested, browser_row, confirm_view_panel, marks,
@@ -178,8 +178,15 @@ fn outside_view_is_visible(world: &mut BddWorld) {
 
 #[then("the command ends")]
 fn command_ends(world: &mut BddWorld) {
-    // The status tells which views the command made, thus it asks for no more clicks.
-    expect::status(world, &["Added view"]);
+    // A command that runs shows its next prompt. After the end, the status tells which views
+    // the command made; the commands for dimensions only end.
+    let has_dimensions = !list_dimensions(world).is_empty();
+    let shown = if has_dimensions {
+        "Ready"
+    } else {
+        "Added view"
+    };
+    expect::status(world, &[shown]);
     wait_for_marks(world, PREVIEW, 0);
 }
 

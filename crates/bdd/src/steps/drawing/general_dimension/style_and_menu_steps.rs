@@ -3,10 +3,9 @@
 
 use super::wire_helpers::{
     LINEAR_DIM_TEXT_MM, click_checkbox_live, click_edge_twice, confirm_drawing_view_and_wait,
-    double_click_until_dialog, pick_edge_screen, place_linear_dim_wire, select_combo_option,
-    view_center_screen,
+    double_click_until_dialog, pick_edge_screen, place_linear_dim_wire, view_center_screen,
 };
-use super::{EDITOR, open_tab, place_with_editor, select_edge};
+use super::{EDITOR, open_tab, select_edge};
 use crate::steps::drawing::{
     canvas_coords::select_file_in_open_dialog,
     helpers::{
@@ -61,13 +60,12 @@ fn when_right_click_dim_open_options(world: &mut BddWorld) {
 
 #[then("Arrowheads Inside, 1st Arrowhead Inside and 2nd Arrowhead Inside are checked")]
 fn then_arrowheads_options_checked(world: &mut BddWorld) {
-    for item in [
+    let arrowheads = [
         "Arrowheads Inside",
         "1st Arrowhead Inside",
         "2nd Arrowhead Inside",
-    ] {
-        let _ = wait_for_widget(world, item);
-    }
+    ];
+    expect::widget_checked(world, &arrowheads, true);
 }
 
 #[then("Leader is available")]
