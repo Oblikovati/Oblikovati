@@ -13,11 +13,19 @@ use crate::{
     tolerances::GEOM_EPS,
     view_frame::SheetPlacement,
 };
-use oblikovati_foundation::{DomainError, PlanarCurve};
+use oblikovati_foundation::{DomainError, PlanarArc, PlanarCurve};
 use oblikovati_part::EvaluatedPart;
 
 /// Clients send positions that they read from `drawingViews.curves` with rounded digits.
-const ANCHOR_REACH_MM: f64 = 1.0e-2; // tol:pick — the largest distance between a sent point and its edge
+pub(super) const ANCHOR_REACH_MM: f64 = 1.0e-2; // tol:pick — the largest distance between a sent point and its edge
+
+/// A circular edge as the sheet shows it. The swept angle has no sign.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct SheetArc {
+    pub center_mm: [f64; 2],
+    pub radius_mm: f64,
+    pub sweep_rad: f64,
+}
 
 /// The edges are on the view plane in model centimetres, without the breaks of the view: a break
 /// makes the picture shorter, but not the part.
@@ -169,6 +177,96 @@ impl<'a> ModelEdges<'a> {
     pub(crate) fn curve(&self, anchor: &DrawingEdgeAnchor) -> Option<&PlanarCurve> {
         let mut edges = self.edges.iter();
         edges.find_map(|(key, curve)| (*key == anchor.edge_key).then_some(curve))
+    }
+
+    /// All edges with their keys, the edge nearest to the viewer first.
+    pub(crate) fn named(&self) -> impl Iterator<Item = (&str, &PlanarCurve)> {
+        self.edges.iter().map(|(key, curve)| (key.as_str(), curve))
+    }
+
+    fn curve_named(&self, key: &str) -> Option<&PlanarCurve> {
+        self.named()
+            .find_map(|(own, curve)| (own == key).then_some(curve))
+    }
+
+    /// The place on the edge `key` that is nearest to a sheet position: an end, a centre, or a point
+    /// of a straight edge. `None` when the view does not have the edge.
+    pub(crate) fn place_on_edge(
+        &self,
+        key: &str,
+        at: [f64; 2],
+    ) -> Option<(DrawingEdgeAnchor, [f64; 2])> {
+        let curve = self.curve_named(key)?;
+        let along = self.nearest_along(curve, at);
+        let from = along.map_or(at, |(_, place)| place);
+        let ends = spots(curve).into_iter();
+        let ends = ends.filter_map(|(spot, point)| Some((spot, self.place(point)?)));
+        let gap = |place: [f64; 2]| quantized(distance(place, from));
+        let near = ends.min_by_key(|(_, place)| gap(*place));
+        let is_end = near.is_some_and(|(_, place)| distance(place, from) <= ANCHOR_REACH_MM);
+        let (spot, place) = if is_end { near? } else { along.or(near)? };
+        Some((anchor(key, spot), place))
+    }
+
+    fn nearest_along(
+        &self,
+        curve: &PlanarCurve,
+        at: [f64; 2],
+    ) -> Option<(DrawingEdgeSpot, [f64; 2])> {
+        let PlanarCurve::Segment { start, end } = curve else {
+            return None;
+        };
+        let along = fraction_at(at, [self.place(*start)?, self.place(*end)?])?;
+        let place = self.place(mix(*start, *end, along))?;
+        Some((DrawingEdgeSpot::Along(along), place))
+    }
+
+    /// The ends of the straight edge `key` on the sheet.
+    pub(crate) fn line_of(&self, key: &str) -> Option<[[f64; 2]; 2]> {
+        match self.curve_named(key)? {
+            PlanarCurve::Segment { start, end } => Some([self.place(*start)?, self.place(*end)?]),
+            _ => None,
+        }
+    }
+
+    /// The circular edge `key` on the sheet, and the anchor of its centre.
+    pub(crate) fn arc_of(&self, key: &str) -> Option<(SheetArc, DrawingEdgeAnchor)> {
+        let PlanarCurve::Arc(arc) = self.curve_named(key)? else {
+            return None;
+        };
+        Some((self.sheet_arc(*arc)?, anchor(key, DrawingEdgeSpot::Center)))
+    }
+
+    fn sheet_arc(&self, arc: PlanarArc) -> Option<SheetArc> {
+        let shown = SheetArc {
+            center_mm: self.place(arc.center)?,
+            radius_mm: arc.radii[0] * self.view.scale * 10.0,
+            sweep_rad: arc.sweep.abs(),
+        };
+        arc.is_circular().then_some(shown)
+    }
+
+    /// The edge that is a drawn arc: with its centre, its radius, its length, and its middle.
+    pub(crate) fn edge_of_arc(
+        &self,
+        drawn: SheetArc,
+        middle: [f64; 2],
+    ) -> Option<DrawingEdgeAnchor> {
+        self.edges.iter().find_map(|(key, curve)| {
+            let PlanarCurve::Arc(arc) = curve else {
+                return None;
+            };
+            let own = self.sheet_arc(*arc)?;
+            let gaps = [
+                distance(own.center_mm, drawn.center_mm),
+                (own.radius_mm - drawn.radius_mm).abs(),
+                (own.sweep_rad - drawn.sweep_rad).abs() * own.radius_mm,
+            ];
+            let own_middle = self.place(arc.point_at(arc.start + 0.5 * arc.sweep))?;
+            let is_there = arc.is_closed() || distance(own_middle, middle) <= ANCHOR_REACH_MM;
+            let is_same = is_there && gaps.iter().all(|gap| *gap <= ANCHOR_REACH_MM);
+            is_same.then(|| anchor(key, DrawingEdgeSpot::Center))
+        })
     }
 
     /// The circular edge with its centre and one more point at these sheet positions.

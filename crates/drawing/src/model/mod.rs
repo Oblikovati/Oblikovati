@@ -59,6 +59,7 @@ pub use general_table::{
     DrawingGeneralTableDefinition, TableAutoWrapMode, TableColumnDefinition, TableDirection,
     TableHeadingPlacement, TableJustification, TableRowDefinition, TableWrapDirection,
 };
+pub(crate) use general_table_csv::TableFirstRow;
 #[cfg(test)]
 pub(crate) use general_table_types::TableNumberFormat;
 pub(crate) use general_table_types::{

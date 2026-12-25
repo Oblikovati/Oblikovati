@@ -7,7 +7,10 @@ use crate::{
         DrawingSheetRecipe, DrawingStandardPreset, drawing_view_bounds,
     },
     models::DrawingModels,
-    slices::wire::{decode_json, encode_json, wire_err},
+    slices::{
+        wire::{decode_json, encode_json, wire_err},
+        wire_sheet_edit::handle_edit_sheet,
+    },
 };
 use oblikovati_api::{
     types::DIMENSION_INCH,
@@ -18,12 +21,12 @@ use oblikovati_api::{
         METHOD_DRAWING_ADD_DEFAULT_BORDER, METHOD_DRAWING_ADD_SHEET,
         METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES, METHOD_DRAWING_ANNOTATIONS_ADD_NOTE,
         METHOD_DRAWING_ANNOTATIONS_DELETE, METHOD_DRAWING_ANNOTATIONS_LIST,
-        METHOD_DRAWING_LIST_SHEETS, METHOD_DRAWING_REMOVE_SHEET, METHOD_DRAWING_SET_ACTIVE_SHEET,
-        METHOD_DRAWING_SET_SHEET_REVISION, METHOD_DRAWING_SET_TITLE_BLOCK,
-        METHOD_DRAWING_STYLES_GET_ACTIVE_STYLE, METHOD_DRAWING_STYLES_LIST_STANDARDS,
-        METHOD_DRAWING_STYLES_SET_STANDARD, RemoveSheetArgs, SetActiveSheetArgs,
-        SetSheetRevisionArgs, SetStandardArgs, SetTitleBlockArgs, SheetInfo, SheetResult,
-        StandardStyleInfo, StandardStyleResult, TextStyleInfo,
+        METHOD_DRAWING_EDIT_SHEET, METHOD_DRAWING_LIST_SHEETS, METHOD_DRAWING_REMOVE_SHEET,
+        METHOD_DRAWING_SET_ACTIVE_SHEET, METHOD_DRAWING_SET_SHEET_REVISION,
+        METHOD_DRAWING_SET_TITLE_BLOCK, METHOD_DRAWING_STYLES_GET_ACTIVE_STYLE,
+        METHOD_DRAWING_STYLES_LIST_STANDARDS, METHOD_DRAWING_STYLES_SET_STANDARD, RemoveSheetArgs,
+        SetActiveSheetArgs, SetSheetRevisionArgs, SetStandardArgs, SetTitleBlockArgs, SheetInfo,
+        SheetResult, StandardStyleInfo, StandardStyleResult, TextStyleInfo,
     },
 };
 use oblikovati_foundation::DomainError;
@@ -54,6 +57,7 @@ pub(super) fn dispatch_sheet_wire(
         METHOD_DRAWING_LIST_SHEETS => encode_json(&list_sheets_result(doc)?),
         METHOD_DRAWING_ADD_SHEET => handle_add_sheet(doc, json),
         METHOD_DRAWING_REMOVE_SHEET => handle_remove_sheet(doc, json),
+        METHOD_DRAWING_EDIT_SHEET => handle_edit_sheet(doc, json),
         METHOD_DRAWING_SET_ACTIVE_SHEET => handle_set_active_sheet(doc, json),
         METHOD_DRAWING_SET_TITLE_BLOCK => handle_set_title_block(doc, json),
         METHOD_DRAWING_SET_SHEET_REVISION => handle_set_revision(doc, json),
@@ -417,7 +421,8 @@ fn annotation_table_or_dim_details(
             };
             ("ordinateDimension", &d.name, curves, 0)
         }
-        A::GeneralTable(t) => ("generalTable", &t.title, t.columns.len(), t.rows.len()),
+        // The contract has one kind for all the tables of the user.
+        A::GeneralTable(t) => ("customTable", &t.title, t.columns.len(), t.rows.len()),
         _ => ("annotation", "", 0, 0),
     }
 }

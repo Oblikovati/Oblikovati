@@ -76,6 +76,15 @@ impl ViewArc {
         (dist - self.radius_mm).abs()
     }
 
+    pub(super) fn middle_mm(self) -> [f64; 2] {
+        let angle = self.start_angle_rad + 0.5 * self.sweep_rad;
+        let [x, y] = self.center_mm;
+        [
+            x + self.radius_mm * angle.cos(),
+            y + self.radius_mm * angle.sin(),
+        ]
+    }
+
     pub(super) fn arc_length_mm(self) -> f64 {
         self.radius_mm * self.sweep_rad
     }

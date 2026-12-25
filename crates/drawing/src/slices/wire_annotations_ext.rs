@@ -10,11 +10,12 @@ use crate::{
     models::DrawingModels,
     slices::{
         wire::{decode_json, encode_json, wire_err},
+        wire_custom_table::handle_add_custom_table,
         wire_sheets::annotation_reply,
     },
 };
 use oblikovati_api::wire::{
-    AddCustomTableArgs, AddDatumFeatureArgs, AddDrawingSketchArgs, AddDrawingSketchEntityArgs,
+    AddDatumFeatureArgs, AddDrawingSketchArgs, AddDrawingSketchEntityArgs,
     AddFeatureControlFrameArgs, AddHatchRegionArgs, AddPartsListArgs, AddRevisionCloudArgs,
     AddRevisionTableArgs, AddRevisionTagArgs, AddSurfaceTextureArgs, DrawingSketchInfo,
     DrawingSketchResult, ListDrawingSketchesResult, METHOD_DRAWING_ANNOTATIONS_ADD_CUSTOM_TABLE,
@@ -111,16 +112,6 @@ fn map_title_block_field(
             String::new()
         },
     }
-}
-
-fn handle_add_custom_table(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
-    let args: AddCustomTableArgs = decode_json(METHOD_DRAWING_ANNOTATIONS_ADD_CUSTOM_TABLE, json)?;
-    let headers = args.headers.unwrap_or_default();
-    let rows = args.rows.unwrap_or_default();
-    let ann = doc
-        .add_custom_table(&args.name, [args.xmm, args.ymm], headers, rows)
-        .map_err(|e| wire_err("addCustomTable", e))?;
-    annotation_reply(doc, &DrawingModels::default(), &ann)
 }
 
 fn handle_add_parts_list(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {

@@ -23,6 +23,7 @@ fn cuts() -> Table {
     table.source = GuiTableDataSource::Csv {
         path: "/data/cuts.csv".into(),
         use_first_row_as_headers: true,
+        first_row_is_data: false,
         last_snapshot: rows.to_vec(),
     };
     table

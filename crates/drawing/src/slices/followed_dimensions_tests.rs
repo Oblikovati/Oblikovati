@@ -63,7 +63,7 @@ impl Bench {
         self.service.evaluate(&mut self.part).unwrap()
     }
 
-    fn send(&mut self, method: &str, args: Value) -> Result<Value, String> {
+    pub(super) fn send(&mut self, method: &str, args: Value) -> Result<Value, String> {
         let model = self.model();
         let reply =
             Slice::dispatch_wire(&mut self.drawing, Some(&model), method, &args.to_string());

@@ -290,6 +290,8 @@ pub enum GuiTableDataSource {
     Csv {
         path: String,
         use_first_row_as_headers: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        first_row_is_data: bool,
         last_snapshot: Vec<Vec<String>>,
     },
 }

@@ -18,7 +18,7 @@ use crate::{
     models::DrawingModels,
     presentation::ModelEdges,
 };
-use oblikovati_foundation::PlanarCurve;
+use oblikovati_foundation::{PlanarArc, PlanarCurve};
 use std::collections::BTreeMap;
 
 /// A dimension as the sheet shows it now.
@@ -93,6 +93,7 @@ pub(super) fn follow(
     let mut now = dimension.clone();
     let result = match wire_kind_str(dimension) {
         "radius" | "diameter" => follow_circle(&mut now, edges),
+        "arcLength" => follow_arc(&mut now, edges),
         "angular" => follow_angle(&mut now, edges),
         _ => follow_length(&mut now, edges),
     };
@@ -147,8 +148,29 @@ fn follow_circle(
     now: &mut DrawingDimensionDefinition,
     edges: &ModelEdges<'_>,
 ) -> Result<(), String> {
-    let Some(anchor) = now.start_on.as_ref() else {
+    let Some(circle) = move_circle(now, edges)? else {
         return Ok(());
+    };
+    let radius = circle.radii[0] * 10.0;
+    let is_diameter = wire_kind_str(now) == "diameter";
+    now.model_value_mm = if is_diameter { 2.0 * radius } else { radius };
+    Ok(())
+}
+
+fn follow_arc(now: &mut DrawingDimensionDefinition, edges: &ModelEdges<'_>) -> Result<(), String> {
+    if let Some(arc) = move_circle(now, edges)? {
+        now.model_value_mm = arc.radii[0] * 10.0 * arc.sweep.abs();
+    }
+    Ok(())
+}
+
+/// Put the centre and the tip on the circular edge as it is now; `None` without an edge.
+fn move_circle(
+    now: &mut DrawingDimensionDefinition,
+    edges: &ModelEdges<'_>,
+) -> Result<Option<PlanarArc>, String> {
+    let Some(anchor) = now.start_on.as_ref() else {
+        return Ok(None);
     };
     let circle = match edges.curve(anchor) {
         Some(PlanarCurve::Arc(arc)) if arc.is_circular() => *arc,
@@ -163,12 +185,10 @@ fn follow_circle(
     let from = [0, 1].map(|k| now.anchor_end_mm[k] - now.anchor_start_mm[k]);
     let length = from[0].hypot(from[1]);
     let center = edges.place(circle.center).unwrap_or(now.anchor_start_mm);
-    let radius = circle.radii[0] * 10.0;
+    let radius = circle.radii[0] * 10.0 * edges.scale();
     now.anchor_start_mm = center;
-    now.anchor_end_mm = [0, 1].map(|k| center[k] + from[k] / length * radius * edges.scale());
-    let is_diameter = wire_kind_str(now) == "diameter";
-    now.model_value_mm = if is_diameter { 2.0 * radius } else { radius };
-    Ok(())
+    now.anchor_end_mm = [0, 1].map(|k| center[k] + from[k] / length * radius);
+    Ok(Some(circle))
 }
 
 fn follow_angle(
@@ -212,10 +232,13 @@ fn move_text(now: &mut DrawingDimensionDefinition, before: &DrawingDimensionDefi
     for k in 0..2 {
         let start = now.anchor_start_mm[k] - before.anchor_start_mm[k];
         let end = now.anchor_end_mm[k] - before.anchor_end_mm[k];
-        // The text of a radius is at its arrow and not between the centre and the arrow.
-        let moved = match now.kind {
-            DrawingDimensionKind::Radius => end,
-            _ => 0.5 * (start + end),
+        // The text of a radius or an arc is at its arrow and not between the centre and the arrow.
+        let is_at_arrow =
+            now.kind == DrawingDimensionKind::Radius || wire_kind_str(now) == "arcLength";
+        let moved = if is_at_arrow {
+            end
+        } else {
+            0.5 * (start + end)
         };
         now.text_position_mm[k] += moved;
         if let Some(line) = &mut now.line_through_mm {

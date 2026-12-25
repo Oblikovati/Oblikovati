@@ -1,10 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The rows of a CSV file in a general table, and the update when the file changes (#4399).
 
-use super::{DrawingGeneralTableDefinition, TableRowDefinition, parse_csv_rows};
+use super::{DrawingGeneralTableDefinition, TableFirstRow, TableRowDefinition, parse_csv_rows};
 
-fn table(csv: &str, headings: bool) -> DrawingGeneralTableDefinition {
-    let table = DrawingGeneralTableDefinition::from_csv("T", [40.0, 220.0], "a.csv", csv, headings);
+fn table(csv: &str, has_headings: bool) -> DrawingGeneralTableDefinition {
+    let first_row = match has_headings {
+        true => TableFirstRow::Headings,
+        false => TableFirstRow::Skipped,
+    };
+    table_with(csv, first_row)
+}
+
+fn table_with(csv: &str, first_row: TableFirstRow) -> DrawingGeneralTableDefinition {
+    let origin = [40.0, 220.0];
+    let table = DrawingGeneralTableDefinition::from_csv("T", origin, "a.csv", csv, first_row);
     table.unwrap()
 }
 
@@ -48,6 +57,16 @@ fn an_update_follows_the_order_of_the_columns() {
     table.rows[0].cells.swap(0, 1);
     assert!(table.apply_csv_update("Item,Length\nA,12\nB,20\n"));
     assert_eq!(cells(&table), ["12 A", "20 B"]);
+}
+
+#[test]
+fn a_first_row_of_data_stays_in_the_table_at_an_update() {
+    let mut table = table_with("Rail,40\nPost,20\n", TableFirstRow::Data);
+    assert_eq!(cells(&table), ["Rail 40", "Post 20"]);
+    let saved = serde_yaml_ng::to_string(&table).unwrap();
+    assert!(saved.contains("first_row_is_data: true"), "{saved}");
+    assert!(table.apply_csv_update("Rail,45\nPost,20\n"));
+    assert_eq!(cells(&table), ["Rail 45", "Post 20"]);
 }
 
 #[test]

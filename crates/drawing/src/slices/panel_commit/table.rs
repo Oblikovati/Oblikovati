@@ -3,7 +3,7 @@
 
 use super::PanelInput;
 use crate::{
-    model::{DrawingDocument, DrawingGeneralTableDefinition, TableHeadingPlacement},
+    model::{DrawingDocument, DrawingGeneralTableDefinition, TableFirstRow, TableHeadingPlacement},
     slices::wire::wire_err,
 };
 use oblikovati_foundation::DomainError;
@@ -42,8 +42,11 @@ fn new_table(
     }
     let expected = || format!("the text of the CSV file {path:?}");
     let source = source.ok_or_else(|| wire_err("generalTable", expected()))?;
-    let headings = input.is_checked("first_row_headings")?;
-    let table = DrawingGeneralTableDefinition::from_csv("", origin, path, source, headings);
+    let first_row = match input.is_checked("first_row_headings")? {
+        true => TableFirstRow::Headings,
+        false => TableFirstRow::Skipped,
+    };
+    let table = DrawingGeneralTableDefinition::from_csv("", origin, path, source, first_row);
     table.map_err(|cause| wire_err("generalTable", cause))
 }
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Behavioral unit tests for general table layout/types/CRUD, custom tables, parts lists, and revisions.
 use super::general_table::DrawingGeneralTableDefinition;
-use super::{DrawingAnnotationDefinition, DrawingDocument, DrawingRevisionRow};
+use super::{DrawingAnnotationDefinition, DrawingDocument, DrawingRevisionRow, TableFirstRow};
 use super::{parts_list::DrawingPartsListRow, table::DrawingTableLabel};
 
 fn assert_pt_near(actual: [f64; 2], expected: [f64; 2]) {
@@ -77,7 +77,9 @@ fn an_update_from_a_csv_file_changes_all_tables_of_that_file() {
     assert_eq!(doc.next_general_table_name(9, "T"), "T");
     let (path, csv) = ("/data/parts.csv", "K,V\nX,1\nY,2\n");
     let origin = [10.0, 100.0];
-    let table = DrawingGeneralTableDefinition::from_csv("", origin, path, csv, true).unwrap();
+    let table =
+        DrawingGeneralTableDefinition::from_csv("", origin, path, csv, TableFirstRow::Headings)
+            .unwrap();
     assert_eq!(table.source_filename().as_deref(), Some("parts.csv"));
     assert_eq!(table.browser_label(), " (parts.csv)");
     for name in ["TABLE", "TABLE:2"] {
@@ -95,7 +97,10 @@ fn an_update_from_a_csv_file_changes_all_tables_of_that_file() {
     assert_eq!(doc.general_table(0, "TABLE").unwrap().title, "UPDATED");
     let missing = DrawingGeneralTableDefinition::empty("MISSING", [0.0, 0.0], 1, 0);
     assert!(doc.update_general_table(0, missing).is_err());
-    assert!(DrawingGeneralTableDefinition::from_csv("E", origin, "e.csv", "", true).is_err());
+    assert!(
+        DrawingGeneralTableDefinition::from_csv("E", origin, "e.csv", "", TableFirstRow::Headings)
+            .is_err()
+    );
 }
 
 #[test]

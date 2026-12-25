@@ -53,6 +53,9 @@ pub enum TableDataSource {
     Csv {
         path: String,
         use_first_row_as_headers: bool,
+        /// The table shows the first row of the file as a row of its own.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        first_row_is_data: bool,
         #[serde(default)]
         last_snapshot: Vec<Vec<String>>,
     },

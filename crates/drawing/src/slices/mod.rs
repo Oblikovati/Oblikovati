@@ -30,6 +30,8 @@ mod view_sketches;
 mod wire;
 mod wire_annotations_ext;
 mod wire_annotations_markup;
+mod wire_arc_length;
+mod wire_custom_table;
 mod wire_derived_views;
 mod wire_dimensions;
 mod wire_dimensions_ext;
@@ -39,10 +41,13 @@ mod wire_dimensions_fmt;
 mod wire_dxf;
 #[cfg(test)]
 mod wire_dxf_tests;
+mod wire_edge_picks;
 mod wire_ordinates;
 mod wire_radial_dimensions;
+mod wire_sheet_edit;
 mod wire_sheet_formats;
 mod wire_sheets;
+mod wire_view_curves;
 mod wire_view_geom;
 #[cfg(test)]
 mod wire_view_geom_tests;

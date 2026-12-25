@@ -12,7 +12,8 @@ use crate::{
         wire_dimensions_ext::{handle_list_retrievable, try_dispatch_dimensions_ext},
         wire_sheet_formats::{try_dispatch_sheet_format_query, try_dispatch_sheet_formats},
         wire_sheets::{dispatch_sheet_wire, dispatch_style_or_annotation},
-        wire_views_ext::{handle_view_curves, try_dispatch_views_ext},
+        wire_view_curves::handle_view_curves,
+        wire_views_ext::try_dispatch_views_ext,
     },
 };
 use oblikovati_api::{
@@ -28,14 +29,14 @@ use oblikovati_api::{
         AddBaseViewArgs, DeleteViewArgs, DrawingViewInfo, ListDrawingViewsResult,
         METHOD_DRAWING_ADD_DEFAULT_BORDER, METHOD_DRAWING_ADD_SHEET,
         METHOD_DRAWING_DIMENSIONS_LIST, METHOD_DRAWING_DIMENSIONS_LIST_RETRIEVABLE,
-        METHOD_DRAWING_LIST_SHEETS, METHOD_DRAWING_REMOVE_SHEET, METHOD_DRAWING_SET_ACTIVE_SHEET,
-        METHOD_DRAWING_SET_MODEL_REFERENCE, METHOD_DRAWING_SET_SHEET_REVISION,
-        METHOD_DRAWING_SET_TITLE_BLOCK, METHOD_DRAWING_VIEWS_ADD_BASE,
-        METHOD_DRAWING_VIEWS_ADD_DETAIL, METHOD_DRAWING_VIEWS_ADD_PROJECTED,
-        METHOD_DRAWING_VIEWS_ADD_SECTION, METHOD_DRAWING_VIEWS_CURVES, METHOD_DRAWING_VIEWS_DELETE,
-        METHOD_DRAWING_VIEWS_LIST, METHOD_DRAWING_VIEWS_ROTATE, METHOD_DRAWING_VIEWS_SET_LABEL,
-        RotateViewArgs, SetModelReferenceArgs, SetModelReferenceResult, SetViewLabelArgs,
-        ViewResult,
+        METHOD_DRAWING_EDIT_SHEET, METHOD_DRAWING_LIST_SHEETS, METHOD_DRAWING_REMOVE_SHEET,
+        METHOD_DRAWING_SET_ACTIVE_SHEET, METHOD_DRAWING_SET_MODEL_REFERENCE,
+        METHOD_DRAWING_SET_SHEET_REVISION, METHOD_DRAWING_SET_TITLE_BLOCK,
+        METHOD_DRAWING_VIEWS_ADD_BASE, METHOD_DRAWING_VIEWS_ADD_DETAIL,
+        METHOD_DRAWING_VIEWS_ADD_PROJECTED, METHOD_DRAWING_VIEWS_ADD_SECTION,
+        METHOD_DRAWING_VIEWS_CURVES, METHOD_DRAWING_VIEWS_DELETE, METHOD_DRAWING_VIEWS_LIST,
+        METHOD_DRAWING_VIEWS_ROTATE, METHOD_DRAWING_VIEWS_SET_LABEL, RotateViewArgs,
+        SetModelReferenceArgs, SetModelReferenceResult, SetViewLabelArgs, ViewResult,
     },
 };
 use oblikovati_foundation::DomainError;
@@ -73,10 +74,11 @@ const STYLES: [(&str, DrawingViewStyle); 6] = [
     ("fromBase", FROM_BASE_VIEW_STYLE),
 ];
 
-const SHEET_WIRE_METHODS: [&str; 7] = [
+const SHEET_WIRE_METHODS: [&str; 8] = [
     METHOD_DRAWING_LIST_SHEETS,
     METHOD_DRAWING_ADD_SHEET,
     METHOD_DRAWING_REMOVE_SHEET,
+    METHOD_DRAWING_EDIT_SHEET,
     METHOD_DRAWING_SET_ACTIVE_SHEET,
     METHOD_DRAWING_SET_TITLE_BLOCK,
     METHOD_DRAWING_SET_SHEET_REVISION,
@@ -367,7 +369,17 @@ pub(super) fn to_view_info(
     };
     populate_view_display_and_alignment(&mut info, view);
     populate_section(&mut info, view);
+    info.letter = letter(view).to_owned();
+    let breaks = view.breaks.iter().map(|own| own.name.clone());
+    info.break_names = (!view.breaks.is_empty()).then(|| breaks.collect());
     info
+}
+
+/// The letter of a section or a detail view on its parent and in its caption.
+fn letter(view: &DrawingBaseViewDefinition) -> &str {
+    let section = view.section.as_ref().map(|own| own.identifier.as_str());
+    let detail = view.detail.as_ref().map(|own| own.identifier.as_str());
+    section.or(detail).unwrap_or_default()
 }
 
 fn populate_section(info: &mut DrawingViewInfo, view: &DrawingBaseViewDefinition) {

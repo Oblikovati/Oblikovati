@@ -55,9 +55,20 @@ impl CsvReader {
     }
 }
 
-/// The rows below the headings, each with one cell for each column.
-fn data_rows(rows: Vec<Vec<String>>, columns: usize) -> Vec<Vec<String>> {
-    let filled = rows.into_iter().skip(1).map(|mut row| {
+/// How a table uses the first row of its file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TableFirstRow {
+    Headings,
+    /// The columns have no headings, and the table does not show the row.
+    Skipped,
+    /// The columns have no headings, and the row is a row of the table.
+    Data,
+}
+
+/// The rows of the table, each with one cell for each column.
+fn data_rows(rows: Vec<Vec<String>>, columns: usize, has_first: bool) -> Vec<Vec<String>> {
+    let rows = rows.into_iter().skip(usize::from(!has_first));
+    let filled = rows.map(|mut row| {
         row.resize(columns, String::new());
         row
     });
@@ -82,12 +93,14 @@ impl DrawingGeneralTableDefinition {
         origin_mm: [f64; 2],
         path: impl Into<String>,
         content: &str,
-        use_first_row_as_headers: bool,
+        use_of_first_row: TableFirstRow,
     ) -> Result<Self, DrawingError> {
         let parsed = parse_csv_rows(content);
         let Some(first_row) = parsed.first() else {
             return Err(DrawingError("CSV table source: file is empty".into()));
         };
+        let use_first_row_as_headers = use_of_first_row == TableFirstRow::Headings;
+        let first_row_is_data = use_of_first_row == TableFirstRow::Data;
         let col_count = parsed.iter().map(Vec::len).max().unwrap_or(1).max(1);
         let columns: Vec<TableColumnDefinition> = (0..col_count)
             .map(|idx| TableColumnDefinition {
@@ -104,7 +117,7 @@ impl DrawingGeneralTableDefinition {
                 unit_format: TableColumnUnitFormat::default(),
             })
             .collect();
-        let data = data_rows(parsed, col_count);
+        let data = data_rows(parsed, col_count, first_row_is_data);
         let mut table = Self::empty(name, origin_mm, col_count, 0);
         table.columns = columns;
         let rows = data.iter().cloned().enumerate();
@@ -112,6 +125,7 @@ impl DrawingGeneralTableDefinition {
         table.source = TableDataSource::Csv {
             path: path.into(),
             use_first_row_as_headers,
+            first_row_is_data,
             last_snapshot: data,
         };
         Ok(table)
@@ -119,20 +133,33 @@ impl DrawingGeneralTableDefinition {
 
     /// True when the source file has other rows than at the last update.
     pub fn differs_from_csv(&self, content: &str) -> bool {
-        let TableDataSource::Csv { last_snapshot, .. } = &self.source else {
-            return false;
+        self.newer_rows(content).is_some()
+    }
+
+    /// The rows of the source file when they are not the rows of the last update.
+    fn newer_rows(&self, content: &str) -> Option<Vec<Vec<String>>> {
+        let TableDataSource::Csv {
+            last_snapshot,
+            first_row_is_data,
+            ..
+        } = &self.source
+        else {
+            return None;
         };
         let rows = parse_csv_rows(content);
-        !rows.is_empty() && data_rows(rows, self.columns.len()) != *last_snapshot
+        if rows.is_empty() {
+            return None;
+        }
+        let rows = data_rows(rows, self.columns.len(), *first_row_is_data);
+        (rows != *last_snapshot).then_some(rows)
     }
 
     /// Take the rows of the source file. The order of the rows, the rows of the user, and the
     /// static rows stay; a row that is not in the file now goes away.
     pub fn apply_csv_update(&mut self, content: &str) -> bool {
-        if !self.differs_from_csv(content) {
+        let Some(data) = self.newer_rows(content) else {
             return false;
-        }
-        let data = data_rows(parse_csv_rows(content), self.columns.len());
+        };
         let is_there = |row: &TableRowDefinition| {
             row.static_value || row.source_key.is_none_or(|key| key < data.len())
         };

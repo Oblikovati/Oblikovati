@@ -10,18 +10,20 @@ use crate::{
     models::DrawingModels,
     slices::{
         wire::{decode_json, encode_json, find_view, wire_err},
+        wire_arc_length::handle_add_arc_length,
         wire_dimensions::{DimensionTarget, add_dimension},
-        wire_dimensions_fmt::{next_dim_name, safe_scale, to_dim_info},
-        wire_view_geom::{ViewArc, ViewSegment, all_straight_segments, extract_view_geometry},
+        wire_dimensions_fmt::{next_dim_name, to_dim_info},
+        wire_edge_picks::{PickedPlace, text_position},
+        wire_view_geom::{ViewSegment, all_straight_segments, extract_view_geometry},
     },
     tolerances::{GEOM_EPS, NORM_EPS},
 };
 use oblikovati_api::wire::{
-    AddAngularDimensionArgs, AddArcLengthDimensionArgs, DimensionResult, DrawingDimensionInfo,
-    ListRetrievableDimensionsArgs, METHOD_DRAWING_DIMENSIONS_ADD_ANGULAR,
-    METHOD_DRAWING_DIMENSIONS_ADD_ARC_LENGTH, METHOD_DRAWING_DIMENSIONS_LIST_RETRIEVABLE,
-    METHOD_DRAWING_DIMENSIONS_RETRIEVE, RetrievableDimensionInfo, RetrievableDimensionsResult,
-    RetrieveDimensionsArgs, RetrievedDimensionsResult,
+    AddAngularDimensionArgs, DimensionResult, DrawingDimensionInfo, ListRetrievableDimensionsArgs,
+    METHOD_DRAWING_DIMENSIONS_ADD_ANGULAR, METHOD_DRAWING_DIMENSIONS_ADD_ARC_LENGTH,
+    METHOD_DRAWING_DIMENSIONS_LIST_RETRIEVABLE, METHOD_DRAWING_DIMENSIONS_RETRIEVE,
+    RetrievableDimensionInfo, RetrievableDimensionsResult, RetrieveDimensionsArgs,
+    RetrievedDimensionsResult,
 };
 use oblikovati_foundation::{Dimension, DomainError, Quantity};
 
@@ -70,7 +72,7 @@ fn handle_add_angular(
     require_finite_coords("addAngular", &[args.x1, args.y1, args.x2, args.y2])?;
     let name = next_dim_name(doc, doc.active_sheet(), &args.name);
     let target = DimensionTarget::find(doc, models, &args.view_name)?;
-    let dim = build_angular_dim(name, &target, [args.x1, args.y1], [args.x2, args.y2])?;
+    let dim = build_angular_dim(name, &target, &args)?;
     let dimension = add_dimension(doc, models, dim)?;
     encode_json(&DimensionResult { dimension })
 }
@@ -78,63 +80,82 @@ fn handle_add_angular(
 fn build_angular_dim(
     name: String,
     target: &DimensionTarget<'_>,
-    p1: [f64; 2],
-    p2: [f64; 2],
+    args: &AddAngularDimensionArgs,
 ) -> Result<DrawingDimensionDefinition, DomainError> {
-    let view = target.view;
-    let geometry = extract_view_geometry(target.views, view, target.models)?;
-    let segments = all_straight_segments(&geometry);
-    let (seg_a, seg_b) = pick_two_segments(&view.name, &segments, p1, p2)?;
+    let text = text_position(args.text_xmm.as_deref(), args.text_ymm.as_deref())?;
+    let picks = [
+        ([args.x1, args.y1], args.edge_key1.as_str()),
+        ([args.x2, args.y2], args.edge_key2.as_str()),
+    ];
+    let sides = picked_sides(target, picks)?;
+    let (a, start_on) = place_on_side(target, picks[0], sides[0])?;
+    let (b, end_on) = place_on_side(target, picks[1], sides[1])?;
     let kind = DrawingDimensionKind::LinearAligned;
-    let text = [0.5 * (p1[0] + p2[0]), 0.5 * (p1[1] + p2[1]) + 8.0];
-    let mut dim = DrawingDimensionDefinition::new(name, view.name.clone(), kind, p1, p2, text, 0.0);
+    let text = text.unwrap_or([0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1]) + 8.0]);
+    let view = target.view.name.clone();
+    let mut dim = DrawingDimensionDefinition::new(name, view, kind, a, b, text, 0.0);
     dim.wire_type = Some("angular".into());
-    dim.value_deg = angle_between_picked_segments(seg_a, seg_b, p1, p2)?;
-    dim.start_on = target.anchor_on(p1, seg_a);
-    dim.end_on = target.anchor_on(p2, seg_b);
+    dim.value_deg = angle_between_picked_segments(sides[0], sides[1], a, b)?;
+    dim.start_on = start_on;
+    dim.end_on = end_on;
     Ok(dim)
 }
 
-fn pick_two_segments(
-    view_name: &str,
-    segments: &[ViewSegment],
-    p1: [f64; 2],
-    p2: [f64; 2],
-) -> Result<(ViewSegment, ViewSegment), DomainError> {
-    if segments.len() < 2 {
-        return Err(wire_err(
-            "addAngular",
-            format!(
-                "view {view_name:?} with at least two straight edges near {p1:?} and {p2:?}, found {}",
-                segments.len()
-            ),
-        ));
+fn place_on_side(
+    target: &DimensionTarget<'_>,
+    (at, key): ([f64; 2], &str),
+    side: ViewSegment,
+) -> Result<PickedPlace, DomainError> {
+    if key.is_empty() {
+        return Ok((at, target.anchor_on(at, side)));
     }
-    let idx_a = nearest_segment_idx(segments, p1, None)?;
-    let idx_b = nearest_segment_idx(segments, p2, Some(idx_a))?;
-    Ok((segments[idx_a], segments[idx_b]))
+    target.picked(at, key)
 }
 
-fn nearest_segment_idx(
-    segments: &[ViewSegment],
-    pick: [f64; 2],
-    exclude: Option<usize>,
-) -> Result<usize, DomainError> {
-    segments
-        .iter()
-        .enumerate()
-        .filter(|(i, _)| Some(*i) != exclude)
-        .min_by(|(_, a), (_, b)| {
-            a.distance_to_point(pick)
-                .total_cmp(&b.distance_to_point(pick))
-        })
-        .map(|(i, _)| i)
-        .ok_or_else(|| {
+/// The two sides of the angle: the edges with a key, else the nearest straight lines of the view.
+fn picked_sides(
+    target: &DimensionTarget<'_>,
+    picks: [([f64; 2], &str); 2],
+) -> Result<[ViewSegment; 2], DomainError> {
+    let [first, second] = picks.map(|(_, key)| target.straight_edge(key));
+    let [first, second] = [first?, second?];
+    if let (Some(first), Some(second)) = (first, second) {
+        return Ok([first, second]);
+    }
+    let geometry = extract_view_geometry(target.views, target.view, target.models)?;
+    let lines = all_straight_segments(&geometry);
+    let nearest = |pick: usize, other: Option<ViewSegment>| {
+        let near = nearest_segment(&lines, picks[pick].0, other);
+        near.ok_or_else(|| {
+            let (view, at) = (&target.view.name, picks[pick].0);
+            let expected = "at least two straight edges, one of them near";
             wire_err(
                 "addAngular",
-                format!("distinct straight edge near {pick:?}"),
+                format!("view {view:?} with {expected} {at:?}"),
             )
         })
+    };
+    let first = first.map_or_else(|| nearest(0, second), Ok)?;
+    let second = second.map_or_else(|| nearest(1, Some(first)), Ok)?;
+    Ok([first, second])
+}
+
+fn nearest_segment(
+    lines: &[ViewSegment],
+    pick: [f64; 2],
+    other: Option<ViewSegment>,
+) -> Option<ViewSegment> {
+    let is_free = |line: &&ViewSegment| other.is_none_or(|other| !is_part_of(**line, other));
+    let gap = |line: &ViewSegment| line.distance_to_point(pick);
+    let free = lines.iter().filter(is_free);
+    free.min_by(|a, b| gap(a).total_cmp(&gap(b))).copied()
+}
+
+/// A line of the view can be the visible part of an edge.
+fn is_part_of(line: ViewSegment, edge: ViewSegment) -> bool {
+    let ends = [line.start, line.end];
+    ends.iter()
+        .all(|end| edge.distance_to_point(*end) <= GEOM_EPS)
 }
 
 pub(super) fn angle_between_picked_segments(
@@ -204,70 +225,6 @@ fn directed_ray(apex: [f64; 2], seg: ViewSegment, dir: [f64; 2], pick: [f64; 2])
     } else {
         [-dir[0], -dir[1]]
     }
-}
-
-fn handle_add_arc_length(
-    doc: &mut DrawingDocument,
-    models: &DrawingModels<'_>,
-    json: &str,
-) -> Result<String, DomainError> {
-    let args: AddArcLengthDimensionArgs =
-        decode_json(METHOD_DRAWING_DIMENSIONS_ADD_ARC_LENGTH, json)?;
-    require_finite_coords("addArcLength", &[args.pick_xmm, args.pick_ymm])?;
-    let sheet = doc.active_sheet();
-    let view = find_view(doc, sheet, &args.view_name)?.clone();
-    let pick = [args.pick_xmm, args.pick_ymm];
-    let arc = find_nearest_arc(&doc.sheets()[doc.active_sheet()].views, &view, models, pick)?;
-    let name = next_dim_name(doc, sheet, &args.name);
-    let def = build_arc_length_dim(name, &view, arc, pick);
-    doc.add_drawing_dimension(sheet, def.clone())
-        .map_err(|e| wire_err("addArcLength", e))?;
-    encode_json(&DimensionResult {
-        dimension: to_dim_info(doc, &def),
-    })
-}
-
-fn find_nearest_arc(
-    views: &[DrawingBaseViewDefinition],
-    view: &DrawingBaseViewDefinition,
-    models: &DrawingModels<'_>,
-    pick: [f64; 2],
-) -> Result<ViewArc, DomainError> {
-    let geom = extract_view_geometry(views, view, models)?;
-    geom.arcs
-        .iter()
-        .copied()
-        .min_by(|a, b| a.distance_to_point(pick).total_cmp(&b.distance_to_point(pick)))
-        .ok_or_else(|| {
-            wire_err(
-                "addArcLength",
-                format!(
-                    "view {:?} with a circular or arc curve near {pick:?}, found 0 circular/arc curves",
-                    view.name
-                ),
-            )
-        })
-}
-
-fn build_arc_length_dim(
-    name: String,
-    view: &DrawingBaseViewDefinition,
-    arc: ViewArc,
-    pick: [f64; 2],
-) -> DrawingDimensionDefinition {
-    let model_radius_mm = arc.radius_mm / safe_scale(view.scale);
-    let arc_len = model_radius_mm * arc.sweep_rad;
-    let mut def = DrawingDimensionDefinition::new(
-        name,
-        view.name.clone(),
-        DrawingDimensionKind::LinearAligned,
-        arc.center_mm,
-        pick,
-        [pick[0] + 6.0, pick[1] + 6.0],
-        arc_len,
-    );
-    def.wire_type = Some("arcLength".into());
-    def
 }
 
 fn handle_retrieve(

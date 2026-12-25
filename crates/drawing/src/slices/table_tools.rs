@@ -2,7 +2,7 @@
 //! Where the general tables of a sheet are, and which files can be their source (#4399).
 
 use super::{DrawingCommandSlice, sheet_drawing, wire::wire_err};
-use crate::model::{DrawingDocument, DrawingGeneralTableDefinition};
+use crate::model::{DrawingDocument, DrawingGeneralTableDefinition, TableFirstRow};
 use oblikovati_foundation::DomainError;
 use std::path::Path;
 
@@ -49,7 +49,13 @@ impl DrawingCommandSlice {
             let refusal = format!("{expected}, got {path:?}");
             return Err(wire_err("table source", refusal));
         }
-        let table = DrawingGeneralTableDefinition::from_csv("", [0.0; 2], path, content, true);
+        let table = DrawingGeneralTableDefinition::from_csv(
+            "",
+            [0.0; 2],
+            path,
+            content,
+            TableFirstRow::Headings,
+        );
         table
             .map(|_| ())
             .map_err(|cause| wire_err("table source", format!("{cause}, got {path:?}")))

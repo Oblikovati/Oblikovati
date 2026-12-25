@@ -11,7 +11,8 @@ use crate::{
     models::DrawingModels,
     presentation::ModelEdges,
     slices::{
-        followed_dimensions::{followed_dimension, followed_dimensions},
+        baseline::STEP_MM,
+        followed_dimensions::{FollowedDimension, followed_dimensions},
         followed_ordinates::shown_ordinates,
         wire::{decode_json, encode_json, find_view, wire_err},
         wire_dimensions_ext::require_finite_coords,
@@ -19,6 +20,7 @@ use crate::{
             extract_point_pairs, map_tolerance_method, measure_linear_mm, ordinate_to_info,
             parse_linear_kind,
         },
+        wire_edge_picks::PickedPlace,
         wire_ordinates::handle_add_ordinate,
         wire_radial_dimensions::{build_radial_dim, decode_radial},
         wire_view_geom::ViewSegment,
@@ -98,10 +100,29 @@ pub(super) fn add_dimension(
     let sheet = doc.active_sheet();
     doc.add_drawing_dimension(sheet, dim.clone())
         .map_err(|e| wire_err("addDimension", e))?;
-    Ok(to_dim_info(
-        doc,
-        &followed_dimension(doc, sheet, models, &dim),
-    ))
+    Ok(shown_info(doc, models, &dim))
+}
+
+/// A dimension of the active sheet as the sheet shows it now.
+fn shown_info(
+    doc: &DrawingDocument,
+    models: &DrawingModels<'_>,
+    dim: &DrawingDimensionDefinition,
+) -> DrawingDimensionInfo {
+    let mut all = followed_dimensions(doc, doc.active_sheet(), models).into_iter();
+    let now = all.find(|now| now.dimension.name == dim.name);
+    now.map_or_else(|| to_dim_info(doc, dim), |now| info_now(doc, &now))
+}
+
+fn info_now(doc: &DrawingDocument, now: &FollowedDimension) -> DrawingDimensionInfo {
+    with_cause(to_dim_info(doc, &now.dimension), now.lost.as_ref())
+}
+
+/// A dimension without its edge shows its last value, and the reply tells why.
+fn with_cause(mut info: DrawingDimensionInfo, lost: Option<&String>) -> DrawingDimensionInfo {
+    info.edge_lost = lost.is_some();
+    info.edge_lost_cause = lost.cloned().unwrap_or_default();
+    info
 }
 
 /// Dispatch `drawingDimensions.*` wire mutations and queries.
@@ -139,8 +160,15 @@ fn handle_add_linear(
     let kind = parse_linear_kind(&args.type_)?;
     let name = next_dim_name(doc, doc.active_sheet(), &args.name);
     let target = DimensionTarget::find(doc, models, &args.view_name)?;
-    let mut dim = build_linear_dim(name, target.view, kind, &args);
-    target.tie_ends(&mut dim);
+    let ends = [
+        target.picked([args.x1, args.y1], &args.edge_key1)?,
+        target.picked([args.x2, args.y2], &args.edge_key2)?,
+    ];
+    let offset = match args.offset_mm {
+        0.0 => 10.0,
+        own => own,
+    };
+    let dim = build_linear_dim(name, target.view, kind, ends, offset);
     let dimension = add_dimension(doc, models, dim)?;
     encode_json(&DimensionResult { dimension })
 }
@@ -149,17 +177,16 @@ fn build_linear_dim(
     name: String,
     view: &DrawingBaseViewDefinition,
     kind: DrawingDimensionKind,
-    args: &AddLinearDimensionArgs,
+    [(a, start_on), (b, end_on)]: [PickedPlace; 2],
+    offset: f64,
 ) -> DrawingDimensionDefinition {
-    let (a, b) = ([args.x1, args.y1], [args.x2, args.y2]);
     let value_mm = measure_linear_mm(kind, a, b, view.scale);
-    let offset = if args.offset_mm == 0.0 {
-        10.0
-    } else {
-        args.offset_mm
-    };
     let text_pos = text_beside(kind, [a, b], a, offset);
-    DrawingDimensionDefinition::new(name, view.name.clone(), kind, a, b, text_pos, value_mm)
+    let mut dim =
+        DrawingDimensionDefinition::new(name, view.name.clone(), kind, a, b, text_pos, value_mm);
+    dim.start_on = start_on;
+    dim.end_on = end_on;
+    dim
 }
 
 /// The text is in the middle of the dimension line. The line is parallel to the measured direction
@@ -209,7 +236,9 @@ fn handle_add_dim_set(
     let points = parse_dim_set_points(&args)?;
     let set_id = baseline.then(|| doc.next_baseline_set_id(doc.active_sheet()));
     let target = DimensionTarget::find(doc, models, &args.view_name)?;
-    let mut set = dim_set(&target, kind, &points, baseline);
+    let places = target.picked_all(&points, args.edge_keys.as_deref())?;
+    let offset = set_offset(args.offset_mm)?;
+    let mut set = dim_set(target.view, kind, &places, (offset, baseline));
     let mut created = Vec::with_capacity(set.len());
     for dim in &mut set {
         dim.name = doc.next_dimension_name(doc.active_sheet());
@@ -229,28 +258,35 @@ fn parse_dim_set_points(args: &AddDimensionSetArgs) -> Result<Vec<[f64; 2]>, Dom
     Ok(pts)
 }
 
+/// The distance from the first point to the first line of a set.
+fn set_offset(offset_mm: f64) -> Result<f64, DomainError> {
+    require_finite_coords("addDimensionSet", &[offset_mm])?;
+    Ok(if offset_mm == 0.0 { STEP_MM } else { offset_mm })
+}
+
 /// The members of a set, without their names: a baseline set measures from the first point, a
 /// chain from the point before.
 fn dim_set(
-    target: &DimensionTarget<'_>,
+    view: &DrawingBaseViewDefinition,
     kind: DrawingDimensionKind,
-    points: &[[f64; 2]],
-    baseline: bool,
+    places: &[PickedPlace],
+    (offset, baseline): (f64, bool),
 ) -> Vec<DrawingDimensionDefinition> {
     let member = |index: usize| {
-        let a = points[if baseline { 0 } else { index - 1 }];
-        let b = points[index];
-        let view = target.view;
+        let (a, start_on) = places[if baseline { 0 } else { index - 1 }].clone();
+        let (b, end_on) = places[index].clone();
         let value = measure_linear_mm(kind, a, b, view.scale);
         // The lines of a chain are in one row; the lines of a baseline set are in steps.
-        let step = if baseline { index as f64 } else { 1.0 };
-        let text = text_beside(kind, [a, b], points[0], 8.0 * step);
+        let steps = if baseline { index - 1 } else { 0 };
+        let offset = offset + offset.signum() * STEP_MM * steps as f64;
+        let text = text_beside(kind, [a, b], places[0].0, offset);
         let mut dim =
             DrawingDimensionDefinition::new("", view.name.clone(), kind, a, b, text, value);
-        target.tie_ends(&mut dim);
+        dim.start_on = start_on;
+        dim.end_on = end_on;
         dim
     };
-    (1..points.len()).map(member).collect()
+    (1..places.len()).map(member).collect()
 }
 
 fn handle_delete_dimension(
@@ -293,7 +329,7 @@ fn handle_set_tolerance(
         }
     })?;
     encode_json(&DimensionResult {
-        dimension: to_dim_info(doc, &followed_dimension(doc, sheet, models, &updated)),
+        dimension: shown_info(doc, models, &updated),
     })
 }
 
@@ -316,7 +352,7 @@ fn handle_set_inspection(
         dim.inspection_rate = args.inspection.rate.clone();
     })?;
     encode_json(&DimensionResult {
-        dimension: to_dim_info(doc, &followed_dimension(doc, sheet, models, &updated)),
+        dimension: shown_info(doc, models, &updated),
     })
 }
 
@@ -330,7 +366,7 @@ fn handle_set_text_style(
     let sheet = doc.active_sheet();
     let updated = edit_dimension(doc, sheet, &args.name, |dim| apply_text_style(dim, &args))?;
     encode_json(&DimensionResult {
-        dimension: to_dim_info(doc, &followed_dimension(doc, sheet, models, &updated)),
+        dimension: shown_info(doc, models, &updated),
     })
 }
 
@@ -377,11 +413,11 @@ fn list_dimensions_result(
     let sheet = doc.active_sheet();
     let mut dims: Vec<DrawingDimensionInfo> = followed_dimensions(doc, sheet, models)
         .iter()
-        .map(|now| to_dim_info(doc, &now.dimension))
+        .map(|now| info_now(doc, now))
         .collect();
-    let (doc, _) = shown_ordinates(doc, sheet, models);
+    let (doc, lost) = shown_ordinates(doc, sheet, models);
     for ord in doc.ordinate_dimensions_on_sheet(sheet) {
-        dims.push(ordinate_to_info(&doc, ord));
+        dims.push(with_cause(ordinate_to_info(&doc, ord), lost.get(&ord.name)));
     }
     ListDrawingDimensionsResult {
         dimensions: Some(dims),
