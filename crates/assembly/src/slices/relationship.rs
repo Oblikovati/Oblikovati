@@ -8,7 +8,7 @@ use crate::{
     slices::{
         AssemblyCommandSlice, AssemblySources,
         joint_definition::{store_frames, take_joint_place},
-        joint_motion::{drive_joint, move_joint},
+        joint_motion::{drive_joint, guard_joint, move_joint},
         wire,
         wire::wire_err,
         wire_settle::Before,
@@ -87,6 +87,8 @@ pub enum RelationshipChange {
     Move(RelationshipKey, [Option<f64>; 3]),
     /// As `Move`, and a motion that stops past its limits has no limits after that.
     Drive(RelationshipKey, [Option<f64>; 3]),
+    /// The lock and the protection of a joint; none keeps the present one.
+    Guard(RelationshipKey, [Option<bool>; 2]),
     Delete(RelationshipKey),
 }
 
@@ -178,7 +180,7 @@ impl AssemblyCommandSlice {
         sources: &AssemblySources,
         change: &RelationshipChange,
     ) -> Result<RelationshipKey, DomainError> {
-        let before = Before::read(doc);
+        let mut before = Before::read(doc);
         let key = match change {
             RelationshipChange::Add(request) => add(doc, sources, request)?,
             RelationshipChange::Replace(key, request) => replace(doc, sources, *key, request)?,
@@ -188,7 +190,12 @@ impl AssemblyCommandSlice {
             RelationshipChange::Value(key, value) => set_value(doc, *key, *value)?,
             RelationshipChange::Move(key, motion) => move_joint(doc, sources, *key, *motion)?,
             RelationshipChange::Drive(key, motion) => drive_joint(doc, sources, *key, *motion)?,
+            RelationshipChange::Guard(key, guards) => guard_joint(doc, sources, *key, *guards)?,
             RelationshipChange::Delete(key) => delete(doc, *key)?,
+        };
+        before.placed = match (change, key) {
+            (RelationshipChange::Add(_), RelationshipKey::Joint(id)) => Some(id),
+            _ => None,
         };
         before.settle(doc, &sources.components)?;
         Ok(key)

@@ -55,6 +55,14 @@ impl Probe {
         let [left, top, right, bottom] = self.find(label).bounds;
         // A row of the browser is as wide as its panel; its text is on the left.
         let at = [left + ((right - left) / 2.).min(60.), (top + bottom) / 2.];
+        self.press_at(at, button)
+    }
+
+    pub(super) fn press_at(
+        &mut self,
+        at: [f32; 2],
+        button: GuiPointerButton,
+    ) -> Vec<GuiShellAction> {
         let mut actions = self.frame(vec![GuiInputEvent::PointerMoved(at)]).actions;
         for pressed in [true, false] {
             let event = GuiInputEvent::PointerButton { button, pressed };

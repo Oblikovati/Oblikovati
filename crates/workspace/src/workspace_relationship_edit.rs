@@ -18,7 +18,8 @@ use std::collections::BTreeSet;
 pub struct RelationshipPreview {
     /// The relationship that the change makes or changes.
     pub key: RelationshipKey,
-    /// The components that move, with their new placement.
+    /// The components that move, with their new placement. A relationship that has a conflict or
+    /// that is suppressed moves nothing, and then this is the place that it asks for.
     pub moved: Vec<(u64, Matrix)>,
     /// The relationships that the solver can no longer hold together with the others.
     pub conflicts: Vec<RelationshipKey>,
@@ -125,8 +126,24 @@ impl<F: DocumentFiles> Workspace<F> {
         change: &RelationshipChange,
     ) -> Result<RelationshipPreview, WorkspaceError> {
         let sources = self.state.assembly_sources(assembly);
-        self.solved_copy(assembly, &sources, change)
-            .map(|(solved, _)| solved)
+        let (mut solved, _) = self.solved_copy(assembly, &sources, change)?;
+        if !solved.conflicts.is_empty() || is_suppressed(change) {
+            solved.moved = self.moved_alone(assembly, &sources, change)?;
+        }
+        Ok(solved)
+    }
+
+    /// The components that move when only the relationship of `change` holds them (#4378).
+    fn moved_alone(
+        &self,
+        assembly: DocumentId,
+        sources: &AssemblySources,
+        change: &RelationshipChange,
+    ) -> Result<Vec<(u64, Matrix)>, WorkspaceError> {
+        let before = self.state.require_assembly(assembly)?.document();
+        let mut alone = before.clone();
+        let _ = AssemblyCommandSlice::connect_alone(&mut alone, sources, change)?;
+        moved_components(before, &alone)
     }
 
     /// Solve a change on a copy of the assembly in front, and give the picture of the copy (#4433).
@@ -213,6 +230,15 @@ impl<F: DocumentFiles> Workspace<F> {
             collides: false,
         };
         Ok((solved, after))
+    }
+}
+
+const fn is_suppressed(change: &RelationshipChange) -> bool {
+    match change {
+        RelationshipChange::Add(request) | RelationshipChange::Replace(_, request) => {
+            request.suppressed
+        }
+        _ => false,
     }
 }
 

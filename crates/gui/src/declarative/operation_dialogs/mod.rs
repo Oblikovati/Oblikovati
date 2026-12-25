@@ -30,6 +30,7 @@ pub mod style_editor;
 mod suppression_notice;
 #[cfg(test)]
 mod tests;
+mod toolbar_options;
 pub mod viewport_menu;
 
 use crate::dockable_lifecycle::DockRegistry;
@@ -65,6 +66,7 @@ pub(crate) struct OperationDialogs {
     relationship: relationship_window::RelationshipWindowUi,
     appearance: appearance::AppearanceUi,
     drive: motion_windows::DriveWindowUi,
+    modify: motion_windows::ModifyWindowUi,
     pattern: pattern_window::PatternWindowUi,
     copies: copy_window::CopyWindowUi,
     analysis: conflict_analysis::ConflictAnalysisUi,
@@ -145,7 +147,7 @@ impl OperationDialogs {
         self.dimension_properties.draw(ui, state, actions);
         self.relationship.draw(ui, state, actions);
         self.appearance.draw(ui, state, actions);
-        motion_windows::draw(&self.drive, ui, state, actions);
+        motion_windows::draw((&self.drive, &mut self.modify), ui, state, actions);
         pattern_window::PatternWindowUi::draw(ui, state, actions);
         self.copies.draw(ui, state, actions);
         conflict_analysis::ConflictAnalysisUi::draw(ui, state, actions);

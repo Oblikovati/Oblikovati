@@ -181,6 +181,23 @@ fn a_protected_joint_refuses_a_relationship_that_takes_its_motion() {
 }
 
 #[test]
+fn a_joint_cannot_have_a_lock_and_a_protection() {
+    let mut assembly = blocks(&[[4.0, 0.0, 0.0]]);
+    join(
+        &mut assembly,
+        METHOD_ASSEMBLY_JOINTS_ADD_SLIDER,
+        "X Axis",
+        2,
+    );
+    let locked = set_state(&mut assembly, json!({"id": 1, "locked": true}));
+    assert_eq!(locked.health, "healthy");
+    let both = set_state(&mut assembly, json!({"id": 1, "protected": true}));
+    assert_eq!(both.health, "inconsistent");
+    let free = set_state(&mut assembly, json!({"id": 1, "locked": false}));
+    assert_eq!(free.health, "healthy");
+}
+
+#[test]
 fn a_drive_turns_the_component_and_a_gear_follows_for_more_than_one_turn() {
     let mut assembly = blocks(&[[4.0, 0.0, 0.0], [0.0, 6.0, 0.0]]);
     join(

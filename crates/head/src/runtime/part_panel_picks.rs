@@ -179,11 +179,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         kind: SelectorKind,
         at: [i32; 2],
     ) -> Result<Option<String>, String> {
+        self.item_beside(None, kind, at)
+    }
+
+    /// The item at the pixel as if the component `other` is not in the assembly.
+    pub(super) fn item_beside(
+        &mut self,
+        other: Option<u64>,
+        kind: SelectorKind,
+        at: [i32; 2],
+    ) -> Result<Option<String>, String> {
         let ((ray, spans), aperture) = self.pick_sight(at)?;
         let line = [ray.origin, ray.direction];
         let found = self
             .workspace
-            .pick_active_item(kind, line, &spans, aperture);
+            .pick_item_beside(other, kind, line, &spans, aperture);
         found.map_err(|cause| cause.to_string())
     }
 

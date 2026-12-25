@@ -50,6 +50,29 @@ impl<F: DocumentFiles> Workspace<F> {
         spans: &[([f64; 2], bool)],
         aperture: [f64; 2],
     ) -> Result<Option<String>, WorkspaceError> {
+        self.pick_item_beside(None, kind, line, spans, aperture)
+    }
+
+    /// As [`Self::pick_active_item`], but the component `other` of the assembly is not there. A
+    /// relationship needs a second component, and two components can be at the same place (#4378).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::SelectorKind;
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let line = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
+    /// let picked = ws.pick_item_beside(Some(1), SelectorKind::Face, line, &[], [0.1, 0.0]);
+    /// assert!(picked.is_err());
+    /// ```
+    pub fn pick_item_beside(
+        &mut self,
+        other: Option<u64>,
+        kind: SelectorKind,
+        line: [[f64; 3]; 2],
+        spans: &[([f64; 2], bool)],
+        aperture: [f64; 2],
+    ) -> Result<Option<String>, WorkspaceError> {
         if self.active_assembly().is_some() {
             let spans = spans.to_vec();
             return self.pick_component_item(
@@ -59,6 +82,7 @@ impl<F: DocumentFiles> Workspace<F> {
                     spans,
                     aperture,
                 },
+                other,
             );
         }
         if kind == SelectorKind::Occurrence {

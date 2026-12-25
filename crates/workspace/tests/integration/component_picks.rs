@@ -111,7 +111,7 @@ fn a_corner_of_the_front_face_is_found_within_the_pick_radius_only() {
     let mut corner = |x: f64, y: f64| {
         let line = [[x, y, 100.0], [0.0, 0.0, -1.0]];
         let all = [([0.0, 1000.0], false)];
-        ws.pick_face_corner(line, &all, [0.1, 0.0]).unwrap()
+        ws.pick_face_corner(None, line, &all, [0.1, 0.0]).unwrap()
     };
     let (face, vertex) = corner(5.05, 0.05).expect("a corner");
     assert!(
@@ -124,4 +124,28 @@ fn a_corner_of_the_front_face_is_found_within_the_pick_radius_only() {
     assert_ne!(other, vertex);
     assert_eq!(corner(6.0, 1.0), None, "the middle of the face");
     assert_eq!(corner(1.0, 1.0), None, "no component is there");
+}
+
+/// Two blocks at the same place: the second origin of a joint is on the other one (#4378).
+#[test]
+fn a_pick_beside_a_component_finds_the_one_at_the_same_place() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = SeqGuids::default();
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "0.171.0");
+    let part = create_block_part(&host, "Block", None);
+    create_document(&host, "assembly", "Top");
+    let blocks = ["Block:1", "Block:2"].map(|name| place(&host, part, name, at_x(0.0)));
+    let line = [[0.05, 0.05, 100.0], [0.0, 0.0, -1.0]];
+    let all = [([0.0, 1000.0], false)];
+    for (index, other) in blocks.into_iter().enumerate() {
+        let own = format!("occurrence/{}/", blocks[1 - index]);
+        for kind in [SelectorKind::Face, SelectorKind::Edge] {
+            let item = ws.pick_item_beside(Some(other), kind, line, &all, [0.1, 0.0]);
+            let item = item.unwrap().expect("an item of the other block");
+            assert!(item.starts_with(&own), "{item}, expected {own}");
+        }
+        let corner = ws.pick_face_corner(Some(other), line, &all, [0.1, 0.0]);
+        let (face, _) = corner.unwrap().expect("a corner of the other block");
+        assert!(face.starts_with(&own), "{face}, expected {own}");
+    }
 }

@@ -448,9 +448,11 @@ fn first_inputs(own: &Parameter) -> GuiDriveInputs {
     };
     let away = |limit: &f64| (limit - own.value).abs();
     let limits = own.limits.into_iter().flatten();
-    // Only a joint has a motion between its limits; the limits of a constraint hold its value.
     let farthest = limits.max_by(|a, b| away(a).total_cmp(&away(b)));
-    let end = farthest.filter(|limit| own.is_motion() && away(limit) > 0.0);
+    // Only a joint has a motion between its limits; the limits of a constraint hold its value. One
+    // limit gives no range, but a motion past it goes back to it (#4378).
+    let has_range = own.limits.iter().all(Option::is_some) || !own.permits(own.value);
+    let end = farthest.filter(|limit| own.is_motion() && has_range && away(limit) > 0.0);
     GuiDriveInputs {
         start: value_text(own.value, own.unit),
         end: value_text(end.unwrap_or(own.value + ten), own.unit),

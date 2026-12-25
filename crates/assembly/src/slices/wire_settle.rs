@@ -25,6 +25,8 @@ pub(super) struct Before {
     joints: Vec<JointInfo>,
     joint_extras: BTreeMap<u64, JointExtras>,
     occurrences: Vec<AssemblyOccurrenceRecipe>,
+    /// The joint that a window made after this state.
+    pub(super) placed: Option<u64>,
 }
 
 impl Before {
@@ -36,6 +38,7 @@ impl Before {
             joints: state.joints.clone(),
             joint_extras: state.joint_extras.clone(),
             occurrences: doc.occurrences().to_vec(),
+            placed: None,
         }
     }
 
@@ -68,6 +71,7 @@ impl Before {
             travels: self.travels(doc),
             limited: self.limited(doc),
             oriented: self.oriented(doc),
+            placed: self.placed,
             moved: self.moved(doc),
         };
         settle(doc, components, &change)?;

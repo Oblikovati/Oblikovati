@@ -8,7 +8,7 @@ use super::{
 };
 use crate::runtime::DesktopRuntime;
 use oblikovati_foundation::DocumentId;
-use oblikovati_gui::{GuiConstraintKind, GuiModifyField, GuiModifyWindow};
+use oblikovati_gui::{GuiConstraintKind, GuiJointKind, GuiModifyField, GuiModifyWindow};
 use oblikovati_workspace::{
     DocumentFiles, RelationshipChange, RelationshipKey, RelationshipRecord,
 };
@@ -38,6 +38,13 @@ impl Parameter {
             (Some(first), Some(last)) => (first.min(last)..=first.max(last)).contains(&value),
             _ => first.is_none_or(|low| value >= low) && last.is_none_or(|high| value <= high),
         }
+    }
+
+    /// A motion between two limits stays there. With only one limit the user can go past it, and
+    /// the joint keeps that limit (#4378).
+    fn refuses(&self, value: f64) -> bool {
+        let is_closed = self.limits.iter().all(Option::is_some);
+        self.is_motion() && is_closed && !self.permits(value)
     }
 
     fn expected_range(&self, text: &str) -> String {
@@ -73,9 +80,10 @@ pub(super) fn parameters(record: &RelationshipRecord) -> Vec<Parameter> {
             vec![own(info.value, [minimum, maximum])]
         }
         RelationshipRecord::Joint { info, .. } => {
-            let mut found = vec![own(info.gap, [None; 2])];
-            found.extend(motions(draft.kind, info));
-            found
+            // The origins of a ball joint are always together, thus it has no gap.
+            let has_gap = draft.kind != GuiConstraintKind::Joint(GuiJointKind::Ball);
+            let gap = has_gap.then(|| own(info.gap, [None; 2]));
+            gap.into_iter().chain(motions(draft.kind, info)).collect()
         }
     }
 }
@@ -260,7 +268,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .workspace
                 .assembly_quantity(window.assembly, text, own.unit);
             let value = read.map_err(|cause| (index, cause.to_string()))?;
-            if !is_same && own.is_motion() && !own.permits(value) {
+            if !is_same && own.refuses(value) {
                 return Err((index, own.expected_range(text)));
             }
             if !is_same {

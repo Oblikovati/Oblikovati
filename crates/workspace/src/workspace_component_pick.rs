@@ -87,11 +87,12 @@ impl<F: DocumentFiles> Workspace<F> {
         &mut self,
         kind: SelectorKind,
         sight: &ViewSight,
+        other: Option<u64>,
     ) -> Result<Option<String>, WorkspaceError> {
         if is_sketch_kind(kind) {
             return self.sketch_item_of_assembly(kind, sight);
         }
-        let shown = self.shown_components()?;
+        let shown = self.shown_beside(other)?;
         if kind == SelectorKind::Edge {
             return self.edge_of_component(&shown, sight);
         }
@@ -175,6 +176,16 @@ impl<F: DocumentFiles> Workspace<F> {
     pub(crate) fn shown_components(&mut self) -> Result<Vec<EvaluatedOccurrence>, WorkspaceError> {
         let id = self.picked_assembly()?;
         self.shown_components_of(id)
+    }
+
+    /// The shown components without `other`.
+    pub(crate) fn shown_beside(
+        &mut self,
+        other: Option<u64>,
+    ) -> Result<Vec<EvaluatedOccurrence>, WorkspaceError> {
+        let mut shown = self.shown_components()?;
+        shown.retain(|placed| other.is_none_or(|other| placed.occurrence_path[0] != other));
+        Ok(shown)
     }
 
     pub(crate) fn shown_components_of(

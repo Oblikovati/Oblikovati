@@ -13,19 +13,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// closed edge has one vertex, where the kernel starts it; a click there means the edge.
     pub(super) fn joint_corner(
         &mut self,
+        other: Option<u64>,
         position: [i32; 2],
     ) -> Result<Option<GuiRelationshipSide>, String> {
         let is_wanted = self.relationship_draft().is_some_and(takes_origin);
         if !is_wanted {
             return Ok(None);
         }
-        let edge = self.item_at(SelectorKind::Edge, position)?;
+        let edge = self.item_beside(other, SelectorKind::Edge, position)?;
         if edge.is_some_and(|edge| self.is_closed_edge(&edge)) {
             return Ok(None);
         }
         let ((ray, spans), aperture) = self.pick_sight(position)?;
         let line = [ray.origin, ray.direction];
-        let corner = self.workspace.pick_face_corner(line, &spans, aperture);
+        let corner = self
+            .workspace
+            .pick_face_corner(other, line, &spans, aperture);
         let Some((face, point)) = corner.map_err(|cause| cause.to_string())? else {
             return Ok(None);
         };

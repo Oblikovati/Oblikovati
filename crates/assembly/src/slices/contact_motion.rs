@@ -42,7 +42,7 @@ impl AssemblyCommandSlice {
         let from = doc.find_occurrence(component)?.placement();
         let from = from.map_err(|cause| wire_err("placement", cause))?;
         let Some(step) = contact_step(doc, &sources.components)? else {
-            return Ok(to.clone());
+            return Ok(*to);
         };
         let way = Way {
             doc,
@@ -75,7 +75,7 @@ impl Way<'_> {
             }
             free = next;
         }
-        Ok(self.to.clone())
+        Ok(*self.to)
     }
 
     fn length(&self) -> f64 {
@@ -96,7 +96,7 @@ impl Way<'_> {
 
     /// The turn of the end, at a part of the way.
     fn at(&self, part: f64) -> Matrix {
-        let mut placed = self.to.clone();
+        let mut placed = *self.to;
         for cell in [3, 7, 11] {
             let start = self.from.cells[cell];
             placed.cells[cell] = start + (self.to.cells[cell] - start) * part;

@@ -211,6 +211,46 @@ fn an_accepted_drive_past_the_limits_removes_them() {
     assert_ne!(joint["limits"]["hasLinearMax"], json!(true), "{joint}");
 }
 
+/// One limit gives the drive no range, but a joint past it goes back to it (#4378).
+#[test]
+fn one_limit_is_the_end_of_a_drive_only_for_a_joint_past_it() {
+    let _lease = crate::test_context::acquire();
+    for (slide, expected) in [(0.0, "10.000 mm"), (1.0, "5.000 mm")] {
+        let mut rt = runtime_over_two_boxes();
+        place_joint(&mut rt, GuiJointKind::Slider);
+        let args = json!({"id": 1, "limits": {"hasLinearMax": true, "linearMax": 0.5}});
+        let _ = call_wire(&mut rt, METHOD_ASSEMBLY_JOINTS_SET_LIMITS, args);
+        let args = json!({"id": 1, "linearPosition": slide});
+        let _ = call_wire(&mut rt, METHOD_ASSEMBLY_JOINTS_SET_STATE, args);
+        open(
+            &mut rt,
+            GuiRelationshipId::Joint(1),
+            GuiRelationshipChoice::Drive,
+        );
+        assert_eq!(drive(&mut rt).inputs.end, expected, "from {slide} cm");
+    }
+}
+
+/// Only two limits together make a range that Modify keeps (#4378).
+#[test]
+fn modify_goes_past_the_only_limit_and_keeps_it() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_two_boxes();
+    place_joint(&mut rt, GuiJointKind::Slider);
+    let args = json!({"id": 1, "limits": {"hasLinearMax": true, "linearMax": 0.5}});
+    let _ = call_wire(&mut rt, METHOD_ASSEMBLY_JOINTS_SET_LIMITS, args);
+    let id = GuiRelationshipId::Joint(1);
+    open(&mut rt, id, GuiRelationshipChoice::Modify);
+    ask(&mut rt, GuiMotionAction::Field(1, "6 mm".into()));
+    let shown = modify(&mut rt);
+    assert!(shown.can_accept && !shown.fields[1].is_wrong, "{shown:?}");
+    ask(&mut rt, GuiMotionAction::Accept);
+    let joint = joints(&mut rt).remove(0);
+    let slide = joint["linearPosition"].as_f64().unwrap();
+    assert!((slide - 0.6).abs() < 1e-9, "{joint}");
+    assert_eq!(joint["limits"]["hasLinearMax"], json!(true));
+}
+
 type Triangles = Vec<[[f32; 3]; 3]>;
 
 fn shown_triangles(rt: &Runtime) -> Triangles {

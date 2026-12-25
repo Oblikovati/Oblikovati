@@ -3,13 +3,16 @@
 
 use super::{
     assembly_panel_picks_tests::{Runtime, placed, position, runtime_over_two_boxes},
+    call_wire,
     part_panel_picks_tests::{click_at, frame},
     relationship_window_tests::{change, choose},
 };
+use oblikovati_api::wire::METHOD_ASSEMBLY_TRANSFORM;
 use oblikovati_gui::{
     GuiBrowserChoice, GuiConstraintDraft, GuiRelationshipAction, GuiRelationshipChoice,
     GuiRelationshipId, GuiShellAction,
 };
+use serde_json::json;
 
 /// The corner of the second box at (2.5, 0), and the corner of the first box at (2, 1). Each click
 /// is on the face beside the corner.
@@ -141,4 +144,24 @@ fn automatic_playing_stays_cleared_in_the_next_window() {
     rt.handle_shell_action(&GuiShellAction::Relationship(GuiRelationshipAction::Close));
     rt.start_command("Assembly.Joint").unwrap();
     assert!(draft(&mut rt).joint.plays_by_hand);
+}
+
+/// The first component hides the second one, which has the same place (#4378).
+#[test]
+fn the_second_origin_is_on_the_other_component_at_the_same_place() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_two_boxes();
+    let flat = [
+        1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
+    ];
+    let args = json!({"id": 2, "transform": flat});
+    let _ = call_wire(&mut rt, METHOD_ASSEMBLY_TRANSFORM, args);
+    rt.start_command("Assembly.Joint").unwrap();
+    frame(&mut rt);
+    click_at(&mut rt, [1.98, 0.98]);
+    click_at(&mut rt, [0.02, 0.02]);
+    let sides = draft(&mut rt).sides;
+    let components: Vec<u64> = sides.iter().flatten().map(|side| side.component).collect();
+    assert_eq!(components.len(), 2, "{sides:?}");
+    assert_ne!(components[0], components[1], "{sides:?}");
 }

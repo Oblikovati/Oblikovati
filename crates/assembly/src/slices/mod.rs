@@ -9,6 +9,7 @@ mod pattern_components;
 mod pattern_followers;
 mod pattern_layout;
 mod relationship;
+mod relationship_alone;
 mod spec;
 mod specs_ext;
 mod tool;

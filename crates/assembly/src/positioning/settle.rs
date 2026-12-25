@@ -51,6 +51,9 @@ pub(crate) struct Change {
     pub(crate) limited: Vec<(u64, JointVariable)>,
     /// The joints with a new orientation.
     pub(crate) oriented: Vec<u64>,
+    /// A new joint of the window. Its origins come together, because the window shows zero for each
+    /// of its motions (#4378).
+    pub(crate) placed: Option<u64>,
     /// The component that the user moved. It stays there when nothing else fixes its group.
     pub(crate) moved: Option<u64>,
 }
@@ -123,7 +126,40 @@ fn settle_cluster(
         reached = next.flatten().ok_or_else(|| out_of_reach(&pin))?;
         held.push(pin);
     }
-    Ok(reached)
+    Ok(at_rest(&problem, change.placed, reached, held))
+}
+
+/// Move the new joint to zero in each motion that has no position yet, or to its limit when zero is
+/// past it. A motion that another relationship holds keeps its place.
+fn at_rest(
+    problem: &Problem<'_>,
+    placed: Option<u64>,
+    mut reached: Placements,
+    mut held: Vec<Pin>,
+) -> Placements {
+    let model = problem.model;
+    let own = |id: &u64| {
+        let mut kept = problem.relations.iter();
+        kept.any(|index| model.relations[*index].id == RelationId::Joint(*id))
+    };
+    let Some(joint) = placed.filter(own).and_then(|id| model.joints.get(&id)) else {
+        return reached;
+    };
+    for variable in joint_variables(&joint.row.type_) {
+        let pin = Pin {
+            joint: joint.row.id,
+            variable: *variable,
+            value: joint.violated_bound(*variable, 0.0).unwrap_or(0.0),
+        };
+        if held.iter().any(|own| own.is_same_motion(&pin)) {
+            continue;
+        }
+        if let Some(next) = problem.travel(&reached, &held, pin) {
+            reached = next;
+            held.push(pin);
+        }
+    }
+    reached
 }
 
 fn own_pins(model: &Model, cluster: &Cluster, change: &Change) -> Vec<Pin> {

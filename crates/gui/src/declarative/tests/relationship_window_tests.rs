@@ -38,8 +38,12 @@ fn probe(window: GuiRelationshipWindow) -> Probe {
 }
 
 fn asked(probe: &mut Probe, label: &str) -> Vec<GuiRelationshipAction> {
-    let actions = probe.press(label, GuiPointerButton::Left).into_iter();
+    own_actions(probe.press(label, GuiPointerButton::Left))
+}
+
+fn own_actions(actions: Vec<GuiShellAction>) -> Vec<GuiRelationshipAction> {
     actions
+        .into_iter()
         .filter_map(|action| match action {
             GuiShellAction::Relationship(action) => Some(action),
             _ => None,
@@ -48,9 +52,13 @@ fn asked(probe: &mut Probe, label: &str) -> Vec<GuiRelationshipAction> {
 }
 
 fn changed(probe: &mut Probe, label: &str) -> GuiConstraintDraft {
-    match asked(probe, label).into_iter().next() {
+    changed_draft(asked(probe, label))
+}
+
+fn changed_draft(asked: Vec<GuiRelationshipAction>) -> GuiConstraintDraft {
+    match asked.into_iter().next() {
         Some(GuiRelationshipAction::Change(draft)) => *draft,
-        other => panic!("{label}: expected changed inputs, got {other:?}"),
+        other => panic!("expected changed inputs, got {other:?}"),
     }
 }
 
@@ -128,13 +136,13 @@ fn the_warning_waits_for_an_answer() {
     let mut open = window();
     open.conflict = Some(GuiRelationshipConflict {
         count: 1,
-        unsuppress: false,
+        undo: None,
     });
     let mut probe = probe(open.clone());
     let answer = GuiRelationshipAction::Answer;
     let accept = asked(&mut probe, "Accept the relationship");
     assert_eq!(accept, [answer(GuiConflictAnswer::Accept)]);
-    open.conflict.as_mut().unwrap().unsuppress = true;
+    open.conflict.as_mut().unwrap().undo = Some("Undo this change to suppression status");
     probe.request.commands.relationship_window = Some(open);
     let undo = asked(&mut probe, "Undo this change to suppression status");
     assert_eq!(undo, [answer(GuiConflictAnswer::Cancel)]);
@@ -224,4 +232,63 @@ fn animate_waits_for_the_origins_and_automatic_playing_can_be_cleared() {
     probe.request.commands.relationship_window = Some(open);
     let animate = [GuiRelationshipAction::Animate];
     assert_eq!(asked(&mut probe, "Animate"), animate);
+}
+
+/// The window fills an empty position in its first frame, which is a change too.
+fn fill_positions(draft: &mut GuiConstraintDraft) {
+    draft.joint.angular.current = "0.00 deg".into();
+    draft.joint.linear.current = "0.000 mm".into();
+}
+
+/// Press the check box of the turn; the slide has one with the same name below it.
+fn changed_turn(probe: &mut Probe, end: &str) -> GuiConstraintDraft {
+    let [left, ..] = probe.find(end).bounds;
+    let [_, top, _, bottom] = probe.find(&format!("Angular {end}")).bounds;
+    let at = [left + 8., (top + bottom) / 2.];
+    changed_draft(own_actions(probe.press_at(at, GuiPointerButton::Left)))
+}
+
+/// A turn has both limits or none, and an end that comes back has its earlier text (#4378).
+#[test]
+fn one_check_box_turns_both_limits_of_a_turn_on_and_off() {
+    let _lease = crate::test_context::acquire();
+    let mut open = window();
+    let draft = open.draft.as_mut().unwrap();
+    draft.kind = GuiConstraintKind::Joint(GuiJointKind::Rotational);
+    draft.joint.shows_limits = true;
+    fill_positions(draft);
+    draft.joint.angular.start = Some("-30 deg".into());
+    draft.joint.angular.end = Some("30 deg".into());
+    let mut probe = probe(open.clone());
+    let off = changed_turn(&mut probe, "Start");
+    let angular = &off.joint.angular;
+    assert_eq!((&angular.start, &angular.end), (&None, &None));
+    open.draft = Some(off);
+    probe.request.commands.relationship_window = Some(open);
+    let shown = probe.find("Angular End");
+    assert_eq!(
+        (shown.enabled, shown.value.as_deref()),
+        (false, Some("30 deg"))
+    );
+    let on = changed_turn(&mut probe, "End").joint.angular;
+    let texts = [on.start.as_deref(), on.end.as_deref()];
+    assert_eq!(texts, [Some("-30 deg"), Some("30 deg")]);
+}
+
+#[test]
+fn a_slide_can_have_one_limit() {
+    let _lease = crate::test_context::acquire();
+    let mut open = window();
+    let draft = open.draft.as_mut().unwrap();
+    draft.kind = GuiConstraintKind::Joint(GuiJointKind::Slider);
+    draft.joint.shows_limits = true;
+    fill_positions(draft);
+    let mut probe = probe(open);
+    let shown = probe.find("Linear Start");
+    assert_eq!(
+        (shown.enabled, shown.value.as_deref()),
+        (false, Some("0.000 mm"))
+    );
+    let linear = changed(&mut probe, "Start").joint.linear;
+    assert_eq!((linear.start, linear.end), (Some("0.000 mm".into()), None));
 }

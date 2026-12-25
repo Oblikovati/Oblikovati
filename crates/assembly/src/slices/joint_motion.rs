@@ -58,18 +58,41 @@ pub(super) fn move_joint(
     key: RelationshipKey,
     [gap, linear, angular]: [Option<f64>; 3],
 ) -> Result<RelationshipKey, DomainError> {
-    let RelationshipKey::Joint(id) = key else {
-        let expected = format!("a joint that can move, got {key:?}");
-        return Err(wire::wire_err("relationship", expected));
-    };
-    let args = SetJointStateArgs {
-        id,
+    let state = SetJointStateArgs {
         gap: gap.map(Box::new),
         linear_position: linear.map(Box::new),
         angular_position: angular.map(Box::new),
         ..SetJointStateArgs::default()
     };
-    let json = wire::encode_json(&args)?;
+    set_state(doc, sources, key, state)
+}
+
+/// Change the lock and the protection of a joint.
+pub(super) fn guard_joint(
+    doc: &mut AssemblyDocument,
+    sources: &AssemblySources,
+    key: RelationshipKey,
+    [locked, protected]: [Option<bool>; 2],
+) -> Result<RelationshipKey, DomainError> {
+    let state = SetJointStateArgs {
+        locked: locked.map(Box::new),
+        protected: protected.map(Box::new),
+        ..SetJointStateArgs::default()
+    };
+    set_state(doc, sources, key, state)
+}
+
+fn set_state(
+    doc: &mut AssemblyDocument,
+    sources: &AssemblySources,
+    key: RelationshipKey,
+    state: SetJointStateArgs,
+) -> Result<RelationshipKey, DomainError> {
+    let RelationshipKey::Joint(id) = key else {
+        let expected = format!("a joint, got {key:?}");
+        return Err(wire::wire_err("relationship", expected));
+    };
+    let json = wire::encode_json(&SetJointStateArgs { id, ..state })?;
     let _ = wire::apply_command(doc, sources, METHOD_ASSEMBLY_JOINTS_SET_STATE, &json)?;
     Ok(key)
 }

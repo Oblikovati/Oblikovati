@@ -105,3 +105,19 @@ fn a_wrong_text_cannot_be_accepted() {
     assert_eq!(asked(&mut probe, "Accept"), [GuiMotionAction::Accept]);
     assert_eq!(asked(&mut probe, "Cancel"), [GuiMotionAction::Close]);
 }
+
+/// The menu of the mini-toolbar (#4378).
+#[test]
+fn the_options_of_modify_pin_it_fade_it_and_close_it() {
+    let _lease = crate::test_context::acquire();
+    let open = GuiModifyWindow {
+        name: "Slider:1".into(),
+        is_joint: true,
+        ..Default::default()
+    };
+    let mut probe = probe(GuiMotionWindow::Modify(open));
+    assert!(asked(&mut probe, "Options").is_empty());
+    assert!(probe.find("Pin Mini-Toolbar Position").enabled);
+    assert!(probe.find("Auto Fade").enabled);
+    assert_eq!(asked(&mut probe, "Close"), [GuiMotionAction::Close]);
+}
