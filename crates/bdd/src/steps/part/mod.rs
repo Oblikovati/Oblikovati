@@ -7,6 +7,7 @@ mod part_viewport;
 pub(crate) use part_viewport::part_viewport_center;
 mod preview_view;
 mod shared;
+pub(crate) use shared::replace_part_field_text;
 mod shared_fixtures;
 mod solid_pick;
 mod widget_wait;

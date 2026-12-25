@@ -190,6 +190,14 @@ pub(super) fn add(world: &mut BddWorld, names: &[&str]) {
     }
 }
 
+/// Put a command in the custom panel of the Tools tab, as a user does it in the dialog.
+pub(crate) fn add_user_command(world: &mut BddWorld, name: &str) {
+    open_from(world, "Tools");
+    add(world, &[name]);
+    press(world, "OK");
+    wait_closed(world);
+}
+
 pub(super) fn remove(world: &mut BddWorld, names: &[&str]) {
     for name in names {
         let before = CustomizeView::read(world)

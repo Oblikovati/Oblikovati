@@ -347,6 +347,10 @@ mod sketch_formats;
 
 mod panel_overflow;
 
+mod area_and_face_menu;
+
 mod icon_commands;
+
+mod tabs_and_tips;
 
 mod command_menu;

@@ -50,9 +50,6 @@ pub(super) fn draw(
         );
         return;
     }
-    if panel == RibbonPanel::Create {
-        return;
-    }
     let Some(entries) = additional_icon_entries(panel) else {
         return;
     };
@@ -133,7 +130,7 @@ pub(super) fn normal_expansion_height(
     panel: RibbonPanel,
     customization: &crate::application::ribbon_customization::RibbonCustomization,
 ) -> Option<f32> {
-    let rows = if matches!(panel, RibbonPanel::ToolOptions | RibbonPanel::Create) {
+    let rows = if panel == RibbonPanel::ToolOptions {
         2
     } else {
         additional_icon_entries(panel)?
@@ -219,6 +216,10 @@ fn additional_icon_entries(
             ("Fill Voids", Glyph::FillVoids),
             ("Define Envelopes", Glyph::Envelope),
         ],
+        RibbonPanel::Create => &[
+            ("Create Block", Glyph::CreateBlock),
+            ("Precise Input", Glyph::PreciseInput),
+        ],
         RibbonPanel::Constrain => &[
             ("Edit Coordinate System", Glyph::WorkCoordinateSystem),
             ("Constraint Inference Scope", Glyph::ConstraintScope),
@@ -294,6 +295,8 @@ fn additional_action(label: &str) -> Option<GuiShellAction> {
         "Split" => Some(GuiShellAction::Command("Modify.Split")),
         "Mark" => Some(GuiShellAction::Command("Modify.Mark")),
         "Finish" => Some(GuiShellAction::Command("Modify.Finish")),
+        "Create Block" => Some(GuiShellAction::Command("Sketch.CreateBlock")),
+        "Precise Input" => Some(GuiShellAction::OpenPreciseInput),
         "Constraint Inference Scope" => Some(GuiShellAction::OpenInferenceScope),
         "Geometry Format" => Some(GuiShellAction::Command("Sketch.Format")),
         "Region Properties" => Some(GuiShellAction::Command("Sketch.RegionProperties")),
@@ -305,6 +308,27 @@ fn additional_action(label: &str) -> Option<GuiShellAction> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The additional commands of the sketch panel "Create" were an empty window (#4429).
+    #[test]
+    fn each_additional_sketch_command_has_an_action() {
+        let entries = additional_icon_entries(RibbonPanel::Create).unwrap();
+        let labels: Vec<_> = entries.iter().map(|it| it.0).collect();
+        assert_eq!(labels, ["Create Block", "Precise Input"]);
+        assert!(labels.iter().all(|it| additional_action(it).is_some()));
+    }
+    #[test]
+    fn precise_input_waits_for_a_sketch_tool() {
+        let mut state = GuiCommandState {
+            document: Some(1),
+            active_sketch: Some(oblikovati_foundation::DocumentSketchId(1)),
+            sketch_at_ready: true,
+            ..Default::default()
+        };
+        let action = additional_action("Precise Input").unwrap();
+        assert!(!action.dispatchable(&state));
+        state.sketch_at_ready = false;
+        assert!(action.dispatchable(&state));
+    }
     #[test]
     fn expanded_commands_keep_their_real_actions() {
         assert_eq!(

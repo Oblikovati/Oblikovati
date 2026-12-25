@@ -13,6 +13,7 @@ pub use live_shell::{
 };
 pub(crate) use ribbon_panels::click_free_space;
 
+pub(crate) mod appearance;
 mod documents_file_group;
 mod model_browser_group;
 mod ribbon_assets_props_group;

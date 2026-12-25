@@ -156,9 +156,8 @@ pub(crate) fn draw_panel_content(
             return clicked;
         }
         RibbonPanel::ToolOptions => {
-            return appearance_tools::options(ui, origin, state, owners);
+            return appearance_tools::options(ui, origin, state, owners, actions);
         }
-        RibbonPanel::ToolAssets => {}
         RibbonPanel::ToolClipboard | RibbonPanel::ToolMeasure => {
             crate::ribbon_panels::builtin::draw(ui, panel, state, owners, actions, false);
         }

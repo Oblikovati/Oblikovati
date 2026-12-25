@@ -108,6 +108,7 @@ pub(crate) fn draw_panels(
     actions: &mut Vec<GuiShellAction>,
 ) {
     layout.pending_layout = false;
+    let shown = display.temporary;
     layout.context_title = None;
     layout.use_appearance(display.appearance);
     layout.additional.use_document(state.document);
@@ -145,6 +146,7 @@ pub(crate) fn draw_panels(
             layout.additional.clear();
         }
     }
+    layout.pending_layout |= display.temporary != shown;
 }
 fn full_row(context: &mut PanelDrawContext<'_>, tab: RibbonTab, layout: &mut RibbonPanelLayout) {
     let ui = context.ui;

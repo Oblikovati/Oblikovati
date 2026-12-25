@@ -32,6 +32,7 @@ pub struct ShellBddState {
     pub marks_before: BTreeMap<String, bool>,
     /// The staged commands that the last step changed; "its" and "both" in a step mean them.
     pub rows_in_hand: Vec<String>,
+    pub(crate) appearance: crate::steps::shell::appearance::AppearanceMemory,
 }
 
 /// 2D and 3D sketch authoring state tracked across sketch BDD steps.

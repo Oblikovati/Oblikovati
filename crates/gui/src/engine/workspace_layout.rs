@@ -22,15 +22,18 @@ impl GuiFrameEngine {
             commands,
             self.home.active,
         );
-        self.workspace.part_context_open = self.part_context_open && commands.model_face_chosen;
+        let menu_shown = self.declarative.operation_dialogs.viewport_menu_shown();
+        self.workspace.part_context_open = menu_shown && commands.model_face_chosen;
         let _ = first_home;
         false
     }
 
-    pub(super) fn sync_tool_visibility(&mut self) {
+    pub(super) fn sync_tool_visibility(&mut self, commands: &crate::GuiCommandState) {
+        let appearance = commands.appearance.as_ref();
         self.workspace.tool_visibility = crate::application::workspace_layout::ToolVisibility {
-            material: false,
-            appearance: false,
+            material: self.active_shell_panel()
+                == Some(crate::ShellPanelKind::MaterialAppearanceBrowser),
+            appearance: appearance.is_some_and(|windows| windows.browser.is_some()),
             parameters: self.parameter_editor.is_open(),
             selection_filter: self.selection_filter.is_open(),
             history: self.history_browser.is_open(),
@@ -229,13 +232,13 @@ mod tests {
         engine.parameter_editor.set_open(true);
         engine.selection_filter.set_open(true);
         engine.history_browser.set_open(true);
-        engine.sync_tool_visibility();
+        engine.sync_tool_visibility(&Default::default());
         let visible = engine.workspace.tool_visibility;
         assert!(visible.parameters && visible.selection_filter && visible.history);
         engine.parameter_editor.set_open(false);
         engine.selection_filter.set_open(false);
         engine.history_browser.set_open(false);
-        engine.sync_tool_visibility();
+        engine.sync_tool_visibility(&Default::default());
         assert_eq!(engine.workspace.tool_visibility, Default::default());
     }
 }

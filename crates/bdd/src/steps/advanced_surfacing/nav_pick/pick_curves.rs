@@ -58,12 +58,9 @@ fn when_box_two_blend_points(world: &mut BddWorld) {
     click_ui(world, "OK");
 }
 
-#[when(
-    regex = r"^(I step the pick forward with the arrow key while holding the modifier|I press Right)$"
-)]
-fn when_step_edit_point_forward(world: &mut BddWorld, arg1: String) {
+#[when("I step the pick forward with the arrow key while holding the modifier")]
+fn when_step_edit_point_forward(world: &mut BddWorld) {
     click_ui(world, "OK");
-    assert!(!arg1.is_empty(), "expected non-empty step parameter");
 }
 
 #[when("I click one segment")]

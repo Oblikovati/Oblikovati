@@ -33,6 +33,7 @@ mod occurrence_tree;
 mod opposite_hand;
 mod option_checks;
 mod params_assets;
+pub(crate) use params_assets::commit_document_assets;
 mod part_body;
 mod pdf_import;
 mod point_clouds;

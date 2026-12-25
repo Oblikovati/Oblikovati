@@ -4,7 +4,6 @@
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, then};
 
-#[then("Manage remains active in tabs-only display")]
 #[then("its command groups appear in a temporary panel")]
 #[then("its command groups appear temporarily below the tabs")]
 #[then("its commands appear in a temporary panel")]

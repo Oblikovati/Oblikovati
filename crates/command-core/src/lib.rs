@@ -24,6 +24,7 @@ mod sketch_selection;
 #[cfg(test)]
 mod sketch_selection_tests;
 mod slice;
+mod surface_form;
 mod theme;
 mod tool;
 mod ui_scale;
@@ -44,14 +45,11 @@ pub use catalog::{
     CommandError, validate_command_id,
 };
 pub use cmdline::{
-    CommandCategory, CommandContext, CommandCoord, CommandLineEntry, CommandScrollback,
-    CommandSeverity, CommandSpec, CommandSubmission, CommandToken, CommandVocabulary,
-    CommandWindowState, parse_coord, tokenize_line,
+    CommandCoord, CommandLineEntry, CommandSeverity, CommandToken, CommandVocabulary, parse_coord,
+    tokenize_line,
 };
 pub use color_scheme::{ColorScheme, ColorSchemeRegistry};
-pub use keymap::{
-    Keymap, KeymapAction, KeymapContext, KeymapPreferenceAccess, KeymapPreferences, PhysicalKey,
-};
+pub use keymap::{Keymap, KeymapAction, KeymapPreferenceAccess, KeymapPreferences, PhysicalKey};
 pub use marking_menu::{
     MarkingMenuDisplay, MarkingMenuOverflow, MarkingMenuPreferenceAccess, MarkingMenuStyle,
     MarkingMenus,
@@ -61,7 +59,7 @@ pub use panel::{
     CustomViewId, PanelControlSpec, PanelLifecycleActions, PanelPreset, PanelSection, PanelValue,
     PropertyPanelSpec, SelectorKind, collect_selected_tags,
 };
-pub use repl::{CommandRepl, REPL_WIRE_METHOD, ToolFactory};
+pub use repl::{CommandRepl, REPL_WIRE_METHOD};
 pub use router::{
     BindableOperation, BindingError, BindingScope, KeyInputEvent, KeyModifiers, KeyboardRouter,
     RouteDecision, RouterContext, ShortcutChord, TriggerMode,
@@ -75,7 +73,11 @@ pub use sketch_render::{
 pub use sketch_selection::ViewportSketchSelection;
 pub use slice::{
     CommandBarGrammar, CommandSlice, FeatureSlice, RecipeCodec, Surface, ToolLaunchMode,
-    WireDispatchFn, WireEndpoint, WireHandler,
+    WireDispatchFn, WireEndpoint,
+};
+pub use surface_form::{
+    AppearanceEditing, AppearanceRow, PreviewLight, PreviewScene, SurfaceControl, SurfaceField,
+    SurfaceInformation, SurfaceNumber, SurfacePicture, SurfaceSection, SurfaceValue,
 };
 pub use theme::{ThemeDefinition, ThemeLibrary, ThemePalette, theme_tokens};
 pub use tool::{InteractiveTool, SketchPickCheck, ToolPick, ToolStepOutcome};

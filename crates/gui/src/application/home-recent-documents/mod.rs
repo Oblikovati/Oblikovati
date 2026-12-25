@@ -88,7 +88,6 @@ pub(crate) struct HomeWorkspace {
 pub(crate) struct HomeRequests {
     pub new_document: bool,
     pub open_document: bool,
-    pub open_projects: bool,
     pub file_properties: Option<String>,
 }
 impl HomeWorkspace {

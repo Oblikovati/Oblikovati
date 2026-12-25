@@ -4,7 +4,7 @@
 use super::common::*;
 use crate::steps::expect;
 use crate::world::BddWorld;
-use cucumber::{given, then, when};
+use cucumber::{then, when};
 
 #[then("an additional command area opens below the panel over the viewport")]
 fn additional_below(_world: &mut BddWorld) {
@@ -30,10 +30,4 @@ fn pinned_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
 #[then("the additional command area is no longer open")]
 fn area_closed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     expect::not_implemented(&step.value);
-}
-
-#[given("the Modify additional-command area is unpinned and closed")]
-fn modify_starts_unpinned(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
 }

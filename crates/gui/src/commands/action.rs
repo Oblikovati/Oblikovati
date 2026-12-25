@@ -219,6 +219,8 @@ pub enum GuiShellAction {
     CloseComponentProperties,
     /// Place Constraint, Edit Constraint, and the warning of the solver.
     Relationship(crate::GuiRelationshipAction),
+    /// The Appearance Browser and the editors that it opens.
+    Appearance(crate::GuiAppearanceAction),
     /// Drive and Modify of a relationship.
     Motion(crate::GuiMotionAction),
     /// Relationship Conflict Analysis.

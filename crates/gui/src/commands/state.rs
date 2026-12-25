@@ -95,6 +95,8 @@ pub struct GuiCommandState {
     pub dimension_properties: Option<crate::GuiDimensionProperties>,
     /// Place Constraint or Edit Constraint, or its warning, is open.
     pub relationship_window: Option<crate::GuiRelationshipWindow>,
+    /// The Appearance Browser, the Appearance Editor, or its Texture Editor is open.
+    pub appearance: Option<std::sync::Arc<crate::GuiAppearanceWindows>>,
     /// The Drive or the Modify window of a relationship is open.
     pub motion_window: Option<crate::GuiMotionWindow>,
     /// Relationship Conflict Analysis is open.

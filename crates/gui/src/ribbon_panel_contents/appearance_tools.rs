@@ -40,6 +40,7 @@ pub(super) fn options(
     origin: [f32; 2],
     state: &GuiCommandState,
     owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
+    actions: &mut Vec<GuiShellAction>,
 ) -> bool {
     let icons = owners.icons;
     let normal = icons.appearance == crate::ribbon_command_layout::RibbonAppearance::Normal;
@@ -75,8 +76,8 @@ pub(super) fn options(
         crate::ribbon_key_tips::badge(ui, "OD");
     }
     drop(disabled);
-    if document && let Some(id) = state.document {
-        owners.preferences.request_document(id);
+    if document {
+        actions.push(crate::ShellPanelKind::DocumentSettings.open_action());
     }
     let (mut position, size) = icons.appearance.cell(2);
     if normal {

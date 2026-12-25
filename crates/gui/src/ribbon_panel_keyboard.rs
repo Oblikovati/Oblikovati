@@ -36,9 +36,11 @@ impl RibbonPanelLayout {
     }
     pub(crate) fn close_unpinned_additional(&mut self) {
         self.additional.close_unpinned();
+        self.pending_layout = true;
     }
     pub(crate) fn close_additional(&mut self, tab: RibbonTab, panel: RibbonPanel) {
         self.additional.close_one(tab, panel);
+        self.pending_layout = true;
     }
     pub(crate) fn request_additional(&mut self, tab: RibbonTab, panel: RibbonPanel) {
         self.pending_additional = Some((tab, panel));

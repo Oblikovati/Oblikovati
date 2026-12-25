@@ -31,6 +31,15 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     ("declarative/addin_panels/front_modal.rs", "modal:old"),
     // The list of items below the pointer closes after one choice.
     ("declarative/select_other.rs", "WINDOW"),
+    // The question about unapplied changes and the picture chooser wait for one answer (#4429).
+    (
+        "declarative/operation_dialogs/appearance/picture_chooser.rs",
+        "modal:WINDOW",
+    ),
+    (
+        "declarative/operation_dialogs/appearance/question.rs",
+        "modal:QUESTION",
+    ),
     // Questions, warnings, and choosers of the assembly wait for one answer (#4433).
     (
         "declarative/operation_dialogs/component_creation/location_chooser.rs",

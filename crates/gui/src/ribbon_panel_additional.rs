@@ -191,6 +191,8 @@ pub(super) fn draw(
             closed = true;
         }
     }
+    // This frame still shows the closed window, and no other event asks for the next frame.
+    layout.pending_layout |= closed;
     closed
 }
 fn draw_window(
@@ -308,8 +310,9 @@ fn draw_window(
                 && !expansion.bend_notice.active()
                 && !preserve_tab_press
                 && ui.is_mouse_clicked(imgui::MouseButton::Left)
-                && !inside_window(ui)
+                && !press_is_in_window(ui)
                 && !inside(ui.io().mouse_pos, expansion.trigger)
+                && !over_command_row(context, display)
                 && !(panel == RibbonPanel::ToolOptions && context.options_menu_hovered)
                 && !display.context_contains(ui.io().mouse_pos)
                 && !display.selector_open
@@ -365,6 +368,25 @@ fn draw_pin(ui: &Ui) {
         draw.add_line(point(from[0], from[1]), point(to[0], to[1]), ink)
             .build();
     }
+}
+/// A command of the ribbon can start while the additional commands stay open (#4429).
+fn over_command_row(context: &PanelDrawContext<'_>, display: &RibbonDisplayState) -> bool {
+    use crate::application::ribbon_display::RibbonPlacement;
+    if display.placement != RibbonPlacement::Top || display.mode != RibbonDisplay::Full {
+        return false;
+    }
+    let icons = context.owners.icons;
+    let height = icons.appearance.full_row_height() * icons.layout_factor();
+    let y = context.ui.io().mouse_pos[1];
+    (context.ribbon_bottom - height..context.ribbon_bottom).contains(&y)
+}
+/// A dialog can lie over the area, thus its buttons are not in the area. A menu of the area can
+/// also lie over it, and its rows belong to the area.
+fn press_is_in_window(ui: &Ui) -> bool {
+    let on_top = imgui::WindowHoveredFlags::ROOT_AND_CHILD_WINDOWS
+        | imgui::WindowHoveredFlags::ALLOW_WHEN_BLOCKED_BY_ACTIVE_ITEM;
+    inside_window(ui)
+        && (crate::widget_abi::any_popup_open(ui) || ui.is_window_hovered_with_flags(on_top))
 }
 fn inside_window(ui: &Ui) -> bool {
     let position = ui.window_pos();

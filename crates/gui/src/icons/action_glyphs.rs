@@ -29,6 +29,9 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::OpenShellFeature => IconGlyph::Shell,
         GuiShellAction::OpenMoveBody => IconGlyph::Move,
         GuiShellAction::OpenOffsetPlane => IconGlyph::WorkPlane,
+        GuiShellAction::Appearance(crate::GuiAppearanceAction::OpenBrowser) => {
+            IconGlyph::AppearanceBrowser
+        }
         GuiShellAction::OpenHistoryBrowser => IconGlyph::Undo,
         GuiShellAction::OpenPreciseInput => IconGlyph::PreciseInput,
         GuiShellAction::OpenSelectionFilter => IconGlyph::Find,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Draw built-in quick-access commands using their host actions.
 use super::*;
-use crate::accessible_controls::AccessibleControls;
+use crate::{ShellPanelKind, accessible_controls::AccessibleControls};
 
 impl QuickAccessToolbar {
     pub(super) fn standard_button(
@@ -28,10 +28,10 @@ impl QuickAccessToolbar {
                 }
             }
             StandardCommand::Projects => {
-                let disabled = ui.begin_disabled(state.transaction_open);
-                self.requests.open_projects |=
-                    icons.compact_button(ui, label, crate::icons::IconGlyph::Projects);
-                drop(disabled);
+                let _disabled = ui.begin_disabled(state.transaction_open);
+                let action = ShellPanelKind::Projects.open_action();
+                let glyph = crate::icons::IconGlyph::Projects;
+                compact_action(ui, icons, label, glyph, action, state, actions);
             }
             StandardCommand::Save => {
                 crate::chrome::command_control(
@@ -81,22 +81,24 @@ impl QuickAccessToolbar {
                 actions,
             ),
             StandardCommand::MaterialBrowser => {
-                let disabled =
+                let _disabled =
                     ui.begin_disabled(state.authoring != crate::GuiAuthoringContext::Part);
-                self.requests.open_material_browser |=
-                    icons.compact_button(ui, label, crate::icons::IconGlyph::MaterialBrowser);
-                drop(disabled);
+                let action = ShellPanelKind::MaterialAppearanceBrowser.open_action();
+                let glyph = crate::icons::IconGlyph::MaterialBrowser;
+                compact_action(ui, icons, label, glyph, action, state, actions);
             }
             StandardCommand::Materials => {
                 materials::button(ui, icons, state, actions, &mut self.open_materials)
             }
-            StandardCommand::AppearanceBrowser => {
-                let disabled =
-                    ui.begin_disabled(state.authoring != crate::GuiAuthoringContext::Part);
-                self.requests.open_appearance_browser |=
-                    icons.compact_button(ui, label, crate::icons::IconGlyph::AppearanceBrowser);
-                drop(disabled);
-            }
+            StandardCommand::AppearanceBrowser => compact_action(
+                ui,
+                icons,
+                label,
+                crate::icons::IconGlyph::AppearanceBrowser,
+                crate::GuiAppearanceAction::OPEN,
+                state,
+                actions,
+            ),
             StandardCommand::Parameters => {
                 let disabled = ui.begin_disabled(state.document.is_none());
                 self.requests.open_parameters |=

@@ -78,11 +78,6 @@ fn when_pick_freeform_curve(world: &mut BddWorld) {
     ensure_cv_curve(world, "CurveAction");
 }
 
-#[then("the prompt says not a circle")]
-fn then_prompt_not_a_circle(_world: &mut BddWorld) {
-    expect::not_implemented("the prompt says not a circle");
-}
-
 #[when("I measure its radius")]
 fn when_measure_radius(world: &mut BddWorld) {
     click_ui(world, "OK");

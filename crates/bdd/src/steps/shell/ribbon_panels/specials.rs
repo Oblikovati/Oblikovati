@@ -111,7 +111,7 @@ fn marks_are_the_same(world: &mut BddWorld) {
     assert_eq!(marks, world.shell.marks_before, "marks of the panel list");
 }
 
-fn choose_document(world: &mut BddWorld, position: usize) {
+pub(super) fn choose_document(world: &mut BddWorld, position: usize) {
     let id = world.shell.open_documents[position].1;
     let listed = ops::list_documents(world);
     let row = listed.iter().find(|it| it.id == id);
@@ -145,7 +145,7 @@ fn choose_home(world: &mut BddWorld) {
 #[when("the user finishes the sketch without changing geometry")]
 fn finish_sketch(world: &mut BddWorld) {
     click(world, "button", "Finish Sketch");
-    await_absent(world, "button", "Finish Sketch");
+    check(world, &[Claim::Sketch(false)]);
 }
 
 #[when("the user reopens the same sketch from the model browser")]

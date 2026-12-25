@@ -134,11 +134,6 @@ fn then_layer_image_transformed(
     expect::not_implemented(&step.value);
 }
 
-#[then("the prompt says the transform tool cannot be used")]
-fn then_prompt_transform_refused(_world: &mut BddWorld) {
-    expect::not_implemented("the prompt says the transform tool cannot be used");
-}
-
 #[then("the layer transform is identity")]
 fn then_layer_transform_identity(_world: &mut BddWorld) {
     expect::not_implemented("the layer transform is identity");

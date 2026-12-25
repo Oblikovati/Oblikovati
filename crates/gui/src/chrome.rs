@@ -191,10 +191,9 @@ fn apply_key_tip(
             }
         }
         Some(KeyTipAction::DocumentSettings) => {
-            if !state.transaction_open
-                && let Some(id) = state.document.filter(|_| state.document_units.is_some())
+            if !state.transaction_open && state.document.is_some() && state.document_units.is_some()
             {
-                owners.preferences.request_document(id);
+                actions.push(crate::ShellPanelKind::DocumentSettings.open_action());
             }
         }
         Some(KeyTipAction::OpenAdditional(panel)) => {

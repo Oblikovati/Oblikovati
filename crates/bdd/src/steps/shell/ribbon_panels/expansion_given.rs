@@ -14,7 +14,6 @@ use cucumber::{gherkin::Step, given};
 #[given("the Constrain panel's additional command area is closed")]
 #[given("the Create additional-command area is closed")]
 #[given("the Create panel's additional command area is closed")]
-#[given("the Modify additional command area is unpinned")]
 #[given("the Modify panel's additional command area is closed")]
 #[given("the Options additional command area is closed")]
 #[given("the Options additional command area is open and pinned")]

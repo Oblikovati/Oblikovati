@@ -14,6 +14,20 @@ const EDGE: i16 = 12;
 /// The title bar and the tabs are above the ribbon at the top.
 const HEAD: i16 = 100;
 
+/// Panels that no step names with a verb, thus the words of a step do not know them.
+const SHEET_PANELS: [&str; 10] = [
+    "Dimension",
+    "General Annotation",
+    "Geometric Annotation",
+    "Notes",
+    "Sheets",
+    "Symbols",
+    "Table",
+    "Text",
+    "Tolerance Analysis",
+    "Repair",
+];
+
 pub(super) struct RibbonView {
     pub(super) nodes: Vec<A11yNode>,
 }
@@ -92,6 +106,13 @@ impl RibbonView {
         found.ok_or_else(|| format!("panel list: expected the row {name:?}, got {names:?}"))
     }
 
+    /// The names of the rows of each open menu, for a failure text.
+    pub(super) fn menu_rows(&self) -> Vec<Vec<&str>> {
+        let menus = self.menus().into_iter();
+        let names = menus.map(|rows| rows.into_iter().map(|it| &*it.name).collect());
+        names.collect()
+    }
+
     pub(super) fn has_context_menu(&self) -> bool {
         let mut menus = self.menus().into_iter();
         menus.any(|rows| rows.iter().any(|it| it.name == "Show Panels"))
@@ -107,10 +128,17 @@ impl RibbonView {
         windows.find(|node| node.role == "tool bar" && named(node))
     }
 
+    /// The pin of the area of this panel; without a name, the pin of the first open area.
+    pub(super) fn pin(&self, panel: Option<&str>) -> Result<&A11yNode, String> {
+        let window = self.below(panel, "additional commands");
+        let place = window.and_then(|it| it.bounds);
+        let within = place.map_or_else(Vec::new, |it| self.inside(it));
+        let pin = within.into_iter().find(|it| it.name == "Pin");
+        pin.ok_or_else(|| format!("expected a pin below the additional commands of {panel:?}"))
+    }
+
     pub(super) fn is_pinned(&self) -> Result<bool, String> {
-        let pin = self.named("Pin");
-        pin.map(|it| it.checked)
-            .ok_or_else(|| "expected a pin below the additional commands".into())
+        self.pin(None).map(|it| it.checked)
     }
 
     pub(super) fn tab(&self) -> Option<&str> {
@@ -157,19 +185,26 @@ impl RibbonView {
         Some(within.iter().any(|it| it.name == title))
     }
 
+    fn in_temporary(&self, place: Place) -> bool {
+        let temporary = self.named("Temporary ribbon panel");
+        temporary.is_some_and(|it| it.bounds.is_some_and(|window| holds(window, place)))
+    }
+
+    /// The place of the button or title in the ribbon itself, not in the open window.
+    pub(super) fn strip_place(&self, panel: &str) -> Option<Place> {
+        let name = format!("{panel} panel");
+        let mut own = self.shown().filter(|it| it.0.name == name);
+        own.find(|it| !self.in_temporary(it.1)).map(|it| it.1)
+    }
+
     pub(super) fn display(&self) -> Display {
-        let strip = self.panels();
-        let title = |name: &str| {
-            let name = format!("{name} panel");
-            self.shown().find(|it| it.0.name == name)
+        let is_title = |node: &A11yNode| {
+            let name = node.name.strip_suffix(" panel");
+            name.is_some_and(|it| PANELS.contains(&it) || SHEET_PANELS.contains(&it))
         };
-        let permanent = strip.iter().filter_map(|it| title(it.0));
-        let in_window = |place: &Place| {
-            let temporary = self.named("Temporary ribbon panel");
-            temporary.is_some_and(|it| it.bounds.is_some_and(|window| holds(window, *place)))
-        };
-        let heights: Vec<_> = permanent
-            .filter(|(_, place)| !in_window(place))
+        let titles = self.shown().filter(|it| is_title(it.0));
+        let heights: Vec<_> = titles
+            .filter(|(_, place)| !self.in_temporary(*place))
             .map(|(node, place)| (node.role == "button", place[3]))
             .collect();
         // A wide ribbon has titles below the commands; a narrow one has some buttons too.

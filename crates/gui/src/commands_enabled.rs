@@ -170,6 +170,10 @@ impl GuiShellAction {
                     && !state.transaction_open
             }
             Self::Motion(_) => state.motion_window.is_some(),
+            Self::Appearance(crate::GuiAppearanceAction::OpenBrowser) => {
+                state.authoring == crate::GuiAuthoringContext::Part
+            }
+            Self::Appearance(_) => state.appearance.is_some(),
             Self::Analysis(_) => state.conflict_analysis.is_some(),
             Self::Bill(_) => state.bill_window.is_some(),
             Self::Pattern(_) => state.pattern_window.is_some(),

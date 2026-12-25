@@ -74,7 +74,8 @@ pub(super) fn holds(world: &BddWorld, view: &RibbonView, claim: &Claim) -> Resul
             same("display menu", "open", row.is_some(), *open)
         }
         Claim::PinThere => view.is_pinned().map(|_| ()),
-        Claim::Menu(open) => same("context menu", "open", view.has_context_menu(), *open),
+        Claim::Menu(open) => same("context menu", "open", view.has_context_menu(), *open)
+            .map_err(|cause| format!("{cause}; menus: {:?}", view.menu_rows())),
         Claim::Area(panel, open) => below(view, *panel, "additional commands", *open),
         Claim::Strip(panel, there) => below(view, *panel, "title strip", *there),
         Claim::Pinned(on) => same("pin", "on", view.is_pinned()?, *on),
@@ -106,7 +107,8 @@ pub(super) fn holds(world: &BddWorld, view: &RibbonView, claim: &Claim) -> Resul
             equal("active document", kind.as_deref(), Some("part"))
         }
         Claim::Sketch(edited) => {
-            let finish = view.named("Finish Sketch").is_some();
+            // The Sketch tab shows a grey button when no sketch is in edit.
+            let finish = view.named("Finish Sketch").is_some_and(|it| it.enabled);
             same("sketch", "edited", finish, *edited)
         }
         Claim::Home => {

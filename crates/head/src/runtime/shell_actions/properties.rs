@@ -4,7 +4,7 @@
 use super::{WireRequest, unavailable};
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::*;
-use oblikovati_foundation::{DocumentId, FeatureId};
+use oblikovati_foundation::{DocumentId, DocumentKind, FeatureId};
 use oblikovati_gui::{
     GuiBodyPhysical, GuiFeatureEdit, GuiModelBrowser, GuiPartAssetKind, GuiShellAction,
 };
@@ -135,6 +135,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiPartAssetKind::Appearance => appearance_request("part", "", id),
         };
         self.run_request(&request?)
+    }
+
+    /// The selected bodies get the appearance; without one, the full part gets it (#4429).
+    pub(in crate::runtime) fn assign_document_appearance(
+        &mut self,
+        id: &str,
+    ) -> Result<(), String> {
+        let document = self.workspace.active_document();
+        let kind = document.map(|document| document.kind());
+        if kind != Some(DocumentKind::Part) {
+            return Err(format!("Assign: expected a part, got {kind:?}"));
+        }
+        let bodies = self.build_frame_commands().selected_body_keys;
+        if bodies.is_empty() {
+            return self.run_request(&appearance_request("part", "", id)?);
+        }
+        let requests = bodies.iter().map(|key| appearance_request("body", key, id));
+        let requests = requests.collect::<Result<Vec<_>, _>>()?;
+        self.run_as_one_step("Assign Appearance", &requests)
     }
 
     fn set_body_appearance(

@@ -56,11 +56,6 @@ fn modify_group_key_tip(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     expect::not_implemented(&step.value);
 }
 
-#[when("the user presses \"Y\"")]
-fn modify_group_key(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
-}
-
 #[then("the adjacent Modify command panel opens")]
 #[then("its commands display key tips including \"HO\" for Hole")]
 fn modify_group_command_tips(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {

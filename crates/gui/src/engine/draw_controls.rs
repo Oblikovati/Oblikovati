@@ -12,7 +12,8 @@ impl GuiFrameEngine {
         self.parameter_editor.synchronize_document(doc)?;
         let seed_asset_dock = self.prepare_workspace_frame(&request.commands);
         let keys = self.prepare_control_inputs(request);
-        self.sync_tool_visibility();
+        self.sync_tool_visibility(&request.commands);
+        let was_open = self.workspace.tool_visibility;
         let mut selected = std::mem::take(&mut self.requested_actions);
         self.prepare_dock_owners(&request.commands, &mut selected);
         let ptr = workspace_layout::workspace_pointer(&self.context, request);
@@ -49,6 +50,14 @@ impl GuiFrameEngine {
             &mut selected,
         );
         let visibility = self.workspace.tool_visibility;
+        selected.extend(crate::GuiAppearanceAction::toggled(
+            was_open.appearance,
+            visibility.appearance,
+        ));
+        selected.extend(
+            crate::ShellPanelKind::MaterialAppearanceBrowser
+                .toggled(was_open.material, visibility.material),
+        );
         self.parameter_editor.set_open(visibility.parameters);
         self.selection_filter.set_open(visibility.selection_filter);
         self.history_browser.set_open(visibility.history);
@@ -141,7 +150,6 @@ impl GuiFrameEngine {
             ui,
             &request.commands,
             (area, &self.icons.presentation),
-            self.part_context_open,
             selector_context_gesture,
             &mut selected,
         );
@@ -181,16 +189,12 @@ impl GuiFrameEngine {
         self.document_tabs.previews.showing_document =
             request.commands.document.filter(|_| !self.home.active);
         if !self.home.active {
-            self.part_context_open = false;
             crate::declarative::select_other::draw(ui, &request.commands, area, &mut selected);
             crate::declarative::sketch_pick_cue::draw(ui, request, &mut selected);
             self.declarative
                 .measure
                 .draw(ui, &request.commands, area, &mut selected);
-            self.workspace
-                .selection_toolbar(ui, request, &mut selected, self.part_context_open);
-        } else {
-            self.part_context_open = false;
+            self.workspace.selection_toolbar(ui, request, &mut selected);
         }
         let (icons, commands) = (&self.icons.presentation, &request.commands);
         self.home.panel(ui, commands, area, &mut selected, icons);

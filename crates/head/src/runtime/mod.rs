@@ -8,6 +8,7 @@ pub(crate) mod accessibility_legacy;
 pub(crate) mod accessibility_ui;
 mod accessors;
 mod addin_panels;
+mod appearance_windows;
 mod application_options;
 mod assembly_feature_panels;
 mod assembly_panels;
@@ -27,6 +28,7 @@ pub mod display_host;
 mod document_camera;
 mod document_loading;
 mod document_projection;
+mod document_settings;
 mod drawing_canvas;
 mod drawing_prompts;
 mod gizmos;
@@ -277,6 +279,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<GuiFrameOutput, String> {
         let (ribbon_key, doc_title) = self.active_ribbon_and_title();
         self.refresh_document_projection();
+        self.refresh_appearance_windows();
         self.refresh_template_catalog();
         self.refresh_shown_sheets();
         self.refresh_theme();

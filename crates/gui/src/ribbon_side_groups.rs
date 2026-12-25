@@ -18,6 +18,7 @@ pub(crate) fn draw_side_groups(
     actions: &mut Vec<GuiShellAction>,
 ) {
     layout.pending_layout = false;
+    let shown = display.temporary;
     layout.use_appearance(display.appearance);
     layout.additional.use_document(state.document);
     layout.additional.use_mode(display.mode);
@@ -51,6 +52,8 @@ pub(crate) fn draw_side_groups(
         context.ribbon_bottom = layout.additional.last_ribbon_bottom();
         additional::draw(&mut context, tab, layout, display);
     }
+    // The button of the open panel is lit only in the next frame.
+    layout.pending_layout |= display.temporary != shown;
 }
 fn draw_side_group(
     context: &mut PanelDrawContext<'_>,

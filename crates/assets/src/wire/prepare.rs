@@ -82,7 +82,7 @@ fn fresh_asset_identity<T: AssetIdentity>(scope: &ScopedAssets<'_, T>, name: &st
     }
     identity
 }
-fn asset_slug(name: &str) -> String {
+pub(crate) fn asset_slug(name: &str) -> String {
     // Go strings.ToLower maps each rune once, unlike Rust's expanding string lowercase.
     let text: String = name
         .chars()

@@ -69,9 +69,6 @@ pub(crate) struct QuickAccessRequests {
     pub choose_plane: bool,
     pub choose_plane_for_extrude: bool,
     pub open_extrude: bool,
-    pub open_material_browser: bool,
-    pub open_appearance_browser: bool,
-    pub open_projects: bool,
     pub open_parameters: bool,
 }
 /// The toolbar's choices for this session; a later scenario may ask for them to persist.
@@ -184,14 +181,12 @@ impl QuickAccessToolbar {
                 return;
             }
             Some(StandardCommand::Projects) if !state.transaction_open => {
-                self.requests.open_projects = true;
-                return;
+                crate::ShellPanelKind::Projects.open_action()
             }
             Some(StandardCommand::MaterialBrowser)
                 if state.authoring == crate::GuiAuthoringContext::Part =>
             {
-                self.requests.open_material_browser = true;
-                return;
+                crate::ShellPanelKind::MaterialAppearanceBrowser.open_action()
             }
             Some(StandardCommand::Materials)
                 if state.authoring == crate::GuiAuthoringContext::Part
@@ -200,12 +195,7 @@ impl QuickAccessToolbar {
                 self.open_materials = true;
                 return;
             }
-            Some(StandardCommand::AppearanceBrowser)
-                if state.authoring == crate::GuiAuthoringContext::Part =>
-            {
-                self.requests.open_appearance_browser = true;
-                return;
-            }
+            Some(StandardCommand::AppearanceBrowser) => crate::GuiAppearanceAction::OPEN,
             Some(StandardCommand::Parameters) if state.document.is_some() => {
                 self.requests.open_parameters = true;
                 return;
@@ -485,3 +475,6 @@ fn separator(ui: &Ui) {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod panel_buttons_tests;

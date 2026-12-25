@@ -13,7 +13,7 @@ pub use parser::{
     CommandCoord, CommandToken, match_keyword, parse_coord, parse_distance, tokenize_line,
 };
 pub use scrollback::{CommandLineEntry, CommandScrollback, CommandSeverity};
-pub use state::{CommandSubmission, CommandWindowState};
+pub use state::CommandWindowState;
 pub use vocabulary::{CommandCategory, CommandContext, CommandSpec, CommandVocabulary};
 
 #[cfg(test)]

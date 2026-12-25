@@ -7,11 +7,6 @@ use crate::steps::shell::tabs_docking_frame_group::{assert_sketch_environment, e
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
-#[when("the user finishes the sketch without editing it")]
-fn finish_without_edit(world: &mut BddWorld) {
-    click_control(world, "3D Model");
-}
-
 #[given(
     "a part containing an existing sketch is active and the sketch is being edited in the MCAD Software"
 )]
@@ -60,18 +55,6 @@ fn open_circle_sketch(world: &mut BddWorld) {
 #[given("`fixtures/cad/planar-sketch-empty-xy.opd` is open and active outside sketch edit")]
 fn open_planar_part(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/planar-sketch-empty-xy.opd");
-}
-
-#[given("the Sketch ribbon's Layout panel is hidden")]
-fn hidden_layout_in_full_ribbon(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[then("Make Part and Make Components are unavailable")]
-#[then("Make Part and Make Components are disabled")]
-fn layout_unavailable_commands(world: &mut BddWorld) {
-    expect::widget_enabled(world, &["Make Part", "Make Components"], false);
 }
 
 #[then("Create Block is enabled")]

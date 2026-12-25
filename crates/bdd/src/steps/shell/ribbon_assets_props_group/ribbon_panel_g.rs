@@ -4,22 +4,12 @@
 use super::common::*;
 use crate::steps::expect;
 use crate::world::BddWorld;
-use cucumber::{given, then, when};
+use cucumber::{given, then};
 
 #[given("a part containing an extrusion is active in the MCAD Software")]
 fn extrusion_part(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_ribbon_populated(world);
-}
-
-#[when("the user selects the extrusion in the model browser")]
-fn select_browser_extrusion(world: &mut BddWorld) {
-    click_control(world, "3D Model");
-}
-
-#[then("the extrusion is selected in the browser")]
-fn browser_extrusion_selected(_world: &mut BddWorld) {
-    expect::not_implemented("the extrusion is selected in the browser");
 }
 
 #[then("its geometry is highlighted in the viewport")]

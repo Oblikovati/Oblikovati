@@ -92,11 +92,17 @@ pub(crate) struct ViewportMenuLook<'a> {
 #[derive(Default)]
 pub(crate) struct ViewportMenuUi {
     opened: Option<u64>,
+    is_shown: bool,
     anchor: [f32; 2],
     flick: MarkingFlick,
 }
 
 impl ViewportMenuUi {
+    /// The menu was on the screen in the last frame that the window drew.
+    pub(crate) fn is_shown(&self) -> bool {
+        self.is_shown
+    }
+
     pub(crate) fn draw(
         &mut self,
         ui: &Ui,
@@ -114,6 +120,7 @@ impl ViewportMenuUi {
         }
         let flicked = menu.and_then(|menu| self.flicked_action(state, menu, look));
         if self.opened.is_none() && token.is_none() {
+            self.is_shown = false;
             return;
         }
         let is_new = token.is_some() && token != self.opened;
@@ -129,7 +136,7 @@ impl ViewportMenuUi {
         // A flick or a tool started, or the sketch closed, thus the rows are not valid now.
         let menu = menu.filter(|_| flicked.is_none());
         actions.extend(flicked);
-        draw_popup(ui, state, menu, look, actions);
+        self.is_shown = draw_popup(ui, state, menu, look, actions);
     }
 
     /// The command that a drag of the right button starts. The classic menu has no directions.
@@ -165,13 +172,13 @@ fn draw_popup(
     menu: Option<&GuiViewportMenu>,
     look: &ViewportMenuLook<'_>,
     actions: &mut Vec<GuiShellAction>,
-) {
+) -> bool {
     let Some(_popup) = ui.popup_menu(POPUP) else {
-        return;
+        return false;
     };
     let Some(menu) = menu else {
         ui.close_current_popup();
-        return;
+        return false;
     };
     if shows_sectors(menu, look) {
         draw_sectors(ui, state, menu, look, actions);
@@ -179,6 +186,7 @@ fn draw_popup(
     for row in &menu.rows {
         draw_row(ui, state, row, actions);
     }
+    true
 }
 
 /// The classic menu is a list, thus it has no directions.

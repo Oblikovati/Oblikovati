@@ -5,6 +5,7 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
     rebuild_live_document, set_viewport_orientation,
 };
+use crate::steps::advanced_surfacing::shared::assert_live_ui_text;
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -109,8 +110,8 @@ fn when_fit_deg3_surface(world: &mut BddWorld) {
 }
 
 #[then(expr = "the build fails with {string}")]
-fn then_build_fails_with(_world: &mut BddWorld, _expected: String, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_build_fails_with(world: &mut BddWorld, reason: String) {
+    assert_live_ui_text(world, &reason);
 }
 
 #[given("an open mesh with one border")]

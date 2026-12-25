@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Bitmaps of the `sketch/image` scenarios.
+//! Bitmaps of the `sketch/image` scenarios, and the picture file of the appearance editor.
 
 type Color = [u8; 3];
 
@@ -22,6 +22,22 @@ pub(super) fn checkerboard() -> Vec<u8> {
             DARK
         }
     })
+}
+
+/// 64 x 64 pixels. The scenario gives only the colors, the pattern and the file type.
+pub(super) fn blue_and_gold_checker() -> Vec<u8> {
+    const SIDE: u32 = 64;
+    let places = (0..SIDE).flat_map(|y| (0..SIDE).map(move |x| [x, y]));
+    let is_blue = |[x, y]: [u32; 2]| (x / 16 + y / 16) % 2 == 0;
+    let pixels = places.flat_map(|place| if is_blue(place) { BLUE } else { YELLOW });
+    let mut bytes = Vec::new();
+    let mut picture = png::Encoder::new(&mut bytes, SIDE, SIDE);
+    picture.set_color(png::ColorType::Rgb);
+    let mut writer = picture.write_header().expect("a header in memory");
+    let written = writer.write_image_data(&pixels.collect::<Vec<u8>>());
+    written.expect("three bytes for each pixel");
+    writer.finish().expect("a picture in memory can end");
+    bytes
 }
 
 /// 80 x 60 pixels, with a different color in each corner. `p.png` of the snapshot is the same picture.

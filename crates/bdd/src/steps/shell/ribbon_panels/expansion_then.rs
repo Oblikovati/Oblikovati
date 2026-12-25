@@ -68,7 +68,6 @@ use cucumber::{gherkin::Step, then};
 #[then("the full Sketch ribbon is displayed")]
 #[then("the full Sketch ribbon is visible")]
 #[then("the menus and Modify additional command area close")]
-#[then("the panel titles remain visible")]
 #[then("the part and 3D Model ribbon remain visible")]
 #[then("the pinned Modify additional command area remains visible")]
 #[then("the pinned additional area remains open")]

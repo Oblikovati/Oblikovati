@@ -7,17 +7,16 @@ mod codec;
 mod package_codec;
 mod slice;
 mod storage_assets;
+mod surface;
 mod wire;
 
 pub use assets::{
-    AppearanceAsset, AppearanceAssignmentTarget, AppearanceChecker, AppearanceHeightMap,
-    AppearanceMetadata, AssignmentReference, BuiltinAssetCatalog, CeramicAppearance, CeramicFinish,
-    CeramicKind, ConcreteAppearance, ConcreteFinish, ConcreteSealant, DocumentAssets,
-    GenericAppearanceEffects, MaterialAsset, MaterialAssignmentTarget, MaterialMetadata,
-    MaterialType, MetalAppearance, MetalFinish, MetalKind, ProjectAssetLibrary, RefractionPreset,
-    TextureRepeat,
+    AppearanceAsset, AppearanceAssignmentTarget, AppearanceMetadata, AssignmentReference,
+    BuiltinAssetCatalog, DocumentAssets, MaterialAsset, MaterialAssignmentTarget, MaterialMetadata,
+    MaterialType, ProjectAssetLibrary,
 };
 pub use codec::AssetCodec;
 pub use oblikovati_command_core::ColorSchemeRegistry;
 pub use slice::AssetCommandSlice;
+pub use surface::{AppearanceDraft, SurfaceDefinition};
 pub use wire::{AssetChange, AssetWireService};

@@ -188,7 +188,8 @@ pub struct StepBindingDiagnostic {
     pub bound_steps: usize,
     pub unbound_steps: usize,
     pub ambiguous_steps: usize,
-    pub sample_unbound_steps: Vec<String>,
+    pub unbound: Vec<String>,
+    pub ambiguous: Vec<String>,
     pub missing_fixtures: Vec<MissingFixture>,
 }
 
@@ -247,7 +248,8 @@ fn build_diagnostic(
         bound_steps: summary.bound_steps,
         unbound_steps: summary.unbound_steps,
         ambiguous_steps: summary.ambiguous_steps,
-        sample_unbound_steps: summary.sample_unbound_steps,
+        unbound: summary.unbound,
+        ambiguous: summary.ambiguous,
         missing_fixtures,
     }
 }

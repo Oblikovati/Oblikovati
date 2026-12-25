@@ -184,11 +184,6 @@ fn hole_key_tip_visible(world: &mut BddWorld) {
     tap_live_key(world, "Escape");
 }
 
-#[when("the user presses Alt and then \"M\"")]
-fn show_model_tips(world: &mut BddWorld) {
-    tap_live_key(world, "Alt");
-}
-
 #[when("the user presses \"H\"")]
 fn prefix_h(world: &mut BddWorld) {
     tap_live_key(world, "Escape");

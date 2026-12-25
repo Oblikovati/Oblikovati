@@ -10,3 +10,5 @@ mod diagnostic_runner;
 mod keynav_01;
 mod keynav_02;
 mod refinements;
+
+pub(crate) use customize::add_user_command;

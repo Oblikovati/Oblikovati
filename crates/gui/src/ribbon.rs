@@ -145,6 +145,10 @@ impl DocumentRibbon {
         self.settling_frames = TAB_SETTLING_FRAMES;
         true
     }
+    /// The hidden row of tabs keeps its old choice, thus the next row must show the tab in front.
+    pub(crate) fn forget_tab_row(&mut self) {
+        self.visible_tabs.clear();
+    }
     pub(crate) fn tabs_settling(&self) -> bool {
         self.settling_frames > 0
     }

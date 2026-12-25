@@ -194,12 +194,19 @@ desktop of the user is refused: its clicks can go to other applications. Add
 `OBK_BDD_USE_DESKTOP=1`). The display must have a window manager.
 
 Use `cargo xtask bdd steps` to find undefined or ambiguous steps without
-opening a window (`step-bindings.json` is written to a fresh report folder):
+opening a window. It prints each unbound and each ambiguous step, and it writes
+`step-bindings.json` to a fresh report folder:
 
 ```sh
 cargo xtask bdd steps --area sketch --feature pattern-rectangular
 cargo xtask bdd steps --area application
 ```
+
+The test `each_pinned_step_has_one_binding` in `crates/bdd` fails for a pinned
+step without a binding or with two. The list
+`crates/bdd/tests/pinned_step_bindings/known-missing.txt` has the steps that had
+no binding when the test was made. When you bind a step, remove its line and
+decrease `MAX_KNOWN_MISSING`; never add a line.
 
 A successful diagnostic only confirms that it wrote a valid report.
 Use the native benchmark to verify behavior.

@@ -5,7 +5,8 @@ use super::{
     args::{BddArea, Compositor, parse_capture, parse_run, parse_steps, parse_sync},
     run,
     runner::{
-        allocate_fresh_report_dir, resolve_bdd_package, run_capture_with_plan, run_native_with_plan,
+        allocate_fresh_report_dir, resolve_bdd_package, run_capture_with_plan,
+        run_native_with_plan, step_report,
     },
 };
 use crate::{
@@ -53,6 +54,8 @@ impl Runner for BddRecorder {
         let reports = environment.iter().find(|(k, _)| *k == "OBK_BDD_REPORTS");
         if let Some((_, reports)) = reports.filter(|_| self.scenarios_run) {
             std::fs::write(Path::new(reports).join("cucumber.json"), "[]").unwrap();
+            let steps = r#"{"unbound": ["When I press OK"], "ambiguous": []}"#;
+            std::fs::write(Path::new(reports).join("step-bindings.json"), steps).unwrap();
         }
         self.envs.borrow_mut().push(
             environment
@@ -329,6 +332,21 @@ fn write_stdout_to_ignores_broken_pipe_and_reports_other_errors() {
     )
     .unwrap_err();
     assert!(err.contains("stdout write"));
+}
+
+#[test]
+fn the_step_report_lists_each_step_without_a_binding() {
+    let tree = FixtureTree::new();
+    let path = tree.root().join("step-bindings.json");
+    tree.put(
+        "step-bindings.json",
+        r#"{"unbound": ["Then it is blue", "When I press OK"], "ambiguous": []}"#,
+    );
+    let text = step_report(&path).unwrap();
+    let wanted = "2 unbound step(s)\n  Then it is blue\n  When I press OK\n0 ambiguous step(s)\n";
+    assert_eq!(text, wanted);
+    tree.put("step-bindings.json", r#"{"unbound": []}"#);
+    assert!(step_report(&path).unwrap_err().contains("ambiguous"));
 }
 
 #[test]

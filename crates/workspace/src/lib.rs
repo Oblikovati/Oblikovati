@@ -4,6 +4,7 @@
 //! thread-safe `dispatch`, and the single complete `WorkspaceHost`.
 
 mod addin_events;
+mod appearance_editing;
 mod body_rows;
 mod chamfer_edge;
 mod client_graphics;
@@ -91,6 +92,7 @@ mod workspace_sketch_steps;
 mod workspace_state;
 mod workspace_templates;
 mod workspace_tool_commit;
+mod workspace_window_selection;
 mod workspace_windows;
 mod workspace_work_overlay;
 

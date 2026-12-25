@@ -35,6 +35,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::AnswerSuppression(accepted) => self.answer_suppression(*accepted),
             GuiShellAction::CloseSheetNotice => self.frame.sheet_notice = None,
             GuiShellAction::CloseComponentProperties => self.frame.component_properties = None,
+            GuiShellAction::Appearance(it) => self.appearance_action(it),
             GuiShellAction::Relationship(it) => self.relationship_action(it),
             GuiShellAction::Motion(it) => self.motion_action(it),
             GuiShellAction::Analysis(it) => self.analysis_action(*it),

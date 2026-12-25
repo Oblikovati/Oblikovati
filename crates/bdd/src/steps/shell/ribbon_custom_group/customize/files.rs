@@ -140,7 +140,7 @@ fn cancel_file_dialog(world: &mut BddWorld) {
 
 #[then(regex = r"^the (?:file|export|import) (?:dialog|chooser|picker) closes$")]
 fn file_dialog_closes(world: &mut BddWorld) {
-    for title in [IMPORT, EXPORT] {
+    for title in [IMPORT, EXPORT, crate::steps::shell::appearance::CHOOSER] {
         await_absent(world, "dialog", title);
     }
 }

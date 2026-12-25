@@ -55,6 +55,7 @@ pub(super) fn side_ribbon(
             ),
         ),
     };
+    owners.ribbon.forget_tab_row();
     crate::widget_abi::window_geometry(ui, position, size, Condition::Always);
     let floating = owners.ribbon.display.placement == RibbonPlacement::Floating;
     let Some(_column) = ui

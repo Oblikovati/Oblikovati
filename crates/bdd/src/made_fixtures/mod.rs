@@ -17,6 +17,10 @@ use std::{
 type Contents = fn() -> Vec<u8>;
 
 const MADE: &[(&str, Contents)] = &[
+    (
+        "features/application/appearance-editor/fixtures/checker-blue-gold.png",
+        pictures::blue_and_gold_checker,
+    ),
     ("fixtures/cad/import/tetrahedron.stl", || tetrahedron(10)),
     ("fixtures/cad/import/tetrahedron-20.stl", || tetrahedron(20)),
     (

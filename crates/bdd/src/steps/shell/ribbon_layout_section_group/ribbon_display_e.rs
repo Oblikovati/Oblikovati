@@ -24,46 +24,10 @@ fn quiet_tiles_contract_trailing_display_controls_clamped(_world: &mut BddWorld)
     );
 }
 
-#[when("the user switches to the Sketch tab at wide desktop width")]
-fn quiet_tiles_contract_switch_to_sketch_wide(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
-}
-
-#[then(
-    "ribbon panels remain expanded whenever sufficient width exists and do not prematurely collapse trailing groups while more than 120px of empty ribbon remains"
-)]
-fn quiet_tiles_contract_sketch_panels_stay_expanded(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "ribbon panels remain expanded whenever sufficient width exists and do not prematurely collapse trailing groups while more than 120px of empty ribbon remains",
-    );
-}
-
 #[given("a part with an editable sketch is active in the MCAD Software")]
 fn sketch_exit_editable_sketch_active(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_ribbon_populated(world);
-}
-
-#[given("a part containing an existing extrusion and sketch is active in the MCAD Software")]
-fn sketch_exit_part_with_existing_sketch(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[given("the ribbon is minimized to tabs with Tools selected")]
-fn sketch_exit_minimized_tools_ribbon(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[when("the user expands the extrusion in the model browser")]
-fn sketch_exit_expand_existing_extrusion(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
-}
-
-#[when("the user double-clicks its sketch")]
-fn sketch_exit_edit_existing_sketch_by_double_click(world: &mut BddWorld) {
-    double_click_control(world, "Ribbon");
 }
 
 #[given("an existing sketch is being edited in the MCAD Software")]
@@ -72,19 +36,8 @@ fn sketch_exit_existing_sketch_under_edit(world: &mut BddWorld) {
     assert_ribbon_populated(world);
 }
 
-#[then("the temporary ribbon includes the Finish action")]
-fn sketch_exit_temporary_finish(world: &mut BddWorld) {
-    expect::text_shown(world, &["Finish"]);
-}
-
 #[given("the View ribbon is expanded")]
 fn view_expanded(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[given("the View ribbon tab displays its full groups of commands")]
-fn view_expanded_with_panel_buttons_policy(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_ribbon_populated(world);
 }
@@ -110,10 +63,4 @@ fn open_windows_group(world: &mut BddWorld) {
 #[then("a temporary panel displays the Windows commands")]
 fn windows_panel_2(world: &mut BddWorld) {
     expect::text_shown(world, &["Windows"]);
-}
-
-#[given("the View ribbon displays compact group buttons")]
-fn compact_state(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
 }

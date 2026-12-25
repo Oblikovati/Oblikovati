@@ -70,7 +70,6 @@ pub struct GuiFrameEngine {
     icons: crate::icons::GuiIconCache,
     raster_scale: f32,
     preferences: crate::ui_scale::GuiScalePreferences,
-    part_context_open: bool,
     selector_context_gesture: bool,
     pending_extrusion_shortcut: bool,
     /// Actions of typed commands. The next frame handles them as if a button sent them.
@@ -150,7 +149,6 @@ impl GuiFrameEngine {
             icons,
             raster_scale: 1.,
             preferences: Default::default(),
-            part_context_open: false,
             selector_context_gesture: false,
             pending_extrusion_shortcut: false,
             requested_actions: Vec::new(),
@@ -222,11 +220,6 @@ impl GuiFrameEngine {
         result: Result<(), String>,
     ) {
         self.parameter_editor.acknowledge(action, result);
-    }
-    /// Report a document-units commit result to its draft; example: `engine.acknowledge_document_units(1, Ok(()))`.
-    pub fn acknowledge_document_units(&mut self, document: u64, result: Result<(), String>) {
-        self.preferences
-            .acknowledge_document_units(document, result);
     }
     /// Check the pending settings before a document write; example: `engine.validate_constraint_settings(action)?`.
     pub fn validate_constraint_settings(

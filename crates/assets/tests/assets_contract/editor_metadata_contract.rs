@@ -11,11 +11,9 @@ use oblikovati_api::{
     },
 };
 use oblikovati_assets::{
-    AppearanceAsset, AppearanceAssignmentTarget, AppearanceChecker, AppearanceHeightMap,
-    AppearanceMetadata, AssetCodec, AssetWireService, AssignmentReference, CeramicAppearance,
-    CeramicFinish, CeramicKind, ConcreteAppearance, ConcreteFinish, ConcreteSealant,
-    DocumentAssets, GenericAppearanceEffects, MaterialAsset, MaterialMetadata, MaterialType,
-    MetalAppearance, MetalFinish, MetalKind, ProjectAssetLibrary, RefractionPreset, TextureRepeat,
+    AppearanceAsset, AppearanceAssignmentTarget, AppearanceMetadata, AssetCodec, AssetWireService,
+    AssignmentReference, DocumentAssets, MaterialAsset, MaterialMetadata, MaterialType,
+    ProjectAssetLibrary, SurfaceDefinition,
 };
 use oblikovati_foundation::DocumentKind;
 use oblikovati_storage::RawDocumentPackage;
@@ -40,14 +38,6 @@ fn doc_material(id: &str, name: &str) -> MaterialAsset {
     .unwrap()
 }
 
-fn sample_height_map(name: &str) -> AppearanceHeightMap {
-    AppearanceHeightMap::new(
-        name.into(),
-        vec![128; AppearanceHeightMap::SIDE * AppearanceHeightMap::SIDE],
-    )
-    .unwrap()
-}
-
 #[test]
 fn appearance_and_material_editor_metadata_validate_convert_and_round_trip() {
     let mut doc = DocumentAssets::default();
@@ -60,248 +50,29 @@ fn appearance_and_material_editor_metadata_validate_convert_and_round_trip() {
     doc.embed_material(&doc_material("mat-1", "Steel 4140"))
         .unwrap();
 
-    // Exercise height-map validation & getters.
-    let map = sample_height_map("bump.png");
-    assert_eq!(map.name(), "bump.png");
-    assert_eq!(map.samples().len(), 1024);
-    assert!(AppearanceHeightMap::new("bad/path.png".into(), vec![0; 1024]).is_err());
-    assert!(AppearanceHeightMap::new("short.png".into(), vec![0; 8]).is_err());
-
-    // Exercise refraction presets & surface tables.
-    for preset in [
-        RefractionPreset::Air,
-        RefractionPreset::Water,
-        RefractionPreset::Alcohol,
-        RefractionPreset::Quartz,
-        RefractionPreset::Glass,
-        RefractionPreset::Diamond,
-        RefractionPreset::Custom,
-    ] {
-        let mut meta = AppearanceMetadata {
-            transparency: Some(Default::default()),
-            ..Default::default()
-        };
-        let t = meta.transparency.as_mut().unwrap();
-        t.enabled = true;
-        t.refraction = preset;
-        t.custom_index_milli = 1650;
-        assert!(t.index_of_refraction() >= 1.0);
-    }
-    for f in [
-        CeramicFinish::Glazed,
-        CeramicFinish::Satin,
-        CeramicFinish::Matte,
-    ] {
-        assert!(f.surface()[0] > 0);
-    }
-    for kind in [
-        MetalKind::Aluminum,
-        MetalKind::AnodizedAluminum,
-        MetalKind::Chrome,
-        MetalKind::Copper,
-        MetalKind::Brass,
-        MetalKind::Bronze,
-        MetalKind::StainlessSteel,
-        MetalKind::Zinc,
-    ] {
-        assert!(kind.color()[0] > 0);
-    }
-    for f in [
-        MetalFinish::Polished,
-        MetalFinish::SemiPolished,
-        MetalFinish::Satin,
-        MetalFinish::Brushed,
-    ] {
-        assert!(f.surface()[0] > 0);
-        let _ = f.anisotropy();
-    }
-    for finish in [
-        ConcreteFinish::BroomStraight,
-        ConcreteFinish::BroomCurved,
-        ConcreteFinish::Smooth,
-        ConcreteFinish::Polished,
-        ConcreteFinish::Stamped,
-    ] {
-        for sealant in [
-            ConcreteSealant::None,
-            ConcreteSealant::Epoxy,
-            ConcreteSealant::Acrylic,
-        ] {
-            let c = ConcreteAppearance {
-                finish,
-                sealant,
-                ..Default::default()
-            };
-            assert!(c.surface()[1] > 0);
-        }
-    }
-
-    // Build full Ceramic, Concrete, and Metal metadata + Generic conversion.
-    let mut ceramic = CeramicAppearance {
-        kind: CeramicKind::Ceramic,
-        finish: CeramicFinish::Satin,
-        custom_bump: Some(sample_height_map("tile.png")),
-        relief_image: Some(sample_height_map("relief.png")),
-        ..Default::default()
+    let tile = |kind: &str| AppearanceMetadata {
+        description: format!("{kind} tile"),
+        keywords: "tile".into(),
+        surface: Some(SurfaceDefinition::new(kind).unwrap()),
     };
-    ceramic.finish_bumps.enabled = true;
-    ceramic.finish_bumps.amount = 35;
-    ceramic.relief.enabled = true;
-    ceramic.relief.amount = 20;
-
-    let mut ceramic_meta = AppearanceMetadata {
-        description: "Glazed tile".into(),
-        keywords: "ceramic,tile".into(),
-        reflectivity: Some(Default::default()),
-        transparency: Some(Default::default()),
-        checker: Some(AppearanceChecker {
-            repeat: [TextureRepeat::Tile, TextureRepeat::Mirror],
-            ..Default::default()
-        }),
-        ceramic: Some(ceramic),
-        ..Default::default()
-    };
-    let refl = ceramic_meta.reflectivity.as_mut().unwrap();
-    refl.enabled = true;
-    refl.direct = 60;
-    refl.oblique = 80;
-    let trans = ceramic_meta.transparency.as_mut().unwrap();
-    trans.amount = 10;
-    trans.translucency = 5;
-
-    let concrete_meta = AppearanceMetadata {
-        concrete: Some(ConcreteAppearance {
-            sealant: ConcreteSealant::Epoxy,
-            finish: ConcreteFinish::Polished,
-            weathering: false,
-            stamped_image: Some(sample_height_map("stamp.png")),
-            weathering_image: Some(sample_height_map("weather.png")),
-            ..Default::default()
-        }),
-        ..Default::default()
-    };
-    let mut metal = MetalAppearance {
-        kind: MetalKind::Brass,
-        finish: MetalFinish::Brushed,
-        cutouts: true,
-        relief_image: Some(sample_height_map("metal.png")),
-        cutout_image: Some(sample_height_map("cutout.png")),
-        ..Default::default()
-    };
-    metal.relief.enabled = true;
-    metal.relief.amount = 40;
-    let metal_meta = AppearanceMetadata {
-        metal: Some(metal),
-        ..Default::default()
-    };
-
-    // Exercise `into_generic()` conversion for all three surface types.
+    let (ceramic_meta, concrete_meta, metal_meta) =
+        (tile("Ceramic"), tile("Concrete"), tile("Metal"));
+    for (id, metadata) in [
+        ("ceramic-1", &ceramic_meta),
+        ("concrete-1", &concrete_meta),
+        ("metal-1", &metal_meta),
+    ] {
+        doc.set_appearance_metadata(id, metadata.clone()).unwrap();
+    }
     assert!(
-        ceramic_meta
-            .clone()
-            .into_generic()
-            .generic_effects
-            .unwrap()
-            .rough_surface
-            .is_some()
-    );
-    assert!(
-        concrete_meta
-            .clone()
-            .into_generic()
-            .generic_effects
-            .unwrap()
-            .concrete_surface
-            .is_some()
-    );
-    assert!(
-        metal_meta
-            .clone()
-            .into_generic()
-            .generic_effects
-            .unwrap()
-            .metal_surface
-            .is_some()
-    );
-
-    // Store metadata on document + test validation rejections.
-    doc.set_appearance_metadata("ceramic-1", ceramic_meta.clone())
-        .unwrap();
-    doc.set_appearance_metadata("concrete-1", concrete_meta.clone())
-        .unwrap();
-    doc.set_appearance_metadata("metal-1", metal_meta.clone())
-        .unwrap();
-    assert!(
-        doc.set_appearance_metadata("missing", AppearanceMetadata::default())
+        doc.set_appearance_metadata("missing", tile("Metal"))
             .is_err()
     );
-
-    let mut bad_refl = AppearanceMetadata {
-        reflectivity: Some(Default::default()),
+    let with_nul = AppearanceMetadata {
+        keywords: "a\0b".into(),
         ..Default::default()
     };
-    bad_refl.reflectivity.as_mut().unwrap().direct = 101;
-    assert!(doc.set_appearance_metadata("ceramic-1", bad_refl).is_err());
-
-    let mut bad_trans = AppearanceMetadata {
-        transparency: Some(Default::default()),
-        ..Default::default()
-    };
-    bad_trans.transparency.as_mut().unwrap().amount = 120;
-    assert!(doc.set_appearance_metadata("ceramic-1", bad_trans).is_err());
-
-    assert!(
-        doc.set_appearance_metadata(
-            "ceramic-1",
-            AppearanceMetadata {
-                checker: Some(AppearanceChecker {
-                    size_mm: [0, 25],
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }
-        )
-        .is_err()
-    );
-
-    let mut bad_ceramic = CeramicAppearance::default();
-    bad_ceramic.finish_bumps.amount = 150;
-    assert!(
-        doc.set_appearance_metadata(
-            "ceramic-1",
-            AppearanceMetadata {
-                ceramic: Some(bad_ceramic),
-                ..Default::default()
-            }
-        )
-        .is_err()
-    );
-
-    let mut bad_metal = MetalAppearance::default();
-    bad_metal.relief.amount = 150;
-    assert!(
-        doc.set_appearance_metadata(
-            "metal-1",
-            AppearanceMetadata {
-                metal: Some(bad_metal),
-                ..Default::default()
-            }
-        )
-        .is_err()
-    );
-
-    let mut bad_effects = GenericAppearanceEffects::default();
-    bad_effects.bump.amount = 101;
-    assert!(
-        doc.set_appearance_metadata(
-            "ceramic-1",
-            AppearanceMetadata {
-                generic_effects: Some(bad_effects),
-                ..Default::default()
-            }
-        )
-        .is_err()
-    );
+    assert!(doc.set_appearance_metadata("metal-1", with_nul).is_err());
 
     let mat_meta = MaterialMetadata {
         material_type: MaterialType::Metal,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dialogs of multi-step operations whose stage the host owns: Section View, sketch Move, the
 //! Create Constraint notice, Create In-Place Component, and the menu of the viewport (#4308).
+pub mod appearance;
 pub mod bom_window;
 pub mod component_creation;
 pub mod component_properties;
@@ -56,6 +57,7 @@ pub(crate) struct OperationDialogs {
     sheet_notice: sheet_notice::SheetNoticeUi,
     place_component: place_component::PlaceComponentUi,
     relationship: relationship_window::RelationshipWindowUi,
+    appearance: appearance::AppearanceUi,
     drive: motion_windows::DriveWindowUi,
     pattern: pattern_window::PatternWindowUi,
     analysis: conflict_analysis::ConflictAnalysisUi,
@@ -70,6 +72,7 @@ impl OperationDialogs {
         self.component_properties.register_dockable(registry)?;
         self.dimension_properties.register_dockable(registry)?;
         self.relationship.register_dockable(registry)?;
+        self.appearance.register_dockable(registry)?;
         self.drive.register_dockable(registry)?;
         self.pattern.register_dockable(registry)?;
         self.analysis.register_dockable(registry)?;
@@ -84,6 +87,7 @@ impl OperationDialogs {
         self.component_properties.sync_before_docking(state);
         self.dimension_properties.sync_before_docking(state);
         self.relationship.sync_before_docking(state);
+        self.appearance.sync_before_docking(state);
         self.drive.sync_before_docking(state);
         self.pattern.sync_before_docking(state);
         self.analysis.sync_before_docking(state);
@@ -96,6 +100,11 @@ impl OperationDialogs {
             OperationWindow::InferenceScope => self.inference_scope.open(),
             OperationWindow::PreciseInput => self.precise_input.open(),
         }
+    }
+
+    /// The menu of the view was on the screen in the last frame.
+    pub(crate) fn viewport_menu_shown(&self) -> bool {
+        self.viewport_menu.is_shown()
     }
 
     pub(crate) fn draw(
@@ -120,6 +129,7 @@ impl OperationDialogs {
         self.component_properties.draw(ui, state, actions);
         self.dimension_properties.draw(ui, state, actions);
         self.relationship.draw(ui, state, actions);
+        self.appearance.draw(ui, state, actions);
         motion_windows::draw(ui, state, actions);
         pattern_window::PatternWindowUi::draw(ui, state, actions);
         conflict_analysis::ConflictAnalysisUi::draw(ui, state, actions);

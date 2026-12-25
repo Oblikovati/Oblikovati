@@ -182,16 +182,15 @@ impl WorkspaceLayout {
     pub(crate) fn feature_keyboard_focus(&self) -> bool {
         self.view.feature_keyboard_focus
     }
-    /// Draw the mini-toolbar when its workspace preference and current tool allow it.
-    /// Example: `layout.selection_toolbar(ui, request, actions, menu_open)`.
+    /// Draw the mini-toolbar when its workspace preference allows it. The menu of a face takes
+    /// its place. Example: `layout.selection_toolbar(ui, request, actions)`.
     pub(crate) fn selection_toolbar(
         &self,
         ui: &Ui,
         request: &crate::GuiFrameRequest,
         actions: &mut Vec<GuiShellAction>,
-        suppressed: bool,
     ) {
-        if self.selection_toolbar_visible && !suppressed {
+        if self.selection_toolbar_visible && !self.part_context_open {
             browser_feature::selection_toolbar(ui, request, actions);
         }
     }
@@ -204,7 +203,6 @@ impl WorkspaceLayout {
             crate::application::document_creation::workspaces::WorkspaceArea,
             &crate::icons::GuiRibbonIcons,
         ),
-        part_context_open: bool,
         selector_context_gesture: bool,
         actions: &mut Vec<GuiShellAction>,
     ) {
@@ -220,7 +218,7 @@ impl WorkspaceLayout {
             ui,
             state,
             &mut self.view,
-            part_context_open,
+            self.part_context_open,
             selector_context_gesture,
             actions,
         );
