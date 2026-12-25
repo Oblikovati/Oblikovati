@@ -68,13 +68,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.dimension_tool_is_active() || !self.sketch_picks("").is_empty() {
             return false;
         }
-        let lines = self.dimension_lines();
-        if !lines.iter().any(|line| is_near(*line, position)) {
+        if self.dimensions_with_line_at(position).is_empty() {
             return false;
         }
         let place = self.sketch_position(position);
         place
             .is_ok_and(|(point, radius)| self.workspace.sketch_entity_near(point, radius).is_none())
+    }
+
+    /// The dimensions of the open sketch that have their line or their leader at `position`.
+    pub(super) fn dimensions_with_line_at(&self, position: [i32; 2]) -> Vec<u64> {
+        let lines = self.dimension_lines().into_iter();
+        let near = lines.filter(|(_, line)| is_near(*line, position));
+        let mut found: Vec<u64> = near.map(|(dimension, _)| dimension).collect();
+        // A curved line has many parts, and two of them meet at one pixel.
+        found.dedup();
+        found
     }
 
     pub(super) fn dimension_tool_is_active(&self) -> bool {

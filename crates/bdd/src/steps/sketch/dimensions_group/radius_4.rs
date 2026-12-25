@@ -144,7 +144,7 @@ fn no_sketch_object_selected(world: &mut BddWorld) {
     if world.is_sketch3d() {
         return crate::steps::sketch3d::common_steps::then_sketch3d_selection_empty(world);
     }
-    expect::not_implemented("no sketch object is selected");
+    expect::selected(world, 0);
 }
 
 #[then("the radius dimension and arc remain visible in place")]

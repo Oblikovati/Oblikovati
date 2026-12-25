@@ -60,9 +60,15 @@ impl SketchInteractiveTool {
         }
     }
 
+    /// Keys without a click go to the size of this step. A step without a size leaves them to the
+    /// command aliases.
+    fn takes_typed_size(&self) -> bool {
+        meta_for(self.kind()).supports_dim_input && step_fields(&self.recipe).next().is_some()
+    }
+
     /// Finish when this pick was the last one that the tool needs.
     fn after_pick(&mut self, message: &str) -> ToolStepOutcome {
-        self.dim_focused = meta_for(self.kind()).supports_dim_input;
+        self.dim_focused = self.takes_typed_size();
         if self.picks.finishes && self.missing().is_none() {
             return self.on_enter();
         }
@@ -226,7 +232,7 @@ impl SketchInteractiveTool {
         if let Some(options) = unknown_choice(self.kind(), id, &value) {
             return self.reject(format_args!("expected one of {options:?}, got {value:?}"));
         }
-        self.dim_focused = meta_for(self.kind()).supports_dim_input;
+        self.dim_focused = self.takes_typed_size();
         self.recipe.fields.insert(id.into(), value);
         self.proceed("Value changed")
     }

@@ -9,6 +9,7 @@ pub(in crate::runtime) mod command_names;
 pub(super) mod components;
 pub(in crate::runtime) mod created_marks;
 mod curvature_settings;
+mod dimension_value;
 pub(super) mod documents;
 mod drawing_sheets;
 pub(in crate::runtime) mod model_measure;

@@ -10,7 +10,7 @@ mod ellipse_curvature_settings;
 mod ellipse_dimension_lifecycle;
 mod ellipse_dimension_major;
 mod ellipse_draw;
-mod ellipse_fixture;
+pub(super) mod ellipse_fixture;
 mod ellipse_measure;
 mod ellipse_pick;
 mod ellipse_selection_a;

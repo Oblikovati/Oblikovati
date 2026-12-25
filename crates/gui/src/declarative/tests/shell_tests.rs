@@ -39,6 +39,13 @@ fn command_window_model_browser_and_gui_frame_engine_run_full_declarative_frame(
     cmd_win.handle_escape(&mut evs);
     assert_eq!(evs, [DeclarativeGuiEvent::EscapeCommandLine]);
 
+    // Scenario ellipse-12: a key in the viewport started this text, thus one Escape ends the tool.
+    evs.clear();
+    cmd_win.apply_route_decision(&RouteDecision::BeginCommandTyping { seed: Some('8') });
+    cmd_win.handle_escape(&mut evs);
+    assert_eq!(evs, [DeclarativeGuiEvent::EscapeCommandLine]);
+    assert!(cmd_win.input().is_empty() && !cmd_win.focus_requested());
+
     // ModelBrowser dispatches EditFeature only for editable rows (Part features), not occurrences/sheets.
     let mut browser = DeclarativeModelBrowser::default();
     let feat_id = FeatureId::new(7).unwrap();

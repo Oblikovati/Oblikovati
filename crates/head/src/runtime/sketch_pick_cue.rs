@@ -67,9 +67,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let shown = self.frame.marks.shown.iter();
         let covering = shown.filter(|mark| mark.constraint != 0);
         let covering = covering.filter(|mark| bounds_contain(mark.bounds, pixel));
-        let covering: Vec<_> = covering
+        let mut covering: Vec<_> = covering
             .map(|mark| item(mark.constraint, mark.dimension))
             .collect();
+        let lines = self.dimensions_with_line_at(pixel).into_iter();
+        let lines: Vec<_> = lines.map(|id| item(id, true)).collect();
+        covering.extend(
+            lines
+                .into_iter()
+                .filter(|it| !covering.contains(it))
+                .collect::<Vec<_>>(),
+        );
         let glyphs = self.sketch_relation_glyphs().into_iter();
         let beside = glyphs.filter(|glyph| glyph.constraint.0 != 0 && is_beside(glyph, pixel));
         let beside = beside.map(|glyph| item(glyph.constraint.0, false));

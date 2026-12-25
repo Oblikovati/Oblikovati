@@ -6,12 +6,11 @@ use super::{
     DesktopRuntime,
     shell_actions::{created_marks::CreatedMarks, spatial_marks::SpatialMarks},
 };
-use oblikovati_api::wire::{METHOD_PARAMETERS_SET, ParameterSetArgs};
 use oblikovati_command_core::{SketchAnnotation, SketchDimensionLabel};
 use oblikovati_foundation::{DocumentSketchId, SketchConstraintId, SketchLocalEntityId};
 use oblikovati_gui::{
     GuiCommandState, GuiConstraintGlyph, GuiDimensionEdit, GuiDimensionLabel,
-    GuiDimensionLabelRole, GuiDimensionValue, GuiFreedomMark,
+    GuiDimensionLabelRole, GuiFreedomMark,
     declarative::view_models::sketch::GuiFreedomIndicatorKind,
 };
 use oblikovati_viewport::ViewportCamera;
@@ -74,15 +73,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// The lines of the dimensions that open an editor, in pixels.
-    pub(super) fn dimension_lines(&self) -> Vec<[[i32; 2]; 2]> {
+    /// The lines of the dimensions of the open sketch, in pixels, each with its dimension.
+    pub(super) fn dimension_lines(&self) -> Vec<(u64, [[i32; 2]; 2])> {
         let marks = self.mark_projection();
         let labels = self.frame.annotations.iter();
         let labels = labels.filter_map(|row| marks.label(row));
-        let lines = labels.filter(|label| label.edit.is_some());
+        let mut lines = Vec::new();
+        for label in labels {
+            let Some(edit) = &label.edit else { continue };
+            lines.extend(label.segments().map(|line| (edit.constraint, line)));
+        }
         lines
-            .flat_map(|label| label.segments().collect::<Vec<_>>())
-            .collect()
     }
 
     /// The relation marks of the open sketch that the window shows now.
@@ -99,48 +100,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Vec::new();
         }
         self.workspace.selected_sketch_entities()
-    }
-
-    /// Give a new value to the parameter of a dimension label.
-    pub(super) fn edit_dimension_value(&mut self, value: &GuiDimensionValue) -> Result<(), String> {
-        let mut rows = self.frame.annotations.iter();
-        let label = rows.find_map(|row| match row {
-            SketchAnnotation::Dimension(label)
-                if (label.sketch, label.constraint) == (value.sketch, value.constraint) =>
-            {
-                Some(label)
-            }
-            _ => None,
-        });
-        let (sketch, constraint) = (value.sketch, value.constraint);
-        let label = label.ok_or_else(|| {
-            format!("dimension {constraint}: expected a dimension of sketch {sketch}")
-        })?;
-        if label.driven {
-            let name = &label.parameter;
-            return Err(format!("dimension {name}: expected a driving dimension"));
-        }
-        let change = ParameterSetArgs {
-            name: label.parameter.clone(),
-            expression: value.expression.clone(),
-            ..Default::default()
-        };
-        self.run_wire_change(METHOD_PARAMETERS_SET, &change)?;
-        self.status_message = format!("{} = {}", change.name, change.expression);
-        Ok(())
-    }
-
-    /// The warning window tells the reason of a refused size. The Dimension tool still waits for
-    /// geometry, thus the status bar keeps its prompt.
-    pub(super) fn prompt_after_refused_size(
-        &mut self,
-        edited: Result<(), String>,
-    ) -> Result<(), String> {
-        if edited.is_ok() || !self.dimension_tool_is_active() {
-            return edited;
-        }
-        self.show_sketch_tool_panel();
-        Ok(())
     }
 
     /// Run a command for the marks of the open 2D sketch; false for other commands.

@@ -206,10 +206,11 @@ fn on_dimension(world: &BddWorld, shapes: &ScreenSketch, target: Target) -> Resu
     let text = [x + width * 0.5, y + height * 0.5];
     match target {
         Target::DimensionLine => Ok([x + width + BESIDE_TEXT, text[1]]),
-        Target::RadiusLeaderEnd => shapes.leader_end(text),
+        Target::RadiusLeaderEnd => shapes.leader_end(shapes.leader_start(text, [width, height])?),
         Target::RadiusLeader => {
-            let end = shapes.leader_end(text)?;
-            Ok([0, 1].map(|i| (text[i] + end[i]) * 0.5))
+            let start = shapes.leader_start(text, [width, height])?;
+            let end = shapes.leader_end(start)?;
+            Ok([0, 1].map(|i| (start[i] + end[i]) * 0.5))
         }
         _ => Ok(text),
     }

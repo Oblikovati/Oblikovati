@@ -33,7 +33,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match self.sketch_position(position) {
             Ok((point, radius)) => {
                 let near = self.workspace.sketch_entities_near(point, radius);
-                self.select_nearest(near.first().map(|(entity, _)| *entity), extend);
+                match self.dimensions_with_line_at(position).first() {
+                    // The curves are below the lines, thus a line is only for a free place.
+                    Some(line) if near.is_empty() => {
+                        let _changed = self.workspace.select_sketch_constraint(*line, extend);
+                    }
+                    _ => self.select_nearest(near.first().map(|(entity, _)| *entity), extend),
+                }
                 self.note_sketch_pick(position, &near);
                 self.report_sketch_selection();
             }

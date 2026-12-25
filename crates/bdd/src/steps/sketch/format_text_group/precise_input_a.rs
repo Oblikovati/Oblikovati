@@ -169,6 +169,8 @@ fn start_and_type(world: &mut BddWorld) {
     point_with_window(world);
     click_ui(world, "X");
     rect_tool::keys(world, &["5", "Tab", "6"]);
+    expect::field_value(world, "X", "5");
+    expect::field_value(world, "Y", "6");
 }
 
 #[when("the user commits the point and exits Point")]

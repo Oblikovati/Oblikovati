@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `point` (point_a) Cucumber steps (#4306).
 
+use super::super::pick::{self, Target};
 use super::common;
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -81,8 +82,8 @@ fn right_click_regular_point_marker(world: &mut BddWorld) {
 
 #[when(regex = r"^the user presses (F8|F9) and right-clicks empty viewport space$")]
 fn press_visibility_key_and_right_click_empty(world: &mut BddWorld, key: String) {
-    common::set_sketch_glyphs_visible(world, key == "F8");
-    common::add_point(world, [5.0, 5.0]);
+    common::tap_key_step(world, &key);
+    pick::right_click(world, Target::Empty);
 }
 
 #[then("the marking menu shows Center Point checked and offers Finish 2D Sketch")]

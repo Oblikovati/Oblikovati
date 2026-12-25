@@ -15,7 +15,7 @@ fn open_ellipse_yz_fixture(world: &mut BddWorld, fixture: String) {
 }
 
 /// Open a fixture of the feature; its name tells the size of its ellipse.
-pub(super) fn open(world: &mut BddWorld, fixture: &str) {
+pub(in crate::steps::sketch) fn open(world: &mut BddWorld, fixture: &str) {
     common::open_sketch_fixture(world, &format!("fixtures/cad/ellipse/{fixture}.opd"));
     let kv = &mut world.sketch.kv;
     kv.insert(ellipse_draw::FIXTURE.into(), fixture.to_owned());

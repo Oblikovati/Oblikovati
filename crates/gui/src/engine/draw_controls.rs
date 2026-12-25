@@ -87,11 +87,13 @@ impl GuiFrameEngine {
             &mut selected,
         );
         let prompt = super::frame_inputs::status_prompt((&self.workspaces, &self.parameter_editor));
+        let alias = self.declarative.command_window.typed_alias();
+        let alias = alias.map(str::to_owned);
         super::frame_inputs::draw_status_and_update_triggers(
             ui,
             request,
             home_was_active,
-            (None, prompt),
+            (alias.as_deref(), prompt),
             &self.workspace,
             &mut self.declarative,
             &mut self.document_files,
