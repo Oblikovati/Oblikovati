@@ -243,6 +243,7 @@ fn draw_quantity_input(
             value: PanelValue::Expression(expression.clone()),
         });
     }
+    push_confirm(ui, events);
     if parameter_menu {
         draw_parameter_menu(ui, id);
     }
@@ -374,6 +375,17 @@ fn draw_text_input(
             value: PanelValue::Text(value.clone()),
         });
     }
+    push_confirm(ui, events);
+}
+
+/// Enter in the field that was drawn last accepts the panel, after the change of the field.
+fn push_confirm(ui: &Ui, events: &mut Vec<PropertyPanelEvent>) {
+    // The library ends the text input at Enter, thus the field has no focus in this frame.
+    let keys = [imgui::Key::Enter, imgui::Key::KeypadEnter];
+    let is_enter = keys.into_iter().any(|key| ui.is_key_pressed_no_repeat(key));
+    if is_enter && ui.is_item_deactivated() {
+        events.push(PropertyPanelEvent::Confirm);
+    }
 }
 
 pub(super) fn draw_diagnostics(ui: &Ui, diagnostics: &[Diagnostic]) {
@@ -399,13 +411,9 @@ pub(super) fn draw_lifecycle_actions(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let valid = !diagnostics.iter().any(|d| d.severity == Severity::Error);
-    draw_action_button(
-        ui,
-        "OK##panel-ok",
-        spec.actions.can_ok && valid,
-        PropertyPanelEvent::Ok,
-        events,
-    );
+    let can_ok = spec.actions.can_ok && valid;
+    events.retain(|event| can_ok || *event != PropertyPanelEvent::Confirm);
+    draw_action_button(ui, "OK##panel-ok", can_ok, PropertyPanelEvent::Ok, events);
     ui.same_line();
     draw_action_button(
         ui,

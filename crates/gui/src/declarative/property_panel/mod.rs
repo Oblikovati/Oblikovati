@@ -30,6 +30,9 @@ pub enum PropertyPanelEvent {
     PresetSelected(String),
     Apply,
     Ok,
+    /// Enter in a field of a panel that can be accepted. A sketch tool uses Enter for its sizes,
+    /// thus the host decides if it is OK.
+    Confirm,
     Cancel,
 }
 

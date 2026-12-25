@@ -322,3 +322,27 @@ fn a_panel_that_opens_again_shows_its_first_fields() {
     scrolled_frame(&mut ctx, true, None);
     assert_eq!(scrolled_frame(&mut ctx, true, None), 0.0);
 }
+
+/// The scenarios accept a pattern with Enter in the field of its count (#4432).
+#[test]
+fn enter_in_a_field_accepts_only_a_panel_that_can_be_accepted() {
+    for can_ok in [true, false] {
+        let mut spec = full_test_panel_spec();
+        spec.actions.can_ok = can_ok;
+        let mut panel = GenericPropertyPanel::default();
+        panel.open(spec);
+        let mut ctx = small_context();
+        click_events(&mut panel, &mut ctx, "Distance");
+        ctx.io_mut().add_input_character('7');
+        let mut events = Vec::new();
+        draw_into(&mut panel, &mut ctx, &mut events);
+        for down in [true, false] {
+            ctx.io_mut().add_key_event(imgui::Key::Enter, down);
+            draw_into(&mut panel, &mut ctx, &mut events);
+        }
+        let is_change = |event: &PropertyPanelEvent| matches!(event, PropertyPanelEvent::FieldChanged { field_id, .. } if field_id == "distance");
+        assert!(is_change(&events[0]), "{events:?}");
+        let confirms = events[1..] == [PropertyPanelEvent::Confirm];
+        assert_eq!(confirms, can_ok, "{events:?}");
+    }
+}
