@@ -282,3 +282,11 @@ fn cancel_ends_the_tool_at_once_when_an_item_is_selected() {
     rt.escape_active_interaction();
     assert!(rt.selected_model_items().is_empty());
 }
+
+/// The status bar told that an occurrence of a pattern "is not shown" while its panel was open.
+#[test]
+fn an_occurrence_of_a_pattern_has_no_outline_of_its_own() {
+    use super::super::work_overlay::has_outline;
+    assert!(!has_outline("occurrence:0,1"));
+    assert!(has_outline("face:0:1"));
+}
