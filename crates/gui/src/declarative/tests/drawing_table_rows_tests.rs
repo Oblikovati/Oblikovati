@@ -50,7 +50,10 @@ fn a_click_on_the_row_selects_the_table_and_the_menu_opens_the_editor() {
         drawing,
         table: table.clone(),
     };
-    assert_eq!(tables(probe.press(ROW, Left)), [selected.clone()]);
+    assert_eq!(
+        tables(probe.press(ROW, Left)),
+        std::slice::from_ref(&selected)
+    );
     assert_eq!(tables(probe.press(ROW, Right)), [selected]);
     assert!(!probe.find("Update").enabled, "its file is the same");
     let edited = Sheet::EditTable { drawing, table };

@@ -7,7 +7,7 @@ use crate::{
 };
 use oblikovati_api::wire::CommandLineResult;
 use oblikovati_command_core::{
-    InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick,
+    InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick,
 };
 use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
 use oblikovati_foundation::{DocumentId, DocumentKind, DomainError, GuidSource, SheetScene};
@@ -293,7 +293,7 @@ impl<F: DocumentFiles> Workspace<F> {
     ) -> Result<Option<DrawingDocument>, WorkspaceError> {
         let tool = self.state.repl.active_tool();
         let tool = tool.filter(|tool| tool.command_id().starts_with("Drawing."));
-        let ready = tool.filter(|tool| tool.panel_spec().is_valid());
+        let ready = tool.filter(|tool| tool.panel_spec().is_valid() && has_place(*tool));
         let Some(values) = ready.map(|tool| tool.commit_values()) else {
             return Ok(None);
         };
@@ -306,6 +306,15 @@ impl<F: DocumentFiles> Workspace<F> {
         change_drawing(&mut drawing, model.as_deref(), tool, source.as_deref())?;
         Ok(Some(drawing))
     }
+}
+
+/// A panel can be complete before the click for its place: OK of a new table asks for the click.
+fn has_place(tool: &dyn InteractiveTool) -> bool {
+    let panel = tool.panel_spec();
+    let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
+    !controls.any(|control| {
+        matches!(control, PanelControlSpec::Selector { id, selected_count: 0, .. } if id == "location")
+    })
 }
 
 fn change_drawing(

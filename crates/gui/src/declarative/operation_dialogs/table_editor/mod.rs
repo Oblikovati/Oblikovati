@@ -85,7 +85,7 @@ impl TableEditorUi {
         let mut asked = Vec::new();
         self.source.draw(ui, state, &mut asked);
         match &state.table_editor {
-            Some(editor) => self.window(ui, editor, &mut asked),
+            Some(editor) => self.editor(ui, editor, &mut asked),
             None => {
                 self.draft = None;
                 self.dialogs.close(ui);
@@ -94,7 +94,7 @@ impl TableEditorUi {
         actions.extend(asked.into_iter().map(GuiShellAction::Table));
     }
 
-    fn window(&mut self, ui: &Ui, editor: &GuiTableEditor, asked: &mut Vec<GuiTableAction>) {
+    fn editor(&mut self, ui: &Ui, editor: &GuiTableEditor, asked: &mut Vec<GuiTableAction>) {
         let shown = &editor.table;
         let draft = self.draft.get_or_insert_with(|| Draft::new(shown));
         draft.follow(shown);

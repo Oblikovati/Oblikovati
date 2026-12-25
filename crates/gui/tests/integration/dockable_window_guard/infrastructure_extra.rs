@@ -60,7 +60,7 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     // A message that the user confirms before the work goes on.
     (
         "declarative/operation_dialogs/sheet_notice.rs",
-        "modal:TITLE",
+        "modal:title",
     ),
     (
         "declarative/operation_dialogs/suppression_notice.rs",
@@ -78,6 +78,11 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     (
         "declarative/operation_dialogs/modal_frame.rs",
         "modal:self.title",
+    ),
+    // This one opens no dialog: it closes the dialog that the host took back.
+    (
+        "declarative/operation_dialogs/modal_frame.rs",
+        "modal:title",
     ),
     // Edit Dimension and Modify Joint are one small prompt for the values of one relationship.
     (

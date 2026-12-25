@@ -39,6 +39,8 @@ pub(in crate::runtime::shell_actions::sheet_tools) fn cuts_drawing() -> Runtime 
     rt.start_command(COMMAND).unwrap();
     take_file(&mut rt, "cuts.csv");
     ok(&mut rt);
+    // The file window and the panel go away in this frame, and a user clicks after that.
+    show(&mut rt);
     click_sheet(&mut rt, [200.0, 250.0]);
     show(&mut rt);
     rt

@@ -48,6 +48,24 @@ fn a_table_takes_its_rows_from_the_file_or_names_the_missing_file() {
     }
 }
 
+/// OK of a new table comes before the click for its place.
+#[test]
+fn a_new_table_has_no_preview_until_it_has_a_place() {
+    let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = SeqGuids::default();
+    let host = WorkspaceHost::new(&mut workspace, &mut guids, "test");
+    create_document(&host, "drawing", "Empty");
+    let create = ToolLaunchMode::Create;
+    let started = workspace.start_command_in_repl("Drawing.GeneralTable", create);
+    let panel = started.expect("a panel");
+    assert!(panel.is_valid(), "OK is ready before the click: {panel:?}");
+    assert!(workspace.drawing_tool_preview().unwrap().is_none());
+    let placed = workspace.pick_on_drawing(ToolPick::Point2D([80.0, 220.0]));
+    assert!(placed.error.is_empty(), "{placed:?}");
+    let shown = workspace.drawing_tool_preview().unwrap().expect("a sheet");
+    assert!(shown.texts.iter().any(|text| text.text == "Column 1"));
+}
+
 /// A drawing with two tables from the file "cuts.csv".
 fn two_tables() -> Workspace<MemoryDocumentFiles> {
     let mut files = MemoryDocumentFiles::default();
