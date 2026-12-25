@@ -15,6 +15,17 @@ pub(crate) enum DockPanel {
     Favorites,
 }
 
+impl DockPanel {
+    /// The title of a panel that opens beside the browser; example: `DockPanel::Log.follower()`.
+    pub(crate) fn follower(self) -> Option<&'static str> {
+        match self {
+            Self::Log => Some("Log"),
+            Self::Favorites => Some("Favorites"),
+            Self::Model | Self::RuleLog | Self::RuleAutomation => None,
+        }
+    }
+}
+
 /// Window marker for the model browser's native ImGui dock tab.
 pub(crate) struct ModelBrowserWindow;
 impl crate::dockable_window::DockableWindow for ModelBrowserWindow {}

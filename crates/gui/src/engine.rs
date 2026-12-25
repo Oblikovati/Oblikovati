@@ -30,6 +30,9 @@ mod frame_inputs;
 mod quick_access;
 use quick_access::{apply_home_requests, apply_quick_access};
 #[cfg(test)]
+#[path = "engine/browser_menu_tests.rs"]
+mod browser_menu_tests;
+#[cfg(test)]
 #[path = "engine/shell_coverage_boost_tests.rs"]
 mod shell_coverage_boost_tests;
 #[cfg(test)]

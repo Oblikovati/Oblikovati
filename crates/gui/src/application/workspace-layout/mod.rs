@@ -223,6 +223,9 @@ impl WorkspaceLayout {
             actions,
         );
         let focus = self.panels.take_tab_focus();
+        if let Some(title) = focus.and_then(panel_tabs::DockPanel::follower) {
+            crate::widget_abi::follow_tab_group(title, "Model");
+        }
         if self.panels.model_visible() {
             let mut open = true;
             panel_tabs::ModelBrowserWindow::tabbed_dockable_window(ui, "Model", "Model", &mut open)
@@ -285,8 +288,8 @@ impl WorkspaceLayout {
             .build(|| crate::widget_abi::workspace_panel_menu(ui))
             .flatten()
     }
-    /// Show which origin row is chosen, in the view; example: each frame, under the panels.
-    pub(crate) fn draw_selected_origin(&mut self, ui: &Ui, request: &crate::GuiFrameRequest) {
+    /// Show the origin items in the view; example: each frame, under the panels.
+    pub(crate) fn draw_origin_items(&mut self, ui: &Ui, request: &crate::GuiFrameRequest) {
         self.view.layout_scale = request.layout_scale();
         let (vis, obj) = (&request.commands.origin_visibility, &self.object_visibility);
         let shown = oblikovati_command_core::OriginItem::ALL
@@ -294,12 +297,7 @@ impl WorkspaceLayout {
             .enumerate()
             .filter(|(row, item)| vis.is_visible(*item) && obj.shows_origin_row(*row))
             .map(|(row, _)| row);
-        let sel = self
-            .view
-            .selected_origin_row
-            .filter(|r| obj.shows_origin_row(*r));
-        let pts = obj.shows_user_work_points();
-        browser_origin::draw_selected_origin(ui, request, sel, shown, &self.view, pts);
+        browser_origin::draw_origin_items(ui, request, shown, &self.view);
     }
     pub(crate) fn reserve_for_ribbon(&mut self, left: f32, right: f32) {
         self.ribbon_left = left;

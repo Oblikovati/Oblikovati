@@ -122,19 +122,22 @@ pub(super) fn sketch_activation(
     (popup, activation)
 }
 
+fn has_press(request: &GuiFrameRequest, keys: &[crate::GuiKey]) -> bool {
+    request.events.iter().any(
+        |event| matches!(event, GuiInputEvent::Key { key, pressed: true } if keys.contains(key)),
+    )
+}
+
 pub(super) fn has_arrow_press(request: &GuiFrameRequest) -> bool {
-    request.events.iter().any(|event| {
-        matches!(
-            event,
-            GuiInputEvent::Key {
-                key: crate::GuiKey::LeftArrow
-                    | crate::GuiKey::RightArrow
-                    | crate::GuiKey::UpArrow
-                    | crate::GuiKey::DownArrow,
-                pressed: true
-            }
-        )
-    })
+    use crate::GuiKey::{DownArrow, LeftArrow, RightArrow, UpArrow};
+    has_press(request, &[LeftArrow, RightArrow, UpArrow, DownArrow])
+}
+
+/// Escape in an open menu closes one level, and the row below the pointer must not open it again.
+pub(super) fn close_menu_level(ui: &imgui::Ui, request: &GuiFrameRequest, popup_was_open: bool) {
+    if popup_was_open && has_press(request, &[crate::GuiKey::Escape]) {
+        crate::widget_abi::rest_pointer_hover(ui);
+    }
 }
 
 /// Select a frame-control focus request; example: `frame_focus(Some(GuiAccessibleFocus::Frame(1)))`.

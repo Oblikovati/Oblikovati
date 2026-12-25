@@ -272,21 +272,25 @@ pub(crate) fn follow_view_click(
         });
     }
 }
-/// Show the chosen origin row in the view, in the accent, and those made visible, muted.
-pub(crate) fn draw_selected_origin(
+/// Show the origin item below the pointer in its own color, and those made visible, muted.
+/// The view itself shows the selected item in the selection color. A second surface from here hid
+/// that color, and the YZ plane looked red (#4404).
+pub(crate) fn draw_origin_items(
     ui: &Ui,
     request: &GuiFrameRequest,
-    selected: Option<usize>,
     visible: impl Iterator<Item = usize>,
     view: &BrowserView,
-    _show_user_points: bool,
 ) {
     for row in visible {
         draw_origin_row(ui, request, row, false, view);
     }
-    for row in selected.into_iter().chain(view.hovered_origin_row) {
+    if let Some(row) = highlighted_row(view) {
         draw_origin_row(ui, request, row, true, view);
     }
+}
+fn highlighted_row(view: &BrowserView) -> Option<usize> {
+    view.hovered_origin_row
+        .filter(|row| view.selected_origin_row != Some(*row))
 }
 fn draw_origin_row(
     ui: &Ui,

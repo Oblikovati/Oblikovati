@@ -4,6 +4,7 @@ use imgui::{ImString, Ui};
 use std::num::NonZeroU32;
 
 unsafe extern "C" {
+    fn oblikovati_gui_rest_pointer_hover();
     fn oblikovati_gui_workspace_dockspace(width: f32, height: f32) -> u32;
     fn oblikovati_gui_outer_dockspace(
         width: f32,
@@ -27,6 +28,10 @@ unsafe extern "C" {
         size: f32,
         again: bool,
     ) -> bool;
+    fn oblikovati_gui_follow_tab_group(
+        title: *const std::ffi::c_char,
+        group: *const std::ffi::c_char,
+    );
     fn oblikovati_gui_dock_window_beside(
         title: *const std::ffi::c_char,
         group: *const std::ffi::c_char,
@@ -56,6 +61,18 @@ pub(crate) fn exchange_model_dock_tab(
 /// Example: `prepare_dock_hit_test(position)` before starting the next ImGui frame.
 pub(crate) fn prepare_dock_hit_test(position: [f32; 2]) {
     unsafe { oblikovati_gui_prepare_dock_hit_test(position[0], position[1]) };
+}
+/// Open a panel for the first time in the dock where the browser is now.
+/// Example: `follow_tab_group("Log", "Model")` when the user asks for the Log panel.
+pub(crate) fn follow_tab_group(title: &str, group: &str) {
+    let (title, group) = (ImString::new(title), ImString::new(group));
+    // C++ reads the strings only during the call, in the context that the frame owns.
+    unsafe { oblikovati_gui_follow_tab_group(title.as_ptr().cast(), group.as_ptr().cast()) }
+}
+/// A pointer that rests opens no submenu until it moves; example: after Escape closed a submenu.
+pub(crate) fn rest_pointer_hover(_: &Ui) {
+    // The borrowed UI keeps the context live during the call.
+    unsafe { oblikovati_gui_rest_pointer_hover() };
 }
 /// Draw a dockspace in the current host and return its central bounds when available.
 /// Example: `workspace_dockspace(ui, [800., 600.])` in a transparent host window.

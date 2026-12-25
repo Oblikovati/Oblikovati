@@ -373,6 +373,10 @@ std::uint32_t oblikovati_gui_draw_dock_tab_actions() {
     return actions;
 }
 
+// Escape closes a submenu, but the pointer that rests on its row opened it again in the next frame,
+// thus Escape never closed the menu (#4404). The keyboard leads until the pointer moves.
+void oblikovati_gui_rest_pointer_hover() { ImGui::GetCurrentContext()->NavDisableMouseHover = true; }
+
 std::uint32_t oblikovati_gui_draw_workspace_panel_menu() {
     if (ImGui::Button("+##workspace-panel-add")) ImGui::OpenPopup("##dock-panel-menu-popup");
     note_dock_tab_button(1u);

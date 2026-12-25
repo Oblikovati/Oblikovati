@@ -141,10 +141,6 @@ impl ObjectVisibility {
         }
     }
 
-    pub(super) fn shows_user_work_points(&self) -> bool {
-        self.categories[5]
-    }
-
     pub(crate) fn dimension_positions(
         &self,
         ui: &Ui,

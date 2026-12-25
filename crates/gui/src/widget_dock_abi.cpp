@@ -167,6 +167,19 @@ bool oblikovati_gui_dock_window_beside(const char* title, const char* group) {
     return true;
 }
 
+// The seeded place of a panel that never opened is the first dock at the left. When the user moved
+// the browser away from there, the panel opened in a dock of its own (#4404). A place that the
+// user gave to the panel stays.
+void oblikovati_gui_follow_tab_group(const char* title, const char* group) {
+    if (ImGui::FindWindowByName(title)) return;
+    const ImGuiWindow* leader = ImGui::FindWindowByName(group);
+    const ImGuiWindowSettings* saved = ImGui::FindWindowSettings(ImHashStr(title));
+    if (!leader || !leader->DockNode || !saved || saved->DockId == 0) return;
+    const ImGuiDockNode* seeded = ImGui::DockBuilderGetNode(saved->DockId);
+    if (seeded && seeded->Windows.Size > 0) return;
+    ImGui::DockBuilderDockWindow(title, leader->DockNode->ID);
+}
+
 void oblikovati_gui_ensure_tabbed_window(const char* title, const char* group) {
     oblikovati_gui_dock_window_beside(title, group);
 }
