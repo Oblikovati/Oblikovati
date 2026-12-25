@@ -107,8 +107,13 @@ fn the_revolve_panel_turns_the_profile_about_the_selected_line() {
 
 /// Add an open path of 3 cm along Z and a line that is not a part of it.
 fn add_path(part: &mut Fixture) -> u64 {
+    add_path_to(part, 3.0)
+}
+
+/// The Y axis of the XZ plane is opposite to Z, thus a negative end is above the XY plane.
+fn add_path_to(part: &mut Fixture, end: f64) -> u64 {
     let mut path = Sketch2D::default();
-    let ends = [[1.0, 0.0], [1.0, 3.0], [5.0, 0.0], [5.0, 1.0]];
+    let ends = [[1.0, 0.0], [1.0, end], [5.0, 0.0], [5.0, 1.0]];
     for (id, end) in (21..).zip(ends) {
         path.add_point(SketchEntityId(id), end).unwrap();
     }
@@ -147,16 +152,20 @@ fn the_sweep_panel_follows_the_path_that_has_the_selected_curve() {
     part.assert_volume(6.0);
 }
 
+/// A circle with a radius of 0.2 cm in the bottom face of the box.
+fn add_circle_profile(part: &mut Fixture) -> String {
+    let mut circle = Sketch2D::default();
+    let [center, curve] = [31, 32].map(SketchEntityId);
+    circle.add_point(center, [1.5, 0.5]).unwrap();
+    circle.add_circle(curve, center, 0.2).unwrap();
+    let added = part.doc.add_sketch("Circle", SketchPlane::xy(), circle);
+    format!("sketch:{}", added.unwrap().0)
+}
+
 #[test]
 fn a_sweep_with_a_surface_output_uses_no_operation() {
     let mut part = box_part();
-    let mut circle = Sketch2D::default();
-    circle.add_point(SketchEntityId(1), [1.0, 0.0]).unwrap();
-    circle
-        .add_circle(SketchEntityId(2), SketchEntityId(1), 0.2)
-        .unwrap();
-    let circle = part.doc.add_sketch("Circle", SketchPlane::xy(), circle);
-    let profile = format!("sketch:{}", circle.unwrap().0);
+    let profile = add_circle_profile(&mut part);
     let path = format!("sketch:{}/entity/26", add_path(&mut part));
     let values = [
         ("profile", selected([&profile])),
@@ -173,17 +182,17 @@ fn a_sweep_with_a_surface_output_uses_no_operation() {
 #[test]
 fn a_sweep_can_keep_only_the_common_part() {
     let mut part = box_part();
-    let profile = format!("sketch:{}", sketch(&part));
-    let path = format!("sketch:{}", add_path(&mut part));
+    let profile = add_circle_profile(&mut part);
+    let path = format!("sketch:{}/entity/26", add_path_to(&mut part, -3.0));
     let values = [
         ("profile", selected([&profile])),
-        ("path", selected([&format!("{path}/entity/26")])),
+        ("path", selected([&path])),
         ("boolean", chosen("Intersect")),
     ];
     part.panel(Kind::Sweep, &values);
     assert_eq!(part.body_count(), 1);
     // The box is 2 cm high and the sweep is 3 cm high.
-    part.assert_volume(2.0);
+    part.assert_volume(PI * 0.2 * 0.2 * 2.0);
 }
 
 #[test]

@@ -6,7 +6,7 @@ use crate::{
         expect,
         part::{
             panel,
-            patterns_work_group::ops::{body_volume_cm3, circular_end_face, dot, planar_faces},
+            patterns_work_group::ops::{body_volume_cm3, dot, planar_faces},
             preview_view,
         },
     },
@@ -42,8 +42,12 @@ pub(super) fn conical_seat_cm3() -> f64 {
 
 /// The length (cm) of the material below the circular end of the part.
 pub(super) fn depth_below_end(world: &BddWorld) -> f64 {
-    let axis = circular_end_face(world).normal;
     let faces = planar_faces(world, 0);
+    // A hole adds a second circle to the end face.
+    let end = faces
+        .iter()
+        .find(|face| face.loop_edges.iter().all(|edges| *edges == 1));
+    let axis = end.expect("a planar face with only circular edges").normal;
     let level = faces.iter().filter(|it| dot(it.normal, axis).abs() > 0.5);
     let places = level.map(|face| face.offset * dot(face.normal, axis));
     let (low, high) = places.fold((f64::MAX, f64::MIN), |(low, high), place| {

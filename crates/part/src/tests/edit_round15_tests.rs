@@ -254,7 +254,15 @@ fn sweep_edit_handles_boolean_modes() {
     };
     let op = sw.boolean_target().map(|(op, _, _)| op);
     assert_eq!(op, Some(PrismBoolean::Cut));
-    let bad = Some(json!({ "boolean": "Intersect" }));
+    let common = Some(json!({ "boolean": "Intersect" }));
+    assert!(dispatch_edit(&mut doc, &mut eval, fid, z.clone(), common).is_ok());
+    let def = doc.features().get(fid).unwrap().definition();
+    let PartFeatureDefinition::SketchSweep(sw) = def else {
+        panic!("expected SketchSweep");
+    };
+    let op = sw.boolean_target().map(|(op, _, _)| op);
+    assert_eq!(op, Some(PrismBoolean::Intersect));
+    let bad = Some(json!({ "boolean": "Divide" }));
     assert!(dispatch_edit(&mut doc, &mut eval, fid, z, bad).is_err());
 }
 
