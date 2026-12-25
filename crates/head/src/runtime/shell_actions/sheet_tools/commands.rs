@@ -178,6 +178,8 @@ pub(super) fn command(id: &str) -> Option<&'static SheetCommand> {
 pub(super) struct Picked<'a> {
     pub(super) scene: &'a SheetScene,
     pub(super) picks: &'a [SheetPick],
+    /// The direction of the next length, when the user chose it in the menu.
+    pub(super) direction: Option<&'static str>,
 }
 
 impl Picked<'_> {

@@ -10,6 +10,12 @@ use oblikovati_gui::{
 };
 use oblikovati_workspace::DocumentFiles;
 
+const COMMANDS: [(&str, Change); 4] = [
+    ("Edit 1st Arrowhead", Change::FirstArrowhead),
+    ("Edit 2nd Arrowhead", Change::SecondArrowhead),
+    ("Text", Change::Text),
+    ("Move Dimension", Change::Move),
+];
 const SET_COMMANDS: [(&str, Change); 5] = [
     ("Make Origin", Change::MakeOrigin),
     ("Add Member", Change::AddMember),
@@ -34,9 +40,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             };
             Row::new(label, GuiShellAction::DrawingSheet(action))
         };
-        let mut rows = [("Text", Change::Text), ("Move Dimension", Change::Move)]
-            .map(row)
-            .to_vec();
+        let mut rows = COMMANDS.map(row).to_vec();
         if self.is_in_baseline_set(name) {
             rows.extend(SET_COMMANDS.map(row));
         }
@@ -60,6 +64,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     .run_request(&WireRequest::new(METHOD_DRAWING_DIMENSIONS_DELETE, &args)?);
             }
             Change::Text => return self.edit_dimension_text(name),
+            Change::FirstArrowhead => return self.edit_dimension_arrowhead(name, true),
+            Change::SecondArrowhead => return self.edit_dimension_arrowhead(name, false),
             Change::AddMember | Change::Move => {
                 self.start_dimension_clicks(name, change)?;
                 self.show_sheet_prompt();
@@ -69,6 +75,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         changed.map_err(|cause| cause.to_string())?;
         self.status_message = "Ready".into();
         self.sync_display_from_workspace().map(drop)
+    }
+
+    fn edit_dimension_arrowhead(&mut self, name: &str, is_first: bool) -> Result<(), String> {
+        let opened = self
+            .workspace
+            .edit_dimension_arrowhead_in_repl(name, is_first);
+        let panel = opened.map_err(|cause| cause.to_string())?;
+        self.status_message.clone_from(&panel.title);
+        self.shell.open_property_panel(panel);
+        Ok(())
     }
 
     /// The next click on the sheet belongs to this change.

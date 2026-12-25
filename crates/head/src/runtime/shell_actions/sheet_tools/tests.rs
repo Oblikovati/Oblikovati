@@ -37,8 +37,11 @@ fn point(at: [f64; 2]) -> SheetPick {
 }
 
 fn length(picks: &[SheetPick], location: [f64; 2]) -> (&'static str, f64) {
-    let Ok(Dimension::Linear { kind, ends: [a, b] }) = plan(picks, location) else {
-        panic!("a length of {picks:?}, got {:?}", plan(picks, location));
+    let Ok(Dimension::Linear { kind, ends: [a, b] }) = plan(picks, location, None) else {
+        panic!(
+            "a length of {picks:?}, got {:?}",
+            plan(picks, location, None)
+        );
     };
     let [dx, dy] = [0, 1].map(|k| (b[k] - a[k]).abs());
     let value = match kind {
@@ -77,7 +80,7 @@ fn two_edges_give_a_distance_or_an_angle() {
         kind == "aligned" && (distance - 10.0).abs() < 1e-12,
         "{kind} {distance}"
     );
-    let angle = plan(&[low, slope], [20.0, 10.0]);
+    let angle = plan(&[low, slope], [20.0, 10.0], None);
     assert_eq!(
         angle,
         Ok(Dimension::Angular {
@@ -103,7 +106,7 @@ fn geometry_without_a_dimension_is_refused_by_name() {
         (vec![point([1.0, 1.0])], "second point"),
         (vec![point([1.0, 1.0]); 2], "different points"),
     ] {
-        let refused = plan(&picks, [5.0, 5.0]).unwrap_err();
+        let refused = plan(&picks, [5.0, 5.0], None).unwrap_err();
         assert!(refused.contains(reason), "{refused}");
     }
 }

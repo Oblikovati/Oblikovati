@@ -124,6 +124,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.require_active(*drawing)?;
                 self.choose_for_ordinates(dimension, row)
             }
+            Sheet::ChooseForDimension { drawing, row } => {
+                self.require_active(*drawing)?;
+                self.choose_for_dimension(row)
+            }
             Sheet::ToggleDimensionEditor { drawing } => {
                 self.require_active(*drawing)?;
                 self.frame.places_dimension_only = !self.frame.places_dimension_only;

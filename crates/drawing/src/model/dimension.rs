@@ -204,6 +204,8 @@ pub struct DrawingDimensionDefinition {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FormattedDrawingDimension {
     pub primary_text: String,
+    /// What comes after the stacked values; empty when there are none.
+    pub trailing_text: String,
     pub stacked_upper: Option<String>,
     pub stacked_lower: Option<String>,
     pub stacked_in_parens: bool,
@@ -330,13 +332,11 @@ impl DrawingDimensionDefinition {
                 .primary_text;
         }
         let mut core = self.wire_core_text(type_str, style);
-        if self.dual_unit && type_str != "angular" {
-            core.push_str(&format!(" [{:.3} in]", self.model_value_mm / 25.4));
-        }
+        core.push_str(&self.dual_unit_text(type_str));
         self.apply_text_template(core)
     }
 
-    fn format_body(
+    pub(super) fn format_body(
         &self,
         type_str: Option<&str>,
         style: &DrawingDimensionStyle,

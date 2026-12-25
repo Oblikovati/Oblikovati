@@ -7,12 +7,11 @@ use super::wire_helpers::{
 };
 use super::{EDITOR, open_tab, select_edge};
 use crate::steps::drawing::{
-    canvas_coords::select_file_in_open_dialog,
     helpers::{
-        click_menu_item_live, click_until_widget, click_widget_until_any_widget,
-        right_click_until_widget, sheet_mm_to_screen,
+        click_menu_item_live, click_until_widget, right_click_until_widget, sheet_mm_to_screen,
     },
     state_polling::poll_state,
+    view_ui::{provide_model, start_base_view_of},
 };
 use crate::steps::{
     drawing::{helpers::click_dialog_button_live, panel_fields::choose_option},
@@ -155,15 +154,8 @@ fn given_place_horizontal_on_first_view(world: &mut BddWorld) {
 fn given_place_second_unrelated_view(world: &mut BddWorld) {
     ensure_drawing_document(world);
     let min_views = list_views(world).len().max(1) + 1;
-    let path = world
-        .copy_pinned_fixture(FILLET_FIXTURE)
-        .expect("copy fillet fixture")
-        .to_string_lossy()
-        .into_owned();
-    open_ribbon_tab(world, "Place Views");
-    let _ = click_widget_until_any_widget(world, "Base", &["Drawing View"]);
-    let _ = click_widget_until_any_widget(world, "Browse...", &["Open Model"]);
-    select_file_in_open_dialog(world, "Open Model", &path);
+    let model = provide_model(world, FILLET_FIXTURE);
+    start_base_view_of(world, &model);
     confirm_drawing_view_and_wait(world, min_views);
 }
 
@@ -360,7 +352,7 @@ fn given_two_edges_for_linear_sum(world: &mut BddWorld) {
 
 #[then("Parallel is checked")]
 fn then_parallel_checked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Parallel");
+    expect::widget_checked(world, &["Parallel"], true);
 }
 
 #[when("I choose Linear Sum")]

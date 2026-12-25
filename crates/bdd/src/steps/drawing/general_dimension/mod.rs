@@ -14,6 +14,7 @@ use crate::steps::{
     shell::shared::click_control,
 };
 use crate::{
+    steps::drawing::drawn_text::wait_for_label_middle,
     steps::drawing::helpers::{
         capture_drawing_frame, click_menu_item_live, click_widget_live, ensure_drawing_document,
         ensure_oriented_base_view, list_dimensions, open_ribbon_tab, refresh_drawing_state,
@@ -25,8 +26,8 @@ use crate::{
 use cucumber::{given, then, when};
 use oblikovati_api::wire::DrawingDimensionInfo;
 use wire_helpers::{
-    LINEAR_DIM_TEXT_MM, RADIAL_DIM_TEXT_MM, click_edge_twice, double_click_until_dialog,
-    pick_edge_screen, place_linear_dim_wire, place_radial_dim_wire,
+    LINEAR_DIM_TEXT_MM, click_edge_twice, double_click_until_dialog, pick_edge_screen,
+    place_linear_dim_wire, place_radial_dim_wire,
 };
 
 const EDITOR: &str = "Edit Dimension";
@@ -256,7 +257,11 @@ fn given_radius_dimension_placed(world: &mut BddWorld) {
 
 #[when("I double-click the dimension and choose Precision and Tolerance")]
 fn when_double_click_dim_and_precision_tab(world: &mut BddWorld) {
-    let pos = sheet_mm_to_screen(world, RADIAL_DIM_TEXT_MM);
+    let is_radius = |text: &str| {
+        let value = text.strip_prefix('R');
+        value.is_some_and(|value| value.parse::<f64>().is_ok())
+    };
+    let pos = wait_for_label_middle(world, "the text of a radius", is_radius);
     double_click_until_dialog(world, pos, "Edit Dimension");
     open_tab(world, "Precision and Tolerance", "Tolerance Method");
     let _ = wait_for_widget(world, "Override Displayed Value");
@@ -340,7 +345,8 @@ fn then_inspection_controls_enabled(world: &mut BddWorld) {
 
 #[when("I choose the rounded frame shape")]
 fn when_choose_rounded_frame(world: &mut BddWorld) {
-    choose_option(world, "Shape", "Rounded");
+    click_control(world, "Rounded");
+    expect::radio_chosen(world, "Rounded");
 }
 
 #[then("a rounded frame is previewed around the dimension")]

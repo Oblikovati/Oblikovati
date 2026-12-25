@@ -107,6 +107,11 @@ pub enum GuiDrawingSheetAction {
         dimension: String,
         row: &'static str,
     },
+    /// Choose the type of the next dimension, its arrowheads, or what a click snaps to.
+    ChooseForDimension {
+        drawing: u64,
+        row: &'static str,
+    },
     /// Open the editor for each new dimension, or place new dimensions without it.
     ToggleDimensionEditor {
         drawing: u64,
@@ -173,7 +178,8 @@ pub enum GuiDrawingSheetAction {
     },
 }
 
-/// The commands of the menu of a dimension. All of them except the last two need a baseline set.
+/// The commands of the menu of a dimension. Those from `MakeOrigin` to `Arrange` need a baseline
+/// set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GuiDimensionChange {
     /// Measure the set from the far end of this member.
@@ -188,6 +194,9 @@ pub enum GuiDimensionChange {
     Text,
     /// The next click is the new place of the line and of the text.
     Move,
+    /// Open the window for the form of the first arrowhead.
+    FirstArrowhead,
+    SecondArrowhead,
 }
 
 /// How a view stays in line with a different view.

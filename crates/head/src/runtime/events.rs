@@ -266,6 +266,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         {
             return;
         }
+        self.keep_editor_choice(field_id, &value);
         self.apply_shared_panel_field_change(field_id, value);
     }
 

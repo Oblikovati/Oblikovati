@@ -29,6 +29,7 @@ pub use detail::{
 pub(crate) use view_items::items_of;
 mod dimension;
 mod dimension_anchor;
+mod dimension_display;
 mod dimension_ops;
 mod dimension_style;
 #[cfg(test)]
@@ -43,6 +44,7 @@ mod iso_fits_tests;
 mod leader_text;
 mod ordinate_dimension;
 mod text_note;
+pub(crate) use dimension::FormattedDrawingDimension;
 pub use dimension::{
     DrawingArrowheadStyle, DrawingDimensionDefinition, DrawingDimensionKind,
     DrawingInspectionShape, DrawingTextAlignment, DrawingToleranceMethod,

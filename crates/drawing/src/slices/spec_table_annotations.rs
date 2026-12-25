@@ -240,7 +240,8 @@ const DIMENSION_SECTIONS: &[SectionBlueprint] = &[
         "Inspection",
         &[
             FieldBlueprint::toggle("inspected", "Inspection Dimension", false),
-            FieldBlueprint::choice("shape", "Shape", &["Rounded", "Angular"], "Rounded"),
+            FieldBlueprint::choice("shape", "Shape", &["Rounded", "Angular"], "Rounded")
+                .with_look(FieldLook::Radio),
             FieldBlueprint::text("label", "Label"),
             FieldBlueprint::text("rate", "Inspection Rate"),
         ],
@@ -255,4 +256,14 @@ const DIMENSION_SECTIONS: &[SectionBlueprint] = &[
         ],
     )
     .closed(),
+    // The host keeps this answer for the next dimensions; it is not a value of this one.
+    SectionBlueprint::new(
+        "creation",
+        "New Dimensions",
+        &[FieldBlueprint::toggle(
+            "when_created",
+            "Edit dimension when created",
+            true,
+        )],
+    ),
 ];

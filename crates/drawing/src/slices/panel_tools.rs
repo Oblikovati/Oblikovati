@@ -2,7 +2,7 @@
 //! The panels of the items that are on a drawing now, with the values of the items.
 
 use super::{DrawingCommandSlice, panel_commit, sheet_drawing, view_panel};
-use crate::model::DrawingDocument;
+use crate::{model::DrawingDocument, models::DrawingModels};
 use oblikovati_command_core::InteractiveTool;
 use oblikovati_foundation::DomainError;
 
@@ -11,15 +11,32 @@ impl DrawingCommandSlice {
     ///
     /// # Example
     /// ```
-    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
-    /// let missing = DrawingCommandSlice::dimension_tool(&DrawingDocument::new(), "DIM1");
-    /// assert!(missing.is_err());
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument, DrawingModels};
+    /// let (empty, models) = (DrawingDocument::new(), DrawingModels::default());
+    /// assert!(DrawingCommandSlice::dimension_tool(&empty, &models, "DIM1").is_err());
     /// ```
     pub fn dimension_tool(
         doc: &DrawingDocument,
+        models: &DrawingModels<'_>,
         name: &str,
     ) -> Result<Box<dyn InteractiveTool>, DomainError> {
-        panel_commit::dimension_tool(doc, name)
+        panel_commit::dimension_tool(doc, models, name)
+    }
+
+    /// The window for the first or for the second arrowhead of a dimension of the active sheet.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// let empty = DrawingDocument::new();
+    /// assert!(DrawingCommandSlice::dimension_arrowhead_tool(&empty, "DIM1", true).is_err());
+    /// ```
+    pub fn dimension_arrowhead_tool(
+        doc: &DrawingDocument,
+        name: &str,
+        is_first: bool,
+    ) -> Result<Box<dyn InteractiveTool>, DomainError> {
+        panel_commit::dimension_arrowhead_tool(doc, name, is_first)
     }
 
     /// The panel of a view of the drawing, with the values that the view has now. `ordinal` is the

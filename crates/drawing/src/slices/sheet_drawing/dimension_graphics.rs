@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The lines, the arrows, and the text of a dimension.
 
-use super::{SheetPen, centred_text, circle, estimated_width_mm};
+use super::{SheetPen, circle, dimension_text::DimensionText};
 use crate::{
     model::{
         DrawingArrowheadStyle, DrawingDimensionDefinition, DrawingDimensionKind,
@@ -10,7 +10,7 @@ use crate::{
     slices::wire_dimensions_fmt::wire_kind_str,
     tolerances::GEOM_EPS,
 };
-use oblikovati_foundation::{SheetInk, SheetText};
+use oblikovati_foundation::SheetInk;
 
 /// ISO 129-1: free space between the edge and its extension line, and the length after the arrow.
 const EXTENSION_GAP_MM: f64 = 1.0;
@@ -24,7 +24,7 @@ struct DimensionInk<'a> {
     ink: SheetInk,
     dimension: &'a DrawingDimensionDefinition,
     style: DrawingDimensionStyle,
-    text: String,
+    text: DimensionText,
 }
 
 /// The tail of an outside arrow, as a number of arrow lengths.
@@ -39,7 +39,9 @@ pub(in crate::slices) fn draw_dimension(
 ) {
     let style = doc.resolve_dimension_style(dimension.style_name.as_deref());
     let kind = wire_kind_str(dimension);
-    let text = dimension.format_wire_text(kind, &style);
+    let shown = dimension.display(kind, &style);
+    let sides = [&dimension.inspection_label, &dimension.inspection_rate];
+    let text = DimensionText::new(&shown, sides.map(String::as_str), style.text_height_mm);
     let drawn = DimensionInk {
         ink,
         dimension,
@@ -54,18 +56,10 @@ pub(in crate::slices) fn draw_dimension(
         }
         _ => drawn.length(pen),
     }
-    drawn.value(pen);
+    drawn.text.draw(pen, ink, dimension.text_position_mm);
 }
 
 impl DimensionInk<'_> {
-    fn value(&self, pen: &mut dyn SheetPen) {
-        let at = self.dimension.text_position_mm;
-        pen.text(SheetText {
-            height_mm: self.style.text_height_mm,
-            ..centred_text(self.ink, at, self.text.as_str())
-        });
-    }
-
     /// The dimension line goes through the text, and the extension lines go to it from the edge.
     fn length(&self, pen: &mut dyn SheetPen) {
         let ends = [self.dimension.anchor_start_mm, self.dimension.anchor_end_mm];
@@ -141,10 +135,15 @@ impl DimensionInk<'_> {
         }
     }
 
-    /// Half the length that the horizontal text takes from a line in the direction `along`.
+    /// Half the length that the horizontal text takes from a line in the direction `along`. A frame
+    /// touches the line, and a text without one has free space.
     fn half_gap(&self, along: Point) -> f64 {
-        let height = self.style.text_height_mm;
-        let half_width = 0.5 * (estimated_width_mm(&self.text, height) + height);
+        let free = if self.text.is_framed() {
+            0.0
+        } else {
+            0.5 * self.style.text_height_mm
+        };
+        let [half_width, half_height] = self.text.half_size().map(|half| half + free);
         let across = |half: f64, part: f64| {
             if part.abs() > GEOM_EPS {
                 half / part.abs()
@@ -152,7 +151,7 @@ impl DimensionInk<'_> {
                 f64::INFINITY
             }
         };
-        across(half_width, along[0]).min(across(height, along[1]))
+        across(half_width, along[0]).min(across(half_height, along[1]))
     }
 
     /// A line from the text to an arrow at `tip`.

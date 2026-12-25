@@ -35,7 +35,28 @@ pub(super) enum Dimension {
     },
 }
 
-pub(super) fn plan(picks: &[SheetPick], location: [f64; 2]) -> Result<Dimension, String> {
+/// The dimension of the selected geometry. `direction` replaces the direction that the location
+/// gives to a length.
+pub(super) fn plan(
+    picks: &[SheetPick],
+    location: [f64; 2],
+    direction: Option<&'static str>,
+) -> Result<Dimension, String> {
+    let planned = plan_at(picks, location)?;
+    match (direction, planned) {
+        (Some(kind), Dimension::Linear { ends, .. }) => match lines_of(picks) {
+            Some([a, b]) if !are_parallel(a, b) => across(kind, far_ends(kind, a, b, location)),
+            _ => across(kind, ends),
+        },
+        (Some(kind), Dimension::Angular { .. }) => {
+            let [a, b] = lines_of(picks).ok_or("Dimension: expected two edges")?;
+            across(kind, far_ends(kind, a, b, location))
+        }
+        _ => Ok(planned),
+    }
+}
+
+fn plan_at(picks: &[SheetPick], location: [f64; 2]) -> Result<Dimension, String> {
     match picks {
         [only] => plan_one(only, location),
         [first, second] if first.view == second.view => plan_two(first, second, location),
@@ -68,6 +89,11 @@ fn plan_two(
     location: [f64; 2],
 ) -> Result<Dimension, String> {
     match (first.shape, second.shape) {
+        // An angle of 90° between a level and an upright edge tells the reader nothing.
+        (Shape::Line(a), Shape::Line(b)) if is_right_angle(a, b) => {
+            let kind = side_of([a[0], a[1], b[0], b[1]], location);
+            across(kind, far_ends(kind, a, b, location))
+        }
         (Shape::Line(a), Shape::Line(b)) if !are_parallel(a, b) => {
             let ends = [first.at, second.at];
             Ok(Dimension::Angular { ends })
@@ -112,6 +138,90 @@ fn between_parallels(a: Line, b: Line, location: [f64; 2]) -> Result<Dimension, 
     let opposite = feet.into_iter().chain(back).find(is_on_both);
     let expected = "Dimension: expected parallel edges that are opposite to each other";
     across("aligned", opposite.ok_or(expected)?)
+}
+
+fn lines_of(picks: &[SheetPick]) -> Option<[Line; 2]> {
+    match picks {
+        [
+            SheetPick {
+                shape: Shape::Line(a),
+                ..
+            },
+            SheetPick {
+                shape: Shape::Line(b),
+                ..
+            },
+        ] => Some([*a, *b]),
+        _ => None,
+    }
+}
+
+fn is_right_angle(a: Line, b: Line) -> bool {
+    matches!(
+        (kind_across(a), kind_across(b)),
+        (Some(first), Some(second)) if first != second
+    )
+}
+
+/// The direction of a dimension line at a location: upright beside the points, and level above or
+/// below them.
+fn side_of(points: [[f64; 2]; 4], location: [f64; 2]) -> &'static str {
+    let outside = |k: usize| {
+        let values = points.map(|point| point[k]);
+        let low = values.into_iter().fold(f64::MAX, f64::min);
+        let high = values.into_iter().fold(f64::MIN, f64::max);
+        (low - location[k]).max(location[k] - high).max(0.0)
+    };
+    if outside(0) > outside(1) {
+        "vertical"
+    } else {
+        "horizontal"
+    }
+}
+
+/// The ends of two edges that are the farthest from each other in a direction. Edges that touch
+/// at a corner then have a distance too. An end near the location wins when two are equally far.
+fn far_ends(kind: &str, a: Line, b: Line, location: [f64; 2]) -> Line {
+    let gap = |[from, to]: Line| match kind {
+        "horizontal" => (to[0] - from[0]).abs(),
+        "vertical" => (to[1] - from[1]).abs(),
+        _ => distance(from, to),
+    };
+    let reach = |[from, to]: Line| distance(from, location) + distance(to, location);
+    let pairs = [[a[0], b[0]], [a[0], b[1]], [a[1], b[0]], [a[1], b[1]]];
+    let farthest = pairs.map(gap).into_iter().fold(0.0, f64::max);
+    let far = pairs
+        .into_iter()
+        .filter(|pair| gap(*pair) >= farthest - SAME_MM);
+    let near = far.min_by(|x, y| reach(*x).total_cmp(&reach(*y)));
+    near.unwrap_or(pairs[0])
+}
+
+/// The direction of a selected edge that is parallel to a side of the sheet.
+pub(super) fn direction_of(pick: &SheetPick) -> Option<&'static str> {
+    let Shape::Line(line) = pick.shape else {
+        return None;
+    };
+    match kind_across(line)? {
+        "vertical" => Some("horizontal"),
+        _ => Some("vertical"),
+    }
+}
+
+/// The point where two selected edges of one view meet, also when it is not on the edges.
+pub(super) fn intersection(picks: &[SheetPick]) -> Option<SheetPick> {
+    let [a, b] = lines_of(picks)?;
+    if are_parallel(a, b) || picks[0].view != picks[1].view {
+        return None;
+    }
+    let [u, v] = [a, b].map(|[from, to]| [to[0] - from[0], to[1] - from[1]]);
+    let from = [b[0][0] - a[0][0], b[0][1] - a[0][1]];
+    let part = (from[0] * v[1] - from[1] * v[0]) / (u[0] * v[1] - u[1] * v[0]);
+    Some(SheetPick {
+        at: at_fraction(a, part),
+        shape: Shape::Point,
+        ..picks[0]
+    })
 }
 
 fn from_line(line: Line, point: [f64; 2], location: [f64; 2]) -> Result<Dimension, String> {
@@ -189,7 +299,7 @@ fn offset_mm(kind: &str, [a, b]: Line, location: [f64; 2]) -> f64 {
 pub(super) fn request(picked: &Picked<'_>) -> Result<WireRequest, String> {
     let (location, geometry) = picked.location()?;
     let view_name = picked.view_name(0)?;
-    match plan(geometry, location)? {
+    match plan(geometry, location, picked.direction)? {
         Dimension::Linear { kind, ends } => {
             let offset_mm = offset_mm(kind, ends, location);
             linear_request(view_name, kind, ends, offset_mm)

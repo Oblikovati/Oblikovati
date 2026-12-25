@@ -7,6 +7,9 @@ mod detail_edit;
 #[cfg(test)]
 mod detail_edit_tests;
 mod dimension;
+mod dimension_arrow;
+#[cfg(test)]
+mod dimension_arrow_tests;
 mod items;
 #[cfg(test)]
 mod items_tests;
@@ -32,6 +35,7 @@ mod views_tests;
 
 pub(super) use detail_edit::detail_tool;
 pub(super) use dimension::{apply_display, dimension_tool, places_of};
+pub(super) use dimension_arrow::dimension_arrowhead_tool;
 pub(super) use items::item_tool;
 pub(super) use notes::{note_tool, turn_note};
 pub(super) use section_edit::{arrowhead_tool, reverse_section, section_tool, show_section_line};
@@ -235,6 +239,7 @@ pub(super) fn commit_panel(
         "Drawing.SectionArrowhead" => {
             section_edit::commit_arrowhead(doc, &input, tool.launch_mode())
         }
+        dimension_arrow::COMMAND => dimension_arrow::commit(doc, &input, tool.launch_mode()),
         "Drawing.BreakView" => breaks::commit(doc, &input, tool.launch_mode()),
         "Drawing.BreakOutView" => break_outs::commit(doc, &input, tool.launch_mode()),
         "Drawing.SliceView" => view_changes::commit_slice(doc, &input, tool.launch_mode()),

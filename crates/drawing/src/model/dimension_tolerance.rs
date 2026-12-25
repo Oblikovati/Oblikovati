@@ -153,6 +153,7 @@ pub(super) fn plain_formatted(
 ) -> FormattedDrawingDimension {
     FormattedDrawingDimension {
         primary_text,
+        trailing_text: String::new(),
         stacked_upper: None,
         stacked_lower: None,
         stacked_in_parens: false,
@@ -172,6 +173,7 @@ fn stacked_formatted(
 ) -> FormattedDrawingDimension {
     FormattedDrawingDimension {
         primary_text,
+        trailing_text: String::new(),
         stacked_upper: Some(upper),
         stacked_lower: Some(lower),
         stacked_in_parens,

@@ -7,6 +7,7 @@ use crate::{
         DrawingDocument, DrawingGeneralTableDefinition, DrawingInspectionShape,
         DrawingToleranceMethod,
     },
+    models::DrawingModels,
     slices::DrawingCommandSlice,
 };
 use oblikovati_command_core::{
@@ -97,7 +98,7 @@ fn the_table_panel_refuses_a_count_that_is_not_a_table() {
     }
 }
 
-fn drawing_with_a_dimension(name: &str) -> DrawingDocument {
+pub(super) fn drawing_with_a_dimension(name: &str) -> DrawingDocument {
     let (a, b) = ([0.0, 0.0], [25.0, 0.0]);
     let kind = DrawingDimensionKind::LinearHorizontal;
     let dimension = DrawingDimensionDefinition::new(name, "Front", kind, a, b, [12.5, 8.0], 25.0);
@@ -109,7 +110,8 @@ fn drawing_with_a_dimension(name: &str) -> DrawingDocument {
 #[test]
 fn the_dimension_panel_shows_and_changes_the_dimension() {
     let mut doc = drawing_with_a_dimension("WIDTH");
-    let mut tool = DrawingCommandSlice::dimension_tool(&doc, "WIDTH").unwrap();
+    let mut tool =
+        DrawingCommandSlice::dimension_tool(&doc, &DrawingModels::default(), "WIDTH").unwrap();
     assert_eq!(tool.panel_spec().title, "Edit Dimension");
     let before = doc.dimensions_on_sheet(0)[0].clone();
     let mut unchanged = before.clone();
@@ -145,7 +147,8 @@ fn the_dimension_panel_shows_and_changes_the_dimension() {
 #[test]
 fn a_dimension_shows_a_fit_and_its_own_text() {
     let mut doc = drawing_with_a_dimension("WIDTH");
-    let mut tool = DrawingCommandSlice::dimension_tool(&doc, "WIDTH").unwrap();
+    let mut tool =
+        DrawingCommandSlice::dimension_tool(&doc, &DrawingModels::default(), "WIDTH").unwrap();
     let is_enabled = |tool: &dyn InteractiveTool, field: &str| {
         !tool.panel_spec().disabled_fields.contains(field)
     };

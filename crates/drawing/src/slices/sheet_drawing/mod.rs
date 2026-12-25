@@ -7,6 +7,7 @@ mod callouts;
 #[cfg(test)]
 mod callouts_tests;
 mod dimension_graphics;
+mod dimension_text;
 mod frame;
 mod general_table;
 mod items;
