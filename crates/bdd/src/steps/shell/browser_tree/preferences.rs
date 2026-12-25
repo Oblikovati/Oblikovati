@@ -30,6 +30,12 @@ fn expand_all(world: &mut BddWorld) {
 }
 
 #[given("some browser branches are expanded")]
+fn some_branches_are_open(world: &mut BddWorld) {
+    // A query of the scenario before filters the tree of the next document too.
+    super::search::start_closed(world);
+    nested_rows_are_shown(world);
+}
+
 #[then("nested browser rows are displayed")]
 fn nested_rows_are_shown(world: &mut BddWorld) {
     tree::expect_rows(world, &["YZ Plane", "Extrusion", "Sketch"], true);

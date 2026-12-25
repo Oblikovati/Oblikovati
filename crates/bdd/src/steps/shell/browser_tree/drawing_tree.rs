@@ -12,7 +12,7 @@ use crate::{
 use cucumber::{given, then, when};
 
 const DRAWING: &str = "fixtures/cad/blank-drawing.odd";
-const DRAWING_NAME: &str = "blank-drawing";
+const DRAWING_NAMES: [&str; 2] = ["blank-drawing", "Blank drawing"];
 const RESOURCES: &str = "Drawing Resources";
 const SHEET: &str = "Sheet:1";
 const BORDER: &str = "Default Border";
@@ -120,9 +120,10 @@ fn sheet_is_shown(world: &mut BddWorld) {
 
 /// The drawing in front is the one of these scenarios.
 pub(in crate::steps) fn has_blank_drawing(world: &BddWorld) -> bool {
+    // The list has the name of the file or the display name that the file contains.
+    let is_blank = |name: &str| DRAWING_NAMES.iter().any(|it| name.starts_with(it));
     let open = ops::list_documents(world);
-    open.iter()
-        .any(|it| it.active && it.name.starts_with(DRAWING_NAME))
+    open.iter().any(|it| it.active && is_blank(&it.name))
 }
 
 /// The view shows the light sheet of the active drawing.
