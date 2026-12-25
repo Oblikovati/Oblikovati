@@ -9,12 +9,13 @@ use crate::{
         expect,
         part::{
             panel,
-            patterns_work_group::ops::{assert_solids, body_volume_cm3},
+            patterns_work_group::ops::{assert_solids, body_count, body_volume_cm3},
             preview_view,
             shared::open_part_fixture,
         },
         shell::workspace_viewport_group::common::set_view_orientation,
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -35,8 +36,8 @@ fn block_changed_by(world: &BddWorld, change_cm3: f64) {
 }
 
 fn change_boolean(world: &mut BddWorld, operation: &str) {
-    panel::press(world, operation, "radio button");
-    expect::radio_chosen(world, operation);
+    // The field can be a list, because a step before this one can change its style.
+    panel::choose(world, "Boolean", operation);
 }
 
 #[given(
@@ -182,6 +183,9 @@ fn body_name_displays_solid2(world: &mut BddWorld) {
 
 #[then("the block and revolved shape are visible")]
 fn block_and_revolved_shape_visible(world: &mut BddWorld) {
+    // The step that clicks OK does not wait for the new solid.
+    let two_solids = || (body_count(world) == 2).then_some(());
+    wait_for(std::time::Duration::from_secs(15), two_solids);
     assert_solids(world, 2);
     let block = world.part.last_volume_cm3.expect("the volume of the block");
     let volumes = body_volume_cm3(world, 0) + body_volume_cm3(world, 1);
