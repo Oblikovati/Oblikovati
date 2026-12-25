@@ -18,6 +18,7 @@ mod mini_toolbar;
 mod notices;
 mod pen;
 mod plot;
+mod plot_points;
 mod plot_scale;
 mod prompts;
 mod readouts;

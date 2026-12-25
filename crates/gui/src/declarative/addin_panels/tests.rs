@@ -4,6 +4,7 @@
 mod layout_tests;
 mod notice_tests;
 mod panel_window;
+mod plot_point_tests;
 mod shell_tests;
 mod surface_tests;
 mod widget_tests;

@@ -64,6 +64,10 @@ fn a_panel_that_the_window_cannot_draw_is_refused() {
             series(json!({"id": "s", "kind": "line", "x": [1, 2], "y": [1]})),
             "2 x, 1 y",
         ),
+        (
+            series(json!({"id": "s", "x": [1, 2], "y": [1, 2], "keys": ["a"]})),
+            "got 1 keys for 2 points",
+        ),
         (canvas(json!({"kind": "photo"})), "canvas kind \"photo\""),
         (
             canvas(json!({"kind": "scalarGrid", "width": 2, "height": 2, "scalars": [1]})),
