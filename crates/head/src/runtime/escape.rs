@@ -2,6 +2,7 @@
 //! What Escape closes: a menu, a tool, a panel, or the selection, one at a time.
 
 use super::DesktopRuntime;
+use oblikovati_gui::Sketch3DPanelKind;
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -75,6 +76,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return true;
         }
         self.cancel_sketch3d_panel()
+    }
+
+    /// Escape in a field of Equation Curve only leaves the field, and the next one closes the tool.
+    pub(super) fn is_in_equation_field(&self) -> bool {
+        let panel = self.active_sketch3d_panel();
+        self.frame.want_text_input && panel == Some(Sketch3DPanelKind::EquationCurve)
     }
 
     fn try_cancel_doc_or_part_panel(&mut self) -> bool {

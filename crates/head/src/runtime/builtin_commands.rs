@@ -27,7 +27,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             // `Tool.Cancel` is the ID that `KeyboardRouter` binds to Escape.
             "Cancel" | "Command.Cancel" | "Tool.Cancel" => {
-                self.escape_active_interaction();
+                if !self.is_in_equation_field() {
+                    self.escape_active_interaction();
+                }
                 return Ok(true);
             }
             "Tools.CommandBar" | "View.CommandWindow" => {
