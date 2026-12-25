@@ -5,10 +5,8 @@ use super::{full_test_panel_spec, *};
 use crate::GuiAccessibleRole;
 
 fn open_panel() -> GenericPropertyPanel {
-    let mut spec = full_test_panel_spec();
-    spec.presets.clear();
     let mut panel = GenericPropertyPanel::default();
-    panel.open(spec);
+    panel.open(full_test_panel_spec());
     panel
 }
 

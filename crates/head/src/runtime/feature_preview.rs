@@ -45,6 +45,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn refresh_feature_preview(&mut self) -> Result<(), String> {
         if self.workspace.panel_changes_bodies() {
             self.shell.property_panel_mut().offer_preview();
+            self.show_presets();
         }
         let key = self.feature_preview_key();
         let state = &mut self.frame.feature_preview;

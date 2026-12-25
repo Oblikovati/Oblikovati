@@ -26,7 +26,7 @@ fn direction(rt: &Runtime) -> String {
 }
 
 /// The first sketch is below its box. The second one gets a box below it.
-fn open_on_sketch_with_solid_behind() -> Runtime {
+pub(super) fn open_on_sketch_with_solid_behind() -> Runtime {
     let mut rt = runtime_over_box();
     let sketch = call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
     let index = sketch["sketchIndex"].as_i64().unwrap();
@@ -42,7 +42,7 @@ fn open_on_sketch_with_solid_behind() -> Runtime {
     rt
 }
 
-fn choose_profile(rt: &mut Runtime, sketch: usize) {
+pub(super) fn choose_profile(rt: &mut Runtime, sketch: usize) {
     let document = rt.workspace().active_document().unwrap();
     let part = document.as_part().unwrap().document();
     let id = part.sketches().sketches()[sketch].id().0;

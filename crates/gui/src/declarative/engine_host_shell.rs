@@ -39,7 +39,7 @@ impl EngineDeclarativeDocks {
             PropertyPanelEvent::SelectorActivated { .. }
             | PropertyPanelEvent::SelectorStyle { .. }
             | PropertyPanelEvent::OpenParameters
-            | PropertyPanelEvent::PresetSelected(_) => {}
+            | PropertyPanelEvent::Preset(_) => {}
         }
     }
 

@@ -67,6 +67,8 @@ pub struct PartBddState {
     pub last_place_cm: Option<f64>,
     /// The pixels and the borders of the preview that the last step saw.
     pub last_preview: Option<[usize; 5]>,
+    /// The names of the presets that the scenario saved.
+    pub presets: Vec<String>,
     pub last_feature_count: Option<usize>,
     pub active_dialog: Option<String>,
     pub last_face_count: Option<i64>,

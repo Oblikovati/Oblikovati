@@ -5,6 +5,7 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_feature_exists, model_tree, select_refs},
+        preset_ops, preview_view,
         shared::{
             add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_visible,
             click_part_widget, execute_part_command, right_click_part_widget, type_part_text,
@@ -17,42 +18,8 @@ use serde_json::json;
 
 #[given("Revolve is open with the rectangular profile selected, a valid draft and presets visible")]
 fn open_revolve_with_presets(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Revolve");
-    select_refs(world, &["sketch/0/profile/0"]);
-    assert_widget_visible(world, "Revolve");
-}
-
-#[given("the rectangular sketch profile is selected for Revolve")]
-fn prepare_profile_for_revolve_default(world: &mut BddWorld) {
-    select_refs(world, &["sketch/0/profile/0"]);
-}
-
-#[given("the user saves a Revolve preset with Angle A set to 90 degrees")]
-fn save_revolve_90_deg_preset(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Revolve");
-    click_part_widget(world, "Angle A");
-    type_part_text(world, "90 deg");
-    click_part_widget(world, "Save Current");
-}
-
-#[given("the user accepts Revolve with Angle A set to 180 degrees")]
-fn accept_revolve_180_deg(world: &mut BddWorld) {
-    add_feature_wire(
-        world,
-        "revolve",
-        json!({ "sketchIndex": 0, "angle": "180 deg" }),
-    );
-}
-
-#[given("the user reopens Revolve, reveals the preset row and selects the saved preset")]
-fn reopen_revolve_and_select_saved_preset(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Revolve");
-    click_part_widget(world, "No Preset");
-}
-
-#[when("the user opens Revolve for a new feature")]
-fn open_new_revolve_feature(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Revolve");
+    preset_ops::open_draft(world, "Revolve");
+    preset_ops::set_row_shown(world, true);
 }
 
 #[given("the part contains one finished closed rectangular sketch without an existing feature")]
@@ -137,8 +104,8 @@ fn stored_inputs_and_values_shown(world: &mut BddWorld, kind: String) {
 }
 
 #[then("the viewport shows the edit preview")]
-fn viewport_shows_edit_preview(_world: &mut BddWorld) {
-    expect::not_implemented("the viewport shows the edit preview");
+fn viewport_shows_edit_preview(world: &mut BddWorld) {
+    preview_view::shown_on_a_side(world);
 }
 
 #[then("Properties closes and the accepted feature remains in the model browser")]

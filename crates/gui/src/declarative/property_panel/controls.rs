@@ -9,49 +9,9 @@ use super::{
 use crate::accessible_controls::AccessibleControls;
 use imgui::{CollapsingHeader, StyleColor, Ui};
 use oblikovati_command_core::{
-    CustomViewId, PanelControlSpec, PanelPreset, PanelSection, PanelValue, PropertyPanelSpec,
-    SelectorKind,
+    CustomViewId, PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec, SelectorKind,
 };
 use oblikovati_foundation::{Diagnostic, Severity};
-
-pub(super) fn draw_presets(ui: &Ui, presets: &[PanelPreset], events: &mut Vec<PropertyPanelEvent>) {
-    if presets.is_empty() {
-        return;
-    }
-    ui.muted_text("Presets");
-    for (idx, preset) in presets.iter().enumerate() {
-        draw_preset_button(ui, idx, preset, events);
-    }
-    ui.separator();
-}
-
-fn draw_preset_button(
-    ui: &Ui,
-    idx: usize,
-    preset: &PanelPreset,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    if idx > 0 {
-        ui.same_line();
-    }
-    let clicked = ui.small_push_button(format!("{}##panel-preset-{idx}", preset.name));
-    crate::accessibility::record_last_item(
-        ui,
-        crate::GuiAccessibleRole::Button,
-        &preset.name,
-        true,
-    );
-    if !clicked {
-        return;
-    }
-    events.push(PropertyPanelEvent::PresetSelected(preset.name.clone()));
-    for (field_id, value) in &preset.values {
-        events.push(PropertyPanelEvent::FieldChanged {
-            field_id: field_id.clone(),
-            value: value.clone(),
-        });
-    }
-}
 
 pub(super) fn draw_section(
     ui: &Ui,

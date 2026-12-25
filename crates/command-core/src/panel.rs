@@ -162,13 +162,6 @@ pub struct PanelSection {
     pub controls: Vec<PanelControlSpec>,
 }
 
-/// Saved preset values applicable to a property panel.
-#[derive(Clone, Debug, PartialEq)]
-pub struct PanelPreset {
-    pub name: String,
-    pub values: Vec<(String, PanelValue)>,
-}
-
 /// Lifecycle action availability (`Apply`, `OK`, `Cancel`) on a property panel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PanelLifecycleActions {
@@ -203,7 +196,6 @@ pub struct PropertyPanelSpec {
     pub sections: Vec<PanelSection>,
     /// Each section is a page behind a tab, and the panel shows one page.
     pub has_pages: bool,
-    pub presets: Vec<PanelPreset>,
     pub actions: PanelLifecycleActions,
     pub diagnostics: Vec<Diagnostic>,
     /// Fields that the user sees but cannot change now, because another field gives their value.
@@ -234,7 +226,6 @@ impl PropertyPanelSpec {
             title: title.into(),
             sections: Vec::new(),
             has_pages: false,
-            presets: Vec::new(),
             actions: PanelLifecycleActions::default(),
             diagnostics: Vec::new(),
             disabled_fields: BTreeSet::new(),

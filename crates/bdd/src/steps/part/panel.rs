@@ -90,6 +90,13 @@ fn panel_bounds(world: &BddWorld, title: &str) -> Option<[i16; 4]> {
     nodes.iter().find(is_panel).and_then(|node| node.bounds)
 }
 
+/// Click the title of the open panel: an open menu closes.
+pub(super) fn click_title(world: &mut BddWorld) {
+    let title = open_title(world);
+    let [x, y, ..] = wait_for_panel(world, &title);
+    world.click_at([x + 80, y + 11]).expect("click the title");
+}
+
 /// The middle of the browser row of a feature.
 pub(super) fn feature_row(world: &BddWorld, feature: &str) -> [i16; 2] {
     let row = wait_for(FEATURE_TIME, || {

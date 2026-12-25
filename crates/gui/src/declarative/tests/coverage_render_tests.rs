@@ -10,8 +10,8 @@ use crate::{GuiCommandState, GuiFrameEngine, GuiPartSelectOther};
 use imgui::Key;
 use oblikovati_api::types::PART_RIBBON;
 use oblikovati_command_core::{
-    CommandRepl, CustomViewId, PanelControlSpec, PanelPreset, PanelSection, PanelValue,
-    PropertyPanelSpec, RouteDecision, SelectorKind,
+    CommandRepl, CustomViewId, PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec,
+    RouteDecision, SelectorKind,
 };
 use oblikovati_foundation::{Diagnostic, Dimension, FeatureId, Severity};
 
@@ -25,13 +25,6 @@ fn headless_context() -> crate::test_context::TestContext {
 
 fn rich_property_panel_spec() -> PropertyPanelSpec {
     let mut spec = full_test_panel_spec();
-    spec.presets.push(PanelPreset {
-        name: "20 mm Join".into(),
-        values: vec![
-            ("distance".into(), PanelValue::Expression("20 mm".into())),
-            ("operation".into(), PanelValue::Choice("Join".into())),
-        ],
-    });
     spec.sections.push(PanelSection {
         id: "collapsed".into(),
         title: "Advanced".into(),
@@ -81,8 +74,6 @@ fn rich_property_panel_spec() -> PropertyPanelSpec {
 #[test]
 fn property_panel_controls_diagnostics_and_state_edge_cases() {
     let mut panel = GenericPropertyPanel::default();
-    assert!(panel.apply_preset("10 mm Cut").is_empty());
-
     let mut spec = rich_property_panel_spec();
     spec.diagnostics
         .push(Diagnostic::new(Severity::Error, "E1", "Zero length"));
@@ -92,7 +83,6 @@ fn property_panel_controls_diagnostics_and_state_edge_cases() {
         .push(Diagnostic::new(Severity::Info, "I1", "Preview ready"));
     panel.open(spec);
 
-    assert!(panel.apply_preset("Does Not Exist").is_empty());
     panel.set_active_selector(Some("stale_selector".into()));
     assert_eq!(panel.active_selector(), Some("stale_selector"));
     let cloned = panel.active_spec().unwrap().clone();

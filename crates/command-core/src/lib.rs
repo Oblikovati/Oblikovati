@@ -14,6 +14,7 @@ mod keymap;
 mod marking_menu;
 mod origin_visibility;
 mod panel;
+mod panel_presets;
 #[cfg(test)]
 mod panel_tests;
 mod repl;
@@ -58,8 +59,12 @@ pub use marking_menu::{
 };
 pub use origin_visibility::{OriginItem, OriginVisibility};
 pub use panel::{
-    CustomViewId, PanelControlSpec, PanelLifecycleActions, PanelPreset, PanelSection, PanelValue,
+    CustomViewId, PanelControlSpec, PanelLifecycleActions, PanelSection, PanelValue,
     PropertyPanelSpec, SelectorKind, collect_selected_tags,
+};
+pub use panel_presets::{
+    FirstSettings, PanelPresets, PanelSettings, PresetAction, PresetOrder, PresetRow, PresetValue,
+    panel_settings,
 };
 pub use repl::{CommandRepl, REPL_WIRE_METHOD};
 pub use router::{

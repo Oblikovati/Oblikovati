@@ -144,12 +144,17 @@ pub(super) fn draw_quantity_input(
 
 /// Enter in the field that was drawn last accepts the panel, after the change of the field.
 fn push_confirm(ui: &Ui, events: &mut Vec<PropertyPanelEvent>) {
+    if enter_pressed(ui) {
+        events.push(PropertyPanelEvent::Confirm);
+    }
+}
+
+/// Whether the user ended the field that was drawn last with Enter.
+pub(super) fn enter_pressed(ui: &Ui) -> bool {
     // The library ends the text input at Enter, thus the field has no focus in this frame.
     let keys = [imgui::Key::Enter, imgui::Key::KeypadEnter];
     let is_enter = keys.into_iter().any(|key| ui.is_key_pressed_no_repeat(key));
-    if is_enter && ui.is_item_deactivated() {
-        events.push(PropertyPanelEvent::Confirm);
-    }
+    is_enter && ui.is_item_deactivated()
 }
 
 /// The room for a field before its label and a button of `button` pixels.

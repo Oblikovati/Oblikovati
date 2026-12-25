@@ -64,6 +64,7 @@ mod navigation;
 mod origin_items;
 mod panel_dispatch;
 mod panel_parameters;
+mod panel_presets;
 mod parameter_projection;
 mod part_panel_picks;
 mod part_panels;
