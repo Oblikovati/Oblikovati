@@ -135,6 +135,7 @@ fn centered_emboss_part() -> (DocumentEditHistory, FeatureId, Vec<u8>) {
             DatumLength::Constant(2.5),
         ],
         taper: None,
+        second_taper: None,
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,

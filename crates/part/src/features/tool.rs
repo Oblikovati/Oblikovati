@@ -356,7 +356,9 @@ impl InteractiveTool for PartInteractiveTool {
             note_after(&mut panel, "partial_driven", "value", text);
         }
         for field in self.all_fields() {
-            let missing = || extrude::missing_face(self.command_id(), field.id(), &self.values);
+            let is_extrude = self.command_id() == extrude::COMMAND;
+            let missing = || extrude::ends::missing_face(field.id(), &self.values);
+            let missing = || is_extrude.then(missing).flatten();
             if let Some(reason) = self.field_quantity_error(field).or_else(missing) {
                 let reason = Diagnostic::new(Severity::Error, "P006", reason);
                 panel.refuse_field(field.id(), reason);

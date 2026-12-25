@@ -119,6 +119,7 @@ fn block_with_top_circle() -> (DocumentEditHistory, Vec<u8>, Vec<u8>, SketchPris
         thin_feature: None,
         second_depth: None,
         taper: None,
+        second_taper: None,
         extent: None,
         cut_target: None,
         join_target: None,

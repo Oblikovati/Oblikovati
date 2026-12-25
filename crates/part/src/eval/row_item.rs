@@ -52,6 +52,9 @@ impl EvaluatedPart {
             SelectorKind::SketchEntity => item.contains("/entity/"),
             SelectorKind::Profile => item.contains("/profile/") || is_text_item(part, &item),
             SelectorKind::AnyEntity => true,
+            SelectorKind::Boundary => ["plane/", "point/", "face:"]
+                .iter()
+                .any(|word| item.contains(word)),
             SelectorKind::Occurrence => false,
         };
         fits.then_some(item)
@@ -115,6 +118,7 @@ const fn wanted_row(kind: SelectorKind) -> &'static str {
         SelectorKind::Edge => "an edge; select it in the window",
         SelectorKind::Profile | SelectorKind::SketchEntity => "a sketch",
         SelectorKind::AnyEntity => "an item",
+        SelectorKind::Boundary => "a work plane or a work point",
         SelectorKind::Occurrence => "an occurrence; select it in the window",
     }
 }

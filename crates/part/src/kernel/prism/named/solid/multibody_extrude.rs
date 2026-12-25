@@ -61,9 +61,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
         input: ResolvedSketchPrism<'_>,
         kind: PrismBoolean,
     ) -> Result<Vec<BooleanTool>, PartFeatureFailure<EvaluationFailure>> {
-        if input.symmetric && input.taper_radians != 0.0 {
+        if input.neutral.is_some() {
             return self
-                .build_symmetric_tapered_tool(feature, input)
+                .build_two_sided_tapered_tool(feature, input)
                 .map(|tool| vec![tool]);
         }
         let policy = self.resolution.ok_or_else(|| {
@@ -79,13 +79,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .map_err(|msg| prism_failure(feature, msg))
     }
 
-    fn build_symmetric_tapered_tool(
+    fn build_two_sided_tapered_tool(
         &mut self,
         feature: FeatureId,
         input: ResolvedSketchPrism<'_>,
     ) -> Result<BooleanTool, PartFeatureFailure<EvaluationFailure>> {
         let solid = self
-            .evaluate_symmetric_tapered_prism(feature, input)
+            .evaluate_two_sided_tapered_prism(feature, input)
             .map_err(PartFeatureFailure::Kernel)?;
         solid
             .combine_boolean_tool(self.history, self.document)

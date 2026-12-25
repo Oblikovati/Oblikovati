@@ -64,11 +64,14 @@ fn planar_prism(
     let mut profiles = profile_selections(doc, sketch, args, thin.is_some())?.into_iter();
     let first = profiles.next();
     let selection = first.ok_or_else(|| wire_err("profileIndices", "at least one profile"))?;
-    let taper = datum_angle(doc, args, "taper")?;
+    let tapers = [
+        datum_angle(doc, args, "taper")?,
+        datum_angle(doc, args, "secondTaper")?,
+    ];
     let profile = ExtrudedProfile {
         sketch,
         selection,
-        taper,
+        tapers,
     };
     let prism = ExtentRequest { doc, eval, args }.prism(profile)?;
     let prism = with_other_profiles(prism, profiles, thin)?;
@@ -135,6 +138,7 @@ fn wrapped_prism(
         "extent2",
         "secondDistance",
         "taper",
+        "secondTaper",
         "toFace",
         "toFaceGeom",
         "fromFace",

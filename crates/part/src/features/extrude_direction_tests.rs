@@ -81,18 +81,6 @@ fn the_reverse_button_changes_the_sign_of_the_taper() {
 }
 
 #[test]
-fn only_a_distance_can_be_asymmetric() {
-    let mut part = extruded("Default", &[]);
-    let through = [
-        ("profiles", selected(["sketch:2/profile/0"])),
-        ("extent", chosen("ThroughAll")),
-        ("direction", chosen(ASYMMETRIC)),
-        ("boolean", chosen("Cut")),
-    ];
-    part.assert_panel_refused(Kind::Extrude, &through, "Asymmetric only");
-}
-
-#[test]
 fn the_panel_shows_only_the_fields_of_the_choices() {
     let shown = |field, extent, direction| {
         let values = [("extent", chosen(extent)), ("direction", chosen(direction))];
@@ -100,7 +88,7 @@ fn the_panel_shows_only_the_fields_of_the_choices() {
     };
     assert!(shown("distance2", "Distance", ASYMMETRIC));
     assert!(!shown("distance2", "Distance", "Default"));
-    assert!(!shown("distance2", "ThroughAll", ASYMMETRIC));
+    assert!(shown("distance2", "ThroughAll", ASYMMETRIC));
     assert!(shown("distance", "Distance", "Default"));
     assert!(!shown("distance", "ToFace", "Default"));
     assert!(shown("to_face", "ToFace", "Default"));

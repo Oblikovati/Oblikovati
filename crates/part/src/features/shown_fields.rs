@@ -26,6 +26,7 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
     let is_on = |id: &str| values.get(id) == Some(&PanelValue::Toggle(true));
     match (command, field) {
         (_, body_name::FIELD) => body_name::makes_body(command, values),
+        (extrude::COMMAND, _) => extrude::ends::is_shown(field, values),
         // A radius that changes needs exactly one edge, thus a chain has no effect there.
         ("Modify.Fillet", "radius" | "chain") => choice("type", "Constant") == "Constant",
         ("Modify.Fillet", "positions") => choice("type", "Constant") == "Variable",
@@ -41,12 +42,6 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
         }
         (emboss::COMMAND, "wrap") => choice("mode", "") != emboss::FROM_PLANE,
         (emboss::COMMAND, "wrap_face") => is_on("wrap") && choice("mode", "") != emboss::FROM_PLANE,
-        (extrude::COMMAND, "distance") => choice("extent", "Distance") == "Distance",
-        (extrude::COMMAND, "distance2") => {
-            choice("extent", "Distance") == "Distance"
-                && choice("direction", "") == extrude::ASYMMETRIC
-        }
-        (extrude::COMMAND, "to_face") => choice("extent", "Distance") == "ToFace",
         (revolve::COMMAND, "angle2") => choice("direction", "") == revolve::ASYMMETRIC,
         ("Modify.MoveBodies", "dx" | "dy" | "dz") => choice("mode", "FreeDrag") == "FreeDrag",
         ("Modify.MoveBodies", "axis" | "reverse") => choice("mode", "FreeDrag") != "FreeDrag",

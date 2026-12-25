@@ -8,6 +8,7 @@ pub(crate) const EXTRUDE: ArgTable = ArgTable {
         "distance",
         "secondDistance",
         "taper",
+        "secondTaper",
         "toFace",
         "fromFace",
         "distance2",

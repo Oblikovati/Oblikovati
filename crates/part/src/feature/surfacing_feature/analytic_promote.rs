@@ -127,8 +127,8 @@ fn promote_sketch_prism_face(
                 .map(|e| e as &dyn crate::document_sketch::SketchPlaneResolver),
         )
         .map_err(|e| format!("prism {name:?} plane: {e}"))?;
-    let (disp_local, symmetric) = match def.resolve(snapshot) {
-        Ok(r) => (r.displacement, r.symmetric),
+    let disp_local = match def.resolve(snapshot) {
+        Ok(r) => r.displacement,
         Err(_) => {
             let recipe = def.recipe();
             let d = [
@@ -143,7 +143,7 @@ fn promote_sketch_prism_face(
                     .unwrap_or(1.0),
             ];
             let signed_z = if recipe.reversed_normal { -d[2] } else { d[2] };
-            ([d[0], d[1], signed_z], recipe.centered_normal)
+            [d[0], d[1], signed_z]
         }
     };
     let rec = plane.recipe();
@@ -155,7 +155,7 @@ fn promote_sketch_prism_face(
         ),
         vec3::scale(n, disp_local[2]),
     );
-    let start_shift = if symmetric || def.direction() == SketchPrismDirection::Symmetric {
+    let start_shift = if def.direction() == SketchPrismDirection::Symmetric {
         vec3::scale(disp_3d, -0.5)
     } else {
         [0.0; 3]

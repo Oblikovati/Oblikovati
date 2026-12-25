@@ -1,25 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The side of the sketch on which the Extrude panel makes material (#4424).
-use crate::document::PartDocument;
 use crate::feature::sketch_prism::{SketchPrismExtent, SketchPrismRecipe, ThroughAllDirection};
 use crate::features::panel_input::PanelInput;
-use crate::features::panel_values::length_value;
-use crate::features::spec::{InitialPanelValues, expr_val};
+use crate::features::spec::InitialPanelValues;
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DomainError;
-use serde_json::{Map, Value, json};
 
 /// The direction with one distance for each side of the sketch.
 pub(crate) const ASYMMETRIC: &str = "Asymmetric";
 pub(super) const DIRECTIONS: &[&str] = &["Default", "Flipped", "Symmetric", ASYMMETRIC];
 
-/// The direction arguments of the request.
+/// The direction argument of the request, or [`ASYMMETRIC`].
 ///
 /// The default direction stays out of the request, because a pocket in a cylinder finds its own.
-pub(super) fn arguments(
-    input: &mut PanelInput<'_>,
-    extent: &str,
-) -> Result<Map<String, Value>, DomainError> {
+pub(super) fn argument(input: &mut PanelInput<'_>) -> Result<Option<&'static str>, DomainError> {
     let names = [
         ("Default", ""),
         ("Flipped", "negative"),
@@ -27,18 +21,7 @@ pub(super) fn arguments(
         (ASYMMETRIC, ASYMMETRIC),
     ];
     let direction = input.choice_as("direction", &names)?;
-    let mut args = Map::new();
-    if direction != ASYMMETRIC {
-        input.not_applicable(&["distance2"]);
-        args.extend((!direction.is_empty()).then(|| ("direction".into(), json!(direction))));
-        return Ok(args);
-    }
-    if extent != "distance" {
-        return Err(input.refuse("direction", "Asymmetric only for the extent Distance"));
-    }
-    let second = input.expression("distance2")?;
-    args.insert("secondDistance".into(), json!(second));
-    Ok(args)
+    Ok((!direction.is_empty()).then_some(direction))
 }
 
 /// Give the taper the other sign.
@@ -70,14 +53,12 @@ pub(super) fn shown(recipe: &SketchPrismRecipe) -> &'static str {
             ThroughAllDirection::Negative => "Flipped",
             ThroughAllDirection::Symmetric => "Symmetric",
         },
+        Some(SketchPrismExtent::Directional {
+            second: Some(_), ..
+        }) => ASYMMETRIC,
         _ if recipe.second_depth.is_some() => ASYMMETRIC,
         _ if recipe.centered_normal => "Symmetric",
         _ if recipe.reversed_normal => "Flipped",
         _ => "Default",
     }
-}
-
-pub(super) fn shown_second_distance(recipe: &SketchPrismRecipe, doc: &PartDocument) -> PanelValue {
-    let second = recipe.second_depth.as_ref();
-    second.map_or_else(|| expr_val(10.0, "mm"), |length| length_value(length, doc))
 }

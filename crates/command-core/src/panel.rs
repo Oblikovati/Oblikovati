@@ -20,6 +20,8 @@ pub enum SelectorKind {
     SketchEntity,
     WorkPlane,
     AnyEntity,
+    /// Where a feature starts or ends: a face, a work plane, or a point.
+    Boundary,
     /// A copy that the pattern in the panel makes.
     Occurrence,
 }

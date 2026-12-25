@@ -19,6 +19,8 @@ pub struct SketchPrismRecipe {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub taper: Option<DatumAngle>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub second_taper: Option<DatumAngle>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extent: Option<SketchPrismExtent>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cut_target: Option<Vec<u8>>,
@@ -54,7 +56,7 @@ impl SketchPrismDefinition {
         SketchPrismRecipe {
             version: prism_recipe_version(
                 self.extent.as_ref(),
-                self.taper.is_some(),
+                [self.taper.is_some(), self.second_taper.is_some()],
                 intersection_target.is_some(),
                 !self.additional_outputs.is_empty(),
                 has_boolean,
@@ -70,6 +72,7 @@ impl SketchPrismDefinition {
             centered_normal: self.direction == SketchPrismDirection::Symmetric,
             second_depth: self.second_depth,
             taper: self.taper,
+            second_taper: self.second_taper,
             extent: self.extent.clone(),
             cut_target: target_key(PrismBoolean::Cut),
             join_target: target_key(PrismBoolean::Join),
@@ -90,7 +93,7 @@ impl SketchPrismDefinition {
             !recipe.additional_target_bodies.is_empty() || recipe.auto_boolean_operation.is_some();
         let expected = prism_recipe_version(
             recipe.extent.as_ref(),
-            recipe.taper.is_some(),
+            [recipe.taper.is_some(), recipe.second_taper.is_some()],
             recipe.intersection_target.is_some(),
             !recipe.additional_outputs.is_empty(),
             has_boolean,
@@ -117,7 +120,8 @@ impl SketchPrismDefinition {
             Some(extent) => Self::from_plane_recipe(recipe, extent),
             None => Self::from_distance_recipe(recipe),
         }?
-        .with_taper(recipe.taper)?;
+        .with_taper(recipe.taper)?
+        .with_second_taper(recipe.second_taper)?;
         definition
             .with_additional_outputs(recipe.additional_outputs.clone())?
             .with_saved_target(recipe)?
@@ -277,7 +281,7 @@ fn populated_target_fields(recipe: &SketchPrismRecipe) -> Vec<&'static str> {
 #[allow(clippy::too_many_arguments)]
 fn prism_recipe_version(
     extent: Option<&SketchPrismExtent>,
-    tapered: bool,
+    [tapered, two_tapers]: [bool; 2],
     intersects: bool,
     has_additional_outputs: bool,
     has_boolean: bool,
@@ -290,6 +294,7 @@ fn prism_recipe_version(
         || (has_additional_outputs && has_boolean);
     let from_plane = matches!(extent, Some(SketchPrismExtent::DistanceFromPlane { .. }));
     [
+        (two_tapers, 9),
         (has_thin, 8),
         (has_multibody, 7),
         (v6, 6),

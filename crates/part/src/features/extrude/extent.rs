@@ -6,8 +6,8 @@ use crate::{
     eval::PartEvaluationService,
     feature::{
         sketch_prism::{
-            ExtrudeEndCondition, SketchPrismDefinition, SketchPrismDirection, SketchPrismExtent,
-            SketchPrismSelection, ThroughAllDirection,
+            ExtrudeEndCondition, SketchPrismDefinition, SketchPrismDirection, SketchPrismError,
+            SketchPrismExtent, SketchPrismSelection, ThroughAllDirection,
         },
         work_geometry::{DatumAngle, DatumLength},
         work_plane::{WorkPlaneFaceReference, WorkPlaneReference},
@@ -91,7 +91,8 @@ pub(super) struct ExtentRequest<'a> {
 pub(super) struct ExtrudedProfile {
     pub(super) sketch: DocumentSketchId,
     pub(super) selection: SketchPrismSelection,
-    pub(super) taper: Option<DatumAngle>,
+    /// The second side has the taper of the first one until it has its own.
+    pub(super) tapers: [Option<DatumAngle>; 2],
 }
 
 impl ExtentRequest<'_> {
@@ -197,8 +198,9 @@ impl ExtentRequest<'_> {
             true => prism.with_second_depth(self.length("secondDistance")?),
             false => prism.with_direction(direction),
         };
-        let tapered = placed.and_then(|prism| prism.with_taper(profile.taper));
-        tapered.map_err(refused)
+        placed
+            .and_then(|prism| tapered(prism, profile.tapers))
+            .map_err(refused)
     }
 
     fn start_at_face(
@@ -279,7 +281,7 @@ impl ExtentRequest<'_> {
         let second = second.then(|| self.end_condition(&SECOND)).transpose()?;
         let (sketch, selection) = (profile.sketch, profile.selection);
         SketchPrismDefinition::directional(sketch, selection, direction, first, second)
-            .and_then(|prism| prism.with_taper(profile.taper))
+            .and_then(|prism| tapered(prism, profile.tapers))
             .map_err(refused)
     }
 
@@ -402,8 +404,15 @@ fn bounded(
     extent: SketchPrismExtent,
 ) -> Result<SketchPrismDefinition, DomainError> {
     SketchPrismDefinition::between_planes(profile.sketch, profile.selection, extent)
-        .and_then(|prism| prism.with_taper(profile.taper))
+        .and_then(|prism| tapered(prism, profile.tapers))
         .map_err(refused)
+}
+
+fn tapered(
+    prism: SketchPrismDefinition,
+    [first, second]: [Option<DatumAngle>; 2],
+) -> Result<SketchPrismDefinition, SketchPrismError> {
+    prism.with_taper(first)?.with_second_taper(second)
 }
 
 fn face_plane(key: Vec<u8>, label: &str) -> Result<WorkPlaneReference, DomainError> {

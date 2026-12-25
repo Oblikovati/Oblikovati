@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Symmetric (mid-plane) tapered extrusion built by fusing two opposite tapered halves (#4231).
+//! Tapered extrusion with two sides, built from one tapered prism for each side (#4231, #4424).
+//! The names of the faces keep the word "symmetric", because later features store them.
 use super::{blend::extrusion_boolean::BooleanTool, extrude_trim_helpers::*, *};
 use crate::{
     feature::sketch_prism::{PrismBoolean, ResolvedSketchPrism, SketchPrismSelection},
     identity::{
         DerivedReferenceName, SketchPrismReferenceRole, sketch_prism_output_reference_name,
     },
-    sketch::SketchPlane,
 };
 use martensite_tkbrep::topods::Shape;
 
 impl CertifiedNamedSolidEvaluator<'_> {
-    pub(super) fn evaluate_symmetric_tapered_prism(
+    pub(super) fn evaluate_two_sided_tapered_prism(
         &mut self,
         feature: FeatureId,
         input: ResolvedSketchPrism<'_>,
     ) -> Result<NamedSolid, EvaluationFailure> {
         let sketch_id = input.sketch.sketch.id();
         let (solid, resolution) =
-            self.build_symmetric_tapered_solid(feature, &input, input.selection)?;
-        self.wrap_symmetric_tapered_solid(feature, sketch_id, solid, resolution, 0)
+            self.build_two_sided_tapered_solid(feature, &input, input.selection)?;
+        self.wrap_two_sided_tapered_solid(feature, sketch_id, solid, resolution, 0)
             .map_err(|msg| {
                 Phase::Prism
                     .refused(Kind::InvalidResult, Entity::Body, msg)
@@ -27,7 +27,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             })
     }
 
-    pub(super) fn evaluate_symmetric_tapered_prism_outputs(
+    pub(super) fn evaluate_two_sided_tapered_prism_outputs(
         &mut self,
         feature: FeatureId,
         input: ResolvedSketchPrism<'_>,
@@ -44,10 +44,10 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let mut bodies = Vec::with_capacity(selections.len());
         for (slot, selection) in selections {
             let (solid, resolution) = self
-                .build_symmetric_tapered_solid(feature, &input, selection)
+                .build_two_sided_tapered_solid(feature, &input, selection)
                 .map_err(PartFeatureFailure::Kernel)?;
             let named = self
-                .wrap_symmetric_tapered_solid(feature, sketch_id, solid, resolution, slot)
+                .wrap_two_sided_tapered_solid(feature, sketch_id, solid, resolution, slot)
                 .map_err(|msg| {
                     PartFeatureFailure::Kernel(
                         Phase::Prism
@@ -60,7 +60,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         Ok(bodies)
     }
 
-    pub(super) fn evaluate_symmetric_tapered_boolean(
+    pub(super) fn evaluate_two_sided_tapered_boolean(
         &mut self,
         feature: FeatureId,
         body: &NamedSolid,
@@ -84,7 +84,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let mut resolution = None;
         for selection in selections {
             let (solid, res) = self
-                .build_symmetric_tapered_solid(feature, &input, selection)
+                .build_two_sided_tapered_solid(feature, &input, selection)
                 .map_err(PartFeatureFailure::Kernel)?;
             if resolution.is_none() {
                 resolution = res;
@@ -134,110 +134,57 @@ impl CertifiedNamedSolidEvaluator<'_> {
         self.finalize_boolean_candidate(feature, body, candidate, None, boolean_failure)
     }
 
-    pub(super) fn build_symmetric_tapered_solid(
+    /// Sweep each side from the plane of the profile with its own taper, and join the two solids.
+    pub(super) fn build_two_sided_tapered_solid<'a>(
         &mut self,
         feature: FeatureId,
-        input: &ResolvedSketchPrism<'_>,
-        selection: &SketchPrismSelection,
+        input: &ResolvedSketchPrism<'a>,
+        selection: &'a SketchPrismSelection,
     ) -> Result<(Shape, Option<PrismResolution>), EvaluationFailure> {
-        let total_depth = input.displacement[2];
-        let half_depth = total_depth * 0.5;
-        let total_mm = total_depth.abs() * 10.0;
-        let half_mm = half_depth.abs() * 10.0;
-        let angle_deg = input.taper_radians.to_degrees();
-        let mid_plane = shift_plane(input.sweep_start, half_depth).map_err(|msg| {
-            Phase::Placement
-                .refused(Kind::InvalidGeometry, Entity::Body, msg)
-                .for_feature(feature)
-        })?;
-        let (pos_shape, pos_vol, resolution) = self
-            .build_tapered_half(feature, input, selection, mid_plane, half_depth)
-            .map_err(|cause| {
-                symmetric_taper_failure(feature, total_mm, half_mm, angle_deg, cause)
-            })?;
-        let (neg_shape, neg_vol, _) = self
-            .build_tapered_half(feature, input, selection, mid_plane, -half_depth)
-            .map_err(|cause| {
-                symmetric_taper_failure(feature, total_mm, half_mm, angle_deg, cause)
-            })?;
-        let fused = fuse_shapes(&pos_shape, &neg_shape).map_err(|msg| {
-            Phase::Prism
-                .refused(
-                    Kind::InvalidGeometry,
-                    Entity::Body,
-                    format!(
-                        "symmetric extrude cannot be built for total distance {total_mm:.4} mm \
-                         (half {half_mm:.4} mm) and taper {angle_deg:.4} deg: {msg}"
-                    ),
-                )
-                .for_feature(feature)
-        })?;
-        validate_trimmed_solid(&fused).map_err(|msg| {
-            Phase::Validation
-                .refused(
-                    Kind::InvalidGeometry,
-                    Entity::Body,
-                    format!(
-                        "symmetric extrude produced invalid solid for total distance {total_mm:.4} mm \
-                         (half {half_mm:.4} mm) and taper {angle_deg:.4} deg: {msg}"
-                    ),
-                )
-                .for_feature(feature)
-        })?;
-        let fused_vol =
-            crate::kernel::checked_shape::analytic_properties(&fused, "symmetric tapered extrude")
+        let refused = |phase: Phase, message: String| {
+            let message = format!("{}: {message}", two_sides(input));
+            let refusal = phase.refused(Kind::InvalidGeometry, Entity::Body, message);
+            refusal.for_feature(feature)
+        };
+        let [front, back] = side_depths(input);
+        let plane = shift_plane(input.sweep_start, -back)
+            .map_err(|message| refused(Phase::Placement, message))?;
+        let tapers = [input.taper_radians, input.second_taper_radians];
+        let mut sides = Vec::with_capacity(2);
+        for (depth, taper) in [front, back].into_iter().zip(tapers) {
+            let mut side = input.one_side(selection, taper);
+            side.sweep_start = plane;
+            side.displacement = [0.0, 0.0, depth];
+            let side = self.build_tapered_side(feature, side);
+            sides.push(side.map_err(|cause| refused(Phase::Prism, cause.to_string()))?);
+        }
+        let fused = fuse_shapes(&sides[0].0, &sides[1].0)
+            .map_err(|message| refused(Phase::Prism, message))?;
+        validate_trimmed_solid(&fused).map_err(|message| refused(Phase::Validation, message))?;
+        let volume =
+            crate::kernel::checked_shape::analytic_properties(&fused, "two-sided tapered extrude")
                 .map_err(|cause| cause.for_feature(feature))?
                 .volume;
-        let expected_vol = pos_vol + neg_vol;
-        if expected_vol <= 0.0 || ((fused_vol - expected_vol).abs() / expected_vol) > 1e-3 {
-            return Err(Phase::Validation
-                .refused(
-                    Kind::InvalidGeometry,
-                    Entity::Body,
-                    format!(
-                        "symmetric extrude volume mismatch for total distance {total_mm:.4} mm \
-                         (half {half_mm:.4} mm) and taper {angle_deg:.4} deg: \
-                         got {fused_vol:.6} cm^3, expected {expected_vol:.6} cm^3"
-                    ),
-                )
-                .for_feature(feature));
-        }
-        Ok((fused, resolution))
+        require_volume(volume, sides[0].1 + sides[1].1)
+            .map_err(|message| refused(Phase::Validation, message))?;
+        Ok((fused, sides[0].2))
     }
 
-    fn build_tapered_half(
+    fn build_tapered_side(
         &mut self,
         feature: FeatureId,
-        input: &ResolvedSketchPrism<'_>,
-        selection: &SketchPrismSelection,
-        mid_plane: SketchPlane,
-        signed_half_depth: f64,
+        side: ResolvedSketchPrism<'_>,
     ) -> Result<(Shape, f64, Option<PrismResolution>), EvaluationFailure> {
-        let half_input = ResolvedSketchPrism {
-            sketch: crate::history::ResolvedDocumentSketch {
-                sketch: input.sketch.sketch,
-                plane: input.sketch.plane,
-                verification: input.sketch.verification,
-            },
-            sweep_start: mid_plane,
-            selection,
-            additional_outputs: &[],
-            displacement: [0.0, 0.0, signed_half_depth],
-            taper_radians: input.taper_radians,
-            symmetric: false,
-            flip_side_to_cut: false,
-            thin_feature: input.thin_feature,
-        };
         let snap = match self.resolution {
-            Some(policy) => self.evaluate_certified_prism(feature, policy, half_input)?,
-            None => self.evaluate_diagnostic_prism(feature, half_input)?,
+            Some(policy) => self.evaluate_certified_prism(feature, policy, side)?,
+            None => self.evaluate_diagnostic_prism(feature, side)?,
         };
         let resolution = snap.certification.as_ref().map(|e| e.resolution);
         let volume = snap.snapshot.report().properties.volume;
         Ok((snap.snapshot.shape, volume, resolution))
     }
 
-    fn wrap_symmetric_tapered_solid(
+    fn wrap_two_sided_tapered_solid(
         &self,
         feature: FeatureId,
         sketch_id: crate::document_sketch::DocumentSketchId,
@@ -290,21 +237,28 @@ impl CertifiedNamedSolidEvaluator<'_> {
     }
 }
 
-fn symmetric_taper_failure(
-    feature: FeatureId,
-    total_mm: f64,
-    half_mm: f64,
-    angle_deg: f64,
-    cause: EvaluationFailure,
-) -> EvaluationFailure {
-    Phase::Prism
-        .refused(
-            Kind::InvalidGeometry,
-            Entity::Body,
-            format!(
-                "symmetric extrude cannot be built for total distance {total_mm:.4} mm \
-                 (half {half_mm:.4} mm) and taper {angle_deg:.4} deg: {cause}"
-            ),
-        )
-        .for_feature(feature)
+/// The signed depths from the plane of the profile: along the sweep, and against it.
+fn side_depths(input: &ResolvedSketchPrism<'_>) -> [f64; 2] {
+    let back = input.neutral.unwrap_or_default();
+    [input.displacement[2] - back, -back]
+}
+
+fn two_sides(input: &ResolvedSketchPrism<'_>) -> String {
+    let total = input.displacement[2].abs() * 10.0;
+    let [front, back] = side_depths(input).map(|depth| depth.abs() * 10.0);
+    let first = input.taper_radians.to_degrees();
+    let second = input.second_taper_radians.to_degrees();
+    format!(
+        "two-sided extrude cannot be built for total distance {total:.4} mm ({front:.4} mm with \
+         taper {first:.4} deg, and {back:.4} mm with taper {second:.4} deg)"
+    )
+}
+
+/// The two sides only touch in the plane of the profile, thus their volumes add up.
+fn require_volume(volume: f64, expected: f64) -> Result<(), String> {
+    let share = (volume - expected).abs() / expected;
+    match expected > 0.0 && share <= 1e-3 {
+        true => Ok(()),
+        false => Err(format!("got {volume:.6} cm^3, expected {expected:.6} cm^3")),
+    }
 }

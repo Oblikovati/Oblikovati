@@ -209,8 +209,8 @@ impl PartKernelEvaluator<'_> {
         input: ResolvedSketchPrism<'_>,
     ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         self.record_prism_evaluation();
-        if input.symmetric && input.taper_radians != 0.0 {
-            return self.evaluate_symmetric_tapered_prism_outputs(feature, input);
+        if input.neutral.is_some() {
+            return self.evaluate_two_sided_tapered_prism_outputs(feature, input);
         }
         let Some(policy) = self.resolution else {
             return Err(PartFeatureFailure::Unsupported(
@@ -232,8 +232,8 @@ impl PartKernelEvaluator<'_> {
         input: ResolvedSketchPrism<'_>,
     ) -> Result<NamedSolid, EvaluationFailure> {
         self.record_prism_evaluation();
-        if input.symmetric && input.taper_radians != 0.0 {
-            return self.evaluate_symmetric_tapered_prism(feature, input);
+        if input.neutral.is_some() {
+            return self.evaluate_two_sided_tapered_prism(feature, input);
         }
         let body = match self.resolution {
             Some(policy) => self.evaluate_certified_prism(feature, policy, input),

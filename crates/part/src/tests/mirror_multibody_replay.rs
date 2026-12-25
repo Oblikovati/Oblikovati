@@ -116,6 +116,7 @@ fn build_cylinders_part(centers: &[[f64; 2]], radius: f64, height: f64) -> Docum
                 DatumLength::Constant(height),
             ],
             taper: None,
+            second_taper: None,
             reversed_normal: false,
             centered_normal: false,
             flip_side_to_cut: false,

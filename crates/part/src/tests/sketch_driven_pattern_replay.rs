@@ -149,6 +149,7 @@ fn emboss_with_points_part(
             DatumLength::Constant(2.0),
         ],
         taper: None,
+        second_taper: None,
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,
