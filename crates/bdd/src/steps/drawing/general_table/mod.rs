@@ -7,6 +7,7 @@ mod format_export_sort_steps;
 mod layout_and_row_steps;
 mod sort_steps;
 mod steps;
+mod table_checks;
 
 use crate::{
     steps::drawing::{

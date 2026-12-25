@@ -66,7 +66,7 @@ fn select_different_scale(world: &mut BddWorld) {
 #[when("I reopen Display Options for the projected view")]
 fn open_display_options(world: &mut BddWorld) {
     edit_child(world);
-    open_section(world, "Display Options", JUSTIFICATION);
+    open_section(world, "Display Options", BASE_LINKS[0]);
 }
 
 #[then("Align to Base and Orientation from Base are checked")]

@@ -7,6 +7,7 @@ use std::time::Duration;
 
 const OPENING_TIME: Duration = Duration::from_secs(3);
 const TYPING_TIME: Duration = Duration::from_secs(10);
+const OPEN_SECTION_TIME: Duration = Duration::from_millis(700);
 
 /// Open the list of the field and click one of its options.
 pub(crate) fn choose_option(world: &mut BddWorld, label: &str, option: &str) {
@@ -18,8 +19,10 @@ pub(crate) fn choose_option(world: &mut BddWorld, label: &str, option: &str) {
 /// Show the fields of a panel section. A section that the user opened before stays open.
 pub(crate) fn open_section(world: &mut BddWorld, title: &str, first_field: &str) {
     let _ = wait_for_widget(world, title);
-    let nodes = world.query_widgets().unwrap_or_default();
-    if !nodes.iter().any(|node| node.name == first_field) {
+    // An open section shows its fields some frames after its title, and a click then closes it.
+    let nodes = || world.query_widgets().unwrap_or_default();
+    let is_open = || nodes().iter().any(|node| node.name == first_field);
+    if wait_for(OPEN_SECTION_TIME, || is_open().then_some(())).is_none() {
         crate::steps::shell::shared::click_control(world, title);
     }
     expect::text_shown(world, &[first_field]);
