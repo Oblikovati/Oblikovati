@@ -85,7 +85,7 @@ impl RelationshipWindowUi {
             crate::accessibility::record_dialog(ui, title);
             match draft.kind {
                 GuiConstraintKind::Joint(kind) => {
-                    joint::draw(ui, kind, window.can_accept, &mut draft);
+                    joint::draw(ui, kind, &mut draft);
                 }
                 _ => controls::draw(ui, window, &mut draft),
             }

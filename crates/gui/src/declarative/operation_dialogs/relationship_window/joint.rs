@@ -13,7 +13,7 @@ use imgui::{Condition, Ui, WindowFlags};
 const FIELD_COLUMN: f32 = 130.;
 const QUESTION: &str = "Joint Confirmation";
 
-pub(super) fn draw(ui: &Ui, kind: GuiJointKind, can_accept: bool, draft: &mut GuiConstraintDraft) {
+pub(super) fn draw(ui: &Ui, kind: GuiJointKind, draft: &mut GuiConstraintDraft) {
     let shows_limits = draft.joint.shows_limits;
     if toggle(ui, "Joint##tab", !shows_limits, true) {
         draft.joint.shows_limits = false;
@@ -31,7 +31,8 @@ pub(super) fn draw(ui: &Ui, kind: GuiJointKind, can_accept: bool, draft: &mut Gu
         return;
     }
     origins(ui, draft);
-    let has_gap = can_accept && kind != GuiJointKind::Ball;
+    // A wrong value must not turn off the field that has it (#4433).
+    let has_gap = has_origins(draft) && kind != GuiJointKind::Ball;
     field(ui, "Gap", has_gap, &mut draft.value);
     field(ui, "Name", true, &mut draft.name);
     ui.check_row("Suppress", &mut draft.suppressed);
@@ -53,6 +54,10 @@ fn type_list(ui: &Ui, kind: GuiJointKind, draft: &mut GuiConstraintDraft) {
     }
 }
 
+fn has_origins(draft: &GuiConstraintDraft) -> bool {
+    draft.sides[..2].iter().all(|side| !side.is_empty())
+}
+
 fn origins(ui: &Ui, draft: &mut GuiConstraintDraft) {
     ui.plain_text("Connect");
     for (index, label) in ["Origin 1", "Origin 2"].into_iter().enumerate() {
@@ -62,8 +67,7 @@ fn origins(ui: &Ui, draft: &mut GuiConstraintDraft) {
         }
     }
     ui.same_line();
-    let can_flip = draft.sides[..2].iter().all(|side| !side.is_empty());
-    if toggle(ui, "Flip Connect", draft.joint.flip, can_flip) {
+    if toggle(ui, "Flip Connect", draft.joint.flip, has_origins(draft)) {
         draft.joint.flip = !draft.joint.flip;
     }
     selected_names(ui, draft);
