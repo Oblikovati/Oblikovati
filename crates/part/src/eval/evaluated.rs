@@ -8,6 +8,7 @@ use crate::{
     feature::{
         FeatureHealthRecord, FeatureId,
         part::{PartFeatureEvaluation, PartFeatureFailure},
+        simplify::SimplifyEnvelopeType,
         work_axis::WorkAxisLine,
         work_plane::WorkPlaneResolver,
     },
@@ -368,6 +369,29 @@ impl EvaluatedPart {
         let refs: Vec<_> = shapes.iter().collect();
         crate::kernel::prism::named::bounds::shapes_bounds_center(&refs)
             .map_err(|e| eval_err("transformed_bounds_center", e))
+    }
+
+    /// The box around the placed parts, or the smallest one in any direction when `is_oriented`:
+    /// its sizes in centimeters, and the place of its center as a matrix of 4 rows (#4433).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::EvaluatedPart;
+    /// assert!(EvaluatedPart::envelope_of(&[], false).is_err());
+    /// ```
+    pub fn envelope_of(
+        instances: &[(&Self, [f64; 16])],
+        is_oriented: bool,
+    ) -> Result<([f64; 3], [f64; 16]), DomainError> {
+        let shapes = collect_transformed_shapes(instances)?;
+        let refs: Vec<_> = shapes.iter().collect();
+        let kind = match is_oriented {
+            true => SimplifyEnvelopeType::OrientedMinimumBoundingBox,
+            false => SimplifyEnvelopeType::OrthogonalBoundingBox,
+        };
+        let around = crate::kernel::envelope::envelope_box(&refs, kind);
+        let around = around.map_err(|cause| eval_err("envelope", cause))?;
+        Ok((around.sizes, around.placement))
     }
 
     /// Produce read-only analytic body summaries for Assembly consumers.

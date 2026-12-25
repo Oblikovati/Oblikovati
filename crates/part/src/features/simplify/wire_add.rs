@@ -2,12 +2,13 @@
 //! Read the `features.add` arguments of a Simplify.
 use crate::{
     feature::simplify::{
-        SimplifyBodyMode, SimplifyDefinition, SimplifyEnvelopeMode, SimplifyPreset, SimplifyRecipe,
+        SimplifyBodyMode, SimplifyDefinition, SimplifyEnvelopeMode, SimplifyEnvelopeType,
+        SimplifyPreset, SimplifyRecipe,
     },
     features::{
         add_registry::AddedFeature,
         arg_schema::{ArgTable, NO_ARGS},
-        feature_args::{named_arg, positive_length, refuse_unavailable, require_unused},
+        feature_args::{flag_arg, named_arg, positive_length, refuse_unavailable, require_unused},
         selection::body_key_list,
         spec::prelude::*,
     },
@@ -17,11 +18,15 @@ const SUBJECT: &str = "simplify";
 
 pub(crate) const ARGS: ArgTable = ArgTable {
     text: &["maxDiagonal"],
-    boolean: &["fillVoids"],
+    boolean: &["fillVoids", "removeInternal"],
     list: &["bodyKeys", "envelopeBodyKeys", "faceRefs"],
     choice: &[
         ("bodyMode", &["exclude", "include"]),
         ("envelope", &["none", "allInOne", "each", "selected"]),
+        (
+            "envelopeType",
+            &["orthogonalBox", "orientedBox", "orientedCylinder"],
+        ),
     ],
     ..NO_ARGS
 };
@@ -30,6 +35,18 @@ pub(crate) const ARGS: ArgTable = ArgTable {
 const UNAVAILABLE: &[(&str, &str)] = &[
     ("faceRefs", "the kind deleteFace, which heals the opening"),
     ("fillVoids", "false; the engine does not fill a void"),
+];
+
+const ENVELOPE_TYPES: [(&str, SimplifyEnvelopeType); 3] = [
+    ("orthogonalBox", SimplifyEnvelopeType::OrthogonalBoundingBox),
+    (
+        "orientedBox",
+        SimplifyEnvelopeType::OrientedMinimumBoundingBox,
+    ),
+    (
+        "orientedCylinder",
+        SimplifyEnvelopeType::OrientedMinimumBoundingCylinder,
+    ),
 ];
 
 /// The diagonal that a recipe without a size limit keeps; it has no effect.
@@ -53,6 +70,8 @@ pub(crate) fn wire_add(
     recipe.exclude_by_size = limit.is_some();
     recipe.max_diagonal_cm = limit.unwrap_or(NO_LIMIT_CM);
     recipe.envelope_mode = envelope_mode(v)?;
+    recipe.envelope_type = named_arg(v, "envelopeType", &ENVELOPE_TYPES, SUBJECT)?;
+    recipe.remove_internal_bodies = flag_arg(v, "removeInternal", SUBJECT)?;
     recipe.envelope_bodies = body_key_list(doc, eval, v, SUBJECT, "envelopeBodyKeys")?;
     require_work(&recipe)?;
     let simplify = SimplifyDefinition::from_recipe(recipe);
@@ -88,7 +107,9 @@ fn size_limit(doc: &PartDocument, v: &Value) -> Result<Option<f64>, DomainError>
 
 /// A feature that changes nothing would hide a wrong request.
 fn require_work(recipe: &SimplifyRecipe) -> Result<(), DomainError> {
-    let selects = !recipe.selected_bodies.is_empty() || recipe.exclude_by_size;
+    let selects = !recipe.selected_bodies.is_empty()
+        || recipe.exclude_by_size
+        || recipe.remove_internal_bodies;
     let covers = match recipe.envelope_mode {
         SimplifyEnvelopeMode::None => false,
         SimplifyEnvelopeMode::SelectedBodies => !recipe.envelope_bodies.is_empty(),

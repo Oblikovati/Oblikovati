@@ -5,7 +5,10 @@ use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
-        derived_part::{DeriveMirrorPlane, DeriveStyle, DerivedPartDefinition, DerivedPartRecipe},
+        derived_part::{
+            DeriveMirrorPlane, DeriveStyle, DerivedComponent, DerivedPartDefinition,
+            DerivedPartRecipe,
+        },
         part::PartFeatureDefinition,
     },
     features::{
@@ -23,12 +26,16 @@ use serde_json::{Value, json};
 pub(crate) const ARGS: ArgTable = source_table(ArgTable {
     number: &["scale"],
     boolean: &["mirror"],
+    object: &[COMPONENT],
     choice: &[
         ("style", &["SingleSolid"]),
         ("mirrorPlane", &["XY", "YZ", "XZ"]),
     ],
     ..NO_ARGS
 });
+
+/// The place of the source in a simplified assembly, and the details that it loses (#4433).
+const COMPONENT: &str = "component";
 
 const MIRROR_PLANES: [(&str, DeriveMirrorPlane); 3] = [
     ("XY", DeriveMirrorPlane::XY),
@@ -78,6 +85,19 @@ fn recipe(args: &Value, path: &str) -> Result<DerivedPartRecipe, DomainError> {
         linked: true,
         model_state: PRIMARY.into(),
         design_view: PRIMARY.into(),
+        component: component(args)?,
+    })
+}
+
+fn component(args: &Value) -> Result<Option<DerivedComponent>, DomainError> {
+    let component = &args[COMPONENT];
+    if component.is_null() {
+        return Ok(None);
+    }
+    let read = serde_json::from_value(component.clone());
+    read.map(Some).map_err(|cause| {
+        let expected = format!("assembly, occurrence, and a placement of 16 numbers: {cause}");
+        wire_err(format!("derive {COMPONENT} {component}"), expected)
     })
 }
 
@@ -117,6 +137,9 @@ pub(super) fn args(recipe: &DerivedPartRecipe) -> Value {
     if let Some((name, _)) = plane {
         args["mirror"] = json!(true);
         args["mirrorPlane"] = json!(name);
+    }
+    if let Some(component) = &recipe.component {
+        args[COMPONENT] = json!(component);
     }
     args
 }

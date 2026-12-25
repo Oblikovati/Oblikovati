@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Authored Derived Part feature inputs, separate from kernel results.
 use crate::feature::FeatureReadFootprint;
+pub(crate) mod component;
+pub use component::DerivedComponent;
+pub(crate) use component::without_details;
 
 /// Derive style options offered in the Derived Part Objects tab.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -42,6 +45,9 @@ pub struct DerivedPartRecipe {
     pub linked: bool,
     pub model_state: String,
     pub design_view: String,
+    /// The source is a component of an assembly, and the body goes to its place there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component: Option<DerivedComponent>,
 }
 
 /// Validated authored Derived Part definition.
@@ -59,6 +65,7 @@ pub struct ResolvedDerivedPart {
     pub include_bodies: bool,
     pub scale: f64,
     pub mirror: Option<DeriveMirrorPlane>,
+    pub component: Option<DerivedComponent>,
 }
 
 impl DerivedPartDefinition {
@@ -85,6 +92,10 @@ impl DerivedPartDefinition {
         if recipe.model_state.contains('\0') || recipe.design_view.contains('\0') {
             return Err("derived part representation: expected text without NUL".into());
         }
+        recipe
+            .component
+            .as_ref()
+            .map_or(Ok(()), DerivedComponent::validate)?;
         Ok(Self {
             recipe: recipe.clone(),
         })
@@ -170,6 +181,7 @@ impl DerivedPartDefinition {
             include_bodies: self.recipe.include_bodies,
             scale: self.recipe.scale,
             mirror: self.recipe.mirror.then_some(self.recipe.mirror_plane),
+            component: self.recipe.component.clone(),
         }
     }
 
@@ -191,6 +203,7 @@ impl DerivedPartDefinition {
             && self.recipe.linked == other.recipe.linked
             && self.recipe.model_state == other.recipe.model_state
             && self.recipe.design_view == other.recipe.design_view
+            && self.recipe.component == other.recipe.component
     }
 }
 

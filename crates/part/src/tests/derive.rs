@@ -128,6 +128,7 @@ fn recipe(scale: f64, mirror: bool, mirror_plane: DeriveMirrorPlane) -> DerivedP
         linked: true,
         model_state: "[Primary]".into(),
         design_view: "[Primary]".into(),
+        component: None,
     })
     .unwrap()
 }

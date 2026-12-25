@@ -8,6 +8,7 @@ pub(crate) mod harness;
 mod model_part;
 mod repair_and_loft_coverage;
 mod section_cut;
+mod simplify_shapes;
 mod sketch_prism;
 pub(crate) mod snapshot_ops;
 pub(crate) mod snapshot_ops_ext;

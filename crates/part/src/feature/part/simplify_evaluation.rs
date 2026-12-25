@@ -54,6 +54,10 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             self.bodies.remove(&slot);
             self.body_lineage.retire(slot);
         }
+        if resolved.remove_internal_bodies {
+            let hidden = self.remove_hidden_bodies(backend)?;
+            kept.retain(|(slot, _)| !hidden.contains(slot));
+        }
         match resolved.envelope_mode {
             SimplifyEnvelopeMode::None => Ok(()),
             SimplifyEnvelopeMode::AllInOne => {
@@ -128,6 +132,30 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                 Ok(())
             }
         }
+    }
+
+    /// A body inside another one is not visible in the result. Two equal bodies hide neither of
+    /// them, because their vertices are on the boundary.
+    fn remove_hidden_bodies(
+        &mut self,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
+    ) -> Result<BTreeSet<BodySlot>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+        let mut hidden = BTreeSet::new();
+        for (slot, inner) in &self.bodies {
+            let others = self.bodies.iter().filter(|(other, _)| *other != slot);
+            for (_, outer) in others {
+                let is_hidden = backend.is_body_hidden_in(inner, outer);
+                if is_hidden.map_err(PartFeatureFailure::SimplifyInput)? {
+                    let _ = hidden.insert(*slot);
+                    break;
+                }
+            }
+        }
+        for slot in &hidden {
+            self.bodies.remove(slot);
+            self.body_lineage.retire(*slot);
+        }
+        Ok(hidden)
     }
 
     fn ordered_live_slots(&self) -> Vec<BodySlot> {
