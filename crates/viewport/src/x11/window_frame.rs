@@ -100,24 +100,7 @@ impl NativeWindow {
             ),
             ViewportWindowAction::Move => {
                 self.release_frame_pointer();
-                let pointer = connection
-                    .query_pointer(root)
-                    .map_err(|error| error.to_string())?
-                    .reply()
-                    .map_err(|error| error.to_string())?;
-                request(
-                    &connection,
-                    root,
-                    window,
-                    atom(&connection, b"_NET_WM_MOVERESIZE")?,
-                    [
-                        pointer.root_x as i32 as u32,
-                        pointer.root_y as i32 as u32,
-                        8,
-                        1,
-                        1,
-                    ],
-                )
+                self.request_drag(&connection, root, MOVE)
             }
         }
     }
@@ -183,6 +166,8 @@ impl NativeWindow {
 
 // EWMH specifies eight edge directions clockwise from the top-left corner.
 const RESIZE_BORDER: i32 = 6;
+/// `_NET_WM_MOVERESIZE_MOVE`: the drag moves the window and does not change its size.
+const MOVE: u32 = 8;
 fn resize_edge(position: [i32; 2], extent: [i32; 2]) -> Option<(u32, u32)> {
     let [x, y] = position;
     let [width, height] = extent;
@@ -218,6 +203,7 @@ impl NativeWindow {
             ([motion.x, motion.y], None)
         } else {
             let press = unsafe { event.button };
+            self.frame_press.set([press.x_root, press.y_root]);
             ([press.x, press.y], Some(press.button))
         };
         let edge = (!self.maximized.get())
@@ -259,23 +245,23 @@ impl NativeWindow {
         self.release_frame_pointer();
         let (connection, screen) = self.frame_connection()?;
         let root = connection.setup().roots[screen].root;
-        let pointer = connection
-            .query_pointer(root)
-            .map_err(|error| error.to_string())?
-            .reply()
-            .map_err(|error| error.to_string())?;
+        self.request_drag(&connection, root, direction)
+    }
+    /// The window manager measures the drag from the place of the button press (EWMH). With the
+    /// place of the pointer at this moment, the window stays behind by the movement before it.
+    fn request_drag(
+        &self,
+        connection: &RustConnection,
+        root: u32,
+        direction: u32,
+    ) -> Result<(), String> {
+        let [x, y] = self.frame_press.get();
         request(
-            &connection,
+            connection,
             root,
             self.window.native_handle() as u32,
-            atom(&connection, b"_NET_WM_MOVERESIZE")?,
-            [
-                pointer.root_x as i32 as u32,
-                pointer.root_y as i32 as u32,
-                direction,
-                1,
-                1,
-            ],
+            atom(connection, b"_NET_WM_MOVERESIZE")?,
+            [x as u32, y as u32, direction, 1, 1],
         )
     }
 }
