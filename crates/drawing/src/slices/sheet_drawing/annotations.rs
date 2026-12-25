@@ -7,8 +7,7 @@ use super::{
 };
 use crate::model::{
     DrawingAnnotationDefinition, DrawingCenterlines, DrawingDocument, DrawingMarkupAnnotation,
-    DrawingMarkupKind, DrawingOrdinateAxis, DrawingOrdinateDimension, DrawingOrdinateOrigin,
-    DrawingSheetRecipe, DrawingTablePresentation,
+    DrawingMarkupKind, DrawingSheetRecipe, DrawingTablePresentation,
 };
 use crate::slices::DrawingSheetModel;
 use oblikovati_foundation::SheetInk;
@@ -16,18 +15,17 @@ use std::collections::BTreeMap;
 
 const INK: SheetInk = SheetInk::Annotation;
 const BALLOON_RADIUS_MM: f64 = 5.0;
-const MARK_MM: f64 = 2.0;
+pub(super) const MARK_MM: f64 = 2.0;
 /// The scallops of a revision cloud are much larger than this step.
 const CLOUD_STEP_MM: f64 = 0.1;
-const RUNNING_ARROW_MM: f64 = 3.0;
 /// The space between two lines of text, in text heights.
-pub(super) const LINE_PITCH: f64 = 1.5;
+pub(in crate::slices) const LINE_PITCH: f64 = 1.5;
 
 /// The corners of the curves of each view.
 pub(super) type ViewBounds = BTreeMap<String, [[f64; 2]; 2]>;
 
-/// Draw all the annotations of a sheet. The general dimensions follow the model, thus their
-/// caller draws them.
+/// Draw all the annotations of a sheet. The dimensions follow the model, thus their caller
+/// draws them.
 pub(in crate::slices) fn draw_annotations(
     pen: &mut dyn SheetPen,
     doc: &DrawingDocument,
@@ -38,8 +36,7 @@ pub(in crate::slices) fn draw_annotations(
     for annotation in &doc.sheets()[sheet].annotations {
         match annotation {
             A::Centerlines { view_name, .. } => centerlines(pen, views.get(view_name)),
-            A::OrdinateDimension(ordinate) => ordinate_dimension(pen, (doc, sheet), ordinate),
-            A::OrdinateOrigin(origin) => ordinate_origin(pen, origin),
+            A::OrdinateDimension(_) | A::OrdinateOrigin(_) => {}
             A::TextNote(note) => text_note(pen, (doc, sheet), note),
             A::LeaderText(leader) => leader_text(pen, (doc, sheet), leader),
             A::Markup(markup) => draw_markup(pen, markup),
@@ -130,57 +127,6 @@ fn centerlines(pen: &mut dyn SheetPen, bounds: Option<&[[f64; 2]; 2]>) {
     }
 }
 
-fn ordinate_dimension(
-    pen: &mut dyn SheetPen,
-    (doc, sheet): (&DrawingDocument, usize),
-    ordinate: &DrawingOrdinateDimension,
-) {
-    let style = doc.resolve_dimension_style(ordinate.style_name.as_deref());
-    let ink = SheetInk::Dimension;
-    pen.line(ink, ordinate.target_mm, ordinate.text_position_mm);
-    if ordinate.set_options.continuous_running {
-        let mut origins = doc.ordinate_origins_on_sheet(sheet).into_iter();
-        let origin = origins.find(|origin| origin.name == ordinate.origin_name);
-        origin
-            .into_iter()
-            .for_each(|origin| running_line(pen, ordinate, origin.origin_mm));
-    }
-    pen.text(text_at(
-        ink,
-        ordinate.text_position_mm,
-        ordinate.format(&style),
-    ));
-}
-
-/// The line from the origin to a member, with an arrowhead at the member. The member at the origin
-/// has a small circle in place of the line.
-fn running_line(pen: &mut dyn SheetPen, ordinate: &DrawingOrdinateDimension, origin_mm: [f64; 2]) {
-    let along = usize::from(ordinate.axis == DrawingOrdinateAxis::Vertical);
-    let tip = ordinate.text_position_mm;
-    let mut start = tip;
-    start[along] = origin_mm[along];
-    let length = tip[along] - start[along];
-    if length.abs() <= RUNNING_ARROW_MM {
-        pen.arc(SheetInk::Dimension, circle(start, 0.5 * RUNNING_ARROW_MM));
-        return;
-    }
-    pen.line(SheetInk::Dimension, start, tip);
-    let corner = |side: f64| {
-        let mut corner = tip;
-        corner[along] -= length.signum() * RUNNING_ARROW_MM;
-        corner[1 - along] += side * 0.25 * RUNNING_ARROW_MM;
-        corner
-    };
-    closed(pen, &[tip, corner(1.0), corner(-1.0)]);
-}
-
-fn ordinate_origin(pen: &mut dyn SheetPen, origin: &DrawingOrdinateOrigin) {
-    if origin.indicator_visible {
-        pen.arc(SheetInk::Dimension, circle(origin.origin_mm, MARK_MM));
-        cross(pen, SheetInk::Dimension, origin.origin_mm);
-    }
-}
-
 fn draw_markup(pen: &mut dyn SheetPen, markup: &DrawingMarkupAnnotation) {
     let at = markup.position_mm;
     // The recipe of a markup without a leader keeps [0, 0].
@@ -197,7 +143,7 @@ fn draw_markup(pen: &mut dyn SheetPen, markup: &DrawingMarkupAnnotation) {
     }
 }
 
-fn cross(pen: &mut dyn SheetPen, ink: SheetInk, [x, y]: [f64; 2]) {
+pub(super) fn cross(pen: &mut dyn SheetPen, ink: SheetInk, [x, y]: [f64; 2]) {
     pen.line(ink, [x - MARK_MM, y], [x + MARK_MM, y]);
     pen.line(ink, [x, y - MARK_MM], [x, y + MARK_MM]);
 }

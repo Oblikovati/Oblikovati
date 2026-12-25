@@ -43,7 +43,8 @@ impl<'a> ModelEdges<'a> {
             return Ok(shown);
         }
         let placed: Vec<_> = parts.iter().map(|one| (one.part, one.place)).collect();
-        let center = EvaluatedPart::transformed_bounds_center(&placed)?;
+        let middle = EvaluatedPart::transformed_bounds_center(&placed)?;
+        let center = model_view.model_center(middle);
         let frame = projection_of(frame_of(model_view)?, center);
         let deflection = crate::DISPLAY_MESH.chord_error / view.scale / 10.0;
         let edges = EvaluatedPart::named_edge_curves(&placed, frame, deflection)?;

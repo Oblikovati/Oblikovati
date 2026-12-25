@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Edit Dimension panel: read a dimension into it, and write its values back.
 
-use super::PanelInput;
+use super::{PanelInput, ordinate_edit::ordinate_tool};
 use crate::{
     model::{
         DrawingDimensionDefinition, DrawingDocument, DrawingInspectionShape,
         DrawingToleranceMethod, hole_deviations_mm,
     },
+    models::DrawingModels,
     slices::{
+        followed_dimensions::followed_dimension,
         spec_table_annotations::{GENERAL_DIMENSION_SPEC, PRECISIONS},
         tool::DrawingInteractiveTool,
         wire::wire_err,
@@ -20,24 +22,58 @@ use std::collections::BTreeMap;
 /// The place of the measured value in the text of a dimension.
 const VALUE_MARK: &str = "<<>>";
 
+/// The most decimal places that the panel shows of the value of the model.
+const MODEL_PLACES: usize = 8;
+
+/// The panel shows the values that the dimension has now in the model.
 pub(in crate::slices) fn dimension_tool(
     doc: &DrawingDocument,
+    models: &DrawingModels<'_>,
     name: &str,
 ) -> Result<Box<dyn InteractiveTool>, DomainError> {
-    let dimensions = doc.dimensions_on_sheet(doc.active_sheet());
-    let index = dimensions.iter().position(|own| own.name == name);
-    let missing = || {
-        wire_err(
-            "editDimension",
-            format!("a dimension of the active sheet, got {name:?}"),
-        )
-    };
-    let index = index.ok_or_else(missing)?;
+    if let Some(tool) = ordinate_tool(doc, models, name)? {
+        return Ok(tool);
+    }
+    let index = position_of(doc, name)?;
+    let sheet = doc.active_sheet();
+    let own = doc.dimensions_on_sheet(sheet)[index];
     let target_id = FeatureId::new(index as u64 + 1)?;
-    let values = panel_values(doc, dimensions[index]);
+    let values = panel_values(doc, &followed_dimension(doc, sheet, models, own));
     let mode = ToolLaunchMode::Edit { target_id };
     let tool = DrawingInteractiveTool::new(&GENERAL_DIMENSION_SPEC, mode);
     Ok(Box::new(tool.with_values(values)))
+}
+
+/// The position of a dimension in the list of the active sheet.
+pub(super) fn position_of(doc: &DrawingDocument, name: &str) -> Result<usize, DomainError> {
+    let dimensions = doc.dimensions_on_sheet(doc.active_sheet());
+    let index = dimensions.iter().position(|own| own.name == name);
+    let expected = || format!("a dimension of the active sheet, got {name:?}");
+    index.ok_or_else(|| wire_err("editDimension", expected()))
+}
+
+/// The dimension that the open panel changes.
+pub(super) fn edited(
+    doc: &DrawingDocument,
+    mode: ToolLaunchMode,
+) -> Result<DrawingDimensionDefinition, DomainError> {
+    let ToolLaunchMode::Edit { target_id } = mode else {
+        let expected = "clicks on the sheet that select the geometry and the location";
+        return Err(wire_err("generalDimension", expected));
+    };
+    let dimensions = doc.dimensions_on_sheet(doc.active_sheet());
+    let index = usize::try_from(target_id.raw() - 1).ok();
+    let found = index.and_then(|index| dimensions.get(index).copied());
+    let expected = || format!("dimension {target_id:?} on the sheet");
+    found
+        .cloned()
+        .ok_or_else(|| wire_err("editDimension", expected()))
+}
+
+/// The number that a calculation gave, without the digits of its rounding errors.
+pub(super) fn model_value(value: f64) -> String {
+    let shown = format!("{value:.MODEL_PLACES$}");
+    shown.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
 fn panel_values(
@@ -53,7 +89,7 @@ fn panel_values(
         ("hide_value", PanelValue::Toggle(from.hide_dimension_value)),
         (
             "model_value",
-            text(&from.model_value_in_style_units(&style).to_string()),
+            text(&model_value(from.model_value_in_style_units(&style))),
         ),
         (
             "overridden",
@@ -93,41 +129,33 @@ pub(super) fn edit(
     input: &PanelInput,
     mode: ToolLaunchMode,
 ) -> Result<String, DomainError> {
-    let ToolLaunchMode::Edit { target_id } = mode else {
-        let expected = "clicks on the sheet that select the geometry and the location";
-        return Err(wire_err("generalDimension", expected));
-    };
-    let sheet = doc.active_sheet();
-    let dimensions = doc.dimensions_on_sheet(sheet);
-    let index = target_id.raw() as usize - 1;
-    let missing = || {
-        wire_err(
-            "editDimension",
-            format!("dimension {target_id:?} on the sheet"),
-        )
-    };
-    let mut dimension = (*dimensions.get(index).ok_or_else(missing)?).clone();
+    let mut dimension = edited(doc, mode)?;
     apply_text(&mut dimension, input)?;
     apply_tolerance(&mut dimension, input)?;
     apply_inspection(&mut dimension, input)?;
     dimension.first_arrowhead_inside = input.is_checked("first_inside")?;
     dimension.second_arrowhead_inside = input.is_checked("second_inside")?;
     let name = dimension.name.clone();
-    doc.update_drawing_dimension(sheet, dimension)
+    doc.update_drawing_dimension(doc.active_sheet(), dimension)
         .map_err(|cause| wire_err("editDimension", cause))?;
     Ok(format!("Edited dimension {name}"))
+}
+
+/// The text around the value; the value is in it one time.
+pub(super) fn template(input: &PanelInput) -> Result<String, DomainError> {
+    let text = input.shown("text")?;
+    if text.matches(VALUE_MARK).count() != 1 {
+        let expected = format!("a text with {VALUE_MARK} one time for the value, got {text:?}");
+        return Err(wire_err("dimensionText", expected));
+    }
+    Ok(text.to_owned())
 }
 
 fn apply_text(
     dimension: &mut DrawingDimensionDefinition,
     input: &PanelInput,
 ) -> Result<(), DomainError> {
-    let text = input.shown("text")?;
-    if text.matches(VALUE_MARK).count() != 1 {
-        let expected = format!("a text with {VALUE_MARK} one time for the value, got {text:?}");
-        return Err(wire_err("dimensionText", expected));
-    }
-    dimension.text_template = text.to_owned();
+    dimension.text_template = template(input)?;
     dimension.hide_dimension_value = input.is_checked("hide_value")?;
     dimension.displayed_value_override = input.shown("override")?.to_owned();
     dimension.override_displayed_value = input.is_checked("overridden")?;

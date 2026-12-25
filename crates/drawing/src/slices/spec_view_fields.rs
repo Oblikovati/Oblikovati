@@ -78,7 +78,6 @@ pub(super) const FIXED_FIELDS: &[&str] = &[
     "design_view",
     "threads",
     "interference",
-    "justification",
     "surfaces",
     "meshes",
     "work_features",
@@ -89,19 +88,36 @@ pub(super) const FIXED_FIELDS: &[&str] = &[
     "attach_fence",
 ];
 
+const THREADS: FieldBlueprint = FieldBlueprint::toggle("threads", "Thread Feature", false);
+const TANGENT: FieldBlueprint = FieldBlueprint::toggle("tangent", "Tangent Edges", true);
+const INTERFERENCE: FieldBlueprint =
+    FieldBlueprint::toggle("interference", "Interference Edges", false);
+/// A fixed view keeps the model at its place on the sheet when the size of the model changes.
+const JUSTIFICATION: FieldBlueprint = FieldBlueprint::choice(
+    "justification",
+    "View Justification",
+    &["Centered", "Fixed"],
+    "Centered",
+);
+
 const DISPLAY_OPTIONS: SectionBlueprint = SectionBlueprint::new(
     "display_options",
     "Display Options",
+    &[THREADS, TANGENT, INTERFERENCE, JUSTIFICATION],
+)
+.closed();
+
+const PROJECTED_DISPLAY_OPTIONS: SectionBlueprint = SectionBlueprint::new(
+    "display_options",
+    "Display Options",
     &[
-        FieldBlueprint::toggle("threads", "Thread Feature", false),
-        FieldBlueprint::toggle("tangent", "Tangent Edges", true),
-        FieldBlueprint::toggle("interference", "Interference Edges", false),
-        FieldBlueprint::choice(
-            "justification",
-            "View Justification",
-            &["Centered", "Fixed"],
-            "Centered",
-        ),
+        THREADS,
+        TANGENT,
+        INTERFERENCE,
+        FieldBlueprint::toggle("align_base", "Align to Base", true),
+        FieldBlueprint::toggle("definition_base", "Definition in Base View", true),
+        FieldBlueprint::toggle("orientation_base", "Orientation from Base", true),
+        JUSTIFICATION,
     ],
 )
 .closed();
@@ -173,7 +189,7 @@ pub(super) const PROJECTED_VIEW_SECTIONS: &[SectionBlueprint] = &[
             LABEL_RUNS,
         ],
     ),
-    DISPLAY_OPTIONS,
+    PROJECTED_DISPLAY_OPTIONS,
 ];
 
 const SECTION_DEPTH: FieldBlueprint =

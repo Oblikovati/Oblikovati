@@ -140,29 +140,6 @@ pub(crate) fn right_click_until_widget(world: &mut BddWorld, pos: [i16; 2], expe
     );
 }
 
-/// Click accessible widget `query` until any widget in `expected` appears, then return the
-/// first match; panics with the expected names when none appear after bounded retries.
-///
-/// Slow hosted runners (macOS arm64, Linux `hash:1/4`) sometimes drop the first ribbon click
-/// while the tab switch is still repainting, so a single click is not enough evidence (#4301).
-pub(crate) fn click_widget_until_any_widget(
-    world: &mut BddWorld,
-    query: &str,
-    expected: &[&str],
-) -> String {
-    for _ in 0..4 {
-        if world.find_widget(query).is_ok() {
-            world
-                .click_widget(query)
-                .unwrap_or_else(|e| panic!("click accessible widget {query:?}: {e}"));
-        }
-        if let Some(found) = first_widget_within(world, expected, CLICK_SETTLE_WINDOW) {
-            return found.to_owned();
-        }
-    }
-    panic!("clicking {query:?} 4 times never showed any of {expected:?}");
-}
-
 fn first_widget_within<'a>(world: &BddWorld, names: &[&'a str], wait: Duration) -> Option<&'a str> {
     let shown = |name: &&&str| world.find_widget(name).is_ok();
     wait_for(wait, || names.iter().find(shown).copied())

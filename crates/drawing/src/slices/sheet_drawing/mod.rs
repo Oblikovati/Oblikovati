@@ -7,20 +7,23 @@ mod callouts;
 #[cfg(test)]
 mod callouts_tests;
 mod dimension_graphics;
+mod dimension_text;
 mod frame;
 mod general_table;
 mod items;
+mod ordinates;
 mod scene;
 #[cfg(test)]
 mod tests;
 mod text_notes;
 
 use annotations::ViewBounds;
-pub(super) use annotations::{draw_annotations, draw_parts_lists};
+pub(super) use annotations::{LINE_PITCH, draw_annotations, draw_parts_lists};
 pub(super) use callouts::draw_callouts;
 pub(super) use dimension_graphics::draw_dimension;
 pub(super) use frame::draw_frame;
 pub(super) use general_table::table_at;
+pub(super) use ordinates::draw_ordinates;
 pub(super) use scene::{sheet_scene, shown_curves};
 
 use super::wire_view_geom::{ViewArc, ViewGeometry, append_curve};
@@ -192,6 +195,6 @@ fn centred_text(ink: SheetInk, position_mm: [f64; 2], text: impl Into<String>) -
 
 /// The width of a text is not known before the display selects a font. This is the mean width of
 /// the letters of a drafting font (ISO 3098), and it keeps free space for the text.
-fn estimated_width_mm(text: &str, height_mm: f64) -> f64 {
+pub(super) fn estimated_width_mm(text: &str, height_mm: f64) -> f64 {
     0.6 * height_mm * text.chars().count() as f64
 }

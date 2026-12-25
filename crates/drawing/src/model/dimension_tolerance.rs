@@ -22,7 +22,7 @@ pub(super) struct ToleranceFormatCtx<'a> {
 impl DrawingDimensionDefinition {
     pub(super) fn apply_tolerance(&self, ctx: ToleranceFormatCtx<'_>) -> FormattedDrawingDimension {
         let shape = ctx.inspection_shape;
-        match self.tolerance_method {
+        match self.method_in(ctx.style) {
             DrawingToleranceMethod::Default => plain_formatted(ctx.nominal, false, shape),
             DrawingToleranceMethod::Basic => plain_formatted(ctx.nominal, true, shape),
             DrawingToleranceMethod::Reference => {
@@ -42,13 +42,21 @@ impl DrawingDimensionDefinition {
         }
     }
 
+    /// The method of the dimension; `Default` leaves the choice to the style.
+    fn method_in(&self, style: &DrawingDimensionStyle) -> DrawingToleranceMethod {
+        match self.tolerance_method {
+            DrawingToleranceMethod::Default => style.tolerance_method,
+            own => own,
+        }
+    }
+
     fn format_symmetric(&self, ctx: &ToleranceFormatCtx<'_>) -> FormattedDrawingDimension {
         let tol_prec = ctx.tol_prec;
         plain_formatted(
             format!(
-                "{} \u{00B1} {:.tol_prec$}",
+                "{} \u{00B1} {}",
                 ctx.nominal,
-                self.upper_tolerance.abs()
+                ctx.style.number(self.upper_tolerance.abs(), tol_prec)
             ),
             false,
             ctx.inspection_shape,
@@ -59,8 +67,14 @@ impl DrawingDimensionDefinition {
         let tol_prec = ctx.tol_prec;
         stacked_formatted(
             ctx.nominal.clone(),
-            format!("+{:.tol_prec$}", self.upper_tolerance.abs()),
-            format!("-{:.tol_prec$}", self.lower_tolerance.abs()),
+            format!(
+                "+{}",
+                ctx.style.number(self.upper_tolerance.abs(), tol_prec)
+            ),
+            format!(
+                "-{}",
+                ctx.style.number(self.lower_tolerance.abs(), tol_prec)
+            ),
             false,
             false,
             ctx.inspection_shape,
@@ -74,8 +88,10 @@ impl DrawingDimensionDefinition {
         let prec = ctx.prec;
         stacked_formatted(
             ctx.symbol.to_owned(),
-            format!("{:.prec$}", ctx.nominal_val + self.upper_tolerance),
-            format!("{:.prec$}", ctx.nominal_val - self.lower_tolerance.abs()),
+            ctx.style
+                .number(ctx.nominal_val + self.upper_tolerance, prec),
+            ctx.style
+                .number(ctx.nominal_val - self.lower_tolerance.abs(), prec),
             false,
             false,
             ctx.inspection_shape,
@@ -89,10 +105,12 @@ impl DrawingDimensionDefinition {
         let prec = ctx.prec;
         plain_formatted(
             format!(
-                "{}{:.prec$} - {:.prec$}",
+                "{}{} - {}",
                 ctx.symbol,
-                ctx.nominal_val - self.lower_tolerance.abs(),
-                ctx.nominal_val + self.upper_tolerance
+                ctx.style
+                    .number(ctx.nominal_val - self.lower_tolerance.abs(), prec),
+                ctx.style
+                    .number(ctx.nominal_val + self.upper_tolerance, prec)
             ),
             false,
             ctx.inspection_shape,
@@ -133,13 +151,13 @@ impl DrawingDimensionDefinition {
         let (top, bot) = if self.tolerance_method == DrawingToleranceMethod::LimitsFitsShowSize {
             let prec = ctx.prec;
             (
-                format!("{:.prec$}", ctx.nominal_val + up),
-                format!("{:.prec$}", ctx.nominal_val + lo),
+                ctx.style.number(ctx.nominal_val + up, prec),
+                ctx.style.number(ctx.nominal_val + lo, prec),
             )
         } else {
             (
-                format_signed(up, ctx.tol_prec),
-                format_signed(lo, ctx.tol_prec),
+                format_signed(ctx.style, up, ctx.tol_prec),
+                format_signed(ctx.style, lo, ctx.tol_prec),
             )
         };
         stacked_formatted(primary, top, bot, true, false, ctx.inspection_shape)
@@ -153,6 +171,7 @@ pub(super) fn plain_formatted(
 ) -> FormattedDrawingDimension {
     FormattedDrawingDimension {
         primary_text,
+        trailing_text: String::new(),
         stacked_upper: None,
         stacked_lower: None,
         stacked_in_parens: false,
@@ -172,6 +191,7 @@ fn stacked_formatted(
 ) -> FormattedDrawingDimension {
     FormattedDrawingDimension {
         primary_text,
+        trailing_text: String::new(),
         stacked_upper: Some(upper),
         stacked_lower: Some(lower),
         stacked_in_parens,
@@ -181,10 +201,8 @@ fn stacked_formatted(
     }
 }
 
-fn format_signed(value: f64, precision: usize) -> String {
-    if value < -crate::tolerances::MODEL_EPS {
-        format!("-{:.precision$}", value.abs())
-    } else {
-        format!("+{:.precision$}", value.abs())
-    }
+fn format_signed(style: &DrawingDimensionStyle, value: f64, precision: usize) -> String {
+    let is_negative = value < -crate::tolerances::MODEL_EPS;
+    let sign = if is_negative { '-' } else { '+' };
+    format!("{sign}{}", style.number(value.abs(), precision))
 }

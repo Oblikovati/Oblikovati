@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read a view into its panel, thus OK without a change keeps the view as it is (#4399).
 
-use super::notes;
+use super::{notes, view_links};
 use crate::{
     model::{
         DetailCutoutShape, DetailFenceShape, DrawingBaseViewDefinition, DrawingDetailSpec,
@@ -78,6 +78,7 @@ fn view_values(
     values.insert("model".into(), PanelValue::Text(model.into()));
     values.insert("label".into(), PanelValue::Toggle(view.show_label()));
     values.extend(label_values(view)?);
+    values.extend(view_links::values_of(view));
     let shows_tangent = PanelValue::Toggle(view.display_tangent_edges);
     values.insert("tangent".into(), shows_tangent);
     let api_style = style_name(view.resolved_style(views));

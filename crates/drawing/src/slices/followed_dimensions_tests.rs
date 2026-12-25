@@ -12,16 +12,16 @@ use serde_json::{Value, json};
 const TOL: f64 = 1e-6;
 
 /// A part with one extrusion that can get another height or draft angle, and its drawing.
-struct Bench {
+pub(super) struct Bench {
     part: PartDocument,
     service: PartEvaluationService,
     feature: u64,
-    drawing: DrawingDocument,
+    pub(super) drawing: DrawingDocument,
 }
 
 impl Bench {
     /// A block 4 x 3 x 2 cm. Its front view is at (100, 100) mm with the scale 2:1.
-    fn block() -> Self {
+    pub(super) fn block() -> Self {
         let mut part = PartDocument::new(DocumentId::new(901).unwrap(), "Block");
         let mut service = PartEvaluationService::new();
         let feature = add_box(&mut part, &mut service, 10, [0., 0., 0., 4., 3., 2.]);
@@ -29,7 +29,7 @@ impl Bench {
     }
 
     /// A disc with the radius 1 cm and the height 1 cm, seen from above.
-    fn disc() -> Self {
+    pub(super) fn disc() -> Self {
         let mut part = PartDocument::new(DocumentId::new(902).unwrap(), "Disc");
         let mut service = PartEvaluationService::new();
         let feature = add_disc(&mut part, &mut service);
@@ -59,7 +59,7 @@ impl Bench {
         bench
     }
 
-    fn model(&mut self) -> EvaluatedPart {
+    pub(super) fn model(&mut self) -> EvaluatedPart {
         self.service.evaluate(&mut self.part).unwrap()
     }
 
@@ -71,12 +71,12 @@ impl Bench {
         Ok(serde_json::from_str(&reply).unwrap())
     }
 
-    fn call(&mut self, method: &str, args: Value) -> Value {
+    pub(super) fn call(&mut self, method: &str, args: Value) -> Value {
         self.send(method, args).unwrap()
     }
 
     /// Give the extrusion another height in centimetres and another draft in degrees.
-    fn edit_feature(&mut self, height: f64, draft: f64) {
+    pub(super) fn edit_feature(&mut self, height: f64, draft: f64) {
         let scalar = |index: usize, value: f64| json!({"index": index, "value": value.to_string()});
         let edit = json!({"id": self.feature, "scalars": [scalar(0, height), scalar(1, draft)]});
         let (part, service) = (&mut self.part, &mut self.service);

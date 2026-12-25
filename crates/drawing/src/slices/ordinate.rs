@@ -4,16 +4,24 @@
 use super::{
     BaselineLayout, DrawingCommandSlice,
     baseline::NO_LENGTH_MM,
+    followed_ordinates::{along, settle_ordinates, shown_ordinates},
     panel_commit::places_of,
     spec_table_annotations::PRECISIONS,
     wire::{find_view, wire_err},
+    wire_dimensions::DimensionTarget,
 };
-use crate::model::{
-    DrawingDocument, DrawingOrdinateAxis, DrawingOrdinateDimension, DrawingOrdinateOrigin,
+use crate::{
+    model::{
+        DrawingDocument, DrawingEdgeAnchor, DrawingOrdinateAxis, DrawingOrdinateDimension,
+        DrawingOrdinateOrigin, DrawingOrdinateSetOptions,
+    },
+    models::DrawingModels,
 };
 use oblikovati_foundation::DomainError;
 
 const ORDINATES: &str = "ordinate dimensions";
+/// The part of a leader from its knee to the label.
+const KNEE_MM: f64 = 5.0;
 const HIDE_ORIGIN: &str = "Hide Origin Indicator";
 
 /// Labels of the menu with their state.
@@ -24,10 +32,13 @@ impl DrawingCommandSlice {
     /// same coordinate get one label. The result is the names of the new dimensions.
     pub fn place_ordinates(
         doc: &mut DrawingDocument,
+        models: &DrawingModels<'_>,
         layout: &BaselineLayout,
         origin: [f64; 2],
         points: &[[f64; 2]],
     ) -> Result<Vec<String>, DomainError> {
+        // The clicks are on the sheet as it is now, and not where the points were before.
+        settle_ordinates(doc, doc.active_sheet(), models);
         let scale = find_view(doc, doc.active_sheet(), &layout.view)?.scale;
         let joined = joined_member(doc, layout);
         let along = usize::from(layout.vertical);
@@ -36,10 +47,23 @@ impl DrawingCommandSlice {
             let expected = "at least one point with a coordinate that has no label";
             return Err(wire_err(ORDINATES, expected));
         }
-        let origin_name = origin_at(doc, &layout.view, origin)?;
-        let mut first = joined.unwrap_or_else(|| first_member(doc, layout, origin_name));
+        let edges = DimensionTarget::find(doc, models, &layout.view)?;
+        let anchors: Vec<_> = targets.iter().map(|at| edges.anchor_at(*at)).collect();
+        let origin_on = edges.anchor_at(origin);
+        let origin_name = origin_at(doc, &layout.view, (origin, origin_on))?;
+        let is_new = layout.joins.is_empty();
+        if is_new && layout.turned.iter().any(|row| row == HIDE_ORIGIN) {
+            let sheet = doc.active_sheet();
+            let hidden = doc.set_ordinate_origin_visibility(sheet, &origin_name, false);
+            hidden.map_err(|cause| wire_err(ORDINATES, cause))?;
+        }
+        let mut first = match joined {
+            Some(member) => member,
+            None => first_member(doc, layout, origin_name)?,
+        };
         let mut names = Vec::new();
-        for target in targets {
+        for (target, on) in targets.into_iter().zip(anchors) {
+            first.on = on;
             let delta = (target[along] - origin[along]) / scale;
             first.target_mm = target;
             first.text_position_mm = layout.line_mm;
@@ -53,12 +77,36 @@ impl DrawingCommandSlice {
         Ok(names)
     }
 
+    /// The labels that [`Self::place_ordinates`] would add: their leader and their text.
+    pub fn ordinate_preview(
+        doc: &DrawingDocument,
+        layout: &BaselineLayout,
+        origin: [f64; 2],
+        points: &[[f64; 2]],
+    ) -> Vec<(Vec<[f64; 2]>, String)> {
+        let mut copy = doc.clone();
+        // The labels do not need the model, thus the preview does not evaluate it.
+        let models = DrawingModels::default();
+        let added = Self::place_ordinates(&mut copy, &models, layout, origin, points);
+        let names = added.unwrap_or_default();
+        let (copy, _) = shown_ordinates(&copy, copy.active_sheet(), &models);
+        let mut labels = copy.ordinate_dimensions_on_sheet(copy.active_sheet());
+        labels.retain(|label| names.contains(&label.name));
+        let labels = labels.into_iter().map(|label| {
+            let style = copy.resolve_dimension_style(label.style_name.as_deref());
+            (leader(label), label.format(&style))
+        });
+        labels.collect()
+    }
+
     /// The view and the position of the origin indicator near a point of the active sheet.
     pub fn ordinate_origin_near(
         doc: &DrawingDocument,
+        models: &DrawingModels<'_>,
         at: [f64; 2],
         reach_mm: f64,
     ) -> Option<(String, [f64; 2])> {
+        let (doc, _) = shown_ordinates(doc, doc.active_sheet(), models);
         let gap = |[x, y]: [f64; 2]| (x - at[0]).hypot(y - at[1]);
         let origins = doc.ordinate_origins_on_sheet(doc.active_sheet());
         let shown = origins
@@ -74,16 +122,19 @@ impl DrawingCommandSlice {
         let style = doc.resolve_dimension_style(own.style_name.as_deref());
         let places = own.effective_precision(&style);
         let hidden = origin_of(doc, own).is_some_and(|origin| !origin.indicator_visible);
-        let options = own.set_options;
-        let rows = vec![
-            ("Continuous Running", options.continuous_running),
-            ("Reverse Direction", options.reverse_direction),
-            ("Positive Both Directions", options.positive_both_directions),
-            (HIDE_ORIGIN, hidden),
-        ];
+        let rows = option_rows(own.set_options, hidden);
         let precisions = PRECISIONS.iter().enumerate();
         let precisions = precisions.map(|(index, label)| (*label, index == places));
         Some((rows, precisions.collect()))
+    }
+
+    /// The options of a set that is not on the sheet yet, with the rows that the user turned.
+    pub fn new_ordinate_options(turned: &[String]) -> Checks {
+        let mut rows = option_rows(DrawingOrdinateSetOptions::default(), false);
+        for (label, checked) in &mut rows {
+            *checked ^= turned.iter().any(|row| row == label);
+        }
+        rows
     }
 
     /// Choose a row of [`Self::ordinate_menu`] for a dimension and for all members of its set.
@@ -112,8 +163,11 @@ impl DrawingCommandSlice {
     /// The layout and the origin that a new member of the set of `name` continues.
     pub fn ordinate_layout(
         doc: &DrawingDocument,
+        models: &DrawingModels<'_>,
         name: &str,
     ) -> Option<(BaselineLayout, [f64; 2])> {
+        let (doc, _) = shown_ordinates(doc, doc.active_sheet(), models);
+        let doc = &*doc;
         let own = ordinate(doc, name).filter(|own| own.ordinate_set_id.is_some())?;
         let members = members_with(doc, own).into_iter();
         let layout = BaselineLayout {
@@ -122,6 +176,7 @@ impl DrawingCommandSlice {
             line_mm: own.text_position_mm,
             is_set: true,
             joins: members.map(|member| member.name).collect(),
+            ..BaselineLayout::default()
         };
         Some((layout, origin_of(doc, own)?.origin_mm))
     }
@@ -129,11 +184,25 @@ impl DrawingCommandSlice {
 
 /// The leaders of an ordinate dimension and of the members of its set.
 pub(super) fn leaders(doc: &DrawingDocument, name: &str) -> Vec<Vec<[f64; 2]>> {
-    let members = ordinate(doc, name).map(|own| members_with(doc, own));
-    let members = members.unwrap_or_default().into_iter();
-    members
-        .map(|member| vec![member.target_mm, member.text_position_mm])
-        .collect()
+    let (doc, _) = shown_ordinates(doc, doc.active_sheet(), &DrawingModels::default());
+    let members = ordinate(&doc, name).map(|own| members_with(&doc, own));
+    members.unwrap_or_default().iter().map(leader).collect()
+}
+
+/// The line from the point to the label. When the label is not beside its point, the line is
+/// straight until a knee near the label.
+pub(super) fn leader(own: &DrawingOrdinateDimension) -> Vec<[f64; 2]> {
+    let (target, text) = (own.target_mm, own.text_position_mm);
+    let along = along(own);
+    let across = 1 - along;
+    let run = text[across] - target[across];
+    let is_beside = (text[along] - target[along]).abs() <= NO_LENGTH_MM;
+    if is_beside || run.abs() <= NO_LENGTH_MM {
+        return vec![target, text];
+    }
+    let mut knee = target;
+    knee[across] = text[across] - run.signum() * KNEE_MM.min(0.5 * run.abs());
+    vec![target, knee, text]
 }
 
 fn ordinate<'a>(doc: &'a DrawingDocument, name: &str) -> Option<&'a DrawingOrdinateDimension> {
@@ -193,7 +262,11 @@ fn new_targets(
 }
 
 /// The name of the origin of a view at a point; a new one when the view has none there.
-fn origin_at(doc: &mut DrawingDocument, view: &str, at: [f64; 2]) -> Result<String, DomainError> {
+fn origin_at(
+    doc: &mut DrawingDocument,
+    view: &str,
+    (at, on): ([f64; 2], Option<DrawingEdgeAnchor>),
+) -> Result<String, DomainError> {
     let sheet = doc.active_sheet();
     let is_here = |origin: &&DrawingOrdinateOrigin| {
         let gap = (origin.origin_mm[0] - at[0]).hypot(origin.origin_mm[1] - at[1]);
@@ -206,7 +279,9 @@ fn origin_at(doc: &mut DrawingDocument, view: &str, at: [f64; 2]) -> Result<Stri
     {
         return Ok(found.name.clone());
     }
-    let added = doc.add_ordinate_origin(sheet, DrawingOrdinateOrigin::new("", view, at));
+    let mut origin = DrawingOrdinateOrigin::new("", view, at);
+    origin.on = on;
+    let added = doc.add_ordinate_origin(sheet, origin);
     added.map_err(|cause| wire_err(ORDINATES, cause))
 }
 
@@ -214,7 +289,7 @@ fn first_member(
     doc: &DrawingDocument,
     layout: &BaselineLayout,
     origin_name: String,
-) -> DrawingOrdinateDimension {
+) -> Result<DrawingOrdinateDimension, DomainError> {
     let axis = if layout.vertical {
         DrawingOrdinateAxis::Vertical
     } else {
@@ -225,7 +300,20 @@ fn first_member(
         DrawingOrdinateDimension::new("", layout.view.clone(), origin_name, axis, at, at, 0.0);
     let sheet = doc.active_sheet();
     member.ordinate_set_id = layout.is_set.then(|| doc.next_ordinate_set_id(sheet));
-    member
+    for row in layout.turned.iter().filter(|row| *row != HIDE_ORIGIN) {
+        choose(&mut member, row)?;
+    }
+    Ok(member)
+}
+
+fn option_rows(options: DrawingOrdinateSetOptions, hidden: bool) -> Checks {
+    vec![
+        ("Continuous Running", options.continuous_running),
+        ("Reverse Direction", options.reverse_direction),
+        ("Allow Broken Leaders", options.allow_broken_leaders),
+        ("Positive Both Directions", options.positive_both_directions),
+        (HIDE_ORIGIN, hidden),
+    ]
 }
 
 fn choose(member: &mut DrawingOrdinateDimension, row: &str) -> Result<(), DomainError> {
@@ -233,6 +321,7 @@ fn choose(member: &mut DrawingOrdinateDimension, row: &str) -> Result<(), Domain
     let option = match row {
         "Continuous Running" => &mut options.continuous_running,
         "Reverse Direction" => &mut options.reverse_direction,
+        "Allow Broken Leaders" => &mut options.allow_broken_leaders,
         "Positive Both Directions" => &mut options.positive_both_directions,
         _ => {
             member.precision = Some(places_of(row)?);
@@ -245,4 +334,4 @@ fn choose(member: &mut DrawingOrdinateDimension, row: &str) -> Result<(), Domain
 
 #[cfg(test)]
 #[path = "ordinate_tests.rs"]
-mod tests;
+pub(super) mod tests;

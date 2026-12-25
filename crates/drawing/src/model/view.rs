@@ -141,6 +141,12 @@ pub struct DrawingBaseViewDefinition {
     pub alignment: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub justification: Option<String>,
+    /// The model point, in centimetres, in the middle of a view that is fixed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fixed_center_cm: Option<[f64; 3]>,
+    /// The view keeps its direction when the user turns the base view.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub independent_orientation: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub draft_size_mm: Option<[f64; 2]>,
 }
@@ -190,6 +196,8 @@ impl DrawingBaseViewDefinition {
             aligned_to: None,
             alignment: None,
             justification: None,
+            fixed_center_cm: None,
+            independent_orientation: false,
             draft_size_mm: None,
         };
         view.validate()?;

@@ -27,7 +27,40 @@ impl<F: DocumentFiles> Workspace<F> {
         &mut self,
         name: &str,
     ) -> Result<PropertyPanelSpec, WorkspaceError> {
-        self.open_drawing_tool(|drawing| DrawingCommandSlice::dimension_tool(drawing, name))
+        let tool = self.dimension_tool(name)?;
+        Ok(self.install_drawing_tool(tool))
+    }
+
+    /// Open the window for the first or for the second arrowhead of a dimension.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// let refused = workspace.edit_dimension_arrowhead_in_repl("DIM1", true);
+    /// assert!(refused.is_err(), "no drawing is open");
+    /// ```
+    pub fn edit_dimension_arrowhead_in_repl(
+        &mut self,
+        name: &str,
+        is_first: bool,
+    ) -> Result<PropertyPanelSpec, WorkspaceError> {
+        self.open_drawing_tool(|drawing| {
+            DrawingCommandSlice::dimension_arrowhead_tool(drawing, name, is_first)
+        })
+    }
+
+    /// The panel with the values that the dimension has now in the model.
+    fn dimension_tool(&mut self, name: &str) -> Result<Box<dyn InteractiveTool>, WorkspaceError> {
+        let drawing = self.drawing_in_front()?.clone();
+        let missing = || WorkspaceError::NotFound("edit: expected an open drawing".into());
+        let id = self.state.active_document_id().ok_or_else(missing)?;
+        let open = self.state.drawing_models(id, &drawing)?;
+        Ok(DrawingCommandSlice::dimension_tool(
+            &drawing,
+            &open.models(),
+            name,
+        )?)
     }
 
     /// The panel of a dimension of the active sheet, for a menu that shows some of its values.
@@ -35,13 +68,11 @@ impl<F: DocumentFiles> Workspace<F> {
     /// # Example
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
-    /// let workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
     /// assert!(workspace.drawing_dimension_panel("DIM1").is_none());
     /// ```
-    pub fn drawing_dimension_panel(&self, name: &str) -> Option<PropertyPanelSpec> {
-        let drawing = self.drawing_in_front().ok()?;
-        let tool = DrawingCommandSlice::dimension_tool(drawing, name).ok()?;
-        Some(tool.panel_spec())
+    pub fn drawing_dimension_panel(&mut self, name: &str) -> Option<PropertyPanelSpec> {
+        Some(self.dimension_tool(name).ok()?.panel_spec())
     }
 
     /// Open the panel of a view of the active drawing, with the values of the view. `ordinal` is
@@ -300,8 +331,16 @@ pub(crate) fn commit_drawing_tool<F: DocumentFiles>(
     let source = source_text(ws, values)?;
     let model = model_of_new_view(ws, doc_id, tool, values)?;
     let label = tool.panel_spec().title;
-    let (message, _) = ws.state.edit_drawing(doc_id, label, |doc| {
-        change_drawing(doc, model.as_deref(), tool, source.as_deref())
+    let mut changed = ws.state.require_drawing(doc_id)?.document().clone();
+    let message = change_drawing(&mut changed, model.as_deref(), tool, source.as_deref())?;
+    if values.get("justification") == Some(&PanelValue::Choice("Fixed".into())) {
+        // Only the changed drawing knows the models of its new views.
+        let open = ws.state.drawing_models(doc_id, &changed)?;
+        DrawingCommandSlice::hold_fixed_views(&mut changed, &open.models())?;
+    }
+    ws.state.edit_drawing(doc_id, label, |doc| {
+        *doc = changed;
+        Ok(())
     })?;
     ws.state.relink_document_references(doc_id);
     Ok(message)

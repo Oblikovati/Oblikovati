@@ -179,6 +179,10 @@ impl GuiShellAction {
             Self::Pattern(_) => state.pattern_window.is_some(),
             Self::CopyComponents(_) => state.copy_window.is_some(),
             Self::Relationship(_) => state.relationship_window.is_some(),
+            Self::StyleEditor(crate::GuiStyleEditorAction::Assign(_)) => {
+                state.sheet_tool.styles.can_assign
+            }
+            Self::StyleEditor(_) => state.style_editor.is_some(),
             Self::CloseComponentProperties => state.component_properties.is_some(),
             Self::Placement(_) => {
                 state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)

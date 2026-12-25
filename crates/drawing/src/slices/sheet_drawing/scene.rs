@@ -3,7 +3,7 @@
 
 use super::{
     SheetPen, annotations::ViewBounds, draw_annotations, draw_callouts, draw_dimension,
-    draw_parts_lists, draw_sheet_sketches, draw_view, frame::draw_frame, items,
+    draw_ordinates, draw_parts_lists, draw_sheet_sketches, draw_view, frame::draw_frame, items,
 };
 use crate::{
     model::{DrawingAnnotationDefinition, DrawingBaseViewDefinition, DrawingDocument},
@@ -12,6 +12,7 @@ use crate::{
     slices::{
         DrawingSheetModel,
         followed_dimensions::followed_dimensions,
+        followed_ordinates::{LostOrdinates, shown_ordinates},
         wire::wire_err,
         wire_view_geom::{ViewArc, ViewGeometry, view_geometry},
     },
@@ -45,6 +46,8 @@ pub(in crate::slices) fn sheet_scene(
     model: &DrawingSheetModel<'_>,
 ) -> Result<SheetScene, DomainError> {
     let index = doc.active_sheet();
+    let (doc, lost) = shown_ordinates(doc, index, &model.models);
+    let doc = &*doc;
     let sheet = &doc.sheets()[index];
     let size = sheet.dimensions_mm();
     let size = size.map_err(|cause| wire_err("sheetScene", cause))?;
@@ -59,10 +62,32 @@ pub(in crate::slices) fn sheet_scene(
     draw_annotations(&mut scene, doc, index, &bounds);
     draw_parts_lists(&mut scene, sheet, model);
     draw_dimensions(&mut scene, doc, index, &model.models);
+    add_ordinates(&mut scene, doc, index, &lost);
     let refused = sheet.annotations.iter();
     let refused = refused.filter_map(|annotation| refusal(annotation, model));
     scene.defects.extend(refused);
     Ok(scene)
+}
+
+const EDGE_OF_DIMENSION: &str = "an edge of the model for the dimension";
+
+fn lost_dimension(name: &str, cause: &str) -> Defect {
+    Defect::new("drawing.dimension.lost", name, cause, EDGE_OF_DIMENSION)
+}
+
+fn add_ordinates(
+    scene: &mut SheetScene,
+    doc: &DrawingDocument,
+    sheet: usize,
+    lost: &LostOrdinates,
+) {
+    draw_ordinates(scene, doc, sheet, lost);
+    let ordinates = doc.ordinate_dimensions_on_sheet(sheet).into_iter();
+    let ordinates = ordinates.map(|own| (own.name.clone(), own.text_position_mm));
+    scene.dimensions.extend(ordinates);
+    let lost = lost.iter();
+    let defects = lost.map(|(name, cause)| lost_dimension(name, cause));
+    scene.defects.extend(defects);
 }
 
 fn draw_dimensions(
@@ -71,7 +96,6 @@ fn draw_dimensions(
     sheet: usize,
     models: &DrawingModels<'_>,
 ) {
-    let expected = "an edge of the model for the dimension";
     for now in followed_dimensions(doc, sheet, models) {
         let lost = now.lost.is_some();
         let ink = if lost {
@@ -83,12 +107,9 @@ fn draw_dimensions(
         let name = &now.dimension.name;
         let at = now.dimension.text_position_mm;
         scene.dimensions.push((name.clone(), at));
-        let defect = |cause| Defect::new("drawing.dimension.lost", name, cause, expected);
+        let defect = |cause: String| lost_dimension(name, &cause);
         scene.defects.extend(now.lost.map(defect));
     }
-    let ordinates = doc.ordinate_dimensions_on_sheet(sheet).into_iter();
-    let ordinates = ordinates.map(|own| (own.name.clone(), own.text_position_mm));
-    scene.dimensions.extend(ordinates);
 }
 
 fn draw_views(

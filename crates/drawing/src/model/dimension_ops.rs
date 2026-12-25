@@ -235,7 +235,7 @@ impl DrawingDocument {
         &mut self,
         source_name: &str,
         new_name: &str,
-        _add_to_standard: bool,
+        in_standard: bool,
     ) -> Result<DrawingDimensionStyle, DrawingError> {
         let trimmed = new_name.trim();
         if trimmed.is_empty() {
@@ -265,6 +265,7 @@ impl DrawingDocument {
         let mut copy = source;
         copy.name = trimmed.to_owned();
         copy.is_standard = false;
+        copy.in_standard = in_standard;
         styles.push(copy.clone());
         Ok(copy)
     }

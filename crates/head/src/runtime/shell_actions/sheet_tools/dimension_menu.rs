@@ -15,12 +15,30 @@ const ARROWHEADS: [(&str, &str); 2] = [
     ("second_inside", "2nd Arrowhead Inside"),
 ];
 
+/// The field of the editor that is a choice for the next dimensions.
+const WHEN_CREATED: &str = "when_created";
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn open_dimension_editor(&mut self, name: &str) -> Result<(), String> {
         let spec = self.workspace.edit_dimension_in_repl(name);
         let spec = spec.map_err(|cause| cause.to_string())?;
+        let asks = spec.sections.iter().flat_map(|section| &section.controls).any(
+            |control| matches!(control, PanelControlSpec::Toggle { id, .. } if id == WHEN_CREATED),
+        );
         self.shell.open_property_panel(spec);
-        Ok(())
+        if !asks {
+            return Ok(());
+        }
+        let opens = PanelValue::Toggle(!self.frame.places_dimension_only);
+        self.give_text_field(WHEN_CREATED, opens)
+    }
+
+    /// The editor asks if it opens for the next dimensions. The answer stays also after Cancel,
+    /// because it is not a value of the dimension.
+    pub(in crate::runtime) fn keep_editor_choice(&mut self, field: &str, value: &PanelValue) {
+        if let (WHEN_CREATED, PanelValue::Toggle(opens)) = (field, value) {
+            self.frame.places_dimension_only = !opens;
+        }
     }
 
     pub(in crate::runtime::shell_actions) fn edit_sheet_dimension(
@@ -51,6 +69,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn dimension_menu(&mut self, click: &GuiSheetPick) -> Option<SheetMenu> {
+        // An ordinate has the same editor, but its own options.
+        if let Some(menu) = self.ordinate_menu_at(click) {
+            return Some(menu);
+        }
         let name = self.dimension_at(click.sheet_mm)?;
         let panel = self.workspace.drawing_dimension_panel(&name)?;
         let mut rows = dimension_rows(click.drawing, &name, &panel);
@@ -85,13 +107,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Vec::new();
         }
         let toggle = Sheet::ToggleDimensionEditor { drawing };
-        vec![Row {
+        let mut rows = vec![Row {
             checked: !self.frame.places_dimension_only,
             ..Row::new(
                 "Edit Dimension When Created",
                 GuiShellAction::DrawingSheet(toggle),
             )
-        }]
+        }];
+        rows.extend(self.dimension_type_rows(drawing));
+        rows
     }
 
     pub(super) fn runs_general_dimension(&self) -> bool {

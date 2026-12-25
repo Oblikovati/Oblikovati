@@ -10,6 +10,13 @@ use oblikovati_gui::{
 };
 use oblikovati_workspace::DocumentFiles;
 
+const COMMANDS: [(&str, Change); 5] = [
+    ("Edit Dimension Style", Change::Style),
+    ("Edit 1st Arrowhead", Change::FirstArrowhead),
+    ("Edit 2nd Arrowhead", Change::SecondArrowhead),
+    ("Text", Change::Text),
+    ("Move Dimension", Change::Move),
+];
 const SET_COMMANDS: [(&str, Change); 5] = [
     ("Make Origin", Change::MakeOrigin),
     ("Add Member", Change::AddMember),
@@ -34,9 +41,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             };
             Row::new(label, GuiShellAction::DrawingSheet(action))
         };
-        let mut rows = [("Text", Change::Text), ("Move Dimension", Change::Move)]
-            .map(row)
-            .to_vec();
+        let mut rows = COMMANDS.map(row).to_vec();
         if self.is_in_baseline_set(name) {
             rows.extend(SET_COMMANDS.map(row));
         }
@@ -59,7 +64,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 return self
                     .run_request(&WireRequest::new(METHOD_DRAWING_DIMENSIONS_DELETE, &args)?);
             }
+            Change::Style => return self.open_style_editor(name),
             Change::Text => return self.edit_dimension_text(name),
+            Change::FirstArrowhead => return self.edit_dimension_arrowhead(name, true),
+            Change::SecondArrowhead => return self.edit_dimension_arrowhead(name, false),
             Change::AddMember | Change::Move => {
                 self.start_dimension_clicks(name, change)?;
                 self.show_sheet_prompt();
@@ -71,6 +79,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sync_display_from_workspace().map(drop)
     }
 
+    fn edit_dimension_arrowhead(&mut self, name: &str, is_first: bool) -> Result<(), String> {
+        let opened = self
+            .workspace
+            .edit_dimension_arrowhead_in_repl(name, is_first);
+        let panel = opened.map_err(|cause| cause.to_string())?;
+        self.status_message.clone_from(&panel.title);
+        self.shell.open_property_panel(panel);
+        Ok(())
+    }
+
     /// The next click on the sheet belongs to this change.
     fn start_dimension_clicks(&mut self, name: &str, change: Change) -> Result<(), String> {
         if change == Change::Move {
@@ -79,12 +97,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let baseline = self.workspace.baseline_layout(name);
         let baseline = baseline.map(|(layout, origin)| BaselineRun::adding(layout, origin));
-        let ordinate = || {
+        let mut ordinate = || {
             let (layout, origin) = self.workspace.ordinate_layout(name)?;
             Some(BaselineRun::adding(layout, origin).of_ordinates())
         };
         let missing = || format!("Add Member: expected a member of a set, got {name:?}");
-        let run = baseline.or_else(ordinate).ok_or_else(missing)?;
+        let run = baseline.or_else(&mut ordinate).ok_or_else(missing)?;
         self.frame.sheet_tool.baseline = Some(run);
         Ok(())
     }

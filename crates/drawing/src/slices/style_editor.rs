@@ -1,0 +1,339 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The dimension styles of a drawing, as the pages of the Style and Standard Editor (#4434).
+
+use super::{DrawingCommandSlice, spec_table_annotations::PRECISIONS, wire::wire_err};
+use crate::model::{
+    DrawingArrowheadStyle, DrawingDimensionStyle, DrawingDocument, DrawingLinearUnit,
+    DrawingToleranceMethod,
+};
+use oblikovati_command_core::{PanelControlSpec as Control, PanelSection, PanelValue};
+use oblikovati_foundation::DomainError;
+use std::collections::BTreeMap;
+
+const STYLES: &str = "dimensionStyle";
+const MARKERS: [&str; 2] = [". Period", ", Comma"];
+/// The largest text and arrowhead, in millimetres, that has a use on a sheet.
+const LARGEST_MM: f64 = 100.0;
+/// The methods that need no value of the one dimension.
+const METHODS: [DrawingToleranceMethod; 5] = [
+    DrawingToleranceMethod::Default,
+    DrawingToleranceMethod::Basic,
+    DrawingToleranceMethod::Reference,
+    DrawingToleranceMethod::Max,
+    DrawingToleranceMethod::Min,
+];
+/// Pages of the editor for which a style has no values yet.
+const EMPTY_PAGES: [&str; 2] = ["Options", "Notes and Leaders"];
+
+type Edits = BTreeMap<String, PanelValue>;
+
+impl DrawingCommandSlice {
+    /// The names of the styles that the active standard offers for a dimension; the first one is
+    /// the style of the standard.
+    pub fn dimension_style_names(doc: &DrawingDocument) -> Vec<String> {
+        let mut styles = doc.dimension_styles();
+        styles.sort_by_key(|style| !style.is_standard);
+        let offered = styles.into_iter().filter(|style| style.in_standard);
+        offered.map(|style| style.name).collect()
+    }
+
+    /// The style that a dimension or an ordinate has; `None` for a name that is not on the sheet.
+    pub fn style_of_dimension(doc: &DrawingDocument, name: &str) -> Option<String> {
+        let sheet = doc.active_sheet();
+        let dimensions = doc.dimensions_on_sheet(sheet).into_iter();
+        let own = dimensions.map(|own| (&own.name, &own.style_name));
+        let ordinates = doc.ordinate_dimensions_on_sheet(sheet).into_iter();
+        let mut all = own.chain(ordinates.map(|own| (&own.name, &own.style_name)));
+        let (_, style) = all.find(|(own, _)| *own == name)?;
+        Some(doc.resolve_dimension_style(style.as_deref()).name)
+    }
+
+    /// The pages of a style, with the values that the user changed and did not save.
+    pub fn dimension_style_pages(
+        doc: &DrawingDocument,
+        name: &str,
+        edits: &Edits,
+    ) -> Result<Vec<PanelSection>, DomainError> {
+        edited(doc, name, edits).map(|style| pages(&style))
+    }
+
+    /// Give the changed values to a style; its dimensions show them at once.
+    pub fn save_dimension_style(
+        doc: &mut DrawingDocument,
+        name: &str,
+        edits: &Edits,
+    ) -> Result<(), DomainError> {
+        let style = edited(doc, name, edits)?;
+        let saved = doc.save_dimension_style(style);
+        saved.map_err(|cause| wire_err(STYLES, cause))
+    }
+
+    /// Make a style that starts with the values of another one.
+    pub fn copy_dimension_style(
+        doc: &mut DrawingDocument,
+        source: &str,
+        name: &str,
+        in_standard: bool,
+    ) -> Result<(), DomainError> {
+        let copied = doc.copy_dimension_style(source, name, in_standard);
+        copied.map(drop).map_err(|cause| wire_err(STYLES, cause))
+    }
+
+    /// Give a style to a dimension; `None` is the style of the standard.
+    pub fn assign_dimension_style(
+        doc: &mut DrawingDocument,
+        dimension: &str,
+        style: Option<&str>,
+    ) -> Result<(), DomainError> {
+        if let Some(name) = style {
+            style_named(doc, name)?;
+        }
+        let style = style.map(str::to_owned);
+        let sheet = doc.active_sheet();
+        let own = doc.dimensions_on_sheet(sheet).into_iter();
+        if let Some(mut own) = own.cloned().find(|own| own.name == dimension) {
+            own.style_name = style;
+            let changed = doc.update_drawing_dimension(sheet, own);
+            return changed.map(drop).map_err(|cause| wire_err(STYLES, cause));
+        }
+        let own = doc.ordinate_dimensions_on_sheet(sheet).into_iter();
+        let own = own.cloned().find(|own| own.name == dimension);
+        let expected = format!("a dimension of the active sheet, got {dimension:?}");
+        let mut own = own.ok_or_else(|| wire_err(STYLES, expected))?;
+        own.style_name = style;
+        let changed = doc.update_ordinate_dimension(sheet, own);
+        changed.map(drop).map_err(|cause| wire_err(STYLES, cause))
+    }
+}
+
+fn style_named(doc: &DrawingDocument, name: &str) -> Result<DrawingDimensionStyle, DomainError> {
+    let mut styles = doc.dimension_styles().into_iter();
+    let expected = || wire_err(STYLES, format!("a style of the drawing, got {name:?}"));
+    styles.find(|style| style.name == name).ok_or_else(expected)
+}
+
+fn edited(
+    doc: &DrawingDocument,
+    name: &str,
+    edits: &Edits,
+) -> Result<DrawingDimensionStyle, DomainError> {
+    let mut style = style_named(doc, name)?;
+    for (field, value) in edits {
+        apply(&mut style, field, value)?;
+    }
+    Ok(style)
+}
+
+fn pages(style: &DrawingDimensionStyle) -> Vec<PanelSection> {
+    let mut pages = vec![
+        page("Units", units(style)),
+        page(
+            "Alternate Units",
+            vec![toggle(
+                "alternate",
+                "Display Alternate Units",
+                style.alternate_units_enabled,
+            )],
+        ),
+        page("Display", terminators(style)),
+        page("Text", texts(style)),
+        page("Tolerance", tolerances(style)),
+    ];
+    pages.extend(EMPTY_PAGES.map(|title| {
+        let text = "A dimension style has no values of this type in this version.".into();
+        let id = format!("no-{title}");
+        page(title, vec![Control::Note { id, text }])
+    }));
+    pages
+}
+
+fn units(style: &DrawingDimensionStyle) -> Vec<Control> {
+    let marker = MARKERS
+        .iter()
+        .find(|own| own.starts_with(&style.decimal_marker));
+    let places = |places: u8| PRECISIONS[usize::from(places).min(PRECISIONS.len() - 1)];
+    let units = DrawingLinearUnit::ALL.map(DrawingLinearUnit::label);
+    vec![
+        choice("unit", "Linear Units", &units, style.linear_unit.label()),
+        choice(
+            "marker",
+            "Decimal Marker",
+            &MARKERS,
+            marker.unwrap_or(&MARKERS[0]),
+        ),
+        choice(
+            "precision",
+            "Linear Precision",
+            PRECISIONS,
+            places(style.linear_precision),
+        ),
+        choice(
+            "angle_precision",
+            "Angular Precision",
+            PRECISIONS,
+            places(style.angular_precision),
+        ),
+        toggle("unit_string", "Unit String", style.unit_string),
+        toggle("leading", "Leading Zeros", style.leading_zeros),
+        toggle("trailing", "Trailing Zeros", style.trailing_zeros),
+    ]
+}
+
+fn terminators(style: &DrawingDimensionStyle) -> Vec<Control> {
+    let labels: Vec<_> = arrowheads().map(DrawingArrowheadStyle::label).collect();
+    vec![
+        choice(
+            "arrowhead",
+            "Arrowhead",
+            &labels,
+            style.arrowhead_style.label(),
+        ),
+        text("arrow_size", "Arrowhead Size (mm)", style.arrow_size_mm),
+    ]
+}
+
+fn texts(style: &DrawingDimensionStyle) -> Vec<Control> {
+    vec![
+        text("text_height", "Text Height (mm)", style.text_height_mm),
+        text("prefix", "Prefix", &style.prefix),
+        text("suffix", "Suffix", &style.suffix),
+    ]
+}
+
+fn tolerances(style: &DrawingDimensionStyle) -> Vec<Control> {
+    let labels = METHODS.map(DrawingToleranceMethod::label);
+    let now = style.tolerance_method.label();
+    vec![choice("method", "Method", &labels, now)]
+}
+
+/// A style cannot refer to itself, thus "By Style" is not one of its arrowheads.
+fn arrowheads() -> impl Iterator<Item = DrawingArrowheadStyle> {
+    let all = DrawingArrowheadStyle::ALL.into_iter();
+    all.filter(|style| *style != DrawingArrowheadStyle::ByStyle)
+}
+
+fn apply(
+    style: &mut DrawingDimensionStyle,
+    field: &str,
+    value: &PanelValue,
+) -> Result<(), DomainError> {
+    match value {
+        PanelValue::Toggle(on) => apply_toggle(style, field, *on),
+        PanelValue::Choice(label) => apply_choice(style, field, label),
+        PanelValue::Text(text) => apply_text(style, field, text),
+        _ => Err(unknown(field, value)),
+    }
+}
+
+fn apply_toggle(
+    style: &mut DrawingDimensionStyle,
+    field: &str,
+    on: bool,
+) -> Result<(), DomainError> {
+    *match field {
+        "unit_string" => &mut style.unit_string,
+        "leading" => &mut style.leading_zeros,
+        "trailing" => &mut style.trailing_zeros,
+        "alternate" => &mut style.alternate_units_enabled,
+        _ => return Err(unknown(field, &on)),
+    } = on;
+    Ok(())
+}
+
+fn apply_choice(
+    style: &mut DrawingDimensionStyle,
+    field: &str,
+    label: &str,
+) -> Result<(), DomainError> {
+    let places = || PRECISIONS.iter().position(|own| *own == label);
+    let refusal = || unknown(field, &label);
+    match field {
+        "unit" => {
+            let mut units = DrawingLinearUnit::ALL.into_iter();
+            style.linear_unit = units.find(|it| it.label() == label).ok_or_else(refusal)?;
+        }
+        "marker" => {
+            let marker = MARKERS.iter().find(|own| **own == label);
+            style.decimal_marker = marker.ok_or_else(refusal)?[..1].to_owned();
+        }
+        "precision" => style.linear_precision = places().ok_or_else(refusal)? as u8,
+        "angle_precision" => style.angular_precision = places().ok_or_else(refusal)? as u8,
+        "arrowhead" => {
+            let found = arrowheads().find(|it| it.label() == label);
+            style.arrowhead_style = found.ok_or_else(refusal)?;
+        }
+        "method" => {
+            let found = METHODS.into_iter().find(|it| it.label() == label);
+            style.tolerance_method = found.ok_or_else(refusal)?;
+        }
+        _ => return Err(refusal()),
+    }
+    Ok(())
+}
+
+fn apply_text(
+    style: &mut DrawingDimensionStyle,
+    field: &str,
+    text: &str,
+) -> Result<(), DomainError> {
+    match field {
+        "prefix" => style.prefix = text.to_owned(),
+        "suffix" => style.suffix = text.to_owned(),
+        "arrow_size" => style.arrow_size_mm = size(field, text)?,
+        "text_height" => style.text_height_mm = size(field, text)?,
+        _ => return Err(unknown(field, &text)),
+    }
+    Ok(())
+}
+
+fn size(field: &str, text: &str) -> Result<f64, DomainError> {
+    let value = text.trim().parse::<f64>().ok();
+    let value = value.filter(|value| *value > 0.0 && *value <= LARGEST_MM);
+    let expected = || format!("a length above 0 mm and up to {LARGEST_MM} mm, got {text:?}");
+    value.ok_or_else(|| wire_err(field, expected()))
+}
+
+fn unknown(field: &str, value: &impl std::fmt::Debug) -> DomainError {
+    let expected = format!("a field of the style and one of its values, got {field:?} = {value:?}");
+    wire_err(STYLES, expected)
+}
+
+fn page(title: &str, controls: Vec<Control>) -> PanelSection {
+    PanelSection {
+        id: title.to_owned(),
+        title: title.to_owned(),
+        collapsed: false,
+        controls,
+    }
+}
+
+fn toggle(id: &str, label: &str, checked: bool) -> Control {
+    Control::Toggle {
+        id: id.into(),
+        label: label.into(),
+        checked,
+    }
+}
+
+fn text(id: &str, label: &str, value: impl ToString) -> Control {
+    Control::TextInput {
+        id: id.into(),
+        label: label.into(),
+        value: value.to_string(),
+        required: false,
+    }
+}
+
+fn choice(id: &str, label: &str, options: &[&str], selected: &str) -> Control {
+    Control::EnumChoice {
+        id: id.into(),
+        label: label.into(),
+        options: options.iter().map(|&option| option.to_owned()).collect(),
+        selected: selected.into(),
+        radio: false,
+    }
+}
+
+#[cfg(test)]
+#[path = "style_editor_tests.rs"]
+mod tests;

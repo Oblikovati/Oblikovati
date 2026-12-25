@@ -62,8 +62,33 @@ impl SheetPick {
     }
 }
 
+/// The points of a straight edge that a click near them selects.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Snaps {
+    pub(super) ends: bool,
+    pub(super) middles: bool,
+}
+
+impl Default for Snaps {
+    fn default() -> Self {
+        let (ends, middles) = (true, false);
+        Self { ends, middles }
+    }
+}
+
 /// What is at a point of the sheet for a step, not more than `reach` away.
 pub(super) fn find(scene: &SheetScene, need: Need, at: [f64; 2], reach: f64) -> Option<SheetPick> {
+    find_with(scene, need, (at, reach), Snaps::default())
+}
+
+/// As [`find`], with the snap settings of the running command.
+pub(super) fn find_with(
+    scene: &SheetScene,
+    need: Need,
+    (at, reach): ([f64; 2], f64),
+    snaps: Snaps,
+) -> Option<SheetPick> {
+    let geometry_at = |scene, at, reach| geometry_at(scene, at, reach, snaps);
     let view = || view_at(scene, at);
     match need {
         Need::Geometry => geometry_at(scene, at, reach),
@@ -111,9 +136,13 @@ fn view_at(scene: &SheetScene, at: [f64; 2]) -> Option<usize> {
 }
 
 /// The nearest end of a curve, or else the nearest curve.
-fn geometry_at(scene: &SheetScene, at: [f64; 2], reach: f64) -> Option<SheetPick> {
+fn geometry_at(scene: &SheetScene, at: [f64; 2], reach: f64, snaps: Snaps) -> Option<SheetPick> {
     let curves = || scene.curves.iter();
-    let ends = curves().flat_map(|(view, curve)| ends(curve, reach).map(|end| (*view, end)));
+    let points = |curve| {
+        let ends = ends(curve, reach).filter(|_| snaps.ends);
+        ends.chain(middle(curve, reach).filter(|_| snaps.middles))
+    };
+    let ends = curves().flat_map(|(view, curve)| points(curve).map(|end| (*view, end)));
     let ends = ends.map(|(view, (at, reach))| {
         (
             reach,
@@ -153,6 +182,15 @@ fn ends(curve: &PlanarCurve, reach: f64) -> impl Iterator<Item = ([f64; 2], f64)
     };
     let reach = reach.min(0.25 * length);
     points.into_iter().map(move |point| (point, reach))
+}
+
+/// The middle of a straight edge, with the same reach as its ends.
+fn middle(curve: &PlanarCurve, reach: f64) -> Option<([f64; 2], f64)> {
+    let PlanarCurve::Segment { start, end } = curve else {
+        return None;
+    };
+    let reach = reach.min(0.25 * distance(*start, *end));
+    Some((at_fraction([*start, *end], 0.5), reach))
 }
 
 /// The nearest point of a line or of a circle. A free curve has only its ends to measure.

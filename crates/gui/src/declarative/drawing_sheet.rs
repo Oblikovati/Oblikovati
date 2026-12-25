@@ -4,9 +4,10 @@
 //! The main window and the window of a detached drawing use the same view.
 
 use super::sheet_canvas::SheetPainter;
+use super::sheet_motion::{GuiSheetDrag, SheetHistory};
 use super::sheet_text::TextLayout;
 use crate::application::document_creation::workspaces::WorkspaceArea;
-use crate::{GuiCommandState, GuiShellAction};
+use crate::{GuiCommandState, GuiShellAction, GuiViewCommand};
 use imgui::{MouseButton, Ui};
 use oblikovati_foundation::{SheetInk, SheetScene};
 use std::sync::Arc;
@@ -38,6 +39,22 @@ pub struct GuiSheetTool {
     pub selected_text: String,
     /// The number of times that the user asked for the full sheet; a new number fits it again.
     pub fits: u32,
+    /// The number of times that the user asked for the earlier view.
+    pub returns: u32,
+    /// What the left button does in place of a click.
+    pub drag: Option<GuiSheetDrag>,
+    pub styles: GuiDimensionStyles,
+}
+
+/// The dimension styles that the ribbon offers.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GuiDimensionStyles {
+    /// The styles of the drawing other than the style of the standard.
+    pub names: Vec<String>,
+    /// The style of the selected dimension; `None` is the style of the standard.
+    pub assigned: Option<String>,
+    /// A dimension is selected.
+    pub can_assign: bool,
 }
 
 /// A named place on a sheet, shown while a command runs or while a view is selected.
@@ -110,10 +127,11 @@ impl SheetPlacement {
 #[derive(Debug)]
 pub(crate) struct SheetView {
     drawing: Option<u64>,
-    zoom: f32,
-    offset: [f32; 2],
+    pub(super) zoom: f32,
+    pub(super) offset: [f32; 2],
     pointer: [f32; 2],
     fits: u32,
+    pub(super) history: SheetHistory,
 }
 
 impl Default for SheetView {
@@ -124,6 +142,7 @@ impl Default for SheetView {
             offset: [0.; 2],
             pointer: [0.; 2],
             fits: 0,
+            history: SheetHistory::default(),
         }
     }
 }
@@ -150,10 +169,17 @@ impl SheetView {
         let tool = (state.document == Some(drawing)).then_some(&state.sheet_tool);
         if let Some(tool) = tool {
             self.fit_on_request(tool.fits);
+            if !self.return_on_request(tool.returns) {
+                let none = "Previous View: there is no earlier view";
+                actions.push(GuiShellAction::ViewCommand(GuiViewCommand::Prompt(Some(
+                    none,
+                ))));
+            }
         }
+        let drag = tool.and_then(|tool| tool.drag);
         let under_pointer = ui.is_window_hovered() && contains(area, ui.io().mouse_pos);
         if under_pointer {
-            self.navigate(ui, area, scene.size_mm);
+            self.navigate(ui, (area, scene.size_mm), drag);
         }
         let placement = self.placement(area, scene.size_mm);
         let preview = tool.map_or(&[][..], |tool| &tool.preview);
@@ -168,7 +194,8 @@ impl SheetView {
         // A view can be beside the paper, thus the clicks there count too.
         if under_pointer {
             let follows = tool.is_some_and(|tool| tool.follows_pointer);
-            self.report_pointer(ui, (placement, drawing, scene), follows, actions);
+            let uses = (follows, drag.is_none());
+            self.report_pointer(ui, (placement, drawing, scene), uses, actions);
         }
     }
 
@@ -176,7 +203,7 @@ impl SheetView {
         &mut self,
         ui: &Ui,
         (placement, drawing, scene): (SheetPlacement, u64, &SheetScene),
-        follows: bool,
+        (follows, takes_clicks): (bool, bool),
         actions: &mut Vec<GuiShellAction>,
     ) {
         let pointer = ui.io().mouse_pos;
@@ -193,7 +220,7 @@ impl SheetView {
             text: None,
         };
         let text = || text_at(ui, placement, scene);
-        if ui.is_mouse_clicked(MouseButton::Left) {
+        if takes_clicks && ui.is_mouse_clicked(MouseButton::Left) {
             actions.push(GuiShellAction::PickSheet(GuiSheetPick {
                 text: text(),
                 ..pick
@@ -228,23 +255,7 @@ impl SheetView {
 
     pub(crate) fn fit_on_request(&mut self, fits: u32) {
         if std::mem::replace(&mut self.fits, fits) != fits {
-            (self.zoom, self.offset) = (1., [0.; 2]);
-        }
-    }
-
-    /// The wheel changes the zoom, the middle button moves the sheet or, with two clicks, fits it.
-    fn navigate(&mut self, ui: &Ui, area: WorkspaceArea, size_mm: [f64; 2]) {
-        if ui.is_mouse_double_clicked(MouseButton::Middle) {
-            (self.zoom, self.offset) = (1., [0.; 2]);
-            return;
-        }
-        if ui.is_mouse_down(MouseButton::Middle) {
-            let moved = ui.io().mouse_delta;
-            self.offset = [0, 1].map(|axis| self.offset[axis] + moved[axis]);
-        }
-        let notches = ui.io().mouse_wheel;
-        if notches != 0. {
-            self.zoom_at(area, size_mm, ui.io().mouse_pos, notches);
+            self.fit();
         }
     }
 

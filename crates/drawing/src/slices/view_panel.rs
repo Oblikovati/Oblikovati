@@ -52,9 +52,19 @@ pub(super) fn adapt(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode) {
     add_button(panel, "label", ("edit_label", "Edit View Label"));
     lock_section(panel);
     lock_detail(panel);
-    for (link, field) in [("scale_link", "scale"), ("style_link", "style")] {
+    let links = [
+        ("scale_link", "scale"),
+        ("style_link", "style"),
+        ("align_base", "definition_base"),
+        ("align_base", "justification"),
+    ];
+    for (link, field) in links {
         let is_linked = is_checked(panel, link);
         panel.set_enabled(field, !is_linked);
+    }
+    if panel.command_id == "Drawing.DetailView" {
+        // The fence on the parent gives the middle of a detail.
+        panel.set_enabled("justification", false);
     }
 }
 

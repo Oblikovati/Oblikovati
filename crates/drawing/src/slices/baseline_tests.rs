@@ -45,7 +45,7 @@ fn a_set_below_the_view_measures_the_width_and_goes_down() {
         vertical: false,
         line_mm: [100.0, 60.0],
         is_set: true,
-        joins: Vec::new(),
+        ..BaselineLayout::default()
     };
     let names = placed(&mut doc, &layout, &[[95.0, 100.0], [120.0, 90.0]]);
     layout.joins = names;

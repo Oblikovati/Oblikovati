@@ -113,6 +113,31 @@ fn a_projected_view_is_in_line_with_its_parent() {
 }
 
 #[test]
+fn a_projected_view_leaves_its_line_from_the_panel() {
+    let mut doc = drawing();
+    let click = on_front("Drawing.ProjectedView", &[[200.0, 160.0]]);
+    ok(&mut doc, click.as_ref());
+    let mut edit = DrawingCommandSlice::view_tool(&doc, 2).unwrap();
+    let locked =
+        |tool: &dyn InteractiveTool, field: &str| tool.panel_spec().disabled_fields.contains(field);
+    for field in ["definition_base", "justification"] {
+        assert!(locked(edit.as_ref(), field), "{field}");
+    }
+    set(&mut edit, "align_base", PanelValue::Toggle(false));
+    for field in ["definition_base", "justification"] {
+        assert!(!locked(edit.as_ref(), field), "{field}");
+    }
+    set(&mut edit, "orientation_base", PanelValue::Toggle(false));
+    set(&mut edit, "justification", choice("Fixed"));
+    ok(&mut doc, edit.as_ref());
+    let side = last(&doc);
+    assert!(side.alignment_broken && side.independent_orientation && side.is_fixed());
+    assert!(side.show_label(), "its caption names the arrow");
+    let again = DrawingCommandSlice::view_tool(&doc, 2).unwrap();
+    ok(&mut doc.clone(), again.as_ref());
+}
+
+#[test]
 fn a_section_view_has_the_line_the_depth_and_the_direction() {
     let mut doc = drawing();
     let clicks = [[100.0, 130.0], [100.0, 170.0], [200.0, 140.0]];

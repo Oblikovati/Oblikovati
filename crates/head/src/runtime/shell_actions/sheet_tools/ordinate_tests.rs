@@ -80,6 +80,8 @@ fn a_set_starts_at_an_indicator_and_its_menu_turns_the_signs() {
         "Reverse Direction",
         "Options",
         "Precision",
+        "Edit",
+        "Text",
         "Add Member",
     ];
     assert_eq!(rows, expected);
@@ -96,4 +98,45 @@ fn a_set_starts_at_an_indicator_and_its_menu_turns_the_signs() {
             .unwrap();
     }
     assert_eq!(values(&mut rt), [0.0, 20.0, 0.0, -20.0]);
+}
+
+#[test]
+fn a_new_set_takes_the_options_that_the_menu_turned_before() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, [_, drawing]) = block_drawing();
+    rt.start_command("Drawing.OrdinateSet").unwrap();
+    // The origin is at the upper corner, thus the lower corner is below it.
+    click_sheet(&mut rt, [80.0, 160.0]);
+    let rows = rt.new_ordinate_rows(drawing);
+    let rows: Vec<_> = rows.iter().map(|row| row.label.as_str()).collect();
+    assert_eq!(rows, ["Continuous Running", "Reverse Direction", "Options"]);
+    let action = Sheet::ChooseForOrdinates {
+        drawing,
+        dimension: String::new(),
+        row: "Positive Both Directions",
+    };
+    rt.run_action(&GuiShellAction::DrawingSheet(action))
+        .unwrap();
+    click_sheet(&mut rt, CORNER);
+    rt.finish_sheet_points();
+    click_sheet(&mut rt, PLACE);
+    assert_eq!(values(&mut rt), [0.0, -20.0], "{}", rt.status_message());
+    assert!(
+        rt.new_ordinate_rows(drawing).is_empty(),
+        "the set is on the sheet"
+    );
+}
+
+#[test]
+fn edit_opens_the_editor_of_a_label() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = block_drawing();
+    placed_ordinates(&mut rt);
+    let name = rt.dimension_at([150.0, 160.0]).expect("a label");
+    rt.edit_sheet_dimension(&name).unwrap();
+    let panel = rt.shell().property_panel().active_spec();
+    assert_eq!(
+        panel.map(|spec| spec.title.as_str()),
+        Some("Edit Dimension")
+    );
 }

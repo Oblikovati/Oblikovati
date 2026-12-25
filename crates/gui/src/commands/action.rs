@@ -217,6 +217,8 @@ pub enum GuiShellAction {
     /// Place Component: the file, the turn, and the end of the command.
     Placement(crate::GuiPlacementAction),
     CloseComponentProperties,
+    /// The Style and Standard Editor, and the style list of the ribbon.
+    StyleEditor(crate::GuiStyleEditorAction),
     /// Place Constraint, Edit Constraint, and the warning of the solver.
     Relationship(crate::GuiRelationshipAction),
     /// The Appearance Browser and the editors that it opens.

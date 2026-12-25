@@ -204,6 +204,8 @@ pub struct DrawingDimensionDefinition {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FormattedDrawingDimension {
     pub primary_text: String,
+    /// What comes after the stacked values; empty when there are none.
+    pub trailing_text: String,
     pub stacked_upper: Option<String>,
     pub stacked_lower: Option<String>,
     pub stacked_in_parens: bool,
@@ -330,13 +332,11 @@ impl DrawingDimensionDefinition {
                 .primary_text;
         }
         let mut core = self.wire_core_text(type_str, style);
-        if self.dual_unit && type_str != "angular" {
-            core.push_str(&format!(" [{:.3} in]", self.model_value_mm / 25.4));
-        }
+        core.push_str(&self.dual_unit_text(type_str, style));
         self.apply_text_template(core)
     }
 
-    fn format_body(
+    pub(super) fn format_body(
         &self,
         type_str: Option<&str>,
         style: &DrawingDimensionStyle,
@@ -364,7 +364,7 @@ impl DrawingDimensionDefinition {
             return self
                 .effective_override()
                 .map(str::to_owned)
-                .unwrap_or_else(|| format!("{:.2}°", self.value_deg));
+                .unwrap_or_else(|| self.angle_text(style));
         }
         let formatted = self.format_body(Some(type_str), style);
         if self.tolerance_method == DrawingToleranceMethod::LimitsStacked
@@ -373,6 +373,11 @@ impl DrawingDimensionDefinition {
             return format!("{}{up} / {lo}", formatted.primary_text);
         }
         formatted.primary_text
+    }
+
+    fn angle_text(&self, style: &DrawingDimensionStyle) -> String {
+        let places = self.precision.unwrap_or(style.angular_precision).min(8);
+        format!("{}°", style.number(self.value_deg, usize::from(places)))
     }
 
     fn is_diameter(&self, type_str: Option<&str>) -> bool {
@@ -434,8 +439,8 @@ impl DrawingDimensionDefinition {
         let base_num = self
             .effective_override()
             .map(str::to_owned)
-            .unwrap_or_else(|| format!("{nominal_val:.prec$}"));
-        format!("{symbol}{}{base_num}{suffix}", style.prefix)
+            .unwrap_or_else(|| style.number(nominal_val, prec));
+        format!("{symbol}{}{base_num}{suffix}{}", style.prefix, style.suffix)
     }
 }
 

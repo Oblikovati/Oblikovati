@@ -6,8 +6,9 @@ use crate::{
     slices::{
         DrawingSheetModel,
         followed_dimensions::followed_dimensions,
+        followed_ordinates::shown_ordinates,
         sheet_drawing::{
-            SheetPen, draw_annotations, draw_callouts, draw_dimension, draw_frame,
+            SheetPen, draw_annotations, draw_callouts, draw_dimension, draw_frame, draw_ordinates,
             draw_parts_lists, draw_sheet_sketches, draw_view, rectangle,
         },
         wire::wire_err,
@@ -30,6 +31,8 @@ pub(super) fn build_active_sheet_dxf(
     version: &str,
 ) -> Result<ExportedDxf, DomainError> {
     let index = doc.active_sheet();
+    let (doc, lost) = shown_ordinates(doc, index, &model.models);
+    let doc = &*doc;
     let sheet = &doc.sheets()[index];
     let size = sheet.dimensions_mm();
     let size = size.map_err(|e| wire_err("exportDXF", e))?;
@@ -52,6 +55,7 @@ pub(super) fn build_active_sheet_dxf(
     for now in followed_dimensions(doc, index, &model.models) {
         draw_dimension(&mut writer, doc, &now.dimension, SheetInk::Dimension);
     }
+    draw_ordinates(&mut writer, doc, index, &lost);
     Ok(writer.finish())
 }
 

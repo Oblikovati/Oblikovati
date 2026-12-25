@@ -32,7 +32,7 @@ fn given_two_edges_selected(world: &mut BddWorld) {
 
 #[then("Arrowheads Inside is checked")]
 fn then_arrowheads_inside_checked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Arrowheads Inside");
+    expect::widget_checked(world, &["Arrowheads Inside"], true);
 }
 
 #[then("the menu offers Intersection and Dimension Type")]
@@ -168,8 +168,7 @@ fn given_model_value_76_582(world: &mut BddWorld) {
     let pos = sheet_mm_to_screen(world, LINEAR_DIM_TEXT_MM);
     double_click_until_dialog(world, pos, "Edit Dimension");
     open_tab(world, "Precision and Tolerance", "Tolerance Method");
-    let _ = wait_for_widget(world, "Override Displayed Value");
-    wait_for_drawn_label(world, "Model Value: 76.582");
+    expect::field_value(world, "Model Value", "76.582");
 }
 
 #[when("I choose one decimal place for Primary Unit precision")]
@@ -191,7 +190,7 @@ fn then_drawing_previews_76_6(world: &mut BddWorld) {
 #[then("the more precise model value remains displayed in the dialog")]
 fn then_precise_model_value_remains(world: &mut BddWorld) {
     expect::panel_open(world, &[EDITOR], true);
-    wait_for_drawn_label(world, "Model Value: 76.582");
+    expect::field_value(world, "Model Value", "76.582");
 }
 
 #[when("I select the Basic tolerance method")]

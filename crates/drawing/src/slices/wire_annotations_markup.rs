@@ -17,7 +17,7 @@ use crate::{
             resolve_key_index, unique_arcs, view_centroid_mm,
         },
     },
-    tolerances::NORM_EPS,
+    tolerances::{MODEL_EPS, NORM_EPS},
 };
 use oblikovati_api::wire::{
     AddBalloonArgs, AddBendNoteArgs, AddCenterMarksArgs, AddChamferNoteArgs, AddCoGMarkerArgs,
@@ -295,7 +295,17 @@ fn derive_chamfer_callout(
     }
     let (seg_a, seg_b) = select_edge_pair(&segs, edge_a, edge_b)?;
     let angle_deg = acute_edge_angle_deg(seg_a, seg_b);
-    let leg_mm = seg_a.length().min(seg_b.length()) / safe_scale(view.scale);
+    let angle = angle_deg.to_radians();
+    if angle.sin() <= MODEL_EPS || angle.cos() <= MODEL_EPS {
+        return Err(wire_err(
+            "addChamferNote",
+            format!(
+                "edgeA={edge_a:?} at a slope to edgeB={edge_b:?}, got an angle of {angle_deg:.1}°"
+            ),
+        ));
+    }
+    // The distance is along the reference edge B, not along the slope of the chamfer.
+    let leg_mm = seg_a.length() * angle.cos() / safe_scale(view.scale);
     Ok((seg_a.midpoint(), format!("{leg_mm:.2} x {angle_deg:.1}°")))
 }
 

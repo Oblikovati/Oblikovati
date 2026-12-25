@@ -29,6 +29,7 @@ impl DrawingCommandSlice {
             line_mm: first.text_position_mm,
             is_set: true,
             joins: members.iter().map(|member| member.name.clone()).collect(),
+            ..BaselineLayout::default()
         };
         Some((layout, first.anchor_start_mm))
     }

@@ -66,6 +66,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some(GuiShellAction::OpenPreciseInput) if self.active_sketch().is_none() => {
                 Err("Precise Input: expected an open sketch; edit a sketch first".into())
             }
+            Some(action) if self.steer_sheet(&action) => Ok(true),
             Some(action) if is_gui_only(&action) => {
                 self.require_model_view(&action)?;
                 self.require_sketch_owner(&action)?;

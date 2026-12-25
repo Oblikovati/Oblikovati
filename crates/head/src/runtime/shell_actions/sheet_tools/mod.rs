@@ -17,6 +17,7 @@ mod dimension_menu_tests;
 mod dimension_set;
 #[cfg(test)]
 mod dimension_set_tests;
+mod dimension_type;
 mod items;
 mod leader_marks;
 mod ordinate;
@@ -24,6 +25,9 @@ mod pick;
 mod section;
 mod sheet_menu;
 mod sketch_use;
+mod style_editor;
+#[cfg(test)]
+mod style_editor_tests;
 #[cfg(test)]
 mod tests;
 pub(in crate::runtime) mod text_editor;
@@ -39,7 +43,7 @@ use commands::{GENERAL_DIMENSION, Picked, SheetCommand, command};
 use oblikovati_api::wire::DimensionResult;
 use oblikovati_command_core::{ToolLaunchMode, ToolPick};
 use oblikovati_foundation::SheetInk;
-use oblikovati_gui::{GuiSheetPick, GuiSheetTool};
+use oblikovati_gui::{GuiSheetDrag, GuiSheetPick, GuiSheetTool};
 use oblikovati_workspace::DocumentFiles;
 use pick::{Need, Shape, SheetPick};
 pub(in crate::runtime) use sheet_menu::SheetMenu;
@@ -74,16 +78,23 @@ pub(in crate::runtime) struct SheetToolState {
     selected_dimension: Option<String>,
     /// The next click is the new place of this dimension.
     moved_dimension: Option<String>,
+    dimension_options: dimension_type::DimensionOptions,
+    style_editing: Option<style_editor::StyleEditing>,
     /// The user picked up the view of the open panel, and the next click puts it down.
     holds_view: bool,
     /// How many times the user asked for the full sheet.
     pub(in crate::runtime) fits: u32,
+    /// How many times the user asked for the earlier view of the sheet.
+    pub(in crate::runtime) returns: u32,
+    /// Pan or Zoom has the left button until it ends.
+    pub(in crate::runtime) drag: Option<GuiSheetDrag>,
 }
 
 impl SheetToolState {
     /// The curves of the sheet changed, thus the selected ones are not valid.
     pub(in crate::runtime) fn forget_picks(&mut self) {
         self.picks.clear();
+        self.dimension_options.forget_type();
     }
 
     pub(in crate::runtime) fn point_at(&mut self, at: [f64; 2]) {
@@ -101,8 +112,9 @@ impl SheetToolState {
 
     /// Forget the command and its clicks; `true` when one ran.
     pub(in crate::runtime) fn end(&mut self) -> bool {
-        self.picks.clear();
+        self.forget_picks();
         self.holds_view = false;
+        self.drag = None;
         self.selected_text.clear();
         self.selected_dimension = None;
         let had_baseline = self.baseline.take().is_some();
@@ -117,7 +129,12 @@ impl SheetToolState {
         if self.moved_dimension.is_some() {
             return Some((Need::Place, baseline::LOCATE));
         }
-        let steps = self.command?.steps;
+        let command = self.command?;
+        let own = self.dimension_options.step(self.picks.len());
+        if let Some(step) = own.filter(|_| command.id == GENERAL_DIMENSION) {
+            return Some(step);
+        }
+        let steps = command.steps;
         steps.get(self.picks.len()).or(steps.last()).copied()
     }
 
@@ -158,6 +175,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.close_view_sketch();
         self.frame.sheet_tool.forget_picks();
+        self.frame.sheet_tool.drag = None;
         (
             self.frame.sheet_tool.command,
             self.frame.sheet_tool.baseline,
@@ -169,7 +187,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(true)
     }
 
-    fn show_sheet_prompt(&mut self) {
+    pub(in crate::runtime) fn show_sheet_prompt(&mut self) {
         if let Some((_, prompt)) = self.frame.sheet_tool.step() {
             self.status_message = prompt.to_owned();
         }
@@ -319,12 +337,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn give_sheet_pick(&mut self, click: &GuiSheetPick, need: Need, prompt: &str) {
         let reach = REACH_PX * click.mm_per_pixel;
         let scene = self.active_sheet();
-        let found = scene.and_then(|scene| pick::find(&scene, need, click.sheet_mm, reach));
+        let found = scene.and_then(|scene| {
+            let snaps = self.frame.sheet_tool.dimension_options.snaps;
+            pick::find_with(&scene, need, (click.sheet_mm, reach), snaps)
+        });
         let Some(found) = found else {
             self.status_message = format!("{prompt}: nothing to select at this point");
             return;
         };
-        if self.place_moved_dimension(&found) || self.give_baseline_pick(found) {
+        if self.place_moved_dimension(&found)
+            || self.give_baseline_pick(found)
+            || self.refuses_dimension_pick(&found)
+        {
             return;
         }
         self.frame.sheet_tool.picks.push(found);
@@ -353,18 +377,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let scene = self.active_sheet();
         let scene = scene.ok_or("expected a sheet in the window")?;
         let picks = &self.frame.sheet_tool.picks;
+        let direction = self.frame.sheet_tool.dimension_options.direction(picks);
         let request = (command.request)(&Picked {
             scene: &scene,
             picks,
+            direction,
         })?;
         let reply = self.request_reply(&request)?;
         self.sync_display_from_workspace()?;
-        if command.id == GENERAL_DIMENSION && !self.frame.places_dimension_only {
-            let added: DimensionResult = serde_json::from_slice(&reply)
-                .map_err(|cause| format!("{}: expected a dimension: {cause}", request.method))?;
-            self.open_dimension_editor(&added.dimension.name)?;
+        if command.id != GENERAL_DIMENSION {
+            return Ok(());
         }
-        Ok(())
+        let added: DimensionResult = serde_json::from_slice(&reply)
+            .map_err(|cause| format!("{}: expected a dimension: {cause}", request.method))?;
+        self.turn_new_arrowheads(&added.dimension.name)?;
+        if self.frame.places_dimension_only {
+            return Ok(());
+        }
+        self.open_dimension_editor(&added.dimension.name)
     }
 
     fn edit_table_at(&mut self, at: [f64; 2]) -> bool {
@@ -412,6 +442,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             marks,
             selected_text: self.frame.sheet_tool.selected_text.clone(),
             fits: self.frame.sheet_tool.fits,
+            returns: self.frame.sheet_tool.returns,
+            drag: self.frame.sheet_tool.drag,
+            styles: self.offered_styles(),
         }
     }
 
@@ -447,7 +480,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn dimension_ghost(&self) -> Option<Vec<[f64; 2]>> {
         let tool = &self.frame.sheet_tool;
         let location = tool.pointer.filter(|_| self.runs_general_dimension())?;
-        let planned = dimension::plan(&tool.picks, location).ok()?;
+        let direction = tool.dimension_options.direction(&tool.picks);
+        let planned = dimension::plan(&tool.picks, location, direction).ok()?;
         Some(dimension::ghost(planned, location))
     }
 }

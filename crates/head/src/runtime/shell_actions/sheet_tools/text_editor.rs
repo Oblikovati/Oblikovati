@@ -15,6 +15,8 @@ use std::collections::BTreeMap;
 
 pub(super) const NOTE: &str = "Drawing.AddNote";
 pub(super) const LEADER: &str = "Drawing.LeaderText";
+/// The editor of an ordinate that is on the sheet.
+const ORDINATE_EDITOR: &str = "Drawing.OrdinateEditor";
 /// The fields of a tool that have a text and its styles.
 type Fields = [&'static str; 2];
 const NOTE_FIELDS: Fields = ["text", "runs"];
@@ -338,7 +340,7 @@ fn fields_of(tool: &dyn InteractiveTool) -> Option<Fields> {
     if is_text_command(id) {
         return Some(NOTE_FIELDS);
     }
-    if id == GENERAL_DIMENSION {
+    if [GENERAL_DIMENSION, ORDINATE_EDITOR].contains(&id) {
         return Some(DIMENSION_FIELDS);
     }
     super::view_panels::is_view_panel(id).then_some(LABEL_FIELDS)

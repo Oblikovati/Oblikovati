@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Ordinate dimensions of the sheet in front (#4434).
 
+use crate::drawing_models::OpenModels;
 use crate::{DocumentFiles, Workspace, WorkspaceError};
-use oblikovati_drawing::{BaselineLayout, DrawingCommandSlice};
+use oblikovati_drawing::{BaselineLayout, DrawingCommandSlice, DrawingDocument};
 
 /// Labels of a menu with their state.
 type Checks = Vec<(&'static str, bool)>;
@@ -23,15 +24,17 @@ impl<F: DocumentFiles> Workspace<F> {
         origin: [f64; 2],
         points: &[[f64; 2]],
     ) -> Result<Vec<String>, WorkspaceError> {
+        let (_, open) = self.drawing_with_models()?;
         let mut names = Vec::new();
         self.change_sheet_in_front("Ordinate Dimensions", |drawing| {
-            names = DrawingCommandSlice::place_ordinates(drawing, layout, origin, points)?;
+            let models = open.models();
+            names = DrawingCommandSlice::place_ordinates(drawing, &models, layout, origin, points)?;
             Ok(())
         })?;
         Ok(names)
     }
 
-    /// The labels that [`Self::place_ordinates`] would add: their point, their place and their text.
+    /// The labels that [`Self::place_ordinates`] would add: their leader and their text.
     ///
     /// # Example
     /// ```
@@ -44,21 +47,20 @@ impl<F: DocumentFiles> Workspace<F> {
         layout: &BaselineLayout,
         origin: [f64; 2],
         points: &[[f64; 2]],
-    ) -> Vec<([[f64; 2]; 2], String)> {
+    ) -> Vec<(Vec<[f64; 2]>, String)> {
         let Ok(drawing) = self.drawing_in_front() else {
             return Vec::new();
         };
-        let mut copy = drawing.clone();
-        let added = DrawingCommandSlice::place_ordinates(&mut copy, layout, origin, points);
-        let names = added.unwrap_or_default();
-        let mut labels = copy.ordinate_dimensions_on_sheet(copy.active_sheet());
-        labels.retain(|label| names.contains(&label.name));
-        let labels = labels.into_iter().map(|label| {
-            let style = copy.resolve_dimension_style(label.style_name.as_deref());
-            let ends = [label.target_mm, label.text_position_mm];
-            (ends, label.format(&style))
-        });
-        labels.collect()
+        DrawingCommandSlice::ordinate_preview(drawing, layout, origin, points)
+    }
+
+    /// The drawing in front and the models as they are now.
+    fn drawing_with_models(&mut self) -> Result<(DrawingDocument, OpenModels), WorkspaceError> {
+        let drawing = self.drawing_in_front()?.clone();
+        let missing = || WorkspaceError::NotFound("ordinate dimensions: no document".into());
+        let id = self.state.active_document_id().ok_or_else(missing)?;
+        let open = self.state.drawing_models(id, &drawing)?;
+        Ok((drawing, open))
     }
 
     /// The view and the position of the origin indicator near a point of the sheet.
@@ -66,12 +68,16 @@ impl<F: DocumentFiles> Workspace<F> {
     /// # Example
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
-    /// let workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
     /// assert!(workspace.ordinate_origin_near([0.0; 2], 5.0).is_none(), "no drawing is open");
     /// ```
-    pub fn ordinate_origin_near(&self, at: [f64; 2], reach_mm: f64) -> Option<(String, [f64; 2])> {
-        let drawing = self.drawing_in_front().ok()?;
-        DrawingCommandSlice::ordinate_origin_near(drawing, at, reach_mm)
+    pub fn ordinate_origin_near(
+        &mut self,
+        at: [f64; 2],
+        reach_mm: f64,
+    ) -> Option<(String, [f64; 2])> {
+        let (drawing, open) = self.drawing_with_models().ok()?;
+        DrawingCommandSlice::ordinate_origin_near(&drawing, &open.models(), at, reach_mm)
     }
 
     /// The options and the precisions of the menu of an ordinate dimension.
@@ -91,11 +97,24 @@ impl<F: DocumentFiles> Workspace<F> {
     /// # Example
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
-    /// let workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
     /// assert!(workspace.ordinate_layout("Ord1").is_none(), "no drawing is open");
     /// ```
-    pub fn ordinate_layout(&self, name: &str) -> Option<(BaselineLayout, [f64; 2])> {
-        DrawingCommandSlice::ordinate_layout(self.drawing_in_front().ok()?, name)
+    pub fn ordinate_layout(&mut self, name: &str) -> Option<(BaselineLayout, [f64; 2])> {
+        let (drawing, open) = self.drawing_with_models().ok()?;
+        DrawingCommandSlice::ordinate_layout(&drawing, &open.models(), name)
+    }
+
+    /// The options of a set that is not on the sheet yet, with the rows that the user turned.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let rows = Workspace::<MemoryDocumentFiles>::new_ordinate_options(&[]);
+    /// assert!(rows.contains(&("Reverse Direction", false)));
+    /// ```
+    pub fn new_ordinate_options(turned: &[String]) -> Checks {
+        DrawingCommandSlice::new_ordinate_options(turned)
     }
 
     /// Choose a row of [`Self::ordinate_menu`] for a dimension and for all members of its set.

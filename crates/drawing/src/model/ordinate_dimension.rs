@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Drawing ordinate origin indicator and ordinate dimension definitions and document operations.
 use super::dimension_style::DrawingDimensionStyle;
-use super::{DrawingAnnotationDefinition, DrawingDocument, DrawingError};
+use super::{DrawingAnnotationDefinition, DrawingDocument, DrawingEdgeAnchor, DrawingError};
 use serde::{Deserialize, Serialize};
 
 /// Measurement axis of a drawing ordinate dimension relative to its origin.
@@ -22,6 +22,9 @@ pub struct DrawingOrdinateOrigin {
     pub origin_mm: [f64; 2],
     #[serde(default = "default_true")]
     pub indicator_visible: bool,
+    /// The place of the model that the origin follows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on: Option<DrawingEdgeAnchor>,
 }
 
 impl DrawingOrdinateOrigin {
@@ -33,6 +36,7 @@ impl DrawingOrdinateOrigin {
             view_name: view_name.into(),
             origin_mm,
             indicator_visible: true,
+            on: None,
         }
     }
 }
@@ -95,6 +99,9 @@ pub struct DrawingOrdinateDimension {
     pub set_options: DrawingOrdinateSetOptions,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signed_delta_mm: Option<f64>,
+    /// The place of the model that the measured point follows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on: Option<DrawingEdgeAnchor>,
 }
 
 impl DrawingOrdinateDimension {
@@ -123,6 +130,7 @@ impl DrawingOrdinateDimension {
             ordinate_set_id: None,
             set_options: DrawingOrdinateSetOptions::default(),
             signed_delta_mm: None,
+            on: None,
         }
     }
 
@@ -157,7 +165,8 @@ impl DrawingOrdinateDimension {
         let prec = self.effective_precision(style);
         let value = style.linear_unit.from_mm(self.display_value_mm());
         let suffix = style.unit_string_suffix();
-        let nominal = format!("{}{value:.prec$}{suffix}", style.prefix);
+        let value = style.number(value, prec);
+        let nominal = format!("{}{value}{suffix}{}", style.prefix, style.suffix);
         if self.text_template != "<<>>" && !self.text_template.is_empty() {
             self.text_template.replace("<<>>", &nominal)
         } else {
@@ -291,20 +300,36 @@ impl DrawingDocument {
         sheet_index: usize,
         dimension: DrawingOrdinateDimension,
     ) -> Result<(), DrawingError> {
-        let ann = DrawingAnnotationDefinition::OrdinateDimension(Box::new(dimension));
-        ann.validate()?;
-        let target = ann.name().to_owned();
+        let dimension = DrawingAnnotationDefinition::OrdinateDimension(Box::new(dimension));
+        self.replace_ordinate_item(sheet_index, dimension)
+    }
+
+    /// Replace an existing ordinate origin on a sheet by name.
+    pub(crate) fn update_ordinate_origin(
+        &mut self,
+        sheet_index: usize,
+        origin: DrawingOrdinateOrigin,
+    ) -> Result<(), DrawingError> {
+        let origin = DrawingAnnotationDefinition::OrdinateOrigin(Box::new(origin));
+        self.replace_ordinate_item(sheet_index, origin)
+    }
+
+    fn replace_ordinate_item(
+        &mut self,
+        sheet_index: usize,
+        item: DrawingAnnotationDefinition,
+    ) -> Result<(), DrawingError> {
+        item.validate()?;
+        let target = item.name().to_owned();
         let sheet = sheet_mut(self, sheet_index)?;
-        let slot = sheet
-            .annotations
-            .iter_mut()
-            .find(|existing| existing.name() == target)
-            .ok_or_else(|| {
-                DrawingError(format!(
-                    "ordinate dimension {target:?}: expected an existing ordinate on sheet"
-                ))
-            })?;
-        *slot = ann;
+        let mut existing = sheet.annotations.iter_mut();
+        let slot = existing.find(|existing| existing.name() == target);
+        let missing = || {
+            DrawingError(format!(
+                "ordinate dimension {target:?}: expected an existing ordinate on sheet"
+            ))
+        };
+        *slot.ok_or_else(missing)? = item;
         Ok(())
     }
 

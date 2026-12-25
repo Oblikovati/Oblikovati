@@ -46,11 +46,11 @@ fn dxf_emit_dimension_formats_limits_stacked_diameter_and_dual_unit() {
     doc.add_drawing_dimension(0, dim).expect("add dim");
     let dxf =
         build_active_sheet_dxf(&doc, &DrawingSheetModel::default(), "R2018").expect("export dxf");
-    assert!(
-        dxf.content.contains("TYP Ø25.45 / 25.38 [1.000 in] mm"),
-        "expected formatted LimitsStacked + dual_unit text in DXF:\n{}",
-        dxf.content
-    );
+    // The two limits are one above the other, as on the sheet, thus each piece is a text.
+    for piece in ["TYP Ø", "25.45", "25.38", " [1.000 in] mm"] {
+        let is_text = dxf.content.lines().any(|line| line == piece);
+        assert!(is_text, "expected the text {piece:?} in:\n{}", dxf.content);
+    }
 }
 
 #[test]

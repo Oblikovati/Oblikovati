@@ -384,7 +384,9 @@ impl DrawingDocument {
             if new_orientation != old_orientation {
                 if child.detail.is_some() {
                     child.orientation = new_orientation;
-                } else if child.kind == oblikovati_api::types::DRAWING_VIEW_PROJECTED {
+                } else if child.kind == oblikovati_api::types::DRAWING_VIEW_PROJECTED
+                    && !child.independent_orientation
+                {
                     let direction = super::ProjectedDirection::from_offset(
                         base_center,
                         [child.center_x_mm, child.center_y_mm],

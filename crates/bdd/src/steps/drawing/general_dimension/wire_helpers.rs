@@ -16,7 +16,6 @@ use oblikovati_api::wire::{
 };
 
 pub(super) const LINEAR_DIM_TEXT_MM: [f64; 2] = [120.0, 55.0];
-pub(super) const RADIAL_DIM_TEXT_MM: [f64; 2] = [248.0, 128.0];
 
 pub(super) fn active_view(world: &mut BddWorld) -> String {
     if let Some(v) = world.drawing.selected_view.clone() {

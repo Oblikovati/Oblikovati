@@ -42,9 +42,14 @@ const ALIGNMENTS: [(&str, GuiViewAlignment); 3] = [
     ("In Position", GuiViewAlignment::InPosition),
 ];
 
-/// The wheel and the middle button move the sheet. It has no mode for the left button, no list
-/// of earlier views, and no help page yet.
-const LATER_SHEET_COMMANDS: [&str; 4] = ["Zoom", "Pan", "Previous View", "How To"];
+/// The commands that the user can start while another command waits for clicks on the sheet.
+const SHEET_COMMANDS: [(&str, &str); 5] = [
+    ("Zoom All", "View.ZoomAll"),
+    ("Zoom", "View.Zoom"),
+    ("Pan", "View.Pan"),
+    ("Previous View", "View.Previous"),
+    ("How To", "Help.CommandManual"),
+];
 const LATER_NOTE_COMMANDS: [&str; 2] = ["Edit Unit Attributes", "Edit Text Style"];
 const LATER_LEADER_COMMANDS: [&str; 5] = [
     "Edit Unit Attributes",
@@ -72,10 +77,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     Some(menu) => Some(menu),
                     None => match self.dimension_menu(click) {
                         Some(menu) => Some(menu),
-                        None => match self.ordinate_menu_at(click) {
-                            Some(menu) => Some(menu),
-                            None => self.view_menu(click)?,
-                        },
+                        None => self.view_menu(click)?,
                     },
                 },
             },
@@ -120,12 +122,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let cancel = Row::new("Cancel", GuiShellAction::RunCommand("Tool.Cancel".into()));
         let mut rows = self.leader_rows(drawing);
         rows.extend(self.dimension_command_rows(drawing));
-        let zoom_all = GuiShellAction::RunCommand("View.ZoomAll".into());
-        rows.push(Row::new("Zoom All", zoom_all.clone()));
-        rows.extend(LATER_SHEET_COMMANDS.map(|label| Row {
-            enabled: false,
-            ..Row::new(label, zoom_all.clone())
-        }));
+        rows.extend(self.new_ordinate_rows(drawing));
+        rows.extend(
+            SHEET_COMMANDS.map(|(label, command)| {
+                Row::new(label, GuiShellAction::RunCommand(command.into()))
+            }),
+        );
         Some((vec![sector(EAST, finish), sector(WEST, cancel)], rows))
     }
 
