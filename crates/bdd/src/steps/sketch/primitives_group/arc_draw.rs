@@ -142,7 +142,8 @@ pub(super) fn added(world: &BddWorld, count: usize) {
     let found = arcs(world).len();
     assert!(
         settled.is_some(),
-        "arcs of the sketch: expected {wanted}, got {found}"
+        "arcs of the sketch: expected {wanted}, got {found}; status bar: {:?}",
+        world.client().expect("wire client").status().text()
     );
 }
 
