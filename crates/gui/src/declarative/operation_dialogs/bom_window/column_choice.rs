@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Runtime Column Customization: which columns the table shows.
 
-use super::fields::check;
+use crate::declarative::operation_dialogs::rows::check;
 use imgui::Ui;
 use oblikovati_command_core::{BillChange, BillTable};
 

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Bill of Materials window: the shown view, the changes, and the files (#4433).
 
-mod export;
-mod workbook;
+pub(super) mod export;
+pub(super) mod workbook;
 
 use super::DesktopRuntime;
 use oblikovati_command_core::{BillChange, BillTable, BillView};
@@ -173,7 +173,7 @@ fn notice_title(action: &GuiBillAction) -> &'static str {
     }
 }
 
-fn write_file(path: &str, contents: &[u8]) -> Result<String, String> {
+pub(super) fn write_file(path: &str, contents: &[u8]) -> Result<String, String> {
     let written = NativeDocumentFiles::write_atomic_creating_parents(Path::new(path), contents);
     written.map_err(|cause| format!("write {path:?}: {cause}"))?;
     Ok(format!("Exported {path}"))

@@ -148,7 +148,7 @@ pub(super) fn dimensions(rt: &mut Runtime) -> Vec<Value> {
     listed["dimensions"].as_array().cloned().unwrap_or_default()
 }
 
-fn annotations(rt: &mut Runtime) -> usize {
+pub(super) fn annotations(rt: &mut Runtime) -> usize {
     let listed = call_wire(rt, METHOD_DRAWING_ANNOTATIONS_LIST, json!({}));
     listed["annotations"].as_array().map_or(0, Vec::len)
 }
@@ -260,47 +260,6 @@ fn enter_finishes_a_dimension_set() {
     press(&mut rt, &[ViewportPhysicalKey::Enter]);
     let added = dimensions(&mut rt);
     assert_eq!((added.len(), &added[0]["valueMm"]), (1, &json!(40.0)));
-}
-
-#[test]
-fn general_table_is_placed_by_a_click_and_undo_removes_it() {
-    let _lease = crate::test_context::acquire();
-    let (mut rt, _) = block_drawing();
-    rt.start_command("Drawing.GeneralTable").unwrap();
-    set_field(&mut rt, "columns", PanelValue::Expression("2".into()));
-    rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
-    assert_eq!(
-        rt.status_message(),
-        "Click a location on the sheet to place table"
-    );
-    assert_eq!(annotations(&mut rt), 0);
-    click_sheet(&mut rt, [200.0, 250.0]);
-    assert_eq!(annotations(&mut rt), 1, "{}", rt.status_message());
-    assert!(!rt.shell().property_panel().is_open());
-    let sheet = rt.active_sheet().expect("a sheet");
-    assert!(sheet.texts.iter().any(|text| text.text == "Column 2"));
-    rt.start_command("Edit.Undo").unwrap();
-    assert_eq!(annotations(&mut rt), 0);
-}
-
-#[test]
-fn a_double_click_on_a_table_changes_its_cells() {
-    let _lease = crate::test_context::acquire();
-    let (mut rt, _) = block_drawing();
-    rt.start_command("Drawing.GeneralTable").unwrap();
-    click_sheet(&mut rt, [200.0, 250.0]);
-    let on_table = [210.0, 238.0];
-    click_sheet(&mut rt, on_table);
-    click_sheet(&mut rt, on_table);
-    set_field(&mut rt, "row", PanelValue::Expression("2".into()));
-    set_field(&mut rt, "cell:1:0", PanelValue::Text("BOLT".into()));
-    click_sheet(&mut rt, on_table);
-    assert!(rt.status_message().contains("press OK or Cancel"));
-    rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
-    show(&mut rt);
-    let sheet = rt.active_sheet().expect("a sheet");
-    assert!(sheet.texts.iter().any(|text| text.text == "BOLT"));
-    assert_eq!(annotations(&mut rt), 1);
 }
 
 #[test]

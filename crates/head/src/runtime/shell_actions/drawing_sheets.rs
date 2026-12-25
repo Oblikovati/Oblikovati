@@ -96,6 +96,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.require_active(*drawing)?;
                 self.edit_sheet_text(note)
             }
+            Sheet::EditLeaderArrow { drawing, note } => {
+                self.require_active(*drawing)?;
+                self.edit_leader_arrow(note)
+            }
+            Sheet::EditUnitAttributes { drawing, note } => {
+                self.require_active(*drawing)?;
+                self.edit_unit_attributes(note)
+            }
+            Sheet::DeleteNote { drawing, note } => {
+                self.require_active(*drawing)?;
+                self.delete_sheet_text(note)
+            }
             Sheet::EditDimension { drawing, dimension } => {
                 self.require_active(*drawing)?;
                 self.edit_sheet_dimension(dimension)
@@ -151,6 +163,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             | Sheet::ShowCropLines { drawing, .. } => {
                 self.require_active(*drawing)?;
                 self.run_item_action(action)
+            }
+            Sheet::SelectTable { drawing, .. }
+            | Sheet::EditTable { drawing, .. }
+            | Sheet::UpdateTable { drawing, .. }
+            | Sheet::TurnTable { drawing, .. } => {
+                self.require_active(*drawing)?;
+                self.run_table_action(action)
             }
             other => self.run_section_action(other),
         }

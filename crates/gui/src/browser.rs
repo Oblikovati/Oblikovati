@@ -5,7 +5,7 @@ pub(crate) mod browser_drawing_sheet;
 pub(crate) mod drawing_tree;
 use crate::accessible_controls::AccessibleControls;
 use crate::application::workspace_layout::browser_view::BrowserView;
-use crate::declarative::drawing_view_rows::DrawingViewRows;
+use crate::declarative::{drawing_table_rows::DrawingTableRow, drawing_view_rows::DrawingViewRows};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{MouseButton, StyleColor, Ui};
 use oblikovati_foundation::DocumentSketchId;
@@ -225,6 +225,16 @@ impl BrowserTree<'_> {
                         expansion: self.expansion,
                     };
                     rows.show((shown, name), view, actions);
+                    continue;
+                }
+                if let Some(table) = drawing_tree::table_at_row(drawing, branch, name) {
+                    let row = DrawingTableRow {
+                        ui: self.ui,
+                        drawing: self.state.document,
+                        selected: self.state.sheet_tool.table.as_ref(),
+                        table,
+                    };
+                    row.show(name, view, actions);
                     continue;
                 }
                 let chosen = if name == drawing_tree::SHEET_TITLE_BLOCK {

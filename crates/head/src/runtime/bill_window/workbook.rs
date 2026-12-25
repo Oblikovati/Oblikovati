@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! A workbook (Office Open XML) with one sheet that has the bill of materials.
+//! A workbook (Office Open XML) with one sheet that has a table, for example a bill of materials.
 
 use crate::runtime::shell_actions::parameters::escaped;
 use oblikovati_gui::GuiBillExportOptions;
@@ -11,26 +11,35 @@ const MAIN: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const LINKS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const PACKAGE: &str = "http://schemas.openxmlformats.org/package/2006";
 const TYPE: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml";
+/// The type of the main part of a workbook.
+pub(in crate::runtime) const PLAIN: &str =
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml";
+/// A workbook that can have macros. This one has none.
+pub(in crate::runtime) const WITH_MACROS: &str =
+    "application/vnd.ms-excel.sheet.macroEnabled.main+xml";
 /// The size of a sheet: columns and rows.
 const LIMITS: [usize; 2] = [16_384, 1_048_576];
 /// Characters that the name of a sheet cannot have.
 const NOT_IN_NAMES: [char; 7] = ['[', ']', ':', '*', '?', '/', '\\'];
 
-pub(super) fn contents(
+/// Each line has the same number of cells. The names of the columns are the first line, or the second
+/// one below a title.
+pub(in crate::runtime) fn contents(
     lines: &[Vec<&str>],
     options: &GuiBillExportOptions,
+    main_type: &str,
 ) -> Result<Vec<u8>, String> {
     if !options.template.trim().is_empty() {
         let template = &options.template;
         return Err(format!(
-            "BOM export template {template:?}: templates are not supported, expected an empty field"
+            "Export template {template:?}: templates are not supported, expected an empty field"
         ));
     }
     let name = sheet_name(&options.table_name)?;
     let start = cell_place(&options.starting_cell)?;
     let sheet = sheet(lines, start, options)?;
     package(&[
-        ("[Content_Types].xml", content_types()),
+        ("[Content_Types].xml", content_types(main_type)),
         (
             "_rels/.rels",
             links(&[("officeDocument", "xl/workbook.xml")]),
@@ -49,7 +58,7 @@ pub(super) fn contents(
 }
 
 fn package(parts: &[(&str, String)]) -> Result<Vec<u8>, String> {
-    let failed = |cause: &dyn std::fmt::Display| format!("BOM export workbook: {cause}");
+    let failed = |cause: &dyn std::fmt::Display| format!("Export workbook: {cause}");
     let mut package = ZipWriter::new(Cursor::new(Vec::new()));
     let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
     for (name, text) in parts {
@@ -66,7 +75,7 @@ fn sheet_name(name: &str) -> Result<&str, String> {
     let name = name.trim();
     let is_usable = (1..=31).contains(&name.chars().count()) && !name.contains(NOT_IN_NAMES);
     is_usable.then_some(name).ok_or_else(|| {
-        format!("BOM export table name {name:?}: expected 1 to 31 characters without []:*?/\\")
+        format!("Export table name {name:?}: expected 1 to 31 characters without []:*?/\\")
     })
 }
 
@@ -85,8 +94,7 @@ fn cell_place(cell: &str) -> Result<[usize; 2], String> {
         let column = column.checked_sub(1)?;
         Some([column, row - 1])
     });
-    place
-        .ok_or_else(|| format!("BOM export starting cell {cell:?}: expected a cell such as \"A1\""))
+    place.ok_or_else(|| format!("Export starting cell {cell:?}: expected a cell such as \"A1\""))
 }
 
 fn column_letters(column: usize) -> String {
@@ -108,16 +116,17 @@ fn sheet(
     if end[0] > LIMITS[0] || end[1] > LIMITS[1] {
         let start = &options.starting_cell;
         return Err(format!(
-            "BOM export starting cell {start:?}: expected a cell that leaves space for {} rows",
+            "Export starting cell {start:?}: expected a cell that leaves space for {} rows",
             lines.len()
         ));
     }
+    let last_head = usize::from(options.includes_title);
     let rows = lines.iter().enumerate().map(|(index, cells)| {
         let number = row + index + 1;
-        let style = match (options.formats_cells, index) {
-            (false, _) => 0,
-            (true, 0) => 1,
-            (true, _) => 2,
+        let style = match options.formats_cells {
+            false => 0,
+            true if index <= last_head => 1,
+            true => 2,
         };
         let cells = cells.iter().enumerate().map(|(offset, text)| {
             let place = format!("{}{number}", column_letters(column + offset));
@@ -184,15 +193,14 @@ fn links(targets: &[(&str, &str)]) -> String {
     format!(r#"{HEAD}<Relationships xmlns="{PACKAGE}/relationships">{links}</Relationships>"#)
 }
 
-fn content_types() -> String {
+fn content_types(main_type: &str) -> String {
     let parts = [
-        ("/xl/workbook.xml", "sheet.main"),
-        ("/xl/worksheets/sheet1.xml", "worksheet"),
-        ("/xl/styles.xml", "styles"),
+        ("/xl/workbook.xml", main_type.to_owned()),
+        ("/xl/worksheets/sheet1.xml", format!("{TYPE}.worksheet+xml")),
+        ("/xl/styles.xml", format!("{TYPE}.styles+xml")),
     ];
-    let parts = parts.map(|(part, kind)| {
-        format!(r#"<Override PartName="{part}" ContentType="{TYPE}.{kind}+xml"/>"#)
-    });
+    let parts =
+        parts.map(|(part, kind)| format!(r#"<Override PartName="{part}" ContentType="{kind}"/>"#));
     let parts = parts.concat();
     let links = "application/vnd.openxmlformats-package.relationships+xml";
     format!(
@@ -242,7 +250,7 @@ mod tests {
             vec!["1", "A<B"],
             vec!["1.10", "007"],
         ];
-        let bytes = contents(&lines, &options).unwrap();
+        let bytes = contents(&lines, &options, super::PLAIN).unwrap();
         let sheet = part(&bytes, "xl/worksheets/sheet1.xml");
         for expected in [
             r#"<c r="B4" s="0"><v>1</v></c>"#,
@@ -263,7 +271,7 @@ mod tests {
             formats_cells: true,
             ..Default::default()
         };
-        let bytes = contents(&[vec!["QTY"], vec!["2"]], &options).unwrap();
+        let bytes = contents(&[vec!["QTY"], vec!["2"]], &options, super::PLAIN).unwrap();
         let sheet = part(&bytes, "xl/worksheets/sheet1.xml");
         assert!(
             sheet.contains(r#"<c r="A1" s="1" t="inlineStr">"#),
@@ -280,7 +288,7 @@ mod tests {
         let refused = |change: fn(&mut GuiBillExportOptions)| {
             let mut options = GuiBillExportOptions::default();
             change(&mut options);
-            contents(&[vec!["QTY"]], &options).unwrap_err()
+            contents(&[vec!["QTY"]], &options, super::PLAIN).unwrap_err()
         };
         assert!(refused(|it| it.starting_cell = "7".into()).contains("\"7\""));
         assert!(refused(|it| it.starting_cell = "XFE1".into()).contains("XFE1"));

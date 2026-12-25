@@ -20,14 +20,18 @@ mod dimension_set_tests;
 mod dimension_type;
 mod items;
 mod leader_marks;
+mod note_place;
 mod ordinate;
 mod pick;
 mod section;
 mod sheet_menu;
+mod shown;
 mod sketch_use;
 mod style_editor;
 #[cfg(test)]
 mod style_editor_tests;
+mod table;
+mod table_editor;
 #[cfg(test)]
 mod tests;
 pub(in crate::runtime) mod text_editor;
@@ -41,9 +45,8 @@ mod view_sketch_tests;
 use crate::runtime::DesktopRuntime;
 use commands::{GENERAL_DIMENSION, Picked, SheetCommand, command};
 use oblikovati_api::wire::DimensionResult;
-use oblikovati_command_core::{ToolLaunchMode, ToolPick};
-use oblikovati_foundation::SheetInk;
-use oblikovati_gui::{GuiSheetDrag, GuiSheetPick, GuiSheetTool};
+use oblikovati_command_core::ToolPick;
+use oblikovati_gui::{GuiSheetDrag, GuiSheetPick};
 use oblikovati_workspace::DocumentFiles;
 use pick::{Need, Shape, SheetPick};
 pub(in crate::runtime) use sheet_menu::SheetMenu;
@@ -54,11 +57,7 @@ const TEXT_REACH_MM: f64 = 6.0;
 /// Half the side of the grip of a point.
 const GRIP_MM: f64 = 0.8;
 /// Panels whose last field is a location on the sheet.
-const PLACED_PANELS: &[&str] = &[
-    text_editor::NOTE,
-    text_editor::LEADER,
-    "Drawing.GeneralTable",
-];
+const PLACED_PANELS: &[&str] = &[text_editor::NOTE, text_editor::LEADER];
 
 /// The running sheet command with the clicks that it has.
 #[derive(Default)]
@@ -80,6 +79,7 @@ pub(in crate::runtime) struct SheetToolState {
     moved_dimension: Option<String>,
     dimension_options: dimension_type::DimensionOptions,
     style_editing: Option<style_editor::StyleEditing>,
+    table: table::TableTool,
     /// The user picked up the view of the open panel, and the next click puts it down.
     holds_view: bool,
     /// How many times the user asked for the full sheet.
@@ -117,6 +117,7 @@ impl SheetToolState {
         self.drag = None;
         self.selected_text.clear();
         self.selected_dimension = None;
+        self.table.select(None, false);
         let had_baseline = self.baseline.take().is_some();
         let had_move = self.moved_dimension.take().is_some();
         self.command.take().is_some() || had_baseline || had_move
@@ -233,24 +234,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return true;
         }
         let at = click.sheet_mm;
-        let panel = self
-            .workspace
-            .repl()
-            .active_tool()
-            .map(|tool| (tool.command_id().to_owned(), tool.launch_mode()));
-        let (panel, mode) = panel.unzip();
+        if self.give_table_click(at) {
+            return true;
+        }
+        let panel = self.workspace.repl().active_tool();
+        let panel = panel.map(|tool| tool.command_id().to_owned());
         match panel.as_deref() {
-            // The panel of a table that is on the sheet needs no location.
-            Some("Drawing.GeneralTable") if mode != Some(ToolLaunchMode::Create) => {
-                self.status_message = "Edit Table: press OK or Cancel first".into();
-                return true;
-            }
             Some(GENERAL_DIMENSION) => {
                 self.status_message = "Edit Dimension: press OK or Cancel first".into();
                 return true;
             }
             Some(id) if view_panels::is_view_panel(id) => {
                 self.give_view_panel_click(click);
+                return true;
+            }
+            Some(text_editor::NOTE) => {
+                self.place_note(click);
                 return true;
             }
             Some(id) if PLACED_PANELS.contains(&id) => {
@@ -266,6 +265,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.sheet_tool.selected_text = self.text_under(click).unwrap_or_default();
         let dimension = self.dimension_at(at);
         self.frame.sheet_tool.select_dimension(dimension);
+        let table = self.workspace.sheet_table_at(at);
+        self.frame.sheet_tool.table.select(table, false);
         click.double_click
             && (self.edit_dimension_at(at) || self.edit_text_at(click) || self.edit_table_at(at))
     }
@@ -304,9 +305,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             && text_editor::is_text_command(id)
         {
             // A leader takes more points until the user selects Continue.
-            if id == text_editor::NOTE {
-                self.open_text_editor();
-            }
             return;
         }
         let tool = self.workspace.repl().active_tool();
@@ -321,6 +319,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// OK in a panel that has no location yet asks for the location.
     pub(in crate::runtime) fn ask_for_sheet_location(&mut self) -> bool {
+        if self.ask_for_table_place() {
+            return true;
+        }
         let tool = self.workspace.repl().active_tool();
         let waiting = tool.filter(|tool| {
             let id = tool.command_id();
@@ -395,93 +396,5 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(());
         }
         self.open_dimension_editor(&added.dimension.name)
-    }
-
-    fn edit_table_at(&mut self, at: [f64; 2]) -> bool {
-        match self.workspace.edit_table_in_repl(at) {
-            Ok(Some(spec)) => self.shell.open_property_panel(spec),
-            Ok(None) => return false,
-            Err(reason) => self.status_message = reason.to_string(),
-        }
-        true
-    }
-
-    /// The selected geometry, and the dimension as it would be at the pointer.
-    pub(in crate::runtime) fn shown_sheet_tool(&self) -> GuiSheetTool {
-        let mut lines: Vec<Vec<[f64; 2]>> = Vec::new();
-        lines.extend(self.dimension_ghost());
-        lines.extend(self.panel_marks());
-        lines.extend(self.leader_ghost());
-        lines.extend(self.sketch_ghost());
-        let auxiliary = self.auxiliary_preview();
-        lines.extend(auxiliary.iter().map(|shown| shown.guide.clone()));
-        let follows_pointer = self.runs_general_dimension()
-            || self.places_baseline()
-            || self
-                .active_sheet()
-                .is_some_and(|sheet| !sheet.dimensions.is_empty())
-            || auxiliary.is_some()
-            || self.places_break()
-            || self.draws_sketch_shape();
-        let mut marks = self.view_marks();
-        marks.extend(self.ordinate_label_marks());
-        marks.extend(dimension_set::grips(&self.highlighted_dimensions()));
-        marks.extend(auxiliary.map(|shown| shown.mark));
-        let mut preview: Vec<_> = lines
-            .into_iter()
-            .map(|line| (SheetInk::Dimension, line))
-            .collect();
-        for (ink, name, line) in self.named_lines() {
-            marks.push(items::line_mark(name, &line));
-            preview.push((ink, line));
-        }
-        GuiSheetTool {
-            preview,
-            follows_pointer,
-            command: self.running_sheet_command(),
-            marks,
-            selected_text: self.frame.sheet_tool.selected_text.clone(),
-            fits: self.frame.sheet_tool.fits,
-            returns: self.frame.sheet_tool.returns,
-            drag: self.frame.sheet_tool.drag,
-            styles: self.offered_styles(),
-        }
-    }
-
-    /// The lines that the sheet shows with a name.
-    fn named_lines(&self) -> Vec<(SheetInk, &'static str, Vec<[f64; 2]>)> {
-        let picks = self
-            .frame
-            .sheet_tool
-            .picks
-            .iter()
-            .filter_map(pick::selected_line);
-        let picks = picks.map(|line| (SheetInk::Selected, "Selected Geometry", line));
-        let guide = self.break_guide().into_iter();
-        let selected = self.selected_item_lines().into_iter();
-        let sketch = self.open_sketch_lines().into_iter();
-        let used = self.used_lines().into_iter();
-        let baseline = self.baseline_ghosts().into_iter();
-        let guide = guide.map(|line| (SheetInk::Dimension, "Break Guide", line));
-        let selected = selected.map(|line| (SheetInk::Selected, "Selected Item", line));
-        let sketch = sketch.map(|line| (SheetInk::Selected, "Sketch Curve", line));
-        let used = used.map(|(name, line)| (SheetInk::Selected, name, line));
-        let baseline = baseline.map(|line| (SheetInk::Dimension, "Dimension Preview", line));
-        let highlighted = self.highlighted_dimensions().into_iter();
-        let highlighted = highlighted.map(|line| (SheetInk::Selected, "Selected Dimension", line));
-        let ordinates = self.ordinate_ghosts().into_iter();
-        let ordinates = ordinates.map(|(name, line)| (SheetInk::Dimension, name, line));
-        let named = guide.chain(selected).chain(sketch).chain(used);
-        let named = named.chain(ordinates);
-        let named = named.chain(highlighted);
-        named.chain(baseline).chain(picks).collect()
-    }
-
-    fn dimension_ghost(&self) -> Option<Vec<[f64; 2]>> {
-        let tool = &self.frame.sheet_tool;
-        let location = tool.pointer.filter(|_| self.runs_general_dimension())?;
-        let direction = tool.dimension_options.direction(&tool.picks);
-        let planned = dimension::plan(&tool.picks, location, direction).ok()?;
-        Some(dimension::ghost(planned, location))
     }
 }

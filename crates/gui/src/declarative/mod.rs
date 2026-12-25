@@ -30,6 +30,7 @@ mod document_settings_panel;
 pub mod drawing_canvas;
 pub mod drawing_panels;
 pub(crate) mod drawing_sheet;
+pub(crate) mod drawing_table_rows;
 pub(crate) mod drawing_view_rows;
 pub mod engine_host;
 mod engine_host_shell;
@@ -46,6 +47,7 @@ pub mod part_panels;
 pub(crate) mod preview_picture;
 pub mod property_panel;
 pub(crate) mod select_other;
+mod sheet_box;
 pub(crate) mod sheet_canvas;
 pub(crate) mod sheet_motion;
 pub(crate) mod sheet_text;
@@ -79,8 +81,8 @@ pub use drawing_panels::{
     DrawingCanvasAction, DrawingCanvasInteraction, DrawingPanelKind, DrawingViewHitBox,
 };
 pub use drawing_sheet::{
-    GuiDimensionStyles, GuiDrawingSheet, GuiSheetMark, GuiSheetMarkShape, GuiSheetPick,
-    GuiSheetTool,
+    GuiDimensionStyles, GuiDrawingSheet, GuiSelectedTable, GuiSheetMark, GuiSheetMarkShape,
+    GuiSheetPick, GuiSheetTool,
 };
 pub use engine_host::DeclarativeFrameContext;
 pub use freedom_marks::GuiFreedomMark;
@@ -125,6 +127,9 @@ pub use operation_dialogs::sketch_move::{
     GuiSketchMoveStatus,
 };
 pub use operation_dialogs::style_editor::{GuiStyleEditor, GuiStyleEditorAction};
+pub use operation_dialogs::table_editor::{
+    GuiTableAction, GuiTableEditor, GuiTableExport, GuiTableFormat,
+};
 pub use operation_dialogs::viewport_menu::{GuiMarkingSector, GuiViewportMenu, GuiViewportMenuRow};
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};

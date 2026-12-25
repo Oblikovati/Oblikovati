@@ -196,6 +196,8 @@ impl GuiShellAction {
                 state.sheet_tool.styles.can_assign
             }
             Self::StyleEditor(_) => state.style_editor.is_some(),
+            Self::Table(crate::GuiTableAction::Source(_)) => state.table_source_folder.is_some(),
+            Self::Table(_) => state.table_editor.is_some(),
             Self::CloseComponentProperties => state.component_properties.is_some(),
             Self::Placement(_) => {
                 state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)

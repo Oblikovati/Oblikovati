@@ -11,7 +11,7 @@ pub(super) fn contents(table: &BillTable, export: &GuiBillExport) -> Result<Vec<
         return Err("BOM export: no column is chosen, expected one or more columns".into());
     }
     match export.format {
-        GuiBillFormat::Workbook => workbook::contents(&lines, &export.options),
+        GuiBillFormat::Workbook => workbook::contents(&lines, &export.options, workbook::PLAIN),
         GuiBillFormat::TabText => Ok(separated(&lines, '\t')),
         GuiBillFormat::CommaText => Ok(separated(&lines, ',')),
     }
@@ -30,7 +30,7 @@ fn lines<'a>(table: &'a BillTable, options: &GuiBillExportOptions) -> Vec<Vec<&'
 }
 
 /// A cell with a separator, a quote, or a line break is in quotes (RFC 4180).
-fn separated(lines: &[Vec<&str>], separator: char) -> Vec<u8> {
+pub(in crate::runtime) fn separated(lines: &[Vec<&str>], separator: char) -> Vec<u8> {
     let quoted = |cell: &&str| match cell.contains([separator, '"', '\r', '\n']) {
         true => format!("\"{}\"", cell.replace('"', "\"\"")),
         false => (*cell).to_owned(),

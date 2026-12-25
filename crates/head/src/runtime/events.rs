@@ -265,6 +265,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         if self.browse_for_model(field_id)
+            || self.press_table_button(field_id)
             || self.edit_label_text(field_id)
             || self.apply_sliceless_assembly_field_change(field_id, &value)
             || self.apply_sketch3d_field_edit(field_id, value.clone())

@@ -227,6 +227,8 @@ pub enum GuiShellAction {
     CloseComponentProperties,
     /// The Style and Standard Editor, and the style list of the ribbon.
     StyleEditor(crate::GuiStyleEditorAction),
+    /// The Table Editor, and the file window for the source of a table.
+    Table(crate::GuiTableAction),
     /// Place Constraint, Edit Constraint, and the warning of the solver.
     Relationship(crate::GuiRelationshipAction),
     /// The Appearance Browser and the editors that it opens.

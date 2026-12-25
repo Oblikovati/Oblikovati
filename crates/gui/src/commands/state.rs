@@ -95,6 +95,10 @@ pub struct GuiCommandState {
     pub component_properties: Option<crate::GuiComponentProperties>,
     /// The Style and Standard Editor of the drawing in front is open.
     pub style_editor: Option<crate::GuiStyleEditor>,
+    /// The Table Editor of a general table of the sheet is open.
+    pub table_editor: Option<crate::GuiTableEditor>,
+    /// The Table panel waits for a source file; the folder is where the window starts.
+    pub table_source_folder: Option<String>,
     /// The sketch dimension whose Properties window is open.
     pub dimension_properties: Option<crate::GuiDimensionProperties>,
     /// Place Constraint or Edit Constraint, or its warning, is open.

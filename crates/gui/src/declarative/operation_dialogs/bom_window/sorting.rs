@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sort: up to three columns that give the order of the rows.
 
-use super::fields::{pick, radio};
+use crate::declarative::operation_dialogs::rows::{pick, radio};
 use imgui::Ui;
 use oblikovati_command_core::{BillChange, BillTable};
 

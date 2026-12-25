@@ -2,7 +2,7 @@
 //! Structured Properties and Parts Only Properties: how a view numbers its items.
 
 use super::super::rows::input;
-use super::fields::pick;
+use crate::declarative::operation_dialogs::rows::pick;
 use imgui::Ui;
 use oblikovati_command_core::{BillChange, BillView, BillViewSettings};
 

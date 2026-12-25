@@ -71,6 +71,7 @@ fn a_set_starts_at_an_indicator_and_its_menu_turns_the_signs() {
         sheet_mm: [170.0, 160.0],
         mm_per_pixel: 0.2,
         double_click: false,
+        from_mm: None,
         text: None,
     };
     let (_, rows) = rt.ordinate_menu_at(&click).expect("the menu of a label");

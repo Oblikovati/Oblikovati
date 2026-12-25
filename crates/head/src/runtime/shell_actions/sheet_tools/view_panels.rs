@@ -256,14 +256,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The panel of a section stays closed until its line is complete, and that of a change of a
-    /// view until the user selected the view.
+    /// view until the user selected the view. The panel of a table is closed while the table waits for
+    /// its place.
     pub(super) fn keeps_panel_closed(&self) -> bool {
         let tool = self.workspace.repl().active_tool();
         let waits = tool.is_some_and(|tool| {
             VIEW_FIRST.contains(&tool.command_id())
                 && next_field(&tool.panel_spec()).is_some_and(|it| it.is_empty && it.id == "view")
         });
-        waits || self.draws_section_line()
+        waits || self.draws_section_line() || self.waits_for_table_place()
     }
 
     /// The last click of a command that makes one thing also closes its panel.

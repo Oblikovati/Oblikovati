@@ -68,7 +68,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn open_component_window(&mut self) -> Result<(), String> {
         let taken_names = self.taken_component_names()?;
-        let location = self.component_folder();
+        let location = self.folder_beside_front();
         let assembly = self.workspace.active_document_id();
         let creation = &mut self.frame.component_creation;
         creation.assembly = assembly;
@@ -94,10 +94,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(placed.into_iter().map(|row| row.name).chain(open).collect())
     }
 
-    /// The folder of the assembly, or the workspace folder of the project.
-    fn component_folder(&self) -> String {
-        let assembly = self.workspace.active_document();
-        let beside = assembly.and_then(|it| it.path()).and_then(Path::parent);
+    /// The folder of the document in front, or the workspace folder of the project.
+    pub(super) fn folder_beside_front(&self) -> String {
+        let document = self.workspace.active_document();
+        let beside = document.and_then(|it| it.path()).and_then(Path::parent);
         let folder = beside.or_else(|| self.workspace.project().root());
         folder.map_or_else(String::new, |it| it.to_string_lossy().into_owned())
     }

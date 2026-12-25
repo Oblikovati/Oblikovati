@@ -2,8 +2,8 @@
 //! Drawing browser branches derived from the authored sheets and views.
 use crate::accessible_controls::AccessibleControls;
 use crate::declarative::view_models::drawing::{
-    GuiDrawingBaseViewDefinition as DrawingViewRow, GuiDrawingDocument as DrawingDocument,
-    GuiDrawingSheetRecipe as DrawingSheetRecipe,
+    GuiDrawingAnnotationDefinition as Annotation, GuiDrawingBaseViewDefinition as DrawingViewRow,
+    GuiDrawingDocument as DrawingDocument, GuiDrawingSheetRecipe as DrawingSheetRecipe,
 };
 
 pub(crate) type DrawingBranch = (String, Vec<String>);
@@ -11,11 +11,13 @@ pub(crate) type DrawingBranch = (String, Vec<String>);
 pub(crate) fn drawing_tree(drawing: Option<&DrawingDocument>) -> Vec<DrawingBranch> {
     let mut branches = vec![("Drawing Resources".into(), resource_rows(drawing))];
     if let Some(drawing) = drawing {
-        branches.extend(drawing.sheets().iter().enumerate().map(|(idx, sheet)| {
-            let mut branch = sheet_branch(sheet, drawing.model_reference());
-            branch.0 = drawing.sheet_browser_label(idx);
-            branch
-        }));
+        branches.extend(
+            drawing
+                .sheets()
+                .iter()
+                .enumerate()
+                .map(|(idx, sheet)| (drawing.sheet_browser_label(idx), sheet_rows(sheet))),
+        );
     }
     branches
 }
@@ -60,7 +62,7 @@ pub(crate) fn use_sheet_format(
     }
 }
 
-fn sheet_branch(sheet: &DrawingSheetRecipe, reference: &str) -> DrawingBranch {
+fn sheet_rows(sheet: &DrawingSheetRecipe) -> Vec<String> {
     let mut rows = Vec::new();
     if sheet.border {
         rows.push("Default Border".into());
@@ -68,26 +70,14 @@ fn sheet_branch(sheet: &DrawingSheetRecipe, reference: &str) -> DrawingBranch {
     if !sheet.title_block.is_empty() {
         rows.push("Title Block".into());
     }
-    let model = std::path::Path::new(reference)
-        .file_name()
-        .and_then(std::ffi::OsStr::to_str);
-    rows.extend(
-        sheet
-            .views
-            .iter()
-            .filter(|view| view.parent_view.is_none())
-            .map(|view| match model {
-                Some(model) if !sheet.annotations.is_empty() => format!("{} ({model})", view.name),
-                _ => view.name.clone(),
-            }),
-    );
+    let views = sheet.views.iter();
+    let views = views.filter(|view| view.parent_view.is_none());
+    rows.extend(views.map(|view| view.name.clone()));
     rows.extend(sheet.annotations.iter().map(|annotation| match annotation {
-        crate::declarative::view_models::drawing::GuiDrawingAnnotationDefinition::GeneralTable(
-            table,
-        ) => table.browser_label(),
+        Annotation::GeneralTable(table) => table.browser_label(),
         _ => annotation.display_label(),
     }));
-    (sheet.name.clone(), rows)
+    rows
 }
 
 /// The sheet and the view that a row of the branch shows; the other rows are not views.
@@ -99,6 +89,19 @@ pub(crate) fn view_at_row<'a>(
     let sheet = drawing?.sheets().get(branch.checked_sub(1)?)?;
     let view = sheet.views.iter().find(|view| view.name == row_name)?;
     Some((sheet, view))
+}
+
+/// The name of the table that a row of the branch shows; the other rows are not tables.
+pub(crate) fn table_at_row<'a>(
+    drawing: Option<&'a DrawingDocument>,
+    branch: usize,
+    label: &str,
+) -> Option<&'a str> {
+    let sheet = drawing?.sheets().get(branch.checked_sub(1)?)?;
+    sheet.annotations.iter().find_map(|item| match item {
+        Annotation::GeneralTable(table) if table.browser_label() == label => Some(&*table.name),
+        _ => None,
+    })
 }
 
 pub(crate) const SHEET_TITLE_BLOCK: &str = "Title Block";

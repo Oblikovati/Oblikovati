@@ -120,6 +120,21 @@ pub enum GuiDrawingSheetAction {
     RemoveLastPoint {
         drawing: u64,
     },
+    /// Open the window for the arrowhead of a leader text.
+    EditLeaderArrow {
+        drawing: u64,
+        note: String,
+    },
+    /// Open the window for the notation of the values in a note or in a leader text.
+    EditUnitAttributes {
+        drawing: u64,
+        note: String,
+    },
+    /// Remove a note or a leader text from the sheet.
+    DeleteNote {
+        drawing: u64,
+        note: String,
+    },
     /// Turn a note a quarter of a turn around its position.
     TurnNote {
         drawing: u64,
@@ -174,6 +189,26 @@ pub enum GuiDrawingSheetAction {
         drawing: u64,
         view: String,
         item: String,
+    },
+    /// Mark a table on the sheet, and look if its source file changed.
+    SelectTable {
+        drawing: u64,
+        table: String,
+    },
+    EditTable {
+        drawing: u64,
+        table: String,
+    },
+    /// Take the rows of the source file.
+    UpdateTable {
+        drawing: u64,
+        table: String,
+    },
+    /// Turn a table a quarter of a turn.
+    TurnTable {
+        drawing: u64,
+        table: String,
+        clockwise: bool,
     },
     /// Show or hide the lines of the crop of a view.
     ShowCropLines {

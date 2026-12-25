@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Drawing general table and parts list view-model types (#4308).
+//! The general table of a sheet, in the same form as the drawing file has it (#4308, #4399). The host
+//! reads and writes it as JSON, because this crate does not know the drawing model.
 
-use std::cmp::Ordering;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum GuiTableDirection {
     #[default]
     TopDown,
@@ -20,7 +22,8 @@ impl GuiTableDirection {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum GuiTableHeadingPlacement {
     #[default]
     Top,
@@ -36,7 +39,8 @@ impl GuiTableHeadingPlacement {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum GuiTableWrapDirection {
     Left,
     #[default]
@@ -53,14 +57,16 @@ impl GuiTableWrapDirection {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum GuiTableAutoWrapMode {
     #[default]
     MaximumRows,
     NumberOfSections,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum GuiTableJustification {
     Left,
     #[default]
@@ -76,7 +82,8 @@ impl GuiTableJustification {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum GuiTableUnitType {
     #[default]
     Length,
@@ -100,7 +107,8 @@ impl GuiTableUnitType {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum GuiTableNumberFormat {
     FractionNotStacked,
     FractionHorizontal,
@@ -130,7 +138,8 @@ impl GuiTableNumberFormat {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum GuiTableLengthUnit {
     #[default]
     Inches,
@@ -172,7 +181,8 @@ impl GuiTableLengthUnit {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum GuiTableDecimalMarker {
     #[default]
     Period,
@@ -189,7 +199,8 @@ impl GuiTableDecimalMarker {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct GuiTableColumnUnitFormat {
     pub unit_type: GuiTableUnitType,
     pub format: GuiTableNumberFormat,
@@ -247,7 +258,8 @@ impl GuiTableColumnUnitFormat {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct GuiTableColumnDefinition {
     pub id: usize,
     pub heading: String,
@@ -258,17 +270,20 @@ pub struct GuiTableColumnDefinition {
     pub unit_format: GuiTableColumnUnitFormat,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct GuiTableRowDefinition {
     pub cells: Vec<String>,
     pub visible: bool,
     pub wrap_at_row: bool,
     pub source_derived: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_key: Option<usize>,
     pub static_value: bool,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
 pub enum GuiTableDataSource {
     #[default]
     Empty,
@@ -285,7 +300,8 @@ pub struct GuiTableSortKey {
     pub ascending: bool,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct GuiDrawingGeneralTableDefinition {
     pub name: String,
     pub origin_mm: [f64; 2],
@@ -381,99 +397,4 @@ impl GuiDrawingGeneralTableDefinition {
             None => self.name.clone(),
         }
     }
-
-    pub fn move_column_up(&mut self, index: usize) -> bool {
-        if index == 0 || index >= self.columns.len() {
-            return false;
-        }
-        self.columns.swap(index - 1, index);
-        for row in &mut self.rows {
-            if row.cells.len() < self.columns.len() {
-                row.cells.resize(self.columns.len(), String::new());
-            }
-            row.cells.swap(index - 1, index);
-        }
-        true
-    }
-
-    pub fn move_column_down(&mut self, index: usize) -> bool {
-        index + 1 < self.columns.len() && self.move_column_up(index + 1)
-    }
-
-    pub fn insert_row_after(&mut self, after_row_index: usize) {
-        let pos = (after_row_index + 1).min(self.rows.len());
-        self.rows.insert(
-            pos,
-            GuiTableRowDefinition {
-                cells: vec![String::new(); self.columns.len()],
-                visible: true,
-                wrap_at_row: false,
-                source_derived: false,
-                source_key: None,
-                static_value: false,
-            },
-        );
-    }
-
-    pub fn remove_row(&mut self, index: usize) -> bool {
-        let can_remove = self.rows.get(index).is_some_and(|r| !r.source_derived);
-        if can_remove {
-            self.rows.remove(index);
-        }
-        can_remove
-    }
-
-    pub fn sort_rows(&mut self, keys: &[GuiTableSortKey]) {
-        if keys.is_empty() {
-            return;
-        }
-        self.rows.sort_by(|lhs, rhs| {
-            for k in keys {
-                let a = lhs
-                    .cells
-                    .get(k.column_index)
-                    .map(String::as_str)
-                    .unwrap_or("");
-                let b = rhs
-                    .cells
-                    .get(k.column_index)
-                    .map(String::as_str)
-                    .unwrap_or("");
-                let ord = match (a.parse::<f64>(), b.parse::<f64>()) {
-                    (Ok(na), Ok(nb)) => na.total_cmp(&nb),
-                    _ => a.cmp(b),
-                };
-                if ord != Ordering::Equal {
-                    return if k.ascending { ord } else { ord.reverse() };
-                }
-            }
-            Ordering::Equal
-        });
-    }
-
-    pub fn rotate_by(&mut self, delta_deg: i32) {
-        self.rotation_deg = (self.rotation_deg + delta_deg).rem_euclid(360);
-    }
 }
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct GuiDrawingTableLine {
-    pub start: [f64; 2],
-    pub end: [f64; 2],
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct GuiDrawingTableLabel {
-    pub text: String,
-    pub center: [f64; 2],
-    pub cell_size: [f64; 2],
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct GuiDrawingTablePresentation {
-    pub lines: Vec<GuiDrawingTableLine>,
-    pub labels: Vec<GuiDrawingTableLabel>,
-    pub row_count: usize,
-}
-
-pub type GuiDrawingPartsListPresentation = GuiDrawingTablePresentation;

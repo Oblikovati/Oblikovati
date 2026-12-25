@@ -2,7 +2,7 @@
 //! Item Renumber: new item numbers for all rows, or for the selected ones.
 
 use super::super::rows::input;
-use super::fields::radio;
+use crate::declarative::operation_dialogs::rows::radio;
 use imgui::Ui;
 use oblikovati_command_core::{BillChange, BillView};
 use std::collections::BTreeSet;
