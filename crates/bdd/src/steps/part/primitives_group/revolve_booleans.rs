@@ -167,7 +167,7 @@ fn edit_cut_to_intersect_and_reopen(world: &mut BddWorld) {
 
 #[when("New Solid is selected")]
 fn select_new_solid(world: &mut BddWorld) {
-    change_boolean(world, "NewBody");
+    change_boolean(world, "New Solid");
 }
 
 #[then("Body Name displays Solid2 and a preview appears")]

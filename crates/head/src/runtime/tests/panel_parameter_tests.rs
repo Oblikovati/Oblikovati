@@ -25,7 +25,7 @@ fn the_name_of_the_new_body_follows_the_operation() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_over_box();
     rt.start_command("Create.Extrude").expect("extrude");
-    change(&mut rt, "boolean", PanelValue::Choice("NewBody".into()));
+    change(&mut rt, "boolean", PanelValue::Choice("New Solid".into()));
     let tool = rt.workspace().repl().active_tool().expect("the panel");
     let name = tool.commit_values().remove("body_name");
     assert_eq!(name, Some(PanelValue::Text("Solid2".into())));

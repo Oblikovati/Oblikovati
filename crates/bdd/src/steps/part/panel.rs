@@ -269,14 +269,29 @@ fn settled_place(world: &BddWorld, name: &str, role: &str) -> [i16; 2] {
     place.unwrap_or_else(|| panic!("press {name:?}: expected a {role} on the screen"))
 }
 
-/// Choose a row of a list field.
+/// Choose an option of a choice field: a list that opens, or a row of icons or radio buttons.
 ///
 /// # Example
 /// `panel::choose(world, "Shell Type", "Rounded")`
-pub(super) fn choose(world: &mut BddWorld, field: &str, row: &str) {
-    press(world, field, "list item");
-    press(world, row, "list item");
-    expect::field_value(world, field, row);
+pub(super) fn choose(world: &mut BddWorld, field: &str, option: &str) {
+    reveal(world, field);
+    if is_list(world, field) {
+        press(world, field, "list item");
+        press(world, option, "list item");
+    } else {
+        press(world, option, "radio button");
+    }
+    expect::field_value(world, field, option);
+}
+
+/// A choice field is a list now, and not a row of icons or radio buttons.
+///
+/// # Example
+/// `assert!(panel::is_list(world, "Direction"));`
+pub(super) fn is_list(world: &BddWorld, field: &str) -> bool {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let is_it = |node: &A11yNode| node.role == "list item" && node.name == field;
+    nodes.iter().any(is_it)
 }
 
 /// Click OK, and wait until the panel closes. A refused feature fails here with its reason.

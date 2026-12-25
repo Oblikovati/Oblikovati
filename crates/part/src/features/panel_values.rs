@@ -4,6 +4,7 @@
 //! Each value must give the same input when `panel_input` reads it back (#4308). An input that a
 //! panel cannot show gives no value; the edit then stops, and the feature does not change.
 use super::{
+    field::NEW_SOLID,
     spec::{expr_val, sel_val},
     wire_helpers::dto::resolve_open_or_closed_profile,
 };
@@ -80,7 +81,7 @@ pub(crate) fn feature_values(features: &[FeatureId]) -> PanelValue {
 
 pub(crate) fn boolean_value(operation: Option<PrismBoolean>) -> PanelValue {
     choice_value(match operation {
-        None => "NewBody",
+        None => NEW_SOLID,
         Some(PrismBoolean::Join) => "Join",
         Some(PrismBoolean::Cut) => "Cut",
         Some(PrismBoolean::Intersect) => "Intersect",

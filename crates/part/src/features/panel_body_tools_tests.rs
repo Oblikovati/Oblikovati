@@ -88,10 +88,11 @@ fn direct_edit_refuses_inputs_that_it_cannot_use() {
 #[test]
 fn mirror_copies_a_feature_or_a_body_across_a_plane() {
     let across = ("mirror_plane", selected(["origin/plane/yz"]));
+    let solid = ("mode", chosen("Solid"));
     let mut part = box_part();
     part.panel(
         Kind::Mirror,
-        &[("sources", selected([BOX])), across.clone()],
+        &[("sources", selected([BOX])), across.clone(), solid],
     );
     part.assert_volume(4.0);
 

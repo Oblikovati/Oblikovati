@@ -8,7 +8,7 @@ use crate::{
         ThickenApproximationTolerance, ThickenApproximationType, ThickenBoolean, ThickenDirection,
         ThickenOffsetDefinition, ThickenOffsetRecipe, ThickenOutputMode,
     },
-    features::spec::prelude::*,
+    features::{field::NEW_SOLID, spec::prelude::*},
 };
 pub(crate) use panel::panel_request;
 
@@ -36,7 +36,7 @@ const FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
         id: OUTPUT,
         label: "Output",
-        options: &["Join", "Cut", "Intersect", "New Solid", SURFACE],
+        options: &["Join", "Cut", "Intersect", NEW_SOLID, SURFACE],
         default_selected: "Join",
         radio: true,
     },
@@ -195,7 +195,7 @@ fn output_name(output: ThickenOutputMode, boolean: ThickenBoolean) -> &'static s
         (_, ThickenBoolean::Join) => "Join",
         (_, ThickenBoolean::Cut) => "Cut",
         (_, ThickenBoolean::Intersect) => "Intersect",
-        (_, ThickenBoolean::NewSolid) => "New Solid",
+        (_, ThickenBoolean::NewSolid) => NEW_SOLID,
     }
 }
 

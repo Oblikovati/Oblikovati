@@ -25,7 +25,7 @@ use crate::{
         part::PartFeatureDefinition,
     },
     features::{
-        field::picks,
+        field::{NEW_SOLID, picks},
         spec::{FieldBlueprint, PartSliceMeta, PartSliceSpec, SectionBlueprint},
         wire_helpers::{
             ResolvedPlaneRef,
@@ -74,14 +74,14 @@ const FIELDS: &[FieldBlueprint] = &[
         id: "mode",
         label: "Mirror Mode",
         options: &["Features", "Solid"],
-        default_selected: "Solid",
+        default_selected: panel::FIRST_MODE,
         radio: true,
     },
     FieldBlueprint::Choice {
         id: "operation",
         label: "Solid Output",
-        options: &["NewSolid", "Join"],
-        default_selected: "NewSolid",
+        options: &[NEW_SOLID, "Join"],
+        default_selected: NEW_SOLID,
         radio: true,
     },
     FieldBlueprint::Toggle {
@@ -432,7 +432,7 @@ fn apply_mirror_operation(
     if recipe.mode == MirrorMode::Features && op == MirrorSolidOperation::Join {
         return Err(wire_err(
             format!("edit mirror operation {raw:?} in Features mode"),
-            "NewSolid in Features mode, or Solid/Body mode for Join",
+            "New Solid in Features mode, or Solid/Body mode for Join",
         ));
     }
     recipe.solid_operation = op;

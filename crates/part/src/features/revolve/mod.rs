@@ -8,7 +8,7 @@ use crate::{
     feature::{part::PartFeatureDefinition, work_geometry::DatumAngle},
     features::{
         body_name,
-        field::{note, quantity},
+        field::{NEW_SOLID, note, quantity},
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             expr_val, panel_map, sel_val,
@@ -84,8 +84,8 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
         id: "boolean",
         label: "Boolean",
-        options: &["NewBody", "Join", "Cut", "Intersect"],
-        default_selected: "NewBody",
+        options: &[NEW_SOLID, "Join", "Cut", "Intersect"],
+        default_selected: NEW_SOLID,
         radio: true,
     },
     FieldBlueprint::Toggle {
@@ -122,7 +122,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
         aliases: &["REV"],
         syntax: "REVOLVE (profile) (axis) <angle> [Full|Join|Cut|Surface]",
         prompt: "Select profile, axis, and revolution angle",
-        options: &["NewBody", "Join", "Cut", "Intersect"],
+        options: &["NewSolid", "Join", "Cut", "Intersect"],
         default_chord: Some("Shift+R"),
         button_style: LARGE_ICON_BUTTON,
         min_picks: 2,

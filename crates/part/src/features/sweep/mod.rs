@@ -4,7 +4,10 @@
 use crate::features::panel_values::{
     boolean_value, choice_value, optional_angle_value, profile_tag,
 };
-use crate::features::{body_name, field::note};
+use crate::features::{
+    body_name,
+    field::{NEW_SOLID, note},
+};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -86,8 +89,8 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
         id: "boolean",
         label: "Boolean",
-        options: &["NewBody", "Join", "Cut"],
-        default_selected: "NewBody",
+        options: &[NEW_SOLID, "Join", "Cut"],
+        default_selected: NEW_SOLID,
         radio: true,
     },
     note(body_name::FIELD, "Body Name"),
@@ -119,7 +122,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
         aliases: &[],
         syntax: "SWEEP (profile) (path) [FollowPath|Fixed] [Taper] [Twist]",
         prompt: "Select profile and sweep path",
-        options: &["FollowPath", "Fixed", "NewBody", "Join", "Cut"],
+        options: &["FollowPath", "Fixed", "NewSolid", "Join", "Cut"],
         default_chord: None,
         button_style: LARGE_ICON_BUTTON,
         min_picks: 2,
@@ -292,7 +295,7 @@ fn apply_sweep_boolean(
         return Ok(def);
     };
     match mode {
-        "NewBody" => Ok(def.without_boolean_target()),
+        NEW_SOLID => Ok(def.without_boolean_target()),
         "Join" => {
             let key = sweep_target_body(doc, eval, &def, args)?;
             def.with_join_target(key)
@@ -305,7 +308,7 @@ fn apply_sweep_boolean(
         }
         other => Err(wire_err(
             format!("edit sweep boolean {other:?}"),
-            "NewBody, Join, or Cut",
+            "New Solid, Join, or Cut",
         )),
     }
 }

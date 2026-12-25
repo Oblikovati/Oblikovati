@@ -20,7 +20,7 @@ pub(super) const TITLE: &str = "Extrude";
 pub(super) const FIRST: &str = "Extrusion1";
 pub(super) const SECOND: &str = "Extrusion2";
 pub(super) const DIRECTION: &str = "Direction";
-pub(super) const TAPER: &str = "Taper Angle";
+pub(super) const TAPER: &str = "Taper A";
 /// The rectangle of 40 x 30 mm, 8 mm deep (cm³).
 pub(super) const BLOCK_CM3: f64 = 4.0 * 3.0 * 0.8;
 /// The circle with a diameter of 3 mm, 8 mm deep (cm³).

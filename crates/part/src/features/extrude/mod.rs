@@ -23,7 +23,7 @@ use crate::{
     },
     features::{
         body_name,
-        field::note,
+        field::{NEW_SOLID, note},
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             panel_map, sel_val,
@@ -39,7 +39,7 @@ use oblikovati_api::{
         METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
+use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
 #[cfg(test)]
@@ -92,7 +92,7 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
     ends::SECOND_FACE,
     FieldBlueprint::Quantity {
         id: "taper",
-        label: "Taper Angle",
+        label: "Taper A",
         dimension: Dimension::Angle,
         default_expr: "0 deg",
     },
@@ -110,7 +110,7 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
         id: "boolean",
         label: "Boolean",
-        options: &["Join", "Cut", "Intersect", "NewBody"],
+        options: &["Join", "Cut", "Intersect", NEW_SOLID],
         default_selected: "Join",
         radio: true,
     },
@@ -141,9 +141,9 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
         alias: "E",
         primary_word: "EXTRUDE",
         aliases: &["EXT"],
-        syntax: "EXTRUDE (profile) <distance> [Join|Cut|Intersect|NewBody]",
+        syntax: "EXTRUDE (profile) <distance> [Join|Cut|Intersect|NewSolid]",
         prompt: "Select profile and enter extrusion distance",
-        options: &["Join", "Cut", "Intersect", "NewBody", "Symmetric"],
+        options: &["Join", "Cut", "Intersect", "NewSolid", "Symmetric"],
         default_chord: Some("Shift+E"),
         button_style: LARGE_ICON_BUTTON,
         min_picks: 1,

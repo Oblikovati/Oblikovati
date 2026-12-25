@@ -34,7 +34,7 @@ fn block(name: &str) -> [(&str, PanelValue); 4] {
     [
         ("profiles", selected([PROFILE])),
         ("distance", typed("8 mm")),
-        ("boolean", chosen("NewBody")),
+        ("boolean", chosen("New Solid")),
         ("body_name", named(name)),
     ]
 }
@@ -62,7 +62,7 @@ fn a_body_that_joins_another_one_keeps_the_old_name() {
 fn the_panel_shows_the_name_of_the_next_body() {
     let mut part = fixture();
     part.add_box();
-    let new = panel_map([("boolean", chosen("NewBody"))]);
+    let new = panel_map([("boolean", chosen("New Solid"))]);
     let panel = (EXTRUDE, None);
     assert_eq!(shown(&mut part, panel, &new).as_deref(), Some("Solid2"));
     assert_eq!(shown(&mut part, panel, &panel_map([])), None, "a join");
@@ -81,7 +81,7 @@ fn an_edit_shows_and_changes_the_name_and_not_the_feature() {
         .unwrap();
     let id = FeatureId(id);
     let before = part.last().clone();
-    let empty = panel_map([("boolean", chosen("NewBody"))]);
+    let empty = panel_map([("boolean", chosen("New Solid"))]);
     let panel = (EXTRUDE, Some(id));
     assert_eq!(shown(&mut part, panel, &empty).as_deref(), Some("b"));
     let mut edit = |name: &str| {

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The name of the body that a feature makes, as a field of the panel of the feature (#4424, #4425).
 use super::{
-    PartFeatureSlice, panel_edit::shown_values, shown_fields::is_shown, spec::InitialPanelValues,
+    PartFeatureSlice, field::NEW_SOLID, panel_edit::shown_values, shown_fields::is_shown,
+    spec::InitialPanelValues,
 };
 use crate::{
     document::PartDocument,
@@ -13,14 +14,13 @@ use oblikovati_foundation::DomainError;
 
 /// The body name is not an input of the feature: the part keeps it with the key of the body.
 pub(crate) const FIELD: &str = "body_name";
-const NEW_BODY: &str = "NewBody";
 
 /// True when the values of a panel ask for a body that no other body takes in.
 pub(crate) fn makes_body(command: &str, values: &InitialPanelValues) -> bool {
     let is_surface = values.get("surface") == Some(&PanelValue::Toggle(true));
     is_surface
         || match values.get("boolean") {
-            Some(PanelValue::Choice(operation)) => operation == NEW_BODY,
+            Some(PanelValue::Choice(operation)) => operation == NEW_SOLID,
             // The Extrude panel starts with "Join"; the other panels start with a new body.
             _ => command != super::extrude::COMMAND,
         }

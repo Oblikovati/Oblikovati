@@ -11,6 +11,7 @@ use crate::{
         part::PartFeatureDefinition,
     },
     features::{
+        field::NEW_SOLID,
         panel_input::{PanelInput, PanelRequest},
         panel_values::{body_values, choice_value, feature_values},
         pattern_args::HOST_OPTIONS,
@@ -27,7 +28,7 @@ use serde_json::json;
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let modes = [("Features", "features"), ("Solid", "body")];
     let mode = input.choice_as("mode", &modes)?;
-    let operations = [("NewSolid", "newBody"), ("Join", "join")];
+    let operations = [(NEW_SOLID, "newBody"), ("Join", "join")];
     let operation = input.choice_as("operation", &operations)?;
     let remove_original = input.toggle("remove_original")?;
     let mut args = json!({ "mode": mode, "workPlaneRef": plane(input)? });
@@ -43,7 +44,7 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
     }
     input.not_applicable(&[super::SURFACES]);
     if operation == "join" {
-        return Err(input.refuse("operation", "NewSolid for a mirror of features"));
+        return Err(input.refuse("operation", "New Solid for a mirror of features"));
     }
     if remove_original {
         return Err(input.refuse("remove_original", "off for a mirror of features"));
@@ -78,6 +79,9 @@ fn plane(input: &mut PanelInput<'_>) -> Result<String, DomainError> {
     }
 }
 
+/// The mode of a new panel. The user selects features in the browser, as for a pattern.
+pub(super) const FIRST_MODE: &str = "Features";
+
 /// A mirror of features cannot use a solid, and a mirror of a solid cannot use a feature. Thus
 /// another mode starts with no sources; the plane stays, because both modes use it.
 pub(crate) fn leave_other_sources(
@@ -86,7 +90,7 @@ pub(crate) fn leave_other_sources(
     value: &PanelValue,
     values: &mut InitialPanelValues,
 ) {
-    let first = PanelValue::Choice("Solid".into());
+    let first = PanelValue::Choice(FIRST_MODE.into());
     let is_mode = command == super::SPEC.meta.command_id && field == "mode";
     // A new panel has no value for a choice that the user did not change yet.
     if is_mode && values.get(field).unwrap_or(&first) != value {
@@ -139,7 +143,7 @@ fn mirror_labels(mode: MirrorMode, op: MirrorSolidOperation) -> (&'static str, &
     let o = if op == MirrorSolidOperation::Join {
         "Join"
     } else {
-        "NewSolid"
+        NEW_SOLID
     };
     (m, o)
 }

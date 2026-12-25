@@ -191,7 +191,7 @@ fn sweep_panel_boolean_choices_exclude_intersect() {
         .unwrap();
     assert_eq!(
         opts,
-        &vec!["NewBody".to_string(), "Join".into(), "Cut".into()]
+        &vec!["New Solid".to_string(), "Join".into(), "Cut".into()]
     );
 }
 

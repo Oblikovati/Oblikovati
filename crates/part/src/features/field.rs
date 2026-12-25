@@ -106,6 +106,9 @@ pub(crate) const fn choice(
     }
 }
 
+/// The option that makes a separate body and does not change the bodies of the part.
+pub(crate) const NEW_SOLID: &str = "New Solid";
+
 /// A text that can stay empty.
 pub(crate) const fn note(id: &'static str, label: &'static str) -> FieldBlueprint {
     FieldBlueprint::Text {
@@ -209,7 +212,9 @@ impl FieldBlueprint {
             return None;
         };
         let mut options = options.iter().copied();
-        let choice = options.find(|option| option.eq_ignore_ascii_case(name));
+        // A word of the command line has no blank: NewSolid is the option "New Solid".
+        let word = |text: &str| text.replace(' ', "").to_ascii_lowercase();
+        let choice = options.find(|option| word(option) == word(name));
         choice.map(|choice| (id, choice))
     }
 

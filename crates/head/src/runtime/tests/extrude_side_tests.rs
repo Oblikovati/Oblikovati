@@ -60,7 +60,7 @@ fn a_cut_from_a_face_goes_into_the_solid_and_a_join_goes_away_from_it() {
         ("Cut", "Flipped"),
         ("Join", "Default"),
         ("Intersect", "Flipped"),
-        ("NewBody", "Default"),
+        ("New Solid", "Default"),
     ] {
         choose(&mut rt, "boolean", operation);
         assert_eq!(direction(&rt), side, "{operation}");

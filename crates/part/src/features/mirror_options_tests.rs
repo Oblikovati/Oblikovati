@@ -50,10 +50,20 @@ fn mirror_tool() -> Box<dyn InteractiveTool> {
     tool.into_option().expect("the tool of a mirror")
 }
 
+/// A click on Features after the selection of a feature took the feature away (#4402).
+#[test]
+fn a_new_panel_mirrors_features() {
+    let mut tool = mirror_tool();
+    tool.on_panel_edit("sources", selected(["feature:3"]));
+    tool.on_panel_edit("mode", chosen("Features"));
+    assert_eq!(tool.commit_values()["sources"], selected(["feature:3"]));
+}
+
 /// The solid of the first mode is not a feature, thus the other mode must not keep it.
 #[test]
 fn another_mode_starts_without_sources_and_keeps_the_plane() {
     let mut tool = mirror_tool();
+    tool.on_panel_edit("mode", chosen("Solid"));
     tool.on_panel_edit("sources", selected(["body:0"]));
     tool.on_panel_edit("mirror_plane", selected(["origin/plane/yz"]));
     tool.on_panel_edit("mode", chosen("Solid"));
@@ -73,6 +83,7 @@ fn a_mirror_of_a_solid_can_include_a_surface() {
     let solid = part.doc.features().features().last().unwrap().id().0;
     let surface = part.add_surface(4.0, 1.0).replace("body:", "feature:");
     let mut fields = vec![
+        ("mode", chosen("Solid")),
         ("sources", selected([&format!("feature:{solid}")])),
         ("mirror_plane", selected(["origin/plane/yz"])),
     ];

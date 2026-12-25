@@ -32,7 +32,7 @@ fn box_part() -> (Fixture, FeatureId) {
 #[test]
 fn an_edit_changes_only_the_edited_input_of_an_earlier_feature() {
     let (mut part, base) = box_part();
-    part.panel(Kind::Extrude, &[("boolean", chosen("NewBody"))]);
+    part.panel(Kind::Extrude, &[("boolean", chosen("New Solid"))]);
     part.assert_volume(3.0);
     assert_eq!(
         edit(&mut part, base, &[("distance", typed("30 mm"))]),
@@ -64,11 +64,9 @@ fn values_that_did_not_change_keep_the_feature() {
 #[test]
 fn an_edit_that_would_lose_an_input_is_refused() {
     let mut part = fixture();
-    let start = "origin/plane/xy";
-    let from_plane = json!({
-        "sketchIndex": 0, "distance": "20 mm", "extent": "distance-from-face", "fromFace": start,
-    });
-    part.add("extrude", from_plane);
+    // The panel has no field for the thickness of a wall.
+    let wall = json!({ "sketchIndex": 0, "distance": "20 mm", "thinThickness": "1 mm" });
+    part.add("extrude", wall);
     let (id, before) = (newest(&part), part.last().clone());
     let error = edit(&mut part, id, &[("distance", typed("30 mm"))]).unwrap_err();
     assert!(error.contains("use the API"), "{error}");
@@ -101,7 +99,7 @@ fn a_panel_shows_the_name_of_the_parameter_that_drives_a_length() {
     let id = newest(&part);
     let (_, shown) = shown_values(&part.doc, id).unwrap();
     assert_eq!(shown.get("distance"), Some(&typed(&depth)));
-    let new_body = [("boolean", chosen("NewBody")), ("taper", typed("1 deg"))];
+    let new_body = [("boolean", chosen("New Solid")), ("taper", typed("1 deg"))];
     assert_eq!(edit(&mut part, id, &new_body), Ok(true));
     let Definition::SketchPrism(prism) = part.last() else {
         panic!("{}", part.last().kind());

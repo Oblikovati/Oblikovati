@@ -353,7 +353,7 @@ fn a_sculpt_edit_that_the_kernel_cannot_make_keeps_the_feature() {
     let doc_id = ws.active_document_id().unwrap();
     ws.edit_feature_in_repl(doc_id, sc).unwrap();
     // One plane does not enclose a volume.
-    ws.edit_active_tool_field("operation", PanelValue::Choice("NewSolid".into()));
+    ws.edit_active_tool_field("operation", PanelValue::Choice("New Solid".into()));
     let error = ws.commit_active_tool(false).unwrap_err().to_string();
     assert!(error.contains("closed solid volume"), "{error}");
     let kept = ws.edit_feature_in_repl(doc_id, sc).unwrap();

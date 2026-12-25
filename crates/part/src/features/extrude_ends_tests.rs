@@ -15,7 +15,7 @@ const TOP: ([f64; 3], [f64; 3]) = ([1.5, 0.5, 2.0], [0.0, 0.0, 1.0]);
 fn extrude(part: &mut Fixture, more: &[Field]) {
     let mut fields = vec![
         ("profiles", selected(["sketch:2/profile/0"])),
-        ("boolean", chosen("NewBody")),
+        ("boolean", chosen("New Solid")),
     ];
     fields.extend(more.iter().cloned());
     part.panel(Kind::Extrude, &fields);

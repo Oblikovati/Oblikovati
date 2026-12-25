@@ -44,7 +44,7 @@ fn the_extrude_panel_uses_its_extent_distance_taper_and_operation() {
     part.assert_volume(2.5);
     let symmetric = [
         ("direction", chosen("Symmetric")),
-        ("boolean", chosen("NewBody")),
+        ("boolean", chosen("New Solid")),
     ];
     part.panel(Kind::Extrude, &symmetric);
     part.assert_volume(3.5);
@@ -57,7 +57,7 @@ fn the_extrude_panel_can_stop_at_a_face_or_use_a_taper() {
     let to_face = [
         ("extent", chosen("ToFace")),
         ("to_face", selected([&top])),
-        ("boolean", chosen("NewBody")),
+        ("boolean", chosen("New Solid")),
     ];
     part.panel(Kind::Extrude, &to_face);
     part.assert_volume(4.0);
@@ -243,7 +243,7 @@ fn a_body_moves_freely_along_an_axis_or_about_it() {
 #[test]
 fn combine_and_delete_use_the_selected_bodies() {
     let mut part = box_part();
-    let second = [("boolean", chosen("NewBody"))];
+    let second = [("boolean", chosen("New Solid"))];
     part.panel(Kind::Extrude, &second);
     part.assert_volume(3.0);
     let cut = [

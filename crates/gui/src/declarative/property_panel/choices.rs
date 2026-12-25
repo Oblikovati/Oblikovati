@@ -23,7 +23,7 @@ fn icon(option: &str) -> Option<[IconBox; 2]> {
         "Join" => [body(first), body(second)],
         "Cut" => [body(first), outline(second)],
         "Intersect" => [outline(first), body([0.35, 0.35, 0.65, 0.65])],
-        "NewBody" => [
+        "New Solid" => [
             body([0.05, 0.05, 0.45, 0.45]),
             body([0.55, 0.55, 0.95, 0.95]),
         ],
@@ -80,7 +80,9 @@ fn draw_row(
     (style, events): (Option<bool>, &mut Vec<PropertyPanelEvent>),
 ) -> Option<String> {
     ui.plain_text(label);
-    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, label, true);
+    // The value of the row is on its label: a list has it, too.
+    let role = crate::GuiAccessibleRole::StaticText;
+    crate::accessibility::record_last_value(ui, role, label, selected, true);
     draw_style_menu(ui, (id, label), style, events);
     let mut picked = None;
     for (at, option) in options.iter().enumerate() {

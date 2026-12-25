@@ -6,6 +6,7 @@
 //! error, because the user would see a value that has no effect (#4308).
 use super::{
     body_name,
+    field::NEW_SOLID,
     list_field::{RowSpec, StepSpec},
     spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, SectionBlueprint},
     wire_helpers::{json_opt_length_cm, wire_err},
@@ -272,7 +273,7 @@ impl<'a> PanelInput<'a> {
     /// The boolean of a feature that makes material: a part without a solid gets a new one.
     pub(crate) fn body_operation(&mut self, id: &'static str) -> Result<&'static str, DomainError> {
         let names = [
-            ("NewBody", "new"),
+            (NEW_SOLID, "new"),
             ("Join", "join"),
             ("Cut", "cut"),
             ("Intersect", "intersect"),
