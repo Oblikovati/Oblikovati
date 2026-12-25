@@ -149,3 +149,28 @@ fn optional_disk_cache_skips_io_cleanly_when_platform_has_no_temp_dir() {
     assert!(disk_cache::load_from_optional_dir(None, "icons.bin").is_none());
     disk_cache::save_to_optional_dir(None, "icons.bin", &bank);
 }
+
+/// The text of a picture can come from an add-in, thus it must not show a file of the user. The
+/// default of the SVG library reads local files.
+#[test]
+fn a_picture_of_an_add_in_shows_no_local_file_and_no_embedded_image() {
+    let red = "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'><rect width='8' height='8' fill='red'/></svg>";
+    let folder = tempfile::tempdir().unwrap();
+    let secret = folder.path().join("secret.svg");
+    std::fs::write(&secret, red).unwrap();
+    let shown = |inside: &str| {
+        let text =
+            format!("<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'>{inside}</svg>");
+        let picture = super::raster::picture_of_svg(&text, 8).unwrap();
+        picture.colors.iter().filter(|cell| cell[3] > 0.).count()
+    };
+    assert_eq!(shown("<rect width='8' height='8' fill='red'/>"), 64);
+    let embedded = format!(
+        "data:image/svg+xml;utf8,{}",
+        red.replace('<', "%3C").replace('\'', "%27")
+    );
+    for source in [secret.display().to_string(), embedded] {
+        let image = format!("<image width='8' height='8' href=\"{source}\"/>");
+        assert_eq!(shown(&image), 0, "{source}");
+    }
+}

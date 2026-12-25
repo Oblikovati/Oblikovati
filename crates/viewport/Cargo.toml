@@ -39,7 +39,7 @@ objc2-quartz-core = { version = "=0.3.2", default-features = false, features = [
 
 [target.'cfg(target_os = "linux")'.dependencies]
 smithay-client-toolkit = { version = "=0.20.0", default-features = false, features = ["xkbcommon"] }
-wayland-client = { version = "=0.31.14", features = ["system", "dlopen"] }
+wayland-client = { version = "=0.31.15", features = ["system", "dlopen"] }
 x11-dl = "=2.21.0"
 x11rb = "=0.14.0"
 libc = "=0.2.190"

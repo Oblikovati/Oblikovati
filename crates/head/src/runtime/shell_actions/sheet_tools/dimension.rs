@@ -311,6 +311,7 @@ pub(super) fn request(picked: &Picked<'_>) -> Result<WireRequest, String> {
                 type_: kind.to_owned(),
                 pick_xmm: at[0],
                 pick_ymm: at[1],
+                ..Default::default()
             };
             WireRequest::new(METHOD_DRAWING_DIMENSIONS_ADD_RADIAL, &args)
         }
@@ -333,6 +334,7 @@ fn linear_request(
         x2,
         y2,
         offset_mm,
+        ..Default::default()
     };
     WireRequest::new(METHOD_DRAWING_DIMENSIONS_ADD_LINEAR, &args)
 }
@@ -345,6 +347,7 @@ fn angular_request(view_name: String, [[x1, y1], [x2, y2]]: Line) -> Result<Wire
         y1,
         x2,
         y2,
+        ..Default::default()
     };
     WireRequest::new(METHOD_DRAWING_DIMENSIONS_ADD_ANGULAR, &args)
 }
