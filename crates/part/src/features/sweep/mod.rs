@@ -6,7 +6,7 @@ use crate::features::panel_values::{
 };
 use crate::features::{
     body_name,
-    field::{NEW_SOLID, note},
+    field::{NEW_SOLID, note, quantity},
 };
 use crate::{
     document::PartDocument,
@@ -32,7 +32,7 @@ use oblikovati_api::{
         METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{SelectorKind, WireEndpoint};
+use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
 
@@ -42,6 +42,10 @@ mod panel;
 mod wire_add;
 pub(crate) use panel::panel_request;
 pub(crate) use wire_add::wire_add;
+
+pub(crate) const COMMAND: &str = "Create.Sweep";
+const FOLLOW_PATH: &str = "Follow Path";
+pub(crate) const FIXED: &str = "Fixed";
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Sweep feature"),
@@ -70,28 +74,23 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
         id: "orientation",
         label: "Orientation",
-        options: &["FollowPath", "Fixed"],
-        default_selected: "FollowPath",
-        radio: false,
+        options: &[FOLLOW_PATH, FIXED],
+        default_selected: FOLLOW_PATH,
+        radio: true,
     },
-    FieldBlueprint::Quantity {
-        id: "twist",
-        label: "Twist",
-        dimension: Dimension::Angle,
-        default_expr: "0 deg",
-    },
-    FieldBlueprint::Quantity {
-        id: "taper",
-        label: "Taper",
-        dimension: Dimension::Angle,
-        default_expr: "0 deg",
-    },
+    quantity("taper", "Taper", Dimension::Angle, "0 deg"),
+    quantity("twist", "Twist", Dimension::Angle, "0 deg"),
     FieldBlueprint::Choice {
         id: "boolean",
         label: "Boolean",
-        options: &["Join", "Cut", NEW_SOLID],
+        options: &["Join", "Cut", "Intersect", NEW_SOLID],
         default_selected: NEW_SOLID,
         radio: true,
+    },
+    FieldBlueprint::Toggle {
+        id: "surface",
+        label: "Surface Output",
+        default_checked: false,
     },
     note(body_name::FIELD, "Body Name"),
 ];
@@ -113,16 +112,16 @@ const SECTIONS: &[SectionBlueprint] = &[
 
 pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
-        command_id: "Create.Sweep",
+        command_id: COMMAND,
         label: "Sweep",
         tab: "3D Model",
         category: "Create",
         alias: "SW",
         primary_word: "SWEEP",
         aliases: &[],
-        syntax: "SWEEP (profile) (path) [FollowPath|Fixed] [Taper] [Twist]",
+        syntax: "SWEEP (profile) (path) [Taper] [Twist]",
         prompt: "Select profile and sweep path",
-        options: &["FollowPath", "Fixed", "NewSolid", "Join", "Cut"],
+        options: &["NewSolid", "Join", "Cut", "Intersect"],
         default_chord: None,
         button_style: LARGE_ICON_BUTTON,
         min_picks: 2,
@@ -155,6 +154,7 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
             choice_value(sweep_orientation_label(r.orientation)),
         ),
         ("boolean", boolean_value(operation)),
+        ("surface", PanelValue::Toggle(r.surface)),
         ("taper", optional_angle_value(r.taper.as_ref(), doc)),
         ("twist", optional_angle_value(r.twist.as_ref(), doc)),
     ])
@@ -162,9 +162,9 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
 
 fn sweep_orientation_label(orient: SketchSweepOrientation) -> &'static str {
     if orient == SketchSweepOrientation::Fixed {
-        "Fixed"
+        FIXED
     } else {
-        "FollowPath"
+        FOLLOW_PATH
     }
 }
 
@@ -301,14 +301,18 @@ fn apply_sweep_boolean(
             def.with_join_target(key)
                 .map_err(|e| wire_err("edit sweep boolean", e))
         }
-        "Cut" => {
+        "Cut" | "Intersect" => {
+            let operation = match mode {
+                "Cut" => PrismBoolean::Cut,
+                _ => PrismBoolean::Intersect,
+            };
             let key = sweep_target_body(doc, eval, &def, args)?;
-            def.with_boolean_target(PrismBoolean::Cut, key)
+            def.with_boolean_target(operation, key)
                 .map_err(|e| wire_err("edit sweep boolean", e))
         }
         other => Err(wire_err(
             format!("edit sweep boolean {other:?}"),
-            "New Solid, Join, or Cut",
+            "New Solid, Join, Cut, or Intersect",
         )),
     }
 }

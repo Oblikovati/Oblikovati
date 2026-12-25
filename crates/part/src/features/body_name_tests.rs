@@ -68,7 +68,7 @@ fn the_panel_shows_the_name_of_the_next_body() {
     assert_eq!(shown(&mut part, panel, &panel_map([])), None, "a join");
     let surface = panel_map([("surface", ON), ("body_name", named("Solid2"))]);
     let panel = ("Create.Revolve", None);
-    assert_eq!(shown(&mut part, panel, &surface).as_deref(), Some("Srf2"));
+    assert_eq!(shown(&mut part, panel, &surface).as_deref(), Some("Srf1"));
     let typed = panel_map([("body_name", named("Shaft"))]);
     assert_eq!(shown(&mut part, panel, &typed), None, "the user has a name");
 }

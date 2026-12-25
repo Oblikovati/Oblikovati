@@ -37,6 +37,18 @@ const FLIPPED: Icon = &[PLANE, level(0.2, 0.5, 0.95)];
 const SYMMETRIC: Icon = &[PLANE, level(0.2, 0.2, 0.8)];
 const ASYMMETRIC: Icon = &[PLANE, level(0.2, 0.05, 0.7)];
 
+// A section that turns with its path, and one that stays parallel to the first one.
+const FOLLOW_PATH: Icon = &[
+    body([0.05, 0.75, 0.35, 0.85]),
+    body([0.4, 0.4, 0.55, 0.6]),
+    body([0.8, 0.05, 0.9, 0.35]),
+];
+const FIXED: Icon = &[
+    body([0.05, 0.75, 0.35, 0.85]),
+    body([0.35, 0.45, 0.65, 0.55]),
+    body([0.65, 0.15, 0.95, 0.25]),
+];
+
 // A hole, seen from the side.
 const BORE: Icon = &[level(0.12, 0.05, 0.95)];
 const CLEARANCE: Icon = &[outline([0.25, 0.05, 0.75, 0.95]), level(0.1, 0.05, 0.95)];
@@ -76,6 +88,8 @@ pub(super) fn icon(option: &str) -> Option<Icon> {
         "Flipped" => FLIPPED,
         "Symmetric" => SYMMETRIC,
         "Asymmetric" => ASYMMETRIC,
+        "Follow Path" => FOLLOW_PATH,
+        "Fixed" => FIXED,
         _ => return hole_icon(option),
     })
 }

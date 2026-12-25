@@ -270,6 +270,16 @@ impl<'a> PanelInput<'a> {
         }
     }
 
+    /// Whether the feature makes a surface, and its operation. A surface changes no solid, thus the
+    /// operation has no effect then, and the panel does not show it.
+    pub(crate) fn body_output(&mut self) -> Result<(bool, &'static str), DomainError> {
+        if self.toggle("surface")? {
+            self.not_applicable(&["boolean"]);
+            return Ok((true, "new"));
+        }
+        Ok((false, self.body_operation("boolean")?))
+    }
+
     /// The boolean of a feature that makes material: a part without a solid gets a new one.
     pub(crate) fn body_operation(&mut self, id: &'static str) -> Result<&'static str, DomainError> {
         let names = [

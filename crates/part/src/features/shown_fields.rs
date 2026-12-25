@@ -4,7 +4,7 @@
 
 use super::{
     body_name, chamfer, emboss, extrude, hole, list_field::has_steps, mirror,
-    pattern_fields::BY_POINT, revolve, spec::InitialPanelValues,
+    pattern_fields::BY_POINT, revolve, spec::InitialPanelValues, sweep,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue};
 use oblikovati_parameters::ParameterSheet;
@@ -45,6 +45,8 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
         (emboss::COMMAND, "wrap") => choice("mode", "") != emboss::FROM_PLANE,
         (emboss::COMMAND, "wrap_face") => is_on("wrap") && choice("mode", "") != emboss::FROM_PLANE,
         (revolve::COMMAND, "angle2") => choice("direction", "") == revolve::ASYMMETRIC,
+        (revolve::COMMAND | sweep::COMMAND, "boolean") => !is_on("surface"),
+        (sweep::COMMAND, "taper" | "twist") => choice("orientation", "") != sweep::FIXED,
         ("Modify.MoveBodies", "dx" | "dy" | "dz") => choice("mode", "FreeDrag") == "FreeDrag",
         ("Modify.MoveBodies", "axis" | "reverse") => choice("mode", "FreeDrag") != "FreeDrag",
         ("Modify.MoveBodies", "distance") => choice("mode", "FreeDrag") == "MoveAlongRay",

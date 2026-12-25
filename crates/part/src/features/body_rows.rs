@@ -61,7 +61,7 @@ fn body_row(
 ) -> Result<BodyInfo, DomainError> {
     let (raw_key, topo) = body_key_and_topo(body, evaluated, METHOD_BODY_LIST)?;
     let key = hex_key(raw_key);
-    let default_name = numbered(index as i64, topo.solid);
+    let default_name = numbered(evaluated, index as i64, topo.solid);
     let mut features = doc.features().features().iter();
     let feature = features.find(|feature| feature.id() == producer);
     Ok(BodyInfo {

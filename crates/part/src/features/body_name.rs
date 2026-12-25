@@ -26,10 +26,15 @@ pub(crate) fn makes_body(command: &str, values: &InitialPanelValues) -> bool {
         }
 }
 
-/// The name of a body that the user did not name; a surface is not a solid (#4377).
-pub(super) fn numbered(index: i64, is_solid: bool) -> String {
+/// The name of a body that the user did not name. A surface is not a solid (#4377), and thus the
+/// solids and the surfaces have their own numbers (#4401). `index` is the place of the body in the
+/// part, or the number of its bodies for the next one.
+pub(super) fn numbered(part: &EvaluatedPart, index: i64, is_solid: bool) -> String {
+    let before = usize::try_from(index).unwrap_or(0);
+    let bodies = part.evaluation().ordered_bodies().take(before);
+    let same = bodies.filter(|body| body.is_surface() != is_solid).count();
     let kind = if is_solid { "Solid" } else { "Srf" };
-    format!("{kind}{}", index + 1)
+    format!("{kind}{}", same + 1)
 }
 
 fn is_numbered(name: &str) -> bool {
@@ -76,10 +81,8 @@ impl PartFeatureSlice {
             Some(own) => own,
             None => {
                 let is_surface = values.get("surface") == Some(&PanelValue::Toggle(true));
-                numbered(
-                    part.evaluation().ordered_bodies().count() as i64,
-                    !is_surface,
-                )
+                let next = part.evaluation().ordered_bodies().count() as i64;
+                numbered(part, next, !is_surface)
             }
         };
         (name != shown).then_some(name)

@@ -142,8 +142,18 @@ fn the_sweep_panel_follows_the_path_that_has_the_selected_curve() {
         ("orientation", chosen("Fixed")),
         ("twist", typed("90 deg")),
     ];
-    part.assert_panel_refused(Kind::Sweep, &twisted, "twist");
-    part.panel(Kind::Sweep, &twisted[..3]);
+    // The panel does not show the twist of a fixed section, thus the value has no effect.
+    part.panel(Kind::Sweep, &twisted);
+    let id = part.doc.features().features().last().unwrap().id();
+    part.assert_volume(6.0);
+    let surface = [
+        ("surface".to_owned(), ON),
+        ("boolean".to_owned(), chosen("Join")),
+    ]
+    .into();
+    PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &surface)
+        .expect("a surface has no operation");
+    part.assert_volume(3.0);
 }
 
 #[test]
