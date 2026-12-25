@@ -37,17 +37,23 @@ const FROM_ABOVE: DrawingProjectionFrame = DrawingProjectionFrame {
 
 fn sectioned(height: f64, depth: Option<f64>) -> Result<ViewCut, String> {
     let mut cut = ViewCut::new(vec![cylinder()], FROM_ABOVE);
-    cut.section(&(ALONG_X, vec![(WHOLE, height)], depth))?;
+    let whole = ([[0.0, height], [1.0, height]], [true; 2]);
+    cut.section(&(ALONG_X, vec![whole], depth))?;
     Ok(cut)
 }
 
 const ALONG_X: [f64; 3] = [1.0, 0.0, 0.0];
-const WHOLE: [f64; 2] = [f64::NEG_INFINITY, f64::INFINITY];
+/// The first and the last leg of a line go on outside it.
+const FIRST: [bool; 2] = [true, false];
+const LAST: [bool; 2] = [false, true];
 
 #[test]
 fn a_stepped_line_cuts_each_side_at_its_own_height() {
     let mut cut = ViewCut::new(vec![cylinder()], FROM_ABOVE);
-    let legs = vec![([f64::NEG_INFINITY, 0.0], 3.0), ([0.0, f64::INFINITY], 1.0)];
+    let legs = vec![
+        ([[-1.0, 3.0], [0.0, 3.0]], FIRST),
+        ([[0.0, 1.0], [1.0, 1.0]], LAST),
+    ];
     cut.section(&(ALONG_X, legs, None)).unwrap();
     assert!((volume(&cut) - (6.0 + 2.0) * PI).abs() < TOL);
     // Each cut face is a half disc, and the seam of the cylinder divides one of the arcs.
@@ -57,10 +63,33 @@ fn a_stepped_line_cuts_each_side_at_its_own_height() {
 #[test]
 fn a_line_that_ends_in_the_body_keeps_the_other_half() {
     let mut cut = ViewCut::new(vec![cylinder()], FROM_ABOVE);
-    let legs = vec![([f64::NEG_INFINITY, 0.0], 1.0)];
+    let legs = vec![([[-1.0, 1.0], [0.0, 1.0]], FIRST)];
     cut.section(&(ALONG_X, legs, Some(0.5))).unwrap();
     assert!((volume(&cut) - (1.0 + 8.0) * PI).abs() < TOL);
     assert_eq!(cut.borders().unwrap().len(), 2);
+}
+
+/// The plane through (0, 2) with a slope of one goes from the height 0 at x = -2 to 4 at x = 2.
+#[test]
+fn an_oblique_leg_cuts_a_cylinder_into_two_equal_halves() {
+    let mut cut = ViewCut::new(vec![cylinder()], FROM_ABOVE);
+    let slope = ([[-1.0, 1.0], [1.0, 3.0]], [true; 2]);
+    cut.section(&(ALONG_X, vec![slope], None)).unwrap();
+    assert!((volume(&cut) - 8.0 * PI).abs() < TOL, "{}", volume(&cut));
+    assert!(!cut.borders().unwrap().is_empty());
+}
+
+#[test]
+fn an_oblique_leg_after_a_flat_one_cuts_only_its_own_side() {
+    let mut cut = ViewCut::new(vec![cylinder()], FROM_ABOVE);
+    let legs = vec![
+        ([[-1.0, 2.0], [0.0, 2.0]], FIRST),
+        ([[0.0, 2.0], [1.0, 1.0]], LAST),
+    ];
+    cut.section(&(ALONG_X, legs, None)).unwrap();
+    // The mean height of the half disc is 2 less its centroid, 4 r / (3 pi).
+    let right = 2.0 * PI * (2.0 - 8.0 / (3.0 * PI));
+    assert!((volume(&cut) - (4.0 * PI + right)).abs() < TOL);
 }
 
 /// The radii of the circles of the cut faces.

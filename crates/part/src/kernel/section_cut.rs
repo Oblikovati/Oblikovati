@@ -5,6 +5,7 @@ use super::{
     body_queries::collect_unique_shapes,
     overlap::{bounds, have_separate_bounds},
     prism::{DrawingProjectionFrame, snapshot::nearest_face_distance},
+    rib::extrude_polygon,
 };
 use crate::tolerances::PLANARITY_SEW_TOL;
 use martensite_tkbo::brep_algo_api::{BRepAlgoAPICommon, BRepAlgoAPICut};
@@ -22,10 +23,13 @@ use oblikovati_foundation::PlanarWindow;
 /// toward the viewer. A pocket without a floor goes through all the material.
 pub(crate) type Pocket = (PlanarWindow, Option<f64>);
 
+/// The two ends of a leg, each with its position along the line and its height toward the viewer,
+/// from the origin of the view. An open end goes on in its direction through all the material.
+type Leg = ([[f64; 2]; 2], [bool; 2]);
+
 /// The direction of a cutting line in the model, its legs, and the depth of the section behind
-/// them. A leg cuts between two positions along the line at one height toward the viewer; both are
-/// from the origin of the view, and an infinite position goes through all the material.
-pub(crate) type SectionLine = ([f64; 3], Vec<([f64; 2], f64)>, Option<f64>);
+/// them. A leg with two different heights is oblique to the view.
+pub(crate) type SectionLine = ([f64; 3], Vec<Leg>, Option<f64>);
 
 /// The part of a cut plane that belongs to the cut.
 enum CutArea {
@@ -38,12 +42,12 @@ enum CutArea {
 pub(crate) struct ViewCut {
     pub remaining: Vec<Shape>,
     frame: DrawingProjectionFrame,
-    /// The planes that the cuts made.
-    planes: Vec<([f64; 3], CutArea)>,
+    /// The origin, the normal, and the area of each plane that the cuts made.
+    planes: Vec<([f64; 3], [f64; 3], CutArea)>,
 }
 
 impl ViewCut {
-    /// `frame.normal` points to the viewer and is the normal of all cut planes.
+    /// `frame.normal` points to the viewer.
     pub(crate) fn new(shapes: Vec<Shape>, frame: DrawingProjectionFrame) -> Self {
         Self {
             remaining: shapes,
@@ -58,40 +62,65 @@ impl ViewCut {
         let (center, reach) = center_and_reach(&self.remaining)?;
         let extent = self.along(center, *along);
         let [back, front] = height_range(&self.remaining, self.frame)?;
-        for ([from, to], height) in legs {
-            let range = [from.max(extent - reach), to.min(extent + reach)];
-            self.remove_strip(*along, range, [*height, front])?;
+        for leg in legs {
+            let ends = within(leg, [extent - reach, extent + reach]);
+            let heights = ends.map(|[_, height]| height);
+            let top = heights.into_iter().fold(front, f64::max) + reach;
+            self.remove_beside(*along, ends, top)?;
             if let Some(depth) = depth {
-                self.remove_strip(*along, range, [back, height - depth])?;
+                let floor = ends.map(|[position, height]| [position, height - depth]);
+                let below = heights.into_iter().fold(back, f64::min) - depth - reach;
+                self.remove_beside(*along, floor, below)?;
             }
-            let origin = model_point(self.frame, [0.0, 0.0, *height]);
-            self.planes.push((origin, CutArea::Strip(*along, range)));
+            self.planes.push(self.plane_of(*along, ends)?);
         }
         self.require_material("section line", legs)
     }
 
-    /// Remove the box between two positions along the line and between two heights.
-    fn remove_strip(
+    /// The plane through a leg, at a right angle to the parent view.
+    fn plane_of(
+        &self,
+        along: [f64; 3],
+        [start, end]: [[f64; 2]; 2],
+    ) -> Result<([f64; 3], [f64; 3], CutArea), String> {
+        let [run, rise] = [end[0] - start[0], end[1] - start[1]];
+        let length = run.hypot(rise);
+        if length <= PLANARITY_SEW_TOL {
+            return Err(format!(
+                "section leg {start:?}: expected a leg with a length"
+            ));
+        }
+        let toward = self.frame.normal;
+        let origin = self.beside(along, start);
+        let normal = std::array::from_fn(|k| (run * toward[k] - rise * along[k]) / length);
+        Ok((origin, normal, CutArea::Strip(along, [start[0], end[0]])))
+    }
+
+    /// The model point at a position along the line and a height toward the viewer.
+    fn beside(&self, along: [f64; 3], [position, height]: [f64; 2]) -> [f64; 3] {
+        let (origin, normal) = (self.frame.origin, self.frame.normal);
+        std::array::from_fn(|k| origin[k] + position * along[k] + height * normal[k])
+    }
+
+    /// Remove the material between a leg and a height, in the direction of the view.
+    fn remove_beside(
         &mut self,
         along: [f64; 3],
-        [from, to]: [f64; 2],
-        [low, high]: [f64; 2],
+        [start, end]: [[f64; 2]; 2],
+        height: f64,
     ) -> Result<(), String> {
-        let size = [to - from, high - low];
-        if self.remaining.is_empty() || size.iter().any(|side| *side <= PLANARITY_SEW_TOL) {
+        if self.remaining.is_empty() || end[0] - start[0] <= PLANARITY_SEW_TOL {
             return Ok(());
         }
         let (center, reach) = center_and_reach(&self.remaining)?;
-        let normal = self.frame.normal;
-        let across = cross(normal, along);
+        let across = cross(self.frame.normal, along);
         let side = self.along(center, across) - reach;
-        let corner = std::array::from_fn(|k| {
-            self.frame.origin[k] + from * along[k] + side * across[k] + low * normal[k]
+        let corners = [start, end, [end[0], height], [start[0], height]].map(|corner| {
+            let at = self.beside(along, corner);
+            std::array::from_fn(|k| at[k] + side * across[k])
         });
-        let tool = solid_box(
-            axes_at(corner, normal, along)?,
-            [size[0], 2.0 * reach, size[1]],
-        )?;
+        let tool = extrude_polygon(&corners, across.map(|value| 2.0 * reach * value));
+        let tool = tool.map_err(|cause| format!("section cut: {cause}"))?;
         self.cut_away(&tool, "section cut")
     }
 
@@ -114,7 +143,8 @@ impl ViewCut {
                 .map_err(|cause| format!("section cut: {cause}"))?;
             Ok(Some(common.shape().to_shape()))
         })?;
-        self.planes.push((origin, CutArea::Plane));
+        self.planes
+            .push((origin, self.frame.normal, CutArea::Plane));
         Ok(())
     }
 
@@ -124,7 +154,7 @@ impl ViewCut {
         if let Some(height) = floor {
             let (at, normal) = (self.frame.origin, self.frame.normal);
             let origin = std::array::from_fn(|k| at[k] + height * normal[k]);
-            self.planes.push((origin, CutArea::Window(window)));
+            self.planes.push((origin, normal, CutArea::Window(window)));
         }
         self.require_material("break-out", &window)
     }
@@ -179,12 +209,8 @@ impl ViewCut {
     }
 
     fn is_cut_face(&self, face: &Shape) -> Result<bool, String> {
-        for (origin, area) in &self.planes {
-            let plane = DrawingProjectionFrame {
-                origin: *origin,
-                ..self.frame
-            };
-            if is_on_plane(face, plane)? && self.is_in_area(face, area)? {
+        for (origin, normal, area) in &self.planes {
+            if is_on_plane(face, *origin, *normal)? && self.is_in_area(face, area)? {
                 return Ok(true);
             }
         }
@@ -219,6 +245,15 @@ impl ViewCut {
             }
         }
     }
+}
+
+/// The ends of a leg in a range of positions that contains all the material.
+fn within(([start, end], open): &Leg, [low, high]: [f64; 2]) -> [[f64; 2]; 2] {
+    let slope = (end[1] - start[1]) / (end[0] - start[0]);
+    let at = |position: f64| [position, start[1] + (position - start[0]) * slope];
+    let from = if open[0] { low } else { start[0].max(low) };
+    let to = if open[1] { high } else { end[0].min(high) };
+    [at(from), at(to)]
 }
 
 /// The coordinates of `point` on the plane of `frame`, which has unit axes at right angles.
@@ -352,7 +387,7 @@ fn axes_at(origin: [f64; 3], z: [f64; 3], x: [f64; 3]) -> Result<Axis2, String> 
         .map_err(|cause| format!("section axes {z:?} and {x:?}: {cause}"))
 }
 
-fn is_on_plane(face: &Shape, plane: DrawingProjectionFrame) -> Result<bool, String> {
+fn is_on_plane(face: &Shape, origin: [f64; 3], normal: [f64; 3]) -> Result<bool, String> {
     let view = topods::face(face).map_err(|cause| cause.to_string())?;
     let surface = BRepAdaptorSurface::with_face(&view, true).map_err(|cause| cause.to_string())?;
     let kind = surface.get_type().map_err(|cause| cause.to_string())?;
@@ -360,14 +395,11 @@ fn is_on_plane(face: &Shape, plane: DrawingProjectionFrame) -> Result<bool, Stri
         return Ok(false);
     }
     let found = surface.plane().map_err(|cause| cause.to_string())?;
-    let (at, normal) = (found.location(), found.axis().direction());
-    let normal = [normal.x(), normal.y(), normal.z()];
+    let (at, own) = (found.location(), found.axis().direction());
+    let own = [own.x(), own.y(), own.z()];
     let offset = [at.x(), at.y(), at.z()];
-    let height = dot(
-        std::array::from_fn(|k| offset[k] - plane.origin[k]),
-        plane.normal,
-    );
-    let across = cross(normal, plane.normal);
+    let height = dot(std::array::from_fn(|k| offset[k] - origin[k]), normal);
+    let across = cross(own, normal);
     Ok(height.abs() <= PLANARITY_SEW_TOL && dot(across, across).sqrt() <= PLANARITY_SEW_TOL)
 }
 

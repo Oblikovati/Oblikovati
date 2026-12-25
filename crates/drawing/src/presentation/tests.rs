@@ -132,10 +132,19 @@ fn a_stepped_section_cuts_the_plate_and_the_cube() {
 }
 
 #[test]
-fn an_oblique_step_of_a_section_line_is_reported() {
+fn an_oblique_leg_of_a_section_line_cuts_the_model_and_a_line_that_turns_back_is_reported() {
     let mut view = section_view(-20.);
+    // Up through the lower half of the plate, and then at 45 degrees to its right side.
+    view.section.as_mut().unwrap().line_points_mm = vec![[-20., -40.], [-20., -5.], [0., 15.]];
+    let shown = show(&[front(), view.clone()], "Section");
+    assert_eq!(shown.defects, []);
+    let heights = hatching(&shown).into_iter().flatten().map(|point| point[1]);
+    let [low, high] = heights.fold([f64::INFINITY, f64::NEG_INFINITY], |[low, high], y| {
+        [low.min(y), high.max(y)]
+    });
+    assert!(low < 90. && high > 100., "hatching from {low} to {high}");
     let line = &mut view.section.as_mut().unwrap().line_points_mm;
-    line.push([0., 80.]);
+    line.push([0., -30.]);
     let shown = show(&[front(), view], "Section");
     assert_eq!(shown.defects.len(), 1);
     assert_eq!(shown.defects[0].code, "drawing.section.line");

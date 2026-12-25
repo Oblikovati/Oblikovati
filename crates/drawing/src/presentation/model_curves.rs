@@ -15,8 +15,10 @@ use oblikovati_api::types::{DrawingViewStyle, WIREFRAME_VIEW_STYLE};
 use oblikovati_foundation::{Defect, DomainError, PlanarCurve, PlanarWindow};
 use oblikovati_part::{DrawingProjectionFrame, EvaluatedPart};
 
+/// The two ends of a leg, as a position along the line and a height, and the ends that are open.
+type CutLeg = ([[f64; 2]; 2], [bool; 2]);
 /// The direction of the line in the model, its legs, and the depth, in model centimetres.
-type SectionLine = ([f64; 3], Vec<([f64; 2], f64)>, Option<f64>);
+type SectionLine = ([f64; 3], Vec<CutLeg>, Option<f64>);
 type Pocket = (PlanarWindow, Option<f64>);
 
 /// One view on the model: its frame in model centimetres and its place on the sheet.
@@ -120,8 +122,8 @@ impl SheetPresenter<'_> {
         let to_model = 1.0 / (parent.scale * 10.0);
         // The arrows show the view direction, thus an offset along them is away from the viewer.
         let place = |leg: SectionLeg| {
-            let range = leg.range_mm.map(|place| place * to_model);
-            (range, -leg.offset_mm * to_model)
+            let end = |[place, offset]: [f64; 2]| [place * to_model, -offset * to_model];
+            (leg.ends_mm.map(end), leg.open)
         };
         let depth = match spec.depth_mode {
             SectionDepthMode::Full => None,
@@ -325,7 +327,7 @@ fn unsupported_line(view: &DrawingBaseViewDefinition, cause: String) -> Defect {
         "drawing.section.line",
         view.name.as_str(),
         cause,
-        "a full or a half section with legs at right angles; the view shows its first leg",
+        "a full or a half section with a line that does not turn back; the view shows its first leg",
     )
 }
 

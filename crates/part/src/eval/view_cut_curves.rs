@@ -16,10 +16,10 @@ impl EvaluatedPart {
     /// and the borders of the cut faces, in model units.
     ///
     /// `section` is the direction of the cutting line in the model, its legs, and an optional depth
-    /// behind them. A leg is a range along the line and a height above `frame.origin`; the range
-    /// can be infinite, and material beside all legs is not cut. Each pocket is
-    /// an outline on the view plane and the height of its floor above `frame.origin`; a pocket
-    /// without a floor goes through all the material. The last pair tells if the view shows the
+    /// behind them. A leg has two ends, each with a position along the line and a height above
+    /// `frame.origin`, and tells which ends go on through all the material. Material beside all
+    /// legs is not cut. Each pocket is an outline on the view plane and the height of its floor
+    /// above `frame.origin`; a pocket without a floor goes through all the material. The last pair tells if the view shows the
     /// edges between tangent faces, and the deflection of a curve that is not exact.
     ///
     /// # Example
@@ -27,7 +27,7 @@ impl EvaluatedPart {
     /// use oblikovati_part::{DrawingProjectionFrame, EvaluatedPart};
     /// let (normal, x_direction) = ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0]);
     /// let frame = DrawingProjectionFrame { origin: [0.0; 3], normal, x_direction };
-    /// let whole = ([f64::NEG_INFINITY, f64::INFINITY], 0.0);
+    /// let whole = ([[0.0, 0.0], [1.0, 0.0]], [true; 2]);
     /// let section = Some(([1.0, 0.0, 0.0], vec![whole], None));
     /// assert!(EvaluatedPart::cut_view_curves(&[], frame, section.as_ref(), &[], (true, 0.01)).is_err());
     /// ```
