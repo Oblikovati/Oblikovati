@@ -190,6 +190,32 @@ impl<F: DocumentFiles> Workspace<F> {
         self.state.active_display_snapshot()
     }
 
+    /// What the window `id` shows, with its own camera, also while another window is in front.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.window_display_snapshot(7).is_err());
+    /// ```
+    pub fn window_display_snapshot(
+        &mut self,
+        id: u64,
+    ) -> Result<WorkspaceDisplaySnapshot, WorkspaceError> {
+        let (camera, display_mode, _) = self.window_view(id)?;
+        let (document, _) = self.state.window_place(id)?;
+        let kind = self.state.require_document(document)?.kind();
+        let payload = self.state.display_data_for_kind(document, kind)?;
+        let mut shown = self.state.display_snapshot_with(document, payload)?;
+        if self.active_document_id() != Some(document) {
+            // Only the document that the user edits in place has components around it.
+            shown.surroundings.clear();
+        }
+        shown.camera = camera;
+        shown.display_mode = display_mode;
+        Ok(shown)
+    }
+
     /// Load a `.opj` design project file from `self.files` and make it active on the workspace.
     ///
     /// # Example

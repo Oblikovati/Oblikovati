@@ -280,7 +280,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sync_camera_from_workspace();
     }
 
-    fn view_extent(&self) -> [u32; 2] {
+    /// The camera that shows in `to` what `camera` shows in `from`; both are pixel rectangles.
+    pub(super) fn view_in_area(
+        &self,
+        camera: &CameraState,
+        from: [u32; 4],
+        to: [u32; 4],
+    ) -> CameraState {
+        camera_math::moved_to_area(camera, [from, to], self.view_extent())
+    }
+
+    pub(super) fn view_extent(&self) -> [u32; 2] {
         self.frame.pick.extent.unwrap_or(DEFAULT_EXTENT)
     }
 }

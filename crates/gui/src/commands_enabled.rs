@@ -42,6 +42,9 @@ impl GuiShellAction {
             }
             Self::SetUiScale(_) => state.ui_scale.is_some(),
             Self::ShowHome | Self::Recent(_) => true,
+            Self::ArrangeWindows(_) => {
+                crate::application::document_tabs::windows::tab_rows(state).len() > 1
+            }
             Self::ActivateWindow(_) | Self::CloseDocumentWindow(_) | Self::NewDocumentWindow => {
                 !state.transaction_open
             }

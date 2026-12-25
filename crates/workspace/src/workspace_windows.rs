@@ -6,7 +6,10 @@ use crate::{
     shell_state::DocumentViewsState, workspace_state::WorkspaceState,
 };
 use oblikovati_api::{
-    types::{GRAPHICS_VIEW_TYPE, Point, ProjectionTypeEnum, Vector},
+    types::{
+        DisplayModeEnum, GRAPHICS_VIEW_TYPE, ORTHOGRAPHIC_PROJECTION, Point, ProjectionTypeEnum,
+        Vector,
+    },
     wire::{CameraView, ViewInfo},
 };
 use oblikovati_foundation::DocumentId;
@@ -87,6 +90,34 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(())
     }
 
+    /// The camera and the display mode of the window `id`, and the change count of each document
+    /// that it shows. The picture of the window stays correct while these are equal.
+    ///
+    /// # Example
+    /// ```
+    /// let files = oblikovati_workspace::MemoryDocumentFiles::default();
+    /// assert!(oblikovati_workspace::Workspace::new(files).window_view(7).is_err());
+    /// ```
+    pub fn window_view(&self, id: u64) -> Result<WindowView, WorkspaceError> {
+        self.state.window_view(id)
+    }
+
+    /// Change the camera of the window `id`, also while another window is in front.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{CameraState, MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.set_window_camera(7, &CameraState::default()).is_err());
+    /// ```
+    pub fn set_window_camera(
+        &mut self,
+        id: u64,
+        camera: &CameraState,
+    ) -> Result<(), WorkspaceError> {
+        self.state.set_window_camera(id, camera)
+    }
+
     /// Close one of several windows; the document stays open.
     ///
     /// # Example
@@ -99,6 +130,9 @@ impl<F: DocumentFiles> Workspace<F> {
         self.state.close_view(document, index)
     }
 }
+
+/// The camera, the display mode, and the `(document, change count)` pairs of a window.
+type WindowView = (CameraState, DisplayModeEnum, Vec<(u64, u64)>);
 
 fn no_window(id: u64) -> WorkspaceError {
     WorkspaceError::NotFound(format!(
@@ -118,6 +152,51 @@ impl WorkspaceState {
     fn front_window(&self, document: DocumentId) -> Option<DocumentWindow> {
         let state = self.shell.stores.document_views.get(&document)?;
         windows_of(document, state).find(|window| window.active)
+    }
+
+    /// The document of a window, and the position of its view while another view is in front of it.
+    /// A document that never had a second window has its own identity as the window identity.
+    pub(crate) fn window_place(
+        &self,
+        id: u64,
+    ) -> Result<(DocumentId, Option<usize>), WorkspaceError> {
+        if let Ok((document, index)) = self.find_window(id) {
+            let front = self.shell.stores.document_views[&document].active_index;
+            return Ok((document, (index != front).then_some(index)));
+        }
+        let document = DocumentId::new(id).map_err(|_| no_window(id))?;
+        self.document(document).ok_or_else(|| no_window(id))?;
+        Ok((document, None))
+    }
+
+    fn window_view(&self, id: u64) -> Result<WindowView, WorkspaceError> {
+        let (document, back) = self.window_place(id)?;
+        let revision = self.generations_below(document);
+        let Some(index) = back else {
+            let (camera, _) = self.camera_for_document(document);
+            return Ok((camera, self.shown_display_mode(document), revision));
+        };
+        let view = &self.shell.stores.document_views[&document].views[index];
+        Ok((camera_of(&view.camera), view.display_mode, revision))
+    }
+
+    fn shown_display_mode(&self, document: DocumentId) -> DisplayModeEnum {
+        match self.active_document_id() == Some(document) {
+            true => self.display_mode(),
+            false => self.document_display_mode(document),
+        }
+    }
+
+    fn set_window_camera(&mut self, id: u64, camera: &CameraState) -> Result<(), WorkspaceError> {
+        let (document, back) = self.window_place(id)?;
+        let Some(index) = back else {
+            let (_, projection) = self.camera_for_document(document);
+            self.set_document_camera_view(document, &camera_view(camera, projection));
+            return Ok(());
+        };
+        let shown = &mut self.document_views(document).views[index].camera;
+        *shown = camera_view(camera, shown.projection);
+        Ok(())
     }
 
     fn find_window(&self, id: u64) -> Result<(DocumentId, usize), WorkspaceError> {
@@ -270,6 +349,15 @@ pub(crate) fn camera_view(camera: &CameraState, projection: ProjectionTypeEnum) 
         fov: camera.fov_degrees.to_radians(),
         projection,
     }
+}
+
+fn camera_of(view: &CameraView) -> CameraState {
+    let mut camera = CameraState {
+        orthographic: view.projection == ORTHOGRAPHIC_PROJECTION,
+        ..CameraState::default()
+    };
+    point_camera(&mut camera, view);
+    camera
 }
 
 fn point_camera(camera: &mut CameraState, view: &CameraView) {

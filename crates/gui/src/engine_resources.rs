@@ -15,7 +15,17 @@ impl GuiFrameEngine {
             .document_tabs
             .previews
             .frame_resources(&self.resources)?;
+        self.resources = self
+            .document_tabs
+            .tiles
+            .frame_resources(self.resources.clone())?;
         capture_frame(self.context.render(), extent, &self.resources)
+    }
+
+    /// Show the view of a window that is behind the one in front, while the windows are tiled.
+    /// Example: `engine.receive_window_picture(tile.window, picture)` after an offscreen render.
+    pub fn receive_window_picture(&mut self, window: u64, picture: crate::GuiAtlas) {
+        self.document_tabs.tiles.receive_picture(window, picture);
     }
 
     /// Report whether the tab preview can use the next frame.

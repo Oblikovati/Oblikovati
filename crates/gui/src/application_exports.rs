@@ -9,6 +9,7 @@ pub use crate::application::document_creation::{
     },
 };
 pub use crate::application::document_opening::GuiInspectedFile;
+pub use crate::application::document_tabs::tiles::{GuiWindowArrangement, GuiWindowTile};
 pub use crate::application::document_tabs::windows::{GuiDocumentWindow, active_window_name};
 pub use crate::application::home_recent_documents::{GuiRecentAction, GuiRecentDocument};
 pub use crate::application::quick_access_toolbar::plane_selection::{

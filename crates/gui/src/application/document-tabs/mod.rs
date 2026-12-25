@@ -6,6 +6,8 @@ mod preview_placement;
 pub(crate) mod previews;
 #[path = "properties.rs"]
 pub(crate) mod properties;
+#[path = "tiles.rs"]
+pub(crate) mod tiles;
 #[path = "windows.rs"]
 pub(crate) mod windows;
 use crate::accessible_controls::AccessibleControls;
@@ -42,12 +44,17 @@ fn document_rows(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAct
         }
     }
 }
-/// One document shows at a time for now, so window arrangements are offered muted with the reason.
-fn arrangement_rows(ui: &Ui) {
-    for label in ["Arrange", "Horizontal Tile", "Vertical Tile", "Restore All"] {
-        ui.menu_row_config(label).enabled(false).build();
-        if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-            ui.tip_text("This command is not available in this build.");
+/// The windows can share the document area when there is more than one.
+fn arrangement_rows(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+    for (label, arrangement) in tiles::GuiWindowArrangement::ROWS {
+        let action = GuiShellAction::ArrangeWindows(arrangement);
+        let enabled = action.enabled(state);
+        if ui.menu_row_config(label).enabled(enabled).build() {
+            actions.push(action);
+        }
+        let flags = imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED;
+        if !enabled && ui.is_item_hovered_with_flags(flags) {
+            ui.tip_text("Open a second document window first.");
         }
     }
 }
@@ -91,7 +98,7 @@ pub(crate) fn document_list_control(
             }
             drop(border);
             if let Some(_menu) = ui.popup_menu(DOCUMENT_LIST_MENU) {
-                arrangement_rows(ui);
+                arrangement_rows(ui, state, actions);
                 ui.separator();
                 document_rows(ui, state, actions);
                 ui.separator();
@@ -134,6 +141,8 @@ impl WindowSwitcher {
             actions.push(GuiShellAction::ShowHome);
         }
         document_rows(ui, state, actions);
+        ui.separator();
+        arrangement_rows(ui, state, actions);
         ui.separator();
         if ui.menu_row("More Windows...") {
             self.opening = true;

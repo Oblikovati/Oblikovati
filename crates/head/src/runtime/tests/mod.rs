@@ -94,6 +94,7 @@ mod viewport_menu_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod viewport_pick_tests;
 mod window_chrome_tests;
+mod window_tile_tests;
 mod wire_server_tests;
 mod workflow_tests;
 

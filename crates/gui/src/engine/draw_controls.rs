@@ -101,7 +101,7 @@ impl GuiFrameEngine {
         self.dock_lifecycle.reconcile_native_tabs(ui)?;
         let logical =
             std::array::from_fn(|axis| request.extent[axis] as f32 / request.layout_scale()[axis]);
-        let area = crate::application::workspace_docking::draw(
+        let whole_area = crate::application::workspace_docking::draw(
             ui,
             self.workspace.outer_area(logical, band_height),
             &mut self.workspace,
@@ -109,6 +109,9 @@ impl GuiFrameEngine {
             band_height,
             seed_asset_dock,
         );
+        let area =
+            self.document_tabs
+                .place_windows(whole_area, &request.commands, self.home.active);
         let dimension_positions = self
             .workspace
             .object_visibility
@@ -119,7 +122,7 @@ impl GuiFrameEngine {
             ui,
             request,
             &self.workspace,
-            (area, &self.icons.presentation),
+            (whole_area, &self.icons.presentation),
             &mut self.home,
             &mut selected,
         );
@@ -139,7 +142,7 @@ impl GuiFrameEngine {
         self.ribbon.draw_aux_docks(
             ui,
             request,
-            (band_height, (!self.home.active).then_some(area)),
+            (band_height, (!self.home.active).then_some(whole_area)),
             &mut selected,
         );
         let parameter_actions = self.parameter_editor.panel(ui);
@@ -177,6 +180,9 @@ impl GuiFrameEngine {
             self.workspaces
                 .panel(ui, &request.commands, area, detached, &mut selected);
         }
+        self.document_tabs
+            .tiles
+            .panel(ui, &request.commands, &mut selected);
         self.plane_selection
             .take_browser_choice(&mut self.workspace, &mut selected);
         self.plane_selection.panel(
@@ -248,6 +254,7 @@ impl GuiFrameEngine {
         );
         let cancelled_pick = self.ribbon.cancel_unrouted_model_pick(&selected);
         home_follows_actions(&mut self.home, &selected);
+        self.document_tabs.tiles.take_arrangement(&mut selected);
         self.known_documents.clone_from(&request.commands.documents);
         self.known_document_type = request.commands.document_type;
         self.workspaces.note_created(&selected);
@@ -301,6 +308,10 @@ impl GuiFrameEngine {
             sketch_double_click: doubled,
             activity,
             document_area: area.framebuffer_region(request.layout_scale(), request.extent),
+            window_tiles: self
+                .document_tabs
+                .tiles
+                .output(request.layout_scale(), request.extent),
         })
     }
 }

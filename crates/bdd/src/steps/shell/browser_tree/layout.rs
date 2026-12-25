@@ -143,9 +143,16 @@ fn tabs_share_row(world: &mut BddWorld) {
     }
     let file = nodes(world).into_iter().find(|it| it.name == "File");
     let file = file.expect("the File button");
-    assert_near("File", center(&file)[1], row + ribbon_tab(world, "View")[3] / 2);
+    assert_near(
+        "File",
+        center(&file)[1],
+        row + ribbon_tab(world, "View")[3] / 2,
+    );
     let undo = place(&await_control(world, "button", "Undo"));
-    assert!(undo[1] + undo[3] <= row + 2, "expected {undo:?} above {row}");
+    assert!(
+        undo[1] + undo[3] <= row + 2,
+        "expected {undo:?} above {row}"
+    );
 }
 
 #[then("the Tools ribbon tab appears once in that row")]

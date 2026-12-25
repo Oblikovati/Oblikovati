@@ -126,12 +126,16 @@ fn geometry_has_color(world: &mut BddWorld, step: &Step) {
         *green > red.saturating_add(50) && *blue > red.saturating_add(50)
     };
     eventually("color of the model", || {
-        let picture = crate::steps::drawing::frame_probe::pictures_at(world, &[area], 160).remove(0);
+        let picture =
+            crate::steps::drawing::frame_probe::pictures_at(world, &[area], 160).remove(0);
         let count = picture.iter().filter(is_colored).count();
-        let message = || format!("{:?}: expected 20 or more points of an edge in the selection color, got {count}", step.value);
-        (count >= 20)
-            .then_some(())
-            .ok_or_else(message)
+        let message = || {
+            format!(
+                "{:?}: expected 20 or more points of an edge in the selection color, got {count}",
+                step.value
+            )
+        };
+        (count >= 20).then_some(()).ok_or_else(message)
     });
 }
 

@@ -116,7 +116,11 @@ impl RibbonView {
     pub(super) fn has_context_menu(&self) -> bool {
         let mut menus = self.menus().into_iter();
         // A command that has no other choice has only the rows of its place.
-        let own = ["Show Panels", "Move to Main Panel", "Move to Expanded Panel"];
+        let own = [
+            "Show Panels",
+            "Move to Main Panel",
+            "Move to Expanded Panel",
+        ];
         menus.any(|rows| rows.iter().any(|it| own.contains(&&*it.name)))
     }
 
