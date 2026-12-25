@@ -68,6 +68,24 @@ impl Obstacles {
         Ok(Some(own))
     }
 
+    /// The shortest side of the solids that can stop each other. A motion with steps of this length
+    /// does not go through one of them.
+    pub(crate) fn least_side(&self) -> Result<Option<f64>, DomainError> {
+        let mut least: Option<f64> = None;
+        let own = self.all.iter().filter(|own| self.is_in_a_set(own.body));
+        for (part, _) in own.flat_map(|own| &own.parts) {
+            if let Some(side) = part.least_solid_side()? {
+                least = Some(least.map_or(side, |other| other.min(side)));
+            }
+        }
+        Ok(least)
+    }
+
+    fn is_in_a_set(&self, body: u64) -> bool {
+        let sets = self.sets.as_ref();
+        sets.is_none_or(|sets| sets.iter().any(|members| members.contains(&body)))
+    }
+
     /// True when a driven component has a common volume with another component. A pair that keeps
     /// its relative placement is not examined, because a press fit does not stop a motion. Contact
     /// without a common volume is not a collision.

@@ -2,6 +2,7 @@
 //! Exhaustive Assembly `FeatureSlice` / `CommandSlice` registry and wire entrypoint.
 
 mod component_copies;
+mod contact_motion;
 mod joint_definition;
 mod joint_motion;
 mod pattern_layout;

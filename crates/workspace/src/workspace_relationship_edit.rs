@@ -167,6 +167,30 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok((solved, picture))
     }
 
+    /// The placement of a component of the assembly in front on the straight way to `to` where a
+    /// contact set stops it, or `to` when nothing stops it (#4391).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let to = oblikovati_api::types::Matrix::default();
+    /// assert!(ws.reach_before_contact(1, &to).is_err(), "no assembly is in front");
+    /// ```
+    pub fn reach_before_contact(
+        &mut self,
+        component: u64,
+        to: &Matrix,
+    ) -> Result<Matrix, WorkspaceError> {
+        let assembly = self.active_document_id().ok_or_else(|| {
+            WorkspaceError::Invalid(format!("move component {component}: expected an assembly"))
+        })?;
+        let sources = self.state.assembly_sources(assembly);
+        let document = self.state.require_assembly(assembly)?.document();
+        let found = AssemblyCommandSlice::reach_before_contact(document, &sources, component, to)?;
+        Ok(found)
+    }
+
     fn solved_copy(
         &self,
         assembly: DocumentId,

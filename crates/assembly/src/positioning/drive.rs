@@ -88,6 +88,17 @@ pub(crate) fn contact_stops(
     is_hit(contact.as_ref(), &now)
 }
 
+/// The longest step of a motion that finds each contact, or none when no contact set can stop a
+/// component.
+pub(crate) fn contact_step(
+    doc: &AssemblyDocument,
+    components: &ComponentSnapshotRegistry,
+) -> Result<Option<f64>, DomainError> {
+    let start = Placements::read(doc)?;
+    let contact = Obstacles::of_contact_sets(doc, components, &start, &[])?;
+    contact.map_or(Ok(None), |all| all.least_side())
+}
+
 fn moved_between(
     before: &AssemblyDocument,
     after: &AssemblyDocument,
