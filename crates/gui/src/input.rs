@@ -41,6 +41,8 @@ pub struct GuiInputCapture {
     /// A popup or the Customize dialog had the keys at any point of this frame; Escape is its
     /// own, not the running command's.
     pub popup: bool,
+    /// A chosen row of the browser follows the arrow keys, thus they do not turn the view.
+    pub arrows: bool,
 }
 pub(crate) fn validate_input(event: &GuiInputEvent, scale: [f32; 2]) -> Result<(), String> {
     let valid = match event {
@@ -106,6 +108,7 @@ pub(crate) fn input_capture(io: &Io) -> GuiInputCapture {
         keyboard: io.want_capture_keyboard,
         text: io.want_text_input,
         popup: false,
+        arrows: false,
     }
 }
 #[cfg(test)]
