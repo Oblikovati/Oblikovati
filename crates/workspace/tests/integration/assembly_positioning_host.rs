@@ -15,12 +15,12 @@ use serde_json::{Value, json};
 
 /// Two cubes of 1 cm in an assembly, both from one part with the parameter `size`. The first one
 /// is at the origin and grounded, the second one is at (5, 3, 7).
-struct Bench {
-    workspace: Workspace<MemoryDocumentFiles>,
+pub(crate) struct Bench {
+    pub(crate) workspace: Workspace<MemoryDocumentFiles>,
     guids: SeqGuids,
     part: u64,
     assembly: u64,
-    cubes: [u64; 2],
+    pub(crate) cubes: [u64; 2],
 }
 
 fn cube_part(host: &WorkspaceHost<'_, MemoryDocumentFiles>) -> u64 {
@@ -39,7 +39,7 @@ fn cube_part(host: &WorkspaceHost<'_, MemoryDocumentFiles>) -> u64 {
 }
 
 impl Bench {
-    fn open() -> Self {
+    pub(crate) fn open() -> Self {
         let mut workspace = Workspace::new(MemoryDocumentFiles::default());
         let mut guids = SeqGuids::default();
         let host = WorkspaceHost::new(&mut workspace, &mut guids, "test");
@@ -61,7 +61,7 @@ impl Bench {
         }
     }
 
-    fn call(&mut self, method: &str, request: Value) -> Value {
+    pub(crate) fn call(&mut self, method: &str, request: Value) -> Value {
         let host = WorkspaceHost::new(&mut self.workspace, &mut self.guids, "test");
         call(&host, method, request)
     }
@@ -86,7 +86,7 @@ impl Bench {
     }
 
     /// Put the lower face of the second cube on the upper face of the first one.
-    fn stack(&mut self, offset: f64) -> Value {
+    pub(crate) fn stack(&mut self, offset: f64) -> Value {
         let (top, bottom) = (self.face([0.5, 0.5], 100.0), self.face([5.5, 3.5], -100.0));
         let mate = json!({"a": top, "b": bottom, "offset": offset, "solution": "opposed"});
         self.call(METHOD_ASSEMBLY_CONSTRAINTS_ADD_MATE, mate)["constraint"].clone()
@@ -101,7 +101,7 @@ impl Bench {
         [3, 7, 11].map(|cell| info.transform.cells[cell])
     }
 
-    fn assert_second_at(&mut self, expected: [f64; 3]) {
+    pub(crate) fn assert_second_at(&mut self, expected: [f64; 3]) {
         let actual = self.position(1);
         let is_near = (0..3).all(|axis| (actual[axis] - expected[axis]).abs() < 1e-7);
         assert!(is_near, "{actual:?}, expected {expected:?}");
