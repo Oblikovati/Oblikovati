@@ -3,17 +3,16 @@
 
 use super::common_relationship_suppression::create_origin_plane_mate_gui;
 use crate::{
+    a11y::A11yNode,
     steps::assembly::helpers::{
         assert_widget_absent, click_widget_live, ensure_assembly_document, list_occurrences,
         open_assembly_fixture, record_wire, wait_for_widget,
     },
+    steps::expect,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::{
-    json::EmptyObject,
-    wire::{AddFlushArgs, AddJointArgs, AddMateArgs, ConstraintGeomRef},
-};
+use oblikovati_api::wire::{AddFlushArgs, AddJointArgs, AddMateArgs, ConstraintGeomRef};
 
 fn occ_ids(world: &BddWorld) -> (u64, u64) {
     let occs = list_occurrences(world);
@@ -134,7 +133,8 @@ fn given_rotational_joint_conflict_assembly(world: &mut BddWorld) {
         world,
         "fixtures/cad/rigid-assembly-separated-relative-candidate.oad",
     );
-    super::assembly_joint_dialog::create_joint_gui(world, "Rigid", None, None);
+    // The gap of 5 mm contradicts a Rotational joint of the same origins.
+    super::assembly_joint_dialog::create_joint_gui(world, "Rigid", Some(5.0), None);
 }
 
 #[given(
@@ -156,8 +156,8 @@ fn given_placement_window_open_with_refs(
     click_widget_live(world, ribbon_btn);
     wait_for_widget(world, &placement);
     if placement == "Place Constraint" {
-        click_widget_live(world, &format!("YZ Plane ({})", occs[0].name));
-        click_widget_live(world, &format!("YZ Plane ({})", occs[1].name));
+        click_widget_live(world, "XY Plane");
+        click_widget_live(world, &format!("XY Plane ({})", occs[1].name));
     } else {
         click_widget_live(world, &format!("YZ Plane ({})", occs[1].name));
         click_widget_live(world, &format!("YZ Plane ({})", occs[0].name));
@@ -174,9 +174,7 @@ fn given_relationship_type_and_value(world: &mut BddWorld, configuration: String
     match configuration.as_str() {
         "Angle at 30 degrees" => {
             click_widget_live(world, "Angle");
-            let occs = list_occurrences(world);
-            click_widget_live(world, &format!("YZ Plane ({})", occs[0].name));
-            click_widget_live(world, &format!("YZ Plane ({})", occs[1].name));
+            super::assembly_joint_dialog::replace_field_text(world, "Angle", "30 deg");
         }
         "Rotational joint" => {
             click_widget_live(world, "Type:");
@@ -212,12 +210,13 @@ fn then_warning_closes_and_placement_available(world: &mut BddWorld, placement: 
 fn then_retained_state_in_placement_window(world: &mut BddWorld, retained: String) {
     match retained.as_str() {
         "two references and 30 degree Angle" => {
-            wait_for_widget(world, "Place Constraint");
-            wait_for_widget(world, "Angle");
+            expect::field_value(world, "Angle", "30 deg");
+            // OK is on only while both references are selected.
+            expect::widget_enabled(world, &["OK"], true);
         }
         "Rotational type and joint preview" => {
-            wait_for_widget(world, "Place Joint");
-            wait_for_widget(world, "Rotational");
+            wait_for_widget(world, "Type: Rotational");
+            expect::widget_enabled(world, &["OK"], true);
         }
         other => panic!("unexpected retained state: {other}"),
     }
@@ -249,68 +248,94 @@ fn given_confirming_transitional_opened_conflict(world: &mut BddWorld) {
     click_widget_live(world, "Constrain");
     wait_for_widget(world, "Place Constraint");
     click_widget_live(world, "Transitional");
-    click_widget_live(world, &format!("X Axis ({})", occs[0].name));
-    click_widget_live(world, &format!("X Axis ({})", occs[1].name));
+    // A Transitional constraint holds two surfaces together. The rigid joint keeps these two at a
+    // right angle.
+    click_widget_live(world, &format!("YZ Plane ({})", occs[0].name));
+    click_widget_live(world, &format!("XZ Plane ({})", occs[1].name));
     click_widget_live(world, "OK");
     wait_for_widget(world, "Diagnose the relationship");
 }
 
+const ANALYSIS: &str = "Relationship Conflict Analysis";
+
+/// The rows of the tree in the analysis window; the browser can have rows with the same names.
+fn analysis_rows(world: &BddWorld) -> Vec<A11yNode> {
+    let window = wait_for_widget(world, ANALYSIS);
+    let [left, top, width, height] = window.bounds.expect("the analysis window has an area");
+    let is_inside = |node: &A11yNode| {
+        node.center().is_some_and(|[x, y]| {
+            (left..left + width).contains(&x) && (top..top + height).contains(&y)
+        })
+    };
+    let nodes = world.query_widgets().expect("query the analysis window");
+    let rows = nodes.into_iter().filter(|node| node.role == "tree item");
+    rows.filter(is_inside).collect()
+}
+
 #[then("the Relationship Conflict Analysis window opens")]
 fn then_diagnose_window_opens(world: &mut BddWorld) {
-    wait_for_widget(world, "Relationship Conflict Analysis");
+    expect::panel_open(world, &[ANALYSIS], true);
 }
 
 #[then("its tree groups connected components and their relationships")]
 fn then_diagnose_tree_groups_components(world: &mut BddWorld) {
-    wait_for_widget(world, "Relationship Conflict Analysis");
     let occs = list_occurrences(world);
-    assert!(
-        occs.len() >= 2,
-        "expected at least two connected components in conflict analysis tree"
-    );
-    wait_for_widget(world, &occs[0].name);
-    wait_for_widget(world, &occs[1].name);
+    let names: Vec<String> = analysis_rows(world)
+        .into_iter()
+        .map(|row| row.name)
+        .collect();
+    let mut groups = Vec::new();
+    for occ in occs.iter().take(2) {
+        let at = names.iter().position(|name| *name == occ.name);
+        groups.push(at.unwrap_or_else(|| panic!("no component {:?} in {names:?}", occ.name)));
+    }
+    // Each component has its relationships below it.
+    let first = &names[groups[0] + 1..groups[1]];
+    let second = &names[groups[1] + 1..];
+    for own in [first, second] {
+        let has_joint = own.iter().any(|name| name.starts_with("Rigid"));
+        assert!(
+            has_joint,
+            "expected the Rigid joint in {own:?} of {names:?}"
+        );
+    }
 }
 
 #[then("the solve result shows a red failure mark")]
 fn then_diagnose_solve_failed(world: &mut BddWorld) {
-    wait_for_widget(world, "Relationship Conflict Analysis");
-    let health = world
-        .client()
-        .expect("wire client")
-        .assembly_constraints()
-        .health(&EmptyObject::default())
-        .expect("assemblyConstraints.health should succeed");
-    assert!(
-        !health.status.is_empty(),
-        "expected constraint health status from solver"
-    );
+    expect::text_shown(world, &["Solve result: failed"]);
+    expect::red_text(world, "Solve result: failed");
 }
 
 #[then("Suppress broken relationships is selected and Delete broken relationships is available")]
 fn then_diagnose_suppress_selected_delete_available(world: &mut BddWorld) {
-    wait_for_widget(world, "Relationship Conflict Analysis");
-    wait_for_widget(world, "Suppress broken relationships");
-    wait_for_widget(world, "Delete broken relationships");
+    expect::radio_chosen(world, "Suppress broken relationships");
+    expect::widget_checked(world, &["Delete broken relationships"], false);
+    expect::widget_enabled(world, &["Delete broken relationships"], true);
 }
 
 #[then("Display only conflicting relationships is initially unchecked")]
 fn then_diagnose_only_conflicting_unchecked(world: &mut BddWorld) {
-    wait_for_widget(world, "Relationship Conflict Analysis");
-    wait_for_widget(world, "Display only conflicting relationships");
+    expect::widget_checked(world, &["Display only conflicting relationships"], false);
 }
 
 #[then(
     "the tree displays the conflicting Transitional relationship under both connected component paths"
 )]
 fn then_diagnose_displays_transitional_under_both(world: &mut BddWorld) {
-    wait_for_widget(world, "Relationship Conflict Analysis");
-    wait_for_widget(world, "Transitional");
+    expect::widget_checked(world, &["Display only conflicting relationships"], true);
+    let rows = analysis_rows(world);
+    let is_it = |row: &&A11yNode| row.name.starts_with("Transitional") && row.value == "conflict";
+    let found = rows.iter().filter(is_it).count();
+    assert_eq!(
+        found, 2,
+        "expected Transitional below both components: {rows:?}"
+    );
 }
 
 #[then("the Transitional browser entry remains marked with a warning")]
 fn then_transitional_marked_with_warning(world: &mut BddWorld) {
-    wait_for_widget(world, "Transitional");
+    expect::field_value(world, "Transitional:1", "(conflict)");
 }
 
 #[given(
@@ -344,11 +369,13 @@ fn given_place_constraint_captured_refs(world: &mut BddWorld) {
     wait_for_widget(world, "2");
     let occs = list_occurrences(world);
     if world.find_widget("3").is_ok() {
+        // The mirror image of a YZ plane in an XY plane is a YZ plane, thus an XZ plane conflicts.
         click_widget_live(world, &format!("YZ Plane ({})", occs[0].name));
-        click_widget_live(world, &format!("YZ Plane ({})", occs[1].name));
-        click_widget_live(world, &format!("XZ Plane ({})", occs[0].name));
+        click_widget_live(world, &format!("XZ Plane ({})", occs[1].name));
+        click_widget_live(world, &format!("XY Plane ({})", occs[0].name));
     } else {
+        // The rigid joint holds these axes at a right angle.
         click_widget_live(world, &format!("X Axis ({})", occs[0].name));
-        click_widget_live(world, &format!("X Axis ({})", occs[1].name));
+        click_widget_live(world, &format!("Y Axis ({})", occs[1].name));
     }
 }
