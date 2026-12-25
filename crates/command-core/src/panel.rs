@@ -215,6 +215,10 @@ pub struct PropertyPanelSpec {
     pub locked_fields: BTreeSet<String>,
     /// The values that empty fields have now, such as a size that follows the pointer.
     pub live_values: BTreeMap<String, String>,
+    /// The parameters of the document that a quantity field can name: name, dimension, and value.
+    pub parameters: Vec<(String, Dimension, String)>,
+    /// Choice fields that the user wants as a list, and not as a row of icons.
+    pub list_fields: BTreeSet<String>,
 }
 
 impl PropertyPanelSpec {
@@ -236,6 +240,8 @@ impl PropertyPanelSpec {
             has_small_tables: false,
             locked_fields: BTreeSet::new(),
             live_values: BTreeMap::new(),
+            parameters: Vec::new(),
+            list_fields: BTreeSet::new(),
         }
     }
 

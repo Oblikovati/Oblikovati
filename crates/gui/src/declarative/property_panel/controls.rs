@@ -3,7 +3,8 @@
 
 use super::{
     CustomViewDrawer, PropertyPanelEvent,
-    inputs::{FieldStates, draw_text_input},
+    choices::draw_choice,
+    inputs::{FieldStates, draw_quantity_input, draw_text_input},
 };
 use crate::accessible_controls::AccessibleControls;
 use imgui::{CollapsingHeader, StyleColor, Ui};
@@ -102,7 +103,10 @@ pub(super) fn draw_controls(
     for control in &mut section.controls {
         let _state = ui.begin_disabled(fields.disabled.contains(control.id()));
         let _refused = fields.refusal_color(ui, control.id());
-        if !draw_text_input(ui, control, fields, events) {
+        let is_drawn = draw_text_input(ui, control, fields, events)
+            || draw_quantity_input(ui, control, fields.parameters, events)
+            || draw_choice(ui, control, fields.lists, events);
+        if !is_drawn {
             draw_control(ui, control, active_selector, custom_drawer, events);
         }
     }
@@ -130,22 +134,6 @@ fn draw_control(
             active_selector,
             events,
         ),
-        PanelControlSpec::QuantityInput {
-            id,
-            label,
-            expression,
-            parameter_menu,
-            ..
-        } => {
-            super::inputs::draw_quantity_input(ui, (id, label), expression, *parameter_menu, events)
-        }
-        PanelControlSpec::EnumChoice {
-            id,
-            label,
-            options,
-            selected,
-            radio,
-        } => draw_enum_choice(ui, id, label, options, selected, *radio, events),
         other => draw_simple_control(ui, other, custom_drawer, events),
     }
 }
@@ -247,100 +235,6 @@ fn draw_selector(
 fn draw_clear_button(ui: &Ui, id: &str, label: &str) -> bool {
     ui.same_line();
     ui.sign_button(format!("x##clear-{id}"), &format!("Clear {label}"), [0.; 2])
-}
-
-fn draw_enum_choice(
-    ui: &Ui,
-    id: &str,
-    label: &str,
-    options: &[String],
-    selected: &mut String,
-    radio: bool,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    if radio {
-        draw_radio_choice(ui, id, label, options, selected, events);
-        return;
-    }
-    draw_combo_choice(ui, id, label, options, selected, events);
-}
-
-fn draw_radio_choice(
-    ui: &Ui,
-    id: &str,
-    label: &str,
-    options: &[String],
-    selected: &mut String,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    ui.plain_text(label);
-    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, label, true);
-    for (idx, opt) in options.iter().enumerate() {
-        if idx > 0 {
-            continue_line(ui, opt);
-        }
-        draw_radio_option(ui, id, idx, opt, selected, events);
-    }
-}
-
-/// Stay on this line while the next option fits in the panel.
-fn continue_line(ui: &Ui, option: &str) {
-    ui.same_line();
-    let mark = ui.frame_height() + ui.clone_style().item_inner_spacing[0];
-    if ui.content_region_avail()[0] < mark + ui.calc_text_size(option)[0] {
-        ui.new_line();
-    }
-}
-
-fn push_choice_event(
-    id: &str,
-    opt: &str,
-    selected: &mut String,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    *selected = opt.to_owned();
-    events.push(PropertyPanelEvent::FieldChanged {
-        field_id: id.to_owned(),
-        value: PanelValue::Choice(opt.to_owned()),
-    });
-}
-
-fn draw_radio_option(
-    ui: &Ui,
-    id: &str,
-    idx: usize,
-    opt: &str,
-    selected: &mut String,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    let is_selected = selected == opt;
-    let clicked = ui.radio_row(format!("{opt}##rad-{id}-{idx}"), is_selected);
-    let checked = Some(is_selected || clicked);
-    let role = crate::GuiAccessibleRole::RadioButton;
-    crate::accessibility::record_last_item_checked(ui, role, opt, true, checked);
-    if clicked {
-        push_choice_event(id, opt, selected, events);
-    }
-}
-
-fn draw_combo_choice(
-    ui: &Ui,
-    id: &str,
-    label: &str,
-    options: &[String],
-    selected: &mut String,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    ui.set_next_item_width(160.);
-    let mut current = options.iter().position(|o| o == selected).unwrap_or(0);
-    let shown = options.get(current).map_or("", String::as_str);
-    let list = ui.drop_list(format!("{label}##cmb-{id}"), shown);
-    // Each option is an accessible row, thus the list must show all of them.
-    let list = list.flags(imgui::ComboBoxFlags::HEIGHT_LARGEST);
-    let changed = list.choose(&mut current, options);
-    if changed && let Some(chosen) = options.get(current) {
-        push_choice_event(id, chosen, selected, events);
-    }
 }
 
 pub(super) fn draw_lifecycle_actions(

@@ -159,7 +159,7 @@ pub(super) fn click(
 }
 
 /// Click the widget `label`, and give the events of the panel.
-fn click_events(
+pub(super) fn click_events(
     panel: &mut GenericPropertyPanel,
     ctx: &mut imgui::Context,
     label: &str,

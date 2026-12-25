@@ -63,6 +63,7 @@ pub mod native_loop;
 mod navigation;
 mod origin_items;
 mod panel_dispatch;
+mod panel_parameters;
 mod parameter_projection;
 mod part_panel_picks;
 mod part_panels;
@@ -261,6 +262,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sync_display_options();
         self.note_open_files();
         let _ = self.sync_display_from_workspace()?;
+        self.offer_panel_parameters();
         self.refresh_feature_preview()?;
         self.refresh_sketch_preview();
         Ok(gui_events)

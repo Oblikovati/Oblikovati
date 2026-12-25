@@ -2,10 +2,12 @@
 //! Generic `PropertyPanelRenderer` driving Create & Edit feature panels from
 //! `oblikovati_command_core::PropertyPanelSpec` with zero per-feature dialog structs.
 
+mod choices;
 mod controls;
 pub(super) mod diagnostics;
 mod inputs;
 mod pages;
+mod parameter_menu;
 mod table;
 mod triggers;
 mod values;
@@ -35,6 +37,13 @@ pub enum PropertyPanelEvent {
         kind: SelectorKind,
     },
     PresetSelected(String),
+    /// The user wants a choice field as a list, or as a row of icons. The panel keeps it.
+    SelectorStyle {
+        field_id: String,
+        is_list: bool,
+    },
+    /// Show the table with the parameters of the document.
+    OpenParameters,
     Apply,
     Ok,
     /// Enter in a field of a panel that can be accepted. A sketch tool uses Enter for its sizes,
@@ -109,6 +118,8 @@ pub struct GenericPropertyPanel {
     bounds: Option<[[f32; 2]; 2]>,
     /// The state of the Preview box; a panel that makes no feature has none.
     preview: Option<bool>,
+    /// The choice fields that the user wants as a list, in the panels of all features.
+    list_fields: std::collections::BTreeSet<String>,
 }
 
 impl DockableWindow for GenericPropertyPanel {}
@@ -406,6 +417,7 @@ impl GenericPropertyPanel {
         let (window, size) = pages::window_for(spec);
         let title = format!("{}###{window}", spec.title);
         let _ = self.open.set_title(&title);
+        spec.list_fields.clone_from(&self.list_fields);
         let mut open = true;
         crate::widget_abi::window_size(ui, size, imgui::Condition::FirstUseEver);
         if let Some(corner) = self.first_corner {
@@ -421,6 +433,7 @@ impl GenericPropertyPanel {
             }
             PropertyPanelRenderer::draw_spec(ui, spec, sel, custom_drawer, events);
         });
+        choices::take_styles(events, &mut self.list_fields);
         open
     }
 }

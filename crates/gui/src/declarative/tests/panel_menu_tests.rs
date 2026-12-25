@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The menus of the fields: the parameters of a quantity, and the style of a choice (#4424).
+use super::panel_tests::{click, click_events, draw_once, small_context};
+use super::{full_test_panel_spec, *};
+use crate::GuiAccessibleRole;
+
+fn open_panel() -> GenericPropertyPanel {
+    let mut spec = full_test_panel_spec();
+    spec.presets.clear();
+    let mut panel = GenericPropertyPanel::default();
+    panel.open(spec);
+    panel
+}
+
+#[test]
+fn the_menu_of_a_quantity_lists_the_parameters_of_its_dimension() {
+    let (mut panel, mut ctx) = (open_panel(), small_context());
+    let named = |name: &str, dimension, value: &str| (name.to_owned(), dimension, value.to_owned());
+    panel.offer_parameters(vec![
+        named("Depth", Dimension::Length, "4 mm"),
+        named("Slope", Dimension::Angle, "5 deg"),
+    ]);
+    click(&mut panel, &mut ctx, "Distance menu");
+    let list = click(&mut panel, &mut ctx, "List Parameters");
+    assert!(!list.iter().any(|it| it.label.starts_with("Slope")));
+    let events = click_events(&mut panel, &mut ctx, "Depth = 4 mm");
+    let expected = PropertyPanelEvent::FieldChanged {
+        field_id: "distance".into(),
+        value: PanelValue::Expression("Depth".into()),
+    };
+    assert_eq!(events, [expected]);
+}
+
+#[test]
+fn the_menu_of_a_quantity_opens_the_parameter_table() {
+    let (mut panel, mut ctx) = (open_panel(), small_context());
+    click(&mut panel, &mut ctx, "Distance menu");
+    let events = click_events(&mut panel, &mut ctx, "Parameters");
+    assert_eq!(events, [PropertyPanelEvent::OpenParameters]);
+}
+
+#[test]
+fn a_row_of_icons_becomes_a_list_and_stays_one_for_the_next_feature() {
+    let (mut panel, mut ctx) = (open_panel(), small_context());
+    click(&mut panel, &mut ctx, "Operation menu");
+    let events = click_events(&mut panel, &mut ctx, "Dropdown");
+    assert!(events.is_empty(), "the panel keeps the style: {events:?}");
+    let mut spec = full_test_panel_spec();
+    spec.title = "Revolve".into();
+    panel.open(spec);
+    draw_once(&mut panel, &mut ctx);
+    let widgets = draw_once(&mut panel, &mut ctx);
+    let has_buttons = widgets
+        .iter()
+        .any(|it| it.role == GuiAccessibleRole::RadioButton);
+    assert!(!has_buttons, "{widgets:?}");
+    let list = widgets.iter().find(|it| it.label == "Operation");
+    assert_eq!(list.unwrap().value.as_deref(), Some("Join"));
+    click(&mut panel, &mut ctx, "Operation menu");
+    let after = click(&mut panel, &mut ctx, "Icons");
+    let buttons = after
+        .iter()
+        .filter(|it| it.role == GuiAccessibleRole::RadioButton);
+    assert_eq!(buttons.count(), 3);
+}
+
+/// Without icons for all options the style would have no effect.
+#[test]
+fn a_list_without_icons_has_no_style_menu() {
+    let (mut panel, mut ctx) = (open_panel(), small_context());
+    draw_once(&mut panel, &mut ctx);
+    let widgets = draw_once(&mut panel, &mut ctx);
+    assert!(!widgets.iter().any(|it| it.label == "Direction menu"));
+}
