@@ -59,7 +59,8 @@ pub(crate) fn origin_row(
     let selected =
         view.selected_origin_row == Some(row) || view.extra_origin_highlights.contains(&row);
     let clicked = ui.choice_row_config(label).selected(selected).build();
-    crate::accessibility::record_tree_item(ui, label, true);
+    let role = crate::GuiAccessibleRole::TreeItem;
+    crate::accessibility::record_last_item_checked(ui, role, label, true, Some(selected));
     if clicked {
         choose_origin_row(state, view, row, actions);
         let picked_plane = origin_plane_at_row(row);

@@ -72,55 +72,22 @@ fn block_part(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);
 }
 
-#[given("the Origin branch is expanded")]
-#[given("the Origin folder is expanded with its planes, axes and center point visible as rows")]
-fn origin_rows_shown(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
-    ops::assert_ui_contains_any(
-        world,
-        &["Origin", "XY Plane", "Center Point"],
-        "origin_rows_shown",
-    );
-}
-
-#[then("the branch shows three origin planes, three origin axes and a center point")]
-#[then("the origin planes, axes and center point are visible again")]
-#[then("the reference rows are visible again")]
-#[then("the Origin folder remains expanded with its direct reference rows visible")]
-fn origin_rows_shown_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
-}
-
 #[given("its browser has expanded representation, origin and extrusion branches")]
 fn expanded_browser_branches(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);
 }
 
 #[when("I click the Origin branch expansion control")]
-#[when("the user clicks the Origin branch expansion control")]
 #[when("I click the Origin branch expansion control again")]
-#[when("the user clicks the Origin branch expansion control again")]
 #[when("I click the Origin expansion control")]
-#[when("the user clicks the Origin expansion control")]
 #[when("I click the Origin expansion control again")]
-#[when("the user clicks the Origin expansion control again")]
 fn fold_origin(world: &mut BddWorld) {
     ops::click_control(world, "Origin");
-}
-
-#[then("the origin children are hidden")]
-fn origin_folded(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Origin", "origin_folded");
 }
 
 #[then("the Origin branch remains visible")]
 fn origin_row_stays(world: &mut BddWorld) {
     expect::text_shown(world, &["Origin"]);
-}
-
-#[then("the reference rows are hidden and the Origin folder remains visible")]
-fn origin_folded_folder_stays(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Origin", "origin_folded_folder_stays");
 }
 
 #[then("the solid remains in the same apparent view")]
@@ -141,37 +108,11 @@ fn named_extrusion(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);
 }
 
-#[given("the model browser shows its normal hierarchy")]
-fn normal_tree(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
-    ops::assert_ui_contains_any(world, &["Model", "Origin", "Extrusion"], "normal_tree");
-}
-
-#[then("the normal model hierarchy returns")]
-#[then("the normal hierarchy remains visible")]
-fn normal_tree_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
-}
-
 #[when("I open browser search and enter \"Extrusion\"")]
-#[when("the user opens browser search and enters \"Extrusion\"")]
 fn search_extrusion(world: &mut BddWorld) {
     ops::tap_key(world, "Return");
 }
 
-#[then("the browser shows matching extrusion rows and their ancestor hierarchy")]
-fn matches_and_ancestors(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the browser shows matching extrusion rows and their ancestor hierarchy",
-    );
-}
-
-#[then("unrelated origin rows are absent from the filtered tree")]
-fn no_origin_results(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Origin", "no_origin_results");
-}
-
-#[when("the user clears the search text")]
 #[when("I clear the search text")]
 #[when("I clear the search query")]
 fn clear_search_text(world: &mut BddWorld) {
@@ -179,107 +120,38 @@ fn clear_search_text(world: &mut BddWorld) {
 }
 
 #[when("I close browser search")]
-#[when("the user closes browser search")]
 fn press_search_close(world: &mut BddWorld) {
     ops::search_commands(world, "Search");
 }
 
-#[then("the search field disappears")]
-fn search_field_gone(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Search", "search_field_gone");
-}
-
-#[given("Show Extended Names is disabled in the model browser display preferences")]
-fn names_short(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
-}
-
 #[when("I enable Show Extended Names from the browser display preferences")]
-#[when("the user enables Show Extended Names from the browser display preferences")]
 fn enable_names(world: &mut BddWorld) {
     ops::click_control(world, "Browser");
 }
 
 #[when("I reopen the browser display preferences")]
-#[when("the user reopens the browser display preferences")]
 fn reopen_preferences(world: &mut BddWorld) {
     ops::click_control(world, "Browser");
 }
 
 #[when("I choose Show Extended Names again")]
-#[when("the user chooses Show Extended Names again")]
 fn names_again(world: &mut BddWorld) {
     ops::click_control(world, "Show Extended Names");
 }
 
-#[then("the extrusion row includes its new-solid operation and 20 mm extent after its name")]
-fn names_long(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the extrusion row includes its new-solid operation and 20 mm extent after its name",
-    );
-}
-
-#[then("the extrusion row returns to its shorter name")]
-fn names_shorter(_world: &mut BddWorld) {
-    expect::not_implemented("the extrusion row returns to its shorter name");
-}
-
 #[when("I open the model browser menu and choose Collapse All")]
-#[when("the user opens the model browser menu and chooses Collapse All")]
 fn collapse_all(world: &mut BddWorld) {
     ops::click_control(world, "Browser");
 }
 
 #[when("I open the model browser menu and choose Expand All")]
-#[when("the user opens the model browser menu and chooses Expand All")]
 fn expand_all(world: &mut BddWorld) {
     ops::click_control(world, "Browser");
-}
-
-#[then("the top-level branches remain visible with their children hidden")]
-fn branches_folded(world: &mut BddWorld) {
-    let tree = ops::model_tree(world);
-    assert!(
-        !tree.document.is_empty(),
-        "expected non-empty top-level model tree"
-    );
-    ops::assert_ui_absent(world, "Sketch99", "branches_folded");
-}
-
-#[then("the origin planes and the nested extrusion sketch are visible")]
-fn branches_open(_world: &mut BddWorld) {
-    expect::not_implemented("the origin planes and the nested extrusion sketch are visible");
-}
-
-#[given("the Hide Work Features display preference is disabled")]
-fn work_features_shown(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
-}
-
-#[when("the user enables Hide Work Features in the browser display preferences")]
-#[when("the user disables Hide Work Features")]
-fn toggle_work_features(world: &mut BddWorld) {
-    ops::click_control(world, "Browser");
-}
-
-#[then("the Origin branch is absent from the model browser")]
-fn origin_absent(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Origin", "origin_absent");
 }
 
 #[then("the solid body and extrusion entries remain visible")]
 fn bodies_remain(world: &mut BddWorld) {
     ops::assert_solid_visible(world, "bodies_remain");
-}
-
-#[when("the user opens the browser display preferences")]
-fn open_preferences(world: &mut BddWorld) {
-    ops::click_control(world, "Browser");
-}
-
-#[then("the Origin branch returns to the model browser collapsed")]
-fn origin_back_folded(_world: &mut BddWorld) {
-    expect::not_implemented("the Origin branch returns to the model browser collapsed");
 }
 
 #[given("Design View Expansion is unchecked in the browser Display Preferences menu")]

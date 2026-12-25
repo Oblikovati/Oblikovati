@@ -81,7 +81,7 @@ pub(crate) fn feature_row<'ui>(
     crate::accessibility::record_last_item_checked(
         ui,
         crate::GuiAccessibleRole::TreeItem,
-        &feature.name,
+        &display_name,
         !feature.suppressed,
         Some(is_selected),
     );

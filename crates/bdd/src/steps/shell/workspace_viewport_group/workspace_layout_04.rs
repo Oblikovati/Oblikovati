@@ -8,7 +8,6 @@ use cucumber::{given, then, when};
 
 #[given("the model browser shows an expanded Origin branch and other document entries")]
 #[given("the model browser shows an expanded Origin branch")]
-#[given("the Origin branch is expanded in the model browser")]
 fn given_browser_tree_origin_expanded(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_workspace_layout_valid(world);
@@ -152,23 +151,10 @@ fn then_browser_tree_folder_rows(_world: &mut BddWorld) {
     );
 }
 
-#[given("Hide Work Features is unchecked in browser Display Preferences")]
-fn given_browser_tree_work_features_unchecked(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_workspace_layout_valid(world);
-}
-
 #[when("I select Hide Work Features")]
-#[when("the user selects Hide Work Features")]
 #[when("I select Hide Work Features again")]
-#[when("the user selects Hide Work Features again")]
 fn when_browser_tree_select_hide_work_feature(world: &mut BddWorld) {
     click_control(world, "Model");
-}
-
-#[then("the Origin branch is hidden from the browser")]
-fn then_browser_tree_origin_hidden(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Origin"], false);
 }
 
 #[then("the sketch entries and sketch viewport remain visible")]
@@ -177,7 +163,6 @@ fn then_browser_tree_sketch_entries_remain(_world: &mut BddWorld) {
 }
 
 #[when("I reopen browser Display Preferences")]
-#[when("the user reopens browser Display Preferences")]
 fn when_browser_tree_reopen_preferences(world: &mut BddWorld) {
     click_control(world, "Model");
 }
@@ -185,11 +170,6 @@ fn when_browser_tree_reopen_preferences(world: &mut BddWorld) {
 #[then("Hide Work Features is checked")]
 fn then_browser_tree_work_features_checked(world: &mut BddWorld) {
     expect::widget_checked(world, &["Hide Work Features"], true);
-}
-
-#[then("the Origin branch returns to the browser in a collapsed state")]
-fn then_browser_tree_origin_back_collapsed(_world: &mut BddWorld) {
-    expect::not_implemented("the Origin branch returns to the browser in a collapsed state");
 }
 
 #[given("Model and Log occupy one dock tab bar with Log active")]

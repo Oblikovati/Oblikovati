@@ -315,10 +315,16 @@ fn shell_is_active(world: &mut BddWorld) {
 }
 
 #[when("the user clicks a visible solid face outside the expanded area")]
-#[when("the user selects a solid face for Shell")]
 fn click_face(world: &mut BddWorld) {
     let face = drive::face_of_block(world);
     world.click_at(face).expect("click a face");
+}
+
+/// The panel of Shell is above the left face, thus the user selects the right one.
+#[when("the user selects a solid face for Shell")]
+fn choose_shell_face(world: &mut BddWorld) {
+    let [x, y] = crate::steps::part::part_viewport_center(world);
+    world.click_at([x - 30, y - 40]).expect("click a face");
 }
 
 #[when("the user right-clicks a visible solid face outside the expanded area")]

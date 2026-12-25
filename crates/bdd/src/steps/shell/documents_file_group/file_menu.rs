@@ -117,7 +117,6 @@ fn steps_press_escape(world: &mut BddWorld) {
 }
 
 #[when("I click an empty area of the viewport outside the menu")]
-#[when("the user clicks an empty area of the viewport outside the menu")]
 fn steps_click_outside(world: &mut BddWorld) {
     ops::click_control(world, "click");
 }

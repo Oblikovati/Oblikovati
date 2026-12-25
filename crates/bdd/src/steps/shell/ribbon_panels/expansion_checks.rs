@@ -181,7 +181,7 @@ fn area_and_shell(world: &mut BddWorld) {
 #[then("Shell remains active with one face selected and an updated preview")]
 fn shell_has_face(world: &mut BddWorld) {
     expect::panel_open(world, &["Shell"], true);
-    expect::text_shown(world, &["Remove Faces: 1"]);
+    expect::field_value(world, "Remove Faces", "1 (min 1)");
 }
 
 #[then("the properties, preview and additional-command area close")]

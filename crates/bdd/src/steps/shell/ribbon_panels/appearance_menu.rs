@@ -12,7 +12,7 @@ use crate::{
     a11y::A11yNode,
     steps::{
         expect,
-        shell::live_controls::{await_control, click, control, eventually},
+        shell::live_controls::{await_absent, await_control, click, control, eventually},
     },
     world::BddWorld,
 };
@@ -72,6 +72,8 @@ pub(crate) fn choose_appearance(world: &mut BddWorld, look: &str) {
     }
     open_looks(world);
     click(world, "list item", look);
+    // The next step must not read the menu that this choice closes.
+    await_absent(world, "list item", LOOKS[0]);
 }
 
 pub(super) fn assert_look(world: &mut BddWorld, look: &str) {

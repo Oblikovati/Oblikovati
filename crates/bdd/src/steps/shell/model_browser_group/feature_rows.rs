@@ -47,25 +47,12 @@ fn block_stays(world: &mut BddWorld) {
 }
 
 #[when("I click the extrusion branch expansion control")]
-#[when("the user clicks the extrusion branch expansion control")]
 #[when("I click the extrusion branch expansion control again")]
-#[when("the user clicks the extrusion branch expansion control again")]
 fn fold_extrusion(world: &mut BddWorld) {
     ops::click_control(world, "Extrusion");
 }
 
-#[then("the sketch row is hidden and the extrusion row remains visible")]
-fn sketch_folded(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Extrusion", "sketch_folded");
-}
-
-#[then("the sketch row appears beneath the extrusion")]
-fn sketch_back(_world: &mut BddWorld) {
-    expect::not_implemented("the sketch row appears beneath the extrusion");
-}
-
 #[when("I right-click the extrusion row")]
-#[when("the user right-clicks the extrusion row")]
 #[when("I right-click the extrusion row in the model browser")]
 #[when("the user right-clicks the extrusion row in the model browser")]
 fn right_click_extrusion(world: &mut BddWorld) {
@@ -80,11 +67,6 @@ fn collapse_extrusion_children(world: &mut BddWorld) {
 #[then("the direct sketch row remains visible under the extrusion")]
 fn direct_sketch_remains(_world: &mut BddWorld) {
     expect::not_implemented("the direct sketch row remains visible under the extrusion");
-}
-
-#[then("the row is highlighted and the block edges are highlighted in blue")]
-fn row_and_edges(_world: &mut BddWorld) {
-    expect::not_implemented("the row is highlighted and the block edges are highlighted in blue");
 }
 
 #[then("the context menu offers Edit Sketch and Edit Feature")]
@@ -102,22 +84,9 @@ fn expand_rows(world: &mut BddWorld) {
     expect::text_shown(world, &["Expand All Children", "Collapse All Children"]);
 }
 
-#[then("the context menu offers Expand All Children and collapses All Children")]
-fn expand_rows_2(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the context menu offers Expand All Children and collapses All Children",
-    );
-}
-
 #[when("I dismiss the menu and click empty viewport space")]
-#[when("the user dismisses the menu and clicks empty viewport space")]
 fn dismiss_and_click(world: &mut BddWorld) {
     ops::click_control(world, "dismiss");
-}
-
-#[then("the context menu and blue edge highlighting disappear")]
-fn menu_and_edges_gone(_world: &mut BddWorld) {
-    expect::not_implemented("the context menu and blue edge highlighting disappear");
 }
 
 #[when("I click empty viewport space")]
@@ -174,11 +143,6 @@ fn faces_blue(_world: &mut BddWorld) {
     expect::not_implemented("the block faces are highlighted in blue");
 }
 
-#[then("Visibility is not checked")]
-fn visibility_off(world: &mut BddWorld) {
-    ops::assert_checkbox_unchecked(world, "Visibility", "visibility_off");
-}
-
 #[when("I choose Visibility")]
 #[when("I choose Visibility again")]
 fn choose_visibility(world: &mut BddWorld) {
@@ -200,30 +164,9 @@ fn folder_hides(world: &mut BddWorld) {
     ops::assert_ui_absent(world, "Browser", "folder_hides");
 }
 
-#[given("the Solid Bodies folder shows the body, its extrusion and nested sketch")]
-fn folder_rows(world: &mut BddWorld) {
-    ops::ensure_part_with_browser(world);
-}
-
 #[when("I right-click Solid Bodies and choose Expand All Children")]
-#[when("the user right-clicks Solid Bodies and chooses Expand All Children")]
 fn expand_bodies(world: &mut BddWorld) {
     ops::right_click_control(world, "Solid");
-}
-
-#[then("the body row remains visible under the folder")]
-fn body_stays(_world: &mut BddWorld) {
-    expect::not_implemented("the body row remains visible under the folder");
-}
-
-#[then("the extrusion and sketch rows under the body are hidden")]
-fn body_folded(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Extrusion", "body_folded");
-}
-
-#[then("the body's extrusion and nested sketch rows are visible again")]
-fn body_open(_world: &mut BddWorld) {
-    expect::not_implemented("the body's extrusion and nested sketch rows are visible again");
 }
 
 #[given("the Solid Bodies folder is visible in the model browser")]
@@ -232,18 +175,9 @@ fn folder_visible(world: &mut BddWorld) {
 }
 
 #[when("I right-click the Solid Bodies folder")]
-#[when("the user right-clicks the Solid Bodies folder")]
 #[when("I right-click the Solid Bodies folder again")]
-#[when("the user right-clicks the Solid Bodies folder again")]
 fn right_click_folder(world: &mut BddWorld) {
     ops::right_click_control(world, "Solid");
-}
-
-#[then("its context menu offers Visibility, Expand All Children and collapses All Children")]
-fn body_folder_menu(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "its context menu offers Visibility, Expand All Children and collapses All Children",
-    );
 }
 
 #[given("the document root row is visible in the model browser")]

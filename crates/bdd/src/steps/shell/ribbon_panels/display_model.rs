@@ -119,17 +119,17 @@ fn small_panels_have_pictures(world: &mut BddWorld) {
 /// The view shows the chosen model in the selection color; without a selection it is grey.
 #[then("its geometry is highlighted in the viewport")]
 fn geometry_has_color(world: &mut BddWorld, step: &Step) {
-    let [x, y] = drive::face_of_block(world);
-    let area = [x - 8, y - 8, 16, 16];
-    let is_colored = |it: &&[u8; 3]| {
-        let [low, high] = [it.iter().min(), it.iter().max()].map(|it| *it.expect("three parts"));
-        high - low > 24
+    // The selection colors the edges; this area has the lowest edge of the left face.
+    let [x, y] = crate::steps::part::part_viewport_center(world);
+    let area = [x - 260, y + 10, 160, 90];
+    let is_colored = |[red, green, blue]: &&[u8; 3]| {
+        *green > red.saturating_add(50) && *blue > red.saturating_add(50)
     };
     eventually("color of the model", || {
-        let picture = crate::steps::drawing::frame_probe::pictures_at(world, &[area], 8).remove(0);
+        let picture = crate::steps::drawing::frame_probe::pictures_at(world, &[area], 160).remove(0);
         let count = picture.iter().filter(is_colored).count();
-        let message = || format!("{:?}: {count} colored points in {picture:?}", step.value);
-        (count * 2 > picture.len())
+        let message = || format!("{:?}: expected 20 or more points of an edge in the selection color, got {count}", step.value);
+        (count >= 20)
             .then_some(())
             .ok_or_else(message)
     });
@@ -138,5 +138,10 @@ fn geometry_has_color(world: &mut BddWorld, step: &Step) {
 #[then("the active part remains visible")]
 fn part_is_visible(world: &mut BddWorld) {
     check(world, &[Claim::Part]);
-    expect::solid_visible(world);
+    let client = world.client().expect("wire client");
+    let bodies = client.body().list(&Default::default()).expect("body.list");
+    // A part that has only a sketch has no body to show.
+    if bodies.bodies.is_some_and(|it| !it.is_empty()) {
+        expect::solid_visible(world);
+    }
 }

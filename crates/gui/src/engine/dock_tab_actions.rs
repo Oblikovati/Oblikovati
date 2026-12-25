@@ -18,6 +18,7 @@ pub(super) fn draw(
 ) -> Option<crate::GuiShellAction> {
     let (tab_action, ink_changed) = crate::widget_abi::dock_tab_action(ui);
     owners.workspace.pending_layout |= ink_changed;
+    record_buttons(ui);
     let launcher_action = workspace_area
         .filter(|_| browser_available)
         .and_then(|area| owners.workspace.empty_browser_menu(ui, area));
@@ -25,6 +26,27 @@ pub(super) fn draw(
     let request = action.and_then(asset_window);
     apply(action, browser_available, owners);
     request
+}
+
+unsafe extern "C" {
+    fn oblikovati_gui_dock_tab_button(index: u32, bounds: *mut f32) -> u32;
+}
+
+/// Tell the name and the place of each control beside the dock tabs, which show only an icon.
+fn record_buttons(ui: &imgui::Ui) {
+    let mut bounds = [0.; 4];
+    for index in 0.. {
+        // SAFETY: the native side writes four numbers, and only while the control exists.
+        let action = unsafe { oblikovati_gui_dock_tab_button(index, bounds.as_mut_ptr()) };
+        let name = match action {
+            0 => return,
+            256 => "Find in Model Browser",
+            512 => "Model Browser menu",
+            _ => "Open dockable windows",
+        };
+        let role = crate::GuiAccessibleRole::Button;
+        crate::accessibility::record_widget(ui, role, name, bounds, true, false);
+    }
 }
 
 /// The host owns the windows for assets, thus a tab menu asks for them.

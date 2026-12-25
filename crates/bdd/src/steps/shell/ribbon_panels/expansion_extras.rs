@@ -39,16 +39,13 @@ fn no_sketch_is_visible(world: &mut BddWorld) {
         .expect("open the menu of the sketch");
     click(world, "list item", "Visibility");
     let client = world.client().expect("wire client");
-    let listed = client.sketch().list().expect("sketch.list").sketches;
-    let shown: Vec<_> = listed
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|it| it.visible)
-        .collect();
-    assert!(
-        shown.is_empty(),
-        "expected no visible sketch, got {shown:?}"
-    );
+    eventually("visible sketches", || {
+        let listed = client.sketch().list().map_err(|it| format!("{it:?}"))?;
+        let mut sketches = listed.sketches.unwrap_or_default();
+        sketches.retain(|it| it.visible);
+        let message = || format!("expected no visible sketch, got {sketches:?}");
+        sketches.is_empty().then_some(()).ok_or_else(message)
+    });
 }
 
 #[then("the context menu closes and a notice says a visible unadaptive sketch is needed")]

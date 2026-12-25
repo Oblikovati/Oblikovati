@@ -82,16 +82,6 @@ fn then_steps_view_groups_2(world: &mut BddWorld) {
     expect::text_shown(world, &["Visibility", "Appearance", "Windows"]);
 }
 
-#[then("the viewport navigation controls remain at the right edge")]
-fn then_steps_navigation_controls_on_r(_world: &mut BddWorld) {
-    expect::not_implemented("the viewport navigation controls remain at the right edge");
-}
-
-#[then("the active document remains displayed")]
-fn then_steps_document_displayed(_world: &mut BddWorld) {
-    expect::not_implemented("the active document remains displayed");
-}
-
 #[given("the model browser is visible at the left of the workspace")]
 #[given("the model browser is docked to the left edge of the workspace")]
 fn given_steps_browser_left(world: &mut BddWorld) {
@@ -201,35 +191,13 @@ fn given_steps_docked_left_of_viewport(world: &mut BddWorld) {
 }
 
 #[when("I drag the boundary between the model browser and viewport to the right")]
-#[when("the user drags the boundary between the model browser and viewport to the right")]
 fn when_steps_drag_right_boundary(world: &mut BddWorld) {
     click_control(world, "Model");
 }
 
-#[then("the model browser becomes wider")]
-fn then_steps_browser_wider(_world: &mut BddWorld) {
-    expect::not_implemented("the model browser becomes wider");
-}
-
-#[then("the viewport becomes narrower")]
-fn then_steps_viewport_narrower(_world: &mut BddWorld) {
-    expect::not_implemented("the viewport becomes narrower");
-}
-
-#[then("the document and model tree remain displayed")]
-fn then_steps_tree_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the document and model tree remain displayed");
-}
-
 #[when("I drag the boundary back to its original position")]
-#[when("the user drags the boundary back to its original position")]
 fn when_steps_drag_back(world: &mut BddWorld) {
     click_control(world, "Model");
-}
-
-#[then("the model browser and viewport return to their previous widths")]
-fn then_steps_widths_back(_world: &mut BddWorld) {
-    expect::not_implemented("the model browser and viewport return to their previous widths");
 }
 
 #[then("the application controls occupy the top row")]

@@ -246,6 +246,7 @@ fn draw_parent(
     query: &str,
 ) {
     let open = ui.tree_node_config(&row.text).push();
+    crate::accessibility::record_tree_item(ui, &row.text, true);
     let label_offset = ui.current_font_size() + 2. * ui.clone_style().frame_padding[0];
     highlight_item(ui, &row.text, query, label_offset);
     if let Some(_open) = open {
@@ -272,6 +273,7 @@ fn draw_row(
         result_row(ui, &row.text, query);
     } else {
         ui.muted_text(&row.text);
+        crate::accessibility::record_tree_item(ui, &row.text, true);
     }
     if indent > 0. {
         ui.unindent_by(indent);
@@ -319,6 +321,7 @@ fn drawing_results(
 }
 fn result_row(ui: &Ui, row: &str, query: &str) {
     ui.plain_text(row);
+    crate::accessibility::record_tree_item(ui, row, true);
     highlight_last_item(ui, row, query);
 }
 fn highlight_last_item(ui: &Ui, row: &str, query: &str) {
