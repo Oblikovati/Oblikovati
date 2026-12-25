@@ -12,6 +12,8 @@ use crate::{
 
 const PROBES: usize = 220;
 const ENOUGH: usize = 12;
+/// A chosen plane or axis goes across the view. The points of a sketch have fewer blue probes.
+const ACROSS: usize = 100;
 
 /// The part of the view around the model, away from the view cube and the navigation bar.
 fn model_area(world: &BddWorld) -> [i16; 4] {
@@ -25,11 +27,16 @@ fn count(world: &mut BddWorld, is_marked: fn(&[u8; 3]) -> bool) -> usize {
     picture.iter().filter(|it| is_marked(it)).count()
 }
 
-fn expect(world: &mut BddWorld, what: &str, is_marked: fn(&[u8; 3]) -> bool, shown: bool) {
+fn expect(
+    world: &mut BddWorld,
+    (what, least): (&str, usize),
+    is_marked: fn(&[u8; 3]) -> bool,
+    shown: bool,
+) {
     eventually(what, || {
         let found = count(world, is_marked);
         let message = || format!("expected shown = {shown}, got {found} colored points");
-        ((found >= ENOUGH) == shown)
+        ((found >= least) == shown)
             .then_some(())
             .ok_or_else(message)
     });
@@ -40,14 +47,14 @@ pub(super) fn expect_edges(world: &mut BddWorld, shown: bool) {
     let is_edge = |[red, green, blue]: &[u8; 3]| {
         *green > red.saturating_add(60) && *blue > red.saturating_add(60)
     };
-    expect(world, "colored edges", is_edge, shown);
+    expect(world, ("colored edges", ENOUGH), is_edge, shown);
 }
 
 /// The view shows a surface or a line in the selection color for a plane or an axis of the origin.
 /// The selection color of the default scheme is teal, and a surface lets the background through.
 pub(super) fn expect_blue(world: &mut BddWorld, shown: bool) {
     let is_blue = |[red, _, blue]: &[u8; 3]| *blue > red.saturating_add(40);
-    expect(world, "blue origin item", is_blue, shown);
+    expect(world, ("blue origin item", ACROSS), is_blue, shown);
 }
 
 /// The view shows a model or a sketch and not only its background.
@@ -112,8 +119,9 @@ pub(super) fn expect_outline(world: &mut BddWorld, name: &str) {
     let row = super::tree::row(world, name).bounds;
     let [x, y, width, height] = row.expect("a row on the screen");
     let around = [x - 1, y - 1, width + 2, height + 2];
+    // The accent color of the theme is purple.
     let is_line = |[red, green, blue]: &[u8; 3]| {
-        *green > red.saturating_add(60) && *blue > red.saturating_add(60)
+        *blue > red.saturating_add(60) && *blue > green.saturating_add(60)
     };
     let found = marked(world, around, is_line);
     assert!(

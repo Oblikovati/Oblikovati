@@ -92,6 +92,12 @@ pub(super) fn view_is_wide(world: &mut BddWorld) {
     );
 }
 
+/// Whether the browser is docked at the left before the first action.
+pub(super) fn starts_left(world: &BddWorld) -> bool {
+    let [x, _, wide, _] = browser(world);
+    x < window(world)[0] + FREE && home_tab(world)[0] >= x + wide
+}
+
 #[then("the browser docks on the left again")]
 #[then("the model browser docks at the left edge")]
 pub(super) fn is_left(world: &mut BddWorld) {

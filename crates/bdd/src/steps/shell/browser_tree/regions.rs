@@ -2,7 +2,7 @@
 //! The regions of the main window touch, and the ribbon has its rows in the right order.
 
 use super::layout::{
-    assert_near, browser, home_tab, place, ribbon_end, status, view_place, window,
+    self, assert_near, browser, home_tab, place, ribbon_end, status, view_place, window,
 };
 use crate::{
     a11y::A11yNode,
@@ -70,12 +70,13 @@ fn wait_for_rest(world: &mut BddWorld) {
 #[then("quick access remains in the top application bar alongside document context")]
 fn bar_is_first(world: &mut BddWorld) {
     let top = window(world)[1];
+    // Home has a second New, below the bar.
     for name in ["New", "Undo"] {
-        let [_, y, ..] = place(&await_control(world, "button", name));
-        assert!(
-            (top..top + BAR).contains(&y),
-            "{name}: expected it in the bar, got {y}"
-        );
+        let _ = await_control(world, "button", name);
+        let named = nodes(world).into_iter().filter(|it| it.name == name);
+        let rows: Vec<_> = named.filter_map(|it| it.bounds).map(|it| it[1]).collect();
+        let is_in_bar = rows.iter().any(|y| (top..top + BAR).contains(y));
+        assert!(is_in_bar, "{name}: expected it in the bar, got {rows:?}");
     }
     assert!(
         tab_row(world) > top + BAR / 2,
@@ -209,7 +210,9 @@ fn tabs_are_below_view(world: &mut BddWorld) {
 
 #[then("the model browser begins at the left content edge directly below the ribbon")]
 fn browser_is_at_corner(world: &mut BddWorld) {
-    let [x, y, ..] = place(&await_control(world, "tab", "Model"));
+    // The button that adds a panel is the first control of the dock.
+    let [x, ..] = place(&await_control(world, "button", "Open dockable windows"));
+    let [_, y, ..] = place(&await_control(world, "tab", "Model"));
     assert_near("left side of the browser", x, window(world)[0]);
     assert_near("top of the browser", y, ribbon_end(world));
 }
@@ -258,9 +261,18 @@ fn controls_are_inside(world: &mut BddWorld) {
     shell::assert_controls_contained_within_regions(world);
 }
 
+/// A group that does not have its commands open is one button, thus its sides are known.
 #[then("the ribbon command groups use even spacing between neighboring groups")]
 fn groups_have_even_gaps(world: &mut BddWorld) {
-    shell::assert_ribbon_controls_non_overlapping_gaps(world);
+    let mut groups = titles(world);
+    groups.retain(|it| it.role.contains("button"));
+    let mut places: Vec<_> = groups.iter().map(place).collect();
+    places.sort_by_key(|it| it[0]);
+    let gap = |it: &[layout::Place]| it[1][0] - it[0][0] - it[0][2];
+    let gaps: Vec<i16> = places.windows(2).map(gap).collect();
+    let widest = gaps.iter().max().expect("two groups or more");
+    let is_even = gaps.iter().all(|it| *it > 0 && widest - it <= 2);
+    assert!(is_even, "groups: expected even spaces, got {gaps:?}");
 }
 
 #[then("no region has an unexplained extra margin or padding")]

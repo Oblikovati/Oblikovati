@@ -5,7 +5,9 @@ use super::{docking, layout, search, tree};
 use crate::{
     steps::{
         expect,
-        shell::live_controls::{await_absent, await_control, click, eventually, expect_mark},
+        shell::live_controls::{
+            await_absent, await_control, click, click_menu_row, control, eventually, expect_mark,
+        },
     },
     world::BddWorld,
 };
@@ -133,7 +135,7 @@ fn browser_is_offered(world: &mut BddWorld) {
 #[when("the user selects Model Browser")]
 #[when("I select Model Browser")]
 fn add_browser(world: &mut BddWorld) {
-    click(world, "list item", BROWSER_ROW);
+    click_menu_row(world, BROWSER_ROW);
 }
 
 #[then("the model browser returns to the left of the workspace")]
@@ -190,7 +192,21 @@ fn drag_left(world: &mut BddWorld) {
 #[given("the model browser is docked at the left")]
 #[given("the model browser is visible")]
 fn browser_starts_left(world: &mut BddWorld) {
+    start_shown(world);
+    // The application keeps the place of the browser from the scenario before.
+    if !docking::starts_left(world) {
+        docking::dock_left(world);
+    }
     docking::is_left(world);
+}
+
+/// Open the browser again when a scenario before closed it.
+fn start_shown(world: &mut BddWorld) {
+    if control(world, "tab", MODEL).is_err() {
+        open_panel_menu(world);
+        click_menu_row(world, BROWSER_ROW);
+    }
+    let _ = await_control(world, "tab", MODEL);
 }
 
 #[given("an additional log panel is available in the browser's plus menu")]
@@ -204,7 +220,7 @@ fn log_is_available(world: &mut BddWorld) {
 #[when("I add the log panel from the plus menu")]
 fn add_log(world: &mut BddWorld) {
     open_panel_menu(world);
-    click(world, "list item", "Log Panel");
+    click_menu_row(world, "Log Panel");
 }
 
 #[then("the log panel becomes active in the same dock")]
@@ -262,7 +278,7 @@ fn open_interface_menu(world: &mut BddWorld) {
 #[when("the user selects the Model Browser option again")]
 #[when("I select the Model Browser option again")]
 fn switch_browser(world: &mut BddWorld) {
-    click(world, "list item", BROWSER_ROW);
+    click_menu_row(world, BROWSER_ROW);
 }
 
 #[then("the Model Browser option is unchecked")]

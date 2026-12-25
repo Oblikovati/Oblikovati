@@ -6,7 +6,7 @@ use crate::{
     input_actions::KEYSYM_CONTROL_L,
     steps::{
         expect,
-        shell::live_controls::{await_absent, await_control, click},
+        shell::live_controls::{await_absent, await_control, click, control},
     },
     world::BddWorld,
 };
@@ -83,6 +83,17 @@ fn field_is_empty(world: &mut BddWorld) {
 #[then("the search query remains visible in the field")]
 fn field_keeps_query(world: &mut BddWorld) {
     expect::field_value(world, FIELD, "zzq-nomatch");
+}
+
+/// The application keeps an open field from the scenario before: the first click on the close
+/// control removes the query, and the second one closes the field.
+pub(super) fn start_closed(world: &mut BddWorld) {
+    for _ in 0..2 {
+        if control(world, "text", FIELD).is_ok() {
+            close_field(world);
+        }
+    }
+    field_is_closed(world);
 }
 
 #[then("the search field disappears")]

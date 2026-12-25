@@ -213,22 +213,6 @@ pub(crate) fn assert_controls_contained_within_regions(world: &BddWorld) {
     }
 }
 
-pub(crate) fn assert_ribbon_controls_non_overlapping_gaps(world: &BddWorld) {
-    let nodes = world.query_widgets().expect("query AT-SPI widgets");
-    let (ribbon, _) = find_ribbon_and_status_bounds(&nodes);
-    let mut row: Vec<[i32; 4]> = ribbon_button_bounds(&nodes, ribbon);
-    row.sort_by_key(|b| (b[1] / 12, b[0]));
-    for pair in row.windows(2) {
-        if (pair[0][1] - pair[1][1]).abs() <= 6 {
-            let gap = pair[1][0] - (pair[0][0] + pair[0][2]);
-            assert!(
-                (-2..=160).contains(&gap),
-                "expected non-overlapping bounded gap between {pair:?}, got {gap}px"
-            );
-        }
-    }
-}
-
 pub(crate) fn assert_no_extra_shell_outer_margin(world: &BddWorld) {
     let nodes = world.query_widgets().expect("query AT-SPI widgets");
     let (ribbon, status) = find_ribbon_and_status_bounds(&nodes);

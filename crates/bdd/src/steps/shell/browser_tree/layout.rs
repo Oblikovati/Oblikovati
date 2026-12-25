@@ -31,7 +31,8 @@ pub(super) fn window(world: &BddWorld) -> Place {
 pub(super) fn browser(world: &BddWorld) -> Place {
     let first = eventually("root of the browser", || {
         let mut rows = nodes(world).into_iter();
-        let root = rows.find(|it| it.role == "tree item");
+        // A panel that the user drags has no place for one or two frames.
+        let root = rows.find(|it| it.role == "tree item" && it.bounds.is_some());
         root.ok_or_else(|| "expected a row in the browser".to_owned())
     });
     place(&first)
@@ -64,7 +65,7 @@ pub(super) fn ribbon_end(world: &BddWorld) -> i16 {
 }
 
 /// The view is above the tabs of the documents, beside the browser when it is docked.
-pub(super) fn view_place(world: &BddWorld) -> Place {
+pub(in crate::steps) fn view_place(world: &BddWorld) -> Place {
     let [left, _, full, _] = window(world);
     let [x, bottom, ..] = home_tab(world);
     let top = ribbon_end(world);

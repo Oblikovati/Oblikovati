@@ -7,7 +7,7 @@ use crate::{
         expect,
         shell::{
             click_free_space,
-            live_controls::{await_control, click, expect_mark},
+            live_controls::{await_menu_row, click_menu_row, expect_mark},
         },
     },
     world::BddWorld,
@@ -60,14 +60,14 @@ fn menu_of_plane(world: &mut BddWorld) {
 #[then("the context menu offers Visibility and New Sketch")]
 fn plane_menu(world: &mut BddWorld) {
     for row in ["Visibility", "New Sketch"] {
-        let _ = await_control(world, "list item", row);
+        let _ = await_menu_row(world, row);
     }
 }
 
 #[when("I choose Visibility and click empty viewport space")]
 #[when("the user chooses Visibility and clicks empty viewport space")]
 fn visibility_and_click(world: &mut BddWorld) {
-    click(world, "list item", "Visibility");
+    click_menu_row(world, "Visibility");
     click_free_space(world);
 }
 
@@ -119,13 +119,13 @@ fn axis_is_hidden(world: &mut BddWorld) {
 #[then("its context menu offers Copy, Measure, Create Note and Visibility")]
 fn point_menu(world: &mut BddWorld) {
     for row in ["Copy", "Measure", "Create Note", "Visibility"] {
-        let _ = await_control(world, "list item", row);
+        let _ = await_menu_row(world, row);
     }
 }
 
 #[then("the menu offers Relationships")]
 fn menu_has_relationships(world: &mut BddWorld) {
-    let _ = await_control(world, "list item", "Relationships");
+    let _ = await_menu_row(world, "Relationships");
 }
 
 fn press(world: &mut BddWorld, key: &str) {
@@ -200,7 +200,7 @@ fn menu_of_origin(world: &mut BddWorld) {
 
 #[when("I choose Collapse All Children")]
 fn choose_collapse(world: &mut BddWorld) {
-    click(world, "list item", "Collapse All Children");
+    click_menu_row(world, "Collapse All Children");
 }
 
 #[when("I choose Show Input from the sketch row context menu")]

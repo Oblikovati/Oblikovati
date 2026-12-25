@@ -3,7 +3,10 @@
 
 use crate::{
     a11y::A11yNode,
-    steps::shell::live_controls::{await_absent, await_control, center, click, eventually, nodes},
+    steps::shell::live_controls::{
+        await_absent, await_control, await_menu_row, center, click, click_menu_row, eventually,
+        menu_row, nodes,
+    },
     world::BddWorld,
 };
 
@@ -43,10 +46,15 @@ pub(super) fn row(world: &BddWorld, start: &str) -> A11yNode {
     })
 }
 
-/// The two parts of the scenarios have an "Extrusion1" and an "Extrude1".
+/// One part of the scenarios has an "Extrusion1" of "Sketch1", the other an "Extrude1" of "Profile".
 fn is_named(name: &str, start: &str) -> bool {
     let has = |start: &str| name.strip_prefix(start).is_some_and(ends_name);
-    has(start) || (start == "Extrusion" && has("Extrude"))
+    let other = match start {
+        "Extrusion" => "Extrude",
+        "Sketch" => "Profile",
+        same => same,
+    };
+    has(start) || has(other)
 }
 
 /// A number or a remark can follow a name, but a word makes another name: "Solid Bodies".
@@ -97,7 +105,7 @@ pub(super) fn set_open(world: &mut BddWorld, [branch, child]: [&str; 2], open: b
 /// Wait until the open menu has each of these rows.
 pub(super) fn expect_menu(world: &BddWorld, rows: &[&str]) {
     for row in rows {
-        let _ = await_control(world, "list item", row);
+        let _ = await_menu_row(world, row);
     }
 }
 
@@ -136,28 +144,27 @@ pub(super) fn open_menu(world: &mut BddWorld, start: &str) {
 
 pub(super) fn choose_in_menu(world: &mut BddWorld, start: &str, choice: &str) {
     open_menu(world, start);
-    click(world, "list item", choice);
+    click_menu_row(world, choice);
 }
 
 pub(super) fn open_browser_menu(world: &mut BddWorld) {
     click(world, "button", "Model Browser menu");
-    let _ = await_control(world, "list item", FIRST_MENU_ROW);
+    let _ = await_menu_row(world, FIRST_MENU_ROW);
 }
 
 pub(super) fn open_preferences(world: &mut BddWorld) {
     open_browser_menu(world);
-    click(world, "list item", "Display Preferences");
-    let _ = await_control(world, "list item", "Show Extended Names");
+    click_menu_row(world, "Display Preferences");
+    let _ = await_menu_row(world, "Show Extended Names");
 }
 
 /// Choose a row of the display preferences, which open first when they are closed.
 pub(super) fn choose_preference(world: &mut BddWorld, name: &str) {
-    let is_row = |it: &A11yNode| it.role.contains("list item") && it.name == name;
-    if !nodes(world).iter().any(is_row) {
+    if menu_row(world, name).is_err() {
         close_menus(world);
         open_preferences(world);
     }
-    click(world, "list item", name);
+    click_menu_row(world, name);
 }
 
 /// Close the menu of the browser, if a step before left it open.

@@ -37,7 +37,7 @@ fn open_floating_field(world: &mut BddWorld) {
 #[given("the model browser is visible with no search field open")]
 #[given("the Model search field is closed")]
 fn field_starts_closed(world: &mut BddWorld) {
-    search::field_is_closed(world);
+    search::start_closed(world);
 }
 
 #[then("an empty search field appears beneath the browser header")]

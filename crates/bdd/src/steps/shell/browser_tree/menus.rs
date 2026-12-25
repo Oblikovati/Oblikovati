@@ -7,7 +7,9 @@ use crate::{
         expect,
         shell::{
             click_free_space,
-            live_controls::{await_control, center, click, eventually, expect_mark},
+            live_controls::{
+                await_control, await_menu_row, center, click_menu_row, eventually, expect_mark,
+            },
         },
     },
     world::BddWorld,
@@ -83,14 +85,14 @@ fn menu_is_beside(world: &mut BddWorld, step: &Step) {
 #[then("its context menu offers Expand All Children and Collapse All Children")]
 fn menu_has_folds(world: &mut BddWorld) {
     for row in ["Expand All Children", "Collapse All Children"] {
-        let _ = await_control(world, "list item", row);
+        let _ = await_menu_row(world, row);
     }
 }
 
 #[then("its context menu offers Visibility, Expand All Children and collapses All Children")]
 #[then("its context menu offers Visibility, Expand All Children and Collapse All Children")]
 fn menu_has_visibility(world: &mut BddWorld) {
-    let _ = await_control(world, "list item", "Visibility");
+    let _ = await_menu_row(world, "Visibility");
     menu_has_folds(world);
 }
 
@@ -106,12 +108,12 @@ fn visibility_is_off(world: &mut BddWorld) {
 
 #[when("the user chooses Expand All Children")]
 fn choose_expand(world: &mut BddWorld) {
-    click(world, "list item", "Expand All Children");
+    click_menu_row(world, "Expand All Children");
 }
 
 #[when("the user chooses Collapse All Children")]
 fn choose_collapse(world: &mut BddWorld) {
-    click(world, "list item", "Collapse All Children");
+    click_menu_row(world, "Collapse All Children");
 }
 
 #[when("the user right-clicks Origin and chooses Collapse All Children")]
@@ -199,13 +201,13 @@ fn feature_is_free(world: &mut BddWorld) {
 #[when("the user opens the model browser menu and chooses Collapse All")]
 fn collapse_all(world: &mut BddWorld) {
     tree::open_browser_menu(world);
-    click(world, "list item", "Collapse All");
+    click_menu_row(world, "Collapse All");
 }
 
 #[when("the user opens the model browser menu and chooses Expand All")]
 fn expand_all(world: &mut BddWorld) {
     tree::open_browser_menu(world);
-    click(world, "list item", "Expand All");
+    click_menu_row(world, "Expand All");
 }
 
 #[given("Show Extended Names is disabled in the model browser display preferences")]
@@ -225,7 +227,7 @@ fn enable_preference(world: &mut BddWorld, step: &Step) {
     let named = PREFERENCES.iter().find(|it| step.value.contains(**it));
     tree::close_menus(world);
     tree::open_preferences(world);
-    click(world, "list item", named.expect("a known preference"));
+    click_menu_row(world, named.expect("a known preference"));
 }
 
 #[when("the user reopens the browser display preferences")]
@@ -258,7 +260,7 @@ fn switch_work_features(world: &mut BddWorld) {
 fn choose_expansion(world: &mut BddWorld) {
     tree::close_menus(world);
     tree::open_preferences(world);
-    click(world, "list item", PREFERENCES[2]);
+    click_menu_row(world, PREFERENCES[2]);
 }
 
 #[then("Design View Expansion is checked")]

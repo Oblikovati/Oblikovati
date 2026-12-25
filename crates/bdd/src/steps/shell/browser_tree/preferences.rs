@@ -3,7 +3,7 @@
 
 use super::tree;
 use crate::{
-    steps::shell::live_controls::{click, expect_mark},
+    steps::shell::live_controls::{click_menu_row, expect_mark},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -20,13 +20,13 @@ fn open_menu(world: &mut BddWorld) {
 #[when("the user chooses Collapse All")]
 #[when("I choose Collapse All")]
 fn collapse_all(world: &mut BddWorld) {
-    click(world, "list item", "Collapse All");
+    click_menu_row(world, "Collapse All");
 }
 
 #[when("the user chooses Expand All")]
 #[when("I choose Expand All")]
 fn expand_all(world: &mut BddWorld) {
-    click(world, "list item", "Expand All");
+    click_menu_row(world, "Expand All");
 }
 
 #[given("some browser branches are expanded")]
@@ -55,7 +55,7 @@ fn representations_are_on(world: &mut BddWorld) {
 
 #[when("the user expands Display Preferences")]
 fn open_preferences(world: &mut BddWorld) {
-    click(world, "list item", "Display Preferences");
+    click_menu_row(world, "Display Preferences");
     tree::expect_menu(world, &["Show Extended Names"]);
 }
 

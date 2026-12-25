@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The application bar is the top of the window, and its Close button asks for unsaved changes.
 
-use super::frame::{ROUNDING, bounds, corner_button, expect_corner_inside, restore_with_room};
+use super::frame::{BAR, ROUNDING, bounds, corner_button, expect_corner_inside, restore_with_room};
 use crate::{
     steps::{
         expect,
@@ -15,8 +15,6 @@ use crate::{
 };
 use cucumber::{given, then, when};
 
-/// The bar is one row: its controls start within this distance from the top of the window.
-const BAR: i16 = 48;
 const CORNER: [&str; 3] = ["Minimize", "Maximize", "Close"];
 const QUICK_ACCESS: [&str; 3] = ["New", "Open", "Save"];
 

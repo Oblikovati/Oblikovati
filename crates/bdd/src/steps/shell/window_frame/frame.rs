@@ -16,6 +16,8 @@ pub(super) const ROUNDING: i16 = 4;
 /// A window that has room to grow on each side.
 const RESTORED: [u32; 2] = [1000, 700];
 const START: [i16; 2] = [120, 80];
+/// The bar is one row: its controls start within this distance from the top of the window.
+pub(super) const BAR: i16 = 48;
 /// A user needs about this number of pointer steps. The window manager takes the pointer after the
 /// first ones, and it moves the window only with the steps after that.
 pub(super) const DRAG_STEPS: usize = 80;
@@ -105,17 +107,16 @@ pub(super) fn drag_bar_to(world: &mut BddWorld, start: [i16; 2]) {
     });
 }
 
-/// The place of a button in the corner: another control can have the same name.
+/// The place of a button in the corner: another control can have the same name. A narrow window has
+/// no search button, thus the place in the bar decides.
 pub(super) fn corner_button(world: &BddWorld, name: &str) -> [i16; 4] {
-    let search = await_control(world, "button", "Search Commands").bounds;
-    let search = search.expect("place of the search button");
+    let [_, top, ..] = bounds(world);
     let _ = await_control(world, "button", name);
     let mut all = nodes(world);
     all.retain(|it| it.role.contains("button") && it.name == name);
     let places = all.into_iter().filter_map(|it| it.bounds);
-    let beside = |it: &[i16; 4]| it[0] > search[0] && it[1] < search[1] + search[3];
-    let place = places.filter(beside).max_by_key(|it| it[0]);
-    place.unwrap_or_else(|| panic!("button {name:?}: expected it to the right of {search:?}"))
+    let place = places.filter(|it| it[1] < top + BAR).max_by_key(|it| it[0]);
+    place.unwrap_or_else(|| panic!("button {name:?}: expected it in the bar at {top}"))
 }
 
 pub(super) fn click_corner(world: &mut BddWorld, name: &str) {
@@ -139,10 +140,12 @@ pub(super) fn expect_layout_inside(world: &BddWorld) {
         let message = || format!("expected it to fill {left}..{right}, got {ribbon:?}");
         (inside && is_wide).then_some(()).ok_or_else(message)
     });
-    let view = crate::steps::part::part_viewport_center(world);
+    let view = sides(crate::steps::shell::browser_tree::view_place(world));
+    let is_open = view[2] - view[0] > ROUNDING && view[3] - view[1] > ROUNDING;
+    let is_inside = view[0] >= left && view[1] > top && view[2] <= right && view[3] < bottom;
     assert!(
-        (left..right).contains(&view[0]) && (top..bottom).contains(&view[1]),
-        "center of the view {view:?}: expected it in {left}..{right}, {top}..{bottom}"
+        is_open && is_inside,
+        "view {view:?}: expected an area in {left}..{right}, {top}..{bottom}"
     );
 }
 

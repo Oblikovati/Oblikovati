@@ -18,3 +18,4 @@ mod tree;
 mod view_colors;
 
 pub(in crate::steps) use drawing_tree::{expect_sheet, has_blank_drawing};
+pub(in crate::steps) use layout::view_place;

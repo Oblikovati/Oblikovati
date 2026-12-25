@@ -7,7 +7,9 @@ use crate::{
         expect,
         shell::{
             click_free_space,
-            live_controls::{await_absent, await_control, click, eventually},
+            live_controls::{
+                await_absent, await_control, await_menu_row, click_menu_row, eventually,
+            },
         },
     },
     world::BddWorld,
@@ -83,12 +85,12 @@ fn menu_of_feature(world: &mut BddWorld) {
 
 #[when("chooses Collapse All Children")]
 fn collapse_children(world: &mut BddWorld) {
-    click(world, "list item", "Collapse All Children");
+    click_menu_row(world, "Collapse All Children");
 }
 
 fn expect_menu(world: &BddWorld, rows: &[&str]) {
     for row in rows {
-        let _ = await_control(world, "list item", row);
+        let _ = await_menu_row(world, row);
     }
 }
 
@@ -164,7 +166,7 @@ fn view_direction(world: &BddWorld) -> [f64; 3] {
 #[when("I choose Find in Window")]
 #[when("the user chooses Find in Window")]
 fn find_in_window(world: &mut BddWorld) {
-    click(world, "list item", "Find in Window");
+    click_menu_row(world, "Find in Window");
 }
 
 #[then("the block appears larger and fits within the viewport")]
@@ -205,7 +207,7 @@ fn menu_of_body(world: &mut BddWorld) {
 #[when("I choose Visibility")]
 #[when("I choose Visibility again")]
 fn choose_visibility(world: &mut BddWorld) {
-    click(world, "list item", "Visibility");
+    click_menu_row(world, "Visibility");
 }
 
 fn expect_no_solid(world: &BddWorld) {
