@@ -123,10 +123,11 @@ fn covering_dialog(world: &BddWorld, place: [i16; 2]) -> Option<[i16; 4]> {
 fn zoom_out_to(world: &mut BddWorld, name: &str) {
     let window = world.shell.os_window.as_ref();
     let [left, top, width, height] = window.expect("a live window").bounds;
+    // The Model Browser is at the left border, and the window is at the right one.
     let area = [
         left + width * 3 / 10,
         top + height / 4,
-        width * 6 / 10,
+        width * 3 / 10,
         height * 6 / 10,
     ];
     let is_in_view = |world: &BddWorld| point_inside_bounds(solid_place(world, name), Some(area));
@@ -134,8 +135,8 @@ fn zoom_out_to(world: &mut BddWorld, name: &str) {
         if is_in_view(world) {
             return;
         }
-        // The window is at one of the sides.
-        let free = [left + width * 5 / 10, top + height * 9 / 10];
+        // The model moves to the pointer.
+        let free = [left + width * 4 / 10, top + height * 4 / 10];
         world
             .scroll_at(free[0], free[1], ZOOM_OUT)
             .expect("turn the wheel");
