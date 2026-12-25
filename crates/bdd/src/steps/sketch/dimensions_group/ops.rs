@@ -4,10 +4,7 @@
 use crate::world::BddWorld;
 use oblikovati_api::{
     types::OVER_CONSTRAINED_PROMPT,
-    wire::{
-        AddDimensionArgs, DeleteSketchDimensionArgs, DriveDimensionArgs, GetSketchSettingsArgs,
-        MoveSketchDimensionArgs, SetSketchSettingsArgs, SketchArgs,
-    },
+    wire::{AddDimensionArgs, GetSketchSettingsArgs, SetSketchSettingsArgs, SketchArgs},
 };
 
 pub(super) use super::super::shared::*;
@@ -68,51 +65,6 @@ pub(super) fn warn_of_over_constraint(world: &BddWorld) {
     };
     let set = client.documents().set_sketch_settings(&request);
     set.expect("document.setSketchSettings");
-}
-
-pub(super) fn drive_dimension(world: &mut BddWorld, expr: &str, set_driven: bool, driven: bool) {
-    let idx = ensure_active_sketch(world);
-    let args = DriveDimensionArgs {
-        sketch_index: idx,
-        dimension_index: 0,
-        expression: expr.into(),
-        set_driven,
-        driven,
-        ..Default::default()
-    };
-    world
-        .client()
-        .expect("wire client")
-        .dimension()
-        .edit(&args)
-        .expect("dimension.edit");
-}
-
-pub(super) fn delete_dimension(world: &mut BddWorld) {
-    let idx = ensure_active_sketch(world);
-    world
-        .client()
-        .expect("wire client")
-        .dimension()
-        .delete(&DeleteSketchDimensionArgs {
-            sketch_index: idx,
-            dimension_index: 0,
-        })
-        .expect("dimension.delete");
-}
-
-pub(super) fn move_dimension(world: &mut BddWorld, x: f64, y: f64) {
-    let idx = ensure_active_sketch(world);
-    world
-        .client()
-        .expect("wire client")
-        .dimension()
-        .move_(&MoveSketchDimensionArgs {
-            sketch_index: idx,
-            dimension_index: 0,
-            text_point: Some(vec![x, y]),
-        })
-        .expect("dimension.move");
 }
 
 pub(super) fn auto_dimension(world: &mut BddWorld) {
