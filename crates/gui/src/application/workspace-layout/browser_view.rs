@@ -68,6 +68,8 @@ pub(crate) struct BrowserView {
     pub focused_origin_row: Option<usize>,
     pub arrow_consumed: bool,
     pub feature_keyboard_focus: bool,
+    /// Origin or a row under it is chosen, and the browser has the keyboard.
+    pub origin_keyboard_focus: bool,
     pub feature_rows: Vec<crate::application::model_browser::feature_keys::FeatureRow>,
     pub feature_open: std::collections::BTreeMap<oblikovati_foundation::DatumFeatureId, bool>,
     pub feature_expansion: Option<(oblikovati_foundation::DatumFeatureId, bool)>,

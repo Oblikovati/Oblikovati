@@ -185,10 +185,13 @@ pub(crate) fn follow_keys(
     actions: &mut Vec<GuiShellAction>,
     state: &GuiCommandState,
 ) {
-    use crate::application::model_browser::browser_keys::{OriginCursor, moved, pressed_arrow};
+    use crate::application::model_browser::browser_keys::{
+        OriginCursor, has_keyboard, moved, pressed_arrow,
+    };
     if view.selected_origin_row.is_none() && !view.origin_folder_chosen {
         return;
     }
+    view.origin_keyboard_focus = has_keyboard(ui);
     let Some(key) = pressed_arrow(ui) else {
         return;
     };

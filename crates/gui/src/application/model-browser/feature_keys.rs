@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Arrow navigation through the feature rows that the browser actually displays.
-use crate::application::model_browser::browser_keys::pressed_arrow;
+use crate::application::model_browser::browser_keys::{has_keyboard, pressed_arrow};
 use crate::application::workspace_layout::browser_view::BrowserView;
 use crate::{GuiCommandState, GuiModelBrowser, GuiShellAction};
 use imgui::{Key, Ui};
@@ -88,11 +88,8 @@ pub(crate) fn follow(
     view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let focus = imgui::WindowFocusedFlags::ROOT_AND_CHILD_WINDOWS;
     let current = selected(browser).filter(|row| belongs_to_feature_tree(browser, view, *row));
-    view.feature_keyboard_focus = current.is_some()
-        && ui.is_window_focused_with_flags(focus)
-        && !crate::widget_abi::any_popup_open(ui);
+    view.feature_keyboard_focus = current.is_some() && has_keyboard(ui);
     if !view.feature_keyboard_focus {
         return;
     }

@@ -157,6 +157,7 @@ impl super::GuiFrameEngine {
     ) {
         let [popup, pending_nav] = flags;
         let browser_arrow = self.workspace.browser_consumed_arrow();
+        capture.arrows = self.workspace.browser_has_arrows();
         capture.keyboard = (capture.keyboard & (capture.text || self.context.io().nav_visible))
             || popup
             || self.ribbon.tips.consumed

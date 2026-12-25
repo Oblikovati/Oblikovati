@@ -34,6 +34,8 @@ pub(super) struct RuntimeFrameState {
     /// The user does not want the editor for each new dimension.
     pub(super) places_dimension_only: bool,
     pub(super) popup_open: bool,
+    /// A chosen row of the browser follows the arrow keys.
+    pub(super) browser_has_arrows: bool,
     pub(super) frames_rendered: u64,
     pub(super) exit_requested: bool,
     pub(super) auto_update_check: bool,

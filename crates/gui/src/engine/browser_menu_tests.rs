@@ -60,11 +60,12 @@ impl Browser {
             .accessible_widgets;
         let found = widgets.iter().find(|it| it.label == name);
         let [left, top, right, bottom] = found.unwrap_or_else(|| panic!("no {name}")).bounds;
+        self.click_at([(left + right) / 2., (top + bottom) / 2.])
+    }
+
+    fn click_at(&mut self, position: [f32; 2]) -> Vec<String> {
         let button = GuiPointerButton::Left;
-        self.send(vec![GuiInputEvent::PointerMoved([
-            (left + right) / 2.,
-            (top + bottom) / 2.,
-        ])]);
+        self.send(vec![GuiInputEvent::PointerMoved(position)]);
         self.send(vec![GuiInputEvent::PointerButton {
             button,
             pressed: true,
@@ -143,4 +144,38 @@ fn a_click_on_a_tab_behind_the_front_one_shows_its_panel() {
         it.role == crate::GuiAccessibleRole::Tab && it.label == "Log" && it.checked == Some(true)
     };
     assert!(output.accessible_widgets.iter().any(is_front));
+}
+
+/// The arrow keys turned the view, and the chosen row stayed (#4403).
+#[test]
+fn a_chosen_row_keeps_the_arrow_keys_until_the_user_clicks_the_view() {
+    let mut browser = Browser::new();
+    browser.request.commands.browser = Some(crate::GuiModelBrowser {
+        has_origin: true,
+        ..Default::default()
+    });
+    let arrows = |browser: &mut Browser| {
+        let output = browser.engine.frame(&browser.request).expect("frame");
+        output.capture.arrows
+    };
+    browser.send(Vec::new());
+    assert!(!arrows(&mut browser));
+    browser.click("YZ Plane");
+    assert!(arrows(&mut browser));
+    browser.click_at([1200., 600.]);
+    assert!(!arrows(&mut browser));
+}
+
+/// The first click on the close mark removes the text, and the second one closes the field (#4404).
+#[test]
+fn find_gives_the_keys_to_the_field_each_time() {
+    let mut browser = Browser::new();
+    for (typed, clicks) in [("a", 1), ("b", 2), ("c", 1)] {
+        browser.click("Find in Model Browser");
+        browser.send(vec![GuiInputEvent::Text(typed.into())]);
+        assert_eq!(browser.engine.workspace.view.query(), Some(typed));
+        for _ in 0..clicks {
+            browser.click("×");
+        }
+    }
 }

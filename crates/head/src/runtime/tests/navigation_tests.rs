@@ -88,7 +88,7 @@ fn the_wheel_belongs_to_the_panel_below_the_pointer() {
 
 /// The row of an open list did not change, but the view behind it turned (#4403).
 #[test]
-fn an_arrow_key_belongs_to_the_open_list_or_dialog() {
+fn an_arrow_key_belongs_to_the_open_list_or_the_chosen_row() {
     let _lease = crate::test_context::acquire();
     let _gui = lock_gui_runtime();
     let mut rt = runtime_with_box();
@@ -100,11 +100,14 @@ fn an_arrow_key_belongs_to_the_open_list_or_dialog() {
         modifiers: ViewportModifiers::default(),
     });
     let before = rt.current_camera();
-    rt.frame.popup_open = true;
-    let to_gui = rt.route_viewport_events(std::slice::from_ref(&down));
-    assert_eq!(rt.current_camera(), before);
-    assert!(!to_gui.is_empty());
-    rt.frame.popup_open = false;
+    for [list, row] in [[true, false], [false, true]] {
+        rt.frame.popup_open = list;
+        rt.frame.browser_has_arrows = row;
+        let to_gui = rt.route_viewport_events(std::slice::from_ref(&down));
+        assert_eq!(rt.current_camera(), before, "list {list}, row {row}");
+        assert!(!to_gui.is_empty());
+    }
+    rt.frame.browser_has_arrows = false;
     rt.route_viewport_events(&[down]);
     assert_ne!(rt.current_camera(), before);
 }

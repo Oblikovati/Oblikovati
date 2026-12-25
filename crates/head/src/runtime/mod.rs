@@ -329,6 +329,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn apply_frame_output(&mut self, output: &GuiFrameOutput) {
         self.frame.want_text_input = output.capture.text;
         self.frame.popup_open = output.capture.popup;
+        self.frame.browser_has_arrows = output.capture.arrows;
         self.frame.navigation.gui_has_pointer = output.capture.pointer;
         self.follow_window_tiles(output);
         self.frame.navigation.document_area = output.document_area;

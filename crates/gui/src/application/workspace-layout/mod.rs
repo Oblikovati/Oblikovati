@@ -182,6 +182,10 @@ impl WorkspaceLayout {
     pub(crate) fn feature_keyboard_focus(&self) -> bool {
         self.view.feature_keyboard_focus
     }
+    /// A chosen row of the browser follows the arrow keys.
+    pub(crate) fn browser_has_arrows(&self) -> bool {
+        self.view.feature_keyboard_focus || self.view.origin_keyboard_focus
+    }
     /// Draw the mini-toolbar when its workspace preference allows it. The menu of a face takes
     /// its place. Example: `layout.selection_toolbar(ui, request, actions)`.
     pub(crate) fn selection_toolbar(
@@ -211,6 +215,7 @@ impl WorkspaceLayout {
         self.view.picked_plane_reference = None;
         self.view.picked_axis_reference = None;
         self.view.feature_keyboard_focus = false;
+        self.view.origin_keyboard_focus = false;
         self.view.document_area = Some(presentation.0);
         self.view.icons = Some(presentation.1.clone());
         self.view.view_clicks_taken = self.view_clicks_taken;
