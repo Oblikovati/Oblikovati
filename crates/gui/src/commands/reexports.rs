@@ -4,7 +4,7 @@ pub use super::asset_kind::GuiPartAssetKind;
 pub use super::browser_choice::GuiBrowserChoice;
 #[path = "drawing_sheets.rs"]
 pub mod drawing_sheets;
-pub use self::drawing_sheets::{GuiDimensionChange, GuiDrawingSheetAction, GuiViewAlignment};
+pub use self::drawing_sheets::{GuiDrawingSheetAction, GuiSheetDimensionChange, GuiViewAlignment};
 #[cfg(test)]
 use super::GuiShellAction;
 pub use super::feature_requests::GuiExtrudeProfilePick;

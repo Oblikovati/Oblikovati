@@ -8,7 +8,7 @@ use crate::runtime::tests::{
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_gui::{
-    GuiDimensionChange as Change, GuiDrawingSheetAction as Sheet, GuiRichText, GuiShellAction,
+    GuiDrawingSheetAction as Sheet, GuiRichText, GuiSheetDimensionChange as Change, GuiShellAction,
     GuiTextEdit,
 };
 use serde_json::Value;

@@ -99,7 +99,7 @@ pub enum GuiDrawingSheetAction {
     ChangeDimension {
         drawing: u64,
         dimension: String,
-        change: GuiDimensionChange,
+        change: GuiSheetDimensionChange,
     },
     /// Choose an option or a precision for an ordinate dimension and its set.
     ChooseForOrdinates {
@@ -175,7 +175,7 @@ pub enum GuiDrawingSheetAction {
 
 /// The commands of the menu of a dimension. All of them except the last two need a baseline set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GuiDimensionChange {
+pub enum GuiSheetDimensionChange {
     /// Measure the set from the far end of this member.
     MakeOrigin,
     /// The next clicks add members to the set.
