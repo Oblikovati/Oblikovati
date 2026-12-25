@@ -205,7 +205,6 @@ pub(in crate::runtime) fn panel_name(command: &str) -> &str {
 pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Create.Decal",
     "Drawing.Balloon",
-    "Drawing.ChamferNote",
     "Freeform.AlignForm",
     "Freeform.Bridge",
     "Freeform.ConvertToNurbs",

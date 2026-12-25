@@ -365,14 +365,13 @@ fn markup_annotations_handle_valid_and_invalid_inputs() {
     assert_eq!(hn["annotation"]["kind"], "holeNote");
     assert_eq!(hn["annotation"]["tag"], "2x Ø16.00");
 
-    let ch = call(
+    // The square corner of a box is not a chamfer.
+    let square = call_err(
         &mut doc,
-        &[],
         METHOD_DRAWING_ANNOTATIONS_ADD_CHAMFER_NOTE,
         json!({ "viewName": "Front", "edgeA": "e1", "edgeB": "e2" }),
     );
-    assert_eq!(ch["annotation"]["kind"], "chamferNote");
-    assert_eq!(ch["annotation"]["tag"], "50.00 x 90.0°");
+    assert!(square.contains("90.0°"), "{square}");
 
     let bn = call(
         &mut doc,

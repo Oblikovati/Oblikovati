@@ -323,6 +323,26 @@ fn placed_commands_add_one_annotation() {
 }
 
 #[test]
+fn a_chamfer_note_measures_along_the_reference_edge() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = block_drawing();
+    rt.start_command("Drawing.StartSketch").unwrap();
+    click_sheet(&mut rt, [100.0, 150.0]);
+    rt.start_command("Drawing.SketchLine").unwrap();
+    for at in [[88.0, 145.0], [98.0, 155.0]] {
+        click_sheet(&mut rt, at);
+    }
+    rt.start_command("Drawing.FinishSketch").unwrap();
+    rt.start_command("Drawing.ChamferNote").unwrap();
+    for at in [[94.0, 151.0], [104.0, 140.0]] {
+        click_sheet(&mut rt, at);
+    }
+    let listed = call_wire(&mut rt, METHOD_DRAWING_ANNOTATIONS_LIST, json!({}));
+    let tag = &listed["annotations"][0]["tag"];
+    assert_eq!(tag, "10.00 x 45.0°", "{}", rt.status_message());
+}
+
+#[test]
 fn zoom_all_asks_for_the_full_sheet() {
     let _lease = crate::test_context::acquire();
     let (mut rt, _) = block_drawing();

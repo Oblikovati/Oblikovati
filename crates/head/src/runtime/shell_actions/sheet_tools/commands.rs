@@ -7,14 +7,14 @@ use super::{
 };
 use crate::runtime::shell_actions::requests::WireRequest;
 use oblikovati_api::wire::{
-    AddDimensionSetArgs, AddHoleNotesArgs, AddHoleTableArgs, AddPartsListArgs,
+    AddChamferNoteArgs, AddDimensionSetArgs, AddHoleNotesArgs, AddHoleTableArgs, AddPartsListArgs,
     AddRevisionTableArgs, AddViewCropArgs, AlignViewArgs,
-    METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_NOTES, METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_TABLE,
-    METHOD_DRAWING_ANNOTATIONS_ADD_PARTS_LIST, METHOD_DRAWING_ANNOTATIONS_ADD_REV_TABLE,
-    METHOD_DRAWING_DIMENSIONS_ADD_CHAIN, METHOD_DRAWING_VIEWS_ADD_CROP, METHOD_DRAWING_VIEWS_ALIGN,
-    RevisionTableRow,
+    METHOD_DRAWING_ANNOTATIONS_ADD_CHAMFER_NOTE, METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_NOTES,
+    METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_TABLE, METHOD_DRAWING_ANNOTATIONS_ADD_PARTS_LIST,
+    METHOD_DRAWING_ANNOTATIONS_ADD_REV_TABLE, METHOD_DRAWING_DIMENSIONS_ADD_CHAIN,
+    METHOD_DRAWING_VIEWS_ADD_CROP, METHOD_DRAWING_VIEWS_ALIGN, RevisionTableRow,
 };
-use oblikovati_foundation::SheetScene;
+use oblikovati_foundation::{PlanarCurve, SheetScene};
 
 pub(super) const GENERAL_DIMENSION: &str = "Drawing.GeneralDimension";
 
@@ -146,6 +146,16 @@ const COMMANDS: &[SheetCommand] = &[
             WireRequest::new(METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_NOTES, &args)
         },
     ),
+    SheetCommand {
+        id: "Drawing.ChamferNote",
+        steps: &[
+            (Need::Geometry, "Select the chamfered edge"),
+            (Need::Geometry, "Select a reference edge"),
+        ],
+        repeats: false,
+        stays: true,
+        request: chamfer_note,
+    },
     one_shot(
         ALIGN_VIEW,
         &[
@@ -204,6 +214,22 @@ impl Picked<'_> {
         view.ok_or_else(|| format!("expected geometry of a view, got {pick:?}"))
     }
 
+    /// The key of a straight edge in the API: its position in the straight edges of its view.
+    fn edge_key(&self, pick: &SheetPick) -> Result<String, String> {
+        let expected = || format!("expected a click on a straight edge, got {:?}", pick.shape);
+        let Shape::Line(ends) = pick.shape else {
+            return Err(expected());
+        };
+        let own = self.scene.curves.iter();
+        let own = own.filter(|(view, _)| Some(*view) == pick.view);
+        let mut lines = own.filter_map(|(_, curve)| match curve {
+            PlanarCurve::Segment { start, end } => Some([*start, *end]),
+            _ => None,
+        });
+        let index = lines.position(|line| line == ends).ok_or_else(expected)?;
+        Ok(format!("e{}", index + 1))
+    }
+
     /// The points of one view. A dimension set cannot measure between views.
     fn points(&self) -> Result<Vec<Option<Vec<f64>>>, String> {
         let first = self.picks.first().and_then(|pick| pick.view);
@@ -246,6 +272,25 @@ fn chain(picked: &Picked<'_>) -> Result<WireRequest, String> {
         points: Some(points),
     };
     WireRequest::new(METHOD_DRAWING_DIMENSIONS_ADD_CHAIN, &args)
+}
+
+fn chamfer_note(picked: &Picked<'_>) -> Result<WireRequest, String> {
+    let [chamfer, reference] = picked.picks else {
+        let got = picked.picks.len();
+        return Err(format!(
+            "expected a chamfer and a reference edge, got {got} clicks"
+        ));
+    };
+    if chamfer.view != reference.view {
+        return Err("expected two edges of one view, got edges of different views".into());
+    }
+    let args = AddChamferNoteArgs {
+        view_name: picked.view_name(0)?,
+        edge_a: picked.edge_key(chamfer)?,
+        edge_b: picked.edge_key(reference)?,
+        ..Default::default()
+    };
+    WireRequest::new(METHOD_DRAWING_ANNOTATIONS_ADD_CHAMFER_NOTE, &args)
 }
 
 /// The members of a set measure along the direction in which the points are far apart.
