@@ -2,13 +2,13 @@
 //! Stateful headless `InteractiveTool` shared by all vertical Part `FeatureSlice` modules.
 
 use crate::features::{
-    chamfer, direct_edit, extrude, mirror,
+    direct_edit, mirror,
     quantity_check::{
         extract_quantity_value, note_after, range_note, rows_error, turn_error,
         validate_quantity_value,
     },
     revolve,
-    shown_fields::is_shown,
+    shown_fields::{computed_size, is_shown, refusal},
     spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, build_panel},
     thicken_offset,
 };
@@ -349,17 +349,14 @@ impl InteractiveTool for PartInteractiveTool {
                 range_note(&mut panel, id, spec, &rows, &self.parameters);
             }
         }
-        if self.command_id() == "Modify.Chamfer"
-            && let Some(text) = chamfer::driven_note(&self.values, &self.parameters)
-        {
-            // Without a partial chamfer the panel has no such control, and thus no note.
-            note_after(&mut panel, "partial_driven", "value", text);
+        let command = self.command_id();
+        let size = computed_size(command, &self.values, &self.parameters);
+        if let Some((above, text)) = size {
+            note_after(&mut panel, above, "value", text);
         }
         for field in self.all_fields() {
-            let is_extrude = self.command_id() == extrude::COMMAND;
-            let missing = || extrude::ends::missing_face(field.id(), &self.values);
-            let missing = || is_extrude.then(missing).flatten();
-            if let Some(reason) = self.field_quantity_error(field).or_else(missing) {
+            let refused = || refusal(command, field.id(), &self.values, &self.parameters);
+            if let Some(reason) = self.field_quantity_error(field).or_else(refused) {
                 let reason = Diagnostic::new(Severity::Error, "P006", reason);
                 panel.refuse_field(field.id(), reason);
             }

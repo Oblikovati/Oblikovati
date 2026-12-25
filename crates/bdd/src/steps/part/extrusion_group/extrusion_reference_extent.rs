@@ -59,7 +59,7 @@ fn given_native_fixture_preview_4(world: &mut BddWorld) {
 #[when("the From reference control is activated")]
 fn when_activate_from(world: &mut BddWorld) {
     panel::choose(world, "From", "Reference");
-    panel::choose(world, "Extent", "ToFace");
+    panel::choose(world, "Extent", "To Face");
 }
 
 #[then("missing From and To references show Select Face")]
@@ -96,7 +96,7 @@ fn then_numeric_preview_returns(world: &mut BddWorld) {
 
 #[when("the user activates the termination control")]
 fn when_activate_to(world: &mut BddWorld) {
-    panel::choose(world, "Extent", "ToFace");
+    panel::choose(world, "Extent", "To Face");
 }
 
 #[then("a To reference selector appears")]

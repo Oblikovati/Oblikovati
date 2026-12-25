@@ -31,10 +31,10 @@ pub(super) const EXTENT: FieldBlueprint = choice(
     "Extent",
     &[
         "Distance",
-        "ThroughAll",
-        "ToNext",
-        "ToFace",
-        "OffsetFromFace",
+        "Through All",
+        "To Next",
+        "To Face",
+        "Offset From Face",
     ],
     "Distance",
 );
@@ -45,7 +45,7 @@ pub(super) const REVERSE_OFFSET: FieldBlueprint = toggle("reverse_offset", "Reve
 pub(super) const SECOND_EXTENT: FieldBlueprint = choice(
     "extent2",
     "Extent B",
-    &["Distance", "ThroughAll", "ToNext", "ToFace"],
+    &["Distance", "Through All", "To Next", "To Face"],
     "Distance",
 );
 pub(super) const SECOND_FACE: FieldBlueprint =
@@ -75,10 +75,10 @@ const SECOND: Side = Side {
 };
 const ENDS: &[(&str, &str)] = &[
     ("Distance", "distance"),
-    ("ThroughAll", "through-all"),
-    ("ToNext", "to-next"),
-    ("ToFace", "to-face"),
-    ("OffsetFromFace", "offset-from-surface"),
+    ("Through All", "through-all"),
+    ("To Next", "to-next"),
+    ("To Face", "to-face"),
+    ("Offset From Face", "offset-from-surface"),
 ];
 
 /// The value of a choice; a field without a value has its default.
@@ -91,7 +91,7 @@ fn chosen<'a>(values: &'a InitialPanelValues, field: &str, default: &'a str) -> 
 
 /// Two references give the start and the end, thus there is no direction to choose.
 fn is_between(values: &InitialPanelValues) -> bool {
-    chosen(values, "start", "") == REFERENCE && chosen(values, "extent", "") == "ToFace"
+    chosen(values, "start", "") == REFERENCE && chosen(values, "extent", "") == "To Face"
 }
 
 fn is_asymmetric(values: &InitialPanelValues) -> bool {
@@ -106,11 +106,11 @@ pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
         "from_face" => chosen(values, "start", "") == REFERENCE,
         "direction" => !is_between(values),
         "distance" => first == "Distance",
-        "to_face" => matches!(first, "ToFace" | "OffsetFromFace"),
-        "offset" | "reverse_offset" => first == "OffsetFromFace",
+        "to_face" => matches!(first, "To Face" | "Offset From Face"),
+        "offset" | "reverse_offset" => first == "Offset From Face",
         "extent2" | "taper2" | "swap_sides" => is_asymmetric(values),
         "distance2" => is_asymmetric(values) && second == "Distance",
-        "to_face2" => is_asymmetric(values) && second == "ToFace",
+        "to_face2" => is_asymmetric(values) && second == "To Face",
         _ => true,
     }
 }
@@ -268,7 +268,7 @@ pub(super) fn shown(recipe: &SketchPrismRecipe, doc: &PartDocument) -> InitialPa
             );
         }
         Some(SketchPrismExtent::ThroughAll { .. }) => {
-            values.insert("extent".into(), choice_value("ThroughAll"));
+            values.insert("extent".into(), choice_value("Through All"));
         }
     }
     if let Some(second) = &recipe.second_depth {
@@ -282,7 +282,7 @@ fn shown_face(
     face: &crate::feature::work_plane::WorkPlaneReference,
 ) -> InitialPanelValues {
     InitialPanelValues::from([
-        (side.extent.into(), choice_value("ToFace")),
+        (side.extent.into(), choice_value("To Face")),
         (side.face.into(), sel_val(vec![format_plane_ref(face)])),
     ])
 }
@@ -295,10 +295,10 @@ fn shown_side(side: &Side, end: &ExtrudeEndCondition, doc: &PartDocument) -> Ini
             values.insert(side.distance.into(), length_value(distance, doc));
             values
         }
-        ExtrudeEndCondition::UpToNext => named("ToNext"),
+        ExtrudeEndCondition::UpToNext => named("To Next"),
         ExtrudeEndCondition::UpToSurface { target } => shown_face(side, target),
         ExtrudeEndCondition::UpToVertex { point } => {
-            let mut values = named("ToFace");
+            let mut values = named("To Face");
             values.insert(side.face.into(), sel_val(vec![point_text(*point)]));
             values
         }
@@ -308,13 +308,13 @@ fn shown_side(side: &Side, end: &ExtrudeEndCondition, doc: &PartDocument) -> Ini
             reverse_offset,
         } => {
             let mut values = shown_face(side, target);
-            values.insert(side.extent.into(), choice_value("OffsetFromFace"));
+            values.insert(side.extent.into(), choice_value("Offset From Face"));
             values.insert("offset".into(), length_value(offset, doc));
             values.insert("reverse_offset".into(), PanelValue::Toggle(*reverse_offset));
             values
         }
         ExtrudeEndCondition::ThroughAll | ExtrudeEndCondition::UpToBody { .. } => {
-            named("ThroughAll")
+            named("Through All")
         }
     }
 }

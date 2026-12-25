@@ -342,10 +342,9 @@ impl BrowserTree<'_> {
             return;
         }
         let children = view.take_bodies_expansion();
-        let node = self
-            .ui
-            .tree_node_config("Solid Bodies")
-            .label::<String, String>(format!("Solid Bodies ({})", self.browser.bodies.len()));
+        let label = format!("Solid Bodies ({})", self.browser.bodies.len());
+        let node = self.ui.tree_node_config("Solid Bodies");
+        let node = node.label::<&str, &str>(&label);
         // Collapse All Children folds what is under the folder and leaves the folder open.
         let node = match (children == Some(true), self.expansion) {
             (true, _) => node.opened(true, imgui::Condition::Always),
@@ -353,6 +352,7 @@ impl BrowserTree<'_> {
             (false, None) => node,
         };
         let token = node.push();
+        crate::accessibility::record_tree_item(self.ui, &label, true);
         browser_feature::bodies_menu(self.ui, self.state, self.browser, view, actions);
         let Some(_folder) = token else {
             return;

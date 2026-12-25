@@ -7,7 +7,7 @@ use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DomainError;
 
 /// The direction with one distance for each side of the sketch.
-pub(crate) const ASYMMETRIC: &str = "Asymmetric";
+pub(super) const ASYMMETRIC: &str = "Asymmetric";
 pub(super) const DIRECTIONS: &[&str] = &["Default", "Flipped", "Symmetric", ASYMMETRIC];
 
 /// The direction argument of the request, or [`ASYMMETRIC`].

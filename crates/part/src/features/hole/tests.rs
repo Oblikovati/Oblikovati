@@ -124,7 +124,8 @@ fn a_clearance_hole_gets_its_bore_from_the_fastener() {
         for bad in [
             json!({ "fastener": "M7" }),
             json!({ "fastener": "M3", "fit": "tight" }),
-            json!({ "fastener": "M3", "standard": "ANSI" }),
+            json!({ "fastener": "M3", "standard": "ASME B18.2.8" }),
+            json!({ "fastener": "#4", "standard": "ISO 273" }),
         ] {
             part.assert_refused(HOLE, &args, "clearance", bad);
         }
@@ -187,8 +188,8 @@ fn the_panel_makes_each_type_of_bore() {
         ),
         (
             vec![
-                ("hole_type", chosen("TaperTapped")),
-                ("thread", chosen("1/16-27 NPT")),
+                ("hole_type", chosen("Taper Tapped")),
+                ("thread_pipe", chosen("1/16-27 NPT")),
             ],
             0.62,
         ),
@@ -199,12 +200,6 @@ fn the_panel_makes_each_type_of_bore() {
         part.panel(Kind::Hole, &values);
         part.assert_volume(2.0 - cylinder(bore, 2.0));
     }
-    let (mut part, top) = box_with_top();
-    let mixed = [
-        ("placement", selected([&top])),
-        ("hole_type", chosen("TaperTapped")),
-    ];
-    part.assert_panel_refused(Kind::Hole, &mixed, "designation");
 }
 
 #[test]
@@ -234,7 +229,7 @@ fn the_panel_uses_the_termination_the_drill_point_and_the_seat() {
     let (mut part, top) = box_with_top();
     let stop = [
         ("placement", selected([&top])),
-        ("termination", chosen("ToSurface")),
+        ("termination", chosen("To Surface")),
     ];
     part.assert_panel_refused(Kind::Hole, &stop, "termination_surface");
 }

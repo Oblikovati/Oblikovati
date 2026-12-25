@@ -4,11 +4,13 @@
 use crate::Workspace;
 use oblikovati_command_core::{PanelValue, ToolLaunchMode};
 use oblikovati_storage::DocumentFiles;
+use std::collections::BTreeMap;
 
 const COMMAND: &str = "Create.Extrude";
 const DIRECTION: &str = "direction";
 /// The fields that tell which operation the extrusion does, and where.
-const CAUSES: [&str; 2] = ["boolean", "profiles"];
+const CAUSES: [&str; 3] = ["boolean", "profiles", EXTENT];
+const EXTENT: &str = "extent";
 
 impl<F: DocumentFiles> Workspace<F> {
     /// A sketch on a face has the solid behind it, thus a cut or an intersection in the default
@@ -17,6 +19,9 @@ impl<F: DocumentFiles> Workspace<F> {
     pub(crate) fn follow_extrude_side(&mut self, field_id: &str) {
         if !CAUSES.contains(&field_id) {
             return;
+        }
+        if field_id == EXTENT {
+            self.cut_through_all();
         }
         let Some((wanted, profile)) = self.other_direction() else {
             return;
@@ -27,15 +32,38 @@ impl<F: DocumentFiles> Workspace<F> {
         }
     }
 
-    /// The direction that the operation of a new extrusion needs when the solid is behind the
-    /// sketch, and its first profile. `None` when the panel has that direction, or another one
-    /// such as "Symmetric".
-    fn other_direction(&self) -> Option<(&'static str, String)> {
+    /// Only a cut or an intersection can go through all material: a join has no end there.
+    fn cut_through_all(&mut self) {
+        let Some((values, profile)) = self.new_extrusion() else {
+            return;
+        };
+        let is = |id: &str, name: &str| values.get(id) == Some(&PanelValue::Choice(name.into()));
+        let is_join = is("boolean", "Join") || !values.contains_key("boolean");
+        if is(EXTENT, "Through All") && is_join && self.has_solid_behind(&profile) {
+            let value = PanelValue::Choice("Cut".into());
+            self.state.repl.apply_panel_edit("boolean", value);
+        }
+    }
+
+    /// The values and the first profile of the panel of a new extrusion.
+    fn new_extrusion(&self) -> Option<(BTreeMap<String, PanelValue>, String)> {
         let tool = self.repl().active_tool()?;
         if tool.command_id() != COMMAND || tool.launch_mode() != ToolLaunchMode::Create {
             return None;
         }
-        let mut values = tool.commit_values();
+        let values = tool.commit_values();
+        let profile = match values.get("profiles") {
+            Some(PanelValue::Selection(profiles)) => profiles.first()?.clone(),
+            _ => return None,
+        };
+        Some((values, profile))
+    }
+
+    /// The direction that the operation of a new extrusion needs when the solid is behind the
+    /// sketch, and its first profile. `None` when the panel has that direction, or another one
+    /// such as "Symmetric".
+    fn other_direction(&self) -> Option<(&'static str, String)> {
+        let (mut values, profile) = self.new_extrusion()?;
         let mut choice = |id: &str| match values.remove(id) {
             Some(PanelValue::Choice(choice)) => choice,
             _ => String::new(),
@@ -46,10 +74,7 @@ impl<F: DocumentFiles> Workspace<F> {
             (false, "Flipped") => "Default",
             _ => return None,
         };
-        match values.remove("profiles") {
-            Some(PanelValue::Selection(profiles)) => Some((wanted, profiles.into_iter().next()?)),
-            _ => None,
-        }
+        Some((wanted, profile))
     }
 
     /// Without an answer the direction stays, and the preview tells what is wrong with the profile.

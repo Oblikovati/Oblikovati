@@ -23,6 +23,23 @@ impl<F: DocumentFiles> Workspace<F> {
         self.state.repl.restore_active_tool(tool);
     }
 
+    /// A new revolution or sweep joins the solid that the part has. The first one makes the solid.
+    pub(crate) fn join_first_solid(&mut self, tool: &mut dyn InteractiveTool) {
+        let is_new = tool.launch_mode() == ToolLaunchMode::Create;
+        if !is_new || !["Create.Revolve", "Create.Sweep"].contains(&tool.command_id()) {
+            return;
+        }
+        let Ok(part) = self.picked_part() else {
+            return;
+        };
+        let Ok((evaluated, _)) = self.part_with_result(part) else {
+            return;
+        };
+        if evaluated.has_solid() {
+            tool.on_panel_edit("boolean", PanelValue::Choice("Join".into()));
+        }
+    }
+
     /// Put the name in the panel of `tool`. A name that the user typed stays there. A panel
     /// without such a field, and a part without a result, do not change.
     pub(crate) fn show_body_name(&mut self, tool: &mut dyn InteractiveTool) {

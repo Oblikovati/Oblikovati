@@ -2,38 +2,14 @@
 //! The choice fields of a property panel: a list, a row of radio buttons, or a row of icons that
 //! the user can change into a list with "Selector Style" (#4424, #4425).
 
-use super::PropertyPanelEvent;
+use super::{
+    PropertyPanelEvent,
+    icons::{draw_icon, icon},
+};
 use crate::accessible_controls::AccessibleControls;
-use imgui::{StyleColor, Ui};
+use imgui::Ui;
 use oblikovati_command_core::{PanelControlSpec, PanelValue};
 use std::collections::BTreeSet;
-
-/// A box of an icon in shares of its side: left, top, right, bottom, and if it is filled.
-type IconBox = ([f32; 4], bool);
-
-/// The sketch plane is the line in the middle of a direction icon; material is filled.
-const PLANE: IconBox = ([0.05, 0.47, 0.95, 0.53], true);
-
-/// The icon of an option. An option without one makes the complete row a row of texts.
-fn icon(option: &str) -> Option<[IconBox; 2]> {
-    let body = |place: [f32; 4]| (place, true);
-    let outline = |place: [f32; 4]| (place, false);
-    let (first, second) = ([0.05, 0.05, 0.65, 0.65], [0.35, 0.35, 0.95, 0.95]);
-    Some(match option {
-        "Join" => [body(first), body(second)],
-        "Cut" => [body(first), outline(second)],
-        "Intersect" => [outline(first), body([0.35, 0.35, 0.65, 0.65])],
-        "New Solid" => [
-            body([0.05, 0.05, 0.45, 0.45]),
-            body([0.55, 0.55, 0.95, 0.95]),
-        ],
-        "Default" => [PLANE, body([0.3, 0.05, 0.7, 0.5])],
-        "Flipped" => [PLANE, body([0.3, 0.5, 0.7, 0.95])],
-        "Symmetric" => [PLANE, body([0.3, 0.2, 0.7, 0.8])],
-        "Asymmetric" => [PLANE, body([0.3, 0.05, 0.7, 0.7])],
-        _ => return None,
-    })
-}
 
 /// Draw a choice field; false when `control` is a different control.
 pub(super) fn draw_choice(
@@ -117,20 +93,6 @@ fn draw_option(ui: &Ui, id: &str, option: &str, selected: &str) -> bool {
     let role = crate::GuiAccessibleRole::RadioButton;
     crate::accessibility::record_last_item_checked(ui, role, option, true, checked);
     clicked
-}
-
-fn draw_icon(ui: &Ui, boxes: [IconBox; 2]) {
-    let side = ui.frame_height();
-    let [x, y] = ui.cursor_screen_pos();
-    ui.dummy([side; 2]);
-    ui.same_line_with_spacing(0., ui.clone_style().item_inner_spacing[0]);
-    let ink = ui.style_color(StyleColor::Text);
-    let list = ui.get_window_draw_list();
-    for ([left, top, right, bottom], is_filled) in boxes {
-        let corner = |across: f32, down: f32| [x + side * across, y + side * down];
-        let shape = list.add_rect(corner(left, top), corner(right, bottom), ink);
-        shape.filled(is_filled).build();
-    }
 }
 
 fn draw_list(

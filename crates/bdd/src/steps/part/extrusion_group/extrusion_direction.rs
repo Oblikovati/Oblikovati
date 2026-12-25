@@ -48,7 +48,10 @@ fn when_choose_asymmetric(world: &mut BddWorld) {
 
 #[then("Distance B and Taper B controls appear")]
 fn then_asymmetric_controls_appear(world: &mut BddWorld) {
-    expect::text_shown(world, &["Distance B", "Taper B"]);
+    for field in ["Distance B", "Taper B"] {
+        panel::reveal(world, field);
+        expect::text_shown(world, &[field]);
+    }
 }
 
 #[then("the preview extends on both sides of the source plane")]
@@ -147,10 +150,7 @@ fn when_choose_dropdown(world: &mut BddWorld) {
 
 #[then("the Direction field displays Default")]
 fn then_field_displays_default(world: &mut BddWorld) {
-    assert!(
-        panel::is_list(world, DIRECTION),
-        "Direction: expected a list"
-    );
+    panel::has_style(world, DIRECTION, "Dropdown");
     panel::field_holds(world, DIRECTION, "Default");
 }
 
@@ -175,9 +175,6 @@ fn when_choose_icons(world: &mut BddWorld) {
 #[then("the four direction icons are visible again")]
 fn then_icons_restored(world: &mut BddWorld) {
     expect::radio_chosen(world, "Default");
-    assert!(
-        !panel::is_list(world, DIRECTION),
-        "Direction: expected icons"
-    );
+    panel::has_style(world, DIRECTION, "Icons");
     expect::text_shown(world, &["Flipped", "Symmetric", "Asymmetric"]);
 }

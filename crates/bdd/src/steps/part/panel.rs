@@ -284,11 +284,21 @@ pub(super) fn choose(world: &mut BddWorld, field: &str, option: &str) {
     expect::field_value(world, field, option);
 }
 
-/// A choice field is a list now, and not a row of icons or radio buttons.
+/// Wait until a choice field is a list ("Dropdown") or a row of icons ("Icons").
 ///
 /// # Example
-/// `assert!(panel::is_list(world, "Direction"));`
-pub(super) fn is_list(world: &BddWorld, field: &str) -> bool {
+/// `panel::has_style(world, "Direction", "Icons")`
+pub(super) fn has_style(world: &BddWorld, field: &str, style: &str) {
+    let wants_list = style == "Dropdown";
+    let changed = || (is_list(world, field) == wants_list).then_some(());
+    assert!(
+        wait_for(CONTROL_TIME, changed).is_some(),
+        "{field:?}: expected the style {style}"
+    );
+}
+
+/// A choice field is a list now, and not a row of icons or radio buttons.
+fn is_list(world: &BddWorld, field: &str) -> bool {
     let nodes = world.query_widgets().expect("query AccessKit widgets");
     let is_it = |node: &A11yNode| node.role == "list item" && node.name == field;
     nodes.iter().any(is_it)

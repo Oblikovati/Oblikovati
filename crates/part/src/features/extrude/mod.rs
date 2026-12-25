@@ -31,7 +31,6 @@ use crate::{
         wire_helpers::{first_scalar_f64, scalar, scalar_f64_at, wire_err},
     },
 };
-pub(crate) use direction::ASYMMETRIC;
 use oblikovati_api::{
     types::LARGE_ICON_BUTTON,
     wire::{

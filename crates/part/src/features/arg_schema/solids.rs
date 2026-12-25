@@ -343,7 +343,7 @@ pub(crate) const HOLE: ArgTable = ArgTable {
         "toFace",
         "fromFace",
     ],
-    boolean: &["leftHanded", "placementFlipped"],
+    boolean: &["leftHanded", "fullDepth", "extendStart", "placementFlipped"],
     list: &["center", "centerExpr"],
     object: &[
         "placementFaceGeom",

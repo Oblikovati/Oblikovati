@@ -62,10 +62,9 @@ fn creates_shell1_with_open_cavity(world: &mut BddWorld) {
 #[when("the user reopens Shell1 and changes Thickness to 2 mm")]
 fn reopen_shell1_change_thickness_2mm(world: &mut BddWorld) {
     reopen_shell(world);
-    // The preview shows only the faces that an edit changes, thus there is none before the edit.
-    preview_view::absent(world);
+    let before = preview_view::shown(world);
     panel::enter(world, "Thickness", "2 mm");
-    preview_view::shown(world);
+    preview_view::wait_until(world, "thicker walls", |now| *now != before);
 }
 
 #[then("the preview shows thicker walls and a smaller opening")]

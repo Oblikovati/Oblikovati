@@ -131,7 +131,7 @@ fn when_supply_faces(world: &mut BddWorld) {
     let [low, high] = level_faces(world);
     panel::press(world, "New Solid", "radio button");
     panel::choose(world, "From", "Reference");
-    panel::choose(world, "Extent", "ToFace");
+    panel::choose(world, "Extent", "To Face");
     pick_face(world, START, &low);
     pick_face(world, END, &high);
 }
@@ -176,7 +176,7 @@ fn given_eligible_reference(world: &mut BddWorld, _reference: String) {
 
 #[when(regex = r"^the user switches Distance A to To and selects that (.+)$")]
 fn when_end_at_reference(world: &mut BddWorld, reference: String) {
-    panel::choose(world, "Extent", "ToFace");
+    panel::choose(world, "Extent", "To Face");
     match reference.as_str() {
         "XY origin work plane" => panel::pick_row(world, END, "XY Plane"),
         "Work Point1" => panel::pick_row(world, END, "Work Point1"),
@@ -192,10 +192,12 @@ fn when_end_at_reference(world: &mut BddWorld, reference: String) {
 /// Click a corner of the bottom of the block, seen from below.
 fn pick_lower_vertex(world: &mut BddWorld) {
     let faces = planar_faces(world, 0);
+    // This corner is near the middle of the view; the others can be at its border.
+    let further: [fn(f64, f64) -> f64; 2] = [f64::min, f64::max];
     let corner = [0, 1].map(|axis| {
         let places = faces.iter().filter(|face| face.normal[axis].abs() > 0.5);
         let places = places.map(|face| face.offset * face.normal[axis]);
-        places.fold(f64::MAX, f64::min)
+        places.reduce(further[axis]).expect("a side of the block")
     });
     panel::press(world, END, "button");
     set_view_orientation(world, BOTTOM_VIEW_ORIENTATION);

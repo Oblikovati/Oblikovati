@@ -102,8 +102,9 @@ fn create_full_turn_join_revolve(world: &mut BddWorld) {
 #[when("Boolean selector style is changed to Dropdown")]
 fn switch_boolean_style_to_dropdown(world: &mut BddWorld) {
     reopen(world, SOLID);
-    panel::press(world, "Selector Style", "button");
+    panel::press(world, "Boolean menu", "button");
     panel::press(world, "Dropdown", "list item");
+    panel::has_style(world, "Boolean", "Dropdown");
 }
 
 #[then("the current selection is named Join")]
@@ -113,7 +114,10 @@ fn boolean_selection_is_join(world: &mut BddWorld) {
 
 #[then("Join Cut Intersect and New Solid are listed")]
 fn all_four_booleans_listed(world: &mut BddWorld) {
+    panel::press(world, "Boolean", "list item");
     expect::text_shown(world, &["Join", "Cut", "Intersect", "New Solid"]);
+    // A click on the selected row closes the open list and changes nothing.
+    panel::press(world, "Join", "list item");
 }
 
 #[when("Cut is selected and OK is clicked")]
@@ -172,7 +176,7 @@ fn select_new_solid(world: &mut BddWorld) {
 
 #[then("Body Name displays Solid2 and a preview appears")]
 fn body_name_displays_solid2(world: &mut BddWorld) {
-    expect::field_value(world, "Body Name", "Solid2");
+    panel::field_holds(world, "Body Name", "Solid2");
     preview_view::shown_on_a_side(world);
 }
 

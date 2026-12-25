@@ -240,7 +240,11 @@ fn rows_of(
             |n: &A11yNode, name: &str| of_kind(n) && has_words(&close(&n.name), &close(name));
         let has = |name: &&&str| on_screen(nodes).any(|n| is_row(n, name));
         let wrong = names.iter().find(|name| has(name) != shown);
-        wrong.map(|name| format!("{kind} {name:?}: expected shown = {shown}"))
+        wrong.map(|name| {
+            let rows = on_screen(nodes).filter(|n| of_kind(n));
+            let rows: Vec<_> = rows.map(|n| &n.name).collect();
+            format!("{kind} {name:?}: expected shown = {shown}, got {rows:?}")
+        })
     });
 }
 

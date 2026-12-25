@@ -40,6 +40,7 @@ impl<F: DocumentFiles> Workspace<F> {
             false => self.state.start_command_tool(command_id, mode)?,
         };
         self.start_drawing_panel(tool.as_mut())?;
+        self.join_first_solid(tool.as_mut());
         self.show_body_name(tool.as_mut());
         let spec = tool.panel_spec();
         let _ = self.state.repl.install_tool(tool);

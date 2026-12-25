@@ -3,11 +3,13 @@
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
     args_fixture::{Fixture, chosen, fixture, selected, typed},
-    extrude::{ASYMMETRIC, COMMAND},
+    extrude::COMMAND,
     shown_fields::is_shown,
     spec::panel_map,
 };
 use oblikovati_command_core::{CommandSlice, PanelValue, ToolLaunchMode, ToolStepOutcome};
+
+const ASYMMETRIC: &str = "Asymmetric";
 
 type Field = (&'static str, PanelValue);
 
@@ -52,7 +54,7 @@ fn a_cut_through_all_can_go_to_the_other_side() {
         let mut part = extruded(ASYMMETRIC, &[("distance2", typed("20 mm"))]);
         let cut = [
             ("profiles", selected(["sketch:2/profile/0"])),
-            ("extent", chosen("ThroughAll")),
+            ("extent", chosen("Through All")),
             ("direction", chosen(direction)),
             ("boolean", chosen("Cut")),
         ];
@@ -88,10 +90,10 @@ fn the_panel_shows_only_the_fields_of_the_choices() {
     };
     assert!(shown("distance2", "Distance", ASYMMETRIC));
     assert!(!shown("distance2", "Distance", "Default"));
-    assert!(shown("distance2", "ThroughAll", ASYMMETRIC));
+    assert!(shown("distance2", "Through All", ASYMMETRIC));
     assert!(shown("distance", "Distance", "Default"));
-    assert!(!shown("distance", "ToFace", "Default"));
-    assert!(shown("to_face", "ToFace", "Default"));
+    assert!(!shown("distance", "To Face", "Default"));
+    assert!(shown("to_face", "To Face", "Default"));
     assert!(!shown("to_face", "Distance", "Default"));
 }
 
@@ -101,7 +103,7 @@ fn the_extent_to_a_face_waits_for_the_face() {
     let mut tool = tool.into_option().expect("the tool of an extrude");
     tool.on_panel_edit("profiles", selected(["sketch:2/profile/0"]));
     assert!(tool.panel_spec().is_valid());
-    tool.on_panel_edit("extent", chosen("ToFace"));
+    tool.on_panel_edit("extent", chosen("To Face"));
     assert!(tool.panel_spec().refused_fields.contains("to_face"));
     assert!(!tool.panel_spec().is_valid());
     tool.on_panel_edit("to_face", selected(["body/0/face/2"]));

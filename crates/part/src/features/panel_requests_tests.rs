@@ -31,7 +31,10 @@ fn the_extrude_panel_uses_its_extent_distance_taper_and_operation() {
     let higher = [profile.clone(), ("distance", typed("30 mm"))];
     part.panel(Kind::Extrude, &higher);
     part.assert_volume(3.0);
-    let cut = [("extent", chosen("ThroughAll")), ("boolean", chosen("Cut"))];
+    let cut = [
+        ("extent", chosen("Through All")),
+        ("boolean", chosen("Cut")),
+    ];
     part.assert_panel_refused(
         Kind::Extrude,
         &[cut[0].clone(), ("distance", typed("x"))],
@@ -55,7 +58,7 @@ fn the_extrude_panel_can_stop_at_a_face_or_use_a_taper() {
     let mut part = box_part();
     let top = part.face([1.5, 0.5, 2.0], [0.0, 0.0, 1.0]);
     let to_face = [
-        ("extent", chosen("ToFace")),
+        ("extent", chosen("To Face")),
         ("to_face", selected([&top])),
         ("boolean", chosen("New Solid")),
     ];

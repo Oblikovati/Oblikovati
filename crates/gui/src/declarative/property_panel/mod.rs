@@ -5,6 +5,7 @@
 mod choices;
 mod controls;
 pub(super) mod diagnostics;
+mod icons;
 mod inputs;
 mod pages;
 mod parameter_menu;

@@ -89,7 +89,7 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
         id: "boolean",
         label: "Boolean",
-        options: &[NEW_SOLID, "Join", "Cut"],
+        options: &["Join", "Cut", NEW_SOLID],
         default_selected: NEW_SOLID,
         radio: true,
     },

@@ -14,7 +14,7 @@ use crate::{
             assert_body_count_at_least, assert_feature_exists, body_count, body_volume_cm3,
             circular_end_face, planar_faces, thicken_face,
         },
-        shared::{add_feature_wire, assert_panel_closed, click_part_widget},
+        shared::{add_feature_wire, click_part_widget},
     },
     world::BddWorld,
 };
@@ -159,7 +159,8 @@ fn offsetsrf1_highlighted_and_ok_available(world: &mut BddWorld) {
 
 #[then("the dialog closes and the part is displayed with Mirror1 in the browser")]
 fn dialog_closes_and_part_displayed_with_mirror1(world: &mut BddWorld) {
-    assert_panel_closed(world, "Mirror");
+    // The ribbon has a button with the name Mirror.
+    expect::panel_open(world, &["Mirror", "Edit Mirror"], false);
     panel::healthy(world, "Mirror1");
 }
 

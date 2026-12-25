@@ -4,9 +4,10 @@
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
     args_fixture::{Fixture, chosen, fixture, selected, typed},
-    extrude::ASYMMETRIC,
 };
 use oblikovati_command_core::{CommandSlice, PanelValue, ToolLaunchMode};
+
+const ASYMMETRIC: &str = "Asymmetric";
 
 type Field = (&'static str, PanelValue);
 
@@ -108,7 +109,7 @@ fn an_extrusion_can_start_at_a_plane() {
         vec![
             ("start", chosen("Reference")),
             ("from_face", selected(["origin/plane/xy"])),
-            ("extent", chosen("ToFace")),
+            ("extent", chosen("To Face")),
             ("to_face", selected([&top])),
         ]
     });
@@ -121,7 +122,7 @@ fn a_reference_or_a_point_ends_the_extrusion() {
         beside_box(|part| {
             let top = part.face(TOP.0, TOP.1);
             vec![
-                ("extent", chosen("OffsetFromFace")),
+                ("extent", chosen("Offset From Face")),
                 ("to_face", selected([&top])),
                 ("offset", typed("5 mm")),
                 ("reverse_offset", PanelValue::Toggle(is_reversed)),
@@ -131,7 +132,7 @@ fn a_reference_or_a_point_ends_the_extrusion() {
     assert_near(offset(false), 1.5);
     assert_near(offset(true), 2.5);
     let point = [
-        ("extent", chosen("ToFace")),
+        ("extent", chosen("To Face")),
         ("to_face", selected(["9,9,0.5"])),
     ];
     assert_near(alone(&point), 0.5);
@@ -142,7 +143,7 @@ fn each_side_has_its_own_end() {
     let ends = beside_box(|part| {
         let top = part.face(TOP.0, TOP.1);
         vec![
-            ("extent", chosen("ToFace")),
+            ("extent", chosen("To Face")),
             ("to_face", selected([&top])),
             ("direction", chosen(ASYMMETRIC)),
             ("distance2", typed("4 mm")),
@@ -152,7 +153,7 @@ fn each_side_has_its_own_end() {
     let other = [
         ("direction", chosen(ASYMMETRIC)),
         ("distance", typed("8 mm")),
-        ("extent2", chosen("ToFace")),
+        ("extent2", chosen("To Face")),
         ("to_face2", selected(["9,9,-0.5"])),
     ];
     assert_near(alone(&other), 1.3);
@@ -164,7 +165,7 @@ fn a_start_without_a_plane_waits_for_it() {
     let mut tool = tool.into_option().expect("the tool of an extrude");
     tool.on_panel_edit("profiles", selected(["sketch:2/profile/0"]));
     tool.on_panel_edit("start", chosen("Reference"));
-    tool.on_panel_edit("extent", chosen("ToFace"));
+    tool.on_panel_edit("extent", chosen("To Face"));
     let refused = tool.panel_spec().refused_fields;
     assert!(
         refused.contains("from_face") && refused.contains("to_face"),
