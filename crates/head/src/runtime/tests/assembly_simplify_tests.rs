@@ -146,7 +146,7 @@ fn a_click_excludes_a_part_and_a_second_click_takes_it_back() {
     let _lease = crate::test_context::acquire();
     let mut rt = started();
     change(&mut rt, |draft| draft.picks_parts = true);
-    let pixel = pixel_at(&mut rt, FIRST);
+    let pixel = pixel_at(&rt, FIRST);
     assert!(rt.takes_simplify_items());
     rt.pick_simplify_item(pixel);
     assert_eq!(shown(&mut rt).excluded, 1);
