@@ -30,6 +30,17 @@ fn the_made_picture_has_the_recorded_bytes() {
     assert_eq!(made("fixtures/cad/sketch-image/z.bmp").len(), 50);
 }
 
+/// The bytes that png 0.17.16 wrote for the same picture.
+#[test]
+fn the_made_checker_keeps_its_file_bytes() {
+    let picture = made("features/application/appearance-editor/fixtures/checker-blue-gold.png");
+    assert_eq!(picture.len(), 1841);
+    assert_eq!(
+        crate::digest_text::sha256_hex(picture),
+        "4e582b90c4450e344279cf72bc01458c73ae21d1a024856af9a00c4552714834"
+    );
+}
+
 #[test]
 fn the_made_mesh_has_four_faces_of_the_named_size() {
     for (file, size) in [("tetrahedron", "10"), ("tetrahedron-20", "20")] {

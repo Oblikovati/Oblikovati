@@ -33,6 +33,9 @@ pub(super) fn blue_and_gold_checker() -> Vec<u8> {
     let mut bytes = Vec::new();
     let mut picture = png::Encoder::new(&mut bytes, SIDE, SIDE);
     picture.set_color(png::ColorType::Rgb);
+    // The settings of png 0.17. The bytes of a file must not change with the package.
+    picture.set_deflate_compression(png::DeflateCompression::FdeflateUltraFast);
+    picture.set_filter(png::Filter::Sub);
     let mut writer = picture.write_header().expect("a header in memory");
     let written = writer.write_image_data(&pixels.collect::<Vec<u8>>());
     written.expect("three bytes for each pixel");

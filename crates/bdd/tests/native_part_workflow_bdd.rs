@@ -319,10 +319,10 @@ fn capture_vulkan_rgba(world: &BddWorld, path: &Path) -> (u32, u32, Vec<u8>) {
         .expect("viewport.capture");
     assert!(reply.width >= 64 && reply.height >= 64);
     let file = std::fs::File::open(path).expect("open captured Vulkan PNG");
-    let mut reader = png::Decoder::new(file)
+    let mut reader = png::Decoder::new(std::io::BufReader::new(file))
         .read_info()
         .expect("decode PNG header");
-    let mut buf = vec![0u8; reader.output_buffer_size()];
+    let mut buf = vec![0u8; reader.output_buffer_size().expect("PNG size")];
     let info = reader.next_frame(&mut buf).expect("decode PNG frame");
     buf.truncate(info.buffer_size());
     (info.width, info.height, buf)

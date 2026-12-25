@@ -156,8 +156,10 @@ fn hide_widgets(world: &BddWorld, width: usize, pixels: &mut [[u8; 3]]) {
 /// The width of a picture, and the red, green, and blue of each pixel.
 fn read_picture(path: &Path) -> (usize, Vec<[u8; 3]>) {
     let file = std::fs::File::open(path).expect("open the picture");
-    let mut reader = png::Decoder::new(file).read_info().expect("PNG header");
-    let mut bytes = vec![0; reader.output_buffer_size()];
+    let mut reader = png::Decoder::new(std::io::BufReader::new(file))
+        .read_info()
+        .expect("PNG header");
+    let mut bytes = vec![0; reader.output_buffer_size().expect("PNG size")];
     let info = reader.next_frame(&mut bytes).expect("PNG pixels");
     let samples = info.color_type.samples();
     let pixels = bytes[..info.buffer_size()].chunks_exact(samples);

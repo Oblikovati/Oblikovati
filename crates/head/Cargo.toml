@@ -25,7 +25,7 @@ test-support = [
 ]
 
 [dependencies]
-png = "=0.17.16"
+png = "=0.18.1"
 tempfile = "=3.27.0"
 oblikovati-addin-host = { path = "../addin-host" }
 oblikovati-command-core = { path = "../command-core" }

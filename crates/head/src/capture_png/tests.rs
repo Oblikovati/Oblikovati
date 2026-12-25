@@ -18,7 +18,12 @@ fn decoded_rgba(bytes: &[u8]) -> Vec<u8> {
         reader.info().srgb,
         Some(png::SrgbRenderingIntent::Perceptual)
     );
-    let mut output = vec![0; reader.output_buffer_size()];
+    let mut output = vec![
+        0;
+        reader
+            .output_buffer_size()
+            .expect("a picture that fits into memory")
+    ];
     let info = reader.next_frame(&mut output).unwrap();
     assert_eq!(
         (info.width, info.height, info.color_type, info.bit_depth),
@@ -32,6 +37,20 @@ fn encoded_png_preserves_top_down_rgba_pixels_alpha_and_srgb_tag() {
     assert_eq!(
         decoded_rgba(&encode_window_png(&capture).unwrap()),
         capture.rgba
+    );
+}
+/// The bytes that png 0.17.16 wrote for the same picture.
+#[test]
+fn a_window_picture_keeps_its_file_bytes() {
+    let bytes = encode_window_png(&striped_capture()).unwrap();
+    let text: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+    assert_eq!(
+        text,
+        concat!(
+            "89504e470d0a1a0a0000000d49484452000000010000000208060000009981b627",
+            "000000017352474200aece1ce900000015494441547801010a00f5ff00ff000080",
+            "0000ff00ff0ffd037e87e16b220000000049454e44ae426082",
+        )
     );
 }
 #[test]

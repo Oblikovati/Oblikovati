@@ -88,8 +88,10 @@ pub(crate) fn capture(window: &mut Window, path: &Path) -> Vec<u8> {
     let ask = json!({"path": path});
     window.call("viewport.capture", ask).unwrap();
     let file = std::fs::File::open(path).unwrap();
-    let mut picture = png::Decoder::new(file).read_info().unwrap();
-    let mut bytes = vec![0; picture.output_buffer_size()];
+    let mut picture = png::Decoder::new(std::io::BufReader::new(file))
+        .read_info()
+        .unwrap();
+    let mut bytes = vec![0; picture.output_buffer_size().unwrap()];
     let size = picture.next_frame(&mut bytes).unwrap().buffer_size();
     bytes.truncate(size);
     bytes

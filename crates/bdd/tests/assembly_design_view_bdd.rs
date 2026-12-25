@@ -87,7 +87,7 @@ fn count_pixels(world: &BddWorld, name: &str) -> [usize; 2] {
     let mut reader = png::Decoder::new(BufReader::new(file))
         .read_info()
         .expect("PNG header");
-    let mut pixels = vec![0; reader.output_buffer_size()];
+    let mut pixels = vec![0; reader.output_buffer_size().expect("PNG size")];
     let frame = reader.next_frame(&mut pixels).expect("PNG pixels");
     let size = frame.color_type.samples();
     let rows: Vec<&[u8]> = pixels[..frame.buffer_size()].chunks(size).collect();
