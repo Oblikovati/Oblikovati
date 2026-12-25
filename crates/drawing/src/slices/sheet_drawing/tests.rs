@@ -158,3 +158,26 @@ fn sheet_drawing_shows_the_rows_of_a_parts_list_or_why_there_are_none() {
     assert!(scene.defects.is_empty());
     let _ = place_of(&scene, "BLT-M6");
 }
+
+/// A user must be able to select a detail of a plain face and to correct its fence (#4434).
+#[test]
+fn sheet_drawing_gives_a_view_with_only_a_frame_its_place() {
+    use oblikovati_foundation::PlanarCurve;
+    let (start, end) = ([10.0, 20.0], [30.0, 40.0]);
+    let geometry = ViewGeometry {
+        symbols: vec![PlanarCurve::Segment { start, end }],
+        ..ViewGeometry::default()
+    };
+    let view = DrawingBaseViewDefinition::new(
+        "A",
+        oblikovati_api::types::BASE_VIEW_FRONT,
+        1.0,
+        [20.0, 30.0],
+    )
+    .unwrap();
+    let mut scene = SheetScene::empty("S", [420.0, 297.0]);
+    let place = draw_view(&mut scene, &view, &geometry);
+    assert_eq!(place, Some([start, end]));
+    let nothing = draw_view(&mut scene, &view, &ViewGeometry::default());
+    assert_eq!(nothing, None);
+}

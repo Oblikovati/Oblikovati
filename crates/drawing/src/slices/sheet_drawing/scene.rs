@@ -110,12 +110,13 @@ fn draw_views(
             let curves = exact_curves(&geometry).map(|curve| (index, curve));
             scene.curves.extend(curves);
             scene.views.push((view.name.clone(), bounds));
-        } else {
+        }
+        if points_of(&geometry).is_empty() {
             scene.defects.push(Defect::new(
                 "drawing.view.empty",
                 &view.name,
-                "no curves",
-                "a model that the view can show",
+                "no edges of the model in the view",
+                "a part of the model with at least one edge",
             ));
         }
     }
