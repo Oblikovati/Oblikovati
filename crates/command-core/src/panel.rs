@@ -200,6 +200,8 @@ pub struct PropertyPanelSpec {
     pub diagnostics: Vec<Diagnostic>,
     /// Fields that the user sees but cannot change now, because another field gives their value.
     pub disabled_fields: BTreeSet<String>,
+    /// Fields whose value the command cannot use; the user sees them in red.
+    pub refused_fields: BTreeSet<String>,
     /// The tables have room in a window of the usual size. A larger window would hide the model
     /// that the user must click for the other fields.
     pub has_small_tables: bool,
@@ -216,6 +218,7 @@ impl PropertyPanelSpec {
             actions: PanelLifecycleActions::default(),
             diagnostics: Vec::new(),
             disabled_fields: BTreeSet::new(),
+            refused_fields: BTreeSet::new(),
             has_small_tables: false,
         }
     }
@@ -234,6 +237,20 @@ impl PropertyPanelSpec {
         } else {
             self.disabled_fields.insert(id.to_owned());
         }
+    }
+
+    /// Give the reason why the command cannot use the value of the field `id`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{Diagnostic, Severity};
+    /// let mut panel = oblikovati_command_core::PropertyPanelSpec::new("Create.Revolve", "Revolve");
+    /// panel.refuse_field("angle", Diagnostic::new(Severity::Error, "P006", "Out of Range"));
+    /// assert!(panel.refused_fields.contains("angle") && !panel.is_valid());
+    /// ```
+    pub fn refuse_field(&mut self, id: &str, reason: Diagnostic) {
+        self.refused_fields.insert(id.to_owned());
+        self.diagnostics.push(reason);
     }
 
     /// Validate selector counts, required text fields, and selected enum variants.

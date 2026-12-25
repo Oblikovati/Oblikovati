@@ -355,13 +355,11 @@ impl InteractiveTool for PartInteractiveTool {
             // Without a partial chamfer the panel has no such control, and thus no note.
             note_after(&mut panel, "partial_driven", "value", text);
         }
-        for reason in self
-            .all_fields()
-            .filter_map(|f| self.field_quantity_error(f))
-        {
-            panel
-                .diagnostics
-                .push(Diagnostic::new(Severity::Error, "P006", reason));
+        for field in self.all_fields() {
+            if let Some(reason) = self.field_quantity_error(field) {
+                let reason = Diagnostic::new(Severity::Error, "P006", reason);
+                panel.refuse_field(field.id(), reason);
+            }
         }
         panel
     }

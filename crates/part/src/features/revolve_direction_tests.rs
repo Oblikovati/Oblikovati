@@ -118,6 +118,15 @@ fn the_panel_refuses_an_angle_out_of_range() {
 }
 
 #[test]
+fn the_panel_marks_the_refused_angle() {
+    let mut tool = revolve_tool();
+    assert!(tool.panel_spec().refused_fields.is_empty());
+    tool.on_panel_edit("angle", typed("720"));
+    let refused = tool.panel_spec().refused_fields;
+    assert_eq!(refused.into_iter().collect::<Vec<_>>(), ["angle"]);
+}
+
+#[test]
 fn the_full_turn_button_sets_one_full_turn() {
     let mut tool = revolve_tool();
     tool.on_panel_edit("direction", chosen(ASYMMETRIC));

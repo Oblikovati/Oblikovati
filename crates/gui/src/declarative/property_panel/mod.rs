@@ -75,11 +75,11 @@ impl PropertyPanelRenderer {
         crate::widget_abi::scrolling_fields(ui, c"##panel-fields", buttons, || {
             controls::draw_presets(ui, &spec.presets, events);
             for section in &mut spec.sections {
-                let off = &spec.disabled_fields;
+                let marks = [&spec.disabled_fields, &spec.refused_fields];
                 controls::draw_section(
                     ui,
                     section,
-                    off,
+                    marks,
                     active_selector,
                     &mut custom_drawer,
                     events,

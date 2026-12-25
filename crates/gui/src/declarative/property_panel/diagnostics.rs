@@ -36,3 +36,9 @@ pub(super) fn draw_diagnostics(ui: &Ui, diagnostics: &[Diagnostic]) {
         ui.plain_text_wrapped(&diag.message);
     }
 }
+
+/// The text of a field is red while the token lives, because the command cannot use its value.
+pub(super) fn error_text(ui: &Ui) -> impl Drop + '_ {
+    let red = crate::theme::error_accent(ui);
+    crate::widget_abi::push_style_color(ui, StyleColor::Text, red)
+}

@@ -53,7 +53,7 @@ fn draw_preset_button(
 pub(super) fn draw_section(
     ui: &Ui,
     section: &mut PanelSection,
-    disabled: &BTreeSet<String>,
+    [disabled, refused]: [&BTreeSet<String>; 2],
     active_selector: &mut Option<String>,
     custom_drawer: &mut Option<CustomViewDrawer<'_>>,
     events: &mut Vec<PropertyPanelEvent>,
@@ -75,6 +75,9 @@ pub(super) fn draw_section(
     for control in &mut section.controls {
         let is_disabled = disabled.contains(control.id());
         let _state = ui.begin_disabled(is_disabled);
+        let is_wrong = matches!(control, PanelControlSpec::QuantityInput { .. })
+            && refused.contains(control.id());
+        let _red = is_wrong.then(|| super::diagnostics::error_text(ui));
         draw_control(ui, control, active_selector, custom_drawer, events);
     }
 }
