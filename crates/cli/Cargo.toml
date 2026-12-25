@@ -42,5 +42,5 @@ oblikovati-parameters = { path = "../parameters" }
 oblikovati-part = { path = "../part" }
 oblikovati-sketch = { path = "../sketch" }
 serde_yaml_ng = "=0.10.0"
-sha2 = "0.10"
+sha2 = "=0.11.3"
 tempfile = "=3.27.0"

@@ -6,7 +6,6 @@ use crate::{
     manifest::UpdateArtifact,
     ports::{FileSystem, HttpTransport},
 };
-use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
 /// Progress summary emitted after a download attempt.
@@ -91,7 +90,7 @@ fn verify_staged_file(
         );
         return reject_staged(part_path, fs, msg);
     }
-    let digest = format!("{:x}", Sha256::digest(&data));
+    let digest = crate::digest_text::sha256_hex(&data);
     if digest != artifact.sha256 {
         let msg = format!("artifact sha256 {digest}: expected {}", artifact.sha256);
         return reject_staged(part_path, fs, msg);

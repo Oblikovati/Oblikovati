@@ -126,8 +126,10 @@ impl ReleaseFixture {
         }).to_string()
     }
     pub(crate) fn sdk_release_metadata(&self) -> String {
-        use sha2::{Digest, Sha256};
-        let digest = format!("sha256:{:x}", Sha256::digest(self.sdk_catalog().as_bytes()));
+        let digest = format!(
+            "sha256:{}",
+            crate::digest_text::sha256_hex(self.sdk_catalog())
+        );
         serde_json::json!({"draft":false,"prerelease":false,"assets":[
             {"name":format!("martensite-{}-packages.json",self.config.kernel.version),"digest":digest},
             {"name":format!("martensite-{}-source-workspace.tar.gz",self.config.kernel.version),"digest":format!("sha256:{}","c".repeat(64))}
@@ -163,10 +165,7 @@ fn released_config() -> ReleaseConfig {
     config.product.reference_key = "fixture-reference-key".into();
     config.product.c_abi = "fixture-abi".into();
     config.linuxdeploy.url = "https://example.test/fixture-linuxdeploy".into();
-    config.linuxdeploy.sha256 = format!(
-        "{:x}",
-        <sha2::Sha256 as sha2::Digest>::digest(b"fixture tool")
-    );
+    config.linuxdeploy.sha256 = crate::digest_text::sha256_hex(b"fixture tool");
     config
 }
 

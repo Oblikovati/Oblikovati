@@ -4,7 +4,6 @@ use crate::{
     missing_fixtures::{MissingFixture, describe, fixture_names, missing_fixtures},
     snapshot::pinned_fixture_path_with,
 };
-use sha2::{Digest as _, Sha256};
 use std::{io::Read as _, path::Path};
 
 fn made(relative: &str) -> Vec<u8> {
@@ -14,11 +13,7 @@ fn made(relative: &str) -> Vec<u8> {
 
 #[test]
 fn the_made_picture_has_the_recorded_bytes() {
-    let digest = Sha256::digest(made("fixtures/cad/sketch-image/i-updated.bmp"));
-    let digest = digest
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect::<String>();
+    let digest = crate::digest_text::sha256_hex(made("fixtures/cad/sketch-image/i-updated.bmp"));
     // From features/sketch/image/FIXTURES.md of MCAD-Scenarios.
     assert_eq!(
         digest,

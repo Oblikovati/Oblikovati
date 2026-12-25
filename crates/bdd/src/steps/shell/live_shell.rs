@@ -89,12 +89,11 @@ fn final_capture_filename(feature_path: &str, is_outline: bool, line: usize) -> 
     if !is_outline {
         return "final.png".to_owned();
     }
-    use sha2::{Digest, Sha256};
     let normalized = feature_path.replace('\\', "/");
     let rel = normalized
         .find("features/")
         .map_or(normalized.as_str(), |i| &normalized[i..]);
-    format!("example-{:x}-{line}.png", Sha256::digest(rel.as_bytes()))
+    format!("example-{}-{line}.png", crate::digest_text::sha256_hex(rel))
 }
 
 fn scenario_slug(name: &str) -> String {

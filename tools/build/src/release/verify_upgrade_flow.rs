@@ -464,9 +464,5 @@ fn ephemeral_verify_seed(work_dir: &Path, from: &str, to: &str) -> String {
     hasher.update(to.as_bytes());
     hasher.update(std::process::id().to_le_bytes());
     hasher.update(nanos.to_le_bytes());
-    hasher
-        .finalize()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    crate::digest_text::lower_hex(&hasher.finalize())
 }

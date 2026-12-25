@@ -73,7 +73,9 @@ pub(crate) fn sign_manifest_bytes(bytes: &[u8], seed_hex: &str) -> BuildResult<S
 pub(crate) fn public_key_hex(seed_hex: &str) -> BuildResult<String> {
     let seed = decode_hex_32(seed_hex, "signing key seed")?;
     let key = SigningKey::from_bytes(&seed);
-    Ok(encode_hex(key.verifying_key().as_bytes()))
+    Ok(crate::digest_text::lower_hex(
+        key.verifying_key().as_bytes(),
+    ))
 }
 
 /// Sign a manifest file on disk and write its Base64 detached signature.
@@ -309,10 +311,6 @@ fn decode_hex_32(hex: &str, label: &str) -> BuildResult<[u8; 32]> {
             .map_err(|err| format!("{label}: invalid hex byte {pair:?}: {err}"))?;
     }
     Ok(out)
-}
-
-fn encode_hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn read_bytes(path: &Path) -> BuildResult<Vec<u8>> {

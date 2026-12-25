@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 use crate::{
+    digest_text::sha256_hex,
     platform::{ReleasePlatform, artifact_names, artifact_names_for},
     process::{BuildResult, Runner},
     release_config::{ReleaseConfig, hex_digest},
     tree::{all_files as source_files, read_text, write_text},
 };
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     fs,
@@ -32,7 +32,7 @@ pub(crate) fn sha256(path: &Path) -> BuildResult<String> {
             path.display()
         ));
     }
-    Ok(format!("{:x}", Sha256::digest(bytes)))
+    Ok(sha256_hex(bytes))
 }
 
 pub(crate) fn new_manifest(

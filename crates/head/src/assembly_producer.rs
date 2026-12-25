@@ -173,7 +173,8 @@ fn digest_reader(mut reader: impl Read) -> Result<String, String> {
     if total == 0 {
         return Err("expected a nonempty executable".into());
     }
-    Ok(format!("{:x}", digest.finalize()))
+    let digest = digest.finalize();
+    Ok(digest.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 #[cfg(test)]
