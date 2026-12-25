@@ -2,7 +2,7 @@
 //! Stateful headless `InteractiveTool` shared by all vertical Part `FeatureSlice` modules.
 
 use crate::features::{
-    chamfer, direct_edit,
+    chamfer, direct_edit, extrude, mirror,
     quantity_check::{
         extract_quantity_value, note_after, range_note, rows_error, turn_error,
         validate_quantity_value,
@@ -356,7 +356,8 @@ impl InteractiveTool for PartInteractiveTool {
             note_after(&mut panel, "partial_driven", "value", text);
         }
         for field in self.all_fields() {
-            if let Some(reason) = self.field_quantity_error(field) {
+            let missing = || extrude::missing_face(self.command_id(), field.id(), &self.values);
+            if let Some(reason) = self.field_quantity_error(field).or_else(missing) {
                 let reason = Diagnostic::new(Severity::Error, "P006", reason);
                 panel.refuse_field(field.id(), reason);
             }
@@ -404,7 +405,11 @@ impl InteractiveTool for PartInteractiveTool {
         }
         match field {
             FieldBlueprint::Button { press, .. } => press(&mut self.values),
-            _ => drop(self.values.insert(field_id.into(), value)),
+            _ => {
+                let command = self.spec.meta.command_id;
+                mirror::leave_other_sources(command, field_id, &value, &mut self.values);
+                self.values.insert(field_id.into(), value);
+            }
         }
         let error = self.field_quantity_error(field);
         self.after_edit(field_id, error.map_or(Ok(()), Err))

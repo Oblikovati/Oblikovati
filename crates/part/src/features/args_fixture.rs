@@ -8,7 +8,7 @@ use crate::{
     kernel::{NamedSolid, body_queries::hex_key},
     surfacing::primary_surfaces::coons::COONS_CORNER_TOLERANCE,
 };
-use oblikovati_api::wire::{EDGE_EVAL_POINT, METHOD_FEATURES_ADD};
+use oblikovati_api::wire::{EDGE_EVAL_POINT, METHOD_BREP_CREATE_PRIMITIVE, METHOD_FEATURES_ADD};
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DocumentId;
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
@@ -135,6 +135,17 @@ impl Fixture {
         let reply = self.try_add(kind, args).expect(kind);
         assert_eq!(reply["healthy"], true, "{reply}");
         reply
+    }
+
+    /// Add a solid that no sketch made, from the arguments of `brep.createPrimitive`.
+    pub(super) fn add_primitive(&mut self, shape: &Value) {
+        let (doc, eval) = (&mut self.doc, &mut self.eval);
+        let request = shape.to_string();
+        let reply =
+            PartFeatureSlice::dispatch_wire(doc, eval, METHOD_BREP_CREATE_PRIMITIVE, &request);
+        let reply: Value = serde_json::from_str(&reply.unwrap()).unwrap();
+        let base = json!({ "bodyHandle": reply["handle"] });
+        self.add("nonParametricBaseFeature", base);
     }
 
     /// A flat 6 x 6 cm surface with its first corner at `x`, `z`; gives its body selector.

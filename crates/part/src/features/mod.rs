@@ -130,6 +130,8 @@ mod export_objects_tests;
 #[cfg(test)]
 mod extrude_direction_tests;
 #[cfg(test)]
+mod extrude_side_tests;
+#[cfg(test)]
 mod finish_mark_tests;
 #[cfg(test)]
 mod fit_mesh_face_tests;

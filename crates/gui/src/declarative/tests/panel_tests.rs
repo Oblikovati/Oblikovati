@@ -132,7 +132,7 @@ fn the_fields_of_a_panel_tell_their_values() {
 
 type Widgets = Vec<crate::GuiAccessibleWidget>;
 
-fn draw_once(panel: &mut GenericPropertyPanel, ctx: &mut imgui::Context) -> Widgets {
+pub(super) fn draw_once(panel: &mut GenericPropertyPanel, ctx: &mut imgui::Context) -> Widgets {
     draw_into(panel, ctx, &mut Vec::new())
 }
 
@@ -149,7 +149,11 @@ fn draw_into(
 }
 
 /// Click the widget `label`, and give the widgets of the window after the click.
-fn click(panel: &mut GenericPropertyPanel, ctx: &mut imgui::Context, label: &str) -> Widgets {
+pub(super) fn click(
+    panel: &mut GenericPropertyPanel,
+    ctx: &mut imgui::Context,
+    label: &str,
+) -> Widgets {
     click_events(panel, ctx, label);
     draw_once(panel, ctx)
 }
@@ -175,7 +179,7 @@ fn click_events(
     events
 }
 
-fn small_context() -> crate::test_context::TestContext {
+pub(super) fn small_context() -> crate::test_context::TestContext {
     let mut ctx = crate::test_context::create();
     ctx.set_ini_filename(None);
     ctx.io_mut().display_size = [1024., 768.];

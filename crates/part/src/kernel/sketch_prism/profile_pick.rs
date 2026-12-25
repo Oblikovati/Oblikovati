@@ -352,7 +352,7 @@ fn region_enclosed_by_face(
     Ok(classifier.state() == State::In)
 }
 
-fn analytic_interior_point(
+pub(super) fn analytic_interior_point(
     face: &Face,
     normal: [f64; 3],
     tolerance: f64,

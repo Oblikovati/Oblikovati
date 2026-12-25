@@ -8,7 +8,7 @@ use crate::features::{
     panel_values::{body_values, choice_value, feature_values},
     pattern_fields::{advanced, creation_method},
 };
-pub(crate) use panel::panel_request;
+pub(crate) use panel::{leave_other_sources, panel_request};
 
 use self::wire_parse::{
     MirrorPlaneArgs, build_feature_mirror_recipe, build_solid_mirror_from_wire,

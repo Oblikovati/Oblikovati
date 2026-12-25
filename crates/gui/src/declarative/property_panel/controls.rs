@@ -66,7 +66,9 @@ pub(super) fn draw_section(
         .build(ui);
     let role = crate::GuiAccessibleRole::Button;
     crate::accessibility::record_last_item_checked(ui, role, &section.title, true, Some(opened));
-    if section.collapsed && opened {
+    // The host sends the section as closed again after each change, thus only the click tells that
+    // the user opens it now. Without this the panel jumped back here at each change (#4432).
+    if opened && ui.is_item_toggled_open() {
         // The controls of the last section are below the visible part of the panel.
         ui.set_scroll_here_y_with_ratio(0.);
     }

@@ -106,3 +106,16 @@ fn the_panel_shows_only_the_fields_of_the_choices() {
     assert!(shown("to_face", "ToFace", "Default"));
     assert!(!shown("to_face", "Distance", "Default"));
 }
+
+#[test]
+fn the_extent_to_a_face_waits_for_the_face() {
+    let tool = PartFeatureSlice::new(Kind::Extrude).start_tool(ToolLaunchMode::Create);
+    let mut tool = tool.into_option().expect("the tool of an extrude");
+    tool.on_panel_edit("profiles", selected(["sketch:2/profile/0"]));
+    assert!(tool.panel_spec().is_valid());
+    tool.on_panel_edit("extent", chosen("ToFace"));
+    assert!(tool.panel_spec().refused_fields.contains("to_face"));
+    assert!(!tool.panel_spec().is_valid());
+    tool.on_panel_edit("to_face", selected(["body/0/face/2"]));
+    assert!(tool.panel_spec().is_valid());
+}
