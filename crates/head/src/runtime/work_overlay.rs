@@ -128,18 +128,35 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         // A sketch has its own axes; work features in front of it make it hard to read.
         if !self.frame.in_sketch {
             let datums = self.workspace.shown_datums();
-            let visible = self.workspace.object_visibility().clone();
-            for (_, shape) in datums.map_err(|cause| cause.to_string())? {
-                if shows_shape(&visible, &shape) {
-                    overlay.add_datum(&shape, &palette, cross);
-                }
-            }
+            let datums = datums.map_err(|cause| cause.to_string())?;
+            overlay.add_datums(
+                &datums,
+                self.workspace.object_visibility(),
+                (&palette, cross),
+            );
         }
         // The selection is the last one, thus its color wins on a common edge.
         for (color, items) in &key.highlighted {
             self.outline_items(&mut overlay, items, (color, cross));
         }
         self.outline_items(&mut overlay, &key.selected, (&palette.selected, cross));
+        Ok(overlay)
+    }
+
+    /// The work features of a window behind the front one. The selection belongs to the front one.
+    pub(super) fn window_work_overlay(
+        &mut self,
+        window: u64,
+        view_height: f64,
+    ) -> Result<WorkOverlay, String> {
+        let mut overlay = WorkOverlay::default();
+        let Some(palette) = self.overlay_palette() else {
+            return Ok(overlay);
+        };
+        let datums = self.workspace.window_datums(window);
+        let datums = datums.map_err(|cause| cause.to_string())?;
+        let style = (&palette, view_height * CROSS_RATIO);
+        overlay.add_datums(&datums, self.workspace.object_visibility(), style);
         Ok(overlay)
     }
 
@@ -191,6 +208,18 @@ fn shows_shape(visible: &ObjectVisibilityView, shape: &[[f64; 3]]) -> bool {
 }
 
 impl WorkOverlay {
+    fn add_datums(
+        &mut self,
+        datums: &[(String, Vec<[f64; 3]>)],
+        visible: &ObjectVisibilityView,
+        (palette, cross): (&Palette, f64),
+    ) {
+        let shapes = datums.iter().map(|(_, shape)| shape);
+        for shape in shapes.filter(|shape| shows_shape(visible, shape)) {
+            self.add_datum(shape, palette, cross);
+        }
+    }
+
     fn add_datum(&mut self, shape: &[[f64; 3]], palette: &Palette, cross: f64) {
         match shape {
             &[a, b, c, d] => self.planes.push(ViewportDatumPlane {

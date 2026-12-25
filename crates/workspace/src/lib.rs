@@ -46,6 +46,7 @@ mod shell_state;
 mod sketch_owner;
 mod types;
 mod update_slice;
+mod window_overlays;
 mod wire_extensions;
 mod workspace;
 mod workspace_accessors;

@@ -62,20 +62,19 @@ fn the_face_that_a_command_takes_closes_the_additional_commands() {
     assert!(bounds(&rt, MODIFY).is_none());
 }
 
-/// The panel of the command lies over the area.
+/// The area moves beside the panel of the command, thus the panel does not cover a command.
 #[test]
-fn a_button_of_a_panel_over_the_additional_commands_closes_them() {
+fn a_button_of_the_command_panel_closes_the_additional_commands_beside_it() {
     let _lease = crate::test_context::acquire();
     let mut rt = part_with_open_area();
     rt.start_command("Part.Shell").expect("shell");
     frame(&mut rt);
     frame(&mut rt);
-    let [left, top, right, bottom] = bounds(&rt, MODIFY).expect("area");
+    let area = bounds(&rt, MODIFY).expect("area");
     let ok = bounds(&rt, "OK").expect("OK");
-    let is_over = ok[0] > left && ok[2] < right && ok[1] > top && ok[3] < bottom;
     assert!(
-        is_over,
-        "expected OK {ok:?} in [{left}, {top}, {right}, {bottom}]"
+        ok[2] < area[0],
+        "expected OK {ok:?} left of the area {area:?}"
     );
     click_on(&mut rt, "OK");
     assert!(bounds(&rt, MODIFY).is_none());

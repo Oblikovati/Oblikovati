@@ -114,16 +114,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let colors = self.window_colors();
         let drawn = self.workspace.drawn_client_graphics(&colors);
         let drawn = drawn.map_err(|cause| cause.to_string())?;
-        if !drawn.missing.is_empty() {
-            let keys = drawn.missing.join(", ");
+        let planes = self.live_clip_planes();
+        self.report_missing_parts(&drawn.missing);
+        let shown = drawn.graphics.into_iter().map(view_graphic);
+        let shown = shown.collect::<Result<Vec<_>, _>>()?.into_iter();
+        Ok(shown.filter_map(|one| one.clipped(&planes)).collect())
+    }
+
+    /// The client graphics of a window behind the front one. The live clipping planes belong to
+    /// the front one.
+    pub(super) fn window_graphics(&mut self, window: u64) -> Result<Vec<ViewportGraphic>, String> {
+        let colors = self.window_colors();
+        let drawn = self.workspace.window_client_graphics(window, &colors);
+        let drawn = drawn.map_err(|cause| cause.to_string())?;
+        self.report_missing_parts(&drawn.missing);
+        drawn.graphics.into_iter().map(view_graphic).collect()
+    }
+
+    fn report_missing_parts(&mut self, missing: &[String]) {
+        if !missing.is_empty() {
+            let keys = missing.join(", ");
             self.status_message =
                 format!("Client graphics: these parts are not in the model now: {keys}");
         }
-        let planes = self.live_clip_planes();
-        let shown = drawn.graphics.into_iter().map(view_graphic);
-        let shown = shown.collect::<Result<Vec<_>, _>>()?;
-        let shown = shown.into_iter();
-        Ok(shown.filter_map(|one| one.clipped(&planes)).collect())
     }
 
     /// The view line at a pixel, its parts that no live plane hides, and the pick aperture.

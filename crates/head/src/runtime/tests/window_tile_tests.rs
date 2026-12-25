@@ -2,6 +2,9 @@
 //! The document windows share the area, and each model stays in view (#4422).
 
 use super::*;
+use oblikovati_api::wire::{
+    METHOD_CLIENT_GRAPHICS_SET, METHOD_DOCUMENTS_ACTIVATE, METHOD_WORK_PLANES_CREATE,
+};
 use oblikovati_gui::{GuiShellAction, GuiWindowArrangement, GuiWindowTile};
 use oblikovati_viewport::{ViewportOptions, ViewportRuntime};
 
@@ -65,11 +68,19 @@ fn a_model_behind_the_front_window_is_complete_in_its_tile() {
         .map(|it| (it.window, it.needs_picture))
         .collect();
     assert_eq!(shown, [(left, true), (right, false)]);
+    assert_complete(&picture_of(&mut rt, &tiles[0]));
+}
+
+fn picture_of(rt: &mut Runtime, tile: &GuiWindowTile) -> oblikovati_gui::GuiAtlas {
     let renderer = ViewportRuntime::new(ViewportOptions::default()).unwrap();
-    let state = rt.picture_state(&tiles[0]).unwrap();
-    let picture = rt.render_window(&renderer, left, &state).unwrap();
+    let state = rt.picture_state(tile).unwrap();
+    rt.render_window(&renderer, tile.window, &state).unwrap()
+}
+
+/// The model is in the middle of the picture, with background on all sides.
+fn assert_complete(picture: &oblikovati_gui::GuiAtlas) {
     let [width, height] = picture.extent.map(|side| side as usize);
-    let [low_x, low_y, high_x, high_y] = model_bounds(&picture);
+    let [low_x, low_y, high_x, high_y] = model_bounds(picture);
     assert!(low_x > 0 && low_y > 0, "{low_x}, {low_y}");
     assert!(
         high_x < width - 1 && high_y < height - 1,
@@ -77,6 +88,43 @@ fn a_model_behind_the_front_window_is_complete_in_its_tile() {
     );
     let middle = (low_x + high_x) / 2;
     assert!(middle.abs_diff(width / 2) < 8, "{middle} of {width}");
+}
+
+/// The number of pixels of a picture that are not background. The background is a gradient from
+/// the top to the bottom, and the first pixel of each row shows it.
+fn covered(picture: &oblikovati_gui::GuiAtlas) -> usize {
+    let rows = picture.rgba.chunks(picture.extent[0] as usize);
+    let shown = rows.map(|row| row.iter().filter(|it| **it != row[0]).count());
+    shown.sum()
+}
+
+#[test]
+fn a_window_behind_the_front_one_shows_its_work_plane_and_its_client_graphics() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, [left, right]) = two_blocks();
+    let tiles = arrange(&mut rt, GuiWindowArrangement::VerticalTile);
+    let bare = covered(&picture_of(&mut rt, &tiles[0]));
+    let activate = |rt: &mut Runtime, id: u64| {
+        call_wire(rt, METHOD_DOCUMENTS_ACTIVATE, json!({"id": id}));
+    };
+    activate(&mut rt, left);
+    let plane = json!({"kind": "plane-offset", "refs": ["origin/plane/xy"], "offset": "30 mm"});
+    call_wire(&mut rt, METHOD_WORK_PLANES_CREATE, plane);
+    activate(&mut rt, right);
+    let with_plane = covered(&picture_of(&mut rt, &tiles[0]));
+    assert!(with_plane > bare, "{with_plane} pixels after {bare}");
+    activate(&mut rt, left);
+    let corners = [-9., -9., 5., 9., -9., 5., 0., 9., 5.];
+    let mesh = json!({"kind": "triangles", "coordinates": corners});
+    let node = json!({"id": "mesh", "primitives": [mesh]});
+    let group = json!({"clientId": "fea", "nodes": [node]});
+    call_wire(&mut rt, METHOD_CLIENT_GRAPHICS_SET, group);
+    activate(&mut rt, right);
+    let with_graphics = covered(&picture_of(&mut rt, &tiles[0]));
+    assert!(
+        with_graphics > with_plane,
+        "{with_graphics} pixels after {with_plane}"
+    );
 }
 
 #[test]
