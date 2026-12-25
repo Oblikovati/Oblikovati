@@ -79,6 +79,10 @@ fn a_decimal_tie_goes_away_from_zero() {
         options.length_precision = precision;
         units.set_display_options(options).unwrap();
         let shown = units.format_display(Quantity::new(value, Dimension::Length));
-        assert_eq!(shown.unwrap(), expected, "{value} with {precision} decimals");
+        assert_eq!(
+            shown.unwrap(),
+            expected,
+            "{value} with {precision} decimals"
+        );
     }
 }
