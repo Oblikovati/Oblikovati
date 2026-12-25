@@ -65,7 +65,7 @@ fn source_parts<F: DocumentFiles>(
     found.collect()
 }
 
-fn source_part<F: DocumentFiles>(
+pub(crate) fn source_part<F: DocumentFiles>(
     ws: &Workspace<F>,
     assembly: DocumentId,
     occurrence: u64,
@@ -95,7 +95,10 @@ fn mirror_name<F: DocumentFiles>(ws: &Workspace<F>, part: DocumentId) -> String 
 }
 
 /// Give the active part, which is new, the mirror of `path` in the YZ plane.
-fn derive_mirror<F: DocumentFiles>(ws: &mut Workspace<F>, path: &str) -> Result<(), Error> {
+pub(crate) fn derive_mirror<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    path: &str,
+) -> Result<(), Error> {
     let args = json!({"sourcePath": path, "mirror": true, "mirrorPlane": "YZ"});
     let feature = json!({"kind": "derive", "args": args}).to_string();
     let reply = derived_parts::try_dispatch(ws, METHOD_FEATURES_ADD, feature.as_bytes());

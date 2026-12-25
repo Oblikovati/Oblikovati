@@ -297,9 +297,6 @@ impl<F: DocumentFiles> Workspace<F> {
     /// The border of a picked item in the assembly. An origin plane has none, because an assembly
     /// does not draw its origin planes.
     pub(crate) fn component_outline(&mut self, item: &str) -> Result<Segments, WorkspaceError> {
-        if origin_plane(item).is_some() {
-            return Ok(Segments::new());
-        }
         let assembly = self.picked_assembly()?;
         if !item.starts_with(COMPONENT) {
             let outline =

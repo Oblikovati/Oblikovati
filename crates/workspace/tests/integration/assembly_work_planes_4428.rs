@@ -145,3 +145,11 @@ fn the_origin_of_an_assembly_has_no_visibility() {
     });
     assert!(refused.to_string().contains("origin/plane/xy"), "{refused}");
 }
+
+#[test]
+fn a_selected_origin_plane_of_an_assembly_has_a_border() {
+    let (mut ws, _) = with_plane("45 mm");
+    let border = ws.item_outline("origin/plane/yz").expect("a border");
+    assert_eq!(border.len(), 4);
+    assert!(border.iter().flatten().all(|at| at[0] == 0.0), "{border:?}");
+}
