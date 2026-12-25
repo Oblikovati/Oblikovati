@@ -27,6 +27,7 @@ mod hole;
 mod imate;
 mod kind;
 mod linked_args;
+mod list_field;
 mod loft;
 mod mark;
 mod mirror;
@@ -36,6 +37,7 @@ pub(crate) mod panel_input;
 mod panel_requests;
 mod panel_values;
 mod pattern_args;
+mod quantity_check;
 mod rectangular_pattern;
 mod registry;
 mod repair_body;
@@ -45,6 +47,7 @@ mod rib;
 mod sculpt;
 mod selection;
 mod shell;
+mod shown_fields;
 mod simplify;
 mod sketch_driven_pattern;
 mod slot;
@@ -148,6 +151,8 @@ mod panel_freeform_face_tests;
 mod panel_freeform_tests;
 #[cfg(test)]
 mod panel_linked_datum_tests;
+#[cfg(test)]
+mod panel_lists_tests;
 #[cfg(test)]
 mod panel_loft_tests;
 #[cfg(test)]
@@ -359,6 +364,28 @@ impl PartFeatureSlice {
         request_json: &str,
     ) -> Result<String, DomainError> {
         wire::dispatch_wire(doc, eval, method, request_json)
+    }
+
+    /// Answer `documents.import` with the bytes of the exchange file. The host reads the file,
+    /// because it knows where the files of its documents are.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService, PartFeatureSlice};
+    /// let mut part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let mut eval = PartEvaluationService::new();
+    /// let request = r#"{"path": "bolt.dwg", "format": "dwg"}"#;
+    /// let refused = PartFeatureSlice::import_file(&mut part, &mut eval, request, Vec::new());
+    /// assert!(refused.unwrap_err().to_string().contains("dwg"));
+    /// ```
+    pub fn import_file(
+        doc: &mut PartDocument,
+        eval: &mut PartEvaluationService,
+        request_json: &str,
+        file: Vec<u8>,
+    ) -> Result<String, DomainError> {
+        wire_documents::import::handle_import(doc, eval, request_json, file)
     }
 
     /// Synchronize associative `CutEdge` sketch projections in place without disturbing authored geometry.

@@ -14,7 +14,7 @@ use oblikovati_api::types::{
 };
 use oblikovati_command_core::{InteractiveTool, PanelValue, ToolPick};
 
-fn drawing() -> DrawingDocument {
+pub(super) fn drawing() -> DrawingDocument {
     let mut doc = DrawingDocument::new();
     doc.set_model_reference("block.opd").unwrap();
     let mut tool = started("Drawing.BaseView", &[[100.0, 150.0]]);
@@ -23,17 +23,17 @@ fn drawing() -> DrawingDocument {
     doc
 }
 
-fn ok(doc: &mut DrawingDocument, tool: &dyn InteractiveTool) {
+pub(super) fn ok(doc: &mut DrawingDocument, tool: &dyn InteractiveTool) {
     DrawingCommandSlice::commit_panel(doc, tool, None).unwrap();
 }
 
-fn refusal(doc: &mut DrawingDocument, tool: &dyn InteractiveTool) -> String {
+pub(super) fn refusal(doc: &mut DrawingDocument, tool: &dyn InteractiveTool) -> String {
     let refused = DrawingCommandSlice::commit_panel(doc, tool, None);
     refused.unwrap_err().to_string()
 }
 
 /// A tool with a click on the view "Front" and then the clicks.
-fn on_front(command: &str, clicks: &[[f64; 2]]) -> Box<dyn InteractiveTool> {
+pub(super) fn on_front(command: &str, clicks: &[[f64; 2]]) -> Box<dyn InteractiveTool> {
     let mut tool = started(command, &[]);
     tool.on_viewport_pick(view("Front"));
     for click in clicks {
@@ -47,12 +47,12 @@ fn on_front(command: &str, clicks: &[[f64; 2]]) -> Box<dyn InteractiveTool> {
     tool
 }
 
-fn view(name: &str) -> ToolPick {
+pub(super) fn view(name: &str) -> ToolPick {
     let (id, role) = (name.to_owned(), "view".to_owned());
     ToolPick::Entity { id, role }
 }
 
-fn last(doc: &DrawingDocument) -> &DrawingBaseViewDefinition {
+pub(super) fn last(doc: &DrawingDocument) -> &DrawingBaseViewDefinition {
     doc.sheets()[0].views.last().unwrap()
 }
 
@@ -207,44 +207,16 @@ fn an_auxiliary_view_looks_from_its_side_in_the_third_angle() {
 }
 
 #[test]
-fn break_and_break_out_and_slice_change_the_selected_view() {
+fn a_break_keeps_its_ends_in_order() {
     let mut doc = drawing();
-    ok(
-        &mut doc,
-        on_front("Drawing.ProjectedView", &[[200.0, 150.0]]).as_ref(),
-    );
     let mut tool = on_front("Drawing.BreakView", &[[110.0, 150.0], [95.0, 150.0]]);
     set(&mut tool, "break_style", choice("Rectangular"));
     set(&mut tool, "gap", PanelValue::Expression("3".into()));
     ok(&mut doc, tool.as_ref());
-    let mut tool = on_front("Drawing.BreakOutView", &[[100.0, 150.0], [104.0, 153.0]]);
-    set(&mut tool, "depth", choice("From Point"));
-    ok(&mut doc, tool.as_ref());
-    let front = &doc.sheets()[0].views[0];
-    let cut = &front.breaks[0];
-    assert_eq!(
-        (cut.start_offset_mm, cut.end_offset_mm, cut.gap_mm),
-        (-5.0, 10.0, 3.0)
-    );
+    let cut = &doc.sheets()[0].views[0].breaks[0];
+    let ends = (cut.start_offset_mm, cut.end_offset_mm, cut.gap_mm);
+    assert_eq!(ends, (-5.0, 10.0, 3.0));
     assert_eq!(cut.style, DrawingBreakStyle::Rectangular);
-    assert_eq!(front.break_outs[0].depth_mm, 10.0);
-
-    let side = last(&doc).name.clone();
-    for (source, is_related) in [("Front", false), (side.as_str(), true)] {
-        let mut tool = started("Drawing.SliceView", &[]);
-        tool.on_viewport_pick(view("Front"));
-        tool.on_viewport_pick(view(source));
-        tool.on_viewport_pick(ToolPick::Point2D([200.0, 130.0]));
-        tool.on_viewport_pick(ToolPick::Point2D([200.0, 170.0]));
-        if !is_related {
-            assert!(refusal(&mut doc, tool.as_ref()).contains("in line with"));
-            continue;
-        }
-        ok(&mut doc, tool.as_ref());
-        let slice = &doc.sheets()[0].views[0].slices[0];
-        assert_eq!(slice.slice_line_mm, [[0.0, -20.0], [0.0, 20.0]]);
-        assert_eq!(slice.source_view, side);
-    }
 }
 
 #[test]
@@ -287,10 +259,8 @@ fn center_lines_the_standard_and_the_model_come_from_their_panels() {
 }
 
 #[test]
-fn a_point_is_not_a_view_and_an_overlay_is_refused_by_name() {
+fn a_point_is_not_a_view() {
     let mut doc = drawing();
     let tool = started("Drawing.ProjectedView", &[[100.0, 150.0], [200.0, 150.0]]);
     assert!(refusal(&mut doc, tool.as_ref()).contains("a click on a view"));
-    let tool = on_front("Drawing.OverlayView", &[]);
-    assert!(refusal(&mut doc, tool.as_ref()).contains("positional representation"));
 }

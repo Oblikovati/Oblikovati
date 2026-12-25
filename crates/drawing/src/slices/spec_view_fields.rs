@@ -2,8 +2,9 @@
 //! The panel fields of the view commands (#4399).
 //!
 //! The clicks on the sheet fill the selection fields from the first to the last. The id of a field
-//! tells the host what to look for: `parent`, `view`, and `source` need a view, `edge` needs a
-//! straight curve, and each other field needs a location.
+//! tells the host what to look for: `parent` and `view` need a view, `edge` needs a straight curve,
+//! `profile` and the fields with `sketch` need a sketch, `depth_hole` needs a circle, `part` needs
+//! an edge, and each other field needs a location.
 
 use super::spec::{FieldBlueprint, FieldLook, SectionBlueprint};
 use oblikovati_command_core::SelectorKind;
@@ -343,53 +344,109 @@ pub(super) const BREAK_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint::new(
             "Orientation",
             &["Horizontal", "Vertical"],
             "Horizontal",
-        ),
+        )
+        .with_look(FieldLook::Radio),
         FieldBlueprint::choice(
             "break_style",
             "Style",
-            &["Structural", "Rectangular"],
+            &["Rectangular", "Structural"],
             "Structural",
-        ),
+        )
+        .with_look(FieldLook::Radio),
+        millimetres("display", "Display", "1"),
         millimetres("gap", "Gap (mm)", "5"),
+        FieldBlueprint::choice("symbols", "Symbols", &["1", "2", "3"], "1"),
+        FieldBlueprint::toggle("propagate", "Propagate to parent view", false),
     ],
 )];
 
-pub(super) const BREAK_OUT_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint::new(
-    "view_modifier",
-    "Break Out",
-    &[
-        TARGET,
-        pick("center", "Boundary Center"),
-        pick("rim", "Point on the Boundary"),
-        FieldBlueprint::choice(
-            "depth",
-            "Depth",
-            &["Through Part", "From Point"],
-            "Through Part",
-        ),
-        millimetres("depth_mm", "Distance (mm)", "10"),
-    ],
-)];
+/// The depth types of a break-out, and the field that each one needs.
+pub(super) const DEPTH_PICKS: [(&str, &str); 4] = [
+    ("From Point", "depth_point"),
+    ("To Sketch", "depth_sketch"),
+    ("To Hole", "depth_hole"),
+    ("Through Part", "part"),
+];
 
-pub(super) const SLICE_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint::new(
-    "view_modifier",
-    "Slice",
-    &[
-        TARGET,
-        pick("source", "View with the Slice Line"),
-        pick("start", "Start of Slice Line"),
-        pick("end", "End of Slice Line"),
-    ],
-)];
+pub(super) const BREAK_OUT_SECTIONS: &[SectionBlueprint] = &[
+    SectionBlueprint::new(
+        "view_modifier",
+        "Boundary",
+        &[TARGET, pick("profile", "Profile")],
+    ),
+    SectionBlueprint::new(
+        "depth",
+        "Depth",
+        &[
+            FieldBlueprint::choice(
+                "depth",
+                "Depth Type",
+                &["From Point", "To Sketch", "To Hole", "Through Part"],
+                "From Point",
+            ),
+            pick("depth_point", "Depth Point"),
+            pick("depth_sketch", "Depth Sketch"),
+            pick("depth_hole", "Depth Hole"),
+            pick("part", "Part"),
+            millimetres("depth_mm", "Depth", "0.000"),
+        ],
+    ),
+    SectionBlueprint::new(
+        "display",
+        "Display",
+        &[
+            FieldBlueprint::toggle("all_parts", "Section All Parts", false),
+            FieldBlueprint::toggle("within", "Components within the section cut", false),
+            MODEL_KIND,
+        ],
+    ),
+];
+
+/// The host tells the panel if the view shows a part or an assembly.
+const MODEL_KIND: FieldBlueprint =
+    FieldBlueprint::text("model_kind", "Model Type").with_look(FieldLook::Hidden);
+
+pub(super) const SLICE_SECTIONS: &[SectionBlueprint] = &[
+    SectionBlueprint::new("view_modifier", "View", &[TARGET]),
+    SectionBlueprint::new(
+        "slice_line",
+        "Slice Line Geometry",
+        &[
+            pick("line_sketch", "Select Sketch"),
+            FieldBlueprint::toggle("whole_part", "Slice The Whole Part", false),
+        ],
+    ),
+];
 
 pub(super) const CENTERLINE_SECTIONS: &[SectionBlueprint] =
     &[SectionBlueprint::new("annotation", "Annotation", &[TARGET])];
 
-pub(super) const OVERLAY_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint::new(
-    "view_modifier",
-    "Overlay",
-    &[
-        TARGET,
-        FieldBlueprint::text("representation", "Positional Representation"),
-    ],
-)];
+/// A model of the drawing has only its primary state and its primary design view.
+const PRIMARY: &[&str] = &["Primary"];
+
+pub(super) const OVERLAY_SECTIONS: &[SectionBlueprint] = &[
+    SectionBlueprint::new(
+        "view_modifier",
+        "Component",
+        &[
+            TARGET,
+            FieldBlueprint::choice("state", "Model State", PRIMARY, "Primary"),
+            FieldBlueprint::choice("representation", "Design View", PRIMARY, "Primary"),
+            NAME,
+            FieldBlueprint::toggle("label", "Label", true),
+            LABEL_TEXT,
+            LABEL_RUNS,
+        ],
+    ),
+    SectionBlueprint::new(
+        "display",
+        "Display",
+        &[
+            FieldBlueprint::choice("style", "Style", OWN_STYLE_LABELS, "Hidden Line"),
+            FieldBlueprint::choice("layer", "Layer", &["As Overlay", "As Parts"], "As Overlay"),
+            FieldBlueprint::toggle("tangent", "Tangent Edges", false),
+            FieldBlueprint::toggle("foreshortened", "Foreshortened", false),
+            FieldBlueprint::toggle("work_features", "User Work Features", false),
+        ],
+    ),
+];

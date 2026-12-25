@@ -16,6 +16,26 @@ pub(super) fn search(world: &mut BddWorld, query: &str) {
     type_query(world, query);
 }
 
+/// Open Command Search, type `name`, and click the row with the path `path`.
+///
+/// # Example
+/// `command_search::start(world, "Equal", "3D Sketch > Constrain > Equal")`
+pub(super) fn start(world: &mut BddWorld, name: &str, path: &str) {
+    search(world, name);
+    click_row(world, name, path);
+}
+
+/// Click the row of the open window with the name `name` and the path `path`.
+///
+/// # Example
+/// `command_search::click_row(world, "Equal", "3D Sketch > Constrain > Equal")`
+pub(super) fn click_row(world: &mut BddWorld, name: &str, path: &str) {
+    let row = format!("{name}  ({path})");
+    world
+        .click_widget(&row)
+        .unwrap_or_else(|cause| panic!("Command Search row {row:?}: {cause}"));
+}
+
 /// Type `query` in the open window and keep the rows that it shows.
 ///
 /// # Example

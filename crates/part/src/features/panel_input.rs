@@ -5,7 +5,8 @@
 //! fields here and makes the contract arguments. A field that a slice does not read is an
 //! error, because the user would see a value that has no effect (#4308).
 use super::{
-    spec::{InitialPanelValues, PartSliceSpec, SectionBlueprint},
+    list_field::{RowSpec, StepSpec},
+    spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, SectionBlueprint},
     wire_helpers::{json_opt_length_cm, wire_err},
 };
 use crate::{document::PartDocument, eval::EvaluatedPart};
@@ -20,7 +21,7 @@ mod pick;
 mod selected_item;
 mod surface_pick;
 pub(crate) use datum_link::VertexOrPoint;
-pub(crate) use pick::{PickedSketch, SketchPick, TargetPick, along};
+pub(crate) use pick::{PickedAxis, PickedSketch, SketchPick, TargetPick, along};
 pub(crate) use selected_item::{SelectedItem, selected_item};
 pub(crate) use surface_pick::point_text;
 
@@ -98,6 +99,8 @@ impl<'a> PanelInput<'a> {
     pub(crate) fn request(mut self, make: PanelRequestFn) -> Result<PanelRequest, DomainError> {
         let request = make(&mut self)?;
         let fields = self.sections.iter().flat_map(|section| section.fields);
+        // A button changes other fields and has no value of its own.
+        let fields = fields.filter(|field| !matches!(field, FieldBlueprint::Button { .. }));
         let unread = fields.map(|field| field.id());
         let unread: Vec<_> = unread.filter(|id| !self.read.contains(id)).collect();
         match unread.is_empty() {
@@ -126,6 +129,31 @@ impl<'a> PanelInput<'a> {
         self.read.insert(id);
         let edited = self.values.get(id).cloned();
         Ok(edited.unwrap_or_else(|| field.default_value()))
+    }
+
+    /// The rows of a table field.
+    pub(crate) fn rows(&mut self, id: &'static str, spec: &RowSpec) -> Vec<Vec<String>> {
+        self.read.insert(id);
+        spec.rows(self.values.get(id))
+    }
+
+    /// One input for each step of a list field; it has the values of that step only.
+    pub(crate) fn steps(&mut self, id: &'static str, spec: &StepSpec) -> Vec<InitialPanelValues> {
+        self.read.insert(id);
+        self.read.extend(spec.fields);
+        spec.steps(id, self.values).steps
+    }
+
+    /// The same panel with other values.
+    pub(crate) fn with_values<'b>(&'b self, values: &'b InitialPanelValues) -> PanelInput<'b> {
+        PanelInput {
+            doc: self.doc,
+            part: self.part,
+            command: self.command,
+            sections: self.sections,
+            values,
+            read: BTreeSet::new(),
+        }
     }
 
     /// Mark fields that have no meaning for the other choices of the user.
@@ -177,7 +205,7 @@ impl<'a> PanelInput<'a> {
         Ok((is_parameter || quantity.value != 0.0).then_some(text))
     }
 
-    fn evaluate(
+    pub(crate) fn evaluate(
         &self,
         id: &str,
         text: &str,

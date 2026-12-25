@@ -34,7 +34,7 @@ fn given_edit_d72_to_120_and_close_measure(world: &mut BddWorld) {
     "the user places the angle between the midpoint line and the other sloping line and accepts its initial value unchanged in this session"
 )]
 fn given_place_midpoint_angle_unchanged(world: &mut BddWorld) {
-    angle_tool::place(world);
+    angle_tool::place(world, 127.910725);
     expect::text_shown(world, &["Edit Dimension : d17"]);
     line_tool::accept(world);
     let text = annotation::first_text(world);
@@ -54,7 +54,7 @@ fn reopen_and_recover_120(world: &mut BddWorld) {
     round_tool::type_keys(world, "/");
     ops::tap_key(world, "Return");
     expect::text_shown(world, &["The expression cannot be evaluated"]);
-    ops::click_ui(world, "OK");
+    round_tool::back_to_editor(world, "d72", "/");
     annotation::type_value(world, "120");
 }
 
@@ -92,6 +92,8 @@ fn redo_again(world: &mut BddWorld) {
     ops::redo(world);
 }
 
+/// The undo took back only the accepted value, thus the text of the new dimension stays.
+#[then("the annotation remains")]
 #[then("the annotation remains visible")]
 fn annotation_remains_visible(world: &mut BddWorld) {
     let text = annotation::noted_text(world);
@@ -133,6 +135,7 @@ fn lines_available(world: &mut BddWorld) {
 
 #[given("an oblique line has aligned length 10 mm and vertical component 4 mm")]
 fn oblique_line_constrained(world: &mut BddWorld) {
+    ops::warn_of_over_constraint(world);
     annotation::shown(world, &["10", "4"]);
 }
 
@@ -163,14 +166,14 @@ fn given_angular_preview_visible(world: &mut BddWorld) {
     "the user selects both lines and places the supplementary angle, opening d72 at 145.3314419 degrees"
 )]
 fn given_place_supplementary_d72(world: &mut BddWorld) {
-    angle_tool::place(world);
+    angle_tool::place(world, 145.3314419);
     round_tool::editor_holds(world, "d72", "145.3314419 deg");
 }
 
 #[when("the user invoke General Dimension, select both curves and place the acute annotation")]
 #[when("General Dimension selects both curves and places the acute annotation")]
 fn invoke_and_place_acute(world: &mut BddWorld) {
-    angle_tool::place(world);
+    angle_tool::place(world, 22.6026594);
 }
 
 #[when("the user select the sloping and horizontal curves in General Dimension")]
@@ -184,27 +187,21 @@ fn select_both_curves_in_dim(world: &mut BddWorld) {
 
 #[when("place the annotation inside the acute sector")]
 fn place_inside_acute_sector(world: &mut BddWorld) {
-    // The sloping line is above the horizontal one, and they open to the right.
-    let Target::At([x, y]) = line_tool::middle(world, 1) else {
-        unreachable!("the middle of a line is a place");
-    };
-    pick::click(world, Target::At([x + 0.6, y / 2.0]));
+    pick::click(world, Target::Sector(22.6026594));
 }
 
 #[when("General Dimension selects both lines and the angular annotation is placed")]
 fn select_both_and_place_midpoint_angle(world: &mut BddWorld) {
-    angle_tool::place(world);
+    angle_tool::place(world, 127.910725);
 }
 
 #[when("the user move the pointer between the angular sectors")]
 #[when("the pointer moves between sectors")]
 fn move_pointer_between_sectors(world: &mut BddWorld) {
-    let Target::At([x, y]) = line_tool::middle(world, 1) else {
-        unreachable!("the middle of a line is a place");
-    };
-    pick::hover(world, Target::At([x, y / 2.0]));
-    angle_tool::text(world, 34.67);
-    pick::hover(world, Target::At([x - 1.0, y + 1.0]));
+    for degrees in [34.67, 145.33] {
+        pick::hover(world, Target::Sector(degrees));
+        angle_tool::text(world, degrees);
+    }
 }
 
 #[then("the preview changes from an acute sector to supplementary 145.33")]

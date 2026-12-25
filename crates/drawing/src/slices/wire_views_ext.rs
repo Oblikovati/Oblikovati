@@ -11,7 +11,7 @@ use crate::{
         DrawingViewSketchSpec, are_related_views, auxiliary_frame_from_parent_edge,
         next_break_name, next_break_out_name, next_slice_name,
     },
-    projection::DrawingProjectionService,
+    models::DrawingModels,
     slices::wire::{
         decode_json, encode_json, find_view, handle_list_views, next_view_name, project_counts,
         to_view_info, wire_err,
@@ -32,26 +32,25 @@ use oblikovati_api::{
     },
 };
 use oblikovati_foundation::DomainError;
-use oblikovati_part::EvaluatedPart;
 
 /// Dispatch extended `drawingViews.*` wire mutations and queries.
 pub(super) fn try_dispatch_views_ext(
     doc: &mut DrawingDocument,
-    src: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     method: &str,
     json: &str,
 ) -> Option<Result<String, DomainError>> {
     Some(match method {
-        METHOD_DRAWING_VIEWS_ADD_AUXILIARY => handle_add_auxiliary(doc, src, json),
-        METHOD_DRAWING_VIEWS_ADD_BREAK => handle_add_break(doc, src, json),
-        METHOD_DRAWING_VIEWS_ADD_BREAKOUT => handle_add_breakout(doc, src, json),
-        METHOD_DRAWING_VIEWS_ADD_CROP => handle_add_crop(doc, src, json),
-        METHOD_DRAWING_VIEWS_REMOVE_CROP => handle_remove_crop(doc, src, json),
-        METHOD_DRAWING_VIEWS_ADD_SLICE => handle_add_slice(doc, src, json),
+        METHOD_DRAWING_VIEWS_ADD_AUXILIARY => handle_add_auxiliary(doc, models, json),
+        METHOD_DRAWING_VIEWS_ADD_BREAK => handle_add_break(doc, models, json),
+        METHOD_DRAWING_VIEWS_ADD_BREAKOUT => handle_add_breakout(doc, models, json),
+        METHOD_DRAWING_VIEWS_ADD_CROP => handle_add_crop(doc, models, json),
+        METHOD_DRAWING_VIEWS_REMOVE_CROP => handle_remove_crop(doc, models, json),
+        METHOD_DRAWING_VIEWS_ADD_SLICE => handle_add_slice(doc, models, json),
         METHOD_DRAWING_VIEWS_ADD_DRAFT => handle_add_draft(doc, json),
-        METHOD_DRAWING_VIEWS_ALIGN => handle_align_view(doc, src, json),
-        METHOD_DRAWING_VIEWS_SET_DISPLAY => handle_set_display(doc, src, json),
-        METHOD_DRAWING_VIEWS_CURVES => handle_view_curves(doc, src, json),
+        METHOD_DRAWING_VIEWS_ALIGN => handle_align_view(doc, models, json),
+        METHOD_DRAWING_VIEWS_SET_DISPLAY => handle_set_display(doc, models, json),
+        METHOD_DRAWING_VIEWS_CURVES => handle_view_curves(doc, models, json),
         _ => return None,
     })
 }
@@ -59,17 +58,15 @@ pub(super) fn try_dispatch_views_ext(
 /// Dispatch read-only `drawingViews.curves` query without mutating `doc`.
 pub(super) fn handle_view_curves(
     doc: &DrawingDocument,
-    src: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: ViewCurvesArgs = decode_json(METHOD_DRAWING_VIEWS_CURVES, json)?;
     let view = find_view(doc, doc.active_sheet(), &args.view)?;
     let segments = if let Some([w, h]) = view.draft_size_mm {
         draft_box_segments(view.center_x_mm, view.center_y_mm, w, h)
-    } else if let Some(part) = src {
-        project_view_segments(&doc.sheets()[doc.active_sheet()].views, view, part)?
     } else {
-        Vec::new()
+        project_view_segments(&doc.sheets()[doc.active_sheet()].views, view, models)?
     };
     encode_json(&ViewCurvesResult {
         segments: Some(segments),
@@ -94,11 +91,11 @@ fn draft_box_segments(cx: f64, cy: f64, w: f64, h: f64) -> Vec<DrawingCurveSegme
 fn project_view_segments(
     views: &[DrawingBaseViewDefinition],
     view: &DrawingBaseViewDefinition,
-    part: &EvaluatedPart,
+    models: &DrawingModels<'_>,
 ) -> Result<Vec<DrawingCurveSegment>, DomainError> {
-    let projected = DrawingProjectionService::project_part_on_sheet(views, view, part)?;
+    let shown = models.project(views, view)?;
     let mut segments = Vec::new();
-    for line in projected.lines {
+    for line in shown.into_iter().flat_map(|shown| shown.lines) {
         append_line_segments(&mut segments, &line.points, !line.hidden);
     }
     Ok(segments)
@@ -123,14 +120,14 @@ fn append_line_segments(
 
 fn handle_add_auxiliary(
     doc: &mut DrawingDocument,
-    src: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddAuxiliaryViewArgs = decode_json(METHOD_DRAWING_VIEWS_ADD_AUXILIARY, json)?;
     let parent = find_view(doc, doc.active_sheet(), &args.parent_view)?.clone();
     let name = next_view_name(doc, &args.name);
     let def = build_auxiliary_def(&name, &parent, &args)?;
-    let counts = project_counts(&doc.sheets()[doc.active_sheet()].views, &def, src)?;
+    let counts = project_counts(&doc.sheets()[doc.active_sheet()].views, &def, models)?;
     doc.add_view_definition(doc.active_sheet(), def.clone())
         .map_err(|e| wire_err("addAuxiliary", e))?;
     encode_json(&ViewResult {
@@ -172,7 +169,7 @@ pub(super) fn auxiliary_view(
 
 fn handle_add_break(
     doc: &mut DrawingDocument,
-    src: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddBreakViewArgs = decode_json(METHOD_DRAWING_VIEWS_ADD_BREAK, json)?;
@@ -181,7 +178,7 @@ fn handle_add_break(
     let spec = build_break_spec(&parent, &args)?;
     doc.add_view_break(sheet, &parent.name, spec)
         .map_err(|e| wire_err("addBreak", e))?;
-    encode_view_reply(doc, sheet, &parent.name, src)
+    encode_view_reply(doc, sheet, &parent.name, models)
 }
 
 fn build_break_spec(
@@ -215,7 +212,7 @@ fn parse_break_orientation(raw: &str) -> Result<DrawingBreakOrientation, DomainE
 
 fn handle_add_breakout(
     doc: &mut DrawingDocument,
-    src: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddBreakoutViewArgs = decode_json(METHOD_DRAWING_VIEWS_ADD_BREAKOUT, json)?;
@@ -229,7 +226,7 @@ fn handle_add_breakout(
     let spec = build_breakout_spec(&parent, &args, center_mm, sketch_name);
     doc.add_view_break_out(sheet, &parent.name, spec)
         .map_err(|e| wire_err("addBreakout", e))?;
-    encode_view_reply(doc, sheet, &parent.name, src)
+    encode_view_reply(doc, sheet, &parent.name, models)
 }
 
 fn add_breakout_sketch(
@@ -266,6 +263,8 @@ fn build_breakout_spec(
         depth_mode: DrawingBreakOutDepthMode::ThroughPart,
         depth_mm: 0.0,
         depth_point_mm: None,
+        depth_view: None,
+        depth_sketch: None,
         target_part: None,
         section_all_parts: false,
         components_within_section_cut: false,
@@ -274,7 +273,7 @@ fn build_breakout_spec(
 
 fn handle_add_crop(
     doc: &mut DrawingDocument,
-    src: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddViewCropArgs = decode_json(METHOD_DRAWING_VIEWS_ADD_CROP, json)?;
@@ -289,7 +288,7 @@ fn handle_add_crop(
     };
     doc.set_view_crop(sheet, &args.view, spec)
         .map_err(|e| wire_err("addCrop", e))?;
-    handle_list_views(doc, src)
+    handle_list_views(doc, models)
 }
 
 fn parse_crop_boundary(
@@ -315,18 +314,18 @@ fn parse_crop_boundary(
 
 fn handle_remove_crop(
     doc: &mut DrawingDocument,
-    src: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: RemoveViewCropArgs = decode_json(METHOD_DRAWING_VIEWS_REMOVE_CROP, json)?;
     doc.remove_view_crop(doc.active_sheet(), &args.view)
         .map_err(|e| wire_err("removeCrop", e))?;
-    handle_list_views(doc, src)
+    handle_list_views(doc, models)
 }
 
 fn handle_add_slice(
     doc: &mut DrawingDocument,
-    src: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddSliceViewArgs = decode_json(METHOD_DRAWING_VIEWS_ADD_SLICE, json)?;
@@ -335,11 +334,11 @@ fn handle_add_slice(
     let related = find_related_slice_view(doc, sheet, &parent.name)?;
     let line = [[args.x1, args.y1], [args.x2, args.y2]];
     add_slice(doc, &parent, related, line, &args.name)?;
-    encode_view_reply(doc, sheet, &parent.name, src)
+    encode_view_reply(doc, sheet, &parent.name, models)
 }
 
 /// Slice `parent` along a line that is on `related`, in sheet millimetres.
-pub(super) fn add_slice(
+fn add_slice(
     doc: &mut DrawingDocument,
     parent: &DrawingBaseViewDefinition,
     related: DrawingBaseViewDefinition,
@@ -410,10 +409,10 @@ fn encode_view_reply(
     doc: &DrawingDocument,
     sheet: usize,
     view_name: &str,
-    src: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
 ) -> Result<String, DomainError> {
     let updated = find_view(doc, sheet, view_name)?;
-    let counts = project_counts(&doc.sheets()[sheet].views, updated, src)?;
+    let counts = project_counts(&doc.sheets()[sheet].views, updated, models)?;
     encode_json(&ViewResult {
         view: to_view_info(updated, counts),
     })
@@ -468,7 +467,7 @@ fn validate_draft_size(width_mm: f64, height_mm: f64) -> Result<(), DomainError>
 
 fn handle_align_view(
     doc: &mut DrawingDocument,
-    src: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AlignViewArgs = decode_json(METHOD_DRAWING_VIEWS_ALIGN, json)?;
@@ -481,12 +480,12 @@ fn handle_align_view(
         just,
     )
     .map_err(|e| wire_err("align", e))?;
-    handle_list_views(doc, src)
+    handle_list_views(doc, models)
 }
 
 fn handle_set_display(
     doc: &mut DrawingDocument,
-    src: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: SetViewDisplayArgs = decode_json(METHOD_DRAWING_VIEWS_SET_DISPLAY, json)?;
@@ -494,5 +493,5 @@ fn handle_set_display(
         doc.set_view_display_tangent_edges(doc.active_sheet(), &args.name, flag)
             .map_err(|e| wire_err("setDisplay", e))?;
     }
-    handle_list_views(doc, src)
+    handle_list_views(doc, models)
 }

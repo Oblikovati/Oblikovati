@@ -18,8 +18,10 @@ pub enum GuiShellAction {
     OpenInferenceScope,
     /// Open the window that takes exact coordinates for the active sketch tool.
     OpenPreciseInput,
-    /// Give a typed position to the active sketch tool, in the text form of the Command Window.
-    EnterPrecisePoint(String),
+    /// Give a typed position to the active sketch tool.
+    EnterPrecisePoint(crate::GuiPrecisePoint),
+    /// Move the triad from which the typed positions start.
+    PreciseTriad(crate::GuiTriadStep),
     SetInferenceScope(oblikovati_api::wire::SketchInferenceScopeView),
     DrawingSheet(GuiDrawingSheetAction),
     /// A click on the sheet of the active drawing.
@@ -55,6 +57,8 @@ pub enum GuiShellAction {
     DismissConstraintDialog,
     /// The answer to the notice before a component is suppressed or comes back.
     AnswerSuppression(bool),
+    /// The user read the message about the sheet.
+    CloseSheetNotice,
     /// Make the dimension that the document refused a driven dimension.
     MakeRefusedDimensionDriven,
     /// Hide the mark of one relation of the open sketch.

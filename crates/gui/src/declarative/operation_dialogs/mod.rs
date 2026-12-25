@@ -8,6 +8,7 @@ pub mod conflict_analysis;
 pub mod constraint_dialog;
 pub(super) mod constraint_visibility;
 pub mod copy_window;
+pub mod dimension_properties;
 pub mod drawing_prompt;
 pub mod format_text;
 pub(crate) mod inference_scope;
@@ -16,9 +17,11 @@ pub mod motion_windows;
 pub mod pattern_window;
 pub mod place_component;
 pub(crate) mod precise_input;
+pub(crate) mod precise_point;
 pub mod relationship_window;
 mod rows;
 pub mod section_view;
+mod sheet_notice;
 pub mod sketch_move;
 mod suppression_notice;
 #[cfg(test)]
@@ -49,7 +52,9 @@ pub(crate) struct OperationDialogs {
     precise_input: precise_input::PreciseInputUi,
     component_creation: component_creation::ComponentCreationUi,
     component_properties: component_properties::ComponentPropertiesUi,
+    dimension_properties: dimension_properties::DimensionPropertiesUi,
     suppression: suppression_notice::SuppressionNoticeUi,
+    sheet_notice: sheet_notice::SheetNoticeUi,
     place_component: place_component::PlaceComponentUi,
     relationship: relationship_window::RelationshipWindowUi,
     drive: motion_windows::DriveWindowUi,
@@ -65,6 +70,7 @@ impl OperationDialogs {
         self.inference_scope.register_dockable(registry)?;
         self.component_creation.register_dockable(registry)?;
         self.component_properties.register_dockable(registry)?;
+        self.dimension_properties.register_dockable(registry)?;
         self.relationship.register_dockable(registry)?;
         self.drive.register_dockable(registry)?;
         self.pattern.register_dockable(registry)?;
@@ -79,6 +85,7 @@ impl OperationDialogs {
         self.inference_scope.sync_before_docking(state);
         self.component_creation.sync_before_docking(state);
         self.component_properties.sync_before_docking(state);
+        self.dimension_properties.sync_before_docking(state);
         self.relationship.sync_before_docking(state);
         self.drive.sync_before_docking(state);
         self.pattern.sync_before_docking(state);
@@ -112,9 +119,10 @@ impl OperationDialogs {
         self.sketch_move.draw(ui, state, actions);
         self.viewport_menu.draw(ui, state, look, actions);
         self.inference_scope.draw(ui, state, actions);
-        self.precise_input.draw(ui, state, actions);
+        self.precise_input.draw(ui, request, look.icons, actions);
         self.component_creation.draw(ui, state, actions);
         self.component_properties.draw(ui, state, actions);
+        self.dimension_properties.draw(ui, state, actions);
         self.relationship.draw(ui, state, actions);
         motion_windows::draw(ui, state, actions);
         pattern_window::PatternWindowUi::draw(ui, state, actions);
@@ -122,6 +130,7 @@ impl OperationDialogs {
         conflict_analysis::ConflictAnalysisUi::draw(ui, state, actions);
         self.bill.draw(ui, state, look.icons, actions);
         self.suppression.draw(ui, state, actions);
+        self.sheet_notice.draw(ui, state, actions);
         self.place_component.draw(ui, state, actions);
     }
 }

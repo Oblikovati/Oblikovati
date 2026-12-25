@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Document lifecycle, update/rebuild, and transaction wire handlers for [`crate::WorkspaceHost`].
 
-use super::{decode_wire_arguments, encode_wire_reply, ok_reply};
+use super::{decode_wire_arguments, documents_lifecycle::saved_reply, encode_wire_reply, ok_reply};
 use crate::{session::OpenDocument, workspace::Workspace, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, wire::*};
 use oblikovati_foundation::{DocumentId, DocumentKind, GuidSource};
@@ -175,9 +175,10 @@ fn doc_save<F: DocumentFiles>(
 ) -> Result<Vec<u8>, Error> {
     let args: SaveDocumentArgs = decode_wire_arguments(METHOD_DOCUMENTS_SAVE, request)?;
     let id = resolve_doc_id(&ws.state, args.document)?;
-    ws.save_document(id, version, guids)
+    let warnings = ws
+        .save_document(id, version, guids)
         .map_err(|e| Error(e.to_string()))?;
-    ok_reply()
+    saved_reply(&ws.state, id, warnings)
 }
 
 fn doc_save_as<F: DocumentFiles>(
@@ -188,9 +189,10 @@ fn doc_save_as<F: DocumentFiles>(
 ) -> Result<Vec<u8>, Error> {
     let args: SaveDocumentAsArgs = decode_wire_arguments(METHOD_DOCUMENTS_SAVE_AS, request)?;
     let id = resolve_doc_id(&ws.state, args.document)?;
-    ws.save_document_as(id, Path::new(&args.new_full_document_name), version, guids)
+    let warnings = ws
+        .save_document_as(id, Path::new(&args.new_full_document_name), version, guids)
         .map_err(|e| Error(e.to_string()))?;
-    ok_reply()
+    saved_reply(&ws.state, id, warnings)
 }
 
 fn doc_close(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {

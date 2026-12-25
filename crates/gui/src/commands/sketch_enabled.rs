@@ -19,7 +19,15 @@ pub(super) fn dimension_action(
         crate::GuiDimensionAction::SetMeasure(_) => {
             state.dimension_tool_active && !state.transaction_open
         }
+        crate::GuiDimensionAction::CloseProperties | crate::GuiDimensionAction::DismissRefusal => {
+            state.dimension_properties.is_some()
+        }
+        crate::GuiDimensionAction::ApplyProperties(_) => {
+            state.dimension_properties.is_some() && !state.transaction_open
+        }
         crate::GuiDimensionAction::ToggleSelectedDriven
+        | crate::GuiDimensionAction::OpenProperties
+        | crate::GuiDimensionAction::SetDisplay(_)
         | crate::GuiDimensionAction::SetSelectionPriority(_) => {
             state.sketch_at_ready && !state.transaction_open
         }
@@ -56,7 +64,9 @@ pub(super) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
                 && state.sketch_inference_scope.is_some()
                 && !state.transaction_open
         }
-        GuiShellAction::OpenPreciseInput | GuiShellAction::EnterPrecisePoint(_) => {
+        GuiShellAction::OpenPreciseInput
+        | GuiShellAction::EnterPrecisePoint(_)
+        | GuiShellAction::PreciseTriad(_) => {
             state.active_sketch.is_some() && !state.transaction_open
         }
         GuiShellAction::SetInferenceScope(_) => state.sketch_at_ready && !state.transaction_open,

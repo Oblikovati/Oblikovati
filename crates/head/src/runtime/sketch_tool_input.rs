@@ -5,11 +5,9 @@
 //! A click gives the position on the sketch plane under the cursor. Keys go into the size field of
 //! the tool, thus the user can type a size between two clicks.
 
-use super::{DesktopRuntime, part_panels::point_hits_any_widget};
+use super::{DesktopRuntime, part_panels::point_hits_any_widget, sketch_typed_sizes::SizeTyping};
 use oblikovati_api::wire::CommandLineResult;
-use oblikovati_command_core::{
-    KeyInputEvent, PanelControlSpec, PanelValue, PhysicalKey, PropertyPanelSpec, ToolLaunchMode,
-};
+use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode};
 use oblikovati_foundation::{DocumentId, DocumentSketchId};
 use oblikovati_viewport::{VIEWPORT_PROJECTION_MIN_NORMAL_COSINE, ViewportPlaneFrame};
 use oblikovati_workspace::DocumentFiles;
@@ -19,8 +17,6 @@ const PICK_RADIUS_PIXELS: i32 = 8;
 const TOOL_PREFIX: &str = "Sketch.";
 /// These commands change nothing; their result is a text that the user must see.
 const REPORT_COMMANDS: [&str; 2] = ["Sketch.Doctor", "Sketch.RegionProperties"];
-/// The field for a text, a name, or an equation; the other fields are sizes and counts.
-const TEXT_FIELD: &str = "text";
 
 /// The sketch, and the document state in which its plane was resolved.
 type PlaneKey = (DocumentId, DocumentSketchId, u64);
@@ -30,16 +26,7 @@ pub(super) struct SketchToolInput {
     /// The plane of the edited sketch. A mouse move must not evaluate the part again.
     plane: Option<(PlaneKey, ViewportPlaneFrame)>,
     cursor: Option<[i32; 2]>,
-    /// The size field that takes the keys, counted in panel order.
-    field: usize,
-    typed: String,
-}
-
-impl SketchToolInput {
-    fn restart_typing(&mut self) {
-        self.field = 0;
-        self.typed.clear();
-    }
+    pub(super) typing: SizeTyping,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -90,14 +77,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         }
         self.note_cursor(position);
+        if self.click_is_for_dimension_line(position) {
+            return false;
+        }
         if !waits {
             return self.select_in_sketch(position, extend);
         }
-        self.give_sketch_click(position);
+        if !self.give_triad_click(position) {
+            self.give_sketch_click(position);
+        }
         true
     }
 
-    fn give_sketch_click(&mut self, position: [i32; 2]) {
+    pub(super) fn give_sketch_click(&mut self, position: [i32; 2]) {
         match self.sketch_position(position) {
             Ok((point, radius)) => {
                 let near = self.workspace.sketch_entities_near(point, radius);
@@ -168,6 +160,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(command) = self.active_sketch_tool() else {
             return;
         };
+        if self.stops_sketch_step(&command, (point, radius)) {
+            return;
+        }
         let (sizes, picks) = (self.kept_sizes(), self.sketch_picks("").len());
         let newest = self.newest_dimension().map(|label| label.constraint);
         let step = self.workspace.pick_with_sketch_tool(point, radius);
@@ -194,7 +189,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The sizes that stay for the next use of the tool, such as a fillet radius.
-    fn kept_sizes(&self) -> Vec<(String, PanelValue)> {
+    pub(super) fn kept_sizes(&self) -> Vec<(String, PanelValue)> {
         let tool = self.workspace.repl().active_tool();
         let controls = tool.map(|tool| panel_controls(tool.panel_spec()));
         let size = |control: PanelControlSpec| match control {
@@ -214,7 +209,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         step: &CommandLineResult,
         again: Option<Vec<(String, PanelValue)>>,
     ) {
-        self.frame.sketch_input.restart_typing();
+        self.frame.sketch_input.typing = SizeTyping::default();
         if !step.error.is_empty() {
             self.on_panel_commit_err(step.error.clone());
             return;
@@ -245,7 +240,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    fn restart_sketch_tool(&mut self, command: &str, sizes: Option<Vec<(String, PanelValue)>>) {
+    pub(super) fn restart_sketch_tool(
+        &mut self,
+        command: &str,
+        sizes: Option<Vec<(String, PanelValue)>>,
+    ) {
         let Some(sizes) = sizes else { return };
         let mode = ToolLaunchMode::Create;
         if let Err(reason) = self.workspace.start_command_in_repl(command, mode) {
@@ -259,13 +258,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn show_sketch_tool_panel(&mut self) {
         let tool = self.workspace.repl().active_tool();
-        let Some((spec, prompt)) = tool.map(|tool| (tool.panel_spec(), tool.prompt().to_owned()))
+        let Some((mut spec, prompt)) =
+            tool.map(|tool| (tool.panel_spec(), tool.prompt().to_owned()))
         else {
             self.shell.close_property_panel();
             self.status_message = "Ready".into();
             return;
         };
         self.status_message = prompt;
+        self.describe_sizes(&mut spec);
         self.shell.update_property_panel(spec);
     }
 
@@ -278,110 +279,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let step = self.workspace.submit_command_line("");
         self.follow_sketch_step(&command, &step, sizes);
     }
-
-    /// Put one key into the size field of the active tool; false when no sketch tool takes keys.
-    pub(super) fn type_into_sketch_tool(&mut self, event: &KeyInputEvent) -> bool {
-        if self.active_sketch_tool().is_none() {
-            return false;
-        }
-        if !event.pressed {
-            return true;
-        }
-        let input = &mut self.frame.sketch_input;
-        match event.key {
-            PhysicalKey::Tab => {
-                input.field += 1;
-                input.typed.clear();
-            }
-            PhysicalKey::Enter | PhysicalKey::KeypadEnter => self.enter_typed_size(),
-            PhysicalKey::Backspace => {
-                input.typed.pop();
-                self.show_typed_size();
-            }
-            PhysicalKey::Comma => {
-                let character = self.typed_comma();
-                self.type_character(character);
-            }
-            _ => {
-                if let Some(character) = typed_character(event) {
-                    self.type_character(character);
-                }
-            }
-        }
-        true
-    }
-
-    fn type_character(&mut self, character: char) {
-        self.frame.sketch_input.typed.push(character);
-        self.show_typed_size();
-    }
-
-    /// Many keyboards and countries use a decimal comma, but the expressions of the application
-    /// have a decimal point. A text keeps its comma.
-    fn typed_comma(&self) -> char {
-        let tool = self.workspace.repl().active_tool();
-        let fields = size_fields(tool.map(|tool| tool.panel_spec()));
-        let field = fields.get(self.frame.sketch_input.field % fields.len().max(1));
-        let is_text = field.is_some_and(|(id, _)| id == TEXT_FIELD);
-        if is_text { ',' } else { '.' }
-    }
-
-    fn show_typed_size(&mut self) {
-        let tool = self.workspace.repl().active_tool();
-        let fields = size_fields(tool.map(|tool| tool.panel_spec()));
-        let input = &self.frame.sketch_input;
-        let Some((id, label)) = fields.get(input.field % fields.len().max(1)).cloned() else {
-            return;
-        };
-        let value = PanelValue::Expression(input.typed.clone());
-        let status = format!("{label}: {}", input.typed);
-        let step = self.workspace.edit_active_tool_field(&id, value);
-        self.show_sketch_tool_panel();
-        self.status_message = if step.error.is_empty() {
-            status
-        } else {
-            step.error
-        };
-    }
-
-    /// Enter after a typed size also takes the position under the cursor, because a length needs a
-    /// direction. Enter without a typed size finishes the tool.
-    fn enter_typed_size(&mut self) {
-        let typed = !self.frame.sketch_input.typed.is_empty();
-        let cursor = self.frame.sketch_input.cursor;
-        match cursor.filter(|_| typed && !self.sketch_picks("points").is_empty()) {
-            Some(cursor) => self.give_sketch_click(cursor),
-            None => self.finish_sketch_tool(typed),
-        }
-    }
 }
 
-fn panel_controls(spec: PropertyPanelSpec) -> impl Iterator<Item = PanelControlSpec> {
+pub(super) fn panel_controls(spec: PropertyPanelSpec) -> impl Iterator<Item = PanelControlSpec> {
     spec.sections
         .into_iter()
         .flat_map(|section| section.controls)
-}
-
-/// The identity and the label of each field that takes typed text.
-fn size_fields(spec: Option<PropertyPanelSpec>) -> Vec<(String, String)> {
-    let field = |control: PanelControlSpec| match control {
-        PanelControlSpec::QuantityInput { id, label, .. }
-        | PanelControlSpec::TextInput { id, label, .. } => Some((id, label)),
-        _ => None,
-    };
-    let controls = spec.into_iter().flat_map(panel_controls);
-    controls.filter_map(field).collect()
-}
-
-/// The router gives letters and digits; an expression also needs the operators.
-fn typed_character(event: &KeyInputEvent) -> Option<char> {
-    event.text.or(match event.key {
-        PhysicalKey::Period | PhysicalKey::KeypadDecimal => Some('.'),
-        PhysicalKey::Minus | PhysicalKey::KeypadSubtract => Some('-'),
-        PhysicalKey::KeypadAdd => Some('+'),
-        PhysicalKey::Slash | PhysicalKey::KeypadDivide => Some('/'),
-        PhysicalKey::KeypadMultiply => Some('*'),
-        PhysicalKey::Space => Some(' '),
-        _ => None,
-    })
 }

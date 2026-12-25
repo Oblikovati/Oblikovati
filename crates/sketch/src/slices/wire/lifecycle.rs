@@ -190,22 +190,15 @@ fn run_sketch_solver(
     let out = clone_sketch_geom(ctx, id)?
         .solve(&ctx.host.parameters, SolveOptions::default(), || false)
         .map_err(|e| Error(format!("solve sketch {}: {e}", id.0)))?;
-    let (dof, status) = analyze_solved_candidate(&ctx.host.parameters, out.candidate())?;
+    let placed = ctx.sketches.get(id).map_err(|e| Error(e.to_string()))?;
+    let structure = placed.structure_of(out.candidate(), &ctx.host.parameters, SOLVE_TOL_CM);
+    let structure = structure.map_err(|e| Error(e.to_string()))?;
+    let (dof, status) = (structure.degrees_of_freedom as i64, structure.status);
     let conv = out.numerical().termination == SolveTermination::Converged;
     ctx.sketches
         .replace_geometry(id, out.into_candidate())
         .map_err(|e| Error(e.to_string()))?;
     Ok(build_solve_reply(sketch_index, dof, status, conv))
-}
-
-fn analyze_solved_candidate(
-    params: &oblikovati_parameters::ParameterCollection<u64>,
-    geom: &crate::sketch::Sketch2D,
-) -> Result<(i64, ConstraintStatus), Error> {
-    let a = geom
-        .analyze(params, SOLVE_TOL_CM)
-        .map_err(|e| Error(e.to_string()))?;
-    Ok((a.degrees_of_freedom as i64, a.status))
 }
 
 fn build_solve_reply(
@@ -389,10 +382,7 @@ fn sketch_dof_and_health(ctx: &SketchWireContext<'_>, placed: &PlacedSketch) -> 
         placed.health(&ctx.host.parameters),
         PlacedSketchHealth::Current(SketchEvaluation::Failed(_))
     );
-    match placed
-        .geometry()
-        .analyze(&ctx.host.parameters, SOLVE_TOL_CM)
-    {
+    match placed.structure_of(placed.geometry(), &ctx.host.parameters, SOLVE_TOL_CM) {
         Ok(a) => (
             a.degrees_of_freedom as i64,
             !failed_eval && a.status != ConstraintStatus::OverConstrained,

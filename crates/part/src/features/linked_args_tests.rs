@@ -90,3 +90,20 @@ fn a_number_and_a_name_make_no_parameter() {
     refused.unwrap_err();
     assert_eq!(parameter_count(&part), made);
 }
+
+/// The radius of a set is in a row of a list, not in the request itself.
+#[test]
+fn an_expression_in_a_list_drives_its_feature() {
+    let mut part = part_with_width();
+    part.add_box();
+    let edge = part.edge([1.0, 0.0, 1.0]);
+    let made = parameter_count(&part);
+    let sets = json!([{ "edgeRefs": [edge], "radius": "width / 20" }]);
+    part.add("fillet", json!({ "edgeSets": sets }));
+    assert_eq!(parameter_count(&part), made + 1);
+    let removed = |part: &mut Fixture| 2.0 - part.volume();
+    let small = removed(&mut part);
+    part.doc.set_parameter_expression("width", "40 mm").unwrap();
+    let ratio = removed(&mut part) / small;
+    assert!((ratio - 4.0).abs() < 1.0e-6, "{ratio}"); // tol:test
+}

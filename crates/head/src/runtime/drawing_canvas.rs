@@ -43,6 +43,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn open_drawing_panel(&mut self, kind: DrawingPanelKind, mode: ToolLaunchMode) {
         self.dismiss_all_domain_panels(true);
+        self.close_view_sketch();
         if self.ask_to_save_model(kind, mode) {
             return;
         }

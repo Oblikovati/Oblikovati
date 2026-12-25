@@ -7,6 +7,7 @@
 
 mod chooser;
 mod framing;
+mod sector;
 mod seed;
 mod shapes;
 #[cfg(test)]
@@ -14,7 +15,7 @@ mod tests;
 mod view;
 
 pub(super) use chooser::{choose_candidate, chooser_open};
-pub(super) use framing::look_at_sketch;
+pub(super) use framing::{from_view, look_at_area, look_at_sketch, to_view};
 pub(super) use seed::{
     seed_crossed_rectangle, seed_dimensioned_arc, seed_rectangle, seed_rectangle_and_circle,
     seed_separate_line,
@@ -57,9 +58,22 @@ pub(super) enum Target {
     RadiusLeaderEnd,
     /// A place on the sketch plane, in centimeters.
     At([f64; 2]),
+    /// A free place in the sector of this angle, in degrees, between two of the lines.
+    Sector(f64),
     /// Straight below the middle of the first line, away from all curves.
     BelowLine,
     Empty,
+}
+
+/// The pixel of a place on the sketch plane, in centimeters.
+///
+/// # Example
+/// `pick::pixel_at(world, [0.0; 2])` is the pixel of the origin.
+pub(super) fn pixel_at(world: &BddWorld, at: [f64; 2]) -> [i16; 2] {
+    let pixel = screen_sketch(world).1.pixel(at);
+    pixel
+        .unwrap_or_else(|| panic!("place {at:?}: expected in the view"))
+        .map(|part| part.round() as i16)
 }
 
 /// # Example
@@ -135,6 +149,9 @@ fn locate(world: &BddWorld, target: Target) -> [i16; 2] {
             .ok_or_else(|| "expected a place in the view".into()),
         Target::BelowLine => shapes.below_line(),
         Target::Empty => Ok(shapes.empty_place(view.window(), &label_places(world))),
+        Target::Sector(degrees) => {
+            shapes.place_in_sector(view.window(), &label_places(world), degrees)
+        }
         _ => on_dimension(world, &shapes, target),
     };
     rounded(place.unwrap_or_else(|cause| panic!("{target:?}: {cause}")))

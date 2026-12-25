@@ -211,9 +211,16 @@ fn new_rows_get_their_names_from_the_options() {
     edit(
         tool.as_mut(),
         &[
+            ("options", PRESSED),
             ("name_prefix", typed("Bolt")),
             ("name_digits", typed("3")),
             ("number_start", typed("10")),
+        ],
+    );
+    assert!(matches!(tool.on_enter(), ToolStepOutcome::Continue { .. }));
+    edit(
+        tool.as_mut(),
+        &[
             ("row/1", chosen("Insert Row")),
             ("cell/1/name", typed("First")),
         ],
@@ -224,6 +231,23 @@ fn new_rows_get_their_names_from_the_options() {
     edit(tool.as_mut(), &[("row/2", chosen("Delete Row"))]);
     let one = refusal(tool.as_mut(), "row/1", chosen("Delete Row"));
     assert!(one.contains("more than one member"), "{one}");
+}
+
+#[test]
+fn cancel_in_the_options_gives_the_table_again_without_the_new_names() {
+    let part = part();
+    let mut tool = part.doc.ipart_author();
+    let names = [("options", PRESSED), ("name_prefix", typed("Bolt"))];
+    edit(tool.as_mut(), &names);
+    assert_eq!(tool.panel_spec().title, "iPart Author: Options");
+    assert!(matches!(tool.on_escape(), ToolStepOutcome::Continue { .. }));
+    edit(tool.as_mut(), &[("row/1", chosen("Insert Row"))]);
+    let (_, rows) = shown_table(tool.as_ref());
+    assert!(!rows[1][0].starts_with("Bolt"), "{rows:?}");
+    assert!(matches!(
+        tool.on_escape(),
+        ToolStepOutcome::Cancelled { .. }
+    ));
 }
 
 #[test]
@@ -247,11 +271,18 @@ fn a_wrong_value_of_any_member_keeps_the_table_open_and_names_the_cell() {
         ("tab", chosen("Threads"), "Suppression"),
         ("cell/9/0", typed("1 mm"), "expected a member"),
         ("cell/1/7", typed("1 mm"), "expected a member"),
-        ("name_digits", typed("many"), "expected a whole number"),
         ("add", PRESSED, "not in the table"),
-        ("volume", typed("1"), "expected a field"),
+        ("volume", typed("1"), "expected"),
     ] {
         let reason = refusal(tool.as_mut(), field, value);
+        assert!(reason.contains(expected), "{field}: {reason}");
+    }
+    edit(tool.as_mut(), &[("options", PRESSED)]);
+    for (field, value, expected) in [
+        ("name_digits", "many", "expected a whole number"),
+        ("volume", "1", "expected a field"),
+    ] {
+        let reason = refusal(tool.as_mut(), field, typed(value));
         assert!(reason.contains(expected), "{field}: {reason}");
     }
     let nothing = part.doc.adopt_ipart_table(&Default::default()).unwrap_err();

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Client application registry, and routes of assembly interference and PDF import.
+//! Client application registry, and the route of assembly interference.
 
 use super::{decode_wire_arguments, encode_wire_reply, ok_reply};
 use crate::workspace_state::WorkspaceState;
@@ -22,7 +22,6 @@ pub(super) fn try_dispatch(
         METHOD_CLIENT_APPS_REGISTER => client_register(ws, request),
         METHOD_CLIENT_APPS_UNREGISTER => client_unregister(ws, request),
         METHOD_INTERFERENCE_ANALYZE => super::interference::analyze(ws, request),
-        METHOD_IMPORT_PDF => super::pdf_import::import_pdf(ws, request),
         _ => return None,
     })
 }

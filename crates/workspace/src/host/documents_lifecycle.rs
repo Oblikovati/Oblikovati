@@ -98,6 +98,22 @@ fn save_copy_as<F: DocumentFiles>(
     })
 }
 
+/// The reply of a save: the file that has the bytes now, and what the save could not do.
+pub(super) fn saved_reply(
+    state: &WorkspaceState,
+    id: DocumentId,
+    warnings: Vec<crate::session::SaveWarning>,
+) -> Result<Vec<u8>, Error> {
+    let document = state
+        .require_document(id)
+        .map_err(|e| Error(e.to_string()))?;
+    let warnings = map_warnings(id, warnings);
+    encode_wire_reply(&SaveDocumentResult {
+        full_document_name: crate::derived_tables::link_name(document),
+        warnings: (!warnings.is_empty()).then_some(warnings),
+    })
+}
+
 /// The copy has the content of its document, thus there is no place for a template.
 fn refuse_template(metadata: &NewFileMetadata) -> Result<(), Error> {
     if metadata.template_file.is_empty() {

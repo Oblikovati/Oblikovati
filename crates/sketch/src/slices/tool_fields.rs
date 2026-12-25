@@ -97,11 +97,21 @@ const fn choice(
     }
 }
 
+/// The fields for a second pick that the user can also give as a length and a direction.
+const AIMED_FIELDS: &[ToolField] = &[length("primary", "Length", ""), angle("angle", "Angle", "")];
+
+const AIMED_WIDTH_FIELDS: &[ToolField] = &[
+    length("primary", "Length", ""),
+    angle("angle", "Angle", ""),
+    length("secondary", "Width", ""),
+];
+
 /// The typed inputs of `kind`, in the order in which the command line fills them.
 pub(crate) fn fields_for(kind: SketchToolKind) -> &'static [ToolField] {
     use SketchToolKind as K;
     match kind {
-        K::Line | K::MidpointLine => const { &[length("primary", "Length", "")] },
+        K::Line => const { &[length("primary", "Length", "")] },
+        K::MidpointLine => AIMED_FIELDS,
         K::Rectangle | K::CenterRectangle => {
             const {
                 &[
@@ -127,11 +137,12 @@ pub(crate) fn fields_for(kind: SketchToolKind) -> &'static [ToolField] {
                 ]
             }
         }
-        K::StraightSlot
+        K::ThreePointRectangle
+        | K::ThreePointCenterRectangle
+        | K::StraightSlot
         | K::SlotOverall
-        | K::SlotCenterPoint
-        | K::ArcSlot
-        | K::SlotCenterPointArc => const { &[length("secondary", "Width", "5 mm")] },
+        | K::SlotCenterPoint => AIMED_WIDTH_FIELDS,
+        K::ArcSlot | K::SlotCenterPointArc => const { &[length("secondary", "Width", "")] },
         K::Text => {
             const {
                 &[
@@ -240,8 +251,10 @@ pub(crate) fn picks_for(kind: SketchToolKind) -> ToolPicks {
         | K::ThreePointArc
         | K::CenterPointArc
         | K::Ellipse
-        | K::ArcSlot
-        | K::SlotCenterPointArc => picks(0, 3, true),
+        | K::StraightSlot
+        | K::SlotOverall
+        | K::SlotCenterPoint => picks(0, 3, true),
+        K::ArcSlot | K::SlotCenterPointArc => picks(0, 4, true),
         K::EquationCurve | K::AutoDimension => picks(0, 0, false),
         _ => modify_picks(kind),
     }

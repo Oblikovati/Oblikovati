@@ -61,3 +61,42 @@ fn a_closed_list_above_the_rows_does_not_give_the_direction() {
     let turn = wheel_turn(&nodes, &nodes[2]).unwrap();
     assert_eq!(turn.notches, 1);
 }
+
+/// The label button of a detail view was below the shown part of its panel, and OK stays at the
+/// bottom of the panel: the wheel turned up for ever (#4434).
+#[test]
+fn a_button_below_the_shown_fields_does_not_take_its_direction_from_ok() {
+    let mut nodes = list(0..4);
+    let mut button = |name: &str, bounds| {
+        nodes.push(A11yNode {
+            name: name.into(),
+            role: "button".into(),
+            bounds,
+            ..nodes[0].clone()
+        });
+    };
+    button("Edit View Label", None);
+    button("OK", Some([10, 400, 80, 20]));
+    let turn = wheel_turn(&nodes, &nodes[10]).unwrap();
+    assert_eq!((turn.at, turn.notches), ([50, 170], -1));
+}
+
+/// A button stood between the last shown list of a panel and the next one (#4434).
+#[test]
+fn a_list_of_a_panel_takes_its_place_from_a_field_with_a_different_role() {
+    let mut nodes = list(0..1);
+    let mut control = |name: &str, role: &str, bounds| {
+        nodes.push(A11yNode {
+            name: name.into(),
+            role: role.into(),
+            bounds,
+            ..nodes[0].clone()
+        });
+    };
+    control("Show View Label", "check box", Some([10, 300, 80, 20]));
+    control("Edit View Label", "button", Some([10, 330, 80, 20]));
+    control("Fence Shape", "list item", None);
+    nodes.last_mut().unwrap().value = "Circular".into();
+    let turn = wheel_turn(&nodes, nodes.last().unwrap()).unwrap();
+    assert_eq!((turn.at, turn.notches), ([50, 310], -1));
+}

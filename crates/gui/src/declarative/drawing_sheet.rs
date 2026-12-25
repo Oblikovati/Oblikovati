@@ -62,6 +62,8 @@ pub struct GuiSheetMark {
 pub enum GuiSheetMarkShape {
     /// A frame around geometry.
     Boundary,
+    /// The sheet shows the lines of this place already, thus the mark only gives it a name.
+    NameOnly,
     /// A triangle that points along this direction of the sheet.
     Direction([f64; 2]),
 }

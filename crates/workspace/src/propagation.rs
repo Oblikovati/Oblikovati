@@ -5,7 +5,7 @@ use oblikovati_assembly::{
     AssemblyDocument, AssemblyEvaluationService, ComponentSnapshotRegistry, EvaluatedAssembly,
     SavedAssemblyView,
 };
-use oblikovati_drawing::{DrawingDocument, DrawingProjectionService, ProjectedDrawingView};
+use oblikovati_drawing::ProjectedDrawingView;
 use oblikovati_foundation::{DocumentId, DomainError};
 use oblikovati_part::{EvaluatedPart, PartDocument, PartEvaluationService};
 use std::{
@@ -231,35 +231,16 @@ impl WorkspaceDependencies {
         Ok(evaluated)
     }
 
-    /// Project all active-sheet views of `drawing` from its linked Part or Assembly snapshot.
-    pub fn project_drawing(
+    /// Keep the views of a drawing for its readers, with the version of its own model.
+    pub(crate) fn keep_drawing_views(
         &mut self,
-        drawing_id: DocumentId,
-        doc: &DrawingDocument,
-    ) -> Result<Vec<ProjectedDrawingView>, DomainError> {
-        let Some(source_id) = self.primary_source_of(drawing_id) else {
-            return Ok(Vec::new());
-        };
-        let (views, src_gen) = self.project_from_source(doc, source_id)?;
-        self.drawing_views.insert(drawing_id, views.clone());
-        self.drawing_source_generations.insert(drawing_id, src_gen);
-        Ok(views)
-    }
-
-    pub(crate) fn project_from_source(
-        &self,
-        doc: &DrawingDocument,
-        source_id: DocumentId,
-    ) -> Result<(Vec<ProjectedDrawingView>, u64), DomainError> {
-        if let Some(part) = self.part_snapshots.get(&source_id) {
-            let views = project_sheet_part(doc, part)?;
-            return Ok((views, part.generation()));
-        }
-        if let Some(asm) = self.assembly_snapshots.get(&source_id) {
-            let views = project_sheet_assembly(doc, asm)?;
-            return Ok((views, asm.generation()));
-        }
-        Ok((Vec::new(), 0))
+        drawing: DocumentId,
+        views: Vec<ProjectedDrawingView>,
+        source_generation: u64,
+    ) {
+        self.drawing_views.insert(drawing, views);
+        self.drawing_source_generations
+            .insert(drawing, source_generation);
     }
 
     pub(crate) fn build_component_registry(
@@ -300,28 +281,4 @@ fn enqueue_direct_consumers(
         ordered.push(edge.consumer);
         queue.push_back(edge.consumer);
     }
-}
-
-fn project_sheet_part(
-    doc: &DrawingDocument,
-    part: &EvaluatedPart,
-) -> Result<Vec<ProjectedDrawingView>, DomainError> {
-    let active = &doc.sheets()[doc.active_sheet()];
-    active
-        .views
-        .iter()
-        .map(|view| DrawingProjectionService::project_part_on_sheet(&active.views, view, part))
-        .collect()
-}
-
-fn project_sheet_assembly(
-    doc: &DrawingDocument,
-    asm: &EvaluatedAssembly,
-) -> Result<Vec<ProjectedDrawingView>, DomainError> {
-    let active = &doc.sheets()[doc.active_sheet()];
-    active
-        .views
-        .iter()
-        .map(|view| DrawingProjectionService::project_assembly_on_sheet(&active.views, view, asm))
-        .collect()
 }

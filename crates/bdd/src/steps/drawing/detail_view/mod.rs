@@ -14,7 +14,7 @@ use crate::{
                 sheet_mm_to_screen,
             },
             panel_fields::choose_option,
-            view_ui::{start_view_command, view_of_kind, view_on_screen},
+            view_ui::{parent_view, start_view_command, view_on_screen},
             view_wire::add_base_view,
         },
         expect,
@@ -39,15 +39,16 @@ const ENLARGEMENT: f64 = 2.0;
 const EMPTY_MM: [f64; 2] = [40.0, 80.0];
 const SHOW_TIME: Duration = Duration::from_secs(4);
 
-fn place_top_base(world: &mut BddWorld, model: &str, scale: f64, center_mm: [f64; 2]) {
+/// The first view of the sheet, in the middle of the paper.
+fn place_top_base(world: &mut BddWorld, model: &str) {
     ensure_drawing_document(world);
     set_model_reference(world, model);
     let args = AddBaseViewArgs {
-        name: format!("VIEW:{}", list_views(world).len() + 1),
+        name: "VIEW:1".into(),
         orientation: "top".into(),
-        scale,
-        center_xmm: center_mm[0],
-        center_ymm: center_mm[1],
+        scale: 1.0,
+        center_xmm: 210.0,
+        center_ymm: 148.5,
         ..Default::default()
     };
     add_base_view(world, &args);
@@ -55,7 +56,7 @@ fn place_top_base(world: &mut BddWorld, model: &str, scale: f64, center_mm: [f64
 
 /// A place on the screen, in millimetres from the middle of the parent.
 fn beside_parent(world: &BddWorld, [right, up]: [f64; 2]) -> [i16; 2] {
-    let base = view_of_kind(world, "base");
+    let base = parent_view(world);
     sheet_mm_to_screen(world, [base.center_xmm + right, base.center_ymm + up])
 }
 

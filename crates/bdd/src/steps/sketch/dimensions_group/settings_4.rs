@@ -6,31 +6,6 @@ use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
-#[given("the separate circle is available for dimensioning")]
-fn separate_circle_available_for_dim(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
-}
-
-#[when("the user press Escape and then Undo")]
-fn escape_then_undo(world: &mut BddWorld) {
-    ops::undo(world);
-}
-
-#[then("the placed annotation disappears")]
-fn placed_annotation_disappears(_world: &mut BddWorld) {
-    expect::not_implemented("the placed annotation disappears");
-}
-
-#[when("the user check it, accept and place the same circle diameter again")]
-fn check_accept_and_place_again(world: &mut BddWorld) {
-    ops::add_dimension(world, "diameter", "", "25 mm", false);
-}
-
-#[then("the dimension is accepted and the command ends")]
-fn dimension_accepted_command_ends(_world: &mut BddWorld) {
-    expect::not_implemented("the dimension is accepted and the command ends");
-}
-
 #[given("the d50 annotation displays 12 in the current sketch")]
 fn d50_displays_12(world: &mut BddWorld) {
     ops::ensure_active_sketch(world);

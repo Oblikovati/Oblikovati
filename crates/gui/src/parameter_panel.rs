@@ -415,8 +415,8 @@ impl ParameterPanel {
             return;
         };
         if crate::widget_abi::button(ui, "Export to XML...", [0.; 2]) {
-            self.export_xml
-                .request(snapshot.document, "Part1-params.xml".into());
+            let file = format!("{}-params.xml", snapshot.document_name);
+            self.export_xml.request(snapshot.document, file);
         }
         self.export_xml.draw(ui, actions);
         ui.same_line();

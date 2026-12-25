@@ -24,7 +24,7 @@ pub(super) fn dimensional_creation(
     let measure = orientation(&request.orientation)?;
     let creation = match selected.as_slice() {
         [single] => one_operand(sketch, &kind, *single, measure),
-        [first, second] => two_operands(&kind, *first, *second, request, measure),
+        [first, second] => two_operands(sketch, &kind, [*first, *second], request, measure),
         [a, b, c] => three_points(&kind, [*a, *b, *c]),
         _ => None,
     };
@@ -70,6 +70,8 @@ fn one_operand(
             let points = sketch.line(id).ok()?.endpoints;
             measured(Distance { points, measure })
         }
+        // The angle from the horizontal axis of the sketch.
+        Shape::Line if *kind == DIM_CONSTRAINT_ANGLE => seeded(LineAngle(id)),
         Shape::Arc if *kind == DIM_CONSTRAINT_ARC_LENGTH => measured(ArcLength { arc: id }),
         shape if shape.is_circular() && *kind == DIM_CONSTRAINT_RADIUS => {
             measured(Radius { curve: id })
@@ -91,9 +93,9 @@ fn one_operand(
 }
 
 fn two_operands(
+    sketch: &Sketch2D,
     kind: &DimensionConstraintKind,
-    first: Operand,
-    second: Operand,
+    [first, second]: [Operand; 2],
     request: &AddDimensionArgs,
     measure: DistanceMeasure,
 ) -> Option<Creation> {
@@ -104,7 +106,12 @@ fn two_operands(
             let points = ids;
             measured(Distance { points, measure })
         }
-        (Shape::Line, Shape::Line) if *kind == DIM_CONSTRAINT_ANGLE => seeded(Angle(ids)),
+        (Shape::Line, Shape::Line) if *kind == DIM_CONSTRAINT_ANGLE => {
+            seeded(match is_in_supplement(sketch, ids, request) {
+                true => SupplementAngle(ids),
+                false => Angle(ids),
+            })
+        }
         (Shape::Point, Shape::Line) if *kind == DIM_CONSTRAINT_OFFSET => seeded(Offset {
             point_line: ids,
             linear_diameter,
@@ -121,6 +128,24 @@ fn two_operands(
         }
         _ => None,
     }
+}
+
+/// The text of the angle is in the sector between one line and the other way of the second line.
+/// Without a place of the text, the angle is between the directions of the two lines.
+fn is_in_supplement(
+    sketch: &Sketch2D,
+    lines: [SketchEntityId; 2],
+    request: &AddDimensionArgs,
+) -> bool {
+    let Some([x, y]) = request.text_point.as_deref() else {
+        return false;
+    };
+    let ends = lines.map(|line| crate::annotation::line_ends(sketch, line));
+    let [Some(first), Some(second)] = ends else {
+        return false;
+    };
+    crate::annotation::sector_signs(first, second, [*x, *y])
+        .is_some_and(|[along_first, along_second]| along_first * along_second < 0.0)
 }
 
 fn three_points(kind: &DimensionConstraintKind, operands: [Operand; 3]) -> Option<Creation> {

@@ -8,8 +8,7 @@ use crate::{
 };
 use oblikovati_api::wire::{CommandLineResult, SubmitCommandLineArgs};
 use oblikovati_command_core::{
-    InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
-    ToolStepOutcome,
+    InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolStepOutcome,
 };
 use oblikovati_foundation::{DocumentId, DocumentKind, DomainError, FeatureId};
 use oblikovati_part::PartDocument;
@@ -52,6 +51,7 @@ impl<F: DocumentFiles> Workspace<F> {
         value: PanelValue,
     ) -> CommandLineResult {
         let reply = self.state.repl.apply_panel_edit(field_id, value);
+        self.follow_chamfer_edge(field_id);
         self.follow_parent_view(reply)
     }
 
@@ -126,8 +126,16 @@ impl<F: DocumentFiles> Workspace<F> {
     /// When `keep_open` is `true` (`Apply`), the tool stays installed and re-hydrated.
     pub fn commit_active_tool(&mut self, keep_open: bool) -> Result<String, WorkspaceError> {
         let mut tool = self.take_active_tool_or_err()?;
-        if let ToolStepOutcome::Rejected { reason } = tool.on_enter() {
-            return Err(self.reject_tool_commit(tool, reason));
+        match tool.on_enter() {
+            ToolStepOutcome::Rejected { reason } => {
+                return Err(self.reject_tool_commit(tool, reason));
+            }
+            // The tool closed only a page of its panel, thus it has nothing to store yet.
+            ToolStepOutcome::Continue { prompt, .. } => {
+                self.state.repl.restore_active_tool(tool);
+                return Ok(prompt);
+            }
+            _ => {}
         }
         let message = match commit_tool_into_workspace(self, tool.as_ref()) {
             Ok(msg) => msg,
@@ -138,7 +146,9 @@ impl<F: DocumentFiles> Workspace<F> {
         };
         self.state.repl.record_commit_message(&message);
         if keep_open {
-            restore_tool_for_apply(&mut self.state, tool);
+            if let Err(reason) = restore_tool_for_apply(&mut self.state, tool) {
+                return Ok(format!("{message}. The panel closed, because {reason}"));
+            }
             self.start_restored_panel()?;
         }
         Ok(message)
@@ -172,13 +182,16 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 }
 
-fn restore_tool_for_apply(state: &mut WorkspaceState, mut fallback: Box<dyn InteractiveTool>) {
+fn restore_tool_for_apply(
+    state: &mut WorkspaceState,
+    mut fallback: Box<dyn InteractiveTool>,
+) -> Result<(), String> {
     if let ToolLaunchMode::Edit { target_id } = fallback.launch_mode()
         && let Some(doc_id) = state.active_document_id()
         && let Ok(fresh) = state.edit_feature_tool(doc_id, target_id)
     {
         state.repl.restore_active_tool(fresh);
-        return;
+        return Ok(());
     }
     // The clicks of a sheet command are used up; a second OK must not make the same view again.
     let is_drawing = state
@@ -189,24 +202,30 @@ fn restore_tool_for_apply(state: &mut WorkspaceState, mut fallback: Box<dyn Inte
         && let Ok(fresh) = state.start_command_tool(fallback.command_id(), ToolLaunchMode::Create)
     {
         state.repl.restore_active_tool(fresh);
-        return;
+        return Ok(());
     }
-    clear_selections(fallback.as_mut());
+    // A tool that keeps its items would make the same feature again, thus it does not stay open.
+    clear_selections(fallback.as_mut())?;
     state.repl.restore_active_tool(fallback);
+    Ok(())
 }
 
 /// The feature that Apply made used the selected items. Without them, the next Apply or OK cannot
 /// make the same feature again; the sizes and the options stay for the next items.
-fn clear_selections(tool: &mut dyn InteractiveTool) {
-    let sections = tool.panel_spec().sections;
-    let controls = sections.into_iter().flat_map(|section| section.controls);
-    let selectors = controls.filter_map(|control| match control {
-        PanelControlSpec::Selector { id, .. } => Some(id),
+pub(crate) fn clear_selections(tool: &mut dyn InteractiveTool) -> Result<(), String> {
+    let values = tool.commit_values().into_iter();
+    // A field that the panel does not show now can also have items.
+    let selected = values.filter_map(|(id, value)| match value {
+        PanelValue::Selection(items) if !items.is_empty() => Some(id),
         _ => None,
     });
-    for id in selectors.collect::<Vec<_>>() {
-        let _ = tool.on_panel_edit(&id, PanelValue::Selection(Vec::new()));
+    for id in selected {
+        let cleared = tool.on_panel_edit(&id, PanelValue::Selection(Vec::new()));
+        if let ToolStepOutcome::Rejected { reason } = cleared {
+            return Err(format!("field {id:?} keeps its selection: {reason}"));
+        }
     }
+    Ok(())
 }
 
 /// The state after `next`, with the output of the two steps.

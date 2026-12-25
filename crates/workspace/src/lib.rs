@@ -5,11 +5,15 @@
 
 mod addin_events;
 mod body_rows;
+mod chamfer_edge;
 mod client_graphics;
 mod derived_sources;
 mod derived_tables;
 mod design_view_display;
 mod dispatch;
+mod drawing_items;
+mod drawing_models;
+mod drawing_save;
 mod drawing_section_line;
 mod drawing_sheet_scene;
 mod drawing_text_values;
@@ -84,6 +88,7 @@ mod workspace_sketch_queries;
 mod workspace_sketch_reports;
 mod workspace_sketch_selection;
 mod workspace_sketch_snap;
+mod workspace_sketch_steps;
 mod workspace_state;
 mod workspace_templates;
 mod workspace_tool_commit;
@@ -93,6 +98,8 @@ mod workspace_work_overlay;
 #[cfg(test)]
 use tempfile as _;
 
+#[cfg(test)]
+mod apply_again_tests;
 #[cfg(test)]
 mod coverage_unit_tests;
 #[cfg(test)]

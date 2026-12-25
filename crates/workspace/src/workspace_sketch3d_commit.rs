@@ -69,8 +69,8 @@ impl<F: DocumentFiles> Workspace<F> {
         })?;
         let label = "Delete 3D Sketch Constraints";
         let edited = self.state.edit_part(document, label, |part| {
-            part.edit_sketches(|sketches, _, _| {
-                let removed = sketches.remove_spatial_relations(relations);
+            part.edit_sketches(|sketches, allocator, _| {
+                let removed = sketches.remove_spatial_relations(relations, allocator);
                 removed.map_err(sketch_error)
             })
         });

@@ -3,10 +3,11 @@
 
 use super::{
     SheetPen, annotations::ViewBounds, draw_annotations, draw_callouts, draw_dimension,
-    draw_parts_lists, draw_sheet_sketches, draw_view, frame::draw_frame,
+    draw_parts_lists, draw_sheet_sketches, draw_view, frame::draw_frame, items,
 };
 use crate::{
     model::{DrawingAnnotationDefinition, DrawingBaseViewDefinition, DrawingDocument},
+    models::DrawingModels,
     projection::ProjectedDrawingView,
     slices::{
         DrawingSheetModel,
@@ -18,7 +19,6 @@ use crate::{
 use oblikovati_foundation::{
     Defect, DomainError, PlanarArc, PlanarCurve, SheetInk, SheetScene, SheetText,
 };
-use oblikovati_part::EvaluatedPart;
 
 impl SheetPen for SheetScene {
     fn line(&mut self, ink: SheetInk, start: [f64; 2], end: [f64; 2]) {
@@ -53,11 +53,12 @@ pub(in crate::slices) fn sheet_scene(
     draw_frame(&mut scene, doc, index, size);
     draw_views(&mut scene, &sheet.views, &model.projected);
     let bounds: ViewBounds = scene.views.iter().cloned().collect();
+    scene.items = items::items(&sheet.views, &bounds);
     draw_callouts(&mut scene, &sheet.views, &bounds);
     draw_sheet_sketches(&mut scene, sheet);
     draw_annotations(&mut scene, doc, index, &bounds);
     draw_parts_lists(&mut scene, sheet, model);
-    draw_dimensions(&mut scene, doc, index, model.part);
+    draw_dimensions(&mut scene, doc, index, &model.models);
     let refused = sheet.annotations.iter();
     let refused = refused.filter_map(|annotation| refusal(annotation, model));
     scene.defects.extend(refused);
@@ -68,10 +69,10 @@ fn draw_dimensions(
     scene: &mut SheetScene,
     doc: &DrawingDocument,
     sheet: usize,
-    part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
 ) {
     let expected = "an edge of the model for the dimension";
-    for now in followed_dimensions(doc, sheet, part) {
+    for now in followed_dimensions(doc, sheet, models) {
         let lost = now.lost.is_some();
         let ink = if lost {
             SheetInk::Lost
@@ -90,10 +91,15 @@ fn draw_dimensions(
 fn draw_views(
     scene: &mut SheetScene,
     views: &[DrawingBaseViewDefinition],
-    projected: &[ProjectedDrawingView],
+    projected: &[Result<Option<ProjectedDrawingView>, String>],
 ) {
     for (index, view) in views.iter().enumerate() {
         let shown = projected.get(index);
+        if let Some(Err(cause)) = shown {
+            scene.defects.push(lost_view(view, cause));
+            continue;
+        }
+        let shown = shown_curves(shown);
         let geometry = view_geometry(view, shown);
         if let Some(shown) = shown {
             scene.defects.extend(shown.defects.iter().cloned());
@@ -113,6 +119,18 @@ fn draw_views(
             ));
         }
     }
+}
+
+fn lost_view(view: &DrawingBaseViewDefinition, cause: &str) -> Defect {
+    let expected = "an open model without faults that the view can show";
+    Defect::new("drawing.view.model", &view.name, cause, expected)
+}
+
+/// The curves of a view that shows its model.
+pub(in crate::slices) fn shown_curves(
+    projected: Option<&Result<Option<ProjectedDrawingView>, String>>,
+) -> Option<&ProjectedDrawingView> {
+    projected?.as_ref().ok()?.as_ref()
 }
 
 /// The curves of a view without its symbols: a user cannot pick hatching.

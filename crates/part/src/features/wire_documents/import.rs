@@ -25,10 +25,11 @@ pub(in crate::features) fn handle_import(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     json: &str,
+    file: Vec<u8>,
 ) -> Result<String, DomainError> {
     let args: ImportRequest = decode_json(METHOD_DOCUMENTS_IMPORT, json)?;
     let before = body_count(doc, eval)?;
-    let definition = imported_definition(&args)?;
+    let definition = imported_definition(&args, file)?;
     let name = format!("Import{}", doc.features().features().len() + 1);
     let id = doc.append_feature(
         &name,
@@ -41,16 +42,18 @@ pub(in crate::features) fn handle_import(
     encode_json(&reply?)
 }
 
-fn imported_definition(args: &ImportRequest) -> Result<ImportedModelDefinition, DomainError> {
+fn imported_definition(
+    args: &ImportRequest,
+    file: Vec<u8>,
+) -> Result<ImportedModelDefinition, DomainError> {
     let path = args.path.trim();
     let file_kind = imported_file_kind(&args.format)?;
     let source_name = Path::new(path).file_name().unwrap_or_default();
     let source_name = source_name.to_string_lossy().into_owned();
-    let file = Some(import::read_file(path)?);
     import::definition(
         path,
         source_name,
-        file,
+        Some(file.into()),
         file_kind,
         MILLIMETRES_TO_CENTIMETRES,
     )

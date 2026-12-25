@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Document-scoped identity, persistent reference envelopes, and workspace identity index.
+//! Document-scoped identity and persistent reference envelopes.
 
 mod derived;
 #[cfg(test)]
@@ -10,7 +10,6 @@ mod occurrence_ref;
 mod record;
 mod semantic;
 mod source;
-mod workspace;
 
 pub(crate) use crate::guid::DocumentGuid;
 pub(crate) use derived::check_topology_name;
@@ -21,4 +20,3 @@ pub use occurrence_ref::{OccurrencePath, OccurrenceReference};
 pub use record::FileIdentityRecord;
 pub use semantic::SemanticReferenceName;
 pub use source::{GuidSource, IdentityTransitionError, SystemGuidSource};
-pub use workspace::{DocumentIdentityIndex, IdentityRegistration, IdentityRegistrationError};

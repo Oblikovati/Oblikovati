@@ -4,15 +4,18 @@
 mod panel;
 mod wire_add;
 use crate::features::{
-    field::{choice, size},
-    panel_values::{choice_value, edge_values, length_value},
+    field::{EDGE_SELECT_MODES, choice, toggle},
+    panel_values::{choice_value, edge_values, length_value, value_text},
 };
 pub(crate) use wire_add::wire_add;
 
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
-    feature::{fillet::FilletDefinition, part::PartFeatureDefinition, work_geometry::DatumLength},
+    feature::{
+        fillet::FilletDefinition, fillet_options::FilletVariablePoint, part::PartFeatureDefinition,
+        work_geometry::DatumLength,
+    },
     features::{
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
@@ -28,10 +31,10 @@ use oblikovati_api::{
         METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{SelectorKind, WireEndpoint};
+use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
-pub(crate) use panel::panel_request;
+pub(crate) use panel::{POSITIONS, panel_request};
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Fillet feature"),
@@ -40,7 +43,7 @@ const WIRE: &[WireEndpoint] = &[
 ];
 
 const CONSTANT: &str = "Constant";
-/// The radius goes from the first value to the end radius along one edge.
+/// The radius changes along one edge, from position 0 to position 1.
 const VARIABLE: &str = "Variable";
 
 const FIELDS: &[FieldBlueprint] = &[
@@ -58,7 +61,12 @@ const FIELDS: &[FieldBlueprint] = &[
         default_expr: "2 mm",
     },
     choice("type", "Type", &[CONSTANT, VARIABLE], CONSTANT),
-    size("end_radius", "End Radius", Dimension::Length, "2 mm"),
+    FieldBlueprint::Rows {
+        id: "positions",
+        spec: &POSITIONS,
+    },
+    choice("select", "Selection Mode", EDGE_SELECT_MODES, "Edge"),
+    toggle("chain", "Automatic Edge Chain", true),
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
@@ -100,18 +108,32 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let (kind, end) = match (&r.options.variable_points[..], &r.options.edge_sets[..]) {
-        ([], []) => (CONSTANT, &r.radius),
-        ([_, end], []) => (VARIABLE, &end.radius),
-        // The panel has no fields for more radii, and an edit must not lose them.
+    let points = &r.options.variable_points;
+    let kind = match (points.is_empty(), r.options.edge_sets.is_empty()) {
+        (true, true) => CONSTANT,
+        (false, true) => VARIABLE,
+        // The panel has no fields for more edge sets, and an edit must not lose them.
         _ => return InitialPanelValues::new(),
     };
-    panel_map([
+    let row = |point: &FilletVariablePoint| {
+        let radius = value_text(&length_value(&point.radius, doc));
+        [point.position.to_string(), radius]
+    };
+    let rows: Vec<_> = points.iter().map(row).collect();
+    let mut values = panel_map([
         ("edges", edge_values(&r.edges)),
         ("radius", length_value(&r.radius, doc)),
         ("type", choice_value(kind)),
-        ("end_radius", length_value(end, doc)),
-    ])
+        (
+            "chain",
+            PanelValue::Toggle(r.options.advanced.automatic_edge_chain),
+        ),
+    ]);
+    if !rows.is_empty() {
+        let text = serde_json::json!(rows).to_string();
+        values.insert("positions".into(), PanelValue::Text(text));
+    }
+    values
 }
 
 fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {

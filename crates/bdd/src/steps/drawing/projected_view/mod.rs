@@ -86,6 +86,11 @@ fn wait_for_marks_any(world: &BddWorld) -> usize {
     crate::steps::drawing::view_ui::marks(world, PREVIEW).len()
 }
 
+/// Place one projected view at the right of the base view, in line with it.
+pub(crate) fn place_beside(world: &mut BddWorld) {
+    project(world, &[RIGHT]);
+}
+
 /// Place projected views as a user does.
 fn project(world: &mut BddWorld, places: &[[f64; 2]]) {
     select_base(world);

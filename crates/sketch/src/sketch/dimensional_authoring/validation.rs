@@ -15,7 +15,7 @@ impl SeededDimensionOperands {
     fn ownership_relation(&self, geometry: &Sketch2D) -> Result<PlanarConstraint, SketchError> {
         Ok(match *self {
             Self::OffsetSpline { offset } => offset_spline_ownership_relation(offset),
-            Self::Angle(lines) => angle_ownership_relation(lines),
+            Self::Angle(lines) | Self::SupplementAngle(lines) => angle_ownership_relation(lines),
             Self::ArcSweep(arc) => PlanarConstraint::ArcSweep { arc, parameter: 0 },
             Self::LineAngle(line) => PlanarConstraint::LineAngle { line, parameter: 0 },
             Self::PointAngle(points) => PlanarConstraint::PointAngle {
@@ -62,6 +62,7 @@ fn angle_ownership_relation(lines: [SketchEntityId; 2]) -> PlanarConstraint {
         lines,
         parameter: 0,
         turn: AngleTurn::CounterClockwise,
+        supplement: false,
     }
 }
 fn three_point_ownership_relation(

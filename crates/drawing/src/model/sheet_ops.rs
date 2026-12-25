@@ -152,8 +152,8 @@ impl DrawingDocument {
         Ok(())
     }
 
-    /// Paste a sheet of a drawing. Its views show the model of the drawing, thus a sheet with views
-    /// needs a drawing of the same model.
+    /// Paste a sheet of a drawing. Its views keep their model, also in a drawing of a different
+    /// model.
     ///
     /// # Example
     /// ```
@@ -171,14 +171,20 @@ impl DrawingDocument {
             ))
         };
         let source = from.sheets().get(index).ok_or_else(missing)?;
-        let [model, own] = [from.model_reference(), self.model_reference()];
-        if !source.views.is_empty() && model != own {
-            return Err(DrawingError(format!(
-                "sheet {:?} shows the model {model:?}: expected a drawing of the same model, got {own:?}",
-                source.name
-            )));
+        let model = from.model_reference();
+        if self.model_reference().is_empty() {
+            self.set_model_reference(model)?;
         }
-        self.paste_sheet_copy(source)
+        if source.views.is_empty() || model == self.model_reference() {
+            return self.paste_sheet_copy(source);
+        }
+        // The views keep the model that they show in the other drawing.
+        let mut source = source.clone();
+        let roots = source.views.iter_mut();
+        for view in roots.filter(|view| view.parent_view.is_none()) {
+            view.model_reference.get_or_insert_with(|| model.to_owned());
+        }
+        self.paste_sheet_copy(&source)
     }
 
     /// Paste a copy of `source` with its views and annotations, without changing the active sheet.

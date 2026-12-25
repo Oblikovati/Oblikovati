@@ -24,6 +24,15 @@ const PRIORITIES: [(&str, GuiSketchSelectionPriority); 2] = [
     ),
 ];
 
+/// The rows of Dimension Display, with the names of the API.
+const DISPLAYS: [(&str, &str); 5] = [
+    ("Value", "value"),
+    ("Name", "name"),
+    ("Expression", "expression"),
+    ("Tolerance", "tolerance"),
+    ("Precise Value", "preciseValue"),
+];
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn dimension_action(&mut self, action: &GuiDimensionAction) -> Result<(), String> {
         match action {
@@ -37,7 +46,35 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.frame.marks.priority = *priority;
                 Ok(())
             }
+            GuiDimensionAction::OpenProperties => self.open_dimension_properties(),
+            GuiDimensionAction::ApplyProperties(change) => self.change_dimension(change),
+            GuiDimensionAction::SetDisplay(display) => self.set_dimension_display(display),
+            GuiDimensionAction::CloseProperties => {
+                self.frame.dimension_properties = None;
+                Ok(())
+            }
+            GuiDimensionAction::DismissRefusal => {
+                if let Some(open) = &mut self.frame.dimension_properties {
+                    open.refusal = None;
+                }
+                Ok(())
+            }
         }
+    }
+
+    /// The tool has no entity yet and the click is on a dimension line away from each curve: the
+    /// window opens the value of that dimension, as for a click on its text.
+    pub(super) fn click_is_for_dimension_line(&mut self, position: [i32; 2]) -> bool {
+        if !self.dimension_tool_is_active() || !self.sketch_picks("").is_empty() {
+            return false;
+        }
+        let lines = self.dimension_lines();
+        if !lines.iter().any(|line| is_near(*line, position)) {
+            return false;
+        }
+        let place = self.sketch_position(position);
+        place
+            .is_ok_and(|(point, radius)| self.workspace.sketch_entity_near(point, radius).is_none())
     }
 
     pub(super) fn dimension_tool_is_active(&self) -> bool {
@@ -82,6 +119,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let driven = selected.iter().all(|(_, driven)| *driven);
         let action = GuiDimensionAction::ToggleSelectedDriven;
         (!selected.is_empty()).then(|| checked_row("Driven Dimension", driven, action))
+    }
+
+    /// The row for one selected dimension that opens the window with its values.
+    pub(super) fn properties_row(&self) -> Option<GuiViewportMenuRow> {
+        let is_one = self.workspace.selected_sketch_dimensions().len() == 1;
+        let action = GuiDimensionAction::OpenProperties;
+        is_one.then(|| checked_row("Dimension Properties", false, action))
+    }
+
+    /// What the texts of all dimensions show; the document has this setting.
+    pub(super) fn display_group(&self) -> Option<GuiViewportMenuRow> {
+        let current = self.dimension_display().ok()?;
+        let rows = DISPLAYS.map(|(label, display)| {
+            let action = GuiDimensionAction::SetDisplay(display);
+            checked_row(label, display == current, action)
+        });
+        let rows = rows.to_vec();
+        Some(GuiViewportMenuRow::group("Dimension Display", rows))
     }
 
     fn toggle_driven_dimensions(&mut self) -> Result<(), String> {
@@ -134,6 +189,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         place
             .is_ok_and(|(point, radius)| self.workspace.sketch_entity_near(point, radius).is_some())
     }
+}
+
+/// The window opens the value editor for a click at most this far from a dimension line.
+const LINE_RADIUS_PIXELS: f64 = 5.0;
+
+fn is_near(line: [[i32; 2]; 2], position: [i32; 2]) -> bool {
+    let [from, to, at] = [line[0], line[1], position].map(|pixel| pixel.map(f64::from));
+    let along = [to[0] - from[0], to[1] - from[1]];
+    let beside = [at[0] - from[0], at[1] - from[1]];
+    let squared = along[0].mul_add(along[0], along[1] * along[1]);
+    let reach = beside[0].mul_add(along[0], beside[1] * along[1]);
+    let part = if squared > 0.0 {
+        (reach / squared).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let away = [beside[0] - part * along[0], beside[1] - part * along[1]];
+    away[0].hypot(away[1]) <= LINE_RADIUS_PIXELS
 }
 
 fn checked_row(label: &str, checked: bool, action: GuiDimensionAction) -> GuiViewportMenuRow {

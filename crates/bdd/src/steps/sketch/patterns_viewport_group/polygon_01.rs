@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch Polygon (part 1) (#4306).
 
+use super::super::dimensions_group::annotation;
 use super::ops;
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -55,7 +56,7 @@ fn when_start_dim_select_upper_side(world: &mut BddWorld) {
 
 #[when("the user place the annotation")]
 fn when_place_annotation(world: &mut BddWorld) {
-    ops::add_polygon(world, 6, "inscribed");
+    annotation::place_text(world);
 }
 
 #[when("the user focus the value, select all and enter digit 3")]

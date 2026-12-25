@@ -64,12 +64,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_placement(&mut commands);
         self.apply_select_other(&mut commands);
         commands.suppression_notice = self.frame.waiting_suppression.is_some();
+        commands.sheet_notice.clone_from(&self.frame.sheet_notice);
         self.apply_addin_menu(&mut commands);
         self.apply_window_state(&mut commands);
         self.apply_document_windows(&mut commands);
         self.apply_in_place_edit(&mut commands);
         self.apply_component_creation(&mut commands);
         self.apply_component_properties(&mut commands);
+        self.apply_dimension_properties(&mut commands);
         self.apply_relationship_window(&mut commands);
         self.apply_motion_window(&mut commands);
         self.apply_pattern_window(&mut commands);

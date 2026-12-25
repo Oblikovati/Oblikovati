@@ -4,7 +4,7 @@
 use crate::mm_point;
 use crate::{
     steps::{
-        part::shared::{add_feature_wire, snapshot_primary_body_metrics},
+        part::shared::{add_feature_wire, snapshot_primary_body_metrics, tap_part_key},
         shell::open_pinned_in_live_window,
     },
     world::BddWorld,
@@ -52,6 +52,9 @@ pub(super) fn open_part_fixture(world: &mut BddWorld, relative: &str) {
         !tree.document.is_empty(),
         "expected loaded Part document name"
     );
+    // The click that gives the keyboard to a new window can select an edge in the middle of the view,
+    // and the next command would take it.
+    tap_part_key(world, "Escape");
     snapshot_primary_body_metrics(world);
 }
 

@@ -11,7 +11,7 @@ const TYPING_TIME: Duration = Duration::from_secs(10);
 /// Open the list of the field and click one of its options.
 pub(crate) fn choose_option(world: &mut BddWorld, label: &str, option: &str) {
     open_options(world, label);
-    click_row(world, option);
+    choose_in_open_list(world, option);
     expect::field_value(world, label, option);
 }
 
@@ -45,10 +45,14 @@ pub(crate) fn open_options(world: &mut BddWorld, label: &str) {
     // The wheel of the mouse shows a field that is below the edge of its panel.
     let shown = world.hover_widget(label);
     shown.unwrap_or_else(|cause| panic!("the list {label:?}: {cause}"));
-    click_row(world, label);
+    choose_in_open_list(world, label);
 }
 
-fn click_row(world: &mut BddWorld, name: &str) {
+/// Click one row of the list that is open.
+///
+/// # Example
+/// `choose_in_open_list(world, "Spherical")`
+pub(crate) fn choose_in_open_list(world: &mut BddWorld, name: &str) {
     wait_until_still(world, name);
     let clicked = world.click_widget_with_role(name, "list item");
     clicked.unwrap_or_else(|cause| panic!("list row {name:?}: {cause}"));

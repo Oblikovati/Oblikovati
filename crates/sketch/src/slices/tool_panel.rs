@@ -3,9 +3,10 @@
 
 use super::{
     SketchToolKind,
-    tool_fields::{ToolField, fields_for, picks_for},
+    tool_fields::{ToolField, picks_for},
     tool_meta::meta_for,
     tool_recipe::SketchToolRecipe,
+    tool_steps::step_fields,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec, SelectorKind};
 use oblikovati_foundation::Dimension;
@@ -33,7 +34,7 @@ fn controls_for(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
     let kind = recipe.kind;
     let mut controls = Vec::new();
     controls.extend(selector(recipe));
-    controls.extend(fields_for(kind).iter().map(|field| {
+    controls.extend(step_fields(recipe).map(|field| {
         let value = recipe.fields.get(field.id).cloned().unwrap_or_default();
         field_control(field, value)
     }));

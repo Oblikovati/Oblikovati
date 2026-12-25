@@ -131,7 +131,21 @@ fn a_line_reports_its_greatest_distance_and_two_points_do_not() {
     let none = Vec::<String>::new();
     let points = [10, 11].map(|id| Point(SketchEntityId(id)));
     assert_eq!(greatest(points), none);
-    assert_eq!(greatest([Curve(FLAT), Curve(CIRCLE)]), none);
+}
+
+/// The far places of two circles are on the line through the centers.
+#[test]
+fn two_circles_report_the_distance_of_their_far_sides() {
+    let rows = report(&[CIRCLE, SMALL].map(SketchMeasurePick::Curve));
+    let value = |title: &str| {
+        let row = rows.iter().find_map(|row| row.strip_prefix(title));
+        let row = row.unwrap_or_else(|| panic!("{title}: {rows:?}"));
+        row.trim_end_matches(" mm")
+            .parse::<f64>()
+            .expect("a number")
+    };
+    let [least, greatest] = [value("Minimum Distance "), value("Maximum Distance ")];
+    assert!((least + greatest - 100.0).abs() < 0.001, "{rows:?}");
 }
 
 #[test]

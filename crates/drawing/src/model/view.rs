@@ -278,25 +278,22 @@ impl DrawingBaseViewDefinition {
         views: &'a [Self],
         default_reference: &'a str,
     ) -> &'a str {
-        let own = self
-            .model_reference
-            .as_deref()
-            .or(self.source_model.as_deref())
-            .filter(|r| !r.is_empty());
-        if let Some(reference) = own {
-            return reference;
+        let mut view = self;
+        // A loop of parents ends after as many steps as the sheet has views.
+        for _ in 0..=views.len() {
+            let own = view
+                .model_reference
+                .as_deref()
+                .or(view.source_model.as_deref());
+            if let Some(reference) = own.filter(|name| !name.is_empty()) {
+                return reference;
+            }
+            let parent = view.parent_view.as_deref();
+            let parent = parent.and_then(|name| views.iter().find(|one| one.name == name));
+            let Some(parent) = parent else { break };
+            view = parent;
         }
-        self.parent_view
-            .as_deref()
-            .and_then(|parent_name| views.iter().find(|c| c.name == parent_name))
-            .and_then(|parent| {
-                parent
-                    .model_reference
-                    .as_deref()
-                    .or(parent.source_model.as_deref())
-            })
-            .filter(|r| !r.is_empty())
-            .unwrap_or(default_reference)
+        default_reference
     }
     /// Resolve `FROM_BASE_VIEW_STYLE` against the sheet's views.
     pub fn resolved_style(&self, views: &[Self]) -> DrawingViewStyle {

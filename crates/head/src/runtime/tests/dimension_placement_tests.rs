@@ -3,18 +3,22 @@
 
 use super::{
     call_wire,
-    sketch_tool_input_tests::{Runtime, click, frame, hover, open_sketch},
+    sketch_tool_input_tests::{Runtime, click, frame, hover, open_sketch, pixel},
 };
 use oblikovati_api::wire::*;
 use oblikovati_gui::{GuiDimensionLabelRole, GuiDimensionValue, GuiShellAction};
 use serde_json::{Value, json};
 
 fn sloping_line() -> Runtime {
+    sloping_line_and_id().0
+}
+
+fn sloping_line_and_id() -> (Runtime, Value) {
     let mut rt = open_sketch();
     let line = json!({"sketchIndex": 0, "kind": "line", "points": [[0.0, 0.0], [3.0, 1.0]]});
-    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line);
+    let id = call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line)["entityId"].clone();
     frame(&mut rt);
-    rt
+    (rt, id)
 }
 
 fn place(rt: &mut Runtime) -> Value {
@@ -85,9 +89,14 @@ fn the_document_setting_keeps_the_value_editor_closed() {
     assert!(!editor_is_open(&mut rt));
 }
 
-/// Return in the editor kept the size and made one more step, thus Undo seemed to do nothing.
+fn sizes(rt: &mut Runtime) -> usize {
+    let left = call_wire(rt, METHOD_SKETCH_DIMENSIONS, json!({"sketchIndex": 0}));
+    left["dimensions"].as_array().map_or(0, Vec::len)
+}
+
+/// The placement and the accepted value are two steps, also when the value stays the same.
 #[test]
-fn a_value_that_stays_the_same_is_no_undo_step() {
+fn an_accepted_value_is_its_own_undo_step() {
     let _lease = crate::test_context::acquire();
     let mut rt = sloping_line();
     place(&mut rt);
@@ -99,7 +108,24 @@ fn a_value_that_stays_the_same_is_no_undo_step() {
     };
     rt.handle_shell_action(&GuiShellAction::EditDimensionValue(value));
     call_wire(&mut rt, METHOD_TRANSACTION_UNDO, json!({}));
-    let left = call_wire(&mut rt, METHOD_SKETCH_DIMENSIONS, json!({"sketchIndex": 0}));
-    let left = left["dimensions"].as_array().map_or(0, Vec::len);
-    assert_eq!(left, 0);
+    assert_eq!(sizes(&mut rt), 1);
+    call_wire(&mut rt, METHOD_TRANSACTION_UNDO, json!({}));
+    assert_eq!(sizes(&mut rt), 0);
+}
+
+/// The tool took the click as a pick of nothing, thus only the text opened the value.
+#[test]
+fn a_click_on_the_dimension_line_opens_its_value() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, line) = sloping_line_and_id();
+    let made = json!({"sketchIndex": 0, "kind": "distance", "entities": [line],
+        "orientation": "horizontal", "expression": "30 mm", "textPoint": [1.5, -2.0]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_DIMENSION, made);
+    rt.start_command("Sketch.Dimension").expect("dimension");
+    frame(&mut rt);
+    let [on_line, on_curve] = [[0.4, -2.0], [1.5, 0.5]].map(|at| pixel(&rt, at));
+    assert!(rt.click_is_for_dimension_line(on_line));
+    assert!(!rt.click_is_for_dimension_line(on_curve));
+    click(&mut rt, [1.5, 0.5]);
+    assert!(!rt.click_is_for_dimension_line(on_line), "places the text");
 }

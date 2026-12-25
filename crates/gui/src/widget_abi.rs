@@ -1,30 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::accessible_controls::AccessibleControls;
 use imgui::{ImColor32, ImString, SelectableFlags, Ui};
+pub(crate) mod focus;
 
-/// Fill adjacent quads without feathering their shared edges. The caller draws the outer stroke.
-pub(crate) fn fill_joined_quads(_: &Ui, quads: &[[[f32; 2]; 4]], color: [f32; 4]) {
-    use imgui::sys;
-
-    let color = ImColor32::from(color).to_bits();
-    // The active UI frame owns the draw list, and each call consumes its points synchronously.
-    unsafe {
-        let list = sys::igGetWindowDrawList();
-        let flags = (*list).Flags;
-        (*list).Flags &= !(sys::ImDrawListFlags_AntiAliasedFill as sys::ImDrawListFlags);
-        for quad in quads {
-            let points = quad.map(|[x, y]| sys::ImVec2 { x, y });
-            sys::ImDrawList_AddConvexPolyFilled(list, points.as_ptr(), 4, color);
-        }
-        (*list).Flags = flags;
-    }
-}
 #[path = "widget_dockspace.rs"]
 mod dockspace;
 pub(crate) use dockspace::{
     DockSide, close_dock_tab, dock_tab_is_selected, dock_window_at, dock_window_beside,
     dock_window_identity, exchange_model_dock_tab, move_window_to, outer_dockspace,
-    prepare_dock_hit_test, workspace_dockspace,
+    place_next_window, prepare_dock_hit_test, workspace_dockspace,
 };
 #[cfg(test)]
 pub(crate) use dockspace::{dock_selected_tab_id, select_dock_tab};
@@ -37,13 +21,15 @@ pub(crate) use scroll_region::{child_region, scroll_region};
 #[path = "widget_scalars.rs"]
 mod scalars;
 pub(crate) use scalars::{
-    document_tab_underline, filled_circle, filled_rect, frame_padding, image, invisible_button,
-    line, push_style_color, window_min_size, window_padding,
+    StyleColorGuard, document_tab_underline, fill_joined_quads, filled_circle, filled_rect,
+    frame_padding, image, invisible_button, line, push_style_color, window_min_size,
+    window_padding,
 };
 #[path = "widget_window_abi.rs"]
 mod window;
 pub(crate) use window::{
-    next_window_position, window_geometry, window_position, window_position_with_pivot, window_size,
+    input_waits, next_window_position, window_geometry, window_position,
+    window_position_with_pivot, window_size,
 };
 #[path = "widget_control_abi.rs"]
 mod control;

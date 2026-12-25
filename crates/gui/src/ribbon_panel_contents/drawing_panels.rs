@@ -49,7 +49,16 @@ pub(super) fn drawing_modify(env: PanelEnv<'_, '_>) {
 }
 
 pub(super) fn drawing_sketch(env: PanelEnv<'_, '_>) {
-    draw_entries(env, &[("Start Sketch", "Drawing.StartSketch")]);
+    draw_entries(
+        env,
+        &[
+            ("Start Sketch", "Drawing.StartSketch"),
+            ("Line", "Drawing.SketchLine"),
+            ("Circle", "Drawing.SketchCircle"),
+            ("Rectangle", "Drawing.SketchRectangle"),
+            ("Finish Sketch", "Drawing.FinishSketch"),
+        ],
+    );
 }
 
 pub(super) fn drawing_sheets(env: PanelEnv<'_, '_>) {

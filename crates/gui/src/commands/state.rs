@@ -91,6 +91,8 @@ pub struct GuiCommandState {
     pub component_creation: Option<crate::GuiComponentCreation>,
     /// The component whose Properties window is open.
     pub component_properties: Option<crate::GuiComponentProperties>,
+    /// The sketch dimension whose Properties window is open.
+    pub dimension_properties: Option<crate::GuiDimensionProperties>,
     /// Place Constraint or Edit Constraint, or its warning, is open.
     pub relationship_window: Option<crate::GuiRelationshipWindow>,
     /// The Drive or the Modify window of a relationship is open.
@@ -105,6 +107,8 @@ pub struct GuiCommandState {
     pub copy_window: Option<crate::GuiCopyWindow>,
     /// The notice before a component is suppressed or comes back is open.
     pub suppression_notice: bool,
+    /// A message about the sheet that the user must confirm.
+    pub sheet_notice: Option<String>,
     /// The Place Component window is open.
     pub choosing_component: bool,
     /// Components below the last click, for Select Other.
@@ -121,6 +125,8 @@ pub struct GuiCommandState {
     pub dimensions_needed: Option<usize>,
     /// The items at the place of the last click in a sketch.
     pub sketch_pick_cue: Option<crate::GuiSketchPickCue>,
+    /// The start of the typed positions, while a sketch tool can take one.
+    pub sketch_triad: Option<crate::GuiSketchTriad>,
     /// The report of the running Measure command.
     pub measure_panel: Option<crate::GuiMeasurePanel>,
     /// Projected by the frame, which owns the camera.

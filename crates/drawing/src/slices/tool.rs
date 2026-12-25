@@ -44,7 +44,7 @@ impl DrawingInteractiveTool {
 
     fn next_selector_id(&self) -> Option<&'static str> {
         let mut fallback = None;
-        for (id, min, max) in self.all_fields().filter_map(selector_bounds) {
+        for (id, min, max) in self.selectors() {
             let count = self.selection_len(id);
             if count < min {
                 return Some(id);
@@ -56,6 +56,13 @@ impl DrawingInteractiveTool {
         fallback
     }
 
+    /// The selection fields that a click can fill now.
+    fn selectors(&self) -> impl Iterator<Item = (&'static str, usize, Option<usize>)> + '_ {
+        let command = self.spec.meta.command_id;
+        let fields = self.all_fields().filter_map(selector_bounds);
+        fields.filter(move |(id, ..)| panel_rules::takes_clicks(command, id, &self.values))
+    }
+
     fn selection_len(&self, id: &str) -> usize {
         match self.values.get(id) {
             Some(PanelValue::Selection(items)) => items.len(),
@@ -65,10 +72,14 @@ impl DrawingInteractiveTool {
 
     fn record_pick(&mut self, tag: String) -> ToolStepOutcome {
         self.picks.push(tag.clone());
-        // The panel of a view that is on the sheet has all its values, thus a click changes one.
-        let is_full = self.next_selector_id().is_none() || self.mode != ToolLaunchMode::Create;
+        // The panel of a view that is on the sheet has its values, thus a click changes one of them.
+        let has_empty = self
+            .selectors()
+            .any(|(id, min, _)| self.selection_len(id) < min);
+        let is_edit = self.mode != ToolLaunchMode::Create;
+        let is_full = self.next_selector_id().is_none() || (is_edit && !has_empty);
         // After the last field is full, a click moves it: the user looks for the best location.
-        let last = self.all_fields().filter_map(selector_bounds).last();
+        let last = self.selectors().last();
         let last = last.filter(|_| is_full).map(|(id, ..)| id);
         if let Some(id) = last {
             self.values.remove(id);

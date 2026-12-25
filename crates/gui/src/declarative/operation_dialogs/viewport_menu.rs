@@ -108,6 +108,10 @@ impl ViewportMenuUi {
         let menu = state.viewport_menu.as_ref();
         let menu = menu.filter(|menu| shows_sectors(menu, look) || !menu.rows.is_empty());
         let token = menu.map(|menu| menu.token);
+        // A press that the window did not show yet would close the new menu.
+        if token.is_some() && token != self.opened && crate::widget_abi::input_waits(ui) {
+            return;
+        }
         let flicked = menu.and_then(|menu| self.flicked_action(state, menu, look));
         if self.opened.is_none() && token.is_none() {
             return;

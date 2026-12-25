@@ -7,6 +7,7 @@ use crate::{
         DrawingAnnotationDefinition, DrawingBaseViewDefinition, DrawingDocument,
         DrawingMarkupAnnotation, DrawingMarkupKind,
     },
+    models::DrawingModels,
     slices::{
         wire::{decode_json, encode_json, find_view, wire_err},
         wire_dimensions_fmt::safe_scale,
@@ -26,39 +27,34 @@ use oblikovati_api::wire::{
     METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_NOTES, METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_TABLE,
 };
 use oblikovati_foundation::DomainError;
-use oblikovati_part::EvaluatedPart;
 
 /// Dispatch extended markup `drawingAnnotations.*` wire mutations.
 pub(super) fn try_dispatch_markup_annotations(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     method: &str,
     json: &str,
 ) -> Option<Result<String, DomainError>> {
     Some(match method {
-        METHOD_DRAWING_ANNOTATIONS_ADD_CO_G => handle_add_cog(doc, source_part, json),
-        METHOD_DRAWING_ANNOTATIONS_ADD_CENTER_MARKS => {
-            handle_add_center_marks(doc, source_part, json)
-        }
+        METHOD_DRAWING_ANNOTATIONS_ADD_CO_G => handle_add_cog(doc, models, json),
+        METHOD_DRAWING_ANNOTATIONS_ADD_CENTER_MARKS => handle_add_center_marks(doc, models, json),
         METHOD_DRAWING_ANNOTATIONS_ADD_BALLOON => handle_add_balloon(doc, json),
-        METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_TABLE => handle_add_hole_table(doc, source_part, json),
-        METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_NOTES => handle_add_hole_notes(doc, source_part, json),
-        METHOD_DRAWING_ANNOTATIONS_ADD_CHAMFER_NOTE => {
-            handle_add_chamfer_note(doc, source_part, json)
-        }
-        METHOD_DRAWING_ANNOTATIONS_ADD_BEND_NOTE => handle_add_bend_note(doc, source_part, json),
+        METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_TABLE => handle_add_hole_table(doc, models, json),
+        METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_NOTES => handle_add_hole_notes(doc, models, json),
+        METHOD_DRAWING_ANNOTATIONS_ADD_CHAMFER_NOTE => handle_add_chamfer_note(doc, models, json),
+        METHOD_DRAWING_ANNOTATIONS_ADD_BEND_NOTE => handle_add_bend_note(doc, models, json),
         _ => return None,
     })
 }
 
 fn handle_add_cog(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddCoGMarkerArgs = decode_json(METHOD_DRAWING_ANNOTATIONS_ADD_CO_G, json)?;
     let view = find_view(doc, doc.active_sheet(), &args.view_name)?.clone();
-    let geom = extract_view_geometry(&doc.sheets()[doc.active_sheet()].views, &view, source_part)?;
+    let geom = extract_view_geometry(&doc.sheets()[doc.active_sheet()].views, &view, models)?;
     let pos = view_centroid_mm(&geom, [view.center_x_mm, view.center_y_mm]);
     let name = next_markup_name(doc, &args.name, "COG");
     let markup = placed_markup(
@@ -74,7 +70,7 @@ fn handle_add_cog(
 
 fn handle_add_center_marks(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddCenterMarksArgs = decode_json(METHOD_DRAWING_ANNOTATIONS_ADD_CENTER_MARKS, json)?;
@@ -82,7 +78,7 @@ fn handle_add_center_marks(
     let holes = unique_arcs(&extract_view_geometry(
         &doc.sheets()[doc.active_sheet()].views,
         &view,
-        source_part,
+        models,
     )?);
     let mut created = Vec::with_capacity(holes.len());
     for hole in holes {
@@ -143,12 +139,12 @@ fn build_balloon_markup(doc: &DrawingDocument, args: &AddBalloonArgs) -> Drawing
 
 fn handle_add_hole_table(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddHoleTableArgs = decode_json(METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_TABLE, json)?;
     let view = find_view(doc, doc.active_sheet(), &args.view_name)?.clone();
-    let geom = extract_view_geometry(&doc.sheets()[doc.active_sheet()].views, &view, source_part)?;
+    let geom = extract_view_geometry(&doc.sheets()[doc.active_sheet()].views, &view, models)?;
     let holes = unique_arcs(&geom);
     let tag = format_hole_table_summary(&view, &holes);
     let markup = DrawingMarkupAnnotation {
@@ -183,14 +179,13 @@ fn format_hole_table_summary(view: &DrawingBaseViewDefinition, holes: &[ViewArc]
 
 fn handle_add_hole_notes(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddHoleNotesArgs = decode_json(METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_NOTES, json)?;
     require_hole_note_quantity(&args.quantity)?;
     let view = find_view(doc, doc.active_sheet(), &args.view_name)?.clone();
-    let (first, count) =
-        first_hole_arc(&doc.sheets()[doc.active_sheet()].views, &view, source_part)?;
+    let (first, count) = first_hole_arc(&doc.sheets()[doc.active_sheet()].views, &view, models)?;
     let diam = 2.0 * first.radius_mm / safe_scale(view.scale);
     let tag = format_hole_note_tag(&args.format, &args.quantity, diam, count);
     let name = next_markup_name(doc, &args.name, "HN");
@@ -209,9 +204,9 @@ fn handle_add_hole_notes(
 fn first_hole_arc(
     views: &[DrawingBaseViewDefinition],
     view: &DrawingBaseViewDefinition,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
 ) -> Result<(ViewArc, usize), DomainError> {
-    let holes = unique_arcs(&extract_view_geometry(views, view, source_part)?);
+    let holes = unique_arcs(&extract_view_geometry(views, view, models)?);
     let first = holes.first().copied().ok_or_else(|| {
         wire_err(
             "addHoleNotes",
@@ -251,13 +246,13 @@ fn format_hole_note_tag(template: &str, quantity: &str, diam_mm: f64, count: usi
 
 fn handle_add_chamfer_note(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddChamferNoteArgs = decode_json(METHOD_DRAWING_ANNOTATIONS_ADD_CHAMFER_NOTE, json)?;
     require_chamfer_edges(&args.edge_a, &args.edge_b)?;
     let view = find_view(doc, doc.active_sheet(), &args.view_name)?.clone();
-    let geom = extract_view_geometry(&doc.sheets()[doc.active_sheet()].views, &view, source_part)?;
+    let geom = extract_view_geometry(&doc.sheets()[doc.active_sheet()].views, &view, models)?;
     let (pos, tag) = derive_chamfer_callout(&view, &geom, &args.edge_a, &args.edge_b)?;
     let name = next_markup_name(doc, &args.name, "CHAMFER");
     let markup = placed_markup(
@@ -340,7 +335,7 @@ fn acute_edge_angle_deg(seg_a: ViewSegment, seg_b: ViewSegment) -> f64 {
 
 fn handle_add_bend_note(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddBendNoteArgs = decode_json(METHOD_DRAWING_ANNOTATIONS_ADD_BEND_NOTE, json)?;
@@ -354,7 +349,7 @@ fn handle_add_bend_note(
         ));
     }
     let view = find_view(doc, doc.active_sheet(), &args.view_name)?.clone();
-    let geom = extract_view_geometry(&doc.sheets()[doc.active_sheet()].views, &view, source_part)?;
+    let geom = extract_view_geometry(&doc.sheets()[doc.active_sheet()].views, &view, models)?;
     let (pos, tag) = derive_bend_callout(&view, &geom, &args.bend_edge)?;
     let name = next_markup_name(doc, &args.name, "BEND");
     let markup = placed_markup(name, DrawingMarkupKind::BendNote, &view.name, pos, tag, 2);
@@ -464,7 +459,7 @@ fn store_markup(
     let def = DrawingAnnotationDefinition::Markup(Box::new(markup));
     doc.add_annotation_definition(doc.active_sheet(), def.clone())
         .map_err(|e| wire_err(subject, e))?;
-    annotation_reply(doc, None, &def)
+    annotation_reply(doc, &DrawingModels::default(), &def)
 }
 
 fn next_markup_name(doc: &DrawingDocument, requested: &str, prefix: &str) -> String {

@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Mirror (#4305).
 
+use crate::steps::{
+    expect,
+    part::{
+        panel,
+        patterns_work_group::pattern_panel::{self, PatternPanel},
+    },
+};
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
@@ -15,29 +22,36 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+
+pub(super) const PANEL: PatternPanel = PatternPanel {
+    command: "Part.Mirror",
+    title: "Mirror",
+};
+pub(super) const PLANE: &str = "Mirror Plane";
 use serde_json::json;
 
 #[when("the user opens Mirror and selects Chamfer1")]
-fn open_mirror_and_select_chamfer1(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Mirror");
-    select_refs(world, &["feature/Chamfer1"]);
+pub(super) fn open_mirror_and_select_chamfer1(world: &mut BddWorld) {
+    PANEL.open_on(world, "Chamfer1");
+    panel::press(world, "Features", "radio button");
 }
 
 #[when("the user chooses the YZ origin plane shortcut")]
 #[when("the user chooses the YZ Plane shortcut")]
-fn choose_yz_origin_plane_shortcut(world: &mut BddWorld) {
-    select_refs(world, &["origin/plane/yz"]);
+pub(super) fn choose_yz_origin_plane_shortcut(world: &mut BddWorld) {
+    panel::pick_row(world, PLANE, "YZ Plane");
+    expect::field_value(world, PLANE, "1/1");
 }
 
 #[then("a mirror-plane preview appears and OK is enabled")]
 fn mirror_plane_preview_and_ok_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "Mirror");
-    assert_widget_visible(world, "OK");
+    pattern_panel::previewed(world);
 }
 
 #[then("Mirror1 appears in the browser")]
-fn mirror1_appears_in_browser(world: &mut BddWorld) {
-    assert_feature_exists(world, "Mirror1");
+pub(super) fn mirror1_appears_in_browser(world: &mut BddWorld) {
+    panel::healthy(world, "Mirror1");
+    expect::browser_rows(world, &["Mirror1"], true);
 }
 
 #[given("the feature Mirror dialog is open with Chamfer1 selected")]

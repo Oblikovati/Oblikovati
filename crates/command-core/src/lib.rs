@@ -50,8 +50,7 @@ pub use cmdline::{
 };
 pub use color_scheme::{ColorScheme, ColorSchemeRegistry};
 pub use keymap::{
-    ChordMatchOutcome, ChordSequenceMatcher, DEFAULT_CHORD_TIMEOUT, Keymap, KeymapAction,
-    KeymapContext, KeymapPreferenceAccess, KeymapPreferences, PhysicalKey,
+    Keymap, KeymapAction, KeymapContext, KeymapPreferenceAccess, KeymapPreferences, PhysicalKey,
 };
 pub use marking_menu::{
     MarkingMenuDisplay, MarkingMenuOverflow, MarkingMenuPreferenceAccess, MarkingMenuStyle,
@@ -79,5 +78,5 @@ pub use slice::{
     WireDispatchFn, WireEndpoint, WireHandler,
 };
 pub use theme::{ThemeDefinition, ThemeLibrary, ThemePalette, theme_tokens};
-pub use tool::{InteractiveTool, ToolPick, ToolStepOutcome};
+pub use tool::{InteractiveTool, SketchPickCheck, ToolPick, ToolStepOutcome};
 pub use ui_scale::{UiScaleOptions, UiScalePreferenceAccess};

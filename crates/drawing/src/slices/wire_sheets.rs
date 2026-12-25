@@ -6,7 +6,7 @@ use crate::{
         DRAWING_STANDARD_PRESETS, DrawingAnnotationDefinition, DrawingCenterlines, DrawingDocument,
         DrawingSheetRecipe, DrawingStandardPreset, drawing_view_bounds,
     },
-    projection::DrawingProjectionService,
+    models::DrawingModels,
     slices::wire::{decode_json, encode_json, wire_err},
 };
 use oblikovati_api::{
@@ -27,18 +27,17 @@ use oblikovati_api::{
     },
 };
 use oblikovati_foundation::DomainError;
-use oblikovati_part::EvaluatedPart;
 
 pub(super) fn dispatch_read_only(
     doc: &DrawingDocument,
-    src: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     method: &str,
 ) -> Result<String, DomainError> {
     match method {
         METHOD_DRAWING_LIST_SHEETS => encode_json(&list_sheets_result(doc)?),
         METHOD_DRAWING_STYLES_LIST_STANDARDS => handle_list_standards(doc),
         METHOD_DRAWING_STYLES_GET_ACTIVE_STYLE => handle_get_style(doc),
-        METHOD_DRAWING_ANNOTATIONS_LIST => handle_list_annotations(doc, src),
+        METHOD_DRAWING_ANNOTATIONS_LIST => handle_list_annotations(doc, models),
         other => Err(wire_err(
             "query",
             format!("read-only drawing.* method, got {other:?}"),
@@ -64,7 +63,7 @@ pub(super) fn dispatch_sheet_wire(
 
 pub(super) fn dispatch_style_or_annotation(
     doc: &mut DrawingDocument,
-    src: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     method: &str,
     json: &str,
 ) -> Result<String, DomainError> {
@@ -73,9 +72,9 @@ pub(super) fn dispatch_style_or_annotation(
         METHOD_DRAWING_STYLES_GET_ACTIVE_STYLE => handle_get_style(doc),
         METHOD_DRAWING_STYLES_SET_STANDARD => handle_set_standard(doc, json),
         METHOD_DRAWING_ANNOTATIONS_ADD_NOTE => handle_add_note(doc, json),
-        METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES => handle_add_centerlines(doc, src, json),
-        METHOD_DRAWING_ANNOTATIONS_LIST => handle_list_annotations(doc, src),
-        METHOD_DRAWING_ANNOTATIONS_DELETE => handle_delete_annotation(doc, src, json),
+        METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES => handle_add_centerlines(doc, models, json),
+        METHOD_DRAWING_ANNOTATIONS_LIST => handle_list_annotations(doc, models),
+        METHOD_DRAWING_ANNOTATIONS_DELETE => handle_delete_annotation(doc, models, json),
         other => Err(wire_err(
             "method",
             format!("supported drawing.* method, got {other:?}"),
@@ -235,14 +234,14 @@ fn handle_add_note(doc: &mut DrawingDocument, json: &str) -> Result<String, Doma
 
 fn handle_add_centerlines(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddCenterlinesArgs = decode_json(METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES, json)?;
     let added = doc
         .add_centerlines(&args.name, &args.view_name)
         .map_err(|e| wire_err("centerlines", e))?;
-    let curves = centerline_curve_count(doc, &args.view_name, source_part);
+    let curves = centerline_curve_count(doc, &args.view_name, models);
     encode_json(&AnnotationResult {
         annotation: to_annotation_info(&added, curves),
     })
@@ -250,7 +249,7 @@ fn handle_add_centerlines(
 
 fn handle_list_annotations(
     doc: &DrawingDocument,
-    src: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
 ) -> Result<String, DomainError> {
     let sheet = &doc.sheets()[doc.active_sheet()];
     if sheet.annotations.is_empty() {
@@ -259,7 +258,7 @@ fn handle_list_annotations(
     let list = sheet
         .annotations
         .iter()
-        .map(|a| to_annotation_info(a, annotation_cl_count(doc, a, src)))
+        .map(|a| to_annotation_info(a, annotation_cl_count(doc, a, models)))
         .collect();
     encode_json(&ListDrawingAnnotationsResult {
         annotations: Some(list),
@@ -269,35 +268,32 @@ fn handle_list_annotations(
 fn annotation_cl_count(
     doc: &DrawingDocument,
     ann: &DrawingAnnotationDefinition,
-    src: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
 ) -> usize {
-    annotation_view_name(ann).map_or(0, |vn| centerline_curve_count(doc, vn, src))
+    annotation_view_name(ann).map_or(0, |vn| centerline_curve_count(doc, vn, models))
 }
 
 fn handle_delete_annotation(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: DeleteAnnotationArgs = decode_json(METHOD_DRAWING_ANNOTATIONS_DELETE, json)?;
     doc.remove_annotation(doc.active_sheet(), &args.name)
         .map_err(|e| wire_err("deleteAnnotation", e))?;
-    handle_list_annotations(doc, source_part)
+    handle_list_annotations(doc, models)
 }
 
 fn centerline_curve_count(
     doc: &DrawingDocument,
     view_name: &str,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
 ) -> usize {
-    let Some(part) = source_part else {
-        return 0;
-    };
     let sheet = &doc.sheets()[doc.active_sheet()];
     let Some(view) = sheet.views.iter().find(|v| v.name == view_name) else {
         return 0;
     };
-    let Ok(proj) = DrawingProjectionService::project_part_on_sheet(&sheet.views, view, part) else {
+    let Ok(Some(proj)) = models.project(&sheet.views, view) else {
         return 0;
     };
     drawing_view_bounds(proj.lines.iter().flat_map(|l| l.points.iter().copied()))
@@ -306,11 +302,11 @@ fn centerline_curve_count(
 
 pub(super) fn annotation_reply(
     doc: &DrawingDocument,
-    src: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     annotation: &DrawingAnnotationDefinition,
 ) -> Result<String, DomainError> {
     encode_json(&AnnotationResult {
-        annotation: to_annotation_info(annotation, annotation_cl_count(doc, annotation, src)),
+        annotation: to_annotation_info(annotation, annotation_cl_count(doc, annotation, models)),
     })
 }
 

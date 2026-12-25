@@ -14,6 +14,7 @@ impl ParameterCellWidgetFixture {
         context.io_mut().delta_time = 1. / 60.;
         context.fonts().build_rgba32_texture();
         let snapshot = GuiParameterSnapshot {
+            document_name: "Part1".into(),
             linked_tables: Vec::new(),
             link_sources: Vec::new(),
             groups: Vec::new(),
@@ -112,6 +113,7 @@ fn real_parameter_text_widget_commits_on_focus_loss_once_and_keeps_failed_text()
 fn panel_response_forwarding_retires_only_the_matching_text_request() {
     let mut panel = ParameterPanel::new().unwrap();
     let view = GuiParameterSnapshot {
+        document_name: "Part1".into(),
         linked_tables: Vec::new(),
         link_sources: Vec::new(),
         groups: Vec::new(),

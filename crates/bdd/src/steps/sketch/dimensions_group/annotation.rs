@@ -29,7 +29,7 @@ const SIZE_SIGNS: [char; 3] = ['\u{2300}', '\u{00D8}', 'R'];
 ///
 /// # Example
 /// `plain_text("\u{2300}40 mm") == "40"`
-pub(super) fn plain_text(label: &str) -> &str {
+pub(in crate::steps::sketch) fn plain_text(label: &str) -> &str {
     let is_unit = |c: char| c.is_alphabetic() || c == '\u{00B0}';
     let text = label.trim().trim_end_matches(is_unit).trim_end();
     text.trim_start_matches(SIZE_SIGNS).trim()
@@ -43,7 +43,7 @@ fn is_label(node: &A11yNode, text: &str) -> bool {
 ///
 /// # Example
 /// `annotation::place(world, "(15)")`
-pub(super) fn place(world: &BddWorld, text: &str) -> [i16; 2] {
+pub(in crate::steps::sketch) fn place(world: &BddWorld, text: &str) -> [i16; 2] {
     let found = wait_for(LABEL_TIME, || {
         let nodes = world.query_widgets().ok()?;
         nodes.iter().find(|node| is_label(node, text))?.bounds
@@ -62,13 +62,17 @@ pub(super) fn place(world: &BddWorld, text: &str) -> [i16; 2] {
 ///
 /// # Example
 /// `annotation::first_text(world) == "(15)"`
-pub(super) fn first_text(world: &BddWorld) -> String {
+pub(in crate::steps::sketch) fn first_text(world: &BddWorld) -> String {
     let rows = fetch_active_dimensions(world);
     let first = rows.first().expect("a dimension in the sketch");
-    let number = (first.value * 10.0 * 1000.0).round() / 1000.0;
+    let number = match first.kind.as_str() {
+        // The view writes an angle in degrees with two decimals.
+        "angle" => format!("{:.2}", first.value.to_degrees()),
+        _ => ((first.value * 10.0 * 1000.0).round() / 1000.0).to_string(),
+    };
     match first.driven {
         true => format!("({number})"),
-        false => number.to_string(),
+        false => number,
     }
 }
 
@@ -76,7 +80,7 @@ pub(super) fn first_text(world: &BddWorld) -> String {
 ///
 /// # Example
 /// `annotation::is_shown(world, "(20)")`
-pub(super) fn is_shown(world: &BddWorld, text: &str) -> bool {
+pub(in crate::steps::sketch) fn is_shown(world: &BddWorld, text: &str) -> bool {
     let nodes = world.query_widgets().expect("query widgets");
     nodes.iter().any(|node| is_label(node, text))
 }
@@ -85,7 +89,7 @@ pub(super) fn is_shown(world: &BddWorld, text: &str) -> bool {
 ///
 /// # Example
 /// `annotation::shown(world, &["40", "(20)"])`
-pub(super) fn shown(world: &BddWorld, texts: &[&str]) {
+pub(in crate::steps::sketch) fn shown(world: &BddWorld, texts: &[&str]) {
     for text in texts {
         place(world, text);
     }
@@ -95,7 +99,7 @@ pub(super) fn shown(world: &BddWorld, texts: &[&str]) {
 ///
 /// # Example
 /// `annotation::absent(world, "(20)")`
-pub(super) fn absent(world: &BddWorld, text: &str) {
+pub(in crate::steps::sketch) fn absent(world: &BddWorld, text: &str) {
     let gone = wait_for(LABEL_TIME, || (!is_shown(world, text)).then_some(()));
     assert!(gone.is_some(), "dimension {text:?}: expected no such text");
 }
@@ -104,7 +108,7 @@ pub(super) fn absent(world: &BddWorld, text: &str) {
 ///
 /// # Example
 /// `annotation::click(world, "(15)")`
-pub(super) fn click(world: &mut BddWorld, text: &str) {
+pub(in crate::steps::sketch) fn click(world: &mut BddWorld, text: &str) {
     let at = place(world, text);
     world.click_at(at).expect("click the dimension");
 }
@@ -113,7 +117,7 @@ pub(super) fn click(world: &mut BddWorld, text: &str) {
 ///
 /// # Example
 /// `annotation::right_click(world, "8")`
-pub(super) fn right_click(world: &mut BddWorld, text: &str) {
+pub(in crate::steps::sketch) fn right_click(world: &mut BddWorld, text: &str) {
     let at = place(world, text);
     world.right_click_at(at).expect("right-click the dimension");
 }
@@ -122,7 +126,7 @@ pub(super) fn right_click(world: &mut BddWorld, text: &str) {
 ///
 /// # Example
 /// `annotation::choose_in_menu(world, "15", "Driven Dimension")`
-pub(super) fn choose_in_menu(world: &mut BddWorld, text: &str, row: &str) {
+pub(in crate::steps::sketch) fn choose_in_menu(world: &mut BddWorld, text: &str, row: &str) {
     right_click(world, text);
     choose_row(world, row);
 }
@@ -131,18 +135,32 @@ pub(super) fn choose_in_menu(world: &mut BddWorld, text: &str, row: &str) {
 ///
 /// # Example
 /// `annotation::choose_row(world, "Aligned")`
-pub(super) fn choose_row(world: &mut BddWorld, row: &str) {
+pub(in crate::steps::sketch) fn choose_row(world: &mut BddWorld, row: &str) {
     expect::text_shown(world, &[row]);
     let clicked = world.click_widget(row);
     clicked.unwrap_or_else(|cause| panic!("menu row {row:?}: {cause}"));
     expect::menu_open(world, false);
 }
 
+/// Choose the row of the open list whose name starts with `start`.
+///
+/// # Example
+/// `annotation::choose_starting_with(world, "d78: ")`
+pub(in crate::steps::sketch) fn choose_starting_with(world: &mut BddWorld, start: &str) {
+    let found = wait_for(LABEL_TIME, || {
+        let nodes = world.query_widgets().ok()?;
+        let node = nodes.iter().find(|node| node.name.starts_with(start))?;
+        node.center()
+    });
+    let at = found.unwrap_or_else(|| panic!("list: expected a row {start:?}"));
+    world.click_at(at).expect("click the row");
+}
+
 /// Start General Dimension from the ribbon.
 ///
 /// # Example
 /// `annotation::start_tool(world)`
-pub(super) fn start_tool(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn start_tool(world: &mut BddWorld) {
     open_ribbon_tool(world, "Constrain", "Dimension");
     expect::status(world, &["Select an entity"]);
 }
@@ -151,7 +169,11 @@ pub(super) fn start_tool(world: &mut BddWorld) {
 ///
 /// # Example
 /// `annotation::pick_and_measure(world, Target::Line, "Aligned")`
-pub(super) fn pick_and_measure(world: &mut BddWorld, target: Target, measure: &str) {
+pub(in crate::steps::sketch) fn pick_and_measure(
+    world: &mut BddWorld,
+    target: Target,
+    measure: &str,
+) {
     pick::click(world, target);
     expect::status(world, &["Click the place of the text"]);
     pick::right_click(world, Target::Empty);
@@ -162,7 +184,7 @@ pub(super) fn pick_and_measure(world: &mut BddWorld, target: Target, measure: &s
 ///
 /// # Example
 /// `annotation::place_text(world)`
-pub(super) fn place_text(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn place_text(world: &mut BddWorld) {
     pick::click(world, Target::Empty);
 }
 
@@ -170,7 +192,7 @@ pub(super) fn place_text(world: &mut BddWorld) {
 ///
 /// # Example
 /// `annotation::type_value(world, "40")`
-pub(super) fn type_value(world: &mut BddWorld, value: &str) {
+pub(in crate::steps::sketch) fn type_value(world: &mut BddWorld, value: &str) {
     expect::text_shown(world, &["Edit Dimension"]);
     world.type_text(value).expect("type the size");
     tap_key(world, "Return");
@@ -181,7 +203,7 @@ pub(super) fn type_value(world: &mut BddWorld, value: &str) {
 ///
 /// # Example
 /// `annotation::escape(world, 2)`
-pub(super) fn escape(world: &mut BddWorld, times: usize) {
+pub(in crate::steps::sketch) fn escape(world: &mut BddWorld, times: usize) {
     for _ in 0..times {
         tap_key(world, "Escape");
         std::thread::sleep(ESCAPE_TIME);
@@ -192,7 +214,7 @@ pub(super) fn escape(world: &mut BddWorld, times: usize) {
 ///
 /// # Example
 /// `annotation::note_text(world, "45"); annotation::noted_text(world)`
-pub(super) fn note_text(world: &mut BddWorld, text: &str) {
+pub(in crate::steps::sketch) fn note_text(world: &mut BddWorld, text: &str) {
     shown(world, &[text]);
     world.sketch.kv.insert(TEXT_IN_WORK.into(), text.into());
 }
@@ -201,7 +223,7 @@ pub(super) fn note_text(world: &mut BddWorld, text: &str) {
 ///
 /// # Example
 /// `annotation::noted_text(world)`
-pub(super) fn noted_text(world: &BddWorld) -> String {
+pub(in crate::steps::sketch) fn noted_text(world: &BddWorld) -> String {
     let text = world.sketch.kv.get(TEXT_IN_WORK).cloned();
     text.expect("the annotation: expected an earlier step that names it")
 }
@@ -210,7 +232,7 @@ pub(super) fn noted_text(world: &BddWorld) -> String {
 ///
 /// # Example
 /// `annotation::note_shape(world); annotation::shape_unmoved(world)`
-pub(super) fn note_shape(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn note_shape(world: &mut BddWorld) {
     let shape = serde_json::to_string(&shape(world)).expect("shape as JSON");
     world.sketch.kv.insert(SHAPE_BEFORE.into(), shape);
 }
@@ -219,7 +241,7 @@ pub(super) fn note_shape(world: &mut BddWorld) {
 ///
 /// # Example
 /// `annotation::shape_unmoved(world)`
-pub(super) fn shape_unmoved(world: &BddWorld) {
+pub(in crate::steps::sketch) fn shape_unmoved(world: &BddWorld) {
     let same = wait_for(LABEL_TIME, || same_shape(world).then_some(()));
     let (before, now) = (noted_shape(world), shape(world));
     assert!(
@@ -244,7 +266,7 @@ fn same_shape(world: &BddWorld) -> bool {
 ///
 /// # Example
 /// `annotation::note_shape(world); annotation::shape_changed(world)`
-pub(super) fn shape_changed(world: &BddWorld) {
+pub(in crate::steps::sketch) fn shape_changed(world: &BddWorld) {
     let changed = wait_for(LABEL_TIME, || (!same_shape(world)).then_some(()));
     assert!(changed.is_some(), "sketch shape: expected a visible change");
 }
@@ -253,7 +275,7 @@ pub(super) fn shape_changed(world: &BddWorld) {
 ///
 /// # Example
 /// `annotation::circle_has_radius(world, 20.0)`
-pub(super) fn circle_has_radius(world: &BddWorld, millimetres: f64) {
+pub(in crate::steps::sketch) fn circle_has_radius(world: &BddWorld, millimetres: f64) {
     let rows = active_sketch_entities(world);
     let circle = rows.iter().find(|row| row.kind == "circle");
     let radius = circle.expect("a circle in the sketch").radius * 10.0;

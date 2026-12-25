@@ -215,6 +215,7 @@ impl AccessibleControls for Ui {
             name: label.as_ref().to_owned(),
             shown: shown.as_ref().to_owned(),
             flags: ComboBoxFlags::empty(),
+            enabled: true,
         }
     }
 
@@ -231,9 +232,16 @@ pub(crate) struct DropList<'ui> {
     name: String,
     shown: String,
     flags: ComboBoxFlags,
+    enabled: bool,
 }
 
 impl<'ui> DropList<'ui> {
+    /// Tell that a disabled block has the list; the block itself is of the caller.
+    pub(crate) fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+
     /// The name of a list whose label is hidden, or is a separate text.
     pub(crate) fn name(mut self, name: impl AsRef<str>) -> Self {
         self.name = name.as_ref().to_owned();
@@ -258,7 +266,7 @@ impl<'ui> DropList<'ui> {
             value: &self.shown,
             bounds: [x, y, x + width, y + height],
         };
-        record_value(self.ui, value, true);
+        record_value(self.ui, value, self.enabled);
         list
     }
 

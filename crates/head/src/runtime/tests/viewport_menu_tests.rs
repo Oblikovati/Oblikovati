@@ -51,6 +51,7 @@ fn the_menu_of_a_relation_hides_it_and_shows_all_again() {
         labels.collect::<Vec<_>>(),
         [
             "Delete",
+            "Dimension Display",
             "Hide",
             "Show All Constraints",
             "Hide All Constraints",

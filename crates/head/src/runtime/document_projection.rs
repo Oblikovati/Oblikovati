@@ -99,6 +99,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         projection.key = key;
         self.frame.projection = projection;
         self.refresh_component_properties();
+        self.refresh_dimension_properties();
         if let Some(issue) = issues.first() {
             self.status_message = format!("Model browser is not complete: {issue}");
         }

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The components that an open assembly needs in memory, without a window of their own (#4433).
 
-use crate::{types::WorkspaceError, workspace::Workspace, workspace_state::WorkspaceState};
+use crate::{
+    types::WorkspaceError, workspace::Workspace, workspace_edits::collect_document_references,
+    workspace_state::WorkspaceState,
+};
 use oblikovati_foundation::{DocumentId, DocumentKind, GuidSource};
 use oblikovati_storage::DocumentFiles;
 use std::path::{Path, PathBuf};
@@ -34,32 +37,54 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(known)
     }
 
-    /// Open the components of an assembly that are not open. A component without a file stays
-    /// unresolved, and each use of its geometry refuses it by name.
+    /// Open the components of an assembly, or the models of a drawing, that are not open. One
+    /// without a file stays unresolved, and each use of its geometry refuses it by name.
     pub(crate) fn open_components_behind(
         &mut self,
-        assembly: DocumentId,
+        consumer: DocumentId,
         version: &str,
         guids: &mut dyn GuidSource,
     ) -> Result<Vec<DocumentId>, WorkspaceError> {
-        let (references, folder) = self.assembly_component_refs(assembly)?;
+        let folder = self.state.folder_of(consumer);
+        self.open_references_behind((consumer, folder.as_deref()), version, guids)
+    }
+
+    /// Open the documents that `consumer` names, with `folder` as the start of their names.
+    pub(crate) fn open_references_behind(
+        &mut self,
+        (consumer, folder): (DocumentId, Option<&Path>),
+        version: &str,
+        guids: &mut dyn GuidSource,
+    ) -> Result<Vec<DocumentId>, WorkspaceError> {
+        let front = self.state.session_scalars.active_document;
+        let references = collect_document_references(self.state.require_document(consumer)?);
         let mut components = Vec::new();
         for reference in references {
-            let folder = folder.as_deref();
             let open = self.state.find_open_by_reference(&reference, folder);
             let component = match (open, self.existing_component_file(&reference, folder)) {
                 (Some(id), _) => id,
                 (None, Some(path)) => {
-                    let id = self.open_document(&path, version, guids)?;
-                    self.state.send_to_background(id, assembly)?;
+                    let id = match self.open_document(&path, version, guids) {
+                        Ok(id) => id,
+                        // The sheet names the model of each view that it cannot show.
+                        Err(_) if self.is_drawing(consumer) => continue,
+                        Err(cause) => return Err(cause),
+                    };
+                    self.state
+                        .send_to_background(id, front.unwrap_or(consumer))?;
                     id
                 }
                 (None, None) => continue,
             };
             components.push(component);
         }
-        self.state.relink_document_references(assembly);
+        self.state.relink_document_references(consumer);
         Ok(components)
+    }
+
+    fn is_drawing(&self, id: DocumentId) -> bool {
+        let document = self.state.document(id);
+        document.is_some_and(|it| it.kind() == DocumentKind::Drawing)
     }
 
     fn existing_component_file(

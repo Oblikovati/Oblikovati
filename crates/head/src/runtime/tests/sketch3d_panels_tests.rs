@@ -3,7 +3,7 @@
 //! Apply/OK commit execution in `DesktopRuntime` (#4303).
 
 use super::super::DesktopRuntime;
-use oblikovati_command_core::{PanelValue, ToolLaunchMode};
+use oblikovati_command_core::{PanelControlSpec, PanelValue, ToolLaunchMode};
 use oblikovati_gui::{
     DeclarativeGuiEvent, PropertyPanelEvent, Sketch3DPanelKind, Sketch3DTriadAxis,
     Sketch3DViewportAction,
@@ -355,6 +355,33 @@ fn editing_sketch3d_field_clears_diagnostics_only_on_valid_edit() {
     assert_eq!(active_diag_count(&rt), 0);
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
     assert_eq!(rt.active_sketch3d_panel(), None);
+}
+
+#[test]
+fn an_equation_curve_opens_with_the_coordinate_system_of_its_last_use() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("SystemPart");
+    let names = |rt: &DesktopRuntime<MemoryDocumentFiles>| {
+        let spec = rt.shell.property_panel().active_spec().unwrap();
+        let controls = spec.sections.iter().flat_map(|part| &part.controls);
+        let names = controls.filter_map(|control| match control {
+            PanelControlSpec::TextInput { label, .. } => Some(label.clone()),
+            _ => None,
+        });
+        names.collect::<Vec<_>>()
+    };
+    rt.open_sketch3d_panel(Sketch3DPanelKind::EquationCurve, ToolLaunchMode::Create);
+    assert_eq!(names(&rt), ["x(t)", "y(t)", "z(t)", "tmin", "tmax"]);
+    send_panel_field(
+        &mut rt,
+        "coordinateSystem",
+        PanelValue::Choice("Spherical".into()),
+    );
+    let spherical = ["r(t)", "\u{3C6}(t)", "\u{3B8}(t)", "tmin", "tmax"];
+    assert_eq!(names(&rt), spherical);
+    assert!(rt.cancel_sketch3d_panel());
+    rt.open_sketch3d_panel(Sketch3DPanelKind::EquationCurve, ToolLaunchMode::Create);
+    assert_eq!(names(&rt), spherical);
 }
 
 #[test]

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Dimension tool on the angle between two lines in the live window (#4430).
 
-use super::super::pick::Target;
+use super::super::pick::{self, Target};
 use super::{annotation, line_tool, ops::fetch_active_dimensions, round_tool};
-use crate::{steps::expect, wait::wait_for, world::BddWorld};
+use crate::{a11y::A11yNode, steps::expect, wait::wait_for, world::BddWorld};
 use std::time::Duration;
 
 const LABEL_TIME: Duration = Duration::from_millis(3000);
@@ -14,28 +14,36 @@ const ROUNDED_DEGREES: f64 = 0.0051;
 ///
 /// # Example
 /// `line_tool::select(world, &angle_tool::both_lines(world))`
-pub(super) fn both_lines(world: &BddWorld) -> [Target; 2] {
+pub(in crate::steps::sketch) fn both_lines(world: &BddWorld) -> [Target; 2] {
     [1, 0].map(|number| line_tool::curve(world, number))
 }
 
-/// Select both lines and click the place of the text.
+/// Select both lines and click a free place for the text in the sector of `degrees`.
 ///
 /// # Example
-/// `angle_tool::place(world)`
-pub(super) fn place(world: &mut BddWorld) {
+/// `angle_tool::place(world, 145.33)`
+pub(super) fn place(world: &mut BddWorld, degrees: f64) {
     let lines = both_lines(world);
     line_tool::select(world, &lines);
     annotation::note_shape(world);
-    annotation::place_text(world);
+    pick::click(world, Target::Sector(degrees));
 }
 
 fn find(world: &BddWorld, degrees: f64) -> Option<String> {
     let nodes = world.query_widgets().ok()?;
+    // The value of a dimension text has the unit, and its name is only the number.
+    let has_sign = |node: &A11yNode| {
+        [&node.name, &node.value]
+            .iter()
+            .any(|t| t.contains('\u{00B0}'))
+    };
     let fits = |name: &str| {
         let number = annotation::plain_text(name).parse::<f64>();
-        name.contains('\u{00B0}') && number.is_ok_and(|n| (n - degrees).abs() < ROUNDED_DEGREES)
+        number.is_ok_and(|n| (n - degrees).abs() < ROUNDED_DEGREES)
     };
-    let found = nodes.iter().find(|node| fits(&node.name))?;
+    let found = nodes
+        .iter()
+        .find(|node| has_sign(node) && fits(&node.name))?;
     Some(annotation::plain_text(&found.name).to_owned())
 }
 

@@ -8,8 +8,10 @@ use crate::{
     steps::camera_view::{Pixel, ScreenCamera, Space},
     world::BddWorld,
 };
+use oblikovati_api::types::Point;
 use oblikovati_api::wire::{
-    BodyEdgeEvaluateArgs, FaceFacetsArgs, FindUsingRayArgs, LocatedEntityInfo,
+    BodyEdgeEvaluateArgs, BodyRangeBoxArgs, FaceFacetsArgs, FindUsingRayArgs, LocatedEntityInfo,
+    SetCameraArgs,
 };
 
 /// Chord tolerance (cm) of the triangles that give the places of a face.
@@ -79,6 +81,90 @@ pub(super) fn edge_toward(world: &BddWorld, body: usize, direction: Space) -> St
     .1
 }
 
+/// Turn the view until the camera looks at an edge from the outside of its body.
+///
+/// # Example
+/// `solid_pick::look_at_edge(world, 0, &key)`
+pub(super) fn look_at_edge(world: &mut BddWorld, body: usize, key: &str) {
+    let client = world.client().expect("wire client");
+    let camera = client.view().camera().expect("view.camera");
+    let coordinates = |point: &Point| [point.x, point.y, point.z];
+    let (eye, target) = (coordinates(&camera.eye), coordinates(&camera.target));
+    let [lowest, highest] = body_box(world, body);
+    // The middle of the body, not of the view: the origin of a part can be in one of its corners.
+    let center: Space = std::array::from_fn(|i| (lowest[i] + highest[i]) / 2.0);
+    let edge = middle_of(world, body, key);
+    let toward: Space = std::array::from_fn(|i| {
+        let (away, side) = (eye[i] - target[i], edge[i] - center[i]);
+        if side.abs() > EDGE_REACH_CM {
+            away.abs() * side.signum()
+        } else {
+            away
+        }
+    });
+    let point = |[x, y, z]: Space| Point { x, y, z };
+    let args = SetCameraArgs {
+        eye: point(std::array::from_fn(|i| center[i] + toward[i])),
+        target: point(center),
+        up: camera.up,
+        fov: camera.fov,
+        projection: camera.projection,
+        ..Default::default()
+    };
+    client.view().set_camera(&args).expect("view.setCamera");
+}
+
+/// The lowest and the highest corner of the box around a body (cm).
+fn body_box(world: &BddWorld, body: usize) -> [Space; 2] {
+    let args = BodyRangeBoxArgs {
+        body_index: wire_index(body),
+        precise: true,
+        ..Default::default()
+    };
+    let client = world.client().expect("wire client");
+    let bounds = client.body().range_box(&args).expect("body.rangeBox");
+    [bounds.min, bounds.max].map(|corner| {
+        let corner = corner.expect("a corner of the box");
+        corner.try_into().expect("three coordinates of a corner")
+    })
+}
+
+/// The straight edges along `axis` where two sides of a block meet at a right angle:
+/// they lie on two borders of the box around the body.
+///
+/// # Example
+/// `solid_pick::sharp_upright_edges(world, [0.0, 0.0, 1.0])`
+pub(super) fn sharp_upright_edges(world: &BddWorld, axis: Space) -> Vec<String> {
+    let borders = body_box(world, 0);
+    let is_border = |i: usize, at: f64| borders.iter().any(|side| (side[i] - at).abs() < 1.0e-6); // tol:pick
+    let is_sharp = |places: &[Space]| {
+        let (first, last) = (places[0], places[places.len() - 1]);
+        let across = (0..3).filter(|i| axis[*i] == 0.0);
+        let mut across = across.map(|i| is_border(i, first[i]) && is_border(i, last[i]));
+        across.all(|at_border| at_border)
+    };
+    let mut edges = edge_keys(world, 0);
+    edges.retain(|key| is_sharp(&edge_places(world, 0, key)));
+    edges
+}
+
+/// The edge whose middle is the nearest to a point (cm).
+///
+/// # Example
+/// `solid_pick::edge_near(world, 0, [1.5, 0.0, 1.0])`
+pub(super) fn edge_near(world: &BddWorld, body: usize, point: Space) -> String {
+    let distance = |key: &String| {
+        let middle = middle_of(world, body, key);
+        let offset: Space = std::array::from_fn(|i| middle[i] - point[i]);
+        dot(offset, offset)
+    };
+    let keys = edge_keys(world, body).into_iter();
+    let near = keys.map(|key| (distance(&key), key));
+    near.min_by(|a, b| a.0.total_cmp(&b.0))
+        .expect("a body with an edge")
+        .1
+}
+
 /// The length (cm) of a straight edge.
 pub(super) fn straight_length(world: &BddWorld, body: usize, key: &str) -> f64 {
     let places = edge_places(world, body, key);
@@ -91,9 +177,25 @@ pub(super) fn straight_length(world: &BddWorld, body: usize, key: &str) -> f64 {
     dot(along, along).sqrt() / 0.8
 }
 
+/// The middle of an edge (cm).
+///
+/// # Example
+/// `solid_pick::middle_of(world, 0, &key)[2]`
+pub(super) fn middle_of(world: &BddWorld, body: usize, key: &str) -> Space {
+    middle(&edge_places(world, body, key))
+}
+
 fn middle(places: &[Space]) -> Space {
     let count = f64::from(u32::try_from(places.len()).expect("a few places"));
     std::array::from_fn(|i| places.iter().map(|place| place[i]).sum::<f64>() / count)
+}
+
+/// A place inside a face that is the same in each copy of this face.
+///
+/// # Example
+/// `solid_pick::face_middle(world, 0, &disc.key)[1]`
+pub(super) fn face_middle(world: &BddWorld, body: usize, key: &str) -> Space {
+    middle(&face_places(world, body, key))
 }
 
 /// Places in each triangle of a face, the largest triangle first and its middle before the rest.
