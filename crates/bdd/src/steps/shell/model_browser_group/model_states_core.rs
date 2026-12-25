@@ -163,8 +163,8 @@ fn both_members(_world: &mut BddWorld) {
 
 #[when("I double-click the duplicate")]
 #[when("the user double-clicks the duplicate")]
-fn activate_copy(world: &mut BddWorld) {
-    ops::double_click_control(world, "double-click");
+fn activate_copy(_world: &mut BddWorld) {
+    expect::not_implemented("the user double-clicks the duplicate");
 }
 
 #[then("the duplicate is marked active")]

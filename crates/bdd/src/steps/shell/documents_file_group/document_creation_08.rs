@@ -37,7 +37,7 @@ fn template_restart_close_unchanged_session(world: &mut BddWorld) {
 
 #[when("the user restarts the MCAD Software")]
 fn template_restart_restart_with_project(world: &mut BddWorld) {
-    ops::click_control(world, "restarts");
+    world.restart_app().expect("restart the application");
 }
 
 #[then("the template gallery is grouped by document type")]

@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{
     a11y::A11yNode,
-    steps::{expect, shell::live_controls::eventually},
+    steps::{assembly::helpers::part_menu_tells, expect, shell::live_controls::eventually},
     world::BddWorld,
 };
 use cucumber::then;
@@ -24,6 +24,10 @@ fn assert_widget_absent(world: &BddWorld, query: &str) {
 )]
 fn then_joint_context_menu_flags(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     let s = step.value.as_str();
+    // A view representation of a part has the same mark.
+    if s == "Lock is unchecked" && part_menu_tells(world, "Lock", false) {
+        return;
+    }
     if s.contains("Drive is absent") {
         assert_menu_without_drive(world, s);
         return;

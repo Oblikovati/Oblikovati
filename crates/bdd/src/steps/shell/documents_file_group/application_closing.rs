@@ -165,6 +165,7 @@ fn fixtures_open_assembly_copy(world: &mut BddWorld) {
 
 #[given("the user creates a sketch on a datum plane without saving the document")]
 #[given("the user creates a sketch on the XY datum plane without saving the document")]
+#[given("the user creates a sketch on the XY datum plane without saving the part")]
 fn fixtures_create_unsaved_sketch(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
     create_xy_sketch(world);

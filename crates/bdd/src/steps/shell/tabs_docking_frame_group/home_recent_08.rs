@@ -78,13 +78,13 @@ fn then_sort_and_rows_location_last(_world: &mut BddWorld) {
 }
 
 #[when("the user drags Location above Date Modified in Displayed Columns")]
-fn when_sort_and_rows_drag_location(world: &mut BddWorld) {
-    ops::click_control(world, "drags");
+fn when_sort_and_rows_drag_location(_world: &mut BddWorld) {
+    expect::not_implemented("the user drags Location above Date Modified in Displayed Columns");
 }
 
 #[when("I drag Location above Date Modified in Displayed Columns")]
-fn when_sort_and_rows_drag_location_2(world: &mut BddWorld) {
-    ops::click_control(world, "drag");
+fn when_sort_and_rows_drag_location_2(_world: &mut BddWorld) {
+    expect::not_implemented("I drag Location above Date Modified in Displayed Columns");
 }
 
 #[then("Location appears immediately after Name in the list")]

@@ -32,7 +32,7 @@ fn dialog_navigation_capture_beside(_world: &mut BddWorld) {
 #[when("I activate the capture control")]
 #[when("the user activates the capture control")]
 fn dialog_navigation_activate_capture(world: &mut BddWorld) {
-    ops::click_control(world, "activate");
+    ops::click_control(world, "Capture");
 }
 
 #[then("the preview area displays a dark image matching the empty workspace")]
@@ -174,8 +174,8 @@ fn dialog_navigation_current_and_proposed(world: &mut BddWorld) {
 
 #[when("I switch to system-location navigation")]
 #[when("the user switches to system-location navigation")]
-fn dialog_navigation_switch_system(world: &mut BddWorld) {
-    ops::click_control(world, "switch");
+fn dialog_navigation_switch_system(_world: &mut BddWorld) {
+    expect::not_implemented("the user switches to system-location navigation");
 }
 
 #[then("the navigation pane displays system locations and drives")]
@@ -222,6 +222,6 @@ fn dialog_navigation_listed_part_selected(_world: &mut BddWorld) {
 }
 
 #[when("the user selects the subfolder with a single click")]
-fn dialog_navigation_select_folder_once(world: &mut BddWorld) {
-    ops::click_control(world, "selects");
+fn dialog_navigation_select_folder_once(_world: &mut BddWorld) {
+    expect::not_implemented("the user selects the subfolder with a single click");
 }

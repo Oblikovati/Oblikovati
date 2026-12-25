@@ -170,8 +170,8 @@ fn given_steps_prepare_docked_panel(world: &mut BddWorld) {
 }
 
 #[when("the user drags the panel boundary away from the viewport")]
-fn when_steps_grow_panel(world: &mut BddWorld) {
-    ops::click_control(world, "Viewport");
+fn when_steps_grow_panel(_world: &mut BddWorld) {
+    expect::not_implemented("the user drags the panel boundary away from the viewport");
 }
 
 #[then("the panel becomes wider")]
@@ -190,8 +190,8 @@ fn then_steps_content_remains(_world: &mut BddWorld) {
 }
 
 #[when("the user drags the boundary back")]
-fn when_steps_restore_boundary(world: &mut BddWorld) {
-    ops::click_control(world, "drags");
+fn when_steps_restore_boundary(_world: &mut BddWorld) {
+    expect::not_implemented("the user drags the boundary back");
 }
 
 #[then("the panel and viewport return to their previous proportions")]
@@ -205,8 +205,8 @@ fn given_steps_active_panel_in_dock(world: &mut BddWorld) {
 }
 
 #[when("the user closes the panel")]
-fn when_steps_close_docked_panel(world: &mut BddWorld) {
-    ops::click_control(world, "panel");
+fn when_steps_close_docked_panel(_world: &mut BddWorld) {
+    expect::not_implemented("the user closes the panel");
 }
 
 #[then("the panel is removed from the visible workspace")]

@@ -43,9 +43,23 @@ pub(super) fn row(world: &BddWorld, start: &str) -> A11yNode {
     })
 }
 
+/// The two parts of the scenarios have an "Extrusion1" and an "Extrude1".
 fn is_named(name: &str, start: &str) -> bool {
-    let rest = name.strip_prefix(start);
-    rest.is_some_and(|it| !it.starts_with(char::is_alphabetic))
+    let has = |start: &str| name.strip_prefix(start).is_some_and(ends_name);
+    has(start) || (start == "Extrusion" && has("Extrude"))
+}
+
+/// A number or a remark can follow a name, but a word makes another name: "Solid Bodies".
+fn ends_name(rest: &str) -> bool {
+    !rest.trim_start().starts_with(char::is_alphabetic)
+}
+
+/// The row of the document is the first one of the tree.
+pub(super) fn root(world: &BddWorld) -> A11yNode {
+    eventually("row of the document", || {
+        let first = rows(world).into_iter().next();
+        first.ok_or_else(|| "expected a row in the browser, got none".to_owned())
+    })
 }
 
 /// Wait until the tree shows each of these rows, or none of them.
@@ -57,6 +71,34 @@ pub(super) fn expect_rows(world: &BddWorld, wanted: &[&str], shown: bool) {
         let message = |it| format!("{it:?}: expected shown = {shown}, got {names:?}");
         wrong.map_or(Ok(()), |it| Err(message(it)))
     });
+}
+
+/// Wait until the window shows no tree.
+pub(super) fn expect_none(world: &BddWorld) {
+    eventually("closed browser", || {
+        let names = names(world);
+        let message = || format!("expected no rows, got {names:?}");
+        names.is_empty().then_some(()).ok_or_else(message)
+    });
+}
+
+/// Open or fold a branch, if it is not yet so; the child tells its state.
+///
+/// # Example
+/// `tree::set_open(world, ["Origin", "YZ Plane"], false)`
+pub(super) fn set_open(world: &mut BddWorld, [branch, child]: [&str; 2], open: bool) {
+    expect_rows(world, &[branch], true);
+    if (count_rows(world, child) > 0) != open {
+        click_arrow(world, branch);
+    }
+    expect_rows(world, &[child], open);
+}
+
+/// Wait until the open menu has each of these rows.
+pub(super) fn expect_menu(world: &BddWorld, rows: &[&str]) {
+    for row in rows {
+        let _ = await_control(world, "list item", row);
+    }
 }
 
 /// How many rows have this start: a feature is below its body and below Features.
@@ -106,6 +148,16 @@ pub(super) fn open_preferences(world: &mut BddWorld) {
     open_browser_menu(world);
     click(world, "list item", "Display Preferences");
     let _ = await_control(world, "list item", "Show Extended Names");
+}
+
+/// Choose a row of the display preferences, which open first when they are closed.
+pub(super) fn choose_preference(world: &mut BddWorld, name: &str) {
+    let is_row = |it: &A11yNode| it.role.contains("list item") && it.name == name;
+    if !nodes(world).iter().any(is_row) {
+        close_menus(world);
+        open_preferences(world);
+    }
+    click(world, "list item", name);
 }
 
 /// Close the menu of the browser, if a step before left it open.

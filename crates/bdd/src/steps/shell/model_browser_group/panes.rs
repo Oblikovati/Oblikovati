@@ -132,64 +132,8 @@ fn tree_and_block(world: &mut BddWorld) {
     ops::assert_solid_visible(world, "tree_and_block");
 }
 
-#[when("I drag the divider between the browser and viewport to the right")]
-fn divider_right(world: &mut BddWorld) {
-    ops::click_control(world, "Browser");
-}
-
-#[then("its tree remains visible")]
-#[then("the browser tree remains available in the floating panel")]
-fn tree_stays(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
-}
-
 #[then("the block remains visible with the same apparent size and orientation")]
 #[then("the shaded block remains visible with the same apparent orientation")]
 fn block_kept(world: &mut BddWorld) {
     ops::assert_solid_visible(world, "block_kept");
-}
-
-#[when("I drag the divider back to the left")]
-fn divider_left(world: &mut BddWorld) {
-    ops::click_control(world, "drag");
-}
-
-#[when("I drag the Model tab into the viewport and release it")]
-#[when("the user drags the Model tab into the viewport and release it")]
-fn tab_into_view(world: &mut BddWorld) {
-    ops::click_control(world, "drag");
-}
-
-#[then("the browser becomes a floating panel over the viewport")]
-fn browser_floats(_world: &mut BddWorld) {
-    expect::not_implemented("the browser becomes a floating panel over the viewport");
-}
-
-#[then("the viewport occupies the space formerly used by the docked panel")]
-fn view_spreads(_world: &mut BddWorld) {
-    expect::not_implemented("the viewport occupies the space formerly used by the docked panel");
-}
-
-#[when("I drag the floating Model tab to the left edge and release it")]
-#[when("the user drags the floating Model tab to the left edge and release it")]
-#[when("I drag the Model tab to the left edge and release it")]
-#[when("the user drags the Model tab to the left edge and release it")]
-fn tab_to_left(world: &mut BddWorld) {
-    ops::click_control(world, "drag");
-}
-
-#[then("the browser docks on the left again")]
-fn docks_left(_world: &mut BddWorld) {
-    expect::not_implemented("the browser docks on the left again");
-}
-
-#[when("I drag the Model tab to the right edge and release it")]
-#[when("the user drags the Model tab to the right edge and release it")]
-fn tab_to_right(world: &mut BddWorld) {
-    ops::click_control(world, "drag");
-}
-
-#[then("the browser docks on the right of the viewport")]
-fn docks_right(_world: &mut BddWorld) {
-    expect::not_implemented("the browser docks on the right of the viewport");
 }

@@ -7,8 +7,8 @@ use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[when("the user selects the closed panel")]
-fn when_steps_select_closed_panel(world: &mut BddWorld) {
-    ops::click_control(world, "selects");
+fn when_steps_select_closed_panel(_world: &mut BddWorld) {
+    expect::not_implemented("the user selects the closed panel");
 }
 
 #[then("the panel is restored to the workspace")]

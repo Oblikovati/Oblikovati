@@ -4,7 +4,8 @@
 use crate::{
     steps::assembly::helpers::{
         assert_widget_absent, click_widget_live, ensure_assembly_document, find_occ,
-        refresh_assembly_state, right_click_widget_live, target_name, wait_for_widget,
+        part_menu_tells, refresh_assembly_state, right_click_widget_live, target_name,
+        wait_for_widget,
     },
     world::BddWorld,
 };
@@ -17,6 +18,9 @@ fn click_occurrence_menu_command(world: &mut BddWorld, command: &str) {
 }
 
 fn assert_occ_command_state(world: &BddWorld, command: &str, expected: bool) {
+    if part_menu_tells(world, command, expected) {
+        return;
+    }
     wait_for_widget(world, command);
     let name = target_name(world);
     let occ = find_occ(world, &name);

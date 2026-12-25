@@ -64,8 +64,8 @@ fn then_browser_scenarios_orientation_visible(_world: &mut BddWorld) {
 }
 
 #[when("the user restores the boundary to its earlier position")]
-fn when_browser_scenarios_restore_appearance_boundary(world: &mut BddWorld) {
-    ops::click_control(world, "restores");
+fn when_browser_scenarios_restore_appearance_boundary(_world: &mut BddWorld) {
+    expect::not_implemented("the user restores the boundary to its earlier position");
 }
 
 #[then("the docked panel and viewport return to their earlier proportions")]

@@ -55,6 +55,18 @@ pub(crate) fn await_absent(world: &BddWorld, role: &str, name: &str) {
     });
 }
 
+/// Wait until a row of the open menu has a check mark, or has none.
+///
+/// # Example
+/// `expect_mark(world, "Visibility", true)`
+pub(crate) fn expect_mark(world: &BddWorld, name: &str, on: bool) {
+    eventually("mark in the menu", || {
+        let row = control(world, "list item", name)?;
+        let message = || format!("expected checked = {on}, got {row:?}");
+        (row.checked == on).then_some(()).ok_or_else(message)
+    });
+}
+
 pub(crate) fn center(node: &A11yNode) -> [i16; 2] {
     widget_center(node, &node.name).expect("a control with an area")
 }

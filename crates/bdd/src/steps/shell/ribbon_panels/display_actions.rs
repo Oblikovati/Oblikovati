@@ -73,7 +73,7 @@ fn control_toggles(world: &mut BddWorld, step: &Step) {
     } else {
         Display::Tabs
     };
-    drive::set_display(world, small);
+    drive::set_policy(world, small);
     drive::set_display(world, Display::Full);
     // This step comes after the state of the ribbon, and must not change it.
     if step.value.contains('"') && before == small {

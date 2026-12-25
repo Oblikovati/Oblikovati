@@ -110,8 +110,8 @@ fn open_property_table(world: &mut BddWorld) {
 }
 
 #[when("the user double-clicks the active state's Category cell")]
-fn edit_active_cell(world: &mut BddWorld) {
-    ops::double_click_control(world, "double-clicks");
+fn edit_active_cell(_world: &mut BddWorld) {
+    expect::not_implemented("the user double-clicks the active state's Category cell");
 }
 
 #[when(regex = r#"^the user replaces its value with "([^"]*)"$"#)]
