@@ -181,9 +181,6 @@ impl PartInteractiveTool {
     }
 
     fn requires_positive(&self, id: &str) -> bool {
-        if self.spec.meta.command_id == "Pattern.Rectangular" && id == "spacing2" {
-            return self.rect_pattern_count2_gt_one();
-        }
         if self.offsets_a_surface(id) {
             return false;
         }
@@ -307,16 +304,6 @@ impl PartInteractiveTool {
         Some(format!(
             "field {id:?} got {raw:?}; expected Unitless quantity strictly between 0 and 1"
         ))
-    }
-
-    fn rect_pattern_count2_gt_one(&self) -> bool {
-        let Some(val) = self.values.get("count2") else {
-            return false;
-        };
-        let Some((Ok(qty), _)) = extract_quantity_value(val, &self.parameters) else {
-            return false;
-        };
-        qty.value.is_finite() && qty.value.round() > 1.0
     }
 
     fn enter_rejection(&self) -> Option<String> {

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Repeat a fillet or a chamfer on the edges at the moved places of its faces (#4425).
-use super::{circular_pattern_evaluation::rotate_point, *};
+use super::*;
 use crate::{
     feature::{
         FeatureId, chamfer_options::ResolvedChamfer, extrusion_pattern::ExtrusionPatternOccurrence,
-        fillet_options::ResolvedFillet, move_body::ResolvedBodyMotion,
+        fillet_options::ResolvedFillet,
     },
     identity::ReferenceEnvelope,
-    vec3::{dist, dot},
+    vec3::dist,
 };
 
 /// The source feature of a pattern, with the size and the edge count of its blend.
@@ -56,7 +56,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<Vec<Vec<u8>>, String> {
         let mut all: Vec<Vec<u8>> = Vec::new();
         for (index, occurrence) in occurrences.iter().enumerate() {
-            let place = |point| moved_point(point, &occurrence.motion);
+            let place = |point| occurrence.motion.moved(point);
             let found = find_moved_blend_edges(body, self.history, self.document, source, &place)?;
             if found.len() < source.edges {
                 return Err(format!(
@@ -75,25 +75,6 @@ impl CertifiedNamedSolidEvaluator<'_> {
         }
         Ok(all)
     }
-}
-
-fn moved_point(point: [f64; 3], motion: &ResolvedBodyMotion) -> [f64; 3] {
-    match *motion {
-        ResolvedBodyMotion::Translation(step) => [0, 1, 2].map(|axis| point[axis] + step[axis]),
-        ResolvedBodyMotion::Rotation {
-            origin,
-            direction,
-            radians,
-        } => rotate_point(point, origin, direction, radians),
-        ResolvedBodyMotion::Reflection { origin, normal } => reflected_point(point, origin, normal),
-    }
-}
-
-/// Reflect a point in the plane through `origin`; the normal can have any length.
-pub(super) fn reflected_point(point: [f64; 3], origin: [f64; 3], normal: [f64; 3]) -> [f64; 3] {
-    let offset = [0, 1, 2].map(|axis| point[axis] - origin[axis]);
-    let scale = 2.0 * dot(offset, normal) / dot(normal, normal);
-    [0, 1, 2].map(|axis| point[axis] - scale * normal[axis])
 }
 
 /// Find the edge without a blend at the moved place of each blend face of the source feature.

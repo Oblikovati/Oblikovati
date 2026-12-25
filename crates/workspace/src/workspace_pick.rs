@@ -61,6 +61,9 @@ impl<F: DocumentFiles> Workspace<F> {
                 },
             );
         }
+        if kind == SelectorKind::Occurrence {
+            return self.pick_occurrence(line, spans);
+        }
         let id = self.picked_part()?;
         let (evaluated, part) = self.part_with_result(id)?;
         Ok(evaluated.pick_item(part, kind, line, spans, aperture)?)

@@ -2,7 +2,9 @@
 //! The fields that a panel shows for the choices of the user. A field that has no effect for the
 //! chosen type stays out of the panel (#4432).
 
-use super::{chamfer, spec::InitialPanelValues};
+use super::{
+    chamfer, emboss, list_field::has_steps, pattern_fields::BY_POINT, spec::InitialPanelValues,
+};
 use oblikovati_command_core::PanelValue;
 
 /// The field of the partial chamfer that follows from the other two dimensions.
@@ -35,10 +37,25 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
             // The driven dimension is the rest of the edge, thus the user cannot type it.
             is_on("partial") && driven_field(&choice("partial_driven", "To End")) != id
         }
+        (emboss::COMMAND, "wrap") => choice("mode", "") != emboss::FROM_PLANE,
+        (emboss::COMMAND, "wrap_face") => is_on("wrap") && choice("mode", "") != emboss::FROM_PLANE,
         ("Modify.MoveBodies", "dx" | "dy" | "dz") => choice("mode", "FreeDrag") == "FreeDrag",
         ("Modify.MoveBodies", "axis" | "reverse") => choice("mode", "FreeDrag") != "FreeDrag",
         ("Modify.MoveBodies", "distance") => choice("mode", "FreeDrag") == "MoveAlongRay",
         ("Modify.MoveBodies", "angle") => choice("mode", "FreeDrag") == "RotateAboutLine",
+        // A mirrored solid is always an exact copy.
+        ("Pattern.Mirror", "creation_method") => choice("mode", "Solid") == "Features",
+        ("Pattern.Circular", "base_point") => choice("orientation", "Rotational") == "Fixed",
+        ("Pattern.Circular", "members" | "member_angle") => has_steps(values.get("irregular")),
+        ("Pattern.Rectangular", "members1" | "member_distance1") => {
+            has_steps(values.get("irregular1"))
+        }
+        ("Pattern.Rectangular", "members2" | "member_distance2") => {
+            has_steps(values.get("irregular2"))
+        }
+        ("Pattern.Circular" | "Pattern.Rectangular", "occurrence_base") => {
+            choice("inclusion", "") == BY_POINT
+        }
         _ => true,
     }
 }

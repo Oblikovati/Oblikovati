@@ -241,7 +241,7 @@ fn work_plane_and_circular_pattern_evaluation_coverage() {
     let fail_c = |r: CircularPatternRecipe| matches!(run(&ph, r), FStat::Failed(_));
     check_edits!(crec, fail_c;
         |r| r.axis_ref = Some(CAx::WorkAxis(fwp)), |r| r.base_point = Some(CPt::WorkPoint(fwp)),
-        |r| r.orientation = CircularPatternOrientation::Fixed,
+        |r| { r.orientation = CircularPatternOrientation::Fixed; r.base_point = None },
         |r| r.angle = Da::parameter(1), |r| r.sources = vec![c1, fwp], |r| r.sources = vec![fwp],
     );
     for srcs in [vec![b1], vec![c1, fwp], vec![c1, c2]] {

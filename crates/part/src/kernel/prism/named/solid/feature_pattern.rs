@@ -16,16 +16,11 @@ use crate::{
             ExtrusionPatternOccurrence, PatternFeatureSource, PatternPrismSource,
             ResolvedPatternBoundary,
         },
-        rectangular_pattern::PatternBoundaryInclusion,
         sketch_prism::PrismBoolean,
     },
-    identity::ReferenceEnvelope,
     kernel::prism::named::blend::extrusion_boolean::BooleanTool,
 };
-use tools::{
-    apply_translation, build_chamfer_seed_wedges, dot3, face_vertices, policy_resolution, sub3,
-    transform_shape_to_tool,
-};
+use tools::{build_chamfer_seed_wedges, policy_resolution, transform_shape_to_tool};
 
 impl CertifiedNamedSolidEvaluator<'_> {
     pub(super) fn evaluate_named_feature_pattern(
@@ -40,28 +35,14 @@ impl CertifiedNamedSolidEvaluator<'_> {
             return Ok(body.clone());
         }
         let failure = |cause| pattern_failure(feature, cause);
-        let filtered = if let Some(boundary) = boundary {
-            let centroid = self
-                .pattern_seed_centroid(body, &sources)
-                .map_err(failure)?;
-            filter_occurrences_by_boundary(
-                self.history,
-                self.document,
-                body,
-                boundary,
-                occurrences,
-                centroid,
-            )
-            .map_err(failure)?
-        } else {
-            occurrences.to_vec()
+        let filtered = match boundary {
+            Some(boundary) => {
+                let ids: Vec<_> = sources.iter().map(source_id).collect();
+                self.occurrences_inside(body, &ids, boundary, occurrences)
+                    .map_err(failure)?
+            }
+            None => occurrences.to_vec(),
         };
-        if filtered.is_empty() {
-            return Err(failure(
-                "Edit rectangular pattern failed: no occurrences satisfy the selected boundary"
-                    .into(),
-            ));
-        }
         let body_parent = body
             .body_reference_key(self.history, self.document)
             .map_err(PartFeatureFailure::BodyReference)?
@@ -328,110 +309,15 @@ impl CertifiedNamedSolidEvaluator<'_> {
         }
         Ok(combined)
     }
-
-    fn pattern_seed_centroid(
-        &self,
-        body: &NamedSolid,
-        sources: &[PatternFeatureSource<'_>],
-    ) -> Result<[f64; 3], String> {
-        let keys = body.face_reference_keys(self.history, self.document)?;
-        let mut sum = [0.0; 3];
-        let mut count = 0usize;
-        for source in sources {
-            let source_id = match source {
-                PatternFeatureSource::Prism(p) => p.source,
-                PatternFeatureSource::Tool(t) => t.source,
-                PatternFeatureSource::Chamfer { source, .. }
-                | PatternFeatureSource::SolidBody { source } => *source,
-            };
-            for key in &keys {
-                if ReferenceEnvelope::decode(key)
-                    .ok()
-                    .is_some_and(|env| env.context == source_id.0)
-                    && let Ok(center) = body.face_bounds_center(self.history, self.document, key)
-                {
-                    for i in 0..3 {
-                        sum[i] += center[i];
-                    }
-                    count += 1;
-                }
-            }
-        }
-        if count > 0 {
-            let n = count as f64;
-            return Ok([sum[0] / n, sum[1] / n, sum[2] / n]);
-        }
-        let body_key = body.body_reference_key(self.history, self.document)?;
-        body.body_bounds_center(self.history, self.document, body_key)
-    }
 }
 
-fn filter_occurrences_by_boundary(
-    history: &DocumentEditHistory,
-    document: DocumentGuid,
-    body: &NamedSolid,
-    boundary: &ResolvedPatternBoundary,
-    occurrences: &[ExtrusionPatternOccurrence],
-    seed_centroid: [f64; 3],
-) -> Result<Vec<ExtrusionPatternOccurrence>, String> {
-    let plane = body.face_plane(history, document, &boundary.face)?;
-    let face = body.native_face(history, document, &boundary.face)?;
-    let verts = face_vertices(face)?;
-    if verts.is_empty() {
-        return Err("rectangular pattern boundary: boundary face has no vertices".into());
+fn source_id(source: &PatternFeatureSource<'_>) -> FeatureId {
+    match source {
+        PatternFeatureSource::Prism(prism) => prism.source,
+        PatternFeatureSource::Tool(tool) => tool.source,
+        PatternFeatureSource::Chamfer { source, .. }
+        | PatternFeatureSource::SolidBody { source } => *source,
     }
-    let frame = plane.recipe();
-    let origin = frame.origin;
-    let x_axis = frame.x_axis;
-    let y_axis = frame.y_axis;
-    let normal = plane.normal();
-    let mut u_min = f64::INFINITY;
-    let mut u_max = f64::NEG_INFINITY;
-    let mut v_min = f64::INFINITY;
-    let mut v_max = f64::NEG_INFINITY;
-    for pt in &verts {
-        let rel = sub3(*pt, origin);
-        let u = dot3(rel, x_axis);
-        let v = dot3(rel, y_axis);
-        u_min = u_min.min(u);
-        u_max = u_max.max(u);
-        v_min = v_min.min(v);
-        v_max = v_max.max(v);
-    }
-    let u_lo = u_min + boundary.offset_cm;
-    let u_hi = u_max - boundary.offset_cm;
-    let v_lo = v_min + boundary.offset_cm;
-    let v_hi = v_max - boundary.offset_cm;
-    if u_lo > u_hi || v_lo > v_hi {
-        return Err(
-            "Edit rectangular pattern failed: boundary offset exceeds boundary face extent".into(),
-        );
-    }
-    let base_point = match boundary.inclusion {
-        PatternBoundaryInclusion::OccurrenceBase => boundary.occurrence_base.ok_or_else(|| {
-            "Edit rectangular pattern failed: Occurrence Base requires a selected point".to_string()
-        })?,
-        PatternBoundaryInclusion::AllInside | PatternBoundaryInclusion::Centroid => seed_centroid,
-    };
-    let mut kept = Vec::new();
-    for &occurrence in occurrences {
-        let point = apply_translation(base_point, &occurrence.motion);
-        let rel = sub3(point, origin);
-        let u = dot3(rel, x_axis);
-        let v = dot3(rel, y_axis);
-        let w = dot3(rel, normal);
-        let on_plane =
-            boundary.inclusion != PatternBoundaryInclusion::OccurrenceBase || w.abs() <= 1.0e-3;
-        if on_plane
-            && u >= u_lo - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
-            && u <= u_hi + crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
-            && v >= v_lo - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
-            && v <= v_hi + crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
-        {
-            kept.push(occurrence);
-        }
-    }
-    Ok(kept)
 }
 
 fn empty_surface_shell() -> Shape {

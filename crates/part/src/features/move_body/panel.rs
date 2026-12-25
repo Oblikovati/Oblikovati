@@ -19,7 +19,9 @@ pub(super) const MOVES: StepSpec = StepSpec {
     fields: &[
         "mode", "dx", "dy", "dz", "axis", "reverse", "distance", "angle",
     ],
+    titles: ["Move", "Value"],
     summary: step_summary,
+    is_optional: false,
 };
 
 fn step_summary(values: &InitialPanelValues) -> [String; 2] {

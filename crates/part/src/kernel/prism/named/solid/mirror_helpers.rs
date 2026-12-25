@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Geometry and lineage helpers for Part Pattern Mirror B-rep evaluation (#3918).
 use super::super::{
-    dressup_pattern::{BlendSource, find_moved_blend_edges, reflected_point},
+    dressup_pattern::{BlendSource, find_moved_blend_edges},
     *,
 };
 use crate::feature::{
     FeatureId,
     draft::{DraftMode, DraftPartingTool, ResolvedDraft},
     mirror::ResolvedMirrorPlane,
+    rigid_point::reflected_point,
 };
 use martensite_tkmath::gp::{Axis2, Direction3, Point3, Transform3};
 

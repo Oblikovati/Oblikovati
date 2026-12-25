@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Pattern.Circular` (alias `"CPAT"`).
 
+mod options;
 mod panel;
 
 use crate::features::panel_values::{angle_value, axis_values, choice_value, feature_values};
@@ -18,8 +19,10 @@ use crate::{
     features::{
         feature_args::{datum_angle, vector_arg},
         pattern_args::{
-            occurrence_count, pattern_args, require_supported_placement, suppressed_elements,
+            host_options, occurrence_count, pattern_args, require_supported_placement,
+            suppressed_elements,
         },
+        pattern_fields::{advanced, extents},
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             panel_map,
@@ -76,8 +79,8 @@ const FIELDS: &[FieldBlueprint] = &[
     },
     FieldBlueprint::Choice {
         id: "spacing",
-        label: "Spacing",
-        options: &["Sweep", "Between", "Fitted"],
+        label: "Distribution",
+        options: &["Between", "Sweep", "Fitted"],
         default_selected: "Sweep",
         radio: false,
     },
@@ -86,14 +89,23 @@ const FIELDS: &[FieldBlueprint] = &[
         label: "Mid-Plane",
         default_checked: false,
     },
+    options::ORIENTATION,
+    options::BASE_POINT,
+    options::ROWS,
+    options::MEMBERS,
+    options::MEMBER_ANGLE,
 ];
 
-const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "circular_pattern",
-    title: "Circular Pattern",
-    collapsed: false,
-    fields: FIELDS,
-}];
+const SECTIONS: &[SectionBlueprint] = &[
+    SectionBlueprint {
+        id: "circular_pattern",
+        title: "Circular Pattern",
+        collapsed: false,
+        fields: FIELDS,
+    },
+    extents(options::EXTENTS),
+    advanced(options::ADVANCED),
+];
 
 pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
@@ -131,7 +143,8 @@ pub(crate) fn wire_add(
     let full = DatumAngle::constant(std::f64::consts::TAU);
     let full = full.map_err(|cause| wire_err("angle", cause))?;
     let angle = datum_angle(doc, v, "angle")?.unwrap_or(full);
-    let recipe = circular_recipe(sources, angle, args)?;
+    let mut recipe = circular_recipe(sources, angle, args)?;
+    host_options::<options::CircularOptions>(v)?.put_into(&mut recipe);
     let def = CircularPatternDefinition::new(recipe);
     let def = def.map_err(|cause| wire_err("circular pattern", cause))?;
     let def = PartFeatureDefinition::CircularPattern(Box::new(def));
@@ -174,14 +187,16 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    panel_map([
+    let mut values = panel_map([
         ("sources", feature_values(&r.sources)),
         ("axis", axis_values(r.origin, r.direction)),
         ("count", PanelValue::Expression(r.count.to_string())),
         ("angle", angle_value(&r.angle, doc)),
         ("spacing", choice_value(spacing_label(r.spacing))),
         ("mid_plane", PanelValue::Toggle(r.mid_plane)),
-    ])
+    ]);
+    values.extend(options::shown_options(r));
+    values
 }
 
 fn spacing_label(spacing: CircularPatternSpacing) -> &'static str {

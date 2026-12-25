@@ -3,31 +3,67 @@
 use super::{
     PartFeatureDefinition, PartFeatureEvaluation, PartFeatureFailure,
     body_lineage::BodySlot,
-    body_resolution::{resolve_body_face, resolve_body_slot},
+    body_resolution::{resolve_body_face, resolve_body_face_slot, resolve_body_slot},
 };
 use crate::{
     feature::{
         FeatureId,
         circular_pattern::{
-            CircularPatternAxisRef, CircularPatternDefinition, CircularPatternOrientation,
-            CircularPatternPointRef, ResolvedCircularAxis, ResolvedCircularPatternFeature,
+            CircularPatternAxisRef, CircularPatternComputeMethod, CircularPatternDefinition,
+            CircularPatternInclusion, CircularPatternOrientation, CircularPatternPointRef,
+            CircularPatternRecipe, ResolvedCircularAxis, ResolvedCircularPatternFeature,
         },
-        extrusion_pattern::{ExtrusionPatternOccurrence, PatternPrismSource},
+        extrusion_pattern::{
+            ExtrusionPatternOccurrence, PatternPrismSource, ResolvedPatternBoundary,
+        },
+        rectangular_pattern::PatternBoundaryInclusion,
         work_geometry::DatumFaceResolver,
         work_plane::WorkPlaneFaceReference,
     },
     history::DocumentSnapshot,
 };
 
-/// Only the emboss engine keeps the direction of each occurrence; a tool body turns with the axis.
-fn require_rotational(
+/// The plane of an emboss gives a point to follow the circle; the other sources have no such point.
+fn require_base_point(
     orientation: CircularPatternOrientation,
+    base_point: Option<[f64; 3]>,
 ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-    match orientation {
-        CircularPatternOrientation::Rotational => Ok(()),
-        other => Err(PartFeatureFailure::Unsupported(format!(
-            "circular pattern orientation {other:?}: expected Rotational for a source with a tool body"
-        ))),
+    match (orientation, base_point) {
+        (CircularPatternOrientation::Fixed, None) => Err(PartFeatureFailure::Unsupported(
+            "Edit circular pattern failed: Fixed orientation without a Base Point; expected a \
+             selected Base Point for this source"
+                .into(),
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// With a fixed orientation, an occurrence follows the circle of the base point and does not turn.
+fn in_direction(
+    orientation: CircularPatternOrientation,
+    base_point: Option<[f64; 3]>,
+    mut occurrences: Vec<ExtrusionPatternOccurrence>,
+) -> Vec<ExtrusionPatternOccurrence> {
+    if let (CircularPatternOrientation::Fixed, Some(base)) = (orientation, base_point) {
+        for occurrence in &mut occurrences {
+            occurrence.motion = occurrence.motion.without_turn(base);
+        }
+    }
+    occurrences
+}
+
+/// The optimized method copies the result of the source on one face, and this kernel has no such
+/// copy. Without a refusal the user would think that the pattern uses it.
+fn require_available(
+    method: CircularPatternComputeMethod,
+) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+    match method {
+        CircularPatternComputeMethod::Optimized => Err(PartFeatureFailure::Unsupported(
+            "Edit circular pattern failed: the Optimized creation method is not available; \
+             use Identical or Adjust"
+                .into(),
+        )),
+        CircularPatternComputeMethod::Identical | CircularPatternComputeMethod::Adjust => Ok(()),
     }
 }
 
@@ -46,7 +82,10 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             .occurrences_on_axis(&snapshot.parameters, axis)
             .map_err(PartFeatureFailure::Unsupported)?;
         let recipe = definition.recipe();
+        require_available(recipe.compute_method)?;
+        let occurrences = self.occurrences_in_extents(backend, recipe, occurrences)?;
         let base_point = self.resolve_circular_point(recipe.base_point)?;
+        let occurrences = in_direction(recipe.orientation, base_point, occurrences);
         let first_id = *recipe.sources.first().ok_or_else(|| {
             PartFeatureFailure::Unsupported(
                 "circular pattern: expected at least one source feature".into(),
@@ -59,7 +98,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         if all_sources_match(snapshot, &recipe.sources, |d| {
             matches!(d, PartFeatureDefinition::SketchPrism(_))
         }) {
-            require_rotational(recipe.orientation)?;
+            require_base_point(recipe.orientation, base_point)?;
             return self.evaluate_circular_prisms(
                 snapshot,
                 backend,
@@ -73,7 +112,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             &recipe.sources,
             super::pattern_tool_sources::is_tool_pattern_source,
         ) {
-            require_rotational(recipe.orientation)?;
+            require_base_point(recipe.orientation, base_point)?;
             return self.evaluate_tool_pattern_sources(
                 snapshot,
                 backend,
@@ -96,10 +135,8 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         let slot = resolve_body_slot(&self.bodies, &self.body_lineage, backend, body_source, key)
             .map_err(PartFeatureFailure::BodyReference)?;
         let input = ResolvedCircularPatternFeature {
-            axis,
             orientation: recipe.orientation,
             base_point,
-            compute_method: recipe.compute_method,
             occurrences,
             target: kind,
         };
@@ -113,6 +150,46 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             .verify_body_reference(&result, key)
             .map_err(PartFeatureFailure::BodyReference)?;
         self.commit_replaced_body(slot, feature, result)
+    }
+
+    /// Leave out the occurrences that are not inside the boundary face.
+    fn occurrences_in_extents(
+        &self,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
+        recipe: &CircularPatternRecipe,
+        occurrences: Vec<ExtrusionPatternOccurrence>,
+    ) -> Result<Vec<ExtrusionPatternOccurrence>, PartFeatureFailure<crate::kernel::EvaluationFailure>>
+    {
+        let extents = recipe.extents.as_ref();
+        let Some((extents, face)) =
+            extents.and_then(|extents| Some((extents, extents.boundary_face.clone()?)))
+        else {
+            return Ok(occurrences);
+        };
+        let reference = WorkPlaneFaceReference::new(face.clone())
+            .map_err(|cause| PartFeatureFailure::Unsupported(cause.to_string()))?;
+        let slot = resolve_body_face_slot(&self.bodies, &self.body_lineage, backend, &reference)
+            .map_err(PartFeatureFailure::BodyReference)?;
+        let boundary = ResolvedPatternBoundary {
+            face,
+            offset_cm: extents.offset_cm,
+            inclusion: match extents.inclusion {
+                CircularPatternInclusion::Centroid => PatternBoundaryInclusion::Centroid,
+                CircularPatternInclusion::Entire => PatternBoundaryInclusion::AllInside,
+                CircularPatternInclusion::BasePoint => PatternBoundaryInclusion::OccurrenceBase,
+            },
+            occurrence_base: self.resolve_circular_point(extents.occurrence_base)?,
+            needs_contact: false,
+            pattern: "circular",
+        };
+        backend
+            .occurrences_inside(
+                &self.bodies[&slot],
+                &recipe.sources,
+                &boundary,
+                &occurrences,
+            )
+            .map_err(PartFeatureFailure::Unsupported)
     }
 
     fn resolve_circular_axis(

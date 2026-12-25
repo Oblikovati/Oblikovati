@@ -471,6 +471,7 @@ mod mirror_evaluation;
 mod move_body_evaluation;
 mod multibody_extrude;
 mod multibody_merge;
+mod pattern_boundary;
 mod pattern_flip_cut;
 mod prism_naming;
 pub use prism_naming::PartEvalCounts;

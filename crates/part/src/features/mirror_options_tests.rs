@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The creation method in the Mirror panel (#4432).
+use super::{
+    PartFeatureKind as Kind,
+    args_fixture::{Fixture, chosen, fixture, selected, typed},
+    shown_fields::is_shown,
+    spec::panel_map,
+};
+use oblikovati_command_core::PanelValue;
+
+type Field = (&'static str, PanelValue);
+
+/// A box with one chamfer, and the panel fields of the mirror of that chamfer.
+fn chamfered() -> (Fixture, Vec<Field>) {
+    let mut part = fixture();
+    part.add_box();
+    let edge = format!("edge:{}", part.edges().swap_remove(0).0);
+    let values = [("edges", selected([&edge])), ("distance", typed("1 mm"))];
+    let source = format!("feature:{}", part.panel(Kind::Chamfer, &values)["id"]);
+    let fields = vec![
+        ("sources", selected([&source])),
+        ("mirror_plane", selected(["origin/plane/yz"])),
+        ("mode", chosen("Features")),
+    ];
+    (part, fields)
+}
+
+#[test]
+fn the_panel_gives_its_creation_method_to_the_mirror() {
+    let (mut part, mut fields) = chamfered();
+    fields.push(("creation_method", chosen("Adjust")));
+    // The kernel has no adjustment of a mirrored feature, thus the reason names the option.
+    part.assert_panel_refused(Kind::Mirror, &fields, "Edit Mirror Pattern Failure");
+}
+
+#[test]
+fn only_a_mirror_of_features_has_a_creation_method() {
+    let shown = |mode| {
+        is_shown(
+            "Pattern.Mirror",
+            "creation_method",
+            &panel_map([("mode", chosen(mode))]),
+        )
+    };
+    assert!(shown("Features") && !shown("Solid"));
+}

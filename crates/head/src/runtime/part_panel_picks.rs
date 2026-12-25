@@ -304,6 +304,7 @@ pub(super) const fn kind_name(kind: SelectorKind) -> &'static str {
         SelectorKind::Axis => "work axis or sketch line",
         SelectorKind::WorkPlane => "work plane or planar face",
         SelectorKind::AnyEntity => "curve, edge, or face",
+        SelectorKind::Occurrence => "occurrence of the pattern",
     }
 }
 

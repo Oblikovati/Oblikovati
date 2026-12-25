@@ -20,6 +20,8 @@ pub enum SelectorKind {
     SketchEntity,
     WorkPlane,
     AnyEntity,
+    /// A copy that the pattern in the panel makes.
+    Occurrence,
 }
 
 /// Typed value written into a property panel control by the UI, tool, or headless test.

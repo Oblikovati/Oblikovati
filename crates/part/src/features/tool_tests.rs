@@ -45,7 +45,7 @@ fn circular_pattern_rejects_non_positive_count_and_disables_ok() {
 fn rectangular_pattern_rejects_non_positive_secondary_quantities() {
     let mut tool = make_tool(PartFeatureKind::RectangularPattern);
     let _ = tool.on_panel_edit("sources", PanelValue::Selection(vec!["feature:1".into()]));
-    for (field, bad) in [("count1", "0"), ("count2", "-1"), ("spacing1", "0 mm")] {
+    for (field, bad) in [("count1", "0"), ("count2", "-1")] {
         assert!(matches!(
             tool.on_panel_edit(field, PanelValue::Expression(bad.into())),
             ToolStepOutcome::Rejected { .. }
