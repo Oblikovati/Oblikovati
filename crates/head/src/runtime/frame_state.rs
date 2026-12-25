@@ -75,6 +75,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) dimension_properties: Option<oblikovati_gui::GuiDimensionProperties>,
     pub(super) relationship: Option<super::relationships::RelationshipWindow>,
     pub(super) motion: super::relationships::Motion,
+    /// The user cleared Automatic Playing in this session.
+    pub(super) plays_joints_by_hand: bool,
     pub(super) analysis: Option<super::relationships::ConflictAnalysis>,
     pub(super) bill: Option<super::bill_window::BillWindow>,
     pub(super) pattern: Option<super::component_pattern::PatternWindow>,

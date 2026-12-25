@@ -27,6 +27,8 @@ pub(crate) struct Obstacles {
     all: Vec<Obstacle>,
     start: Placements,
     driven: Vec<u64>,
+    /// Only the members of one contact set stop each other; None examines all pairs.
+    sets: Option<Vec<Vec<u64>>>,
 }
 
 impl Obstacles {
@@ -43,7 +45,27 @@ impl Obstacles {
             all: all.collect::<Result<_, _>>()?,
             start: start.clone(),
             driven: driven.to_vec(),
+            sets: None,
         })
+    }
+
+    /// The members of the contact sets, which cannot go into each other. None when the contact
+    /// solver is off or no set has two members (#4391).
+    pub(crate) fn of_contact_sets(
+        doc: &AssemblyDocument,
+        components: &ComponentSnapshotRegistry,
+        start: &Placements,
+        driven: &[u64],
+    ) -> Result<Option<Self>, DomainError> {
+        let state = &doc.wire_state().reps;
+        let sets = state.contact_sets.iter().map(|set| set.members.clone());
+        let sets: Vec<Vec<u64>> = sets.filter(|members| members.len() > 1).collect();
+        if !state.contact_enabled || sets.is_empty() {
+            return Ok(None);
+        }
+        let mut own = Self::new(doc, components, start, driven)?;
+        own.sets = Some(sets);
+        Ok(Some(own))
     }
 
     /// True when a driven component has a common volume with another component. A pair that keeps
@@ -52,12 +74,21 @@ impl Obstacles {
     pub(crate) fn collide(&self, now: &Placements) -> Result<bool, DomainError> {
         for (index, a) in self.all.iter().enumerate() {
             for b in &self.all[index + 1..] {
-                if self.is_moving([a.body, b.body], now) && have_common_volume(a, b, now)? {
+                let pair = [a.body, b.body];
+                let is_wanted = self.is_examined(pair) && self.is_moving(pair, now);
+                if is_wanted && have_common_volume(a, b, now)? {
                     return Ok(true);
                 }
             }
         }
         Ok(false)
+    }
+
+    fn is_examined(&self, pair: [u64; 2]) -> bool {
+        self.sets.as_ref().is_none_or(|sets| {
+            let mut sets = sets.iter();
+            sets.any(|members| pair.iter().all(|body| members.contains(body)))
+        })
     }
 
     fn is_moving(&self, [a, b]: [u64; 2], now: &Placements) -> bool {

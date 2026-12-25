@@ -371,7 +371,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         output: &mut GuiFrameOutput,
     ) {
         self.count_loading_frame(loads, output);
-        output.activity.pending_layout |= self.advance_drive(f64::from(seconds));
+        let seconds = f64::from(seconds);
+        let plays = [self.advance_drive(seconds), self.advance_animation(seconds)];
+        output.activity.pending_layout |= plays.contains(&true);
     }
 
     pub(in crate::runtime) fn apply_motion_window(&self, commands: &mut GuiCommandState) {

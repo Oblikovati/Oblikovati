@@ -44,11 +44,26 @@ pub(crate) fn preview(
         relations: &relations,
         free: &free,
     };
-    let obstacles = match drive.stops_at_collision {
-        true => Some(Obstacles::new(doc, components, &start, &free)?),
-        false => None,
+    let barriers = Barriers {
+        collision: match drive.stops_at_collision {
+            true => Some(Obstacles::new(doc, components, &start, &free)?),
+            false => None,
+        },
+        contact: Obstacles::of_contact_sets(doc, components, &start, &free)?,
     };
-    play(problem, start, drive, obstacles.as_ref())
+    play(problem, start, drive, &barriers)
+}
+
+/// What stops a drive.
+struct Barriers {
+    /// The drive shows the first position with a common volume, and stops there.
+    collision: Option<Obstacles>,
+    /// The drive stops before the members of a contact set go into each other.
+    contact: Option<Obstacles>,
+}
+
+fn is_hit(obstacles: Option<&Obstacles>, now: &Placements) -> Result<bool, DomainError> {
+    obstacles.map_or(Ok(false), |all| all.collide(now))
 }
 
 /// True when the components that moved from `before` to `after` have a common volume with another
@@ -58,19 +73,38 @@ pub(crate) fn collides_after(
     after: &AssemblyDocument,
     components: &ComponentSnapshotRegistry,
 ) -> Result<bool, DomainError> {
+    let (start, now, moved) = moved_between(before, after)?;
+    Obstacles::new(after, components, &start, &moved)?.collide(&now)
+}
+
+/// True when a contact set does not permit the motion from `before` to `after`.
+pub(crate) fn contact_stops(
+    before: &AssemblyDocument,
+    after: &AssemblyDocument,
+    components: &ComponentSnapshotRegistry,
+) -> Result<bool, DomainError> {
+    let (start, now, moved) = moved_between(before, after)?;
+    let contact = Obstacles::of_contact_sets(after, components, &start, &moved)?;
+    is_hit(contact.as_ref(), &now)
+}
+
+fn moved_between(
+    before: &AssemblyDocument,
+    after: &AssemblyDocument,
+) -> Result<(Placements, Placements, Vec<u64>), DomainError> {
     let (start, now) = (Placements::read(before)?, Placements::read(after)?);
     let moved = now
         .poses()
         .filter(|(body, pose)| start.pose(**body) != *pose);
-    let moved: Vec<u64> = moved.map(|(body, _)| *body).collect();
-    Obstacles::new(after, components, &start, &moved)?.collide(&now)
+    let moved = moved.map(|(body, _)| *body).collect();
+    Ok((start, now, moved))
 }
 
 fn play(
     problem: Problem<'_>,
     start: Placements,
     drive: &Drive<'_>,
-    obstacles: Option<&Obstacles>,
+    barriers: &Barriers,
 ) -> Result<DriveResult, DomainError> {
     let mut result = DriveResult::default();
     let mut frames = Vec::with_capacity(drive.values.len());
@@ -83,9 +117,12 @@ fn play(
         };
         let next = problem.travel(&now, &[], pin);
         now = next.ok_or_else(|| out_of_reach(&pin))?;
-        let collided = obstacles.map_or(Ok(false), |all| all.collide(&now))?;
-        frames.push(frame(&now, *value, collided));
-        if collided {
+        let is_blocked = is_hit(barriers.contact.as_ref(), &now)?;
+        let collided = is_hit(barriers.collision.as_ref(), &now)?;
+        if !is_blocked {
+            frames.push(frame(&now, *value, collided));
+        }
+        if collided || is_blocked {
             result.stopped_by_collision = true;
             result.stopped_at_step = i64::try_from(step).unwrap_or(i64::MAX);
             break;

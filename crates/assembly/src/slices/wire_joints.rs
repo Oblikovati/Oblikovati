@@ -246,6 +246,8 @@ fn handle_origin(
     edit(doc, components, (args.id, method), |joint, extras| {
         let faces = (mode == "betweenTwoFaces").then_some([args.face_a, args.face_b]);
         extras.origin_faces[usize::from(args.which == 2)] = faces;
+        // The mode gives the point now, and not the vertex of the window.
+        extras.origin_points[usize::from(args.which == 2)] = None;
         store_origin(joint, args.which == 2, mode, offsets);
         Ok(())
     })

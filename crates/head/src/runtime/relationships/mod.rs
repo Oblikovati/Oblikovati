@@ -3,9 +3,11 @@
 //! Constraint, and the warning of the solver (#4433).
 
 mod analysis;
+mod animation;
 mod answer;
 mod definition;
 mod drive;
+mod joint_inputs;
 mod modify;
 mod preview;
 mod rows;

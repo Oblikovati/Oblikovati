@@ -102,7 +102,8 @@ fn then_dialog_checkboxes(world: &mut BddWorld, step: &cucumber::gherkin::Step) 
     } else if s.contains("Suppress") {
         wait_for_widget(world, "Suppress");
     } else {
-        wait_for_widget(world, "Automatic Playing");
+        let is_checked = wait_for_widget(world, "Automatic Playing").checked;
+        assert_eq!(is_checked, !s.contains("unchecked"), "{s}");
     }
 }
 

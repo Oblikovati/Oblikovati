@@ -2,7 +2,9 @@
 //! Given step bindings for `features/assembly/assembly-joint-dialog` (#4302).
 
 use super::{
-    add_joint_wire, fast_click as click_widget_live, fast_right_click as right_click_widget_live,
+    add_joint_wire,
+    corner_clicks::{TOP_FAR, TOP_FIRST, click_corner},
+    fast_click as click_widget_live, fast_right_click as right_click_widget_live,
     joint_wire::{degrees, mm},
     latest_joint,
     limit_text::asked_state,
@@ -130,16 +132,10 @@ fn given_place_joint_conflicting_rotational_selected(world: &mut BddWorld) {
     "Place Joint has the grounded first occurrence's top-face local (0, 0, 8) mm corner and the movable second occurrence's top-face local (40, 0, 8) mm corner selected"
 )]
 fn given_place_joint_reconstructed_corners(world: &mut BddWorld) {
-    let occs = list_occurrences(world);
-    super::expand_assembly_browser(world);
-    click_widget_live(world, "Origin");
     open_place_joint(world);
-    click_widget_live(world, &format!("YZ Plane ({})", occs[1].name));
-    click_widget_live(world, &format!("YZ Plane ({})", occs[0].name));
-    std::thread::sleep(std::time::Duration::from_millis(120));
-    if world.find_widget("Joint Confirmation").is_ok() {
-        click_widget_live(world, "Yes");
-    }
+    click_corner(world, 0, TOP_FIRST);
+    click_corner(world, 1, TOP_FAR);
+    super::accept_second_joint(world);
 }
 
 #[given("Type is Rotational")]
@@ -152,7 +148,11 @@ fn given_type_is_rotational(world: &mut BddWorld) {
     "the user creates a Rigid joint between the top-face local (0, 0, 8) mm corners of the grounded first occurrence and movable second occurrence"
 )]
 fn given_create_rigid_top_corners(world: &mut BddWorld) {
-    super::create_joint_gui(world, "Rigid", None, None);
+    let pick = |world: &mut BddWorld| {
+        click_corner(world, 0, TOP_FIRST);
+        click_corner(world, 1, TOP_FIRST);
+    };
+    super::create_joint_at(world, pick, ("Rigid", None, None));
 }
 
 #[given(

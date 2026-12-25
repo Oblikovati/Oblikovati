@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for `features/assembly/assembly-joint-dialog` (#4302).
 
 mod a11y_cache;
+mod corner_clicks;
 mod joint_wire;
 mod limit_text;
 mod steps_browser;
@@ -19,8 +20,7 @@ use a11y_cache::{
     wait_for_all_cached as wait_for_all_widgets, wait_for_one_cached as wait_for_widget_cached,
 };
 pub(super) use joint_wire::{
-    add_joint_wire, preview_joint_drive_wire, toggle_joint_flip_wire, update_joint_limits_wire,
-    update_joint_state_wire,
+    add_joint_wire, preview_joint_drive_wire, update_joint_limits_wire, update_joint_state_wire,
 };
 
 use crate::{
@@ -175,13 +175,22 @@ pub(crate) fn create_joint_gui(
     gap: Option<f64>,
     custom_name: Option<&str>,
 ) -> String {
+    create_joint_at(world, pick_joint_yz_planes, (kind, gap, custom_name))
+}
+
+/// Create a joint in its window; `pick` selects the two origins.
+fn create_joint_at(
+    world: &mut BddWorld,
+    pick: fn(&mut BddWorld),
+    (kind, gap, custom_name): (&str, Option<f64>, Option<&str>),
+) -> String {
     ensure_assembly_document(world);
     expand_assembly_browser(world);
     open_place_joint(world);
     if !kind.eq_ignore_ascii_case("Automatic") {
         steps_when::select_joint_type_gui(world, kind);
     }
-    pick_joint_yz_planes(world);
+    pick(world);
     let ok_node = wait_for_ok_enabled(world);
     commit_joint_fields(world, ok_node, gap, custom_name);
     world.assembly.active_dialog = None;
@@ -208,7 +217,11 @@ fn pick_joint_yz_planes(world: &mut BddWorld) {
     world
         .click_at(planes[2].center().expect("second plane center"))
         .expect("click second plane");
-    // A second joint between the same components needs an answer first.
+    accept_second_joint(world);
+}
+
+/// A second joint between the same components needs an answer first.
+fn accept_second_joint(world: &mut BddWorld) {
     if !list_joints(world).is_empty() {
         let _ = wait_for_widget(world, "Joint Confirmation");
         fast_click(world, "Yes");

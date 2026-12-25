@@ -9,7 +9,7 @@ use oblikovati_assembly::{
     AssemblyCommandSlice, AssemblyDocument, AssemblySources, RelationshipChange, RelationshipKey,
     RelationshipRecord,
 };
-use oblikovati_foundation::{Dimension, DocumentId};
+use oblikovati_foundation::{Dimension, DocumentId, DomainError};
 use oblikovati_storage::DocumentFiles;
 use std::collections::BTreeSet;
 
@@ -128,7 +128,8 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// Solve a change on a copy of the assembly in front, and give the picture of the copy (#4433).
-    /// With `finds_collisions` the preview tells if a moved component is in another component.
+    /// With `finds_collisions` the preview tells if a moved component is in another component. A
+    /// motion that a contact set stops is refused (#4391).
     ///
     /// # Example
     /// ```
@@ -147,8 +148,17 @@ impl<F: DocumentFiles> Workspace<F> {
     ) -> Result<(RelationshipPreview, WorkspaceDisplaySnapshot), WorkspaceError> {
         let sources = self.state.assembly_sources(assembly);
         let (mut solved, after) = self.solved_copy(assembly, &sources, change)?;
+        let before = self.state.require_assembly(assembly)?.document();
+        if AssemblyCommandSlice::contact_stops(before, &after, &sources)? {
+            return Err(DomainError::Validation {
+                subject: "motion".into(),
+                expected: "the members of a contact set beside each other; this position puts \
+                           one into another"
+                    .into(),
+            }
+            .into());
+        }
         if finds_collisions {
-            let before = self.state.require_assembly(assembly)?.document();
             solved.collides = AssemblyCommandSlice::collides_after(before, &after, &sources)?;
         }
         let picture = self.state.display_of_assembly_copy(assembly, &after)?;

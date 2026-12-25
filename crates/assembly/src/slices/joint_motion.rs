@@ -2,16 +2,36 @@
 //! The motion of a joint. An accepted drive can stop past its limits, and the joint loses them
 //! (#4378).
 
-use super::{AssemblySources, RelationshipKey, wire};
+use super::{AssemblyCommandSlice, AssemblySources, RelationshipKey, wire};
 use crate::{
     document::AssemblyDocument,
-    positioning::{JointVariable, bounds},
+    positioning::{JointVariable, bounds, contact_stops},
     tolerances::LIMIT_TOL,
 };
 use oblikovati_api::wire::{
     JointInfo, JointLimits, METHOD_ASSEMBLY_JOINTS_SET_STATE, SetJointStateArgs,
 };
 use oblikovati_foundation::DomainError;
+
+impl AssemblyCommandSlice {
+    /// True when the contact solver is on, and the motion from `before` to `after` puts two
+    /// members of a contact set into each other (#4391).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::{AssemblyCommandSlice, AssemblyDocument, AssemblySources};
+    /// let doc = AssemblyDocument::new(oblikovati_foundation::DocumentId::new(1).unwrap(), "A");
+    /// let sources = AssemblySources::default();
+    /// assert!(!AssemblyCommandSlice::contact_stops(&doc, &doc, &sources).unwrap());
+    /// ```
+    pub fn contact_stops(
+        before: &AssemblyDocument,
+        after: &AssemblyDocument,
+        sources: &AssemblySources,
+    ) -> Result<bool, DomainError> {
+        contact_stops(before, after, &sources.components)
+    }
+}
 
 /// The wire command knows which motions the joint has.
 pub(super) fn move_joint(

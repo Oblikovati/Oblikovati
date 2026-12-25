@@ -2,6 +2,7 @@
 //! Unit tests for the pure Place/Edit Joint BDD helpers (#4302).
 
 use super::{
+    corner_clicks::{BOTTOM_FIRST, Pose, TOP_FIRST, free_sight},
     enabled_ok, joint_browser_row,
     joint_wire::{degrees, joint_add_method, mm},
     limit_text::asked_state,
@@ -83,4 +84,19 @@ fn a_step_text_sets_both_ends_and_takes_a_limit_away() {
     assert!(!asked.limits.has_linear_min && asked.limits.has_linear_max);
     assert!(asked.limits.has_angular_min);
     assert_eq!(asked.linear, Some(mm(3.0)));
+}
+
+/// A click on a corner must reach the named face (#4378).
+#[test]
+fn the_eye_sees_the_face_of_the_corner_beside_the_other_solid() {
+    let flat = |shift| Pose {
+        turn: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+        shift,
+    };
+    let apart = [flat([0.0; 3]), flat([6.0, 0.0, 0.0])];
+    assert!(free_sight(&apart, 0, TOP_FIRST).expect("a view")[2] > 0.0);
+    assert!(free_sight(&apart, 0, BOTTOM_FIRST).expect("a view")[2] < 0.0);
+    let stacked = [flat([0.0; 3]), flat([0.0, 0.0, 0.8])];
+    assert_eq!(free_sight(&stacked, 0, TOP_FIRST), None);
+    assert!(free_sight(&stacked, 1, TOP_FIRST).is_some());
 }

@@ -7,6 +7,7 @@ use crate::{
     positioning::{HEALTHY, collides_after},
     slices::{
         AssemblyCommandSlice, AssemblySources,
+        joint_definition::{store_frames, take_joint_place},
         joint_motion::{drive_joint, move_joint},
         wire,
         wire::wire_err,
@@ -38,6 +39,12 @@ pub enum RelationshipRecord {
     Joint {
         info: Box<JointInfo>,
         shown: bool,
+        /// The vertex of each origin.
+        points: [Option<ConstraintGeomRef>; 2],
+        /// The geometry that each origin turns to.
+        alignment: [Option<ConstraintGeomRef>; 2],
+        /// The second component has a half turn about the axis of the joint.
+        inverted: bool,
     },
 }
 
@@ -56,6 +63,12 @@ pub struct RelationshipRequest {
     pub joint_limits: Option<JointLimits>,
     /// Where the joint rests: the slide (cm) and the turn (rad).
     pub joint_position: Option<[f64; 2]>,
+    /// The vertex where each origin of a joint is; the sides `a` and `b` give the directions there.
+    pub joint_points: [Option<ConstraintGeomRef>; 2],
+    /// The edge, axis, or face of the component that each origin turns to.
+    pub joint_alignment: [Option<ConstraintGeomRef>; 2],
+    /// Give the second component a half turn about the axis of the joint.
+    pub joint_inverted: bool,
 }
 
 /// One change of the relationships of an assembly.
@@ -84,7 +97,9 @@ impl RelationshipRecord {
     /// ```
     /// use oblikovati_assembly::{RelationshipKey, RelationshipRecord};
     /// let info = Box::new(oblikovati_api::wire::JointInfo { id: 3, ..Default::default() });
-    /// let record = RelationshipRecord::Joint { info, shown: false };
+    /// let record = RelationshipRecord::Joint {
+    ///     info, shown: false, points: [None, None], alignment: [None, None], inverted: false,
+    /// };
     /// assert_eq!(record.key(), RelationshipKey::Joint(3));
     /// ```
     pub fn key(&self) -> RelationshipKey {
@@ -100,7 +115,10 @@ impl RelationshipRecord {
     /// ```
     /// use oblikovati_assembly::RelationshipRecord;
     /// let info = Box::new(oblikovati_api::wire::JointInfo { health: "sick".into(), ..Default::default() });
-    /// assert!(!RelationshipRecord::Joint { info, shown: false }.is_healthy());
+    /// let record = RelationshipRecord::Joint {
+    ///     info, shown: false, points: [None, None], alignment: [None, None], inverted: false,
+    /// };
+    /// assert!(!record.is_healthy());
     /// ```
     pub fn is_healthy(&self) -> bool {
         match self {
@@ -129,9 +147,16 @@ impl AssemblyDocument {
                 shown: extras.is_some_and(|it| it.shown),
             }
         });
-        let joints = state.joints.iter().map(|info| RelationshipRecord::Joint {
-            info: Box::new(info.clone()),
-            shown: state.joint_extras.get(&info.id).is_some_and(|it| it.shown),
+        let joints = state.joints.iter().map(|info| {
+            let extras = state.joint_extras.get(&info.id).cloned();
+            let extras = extras.unwrap_or_default();
+            RelationshipRecord::Joint {
+                info: Box::new(info.clone()),
+                shown: extras.shown,
+                points: extras.origin_points,
+                alignment: extras.alignment,
+                inverted: extras.inverted,
+            }
         });
         constraints.chain(joints).collect()
     }
@@ -216,6 +241,7 @@ fn add(
         set_value(doc, key, value)?;
     }
     store_limits(doc, key, request)?;
+    store_frames(doc, sources, key, request)?;
     store_position(doc, sources, key, request)?;
     suppress(doc, key, request.suppressed)
 }
@@ -338,28 +364,6 @@ fn take_constraint_place(
             (extras.sequence, extras.shown) = (own.sequence, own.shown);
         }
         let _ = state.constraint_extras.insert(id, extras);
-    });
-}
-
-fn take_joint_place(doc: &mut AssemblyDocument, id: u64, new: u64, request: &RelationshipRequest) {
-    doc.mutate_wire_state(|state| {
-        state.next_joint_id = new;
-        let extras = state.joint_extras.remove(&new);
-        let made = state.joints.pop();
-        let old = state.joints.iter_mut().find(|row| row.id == id);
-        let (Some(old), Some(mut made), Some(mut extras)) = (old, made, extras) else {
-            return;
-        };
-        made.id = id;
-        if request.name.trim().is_empty() && old.type_ == made.type_ {
-            made.name.clone_from(&old.name);
-        }
-        made.protected = old.protected;
-        *old = made;
-        if let Some(own) = state.joint_extras.get(&id) {
-            (extras.sequence, extras.shown) = (own.sequence, own.shown);
-        }
-        let _ = state.joint_extras.insert(id, extras);
     });
 }
 

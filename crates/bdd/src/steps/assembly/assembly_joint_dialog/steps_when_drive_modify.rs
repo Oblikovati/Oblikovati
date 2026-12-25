@@ -2,6 +2,7 @@
 //! When step bindings for Joint Drive, Modify, Conflict, Diagnose, and Undo (#4302).
 
 use super::{
+    corner_clicks::{BOTTOM_FIRST, Corner, TOP_FAR, TOP_FIRST, click_corner},
     fast_click as click_widget_live, open_drive_joint, open_edit_joint, open_modify_joint,
     replace_field_text,
 };
@@ -372,6 +373,12 @@ fn when_diagnose_cancel(world: &mut BddWorld) {
 )]
 fn when_select_conflict_joint_and_pick_both(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     let kind = conflict_joint_kind(&step.value);
+    if let Some(corner) = named_movable_corner(&step.value) {
+        super::steps_when::select_joint_type_gui(world, kind);
+        click_corner(world, 0, TOP_FIRST);
+        click_corner(world, 1, corner);
+        return accept_joint_confirmation_or_ok(world);
+    }
     let occs = crate::steps::assembly::helpers::list_occurrences(world);
     let p2 = format!("YZ Plane ({})", occs[1].name);
     let p1 = format!("YZ Plane ({})", occs[0].name);
@@ -384,6 +391,14 @@ fn when_select_conflict_joint_and_pick_both(world: &mut BddWorld, step: &cucumbe
     std::thread::sleep(std::time::Duration::from_millis(50));
     click_widget_live(world, &p1);
     accept_joint_confirmation_or_ok(world);
+}
+
+/// The corner of the movable occurrence that the conflict step names.
+fn named_movable_corner(step_text: &str) -> Option<Corner> {
+    if step_text.contains("(40, 0, 8)") {
+        return Some(TOP_FAR);
+    }
+    step_text.contains("(0, 0, 0)").then_some(BOTTOM_FIRST)
 }
 
 /// Maps the conflict step wording to the joint type it selects.

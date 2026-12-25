@@ -135,21 +135,6 @@ pub(in crate::steps::assembly) fn update_joint_limits_wire(
         .joint
 }
 
-pub(in crate::steps::assembly) fn toggle_joint_flip_wire(world: &mut BddWorld) -> JointInfo {
-    let joint = latest_joint(world);
-    record_wire(world, METHOD_ASSEMBLY_JOINTS_SET_FLIP);
-    world
-        .client()
-        .expect("wire client")
-        .assembly_joints()
-        .set_flip(&SetJointFlipArgs {
-            id: joint.id,
-            flip: !joint.flip,
-        })
-        .unwrap_or_else(|e| panic!("{METHOD_ASSEMBLY_JOINTS_SET_FLIP} should succeed: {e}"))
-        .joint
-}
-
 pub(in crate::steps::assembly) fn preview_joint_drive_wire(
     world: &mut BddWorld,
     variable: &str,

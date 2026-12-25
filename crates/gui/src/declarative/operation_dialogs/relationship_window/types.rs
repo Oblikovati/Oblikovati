@@ -225,6 +225,8 @@ pub struct GuiRelationshipSide {
     pub label: String,
     /// The item in the view, to draw its outline; empty for a side that comes from the file.
     pub item: String,
+    /// The vertex where a joint origin is on this geometry; empty for the middle of the geometry.
+    pub point: String,
 }
 
 /// The position of a joint along one motion, and the ends of the motion.
@@ -243,6 +245,14 @@ pub struct GuiJointInputs {
     pub replaces_origin: bool,
     /// The first component comes from the other side.
     pub flip: bool,
+    /// The geometry that each origin turns to.
+    pub alignment: [Option<GuiRelationshipSide>; 2],
+    /// The Align button that takes the next click.
+    pub aligning: Option<usize>,
+    /// The second component has a half turn about the axis of the joint.
+    pub inverted: bool,
+    /// The user cleared Automatic Playing, thus only the Animate button starts the animation.
+    pub plays_by_hand: bool,
     pub angular: GuiJointRange,
     pub linear: GuiJointRange,
 }
@@ -311,4 +321,6 @@ pub enum GuiRelationshipAction {
     Answer(GuiConflictAnswer),
     /// The answer to the question about the last selection.
     Confirm(bool),
+    /// Show the connection and the free motions of the joint.
+    Animate,
 }

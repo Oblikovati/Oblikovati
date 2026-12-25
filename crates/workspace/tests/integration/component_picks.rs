@@ -103,3 +103,25 @@ fn an_item_of_another_kind_is_refused_by_name() {
             .contains("body/0")
     );
 }
+
+/// The block of the subassembly has a corner at x = 5, y = 0 on its top face (#4378).
+#[test]
+fn a_corner_of_the_front_face_is_found_within_the_pick_radius_only() {
+    let (mut ws, [nested, _]) = placed_blocks();
+    let mut corner = |x: f64, y: f64| {
+        let line = [[x, y, 100.0], [0.0, 0.0, -1.0]];
+        let all = [([0.0, 1000.0], false)];
+        ws.pick_face_corner(line, &all, [0.1, 0.0]).unwrap()
+    };
+    let (face, vertex) = corner(5.05, 0.05).expect("a corner");
+    assert!(
+        face.starts_with(&format!("occurrence/{nested}/face:")),
+        "{face}"
+    );
+    assert!(!vertex.is_empty());
+    let (same_face, other) = corner(6.95, 0.05).expect("a corner");
+    assert_eq!(same_face, face);
+    assert_ne!(other, vertex);
+    assert_eq!(corner(6.0, 1.0), None, "the middle of the face");
+    assert_eq!(corner(1.0, 1.0), None, "no component is there");
+}

@@ -40,6 +40,7 @@ mod free_move_tests;
 mod front_picture_tests;
 mod gizmo_tests;
 mod in_place_edit_tests;
+mod joint_corner_tests;
 mod keymap_tests;
 mod live_clipping_tests;
 mod marking_menu_tests;

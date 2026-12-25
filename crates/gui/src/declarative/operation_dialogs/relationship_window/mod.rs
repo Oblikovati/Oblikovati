@@ -26,7 +26,7 @@ const EDIT: &str = "Edit Constraint";
 const PLACE_JOINT: &str = "Place Joint";
 const EDIT_JOINT: &str = "Edit Joint";
 const POSITION: [f32; 2] = [420., 190.];
-const COMPACT: [f32; 2] = [440., 330.];
+const COMPACT: [f32; 2] = [440., 380.];
 const EXPANDED: [f32; 2] = [440., 540.];
 
 /// Presentation-owned lifecycle of the window; the host owns the inputs.
@@ -85,7 +85,7 @@ impl RelationshipWindowUi {
             crate::accessibility::record_dialog(ui, title);
             match draft.kind {
                 GuiConstraintKind::Joint(kind) => {
-                    joint::draw(ui, kind, &mut draft);
+                    joint::draw(ui, kind, &mut draft, asked);
                 }
                 _ => controls::draw(ui, window, &mut draft),
             }

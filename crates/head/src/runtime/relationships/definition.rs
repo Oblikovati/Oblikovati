@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The inputs of the constraint window as a request, and a saved constraint as inputs.
 
+use super::joint_inputs::{corner, geometry};
 use oblikovati_api::wire::*;
 use oblikovati_gui::{
     GuiConstraintDraft, GuiConstraintKind, GuiJointInputs, GuiJointKind, GuiJointRange,
@@ -59,6 +60,9 @@ fn request(
         limits: draft.kind.has_limits().then(|| limits(draft, values)),
         joint_limits: is_joint(draft.kind).then(|| joint_limits(values)),
         joint_position: joint_position(values),
+        joint_points: [&draft.sides[0][0], b].map(corner),
+        joint_alignment: [0, 1].map(|index| draft.joint.alignment[index].as_ref().map(geometry)),
+        joint_inverted: draft.joint.inverted,
     })
 }
 
@@ -210,8 +214,6 @@ fn saved_joint(info: &JointInfo) -> Result<GuiConstraintDraft, String> {
     let limits = info.limits.as_deref().cloned().unwrap_or_default();
     let end = |is_on: bool, value: f64, unit: &str| is_on.then(|| value_text(value, unit));
     let joint = GuiJointInputs {
-        shows_limits: false,
-        replaces_origin: false,
         flip: info.flip,
         angular: GuiJointRange {
             start: end(limits.has_angular_min, limits.angular_min, "deg"),
@@ -223,6 +225,7 @@ fn saved_joint(info: &JointInfo) -> Result<GuiConstraintDraft, String> {
             current: value_text(info.linear_position, "mm"),
             end: end(limits.has_linear_max, limits.linear_max, "mm"),
         },
+        ..GuiJointInputs::default()
     };
     Ok(GuiConstraintDraft {
         kind: GuiConstraintKind::Joint(kind),

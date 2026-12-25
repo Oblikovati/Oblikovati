@@ -6,7 +6,7 @@ use super::{
     joint::{JointModel, JointVariable, joint_freedom, joint_variables},
     model::{Model, Pin},
     relation::{Relation, RelationId},
-    seed::seed,
+    seed::{SEEDS, seed},
     state::Placements,
     system::System,
 };
@@ -75,6 +75,33 @@ impl Problem<'_> {
             RelationId::Joint(id) => self.model.joints.get(&id),
             RelationId::Constraint(_) => None,
         })
+    }
+
+    /// Turn the components of `joints`, which have a new orientation. The solver makes the least
+    /// motion, thus a joint that permits the turn would keep the old orientation (#4378).
+    pub(crate) fn oriented(&self, start: Placements, joints: &[u64]) -> Placements {
+        let own = |relation: &Relation| match relation.id {
+            RelationId::Joint(id) if joints.contains(&id) => self.model.joints.get(&id),
+            _ => None,
+        };
+        let mut relations = self.model.pinned(self.relations, &[]);
+        let turns = relations
+            .iter()
+            .map(|it| own(it).map(JointModel::orientation));
+        let turns: Vec<_> = turns.collect();
+        if turns.iter().all(Option::is_none) {
+            return start;
+        }
+        for (relation, turn) in relations.iter_mut().zip(turns) {
+            relation.rows.extend(turn.into_iter().flatten());
+        }
+        let relations: Vec<&Relation> = relations.iter().collect();
+        // Another relationship can hold the component; the normal solve then tells the result.
+        let Some(mut reached) = self.solve(&relations, &start, SEEDS) else {
+            return start;
+        };
+        self.model.track(&mut reached, &[]);
+        reached
     }
 
     fn passed_limit(&self, reached: &Placements, pins: &[Pin]) -> Option<Pin> {

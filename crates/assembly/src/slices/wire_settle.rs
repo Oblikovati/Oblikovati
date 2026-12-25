@@ -67,6 +67,7 @@ impl Before {
         let change = Change {
             travels: self.travels(doc),
             limited: self.limited(doc),
+            oriented: self.oriented(doc),
             moved: self.moved(doc),
         };
         settle(doc, components, &change)?;
@@ -111,6 +112,23 @@ impl Before {
             limited.extend(variables.filter(is_new).map(|variable| (new.id, variable)));
         }
         limited
+    }
+
+    /// The joints that the command turned over. A new joint makes the least motion, but not when it
+    /// starts with an orientation that the user chose.
+    fn oriented(&self, doc: &AssemblyDocument) -> Vec<u64> {
+        let turn = |row: &JointInfo, extras: Option<&JointExtras>| {
+            let extras = extras.cloned().unwrap_or_default();
+            (row.flip, extras.inverted, extras.alignment)
+        };
+        let state = doc.wire_state();
+        let is_turned = |new: &&JointInfo| {
+            let old = self.joints.iter().find(|old| old.id == new.id);
+            let before = old.map(|old| turn(old, self.joint_extras.get(&old.id)));
+            turn(new, state.joint_extras.get(&new.id)) != before.unwrap_or_default()
+        };
+        let turned = state.joints.iter().filter(is_turned);
+        turned.map(|row| row.id).collect()
     }
 
     /// The component that the command moved, when it is only one.

@@ -49,6 +49,8 @@ pub(crate) struct Change {
     pub(crate) travels: Vec<Travel>,
     /// The joint motions with new limits. Each of them comes back between its limits.
     pub(crate) limited: Vec<(u64, JointVariable)>,
+    /// The joints with a new orientation.
+    pub(crate) oriented: Vec<u64>,
     /// The component that the user moved. It stays there when nothing else fixes its group.
     pub(crate) moved: Option<u64>,
 }
@@ -100,6 +102,7 @@ fn settle_cluster(
         relations: &cluster.relations,
         free: &free,
     };
+    let start = whole.oriented(start, &change.oriented);
     // The step by step search of a known contradiction asks for all relations at its end.
     let is_known = findings.before.is_known(&whole.question(&start));
     let together = (!is_known).then(|| whole.satisfy(&start, &[], SEEDS));

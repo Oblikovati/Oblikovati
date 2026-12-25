@@ -117,7 +117,12 @@ fn copy_joints(state: &mut AssemblyWireState, copies: &BTreeMap<u64, u64>) {
             .get(&original.id)
             .cloned()
             .unwrap_or_default();
-        for side in extras.origin_faces.iter_mut().flatten().flatten() {
+        let faces = extras.origin_faces.iter_mut().flatten().flatten();
+        let points = extras.origin_points.iter_mut().flatten();
+        for side in faces
+            .chain(points)
+            .chain(extras.alignment.iter_mut().flatten())
+        {
             side.occurrence = *copies.get(&side.occurrence).unwrap_or(&side.occurrence);
         }
         let mut copy = original.clone();

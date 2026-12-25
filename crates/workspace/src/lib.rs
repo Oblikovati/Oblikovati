@@ -57,6 +57,7 @@ mod workspace_component_patterns;
 mod workspace_component_pick;
 mod workspace_component_place;
 mod workspace_components;
+mod workspace_corner_pick;
 mod workspace_curvature_combs;
 mod workspace_desktop;
 mod workspace_drawing_commit;
