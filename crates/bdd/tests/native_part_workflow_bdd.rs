@@ -22,6 +22,7 @@ const RECT_HEIGHT_MM: f64 = 10.0;
 /// volume proves that the dimension follows the parameter.
 const SIZE_AFTER_EDIT_MM: f64 = 24.0;
 const EXTRUDE_DISTANCE_MM: f64 = 15.0;
+const KEYSYM_F9: u32 = 0xFFC6;
 /// Mass-property rounding on an analytic 3600 mm^3 block.
 const VOLUME_TOL_MM3: f64 = 1.0; // tol:metric
 
@@ -227,6 +228,7 @@ fn verify_xy_sketch_reentry_camera_and_pixels(world: &mut BddWorld) {
     let dir = tempfile::tempdir().expect("capture tempdir");
     // Only an open sketch shows its grid and axes, thus both captures are of the open sketch.
     orient_camera(world, FRONT_VIEW_ORIENTATION);
+    hide_constraint_marks(world);
     let before_cam = read_camera_pose(world);
     let before_png = capture_without_hover(world, &dir.path().join("before-reentry.png"));
     finish_sketch_to_base(world);
@@ -239,6 +241,13 @@ fn verify_xy_sketch_reentry_camera_and_pixels(world: &mut BddWorld) {
     );
     assert_central_viewport_pixels_match(&before_png, &after_png);
     finish_sketch_to_base(world);
+}
+
+/// The window shows the marks of new relations only until the sketch closes (#4430).
+fn hide_constraint_marks(world: &mut BddWorld) {
+    world
+        .key_combo(&[], KEYSYM_F9)
+        .unwrap_or_else(|e| panic!("press F9 to hide the constraint marks: {e}"));
 }
 
 fn read_camera_pose(
