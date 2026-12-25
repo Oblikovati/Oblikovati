@@ -3,8 +3,12 @@
 //! `oblikovati_command_core::PropertyPanelSpec` with zero per-feature dialog structs.
 
 mod controls;
+mod diagnostics;
 mod table;
 mod values;
+
+#[cfg(test)]
+pub(crate) use controls::fitted_width;
 
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
@@ -66,7 +70,8 @@ impl PropertyPanelRenderer {
         let diagnostics = spec.validate();
         // A long panel scrolls above its buttons, thus the user always sees OK and Cancel.
         let spacing = ui.clone_style().item_spacing[1];
-        let buttons = ui.frame_height() + 2.0 * spacing;
+        let reasons = diagnostics::diagnostics_height(ui, &diagnostics);
+        let buttons = ui.frame_height() + 2.0 * spacing + reasons;
         crate::widget_abi::scrolling_fields(ui, c"##panel-fields", buttons, || {
             controls::draw_presets(ui, &spec.presets, events);
             for section in &mut spec.sections {
@@ -80,8 +85,8 @@ impl PropertyPanelRenderer {
                     events,
                 );
             }
-            controls::draw_diagnostics(ui, &diagnostics);
         });
+        diagnostics::draw_diagnostics(ui, &diagnostics);
         ui.separator();
         controls::draw_lifecycle_actions(ui, spec, &diagnostics, events);
     }

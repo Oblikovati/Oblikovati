@@ -232,7 +232,8 @@ fn draw_quantity_input(
     parameter_menu: bool,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
-    ui.set_next_item_width(160.);
+    let button = if parameter_menu { fx_width(ui) } else { 0.0 };
+    ui.set_next_item_width(field_width(ui, label, button));
     let changed = ui
         .input_text(format!("{label}##qty-{id}"), expression)
         .build();
@@ -247,6 +248,25 @@ fn draw_quantity_input(
     if parameter_menu {
         draw_parameter_menu(ui, id);
     }
+}
+
+/// The room for a field before its label and a button of `button` pixels.
+fn field_width(ui: &Ui, label: &str, button: f32) -> f32 {
+    let label = ui.calc_text_size(label)[0] + ui.clone_style().item_inner_spacing[0];
+    fitted_width(ui.content_region_avail()[0], label + button)
+}
+
+/// The width of a field on a line of `line` pixels with `others` pixels after the field. A long
+/// label makes the field smaller; before, the panel cut the button at the end of the line (#4432).
+pub(crate) fn fitted_width(line: f32, others: f32) -> f32 {
+    const USUAL: f32 = 160.0;
+    const LEAST: f32 = 64.0;
+    (line - others).clamp(LEAST, USUAL)
+}
+
+fn fx_width(ui: &Ui) -> f32 {
+    let style = ui.clone_style();
+    ui.calc_text_size("fx")[0] + 2.0 * style.frame_padding[0] + style.item_spacing[0]
 }
 
 fn draw_parameter_menu(ui: &Ui, id: &str) {
@@ -385,22 +405,6 @@ fn push_confirm(ui: &Ui, events: &mut Vec<PropertyPanelEvent>) {
     let is_enter = keys.into_iter().any(|key| ui.is_key_pressed_no_repeat(key));
     if is_enter && ui.is_item_deactivated() {
         events.push(PropertyPanelEvent::Confirm);
-    }
-}
-
-pub(super) fn draw_diagnostics(ui: &Ui, diagnostics: &[Diagnostic]) {
-    if diagnostics.is_empty() {
-        return;
-    }
-    ui.separator();
-    for diag in diagnostics {
-        let color = match diag.severity {
-            Severity::Error => [0.95, 0.36, 0.36, 1.0],
-            Severity::Warning => [0.96, 0.72, 0.22, 1.0],
-            Severity::Info => ui.style_color(StyleColor::TextDisabled),
-        };
-        let _col = crate::widget_abi::push_style_color(ui, StyleColor::Text, color);
-        ui.plain_text_wrapped(&diag.message);
     }
 }
 

@@ -346,3 +346,15 @@ fn enter_in_a_field_accepts_only_a_panel_that_can_be_accepted() {
         assert_eq!(confirms, can_ok, "{events:?}");
     }
 }
+
+#[test]
+fn a_long_label_makes_the_field_smaller_and_not_the_button_invisible() {
+    use crate::declarative::property_panel::fitted_width;
+    assert_eq!(
+        fitted_width(300.0, 90.0),
+        160.0,
+        "a short label keeps the usual width"
+    );
+    assert_eq!(fitted_width(300.0, 180.0), 120.0);
+    assert_eq!(fitted_width(120.0, 180.0), 64.0, "a value stays readable");
+}
