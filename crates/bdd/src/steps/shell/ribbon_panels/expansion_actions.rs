@@ -314,20 +314,17 @@ fn shell_is_active(world: &mut BddWorld) {
     crate::steps::expect::panel_open(world, &["Shell"], true);
 }
 
-/// The block shows a vertical edge at the center of the view, and a face to the left of it.
 #[when("the user clicks a visible solid face outside the expanded area")]
 #[when("the user selects a solid face for Shell")]
 fn click_face(world: &mut BddWorld) {
-    let [x, y] = crate::steps::part::part_viewport_center(world);
-    world.click_at([x - 45, y]).expect("click a face");
+    let face = drive::face_of_block(world);
+    world.click_at(face).expect("click a face");
 }
 
 #[when("the user right-clicks a visible solid face outside the expanded area")]
 fn right_click_face(world: &mut BddWorld) {
-    let [x, y] = crate::steps::part::part_viewport_center(world);
-    world
-        .right_click_at([x - 45, y])
-        .expect("right-click a face");
+    let face = drive::face_of_block(world);
+    world.right_click_at(face).expect("right-click a face");
 }
 
 #[when("the user returns to the part document tab")]

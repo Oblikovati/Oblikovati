@@ -235,6 +235,13 @@ fn cycle_to(world: &mut BddWorld, wanted: Display) {
     check(world, &[Claim::Display(wanted)]);
 }
 
+/// A point on the left face of the block, away from the lines of its visible sketch: a line that
+/// lies on the face is nearer to the user, thus a click on it does not choose the face.
+pub(crate) fn face_of_block(world: &BddWorld) -> [i16; 2] {
+    let [x, y] = crate::steps::part::part_viewport_center(world);
+    [x - 230, y - 70]
+}
+
 /// A click in the free part of the view, away from the model and from each open list.
 pub(crate) fn click_free_space(world: &mut BddWorld) {
     let window = world.shell.os_window.as_ref().expect("main window");

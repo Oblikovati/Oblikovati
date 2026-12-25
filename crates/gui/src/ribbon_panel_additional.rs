@@ -13,8 +13,7 @@ mod hidden_strip;
 mod placement;
 #[path = "ribbon_panel_additional/temporary_tab.rs"]
 mod temporary_tab;
-const ADDITIONAL_WIDTH: f32 = 230.;
-const ADDITIONAL_HEIGHT: f32 = 130.;
+const ADDITIONAL_SIZE: [f32; 2] = [230., 130.];
 const VIEWPORT_MARGIN: f32 = 8.;
 
 #[derive(Default)]
@@ -224,8 +223,10 @@ fn draw_window(
     let appearance = context.owners.icons.appearance;
     let command_rows = appearance == crate::ribbon_command_layout::RibbonAppearance::Normal
         || panel == RibbonPanel::ToolOptions;
+    let normal_size = commands::normal_expansion_size(ui, panel, context.owners.customization);
+    let [normal_width, normal_height] = normal_size.unwrap_or(ADDITIONAL_SIZE);
     let preferred_width = if command_rows {
-        ADDITIONAL_WIDTH
+        normal_width
     } else {
         let count = if panel == RibbonPanel::UserCommands {
             context.owners.customization.expanded_command_count(tab)
@@ -244,8 +245,7 @@ fn draw_window(
         };
     let top = anchor_top.min((viewport_height - 1.).max(0.));
     let preferred_height = if command_rows {
-        commands::normal_expansion_height(ui, panel, context.owners.customization)
-            .unwrap_or(ADDITIONAL_HEIGHT)
+        normal_height
     } else {
         appearance.command_height() + 50.
     };

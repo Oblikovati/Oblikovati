@@ -95,6 +95,7 @@ fn model_has_tips(world: &mut BddWorld) {
 #[then("the Modify additional command area opens with key tips for its commands")]
 #[then("the Modify additional command area remains visible with keyboard tips displayed")]
 #[then("the additional command area and its key tips remain visible")]
+#[then("its command key tips are visible")]
 fn area_has_tips(world: &mut BddWorld) {
     check(world, &[MODIFY]);
     let _ = in_area(world, "Move Bodies");

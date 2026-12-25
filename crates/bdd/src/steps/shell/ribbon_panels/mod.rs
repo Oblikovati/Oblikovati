@@ -3,11 +3,13 @@
 
 mod actions;
 mod appearance_menu;
+mod appearance_titles;
 mod checks;
 mod claims;
 mod display_actions;
 mod display_checks;
 mod display_given;
+mod display_model;
 mod display_states;
 mod display_then;
 mod display_window;
@@ -32,7 +34,7 @@ mod visibility_then;
 mod words;
 
 pub(crate) use appearance_menu::choose_appearance;
-pub(crate) use drive::click_free_space;
+pub(crate) use drive::{click_free_space, face_of_block};
 
 #[cfg(test)]
 #[path = "claims_tests.rs"]

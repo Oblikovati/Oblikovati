@@ -60,7 +60,8 @@ pub(super) fn draw_text_input(
     let live = live.get(id).map_or("", String::as_str);
     ui.set_next_item_width(180.);
     let input = ui.input_text(format!("{label}{mark}##txt-{id}"), value);
-    let changed = input.hint(live).build();
+    // A click chooses the old value, thus the first key replaces it (#4429).
+    let changed = input.hint(live).auto_select_all(true).build();
     let shown = if value.is_empty() {
         live
     } else {
@@ -86,6 +87,7 @@ pub(super) fn draw_quantity_input(
     ui.set_next_item_width(160.);
     let changed = ui
         .input_text(format!("{label}##qty-{id}"), expression)
+        .auto_select_all(true)
         .build();
     crate::accessibility::record_input(ui, label, expression, true);
     if changed {

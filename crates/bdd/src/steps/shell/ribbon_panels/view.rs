@@ -185,6 +185,13 @@ impl RibbonView {
         Some(within.iter().any(|it| it.name == title))
     }
 
+    /// All that the user sees in the window of a small ribbon panel.
+    pub(super) fn in_open_panel(&self) -> Vec<&A11yNode> {
+        let window = self.named("Temporary ribbon panel");
+        let place = window.and_then(|it| it.bounds);
+        place.map_or_else(Vec::new, |it| self.inside(it))
+    }
+
     fn in_temporary(&self, place: Place) -> bool {
         let temporary = self.named("Temporary ribbon panel");
         temporary.is_some_and(|it| it.bounds.is_some_and(|window| holds(window, place)))

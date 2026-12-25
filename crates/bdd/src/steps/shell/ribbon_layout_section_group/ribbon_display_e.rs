@@ -24,18 +24,6 @@ fn quiet_tiles_contract_trailing_display_controls_clamped(_world: &mut BddWorld)
     );
 }
 
-#[given("a part with an editable sketch is active in the MCAD Software")]
-fn sketch_exit_editable_sketch_active(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[given("an existing sketch is being edited in the MCAD Software")]
-fn sketch_exit_existing_sketch_under_edit(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
 #[given("the View ribbon is expanded")]
 fn view_expanded(world: &mut BddWorld) {
     ensure_live_part(world);
@@ -47,11 +35,6 @@ fn view_expanded(world: &mut BddWorld) {
 #[when("I activate the ribbon display control again")]
 fn activate(world: &mut BddWorld) {
     click_control(world, "Ribbon");
-}
-
-#[then("the View ribbon shows compact buttons for Visibility, Appearance, Windows and Navigate")]
-fn compact_buttons(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
 }
 
 #[when("I select the Windows group button")]

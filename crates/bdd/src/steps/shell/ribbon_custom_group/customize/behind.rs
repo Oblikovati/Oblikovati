@@ -47,6 +47,7 @@ fn sketch_goes_on(world: &mut BddWorld) {
 #[then("the editable sketch remains active and unchanged")]
 #[then("the part and editable sketch remain active and unchanged")]
 #[then("sketch editing remains active and unchanged")]
+#[then("the sketch remains active and unchanged")]
 #[then("the sketch remains in edit mode")]
 fn sketch_is_unchanged(world: &mut BddWorld) {
     assert_sketch_unchanged(world);
@@ -104,9 +105,7 @@ fn shell_goes_on(world: &mut BddWorld) {
 #[when("the user clicks a face of the block")]
 #[when("the user clicks the same face again")]
 fn select_face(world: &mut BddWorld) {
-    // The block shows a vertical edge at the center of the view, and a face to the left of it.
-    let [x, y] = crate::steps::part::part_viewport_center(world);
-    let face = [x - 45, y];
+    let face = crate::steps::shell::ribbon_panels::face_of_block(world);
     world.click_at(face).expect("click a face of the block");
 }
 

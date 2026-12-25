@@ -76,10 +76,10 @@ impl CustomizeView {
 /// The dialog and its content, on each of its pages.
 pub(super) fn dialog_nodes(world: &BddWorld) -> Result<Vec<A11yNode>, String> {
     let mut nodes = world.query_widgets()?;
-    let start = nodes
-        .iter()
-        .position(|node| is(node, "dialog", "Customize"));
-    let start = start.ok_or("dialog \"Customize\": expected it to be open")?;
+    let titles = ["Customize", "Document Settings"];
+    let is_open = |node: &A11yNode| titles.iter().any(|it| is(node, "dialog", it));
+    let start = nodes.iter().position(is_open);
+    let start = start.ok_or_else(|| format!("expected one of the dialogs {titles:?}"))?;
     Ok(nodes.split_off(start))
 }
 
