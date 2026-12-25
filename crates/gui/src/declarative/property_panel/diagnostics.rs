@@ -6,6 +6,13 @@ use imgui::{StyleColor, Ui};
 use oblikovati_command_core::PropertyPanelSpec;
 use oblikovati_foundation::{Diagnostic, Severity};
 
+/// The faults and the hints. A panel starts with a hint for each missing selection; in the fixed place
+/// below the fields these hid the last fields of the panel, thus they scroll with the fields.
+pub(super) fn faults_and_hints(all: &[Diagnostic]) -> (Vec<Diagnostic>, Vec<Diagnostic>) {
+    let is_fault = |diag: &Diagnostic| diagnostic_color(diag).is_some();
+    all.iter().cloned().partition(is_fault)
+}
+
 /// The height of the reasons below the fields. They have a place of their own: at the end of the
 /// fields, the reason of a refused feature was out of the view (#4432).
 pub(super) fn diagnostics_height(ui: &Ui, diagnostics: &[Diagnostic]) -> f32 {
