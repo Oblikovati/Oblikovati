@@ -7,7 +7,9 @@ use crate::{
     workspace_state::WorkspaceState,
 };
 use oblikovati_api::types::SectionPlane;
-use oblikovati_assembly::{AssemblyDocument, AssemblyLoadMode, EvaluatedAssembly};
+use oblikovati_assembly::{
+    AssemblyDocument, AssemblyLoadMode, EvaluatedAssembly, EvaluatedOccurrence,
+};
 use oblikovati_assets::AppearanceAsset;
 use oblikovati_foundation::{DocumentId, FeatureId};
 use oblikovati_part::PrismMeshOptions;
@@ -53,7 +55,9 @@ impl WorkspaceState {
             return component_mesh(evaluated.world_display_triangles(options)?, None);
         }
         let mut meshes = Vec::new();
-        for placed in evaluated.occurrences().iter().filter(|it| !it.hidden) {
+        let is_shown =
+            |it: &&EvaluatedOccurrence| !it.hidden && !self.veiled.has(id, &it.occurrence_path);
+        for placed in evaluated.occurrences().iter().filter(is_shown) {
             let triangles = placed.triangles_placed_at(&placed.world_transform, options)?;
             let component = placed.occurrence_path.first();
             let color = component.and_then(|component| self.component_color(assembly, *component));

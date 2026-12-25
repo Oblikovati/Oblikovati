@@ -54,6 +54,7 @@ pub(crate) struct WorkspaceState {
     pub(crate) client_graphics: crate::client_graphics::ClientGraphicsStore,
     /// The drawing as it was at Copy Sheet, with the index of the sheet.
     pub(crate) copied_sheet: Option<(oblikovati_drawing::DrawingDocument, usize)>,
+    pub(crate) veiled: crate::workspace_simplify::VeiledComponents,
 }
 
 impl WorkspaceState {
@@ -84,6 +85,7 @@ impl WorkspaceState {
             addin_events: Default::default(),
             client_graphics: Default::default(),
             copied_sheet: None,
+            veiled: Default::default(),
         };
         state.sync_catalog_state();
         state

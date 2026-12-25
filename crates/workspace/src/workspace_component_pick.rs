@@ -189,10 +189,10 @@ impl<F: DocumentFiles> Workspace<F> {
                     .to_owned(),
             ));
         }
-        let shown = evaluated
-            .occurrences()
-            .iter()
-            .filter(|placed| !placed.hidden);
+        let veiled = &self.state.veiled;
+        let is_shown =
+            |it: &&EvaluatedOccurrence| !it.hidden && !veiled.has(id, &it.occurrence_path);
+        let shown = evaluated.occurrences().iter().filter(is_shown);
         Ok(shown.cloned().collect())
     }
 
@@ -286,7 +286,7 @@ impl<F: DocumentFiles> Workspace<F> {
         part.map(|part| part.document()).ok_or_else(missing)
     }
 
-    fn component_document(&self, assembly: DocumentId, step: u64) -> Option<DocumentId> {
+    pub(crate) fn component_document(&self, assembly: DocumentId, step: u64) -> Option<DocumentId> {
         let owner = self.document(assembly)?;
         let folder = owner.path().and_then(Path::parent);
         let mut rows = owner.as_assembly()?.document().occurrences().iter();
