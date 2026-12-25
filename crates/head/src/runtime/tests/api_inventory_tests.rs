@@ -17,12 +17,23 @@ const ANSWERED_ELSEWHERE: [&str; 7] = [
     METHOD_SCRIPT_RUN,
 ];
 
+/// The platform of this machine. A clean machine has the packages of no other platform, and an
+/// offline question about all platforms fails there.
+fn host_platform() -> String {
+    let reply = Command::new("rustc").arg("-vV").output().unwrap();
+    let told = String::from_utf8(reply.stdout).unwrap();
+    let host = told.lines().find_map(|line| line.strip_prefix("host: "));
+    host.unwrap_or_else(|| panic!("rustc -vV: expected a line \"host: …\", got {told:?}"))
+        .to_owned()
+}
+
 /// The folder of the contract crate that this build uses.
 fn contract_sources() -> PathBuf {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let mut ask = Command::new(cargo);
     ask.args(["metadata", "--format-version", "1", "--locked", "--offline"]);
     let reply = ask
+        .args(["--filter-platform", &host_platform()])
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .output()
         .unwrap();

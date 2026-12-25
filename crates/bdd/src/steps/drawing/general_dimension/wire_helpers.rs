@@ -175,6 +175,7 @@ fn add_linear_dim_wire(
             x2,
             y2,
             offset_mm,
+            ..Default::default()
         })
         .expect("drawingDimensions.addLinear should succeed");
     refresh_drawing_state(world);
@@ -222,6 +223,7 @@ pub(super) fn place_radial_dim_wire(world: &mut BddWorld, dim_type: &str, name: 
             type_: dim_type.into(),
             pick_xmm: 240.0,
             pick_ymm: 120.0,
+            ..Default::default()
         })
         .expect("drawingDimensions.addRadial should succeed");
     refresh_drawing_state(world);

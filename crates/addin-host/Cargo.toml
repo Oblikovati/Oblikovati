@@ -30,4 +30,3 @@ tempfile = "=3.27.0"
 unsafe_code = "deny"
 [lints.clippy]
 all = "warn"
-

@@ -152,6 +152,8 @@ fn frame(placements: &Placements, value: f64, collided: bool) -> DriveFrame {
         value,
         placements: Some(rows.collect()),
         collided,
+        // The contract permits a host that does not name the two components.
+        collision: None,
     }
 }
 

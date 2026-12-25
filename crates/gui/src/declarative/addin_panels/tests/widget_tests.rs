@@ -249,6 +249,7 @@ fn plot_of(kind: PlotSeriesKind) -> PanelControlSpec {
             y: numbers(2.),
             y_low: numbers(1.),
             y_high: numbers(3.),
+            ..Default::default()
         }]),
         reference_lines: Some(vec![PlotReferenceLine {
             axis: "y".into(),
