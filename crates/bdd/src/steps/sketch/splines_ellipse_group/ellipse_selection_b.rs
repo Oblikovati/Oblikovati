@@ -124,6 +124,8 @@ fn constraint_menu_offers_hide(world: &mut BddWorld) {
 }
 
 #[then("the ellipse remains visible in place")]
+#[then("the ellipse remains in place")]
+#[then("the construction ellipse remains in place")]
 fn ellipse_remains_in_place(world: &mut BddWorld) {
     ellipse_pick::remains(world);
 }

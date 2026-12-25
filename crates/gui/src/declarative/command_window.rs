@@ -94,6 +94,23 @@ impl DeclarativeCommandWindow {
         &self.input
     }
 
+    /// The text that the user types into the command line now; the status bar shows it also.
+    /// Text that stays there after the user went to a different window is no input.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::RouteDecision;
+    /// use oblikovati_gui::DeclarativeCommandWindow;
+    /// let mut cmd = DeclarativeCommandWindow::default();
+    /// assert_eq!(cmd.typed_alias(), None);
+    /// cmd.apply_route_decision(&RouteDecision::BeginCommandTyping { seed: Some('8') });
+    /// assert_eq!(cmd.typed_alias(), Some("8"));
+    /// ```
+    pub fn typed_alias(&self) -> Option<&str> {
+        let is_typing = self.had_keyboard || self.focus_input_next;
+        Some(self.input.as_str()).filter(|text| is_typing && !text.is_empty())
+    }
+
     /// Replace the command input buffer text.
     ///
     /// # Example

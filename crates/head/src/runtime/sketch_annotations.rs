@@ -73,15 +73,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// The lines of the dimensions that open an editor, in pixels.
-    pub(super) fn dimension_lines(&self) -> Vec<[[i32; 2]; 2]> {
+    /// The lines of the dimensions of the open sketch, in pixels, each with its dimension.
+    pub(super) fn dimension_lines(&self) -> Vec<(u64, [[i32; 2]; 2])> {
         let marks = self.mark_projection();
         let labels = self.frame.annotations.iter();
         let labels = labels.filter_map(|row| marks.label(row));
-        let lines = labels.filter(|label| label.edit.is_some());
+        let mut lines = Vec::new();
+        for label in labels {
+            let Some(edit) = &label.edit else { continue };
+            lines.extend(label.segments().map(|line| (edit.constraint, line)));
+        }
         lines
-            .flat_map(|label| label.segments().collect::<Vec<_>>())
-            .collect()
     }
 
     /// The relation marks of the open sketch that the window shows now.

@@ -116,7 +116,7 @@ fn press_f8(world: &mut BddWorld) {
     if world.is_sketch3d() {
         return crate::steps::sketch3d::common_steps::when_press_f8(world);
     }
-    common::invoke_tool(world, "Sketch.ThreePointArc");
+    common::tap_key_step(world, "F8");
 }
 
 #[then("a tangent glyph remains visible at the source-arc join")]

@@ -43,7 +43,7 @@ fn press_f9(world: &mut BddWorld) {
     if world.is_sketch3d() {
         return crate::steps::sketch3d::common_steps::when_press_f9(world);
     }
-    common::set_sketch_glyphs_visible(world, false);
+    common::tap_key_step(world, "F9");
 }
 
 #[then("constraint glyphs are visible")]
