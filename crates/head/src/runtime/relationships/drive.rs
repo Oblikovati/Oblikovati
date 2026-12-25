@@ -5,6 +5,7 @@
 use super::{
     definition::{saved_draft, value_text},
     id_of,
+    manipulator::JointFrame,
     modify::{Modify, Parameter, change, drivable},
 };
 use crate::runtime::DesktopRuntime;
@@ -170,6 +171,13 @@ fn path(from: f64, to: f64, step: f64) -> impl Iterator<Item = f64> {
     inner.chain(std::iter::once(to))
 }
 
+/// A change that the solver accepts, and what the window shows of it.
+pub(super) struct SolvedMotion {
+    pub(super) change: RelationshipChange,
+    pub(super) collides: bool,
+    pub(super) frame: Option<JointFrame>,
+}
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn open_drive(&mut self, key: RelationshipKey) -> Result<(), String> {
         let record = self.relationship_record(key)?;
@@ -321,7 +329,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let wanted = change(drive.key, &[(drive.parameter(), position)]);
         match self.try_motion(drive.assembly, wanted, drive.inputs.finds_collisions) {
-            Ok((change, collides)) => {
+            Ok(SolvedMotion {
+                change, collides, ..
+            }) => {
                 drive.position = position;
                 drive.change = Some(change);
                 if collides && !drive.collides {
@@ -346,7 +356,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         assembly: DocumentId,
         change: RelationshipChange,
         finds_collisions: bool,
-    ) -> Result<(RelationshipChange, bool), String> {
+    ) -> Result<SolvedMotion, String> {
         let solved = self
             .workspace
             .relationship_motion(assembly, &change, finds_collisions);
@@ -355,7 +365,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err("The other relationships do not permit this position".into());
         }
         self.show_scene_of(&picture);
-        Ok((change, solved.collides))
+        Ok(SolvedMotion {
+            change,
+            collides: solved.collides,
+            frame: solved.frame,
+        })
     }
 
     fn accept_drive(&mut self) -> Result<(), String> {
@@ -416,7 +430,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let modify = modify.filter(|modify| Some(modify.assembly) == front);
         commands.motion_window = match (drive, modify) {
             (Some(drive), _) => Some(GuiMotionWindow::Drive(drive.shown())),
-            (None, Some(modify)) => Some(GuiMotionWindow::Modify(modify.shown())),
+            (None, Some(modify)) => {
+                self.draw_manipulator(commands, &modify.manipulator);
+                Some(GuiMotionWindow::Modify(modify.shown()))
+            }
             (None, None) => None,
         };
     }

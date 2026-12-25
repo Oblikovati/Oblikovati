@@ -241,6 +241,7 @@ fn when_enter_angular_neg30_30(world: &mut BddWorld) {
         "Angular Start",
         "-30 deg",
     );
+    super::view_memory::assert_annotation(world, "-30.000 deg", super::view_memory::TURN);
     super::type_into_center(
         world,
         found[1].center().expect("Angular End"),

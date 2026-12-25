@@ -16,6 +16,7 @@ mod steps_when;
 mod steps_when_drive_modify;
 mod steps_when_extra;
 mod steps_when_origin_pick;
+mod view_memory;
 
 use a11y_cache::{
     assert_all_absent_cached as assert_all_widgets_absent, invalidate as invalidate_a11y_cache,
@@ -326,6 +327,7 @@ pub(super) fn open_place_joint(world: &mut BddWorld) {
     ensure_assembly_document(world);
     fast_click(world, "Joint");
     world.assembly.active_dialog = Some("Place Joint".into());
+    view_memory::remember_view(world, "Place Joint");
 }
 
 fn click_widgets_spaced(world: &mut BddWorld, nodes: &[crate::a11y::A11yNode]) {
@@ -392,6 +394,7 @@ pub(super) fn open_edit_joint(world: &mut BddWorld) {
     right_click_latest_joint(world);
     fast_click(world, "Edit");
     world.assembly.active_dialog = Some("Edit Joint".into());
+    view_memory::remember_view(world, "Edit Joint");
 }
 
 pub(super) fn open_drive_joint(world: &mut BddWorld) {
@@ -399,6 +402,7 @@ pub(super) fn open_drive_joint(world: &mut BddWorld) {
     right_click_latest_joint(world);
     fast_click(world, "Drive");
     world.assembly.active_dialog = Some("Drive Joint".into());
+    view_memory::remember_view(world, "Drive Joint");
 }
 
 pub(super) fn open_modify_joint(world: &mut BddWorld) {
@@ -406,6 +410,7 @@ pub(super) fn open_modify_joint(world: &mut BddWorld) {
     right_click_latest_joint(world);
     fast_click(world, "Modify");
     world.assembly.active_dialog = Some("Modify Joint".into());
+    view_memory::remember_view(world, "Modify Joint");
 }
 
 #[cfg(test)]

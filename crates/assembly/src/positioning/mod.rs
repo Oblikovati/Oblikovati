@@ -32,7 +32,9 @@ pub(crate) use constraint::{constraint_relation, directed_axis, mate_sense};
 pub(crate) use contradiction::Contradictions;
 pub(crate) use drive::{Drive, collides_after, contact_stops, preview};
 pub(crate) use health::assess;
-pub(crate) use joint::{JointModel, JointVariable, bounds, joint_freedom, joint_variables};
+pub(crate) use joint::{
+    JointModel, JointVariable, bounds, joint_frame, joint_freedom, joint_variables,
+};
 pub(crate) use model::Pin;
 pub(crate) use pose::{Pose, placed_point, point_in_component};
 pub(crate) use primitive::Primitive;

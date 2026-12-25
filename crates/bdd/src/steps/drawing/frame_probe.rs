@@ -14,6 +14,7 @@ const EDGE_COVERAGE_DEN: usize = 10;
 const LOGICAL_LABEL_HEIGHT_PX: f32 = 14.0;
 
 /// Decoded 8-bit RGBA viewport image for pixel assertions.
+#[derive(Clone, Debug)]
 pub(crate) struct RgbaImage {
     pub(crate) width: u32,
     pub(crate) height: u32,

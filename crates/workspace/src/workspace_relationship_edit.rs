@@ -22,6 +22,8 @@ pub struct RelationshipPreview {
     pub moved: Vec<(u64, Matrix)>,
     /// The relationships that the solver can no longer hold together with the others.
     pub conflicts: Vec<RelationshipKey>,
+    /// The place (cm) of the first origin of a joint, its axis, and the direction of the zero turn.
+    pub frame: Option<[[f64; 3]; 3]>,
     /// A moved component has a common volume with another one; only
     /// [`Workspace::relationship_motion`] examines this.
     pub collides: bool,
@@ -175,10 +177,15 @@ impl<F: DocumentFiles> Workspace<F> {
         let mut after = before.clone();
         let key = AssemblyCommandSlice::change_relationship(&mut after, sources, change)?;
         let known = unhealthy(before);
+        let frame = match key {
+            RelationshipKey::Joint(id) => AssemblyCommandSlice::joint_frame(&after, sources, id),
+            RelationshipKey::Constraint(_) => None,
+        };
         let solved = RelationshipPreview {
             key,
             moved: moved_components(before, &after)?,
             conflicts: unhealthy(&after).difference(&known).copied().collect(),
+            frame,
             collides: false,
         };
         Ok((solved, after))

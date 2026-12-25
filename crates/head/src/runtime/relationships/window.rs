@@ -2,7 +2,10 @@
 //! Place Constraint and Edit Constraint. Each change of the inputs is solved on a copy of the
 //! assembly, thus the window shows the result and the conflicts before the assembly changes.
 
-use super::{animation::Animation, definition::saved_draft, id_of, preview::PREVIEW_COLOR};
+use super::{
+    animation::Animation, definition::saved_draft, id_of, manipulator::Manipulator,
+    preview::PREVIEW_COLOR,
+};
 use crate::runtime::DesktopRuntime;
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::{DocumentId, DocumentKind};
@@ -39,6 +42,7 @@ pub(in crate::runtime) struct RelationshipWindow {
     /// The outlines of the components that move.
     pub(super) preview: Segments,
     pub(super) animation: Animation,
+    pub(super) manipulator: Manipulator,
     /// A selection that waits for the answer to a question.
     pending: Option<(GuiRelationshipSide, &'static str)>,
 }
@@ -179,7 +183,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiRelationshipAction::Change(draft) => {
                 self.frame.plays_joints_by_hand = draft.joint.plays_by_hand;
                 if let Some(window) = &mut self.frame.relationship {
-                    window.draft = Some(without_unusable(draft));
+                    let new = without_unusable(draft);
+                    if let Some(old) = window.draft.replace(new.clone()) {
+                        window.manipulator.follow(&old, &new);
+                    }
                 }
                 self.solve_relationship_draft();
                 Ok(())
@@ -398,6 +405,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.draw_lines(commands, *color, lines);
         }
         self.draw_lines(commands, PREVIEW_COLOR, &window.preview);
+        self.draw_manipulator(commands, &window.manipulator);
     }
 
     pub(in crate::runtime) fn draw_lines(

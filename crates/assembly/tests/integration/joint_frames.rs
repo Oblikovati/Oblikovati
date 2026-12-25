@@ -175,3 +175,20 @@ fn an_edit_keeps_the_offset_of_an_origin_on_the_same_geometry() {
     };
     assert_eq!(info.origin_one_x_offset, 0.25);
 }
+
+#[test]
+fn the_frame_of_a_joint_is_at_its_first_origin() {
+    let mut blocks = Blocks::new();
+    let request = blocks.request(METHOD_ASSEMBLY_JOINTS_ADD_RIGID);
+    blocks.change(&Change::Add(request)).unwrap();
+    let frame = |id: u64| {
+        let (document, sources) = (&blocks.assembly.document, &blocks.assembly.sources);
+        AssemblyCommandSlice::joint_frame(document, sources, id)
+    };
+    let [at, along, across] = frame(1).expect("the joint has its geometry");
+    near(at, UP);
+    near(along, UP);
+    let slope = (0..3).map(|axis| along[axis] * across[axis]).sum::<f64>();
+    assert!(slope.abs() < 1e-9, "{across:?} is not across {along:?}");
+    assert!(frame(2).is_none(), "the assembly has only one joint");
+}

@@ -5,7 +5,7 @@
 use super::{AssemblyCommandSlice, AssemblySources, RelationshipKey, wire};
 use crate::{
     document::AssemblyDocument,
-    positioning::{JointVariable, bounds, contact_stops},
+    positioning::{JointVariable, bounds, contact_stops, joint_frame},
     tolerances::LIMIT_TOL,
 };
 use oblikovati_api::wire::{
@@ -30,6 +30,24 @@ impl AssemblyCommandSlice {
         sources: &AssemblySources,
     ) -> Result<bool, DomainError> {
         contact_stops(before, after, &sources.components)
+    }
+
+    /// The place (cm) of the first origin of a joint, the axis of its motions, and the direction
+    /// where its turn is zero. None when the assembly does not have the joint or its geometry.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::{AssemblyCommandSlice, AssemblyDocument, AssemblySources};
+    /// let doc = AssemblyDocument::new(oblikovati_foundation::DocumentId::new(1).unwrap(), "A");
+    /// let sources = AssemblySources::default();
+    /// assert!(AssemblyCommandSlice::joint_frame(&doc, &sources, 1).is_none());
+    /// ```
+    pub fn joint_frame(
+        doc: &AssemblyDocument,
+        sources: &AssemblySources,
+        joint: u64,
+    ) -> Option<[[f64; 3]; 3]> {
+        joint_frame(doc, &sources.components, joint)
     }
 }
 

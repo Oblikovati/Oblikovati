@@ -263,7 +263,11 @@ fn area_has_color(world: &mut BddWorld, area: [i16; 4], color: [u8; 3], expected
 }
 
 /// The columns and the rows of the picture for an area of the screen.
-fn picture_area(world: &BddWorld, picture: &RgbaImage, area: [i16; 4]) -> [Range<u32>; 2] {
+pub(super) fn picture_area(
+    world: &BddWorld,
+    picture: &RgbaImage,
+    area: [i16; 4],
+) -> [Range<u32>; 2] {
     let nodes = world.query_widgets().unwrap_or_default();
     let window = world.shell.os_window.as_ref().map(|window| window.bounds);
     let client = client_bounds_from_nodes(&nodes, window);

@@ -8,6 +8,7 @@ mod answer;
 mod definition;
 mod drive;
 mod joint_inputs;
+mod manipulator;
 mod modify;
 mod preview;
 mod rows;

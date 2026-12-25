@@ -2,7 +2,10 @@
 //! Modify: a new value for a constraint or a new position for a joint without its whole window.
 //! Drive uses the same values.
 
-use super::definition::{saved_draft, value_text};
+use super::{
+    definition::{saved_draft, value_text},
+    manipulator::{JointFrame, Manipulator},
+};
 use crate::runtime::DesktopRuntime;
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::{GuiConstraintKind, GuiModifyField, GuiModifyWindow};
@@ -149,9 +152,31 @@ pub(in crate::runtime) struct Modify {
     change: Option<RelationshipChange>,
     refusal: String,
     wrong: Option<usize>,
+    pub(super) manipulator: Manipulator,
 }
 
 impl Modify {
+    /// The view shows the last values that the joint can have; `values` has only the changed ones.
+    fn show_values(&mut self, values: &[(Parameter, f64)], frame: Option<JointFrame>) {
+        let new = |own: &Parameter| {
+            let changed = values.iter().find(|(other, _)| other.slot == own.slot);
+            changed.map_or(own.value, |(_, value)| *value)
+        };
+        let motion = |unit: &str| {
+            let mut fields = self.fields.iter().map(|(own, _)| own);
+            let own = fields.find(|own| own.is_motion() && own.unit == unit);
+            own.map(new)
+        };
+        let (turn, slide) = (motion("deg"), motion("mm"));
+        self.manipulator = Manipulator {
+            frame,
+            motions: (turn.is_some(), slide.is_some()),
+            turn,
+            slide,
+            ..Manipulator::default()
+        };
+    }
+
     pub(super) fn shown(&self) -> GuiModifyWindow {
         let is_joint = matches!(self.key, RelationshipKey::Joint(_));
         let fields = self.fields.iter().enumerate();
@@ -189,6 +214,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             change: None,
             refusal: String::new(),
             wrong: None,
+            manipulator: Manipulator::default(),
         });
         self.solve_modify();
         Ok(())
@@ -212,7 +238,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Ok(values) => {
                 let wanted = change(window.key, &values);
                 match self.try_motion(window.assembly, wanted, false) {
-                    Ok((change, _)) => window.change = Some(change),
+                    Ok(solved) => {
+                        window.change = Some(solved.change);
+                        window.show_values(&values, solved.frame);
+                    }
                     Err(reason) => window.refusal = reason,
                 }
             }
