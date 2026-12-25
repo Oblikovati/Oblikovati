@@ -5,7 +5,7 @@
 use super::{baseline::BaselineRun, pick::SheetPick, sheet_menu::SheetMenu, view_panels::fence};
 use crate::runtime::DesktopRuntime;
 use oblikovati_gui::{
-    GuiDimensionChange, GuiDrawingSheetAction as Sheet, GuiSheetMark, GuiSheetMarkShape,
+    GuiDrawingSheetAction as Sheet, GuiSheetDimensionChange, GuiSheetMark, GuiSheetMarkShape,
     GuiSheetPick, GuiShellAction, GuiViewportMenuRow as Row,
 };
 use oblikovati_workspace::DocumentFiles;
@@ -125,7 +125,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let action = Sheet::ChangeDimension {
                 drawing: click.drawing,
                 dimension: name.clone(),
-                change: GuiDimensionChange::AddMember,
+                change: GuiSheetDimensionChange::AddMember,
             };
             rows.push(Row::new("Add Member", GuiShellAction::DrawingSheet(action)));
         }

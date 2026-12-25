@@ -5,8 +5,8 @@ use super::{GRIP_MM, SheetToolState, baseline::BaselineRun, pick::SheetPick};
 use crate::runtime::{DesktopRuntime, shell_actions::WireRequest};
 use oblikovati_api::wire::{DeleteDimensionArgs, METHOD_DRAWING_DIMENSIONS_DELETE};
 use oblikovati_gui::{
-    GuiDimensionChange as Change, GuiDrawingSheetAction as Sheet, GuiSheetMark, GuiSheetMarkShape,
-    GuiShellAction, GuiViewportMenuRow as Row,
+    GuiDrawingSheetAction as Sheet, GuiSheetDimensionChange as Change, GuiSheetMark,
+    GuiSheetMarkShape, GuiShellAction, GuiViewportMenuRow as Row,
 };
 use oblikovati_workspace::DocumentFiles;
 
