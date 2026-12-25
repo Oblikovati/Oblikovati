@@ -13,7 +13,7 @@ use crate::runtime::tests::{
 };
 use oblikovati_api::wire::*;
 use oblikovati_command_core::PanelValue;
-use oblikovati_foundation::{PlanarArc, PlanarCurve, SheetScene};
+use oblikovati_foundation::{PlanarArc, PlanarCurve, SheetScene, SheetSketchShape};
 use oblikovati_gui::{
     GuiDrawingSheetAction, GuiSheetDrag, GuiSheetTool, GuiShellAction, PropertyPanelEvent,
 };
@@ -326,13 +326,12 @@ fn placed_commands_add_one_annotation() {
 fn a_chamfer_note_measures_along_the_reference_edge() {
     let _lease = crate::test_context::acquire();
     let (mut rt, _) = block_drawing();
-    rt.start_command("Drawing.StartSketch").unwrap();
-    click_sheet(&mut rt, [100.0, 150.0]);
-    rt.start_command("Drawing.SketchLine").unwrap();
-    for at in [[88.0, 145.0], [98.0, 155.0]] {
-        click_sheet(&mut rt, at);
-    }
-    rt.start_command("Drawing.FinishSketch").unwrap();
+    // Clicks have the resolution of a pixel, thus the exact chamfer does not come from clicks.
+    let sketch = rt.workspace.start_view_sketch("Front").unwrap();
+    let chamfer = [[88.0, 145.0], [98.0, 155.0]];
+    rt.workspace
+        .draw_in_view_sketch(("Front", &sketch), SheetSketchShape::Line, chamfer)
+        .unwrap();
     rt.start_command("Drawing.ChamferNote").unwrap();
     for at in [[94.0, 151.0], [104.0, 140.0]] {
         click_sheet(&mut rt, at);
