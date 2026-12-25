@@ -102,7 +102,8 @@ impl<'a> RepresentationRows<'a> {
         let mark = if row.active { " (Active)" } else { "" };
         let text = format!("{}{mark}###row", row.label);
         ui.choice_row_config(text).selected(row.active).build();
-        crate::accessibility::record_tree_item(ui, row.label, true);
+        let role = crate::GuiAccessibleRole::TreeItem;
+        crate::accessibility::record_last_item_checked(ui, role, row.label, true, Some(row.active));
         let opened = ui.is_item_hovered() && ui.is_mouse_double_clicked(MouseButton::Left);
         if opened && !row.active {
             actions.push(self.action(row.activate.clone()));
@@ -153,9 +154,7 @@ impl<'a> RepresentationRows<'a> {
             actions.push(self.action(GuiBrowserChoice::SavePartViewCamera(view.id)));
         }
         let item = self.ui.menu_row_config("Lock").selected(view.locked);
-        let chosen = item.enabled(free).build();
-        crate::accessibility::record_list_item(self.ui, "Lock", free);
-        if chosen {
+        if item.enabled(free).build() {
             actions.push(self.action(GuiBrowserChoice::LockPartView {
                 id: view.id,
                 locked: !view.locked,

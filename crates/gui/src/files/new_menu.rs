@@ -42,9 +42,9 @@ impl GuiDocumentFiles {
             "Weldment",
             "Weldment templates are not available in this build.",
         );
-        ui.menu("Drawing", || {
+        if let Some(_drawing) = ui.sub_menu("Drawing") {
             self.new_kind(ui, "Choose drawing template", GuiTemplateKind::Drawing);
-        });
+        }
         self.new_kind(ui, "Part", GuiTemplateKind::Part);
         self.new_kind(ui, "Sheet Metal", GuiTemplateKind::SheetMetal);
         self.new_kind(ui, "Presentation", GuiTemplateKind::Presentation);

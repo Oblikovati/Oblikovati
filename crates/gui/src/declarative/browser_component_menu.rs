@@ -128,9 +128,7 @@ impl ComponentRows<'_> {
         can_change: bool,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let list = self.ui.begin_menu_with_enabled("BOM Structure", can_change);
-        crate::accessibility::record_list_item(self.ui, "BOM Structure", can_change);
-        let Some(_list) = list else {
+        let Some(_list) = self.ui.sub_menu_enabled("BOM Structure", can_change) else {
             return;
         };
         let default = format!("Default ({})", structure_name(&row.bom_default));

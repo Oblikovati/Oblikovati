@@ -394,16 +394,17 @@ impl OrientationControl {
             }
         }
         Self::lock_row(ui, state, actions);
-        ui.menu("Set Current View as", || {
-            for row in ["Top", "Front"] {
-                muted_row(ui, row);
-            }
-        });
-        ui.menu("Set Current View as Home", || {
-            for row in ["Fixed Distance", "Fit to View"] {
-                muted_row(ui, row);
-            }
-        });
+        for (menu, rows) in [
+            ("Set Current View as", ["Top", "Front"]),
+            (
+                "Set Current View as Home",
+                ["Fixed Distance", "Fit to View"],
+            ),
+        ] {
+            let open = ui.sub_menu(menu);
+            let shown = rows.into_iter().filter(|_| open.is_some());
+            shown.for_each(|row| muted_row(ui, row));
+        }
         if ui.menu_row("Options") {
             self.options.request();
         }

@@ -305,9 +305,7 @@ fn draw_group(
     group: &GuiViewportMenuRow,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let opened = ui.begin_menu_with_enabled(&group.label, group.enabled);
-    let role = crate::GuiAccessibleRole::Button;
-    crate::accessibility::record_last_item(ui, role, &group.label, group.enabled);
+    let opened = ui.sub_menu_enabled(&group.label, group.enabled);
     if opened.is_some() {
         for row in &group.rows {
             draw_row(ui, state, row, actions);

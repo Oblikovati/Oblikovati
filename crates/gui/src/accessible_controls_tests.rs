@@ -133,7 +133,10 @@ fn only_the_open_page_tab_is_checked() {
     assert_eq!(states(&widgets), expected);
 }
 
-const RAW_CONTROLS: [&str; 21] = [
+const RAW_CONTROLS: [&str; 24] = [
+    "ui.begin_menu_with_enabled(",
+    "ui.menu(",
+    "ui.menu_with_enabled(",
     "ui.menu_item(",
     "ui.menu_item_config(",
     "ui.checkbox(",
@@ -172,6 +175,16 @@ const TOLD_FIELD: [&str; 4] = [
     "record_last_value(",
 ];
 
+/// A row of a tree also has many options; a later call tells its name. The folder of the solids and
+/// its rows told nothing, thus no test and no screen reader could find a body (#4404).
+const RAW_ROWS: [&str; 2] = [".tree_node(", ".tree_node_config("];
+const TOLD_ROW: [&str; 4] = [
+    "record_tree_item(",
+    "record_last_item(",
+    "record_last_item_checked(",
+    "record_last_value(",
+];
+
 fn production_sources(folder: &Path, found: &mut Vec<PathBuf>) {
     let entries = std::fs::read_dir(folder).expect("source folder");
     for path in entries.map(|entry| entry.expect("source entry").path()) {
@@ -188,17 +201,17 @@ fn production_sources(folder: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
-/// Each raw field of `source` (without spaces) that no later call tells before the next field.
-fn untold_fields(source: &str) -> usize {
+/// Each `raw` control of `source` (without spaces) that no `telling` call follows before the next.
+fn untold(source: &str, raw: &[&str], telling: &[&str]) -> usize {
     let starts = |raw: &&str| {
         let found = source.match_indices(*raw);
         found.map(|(at, _)| at).collect::<Vec<_>>()
     };
-    let mut fields: Vec<usize> = RAW_FIELDS.iter().flat_map(starts).collect();
-    fields.sort_unstable();
-    fields.push(source.len());
-    let told = |text: &str| TOLD_FIELD.iter().any(|call| text.contains(call));
-    let pairs = fields.windows(2);
+    let mut controls: Vec<usize> = raw.iter().flat_map(starts).collect();
+    controls.sort_unstable();
+    controls.push(source.len());
+    let told = |text: &str| telling.iter().any(|call| text.contains(call));
+    let pairs = controls.windows(2);
     pairs
         .filter(|pair| !told(&source[pair[0]..pair[1]]))
         .count()
@@ -278,6 +291,23 @@ fn a_field_keeps_its_place_while_its_list_is_open() {
 
 #[test]
 fn production_code_tells_the_text_of_each_field() {
+    let silent = silent_sources(&RAW_FIELDS, &TOLD_FIELD);
+    assert!(
+        silent.is_empty(),
+        "expected tell_field after each field of: {silent:#?}"
+    );
+}
+
+#[test]
+fn production_code_tells_the_name_of_each_tree_row() {
+    let silent = silent_sources(&RAW_ROWS, &TOLD_ROW);
+    assert!(
+        silent.is_empty(),
+        "expected record_tree_item after each tree row of: {silent:#?}"
+    );
+}
+
+fn silent_sources(raw: &[&str], telling: &[&str]) -> Vec<PathBuf> {
     let mut sources = Vec::new();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     production_sources(&root, &mut sources);
@@ -293,10 +323,7 @@ fn production_code_tells_the_text_of_each_field() {
             .lines()
             .filter(|line| !line.trim_start().starts_with("//"));
         let code: String = code.flat_map(str::split_whitespace).collect();
-        untold_fields(&code) > 0
+        untold(&code, raw, telling) > 0
     });
-    assert!(
-        sources.is_empty(),
-        "expected tell_field after each field of: {sources:#?}"
-    );
+    sources
 }
