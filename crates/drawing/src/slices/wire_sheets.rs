@@ -405,8 +405,18 @@ fn annotation_table_or_dim_details(
         } => ("customTable", "", h.len() + r.len() + 3, r.len()),
         A::PartsList { .. } => ("partsList", "", 0, 0),
         A::Dimension(d) => ("generalDimension", &d.name, 3, 0),
-        A::OrdinateOrigin(o) => ("ordinateOrigin", &o.name, 2, 0),
-        A::OrdinateDimension(d) => ("ordinateDimension", &d.name, 1, 0),
+        A::OrdinateOrigin(o) => {
+            let curves = if o.indicator_visible { 3 } else { 0 };
+            ("ordinateOrigin", &o.name, curves, 0)
+        }
+        A::OrdinateDimension(d) => {
+            let curves = if d.set_options.continuous_running {
+                3
+            } else {
+                1
+            };
+            ("ordinateDimension", &d.name, curves, 0)
+        }
         A::GeneralTable(t) => ("generalTable", &t.title, t.columns.len(), t.rows.len()),
         _ => ("annotation", "", 0, 0),
     }

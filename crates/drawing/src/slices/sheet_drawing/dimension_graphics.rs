@@ -27,6 +27,9 @@ struct DimensionInk<'a> {
     text: String,
 }
 
+/// The tail of an outside arrow, as a number of arrow lengths.
+const TAIL_ARROWS: f64 = 2.0;
+
 /// Draw one dimension with the values that it has now.
 pub(in crate::slices) fn draw_dimension(
     pen: &mut dyn SheetPen,
@@ -74,9 +77,32 @@ impl DimensionInk<'_> {
             self.extension(pen, end, foot);
         }
         let styles = self.arrow_styles();
-        self.arrow(pen, feet[0], feet[1], styles[0]);
-        self.arrow(pen, feet[1], feet[0], styles[1]);
+        let inside = [
+            self.dimension.first_arrowhead_inside,
+            self.dimension.second_arrowhead_inside,
+        ];
+        for (k, style) in styles.into_iter().enumerate() {
+            self.end_arrow(pen, [feet[k], feet[1 - k]], style, inside[k]);
+        }
         self.line_around_text(pen, feet, along);
+    }
+
+    /// An arrow outside the extension lines points back to its line, on a tail of its own.
+    fn end_arrow(
+        &self,
+        pen: &mut dyn SheetPen,
+        [tip, other]: [Point; 2],
+        style: DrawingArrowheadStyle,
+        is_inside: bool,
+    ) {
+        let away = unit(other, tip).filter(|_| !is_inside);
+        let Some(away) = away else {
+            self.arrow(pen, tip, other, style);
+            return;
+        };
+        let tail = shifted(tip, away, TAIL_ARROWS * self.style.arrow_size_mm);
+        pen.line(self.ink, tip, tail);
+        self.arrow(pen, tip, tail, style);
     }
 
     fn direction(&self, [start, end]: [Point; 2]) -> Option<Point> {

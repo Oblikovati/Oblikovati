@@ -61,12 +61,7 @@ impl<'a> SheetPainter<'a> {
                 [0, 1].map(|k| high[k].max(end[k])),
             ]
         });
-        // A level line has no height, and a reader ignores a place without a size.
-        record(
-            "Command Preview",
-            min.map(|low| low - 0.5),
-            max.map(|high| high + 0.5),
-        );
+        record_line("Command Preview", min, max);
     }
 
     pub(super) fn paint_selection(&self, scene: &SheetScene, item: &str) {
@@ -83,12 +78,20 @@ impl<'a> SheetPainter<'a> {
                     self.list.add_rect(min, max, MARK).thickness(1.5).build();
                 }
                 GuiSheetMarkShape::NameOnly => {}
+                GuiSheetMarkShape::Text => {
+                    let color = colour(SheetInk::Dimension);
+                    self.list.add_text(
+                        [min[0], max[1] - self.ui.text_line_height()],
+                        color,
+                        &mark.name,
+                    );
+                }
                 GuiSheetMarkShape::Direction(towards) => {
                     let [tip, a, b] = triangle(min, max, towards);
                     self.list.add_triangle(tip, a, b, MARK).filled(true).build();
                 }
             }
-            record(&mark.name, min, max);
+            record_line(&mark.name, min, max);
         }
     }
 
@@ -141,6 +144,11 @@ impl<'a> SheetPainter<'a> {
             record("Text Grip", low, high);
         }
     }
+}
+
+/// A level line has no height, and a reader ignores a place without a size.
+fn record_line(name: &str, min: [f32; 2], max: [f32; 2]) {
+    record(name, min.map(|low| low - 0.5), max.map(|high| high + 0.5));
 }
 
 fn record(name: &str, min: [f32; 2], max: [f32; 2]) {

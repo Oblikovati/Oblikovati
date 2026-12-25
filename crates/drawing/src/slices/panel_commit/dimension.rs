@@ -4,7 +4,8 @@
 use super::PanelInput;
 use crate::{
     model::{
-        DrawingDimensionDefinition, DrawingDocument, DrawingInspectionShape, DrawingToleranceMethod,
+        DrawingDimensionDefinition, DrawingDocument, DrawingInspectionShape,
+        DrawingToleranceMethod, hole_deviations_mm,
     },
     slices::{
         spec_table_annotations::{GENERAL_DIMENSION_SPEC, PRECISIONS},
@@ -50,6 +51,14 @@ fn panel_values(
     let values = [
         ("text", text(&from.text_template)),
         ("hide_value", PanelValue::Toggle(from.hide_dimension_value)),
+        (
+            "model_value",
+            text(&from.model_value_in_style_units(&style).to_string()),
+        ),
+        (
+            "overridden",
+            PanelValue::Toggle(from.override_displayed_value),
+        ),
         ("override", text(&from.displayed_value_override)),
         ("tolerance", choice(from.tolerance_method.label())),
         (
@@ -60,6 +69,17 @@ fn panel_values(
             "lower",
             PanelValue::Expression(from.lower_tolerance.to_string()),
         ),
+        ("hole", choice(&from.hole_fit)),
+        ("shaft", choice(&from.shaft_fit)),
+        (
+            "first_inside",
+            PanelValue::Toggle(from.first_arrowhead_inside),
+        ),
+        (
+            "second_inside",
+            PanelValue::Toggle(from.second_arrowhead_inside),
+        ),
+        ("inspected", PanelValue::Toggle(from.inspection_enabled)),
         ("precision", choice(PRECISIONS[places])),
         ("shape", choice(shape_label(from.inspection_shape))),
         ("label", text(&from.inspection_label)),
@@ -90,6 +110,8 @@ pub(super) fn edit(
     apply_text(&mut dimension, input)?;
     apply_tolerance(&mut dimension, input)?;
     apply_inspection(&mut dimension, input)?;
+    dimension.first_arrowhead_inside = input.is_checked("first_inside")?;
+    dimension.second_arrowhead_inside = input.is_checked("second_inside")?;
     let name = dimension.name.clone();
     doc.update_drawing_dimension(sheet, dimension)
         .map_err(|cause| wire_err("editDimension", cause))?;
@@ -108,7 +130,11 @@ fn apply_text(
     dimension.text_template = text.to_owned();
     dimension.hide_dimension_value = input.is_checked("hide_value")?;
     dimension.displayed_value_override = input.shown("override")?.to_owned();
-    dimension.override_displayed_value = !dimension.displayed_value_override.is_empty();
+    dimension.override_displayed_value = input.is_checked("overridden")?;
+    if dimension.override_displayed_value && dimension.displayed_value_override.trim().is_empty() {
+        let expected = "a text for the displayed value, got an empty one";
+        return Err(wire_err("displayedValue", expected));
+    }
     Ok(())
 }
 
@@ -121,12 +147,50 @@ fn apply_tolerance(
     let method = methods.find(|method| method.label() == label);
     dimension.tolerance_method = method
         .ok_or_else(|| wire_err("tolerance", format!("a method of the list, got {label:?}")))?;
+    apply_fit(dimension, input)?;
     dimension.upper_tolerance = limit(input, "upper")?;
     dimension.lower_tolerance = limit(input, "lower")?;
-    let shown = input.shown("precision")?;
+    dimension.precision = Some(places_of(input.shown("precision")?)?);
+    Ok(())
+}
+
+/// The number of decimal places of a label of the list.
+pub(in crate::slices) fn places_of(shown: &str) -> Result<u8, DomainError> {
     let places = PRECISIONS.iter().position(|label| *label == shown);
     let expected = || wire_err("precision", format!("one of {PRECISIONS:?}, got {shown:?}"));
-    dimension.precision = Some(places.ok_or_else(expected)? as u8);
+    Ok(places.ok_or_else(expected)? as u8)
+}
+
+/// Give one field of the editor that the menu of a dimension also has.
+pub(in crate::slices) fn apply_display(
+    dimension: &mut DrawingDimensionDefinition,
+    field: &str,
+    value: &PanelValue,
+) -> Result<(), DomainError> {
+    match (field, value) {
+        ("precision", PanelValue::Choice(label)) => dimension.precision = Some(places_of(label)?),
+        ("first_inside", PanelValue::Toggle(on)) => dimension.first_arrowhead_inside = *on,
+        ("second_inside", PanelValue::Toggle(on)) => dimension.second_arrowhead_inside = *on,
+        _ => {
+            let expected = format!("a precision or an arrowhead, got {field:?} = {value:?}");
+            return Err(wire_err("dimensionSet", expected));
+        }
+    }
+    Ok(())
+}
+
+fn apply_fit(
+    dimension: &mut DrawingDimensionDefinition,
+    input: &PanelInput,
+) -> Result<(), DomainError> {
+    dimension.hole_fit = input.shown("hole")?.to_owned();
+    dimension.shaft_fit = input.shown("shaft")?.to_owned();
+    let (hole, size) = (&dimension.hole_fit, dimension.model_value_mm);
+    if dimension.tolerance_method.has_fit() && hole_deviations_mm(hole, size).is_none() {
+        let expected = "a hole class for a size above 0 mm and up to 500 mm";
+        let cause = format!("{expected}, got {hole:?} at {size} mm");
+        return Err(wire_err("fit", cause));
+    }
     Ok(())
 }
 
@@ -145,7 +209,6 @@ fn apply_inspection(
 ) -> Result<(), DomainError> {
     let label = input.shown("shape")?;
     let shapes = [
-        DrawingInspectionShape::None,
         DrawingInspectionShape::Rounded,
         DrawingInspectionShape::Angular,
     ];
@@ -154,7 +217,10 @@ fn apply_inspection(
         .find(|shape| shape_label(*shape) == label);
     let expected = || wire_err("inspection", format!("a shape of the list, got {label:?}"));
     dimension.inspection_shape = shape.ok_or_else(expected)?;
-    dimension.inspection_enabled = dimension.inspection_shape != DrawingInspectionShape::None;
+    dimension.inspection_enabled = input.is_checked("inspected")?;
+    if !dimension.inspection_enabled {
+        dimension.inspection_shape = DrawingInspectionShape::None;
+    }
     dimension.inspection_label = input.shown("label")?.to_owned();
     dimension.inspection_rate = input.shown("rate")?.to_owned();
     Ok(())
@@ -162,8 +228,8 @@ fn apply_inspection(
 
 fn shape_label(shape: DrawingInspectionShape) -> &'static str {
     match shape {
-        DrawingInspectionShape::None => "None",
-        DrawingInspectionShape::Rounded => "Rounded",
+        // A dimension without a frame starts with the first shape of the list.
+        DrawingInspectionShape::None | DrawingInspectionShape::Rounded => "Rounded",
         DrawingInspectionShape::Angular => "Angular",
     }
 }

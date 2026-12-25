@@ -42,6 +42,9 @@ const ALIGNMENTS: [(&str, GuiViewAlignment); 3] = [
     ("In Position", GuiViewAlignment::InPosition),
 ];
 
+/// The wheel and the middle button move the sheet. It has no mode for the left button, no list
+/// of earlier views, and no help page yet.
+const LATER_SHEET_COMMANDS: [&str; 4] = ["Zoom", "Pan", "Previous View", "How To"];
 const LATER_NOTE_COMMANDS: [&str; 2] = ["Edit Unit Attributes", "Edit Text Style"];
 const LATER_LEADER_COMMANDS: [&str; 5] = [
     "Edit Unit Attributes",
@@ -67,7 +70,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 Some(menu) => Some(menu),
                 None => match self.callout_menu(click) {
                     Some(menu) => Some(menu),
-                    None => self.view_menu(click)?,
+                    None => match self.dimension_menu(click) {
+                        Some(menu) => Some(menu),
+                        None => match self.ordinate_menu_at(click) {
+                            Some(menu) => Some(menu),
+                            None => self.view_menu(click)?,
+                        },
+                    },
                 },
             },
         };
@@ -96,7 +105,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 ("OK", tool.panel_spec().is_valid())
             }
             Some(_) => return None,
-            None => ("Continue", self.frame.sheet_tool.can_finish()?),
+            // The dimensions that the user placed stay on the sheet.
+            None if self.runs_general_dimension() => ("OK", true),
+            None => match &self.frame.sheet_tool.baseline {
+                Some(run) => run.finish_row(self.frame.sheet_tool.picks.len()),
+                None => ("Continue", self.frame.sheet_tool.can_finish()?),
+            },
         };
         let finish = GuiShellAction::DrawingSheet(Sheet::FinishCommand { drawing });
         let finish = Row {
@@ -105,8 +119,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let cancel = Row::new("Cancel", GuiShellAction::RunCommand("Tool.Cancel".into()));
         let mut rows = self.leader_rows(drawing);
+        rows.extend(self.dimension_command_rows(drawing));
         let zoom_all = GuiShellAction::RunCommand("View.ZoomAll".into());
-        rows.push(Row::new("Zoom All", zoom_all));
+        rows.push(Row::new("Zoom All", zoom_all.clone()));
+        rows.extend(LATER_SHEET_COMMANDS.map(|label| Row {
+            enabled: false,
+            ..Row::new(label, zoom_all.clone())
+        }));
         Some((vec![sector(EAST, finish), sector(WEST, cancel)], rows))
     }
 

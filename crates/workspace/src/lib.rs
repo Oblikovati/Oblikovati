@@ -12,8 +12,11 @@ mod derived_sources;
 mod derived_tables;
 mod design_view_display;
 mod dispatch;
+mod drawing_baseline;
+mod drawing_dimension_set;
 mod drawing_items;
 mod drawing_models;
+mod drawing_ordinate;
 mod drawing_save;
 mod drawing_section_line;
 mod drawing_sheet_scene;
@@ -129,12 +132,12 @@ mod workspace_unit_tests;
 pub use client_graphics::{DrawnGraphic, DrawnShape, GraphicsColors, GraphicsCorner, GraphicsPick};
 pub use derived_tables::ParameterLinkSource;
 pub use dispatch::{DispatchWakeup, OwnerDispatch, QueuedCaller, owner_dispatch};
-pub use drawing_views::DrawingViewLocation;
 pub use events::{DomainEvent, DomainEventBus};
 pub use host::{WorkspaceHost, decode_wire_arguments, encode_wire_reply};
 pub use oblikovati_assembly::{
     PatternLayout, RelationshipChange, RelationshipKey, RelationshipRecord, RelationshipRequest,
 };
+pub use oblikovati_drawing::BaselineLayout;
 pub use oblikovati_parameters::ParameterSheet;
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};
 pub use preferences::ApplicationOptions;

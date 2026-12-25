@@ -2,6 +2,8 @@
 //! What one field of a panel does to the other fields: a value that follows, or a field that the
 //! user cannot change now (#4434).
 
+use crate::model::DrawingToleranceMethod;
+
 use super::{sheet_paper, spec_view_fields::DEPTH_PICKS, view_panel};
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec, ToolLaunchMode};
 use std::collections::BTreeMap;
@@ -12,6 +14,19 @@ type Values = BTreeMap<String, PanelValue>;
 pub(super) fn after_edit(command: &str, field: &str, before: &Values, values: &mut Values) {
     if command == "Drawing.AddSheet" && ["size", "orientation"].contains(&field) {
         sheet_paper::follow_paper(before, values);
+    }
+    if command == "Drawing.GeneralDimension" && field == "overridden" {
+        start_override(values);
+    }
+}
+
+/// The override starts with the value of the model, thus the user changes a number that is there.
+fn start_override(values: &mut Values) {
+    let is_on = values.get("overridden") == Some(&PanelValue::Toggle(true));
+    let is_empty =
+        matches!(values.get("override"), Some(PanelValue::Text(text)) if text.is_empty());
+    if let Some(value) = values.get("model_value").filter(|_| is_on && is_empty) {
+        values.insert("override".into(), value.clone());
     }
 }
 
@@ -26,6 +41,7 @@ pub(super) fn adapt(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode, values:
         "Drawing.BreakView" => adapt_break(panel, mode),
         "Drawing.BreakOutView" => adapt_break_out(panel, values),
         "Drawing.OverlayView" => adapt_overlay(panel, mode),
+        "Drawing.GeneralDimension" => adapt_dimension(panel),
         command if view_panel::makes_a_view(command) => view_panel::adapt(panel, mode),
         _ => {}
     }
@@ -69,6 +85,25 @@ fn adapt_overlay(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode) {
     panel.set_enabled("work_features", false);
     let shows_tangent = view_panel::is_checked(panel, "tangent");
     panel.set_enabled("foreshortened", shows_tangent);
+}
+
+fn adapt_dimension(panel: &mut PropertyPanelSpec) {
+    let mut methods = DrawingToleranceMethod::ALL.into_iter();
+    let method = methods.find(|it| view_panel::is_chosen(panel, "tolerance", it.label()));
+    let method = method.unwrap_or_default();
+    panel.set_enabled("model_value", false);
+    let is_overridden = view_panel::is_checked(panel, "overridden");
+    panel.set_enabled("override", is_overridden);
+    for (field, takes_value) in ["upper", "lower"].into_iter().zip(method.limits()) {
+        panel.set_enabled(field, takes_value);
+    }
+    for field in ["hole", "shaft"] {
+        panel.set_enabled(field, method.has_fit());
+    }
+    let is_inspected = view_panel::is_checked(panel, "inspected");
+    for field in ["shape", "label", "rate"] {
+        panel.set_enabled(field, is_inspected);
+    }
 }
 
 fn adapt_break(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode) {

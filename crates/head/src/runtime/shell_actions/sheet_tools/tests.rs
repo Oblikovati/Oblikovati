@@ -138,7 +138,7 @@ fn a_click_selects_the_end_the_curve_or_nothing() {
     assert_eq!((centre.at, centre.shape), ([100.0, 50.0], Shape::Point));
 }
 
-fn dimensions(rt: &mut Runtime) -> Vec<Value> {
+pub(super) fn dimensions(rt: &mut Runtime) -> Vec<Value> {
     let listed = call_wire(rt, METHOD_DRAWING_DIMENSIONS_LIST, json!({}));
     listed["dimensions"].as_array().cloned().unwrap_or_default()
 }
@@ -243,7 +243,7 @@ fn a_command_does_not_go_to_another_drawing() {
 fn enter_finishes_a_dimension_set() {
     let _lease = crate::test_context::acquire();
     let (mut rt, _) = block_drawing();
-    rt.start_command("Drawing.BaselineDimension").unwrap();
+    rt.start_command("Drawing.ChainDimension").unwrap();
     click_sheet(&mut rt, [80.0, 140.0]);
     press(&mut rt, &[ViewportPhysicalKey::Enter]);
     assert!(

@@ -128,6 +128,7 @@ fn the_dimension_panel_shows_and_changes_the_dimension() {
         PanelValue::Choice("Symmetric".into()),
     );
     set(&mut tool, "upper", PanelValue::Expression("0.05".into()));
+    set(&mut tool, "inspected", PanelValue::Toggle(true));
     set(&mut tool, "shape", PanelValue::Choice("Rounded".into()));
     DrawingCommandSlice::commit_panel(&mut doc, tool.as_ref(), None).unwrap();
     let after = doc.dimensions_on_sheet(0)[0];
@@ -139,4 +140,28 @@ fn the_dimension_panel_shows_and_changes_the_dimension() {
     set(&mut tool, "text", text("no value"));
     let refused = DrawingCommandSlice::commit_panel(&mut doc, tool.as_ref(), None);
     assert!(refused.unwrap_err().to_string().contains("no value"));
+}
+
+#[test]
+fn a_dimension_shows_a_fit_and_its_own_text() {
+    let mut doc = drawing_with_a_dimension("WIDTH");
+    let mut tool = DrawingCommandSlice::dimension_tool(&doc, "WIDTH").unwrap();
+    let is_enabled = |tool: &dyn InteractiveTool, field: &str| {
+        !tool.panel_spec().disabled_fields.contains(field)
+    };
+    assert!(!is_enabled(tool.as_ref(), "hole") && !is_enabled(tool.as_ref(), "override"));
+    tool.on_panel_edit(
+        "tolerance",
+        PanelValue::Choice("Limits/Fits - Show tolerance".into()),
+    );
+    tool.on_panel_edit("hole", PanelValue::Choice("H8".into()));
+    tool.on_panel_edit("first_inside", PanelValue::Toggle(false));
+    tool.on_panel_edit("overridden", PanelValue::Toggle(true));
+    assert!(is_enabled(tool.as_ref(), "hole") && is_enabled(tool.as_ref(), "override"));
+    assert!(!is_enabled(tool.as_ref(), "upper"));
+    DrawingCommandSlice::commit_panel(&mut doc, tool.as_ref(), None).unwrap();
+    let dimension = doc.dimensions_on_sheet(0)[0];
+    assert_eq!(dimension.hole_fit, "H8");
+    assert!(!dimension.first_arrowhead_inside && dimension.override_displayed_value);
+    assert!(!dimension.displayed_value_override.is_empty());
 }

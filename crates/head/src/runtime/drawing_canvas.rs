@@ -11,7 +11,7 @@ use oblikovati_api::types::{
 use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
 use oblikovati_foundation::FeatureId;
 use oblikovati_gui::{DrawingCanvasAction, DrawingPanelKind, DrawingViewHitBox};
-use oblikovati_workspace::{DocumentFiles, DrawingViewLocation};
+use oblikovati_workspace::DocumentFiles;
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 const DRAWING_PANEL_NODE: accesskit::NodeId = accesskit::NodeId(500);
@@ -105,17 +105,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let _res = rt.edit_drawing_view("Front");
     /// ```
     pub fn edit_drawing_view(&mut self, view_name: &str) -> Result<DrawingViewEditTarget, String> {
-        let view = self.named_drawing_view(view_name)?;
-        let target = DrawingViewEditTarget {
-            sheet_index: view.sheet_index,
-            view_index: view.view_index,
-            panel_kind: panel_kind_for_view_type(view.kind)?,
-        };
-        let target_id = FeatureId::new(view.ordinal).map_err(|err| {
-            format!(
-                "edit drawing view {view_name:?}: invalid feature id {}: {err}",
-                view.ordinal
-            )
+        let (target, ordinal) = self.named_drawing_view(view_name)?;
+        let target_id = FeatureId::new(ordinal).map_err(|err| {
+            format!("edit drawing view {view_name:?}: invalid feature id {ordinal}: {err}")
         })?;
         self.open_drawing_panel(target.panel_kind, ToolLaunchMode::Edit { target_id });
         self.status_message = format!("Editing drawing view {view_name}");
@@ -134,17 +126,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(true)
     }
 
-    fn named_drawing_view(&self, view_name: &str) -> Result<DrawingViewLocation, String> {
+    /// The place of a view for its panel, and its position in the drawing.
+    fn named_drawing_view(&self, view_name: &str) -> Result<(DrawingViewEditTarget, u64), String> {
         let views = self
             .workspace
             .active_drawing_views()
             .ok_or("edit drawing view: expected an active Drawing document")?;
-        views
-            .into_iter()
-            .find(|view| view.name == view_name)
-            .ok_or_else(|| {
-                format!("edit drawing view {view_name:?}: expected an existing view on the active drawing")
-            })
+        let view = views.into_iter().find(|view| view.name == view_name);
+        let view = view.ok_or_else(|| {
+            format!(
+                "edit drawing view {view_name:?}: expected an existing view on the active drawing"
+            )
+        })?;
+        let target = DrawingViewEditTarget {
+            sheet_index: view.sheet_index,
+            view_index: view.view_index,
+            panel_kind: panel_kind_for_view_type(view.kind)?,
+        };
+        Ok((target, view.ordinal))
     }
 
     /// Route one sheet-space click or double-click through [`oblikovati_gui::DrawingCanvasInteraction`].

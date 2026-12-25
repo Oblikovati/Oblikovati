@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Command specs of the notes, the tables, and the dimensions that a user puts on a sheet (#4399).
 
+use crate::model::{DrawingToleranceMethod as Method, HOLE_FITS, SHAFT_FITS};
+
 use super::{
     panel_commit::HEADINGS,
     spec::{DrawingSliceMeta, DrawingSliceSpec, FieldBlueprint, FieldLook, SectionBlueprint},
@@ -179,21 +181,29 @@ pub(super) const GENERAL_DIMENSION_SPEC: DrawingSliceSpec = DrawingSliceSpec {
     primary_quantity_id: None,
 };
 
-/// The methods with a value for the limits; a fit class needs a table of fits.
-pub(super) const TOLERANCE_METHODS: &[&str] = &[
-    "Default",
-    "Basic",
-    "Reference",
-    "Symmetric",
-    "Deviation",
-    "Limits - Stacked",
-    "Limits - Linear",
-    "MAX",
-    "MIN",
-];
+/// The labels of the methods, in the order of the model.
+pub(super) const TOLERANCE_METHODS: &[&str] = &{
+    let mut labels = [""; Method::ALL.len()];
+    let mut at = 0;
+    while at < labels.len() {
+        labels[at] = Method::ALL[at].label();
+        at += 1;
+    }
+    labels
+};
 
 /// The position in the list is the number of decimal places.
-pub(super) const PRECISIONS: &[&str] = &["0", "0.1", "0.12", "0.123", "0.1234"];
+pub(super) const PRECISIONS: &[&str] = &[
+    "0",
+    "0.1",
+    "0.12",
+    "0.123",
+    "0.1234",
+    "0.12345",
+    "0.123456",
+    "0.1234567",
+    "0.12345678",
+];
 
 const DIMENSION_SECTIONS: &[SectionBlueprint] = &[
     SectionBlueprint::new(
@@ -208,7 +218,9 @@ const DIMENSION_SECTIONS: &[SectionBlueprint] = &[
         "precision",
         "Precision and Tolerance",
         &[
-            FieldBlueprint::text("override", "Override Displayed Value"),
+            FieldBlueprint::text("model_value", "Model Value"),
+            FieldBlueprint::toggle("overridden", "Override Displayed Value", false),
+            FieldBlueprint::text("override", "Displayed Value"),
             FieldBlueprint::choice(
                 "tolerance",
                 "Tolerance Method",
@@ -217,16 +229,30 @@ const DIMENSION_SECTIONS: &[SectionBlueprint] = &[
             ),
             FieldBlueprint::quantity("upper", "Upper", Dimension::Unitless, "0"),
             FieldBlueprint::quantity("lower", "Lower", Dimension::Unitless, "0"),
+            FieldBlueprint::choice("hole", "Hole", HOLE_FITS, "H7"),
+            FieldBlueprint::choice("shaft", "Shaft", SHAFT_FITS, "g6"),
             FieldBlueprint::choice("precision", "Primary Unit", PRECISIONS, "0.12"),
         ],
-    ),
+    )
+    .closed(),
     SectionBlueprint::new(
         "inspection",
-        "Inspection Dimension",
+        "Inspection",
         &[
-            FieldBlueprint::choice("shape", "Shape", &["None", "Rounded", "Angular"], "None"),
+            FieldBlueprint::toggle("inspected", "Inspection Dimension", false),
+            FieldBlueprint::choice("shape", "Shape", &["Rounded", "Angular"], "Rounded"),
             FieldBlueprint::text("label", "Label"),
             FieldBlueprint::text("rate", "Inspection Rate"),
         ],
-    ),
+    )
+    .closed(),
+    SectionBlueprint::new(
+        "arrowheads",
+        "Options",
+        &[
+            FieldBlueprint::toggle("first_inside", "1st Arrowhead Inside", true),
+            FieldBlueprint::toggle("second_inside", "2nd Arrowhead Inside", true),
+        ],
+    )
+    .closed(),
 ];

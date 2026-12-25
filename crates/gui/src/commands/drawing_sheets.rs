@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! GUI shell actions for creating, navigating, copying, and deleting drawing sheets.
+
+use oblikovati_command_core::PanelValue;
+
 /// Actions dispatched by drawing sheet ribbon, browser, shortcut, and dialog controls.
 #[derive(Clone, Debug, PartialEq)]
 pub enum GuiDrawingSheetAction {
@@ -81,6 +84,33 @@ pub enum GuiDrawingSheetAction {
         drawing: u64,
         note: String,
     },
+    /// Open the editor of a dimension of the active sheet.
+    EditDimension {
+        drawing: u64,
+        dimension: String,
+    },
+    /// Give fields of a dimension new values, as in its editor.
+    SetDimension {
+        drawing: u64,
+        dimension: String,
+        fields: Vec<(&'static str, PanelValue)>,
+    },
+    /// Do a command of the menu of a dimension.
+    ChangeDimension {
+        drawing: u64,
+        dimension: String,
+        change: GuiDimensionChange,
+    },
+    /// Choose an option or a precision for an ordinate dimension and its set.
+    ChooseForOrdinates {
+        drawing: u64,
+        dimension: String,
+        row: &'static str,
+    },
+    /// Open the editor for each new dimension, or place new dimensions without it.
+    ToggleDimensionEditor {
+        drawing: u64,
+    },
     /// Take back the last point of the leader that the user places.
     RemoveLastPoint {
         drawing: u64,
@@ -141,6 +171,23 @@ pub enum GuiDrawingSheetAction {
         view: String,
         show: bool,
     },
+}
+
+/// The commands of the menu of a dimension. All of them except the last two need a baseline set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuiDimensionChange {
+    /// Measure the set from the far end of this member.
+    MakeOrigin,
+    /// The next clicks add members to the set.
+    AddMember,
+    DetachMember,
+    DeleteMember,
+    /// Put the lines of the set in equal steps.
+    Arrange,
+    /// Open the window for the text around the value.
+    Text,
+    /// The next click is the new place of the line and of the text.
+    Move,
 }
 
 /// How a view stays in line with a different view.

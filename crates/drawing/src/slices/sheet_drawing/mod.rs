@@ -47,7 +47,7 @@ pub(super) trait SheetPen {
     fn text(&mut self, text: SheetText);
 }
 
-/// The curves, the symbols, and the label of one view. The result is the corners of its curves.
+/// The curves, the symbols, and the label of one view. The result is the corners of all that it shows.
 pub(super) fn draw_view(
     pen: &mut dyn SheetPen,
     view: &DrawingBaseViewDefinition,
@@ -60,8 +60,7 @@ pub(super) fn draw_view(
         append_curve(SheetCurve { curve, hidden }, &mut symbols);
     }
     draw_curves(pen, &symbols, SheetInk::Symbol);
-    // A view without curves of its model is empty, also when it has an outline.
-    drawing_view_bounds(scene::points_of(geometry))?;
+    // The frame of a detail stays on the sheet without curves, thus the user can correct its fence.
     let shown = [geometry, &symbols].map(scene::points_of).concat();
     let bounds = drawing_view_bounds(shown)?;
     draw_overlays(pen, view, geometry);

@@ -30,5 +30,6 @@ pub use policy::{DISPLAY_MESH, modelling_policy};
 pub use projection::{DrawingProjectionService, ProjectedDrawingView};
 pub use shaded::ShadedDrawingTriangle;
 pub use slices::{
-    DRAWING_COMMAND_METHODS, DrawingCommandKind, DrawingCommandSlice, DrawingSheetModel,
+    BaselineLayout, DRAWING_COMMAND_METHODS, DrawingCommandKind, DrawingCommandSlice,
+    DrawingSheetModel,
 };

@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The commands of the menu that change a placed dimension or its baseline set (#4434).
+
+use super::{GRIP_MM, SheetToolState, baseline::BaselineRun, pick::SheetPick};
+use crate::runtime::{DesktopRuntime, shell_actions::WireRequest};
+use oblikovati_api::wire::{DeleteDimensionArgs, METHOD_DRAWING_DIMENSIONS_DELETE};
+use oblikovati_gui::{
+    GuiDimensionChange as Change, GuiDrawingSheetAction as Sheet, GuiSheetMark, GuiSheetMarkShape,
+    GuiShellAction, GuiViewportMenuRow as Row,
+};
+use oblikovati_workspace::DocumentFiles;
+
+const SET_COMMANDS: [(&str, Change); 5] = [
+    ("Make Origin", Change::MakeOrigin),
+    ("Add Member", Change::AddMember),
+    ("Detach Member", Change::DetachMember),
+    ("Delete Member", Change::DeleteMember),
+    ("Arrange", Change::Arrange),
+];
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    pub(super) fn is_in_baseline_set(&self, name: &str) -> bool {
+        self.workspace.baseline_layout(name).is_some()
+    }
+
+    /// The rows of the menu that change where a dimension is, or its set.
+    pub(super) fn dimension_change_rows(&self, drawing: u64, name: &str) -> Vec<Row> {
+        let row = |(label, change): (&str, Change)| {
+            let dimension = name.to_owned();
+            let action = Sheet::ChangeDimension {
+                drawing,
+                dimension,
+                change,
+            };
+            Row::new(label, GuiShellAction::DrawingSheet(action))
+        };
+        let mut rows = [("Text", Change::Text), ("Move Dimension", Change::Move)]
+            .map(row)
+            .to_vec();
+        if self.is_in_baseline_set(name) {
+            rows.extend(SET_COMMANDS.map(row));
+        }
+        rows
+    }
+
+    pub(in crate::runtime::shell_actions) fn change_dimension(
+        &mut self,
+        name: &str,
+        change: Change,
+    ) -> Result<(), String> {
+        self.dismiss_all_domain_panels(true);
+        self.frame.sheet_tool.end();
+        let changed = match change {
+            Change::MakeOrigin => self.workspace.make_baseline_origin(name),
+            Change::DetachMember => self.workspace.detach_baseline_member(name),
+            Change::Arrange => self.workspace.arrange_baseline_set(name),
+            Change::DeleteMember => {
+                let args = DeleteDimensionArgs { name: name.into() };
+                return self
+                    .run_request(&WireRequest::new(METHOD_DRAWING_DIMENSIONS_DELETE, &args)?);
+            }
+            Change::Text => return self.edit_dimension_text(name),
+            Change::AddMember | Change::Move => {
+                self.start_dimension_clicks(name, change)?;
+                self.show_sheet_prompt();
+                return Ok(());
+            }
+        };
+        changed.map_err(|cause| cause.to_string())?;
+        self.status_message = "Ready".into();
+        self.sync_display_from_workspace().map(drop)
+    }
+
+    /// The next click on the sheet belongs to this change.
+    fn start_dimension_clicks(&mut self, name: &str, change: Change) -> Result<(), String> {
+        if change == Change::Move {
+            self.frame.sheet_tool.moved_dimension = Some(name.to_owned());
+            return Ok(());
+        }
+        let baseline = self.workspace.baseline_layout(name);
+        let baseline = baseline.map(|(layout, origin)| BaselineRun::adding(layout, origin));
+        let ordinate = || {
+            let (layout, origin) = self.workspace.ordinate_layout(name)?;
+            Some(BaselineRun::adding(layout, origin).of_ordinates())
+        };
+        let missing = || format!("Add Member: expected a member of a set, got {name:?}");
+        let run = baseline.or_else(ordinate).ok_or_else(missing)?;
+        self.frame.sheet_tool.baseline = Some(run);
+        Ok(())
+    }
+
+    /// Put the moved dimension at a click; `false` when no dimension moves.
+    pub(super) fn place_moved_dimension(&mut self, pick: &SheetPick) -> bool {
+        let Some(name) = self.frame.sheet_tool.moved_dimension.take() else {
+            return false;
+        };
+        let moved = self.workspace.move_dimension(&name, pick.at);
+        let moved = moved.map_err(|cause| cause.to_string());
+        self.status_message = match moved.and_then(|()| self.sync_display_from_workspace()) {
+            Ok(_) => "Ready".into(),
+            Err(reason) => reason,
+        };
+        true
+    }
+
+    /// The lines of the selected dimension and of the one under the pointer, with their sets.
+    pub(super) fn highlighted_dimensions(&self) -> Vec<Vec<[f64; 2]>> {
+        let tool = &self.frame.sheet_tool;
+        let is_idle = tool.step().is_none() && self.workspace.repl().active_tool().is_none();
+        let hovered = tool.pointer.filter(|_| is_idle);
+        let hovered = hovered.and_then(|at| self.dimension_at(at));
+        let selected = tool.selected_dimension.clone().filter(|_| is_idle);
+        let mut lines: Vec<Vec<[f64; 2]>> = Vec::new();
+        for name in selected.into_iter().chain(hovered) {
+            let own = self.workspace.dimension_outlines(&name);
+            let new: Vec<_> = own
+                .into_iter()
+                .filter(|line| !lines.contains(line))
+                .collect();
+            lines.extend(new);
+        }
+        lines
+    }
+}
+
+impl SheetToolState {
+    pub(super) fn select_dimension(&mut self, name: Option<String>) {
+        self.selected_dimension = name;
+    }
+}
+
+/// A grip at each end of a highlighted dimension and at the ends of its line.
+pub(super) fn grips(lines: &[Vec<[f64; 2]>]) -> impl Iterator<Item = GuiSheetMark> {
+    lines.iter().flatten().map(|[x, y]| GuiSheetMark {
+        name: "Dimension Grip".into(),
+        bounds_mm: [[x - GRIP_MM, y - GRIP_MM], [x + GRIP_MM, y + GRIP_MM]],
+        shape: GuiSheetMarkShape::Boundary,
+    })
+}

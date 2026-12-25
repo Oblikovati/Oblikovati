@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exhaustive Drawing `FeatureSlice` / `CommandSlice` registry and `drawing.*` wire entrypoint.
 
+mod baseline;
+mod baseline_set;
 mod followed_dimensions;
 #[cfg(test)]
 mod followed_dimensions_tests;
 mod item_tools;
+mod ordinate;
 mod panel_commit;
 mod panel_rules;
 mod panel_tools;
@@ -39,6 +42,7 @@ mod wire_view_geom;
 mod wire_view_geom_tests;
 mod wire_views_ext;
 
+pub use baseline::BaselineLayout;
 pub use sheet_model::DrawingSheetModel;
 pub use wire::DRAWING_COMMAND_METHODS;
 

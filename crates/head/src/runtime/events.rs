@@ -325,6 +325,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     self.clear_active_sketch_for_part_feature();
                 }
                 self.on_panel_commit_ok(msg, keep_open);
+                self.continue_dimensions();
             }
             Err(err) => self.on_panel_commit_err(err),
         }

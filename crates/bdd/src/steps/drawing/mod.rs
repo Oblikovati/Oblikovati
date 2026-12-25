@@ -16,6 +16,7 @@ mod auxiliary_view;
 mod base_view;
 mod baseline_dimension;
 mod baseline_dimension_set;
+mod baseline_ui;
 mod break_out;
 mod break_view;
 mod crop_view;

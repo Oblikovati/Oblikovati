@@ -49,7 +49,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             Sheet::FinishCommand { drawing } => {
                 self.require_active(*drawing)?;
-                if !self.finish_leader_points() && !self.finish_sheet_points() {
+                if !self.finish_dimensions()
+                    && !self.finish_leader_points()
+                    && !self.finish_sheet_points()
+                {
                     self.commit_panel_tool(false);
                 }
                 Ok(())
@@ -92,6 +95,39 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Sheet::EditNote { drawing, note } => {
                 self.require_active(*drawing)?;
                 self.edit_sheet_text(note)
+            }
+            Sheet::EditDimension { drawing, dimension } => {
+                self.require_active(*drawing)?;
+                self.edit_sheet_dimension(dimension)
+            }
+            Sheet::SetDimension {
+                drawing,
+                dimension,
+                fields,
+            } => {
+                self.require_active(*drawing)?;
+                self.set_dimension(dimension, fields)
+            }
+            Sheet::ChangeDimension {
+                drawing,
+                dimension,
+                change,
+            } => {
+                self.require_active(*drawing)?;
+                self.change_dimension(dimension, *change)
+            }
+            Sheet::ChooseForOrdinates {
+                drawing,
+                dimension,
+                row,
+            } => {
+                self.require_active(*drawing)?;
+                self.choose_for_ordinates(dimension, row)
+            }
+            Sheet::ToggleDimensionEditor { drawing } => {
+                self.require_active(*drawing)?;
+                self.frame.places_dimension_only = !self.frame.places_dimension_only;
+                Ok(())
             }
             Sheet::RemoveLastPoint { drawing } => {
                 self.require_active(*drawing)?;

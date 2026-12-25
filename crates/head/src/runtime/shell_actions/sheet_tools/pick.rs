@@ -210,3 +210,15 @@ pub(super) fn foot_fraction([a, b]: [[f64; 2]; 2], at: [f64; 2]) -> f64 {
 pub(super) fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
     (b[0] - a[0]).hypot(b[1] - a[1])
 }
+
+/// The lines that show a selected edge or a selected circle.
+pub(super) fn selected_line(pick: &SheetPick) -> Option<Vec<[f64; 2]>> {
+    match pick.shape {
+        Shape::Line(line) => Some(line.to_vec()),
+        Shape::Round {
+            center,
+            closed: true,
+        } => Some(super::view_panels::fence(center, pick.at, false)),
+        _ => None,
+    }
+}
