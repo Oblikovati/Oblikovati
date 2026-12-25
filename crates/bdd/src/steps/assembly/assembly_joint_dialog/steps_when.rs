@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! When step bindings for Place/Edit Joint, Limits, orientation, and browser context menu (#4302).
 
-use super::steps_when_origin_pick::{cached_center_or_wait, pick_origin_for_occ};
+use super::steps_when_origin_pick::pick_origin_for_occ;
 use super::{
     corner_clicks::click_visible_corner, fast_click as click_widget_live, open_edit_joint,
     open_place_joint, replace_field_text,
@@ -63,6 +63,8 @@ fn click_joint_type_option_when_listed(world: &mut BddWorld, kind_name: &str) {
 }
 
 fn click_last_widget(world: &mut BddWorld, name: &str) {
+    // The rows of another tab or type have other places.
+    super::invalidate_a11y_cache();
     let nodes = super::a11y_cache::query_cached(world);
     if let Some(center) = nodes
         .iter()
@@ -93,11 +95,13 @@ fn when_hover_joint_ribbon(world: &mut BddWorld) {
     regex = r#"^(?:the user cancels Place Joint|the user cancels Edit Joint|the user cancels the joint|cancels Edit Joint)$"#
 )]
 fn when_cancel_joint_dialog(world: &mut BddWorld) {
+    // The list of the origins changes the place of the button, thus an earlier picture is wrong.
+    super::invalidate_a11y_cache();
     let nodes = super::a11y_cache::query_cached(world);
     let has_combo = nodes
         .iter()
         .any(|n| n.name.eq_ignore_ascii_case("Slider") && n.role.contains("list"));
-    let pt = cached_center_or_wait(world, &nodes, "Cancel", "Cancel center");
+    let pt = crate::steps::assembly::helpers::shown_center(world, "Cancel");
     super::invalidate_a11y_cache();
     world.click_at(pt).expect("click Cancel");
     if has_combo {
@@ -154,12 +158,10 @@ fn when_select_first_or_movable_origin(world: &mut BddWorld, step: &cucumber::gh
     regex = r#"^(?:the user selects an origin point on the second component occurrence|the user picks a corner on the second component|(?:the user )?selects an origin on the(?: already connected)? grounded occurrence)$"#
 )]
 fn when_select_second_or_grounded_origin(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    let idx = if step.value.contains("grounded") || step.value.contains("second component") {
-        0
-    } else {
-        1
-    };
-    if step.value.contains("picks a corner") {
+    // The first corner of the scenario is on the movable occurrence.
+    let picks_corner = step.value.contains("picks a corner");
+    let idx = usize::from(!picks_corner && !step.value.contains("grounded"));
+    if picks_corner {
         click_visible_corner(world, idx);
     } else {
         pick_origin_for_occ(world, None, idx);
@@ -215,6 +217,7 @@ fn when_open_limits_tab(world: &mut BddWorld) {
 }
 #[when(regex = r#"^(?:the user )?(?:checks Angular Start|checks Angular Start and Angular End)$"#)]
 fn when_check_angular_start(world: &mut BddWorld) {
+    // One check box turns both limits of a turn on.
     click_widget_live(world, "Start");
 }
 #[when(regex = r#"^(?:the user )?checks Angular End$"#)]
@@ -291,18 +294,21 @@ fn when_clear_linear_start_confirm(world: &mut BddWorld) {
     regex = r#"^(?:checks Linear End and enters 5 mm|enables the linear End limit and enters 5 mm)$"#
 )]
 fn when_enable_linear_end_5(world: &mut BddWorld) {
-    if world.find_widget("Linear End").is_err() {
-        click_widget_live(world, "Limits");
-    }
+    show_limits(world);
     click_last_widget(world, "End");
     replace_field_text(world, "Linear End", "5 mm");
 }
 
+fn show_limits(world: &mut BddWorld) {
+    if world.find_widget("Linear End").is_err() {
+        click_widget_live(world, "Limits");
+        let _ = wait_for_widget(world, "Linear End");
+    }
+}
+
 #[when(regex = r#"^enables [Ll]inear Start and enters (10|15) mm$"#)]
 fn when_enable_linear_start_val(world: &mut BddWorld, val: String) {
-    if world.find_widget("Linear Start").is_err() {
-        click_widget_live(world, "Limits");
-    }
+    show_limits(world);
     click_last_widget(world, "Start");
     replace_field_text(world, "Linear Start", &format!("{val} mm"));
     super::ensure_edit_joint_origins(world);

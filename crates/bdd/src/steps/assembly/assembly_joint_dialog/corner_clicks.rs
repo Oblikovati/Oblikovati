@@ -3,7 +3,10 @@
 
 use super::super::component_copy_view::click_place;
 use crate::{
-    steps::{assembly::helpers::list_occurrences, camera_view::Space},
+    steps::{
+        assembly::helpers::{list_occurrences, wait_for_widget},
+        camera_view::Space,
+    },
     world::BddWorld,
 };
 use oblikovati_api::{types::Point, wire::SetCameraArgs};
@@ -31,6 +34,13 @@ pub(super) fn click_corner(world: &mut BddWorld, occurrence: usize, corner: Corn
         panic!("corner {corner:?} of occurrence {occurrence}: expected its face to be visible, poses {poses:?}")
     });
     click_from(world, poses[occurrence].place(beside(corner)), sight);
+}
+
+/// Click a corner of the grounded first occurrence as the first origin, and confirm that it moves.
+pub(super) fn click_grounded_corner(world: &mut BddWorld, corner: Corner) {
+    click_corner(world, 0, corner);
+    let _ = wait_for_widget(world, "Joint Confirmation");
+    super::fast_click(world, "Yes");
 }
 
 /// Click the first corner of the top or of the bottom face that no solid hides.

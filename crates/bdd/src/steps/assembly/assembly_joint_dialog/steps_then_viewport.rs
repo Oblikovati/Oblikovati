@@ -6,8 +6,8 @@ use super::{
     latest_joint,
     steps_browser::assert_joint_entry,
     view_memory::{
-        SLIDE, TURN, assert_annotation, assert_driven, assert_moved, assert_preview,
-        assert_preview_changed, assert_view_has,
+        SLIDE, TURN, assert_annotation, assert_driven, assert_moved, assert_original_places,
+        assert_preview, assert_preview_changed, assert_view_has,
     },
 };
 use crate::{steps::shell::live_controls::eventually, world::BddWorld};
@@ -145,9 +145,9 @@ fn then_suppressed_joint_moved_nothing(world: &mut BddWorld) {
 }
 
 #[then("the component returns to its original visible pose")]
-fn then_edit_changed_no_pose(world: &mut BddWorld) {
+fn then_edit_restored_the_pose(world: &mut BddWorld) {
     assert_preview(world, false);
-    assert_moved(world, "Edit Joint", false);
+    assert_original_places(world, "Edit Joint");
 }
 
 #[then(regex = r#"^the ungrounded component (?:changes its visible position|visibly shifts)$"#)]

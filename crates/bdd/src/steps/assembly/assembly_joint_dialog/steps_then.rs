@@ -270,7 +270,11 @@ fn then_limits_tab_assertions(world: &mut BddWorld, step: &cucumber::gherkin::St
         super::fast_click(world, "Limits");
         super::wait_for_all_widgets(world, &["Angular Start", "Linear Start"])
     };
-    if s.contains("Linear limit controls are disabled") {
+    let is_pair = s.starts_with("both angular") || s.starts_with("both Angular Start");
+    if is_pair && s.contains("fields are enabled") {
+        super::enabled_field_center(world, "Angular Start");
+        super::enabled_field_center(world, "Angular End");
+    } else if s.contains("Linear limit controls are disabled") {
         assert!(!found[1].enabled, "expected Linear Start disabled");
     } else if s.contains("angular limit controls are disabled") {
         assert!(!found[0].enabled, "expected Angular Start disabled");

@@ -5,7 +5,7 @@
 use crate::{
     steps::{
         assembly::{
-            component_copy_view::{free_place, picture_area},
+            component_copy_view::{free_place, picture_area, uncover},
             component_copy_window::{PATIENCE, dialog_bounds},
             helpers::{list_occurrences, wait_for_widget},
             occurrence_selection::point_inside_bounds,
@@ -41,22 +41,41 @@ fn poses(world: &BddWorld) -> Vec<[f64; 16]> {
 /// Keep the places of the components when `window` opens.
 pub(super) fn remember_view(world: &mut BddWorld, window: &str) {
     let _ = wait_for_widget(world, window);
+    uncover_model(world);
     let view = JointView {
         poses: poses(world),
         picture: (window == "Drive Joint").then(|| quiet_picture(world)),
     };
     let views = &mut world.assembly.joint_views;
-    let _ = views.insert(window.to_owned(), view);
+    views.entry(window.to_owned()).or_default().push(view);
 }
 
-fn remembered(world: &BddWorld, window: &str) -> JointView {
-    let view = world.assembly.joint_views.get(window).cloned();
-    view.unwrap_or_else(|| panic!("{window}: expected that the scenario opened it before"))
+/// The window opens above the model, thus the user moves it before looking at the model.
+fn uncover_model(world: &mut BddWorld) {
+    let shell = world.shell.os_window.as_ref();
+    let [left, top, width, height] = shell.expect("a live window").bounds;
+    uncover(world, [left + width * 11 / 20, top + height / 2]);
+    super::invalidate_a11y_cache();
+}
+
+fn remembered<'a>(world: &'a BddWorld, window: &str) -> &'a [JointView] {
+    let views = world.assembly.joint_views.get(window);
+    views.unwrap_or_else(|| panic!("{window}: expected that the scenario opened it before"))
+}
+
+/// The accepted placements are those from before the first use of `window` in the scenario.
+pub(super) fn assert_original_places(world: &BddWorld, window: &str) {
+    assert_places(world, window, &remembered(world, window)[0].poses, false);
 }
 
 /// The accepted placements are different from those at the start of `window`, or equal to them.
 pub(super) fn assert_moved(world: &BddWorld, window: &str, expected: bool) {
-    let before = remembered(world, window).poses;
+    let last = remembered(world, window).last();
+    let before = &last.expect("one view for each use").poses;
+    assert_places(world, window, before, expected);
+}
+
+fn assert_places(world: &BddWorld, window: &str, before: &[[f64; 16]], expected: bool) {
     let has_moved = |now: &Vec<[f64; 16]>| {
         let mut cells = before.iter().flatten().zip(now.iter().flatten());
         now.len() != before.len() || cells.any(|(a, b)| (a - b).abs() > SAME_PLACE)
@@ -75,12 +94,23 @@ pub(super) fn assert_moved(world: &BddWorld, window: &str, expected: bool) {
 fn quiet_picture(world: &mut BddWorld) -> RgbaImage {
     let free = free_place(world);
     world.hover_at(free).expect("move the pointer away");
-    capture_framebuffer(world)
+    // The camera can still move to its new place, thus the picture is ready when it does not change.
+    let mut last = capture_framebuffer(world);
+    for _ in 0..20 {
+        std::thread::sleep(Duration::from_millis(150));
+        let now = capture_framebuffer(world);
+        if now.pixels == last.pixels {
+            break;
+        }
+        last = now;
+    }
+    last
 }
 
 /// The view shows the components at other places than when Drive opened, or at the same ones.
 pub(super) fn assert_driven(world: &mut BddWorld, expected: bool) {
-    let before = remembered(world, "Drive Joint").picture;
+    let last = remembered(world, "Drive Joint").last().cloned();
+    let before = last.and_then(|view| view.picture);
     let before = before.expect("a picture of the view from the start of Drive");
     let mut count = 0;
     for _ in 0..20 {
@@ -205,7 +235,11 @@ pub(super) fn assert_preview_changed(world: &mut BddWorld, goes_back: bool) {
     let now = settled_preview(world);
     let marks = &world.assembly.preview_marks;
     let last = marks.last().copied().flatten();
-    assert!(now.is_some(), "expected a preview in the view, got none");
+    // Without a motion there is no preview; the place before the first change can be such a one.
+    assert!(
+        goes_back || now.is_some(),
+        "expected a preview in the view, got none"
+    );
     assert!(
         !is_same_place(now, last),
         "preview: expected another place than {last:?}, got {now:?}"

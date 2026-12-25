@@ -22,9 +22,7 @@ use a11y_cache::{
     assert_all_absent_cached as assert_all_widgets_absent, invalidate as invalidate_a11y_cache,
     wait_for_all_cached as wait_for_all_widgets, wait_for_one_cached as wait_for_widget_cached,
 };
-pub(super) use joint_wire::{
-    add_joint_wire, preview_joint_drive_wire, update_joint_limits_wire, update_joint_state_wire,
-};
+pub(super) use joint_wire::{add_joint_wire, update_joint_limits_wire, update_joint_state_wire};
 
 use crate::{
     steps::assembly::helpers::{
@@ -122,12 +120,23 @@ pub(crate) fn type_into_center(world: &mut BddWorld, center: [i16; 2], field: &s
 pub(crate) fn replace_field_text(world: &mut BddWorld, field: &str, text: &str) {
     // A button can have the name of the field, thus the button does not show that the field is
     // ready (#4433).
-    let center = crate::wait::wait_for(super::component_copy_window::PATIENCE, || {
-        invalidate_a11y_cache();
-        super::assembly_constraint_dialog::actions::input_widget_center(world, field)
-    })
-    .unwrap_or_else(|| panic!("input field {field:?}: expected on the screen, found none"));
+    let center = enabled_field_center(world, field);
     type_into_center(world, center, field, text);
+}
+
+/// The keys for a disabled field would go to the command window.
+fn enabled_field_center(world: &BddWorld, field: &str) -> [i16; 2] {
+    let enabled = || {
+        invalidate_a11y_cache();
+        let nodes = world.query_widgets().ok()?;
+        let mut fields = nodes
+            .iter()
+            .filter(|node| ["text", "entry"].contains(&node.role.as_str()));
+        let own = fields.find(|node| node.name.eq_ignore_ascii_case(field) && node.enabled);
+        own?.center()
+    };
+    crate::wait::wait_for(super::component_copy_window::PATIENCE, enabled)
+        .unwrap_or_else(|| panic!("input field {field:?}: expected an enabled one, found none"))
 }
 
 pub(super) fn collapse_assembly_origin(world: &mut BddWorld) {
@@ -207,12 +216,16 @@ fn create_joint_at(
     label
 }
 
-/// Picks the movable then the grounded occurrence YZ plane in the browser.
 fn pick_joint_yz_planes(world: &mut BddWorld) {
+    pick_joint_planes(world, "YZ Plane");
+}
+
+/// Picks a plane of the movable occurrence, then the YZ plane of the grounded one, in the browser.
+fn pick_joint_planes(world: &mut BddWorld, movable: &str) {
     let occs = list_occurrences(world);
     let first = occs.get(1).or_else(|| occs.first()).expect("movable occ");
     let second = occs.first().expect("grounded occ");
-    let p1 = format!("YZ Plane ({})", first.name);
+    let p1 = format!("{movable} ({})", first.name);
     let p2 = format!("YZ Plane ({})", second.name);
     let planes = wait_for_all_widgets(world, &["Place Joint", &p1, &p2]);
     world

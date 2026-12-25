@@ -5,7 +5,11 @@ use super::{
     assert_all_widgets_absent, latest_joint, steps_then::wait_until_cached_or_live,
     wait_for_widget_cached as wait_for_widget,
 };
-use crate::{a11y::A11yNode, steps::shell::live_controls::eventually, world::BddWorld};
+use crate::{
+    a11y::{A11yNode, find_widget_by_name},
+    steps::shell::live_controls::eventually,
+    world::BddWorld,
+};
 use cucumber::then;
 
 /// The windows show three digits after the point.
@@ -119,6 +123,49 @@ fn then_drive_dialog_state(world: &mut BddWorld, step: &cucumber::gherkin::Step)
         return;
     }
     assert_drive_expanded_widgets(world, s);
+    assert_drive_values(world, s);
+}
+
+/// The position and the two fields have the values that the step names.
+fn assert_drive_values(world: &BddWorld, text: &str) {
+    for (name, wanted) in asked_values(text) {
+        eventually(text, || {
+            let nodes = world.query_widgets()?;
+            let shown = shown_value(&nodes, name);
+            match shown {
+                Some(shown) if (shown - wanted).abs() < SHOWN_DIGIT => Ok(()),
+                _ => Err(format!("{name}: expected {wanted}, got {shown:?}")),
+            }
+        });
+    }
+}
+
+fn shown_value(nodes: &[A11yNode], name: &str) -> Option<f64> {
+    if name == "Position" {
+        let mut labels = nodes.iter();
+        return labels.find_map(|node| first_number(node.name.strip_prefix("Position: ")?));
+    }
+    let mut fields = nodes.iter().filter(|node| node.name == name);
+    fields.find_map(|node| first_number(&node.value))
+}
+
+/// Read a text such as "Position and Start are 0 mm and End is 10 mm".
+fn asked_values(text: &str) -> Vec<(&str, f64)> {
+    let mut found = Vec::new();
+    let (mut names, mut sign) = (Vec::new(), 1.0);
+    for word in text.split_whitespace().map(|word| word.trim_matches(',')) {
+        match word {
+            "Position" | "Start" | "End" => names.push(word),
+            "minus" => sign = -1.0,
+            _ => {
+                if let Ok(number) = word.parse::<f64>() {
+                    found.extend(names.drain(..).map(|name| (name, sign * number)));
+                    sign = 1.0;
+                }
+            }
+        }
+    }
+    found
 }
 
 #[then(
@@ -169,11 +216,18 @@ fn then_modify_toolbar_state(world: &mut BddWorld, step: &cucumber::gherkin::Ste
         }
         return;
     }
-    if s.contains("is disabled") {
+    if s.contains("menu offers") {
+        let rows = ["Pin Mini-Toolbar Position", "Auto Fade"];
+        let _ = super::wait_for_all_widgets(world, &rows);
+    } else if s.contains("is disabled") {
         assert_modify_accept_disabled(world);
     } else if s.contains("is enabled") {
-        let found = super::wait_for_all_widgets(world, &["Modify Joint", "Accept"]);
-        assert!(found[1].enabled, "expected Accept enabled");
+        wait_until_cached_or_live(
+            world,
+            std::time::Duration::from_secs(3),
+            "expected Accept enabled in Modify Joint",
+            |nodes| find_widget_by_name(nodes, "Accept").is_some_and(|node| node.enabled),
+        );
     } else {
         wait_for_widget(world, "Modify Joint");
     }
@@ -267,5 +321,19 @@ fn then_diagnose_window_state(world: &mut BddWorld, step: &cucumber::gherkin::St
     wait_for_widget(world, "Relationship Conflict Analysis");
     if s.contains("Display only conflicting relationships") {
         wait_for_widget(world, "Display only conflicting relationships");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_number_is_for_each_name_before_it() {
+        let text =
+            "Drive displays angular Position and Start at 0 degrees and End at minus 30 degrees";
+        let expected = [("Position", 0.0), ("Start", 0.0), ("End", -30.0)];
+        assert_eq!(asked_values(text), expected);
+        assert!(asked_values("the increment field displays the unitless value 10").is_empty());
     }
 }

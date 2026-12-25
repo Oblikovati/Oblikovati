@@ -151,7 +151,7 @@ fn pixel_of(world: &BddWorld, at: [f64; 3]) -> [i16; 2] {
 }
 
 /// Move the window to the other side of the view when it hides `place`, as a user does.
-fn uncover(world: &mut BddWorld, place: [i16; 2]) {
+pub(super) fn uncover(world: &mut BddWorld, place: [i16; 2]) {
     let window = world.shell.os_window.as_ref();
     let [left, _, width, _] = window.expect("a live window").bounds;
     // The Model Browser is at the left border.

@@ -100,8 +100,8 @@ pub struct AssemblyBddState {
     pub selected_occurrence: Option<String>,
     pub active_dialog: Option<String>,
     pub last_error: Option<String>,
-    /// What the view showed when each joint window opened, by the title of the window.
-    pub(crate) joint_views: BTreeMap<String, JointView>,
+    /// What the view showed each time that a joint window opened, by the title of the window.
+    pub(crate) joint_views: BTreeMap<String, Vec<JointView>>,
     /// The borders of the joint preview in the view before each change of its orientation.
     pub(crate) preview_marks: Vec<Option<[u32; 4]>>,
     /// Occurrence id and placement matrix captured before an action that must not move them.

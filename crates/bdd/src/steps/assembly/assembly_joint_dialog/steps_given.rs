@@ -3,13 +3,13 @@
 
 use super::{
     add_joint_wire,
-    corner_clicks::{TOP_FAR, TOP_FIRST, click_corner},
+    corner_clicks::{TOP_FAR, TOP_FIRST, click_corner, click_grounded_corner},
     fast_click as click_widget_live, fast_right_click as right_click_widget_live,
-    joint_wire::{degrees, mm},
+    joint_wire::mm,
     latest_joint,
     limit_text::asked_state,
-    list_joints, open_drive_joint, open_place_joint, preview_joint_drive_wire, replace_field_text,
-    update_joint_limits_wire, update_joint_state_wire,
+    list_joints, open_drive_joint, open_place_joint, replace_field_text, update_joint_limits_wire,
+    update_joint_state_wire,
 };
 use crate::{
     steps::assembly::helpers::{
@@ -149,7 +149,7 @@ fn given_type_is_rotational(world: &mut BddWorld) {
 )]
 fn given_create_rigid_top_corners(world: &mut BddWorld) {
     let pick = |world: &mut BddWorld| {
-        click_corner(world, 0, TOP_FIRST);
+        click_grounded_corner(world, TOP_FIRST);
         click_corner(world, 1, TOP_FIRST);
     };
     super::create_joint_at(world, pick, ("Rigid", None, None));
@@ -223,7 +223,9 @@ fn given_captured_ball_locked(world: &mut BddWorld) {
 )]
 fn given_captured_conflict_assembly(world: &mut BddWorld) {
     open_rigid_separated(world);
-    super::create_joint_gui(world, "Rigid", Some(5.0), None);
+    // A quarter turn between the components does not permit any joint between equal planes.
+    let pick = |world: &mut BddWorld| super::pick_joint_planes(world, "XZ Plane");
+    super::create_joint_at(world, pick, ("Rigid", Some(5.0), None));
 }
 
 #[given(
@@ -232,12 +234,8 @@ fn given_captured_conflict_assembly(world: &mut BddWorld) {
 fn given_captured_rigid_origin_replacement_conflict(world: &mut BddWorld) {
     open_rigid_separated(world);
     let first = super::create_joint_gui(world, "Rigid", Some(-5.0), None);
-    right_click_widget_live(world, &first);
-    click_widget_live(world, "Suppress");
-    super::create_joint_gui(world, "Rigid", None, None);
-    right_click_widget_live(world, &first);
-    click_widget_live(world, "Suppress");
-    click_widget_live(world, "Continue");
+    // The second joint holds the same place, thus only a new origin of the first one conflicts.
+    super::create_joint_gui(world, "Rigid", Some(-5.0), None);
     world.assembly.relationship_names.push(first);
 }
 
@@ -289,11 +287,10 @@ fn given_place_joint_open_planar_first(world: &mut BddWorld) {
     super::open_edit_joint(world);
     super::ensure_edit_joint_origins(world);
     super::fast_click(world, "OK");
-    let occs = list_occurrences(world);
     open_place_joint(world);
     super::fast_click(world, "Type:");
     super::fast_click(world, "Planar");
-    super::fast_click(world, &format!("YZ Plane ({})", occs[1].name));
+    super::steps_when_origin_pick::pick_origin_for_occ(world, None, 1);
 }
 
 #[given("the expanded Drive window is open for that joint")]
@@ -325,17 +322,18 @@ fn given_slider_drive_open_10(world: &mut BddWorld) {
     "the user drives to minus 60 degrees and accepts, rotating the movable solid and clearing the angular endpoints"
 )]
 fn given_drive_neg60_and_accept(world: &mut BddWorld) {
-    let id = latest_joint(world).id;
-    preview_joint_drive_wire(world, "angular", 0.0, -60.0, 5.0);
-    update_joint_limits_wire(world, JointLimits::default());
-    update_joint_state_wire(
-        world,
-        SetJointStateArgs {
-            id,
-            angular_position: Some(Box::new(degrees(-60.0))),
-            ..Default::default()
-        },
-    );
+    open_drive_joint(world);
+    replace_field_text(world, "End", "-60 deg");
+    super::steps_when_drive_modify::reverse_and_accept(world, "Position: -60.000 deg");
+    crate::steps::shell::live_controls::eventually("no angular limits", || {
+        let limits = latest_joint(world).limits.as_deref().cloned();
+        match limits.unwrap_or_default() {
+            limits if limits.has_angular_min || limits.has_angular_max => {
+                Err(format!("expected no angular limits, got {limits:?}"))
+            }
+            _ => Ok(()),
+        }
+    });
 }
 
 #[given(
