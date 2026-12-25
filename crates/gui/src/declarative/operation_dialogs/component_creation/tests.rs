@@ -164,6 +164,7 @@ fn a_virtual_component_keeps_the_values_of_the_file() {
     fixture.click("Virtual Component");
     assert_eq!(fixture.field("New Component Name"), Some("Component2"));
     for name in [
+        "Template",
         "Template: Metric/Standard (mm).opd",
         "New File Location",
         PLANE,

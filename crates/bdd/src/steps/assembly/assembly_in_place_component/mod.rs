@@ -12,6 +12,7 @@ use crate::{
         assert_widget_absent, click_widget_live, ensure_assembly_document, refresh_assembly_state,
         wait_for_field, wait_for_widget, wait_for_widget_checked,
     },
+    steps::shell::live_controls::eventually,
     world::BddWorld,
 };
 use std::time::{Duration, Instant};
@@ -131,6 +132,34 @@ pub(super) fn assert_component_row(world: &BddWorld, name: &str) {
     wait_for_browser_row(world, &format!("{name}:1"));
 }
 
+/// The row has the picture of a component without a file.
+pub(super) fn assert_virtual_icon(world: &BddWorld, row: &str) {
+    assert_beside(world, row, "Virtual Component");
+}
+
+/// A text or a picture is in the line of a row.
+pub(super) fn assert_beside(world: &BddWorld, row: &str, shown: &str) {
+    eventually(&format!("{shown:?} beside {row:?}"), || {
+        let nodes = world.query_widgets()?;
+        if is_beside(&nodes, row, shown) {
+            return Ok(());
+        }
+        let near: Vec<_> = nodes.iter().filter(|node| node.name == shown).collect();
+        Err(format!("got {near:?}"))
+    });
+}
+
+fn is_beside(nodes: &[A11yNode], row: &str, shown: &str) -> bool {
+    let lines = |name: &str, role: Option<&str>| -> Vec<i16> {
+        let named = nodes.iter().filter(|node| node.name.trim() == name);
+        let named = named.filter(|node| role.is_none_or(|role| node.role == role));
+        named.filter_map(|node| Some(node.center()?[1])).collect()
+    };
+    let shown = lines(shown, Some("label"));
+    let mut rows = lines(row, None).into_iter();
+    rows.any(|line| shown.iter().any(|own| (own - line).abs() < 8))
+}
+
 /// A document tab can have the same name as a browser row, thus the role is necessary.
 pub(super) fn wait_for_browser_row(world: &BddWorld, name: &str) {
     let deadline = Instant::now() + SHOW_TIMEOUT;
@@ -155,4 +184,34 @@ pub(super) fn choose_return(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Return");
     assert_widget_absent(world, "Return");
     refresh_assembly_state(world);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn node(name: &str, role: &str, top: i16) -> A11yNode {
+        A11yNode {
+            name: name.into(),
+            role: role.into(),
+            bounds: Some([0, top, 16, 16]),
+            enabled: true,
+            checked: false,
+            focused: false,
+            value: String::new(),
+            modal: false,
+        }
+    }
+
+    #[test]
+    fn a_picture_in_another_line_does_not_belong_to_the_row() {
+        let row = node("Grease:1", "tree item", 100);
+        let picture = "Virtual Component";
+        let own = [row.clone(), node(picture, "label", 102)];
+        assert!(is_beside(&own, "Grease:1", picture));
+        let other = [row.clone(), node(picture, "label", 120)];
+        assert!(!is_beside(&other, "Grease:1", picture));
+        let option = [row, node(picture, "check box", 100)];
+        assert!(!is_beside(&option, "Grease:1", picture));
+    }
 }

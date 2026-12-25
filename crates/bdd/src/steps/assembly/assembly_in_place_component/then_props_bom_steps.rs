@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! BOM, Occurrence Properties, template switching, and Sheet Metal Then steps for `assembly-in-place-component` (#4302).
 
+use super::{assert_beside, assert_virtual_icon};
 use crate::{
     steps::assembly::helpers::{list_occurrences, wait_for_generated_name, wait_for_widget},
     world::BddWorld,
@@ -113,7 +114,8 @@ fn then_appearance_and_offsets_disabled(world: &mut BddWorld) {
 
 #[then("the row shows a virtual component icon and an unavailable thumbnail preview")]
 fn then_bom_row_virtual_and_unavailable(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "[V]");
+    assert_virtual_icon(world, "Component2");
+    assert_beside(world, "Component2", "N/A");
 }
 
 #[then("its BOM Structure is Purchased")]

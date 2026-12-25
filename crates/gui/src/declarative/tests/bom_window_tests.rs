@@ -108,6 +108,19 @@ fn a_narrow_column_cuts_the_text_and_the_field_has_all_of_it() {
 }
 
 #[test]
+fn a_virtual_component_has_its_picture_and_no_picture_of_a_file() {
+    let _lease = crate::test_context::acquire();
+    let mut shown = table(BillView::ModelData, true);
+    shown.rows[1].is_virtual = true;
+    let mut probe = open(shown);
+    let line = probe.find("Pin").bounds[1];
+    for name in ["Virtual Component", "N/A"] {
+        let top = probe.find(name).bounds[1];
+        assert!((top - line).abs() < 8., "{name}: {top} and {line}");
+    }
+}
+
+#[test]
 fn a_window_that_opens_again_has_no_selected_cell() {
     let _lease = crate::test_context::acquire();
     let mut probe = open(table(BillView::ModelData, true));

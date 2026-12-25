@@ -135,7 +135,7 @@ impl BrowserTree<'_> {
         self.sketches(view, actions);
         self.features(view, actions);
         self.scans(actions);
-        self.components().components_and_patterns(actions);
+        self.components(view).components_and_patterns(actions);
         if self.browser.has_origin {
             browser_art::rollback_marker(self.ui, end_marker);
         }
@@ -180,16 +180,20 @@ impl BrowserTree<'_> {
         }
         if let Some(_rels) = self.branch("Relationships", true) {
             let rows = &self.browser.assembly_relationships;
-            self.components().relationships(rows, actions);
+            self.components(view).relationships(rows, actions);
         }
         self.modeling("End of Assembly", view, actions);
     }
-    fn components(&self) -> crate::declarative::browser_components::ComponentRows<'_> {
+    fn components<'v>(
+        &'v self,
+        view: &'v BrowserView,
+    ) -> crate::declarative::browser_components::ComponentRows<'v> {
         crate::declarative::browser_components::ComponentRows {
             ui: self.ui,
             state: self.state,
             browser: self.browser,
             expansion: self.expansion,
+            icons: view.icons.as_ref(),
         }
     }
     fn drawing(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
@@ -333,7 +337,7 @@ impl BrowserTree<'_> {
                 self.feature(feature, self.expansion, view, actions, true);
             }
             let machined = &self.browser.assembly_features;
-            self.components().assembly_features(machined, actions);
+            self.components(view).assembly_features(machined, actions);
         }
     }
     /// The Solid Bodies folder: each solid, and under it the feature that made it.

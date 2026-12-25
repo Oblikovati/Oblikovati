@@ -2,11 +2,15 @@
 //! The placed components of an assembly in the Model Browser (#4308).
 
 use crate::accessible_controls::AccessibleControls;
+use crate::browser::browser_art;
+use crate::icons::{GuiRibbonIcons, IconGlyph};
 use crate::{
     GuiBrowserChoice, GuiBrowserOccurrence, GuiCommandState, GuiModelBrowser, GuiShellAction,
 };
 use imgui::{Condition, MouseButton, StyleColor, Ui};
 
+/// The accessible name of the picture of a component without a file.
+pub(crate) const VIRTUAL_COMPONENT: &str = "Virtual Component";
 pub(super) const PROBLEM: [f32; 4] = [0.95, 0.60, 0.15, 1.0];
 
 /// One frame of the component rows.
@@ -16,7 +20,11 @@ pub(crate) struct ComponentRows<'a> {
     pub browser: &'a GuiModelBrowser,
     /// Set for the one frame after Expand All or Collapse All.
     pub expansion: Option<bool>,
+    pub icons: Option<&'a GuiRibbonIcons>,
 }
+
+/// The space before the name of a row for its picture.
+const ICON_SPACE: &str = "    ";
 
 impl ComponentRows<'_> {
     pub(crate) fn draw(&self, rows: &[GuiBrowserOccurrence], actions: &mut Vec<GuiShellAction>) {
@@ -44,9 +52,10 @@ impl ComponentRows<'_> {
         let color = self.ui.style_color(StyleColor::TextDisabled);
         let style = faded.then(|| self.ui.push_style_color(StyleColor::Text, color));
         let selected = self.browser.selected_occurrence.as_ref() == Some(&row.path);
+        let space = if row.virtual_ { ICON_SPACE } else { "" };
         let node = self
             .ui
-            .tree_node_config(&row.name)
+            .tree_node_config(format!("{space}{}", row.name))
             .open_on_arrow(true)
             .leaf(is_leaf(row))
             .selected(selected);
@@ -65,6 +74,7 @@ impl ComponentRows<'_> {
         if self.ui.is_item_clicked() && !self.ui.is_item_toggled_open() {
             actions.push(self.action(self.clicked(row)));
         }
+        self.virtual_icon(row);
         self.menu(row, actions);
         if let Some(problem) = &row.error {
             self.ui.same_line();
@@ -77,6 +87,18 @@ impl ComponentRows<'_> {
             self.relationships(&row.relationships, actions);
             self.draw(&row.children, actions);
         }
+    }
+
+    /// A component without a file has a picture, because its name looks as the one of a part.
+    fn virtual_icon(&self, row: &GuiBrowserOccurrence) {
+        let (true, Some(icons)) = (row.virtual_, self.icons) else {
+            return;
+        };
+        let [x, y] = browser_art::tree_label_anchor(self.ui);
+        browser_art::row_icon(self.ui, icons, IconGlyph::VirtualComponent, [x, y]);
+        let bounds = [x, y, x + 16., self.ui.item_rect_max()[1]];
+        let role = crate::GuiAccessibleRole::StaticText;
+        crate::accessibility::record_widget(role, VIRTUAL_COMPONENT, bounds, true, false);
     }
 
     /// The branches of the document of a component. The model state only shows, because it changes
