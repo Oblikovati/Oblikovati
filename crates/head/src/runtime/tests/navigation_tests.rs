@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Mouse navigation, the orientation control, and the navigation bar on `DesktopRuntime`.
 
-use super::{author_extruded_part, lock_gui_runtime};
+use super::{author_extruded_part, call_wire, lock_gui_runtime};
 use crate::runtime::DesktopRuntime;
+use oblikovati_api::wire::METHOD_SKETCH_ADD_ENTITY;
 use oblikovati_gui::{
     GuiCubeFace, GuiOrientCommand, GuiShellAction, GuiViewCommand, GuiViewProjection,
 };
@@ -10,6 +11,7 @@ use oblikovati_viewport::{
     ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers, ViewportPhysicalKey,
 };
 use oblikovati_workspace::MemoryDocumentFiles;
+use serde_json::json;
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 
@@ -280,4 +282,30 @@ fn a_view_command_needs_a_model_view() {
     super::call_wire(&mut rt, "documents.create", args);
     let refusal = rt.start_command("View.Orbit").unwrap_err();
     assert!(refusal.contains("got a drawing"), "{refusal}");
+}
+
+/// Scenario ellipse-19: the camera looked at the origin of the plane, and the ellipse was outside
+/// of the window.
+#[test]
+fn a_sketch_that_opens_is_visible_also_far_from_its_origin() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = super::sketch_tool_input_tests::open_sketch();
+    let ends = [[80.0, 30.0], [90.0, 35.0]];
+    let line = json!({"sketchIndex": 0, "kind": "line", "points": ends});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line);
+    super::sketch_tool_input_tests::frame(&mut rt);
+    let open = rt.frame.edited_sketch.expect("open sketch");
+    rt.leave_edited_sketch().expect("leave the sketch");
+    let document = open.document.raw();
+    rt.edit_sketch(document, open.sketch)
+        .expect("open it again");
+    let extent = rt.view_extent();
+    for [x, y] in ends {
+        let pixel = rt.current_camera().model_pixel([x, y, 0.0], extent);
+        let pixel = pixel
+            .expect("camera")
+            .expect("a place in front of the camera");
+        let is_inside = |axis: usize| (0..extent[axis] as i32).contains(&pixel[axis]);
+        assert!(is_inside(0) && is_inside(1), "{pixel:?} in {extent:?}");
+    }
 }

@@ -5,6 +5,7 @@
 use super::super::{pick, pick::Target, shared::tap_key, shared_asserts::active_sketch_entities};
 use super::ellipse_draw::{self, Oval};
 use crate::{
+    a11y::A11yNode,
     steps::{
         drawing::frame_probe::red_pixels_of_widget, expect, sketch::dimensions_group::annotation,
     },
@@ -19,6 +20,8 @@ const AROUND: [f64; 4] = [0.6, 2.2, 3.9, 5.5];
 /// The part of an axis for a place inside the ellipse, and for a free place outside of it.
 const INSIDE: f64 = -0.5;
 const OUTSIDE: f64 = -1.7;
+/// The space around the buttons of the cue, in pixels.
+const BORDER: i16 = 14;
 /// A place on the half axis that the mark of the relation does not cover.
 const ON_INDICATOR: f64 = 0.3;
 
@@ -131,14 +134,21 @@ pub(super) fn curve_is_blue(world: &mut BddWorld, blue: bool) {
 fn is_below_menu(world: &BddWorld, at: [f64; 2]) -> bool {
     let [x, y] = pick::pixel_at(world, at);
     let nodes = world.query_widgets().expect("query widgets");
-    let mut menus = nodes.iter().filter(|node| node.role.starts_with("menu"));
+    let mut menus = nodes.iter().filter(|node| covers_curves(node));
     menus.any(|node| {
         let Some([left, top, width, height]) = node.bounds else {
             return false;
         };
-        let inside = |at: i16, from: i16, size: i16| at >= from && at <= from.saturating_add(size);
+        let inside = |at: i16, from: i16, size: i16| {
+            at >= from.saturating_sub(BORDER) && at <= from.saturating_add(size + BORDER)
+        };
         inside(x, left, width) && inside(y, top, height)
     })
+}
+
+/// The menu, and the cue of the last click, which names the sketch.
+fn covers_curves(node: &A11yNode) -> bool {
+    node.role.starts_with("menu") || node.name.contains("(Sketch") || node.name == "Show candidates"
 }
 
 pub(super) fn center_is_blue(world: &mut BddWorld, blue: bool) {
@@ -155,5 +165,9 @@ pub(super) fn indicator_is_shown(world: &mut BddWorld, shown: bool) {
 /// The ellipse is at its place with its size: a click there selects it.
 pub(super) fn remains(world: &mut BddWorld) {
     let oval = oval(world);
+    let nodes = world.query_widgets().expect("query widgets");
+    if nodes.iter().any(|node| node.role == "menu") {
+        close_menu(world);
+    }
     ellipse_draw::has_shape(world, oval);
 }

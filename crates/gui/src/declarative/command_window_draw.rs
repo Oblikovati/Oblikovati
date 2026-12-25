@@ -157,10 +157,14 @@ fn draw_input_row(
     if std::mem::take(&mut window_state.focus_input_next) {
         ui.set_keyboard_focus_here();
     }
+    let had_keyboard = window_state.had_keyboard;
     let entered = build_input_widget(window_state, ui);
     window_state.had_keyboard = ui.is_item_active();
-    if window_state.had_keyboard {
-        handle_keys(window_state, ui, repl, events);
+    // The input widget itself drops the keyboard on Escape, thus the last frame counts for it.
+    if had_keyboard && ui.is_key_pressed_no_repeat(Key::Escape) {
+        window_state.handle_escape(events);
+    } else if window_state.had_keyboard {
+        handle_keys(window_state, ui, repl);
     }
     if entered {
         window_state.submit_current(events);
@@ -182,20 +186,13 @@ fn build_input_widget(window_state: &mut DeclarativeCommandWindow, ui: &Ui) -> b
     entered
 }
 
-fn handle_keys(
-    window_state: &mut DeclarativeCommandWindow,
-    ui: &Ui,
-    repl: &CommandRepl,
-    events: &mut Vec<DeclarativeGuiEvent>,
-) {
+fn handle_keys(window_state: &mut DeclarativeCommandWindow, ui: &Ui, repl: &CommandRepl) {
     if ui.is_key_pressed_no_repeat(Key::Tab) {
         accept_autocomplete_selection(window_state);
     } else if ui.is_key_pressed_no_repeat(Key::UpArrow) {
         step_selection_up(window_state, repl);
     } else if ui.is_key_pressed_no_repeat(Key::DownArrow) {
         step_selection_down(window_state, repl);
-    } else if ui.is_key_pressed_no_repeat(Key::Escape) {
-        window_state.handle_escape(events);
     }
 }
 

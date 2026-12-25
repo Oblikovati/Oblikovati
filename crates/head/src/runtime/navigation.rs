@@ -219,10 +219,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.fit_points(points);
     }
 
+    /// The part of the window without the ribbon and the panels: left, top, right, bottom.
+    fn free_area(&self) -> [u32; 4] {
+        let [width, height] = self.view_extent();
+        let area = self.frame.navigation.document_area;
+        area.unwrap_or([0, 0, width, height])
+    }
+
+    /// Fit `points` when the window does not show all of them now; else the view stays.
+    pub(super) fn show_hidden_points(&mut self, points: Vec<[f64; 3]>) {
+        let extent = self.view_extent();
+        let [left, top, right, bottom] = self.free_area().map(i64::from);
+        let is_visible = |point: &[f64; 3]| {
+            let pixel = self.current_camera.model_pixel(*point, extent);
+            pixel.ok().flatten().is_some_and(|[x, y]| {
+                (left..right).contains(&i64::from(x)) && (top..bottom).contains(&i64::from(y))
+            })
+        };
+        if !points.iter().all(is_visible) {
+            self.fit_points(points);
+        }
+    }
+
     fn fit_points(&mut self, points: Vec<[f64; 3]>) {
         let extent = self.view_extent();
-        let area = self.frame.navigation.document_area;
-        let area = area.unwrap_or([0, 0, extent[0], extent[1]]);
+        let area = self.free_area();
         let camera = self.workspace.camera();
         let framed = camera_math::framed(camera, points.into_iter(), area, extent, FIT_FILL);
         if let Some(next) = framed {

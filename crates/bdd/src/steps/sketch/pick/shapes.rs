@@ -16,6 +16,8 @@ const SAME_PLACE: f64 = 1.5;
 const PICK_PART: f64 = 0.25;
 /// Space between the lowest curve and a pick below it, in pixels.
 const BELOW: f64 = 60.0;
+/// Space between a leader and the bounds of its text, in pixels.
+const BESIDE_LEADER: f64 = 5.0;
 /// Direction from the center of a circle to the pick: away from the axes of the sketch.
 const PERIMETER_ANGLE: f64 = 0.7;
 
@@ -190,6 +192,19 @@ impl ScreenSketch {
     pub(super) fn major_arc_near_start(&self) -> Result<Pixel, String> {
         let first = self.major_starts.first().map(|[_, start]| *start);
         first.ok_or_else(|| self.missing("an arc"))
+    }
+
+    /// The place of the leader below its text: the window puts the text beside a steep leader and
+    /// above a flat one, so that the leader does not cross it.
+    pub(super) fn leader_start(&self, text: Pixel, size: [f64; 2]) -> Result<Pixel, String> {
+        let first = self.arcs.first().ok_or_else(|| self.missing("an arc"))?;
+        let [across, down] = [0, 1].map(|axis| (text[axis] - first[0][axis]).abs());
+        let gap = |side: f64| side * 0.5 + BESIDE_LEADER;
+        Ok(if down > across {
+            [text[0] - gap(size[0]), text[1]]
+        } else {
+            [text[0], text[1] + gap(size[1])]
+        })
     }
 
     /// The end of the radius leader on the arc, for a value at `text`.

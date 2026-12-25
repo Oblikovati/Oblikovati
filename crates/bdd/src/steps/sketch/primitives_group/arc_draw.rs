@@ -27,7 +27,7 @@ const ARC_BEFORE: &str = "arc_before";
 const ORIGIN: Place = [0.0, 0.0];
 /// The ends of the arcs on one row of the screen, in millimeters to the right of the origin and
 /// above it. The axes of a sketch can have each direction on the screen.
-const ACROSS: [Place; 2] = [[-6.0, 3.0], [6.0, 3.0]];
+const ACROSS: [Place; 2] = [[-5.0, 3.0], [5.0, 3.0]];
 /// The distance from the middle of the ends to the third pick, in millimeters.
 const BOW: f64 = 4.0;
 /// A click is at a whole pixel, and the sketch can put the pick on a grid line near it.
