@@ -128,3 +128,19 @@ fn a_new_panel_opens_beside_a_browser_that_the_user_moved() {
         "expected Log beside {model:?}, got {log:?}"
     );
 }
+
+/// The close mark of a short tab covered its middle, thus this click closed the panel.
+#[test]
+fn a_click_on_a_tab_behind_the_front_one_shows_its_panel() {
+    use crate::application::workspace_layout::panel_tabs::DockPanel;
+    let mut browser = Browser::new();
+    browser.engine.workspace.panels.open_panel(DockPanel::Log);
+    browser.send(Vec::new());
+    browser.click("Model");
+    browser.click("Log");
+    let output = browser.engine.frame(&browser.request).expect("frame");
+    let is_front = |it: &crate::GuiAccessibleWidget| {
+        it.role == crate::GuiAccessibleRole::Tab && it.label == "Log" && it.checked == Some(true)
+    };
+    assert!(output.accessible_widgets.iter().any(is_front));
+}

@@ -3,6 +3,7 @@
 use super::browser_view::{BrowserBranch, BrowserView, muted_menu_item};
 use crate::accessible_controls::AccessibleControls;
 use crate::application::model_browser::relationships::RelatedRow;
+use crate::application::quick_access_toolbar::plane_selection;
 use crate::browser::ORIGIN_ROWS;
 use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction};
 use imgui::{MouseButton, Ui};
@@ -14,6 +15,7 @@ const ACCENT: [f32; 4] = [0.25, 0.6, 1., 1.];
 const MUTED_LINE: Color = [0.75, 0.6, 0.3, 0.9];
 type Color = [f32; 4];
 const AXIS_THICKNESS: f32 = 2.;
+const SELECTED_THICKNESS: f32 = 3.;
 
 /// One origin axis in pixels, with the row that names it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -282,81 +284,123 @@ pub(crate) fn draw_origin_items(
     view: &BrowserView,
 ) {
     for row in visible {
-        draw_origin_row(ui, request, row, false, view);
+        draw_origin_row(ui, request, row, OriginLook::Visible, view);
+    }
+    if let Some(row) = selected_line(view) {
+        draw_origin_row(ui, request, row, OriginLook::Selected, view);
     }
     if let Some(row) = highlighted_row(view) {
-        draw_origin_row(ui, request, row, true, view);
+        draw_origin_row(ui, request, row, OriginLook::Hovered, view);
     }
+}
+/// The model hides a chosen axis and the center, which are inside it, thus they are drawn over it.
+fn selected_line(view: &BrowserView) -> Option<usize> {
+    let is_plane = |row: &usize| origin_plane_at_row(*row).is_some();
+    view.selected_origin_row.filter(|row| !is_plane(row))
 }
 fn highlighted_row(view: &BrowserView) -> Option<usize> {
     view.hovered_origin_row
         .filter(|row| view.selected_origin_row != Some(*row))
 }
+/// Why an origin item is in the view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum OriginLook {
+    Visible,
+    Hovered,
+    Selected,
+}
+
+/// The list below the panels, and the change from pixels to its units.
+struct OriginPen<'ui> {
+    list: imgui::DrawListMut<'ui>,
+    scale: [f32; 2],
+    look: OriginLook,
+    auto: bool,
+}
+
 fn draw_origin_row(
     ui: &Ui,
     request: &GuiFrameRequest,
     row: usize,
-    highlighted: bool,
+    look: OriginLook,
     view: &BrowserView,
 ) {
     let Some(label) = ORIGIN_ROWS.get(row) else {
         return;
     };
-    let scale = request.layout_scale();
-    let logical = |pixel: [i32; 2]| [pixel[0] as f32 / scale[0], pixel[1] as f32 / scale[1]];
-    let list = ui.get_background_draw_list();
     let commands = &request.commands;
-    if *label == "Center Point" {
-        if let Some(point) = commands.origin_center {
-            let color = if highlighted { ACCENT } else { MUTED_LINE };
-            list.add_circle(logical(point), 4., color)
-                .filled(true)
-                .build();
-        }
-        return;
+    let pen = OriginPen {
+        list: ui.get_background_draw_list(),
+        scale: request.layout_scale(),
+        look,
+        auto: view.origin_auto_resize(commands.document.unwrap_or(0), row),
+    };
+    let center = commands.origin_center;
+    if let Some(point) = center.filter(|_| *label == "Center Point") {
+        pen.center(point);
     }
-    if let Some(plane) = commands
-        .origin_planes
-        .iter()
-        .find(|plane| plane.kind.label() == *label)
-    {
-        let auto = view.origin_auto_resize(commands.document.unwrap_or(0), row);
-        let corners = if auto {
+    let mut planes = commands.origin_planes.iter();
+    if let Some(plane) = planes.find(|plane| plane.kind.label() == *label) {
+        pen.plane(plane);
+    }
+    let mut axes = commands.origin_axes.iter();
+    if let Some(axis) = axes.find(|axis| axis.label == *label) {
+        pen.axis(axis);
+    }
+}
+
+impl OriginPen<'_> {
+    fn logical(&self, pixel: [i32; 2]) -> [f32; 2] {
+        [0, 1].map(|axis| pixel[axis] as f32 / self.scale[axis])
+    }
+
+    fn is_highlighted(&self) -> bool {
+        self.look != OriginLook::Visible
+    }
+
+    fn center(&self, point: [i32; 2]) {
+        let color = if self.is_highlighted() {
+            ACCENT
+        } else {
+            MUTED_LINE
+        };
+        let circle = self.list.add_circle(self.logical(point), 4., color);
+        circle.filled(true).build();
+    }
+
+    fn plane(&self, plane: &crate::GuiOriginPlane) {
+        let corners = if self.auto {
             plane.automatic_corners
         } else {
             plane.corners
         };
         let (fill, border, thickness) =
-            crate::application::quick_access_toolbar::plane_selection::origin_plane_browser_style(
-                plane.kind,
-                highlighted,
-            );
-        let [a, b_pt, c, d] = corners.map(logical);
-        list.add_triangle(a, b_pt, c, fill).filled(true).build();
-        list.add_triangle(a, c, d, fill).filled(true).build();
-        list.add_polyline(vec![a, b_pt, c, d, a], border)
-            .thickness(thickness)
-            .build();
+            plane_selection::origin_plane_browser_style(plane.kind, self.is_highlighted());
+        let [a, b, c, d] = corners.map(|corner| self.logical(corner));
+        self.list.add_triangle(a, b, c, fill).filled(true).build();
+        self.list.add_triangle(a, c, d, fill).filled(true).build();
+        let edge = self.list.add_polyline(vec![a, b, c, d, a], border);
+        edge.thickness(thickness).build();
     }
-    if let Some(axis) = commands
-        .origin_axes
-        .iter()
-        .find(|axis| axis.label == *label)
-    {
-        let auto = view.origin_auto_resize(commands.document.unwrap_or(0), row);
-        let ends = if auto { axis.automatic_ends } else { axis.ends };
-        let (color, thickness) =
-            crate::application::quick_access_toolbar::plane_selection::origin_axis_browser_style(
-                axis.label,
-                highlighted,
-            )
-            .unwrap_or((
-                if highlighted { ACCENT } else { MUTED_LINE },
-                AXIS_THICKNESS,
-            ));
-        list.add_line(logical(ends[0]), logical(ends[1]), color)
-            .thickness(thickness)
-            .build();
+
+    fn axis(&self, axis: &GuiOriginAxis) {
+        let ends = if self.auto {
+            axis.automatic_ends
+        } else {
+            axis.ends
+        };
+        let (color, thickness) = self.axis_style(axis.label);
+        let [start, end] = ends.map(|end| self.logical(end));
+        let line = self.list.add_line(start, end, color);
+        line.thickness(thickness).build();
+    }
+
+    fn axis_style(&self, label: &str) -> (Color, f32) {
+        if self.look == OriginLook::Selected {
+            return (ACCENT, SELECTED_THICKNESS);
+        }
+        let own = plane_selection::origin_axis_browser_style(label, self.is_highlighted());
+        own.unwrap_or((MUTED_LINE, AXIS_THICKNESS))
     }
 }
 
