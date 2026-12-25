@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `line` (line_h) Cucumber steps (#4306).
 
-use super::common;
+use super::super::pick::{self, Target};
+use super::{common, line_draw, line_fixture, rect_tool};
 use crate::steps::expect;
 use crate::world::BddWorld;
-use cucumber::{given, then, when};
+use cucumber::{gherkin::Step, given, then, when};
 
 #[then("geometry and the 28-dimension count remain")]
 #[then("constraint glyphs disappear while geometry and the 28-dimension count remain")]
-fn count_stays(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+fn count_stays(_world: &mut BddWorld, step: &Step) {
     expect::not_implemented(&step.value);
 }
 
@@ -19,13 +20,13 @@ fn undo_step(world: &mut BddWorld) {
 }
 
 #[then("the following line disappears and the count becomes 26")]
-fn following_line_undone(_world: &mut BddWorld) {
-    expect::not_implemented("the following line disappears and the count becomes 26");
+fn following_line_undone(world: &mut BddWorld) {
+    expect::dimensions_needed(world, 26);
 }
 
 #[then("the arc disappears and the count becomes 24")]
-fn arc_undone(_world: &mut BddWorld) {
-    expect::not_implemented("the arc disappears and the count becomes 24");
+fn arc_undone(world: &mut BddWorld) {
+    expect::dimensions_needed(world, 24);
 }
 
 #[when("further Undo removes the following line then the arc")]
@@ -66,8 +67,9 @@ fn arc_reopened(world: &mut BddWorld) {
 }
 
 #[then("the chain remains with 28 dimensions needed")]
-fn chain_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the chain remains with 28 dimensions needed");
+fn chain_remains(world: &mut BddWorld) {
+    expect::dimensions_needed(world, 28);
+    line_fixture::old_lines_stayed(world);
 }
 
 #[then("arc radius, diameter, length, sweep and center match the baseline")]
@@ -77,24 +79,23 @@ fn arc_matches(_world: &mut BddWorld) {
 
 #[given("Sketch HUD is enabled")]
 fn hud_enabled(world: &mut BddWorld) {
-    common::add_line(world, [0.0, 0.0], [10.0, 0.0]);
+    line_fixture::hud_is_enabled(world);
 }
 
 #[when("HUD is temporarily disabled and Line acquires the original source endpoint")]
-fn hud_off(world: &mut BddWorld) {
-    common::add_line(world, [0.0, 0.0], [10.0, 0.0]);
+fn hud_off(_world: &mut BddWorld, step: &Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("a drag from 1232,355 to 1400,500 is released")]
 fn drag_released(world: &mut BddWorld) {
-    common::add_line(world, [0.0, 0.0], [10.0, 0.0]);
+    line_draw::drag(world, [0, 0], [168, 145]);
 }
 
 #[then("a straight pending preview remains with length 10.271 mm and angle 229.88 degrees")]
-fn preview_values(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a straight pending preview remains with length 10.271 mm and angle 229.88 degrees",
-    );
+fn preview_values(world: &mut BddWorld) {
+    line_draw::pending(world);
+    expect::status(world, &["10.271", "229.88"]);
 }
 
 #[when("Escape cancels the preview")]
@@ -103,13 +104,13 @@ fn escape_preview(world: &mut BddWorld) {
 }
 
 #[then("the retained fixture remains at 28 dimensions needed")]
-fn retained_twenty_eight(_world: &mut BddWorld) {
-    expect::not_implemented("the retained fixture remains at 28 dimensions needed");
+fn retained_twenty_eight(world: &mut BddWorld) {
+    expect::dimensions_needed(world, 28);
 }
 
 #[when("HUD is restored and Application Options reopened")]
-fn hud_restored(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Line");
+fn hud_restored(_world: &mut BddWorld, step: &Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("HUD is checked again")]
@@ -122,28 +123,31 @@ fn software_running(world: &mut BddWorld) {
     if world.is_sketch3d() {
         return crate::steps::sketch3d::constraint_ops::given_mcad_software_is_running(world);
     }
-    common::add_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
 }
 
 #[given("an empty editable planar sketch is active")]
 fn empty_sketch(world: &mut BddWorld) {
-    common::add_line(world, [0.0, 0.0], [10.0, 0.0]);
+    common::ensure_active_sketch(world);
+    expect::status(world, &["Ready"]);
 }
 
 #[when("I select Line and click two distinct points")]
 #[when("the user select Line and click two distinct points")]
 fn line_two_points(world: &mut BddWorld) {
-    common::add_line(world, [0.0, 0.0], [10.0, 0.0]);
+    line_draw::start(world);
+    pick::click(world, Target::At(rect_tool::FIRST));
+    line_draw::click_end(world);
 }
 
 #[then("one segment joins the points and the command offers a connected next segment")]
-fn one_segment_and_next(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "one segment joins the points and the command offers a connected next segment",
-    );
+fn one_segment_and_next(world: &mut BddWorld) {
+    line_draw::joins_the_clicks(world);
+    line_draw::asks_for_next(world);
 }
 
 #[then("the command ends and the visible segment remains")]
-fn command_ended(_world: &mut BddWorld) {
-    expect::not_implemented("the command ends and the visible segment remains");
+fn command_ended(world: &mut BddWorld) {
+    line_draw::ended(world);
+    line_draw::added(world, 1);
 }

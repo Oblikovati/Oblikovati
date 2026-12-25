@@ -3,8 +3,10 @@
 
 use super::PropertyPanelEvent;
 use super::diagnostics::error_text;
-use crate::{accessible_controls::AccessibleControls, widget_abi::StyleColorGuard};
-use imgui::Ui;
+use crate::{
+    GuiAccessibleRole, accessible_controls::AccessibleControls, widget_abi::StyleColorGuard,
+};
+use imgui::{StyleColor, Ui};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -12,7 +14,8 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(super) struct FieldStates<'a> {
     pub(super) disabled: &'a BTreeSet<String>,
     refused: &'a BTreeSet<String>,
-    pub(super) live: &'a BTreeMap<String, String>,
+    locked: &'a BTreeSet<String>,
+    live: &'a BTreeMap<String, String>,
 }
 
 impl<'a> FieldStates<'a> {
@@ -20,6 +23,7 @@ impl<'a> FieldStates<'a> {
         Self {
             disabled: &spec.disabled_fields,
             refused: &spec.refused_fields,
+            locked: &spec.locked_fields,
             live: &spec.live_values,
         }
     }
@@ -40,7 +44,7 @@ impl<'a> FieldStates<'a> {
 pub(super) fn draw_text_input(
     ui: &Ui,
     control: &mut PanelControlSpec,
-    live: &BTreeMap<String, String>,
+    fields: &FieldStates<'_>,
     events: &mut Vec<PropertyPanelEvent>,
 ) -> bool {
     let PanelControlSpec::TextInput {
@@ -53,7 +57,7 @@ pub(super) fn draw_text_input(
         return false;
     };
     let mark = if *required { " *" } else { "" };
-    let live = live.get(id).map_or("", String::as_str);
+    let live = fields.live.get(id).map_or("", String::as_str);
     ui.set_next_item_width(180.);
     let input = ui.input_text(format!("{label}{mark}##txt-{id}"), value);
     // A click chooses the old value, thus the first key replaces it (#4429).
@@ -64,6 +68,9 @@ pub(super) fn draw_text_input(
         value.as_str()
     };
     crate::accessibility::record_input(ui, label, shown, true);
+    if fields.locked.contains(id) {
+        draw_lock(ui, label);
+    }
     if changed {
         events.push(PropertyPanelEvent::FieldChanged {
             field_id: id.clone(),
@@ -72,6 +79,27 @@ pub(super) fn draw_text_input(
     }
     push_confirm(ui, events);
     true
+}
+
+/// A small padlock beside a field with a size that the pointer does not change.
+fn draw_lock(ui: &Ui, label: &str) {
+    ui.same_line();
+    let side = ui.text_line_height();
+    let [x, y] = ui.cursor_screen_pos();
+    ui.dummy([side; 2]);
+    crate::accessibility::record_last_item(
+        ui,
+        GuiAccessibleRole::StaticText,
+        &format!("{label} is locked"),
+        true,
+    );
+    let ink = ui.style_color(StyleColor::Text);
+    let at = |across: f32, down: f32| [x + side * across, y + side * down];
+    let list = ui.get_window_draw_list();
+    let body = list.add_rect(at(0.2, 0.5), at(0.8, 0.95), ink);
+    body.filled(true).build();
+    let shackle = list.add_rect(at(0.32, 0.1), at(0.68, 0.6), ink);
+    shackle.rounding(side * 0.18).build();
 }
 
 pub(super) fn draw_quantity_input(

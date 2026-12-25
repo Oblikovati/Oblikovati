@@ -3,14 +3,14 @@
 use super::*;
 use crate::{
     GuiConstraintDialogKind as Notice, GuiConstraintDialogState, GuiConstraintFilters,
-    GuiDrawingPrompt, GuiInputEvent, GuiNoticedDimension, GuiPointerButton,
+    GuiCurvatureChange, GuiDrawingPrompt, GuiInputEvent, GuiNoticedDimension, GuiPointerButton,
     GuiSectionManipulationMode as Manipulation, GuiSectionStage as Stage, GuiSectionViewAction,
     GuiSectionViewMode as Mode, GuiSectionViewSession, GuiSketchMoveAction as Move,
     GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage, GuiSketchMoveStatus,
 };
 use oblikovati_api::types::{INFERENCE_SCOPE_CURRENT_COMMAND, INFERENCE_SCOPE_SELECTED_GEOMETRY};
-use oblikovati_command_core::ApplicationPrompt;
 use oblikovati_command_core::PromptFrequency;
+use oblikovati_command_core::{ApplicationPrompt, CurvatureCombLook};
 use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId};
 
 const DISPLAY: [f32; 2] = [1280., 720.];
@@ -455,4 +455,36 @@ fn the_visibility_dialog_sends_the_types_that_the_user_changes() {
     });
     let sent: Vec<_> = sent.collect();
     assert!(sent.iter().any(|it| *it != filters), "{sent:?}");
+}
+
+#[test]
+fn the_curvature_sliders_show_a_preview_and_the_applied_look_has_no_apply() {
+    let applied = CurvatureCombLook::default();
+    let mut fixture = DialogFixture::new(GuiCommandState {
+        curvature_settings: Some(applied),
+        ..Default::default()
+    });
+    let changes: Vec<_> = fixture
+        .click_all(WHOLE)
+        .into_iter()
+        .filter_map(|action| match action {
+            GuiShellAction::CurvatureSettings(change) => Some(change),
+            _ => None,
+        })
+        .collect();
+    let preview = |differs: fn(CurvatureCombLook, CurvatureCombLook) -> bool| {
+        changes.iter().any(|change| {
+            matches!(change, GuiCurvatureChange::Preview(look) if differs(*look, CurvatureCombLook::default()))
+        })
+    };
+    assert!(
+        preview(|look, first| look.density != first.density),
+        "{changes:?}"
+    );
+    assert!(
+        preview(|look, first| look.height != first.height),
+        "{changes:?}"
+    );
+    assert!(changes.contains(&GuiCurvatureChange::Cancel));
+    assert!(!changes.contains(&GuiCurvatureChange::Apply(applied)));
 }

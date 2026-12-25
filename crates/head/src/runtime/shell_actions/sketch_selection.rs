@@ -82,6 +82,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::ToggleCenterPointFormat => Some(self.toggle_center_point_format()),
             GuiShellAction::SketchPickCue(choice) => Some(self.use_sketch_pick_cue(*choice)),
             GuiShellAction::RemoveSpatialRelations(ids) => Some(self.remove_relations(ids)),
+            GuiShellAction::RemoveSketchRelations(ids) => Some(self.remove_sketch_relations(ids)),
             GuiShellAction::Measure(choice) => Some(self.use_measure_panel(*choice)),
             GuiShellAction::EnterPrecisePoint(point) => Some(self.enter_typed_place(*point)),
             GuiShellAction::PreciseTriad(step) => {
@@ -191,7 +192,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.sketch_selection.entities = selected
             .map(|entity| (sketch, SketchLocalEntityId(entity)))
             .collect();
-        commands.sketch_delete_available = idle && self.has_sketch_selection();
+        commands.sketch_delete_available = idle && self.selection_can_be_deleted();
         commands.sketch_inference_scope = Some(self.workspace.sketch_inference_scope(sketch.0));
         commands.sketch_formats = self.workspace.sketch_format_modes();
         commands.sketch_triad = self.sketch_triad();

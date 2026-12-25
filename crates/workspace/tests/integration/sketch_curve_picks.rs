@@ -4,7 +4,7 @@
 
 use crate::sketch_bench::SketchBench;
 use oblikovati_api::wire::*;
-use oblikovati_command_core::ToolLaunchMode;
+use oblikovati_command_core::{SketchPickCheck, ToolLaunchMode};
 use serde_json::json;
 
 const RADIUS_CM: f64 = 0.1;
@@ -104,6 +104,44 @@ fn the_prompt_names_the_next_pick() {
     bench.workspace.escape_command_line();
 
     start(&mut bench, "Arc");
-    assert_eq!(pick(&mut bench, [0.0, 5.0]), "Select end point");
+    assert_eq!(pick(&mut bench, [0.0, 5.0]), "Select end of arc");
     assert_eq!(pick(&mut bench, [4.0, 5.0]), "Select point on arc");
+}
+
+/// Give one click as the window does: a refused pick does not go to the tool.
+fn click(bench: &mut SketchBench, at: [f64; 2]) -> bool {
+    let fits = bench.workspace.check_sketch_pick(at, RADIUS_CM) == SketchPickCheck::Fits;
+    if fits {
+        pick(bench, at);
+    }
+    fits
+}
+
+fn count(bench: &mut SketchBench, kind: &str) -> usize {
+    let reply = bench.ok(METHOD_SKETCH_ENTITIES, json!({"sketchIndex": bench.sketch}));
+    let rows = reply["entities"].as_array().expect("entities").iter();
+    rows.filter(|row| row["kind"] == kind).count()
+}
+
+/// Arc-three-point-10 and arc-three-point-16: a pick that gives no arc changes nothing.
+#[test]
+fn an_arc_waits_for_a_pick_that_gives_a_circle() {
+    let mut bench = SketchBench::open();
+    start(&mut bench, "Arc");
+    let clicks = [[0.0, 5.0], [0.0, 5.0], [4.0, 5.0], [2.0, 5.0], [2.0, 4.0]];
+    let taken = clicks.map(|at| click(&mut bench, at));
+    assert_eq!(taken, [true, false, true, false, true]);
+    assert_eq!(count(&mut bench, "arc"), 1);
+}
+
+/// Circle-tangent-08: the second click on a support changes nothing.
+#[test]
+fn a_tangent_circle_needs_three_different_curves() {
+    let mut bench = SketchBench::open();
+    draw(&mut bench, "Rectangle", &[[0.0, 0.0], [4.0, 6.0]]);
+    start(&mut bench, "Circle.Tangent");
+    let clicks = [[1.0, 6.0], [1.5, 6.0], [0.0, 2.0], [4.0, 2.0]];
+    let taken = clicks.map(|at| click(&mut bench, at));
+    assert_eq!(taken, [true, false, true, true]);
+    assert_eq!(count(&mut bench, "circle"), 1);
 }

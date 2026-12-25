@@ -60,8 +60,8 @@ fn asks_for_point(_world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software returns to Ready without a new circle")]
-fn ready_without_circle(_world: &mut BddWorld) {
-    expect::not_implemented("the MCAD Software returns to Ready without a new circle");
+fn ready_without_circle(world: &mut BddWorld) {
+    super::circle_tangent_draw::ended_empty(world);
 }
 
 #[when("I invoke Center Point Circle")]
@@ -87,8 +87,8 @@ fn circle_retained(world: &mut BddWorld) {
 }
 
 #[then("the circle returns")]
-fn circle_retained_2(_world: &mut BddWorld) {
-    expect::not_implemented("the circle returns");
+fn circle_retained_2(world: &mut BddWorld) {
+    super::circle_tangent_draw::added(world, 1);
 }
 
 #[when("the user undo")]

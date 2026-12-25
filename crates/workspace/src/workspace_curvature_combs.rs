@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Curvature Comb command on the selected sketch curves (#4424).
 use crate::{selection::SelectionKind, types::WorkspaceError, workspace::Workspace};
+use oblikovati_command_core::CurvatureCombLook;
 use oblikovati_sketch::SketchEntityId;
 use oblikovati_storage::DocumentFiles;
 
@@ -37,6 +38,64 @@ impl<F: DocumentFiles> Workspace<F> {
             "Curvature comb on {} curve(s): {state}",
             curves.len()
         ))
+    }
+
+    /// The density and the height of the combs of the active part; `None` without a part.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.curvature_comb_look().is_none());
+    /// ```
+    pub fn curvature_comb_look(&self) -> Option<CurvatureCombLook> {
+        let document = self.state.active_document_id()?;
+        let part = self.state.documents.get(&document)?.as_part()?;
+        Some(part.document().curvature_comb_look())
+    }
+
+    /// Draw the combs of the active part with a different density and height. Undo has no step
+    /// for it, because the model does not change.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.set_curvature_comb_look(Default::default()).is_err());
+    /// ```
+    pub fn set_curvature_comb_look(
+        &mut self,
+        look: CurvatureCombLook,
+    ) -> Result<(), WorkspaceError> {
+        let document = self.state.active_document_id();
+        let open = document.and_then(|id| self.state.documents.get_mut(&id));
+        let part = open.and_then(|open| open.as_part_mut()).ok_or_else(|| {
+            let text = format!("curvature settings {look:?}: expected an active part");
+            WorkspaceError::Invalid(text)
+        })?;
+        part.sync_derived_in_place(|part| part.set_curvature_comb_look(look));
+        Ok(())
+    }
+
+    /// Whether all selected curves show their combs. `None` without a selection, and when one of
+    /// the selected items cannot have a comb.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(ws.selected_curves_show_combs(), None);
+    /// ```
+    pub fn selected_curves_show_combs(&self) -> Option<bool> {
+        let document = self.state.active_document_id()?;
+        let geometry = self.edited_geometry()?;
+        let curves = self.selected_curves(document);
+        if curves.is_empty() || !curves.iter().all(|id| geometry.has_curvature(*id)) {
+            return None;
+        }
+        let part = self.state.documents.get(&document)?.as_part()?;
+        let combs = part.document().curvature_combs();
+        Some(curves.iter().all(|id| combs.contains(id)))
     }
 
     fn selected_curves(&self, document: oblikovati_foundation::DocumentId) -> Vec<SketchEntityId> {

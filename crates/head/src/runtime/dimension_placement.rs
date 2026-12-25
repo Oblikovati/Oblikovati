@@ -31,6 +31,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some(SketchDimensionLabel {
             at: to_model(label.at)?,
             line: segment(label.line),
+            bend: label.bend.iter().filter_map(|at| to_model(*at)).collect(),
             witnesses: segment(label.witnesses),
             ..label
         })

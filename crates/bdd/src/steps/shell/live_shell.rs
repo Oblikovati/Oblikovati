@@ -162,6 +162,7 @@ pub fn open_document_wire(world: &mut BddWorld, path: &Path) -> u64 {
 
 fn record_open_document(world: &mut BddWorld, path: &Path, name: String, id: u64) {
     world.shell.active_document_id = Some(id);
+    world.shell.active_document_path = Some(path.to_path_buf());
     world.shell.active_document_name = Some(name.clone());
     world.shell.open_documents.push((name, id));
     if let Some(file_name) = path.file_name().and_then(|s| s.to_str()) {

@@ -52,6 +52,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn builtin_undo(&mut self) -> Result<bool, String> {
+        if self.line_has_open_chain() {
+            // The next segment starts at the end of the last one, thus that one must stay (#4430).
+            return Ok(true);
+        }
         let [step, _] = self.workspace.in_place_steps();
         self.run_history_step(step.is_some(), Workspace::undo_step)?;
         self.status_message = "Undid last edit".into();

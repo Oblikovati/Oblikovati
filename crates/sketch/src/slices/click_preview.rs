@@ -5,13 +5,14 @@
 use super::{
     SketchToolKind, SketchToolSlice, SketchWireSession,
     line_inference::LineInference,
-    tool_eval::{SketchEvalContext, draws_lines, draws_shape, edit_sketch},
+    tool_eval::{SketchEvalContext, continued_arc, draws_lines, draws_shape, edit_sketch},
     tool_place::placement,
-    tool_recipe::{SketchToolRecipe, TANGENT_ARC, ToolPoint},
+    tool_recipe::{CHAIN, SketchToolRecipe, TANGENT_ARC, ToolPoint},
     tool_request::uses_contract,
     tool_session::SketchInteractiveTool,
 };
 use crate::{
+    annotation::held_axis,
     kernel::{SketchKernelService, planar_curve::sketch::placement_geometry},
     presentation::SketchClickStrokes,
     sketch::{Sketch2D, SketchEntityId, SketchPlacementRecipe},
@@ -20,7 +21,7 @@ use oblikovati_command_core::{
     CommandSlice, InteractiveTool, PanelValue, SketchOverlaySampler, SketchRenderPlane,
     ToolLaunchMode, ToolPick,
 };
-use oblikovati_foundation::{DomainError, RecipeIdAllocator};
+use oblikovati_foundation::{DomainError, RecipeIdAllocator, SketchConstraintId};
 use oblikovati_parameters::ParameterSheet;
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -28,7 +29,8 @@ type PanelValues = BTreeMap<String, PanelValue>;
 type Shape = (Sketch2D, Vec<SketchEntityId>);
 
 impl SketchKernelService {
-    /// The strokes for a cursor at `pick`: the selected entities, the entity at the cursor, the
+    /// The strokes for a cursor at `pick`: the selected entities, the axes that the selected
+    /// relations hold, the entity at the cursor, the
     /// entities that `command` holds, and the shape that a click makes. `command` is a sketch
     /// command with its values.
     ///
@@ -40,7 +42,7 @@ impl SketchKernelService {
     /// use oblikovati_sketch::{Sketch2D, SketchKernelService};
     /// let sheet = oblikovati_parameters::ParameterSheet::new(Default::default());
     /// let strokes = SketchKernelService::preview_click(
-    ///     None, None, &[], (&Sketch2D::default(), SketchRenderPlane::XY), &sheet,
+    ///     None, None, (&[], &[]), (&Sketch2D::default(), SketchRenderPlane::XY), &sheet,
     ///     (&Default::default(), 1),
     /// );
     /// assert!(strokes.sample(0.1, &Default::default()).unwrap().items.is_empty());
@@ -48,7 +50,7 @@ impl SketchKernelService {
     pub fn preview_click(
         command: Option<(&str, &PanelValues)>,
         pick: Option<&ToolPick>,
-        selected: &[u64],
+        (selected, relations): (&[u64], &[u64]),
         (sketch, plane): (&Sketch2D, SketchRenderPlane),
         parameters: &ParameterSheet,
         (session, sketch_id): (&SketchWireSession, u64),
@@ -73,6 +75,10 @@ impl SketchKernelService {
             result,
             used: (sketch.clone(), used),
             selected: selected.iter().copied().map(SketchEntityId).collect(),
+            axes: relations
+                .iter()
+                .filter_map(|id| held_axis(sketch, SketchConstraintId(*id)))
+                .collect(),
         })
     }
 }
@@ -105,6 +111,9 @@ fn shape_of(
     parameters: &ParameterSheet,
     inference: Option<LineInference>,
 ) -> Result<Option<Shape>, DomainError> {
+    if let Some(arc) = continued_arc(recipe) {
+        return shape_of(&arc, sketch, parameters, inference);
+    }
     let mut points = recipe.resolve_points(sketch, parameters)?;
     let complete = SketchInteractiveTool::missing_in(recipe).is_none();
     if !complete {
@@ -168,8 +177,9 @@ fn changed_copy(
 
 /// The entities in all selections of a tool or of a constraint.
 fn held_by(values: &PanelValues) -> Vec<SketchEntityId> {
-    let picks = values.values().filter_map(|value| match value {
-        PanelValue::Selection(picks) => Some(picks),
+    let picks = values.iter().filter_map(|(id, value)| match value {
+        // The finished segments of a line chain are not picks of the next segment.
+        PanelValue::Selection(picks) if id != CHAIN => Some(picks),
         _ => None,
     });
     picks

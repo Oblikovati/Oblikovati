@@ -7,6 +7,8 @@ pub(in crate::runtime) mod assembly_menu;
 mod browser;
 pub(in crate::runtime) mod command_names;
 pub(super) mod components;
+pub(in crate::runtime) mod created_marks;
+mod curvature_settings;
 pub(super) mod documents;
 mod drawing_sheets;
 pub(in crate::runtime) mod model_measure;
@@ -20,6 +22,7 @@ pub(in crate::runtime) mod properties;
 mod representations;
 mod requests;
 pub(in crate::runtime) mod sheet_tools;
+mod sketch_item_menu;
 mod sketch_measure;
 mod sketch_selection;
 mod spatial_mark_menu;
@@ -106,6 +109,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(done) = self.sketch_selection_action(action) {
             return done;
         }
+        if let Some(done) = self.curvature_settings_action(action) {
+            return done;
+        }
         if let Some(done) = self.relation_mark_action(action) {
             return done;
         }
@@ -157,7 +163,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::EditDimensionValue(value) => {
                 let edited = self.edit_dimension_value(value);
                 // The editor closed when it sent the value; the user corrects the text there.
-                edited.inspect_err(|cause| self.shell.reject_dimension_edit(value, cause))
+                let shown =
+                    edited.inspect_err(|cause| self.shell.reject_dimension_edit(value, cause));
+                self.prompt_after_refused_size(shown)
             }
             _ => self.run_file_action(action),
         }

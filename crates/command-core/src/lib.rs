@@ -9,6 +9,7 @@ mod bill;
 mod catalog;
 mod cmdline;
 mod color_scheme;
+mod curvature_look;
 mod keymap;
 mod marking_menu;
 mod origin_visibility;
@@ -49,6 +50,7 @@ pub use cmdline::{
     tokenize_line,
 };
 pub use color_scheme::{ColorScheme, ColorSchemeRegistry};
+pub use curvature_look::CurvatureCombLook;
 pub use keymap::{Keymap, KeymapAction, KeymapPreferenceAccess, KeymapPreferences, PhysicalKey};
 pub use marking_menu::{
     MarkingMenuDisplay, MarkingMenuOverflow, MarkingMenuPreferenceAccess, MarkingMenuStyle,

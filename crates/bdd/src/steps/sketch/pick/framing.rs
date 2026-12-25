@@ -20,6 +20,7 @@ const ROUND_VIEW: f64 = 6.0;
 /// Two directions with this cosine are the same for a view.
 const SAME_DIRECTION: f64 = 0.999;
 type Space = [f64; 3];
+const MODEL_Y: Space = [0.0, 1.0, 0.0];
 
 /// The middle and the largest size of the entities, in centimeters; `None` for an empty sketch.
 ///
@@ -149,7 +150,8 @@ fn camera_for(
 }
 
 /// The directions to the right, up, and to the user. A view that already looks at the sketch at
-/// right angles, such as the Right view of a YZ sketch, keeps its directions.
+/// right angles keeps its directions. Each other view gets the directions that the application
+/// gives to a sketch that the user opens: model Y stays up, thus a YZ sketch has the Right view.
 fn screen_axes([x, y]: [Space; 2], now: &CameraView) -> [Space; 3] {
     let away = [
         now.eye.x - now.target.x,
@@ -159,7 +161,10 @@ fn screen_axes([x, y]: [Space; 2], now: &CameraView) -> [Space; 3] {
     let back = unit(away, "direction of the view").expect("a camera with a target");
     let normal = cross(x, y);
     if dot(back, normal).abs() < SAME_DIRECTION {
-        return [x, y, normal];
+        return match dot(x, MODEL_Y) > SAME_DIRECTION {
+            true => [cross(x, normal), x, normal],
+            false => [x, y, normal],
+        };
     }
     let right = unit(
         cross([now.up.x, now.up.y, now.up.z], back),

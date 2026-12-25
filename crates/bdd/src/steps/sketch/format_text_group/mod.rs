@@ -26,7 +26,7 @@ mod measure_entity_picking;
 mod ops;
 mod precise_input_a;
 mod precise_input_b;
-mod precise_tool;
+pub(super) mod precise_tool;
 mod shared_tool_lifecycle_a;
 mod shared_tool_lifecycle_b;
 mod sketch_doctor_a;

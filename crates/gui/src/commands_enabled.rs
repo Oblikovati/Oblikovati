@@ -245,9 +245,13 @@ impl GuiShellAction {
             | Self::SketchPickCue(_)
             | Self::SetSketchConstraintMarks(_)
             | Self::SetConstraintFilters(_)
+            | Self::CurvatureSettings(_)
             | Self::CloseConstraintFilters => {
                 let in_sketch = state.authoring == GuiAuthoringContext::Sketch;
                 (in_sketch || state.active_spatial_sketch.is_some()) && !state.transaction_open
+            }
+            Self::RemoveSketchRelations(_) => {
+                state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open
             }
             Self::RemoveSpatialRelations(_) => {
                 state.active_spatial_sketch.is_some() && !state.transaction_open

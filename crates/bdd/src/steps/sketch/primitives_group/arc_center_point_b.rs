@@ -7,8 +7,8 @@ use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the MCAD Software returns to Ready without a new arc")]
-fn ready_without(_world: &mut BddWorld) {
-    expect::not_implemented("the MCAD Software returns to Ready without a new arc");
+fn ready_without(world: &mut BddWorld) {
+    super::arc_draw::ended_empty(world);
 }
 
 #[when("the user invoke Center Point Arc")]
@@ -43,13 +43,13 @@ fn arc_there(world: &mut BddWorld) {
 }
 
 #[then("the arc returns")]
-fn arc_there_2(_world: &mut BddWorld) {
-    expect::not_implemented("the arc returns");
+fn arc_there_2(world: &mut BddWorld) {
+    super::arc_draw::added(world, 1);
 }
 
 #[then("the arc disappears")]
-fn arc_gone(_world: &mut BddWorld) {
-    expect::not_implemented("the arc disappears");
+fn arc_gone(world: &mut BddWorld) {
+    super::arc_draw::added(world, 0);
 }
 
 #[when("I open Measure and select its middle point")]

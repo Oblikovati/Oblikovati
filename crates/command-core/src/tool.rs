@@ -112,6 +112,9 @@ pub enum SketchPickCheck {
         field: Option<&'static str>,
         reason: Option<String>,
     },
+    /// The typed size needs a side, and the pick gives none: the tool asks for the pick before it
+    /// again.
+    StepsBack,
     /// The user typed a zero size for a rectangle: the tool starts again and draws nothing.
     DrawsNothing,
 }

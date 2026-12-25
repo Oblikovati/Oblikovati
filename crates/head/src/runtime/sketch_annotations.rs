@@ -2,7 +2,10 @@
 
 //! Dimension labels, relation marks, and freedom marks of the sketches at their pixels (#4308).
 
-use super::{DesktopRuntime, shell_actions::spatial_marks::SpatialMarks};
+use super::{
+    DesktopRuntime,
+    shell_actions::{created_marks::CreatedMarks, spatial_marks::SpatialMarks},
+};
 use oblikovati_api::wire::{METHOD_PARAMETERS_SET, ParameterSetArgs};
 use oblikovati_command_core::{SketchAnnotation, SketchDimensionLabel};
 use oblikovati_foundation::{DocumentSketchId, SketchConstraintId, SketchLocalEntityId};
@@ -26,6 +29,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 Vec::new()
             }
         };
+        self.follow_created_marks();
         let mut rows = self.frame.annotations.iter();
         let declined = rows.find_map(|row| match row {
             SketchAnnotation::Declined { sketch, cause } => Some((sketch, cause)),
@@ -66,6 +70,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             hovered: self.hovered_mark(),
             dragged: self.dragged_label(),
             spatial: &self.frame.spatial_marks,
+            created: &self.frame.created_marks,
         }
     }
 
@@ -75,7 +80,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let labels = self.frame.annotations.iter();
         let labels = labels.filter_map(|row| marks.label(row));
         let lines = labels.filter(|label| label.edit.is_some());
-        lines.filter_map(|label| label.line).collect()
+        lines
+            .flat_map(|label| label.segments().collect::<Vec<_>>())
+            .collect()
     }
 
     /// The relation marks of the open sketch that the window shows now.
@@ -123,12 +130,33 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    /// Run `Sketch.ShowConstraints` or `Sketch.ShowDegreesOfFreedom`; false for other commands.
+    /// The warning window tells the reason of a refused size. The Dimension tool still waits for
+    /// geometry, thus the status bar keeps its prompt.
+    pub(super) fn prompt_after_refused_size(
+        &mut self,
+        edited: Result<(), String>,
+    ) -> Result<(), String> {
+        if edited.is_ok() || !self.dimension_tool_is_active() {
+            return edited;
+        }
+        self.show_sketch_tool_panel();
+        Ok(())
+    }
+
+    /// Run a command for the marks of the open 2D sketch; false for other commands.
     pub(super) fn try_toggle_sketch_marks(&mut self, command: &str) -> Result<bool, String> {
+        if let Some(visible) = all_marks_command(command) {
+            self.set_all_constraint_marks(visible)?;
+            return Ok(true);
+        }
         let toggled = self.workspace.toggle_sketch_marks(command);
         let Some(shown) = toggled.map_err(|cause| cause.to_string())? else {
             return Ok(false);
         };
+        // The command hides all marks, thus also those that show only because they are new.
+        if !shown && command == "Sketch.ShowConstraints" {
+            self.frame.created_marks.hide_all();
+        }
         self.sync_display_from_workspace()?;
         let state = if shown { "visible" } else { "hidden" };
         self.status_message = match command {
@@ -136,6 +164,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             _ => format!("Degrees of freedom are {state}"),
         };
         Ok(true)
+    }
+}
+
+/// The commands of F8 and F9 in a 2D sketch.
+fn all_marks_command(command: &str) -> Option<bool> {
+    match command {
+        "Sketch.ShowAllConstraints" => Some(true),
+        "Sketch.HideAllConstraints" => Some(false),
+        _ => None,
     }
 }
 
@@ -150,6 +187,7 @@ struct MarkProjection<'a> {
     hovered: Option<u64>,
     dragged: Option<(u64, [i32; 2])>,
     spatial: &'a SpatialMarks,
+    created: &'a CreatedMarks,
 }
 
 impl MarkProjection<'_> {
@@ -170,8 +208,9 @@ impl MarkProjection<'_> {
         let mut pixel = self.pixel(label.at)?;
         if let Some((_, offset)) = self.dragged.filter(|(id, _)| self.owns(label, *id)) {
             pixel = add(pixel, offset);
-            // The line of a radius ends at the curve, thus only a line with witnesses moves.
-            let moves = label.witnesses.is_some();
+            // The line of a radius ends at the curve, thus only a line with witnesses moves. A
+            // curved line gets its new radius when the label has its place.
+            let moves = label.witnesses.is_some() && label.bend.is_empty();
             line = line.map(|line| {
                 if moves {
                     shifted_line(line, offset)
@@ -183,6 +222,7 @@ impl MarkProjection<'_> {
         Some(GuiDimensionLabel {
             pixel,
             line,
+            bend: label.bend.iter().filter_map(|at| self.pixel(*at)).collect(),
             witnesses: self.segment(label.witnesses),
             unit: Some(label.unit.clone()).filter(|unit| !unit.is_empty()),
             text: label.text.clone(),
@@ -234,7 +274,8 @@ impl MarkProjection<'_> {
             return None;
         };
         let of_selection = related.iter().any(|id| self.selected.contains(id));
-        let in_open = self.open == Some(*sketch) && (*shown || of_selection);
+        let shown = *shown || of_selection || self.created.shows(*sketch, *constraint);
+        let in_open = self.open == Some(*sketch) && shown;
         if !in_open && !self.spatial.shows(*sketch, *constraint, text) {
             return None;
         }

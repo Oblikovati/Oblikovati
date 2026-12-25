@@ -4,8 +4,10 @@
 
 use super::{
     SketchToolKind,
+    tool_arc::{check_typed_radius, radius_through},
     tool_eval::draws_shape,
     tool_fields::{ToolField, fields_for},
+    tool_place::placement,
     tool_recipe::{SketchToolRecipe, ToolPoint},
     tool_request::uses_contract,
 };
@@ -20,17 +22,22 @@ pub(super) fn aimed_share(kind: SketchToolKind) -> Option<f64> {
     use SketchToolKind as K;
     match kind {
         K::MidpointLine | K::ThreePointCenterRectangle => Some(0.5),
-        K::ThreePointRectangle | K::StraightSlot | K::SlotOverall | K::SlotCenterPoint => Some(1.0),
+        K::ThreePointRectangle
+        | K::ThreePointArc
+        | K::StraightSlot
+        | K::SlotOverall
+        | K::SlotCenterPoint => Some(1.0),
         _ => None,
     }
 }
 
-/// The number of picks before the pick that gives the width.
+/// The number of picks before the pick that gives the width, or the radius of an arc.
 fn picks_before_width(kind: SketchToolKind) -> Option<usize> {
     use SketchToolKind as K;
     match kind {
         K::ThreePointRectangle
         | K::ThreePointCenterRectangle
+        | K::ThreePointArc
         | K::StraightSlot
         | K::SlotOverall
         | K::SlotCenterPoint => Some(2),
@@ -39,9 +46,11 @@ fn picks_before_width(kind: SketchToolKind) -> Option<usize> {
     }
 }
 
-/// True when a typed width replaces the last pick of the tool.
+/// True when a typed width replaces the last pick of the tool. An arc with a typed radius still
+/// needs a pick for its side.
 pub(super) fn has_typed_width(recipe: &SketchToolRecipe) -> bool {
-    picks_before_width(recipe.kind).is_some() && !recipe.text("secondary").is_empty()
+    let needs_side = recipe.kind == SketchToolKind::ThreePointArc;
+    !needs_side && picks_before_width(recipe.kind).is_some() && !recipe.text("secondary").is_empty()
 }
 
 /// The fields for the next pick. A tool with a width step first asks for the length and the angle.
@@ -56,7 +65,12 @@ pub(super) fn step_fields(recipe: &SketchToolRecipe) -> impl Iterator<Item = &'s
 /// The sizes that the picks give, with the field of each size. The last pick can be the pointer.
 pub(super) fn picked_sizes(kind: SketchToolKind, points: &[ToolPoint]) -> Vec<(&'static str, f64)> {
     use SketchToolKind as K;
-    let [start, end, ..] = points else {
+    // Each segment of a line chain has its own sizes.
+    let first = match kind {
+        K::Line => points.len().saturating_sub(2),
+        _ => 0,
+    };
+    let [start, end, ..] = &points[first..] else {
         return Vec::new();
     };
     let offset = [end.at[0] - start.at[0], end.at[1] - start.at[1]];
@@ -69,6 +83,13 @@ pub(super) fn picked_sizes(kind: SketchToolKind, points: &[ToolPoint]) -> Vec<(&
         (K::Rectangle, _) => sides(1.0),
         (K::CenterRectangle, _) => sides(2.0),
         (K::Circle | K::Polygon | K::Ellipse, _) => vec![("primary", reach)],
+        (K::Line, _) => vec![("primary", reach), ("angle", offset[1].atan2(offset[0]))],
+        (K::ThreePointArc, _) if points.len() > 2 => {
+            vec![(
+                "secondary",
+                radius_through([start.at, end.at], points[2].at),
+            )]
+        }
         (_, Some(share)) => match points.get(2) {
             Some(side) => vec![("secondary", width_at(kind, [start.at, end.at], side.at))],
             None => vec![
@@ -109,6 +130,58 @@ pub(super) fn check_pick(
     sketch: &Sketch2D,
     sheet: &ParameterSheet,
 ) -> SketchPickCheck {
+    if let Some(check) = check_typed_radius(after, sketch, sheet) {
+        return check;
+    }
+    if repeats_curve(before, after) || has_no_circle(after, sketch, sheet) {
+        return SketchPickCheck::Refused {
+            field: None,
+            reason: None,
+        };
+    }
+    check_sizes(before, after, sketch, sheet)
+}
+
+/// True when the pick is a curve that the tool has already, and the tool needs different curves.
+fn repeats_curve(before: &SketchToolRecipe, after: &SketchToolRecipe) -> bool {
+    use SketchToolKind as K;
+    let needs_different = matches!(
+        after.kind,
+        K::TangentCircle | K::Fillet | K::Chamfer | K::BridgeCurve
+    );
+    let [taken, picked] = [&before.entities, &after.entities];
+    let is_new = picked.len() > taken.len();
+    // The part after "@" is the place of the click on the curve.
+    let curve = |pick: &String| pick.split('@').next().map(str::to_owned);
+    let newest = picked.last().and_then(curve);
+    needs_different && is_new && taken.iter().any(|pick| curve(pick) == newest)
+}
+
+/// True when no circle goes through the picks of a tool with three points on its curve.
+fn has_no_circle(recipe: &SketchToolRecipe, sketch: &Sketch2D, sheet: &ParameterSheet) -> bool {
+    use SketchToolKind as K;
+    if !matches!(recipe.kind, K::ThreePointArc | K::ThreePointCircle) {
+        return false;
+    }
+    let Ok(points) = recipe.resolve_points(sketch, sheet) else {
+        return false;
+    };
+    match points.as_slice() {
+        [first, second] => {
+            let [x, y] = [0, 1].map(|axis| second.at[axis] - first.at[axis]);
+            x.hypot(y) <= DIRECTION_TOL
+        }
+        [_, _, _] => placement(recipe, points, sheet).is_err(),
+        _ => false,
+    }
+}
+
+fn check_sizes(
+    before: &SketchToolRecipe,
+    after: &SketchToolRecipe,
+    sketch: &Sketch2D,
+    sheet: &ParameterSheet,
+) -> SketchPickCheck {
     if before.points.is_empty() || uses_contract(before.kind) || !draws_shape(before) {
         return SketchPickCheck::Fits;
     }
@@ -125,6 +198,10 @@ pub(super) fn check_pick(
     };
     match after.resolve_points(sketch, sheet) {
         Err(cause) => refused(Some(cause.to_string())),
+        // The second click of a double-click ends the chain at its last corner.
+        Ok(points) if has_zero_size(before, &points) && !before.chain.is_empty() => {
+            SketchPickCheck::DrawsNothing
+        }
         Ok(points) if has_zero_size(before, &points) => refused(None),
         Ok(_) => SketchPickCheck::Fits,
     }
@@ -135,7 +212,7 @@ fn sizes_have_steps(kind: SketchToolKind) -> bool {
     use SketchToolKind as K;
     let one_step = matches!(
         kind,
-        K::Rectangle | K::CenterRectangle | K::Circle | K::Polygon | K::Ellipse
+        K::Rectangle | K::CenterRectangle | K::Circle | K::Polygon | K::Ellipse | K::Line
     );
     one_step || aimed_share(kind).is_some() || picks_before_width(kind).is_some()
 }

@@ -109,7 +109,7 @@ fn an_alias_starts_a_command_that_has_only_a_key() {
     rt.start_sketch_on_plane("XY").unwrap();
     let shown = |rt: &Runtime| rt.workspace().sketch_marks_shown()[0];
     let before = shown(&rt);
-    let alias = json!({"actionId": "Sketch.ShowConstraints", "alias": "MARKS"});
+    let alias = json!({"actionId": "Sketch.ShowAllConstraints", "alias": "MARKS"});
     call_wire(&mut rt, METHOD_KEYMAP_SET_ALIAS, alias);
     assert_eq!(rt.submit_repl_line("marks").error, "");
     assert_ne!(shown(&rt), before);

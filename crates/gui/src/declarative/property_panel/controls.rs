@@ -102,7 +102,7 @@ pub(super) fn draw_controls(
     for control in &mut section.controls {
         let _state = ui.begin_disabled(fields.disabled.contains(control.id()));
         let _refused = fields.refusal_color(ui, control.id());
-        if !draw_text_input(ui, control, fields.live, events) {
+        if !draw_text_input(ui, control, fields, events) {
             draw_control(ui, control, active_selector, custom_drawer, events);
         }
     }

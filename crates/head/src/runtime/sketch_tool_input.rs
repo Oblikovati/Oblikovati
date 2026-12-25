@@ -15,6 +15,7 @@ use oblikovati_workspace::DocumentFiles;
 /// A click at most this far from an entity selects it.
 const PICK_RADIUS_PIXELS: i32 = 8;
 const TOOL_PREFIX: &str = "Sketch.";
+pub(super) const LINE: &str = "Sketch.Line";
 /// These commands change nothing; their result is a text that the user must see.
 const REPORT_COMMANDS: [&str; 2] = ["Sketch.Doctor", "Sketch.RegionProperties"];
 
@@ -27,6 +28,8 @@ pub(super) struct SketchToolInput {
     plane: Option<(PlaneKey, ViewportPlaneFrame)>,
     cursor: Option<[i32; 2]>,
     pub(super) typing: SizeTyping,
+    /// A press on the last corner of a line chain that waits for its release.
+    pub(super) corner_press: Option<[i32; 2]>,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -83,7 +86,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !waits {
             return self.select_in_sketch(position, extend);
         }
-        if !self.give_triad_click(position) {
+        if !self.give_triad_click(position) && !self.holds_last_corner(position) {
             self.give_sketch_click(position);
         }
         true
@@ -214,11 +217,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.on_panel_commit_err(step.error.clone());
             return;
         }
+        // The Line command stays active and puts each segment into the sketch.
+        if (!step.awaiting || command == LINE)
+            && let Err(reason) = self.sync_display_from_workspace()
+        {
+            self.status_message = reason;
+            return;
+        }
         if !step.awaiting {
-            if let Err(reason) = self.sync_display_from_workspace() {
-                self.status_message = reason;
-                return;
-            }
             self.restart_sketch_tool(command, again);
         }
         self.show_sketch_tool_panel();

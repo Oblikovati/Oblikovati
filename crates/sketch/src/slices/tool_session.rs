@@ -8,7 +8,9 @@ use super::{
     tool_meta::meta_for,
     tool_panel::{build_tool_panel, panel_has_control},
     tool_prompts::next_prompt,
-    tool_recipe::{MOUSE_POSITION, ON_CURVE, SketchToolRecipe, TANGENT_ARC, TYPED_LENGTH},
+    tool_recipe::{
+        CHAIN, MOUSE_POSITION, ON_CURVE, SketchToolRecipe, TANGENT_ARC, TYPED_ANGLE, TYPED_LENGTH,
+    },
     tool_steps::{has_typed_width, step_fields},
 };
 use oblikovati_command_core::{
@@ -76,7 +78,11 @@ impl SketchInteractiveTool {
         if self.recipe.arc {
             return self.add_arc_end(&point);
         }
-        let point = self.with_typed_length(point);
+        if self.recipe.points.is_empty() {
+            // This pick starts a new chain; the segments of the last one are in the sketch.
+            self.recipe.chain.clear();
+        }
+        let point = self.with_typed_sizes(point);
         let first_field = step_fields(&self.recipe).map(|field| field.id).next();
         self.recipe.points.push(point);
         if step_fields(&self.recipe).map(|field| field.id).next() != first_field {
@@ -88,15 +94,15 @@ impl SketchInteractiveTool {
     /// The next segment is a line again after each arc.
     fn add_arc_end(&mut self, point: &str) -> ToolStepOutcome {
         let picks = self.recipe.points.len();
-        if picks < 2 {
+        if picks < 2 && self.recipe.chain.is_empty() {
             return self.reject(format_args!(
                 "expected a line before the tangent arc, got {picks} points"
             ));
         }
-        let length = self.recipe.text("primary");
-        if !length.is_empty() {
+        let sizes = ["primary", "angle"].map(|id| self.recipe.text(id));
+        if let Some(size) = sizes.into_iter().find(|size| !size.is_empty()) {
             return self.reject(format_args!(
-                "expected no typed length for a tangent arc, got {length:?}"
+                "expected no typed size for a tangent arc, got {size:?}"
             ));
         }
         self.recipe.arc = false;
@@ -104,15 +110,62 @@ impl SketchInteractiveTool {
         self.after_pick("Tangent arc added")
     }
 
-    /// A length that the user typed belongs to the next line of the chain only.
-    fn with_typed_length(&mut self, point: String) -> String {
-        let length = self.recipe.text("primary").to_owned();
-        let next_line = self.kind() == SketchToolKind::Line && !self.recipe.points.is_empty();
-        if !next_line || length.is_empty() {
+    /// The sizes that the user typed belong to the next line of the chain only.
+    fn with_typed_sizes(&mut self, mut point: String) -> String {
+        if self.kind() != SketchToolKind::Line || self.recipe.points.is_empty() {
             return point;
         }
-        self.recipe.fields.insert("primary".into(), String::new());
-        format!("{point}{TYPED_LENGTH}{length}")
+        for (id, mark) in [("primary", TYPED_LENGTH), ("angle", TYPED_ANGLE)] {
+            let typed = self.recipe.text(id).to_owned();
+            if !typed.is_empty() {
+                self.recipe.fields.insert(id.into(), String::new());
+                point = format!("{point}{mark}{typed}");
+            }
+        }
+        self.typed_fields = 0;
+        point
+    }
+
+    /// The segments to the corners `chain` are in the sketch now. The next one starts at the last
+    /// corner, and a chain that is closed has no next one. One corner alone is the pick that
+    /// starts a chain: the sketch has no segment yet.
+    fn continue_chain(&mut self, mut chain: Vec<String>) -> ToolStepOutcome {
+        if chain.len() == 1 {
+            self.recipe.points = std::mem::take(&mut chain);
+            self.recipe.chain = chain;
+            return self.proceed("Line start kept");
+        }
+        let is_closed = chain.len() > 1 && chain.first() == chain.last();
+        let next = chain.last().filter(|_| !is_closed).cloned();
+        self.recipe.points = next.into_iter().collect();
+        self.recipe.chain = chain;
+        self.proceed("Line added")
+    }
+
+    /// Enter and Escape end a chain without a change: its segments are in the sketch.
+    fn end_chain(&self) -> Option<ToolStepOutcome> {
+        let has_pick = self.recipe.points.len() > 1;
+        (!has_pick && !self.recipe.chain.is_empty()).then(|| ToolStepOutcome::Cancelled {
+            message: meta_for(self.kind()).label.into(),
+        })
+    }
+
+    fn close_chain(&mut self) -> ToolStepOutcome {
+        match self.recipe.chain.as_slice() {
+            [] => self.recipe.closed = true,
+            // The command continues with a new chain, thus this pick does not finish it.
+            [start, _, _, ..] if self.recipe.points.len() == 1 => {
+                self.recipe.points.push(start.clone());
+                return self.proceed("Line closed");
+            }
+            corners => {
+                let segments = corners.len() - 1;
+                return self.reject(format_args!(
+                    "expected at least 2 segments to close, got {segments}"
+                ));
+            }
+        }
+        self.on_enter()
     }
 
     fn add_entity(&mut self, id: &str, role: &str) -> ToolStepOutcome {
@@ -222,10 +275,7 @@ impl SketchInteractiveTool {
         }
         match word.to_ascii_lowercase().as_str() {
             "done" => self.on_enter(),
-            "close" => {
-                self.recipe.closed = true;
-                self.on_enter()
-            }
+            "close" => self.close_chain(),
             "undo" => self.undo_pick(),
             "inscribed" => self.set_toggle("circumscribed", false),
             "circumscribed" => self.set_toggle("circumscribed", true),
@@ -299,6 +349,9 @@ impl InteractiveTool for SketchInteractiveTool {
     }
 
     fn on_panel_edit(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
+        if let (CHAIN, PanelValue::Selection(corners)) = (field_id, &value) {
+            return self.continue_chain(corners.clone());
+        }
         let is_field = fields_for(self.kind())
             .iter()
             .any(|field| field.id == field_id);
@@ -331,6 +384,9 @@ impl InteractiveTool for SketchInteractiveTool {
     }
 
     fn on_enter(&mut self) -> ToolStepOutcome {
+        if let Some(ended) = self.end_chain() {
+            return ended;
+        }
         if let Some(missing) = self.missing() {
             return self.reject(format_args!("expected {missing}"));
         }
@@ -346,6 +402,9 @@ impl InteractiveTool for SketchInteractiveTool {
 
     fn on_escape(&mut self) -> ToolStepOutcome {
         self.dim_focused = false;
+        if let Some(ended) = self.end_chain() {
+            return ended;
+        }
         // Escape ends a line chain; the lines that the user drew stay.
         if self.kind() == SketchToolKind::Line && self.missing().is_none() {
             return self.on_enter();

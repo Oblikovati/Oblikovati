@@ -102,7 +102,8 @@ impl<F: DocumentFiles> Workspace<F> {
     pub fn pick_with_sketch_tool(&mut self, point: [f64; 2], radius: f64) -> CommandLineResult {
         let pick = self.sketch_pick_at(point, radius);
         let step = self.state.repl.apply_viewport_pick(pick);
-        self.commit_finished_tool(step)
+        let step = self.commit_finished_tool(step);
+        self.place_line_segments(step)
     }
 
     /// True when the view must turn to a sketch that the user opens (part options).
@@ -155,7 +156,7 @@ impl<F: DocumentFiles> Workspace<F> {
         Some(SketchKernelService::preview_click(
             command,
             pick.as_ref(),
-            &strong,
+            (&strong, &self.selected_sketch_constraints()),
             (sketch, plane),
             parameters,
             (&session, sketch_id.0),

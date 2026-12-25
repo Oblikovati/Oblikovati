@@ -26,6 +26,8 @@ pub(crate) struct SketchClickStrokes {
     /// The sketch now, and the entities that the tool uses.
     pub used: (Sketch2D, Vec<SketchEntityId>),
     pub selected: Vec<SketchEntityId>,
+    /// The ends of the ellipse axes that the selected relations hold.
+    pub axes: Vec<[[f64; 2]; 2]>,
 }
 
 impl SketchOverlaySampler for SketchClickStrokes {
@@ -52,11 +54,24 @@ impl SketchOverlaySampler for SketchClickStrokes {
             let items = sampled.iter().map(|member| self.item(member, color));
             batch.items.extend(items);
         }
+        let axes = self.axes.iter().map(|axis| self.axis(axis, palette));
+        batch.items.extend(axes);
         Ok(batch)
     }
 }
 
 impl SketchClickStrokes {
+    fn axis(&self, ends: &[[f64; 2]; 2], palette: &SketchOverlayPalette) -> SketchRenderItem {
+        let member = PlacementPreviewMember {
+            member_index: 0,
+            primitive: SketchDisplayPrimitive::Curve(ends.to_vec()),
+            construction: false,
+            centerline: false,
+            center_point: false,
+        };
+        self.item(&member, &palette.selected)
+    }
+
     fn item(&self, member: &PlacementPreviewMember, color: &Rgba) -> SketchRenderItem {
         SketchRenderItem {
             entity_key: None,

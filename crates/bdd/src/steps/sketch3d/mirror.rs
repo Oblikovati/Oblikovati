@@ -72,11 +72,7 @@ fn apply_is_enabled(world: &mut BddWorld) {
 
 #[when("no command is active")]
 fn when_no_command_is_active(world: &mut BddWorld) {
-    let text = status_text(world);
-    assert!(
-        text.contains("Ready"),
-        "expected Ready status with no active command, got {text:?}"
-    );
+    crate::steps::sketch3d::shared_live::assert_command_idle(world);
 }
 
 #[when("the user clicks Mirror in the 3D Sketch ribbon's Pattern panel")]

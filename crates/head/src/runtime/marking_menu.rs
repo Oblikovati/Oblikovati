@@ -25,6 +25,8 @@ pub(super) enum OpenMenu {
     Measure,
     /// What a click in the open sketch selects first.
     Priority,
+    /// The controls of the active Line command.
+    Line,
     Assembly,
     /// The controls of the component that follows the cursor.
     Placement,
@@ -95,6 +97,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             OpenMenu::Measure => self.measure_rows(),
             OpenMenu::Priority if self.marks_take_the_mouse() => self.priority_rows(),
             OpenMenu::Priority => Vec::new(),
+            OpenMenu::Line if self.line_is_active() => {
+                return Some(self.menu_of(self.line_sectors(), self.line_rows()));
+            }
+            OpenMenu::Line => Vec::new(),
             OpenMenu::Assembly => return self.assembly_menu(),
             OpenMenu::Placement if self.places_component() => {
                 let sectors = self.placement_sectors();

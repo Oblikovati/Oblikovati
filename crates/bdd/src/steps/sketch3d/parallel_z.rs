@@ -167,8 +167,8 @@ fn escape_and_click_arc_body(world: &mut BddWorld) {
 
 #[then("the arc can be selected in the ready state")]
 fn arc_selected_in_ready_state(world: &mut BddWorld) {
-    crate::steps::sketch3d::shared_live::assert_command_idle(world);
-    assert_status_contains(world, "Ready");
+    super::shared_live::assert_command_idle(world);
+    crate::steps::expect::selected(world, 1);
 }
 
 #[given("the user creates and edits a 3D sketch containing a three-point interpolation spline")]

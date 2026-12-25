@@ -229,3 +229,43 @@ fn two_caps_report_the_full_length_of_the_slot() {
         "{rows:?}"
     );
 }
+
+/// The place of the third pick gives the side, and the short or the long way.
+#[test]
+fn an_arc_with_a_typed_radius_follows_the_side_of_the_pointer() {
+    for (picked, depth) in [([0.4, 0.2], -1), ([0.4, -0.2], 1), ([0.4, 0.9], 1)] {
+        let mut bench = start("Arc");
+        click(&mut bench, ORIGIN);
+        click(&mut bench, [0.8, 0.0]);
+        type_sizes(&mut bench, &[("secondary", "5 mm")]);
+        click(&mut bench, picked);
+        let arcs = bench.of_kind("arc");
+        let center = arcs[0]["points"][0][1].as_f64().expect("number");
+        // Half a chord of 4 mm and a radius of 5 mm have the center 3 mm away.
+        assert_eq!((center * 10.0).round() as i64, 3 * depth, "{picked:?}");
+        assert_eq!(dimensions(&mut bench), [("radius".to_owned(), 5)]);
+    }
+}
+
+#[test]
+fn an_arc_refuses_a_radius_below_half_of_its_chord() {
+    let mut bench = start("Arc");
+    click(&mut bench, ORIGIN);
+    click(&mut bench, [0.8, 0.0]);
+    let check = |bench: &mut SketchBench, radius, at| {
+        type_sizes(bench, &[("secondary", radius)]);
+        bench.workspace.check_sketch_pick(at, RADIUS_CM)
+    };
+    let small = check(&mut bench, "3 mm", [0.4, 0.2]);
+    let field = matches!(
+        small,
+        SketchPickCheck::Refused {
+            field: Some("secondary"),
+            ..
+        }
+    );
+    assert!(field, "{small:?}");
+    assert_eq!(check(&mut bench, "5 mm", [0.4, 0.2]), SketchPickCheck::Fits);
+    let between = check(&mut bench, "5 mm", [0.4, 0.0]);
+    assert_eq!(between, SketchPickCheck::StepsBack);
+}

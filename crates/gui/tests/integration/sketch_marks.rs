@@ -67,6 +67,7 @@ fn only_a_label_with_an_editor_is_a_mark() {
     let label = |pixel: [i32; 2], edit: Option<GuiDimensionEdit>| GuiDimensionLabel {
         pixel,
         line: None,
+        bend: Vec::new(),
         witnesses: None,
         unit: Some("mm".into()),
         text: "40".into(),

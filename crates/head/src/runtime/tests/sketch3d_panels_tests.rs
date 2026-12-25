@@ -238,7 +238,7 @@ fn opening_sketch3d_panel_clears_unclosed_assembly_panel_for_edits_and_commit() 
     assert!(rt.status_message().contains("needs a part"));
 }
 
-fn part_runtime(name: &str) -> DesktopRuntime<MemoryDocumentFiles> {
+pub(super) fn part_runtime(name: &str) -> DesktopRuntime<MemoryDocumentFiles> {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").expect("runtime");
     let mut guids = super::DesktopGuidSource::default();
     rt.workspace_mut()

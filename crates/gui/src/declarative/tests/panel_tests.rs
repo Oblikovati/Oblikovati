@@ -390,3 +390,20 @@ fn red_vertices(spec: &PropertyPanelSpec) -> usize {
     let vertices = lists.iter().flat_map(|list| list.vtx_buffer());
     vertices.filter(|vertex| vertex.col == red).count()
 }
+
+/// Each tool starts without a selection, thus its first message is a hint and not a red fault.
+#[test]
+fn a_selection_that_is_not_made_yet_is_a_hint() {
+    use crate::declarative::property_panel::diagnostics::diagnostic_color;
+    let mut spec = full_test_panel_spec();
+    let controls = spec.sections.iter_mut().flat_map(|part| &mut part.controls);
+    for control in controls {
+        if let PanelControlSpec::Selector { selected_count, .. } = control {
+            *selected_count = 0;
+        }
+    }
+    let missing = spec.validate();
+    assert_eq!(diagnostic_color(&missing[0]), None);
+    let fault = Diagnostic::new(Severity::Error, "P002", "bad value");
+    assert!(diagnostic_color(&fault).is_some());
+}

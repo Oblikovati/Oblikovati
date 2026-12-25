@@ -106,6 +106,7 @@ pub use operation_dialogs::constraint_dialog::{
 };
 pub use operation_dialogs::constraint_visibility::GuiConstraintFilters;
 pub use operation_dialogs::copy_window::*;
+pub use operation_dialogs::curvature_settings::GuiCurvatureChange;
 pub use operation_dialogs::dimension_properties::{
     GuiDimensionChange, GuiDimensionProperties, GuiDimensionPropertiesChange,
 };

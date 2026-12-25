@@ -40,6 +40,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.section_view = self.frame.section_view.clone();
         commands.constraint_dialog = self.frame.constraint_dialog;
         self.apply_constraint_filters(&mut commands);
+        commands.curvature_settings = self.frame.curvature_settings;
         commands.text_editor = self.shown_text_editor();
         commands.drawing_prompt = self.frame.drawing_prompt.shown.clone();
         commands.chooses_model_file = self.frame.drawing_prompt.chooses_model;

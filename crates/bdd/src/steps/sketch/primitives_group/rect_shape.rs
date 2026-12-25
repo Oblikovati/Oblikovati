@@ -31,7 +31,7 @@ pub(in crate::steps::sketch) fn note_lines(world: &mut BddWorld) {
     world.sketch.kv.insert(LINES_BEFORE.into(), count);
 }
 
-fn lines_before(world: &BddWorld) -> usize {
+pub(super) fn lines_before(world: &BddWorld) -> usize {
     let noted = world.sketch.kv.get(LINES_BEFORE);
     noted.and_then(|count| count.parse().ok()).unwrap_or(0)
 }
@@ -90,7 +90,7 @@ fn diagonals(world: &BddWorld) -> Vec<Ends> {
     construction.map(ends_of).collect()
 }
 
-fn gap_mm(a: Place, b: Place) -> f64 {
+pub(super) fn gap_mm(a: Place, b: Place) -> f64 {
     (b[0] - a[0]).hypot(b[1] - a[1]) * 10.0
 }
 

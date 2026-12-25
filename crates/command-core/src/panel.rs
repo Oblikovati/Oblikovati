@@ -211,11 +211,16 @@ pub struct PropertyPanelSpec {
     /// The tables have room in a window of the usual size. A larger window would hide the model
     /// that the user must click for the other fields.
     pub has_small_tables: bool,
+    /// Fields with a typed size that the pointer does not change; the panel shows a lock there.
+    pub locked_fields: BTreeSet<String>,
     /// The values that empty fields have now, such as a size that follows the pointer.
     pub live_values: BTreeMap<String, String>,
 }
 
 impl PropertyPanelSpec {
+    /// The diagnostic code of a selector that has too few items.
+    pub const MISSING_SELECTION: &'static str = "P001";
+
     /// Construct an empty property panel specification for one command.
     pub fn new(command_id: impl Into<String>, title: impl Into<String>) -> Self {
         Self {
@@ -229,6 +234,7 @@ impl PropertyPanelSpec {
             disabled_fields: BTreeSet::new(),
             refused_fields: BTreeSet::new(),
             has_small_tables: false,
+            locked_fields: BTreeSet::new(),
             live_values: BTreeMap::new(),
         }
     }
@@ -339,7 +345,12 @@ fn validate_selector(
     let actual = selected.to_string();
     if selected < min_count {
         let exp = format!("at least {min_count} selection(s)");
-        out.push(panel_error("P001", id, &actual, &exp));
+        out.push(panel_error(
+            PropertyPanelSpec::MISSING_SELECTION,
+            id,
+            &actual,
+            &exp,
+        ));
     }
     if let Some(max) = max_count
         && selected > max

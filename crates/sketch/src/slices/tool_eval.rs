@@ -7,7 +7,7 @@ use super::{
     line_inference::LineInference,
     tool_modify::SketchModification,
     tool_place::placement,
-    tool_recipe::{SketchToolRecipe, ToolPoint},
+    tool_recipe::{SketchToolRecipe, TANGENT_ARC, ToolPoint},
     tool_request::uses_contract,
     tool_sizes::{fillet_radius, typed_sizes},
 };
@@ -64,6 +64,9 @@ pub(crate) fn edit_sketch(
     if uses_contract(recipe.kind) {
         return Err(recipe.refused("a document that sends the contract request of this tool"));
     }
+    if let Some(arc) = continued_arc(recipe) {
+        return edit_sketch(&arc, ctx);
+    }
     let points = recipe.resolve_points(ctx.sketch, ctx.parameters)?;
     if draws_shape(recipe) {
         return draw_shape(recipe, points, ctx);
@@ -80,6 +83,20 @@ pub(crate) fn edit_sketch(
     Ok(ToolEdit {
         sizes: fillet_radius(recipe, &entities),
         entities,
+    })
+}
+
+/// A tangent arc that continues a segment of the sketch, as the tool that draws one arc.
+pub(super) fn continued_arc(recipe: &SketchToolRecipe) -> Option<SketchToolRecipe> {
+    let [start, end] = recipe.points.as_slice() else {
+        return None;
+    };
+    let end = end.strip_prefix(TANGENT_ARC)?;
+    Some(SketchToolRecipe {
+        points: vec![start.clone(), end.to_owned()],
+        construction: recipe.construction,
+        chain: recipe.chain.clone(),
+        ..SketchToolRecipe::new(SketchToolKind::TangentArc)
     })
 }
 

@@ -30,10 +30,11 @@ fn a_tool_uses_the_open_sketch_and_not_the_last_one() {
 #[test]
 fn a_tool_without_an_open_sketch_is_refused_and_keeps_its_input() {
     let mut bench = SketchBench::new();
-    bench.workspace.submit_command_line("LINE 0,0 10,0");
-    let refused = bench.workspace.submit_command_line("");
+    let refused = bench.workspace.submit_command_line("LINE 0,0 10,0");
     assert!(refused.error.contains("open sketch"), "{}", refused.error);
-    assert!(bench.workspace.repl().active_tool().is_some());
+    let tool = bench.workspace.repl().active_tool().expect("active tool");
+    let start = PanelValue::Selection(vec!["0,0".into()]);
+    assert_eq!(tool.commit_values().get("points"), Some(&start));
     assert!(bench.of_kind("line").is_empty());
 }
 

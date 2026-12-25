@@ -11,7 +11,7 @@ const NEXT_SPLINE: &[&str] = &[
     "Specify the next spline point",
     "Specify the next spline point, or press Enter to finish",
 ];
-const ARC_THROUGH: &[&str] = &["Select end point", "Select point on arc"];
+const ARC_THROUGH: &[&str] = &["Select end of arc", "Select point on arc"];
 const ARC_ABOUT: &[&str] = &["Select start point", "Select end point"];
 /// The center arc of a slot, and then the side of the slot.
 const SLOT_THROUGH: &[&str] = &[
@@ -30,7 +30,12 @@ const MORE_GEOMETRY: &[&str] = &["Select more geometry, or press Enter to finish
 /// The text for the next pick of the tool. The picks that the tool has give the step, thus the
 /// text is also correct after the user removes a pick.
 pub(super) fn next_prompt(recipe: &SketchToolRecipe) -> &'static str {
-    let done = recipe.entities.len() + recipe.points.len();
+    // The segments of a line chain are in the sketch, and only their corners are here.
+    let segments = match recipe.points.is_empty() {
+        true => 0,
+        false => recipe.chain.len().saturating_sub(1),
+    };
+    let done = recipe.entities.len() + recipe.points.len() + segments;
     let later = later_prompts(recipe.kind);
     match (done, later) {
         (0, _) | (_, []) => meta_for(recipe.kind).prompt,

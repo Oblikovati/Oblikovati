@@ -39,10 +39,11 @@ fn a_chain_changes_to_tangent_arcs_and_back_to_lines() {
     for arc in &arcs {
         assert!((arc["radius"].as_f64().unwrap() - 1.0).abs() < 1.0e-9);
     }
-    // The typed lines are exactly horizontal, thus they get this relation too.
+    // The typed lines are exactly horizontal, thus they get this relation too. Each segment goes
+    // into the sketch at once, thus the relations have the order of the segments.
     assert_eq!(
         relations(&mut bench),
-        ["tangent", "tangent", "horizontal", "horizontal"]
+        ["horizontal", "tangent", "horizontal", "tangent"]
     );
     let regions = bench.ok(METHOD_SKETCH_PROFILES, json!({"sketchIndex": bench.sketch}));
     let area = regions["profiles"][0]["area"].as_f64().expect("area");
@@ -76,9 +77,10 @@ fn mouse_lines_after_an_arc_still_get_their_relations() {
         assert_eq!(bench.workspace.pick_with_sketch_tool(at, 0.01).error, "");
     }
     bench.type_line("");
+    // Each segment goes into the sketch at once, thus the relations have the order of the clicks.
     assert_eq!(
         relations(&mut bench),
-        ["tangent", "horizontal", "horizontal"]
+        ["horizontal", "tangent", "horizontal"]
     );
     let last = &bench.of_kind("line")[1];
     assert!(has_point(last, [1.0, 2.0]), "{last}");

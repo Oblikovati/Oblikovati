@@ -31,7 +31,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.require_active(document)?;
         self.sketch_edit_call(METHOD_SKETCH_EDIT, sketch)?;
         self.face_opened_sketch();
-        self.status_message = "Editing sketch".into();
         Ok(())
     }
 
@@ -73,7 +72,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             METHOD_SKETCH_EDIT => {
                 let opened = serde_json::from_slice::<EditSketchResult>(reply);
+                let before = self.frame.edited_sketch;
                 self.note_edited_sketch(opened.ok().map(|opened| opened.sketch_index));
+                // The text of an earlier save must not stay; the sketch waits for a command now.
+                if self.frame.edited_sketch != before {
+                    self.status_message = "Ready".into();
+                }
             }
             METHOD_SKETCH_EXIT_EDIT => self.frame.edited_sketch = None,
             METHOD_FEATURES_ADD => self.clear_active_sketch_for_part_feature(),

@@ -72,7 +72,9 @@ pub(super) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::OpenPreciseInput => {
             state.active_sketch.is_some() && !state.sketch_at_ready && !state.transaction_open
         }
-        GuiShellAction::EnterPrecisePoint(_) | GuiShellAction::PreciseTriad(_) => {
+        GuiShellAction::Line(_)
+        | GuiShellAction::EnterPrecisePoint(_)
+        | GuiShellAction::PreciseTriad(_) => {
             state.active_sketch.is_some() && !state.transaction_open
         }
         GuiShellAction::SetInferenceScope(_) => state.sketch_at_ready && !state.transaction_open,

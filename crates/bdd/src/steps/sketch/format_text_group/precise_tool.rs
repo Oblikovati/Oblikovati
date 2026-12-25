@@ -6,7 +6,7 @@ use super::super::{
     measure_tool,
     pick::{self, Target},
     primitives_group::rect_tool,
-    shared::{click_ui, open_ribbon_tool, press_ctrl, tap_key, type_value},
+    shared::{click_ui, open_folded_tool, open_ribbon_tool, press_ctrl, tap_key, type_value},
     shared_asserts::active_sketch_entities,
 };
 use crate::{steps::expect, wait::wait_for, world::BddWorld};
@@ -84,12 +84,17 @@ pub(super) fn start(world: &mut BddWorld) {
     expect::status(world, &[PROMPT]);
 }
 
-/// Open Precise Input from the additional commands of the Create panel in its first mode, and
-/// remember the place of the triad.
-pub(super) fn open(world: &mut BddWorld) {
+/// Ask for Precise Input in the additional commands of the Create panel. The window shows when a
+/// tool can take a position.
+pub(in crate::steps::sketch) fn ask(world: &mut BddWorld) {
     click_ui(world, "More Create commands");
     expect::text_shown(world, &[WINDOW]);
     click_ui(world, WINDOW);
+}
+
+/// Open Precise Input in its first mode, and remember the place of the triad.
+pub(in crate::steps::sketch) fn open(world: &mut BddWorld) {
+    ask(world);
     expect::panel_open(world, &[WINDOW], true);
     // The window keeps the mode of the user, thus an earlier scenario can leave another one.
     click_ui(world, MODE_LIST);
@@ -174,6 +179,17 @@ pub(super) fn has_new_points(world: &BddWorld, count: usize) {
 pub(super) fn leave(world: &mut BddWorld) {
     tap_key(world, "Escape");
     is_closed(world);
+}
+
+/// Close the window with the row of its options list.
+///
+/// # Example
+/// `precise_tool::close(world)`
+pub(in crate::steps::sketch) fn close(world: &mut BddWorld) {
+    click_ui(world, "Options");
+    expect::text_shown(world, &["Pin Mini-Toolbar Position"]);
+    click_ui(world, "Close");
+    expect::panel_open(world, &[WINDOW], false);
 }
 
 /// The panel of Point and the window are away, and the status is Ready.

@@ -11,7 +11,7 @@ use super::types::{
 use crate::document_sketch::{DocumentSketchId, DocumentSketches, PlacedSketch};
 use crate::sketch::{SketchEntityId, SketchPlane, SketchPoint2D};
 use oblikovati_api::types::Rgba;
-use oblikovati_command_core::SketchOverlaySampler;
+use oblikovati_command_core::{CurvatureCombLook, SketchOverlaySampler};
 use oblikovati_parameters::ParameterSheet;
 use std::{collections::BTreeSet, sync::Arc};
 
@@ -51,12 +51,12 @@ impl DocumentSketches {
     ///
     /// `resolve` gives the frame of a planar sketch. A sketch without a frame is a decline of the
     /// sampled batch, and the other sketches stay visible. `combs` are the curves that show their
-    /// curvature.
+    /// curvature, and the look of their combs.
     pub fn overlay_sampler(
         &self,
         parameters: &ParameterSheet,
         file_name: &str,
-        combs: &BTreeSet<SketchEntityId>,
+        combs: (&BTreeSet<SketchEntityId>, CurvatureCombLook),
         resolve: impl Fn(&PlacedSketch) -> Result<ResolvedFrame, String>,
     ) -> Arc<dyn SketchOverlaySampler> {
         let mut result = CommittedSketches::default();

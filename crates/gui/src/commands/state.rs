@@ -164,6 +164,8 @@ pub struct GuiCommandState {
     pub constraint_dialog: Option<crate::GuiConstraintDialogState>,
     /// The types of relation marks that the open Constraint Visibility dialog changes.
     pub constraint_filters: Option<crate::GuiConstraintFilters>,
+    /// The applied look of the curvature combs, while the Curvature Settings window is open.
+    pub curvature_settings: Option<oblikovati_command_core::CurvatureCombLook>,
     /// The menu of the right mouse button in the viewport.
     pub viewport_menu: Option<crate::GuiViewportMenu>,
     pub sketch_move: Option<crate::GuiSketchMoveStatus>,

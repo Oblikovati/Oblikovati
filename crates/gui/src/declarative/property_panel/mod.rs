@@ -3,7 +3,7 @@
 //! `oblikovati_command_core::PropertyPanelSpec` with zero per-feature dialog structs.
 
 mod controls;
-mod diagnostics;
+pub(super) mod diagnostics;
 mod inputs;
 mod pages;
 mod table;

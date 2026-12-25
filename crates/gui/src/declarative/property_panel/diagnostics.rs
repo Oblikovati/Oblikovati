@@ -3,6 +3,7 @@
 
 use crate::accessible_controls::AccessibleControls as _;
 use imgui::{StyleColor, Ui};
+use oblikovati_command_core::PropertyPanelSpec;
 use oblikovati_foundation::{Diagnostic, Severity};
 
 /// The height of the reasons below the fields. They have a place of their own: at the end of the
@@ -27,13 +28,21 @@ pub(super) fn draw_diagnostics(ui: &Ui, diagnostics: &[Diagnostic]) {
     }
     ui.separator();
     for diag in diagnostics {
-        let color = match diag.severity {
-            Severity::Error => [0.95, 0.36, 0.36, 1.0],
-            Severity::Warning => [0.96, 0.72, 0.22, 1.0],
-            Severity::Info => ui.style_color(StyleColor::TextDisabled),
-        };
+        let hint = || ui.style_color(StyleColor::TextDisabled);
+        let color = diagnostic_color(diag).unwrap_or_else(hint);
         let _col = crate::widget_abi::push_style_color(ui, StyleColor::Text, color);
         ui.plain_text_wrapped(&diag.message);
+    }
+}
+
+/// The color of a message; `None` for a hint. A selection that the user did not make yet is a hint
+/// and not a fault: each tool starts without a selection.
+pub(in crate::declarative) fn diagnostic_color(diag: &Diagnostic) -> Option<[f32; 4]> {
+    match diag.severity {
+        _ if diag.code == PropertyPanelSpec::MISSING_SELECTION => None,
+        Severity::Error => Some([0.95, 0.36, 0.36, 1.0]),
+        Severity::Warning => Some([0.96, 0.72, 0.22, 1.0]),
+        Severity::Info => None,
     }
 }
 

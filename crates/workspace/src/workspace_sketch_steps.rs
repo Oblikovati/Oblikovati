@@ -7,7 +7,7 @@ use crate::{
     workspace::Workspace,
     workspace_sketch_commit::{PanelValues, tool_of},
 };
-use oblikovati_command_core::{SketchPickCheck, ToolPick};
+use oblikovati_command_core::{PanelValue, SketchPickCheck, ToolPick};
 use oblikovati_parameters::ParameterSheet;
 use oblikovati_sketch::{Sketch2D, SketchToolSlice};
 use oblikovati_storage::DocumentFiles;
@@ -64,6 +64,37 @@ impl<F: DocumentFiles> Workspace<F> {
             .into_iter()
             .map(|(field, size)| (field.to_owned(), size))
             .collect())
+    }
+
+    /// Add the unit of the document to a plain number in `field` of the active sketch tool. The
+    /// number stays exact. Another text does not change.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// ws.complete_sketch_size("primary");
+    /// assert!(ws.repl().active_tool().is_none());
+    /// ```
+    pub fn complete_sketch_size(&mut self, field: &str) {
+        if let Some(text) = self.size_with_unit(field) {
+            self.edit_active_tool_field(field, PanelValue::Expression(text));
+        }
+    }
+
+    fn size_with_unit(&self, field: &str) -> Option<String> {
+        let active = self.state.repl.active_tool()?;
+        let tool = tool_of(active.command_id())?;
+        let values = active.commit_values();
+        let (PanelValue::Text(raw) | PanelValue::Expression(raw)) = values.get(field)? else {
+            return None;
+        };
+        let number = raw.trim();
+        number.parse::<f64>().ok()?;
+        let document = self.state.active_document_id()?;
+        let part = self.state.require_part(document).ok()?;
+        let unit = tool.unit_of_field(field, part.document().parameters())?;
+        Some(format!("{number} {unit}"))
     }
 
     fn pointed_tool(&self, point: [f64; 2], radius: f64) -> Option<PointedTool<'_>> {

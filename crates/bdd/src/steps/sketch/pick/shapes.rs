@@ -25,6 +25,7 @@ pub(in crate::steps::sketch) enum Side {
     Top,
     Left,
     Right,
+    Bottom,
 }
 
 /// Lines, round curves, and points of the active sketch, in screen pixels.
@@ -37,6 +38,8 @@ pub(super) struct ScreenSketch {
     pub(super) arcs: Vec<Segment>,
     /// The center and a place near the start of the arc.
     pub(super) arc_starts: Vec<Segment>,
+    /// The same as `arc_starts`, for an arc of more than half a turn.
+    pub(super) major_starts: Vec<Segment>,
     pub(super) points: Vec<Pixel>,
 }
 
@@ -63,8 +66,11 @@ impl ScreenSketch {
             ("arc", [center, start, end]) => {
                 let middle = middle_of_arc(*center, *start, *end, entity.radius);
                 self.arcs.extend(pair(*center, middle));
-                let start = near_start(*center, *start, middle, entity.radius);
-                self.arc_starts.extend(pair(*center, start));
+                let opposite = [0, 1].map(|axis| 2.0 * center[axis] - middle[axis]);
+                let [near, major] = [middle, opposite]
+                    .map(|middle| near_start(*center, *start, middle, entity.radius));
+                self.arc_starts.extend(pair(*center, near));
+                self.major_starts.extend(pair(*center, major));
             }
             ("point", [at]) => self.points.extend(view.pixel(*at)),
             _ => {}
@@ -83,6 +89,7 @@ impl ScreenSketch {
                 Side::Top => y,
                 Side::Left => x,
                 Side::Right => -x,
+                Side::Bottom => -y,
             }
         };
         let edges = self
@@ -169,6 +176,7 @@ impl ScreenSketch {
         Some(distance(center, outline))
     }
 
+    /// The middle of an arc is a pick of its own in Measure; see [`Self::arc_near_start`].
     pub(super) fn arc(&self) -> Result<Pixel, String> {
         let first = self.arcs.first().map(|[_, middle]| *middle);
         first.ok_or_else(|| self.missing("an arc"))
@@ -176,6 +184,11 @@ impl ScreenSketch {
 
     pub(super) fn arc_near_start(&self) -> Result<Pixel, String> {
         let first = self.arc_starts.first().map(|[_, start]| *start);
+        first.ok_or_else(|| self.missing("an arc"))
+    }
+
+    pub(super) fn major_arc_near_start(&self) -> Result<Pixel, String> {
+        let first = self.major_starts.first().map(|[_, start]| *start);
         first.ok_or_else(|| self.missing("an arc"))
     }
 

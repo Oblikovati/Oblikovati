@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The Curvature Settings window: the density and the height of the curvature combs (#4430).
+
+use crate::accessible_controls::AccessibleControls;
+use crate::{GuiCommandState, GuiShellAction};
+use imgui::Ui;
+use oblikovati_command_core::CurvatureCombLook;
+
+const TITLE: &str = "Curvature Settings";
+const TRACK_WIDTH: f32 = 220.0;
+const MAXIMUM: u8 = 100;
+
+/// What the user does with the Curvature Settings window.
+///
+/// # Example
+/// ```
+/// use oblikovati_gui::{GuiCurvatureChange, GuiShellAction};
+/// let open = GuiShellAction::CurvatureSettings(GuiCurvatureChange::Open);
+/// assert_ne!(open, GuiShellAction::CurvatureSettings(GuiCurvatureChange::Cancel));
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuiCurvatureChange {
+    Open,
+    /// Show the combs with a look that the user did not accept yet.
+    Preview(CurvatureCombLook),
+    Apply(CurvatureCombLook),
+    Accept(CurvatureCombLook),
+    /// Close the window; the combs get the look that the user applied last.
+    Cancel,
+}
+
+/// The sliders of the open window, before the user applies them.
+#[derive(Default)]
+pub(crate) struct CurvatureSettingsUi {
+    staged: Option<CurvatureCombLook>,
+}
+
+impl CurvatureSettingsUi {
+    pub(crate) fn draw(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let Some(applied) = state.curvature_settings else {
+            self.staged = None;
+            return;
+        };
+        if self.staged.is_none() {
+            ui.open_popup(TITLE);
+        }
+        let staged = self.staged.get_or_insert(applied);
+        let Some(_dialog) = ui.modal_dialog(TITLE) else {
+            return;
+        };
+        let before = *staged;
+        draw_slider(ui, "Density", &mut staged.density);
+        draw_slider(ui, "Height", &mut staged.height);
+        if *staged != before {
+            actions.push(change(GuiCurvatureChange::Preview(*staged)));
+        }
+        ui.separator();
+        draw_answers(ui, (*staged, applied), actions);
+    }
+}
+
+/// The track has no number, because its ends have no unit.
+fn draw_slider(ui: &Ui, name: &str, value: &mut u8) {
+    ui.plain_text(name);
+    ui.plain_text("Minimum");
+    ui.same_line();
+    ui.set_next_item_width(TRACK_WIDTH);
+    let track = ui.slider_config(format!("##{name}"), 0, MAXIMUM);
+    track.display_format("").build(value);
+    ui.tell_field(name, &value.to_string());
+    ui.same_line();
+    ui.plain_text("Maximum");
+}
+
+fn draw_answers(
+    ui: &Ui,
+    (staged, applied): (CurvatureCombLook, CurvatureCombLook),
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let unchanged = ui.begin_disabled(staged == applied);
+    if ui.push_button("OK") {
+        ui.close_current_popup();
+        actions.push(change(GuiCurvatureChange::Accept(staged)));
+    }
+    ui.same_line();
+    if ui.push_button("Apply") {
+        actions.push(change(GuiCurvatureChange::Apply(staged)));
+    }
+    drop(unchanged);
+    ui.same_line();
+    if ui.push_button("Cancel") {
+        ui.close_current_popup();
+        actions.push(change(GuiCurvatureChange::Cancel));
+    }
+}
+
+fn change(change: GuiCurvatureChange) -> GuiShellAction {
+    GuiShellAction::CurvatureSettings(change)
+}

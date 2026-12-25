@@ -2,7 +2,7 @@
 //! Input checks of the 3D equation curve panel (#4303).
 
 use oblikovati_command_core::ToolLaunchMode;
-use oblikovati_gui::Sketch3DPanelKind;
+use oblikovati_gui::{DeclarativeGuiEvent, PropertyPanelEvent, Sketch3DPanelKind};
 
 fn set_text_override(
     ctrl: &mut oblikovati_command_core::PanelControlSpec,
@@ -54,5 +54,23 @@ fn equation_curve_args_reject_empty_coordinate_expressions() {
         let err = build_equation_entity_args(0, &equation_spec_with(&[(field, "   ")]))
             .expect_err("empty coordinate expression must fail");
         assert!(err.contains(field) && err.contains("non-empty"), "{err}");
+    }
+}
+
+/// The field takes the Escape key, and the Cancel button closes the tool at each time.
+#[test]
+fn escape_in_an_equation_field_keeps_the_tool() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = super::sketch3d_panels_tests::part_runtime("EscapePart");
+    let equation = Some(Sketch3DPanelKind::EquationCurve);
+    for in_field in [true, false] {
+        rt.open_sketch3d_panel(Sketch3DPanelKind::EquationCurve, ToolLaunchMode::Create);
+        rt.frame.want_text_input = in_field;
+        rt.start_command("Tool.Cancel").expect("Escape");
+        assert_eq!(rt.active_sketch3d_panel() == equation, in_field);
+        rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
+            PropertyPanelEvent::Cancel,
+        ));
+        assert_eq!(rt.active_sketch3d_panel(), None);
     }
 }
