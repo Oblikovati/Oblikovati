@@ -31,6 +31,7 @@ mod drawing_prompts;
 mod gizmos;
 pub use drawing_canvas::DrawingViewEditTarget;
 mod dimension_placement;
+mod dimension_properties;
 mod document_windows;
 mod edited_sketch;
 mod events;

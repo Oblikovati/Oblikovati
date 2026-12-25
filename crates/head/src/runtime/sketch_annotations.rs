@@ -69,6 +69,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    /// The lines of the dimensions that open an editor, in pixels.
+    pub(super) fn dimension_lines(&self) -> Vec<[[i32; 2]; 2]> {
+        let marks = self.mark_projection();
+        let labels = self.frame.annotations.iter();
+        let labels = labels.filter_map(|row| marks.label(row));
+        let lines = labels.filter(|label| label.edit.is_some());
+        lines.filter_map(|label| label.line).collect()
+    }
+
     /// The relation marks of the open sketch that the window shows now.
     pub(super) fn sketch_relation_glyphs(&self) -> Vec<GuiConstraintGlyph> {
         let marks = self.mark_projection();
@@ -103,10 +112,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if label.driven {
             let name = &label.parameter;
             return Err(format!("dimension {name}: expected a driving dimension"));
-        }
-        // The same text is no change, thus Undo must remove the dimension and not this step.
-        if value.expression.trim() == label.expression.trim() {
-            return Ok(());
         }
         let change = ParameterSetArgs {
             name: label.parameter.clone(),

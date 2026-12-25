@@ -5,9 +5,12 @@ use crate::{
     DocumentFiles, OpenDocument, Workspace, session::DocumentSession,
     workspace_state::WorkspaceState,
 };
-use oblikovati_api::Error;
-use oblikovati_foundation::{Document, DomainError};
-use oblikovati_parameters::ParameterSheet;
+use oblikovati_api::{Error, types::VariantValue};
+use oblikovati_foundation::{
+    Document, DocumentProperties, DomainError, PropertyError, StandardToleranceRow,
+    ToleranceFormat, USER_DEFINED,
+};
+use oblikovati_parameters::{CollectionSettings, ParameterSheet};
 
 impl<F: DocumentFiles> Workspace<F> {
     /// Change the parameters of the active document in one undo step. The second argument of
@@ -60,19 +63,23 @@ pub(crate) fn edit_sheet<T>(
         return Err(Error(format!("{label}: drawings do not own parameters")));
     };
     let mut last_id = last_identity(document);
+    let before = sheet.settings().clone();
     let reply = edit(&mut sheet, &mut last_id)?;
+    let exported = (before != *sheet.settings()).then(|| exported_tolerances(sheet.settings()));
     let generation = match document {
-        OpenDocument::Part(session) => store(session, label, last_id, |part| {
+        OpenDocument::Part(session) => store(session, label, (last_id, exported), |part| {
             part.replace_parameters(sheet)
         }),
-        OpenDocument::Assembly(session) => store(session, label, last_id, |assembly| {
+        OpenDocument::Assembly(session) => store(session, label, (last_id, exported), |assembly| {
             *assembly.parameters_mut() = sheet;
             Ok(())
         }),
-        OpenDocument::Presentation(session) => store(session, label, last_id, |presentation| {
-            *presentation.parameters_mut() = sheet;
-            Ok(())
-        }),
+        OpenDocument::Presentation(session) => {
+            store(session, label, (last_id, exported), |presentation| {
+                *presentation.parameters_mut() = sheet;
+                Ok(())
+            })
+        }
         OpenDocument::Drawing(_) => Ok(None),
     };
     Ok((reply, generation.map_err(|cause| Error(cause.to_string()))?))
@@ -91,14 +98,63 @@ fn last_identity(document: &OpenDocument) -> u64 {
 fn store<D: Document>(
     session: &mut DocumentSession<D>,
     label: &str,
-    last_id: u64,
+    (last_id, exported): (u64, Option<ToleranceProperties>),
     replace: impl FnOnce(&mut D) -> Result<(), DomainError>,
 ) -> Result<Option<u64>, DomainError> {
     let ((), generation) = session.edit_atomic(label, |document| {
         while document.base().reservations().high_water() < last_id {
             document.base_mut().reservations_mut().allocate()?;
         }
+        if let Some(exported) = exported {
+            let properties = &mut document.base_mut().metadata_mut().properties;
+            write_exported(properties, exported).map_err(|cause| invalid_property(&cause))?;
+        }
         replace(document)
     })?;
     Ok(generation)
+}
+
+fn invalid_property(cause: &PropertyError) -> DomainError {
+    DomainError::Validation {
+        subject: "exported standard tolerance".into(),
+        expected: cause.to_string(),
+    }
+}
+
+/// The names and texts of the custom properties that have the standard tolerances.
+type ToleranceProperties = Vec<(String, String)>;
+
+const LINEAR_TOLERANCE: &str = "PartLinTol";
+const ANGULAR_TOLERANCE: &str = "PartAngTol";
+
+fn exported_tolerances(settings: &CollectionSettings) -> ToleranceProperties {
+    if !settings.export_standard_tolerances {
+        return Vec::new();
+    }
+    let tables = [
+        (LINEAR_TOLERANCE, &settings.linear_standard_tolerance),
+        (ANGULAR_TOLERANCE, &settings.angular_standard_tolerance),
+    ];
+    let rows = tables.into_iter().flat_map(|(prefix, table)| {
+        let rows = ToleranceFormat::parse_standard_tolerance_rows(table);
+        let named =
+            move |row: StandardToleranceRow| (format!("{prefix}{}", row.precision), row.tolerance);
+        rows.into_iter().map(named)
+    });
+    rows.collect()
+}
+
+/// The properties follow the tables, thus a deleted row also deletes its property.
+fn write_exported(
+    properties: &mut DocumentProperties,
+    exported: ToleranceProperties,
+) -> Result<(), PropertyError> {
+    properties.retain_in_set(USER_DEFINED, |property| {
+        !property.name.starts_with(LINEAR_TOLERANCE)
+            && !property.name.starts_with(ANGULAR_TOLERANCE)
+    });
+    for (name, tolerance) in exported {
+        properties.put(USER_DEFINED, &name, VariantValue::String(tolerance))?;
+    }
+    Ok(())
 }

@@ -70,6 +70,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) section_planes: [section_view_modals::SectionPlaneDraft; 2],
     pub(super) component_creation: super::component_creation::ComponentCreation,
     pub(super) component_properties: Option<super::component_properties::OpenComponent>,
+    /// The dimension whose Properties window is open.
+    pub(super) dimension_properties: Option<oblikovati_gui::GuiDimensionProperties>,
     pub(super) relationship: Option<super::relationships::RelationshipWindow>,
     pub(super) motion: super::relationships::Motion,
     pub(super) analysis: Option<super::relationships::ConflictAnalysis>,

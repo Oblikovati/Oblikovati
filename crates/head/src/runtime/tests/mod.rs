@@ -21,6 +21,7 @@ mod component_pattern_tests;
 mod component_properties_tests;
 mod design_view_tests;
 mod dimension_placement_tests;
+mod dimension_properties_tests;
 mod document_loading_tests;
 mod document_projection_tests;
 mod document_window_tests;

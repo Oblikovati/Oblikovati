@@ -63,6 +63,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             rows.push(row("Delete", GuiShellAction::DeleteSketchSelection));
         }
         rows.extend(self.driven_row());
+        rows.extend(self.properties_row());
+        rows.extend(self.display_group());
         if let Some(relation) = self.frame.viewport_menu.relation {
             rows.push(row("Hide", GuiShellAction::HideSketchConstraint(relation)));
         }
