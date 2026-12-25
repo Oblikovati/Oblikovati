@@ -44,6 +44,19 @@ fn file(host: &dyn Caller, path: &str) -> Value {
     call(host, METHOD_FILES_GET, json!({"fullFileName": path}))
 }
 
+#[test]
+fn a_save_tells_which_file_has_the_document() {
+    on_host(|host| {
+        let part = create(host, "part", "Bracket");
+        let path = "/work/bracket.opd";
+        let request = json!({"document": part, "newFullDocumentName": path});
+        let first = call(host, METHOD_DOCUMENTS_SAVE_AS, request);
+        let again = call(host, METHOD_DOCUMENTS_SAVE, json!({"document": part}));
+        let files = [first, again].map(|reply| reply["fullDocumentName"].clone());
+        assert_eq!(files, [path, path]);
+    });
+}
+
 /// A cube with a round edge; the fillet finds its edge by name.
 pub(crate) fn rounded_cube(host: &dyn Caller) -> u64 {
     let part = create(host, "part", "Cube");
