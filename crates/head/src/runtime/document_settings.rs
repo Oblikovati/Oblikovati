@@ -74,10 +74,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         after: &GuiDocumentSettings,
     ) -> Result<(), String> {
         let units = (after.units != before.units).then_some(&after.units);
-        let sketch = after.sketch.as_ref();
-        let sketch = sketch.filter(|_| after.sketch != before.sketch);
-        let tolerances = after.tolerances.as_ref();
-        let tolerances = tolerances.filter(|_| after.tolerances != before.tolerances);
+        let sketch = changed(&before.sketch, &after.sketch);
+        let tolerances = changed(&before.tolerances, &after.tolerances);
         if units.is_none() && sketch.is_none() && tolerances.is_none() {
             return Ok(());
         }
@@ -161,4 +159,9 @@ fn tolerance_changes(settings: &ParameterSettingsInfo) -> ParameterSettingsUpdat
         angular_dimension_precision: Some(Box::new(settings.angular_dimension_precision)),
         ..ParameterSettingsUpdateArgs::default()
     }
+}
+
+/// The new value of a group of settings, when it is different.
+fn changed<'a, T: PartialEq>(before: &Option<T>, after: &'a Option<T>) -> Option<&'a T> {
+    after.as_ref().filter(|_| after != before)
 }

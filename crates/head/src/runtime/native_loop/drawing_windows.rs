@@ -164,10 +164,7 @@ impl DrawingWindow {
     }
 
     fn step(&mut self, state: &GuiCommandState, delta_seconds: f32) -> Result<WindowInput, String> {
-        let events = self.view.poll_events(EVENT_POLL_LIMIT)?;
-        for event in &events {
-            follow_window_focus(&mut self.accessibility, event);
-        }
+        let events = self.take_events()?;
         let mut input = WindowInput {
             closed: events.contains(&ViewportEvent::CloseRequested),
             ..WindowInput::default()
@@ -192,6 +189,14 @@ impl DrawingWindow {
         input.keys = events.into_iter().filter(is_key).collect();
         self.present(frame.draws)?;
         Ok(input)
+    }
+
+    fn take_events(&mut self) -> Result<Vec<ViewportEvent>, String> {
+        let events = self.view.poll_events(EVENT_POLL_LIMIT)?;
+        for event in &events {
+            follow_window_focus(&mut self.accessibility, event);
+        }
+        Ok(events)
     }
 
     fn present(&mut self, frame: GuiFrame) -> Result<(), String> {

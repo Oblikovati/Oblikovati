@@ -207,35 +207,33 @@ fn line_rows(drawing: u64, view: &str, is_entire: bool) -> Vec<Row> {
         let action = action(view.to_owned());
         Row::new(label, GuiShellAction::DrawingSheet(action))
     };
-    let arrow = |is_first| {
-        move |view| Sheet::EditSectionArrow {
-            drawing,
-            view,
-            is_first,
-        }
-    };
+    let edit = |view| Sheet::EditSectionLine { drawing, view };
+    let reverse = |view| Sheet::ReverseSection { drawing, view };
+    let properties = |view| Sheet::EditSection { drawing, view };
     let entire = |view| Sheet::ShowSectionLine {
         drawing,
         view,
         entire: !is_entire,
     };
     vec![
-        row("Edit", &|view| Sheet::EditSectionLine { drawing, view }),
-        row("Reverse Direction", &|view| Sheet::ReverseSection {
-            drawing,
-            view,
-        }),
-        row("Edit Section Properties", &|view| Sheet::EditSection {
-            drawing,
-            view,
-        }),
+        row("Edit", &edit),
+        row("Reverse Direction", &reverse),
+        row("Edit Section Properties", &properties),
         Row {
             checked: is_entire,
             ..row("Show Entire Line", &entire)
         },
-        row("Edit 1st Arrowhead", &arrow(true)),
-        row("Edit 2nd Arrowhead", &arrow(false)),
+        row("Edit 1st Arrowhead", &edit_arrow(drawing, true)),
+        row("Edit 2nd Arrowhead", &edit_arrow(drawing, false)),
     ]
+}
+
+fn edit_arrow(drawing: u64, is_first: bool) -> impl Fn(String) -> Sheet {
+    move |view| Sheet::EditSectionArrow {
+        drawing,
+        view,
+        is_first,
+    }
 }
 
 #[cfg(test)]

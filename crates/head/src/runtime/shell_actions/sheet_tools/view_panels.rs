@@ -155,13 +155,15 @@ fn picked(
         }
         "depth_hole" => (hole_at(scene, at, reach), "the circle of a hole"),
         "placement" | "location" => return Ok(ToolPick::Point2D(at)),
-        // A cutting line or a fence usually goes through the centre of a hole or through a corner.
-        _ => {
-            let snapped = pick::find(scene, Need::Point, at, reach);
-            return Ok(ToolPick::Point2D(snapped.map_or(at, |pick| pick.at)));
-        }
+        _ => return Ok(ToolPick::Point2D(snapped(scene, at, reach))),
     };
     found.ok_or_else(|| format!("{}: click {wanted}", field.label))
+}
+
+/// A cutting line or a fence usually goes through the centre of a hole or through a corner.
+fn snapped(scene: &SheetScene, at: [f64; 2], reach: f64) -> [f64; 2] {
+    let point = pick::find(scene, Need::Point, at, reach);
+    point.map_or(at, |pick| pick.at)
 }
 
 fn entity(role: &str, id: String) -> ToolPick {

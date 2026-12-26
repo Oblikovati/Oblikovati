@@ -156,11 +156,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let new_rows = found.rows.iter_mut().filter(|row| row.is_new);
         for (index, row) in new_rows.enumerate() {
             let source = row.stem();
-            let mut of_row = RowFacts {
-                source: &source,
-                number: index + 1,
-                file: "",
-            };
+            let mut of_row = RowFacts::unnamed(&source, index + 1);
             let wanted = expanded(&draft.file_rule, facts, of_row);
             let exists = self.name_file(row, &wanted, &names, draft.increment)?;
             found.can_increment |= exists;

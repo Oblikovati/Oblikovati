@@ -107,12 +107,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// The commands of the menu of a dimension, and the choices for the next dimension.
+    /// The commands of the menu of a dimension.
     fn run_dimension_action(&mut self, action: &Sheet) -> Result<(), String> {
-        let (Sheet::EditDimension { drawing, .. }
-        | Sheet::SetDimension { drawing, .. }
-        | Sheet::ChangeDimension { drawing, .. }
-        | Sheet::ChooseForOrdinates { drawing, .. }
+        let (Sheet::EditDimension { drawing, dimension }
+        | Sheet::SetDimension {
+            drawing, dimension, ..
+        }
+        | Sheet::ChangeDimension {
+            drawing, dimension, ..
+        }) = action
+        else {
+            return self.run_dimension_choice(action);
+        };
+        self.require_active(*drawing)?;
+        match action {
+            Sheet::SetDimension { fields, .. } => self.set_dimension(dimension, fields),
+            Sheet::ChangeDimension { change, .. } => {
+                self.change_sheet_dimension(dimension, *change)
+            }
+            _ => self.edit_sheet_dimension(dimension),
+        }
+    }
+
+    /// The options of a set of ordinates, and those of the next dimension.
+    fn run_dimension_choice(&mut self, action: &Sheet) -> Result<(), String> {
+        let (Sheet::ChooseForOrdinates { drawing, .. }
         | Sheet::ChooseForDimension { drawing, .. }
         | Sheet::ToggleDimensionEditor { drawing }) = action
         else {
@@ -120,24 +139,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         self.require_active(*drawing)?;
         match action {
-            Sheet::EditDimension {
-                dimension: name, ..
-            } => self.edit_sheet_dimension(name),
-            Sheet::SetDimension {
-                dimension: name,
-                fields,
-                ..
-            } => self.set_dimension(name, fields),
-            Sheet::ChangeDimension {
-                dimension: name,
-                change,
-                ..
-            } => self.change_sheet_dimension(name, *change),
-            Sheet::ChooseForOrdinates {
-                dimension: name,
-                row,
-                ..
-            } => self.choose_for_ordinates(name, row),
+            Sheet::ChooseForOrdinates { dimension, row, .. } => {
+                self.choose_for_ordinates(dimension, row)
+            }
             Sheet::ChooseForDimension { row, .. } => self.choose_for_dimension(row),
             _ => {
                 self.frame.places_dimension_only = !self.frame.places_dimension_only;
