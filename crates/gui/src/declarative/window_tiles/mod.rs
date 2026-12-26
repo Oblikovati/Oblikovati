@@ -4,16 +4,15 @@
 //!
 //! The window in front keeps the live view, which the renderer draws below the GUI. A drawing
 //! behind it draws its sheet here, and a model behind it shows a picture that the host renders.
-use super::windows::{TabRow, activation, is_active_window, tab_rows};
 use crate::application::document_creation::workspaces::WorkspaceArea;
+use crate::application::document_tabs::windows::{TabRow, activation, is_active_window, tab_rows};
 use crate::declarative::drawing_sheet::{SheetView, centered_text};
 use crate::{GuiAtlas, GuiCommandState, GuiShellAction, GuiTextureKey, GuiTextureResources};
 use imgui::{Condition, StyleColor, Ui, WindowFlags};
 use std::collections::BTreeMap;
 
-#[path = "tile_layout.rs"]
-mod tile_layout;
-use tile_layout::{CAPTION_HEIGHT, content, frames};
+mod layout;
+use layout::{CAPTION_HEIGHT, content, frames};
 
 /// The type that the wire rows give to a drawing.
 const DRAWING_TYPE: &str = "drawing";
@@ -378,5 +377,4 @@ fn tile_flags() -> WindowFlags {
 }
 
 #[cfg(test)]
-#[path = "tiles_tests.rs"]
 mod tests;

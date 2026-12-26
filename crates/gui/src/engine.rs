@@ -14,8 +14,6 @@ use imgui::{ConfigFlags, Context};
 use std::sync::Arc;
 #[path = "engine/close_prompt_scale.rs"]
 mod close_prompt_scale;
-#[path = "engine/display_options.rs"]
-mod display_options;
 #[path = "engine/dock_registration.rs"]
 pub(crate) mod dock_registration;
 #[path = "engine/dock_tab_actions.rs"]
@@ -94,9 +92,9 @@ pub struct GuiFrameEngine {
     document_files: crate::files::GuiDocumentFiles,
     ribbon: crate::ribbon::DocumentRibbon,
     document_tabs: crate::document_tabs::DocumentTabs,
-    workspace: crate::application::workspace_layout::WorkspaceLayout,
+    pub(crate) workspace: crate::application::workspace_layout::WorkspaceLayout,
     workspace_layout_restored: bool,
-    orientation: crate::application::viewport_orientation::OrientationControl,
+    pub(crate) orientation: crate::application::viewport_orientation::OrientationControl,
     /// The documents of the latest frame, for dialogs an owner notice opens between frames.
     known_documents: Vec<oblikovati_api::wire::DocumentInfo>,
     known_document_type: Option<oblikovati_api::types::DocumentType>,

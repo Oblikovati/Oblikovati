@@ -2,8 +2,12 @@
 //! The windows share the document area without a gap, and a click changes the front window (#4422).
 use super::*;
 use crate::application::document_tabs::windows::GuiDocumentWindow;
-use oblikovati_api::wire::DocumentInfo;
+use oblikovati_api::wire::{ActivateDocumentArgs, DocumentInfo};
 use std::sync::Arc;
+
+fn activate(id: u64) -> GuiShellAction {
+    GuiShellAction::ActivateDocument(ActivateDocumentArgs { id })
+}
 
 const AREA: WorkspaceArea = WorkspaceArea {
     left: 200.,
@@ -146,7 +150,7 @@ fn click(tiles: &mut WindowTiles, state: &GuiCommandState, at: [f32; 2]) -> Vec<
 #[test]
 fn a_click_on_a_window_behind_brings_it_to_the_front() {
     let state = three_documents();
-    let wanted = |id| vec![super::super::activate(id)];
+    let wanted = |id| vec![activate(id)];
     let mut side_by_side = arranged(GuiWindowArrangement::VerticalTile);
     assert_eq!(click(&mut side_by_side, &state, [600., 400.]), wanted(2));
     assert_eq!(click(&mut side_by_side, &state, [900., 110.]), wanted(3));

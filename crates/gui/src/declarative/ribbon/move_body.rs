@@ -19,7 +19,7 @@ pub(crate) fn set_main(
     customization.relocate_builtin(MAIN, main)
 }
 /// The button in the main panel with its shortcut menu.
-/// Example: `move_body_ribbon::main_button(ui, size, state, actions, owners)`.
+/// Example: `move_body::main_button(ui, size, state, actions, owners)`.
 pub(crate) fn main_button(
     ui: &Ui,
     size: [f32; 2],

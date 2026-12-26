@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::accessible_controls::AccessibleControls;
-use crate::prompt_frequency::frequency_list;
+use crate::declarative::prompt_frequency::frequency_list;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_api::wire::{CloseDocumentArgs, DocumentInfo};

@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Browser snapshots and their identity validation.
 
-#[path = "browser_relationship_types.rs"]
-mod relationship_types;
+pub use crate::declarative::browser_relationship_types::*;
 use oblikovati_foundation::{DatumFeatureId as FeatureId, DocumentSketchId};
-pub use relationship_types::*;
 
 #[path = "browser_types_validate.rs"]
 mod validate;

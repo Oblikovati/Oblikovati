@@ -2,14 +2,14 @@
 //! Searchable command catalog for the application-bar Command Search popup.
 use crate::GuiShellAction;
 
-pub(super) struct SearchableCommand {
+pub(crate) struct SearchableCommand {
     pub label: &'static str,
     pub category: &'static str,
     pub keywords: &'static str,
     pub action: fn() -> GuiShellAction,
 }
 
-pub(super) const COMMANDS: &[SearchableCommand] = &[
+pub(crate) const COMMANDS: &[SearchableCommand] = &[
     SearchableCommand {
         label: "Constraint Visibility",
         category: "3D Sketch > Constrain > Constraint Visibility",

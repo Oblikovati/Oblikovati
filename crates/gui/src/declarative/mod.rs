@@ -17,17 +17,22 @@ mod browser_assembly_features;
 mod browser_component_menu;
 mod browser_component_patterns;
 pub(crate) mod browser_components;
+pub(crate) mod browser_edited_in;
 mod browser_relationship_rows;
+pub(crate) mod browser_relationship_types;
 pub(crate) mod browser_representations;
 pub(crate) mod browser_scans;
 pub mod catalog_chrome;
 pub mod catalog_search;
+pub(crate) mod command_help;
+pub(crate) mod command_search_sketch3d;
 pub mod command_window;
 pub mod customize;
 // Two GUI contexts live on one thread, and the binding has no safe way to change between them.
 #[allow(unsafe_code)]
 mod detached_drawing;
 pub(crate) mod disabled_reason;
+mod display_options;
 mod document_settings_panel;
 pub mod drawing_canvas;
 pub mod drawing_panels;
@@ -40,15 +45,19 @@ pub(crate) mod freedom_marks;
 pub(crate) mod gizmo_lines;
 pub mod icon_bank_cache;
 pub(crate) mod in_place_return;
+mod line_choice;
 mod marking_commands;
 pub(crate) mod measure_panel;
 pub mod model_browser;
 pub mod operation_dialogs;
+mod overlay_colors;
 pub mod panel_presets;
 pub mod part_panel_interaction;
 pub mod part_panels;
 pub(crate) mod preview_picture;
+pub(crate) mod prompt_frequency;
 pub mod property_panel;
+pub(crate) mod ribbon;
 pub(crate) mod select_other;
 mod sheet_box;
 pub(crate) mod sheet_canvas;
@@ -64,6 +73,7 @@ pub(crate) mod sketch_pick_cue;
 pub mod software_update;
 pub mod view_models;
 mod viewport_legends;
+pub(crate) mod window_tiles;
 
 pub use action_rules::drawing_command_needs_model;
 pub(crate) use addin_panels::AddInPanels;
@@ -91,6 +101,7 @@ pub use drawing_sheet::{
 pub use engine_host::DeclarativeFrameContext;
 pub use freedom_marks::GuiFreedomMark;
 pub use in_place_return::GuiInPlaceReturns;
+pub use line_choice::GuiLineChoice;
 pub use marking_commands::marking_commands;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use operation_dialogs::appearance::{
@@ -135,6 +146,7 @@ pub use operation_dialogs::table_editor::{
     GuiTableAction, GuiTableEditor, GuiTableExport, GuiTableFormat,
 };
 pub use operation_dialogs::viewport_menu::{GuiMarkingSector, GuiViewportMenu, GuiViewportMenuRow};
+pub use overlay_colors::overlay_role_rgba;
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
 pub use sheet_motion::GuiSheetDrag;
@@ -150,6 +162,7 @@ pub use software_update::{
 };
 pub use viewport_legends::GuiViewportLegend;
 pub(crate) use viewport_legends::ViewportLegends;
+pub use window_tiles::{GuiWindowArrangement, GuiWindowTile};
 
 #[cfg(test)]
 mod tests;

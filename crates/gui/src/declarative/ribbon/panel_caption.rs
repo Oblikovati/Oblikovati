@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The title below the commands of a ribbon panel.
-use super::*;
+use crate::ribbon_panels::RibbonPanel;
+use imgui::Ui;
 
 /// The capitals of the title are only a style, and "Sketch" is also the name of a tab (#4404).
-pub(super) fn panel_name(panel: RibbonPanel) -> String {
+pub(crate) fn panel_name(panel: RibbonPanel) -> String {
     format!("{} panel", panel.label())
 }
 
-pub(super) fn place_group_caption(
+pub(crate) fn place_group_caption(
     ui: &Ui,
     panel: RibbonPanel,
     width: f32,
@@ -28,7 +29,7 @@ pub(super) fn place_group_caption(
     }
     width
 }
-pub(super) fn retain_caption_width(
+pub(crate) fn retain_caption_width(
     ui: &Ui,
     origin: [f32; 2],
     content_width: f32,

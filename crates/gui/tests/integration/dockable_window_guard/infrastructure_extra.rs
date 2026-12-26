@@ -95,7 +95,7 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
         "modal:CHANGE",
     ),
     // The frame of one document in Arrange and Tile, not a tool (#4422).
-    ("application/document-tabs/tiles.rs", "name"),
+    ("declarative/window_tiles/mod.rs", "name"),
     // Curvature Settings, the question of Simplify, and the name of a new style need an answer.
     (
         "declarative/operation_dialogs/curvature_settings.rs",

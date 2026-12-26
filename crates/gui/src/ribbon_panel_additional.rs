@@ -9,8 +9,7 @@ mod commands;
 pub(super) use commands::tool_options;
 #[path = "ribbon_panel_additional/hidden_strip.rs"]
 mod hidden_strip;
-#[path = "ribbon_panel_additional/placement.rs"]
-mod placement;
+use crate::declarative::ribbon::additional_placement as placement;
 #[path = "ribbon_panel_additional/temporary_tab.rs"]
 mod temporary_tab;
 const ADDITIONAL_SIZE: [f32; 2] = [230., 130.];

@@ -93,7 +93,7 @@ impl PanelDrawContext<'_> {
                 origin,
                 (
                     self.owners.icons,
-                    crate::shell_ribbon::large_in_main(self.owners.customization),
+                    crate::declarative::ribbon::shell::large_in_main(self.owners.customization),
                 ),
                 self.state,
                 self.actions,
@@ -208,7 +208,7 @@ fn compact_row(
         let clicked = crate::widget_abi::button(ui, panel.label(), size);
         // A command can have the same name as its panel, such as Pattern (#4404).
         let role = crate::GuiAccessibleRole::Button;
-        let name = caption::panel_name(panel);
+        let name = panel_name(panel);
         crate::accessibility::record_last_item_checked(ui, role, &name, true, Some(open));
         group_key_tip(ui, panel, &context.owners);
         if clicked || display.take_keyboard_group(panel) {
@@ -470,9 +470,9 @@ fn draw_collapsed(
     }
 }
 
-#[path = "ribbon_panel_caption.rs"]
-mod caption;
-use caption::{panel_name, place_group_caption, retain_caption_width};
+use crate::declarative::ribbon::panel_caption::{
+    panel_name, place_group_caption, retain_caption_width,
+};
 
 #[path = "ribbon_collapsed.rs"]
 mod collapsed;

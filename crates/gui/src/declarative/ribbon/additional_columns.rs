@@ -10,18 +10,18 @@ const EACH_WIDTH: f32 = 170.;
 
 /// The cells of one window of additional commands.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Columns {
+pub(crate) struct Columns {
     count: usize,
 }
 
 impl Columns {
     /// Example: `Columns::of(14).width()` is the width of three columns.
-    pub(super) fn of(commands: usize) -> Self {
+    pub(crate) fn of(commands: usize) -> Self {
         let count = commands.div_ceil(ROWS).max(1);
         Self { count }
     }
 
-    pub(super) fn width(self) -> f32 {
+    pub(crate) fn width(self) -> f32 {
         if self.count == 1 {
             return ONE_WIDTH;
         }
@@ -29,18 +29,18 @@ impl Columns {
     }
 
     /// The width of one cell in a window with this free width.
-    pub(super) fn cell_width(self, free: f32, gap: f32) -> f32 {
+    pub(crate) fn cell_width(self, free: f32, gap: f32) -> f32 {
         let gaps = gap * (self.count - 1) as f32;
         ((free - gaps) / self.count as f32).max(1.)
     }
 
     /// The column and the row of a command; a column is full before the next one starts.
-    pub(super) fn place(self, index: usize) -> [usize; 2] {
+    pub(crate) fn place(self, index: usize) -> [usize; 2] {
         [index / ROWS, index % ROWS]
     }
 
     /// The rows of the highest column.
-    pub(super) fn rows(commands: usize) -> usize {
+    pub(crate) fn rows(commands: usize) -> usize {
         commands.min(ROWS)
     }
 }

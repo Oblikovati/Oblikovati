@@ -13,7 +13,7 @@ const NAME: &str = "Free Move";
 const HELP: &str = "Moves a component without its constraints. An elastic band shows each \
                     relationship dependency during the move.";
 
-pub(super) fn draw(
+pub(crate) fn draw(
     ui: &Ui,
     state: &GuiCommandState,
     icons: &GuiRibbonIcons,

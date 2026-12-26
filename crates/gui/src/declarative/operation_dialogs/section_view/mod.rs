@@ -3,8 +3,8 @@
 pub mod types;
 
 use crate::accessible_controls::AccessibleControls;
+use crate::declarative::prompt_frequency::frequency_list;
 use crate::icons::{GuiRibbonIcons, IconGlyph};
-use crate::prompt_frequency::frequency_list;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{Condition, Ui, WindowFlags};
 use oblikovati_command_core::ApplicationPrompt;

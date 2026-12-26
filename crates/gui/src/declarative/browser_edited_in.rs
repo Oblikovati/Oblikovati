@@ -7,7 +7,7 @@ use crate::{
 use imgui::{StyleColor, Ui};
 
 /// Draw `component` as an open row between the other components of each assembly.
-pub(super) fn inside_assemblies(ui: &Ui, levels: &[GuiEditedLevel], component: impl FnOnce()) {
+pub(crate) fn inside_assemblies(ui: &Ui, levels: &[GuiEditedLevel], component: impl FnOnce()) {
     let Some((level, below)) = levels.split_first() else {
         return component();
     };

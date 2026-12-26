@@ -2,11 +2,9 @@
 //! Render additional ribbon commands and their context menus.
 use super::*;
 use crate::accessible_controls::AccessibleControls;
-#[path = "columns.rs"]
-mod columns;
 #[path = "coordinate_restriction.rs"]
 mod coordinate_restriction;
-use columns::Columns;
+use crate::declarative::ribbon::additional_columns::Columns;
 pub(super) fn options_flyout(
     ui: &Ui,
     display: &mut RibbonDisplayState,
@@ -187,8 +185,12 @@ fn additional_visible(
     customization: &crate::application::ribbon_customization::RibbonCustomization,
 ) -> bool {
     match label {
-        crate::move_body_ribbon::LABEL => !crate::move_body_ribbon::is_main(customization),
-        crate::shell_ribbon::LABEL => crate::shell_ribbon::is_expanded(customization),
+        crate::declarative::ribbon::move_body::LABEL => {
+            !crate::declarative::ribbon::move_body::is_main(customization)
+        }
+        crate::declarative::ribbon::shell::LABEL => {
+            crate::declarative::ribbon::shell::is_expanded(customization)
+        }
         _ => true,
     }
 }

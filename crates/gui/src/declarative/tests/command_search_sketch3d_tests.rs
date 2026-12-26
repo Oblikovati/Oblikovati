@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The search finds each tool that the 3D Sketch tab has.
 
-use super::super::catalog::COMMANDS;
-use super::*;
+use crate::GuiShellAction;
+use crate::command_search::catalog::{COMMANDS, SearchableCommand};
+use crate::declarative::command_search_sketch3d::TOOLS;
 use std::collections::BTreeSet;
 
 fn ids(rows: &[SearchableCommand]) -> Vec<&'static str> {

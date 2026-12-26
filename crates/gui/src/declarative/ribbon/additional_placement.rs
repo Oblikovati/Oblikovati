@@ -2,10 +2,10 @@
 //! The additional commands do not cover the panel of the command that runs (#4429).
 
 /// The left, top corner and the right, bottom corner of the panel of the command.
-pub(super) type PanelBounds = Option<[[f32; 2]; 2]>;
+pub(crate) type PanelBounds = Option<[[f32; 2]; 2]>;
 
 /// The left side of an area: where it wants to be, or beside the panel that it would cover.
-pub(super) fn beside_command_panel(
+pub(crate) fn beside_command_panel(
     [x, y]: [f32; 2],
     [width, height]: [f32; 2],
     right: f32,

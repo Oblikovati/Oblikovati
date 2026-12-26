@@ -155,7 +155,7 @@ pub(super) fn muted_icon_commands(
         );
     }
 }
-pub(super) fn muted_command_position(
+pub(crate) fn muted_command_position(
     ui: &Ui,
     origin: [f32; 2],
     icons: &crate::icons::GuiRibbonIcons,

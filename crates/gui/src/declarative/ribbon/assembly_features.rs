@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The commands that machine the components of an assembly (#4428).
 
-use super::{PanelEnv, cell_command_button};
 use crate::GuiShellAction;
+use crate::ribbon_panel_contents::{PanelEnv, cell_command_button};
 
 const COMMANDS: [(&str, &str); 5] = [
     ("Extrude", "Assembly.Extrude"),
@@ -12,7 +12,7 @@ const COMMANDS: [(&str, &str); 5] = [
     ("Chamfer", "Assembly.Chamfer"),
 ];
 
-pub(super) fn draw((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
+pub(crate) fn draw((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
     // A feature starts from a sketch, thus the sketch command is in the same panel.
     let sketch = ("Start 2D Sketch", GuiShellAction::ChooseSketchPlane);
     let features = COMMANDS.map(|(label, command)| (label, GuiShellAction::Command(command)));
