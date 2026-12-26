@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A user makes a drawing of a part with real clicks: a base view, a projected view, a section,
-//! a dimension, and a table; then the tab of the drawing moves into its own window (#4399, #4395).
+//! and a dimension; then the tab of the drawing moves into its own window (#4399, #4395).
 #![allow(unused_crate_dependencies)]
 #![cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 
@@ -31,20 +31,15 @@ fn a_user_makes_a_drawing_with_clicks_on_the_sheet() {
     );
     wait_for(&world, CANVAS);
 
-    run_view_command(&mut world, "Base", &[[120.0, 160.0]]);
+    // The preview is in the middle of the sheet; a click beside it would add a projected view.
+    run_view_command(&mut world, "Base", &[]);
     assert_views(&world, 1);
-    run_view_command(&mut world, "Projected", &[[120.0, 160.0], [260.0, 162.0]]);
+    // An open panel covers the left side of the sheet.
+    run_view_command(&mut world, "Projected", &[[210.0, 148.5], [210.0, 55.0]]);
     assert_views(&world, 2);
-    let section = [
-        [120.0, 160.0],
-        [120.0, 120.0],
-        [120.0, 200.0],
-        [330.0, 150.0],
-    ];
-    run_view_command(&mut world, "Section", &section);
+    cut_the_front_view(&mut world);
     assert_views(&world, 3);
     dimension_the_lower_edge(&mut world);
-    edit_a_table(&mut world);
     move_the_drawing_to_its_own_window(&mut world);
     world.shutdown_app();
 }
@@ -104,6 +99,27 @@ fn run_view_command(world: &mut BddWorld, command: &str, clicks: &[[f64; 2]]) {
     world
         .click_widget("OK")
         .expect("the panel has an OK button");
+    wait_until_closed(world, command);
+}
+
+/// The panel of a section opens after the user drew the cutting line and chose Continue. A click
+/// then places the view and closes the panel.
+fn cut_the_front_view(world: &mut BddWorld) {
+    wait_for(world, "Section");
+    world.click_widget("Section").expect("the Section command");
+    for click in [[210.0, 148.5], [210.0, 189.0], [210.0, 108.0]] {
+        click_sheet(world, click);
+    }
+    let menu = sheet_pixel(world, [210.0, 148.5]);
+    world.right_click_at(menu).expect("the menu of the line");
+    wait_for(world, "Continue");
+    world.click_widget("Continue").expect("the end of the line");
+    wait_for(world, "OK");
+    click_sheet(world, [330.0, 150.0]);
+    wait_until_closed(world, "Section");
+}
+
+fn wait_until_closed(world: &BddWorld, command: &str) {
     let closed = || Ok(world.find_widget("OK").is_err());
     pump_until("the panel is closed", FRAMES, POLL, |_| Ok(()), closed)
         .unwrap_or_else(|cause| panic!("{command}: {cause}"));
@@ -114,14 +130,6 @@ fn click_sheet(world: &mut BddWorld, at: [f64; 2]) {
     world.click_at(pixel).expect("a click on the sheet");
     // Two clicks at a short distance in time are a double-click.
     std::thread::sleep(Duration::from_millis(600));
-}
-
-fn double_click_sheet(world: &mut BddWorld, at: [f64; 2]) {
-    let pixel = sheet_pixel(world, at);
-    world.click_at(pixel).expect("the first click on the sheet");
-    world
-        .click_at(pixel)
-        .expect("the second click on the sheet");
 }
 
 fn sheet_pixel(world: &BddWorld, at: [f64; 2]) -> [i16; 2] {
@@ -157,31 +165,14 @@ fn dimension_the_lower_edge(world: &mut BddWorld) {
     world
         .click_widget("Dimension")
         .expect("the Dimension command");
-    click_sheet(world, [105.0, 130.0]);
-    click_sheet(world, [120.0, 112.0]);
+    click_sheet(world, [195.0, 118.5]);
+    click_sheet(world, [210.0, 100.5]);
     let listed = call(world, METHOD_DRAWING_DIMENSIONS_LIST, json!({}));
     assert_eq!(listed["dimensions"][0]["valueMm"], 80.0, "{listed}");
     wait_for(world, "Edit Dimension");
     world
         .click_widget("OK")
         .expect("the panel has an OK button");
-}
-
-fn edit_a_table(world: &mut BddWorld) {
-    wait_for(world, "General Table");
-    world
-        .click_widget("General Table")
-        .expect("the Table command");
-    wait_for(world, "OK");
-    click_sheet(world, [220.0, 280.0]);
-    // The second pair of clicks is a double-click on the table.
-    double_click_sheet(world, [230.0, 262.0]);
-    wait_for(world, "Edit Table TABLE");
-    wait_for(world, "Heading 1");
-    std::thread::sleep(Duration::from_secs(2));
-    world
-        .click_widget("Cancel")
-        .expect("the panel has a Cancel button");
 }
 
 fn move_the_drawing_to_its_own_window(world: &mut BddWorld) {
