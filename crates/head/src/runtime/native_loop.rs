@@ -16,8 +16,8 @@ use self::{
     addin_bridge::{NativeAddInBridge, WindowSurface, WindowWake},
     clients::AutomationClients,
     platform::{
-        PlatformAccessibility, next_accessibility_request, open_native_viewport,
-        update_accessibility,
+        PlatformAccessibility, follow_window_focus, next_accessibility_request,
+        open_native_viewport, update_accessibility,
     },
 };
 use super::{DesktopRuntime, view_upload::upload_viewport_state};
@@ -180,7 +180,8 @@ impl NativeLoopContext {
         desktop.draw_requested_pictures(&self.renderer);
         desktop.draw_window_tiles(&self.renderer);
         upload_viewport_state(&mut self.view, desktop, &mut self.state.last_title)?;
-        update_accessibility(&mut self.accessibility, &self.view, desktop, extent)?;
+        let semantics = desktop.frame_semantics(extent);
+        update_accessibility(&mut self.accessibility, &self.view, semantics, true)?;
         self.state.summary.attempts = self.state.summary.attempts.saturating_add(1);
         let presented = self.submit_and_present(desktop, &gui_output.draws);
         self.drawings.step(desktop, &self.renderer, elapsed);
@@ -282,12 +283,7 @@ fn pump_window_events(
     accessibility: &mut PlatformAccessibility,
 ) -> Result<(), String> {
     for event in view.poll_events(EVENT_POLL_LIMIT)? {
-        #[cfg(target_os = "macos")]
-        if let oblikovati_viewport::ViewportEvent::Focus(focused) = event
-            && let Some(adapter) = accessibility.as_mut()
-        {
-            adapter.set_focus(focused);
-        }
+        follow_window_focus(accessibility, &event);
         desktop.push_viewport_event(event);
     }
     drain_accessibility_requests(desktop, view, accessibility)

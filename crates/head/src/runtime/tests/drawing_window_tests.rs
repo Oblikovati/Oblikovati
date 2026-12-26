@@ -182,7 +182,6 @@ fn a_closed_document_takes_its_window_with_it() {
 }
 
 /// The desktop draws the title bar, thus the window tells only its name and its own controls.
-#[cfg(target_os = "linux")]
 #[test]
 fn a_drawing_window_tells_a_screen_reader_its_name_and_its_controls() {
     use crate::runtime::native_loop::drawing_accessibility::window_semantics;
