@@ -221,8 +221,30 @@ fn generic_effects(saved: &Mapping) -> Entries {
 }
 
 fn checker(saved: &Mapping) -> Result<SurfaceTexture, String> {
-    let mut texture = SurfaceTexture::computed("Checker")?;
-    let read = |key: &str, index: usize| saved.get(key)?.as_sequence()?.get(index).cloned();
+    let mut texture = checker_layout(saved, SurfaceTexture::computed("Checker")?);
+    for (index, id) in ["color1", "color2"].into_iter().enumerate() {
+        let parts = part_of_list(saved, "colors", index);
+        let parts = parts.map(|it| Mapping::from_iter([("c".into(), it)]));
+        if let Some(found) = parts.and_then(|it| color(&it, "c")) {
+            texture = texture.with(id, Stored::Color(found));
+        }
+    }
+    for (index, id) in ["repeat-x", "repeat-y"].into_iter().enumerate() {
+        let repeat = part_of_list(saved, "repeat", index);
+        let tiles = repeat.is_none_or(|it| it.as_str() != Some("clamp"));
+        let name = if tiles { "Tile" } else { "None" };
+        texture = texture.with(id, Stored::Text(name.into()));
+    }
+    Ok(texture)
+}
+
+fn part_of_list(saved: &Mapping, key: &str, index: usize) -> Option<Value> {
+    saved.get(key)?.as_sequence()?.get(index).cloned()
+}
+
+/// The place, the size, and the edge of the squares.
+fn checker_layout(saved: &Mapping, mut texture: SurfaceTexture) -> SurfaceTexture {
+    let read = |key: &str, index: usize| part_of_list(saved, key, index);
     let numbers = [
         ("x", read("offsetMm", 0), 1.0),
         ("y", read("offsetMm", 1), 1.0),
@@ -237,19 +259,7 @@ fn checker(saved: &Mapping) -> Result<SurfaceTexture, String> {
         }
     }
     let linked = saved.get("linkScale").and_then(Value::as_bool);
-    texture = texture.with("size-linked", Stored::Flag(linked.unwrap_or(true)));
-    for (index, id) in ["color1", "color2"].into_iter().enumerate() {
-        let parts = read("colors", index).map(|it| Mapping::from_iter([("c".into(), it)]));
-        if let Some(found) = parts.and_then(|it| color(&it, "c")) {
-            texture = texture.with(id, Stored::Color(found));
-        }
-    }
-    for (index, id) in ["repeat-x", "repeat-y"].into_iter().enumerate() {
-        let tiles = read("repeat", index).is_none_or(|it| it.as_str() != Some("clamp"));
-        let name = if tiles { "Tile" } else { "None" };
-        texture = texture.with(id, Stored::Text(name.into()));
-    }
-    Ok(texture)
+    texture.with("size-linked", Stored::Flag(linked.unwrap_or(true)))
 }
 
 #[cfg(test)]

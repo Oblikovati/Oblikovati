@@ -75,29 +75,50 @@ fn pixel(look: &Look, scene: PreviewScene, light: &Light, place: [f64; 2]) -> Po
     if scene == PreviewScene::GlassCurtainWall && is_frame(at) {
         return [0.25, 0.26, 0.28];
     }
-    let flat_normal = normal(scene, at);
-    let spot = flat_place(at, flat_normal);
-    let facing = [
-        dot(flat_normal, unit_length(TO_SUN)).max(0.0),
-        -dot(flat_normal, direction),
-    ];
-    if is_open(look, spot, facing) {
+    let hit = Hit::new(at, normal(scene, at), direction);
+    if is_open(look, hit.spot, hit.facing) {
         return backdrop(place);
     }
-    let bumped = with_bumps(look, spot, flat_normal);
-    let color = surface_color(look, spot, facing);
-    let lit = shade(look, light, color, bumped, direction);
-    let opacity = opacity_at(look, spot, facing);
+    body_color(look, light, &hit, place)
+}
+
+/// The place where a ray of the camera meets the body.
+struct Hit {
+    spot: Point,
+    flat_normal: Point,
+    direction: Point,
+    /// How much the surface faces the sun and the camera.
+    facing: [f64; 2],
+}
+
+impl Hit {
+    fn new(at: Point, flat_normal: Point, direction: Point) -> Self {
+        let to_sun = dot(flat_normal, unit_length(TO_SUN)).max(0.0);
+        Self {
+            spot: flat_place(at, flat_normal),
+            flat_normal,
+            direction,
+            facing: [to_sun, -dot(flat_normal, direction)],
+        }
+    }
+}
+
+fn body_color(look: &Look, light: &Light, hit: &Hit, place: [f64; 2]) -> Point {
+    let bumped = with_bumps(look, hit.spot, hit.flat_normal);
+    let color = surface_color(look, hit.spot, hit.facing);
+    let lit = shade(look, light, color, bumped, hit.direction);
+    let opacity = opacity_at(look, hit.spot, hit.facing);
+    let seen = mix(seen_through(look, color, bumped, place), lit, opacity);
+    let mirror = share_mirrored(look, hit.facing[1]) * (1.0 - opacity);
+    let sky = light.from(mirrored(hit.direction, bumped), look.roughness);
+    mix(seen, sky, mirror)
+}
+
+/// The backdrop in the color of the body; the refraction moves it.
+fn seen_through(look: &Look, color: Point, bumped: Point, place: [f64; 2]) -> Point {
     let bend = 0.4 * (look.refraction - 1.0);
     let behind = backdrop([place[0] - bend * bumped[0], place[1] - bend * bumped[1]]);
-    let through = std::array::from_fn(|part| behind[part] * color[part]);
-    let seen = mix(through, lit, opacity);
-    let mirror = share_mirrored(look, facing[1]) * (1.0 - opacity);
-    mix(
-        seen,
-        light.from(mirrored(direction, bumped), look.roughness),
-        mirror,
-    )
+    std::array::from_fn(|part| behind[part] * color[part])
 }
 
 /// The wall behind the body has squares, thus a user sees that a body is transparent.
