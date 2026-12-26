@@ -139,7 +139,7 @@ fn then_created_cloud_at_most_cap(world: &mut BddWorld, max_m: usize) {
         Some(max_m)
     );
     assert_model_tree_active(world);
-    assert_model_healthy(world);
+    assert_model_healthy(&world.client().expect("wire client"));
 }
 
 #[when("I import it as a reference")]

@@ -62,7 +62,7 @@ fn then_cross_degree_at_least(world: &mut BddWorld, min_deg: u32) {
         "expected cross-direction degree >= 3, got {min_deg}"
     );
     assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+    assert_model_healthy(&world.client().expect("wire client"));
 }
 
 #[given(
@@ -194,7 +194,7 @@ fn then_result_built_with_degree(world: &mut BddWorld, deg: u32) {
         Some(deg as usize)
     );
     assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+    assert_model_healthy(&world.client().expect("wire client"));
 }
 
 #[then("the continuity check reports G2 failures with their numeric deviation")]

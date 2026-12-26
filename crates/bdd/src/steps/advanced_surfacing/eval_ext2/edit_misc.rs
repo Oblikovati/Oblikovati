@@ -93,7 +93,7 @@ fn then_surface_shows_n_isoparms(world: &mut BddWorld, expected: u8) {
         Some(usize::from(expected))
     );
     assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+    assert_model_healthy(&world.client().expect("wire client"));
 }
 
 #[given("a skin surface committed in the Model Browser")]
