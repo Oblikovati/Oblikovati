@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Geometric congruence grouping (`brep.identicalBodies`) (#4217).
-use super::TransientBrepRegistry;
+use super::{TransientBrepRegistry, surfacing::surface_area};
 use crate::kernel::body_queries::collect_unique_shapes;
 use martensite_tkbrep::{
     brep::BRepTool,
@@ -80,12 +80,7 @@ impl BodySignature {
         } else {
             0.0
         };
-        let mut sprops = GProps::new();
-        let area = if BRepGProp::surface_properties(shape, &mut sprops, true, false).is_ok() {
-            sprops.mass().abs()
-        } else {
-            0.0
-        };
+        let area = surface_area(shape)?;
         let mut obb = OrientedBoundingBox::default();
         let mut obb_extents = [0.0; 3];
         if BRepBndLib::add_obb(shape, &mut obb, false, false, true).is_ok() {
@@ -140,14 +135,10 @@ impl BodySignature {
                 return false;
             }
         }
-        if !match_reflection
-            && self.chirality.abs() > tol
+        let is_mirrored = self.chirality.abs() > tol
             && other.chirality.abs() > tol
-            && self.chirality.signum() != other.chirality.signum()
-        {
-            return false;
-        }
-        true
+            && self.chirality.signum() != other.chirality.signum();
+        match_reflection || !is_mirrored
     }
 }
 

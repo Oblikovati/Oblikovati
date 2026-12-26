@@ -7,6 +7,7 @@ use crate::surfacing::{
     ObjectPivot, SurfacingTransform, SymmetryPlane, mirror_brep_body_across_plane,
     transform_brep_body,
 };
+use martensite_tkbrep::topods::Shape;
 use martensite_tkgeombase::gprop::GProps;
 use martensite_tkmath::bnd::BoundingBox3;
 use martensite_tktopalgo::{brep_bnd_lib::BRepBndLib, brep_gprop::BRepGProp};
@@ -19,6 +20,17 @@ pub struct SurfacingBodyMetrics {
     pub volume: f64,
     pub bbox_min: [f64; 3],
     pub bbox_max: [f64; 3],
+}
+
+/// The area of a body. An integration that does not reach its accuracy is an error, because an area
+/// of zero would make two different bodies look equal.
+pub(super) fn surface_area(shape: &Shape) -> Result<f64, String> {
+    let mut properties = GProps::new();
+    BRepGProp::surface_properties(shape, &mut properties, true, false)
+        .map_err(|cause| format!("surface area: expected a converged integration, got {cause}"))?;
+    let area = properties.mass().abs();
+    let expected = || format!("surface area {area}: expected a finite number");
+    area.is_finite().then_some(area).ok_or_else(expected)
 }
 
 impl TransientBrepRegistry {
@@ -47,14 +59,7 @@ impl TransientBrepRegistry {
     )]
     pub fn surfacing_metrics(&self, handle: i64) -> Result<SurfacingBodyMetrics, String> {
         let shape = self.shape(handle)?;
-        let mut sprops = GProps::new();
-        let surface_area = if BRepGProp::surface_properties(shape, &mut sprops, true, false).is_ok()
-        {
-            let m = sprops.mass();
-            if m.is_finite() { m.abs() } else { 0.0 }
-        } else {
-            0.0
-        };
+        let surface_area = surface_area(shape)?;
         let mut vprops = GProps::new();
         let volume = if BRepGProp::volume_properties(shape, &mut vprops, true, false, false).is_ok()
         {
