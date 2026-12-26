@@ -334,12 +334,11 @@ fn shown_side(side: &Side, end: &ExtrudeEndCondition, doc: &PartDocument) -> Ini
         ExtrudeEndCondition::OffsetFromSurface {
             target,
             offset,
-            reverse_offset: is_reversed,
+            reverse_offset,
         } => {
             values = shown_face(side, target);
             values.extend([named("Offset From Face")]);
-            values.insert("offset".into(), length_value(offset, doc));
-            values.insert("reverse_offset".into(), PanelValue::Toggle(*is_reversed));
+            values.extend(shown_offset(offset, *reverse_offset, doc));
         }
         ExtrudeEndCondition::ThroughAll | ExtrudeEndCondition::UpToBody { .. } => {
             values.extend([named("Through All")]);
@@ -362,4 +361,15 @@ pub(super) fn swap_sides(values: &mut InitialPanelValues) {
         values.insert(first.into(), other);
         values.insert(second.into(), one);
     }
+}
+
+fn shown_offset(
+    offset: &crate::feature::work_geometry::DatumLength,
+    is_reversed: bool,
+    doc: &PartDocument,
+) -> InitialPanelValues {
+    InitialPanelValues::from([
+        ("offset".into(), length_value(offset, doc)),
+        ("reverse_offset".into(), PanelValue::Toggle(is_reversed)),
+    ])
 }

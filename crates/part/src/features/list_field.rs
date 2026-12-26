@@ -181,8 +181,7 @@ impl StepSpec {
         value: &PanelValue,
     ) -> Result<(), String> {
         let mut list = self.steps(id, values);
-        let row = place.parse::<usize>().ok();
-        let row = row.filter(|row| *row < list.steps.len());
+        let row = place.parse().ok().filter(|row| *row < list.steps.len());
         match (place, row, value) {
             ("add", ..) => {
                 list.steps.push(InitialPanelValues::new());
