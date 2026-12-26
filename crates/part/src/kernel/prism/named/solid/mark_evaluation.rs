@@ -34,7 +34,8 @@ impl NamedSolid {
         }
     }
 
-    /// The triangles of all mark lines that this solid shows.
+    /// The triangles of all mark lines that this solid shows, for the view and for a picture.
+    /// Example: `let has_marks = !body.mark_overlay_triangles().is_empty();`
     pub fn mark_overlay_triangles(&self) -> Vec<crate::kernel::DisplayTriangle> {
         let lines = self.mark_overlays().iter();
         lines.flat_map(|face| &face.triangles).copied().collect()

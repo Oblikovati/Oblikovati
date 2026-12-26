@@ -16,6 +16,13 @@ use std::{fmt, sync::Arc};
 pub struct EmbeddedFile(Arc<[u8]>);
 
 impl EmbeddedFile {
+    /// The content of the file, as it was on the disk at the import.
+    ///
+    /// # Example
+    /// ```
+    /// let file = oblikovati_storage::EmbeddedFile::from(b"solid".to_vec());
+    /// assert_eq!(file.bytes(), b"solid");
+    /// ```
     pub fn bytes(&self) -> &[u8] {
         &self.0
     }
