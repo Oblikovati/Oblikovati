@@ -4,6 +4,15 @@
 use oblikovati_api::client::Caller;
 use serde_json::Value;
 
+/// The name under which a document in memory keeps `path`; on Windows these files are on `C:`.
+pub(crate) fn kept_path(path: &str) -> String {
+    if cfg!(windows) {
+        format!("C:{}", path.replace('/', r"\"))
+    } else {
+        path.to_owned()
+    }
+}
+
 pub(crate) fn call(host: &dyn Caller, method: &str, payload: Value) -> Value {
     let raw = serde_json::to_vec(&payload).expect("encode");
     let reply = host

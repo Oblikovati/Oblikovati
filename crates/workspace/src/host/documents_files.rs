@@ -192,15 +192,20 @@ fn collect_raw_refs(doc: &OpenDocument) -> Vec<String> {
 fn doc_path_exists(ws: &WorkspaceState, target: &str) -> bool {
     ws.documents()
         .values()
-        .any(|d| d.path().is_some_and(|p| p.to_string_lossy() == target))
+        .any(|document| is_file_of(document, target))
         || Path::new(target).exists()
+}
+
+/// Two paths are equal by their parts: Windows accepts `C:/work` and `C:\work` for one folder.
+fn is_file_of(document: &OpenDocument, named: &str) -> bool {
+    document.path() == Some(Path::new(named))
 }
 
 fn matching_file_docs(ws: &WorkspaceState, full_name: &str) -> Result<Vec<DocumentId>, Error> {
     let docs: Vec<DocumentId> = ws
         .documents()
         .iter()
-        .filter(|(_, d)| d.path().is_some_and(|p| p.to_string_lossy() == full_name))
+        .filter(|(_, document)| is_file_of(document, full_name))
         .map(|(&id, _)| id)
         .collect();
     if docs.is_empty() {

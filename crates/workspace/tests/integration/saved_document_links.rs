@@ -3,7 +3,7 @@
 //! show a parameter (#4423).
 
 use crate::{
-    host_caller::{call, call_err},
+    host_caller::{call, call_err, kept_path},
     seq_guids::SeqGuids,
 };
 use oblikovati_api::{client::Caller, types::NewFileMetadata, wire::*};
@@ -53,7 +53,20 @@ fn a_save_tells_which_file_has_the_document() {
         let first = call(host, METHOD_DOCUMENTS_SAVE_AS, request);
         let again = call(host, METHOD_DOCUMENTS_SAVE, json!({"document": part}));
         let files = [first, again].map(|reply| reply["fullDocumentName"].clone());
-        assert_eq!(files, [path, path]);
+        assert_eq!(files, [kept_path(path), kept_path(path)]);
+    });
+}
+
+/// A client can write the path of an open file in a different way than the document keeps it.
+#[test]
+fn a_file_is_found_by_each_form_of_its_path() {
+    on_host(|host| {
+        let part = create(host, "part", "Bracket");
+        save_as(host, part, "/work/bracket.opd");
+        let kept = file(host, &kept_path("/work/bracket.opd"))["internalName"].clone();
+        for form in ["/work/./bracket.opd", "/work//bracket.opd"].map(kept_path) {
+            assert_eq!(file(host, &form)["internalName"], kept, "{form}");
+        }
     });
 }
 
@@ -84,11 +97,11 @@ fn a_saved_copy_is_a_new_file_with_the_same_model() {
         let copy = json!({"document": part, "targetFileName": "/work/copy.opd",
             "metadata": metadata});
         call(host, METHOD_DOCUMENTS_SAVE_COPY_AS, copy);
-        let source = file(host, "/work/cube.opd");
+        let source = file(host, &kept_path("/work/cube.opd"));
         let shape = call(host, METHOD_BODY_LIST, json!({}));
 
         let copied = reopen(host, "/work/copy.opd");
-        let info = file(host, "/work/copy.opd");
+        let info = file(host, &kept_path("/work/copy.opd"));
         assert_ne!(info["internalName"], source["internalName"]);
         assert_ne!(info["revisionId"], source["revisionId"]);
         assert_eq!(info["databaseRevisionId"], source["databaseRevisionId"]);
@@ -100,7 +113,7 @@ fn a_saved_copy_is_a_new_file_with_the_same_model() {
         // An ordinary save keeps the identity of the copy and the names of its edges.
         save_as(host, copied, "/work/copy.opd");
         reopen(host, "/work/copy.opd");
-        let again = file(host, "/work/copy.opd");
+        let again = file(host, &kept_path("/work/copy.opd"));
         assert_eq!(again["internalName"], info["internalName"]);
         assert_eq!(again["databaseRevisionId"], info["databaseRevisionId"]);
         assert_eq!(call(host, METHOD_BODY_LIST, json!({})), shape);
@@ -125,7 +138,7 @@ fn place(host: &dyn Caller, name: &str, document: u64) {
 }
 
 fn references(host: &dyn Caller, owner: &str) -> Value {
-    let args = json!({"fullFileName": owner});
+    let args = json!({"fullFileName": kept_path(owner)});
     call(host, METHOD_FILES_LIST_REFERENCES, args)["references"].clone()
 }
 
@@ -148,8 +161,8 @@ fn a_replaced_reference_of_an_assembly_stays_in_its_file() {
         let nail = create(host, "part", "nail");
         save_as(host, nail, "/work/nail.opd");
         call(host, METHOD_DOCUMENTS_ACTIVATE, json!({"id": top}));
-        let replace = json!({"fullFileName": "/work/top.oam", "requestedName": old,
-            "newFileName": "/work/nail.opd"});
+        let replace = json!({"fullFileName": kept_path("/work/top.oam"), "requestedName": old,
+            "newFileName": kept_path("/work/nail.opd")});
         let entry = call(host, METHOD_FILES_REPLACE_REFERENCE, replace);
         assert_eq!(
             (&entry["replaced"], &entry["missing"]),
@@ -163,7 +176,7 @@ fn a_replaced_reference_of_an_assembly_stays_in_its_file() {
         reopen(host, "/work/top.oam");
         let saved = references(host, "/work/top.oam");
         assert_eq!(saved.as_array().unwrap().len(), 2, "{saved}");
-        assert_eq!(saved[0]["fullFileName"], "/work/nail.opd");
+        assert_eq!(saved[0]["fullFileName"], kept_path("/work/nail.opd"));
         assert_eq!(saved[0]["replaced"], Value::Null, "a save ends the repair");
         assert!(!saved.to_string().contains("bolt"));
     });
