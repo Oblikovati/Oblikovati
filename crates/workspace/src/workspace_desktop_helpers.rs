@@ -76,22 +76,95 @@ pub(crate) fn collect_part_face_meshes(
     part: &PartDocument,
     evaluated: &EvaluatedPart,
 ) -> Result<Vec<WorkspaceFaceMesh>, WorkspaceError> {
+    collect_part_face_meshes_with_assets(part, evaluated, None)
+}
+
+type AssetLibs<'a> = (
+    &'a oblikovati_assets::ProjectAssetLibrary,
+    &'a oblikovati_assets::BuiltinAssetCatalog,
+);
+
+pub(crate) fn collect_part_face_meshes_with_assets(
+    part: &PartDocument,
+    evaluated: &EvaluatedPart,
+    libraries: Option<AssetLibs<'_>>,
+) -> Result<Vec<WorkspaceFaceMesh>, WorkspaceError> {
+    let (keys, slots) = (evaluated.live_body_keys()?, evaluated.live_body_slots());
     let mut out = Vec::new();
     for body in evaluated.shown_body_slots(part) {
-        let Ok(feature_id) = FeatureId::new(body.0.0) else {
+        let Ok(fid) = FeatureId::new(body.0.0) else {
             continue;
         };
+        let bref = slots
+            .iter()
+            .position(|&s| s == body)
+            .and_then(|i| assignment_ref(&keys[i]));
         let meshes = evaluated.display_body(body, display_mesh_options())?;
-        out.extend(meshes.into_iter().map(|(mesh, color)| WorkspaceFaceMesh {
+        push_body_faces((part, libraries), (fid, bref.as_ref()), meshes, &mut out);
+    }
+    Ok(out)
+}
+
+fn push_body_faces(
+    (part, libs): (&PartDocument, Option<AssetLibs<'_>>),
+    (feature_id, body_ref): (FeatureId, Option<&oblikovati_assets::AssignmentReference>),
+    meshes: impl IntoIterator<Item = (oblikovati_part::NamedFaceMesh, Option<[f32; 4]>)>,
+    out: &mut Vec<WorkspaceFaceMesh>,
+) {
+    for (mesh, color) in meshes {
+        let color = face_display_color(part, libs, body_ref, &mesh.key, color);
+        let is_overlay = mesh.key.is_empty();
+        out.push(WorkspaceFaceMesh {
             feature_id,
             color,
-            is_overlay: mesh.key.is_empty(),
+            is_overlay,
             face_key: mesh.key,
             triangles: mesh.triangles,
             normals: mesh.normals,
-        }));
+        });
     }
-    Ok(out)
+}
+
+fn face_display_color(
+    part: &PartDocument,
+    libraries: Option<AssetLibs<'_>>,
+    body_ref: Option<&oblikovati_assets::AssignmentReference>,
+    face_key: &[u8],
+    existing: Option<[f32; 4]>,
+) -> Option<[f32; 4]> {
+    existing.or_else(|| {
+        (!face_key.is_empty())
+            .then(|| resolve_face_color(part, libraries?, body_ref?, face_key))
+            .flatten()
+    })
+}
+
+fn assignment_ref(raw_key: &[u8]) -> Option<oblikovati_assets::AssignmentReference> {
+    let canonical = oblikovati_foundation::ReferenceEnvelope::decode(raw_key)
+        .and_then(|env| env.encode_current())
+        .ok()?;
+    let hex: String = canonical.iter().map(|b| format!("{b:02x}")).collect();
+    oblikovati_assets::AssignmentReference::new(&hex, Vec::new()).ok()
+}
+
+fn resolve_face_color(
+    part: &PartDocument,
+    (project, catalog): (
+        &oblikovati_assets::ProjectAssetLibrary,
+        &oblikovati_assets::BuiltinAssetCatalog,
+    ),
+    body_ref: &oblikovati_assets::AssignmentReference,
+    face_key: &[u8],
+) -> Option<[f32; 4]> {
+    let face_ref = assignment_ref(face_key);
+    let asset = part
+        .assets()
+        .resolve_entity_appearance(project, catalog, body_ref, face_ref.as_ref())
+        .ok()?;
+    if asset.info().id == "default" {
+        return None;
+    }
+    Some(crate::design_view_display::shown_color(asset))
 }
 
 pub(super) fn collect_part_browser_items(

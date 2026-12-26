@@ -153,3 +153,73 @@ fn an_assigned_appearance_belongs_to_the_part() {
     let assets = document.assets().unwrap();
     assert!(format!("{assets:?}").contains(&id));
 }
+
+#[test]
+fn assigned_appearances_change_viewport_face_colors_with_face_precedence_and_undo_redo() {
+    use oblikovati_api::wire::*;
+    use serde_json::json;
+
+    let _lease = lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.172.0").unwrap();
+    super::call_wire(
+        &mut rt,
+        METHOD_DOCUMENTS_CREATE,
+        json!({"type": "part", "name": "CopperProbe"}),
+    );
+    let sk = super::call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}))["sketchIndex"]
+        .clone();
+    super::call_wire(
+        &mut rt,
+        METHOD_SKETCH_RECTANGLE,
+        json!({"sketchIndex": sk, "width": "40 mm", "height": "30 mm"}),
+    );
+    super::call_wire(
+        &mut rt,
+        METHOD_FEATURES_ADD,
+        json!({"kind": "extrude", "args": {"sketchIndex": sk, "distance": "20 mm"}}),
+    );
+
+    let scene_colors = |rt: &mut DesktopRuntime<MemoryDocumentFiles>| {
+        let snap = rt.workspace.active_display_snapshot().unwrap().unwrap();
+        let scene = crate::runtime::scene_upload::build_viewport_scene(&snap);
+        let colors: Vec<[f32; 4]> = scene.triangles.iter().map(|t| t.color).collect();
+        (snap, colors)
+    };
+    let (snap0, before_colors) = scene_colors(&mut rt);
+    assert!(!before_colors.is_empty());
+    let face_hex: String = snap0.faces[0]
+        .face_key
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+
+    // Assign copper to part -> all faces change color.
+    super::call_wire(
+        &mut rt,
+        METHOD_MODEL_ASSIGN_APPEARANCE,
+        json!({"scope": "part", "key": "", "appearanceId": "copper"}),
+    );
+    let (_, part_colors) = scene_colors(&mut rt);
+    assert_ne!(
+        part_colors, before_colors,
+        "part appearance must change viewport colors"
+    );
+
+    // Assign gold to a single face -> face overrides part color.
+    super::call_wire(
+        &mut rt,
+        METHOD_MODEL_ASSIGN_APPEARANCE,
+        json!({"scope": "face", "key": face_hex, "appearanceId": "gold"}),
+    );
+    let (_, face_colors) = scene_colors(&mut rt);
+    assert_ne!(
+        face_colors, part_colors,
+        "face appearance must override part color"
+    );
+
+    // Undo and redo restore and reapply the face override.
+    super::call_wire(&mut rt, METHOD_TRANSACTION_UNDO, json!({}));
+    assert_eq!(scene_colors(&mut rt).1, part_colors);
+    super::call_wire(&mut rt, METHOD_TRANSACTION_REDO, json!({}));
+    assert_eq!(scene_colors(&mut rt).1, face_colors);
+}

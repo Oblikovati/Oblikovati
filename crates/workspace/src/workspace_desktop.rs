@@ -433,7 +433,12 @@ impl WorkspaceState {
             WorkspaceError::Invalid(format!("document {}: expected a Part", id.raw()))
         })?;
         let part = part.document();
-        let faces = collect_part_face_meshes(part, &evaluated)?;
+        let prefs = self.preferences();
+        let faces = helpers::collect_part_face_meshes_with_assets(
+            part,
+            &evaluated,
+            Some((&prefs.project_assets, &prefs.builtin_assets)),
+        )?;
         let saved_name = open.path().and_then(std::path::Path::file_name);
         let file_name = saved_name.map(|name| name.to_string_lossy().into_owned());
         let file_name = file_name.unwrap_or_else(|| open.display_name().to_owned());

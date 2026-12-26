@@ -101,7 +101,7 @@ fn component_mesh(
     }])
 }
 
-fn shown_color(appearance: &AppearanceAsset) -> [f32; 4] {
+pub(crate) fn shown_color(appearance: &AppearanceAsset) -> [f32; 4] {
     let info = appearance.info();
     let (base, opacity) = (info.base, info.geometry.opacity);
     let [r, g, b] = [base.color.r, base.color.g, base.color.b].map(|cell| cell * base.weight);
