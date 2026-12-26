@@ -4,7 +4,7 @@
 use super::{
     message_center::MessageCenter,
     messaging::DialogMemory,
-    panel_controls::{append_log, find_control, patch_controls, set_references},
+    panel_controls::{GivenFields, append_log, find_control, patch_controls, set_references},
     panel_rules::{check_controls, check_modal, normalize_task_panel},
 };
 use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
@@ -220,10 +220,12 @@ impl PanelStore {
         let args: PatchDockableWindowControlsArgs = decode(method, request)?;
         let patches = args.controls.unwrap_or_default();
         check_controls(method, Some(&patches))?;
+        let given =
+            GivenFields::read(request).map_err(|cause| Error(format!("{method}: {cause}")))?;
         let window = named(&mut self.specs.windows, method, &args.window_id)?;
         // A refused patch must not change a part of the window.
         let mut controls = window.controls.clone().unwrap_or_default();
-        patch_controls(&mut controls, &patches)
+        patch_controls(&mut controls, &patches, &given)
             .map_err(|cause| Error(format!("{method}: window {:?}: {cause}", args.window_id)))?;
         window.controls = Some(controls);
         Ok(())
