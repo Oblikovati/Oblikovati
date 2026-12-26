@@ -149,3 +149,32 @@ fn a_pick_beside_a_component_finds_the_one_at_the_same_place() {
         assert!(face.starts_with(&own), "{face}, expected {own}");
     }
 }
+
+/// The turned block shows its side at the top, and it is stretched along that side (#4378).
+#[test]
+fn a_surface_of_a_component_has_its_place_and_its_keys_in_the_assembly() {
+    let (mut ws, [nested, wide]) = placed_blocks();
+    let all = [([0.0, 1000.0], false)];
+    let mut hit = |x: f64| {
+        let line = [[x, 1.0, 100.0], [0.0, 0.0, -1.0]];
+        ws.pick_active_surface(line, &all).unwrap()
+    };
+    assert_eq!(hit(1.0), None, "the part is not at its own origin");
+    for (x, component) in [
+        (6.0, format!("occurrence/{nested}/")),
+        (11.0, format!("occurrence/{wide}/")),
+    ] {
+        let picked = hit(x).expect("a face");
+        assert!((picked.point[0] - x).abs() < 1e-9, "{picked:?}");
+        assert!((picked.normal[2] - 1.0).abs() < 1e-9, "{picked:?}");
+        assert!(picked.face_key.starts_with(&component), "{picked:?}");
+        assert!(picked.body_key.starts_with(&component), "{picked:?}");
+    }
+    let picked = hit(6.0).expect("a face");
+    let face = pick(&mut ws, SelectorKind::Face, 6.0);
+    assert_eq!(
+        face,
+        Some(picked.face_key),
+        "the selection has the same text"
+    );
+}

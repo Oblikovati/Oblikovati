@@ -139,7 +139,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The item that the user sees at `position`, when the session accepts its kind.
-    fn pick_accepted_at(
+    pub(super) fn pick_accepted_at(
         &mut self,
         session: &BeginPickArgs,
         position: [i32; 2],
@@ -150,7 +150,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 false => Ok(None),
             };
         };
-        let surface = match self.is_active_kind(DocumentKind::Part) {
+        let surface = match self.shows_exact_faces() {
             true => self.pick_surface_at(position)?,
             false => None,
         };
@@ -166,6 +166,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    /// A drawing has no faces, and an assembly in Express Mode has only stored triangles.
+    fn shows_exact_faces(&self) -> bool {
+        let is_express = |id| self.workspace.is_express_document(id);
+        match self.workspace.active_document() {
+            Some(document) => match document.kind() {
+                DocumentKind::Part => true,
+                DocumentKind::Assembly => !is_express(document.id()),
+                DocumentKind::Drawing | DocumentKind::Presentation => false,
+            },
+            None => false,
+        }
+    }
+
     /// The first graphic or scan point at `position`, of the kinds that the session accepts.
     fn pick_overlaid_at(
         &mut self,
@@ -173,28 +186,36 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         position: [i32; 2],
     ) -> Result<Option<Overlaid>, String> {
         let graphic = match accepts_kind(session, &[GRAPHICS_KIND]) {
-            true => self.pick_graphic_at(position)?,
+            true => self.overlaid_graphic_at(position)?,
             false => None,
         };
-        let graphic = graphic.map(|(pick, radius)| Overlaid {
+        let scan = match accepts_kind(session, &[SCAN_KIND]) {
+            true => self.overlaid_scan_point_at(position)?,
+            false => None,
+        };
+        Ok(graphic.into_iter().chain(scan).min_by(|a, b| {
+            let layer = b.on_top.cmp(&a.on_top);
+            layer.then(a.distance.total_cmp(&b.distance))
+        }))
+    }
+
+    fn overlaid_graphic_at(&mut self, position: [i32; 2]) -> Result<Option<Overlaid>, String> {
+        let graphic = self.pick_graphic_at(position)?;
+        Ok(graphic.map(|(pick, radius)| Overlaid {
             distance: pick.distance,
             radius,
             on_top: pick.on_top,
             event: graphic_event(pick),
-        });
-        let scan = match accepts_kind(session, &[SCAN_KIND]) {
-            true => self.pick_scan_point_at(position)?,
-            false => None,
-        };
-        let scan = scan.map(|(event, [distance, radius])| Overlaid {
+        }))
+    }
+
+    fn overlaid_scan_point_at(&mut self, position: [i32; 2]) -> Result<Option<Overlaid>, String> {
+        let scan = self.pick_scan_point_at(position)?;
+        Ok(scan.map(|(event, [distance, radius])| Overlaid {
             event,
             distance,
             radius,
             on_top: false,
-        });
-        Ok(graphic.into_iter().chain(scan).min_by(|a, b| {
-            let layer = b.on_top.cmp(&a.on_top);
-            layer.then(a.distance.total_cmp(&b.distance))
         }))
     }
 

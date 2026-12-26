@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A client of `--automation-listen` on the real window.
+mod assembly_picks;
 mod graphics;
 mod panels;
 mod pictures;
