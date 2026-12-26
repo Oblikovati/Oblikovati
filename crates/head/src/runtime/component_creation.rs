@@ -141,21 +141,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let file = self.new_component_file(name, template, location)?;
         self.require_no_document(name)?;
-        let creation = &mut self.frame.component_creation;
-        // A subassembly has no plane option, thus it does not change the option.
-        if !template.is_assembly() {
-            creation.constrain_to_plane = *constrain_to_plane;
-        }
-        creation.waiting = Some(FileComponent {
+        self.ask_for_plane(FileComponent {
             name: name.to_owned(),
             structure: component.structure.clone(),
             template: template.clone(),
             file,
             constrain_to_plane: *constrain_to_plane,
         });
+        Ok(())
+    }
+
+    fn ask_for_plane(&mut self, component: FileComponent) {
+        let creation = &mut self.frame.component_creation;
+        // A subassembly has no plane option, thus it does not change the option.
+        if !component.template.is_assembly() {
+            creation.constrain_to_plane = component.constrain_to_plane;
+        }
+        creation.waiting = Some(component);
         self.clear_model_items();
         self.status_message = PLANE_PROMPT.into();
-        Ok(())
     }
 
     fn create_virtual_component(

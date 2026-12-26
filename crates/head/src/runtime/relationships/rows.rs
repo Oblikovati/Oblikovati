@@ -12,7 +12,7 @@ use oblikovati_gui::{
     GuiBrowserRelationship, GuiJointGuards, GuiRelationshipChoice, GuiRelationshipId,
 };
 use oblikovati_workspace::DocumentFiles;
-use oblikovati_workspace::{RelationshipChange, RelationshipRecord};
+use oblikovati_workspace::{RelationshipChange, RelationshipKey, RelationshipRecord};
 
 const UNDO: &str = "Undo this operation";
 
@@ -20,44 +20,46 @@ const UNDO: &str = "Undo this operation";
 pub(in crate::runtime) fn browser_row(
     record: &RelationshipRecord,
 ) -> (GuiBrowserRelationship, [u64; 2]) {
-    let id = id_of(record.key());
-    let healthy = record.is_healthy();
     match record {
         RelationshipRecord::Constraint { info, shown, .. } => {
-            let value = constraint_value(info);
             let row = GuiBrowserRelationship {
-                id,
-                name: info.name.clone(),
-                value,
-                suppressed: info.suppressed,
-                shown: *shown,
-                moves: has_motion(record),
-                drives: can_drive(record),
-                healthy,
-                other_half: None,
-                guards: None,
+                value: constraint_value(info),
+                ..named_row(record, &info.name, [info.suppressed, *shown])
             };
             (row, [info.a.occurrence, info.b.occurrence])
         }
         RelationshipRecord::Joint { info, shown, .. } => {
             let row = GuiBrowserRelationship {
-                id,
-                name: info.name.clone(),
                 value: joint_value(info),
-                suppressed: info.suppressed,
-                shown: *shown,
-                moves: has_motion(record),
-                drives: can_drive(record),
-                healthy,
-                other_half: None,
                 guards: Some(GuiJointGuards {
                     has_motion: info.type_ != "rigid",
                     locked: info.locked,
                     protected: info.protected,
                 }),
+                ..named_row(record, &info.name, [info.suppressed, *shown])
             };
             (row, [info.a.occurrence, info.b.occurrence])
         }
+    }
+}
+
+/// What the rows of a constraint and of a joint have in common.
+fn named_row(
+    record: &RelationshipRecord,
+    name: &str,
+    [suppressed, shown]: [bool; 2],
+) -> GuiBrowserRelationship {
+    GuiBrowserRelationship {
+        id: id_of(record.key()),
+        name: name.to_owned(),
+        value: String::new(),
+        suppressed,
+        shown,
+        moves: has_motion(record),
+        drives: can_drive(record),
+        healthy: record.is_healthy(),
+        other_half: None,
+        guards: None,
     }
 }
 
@@ -94,31 +96,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         id: GuiRelationshipId,
         choice: GuiRelationshipChoice,
     ) -> Result<(), String> {
+        use GuiRelationshipChoice as Choice;
         let key = key_of(id);
         match choice {
-            GuiRelationshipChoice::Edit => self.edit_relationship(key),
-            GuiRelationshipChoice::Suppress(suppressed) => {
-                self.suppress_relationship(key, suppressed)
-            }
-            GuiRelationshipChoice::Show(shown) => {
+            Choice::Edit => self.edit_relationship(key),
+            Choice::Suppress(suppressed) => self.suppress_relationship(key, suppressed),
+            Choice::Show(shown) => {
                 self.change_relationship("Visibility", &RelationshipChange::Show(key, shown))
             }
-            GuiRelationshipChoice::Drive => self.open_drive(key),
-            GuiRelationshipChoice::Modify => self.open_modify(key),
-            GuiRelationshipChoice::Repeat => self.repeat_relationship(key),
-            GuiRelationshipChoice::Lock(locked) => {
-                let change = RelationshipChange::Guard(key, [Some(locked), None]);
-                self.change_or_ask("Lock", change, UNDO)
-            }
-            GuiRelationshipChoice::Protect(protected) => {
-                let change = RelationshipChange::Guard(key, [None, Some(protected)]);
-                self.change_or_ask("Protect", change, UNDO)
-            }
-            GuiRelationshipChoice::Delete => {
-                self.change_relationship("Delete", &RelationshipChange::Delete(key))
-            }
-            GuiRelationshipChoice::OtherHalf(component) => self.select_component(component),
+            Choice::Drive => self.open_drive(key),
+            Choice::Modify => self.open_modify(key),
+            Choice::Repeat => self.repeat_relationship(key),
+            Choice::Lock(locked) => self.guard_joint("Lock", key, [Some(locked), None]),
+            Choice::Protect(on) => self.guard_joint("Protect", key, [None, Some(on)]),
+            Choice::Delete => self.change_relationship("Delete", &RelationshipChange::Delete(key)),
+            Choice::OtherHalf(component) => self.select_component(component),
         }
+    }
+
+    /// Lock or protect a joint, or take one of the two back.
+    fn guard_joint(
+        &mut self,
+        label: &'static str,
+        key: RelationshipKey,
+        guards: [Option<bool>; 2],
+    ) -> Result<(), String> {
+        self.change_or_ask(label, RelationshipChange::Guard(key, guards), UNDO)
     }
 
     fn select_component(&mut self, component: u64) -> Result<(), String> {

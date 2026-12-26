@@ -27,48 +27,71 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         window: &mut PatternWindow,
         layout: &PatternLayout,
     ) -> Result<(), String> {
-        let draft = &mut window.draft;
         match layout {
-            PatternLayout::Rectangular {
-                along,
-                reversed,
-                counts,
-                spacings,
-            } => {
-                for index in 0..2 {
-                    let saved = along[index].as_ref().map(|side| self.saved_side(side));
-                    window.directions[index] = saved.transpose()?;
-                    draft.reversed[index] = reversed[index];
-                    draft.counts[index] = counts[index].to_string();
-                    draft.spacings[index] = value_text(spacings[index], "mm");
-                }
-            }
+            PatternLayout::Rectangular { .. } => self.read_rectangle(window, layout),
+            PatternLayout::Circular { .. } => self.read_circle(window, layout),
             PatternLayout::Associative { component, feature } => {
-                draft.mode = GuiPatternMode::Associative;
+                window.draft.mode = GuiPatternMode::Associative;
                 let key = (*component, *feature);
                 let name = self.workspace.part_pattern_name(window.assembly, key);
                 // The user can select another pattern when this one is lost.
                 window.followed = name.ok().map(|name| (key, name));
-            }
-            PatternLayout::Circular {
-                axis,
-                reversed,
-                count,
-                angle,
-                fitted,
-                radius_point,
-            } => {
-                draft.mode = GuiPatternMode::Circular;
-                draft.reversed[2] = *reversed;
-                draft.counts[2] = count.to_string();
-                draft.angle = value_text(*angle, "deg");
-                draft.fitted = *fitted;
-                draft.keeps_orientation = radius_point.is_some();
-                window.directions[2] = Some(self.saved_side(axis)?);
-                let point = radius_point.as_ref().map(|side| self.saved_side(side));
-                window.radius_point = point.transpose()?;
+                Ok(())
             }
         }
+    }
+
+    fn read_rectangle(
+        &mut self,
+        window: &mut PatternWindow,
+        layout: &PatternLayout,
+    ) -> Result<(), String> {
+        let PatternLayout::Rectangular {
+            along,
+            reversed,
+            counts,
+            spacings,
+        } = layout
+        else {
+            return Err(format!("{layout:?}: expected a rectangular pattern"));
+        };
+        let draft = &mut window.draft;
+        for index in 0..2 {
+            let saved = along[index].as_ref().map(|side| self.saved_side(side));
+            window.directions[index] = saved.transpose()?;
+            draft.reversed[index] = reversed[index];
+            draft.counts[index] = counts[index].to_string();
+            draft.spacings[index] = value_text(spacings[index], "mm");
+        }
+        Ok(())
+    }
+
+    fn read_circle(
+        &mut self,
+        window: &mut PatternWindow,
+        layout: &PatternLayout,
+    ) -> Result<(), String> {
+        let PatternLayout::Circular {
+            axis,
+            reversed,
+            count,
+            angle,
+            fitted,
+            radius_point,
+        } = layout
+        else {
+            return Err(format!("{layout:?}: expected a circular pattern"));
+        };
+        let draft = &mut window.draft;
+        draft.mode = GuiPatternMode::Circular;
+        draft.reversed[2] = *reversed;
+        draft.counts[2] = count.to_string();
+        draft.angle = value_text(*angle, "deg");
+        draft.fitted = *fitted;
+        draft.keeps_orientation = radius_point.is_some();
+        window.directions[2] = Some(self.saved_side(axis)?);
+        let point = radius_point.as_ref().map(|side| self.saved_side(side));
+        window.radius_point = point.transpose()?;
         Ok(())
     }
 

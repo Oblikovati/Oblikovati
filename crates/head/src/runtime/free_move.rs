@@ -116,13 +116,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn grab_component(&mut self, position: [i32; 2]) -> Result<(), String> {
-        let (ray, spans) = self.view_line_at(position)?;
-        let line = [ray.origin, ray.direction];
-        let found = self.workspace.components_on_line(line, &spans);
-        let found = found.map_err(|cause| cause.to_string())?;
-        let Some((component, grabbed)) = found.first().copied() else {
-            return Err(PROMPT.into());
-        };
+        let (component, grabbed) = self.component_below(position)?;
         let placed = self.placed_component(component)?;
         if placed.grounded {
             return Err(GROUNDED.into());
@@ -147,6 +141,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             drag: Some(drag),
         });
         Ok(())
+    }
+
+    /// The nearest component at the pointer, and its point there.
+    fn component_below(&mut self, position: [i32; 2]) -> Result<(u64, [f64; 3]), String> {
+        let (ray, spans) = self.view_line_at(position)?;
+        let line = [ray.origin, ray.direction];
+        let found = self.workspace.components_on_line(line, &spans);
+        let found = found.map_err(|cause| cause.to_string())?;
+        found.first().copied().ok_or_else(|| PROMPT.into())
     }
 
     /// Move the component one time for all pointer events of a frame.
