@@ -29,33 +29,47 @@ fn marks(
     item: &SheetItem,
     place: Option<[[f64; 2]; 2]>,
 ) -> Lines {
+    let name = item.name.as_str();
     match item.kind {
-        SheetItemKind::Break => {
-            let spec = view.breaks.iter().find(|it| it.name == item.name);
-            let lines = spec
-                .zip(place)
-                .map(|(spec, place)| break_lines(view, spec, place));
-            lines.map(Lines::from).unwrap_or_default()
-        }
-        SheetItemKind::BreakOut => {
-            let found = view.break_outs.iter().find(|it| it.name == item.name);
-            found.map_or_else(Lines::new, |it| vec![boundary_ring(view, &it.boundary)])
-        }
+        SheetItemKind::Break => break_marks(view, name, place).unwrap_or_default(),
+        SheetItemKind::BreakOut => break_out_ring(view, name).into_iter().collect(),
         SheetItemKind::Crop => {
             let crop = view.crop.iter();
             crop.map(|it| boundary_ring(view, &it.boundary)).collect()
         }
-        SheetItemKind::Slice => {
-            let slice = view.slices.iter().find(|it| it.name == item.name);
-            let source = |name: &str| views.iter().find(|it| it.name == name);
-            let line = slice.and_then(|it| {
-                let source = source(&it.source_view)?;
-                let [x, y] = [source.center_x_mm, source.center_y_mm];
-                Some(it.slice_line_mm.map(|at| [at[0] + x, at[1] + y]).to_vec())
-            });
-            line.into_iter().collect()
-        }
+        SheetItemKind::Slice => slice_line(views, view, name).into_iter().collect(),
         SheetItemKind::Overlay => Lines::new(),
-        SheetItemKind::Sketch => sketch_lines(view, &item.name),
+        SheetItemKind::Sketch => sketch_lines(view, name),
     }
+}
+
+fn break_out_ring(view: &DrawingBaseViewDefinition, name: &str) -> Option<Vec<[f64; 2]>> {
+    let found = view.break_outs.iter().find(|it| it.name == name)?;
+    Some(boundary_ring(view, &found.boundary))
+}
+
+fn break_marks(
+    view: &DrawingBaseViewDefinition,
+    name: &str,
+    place: Option<[[f64; 2]; 2]>,
+) -> Option<Lines> {
+    let spec = view.breaks.iter().find(|it| it.name == name)?;
+    Some(break_lines(view, spec, place?).into())
+}
+
+/// The line of a slice is on the view that it cuts, not on the view that shows the slice.
+fn slice_line(
+    views: &[DrawingBaseViewDefinition],
+    view: &DrawingBaseViewDefinition,
+    name: &str,
+) -> Option<Vec<[f64; 2]>> {
+    let slice = view.slices.iter().find(|it| it.name == name)?;
+    let source = views.iter().find(|it| it.name == slice.source_view)?;
+    let [x, y] = [source.center_x_mm, source.center_y_mm];
+    Some(
+        slice
+            .slice_line_mm
+            .map(|at| [at[0] + x, at[1] + y])
+            .to_vec(),
+    )
 }

@@ -21,29 +21,35 @@ impl Sketch2D {
         if radians.sin().abs() <= HALF_TURN_SINE {
             return;
         }
-        let turned = |line: &SketchEntityId| {
-            let ends = self.line(*line).map(|line| line.endpoints);
-            ends.is_ok_and(|ends| ends.iter().all(|end| points.contains(end)))
-        };
-        let is_broken = |relation: &PlanarConstraint| match relation {
-            PlanarConstraint::LineHorizontal { line } | PlanarConstraint::LineVertical { line } => {
-                turned(line)
-            }
-            PlanarConstraint::Horizontal { points: pair }
-            | PlanarConstraint::Vertical { points: pair } => {
+        let rows = self.geometric_constraints();
+        let broken = rows.filter(|row| self.is_broken_by_turn(&row.relation, entities, points));
+        let broken: Vec<_> = broken.map(|row| row.id).collect();
+        self.constraints.retain(|row| !broken.contains(&row.id));
+    }
+
+    fn is_turned(&self, line: &SketchEntityId, points: &[SketchEntityId]) -> bool {
+        let ends = self.line(*line).map(|line| line.endpoints);
+        ends.is_ok_and(|ends| ends.iter().all(|end| points.contains(end)))
+    }
+
+    fn is_broken_by_turn(
+        &self,
+        relation: &PlanarConstraint,
+        entities: &[SketchEntityId],
+        points: &[SketchEntityId],
+    ) -> bool {
+        use PlanarConstraint as C;
+        let turned = |line| self.is_turned(line, points);
+        match relation {
+            C::LineHorizontal { line } | C::LineVertical { line } => turned(line),
+            C::Horizontal { points: pair } | C::Vertical { points: pair } => {
                 pair.iter().all(|point| points.contains(point))
             }
-            PlanarConstraint::EllipseAxisAlignment { ellipse, .. } => entities.contains(ellipse),
-            PlanarConstraint::Lines { lines, relation } => {
+            C::EllipseAxisAlignment { ellipse, .. } => entities.contains(ellipse),
+            C::Lines { lines, relation } => {
                 *relation != LineRelation::EqualLength && turned(&lines[0]) != turned(&lines[1])
             }
             _ => false,
-        };
-        let broken: Vec<_> = self
-            .geometric_constraints()
-            .filter(|row| is_broken(&row.relation))
-            .map(|row| row.id)
-            .collect();
-        self.constraints.retain(|row| !broken.contains(&row.id));
+        }
     }
 }

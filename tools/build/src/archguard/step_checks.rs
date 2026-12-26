@@ -228,36 +228,40 @@ pub(crate) fn check_step_ratchets(
     violations: &mut Vec<String>,
 ) -> BuildResult<()> {
     let steps = count_compiled_crate(&root.join("crates/bdd"))?.steps;
-    if steps.bindings < min_bindings {
-        violations.push(format!(
-            "Ratchet: compiled Cucumber step-binding count dropped to {} in crates/bdd (minimum is {min_bindings})",
-            steps.bindings
-        ));
-    }
-    let limits = [
-        (
-            "only general checks",
-            steps.general,
-            MAX_GENERAL_THEN_BINDINGS,
-        ),
-        (
-            "no check",
-            steps.unimplemented,
-            MAX_UNIMPLEMENTED_THEN_BINDINGS,
-        ),
-    ];
+    violations.extend(too_few_bindings(&steps, min_bindings));
     if steps.action_names > MAX_ACTION_NAMED_CONTROLS {
         violations.push(format!(
             "Ratchet: {} steps in crates/bdd look for a control with the name of an action (maximum is {MAX_ACTION_NAMED_CONTROLS}); do the action with real input (#4404)",
             steps.action_names
         ));
     }
-    for (what, count, limit) in limits {
-        if count > limit {
-            violations.push(format!(
-                "Ratchet: {count} #[then] bindings in crates/bdd have {what} (maximum is {limit}); write a check of the step text with steps::expect (#4401)"
-            ));
-        }
-    }
+    violations.extend(too_many_empty_checks(&steps));
     Ok(())
+}
+
+fn too_few_bindings(steps: &StepCounts, minimum: usize) -> Option<String> {
+    let count = steps.bindings;
+    (count < minimum).then(|| {
+        format!("Ratchet: compiled Cucumber step-binding count dropped to {count} in crates/bdd (minimum is {minimum})")
+    })
+}
+
+/// The `#[then]` bindings that cannot find a defect, when there are more than the stored maximum.
+fn too_many_empty_checks(steps: &StepCounts) -> impl Iterator<Item = String> {
+    let general = (
+        "only general checks",
+        steps.general,
+        MAX_GENERAL_THEN_BINDINGS,
+    );
+    let missing = (
+        "no check",
+        steps.unimplemented,
+        MAX_UNIMPLEMENTED_THEN_BINDINGS,
+    );
+    let limits = [general, missing].into_iter();
+    limits.filter(|(_, count, limit)| count > limit).map(|(what, count, limit)| {
+        format!(
+            "Ratchet: {count} #[then] bindings in crates/bdd have {what} (maximum is {limit}); write a check of the step text with steps::expect (#4401)"
+        )
+    })
 }

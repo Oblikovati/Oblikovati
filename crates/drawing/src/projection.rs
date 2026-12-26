@@ -63,6 +63,7 @@ impl DrawingProjectionService {
 
     /// Show a part in `view` with all the edits of the view. `views` are the views of the sheet:
     /// a section, a detail, and a slice read the view that they come from.
+    /// Example: `DrawingProjectionService::project_part_on_sheet(&sheet.views, &sheet.views[0], &bracket)?`.
     pub fn project_part_on_sheet(
         views: &[DrawingBaseViewDefinition],
         view: &DrawingBaseViewDefinition,
@@ -73,6 +74,7 @@ impl DrawingProjectionService {
     }
 
     /// Show all the visible occurrences of an assembly in `view`, as for a part.
+    /// Example: `DrawingProjectionService::project_assembly_on_sheet(&sheet.views, &sheet.views[0], &gearbox)?`.
     pub fn project_assembly_on_sheet(
         views: &[DrawingBaseViewDefinition],
         view: &DrawingBaseViewDefinition,

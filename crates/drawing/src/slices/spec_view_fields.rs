@@ -10,6 +10,12 @@ use super::spec::{FieldBlueprint, FieldLook, SectionBlueprint};
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::Dimension;
 
+/// The label of a view style that has the name `api` in the API.
+pub(super) fn label_of_style(api: &str) -> Option<&'static str> {
+    let found = STYLES.iter().find(|(_, name)| *name == api);
+    found.map(|(label, _)| *label)
+}
+
 /// The view styles of a panel with their names in the API.
 pub(super) const STYLES: [(&str, &str); 6] = [
     ("From Base", "fromBase"),

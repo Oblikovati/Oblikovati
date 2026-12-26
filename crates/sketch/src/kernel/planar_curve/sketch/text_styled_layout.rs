@@ -23,6 +23,33 @@ struct Measured {
     run: SketchTextRun,
 }
 
+fn line_start(align: AlignX, width: f64) -> f64 {
+    match align {
+        AlignX::Left => 0.0,
+        AlignX::Center => -width * 0.5,
+        AlignX::Right => -width,
+    }
+}
+
+/// The pieces of one line, each with the place where it starts.
+fn placed_pieces(
+    style: &SketchTextStyle,
+    size: f64,
+    align: AlignX,
+    line: &[Piece<'_>],
+) -> Result<Vec<(f64, Measured)>, String> {
+    let measured = line.iter().map(|piece| measure(style, size, piece));
+    let measured = measured.collect::<Result<Vec<_>, _>>()?;
+    let width: f64 = measured.iter().map(|piece| piece.width).sum();
+    let mut next = line_start(align, width);
+    let placed = measured.into_iter().map(|piece| {
+        let start = next;
+        next += piece.width;
+        (start, piece)
+    });
+    Ok(placed.collect())
+}
+
 /// Draw the text with `advance` between the base lines.
 pub(super) fn render(
     style: &SketchTextStyle,
@@ -35,24 +62,14 @@ pub(super) fn render(
     builder.make_compound(&mut letters);
     let mut rules = Vec::new();
     for (row, line) in styled_lines(style).iter().enumerate() {
-        let measured = line.iter().map(|piece| measure(style, size, piece));
-        let measured = measured.collect::<Result<Vec<_>, _>>()?;
-        let width: f64 = measured.iter().map(|piece| piece.width).sum();
-        let mut pen = match align {
-            AlignX::Left => [0.0, -(row as f64) * advance],
-            AlignX::Center => [-width * 0.5, -(row as f64) * advance],
-            AlignX::Right => [-width, -(row as f64) * advance],
-        };
-        for piece in &measured {
-            piece.draw(&builder, &mut letters, pen)?;
-            piece.add_rules(&mut rules, pen);
-            pen[0] += piece.width;
+        let base = -(row as f64) * advance;
+        for (start, piece) in placed_pieces(style, size, align, line)? {
+            piece.draw(&builder, &mut letters, [start, base])?;
+            piece.add_rules(&mut rules, [start, base]);
         }
     }
-    Ok(TextDrawing {
-        letters: letters.into_shape(),
-        rules,
-    })
+    let letters = letters.into_shape();
+    Ok(TextDrawing { letters, rules })
 }
 
 /// A character without a run has the plain style.

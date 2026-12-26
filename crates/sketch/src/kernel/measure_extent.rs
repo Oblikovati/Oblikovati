@@ -36,21 +36,31 @@ impl Extent {
             return Ok(Some(Self::straight(ends.collect::<Result<_, _>>()?)));
         }
         if let Ok(circle) = sketch.circle(id) {
-            let round = Round {
-                center: place(circle.center)?,
-                radius: circle.radius,
-                span: (0.0, TAU),
-            };
-            return Ok(Some(Self {
-                ends: Vec::new(),
-                round: Some(round),
-            }));
+            let center = place(circle.center)?;
+            return Ok(Some(Self::full_circle(center, circle.radius)));
         }
         let Ok(arc) = sketch.arc(id) else {
             return Ok(None);
         };
-        let [center, start, end] = [place(arc.center)?, place(arc.start)?, place(arc.end)?];
-        let (from, to) = match arc.counter_clockwise {
+        let points = [place(arc.center)?, place(arc.start)?, place(arc.end)?];
+        Ok(Some(Self::arc(points, arc.counter_clockwise)))
+    }
+
+    fn full_circle(center: [f64; 2], radius: f64) -> Self {
+        let span = (0.0, TAU);
+        Self {
+            ends: Vec::new(),
+            round: Some(Round {
+                center,
+                radius,
+                span,
+            }),
+        }
+    }
+
+    /// The span of an arc always goes counter-clockwise, also when the arc does not.
+    fn arc([center, start, end]: [[f64; 2]; 3], counter_clockwise: bool) -> Self {
+        let (from, to) = match counter_clockwise {
             true => (start, end),
             false => (end, start),
         };
@@ -60,10 +70,10 @@ impl Extent {
             radius: gap(center, start),
             span: (from_angle, (angle(center, to) - from_angle).rem_euclid(TAU)),
         };
-        Ok(Some(Self {
+        Self {
             ends: vec![start, end],
             round: Some(round),
-        }))
+        }
     }
 
     pub(super) fn is_point(&self) -> bool {

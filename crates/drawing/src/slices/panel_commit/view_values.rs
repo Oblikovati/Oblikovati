@@ -10,7 +10,7 @@ use crate::{
     slices::{
         DrawingCommandKind,
         spec_table::spec_for,
-        spec_view_fields::STYLES,
+        spec_view_fields::label_of_style,
         tool::DrawingInteractiveTool,
         view_panel::shown_scale,
         wire::{find_view, orientation_name, style_name, wire_err},
@@ -72,54 +72,88 @@ fn view_values(
     sheet: usize,
     view: &DrawingBaseViewDefinition,
 ) -> Result<Values, DomainError> {
-    let mut values = Values::new();
-    let views = &doc.sheets()[sheet].views;
-    let model = view.resolved_model_reference(views, doc.model_reference());
-    values.insert("model".into(), PanelValue::Text(model.into()));
-    values.insert("label".into(), PanelValue::Toggle(view.show_label()));
-    values.extend(label_values(view)?);
-    values.extend(view_links::values_of(view));
-    let shows_tangent = PanelValue::Toggle(view.display_tangent_edges);
-    values.insert("tangent".into(), shows_tangent);
-    let api_style = style_name(view.resolved_style(views));
-    if let Some((label, _)) = STYLES.iter().find(|(_, name)| *name == api_style) {
-        values.insert("style".into(), choice(label));
-    }
-    values.insert(
-        "name".into(),
-        PanelValue::Text(view.display_identifier().into()),
-    );
-    let center = [view.center_x_mm, view.center_y_mm];
+    let mut values = shared_values(doc, sheet, view)?;
     let Some(parent) = view.parent_view.as_deref() else {
-        let orientation = orientation_name(view.orientation);
-        values.insert("orientation".into(), choice(&capitalized(orientation)));
-        values.insert(
-            "scale".into(),
-            PanelValue::Expression(shown_scale(view.scale)),
-        );
-        values.insert("placement".into(), location(center));
+        values.extend(base_values(view));
         return Ok(values);
     };
-    let scale = PanelValue::Text(shown_scale(view.scale));
-    values.insert("scale".into(), scale);
-    let is_linked = view.scale_from_base();
-    values.insert("scale_link".into(), PanelValue::Toggle(is_linked));
-    let is_linked = view.style == FROM_BASE_VIEW_STYLE;
-    values.insert("style_link".into(), PanelValue::Toggle(is_linked));
-    values.insert("parent".into(), selection(format!("view:{parent}")));
-    values.insert("location".into(), location(center));
-    let parent = find_view(doc, sheet, parent)?;
+    values.extend(child_values(view, parent));
+    add_shape(&mut values, view, find_view(doc, sheet, parent)?);
+    Ok(values)
+}
+
+/// The cutting line, the fence, or the edge that the view has on its parent.
+fn add_shape(
+    values: &mut Values,
+    view: &DrawingBaseViewDefinition,
+    parent: &DrawingBaseViewDefinition,
+) {
     let on_sheet = |[x, y]: [f64; 2]| [x + parent.center_x_mm, y + parent.center_y_mm];
     if let Some(section) = &view.section {
         let kind = view.section_type.as_deref();
-        section_values(&mut values, (section, kind), on_sheet);
+        section_values(values, (section, kind), on_sheet);
     } else if let Some(detail) = &view.detail {
-        fence_values(&mut values, detail, on_sheet);
+        fence_values(values, detail, on_sheet);
     } else {
         // The view keeps only its direction; its edge is not a value that the panel can change.
         values.insert("edge".into(), selection("edge:kept".into()));
     }
+}
+
+/// The fields that the panel of each kind of view has.
+fn shared_values(
+    doc: &DrawingDocument,
+    sheet: usize,
+    view: &DrawingBaseViewDefinition,
+) -> Result<Values, DomainError> {
+    let views = &doc.sheets()[sheet].views;
+    let model = view.resolved_model_reference(views, doc.model_reference());
+    let shows_tangent = PanelValue::Toggle(view.display_tangent_edges);
+    let mut values = Values::from([
+        ("model".into(), PanelValue::Text(model.into())),
+        ("label".into(), PanelValue::Toggle(view.show_label())),
+        ("tangent".into(), shows_tangent),
+        ("name".into(), own_name(view)),
+    ]);
+    values.extend(label_values(view)?);
+    values.extend(view_links::values_of(view));
+    let style = label_of_style(style_name(view.resolved_style(views)));
+    values.extend(style.map(|label| ("style".into(), choice(label))));
     Ok(values)
+}
+
+fn own_name(view: &DrawingBaseViewDefinition) -> PanelValue {
+    PanelValue::Text(view.display_identifier().into())
+}
+
+/// The fields that only a view without a parent has.
+fn base_values(view: &DrawingBaseViewDefinition) -> [(String, PanelValue); 3] {
+    let orientation = capitalized(orientation_name(view.orientation));
+    let scale = PanelValue::Expression(shown_scale(view.scale));
+    [
+        ("orientation".into(), choice(&orientation)),
+        ("scale".into(), scale),
+        ("placement".into(), location(center(view))),
+    ]
+}
+
+/// The place of a view with a parent, and the fields that can follow the parent.
+fn child_values(view: &DrawingBaseViewDefinition, parent: &str) -> [(String, PanelValue); 5] {
+    let has_parent_style = view.style == FROM_BASE_VIEW_STYLE;
+    [
+        ("scale".into(), PanelValue::Text(shown_scale(view.scale))),
+        (
+            "scale_link".into(),
+            PanelValue::Toggle(view.scale_from_base()),
+        ),
+        ("style_link".into(), PanelValue::Toggle(has_parent_style)),
+        ("parent".into(), selection(format!("view:{parent}"))),
+        ("location".into(), location(center(view))),
+    ]
+}
+
+fn center(view: &DrawingBaseViewDefinition) -> [f64; 2] {
+    [view.center_x_mm, view.center_y_mm]
 }
 
 fn label_values(

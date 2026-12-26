@@ -45,17 +45,18 @@ fn spec_of(
     input: &PanelInput,
     view: &DrawingBaseViewDefinition,
 ) -> Result<DrawingBreakOutSpec, DomainError> {
-    let (owner, sketch) = input.sketch("profile")?;
-    if owner != view.name {
-        let expected = format!("a sketch of view {:?}, got one of {owner:?}", view.name);
-        return Err(wire_err("profile", expected));
-    }
-    let all_parts = input.is_checked("all_parts")?;
-    if input.shows_assembly() && !all_parts {
-        let expected = "a check, because a break-out cuts all the parts of an assembly";
-        return Err(wire_err("Section All Parts", expected));
-    }
-    let spec = DrawingBreakOutSpec {
+    let sketch = own_profile(input, view)?;
+    with_depth(doc, input, view, through_part(input, view, sketch)?)
+}
+
+/// The break-out before the panel gives its depth.
+fn through_part(
+    input: &PanelInput,
+    view: &DrawingBaseViewDefinition,
+    sketch: &str,
+) -> Result<DrawingBreakOutSpec, DomainError> {
+    let all_parts = cuts_all_parts(input)?;
+    Ok(DrawingBreakOutSpec {
         name: input.item_name().to_owned(),
         boundary: closed_profile(view, sketch)?,
         source_sketch: sketch.to_owned(),
@@ -67,8 +68,29 @@ fn spec_of(
         target_part: None,
         section_all_parts: all_parts,
         components_within_section_cut: input.is_checked("within")?,
-    };
-    with_depth(doc, input, view, spec)
+    })
+}
+
+/// The border of the break-out is a sketch of the view that it cuts.
+fn own_profile<'a>(
+    input: &'a PanelInput,
+    view: &DrawingBaseViewDefinition,
+) -> Result<&'a str, DomainError> {
+    let (owner, sketch) = input.sketch("profile")?;
+    if owner == view.name {
+        return Ok(sketch);
+    }
+    let expected = format!("a sketch of view {:?}, got one of {owner:?}", view.name);
+    Err(wire_err("profile", expected))
+}
+
+fn cuts_all_parts(input: &PanelInput) -> Result<bool, DomainError> {
+    let all_parts = input.is_checked("all_parts")?;
+    if input.shows_assembly() && !all_parts {
+        let expected = "a check, because a break-out cuts all the parts of an assembly";
+        return Err(wire_err("Section All Parts", expected));
+    }
+    Ok(all_parts)
 }
 
 fn with_depth(
@@ -84,35 +106,55 @@ fn with_depth(
         depth_mode: mode,
         ..spec
     };
-    Ok(match mode {
-        Depth::ThroughPart => spec,
-        Depth::FromPoint => {
-            let [x, y] = input.point("depth_point")?;
-            DrawingBreakOutSpec {
-                depth_mm: input.number("depth_mm", "a number of millimetres")?,
-                depth_point_mm: Some([x - view.center_x_mm, y - view.center_y_mm]),
-                ..spec
-            }
-        }
-        Depth::ToSketch => {
-            let (source, sketch) = input.sketch("depth_sketch")?;
-            let source = depth_view(doc, view, source)?;
-            sketch_of(source, sketch)?;
-            DrawingBreakOutSpec {
-                depth_view: Some(source.name.clone()),
-                depth_sketch: Some(sketch.to_owned()),
-                ..spec
-            }
-        }
-        Depth::ToHole => {
-            let (source, [x, y]) = input.hole("depth_hole")?;
-            let source = depth_view(doc, view, source)?;
-            DrawingBreakOutSpec {
-                depth_view: Some(source.name.clone()),
-                depth_point_mm: Some([x - source.center_x_mm, y - source.center_y_mm]),
-                ..spec
-            }
-        }
+    match mode {
+        Depth::ThroughPart => Ok(spec),
+        Depth::FromPoint => from_point(input, view, spec),
+        Depth::ToSketch => to_sketch(doc, input, view, spec),
+        Depth::ToHole => to_hole(doc, input, view, spec),
+    }
+}
+
+fn from_point(
+    input: &PanelInput,
+    view: &DrawingBaseViewDefinition,
+    spec: DrawingBreakOutSpec,
+) -> Result<DrawingBreakOutSpec, DomainError> {
+    let [x, y] = input.point("depth_point")?;
+    Ok(DrawingBreakOutSpec {
+        depth_mm: input.number("depth_mm", "a number of millimetres")?,
+        depth_point_mm: Some([x - view.center_x_mm, y - view.center_y_mm]),
+        ..spec
+    })
+}
+
+fn to_sketch(
+    doc: &DrawingDocument,
+    input: &PanelInput,
+    view: &DrawingBaseViewDefinition,
+    spec: DrawingBreakOutSpec,
+) -> Result<DrawingBreakOutSpec, DomainError> {
+    let (source, sketch) = input.sketch("depth_sketch")?;
+    let source = depth_view(doc, view, source)?;
+    sketch_of(source, sketch)?;
+    Ok(DrawingBreakOutSpec {
+        depth_view: Some(source.name.clone()),
+        depth_sketch: Some(sketch.to_owned()),
+        ..spec
+    })
+}
+
+fn to_hole(
+    doc: &DrawingDocument,
+    input: &PanelInput,
+    view: &DrawingBaseViewDefinition,
+    spec: DrawingBreakOutSpec,
+) -> Result<DrawingBreakOutSpec, DomainError> {
+    let (source, [x, y]) = input.hole("depth_hole")?;
+    let source = depth_view(doc, view, source)?;
+    Ok(DrawingBreakOutSpec {
+        depth_view: Some(source.name.clone()),
+        depth_point_mm: Some([x - source.center_x_mm, y - source.center_y_mm]),
+        ..spec
     })
 }
 
@@ -140,39 +182,38 @@ pub(super) fn values_of(
     view: &DrawingBaseViewDefinition,
     spec: &DrawingBreakOutSpec,
 ) -> Values {
-    let picked = |tag: String| PanelValue::Selection(vec![tag]);
-    let mut values = Values::from([
-        (
-            "profile".into(),
-            picked(format!("sketch:{}/{}", view.name, spec.source_sketch)),
-        ),
-        (
-            "depth".into(),
-            PanelValue::Choice(spec.depth_mode.label().into()),
-        ),
-        (
-            "depth_mm".into(),
-            PanelValue::Expression(format!("{:.3}", spec.depth_mm)),
-        ),
-        (
-            "all_parts".into(),
-            PanelValue::Toggle(spec.section_all_parts),
-        ),
-        (
-            "model_kind".into(),
-            PanelValue::Text(model_kind(doc, view).into()),
-        ),
-        (
-            "within".into(),
-            PanelValue::Toggle(spec.components_within_section_cut),
-        ),
-    ]);
+    let profile = format!("sketch:{}/{}", view.name, spec.source_sketch);
+    let depth_mm = format!("{:.3}", spec.depth_mm);
+    let is_within = spec.components_within_section_cut;
+    let (depth_field, depth_pick) = depth_pick(doc, view, spec);
+    let values = [
+        ("profile", picked(profile)),
+        ("depth", PanelValue::Choice(spec.depth_mode.label().into())),
+        ("depth_mm", PanelValue::Expression(depth_mm)),
+        ("all_parts", PanelValue::Toggle(spec.section_all_parts)),
+        ("model_kind", PanelValue::Text(model_kind(doc, view).into())),
+        ("within", PanelValue::Toggle(is_within)),
+        (depth_field, picked(depth_pick)),
+    ];
+    values.map(|(id, value)| (id.to_owned(), value)).into()
+}
+
+fn picked(tag: String) -> PanelValue {
+    PanelValue::Selection(vec![tag])
+}
+
+/// The selector that the depth mode uses, with the item that it holds.
+fn depth_pick(
+    doc: &DrawingDocument,
+    view: &DrawingBaseViewDefinition,
+    spec: &DrawingBreakOutSpec,
+) -> (&'static str, String) {
     let source = spec.depth_view.as_deref().unwrap_or_default();
     let views = &doc.sheets()[doc.active_sheet()].views;
     let owner = views.iter().find(|it| it.name == source).unwrap_or(view);
     let offset = spec.depth_point_mm.unwrap_or_default();
     let [x, y] = [offset[0] + owner.center_x_mm, offset[1] + owner.center_y_mm];
-    let (field, tag) = match spec.depth_mode {
+    match spec.depth_mode {
         Depth::ThroughPart => ("part", format!("view:{}", view.name)),
         Depth::FromPoint => ("depth_point", format!("pt2:{x},{y}")),
         Depth::ToSketch => {
@@ -180,7 +221,5 @@ pub(super) fn values_of(
             ("depth_sketch", format!("sketch:{source}/{sketch}"))
         }
         Depth::ToHole => ("depth_hole", format!("hole:{source}/{x},{y}")),
-    };
-    values.insert(field.into(), picked(tag));
-    values
+    }
 }

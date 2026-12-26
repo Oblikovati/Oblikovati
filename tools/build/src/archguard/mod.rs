@@ -8,6 +8,7 @@ pub(crate) mod ast_macro;
 pub(crate) mod bdd_reachability;
 pub(crate) mod dag;
 pub(crate) mod facade;
+pub(crate) mod function_limits;
 pub(crate) mod ratchets;
 pub(crate) mod rules;
 pub(crate) mod step_checks;
@@ -16,7 +17,7 @@ pub(crate) mod unchecked_steps;
 use crate::{
     archguard::ast::CrateAstSummary,
     cargo_tree::{Metadata, Package, inventory},
-    process::{BuildResult, Runner},
+    process::{BuildResult, Runner, SystemRunner},
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -28,13 +29,28 @@ pub(crate) fn check(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
     check_workspaces(root, &workspaces)
 }
 
+/// Store the present numbers of long and undocumented functions; a number can only go down.
+pub(crate) fn lower_function_limits(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+    let workspaces = inventory(root, runner)?;
+    let allowlist = dag::load_not_applicable(root)?;
+    let workspace = root_workspace(root, &workspaces)?;
+    let summaries = inspect_members(root, workspace, &allowlist, &mut Vec::new())?;
+    function_limits::lower_limits(root, &summaries)
+}
+
 pub(crate) fn check_workspaces(root: &Path, workspaces: &[Metadata]) -> BuildResult<()> {
-    let root_workspace = workspaces
+    check_workspace(root, root_workspace(root, workspaces)?, true)
+}
+
+pub(crate) fn root_workspace<'a>(
+    root: &Path,
+    workspaces: &'a [Metadata],
+) -> BuildResult<&'a Metadata> {
+    workspaces
         .iter()
         .find(|ws| ws.workspace_root == root)
         .or_else(|| workspaces.first())
-        .ok_or_else(|| format!("{}: expected at least one Cargo workspace", root.display()))?;
-    check_workspace(root, root_workspace, true)
+        .ok_or_else(|| format!("{}: expected at least one Cargo workspace", root.display()))
 }
 
 pub(crate) fn check_workspace(
@@ -47,6 +63,7 @@ pub(crate) fn check_workspace(
     let summaries = inspect_members(root, workspace, &allowlist, &mut violations)?;
     if enforce_global_ratchets {
         ratchets::check_global_ratchets(root, workspace, &summaries, &mut violations)?;
+        function_limits::check_function_limits(root, &summaries, &SystemRunner, &mut violations)?;
     }
     format_result(violations)
 }

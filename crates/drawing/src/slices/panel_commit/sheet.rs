@@ -35,33 +35,44 @@ pub(in crate::slices) fn sheet_tool(
     ordinal: u64,
 ) -> Result<Box<dyn InteractiveTool>, DomainError> {
     let sheet = &doc.sheets()[sheet_at(doc, ordinal)?];
-    let paper = sheet.paper_spelling().map_err(|e| wire_err("sheet", e))?;
-    let choice = |label: &str| PanelValue::Choice(label.to_owned());
-    let size = PAPER_SIZES
-        .iter()
-        .find(|size| **size == sheet.display_size_label());
-    let size = size.copied().unwrap_or(sheet_paper::CUSTOM_MM);
-    let corner = CORNER_NAMES.iter().find(|(_, name)| *name == paper[2]);
-    // A sheet without a title block gets it at the usual corner.
-    let corner = corner.map_or(CORNERS[3], |(label, _)| label);
-    let [wide, high] = sheet.dimensions_mm().map_err(|e| wire_err("sheet", e))?;
-    let length = |side| PanelValue::Expression(sheet_paper::shown_length(size, side));
-    let values = [
+    let own = [
         ("name", PanelValue::Text(sheet.name.clone())),
-        ("size", choice(size)),
-        ("width", length(wide)),
-        ("height", length(high)),
-        ("orientation", choice(sheet_paper::orientation_label(sheet))),
-        ("corner", choice(corner)),
         ("revision", PanelValue::Text(sheet.revision.clone())),
         ("no_count", PanelValue::Toggle(sheet.exclude_from_count)),
         ("no_print", PanelValue::Toggle(sheet.exclude_from_printing)),
     ];
+    let values = own.into_iter().chain(paper_values(sheet)?);
+    let values = values.map(|(id, value)| (id.to_owned(), value)).collect();
     let target_id = FeatureId::new(ordinal)?;
     let spec = spec_for(DrawingCommandKind::AddSheet);
     let tool = DrawingInteractiveTool::new(spec, ToolLaunchMode::Edit { target_id });
-    let values = values.map(|(id, value)| (id.to_owned(), value));
-    Ok(Box::new(tool.with_values(values.into())))
+    Ok(Box::new(tool.with_values(values)))
+}
+
+/// The paper of a sheet and the corner of its title block.
+fn paper_values(
+    sheet: &DrawingSheetRecipe,
+) -> Result<[(&'static str, PanelValue); 5], DomainError> {
+    let paper = sheet.paper_spelling().map_err(|e| wire_err("sheet", e))?;
+    let choice = |label: &str| PanelValue::Choice(label.to_owned());
+    let shown = sheet.display_size_label();
+    let size = PAPER_SIZES.iter().find(|size| **size == shown);
+    let size = size.copied().unwrap_or(sheet_paper::CUSTOM_MM);
+    let [wide, high] = sheet.dimensions_mm().map_err(|e| wire_err("sheet", e))?;
+    let length = |side| PanelValue::Expression(sheet_paper::shown_length(size, side));
+    Ok([
+        ("size", choice(size)),
+        ("width", length(wide)),
+        ("height", length(high)),
+        ("orientation", choice(sheet_paper::orientation_label(sheet))),
+        ("corner", choice(corner_label(paper[2]))),
+    ])
+}
+
+/// A sheet without a title block gets it at the usual corner.
+fn corner_label(stored: &str) -> &'static str {
+    let corner = CORNER_NAMES.iter().find(|(_, name)| *name == stored);
+    corner.map_or(CORNERS[3], |(label, _)| label)
 }
 
 fn sheet_at(doc: &DrawingDocument, ordinal: u64) -> Result<usize, DomainError> {

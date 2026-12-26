@@ -2,7 +2,7 @@
 //! ASCII DXF exporter for the active sheet of a [`DrawingDocument`].
 
 use crate::{
-    model::DrawingDocument,
+    model::{DrawingDocument, DrawingSheetRecipe},
     slices::{
         DrawingSheetModel,
         followed_dimensions::followed_dimensions,
@@ -24,6 +24,45 @@ pub(super) struct ExportedDxf {
     pub entity_count: usize,
 }
 
+/// Draw each view and return the corners of its picture by the name of the view.
+fn draw_views(
+    writer: &mut DxfWriter,
+    sheet: &DrawingSheetRecipe,
+    model: &DrawingSheetModel<'_>,
+) -> BTreeMap<String, [[f64; 2]; 2]> {
+    let mut bounds = BTreeMap::new();
+    for (index, view) in sheet.views.iter().enumerate() {
+        let shown = super::sheet_drawing::shown_curves(model.projected.get(index));
+        let corners = draw_view(writer, view, &view_geometry(view, shown));
+        bounds.extend(corners.map(|corners| (view.name.clone(), corners)));
+    }
+    bounds
+}
+
+/// Draw the edge of the paper and the border with the title block.
+fn draw_paper(
+    writer: &mut DxfWriter,
+    doc: &DrawingDocument,
+    index: usize,
+) -> Result<(), DomainError> {
+    let size = doc.sheets()[index].dimensions_mm();
+    let size = size.map_err(|e| wire_err("exportDXF", e))?;
+    rectangle(writer, SheetInk::Border, [0.0, 0.0], size);
+    draw_frame(writer, doc, index, size);
+    Ok(())
+}
+
+fn draw_dimensions(
+    writer: &mut DxfWriter,
+    doc: &DrawingDocument,
+    index: usize,
+    model: &DrawingSheetModel<'_>,
+) {
+    for now in followed_dimensions(doc, index, &model.models) {
+        draw_dimension(writer, doc, &now.dimension, SheetInk::Dimension);
+    }
+}
+
 /// Build an ASCII DXF representation of `doc`'s active sheet.
 pub(super) fn build_active_sheet_dxf(
     doc: &DrawingDocument,
@@ -34,27 +73,14 @@ pub(super) fn build_active_sheet_dxf(
     let (doc, lost) = shown_ordinates(doc, index, &model.models);
     let doc = &*doc;
     let sheet = &doc.sheets()[index];
-    let size = sheet.dimensions_mm();
-    let size = size.map_err(|e| wire_err("exportDXF", e))?;
     let mut writer = DxfWriter::new(acad_version_code(version));
-    rectangle(&mut writer, SheetInk::Border, [0.0, 0.0], size);
-    draw_frame(&mut writer, doc, index, size);
-    let mut bounds = BTreeMap::new();
-    for (index, view) in sheet.views.iter().enumerate() {
-        let geometry = view_geometry(
-            view,
-            super::sheet_drawing::shown_curves(model.projected.get(index)),
-        );
-        let corners = draw_view(&mut writer, view, &geometry);
-        bounds.extend(corners.map(|corners| (view.name.clone(), corners)));
-    }
+    draw_paper(&mut writer, doc, index)?;
+    let bounds = draw_views(&mut writer, sheet, model);
     draw_callouts(&mut writer, &sheet.views, &bounds);
     draw_sheet_sketches(&mut writer, sheet);
     draw_annotations(&mut writer, doc, index, &bounds);
     draw_parts_lists(&mut writer, sheet, model);
-    for now in followed_dimensions(doc, index, &model.models) {
-        draw_dimension(&mut writer, doc, &now.dimension, SheetInk::Dimension);
-    }
+    draw_dimensions(&mut writer, doc, index, model);
     draw_ordinates(&mut writer, doc, index, &lost);
     Ok(writer.finish())
 }

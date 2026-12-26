@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# For each crate: the functions with more than 20 lines, and the public functions without a
+# docstring, in production code. `cargo xtask archguard` refuses a different number. When you
+# correct a function, run `cargo xtask archguard --lower-limits`. Never increase a number.
+
+[crates.oblikovati-addin-host]
+long = 14
+undocumented = 1
+
+[crates.oblikovati-assembly]
+long = 113
+undocumented = 12
+
+[crates.oblikovati-assets]
+long = 40
+undocumented = 5
+
+[crates.oblikovati-build]
+long = 98
+undocumented = 0
+
+[crates.oblikovati-cli]
+long = 15
+undocumented = 0
+
+[crates.oblikovati-command-core]
+long = 21
+undocumented = 13
+
+[crates.oblikovati-drawing]
+long = 197
+undocumented = 22
+
+[crates.oblikovati-foundation]
+long = 26
+undocumented = 32
+
+[crates.oblikovati-gui]
+long = 809
+undocumented = 119
+
+[crates.oblikovati-head]
+long = 312
+undocumented = 6
+
+[crates.oblikovati-parameters]
+long = 69
+undocumented = 68
+
+[crates.oblikovati-part]
+long = 1836
+undocumented = 157
+
+[crates.oblikovati-script]
+long = 9
+undocumented = 11
+
+[crates.oblikovati-sketch]
+long = 658
+undocumented = 80
+
+[crates.oblikovati-solve]
+long = 27
+undocumented = 3
+
+[crates.oblikovati-storage]
+long = 34
+undocumented = 10
+
+[crates.oblikovati-thumbnailer]
+long = 5
+undocumented = 0
+
+[crates.oblikovati-updater]
+long = 22
+undocumented = 0
+
+[crates.oblikovati-viewport]
+long = 131
+undocumented = 56
+
+[crates.oblikovati-web]
+long = 12
+undocumented = 0
+
+[crates.oblikovati-workspace]
+long = 207
+undocumented = 62

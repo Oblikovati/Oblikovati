@@ -96,11 +96,8 @@ fn highlights(metalness: f64) -> Stored {
     Stored::Text(name.into())
 }
 
-/// The Generic appearance that looks like `source`.
-pub(super) fn as_generic(source: &SurfaceDefinition) -> Result<SurfaceDefinition, String> {
-    let look = Look::of(source);
-    let mut copy = SurfaceDefinition::new("Generic")?;
-    copy.put([
+fn generic_entries(look: &Look) -> [(&'static str, Stored); 12] {
+    [
         ("color", Stored::Color(bytes(look.color))),
         ("glossiness", percent(1.0 - look.roughness)),
         ("highlights", highlights(look.metalness)),
@@ -113,7 +110,14 @@ pub(super) fn as_generic(source: &SurfaceDefinition) -> Result<SurfaceDefinition
         ("transparency.amount", percent(1.0 - look.opacity)),
         ("cutouts", Stored::Flag(look.cutout.is_some())),
         ("bump", Stored::Flag(!look.bumps.is_empty())),
-    ]);
+    ]
+}
+
+/// The Generic appearance that looks like `source`.
+pub(super) fn as_generic(source: &SurfaceDefinition) -> Result<SurfaceDefinition, String> {
+    let look = Look::of(source);
+    let mut copy = SurfaceDefinition::new("Generic")?;
+    copy.put(generic_entries(&look));
     if let Some((_, amount)) = look.bumps.first() {
         copy.put([("bump.amount", percent(*amount))]);
     }

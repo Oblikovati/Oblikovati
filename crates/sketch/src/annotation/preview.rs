@@ -3,7 +3,7 @@
 
 use super::SketchAnnotator;
 use crate::{
-    document_sketch::{DocumentSketchId, DocumentSketches},
+    document_sketch::{DocumentSketchId, DocumentSketches, PlacedSketch},
     sketch::{SketchConstraintId, SketchPlane},
     slices::SketchConstraintSlice,
 };
@@ -34,13 +34,9 @@ impl DocumentSketches {
         (request, name): (&AddDimensionArgs, &str),
         parameters: &ParameterSheet,
     ) -> Result<SketchDimensionLabel, DomainError> {
-        let refused = |cause: String| DomainError::Validation {
-            subject: format!("preview of the sketch dimension {:?}", request.kind),
-            expected: cause,
-        };
-        let placed = self
-            .get(sketch)
-            .map_err(|cause| refused(cause.to_string()))?;
+        let refused = |cause| refusal(request, cause);
+        let placed = self.get(sketch);
+        let placed = placed.map_err(|cause| refused(cause.to_string()))?;
         let quantity = SketchConstraintSlice::dimension_quantity(placed.geometry(), request)?;
         let mut sheet = parameters.clone();
         sheet
@@ -48,15 +44,29 @@ impl DocumentSketches {
             .map_err(|cause| refused(cause.to_string()))?;
         let mut geometry = placed.geometry().clone();
         SketchConstraintSlice::add_dimension(&mut geometry, request, PREVIEW_ID, PREVIEW_ID)?;
-        let annotator = SketchAnnotator {
-            sketch: &placed.with_geometry(geometry),
-            parameters: &sheet,
-            frame: (SketchPlane::xy(), Vec::new(), None),
-        };
-        match annotator.dimension(SketchConstraintId(PREVIEW_ID), PREVIEW_ID) {
-            Ok(SketchAnnotation::Dimension(label)) => Ok(*label),
-            Ok(other) => Err(refused(format!("a dimension label, got {other:?}"))),
-            Err(cause) => Err(refused(cause)),
-        }
+        preview_label(&placed.with_geometry(geometry), &sheet).map_err(refused)
+    }
+}
+
+/// The label of the dimension that the preview added to its copy of the sketch.
+fn preview_label(
+    sketch: &PlacedSketch,
+    parameters: &ParameterSheet,
+) -> Result<SketchDimensionLabel, String> {
+    let annotator = SketchAnnotator {
+        sketch,
+        parameters,
+        frame: (SketchPlane::xy(), Vec::new(), None),
+    };
+    match annotator.dimension(SketchConstraintId(PREVIEW_ID), PREVIEW_ID)? {
+        SketchAnnotation::Dimension(label) => Ok(*label),
+        other => Err(format!("a dimension label, got {other:?}")),
+    }
+}
+
+fn refusal(request: &AddDimensionArgs, cause: String) -> DomainError {
+    DomainError::Validation {
+        subject: format!("preview of the sketch dimension {:?}", request.kind),
+        expected: cause,
     }
 }

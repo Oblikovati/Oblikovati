@@ -73,35 +73,39 @@ fn selector(recipe: &SketchToolRecipe) -> Option<PanelControlSpec> {
     })
 }
 
+fn quantity_control(field: &ToolField, expression: String) -> PanelControlSpec {
+    PanelControlSpec::QuantityInput {
+        id: field.id.into(),
+        label: field.label.into(),
+        dimension: field.dimension,
+        expression,
+        parameter_menu: true,
+    }
+}
+
+fn option_control(field: &ToolField, selected: String) -> PanelControlSpec {
+    let options = field.options.iter().map(|option| (*option).into());
+    PanelControlSpec::EnumChoice {
+        id: field.id.into(),
+        label: field.label.into(),
+        options: options.collect(),
+        selected,
+        radio: false,
+    }
+}
+
 /// An optional quantity is a text input, because an empty quantity input is an error.
 fn field_control(field: &ToolField, value: String) -> PanelControlSpec {
-    let (id, label) = (field.id.into(), field.label.into());
     if !field.options.is_empty() {
-        return PanelControlSpec::EnumChoice {
-            id,
-            label,
-            options: field
-                .options
-                .iter()
-                .map(|option| (*option).into())
-                .collect(),
-            selected: value,
-            radio: false,
-        };
+        return option_control(field, value);
     }
     let is_quantity = matches!(field.dimension, Dimension::Length | Dimension::Angle);
     if is_quantity && field.is_required() {
-        return PanelControlSpec::QuantityInput {
-            id,
-            label,
-            dimension: field.dimension,
-            expression: value,
-            parameter_menu: true,
-        };
+        return quantity_control(field, value);
     }
     PanelControlSpec::TextInput {
-        id,
-        label,
+        id: field.id.into(),
+        label: field.label.into(),
         value,
         required: field.is_required(),
     }

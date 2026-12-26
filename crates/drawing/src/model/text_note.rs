@@ -151,6 +151,7 @@ impl DrawingTextNoteDefinition {
     }
 
     /// The height of the letters; `validate` refuses a height that is not a length.
+    /// Example: a note with the label `"0.5 in"` has letters of 12.7 mm.
     pub fn text_height_mm(&self) -> f64 {
         height_mm(&self.text_height_label).unwrap_or(DEFAULT_HEIGHT_MM)
     }
@@ -195,6 +196,7 @@ pub fn resolve_sheet_tokens(raw: &str, drawing: &DrawingDocument, sheet: usize) 
 
 /// Put the styles of `runs` on `text`, which the user changed at one place. The characters before
 /// and after that place keep their style, and new characters take the style before them.
+/// Example: a bold run `"A"` and a plain run `"BC"` with the text `"ABXC"` give `"A"` and `"BXC"`.
 pub fn sync_runs_with_text(runs: &[DrawingTextStyleRun], text: &str) -> Vec<DrawingTextStyleRun> {
     let old: Vec<(char, &DrawingTextStyleRun)> = runs
         .iter()

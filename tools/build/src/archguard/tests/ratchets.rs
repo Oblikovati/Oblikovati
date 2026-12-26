@@ -194,7 +194,8 @@ fn exploit_9_and_10_epsilons_macro_epsilons_syn_steps_and_global_ratchets() {
     assert!(
         err.contains("wired METHOD_* count dropped")
             && err.contains("Cucumber step-binding count dropped")
-            && err.contains(".opd/.obk CAD fixture count dropped"),
+            && err.contains(".opd/.obk CAD fixture count dropped")
+            && err.contains("function-limits.toml"),
         "{err}"
     );
 

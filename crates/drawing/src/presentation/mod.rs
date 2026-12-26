@@ -42,6 +42,29 @@ pub(crate) struct ViewCurves {
     pub counts: [usize; 2],
 }
 
+impl ViewCurves {
+    /// The finished view: all its curves also as lines for a display.
+    fn with_overlays(self, overlays: Vec<Vec<SheetCurve>>) -> ProjectedDrawingView {
+        let [visible_count, hidden_count] = self.counts;
+        let symbols = self.symbols.iter().map(|curve| SheetCurve {
+            curve: curve.clone(),
+            hidden: false,
+        });
+        let symbols = symbols.map(|placed| display_line(&placed));
+        let lines = self.curves.iter().map(display_line).chain(symbols);
+        ProjectedDrawingView {
+            visible_count,
+            hidden_count,
+            lines: lines.collect(),
+            curves: self.curves,
+            symbols: self.symbols,
+            fills: self.fills,
+            overlays,
+            defects: self.defects,
+        }
+    }
+}
+
 /// What a view needs from the curves of its parent.
 #[derive(Clone, Copy)]
 struct Look {
@@ -77,23 +100,7 @@ impl<'a> SheetPresenter<'a> {
             overlays.push(self.overlay_curves(view, spec)?);
             shown.defects.extend(not_foreshortened(view, spec));
         }
-        let [visible_count, hidden_count] = shown.counts;
-        let symbols = shown.symbols.iter().map(|curve| SheetCurve {
-            curve: curve.clone(),
-            hidden: false,
-        });
-        let symbol_lines: Vec<_> = symbols.map(|placed| display_line(&placed)).collect();
-        let lines = shown.curves.iter().map(display_line);
-        Ok(ProjectedDrawingView {
-            visible_count,
-            hidden_count,
-            lines: lines.chain(symbol_lines).collect(),
-            curves: shown.curves,
-            symbols: shown.symbols,
-            fills: shown.fills,
-            overlays,
-            defects: shown.defects,
-        })
+        Ok(shown.with_overlays(overlays))
     }
 
     /// An overlay shows the model of its view with a different style, at the same place.

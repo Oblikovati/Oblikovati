@@ -20,6 +20,19 @@ struct Relation {
     related: Vec<SketchEntityId>,
 }
 
+impl Relation {
+    fn mark(&self, sketch: &SpatialSketch, at: [f64; 3]) -> SketchAnnotation {
+        SketchAnnotation::Relation {
+            sketch: sketch.id().0,
+            constraint: self.id.0,
+            at,
+            text: self.text,
+            related: self.related.iter().map(|id| id.0).collect(),
+            shown: false,
+        }
+    }
+}
+
 impl DocumentSketches {
     pub(super) fn spatial_marks(&self) -> Vec<SketchAnnotation> {
         let open = self.spatial_sketches().iter().find(|it| it.editing());
@@ -41,19 +54,8 @@ fn marks_of(sketch: &SpatialSketch) -> Vec<SketchAnnotation> {
             let part = PARTS[*count % PARTS.len()];
             *count += 1;
             let point = sketch.point(*item).map(|point| point.position);
-            let on_curve = || part_of(paths.get(&item.0)?, part);
-            marks.extend(
-                point
-                    .or_else(on_curve)
-                    .map(|at| SketchAnnotation::Relation {
-                        sketch: sketch.id().0,
-                        constraint: relation.id.0,
-                        at,
-                        text: relation.text,
-                        related: relation.related.iter().map(|id| id.0).collect(),
-                        shown: false,
-                    }),
-            );
+            let at = point.or_else(|| part_of(paths.get(&item.0)?, part));
+            marks.extend(at.map(|at| relation.mark(sketch, at)));
         }
     }
     marks

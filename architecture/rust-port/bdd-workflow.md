@@ -179,6 +179,9 @@ cargo xtask bdd run --area sketch --feature pattern-rectangular
 cargo xtask bdd run --area solid-model --feature extrude --scenario "blind"
 ```
 
+The command builds the application before the time limit of the first test
+starts. Set `OBK_BDD_BIN` to use an application that you built.
+
 To run one live test, give its name (or the start of its name) to `--test`. A
 name without a match is an error:
 

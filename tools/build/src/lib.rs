@@ -108,6 +108,7 @@ fn dev_and_gate_task(arguments: &[&str], root: &Path, runner: &dyn Runner) -> Bu
         ["affected", rest @ ..] => impact::run(root, runner, rest),
         ["git-check", rest @ ..] => git_check::run(root, runner, rest),
         ["docs", rest @ ..] => docs::run(root, runner, rest),
+        ["archguard", "--lower-limits"] => archguard::lower_function_limits(root, runner),
         _ => scenario_and_local_task(arguments, root, runner),
     }
 }

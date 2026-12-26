@@ -102,6 +102,12 @@ pub struct DrawingModels<'a> {
 
 impl<'a> DrawingModels<'a> {
     /// The models of a drawing whose own model is `own`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::DrawingModels;
+    /// let nothing_is_open = DrawingModels::new(None);
+    /// ```
     pub fn new(own: Option<DrawingModel<'a>>) -> Self {
         Self {
             own,
@@ -110,11 +116,13 @@ impl<'a> DrawingModels<'a> {
     }
 
     /// The models of a drawing that shows one part.
+    /// Example: `DrawingModels::of_part(Some(&bracket)).project(views, view)?`.
     pub fn of_part(part: Option<&'a EvaluatedPart>) -> Self {
         Self::new(part.map(DrawingModel::Part))
     }
 
     /// Add the model that views name with `reference`.
+    /// Example: `models.add("bracket.opd", DrawingModel::Part(&bracket))`.
     pub fn add(&mut self, reference: impl Into<String>, model: DrawingModel<'a>) {
         self.named.insert(reference.into(), model);
     }
@@ -133,6 +141,16 @@ impl<'a> DrawingModels<'a> {
     }
 
     /// Show `view` with all its edits; `None` for a draft view and for a model that is not open.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingBaseViewDefinition, DrawingModels};
+    /// use oblikovati_api::types::BASE_VIEW_FRONT;
+    /// let view = DrawingBaseViewDefinition::new("V", BASE_VIEW_FRONT, 1.0, [0.0; 2]).unwrap();
+    /// let views = [view];
+    /// let shown = DrawingModels::default().project(&views, &views[0]).unwrap();
+    /// assert!(shown.is_none(), "the model is not open");
+    /// ```
     pub fn project(
         &self,
         views: &[DrawingBaseViewDefinition],

@@ -24,12 +24,15 @@ const ORDINATES: &str = "ordinate dimensions";
 const KNEE_MM: f64 = 5.0;
 const HIDE_ORIGIN: &str = "Hide Origin Indicator";
 
+/// A point of the sheet and the edge of the model that it is on.
+type OnEdge = ([f64; 2], Option<DrawingEdgeAnchor>);
 /// Labels of the menu with their state.
 type Checks = Vec<(&'static str, bool)>;
 
 impl DrawingCommandSlice {
     /// Add a label for `origin` and for each point. All labels are in one line, and points with the
     /// same coordinate get one label. The result is the names of the new dimensions.
+    /// Example: two points 10 mm and 25 mm to the right of `origin` in a view of 1:1 get the labels 10 and 25.
     pub fn place_ordinates(
         doc: &mut DrawingDocument,
         models: &DrawingModels<'_>,
@@ -39,45 +42,28 @@ impl DrawingCommandSlice {
     ) -> Result<Vec<String>, DomainError> {
         // The clicks are on the sheet as it is now, and not where the points were before.
         settle_ordinates(doc, doc.active_sheet(), models);
-        let scale = find_view(doc, doc.active_sheet(), &layout.view)?.scale;
         let joined = joined_member(doc, layout);
-        let along = usize::from(layout.vertical);
-        let targets = new_targets(doc, layout, origin, points);
-        if targets.is_empty() {
-            let expected = "at least one point with a coordinate that has no label";
-            return Err(wire_err(ORDINATES, expected));
-        }
+        let targets = new_targets(doc, layout, origin, points)?;
         let edges = DimensionTarget::find(doc, models, &layout.view)?;
-        let anchors: Vec<_> = targets.iter().map(|at| edges.anchor_at(*at)).collect();
-        let origin_on = edges.anchor_at(origin);
-        let origin_name = origin_at(doc, &layout.view, (origin, origin_on))?;
-        let is_new = layout.joins.is_empty();
-        if is_new && layout.turned.iter().any(|row| row == HIDE_ORIGIN) {
-            let sheet = doc.active_sheet();
-            let hidden = doc.set_ordinate_origin_visibility(sheet, &origin_name, false);
-            hidden.map_err(|cause| wire_err(ORDINATES, cause))?;
-        }
-        let mut first = match joined {
-            Some(member) => member,
-            None => first_member(doc, layout, origin_name)?,
-        };
-        let mut names = Vec::new();
-        for (target, on) in targets.into_iter().zip(anchors) {
-            first.on = on;
-            let delta = (target[along] - origin[along]) / scale;
-            first.target_mm = target;
-            first.text_position_mm = layout.line_mm;
-            first.text_position_mm[along] = target[along];
-            first.model_value_mm = delta.abs();
-            first.signed_delta_mm = Some(delta);
-            first.name.clear();
-            let added = doc.add_ordinate_dimension(doc.active_sheet(), first.clone());
-            names.push(added.map_err(|cause| wire_err(ORDINATES, cause))?);
-        }
-        Ok(names)
+        let on_edge = |at: [f64; 2]| (at, edges.anchor_at(at));
+        let (origin_on, targets) = (on_edge(origin), targets.into_iter().map(on_edge));
+        let targets: Vec<_> = targets.collect();
+        let origin_name = origin_at(doc, &layout.view, origin_on)?;
+        hide_new_origin(doc, layout, &origin_name)?;
+        let like = joined.map_or_else(|| first_member(doc, layout, origin_name), Ok)?;
+        add_members(doc, (layout, origin), &like, targets)
     }
 
     /// The labels that [`Self::place_ordinates`] would add: their leader and their text.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{BaselineLayout, DrawingCommandSlice, DrawingDocument};
+    /// let drawing = DrawingDocument::new();
+    /// let layout = BaselineLayout::default();
+    /// let labels = DrawingCommandSlice::ordinate_preview(&drawing, &layout, [0.0; 2], &[[9.0, 0.0]]);
+    /// assert!(labels.is_empty(), "the sheet has no view");
+    /// ```
     pub fn ordinate_preview(
         doc: &DrawingDocument,
         layout: &BaselineLayout,
@@ -100,6 +86,15 @@ impl DrawingCommandSlice {
     }
 
     /// The view and the position of the origin indicator near a point of the active sheet.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument, DrawingModels};
+    /// let drawing = DrawingDocument::new();
+    /// let models = DrawingModels::default();
+    /// let near = DrawingCommandSlice::ordinate_origin_near(&drawing, &models, [50.0, 40.0], 3.0);
+    /// assert!(near.is_none(), "the sheet has no ordinates");
+    /// ```
     pub fn ordinate_origin_near(
         doc: &DrawingDocument,
         models: &DrawingModels<'_>,
@@ -117,6 +112,7 @@ impl DrawingCommandSlice {
     }
 
     /// The options and the precisions of the menu of an ordinate dimension.
+    /// Example: the precision `"0.12"` has a check when the label shows two decimal places.
     pub fn ordinate_menu(doc: &DrawingDocument, name: &str) -> Option<(Checks, Checks)> {
         let own = ordinate(doc, name)?;
         let style = doc.resolve_dimension_style(own.style_name.as_deref());
@@ -129,6 +125,13 @@ impl DrawingCommandSlice {
     }
 
     /// The options of a set that is not on the sheet yet, with the rows that the user turned.
+    ///
+    /// # Example
+    /// ```
+    /// let rows = ["Reverse Direction".to_owned()];
+    /// let options = oblikovati_drawing::DrawingCommandSlice::new_ordinate_options(&rows);
+    /// assert!(options.contains(&("Reverse Direction", true)));
+    /// ```
     pub fn new_ordinate_options(turned: &[String]) -> Checks {
         let mut rows = option_rows(DrawingOrdinateSetOptions::default(), false);
         for (label, checked) in &mut rows {
@@ -138,6 +141,7 @@ impl DrawingCommandSlice {
     }
 
     /// Choose a row of [`Self::ordinate_menu`] for a dimension and for all members of its set.
+    /// Example: `DrawingCommandSlice::choose_for_ordinates(&mut drawing, &name, "Reverse Direction")?`.
     pub fn choose_for_ordinates(
         doc: &mut DrawingDocument,
         name: &str,
@@ -161,6 +165,7 @@ impl DrawingCommandSlice {
     }
 
     /// The layout and the origin that a new member of the set of `name` continues.
+    /// Example: give the layout and the origin to [`Self::place_ordinates`] to add a point to the set.
     pub fn ordinate_layout(
         doc: &DrawingDocument,
         models: &DrawingModels<'_>,
@@ -179,6 +184,61 @@ impl DrawingCommandSlice {
             ..BaselineLayout::default()
         };
         Some((layout, origin_of(doc, own)?.origin_mm))
+    }
+}
+
+/// The menu can hide the origin of a new set. A set that is there keeps its own origin.
+fn hide_new_origin(
+    doc: &mut DrawingDocument,
+    layout: &BaselineLayout,
+    origin: &str,
+) -> Result<(), DomainError> {
+    let is_hidden = layout.turned.iter().any(|row| row == HIDE_ORIGIN);
+    if !layout.joins.is_empty() || !is_hidden {
+        return Ok(());
+    }
+    let hidden = doc.set_ordinate_origin_visibility(doc.active_sheet(), origin, false);
+    hidden.map_err(|cause| wire_err(ORDINATES, cause))
+}
+
+/// Add one dimension like `like` for each point, with its distance from the origin.
+fn add_members(
+    doc: &mut DrawingDocument,
+    (layout, origin): (&BaselineLayout, [f64; 2]),
+    like: &DrawingOrdinateDimension,
+    targets: Vec<OnEdge>,
+) -> Result<Vec<String>, DomainError> {
+    let sheet = doc.active_sheet();
+    let scale = find_view(doc, sheet, &layout.view)?.scale;
+    let along = usize::from(layout.vertical);
+    let mut names = Vec::new();
+    for target in targets {
+        let delta = (target.0[along] - origin[along]) / scale;
+        let member = member_at(target, delta, layout, like);
+        let added = doc.add_ordinate_dimension(sheet, member);
+        names.push(added.map_err(|cause| wire_err(ORDINATES, cause))?);
+    }
+    Ok(names)
+}
+
+/// A dimension like `like` for one point; its text is on the line of `layout`.
+fn member_at(
+    (target_mm, on): OnEdge,
+    delta: f64,
+    layout: &BaselineLayout,
+    like: &DrawingOrdinateDimension,
+) -> DrawingOrdinateDimension {
+    let along = usize::from(layout.vertical);
+    let mut text_position_mm = layout.line_mm;
+    text_position_mm[along] = target_mm[along];
+    DrawingOrdinateDimension {
+        name: String::new(),
+        on,
+        target_mm,
+        text_position_mm,
+        model_value_mm: delta.abs(),
+        signed_delta_mm: Some(delta),
+        ..like.clone()
     }
 }
 
@@ -240,12 +300,13 @@ fn joined_member(
 }
 
 /// The points that get a label: the origin first, and no point with the coordinate of a different one.
+/// Without such a point there is nothing to add, and that is an error.
 fn new_targets(
     doc: &DrawingDocument,
     layout: &BaselineLayout,
     origin: [f64; 2],
     points: &[[f64; 2]],
-) -> Vec<[f64; 2]> {
+) -> Result<Vec<[f64; 2]>, DomainError> {
     let along = usize::from(layout.vertical);
     let joined = layout.joins.iter().filter_map(|name| ordinate(doc, name));
     let mut taken: Vec<f64> = joined.map(|own| own.target_mm[along]).collect();
@@ -258,14 +319,18 @@ fn new_targets(
             targets.push(point);
         }
     }
-    targets
+    if targets.is_empty() {
+        let expected = "at least one point with a coordinate that has no label";
+        return Err(wire_err(ORDINATES, expected));
+    }
+    Ok(targets)
 }
 
 /// The name of the origin of a view at a point; a new one when the view has none there.
 fn origin_at(
     doc: &mut DrawingDocument,
     view: &str,
-    (at, on): ([f64; 2], Option<DrawingEdgeAnchor>),
+    (at, on): OnEdge,
 ) -> Result<String, DomainError> {
     let sheet = doc.active_sheet();
     let is_here = |origin: &&DrawingOrdinateOrigin| {

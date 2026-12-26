@@ -207,6 +207,7 @@ impl DrawingViewSketchSpec {
     }
 
     /// The two ends of the line, when the sketch has one line and no other curve.
+    /// Example: `sketch.only_line()` is `None` for a sketch with a line and a circle.
     pub fn only_line(&self) -> Option<[[f64; 2]; 2]> {
         match self.entities.as_slice() {
             [DrawingViewSketchEntity::Line { start_mm, end_mm }] => Some([*start_mm, *end_mm]),

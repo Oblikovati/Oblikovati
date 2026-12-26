@@ -63,6 +63,7 @@ impl SketchCodec {
 
     /// Write the next dimension names into a package that has the sketches already. A name that a
     /// deleted dimension had thus stays used after the document is opened again.
+    /// Example: `SketchCodec::with_dimension_names(&package, &names)?` when `d3` was deleted; the next name is then `d4`.
     pub fn with_dimension_names(
         package: &RawDocumentPackage,
         names: &SketchDimensionNameReservations,

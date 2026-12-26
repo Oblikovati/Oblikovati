@@ -103,27 +103,35 @@ impl DrawingLeaderUnitAttributes {
         if self.use_standards_notation {
             return Ok(None);
         }
-        let primary = Notation {
-            unit: &self.primary_linear_units,
-            has_comma: self.primary_decimal_marker == COMMA,
-            shows_unit: self.primary_unit_string,
-            zeros: [self.primary_leading_zeros, self.primary_trailing_zeros],
-        };
+        let primary = self.primary();
         let text = primary.text(in_unit(primary.unit)?, digits)?;
         if !self.alternate_units_enabled {
             return Ok(Some(text));
         }
-        let alternate = Notation {
-            unit: &self.alternate_linear_units,
-            has_comma: self.alternate_decimal_marker == COMMA,
-            shows_unit: self.alternate_unit_string,
-            zeros: [self.alternate_leading_zeros, self.alternate_trailing_zeros],
-        };
+        let alternate = self.alternate();
         let other = alternate.text(in_unit(alternate.unit)?, self.alternate_precision)?;
         Ok(Some(match self.alternate_display_style.as_str() {
             style if style == DISPLAY_STYLES[1] => format!("{text} / {other}"),
             _ => format!("{text} [{other}]"),
         }))
+    }
+
+    fn primary(&self) -> Notation<'_> {
+        Notation {
+            unit: &self.primary_linear_units,
+            has_comma: self.primary_decimal_marker == COMMA,
+            shows_unit: self.primary_unit_string,
+            zeros: [self.primary_leading_zeros, self.primary_trailing_zeros],
+        }
+    }
+
+    fn alternate(&self) -> Notation<'_> {
+        Notation {
+            unit: &self.alternate_linear_units,
+            has_comma: self.alternate_decimal_marker == COMMA,
+            shows_unit: self.alternate_unit_string,
+            zeros: [self.alternate_leading_zeros, self.alternate_trailing_zeros],
+        }
     }
 }
 

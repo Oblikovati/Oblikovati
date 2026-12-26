@@ -73,34 +73,52 @@ fn wire_loop(wire: &topods::Wire, placement: TextPlacement) -> Result<TextLoop, 
     Ok(border)
 }
 
+/// One for a line, or the degree of a Bezier curve of degree two or three.
+fn border_degree(curve: &BRepAdaptorCurve) -> Result<i32, String> {
+    let kind = curve.get_type().map_err(native)?;
+    let degree = match kind {
+        CurveType::Line => return Ok(1),
+        CurveType::BezierCurve => curve.degree().map_err(native)?,
+        _ => 0,
+    };
+    if matches!(degree, 2 | 3) {
+        return Ok(degree);
+    }
+    Err(format!(
+        "letter border {kind:?} of degree {degree}: expected a line, or a Bezier curve of degree two or three"
+    ))
+}
+
+/// The point and the derivative of the curve at a parameter.
+fn place_at(curve: &BRepAdaptorCurve, parameter: f64) -> Result<[[f64; 2]; 2], String> {
+    let (point, tangent) = curve.d1(parameter).map_err(native)?;
+    Ok([[point.x(), point.y()], [tangent.x(), tangent.y()]])
+}
+
+fn poles_between(
+    [[start, leaving], [end, arriving]]: [[[f64; 2]; 2]; 2],
+    degree: i32,
+    span: f64,
+) -> TextEdge {
+    let step = span / f64::from(degree);
+    let after = [start[0] + leaving[0] * step, start[1] + leaving[1] * step];
+    let before = [end[0] - arriving[0] * step, end[1] - arriving[1] * step];
+    match degree {
+        1 => vec![start, end],
+        2 => vec![start, after, end],
+        _ => vec![start, after, before, end],
+    }
+}
+
 /// The end points and end tangents fix a Bezier curve of degree two or three without an error,
 /// also when the edge is only a part of the curve of the font.
 fn edge_poles(edge: &topods::Edge) -> Result<TextEdge, String> {
     let curve = BRepAdaptorCurve::with_edge(edge).map_err(native)?;
-    let kind = curve.get_type().map_err(native)?;
-    let degree = match kind {
-        CurveType::Line => 1,
-        CurveType::BezierCurve => curve.degree().map_err(native)?,
-        _ => 0,
-    };
+    let degree = border_degree(&curve)?;
     let first = curve.first_parameter().map_err(native)?;
     let last = curve.last_parameter().map_err(native)?;
-    let (start, leaving) = curve.d1(first).map_err(native)?;
-    let (end, arriving) = curve.d1(last).map_err(native)?;
-    let step = (last - first) / f64::from(degree.max(1));
-    let (start, end) = ([start.x(), start.y()], [end.x(), end.y()]);
-    let after = [start[0] + leaving.x() * step, start[1] + leaving.y() * step];
-    let before = [end[0] - arriving.x() * step, end[1] - arriving.y() * step];
-    let mut poles = match degree {
-        1 => vec![start, end],
-        2 => vec![start, after, end],
-        3 => vec![start, after, before, end],
-        _ => {
-            return Err(format!(
-                "letter border {kind:?} of degree {degree}: expected a line, or a Bezier curve of degree two or three"
-            ));
-        }
-    };
+    let ends = [place_at(&curve, first)?, place_at(&curve, last)?];
+    let mut poles = poles_between(ends, degree, last - first);
     if edge.orientation() == Orientation::Reversed {
         poles.reverse();
     }

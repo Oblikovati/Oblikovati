@@ -67,6 +67,15 @@ impl Runner for BddRecorder {
     }
 }
 
+/// A machine that sets no variable for the live tests.
+fn no_variable(_: &str) -> Option<String> {
+    None
+}
+
+fn is_build(call: &[String]) -> bool {
+    call[1..] == ["build", "--locked", "-p", "oblikovati-head", "--bins"].map(str::to_owned)
+}
+
 fn managed_broker(renderer: &str) -> BrokerPlan {
     BrokerPlan {
         renderer_mode: renderer.into(),
@@ -212,7 +221,7 @@ fn allocates_distinct_report_dirs_switches_to_oblikovati_bdd_and_drives_composit
             comp,
         ])
         .unwrap();
-        run_native_with_plan(tree.root(), &rec, &opts, &broker).unwrap();
+        run_native_with_plan((tree.root(), &rec), &opts, &broker, &no_variable).unwrap();
     }
 
     let cap_opts = parse_capture(&[
@@ -225,6 +234,7 @@ fn allocates_distinct_report_dirs_switches_to_oblikovati_bdd_and_drives_composit
     run_capture_with_plan(tree.root(), &rec, &cap_opts, &broker).unwrap();
 
     let calls = rec.calls.borrow();
+    let calls: Vec<_> = calls.iter().filter(|call| !is_build(call)).collect();
     assert!(calls[0][0].ends_with("tools/with-xvfb.sh"));
     assert!(calls[1].iter().any(|a| a.contains("weston-debug")));
     assert!(calls[2].iter().any(|a| a.ends_with("labwc_run.sh")));
@@ -243,7 +253,9 @@ fn allocates_distinct_report_dirs_switches_to_oblikovati_bdd_and_drives_composit
     assert!(calls[4].contains(&"tools/bdd/live_capture_check.py".into()));
     assert!(calls[4].contains(&"Vulkan Hardware GPU under Xvfb".into()));
 
+    // The build of the application has no variable.
     let envs = rec.envs.borrow();
+    let envs: Vec<_> = envs.iter().filter(|env| !env.is_empty()).collect();
     assert!(
         envs[0]
             .iter()
@@ -277,7 +289,13 @@ fn one_live_test_runs_by_its_name_on_a_private_display() {
     );
     let rec = BddRecorder::new();
     let opts = parse_run(&["--test", "live_new_part", "--desktop"]).unwrap();
-    run_native_with_plan(tree.root(), &rec, &opts, &managed_broker("hardware")).unwrap();
+    run_native_with_plan(
+        (tree.root(), &rec),
+        &opts,
+        &managed_broker("hardware"),
+        &no_variable,
+    )
+    .unwrap();
     let calls = rec.calls.borrow();
     let run = calls.last().unwrap();
     assert!(run[0].ends_with("tools/with-xvfb.sh"), "{run:?}");
@@ -296,7 +314,8 @@ fn a_run_without_a_scenario_is_not_a_pass() {
     recorder.scenarios_run = false;
     let options = parse_run(&["--area", "drawing", "--feature", "crop-veiw"]).unwrap();
     let broker = managed_broker("lavapipe");
-    let refusal = run_native_with_plan(tree.root(), &recorder, &options, &broker).unwrap_err();
+    let refusal = run_native_with_plan((tree.root(), &recorder), &options, &broker, &no_variable)
+        .unwrap_err();
     assert!(refusal.contains("crop-veiw"), "{refusal}");
 }
 
@@ -360,8 +379,61 @@ fn compositor_run_names_the_missing_harness_script() {
     );
     let rec = BddRecorder::new();
     let opts = parse_run(&["--area", "application", "--compositor", "wayland-labwc"]).unwrap();
-    let err = run_native_with_plan(tree.root(), &rec, &opts, &managed_broker("hardware"))
-        .expect_err("a missing labwc_run.sh must fail");
+    let err = run_native_with_plan(
+        (tree.root(), &rec),
+        &opts,
+        &managed_broker("hardware"),
+        &no_variable,
+    )
+    .expect_err("a missing labwc_run.sh must fail");
     assert!(err.contains("tools/bdd/compositor/labwc_run.sh"), "{err}");
-    assert!(rec.calls.borrow().is_empty());
+    assert!(rec.calls.borrow().iter().all(|call| is_build(call)));
+}
+
+/// The time limit of a live test is 240 s, and a new machine needs more for the application
+/// (PR #4444).
+#[test]
+fn the_application_is_ready_before_the_time_of_a_live_test_starts() {
+    let tree = FixtureTree::new();
+    tree.put(
+        "crates/bdd/Cargo.toml",
+        "[package]\nname = \"oblikovati-bdd\"\n",
+    );
+    tree.put("tools/bdd/compositor/labwc_run.sh", "#!/bin/sh\n");
+    tree.put("tools/bdd/compositor/frame_run.sh", "#!/bin/sh\n");
+    for compositor in ["x11", "wayland-weston", "wayland-labwc", "atspi"] {
+        let rec = BddRecorder::new();
+        let opts = parse_run(&["--test", "live_click", "--compositor", compositor]).unwrap();
+        let broker = managed_broker("lavapipe");
+        run_native_with_plan((tree.root(), &rec), &opts, &broker, &no_variable).unwrap();
+        let calls = rec.calls.borrow();
+        assert_eq!(calls.len(), 2, "{compositor}: {calls:?}");
+        assert!(
+            is_build(&calls[0]) && !is_build(&calls[1]),
+            "{compositor}: {calls:?}"
+        );
+        let envs = rec.envs.borrow();
+        let given = envs[1].iter().find(|(name, _)| name == "OBK_BDD_BIN");
+        let binary = Path::new(&given.expect("the path of the application").1);
+        assert_eq!(binary.file_stem().unwrap(), "oblikovati", "{compositor}");
+        assert!(binary.parent().unwrap().ends_with("debug"), "{binary:?}");
+    }
+}
+
+#[test]
+fn an_application_of_the_caller_is_not_built_again() {
+    let tree = FixtureTree::new();
+    let opts = parse_run(&["--test", "live_click"]).unwrap();
+    for given in ["OBK_BDD_BIN", "OBK_BDD_DESKTOP_BINARY"] {
+        let rec = BddRecorder::new();
+        let environment = |name: &str| (name == given).then(|| "/my/oblikovati".to_owned());
+        let broker = managed_broker("lavapipe");
+        run_native_with_plan((tree.root(), &rec), &opts, &broker, &environment).unwrap();
+        assert_eq!(rec.calls.borrow().len(), 1, "{given}");
+        let envs = rec.envs.borrow();
+        assert!(
+            !envs[0].iter().any(|(name, _)| name == "OBK_BDD_BIN"),
+            "{envs:?}"
+        );
+    }
 }

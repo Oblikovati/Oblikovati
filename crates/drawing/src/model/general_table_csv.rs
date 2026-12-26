@@ -132,6 +132,7 @@ impl DrawingGeneralTableDefinition {
     }
 
     /// True when the source file has other rows than at the last update.
+    /// Example: `table.differs_from_csv("Part,Count\nBolt,5\n")` is true when the table has four bolts.
     pub fn differs_from_csv(&self, content: &str) -> bool {
         self.newer_rows(content).is_some()
     }

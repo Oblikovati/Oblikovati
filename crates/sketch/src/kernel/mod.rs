@@ -89,6 +89,13 @@ impl SketchKernelService {
     /// Each entity at most `radius` away from `query`: first the points and then the curves, and
     /// in each group the nearest one first. The ends and the centers of the curves are points too;
     /// of the points that a relation holds together, there is only the first one.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{Sketch2D, SketchKernelService};
+    /// let sketch = Sketch2D::default();
+    /// assert!(SketchKernelService::pick_all_near(&sketch, [0.0; 2], 1.0).is_empty());
+    /// ```
     pub fn pick_all_near(
         sketch: &Sketch2D,
         query: [f64; 2],
@@ -122,6 +129,7 @@ impl SketchKernelService {
 
     /// Sample one curve or text for display, one polyline for each path, with at most
     /// `deflection` between a curve and its chords.
+    /// Example: a straight line gives one path with its two ends.
     pub fn sample_entity(
         sketch: &Sketch2D,
         entity: SketchEntityId,
@@ -138,6 +146,13 @@ impl SketchKernelService {
 
     /// The text whose letters have `query` in the rectangle around them. A person clicks at a
     /// text, not at the thin border of a letter.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{Sketch2D, SketchKernelService};
+    /// let sketch = Sketch2D::default();
+    /// assert_eq!(SketchKernelService::text_at(&sketch, [0.0; 2]), None);
+    /// ```
     pub fn text_at(sketch: &Sketch2D, query: [f64; 2]) -> Option<SketchEntityId> {
         let around = |id: SketchEntityId| {
             let paths = Self::sample_entity(sketch, id, TEXT_PICK_DEFLECTION).ok()?;

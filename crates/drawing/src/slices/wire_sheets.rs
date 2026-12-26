@@ -4,7 +4,8 @@
 use crate::{
     model::{
         DRAWING_STANDARD_PRESETS, DrawingAnnotationDefinition, DrawingCenterlines, DrawingDocument,
-        DrawingSheetRecipe, DrawingStandardPreset, drawing_view_bounds,
+        DrawingOrdinateDimension, DrawingOrdinateOrigin, DrawingSheetRecipe, DrawingStandardPreset,
+        drawing_view_bounds,
     },
     models::DrawingModels,
     slices::{
@@ -395,6 +396,25 @@ fn symbol_curve_count(ann: &DrawingAnnotationDefinition) -> usize {
     }
 }
 
+/// A custom table reports its lines and the number of its rows.
+fn custom_table(headers: usize, rows: usize) -> (&'static str, &'static str, usize, usize) {
+    ("customTable", "", headers + rows + 3, rows)
+}
+
+/// The number of curves that the wire reports for an origin indicator.
+fn origin_curves(origin: &DrawingOrdinateOrigin) -> usize {
+    if origin.indicator_visible { 3 } else { 0 }
+}
+
+/// The number of curves that the wire reports for an ordinate dimension.
+fn ordinate_curves(dimension: &DrawingOrdinateDimension) -> usize {
+    if dimension.set_options.continuous_running {
+        3
+    } else {
+        1
+    }
+}
+
 fn annotation_table_or_dim_details(
     ann: &DrawingAnnotationDefinition,
 ) -> (&'static str, &str, usize, usize) {
@@ -402,25 +422,11 @@ fn annotation_table_or_dim_details(
     match ann {
         A::RevisionTag { revision, .. } => ("revisionTag", revision, 3, 0),
         A::RevisionTable { revisions: r, .. } => ("revisionTable", "", r.len() + 6, r.len()),
-        A::CustomTable {
-            headers: h,
-            rows: r,
-            ..
-        } => ("customTable", "", h.len() + r.len() + 3, r.len()),
+        A::CustomTable { headers, rows, .. } => custom_table(headers.len(), rows.len()),
         A::PartsList { .. } => ("partsList", "", 0, 0),
         A::Dimension(d) => ("generalDimension", &d.name, 3, 0),
-        A::OrdinateOrigin(o) => {
-            let curves = if o.indicator_visible { 3 } else { 0 };
-            ("ordinateOrigin", &o.name, curves, 0)
-        }
-        A::OrdinateDimension(d) => {
-            let curves = if d.set_options.continuous_running {
-                3
-            } else {
-                1
-            };
-            ("ordinateDimension", &d.name, curves, 0)
-        }
+        A::OrdinateOrigin(o) => ("ordinateOrigin", &o.name, origin_curves(o), 0),
+        A::OrdinateDimension(d) => ("ordinateDimension", &d.name, ordinate_curves(d), 0),
         // The contract has one kind for all the tables of the user.
         A::GeneralTable(t) => ("customTable", &t.title, t.columns.len(), t.rows.len()),
         _ => ("annotation", "", 0, 0),

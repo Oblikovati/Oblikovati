@@ -26,43 +26,32 @@ pub(super) fn replace_named<T>(
 /// The changes of a view in the order in which the browser shows them.
 pub(crate) fn items_of(view: &DrawingBaseViewDefinition) -> Vec<SheetItem> {
     let item = |name: &str, kind| SheetItem::new(&view.name, name, kind);
-    let with_sketch = |name: &str, kind, sketch: &str| SheetItem {
-        sketch: sketch.to_owned(),
-        ..item(name, kind)
-    };
-    let mut items = Vec::new();
-    items.extend(
-        view.breaks
-            .iter()
-            .map(|it| item(&it.name, SheetItemKind::Break)),
-    );
-    let break_outs = view.break_outs.iter();
-    items.extend(
-        break_outs.map(|it| with_sketch(&it.name, SheetItemKind::BreakOut, &it.source_sketch)),
-    );
-    items.extend(view.crop.iter().map(|it| SheetItem {
-        shows_lines: it.display_cut_lines,
-        ..with_sketch(
-            &it.name,
-            SheetItemKind::Crop,
-            it.source_sketch.as_deref().unwrap_or(""),
-        )
-    }));
-    items.extend(
-        view.slices
-            .iter()
-            .map(|it| item(&it.name, SheetItemKind::Slice)),
-    );
-    items.extend(
-        view.overlays
-            .iter()
-            .map(|it| item(&it.name, SheetItemKind::Overlay)),
-    );
-    items.extend(view.sketches.iter().map(|it| SheetItem {
+    let breaks = view.breaks.iter();
+    let breaks = breaks.map(|it| item(&it.name, SheetItemKind::Break));
+    let slices = view.slices.iter();
+    let slices = slices.map(|it| item(&it.name, SheetItemKind::Slice));
+    let overlays = view.overlays.iter();
+    let overlays = overlays.map(|it| item(&it.name, SheetItemKind::Overlay));
+    let sketches = view.sketches.iter().map(|it| SheetItem {
         is_closed: it.has_closed_profile(),
         ..item(&it.name, SheetItemKind::Sketch)
-    }));
-    items
+    });
+    let items = breaks.chain(bordered_items(view)).chain(slices);
+    items.chain(overlays).chain(sketches).collect()
+}
+
+/// The break-outs and the crop: a sketch of the view gives their border.
+fn bordered_items(view: &DrawingBaseViewDefinition) -> impl Iterator<Item = SheetItem> {
+    let break_outs = view.break_outs.iter().map(|it| SheetItem {
+        sketch: it.source_sketch.clone(),
+        ..SheetItem::new(&view.name, &it.name, SheetItemKind::BreakOut)
+    });
+    let crop = view.crop.iter().map(|it| SheetItem {
+        shows_lines: it.display_cut_lines,
+        sketch: it.source_sketch.clone().unwrap_or_default(),
+        ..SheetItem::new(&view.name, &it.name, SheetItemKind::Crop)
+    });
+    break_outs.chain(crop)
 }
 
 impl DrawingBaseViewDefinition {

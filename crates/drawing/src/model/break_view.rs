@@ -75,6 +75,7 @@ pub struct DrawingBreakSpec {
 
 impl DrawingBreakSpec {
     /// A break with the usual look between two offsets from the middle of the view.
+    /// Example: `DrawingBreakSpec::between(-10.0, 15.0)` removes 25 mm around the middle.
     pub fn between(start_offset_mm: f64, end_offset_mm: f64) -> Self {
         Self {
             name: String::new(),
@@ -217,6 +218,7 @@ impl DrawingDocument {
     }
 
     /// Give a break of a view new values. The name of `spec` tells which break changes.
+    /// Example: `drawing.replace_view_break(0, "VIEW1", DrawingBreakSpec { gap_mm: 6.0, ..spec })?`.
     pub fn replace_view_break(
         &mut self,
         sheet: usize,

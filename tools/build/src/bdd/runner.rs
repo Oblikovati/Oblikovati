@@ -2,6 +2,7 @@
 //! Step diagnostics, focused native BDD execution, and sealed receipt capture runners.
 
 use super::{
+    application::build_application,
     args::{BddArea, CaptureOptions, Compositor, RunOptions, StepsOptions},
     compositor::{CompositorRun, run_under_compositor},
     ledger::python_bin,
@@ -64,23 +65,22 @@ pub(crate) fn run_native(root: &Path, runner: &dyn Runner, opts: &RunOptions) ->
     let nested = matches!(opts.compositor, Compositor::X11 | Compositor::WaylandWeston);
     let force_headless = nested && !opts.desktop;
     let broker = display_broker::plan_single_display(root, force_headless, opts.software_vulkan)?;
-    run_native_with_plan(root, runner, opts, &broker)
+    let environment = |name: &str| std::env::var(name).ok();
+    run_native_with_plan((root, runner), opts, &broker, &environment)
 }
 
 /// Execute `bdd run` with an explicit broker plan (used by both production and hermetic unit tests).
 pub(crate) fn run_native_with_plan(
-    root: &Path,
-    runner: &dyn Runner,
+    (root, runner): (&Path, &dyn Runner),
     opts: &RunOptions,
     broker: &BrokerPlan,
+    environment: &dyn Fn(&str) -> Option<String>,
 ) -> BuildResult<()> {
-    let folder = opts.area.map_or("selected-tests", BddArea::as_str);
-    let tag = opts.test.as_deref().or(opts.feature.as_deref());
-    let reports = allocate_fresh_report_dir(root, folder, tag)?;
-    let pkg = resolve_bdd_package(root);
-    let cargo_args = native_test_args(root, runner, pkg, opts)?;
-    let env_owned = build_run_env(&reports, opts);
-    println!("BDD reports directory: {}", reports.display());
+    let cargo_args = native_test_args(root, runner, resolve_bdd_package(root), opts)?;
+    let application = build_application(root, runner, environment)?;
+    let reports = allocate_native_reports(root, opts)?;
+    let mut env_owned = build_run_env(&reports, opts);
+    env_owned.extend(application);
     let ctx = CompositorRun {
         root,
         broker,
@@ -89,6 +89,14 @@ pub(crate) fn run_native_with_plan(
     };
     run_under_compositor(runner, opts.compositor, &ctx)?;
     require_a_run(&reports, opts)
+}
+
+fn allocate_native_reports(root: &Path, opts: &RunOptions) -> BuildResult<PathBuf> {
+    let folder = opts.area.map_or("selected-tests", BddArea::as_str);
+    let tag = opts.test.as_deref().or(opts.feature.as_deref());
+    let reports = allocate_fresh_report_dir(root, folder, tag)?;
+    println!("BDD reports directory: {}", reports.display());
+    Ok(reports)
 }
 
 /// A test function passes without work when the filter selects a different feature. Thus a filter

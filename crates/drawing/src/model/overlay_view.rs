@@ -196,6 +196,7 @@ impl DrawingDocument {
     }
 
     /// Give an overlay of a view new values. The name of `spec` tells which one changes.
+    /// Example: `drawing.replace_view_overlay(0, "VIEW1", spec)?` with the name of an overlay of the view.
     pub fn replace_view_overlay(
         &mut self,
         sheet_index: usize,

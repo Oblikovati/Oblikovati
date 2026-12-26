@@ -8,7 +8,7 @@ use crate::{
         DrawingOverlaySpec,
     },
     slices::{
-        spec_view_fields::STYLES,
+        spec_view_fields::{STYLES, label_of_style},
         wire::{style_name, wire_err},
     },
 };
@@ -57,8 +57,7 @@ fn spec_of(input: &PanelInput) -> Result<DrawingOverlaySpec, DomainError> {
 
 pub(super) fn values_of(spec: &DrawingOverlaySpec) -> Result<Values, DomainError> {
     let style = style_name(spec.style);
-    let style = STYLES.iter().find(|(_, api)| *api == style);
-    let style = style.map_or(STYLES[1].0, |(label, _)| label);
+    let style = label_of_style(style).unwrap_or(STYLES[1].0);
     let choice = |value: &str| PanelValue::Choice(value.into());
     Ok(Values::from([
         ("name".into(), PanelValue::Text(spec.name.clone())),

@@ -174,6 +174,7 @@ impl DrawingDocument {
     }
 
     /// Give a break-out of a view new values. The name of `spec` tells which one changes.
+    /// Example: `drawing.replace_view_break_out(0, "VIEW1", DrawingBreakOutSpec { depth_mm: 5.0, ..spec })?`.
     pub fn replace_view_break_out(
         &mut self,
         sheet_index: usize,
