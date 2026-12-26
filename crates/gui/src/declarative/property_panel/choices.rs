@@ -31,51 +31,104 @@ pub(super) fn draw_choice(
     let has_icons = *radio && options.iter().all(|option| icon(option).is_some());
     let style = has_icons.then(|| lists.contains(id));
     let shows_row = *radio && style != Some(true);
-    let names = (id.as_str(), label.as_str());
-    if let Some(option) = pick(ui, names, (options, selected), (shows_row, style), events) {
+    let field = ChoiceField {
+        id,
+        label,
+        options,
+        selected,
+        is_list: style,
+    };
+    let picked = match shows_row {
+        true => field.draw_row(ui, events),
+        false => field.draw_list(ui, events),
+    };
+    if let Some(option) = picked {
         selected.clone_from(&option);
         events.push(PropertyPanelEvent::changed(id, PanelValue::Choice(option)));
     }
     true
 }
 
-fn pick(
-    ui: &Ui,
-    names: (&str, &str),
-    (options, selected): (&[String], &str),
-    (shows_row, style): (bool, Option<bool>),
-    events: &mut Vec<PropertyPanelEvent>,
-) -> Option<String> {
-    if shows_row {
-        return draw_row(ui, names, options, selected, (style, events));
-    }
-    let picked = draw_list(ui, names, options, selected);
-    draw_style_menu(ui, names, style, events);
-    picked
+/// What a choice field shows.
+struct ChoiceField<'a> {
+    id: &'a str,
+    label: &'a str,
+    options: &'a [String],
+    selected: &'a str,
+    /// The "Selector Style": true for a list. `None` is a field without icons.
+    is_list: Option<bool>,
 }
 
-fn draw_row(
-    ui: &Ui,
-    (id, label): (&str, &str),
-    options: &[String],
-    selected: &str,
-    (style, events): (Option<bool>, &mut Vec<PropertyPanelEvent>),
-) -> Option<String> {
-    ui.plain_text(label);
-    // The value of the row is on its label: a list has it, too.
-    let role = crate::GuiAccessibleRole::StaticText;
-    crate::declarative::accessible_values::record_last_value(ui, role, label, selected, true);
-    draw_style_menu(ui, (id, label), style, events);
-    let mut picked = None;
-    for (at, option) in options.iter().enumerate() {
-        if at > 0 {
-            continue_line(ui, option);
+impl ChoiceField<'_> {
+    fn draw_row(&self, ui: &Ui, events: &mut Vec<PropertyPanelEvent>) -> Option<String> {
+        let Self {
+            id,
+            label,
+            options,
+            selected,
+            ..
+        } = *self;
+        ui.plain_text(label);
+        // The value of the row is on its label: a list has it, too.
+        let role = crate::GuiAccessibleRole::StaticText;
+        crate::declarative::accessible_values::record_last_value(ui, role, label, selected, true);
+        self.draw_style_menu(ui, events);
+        let mut picked = None;
+        for (at, option) in options.iter().enumerate() {
+            if at > 0 {
+                continue_line(ui, option);
+            }
+            if draw_option(ui, &format!("{id}-{at}"), option, selected) {
+                picked = Some(option.clone());
+            }
         }
-        if draw_option(ui, &format!("{id}-{at}"), option, selected) {
-            picked = Some(option.clone());
+        picked
+    }
+
+    fn draw_list(&self, ui: &Ui, events: &mut Vec<PropertyPanelEvent>) -> Option<String> {
+        let Self {
+            id,
+            label,
+            options,
+            selected,
+            ..
+        } = *self;
+        ui.set_next_item_width(160.);
+        let mut current = options.iter().position(|o| o == selected).unwrap_or(0);
+        let shown = options.get(current).map_or("", String::as_str);
+        let list = ui.drop_list(format!("{label}##cmb-{id}"), shown);
+        // Each option is an accessible row, thus the list must show all of them.
+        let list = list.flags(imgui::ComboBoxFlags::HEIGHT_LARGEST);
+        let changed = list.choose(&mut current, options);
+        self.draw_style_menu(ui, events);
+        options.get(current).filter(|_| changed).cloned()
+    }
+
+    /// The menu that changes a row of icons into a list, or back.
+    fn draw_style_menu(&self, ui: &Ui, events: &mut Vec<PropertyPanelEvent>) {
+        let (id, label) = (self.id, self.label);
+        let Some(is_list) = self.is_list else {
+            return;
+        };
+        ui.same_line();
+        let popup = format!("##style-popup-{id}");
+        if ui.small_sign_button(format!("...##style-{id}"), &format!("{label} menu")) {
+            ui.open_popup(&popup);
+        }
+        let Some(_popup) = ui.popup_menu(&popup) else {
+            return;
+        };
+        ui.muted_text("Selector Style");
+        for (name, wants_list) in [("Icons", false), ("Dropdown", true)] {
+            let row = ui.menu_row_config(name).selected(is_list == wants_list);
+            if row.build() {
+                events.push(PropertyPanelEvent::SelectorStyle {
+                    field_id: id.to_owned(),
+                    is_list: wants_list,
+                });
+            }
         }
     }
-    picked
 }
 
 /// Stay on this line while the next option fits in the panel.
@@ -99,53 +152,6 @@ fn draw_option(ui: &Ui, id: &str, option: &str, selected: &str) -> bool {
     let role = crate::GuiAccessibleRole::RadioButton;
     crate::accessibility::record_last_item_checked(ui, role, option, true, checked);
     clicked
-}
-
-fn draw_list(
-    ui: &Ui,
-    (id, label): (&str, &str),
-    options: &[String],
-    selected: &str,
-) -> Option<String> {
-    ui.set_next_item_width(160.);
-    let mut current = options.iter().position(|o| o == selected).unwrap_or(0);
-    let shown = options.get(current).map_or("", String::as_str);
-    let list = ui.drop_list(format!("{label}##cmb-{id}"), shown);
-    // Each option is an accessible row, thus the list must show all of them.
-    let list = list.flags(imgui::ComboBoxFlags::HEIGHT_LARGEST);
-    let changed = list.choose(&mut current, options);
-    options.get(current).filter(|_| changed).cloned()
-}
-
-/// The menu that changes a row of icons into a list, or back. `style` is `None` for a field
-/// without icons, and `true` for a list.
-fn draw_style_menu(
-    ui: &Ui,
-    (id, label): (&str, &str),
-    style: Option<bool>,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    let Some(is_list) = style else {
-        return;
-    };
-    ui.same_line();
-    let popup = format!("##style-popup-{id}");
-    if ui.small_sign_button(format!("...##style-{id}"), &format!("{label} menu")) {
-        ui.open_popup(&popup);
-    }
-    let Some(_popup) = ui.popup_menu(&popup) else {
-        return;
-    };
-    ui.muted_text("Selector Style");
-    for (name, wants_list) in [("Icons", false), ("Dropdown", true)] {
-        let row = ui.menu_row_config(name).selected(is_list == wants_list);
-        if row.build() {
-            events.push(PropertyPanelEvent::SelectorStyle {
-                field_id: id.to_owned(),
-                is_list: wants_list,
-            });
-        }
-    }
 }
 
 /// Take the style changes out of `events`: the panel owns them, and the host has no use for them.

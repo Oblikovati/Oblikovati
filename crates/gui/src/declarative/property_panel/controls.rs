@@ -87,13 +87,14 @@ fn draw_control(
             min_count,
             max_count,
             selected_count,
-        } => draw_selector(
-            ui,
-            (id, label, *kind),
-            (*min_count, *max_count, selected_count),
-            active_selector,
-            events,
-        ),
+        } => SelectorField {
+            id,
+            label,
+            kind: *kind,
+            min_count: *min_count,
+            max_count: *max_count,
+        }
+        .draw(ui, selected_count, active_selector, events),
         other => draw_simple_control(ui, other, custom_drawer, events),
     }
 }
@@ -151,43 +152,53 @@ fn draw_custom_view(
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, label, true);
 }
 
-fn draw_selector(
-    ui: &Ui,
-    meta: (&str, &str, SelectorKind),
-    counts: (usize, Option<usize>, &mut usize),
-    active_selector: &mut Option<String>,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    let (id, label, kind) = meta;
-    let (min_count, max_count, selected_count) = counts;
-    let range = match max_count {
-        Some(max) => format!("{selected_count}/{max}"),
-        None => format!("{selected_count} (min {min_count})"),
-    };
-    let is_active = active_selector.as_deref() == Some(id);
-    let _color = is_active.then(|| {
-        crate::widget_abi::push_style_color(
-            ui,
-            StyleColor::Button,
-            ui.style_color(StyleColor::ButtonActive),
-        )
-    });
-    let clicked = ui.push_button(format!("{label}: {range}##sel-{id}"));
-    let role = crate::GuiAccessibleRole::Button;
-    crate::declarative::accessible_values::record_last_value(ui, role, label, &range, true);
-    if clicked {
-        *active_selector = Some(id.to_owned());
-        events.push(PropertyPanelEvent::SelectorActivated {
-            field_id: id.to_owned(),
-            kind,
-        });
+/// A field that takes picks from the model.
+struct SelectorField<'a> {
+    id: &'a str,
+    label: &'a str,
+    kind: SelectorKind,
+    min_count: usize,
+    max_count: Option<usize>,
+}
+
+impl SelectorField<'_> {
+    fn draw(
+        &self,
+        ui: &Ui,
+        selected_count: &mut usize,
+        active_selector: &mut Option<String>,
+        events: &mut Vec<PropertyPanelEvent>,
+    ) {
+        let is_active = active_selector.as_deref() == Some(self.id);
+        if self.draw_button(ui, *selected_count, is_active) {
+            *active_selector = Some(self.id.to_owned());
+            events.push(PropertyPanelEvent::SelectorActivated {
+                field_id: self.id.to_owned(),
+                kind: self.kind,
+            });
+        }
+        if *selected_count > 0 && draw_clear_button(ui, self.id, self.label) {
+            *selected_count = 0;
+            let empty = PanelValue::Selection(Vec::new());
+            events.push(PropertyPanelEvent::changed(self.id, empty));
+        }
     }
-    if *selected_count > 0 && draw_clear_button(ui, id, label) {
-        *selected_count = 0;
-        events.push(PropertyPanelEvent::changed(
-            id,
-            PanelValue::Selection(Vec::new()),
-        ));
+
+    /// True when the user clicked the button.
+    fn draw_button(&self, ui: &Ui, selected_count: usize, is_active: bool) -> bool {
+        let Self { id, label, .. } = *self;
+        let range = match self.max_count {
+            Some(max) => format!("{selected_count}/{max}"),
+            None => format!("{selected_count} (min {})", self.min_count),
+        };
+        let _color = is_active.then(|| {
+            let pressed = ui.style_color(StyleColor::ButtonActive);
+            crate::widget_abi::push_style_color(ui, StyleColor::Button, pressed)
+        });
+        let clicked = ui.push_button(format!("{label}: {range}##sel-{id}"));
+        let role = crate::GuiAccessibleRole::Button;
+        crate::declarative::accessible_values::record_last_value(ui, role, label, &range, true);
+        clicked
     }
 }
 

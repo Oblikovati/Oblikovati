@@ -195,27 +195,6 @@ fn view_shape(shape: DrawnShape) -> Result<ViewportGraphicShape, String> {
             let all = all.into_iter().map(|corners| corners.map(view_corner));
             ViewportGraphicShape::Triangles(all.collect())
         }
-        DrawnShape::Lines {
-            segments,
-            line_type,
-            width,
-        } => ViewportGraphicShape::Lines {
-            segments: segments
-                .into_iter()
-                .map(|ends| ends.map(view_corner))
-                .collect(),
-            pattern: line_pattern(&line_type)?,
-            width,
-        },
-        DrawnShape::Points {
-            points,
-            style,
-            size,
-        } => ViewportGraphicShape::Points {
-            points: points.into_iter().map(view_corner).collect(),
-            mark: point_mark(&style)?,
-            size,
-        },
         DrawnShape::Label {
             at,
             text,
@@ -227,7 +206,36 @@ fn view_shape(shape: DrawnShape) -> Result<ViewportGraphicShape, String> {
             size,
             boxed: capsule,
         },
+        styled => view_styled_shape(styled)?,
     })
+}
+
+/// Lines and points have a style that the viewport can refuse.
+fn view_styled_shape(shape: DrawnShape) -> Result<ViewportGraphicShape, String> {
+    match shape {
+        DrawnShape::Lines {
+            segments,
+            line_type,
+            width,
+        } => {
+            let segments = segments.into_iter().map(|ends| ends.map(view_corner));
+            Ok(ViewportGraphicShape::Lines {
+                segments: segments.collect(),
+                pattern: line_pattern(&line_type)?,
+                width,
+            })
+        }
+        DrawnShape::Points {
+            points,
+            style,
+            size,
+        } => Ok(ViewportGraphicShape::Points {
+            points: points.into_iter().map(view_corner).collect(),
+            mark: point_mark(&style)?,
+            size,
+        }),
+        other => Err(format!("graphic {other:?}: expected lines or points")),
+    }
 }
 
 fn view_corner(corner: GraphicsCorner) -> ViewportCorner {
