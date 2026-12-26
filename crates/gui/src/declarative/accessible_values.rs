@@ -2,9 +2,11 @@
 //! What a control tells to a screen reader more than its place: the name of a control without a
 //! caption, its content, and the part of it that the user can see (#4404, #4433).
 
+use super::accessible_capture::keep_widget;
+use super::accessible_widget::{GuiAccessibleRole, GuiAccessibleWidget, is_empty};
 use crate::accessibility::{
-    GuiAccessibleRole, GuiAccessibleWidget, is_empty, keep_widget, record_current_window,
-    record_last_item_checked, record_raw_widget, record_widget, strip_imgui_id,
+    record_current_window, record_last_item_checked, record_raw_widget, record_widget,
+    strip_imgui_id,
 };
 use crate::widget_abi::window_draw_clip;
 use std::cell::RefCell;
@@ -112,6 +114,12 @@ pub(crate) fn record_last_value(
         clip: window_draw_clip(ui),
     };
     record_value(ui, shown, enabled);
+}
+
+/// Tell the caption and the content of the text field that was drawn last.
+/// Example: `record_input(ui, "Distance A", "8 mm", true)`.
+pub(crate) fn record_input(ui: &imgui::Ui, label: &str, value: &str, enabled: bool) {
+    record_last_value(ui, GuiAccessibleRole::TextInput, label, value, enabled);
 }
 
 /// A control with a caption, a content, and a place on the screen.

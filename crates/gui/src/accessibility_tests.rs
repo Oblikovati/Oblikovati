@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::declarative::accessible_capture::push_or_refresh_widget;
 use crate::{GuiCommandState, GuiFrameEngine, GuiFrameRequest};
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec};
 use oblikovati_foundation::Dimension;
