@@ -66,6 +66,8 @@ pub(super) struct NativeReply {
     pub catalog: Vec<AddInInfo>,
     pub states: Vec<(String, AddInState)>,
     pub counts: HostBufferCounts,
+    /// The graphics of the add-in that this control stopped.
+    pub left: GraphicsOwners<String>,
 }
 pub(super) fn run<W: DispatchWakeup>(
     incoming: Receiver<NativeRequest>,
@@ -84,11 +86,9 @@ pub(super) fn run<W: DispatchWakeup>(
             _ => None,
         };
         let outcome = apply_routed(&mut registry, routes, request.action);
-        if let Some(id) = stopped {
-            routes.surfaces.remove(&id, desktop);
-        }
+        let left = stopped.map(|id| routes.surfaces.remove(&id, desktop));
         let finished = outcome == Ok(NativeCompletion::Shutdown);
-        let reply = checkpoint(&registry, outcome);
+        let reply = checkpoint(&registry, outcome, left.unwrap_or_default());
         let _ = request.completed.send(reply);
         let _ = wakeup.wake();
         if finished {
@@ -99,6 +99,7 @@ pub(super) fn run<W: DispatchWakeup>(
 fn checkpoint(
     registry: &NativeAddInRegistry,
     outcome: Result<NativeCompletion, Error>,
+    left: GraphicsOwners<String>,
 ) -> NativeReply {
     let ids = registry.registered().unwrap_or_default();
     let catalog = ids
@@ -117,6 +118,7 @@ fn checkpoint(
         catalog,
         states,
         counts: registry.buffer_counts(),
+        left,
     }
 }
 /// Keep the routes equal to the state of the registry around one control.

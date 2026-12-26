@@ -52,17 +52,27 @@ impl ClientOutbox {
     }
 }
 
+#[derive(Default)]
+struct Connections {
+    /// The number of the last connection. No number comes back, because the graphics of a client
+    /// can still wait for their removal when the next client connects.
+    last: u64,
+    open: BTreeMap<u64, ClientOutbox>,
+    closed: Vec<u64>,
+}
+
 /// All clients with an open connection.
 #[derive(Clone, Default)]
-pub(super) struct OpenClients(Arc<Mutex<BTreeMap<u64, ClientOutbox>>>);
+pub(super) struct OpenClients(Arc<Mutex<Connections>>);
 
 impl OpenClients {
     /// Keep `client` until the result is dropped. A client that stays here after its connection
     /// would keep its socket open.
     pub(super) fn join(&self, client: ClientOutbox) -> OpenClient {
         let mut clients = self.lock();
-        let number = clients.last_key_value().map_or(0, |(last, _)| last + 1);
-        clients.insert(number, client);
+        clients.last += 1;
+        let number = clients.last;
+        clients.open.insert(number, client);
         OpenClient {
             number,
             clients: self.clone(),
@@ -72,27 +82,34 @@ impl OpenClients {
     pub(super) fn publish<E: Serialize>(&self, events: &[E]) {
         let clients = self.lock();
         for event in events {
-            for client in clients.values() {
+            for client in clients.open.values() {
                 // A closed connection leaves the list when its thread ends.
                 let _ = client.send(&EventLine { event });
             }
         }
     }
 
-    fn lock(&self) -> MutexGuard<'_, BTreeMap<u64, ClientOutbox>> {
+    /// The numbers of the connections that closed since the last call.
+    pub(super) fn take_closed(&self) -> Vec<u64> {
+        std::mem::take(&mut self.lock().closed)
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Connections> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
 /// The place of one client in the list.
 pub(super) struct OpenClient {
-    number: u64,
+    pub(super) number: u64,
     clients: OpenClients,
 }
 
 impl Drop for OpenClient {
     fn drop(&mut self) {
-        self.clients.lock().remove(&self.number);
+        let mut clients = self.clients.lock();
+        clients.open.remove(&self.number);
+        clients.closed.push(self.number);
     }
 }
 

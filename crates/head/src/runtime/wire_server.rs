@@ -9,7 +9,7 @@ use self::events::{ClientOutbox, OpenClients, PickClients, write_event_lines};
 use super::DesktopRuntime;
 use oblikovati_api::wire::ViewportPickedEvent;
 use oblikovati_viewport::ViewportCapture;
-use oblikovati_workspace::{DocumentFiles, NativeDocumentFiles};
+use oblikovati_workspace::{DocumentFiles, GraphicsOwners, NativeDocumentFiles};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -67,6 +67,8 @@ pub struct PendingRpc {
     pub request: WireRequest,
     reply: Sender<WireResponse>,
     client: ClientOutbox,
+    /// The number of the connection.
+    connection: u64,
 }
 
 impl PendingRpc {
@@ -81,6 +83,8 @@ pub struct AutomationTcpServer {
     rx: Receiver<PendingRpc>,
     pick_clients: RefCell<PickClients>,
     open_clients: OpenClients,
+    /// The connection that made each group of client graphics.
+    graphics: RefCell<GraphicsOwners<u64>>,
 }
 
 /// What the thread of a client needs to reach the UI frame loop.
@@ -124,6 +128,7 @@ impl AutomationTcpServer {
             local_addr,
             rx,
             pick_clients: RefCell::default(),
+            graphics: RefCell::default(),
             open_clients,
         })
     }
@@ -143,13 +148,23 @@ impl AutomationTcpServer {
         self.open_clients.publish(events);
     }
 
-    /// Answer `pending` after the events that its request caused, and remember a pick that it
-    /// started. Example: `server.finish(pending, reply, &desktop.take_viewport_pick_events())`.
+    /// The client graphics of the connections that closed since the last call (#4389).
+    /// Example: `workspace.forget_client_graphics(&server.take_left_graphics())`.
+    pub fn take_left_graphics(&self) -> GraphicsOwners<u64> {
+        let closed = self.open_clients.take_closed();
+        self.graphics.borrow_mut().take(&closed)
+    }
+
+    /// Answer `pending` after the events that its request caused, and remember the pick or the
+    /// graphics that it made. Example: `server.finish(pending, reply, &desktop.take_viewport_pick_events())`.
     pub fn finish(&self, pending: PendingRpc, reply: WireResponse, events: &[ViewportPickedEvent]) {
         self.publish(events);
         if reply.error.is_none() {
             let mut clients = self.pick_clients.borrow_mut();
             clients.note_request(&pending.request, &pending.client);
+            let WireRequest { method, params, .. } = &pending.request;
+            let mut graphics = self.graphics.borrow_mut();
+            graphics.note(pending.connection, method, params);
         }
         pending.respond(reply);
     }
@@ -189,33 +204,37 @@ fn serve_tcp_client(stream: TcpStream, door: &ClientDoor) {
     else {
         return;
     };
-    let _open = door.open.join(client.clone());
+    let open = door.open.join(client.clone());
     for line in BufReader::new(stream).lines().map_while(Result::ok) {
         let trimmed = line.trim();
         if trimmed.is_empty() {
             continue;
         }
-        let response = decode_and_forward(trimmed, door, &client);
+        let response = decode_and_forward(trimmed, door, (&client, open.number));
         if client.send(&response).is_err() {
             break;
         }
     }
 }
 
-fn decode_and_forward(trimmed: &str, door: &ClientDoor, client: &ClientOutbox) -> WireResponse {
+/// The output lines and the number of one client.
+type Connection<'a> = (&'a ClientOutbox, u64);
+
+fn decode_and_forward(trimmed: &str, door: &ClientDoor, client: Connection<'_>) -> WireResponse {
     match serde_json::from_str::<WireRequest>(trimmed) {
         Ok(request) => forward_to_ui(request, door, client),
         Err(err) => WireResponse::err(0, format!("wire decode: {err}")),
     }
 }
 
-fn forward_to_ui(request: WireRequest, door: &ClientDoor, client: &ClientOutbox) -> WireResponse {
+fn forward_to_ui(request: WireRequest, door: &ClientDoor, client: Connection<'_>) -> WireResponse {
     let id = request.id;
     let (reply_tx, reply_rx) = mpsc::channel();
     let pending = PendingRpc {
         request,
         reply: reply_tx,
-        client: client.clone(),
+        client: client.0.clone(),
+        connection: client.1,
     };
     if door.requests.send(pending).is_err() {
         return WireResponse::err(id, "desktop runtime closed");

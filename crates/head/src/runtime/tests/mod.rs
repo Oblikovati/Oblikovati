@@ -17,6 +17,7 @@ mod assembly_work_planes_tests;
 mod bill_window_tests;
 mod camera_tests;
 mod client_graphics_tests;
+mod client_leftovers_tests;
 mod close_prompt_tests;
 mod color_scheme_tests;
 mod command_words_tests;

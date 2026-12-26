@@ -7,12 +7,14 @@
 mod check;
 mod colors;
 mod legends;
+mod owners;
 mod pick;
 mod shapes;
 mod store;
 mod updates;
 
 pub use colors::GraphicsColors;
+pub use owners::GraphicsOwners;
 pub use pick::GraphicsPick;
 pub use shapes::{DrawnGraphic, DrawnGraphics, DrawnShape, GraphicsCorner};
 pub(crate) use store::{ClientGraphicsStore, GraphicsGroup};
@@ -36,6 +38,20 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn client_graphics_revision(&self) -> u64 {
         self.state.client_graphics.revision()
+    }
+
+    /// Remove the graphics that clients left, in all open documents. The delete methods of the
+    /// contract reach only the active document.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{GraphicsOwners, MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// ws.forget_client_graphics(&GraphicsOwners::<u64>::default());
+    /// assert_eq!(ws.client_graphics_revision(), 0);
+    /// ```
+    pub fn forget_client_graphics<K: PartialEq>(&mut self, left: &GraphicsOwners<K>) {
+        self.state.client_graphics.forget_left(left);
     }
 
     /// The visible client graphics of the active document, in model coordinates. `colors` gives

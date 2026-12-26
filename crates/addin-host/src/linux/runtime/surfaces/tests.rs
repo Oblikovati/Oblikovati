@@ -44,7 +44,7 @@ fn a_stopped_addin_leaves_no_panel() {
 }
 
 #[test]
-fn a_stopped_addin_leaves_no_graphics_and_no_toolbar() {
+fn a_stopped_addin_leaves_no_toolbar_and_gives_its_graphics_to_the_owner() {
     let surfaces = OwnedSurfaces::default();
     let shown = [
         (
@@ -55,7 +55,7 @@ fn a_stopped_addin_leaves_no_graphics_and_no_toolbar() {
             METHOD_CLIENT_GRAPHICS_SET_LEGEND,
             r#"{"legend":{"id":"s"}}"#,
         ),
-        (METHOD_INTERACTION_GRAPHICS_UPDATE, r#"{"overlay":[]}"#),
+        (METHOD_INTERACTION_GRAPHICS_UPDATE, r#"{"lane":"overlay"}"#),
         (METHOD_MINI_TOOLBAR_SET, r#"{"toolbar":{"id":"tools"}}"#),
         (METHOD_CLIENT_GRAPHICS_SET, "{}"),
         (METHOD_BROWSER_SET_PANE, r#"{"pane":{"id":"cam"}}"#),
@@ -70,13 +70,18 @@ fn a_stopped_addin_leaves_no_graphics_and_no_toolbar() {
         surfaces.note("fea", method, request.as_bytes());
     }
     let desktop = RecordingDesktop::default();
-    surfaces.remove("fea", &desktop);
+    let left = surfaces.remove("fea", &desktop);
+    let mut expected = GraphicsOwners::default();
+    for (method, request) in shown {
+        let request = serde_json::from_str(request).unwrap();
+        expected.note("fea".to_owned(), method, &request);
+    }
+    assert_eq!(left, expected);
+    assert!(!left.is_empty());
+    assert!(surfaces.remove("fea", &desktop).is_empty());
     let calls = desktop.0.lock().unwrap().clone();
     let expected = [
         (METHOD_BROWSER_DELETE_PANE, r#"{"id":"cam"}"#),
-        (METHOD_CLIENT_GRAPHICS_DELETE, r#"{"clientId":"mesh"}"#),
-        (METHOD_CLIENT_GRAPHICS_DELETE_LEGEND, r#"{"id":"s"}"#),
-        (METHOD_INTERACTION_GRAPHICS_CLEAR, "{}"),
         (METHOD_MANIPULATORS_REMOVE, r#"{"id":"depth"}"#),
         (METHOD_MINI_TOOLBAR_REMOVE, r#"{"id":"tools"}"#),
         (METHOD_TRIAD_HIDE, "{}"),

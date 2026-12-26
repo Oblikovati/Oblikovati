@@ -6,8 +6,9 @@ use oblikovati_api::Error;
 mod linux;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub use linux::{
-    AddInState, HostBufferCounts, HostCallbackBinding, LoadedAddIn, NativeAddInRegistry,
-    NativeAddInRuntime, NativeCatalogCaller, NativeCompletion, open_addin, probe_library,
+    AddInState, AddInTransport, HostBufferCounts, HostCallbackBinding, LoadedAddIn,
+    NativeAddInRegistry, NativeAddInRuntime, NativeCatalogCaller, NativeCompletion, open_addin,
+    probe_library,
 };
 mod automation_wire;
 pub use automation_wire::{automation_payload, encode_automation_reply};
