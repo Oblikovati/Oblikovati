@@ -1,7 +1,6 @@
 # Fixtures that steps name, and that the pinned MCAD-Scenarios snapshot does not have (#4402).
 # The harness cannot make them, because the scenario does not describe their content.
 # Add them to MCAD-Scenarios, and then remove them from this list.
-features/application/appearance-editor/fixtures/checker-blue-gold.png
 features/application/viewport-entity-selection/spatial-line-and-point.opd
 features/sketch3d/shared-tool-lifecycle/crowded-corner-pick.opd
 features/sketch3d/shared-tool-lifecycle/curve-solid-edge-overlap.opd
