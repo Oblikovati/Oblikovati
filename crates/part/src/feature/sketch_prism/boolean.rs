@@ -267,9 +267,20 @@ pub fn resolve_body_selector_index(
     candidates: &[(String, String)],
     field: &str,
 ) -> Result<usize, String> {
-    let matched = candidates
+    let same_name = candidates.iter().filter(|(name, _)| name == selector);
+    let same_name = same_name.count();
+    let by_key = candidates
         .iter()
-        .position(|(_, hex)| hex.eq_ignore_ascii_case(selector))
+        .position(|(_, hex)| hex.eq_ignore_ascii_case(selector));
+    if by_key.is_none() && same_name > 1 {
+        // The bodies of one STEP file can have the same name (#4377).
+        let available = format_candidate_list(candidates);
+        return Err(format!(
+            "extrude {field} {selector:?}: expected the name of one body, got {same_name} bodies \
+             with this name; use the key of the body: {available}"
+        ));
+    }
+    let matched = by_key
         .or_else(|| candidates.iter().position(|(name, _)| name == selector))
         .or_else(|| find_unique_ci_name(selector, candidates));
     matched.ok_or_else(|| {
@@ -328,7 +339,14 @@ pub fn collect_named_solid_body_refs<E>(
         .ordered_bodies()
         .filter(|body| !body.is_surface())
         .enumerate()
-        .map(|(index, body)| build_named_solid_ref(index, body, body_names, scope, guid))
+        .map(|(index, body)| {
+            let mut found = build_named_solid_ref(index, body, body_names, scope, guid)?;
+            let is_named = body_names.is_some_and(|names| names.contains_key(&found.hex_key));
+            if let (false, Some(name)) = (is_named, evaluation.file_body_name(&found.hex_key)) {
+                name.clone_into(&mut found.display_name);
+            }
+            Ok(found)
+        })
         .collect()
 }
 

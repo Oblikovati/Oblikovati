@@ -9,7 +9,7 @@ use super::{
 use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{Error, wire::*};
 use oblikovati_foundation::{DocumentId, DomainError};
-use oblikovati_part::{EvaluatedPart, PartDocument};
+use oblikovati_part::{EvaluatedPart, PartDocument, PartFeatureSlice};
 use oblikovati_sketch::Sketch3D;
 use std::{rc::Rc, sync::Arc};
 
@@ -340,6 +340,7 @@ fn collect_body_faces(
     ctx: &mut BuiltHostContext,
 ) {
     let mut face_ordinal = 0usize;
+    let rows = PartFeatureSlice::body_rows(doc, evaluated).unwrap_or_default();
     for (body_idx, body) in evaluated.live_body_slots().into_iter().enumerate() {
         let Ok(keys) = evaluated.body_face_keys(body) else {
             continue;
@@ -353,7 +354,7 @@ fn collect_body_faces(
             let curves = source.body_outline(body, direction);
             curves.map_err(|cause| cause.to_string())
         });
-        let name = resolve_body_name(doc, evaluated, body.0, body_idx);
+        let name = shown_body_name(&rows, evaluated, body.0, body_idx);
         ctx.bodies.push((name, keys, outline));
     }
 }
@@ -370,19 +371,17 @@ fn append_face(evaluated: &EvaluatedPart, key: &[u8], ordinal: usize, ctx: &mut 
     }
 }
 
-fn resolve_body_name(
-    doc: &PartDocument,
+/// The name of the body in the browser and in `body.list`.
+fn shown_body_name(
+    rows: &[BodyInfo],
     evaluated: &EvaluatedPart,
     feature_id: oblikovati_foundation::DatumFeatureId,
     body_idx: usize,
 ) -> String {
-    if let Ok(key) = evaluated.body_reference_key(feature_id) {
-        let hex = hex_key(&key);
-        if let Some(name) = doc.body_names().get(&hex) {
-            return name.clone();
-        }
-    }
-    format!("Solid{}", body_idx + 1)
+    let key = evaluated.body_reference_key(feature_id).ok();
+    let key = key.map(|key| hex_key(&key));
+    let row = rows.iter().find(|row| Some(&row.key) == key.as_ref());
+    row.map_or_else(|| format!("Solid{}", body_idx + 1), |row| row.name.clone())
 }
 
 fn face_aliases(key: &[u8], face_ordinal: usize) -> Vec<String> {

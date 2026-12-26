@@ -76,7 +76,7 @@ pub(crate) fn wire_add(
     let evaluated = eval.evaluate(doc)?;
     let bodies = collect_named_solid_body_refs(
         evaluated.evaluation(),
-        None,
+        Some(doc.body_names()),
         evaluated.scope(),
         evaluated.document_guid(),
     )

@@ -106,7 +106,10 @@ fn user_enables_mirror_part(world: &mut BddWorld) {
 
 #[then("the mirror-plane selector becomes available with XY, YZ and XZ planes.")]
 fn mirror_plane_selector_available(world: &mut BddWorld) {
-    assert_text_visible(world, "YZ");
+    // The selector takes the planes of the browser, and each work plane too (PR #4444).
+    for shown in ["Mirror Plane", "XY Plane", "YZ Plane", "XZ Plane"] {
+        assert_text_visible(world, shown);
+    }
 }
 
 #[when("the user chooses YZ Plane")]

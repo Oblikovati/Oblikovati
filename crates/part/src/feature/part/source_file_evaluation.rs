@@ -62,7 +62,9 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         self.bodies.extend(slots.into_iter().zip(bodies));
         Ok(())
     }
+}
 
+impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
     /// The name of an imported body in its file; `key` is its reference key in hexadecimal digits.
     /// Example: `evaluation.file_body_name(&hex_key(key))`.
     pub(crate) fn file_body_name(&self, key: &str) -> Option<&str> {

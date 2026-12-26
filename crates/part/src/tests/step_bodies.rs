@@ -248,6 +248,35 @@ fn the_name_of_the_user_is_before_the_name_in_the_file() {
     assert_eq!(names, ["Bracket", "Pin", "Bracket", "Pin"]);
 }
 
+/// Combine two imported solids by the names that the file gives them.
+fn combine_named(label: &str, names: [&str; 2]) -> Result<Vec<Value>, String> {
+    let shapes = [cube(0.0), cube(0.5)];
+    let text = named_file(&[&shapes[0], &shapes[1]], &names.map(|name| (SOLID, name)));
+    let file = StepFile::from_bytes(label, text.as_bytes());
+    let mut part = target();
+    let import = json!({"kind": "import", "args": {"sourcePath": file.0}});
+    wire(&mut part, METHOD_FEATURES_ADD, &import);
+    let args = json!({"baseBody": names[0], "toolBodies": [names[1]], "operation": "Join"});
+    let combine = json!({"kind": "combine", "args": args}).to_string();
+    let (doc, eval) = &mut part;
+    PartFeatureSlice::dispatch_wire(doc, eval, METHOD_FEATURES_ADD, &combine)
+        .map_err(|cause| cause.to_string())?;
+    let list = wire(&mut part, METHOD_BODY_LIST, &json!({}));
+    Ok(column(&list["bodies"], "solid"))
+}
+
+#[test]
+fn a_command_finds_a_body_by_the_name_in_the_file() {
+    assert_eq!(combine_named("pair", ["Bracket", "Pin"]).unwrap(), [true]);
+}
+
+/// The first of two bodies with one name would be a guess.
+#[test]
+fn a_name_of_two_bodies_is_refused() {
+    let refusal = combine_named("twins", ["Bolt", "Bolt"]).unwrap_err();
+    assert!(refusal.contains("got 2 bodies"), "{refusal}");
+}
+
 #[test]
 fn the_import_reply_tells_about_surfaces_beside_solids() {
     let (solid, shell) = (cube(0.0), open_shell(&cube(3.0), 5));
