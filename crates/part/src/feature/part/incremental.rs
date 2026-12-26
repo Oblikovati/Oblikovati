@@ -449,6 +449,9 @@ fn apply_feature_delta<Body, Failure, E>(
     if let Some(trace) = prev_after.patterns.get(&id) {
         target.patterns.insert(id, trace.clone());
     }
+    if let Some(names) = prev_after.file_names.get(&id) {
+        target.file_names.insert(id, names.clone());
+    }
     if let Some(perf) = prev_after.perf.get(&id) {
         target.perf.insert(id, *perf);
     }

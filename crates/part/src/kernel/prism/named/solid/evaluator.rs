@@ -416,7 +416,6 @@ impl PartKernelEvaluator<'_> {
     delegate_named_body_eval! {
         @create
         evaluate_derived_part(crate::feature::derived_part::ResolvedDerivedPart) => evaluate_named_derived_part;
-        evaluate_imported_model(crate::feature::imported_model::ResolvedImportedModel) => evaluate_named_imported_model;
         evaluate_boundary_patch(crate::feature::boundary_patch::ResolvedBoundaryPatch<'_>) => evaluate_named_boundary_patch;
         evaluate_freeform(crate::feature::freeform::ResolvedFreeform) => evaluate_named_freeform;
         evaluate_non_parametric_base(crate::feature::non_parametric_base::ResolvedNonParametricBase) => evaluate_named_non_parametric_base;

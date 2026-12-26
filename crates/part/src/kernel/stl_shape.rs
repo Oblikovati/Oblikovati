@@ -48,7 +48,7 @@ pub(super) fn read_scaled_stl(name: &str, bytes: &[u8], scale: f64) -> Result<Sh
 
 /// Read the triangles of a binary or an ASCII file in the file unit.
 /// Example: `read_stl_mesh("part.stl", &std::fs::read("part.stl")?)?`.
-pub(super) fn read_stl_mesh(name: &str, bytes: &[u8]) -> Result<Handle<Triangulation>, String> {
+fn read_stl_mesh(name: &str, bytes: &[u8]) -> Result<Handle<Triangulation>, String> {
     let progress = ProgressRange::default();
     with_named_bytes(bytes, |file| match has_binary_length(bytes) {
         true => RwStl::read_binary(&CadPath::new(file), &progress),

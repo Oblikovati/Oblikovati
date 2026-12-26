@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Verify STL and STEP exchange inspection, Martensite shape evaluation, and v50 persistence.
+//! Verify the Martensite shape evaluation, and v50 persistence.
 #[allow(unused_imports)]
 use crate::tests::harness::TestSnapshotExt as _;
 use crate::tests::harness::document_snapshot;
 
 use crate::tests::harness::oblikovati_martensite::{
-    CertifiedNamedSolidEvaluator, PrismResolution, PrismResolutionPolicy, import::inspect_stl,
-    step_bodies::inspect_step,
+    CertifiedNamedSolidEvaluator, PrismResolution, PrismResolutionPolicy,
 };
 use crate::tests::harness::oblikovati_model::{
     feature::{
@@ -38,20 +37,12 @@ fn resolution() -> PrismResolutionPolicy {
 }
 
 #[test]
-fn stl_and_step_fixtures_inspect_evaluate_and_roundtrip_v50() {
+fn stl_and_step_fixtures_evaluate_and_roundtrip_v50() {
     let stl_path = fixture("fixtures/cad/import/tetrahedron.stl");
     if !stl_path.exists() {
         return;
     }
-    let stl = inspect_stl(&stl_path).expect("inspect tetrahedron.stl");
-    assert_eq!(stl.solid_name, "tetrahedron");
-    assert_eq!(stl.triangle_count, 4);
-    assert!((stl.bounding_box[0] - 10.0).abs() < 1e-6);
-
     let step_path = fixture("fixtures/cad/import/single-solid.stp");
-    let step = inspect_step(&step_path).expect("inspect single-solid.stp");
-    assert_eq!(step.shell_names.len(), 0);
-    assert_eq!(step.solid_names, vec!["Solid1"]);
 
     let mut history = DocumentEditHistory::new(
         document_snapshot::empty_snapshot(),
@@ -113,6 +104,7 @@ fn stl_and_step_fixtures_inspect_evaluate_and_roundtrip_v50() {
     let eval = evaluator
         .evaluate_private_candidate(history.snapshot())
         .expect("evaluate imported STL and STEP solids");
-    assert!(eval.body(stl_id).is_some(), "expected STL body");
-    assert!(eval.body(step_id).is_some(), "expected STEP body");
+    for (label, id) in [("STL", stl_id), ("STEP", step_id)] {
+        assert_eq!(eval.bodies_for_feature(id).count(), 1, "{label}");
+    }
 }

@@ -207,7 +207,10 @@ pub(super) fn work_surfaces_snapshot(
     for (index, ((fid, _), solid)) in evaluated.evaluation().ordered_body_slots().enumerate() {
         let (raw_key, topo) = body_key_and_topo(solid, &evaluated, METHOD_WORK_SURFACES_LIST)?;
         if !topo.solid {
-            surfaces.push(work_surface_info(doc, index as i64, fid, raw_key));
+            let key = hex_key(raw_key);
+            let in_file = evaluated.evaluation().file_body_name(&key);
+            let default_name = in_file.map_or_else(|| format!("Srf{}", fid.0), str::to_owned);
+            surfaces.push(work_surface_info(doc, index as i64, default_name, key));
         }
     }
     Ok(surfaces)
@@ -216,17 +219,12 @@ pub(super) fn work_surfaces_snapshot(
 fn work_surface_info(
     doc: &PartDocument,
     index: i64,
-    fid: crate::feature::FeatureId,
-    raw_key: &[u8],
+    default_name: String,
+    key: String,
 ) -> WorkSurfaceInfo {
-    let key = hex_key(raw_key);
-    let name = doc
-        .body_name(&key)
-        .map(str::to_owned)
-        .unwrap_or_else(|| format!("Srf{}", fid.0));
     WorkSurfaceInfo {
         index,
-        name,
+        name: doc.body_name(&key).map_or(default_name, str::to_owned),
         visible: doc.work_surface_visible(&key),
         ref_: key,
         bodies: 1,
