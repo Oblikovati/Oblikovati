@@ -2,8 +2,7 @@
 //! Fallback UI accessibility collector for `DesktopRuntime` before its first rendered
 //! `GuiFrameOutput` widget list is available (#4301).
 
-use super::accessibility_ui::UiNodeCollector;
-use crate::accessibility::frame::UiAccessibleNode;
+use super::{accessibility_nodes::UiAccessibleNode, accessibility_ui::UiNodeCollector};
 use accesskit::Role;
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 use oblikovati_gui::{BrowserFeatureRow, GuiFrameEngine};

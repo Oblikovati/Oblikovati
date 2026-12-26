@@ -5,6 +5,8 @@
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 pub(crate) mod accessibility_legacy;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+pub(crate) mod accessibility_nodes;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 pub(crate) mod accessibility_ui;
 mod accessors;
 mod addin_panels;

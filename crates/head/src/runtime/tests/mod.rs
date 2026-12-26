@@ -2,6 +2,7 @@
 //! Unit & headless integration tests for `DesktopRuntime`, `DisplayHost`, scene upload,
 //! keyboard routing, Model Browser unified edit, `AccessKit`, and zero-Martensite isolation.
 
+mod accessibility_node_tests;
 mod accessibility_tests;
 mod alias_key_tests;
 mod angle_field_tests;

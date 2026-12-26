@@ -266,7 +266,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn collect_ui_nodes(
         &self,
         extent: [u32; 2],
-    ) -> Vec<crate::accessibility::frame::UiAccessibleNode> {
+    ) -> Vec<super::accessibility_nodes::UiAccessibleNode> {
         let mut nodes = if !self.frame.accessible_widgets.is_empty() {
             super::accessibility_ui::collect_gui_widgets_ui_nodes(&self.frame.accessible_widgets)
         } else {
@@ -432,32 +432,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 fn append_close_prompt_text_nodes(
-    nodes: &mut Vec<crate::accessibility::frame::UiAccessibleNode>,
+    nodes: &mut Vec<super::accessibility_nodes::UiAccessibleNode>,
     prompt: &oblikovati_gui::GuiClosePrompt,
     frequency_label: &str,
 ) {
+    use super::accessibility_nodes::UiAccessibleNode;
+    use accesskit::Role;
     let [x0, y0, x1, _y1] = prompt.bounds.map(f64::from);
     let right = x1.max(x0 + 280.0);
-    nodes.push(crate::accessibility::frame::UiAccessibleNode {
-        name: prompt.message.clone(),
-        role: accesskit::Role::Label,
-        bounds: [x0, y0, right, y0 + 24.0],
-        enabled: true,
-        checked: None,
-        value: None,
-        focused: false,
-        modal: false,
-    });
-    nodes.push(crate::accessibility::frame::UiAccessibleNode {
-        name: frequency_label.to_owned(),
-        role: accesskit::Role::ComboBox,
-        bounds: [x0, y0 + 24.0, right, y0 + 48.0],
-        enabled: true,
-        checked: None,
-        value: None,
-        focused: false,
-        modal: false,
-    });
+    let message = [x0, y0, right, y0 + 24.0];
+    nodes.push(UiAccessibleNode::new(&prompt.message, Role::Label, message));
+    let frequency = [x0, y0 + 24.0, right, y0 + 48.0];
+    nodes.push(UiAccessibleNode::new(
+        frequency_label,
+        Role::ComboBox,
+        frequency,
+    ));
 }
 
 fn is_project_path(path: &Path) -> bool {
