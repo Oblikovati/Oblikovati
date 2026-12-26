@@ -69,6 +69,8 @@ jobs:
         if: matrix.shard == 1
         env:
           CARGO_BUILD_JOBS: '2'
+          # The pinned lavapipe needs libwayland 1.23, and Ubuntu 24.04 has 1.22. X11 does not use it.
+          VK_DRIVER_FILES: /usr/share/vulkan/icd.d/lvp_icd.json
         run: cargo xtask bdd run --test live_native_click --compositor wayland-weston --software-vulkan
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
