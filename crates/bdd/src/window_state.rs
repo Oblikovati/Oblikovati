@@ -35,6 +35,17 @@ impl BddWorld {
         platform::activate(self.main_window()?)
     }
 
+    /// Ask the window manager for one window of the application, as a click on its taskbar entry does.
+    ///
+    /// # Example
+    /// `world.activate_window(&drawing_window)?;`
+    pub(crate) fn activate_window(
+        &self,
+        window: &crate::input::OsWindowInfo,
+    ) -> Result<(), String> {
+        platform::activate(window.window_id)
+    }
+
     /// Two equal numbers are the same picture of the pointer. The number changes with the shape.
     ///
     /// # Example

@@ -5,6 +5,7 @@
 //! That context is active only between two frames of the main window.
 
 use super::drawing_sheet::SheetView;
+use crate::accessibility::{GuiAccessibleWidget, begin_frame_capture, finish_frame_capture};
 use crate::accessible_controls::AccessibleControls;
 use crate::application::{document_creation::workspaces::WorkspaceArea, document_tabs::TabMenu};
 use crate::{GuiCommandState, GuiFrame, GuiInputEvent, GuiShellAction, GuiTextureResources};
@@ -19,6 +20,8 @@ mod tests;
 pub struct GuiDetachedDrawingFrame {
     pub draws: GuiFrame,
     pub actions: Vec<GuiShellAction>,
+    /// The controls of this window for a screen reader, in pixels of the window.
+    pub accessible_widgets: Vec<GuiAccessibleWidget>,
 }
 
 /// The size and the pixel density of a drawing window, and the time since its last frame.
@@ -111,6 +114,7 @@ impl GuiDetachedDrawing {
         prepare(context, (window, scale), state, events);
         let size = context.io().display_size;
         let mut actions = Vec::new();
+        let told = begin_frame_capture();
         let ui = context.frame();
         crate::widget_abi::window_geometry(ui, [0.; 2], size, Condition::Always);
         ui.window("##detached-drawing")
@@ -124,10 +128,15 @@ impl GuiDetachedDrawing {
             )
             .build(|| self.tab_and_sheet(ui, size, (state, row), &mut actions));
         let properties = self.menu.properties.panel(ui, state);
+        let accessible_widgets = finish_frame_capture(told, [scale; 2]);
         let draws = context.render();
         properties?;
         let draws = crate::snapshot::capture_frame(draws, window.extent, &self.resources)?;
-        Ok(GuiDetachedDrawingFrame { draws, actions })
+        Ok(GuiDetachedDrawingFrame {
+            draws,
+            actions,
+            accessible_widgets,
+        })
     }
 
     fn tab_and_sheet(

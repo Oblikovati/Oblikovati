@@ -31,6 +31,7 @@ mod quick_access_toolbar_02;
 mod quick_access_toolbar_03;
 mod quick_access_toolbar_04;
 mod tab_close_steps;
+mod tab_detached_steps;
 mod tab_driver;
 mod tab_home_steps;
 mod tab_menu_steps;

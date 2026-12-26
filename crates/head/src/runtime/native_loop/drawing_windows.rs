@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The native windows of the drawings that the user moved out of the tab strip (#4421).
 
-use super::{DesktopRuntime, EVENT_POLL_LIMIT};
+use super::{DesktopRuntime, EVENT_POLL_LIMIT, drawing_accessibility::DrawingAccessibility};
 use crate::runtime::input_routing::viewport_event_to_gui;
 use oblikovati_gui::{
     GuiCommandState, GuiDetachedDrawing, GuiDrawingWindowFrame, GuiFrame, GuiShellAction,
@@ -124,6 +124,8 @@ struct DrawingWindow {
     view: Viewport,
     gui: GuiDetachedDrawing,
     compiler: Option<GuiFrameCompiler>,
+    accessibility: DrawingAccessibility,
+    document: u64,
     title: String,
     /// The picture on the screen. An equal frame needs no second presentation.
     shown: Option<GuiFrame>,
@@ -140,6 +142,8 @@ impl DrawingWindow {
             view,
             gui: GuiDetachedDrawing::new(id)?,
             compiler: None,
+            accessibility: DrawingAccessibility::new(),
+            document: id,
             title: title.to_owned(),
             shown: None,
         })
@@ -172,6 +176,10 @@ impl DrawingWindow {
         };
         let gui_events: Vec<_> = events.iter().flat_map(viewport_event_to_gui).collect();
         let frame = self.gui.frame(window, state, &gui_events)?;
+        let shown = (&self.view, self.title.as_str());
+        let active = state.document == Some(self.document);
+        self.accessibility
+            .update(shown, &frame.accessible_widgets, active)?;
         input.actions = frame.actions;
         input.keys = events.into_iter().filter(is_key).collect();
         self.present(frame.draws)?;

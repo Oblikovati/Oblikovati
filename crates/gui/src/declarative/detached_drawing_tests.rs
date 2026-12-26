@@ -184,3 +184,26 @@ fn the_text_follows_the_pixel_density_of_the_monitor() {
     };
     assert!(drawing.frame(refused, &state, &[]).is_err());
 }
+
+/// A screen reader found no control of a drawing window, thus also no test could (#4421).
+#[test]
+fn a_drawing_window_tells_its_tab_and_the_rows_of_its_menu() {
+    use crate::GuiAccessibleRole::{ListItem, Tab};
+    let mut drawing = GuiDetachedDrawing::new(DRAWING).unwrap();
+    let state = state(DRAWING);
+    let names = |drawing: &mut GuiDetachedDrawing, role| {
+        let shown = drawing.frame(WINDOW, &state, &[]).unwrap();
+        let widgets = shown.accessible_widgets.into_iter();
+        let same = widgets.filter(|widget| widget.role == role);
+        same.map(|widget| widget.label).collect::<Vec<_>>()
+    };
+    // A tab bar has no width before its second frame.
+    names(&mut drawing, Tab);
+    assert_eq!(names(&mut drawing, Tab), ["drawing7"]);
+    click(&mut drawing, &state, [30., 12.], GuiPointerButton::Right);
+    let rows = names(&mut drawing, ListItem);
+    assert_eq!(
+        rows,
+        ["Close", "Close Tabs", "Close All", "Save", "Properties"]
+    );
+}

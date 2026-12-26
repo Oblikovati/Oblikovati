@@ -6,6 +6,7 @@ const WINDOW: NodeId = NodeId(1);
 const MINIMIZE: NodeId = NodeId(2);
 const MAXIMIZE: NodeId = NodeId(3);
 const CLOSE: NodeId = NodeId(4);
+const FRAME_BUTTONS: [NodeId; 3] = [MINIMIZE, MAXIMIZE, CLOSE];
 const UI_NODE_BASE: u64 = 1000;
 /// Above each possible UI node, thus the numbers of the two kinds never meet.
 const TEXT_RUN_BASE: u64 = 1_000_000;
@@ -38,7 +39,9 @@ pub(crate) struct FrameSemantics {
     pub title: String,
     pub maximized: bool,
     pub enabled: bool,
-    pub bounds: [[f64; 4]; 3],
+    /// The buttons of the title bar that the application draws. A window with the title bar of the
+    /// desktop has none.
+    pub bounds: Option<[[f64; 4]; 3]>,
     pub focused: Option<FrameControl>,
     pub prompt: Option<oblikovati_gui::GuiClosePrompt>,
     pub ui_nodes: Vec<UiAccessibleNode>,
@@ -81,15 +84,18 @@ impl FrameSemantics {
             },
             "Close",
         ];
-        let buttons = [MINIMIZE, MAXIMIZE, CLOSE]
+        let buttons = FRAME_BUTTONS
             .into_iter()
             .zip(names)
-            .zip(self.bounds)
+            .zip(self.bounds.into_iter().flatten())
             .map(|((id, name), bounds)| (id, frame_button(name, bounds, self.enabled)));
         std::iter::once((WINDOW, root)).chain(buttons).collect()
     }
     fn window_children(&self) -> Vec<NodeId> {
-        let mut children = vec![MINIMIZE, MAXIMIZE, CLOSE];
+        let mut children = Vec::new();
+        if self.bounds.is_some() {
+            children.extend(FRAME_BUTTONS);
+        }
         if self.prompt.is_some() {
             children.push(super::dialog::DIALOG);
         }
@@ -231,7 +237,7 @@ mod tests {
             title: "Part1".into(),
             maximized: false,
             enabled: false,
-            bounds: [[1., 2., 3., 4.]; 3],
+            bounds: Some([[1., 2., 3., 4.]; 3]),
             focused: None,
             prompt: Some(prompt),
             ui_nodes: Vec::new(),
@@ -266,7 +272,7 @@ mod tests {
             title: "Part1".into(),
             maximized: false,
             enabled: true,
-            bounds: [[1., 2., 3., 4.]; 3],
+            bounds: Some([[1., 2., 3., 4.]; 3]),
             focused: None,
             prompt: None,
             ui_nodes: vec![row("Create", false), row("Modify", true)],
@@ -281,7 +287,7 @@ mod tests {
             title: "Part1".into(),
             maximized: false,
             enabled: true,
-            bounds: [[1., 2., 3., 4.]; 3],
+            bounds: Some([[1., 2., 3., 4.]; 3]),
             focused: Some(FrameControl::Close),
             prompt: None,
             ui_nodes: Vec::new(),
@@ -310,7 +316,7 @@ mod tests {
             title: "Drawing1".into(),
             maximized: false,
             enabled: true,
-            bounds: [[1., 2., 3., 4.]; 3],
+            bounds: Some([[1., 2., 3., 4.]; 3]),
             focused: None,
             prompt: None,
             ui_nodes: vec![
@@ -350,6 +356,23 @@ mod tests {
         assert_eq!(tree.nodes[5].0, NodeId(1001));
         assert_eq!(tree.nodes[5].1.label(), Some("OK"));
         assert_eq!(tree.nodes[5].1.role(), Role::Button);
+    }
+    /// The desktop draws the title bar of a drawing window, thus its buttons are not ours (#4421).
+    #[test]
+    fn a_window_with_the_title_bar_of_the_desktop_has_no_frame_buttons() {
+        let frame = FrameSemantics {
+            title: "Drawing1".into(),
+            maximized: false,
+            enabled: true,
+            bounds: None,
+            focused: None,
+            prompt: None,
+            ui_nodes: Vec::new(),
+        };
+        let tree = frame.tree();
+        assert_eq!(tree.nodes.len(), 1);
+        assert_eq!(tree.nodes[0].1.label(), Some("Drawing1"));
+        assert!(tree.nodes[0].1.children().is_empty());
     }
     #[test]
     fn a_text_field_gives_its_content_in_a_text_run() {

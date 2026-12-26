@@ -25,6 +25,8 @@ pub mod input_platform;
 mod input_platform_scripts;
 #[cfg(target_os = "linux")]
 mod input_wayland;
+#[cfg(target_os = "linux")]
+mod input_windows;
 mod made_fixtures;
 mod missing_fixtures;
 #[cfg(target_os = "linux")]
