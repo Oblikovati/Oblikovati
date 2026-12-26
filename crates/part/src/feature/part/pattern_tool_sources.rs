@@ -96,14 +96,12 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn evaluate_mixed_mirror_tool(
         &self,
         snapshot: &DocumentSnapshot,
         backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
-        source_id: FeatureId,
-        definition: &PartFeatureDefinition,
+        (source_id, definition): (FeatureId, &PartFeatureDefinition),
         active_body: &crate::kernel::NamedSolid,
         occurrence: ExtrusionPatternOccurrence,
     ) -> Result<crate::kernel::NamedSolid, PartFeatureFailure<crate::kernel::EvaluationFailure>>

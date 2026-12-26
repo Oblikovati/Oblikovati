@@ -137,7 +137,6 @@ pub(super) fn transform_shape_to_tool(
     )
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(in super::super) fn transform_shape_with_motions_to_tool(
     document: DocumentGuid,
     feature: FeatureId,
