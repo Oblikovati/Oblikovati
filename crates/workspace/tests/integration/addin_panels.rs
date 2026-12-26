@@ -112,6 +112,39 @@ fn a_refused_patch_changes_nothing() {
     assert_eq!(value(&mut ws), "new");
 }
 
+/// The window and the other controls are the same as before, also inside of a group.
+#[test]
+fn a_patch_changes_only_the_named_controls() {
+    let mut ws = workspace();
+    let rows = json!([{"key": "m1", "cells": ["Mode 1", "42"]}]);
+    let plot = json!({"title": "Force", "series": [{"id": "s", "x": [1, 2], "y": [3, 4]}]});
+    let inner = json!([
+        {"id": "a", "kind": 3, "text": "Load", "value": "old", "tooltip": "Static", "unit": "N"},
+        {"id": "b", "kind": 3, "text": "Length", "value": "5"},
+    ]);
+    let controls = json!([
+        {"id": "g", "kind": 10, "text": "Input", "children": inner},
+        {"id": "modes", "kind": 14, "tableColumns": ["Mode", "Hz"], "tableRows": rows},
+        {"id": "plot", "kind": 19, "plot": plot},
+    ]);
+    let placement = json!({"slot": 2, "defaultWidth": 410});
+    let window = json!({"id": "win", "title": "Acme", "visible": true, "dock": 2,
+        "placement": placement, "controls": controls});
+    let args = json!({"window": window});
+    ask(&mut ws, METHOD_DOCKABLE_WINDOWS_SET, args);
+    let mut expected = shown(&mut ws);
+
+    let rows = json!([{"key": "m1", "cells": ["Mode 1", "77"]}]);
+    let patches = json!([{"id": "a", "value": "new"}, {"id": "modes", "tableRows": rows}]);
+    let args = json!({"windowId": "win", "controls": patches});
+    ask(&mut ws, METHOD_DOCKABLE_WINDOWS_PATCH_CONTROLS, args);
+    let controls = expected.windows[0].controls.as_mut().unwrap();
+    controls[0].children.as_mut().unwrap()[0].value = "new".into();
+    let cells = &mut controls[1].table_rows.as_mut().unwrap()[0].cells;
+    *cells = Some(vec!["Mode 1".into(), "77".into()]);
+    assert_eq!(shown(&mut ws), expected);
+}
+
 #[test]
 fn the_window_reads_the_panels_only_after_a_change() {
     let mut ws = workspace();

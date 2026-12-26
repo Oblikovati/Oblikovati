@@ -12,12 +12,12 @@ use oblikovati_viewport::{ViewportButton, ViewportPhysicalKey};
 
 const MODIFY: &str = "Modify additional commands";
 
-fn bounds(rt: &Runtime, name: &str) -> Option<[f32; 4]> {
+pub(super) fn bounds(rt: &Runtime, name: &str) -> Option<[f32; 4]> {
     let mut widgets = rt.frame.accessible_widgets.iter();
     widgets.find(|it| it.label == name).map(|it| it.bounds)
 }
 
-fn click(rt: &mut Runtime, position: [i32; 2]) {
+pub(super) fn click(rt: &mut Runtime, position: [i32; 2]) {
     push_button(rt, ViewportButton::Left, position, true);
     push_button(rt, ViewportButton::Left, position, false);
     frame(rt);
