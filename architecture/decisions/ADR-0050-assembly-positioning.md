@@ -37,9 +37,50 @@ of two faces did not put the faces together, and the health did not agree with t
 - The conversion of entity labels to directions (`assembly_constraint/entity_ref.rs`).
 - The degrees of freedom and the health from tables (`wire_relations_extra.rs`, `wire_relations_health.rs`).
 
+## Alternatives
+
+- **Keep the displacement for each axis, and add cases for picked faces:** rejected. Each new relationship kind needs a
+  new case, and two relationships on one component cannot agree.
+- **Use the sketch solver:** rejected as the owner of the unknowns. A rigid motion in space is not a point in a plane.
+  The two share the numeric core in `oblikovati-solve`.
+- **Count the degrees of freedom from a table of relationship kinds:** rejected. Redundant relationships and special
+  positions give a wrong number.
+- **Test the boxes or the meshes for collision:** rejected. A modelling decision does not read a mesh, and a box makes
+  a contact into a collision.
+
+## Interfaces and invariants
+
+- The entry points are `AssemblyDocument::solve_relationships` and the wire methods of `oblikovati-assembly`. The
+  workspace gives the evaluated components (`ComponentSnapshotRegistry`); the assembly crate opens no files.
+- `GeometrySource` reads all references of one solve. It evaluates the work features of the assembly one time at most.
+- A grounded component does not move. A solution that does not satisfy an equation in the tolerance of the solver is a
+  health state, not a position.
+- The same input gives the same positions: the order of the unknowns and the equations is the order of the document.
+- A reference that names no geometry is an error with its text. There is no nearest match.
+
 ## Consequences
 
 - A label such as `face:0` is not a reference. A client sends the keys from `model.referenceKeys` or the origin items.
 - An angle is in radians and a length is in centimetres, as in the API.
 - A direct move of a component in a gear pair does not turn the other gear. The coupling acts on joint positions and
   drives.
+
+## Validation evidence
+
+- Equations, freedom, and contradictions: `crates/assembly/src/positioning/system_tests.rs` and
+  `contradiction_tests.rs`.
+- The numeric core: `crates/solve/tests/integration`.
+- The public contract, with real part geometry, drive, and collision:
+  `crates/workspace/tests/integration/assembly_positioning_host.rs`.
+- The desktop windows: `crates/head/src/runtime/tests/relationship_window_tests.rs` and
+  `relationship_motion_tests.rs`.
+- The live scenarios of the assembly area in `crates/bdd` are separate evidence. The backlog receipts tell which of
+  them pass.
+
+## Legacy references
+
+- [ADR-0011: assembly positioning solver](https://github.com/Oblikovati/Oblikovati/blob/aa8297d1b0ac33c024f19e54821536d76e8a447a/architecture/decisions/ADR-0011-assembly-positioning-solver.md)
+  of the Go application. Retained: one numeric core for sketches and assemblies, and separate residual libraries.
+  Changed: the smallest motion selects the solution, and the degrees of freedom come from the null space.
+- [ADR-0015](ADR-0015-parameters-and-constraints.md) stays the owner of parameters, units, and the shared numeric core.
+  This record owns only the positions of components.
