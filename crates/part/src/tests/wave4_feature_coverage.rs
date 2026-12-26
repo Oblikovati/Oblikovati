@@ -125,7 +125,7 @@ fn work_plane_and_circular_pattern_evaluation_coverage() {
     one!(snap.sketches.add(SkId(2), "Cy", SketchPlane::xy(), s2).unwrap(););
     let sel3 = add_rect(&mut snap, 3, [1.0, -0.25, 1.5, 0.25]);
     let sel4 = add_rect(&mut snap, 4, [9.8, -0.2, 10.2, 0.2]);
-    let sp = one!(SpatialSketch::new(SkId(9), Some("3D".into()), vec![], vec![]).unwrap().with_single_helix(EId(90), O, [0.0, 0.0, 3.0], [1.0, 0.0, 0.0], 2.0, 0.6, 2.0).unwrap(););
+    let sp = one!(SpatialSketch::new(SkId(9), Some("3D".into()), vec![], vec![]).unwrap().with_single_helix(EId(90), [O, [0.0, 0.0, 3.0]], [1.0, 0.0, 0.0], 2.0, 0.6, 2.0).unwrap(););
     snap.sketches.add_spatial(sp).unwrap();
     snap.sketches = one!(snap.solve_document_sketches(Default::default(), || false).candidate;);
     let pr = |sk, sel, cut: Option<Vec<u8>>| one!({ let d = SketchPrismDefinition::new(SkId(sk), sel, [c(0.0), c(0.0), c(2.0)]).unwrap(); cut.map_or(d.clone(), |k| d.with_boolean_target(PrismBoolean::Cut, k).unwrap()) };);

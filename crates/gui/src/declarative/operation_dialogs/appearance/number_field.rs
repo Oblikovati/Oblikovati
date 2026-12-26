@@ -39,7 +39,13 @@ fn slider(pen: &mut FieldPen<'_>, shown: &SurfaceNumber) {
     let is_moved = track.display_format("").build(&mut value);
     let name = format!("{} Slider", pen.name);
     let place = number::shown(shown);
-    crate::accessibility::record_last_value(ui, Role::TextInput, &name, &place, true);
+    crate::declarative::accessible_values::record_last_value(
+        ui,
+        Role::TextInput,
+        &name,
+        &place,
+        true,
+    );
     if is_moved {
         let step = number::step(shown);
         pen.change(SurfaceValue::Number((value / step).round() * step));

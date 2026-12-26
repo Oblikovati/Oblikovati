@@ -223,7 +223,11 @@ fn production_code_draws_no_control_that_stays_silent() {
     let mut sources = Vec::new();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     production_sources(&root, &mut sources);
-    let own = ["accessible_controls.rs", "accessibility.rs"];
+    let own = [
+        "accessible_controls.rs",
+        "accessibility.rs",
+        "accessible_values.rs",
+    ];
     sources.retain(|path| !own.iter().any(|name| path.ends_with(name)));
     let silent: Vec<String> = sources
         .iter()
@@ -275,7 +279,7 @@ fn buttons_lists_and_fields_report_their_name_and_value() {
 #[test]
 fn a_field_keeps_its_place_while_its_list_is_open() {
     let widgets = reported(|ui| {
-        let field = crate::accessibility::ShownValue {
+        let field = crate::declarative::accessible_values::ShownValue {
             role: Role::ListItem,
             label: "Kind",
             value: "Text",
@@ -283,7 +287,7 @@ fn a_field_keeps_its_place_while_its_list_is_open() {
             clip: [0., 0., 50., 100.],
         };
         ui.child_window("##list").size([5., 5.]).build(|| {
-            crate::accessibility::record_value(ui, field, true);
+            crate::declarative::accessible_values::record_value(ui, field, true);
         });
     });
     assert_eq!(widgets[0].bounds, [10., 10., 50., 30.]);

@@ -40,7 +40,7 @@ pub(crate) fn decode_document(
         ))
     })?;
     reject_legacy_unported_features(kind, &pkg)?;
-    let session = build_open_session(id, kind, bytes, &pkg, path, version, guids, undo_depth)?;
+    let session = build_open_session(id, kind, (bytes, &pkg), path, version, guids, undo_depth)?;
     let camera = extract_opened_camera(&pkg, &session);
     Ok((session, camera))
 }
@@ -74,12 +74,10 @@ fn decode_raw_or_ipt(bytes: &[u8]) -> Result<RawDocumentPackage, WorkspaceError>
     RawDocumentPackage::decode(bytes).map_err(codec_err)
 }
 
-#[allow(clippy::too_many_arguments)]
 fn build_open_session(
     id: DocumentId,
     kind: DocumentKind,
-    bytes: &[u8],
-    pkg: &RawDocumentPackage,
+    (bytes, pkg): (&[u8], &RawDocumentPackage),
     path: PathBuf,
     version: &str,
     guids: &mut dyn GuidSource,

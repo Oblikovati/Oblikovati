@@ -365,7 +365,7 @@ fn swatch_grid(
         let _border_size = is_selected.then(|| ui.push_style_var(StyleVar::FrameBorderSize(2.)));
         let [red, green, blue] = *color;
         let name = format!("{group} color {} ({red}, {green}, {blue})", index + 1);
-        let _name = crate::accessibility::name_hidden_caption(&name);
+        let _name = crate::declarative::accessible_values::name_hidden_caption(&name);
         if widget_abi::button(ui, &format!("##{group}-{index}"), SWATCH) {
             chosen = Some((index, *color));
         }

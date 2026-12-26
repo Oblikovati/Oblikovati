@@ -3,8 +3,8 @@
 
 use super::form::{FieldPen, FormRequest};
 use crate::GuiAccessibleRole as Role;
-use crate::accessibility::record_last_value;
 use crate::accessible_controls::AccessibleControls;
+use crate::declarative::accessible_values::record_last_value;
 use imgui::Ui;
 use oblikovati_command_core::{SurfacePicture, SurfaceValue};
 

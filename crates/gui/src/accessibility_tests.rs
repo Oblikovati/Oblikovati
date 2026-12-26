@@ -311,7 +311,7 @@ fn long_list_widgets() -> Vec<GuiAccessibleWidget> {
                     ui.choice_row(format!("Row {row}"));
                 }
             });
-            let _name = name_hidden_caption("Large: Row 0");
+            let _name = crate::declarative::accessible_values::name_hidden_caption("Large: Row 0");
             ui.check_row("##large-0", &mut true);
         });
     let widgets = finish_frame_capture(guard, [1.; 2]);

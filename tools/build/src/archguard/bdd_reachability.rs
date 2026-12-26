@@ -25,17 +25,33 @@ pub(crate) struct CompiledBddMetrics {
 
 /// Count compiled `.rs` files and `#[given]`/`#[when]`/`#[then]` bindings for `crate_dir`.
 pub(crate) fn count_compiled_crate(crate_dir: &Path) -> BuildResult<CompiledBddMetrics> {
+    let mut metrics = CompiledBddMetrics::default();
+    visit_compiled_crate(crate_dir, &mut |file| {
+        metrics.files += 1;
+        metrics.steps += count_steps(file);
+    })?;
+    Ok(metrics)
+}
+
+/// Give each file that Cargo compiles for `crate_dir` to `visit` one time.
+///
+/// # Example
+/// ```ignore
+/// visit_compiled_crate(&root.join("crates/bdd"), &mut |file| items += file.items.len())?;
+/// ```
+pub(crate) fn visit_compiled_crate(
+    crate_dir: &Path,
+    visit: &mut dyn FnMut(&syn::File),
+) -> BuildResult<()> {
     let manifest_path = crate_dir.join("Cargo.toml");
     if !manifest_path.is_file() {
-        return Ok(CompiledBddMetrics::default());
+        return Ok(());
     }
-    let roots = collect_crate_roots(crate_dir, &manifest_path)?;
     let mut visited = BTreeSet::new();
-    let mut metrics = CompiledBddMetrics::default();
-    for entry in roots {
-        walk_compiled_file(&entry, true, &mut visited, &mut metrics)?;
+    for entry in collect_crate_roots(crate_dir, &manifest_path)? {
+        walk_compiled_file(&entry, true, &mut visited, visit)?;
     }
-    Ok(metrics)
+    Ok(())
 }
 
 fn collect_crate_roots(crate_dir: &Path, manifest_path: &Path) -> BuildResult<Vec<PathBuf>> {
@@ -104,19 +120,18 @@ fn walk_compiled_file(
     path: &Path,
     flat_root: bool,
     visited: &mut BTreeSet<PathBuf>,
-    metrics: &mut CompiledBddMetrics,
+    visit: &mut dyn FnMut(&syn::File),
 ) -> BuildResult<()> {
     let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     if !canonical.is_file() || !visited.insert(canonical.clone()) {
         return Ok(());
     }
     let source = read_text(&canonical)?;
-    metrics.files += 1;
     let parsed =
         syn::parse_file(&source).map_err(|e| format!("syn parse {}: {e}", canonical.display()))?;
-    metrics.steps += count_steps(&parsed);
+    visit(&parsed);
     for (child, child_explicit) in child_modules(&canonical, &parsed, flat_root) {
-        walk_compiled_file(&child, child_explicit, visited, metrics)?;
+        walk_compiled_file(&child, child_explicit, visited, visit)?;
     }
     Ok(())
 }

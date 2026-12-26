@@ -11,9 +11,10 @@ use oblikovati_api::{
     json::{EmptyObject, JsonValue},
     wire::{
         AddConstraintArgs, AddFeatureArgs, AddSketchEntityArgs, BodyInfo,
-        BodyPhysicalPropertiesArgs, CreateDocumentArgs, CreateSketchArgs, ModelHealthArgs,
+        BodyPhysicalPropertiesArgs, CreateDocumentArgs, CreateSketchArgs,
     },
 };
+pub(crate) use oblikovati_bdd::steps::live_checks::assert_model_healthy;
 use oblikovati_bdd::{AppProcess, LaunchMode, WireCaller, mm_point};
 
 pub(crate) fn spawn_live_desktop() -> AppProcess {
@@ -182,13 +183,4 @@ pub(crate) fn body_volume_mm3(client: &Client<&WireCaller>) -> f64 {
         })
         .expect("body.physicalProperties")
         .volume_mm3
-}
-
-pub(crate) fn assert_model_healthy(client: &Client<&WireCaller>) {
-    let health = client
-        .analysis()
-        .model_health(&ModelHealthArgs::default())
-        .expect("analysis.modelHealth");
-    assert_eq!(health.overall, "ok", "expected ok model health: {health:?}");
-    assert_eq!(health.sick_count, 0, "expected 0 sick features: {health:?}");
 }

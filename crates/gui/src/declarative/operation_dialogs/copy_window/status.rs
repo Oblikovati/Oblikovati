@@ -122,7 +122,13 @@ fn hierarchy(ui: &Ui, window: &GuiCopyWindow, draft: &mut GuiCopyDraft) {
                 draft.row = Some(component.id);
             }
             let role = GuiAccessibleRole::ListItem;
-            crate::accessibility::record_last_value(ui, role, &component.name, status, true);
+            crate::declarative::accessible_values::record_last_value(
+                ui,
+                role,
+                &component.name,
+                status,
+                true,
+            );
         }
     });
 }

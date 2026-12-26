@@ -67,7 +67,7 @@ fn then_only_errors_listed(world: &mut BddWorld, expected_errors: usize) {
         Some(expected_errors)
     );
     assert_model_tree_active(world);
-    assert_model_healthy(world);
+    assert_model_healthy(&world.client().expect("wire client"));
 }
 
 #[given("a custom construction preset")]

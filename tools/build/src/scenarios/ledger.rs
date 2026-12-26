@@ -3,7 +3,7 @@
 use super::{ScenarioSource, describe};
 use crate::digest_text::{lower_hex, sha256_hex};
 use crate::process::{BuildResult, Runner};
-use gherkin::{Background, Feature, Scenario, Step};
+use gherkin::{Background, Feature, Scenario, Step, StepType};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeSet, path::Path};
@@ -193,11 +193,19 @@ struct ExampleRow {
     columns: Vec<String>,
     values: Vec<String>,
 }
+impl ExampleRow {
+    fn fill(&self, text: &str) -> String {
+        let pairs = self.columns.iter().zip(&self.values);
+        pairs.fold(text.to_owned(), |text, (column, value)| {
+            text.replace(&format!("<{column}>"), value)
+        })
+    }
+}
 fn is_false(value: &bool) -> bool {
     !value
 }
 #[derive(Debug)]
-struct Declaration {
+pub(super) struct Declaration {
     name: String,
     line: usize,
     rule: Option<String>,
@@ -309,7 +317,42 @@ fn step_signature(step: &Step) -> StepSignature {
     }
 }
 
-fn fallback_declarations(path: &Path, bytes: &[u8]) -> BuildResult<Vec<Declaration>> {
+/// Each scenario with the backgrounds that run before it.
+pub(super) fn scenario_step_lists(feature: &Feature) -> Vec<(&Scenario, Vec<&Background>)> {
+    let own = feature.background.iter();
+    let direct = feature
+        .scenarios
+        .iter()
+        .map(|scenario| (scenario, own.clone().collect()));
+    let ruled = feature.rules.iter().flat_map(|rule| {
+        let backgrounds: Vec<_> = own.clone().chain(&rule.background).collect();
+        let scenarios = rule.scenarios.iter();
+        scenarios.map(move |scenario| (scenario, backgrounds.clone()))
+    });
+    direct.chain(ruled).collect()
+}
+
+/// The texts of the `wanted` steps that run, with the values of each example.
+pub(super) fn expanded_steps(
+    scenario: &Scenario,
+    backgrounds: &[&Background],
+    wanted: StepType,
+) -> Vec<String> {
+    let before = backgrounds.iter().flat_map(|one| &one.steps);
+    let texts: Vec<&str> = before
+        .chain(&scenario.steps)
+        .filter(|step| step.ty == wanted)
+        .map(|step| step.value.as_str())
+        .collect();
+    let examples = example_rows(scenario);
+    if examples.is_empty() {
+        return texts.into_iter().map(str::to_owned).collect();
+    }
+    let filled = |row: &ExampleRow| texts.iter().map(|text| row.fill(text)).collect::<Vec<_>>();
+    examples.iter().flat_map(filled).collect()
+}
+
+pub(super) fn fallback_declarations(path: &Path, bytes: &[u8]) -> BuildResult<Vec<Declaration>> {
     let text = std::str::from_utf8(bytes)
         .map_err(|error| format!("scenario source {path:?}: expected UTF-8: {error}"))?;
     let mut delimiter: Option<&str> = None;
@@ -365,7 +408,7 @@ fn fallback_declaration(line: &str, position: usize) -> Option<Declaration> {
     None
 }
 
-fn parse_feature(path: &Path, bytes: &[u8]) -> BuildResult<Feature> {
+pub(super) fn parse_feature(path: &Path, bytes: &[u8]) -> BuildResult<Feature> {
     let text = std::str::from_utf8(bytes)
         .map_err(|error| format!("scenario source {path:?}: expected UTF-8: {error}"))?;
     let mut content = text.to_owned();

@@ -23,7 +23,7 @@ pub(crate) fn draw_gizmo_lines(ui: &imgui::Ui, request: &GuiFrameRequest) {
             list.add_text(at, *color, label);
             let [width, height] = ui.calc_text_size(label);
             let bounds = [at[0], at[1], at[0] + width, at[1] + height];
-            crate::accessibility::record_annotation(label, "", bounds, None);
+            crate::declarative::accessible_values::record_annotation(label, "", bounds, None);
         }
     }
 }

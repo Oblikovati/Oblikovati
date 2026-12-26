@@ -218,5 +218,5 @@ fn then_samples_used_and_warning_once(world: &mut BddWorld, expected: u32) {
         Some(expected as usize)
     );
     assert_model_tree_active(world);
-    assert_model_healthy(world);
+    assert_model_healthy(&world.client().expect("wire client"));
 }

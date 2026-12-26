@@ -404,7 +404,13 @@ impl TemplateChooser {
             ui.same_line();
             ui.plain_text(format!("Project File: {}", active.name));
             let role = crate::GuiAccessibleRole::StaticText;
-            crate::accessibility::record_last_value(ui, role, "Project File", &active.name, true);
+            crate::declarative::accessible_values::record_last_value(
+                ui,
+                role,
+                "Project File",
+                &active.name,
+                true,
+            );
         }
     }
 }

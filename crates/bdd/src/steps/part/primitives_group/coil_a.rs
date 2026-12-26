@@ -60,7 +60,7 @@ fn coil1_and_two_bodies(world: &mut BddWorld) {
     // body-properties-start.opd holds one solid; a New Solid coil makes exactly two.
     assert_body_count(world, 2);
     assert_feature_exists(world, "Coil1");
-    assert_model_healthy(world);
+    assert_model_healthy(&world.client().expect("wire client"));
 }
 
 #[given("Coil1 is open for editing")]

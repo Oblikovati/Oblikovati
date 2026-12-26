@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Monitor benchmark inputs without treating discovery as scenario acceptance.
+mod checks;
 mod ledger;
 mod source;
+use crate::archguard::unchecked_steps::UncheckedSteps;
 use crate::process::BuildResult;
 use serde::Serialize;
 use source::{NativeScenarioSource, ScenarioSource};
@@ -50,6 +52,18 @@ pub(crate) fn print_local_ledger(root: &Path) -> BuildResult<()> {
         "{}",
         serde_json::to_string(&ledger)
             .map_err(|error| format!("local scenario inventory: expected JSON: {error}"))?
+    );
+    Ok(())
+}
+/// Print the scenarios and the `#[then]` bindings without a check for each area of `root` (#4405).
+/// Example: `print_checks(Path::new("features-checkout"), Path::new("crates/bdd"))?`.
+pub(crate) fn print_checks(root: &Path, crate_dir: &Path) -> BuildResult<()> {
+    let unchecked = UncheckedSteps::read(crate_dir)?;
+    let report = checks::check_report(root, &mut NativeScenarioSource, &unchecked)?;
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&report)
+            .map_err(|cause| format!("scenario checks: expected JSON: {cause}"))?
     );
     Ok(())
 }

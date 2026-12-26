@@ -78,7 +78,7 @@ fn then_curve_drawn_width_px(world: &mut BddWorld, expected_px: f32) {
         Some(expected_px.to_string().as_str())
     );
     assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+    assert_model_healthy(&world.client().expect("wire client"));
 }
 
 #[given("a curve hidden behind a shaded surface")]

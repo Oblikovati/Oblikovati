@@ -142,8 +142,10 @@ fn exploit_2_facade_rejects_pub_mod_extern_crate_glob_macros_and_ceiling() {
         assert!(err.contains(expected), "{src}: {err}");
     }
 
-    // parameters has a 30-item facade ceiling (#4267).
-    let items = (0..31)
+    let ceiling = super::rules::crate_rule("oblikovati-parameters")
+        .unwrap()
+        .max_facade_items;
+    let items = (0..=ceiling)
         .map(|i| format!("Item{i}"))
         .collect::<Vec<_>>()
         .join(", ");
@@ -153,7 +155,10 @@ fn exploit_2_facade_rejects_pub_mod_extern_crate_glob_macros_and_ceiling() {
     );
     let err = check_workspace(tree.root(), &ws, false).unwrap_err();
     assert!(
-        err.contains("exports 31 public items; ceiling is 30"),
+        err.contains(&format!(
+            "exports {} public items; ceiling is {ceiling}",
+            ceiling + 1
+        )),
         "{err}"
     );
 

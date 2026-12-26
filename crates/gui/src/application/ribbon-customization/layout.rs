@@ -30,7 +30,7 @@ impl<'a> OptionCell<'a> {
         let column = TARGET_OPTIONS.iter().position(|it| *it == self.option);
         same_row_at(ui, row_x + TARGET_OPTIONS_X[column.unwrap_or(0)]);
         let name = format!("{}: {}", self.option, self.command);
-        let _name = crate::accessibility::name_hidden_caption(&name);
+        let _name = crate::declarative::accessible_values::name_hidden_caption(&name);
         ui.check_row(format!("##{}-{}", self.option, self.row), value)
     }
 }

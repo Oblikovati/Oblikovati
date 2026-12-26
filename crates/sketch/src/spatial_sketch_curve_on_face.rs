@@ -213,12 +213,10 @@ impl SpatialSketch {
     }
 
     /// Populate this 3D sketch with a single helical curve without exposing `SpatialSketchHelix`.
-    #[allow(clippy::too_many_arguments)]
     pub fn with_single_helix(
         self,
         id: SketchEntityId,
-        axis_start: [f64; 3],
-        axis_end: [f64; 3],
+        [axis_start, axis_end]: [[f64; 3]; 2],
         start_point: [f64; 3],
         diameter: f64,
         pitch: f64,

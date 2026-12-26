@@ -51,7 +51,7 @@ impl RibbonDisplayState {
         tips: &crate::ribbon_key_tips::RibbonKeyTips,
         open_menu: bool,
     ) {
-        let name = crate::accessibility::name_hidden_caption(DISPLAY_OPTIONS);
+        let name = crate::declarative::accessible_values::name_hidden_caption(DISPLAY_OPTIONS);
         let clicked = crate::widget_abi::button(ui, "##ribbon-display-menu", [20., 22.]);
         drop(name);
         let [left, top] = ui.item_rect_min();

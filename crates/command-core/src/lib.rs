@@ -34,12 +34,9 @@ use serde_json as _;
 
 pub use addin_panels::{AddInControlId, AddInModalAction, AddInPanelEvent, AddInPanelSpecs};
 pub use application_options::{
-    PartApplicationOptions, PartPreferenceAccess, SketchApplicationOptions, SketchPreferenceAccess,
-    default_sketch_settings,
+    PartApplicationOptions, SketchApplicationOptions, default_sketch_settings,
 };
-pub use application_prompts::{
-    ApplicationPrompt, PromptFrequency, PromptPreferenceAccess, PromptPreferences,
-};
+pub use application_prompts::{ApplicationPrompt, PromptFrequency, PromptPreferences};
 pub use bill::{BillChange, BillComponent, BillRow, BillTable, BillView, BillViewSettings};
 pub use catalog::{
     CATALOG_WIRE_METHODS, CatalogState, CommandAvailability, CommandCatalog, CommandDescriptor,
@@ -47,15 +44,11 @@ pub use catalog::{
 };
 pub use cmdline::{
     CommandCoord, CommandLineEntry, CommandSeverity, CommandToken, CommandVocabulary, parse_coord,
-    tokenize_line,
 };
 pub use color_scheme::{ColorScheme, ColorSchemeRegistry};
 pub use curvature_look::CurvatureCombLook;
-pub use keymap::{Keymap, KeymapPreferenceAccess, KeymapPreferences, PhysicalKey};
-pub use marking_menu::{
-    MarkingMenuDisplay, MarkingMenuOverflow, MarkingMenuPreferenceAccess, MarkingMenuStyle,
-    MarkingMenus,
-};
+pub use keymap::{Keymap, KeymapPreferences, PhysicalKey};
+pub use marking_menu::{MarkingMenuDisplay, MarkingMenuOverflow, MarkingMenuStyle, MarkingMenus};
 pub use origin_visibility::{OriginItem, OriginVisibility};
 pub use panel::{
     CustomViewId, PanelControlSpec, PanelLifecycleActions, PanelSection, PanelValue,
@@ -83,4 +76,4 @@ pub use surface_form::{
 };
 pub use theme::{ThemeDefinition, ThemeLibrary, ThemePalette, theme_tokens};
 pub use tool::{InteractiveTool, SketchPickCheck, ToolPick, ToolStepOutcome};
-pub use ui_scale::{UiScaleOptions, UiScalePreferenceAccess};
+pub use ui_scale::UiScaleOptions;

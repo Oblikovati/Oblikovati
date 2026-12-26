@@ -16,7 +16,7 @@ mod memory_tests;
 mod old_versions;
 #[cfg(test)]
 mod old_versions_tests;
-pub use memory::{MemoryDocumentFiles, MemoryStagedFile};
+pub use memory::MemoryDocumentFiles;
 
 /// Filesystem boundary for canonical-path lookup, reads, and atomic replacement.
 pub trait DocumentFiles: AtomicFiles + PackageFileReader {

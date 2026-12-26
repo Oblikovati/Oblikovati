@@ -165,7 +165,7 @@ fn row(ui: &Ui, item: &AppearanceRow, is_selected: bool) -> RowPress {
     drop(clear);
     let facts = format!("{}, {}", item.kind, item.category);
     let role = crate::GuiAccessibleRole::ListItem;
-    crate::accessibility::record_last_value(ui, role, &item.name, &facts, true);
+    crate::declarative::accessible_values::record_last_value(ui, role, &item.name, &facts, true);
     let next = ui.cursor_pos();
     ui.set_cursor_pos(origin);
     picture::draw(ui, &item.picture, [THUMBNAIL; 2]);

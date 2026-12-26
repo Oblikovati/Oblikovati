@@ -41,7 +41,7 @@ fn then_curve_becomes_degree(world: &mut BddWorld, expected_deg: usize) {
         "expected valid NURBS degree in 1..=11, got {expected_deg}"
     );
     assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+    assert_model_healthy(&world.client().expect("wire client"));
 }
 
 #[given("a blend point attached to a straight line")]

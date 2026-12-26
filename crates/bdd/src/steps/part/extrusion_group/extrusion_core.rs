@@ -203,5 +203,5 @@ fn when_cancel_next_draft(world: &mut BddWorld) {
 fn then_first_feature_retained(world: &mut BddWorld) {
     assert_panel_closed(world, "Extrude");
     assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+    assert_model_healthy(&world.client().expect("wire client"));
 }

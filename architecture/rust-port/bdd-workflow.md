@@ -316,6 +316,20 @@ scenario declarations marked blocked with their parser error. The checked-in
 owner, and receipt fields do not establish implementation or acceptance.
 Do not overwrite future behavior classifications with this raw inventory.
 
+## Scenarios without a check
+
+A step that calls `expect::not_implemented` fails always, because nobody wrote
+its check. `cargo xtask bdd report` shows these gaps for each area in
+`missing_checks` (#4405). To count them for one checkout, use:
+
+```sh
+cargo xtask scenario-checks "$OBK_BDD_ROOT"
+```
+
+`scenarios_without_a_check` counts the declarations with one such `Then` step or
+more. These scenarios cannot pass. `then_bindings_without_a_check` counts the
+step functions that need a check. Two areas can use the same binding.
+
 ## Feature-by-feature run inventory
 
 Work on one feature until all its scenarios pass. Before implementation and

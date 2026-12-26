@@ -60,6 +60,8 @@ mod planar_curve_window_tests;
 #[cfg(test)]
 mod planar_region_tests;
 #[cfg(test)]
+mod reference_envelope_tests;
+#[cfg(test)]
 mod ui_scale_tests;
 #[cfg(test)]
 mod vec3_tests;
@@ -70,7 +72,7 @@ pub use attachment::{
     AttachmentContents, DocumentAttachments, ExternalAttachmentFiles, FileAttachment,
     ResolvedAttachmentSource,
 };
-pub use attribute::{AttributeMatch, AttributeTarget, DocumentAttributes, ObjectAttribute};
+pub use attribute::{AttributeTarget, DocumentAttributes, ObjectAttribute};
 pub use clock::{Instant, system_time_now};
 pub use datum_refs::{
     DatumFeatureId, DocumentSketchId, FeatureReadFootprint, FeatureReadKey, SharedCause,
@@ -92,14 +94,10 @@ pub use fits::{FitBand, FitError};
 pub use guid::{DocumentGuid, DocumentGuidError};
 pub use identity::{
     CheckedParent, DerivedReferenceName, FileIdentity, FileIdentityRecord, GuidSource,
-    IdentityTransitionError, OccurrencePath, OccurrenceReference, RecipeDigest, ReferenceEnvelope,
-    ReferenceEnvelopeError, ReferenceScheme, SemanticReferenceName, SystemGuidSource,
-    topology_reference_document,
+    IdentityTransitionError, OccurrencePath, RecipeDigest, ReferenceEnvelope, ReferenceScheme,
+    SemanticReferenceName, SystemGuidSource, topology_reference_document,
 };
-pub use ids::{
-    BodyKey, DocumentId, FaceKey, FeatureId, ParameterId, ProvenanceRecord, ReferenceKey,
-    SketchEntityId,
-};
+pub use ids::{DocumentId, FaceKey, FeatureId, ParameterId};
 pub use interest::DocumentInterests;
 pub use metadata_value::{same as same_metadata_value, validate as validate_metadata_value};
 pub use named_view::{NamedViewCamera, NamedViews};
@@ -117,8 +115,8 @@ pub use tolerance_format::{StandardToleranceRow, ToleranceFormat};
 pub use tolerances::{ANGULAR_TOLERANCE_RAD, LENGTH_TOLERANCE_CM};
 pub use ui_scale::UiScaleOptions;
 pub use units::{
-    AngleFormat, DisplayOptions, UnitError, UnitsOfMeasure, angle_ticks, category_name,
-    convert_value, format_fixed_decimal, format_fraction, format_with_unit, numeric_prefix_len,
-    parse_category, unit_category,
+    AngleFormat, UnitError, UnitsOfMeasure, angle_ticks, category_name, convert_value,
+    format_fixed_decimal, format_fraction, format_with_unit, numeric_prefix_len, parse_category,
+    unit_category,
 };
 pub use vec3::Vec3;

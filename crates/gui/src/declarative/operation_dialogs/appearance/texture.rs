@@ -7,8 +7,8 @@ use super::{
     types::{GuiAppearanceAction as Ask, GuiTextureEditor},
 };
 use crate::GuiAccessibleRole as Role;
-use crate::accessibility::record_last_value;
 use crate::accessible_controls::AccessibleControls;
+use crate::declarative::accessible_values::record_last_value;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::{DockableWindow, retitled};
 use imgui::Ui;

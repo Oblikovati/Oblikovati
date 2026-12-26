@@ -3,9 +3,9 @@
 use super::recent_view::{HeaderCheck, SortField, cell_text};
 use super::{GuiRecentAction, GuiRecentDocument, HomeWorkspace};
 use crate::GuiShellAction;
-use crate::accessibility::name_hidden_caption;
 use crate::accessible_controls::AccessibleControls;
 use crate::application::workspace_layout::browser_view::match_start;
+use crate::declarative::accessible_values::name_hidden_caption;
 use imgui::Ui;
 
 #[path = "recent_cell_text.rs"]

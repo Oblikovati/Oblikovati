@@ -22,13 +22,12 @@ mod tolerances;
 mod view_frame;
 #[cfg(test)]
 mod view_frame_tests;
-// --- Narrow Public Bounded-Context Facade (17 items <= 30 ceiling) ---
-pub use codec::{DrawingCodec, SavedDrawingLine, SavedDrawingView, SavedDrawingViews};
+// --- Narrow Public Bounded-Context Facade (its limit is in `archguard/rules.rs`) ---
+pub use codec::{DrawingCodec, SavedDrawingView, SavedDrawingViews};
 pub use model::{DrawingBaseViewDefinition, DrawingDocument, DrawingPartsListRow, DrawingRecipe};
 pub use models::{DrawingModel, DrawingModels};
 pub use policy::{DISPLAY_MESH, modelling_policy};
 pub use projection::{DrawingProjectionService, ProjectedDrawingView};
-pub use shaded::ShadedDrawingTriangle;
 pub use slices::{
     BaselineLayout, DRAWING_COMMAND_METHODS, DrawingCommandKind, DrawingCommandSlice,
     DrawingSheetModel,

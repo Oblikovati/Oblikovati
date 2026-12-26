@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 use crate::{
-    archguard::step_checks::{
-        MAX_GENERAL_THEN_BINDINGS, MAX_UNIMPLEMENTED_THEN_BINDINGS, StepCounts,
-        check_step_ratchets, count_steps,
+    archguard::{
+        bdd_reachability::visit_compiled_crate,
+        step_checks::{
+            GENERAL_CHECKS, MAX_GENERAL_THEN_BINDINGS, MAX_UNIMPLEMENTED_THEN_BINDINGS, StepCounts,
+            check_step_ratchets, count_steps,
+        },
     },
     tree::tests::FixtureTree,
 };
@@ -98,4 +101,23 @@ fn a_control_with_the_name_of_an_action_is_counted() {
         fn menu(w: &W) { click_control(w, "Drag Handle"); press(w, "drags"); }
     "#;
     assert_eq!(counts(source).action_names, 2);
+}
+
+/// Two copies of `assert_model_healthy` examined different values (#4406).
+#[test]
+fn each_general_assertion_of_the_live_suite_has_one_definition() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/bdd");
+    let mut names = Vec::new();
+    visit_compiled_crate(&root, &mut |file| {
+        names.extend(file.items.iter().filter_map(|item| match item {
+            syn::Item::Fn(function) => Some(function.sig.ident.to_string()),
+            _ => None,
+        }));
+    })
+    .unwrap();
+    assert!(!names.is_empty(), "{root:?}: expected functions");
+    for check in GENERAL_CHECKS.iter().filter(|it| it.starts_with("assert_")) {
+        let count = names.iter().filter(|name| name == check).count();
+        assert!(count <= 1, "{check}: expected one definition, got {count}");
+    }
 }

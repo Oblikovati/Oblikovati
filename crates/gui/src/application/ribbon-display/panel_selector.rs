@@ -131,7 +131,7 @@ impl RibbonDisplayState {
 
     fn selector_button(&mut self, ui: &Ui, position: [f32; 2]) -> (bool, bool) {
         crate::widget_abi::cursor_position(ui, position);
-        let name = crate::accessibility::name_hidden_caption(SELECTOR_NAME);
+        let name = crate::declarative::accessible_values::name_hidden_caption(SELECTOR_NAME);
         let clicked = crate::widget_abi::button(ui, "##ribbon-panel-selector", [22., 24.]);
         drop(name);
         let [left, top] = ui.item_rect_min();
