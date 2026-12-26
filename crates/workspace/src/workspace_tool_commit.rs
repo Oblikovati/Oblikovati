@@ -253,28 +253,14 @@ fn commit_tool_into_workspace<F: DocumentFiles>(
     let err = || WorkspaceError::Invalid("commit tool: no active document".into());
     let doc_id = ws.state.active_document_id().ok_or_else(err)?;
     let kind = ws.state.require_document(doc_id)?.kind();
-    let (spec, values) = (tool.panel_spec(), tool.commit_values());
+    let values = tool.commit_values();
     match kind {
         DocumentKind::Part => {
             let source = ws.panel_source(doc_id, tool.command_id(), &values)?;
-            commit_part_tool(&mut ws.state, doc_id, tool, (&spec, &values), source)
+            let filled = (&tool.panel_spec(), &values);
+            commit_part_tool(&mut ws.state, doc_id, tool, filled, source)
         }
-        DocumentKind::Assembly => {
-            let command = tool.command_id();
-            let state = &mut ws.state;
-            let drawn = crate::workspace_sketch_commit::try_commit_in_assembly(
-                state, doc_id, command, &values,
-            );
-            if let Some(done) = drawn {
-                return done;
-            }
-            if is_work_feature(command) {
-                return ws.state.on_sketch_owner(doc_id, |state| {
-                    commit_part_tool(state, doc_id, tool, (&spec, &values), None)
-                })?;
-            }
-            commit_assembly_tool(ws, doc_id, command, &values)
-        }
+        DocumentKind::Assembly => commit_tool_into_assembly(ws, doc_id, tool, &values),
         DocumentKind::Drawing => {
             crate::workspace_drawing_commit::commit_drawing_tool(ws, doc_id, tool, &values)
         }
@@ -283,6 +269,32 @@ fn commit_tool_into_workspace<F: DocumentFiles>(
             tool.command_id()
         ))),
     }
+}
+
+/// An assembly has sketches and work features too, and they use the tools of a part.
+fn commit_tool_into_assembly<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    doc_id: DocumentId,
+    tool: &dyn InteractiveTool,
+    values: &BTreeMap<String, PanelValue>,
+) -> Result<String, WorkspaceError> {
+    let command = tool.command_id();
+    let drawn = crate::workspace_sketch_commit::try_commit_in_assembly(
+        &mut ws.state,
+        doc_id,
+        command,
+        values,
+    );
+    if let Some(done) = drawn {
+        return done;
+    }
+    if is_work_feature(command) {
+        let filled = (&tool.panel_spec(), values);
+        return ws.state.on_sketch_owner(doc_id, |state| {
+            commit_part_tool(state, doc_id, tool, filled, None)
+        })?;
+    }
+    commit_assembly_tool(ws, doc_id, command, values)
 }
 
 /// An assembly can have its own work planes, axes, and points, and no other part feature (#4428).

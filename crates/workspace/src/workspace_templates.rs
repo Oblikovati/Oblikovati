@@ -290,12 +290,7 @@ fn decode_new_document(
     reject_legacy_unported_features(kind, package)?;
     Ok(match kind {
         DocumentKind::Part => {
-            let mut part = PartDocument::decode_package(package).map_err(codec_err)?;
-            part.base_mut().set_id(id);
-            if package.section(PartCodec::NAMING_GUID).is_none() {
-                part.base_mut().set_guid(identity.internal_name);
-            }
-            let _ = part.on_parameters_changed(&[]);
+            let part = decode_new_part(id, package, &identity)?;
             let session = DocumentSession::new(part, None, identity, undo, false);
             OpenDocument::Part(Box::new(session))
         }
@@ -312,6 +307,21 @@ fn decode_new_document(
             OpenDocument::Presentation(wrap_new(presentation, identity, undo))
         }
     })
+}
+
+/// A template without a naming identity gets the one of the new document.
+fn decode_new_part(
+    id: DocumentId,
+    package: &RawDocumentPackage,
+    identity: &FileIdentity,
+) -> Result<PartDocument, WorkspaceError> {
+    let mut part = PartDocument::decode_package(package).map_err(codec_err)?;
+    part.base_mut().set_id(id);
+    if package.section(PartCodec::NAMING_GUID).is_none() {
+        part.base_mut().set_guid(identity.internal_name.clone());
+    }
+    let _ = part.on_parameters_changed(&[]);
+    Ok(part)
 }
 
 /// A document that is only read, and that the workspace never keeps.

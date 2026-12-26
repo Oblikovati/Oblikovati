@@ -99,21 +99,31 @@ impl<F: DocumentFiles> Workspace<F> {
         let Ok(drawing) = self.drawing_in_front() else {
             return Ok(None);
         };
-        let wants_user = match kind {
-            "Sheet Properties" => {
-                let values = SHEET_PROPERTIES.map(|name| {
-                    let token = format!("<{name}>");
-                    let shown = drawing.text_as_shown(&token);
-                    [name.to_owned(), shown, token]
-                });
-                let front = self.active_document();
-                let name = front.map(|front| front.display_name().to_owned());
-                return Ok(name.map(|name| (name, values.into())));
-            }
-            "Parameters - Model" => false,
-            "Parameters - User" => true,
-            _ => return Ok(None),
-        };
+        match kind {
+            "Sheet Properties" => Ok(self.sheet_property_values(drawing)),
+            "Parameters - Model" => self.parameter_values(drawing, false, digits),
+            "Parameters - User" => self.parameter_values(drawing, true, digits),
+            _ => Ok(None),
+        }
+    }
+
+    fn sheet_property_values(&self, drawing: &DrawingDocument) -> Option<(String, Vec<TextValue>)> {
+        let values = SHEET_PROPERTIES.map(|name| {
+            let token = format!("<{name}>");
+            let shown = drawing.text_as_shown(&token);
+            [name.to_owned(), shown, token]
+        });
+        let front = self.active_document()?;
+        Some((front.display_name().to_owned(), values.into()))
+    }
+
+    /// The parameters of the model that the drawing shows.
+    fn parameter_values(
+        &self,
+        drawing: &DrawingDocument,
+        wants_user: bool,
+        digits: u8,
+    ) -> Result<Option<(String, Vec<TextValue>)>, WorkspaceError> {
         let front = self.state.active_document_id();
         let source = front.and_then(|id| self.state.own_model_of(id, drawing));
         let Some(source) = source.and_then(|id| self.state.document(id)) else {

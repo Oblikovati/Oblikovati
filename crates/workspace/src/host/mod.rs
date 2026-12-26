@@ -65,7 +65,7 @@ mod sketch_shapes;
 mod sketch_transform;
 pub(crate) mod studio_lighting;
 pub(crate) use mass_properties::document_mass;
-pub(crate) use option_checks::check_option_values;
+pub(crate) use option_checks::{check_display_values, check_save_values};
 mod transactions;
 mod updater;
 mod views_args;

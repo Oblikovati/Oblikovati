@@ -5,7 +5,7 @@
 use super::{
     commands_camera::check_new_window,
     decode_wire_arguments, encode_wire_reply, ok_reply,
-    option_checks::{check_option_values, refuse_unused_changes},
+    option_checks::{check_display_values, check_save_values, refuse_unused_changes},
     sketch_options,
 };
 use crate::workspace_state::WorkspaceState;
@@ -274,29 +274,11 @@ fn apply_option_group(ws: &mut WorkspaceState, view: OptionGroupView) -> Result<
             ws.shell.general_options = general;
         }
         OPTION_GROUP_DISPLAY => apply_display_group(ws, require_group(view.display, "display")?)?,
-        OPTION_GROUP_SKETCH => {
-            let view = require_group(view.sketch, "sketch")?;
-            let now = sketch_options::view(&ws.shell.sketch_options);
-            let used = [
-                "gridSpacingCm",
-                "gridVisible",
-                "gridMajorEvery",
-                "snapToPoints",
-                "snapToGrid",
-            ];
-            refuse_unused_changes(METHOD_OPTIONS_SET_GROUP, (&now, &view), &used)?;
-            ws.shell.sketch_options = sketch_options::merged(&ws.shell.sketch_options, &view)?;
-        }
-        OPTION_GROUP_PART => {
-            let part = require_group(view.part, "part")?;
-            let used = ["startupSketchPlane", "lookAtSketchPlane"];
-            let now = &ws.shell.part_options;
-            refuse_unused_changes(METHOD_OPTIONS_SET_GROUP, (now, &part), &used)?;
-            ws.shell.part_options = part;
-        }
+        OPTION_GROUP_SKETCH => apply_sketch_group(ws, &require_group(view.sketch, "sketch")?)?,
+        OPTION_GROUP_PART => apply_part_group(ws, require_group(view.part, "part")?)?,
         OPTION_GROUP_SAVE => {
             let save = require_group(view.save, "save")?;
-            check_option_values(None, Some(&save))?;
+            check_save_values(&save)?;
             ws.shell.save_options = save;
         }
         other => {
@@ -305,6 +287,28 @@ fn apply_option_group(ws: &mut WorkspaceState, view: OptionGroupView) -> Result<
             )));
         }
     }
+    Ok(())
+}
+
+fn apply_sketch_group(ws: &mut WorkspaceState, view: &SketchOptionsView) -> Result<(), Error> {
+    let now = sketch_options::view(&ws.shell.sketch_options);
+    let used = [
+        "gridSpacingCm",
+        "gridVisible",
+        "gridMajorEvery",
+        "snapToPoints",
+        "snapToGrid",
+    ];
+    refuse_unused_changes(METHOD_OPTIONS_SET_GROUP, (&now, view), &used)?;
+    ws.shell.sketch_options = sketch_options::merged(&ws.shell.sketch_options, view)?;
+    Ok(())
+}
+
+fn apply_part_group(ws: &mut WorkspaceState, part: PartOptionsView) -> Result<(), Error> {
+    let used = ["startupSketchPlane", "lookAtSketchPlane"];
+    let now = &ws.shell.part_options;
+    refuse_unused_changes(METHOD_OPTIONS_SET_GROUP, (now, &part), &used)?;
+    ws.shell.part_options = part;
     Ok(())
 }
 
@@ -321,7 +325,7 @@ fn check_startup_action(general: &GeneralOptionsView) -> Result<(), Error> {
 }
 
 fn apply_display_group(ws: &mut WorkspaceState, display: DisplayOptionsView) -> Result<(), Error> {
-    check_option_values(Some(&display), None)?;
+    check_display_values(&display)?;
     let used = [
         "colorScheme",
         "viewCubeHidden",

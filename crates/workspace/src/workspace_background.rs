@@ -57,26 +57,26 @@ impl<F: DocumentFiles> Workspace<F> {
         guids: &mut dyn GuidSource,
     ) -> Result<Vec<DocumentId>, WorkspaceError> {
         let front = self.state.session_scalars.active_document;
+        let front = front.unwrap_or(consumer);
         let references = collect_document_references(self.state.require_document(consumer)?);
         let mut components = Vec::new();
         for reference in references {
-            let open = self.state.find_open_by_reference(&reference, folder);
-            let component = match (open, self.existing_component_file(&reference, folder)) {
-                (Some(id), _) => id,
-                (None, Some(path)) => {
-                    let id = match self.open_document(&path, version, guids) {
-                        Ok(id) => id,
-                        // The sheet names the model of each view that it cannot show.
-                        Err(_) if self.is_drawing(consumer) => continue,
-                        Err(cause) => return Err(cause),
-                    };
-                    self.state
-                        .send_to_background(id, front.unwrap_or(consumer))?;
-                    id
-                }
-                (None, None) => continue,
+            if let Some(open) = self.state.find_open_by_reference(&reference, folder) {
+                components.push(open);
+                continue;
+            }
+            let Some(path) = self.existing_component_file(&reference, folder) else {
+                continue;
             };
-            components.push(component);
+            match self.open_document(&path, version, guids) {
+                Ok(id) => {
+                    self.state.send_to_background(id, front)?;
+                    components.push(id);
+                }
+                // The sheet names the model of each view that it cannot show.
+                Err(_) if self.is_drawing(consumer) => {}
+                Err(cause) => return Err(cause),
+            }
         }
         self.state.relink_document_references(consumer);
         Ok(components)
