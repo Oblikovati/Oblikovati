@@ -182,6 +182,37 @@ fn a_replaced_reference_of_an_assembly_stays_in_its_file() {
     });
 }
 
+#[test]
+fn replace_reference_matches_paths_across_slash_separators() {
+    on_host(|host| {
+        let bolt = create(host, "part", "bolt");
+        save_as(host, bolt, "/work/bolt.opd");
+        let top = create(host, "assembly", "Top");
+        place(host, "A:1", bolt);
+        save_as(host, top, "/work/top.oam");
+        let stored = references(host, "/work/top.oam")[0]["fullFileName"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let alternate = if stored.contains('\\') {
+            stored.replace('\\', "/")
+        } else {
+            stored.replace('/', "\\")
+        };
+
+        let nail = create(host, "part", "nail");
+        save_as(host, nail, "/work/nail.opd");
+        call(host, METHOD_DOCUMENTS_ACTIVATE, json!({"id": top}));
+        let replace = json!({
+            "fullFileName": kept_path("/work/top.oam"),
+            "requestedName": alternate,
+            "newFileName": kept_path("/work/nail.opd"),
+        });
+        let entry = call(host, METHOD_FILES_REPLACE_REFERENCE, replace);
+        assert_eq!(entry["replaced"], json!(true));
+    });
+}
+
 fn property(host: &dyn Caller, name: &str) -> Option<Value> {
     let listed = call(
         host,

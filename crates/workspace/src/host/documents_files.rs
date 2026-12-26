@@ -86,7 +86,7 @@ pub(super) fn files_replace_ref(ws: &mut WorkspaceState, request: &[u8]) -> Resu
     let current = build_file_refs(ws, docs[0]);
     if !current
         .iter()
-        .any(|r| r.full_file_name == args.requested_name)
+        .any(|r| same_file_path(&r.full_file_name, &args.requested_name))
     {
         return Err(Error(format!(
             "files.replaceReference: file {:?} holds no reference named {:?}",
@@ -104,7 +104,7 @@ pub(super) fn files_replace_ref(ws: &mut WorkspaceState, request: &[u8]) -> Resu
     let updated = build_file_refs(ws, docs[0]);
     let entry = updated
         .into_iter()
-        .find(|r| r.full_file_name == args.new_file_name)
+        .find(|r| same_file_path(&r.full_file_name, &args.new_file_name))
         .ok_or_else(|| {
             Error(format!(
                 "files.replaceReference: updated {:?} not found",
@@ -143,7 +143,7 @@ fn build_file_refs(ws: &WorkspaceState, id: DocumentId) -> Vec<FileReferenceInfo
 
 fn is_replaced(ws: &WorkspaceState, id: DocumentId, target: &str) -> bool {
     let mut repaired = ws.host_ext.replaced_refs.iter();
-    repaired.any(|(owner, name)| *owner == id && name == target)
+    repaired.any(|(owner, name)| *owner == id && same_file_path(name, target))
 }
 
 /// Point each use of the old file at the new one, as one step that the person can undo.
@@ -162,7 +162,7 @@ fn replace_reference(
     }
     let edited = ws.edit_assembly(id, "Replace Reference", |assembly| {
         let all = assembly.occurrences().iter();
-        let uses = all.filter(|one| one.component.trim() == old);
+        let uses = all.filter(|one| same_file_path(&one.component, old));
         let uses: Vec<u64> = uses.map(|one| one.session_id).collect();
         uses.into_iter()
             .try_for_each(|occurrence| assembly.replace_occurrence(occurrence, new))
@@ -171,18 +171,18 @@ fn replace_reference(
 }
 
 fn collect_raw_refs(doc: &OpenDocument) -> Vec<String> {
-    let mut names = Vec::new();
+    let mut names: Vec<String> = Vec::new();
     if let Some(asm) = doc.as_assembly() {
         for occ in asm.document().occurrences() {
             let path = occ.component.trim();
-            if !path.is_empty() && !names.iter().any(|n| n == path) {
+            if !path.is_empty() && !names.iter().any(|n| same_file_path(n, path)) {
                 names.push(path.to_owned());
             }
         }
     }
     if let Some(drw) = doc.as_drawing() {
         let mref = drw.document().model_reference().trim();
-        if !mref.is_empty() && !names.iter().any(|n| n == mref) {
+        if !mref.is_empty() && !names.iter().any(|n| same_file_path(n, mref)) {
             names.push(mref.to_owned());
         }
     }
@@ -197,8 +197,22 @@ fn doc_path_exists(ws: &WorkspaceState, target: &str) -> bool {
 }
 
 /// Two paths are equal by their parts: Windows accepts `C:/work` and `C:\work` for one folder.
+fn same_file_path(a: &str, b: &str) -> bool {
+    let normalize = |raw: &str| {
+        let trimmed = raw.trim();
+        if trimmed.contains('\\') {
+            Path::new(&trimmed.replace('\\', "/")).to_path_buf()
+        } else {
+            Path::new(trimmed).to_path_buf()
+        }
+    };
+    normalize(a) == normalize(b)
+}
+
 fn is_file_of(document: &OpenDocument, named: &str) -> bool {
-    document.path() == Some(Path::new(named))
+    document.path().is_some_and(|path| {
+        path == Path::new(named) || path.to_str().is_some_and(|s| same_file_path(s, named))
+    })
 }
 
 fn matching_file_docs(ws: &WorkspaceState, full_name: &str) -> Result<Vec<DocumentId>, Error> {
