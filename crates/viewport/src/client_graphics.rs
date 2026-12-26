@@ -81,12 +81,11 @@ fn clip_shape(
     plane: SectionClipPlane,
 ) -> Option<ViewportGraphicShape> {
     use ViewportGraphicShape as Shape;
-    let kept = |corner: &ViewportCorner| plane.signed_dist(corner.at) <= 0.0;
+    let is_kept = |corner: &ViewportCorner| plane.signed_dist(corner.at) <= 0.0;
     match shape {
         Shape::Triangles(all) => {
             let all = all.iter().flat_map(|it| clip_triangle(it, plane));
-            let all: Vec<_> = all.collect();
-            (!all.is_empty()).then_some(Shape::Triangles(all))
+            some_left(all).map(Shape::Triangles)
         }
         Shape::Lines {
             segments,
@@ -94,23 +93,24 @@ fn clip_shape(
             width,
         } => {
             let segments = segments.iter().filter_map(|it| clip_segment(*it, plane));
-            let segments: Vec<_> = segments.collect();
-            (!segments.is_empty()).then_some(Shape::Lines {
+            some_left(segments).map(|segments| Shape::Lines {
                 segments,
                 pattern,
                 width,
             })
         }
-        Shape::Points {
-            mut points,
-            mark,
-            size,
-        } => {
-            points.retain(kept);
-            (!points.is_empty()).then_some(Shape::Points { points, mark, size })
+        Shape::Points { points, mark, size } => {
+            let points = points.into_iter().filter(is_kept);
+            some_left(points).map(|points| Shape::Points { points, mark, size })
         }
-        Shape::Label { ref at, .. } => kept(at).then_some(shape),
+        Shape::Label { ref at, .. } => is_kept(at).then_some(shape),
     }
+}
+
+/// A shape without elements is not drawn.
+fn some_left<T>(elements: impl Iterator<Item = T>) -> Option<Vec<T>> {
+    let elements: Vec<T> = elements.collect();
+    (!elements.is_empty()).then_some(elements)
 }
 
 /// Keep the part of the triangle inside the plane, as a fan of zero, one, or two triangles.

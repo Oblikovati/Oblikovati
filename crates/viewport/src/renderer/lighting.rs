@@ -101,38 +101,49 @@ fn kernel_light(
 fn unlit_light(light: &ViewportLight, strength: f64) -> Result<LightHandle, String> {
     let [r, g, b] = light.color.map(|channel| channel * strength);
     let color = Color::new(r, g, b, ColorSpace::Rgb).map_err(|cause| cause.to_string())?;
-    let build = || -> Result<LightHandle, Failure> {
-        Ok(match light.kind {
-            Kind::Directional { direction } => {
-                let direction = unit(direction)?;
-                Handle::new(V3dDirectionalLight::with_direction(
-                    &direction, color, false,
-                )?)
-                .into_upcast()
-            }
-            Kind::Point {
-                position,
-                attenuation,
-            } => {
-                let point = V3dPositionalLight::new(&at(position), color)?;
-                point.set_attenuation(attenuation[0] as f32, attenuation[1] as f32)?;
-                Handle::new(point).into_upcast()
-            }
-            Kind::Spot {
-                position,
-                direction,
-                half_angles: [full, last],
-                attenuation,
-            } => {
-                let spot = V3dSpotLight::with_direction(&at(position), &unit(direction)?, color)?;
-                spot.set_angle((last * 2.) as f32)?;
-                spot.set_concentration((1. - full / last) as f32)?;
-                spot.set_attenuation(attenuation[0] as f32, attenuation[1] as f32)?;
-                Handle::new(spot).into_upcast()
-            }
-        })
+    let built = match light.kind {
+        Kind::Directional { direction } => directional(direction, color),
+        Kind::Point {
+            position,
+            attenuation,
+        } => positional(position, attenuation, color),
+        Kind::Spot {
+            position,
+            direction,
+            half_angles,
+            attenuation,
+        } => spot((position, direction), half_angles, attenuation, color),
     };
-    build().map_err(|cause| cause.to_string())
+    built.map_err(|cause| cause.to_string())
+}
+
+fn directional(direction: [f64; 3], color: Color) -> Result<LightHandle, Failure> {
+    let light = V3dDirectionalLight::with_direction(&unit(direction)?, color, false)?;
+    Ok(Handle::new(light).into_upcast())
+}
+
+fn positional(
+    position: [f64; 3],
+    [constant, linear]: [f64; 2],
+    color: Color,
+) -> Result<LightHandle, Failure> {
+    let light = V3dPositionalLight::new(&at(position), color)?;
+    light.set_attenuation(constant as f32, linear as f32)?;
+    Ok(Handle::new(light).into_upcast())
+}
+
+/// The light is full inside the first half angle and ends at the second one.
+fn spot(
+    (position, direction): ([f64; 3], [f64; 3]),
+    [full, last]: [f64; 2],
+    [constant, linear]: [f64; 2],
+    color: Color,
+) -> Result<LightHandle, Failure> {
+    let light = V3dSpotLight::with_direction(&at(position), &unit(direction)?, color)?;
+    light.set_angle((last * 2.) as f32)?;
+    light.set_concentration((1. - full / last) as f32)?;
+    light.set_attenuation(constant as f32, linear as f32)?;
+    Ok(Handle::new(light).into_upcast())
 }
 
 fn unit([x, y, z]: [f64; 3]) -> Result<Direction3, Failure> {
