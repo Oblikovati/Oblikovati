@@ -270,13 +270,12 @@ fn append_projected_derived(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
 
 fn append_silhouettes_derived(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
     for c in emit.sketch.silhouette_curves() {
-        let pts = c.segments.iter().flat_map(|seg| [seg[0], seg[1]]).collect();
         emit.push(
             c.id,
             SKETCH3_D_ENTITY_SILHOUETTE,
             c.construction,
-            pts,
-            0.0,
+            c.step_points(),
+            c.radius(),
             String::new(),
         )?;
     }

@@ -3,6 +3,9 @@
 //! `PartKernelEvaluator` and `PartReplayCheckpoints` (zero `PartFeatureEvaluator` shims).
 
 pub(crate) mod body_display;
+mod body_outline;
+#[cfg(test)]
+mod body_outline_tests;
 pub(crate) mod body_wire;
 mod datum_pick;
 mod datum_shapes;

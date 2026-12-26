@@ -9,12 +9,15 @@ use super::{
 use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{Error, wire::*};
 use oblikovati_foundation::{DocumentId, DomainError};
-use oblikovati_part::{EvaluatedPart, NamedFaceMesh, PartDocument};
+use oblikovati_part::{EvaluatedPart, PartDocument};
 use oblikovati_sketch::Sketch3D;
-use std::sync::Arc;
+use std::{rc::Rc, sync::Arc};
 
-type HostSilFaceEntry = (Vec<u8>, [f64; 3], Vec<[[f64; 3]; 2]>);
-type HostBodyEntry = (String, Vec<HostSilFaceEntry>);
+/// The outline of a body along a direction: its curves as in [`EvaluatedPart::edge_path`].
+type HostOutline = Rc<dyn Fn([f64; 3]) -> Result<Vec<HostOutlineCurve>, String>>;
+type HostOutlineCurve = (Option<[[f64; 3]; 2]>, Vec<[f64; 3]>);
+/// The name, the keys of the faces, and the outline of a body.
+type HostBodyEntry = (String, Vec<Vec<u8>>, HostOutline);
 type HostPlaneEntry = (Vec<String>, usize, [[f64; 3]; 4]);
 type HostPointEntry = (Vec<String>, [f64; 3]);
 type HostSegmentEntry = (Vec<String>, [[f64; 3]; 2]);
@@ -331,89 +334,40 @@ fn push_work_point(
     points.push((aliases, pt));
 }
 
-fn collect_body_faces(doc: &PartDocument, evaluated: &EvaluatedPart, ctx: &mut BuiltHostContext) {
+fn collect_body_faces(
+    doc: &PartDocument,
+    evaluated: &Arc<EvaluatedPart>,
+    ctx: &mut BuiltHostContext,
+) {
     let mut face_ordinal = 0usize;
     for (body_idx, body) in evaluated.live_body_slots().into_iter().enumerate() {
-        let Ok(meshes) = evaluated.tessellate_body(body, oblikovati_drawing::DISPLAY_MESH) else {
+        let Ok(keys) = evaluated.body_face_keys(body) else {
             continue;
         };
-        let body_name = resolve_body_name(doc, evaluated, body.0, body_idx);
-        let mut sil_faces = Vec::new();
-        for mesh in &meshes {
-            append_mesh_to_context(evaluated, mesh, face_ordinal, (&mut sil_faces, ctx));
+        for key in &keys {
+            append_face(evaluated, key, face_ordinal, ctx);
             face_ordinal += 1;
         }
-        if !sil_faces.is_empty() {
-            ctx.bodies.push((body_name, sil_faces));
-        }
+        let source = Arc::clone(evaluated);
+        let outline: HostOutline = Rc::new(move |direction| {
+            let curves = source.body_outline(body, direction);
+            curves.map_err(|cause| cause.to_string())
+        });
+        let name = resolve_body_name(doc, evaluated, body.0, body_idx);
+        ctx.bodies.push((name, keys, outline));
     }
 }
 
-fn append_mesh_to_context(
-    evaluated: &EvaluatedPart,
-    mesh: &NamedFaceMesh,
-    face_ordinal: usize,
-    (sil_faces, ctx): (&mut Vec<HostSilFaceEntry>, &mut BuiltHostContext),
-) {
-    append_mesh_boundary_includes(mesh, ctx);
-    if let Some([origin, u, v, normal]) = evaluated.planar_face_frame(&mesh.key) {
-        let aliases = face_aliases(&mesh.key, face_ordinal);
-        ctx.planes
-            .push((aliases, face_ordinal, [origin, u, v, normal]));
-        sil_faces.push((mesh.key.clone(), normal, mesh.boundary_segments()));
-        return;
+fn append_face(evaluated: &EvaluatedPart, key: &[u8], ordinal: usize, ctx: &mut BuiltHostContext) {
+    let aliases = face_aliases(key, ordinal);
+    match evaluated.planar_face_frame(key) {
+        Some(frame) => ctx.planes.push((aliases, ordinal, frame)),
+        None => ctx.curved_faces.push(CurvedFace {
+            aliases,
+            ordinal,
+            key: key.to_vec(),
+        }),
     }
-    ctx.curved_faces.push(CurvedFace {
-        aliases: face_aliases(&mesh.key, face_ordinal),
-        ordinal: face_ordinal,
-        key: mesh.key.clone(),
-    });
-    append_curved_mesh_triangles(mesh, sil_faces);
-}
-
-fn append_mesh_boundary_includes(mesh: &NamedFaceMesh, ctx: &mut BuiltHostContext) {
-    for seg in mesh.boundary_segments() {
-        let e_idx = ctx.segments.len();
-        ctx.segments
-            .push((vec![format!("edge:{e_idx}"), format!("edge/{e_idx}")], seg));
-        for pt in seg {
-            let v_idx = ctx.points.len();
-            ctx.points.push((
-                vec![format!("vertex:{v_idx}"), format!("vertex/{v_idx}")],
-                pt,
-            ));
-        }
-    }
-}
-
-fn append_curved_mesh_triangles(mesh: &NamedFaceMesh, sil_faces: &mut Vec<HostSilFaceEntry>) {
-    for tri in &mesh.triangles {
-        let Some(normal) = triangle_normal(tri) else {
-            continue;
-        };
-        let segs = vec![[tri[0], tri[1]], [tri[1], tri[2]], [tri[2], tri[0]]];
-        sil_faces.push((mesh.key.clone(), normal, segs));
-    }
-}
-
-fn triangle_normal(tri: &[[f64; 3]; 3]) -> Option<[f64; 3]> {
-    let u = [
-        tri[1][0] - tri[0][0],
-        tri[1][1] - tri[0][1],
-        tri[1][2] - tri[0][2],
-    ];
-    let v = [
-        tri[2][0] - tri[0][0],
-        tri[2][1] - tri[0][1],
-        tri[2][2] - tri[0][2],
-    ];
-    let c = [
-        u[1] * v[2] - u[2] * v[1],
-        u[2] * v[0] - u[0] * v[2],
-        u[0] * v[1] - u[1] * v[0],
-    ];
-    let len = (c[0] * c[0] + c[1] * c[1] + c[2] * c[2]).sqrt();
-    (len > Sketch3D::DIRECTION_TOL).then(|| [c[0] / len, c[1] / len, c[2] / len])
 }
 
 fn resolve_body_name(

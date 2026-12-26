@@ -120,8 +120,8 @@ impl SpatialStrokes {
             (curve.id, points.ok_or_else(missing_points))
         });
         let silhouettes = sketch.silhouette_curves().iter().flat_map(|curve| {
-            let segments = curve.segments.iter();
-            segments.map(|segment| (curve.id, Ok(segment.to_vec())))
+            let paths = curve.paths();
+            paths.map(|path| (curve.id, Ok(path)))
         });
         let on_surfaces = intersections.chain(on_faces).chain(projected);
         on_surfaces.chain(included).chain(silhouettes).collect()

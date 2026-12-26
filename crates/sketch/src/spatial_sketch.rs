@@ -52,9 +52,7 @@ mod planar_link;
 pub use planar_link::SpatialSketchPlanarPointLink;
 #[path = "spatial_sketch_silhouette.rs"]
 mod silhouette;
-pub use silhouette::{
-    SilhouetteFaceInput, SpatialSketchSilhouetteCurve, compute_silhouette_segments,
-};
+pub use silhouette::{SpatialSilhouetteArc, SpatialSketchSilhouetteCurve};
 #[path = "spatial_sketch_equation_curve.rs"]
 mod equation_curve;
 pub use equation_curve::{

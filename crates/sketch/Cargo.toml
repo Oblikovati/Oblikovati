@@ -32,7 +32,6 @@ martensite-tkg3d.workspace = true
 martensite-tkgeomalgo.workspace = true
 martensite-tkgeombase.workspace = true
 martensite-tkmath.workspace = true
-martensite-tkmesh.workspace = true
 martensite-tkservice.workspace = true
 martensite-tktopalgo.workspace = true
 martensite-tkv3d.workspace = true

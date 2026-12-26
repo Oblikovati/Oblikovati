@@ -6,11 +6,17 @@
 use oblikovati_api::wire::*;
 use oblikovati_sketch::Sketch3D;
 use serde_json::json;
+use std::rc::Rc;
 
 mod common;
 use common::WireFixture;
 
-type TestBody = (String, Vec<(Vec<u8>, [f64; 3], Vec<[[f64; 3]; 2]>)>);
+type OutlinePart = (Option<[[f64; 3]; 2]>, Vec<[f64; 3]>);
+type TestBody = (
+    String,
+    Vec<Vec<u8>>,
+    Rc<dyn Fn([f64; 3]) -> Result<Vec<OutlinePart>, String>>,
+);
 type TestSegment = (Vec<String>, [[f64; 3]; 2]);
 
 /// A part with one empty 3D sketch.
@@ -20,27 +26,11 @@ fn fixture_with_sketch() -> WireFixture {
     fx
 }
 
-/// Two faces (top and side) of a 2 x 2 x 1 box named `BoxBody`.
+/// The faces of a 2 x 2 x 1 box named `BoxBody`, and one line of its outline.
 fn box_body() -> Vec<TestBody> {
-    let top = vec![
-        [[0.0, 0.0, 1.0], [2.0, 0.0, 1.0]],
-        [[2.0, 0.0, 1.0], [2.0, 2.0, 1.0]],
-        [[2.0, 2.0, 1.0], [0.0, 2.0, 1.0]],
-        [[0.0, 2.0, 1.0], [0.0, 0.0, 1.0]],
-    ];
-    let side = vec![
-        [[0.0, 0.0, 1.0], [2.0, 0.0, 1.0]],
-        [[2.0, 0.0, 1.0], [2.0, 0.0, 0.0]],
-        [[2.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
-        [[0.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
-    ];
-    vec![(
-        "BoxBody".into(),
-        vec![
-            (b"top".to_vec(), [0.0, 0.0, 1.0], top),
-            (b"side".to_vec(), [0.0, -1.0, 0.0], side),
-        ],
-    )]
+    let faces = vec![b"top".to_vec(), b"side".to_vec()];
+    let outline = |_| Ok(vec![(None, vec![[0.0, 0.0, 1.0], [2.0, 0.0, 1.0]])]);
+    vec![("BoxBody".into(), faces, Rc::new(outline))]
 }
 
 fn silhouette_request() -> Vec<u8> {
@@ -140,14 +130,7 @@ fn sketch3d_on_face_constraint_persists_on_the_point() {
 #[test]
 fn sketch3d_include_resolves_only_host_minted_edge_and_vertex_aliases() {
     let mut fx = fixture_with_sketch();
-    let bodies = vec![(
-        "Body".to_owned(),
-        vec![(
-            b"f".to_vec(),
-            [0.0, 0.0, 1.0],
-            vec![[[0.0; 3], [1.0, 0.0, 0.0]]],
-        )],
-    )];
+    let bodies = box_body();
     let segments = vec![(
         vec!["edge:0".to_owned()],
         [[0.0, 5.0, 0.0], [1.0, 5.0, 0.0]],
@@ -189,7 +172,8 @@ fn sketch3d_intersection_pairs_all_first_and_second_set_refs() {
 fn sketch3d_silhouette_checks_all_face_refs_for_named_body() {
     let mut fx = fixture_with_sketch();
     let mut bodies = box_body();
-    bodies.push(("SecondBody".into(), bodies[0].1.clone()));
+    let (_, faces, outline) = bodies[0].clone();
+    bodies.push(("SecondBody".into(), faces, outline));
     let body = json!({
         "sketchIndex": 0, "kind": "silhouette",
         "faceRefs": ["face:0", "SecondBody"], "viewDir": [0.0, 0.0, 1.0]

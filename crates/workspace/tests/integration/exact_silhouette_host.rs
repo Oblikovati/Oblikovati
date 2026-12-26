@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! `sketch.projectSilhouette` gives exact curves on the plane of the sketch (#4397).
+//! `sketch.projectSilhouette` gives exact curves on the plane of the sketch, and the silhouette of a
+//! 3D sketch gives the same exact curves in space (#4397).
 
 use super::{
     host_caller::{call, call_err},
@@ -108,8 +109,7 @@ fn the_edges_of_a_cylinder_face_come_with_include_boundary() {
     });
 }
 
-#[test]
-fn a_sphere_gives_one_circle() {
+fn sphere(check: impl FnOnce(&dyn Caller)) {
     let entities = [
         json!({"sketchIndex": 0, "kind": "arc", "points": [[0, 0], [0, -1.5], [0, 1.5]], "ccw": true}),
         json!({"sketchIndex": 0, "kind": "line", "points": [[0, 1.5], [0, -1.5]]}),
@@ -119,11 +119,83 @@ fn a_sphere_gives_one_circle() {
             json!({"sketchIndex": 0, "axisRef": format!("entity/{axis}"), "angle": "360 deg"});
         json!({"kind": "revolve", "args": args})
     };
-    with_part(&entities, revolve, |host| {
+    with_part(&entities, revolve, check);
+}
+
+#[test]
+fn a_sphere_gives_one_circle() {
+    sphere(|host| {
         let curves = outline(host, "xz", json!({"faceRef": "all"}));
         assert_eq!(curves.len(), 1, "{curves:?}");
         assert_eq!(curves[0]["kind"], "circle");
         let radius = curves[0]["radius"].as_f64().unwrap();
         assert!((radius - 1.5).abs() < 1e-9, "{radius}");
+    });
+}
+
+/// The silhouette of all bodies along `direction` as the entity of a new 3D sketch.
+fn space_outline(host: &dyn Caller, direction: [f64; 3]) -> Value {
+    let sketch = call(host, METHOD_SKETCH3_D_CREATE, json!({}))["sketchIndex"].clone();
+    let request = json!({"sketchIndex": sketch, "kind": "silhouette", "viewDir": direction});
+    call(host, METHOD_SKETCH3_D_ADD_SURFACE_CURVE, request);
+    let listed = call(
+        host,
+        METHOD_SKETCH3_D_ENTITIES,
+        json!({ "sketchIndex": sketch }),
+    );
+    listed["entities"][0].clone()
+}
+
+fn space_points(entity: &Value) -> Vec<[f64; 3]> {
+    serde_json::from_value(entity["points"].clone()).expect("points")
+}
+
+#[test]
+fn a_cylinder_gives_two_lines_in_space() {
+    cylinder(|host| {
+        let points = space_points(&space_outline(host, [0.0, 1.0, 0.0]));
+        assert_eq!(points.len(), 4, "{points:?}");
+        for [x, y, z] in points {
+            assert!((x.abs() - 1.0).abs() < 1e-9 && y.abs() < 1e-9, "[{x}, {y}]");
+            assert!(z.abs() < 1e-9 || (z - 2.0).abs() < 1e-9, "{z}");
+        }
+    });
+}
+
+#[test]
+fn a_sphere_gives_one_circle_in_space() {
+    sphere(|host| {
+        let circle = space_outline(host, [0.0, 1.0, 1.0]);
+        let radius = circle["radius"].as_f64().expect("the radius of one circle");
+        assert!((radius - 1.5).abs() < 1e-9, "{radius}");
+        for [x, y, z] in space_points(&circle) {
+            assert!((x.hypot(y).hypot(z) - 1.5).abs() < 1e-9 && (y + z).abs() < 1e-9);
+        }
+    });
+}
+
+#[test]
+fn the_short_names_of_edges_and_vertices_give_exact_entities() {
+    cylinder(|host| {
+        call(host, METHOD_SKETCH3_D_CREATE, json!({}));
+        let include = |reference: &str| {
+            let request = json!({"sketchIndex": 0, "refs": [reference]});
+            call(host, METHOD_SKETCH3_D_INCLUDE, request)["healthy"].clone()
+        };
+        for reference in ["edge:0", "edge/1", "edge:2", "vertex:0", "vertex/1"] {
+            assert_eq!(include(reference), true, "{reference}");
+        }
+        for reference in ["edge:3", "vertex:2"] {
+            assert_eq!(include(reference), false, "{reference}: expected no entity");
+        }
+        let listed = call(host, METHOD_SKETCH3_D_ENTITIES, json!({"sketchIndex": 0}));
+        let entities = listed["entities"].as_array().unwrap().iter();
+        let circles = entities.filter(|it| it["kind"] == "circle");
+        let radii: Vec<_> = circles.map(|it| it["radius"].as_f64().unwrap()).collect();
+        assert_eq!(radii.len(), 2, "{listed}");
+        assert!(
+            radii.iter().all(|radius| (radius - 1.0).abs() < 1e-9),
+            "{radii:?}"
+        );
     });
 }

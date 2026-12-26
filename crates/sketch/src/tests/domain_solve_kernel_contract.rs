@@ -257,7 +257,6 @@ fn martensite_kernel_measures_curves_picks_regions_splines_and_projections() {
         .expect("rectangle region");
     assert!((picked.measure.area - 40.0).abs() < 1e-4);
     assert!((picked.measure.perimeter - 28.0).abs() < 1e-4);
-    assert!(!picked.triangles.is_empty());
 
     let ray = SketchKernelService::project_ray_to_plane(
         SketchPlane::xy(),

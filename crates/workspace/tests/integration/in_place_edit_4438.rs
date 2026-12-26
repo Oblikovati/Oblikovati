@@ -2,6 +2,7 @@
 //! A component is edited in its assembly on several levels, and Undo goes through the levels (#4438).
 
 use crate::{
+    assembly_positioning_host::Bench as MatedCubes,
     host_caller::call,
     mass_rollup_host::{IDENTITY, at_x, create_block_part, create_document, place},
     seq_guids::SeqGuids,
@@ -168,6 +169,28 @@ fn an_edit_of_the_part_changes_the_top_assembly() {
     bench.grow_part();
     // The part is in the top assembly two times; the new block is 3 x 2 x 2.
     assert_near([bench.top_volume()], [before + 24.0]);
+}
+
+/// The second cube stands on the first one, and the edit makes the first one taller.
+#[test]
+fn a_mate_follows_the_part_that_is_edited_in_place() {
+    let mut bench = MatedCubes::open();
+    bench.stack(0.0);
+    bench.assert_second_at([5.0, 3.0, 1.0]);
+    let grounded = bench.cubes[0];
+    bench.workspace.edit_in_place(&[grounded]).unwrap();
+    let taller = json!({"name": "size", "expression": "25 mm"});
+    bench.call(METHOD_PARAMETERS_SET, taller);
+    bench.workspace.return_to_parent().unwrap();
+    bench.assert_second_at([5.0, 3.0, 2.5]);
+    let listed = bench.call(METHOD_ASSEMBLY_CONSTRAINTS_LIST, json!({}));
+    assert_eq!(listed["constraints"][0]["health"], "healthy", "{listed}");
+    // Undo takes back the return, the size, and the edit in place.
+    for _ in 0..3 {
+        bench.call(METHOD_TRANSACTION_UNDO, json!({}));
+    }
+    assert_eq!(bench.workspace.in_place_depth(), 0);
+    bench.assert_second_at([5.0, 3.0, 1.0]);
 }
 
 #[test]
