@@ -86,21 +86,36 @@ fn collect_property_records(
 }
 
 fn decode_property_value(rec: &PropertyRecipe) -> Result<VariantValue, PackageCodecError> {
-    let parsed = match rec.kind.as_str() {
-        "boolean" => parse_bool(&rec.value).map(VariantValue::Boolean),
-        "integer" => rec.value.parse().ok().map(VariantValue::Integer),
-        "double" => rec
-            .value
-            .parse::<f64>()
-            .ok()
-            .filter(|v| v.is_finite())
-            .map(VariantValue::Double),
-        "string" => Some(VariantValue::String(rec.value.clone())),
-        "bytes" => Some(decode_bytes_property(&rec.name, &rec.value)?),
+    decode_variant_value(
+        &format!("property {}/{}", rec.set, rec.name),
+        &rec.kind,
+        &rec.value,
+    )
+}
+
+pub(crate) fn decode_variant_value(
+    label: &str,
+    kind: &str,
+    value: &str,
+) -> Result<VariantValue, PackageCodecError> {
+    let parsed = match kind {
+        "boolean" => parse_bool(value).map(VariantValue::Boolean),
+        "integer" => value.parse().ok().map(VariantValue::Integer),
+        "double" => parse_finite_f64(value).map(VariantValue::Double),
+        "string" => Some(VariantValue::String(value.to_owned())),
+        "bytes" => Some(decode_bytes_property(label, value)?),
         _ => None,
     };
-    parsed
-        .ok_or_else(|| PackageCodecError::new(format!("property {}/{} with value {:?}: expected type boolean, integer, double, string, or bytes, not {:?}", rec.set, rec.name, rec.value, rec.kind)))
+    let msg = || {
+        format!(
+            "{label} with value {value:?}: expected type boolean, integer, double, string, or bytes, not {kind:?}"
+        )
+    };
+    parsed.ok_or_else(|| PackageCodecError::new(msg()))
+}
+
+fn parse_finite_f64(value: &str) -> Option<f64> {
+    value.parse::<f64>().ok().filter(|v| v.is_finite())
 }
 
 fn decode_bytes_property(name: &str, value: &str) -> Result<VariantValue, PackageCodecError> {
@@ -110,7 +125,9 @@ fn decode_bytes_property(name: &str, value: &str) -> Result<VariantValue, Packag
     )))
 }
 
-fn encode_property_value(val: &VariantValue) -> Result<(&'static str, String), PackageCodecError> {
+pub(crate) fn encode_property_value(
+    val: &VariantValue,
+) -> Result<(&'static str, String), PackageCodecError> {
     match val {
         VariantValue::Boolean(b) => Ok(("boolean", b.to_string())),
         VariantValue::Integer(i) => Ok(("integer", i.to_string())),

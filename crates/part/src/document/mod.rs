@@ -82,7 +82,6 @@ pub(crate) struct PartExtras {
     pub(crate) next_collection_id: u64,
     pub(crate) preview_picture: Option<Vec<u8>>,
     pub(crate) preview_picture_raw: Option<Value>,
-    pub(crate) attributes_raw: Option<Value>,
     pub(crate) preserved_package: Option<RawDocumentPackage>,
 }
 
@@ -200,10 +199,6 @@ impl PartDocument {
 
     pub(crate) fn preview_picture_raw(&self) -> Option<&Value> {
         self.extras.preview_picture_raw.as_ref()
-    }
-
-    pub(crate) fn attributes_raw(&self) -> Option<&Value> {
-        self.extras.attributes_raw.as_ref()
     }
 
     pub(crate) fn preserved_package(&self) -> Option<&RawDocumentPackage> {

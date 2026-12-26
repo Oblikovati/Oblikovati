@@ -55,7 +55,6 @@ pub(super) struct RestoredBaseMetadata {
     pub(super) named_views: NamedViews,
     pub(super) preview_picture: Option<Vec<u8>>,
     pub(super) preview_picture_raw: Option<Value>,
-    pub(super) attributes_raw: Option<Value>,
 }
 
 pub(super) fn restore_into_base(
@@ -72,7 +71,6 @@ pub(super) fn restore_into_base(
         named_views: restore_named_views(pkg)?,
         preview_picture,
         preview_picture_raw,
-        attributes_raw: pkg.root().get("attributes").cloned(),
     })
 }
 
@@ -84,6 +82,7 @@ fn populate_base_metadata(
     meta.display_name = pkg.manifest().display_name.clone();
     meta.sub_type = pkg.manifest().sub_type.clone();
     meta.properties = read_document_properties(pkg)?;
+    meta.attributes = pkg.read_document_attributes()?;
     meta.interests = restore_interests(pkg)?;
     meta.attachments = restore_attachments(pkg)?;
     meta.resources = restore_resources(pkg)?;
@@ -96,17 +95,17 @@ pub(super) fn capture_from_base(
     named_views: &NamedViews,
     preview_picture: Option<&[u8]>,
     preview_picture_raw: Option<&Value>,
-    attributes_raw: Option<&Value>,
 ) -> Result<RawDocumentPackage, PackageCodecError> {
     let mut root = pkg.root().clone();
     write_base_sections(&mut root, base, properties)?;
     write_named_views(&mut root, named_views)?;
     write_preview_picture(&mut root, preview_picture, preview_picture_raw);
-    write_attributes(&mut root, attributes_raw);
     let mut manifest = pkg.manifest().clone();
     manifest.display_name = base.metadata().display_name.clone();
     manifest.sub_type = base.metadata().sub_type.clone();
-    RawDocumentPackage::from_parts(manifest, root)
+    let mut out = RawDocumentPackage::from_parts(manifest, root)?;
+    out.write_document_attributes(&base.metadata().attributes)?;
+    Ok(out)
 }
 
 fn write_base_sections(
@@ -280,12 +279,6 @@ fn write_preview_picture(root: &mut Mapping, preview: Option<&[u8]>, raw: Option
         root.insert("previewPicture".into(), val.clone());
     } else if let Some(bytes) = preview {
         root.insert("previewPicture".into(), STANDARD.encode(bytes).into());
-    }
-}
-
-fn write_attributes(root: &mut Mapping, attributes_raw: Option<&Value>) {
-    if let Some(raw) = attributes_raw {
-        root.insert("attributes".into(), raw.clone());
     }
 }
 

@@ -62,7 +62,6 @@ impl DocumentPackageCodec for PartDocument {
             self.named_views(),
             self.preview_picture(),
             self.preview_picture_raw(),
-            self.attributes_raw(),
         )?;
         write_point_clouds(&mut pkg, self.point_clouds())?;
         Ok(pkg)
@@ -253,7 +252,6 @@ fn apply_meta_sections(
     extras.named_views = meta.named_views;
     extras.preview_picture = meta.preview_picture;
     extras.preview_picture_raw = meta.preview_picture_raw;
-    extras.attributes_raw = meta.attributes_raw;
     extras.preserved_package = Some(preserved);
 }
 

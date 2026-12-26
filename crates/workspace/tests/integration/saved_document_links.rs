@@ -213,6 +213,83 @@ fn replace_reference_matches_paths_across_slash_separators() {
     });
 }
 
+#[test]
+fn attributes_stay_after_save_close_and_open_for_all_document_types() {
+    on_host(|host| {
+        for (kind, ext) in [
+            ("part", "opd"),
+            ("assembly", "oam"),
+            ("drawing", "odw"),
+            ("presentation", "ord"),
+        ] {
+            let path = format!("/work/attrs_{kind}.{ext}");
+            let doc = create(host, kind, &format!("attrs_{kind}"));
+            let cases = [
+                ("flag", json!({"type": "boolean", "value": true}), ""),
+                ("count", json!({"type": "integer", "value": 7}), ""),
+                ("ratio", json!({"type": "double", "value": 2.5}), ""),
+                ("note", json!({"type": "string", "value": "hello"}), ""),
+                ("blob", json!({"type": "bytes", "value": "AQID"}), "face/1"),
+            ];
+            for (name, value, target) in &cases {
+                let mut args =
+                    json!({"document": doc, "set": "probe", "name": name, "value": value});
+                if !target.is_empty() {
+                    args["target"] = json!(target);
+                }
+                call(host, METHOD_ATTRIBUTES_SET, args);
+            }
+            save_as(host, doc, &path);
+            let reopened = reopen(host, &path);
+            let listed = call(host, METHOD_ATTRIBUTES_LIST, json!({"document": reopened}));
+            let rows = listed["attributes"].as_array().expect("attributes");
+            assert_eq!(rows.len(), 4, "{kind}: {rows:?}");
+            assert!(
+                rows.iter()
+                    .any(|r| r["name"] == "note" && r["value"]["value"] == "hello")
+            );
+            let entity_listed = call(
+                host,
+                METHOD_ATTRIBUTES_LIST,
+                json!({"document": reopened, "target": "face/1"}),
+            );
+            let entity_rows = entity_listed["attributes"]
+                .as_array()
+                .expect("entity attrs");
+            assert_eq!(entity_rows.len(), 1, "{kind}: {entity_rows:?}");
+            assert_eq!(entity_rows[0]["name"], "blob");
+
+            // Modify and delete, then verify after another save/close/reopen.
+            call(
+                host,
+                METHOD_ATTRIBUTES_SET,
+                json!({"document": reopened, "set": "probe", "name": "note", "value": {"type": "string", "value": "updated"}}),
+            );
+            call(
+                host,
+                METHOD_ATTRIBUTES_DELETE,
+                json!({"document": reopened, "set": "probe", "name": "flag"}),
+            );
+            save_as(host, reopened, &path);
+            let reopened2 = reopen(host, &path);
+            let listed2 = call(host, METHOD_ATTRIBUTES_LIST, json!({"document": reopened2}));
+            let rows2 = listed2["attributes"].as_array().expect("attributes");
+            assert_eq!(rows2.len(), 3, "{kind}: {rows2:?}");
+            assert!(
+                rows2
+                    .iter()
+                    .any(|r| r["name"] == "note" && r["value"]["value"] == "updated")
+            );
+            assert!(!rows2.iter().any(|r| r["name"] == "flag"));
+            call(
+                host,
+                METHOD_DOCUMENTS_CLOSE,
+                json!({"id": reopened2, "force": true}),
+            );
+        }
+    });
+}
+
 fn property(host: &dyn Caller, name: &str) -> Option<Value> {
     let listed = call(
         host,

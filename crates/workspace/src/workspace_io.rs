@@ -170,15 +170,22 @@ fn open_presentation(
     guids: &mut dyn GuidSource,
     undo: usize,
 ) -> Result<OpenDocument, WorkspaceError> {
-    let doc = PresentationDocument::from_package(id, pkg.clone());
+    let mut doc = PresentationDocument::from_package(id, pkg.clone());
+    restore_presentation_metadata(&mut doc, pkg)?;
     let identity = restore_identity(pkg, version, guids)?;
-    Ok(OpenDocument::Presentation(Box::new(DocumentSession::new(
-        doc,
-        Some(path),
-        identity,
-        undo,
-        true,
-    ))))
+    let session = DocumentSession::new(doc, Some(path), identity, undo, true);
+    Ok(OpenDocument::Presentation(Box::new(session)))
+}
+
+fn restore_presentation_metadata(
+    doc: &mut PresentationDocument,
+    pkg: &RawDocumentPackage,
+) -> Result<(), WorkspaceError> {
+    let meta = doc.base_mut().metadata_mut();
+    meta.properties = oblikovati_storage::read_document_properties(pkg).map_err(codec_err)?;
+    meta.attributes = pkg.read_document_attributes().map_err(codec_err)?;
+    doc.base_mut().mark_clean();
+    Ok(())
 }
 
 /// Encode `doc` into a stamped [`RawDocumentPackage`], returning the next [`FileIdentity`] and bytes.
@@ -230,15 +237,24 @@ pub(crate) fn encode_domain_package(
         OpenDocument::Part(s) => s.document().encode_package().map_err(codec_err)?,
         OpenDocument::Assembly(s) => AssemblyCodec::encode(s.document()).map_err(codec_err)?,
         OpenDocument::Drawing(s) => DrawingCodec::encode(s.document(), views).map_err(codec_err)?,
-        OpenDocument::Presentation(s) => encode_presentation_pkg(s),
+        OpenDocument::Presentation(s) => encode_presentation_pkg(s)?,
     })
 }
 
-fn encode_presentation_pkg(s: &DocumentSession<PresentationDocument>) -> RawDocumentPackage {
-    s.document()
+fn encode_presentation_pkg(
+    s: &DocumentSession<PresentationDocument>,
+) -> Result<RawDocumentPackage, WorkspaceError> {
+    let mut pkg = s
+        .document()
         .preserved_package()
         .cloned()
-        .unwrap_or_else(|| RawDocumentPackage::empty(DocumentKind::Presentation, s.display_name()))
+        .unwrap_or_else(|| RawDocumentPackage::empty(DocumentKind::Presentation, s.display_name()));
+    let meta = s.document().base().metadata();
+    oblikovati_storage::write_document_properties(pkg.root_mut(), &meta.properties)
+        .map_err(codec_err)?;
+    pkg.write_document_attributes(&meta.attributes)
+        .map_err(codec_err)?;
+    Ok(pkg)
 }
 
 pub(crate) fn resolve_referenced_model_path(

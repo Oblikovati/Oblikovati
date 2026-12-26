@@ -5,6 +5,7 @@
 mod atomic;
 mod binary_text;
 mod corliss_framing;
+mod document_attributes;
 mod document_properties;
 mod embedded_file;
 mod file_access;

@@ -44,6 +44,8 @@ impl AssemblyCodec {
             .insert("model".into(), YamlValue::Mapping(model));
         write_document_properties(pkg.root_mut(), &doc.base().metadata().properties)
             .map_err(|e| codec_err("properties", e))?;
+        pkg.write_document_attributes(&doc.base().metadata().attributes)
+            .map_err(|e| codec_err("attributes", e))?;
         write_express_stream(pkg, doc.express_view())
     }
 
@@ -133,6 +135,9 @@ fn restored_base(id: DocumentId, pkg: &RawDocumentPackage) -> Result<DocumentBas
     let mut base = DocumentBase::new(id, pkg.manifest().display_name.clone());
     base.metadata_mut().properties =
         read_document_properties(pkg).map_err(|e| codec_err("properties", e))?;
+    base.metadata_mut().attributes = pkg
+        .read_document_attributes()
+        .map_err(|e| codec_err("attributes", e))?;
     base.mark_clean();
     Ok(base)
 }
