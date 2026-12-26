@@ -4,7 +4,9 @@
 use crate::{
     document::AssemblyDocument,
     eval::ComponentSnapshotRegistry,
-    positioning::{directed_axis, extras::ConstraintExtras, mate_sense, snapped_kind},
+    positioning::{
+        GeometrySource, directed_axis, extras::ConstraintExtras, mate_sense, snapped_kind,
+    },
     slices::wire::{decode_json, wire_err},
 };
 use oblikovati_api::wire::*;
@@ -112,7 +114,10 @@ fn angle(
     let solution = match args.solution.as_str() {
         "" | "undirected" => "",
         "directed" => {
-            extras.about = Some(directed_axis(doc, components, [&args.a, &args.b])?);
+            extras.about = Some(directed_axis(
+                &GeometrySource::new(doc, components),
+                [&args.a, &args.b],
+            )?);
             "directed"
         }
         "reference-vector" => {
@@ -178,7 +183,11 @@ fn snap(
     json: &str,
 ) -> Draft {
     let args: SnapConstraintArgs = decode_json(method, json)?;
-    let kind = snapped_kind(doc, components, [&args.a, &args.b], &args.prefer)?;
+    let kind = snapped_kind(
+        &GeometrySource::new(doc, components),
+        [&args.a, &args.b],
+        &args.prefer,
+    )?;
     let (prefix, solution) = match kind {
         "flush" => ("Flush", ""),
         "insert" => ("Insert", "opposed"),

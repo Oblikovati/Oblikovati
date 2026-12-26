@@ -5,7 +5,9 @@
 use super::{AssemblySources, RelationshipKey, RelationshipRequest};
 use crate::{
     document::AssemblyDocument,
-    positioning::{JointModel, JointVariable, extras::JointExtras, joint_variables},
+    positioning::{
+        GeometrySource, JointModel, JointVariable, extras::JointExtras, joint_variables,
+    },
 };
 use oblikovati_api::wire::JointInfo;
 use oblikovati_foundation::DomainError;
@@ -30,7 +32,8 @@ pub(super) fn store_frames(
         let row = state.joints.iter().find(|row| row.id == id).cloned();
         (row, extras)
     });
-    let checked = row.map(|row| JointModel::resolve(doc, &sources.components, &row, &extras));
+    let source = GeometrySource::new(doc, &sources.components);
+    let checked = row.map(|row| JointModel::resolve(&source, &row, &extras));
     checked.transpose().map(drop)
 }
 

@@ -9,7 +9,7 @@ use super::{
     pose::{Pose, direction_in_component, point_in_component},
     primitive::{Form, Primitive},
     relation::{Relation, RelationId},
-    resolve::{Anchor, resolve},
+    resolve::{Anchor, GeometrySource},
     state::Placements,
     vector::{Vec3, dot, minus, scaled, signed_angle},
 };
@@ -55,7 +55,7 @@ pub(crate) fn joint_frame(
     let state = doc.wire_state();
     let row = state.joints.iter().find(|row| row.id == id)?;
     let extras = state.joint_extras.get(&id).cloned().unwrap_or_default();
-    let model = JointModel::resolve(doc, components, row, &extras).ok()?;
+    let model = JointModel::resolve(&GeometrySource::new(doc, components), row, &extras).ok()?;
     Some(model.frame(&Placements::read(doc).ok()?))
 }
 
@@ -71,21 +71,16 @@ pub(crate) fn joint_freedom(kind: &str) -> i64 {
 
 impl JointModel {
     pub(crate) fn resolve(
-        doc: &AssemblyDocument,
-        components: &ComponentSnapshotRegistry,
+        source: &GeometrySource<'_>,
         row: &JointInfo,
         extras: &JointExtras,
     ) -> Result<Self, DomainError> {
-        let mut a = resolve(doc, components, &row.a)?;
-        let mut b = resolve(doc, components, &row.b)?;
+        let mut a = source.anchor(&row.a)?;
+        let mut b = source.anchor(&row.b)?;
         require_two_bodies(&row.name, a.body, b.body)?;
         let one = [row.origin_one_x_offset, row.origin_one_y_offset];
         let two = [row.origin_two_x_offset, row.origin_two_y_offset];
-        let frames = OriginFrames {
-            doc,
-            components,
-            extras,
-        };
+        let frames = OriginFrames { source, extras };
         a.primitive = frames.placed(a, one, 0)?;
         b.primitive = frames.placed(b, two, 1)?;
         if extras.inverted {

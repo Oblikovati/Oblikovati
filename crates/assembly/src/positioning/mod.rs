@@ -38,6 +38,6 @@ pub(crate) use joint::{
 pub(crate) use model::Pin;
 pub(crate) use pose::{Pose, placed_point, point_in_component};
 pub(crate) use primitive::Primitive;
-pub(crate) use resolve::resolve;
+pub(crate) use resolve::GeometrySource;
 pub(crate) use settle::{Change, HEALTHY, Travel, settle};
 pub(crate) use snap::snapped_kind;

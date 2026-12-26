@@ -7,7 +7,7 @@ use super::{
     pose::{Pose, direction_in_component},
     primitive::{Form, Primitive},
     relation::{self, MateSense, Relation, RelationId},
-    resolve::{Anchor, resolve},
+    resolve::{Anchor, GeometrySource},
     vector::{Vec3, cross, dot, unit, unit_beside},
 };
 use crate::{document::AssemblyDocument, document_ops::doc_err, eval::ComponentSnapshotRegistry};
@@ -18,16 +18,15 @@ use std::f64::consts::TAU;
 /// Build the equations of `row` on the present geometry of its components. A custom constraint has
 /// no equations, because an add-in solves it.
 pub(crate) fn constraint_relation(
-    doc: &AssemblyDocument,
-    components: &ComponentSnapshotRegistry,
+    source: &GeometrySource<'_>,
     row: &AssemblyConstraintInfo,
     extras: &ConstraintExtras,
 ) -> Result<Relation, DomainError> {
-    let a = resolve(doc, components, &row.a)?;
-    let b = resolve(doc, components, &row.b)?;
+    let a = source.anchor(&row.a)?;
+    let b = source.anchor(&row.b)?;
     require_two_bodies(&row.name, a.body, b.body)?;
     let third = match &extras.third {
-        Some(reference) => Some(resolve(doc, components, reference)?),
+        Some(reference) => Some(source.anchor(reference)?),
         None => None,
     };
     let base = Relation::new(RelationId::Constraint(row.id), a, b, Vec::new());
@@ -117,11 +116,11 @@ fn angle(
 /// The axis of a new directed angle in the frame of the side `a`: square to both directions. Two
 /// parallel directions do not have one, thus the axis is one that the components can turn about.
 pub(crate) fn directed_axis(
-    doc: &AssemblyDocument,
-    components: &ComponentSnapshotRegistry,
+    source: &GeometrySource<'_>,
     [a, b]: [&ConstraintGeomRef; 2],
 ) -> Result<[f64; 3], DomainError> {
-    let sides = [resolve(doc, components, a)?, resolve(doc, components, b)?];
+    let (doc, components) = (source.doc, source.components);
+    let sides = [source.anchor(a)?, source.anchor(b)?];
     let pose = super::state::pose_of(doc, sides[0].body)?;
     let far: Pose = super::state::pose_of(doc, sides[1].body)?;
     let first = sides[0].primitive.placed(&pose);

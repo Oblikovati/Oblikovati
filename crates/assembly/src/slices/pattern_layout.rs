@@ -6,7 +6,7 @@ use crate::{
     document::AssemblyDocument,
     document_ops::StoredWirePattern,
     eval::ComponentSnapshotRegistry,
-    positioning::{Pose, Primitive, placed_point, resolve, vector::Vec3},
+    positioning::{GeometrySource, Pose, Primitive, placed_point, vector::Vec3},
     slices::{
         AssemblyCommandSlice, AssemblySources,
         pattern_components::{fit_elements, places_beside, pose_of, require_seeds},
@@ -275,7 +275,8 @@ pub(super) fn placements(
     if let Some(followed) = layout.followed() {
         return followed_places(doc, components, &base, followed);
     }
-    let shape = |reference: &ConstraintGeomRef| placed_shape(doc, components, reference);
+    let source = GeometrySource::new(doc, components);
+    let shape = |reference: &ConstraintGeomRef| placed_shape(&source, reference);
     let args = pattern_args(layout, &shape)?;
     let turned = compute_pattern_transforms(&args, &base)?;
     let PatternLayout::Circular {
@@ -394,15 +395,14 @@ fn kept_upright(base: &Pose, turned: &Pose, point: Vec3) -> Pose {
 
 /// The geometry of a reference in the assembly.
 fn placed_shape(
-    doc: &AssemblyDocument,
-    components: &ComponentSnapshotRegistry,
+    source: &GeometrySource<'_>,
     reference: &ConstraintGeomRef,
 ) -> Result<Primitive, DomainError> {
-    let anchor = resolve(doc, components, reference)?;
+    let anchor = source.anchor(reference)?;
     if anchor.body == 0 {
         return Ok(anchor.primitive);
     }
-    Ok(anchor.primitive.placed(&pose_of(doc, anchor.body)?))
+    Ok(anchor.primitive.placed(&pose_of(source.doc, anchor.body)?))
 }
 
 fn direction(shape: &Primitive, reversed: bool) -> Result<Vec3, DomainError> {

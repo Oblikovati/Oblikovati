@@ -6,7 +6,7 @@ use super::AssemblyDocument;
 use crate::document_ops::doc_err;
 use oblikovati_api::wire::ConstraintGeomRef;
 use oblikovati_foundation::{Document, DomainError};
-use oblikovati_part::{PartDocument, PartEvaluationService, PartFeatureGraph, ReferenceShape};
+use oblikovati_part::{EvaluatedPart, PartDocument, PartEvaluationService, PartFeatureGraph};
 
 impl AssemblyDocument {
     /// A part with the identity, the parameters, the sketches, and the work features of this
@@ -83,11 +83,11 @@ impl AssemblyDocument {
                 .any(is_own)
     }
 
-    /// The geometry of a work feature of this assembly, such as `plane/4`.
-    pub(crate) fn work_shape(&self, entity: &str) -> Result<ReferenceShape, DomainError> {
+    /// The work features of this assembly with their geometry, such as `plane/4`. This copies and
+    /// solves all sketches, thus a caller keeps the result.
+    pub(crate) fn evaluate_work_features(&self) -> Result<EvaluatedPart, DomainError> {
         let mut part = self.lend_part()?;
-        let evaluated = PartEvaluationService::new().evaluate(&mut part)?;
-        evaluated.reference_shape(entity)
+        PartEvaluationService::new().evaluate(&mut part)
     }
 
     fn work_features(&self) -> Result<PartFeatureGraph, DomainError> {

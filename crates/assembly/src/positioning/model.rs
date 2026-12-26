@@ -6,6 +6,7 @@ use super::{
     constraint::constraint_relation,
     joint::{JointModel, JointVariable},
     relation::{Relation, RelationId},
+    resolve::GeometrySource,
     state::Placements,
 };
 use crate::{document::AssemblyDocument, eval::ComponentSnapshotRegistry};
@@ -54,8 +55,9 @@ impl Model {
             joints: BTreeMap::new(),
             sick: Vec::new(),
         };
-        let mut found = model.read_constraints(doc, components);
-        found.extend(model.read_joints(doc, components));
+        let source = GeometrySource::new(doc, components);
+        let mut found = model.read_constraints(&source);
+        found.extend(model.read_joints(&source));
         found.sort_by_key(|(sequence, relation)| (*sequence, relation.id));
         model.relations = found.into_iter().map(|(_, relation)| relation).collect();
         model
@@ -75,11 +77,8 @@ impl Model {
         }
     }
 
-    fn read_constraints(
-        &mut self,
-        doc: &AssemblyDocument,
-        components: &ComponentSnapshotRegistry,
-    ) -> Vec<(u64, Relation)> {
+    fn read_constraints(&mut self, source: &GeometrySource<'_>) -> Vec<(u64, Relation)> {
+        let doc = source.doc;
         let state = doc.wire_state();
         let mut found = Vec::new();
         for row in state.constraints.iter().filter(|row| !row.suppressed) {
@@ -88,7 +87,7 @@ impl Model {
             }
             let extras = state.constraint_extras.get(&row.id).cloned();
             let extras = extras.unwrap_or_default();
-            match constraint_relation(doc, components, row, &extras) {
+            match constraint_relation(source, row, &extras) {
                 Ok(relation) => found.push((extras.sequence, relation)),
                 Err(cause) => self.sick.push((RelationId::Constraint(row.id), cause)),
             }
@@ -96,11 +95,8 @@ impl Model {
         found
     }
 
-    fn read_joints(
-        &mut self,
-        doc: &AssemblyDocument,
-        components: &ComponentSnapshotRegistry,
-    ) -> Vec<(u64, Relation)> {
+    fn read_joints(&mut self, source: &GeometrySource<'_>) -> Vec<(u64, Relation)> {
+        let doc = source.doc;
         let state = doc.wire_state();
         let mut found = Vec::new();
         for row in state.joints.iter().filter(|row| !row.suppressed) {
@@ -108,7 +104,7 @@ impl Model {
                 continue;
             }
             let extras = state.joint_extras.get(&row.id).cloned().unwrap_or_default();
-            match JointModel::resolve(doc, components, row, &extras) {
+            match JointModel::resolve(source, row, &extras) {
                 Ok(joint) => {
                     found.push((extras.sequence, joint.relation()));
                     let _ = self.joints.insert(row.id, joint);

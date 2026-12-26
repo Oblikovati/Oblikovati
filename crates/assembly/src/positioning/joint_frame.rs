@@ -4,21 +4,17 @@
 use super::{
     extras::{FacePair, JointExtras},
     primitive::Primitive,
-    resolve::{Anchor, resolve},
+    resolve::{Anchor, GeometrySource},
     vector::{cross, dot, minus, plus, scaled, unit_beside},
 };
-use crate::{
-    document::AssemblyDocument, document_ops::doc_err, eval::ComponentSnapshotRegistry,
-    tolerances::POSITION_ANGLE_TOL,
-};
+use crate::{document_ops::doc_err, tolerances::POSITION_ANGLE_TOL};
 use oblikovati_api::wire::ConstraintGeomRef;
 use oblikovati_foundation::DomainError;
 
 /// Finds the geometry that places the two origins of one joint.
 #[derive(Clone, Copy)]
 pub(super) struct OriginFrames<'a> {
-    pub(super) doc: &'a AssemblyDocument,
-    pub(super) components: &'a ComponentSnapshotRegistry,
+    pub(super) source: &'a GeometrySource<'a>,
     pub(super) extras: &'a JointExtras,
 }
 
@@ -43,7 +39,7 @@ impl OriginFrames<'_> {
     }
 
     fn vertex(&self, body: u64, reference: &ConstraintGeomRef) -> Result<Primitive, DomainError> {
-        let found = resolve(self.doc, self.components, reference)?;
+        let found = self.source.anchor(reference)?;
         if found.body == body && found.primitive.is_point() {
             return Ok(found.primitive);
         }
@@ -58,7 +54,7 @@ impl OriginFrames<'_> {
         frame: Primitive,
         to: &ConstraintGeomRef,
     ) -> Result<Primitive, DomainError> {
-        let found = resolve(self.doc, self.components, to)?;
+        let found = self.source.anchor(to)?;
         let has_direction = found.body == body && !found.primitive.is_point();
         let across = unit_beside(found.primitive.along, frame.along);
         match across.filter(|_| has_direction) {
@@ -73,10 +69,7 @@ impl OriginFrames<'_> {
 
     fn faces(&self, body: u64, pair: &FacePair) -> Result<[Primitive; 2], DomainError> {
         let [first, last] = pair;
-        let found = [
-            resolve(self.doc, self.components, first)?,
-            resolve(self.doc, self.components, last)?,
-        ];
+        let found = [self.source.anchor(first)?, self.source.anchor(last)?];
         let [first, last] = found.map(|anchor| anchor.primitive);
         let on_body = found.iter().all(|anchor| anchor.body == body);
         let flat = first.is_plane() && last.is_plane();

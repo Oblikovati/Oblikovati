@@ -13,7 +13,9 @@ use crate::{
 };
 use oblikovati_api::wire::ConstraintGeomRef;
 use oblikovati_foundation::DomainError;
+use oblikovati_part::EvaluatedPart;
 use oblikovati_sketch::SketchPlane;
+use std::cell::OnceCell;
 
 /// One side of a relationship: the geometry in the frame of its body.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -23,34 +25,67 @@ pub(crate) struct Anchor {
     pub(crate) primitive: Primitive,
 }
 
-/// Find the geometry of `reference`. An entity that is not there is refused by name, because a
-/// guess would move the component to a wrong position (#4380).
-pub(crate) fn resolve(
-    doc: &AssemblyDocument,
-    components: &ComponentSnapshotRegistry,
-    reference: &ConstraintGeomRef,
-) -> Result<Anchor, DomainError> {
-    let (body, entity) = (reference.occurrence, reference.entity.trim());
-    if let Some(primitive) = origin_primitive(entity) {
-        if body != 0 {
-            let _ = doc.find_occurrence(body)?;
+/// The geometry that the relationships of one assembly can name.
+pub(crate) struct GeometrySource<'a> {
+    pub(crate) doc: &'a AssemblyDocument,
+    pub(crate) components: &'a ComponentSnapshotRegistry,
+    /// The work features of the assembly itself. All relationships of one solve use the same
+    /// evaluation, because it copies and solves each sketch of the assembly (#4428).
+    own: OnceCell<Result<EvaluatedPart, String>>,
+}
+
+impl<'a> GeometrySource<'a> {
+    /// Example: `GeometrySource::new(doc, components).anchor(&row.a)?`.
+    pub(crate) const fn new(
+        doc: &'a AssemblyDocument,
+        components: &'a ComponentSnapshotRegistry,
+    ) -> Self {
+        let own = OnceCell::new();
+        Self {
+            doc,
+            components,
+            own,
         }
-        return Ok(Anchor { body, primitive });
     }
-    if body == 0 {
-        let shape = doc.work_shape(entity);
-        let shape = shape.map_err(|cause| unknown(body, entity, &cause.to_string()))?;
-        let primitive = Primitive::from_shape(shape);
-        return Ok(Anchor { body, primitive });
+
+    /// Find the geometry of `reference`. An entity that is not there is refused by name, because a
+    /// guess would move the component to a wrong position (#4380).
+    pub(crate) fn anchor(&self, reference: &ConstraintGeomRef) -> Result<Anchor, DomainError> {
+        let (body, entity) = (reference.occurrence, reference.entity.trim());
+        let primitive = match origin_primitive(entity) {
+            Some(primitive) if body == 0 => primitive,
+            Some(primitive) => self.doc.find_occurrence(body).map(|_| primitive)?,
+            None if body == 0 => self
+                .work_primitive(entity)
+                .map_err(|cause| unknown(body, entity, &cause))?,
+            None => self.occurrence_primitive(body, entity)?,
+        };
+        Ok(Anchor { body, primitive })
     }
-    let row = doc.find_occurrence(body)?;
-    let component = row
-        .component_reference()
-        .and_then(|name| components.get(name))
-        .ok_or_else(|| unknown(body, entity, "the component has no evaluated geometry"))?;
-    let primitive =
-        component_primitive(component, entity).map_err(|cause| unknown(body, entity, &cause))?;
-    Ok(Anchor { body, primitive })
+
+    fn work_primitive(&self, entity: &str) -> Result<Primitive, String> {
+        let shape = self.work_features()?.reference_shape(entity);
+        shape
+            .map(Primitive::from_shape)
+            .map_err(|cause| cause.to_string())
+    }
+
+    fn work_features(&self) -> Result<&EvaluatedPart, String> {
+        let evaluate = || self.doc.evaluate_work_features();
+        let own = self
+            .own
+            .get_or_init(|| evaluate().map_err(|cause| cause.to_string()));
+        own.as_ref().map_err(String::clone)
+    }
+
+    fn occurrence_primitive(&self, body: u64, entity: &str) -> Result<Primitive, DomainError> {
+        let row = self.doc.find_occurrence(body)?;
+        let component = row
+            .component_reference()
+            .and_then(|name| self.components.get(name))
+            .ok_or_else(|| unknown(body, entity, "the component has no evaluated geometry"))?;
+        component_primitive(component, entity).map_err(|cause| unknown(body, entity, &cause))
+    }
 }
 
 fn unknown(body: u64, entity: &str, cause: &str) -> DomainError {
@@ -111,3 +146,7 @@ fn leaf_primitive(inner: &EvaluatedAssembly, entity: &str) -> Result<Primitive, 
         many => Err(format!("{} parts of the subassembly have it", many.len())),
     }
 }
+
+#[cfg(test)]
+#[path = "resolve_tests.rs"]
+mod tests;

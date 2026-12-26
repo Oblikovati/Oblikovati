@@ -6,7 +6,8 @@ use crate::{
     document_ops::AssemblyWireState,
     eval::ComponentSnapshotRegistry,
     positioning::{
-        HEALTHY, JointModel, JointVariable, extras::JointExtras, joint_freedom, joint_variables,
+        GeometrySource, HEALTHY, JointModel, JointVariable, extras::JointExtras, joint_freedom,
+        joint_variables,
     },
     slices::wire::{decode_json, encode_json, wire_err},
 };
@@ -62,7 +63,7 @@ fn handle_add(
         sequence: doc.wire_state().next_sequence,
         ..JointExtras::default()
     };
-    let _ = JointModel::resolve(doc, components, &joint, &extras)?;
+    let _ = JointModel::resolve(&GeometrySource::new(doc, components), &joint, &extras)?;
     doc.mutate_wire_state(|state| {
         state.next_joint_id = joint.id.saturating_add(1);
         state.next_sequence = extras.sequence.saturating_add(1);
@@ -117,7 +118,7 @@ fn edit(
     let extras = doc.wire_state().joint_extras.get(&id);
     let mut extras = extras.cloned().unwrap_or_default();
     change(&mut joint, &mut extras)?;
-    let _ = JointModel::resolve(doc, components, &joint, &extras)?;
+    let _ = JointModel::resolve(&GeometrySource::new(doc, components), &joint, &extras)?;
     doc.mutate_wire_state(|state| {
         let rows = state.joints.iter_mut().filter(|row| row.id == id);
         rows.for_each(|row| *row = joint.clone());

@@ -5,7 +5,10 @@ use crate::{
     document::AssemblyDocument,
     document_ops::AssemblyWireState,
     eval::ComponentSnapshotRegistry,
-    positioning::{Change, HEALTHY, assess, constraint_relation, extras::ConstraintExtras, settle},
+    positioning::{
+        Change, GeometrySource, HEALTHY, assess, constraint_relation, extras::ConstraintExtras,
+        settle,
+    },
     slices::{
         wire::{decode_json, encode_json, wire_err},
         wire_relation_kinds::{ConstraintDraft, draft, driven_value},
@@ -74,7 +77,7 @@ fn add_constraint(
         ..draft.extras.clone()
     };
     let constraint = record(doc.wire_state(), draft);
-    let _ = constraint_relation(doc, components, &constraint, &extras)?;
+    let _ = constraint_relation(&GeometrySource::new(doc, components), &constraint, &extras)?;
     doc.mutate_wire_state(|state| {
         state.next_constraint_id = constraint.id.saturating_add(1);
         state.next_sequence = extras.sequence.saturating_add(1);
