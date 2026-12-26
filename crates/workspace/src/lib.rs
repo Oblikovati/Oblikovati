@@ -142,10 +142,12 @@ mod workspace_sample_tests;
 #[cfg(test)]
 mod workspace_unit_tests;
 
-pub use client_graphics::{DrawnGraphic, DrawnShape, GraphicsColors, GraphicsCorner, GraphicsPick};
+pub use client_graphics::{
+    DrawnGraphic, DrawnShape, GraphicsColors, GraphicsCorner, GraphicsOwners, GraphicsPick,
+};
 pub use derived_tables::ParameterLinkSource;
 pub use dispatch::{DispatchWakeup, OwnerDispatch, QueuedCaller, owner_dispatch};
-pub use events::{DomainEvent, DomainEventBus};
+pub use events::DomainEvent;
 pub use host::{WorkspaceHost, decode_wire_arguments, encode_wire_reply};
 pub use oblikovati_assembly::{
     PatternLayout, RelationshipChange, RelationshipKey, RelationshipRecord, RelationshipRequest,

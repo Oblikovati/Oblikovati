@@ -6,9 +6,7 @@ use crate::{
     seq_guids::SeqGuids,
 };
 use oblikovati_api::wire::*;
-use oblikovati_workspace::{
-    DomainEvent, DomainEventBus, MemoryDocumentFiles, Workspace, WorkspaceHost,
-};
+use oblikovati_workspace::{MemoryDocumentFiles, Workspace, WorkspaceHost};
 use serde_json::{Value, json};
 
 type Files = Workspace<MemoryDocumentFiles>;
@@ -129,22 +127,4 @@ fn an_unknown_command_gets_a_refusal_that_names_it() {
     let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
     let refused = call_err(&host, METHOD_COMMANDS_EXECUTE, json!({"id": "Acme.None"}));
     assert!(refused.contains("Acme.None"), "{refused}");
-}
-
-#[test]
-fn the_event_log_has_a_limit_and_loses_no_new_event() {
-    let mut bus = DomainEventBus::new();
-    let mut slow = bus.subscribe_from_start();
-    let mut quick = bus.subscribe();
-    for count in 0..20_000 {
-        bus.publish(DomainEvent::SelectionChanged { count });
-        let seen = bus.drain_for(&mut quick);
-        assert_eq!(seen, [DomainEvent::SelectionChanged { count }]);
-    }
-    assert!(bus.events().len() < 10_000, "{}", bus.events().len());
-    let last = bus.drain_for(&mut slow).pop();
-    assert_eq!(last, Some(DomainEvent::SelectionChanged { count: 19_999 }));
-    bus.clear();
-    bus.publish(DomainEvent::SelectionChanged { count: 7 });
-    assert_eq!(bus.drain_for(&mut quick).len(), 1);
 }

@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A client of `--automation-listen` on the real window.
+mod graphics;
+mod panels;
+mod pictures;
+
 use crate::{app_command::desktop_command, compiler::WorkflowCompiler};
 use serde_json::{Value, json};
 use std::{
@@ -36,6 +40,8 @@ impl Window {
         let mut process = desktop_command(profile.path())
             .args(["--automation-listen", "127.0.0.1:0"])
             .env("OBK_ADDINS_DIR", directory)
+            // The answer of the update server would change the status line between two pictures.
+            .env("OBLIKOVATI_DISABLE_AUTO_UPDATE", "1")
             .stdout(Stdio::piped())
             .spawn()
             .unwrap();
@@ -106,99 +112,6 @@ pub(crate) fn capture(window: &mut Window, path: &Path) -> Vec<u8> {
     let size = picture.next_frame(&mut bytes).unwrap().buffer_size();
     bytes.truncate(size);
     bytes
-}
-
-/// A window of an add-in with a table and a chart is a part of the picture (#4411).
-#[test]
-fn the_window_draws_the_panel_of_an_addin() {
-    let folder = tempfile::tempdir().unwrap();
-    let mut window = Window::open();
-    let before = capture(&mut window, &folder.path().join("before.png"));
-    let rows: Vec<_> = (1..=6)
-        .map(|at| json!({"key": format!("m{at}"), "cells": [format!("Mode {at}"), format!("{}", at * 42)]}))
-        .collect();
-    let x: Vec<f64> = (0..60).map(f64::from).collect();
-    let y: Vec<f64> = x.iter().map(|at| (at / 8.).sin() * 10.).collect();
-    let chart = json!({"title": "Response", "xAxis": {"label": "Time", "unit": "s"},
-        "yAxis": {"label": "Force", "unit": "N"}, "allowExport": true,
-        "series": [{"id": "a", "label": "Load", "kind": "line", "x": x, "y": y}]});
-    let controls = json!([
-        {"id": "note", "kind": 17, "title": "Solved", "text": "The study has 6 modes.", "calloutSeverity": 1},
-        {"id": "modes", "kind": 14, "tableColumns": ["Mode", "Hz"], "tableRows": rows},
-        {"id": "chart", "kind": 19, "plot": chart},
-    ]);
-    let panel = json!({"id": "fea", "title": "Study results", "visible": true, "dock": 2, "controls": controls});
-    window
-        .call("dockableWindows.set", json!({"window": panel}))
-        .unwrap();
-    let target = std::env::var_os("OBK_PANEL_CAPTURE").map(std::path::PathBuf::from);
-    let after = target.unwrap_or_else(|| folder.path().join("after.png"));
-    capture(&mut window, &after);
-    let after = capture(&mut window, &after);
-    let changed = before.iter().zip(&after).filter(|(a, b)| a != b).count();
-    let part = before.len() / 20;
-    assert!(
-        changed > part,
-        "{changed} changed bytes, expected more than {part}"
-    );
-}
-
-/// A result mesh with its legend is a part of the picture, and a pick finds it (#4389).
-#[test]
-fn the_window_draws_and_picks_client_graphics() {
-    let folder = tempfile::tempdir().unwrap();
-    let mut window = Window::open();
-    let part = json!({"type": "part", "name": "Study"});
-    window.call("documents.create", part).unwrap();
-    let before = capture(&mut window, &folder.path().join("before.png"));
-    let corners = [-4, -3, 0, 4, -3, 0, 4, 3, 0, -4, 3, 0];
-    let mesh = json!({"kind": "triangles", "coordinates": corners, "indices": [0, 1, 2, 0, 2, 3],
-        "scalars": [0, 80, 250, 120], "mapperName": "stress"});
-    let legend = json!({"id": "s", "title": "Stress", "unit": "MPa", "min": 0, "max": 250,
-        "mapperName": "stress", "showPeak": true, "peakValue": 250});
-    let mapper = json!({"values": [0, 250], "colors": [0, 0, 1, 1, 1, 0, 0, 1]});
-    let view = json!({"eye": [0, 0, 20], "target": [0, 0, 0], "up": [0, 1, 0], "fov": 0.5});
-    let nodes = json!([{"id": "mesh", "selectable": true, "primitives": [mesh]}]);
-    let calls = [
-        (
-            "clientGraphics.registerColorMapper",
-            json!({"name": "stress", "mapper": mapper}),
-        ),
-        (
-            "clientGraphics.set",
-            json!({"clientId": "fea", "nodes": nodes}),
-        ),
-        ("clientGraphics.setLegend", json!({"legend": legend})),
-        ("view.setCamera", view),
-    ];
-    for (method, request) in calls {
-        window.call(method, request).unwrap();
-    }
-    let listed = window.call("clientGraphics.list", json!({})).unwrap();
-    assert!(listed.to_string().contains("fea"), "{listed}");
-    let target = std::env::var_os("OBK_GRAPHICS_CAPTURE").map(std::path::PathBuf::from);
-    let after = target.unwrap_or_else(|| folder.path().join("after.png"));
-    capture(&mut window, &after);
-    let after = capture(&mut window, &after);
-    let changed = before.iter().zip(&after).filter(|(a, b)| a != b).count();
-    let part = before.len() / 20;
-    assert!(
-        changed > part,
-        "{changed} changed bytes, expected more than {part}"
-    );
-    pick_the_mesh(&mut window);
-}
-
-fn pick_the_mesh(window: &mut Window) {
-    let pick = json!({"pickId": "probe", "accepts": ["clientGraphics"]});
-    window.call("interaction.beginPick", pick).unwrap();
-    let click = json!({"x": 700, "y": 450, "button": "left"});
-    window.call("viewport.click", click).unwrap();
-    let mut line = String::new();
-    window.lines.read_line(&mut line).unwrap();
-    for text in ["viewport.picked", "probe", "fea", "mesh"] {
-        assert!(line.contains(text), "{text}: {line}");
-    }
 }
 
 /// Each display mode, light, and shadow of the API changes the picture (#4423).

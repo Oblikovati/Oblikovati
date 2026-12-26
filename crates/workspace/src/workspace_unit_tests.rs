@@ -410,3 +410,21 @@ fn an_opened_document_has_the_identifier_of_its_workspace_entry() {
         assert_eq!(ws.document(reopened).unwrap().id(), reopened, "{path}");
     }
 }
+
+#[test]
+fn the_event_log_has_a_limit_and_loses_no_new_event() {
+    let mut bus = DomainEventBus::new();
+    let mut slow = bus.subscribe_from_start();
+    let mut quick = bus.subscribe();
+    for count in 0..20_000 {
+        bus.publish(DomainEvent::SelectionChanged { count });
+        let seen = bus.drain_for(&mut quick);
+        assert_eq!(seen, [DomainEvent::SelectionChanged { count }]);
+    }
+    assert!(bus.events().len() < 10_000, "{}", bus.events().len());
+    let last = bus.drain_for(&mut slow).pop();
+    assert_eq!(last, Some(DomainEvent::SelectionChanged { count: 19_999 }));
+    bus.clear();
+    bus.publish(DomainEvent::SelectionChanged { count: 7 });
+    assert_eq!(bus.drain_for(&mut quick).len(), 1);
+}

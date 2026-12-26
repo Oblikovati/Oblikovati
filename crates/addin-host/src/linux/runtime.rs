@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{AddInState, HostBufferCounts, HostCallbackBinding, NativeAddInRegistry};
+use super::{
+    AddInState, AddInTransport, HostBufferCounts, HostCallbackBinding, NativeAddInRegistry,
+};
 use oblikovati_api::{Error, client::Caller, wire::*};
-use oblikovati_workspace::{DispatchWakeup, OwnerDispatch, QueuedCaller, owner_dispatch};
+use oblikovati_workspace::{
+    DispatchWakeup, GraphicsOwners, OwnerDispatch, QueuedCaller, owner_dispatch,
+};
 use std::{
     path::Path,
     sync::{
@@ -58,6 +62,7 @@ pub struct NativeAddInRuntime<W: DispatchWakeup> {
     pending: Option<Receiver<NativeReply>>,
     catalog: Vec<AddInInfo>,
     changes: Vec<AddInsChangedEvent>,
+    left: GraphicsOwners<String>,
     states: Vec<(String, AddInState)>,
     counts: HostBufferCounts,
 }
@@ -87,6 +92,7 @@ impl<W: DispatchWakeup + 'static> NativeAddInRuntime<W> {
             pending: None,
             catalog: Vec::new(),
             changes: Vec::new(),
+            left: GraphicsOwners::default(),
             states: Vec::new(),
             counts: HostBufferCounts::default(),
         })
@@ -139,6 +145,12 @@ impl<W: DispatchWakeup + 'static> NativeAddInRuntime<W> {
     pub fn take_changes(&mut self) -> Vec<AddInsChangedEvent> {
         std::mem::take(&mut self.changes)
     }
+    /// The graphics that stopped add-ins left. The owner removes them from all documents, because
+    /// the delete methods of the contract reach only the active one.
+    /// Example: `workspace.forget_client_graphics(&runtime.take_left_graphics());`.
+    pub fn take_left_graphics(&mut self) -> GraphicsOwners<String> {
+        std::mem::take(&mut self.left)
+    }
     fn begin(&mut self, action: NativeAction) -> Result<(), Error> {
         if self.pending.is_some() || self.worker.is_none() {
             return Err(Error(format!(
@@ -159,6 +171,7 @@ impl<W: DispatchWakeup + 'static> NativeAddInRuntime<W> {
         self.changes
             .extend(changes::changes(&self.catalog, &reply.catalog));
         self.catalog = reply.catalog;
+        self.left.extend(reply.left);
         self.states = reply.states;
         self.counts = reply.counts;
         if reply.outcome == Ok(NativeCompletion::Shutdown) {

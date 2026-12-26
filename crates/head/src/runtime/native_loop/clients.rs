@@ -64,6 +64,8 @@ impl AutomationClients {
         let Some(server) = &self.server else {
             return;
         };
+        let left = server.take_left_graphics();
+        desktop.workspace_mut().forget_client_graphics(&left);
         for (number, answer) in addins.take_control_answers() {
             if let Some(pending) = self.waiting.remove(&number) {
                 let reply = decode_wire_reply(pending.request.id, answer);

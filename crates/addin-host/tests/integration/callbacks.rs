@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::{compiler, isolation};
-use oblikovati_addin_host::HostCallbackBinding;
+use oblikovati_addin_host::{AddInTransport, HostCallbackBinding};
 use oblikovati_api::{Error, client::Caller, ffi};
 use std::{ffi::CStr, sync::Arc};
 mod cases;

@@ -4,6 +4,7 @@
 use super::{
     check::check_nodes,
     colors::{ColorSource, GraphicsColors, check_mapper},
+    owners::{GraphicsItem, GraphicsOwners},
     shapes::{self, DrawnGraphic, HostShapeKey, HostShapes, Placement},
 };
 use oblikovati_api::{
@@ -205,6 +206,20 @@ impl ClientGraphicsStore {
         self.groups.retain(|(of, _), _| *of != document);
         self.legends.remove(&document);
         self.revision += 1;
+    }
+
+    /// Remove the graphics of clients that are gone from all documents.
+    pub(super) fn forget_left<K: PartialEq>(&mut self, left: &GraphicsOwners<K>) {
+        for item in left.items() {
+            match item {
+                GraphicsItem::Group(gone) => self.groups.retain(|(_, owner), _| owner != gone),
+                GraphicsItem::Legend(id) => self
+                    .legends
+                    .values_mut()
+                    .for_each(|legends| legends.retain(|legend| legend.id != *id)),
+            }
+        }
+        self.revision += u64::from(!left.is_empty());
     }
 
     /// The bodies, faces, and edges of the model that the graphics of `document` show.

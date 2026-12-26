@@ -43,13 +43,6 @@ impl PeerRoutes {
         self.table.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The add-in that runs on this thread, or `None` on a different thread of an add-in.
-    fn current(&self) -> Option<String> {
-        let table = self.table();
-        let here = table.worker == Some(thread::current().id());
-        table.running.last().filter(|_| here).cloned()
-    }
-
     /// The calling thread is the native thread from now on.
     pub(super) fn adopt_worker(&self) {
         self.table().worker = Some(thread::current().id());
@@ -119,12 +112,17 @@ pub(super) struct PeerCaller<W: DispatchWakeup> {
     pub(super) turn_limit: Duration,
 }
 
-impl<W: DispatchWakeup> Caller for PeerCaller<W> {
-    fn call(&self, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
+impl<W: DispatchWakeup> AddInTransport for PeerCaller<W> {
+    fn call_from(
+        &self,
+        addin: Option<&str>,
+        method: &str,
+        request: &[u8],
+    ) -> Result<Vec<u8>, Error> {
         if method != METHOD_ADD_INS_CALL_AUTOMATION {
             let reply = self.queued.call(method, request)?;
-            if let Some(owner) = self.routes.current() {
-                self.routes.surfaces.note(&owner, method, request);
+            if let Some(owner) = addin {
+                self.routes.surfaces.note(owner, method, request);
             }
             return Ok(reply);
         }

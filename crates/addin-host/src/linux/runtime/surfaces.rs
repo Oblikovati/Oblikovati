@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Take away the panels and the graphics of an add-in when the add-in stops (#4411, #4389).
 //!
-//! The C ABI does not name the add-in that makes a call. A call on the native thread belongs to the
-//! add-in that runs there. A call from another thread of an add-in has no known owner, thus its
-//! panel stays until the add-in or the person closes it.
+//! Each add-in has its own C entry of the host, thus a call from each of its threads has an owner.
+//! The contract can close a panel by its ID. It can delete graphics only in the active document,
+//! thus the owner of the documents removes these.
 
 use super::*;
+use oblikovati_workspace::GraphicsOwners;
 use serde_json::{Value, json};
 use std::{
     collections::BTreeSet,
@@ -27,7 +28,7 @@ const SHOWING_METHODS: [&str; 11] = [
     METHOD_UI_SET_CONTEXT_MENU,
 ];
 
-/// How to take away one panel, graphics group, or legend.
+/// How to take away one panel.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 struct Removal {
     owner: String,
@@ -36,9 +37,15 @@ struct Removal {
     request: String,
 }
 
-/// The panels that the add-ins opened from the native thread.
 #[derive(Default)]
-pub(super) struct OwnedSurfaces(Mutex<BTreeSet<Removal>>);
+struct Shown {
+    panels: BTreeSet<Removal>,
+    graphics: GraphicsOwners<String>,
+}
+
+/// The panels and the graphics that the add-ins show.
+#[derive(Default)]
+pub(super) struct OwnedSurfaces(Mutex<Shown>);
 
 /// The call that takes away what `method` shows; `None` for a method that shows nothing.
 fn opposite(method: &str, request: &Value) -> Option<(&'static str, Value)> {
@@ -47,17 +54,6 @@ fn opposite(method: &str, request: &Value) -> Option<(&'static str, Value)> {
         METHOD_TASK_PANEL_SHOW => (METHOD_TASK_PANEL_CLOSE, &request["panel"]["id"]),
         METHOD_DIALOGS_SHOW_MODAL => (METHOD_DIALOGS_CLOSE_MODAL, &request["dialog"]["id"]),
         METHOD_MINI_TOOLBAR_SET => (METHOD_MINI_TOOLBAR_REMOVE, &request["toolbar"]["id"]),
-        METHOD_CLIENT_GRAPHICS_SET_LEGEND => (
-            METHOD_CLIENT_GRAPHICS_DELETE_LEGEND,
-            &request["legend"]["id"],
-        ),
-        METHOD_CLIENT_GRAPHICS_SET => {
-            let id = request["clientId"].as_str()?;
-            return Some((METHOD_CLIENT_GRAPHICS_DELETE, json!({"clientId": id})));
-        }
-        METHOD_INTERACTION_GRAPHICS_UPDATE => {
-            return Some((METHOD_INTERACTION_GRAPHICS_CLEAR, json!({})));
-        }
         METHOD_BROWSER_SET_PANE => (METHOD_BROWSER_DELETE_PANE, &request["pane"]["id"]),
         METHOD_MANIPULATORS_SET => (METHOD_MANIPULATORS_REMOVE, &request["id"]),
         METHOD_UI_SET_CONTEXT_MENU => {
@@ -72,35 +68,39 @@ fn opposite(method: &str, request: &Value) -> Option<(&'static str, Value)> {
 }
 
 impl OwnedSurfaces {
-    /// Remember that `owner` opened the panel of an accepted call.
+    /// Remember that `owner` made the panel or the graphics of an accepted call.
     pub(super) fn note(&self, owner: &str, method: &str, request: &[u8]) {
         if !SHOWING_METHODS.contains(&method) {
             return;
         }
         let request: Value = serde_json::from_slice(request).unwrap_or_default();
+        let mut shown = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        shown.graphics.note(owner.to_owned(), method, &request);
         let Some((method, request)) = opposite(method, &request) else {
             return;
         };
-        let mut surfaces = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        surfaces.insert(Removal {
+        shown.panels.insert(Removal {
             owner: owner.to_owned(),
             method,
             request: request.to_string(),
         });
     }
 
-    /// Take away all panels of `owner`. The desktop must still answer calls.
-    pub(super) fn remove(&self, owner: &str, host: &impl Caller) {
-        let mut surfaces = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let all = std::mem::take(&mut *surfaces);
+    /// Take away all panels of `owner` and return its graphics. The desktop must still answer
+    /// calls.
+    pub(super) fn remove(&self, owner: &str, host: &impl Caller) -> GraphicsOwners<String> {
+        let mut shown = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let left = shown.graphics.take(&[owner.to_owned()]);
+        let all = std::mem::take(&mut shown.panels);
         let (own, others): (BTreeSet<_>, BTreeSet<_>) =
             all.into_iter().partition(|one| one.owner == owner);
-        *surfaces = others;
-        drop(surfaces);
-        for surface in own {
+        shown.panels = others;
+        drop(shown);
+        for panel in own {
             // The add-in or the person can have closed the panel, thus a refusal is normal.
-            let _ = host.call(surface.method, surface.request.as_bytes());
+            let _ = host.call(panel.method, panel.request.as_bytes());
         }
+        left
     }
 }
 

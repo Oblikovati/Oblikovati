@@ -15,6 +15,8 @@ use oblikovati_workspace::{
 };
 use serde_json::{Value, json};
 
+mod makers;
+
 type Files = Workspace<MemoryDocumentFiles>;
 const DOWN: [[f64; 3]; 2] = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
 const ALL: [([f64; 2], bool); 1] = [([0.0, 100.0], false)];
