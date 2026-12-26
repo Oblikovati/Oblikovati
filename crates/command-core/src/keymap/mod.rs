@@ -23,25 +23,6 @@ pub struct KeymapPreferences {
     pub default_aliases: bool,
 }
 
-/// Storage for the user's keymap delta.
-pub trait KeymapPreferenceAccess {
-    /// Read the loaded delta; example: `store.keymap()`.
-    fn keymap(&self) -> KeymapExport;
-    /// Store a validated delta; example: `store.set_keymap(&map.export())?`.
-    fn set_keymap(&mut self, delta: &KeymapExport) -> Result<(), String>;
-    /// Read the desktop preference; for example, enable aliases when `store.default_aliases()`.
-    fn default_aliases(&self) -> bool {
-        false
-    }
-    /// Save the bindings and desktop preference together, as in `store.set_preferences(&map.preferences())?`.
-    fn set_preferences(&mut self, preferences: &KeymapPreferences) -> Result<(), String> {
-        if self.default_aliases() != preferences.default_aliases {
-            return Err("keymap storage does not support changing default aliases".into());
-        }
-        self.set_keymap(&preferences.delta)
-    }
-}
-
 /// A registered action and its defaults; example: `KeymapAction::builtin("edit.undo", "Undo", "Ctrl+Z")?`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeymapAction {

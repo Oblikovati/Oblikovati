@@ -34,8 +34,8 @@ pub use apply::{ApplyOutcome, ApplyRequest, apply_staged_update, rollback_from_b
 pub use download::{DownloadOutcome, download_verified_artifact, staged_part_path};
 pub use error::UpdaterError;
 pub use manifest::{
-    ManifestPolicy, PinnedDep, PinnedKeys, UPDATE_MANIFEST_FORMAT, UpdateArtifact, UpdateManifest,
-    compare_versions, is_allowed_update_url, verify_signed_manifest,
+    ManifestPolicy, PinnedDep, PinnedKeys, UpdateArtifact, UpdateManifest, compare_versions,
+    is_allowed_update_url, verify_signed_manifest,
 };
 pub use native_sig::{NativeSignaturePolicy, NativeSignatureVerifier, OsSignatureVerifier};
 pub use origin::{

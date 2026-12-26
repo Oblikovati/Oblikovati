@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-use oblikovati_foundation::{
-    ReferenceEnvelope, ReferenceEnvelopeError, ReferenceKey, ReferenceScheme,
-};
+use crate::identity::{ReferenceEnvelope, ReferenceEnvelopeError, ReferenceScheme};
 
 fn hex_bytes(hex: &str) -> Vec<u8> {
-    ReferenceKey::decode_hex(hex).unwrap().as_bytes().to_vec()
+    let pair = |start| u8::from_str_radix(&hex[start..start + 2], 16).unwrap();
+    (0..hex.len()).step_by(2).map(pair).collect()
 }
 
 #[test]
 fn legacy_upgrade_matches_go_bytes_exactly() {
-    let fixture = include_str!("go-reference-envelope.tsv");
+    let fixture = include_str!("../tests/foundation_contract/go-reference-envelope.tsv");
     let rows: Vec<&str> = fixture
         .lines()
         .filter(|row| !row.starts_with('#'))

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Typed non-zero entity IDs, validated topology keys, and provenance records.
+//! Typed non-zero entity IDs, and the validated key of a face.
 
 use crate::diagnostics::DomainError;
 use serde::{Deserialize, Serialize};
@@ -50,77 +50,53 @@ macro_rules! define_typed_id {
 
 define_typed_id!(DocumentId, "DocumentId");
 define_typed_id!(FeatureId, "FeatureId");
-define_typed_id!(SketchEntityId, "SketchEntityId");
 define_typed_id!(ParameterId, "ParameterId");
 
-macro_rules! define_topology_key {
-    ($name:ident, $label:literal) => {
-        /// Validated non-empty persistent topology key decoded once at API/storage boundaries.
-        #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
-        pub struct $name(Vec<u8>);
-
-        impl $name {
-            /// Construct a validated non-empty key from raw bytes.
-            pub fn new(bytes: Vec<u8>) -> Result<Self, DomainError> {
-                if bytes.is_empty() {
-                    return Err(DomainError::EmptyKey { kind: $label });
-                }
-                Ok(Self(bytes))
-            }
-
-            /// Decode a lowercase or uppercase hexadecimal key once at a boundary.
-            pub fn decode_hex(hex: &str) -> Result<Self, DomainError> {
-                let bytes = decode_hex_bytes($label, hex)?;
-                Self::new(bytes)
-            }
-
-            /// Encode this key as canonical lowercase hexadecimal text.
-            pub fn encode_hex(&self) -> String {
-                encode_hex_bytes(&self.0)
-            }
-
-            /// Borrow the raw validated key bytes.
-            pub fn as_bytes(&self) -> &[u8] {
-                &self.0
-            }
-        }
-    };
-}
-
-define_topology_key!(BodyKey, "BodyKey");
-define_topology_key!(FaceKey, "FaceKey");
-define_topology_key!(ReferenceKey, "ReferenceKey");
-
-/// Provenance record linking an evaluated topology entity back to its producing recipe.
+/// Validated non-empty persistent key of a face, decoded once at an API or storage boundary.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
-pub struct ProvenanceRecord {
-    pub document: DocumentId,
-    pub feature: FeatureId,
-    pub role: String,
-    pub reference: ReferenceKey,
-}
+pub struct FaceKey(Vec<u8>);
 
-impl ProvenanceRecord {
-    /// Construct a validated provenance record with non-empty role tag.
-    pub fn new(
-        document: DocumentId,
-        feature: FeatureId,
-        role: impl Into<String>,
-        reference: ReferenceKey,
-    ) -> Result<Self, DomainError> {
-        let role = role.into();
-        if role.trim().is_empty() {
-            return Err(DomainError::Validation {
-                subject: "ProvenanceRecord.role".into(),
-                expected: "a non-empty semantic role tag".into(),
-            });
+impl FaceKey {
+    /// Construct a validated non-empty key from raw bytes.
+    ///
+    /// ```
+    /// assert!(oblikovati_foundation::FaceKey::new(vec![]).is_err());
+    /// ```
+    pub fn new(bytes: Vec<u8>) -> Result<Self, DomainError> {
+        if bytes.is_empty() {
+            return Err(DomainError::EmptyKey { kind: "FaceKey" });
         }
-        Ok(Self {
-            document,
-            feature,
-            role,
-            reference,
-        })
+        Ok(Self(bytes))
+    }
+
+    /// Decode a lowercase or uppercase hexadecimal key once at a boundary.
+    ///
+    /// ```
+    /// let key = oblikovati_foundation::FaceKey::decode_hex("0aFF").unwrap();
+    /// assert_eq!(key.encode_hex(), "0aff");
+    /// ```
+    pub fn decode_hex(hex: &str) -> Result<Self, DomainError> {
+        Self::new(decode_hex_bytes("FaceKey", hex)?)
+    }
+
+    /// Encode this key as canonical lowercase hexadecimal text.
+    ///
+    /// ```
+    /// let key = oblikovati_foundation::FaceKey::new(vec![1, 2]).unwrap();
+    /// assert_eq!(key.encode_hex(), "0102");
+    /// ```
+    pub fn encode_hex(&self) -> String {
+        encode_hex_bytes(&self.0)
+    }
+
+    /// Borrow the raw validated key bytes.
+    ///
+    /// ```
+    /// let key = oblikovati_foundation::FaceKey::new(vec![1, 2]).unwrap();
+    /// assert_eq!(key.as_bytes(), [1, 2]);
+    /// ```
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.0
     }
 }
 

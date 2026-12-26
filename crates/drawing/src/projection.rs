@@ -86,7 +86,7 @@ impl DrawingProjectionService {
     pub fn sample_shaded_part(
         view: &DrawingBaseViewDefinition,
         part: &EvaluatedPart,
-    ) -> Result<Vec<crate::ShadedDrawingTriangle>, DomainError> {
+    ) -> Result<Vec<crate::shaded::ShadedDrawingTriangle>, DomainError> {
         crate::shaded::sample_shaded_triangles(view, part)
     }
 
@@ -94,7 +94,7 @@ impl DrawingProjectionService {
     pub fn sample_shaded_assembly(
         view: &DrawingBaseViewDefinition,
         assembly: &EvaluatedAssembly,
-    ) -> Result<Vec<crate::ShadedDrawingTriangle>, DomainError> {
+    ) -> Result<Vec<crate::shaded::ShadedDrawingTriangle>, DomainError> {
         crate::shaded::sample_shaded_triangles_assembly(view, assembly)
     }
 
@@ -102,7 +102,7 @@ impl DrawingProjectionService {
     pub fn sample_shaded_from_meshes(
         view: &DrawingBaseViewDefinition,
         raw_triangles: &[[[f64; 3]; 3]],
-    ) -> Result<Vec<crate::ShadedDrawingTriangle>, String> {
+    ) -> Result<Vec<crate::shaded::ShadedDrawingTriangle>, String> {
         crate::shaded::sample_shaded_triangles_from_meshes(view, raw_triangles)
     }
 }

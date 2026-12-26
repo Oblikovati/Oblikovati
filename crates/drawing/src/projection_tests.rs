@@ -381,7 +381,7 @@ fn wire_dispatch_errors_defaults_and_codec_tamper() {
     let sv = SavedDrawingView {
         sheet: "Sheet:1".into(),
         view: "VIEW:1".into(),
-        lines: vec![crate::SavedDrawingLine {
+        lines: vec![crate::codec::SavedDrawingLine {
             points: vec![[0., 0.], [10., 10.]],
             hidden: false,
         }],

@@ -35,7 +35,7 @@ mod tolerances;
 mod wire_reps_tests;
 mod wire_state_codec;
 
-// --- Narrow Public Bounded-Context Facade (16 items <= 30 ceiling) ---
+// --- Narrow Public Bounded-Context Facade (its limit is in `archguard/rules.rs`) ---
 pub use assembly::AssemblyOccurrenceRecipe;
 pub use assembly_in_place::{
     default_bom_structure, effective_bom_structure, is_bom_structure_overridden,

@@ -16,7 +16,7 @@ pub(crate) use derived::check_topology_name;
 pub use derived::{CheckedParent, DerivedReferenceName, topology_reference_document};
 pub use envelope::{ReferenceEnvelope, ReferenceEnvelopeError, ReferenceScheme};
 pub use file::{FileIdentity, RecipeDigest};
-pub use occurrence_ref::{OccurrencePath, OccurrenceReference};
+pub use occurrence_ref::OccurrencePath;
 pub use record::FileIdentityRecord;
 pub use semantic::SemanticReferenceName;
 pub use source::{GuidSource, IdentityTransitionError, SystemGuidSource};

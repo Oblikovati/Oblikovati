@@ -4,7 +4,6 @@
 mod annotations;
 mod authored;
 mod batch_expressions;
-pub use batch_expressions::ParameterBatchError;
 mod conversion;
 mod copy;
 mod presentation;
@@ -45,7 +44,6 @@ pub use settings::{
 };
 mod sweep;
 mod tolerance;
-pub use reads::ParameterReads;
 pub use tolerance::tolerance_offset;
 
 use crate::expression::{BoundExpression, Expression};

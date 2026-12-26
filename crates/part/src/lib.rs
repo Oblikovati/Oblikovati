@@ -94,27 +94,19 @@ mod history {
 
 // --- Clean Bounded-Context Public Facade (40 items <= 40 ceiling, zero leaked Martensite handles) ---
 pub use codec::PartCodec;
-pub use design_view::{
-    PartDesignView, PartDesignViewSection, PartDesignViews, SectionPlaneSpec, SectionViewMode,
-};
+pub use design_view::{PartDesignViewSection, SectionPlaneSpec, SectionViewMode};
 pub use document::{PartDocument, PartFeatureGraph};
-pub use eval::{
-    AssemblyBodySummary, EvaluatedPart, EvaluationStats, PartEvaluationService, PickedFace,
-};
+pub use eval::{AssemblyBodySummary, EvaluatedPart, PartEvaluationService};
 pub use feature::{
     AuthoredFeature, FeatureEvaluationStatus, FeatureHealthRecord,
-    part::{
-        PartFeatureDefinition, PartFeatureEvaluation, PartFeatureFailure, PartFeatureProgramRecipe,
-    },
+    part::{PartFeatureDefinition, PartFeatureProgramRecipe},
     sketch_prism::{SketchDirectedCurve, SketchPrismSelection},
 };
 pub use features::{PartFeatureKind, PartFeatureSlice};
 pub use ipart_factory::IpartFactory;
 pub use kernel::{
-    DrawingProjectionFrame, MassRollup, NamedEdgeHit, NamedFaceMesh, PrismMeshOptions,
-    PrismResolution, PrismResolutionPolicy,
+    DrawingProjectionFrame, MassRollup, NamedFaceMesh, PrismMeshOptions, PrismResolution,
+    PrismResolutionPolicy,
 };
 pub use kernel::{ReferenceShape, SolidOverlap};
-pub use model_state::{ModelStateMember, ModelStateMembers};
-pub use origin_visibility::{OriginItem, OriginVisibility};
-pub use shape_generator::ShapeGeneratorStudy;
+pub use origin_visibility::OriginItem;
