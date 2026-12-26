@@ -159,11 +159,6 @@ fn when_open_direction_list(world: &mut BddWorld) {
     panel::press(world, DIRECTION, "list item");
 }
 
-#[then("it offers Default, Flipped, Symmetric and Asymmetric")]
-fn then_all_directions_in_list(world: &mut BddWorld) {
-    expect::text_shown(world, &["Default", "Flipped", "Symmetric", "Asymmetric"]);
-}
-
 #[when("the user opens the Direction menu and chooses Icons")]
 fn when_choose_icons(world: &mut BddWorld) {
     // A click on the selected row closes the open list and changes nothing.

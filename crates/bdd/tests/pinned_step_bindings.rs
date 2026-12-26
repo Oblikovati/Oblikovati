@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 const KNOWN_MISSING: &str = include_str!("pinned_step_bindings/known-missing.txt");
 
 /// The length of the list. Decrease this number with the list; never increase it.
-const MAX_KNOWN_MISSING: usize = 458;
+const MAX_KNOWN_MISSING: usize = 282;
 
 #[test]
 fn each_pinned_step_has_one_binding() {

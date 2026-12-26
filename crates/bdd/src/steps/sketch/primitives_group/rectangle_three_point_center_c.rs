@@ -88,12 +88,6 @@ fn starts_three_point_center_rectangle(world: &mut BddWorld) {
     rect_tool::start(world, rect_tool::THREE_POINT_CENTER);
 }
 
-#[then("Ready shows 34 dimensions needed")]
-fn ready_shows_34_dimensions_needed(world: &mut BddWorld) {
-    expect::status(world, &["Ready"]);
-    expect::dimensions_needed(world, 34);
-}
-
 #[given(
     "the reconstructed rectangle has linked construction diagonals, length 6 mm, width 4 mm and 30-degree orientation"
 )]

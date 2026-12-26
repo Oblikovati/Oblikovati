@@ -77,29 +77,6 @@ fn when_open_tolerance_types_2(world: &mut BddWorld) {
 }
 
 #[then(
-    "it offers Default, Basic, Symmetric, Deviation, Limits-Stacked, Limits-Linear, MAX, MIN, Limits/Fits-Stacked, Limits/Fits-Linear, Limits/Fits-Show Size Limits and Limits/Fits-Show Tolerance"
-)]
-fn then_tolerance_types_are_listed(world: &mut BddWorld) {
-    expect::text_shown(
-        world,
-        &[
-            "Default",
-            "Basic",
-            "Symmetric",
-            "Deviation",
-            "Limits-Stacked",
-            "Limits-Linear",
-            "MAX",
-            "MIN",
-            "Limits/Fits-Stacked",
-            "Limits/Fits-Linear",
-            "Limits/Fits-Show Size Limits",
-            "Limits/Fits-Show Tolerance",
-        ],
-    );
-}
-
-#[then(
     regex = r"^(Basic|Symmetric|Deviation|Limits-Stacked|Limits-Linear|MAX|MIN|Limits/Fits-(?:Stacked|Linear|Show Size Limits|Show Tolerance)) is available$"
 )]
 fn then_tolerance_type_is_available(world: &mut BddWorld, label: String) {

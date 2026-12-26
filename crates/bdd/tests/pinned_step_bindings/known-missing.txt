@@ -1,38 +1,13 @@
 Given Dark Gray Color is active
-Given Distance A is 8 mm and Distance B is 4 mm
-Given Emboss1 is open for editing with its circular profile
-Given Emboss1 is reopened with the raised, wrapped definition
 Given Extrusion1 is being edited
 Given Fillet1 is on a long top edge with radius driven by the extrusion distance minus 18 mm
 Given Loft1 is expanded in the Model browser
-Given Point and Precise Input are active in the editable sketch
-Given Point is active in the empty editable sketch
-Given Point is active with Precise Input in X and Y coordinate mode
-Given Point is active with Precise Input open and the triad at the sketch origin
-Given Select third point is active
 Given Sketch1 contains one finished open line segment
 Given Sketch3 is attached to the top planar face
 Given Sweep1 is edited with a valid Cut preview
 Given Work Plane1 at Z=10 mm is available as the parallel To reference
-Given `fixtures/cad/ellipse/empty-yz.opd` is open in an editable planar sketch
-Given `fixtures/cad/ellipse/empty-yz.opd` is open in an editable sketch
-Given `fixtures/cad/ellipse/empty-yz.opd` is open in an editable sketch and Ready
-Given `fixtures/cad/ellipse/empty-yz.opd` is open with Sketch1 active in RIGHT view
-Given `fixtures/cad/ellipse/empty-yz.opd` is open with Sketch1 active in RIGHT view and Ready
-Given `fixtures/cad/empty-planar-sketch-right.opd` is open with Sketch1 active and Ready
 Given `fixtures/cad/import/stage-single-solid-native.py` stages a disposable native part and its source in a new directory
-Given `fixtures/cad/precise-input/triad-endpoint.opd` is open with Sketch1 active in RIGHT view
-Given `fixtures/cad/rectangle-center/centered-6x4.opd` is open and Measure is closed
-Given `fixtures/cad/rectangle-center/centered-6x4.opd` is open and its driving height dimension is 6 mm
-Given `fixtures/cad/rectangle-center/centered-6x4.opd` is open in an editable sketch
-Given `fixtures/cad/rectangle-three-point-center/resized-midpoint-candidate.opd` is open with Sketch1 being edited in RIGHT view
-Given `fixtures/cad/rectangle-three-point/measured-oblique.opd` is open with Sketch1 being edited
-Given `fixtures/cad/rectangle-two-point/ellipse.opd` is open with Sketch1 active in RIGHT view
-Given `fixtures/cad/rectangle-two-point/rectangle-10x6.opd` is open with Sketch1 active in RIGHT view
-Given `fixtures/cad/rectangle-two-point/rectangle-4x8.opd` is open with Sketch1 active in RIGHT view and Ready
-Given `fixtures/cad/rectangle-two-point/rectangle-6x4-ellipse.opd` is open in RIGHT view
 Given a copy of `fixtures/cad/extrusion/extrusion-base-circle.opd` is open with the circular profile selected in a 10 mm Extrude preview
-Given a copy of `fixtures/cad/extrusion/extrusion-rect-8mm.opd` is open with Edit Feature active and Asymmetric direction selected
 Given a disposable copy of `fixtures/cad/loft/three-section-constrained.opd` is open with its three closed 2D sections visible
 Given a disposable copy of the native fixture "fixtures/cad/advanced-surfacing/two-patch-g0-gap.opd" is open with CVs and hulls shown
 Given a fresh copy of `fixtures/cad/extrusion/curved-planar-target-candidate.opd` is open
@@ -41,39 +16,20 @@ Given a fresh copy of `fixtures/cad/extrusion/extrusion-base-circle.opd` is open
 Given a fresh copy of `fixtures/cad/extrusion/extrusion-rect-20mm.opd` is open with its top planar face visible
 Given a fresh copy of `fixtures/cad/extrusion/face-extension-candidate.opd` is open
 Given a fresh copy of `fixtures/cad/extrusion/open-profile-midplane-candidate.opd` is open
-Given a fresh copy of `fixtures/cad/extrusion/reference-target-candidate.opd` is open
 Given a fresh copy of `fixtures/cad/extrusion/two-body-cut-candidate.opd` is open
-Given a fresh copy of `fixtures/cad/revolve/revolve-profile.opd` is open with its closed rectangle selected
 Given a new empty metric part document
-Given a writable copy of `fixtures/cad/rectangle-three-point-center/editable-linked-candidate.opd` is open with Sketch1 being edited in RIGHT view
-Given a writable copy of `fixtures/cad/rectangle-three-point-center/measured-oriented.opd` is open with Sketch1 being edited
-Given a writable copy of `fixtures/cad/rectangle-three-point-center/yz-28-candidate.opd` is open with Sketch1 being edited in RIGHT view
-Given a writable copy of `fixtures/cad/rectangle-three-point/editable-measured-angle-candidate.opd` is open with Sketch1 being edited in RIGHT view
 Given a writable copy of `fixtures/cad/split/short-line.opd` is open
-Given an arch-shaped spline and two reconstructed straight-slot outlines are visible
-Given an arch-shaped spline and two reconstructed straight-slot outlines are visible with 39 dimensions needed
-Given an eligible Work Point1 is available 12 mm from the source plane in the default direction
-Given an eligible XY origin work plane is available 12 mm from the source plane in the default direction
-Given an eligible lower vertex of the block is available 12 mm from the source plane in the default direction
-Given an eligible planar face of the block at Z=0 is available 12 mm from the source plane in the default direction
 Given fresh writable copies of `fixtures/cad/extrusion/assembly-extrusion-candidate.oad` and its adjacent `extrusion-rect-8mm.opd` component are in the same directory
-Given its command key tips are visible
 Given its finished 3D Sketch1 contains two spatially separated closed line loops
 Given its open line lies inside the block's mid-plane section with endpoints extendable to opposite boundary edges
 Given one solid body and the imported and repaired geometry are visible
 Given red freedom arrows are visible and Ready reports 4 dimensions needed
 Given the 3D rail sketch is unshared
-Given the 8 by 4 mm rectangle and its construction diagonals are visible
 Given the Primitives panel is visible
-Given the arch is the retained result of Mirror with Self Symmetric enabled
 Given the assembly copy is open with Sketch1 visible and its rectangular profile selected
-Given the available second sketch contains one open line
 Given the block's Z=0 face is laterally offset from the projected profile
 Given the block's near face completely spans the projected circle
 Given the boss uses the 6 mm radius profile in Sketch2 and the 10 mm outward path in Sketch3
-Given the circular sketch lies on the top planar face of the solid body
-Given the command requests a corner
-Given the command requests its second point
 Given the cylindrical solid has a smaller circular profile on its top and a straight inward path
 Given the extrusion direction is +X, perpendicular to the cylinder axis, so the profile crosses its wall twice
 Given the extrusion direction points from the sketch plane toward that solid
@@ -81,92 +37,50 @@ Given the extrusion direction points toward the block's Z=0 face, which covers o
 Given the extrusion distance is 40 mm in the -Z direction, crossing both existing solids
 Given the initial extrusion distance is 20 mm and the fillet radius is 2 mm
 Given the loft is expanded in the model browser
-Given the numeric rectangle has a driving width dimension equal to 4 mm
 Given the part contains a joined cylindrical boss and surface SweepSrf1
 Given the part has no available visible coil profile
 Given the profile lies on the component's XY face within its footprint
-Given the reconstructed oblique rectangle is visible
-Given the reconstructed rectangle has adjacent 6 mm and 4 mm edges meeting at (0, -12.015, 14.076) mm
-Given the reconstructed rectangle has an anchored 6 mm edge, an editable 4 mm width and 30-degree orientation
-Given the reconstructed rectangle has linked construction diagonals, length 6 mm, width 4 mm and 30-degree orientation
-Given the reconstructed rectangle has side lengths 6 mm and 4 mm and 30-degree orientation
-Given the rectangle has a 6 mm length dimension
-Given the sketch has one isolated line with a visible endpoint away from the origin
-Given the sketch shows 30 dimensions needed in a 1700 by 1012 pixel window
 Given the staged copy of `fixtures/cad/import/single-solid-import-candidate.opd` is open
 Given the surface uses the reconstructed 2.5 mm radius profile in Sketch4 and the 10 mm inward path in Sketch5
 Given the user adds a horizontal driving dimension to the upper edge of the middle section
 Given the user creates Coil1 as a new solid about the origin Y axis using Pitch and Revolution with 15 mm pitch and 2.5 revolutions
-Given the user creates Emboss1 using the first operation on the circle at 1 mm depth
 Given the user creates Loft1 through the three sections guided by both rails
 Given the user creates Sweep1 as a Cut along the smaller circular profile and inward path
 Given the user creates a 2.5 mm radius circular profile centered at (-20, -12.5) mm on the XY base face
-Given the user creates a 6 by 4 mm centered rectangle at 30 degrees and edits its length to 8 mm
-Given the user creates a Three Point Center Rectangle using first-axis size 12.754 mm, direction 30 degrees and width 5.187 mm
-Given the user creates a Three Point Center Rectangle using first-axis size 6 mm, direction 30 degrees and width 4 mm
-Given the user creates a Three Point Rectangle by entering first-edge length 6 mm, direction 30 degrees and width 4 mm
 Given the user creates a sketch on the base face and a Flat Pattern before returning to the folded part
 Given the user creates a solid loft in-session using the five section loops in 3D Sketch1
 Given the user creates a solid loft through the three sections guided by both rails
-Given the user creates a top-face sketch with a 5 mm radius circle centered at (20, 15, 20) mm and finishes the sketch
 Given the user creates two spatial spline rails in one 3D sketch, snapping each rail to the corresponding left or right section vertices
 Given the user draws a separate axis-aligned rectangle away from both projected contours with horizontal and vertical edge constraints and no links to the projections
 Given the user draws four connected straight segments and closes the chain at its first point
-Given the user edits Emboss1 to the second operation at 1 mm depth and accepts the circular recess
-Given the user edits Emboss1, enables Wrap to Face, selects the top planar face and accepts at 1 mm depth
 Given the user edits Sketch3 and projects an edge of Fillet1 into it
-Given the user edits the length dimension from 6 mm to 8 mm and accepts the edit in this session
-Given the user edits the length to 8 mm, then undoes and redoes that edit
 Given the user edits the sketch and projects both the base face and the reverse face of the long flange using Project Flat Pattern
-Given the user edits the width dimension from 4 mm to 5 mm and accepts the edit in this session
 Given the user ends Line and finishes the 3D sketch
 Given the user enters Repair Bodies on the imported solid and finishes the repair
-Given the user enters zero for the width, then replaces it with 4 mm and accepts the rectangle
-Given the user exits the command with Escape
-Given the user exits the command, then undoes and redoes the creation
-Given the user exits the rectangle command
-Given the user exits the rectangle command and opens the 6 mm length dimension editor
-Given the user exits the rectangle command and opens the width dimension editor
 Given the user finishes the 3D sketch
 Given the user makes Sketch2 visible and starts Extrude
 Given the user makes Sketch2 visible and starts Extrude with its circular profile selected
 Given the user makes Sketch2 visible and starts Extrude with its rectangular profile selected
 Given the user makes Sketch3 visible and starts Extrude with its circular profile selected
-Given the user makes the relevant work plane or work point visible when it is the reference
-Given the user opens Emboss and selects the circular profile
 Given the user opens Loft and selects the two circular sections
-Given the user opens its length editor displaying 6 mm
-Given the user opens its width dimension editor containing 4 mm
 Given the user reopens SweepSrf1 for editing
 Given the user selects New Solid and points the extrusion in the +X direction
 Given the user selects New Solid as the operation
 Given the user selects New Solid as the operation and makes Work Plane1 visible
 Given the user selects the alternate condition for the first section
 Given the user selects the cylindrical side as To and enables Alternate Solution
-Given the user sets Taper A to 5 degrees and Taper B to -3 degrees
-Given the user starts Center to Center Slot, clicks the first center at (1500, 900), enters length 10, angle 0 and width 4, and accepts the trial
-Given the user starts Three Point Center Rectangle
-Given the user starts Three Point Center Rectangle and selects its center
-Given the user starts Three Point Center Rectangle, selects a center and enters first-axis size 6 mm and direction 30 degrees
-Given the user starts Three Point Rectangle and selects a first corner at a chosen location
-Given the user starts Three Point Rectangle, selects a first corner and enters length 6 mm and angle 30 degrees
-Given the user starts Two Point Center Rectangle and selects a center
 Given the user starts a 3D sketch in Front view
 Given the user switches output to surface and then back to solid
 Given the user turns Automatic Mapping off and then back on
-Given the user undoes and redoes the length edit
 Then Alternate Solution is hidden
 Then Automatic Mapping is checked
 Then Closed Loop and Merge Tangent Faces are unchecked
 Then Cut is available and surface output is unavailable
-Then Distance A displays 6 mm and Distance B displays 8 mm
 Then ExtrusionSrf1 and Surface Bodies(1) appear beside Solid Bodies(1)
 Then Guide shows 1 Surface and OK is enabled
 Then Join, Intersect and To Next are unavailable
 Then Match Shape is available
-Then Point and Precise Input close and Ready is displayed
 Then Sweep1 appears and a circular opening is visible in the cylindrical solid
-Then Taper A displays -3 degrees and Taper B displays 5 degrees
 Then Unshare replaces Share Sketch and Visibility is checked
 Then a mating reference is added for an eligible circular boundary of the extrusion
 Then a separate entry for the 3D sketch appears before Loft1 in the browser
@@ -177,7 +91,6 @@ Then all 35 replayed extrude, cut, mirror, and revolve features report healthy
 Then all three section entries and both rail entries remain listed
 Then an Edit Sweep Feature failure is displayed
 Then any feature failure or per-feature volume delta regression fails the scenario
-Then both distances and their respective taper values are restored
 Then both selected loops are highlighted in the viewport
 Then each displayed row shows an angle of 90 degrees and a weight of 0
 Then every feature's volume delta matches its recorded baseline in demo/motor/scripts/piston_volume_baseline.json (see demo/motor/piston-volume-regression.feature)
@@ -186,11 +99,8 @@ Then input shows 1 Curve and Body Name shows Srf1
 Then it offers Edit 3D Sketch, Share Sketch and Visibility
 Then it offers Edit Feature, Show Dimensions, Suppress Features, Relationships, Expand All Children and Collapse All Children
 Then its children include the three section sketches and one entry for the 3D rail sketch
-Then lower geometry appears with a changed outline of the earlier spline
-Then no completed rectangle or modal warning appears
 Then solid output is selected
 Then the Curves tab shows at least five separate section rows with the same 3D sketch name
-Then the Emboss settings return
 Then the Loft dialog reopens with the definition available
 Then the MCAD Software displays “Mark failed. The selected component has no volume.”
 Then the MCAD Software reports Create loft feature failed and offers Edit and Cancel
@@ -206,51 +116,35 @@ Then the arc remains selected in blue and the curve context controls are shown
 Then the arrows disappear while the rectangle and projected contours remain visible
 Then the block is cut and the cylindrical body is unchanged
 Then the browser retains Loft1 and Solid Bodies(1)
-Then the changed state remains and Ready reports 40 dimensions needed
 Then the command has no valid terminator in the new direction and OK is disabled
 Then the complete chain is highlighted in the viewport
 Then the complete profile terminates on the plane of that face
 Then the cut preview terminates at that reference
 Then the definition dialog closes
-Then the displayed Middle Point is (0.000, -19.327, 29.887) mm
-Then the displayed Point coordinates are (0.000, -16.863, 33.619) and (0.000, -21.791, 26.155) mm
-Then the earlier arch and readout 39 return as the final retained state
 Then the expanded loft still has a child entry for that sketch
 Then the expanded update details list Fillet1 and Sketch3 problems
 Then the extrusion Properties panel offers solid output and distance controls
 Then the face boundary supplies the profile
 Then the failed edit is dismissed
 Then the final part volume is within 1 percent of 128.189 cm^3 (126.91 to 129.47 cm^3)
-Then the height dimension editor opens with 6 mm selected
 Then the loft definition opens with three section rows and two rail rows
 Then the loft dialog closes and the 3D sketch remains visible
 Then the loft dialog closes and the developed part is visible
 Then the loft row is selected and the solid's edges are highlighted in the viewport
-Then the lower geometry and loop-like spline outline return with readout 40
 Then the lower preview displays a 6 mm dimension
-Then the lower trial geometry disappears and the earlier arch returns with readout 39
 Then the option to extend the face is active
 Then the panel reports one curve and offers a surface body name
-Then the point marker disappears
-Then the point marker remains visible
 Then the preview affects only the selected body
 Then the preview can use the extended face as its boundary
-Then the preview ends at the parallel plane through the selected point
-Then the preview ends at the parallel plane through the selected vertex
-Then the preview ends at the selected face
-Then the preview ends at the selected plane
 Then the preview follows the selected side of the profile to the solid boundary
 Then the preview is not clipped to the original face boundary
 Then the preview no longer uses the extended boundary
 Then the preview originates at the selected face
-Then the preview shows different tapers on the two sides
 Then the preview shows the rails curving through the changed middle profile
 Then the preview stops at the first eligible face of that solid in the chosen direction
 Then the preview terminates on the farther side
 Then the preview terminates on the nearer side of the cylindrical face
 Then the preview uses the region closed by the profile and intersected part edges
-Then the prompt returns to Select start center point without a failure dialog
-Then the second field displays a nonzero preview based on the current pointer position
 Then the separate 3D sketch entry disappears and its loft child remains
 Then the solid loft recomputes with a visibly narrower middle section
 Then the solid preview remains visible and OK is enabled
@@ -261,20 +155,13 @@ Then the surrounding body and circular Cut opening return
 Then the surrounding body is no longer visible
 Then the swept-volume outline disappears while the selected inputs remain
 Then the swept-volume outline returns
-Then the tooltip is titled "Parallel with X Axis"
-Then the tooltip is titled "Parallel with Y Axis"
-Then the tooltip is titled "Parallel with Z Axis"
 Then the two spatial curves and their points are visible on the solid
 Then the viewport displays the resulting solid
 Then the viewport shows the section outlines and the loft preview
-Then the zero expression is red and Select third point remains active
-Then their lengths are 12.754 mm and 5.187 mm
-Then their lengths are 8.000 and 4.000 mm with angle 90.00 degrees
 Then two section condition rows use the same 3D sketch name
 When Asymmetric is selected with distances 8 mm and 4 mm and OK is clicked
 When Cancel is clicked in the error dialog
 When Coil is opened and the base face coincident with the XY origin plane is selected
-When Distance B is changed to 6 mm
 When Guide orientation is selected
 When I start Accelerated Surface
 When I start Add Points
@@ -338,88 +225,36 @@ When I start the Pencil tool
 When I start the turntable
 When Sweep is invoked with Cut and accepted
 When Sweep1 is edited to Intersect and accepted
-When The MCAD Software chooses Two Point Center Rectangle and selects a chosen center
-When The MCAD Software clears the selection and selects the vertical edge
-When The MCAD Software clicks a distinct corner outside the dynamic input HUD
-When The MCAD Software clicks a distinct corner outside the input fields
-When The MCAD Software clicks a dynamic input field
-When The MCAD Software clicks empty canvas to clear the selection
-When The MCAD Software clicks the identical location as the corner
-When The MCAD Software creates a centered rectangle by entering 8 and 4, then opens Measure and selects its adjacent vertical and horizontal sides as Curves
-When The MCAD Software creates a centered rectangle with the mouse, presses Escape and then Ctrl+Z
-When The MCAD Software creates a mouse-centered rectangle, then continues the command at a distinct center
-When The MCAD Software creates a numeric centered rectangle with sizes 6 and 4, then presses Ctrl+Z
-When The MCAD Software enters 0 and presses Tab
-When The MCAD Software enters 4 and press Return
-When The MCAD Software enters 4 and presses Tab
-When The MCAD Software enters 6, presses Tab, enters 4 and presses Return
-When The MCAD Software opens Measure and selects the center
-When The MCAD Software opens Measure and selects the center point
-When The MCAD Software opens its height annotation, enters 8 and presses Escape
-When The MCAD Software opens the height annotation, changes it from 6 to 8 mm, and exits General Dimension
-When The MCAD Software opens the height annotation, enters 8, presses Return and exits General Dimension
-When The MCAD Software presses 8, Tab, 4, and Enter separately
-When The MCAD Software presses Ctrl+Y
-When The MCAD Software presses Ctrl+Z
-When The MCAD Software reopens the annotation
-When The MCAD Software replaces that field with 0 and presses Return
-When The MCAD Software selects Two Point Center Rectangle and clicks its center
-When The MCAD Software selects Two Point Center Rectangle, chooses a center, then selects a corner outside the input HUD
-When The MCAD Software selects the opposite lower-right corner
-When The MCAD Software selects the upper-left corner
-When The MCAD Software starts Two Point Center Rectangle and selects a chosen center
-When The MCAD Software starts a fresh Two Point Center Rectangle and selects a chosen center
 When a circle with center (-20, -12.5) mm and radius 2.5 mm is drawn on that face and the sketch is finished
 When the cylindrical boss face is selected as the guide
 When the edit is undone
 When the eye control is clicked
 When the eye control is clicked again
-When the flip control beside Distance B is clicked
 When the output-type icon is clicked
-When the pointer remains at that location during the following keyboard inputs
 When the reference piston is replayed from demo/motor/scripts/sw_dump.json and demo/motor/scripts/sw_endrefs.json without depth search or volume calibration via demo/motor/scripts/build_piston.py --check
-When the user accepts and reopens the resulting extrusion
 When the user accepts the extrusion
 When the user accepts the feature
 When the user activates the Rails selector and selects each spline
 When the user cancels Loft
 When the user cancels the loft edit
-When the user choose Rectangle Two Point and click a clear point in the sketch canvas
-When the user chooses Asymmetric with Distance A 8 mm and Distance B 4 mm
 When the user chooses Cut and selects the component's opposite face at Z=8 mm as To
-When the user chooses Edit in the failure dialog
 When the user chooses Offset from Plane based on XZ Plane
-When the user chooses Three Point Center Rectangle and clicks the recorded center at (600, 850)
 When the user chooses Unshare
 When the user clears Alternate Solution
 When the user clears Match Shape
-When the user clears selection and measures the two endpoints of that diagonal
-When the user clicks (710, 480) and presses Escape
-When the user clicks the marker at (652, 410)
-When the user clicks the recorded center at (650, 420) in the captured window layout
-When the user commits the point and exits Point
 When the user confirms a valid cylindrical extrusion
 When the user dismisses the menu and double-clicks Loft1
 When the user dismisses the tip
 When the user edits the middle section and changes a profile segment's horizontal dimension to 2 mm
 When the user enables Match Shape and selects the side to keep
 When the user enables iMate in Advanced Properties where it is available
-When the user enters 5, presses Return and exits General Dimension
-When the user enters 8 and presses Return then Escape
-When the user enters longitudinal length 10 and angle 0 using separate key presses
 When the user expands Loft1 in the Model browser
 When the user finishes the 2D sketch
 When the user invokes Mark
-When the user measures the adjacent Curve sides
-When the user measures the midpoint of the construction diagonal joining the vertices at (0, -21.791, 26.155) and (0, -16.863, 33.619) mm
-When the user measures the width edge and adjacent length edge
 When the user opens Loft and selects an edge of the closed chain
 When the user opens Loft and selects an edge of the first loop
 When the user opens Loft and selects the three profiles in order
 When the user opens Loft1 for editing
-When the user opens Measure and selects adjacent length and width edges
-When the user opens Measure and selects adjacent rectangle edges
-When the user opens Measure and selects adjacent sides as Curves
 When the user opens the 3D sketch child's context menu
 When the user opens the child sketch's context menu
 When the user opens the context menu on Loft1
@@ -430,7 +265,6 @@ When the user reverses direction away from the only target solid
 When the user selects Cut and chooses only the block generated by Extrude1 in Solids
 When the user selects Loft1 in the browser
 When the user selects To Next and chooses the target solid in the Terminator selector
-When the user selects all, enters 4 and presses Return
 When the user selects an edge of the second loop
 When the user selects that face and starts Extrude
 When the user selects the Conditions tab
@@ -440,19 +274,9 @@ When the user selects the curve and specifies a valid distance
 When the user selects the cylinder face as To and enables Alternate Solution
 When the user selects the face as To and enables face extension
 When the user selects the open profile for solid extrusion
-When the user sets Taper A to 5 degrees and Taper B to -3 degrees
 When the user sets its offset to 50 mm and accepts
-When the user start Two Point Rectangle and click a clear first corner
 When the user starts Box and defines the rectangular footprint on an origin plane
-When the user starts Center to Center Slot and clicks the first center at (1500, 900)
 When the user starts Cylinder and defines the circular footprint on an origin plane
 When the user starts Extrude and enables Surface output from the breadcrumb row
 When the user starts Extrude at assembly level
-When the user starts General Dimension and selects the rectangle's vertical side
-When the user starts Point and enters X 5 and Y 6 in Precise Input
-When the user starts Two Point Rectangle at (-4,-6) mm relative to the sketch origin
-When the user switches Distance A to To and selects that Work Point1
-When the user switches Distance A to To and selects that XY origin work plane
-When the user switches Distance A to To and selects that lower vertex of the block
-When the user switches Distance A to To and selects that planar face of the block at Z=0
 When the user turns off face extension

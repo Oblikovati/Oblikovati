@@ -29,9 +29,14 @@ fn no_visible_displacement(_world: &mut BddWorld, step: &cucumber::gherkin::Step
 }
 
 #[then(regex = r"^the chooser clears and Ready shows (\d+) dimensions needed$")]
-#[then(regex = r"^Ready shows (\d+) dimensions needed$")]
 fn ready_shows_dof(world: &mut BddWorld, dof: usize) {
     common::verify_dof_within_bound(world, dof);
+}
+
+#[then(regex = r"^Ready shows (\d+) dimensions needed$")]
+fn ready_shows_dimensions_needed(world: &mut BddWorld, count: i64) {
+    expect::status(world, &["Ready"]);
+    expect::dimensions_needed(world, count);
 }
 
 #[when("the user right-click the recorded off-curve vertex region")]
