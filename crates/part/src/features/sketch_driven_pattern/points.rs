@@ -102,22 +102,19 @@ fn at_positions(
 ) -> Result<SketchPoints, DomainError> {
     let snapshot = doc.to_eval_snapshot();
     let datums = part.evaluation().datum_evaluation();
-    let mut found = Vec::new();
-    for placed in doc.sketches().sketches() {
+    let sketches = doc.sketches().sketches().iter();
+    let sketches = sketches.filter(|placed| only.is_none_or(|only| only == placed.id()));
+    let found = sketches.filter_map(|placed| {
         let id = placed.id();
         // A sketch that has no plane now has no positions in space.
-        let plane = snapshot.resolve_sketch_plane_with_datums(id, &datums);
-        let (true, Ok(plane)) = (only.is_none_or(|only| only == id), plane) else {
-            continue;
-        };
+        let plane = snapshot
+            .resolve_sketch_plane_with_datums(id, &datums)
+            .ok()?;
         let points = positions.iter();
         let points = points.map(|at| point_at(placed.geometry(), plane, *at));
-        found.extend(
-            points
-                .collect::<Option<Vec<_>>>()
-                .map(|points| (id, points)),
-        );
-    }
+        Some((id, points.collect::<Option<Vec<_>>>()?))
+    });
+    let mut found: Vec<SketchPoints> = found.collect();
     match found.len() {
         1 => Ok(found.remove(0)),
         count => Err(wire_err(

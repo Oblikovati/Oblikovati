@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{SketchPrismCause, SketchPrismDefinition, SketchPrismError};
-use crate::feature::{FeatureId, fillet::reference_identity};
+use crate::{
+    feature::{FeatureId, fillet::reference_identity},
+    kernel::body_queries::hex_key,
+};
 
 /// An extrusion Boolean target identified by exact body name.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -337,7 +340,7 @@ fn build_named_solid_ref(
     guid: oblikovati_foundation::DocumentGuid,
 ) -> Result<NamedSolidBodyRef, String> {
     let raw_key = body.body_reference_key(scope, guid)?.to_vec();
-    let hex_key = encode_hex_key(&raw_key);
+    let hex_key = hex_key(&raw_key);
     let display_name = body_names
         .and_then(|names| names.get(&hex_key).cloned())
         .unwrap_or_else(|| format!("Solid{}", index + 1));
@@ -372,13 +375,4 @@ pub fn resolve_named_solid_ref_index(
         .map(|body| (body.display_name.clone(), body.hex_key.clone()))
         .collect();
     resolve_body_selector_index(selector, &pairs, field)
-}
-
-fn encode_hex_key(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        use std::fmt::Write;
-        let _ = write!(&mut out, "{byte:02x}");
-    }
-    out
 }

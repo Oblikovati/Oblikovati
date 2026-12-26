@@ -87,22 +87,38 @@ pub(crate) fn wire_add(
     let relation = named_arg(v, "type", TYPES, KIND_IMATE)?;
     let face = v.get("faceRef").and_then(Value::as_str);
     let entity = decode_wire_ref(face.unwrap_or_default(), "iMate faceRef")?;
+    let sized = sized_recipe(doc, v, relation)?;
+    let mut recipe = IMateRecipe {
+        solution: solution(v, relation)?,
+        matching_list: matching_list(v)?,
+        entity,
+        ..sized
+    };
+    recipe.body = owner_body_for_face(&eval.evaluate(doc)?, &recipe.entity, "iMate faceRef")?;
+    let imate =
+        IMateDefinition::from_recipe(recipe).map_err(|cause| wire_err(KIND_IMATE, cause))?;
+    let definition = PartFeatureDefinition::IMate(Box::new(imate));
+    // The next number follows: "iMate:1", as an assembly shows and matches the names.
+    Ok((json_name(v, "iMate:"), definition))
+}
+
+/// A recipe with the one size of the relation and with its limits.
+fn sized_recipe(
+    doc: &PartDocument,
+    v: &Value,
+    relation: Relation,
+) -> Result<IMateRecipe, DomainError> {
     let size = relation.size();
-    let others: Vec<&str> = ["offset", "angle", "ratio"].into_iter().collect();
-    let others: Vec<&str> = others.into_iter().filter(|key| *key != size).collect();
+    let mut others = vec!["offset", "angle", "ratio"];
+    others.retain(|key| *key != size);
     require_unused(v, &others, KIND_IMATE)?;
     let read = |key| sized_text(doc, v, key, size);
     let [value, maximum, minimum] = [read(size)?, read("maximum")?, read("minimum")?];
     let mut recipe = IMateRecipe {
-        version: 1,
-        solution: solution(v, relation)?,
-        body: Vec::new(),
         max_limit_enabled: !maximum.is_empty(),
         max_limit: maximum,
         min_limit_enabled: !minimum.is_empty(),
         min_limit: minimum,
-        matching_list: matching_list(v)?,
-        entity,
         ..empty_recipe(relation)
     };
     match size {
@@ -110,12 +126,7 @@ pub(crate) fn wire_add(
         "ratio" => recipe.ratio = value,
         _ => recipe.offset = value,
     }
-    recipe.body = owner_body_for_face(&eval.evaluate(doc)?, &recipe.entity, "iMate faceRef")?;
-    let imate =
-        IMateDefinition::from_recipe(recipe).map_err(|cause| wire_err(KIND_IMATE, cause))?;
-    let definition = PartFeatureDefinition::IMate(Box::new(imate));
-    // The next number follows: "iMate:1", as an assembly shows and matches the names.
-    Ok((json_name(v, "iMate:"), definition))
+    Ok(recipe)
 }
 
 fn empty_recipe(relation: Relation) -> IMateRecipe {

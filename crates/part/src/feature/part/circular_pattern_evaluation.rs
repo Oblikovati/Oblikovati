@@ -10,8 +10,9 @@ use crate::{
         FeatureId,
         circular_pattern::{
             CircularPatternAxisRef, CircularPatternComputeMethod, CircularPatternDefinition,
-            CircularPatternInclusion, CircularPatternOrientation, CircularPatternPointRef,
-            CircularPatternRecipe, ResolvedCircularAxis, ResolvedCircularPatternFeature,
+            CircularPatternExtents, CircularPatternInclusion, CircularPatternOrientation,
+            CircularPatternPointRef, CircularPatternRecipe, ResolvedCircularAxis,
+            ResolvedCircularPatternFeature,
         },
         extrusion_pattern::{
             ExtrusionPatternOccurrence, PatternPrismSource, ResolvedPatternBoundary,
@@ -171,25 +172,11 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             .map_err(|cause| PartFeatureFailure::Unsupported(cause.to_string()))?;
         let slot = resolve_body_face_slot(&self.bodies, &self.body_lineage, backend, &reference)
             .map_err(PartFeatureFailure::BodyReference)?;
-        let boundary = ResolvedPatternBoundary {
-            face,
-            offset_cm: extents.offset_cm,
-            inclusion: match extents.inclusion {
-                CircularPatternInclusion::Centroid => PatternBoundaryInclusion::Centroid,
-                CircularPatternInclusion::Entire => PatternBoundaryInclusion::AllInside,
-                CircularPatternInclusion::BasePoint => PatternBoundaryInclusion::OccurrenceBase,
-            },
-            occurrence_base: self.resolve_circular_point(extents.occurrence_base)?,
-            needs_contact: false,
-            pattern: "circular",
-        };
+        let base = self.resolve_circular_point(extents.occurrence_base)?;
+        let boundary = circular_boundary(extents, face, base);
+        let body = &self.bodies[&slot];
         backend
-            .occurrences_inside(
-                &self.bodies[&slot],
-                &recipe.sources,
-                &boundary,
-                &occurrences,
-            )
+            .occurrences_inside(body, &recipe.sources, &boundary, &occurrences)
             .map_err(PartFeatureFailure::Unsupported)
     }
 
@@ -337,6 +324,25 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             PartFeatureFailure::BodyReference(format!("{pattern_label}: expected a source body"))
         })?;
         Ok((slot, target_keys, sources))
+    }
+}
+
+fn circular_boundary(
+    extents: &CircularPatternExtents,
+    face: Vec<u8>,
+    occurrence_base: Option<[f64; 3]>,
+) -> ResolvedPatternBoundary {
+    ResolvedPatternBoundary {
+        face,
+        offset_cm: extents.offset_cm,
+        inclusion: match extents.inclusion {
+            CircularPatternInclusion::Centroid => PatternBoundaryInclusion::Centroid,
+            CircularPatternInclusion::Entire => PatternBoundaryInclusion::AllInside,
+            CircularPatternInclusion::BasePoint => PatternBoundaryInclusion::OccurrenceBase,
+        },
+        occurrence_base,
+        needs_contact: false,
+        pattern: "circular",
     }
 }
 

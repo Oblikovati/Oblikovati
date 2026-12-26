@@ -38,6 +38,8 @@ mod entity_order;
 mod evaluate;
 pub(crate) mod face_curves;
 mod geometry_readback;
+#[cfg(test)]
+mod hex_key_tests;
 pub(crate) mod nurbs_extract;
 mod range_box;
 mod spatial;
@@ -477,11 +479,12 @@ pub(crate) fn require_finite_point(p: [f64; 3], label: &str) -> Result<(), Strin
 /// Encode raw reference key bytes as a lowercase hexadecimal string.
 pub(crate) fn hex_key(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut digits = vec![0_u8; bytes.len() * 2];
-    for (pair, byte) in digits.as_chunks_mut::<2>().0.iter_mut().zip(bytes) {
-        *pair = [HEX[usize::from(byte >> 4)], HEX[usize::from(byte & 0x0f)]];
+    let mut digits = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        digits.push(char::from(HEX[usize::from(byte >> 4)]));
+        digits.push(char::from(HEX[usize::from(byte & 0x0f)]));
     }
-    String::from_utf8(digits).expect("hexadecimal digits are ASCII")
+    digits
 }
 
 use crate::vec3::sub as sub3;

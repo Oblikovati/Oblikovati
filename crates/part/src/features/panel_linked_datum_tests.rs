@@ -9,7 +9,7 @@ use oblikovati_api::wire::{
     METHOD_FEATURES_EDIT, METHOD_WORK_AXES_CREATE, METHOD_WORK_AXES_LIST,
     METHOD_WORK_PLANES_CREATE, METHOD_WORK_PLANES_REDEFINE, METHOD_WORK_POINTS_CREATE,
 };
-use serde_json::{Value, json};
+use serde_json::json;
 
 const XY: &str = "origin/plane/xy";
 const YZ: &str = "origin/plane/yz";
@@ -75,13 +75,6 @@ impl Fixture {
         );
         let distance = vec3::dot(plane.recipe().origin, normal) - offset;
         assert!(distance.abs() < GEOMETRIC_COINCIDENCE_TOL, "{plane:?}");
-    }
-
-    fn request(&mut self, method: &str, body: &Value) -> Result<Value, String> {
-        let (doc, eval) = (&mut self.doc, &mut self.eval);
-        let reply = PartFeatureSlice::dispatch_wire(doc, eval, method, &body.to_string());
-        let reply = reply.map_err(|cause| cause.to_string())?;
-        Ok(serde_json::from_str(&reply).unwrap())
     }
 
     /// Make the box 30 mm high.

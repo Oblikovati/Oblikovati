@@ -206,6 +206,7 @@ pub(super) fn copy_state<Body: Clone, Failure: Clone>(
         body_lineage: state.body_lineage.clone(),
         deleted: state.deleted.clone(),
         patterns: state.patterns.clone(),
+        file_names: state.file_names.clone(),
         health: health.to_vec(),
         perf: state.perf.clone(),
         source: Some(Arc::clone(source)),

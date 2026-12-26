@@ -64,24 +64,28 @@ pub(crate) fn add_untrim(
         Some(_) => source.choice("stages", STAGES)? == "last",
     };
     let surface = selected_surface(doc, eval, source)?;
-    let face_index = match &surface.geom_ref {
-        Some(SurfacingGeometryRef::SurfaceBody { face_index, .. }) => *face_index,
-        _ => 0,
-    };
-    let is_trimmed = |body: &BrepBodyModel| {
-        let face = body.faces.get(face_index);
-        face.is_some_and(|face| !face.loops.is_empty())
-    };
-    let body = surface.body.filter(is_trimmed);
-    let body = body.ok_or_else(|| wire_err(source.label("surface"), "a trimmed NURBS surface"))?;
+    let refs = single_body_refs(surface.geom_ref.clone());
+    let trimmed = trimmed_face(surface);
+    let (body, face_index) =
+        trimmed.ok_or_else(|| wire_err(source.label("surface"), "a trimmed NURBS surface"))?;
     let operation = SurfacingOperation::UntrimSurface {
         body: Box::new(body),
         face_index,
         last_only,
     };
-    let refs = single_body_refs(surface.geom_ref);
     let options = SurfacingEvalOptions::default();
     finalize_from_sources(doc, kind, operation, refs, (None, options))
+}
+
+/// The body and the place of the selected face, when the face has a trim.
+fn trimmed_face(surface: ResolvedSurfaceInput) -> Option<(BrepBodyModel, usize)> {
+    let place = match &surface.geom_ref {
+        Some(SurfacingGeometryRef::SurfaceBody { face_index, .. }) => *face_index,
+        _ => 0,
+    };
+    let body = surface.body?;
+    let is_trimmed = !body.faces.get(place)?.loops.is_empty();
+    is_trimmed.then_some((body, place))
 }
 
 /// Make a mesh from a surface, or a changed mesh from a mesh.
@@ -106,14 +110,8 @@ pub(crate) fn add_edited_mesh(
         iterations,
         factor,
     };
-    let options = MeshFeatureOptions::default();
-    finalize_with_mesh_options(
-        doc,
-        kind,
-        operation,
-        single_body_refs(Some(surface)),
-        options,
-    )
+    let refs = single_body_refs(Some(surface));
+    finalize_with_mesh_options(doc, kind, operation, refs, MeshFeatureOptions::default())
 }
 
 type MeshSettings = (SurfacingMeshKind, u32, f64);

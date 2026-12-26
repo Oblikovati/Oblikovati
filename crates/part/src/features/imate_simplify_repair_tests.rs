@@ -307,7 +307,7 @@ fn the_derive_panel_makes_and_edits_the_feature() {
         ("source", PanelValue::Text("/base.opd".into())),
         ("scale", typed("2")),
         ("mirror", ON),
-        ("plane", chosen("YZ")),
+        ("plane", selected(["origin/plane/yz"])),
     ];
     part.panel(Kind::DerivedPart, &values);
     part.assert_volume(16.0);

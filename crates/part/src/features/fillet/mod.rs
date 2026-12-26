@@ -115,25 +115,27 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         // The panel has no fields for more edge sets, and an edit must not lose them.
         _ => return InitialPanelValues::new(),
     };
-    let row = |point: &FilletVariablePoint| {
-        let radius = value_text(&length_value(&point.radius, doc));
-        [point.position.to_string(), radius]
-    };
-    let rows: Vec<_> = points.iter().map(row).collect();
+    let chain = r.options.advanced.automatic_edge_chain;
     let mut values = panel_map([
         ("edges", edge_values(&r.edges)),
         ("radius", length_value(&r.radius, doc)),
         ("type", choice_value(kind)),
-        (
-            "chain",
-            PanelValue::Toggle(r.options.advanced.automatic_edge_chain),
-        ),
+        ("chain", PanelValue::Toggle(chain)),
     ]);
-    if !rows.is_empty() {
-        let text = serde_json::json!(rows).to_string();
-        values.insert("positions".into(), PanelValue::Text(text));
+    if !points.is_empty() {
+        values.insert("positions".into(), shown_positions(points, doc));
     }
     values
+}
+
+/// The rows of the table with the radius positions.
+fn shown_positions(points: &[FilletVariablePoint], doc: &PartDocument) -> PanelValue {
+    let rows = points.iter().map(|point| {
+        let radius = value_text(&length_value(&point.radius, doc));
+        [point.position.to_string(), radius]
+    });
+    let rows: Vec<_> = rows.collect();
+    PanelValue::Text(serde_json::json!(rows).to_string())
 }
 
 fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {

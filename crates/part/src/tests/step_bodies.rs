@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A STEP file gives solids, surface shells, or a refusal (#4377).
 use crate::{
-    PartDocument, PartEvaluationService, PartFeatureSlice,
+    PartCodec, PartDocument, PartEvaluationService, PartFeatureSlice,
     kernel::{
         PrismMeshOptions,
         body_queries::hex_key,
         export::{ExportFormat, StepSchema, encode_shapes},
-        step_bodies::inspect_step,
+        step_bodies::separate_bodies,
     },
 };
 use martensite_tkbrep::{
     brep::BRepBuilder,
     topexp::Explorer,
-    topods::{Shape, Shell},
+    topods::{Compound, Shape, Shell},
 };
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkmath::gp::Point3;
@@ -47,9 +47,9 @@ fn open_shell(solid: &Shape, faces: usize) -> Shape {
     shell.into()
 }
 
-fn first_edge(solid: &Shape) -> Shape {
-    let edges = Explorer::new(solid, ShapeEnum::Edge, ShapeEnum::Shape).unwrap();
-    edges.current().clone()
+fn first(solid: &Shape, kind: ShapeEnum) -> Shape {
+    let found = Explorer::new(solid, kind, ShapeEnum::Shape).unwrap();
+    found.current().clone()
 }
 
 struct StepFile(PathBuf);
@@ -93,15 +93,20 @@ fn import(file: &StepFile) -> Result<Value, String> {
     bodies.map(|found| json!(found)).ok_or(added)
 }
 
+fn column(bodies: &Value, key: &str) -> Vec<Value> {
+    let bodies = bodies.as_array().unwrap().iter();
+    bodies.map(|body| body[key].clone()).collect()
+}
+
 #[test]
-fn a_solid_file_still_gives_a_solid() {
-    let file = StepFile::new("solid", &[&cube(0.0), &cube(2.0)]);
-    let names = inspect_step(&file.0).unwrap();
-    assert_eq!(names.solid_names, ["Solid1", "Solid2"]);
-    assert!(names.shell_names.is_empty());
+fn each_solid_of_a_file_is_one_body() {
     let bodies = import(&StepFile::new("one_solid", &[&cube(0.0)])).unwrap();
-    assert_eq!(bodies[0]["solid"], true, "{bodies}");
-    assert_eq!(bodies[0]["faces"], 6, "{bodies}");
+    assert_eq!(column(&bodies, "solid"), [true], "{bodies}");
+    assert_eq!(column(&bodies, "faces"), [6], "{bodies}");
+    let bodies = import(&StepFile::new("solids", &[&cube(0.0), &tube()])).unwrap();
+    assert_eq!(column(&bodies, "name"), ["Solid1", "Solid2"], "{bodies}");
+    assert_eq!(column(&bodies, "solid"), [true, true], "{bodies}");
+    assert_eq!(column(&bodies, "faces"), [6, 3], "{bodies}");
 }
 
 #[test]
@@ -110,15 +115,11 @@ fn a_shell_file_gives_a_surface_body() {
         ("box", open_shell(&cube(0.0), 5), 5),
         ("tube", open_shell(&tube(), 1), 1),
     ] {
-        let file = StepFile::new(label, &[&shell]);
-        let names = inspect_step(&file.0).unwrap();
-        assert!(names.solid_names.is_empty(), "{label}");
-        assert_eq!(names.shell_names, ["Srf1"], "{label}");
-        let bodies = import(&file).unwrap();
-        assert_eq!(bodies.as_array().map(Vec::len), Some(1), "{label}");
-        assert_eq!(bodies[0]["kind"], "surface", "{label}: {bodies}");
-        assert_eq!(bodies[0]["solid"], false, "{label}: {bodies}");
-        assert_eq!(bodies[0]["faces"], faces, "{label}: {bodies}");
+        let bodies = import(&StepFile::new(label, &[&shell])).unwrap();
+        assert_eq!(column(&bodies, "name"), ["Srf1"], "{label}");
+        assert_eq!(column(&bodies, "kind"), ["surface"], "{label}: {bodies}");
+        assert_eq!(column(&bodies, "solid"), [false], "{label}: {bodies}");
+        assert_eq!(column(&bodies, "faces"), [faces], "{label}: {bodies}");
     }
 }
 
@@ -143,41 +144,156 @@ fn a_surface_without_a_name_is_not_called_a_solid() {
 }
 
 #[test]
-fn two_shells_keep_their_faces_and_get_two_names() {
+fn two_shells_are_two_surfaces() {
     let shells = [open_shell(&cube(0.0), 5), open_shell(&cube(3.0), 4)];
-    let file = StepFile::new("two", &[&shells[0], &shells[1]]);
-    assert_eq!(inspect_step(&file.0).unwrap().shell_names, ["Srf1", "Srf2"]);
-    let bodies = import(&file).unwrap();
-    assert_eq!(bodies[0]["faces"], 9, "{bodies}");
-    assert_eq!(bodies[0]["kind"], "surface", "{bodies}");
+    let bodies = import(&StepFile::new("two", &[&shells[0], &shells[1]])).unwrap();
+    assert_eq!(column(&bodies, "name"), ["Srf1", "Srf2"], "{bodies}");
+    assert_eq!(column(&bodies, "faces"), [5, 4], "{bodies}");
+    let surface = json!("surface");
+    assert_eq!(column(&bodies, "kind"), [surface.clone(), surface]);
 }
 
-#[test]
-fn a_name_in_the_file_goes_to_its_body() {
+/// The text of a STEP file with a name for each entity, in the sequence of `names`.
+fn named_file(shapes: &[&Shape], names: &[(&str, &str)]) -> String {
     let format = ExportFormat::Step {
         schema: StepSchema::Ap214,
     };
-    let named = |shape: &Shape, entity: &str, name: &str| {
-        let file = encode_shapes(&[shape], format, "part").unwrap();
-        let text = String::from_utf8(file.bytes).unwrap();
-        let start = text.find(&format!("{entity}('")).expect(entity);
-        let open = start + entity.len() + 2;
+    let file = encode_shapes(shapes, format, "part").unwrap();
+    let mut text = String::from_utf8(file.bytes).unwrap();
+    let mut from = 0;
+    for (entity, name) in names {
+        let start = text[from..].find(&format!("{entity}('")).expect(entity);
+        let open = from + start + entity.len() + 2;
         let close = open + text[open..].find('\'').unwrap();
-        let text = format!("{}{name}{}", &text[..open], &text[close..]);
-        inspect_step(&StepFile::from_bytes(name, text.as_bytes()).0).unwrap()
+        text.replace_range(open..close, name);
+        from = open;
+    }
+    text
+}
+
+const SOLID: &str = "MANIFOLD_SOLID_BREP";
+const SURFACE: &str = "SHELL_BASED_SURFACE_MODEL";
+
+#[test]
+fn a_name_in_the_file_goes_to_its_body() {
+    let text = named_file(&[&cube(0.0)], &[(SOLID, "Bracket")]);
+    let bodies = import(&StepFile::from_bytes("bracket", text.as_bytes())).unwrap();
+    assert_eq!(column(&bodies, "name"), ["Bracket"]);
+    let text = named_file(&[&open_shell(&cube(0.0), 5)], &[(SURFACE, "Skin")]);
+    let bodies = import(&StepFile::from_bytes("skin", text.as_bytes())).unwrap();
+    assert_eq!(column(&bodies, "name"), ["Skin"]);
+}
+
+/// Only one of the solids has a name, and the name does not go to the other one.
+#[test]
+fn a_mixed_file_gives_its_solids_and_then_its_surfaces_with_their_names() {
+    let shapes = [open_shell(&cube(6.0), 5), cube(0.0), tube()];
+    let shapes: Vec<_> = shapes.iter().collect();
+    let text = named_file(&shapes, &[(SOLID, ""), (SOLID, "Pin"), (SURFACE, "Skin")]);
+    let file = StepFile::from_bytes("mixed", text.as_bytes());
+    let bodies = import(&file).unwrap();
+    assert_eq!(
+        column(&bodies, "name"),
+        ["Solid1", "Pin", "Skin"],
+        "{bodies}"
+    );
+    assert_eq!(column(&bodies, "faces"), [6, 3, 5], "{bodies}");
+    assert_eq!(column(&bodies, "solid"), [true, true, false], "{bodies}");
+    assert_eq!(
+        import(&file).unwrap(),
+        bodies,
+        "the result is the same again"
+    );
+}
+
+fn wire(part: &mut (PartDocument, PartEvaluationService), method: &str, args: &Value) -> Value {
+    let (doc, eval) = part;
+    let reply = PartFeatureSlice::dispatch_wire(doc, eval, method, &args.to_string());
+    serde_json::from_str(&reply.unwrap()).unwrap()
+}
+
+fn target() -> (PartDocument, PartEvaluationService) {
+    let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Target");
+    (doc, PartEvaluationService::new())
+}
+
+#[test]
+fn the_name_of_the_user_is_before_the_name_in_the_file() {
+    let names = [(SOLID, "Bracket"), (SOLID, "Pin")];
+    let text = named_file(&[&cube(0.0), &tube()], &names);
+    let file = StepFile::from_bytes("rename", text.as_bytes());
+    let mut part = target();
+    let import = json!({"kind": "import", "args": {"sourcePath": file.0}});
+    wire(&mut part, METHOD_FEATURES_ADD, &import);
+    let mut rename = |name: &str| {
+        let args = json!({"bodyIndex": 1, "name": name});
+        wire(&mut part, METHOD_BODY_RENAME, &args)["name"].clone()
     };
-    let solid = named(&cube(0.0), "MANIFOLD_SOLID_BREP", "Bracket");
-    assert_eq!(solid.solid_names, ["Bracket"]);
-    let shell = open_shell(&cube(0.0), 5);
-    let shell = named(&shell, "SHELL_BASED_SURFACE_MODEL", "Skin");
-    assert_eq!(shell.shell_names, ["Skin"]);
+    assert_eq!(rename("Axle"), "Axle");
+    assert_eq!(rename(""), "Pin");
+
+    // The part keeps the file, thus the names are there after a save and with a new feature.
+    let mut doc = PartCodec::load_opd(&PartCodec::save_opd(&part.0).unwrap()).unwrap();
+    let mut eval = PartEvaluationService::new();
+    let list = |doc: &mut PartDocument, eval: &mut PartEvaluationService| {
+        let part = eval.evaluate(doc).unwrap();
+        let rows = PartFeatureSlice::body_rows(doc, &part).unwrap();
+        let names = rows.into_iter().map(|row| row.name);
+        names.collect::<Vec<_>>()
+    };
+    assert_eq!(list(&mut doc, &mut eval), ["Bracket", "Pin"]);
+    let again = json!({"kind": "import", "args": {"sourcePath": file.0}}).to_string();
+    PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_FEATURES_ADD, &again).unwrap();
+    let names = list(&mut doc, &mut eval);
+    assert_eq!(names, ["Bracket", "Pin", "Bracket", "Pin"]);
+}
+
+#[test]
+fn the_import_reply_tells_about_surfaces_beside_solids() {
+    let (solid, shell) = (cube(0.0), open_shell(&cube(3.0), 5));
+    let cases: [(&[&Shape], i64, bool, bool); 3] = [
+        (&[&shell, &solid], 2, true, true),
+        (&[&solid, &tube()], 2, true, false),
+        (&[&shell], 1, false, false),
+    ];
+    for (shapes, count, is_solid, is_mixed) in cases {
+        let bytes = std::fs::read(&StepFile::new("reply", shapes).0).unwrap();
+        let (mut doc, mut eval) = target();
+        let args = json!({"path": "reply.step", "format": "step"}).to_string();
+        let reply = PartFeatureSlice::import_file(&mut doc, &mut eval, &args, bytes).unwrap();
+        let reply: Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(reply["bodyCount"], count, "{reply}");
+        assert_eq!(reply["solid"], is_solid, "{reply}");
+        let warning = reply["warnings"][0].as_str().unwrap_or_default();
+        assert_eq!(
+            warning.contains("1 solid(s) and 1 surface"),
+            is_mixed,
+            "{reply}"
+        );
+    }
+}
+
+#[test]
+fn faces_without_a_shell_are_not_lost_beside_other_bodies() {
+    let builder = BRepBuilder::default();
+    let mut file = Compound::default();
+    builder.make_compound(&mut file);
+    let loose = first(&tube(), ShapeEnum::Face);
+    for shape in [&cube(0.0), &cube(3.0), &loose] {
+        builder.add(&mut file, shape).unwrap();
+    }
+    let bodies = separate_bodies(&Shape::from(file)).unwrap();
+    let faces_of = |body: &Shape| {
+        let faces = Explorer::new(body, ShapeEnum::Face, ShapeEnum::Shape);
+        faces.unwrap().count()
+    };
+    assert_eq!(bodies.iter().map(faces_of).collect::<Vec<_>>(), [6, 6, 1]);
 }
 
 #[test]
 fn a_file_of_only_curves_is_refused() {
-    let file = StepFile::new("curve", &[&first_edge(&cube(0.0))]);
+    let file = StepFile::new("curve", &[&first(&cube(0.0), ShapeEnum::Edge)]);
     let expected = "expected a solid or a surface shell";
-    assert!(inspect_step(&file.0).unwrap_err().contains(expected));
     let refusal = import(&file).unwrap_err();
     assert!(refusal.contains(expected), "{refusal}");
 }
@@ -185,7 +301,8 @@ fn a_file_of_only_curves_is_refused() {
 /// An imported body has certified limits, thus the features of the part can change it (#4378).
 #[test]
 fn a_shell_feature_opens_an_imported_solid() {
-    let file = StepFile::new("shell_feature", &[&cube(0.0)]);
+    let text = named_file(&[&cube(0.0)], &[(SOLID, "Case")]);
+    let file = StepFile::from_bytes("shell_feature", text.as_bytes());
     let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Target");
     let mut eval = PartEvaluationService::new();
     let add = |doc: &mut PartDocument, eval: &mut PartEvaluationService, args: Value| {
@@ -205,7 +322,10 @@ fn a_shell_feature_opens_an_imported_solid() {
     let face = hex_key(&evaluated.tessellate_body(slot, options).unwrap()[0].key);
     let shell = json!({"kind": "shell", "args": {"faceRefs": [face], "thickness": "1 mm"}});
     add(&mut doc, &mut eval, shell);
-    let volume = eval.evaluate(&mut doc).unwrap().all_body_volumes().unwrap()[0].2;
+    let evaluated = eval.evaluate(&mut doc).unwrap();
+    let rows = PartFeatureSlice::body_rows(&doc, &evaluated).unwrap();
+    assert_eq!(rows[0].name, "Case", "the changed body keeps its name");
+    let volume = evaluated.all_body_volumes().unwrap()[0].2;
     let expected = 1.0 - 0.8 * 0.8 * 0.9;
     assert!((volume - expected).abs() < 1e-6, "{volume} != {expected}");
 }

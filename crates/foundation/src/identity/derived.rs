@@ -53,25 +53,12 @@ impl DerivedReferenceName {
         parents: &[&CheckedParent<'_>],
     ) -> Result<Self, String> {
         validate_header(feature, kind, role, 0)?;
-        let mut ordered = parents.to_vec();
-        ordered.sort_by_key(|parent| parent.bytes);
-        let names: Vec<_> = ordered.iter().map(|parent| parent.bytes).collect();
-        require_distinct(&names)?;
-        let mut compacted = Vec::with_capacity(ordered.len());
-        for parent in ordered {
-            compacted.push(parent.bounded(document)?);
-        }
-        compacted.sort();
-        if compacted.len() > MAX_PARENTS {
-            compacted = vec![digest_parent_set(document, feature, &names)?];
-        }
-        validate_parent_list(&compacted)?;
         let result = Self {
             document,
             feature,
             kind,
             role: role.into(),
-            parents: compacted,
+            parents: compact_parents(document, feature, parents)?,
         };
         require_payload_size(result.payload_size())?;
         Ok(result)
@@ -347,6 +334,26 @@ impl From<DerivedNameView<'_>> for DerivedReferenceName {
             parents: view.parents.into_iter().map(<[u8]>::to_vec).collect(),
         }
     }
+}
+
+/// The parents that a name stores: sorted, and one digest when there are too many.
+fn compact_parents(
+    document: DocumentGuid,
+    feature: u64,
+    parents: &[&CheckedParent<'_>],
+) -> Result<Vec<Vec<u8>>, String> {
+    let mut ordered = parents.to_vec();
+    ordered.sort_by_key(|parent| parent.bytes);
+    let names: Vec<_> = ordered.iter().map(|parent| parent.bytes).collect();
+    require_distinct(&names)?;
+    let compacted = ordered.iter().map(|parent| parent.bounded(document));
+    let mut compacted = compacted.collect::<Result<Vec<_>, String>>()?;
+    compacted.sort();
+    if compacted.len() > MAX_PARENTS {
+        compacted = vec![digest_parent_set(document, feature, &names)?];
+    }
+    validate_parent_list(&compacted)?;
+    Ok(compacted)
 }
 
 fn decode_at(bytes: &[u8], depth: usize) -> Result<DerivedReferenceName, String> {

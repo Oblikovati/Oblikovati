@@ -289,15 +289,7 @@ pub(crate) fn refusal(
             (is_taper && seat != NO_SEAT)
                 .then(|| format!("Seat: expected None for a taper pipe thread, got {seat}"))
         }
-        "seat_diameter" => {
-            let bore = bore_cm(values, parameters)? * 10.0;
-            let seat = length_cm(values, field, parameters)? * 10.0;
-            (seat <= bore).then(|| {
-                format!(
-                    "Seat Diameter: expected more than the hole diameter {bore} mm, got {seat} mm"
-                )
-            })
-        }
+        "seat_diameter" => small_seat(values, parameters),
         "termination_surface" => {
             let items = values.get(field);
             let is_empty =
@@ -306,4 +298,13 @@ pub(crate) fn refusal(
         }
         _ => None,
     }
+}
+
+/// The text for a seat that is not larger than the hole.
+fn small_seat(values: &InitialPanelValues, parameters: &ParameterSheet) -> Option<String> {
+    let bore = bore_cm(values, parameters)? * 10.0;
+    let seat = length_cm(values, "seat_diameter", parameters)? * 10.0;
+    (seat <= bore).then(|| {
+        format!("Seat Diameter: expected more than the hole diameter {bore} mm, got {seat} mm")
+    })
 }

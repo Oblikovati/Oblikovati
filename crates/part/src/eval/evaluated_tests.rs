@@ -200,54 +200,6 @@ fn evaluated_part_hlr_bounds_center_and_body_queries() {
 }
 
 #[test]
-fn inspect_stl_parses_ascii_tetrahedron_and_rejects_missing_file() {
-    let dir = std::env::temp_dir().join(format!("oblikovati_part_stl_{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("tetra.stl");
-    let stl = "\
-solid TetraSolid
-  facet normal 0 0 -1
-    outer loop
-      vertex 0 0 0
-      vertex 1 0 0
-      vertex 0 1 0
-    endloop
-  endfacet
-  facet normal 0 -1 0
-    outer loop
-      vertex 0 0 0
-      vertex 0 0 1
-      vertex 1 0 0
-    endloop
-  endfacet
-  facet normal -1 0 0
-    outer loop
-      vertex 0 0 0
-      vertex 0 1 0
-      vertex 0 0 1
-    endloop
-  endfacet
-  facet normal 1 1 1
-    outer loop
-      vertex 1 0 0
-      vertex 0 0 1
-      vertex 0 1 0
-    endloop
-  endfacet
-endsolid TetraSolid
-";
-    std::fs::write(&path, stl).unwrap();
-    let info = crate::kernel::import::inspect_stl(&path).unwrap();
-    assert_eq!(info.solid_name, "TetraSolid");
-    assert_eq!(info.triangle_count, 4);
-    assert!((info.bounding_box[0] - 1.0).abs() < 1.0e-6);
-    let missing = dir.join("does_not_exist.stl");
-    assert!(crate::kernel::import::inspect_stl(&missing).is_err());
-    assert!(crate::kernel::step_bodies::inspect_step(&missing).is_err());
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
 fn document_invariants_reject_dangling_sketch_and_feature_references() {
     let (mut part, fid, sk, sel) = box_part(2.0);
     assert!(part.delete_sketch(sk).is_err());

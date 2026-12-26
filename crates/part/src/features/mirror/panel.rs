@@ -31,7 +31,7 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
     let operations = [(NEW_SOLID, "newBody"), ("Join", "join")];
     let operation = input.choice_as("operation", &operations)?;
     let remove_original = input.toggle("remove_original")?;
-    let mut args = json!({ "mode": mode, "workPlaneRef": plane(input)? });
+    let mut args = json!({ "mode": mode, "workPlaneRef": input.work_plane_ref("mirror_plane")? });
     input.not_applicable(&["creation_method"]);
     if mode == "body" {
         let bodies = input.bodies("sources")?;
@@ -68,15 +68,6 @@ fn compute_method(input: &mut PanelInput<'_>) -> Result<Method, DomainError> {
 #[serde(default, deny_unknown_fields)]
 pub(super) struct MirrorOptions {
     pub(super) compute_method: Method,
-}
-
-/// The mirror follows a plane of the part; it has no link to a face.
-fn plane(input: &mut PanelInput<'_>) -> Result<String, DomainError> {
-    let plane = input.plane_ref("mirror_plane")?;
-    match plane.contains('/') {
-        true => Ok(plane),
-        false => Err(input.refuse("mirror_plane", "a work plane or an origin plane")),
-    }
 }
 
 /// The mode of a new panel. The user selects features in the browser, as for a pattern.

@@ -3,7 +3,7 @@
 use crate::kernel::{
     body_queries::shape_to_brep_model,
     export::{ExportFormat, StepSchema, encode_shapes},
-    step_bodies::read_step_shape,
+    step_bodies::read_step_bodies,
     transient_brep::{build_model_definition_shape, certify_shape},
 };
 use martensite_tkbo::brep_algo_api::{BRepAlgoAPICommon, BRepAlgoAPICut};
@@ -137,10 +137,8 @@ fn a_curved_step_solid_survives_its_definition() {
         let encoded = encode_shapes(&[&shape], step, label).expect(label);
         let path = folder.path().join("solid.step");
         std::fs::write(&path, encoded.bytes).unwrap();
-        assert_round_trip(
-            label,
-            &read_step_shape(label, &std::fs::read(&path).unwrap()).expect(label),
-        );
+        let bodies = read_step_bodies(label, &std::fs::read(&path).unwrap()).expect(label);
+        assert_round_trip(label, &bodies[0].shape);
     }
 }
 

@@ -123,12 +123,15 @@ impl Fixture {
         format!("face:{}", crate::kernel::body_queries::hex_key(&key))
     }
 
-    pub(super) fn try_add(&mut self, kind: &str, args: Value) -> Result<Value, String> {
-        let request = json!({ "kind": kind, "args": args }).to_string();
+    pub(super) fn request(&mut self, method: &str, body: &Value) -> Result<Value, String> {
         let (doc, eval) = (&mut self.doc, &mut self.eval);
-        let reply = PartFeatureSlice::dispatch_wire(doc, eval, METHOD_FEATURES_ADD, &request);
+        let reply = PartFeatureSlice::dispatch_wire(doc, eval, method, &body.to_string());
         let reply = reply.map_err(|cause| cause.to_string())?;
         Ok(serde_json::from_str(&reply).unwrap())
+    }
+
+    pub(super) fn try_add(&mut self, kind: &str, args: Value) -> Result<Value, String> {
+        self.request(METHOD_FEATURES_ADD, &json!({ "kind": kind, "args": args }))
     }
 
     pub(super) fn add(&mut self, kind: &str, args: Value) -> Value {

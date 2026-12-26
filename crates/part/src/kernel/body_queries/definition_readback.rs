@@ -186,29 +186,15 @@ fn read_lumps(
     faces: &IndexedMapOfShape,
     edges: &IndexedMapOfShape,
 ) -> Result<Vec<BrepLumpModel>, String> {
-    let shells = |owner: &Shape, avoid| {
-        let found = unique(owner, ShapeEnum::Shell, avoid).map_err(text)?;
-        (1..=found.extent())
-            .map(|index| {
-                indices_in(
-                    member(&found, index)?,
-                    ShapeEnum::Face,
-                    ShapeEnum::Shape,
-                    faces,
-                )
-            })
-            .map(|read| read.map(|faces| BrepShellModel { faces }))
-            .collect::<Result<Vec<_>, String>>()
-    };
     let mut lumps = Vec::with_capacity(solids.extent() + 1);
     for index in 1..=solids.extent() {
         lumps.push(BrepLumpModel {
-            shells: shells(member(solids, index)?, ShapeEnum::Shape)?,
+            shells: read_shells(member(solids, index)?, ShapeEnum::Shape, faces)?,
             wires: Vec::new(),
         });
     }
     let mut free = BrepLumpModel {
-        shells: shells(shape, ShapeEnum::Solid)?,
+        shells: read_shells(shape, ShapeEnum::Solid, faces)?,
         wires: read_free_wires(shape, edges)?,
     };
     let loose = indices_in(shape, ShapeEnum::Face, ShapeEnum::Shell, faces)?;
@@ -219,6 +205,21 @@ fn read_lumps(
         lumps.push(free);
     }
     Ok(lumps)
+}
+
+/// The shells of `owner` that are not in a shape of the type `avoid`.
+fn read_shells(
+    owner: &Shape,
+    avoid: ShapeEnum,
+    faces: &IndexedMapOfShape,
+) -> Result<Vec<BrepShellModel>, String> {
+    let found = unique(owner, ShapeEnum::Shell, avoid).map_err(text)?;
+    let shells = (1..=found.extent()).map(|index| {
+        let shell = member(&found, index)?;
+        let faces = indices_in(shell, ShapeEnum::Face, ShapeEnum::Shape, faces)?;
+        Ok(BrepShellModel { faces })
+    });
+    shells.collect()
 }
 
 fn read_free_wires(shape: &Shape, edges: &IndexedMapOfShape) -> Result<Vec<BrepWireModel>, String> {

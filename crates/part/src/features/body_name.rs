@@ -29,12 +29,19 @@ pub(crate) fn makes_body(command: &str, values: &InitialPanelValues) -> bool {
 /// The name of a body that the user did not name. A surface is not a solid (#4377), and thus the
 /// solids and the surfaces have their own numbers (#4401). `index` is the place of the body in the
 /// part, or the number of its bodies for the next one.
-pub(super) fn numbered(part: &EvaluatedPart, index: i64, is_solid: bool) -> String {
+fn numbered(part: &EvaluatedPart, index: i64, is_solid: bool) -> String {
     let before = usize::try_from(index).unwrap_or(0);
     let bodies = part.evaluation().ordered_bodies().take(before);
     let same = bodies.filter(|body| body.is_surface() != is_solid).count();
     let kind = if is_solid { "Solid" } else { "Srf" };
     format!("{kind}{}", same + 1)
+}
+
+/// The name of a body that the user did not name: the one in its file, else a number. `key` is the
+/// reference key of the body, and `index` is its place in the part.
+pub(super) fn default_name(part: &EvaluatedPart, key: &str, index: i64, is_solid: bool) -> String {
+    let in_file = part.evaluation().file_body_name(key).map(str::to_owned);
+    in_file.unwrap_or_else(|| numbered(part, index, is_solid))
 }
 
 fn is_numbered(name: &str) -> bool {

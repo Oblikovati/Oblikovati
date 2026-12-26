@@ -110,7 +110,7 @@ fn the_recipe_keeps_the_component() {
     let PartFeatureDefinition::DerivedPart(derived) = part.last() else {
         panic!("{:?}", part.last());
     };
-    let kept = derived.resolve().component.unwrap();
+    let kept = derived.resolve(None).component.unwrap();
     assert_eq!(kept.occurrence, "plate:1");
     assert_eq!(kept.removed[0].kind, DetailKind::Hole);
     let stored = serde_json::to_value(derived.recipe()).unwrap();

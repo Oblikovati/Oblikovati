@@ -45,14 +45,27 @@ pub(crate) fn wire_add(
     refuse_unavailable(v, UNAVAILABLE, "thread")?;
     require_choice(v, "modelDiameter", "major", "thread")?;
     let part = eval.evaluate(doc)?;
+    let recipe = recipe(doc, &part, v, &args)?;
+    let thread =
+        ThreadDefinition::from_recipe(recipe).map_err(|cause| wire_err("thread", cause))?;
+    let definition = PartFeatureDefinition::Thread(Box::new(thread));
+    Ok((json_name(v, "Thread"), definition))
+}
+
+fn recipe(
+    doc: &PartDocument,
+    part: &EvaluatedPart,
+    v: &Value,
+    args: &Thread,
+) -> Result<ThreadRecipe, DomainError> {
     let face = decode_wire_ref(&args.face_ref, "thread faceRef")?;
-    let mut picked = face_selection(&part, vec![face], None, "thread")?;
+    let mut picked = face_selection(part, vec![face], None, "thread")?;
     let face = picked.keys.remove(0);
-    let (internal, face_length) = round_surface(&part, &face)?;
-    let spec = specification(&args, internal)?;
+    let (internal, face_length) = round_surface(part, &face)?;
+    let spec = specification(args, internal)?;
     let (depth, offset) = span(doc, v)?;
     require_start_on_face(doc, offset, face_length)?;
-    let recipe = ThreadRecipe {
+    Ok(ThreadRecipe {
         version: 1,
         body: picked.body,
         face,
@@ -61,11 +74,7 @@ pub(crate) fn wire_add(
         offset,
         display_in_model: true,
         spec,
-    };
-    let thread =
-        ThreadDefinition::from_recipe(recipe).map_err(|cause| wire_err("thread", cause))?;
-    let definition = PartFeatureDefinition::Thread(Box::new(thread));
-    Ok((json_name(v, "Thread"), definition))
+    })
 }
 
 /// No length means the full length of the face; then an offset has no meaning.

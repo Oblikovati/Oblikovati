@@ -4,7 +4,7 @@
 
 use super::{
     body_name, chamfer, emboss, extrude, hole, list_field::has_steps, mirror,
-    pattern_fields::BY_POINT, revolve, spec::InitialPanelValues, sweep,
+    pattern_fields::BY_POINT, revolve, source_files::derive_panel, spec::InitialPanelValues, sweep,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue};
 use oblikovati_parameters::ParameterSheet;
@@ -18,55 +18,126 @@ fn driven_field(driven: &str) -> &'static str {
     }
 }
 
+/// The values of a panel. A new panel has no value for a choice that the user did not change yet.
+#[derive(Clone, Copy)]
+struct Shown<'a>(&'a InitialPanelValues);
+
+impl Shown<'_> {
+    fn choice(&self, id: &str, first: &'static str) -> &str {
+        match self.0.get(id) {
+            Some(PanelValue::Choice(choice)) => choice,
+            _ => first,
+        }
+    }
+
+    fn is_on(&self, id: &str) -> bool {
+        self.0.get(id) == Some(&PanelValue::Toggle(true))
+    }
+
+    fn has_steps(&self, id: &str) -> bool {
+        has_steps(self.0.get(id))
+    }
+}
+
 /// True when the panel of `command` shows `field` for these values.
 pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) -> bool {
-    let choice = |id: &str, first: &'static str| match values.get(id) {
-        Some(PanelValue::Choice(choice)) => choice.clone(),
-        _ => first.to_owned(),
-    };
-    let is_on = |id: &str| values.get(id) == Some(&PanelValue::Toggle(true));
-    match (command, field) {
-        (_, body_name::FIELD) => body_name::makes_body(command, values),
-        (extrude::COMMAND, _) => extrude::ends::is_shown(field, values),
-        (hole::COMMAND | "Modify.Slot", _) => hole::is_shown(field, values),
+    let shown = Shown(values);
+    match command {
+        _ if field == body_name::FIELD => body_name::makes_body(command, values),
+        extrude::COMMAND => extrude::ends::is_shown(field, values),
+        hole::COMMAND | "Modify.Slot" => hole::is_shown(field, values),
+        derive_panel::COMMAND => derive_panel::is_shown(field, values),
+        "Modify.Fillet" => fillet_shows(field, shown),
+        "Modify.Chamfer" => chamfer_shows(field, shown),
+        "Modify.MoveBodies" => move_shows(field, shown),
+        emboss::COMMAND => emboss_shows(field, shown),
+        revolve::COMMAND | sweep::COMMAND => swept_shows(command, field, shown),
+        "Pattern.Mirror" => mirror_shows(field, shown),
+        "Pattern.Circular" | "Pattern.Rectangular" => pattern_shows(field, shown),
+        _ => true,
+    }
+}
+
+fn fillet_shows(field: &str, shown: Shown<'_>) -> bool {
+    match field {
         // A radius that changes needs exactly one edge, thus a chain has no effect there.
-        ("Modify.Fillet", "radius" | "chain") => choice("type", "Constant") == "Constant",
-        ("Modify.Fillet", "positions") => choice("type", "Constant") == "Variable",
-        ("Modify.Chamfer", "distance2" | "swap") => {
-            choice("mode", "EqualDistance") == "TwoDistances"
-        }
-        ("Modify.Chamfer", "angle") => choice("mode", "EqualDistance") == "DistanceAndAngle",
-        ("Modify.Chamfer", "reference_face") => choice("mode", "EqualDistance") != "EqualDistance",
-        ("Modify.Chamfer", chamfer::EDGE_LENGTH) => false,
-        ("Modify.Chamfer", id) if id.starts_with("partial_") => {
+        "radius" | "chain" => shown.choice("type", "Constant") == "Constant",
+        "positions" => shown.choice("type", "Constant") == "Variable",
+        _ => true,
+    }
+}
+
+fn chamfer_shows(field: &str, shown: Shown<'_>) -> bool {
+    let mode = shown.choice("mode", "EqualDistance");
+    match field {
+        "distance2" | "swap" => mode == "TwoDistances",
+        "angle" => mode == "DistanceAndAngle",
+        "reference_face" => mode != "EqualDistance",
+        chamfer::EDGE_LENGTH => false,
+        id if id.starts_with("partial_") => {
             // The driven dimension is the rest of the edge, thus the user cannot type it.
-            is_on("partial") && driven_field(&choice("partial_driven", "To End")) != id
-        }
-        (emboss::COMMAND, "wrap") => choice("mode", "") != emboss::FROM_PLANE,
-        (emboss::COMMAND, "wrap_face") => is_on("wrap") && choice("mode", "") != emboss::FROM_PLANE,
-        (revolve::COMMAND, "angle2") => choice("direction", "") == revolve::ASYMMETRIC,
-        (revolve::COMMAND | sweep::COMMAND, "boolean") => !is_on("surface"),
-        (sweep::COMMAND, "taper" | "twist") => choice("orientation", "") != sweep::FIXED,
-        ("Modify.MoveBodies", "dx" | "dy" | "dz") => choice("mode", "FreeDrag") == "FreeDrag",
-        ("Modify.MoveBodies", "axis" | "reverse") => choice("mode", "FreeDrag") != "FreeDrag",
-        ("Modify.MoveBodies", "distance") => choice("mode", "FreeDrag") == "MoveAlongRay",
-        ("Modify.MoveBodies", "angle") => choice("mode", "FreeDrag") == "RotateAboutLine",
-        ("Pattern.Mirror", mirror::SURFACES) => choice("mode", "Solid") == "Solid",
-        // A mirrored solid is always an exact copy.
-        ("Pattern.Mirror", "creation_method") => choice("mode", "Solid") == "Features",
-        ("Pattern.Circular", "base_point") => choice("orientation", "Rotational") == "Fixed",
-        ("Pattern.Circular", "members" | "member_angle") => has_steps(values.get("irregular")),
-        ("Pattern.Rectangular", "members1" | "member_distance1") => {
-            has_steps(values.get("irregular1"))
-        }
-        ("Pattern.Rectangular", "members2" | "member_distance2") => {
-            has_steps(values.get("irregular2"))
-        }
-        ("Pattern.Circular" | "Pattern.Rectangular", "occurrence_base") => {
-            choice("inclusion", "") == BY_POINT
+            let driven = driven_field(shown.choice("partial_driven", "To End"));
+            shown.is_on("partial") && driven != id
         }
         _ => true,
     }
+}
+
+fn move_shows(field: &str, shown: Shown<'_>) -> bool {
+    let mode = shown.choice("mode", "FreeDrag");
+    match field {
+        "dx" | "dy" | "dz" => mode == "FreeDrag",
+        "axis" | "reverse" => mode != "FreeDrag",
+        "distance" => mode == "MoveAlongRay",
+        "angle" => mode == "RotateAboutLine",
+        _ => true,
+    }
+}
+
+fn emboss_shows(field: &str, shown: Shown<'_>) -> bool {
+    let is_on_face = shown.choice("mode", "") != emboss::FROM_PLANE;
+    match field {
+        "wrap" => is_on_face,
+        "wrap_face" => is_on_face && shown.is_on("wrap"),
+        _ => true,
+    }
+}
+
+fn swept_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
+    match (command, field) {
+        (revolve::COMMAND, "angle2") => shown.choice("direction", "") == revolve::ASYMMETRIC,
+        (sweep::COMMAND, "taper" | "twist") => shown.choice("orientation", "") != sweep::FIXED,
+        (_, "boolean") => !shown.is_on("surface"),
+        _ => true,
+    }
+}
+
+fn mirror_shows(field: &str, shown: Shown<'_>) -> bool {
+    let mode = shown.choice("mode", "Solid");
+    match field {
+        mirror::SURFACES => mode == "Solid",
+        // A mirrored solid is always an exact copy.
+        "creation_method" => mode == "Features",
+        _ => true,
+    }
+}
+
+/// The two patterns do not have a field with the same name and another condition.
+fn pattern_shows(field: &str, shown: Shown<'_>) -> bool {
+    match field {
+        "base_point" => shown.choice("orientation", "Rotational") == "Fixed",
+        "members" | "member_angle" => shown.has_steps("irregular"),
+        "members1" | "member_distance1" => shown.has_steps("irregular1"),
+        "members2" | "member_distance2" => shown.has_steps("irregular2"),
+        "occurrence_base" => shown.choice("inclusion", "") == BY_POINT,
+        _ => true,
+    }
+}
+
+/// True when a selector has no item.
+pub(crate) fn missing_selection(field: &str, values: &InitialPanelValues) -> bool {
+    let is_empty = |items: &PanelValue| matches!(items, PanelValue::Selection(s) if s.is_empty());
+    values.get(field).is_none_or(is_empty)
 }
 
 /// Why the feature cannot have the value of a field, when the reason needs other fields.
@@ -78,6 +149,7 @@ pub(crate) fn refusal(
 ) -> Option<String> {
     match command {
         extrude::COMMAND => extrude::ends::missing_face(field, values),
+        derive_panel::COMMAND => derive_panel::missing_plane(field, values),
         hole::COMMAND | "Modify.Slot" => hole::refusal(field, values, parameters),
         _ => None,
     }

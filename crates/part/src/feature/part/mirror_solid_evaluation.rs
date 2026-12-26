@@ -2,7 +2,7 @@
 //! Evaluate single- and multi-body Part Pattern Mirror in Solid mode (#3918, #4351).
 use super::{
     PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot,
-    body_resolution::resolve_body_slot,
+    body_resolution::resolve_body_slot, source_file_evaluation::output_slots,
 };
 use crate::{
     feature::{
@@ -118,7 +118,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         feature: FeatureId,
         results: Vec<NamedSolid>,
     ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
-        let slots = mirror_output_slots(feature, results.len())?;
+        let slots = output_slots(feature, results.len())?;
         self.body_lineage
             .register_outputs(feature, slots.iter().copied().collect())
             .map_err(PartFeatureFailure::BodyReference)?;
@@ -146,7 +146,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         targets: &[(BodySlot, Vec<u8>)],
         results: Vec<NamedSolid>,
     ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
-        let slots = mirror_output_slots(feature, results.len())?;
+        let slots = output_slots(feature, results.len())?;
         let replacements = mirror_slot_replacements(targets, &slots);
         self.body_lineage
             .replace_many(&replacements, feature, slots.iter().copied().collect())
@@ -219,21 +219,5 @@ fn mirror_slot_replacements(
         .iter()
         .zip(slots)
         .map(|((old_slot, _), &new_slot)| (*old_slot, new_slot))
-        .collect()
-}
-
-fn mirror_output_slots(
-    feature: FeatureId,
-    count: usize,
-) -> Result<Vec<BodySlot>, PartFeatureFailure<EvaluationFailure>> {
-    (0..count)
-        .map(|index| {
-            let output = u32::try_from(index).map_err(|_| {
-                PartFeatureFailure::BodyReference(format!(
-                    "solid mirror output index {index}: expected u32 slot index"
-                ))
-            })?;
-            Ok(BodySlot { feature, output })
-        })
         .collect()
 }

@@ -8,7 +8,7 @@ pub(crate) mod import;
 
 use super::{
     PartFeatureSlice, add_registry::add_feature_definition, arg_edit::replace_args,
-    arg_schema::ArgTable, wire_helpers::wire_err,
+    wire_helpers::wire_err,
 };
 use crate::{
     document::PartDocument,
@@ -25,6 +25,7 @@ use std::{collections::BTreeMap, path::Path};
 pub(crate) const KIND_DERIVE: &str = "derive";
 pub(crate) const KIND_IMPORT: &str = "import";
 pub(crate) const SOURCE_PATH: &str = "sourcePath";
+const SOURCE_NAME: &str = "sourceName";
 
 /// The kind and the arguments that make a feature with a source file.
 fn args_of(definition: &PartFeatureDefinition) -> Option<(&'static str, Value)> {
@@ -159,17 +160,10 @@ fn source_path<'a>(args: &'a Value, kind: &str) -> Result<&'a str, DomainError> 
 
 /// The name that the feature shows for its file.
 fn source_name(args: &Value, path: &str, kind: &str) -> Result<String, DomainError> {
-    let given = text(args, "sourceName", kind)?;
+    let given = text(args, SOURCE_NAME, kind)?;
     let file_name = Path::new(path).file_name().unwrap_or_default();
     Ok(match given {
         "" => file_name.to_string_lossy().into_owned(),
         given => given.to_owned(),
     })
-}
-
-const fn source_table(rest: ArgTable) -> ArgTable {
-    ArgTable {
-        text: &[SOURCE_PATH, "sourceName"],
-        ..rest
-    }
 }

@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The solids and the free shells of a STEP file, with the names that the file gives them.
-use super::{import::read_source, kernel_messages::report_only_warnings};
-use martensite_tkbrep::{topexp::Explorer, topods::Shape};
+use super::kernel_messages::report_only_warnings;
+use martensite_tkbrep::{
+    brep::BRepBuilder,
+    topexp::Explorer,
+    topods::{Compound, Shape},
+};
 use martensite_tkdestep::{
     StepEntityBase, step_control::StepControlReader, step_data::StepDataStepModel,
     step_repr::StepReprRepresentationItem, step_shape::StepShapeShellBasedSurfaceModel,
@@ -13,45 +17,40 @@ use martensite_tkernel::{
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkxsbase::{
     if_select::IFSelectReturnStatus, interface::InterfaceModelEntities,
-    xs_control::XSControlReaderOps,
+    transfer_brep::TransferBRep, xs_control::XSControlReaderOps,
 };
-use std::path::Path;
 
-/// Summary extracted from a STEP file before or during import.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct StepInspection {
-    pub solid_names: Vec<String>,
-    /// Shells that bound no solid; each one is a surface.
-    pub shell_names: Vec<String>,
+/// One body of an exchange file, with the name that the file gives it.
+#[derive(Clone)]
+pub(crate) struct ExchangeBody {
+    pub(crate) shape: Shape,
+    pub(crate) name: Option<String>,
 }
 
-/// Read a STEP file and name its solids and its free shells.
-/// Example: `inspect_step(Path::new("part.step"))?.solid_names`.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "#4308: the parity check decides the command that needs it"
-    )
-)]
-pub fn inspect_step(path: &Path) -> Result<StepInspection, String> {
-    let (reader, shape) = read_step(&path.to_string_lossy(), &read_source(path)?)?;
-    let (solids, shells) = count_bodies(&shape)?;
-    let model = reader.step_model().map_err(|cause| cause.to_string())?;
-    let model = model.get().ok_or("STEP model: expected a read file")?;
-    Ok(StepInspection {
-        solid_names: names_or_default(solid_names(model), solids, "Solid"),
-        shell_names: names_or_default(shell_names(model), shells, "Srf"),
-    })
+/// Read the solids and the free shells of a STEP file, the solids first, in the order of the file.
+/// Example: `read_step_bodies("part.step", &std::fs::read("part.step")?)?`.
+pub(crate) fn read_step_bodies(name: &str, bytes: &[u8]) -> Result<Vec<ExchangeBody>, String> {
+    let (reader, shape) = read_step(name, bytes)?;
+    let names = named_shapes(&reader)?;
+    let found = separate_bodies(&shape)?;
+    let name_of = |body: &Shape| {
+        let mut names = names.iter();
+        let named = names.find(|(shape, _)| shape.is_partner(body));
+        named.map(|(_, name)| name.clone())
+    };
+    // The faces of a sole body keep the keys that they have as a part of the whole file.
+    if let [body] = found.as_slice() {
+        let name = name_of(body);
+        return Ok(vec![ExchangeBody { shape, name }]);
+    }
+    let named = found.into_iter().map(|shape| ExchangeBody {
+        name: name_of(&shape),
+        shape,
+    });
+    Ok(named.collect())
 }
 
-/// Read all roots of a STEP file as one shape with a solid or a shell.
-/// The errors show `name`.
-/// Example: `read_step_shape("part.step", &std::fs::read("part.step")?)?`.
-pub(crate) fn read_step_shape(name: &str, bytes: &[u8]) -> Result<Shape, String> {
-    read_step(name, bytes).map(|(_, shape)| shape)
-}
-
+/// Read all roots of a STEP file as one shape with a solid or a shell. The errors show `name`.
 fn read_step(name: &str, mut bytes: &[u8]) -> Result<(StepControlReader, Shape), String> {
     report_only_warnings();
     let mut reader =
@@ -70,7 +69,7 @@ fn read_step(name: &str, mut bytes: &[u8]) -> Result<(StepControlReader, Shape),
         return Err(format!("STEP transfer {name:?}: produced no shape"));
     }
     // A part holds bodies. A file of only wires or points once gave a body without a face (#4377).
-    if count_bodies(&shape)? == (0, 0) {
+    if separate_bodies(&shape)?.is_empty() {
         return Err(format!(
             "STEP read {name:?}: expected a solid or a surface shell"
         ));
@@ -78,54 +77,84 @@ fn read_step(name: &str, mut bytes: &[u8]) -> Result<(StepControlReader, Shape),
     Ok((reader, shape))
 }
 
-/// The solids, and the shells that are not the boundary of a solid.
-fn count_bodies(shape: &Shape) -> Result<(usize, usize), String> {
-    let count = |kind, avoid| {
-        Explorer::new(shape, kind, avoid)
-            .map(Iterator::count)
-            .map_err(|cause| format!("STEP {kind:?} traversal: {cause}"))
+/// The solids, then the shells that are not the boundary of a solid. Faces without a shell are one
+/// more surface when there are two bodies or more; they stay with a sole body.
+pub(crate) fn separate_bodies(shape: &Shape) -> Result<Vec<Shape>, String> {
+    let mut bodies = parts_of(shape, ShapeEnum::Solid, ShapeEnum::Shape)?;
+    bodies.extend(parts_of(shape, ShapeEnum::Shell, ShapeEnum::Solid)?);
+    let faces = parts_of(shape, ShapeEnum::Face, ShapeEnum::Shell)?;
+    if bodies.len() > 1 && !faces.is_empty() {
+        bodies.push(compound_of(&faces)?);
+    }
+    Ok(bodies)
+}
+
+fn parts_of(shape: &Shape, kind: ShapeEnum, avoid: ShapeEnum) -> Result<Vec<Shape>, String> {
+    let parts = Explorer::new(shape, kind, avoid);
+    let parts = parts.map_err(|cause| format!("STEP {kind:?} traversal: {cause}"))?;
+    Ok(parts.collect())
+}
+
+fn compound_of(faces: &[Shape]) -> Result<Shape, String> {
+    let builder = BRepBuilder::default();
+    let mut compound = Compound::default();
+    builder.make_compound(&mut compound);
+    for face in faces {
+        let added = builder.add(&mut compound, face);
+        added.map_err(|cause| format!("STEP loose faces: {cause}"))?;
+    }
+    Ok(compound.into())
+}
+
+/// The result of each named solid and shell of the file. The transfer keeps the entity of a shape,
+/// thus a name goes to its own body also when the order of the entities is a different one.
+fn named_shapes(reader: &StepControlReader) -> Result<Vec<(Shape, String)>, String> {
+    let model = reader.step_model().map_err(|cause| cause.to_string())?;
+    let model = model.get().ok_or("STEP model: expected a read file")?;
+    let session = reader.xs_reader().ws();
+    let transfer = session.get().map(|session| session.transfer_reader());
+    let transfer = transfer.as_ref().and_then(|transfer| transfer.get());
+    let process = transfer.ok_or("STEP transfer: expected a session with a reader")?;
+    let process = process.transient_process();
+    let mut named = Vec::new();
+    for (item, name) in entities(model).flat_map(|entity| named_items(&entity)) {
+        let shape = TransferBRep::shape_result_of(&process, &item);
+        let shape = shape.map_err(|cause| format!("STEP body {name:?}: {cause}"))?;
+        if !shape.is_null() {
+            named.push((shape, name));
+        }
+    }
+    Ok(named)
+}
+
+/// The solids and the shells that an entity names.
+fn named_items(entity: &Handle<dyn Transient>) -> Vec<(Handle<dyn Transient>, String)> {
+    let mut items = shells_of(entity);
+    if entity.is_kind_name("StepShapeManifoldSolidBrep") {
+        items.push((entity.clone(), item_name(entity)));
+    }
+    items.retain(|(_, name)| !name.is_empty());
+    items
+}
+
+/// The shells of a surface model. The name of the model is for its shell only when there is one.
+fn shells_of(entity: &Handle<dyn Transient>) -> Vec<(Handle<dyn Transient>, String)> {
+    let model = entity.downcast::<StepShapeShellBasedSurfaceModel>();
+    let Some(model) = model.get() else {
+        return Vec::new();
     };
-    Ok((
-        count(ShapeEnum::Solid, ShapeEnum::Shape)?,
-        count(ShapeEnum::Shell, ShapeEnum::Solid)?,
-    ))
-}
-
-/// The file names help only when each body has one entity; otherwise a name can go to another body.
-fn names_or_default(names: Vec<String>, count: usize, default: &str) -> Vec<String> {
-    let aligned = names.len() == count;
-    let given = |index: usize| names.get(index).filter(|name| aligned && !name.is_empty());
-    (0..count)
-        .map(|index| {
-            given(index)
-                .cloned()
-                .unwrap_or_else(|| format!("{default}{}", index + 1))
-        })
-        .collect()
-}
-
-fn solid_names(model: &StepDataStepModel) -> Vec<String> {
-    entities(model)
-        .filter(|entity| entity.is_kind_name("StepShapeManifoldSolidBrep"))
-        .map(|entity| item_name(&entity))
-        .collect()
-}
-
-/// One name for each shell; the model name belongs to its shell only when there is one.
-fn shell_names(model: &StepDataStepModel) -> Vec<String> {
-    entities(model)
-        .flat_map(|entity| {
-            let surface = entity.downcast::<StepShapeShellBasedSurfaceModel>();
-            let shells = surface
-                .get()
-                .map_or(0, |surface| surface.nb_sbsm_boundary().unwrap_or(0));
-            let name = match shells {
-                1 => item_name(&entity),
-                _ => String::new(),
-            };
-            vec![name; usize::try_from(shells).unwrap_or(0)]
-        })
-        .collect()
+    let count = model.nb_sbsm_boundary().unwrap_or(0);
+    let shells = (1..=count).filter_map(|rank| model.sbsm_boundary_value(rank).ok());
+    let shells = shells.map(|shell| match shell.open_shell() {
+        open if open.is_some() => open.cast::<dyn Transient>(),
+        _ => shell.closed_shell().cast(),
+    });
+    let own_name = Some(item_name(entity)).filter(|name| count == 1 && !name.is_empty());
+    let named = shells.map(|shell| {
+        let name = own_name.clone().unwrap_or_else(|| item_name(&shell));
+        (shell, name)
+    });
+    named.collect()
 }
 
 fn entities(model: &StepDataStepModel) -> impl Iterator<Item = Handle<dyn Transient>> + '_ {

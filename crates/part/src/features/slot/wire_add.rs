@@ -4,6 +4,7 @@
 //! The place, the end, and the seat have the names that the contract gives them for a hole.
 use super::KIND_SLOT;
 use crate::{
+    eval::EvaluatedPart,
     feature::{
         hole::{HoleKind, HoleSeat},
         slot::{SlotCenterMarks, SlotDefinition, SlotEndMill, SlotRecipe, SlotSeat, SlotShape},
@@ -58,30 +59,39 @@ pub(crate) fn wire_add(
 ) -> AddedFeature {
     let tool: Hole = contract_args(v, KIND_SLOT)?;
     let part = eval.evaluate(doc)?;
-    let mut place = placement_face(&part, &tool, KIND_SLOT)?;
-    let recipe = SlotRecipe {
+    let recipe = recipe(doc, &part, v, &tool)?;
+    let slot = SlotDefinition::from_recipe(recipe).map_err(|cause| wire_err(KIND_SLOT, cause))?;
+    require_sizes(doc, &slot)?;
+    let definition = PartFeatureDefinition::Slot(Box::new(slot));
+    Ok((json_name(v, "Slot"), definition))
+}
+
+fn recipe(
+    doc: &PartDocument,
+    part: &EvaluatedPart,
+    v: &Value,
+    tool: &Hole,
+) -> Result<SlotRecipe, DomainError> {
+    let mut place = placement_face(part, tool, KIND_SLOT)?;
+    Ok(SlotRecipe {
         version: 1,
         body: place.body,
         face: place.keys.remove(0),
-        position: position(doc, &tool, KIND_SLOT)?,
+        position: position(doc, tool, KIND_SLOT)?,
         shape: named_arg(v, "shape", SHAPES, KIND_SLOT)?,
         length: positive_length(doc, v, "length", KIND_SLOT)?,
         width: positive_length(doc, v, "width", KIND_SLOT)?,
         rotation_deg: rotation_deg(doc, v)?,
-        extent: extent(doc, &part, v, &tool, KIND_SLOT)?,
+        extent: extent(doc, part, v, tool, KIND_SLOT)?,
         kind: HoleKind::Simple,
-        seat: slot_seat(seat(doc, v, &tool, KIND_SLOT)?),
+        seat: slot_seat(seat(doc, v, tool, KIND_SLOT)?),
         end_mill: SlotEndMill::Flat,
         center_marks: SlotCenterMarks::None,
         direction_flipped: flag_arg(v, "flipDirection", KIND_SLOT)?,
         extend_start: flag_arg(v, "extendStart", KIND_SLOT)?,
         imate: false,
         fastener: None,
-    };
-    let slot = SlotDefinition::from_recipe(recipe).map_err(|cause| wire_err(KIND_SLOT, cause))?;
-    require_sizes(doc, &slot)?;
-    let definition = PartFeatureDefinition::Slot(Box::new(slot));
-    Ok((json_name(v, "Slot"), definition))
+    })
 }
 
 /// The length includes the two round ends, so it cannot be less than the width.

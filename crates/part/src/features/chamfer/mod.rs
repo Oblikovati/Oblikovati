@@ -3,7 +3,7 @@
 
 mod panel;
 mod wire_add;
-use crate::feature::chamfer_options::ChamferMode;
+use crate::feature::chamfer_options::{ChamferMode, ChamferPartialSpec};
 use crate::features::panel_values::{choice_value, edge_values, face_values, length_value};
 pub(crate) use wire_add::wire_add;
 
@@ -160,29 +160,35 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         ChamferMode::DistanceAndAngle => "DistanceAndAngle",
     };
     let second = r.options.distance2.as_ref().unwrap_or(&r.distance);
-    let partial = r.options.partial;
-    let (start, length, end) = partial.as_ref().map_or((0.0, 1.0, 0.0), |span| {
-        (span.to_start_cm, span.chamfer_length_cm, span.to_end_cm)
+    let face = face_values(r.options.reference_face.as_slice());
+    let mut values = panel_map([
+        ("chain", PanelValue::Toggle(r.options.automatic_edge_chain)),
+        ("edges", edge_values(&r.edges)),
+        ("distance", length_value(&r.distance, doc)),
+        ("mode", choice_value(mode)),
+        ("reference_face", face),
+        ("distance2", length_value(second, doc)),
+        ("angle", expr_val(r.options.angle_deg, "deg")),
+    ]);
+    values.extend(partial_values(r.options.partial.as_ref()));
+    values
+}
+
+fn partial_values(partial: Option<&ChamferPartialSpec>) -> InitialPanelValues {
+    let [start, length, end, edge] = partial.map_or([0.0, 1.0, 0.0, 0.0], |span| {
+        [
+            span.to_start_cm,
+            span.chamfer_length_cm,
+            span.to_end_cm,
+            span.edge_length_cm,
+        ]
     });
     panel_map([
         ("partial", PanelValue::Toggle(partial.is_some())),
         ("partial_start", expr_val(start, "cm")),
         ("partial_length", expr_val(length, "cm")),
         ("partial_end", expr_val(end, "cm")),
-        (
-            EDGE_LENGTH,
-            expr_val(partial.map_or(0.0, |span| span.edge_length_cm), "cm"),
-        ),
-        ("chain", PanelValue::Toggle(r.options.automatic_edge_chain)),
-        ("edges", edge_values(&r.edges)),
-        ("distance", length_value(&r.distance, doc)),
-        ("mode", choice_value(mode)),
-        (
-            "reference_face",
-            face_values(r.options.reference_face.as_slice()),
-        ),
-        ("distance2", length_value(second, doc)),
-        ("angle", expr_val(r.options.angle_deg, "deg")),
+        (EDGE_LENGTH, expr_val(edge, "cm")),
     ])
 }
 

@@ -31,7 +31,20 @@ fn middle<const N: usize>(origin: [f64; 3], sides: [([f64; 3], f64); N]) -> [f64
 }
 
 fn shown_flat(operation: &Op) -> Option<ShownPrimitive> {
-    let (name, position, axis, [width, depth, height]) = match *operation {
+    let (name, position, axis, [width, depth, height]) = flat_inputs(operation)?;
+    Some(ShownPrimitive {
+        name,
+        position,
+        axis,
+        sizes: [None, None, width, depth, height, None],
+        capped: false,
+    })
+}
+
+type Flat = (&'static str, [f64; 3], Option<[f64; 3]>, [Option<f64>; 3]);
+
+fn flat_inputs(operation: &Op) -> Option<Flat> {
+    match *operation {
         Op::PrimitivePlane {
             origin,
             u_axis: u,
@@ -42,7 +55,7 @@ fn shown_flat(operation: &Op) -> Option<ShownPrimitive> {
         } => {
             let center = middle(origin, [(u, width), (v, depth)]);
             let sizes = [Some(width), Some(depth), None];
-            ("plane", center, Some(vec3::cross(u, v)), sizes)
+            Some(("plane", center, Some(vec3::cross(u, v)), sizes))
         }
         Op::PrimitiveCube {
             origin,
@@ -53,17 +66,10 @@ fn shown_flat(operation: &Op) -> Option<ShownPrimitive> {
         } => {
             let sizes = [size_x, size_y, size_z];
             let center = [0, 1, 2].map(|axis| origin[axis] + 0.5 * sizes[axis]);
-            ("cube", center, None, sizes.map(Some))
+            Some(("cube", center, None, sizes.map(Some)))
         }
-        _ => return None,
-    };
-    Some(ShownPrimitive {
-        name,
-        position,
-        axis,
-        sizes: [None, None, width, depth, height, None],
-        capped: false,
-    })
+        _ => None,
+    }
 }
 
 type Round = (
@@ -118,32 +124,36 @@ fn round_inputs(operation: &Op) -> Option<Round> {
 }
 
 fn tapered_inputs(operation: &Op) -> Option<Round> {
-    Some(match *operation {
-        Op::PrimitiveCylinder {
-            origin,
-            axis,
-            radius,
-            height,
-            sweep,
-            caps,
-            ..
-        } => {
-            let sizes = [Some(radius), None, Some(height)];
-            ("cylinder", origin, Some(axis), sizes, sweep, caps)
-        }
-        Op::PrimitiveCone {
-            origin,
-            axis,
-            bottom_radius: bottom,
-            top_radius: top,
-            height,
-            sweep,
-            caps,
-            ..
-        } => {
-            let sizes = [Some(bottom), Some(top), Some(height)];
-            ("cone", origin, Some(axis), sizes, sweep, caps)
-        }
-        _ => return None,
-    })
+    let Op::PrimitiveCone {
+        origin,
+        axis,
+        bottom_radius,
+        top_radius,
+        height,
+        sweep,
+        caps,
+        ..
+    } = *operation
+    else {
+        return cylinder_inputs(operation);
+    };
+    let sizes = [Some(bottom_radius), Some(top_radius), Some(height)];
+    Some(("cone", origin, Some(axis), sizes, sweep, caps))
+}
+
+fn cylinder_inputs(operation: &Op) -> Option<Round> {
+    let Op::PrimitiveCylinder {
+        origin,
+        axis,
+        radius,
+        height,
+        sweep,
+        caps,
+        ..
+    } = *operation
+    else {
+        return None;
+    };
+    let sizes = [Some(radius), None, Some(height)];
+    Some(("cylinder", origin, Some(axis), sizes, sweep, caps))
 }

@@ -85,21 +85,15 @@ impl RowSpec {
         let row: usize = row.parse().map_err(|_| refuse())?;
         match value {
             PanelValue::Choice(action) if action == REMOVE && row < rows.len() => {
-                if rows.len() == 1 {
-                    return Err("table: expected at least one row".into());
-                }
-                rows.remove(row);
+                remove_row(rows, row)
             }
             PanelValue::Text(text) => {
-                let column = column.parse::<usize>().ok();
-                let cell = rows.get_mut(row).zip(column);
-                *cell
-                    .and_then(|(row, at)| row.get_mut(at))
-                    .ok_or_else(refuse)? = text.clone();
+                let cell = cell_at(rows, row, column).ok_or_else(refuse)?;
+                text.clone_into(cell);
+                Ok(())
             }
-            _ => return Err(refuse()),
+            _ => Err(refuse()),
         }
-        Ok(())
     }
 }
 
@@ -108,6 +102,16 @@ impl RowSpec {
 pub(crate) struct Steps {
     pub(crate) active: usize,
     pub(crate) steps: Vec<InitialPanelValues>,
+}
+
+impl Steps {
+    /// Remove a step. The active step stays active when it is another one.
+    fn remove(&mut self, row: usize) {
+        self.steps.remove(row);
+        let before = usize::from(row < self.active);
+        let last = self.steps.len().saturating_sub(1);
+        self.active = (self.active - before).min(last);
+    }
 }
 
 impl StepSpec {
@@ -177,8 +181,7 @@ impl StepSpec {
         value: &PanelValue,
     ) -> Result<(), String> {
         let mut list = self.steps(id, values);
-        let row = place.parse::<usize>().ok();
-        let row = row.filter(|row| *row < list.steps.len());
+        let row = place.parse().ok().filter(|row| *row < list.steps.len());
         match (place, row, value) {
             ("add", ..) => {
                 list.steps.push(InitialPanelValues::new());
@@ -188,10 +191,7 @@ impl StepSpec {
             (_, Some(row), PanelValue::Choice(action))
                 if action == REMOVE && self.can_remove(&list) =>
             {
-                list.steps.remove(row);
-                let before = usize::from(row < list.active);
-                let last = list.steps.len().saturating_sub(1);
-                list.active = (list.active - before).min(last);
+                list.remove(row);
             }
             _ => {
                 return Err(format!(
@@ -311,4 +311,16 @@ fn restored(raw: &Value) -> Option<PanelValue> {
         "on" => value.as_bool().map(PanelValue::Toggle),
         _ => text().map(PanelValue::Text),
     }
+}
+
+fn remove_row(rows: &mut Vec<Vec<String>>, row: usize) -> Result<(), String> {
+    if rows.len() == 1 {
+        return Err("table: expected at least one row".into());
+    }
+    rows.remove(row);
+    Ok(())
+}
+
+fn cell_at<'a>(rows: &'a mut [Vec<String>], row: usize, column: &str) -> Option<&'a mut String> {
+    rows.get_mut(row)?.get_mut(column.parse::<usize>().ok()?)
 }

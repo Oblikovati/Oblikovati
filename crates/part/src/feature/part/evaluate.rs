@@ -63,6 +63,8 @@ pub struct PartFeatureEvaluation<Body, Failure> {
     pub(super) body_lineage: super::body_lineage::BodyLineageIndex,
     pub(super) deleted: BTreeMap<FeatureId, Vec<u8>>,
     pub(super) patterns: BTreeMap<FeatureId, super::PatternTrace>,
+    /// The names of bodies in the file of an import, by the reference key of the body.
+    pub(super) file_names: BTreeMap<FeatureId, BTreeMap<String, String>>,
     pub(super) health: Vec<FeatureHealthRecord<PartFeatureFailure<Failure>>>,
     pub(super) perf: BTreeMap<FeatureId, super::FeaturePerfRecord>,
     pub(super) source: Option<std::sync::Arc<DocumentSnapshot>>,
@@ -96,6 +98,7 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
             body_lineage: super::body_lineage::BodyLineageIndex::default(),
             deleted: BTreeMap::new(),
             patterns: BTreeMap::new(),
+            file_names: BTreeMap::new(),
             health: Vec::new(),
             perf: BTreeMap::new(),
             source: None,

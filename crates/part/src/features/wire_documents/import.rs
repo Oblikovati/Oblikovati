@@ -81,6 +81,7 @@ fn import_reply(
     }
     let bodies = listed_bodies(doc, eval)?;
     let added = bodies.get(before..).unwrap_or_default();
+    // The solids are the first bodies of the feature.
     let Some(first) = added.first() else {
         return Err(import_err(
             "the file contains no body: expected one or more",
@@ -89,7 +90,17 @@ fn import_reply(
     Ok(ImportResponse {
         body_count: added.len() as i64,
         solid: *first,
-        warnings: None,
+        warnings: mixed_bodies(added).map(|warning| vec![warning]),
+    })
+}
+
+/// `solid` tells only about the first body, thus the user must know about the surfaces after it.
+/// In a file of solids, a surface is often a solid that its author did not close.
+fn mixed_bodies(is_solid: &[bool]) -> Option<String> {
+    let solids = is_solid.iter().filter(|solid| **solid).count();
+    let surfaces = is_solid.len() - solids;
+    (solids > 0 && surfaces > 0).then(|| {
+        format!("the file has {solids} solid(s) and {surfaces} surface body(ies): a surface has no volume")
     })
 }
 

@@ -39,31 +39,35 @@ pub(crate) fn position(
     args: &Hole,
     subject: &str,
 ) -> Result<HolePosition, DomainError> {
-    let expressions = args.center_expr.as_deref().unwrap_or_default();
-    if expressions.is_empty() {
-        let center = vector_arg(
-            args.center.clone().filter(|c| !c.is_empty()),
-            &format!("{subject} center"),
-        )?;
-        return Ok(center.map_or(HolePosition::FaceCentroid, |center| {
-            HolePosition::ModelPoint(center.map(DatumLength::Constant))
-        }));
+    match args.center_expr.as_deref().unwrap_or_default() {
+        [] => fixed_position(args, subject),
+        [x, y, z] => {
+            let at = |text| center_coordinate(doc, text, subject);
+            Ok(HolePosition::ModelPoint([at(x)?, at(y)?, at(z)?]))
+        }
+        expressions => {
+            let subject = format!("{subject} centerExpr {expressions:?}");
+            Err(wire_err(subject, "three expressions"))
+        }
     }
-    let [x, y, z] = expressions else {
-        let subject = format!("{subject} centerExpr {expressions:?}");
-        return Err(wire_err(subject, "three expressions"));
-    };
-    let coordinate = |text: &String| {
-        let length = datum_length(doc, &json!({ "centerExpr": text }), "centerExpr")?;
-        length.ok_or_else(|| {
-            wire_err(
-                format!("{subject} centerExpr"),
-                "three expressions that are not empty",
-            )
-        })
-    };
-    let center = [coordinate(x)?, coordinate(y)?, coordinate(z)?];
-    Ok(HolePosition::ModelPoint(center))
+}
+
+fn fixed_position(args: &Hole, subject: &str) -> Result<HolePosition, DomainError> {
+    let center = args.center.clone().filter(|center| !center.is_empty());
+    let center = vector_arg(center, &format!("{subject} center"))?;
+    Ok(center.map_or(HolePosition::FaceCentroid, |center| {
+        HolePosition::ModelPoint(center.map(DatumLength::Constant))
+    }))
+}
+
+fn center_coordinate(
+    doc: &PartDocument,
+    text: &String,
+    subject: &str,
+) -> Result<DatumLength, DomainError> {
+    let length = datum_length(doc, &json!({ "centerExpr": text }), "centerExpr")?;
+    let expected = "three expressions that are not empty";
+    length.ok_or_else(|| wire_err(format!("{subject} centerExpr"), expected))
 }
 
 /// Where the tool stops. No choice means the depth, or all material without a depth.
@@ -133,20 +137,8 @@ pub(crate) fn seat(
     args: &Hole,
     subject: &str,
 ) -> Result<HoleSeat, DomainError> {
-    let (sunk, counter) = (
-        ["sinkDiameter", "includedAngle"],
-        ["counterDiameter", "counterDepth"],
-    );
     let kind = args.type_.trim();
-    let unused: &[&str] = match kind {
-        "counterbore" | "spotface" => &sunk,
-        "countersink" => &counter,
-        "" | "drilled" | "tapped" => &[sunk[0], sunk[1], counter[0], counter[1]],
-        other => {
-            let expected = "drilled, counterbore, countersink, spotface, or tapped";
-            return Err(wire_err(format!("{subject} type {other:?}"), expected));
-        }
-    };
+    let unused = unused_by_seat(kind, subject)?;
     require_unused(v, unused, &format!("{subject} {kind}:"))?;
     let size = |key: &str| positive_length(doc, v, key, subject);
     match kind {
@@ -160,15 +152,34 @@ pub(crate) fn seat(
         }),
         "countersink" => Ok(HoleSeat::Countersink {
             diameter: size("sinkDiameter")?,
-            angle_deg: degrees(doc, v, "includedAngle")?.ok_or_else(|| {
-                wire_err(
-                    format!("{subject} includedAngle"),
-                    "an angle for a countersink",
-                )
-            })?,
+            angle_deg: sink_angle(doc, v, subject)?,
         }),
         _ => Ok(HoleSeat::None),
     }
+}
+
+/// The sizes that a hole of this kind does not have.
+fn unused_by_seat(kind: &str, subject: &str) -> Result<&'static [&'static str], DomainError> {
+    match kind {
+        "counterbore" | "spotface" => Ok(&["sinkDiameter", "includedAngle"]),
+        "countersink" => Ok(&["counterDiameter", "counterDepth"]),
+        "" | "drilled" | "tapped" => Ok(&[
+            "sinkDiameter",
+            "includedAngle",
+            "counterDiameter",
+            "counterDepth",
+        ]),
+        other => {
+            let expected = "drilled, counterbore, countersink, spotface, or tapped";
+            Err(wire_err(format!("{subject} type {other:?}"), expected))
+        }
+    }
+}
+
+fn sink_angle(doc: &PartDocument, v: &Value, subject: &str) -> Result<f64, DomainError> {
+    let expected = "an angle for a countersink";
+    degrees(doc, v, "includedAngle")?
+        .ok_or_else(|| wire_err(format!("{subject} includedAngle"), expected))
 }
 
 pub(super) fn degrees(

@@ -54,7 +54,7 @@ fn a_derived_part_has_the_scaled_body_of_its_source() {
     let PartFeatureDefinition::DerivedPart(derived) = part.last() else {
         panic!("{:?}", part.last());
     };
-    assert_eq!(derived.resolve().mirror, Some(DeriveMirrorPlane::YZ));
+    assert_eq!(derived.mirror_plane(), Some(DeriveMirrorPlane::YZ));
     assert_eq!(derived.source_name(), "base.opd");
 }
 

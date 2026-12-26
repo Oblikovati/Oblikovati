@@ -384,21 +384,26 @@ pub(super) fn name_solid_faces(
 ) -> Result<NamedSolidFaces, String> {
     let body_key =
         sketch_prism_reference_name(document, feature, sketch_id, SketchPrismReferenceRole::Body)?;
-    let tool_faces = collect_faces(solid)?;
-    let mut named_tool_faces = Vec::with_capacity(tool_faces.len());
-    for (idx, face) in tool_faces.into_iter().enumerate() {
-        let role = format!("{role_prefix}-{}", idx + 1);
-        let name = DerivedReferenceName::new(
-            document,
-            feature.0,
-            1,
-            &role,
-            std::slice::from_ref(&body_key),
-        )
-        .and_then(|n| n.encode())?;
-        named_tool_faces.push((name, face));
-    }
-    Ok((body_key, named_tool_faces))
+    let faces = name_faces_of(document, feature, &body_key, role_prefix, solid)?;
+    Ok((body_key, faces))
+}
+
+/// Name each face of `solid` from the name of its body and from its place in the solid.
+pub(super) fn name_faces_of(
+    document: DocumentGuid,
+    feature: FeatureId,
+    body: &Vec<u8>,
+    role_prefix: &str,
+    solid: &Shape,
+) -> Result<Vec<(Vec<u8>, Shape)>, String> {
+    let parents = std::slice::from_ref(body);
+    let numbered = collect_faces(solid)?.into_iter().zip(1..);
+    let names = numbered.map(|(face, number): (Shape, usize)| {
+        let role = format!("{role_prefix}-{number}");
+        let name = DerivedReferenceName::new(document, feature.0, 1, &role, parents)?;
+        Ok((name.encode()?, face))
+    });
+    names.collect()
 }
 
 pub(super) fn validate_trimmed_solid(solid: &Shape) -> Result<(), String> {

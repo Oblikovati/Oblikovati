@@ -224,7 +224,8 @@ impl SketchEmbossDefinition {
         &self.selection
     }
 
-    /// The text whose letters are the profile.
+    /// The sketch text whose letters are the profile; a profile of curves gives `None`.
+    /// Example: `let is_lettering = emboss.text().is_some();`
     pub fn text(&self) -> Option<SketchEntityId> {
         self.text
     }

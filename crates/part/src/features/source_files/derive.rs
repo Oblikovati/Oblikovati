@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! `derive`: the solid body of another Part, with an optional scale and mirror.
-use super::{KIND_DERIVE, SOURCE_PATH, source_name, source_path, source_table, text};
+use super::{KIND_DERIVE, SOURCE_NAME, SOURCE_PATH, source_name, source_path, text};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -9,13 +9,16 @@ use crate::{
             DeriveMirrorPlane, DeriveStyle, DerivedComponent, DerivedPartDefinition,
             DerivedPartRecipe,
         },
+        hole::HoleOriginPlane,
         part::PartFeatureDefinition,
     },
     features::{
         add_registry::AddedFeature,
         arg_schema::{ArgTable, NO_ARGS},
         feature_args::named_arg,
-        wire_helpers::wire_err,
+        wire_helpers::{
+            ResolvedPlaneRef, origin_plane_ref, resolve_origin_or_work_plane, wire_err,
+        },
     },
 };
 use oblikovati_foundation::DomainError;
@@ -23,25 +26,20 @@ use serde_json::{Value, json};
 
 /// The engine derives one solid body. Thus the options for sketches, work geometry, parameters,
 /// and appearance of the source are not arguments, and `style` has one value.
-pub(crate) const ARGS: ArgTable = source_table(ArgTable {
+pub(crate) const ARGS: ArgTable = ArgTable {
     number: &["scale"],
     boolean: &["mirror"],
     object: &[COMPONENT],
-    choice: &[
-        ("style", &["SingleSolid"]),
-        ("mirrorPlane", &["XY", "YZ", "XZ"]),
-    ],
+    text: &[SOURCE_PATH, SOURCE_NAME, MIRROR_PLANE],
+    choice: &[("style", &["SingleSolid"])],
     ..NO_ARGS
-});
+};
 
 /// The place of the source in a simplified assembly, and the details that it loses (#4433).
 const COMPONENT: &str = "component";
 
-const MIRROR_PLANES: [(&str, DeriveMirrorPlane); 3] = [
-    ("XY", DeriveMirrorPlane::XY),
-    ("YZ", DeriveMirrorPlane::YZ),
-    ("XZ", DeriveMirrorPlane::XZ),
-];
+/// An origin plane (`XY`, `YZ`, `XZ`) or a work plane (`plane/7`), as all plane arguments.
+pub(super) const MIRROR_PLANE: &str = "mirrorPlane";
 
 /// The model state and the design view that each Part has.
 const PRIMARY: &str = "Primary";
@@ -58,15 +56,15 @@ pub(crate) fn wire_add(
         let expected = "a Part file that the workspace can load";
         return Err(wire_err(format!("derive {SOURCE_PATH} {path:?}"), expected));
     }
-    let recipe = recipe(args, path)?;
+    let recipe = recipe(doc, args, path)?;
     let derived = DerivedPartDefinition::from_recipe(&recipe);
     let derived = derived.map_err(|cause| wire_err(KIND_DERIVE, cause))?;
     let derived = PartFeatureDefinition::DerivedPart(Box::new(derived));
     Ok(("Derive".into(), derived))
 }
 
-fn recipe(args: &Value, path: &str) -> Result<DerivedPartRecipe, DomainError> {
-    let mirror_plane = mirror_plane(args)?;
+fn recipe(doc: &PartDocument, args: &Value, path: &str) -> Result<DerivedPartRecipe, DomainError> {
+    let mirror_plane = mirror_plane(doc, args)?;
     Ok(DerivedPartRecipe {
         version: 1,
         source_path: path.to_owned(),
@@ -102,17 +100,52 @@ fn component(args: &Value) -> Result<Option<DerivedComponent>, DomainError> {
 }
 
 /// A plane without `mirror` has no effect, thus it is an error.
-fn mirror_plane(args: &Value) -> Result<Option<DeriveMirrorPlane>, DomainError> {
+fn mirror_plane(
+    doc: &PartDocument,
+    args: &Value,
+) -> Result<Option<DeriveMirrorPlane>, DomainError> {
     let mirror = &args["mirror"];
-    let plane = text(args, "mirrorPlane", KIND_DERIVE)?;
+    let plane = text(args, MIRROR_PLANE, KIND_DERIVE)?;
     match (mirror.as_bool(), mirror.is_null()) {
-        (Some(true), _) => named_arg(args, "mirrorPlane", &MIRROR_PLANES, KIND_DERIVE).map(Some),
+        (Some(true), _) if plane.is_empty() => Ok(Some(DeriveMirrorPlane::default())),
+        (Some(true), _) => named_plane(doc, plane).map(Some),
         (Some(false), _) | (None, true) if plane.is_empty() => Ok(None),
         (Some(false), _) | (None, true) => {
             let subject = format!("derive mirrorPlane {plane:?}");
             Err(wire_err(subject, "mirror true, or no mirrorPlane"))
         }
         (None, false) => Err(wire_err(format!("derive mirror {mirror}"), "true or false")),
+    }
+}
+
+fn named_plane(doc: &PartDocument, plane: &str) -> Result<DeriveMirrorPlane, DomainError> {
+    let plane = resolve_origin_or_work_plane(doc, plane, "derive mirrorPlane")?;
+    Ok(match plane {
+        ResolvedPlaneRef::Origin(HoleOriginPlane::Xy) => DeriveMirrorPlane::XY,
+        ResolvedPlaneRef::Origin(HoleOriginPlane::Yz) => DeriveMirrorPlane::YZ,
+        ResolvedPlaneRef::Origin(HoleOriginPlane::Xz) => DeriveMirrorPlane::XZ,
+        ResolvedPlaneRef::WorkPlane(plane) => DeriveMirrorPlane::WorkPlane(plane),
+    })
+}
+
+/// The plane as the browser and the panels select it.
+pub(super) fn plane_ref(plane: DeriveMirrorPlane) -> String {
+    let origin = match plane {
+        DeriveMirrorPlane::XY => HoleOriginPlane::Xy,
+        DeriveMirrorPlane::YZ => HoleOriginPlane::Yz,
+        DeriveMirrorPlane::XZ => HoleOriginPlane::Xz,
+        DeriveMirrorPlane::WorkPlane(plane) => return format!("plane/{}", plane.0),
+    };
+    origin_plane_ref(origin).to_owned()
+}
+
+/// The plane in the arguments. The origin planes keep the names that they had at first.
+fn plane_name(plane: DeriveMirrorPlane) -> String {
+    match plane {
+        DeriveMirrorPlane::XY => "XY".into(),
+        DeriveMirrorPlane::YZ => "YZ".into(),
+        DeriveMirrorPlane::XZ => "XZ".into(),
+        DeriveMirrorPlane::WorkPlane(plane) => format!("plane/{}", plane.0),
     }
 }
 
@@ -132,11 +165,9 @@ pub(super) fn args(recipe: &DerivedPartRecipe) -> Value {
         "sourceName": recipe.source_name,
         "scale": recipe.scale,
     });
-    let mut planes = MIRROR_PLANES.iter();
-    let plane = planes.find(|(_, plane)| recipe.mirror && *plane == recipe.mirror_plane);
-    if let Some((name, _)) = plane {
+    if recipe.mirror {
         args["mirror"] = json!(true);
-        args["mirrorPlane"] = json!(name);
+        args[MIRROR_PLANE] = json!(plane_name(recipe.mirror_plane));
     }
     if let Some(component) = &recipe.component {
         args[COMPONENT] = json!(component);

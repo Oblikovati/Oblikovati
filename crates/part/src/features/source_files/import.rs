@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! `import`: the bodies of a STEP or STL file.
-use super::{KIND_IMPORT, source_name, source_path, source_table};
+use super::{KIND_IMPORT, SOURCE_NAME, SOURCE_PATH, source_name, source_path};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -25,7 +25,8 @@ use std::path::Path;
 
 /// Only a copy of the bodies is possible: the engine has no link to the file, and it reads all
 /// bodies. Thus `importMode` has one value and `bodyNames` is not an argument.
-pub(crate) const ARGS: ArgTable = source_table(ArgTable {
+pub(crate) const ARGS: ArgTable = ArgTable {
+    text: &[SOURCE_PATH, SOURCE_NAME],
     number: &["unitScale"],
     choice: &[
         ("fileKind", &["Step", "Stl"]),
@@ -44,7 +45,7 @@ pub(crate) const ARGS: ArgTable = source_table(ArgTable {
         ),
     ],
     ..NO_ARGS
-});
+};
 
 const FILE_KINDS: [(&str, ImportedFileKind); 2] = [
     ("Step", ImportedFileKind::Step),

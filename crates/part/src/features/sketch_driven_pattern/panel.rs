@@ -31,6 +31,27 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
 )];
 
 pub(super) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    let (sketch, entities) = picked_points(input)?;
+    let base = input.vertex_or_point("base_point")?;
+    let mut args = json!({
+        "sourceFeatures": input.source_features("sources")?,
+        "sketchIndex": sketch,
+        "pointEntities": entities,
+    });
+    if !input.picks("reference_face")?.is_empty() {
+        args["referenceFaceRef"] = json!(input.faces("reference_face")?[0]);
+    }
+    match base {
+        None => {}
+        Some(VertexOrPoint::Vertex(key)) => args["baseVertexRef"] = json!(key),
+        Some(VertexOrPoint::Point(at)) => args["basePoint"] = json!(at),
+    }
+    let kind = featureargs::KIND_PATTERN_SKETCH_DRIVEN;
+    Ok(PanelRequest::feature(kind, args))
+}
+
+/// The number of the one sketch, and its picked points. A picked sketch gives no points.
+fn picked_points(input: &mut PanelInput<'_>) -> Result<(i64, Vec<u64>), DomainError> {
     let picks = input.sketch_picks("points")?;
     let refuse = || input.refuse("points", "one sketch, or points of one sketch");
     let sketch = picks[0].sketch;
@@ -45,22 +66,5 @@ pub(super) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
             _ => return Err(refuse()),
         }
     }
-    let base = input.vertex_or_point("base_point")?;
-    let mut args = json!({
-        "sourceFeatures": input.source_features("sources")?,
-        "sketchIndex": sketch.index,
-        "pointEntities": entities,
-    });
-    if !input.picks("reference_face")?.is_empty() {
-        args["referenceFaceRef"] = json!(input.faces("reference_face")?[0]);
-    }
-    match base {
-        None => {}
-        Some(VertexOrPoint::Vertex(key)) => args["baseVertexRef"] = json!(key),
-        Some(VertexOrPoint::Point(at)) => args["basePoint"] = json!(at),
-    }
-    Ok(PanelRequest::feature(
-        featureargs::KIND_PATTERN_SKETCH_DRIVEN,
-        args,
-    ))
+    Ok((sketch.index, entities))
 }

@@ -48,28 +48,7 @@ fn offset_faces(
     tracked: &[Shape],
     offsets: &[(&Shape, f64)],
 ) -> Result<Moved, String> {
-    let text = |cause: martensite_tkernel::standard::Failure| cause.to_string();
-    let mut maker = BRepOffsetMakeOffset::new();
-    let options = MakeOffsetOptions {
-        intersection: true,
-        join: JoinType::Intersection,
-        ..MakeOffsetOptions::default()
-    };
-    // All other faces have the offset 0 and stay on their surfaces.
-    maker.initialize(
-        solid,
-        0.0,
-        crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
-        options,
-    );
-    for (face, along) in offsets {
-        maker.set_offset_on_face(&topods::face(face).map_err(text)?, *along);
-    }
-    let run = maker.make_offset_shape(&ProgressRange::default());
-    run.map_err(text)?;
-    if !maker.is_done() || maker.error() != BRepOffsetError::NoError {
-        return Err(refusal(&format!("{:?}", maker.error())));
-    }
+    let mut maker = run_offset(solid, offsets)?;
     let moved = maker.shape().clone();
     if moved.is_null() {
         return Err(refusal("no solid is left"));
@@ -79,6 +58,28 @@ fn offset_faces(
     let tracked = tracked.iter().map(|old| images.of(old));
     let tracked = tracked.collect::<Result<Vec<_>, _>>()?;
     Ok((moved, tracked))
+}
+
+fn run_offset(solid: &Shape, offsets: &[(&Shape, f64)]) -> Result<BRepOffsetMakeOffset, String> {
+    let text = |cause: martensite_tkernel::standard::Failure| cause.to_string();
+    let mut maker = BRepOffsetMakeOffset::new();
+    let options = MakeOffsetOptions {
+        intersection: true,
+        join: JoinType::Intersection,
+        ..MakeOffsetOptions::default()
+    };
+    let tolerance = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
+    // All other faces have the offset 0 and stay on their surfaces.
+    maker.initialize(solid, 0.0, tolerance, options);
+    for (face, along) in offsets {
+        maker.set_offset_on_face(&topods::face(face).map_err(text)?, *along);
+    }
+    let run = maker.make_offset_shape(&ProgressRange::default());
+    run.map_err(text)?;
+    match maker.error() {
+        BRepOffsetError::NoError if maker.is_done() => Ok(maker),
+        error => Err(refusal(&format!("{error:?}"))),
+    }
 }
 
 fn refusal(cause: &str) -> String {
