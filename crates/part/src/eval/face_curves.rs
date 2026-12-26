@@ -5,8 +5,8 @@ use super::evaluated::{EvaluatedPart, eval_err};
 use crate::kernel::{
     NamedSolid,
     body_queries::face_curves::{
-        along_vector_on_face, closest_on_face, edge_path, face_section, plane_section, uv_on_face,
-        wrapped_on_face,
+        EdgeCurve, along_vector_on_face, closest_on_face, edge_path, face_section, plane_section,
+        uv_on_face, wrapped_on_face,
     },
 };
 use martensite_tkbrep::topods::Shape;
@@ -27,7 +27,7 @@ impl EvaluatedPart {
     /// let evaluated = PartEvaluationService::new().evaluate(&mut part).unwrap();
     /// assert!(evaluated.edge_path(b"no edge").is_err());
     /// ```
-    pub fn edge_path(&self, key: &[u8]) -> Result<(Option<[Vec3; 2]>, Path), DomainError> {
+    pub fn edge_path(&self, key: &[u8]) -> Result<EdgeCurve, DomainError> {
         let (scope, guid) = (self.scope(), self.document_guid());
         let edge = self.shape_of(key, |body| body.native_edge(scope, guid, key).cloned())?;
         edge_path(&edge).map_err(|cause| eval_err("edge curve", cause))

@@ -3,6 +3,7 @@
 
 pub mod analytic_body;
 pub mod bend_part;
+pub(crate) mod body_outline;
 pub mod body_queries;
 pub mod boundary_patch;
 pub mod checked_shape;

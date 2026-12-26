@@ -5,7 +5,7 @@ use super::body_queries::collect_unique_shapes;
 use martensite_tkbrep::{
     brep::BRepTool,
     topexp,
-    topods::{self, Shape},
+    topods::{self, Face, Shape},
     toptools::IndexedDataMapOfShapeListOfShape,
 };
 use martensite_tkernel::{ncollection::List, standard::Failure};
@@ -26,28 +26,48 @@ pub(crate) struct FaceOutline {
 
 /// Compute the outline of `face` along `direction` for each type of surface.
 pub(crate) fn face_outline(face: &Shape, direction: [f64; 3]) -> Result<FaceOutline, String> {
+    let data = turning_curves(face, direction)?;
+    let key = record_key(face)?;
+    Ok(FaceOutline {
+        interior: interior_curves(&data, face)?,
+        on_edges: listed(data.face_has_out_l(&key), data.face_out_l(&key))?,
+    })
+}
+
+/// The curves where the faces of `shape` turn away from the view, and the edges that they cut.
+pub(super) fn turning_curves(shape: &Shape, direction: [f64; 3]) -> Result<Data, String> {
     let fail = |cause: &dyn std::fmt::Display| {
         format!(
-            "outline of a face along {direction:?}: {cause}; expected a finite nonzero view direction and a valid face"
+            "outline along {direction:?}: {cause}; expected a finite nonzero view direction and valid faces"
         )
     };
     let mut contour = contour_along(direction).map_err(|cause| fail(&cause))?;
     let mut data = Data::new();
     let mut tools = MapOfShapeTool::default();
-    DSFiller::insert(face, &mut contour, &mut data, &mut tools, 0).map_err(|cause| fail(&cause))?;
-    let mut key = topods::face(face).map_err(|cause| fail(&cause))?.clone();
-    // The filler keeps its records below the face in the forward orientation.
+    DSFiller::insert(shape, &mut contour, &mut data, &mut tools, 0)
+        .map_err(|cause| fail(&cause))?;
+    Ok(data)
+}
+
+/// The curves of `turns` in the interior of `face`.
+pub(super) fn interior_curves(turns: &Data, face: &Shape) -> Result<Vec<Shape>, String> {
+    let key = record_key(face)?;
+    listed(turns.face_has_int_l(&key), turns.face_int_l(&key))
+}
+
+/// The filler keeps its records below the face in the forward orientation.
+fn record_key(face: &Shape) -> Result<Face, String> {
+    let mut key = topods::face(face).map_err(|cause| cause.to_string())?;
     key.set_orientation(Orientation::Forward);
-    let listed = |held: bool, list: Result<&List<Shape>, Failure>| match held {
-        true => list
-            .map(|edges| edges.iter().cloned().collect())
-            .map_err(|cause| fail(&cause)),
-        false => Ok(Vec::new()),
-    };
-    Ok(FaceOutline {
-        interior: listed(data.face_has_int_l(&key), data.face_int_l(&key))?,
-        on_edges: listed(data.face_has_out_l(&key), data.face_out_l(&key))?,
-    })
+    Ok(key)
+}
+
+fn listed(is_held: bool, list: Result<&List<Shape>, Failure>) -> Result<Vec<Shape>, String> {
+    if !is_held {
+        return Ok(Vec::new());
+    }
+    let edges = list.map_err(|cause| cause.to_string())?;
+    Ok(edges.iter().cloned().collect())
 }
 
 fn contour_along([x, y, z]: [f64; 3]) -> Result<ContapContour, String> {

@@ -6,7 +6,9 @@
 
 use super::sample_edge_polyline;
 use crate::kernel::body_queries::collect_unique_shapes;
-use crate::tolerances::{SINGULARITY_TOL, SPATIAL_CLOSURE_TOL_CM, SURFACE_CURVE_CHORD_CM};
+use crate::tolerances::{
+    DIRECTION_TOL, SINGULARITY_TOL, SPATIAL_CLOSURE_TOL_CM, SURFACE_CURVE_CHORD_CM,
+};
 use martensite_tkbo::brep_algo_api::BRepAlgoAPISection;
 use martensite_tkbrep::{
     brep::BRepTool,
@@ -28,6 +30,8 @@ use martensite_tkmath::{
 
 type Vec3 = [f64; 3];
 type Path = Vec<Vec3>;
+/// The center and the normal of a round curve, and the path of the curve.
+pub(crate) type EdgeCurve = (Option<[Vec3; 2]>, Path);
 
 /// Steps in which a wrap adds up the length on the surface. A constant metric, such as on a
 /// cylinder, is exact with each number of steps.
@@ -35,7 +39,7 @@ const WRAP_STEPS: usize = 128;
 
 /// The center and the normal of a round edge (`None` for the other curves), and its path. The
 /// path of a round edge goes counterclockwise about the normal.
-pub(crate) fn edge_path(edge: &Shape) -> Result<(Option<[Vec3; 2]>, Path), String> {
+pub(crate) fn edge_path(edge: &Shape) -> Result<EdgeCurve, String> {
     let path = sample_edge_polyline(edge, SURFACE_CURVE_CHORD_CM)?;
     if path.len() < 2 {
         return Err("an edge without length has no curve".into());
@@ -49,6 +53,49 @@ pub(crate) fn edge_path(edge: &Shape) -> Result<(Option<[Vec3; 2]>, Path), Strin
     let sign = if is_reversed { -1.0 } else { 1.0 };
     let normal = circle.axis().direction().coordinates().map(|c| sign * c);
     Ok((Some([*circle.location().coordinates(), normal]), path))
+}
+
+/// The paths of `edges` as in [`edge_path`]. The edges on one circle become one curve where they
+/// meet, because the seam of a surface cuts a circle in parts.
+pub(crate) fn joined_edge_paths(edges: &[Shape]) -> Result<Vec<EdgeCurve>, String> {
+    let curves = edges.iter().map(edge_path);
+    let curves = curves.collect::<Result<Vec<_>, _>>()?;
+    let (round, mut found): (Vec<_>, Vec<_>) = curves.into_iter().partition(|it| it.0.is_some());
+    let mut circles: Vec<([Vec3; 2], Vec<Path>)> = Vec::new();
+    for (circle, path) in round {
+        let circle = circle.ok_or("a round edge: expected its center and its normal")?;
+        let known = circles.iter_mut();
+        let mut known =
+            known.filter(|(other, paths)| is_same_circle((other, &paths[0]), (&circle, &path)));
+        match known.next() {
+            Some((_, paths)) => paths.push(path),
+            None => circles.push((circle, vec![path])),
+        }
+    }
+    for (circle, paths) in circles {
+        let arcs = joined(paths).into_iter();
+        found.extend(arcs.map(|path| (Some(turned_with(circle, &path)), path)));
+    }
+    Ok(found)
+}
+
+fn is_same_circle((a, on_a): (&[Vec3; 2], &Path), (b, on_b): (&[Vec3; 2], &Path)) -> bool {
+    let is_parallel = 1.0 - dot(a[1], b[1]).abs() <= DIRECTION_TOL;
+    let radius = |circle: &[Vec3; 2], path: &Path| distance(circle[0], path[0]);
+    let is_same_size = (radius(a, on_a) - radius(b, on_b)).abs() <= SPATIAL_CLOSURE_TOL_CM;
+    meets(a[0], b[0]) && is_parallel && is_same_size
+}
+
+/// The circle with the normal about which `path` goes counterclockwise. A joint can turn a path.
+fn turned_with([center, normal]: [Vec3; 2], path: &Path) -> [Vec3; 2] {
+    let [from, to]: [Vec3; 2] =
+        std::array::from_fn(|at| std::array::from_fn(|i| path[at][i] - center[i]));
+    let turn: Vec3 = std::array::from_fn(|i| {
+        let (j, k) = ((i + 1) % 3, (i + 2) % 3);
+        from[j].mul_add(to[k], -(from[k] * to[j]))
+    });
+    let sign = if dot(turn, normal) < 0.0 { -1.0 } else { 1.0 };
+    [center, normal.map(|part| sign * part)]
 }
 
 /// The nearest surface point of each point of `path`.

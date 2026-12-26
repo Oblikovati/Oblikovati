@@ -1,12 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Associative 3D Silhouette Curve geometry, face-edge silhouette extraction, and validation.
-use std::collections::{BTreeMap, BTreeSet};
+//! Associative 3D Silhouette Curve geometry and validation. The host computes the exact outline.
+use std::collections::BTreeSet;
 
 use super::SpatialSketch;
 use crate::sketch::SketchEntityId;
 
 fn is_false(value: &bool) -> bool {
     !*value
+}
+
+/// A curved part of a silhouette.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpatialSilhouetteArc {
+    /// The center and the normal of a circle or an arc; `None` for another curve.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub round: Option<[[f64; 3]; 2]>,
+    /// Points on the exact curve. The path of a round curve goes counterclockwise about the normal.
+    pub path: Vec<[f64; 3]>,
 }
 
 /// An associative 3D silhouette curve computed along a solid body's outer boundary for a pull direction.
@@ -24,7 +35,11 @@ pub struct SpatialSketchSilhouetteCurve {
     pub exclude_internal_faces: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub excluded_faces: Vec<Vec<u8>>,
+    /// The straight parts.
     pub segments: Vec<[[f64; 3]; 2]>,
+    /// The curved parts. A file from before #4397 does not have them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub arcs: Vec<SpatialSilhouetteArc>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub construction: bool,
 }
@@ -58,122 +73,66 @@ impl SpatialSketchSilhouetteCurve {
                 self.id
             ));
         }
-        if self.segments.is_empty() {
+        self.validate_shape()
+    }
+
+    fn validate_shape(&self) -> Result<(), String> {
+        if self.segments.is_empty() && self.arcs.is_empty() {
             return Err(format!(
                 "spatial silhouette curve {:?}: expected at least one silhouette segment",
                 self.id
             ));
         }
-        for seg in &self.segments {
-            if !seg.iter().flatten().all(|v| v.is_finite()) {
-                return Err(format!(
-                    "spatial silhouette curve {:?}: expected finite segment coordinates",
-                    self.id
-                ));
-            }
+        if let Some(short) = self.arcs.iter().find(|arc| arc.path.len() < 3) {
+            return Err(format!(
+                "spatial silhouette curve {:?}: curved part {short:?}: expected three or more points",
+                self.id
+            ));
         }
-        Ok(())
+        let paths = self.arcs.iter().flat_map(|arc| &arc.path);
+        let mut points = self.segments.iter().flatten().chain(paths);
+        match points.find(|point| point.iter().any(|v| !v.is_finite())) {
+            Some(bad) => Err(format!(
+                "spatial silhouette curve {:?}: point {bad:?}: expected finite segment coordinates",
+                self.id
+            )),
+            None => Ok(()),
+        }
+    }
+
+    /// The polyline of each part, for the picture and for the wire.
+    pub(crate) fn paths(&self) -> impl Iterator<Item = Vec<[f64; 3]>> + '_ {
+        let lines = self.segments.iter().map(|line| line.to_vec());
+        lines.chain(self.arcs.iter().map(|arc| arc.path.clone()))
+    }
+
+    /// The points of all paths in pairs, one pair for each straight step, as the wire lists them.
+    pub(crate) fn step_points(&self) -> Vec<[f64; 3]> {
+        let paths: Vec<_> = self.paths().collect();
+        let steps = paths.iter().flat_map(|path| path.array_windows::<2>());
+        steps.flatten().copied().collect()
+    }
+
+    /// The radius when the full silhouette is one circle or one arc, else 0.
+    pub(crate) fn radius(&self) -> f64 {
+        match (self.segments.as_slice(), self.arcs.as_slice()) {
+            (
+                [],
+                [
+                    SpatialSilhouetteArc {
+                        round: Some([center, _]),
+                        path,
+                    },
+                ],
+            ) => norm3(std::array::from_fn(|i| path[0][i] - center[i])),
+            _ => 0.0,
+        }
     }
 
     /// Browser display label such as `"Silhouette Curve1"`.
     pub fn display_name(&self) -> String {
         format!("Silhouette Curve{}", self.ordinal)
     }
-}
-
-/// One planar or tessellated face's normal and boundary segments for silhouette extraction.
-#[derive(Clone, Debug)]
-pub struct SilhouetteFaceInput {
-    pub key: Vec<u8>,
-    pub normal: [f64; 3],
-    pub segments: Vec<[[f64; 3]; 2]>,
-}
-
-#[derive(Clone, Copy, Default)]
-struct EdgeClassification {
-    has_front: bool,
-    has_back: bool,
-    has_straight: bool,
-    segment: [[f64; 3]; 2],
-}
-
-/// Extract outer silhouette boundary segments for `faces` along `direction`.
-pub fn compute_silhouette_segments(
-    faces: &[SilhouetteFaceInput],
-    direction: [f64; 3],
-    exclude_straight_faces: bool,
-    _exclude_internal_faces: bool,
-    excluded_faces: &[Vec<u8>],
-) -> Result<Vec<[[f64; 3]; 2]>, String> {
-    let dir_len = norm3(direction);
-    if !direction.iter().all(|v| v.is_finite()) || dir_len <= crate::tolerances::DIRECTION_TOL {
-        return Err("silhouette curve: direction vector must be finite and nonzero".into());
-    }
-    let dir = [
-        direction[0] / dir_len,
-        direction[1] / dir_len,
-        direction[2] / dir_len,
-    ];
-    let mut edges: BTreeMap<([i64; 3], [i64; 3]), EdgeClassification> = BTreeMap::new();
-    for face in faces {
-        if excluded_faces.iter().any(|ex| ex == &face.key) {
-            continue;
-        }
-        let nlen = norm3(face.normal);
-        if nlen <= crate::tolerances::DIRECTION_TOL {
-            continue;
-        }
-        let normal = [
-            face.normal[0] / nlen,
-            face.normal[1] / nlen,
-            face.normal[2] / nlen,
-        ];
-        let dot = normal[0] * dir[0] + normal[1] * dir[1] + normal[2] * dir[2];
-        let is_front = dot > crate::tolerances::COARSE_SOLVER_TOL;
-        let is_back = dot < -crate::tolerances::COARSE_SOLVER_TOL;
-        let is_straight = !is_front && !is_back;
-        if exclude_straight_faces && is_straight {
-            continue;
-        }
-        for &seg in &face.segments {
-            let key = canonical_edge_key(seg);
-            if key.0 == key.1 {
-                continue;
-            }
-            let entry = edges.entry(key).or_insert_with(|| EdgeClassification {
-                segment: seg,
-                ..EdgeClassification::default()
-            });
-            entry.has_front |= is_front;
-            entry.has_back |= is_back;
-            entry.has_straight |= is_straight;
-        }
-    }
-    let result: Vec<[[f64; 3]; 2]> = edges
-        .into_values()
-        .filter(|e| e.has_front && (e.has_back || e.has_straight))
-        .map(|e| e.segment)
-        .collect();
-    if result.is_empty() {
-        return Err(
-            "silhouette curve: no silhouette edges found for the current definition".into(),
-        );
-    }
-    Ok(result)
-}
-
-fn canonical_edge_key(seg: [[f64; 3]; 2]) -> ([i64; 3], [i64; 3]) {
-    let a = quantize(seg[0]);
-    let b = quantize(seg[1]);
-    if a <= b { (a, b) } else { (b, a) }
-}
-
-fn quantize(p: [f64; 3]) -> [i64; 3] {
-    [
-        (p[0] * 10_000.0).round() as i64,
-        (p[1] * 10_000.0).round() as i64,
-        (p[2] * 10_000.0).round() as i64,
-    ]
 }
 
 use crate::vec3::norm as norm3;

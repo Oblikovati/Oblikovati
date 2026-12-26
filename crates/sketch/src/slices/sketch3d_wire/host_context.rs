@@ -2,14 +2,23 @@
 //! Evaluated host body/plane context and plane-frame resolution for `sketch3d.*` wire commands.
 
 use super::*;
-use crate::spatial_sketch::SilhouetteFaceInput;
+use std::rc::Rc;
 
-/// Evaluated solid body faces passed from the workspace host for 3D silhouette extraction.
-#[derive(Clone, Debug, Default)]
+/// Evaluated body from the workspace host: the keys of its faces, and its exact outline.
+#[derive(Clone)]
 pub(super) struct SpatialBodyInput {
     pub name: String,
-    pub faces: Vec<SilhouetteFaceInput>,
+    pub faces: Vec<Vec<u8>>,
+    pub outline: BodyOutline,
 }
+
+/// A part of an outline: the center and the normal of a round curve, and the path. A straight
+/// part has two points.
+pub(super) type OutlinePart = (Option<[[f64; 3]; 2]>, Vec<[f64; 3]>);
+
+/// The outline of a body along a direction. Only the command knows the direction, and only the
+/// host has the B-rep (#4397).
+pub(super) type BodyOutline = Rc<dyn Fn([f64; 3]) -> Result<Vec<OutlinePart>, String>>;
 
 /// Evaluated work plane or planar face frame passed from the workspace host.
 #[derive(Clone, Debug, Default)]
@@ -39,15 +48,14 @@ pub(super) struct SpatialEdgeCurve {
 }
 
 /// Read-only host context (evaluated solid bodies, datum/face planes, and 3D include refs) for `sketch3d.*`.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub(super) struct SpatialHostContext {
     pub bodies: Vec<SpatialBodyInput>,
     pub planes: Vec<SpatialPlaneInput>,
     pub(super) includes: Vec<(Vec<String>, SpatialIncludeKind)>,
 }
 
-pub(super) type RawFaceEntry = (Vec<u8>, [f64; 3], Vec<[[f64; 3]; 2]>);
-pub(super) type RawBodyEntry = (String, Vec<RawFaceEntry>);
+pub(super) type RawBodyEntry = (String, Vec<Vec<u8>>, BodyOutline);
 pub(super) type RawPlaneEntry = (Vec<String>, usize, [[f64; 3]; 4]);
 pub(super) type RawPointEntry = (Vec<String>, [f64; 3]);
 pub(super) type RawSegmentEntry = (Vec<String>, [[f64; 3]; 2]);
@@ -67,9 +75,14 @@ impl SpatialHostContext {
         (bodies, planes, points, segments, curves): RawHostSlices<'_>,
     ) -> Self {
         let mut ctx = Self::default();
-        for (name, faces) in bodies {
-            ctx.add_body(name.clone(), faces.clone());
-        }
+        let bodies = bodies.iter().cloned();
+        ctx.bodies = bodies
+            .map(|(name, faces, outline)| SpatialBodyInput {
+                name,
+                faces,
+                outline,
+            })
+            .collect();
         for (aliases, face_index, [origin, u_axis, v_axis, normal]) in planes {
             ctx.add_plane(
                 aliases.clone(),
@@ -100,22 +113,6 @@ impl SpatialHostContext {
             self.includes
                 .push((aliases.clone(), SpatialIncludeKind::Segment(*a, *b)));
         }
-    }
-
-    /// Register one evaluated solid body and its face normals/boundary segments for silhouette queries.
-    pub(super) fn add_body(&mut self, name: String, faces: Vec<RawFaceEntry>) {
-        let converted = faces
-            .into_iter()
-            .map(|(key, normal, segments)| SilhouetteFaceInput {
-                key,
-                normal,
-                segments,
-            })
-            .collect();
-        self.bodies.push(SpatialBodyInput {
-            name,
-            faces: converted,
-        });
     }
 
     /// Register one evaluated work plane or planar model face frame with its reference aliases.
