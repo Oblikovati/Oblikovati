@@ -42,6 +42,7 @@ pub(crate) struct BrowserView {
     /// Present while the field is open; an empty query still shows the whole tree.
     query: Option<String>,
     pub(super) focus_search: bool,
+    search_focused_this_frame: bool,
     expansion: Option<bool>,
     /// The drawing tree row a click chose, as its branch and row.
     pub selected_row: Option<(usize, usize)>,
@@ -351,7 +352,12 @@ impl BrowserView {
         self.query.get_or_insert_with(String::new);
         self.focus_search = true;
     }
+    /// True from the frame search is requested until the search input loses focus (#4447).
+    pub(crate) fn search_wants_text(&self) -> bool {
+        self.focus_search || self.search_focused_this_frame
+    }
     fn search_field(&mut self, ui: &Ui) {
+        self.search_focused_this_frame = false;
         let Some(query) = &mut self.query else {
             return;
         };
@@ -370,7 +376,8 @@ impl BrowserView {
         ui.set_next_item_width((width - clear_width).max(1.));
         let field = ui.push_style_color(StyleColor::FrameBg, [0.; 4]);
         let hint = ui.push_style_color(StyleColor::TextDisabled, ui.style_color(StyleColor::Text));
-        if std::mem::take(&mut self.focus_search) {
+        let requested_focus = std::mem::take(&mut self.focus_search);
+        if requested_focus {
             ui.set_keyboard_focus_here();
         }
         ui.input_text("##browser-search", query)
@@ -378,6 +385,7 @@ impl BrowserView {
             .build();
         ui.tell_field("Search", query);
         let focused = ui.is_item_active();
+        self.search_focused_this_frame = requested_focus || focused;
         drop(hint);
         drop(field);
         ui.same_line_with_spacing(0., 0.);

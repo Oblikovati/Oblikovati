@@ -131,6 +131,10 @@ impl WorkspaceLayout {
         self.view.open_search();
         self.pending_layout = true;
     }
+    /// True from the frame browser search is requested until the field loses focus (#4447).
+    pub(crate) fn search_wants_text(&self) -> bool {
+        self.view.search_wants_text()
+    }
     /// Open the tree options from the Model dock tab.
     pub(crate) fn request_browser_menu(&mut self) {
         self.view.menu_requested = true;

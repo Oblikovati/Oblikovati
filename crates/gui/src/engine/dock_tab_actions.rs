@@ -105,6 +105,7 @@ impl super::GuiFrameEngine {
         let [popup_open, dock_lifecycle_changed, extra_layout] = flags;
         let mut activity = super::frame_activity()?;
         let mut capture = super::input_capture(self.context.io());
+        capture.text |= self.workspace.search_wants_text();
         let kb = [popup_open, activity.pending_navigation];
         self.update_keyboard_capture(&mut capture, request, kb);
         let pop = (popup_open, self.dock_editor_consumed_escape());

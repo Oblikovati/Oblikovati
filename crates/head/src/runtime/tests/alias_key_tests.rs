@@ -65,3 +65,64 @@ fn a_key_directly_after_a_click_on_a_field_is_for_the_field() {
     press_left(&mut rt, free);
     assert!(!rt.build_router_context().modal_text_focus);
 }
+
+/// Clicking "Find in Model Browser" immediately claims text input so fast typing keeps all letters (#4447).
+#[test]
+fn browser_search_keeps_all_letters_typed_right_after_opening() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = crate::runtime::DesktopRuntime::new(
+        oblikovati_workspace::MemoryDocumentFiles::default(),
+        "0.172.0",
+    )
+    .unwrap();
+    super::call_wire(
+        &mut rt,
+        oblikovati_api::wire::METHOD_DOCUMENTS_CREATE,
+        serde_json::json!({"type": "part", "name": "SearchProbe"}),
+    );
+    settle(&mut rt);
+    let btn = rt
+        .frame
+        .accessible_widgets
+        .iter()
+        .find(|w| w.label == "Find in Model Browser")
+        .expect("Find in Model Browser button");
+    let [l, t, r, b] = btn.bounds;
+    let center = [(l + r) / 2.0, (t + b) / 2.0].map(|v| v as i32);
+    rt.push_viewport_event(ViewportEvent::Input(ViewportInput::Motion {
+        position: center,
+        modifiers: ViewportModifiers::default(),
+    }));
+    frame(&mut rt);
+    super::ribbon_area_tests::click(&mut rt, center);
+    assert!(
+        rt.build_router_context().modal_text_focus,
+        "opening browser search must claim modal_text_focus immediately"
+    );
+    for (key, ch) in [(Key::A, 'a'), (Key::X, 'x'), (Key::I, 'i'), (Key::S, 's')] {
+        rt.push_viewport_event(ViewportEvent::Input(ViewportInput::PhysicalKey {
+            key,
+            layout_key: key,
+            command: None,
+            pressed: true,
+            modifiers: ViewportModifiers::default(),
+        }));
+        rt.push_viewport_event(ViewportEvent::Input(ViewportInput::Text(ch)));
+        rt.push_viewport_event(ViewportEvent::Input(ViewportInput::PhysicalKey {
+            key,
+            layout_key: key,
+            command: None,
+            pressed: false,
+            modifiers: ViewportModifiers::default(),
+        }));
+        frame(&mut rt);
+    }
+    settle(&mut rt);
+    let search = rt
+        .frame
+        .accessible_widgets
+        .iter()
+        .find(|w| w.label == "Search")
+        .expect("Search field");
+    assert_eq!(search.value.as_deref(), Some("axis"));
+}
