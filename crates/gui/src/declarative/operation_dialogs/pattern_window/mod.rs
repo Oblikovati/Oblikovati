@@ -127,31 +127,17 @@ fn side(
 ) {
     ui.separator();
     let chosen = window.directions[index].as_str();
-    selector(
-        ui,
-        (pick, &format!("{name} Direction"), chosen),
-        true,
-        draft,
-    );
+    let direction = format!("{name} Direction");
+    selector(ui, (pick, &direction, chosen), true, draft);
     let has_direction = !chosen.is_empty();
-    flip(
-        ui,
-        &format!("Flip {name} Direction"),
-        has_direction,
-        &mut draft.reversed[index],
-    );
-    let _ = input(
-        ui,
-        &format!("{name} Count"),
-        &mut draft.counts[index],
-        has_direction,
-    );
-    let _ = input(
-        ui,
-        &format!("{name} Spacing"),
-        &mut draft.spacings[index],
-        has_direction,
-    );
+    let reversed = &mut draft.reversed[index];
+    flip(ui, &format!("Flip {direction}"), has_direction, reversed);
+    let amount = |caption, value| {
+        // The host checks the number, and it tells what is wrong.
+        let _ = input(ui, &format!("{name} {caption}"), value, has_direction);
+    };
+    amount("Count", &mut draft.counts[index]);
+    amount("Spacing", &mut draft.spacings[index]);
 }
 
 fn flip(ui: &Ui, label: &str, enabled: bool, reversed: &mut bool) {

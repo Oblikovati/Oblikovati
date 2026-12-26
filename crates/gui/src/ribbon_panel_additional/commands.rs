@@ -4,7 +4,7 @@ use super::*;
 use crate::accessible_controls::AccessibleControls;
 #[path = "coordinate_restriction.rs"]
 mod coordinate_restriction;
-use crate::declarative::ribbon::additional_columns::Columns;
+use crate::declarative::ribbon::additional_columns::{Columns, TextRows};
 pub(super) fn options_flyout(
     ui: &Ui,
     display: &mut RibbonDisplayState,
@@ -70,22 +70,11 @@ fn additional_rows(
     entries: &'static [(&'static str, crate::icons::IconGlyph)],
     bend_notice: &mut super::bend_notice::BendNotice,
 ) {
-    let ui = context.ui;
     let mut shown = entries.to_vec();
     shown.retain(|it| additional_visible(it.0, context.owners.customization));
-    let columns = Columns::of(shown.len());
-    let gap = ui.clone_style().item_spacing;
-    let width = columns.cell_width(ui.content_region_avail()[0], gap[0]);
-    let origin = ui.cursor_pos();
-    let height = crate::icons::FLYOUT_ROW_HEIGHT;
-    let at = |column: usize, row: usize| {
-        let x = origin[0] + column as f32 * (width + gap[0]);
-        [x, origin[1] + row as f32 * (height + gap[1])]
-    };
+    let rows = TextRows::of(context.ui, shown.len());
     for (index, &(label, glyph)) in shown.iter().enumerate() {
-        let [column, row] = columns.place(index);
-        crate::widget_abi::cursor_position(ui, at(column, row));
-        let cell = Cell::Text([width, height]);
+        crate::widget_abi::cursor_position(context.ui, rows.place(index));
         draw_additional_entry(
             context,
             tab,
@@ -93,11 +82,11 @@ fn additional_rows(
             display,
             label,
             glyph,
-            cell,
+            Cell::Text(rows.cell),
             bend_notice,
         );
     }
-    crate::widget_abi::cursor_position(ui, at(0, Columns::rows(shown.len())));
+    crate::widget_abi::cursor_position(context.ui, rows.end(shown.len()));
 }
 
 /// How a command looks: an icon with its text, or as the chosen appearance of the ribbon tells.

@@ -157,38 +157,26 @@ fn structure_name(stored: &str) -> String {
 /// Each switch of the menu, its present value, and the choice that changes it.
 fn switches(row: &GuiBrowserOccurrence) -> [(&'static str, bool, GuiBrowserChoice); 4] {
     let path = || row.path.clone();
+    let visible = GuiBrowserChoice::SetOccurrenceVisible {
+        path: path(),
+        visible: row.hidden,
+    };
+    let enabled = GuiBrowserChoice::SetOccurrenceEnabled {
+        path: path(),
+        enabled: row.disabled,
+    };
+    let grounded = GuiBrowserChoice::SetOccurrenceGrounded {
+        path: path(),
+        grounded: !row.grounded,
+    };
+    let suppressed = GuiBrowserChoice::SetOccurrenceSuppressed {
+        path: path(),
+        suppressed: !row.suppressed,
+    };
     [
-        (
-            "Visibility",
-            !row.hidden,
-            GuiBrowserChoice::SetOccurrenceVisible {
-                path: path(),
-                visible: row.hidden,
-            },
-        ),
-        (
-            "Enabled",
-            !row.disabled,
-            GuiBrowserChoice::SetOccurrenceEnabled {
-                path: path(),
-                enabled: row.disabled,
-            },
-        ),
-        (
-            "Grounded",
-            row.grounded,
-            GuiBrowserChoice::SetOccurrenceGrounded {
-                path: path(),
-                grounded: !row.grounded,
-            },
-        ),
-        (
-            "Suppress",
-            row.suppressed,
-            GuiBrowserChoice::SetOccurrenceSuppressed {
-                path: path(),
-                suppressed: !row.suppressed,
-            },
-        ),
+        ("Visibility", !row.hidden, visible),
+        ("Enabled", !row.disabled, enabled),
+        ("Grounded", row.grounded, grounded),
+        ("Suppress", row.suppressed, suppressed),
     ]
 }

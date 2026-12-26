@@ -38,26 +38,34 @@ impl DrawingTableRow<'_> {
         let menu = format!("##table-menu-{id}");
         let opens_menu = is_hovered && ui.is_mouse_released(MouseButton::Right);
         if clicked || opens_menu {
-            browser.selected_row = None;
-            browser.selected_drawing_view = None;
-            browser.selected_drawing_item = None;
-            self.act(actions, |drawing, table| Sheet::SelectTable {
-                drawing,
-                table,
-            });
+            self.select(browser, actions);
         }
         if opens_menu {
             ui.open_popup(&menu);
         }
         if is_hovered && ui.is_mouse_double_clicked(MouseButton::Left) {
-            self.act(actions, |drawing, table| Sheet::EditTable {
-                drawing,
-                table,
-            });
+            self.edit(actions);
         }
         if let Some(_menu) = ui.popup_menu(&menu) {
             self.menu(actions);
         }
+    }
+
+    fn select(&self, browser: &mut BrowserView, actions: &mut Actions) {
+        browser.selected_row = None;
+        browser.selected_drawing_view = None;
+        browser.selected_drawing_item = None;
+        self.act(actions, |drawing, table| Sheet::SelectTable {
+            drawing,
+            table,
+        });
+    }
+
+    fn edit(&self, actions: &mut Actions) {
+        self.act(actions, |drawing, table| Sheet::EditTable {
+            drawing,
+            table,
+        });
     }
 
     fn own_selection(&self) -> Option<&GuiSelectedTable> {
@@ -67,10 +75,7 @@ impl DrawingTableRow<'_> {
     fn menu(&self, actions: &mut Actions) {
         let ui = self.ui;
         if menu_item(ui, "Edit") {
-            self.act(actions, |drawing, table| Sheet::EditTable {
-                drawing,
-                table,
-            });
+            self.edit(actions);
         }
         let is_outdated = self.own_selection().is_some_and(|it| it.is_outdated);
         if menu_item_enabled(ui, "Update", is_outdated) {
@@ -85,14 +90,18 @@ impl DrawingTableRow<'_> {
             menu_item_enabled(ui, "Un-split Table", false);
         }
         if let Some(_rows) = ui.sub_menu("Rotate") {
-            for (label, clockwise) in [("Rotate 90 CW", true), ("Rotate 90 CCW", false)] {
-                if menu_item(ui, label) {
-                    self.act(actions, |drawing, table| Sheet::TurnTable {
-                        drawing,
-                        table,
-                        clockwise,
-                    });
-                }
+            self.turn_rows(actions);
+        }
+    }
+
+    fn turn_rows(&self, actions: &mut Actions) {
+        for (label, clockwise) in [("Rotate 90 CW", true), ("Rotate 90 CCW", false)] {
+            if menu_item(self.ui, label) {
+                self.act(actions, |drawing, table| Sheet::TurnTable {
+                    drawing,
+                    table,
+                    clockwise,
+                });
             }
         }
     }

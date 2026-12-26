@@ -30,20 +30,17 @@ pub(super) fn draw_choice(
     };
     let has_icons = *radio && options.iter().all(|option| icon(option).is_some());
     let style = has_icons.then(|| lists.contains(id));
-    let picked = match *radio && style != Some(true) {
-        true => draw_row(ui, (id, label), options, selected, (style, events)),
-        false => {
-            let picked = draw_list(ui, (id, label), options, selected);
-            draw_style_menu(ui, (id, label), style, events);
-            picked
-        }
+    let names = (id.as_str(), label.as_str());
+    let picked = if *radio && style != Some(true) {
+        draw_row(ui, names, options, selected, (style, events))
+    } else {
+        let picked = draw_list(ui, names, options, selected);
+        draw_style_menu(ui, names, style, events);
+        picked
     };
     if let Some(option) = picked {
         selected.clone_from(&option);
-        events.push(PropertyPanelEvent::FieldChanged {
-            field_id: id.clone(),
-            value: PanelValue::Choice(option),
-        });
+        events.push(PropertyPanelEvent::changed(id, PanelValue::Choice(option)));
     }
     true
 }

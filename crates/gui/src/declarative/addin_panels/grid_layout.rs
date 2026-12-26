@@ -26,27 +26,27 @@ pub(super) fn place_cells(children: &[PanelControlSpec], columns: usize) -> Vec<
         .enumerate()
         .filter(shown)
         .partition(|(_, child)| child.cell.is_some());
-    let mut used = BTreeSet::new();
-    let mut placed = Vec::new();
-    for (child, spec) in fixed {
-        let cell = declared_cell(child, spec, columns);
-        used.extend(covered(&cell));
-        placed.push(cell);
-    }
-    let mut slots = (0..).map(|slot| (slot / columns, slot % columns));
-    for (child, _) in free {
-        let slot = slots.by_ref().find(|slot| !used.contains(slot));
-        let (row, column) = slot.unwrap_or_default();
-        placed.push(PlacedCell {
-            child,
-            column,
-            row,
-            columns: 1,
-            rows: 1,
-        });
-    }
+    let fixed = fixed.into_iter();
+    let mut placed: Vec<_> = fixed
+        .map(|(child, spec)| declared_cell(child, spec, columns))
+        .collect();
+    let used: BTreeSet<_> = placed.iter().flat_map(covered).collect();
+    let slots = (0..).map(|slot| (slot / columns, slot % columns));
+    let slots = slots.filter(|slot| !used.contains(slot));
+    let free = free.into_iter().zip(slots);
+    placed.extend(free.map(|((child, _), slot)| single_cell(child, slot)));
     placed.sort_by_key(|cell| (cell.row, cell.column, cell.child));
     placed
+}
+
+fn single_cell(child: usize, (row, column): (usize, usize)) -> PlacedCell {
+    PlacedCell {
+        child,
+        column,
+        row,
+        columns: 1,
+        rows: 1,
+    }
 }
 
 fn declared_cell(child: usize, spec: &PanelControlSpec, columns: usize) -> PlacedCell {

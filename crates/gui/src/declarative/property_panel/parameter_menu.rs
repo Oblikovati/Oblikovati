@@ -50,16 +50,23 @@ pub(super) fn draw_parameter_menu(
         return;
     };
     let fitting = parameters.iter().filter(|(_, own, _)| *own == dimension);
-    let mut fitting = fitting.peekable();
-    if fitting.peek().is_none() {
+    let fitting: Vec<_> = fitting.collect();
+    if fitting.is_empty() {
         ui.muted_text(format!("No parameter for {label}: expected {dimension:?}"));
     }
-    for (name, _, value) in fitting {
+    draw_parameters(ui, id, &fitting, events);
+}
+
+fn draw_parameters(
+    ui: &Ui,
+    id: &str,
+    parameters: &[&(String, Dimension, String)],
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    for (name, _, value) in parameters {
         if ui.menu_row(format!("{name} = {value}##fx-{id}-{name}")) {
-            events.push(PropertyPanelEvent::FieldChanged {
-                field_id: id.to_owned(),
-                value: PanelValue::Expression(name.clone()),
-            });
+            let chosen = PanelValue::Expression(name.clone());
+            events.push(PropertyPanelEvent::changed(id, chosen));
         }
     }
 }

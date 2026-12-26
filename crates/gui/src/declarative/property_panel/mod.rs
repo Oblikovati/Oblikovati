@@ -55,11 +55,39 @@ pub enum PropertyPanelEvent {
     Cancel,
 }
 
+impl PropertyPanelEvent {
+    fn changed(field: &str, value: PanelValue) -> Self {
+        Self::FieldChanged {
+            field_id: field.to_owned(),
+            value,
+        }
+    }
+}
+
 /// Optional callback invoked when a [`PanelControlSpec::CustomView`] is encountered.
 pub type CustomViewDrawer<'a> = &'a mut dyn FnMut(&Ui, &CustomViewId);
 
 /// Stateless ImGui renderer for any [`PropertyPanelSpec`].
 pub struct PropertyPanelRenderer;
+
+fn draw_sections(
+    ui: &Ui,
+    spec: &mut PropertyPanelSpec,
+    selector: &mut Option<String>,
+    mut drawer: Option<CustomViewDrawer<'_>>,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    let mut sections = std::mem::take(&mut spec.sections);
+    let fields = inputs::FieldStates::of(spec);
+    if spec.has_pages {
+        pages::draw_pages(ui, &mut sections, &fields, selector, &mut drawer, events);
+    } else {
+        for section in &mut sections {
+            controls::draw_section(ui, section, &fields, selector, &mut drawer, events);
+        }
+    }
+    spec.sections = sections;
+}
 
 impl PropertyPanelRenderer {
     /// Render the interior controls, diagnostics, and lifecycle actions of `spec`.
@@ -79,7 +107,7 @@ impl PropertyPanelRenderer {
         ui: &Ui,
         spec: &mut PropertyPanelSpec,
         active_selector: &mut Option<String>,
-        mut custom_drawer: Option<CustomViewDrawer<'_>>,
+        custom_drawer: Option<CustomViewDrawer<'_>>,
         events: &mut Vec<PropertyPanelEvent>,
     ) {
         let diagnostics = spec.validate();
@@ -89,17 +117,7 @@ impl PropertyPanelRenderer {
         let reasons = diagnostics::diagnostics_height(ui, &faults);
         let buttons = ui.frame_height() + 2.0 * spacing + reasons;
         crate::widget_abi::scrolling_fields(ui, c"##panel-fields", buttons, || {
-            let mut sections = std::mem::take(&mut spec.sections);
-            let fields = inputs::FieldStates::of(spec);
-            let (selector, drawer) = (active_selector, &mut custom_drawer);
-            if spec.has_pages {
-                pages::draw_pages(ui, &mut sections, &fields, selector, drawer, events);
-            } else {
-                for section in &mut sections {
-                    controls::draw_section(ui, section, &fields, selector, drawer, events);
-                }
-            }
-            spec.sections = sections;
+            draw_sections(ui, spec, active_selector, custom_drawer, events);
             diagnostics::draw_diagnostics(ui, &hints);
         });
         diagnostics::draw_diagnostics(ui, &faults);
@@ -178,6 +196,14 @@ impl GenericPropertyPanel {
     }
 
     /// Whether the user wants to see the result in the view before OK.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
+    /// panel.offer_preview();
+    /// assert!(panel.shows_preview());
+    /// ```
     pub fn shows_preview(&self) -> bool {
         self.preview == Some(true)
     }
@@ -355,10 +381,7 @@ impl GenericPropertyPanel {
         if !values::apply_value_to_spec(spec, field_id, &value) {
             return None;
         }
-        Some(PropertyPanelEvent::FieldChanged {
-            field_id: field_id.to_owned(),
-            value,
-        })
+        Some(PropertyPanelEvent::changed(field_id, value))
     }
 
     /// Draw the dockable generic Property Panel inside an active ImGui frame.

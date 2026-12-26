@@ -45,9 +45,47 @@ impl Columns {
     }
 }
 
+/// The places of the commands in an open window.
+pub(crate) struct TextRows {
+    columns: Columns,
+    origin: [f32; 2],
+    gap: [f32; 2],
+    /// The width and the height of one command.
+    pub cell: [f32; 2],
+}
+
+impl TextRows {
+    /// Example: `TextRows::of(ui, 14).place(5)` is the top of the second column.
+    pub(crate) fn of(ui: &imgui::Ui, commands: usize) -> Self {
+        let columns = Columns::of(commands);
+        let gap = ui.clone_style().item_spacing;
+        let width = columns.cell_width(ui.content_region_avail()[0], gap[0]);
+        Self {
+            columns,
+            origin: ui.cursor_pos(),
+            gap,
+            cell: [width, crate::icons::FLYOUT_ROW_HEIGHT],
+        }
+    }
+
+    pub(crate) fn place(&self, index: usize) -> [f32; 2] {
+        self.at(self.columns.place(index))
+    }
+
+    /// The place below all commands.
+    pub(crate) fn end(&self, commands: usize) -> [f32; 2] {
+        self.at([0, Columns::rows(commands)])
+    }
+
+    fn at(&self, cell: [usize; 2]) -> [f32; 2] {
+        let step = |axis: usize| self.cell[axis] + self.gap[axis];
+        [0, 1].map(|axis| self.origin[axis] + cell[axis] as f32 * step(axis))
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::Columns;
+    use super::{Columns, TextRows};
 
     #[test]
     fn many_commands_get_more_columns_and_not_more_rows() {
@@ -59,5 +97,18 @@ mod tests {
         assert_eq!(Columns::of(14).place(4), [0, 4]);
         assert_eq!(Columns::of(14).place(13), [2, 3]);
         assert_eq!(Columns::of(14).cell_width(510., 5.), 500. / 3.);
+    }
+
+    #[test]
+    fn each_command_has_its_place_and_the_cursor_ends_below_them() {
+        let rows = TextRows {
+            columns: Columns::of(7),
+            origin: [10., 20.],
+            gap: [4., 2.],
+            cell: [100., 28.],
+        };
+        assert_eq!(rows.place(0), [10., 20.]);
+        assert_eq!(rows.place(6), [114., 50.]);
+        assert_eq!(rows.end(7), [10., 170.]);
     }
 }

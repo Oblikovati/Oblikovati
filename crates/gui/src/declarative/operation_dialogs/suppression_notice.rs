@@ -41,15 +41,14 @@ impl SuppressionNoticeUi {
         crate::accessibility::record_dialog(ui, TITLE);
         ui.plain_text(NOTICE);
         self.frequency_choice(ui);
-        if let Some(accepted) = answer(ui) {
-            if accepted && self.frequency != state.prompts.frequency(PROMPT) {
-                actions.push(GuiShellAction::SetPromptFrequency {
-                    prompt: PROMPT,
-                    frequency: self.frequency,
-                });
-            }
-            actions.push(GuiShellAction::AnswerSuppression(accepted));
-        }
+        let Some(accepted) = answer(ui) else { return };
+        let is_changed = self.frequency != state.prompts.frequency(PROMPT);
+        let changed = GuiShellAction::SetPromptFrequency {
+            prompt: PROMPT,
+            frequency: self.frequency,
+        };
+        actions.extend((accepted && is_changed).then_some(changed));
+        actions.push(GuiShellAction::AnswerSuppression(accepted));
     }
 
     fn frequency_choice(&mut self, ui: &Ui) {

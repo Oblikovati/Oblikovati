@@ -20,31 +20,17 @@ pub(crate) fn part_modify_controls(
 ) {
     let icons = owners.icons;
     let large_shell = shell::large_in_main(owners.customization);
-    let size = muted_command_position(ui, origin, icons, 0);
-    let action = GuiShellAction::Command("Modify.Hole");
-    icons.command_button(ui, "Hole", action, state, size, actions);
+    let mut command = |cell, label, action| {
+        let size = muted_command_position(ui, origin, icons, cell);
+        icons.command_button(ui, label, action, state, size, actions);
+    };
+    command(0, "Hole", GuiShellAction::Command("Modify.Hole"));
     if owners.hole_tip {
         ribbon_key_tips::badge(ui, "HO");
     }
-    let size = muted_command_position(ui, origin, icons, 1);
-    icons.command_button(
-        ui,
-        "Fillet",
-        GuiShellAction::OpenFillet,
-        state,
-        size,
-        actions,
-    );
+    command(1, "Fillet", GuiShellAction::OpenFillet);
     let chamfer_cell = if large_shell { 4 } else { 2 };
-    let size = muted_command_position(ui, origin, icons, chamfer_cell);
-    icons.command_button(
-        ui,
-        "Chamfer",
-        GuiShellAction::OpenChamfer,
-        state,
-        size,
-        actions,
-    );
+    command(chamfer_cell, "Chamfer", GuiShellAction::OpenChamfer);
     if !shell::is_expanded(owners.customization) {
         shell_button(ui, origin, state, actions, owners, large_shell);
     }

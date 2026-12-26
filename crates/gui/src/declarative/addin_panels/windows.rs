@@ -103,12 +103,7 @@ impl AddInWindow {
                 drafts,
                 out,
             };
-            draw_breadcrumbs(&mut pen, spec);
-            draw_header(&mut pen, spec.header_command_i_ds.as_deref(), commands);
-            pen.draw_all(spec.controls.as_deref().unwrap_or_default());
-            if let Some(footer) = spec.footer.as_deref() {
-                draw_footer(&mut pen, footer);
-            }
+            draw_contents(&mut pen, spec, commands);
         });
         if !open {
             self.open.set_open(false);
@@ -147,6 +142,15 @@ fn first_size(spec: &DockableWindowSpec) -> [f32; 2] {
         side(*preferred_width, *min_width, *max_width, FIRST_SIZE[0]),
         side(*preferred_height, *min_height, *max_height, FIRST_SIZE[1]),
     ]
+}
+
+fn draw_contents(pen: &mut PanelPen, spec: &DockableWindowSpec, commands: Option<&CommandCatalog>) {
+    draw_breadcrumbs(pen, spec);
+    draw_header(pen, spec.header_command_i_ds.as_deref(), commands);
+    pen.draw_all(spec.controls.as_deref().unwrap_or_default());
+    if let Some(footer) = spec.footer.as_deref() {
+        draw_footer(pen, footer);
+    }
 }
 
 fn draw_breadcrumbs(pen: &mut PanelPen, spec: &DockableWindowSpec) {

@@ -118,14 +118,7 @@ impl GuiDetachedDrawing {
         let ui = context.frame();
         crate::widget_abi::window_geometry(ui, [0.; 2], size, Condition::Always);
         ui.window("##detached-drawing")
-            .flags(
-                WindowFlags::NO_DECORATION
-                    | WindowFlags::NO_MOVE
-                    | WindowFlags::NO_DOCKING
-                    | WindowFlags::NO_SAVED_SETTINGS
-                    | WindowFlags::NO_SCROLL_WITH_MOUSE
-                    | WindowFlags::NO_BRING_TO_FRONT_ON_FOCUS,
-            )
+            .flags(full_window())
             .build(|| self.tab_and_sheet(ui, size, (state, row), &mut actions));
         let properties = self.menu.properties.panel(ui, state);
         let accessible_widgets = finish_frame_capture(told, [scale; 2]);
@@ -162,11 +155,8 @@ impl GuiDetachedDrawing {
         let clicked = ui.is_window_hovered() && ui.is_mouse_clicked(imgui::MouseButton::Left);
         if clicked && state.document != Some(row.id) {
             // The first click gives the browser and the ribbon to the drawing.
-            let id = row.id;
-            actions.push(GuiShellAction::ActivateDocument(ActivateDocumentArgs {
-                id,
-            }));
-            return;
+            let drawing = ActivateDocumentArgs { id: row.id };
+            on_sheet = vec![GuiShellAction::ActivateDocument(drawing)];
         }
         actions.extend(on_sheet);
     }
@@ -196,6 +186,16 @@ fn prepare(
     for event in events {
         crate::input::apply_input(io, event, [scale; 2]);
     }
+}
+
+/// The drawing is the only thing in its native window.
+fn full_window() -> WindowFlags {
+    WindowFlags::NO_DECORATION
+        | WindowFlags::NO_MOVE
+        | WindowFlags::NO_DOCKING
+        | WindowFlags::NO_SAVED_SETTINGS
+        | WindowFlags::NO_SCROLL_WITH_MOUSE
+        | WindowFlags::NO_BRING_TO_FRONT_ON_FOCUS
 }
 
 fn activate(context: &mut Option<SuspendedContext>) -> Result<Context, String> {

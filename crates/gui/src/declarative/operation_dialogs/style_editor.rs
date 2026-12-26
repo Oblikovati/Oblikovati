@@ -88,21 +88,25 @@ impl StyleEditorUi {
         let mut asked = Vec::new();
         Self::dockable_window(ui, WINDOW, &mut open).build(|| {
             crate::accessibility::record_dialog(ui, WINDOW);
-            toolbar(ui, shown, &mut asked);
-            ui.separator();
-            let height = -FOOTER_HEIGHT;
-            let tree = ui.child_window("##style-tree").size([TREE_WIDTH, height]);
-            tree.build(|| self.draw_tree(ui, shown, &mut asked));
-            ui.same_line();
-            let pages = ui.child_window("##style-pages").size([0., height]);
-            pages.build(|| draw_pages(ui, shown, &mut asked));
-            footer(ui, &mut asked);
-            self.draw_new_style(ui, shown, &mut asked);
+            self.contents(ui, shown, &mut asked);
         });
         if !open {
             asked.push(GuiStyleEditorAction::Close);
         }
         actions.extend(asked.into_iter().map(GuiShellAction::StyleEditor));
+    }
+
+    fn contents(&mut self, ui: &Ui, shown: &GuiStyleEditor, asked: &mut Vec<GuiStyleEditorAction>) {
+        toolbar(ui, shown, asked);
+        ui.separator();
+        let height = -FOOTER_HEIGHT;
+        let tree = ui.child_window("##style-tree").size([TREE_WIDTH, height]);
+        tree.build(|| self.draw_tree(ui, shown, asked));
+        ui.same_line();
+        let pages = ui.child_window("##style-pages").size([0., height]);
+        pages.build(|| draw_pages(ui, shown, asked));
+        footer(ui, asked);
+        self.draw_new_style(ui, shown, asked);
     }
 
     fn draw_tree(
@@ -134,13 +138,10 @@ impl StyleEditorUi {
             self.draft = None;
             return;
         };
-        if self.draft.is_none() {
-            self.draft = Some((suggested.clone(), true));
+        let (name, in_standard) = self.draft.get_or_insert_with(|| {
             ui.open_popup(NEW_STYLE);
-        }
-        let Some((name, in_standard)) = &mut self.draft else {
-            return;
-        };
+            (suggested.clone(), true)
+        });
         let Some(_modal) = ui.modal_dialog(NEW_STYLE) else {
             return;
         };

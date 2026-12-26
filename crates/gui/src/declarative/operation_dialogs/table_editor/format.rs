@@ -69,20 +69,7 @@ impl FormatColumn {
 }
 
 fn unit_fields(ui: &Ui, format: &mut UnitFormat, enabled: bool) {
-    let types = (&UnitType::ALL[..], UnitType::label as fn(_) -> _);
-    let mut unit_type = format.unit_type;
-    choice(ui, "Unit Type", &mut unit_type, types, enabled);
-    if unit_type != format.unit_type {
-        format.unit_type = unit_type;
-        format.set_format(NumberFormat::Decimal);
-    }
-    let formats = (&NumberFormat::ALL[..], NumberFormat::label as fn(_) -> _);
-    let mut number = format.format;
-    let has_format = enabled && format.format_enabled();
-    choice(ui, "Format", &mut number, formats, has_format);
-    if number != format.format {
-        format.set_format(number);
-    }
+    number_fields(ui, format, enabled);
     precision(ui, format, enabled);
     // Only a length has a unit that the user can choose.
     let is_length = enabled && format.unit_type == UnitType::Length;
@@ -99,6 +86,24 @@ fn unit_fields(ui: &Ui, format: &mut UnitFormat, enabled: bool) {
     check(ui, "Unit String", &mut format.unit_string, is_length);
     ui.same_line();
     ui.muted_text("Show the unit after each value");
+}
+
+/// Another type of unit starts with decimal numbers, because not each format fits it.
+fn number_fields(ui: &Ui, format: &mut UnitFormat, enabled: bool) {
+    let types = (&UnitType::ALL[..], UnitType::label as fn(_) -> _);
+    let mut unit_type = format.unit_type;
+    choice(ui, "Unit Type", &mut unit_type, types, enabled);
+    if unit_type != format.unit_type {
+        format.unit_type = unit_type;
+        format.set_format(NumberFormat::Decimal);
+    }
+    let formats = (&NumberFormat::ALL[..], NumberFormat::label as fn(_) -> _);
+    let mut number = format.format;
+    let has_format = enabled && format.format_enabled();
+    choice(ui, "Format", &mut number, formats, has_format);
+    if number != format.format {
+        format.set_format(number);
+    }
 }
 
 fn precision(ui: &Ui, format: &mut UnitFormat, enabled: bool) {

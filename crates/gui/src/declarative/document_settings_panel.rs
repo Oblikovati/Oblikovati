@@ -143,40 +143,41 @@ pub fn read_document_settings(
 }
 
 fn standard_controls(settings: &GuiDocumentSettings) -> Vec<PanelControlSpec> {
-    let display = &settings.display;
-    let mut modes = settings.display_modes.iter();
-    let mode = modes.find(|(_, mode)| *mode == display.new_window_display_mode);
-    let names = settings
-        .display_modes
-        .iter()
-        .map(|it| it.0.as_str())
-        .collect();
-    let is_parallel = display.new_window_projection == ORTHOGRAPHIC_PROJECTION;
-    let projection = if is_parallel {
+    let has_own = settings.display.display_mode_source == OVERRIDE_DISPLAY_MODE_SOURCE;
+    let own = toggle(OWN_DISPLAY, "Own Display Settings for New Windows", has_own);
+    let defer = settings.defer_updates;
+    std::iter::once(own)
+        .chain(display_mode(settings))
+        .chain([projection(settings)])
+        .chain(defer.map(|checked| toggle(DEFER, "Defer Updates", checked)))
+        .collect()
+}
+
+fn toggle(id: &str, label: &str, checked: bool) -> PanelControlSpec {
+    PanelControlSpec::Toggle {
+        id: id.into(),
+        label: label.into(),
+        checked,
+    }
+}
+
+fn display_mode(settings: &GuiDocumentSettings) -> Option<PanelControlSpec> {
+    let chosen = settings.display.new_window_display_mode;
+    let modes = &settings.display_modes;
+    let (name, _) = modes.iter().find(|(_, mode)| *mode == chosen)?;
+    let names = modes.iter().map(|(name, _)| name.as_str()).collect();
+    Some(choice(DISPLAY_MODE, "Display Mode", names, name))
+}
+
+fn projection(settings: &GuiDocumentSettings) -> PanelControlSpec {
+    let is_parallel = settings.display.new_window_projection == ORTHOGRAPHIC_PROJECTION;
+    let selected = if is_parallel {
         ORTHOGRAPHIC
     } else {
         PERSPECTIVE
     };
-    let own = PanelControlSpec::Toggle {
-        id: OWN_DISPLAY.into(),
-        label: "Own Display Settings for New Windows".into(),
-        checked: display.display_mode_source == OVERRIDE_DISPLAY_MODE_SOURCE,
-    };
-    let modes = mode.map(|(name, _)| choice(DISPLAY_MODE, "Display Mode", names, name));
-    let projections = vec![ORTHOGRAPHIC, PERSPECTIVE];
-    let projection = choice(PROJECTION, "Projection", projections, projection);
-    let defer = settings
-        .defer_updates
-        .map(|checked| PanelControlSpec::Toggle {
-            id: DEFER.into(),
-            label: "Defer Updates".into(),
-            checked,
-        });
-    std::iter::once(own)
-        .chain(modes)
-        .chain([projection])
-        .chain(defer)
-        .collect()
+    let names = vec![ORTHOGRAPHIC, PERSPECTIVE];
+    choice(PROJECTION, "Projection", names, selected)
 }
 
 fn unit_controls(units: &DocumentUnitsInfo) -> Vec<PanelControlSpec> {

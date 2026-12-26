@@ -39,26 +39,29 @@ pub(super) fn draw(
         | WindowFlags::ALWAYS_AUTO_RESIZE;
     let panel = draft_name(&spec.id);
     crate::widget_abi::window_position(ui, place, Condition::Always);
-    ui.window(format!("##addin-{panel}"))
-        .flags(flags)
-        .build(|| {
-            crate::accessibility::record_current_window(ui, Role::Toolbar, &spec.id);
-            let mut pen = PanelPen {
-                ui,
-                panel: &panel,
-                width: FIELD_WIDTH,
-                drafts,
-                out,
-            };
-            if !spec.heads_up_text.is_empty() {
-                pen.text(&spec.heads_up_text);
-            }
-            for (index, control) in spec.controls.iter().flatten().enumerate() {
-                let _id = ui.push_id_usize(index);
-                draw_control(&mut pen, spec, control);
-            }
-            draw_ends(&mut pen, spec);
-        });
+    let window = ui.window(format!("##addin-{panel}")).flags(flags);
+    window.build(|| {
+        crate::accessibility::record_current_window(ui, Role::Toolbar, &spec.id);
+        let mut pen = PanelPen {
+            ui,
+            panel: &panel,
+            width: FIELD_WIDTH,
+            drafts,
+            out,
+        };
+        draw_contents(&mut pen, spec);
+    });
+}
+
+fn draw_contents(pen: &mut PanelPen, spec: &MiniToolbarSpec) {
+    if !spec.heads_up_text.is_empty() {
+        pen.text(&spec.heads_up_text);
+    }
+    for (index, control) in spec.controls.iter().flatten().enumerate() {
+        let _id = pen.ui.push_id_usize(index);
+        draw_control(pen, spec, control);
+    }
+    draw_ends(pen, spec);
 }
 
 fn draw_control(pen: &mut PanelPen, spec: &MiniToolbarSpec, control: &MiniToolbarControlSpec) {

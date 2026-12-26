@@ -40,6 +40,16 @@ impl GuiDrawingBaseViewDefinition {
     }
 
     /// The label of the sketch of a cutting line; a view that is not a section has none.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_api::types::DRAWING_VIEW_SECTION;
+    /// use oblikovati_gui::declarative::view_models::drawing::GuiDrawingBaseViewDefinition;
+    /// let mut view = GuiDrawingBaseViewDefinition::new("A", 1., [100., 100.]).unwrap();
+    /// assert_eq!(view.section_sketch(), None);
+    /// view.kind = DRAWING_VIEW_SECTION;
+    /// assert_eq!(view.section_sketch().as_deref(), Some("Sketch A"));
+    /// ```
     pub fn section_sketch(&self) -> Option<String> {
         let label = self
             .section_sketch_label

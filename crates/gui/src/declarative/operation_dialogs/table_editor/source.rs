@@ -33,21 +33,12 @@ impl SourceWindow {
             }
             return;
         };
-        let is_new = self.open.is_none();
-        let (spec, files) = self.open.get_or_insert_with(|| {
-            let spec = ShowFileDialogArgs {
-                filter: FILTER.into(),
-                initial_dir: folder.clone(),
-                ..Default::default()
-            };
-            let files = FileChoice::new(&spec);
-            (spec, files)
-        });
         let frame = ModalFrame {
             title: TITLE,
             size: SIZE,
-            is_new,
+            is_new: self.open.is_none(),
         };
+        let (spec, files) = self.open.get_or_insert_with(|| choice_in(folder));
         let chosen = frame.draw(ui, || {
             let entered = files.fields(ui, spec);
             files.buttons(ui, spec, entered)
@@ -56,4 +47,14 @@ impl SourceWindow {
             asked.push(GuiTableAction::Source(paths.into_iter().next()));
         }
     }
+}
+
+fn choice_in(folder: &str) -> (ShowFileDialogArgs, FileChoice) {
+    let spec = ShowFileDialogArgs {
+        filter: FILTER.into(),
+        initial_dir: folder.to_owned(),
+        ..Default::default()
+    };
+    let files = FileChoice::new(&spec);
+    (spec, files)
 }
