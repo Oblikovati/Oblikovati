@@ -239,9 +239,11 @@ impl<'ast> Visit<'ast> for SourceVisitor<'_> {
         let prev = self.in_cfg_test;
         let is_test = has_cfg_test(&node.attrs);
         self.in_cfg_test = prev || is_test;
-        if is_test && self.rule.enforces_bc_strict() && node.content.is_some() {
+        let forbids_inline = self.rule.enforces_bc_strict()
+            || is_strict_declarative_or_runtime(self.crate_name, self.file_path);
+        if is_test && forbids_inline && node.content.is_some() {
             self.summary.violations.push(format!(
-                "InlineCfgTest {}: inline #[cfg(test)] mod {} body forbidden in Bounded Context",
+                "InlineCfgTest {}: inline #[cfg(test)] mod {} body forbidden in Bounded Context, declarative UI, or host runtime",
                 self.file_path.display(),
                 node.ident
             ));
@@ -373,4 +375,15 @@ impl<'ast> Visit<'ast> for SourceVisitor<'_> {
         self.check_bare_epsilon_lit(node);
         visit::visit_expr_lit(self, node);
     }
+}
+
+fn is_strict_declarative_or_runtime(crate_name: &str, file_path: &Path) -> bool {
+    let subdir = match crate_name {
+        "oblikovati-gui" => "declarative",
+        "oblikovati-head" => "runtime",
+        _ => return false,
+    };
+    file_path
+        .components()
+        .any(|component| component.as_os_str() == subdir)
 }

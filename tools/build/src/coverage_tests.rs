@@ -128,25 +128,35 @@ fn excludes_tests_prefixed_files_and_test_suffix_dirs_while_keeping_production_f
     );
 }
 
-/// The files that `#[cfg(test)] mod name;` lines of `source` name.
+/// The files that `#[cfg(test)] mod name;` (with or without `#[path = "..."]`) lines of `source` name.
 fn test_module_files(path: &Path, source: &str) -> Vec<std::path::PathBuf> {
+    let parent = path.parent().unwrap();
     let folder = match path.file_stem().and_then(|stem| stem.to_str()) {
-        Some("mod" | "lib" | "main") => path.parent().unwrap().to_owned(),
+        Some("mod" | "lib" | "main") => parent.to_owned(),
         _ => path.with_extension(""),
     };
     let mut found = Vec::new();
     for after in source.split("#[cfg(test)]\n").skip(1) {
-        let mut lines = after.lines().map(str::trim);
-        let module = lines.find(|line| !line.starts_with("#["));
-        let module = module.and_then(|line| line.strip_suffix(';'));
-        let name = module
-            .and_then(|line| line.rsplit_once("mod "))
-            .map(|it| it.1);
-        let is_named = after.trim_start().starts_with("#[path");
-        found.extend(
-            name.filter(|_| !is_named)
-                .map(|name| folder.join(format!("{name}.rs"))),
-        );
+        let mut custom_path = None;
+        let mut module_line = None;
+        for line in after.lines().map(str::trim) {
+            if let Some(rest) = line.strip_prefix("#[path") {
+                if let Some(quoted) = rest.split('"').nth(1) {
+                    custom_path = Some(parent.join(quoted));
+                }
+            } else if !line.starts_with("#[") {
+                module_line = Some(line);
+                break;
+            }
+        }
+        let Some(module) = module_line.and_then(|line| line.strip_suffix(';')) else {
+            continue;
+        };
+        if let Some(file) = custom_path {
+            found.push(file);
+        } else if let Some(name) = module.rsplit_once("mod ").map(|it| it.1) {
+            found.push(folder.join(format!("{name}.rs")));
+        }
     }
     found.retain(|file| file.is_file());
     found
