@@ -2,10 +2,10 @@
 //! The direction and the two distances in the Extrude panel (#4424).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
-    args_fixture::{Fixture, chosen, fixture, selected, typed},
     extrude::COMMAND,
     shown_fields::is_shown,
     spec::panel_map,
+    test_args_fixture::{Fixture, chosen, fixture, selected, typed},
 };
 use oblikovati_command_core::{CommandSlice, PanelValue, ToolLaunchMode, ToolStepOutcome};
 

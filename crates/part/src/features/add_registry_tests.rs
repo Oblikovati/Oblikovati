@@ -2,7 +2,7 @@
 //! `features.add` uses each argument that it accepts, and refuses the others by name (#4308).
 use super::{
     PartFeatureSlice,
-    args_fixture::{AXIS, fixture},
+    test_args_fixture::{AXIS, fixture},
 };
 use crate::feature::{
     part::PartFeatureDefinition, sketch_coil::CoilMethod, sketch_revolve::SketchRevolveDirection,

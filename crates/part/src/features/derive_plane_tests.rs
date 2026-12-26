@@ -2,8 +2,8 @@
 //! A derived part uses a work plane as its mirror plane, as an origin plane.
 use super::{
     PartFeatureKind as Kind,
-    args_fixture::{Fixture, OFF, ON, fixture, identity_in, selected},
     panel_edit::shown_values,
+    test_args_fixture::{Fixture, OFF, ON, fixture, identity_in, selected},
 };
 use crate::{
     PartCodec, PartFeatureSlice,

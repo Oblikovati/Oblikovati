@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A rod and a drilled block for the tests of the Modify features (#4424).
-use super::args_fixture::{Fixture, fixture};
+use super::test_args_fixture::{Fixture, fixture};
 use crate::{features::PartFeatureSlice, kernel::body_queries::hex_key};
 use oblikovati_api::wire::METHOD_FEATURES_EDIT;
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane, SketchPlaneOptions};

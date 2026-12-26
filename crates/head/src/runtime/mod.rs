@@ -111,7 +111,7 @@ mod theme_files;
 mod update_events;
 pub mod updater_bridge;
 #[cfg(test)]
-pub(crate) mod updater_test_fakes;
+pub(crate) mod test_updater_fakes;
 mod updater_wire;
 pub(crate) mod view_look;
 pub(crate) mod view_upload;

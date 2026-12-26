@@ -2,7 +2,7 @@
 //! The curve, sculpt, and deform panels use each of their fields (#4308).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
-    args_fixture::{Fixture, chosen, fixture, identity_in, selected, typed},
+    test_args_fixture::{Fixture, chosen, fixture, identity_in, selected, typed},
 };
 use crate::{
     feature::{

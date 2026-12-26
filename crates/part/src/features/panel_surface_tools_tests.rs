@@ -2,7 +2,7 @@
 //! The rail, square, revolve, primitive, curve-edit, keypoint, untrim, and mesh panels (#4395).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
-    args_fixture::{Fixture, OFF, ON, chosen, fixture, selected, typed},
+    test_args_fixture::{Fixture, OFF, ON, chosen, fixture, selected, typed},
 };
 use crate::{
     feature::{

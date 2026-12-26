@@ -2,7 +2,7 @@
 //! Each field of a sketch, pattern, or body panel changes the feature that the panel makes (#4308).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
-    args_fixture::{Fixture, ON, chosen, fixture, selected, typed},
+    test_args_fixture::{Fixture, ON, chosen, fixture, selected, typed},
 };
 use crate::feature::part::PartFeatureDefinition as Definition;
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};

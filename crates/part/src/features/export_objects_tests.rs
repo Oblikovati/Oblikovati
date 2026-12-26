@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The export status of the objects of a part, and what a derived part gets (#4424).
-use super::args_fixture::{Fixture, OFF, ON, chosen, fixture};
+use super::test_args_fixture::{Fixture, OFF, ON, chosen, fixture};
 use crate::{PartCodec, PartDocument, export_objects::COMMAND, feature::FeatureId};
 use oblikovati_command_core::{InteractiveTool, PanelControlSpec as Control, ToolStepOutcome};
 use serde_json::json;

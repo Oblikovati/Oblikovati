@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The member table drives the part (#4424).
-use super::args_fixture::{Fixture, fixture};
+use super::test_args_fixture::{Fixture, fixture};
 use crate::{
     PartDocument,
     ipart_author::draft::{OTHER, PROPERTIES, SUPPRESSION},

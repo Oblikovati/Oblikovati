@@ -2,7 +2,7 @@
 //! Wrap to Face in the Emboss panel (#4432).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
-    args_fixture::{Fixture, ON, chosen, fixture, selected},
+    test_args_fixture::{Fixture, ON, chosen, fixture, selected},
 };
 use oblikovati_command_core::{CommandSlice, InteractiveTool, PanelValue, ToolLaunchMode};
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane, SketchPlaneOptions};

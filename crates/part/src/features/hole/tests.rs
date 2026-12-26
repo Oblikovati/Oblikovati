@@ -7,7 +7,7 @@ use crate::{
     },
     features::{
         PartFeatureKind as Kind,
-        args_fixture::{Fixture, chosen, fixture, selected, typed},
+        test_args_fixture::{Fixture, chosen, fixture, selected, typed},
     },
 };
 use serde_json::{Value, json};

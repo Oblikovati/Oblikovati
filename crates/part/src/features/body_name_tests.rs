@@ -2,8 +2,8 @@
 //! The Body Name field of the panels that make a body (#4424, #4425).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
-    args_fixture::{Fixture, ON, chosen, fixture, selected, typed},
     spec::{InitialPanelValues, panel_map},
+    test_args_fixture::{Fixture, ON, chosen, fixture, selected, typed},
 };
 use crate::feature::FeatureId;
 use oblikovati_command_core::PanelValue;

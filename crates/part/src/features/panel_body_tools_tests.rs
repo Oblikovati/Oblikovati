@@ -2,7 +2,7 @@
 //! The Direct Edit, Sculpt, Mirror, and Loft panels as API arguments (#4308).
 use super::{
     PartFeatureKind as Kind,
-    args_fixture::{Fixture, ON, chosen, fixture, selected, typed},
+    test_args_fixture::{Fixture, ON, chosen, fixture, selected, typed},
 };
 use crate::feature::part::PartFeatureDefinition as Definition;
 use crate::kernel::body_queries::hex_key;

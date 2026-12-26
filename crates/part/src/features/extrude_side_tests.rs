@@ -2,7 +2,7 @@
 //! A cut goes to the side of the sketch that has the solid (#4424).
 use super::{
     PartFeatureKind as Kind,
-    args_fixture::{Fixture, chosen, fixture, selected, typed},
+    test_args_fixture::{Fixture, chosen, fixture, selected, typed},
 };
 
 const PROFILE: &str = "sketch:2/profile/0";

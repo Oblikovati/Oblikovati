@@ -2,8 +2,8 @@
 //! The extended name of a feature tells its operation and its first size (#4404).
 use super::{
     PartFeatureSlice,
-    args_fixture::Fixture,
-    modify_fixture::{block, drilled_box, rod},
+    test_args_fixture::Fixture,
+    test_modify_fixture::{block, drilled_box, rod},
 };
 use serde_json::json;
 

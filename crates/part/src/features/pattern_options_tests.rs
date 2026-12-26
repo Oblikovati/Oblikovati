@@ -3,9 +3,9 @@
 //! (#4432).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
-    args_fixture::{Fixture, chosen, fixture, selected, typed},
     panel_input::point_text,
     spec::InitialPanelValues,
+    test_args_fixture::{Fixture, chosen, fixture, selected, typed},
 };
 use crate::feature::{
     circular_pattern::{CircularPatternOrientation, CircularPatternRecipe},

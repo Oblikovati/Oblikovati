@@ -2,7 +2,7 @@
 //! The letters of a sketch text as the profile of an Emboss (#4426).
 use super::{
     PartFeatureKind as Kind,
-    args_fixture::{Fixture, fixture, selected, typed},
+    test_args_fixture::{Fixture, fixture, selected, typed},
 };
 use crate::{codec::PartCodec, eval::PartEvaluationService, feature::part::PartFeatureDefinition};
 use oblikovati_api::wire::{

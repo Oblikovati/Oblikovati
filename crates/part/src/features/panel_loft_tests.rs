@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A Loft through closed profiles that are not two circles (#4425).
 use super::PartFeatureKind as Kind;
-use super::args_fixture::{Fixture, chosen, fixture, selected};
+use super::test_args_fixture::{Fixture, chosen, fixture, selected};
 use crate::feature::part::PartFeatureDefinition as Definition;
 use crate::feature::sketch_loft::{SketchLoftDefinition, SketchLoftSections};
 use oblikovati_command_core::PanelValue;

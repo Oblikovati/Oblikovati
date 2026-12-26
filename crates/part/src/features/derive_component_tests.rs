@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A derived component of an assembly: its place, and the details that it loses (#4433).
-use super::args_fixture::{Fixture, fixture};
-use super::modify_fixture::drilled_box;
+use super::test_args_fixture::{Fixture, fixture};
+use super::test_modify_fixture::drilled_box;
 use crate::feature::derived_part::component::DetailKind;
 use crate::feature::part::PartFeatureDefinition;
 use serde_json::{Value, json};

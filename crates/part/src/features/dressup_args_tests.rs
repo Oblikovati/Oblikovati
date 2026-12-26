@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The dress-up kinds use the edges, the faces, and the sizes that the caller gives (#4308).
-use super::args_fixture::{Fixture, fixture};
+use super::test_args_fixture::{Fixture, fixture};
 use serde_json::{Value, json};
 
 /// The part of a square corner that a fillet of radius 1 removes.

@@ -2,7 +2,7 @@
 //! The panels of the freeform tools use each of their fields (#4308).
 use super::{
     PartFeatureKind as Kind,
-    args_fixture::{OFF, chosen, fixture, selected, typed},
+    test_args_fixture::{OFF, chosen, fixture, selected, typed},
 };
 use crate::feature::{
     freeform::{FreeformCylinderDirection, FreeformCylinderSpec, FreeformPrimitive},

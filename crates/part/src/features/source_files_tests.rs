@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! `import`, `derive`, and the refusal of `decal` (#4308).
-use super::args_fixture::{Fixture, fixture};
+use super::test_args_fixture::{Fixture, fixture};
 use crate::{
     feature::{
         derived_part::DeriveMirrorPlane, imported_model::ImportedFileKind,

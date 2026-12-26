@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The published schema and the refusal of unknown arguments (#4213, #4215, #4308).
-use super::{PartFeatureSlice, args_fixture::fixture};
+use super::{PartFeatureSlice, test_args_fixture::fixture};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 

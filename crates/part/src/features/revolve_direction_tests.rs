@@ -2,10 +2,10 @@
 //! The direction and the two angles in the Revolve panel (#4425).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
-    args_fixture::{chosen, fixture, selected, typed},
     revolve::{ASYMMETRIC, COMMAND},
     shown_fields::is_shown,
     spec::panel_map,
+    test_args_fixture::{chosen, fixture, selected, typed},
 };
 use oblikovati_command_core::{
     CommandSlice, InteractiveTool, PanelValue, ToolLaunchMode, ToolStepOutcome,

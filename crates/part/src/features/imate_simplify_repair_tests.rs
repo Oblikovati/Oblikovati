@@ -2,8 +2,8 @@
 //! iMate, Simplify, and Repair Bodies from the API and from their panels (#4424).
 use super::{
     PartFeatureKind as Kind,
-    args_fixture::{Fixture, ON, chosen, selected, typed},
-    modify_fixture::{TOP, UP, block},
+    test_args_fixture::{Fixture, ON, chosen, selected, typed},
+    test_modify_fixture::{TOP, UP, block},
 };
 use crate::{
     feature::{
@@ -301,7 +301,7 @@ fn the_copy_object_panel_makes_and_edits_the_feature() {
 #[test]
 fn the_derive_panel_makes_and_edits_the_feature() {
     let (source, _) = block();
-    let mut part = super::args_fixture::fixture();
+    let mut part = super::test_args_fixture::fixture();
     part.doc.register_derived_source("/base.opd", &source.doc);
     let values = [
         ("source", PanelValue::Text("/base.opd".into())),

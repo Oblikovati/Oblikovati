@@ -2,8 +2,8 @@
 //! Change a feature from its panel (#4308).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
-    args_fixture::{Fixture, ON, chosen, fixture, selected, typed},
     panel_edit::{same_definition, shown_values},
+    test_args_fixture::{Fixture, ON, chosen, fixture, selected, typed},
 };
 use crate::feature::{
     FeatureId, part::PartFeatureDefinition as Definition, work_geometry::DatumLength,

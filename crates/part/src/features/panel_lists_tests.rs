@@ -3,7 +3,7 @@
 //! chamfer, and the exchange of its distances (#4432).
 use super::{
     PartFeatureKind as Kind,
-    args_fixture::{Fixture, ON, chosen, fixture, selected, typed},
+    test_args_fixture::{Fixture, ON, chosen, fixture, selected, typed},
 };
 use crate::feature::part::PartFeatureDefinition;
 use oblikovati_command_core::{

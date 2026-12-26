@@ -2,7 +2,7 @@
 //! The trim, extend, and stitch panels use the geometry that the user selects (#4308).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
-    args_fixture::{Fixture, chosen, fixture, identity_in, selected, typed},
+    test_args_fixture::{Fixture, chosen, fixture, identity_in, selected, typed},
 };
 use crate::feature::{
     part::PartFeatureDefinition as Definition, surfacing_feature::SurfacingOperation,

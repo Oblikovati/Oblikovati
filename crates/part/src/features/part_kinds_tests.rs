@@ -2,7 +2,7 @@
 //! Coil, Emboss, Rib, and Unwrap from the API, from their panels, and through an edit (#4308).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
-    args_fixture::{Fixture, OFF, ON, chosen, fixture, selected, typed},
+    test_args_fixture::{Fixture, OFF, ON, chosen, fixture, selected, typed},
 };
 use crate::{
     codec::PartCodec,

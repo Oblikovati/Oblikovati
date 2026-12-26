@@ -2,7 +2,7 @@
 //! Work planes, axes, and points that follow the geometry of the part (#4425).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
-    args_fixture::{Fixture, fixture, identity_in, selected, typed},
+    test_args_fixture::{Fixture, fixture, identity_in, selected, typed},
 };
 use crate::{feature::FeatureId, tolerances::GEOMETRIC_COINCIDENCE_TOL, vec3};
 use oblikovati_api::wire::{

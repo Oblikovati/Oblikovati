@@ -122,8 +122,6 @@ mod add_registry_tests;
 #[cfg(test)]
 mod arg_schema_tests;
 #[cfg(test)]
-mod args_fixture;
-#[cfg(test)]
 mod bend_pattern_ucs_tests;
 #[cfg(test)]
 mod dressup_args_tests;
@@ -157,8 +155,6 @@ mod item_pick_tests;
 mod linked_args_tests;
 #[cfg(test)]
 mod mirror_options_tests;
-#[cfg(test)]
-mod modify_fixture;
 #[cfg(test)]
 mod panel_body_tools_tests;
 #[cfg(test)]
@@ -201,6 +197,10 @@ mod revolve_direction_tests;
 mod slot_tests;
 #[cfg(test)]
 mod spatial_item_tests;
+#[cfg(test)]
+mod test_args_fixture;
+#[cfg(test)]
+mod test_modify_fixture;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

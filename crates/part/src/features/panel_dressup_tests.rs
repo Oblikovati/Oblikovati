@@ -2,7 +2,7 @@
 //! Each field of a dress-up panel changes the feature that the panel makes (#4308).
 use super::{
     PartFeatureKind as Kind,
-    args_fixture::{Fixture, OFF, ON, chosen, fixture, selected, typed},
+    test_args_fixture::{Fixture, OFF, ON, chosen, fixture, selected, typed},
 };
 use crate::feature::{
     part::PartFeatureDefinition,

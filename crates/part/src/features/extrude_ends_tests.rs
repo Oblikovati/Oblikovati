@@ -3,7 +3,7 @@
 //! The profile is a square with a side of 1 cm; the box goes from z = 0 to z = 2 cm.
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
-    args_fixture::{Fixture, chosen, fixture, selected, typed},
+    test_args_fixture::{Fixture, chosen, fixture, selected, typed},
 };
 use oblikovati_command_core::{CommandSlice, PanelValue, ToolLaunchMode};
 

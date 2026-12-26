@@ -2,9 +2,9 @@
 //! Finish and Mark from the API, from their panels, and through an edit (#4424).
 use super::{
     PartFeatureKind as Kind,
-    args_fixture::{Fixture, chosen, selected},
     finish::APPEARANCES,
-    modify_fixture::{TOP, UP, add_lines, block, rod},
+    test_args_fixture::{Fixture, chosen, selected},
+    test_modify_fixture::{TOP, UP, add_lines, block, rod},
 };
 use crate::{
     eval::body_display::{MARK_COLOR, THREAD_COLOR},

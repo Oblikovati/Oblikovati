@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A click for a 3D sketch tool finds the item and its position (#4308).
-use super::args_fixture::{Fixture, fixture};
+use super::test_args_fixture::{Fixture, fixture};
 use oblikovati_command_core::SelectorKind as S;
 
 const DOWN: [f64; 3] = [0.0, 0.0, -1.0];

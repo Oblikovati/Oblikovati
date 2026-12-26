@@ -2,7 +2,7 @@
 //! A click finds the item at the cursor, and the panels accept what a click finds (#4308).
 use super::{
     PartFeatureKind as Kind,
-    args_fixture::{Fixture, fixture, selected, typed},
+    test_args_fixture::{Fixture, fixture, selected, typed},
 };
 use oblikovati_command_core::SelectorKind as S;
 

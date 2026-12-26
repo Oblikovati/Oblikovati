@@ -2,8 +2,8 @@
 //! Bend Part, Sketch Driven Pattern, and UCS from the API and from their panels (#4424).
 use super::{
     PartFeatureKind as Kind,
-    args_fixture::{Fixture, ON, fixture, selected, typed},
-    modify_fixture::{add_lines, block},
+    test_args_fixture::{Fixture, ON, fixture, selected, typed},
+    test_modify_fixture::{add_lines, block},
 };
 use crate::feature::{
     part::PartFeatureDefinition, sketch_driven_pattern::SketchDrivenPatternBasePoint,

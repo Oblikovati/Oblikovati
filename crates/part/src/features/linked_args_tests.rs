@@ -2,7 +2,7 @@
 //! An expression of parameters drives the feature that it makes (#4425).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
-    args_fixture::{Fixture, fixture, selected, typed},
+    test_args_fixture::{Fixture, fixture, selected, typed},
 };
 use crate::feature::FeatureId;
 use serde_json::json;

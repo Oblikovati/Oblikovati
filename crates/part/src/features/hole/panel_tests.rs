@@ -5,9 +5,9 @@ use crate::{
     feature::{hole::HoleRecipe, part::PartFeatureDefinition},
     features::{
         PartFeatureKind as Kind,
-        args_fixture::{Fixture, chosen, fixture, selected, typed},
         panel_edit::shown_values,
         spec::InitialPanelValues,
+        test_args_fixture::{Fixture, chosen, fixture, selected, typed},
     },
 };
 use oblikovati_command_core::PanelValue;

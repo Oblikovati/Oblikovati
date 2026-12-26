@@ -320,7 +320,7 @@ fn runtime_updater_wires_real_service_blocks_dirty_restart_and_runs_pkexec() {
     let _lease = crate::test_context::acquire();
     let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.0016900.1.0").unwrap();
-    rt.set_updater(crate::runtime::updater_test_fakes::build_test_updater(
+    rt.set_updater(crate::runtime::test_updater_fakes::build_test_updater(
         false,
         calls.clone(),
     ));
@@ -389,7 +389,7 @@ fn runtime_updater_wires_real_service_blocks_dirty_restart_and_runs_pkexec() {
     drop(rt);
     let pkg_calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let mut rt_pkg = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.0016900.1.0").unwrap();
-    rt_pkg.set_updater(crate::runtime::updater_test_fakes::build_test_updater(
+    rt_pkg.set_updater(crate::runtime::test_updater_fakes::build_test_updater(
         true,
         pkg_calls.clone(),
     ));

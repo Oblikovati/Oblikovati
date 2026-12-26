@@ -2,7 +2,7 @@
 //! The boundary, ruled, network, fit, base, and mesh panels use each of their fields (#4308).
 use super::{
     PartFeatureKind as Kind,
-    args_fixture::{Fixture, chosen, fixture, selected, typed},
+    test_args_fixture::{Fixture, chosen, fixture, selected, typed},
 };
 use crate::{
     feature::{

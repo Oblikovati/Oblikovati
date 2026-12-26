@@ -2,8 +2,8 @@
 //! Slot from the API, from its panel, and through an edit (#4424).
 use super::{
     PartFeatureKind as Kind,
-    args_fixture::{ON, chosen, selected, typed},
-    modify_fixture::block,
+    test_args_fixture::{ON, chosen, selected, typed},
+    test_modify_fixture::block,
 };
 use serde_json::{Value, json};
 use std::f64::consts::PI;

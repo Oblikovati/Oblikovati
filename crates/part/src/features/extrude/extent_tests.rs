@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Each extent of an extrusion has its effect, or a named refusal (#4228, #4308).
 //! The profile is a square of 1 cm; the first box goes from z = 0 to z = 2 cm.
-use crate::features::args_fixture::{Fixture, fixture};
+use crate::features::test_args_fixture::{Fixture, fixture};
 use serde_json::{Value, json};
 
 fn box_part() -> Fixture {

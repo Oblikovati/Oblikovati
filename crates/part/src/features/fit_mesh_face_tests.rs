@@ -2,7 +2,7 @@
 //! Fit Mesh Face finds the size of the surface under the facets of a mesh (#4395).
 use super::{
     PartFeatureKind as Kind,
-    args_fixture::{Fixture, chosen, fixture, selected, typed},
+    test_args_fixture::{Fixture, chosen, fixture, selected, typed},
 };
 use crate::feature::FeatureEvaluationStatus;
 use oblikovati_command_core::PanelValue;

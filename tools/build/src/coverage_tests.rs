@@ -127,3 +127,59 @@ fn excludes_tests_prefixed_files_and_test_suffix_dirs_while_keeping_production_f
         "expected 70/100 without test inflation, got: {err}"
     );
 }
+
+/// The files that `#[cfg(test)] mod name;` lines of `source` name.
+fn test_module_files(path: &Path, source: &str) -> Vec<std::path::PathBuf> {
+    let folder = match path.file_stem().and_then(|stem| stem.to_str()) {
+        Some("mod" | "lib" | "main") => path.parent().unwrap().to_owned(),
+        _ => path.with_extension(""),
+    };
+    let mut found = Vec::new();
+    for after in source.split("#[cfg(test)]\n").skip(1) {
+        let mut lines = after.lines().map(str::trim);
+        let module = lines.find(|line| !line.starts_with("#["));
+        let module = module.and_then(|line| line.strip_suffix(';'));
+        let name = module
+            .and_then(|line| line.rsplit_once("mod "))
+            .map(|it| it.1);
+        let is_named = after.trim_start().starts_with("#[path");
+        found.extend(
+            name.filter(|_| !is_named)
+                .map(|name| folder.join(format!("{name}.rs"))),
+        );
+    }
+    found.retain(|file| file.is_file());
+    found
+}
+
+/// A test helper that the filter does not know counts as covered production code (#4308).
+#[test]
+fn each_test_module_of_the_workspace_is_a_test_source() {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates");
+    let mut open = vec![crates.clone()];
+    let (mut checked, mut unknown) = (0, Vec::new());
+    while let Some(folder) = open.pop() {
+        for entry in std::fs::read_dir(&folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() && !path.ends_with("bdd") && !path.ends_with("target") {
+                open.push(path);
+            } else if path.extension().is_some_and(|kind| kind == "rs") {
+                let files = test_module_files(&path, &std::fs::read_to_string(&path).unwrap());
+                checked += files.len();
+                unknown.extend(
+                    files
+                        .into_iter()
+                        .filter(|file| !is_test_source(&crates, file)),
+                );
+            }
+        }
+    }
+    assert!(
+        checked > 50,
+        "expected the test modules of the crates, got {checked}"
+    );
+    assert!(
+        unknown.is_empty(),
+        "expected test_*.rs or *_tests.rs, got {unknown:?}"
+    );
+}

@@ -2,9 +2,9 @@
 //! The creation method in the Mirror panel (#4432).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
-    args_fixture::{Fixture, chosen, fixture, selected, typed},
     shown_fields::is_shown,
     spec::panel_map,
+    test_args_fixture::{Fixture, chosen, fixture, selected, typed},
 };
 use oblikovati_command_core::{CommandSlice, InteractiveTool, PanelValue, ToolLaunchMode};
 

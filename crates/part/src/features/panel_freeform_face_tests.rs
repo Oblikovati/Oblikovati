@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Freeform Face and Convert to Freeform (#4395).
 use super::PartFeatureKind as Kind;
-use super::args_fixture::{Fixture, fixture, selected, typed};
+use super::test_args_fixture::{Fixture, fixture, selected, typed};
 use crate::feature::{
     part::PartFeatureDefinition as Definition, surfacing_feature::SurfacingOperation,
 };

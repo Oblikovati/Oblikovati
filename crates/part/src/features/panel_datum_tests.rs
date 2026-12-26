@@ -2,7 +2,7 @@
 //! The panels of the work planes, axes, and points make real datums (#4308).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
-    args_fixture::{Fixture, chosen, fixture, identity_in, selected, typed},
+    test_args_fixture::{Fixture, chosen, fixture, identity_in, selected, typed},
 };
 use oblikovati_api::wire::{METHOD_WORK_PLANES_CREATE, METHOD_WORK_PLANES_REDEFINE};
 use serde_json::{Value, json};
