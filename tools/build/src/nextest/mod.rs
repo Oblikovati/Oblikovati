@@ -42,30 +42,7 @@ pub(crate) fn run_workspace(runner: &dyn Runner, workspace: &Path) -> BuildResul
 
 pub(crate) fn run_workspace_ci(runner: &dyn Runner, workspace: &Path) -> BuildResult<()> {
     let partition = configured_partition();
-    let live = LiveScenarios::of_this_system();
-    run_workspace_ci_with_partition(runner, workspace, partition.as_deref(), live)
-}
-
-/// Where the live scenario groups run. One after the other they need more than the six hours of a
-/// hosted job, and only the Linux job has shards (#4401).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum LiveScenarios {
-    Here,
-    InTheLinuxShards,
-}
-
-/// All tests but the scenario groups. The checks of the step bindings need no window, thus they stay.
-const WITHOUT_SCENARIO_GROUPS: &str =
-    "not (package(oblikovati-bdd) & binary(bdd_suite) & not test(step_binding))";
-
-impl LiveScenarios {
-    const fn of_this_system() -> Self {
-        if cfg!(target_os = "linux") {
-            Self::Here
-        } else {
-            Self::InTheLinuxShards
-        }
-    }
+    run_workspace_ci_with_partition(runner, workspace, partition.as_deref())
 }
 
 const WORKSPACE_NEXTEST_ARGS: &[&str] = &[
@@ -99,13 +76,8 @@ pub(crate) fn run_workspace_ci_with_partition(
     runner: &dyn Runner,
     workspace: &Path,
     partition: Option<&str>,
-    live: LiveScenarios,
 ) -> BuildResult<()> {
-    let mut owned = workspace_args(partition);
-    if live == LiveScenarios::InTheLinuxShards {
-        println!("The live scenario groups do not run on this system: the Linux shards run them.");
-        owned.extend(["-E".into(), WITHOUT_SCENARIO_GROUPS.into()]);
-    }
+    let owned = workspace_args(partition);
     let args: Vec<&str> = owned.iter().map(String::as_str).collect();
     println!("+ cargo {}", args.join(" "));
     runner.stream_env(
