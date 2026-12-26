@@ -9,7 +9,7 @@ long = 14
 undocumented = 1
 
 [crates.oblikovati-assembly]
-long = 113
+long = 108
 undocumented = 12
 
 [crates.oblikovati-assets]
@@ -33,24 +33,24 @@ long = 197
 undocumented = 22
 
 [crates.oblikovati-foundation]
-long = 26
+long = 25
 undocumented = 32
 
 [crates.oblikovati-gui]
-long = 809
-undocumented = 119
+long = 800
+undocumented = 113
 
 [crates.oblikovati-head]
-long = 312
-undocumented = 6
+long = 301
+undocumented = 5
 
 [crates.oblikovati-parameters]
 long = 69
 undocumented = 68
 
 [crates.oblikovati-part]
-long = 1836
-undocumented = 157
+long = 1820
+undocumented = 155
 
 [crates.oblikovati-script]
 long = 9
@@ -66,7 +66,7 @@ undocumented = 3
 
 [crates.oblikovati-storage]
 long = 34
-undocumented = 10
+undocumented = 9
 
 [crates.oblikovati-thumbnailer]
 long = 5
@@ -78,12 +78,12 @@ undocumented = 0
 
 [crates.oblikovati-viewport]
 long = 131
-undocumented = 56
+undocumented = 52
 
 [crates.oblikovati-web]
 long = 12
 undocumented = 0
 
 [crates.oblikovati-workspace]
-long = 207
+long = 202
 undocumented = 62
