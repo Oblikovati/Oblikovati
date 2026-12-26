@@ -13,6 +13,10 @@ impl<F: DocumentFiles> Workspace<F> {
     /// an ID, or `None` when the line meets no model face. Each item of `spans` is a visible part
     /// of the line, `[enter, leave]`, and is true when a section cap closes the model at `enter`.
     ///
+    /// An Assembly gives the face of a component: the point and the normal are in the frame of the
+    /// assembly, the UV stays that of the face, and each key names the component first, as in
+    /// `occurrence/2/face:<key>` (#4378).
+    ///
     /// # Example
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
@@ -25,7 +29,10 @@ impl<F: DocumentFiles> Workspace<F> {
         line: [[f64; 3]; 2],
         spans: &[([f64; 2], bool)],
     ) -> Result<Option<ViewportPickedEvent>, WorkspaceError> {
-        let id = self.picked_part()?;
+        if self.active_assembly().is_some() {
+            return self.pick_component_surface(line, spans);
+        }
+        let id = self.active_part("a Part or an Assembly")?;
         let (evaluated, part) = self.part_with_result(id)?;
         Ok(evaluated.pick_surface(part, line, spans)?)
     }
@@ -170,12 +177,16 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     pub(crate) fn picked_part(&self) -> Result<DocumentId, WorkspaceError> {
+        self.active_part("a Part")
+    }
+
+    fn active_part(&self, expected: &str) -> Result<DocumentId, WorkspaceError> {
         let document = self.active_document();
         let part = document.filter(|doc| doc.as_part().is_some());
         part.map(|doc| doc.id()).ok_or_else(|| {
             let kind = document.map(|doc| doc.kind());
             WorkspaceError::Invalid(format!(
-                "surface pick in active document {kind:?}: expected a Part"
+                "surface pick in active document {kind:?}: expected {expected}"
             ))
         })
     }

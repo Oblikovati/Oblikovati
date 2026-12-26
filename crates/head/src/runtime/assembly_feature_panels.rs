@@ -30,27 +30,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             AssemblyPanelKind::Extrude => self.commit_assembly_extrude(spec),
             AssemblyPanelKind::Revolve => self.commit_assembly_revolve(spec),
             AssemblyPanelKind::Hole => self.commit_assembly_hole(spec),
-            AssemblyPanelKind::Fillet => {
-                let args = AddAssemblyFilletArgs {
-                    edges: Some(self.chosen_edges()?),
-                    radius: self.panel_value(spec, "size", "mm")?,
-                    ..AddAssemblyFilletArgs::default()
-                };
-                self.add_assembly_feature(METHOD_ASSEMBLY_FEATURES_ADD_FILLET, &args)
-            }
-            AssemblyPanelKind::Chamfer => {
-                let args = AddAssemblyChamferArgs {
-                    edges: Some(self.chosen_edges()?),
-                    distance: self.panel_value(spec, "size", "mm")?,
-                };
-                self.add_assembly_feature(METHOD_ASSEMBLY_FEATURES_ADD_CHAMFER, &args)
-            }
+            AssemblyPanelKind::Fillet => self.commit_assembly_fillet(spec),
+            AssemblyPanelKind::Chamfer => self.commit_assembly_chamfer(spec),
             AssemblyPanelKind::EditFeature => self.commit_feature_sizes(spec),
             other => Err(format!(
                 "panel {:?}: expected a feature of an assembly",
                 other.command_id()
             )),
         }
+    }
+
+    fn commit_assembly_fillet(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
+        let args = AddAssemblyFilletArgs {
+            edges: Some(self.chosen_edges()?),
+            radius: self.panel_value(spec, "size", "mm")?,
+            ..AddAssemblyFilletArgs::default()
+        };
+        self.add_assembly_feature(METHOD_ASSEMBLY_FEATURES_ADD_FILLET, &args)
+    }
+
+    fn commit_assembly_chamfer(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
+        let args = AddAssemblyChamferArgs {
+            edges: Some(self.chosen_edges()?),
+            distance: self.panel_value(spec, "size", "mm")?,
+        };
+        self.add_assembly_feature(METHOD_ASSEMBLY_FEATURES_ADD_CHAMFER, &args)
     }
 
     fn commit_assembly_extrude(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {

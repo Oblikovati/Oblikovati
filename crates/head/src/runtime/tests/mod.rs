@@ -2,6 +2,7 @@
 //! Unit & headless integration tests for `DesktopRuntime`, `DisplayHost`, scene upload,
 //! keyboard routing, Model Browser unified edit, `AccessKit`, and zero-Martensite isolation.
 
+mod accessibility_node_tests;
 mod accessibility_tests;
 mod alias_key_tests;
 mod angle_field_tests;
@@ -13,6 +14,7 @@ mod assembly_panel_helper_tests;
 mod assembly_panel_picks_tests;
 mod assembly_panels_tests;
 mod assembly_simplify_tests;
+mod assembly_surface_pick_tests;
 mod assembly_work_planes_tests;
 mod bill_window_tests;
 mod camera_tests;
@@ -53,6 +55,7 @@ mod keymap_tests;
 mod line_menu_tests;
 mod live_clipping_tests;
 mod marking_menu_tests;
+mod model_item_tests;
 mod model_pictures_tests;
 mod model_selection_tests;
 mod native_loop_tests;

@@ -156,22 +156,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let new_rows = found.rows.iter_mut().filter(|row| row.is_new);
         for (index, row) in new_rows.enumerate() {
             let source = row.stem();
-            let mut of_row = RowFacts {
-                source: &source,
-                number: index + 1,
-                file: "",
-            };
+            let mut of_row = RowFacts::unnamed(&source, index + 1);
             let wanted = expanded(&draft.file_rule, facts, of_row);
-            require_file_name(&wanted)?;
-            row.name = free_name(&wanted, |name| is_in(&names, name));
-            let exists = self.name_exists(row)?;
+            let exists = self.name_file(row, &wanted, &names, draft.increment)?;
             found.can_increment |= exists;
-            if exists && draft.increment {
-                row.name = self.next_free_name(row, &wanted, &names)?;
-            } else if exists && found.refusal.is_empty() {
-                let path = row.path();
-                let path = path.display();
-                found.refusal = format!("{path}: this name is in use. Select Increment.");
+            if exists && !draft.increment && found.refusal.is_empty() {
+                found.refusal = name_in_use(row);
             }
             names.push(row.name.clone());
             of_row.file = &row.name;
@@ -180,6 +170,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             displays.push(row.display.clone());
         }
         Ok(())
+    }
+
+    /// Give a row its file name, and tell if the first name that is free in the window is in use
+    /// on the disk or in an open document.
+    fn name_file(
+        &mut self,
+        row: &mut Output,
+        wanted: &str,
+        names: &[String],
+        increments: bool,
+    ) -> Result<bool, String> {
+        require_file_name(wanted)?;
+        row.name = free_name(wanted, |name| is_in(names, name));
+        let exists = self.name_exists(row)?;
+        if exists && increments {
+            row.name = self.next_free_name(row, wanted, names)?;
+        }
+        Ok(exists)
     }
 
     fn next_free_name(
@@ -213,4 +221,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
 fn is_in(names: &[String], name: &str) -> bool {
     names.iter().any(|known| known.eq_ignore_ascii_case(name))
+}
+
+fn name_in_use(row: &Output) -> String {
+    let path = row.path();
+    let path = path.display();
+    format!("{path}: this name is in use. Select Increment.")
 }

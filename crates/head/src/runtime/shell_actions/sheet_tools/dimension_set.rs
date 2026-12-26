@@ -62,11 +62,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Change::MakeOrigin => self.workspace.make_baseline_origin(name),
             Change::DetachMember => self.workspace.detach_baseline_member(name),
             Change::Arrange => self.workspace.arrange_baseline_set(name),
-            Change::DeleteMember => {
-                let args = DeleteDimensionArgs { name: name.into() };
-                return self
-                    .run_request(&WireRequest::new(METHOD_DRAWING_DIMENSIONS_DELETE, &args)?);
-            }
+            Change::DeleteMember => return self.delete_sheet_dimension(name),
             Change::Style => return self.open_style_editor(name),
             Change::Text => return self.edit_dimension_text(name),
             Change::FirstArrowhead => return self.edit_dimension_arrowhead(name, true),
@@ -80,6 +76,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         changed.map_err(|cause| cause.to_string())?;
         self.status_message = "Ready".into();
         self.sync_display_from_workspace().map(drop)
+    }
+
+    fn delete_sheet_dimension(&mut self, name: &str) -> Result<(), String> {
+        let args = DeleteDimensionArgs { name: name.into() };
+        self.run_request(&WireRequest::new(METHOD_DRAWING_DIMENSIONS_DELETE, &args)?)
     }
 
     fn edit_dimension_arrowhead(&mut self, name: &str, is_first: bool) -> Result<(), String> {

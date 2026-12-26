@@ -20,6 +20,17 @@ pub(super) struct RowFacts<'a> {
     pub(super) file: &'a str,
 }
 
+impl<'a> RowFacts<'a> {
+    /// The facts before the row has an output file name.
+    pub(super) const fn unnamed(source: &'a str, number: usize) -> Self {
+        Self {
+            source,
+            number,
+            file: "",
+        }
+    }
+}
+
 /// Write the value of each token into the rule; an unknown token stays.
 pub(super) fn expanded(rule: &str, facts: &NameFacts, row: RowFacts<'_>) -> String {
     let tokens = GuiNameToken::FILE.into_iter();

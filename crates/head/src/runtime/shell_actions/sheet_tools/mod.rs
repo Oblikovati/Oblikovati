@@ -175,16 +175,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(true);
         }
         self.close_view_sketch();
-        self.frame.sheet_tool.forget_picks();
-        self.frame.sheet_tool.drag = None;
-        (
-            self.frame.sheet_tool.command,
-            self.frame.sheet_tool.baseline,
-        ) = (command, baseline);
-        if id == commands::CROP_VIEW && self.crop_selected()? {
-            return Ok(true);
+        let tool = &mut self.frame.sheet_tool;
+        tool.forget_picks();
+        tool.drag = None;
+        (tool.command, tool.baseline) = (command, baseline);
+        if id != commands::CROP_VIEW || !self.crop_selected()? {
+            self.show_sheet_prompt();
         }
-        self.show_sheet_prompt();
         Ok(true)
     }
 
@@ -230,45 +227,48 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Give a click to the running command or to the open panel.
     pub(in crate::runtime) fn give_sheet_click(&mut self, click: &GuiSheetPick) -> bool {
-        if self.give_view_sketch_click(click) || self.crop_with_clicked_sketch(click) {
+        if self.give_view_sketch_click(click)
+            || self.crop_with_clicked_sketch(click)
+            || self.give_table_click(click.sheet_mm)
+            || self.give_panel_click(click)
+        {
             return true;
-        }
-        let at = click.sheet_mm;
-        if self.give_table_click(at) {
-            return true;
-        }
-        let panel = self.workspace.repl().active_tool();
-        let panel = panel.map(|tool| tool.command_id().to_owned());
-        match panel.as_deref() {
-            Some(GENERAL_DIMENSION) => {
-                self.status_message = "Edit Dimension: press OK or Cancel first".into();
-                return true;
-            }
-            Some(id) if view_panels::is_view_panel(id) => {
-                self.give_view_panel_click(click);
-                return true;
-            }
-            Some(text_editor::NOTE) => {
-                self.place_note(click);
-                return true;
-            }
-            Some(id) if PLACED_PANELS.contains(&id) => {
-                self.place_panel_item(at);
-                return true;
-            }
-            _ => {}
         }
         if let Some((need, prompt)) = self.frame.sheet_tool.step() {
             self.give_sheet_pick(click, need, prompt);
             return true;
         }
-        self.frame.sheet_tool.selected_text = self.text_under(click).unwrap_or_default();
-        let dimension = self.dimension_at(at);
-        self.frame.sheet_tool.select_dimension(dimension);
-        let table = self.workspace.sheet_table_at(at);
-        self.frame.sheet_tool.table.select(table, false);
+        self.select_on_sheet(click);
+        let at = click.sheet_mm;
         click.double_click
             && (self.edit_dimension_at(at) || self.edit_text_at(click) || self.edit_table_at(at))
+    }
+
+    /// Give a click to the panel of the open tool; false when no panel takes clicks.
+    fn give_panel_click(&mut self, click: &GuiSheetPick) -> bool {
+        let panel = self.workspace.repl().active_tool();
+        let panel = panel.map(|tool| tool.command_id().to_owned());
+        match panel.as_deref() {
+            Some(GENERAL_DIMENSION) => {
+                self.status_message = "Edit Dimension: press OK or Cancel first".into();
+            }
+            Some(id) if view_panels::is_view_panel(id) => self.give_view_panel_click(click),
+            Some(text_editor::NOTE) => self.place_note(click),
+            Some(id) if PLACED_PANELS.contains(&id) => self.place_panel_item(click.sheet_mm),
+            _ => return false,
+        }
+        true
+    }
+
+    /// Select the text, the dimension, and the table under the pointer.
+    fn select_on_sheet(&mut self, click: &GuiSheetPick) {
+        let text = self.text_under(click).unwrap_or_default();
+        let dimension = self.dimension_at(click.sheet_mm);
+        let table = self.workspace.sheet_table_at(click.sheet_mm);
+        let tool = &mut self.frame.sheet_tool;
+        tool.selected_text = text;
+        tool.select_dimension(dimension);
+        tool.table.select(table, false);
     }
 
     /// The name of the note or of the leader text under the pointer.

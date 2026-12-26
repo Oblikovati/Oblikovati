@@ -33,19 +33,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.frame.sheet_tool.selected_item = Some((view.clone(), item.clone()));
                 return Ok(());
             }
-            Sheet::EditItem { view, item, .. } if self.is_view_sketch(view, item) => {
-                self.dismiss_all_domain_panels(true);
-                self.shell.close_property_panel();
-                self.open_view_sketch(view, item, false);
-                return Ok(());
-            }
-            Sheet::EditItem { view, item, .. } => {
-                self.dismiss_all_domain_panels(true);
-                let opened = self.workspace.edit_sheet_item_in_repl(view, item);
-                self.shell.open_property_panel(opened.map_err(text)?);
-                self.status_message = format!("Editing {item} of view {view}");
-                return Ok(());
-            }
+            Sheet::EditItem { view, item, .. } => return self.open_item_editor(view, item),
             Sheet::DeleteItem { view, item, .. } => {
                 self.workspace.delete_sheet_item(view, item).map_err(text)?;
                 self.frame.sheet_tool.selected_item = None;
@@ -57,6 +45,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             other => return Err(unavailable(other)),
         }
         self.sync_display_from_workspace().map(|_| ())
+    }
+
+    /// A sketch of a view opens on the sheet; each other item has a panel.
+    fn open_item_editor(&mut self, view: &str, item: &str) -> Result<(), String> {
+        let is_sketch = self.is_view_sketch(view, item);
+        self.dismiss_all_domain_panels(true);
+        if is_sketch {
+            self.shell.close_property_panel();
+            self.open_view_sketch(view, item, false);
+            return Ok(());
+        }
+        let opened = self.workspace.edit_sheet_item_in_repl(view, item);
+        let panel = opened.map_err(|cause| cause.to_string())?;
+        self.shell.open_property_panel(panel);
+        self.status_message = format!("Editing {item} of view {view}");
+        Ok(())
     }
 
     /// The lines of the change that is selected in the browser, while the sheet has it.

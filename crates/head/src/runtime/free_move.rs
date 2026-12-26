@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Free Move: the user drags a component of the open assembly to a new place (#4433).
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, model_item::ModelItem};
 use oblikovati_api::{types::Matrix, wire::*};
 use oblikovati_foundation::{DocumentKind, Vec3};
 use oblikovati_gui::GuiCommandState;
@@ -45,8 +45,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.dismiss_all_domain_panels(true);
         self.shell.close_property_panel();
         let items = self.selected_model_items();
-        let chosen = items.iter().find_map(|it| it.strip_prefix("occurrence/"));
-        let target = chosen.and_then(|number| number.parse().ok());
+        let mut items = items.iter();
+        let target = items.find_map(|item| ModelItem::of(item).whole_component());
         self.frame.free_move = Some(FreeMove { target, drag: None });
         let grounded = match target {
             Some(id) => self.placed_component(id)?.grounded,
@@ -116,13 +116,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn grab_component(&mut self, position: [i32; 2]) -> Result<(), String> {
-        let (ray, spans) = self.view_line_at(position)?;
-        let line = [ray.origin, ray.direction];
-        let found = self.workspace.components_on_line(line, &spans);
-        let found = found.map_err(|cause| cause.to_string())?;
-        let Some((component, grabbed)) = found.first().copied() else {
-            return Err(PROMPT.into());
-        };
+        let (component, grabbed) = self.component_below(position)?;
         let placed = self.placed_component(component)?;
         if placed.grounded {
             return Err(GROUNDED.into());
@@ -147,6 +141,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             drag: Some(drag),
         });
         Ok(())
+    }
+
+    /// The nearest component at the pointer, and its point there.
+    fn component_below(&mut self, position: [i32; 2]) -> Result<(u64, [f64; 3]), String> {
+        let (ray, spans) = self.view_line_at(position)?;
+        let line = [ray.origin, ray.direction];
+        let found = self.workspace.components_on_line(line, &spans);
+        let found = found.map_err(|cause| cause.to_string())?;
+        found.first().copied().ok_or_else(|| PROMPT.into())
     }
 
     /// Move the component one time for all pointer events of a frame.

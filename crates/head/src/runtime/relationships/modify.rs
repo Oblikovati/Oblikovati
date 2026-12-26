@@ -3,7 +3,7 @@
 //! Drive uses the same values.
 
 use super::{
-    definition::{saved_draft, value_text},
+    definition::{saved_draft, saved_limits, value_text},
     manipulator::{JointFrame, Manipulator},
 };
 use crate::runtime::DesktopRuntime;
@@ -92,34 +92,27 @@ fn motions(
     kind: GuiConstraintKind,
     info: &oblikovati_api::wire::JointInfo,
 ) -> impl Iterator<Item = Parameter> {
-    let GuiConstraintKind::Joint(kind) = kind else {
-        return [None, None].into_iter().flatten();
+    let (turns, slides) = match kind {
+        GuiConstraintKind::Joint(kind) => kind.motions(),
+        _ => (false, false),
     };
-    let limits = info.limits.as_deref().cloned().unwrap_or_default();
-    let (turns, slides) = kind.motions();
+    let [turn, slide] = saved_limits(info);
     let turn = Parameter {
         caption: "Angular",
         unit: "deg",
         slot: 2,
         value: info.angular_position,
-        limits: [
-            limits.has_angular_min.then_some(limits.angular_min),
-            limits.has_angular_max.then_some(limits.angular_max),
-        ],
+        limits: turn,
     };
     let slide = Parameter {
         caption: "Linear",
         unit: "mm",
         slot: 1,
         value: info.linear_position,
-        limits: [
-            limits.has_linear_min.then_some(limits.linear_min),
-            limits.has_linear_max.then_some(limits.linear_max),
-        ],
+        limits: slide,
     };
-    [turns.then_some(turn), slides.then_some(slide)]
-        .into_iter()
-        .flatten()
+    let motions = [turns.then_some(turn), slides.then_some(slide)];
+    motions.into_iter().flatten()
 }
 
 pub(super) fn has_motion(record: &RelationshipRecord) -> bool {

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The native window and the accessibility adapter of each operating system.
 
-use crate::runtime::DesktopRuntime;
-use oblikovati_viewport::{Viewport, ViewportOptions, ViewportRuntime, ViewportWake};
-use oblikovati_workspace::NativeDocumentFiles;
+use crate::accessibility::frame::FrameSemantics;
+use oblikovati_viewport::{
+    Viewport, ViewportEvent, ViewportOptions, ViewportRuntime, ViewportWake,
+};
 
 const DEFAULT_WINDOW_EXTENT: [u32; 2] = [1440, 900];
 
@@ -43,7 +44,7 @@ pub(super) fn open_native_viewport() -> Result<NativeViewportParts, String> {
     Ok((view, accessibility, wake, runtime))
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 pub(super) fn open_native_viewport() -> Result<NativeViewportParts, String> {
     let options = ViewportOptions {
         validation: std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
@@ -53,45 +54,72 @@ pub(super) fn open_native_viewport() -> Result<NativeViewportParts, String> {
     let runtime = ViewportRuntime::new(options)?;
     let wake = ViewportWake::new()?;
     let mut adapter = None;
-    let view = runtime.open_window_with_setup("Oblikovati", DEFAULT_WINDOW_EXTENT, |hwnd| {
+    let view = runtime.open_window_with_setup("Oblikovati", DEFAULT_WINDOW_EXTENT, |handle| {
         let signal = wake.clone();
-        adapter = Some(
-            crate::accessibility::windows::WindowsFrameAccessibility::new(hwnd, move || {
-                let _ = signal.wake();
-            }),
-        );
+        adapter = attach_adapter(handle, move || {
+            let _ = signal.wake();
+        });
     })?;
     Ok((view, adapter, wake, runtime))
 }
 
+#[cfg(target_os = "windows")]
+fn attach_adapter(hwnd: isize, wake: impl Fn() + Send + 'static) -> PlatformAccessibility {
+    let adapter = crate::accessibility::windows::WindowsFrameAccessibility::new(hwnd, wake);
+    Some(adapter)
+}
+
 #[cfg(target_os = "macos")]
-pub(super) fn open_native_viewport() -> Result<NativeViewportParts, String> {
-    let options = ViewportOptions {
-        validation: std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
-            == Some(std::ffi::OsStr::new("1")),
-        ..ViewportOptions::default()
-    };
-    let runtime = ViewportRuntime::new(options)?;
-    let wake = ViewportWake::new()?;
+fn attach_adapter(view: usize, wake: impl Fn() + Send + 'static) -> PlatformAccessibility {
+    crate::runtime::macos_accessibility::MacosFrameAccessibility::new(view, wake)
+}
+
+/// Open the window of a detached drawing with an adapter of its own. The controls of a drawing
+/// have no action for a screen reader, thus nothing must wake.
+#[cfg(target_os = "linux")]
+pub(super) fn open_drawing_viewport(
+    renderer: &ViewportRuntime,
+    title: &str,
+    extent: [u32; 2],
+) -> Result<(Viewport, PlatformAccessibility), String> {
+    let view = renderer.open_document_window(title, extent)?;
+    let adapter = crate::accessibility::unix::UnixFrameAccessibility::new(|| {});
+    Ok((view, adapter))
+}
+
+/// Open the window of a detached drawing with an adapter of its own. The adapter must see the
+/// window before the user does. The controls of a drawing have no action for a screen reader,
+/// thus nothing must wake.
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+pub(super) fn open_drawing_viewport(
+    renderer: &ViewportRuntime,
+    title: &str,
+    extent: [u32; 2],
+) -> Result<(Viewport, PlatformAccessibility), String> {
     let mut adapter = None;
-    let view = runtime.open_window_with_setup("Oblikovati", DEFAULT_WINDOW_EXTENT, |view_ptr| {
-        let signal = wake.clone();
-        adapter = crate::runtime::macos_accessibility::MacosFrameAccessibility::new(
-            view_ptr,
-            move || {
-                let _ = signal.wake();
-            },
-        );
+    let view = renderer.open_document_window_with_setup(title, extent, |handle| {
+        adapter = attach_adapter(handle, || {});
     })?;
-    Ok((view, adapter, wake, runtime))
+    Ok((view, adapter))
+}
+
+/// The adapters of Linux and Windows learn the focus of their window without help.
+#[cfg(not(target_os = "macos"))]
+pub(super) fn follow_window_focus(_: &mut PlatformAccessibility, _: &ViewportEvent) {}
+
+#[cfg(target_os = "macos")]
+pub(super) fn follow_window_focus(adapter: &mut PlatformAccessibility, event: &ViewportEvent) {
+    if let (ViewportEvent::Focus(focused), Some(adapter)) = (event, adapter) {
+        adapter.set_focus(*focused);
+    }
 }
 
 #[cfg(target_os = "linux")]
 pub(super) fn update_accessibility(
     accessibility: &mut PlatformAccessibility,
     view: &Viewport,
-    desktop: &DesktopRuntime<NativeDocumentFiles>,
-    extent: [u32; 2],
+    semantics: FrameSemantics,
+    focused: bool,
 ) -> Result<(), String> {
     let bounds = view.window_screen_bounds()?;
     let rect = accesskit::Rect::new(
@@ -100,7 +128,7 @@ pub(super) fn update_accessibility(
         f64::from(bounds[0] + bounds[2]),
         f64::from(bounds[1] + bounds[3]),
     );
-    accessibility.update(desktop.frame_semantics(extent), rect, true);
+    accessibility.update(semantics, rect, focused);
     Ok(())
 }
 
@@ -124,11 +152,11 @@ pub(super) fn next_accessibility_request(
 pub(super) fn update_accessibility(
     accessibility: &mut PlatformAccessibility,
     _view: &Viewport,
-    desktop: &DesktopRuntime<NativeDocumentFiles>,
-    extent: [u32; 2],
+    semantics: FrameSemantics,
+    _focused: bool,
 ) -> Result<(), String> {
     if let Some(adapter) = accessibility.as_mut() {
-        adapter.update(desktop.frame_semantics(extent));
+        adapter.update(semantics);
     }
     Ok(())
 }

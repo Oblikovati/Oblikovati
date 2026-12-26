@@ -29,32 +29,32 @@ pub(in crate::runtime) fn contents(
     options: &GuiBillExportOptions,
     main_type: &str,
 ) -> Result<Vec<u8>, String> {
-    if !options.template.trim().is_empty() {
-        let template = &options.template;
-        return Err(format!(
-            "Export template {template:?}: templates are not supported, expected an empty field"
-        ));
-    }
+    refuse_template(&options.template)?;
     let name = sheet_name(&options.table_name)?;
     let start = cell_place(&options.starting_cell)?;
     let sheet = sheet(lines, start, options)?;
+    let main = links(&[("officeDocument", "xl/workbook.xml")]);
+    let parts = links(&[
+        ("worksheet", "worksheets/sheet1.xml"),
+        ("styles", "styles.xml"),
+    ]);
     package(&[
         ("[Content_Types].xml", content_types(main_type)),
-        (
-            "_rels/.rels",
-            links(&[("officeDocument", "xl/workbook.xml")]),
-        ),
+        ("_rels/.rels", main),
         ("xl/workbook.xml", workbook(name)),
-        (
-            "xl/_rels/workbook.xml.rels",
-            links(&[
-                ("worksheet", "worksheets/sheet1.xml"),
-                ("styles", "styles.xml"),
-            ]),
-        ),
+        ("xl/_rels/workbook.xml.rels", parts),
         ("xl/styles.xml", styles()),
         ("xl/worksheets/sheet1.xml", sheet),
     ])
+}
+
+fn refuse_template(template: &str) -> Result<(), String> {
+    match template.trim().is_empty() {
+        true => Ok(()),
+        false => Err(format!(
+            "Export template {template:?}: templates are not supported, expected an empty field"
+        )),
+    }
 }
 
 fn package(parts: &[(&str, String)]) -> Result<Vec<u8>, String> {
@@ -109,9 +109,10 @@ fn column_letters(column: usize) -> String {
 
 fn sheet(
     lines: &[Vec<&str>],
-    [column, row]: [usize; 2],
+    start: [usize; 2],
     options: &GuiBillExportOptions,
 ) -> Result<String, String> {
+    let [column, row] = start;
     let end = [column + lines[0].len(), row + lines.len()];
     if end[0] > LIMITS[0] || end[1] > LIMITS[1] {
         let start = &options.starting_cell;
@@ -120,20 +121,8 @@ fn sheet(
             lines.len()
         ));
     }
-    let last_head = usize::from(options.includes_title);
-    let rows = lines.iter().enumerate().map(|(index, cells)| {
-        let number = row + index + 1;
-        let style = match options.formats_cells {
-            false => 0,
-            true if index <= last_head => 1,
-            true => 2,
-        };
-        let cells = cells.iter().enumerate().map(|(offset, text)| {
-            let place = format!("{}{number}", column_letters(column + offset));
-            cell(&place, style, text, options.forces_text)
-        });
-        format!(r#"<row r="{number}">{}</row>"#, cells.collect::<String>())
-    });
+    let rows = lines.iter().enumerate();
+    let rows = rows.map(|(index, cells)| sheet_row(cells, index, start, options));
     let rows: String = rows.collect();
     let widths = match options.fits_columns {
         true => widths(lines, column),
@@ -142,6 +131,27 @@ fn sheet(
     Ok(format!(
         r#"{HEAD}<worksheet xmlns="{MAIN}">{widths}<sheetData>{rows}</sheetData></worksheet>"#
     ))
+}
+
+/// The line at `index`. The title and the names of the columns have the style of a head.
+fn sheet_row(
+    cells: &[&str],
+    index: usize,
+    [column, row]: [usize; 2],
+    options: &GuiBillExportOptions,
+) -> String {
+    let number = row + index + 1;
+    let last_head = usize::from(options.includes_title);
+    let style = match options.formats_cells {
+        false => 0,
+        true if index <= last_head => 1,
+        true => 2,
+    };
+    let cells = cells.iter().enumerate().map(|(offset, text)| {
+        let place = format!("{}{number}", column_letters(column + offset));
+        cell(&place, style, text, options.forces_text)
+    });
+    format!(r#"<row r="{number}">{}</row>"#, cells.collect::<String>())
 }
 
 fn cell(place: &str, style: usize, text: &str, forces_text: bool) -> String {

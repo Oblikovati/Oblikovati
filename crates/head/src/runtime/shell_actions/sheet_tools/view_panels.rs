@@ -138,54 +138,67 @@ fn picked(
     at: [f64; 2],
     reach: f64,
 ) -> Result<ToolPick, String> {
-    let entity = |role: &str, id: String| ToolPick::Entity {
-        id,
-        role: role.to_owned(),
-    };
-    let missing = |what| format!("{}: click {what}", field.label);
-    match field.id.as_str() {
-        id if VIEW_FIELDS.contains(&id) => {
-            let found = pick::find(scene, Need::View, at, reach).and_then(|pick| pick.view);
-            let index = found.ok_or_else(|| missing("a view"))?;
-            Ok(entity("view", scene.views[index].0.clone()))
+    let (found, wanted) = match field.id.as_str() {
+        id if VIEW_FIELDS.contains(&id) => (view_at(scene, Need::View, at, reach), "a view"),
+        "part" => {
+            let view = view_at(scene, Need::Geometry, at, reach);
+            (view, "an edge of the part")
         }
         "edge" => {
-            let found = pick::find(scene, Need::Geometry, at, reach);
-            let Some(Shape::Line([a, b])) = found.map(|pick| pick.shape) else {
-                return Err(missing("the middle of a straight edge"));
-            };
-            let ends = format!("{},{};{},{}", a[0], a[1], b[0], b[1]);
-            Ok(entity("line", ends))
+            let edge = straight_edge_at(scene, at, reach);
+            (edge, "the middle of a straight edge")
         }
         "profile" | "line_sketch" | "depth_sketch" => {
             let found = pick::sketch_at(scene, at, reach);
-            let (view, name) = found.ok_or_else(|| missing("a view sketch"))?;
-            Ok(sketch_pick(&view, &name))
+            let sketch = found.map(|(view, name)| sketch_pick(&view, &name));
+            (sketch, "a view sketch")
         }
-        "depth_hole" => {
-            let found = pick::find(scene, Need::Geometry, at, reach);
-            let hole = found.and_then(|pick| match pick.shape {
-                Shape::Round {
-                    center,
-                    closed: true,
-                } => Some((pick.view?, center)),
-                _ => None,
-            });
-            let (view, [x, y]) = hole.ok_or_else(|| missing("the circle of a hole"))?;
-            Ok(entity("hole", format!("{}/{x},{y}", scene.views[view].0)))
-        }
-        "part" => {
-            let found = pick::find(scene, Need::Geometry, at, reach).and_then(|pick| pick.view);
-            let view = found.ok_or_else(|| missing("an edge of the part"))?;
-            Ok(entity("view", scene.views[view].0.clone()))
-        }
-        "placement" | "location" => Ok(ToolPick::Point2D(at)),
-        // A cutting line or a fence usually goes through the centre of a hole or through a corner.
-        _ => {
-            let snapped = pick::find(scene, Need::Point, at, reach);
-            Ok(ToolPick::Point2D(snapped.map_or(at, |pick| pick.at)))
-        }
+        "depth_hole" => (hole_at(scene, at, reach), "the circle of a hole"),
+        "placement" | "location" => return Ok(ToolPick::Point2D(at)),
+        _ => return Ok(ToolPick::Point2D(snapped(scene, at, reach))),
+    };
+    found.ok_or_else(|| format!("{}: click {wanted}", field.label))
+}
+
+/// A cutting line or a fence usually goes through the centre of a hole or through a corner.
+fn snapped(scene: &SheetScene, at: [f64; 2], reach: f64) -> [f64; 2] {
+    let point = pick::find(scene, Need::Point, at, reach);
+    point.map_or(at, |pick| pick.at)
+}
+
+fn entity(role: &str, id: String) -> ToolPick {
+    ToolPick::Entity {
+        id,
+        role: role.to_owned(),
     }
+}
+
+fn view_at(scene: &SheetScene, need: Need, at: [f64; 2], reach: f64) -> Option<ToolPick> {
+    let view = pick::find(scene, need, at, reach)?.view?;
+    Some(entity("view", scene.views[view].0.clone()))
+}
+
+fn straight_edge_at(scene: &SheetScene, at: [f64; 2], reach: f64) -> Option<ToolPick> {
+    let Shape::Line([a, b]) = pick::find(scene, Need::Geometry, at, reach)?.shape else {
+        return None;
+    };
+    Some(entity(
+        "line",
+        format!("{},{};{},{}", a[0], a[1], b[0], b[1]),
+    ))
+}
+
+fn hole_at(scene: &SheetScene, at: [f64; 2], reach: f64) -> Option<ToolPick> {
+    let found = pick::find(scene, Need::Geometry, at, reach)?;
+    let Shape::Round {
+        center: [x, y],
+        closed: true,
+    } = found.shape
+    else {
+        return None;
+    };
+    let view = &scene.views[found.view?].0;
+    Some(entity("hole", format!("{view}/{x},{y}")))
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {

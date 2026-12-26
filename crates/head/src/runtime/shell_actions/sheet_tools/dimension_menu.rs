@@ -137,57 +137,83 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 }
 
 fn dimension_rows(drawing: u64, name: &str, panel: &PropertyPanelSpec) -> Vec<Row> {
-    let set = |label: &str, fields: Vec<(&'static str, PanelValue)>, checked: bool| {
-        let dimension = name.to_owned();
+    let menu = DimensionMenu {
+        drawing,
+        name,
+        panel,
+    };
+    let edit = Sheet::EditDimension {
+        drawing,
+        dimension: name.to_owned(),
+    };
+    vec![
+        Row::group("Options", menu.option_rows()),
+        Row::group("Precision", menu.precision_rows()),
+        Row::new("Edit", GuiShellAction::DrawingSheet(edit)),
+    ]
+}
+
+/// The rows that give fields of the editor a new value without the editor.
+struct DimensionMenu<'a> {
+    drawing: u64,
+    name: &'a str,
+    panel: &'a PropertyPanelSpec,
+}
+
+impl DimensionMenu<'_> {
+    fn row(&self, label: &str, fields: Vec<(&'static str, PanelValue)>, checked: bool) -> Row {
         let action = Sheet::SetDimension {
-            drawing,
-            dimension,
+            drawing: self.drawing,
+            dimension: self.name.to_owned(),
             fields,
         };
         Row {
             checked,
             ..Row::new(label, GuiShellAction::DrawingSheet(action))
         }
-    };
-    let controls = || panel.sections.iter().flat_map(|section| &section.controls);
-    let places = controls().find_map(|control| match control {
-        PanelControlSpec::EnumChoice {
-            id,
-            options,
-            selected,
-            ..
-        } if id == "precision" => Some((options, selected)),
-        _ => None,
-    });
-    let places = places.into_iter().flat_map(|(options, selected)| {
+    }
+
+    fn controls(&self) -> impl Iterator<Item = &PanelControlSpec> {
+        let sections = self.panel.sections.iter();
+        sections.flat_map(|section| &section.controls)
+    }
+
+    fn is_on(&self, field: &str) -> bool {
+        self.controls().any(
+            |control| matches!(control, PanelControlSpec::Toggle { id, checked, .. } if id == field && *checked),
+        )
+    }
+
+    fn option_rows(&self) -> Vec<Row> {
+        let both = ARROWHEADS.iter().all(|(field, _)| self.is_on(field));
+        let all = ARROWHEADS.map(|(field, _)| (field, PanelValue::Toggle(!both)));
+        let turn = |field: &'static str, label: &str| {
+            let now = self.is_on(field);
+            self.row(label, vec![(field, PanelValue::Toggle(!now))], now)
+        };
+        let mut rows = vec![self.row("Arrowheads Inside", all.to_vec(), both)];
+        rows.extend(ARROWHEADS.map(|(field, label)| turn(field, label)));
+        rows.push(turn("leader", "Leader"));
+        rows
+    }
+
+    fn precision_rows(&self) -> Vec<Row> {
+        let places = self.controls().find_map(|control| match control {
+            PanelControlSpec::EnumChoice {
+                id,
+                options,
+                selected,
+                ..
+            } if id == "precision" => Some((options, selected)),
+            _ => None,
+        });
+        let Some((options, selected)) = places else {
+            return Vec::new();
+        };
         let row = |label: &String| {
             let value = PanelValue::Choice(label.clone());
-            set(label, vec![("precision", value)], label == selected)
+            self.row(label, vec![("precision", value)], label == selected)
         };
-        options.iter().map(row).collect::<Vec<_>>()
-    });
-    let is_inside = |field: &str| {
-        let is_on = |control: &PanelControlSpec| matches!(control, PanelControlSpec::Toggle { id, checked, .. } if id == field && *checked);
-        controls().any(is_on)
-    };
-    let both = ARROWHEADS.iter().all(|(field, _)| is_inside(field));
-    let turned = |field| (field, PanelValue::Toggle(!both));
-    let all = ARROWHEADS.map(|(field, _)| turned(field)).to_vec();
-    let mut options = vec![set("Arrowheads Inside", all, both)];
-    options.extend(ARROWHEADS.iter().map(|(field, label)| {
-        let now = is_inside(field);
-        set(label, vec![(*field, PanelValue::Toggle(!now))], now)
-    }));
-    let has_leader = is_inside("leader");
-    let turned = vec![("leader", PanelValue::Toggle(!has_leader))];
-    options.push(set("Leader", turned, has_leader));
-    let edit = Sheet::EditDimension {
-        drawing,
-        dimension: name.to_owned(),
-    };
-    vec![
-        Row::group("Options", options),
-        Row::group("Precision", places.collect()),
-        Row::new("Edit", GuiShellAction::DrawingSheet(edit)),
-    ]
+        options.iter().map(row).collect()
+    }
 }

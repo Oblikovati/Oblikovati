@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Map real rendered `GuiFrameOutput::accessible_widgets` into AccessKit `UiAccessibleNode`s (#4301).
 
-use crate::accessibility::frame::UiAccessibleNode;
+use super::accessibility_nodes::UiAccessibleNode;
 use accesskit::Role;
 use oblikovati_gui::{GuiAccessibleRole, GuiAccessibleWidget};
 use std::collections::BTreeSet;
@@ -30,16 +30,7 @@ impl UiNodeCollector {
         if is_hidden(bounds) {
             return;
         }
-        self.push_node(UiAccessibleNode {
-            name: name.to_owned(),
-            role,
-            bounds,
-            enabled: true,
-            checked: None,
-            value: None,
-            focused: false,
-            modal: false,
-        });
+        self.push_node(UiAccessibleNode::new(name, role, bounds));
     }
 
     fn push_node(&mut self, mut node: UiAccessibleNode) {

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Work planes, work axes, work points, and the outline of the selected items (#4308).
 
-use super::{DesktopRuntime, shell_actions::is_plane_item};
+use super::{
+    DesktopRuntime,
+    model_item::{ModelItem, WorkFeatureKind},
+};
 use oblikovati_api::{
     types::{Rgba, TOKEN_PLANE_FAINT, TOKEN_PLANE_FILL, TOKEN_PLANE_SELECTED, ThemeToken},
     wire::ObjectVisibilityView,
@@ -178,7 +181,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// the window cannot draw the background of the scheme.
     fn selected_color(&self) -> Option<[f32; 4]> {
         let mut items = self.selected_model_items().iter();
-        let has_face = items.any(|item| item.starts_with("face:"));
+        let has_face = items.any(|item| ModelItem::of(item).is_own_face());
         let scheme = self.color_scheme().ok()?;
         Some(scheme.geometry_selection(has_face))
     }
@@ -252,7 +255,7 @@ impl WorkOverlay {
         let &[[a, _], [b, _], [c, _], [d, _]] = lines else {
             return;
         };
-        if is_plane_item(item) {
+        if ModelItem::of(item).datum_kind() == Some(WorkFeatureKind::Plane) {
             self.planes.push(ViewportDatumPlane {
                 corners: [a, b, c, d],
                 fill: Rgba {

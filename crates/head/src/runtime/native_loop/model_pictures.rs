@@ -38,14 +38,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         renderer: &ViewportRuntime,
         request: ModelPicture,
     ) -> Result<GuiPreviewImage, String> {
-        if let ModelPicture::Isometric { document } = request
-            && self.active_document_number() != Some(document)
-        {
-            let active = self.active_document_number();
-            return Err(format!(
-                "picture of document {document}: expected the active document {active:?}"
-            ));
-        }
+        self.require_shown(request)?;
         let mut view = renderer.open_offscreen(EXTENT)?;
         if let Some(background) = self.viewport_background() {
             view.set_background(background)?;
@@ -62,5 +55,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             extent: capture.extent,
             rgb: Arc::new(pixels.map(|[r, g, b, _]| [*r, *g, *b]).collect()),
         })
+    }
+
+    /// The scene has only the active document.
+    fn require_shown(&self, request: ModelPicture) -> Result<(), String> {
+        let active = self.active_document_number();
+        match request {
+            ModelPicture::Isometric { document } if active != Some(document) => Err(format!(
+                "picture of document {document}: expected the active document {active:?}"
+            )),
+            _ => Ok(()),
+        }
     }
 }

@@ -124,14 +124,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             Action::PickPicture(name, picture) => self.pick_picture(name, picture),
             Action::Apply => self.apply_appearance(),
-            Action::Accept => {
-                self.apply_appearance()?;
-                self.end_appearance_edit();
-                Ok(())
-            }
+            Action::Accept => self.accept_appearance(),
             Action::AnswerSave(answer) => self.answer_save(*answer),
             _ => Ok(()),
         }
+    }
+
+    fn accept_appearance(&mut self) -> Result<(), String> {
+        self.apply_appearance()?;
+        self.end_appearance_edit();
+        Ok(())
     }
 
     fn open_appearance_browser(&mut self) {

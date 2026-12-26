@@ -117,8 +117,9 @@ mod tests {
 
     #[test]
     fn custom_chrome_window_has_zero_top_non_client_strip_restored_and_maximized() {
-        let native = NativeWindow::create("custom frame check", [800, 600], false)
-            .expect("create custom-chrome window");
+        let native =
+            NativeWindow::create_with_setup("custom frame check", [800, 600], false, |_| {})
+                .expect("create custom-chrome window");
         let mut win_rect = RECT::default();
         assert_ne!(unsafe { GetWindowRect(native.hwnd, &mut win_rect) }, 0);
         let mut client_origin = POINT { x: 0, y: 0 };

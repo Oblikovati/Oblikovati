@@ -4,52 +4,68 @@
 use super::{dimension, dimension_set, items, pick};
 use crate::runtime::DesktopRuntime;
 use oblikovati_foundation::SheetInk;
-use oblikovati_gui::GuiSheetTool;
+use oblikovati_gui::{GuiSheetMark, GuiSheetTool};
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The selected geometry, and the dimension as it would be at the pointer.
     pub(in crate::runtime) fn shown_sheet_tool(&self) -> GuiSheetTool {
-        let mut lines: Vec<Vec<[f64; 2]>> = Vec::new();
-        lines.extend(self.dimension_ghost());
-        lines.extend(self.panel_marks());
-        lines.extend(self.leader_ghost());
-        lines.extend(self.sketch_ghost());
         let auxiliary = self.auxiliary_preview();
-        lines.extend(auxiliary.iter().map(|shown| shown.guide.clone()));
-        let follows_pointer = self.runs_general_dimension()
-            || self.places_baseline()
-            || self
-                .active_sheet()
-                .is_some_and(|sheet| !sheet.dimensions.is_empty())
-            || auxiliary.is_some()
-            || self.places_break()
-            || self.draws_sketch_shape();
-        let mut marks = self.view_marks();
-        marks.extend(self.ordinate_label_marks());
-        marks.extend(dimension_set::grips(&self.highlighted_dimensions()));
-        marks.extend(self.table_handles());
+        let follows_pointer = auxiliary.is_some() || self.follows_pointer();
+        let guide = auxiliary.as_ref().map(|shown| shown.guide.clone());
+        let lines = self.ghost_lines().into_iter().chain(guide);
+        let mut preview: Vec<_> = lines.map(|line| (SheetInk::Dimension, line)).collect();
+        let mut marks = self.handles();
         marks.extend(auxiliary.map(|shown| shown.mark));
-        let mut preview: Vec<_> = lines
-            .into_iter()
-            .map(|line| (SheetInk::Dimension, line))
-            .collect();
         for (ink, name, line) in self.named_lines() {
             marks.push(items::line_mark(name, &line));
             preview.push((ink, line));
         }
+        let tool = &self.frame.sheet_tool;
         GuiSheetTool {
             preview,
             follows_pointer,
             command: self.running_sheet_command(),
             marks,
-            selected_text: self.frame.sheet_tool.selected_text.clone(),
-            fits: self.frame.sheet_tool.fits,
-            returns: self.frame.sheet_tool.returns,
-            drag: self.frame.sheet_tool.drag.or_else(|| self.draws_text_box()),
+            selected_text: tool.selected_text.clone(),
+            fits: tool.fits,
+            returns: tool.returns,
+            drag: tool.drag.or_else(|| self.draws_text_box()),
             styles: self.offered_styles(),
-            table: self.frame.sheet_tool.table.selected().cloned(),
+            table: tool.table.selected().cloned(),
         }
+    }
+
+    /// The lines that the running command would make with a click at the pointer.
+    fn ghost_lines(&self) -> Vec<Vec<[f64; 2]>> {
+        let mut lines: Vec<Vec<[f64; 2]>> = Vec::new();
+        lines.extend(self.dimension_ghost());
+        lines.extend(self.panel_marks());
+        lines.extend(self.leader_ghost());
+        lines.extend(self.sketch_ghost());
+        lines
+    }
+
+    /// The picture changes with each move of the pointer.
+    fn follows_pointer(&self) -> bool {
+        let has_dimensions = || {
+            let sheet = self.active_sheet();
+            sheet.is_some_and(|sheet| !sheet.dimensions.is_empty())
+        };
+        self.runs_general_dimension()
+            || self.places_baseline()
+            || has_dimensions()
+            || self.places_break()
+            || self.draws_sketch_shape()
+    }
+
+    /// What the user can take on the sheet, without the lines that have a name.
+    fn handles(&self) -> Vec<GuiSheetMark> {
+        let mut marks = self.view_marks();
+        marks.extend(self.ordinate_label_marks());
+        marks.extend(dimension_set::grips(&self.highlighted_dimensions()));
+        marks.extend(self.table_handles());
+        marks
     }
 
     /// The lines that the sheet shows with a name.

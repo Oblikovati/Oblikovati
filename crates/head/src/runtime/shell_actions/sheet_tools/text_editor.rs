@@ -372,33 +372,15 @@ fn text_of(
 /// The lists for the look of the letters. A list with one option shows a value that the user
 /// cannot change here.
 fn format_choices(tool: &dyn InteractiveTool, fields: Fields) -> Vec<GuiTextChoice> {
-    let panel = tool.panel_spec();
-    let controls = panel.sections.iter().flat_map(|section| &section.controls);
-    let lists: Vec<_> = controls
-        .filter_map(|control| match control {
-            PanelControlSpec::EnumChoice {
-                id,
-                options,
-                selected,
-                ..
-            } => Some((id.as_str(), options.clone(), selected.clone())),
-            _ => None,
-        })
-        .collect();
+    // The style in the panel of a view is for its lines, not for its caption.
+    let own = match fields == NOTE_FIELDS {
+        true => list_fields(&tool.panel_spec()),
+        false => BTreeMap::new(),
+    };
     let list = |id: &'static str, label, fixed: &str| {
-        // The style in the panel of a view is for its lines, not for its caption.
-        let is_note = fields == NOTE_FIELDS;
-        let own = lists.iter().find(|(own, ..)| is_note && *own == id);
         let fixed = || (vec![fixed.to_owned()], fixed.to_owned());
-        let (options, selected) = own.map_or_else(fixed, |(_, options, selected)| {
-            (options.clone(), selected.clone())
-        });
-        GuiTextChoice {
-            id,
-            label,
-            options,
-            selected,
-        }
+        let (options, selected) = own.get(id).cloned().unwrap_or_else(fixed);
+        text_choice(id, label, options, selected)
     };
     vec![
         list("preset", "Style Preset", "None"),
@@ -409,48 +391,65 @@ fn format_choices(tool: &dyn InteractiveTool, fields: Fields) -> Vec<GuiTextChoi
     ]
 }
 
+/// The options and the selected option of each list in a panel.
+fn list_fields(panel: &PropertyPanelSpec) -> BTreeMap<String, (Vec<String>, String)> {
+    let controls = panel.sections.iter().flat_map(|section| &section.controls);
+    let lists = controls.filter_map(|control| match control {
+        PanelControlSpec::EnumChoice {
+            id,
+            options,
+            selected,
+            ..
+        } => Some((id.clone(), (options.clone(), selected.clone()))),
+        _ => None,
+    });
+    lists.collect()
+}
+
 fn property_choices(
     session: &TextSession,
     source: Option<String>,
     values: &[[String; 3]],
 ) -> Vec<GuiTextChoice> {
-    let shown = |[name, value, _]: &[String; 3]| format!("{name} = {value}");
+    let source = source.unwrap_or_default();
+    let sources = [source.clone()].into_iter().filter(|name| !name.is_empty());
+    let kinds = KINDS.map(str::to_owned).into();
+    let precisions = PRECISIONS.map(str::to_owned).into();
+    let precision = PRECISIONS[usize::from(session.digits)].to_owned();
+    vec![
+        text_choice("kind", "Type", kinds, session.kind.to_owned()),
+        text_choice("source", "Source", sources.collect(), source.clone()),
+        name_choice(session, values),
+        text_choice("precision", "Precision", precisions, precision),
+    ]
+}
+
+/// The names of the properties; the row of a parameter also tells its value.
+fn name_choice(session: &TextSession, values: &[[String; 3]]) -> GuiTextChoice {
     let is_parameter = session.kind.starts_with(PARAMETER_KINDS);
-    let names = values.iter().map(|value| match is_parameter {
-        true => shown(value),
-        false => value[0].clone(),
+    let names = values.iter().map(|[name, value, _]| match is_parameter {
+        true => format!("{name} = {value}"),
+        false => name.clone(),
     });
     let names: Vec<String> = names.collect();
     let selected = values.iter().position(|[name, ..]| *name == session.name);
-    let list = |id, label, options, selected| GuiTextChoice {
+    let selected = selected.map_or_else(String::new, |index| names[index].clone());
+    let label = ["Property", "Parameter"][usize::from(is_parameter)];
+    text_choice("name", label, names, selected)
+}
+
+const fn text_choice(
+    id: &'static str,
+    label: &'static str,
+    options: Vec<String>,
+    selected: String,
+) -> GuiTextChoice {
+    GuiTextChoice {
         id,
         label,
         options,
         selected,
-    };
-    let source = source.unwrap_or_default();
-    let sources = [source.clone()].into_iter().filter(|name| !name.is_empty());
-    vec![
-        list(
-            "kind",
-            "Type",
-            KINDS.map(str::to_owned).into(),
-            session.kind.to_owned(),
-        ),
-        list("source", "Source", sources.collect(), source.clone()),
-        list(
-            "name",
-            ["Property", "Parameter"][usize::from(is_parameter)],
-            names.clone(),
-            selected.map_or_else(String::new, |index| names[index].clone()),
-        ),
-        list(
-            "precision",
-            "Precision",
-            PRECISIONS.map(str::to_owned).into(),
-            PRECISIONS[usize::from(session.digits)].to_owned(),
-        ),
-    ]
+    }
 }
 
 #[cfg(test)]

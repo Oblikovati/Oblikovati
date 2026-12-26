@@ -203,47 +203,37 @@ fn beside([a, b]: [Point; 2], [low, high]: [Point; 2]) -> Option<Point> {
 }
 
 fn line_rows(drawing: u64, view: &str, is_entire: bool) -> Vec<Row> {
-    let row = |label: &str, action: Sheet| Row::new(label, GuiShellAction::DrawingSheet(action));
-    let view = || view.to_owned();
-    let arrow = |label: &str, is_first| {
-        let view = view();
-        row(
-            label,
-            Sheet::EditSectionArrow {
-                drawing,
-                view,
-                is_first,
-            },
-        )
+    let row = |label: &str, action: &dyn Fn(String) -> Sheet| {
+        let action = action(view.to_owned());
+        Row::new(label, GuiShellAction::DrawingSheet(action))
     };
-    let line = Sheet::EditSectionLine {
+    let edit = |view| Sheet::EditSectionLine { drawing, view };
+    let reverse = |view| Sheet::ReverseSection { drawing, view };
+    let properties = |view| Sheet::EditSection { drawing, view };
+    let entire = |view| Sheet::ShowSectionLine {
         drawing,
-        view: view(),
-    };
-    let properties = Sheet::EditSection {
-        drawing,
-        view: view(),
-    };
-    let entire = Sheet::ShowSectionLine {
-        drawing,
-        view: view(),
+        view,
         entire: !is_entire,
     };
-    let reverse = Sheet::ReverseSection {
-        drawing,
-        view: view(),
-    };
     vec![
-        row("Edit", line),
-        row("Reverse Direction", reverse),
-        row("Edit Section Properties", properties),
+        row("Edit", &edit),
+        row("Reverse Direction", &reverse),
+        row("Edit Section Properties", &properties),
         Row {
             checked: is_entire,
-            ..row("Show Entire Line", entire)
+            ..row("Show Entire Line", &entire)
         },
-        arrow("Edit 1st Arrowhead", true),
-        arrow("Edit 2nd Arrowhead", false),
+        row("Edit 1st Arrowhead", &edit_arrow(drawing, true)),
+        row("Edit 2nd Arrowhead", &edit_arrow(drawing, false)),
     ]
+}
+
+fn edit_arrow(drawing: u64, is_first: bool) -> impl Fn(String) -> Sheet {
+    move |view| Sheet::EditSectionArrow {
+        drawing,
+        view,
+        is_first,
+    }
 }
 
 #[cfg(test)]

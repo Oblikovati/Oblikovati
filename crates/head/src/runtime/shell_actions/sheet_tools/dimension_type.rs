@@ -83,16 +83,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn dimension_type_rows(&self, drawing: u64) -> Vec<Row> {
         let tool = &self.frame.sheet_tool;
         let options = &tool.dimension_options;
-        let row = |label: &'static str, checked: bool| {
-            let action = Sheet::ChooseForDimension {
-                drawing,
-                row: label,
-            };
-            Row {
-                checked,
-                ..Row::new(label, GuiShellAction::DrawingSheet(action))
-            }
-        };
+        let row = |label, checked| choice_row(drawing, label, checked);
         let snaps = vec![
             row(SNAP_ENDS, options.snaps.ends),
             row(SNAP_MIDDLES, options.snaps.middles),
@@ -177,6 +168,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let outside = || PanelValue::Toggle(false);
         let fields = [("first_inside", outside()), ("second_inside", outside())];
         self.set_dimension(name, &fields)
+    }
+}
+
+fn choice_row(drawing: u64, label: &'static str, checked: bool) -> Row {
+    let action = Sheet::ChooseForDimension {
+        drawing,
+        row: label,
+    };
+    Row {
+        checked,
+        ..Row::new(label, GuiShellAction::DrawingSheet(action))
     }
 }
 

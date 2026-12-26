@@ -103,6 +103,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let assembly =
             assembly.ok_or_else(|| format!("{command}: expected an open assembly in front"))?;
         let selected = self.selected_model_items().to_vec();
+        self.open_copy_window(assembly, kind);
+        for item in selected.iter().filter(|it| component_number(it).is_ok()) {
+            self.offer_copy_item(item)?;
+        }
+        self.solve_copies();
+        Ok(true)
+    }
+
+    fn open_copy_window(&mut self, assembly: DocumentId, kind: GuiCopyKind) {
         self.dismiss_all_domain_panels(true);
         self.shell.close_property_panel();
         self.clear_model_items();
@@ -116,11 +125,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             is_placing: false,
         });
         self.status_message = "Select components".into();
-        for item in selected.iter().filter(|it| component_number(it).is_ok()) {
-            self.offer_copy_item(item)?;
-        }
-        self.solve_copies();
-        Ok(true)
     }
 
     pub(super) fn copy_action(&mut self, action: &GuiCopyAction) {

@@ -14,6 +14,7 @@ use oblikovati_api::wire::{
     METHOD_DRAWING_VIEWS_LIST, METHOD_DRAWING_VIEWS_ROTATE, METHOD_DRAWING_VIEWS_SET_LABEL,
     RotateViewArgs, SetViewLabelArgs,
 };
+use oblikovati_command_core::InteractiveTool;
 use oblikovati_gui::{
     GuiDrawingSheetAction as Sheet, GuiMarkingSector, GuiSheetPick, GuiShellAction,
     GuiViewAlignment, GuiViewportMenuRow as Row,
@@ -90,33 +91,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// A command that runs can end from the menu, thus the pointer stays near its clicks.
     fn running_command_menu(&self, drawing: u64) -> Option<SheetMenu> {
-        let tool = self.workspace.repl().active_tool();
-        let (label, is_ready) = match tool {
-            Some(tool) if self.draws_section_line() => {
-                let ends = section::ends_of(&tool.commit_values());
-                ("Continue", ends.is_some())
-            }
-            Some(tool) if is_view_panel(tool.command_id()) => {
-                ("Create", tool.panel_spec().is_valid())
-            }
-            Some(tool) if tool.command_id() == text_editor::LEADER => {
-                let points = view_panels::points_of(&tool.commit_values(), "points");
-                ("Continue", points.len() > 1)
-            }
-            Some(tool) if tool.command_id().starts_with("Drawing.") => {
-                ("OK", tool.panel_spec().is_valid())
-            }
-            Some(_) => return None,
-            // The dimensions that the user placed stay on the sheet.
-            None if self.runs_general_dimension() => ("OK", true),
-            None => match &self.frame.sheet_tool.baseline {
-                Some(run) => run.finish_row(self.frame.sheet_tool.picks.len()),
-                None => ("Continue", self.frame.sheet_tool.can_finish()?),
-            },
-        };
+        let (label, enabled) = self.finish_step()?;
         let finish = GuiShellAction::DrawingSheet(Sheet::FinishCommand { drawing });
         let finish = Row {
-            enabled: is_ready,
+            enabled,
             ..Row::new(label, finish)
         };
         let cancel = Row::new("Cancel", GuiShellAction::RunCommand("Tool.Cancel".into()));
@@ -129,6 +107,38 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }),
         );
         Some((vec![sector(EAST, finish), sector(WEST, cancel)], rows))
+    }
+
+    /// The name of the step that ends the running command, and if the command is ready for it.
+    fn finish_step(&self) -> Option<(&'static str, bool)> {
+        if let Some(tool) = self.workspace.repl().active_tool() {
+            return self.finish_panel_step(tool);
+        }
+        // The dimensions that the user placed stay on the sheet.
+        if self.runs_general_dimension() {
+            return Some(("OK", true));
+        }
+        let tool = &self.frame.sheet_tool;
+        match &tool.baseline {
+            Some(run) => Some(run.finish_row(tool.picks.len())),
+            None => Some(("Continue", tool.can_finish()?)),
+        }
+    }
+
+    fn finish_panel_step(&self, tool: &dyn InteractiveTool) -> Option<(&'static str, bool)> {
+        match tool.command_id() {
+            _ if self.draws_section_line() => {
+                let ends = section::ends_of(&tool.commit_values());
+                Some(("Continue", ends.is_some()))
+            }
+            id if is_view_panel(id) => Some(("Create", tool.panel_spec().is_valid())),
+            text_editor::LEADER => {
+                let points = view_panels::points_of(&tool.commit_values(), "points");
+                Some(("Continue", points.len() > 1))
+            }
+            id if id.starts_with("Drawing.") => Some(("OK", tool.panel_spec().is_valid())),
+            _ => None,
+        }
     }
 
     /// The rows below the menu of a leader that has some of its points.
@@ -281,40 +291,40 @@ fn view_sectors(drawing: u64, view: &str) -> Vec<GuiMarkingSector> {
 
 /// A row without an action names a command that the application does not have yet.
 fn text_rows(drawing: u64, name: &str, is_note: bool) -> Vec<Row> {
-    let row = |label: &str, action: fn(u64, String) -> Sheet| {
-        let action = action(drawing, name.to_owned());
+    let row = |label: &str, action: &dyn Fn(String) -> Sheet| {
+        let action = action(name.to_owned());
         Row::new(label, GuiShellAction::DrawingSheet(action))
     };
-    let edit = |drawing, note| Sheet::EditNote { drawing, note };
-    let (first, later): (_, &[&str]) = match is_note {
-        true => ("Edit Text", &LATER_NOTE_COMMANDS),
-        false => ("Edit Leader Text", &LATER_LEADER_COMMANDS),
+    let edit = |note| Sheet::EditNote { drawing, note };
+    let arrow = |note| Sheet::EditLeaderArrow { drawing, note };
+    let units = |note| Sheet::EditUnitAttributes { drawing, note };
+    let mut rows = match is_note {
+        true => vec![
+            row("Edit Text", &edit),
+            row("Rotate 90 CW", &|note| turn(drawing, note, true)),
+            row("Rotate 90 CCW", &|note| turn(drawing, note, false)),
+        ],
+        false => vec![
+            row("Edit Leader Text", &edit),
+            row("Edit Arrowhead", &arrow),
+        ],
     };
-    let mut rows = vec![row(first, edit)];
-    if is_note {
-        rows.push(row("Rotate 90 CW", |drawing, note| {
-            turn(drawing, note, true)
-        }));
-        rows.push(row("Rotate 90 CCW", |drawing, note| {
-            turn(drawing, note, false)
-        }));
-    } else {
-        rows.push(row("Edit Arrowhead", |drawing, note| {
-            Sheet::EditLeaderArrow { drawing, note }
-        }));
-    }
-    rows.push(row("Edit Unit Attributes", |drawing, note| {
-        Sheet::EditUnitAttributes { drawing, note }
-    }));
-    rows.extend(later.iter().map(|label| Row {
+    rows.push(row("Edit Unit Attributes", &units));
+    let later = later_text_commands(is_note).iter();
+    rows.extend(later.map(|label| Row {
         enabled: false,
-        ..row(label, edit)
+        ..row(label, &edit)
     }));
-    rows.push(row("Delete", |drawing, note| Sheet::DeleteNote {
-        drawing,
-        note,
-    }));
+    rows.push(row("Delete", &|note| Sheet::DeleteNote { drawing, note }));
     rows
+}
+
+/// The commands that the menu shows but that this version does not have.
+const fn later_text_commands(is_note: bool) -> &'static [&'static str] {
+    match is_note {
+        true => &LATER_NOTE_COMMANDS,
+        false => &LATER_LEADER_COMMANDS,
+    }
 }
 
 fn turn(drawing: u64, note: String, clockwise: bool) -> Sheet {
@@ -328,35 +338,36 @@ fn turn(drawing: u64, note: String, clockwise: bool) -> Sheet {
 fn view_rows(drawing: u64, info: &DrawingViewInfo) -> Vec<Row> {
     let row = |label: &str, action: Sheet| Row::new(label, GuiShellAction::DrawingSheet(action));
     let view = || info.name.clone();
-    let turns = TURNS.iter().map(|(label, by_deg)| {
-        let (view, by_deg) = (view(), *by_deg);
-        row(
-            label,
-            Sheet::RotateView {
-                drawing,
-                view,
-                by_deg,
-            },
-        )
-    });
-    let label = Row {
-        checked: info.show_label,
-        ..row(
-            "Show View Label",
-            Sheet::ShowViewLabel {
-                drawing,
-                view: view(),
-                show: !info.show_label,
-            },
-        )
+    let show_label = Sheet::ShowViewLabel {
+        drawing,
+        view: view(),
+        show: !info.show_label,
     };
-    let view = view();
+    let edit_label = Sheet::EditViewLabel {
+        drawing,
+        view: view(),
+    };
     vec![
         Row::group("Alignment", alignment_rows(drawing, info)),
-        Row::group("Rotate", turns.collect()),
-        label,
-        row("Edit View Label", Sheet::EditViewLabel { drawing, view }),
+        Row::group("Rotate", rotation_rows(drawing, &info.name)),
+        Row {
+            checked: info.show_label,
+            ..row("Show View Label", show_label)
+        },
+        row("Edit View Label", edit_label),
     ]
+}
+
+fn rotation_rows(drawing: u64, view: &str) -> Vec<Row> {
+    let row = |(label, by_deg): (&str, f64)| {
+        let turn = Sheet::RotateView {
+            drawing,
+            view: view.to_owned(),
+            by_deg,
+        };
+        Row::new(label, GuiShellAction::DrawingSheet(turn))
+    };
+    TURNS.map(row).into()
 }
 
 /// A view that is in line can only leave the line, and a free view can only come into one.

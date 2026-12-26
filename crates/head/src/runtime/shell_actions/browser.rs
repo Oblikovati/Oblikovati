@@ -2,15 +2,8 @@
 //! Choices in the Model browser: visibility, choice, and deletion.
 
 use super::{WireRequest, representations::model_state_request, unavailable};
-use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
-use oblikovati_api::{
-    types::{
-        WORK_REF_CENTER, WORK_REF_X_AXIS, WORK_REF_XY_PLANE, WORK_REF_XZ_PLANE, WORK_REF_Y_AXIS,
-        WORK_REF_YZ_PLANE, WORK_REF_Z_AXIS,
-    },
-    wire::*,
-};
-use oblikovati_command_core::OriginItem;
+use crate::runtime::{DesktopRuntime, model_item::origin_reference, model_selection::ClickMode};
+use oblikovati_api::wire::*;
 use oblikovati_foundation::{DatumFeatureId, DocumentSketchId};
 use oblikovati_gui::{GuiBrowserChoice, GuiOccurrencePath};
 use oblikovati_workspace::DocumentFiles;
@@ -221,19 +214,6 @@ fn visibility_request(choice: &GuiBrowserChoice) -> Option<Request> {
     };
     let args = SetWorkFeatureVisibleArgs { ref_, visible };
     Some(WireRequest::new(METHOD_WORK_FEATURES_SET_VISIBLE, &args))
-}
-
-/// The text of an origin item in a selection and in a request.
-pub(in crate::runtime) fn origin_reference(item: OriginItem) -> &'static str {
-    match item {
-        OriginItem::YzPlane => WORK_REF_YZ_PLANE,
-        OriginItem::XzPlane => WORK_REF_XZ_PLANE,
-        OriginItem::XyPlane => WORK_REF_XY_PLANE,
-        OriginItem::XAxis => WORK_REF_X_AXIS,
-        OriginItem::YAxis => WORK_REF_Y_AXIS,
-        OriginItem::ZAxis => WORK_REF_Z_AXIS,
-        OriginItem::CenterPoint => WORK_REF_CENTER,
-    }
 }
 
 type OccurrenceRequest = Box<dyn FnOnce(u64) -> Request>;

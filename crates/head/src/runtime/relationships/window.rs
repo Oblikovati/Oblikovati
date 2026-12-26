@@ -3,7 +3,10 @@
 //! assembly, thus the window shows the result and the conflicts before the assembly changes.
 
 use super::{
-    animation::Animation, definition::saved_draft, id_of, manipulator::Manipulator,
+    animation::Animation,
+    definition::{relationship_of, saved_draft},
+    id_of,
+    manipulator::Manipulator,
     preview::PREVIEW_COLOR,
 };
 use crate::runtime::DesktopRuntime;
@@ -91,31 +94,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         command: &str,
     ) -> Result<bool, String> {
-        let (kind, solution) = match command {
-            "Assembly.Constraint" => (GuiConstraintKind::Mate, 0),
-            "Assembly.Flush" => (GuiConstraintKind::Mate, 1),
-            "Assembly.Angle" => (GuiConstraintKind::Angle, 0),
-            "Assembly.Insert" => (GuiConstraintKind::Insert, 0),
-            "Assembly.Tangent" => (GuiConstraintKind::Tangent, 0),
-            _ => match joint_kind(command) {
-                Some(kind) => (GuiConstraintKind::Joint(kind), 0),
-                None => return Ok(false),
-            },
+        let Some((kind, solution)) = relationship_of(command) else {
+            return Ok(false);
         };
         if !self.is_active_kind(DocumentKind::Assembly) {
             return Err(format!("{command}: expected an open assembly in front"));
         }
         let selected = self.selected_model_items().to_vec();
-        self.open_relationship_window(
-            None,
-            GuiConstraintDraft {
-                kind,
-                solution,
-                value: kind.value().map_or("", |(.., text)| text).to_owned(),
-                preview: true,
-                ..GuiConstraintDraft::default()
-            },
-        );
+        let draft = GuiConstraintDraft {
+            kind,
+            solution,
+            value: kind.value().map_or("", |(.., text)| text).to_owned(),
+            preview: true,
+            ..GuiConstraintDraft::default()
+        };
+        self.open_relationship_window(None, draft);
         for item in selected.iter().filter(|item| item.contains(':')) {
             self.offer_relationship_item(item)?;
         }
@@ -186,14 +179,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let done = match action {
             GuiRelationshipAction::Animate => self.animate_joint(),
             GuiRelationshipAction::Change(draft) => {
-                self.frame.plays_joints_by_hand = draft.joint.plays_by_hand;
-                if let Some(window) = &mut self.frame.relationship {
-                    let new = without_unusable(draft);
-                    if let Some(old) = window.draft.replace(new.clone()) {
-                        window.manipulator.follow(&old, &new);
-                    }
-                }
-                self.solve_relationship_draft();
+                self.change_relationship_draft(draft);
                 Ok(())
             }
             GuiRelationshipAction::Accept => self.accept_relationship(false),
@@ -211,6 +197,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Err(reason) = done {
             self.status_message = reason;
         }
+    }
+
+    fn change_relationship_draft(&mut self, draft: &GuiConstraintDraft) {
+        self.frame.plays_joints_by_hand = draft.joint.plays_by_hand;
+        if let Some(window) = &mut self.frame.relationship {
+            let new = without_unusable(draft);
+            if let Some(old) = window.draft.replace(new.clone()) {
+                window.manipulator.follow(&old, &new);
+            }
+        }
+        self.solve_relationship_draft();
     }
 
     /// Escape and Cancel close the window and change nothing; false when no window is open.
@@ -441,15 +438,6 @@ fn without_unusable(draft: &GuiConstraintDraft) -> GuiConstraintDraft {
         draft.active = first;
     }
     draft
-}
-
-fn joint_kind(command: &str) -> Option<GuiJointKind> {
-    let name = command.strip_prefix("Assembly.Joint")?;
-    if name.is_empty() {
-        return Some(GuiJointKind::Automatic);
-    }
-    let mut kinds = GuiJointKind::ALL.into_iter();
-    kinds.find(|kind| kind.label() == name)
 }
 
 /// The component of the opposite side, when the active button takes one of the first two sides.

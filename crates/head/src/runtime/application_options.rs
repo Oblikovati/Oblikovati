@@ -109,13 +109,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             true => NEW_PART,
             false => HOME,
         };
-        let themes = &self.workspace.preferences().themes;
-        let names: Vec<String> = themes
-            .themes()
-            .iter()
-            .map(|one| one.name().into())
-            .collect();
-        let theme = themes.active().name().to_owned();
         let save = self.save_group().is_ok_and(|save| save.save_dependents);
         let sections = spec.sections.iter_mut();
         for control in sections.flat_map(|section| &mut section.controls) {
@@ -125,16 +118,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     selected,
                     options,
                     ..
-                } if id == "theme" => {
-                    options.clone_from(&names);
-                    selected.clone_from(&theme);
-                }
+                } if id == "theme" => (*options, *selected) = self.theme_choice(),
                 PanelControlSpec::EnumChoice { selected, .. } => *selected = startup.into(),
                 PanelControlSpec::Toggle { checked, .. } => *checked = save,
                 _ => {}
             }
         }
         self.shell.update_property_panel(spec);
+    }
+
+    /// The names of all themes, and the name of the active one.
+    fn theme_choice(&self) -> (Vec<String>, String) {
+        let themes = &self.workspace.preferences().themes;
+        let names = themes.themes().iter().map(|one| one.name().into());
+        (names.collect(), themes.active().name().to_owned())
     }
 
     pub(super) fn apply_application_options(

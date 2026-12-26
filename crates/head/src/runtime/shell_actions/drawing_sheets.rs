@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Change the active sheet of a drawing, and delete a sheet (#4308).
 
-use super::WireRequest;
+use super::{WireRequest, unavailable};
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::{
     METHOD_DRAWING_REMOVE_SHEET, METHOD_DRAWING_SET_ACTIVE_SHEET, RemoveSheetArgs,
@@ -63,100 +63,96 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The commands of the menu of a view.
     fn run_view_action(&mut self, action: &Sheet) -> Result<(), String> {
+        let (Sheet::ShowViewLabel { drawing, .. }
+        | Sheet::RotateView { drawing, .. }
+        | Sheet::AlignView { drawing, .. }
+        | Sheet::BreakAlignment { drawing, .. }) = action
+        else {
+            return self.run_text_action(action);
+        };
+        self.require_active(*drawing)?;
         match action {
-            Sheet::ShowViewLabel {
-                drawing,
-                view,
-                show,
-            } => {
-                self.require_active(*drawing)?;
-                self.show_view_label(view, *show)
-            }
-            Sheet::RotateView {
-                drawing,
-                view,
-                by_deg,
-            } => {
-                self.require_active(*drawing)?;
-                self.rotate_view(view, *by_deg)
-            }
+            Sheet::ShowViewLabel { view, show, .. } => self.show_view_label(view, *show),
+            Sheet::RotateView { view, by_deg, .. } => self.rotate_view(view, *by_deg),
             Sheet::AlignView {
-                drawing,
-                view,
-                alignment,
-            } => {
-                self.require_active(*drawing)?;
-                self.start_alignment(view, *alignment)
-            }
-            Sheet::BreakAlignment { drawing, view } => {
-                self.require_active(*drawing)?;
-                self.break_alignment(view)
-            }
-            Sheet::EditNote { drawing, note } => {
-                self.require_active(*drawing)?;
-                self.edit_sheet_text(note)
-            }
-            Sheet::EditLeaderArrow { drawing, note } => {
-                self.require_active(*drawing)?;
-                self.edit_leader_arrow(note)
-            }
-            Sheet::EditUnitAttributes { drawing, note } => {
-                self.require_active(*drawing)?;
-                self.edit_unit_attributes(note)
-            }
-            Sheet::DeleteNote { drawing, note } => {
-                self.require_active(*drawing)?;
-                self.delete_sheet_text(note)
-            }
-            Sheet::EditDimension { drawing, dimension } => {
-                self.require_active(*drawing)?;
-                self.edit_sheet_dimension(dimension)
-            }
-            Sheet::SetDimension {
-                drawing,
-                dimension,
-                fields,
-            } => {
-                self.require_active(*drawing)?;
-                self.set_dimension(dimension, fields)
-            }
-            Sheet::ChangeDimension {
-                drawing,
-                dimension,
-                change,
-            } => {
-                self.require_active(*drawing)?;
+                view, alignment, ..
+            } => self.start_alignment(view, *alignment),
+            Sheet::BreakAlignment { view, .. } => self.break_alignment(view),
+            _ => Err(unavailable(action)),
+        }
+    }
+
+    /// The commands of the menu of a note and of a leader text.
+    fn run_text_action(&mut self, action: &Sheet) -> Result<(), String> {
+        let (Sheet::EditNote { drawing, .. }
+        | Sheet::EditLeaderArrow { drawing, .. }
+        | Sheet::EditUnitAttributes { drawing, .. }
+        | Sheet::DeleteNote { drawing, .. }
+        | Sheet::TurnNote { drawing, .. }
+        | Sheet::RemoveLastPoint { drawing }) = action
+        else {
+            return self.run_dimension_action(action);
+        };
+        self.require_active(*drawing)?;
+        match action {
+            Sheet::EditNote { note, .. } => self.edit_sheet_text(note),
+            Sheet::EditLeaderArrow { note, .. } => self.edit_leader_arrow(note),
+            Sheet::EditUnitAttributes { note, .. } => self.edit_unit_attributes(note),
+            Sheet::DeleteNote { note, .. } => self.delete_sheet_text(note),
+            Sheet::TurnNote {
+                note, clockwise, ..
+            } => self.turn_sheet_text(note, *clockwise),
+            Sheet::RemoveLastPoint { .. } => self.remove_last_leader_point(),
+            _ => Err(unavailable(action)),
+        }
+    }
+
+    /// The commands of the menu of a dimension.
+    fn run_dimension_action(&mut self, action: &Sheet) -> Result<(), String> {
+        let (Sheet::EditDimension { drawing, dimension }
+        | Sheet::SetDimension {
+            drawing, dimension, ..
+        }
+        | Sheet::ChangeDimension {
+            drawing, dimension, ..
+        }) = action
+        else {
+            return self.run_dimension_choice(action);
+        };
+        self.require_active(*drawing)?;
+        match action {
+            Sheet::SetDimension { fields, .. } => self.set_dimension(dimension, fields),
+            Sheet::ChangeDimension { change, .. } => {
                 self.change_sheet_dimension(dimension, *change)
             }
-            Sheet::ChooseForOrdinates {
-                drawing,
-                dimension,
-                row,
-            } => {
-                self.require_active(*drawing)?;
+            _ => self.edit_sheet_dimension(dimension),
+        }
+    }
+
+    /// The options of a set of ordinates, and those of the next dimension.
+    fn run_dimension_choice(&mut self, action: &Sheet) -> Result<(), String> {
+        let (Sheet::ChooseForOrdinates { drawing, .. }
+        | Sheet::ChooseForDimension { drawing, .. }
+        | Sheet::ToggleDimensionEditor { drawing }) = action
+        else {
+            return self.run_placed_item_action(action);
+        };
+        self.require_active(*drawing)?;
+        match action {
+            Sheet::ChooseForOrdinates { dimension, row, .. } => {
                 self.choose_for_ordinates(dimension, row)
             }
-            Sheet::ChooseForDimension { drawing, row } => {
-                self.require_active(*drawing)?;
-                self.choose_for_dimension(row)
-            }
-            Sheet::ToggleDimensionEditor { drawing } => {
-                self.require_active(*drawing)?;
+            Sheet::ChooseForDimension { row, .. } => self.choose_for_dimension(row),
+            _ => {
                 self.frame.places_dimension_only = !self.frame.places_dimension_only;
                 Ok(())
             }
-            Sheet::RemoveLastPoint { drawing } => {
-                self.require_active(*drawing)?;
-                self.remove_last_leader_point()
-            }
-            Sheet::TurnNote {
-                drawing,
-                note,
-                clockwise,
-            } => {
-                self.require_active(*drawing)?;
-                self.turn_sheet_text(note, *clockwise)
-            }
+        }
+    }
+
+    /// The commands of the changes of a view, of the tables, and of the sections.
+    fn run_placed_item_action(&mut self, action: &Sheet) -> Result<(), String> {
+        match action {
             Sheet::SelectItem { drawing, .. }
             | Sheet::EditItem { drawing, .. }
             | Sheet::DeleteItem { drawing, .. }

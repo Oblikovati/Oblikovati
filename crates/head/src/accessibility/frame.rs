@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Semantic representation of the application window controls (#4064).
+use crate::runtime::accessibility_nodes::{
+    UiAccessibleNode, focused_ui_node, ui_node_id, ui_tree_nodes,
+};
 use accesskit::{Action, Node, NodeId, Rect, Role, TreeId, TreeInfo, TreeUpdate};
 
 const WINDOW: NodeId = NodeId(1);
@@ -7,25 +10,6 @@ const MINIMIZE: NodeId = NodeId(2);
 const MAXIMIZE: NodeId = NodeId(3);
 const CLOSE: NodeId = NodeId(4);
 const FRAME_BUTTONS: [NodeId; 3] = [MINIMIZE, MAXIMIZE, CLOSE];
-const UI_NODE_BASE: u64 = 1000;
-/// Above each possible UI node, thus the numbers of the two kinds never meet.
-const TEXT_RUN_BASE: u64 = 1_000_000;
-
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct UiAccessibleNode {
-    pub name: String,
-    pub role: Role,
-    pub bounds: [f64; 4],
-    pub enabled: bool,
-    pub checked: Option<bool>,
-    /// The content of a field or the chosen row of a list.
-    pub value: Option<String>,
-    /// The widget has the keyboard focus of the window.
-    pub focused: bool,
-    /// A dialog that stops the rest of the window until the user answers it.
-    pub modal: bool,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FrameControl {
     Minimize,
@@ -48,29 +32,26 @@ pub(crate) struct FrameSemantics {
 }
 
 impl FrameSemantics {
+    /// A prompt has the focus before each other widget, and the title bar before the widgets.
     pub fn tree(&self) -> TreeUpdate {
         let mut nodes = self.frame_nodes();
         if let Some(prompt) = &self.prompt {
             nodes.extend(super::dialog::dialog_nodes(prompt));
         }
-        nodes.extend(self.ui_child_nodes());
+        nodes.extend(ui_tree_nodes(&self.ui_nodes));
+        let prompt = self.prompt.as_ref();
+        let focus = prompt
+            .map(super::dialog::focused_dialog_control)
+            .or_else(|| self.focused.map(control_id))
+            .or_else(|| focused_ui_node(&self.ui_nodes));
         TreeUpdate {
             nodes,
             tree: Some(TreeInfo::new(WINDOW)),
             tree_id: TreeId::ROOT,
-            focus: self.focus(),
+            focus: focus.unwrap_or(WINDOW),
         }
     }
 
-    /// A prompt has the focus before each other widget, and an open list before the window below it.
-    fn focus(&self) -> NodeId {
-        if let Some(prompt) = &self.prompt {
-            return super::dialog::focused_dialog_control(prompt);
-        }
-        let widget = || self.ui_nodes.iter().rposition(|it| it.focused);
-        let frame = self.focused.map(control_id);
-        frame.or_else(|| widget().map(ui_node_id)).unwrap_or(WINDOW)
-    }
     fn frame_nodes(&self) -> Vec<(NodeId, Node)> {
         let mut root = Node::new(Role::Window);
         root.set_label(&self.title);
@@ -102,71 +83,6 @@ impl FrameSemantics {
         children.extend((0..self.ui_nodes.len()).map(ui_node_id));
         children
     }
-    fn ui_child_nodes(&self) -> impl Iterator<Item = (NodeId, Node)> + '_ {
-        self.ui_nodes
-            .iter()
-            .enumerate()
-            .flat_map(|(index, entry)| ui_entry_nodes(index, entry))
-    }
-}
-
-fn ui_node_id(index: usize) -> NodeId {
-    NodeId(UI_NODE_BASE.saturating_add(index as u64))
-}
-
-/// The node of a text field has its content in a text run, because AT-SPI on Linux reads text only
-/// from runs. A different control has no text interface there, thus its value is its description.
-fn ui_entry_nodes(index: usize, entry: &UiAccessibleNode) -> Vec<(NodeId, Node)> {
-    let id = ui_node_id(index);
-    let mut node = ui_accessible_node(entry);
-    let Some(value) = &entry.value else {
-        return vec![(id, node)];
-    };
-    // The value of a caption is its name.
-    if entry.role != Role::Label {
-        node.set_value(value.as_str());
-    }
-    if entry.role != Role::TextInput {
-        node.set_description(value.as_str());
-        return vec![(id, node)];
-    }
-    let run = NodeId(TEXT_RUN_BASE.saturating_add(index as u64));
-    node.set_children(vec![run]);
-    vec![(id, node), (run, text_run(value))]
-}
-
-fn text_run(value: &str) -> Node {
-    let mut run = Node::new(Role::TextRun);
-    run.set_value(value);
-    let lengths: Vec<u8> = value.chars().map(|c| c.len_utf8() as u8).collect();
-    run.set_character_lengths(lengths);
-    run
-}
-
-fn ui_accessible_node(entry: &UiAccessibleNode) -> Node {
-    let mut node = Node::new(entry.role);
-    node.set_label(&entry.name);
-    if entry.role == Role::Label {
-        node.set_value(&entry.name);
-    }
-    let [x0, y0, x1, y1] = entry.bounds;
-    // A row that its list has scrolled away keeps its name, but it has no place on the screen.
-    if x1 > x0 && y1 > y0 {
-        node.set_bounds(Rect::new(x0, y0, x1, y1));
-    }
-    if !entry.enabled {
-        node.set_disabled();
-    }
-    if entry.modal {
-        node.set_modal();
-    }
-    if let Some(checked) = entry.checked {
-        node.set_toggled(accesskit::Toggled::from(checked));
-        if matches!(entry.role, Role::ListItem | Role::TreeItem | Role::Tab) {
-            node.set_selected(checked);
-        }
-    }
-    node
 }
 
 pub(super) fn frame_button(name: &str, bounds: [f64; 4], enabled: bool) -> Node {
@@ -255,32 +171,6 @@ mod tests {
         assert!(tree.nodes[5].1.supports_action(Action::Click));
         assert!(tree.nodes[1].1.is_disabled());
     }
-    /// A screen reader reads the widget that has the keyboard focus (#4404).
-    #[test]
-    fn a_widget_with_the_keyboard_focus_has_the_focus_of_the_tree() {
-        let row = |name: &str, focused| UiAccessibleNode {
-            name: name.into(),
-            role: Role::MenuItemCheckBox,
-            bounds: [0., 0., 80., 20.],
-            enabled: true,
-            checked: Some(true),
-            value: None,
-            focused,
-            modal: false,
-        };
-        let mut frame = FrameSemantics {
-            title: "Part1".into(),
-            maximized: false,
-            enabled: true,
-            bounds: Some([[1., 2., 3., 4.]; 3]),
-            focused: None,
-            prompt: None,
-            ui_nodes: vec![row("Create", false), row("Modify", true)],
-        };
-        assert_eq!(frame.tree().focus, ui_node_id(1));
-        frame.ui_nodes[1].focused = false;
-        assert_eq!(frame.tree().focus, WINDOW);
-    }
     #[test]
     fn controls_have_names_bounds_actions_and_restored_state() {
         let mut frame = FrameSemantics {
@@ -310,53 +200,6 @@ mod tests {
         assert_eq!(control_for_id(MAXIMIZE), Some(FrameControl::Maximize));
         assert_eq!(control_for_id(NodeId(42)), None);
     }
-    #[test]
-    fn ui_nodes_publish_deterministically_starting_at_1000() {
-        let frame = FrameSemantics {
-            title: "Drawing1".into(),
-            maximized: false,
-            enabled: true,
-            bounds: Some([[1., 2., 3., 4.]; 3]),
-            focused: None,
-            prompt: None,
-            ui_nodes: vec![
-                UiAccessibleNode {
-                    name: "Sheet:1".into(),
-                    role: Role::TreeItem,
-                    bounds: [10., 40., 190., 62.],
-                    enabled: true,
-                    checked: None,
-                    value: None,
-                    focused: false,
-                    modal: false,
-                },
-                UiAccessibleNode {
-                    name: "OK".into(),
-                    role: Role::Button,
-                    bounds: [200., 300., 260., 326.],
-                    enabled: false,
-                    checked: None,
-                    value: None,
-                    focused: false,
-                    modal: false,
-                },
-            ],
-        };
-        let tree = frame.tree();
-        let root_children = tree.nodes[0].1.children();
-        assert!(root_children.contains(&NodeId(1000)));
-        assert!(root_children.contains(&NodeId(1001)));
-        assert_eq!(tree.nodes[4].0, NodeId(1000));
-        assert_eq!(tree.nodes[4].1.label(), Some("Sheet:1"));
-        assert_eq!(tree.nodes[4].1.role(), Role::TreeItem);
-        assert_eq!(
-            tree.nodes[4].1.bounds(),
-            Some(Rect::new(10., 40., 190., 62.))
-        );
-        assert_eq!(tree.nodes[5].0, NodeId(1001));
-        assert_eq!(tree.nodes[5].1.label(), Some("OK"));
-        assert_eq!(tree.nodes[5].1.role(), Role::Button);
-    }
     /// The desktop draws the title bar of a drawing window, thus its buttons are not ours (#4421).
     #[test]
     fn a_window_with_the_title_bar_of_the_desktop_has_no_frame_buttons() {
@@ -373,26 +216,5 @@ mod tests {
         assert_eq!(tree.nodes.len(), 1);
         assert_eq!(tree.nodes[0].1.label(), Some("Drawing1"));
         assert!(tree.nodes[0].1.children().is_empty());
-    }
-    #[test]
-    fn a_text_field_gives_its_content_in_a_text_run() {
-        let field = |name: &str, role: Role, value: &str| UiAccessibleNode {
-            name: name.into(),
-            role,
-            bounds: [10., 40., 190., 62.],
-            enabled: true,
-            checked: None,
-            value: Some(value.into()),
-            focused: false,
-            modal: false,
-        };
-        let distance = ui_entry_nodes(0, &field("Distance A", Role::TextInput, "8 µm"));
-        assert_eq!(distance[0].1.label(), Some("Distance A"));
-        assert_eq!(distance[0].1.children(), [distance[1].0]);
-        assert_eq!(distance[1].1.value(), Some("8 µm"));
-        assert_eq!(distance[1].1.character_lengths(), [1, 1, 2, 1]);
-        let list = ui_entry_nodes(1, &field("Direction", Role::MenuItem, "Reversed"));
-        assert_eq!(list.len(), 1);
-        assert_eq!(list[0].1.description(), Some("Reversed"));
     }
 }

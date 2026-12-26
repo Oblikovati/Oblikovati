@@ -4,8 +4,10 @@
 //! An open panel takes each item for its active selection field. Without a panel, the window
 //! keeps the items here and draws their outlines.
 
-use super::DesktopRuntime;
-use super::shell_actions::origin_reference;
+use super::{
+    DesktopRuntime,
+    model_item::{ModelItem, origin_reference},
+};
 use oblikovati_command_core::OriginItem;
 use oblikovati_foundation::{DatumFeatureId, DocumentId, DocumentKind, DocumentSketchId};
 use oblikovati_gui::{GuiCommandState, GuiModelBrowser, GuiShellAction};
@@ -180,16 +182,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let adds = mode == ClickMode::Replace && self.measure_takes_second_item();
         let mode = if adds { ClickMode::Toggle } else { mode };
+        self.select_at(pixel, mode)?;
+        self.report_model_selection();
+        Ok(())
+    }
+
+    fn select_at(&mut self, pixel: [i32; 2], mode: ClickMode) -> Result<(), String> {
         let item = self.filtered_item_at(pixel)?;
-        let is_face = item.as_ref().is_some_and(|it| it.starts_with("face:"));
+        let read = item.as_deref().map(ModelItem::of);
         // Commands that the keys opened stay open over a selected face (#4099).
+        let is_face = read.is_some_and(|it| it.is_own_face());
         self.shell.resolve_ribbon_model_pick(is_face);
         match item {
             Some(item) => self.select_model_item(item, pixel, mode)?,
             None if mode == ClickMode::Replace => self.leave_component_row(),
             None => {}
         }
-        self.report_model_selection();
         Ok(())
     }
 
@@ -199,7 +207,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         pixel: [i32; 2],
         mode: ClickMode,
     ) -> Result<(), String> {
-        let is_face = item.starts_with("face:");
+        let is_face = ModelItem::of(&item).is_own_face();
         let pick = is_face.then(|| self.pick_surface_at(pixel)).transpose()?;
         let selection = self.model_selection();
         selection.click(item, mode);
@@ -262,7 +270,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn leave_component_row(&mut self) {
         let selection = self.model_selection();
         let last = match selection.items.as_slice() {
-            [only] if only.starts_with("occurrence/") => Some(only.clone()),
+            [only] if ModelItem::of(only).component_path().is_some() => Some(only.clone()),
             _ => None,
         };
         self.clear_model_items();
@@ -313,7 +321,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let bodies = bodies.chain(&browser.curve_bodies);
         let chosen = bodies.filter(|body| is_body(body.index));
         commands.selected_body_keys = chosen.map(|body| body.key.clone()).collect();
-        commands.model_face_chosen = selection.items.iter().any(|item| item.starts_with("face:"));
+        let mut items = selection.items.iter();
+        commands.model_face_chosen = items.any(|item| ModelItem::of(item).is_own_face());
     }
 }
 

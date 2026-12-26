@@ -6,7 +6,10 @@
 //! part, and `occurrence/2/5/edge:<key>` is an edge of a part in a placed subassembly.
 
 use crate::{DocumentFiles, Workspace, WorkspaceError};
-use oblikovati_api::types::{WORK_REF_XY_PLANE, WORK_REF_XZ_PLANE, WORK_REF_YZ_PLANE};
+use oblikovati_api::{
+    types::{WORK_REF_XY_PLANE, WORK_REF_XZ_PLANE, WORK_REF_YZ_PLANE},
+    wire::ViewportPickedEvent,
+};
 use oblikovati_assembly::{AssemblyLoadMode, EvaluatedAssembly, EvaluatedOccurrence};
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::DocumentId;
@@ -73,7 +76,25 @@ impl ViewSight {
 pub(crate) struct FrontFace<'a> {
     pub(crate) placed: &'a EvaluatedOccurrence,
     pub(crate) face_key: String,
+    /// The hit in the frame of the component, with the keys of its part.
+    hit: ViewportPickedEvent,
     reach: f64,
+}
+
+impl FrontFace<'_> {
+    /// The hit in the frame of the assembly. Each key names its component first, because two
+    /// components of one part have the same keys: `occurrence/2/face:<key>` is also the text of
+    /// the selection (#4378).
+    fn into_event(self) -> ViewportPickedEvent {
+        let component = component_text(&self.placed.occurrence_path);
+        ViewportPickedEvent {
+            point: self.placed.point_in_assembly(self.hit.point),
+            normal: self.placed.normal_in_assembly(self.hit.normal),
+            body_key: format!("{component}/body:{}", self.hit.body_key),
+            face_key: face_text(&self),
+            ..self.hit
+        }
+    }
 }
 
 impl<F: DocumentFiles> Workspace<F> {
@@ -113,6 +134,22 @@ impl<F: DocumentFiles> Workspace<F> {
             other => return Err(unknown_pick(other)),
         };
         Ok(item)
+    }
+
+    /// The nearest face of a shown component on the view line, in the frame of the assembly.
+    pub(crate) fn pick_component_surface(
+        &mut self,
+        line: [Point; 2],
+        spans: &[([f64; 2], bool)],
+    ) -> Result<Option<ViewportPickedEvent>, WorkspaceError> {
+        let sight = ViewSight {
+            line,
+            spans: spans.to_vec(),
+            aperture: [0.0; 2],
+        };
+        let shown = self.shown_components()?;
+        let front = self.front_face(&shown, &sight)?;
+        Ok(front.map(FrontFace::into_event))
     }
 
     /// The item of a sketch that belongs to the assembly itself (#4428).
@@ -235,7 +272,8 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(hit.map(|hit| FrontFace {
             placed,
             reach: reach_of(local.line, hit.point) / stretch,
-            face_key: hit.face_key,
+            face_key: hit.face_key.clone(),
+            hit,
         }))
     }
 

@@ -84,7 +84,46 @@ struct Range {
     count: usize,
 }
 
+impl Range {
+    /// The range, or what it must have.
+    fn checked([start, end]: [f64; 2], step: f64, count: f64) -> Result<Self, &'static str> {
+        let total = (end - start).abs() / step * count;
+        if start == end || !(step > 0.0 && (1.0..=MOST_STEPS).contains(&count.max(total))) {
+            return Err("expected a start, an end, an increment, and a count for 1 to 10000 steps");
+        }
+        Ok(Self {
+            start,
+            end,
+            step,
+            count: count.round().max(1.0) as usize,
+        })
+    }
+}
+
 impl Drive {
+    /// A drive that did not move a component yet.
+    const fn at_rest(
+        (assembly, key): (DocumentId, RelationshipKey),
+        name: String,
+        parameters: Vec<Parameter>,
+        inputs: GuiDriveInputs,
+    ) -> Self {
+        Self {
+            assembly,
+            key,
+            name,
+            parameters,
+            inputs,
+            position: 0.0,
+            queue: VecDeque::new(),
+            waited: 0.0,
+            pause: 0.0,
+            collides: false,
+            change: None,
+            refusal: String::new(),
+        }
+    }
+
     fn parameter(&self) -> Parameter {
         self.parameters[self.inputs.parameter.min(self.parameters.len() - 1)]
     }
@@ -190,20 +229,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let assembly = assembly.ok_or("Drive: expected an open assembly, got none")?;
         let earlier = self.frame.motion.inputs.get(&(assembly, id_of(key)));
         let earlier = earlier.and_then(|earlier| earlier.for_parameters(&found));
-        let drive = Drive {
-            assembly,
-            key,
-            name,
-            inputs: earlier.unwrap_or_else(|| first_inputs(first)),
-            position: 0.0,
-            parameters: found,
-            queue: VecDeque::new(),
-            waited: 0.0,
-            pause: 0.0,
-            collides: false,
-            change: None,
-            refusal: String::new(),
-        };
+        let inputs = earlier.unwrap_or_else(|| first_inputs(first));
+        let drive = Drive::at_rest((assembly, key), name, found, inputs);
         let position = drive.parameter().value;
         self.frame.relationship = None;
         self.frame.motion.modify = None;
@@ -287,21 +314,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             true => (end - start).abs() / read(&inputs.increment, "ul")?,
             false => read(&inputs.increment, unit)?,
         };
-        let count = read(&inputs.repetitions, "ul")?;
-        let total = (end - start).abs() / step * count;
-        if start == end || !(step > 0.0 && (1.0..=MOST_STEPS).contains(&count.max(total))) {
-            let wanted = "expected a start, an end, an increment, and a count for 1 to 10000 steps";
-            return Err(format!("Drive {}: {wanted}, got {inputs:?}", drive.name));
-        }
-        let count = count.round().max(1.0) as usize;
-        let pause = read(&inputs.pause, "s")?;
-        let range = Range {
-            start,
-            end,
-            step,
-            count,
-        };
-        Ok((range, pause))
+        let range = Range::checked([start, end], step, read(&inputs.repetitions, "ul")?);
+        let range =
+            range.map_err(|wanted| format!("Drive {}: {wanted}, got {inputs:?}", drive.name))?;
+        Ok((range, read(&inputs.pause, "s")?))
     }
 
     /// Show the next position when its time has come; true while the drive plays.

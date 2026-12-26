@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The native windows of the drawings that the user moved out of the tab strip (#4421).
 
-use super::{DesktopRuntime, EVENT_POLL_LIMIT, drawing_accessibility::DrawingAccessibility};
+use super::{
+    DesktopRuntime, EVENT_POLL_LIMIT,
+    drawing_accessibility::window_semantics,
+    platform::{
+        PlatformAccessibility, follow_window_focus, open_drawing_viewport, update_accessibility,
+    },
+};
 use crate::runtime::input_routing::viewport_event_to_gui;
 use oblikovati_gui::{
     GuiCommandState, GuiDetachedDrawing, GuiDrawingWindowFrame, GuiFrame, GuiShellAction,
@@ -124,7 +130,7 @@ struct DrawingWindow {
     view: Viewport,
     gui: GuiDetachedDrawing,
     compiler: Option<GuiFrameCompiler>,
-    accessibility: DrawingAccessibility,
+    accessibility: PlatformAccessibility,
     document: u64,
     title: String,
     /// The picture on the screen. An equal frame needs no second presentation.
@@ -133,7 +139,7 @@ struct DrawingWindow {
 
 impl DrawingWindow {
     fn open(renderer: &ViewportRuntime, id: u64, title: &str) -> Result<Self, String> {
-        let mut view = renderer.open_document_window(title, NEW_WINDOW_EXTENT)?;
+        let (mut view, accessibility) = open_drawing_viewport(renderer, title, NEW_WINDOW_EXTENT)?;
         view.submit(&ViewportScene {
             background: [0.; 3],
             triangles: Vec::new(),
@@ -142,7 +148,7 @@ impl DrawingWindow {
             view,
             gui: GuiDetachedDrawing::new(id)?,
             compiler: None,
-            accessibility: DrawingAccessibility::new(),
+            accessibility,
             document: id,
             title: title.to_owned(),
             shown: None,
@@ -158,7 +164,7 @@ impl DrawingWindow {
     }
 
     fn step(&mut self, state: &GuiCommandState, delta_seconds: f32) -> Result<WindowInput, String> {
-        let events = self.view.poll_events(EVENT_POLL_LIMIT)?;
+        let events = self.take_events()?;
         let mut input = WindowInput {
             closed: events.contains(&ViewportEvent::CloseRequested),
             ..WindowInput::default()
@@ -176,14 +182,21 @@ impl DrawingWindow {
         };
         let gui_events: Vec<_> = events.iter().flat_map(viewport_event_to_gui).collect();
         let frame = self.gui.frame(window, state, &gui_events)?;
-        let shown = (&self.view, self.title.as_str());
+        let semantics = window_semantics(&self.title, &frame.accessible_widgets);
         let active = state.document == Some(self.document);
-        self.accessibility
-            .update(shown, &frame.accessible_widgets, active)?;
+        update_accessibility(&mut self.accessibility, &self.view, semantics, active)?;
         input.actions = frame.actions;
         input.keys = events.into_iter().filter(is_key).collect();
         self.present(frame.draws)?;
         Ok(input)
+    }
+
+    fn take_events(&mut self) -> Result<Vec<ViewportEvent>, String> {
+        let events = self.view.poll_events(EVENT_POLL_LIMIT)?;
+        for event in &events {
+            follow_window_focus(&mut self.accessibility, event);
+        }
+        Ok(events)
     }
 
     fn present(&mut self, frame: GuiFrame) -> Result<(), String> {

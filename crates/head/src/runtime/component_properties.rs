@@ -85,23 +85,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         path: &GuiOccurrencePath,
         occurrence: u64,
     ) -> Result<GuiComponentProperties, String> {
-        let placed: OccurrencesResult =
-            self.read_reply(METHOD_ASSEMBLY_OCCURRENCES, &serde_json::json!({}))?;
-        let placed = placed.occurrences.unwrap_or_default();
-        let ordinal = placed.iter().position(|row| row.id == occurrence);
-        let ordinal = ordinal.ok_or_else(|| {
-            format!("component {occurrence}: expected a component of the open assembly")
-        })?;
+        let (ordinal, row) = self.placed_row(occurrence)?;
         let structures = self.workspace.component_structures();
+        let structure = structures.get(ordinal);
+        let structure = structure.map_or_else(String::new, structure_text);
         let document = self.workspace.document_of_component(occurrence);
         let document = document.map_err(|cause| cause.to_string())?;
-        let row = &placed[ordinal];
         Ok(GuiComponentProperties {
             path: path.clone(),
-            name: row.name.clone(),
-            structure: structures
-                .get(ordinal)
-                .map_or_else(String::new, structure_text),
+            structure,
             is_virtual: row.virtual_,
             suppressed: row.suppressed,
             visible: row.visible,
@@ -111,6 +103,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             offsets: offset_texts(&row.transform),
             rows: self.property_rows(document, &row.part_number)?,
             mass: self.component_mass(document),
+            name: row.name,
+        })
+    }
+
+    /// The component and its position in the list of the open assembly.
+    fn placed_row(&mut self, occurrence: u64) -> Result<(usize, OccurrenceInfo), String> {
+        let placed: OccurrencesResult =
+            self.read_reply(METHOD_ASSEMBLY_OCCURRENCES, &serde_json::json!({}))?;
+        let placed = placed.occurrences.unwrap_or_default();
+        let mut rows = placed.into_iter().enumerate();
+        rows.find(|(_, row)| row.id == occurrence).ok_or_else(|| {
+            format!("component {occurrence}: expected a component of the open assembly")
         })
     }
 
