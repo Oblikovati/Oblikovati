@@ -31,6 +31,10 @@ pub const DISPLAY_WIRE_METHODS: &[&str] = &[
 /// Display callbacks supplied by [`super::DesktopRuntime`] or a native viewport window.
 pub trait DisplaySurface {
     fn capture_framebuffer(&mut self) -> Result<ViewportCapture, String>;
+    /// Pixel bounds `[left, top, right, bottom]` of the 3D view within the captured window (#4443).
+    fn viewport_area(&self) -> Option<[u32; 4]> {
+        None
+    }
     fn push_event(&mut self, event: ViewportEvent);
     fn set_normal_debug(&mut self, on: bool);
     fn set_mesh_colors(&mut self, on: bool, per_triangle: bool);
@@ -122,7 +126,7 @@ fn capture<S: DisplaySurface>(
 ) -> Result<Vec<u8>, Error> {
     let args: CaptureViewportArgs = decode_wire_arguments(method, bytes)?;
     let path = capture_path(&args.path, "viewport")?;
-    let cap = surface.capture_framebuffer().map_err(Error)?;
+    let cap = capture_viewport_pixels(surface)?;
     NativeWindowCaptureFiles
         .write_capture(&path, &cap)
         .map_err(Error)?;
@@ -130,6 +134,34 @@ fn capture<S: DisplaySurface>(
         path: path.to_string_lossy().into_owned(),
         width: i64::from(cap.extent[0]),
         height: i64::from(cap.extent[1]),
+    })
+}
+
+fn capture_viewport_pixels<S: DisplaySurface>(surface: &mut S) -> Result<ViewportCapture, Error> {
+    let full = surface.capture_framebuffer().map_err(Error)?;
+    Ok(surface
+        .viewport_area()
+        .and_then(|area| crop_capture(&full, area))
+        .unwrap_or(full))
+}
+
+fn crop_capture(full: &ViewportCapture, area: [u32; 4]) -> Option<ViewportCapture> {
+    let [fw, fh] = full.extent;
+    let [left, top] = [area[0].min(fw), area[1].min(fh)];
+    let [right, bottom] = [area[2].min(fw), area[3].min(fh)];
+    if right <= left || bottom <= top || full.rgba.len() < (fw as usize) * (fh as usize) * 4 {
+        return None;
+    }
+    let (w, h) = (right - left, bottom - top);
+    let mut rgba = Vec::with_capacity((w as usize) * (h as usize) * 4);
+    for y in top..bottom {
+        let start = ((y * fw + left) as usize) * 4;
+        rgba.extend_from_slice(&full.rgba[start..start + (w as usize) * 4]);
+    }
+    Some(ViewportCapture {
+        extent: [w, h],
+        rgba,
+        ..*full
     })
 }
 

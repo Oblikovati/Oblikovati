@@ -53,10 +53,16 @@ pub(super) fn draw(
     ui: &Ui,
     spec: &BrowserPaneSpec,
     focused: bool,
+    area: [f32; 4],
     drafts: &mut TextDrafts,
     out: &mut Vec<DeclarativeGuiEvent>,
 ) {
-    let window = ui.window(window_title(spec)).collapsible(false);
+    let height = (area[3] - area[1]).max(240.);
+    let window = ui
+        .window(window_title(spec))
+        .position([area[0], area[1]], imgui::Condition::FirstUseEver)
+        .size([FIRST_WIDTH, height], imgui::Condition::FirstUseEver)
+        .collapsible(false);
     window.focused(focused).build(|| {
         crate::accessibility::record_current_window(ui, Role::Dialog, &spec.title);
         let mut pen = PanelPen {

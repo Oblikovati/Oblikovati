@@ -214,6 +214,7 @@ type CaptureFn<'a> = dyn FnMut() -> Result<oblikovati_viewport::ViewportCapture,
 /// Bridges [`DesktopRuntime`] display + updater fields into [`super::display_host::DisplayHost`].
 pub(super) struct RuntimeDisplayAdapter<'a> {
     capture: &'a mut CaptureFn<'a>,
+    document_area: Option<[u32; 4]>,
     pending_events: &'a mut Vec<oblikovati_viewport::ViewportEvent>,
     normal_debug: &'a mut bool,
     mesh_colors: &'a mut (bool, bool),
@@ -307,6 +308,7 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
     ) -> DisplayHostParts<'a, F> {
         let surface = RuntimeDisplayAdapter {
             capture,
+            document_area: self.frame.navigation.document_area,
             pending_events: &mut self.frame.pending_events,
             normal_debug: &mut self.frame.normal_debug,
             mesh_colors: &mut self.frame.mesh_colors,
@@ -322,6 +324,10 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
 impl super::display_host::DisplaySurface for RuntimeDisplayAdapter<'_> {
     fn capture_framebuffer(&mut self) -> Result<oblikovati_viewport::ViewportCapture, String> {
         (self.capture)()
+    }
+
+    fn viewport_area(&self) -> Option<[u32; 4]> {
+        self.document_area
     }
 
     fn push_event(&mut self, event: oblikovati_viewport::ViewportEvent) {

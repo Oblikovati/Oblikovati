@@ -271,6 +271,26 @@ fn desktop_runtime_routes_keyboard_commands_display_host_wire_and_accesskit() {
     assert_eq!(win_res["height"], 4);
     assert!(win_png.exists());
 
+    // When document_area is known, viewport.capture crops to the 3D view while captureWindow keeps full window (#4443).
+    rt.frame.navigation.document_area = Some([1, 1, 3, 4]);
+    let crop_vp = tmp.path().join("vp_crop.png");
+    let crop_win = tmp.path().join("win_full.png");
+    let crop_vp_res = call_wire(
+        &mut rt,
+        METHOD_VIEWPORT_CAPTURE,
+        json!({"path": crop_vp.to_string_lossy()}),
+    );
+    let crop_win_res = call_wire(
+        &mut rt,
+        METHOD_VIEWPORT_CAPTURE_WINDOW,
+        json!({"path": crop_win.to_string_lossy()}),
+    );
+    assert_eq!(crop_vp_res["width"], 2);
+    assert_eq!(crop_vp_res["height"], 3);
+    assert_eq!(crop_win_res["width"], 4);
+    assert_eq!(crop_win_res["height"], 4);
+    rt.frame.navigation.document_area = None;
+
     call_wire(
         &mut rt,
         METHOD_VIEWPORT_CLICK,

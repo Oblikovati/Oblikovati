@@ -120,7 +120,7 @@ impl AddInPanels {
         let (specs, area, drafts) = (&self.specs, self.area, &mut self.drafts);
         for pane in &specs.browser_panes {
             let focused = self.layout.focuses(&browser_pane::window_title(pane));
-            browser_pane::draw(ui, pane, focused, drafts, out);
+            browser_pane::draw(ui, pane, focused, area, drafts, out);
         }
         for toolbar in &specs.mini_toolbars {
             let pixel = self.toolbar_pixels.get(&toolbar.id);

@@ -14,11 +14,11 @@ const INTER_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/Inter-SemiBold.ttf
 const NUMERIC_FACE: &[u8] = include_bytes!("../assets/fonts/JetBrainsMono-Medium.ttf");
 const CHROME_GLYPH_RANGES: &[u32] = &[
     0x0020, 0x007E, // Basic Latin
-    0x00B0, 0x00B1, // degree °, plus-minus ±
-    0x00D7, 0x00D8, // multiply ×, diameter Ø
+    0x00A0, 0x00FF, // Latin-1 Supplement (·, °, ±, ×, Ø, accented letters)
     0x03B8, 0x03B8, // Greek small letter theta θ
     0x03C6, 0x03C6, // Greek small letter phi φ
     0x2013, 0x2014, // en-dash, em-dash
+    0x2018, 0x201D, // curly quotes ‘ ’ “ ”
     0x2022, 0x2022, // bullet •
     0x2026, 0x2026, // ellipsis …
     0x2039, 0x203A, // single angle quotes ‹ ›
@@ -26,11 +26,9 @@ const CHROME_GLYPH_RANGES: &[u32] = &[
     0x2212, 0x2212, // minus −
     0x22EE, 0x22EE, // vertical ellipsis ⋮
     0x2300, 0x2300, // diameter ⌀
-    0x25B4, 0x25B4, // small up triangle ▴
-    0x25B8, 0x25B8, // small right triangle ▸
-    0x25BC, 0x25BC, // down triangle ▼
-    0x25BE, 0x25BE, // small down triangle ▾
-    0x2713, 0x2713, // check mark ✓
+    0x25A0, 0x25FF, // geometric shapes (■, □, ▴, ▸, ▼, ▾, ●, ○, ◆)
+    0x26A0, 0x26A1, // warning ⚠, high voltage ⚡
+    0x2713, 0x2718, // check/cross marks ✓ ✔ ✕ ✖ ✗ ✘
     0,
 ];
 pub(crate) fn font_raster_scale(request: &GuiFrameRequest) -> Result<f32, String> {
@@ -69,9 +67,9 @@ fn chrome_font_config(size_pixels: f32, glyph_ranges: FontGlyphRanges) -> FontCo
 }
 const UI_SYMBOL_FALLBACK_RANGES: &[u32] = &[
     0x22EE, 0x22EE, // vertical ellipsis ⋮
-    0x25B4, 0x25B4, // small up triangle ▴
-    0x25B8, 0x25B8, // small right triangle ▸
-    0x25BE, 0x25BE, // small down triangle ▾
+    0x25A0, 0x25FF, // geometric shapes (●, ○, ▴, ▸, ▾, ◆)
+    0x26A0, 0x26A1, // warning ⚠
+    0x2713, 0x2718, // check/cross marks ✓ ✕ ✗
     0,
 ];
 fn ui_symbol_fallback(size_pixels: f32) -> FontSource<'static> {
