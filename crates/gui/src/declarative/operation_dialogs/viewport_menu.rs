@@ -118,12 +118,22 @@ impl ViewportMenuUi {
         if is_new && crate::widget_abi::input_waits(ui) {
             return;
         }
-        let flicked = menu.and_then(|menu| self.flicked_action(state, menu, look));
         if self.opened.is_none() && token.is_none() {
             self.is_shown = false;
             return;
         }
+        self.show(ui, (state, look), (menu, is_new), actions);
         self.opened = token;
+    }
+
+    fn show(
+        &mut self,
+        ui: &Ui,
+        (state, look): (&GuiCommandState, &ViewportMenuLook<'_>),
+        (menu, is_new): (Option<&GuiViewportMenu>, bool),
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let flicked = menu.and_then(|menu| self.flicked_action(state, menu, look));
         let radial = menu.filter(|menu| shows_directions(state, menu, look));
         self.place(ui, is_new, radial);
         if is_new && flicked.is_none() {

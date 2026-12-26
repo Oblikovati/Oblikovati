@@ -229,6 +229,16 @@ impl SheetView {
             None => return centered_text(ui, area, "The sheet is not ready."),
         };
         let tool = (state.document == Some(drawing)).then_some(&state.sheet_tool);
+        self.show_scene(ui, (area, drawing, scene), tool, actions);
+    }
+
+    fn show_scene(
+        &mut self,
+        ui: &Ui,
+        (area, drawing, scene): (WorkspaceArea, u64, &SheetScene),
+        tool: Option<&GuiSheetTool>,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         self.follow_view_requests(tool, actions);
         let under_pointer = ui.is_window_hovered() && contains(area, ui.io().mouse_pos);
         if under_pointer {
