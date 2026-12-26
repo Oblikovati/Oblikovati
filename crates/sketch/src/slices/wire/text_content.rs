@@ -83,8 +83,28 @@ pub(super) fn current_style(text: &SketchText2D, parameters: &Parameters) -> Ske
     style
 }
 
-/// Apply the fields that an edit gives. The other fields stay, but new content without styles is
-/// plain text, because the old positions have no meaning in it.
+/// Take the new content and the new links; returns the links to parameters. New content without
+/// styles is plain text, because the old positions have no meaning in it.
+fn patch_content(
+    style: &mut SketchTextStyle,
+    mut bindings: Vec<SketchTextParameterBinding>,
+    args: &EditTextArgs,
+    parameters: &Parameters,
+) -> Result<Vec<SketchTextParameterBinding>, Error> {
+    if let Some(content) = args.text.as_deref() {
+        style.content.clone_from(content);
+        (style.formatting_runs, style.stacked_fractions) = (None, None);
+        style.linked_fields = None;
+        bindings.clear();
+    }
+    if let Some(fields) = args.linked_fields.as_deref() {
+        bindings = bindings_for(fields.as_deref(), parameters)?;
+        style.linked_fields.clone_from(fields);
+    }
+    Ok(bindings)
+}
+
+/// Apply the fields that an edit gives. The other fields stay.
 pub(super) fn edit(
     ctx: &mut SketchWireContext<'_>,
     sketch: DocumentSketchId,
@@ -93,27 +113,16 @@ pub(super) fn edit(
     let id = SketchEntityId(args.entity_id);
     let mut geometry = clone_geom(ctx, sketch)?;
     let text = geometry.text(id).map_err(refused)?.clone();
-    let mut style = current_style(&text, &ctx.host.parameters);
-    let mut bindings = text.parameter_bindings;
-    if let Some(content) = args.text.as_deref() {
-        style.content.clone_from(content);
-        (style.formatting_runs, style.stacked_fractions) = (None, None);
-        style.linked_fields = None;
-        bindings.clear();
-    }
-    if let Some(fields) = args.linked_fields.as_deref() {
-        bindings = bindings_for(fields.as_deref(), &ctx.host.parameters)?;
-        style.linked_fields.clone_from(fields);
-    }
+    let parameters = &ctx.host.parameters;
+    let mut style = current_style(&text, parameters);
+    let bindings = patch_content(&mut style, text.parameter_bindings, args, parameters)?;
     patch_layout(&mut style, args);
     patch_metrics(&mut style, args, &ctx.units)?;
-    geometry
-        .set_bound_text_style(id, style, bindings)
-        .map_err(refused)?;
+    let changed = geometry.set_bound_text_style(id, style, bindings);
+    changed.map_err(refused)?;
     let style = geometry.text(id).map_err(refused)?.style.clone();
-    ctx.sketches
-        .replace_geometry(sketch, geometry)
-        .map_err(refused)?;
+    let stored = ctx.sketches.replace_geometry(sketch, geometry);
+    stored.map_err(refused)?;
     Ok(style)
 }
 

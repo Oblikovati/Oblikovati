@@ -65,40 +65,45 @@ pub(super) fn step_fields(recipe: &SketchToolRecipe) -> impl Iterator<Item = &'s
 /// The sizes that the picks give, with the field of each size. The last pick can be the pointer.
 pub(super) fn picked_sizes(kind: SketchToolKind, points: &[ToolPoint]) -> Vec<(&'static str, f64)> {
     use SketchToolKind as K;
-    // Each segment of a line chain has its own sizes.
-    let first = match kind {
-        K::Line => points.len().saturating_sub(2),
-        _ => 0,
-    };
-    let [start, end, ..] = &points[first..] else {
+    let [start, end, ..] = sized_picks(kind, points) else {
         return Vec::new();
     };
-    let offset = [end.at[0] - start.at[0], end.at[1] - start.at[1]];
-    let reach = offset[0].hypot(offset[1]);
-    let sides = |share: f64| {
-        let [width, height] = offset.map(|side| side.abs() * share);
-        vec![("primary", width), ("secondary", height)]
-    };
-    match (kind, aimed_share(kind)) {
-        (K::Rectangle, _) => sides(1.0),
-        (K::CenterRectangle, _) => sides(2.0),
-        (K::Circle | K::Polygon | K::Ellipse, _) => vec![("primary", reach)],
-        (K::Line, _) => vec![("primary", reach), ("angle", offset[1].atan2(offset[0]))],
-        (K::ThreePointArc, _) if points.len() > 2 => {
-            vec![(
-                "secondary",
-                radius_through([start.at, end.at], points[2].at),
-            )]
-        }
-        (_, Some(share)) => match points.get(2) {
-            Some(side) => vec![("secondary", width_at(kind, [start.at, end.at], side.at))],
-            None => vec![
-                ("primary", reach / share),
-                ("angle", offset[1].atan2(offset[0])),
-            ],
-        },
+    let base = [start.at, end.at];
+    let third = points.get(2).map(|point| point.at);
+    match (kind, aimed_share(kind), third) {
+        (K::Rectangle, ..) => side_sizes(base, 1.0),
+        (K::CenterRectangle, ..) => side_sizes(base, 2.0),
+        (K::Circle | K::Polygon | K::Ellipse, ..) => vec![aimed_sizes(base, 1.0)[0]],
+        (K::Line, ..) => aimed_sizes(base, 1.0).into(),
+        (K::ThreePointArc, _, Some(on_arc)) => vec![("secondary", radius_through(base, on_arc))],
+        (_, Some(_), Some(side)) => vec![("secondary", width_at(kind, base, side))],
+        (_, Some(share), None) => aimed_sizes(base, share).into(),
         _ => Vec::new(),
     }
+}
+
+/// Each segment of a line chain has its own sizes, thus only its last two picks count.
+fn sized_picks(kind: SketchToolKind, points: &[ToolPoint]) -> &[ToolPoint] {
+    match kind {
+        SketchToolKind::Line => &points[points.len().saturating_sub(2)..],
+        _ => points,
+    }
+}
+
+/// The width and the height between two corners, or `share` times as much from a center.
+fn side_sizes([start, end]: [[f64; 2]; 2], share: f64) -> Vec<(&'static str, f64)> {
+    let [width, height] = [end[0] - start[0], end[1] - start[1]].map(|side| side.abs() * share);
+    vec![("primary", width), ("secondary", height)]
+}
+
+/// The length and the direction between two picks, which show only `share` of the length.
+fn aimed_sizes([start, end]: [[f64; 2]; 2], share: f64) -> [(&'static str, f64); 2] {
+    let offset = [end[0] - start[0], end[1] - start[1]];
+    let reach = offset[0].hypot(offset[1]);
+    [
+        ("primary", reach / share),
+        ("angle", offset[1].atan2(offset[0])),
+    ]
 }
 
 /// The full width of a shape that has its axis on `line` and its side at `side`.
@@ -182,16 +187,26 @@ fn check_sizes(
     sketch: &Sketch2D,
     sheet: &ParameterSheet,
 ) -> SketchPickCheck {
-    if before.points.is_empty() || uses_contract(before.kind) || !draws_shape(before) {
+    let has_sizes = !before.points.is_empty()
+        && !uses_contract(before.kind)
+        && draws_shape(before)
+        && sizes_have_steps(before.kind);
+    if !has_sizes {
         return SketchPickCheck::Fits;
     }
-    if !sizes_have_steps(before.kind) {
-        return SketchPickCheck::Fits;
+    match check_typed_sizes(before, sheet) {
+        SketchPickCheck::Fits => check_shape(before, after, sketch, sheet),
+        typed => typed,
     }
-    let typed = check_typed_sizes(before, sheet);
-    if typed != SketchPickCheck::Fits {
-        return typed;
-    }
+}
+
+/// The shape of `after` must have a size when the pick is done.
+fn check_shape(
+    before: &SketchToolRecipe,
+    after: &SketchToolRecipe,
+    sketch: &Sketch2D,
+    sheet: &ParameterSheet,
+) -> SketchPickCheck {
     let refused = |reason| SketchPickCheck::Refused {
         field: None,
         reason,
