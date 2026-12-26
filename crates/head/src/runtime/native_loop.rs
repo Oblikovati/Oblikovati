@@ -6,6 +6,9 @@
 #[allow(unsafe_code)]
 pub(super) mod addin_bridge;
 mod clients;
+pub(super) mod drawing_accessibility;
+pub(super) mod drawing_windows;
+mod model_pictures;
 mod platform;
 pub(super) mod previews;
 
@@ -13,8 +16,8 @@ use self::{
     addin_bridge::{NativeAddInBridge, WindowSurface, WindowWake},
     clients::AutomationClients,
     platform::{
-        PlatformAccessibility, next_accessibility_request, open_native_viewport,
-        update_accessibility,
+        PlatformAccessibility, follow_window_focus, next_accessibility_request,
+        open_native_viewport, update_accessibility,
     },
 };
 use super::{DesktopRuntime, view_upload::upload_viewport_state};
@@ -46,7 +49,8 @@ pub fn run_desktop_documents_with_automation(
     listen: Option<&str>,
 ) -> Result<HeadSummary, String> {
     let mut desktop = init_desktop_runtime(documents)?;
-    let (mut ctx, wake, _viewport_runtime) = NativeLoopContext::open(&desktop)?;
+    let (mut ctx, wake) = NativeLoopContext::open(&desktop)?;
+    desktop.frame.takes_pictures = true;
     if let Ok(initial_extent) = ctx.view.drawable_extent() {
         desktop.sync_window_extent(initial_extent);
     }
@@ -74,6 +78,7 @@ fn init_desktop_runtime(
         .with_prompt_prefs_path(super::prompt_preferences::resolve_native_persist_path())?;
     desktop.start_producer_digest();
     desktop.open_initial_paths(documents)?;
+    desktop.run_startup_action()?;
     desktop.run_startup_update_check_if_enabled();
     Ok(desktop)
 }
@@ -84,13 +89,14 @@ struct NativeLoopContext {
     compiler: GuiFrameCompiler,
     textures: oblikovati_gui::GuiTextureResources,
     state: LoopState,
+    drawings: drawing_windows::DrawingWindows,
+    /// The last field: the views close before their renderer.
+    renderer: ViewportRuntime,
 }
 
 impl NativeLoopContext {
-    fn open(
-        desktop: &DesktopRuntime<NativeDocumentFiles>,
-    ) -> Result<(Self, ViewportWake, ViewportRuntime), String> {
-        let (view, accessibility, wake, runtime) = open_native_viewport()?;
+    fn open(desktop: &DesktopRuntime<NativeDocumentFiles>) -> Result<(Self, ViewportWake), String> {
+        let (view, accessibility, wake, renderer) = open_native_viewport()?;
         let textures = desktop.shell().resources().clone();
         let compiler = GuiFrameCompiler::with_resources(&textures)?;
         let ctx = Self {
@@ -99,8 +105,10 @@ impl NativeLoopContext {
             compiler,
             textures,
             state: LoopState::new(),
+            drawings: drawing_windows::DrawingWindows::default(),
+            renderer,
         };
-        Ok((ctx, wake, runtime))
+        Ok((ctx, wake))
     }
 
     fn run(
@@ -126,6 +134,7 @@ impl NativeLoopContext {
         sync_live_viewport_camera(desktop, &self.view);
         clients.answer(self, desktop, addins);
         clients.publish(&addins.poll(desktop, self)?);
+        clients.tell_all(&addins.take_changes());
         pump_window_events(desktop, &mut self.view, &mut self.accessibility)?;
         #[cfg(target_os = "macos")]
         drain_macos_lifecycle(desktop);
@@ -162,15 +171,20 @@ impl NativeLoopContext {
         let extent = self.view.drawable_extent()?;
         let scale = [self.view.backing_scale(), self.view.backing_scale()];
         desktop.frame.window_maximized = self.view.window_maximized()?;
-        let gui_output = desktop.step_frame(extent, scale, self.state.elapsed_dt())?;
+        let elapsed = self.state.elapsed_dt();
+        let gui_output = desktop.step_frame(extent, scale, elapsed)?;
         if let Some(action) = gui_output.window_action {
             self.view.window_action(viewport_window_action(action))?;
         }
         self.refresh_compiler_resources(&gui_output.draws.resources)?;
+        desktop.draw_requested_pictures(&self.renderer);
+        desktop.draw_window_tiles(&self.renderer);
         upload_viewport_state(&mut self.view, desktop, &mut self.state.last_title)?;
-        update_accessibility(&mut self.accessibility, &self.view, desktop, extent)?;
+        let semantics = desktop.frame_semantics(extent);
+        update_accessibility(&mut self.accessibility, &self.view, semantics, true)?;
         self.state.summary.attempts = self.state.summary.attempts.saturating_add(1);
         let presented = self.submit_and_present(desktop, &gui_output.draws);
+        self.drawings.step(desktop, &self.renderer, elapsed);
         // The window can become hidden during the frame. That ended the application (#4308).
         if self.view.is_presentable() {
             presented
@@ -269,12 +283,7 @@ fn pump_window_events(
     accessibility: &mut PlatformAccessibility,
 ) -> Result<(), String> {
     for event in view.poll_events(EVENT_POLL_LIMIT)? {
-        #[cfg(target_os = "macos")]
-        if let oblikovati_viewport::ViewportEvent::Focus(focused) = event
-            && let Some(adapter) = accessibility.as_mut()
-        {
-            adapter.set_focus(focused);
-        }
+        follow_window_focus(accessibility, &event);
         desktop.push_viewport_event(event);
     }
     drain_accessibility_requests(desktop, view, accessibility)

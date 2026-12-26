@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The ordered authored circle sections of an independent Loft solid.
 use super::{FeatureReadFootprint, FeatureReadKey, work_geometry::WorkGeometryEvaluation};
+#[path = "sketch_loft_sections.rs"]
+mod sections;
 #[path = "sketch_loft_spatial.rs"]
 mod spatial;
 use crate::{document_sketch::DocumentSketchId, history::DocumentSnapshot, sketch::SketchEntityId};
+pub(crate) use sections::ResolvedLoft;
+pub use sections::{
+    ResolvedLoftProfile, ResolvedProfileLoft, SketchLoftProfile, SketchLoftSections,
+};
 
 /// An exact authored circle in its source sketch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -117,7 +123,7 @@ pub struct LoftPlacedCircle {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SketchLoftRecipe {
-    pub sections: [SketchLoftSection; 2],
+    pub sections: SketchLoftSections,
     #[serde(default, skip_serializing_if = "SketchLoftOutput::is_solid")]
     pub output: SketchLoftOutput,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -203,13 +209,17 @@ impl SketchLoftDefinition {
                 "Loft sections {sections:?}: expected two distinct, named sketch circles"
             ));
         }
-        Ok(Self(SketchLoftRecipe {
+        Ok(Self::with_sections(sections.into()))
+    }
+
+    fn with_sections(sections: SketchLoftSections) -> Self {
+        Self(SketchLoftRecipe {
             sections,
             output: SketchLoftOutput::Solid,
             center_line: None,
             placed: None,
             takeoff: None,
-        }))
+        })
     }
 
     /// Restore ordered section IDs from a persisted recipe.
@@ -222,7 +232,11 @@ impl SketchLoftDefinition {
     /// # }
     /// ```
     pub fn from_recipe(recipe: SketchLoftRecipe) -> Result<Self, String> {
-        let mut loft = Self::new(recipe.sections)?.with_output(recipe.output);
+        let loft = match recipe.sections {
+            SketchLoftSections::Circles(circles) => Self::new(circles)?,
+            SketchLoftSections::Profiles(profiles) => Self::from_profiles(profiles)?,
+        };
+        let mut loft = loft.with_output(recipe.output);
         if let Some(path) = recipe.center_line {
             loft = loft.with_center_line(path)?;
         }
@@ -254,13 +268,10 @@ impl SketchLoftDefinition {
     /// # }
     /// ```
     pub fn with_center_line(mut self, path: SketchLoftCenterLine) -> Result<Self, String> {
+        self.0.sections.circles()?;
         if path.sketch.0 == 0
             || path.line.0 == 0
-            || self
-                .0
-                .sections
-                .iter()
-                .any(|section| section.sketch == path.sketch)
+            || self.0.sections.sketches().contains(&path.sketch)
         {
             return Err(format!(
                 "Loft center line {path:?}: expected a named line in a separate sketch"
@@ -304,6 +315,7 @@ impl SketchLoftDefinition {
     /// ```
     pub fn with_takeoff(mut self, takeoff: Option<LoftTakeoffCondition>) -> Result<Self, String> {
         if let Some(condition) = takeoff {
+            self.0.sections.circles()?;
             if self.0.output != SketchLoftOutput::Surface || self.0.center_line.is_some() {
                 return Err(
                     "A weighted takeoff requires a two-section Loft surface without a guide."
@@ -328,8 +340,8 @@ impl SketchLoftDefinition {
     pub fn source_sketches(&self) -> impl Iterator<Item = DocumentSketchId> + '_ {
         self.0
             .sections
-            .iter()
-            .map(|section| section.sketch)
+            .sketches()
+            .into_iter()
             .chain(self.0.center_line.map(|path| path.sketch))
     }
 
@@ -339,7 +351,7 @@ impl SketchLoftDefinition {
     /// ```ignore
     /// # use oblikovati_part::feature::sketch_loft::SketchLoftDefinition;
     /// # fn inspect(loft: &SketchLoftDefinition) {
-    /// let _sections = loft.recipe().sections;
+    /// let _sections = &loft.recipe().sections;
     /// # }
     /// ```
     pub fn recipe(&self) -> &SketchLoftRecipe {
@@ -390,7 +402,7 @@ impl SketchLoftDefinition {
         snapshot: &DocumentSnapshot,
         datums: &WorkGeometryEvaluation,
     ) -> Result<ResolvedSketchLoft, String> {
-        let [first, last] = self.0.sections;
+        let [first, last] = self.0.sections.circles()?;
         let center_line = self
             .0
             .center_line

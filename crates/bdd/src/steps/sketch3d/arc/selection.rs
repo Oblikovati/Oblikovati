@@ -2,11 +2,11 @@
 //! Selection switching, overlap chooser, right-click hover, and fixture steps for 3D Sketch Arc (#4303).
 
 use super::live::{
-    add_arc_mm, add_line_mm, assert_a11y_absent, assert_a11y_contains, assert_widget_visible,
-    click_control, click_viewport, count_kind, ensure_active_sketch3d,
-    open_fixture_and_enter_sketch3d, record_entity_baseline, right_click_viewport, tap_key_checked,
-    verify_frame,
+    add_arc_mm, add_line_mm, assert_a11y_absent, assert_a11y_contains, click_control,
+    click_viewport, count_kind, ensure_active_sketch3d, open_fixture_and_enter_sketch3d,
+    record_entity_baseline, right_click_viewport, tap_key_checked, verify_frame,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::SKETCH3_D_ENTITY_ARC;
@@ -88,7 +88,7 @@ fn compact_pick_cue_point(world: &mut BddWorld) {
 
 #[when("the user opens the selection chooser")]
 fn open_selection_chooser(world: &mut BddWorld) {
-    click_control(world, "Select Other");
+    click_control(world, "Show candidates");
 }
 
 #[then("the chooser lists a Point followed by a Curve in the active 3D sketch")]
@@ -142,13 +142,15 @@ fn right_click_arc_endpoint(world: &mut BddWorld) {
 }
 
 #[then("the context menu offers Select Other for the overlapping endpoint and curve")]
-fn menu_offers_select_other(world: &mut BddWorld) {
-    assert_widget_visible(world, "Select Other");
+fn menu_offers_select_other(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the context menu offers Select Other for the overlapping endpoint and curve",
+    );
 }
 
 #[when("the user chooses Select Other and expands its candidate list")]
 fn choose_select_other(world: &mut BddWorld) {
-    click_control(world, "Select Other");
+    click_control(world, "Show candidates");
 }
 
 #[when("the user chooses the Point candidate and right-clicks empty viewport space")]
@@ -179,8 +181,8 @@ fn right_click_arc_body(world: &mut BddWorld) {
 
 #[then("the arc body appears in the hover color under the pointer")]
 #[then("the arc curve is highlighted green under the pointer")]
-fn arc_body_hovered_green(world: &mut BddWorld) {
-    verify_frame(world, "arc-body-hovered");
+fn arc_body_hovered_green(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 fn open_prepared_spatial_arc_fixture(world: &mut BddWorld, with_constrained_line: bool) {
@@ -222,24 +224,15 @@ fn editing_3d_sketch_idle(world: &mut BddWorld) {
 #[given(expr = "geometric constraint glyphs are {word}")]
 #[when(expr = "geometric constraint glyphs are {word}")]
 fn set_constraint_glyphs_visibility(world: &mut BddWorld, visibility: String) {
-    let want_shown = matches!(visibility.as_str(), "shown" | "visible");
-    let label = if want_shown {
-        "Show All Constraints"
-    } else {
-        "Hide All Constraints"
-    };
-    if world.find_widget(label).is_ok() {
-        click_control(world, label);
-    }
+    let shown = matches!(visibility.as_str(), "shown" | "visible");
+    let key = if shown { "F8" } else { "F9" };
+    world.tap_key(key).expect("key of the glyphs");
 }
 
 #[then(expr = "the geometric constraint glyphs are {word}")]
 fn assert_constraint_glyphs_visibility(world: &mut BddWorld, visibility: String) {
-    if visibility == "shown" {
-        assert_a11y_contains(world, "Constraints");
-    } else {
-        assert_a11y_absent(world, "Constraint Glyph");
-    }
+    let shown = matches!(visibility.as_str(), "shown" | "visible");
+    crate::steps::sketch3d::marks::are_shown(world, shown);
 }
 
 #[given("no displayed constraint glyph overlaps the arc endpoint at the captured pick location")]
@@ -250,7 +243,7 @@ fn no_constraint_overlaps_arc_endpoint(world: &mut BddWorld) {
 #[when("the user clicks the arc endpoint and opens the selection candidate list")]
 fn click_endpoint_and_open_candidates(world: &mut BddWorld) {
     click_viewport(world, -40, 0);
-    click_control(world, "Select Other");
+    click_control(world, "Show candidates");
 }
 
 #[then("Center Point is not checked")]

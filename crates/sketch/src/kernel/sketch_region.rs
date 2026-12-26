@@ -9,7 +9,6 @@ use crate::kernel::planar_curve::{
 use crate::sketch::{Sketch2D, SketchEntityId};
 use martensite_tkbo::{bop_algo::BuilderFace, brep_algo_api::BRepAlgoAPIBuilderAlgo};
 use martensite_tkbrep::{
-    brep::BRepTool,
     topexp,
     topods::{Edge, Shape, edge, face},
     toptools::IndexedMapOfShape,
@@ -17,11 +16,7 @@ use martensite_tkbrep::{
 use martensite_tkernel::{ncollection::List, standard::Failure};
 use martensite_tkg3d::top_abs::{Orientation, ShapeEnum, State};
 use martensite_tkgeombase::gprop::GProps;
-use martensite_tkmath::{
-    gp::{Axis2, Circle3, Direction3, Ellipse3, Plane3, Point2, Point3},
-    poly::mesh_purpose,
-};
-use martensite_tkmesh::brep_mesh::{BRepMeshDiscretRoot, BRepMeshIncrementalMesh};
+use martensite_tkmath::gp::{Axis2, Circle3, Direction3, Ellipse3, Plane3, Point2, Point3};
 use martensite_tktopalgo::{
     brep_builder_api::{BRepBuilderAPIMakeEdge, BRepBuilderAPIMakeFace},
     brep_gprop::BRepGProp,
@@ -37,12 +32,11 @@ pub struct SketchRegionMeasure {
     pub perimeter: f64,
     pub centroid: [f64; 2],
 }
-/// One picked bounded region with centroidal second moments `[ixx, iyy, ixy]` and 2D fill triangles.
+/// One picked bounded region with centroidal second moments `[ixx, iyy, ixy]`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SketchRegionPick {
     pub measure: SketchRegionMeasure,
     pub inertia: [f64; 3],
-    pub triangles: Vec<[[f64; 2]; 3]>,
 }
 /// A region could not be built; the text names the input and what was expected.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -204,7 +198,6 @@ fn pick_region(area: &Shape) -> Result<SketchRegionPick, SketchRegionFailure> {
     let ixx = matrix.value(1, 1)?;
     let iyy = matrix.value(2, 2)?;
     let ixy = -matrix.value(1, 2)?;
-    let triangles = planar_face_triangles(area)?;
     Ok(SketchRegionPick {
         measure: SketchRegionMeasure {
             area: surface.mass(),
@@ -212,30 +205,7 @@ fn pick_region(area: &Shape) -> Result<SketchRegionPick, SketchRegionFailure> {
             centroid: [center.x(), center.y()],
         },
         inertia: [ixx, iyy, ixy],
-        triangles,
     })
-}
-
-fn planar_face_triangles(area: &Shape) -> Result<Vec<[[f64; 2]; 3]>, SketchRegionFailure> {
-    let mesher = BRepMeshIncrementalMesh::with_shape(area, 0.05, false, 0.25, false)?;
-    if !mesher.is_done() || mesher.get_status_flags() != 0 {
-        return Err(SketchRegionFailure(
-            "region face: kernel meshing failed".into(),
-        ));
-    }
-    let (handle, loc) = BRepTool::triangulation(&face(area)?, mesh_purpose::NONE)?;
-    let tri = handle
-        .get()
-        .ok_or_else(|| SketchRegionFailure("region face: expected planar triangulation".into()))?;
-    let transform = loc.transformation();
-    let mut out = Vec::with_capacity(tri.nb_triangles() as usize);
-    for idx in 1..=tri.nb_triangles() {
-        let (i1, i2, i3) = tri.triangle(idx)?.get();
-        let p = |i| tri.node(i).map(|n| n.transformed(transform));
-        let (p1, p2, p3) = (p(i1)?, p(i2)?, p(i3)?);
-        out.push([[p1.x(), p1.y()], [p2.x(), p2.y()], [p3.x(), p3.y()]]);
-    }
-    Ok(out)
 }
 fn profile_edges(
     sketch: &Sketch2D,

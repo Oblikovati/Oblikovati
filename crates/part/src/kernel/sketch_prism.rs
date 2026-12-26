@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 mod boundary;
+mod bounding_curves;
 pub(crate) mod intersecting;
 mod intersecting_cells;
 mod open_chains;
@@ -9,8 +10,11 @@ mod profile_offset;
 mod profile_pick;
 mod region_cache;
 mod region_outline;
+mod region_point;
+mod region_properties;
 pub mod regions;
 pub(crate) use region_outline::{sketch_region_count, sketch_region_outline};
+pub(crate) use region_point::sketch_region_point;
 pub(crate) mod thin_profile;
 mod thin_profile_emit;
 mod thin_profile_geom;
@@ -20,14 +24,12 @@ pub use open_chains::discover_open_sketch_chains;
 #[cfg(test)]
 pub use profile_offset::offset_sketch_profile;
 
+pub use region_properties::{SketchRegionProperties, certified_sketch_region_properties};
 pub use regions::{
     SketchRegionBoundary, certified_sketch_regions_with_policy, pick_sketch_region_index,
 };
 #[cfg(test)]
-pub use regions::{
-    SketchRegionCurveUse, certified_sketch_region_measures, certified_sketch_regions,
-    pick_sketch_region,
-};
+pub use regions::{SketchRegionCurveUse, certified_sketch_regions, pick_sketch_region};
 pub(crate) mod certified;
 mod incidence;
 pub(crate) mod profile_extent;

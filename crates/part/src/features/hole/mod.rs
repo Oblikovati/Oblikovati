@@ -3,12 +3,17 @@
 
 mod clearance;
 mod edit;
+mod fields;
 mod panel;
+mod placement;
 mod shown;
 mod wire_add;
 
 use crate::features::panel_values::{face_values, length_value};
-pub(crate) use panel::panel_request;
+pub(crate) use fields::{SEAT, TERMINATION, bore_note, is_shown, refusal};
+pub(crate) use panel::{add_seat, add_termination, panel_request};
+pub(crate) use placement::{extent, placement_face, position, seat};
+pub(crate) use shown::{extent as extent_values, seat as seat_values};
 pub(crate) use wire_add::wire_add;
 
 use self::edit::apply_edit;
@@ -20,14 +25,13 @@ use crate::{
         part::PartFeatureDefinition,
     },
     features::{
-        spec::{InitialPanelValues, PartSliceMeta, PartSliceSpec, panel_map, sel_val},
+        spec::{InitialPanelValues, PartSliceMeta, PartSliceSpec, panel_map},
         wire_helpers::{
             ResolvedPlaneRef,
             dto::{decode_wire_ref, json_selector_str, owner_body_for_face},
-            origin_plane_ref, resolve_origin_or_work_plane, scalar, wire_err,
+            resolve_origin_or_work_plane, scalar, wire_err,
         },
     },
-    kernel::body_queries::hex_key,
 };
 use oblikovati_api::{
     types::LARGE_ICON_BUTTON,
@@ -38,6 +42,8 @@ use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
 use serde_json::Value;
 
+pub(crate) const COMMAND: &str = "Modify.Hole";
+
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Hole feature"),
     WireEndpoint::host_command(METHOD_FEATURES_EDIT, "Edit a Hole feature"),
@@ -46,7 +52,7 @@ const WIRE: &[WireEndpoint] = &[
 
 pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
-        command_id: "Modify.Hole",
+        command_id: COMMAND,
         label: "Hole",
         tab: "3D Model",
         category: "Modify",
@@ -62,7 +68,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
         supports_dim_input: true,
         wire_endpoints: WIRE,
     },
-    sections: panel::SECTIONS,
+    sections: fields::SECTIONS,
     primary_quantity_id: Some("diameter"),
     require_positive_primary: true,
     hydrate_edit,
@@ -79,27 +85,11 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
     let mut values = panel_map([
         ("placement", face_values(std::slice::from_ref(&r.face))),
         ("diameter", length_value(&r.diameter, doc)),
-        (
-            "termination_surface",
-            sel_val(hole_termination_surface_tags(&r.extent)),
-        ),
     ]);
     values.extend(shown::extent(&r.extent, doc));
     values.extend(shown::bore(&r.options));
     values.extend(shown::seat(&r.options.seat, doc));
     values
-}
-
-fn hole_termination_surface_tags(extent: &HoleExtent) -> Vec<String> {
-    let HoleExtent::ToSurface(surface) = extent else {
-        return Vec::new();
-    };
-    let tag = match surface {
-        HoleTerminationSurface::OriginPlane(plane) => origin_plane_ref(*plane).into(),
-        HoleTerminationSurface::WorkPlane(id) => format!("plane/{}", id.0),
-        HoleTerminationSurface::Face(key) => format!("face:{}", hex_key(key)),
-    };
-    vec![tag]
 }
 
 fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {
@@ -266,5 +256,7 @@ fn resolve_body_face_key(
     })
 }
 
+#[cfg(test)]
+mod panel_tests;
 #[cfg(test)]
 mod tests;

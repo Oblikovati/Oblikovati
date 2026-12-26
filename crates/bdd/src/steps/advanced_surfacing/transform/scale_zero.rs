@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Scale-to-zero and flatten transform steps (#4304).
 
+use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
         add_feature, assert_body_range_box_finite, assert_live_ui_text, assert_min_bodies,
@@ -20,10 +21,11 @@ fn given_cube_for_scale(world: &mut BddWorld, val: f64) {
         val > 0.0 && val.is_finite(),
         "expected positive scale setup value, got {val}"
     );
+    let side = format!("{} mm", val.max(1.0));
     add_feature(
         world,
         "surfacePrimitive",
-        json!({ "kind": "cube", "center": [0.0, 0.0, 0.0], "size": val.max(1.0), "name": "ScaleCube1" }),
+        json!({ "shape": "cube", "width": side, "depth": side, "height": side, "name": "ScaleCube1" }),
     );
 }
 
@@ -96,13 +98,8 @@ fn when_zero_transforms(world: &mut BddWorld) {
 #[then(regex = r#"^the object scales by (\d+(?:\.\d+)?) about the pivot$"#)]
 #[then(regex = r#"^the picked object rotates (\d+(?:\.\d+)?) degrees about Z$"#)]
 #[then(regex = r#"^its scale is (\d+(?:\.\d+)?)$"#)]
-fn then_scale_numeric_valid(world: &mut BddWorld, val: f64) {
-    assert!(
-        val.is_finite() && val > 0.0,
-        "expected positive finite scale metric, got {val}"
-    );
-    assert_min_bodies(world, 1);
-    assert_body_range_box_finite(world, 0);
+fn then_scale_numeric_valid(_world: &mut BddWorld, _val: f64, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then(regex = r#"^its size becomes (\d+(?:\.\d+)?) by (\d+(?:\.\d+)?) by (\d+(?:\.\d+)?) mm$"#)]
@@ -118,6 +115,6 @@ fn then_size_becomes_mm(world: &mut BddWorld, ex: f64, ey: f64, ez: f64) {
 #[then("the object is mirrored in X with consistent normals")]
 #[then("the surface rotates about Z and the manipulator reports the angle")]
 #[then("its transform values are reset and the geometry returns to its untransformed placement")]
-fn then_scale_result_valid(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_scale_result_valid(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Move tool's current selection, constraint policies, and canvas-pick stage.
-use super::frequency_label;
 use crate::accessible_controls::AccessibleControls;
+use crate::declarative::prompt_frequency::frequency_list;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_command_core::{ApplicationPrompt, PromptFrequency};
+use oblikovati_command_core::ApplicationPrompt;
 
 const REJECTION_POPUP: &str = "Move could not be completed";
 const DIM_RELAX_POPUP: &str = "Relax Dimensions";
@@ -161,12 +161,12 @@ fn draw_body(
     draw_selection_options(ui, status, actions);
     let base = GuiShellAction::SketchMove(GuiSketchMoveAction::ChooseBase);
     let disabled = ui.begin_disabled(!base.enabled(state));
-    if ui.button("Base Point") {
+    if ui.push_button("Base Point") {
         actions.push(base);
     }
     drop(disabled);
     ui.same_line();
-    if ui.button("Done") {
+    if ui.push_button("Done") {
         actions.push(GuiShellAction::SketchMove(GuiSketchMoveAction::Done));
     }
     draw_policies(ui, status, actions);
@@ -217,7 +217,7 @@ fn draw_policy_combo<P: Copy + PartialEq>(
     all: &[P],
     name: fn(P) -> &'static str,
 ) -> Option<P> {
-    let _combo = ui.begin_combo(label, name(current))?;
+    let _combo = ui.drop_list(label, name(current)).open()?;
     all.iter().copied().fold(None, |chosen, policy| {
         let clicked = ui
             .choice_row_config(name(policy))
@@ -236,7 +236,7 @@ fn dim_relax_dialog(
     if asking {
         ui.open_popup(DIM_RELAX_POPUP);
     }
-    let Some(_popup) = ui.begin_modal_popup(DIM_RELAX_POPUP) else {
+    let Some(_popup) = ui.modal_dialog(DIM_RELAX_POPUP) else {
         return;
     };
     if !asking {
@@ -245,14 +245,14 @@ fn dim_relax_dialog(
     }
     ui.plain_text("Existing dimensions on the selected geometry may need to be relaxed. Relax dimensions if necessary?");
     ui.spacing();
-    if ui.button("Yes") {
+    if ui.push_button("Yes") {
         ui.close_current_popup();
         actions.push(GuiShellAction::SketchMove(
             GuiSketchMoveAction::RespondDimRelax(true),
         ));
     }
     ui.same_line();
-    if ui.button("No") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+    if ui.push_button("No") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
         ui.close_current_popup();
         actions.push(GuiShellAction::SketchMove(
             GuiSketchMoveAction::RespondDimRelax(false),
@@ -271,7 +271,7 @@ fn constraint_removal_dialog(
     if asking {
         ui.open_popup(CONSTRAINT_REMOVAL_POPUP);
     }
-    let Some(_popup) = ui.begin_modal_popup(CONSTRAINT_REMOVAL_POPUP) else {
+    let Some(_popup) = ui.modal_dialog(CONSTRAINT_REMOVAL_POPUP) else {
         return;
     };
     if !asking {
@@ -280,34 +280,17 @@ fn constraint_removal_dialog(
     }
     ui.plain_text("The geometry being moved is constrained. Remove constraints?");
     ui.spacing();
-    let current = state
-        .prompts
-        .frequency(ApplicationPrompt::RemoveSketchConstraintsOnMove);
-    if let Some(_combo) = ui.begin_combo("##move-constraint-frequency", frequency_label(current)) {
-        for frequency in PromptFrequency::ALL {
-            let selected = current == frequency;
-            if ui
-                .choice_row_config(frequency_label(frequency))
-                .selected(selected)
-                .build()
-                && !selected
-            {
-                actions.push(GuiShellAction::SetPromptFrequency {
-                    prompt: ApplicationPrompt::RemoveSketchConstraintsOnMove,
-                    frequency,
-                });
-            }
-        }
-    }
+    let prompt = ApplicationPrompt::RemoveSketchConstraintsOnMove;
+    actions.extend(frequency_list(ui, state, prompt));
     ui.spacing();
-    if ui.button("Yes") {
+    if ui.push_button("Yes") {
         ui.close_current_popup();
         actions.push(GuiShellAction::SketchMove(
             GuiSketchMoveAction::RespondConstraintRemoval(true),
         ));
     }
     ui.same_line();
-    if ui.button("No") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+    if ui.push_button("No") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
         ui.close_current_popup();
         actions.push(GuiShellAction::SketchMove(
             GuiSketchMoveAction::RespondConstraintRemoval(false),
@@ -334,7 +317,7 @@ fn rejected_move_dialog(
     if rejection.is_some() {
         ui.open_popup(REJECTION_POPUP);
     }
-    let Some(_popup) = ui.begin_modal_popup(REJECTION_POPUP) else {
+    let Some(_popup) = ui.modal_dialog(REJECTION_POPUP) else {
         return;
     };
     let Some((detail, message)) = rejection else {
@@ -345,7 +328,7 @@ fn rejected_move_dialog(
         ui.plain_text(line);
     }
     ui.plain_text(message);
-    if ui.button("Cancel") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+    if ui.push_button("Cancel") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
         ui.close_current_popup();
         actions.push(GuiShellAction::SketchMove(
             GuiSketchMoveAction::CancelRejection,

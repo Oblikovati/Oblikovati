@@ -3,13 +3,14 @@
 //! clipping transitions on [`DesktopRuntime`] (#4307).
 
 use super::DesktopRuntime;
-use oblikovati_foundation::{ApplicationPrompt, DocumentId, Vec3};
+use oblikovati_foundation::{ApplicationPrompt, Defect, DocumentId, Vec3};
 use oblikovati_gui::{
     GuiSectionManipulationMode, GuiSectionStage, GuiSectionViewAction, GuiSectionViewMode,
     GuiSectionViewSession,
 };
 use oblikovati_viewport::{
-    SectionClipMode, SectionClipPlane, ViewClip, ViewportScene, clip_scene_with_section,
+    ClippedScene, SectionClipMode, SectionClipPlane, ViewClip, ViewportScene,
+    clip_scene_with_section,
 };
 use oblikovati_workspace::DocumentFiles;
 
@@ -84,11 +85,35 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    pub(super) fn clip_scene_for_active_section(&self, scene: ViewportScene) -> ViewportScene {
-        match self.active_section_clip() {
+    /// Apply the Section View, then the live clipping planes. Both can be active together.
+    pub(super) fn clip_display_scene(&mut self, scene: ViewportScene) -> ViewportScene {
+        let sectioned = match self.active_section_clip() {
             Some((mode, planes)) => clip_scene_with_section(&scene, mode, &planes),
-            None => scene,
+            None => ClippedScene {
+                scene,
+                defects: Vec::new(),
+            },
+        };
+        let viewed = self.clip_scene_for_design_view(sectioned);
+        let clipped = self.clip_scene_for_live_planes(viewed);
+        self.report_cap_defects(clipped.defects);
+        clipped.scene
+    }
+
+    /// The same cut comes again with each refresh, thus the user reads its message one time.
+    fn report_cap_defects(&mut self, defects: Vec<Defect>) {
+        if defects == self.frame.cap_defects {
+            return;
         }
+        if let Some(first) = defects.first() {
+            self.status_message = format!(
+                "The section has {} cut(s) without a cap: {}. Expected {}.",
+                defects.len(),
+                first.offending,
+                first.expected
+            );
+        }
+        self.frame.cap_defects = defects;
     }
 
     /// The regions that the active Section View keeps; one region without planes keeps all.

@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! `sketch.getCustomLineType` and `sketch.setCustomLineType`: line types from `.lin` files.
+
+use super::{SketchWireContext, decode_args, encode_reply, get_sketch, resolve_sketch_id};
+use crate::document_sketch::{PlacedSketch, SketchCustomLineType};
+use oblikovati_api::{Error, wire::*};
+
+/// The line types that need no file, with lengths of dashes, gaps, and dots.
+const STANDARD: &[(&str, &[f64])] = &[
+    ("CONTINUOUS", &[1.0]),
+    ("CENTER", &[1.25, -0.25, 0.25, -0.25]),
+    ("DASHED", &[0.5, -0.25]),
+    ("HIDDEN", &[0.25, -0.125]),
+    ("PHANTOM", &[1.25, -0.25, 0.25, -0.25, 0.25, -0.25]),
+    ("DOT", &[0.0, -0.25]),
+    ("DASHDOT", &[0.5, -0.25, 0.0, -0.25]),
+];
+
+pub(super) fn try_dispatch(
+    ctx: &mut SketchWireContext<'_>,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
+    Some(match method {
+        METHOD_SKETCH_GET_CUSTOM_LINE_TYPE => get(ctx, request),
+        METHOD_SKETCH_SET_CUSTOM_LINE_TYPE => set(ctx, request),
+        _ => return None,
+    })
+}
+
+fn get(ctx: &SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: SketchArgs = decode_args(METHOD_SKETCH_GET_CUSTOM_LINE_TYPE, request)?;
+    encode_reply(&loaded(get_sketch(ctx.sketches, args.sketch_index)?))
+}
+
+fn loaded(sketch: &PlacedSketch) -> SketchCustomLineTypeResult {
+    let line_type = sketch.drafting().custom_line_type.clone();
+    line_type.map_or_else(SketchCustomLineTypeResult::default, |found| {
+        SketchCustomLineTypeResult {
+            loaded: true,
+            line_type_name: found.name,
+            full_file_name: found.file,
+            pattern: Some(found.pattern),
+        }
+    })
+}
+
+fn set(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: SetSketchCustomLineTypeArgs =
+        decode_args(METHOD_SKETCH_SET_CUSTOM_LINE_TYPE, request)?;
+    let sketch = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
+    let name = args.line_type_name.trim();
+    let known = &get_sketch(ctx.sketches, args.sketch_index)?
+        .drafting()
+        .custom_line_type;
+    if !args.replace_existing && known.as_ref().is_some_and(|known| known.name == name) {
+        return Err(Error(format!(
+            "lineTypeName {name:?} is loaded already: expected another name, or replaceExisting true"
+        )));
+    }
+    let line_type = SketchCustomLineType {
+        name: name.to_owned(),
+        pattern: pattern_of(args.full_file_name.trim(), name)?,
+        file: args.full_file_name,
+    };
+    let stored = ctx.sketches.set_custom_line_type(sketch, line_type);
+    stored.map_err(|cause| Error(cause.to_string()))?;
+    encode_reply(&loaded(get_sketch(ctx.sketches, args.sketch_index)?))
+}
+
+fn pattern_of(file: &str, name: &str) -> Result<Vec<f64>, Error> {
+    if name.is_empty() {
+        return Err(Error(format!(
+            "lineTypeName {name:?}: expected non-empty linetype name"
+        )));
+    }
+    if file.is_empty() {
+        return standard_pattern(name);
+    }
+    let content = std::fs::read_to_string(file).map_err(|cause| {
+        Error(format!(
+            "fullFileName {file:?}: expected a .lin file: {cause}"
+        ))
+    })?;
+    pattern_in(&content, name)?.ok_or_else(|| {
+        Error(format!(
+            "lineTypeName {name:?}: expected a definition in {file:?}"
+        ))
+    })
+}
+
+fn standard_pattern(name: &str) -> Result<Vec<f64>, Error> {
+    let mut known = STANDARD.iter();
+    let found = known.find(|(standard, _)| standard.eq_ignore_ascii_case(name));
+    found.map(|(_, pattern)| pattern.to_vec()).ok_or_else(|| {
+        let names: Vec<_> = STANDARD.iter().map(|(standard, _)| *standard).collect();
+        Error(format!(
+            "lineTypeName {name:?} without a file: expected one of {}",
+            names.join(", ")
+        ))
+    })
+}
+
+/// The pattern below the header line `*NAME,description`.
+fn pattern_in(content: &str, name: &str) -> Result<Option<Vec<f64>>, Error> {
+    let mut lines = content.lines().map(str::trim);
+    let is_header = |line: &str| {
+        let header = line
+            .strip_prefix('*')
+            .and_then(|rest| rest.split(',').next());
+        header.is_some_and(|found| found.trim().eq_ignore_ascii_case(name))
+    };
+    if !lines.any(is_header) {
+        return Ok(None);
+    }
+    let mut pattern = lines.filter(|line| !line.is_empty() && !line.starts_with(";;"));
+    let pattern = pattern.next().unwrap_or_default();
+    let lengths = pattern.strip_prefix("A,").or(pattern.strip_prefix("a,"));
+    let lengths = lengths.ok_or_else(|| not_a_pattern(name, pattern))?;
+    let lengths = lengths
+        .split(',')
+        .map(|length| length.trim().parse::<f64>());
+    let lengths = lengths.collect::<Result<Vec<_>, _>>();
+    lengths.map(Some).map_err(|_| not_a_pattern(name, pattern))
+}
+
+fn not_a_pattern(name: &str, line: &str) -> Error {
+    Error(format!(
+        "line type {name:?}, pattern {line:?}: expected \"A,\" and lengths, such as A,.5,-.25"
+    ))
+}

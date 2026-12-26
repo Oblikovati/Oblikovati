@@ -39,6 +39,13 @@ fn command_window_model_browser_and_gui_frame_engine_run_full_declarative_frame(
     cmd_win.handle_escape(&mut evs);
     assert_eq!(evs, [DeclarativeGuiEvent::EscapeCommandLine]);
 
+    // Scenario ellipse-12: a key in the viewport started this text, thus one Escape ends the tool.
+    evs.clear();
+    cmd_win.apply_route_decision(&RouteDecision::BeginCommandTyping { seed: Some('8') });
+    cmd_win.handle_escape(&mut evs);
+    assert_eq!(evs, [DeclarativeGuiEvent::EscapeCommandLine]);
+    assert!(cmd_win.input().is_empty() && !cmd_win.focus_requested());
+
     // ModelBrowser dispatches EditFeature only for editable rows (Part features), not occurrences/sheets.
     let mut browser = DeclarativeModelBrowser::default();
     let feat_id = FeatureId::new(7).unwrap();
@@ -50,6 +57,7 @@ fn command_window_model_browser_and_gui_frame_engine_run_full_declarative_frame(
         suppressed: false,
         healthy: true,
         health_summary: String::new(),
+        extended_name: None,
     };
     let occurrence_row = BrowserFeatureRow {
         id: FeatureId::new(1).unwrap(),
@@ -59,6 +67,7 @@ fn command_window_model_browser_and_gui_frame_engine_run_full_declarative_frame(
         suppressed: false,
         healthy: true,
         health_summary: String::new(),
+        extended_name: None,
     };
     evs.clear();
     browser.trigger_edit_row(&occurrence_row, &mut evs);
@@ -137,6 +146,7 @@ fn command_window_model_browser_and_gui_frame_engine_run_full_declarative_frame(
             suppressed: true,
             healthy: true,
             health_summary: String::new(),
+            extended_name: None,
         },
         BrowserFeatureRow {
             id: FeatureId::new(8).unwrap(),
@@ -146,6 +156,7 @@ fn command_window_model_browser_and_gui_frame_engine_run_full_declarative_frame(
             suppressed: false,
             healthy: false,
             health_summary: "zero thickness".into(),
+            extended_name: None,
         },
     ];
     let _ = engine
@@ -334,7 +345,7 @@ fn opening_a_part_panel_closes_the_open_shell_panel() {
     engine
         .declarative
         .sync_shell_panel_events(&[PropertyPanelEvent::Ok]);
-    let spec = PartPanelKind::Coil.declarative_panel_spec("Coil".into());
+    let spec = PropertyPanelSpec::new("Part.Coil", "Coil");
     engine.open_part_property_panel(PartPanelKind::Coil, spec);
     assert_eq!(engine.active_shell_panel(), None);
     assert!(engine.take_committed_shell_spec().is_none());

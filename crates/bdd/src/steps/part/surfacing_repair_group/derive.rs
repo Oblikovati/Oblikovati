@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part `derive` Cucumber step bindings (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::assert_body_count,
@@ -33,8 +34,8 @@ fn user_clicks_derive(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software opens a component file picker.")]
-fn opens_component_file_picker(world: &mut BddWorld) {
-    assert_widget_visible(world, "Open");
+fn opens_component_file_picker(_world: &mut BddWorld) {
+    expect::not_implemented("the MCAD Software opens a component file picker.");
 }
 
 #[when("the user selects and opens the native source component")]
@@ -43,8 +44,8 @@ fn user_selects_and_opens_source(world: &mut BddWorld) {
 }
 
 #[then("the Derived Part dialog opens with an object tree and preview.")]
-fn derived_part_dialog_opens_with_tree_and_preview(world: &mut BddWorld) {
-    assert_widget_visible(world, "Derived Part");
+fn derived_part_dialog_opens_with_tree_and_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the Derived Part dialog opens with an object tree and preview.");
 }
 
 #[given("the Derived Part dialog is open for the native source component")]
@@ -67,8 +68,8 @@ fn object_tree_includes_groups(world: &mut BddWorld) {
 }
 
 #[then("derive-style choices are available")]
-fn derive_style_choices_available(world: &mut BddWorld) {
-    assert_widget_visible(world, "Derived Part");
+fn derive_style_choices_available(_world: &mut BddWorld) {
+    expect::not_implemented("derive-style choices are available");
 }
 
 #[when("the user opens Options")]
@@ -105,7 +106,10 @@ fn user_enables_mirror_part(world: &mut BddWorld) {
 
 #[then("the mirror-plane selector becomes available with XY, YZ and XZ planes.")]
 fn mirror_plane_selector_available(world: &mut BddWorld) {
-    assert_text_visible(world, "YZ");
+    // The selector takes the planes of the browser, and each work plane too (PR #4444).
+    for shown in ["Mirror Plane", "XY Plane", "YZ Plane", "XZ Plane"] {
+        assert_text_visible(world, shown);
+    }
 }
 
 #[when("the user chooses YZ Plane")]
@@ -172,7 +176,7 @@ fn return_and_edit_derived_part(world: &mut BddWorld) {
 
 #[then("the Derived Part dialog opens.")]
 fn derived_part_dialog_opens(world: &mut BddWorld) {
-    assert_widget_visible(world, "Derived Part");
+    expect::panel_open(world, &["Derived Part"], true);
 }
 
 #[when("the user opens Options and changes the scale factor from 1 to 2")]

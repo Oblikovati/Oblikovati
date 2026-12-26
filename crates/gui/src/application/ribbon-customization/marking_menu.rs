@@ -38,8 +38,18 @@ const LOCATIONS: [&str; 8] = [
 ];
 
 impl RibbonCustomization {
+    /// Forget the choices of the last time that the dialog was open.
+    pub(super) fn reset_marking(&mut self) {
+        self.marking_draft = None;
+        self.marking_base = None;
+        self.marking_environment = None;
+        self.marking_search.clear();
+        self.marking_conflict = false;
+        self.marking_selector_open = false;
+    }
+
     pub(super) fn sync_marking(&mut self, state: &crate::GuiCommandState) {
-        let Some(menus) = &state.marking_menus else {
+        let Some(menus) = state.marking_menus.as_deref() else {
             return;
         };
         self.marking_environment
@@ -112,21 +122,21 @@ impl RibbonCustomization {
         self.marking_selector_open |= marking_environment::selector(ui, environment);
         self.marking_selector_open |=
             marking_environment::sub_environment_selector(ui, *environment);
-        let commands = marking_environment::commands(*environment);
+        let commands = crate::marking_commands(*environment);
         let original = menus.get(*environment);
         let mut menu = original.clone();
         ui.group(|| {
             for (slot, label) in LOCATIONS.into_iter().enumerate() {
-                slot_editor(ui, &mut menu, slot as u8, label, &commands);
+                slot_editor(ui, &mut menu, slot as u8, label, commands);
             }
         });
         ui.same_line();
         ui.group(|| {
             self.marking_selector_open |=
-                marking_search::editor(ui, &mut self.marking_search, &mut menu, &commands);
-            super::marking_overflow::editor(ui, &mut menu, &commands);
+                marking_search::editor(ui, &mut self.marking_search, &mut menu, commands);
+            super::marking_overflow::editor(ui, &mut menu, commands);
         });
-        if ui.button("Restore Default") {
+        if ui.push_button("Restore Default") {
             menu = MarkingMenus::default().get(*environment);
         }
         if menu != original {
@@ -164,7 +174,7 @@ fn marking_selector<T: Copy + Eq>(
         return false;
     };
     ui.set_next_item_width(190.);
-    let Some(_combo) = ui.begin_combo(label, preview) else {
+    let Some(_combo) = ui.drop_list(label, preview).open() else {
         return false;
     };
     for &(choice, name) in choices {
@@ -198,7 +208,10 @@ fn slot_editor(
         command_label(current, commands)
     };
     ui.set_next_item_width(200.);
-    let Some(_combo) = ui.begin_combo(format!("{label}##marking-slot-{slot}"), preview) else {
+    let Some(_combo) = ui
+        .drop_list(format!("{label}##marking-slot-{slot}"), preview)
+        .open()
+    else {
         return;
     };
     if ui.choice_row("None") {

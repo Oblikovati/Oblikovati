@@ -89,12 +89,11 @@ fn final_capture_filename(feature_path: &str, is_outline: bool, line: usize) -> 
     if !is_outline {
         return "final.png".to_owned();
     }
-    use sha2::{Digest, Sha256};
     let normalized = feature_path.replace('\\', "/");
     let rel = normalized
         .find("features/")
         .map_or(normalized.as_str(), |i| &normalized[i..]);
-    format!("example-{:x}-{line}.png", Sha256::digest(rel.as_bytes()))
+    format!("example-{}-{line}.png", crate::digest_text::sha256_hex(rel))
 }
 
 fn scenario_slug(name: &str) -> String {
@@ -162,6 +161,7 @@ pub fn open_document_wire(world: &mut BddWorld, path: &Path) -> u64 {
 
 fn record_open_document(world: &mut BddWorld, path: &Path, name: String, id: u64) {
     world.shell.active_document_id = Some(id);
+    world.shell.active_document_path = Some(path.to_path_buf());
     world.shell.active_document_name = Some(name.clone());
     world.shell.open_documents.push((name, id));
     if let Some(file_name) = path.file_name().and_then(|s| s.to_str()) {
@@ -185,15 +185,18 @@ fn verify_live_window_and_os_input(world: &mut BddWorld) {
         let center = win.center();
         dispatch_pointer_action(&mut world.provenance, PointerAction::Click, center)
             .expect("native OS click");
-        dispatch_scroll(&mut world.provenance, center, 1).expect("native OS scroll");
+        // One notch each way, thus a view under the pointer keeps its zoom.
+        for notches in [1, -1] {
+            dispatch_scroll(&mut world.provenance, center, notches).expect("native OS scroll");
+        }
     }
 }
 
 fn validate_rendered_png(path: &Path) {
     let file = std::fs::File::open(path).expect("open captured PNG");
-    let decoder = png::Decoder::new(file);
+    let decoder = png::Decoder::new(std::io::BufReader::new(file));
     let mut reader = decoder.read_info().expect("decode PNG header");
-    let mut buf = vec![0u8; reader.output_buffer_size()];
+    let mut buf = vec![0u8; reader.output_buffer_size().expect("PNG size")];
     let info = reader.next_frame(&mut buf).expect("read PNG pixels");
     assert!(
         info.width >= 64 && info.height >= 64,
@@ -323,12 +326,6 @@ fn then_solid_highlighted_behind_dialog(world: &mut BddWorld) {
 #[when("the user chooses Cancel")]
 fn when_choose_cancel_dialog(world: &mut BddWorld) {
     crate::steps::shell::shared::click_control(world, "Cancel");
-}
-
-#[then("the dialog closes")]
-fn then_dialog_closes(world: &mut BddWorld) {
-    crate::steps::shell::shared::assert_a11y_absent(world, "Body Properties");
-    world.shell.body_properties_open = false;
 }
 
 #[then("the solid remains visible")]

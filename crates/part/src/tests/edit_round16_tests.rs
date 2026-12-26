@@ -174,7 +174,7 @@ fn hole_to_surface_resolves_custom_work_plane_on_plus_x_face() {
 }
 
 #[test]
-fn sweep_panel_boolean_choices_exclude_intersect() {
+fn the_sweep_panel_has_each_operation() {
     let tool = PartFeatureSlice::new(PartFeatureKind::Sweep)
         .start_tool(ToolLaunchMode::Create)
         .into_option()
@@ -189,10 +189,7 @@ fn sweep_panel_boolean_choices_exclude_intersect() {
             _ => None,
         })
         .unwrap();
-    assert_eq!(
-        opts,
-        &vec!["NewBody".to_string(), "Join".into(), "Cut".into()]
-    );
+    assert_eq!(opts, &["Join", "Cut", "Intersect", "New Solid"]);
 }
 
 fn mirror_recipe(doc: &PartDocument, fid: FeatureId) -> MirrorRecipe {

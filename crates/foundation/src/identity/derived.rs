@@ -2,12 +2,15 @@
 //! Canonical, bounded identities derived from complete parent names (#4045).
 use super::{DocumentGuid, ReferenceEnvelope, ReferenceScheme, SemanticReferenceName};
 
+use sha2::{Digest, Sha256};
+
 const MAX_DEPTH: usize = 8;
 const MAX_PARENTS: usize = 16;
 const MAX_BYTES: usize = 16384;
 const MAX_DERIVED_PARENT_BYTES: usize = 2048;
 
-/// A versioned topology identity retaining its complete ordered parent set.
+/// A versioned topology identity with its ordered parent set, or with one digest of a set that has
+/// more than 16 parents.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DerivedReferenceName {
     document: DocumentGuid,
@@ -18,6 +21,10 @@ pub struct DerivedReferenceName {
 }
 
 impl DerivedReferenceName {
+    /// The largest number of parents that a name holds in full; a larger set becomes one digest.
+    /// Example: `parents.len() <= DerivedReferenceName::MAX_PARENTS`.
+    pub const MAX_PARENTS: usize = MAX_PARENTS;
+
     /// Create a canonical parent-derived name; example: `DerivedReferenceName::new(doc, 2, 2, "edge", &[face])?`.
     pub fn new(
         document: DocumentGuid,
@@ -26,34 +33,32 @@ impl DerivedReferenceName {
         role: &str,
         parents: &[Vec<u8>],
     ) -> Result<Self, String> {
-        let mut ordered = parents.to_vec();
-        ordered.sort();
         validate_header(feature, kind, role, 0)?;
-        validate_parent_list(&ordered)?;
-        let mut compacted = Vec::with_capacity(ordered.len());
-        for parent in &ordered {
-            let (parent_doc, parent_depth, is_derived) = inspect_parent(parent, 0)?;
-            if parent.len() > u16::MAX as usize || parent_doc != document {
-                return Err(format!(
-                    "derived parent {parent:?}: expected a bounded name in document {document}"
-                ));
-            }
-            if parent_depth >= MAX_DEPTH - 1
-                || (is_derived && parent.len() > MAX_DERIVED_PARENT_BYTES)
-            {
-                compacted.push(compact_parent(document, parent)?);
-            } else {
-                compacted.push(parent.clone());
-            }
-        }
-        compacted.sort();
-        validate_parent_list(&compacted)?;
+        let checked: Vec<_> = parents
+            .iter()
+            .map(|parent| CheckedParent::new(parent))
+            .collect::<Result<_, _>>()?;
+        let checked: Vec<_> = checked.iter().collect();
+        Self::from_checked(document, feature, kind, role, &checked)
+    }
+
+    /// The same name as [`Self::new`], from parents that are checked already. Many entities of a
+    /// mesh share a parent, and one check for each use was most of the naming time (#4410).
+    /// Example: `DerivedReferenceName::from_checked(doc, 2, 3, "corner", &[&edge])?`.
+    pub fn from_checked(
+        document: DocumentGuid,
+        feature: u64,
+        kind: u32,
+        role: &str,
+        parents: &[&CheckedParent<'_>],
+    ) -> Result<Self, String> {
+        validate_header(feature, kind, role, 0)?;
         let result = Self {
             document,
             feature,
             kind,
             role: role.into(),
-            parents: compacted,
+            parents: compact_parents(document, feature, parents)?,
         };
         require_payload_size(result.payload_size())?;
         Ok(result)
@@ -107,14 +112,65 @@ impl DerivedReferenceName {
 
 /// Validate a topology name and read its document; example: `topology_reference_document(&key)?`.
 pub fn topology_reference_document(bytes: &[u8]) -> Result<DocumentGuid, String> {
-    parent_document(bytes, 0)
+    check_topology_name(bytes, &|_| None).map(|(document, _)| document)
 }
 
-fn parent_document(bytes: &[u8], depth: usize) -> Result<DocumentGuid, String> {
-    inspect_parent(bytes, depth).map(|(document, _, _)| document)
+/// A name that passed every check, as the parent of any number of new names.
+/// Example: `let face = CheckedParent::new(&face_key)?;`.
+pub struct CheckedParent<'a> {
+    bytes: &'a [u8],
+    document: DocumentGuid,
+    depth: usize,
 }
 
-fn inspect_parent(bytes: &[u8], depth: usize) -> Result<(DocumentGuid, usize, bool), String> {
+impl<'a> CheckedParent<'a> {
+    /// Check a semantic or derived topology name; example: `CheckedParent::new(&key)?`.
+    pub fn new(bytes: &'a [u8]) -> Result<Self, String> {
+        let (document, depth) = check_topology_name(bytes, &|_| None)?;
+        Ok(Self {
+            bytes,
+            document,
+            depth,
+        })
+    }
+
+    /// The name itself, or its digest when it is too deep or too long to be a parent.
+    fn bounded(&self, document: DocumentGuid) -> Result<Vec<u8>, String> {
+        let parent = self.bytes;
+        if parent.len() > u16::MAX as usize || self.document != document {
+            return Err(format!(
+                "derived parent {parent:?}: expected a bounded name in document {document}"
+            ));
+        }
+        let too_long = self.depth > 0 && parent.len() > MAX_DERIVED_PARENT_BYTES;
+        if self.depth >= MAX_DEPTH - 1 || too_long {
+            return compact_parent(document, parent);
+        }
+        Ok(parent.to_vec())
+    }
+}
+
+/// Gives the document and the depth of a name that is checked already.
+pub(crate) type KnownNames<'a> = dyn Fn(&[u8]) -> Option<(DocumentGuid, usize)> + 'a;
+
+/// Check a name and give its document and the depth of its parent chain; a semantic name has the
+/// depth 0. A parent that `known` has is not decoded again.
+pub(crate) fn check_topology_name(
+    bytes: &[u8],
+    known: &KnownNames<'_>,
+) -> Result<(DocumentGuid, usize), String> {
+    inspect_parent(bytes, 0, known)
+}
+
+fn inspect_parent(
+    bytes: &[u8],
+    depth: usize,
+    known: &KnownNames<'_>,
+) -> Result<(DocumentGuid, usize), String> {
+    // A known name can still be too deep for this place in the chain; the full check says so.
+    if let Some(found) = known(bytes).filter(|(_, own)| depth + own <= MAX_DEPTH) {
+        return Ok(found);
+    }
     let envelope = ReferenceEnvelope::decode(bytes).map_err(|cause| cause.to_string())?;
     if !matches!(envelope.kind, 1..=4) {
         return Err(format!(
@@ -123,13 +179,10 @@ fn inspect_parent(bytes: &[u8], depth: usize) -> Result<(DocumentGuid, usize, bo
         ));
     }
     match envelope.scheme {
-        ReferenceScheme::Semantic => {
-            let document = SemanticReferenceName::decode_document(bytes)?;
-            Ok((document, 0, false))
-        }
+        ReferenceScheme::Semantic => Ok((SemanticReferenceName::decode_document(bytes)?, 0)),
         ReferenceScheme::Derived => {
-            let (view, max_depth) = view_at(bytes, depth)?;
-            Ok((view.document, max_depth, true))
+            let (view, max_depth) = view_at(bytes, depth, known)?;
+            Ok((view.document, max_depth))
         }
         other => Err(format!(
             "topology reference scheme {other:?}: expected semantic or derived"
@@ -138,9 +191,43 @@ fn inspect_parent(bytes: &[u8], depth: usize) -> Result<(DocumentGuid, usize, bo
 }
 
 fn compact_parent(document: DocumentGuid, parent: &[u8]) -> Result<Vec<u8>, String> {
-    use sha2::{Digest, Sha256};
     let envelope = ReferenceEnvelope::decode(parent).map_err(|cause| cause.to_string())?;
-    let digest = Sha256::digest(parent);
+    let digest = Sha256::digest(parent).into();
+    digest_name(
+        document,
+        (envelope.context, envelope.kind),
+        "derived-digest",
+        digest,
+    )
+}
+
+/// One name for a set above the parent limit. A mesh vertex can have any number of edges, and the
+/// digest covers each parent with its length, so two different sets do not get one name (#4417).
+fn digest_parent_set(
+    document: DocumentGuid,
+    feature: u64,
+    ordered: &[&[u8]],
+) -> Result<Vec<u8>, String> {
+    let mut hasher = Sha256::new();
+    for parent in ordered {
+        hasher.update((parent.len() as u64).to_le_bytes());
+        hasher.update(parent);
+    }
+    let first = ReferenceEnvelope::decode(ordered[0]).map_err(|cause| cause.to_string())?;
+    digest_name(
+        document,
+        (feature, first.kind),
+        "derived-set-digest",
+        hasher.finalize().into(),
+    )
+}
+
+fn digest_name(
+    document: DocumentGuid,
+    (context, kind): (u64, u32),
+    role: &str,
+    digest: [u8; 32],
+) -> Result<Vec<u8>, String> {
     let words: [u64; 8] = std::array::from_fn(|index| {
         let offset = index * 4;
         let chunk = [
@@ -151,15 +238,7 @@ fn compact_parent(document: DocumentGuid, parent: &[u8]) -> Result<Vec<u8>, Stri
         ];
         u64::from(u32::from_le_bytes(chunk)) + 1
     });
-    SemanticReferenceName::new(
-        document,
-        envelope.context,
-        envelope.kind,
-        "derived-digest",
-        "sha256",
-        &words,
-    )?
-    .encode()
+    SemanticReferenceName::new(document, context, kind, role, "sha256", &words)?.encode()
 }
 
 fn require_payload_size(size: usize) -> Result<(), String> {
@@ -188,11 +267,19 @@ fn validate_header(feature: u64, kind: u32, role: &str, depth: usize) -> Result<
     Ok(())
 }
 
+fn require_distinct<Name: Ord>(parents: &[Name]) -> Result<(), String> {
+    if parents.is_empty() || parents.windows(2).any(|pair| pair[0] >= pair[1]) {
+        return Err(format!(
+            "derived parents {}: expected one or more distinct parents",
+            parents.len()
+        ));
+    }
+    Ok(())
+}
+
 fn validate_parent_list<Name: Ord>(parents: &[Name]) -> Result<(), String> {
-    if parents.is_empty()
-        || parents.len() > MAX_PARENTS
-        || parents.windows(2).any(|pair| pair[0] >= pair[1])
-    {
+    require_distinct(parents)?;
+    if parents.len() > MAX_PARENTS {
         return Err(format!(
             "derived parents {}: expected 1..={MAX_PARENTS} distinct canonical parents",
             parents.len()
@@ -202,23 +289,21 @@ fn validate_parent_list<Name: Ord>(parents: &[Name]) -> Result<(), String> {
 }
 
 fn validate_parts(
-    document: DocumentGuid,
-    feature: u64,
-    kind: u32,
-    role: &str,
-    parents: &[&[u8]],
+    view: &DerivedNameView<'_>,
     depth: usize,
+    known: &KnownNames<'_>,
 ) -> Result<usize, String> {
-    validate_header(feature, kind, role, depth)?;
-    validate_parent_list(parents)?;
+    let document = view.document;
+    validate_header(view.feature, view.kind, view.role, depth)?;
+    validate_parent_list(&view.parents)?;
     let mut subtree_depth = 1;
-    for parent in parents {
+    for parent in &view.parents {
         if parent.len() > u16::MAX as usize {
             return Err(format!(
                 "derived parent {parent:?}: expected a bounded name in document {document}"
             ));
         }
-        let (parent_doc, parent_depth, _) = inspect_parent(parent, depth + 1)?;
+        let (parent_doc, parent_depth) = inspect_parent(parent, depth + 1, known)?;
         if parent_doc != document {
             return Err(format!(
                 "derived parent {parent:?}: expected a bounded name in document {document}"
@@ -251,12 +336,36 @@ impl From<DerivedNameView<'_>> for DerivedReferenceName {
     }
 }
 
+/// The parents that a name stores: sorted, and one digest when there are too many.
+fn compact_parents(
+    document: DocumentGuid,
+    feature: u64,
+    parents: &[&CheckedParent<'_>],
+) -> Result<Vec<Vec<u8>>, String> {
+    let mut ordered = parents.to_vec();
+    ordered.sort_by_key(|parent| parent.bytes);
+    let names: Vec<_> = ordered.iter().map(|parent| parent.bytes).collect();
+    require_distinct(&names)?;
+    let compacted = ordered.iter().map(|parent| parent.bounded(document));
+    let mut compacted = compacted.collect::<Result<Vec<_>, String>>()?;
+    compacted.sort();
+    if compacted.len() > MAX_PARENTS {
+        compacted = vec![digest_parent_set(document, feature, &names)?];
+    }
+    validate_parent_list(&compacted)?;
+    Ok(compacted)
+}
+
 fn decode_at(bytes: &[u8], depth: usize) -> Result<DerivedReferenceName, String> {
-    view_at(bytes, depth).map(|(view, _)| view.into())
+    view_at(bytes, depth, &|_| None).map(|(view, _)| view.into())
 }
 
 /// Validate a derived name and give it with the depth of its deepest parent chain.
-fn view_at(bytes: &[u8], depth: usize) -> Result<(DerivedNameView<'_>, usize), String> {
+fn view_at<'a>(
+    bytes: &'a [u8],
+    depth: usize,
+    known: &KnownNames<'_>,
+) -> Result<(DerivedNameView<'a>, usize), String> {
     if depth >= MAX_DEPTH || bytes.len() > MAX_BYTES + 21 {
         return Err(format!(
             "derived reference depth {depth}, bytes {}: expected depth below {MAX_DEPTH} and bounded bytes",
@@ -282,24 +391,15 @@ fn view_at(bytes: &[u8], depth: usize) -> Result<(DerivedNameView<'_>, usize), S
             reader.0.len()
         ));
     }
-    let subtree_depth = validate_parts(
+    let view = DerivedNameView {
         document,
-        envelope.context,
-        envelope.kind,
+        feature: envelope.context,
+        kind: envelope.kind,
         role,
-        &parents,
-        depth,
-    )?;
-    Ok((
-        DerivedNameView {
-            document,
-            feature: envelope.context,
-            kind: envelope.kind,
-            role,
-            parents,
-        },
-        subtree_depth,
-    ))
+        parents,
+    };
+    let subtree_depth = validate_parts(&view, depth, known)?;
+    Ok((view, subtree_depth))
 }
 
 struct Reader<'a>(&'a [u8]);

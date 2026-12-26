@@ -1,16 +1,35 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Feature-graph, model-state, visibility, and metadata mutations on [`PartDocument`].
 
-use super::{PartDocument, invariants, model_states, validation_err};
+use super::{PartDocument, PartFeatureGraph, invariants, model_states, validation_err};
 use crate::{
     feature::{AuthoredFeature, FeatureId, part::PartFeatureDefinition},
     ipart_factory::IpartFactory,
     origin_visibility::OriginItem,
 };
 use oblikovati_foundation::{DomainError, NamedViewCamera};
-use oblikovati_sketch::DocumentSketchId;
 
 impl PartDocument {
+    /// Take the features of another document, with their identities. An assembly lends its work
+    /// features to a part this way (#4428).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartFeatureGraph};
+    /// let mut part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// part.adopt_features(PartFeatureGraph::default());
+    /// assert!(part.features().features().is_empty());
+    /// ```
+    pub fn adopt_features(&mut self, features: PartFeatureGraph) {
+        for feature in features.features() {
+            self.base.reservations_mut().reserve_through(feature.id().0);
+            self.extras.model_states.register_feature(feature.id().0);
+        }
+        self.features = features;
+        self.bump_generation();
+    }
+
     /// Append a validated feature to the real `PartFeatureGraph` and register with model states.
     ///
     /// # Example
@@ -160,6 +179,12 @@ impl PartDocument {
             .get(id)
             .map_err(|e| validation_err("set suppressed", e))?
             .suppressed();
+        let factory = self.extras.ipart_factory.as_mut();
+        if factory.is_some_and(|table| table.set_suppressed(id.0, suppressed)) {
+            // The member table has this feature, and its value is the one that the part uses.
+            self.bump_generation();
+            return Ok(());
+        }
         self.extras
             .model_states
             .set_suppressed(id.0, authored, suppressed);
@@ -426,34 +451,12 @@ impl PartDocument {
         self.bump_generation();
     }
 
-    /// Discover all bounded planar regions in `sketch_id` using real ADR-0041 Martensite extraction.
-    ///
-    /// # Example
-    /// ```no_run
-    /// use oblikovati_part::{PartDocument, PrismResolutionPolicy};
-    /// use oblikovati_sketch::DocumentSketchId;
-    /// fn profiles(doc: &PartDocument, sketch_id: DocumentSketchId, policy: PrismResolutionPolicy) {
-    ///     let _regions = doc.discover_sketch_profiles(sketch_id, policy);
-    /// }
-    /// ```
-    pub fn discover_sketch_profiles(
-        &self,
-        sketch_id: DocumentSketchId,
-        policy: crate::kernel::PrismResolutionPolicy,
-    ) -> Result<Vec<crate::kernel::SketchRegionBoundary>, DomainError> {
-        let mut snapshot = self.to_eval_snapshot();
-        let datums = snapshot
-            .effective_work_geometry()
-            .evaluate_work_geometry(&snapshot.parameters)
-            .map_err(|e| validation_err("evaluate datums", e))?;
-        let outcome = snapshot.solve_pending_document_sketches_with_datums(
-            crate::eval_source::SketchSolveLimits::default(),
-            || false,
-            &datums,
-        );
-        snapshot.sketches = outcome.candidate;
-        crate::kernel::certified_sketch_regions_with_policy(&snapshot, sketch_id, policy)
-            .map_err(|e| validation_err("discover_sketch_profiles", e))
+    pub(crate) fn set_export_objects(
+        &mut self,
+        statuses: std::collections::BTreeMap<String, bool>,
+    ) {
+        self.extras.export_objects = statuses;
+        self.bump_generation();
     }
 
     fn validate_reads(&self, def: &PartFeatureDefinition) -> Result<(), DomainError> {

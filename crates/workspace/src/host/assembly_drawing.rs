@@ -6,19 +6,22 @@ use crate::{
     workspace_assembly_resolve::resolve_open_component_id, workspace_state::WorkspaceState,
 };
 use oblikovati_api::{Error, wire::*};
-use oblikovati_assembly::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblyCommandSlice};
-use oblikovati_drawing::{DRAWING_COMMAND_METHODS, DrawingCommandSlice};
-use oblikovati_foundation::DocumentId;
+use oblikovati_assembly::{
+    ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblyCommandSlice, AssemblySources,
+};
+use oblikovati_drawing::{DRAWING_COMMAND_METHODS, DrawingCommandSlice, DrawingModels};
+use oblikovati_foundation::{DocumentId, GuidSource};
 use oblikovati_parameters::{ParameterSheet, ParameterValue};
 use oblikovati_part::EvaluatedPart;
 use oblikovati_storage::DocumentFiles;
-use std::{collections::BTreeMap, sync::Arc};
+use std::sync::Arc;
 
 pub(super) const EXTRA_METHODS: &[&str] = &[
     METHOD_ASSEMBLY_OCCURRENCES,
     METHOD_DRAWING_LIST_SHEETS,
     METHOD_DRAWING_ADD_SHEET,
     METHOD_DRAWING_REMOVE_SHEET,
+    METHOD_DRAWING_EDIT_SHEET,
     METHOD_DRAWING_SET_ACTIVE_SHEET,
     METHOD_DRAWING_SET_TITLE_BLOCK,
     METHOD_DRAWING_TITLE_BLOCK_FIELDS,
@@ -30,6 +33,7 @@ pub(super) const EXTRA_METHODS: &[&str] = &[
     METHOD_DRAWING_VIEWS_LIST,
     METHOD_DRAWING_VIEWS_ADD_AUXILIARY,
     METHOD_DRAWING_VIEWS_ADD_BREAK,
+    METHOD_DRAWING_VIEWS_DELETE_BREAK,
     METHOD_DRAWING_VIEWS_ADD_BREAKOUT,
     METHOD_DRAWING_VIEWS_ADD_CROP,
     METHOD_DRAWING_VIEWS_REMOVE_CROP,
@@ -82,14 +86,23 @@ pub(super) const EXTRA_METHODS: &[&str] = &[
 ];
 
 /// The methods that place an open document, which only the workspace can look up.
-pub(super) const PLACEMENT_METHODS: &[&str] = &[METHOD_ASSEMBLY_PLACE, METHOD_ASSEMBLY_REPLACE];
+pub(super) const PLACEMENT_METHODS: &[&str] = &[
+    METHOD_ASSEMBLY_PLACE,
+    METHOD_ASSEMBLY_REPLACE,
+    METHOD_ASSEMBLY_MIRROR_INTO_PART,
+];
 
 pub(super) fn try_dispatch_workspace<F: DocumentFiles>(
     ws: &mut Workspace<F>,
+    guids: &mut dyn GuidSource,
+    version: &str,
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
     match method {
+        METHOD_ASSEMBLY_MIRROR_INTO_PART => {
+            Some(super::opposite_hand::dispatch(ws, guids, version, request))
+        }
         METHOD_ASSEMBLY_PLACE => Some(dispatch_wire_place(ws, request)),
         METHOD_ASSEMBLY_REPLACE => Some(dispatch_wire_replace(ws, request)),
         _ => None,
@@ -177,8 +190,6 @@ fn is_assembly_read_only(method: &str) -> bool {
         method,
         METHOD_ASSEMBLY_OCCURRENCES
             | METHOD_ASSEMBLY_OPTIONS_GET
-            | METHOD_ASSEMBLY_BOM_VIEW
-            | METHOD_ASSEMBLY_BOM_EXPORT
             | METHOD_ASSEMBLY_CONSTRAINTS_LIST
             | METHOD_ASSEMBLY_CONSTRAINTS_HEALTH
             | METHOD_ASSEMBLY_JOINTS_LIST
@@ -202,33 +213,56 @@ fn dispatch_assembly(
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let id = active_assembly_id(ws)?;
-    let json = request_str(request)?;
-    let sources = collect_assembly_revisions(ws);
-    if is_assembly_read_only(method) {
-        return dispatch_assembly_query(ws, id, &sources, method, json);
+    if method == METHOD_ASSEMBLY_OCCURRENCES {
+        return super::occurrence_tree::occurrences(ws, id);
     }
+    let json = request_str(request)?;
+    if is_bill_query(method) {
+        let reply = ws.bill_reply(id, method, json);
+        let reply = reply.map_err(|cause| Error(cause.to_string()))?;
+        return Ok(reply.into_bytes());
+    }
+    let sources = ws.assembly_sources(id);
+    if is_assembly_read_only(method) {
+        let reply = dispatch_assembly_query(ws, id, &sources, method, json)?;
+        return feature_reply(ws, id, method, reply);
+    }
+    let look = super::design_views::appearance_of_request(ws, id, method, request)?;
     let (reply, _) = ws
         .edit_assembly(id, method, |doc| {
-            AssemblyCommandSlice::dispatch_wire_with_sources(doc, id.raw(), &sources, method, json)
+            super::design_views::keep_appearance(doc, look)?;
+            AssemblyCommandSlice::dispatch_wire_with_sources(doc, &sources, method, json)
         })
         .map_err(|e| Error(e.to_string()))?;
-    Ok(reply.into_bytes())
+    feature_reply(ws, id, method, reply.into_bytes())
 }
 
-fn collect_assembly_revisions(ws: &WorkspaceState) -> BTreeMap<u64, String> {
-    ws.documents()
-        .iter()
-        .filter_map(|(doc_id, open)| {
-            open.as_assembly()
-                .map(|s| (doc_id.raw(), format!("rev-{}", s.document().generation())))
-        })
-        .collect()
+fn is_bill_query(method: &str) -> bool {
+    matches!(
+        method,
+        METHOD_ASSEMBLY_BOM_VIEW | METHOD_ASSEMBLY_BOM_EXPORT
+    )
+}
+
+/// Only the evaluated assembly knows if a feature could change its components.
+fn feature_reply(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+    method: &str,
+    reply: Vec<u8>,
+) -> Result<Vec<u8>, Error> {
+    let has_features =
+        method.starts_with("assemblyFeatures.") || method == METHOD_ASSEMBLY_SET_END_OF_FEATURES;
+    match has_features {
+        true => super::assembly_features::with_health(ws, id, reply),
+        false => Ok(reply),
+    }
 }
 
 fn dispatch_assembly_query(
     ws: &WorkspaceState,
     id: DocumentId,
-    sources: &BTreeMap<u64, String>,
+    sources: &AssemblySources,
     method: &str,
     json: &str,
 ) -> Result<Vec<u8>, Error> {
@@ -237,7 +271,7 @@ fn dispatch_assembly_query(
         .and_then(OpenDocument::as_assembly)
         .ok_or_else(|| Error("assembly: active document must be an Assembly".into()))?
         .document();
-    AssemblyCommandSlice::dispatch_query_with_sources(doc, id.raw(), sources, method, json)
+    AssemblyCommandSlice::dispatch_query_with_sources(doc, sources, method, json)
         .map(String::into_bytes)
         .map_err(|e| Error(e.to_string()))
 }
@@ -249,38 +283,44 @@ fn dispatch_drawing(
 ) -> Result<Vec<u8>, Error> {
     let id = active_drawing_id(ws)?;
     let json = request_str(request)?;
-    let source_part = resolve_drawing_source_part(ws, id)?;
+    if method == METHOD_DRAWING_EXPORT_DXF {
+        let reply = crate::drawing_sheet_scene::export_sheet_dxf(ws, id, json);
+        let reply = reply.map_err(|cause| Error(cause.to_string()))?;
+        return Ok(reply.into_bytes());
+    }
+    let drawing = ws.require_drawing(id).map_err(|e| Error(e.to_string()))?;
+    let drawing = drawing.document().clone();
+    let open = ws.drawing_models(id, &drawing);
+    let open = open.map_err(|e| Error(e.to_string()))?;
+    let models = open.models();
     let source_params = resolve_drawing_source_params(ws, id);
     if is_drawing_read_only(method) {
-        return dispatch_drawing_query(
-            ws,
-            id,
-            source_part.as_deref(),
-            &source_params,
-            method,
-            json,
-        );
+        return dispatch_drawing_query(ws, id, &models, &source_params, method, json);
     }
-    edit_drawing_wire(ws, id, source_part.as_deref(), &source_params, method, json)
+    edit_drawing_wire(ws, id, &models, &source_params, method, json)
+}
+
+/// Point the drawing at another model; `json` is a `SetModelReferenceArgs`.
+pub(super) fn set_drawing_model(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+    json: &str,
+) -> Result<(), Error> {
+    let none = DrawingModels::default();
+    edit_drawing_wire(ws, id, &none, &[], METHOD_DRAWING_SET_MODEL_REFERENCE, json).map(|_| ())
 }
 
 fn edit_drawing_wire(
     ws: &mut WorkspaceState,
     id: DocumentId,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     source_params: &[(String, oblikovati_foundation::Quantity)],
     method: &str,
     json: &str,
 ) -> Result<Vec<u8>, Error> {
     let (reply, _) = ws
         .edit_drawing(id, method, |doc| {
-            DrawingCommandSlice::dispatch_wire_with_params(
-                doc,
-                source_part,
-                source_params,
-                method,
-                json,
-            )
+            DrawingCommandSlice::dispatch_wire_with_params(doc, models, source_params, method, json)
         })
         .map_err(|e| Error(e.to_string()))?;
     if method == METHOD_DRAWING_SET_MODEL_REFERENCE {
@@ -292,7 +332,7 @@ fn edit_drawing_wire(
 fn dispatch_drawing_query(
     ws: &WorkspaceState,
     id: DocumentId,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     source_params: &[(String, oblikovati_foundation::Quantity)],
     method: &str,
     json: &str,
@@ -302,7 +342,7 @@ fn dispatch_drawing_query(
         .and_then(OpenDocument::as_drawing)
         .ok_or_else(|| Error("drawing: active document must be a Drawing".into()))?
         .document();
-    DrawingCommandSlice::dispatch_query_with_params(doc, source_part, source_params, method, json)
+    DrawingCommandSlice::dispatch_query_with_params(doc, models, source_params, method, json)
         .map(String::into_bytes)
         .map_err(|e| Error(e.to_string()))
 }
@@ -311,7 +351,9 @@ fn resolve_drawing_source_params(
     ws: &WorkspaceState,
     drawing_id: DocumentId,
 ) -> Vec<(String, oblikovati_foundation::Quantity)> {
-    let Some(src) = ws.dependencies().primary_source_of(drawing_id) else {
+    let drawing = ws.require_drawing(drawing_id).ok();
+    let source = drawing.and_then(|it| ws.own_model_of(drawing_id, it.document()));
+    let Some(src) = source else {
         return Vec::new();
     };
     ws.document(src)
@@ -356,13 +398,11 @@ fn scaled_positive_quantity(
     Some(scaled)
 }
 
-fn resolve_drawing_source_part(
+/// The current result of the part `src`; an assembly has none.
+pub(crate) fn evaluated_source_part(
     ws: &mut WorkspaceState,
-    drawing_id: DocumentId,
+    src: DocumentId,
 ) -> Result<Option<Arc<EvaluatedPart>>, Error> {
-    let Some(src) = ws.dependencies().primary_source_of(drawing_id) else {
-        return Ok(None);
-    };
     let needs_eval = ws
         .document(src)
         .and_then(OpenDocument::as_part)
@@ -375,7 +415,7 @@ fn resolve_drawing_source_part(
     Ok(ws.dependencies().part_snapshot(src).cloned())
 }
 
-fn active_assembly_id(ws: &WorkspaceState) -> Result<DocumentId, Error> {
+pub(super) fn active_assembly_id(ws: &WorkspaceState) -> Result<DocumentId, Error> {
     let id = ws
         .active_document_id()
         .ok_or_else(|| Error("assembly: no active document".into()))?;
@@ -391,7 +431,7 @@ fn active_assembly_id(ws: &WorkspaceState) -> Result<DocumentId, Error> {
     Ok(id)
 }
 
-fn active_drawing_id(ws: &WorkspaceState) -> Result<DocumentId, Error> {
+pub(super) fn active_drawing_id(ws: &WorkspaceState) -> Result<DocumentId, Error> {
     let id = ws
         .active_document_id()
         .ok_or_else(|| Error("drawing: no active document".into()))?;
@@ -401,7 +441,7 @@ fn active_drawing_id(ws: &WorkspaceState) -> Result<DocumentId, Error> {
     Ok(id)
 }
 
-fn request_str(request: &[u8]) -> Result<&str, Error> {
+pub(super) fn request_str(request: &[u8]) -> Result<&str, Error> {
     if request.is_empty() {
         return Ok("{}");
     }

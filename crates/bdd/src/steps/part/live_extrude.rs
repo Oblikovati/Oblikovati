@@ -2,6 +2,7 @@
 //! Black-box Solid-Model / Part Cucumber steps verifying Martensite B-Rep extrusion, exact
 //! analytic volume/area, and per-face analytic surface/normal/loop invariants via `oblikovati-api`.
 
+use crate::mm_point;
 use crate::{
     steps::shell::{capture_and_verify_vulkan_frame, open_pinned_in_live_window},
     world::BddWorld,
@@ -109,7 +110,7 @@ fn add_sketch_line(world: &BddWorld, sid: i64, p0: [f64; 2], p1: [f64; 2]) -> [u
         .add_entity(&AddSketchEntityArgs {
             sketch_index: sid,
             kind: "line".into(),
-            points: Some(vec![Some(vec![p0[0], p0[1]]), Some(vec![p1[0], p1[1]])]),
+            points: Some(vec![mm_point(p0), mm_point(p1)]),
             ..Default::default()
         })
         .expect("sketch.addEntity(line)");

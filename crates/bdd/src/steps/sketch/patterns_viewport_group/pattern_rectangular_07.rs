@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 7) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -16,8 +17,8 @@ fn when_click_circle_and_rect_outlines(world: &mut BddWorld) {
 }
 
 #[then("both boundary regions are shaded")]
-fn then_both_boundaries_shaded(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_both_boundaries_shaded(_world: &mut BddWorld) {
+    expect::not_implemented("both boundary regions are shaded");
 }
 
 #[given(
@@ -38,13 +39,13 @@ fn when_attempt_endpoint_ok_return(world: &mut BddWorld) {
 }
 
 #[then("the panel remains open")]
-fn then_panel_remains_open(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn then_panel_remains_open(_world: &mut BddWorld) {
+    expect::not_implemented("the panel remains open");
 }
 
 #[then("no Pattern4 is created and the numeric seed remains")]
-fn then_no_pattern4(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_no_pattern4(_world: &mut BddWorld) {
+    expect::not_implemented("no Pattern4 is created and the numeric seed remains");
 }
 
 #[given(
@@ -66,12 +67,12 @@ fn when_select_rect_outline_default_geom(world: &mut BddWorld) {
 
 #[then("Sketch Rectangular Pattern4 appears in the browser")]
 fn then_pattern4_in_browser(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+    expect::browser_rows(world, &["Sketch Rectangular Pattern4"], true);
 }
 
 #[then("reopening shows count 2 ul and spacing 10,000 mm")]
-fn then_reopening_shows_2_10(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_reopening_shows_2_10(_world: &mut BddWorld) {
+    expect::not_implemented("reopening shows count 2 ul and spacing 10,000 mm");
 }
 
 #[given(
@@ -99,13 +100,13 @@ fn when_edit_accepted_and_reopened(world: &mut BddWorld) {
 
 #[then("occurrence-base-point inclusion remains selected")]
 fn then_p4_bp_selected(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::selected(world, 1);
 }
 
 #[then("the preview retains the red dashed excluded occurrence")]
 #[then("occurrence-base-point inclusion and the excluded occurrence preview remain")]
-fn then_p4_retains_excluded(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn then_p4_retains_excluded(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(

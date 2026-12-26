@@ -249,13 +249,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let width = f64::from(extent[0].max(1));
         crate::accessibility::frame::FrameSemantics {
             title: self.frame.window_title.clone(),
-            maximized: false,
+            maximized: self.frame.window_maximized,
             enabled: true,
-            bounds: [
+            bounds: Some([
                 [width - 138.0, 0.0, width - 92.0, 32.0],
                 [width - 92.0, 0.0, width - 46.0, 32.0],
                 [width - 46.0, 0.0, width, 32.0],
-            ],
+            ]),
             focused: None,
             prompt: self.frame.close_prompt.clone(),
             ui_nodes: self.collect_ui_nodes(extent),
@@ -266,7 +266,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn collect_ui_nodes(
         &self,
         extent: [u32; 2],
-    ) -> Vec<crate::accessibility::frame::UiAccessibleNode> {
+    ) -> Vec<super::accessibility_nodes::UiAccessibleNode> {
         let mut nodes = if !self.frame.accessible_widgets.is_empty() {
             super::accessibility_ui::collect_gui_widgets_ui_nodes(&self.frame.accessible_widgets)
         } else {
@@ -394,7 +394,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .iter()
             .cloned()
             .partition(|path| is_project_path(path));
-        for project in projects {
+        // Each project is read, thus a bad file is reported; the first one stays active.
+        for project in projects.into_iter().rev() {
             self.workspace
                 .load_project_file(&project)
                 .map_err(|e| format!("{}: {e}", project.display()))?;
@@ -431,26 +432,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 fn append_close_prompt_text_nodes(
-    nodes: &mut Vec<crate::accessibility::frame::UiAccessibleNode>,
+    nodes: &mut Vec<super::accessibility_nodes::UiAccessibleNode>,
     prompt: &oblikovati_gui::GuiClosePrompt,
     frequency_label: &str,
 ) {
+    use super::accessibility_nodes::UiAccessibleNode;
+    use accesskit::Role;
     let [x0, y0, x1, _y1] = prompt.bounds.map(f64::from);
     let right = x1.max(x0 + 280.0);
-    nodes.push(crate::accessibility::frame::UiAccessibleNode {
-        name: prompt.message.clone(),
-        role: accesskit::Role::Label,
-        bounds: [x0, y0, right, y0 + 24.0],
-        enabled: true,
-        checked: None,
-    });
-    nodes.push(crate::accessibility::frame::UiAccessibleNode {
-        name: frequency_label.to_owned(),
-        role: accesskit::Role::ComboBox,
-        bounds: [x0, y0 + 24.0, right, y0 + 48.0],
-        enabled: true,
-        checked: None,
-    });
+    let message = [x0, y0, right, y0 + 24.0];
+    nodes.push(UiAccessibleNode::new(&prompt.message, Role::Label, message));
+    let frequency = [x0, y0 + 24.0, right, y0 + 48.0];
+    nodes.push(UiAccessibleNode::new(
+        frequency_label,
+        Role::ComboBox,
+        frequency,
+    ));
 }
 
 fn is_project_path(path: &Path) -> bool {

@@ -57,7 +57,8 @@ impl DrawingArrowheadStyle {
     ];
 
     /// Display label in the Change Arrowhead palette.
-    pub fn label(self) -> &'static str {
+    /// Example: `DrawingArrowheadStyle::SmallDot.label()` is `"Small Dot"`.
+    pub const fn label(self) -> &'static str {
         match self {
             Self::ByStyle => "By Style",
             Self::Open => "Open",

@@ -104,13 +104,13 @@ impl CatalogCommandSearch {
         if shortcut {
             self.open();
         }
-        if ui.small_button("Search Commands...##global-search-trigger") {
+        if ui.small_push_button("Search Commands...##global-search-trigger") {
             self.open();
         }
         if std::mem::take(&mut self.open_requested) {
             ui.open_popup(GLOBAL_COMMAND_SEARCH_POPUP);
         }
-        let Some(_popup) = ui.begin_popup(GLOBAL_COMMAND_SEARCH_POPUP) else {
+        let Some(_popup) = ui.popup_menu(GLOBAL_COMMAND_SEARCH_POPUP) else {
             return;
         };
         if ui.is_key_pressed_no_repeat(Key::Escape) {
@@ -127,6 +127,7 @@ impl CatalogCommandSearch {
             .hint("Type a command name, ID, or alias...")
             .enter_returns_true(true)
             .build();
+        crate::accessibility::record_input(ui, "Command name", &self.query, true);
         ui.separator();
         let rows = self.matches(catalog, router);
         draw_match_rows(ui, &rows, entered, events);
@@ -140,7 +141,7 @@ fn draw_match_rows(
     events: &mut Vec<DeclarativeGuiEvent>,
 ) {
     if rows.is_empty() {
-        ui.text_disabled("No matching commands");
+        ui.muted_text("No matching commands");
         return;
     }
     let mut first_enabled: Option<&str> = None;

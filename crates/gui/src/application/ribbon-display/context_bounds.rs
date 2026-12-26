@@ -2,7 +2,13 @@
 //! Keep expanded panels open while their context menus receive pointer input.
 use super::{RibbonDisplayState, RibbonPanel, RibbonTab};
 use crate::accessible_controls::AccessibleControls;
+use crate::application::quick_access_toolbar::QuickAccessToolbar;
+use crate::application::ribbon_customization::RibbonCustomization;
+use crate::declarative::ribbon::{move_body, shell};
 use imgui::Ui;
+
+const ADD_SHORTCUT: &str = "Add to Quick Access Toolbar";
+const TO_MAIN: &str = "Move to Main Panel";
 
 pub(super) fn submenu_row_pressed(ui: &Ui, label: &str, submenu_open: bool) -> bool {
     let selected = crate::widget_abi::dialog_selectable(ui, label, false);
@@ -48,20 +54,31 @@ impl RibbonDisplayState {
     pub(crate) fn take_context_expansion_close(&mut self) -> bool {
         std::mem::take(&mut self.close_unpinned_expansion)
     }
+    /// The menu of a command in the expanded part of its panel.
     pub(super) fn expanded_command_menu(
         &mut self,
         ui: &Ui,
-        _customization: &mut crate::application::ribbon_customization::RibbonCustomization,
-        (_state, _toolbar): (
-            &crate::GuiCommandState,
-            &mut crate::application::quick_access_toolbar::QuickAccessToolbar,
-        ),
+        customization: &mut RibbonCustomization,
+        (state, toolbar): (&crate::GuiCommandState, &mut QuickAccessToolbar),
     ) {
-        let Some(_label) = self.context_command else {
+        let Some(label) = self.context_command else {
             return;
         };
-        muted_context_item(ui, "Add to Quick Access Toolbar");
-        muted_context_item(ui, "Move to Main Panel");
+        if label != move_body::LABEL && label != shell::LABEL {
+            muted_context_item(ui, ADD_SHORTCUT);
+            muted_context_item(ui, TO_MAIN);
+            return;
+        }
+        let is_new = !toolbar.has_ribbon_command(state, label);
+        if move_body::menu_item(ui, ADD_SHORTCUT, is_new) {
+            toolbar.add_ribbon_command(state, label);
+        }
+        if move_body::menu_item(ui, TO_MAIN, true) {
+            match move_to_main(customization, label) {
+                Ok(()) => self.context_relocated = self.context_expansion,
+                Err(error) => customization.report_command_error(error),
+            }
+        }
     }
     pub(crate) fn expansion_context_escape(
         &self,
@@ -76,11 +93,11 @@ impl RibbonDisplayState {
             && ui.is_key_pressed_no_repeat(imgui::Key::Escape)
     }
     pub(super) fn capture_context_bounds(&mut self, ui: &Ui) {
-        self.context_bounds = Some(window_bounds(ui));
+        self.context_bounds = Some(crate::widget_abi::window_bounds(ui));
         self.submenu_bounds = None;
     }
     pub(super) fn capture_submenu_bounds(&mut self, ui: &Ui) {
-        self.submenu_bounds = Some(window_bounds(ui));
+        self.submenu_bounds = Some(crate::widget_abi::window_bounds(ui));
         self.context_had_submenu = true;
     }
     pub(crate) fn context_contains(&self, point: [f32; 2]) -> bool {
@@ -90,6 +107,9 @@ impl RibbonDisplayState {
             .any(|bounds| {
                 (0..2).all(|axis| point[axis] >= bounds[0][axis] && point[axis] < bounds[1][axis])
             })
+    }
+    pub(crate) fn context_menu_open(&self) -> bool {
+        self.context_bounds.is_some()
     }
     /// Forward a tab press that dismisses its context menu, if the menu does not cover the tab.
     pub(crate) fn context_tab_press(&self, ui: &Ui) -> bool {
@@ -107,15 +127,16 @@ impl RibbonDisplayState {
     }
 }
 
-fn window_bounds(ui: &Ui) -> [[f32; 2]; 2] {
-    let position = ui.window_pos();
-    let size = ui.window_size();
-    [position, [position[0] + size[0], position[1] + size[1]]]
+fn move_to_main(customization: &mut RibbonCustomization, label: &str) -> Result<(), String> {
+    if label == shell::LABEL {
+        return customization.relocate_builtin(shell::ID, false);
+    }
+    move_body::set_main(customization, true)
 }
 
 fn muted_context_item(ui: &Ui, label: &str) {
     ui.menu_row_config(label).enabled(false).build();
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text("This command is not available in this build.");
+        ui.tip_text("This command is not available in this build.");
     }
 }

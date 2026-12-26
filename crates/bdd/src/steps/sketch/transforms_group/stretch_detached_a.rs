@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch stretch (detached_steps part a) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -26,18 +27,18 @@ fn base_activated_upper_left(world: &mut BddWorld) {
 }
 
 #[then("Always show this message is displayed")]
-fn always_show_displayed(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn always_show_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("Always show this message is displayed");
 }
 
 #[then("Yes and No are available with No highlighted")]
-fn yes_no_available_no_highlighted(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn yes_no_available_no_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("Yes and No are available with No highlighted");
 }
 
 #[then("the response is still pending at this checkpoint")]
-fn response_still_pending(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn response_still_pending(_world: &mut BddWorld) {
+    expect::not_implemented("the response is still pending at this checkpoint");
 }
 
 #[given("the user opens Stretch with geometric constraint policy Prompt")]
@@ -61,20 +62,24 @@ fn yes_is_clicked(world: &mut BddWorld) {
 }
 
 #[then("the question closes and endpoint entry displays a detached-edge preview")]
-fn question_closes_detached_preview(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn question_closes_detached_preview(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the question closes and endpoint entry displays a detached-edge preview",
+    );
 }
 
 #[then(
     "Stretch returns to geometry selection with the upper edge detached above the side endpoints"
 )]
-fn returns_geom_detached_upper(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn returns_geom_detached_upper(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Stretch returns to geometry selection with the upper edge detached above the side endpoints",
+    );
 }
 
 #[then("the accepted detached edge remains")]
-fn accepted_detached_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn accepted_detached_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the accepted detached edge remains");
 }
 
 #[given(
@@ -90,8 +95,8 @@ fn detached_accepted(world: &mut BddWorld) {
 }
 
 #[then("the rectangle top edge returns")]
-fn rect_top_edge_returns(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn rect_top_edge_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the rectangle top edge returns");
 }
 
 #[when("a fresh Stretch selects the same edge and original base")]
@@ -100,8 +105,8 @@ fn fresh_stretch_same_edge_base(world: &mut BddWorld) {
 }
 
 #[then("the geometric constraint-removal question returns")]
-fn geom_question_returns(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn geom_question_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the geometric constraint-removal question returns");
 }
 
 #[when("No is clicked and Escape cancels the preview")]
@@ -110,13 +115,13 @@ fn no_clicked_escape_cancels(world: &mut BddWorld) {
 }
 
 #[then("Stretch closes with the original rectangle visually restored")]
-fn stretch_closes_orig_rect_restored(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn stretch_closes_orig_rect_restored(_world: &mut BddWorld) {
+    expect::not_implemented("Stretch closes with the original rectangle visually restored");
 }
 
 #[then("the isolated pair still displays fx:80")]
-fn isolated_pair_still_fx80(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn isolated_pair_still_fx80(_world: &mut BddWorld) {
+    expect::not_implemented("the isolated pair still displays fx:80");
 }
 
 #[given(
@@ -134,13 +139,13 @@ fn remember_settings_and_drag(world: &mut BddWorld) {
 }
 
 #[then("the toolbar remains at its earlier position initially")]
-fn toolbar_earlier_pos(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn toolbar_earlier_pos(_world: &mut BddWorld) {
+    expect::not_implemented("the toolbar remains at its earlier position initially");
 }
 
 #[then("the toolbar later appears at the new position")]
-fn toolbar_new_pos(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn toolbar_new_pos(_world: &mut BddWorld) {
+    expect::not_implemented("the toolbar later appears at the new position");
 }
 
 #[when("the user clicks the remembered settings-button position")]
@@ -150,6 +155,6 @@ fn click_remembered_settings(world: &mut BddWorld) {
 }
 
 #[then("the click sets a canvas base rather than opening settings")]
-fn click_sets_canvas_base(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn click_sets_canvas_base(_world: &mut BddWorld) {
+    expect::not_implemented("the click sets a canvas base rather than opening settings");
 }

@@ -149,6 +149,7 @@ fn emboss_with_points_part(
             DatumLength::Constant(2.0),
         ],
         taper: None,
+        second_taper: None,
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,
@@ -175,6 +176,7 @@ fn emboss_with_points_part(
     let body_key = body.body_reference_key(&history, doc).unwrap().to_vec();
 
     let emboss_def = SketchEmbossDefinition::from_recipe(&SketchEmbossRecipe {
+        text: None,
         version: 1,
         sketch: DocumentSketchId(3),
         selection: SketchPrismSelection {

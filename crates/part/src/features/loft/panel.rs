@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The fields of the Loft panel, and the `features.add` request that they make.
-use super::wire_add::circle_profile_index;
+use super::wire_add::profile_index;
 use crate::document::PartDocument;
 use crate::feature::sketch_loft::SketchLoftOutput;
 use crate::feature::sketch_loft::SketchLoftRecipe;
-use crate::feature::sketch_loft::SketchLoftSection;
+use crate::feature::sketch_loft::{SketchLoftProfile, SketchLoftSection, SketchLoftSections};
 use crate::features::panel_values::choice_value;
 use crate::features::spec::{InitialPanelValues, expr_val, panel_map, sel_val};
 use crate::features::{
@@ -15,6 +15,7 @@ use oblikovati_api::wire::featureargs;
 use oblikovati_command_core::PanelValue;
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::{Dimension, DomainError};
+use oblikovati_sketch::{DocumentSketchId, SketchEntityId};
 use serde_json::{Value, json};
 
 pub(super) const CURVES: &[FieldBlueprint] = &[
@@ -23,7 +24,7 @@ pub(super) const CURVES: &[FieldBlueprint] = &[
         label: "Sections",
         kind: SelectorKind::Profile,
         min_count: 2,
-        max_count: Some(2),
+        max_count: None,
     },
     FieldBlueprint::Selector {
         id: "centerline",
@@ -87,7 +88,7 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
     });
     if !input.picks("centerline")?.is_empty() {
         let (sketch, path) = input.sweep_path("centerline")?;
-        args["centerline"] = json!({ "pathSketchIndex": sketch, "pathIndex": path });
+        args["centerline"] = json!({ "pathSketchIndex": sketch.index, "pathIndex": path });
     }
     if input.choice("start")? == "Angle" {
         args["first"] = json!({
@@ -115,9 +116,9 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
 fn sections(input: &mut PanelInput<'_>) -> Result<Vec<Value>, DomainError> {
     let picks = input.sketch_picks("sections")?;
     let section = |pick: &SketchPick| match &pick.item {
-        None => Ok(json!({ "sketchIndex": pick.sketch, "profileIndex": 0 })),
+        None => Ok(json!({ "sketchIndex": pick.sketch.index, "profileIndex": 0 })),
         Some((kind, profile)) if kind == "profile" => {
-            Ok(json!({ "sketchIndex": pick.sketch, "profileIndex": profile }))
+            Ok(json!({ "sketchIndex": pick.sketch.index, "profileIndex": profile }))
         }
         Some(_) => Err(input.refuse("sections", "profiles, not other sketch items")),
     };
@@ -126,8 +127,6 @@ fn sections(input: &mut PanelInput<'_>) -> Result<Vec<Value>, DomainError> {
 
 /// The values that show the inputs of an existing loft.
 pub(super) fn shown_values(recipe: &SketchLoftRecipe, doc: &PartDocument) -> InitialPanelValues {
-    let sections = recipe.sections.iter();
-    let sections = sections.filter_map(|section| circle_profile_tag(doc, section));
     let line = recipe.center_line.iter();
     let line = line.map(|line| format!("sketch:{}/entity/{}", line.sketch.0, line.line.0));
     let output = match recipe.output {
@@ -135,7 +134,7 @@ pub(super) fn shown_values(recipe: &SketchLoftRecipe, doc: &PartDocument) -> Ini
         SketchLoftOutput::Surface => "Surface",
     };
     let mut values = panel_map([
-        ("sections", sel_val(sections.collect())),
+        ("sections", sel_val(section_tags(&recipe.sections, doc))),
         ("centerline", sel_val(line.collect())),
         ("output", choice_value(output)),
         ("placed", PanelValue::Toggle(recipe.placed.is_some())),
@@ -156,7 +155,23 @@ pub(super) fn shown_values(recipe: &SketchLoftRecipe, doc: &PartDocument) -> Ini
     values
 }
 
-fn circle_profile_tag(doc: &PartDocument, section: &SketchLoftSection) -> Option<String> {
-    let index = circle_profile_index(doc, section)?;
-    Some(format!("sketch:{}/profile/{index}", section.sketch.0))
+fn section_tags(sections: &SketchLoftSections, doc: &PartDocument) -> Vec<String> {
+    let curves: Vec<(DocumentSketchId, Vec<SketchEntityId>)> = match sections {
+        SketchLoftSections::Circles(circles) => {
+            let section = |circle: &SketchLoftSection| (circle.sketch, vec![circle.circle]);
+            circles.iter().map(section).collect()
+        }
+        SketchLoftSections::Profiles(profiles) => {
+            let curves = |section: &SketchLoftProfile| {
+                let curves = section.boundary.iter().map(|member| member.curve);
+                (section.sketch, curves.collect())
+            };
+            profiles.iter().map(curves).collect()
+        }
+    };
+    let tag = |(sketch, curves): (DocumentSketchId, Vec<SketchEntityId>)| {
+        let index = profile_index(doc, sketch, &curves)?;
+        Some(format!("sketch:{}/profile/{index}", sketch.0))
+    };
+    curves.into_iter().filter_map(tag).collect()
 }

@@ -257,7 +257,8 @@ impl RibbonKeyTips {
 pub(crate) fn tab_tip(tab: RibbonTab) -> char {
     match tab {
         RibbonTab::GetStarted => 'H',
-        RibbonTab::Model | RibbonTab::SheetMetal => 'M',
+        RibbonTab::Model => 'M',
+        RibbonTab::SheetMetal => 'L',
         RibbonTab::Assemble | RibbonTab::Annotate => 'A',
         RibbonTab::PlaceViews | RibbonTab::Presentation => 'P',
         RibbonTab::Sketch => 'S',
@@ -328,6 +329,10 @@ pub(crate) fn badge(ui: &imgui::Ui, label: &str) {
         .build();
     draw.add_rect(from, to, [0.2, 0.2, 0.2, 1.]).build();
     draw.add_text([from[0] + 4., from[1] + 2.], [0.1, 0.1, 0.1, 1.], label);
+    // The tip is only a drawing, thus a screen reader needs its text (#4404).
+    let role = crate::GuiAccessibleRole::StaticText;
+    let bounds = [from[0], from[1], to[0], to[1]];
+    crate::accessibility::record_widget(role, &format!("Key tip {label}"), bounds, true, false);
 }
 
 #[cfg(test)]

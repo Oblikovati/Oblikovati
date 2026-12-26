@@ -1,97 +1,125 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Auxiliary View scale-linking and override steps for `auxiliary-view.feature`.
 
-use super::{
-    latest_auxiliary_view, latest_base_view, open_view_editor, place_auxiliary_wire,
-    place_base_from_fixture_wire,
-};
+use super::{auxiliary, parent, place_auxiliary};
 use crate::{
-    steps::drawing::helpers::{
-        assert_widget_absent, click_widget_live, refresh_drawing_state, wait_for_widget,
+    steps::{
+        drawing::{
+            panel_fields::enter_text,
+            view_ui::{confirm_view_panel, open_view, place_large_base_view, view_on_screen},
+        },
+        expect,
+        shell::shared::click_control,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
+const LINK: &str = "Scale from Base";
+/// The place of the new view: the large block has 100 mm on the paper at 1:100.
+const DISTANCE_MM: f64 = 110.0;
+/// The middle of the second base view, away from the form and from the first view.
+const LARGE_MM: [f64; 2] = [150.0, 220.0];
+
+/// The width of the auxiliary view on the paper, for a parent that has the scale `factor`.
+fn assert_size(world: &BddWorld, factor: f64) {
+    let view = auxiliary(world);
+    // tol:metric — a scale is a ratio of two small numbers.
+    let same = (view.scale - factor).abs() < 1e-9;
+    assert!(same, "scale {}: expected {factor}", view.scale);
+    let [_, _, _, child] = view_on_screen(world, &view.name);
+    let [_, _, _, own] = view_on_screen(world, &parent(world).name);
+    let ratio = f64::from(child) / f64::from(own);
+    let expected = factor / parent(world).scale;
+    assert!(
+        (ratio - expected).abs() < 0.05 * expected,
+        "height {child} beside {own}: expected the ratio {expected}"
+    );
+}
+
+fn assert_parent_scale(world: &BddWorld, factor: f64) {
+    let scale = parent(world).scale;
+    // tol:metric — a scale is a ratio of two small numbers.
+    assert!(
+        (scale - factor).abs() < 1e-9,
+        "scale {scale}: expected {factor}"
+    );
+}
+
 #[given(
     expr = "the user starts Base View, selects `{word}`, sets scale to 1:100 and places a second Front base view"
 )]
 fn place_second_large_base_view(world: &mut BddWorld, relative: String) {
-    place_base_from_fixture_wire(world, &relative, 0.01, 180.0, 120.0);
+    place_large_base_view(world, &relative, "Front", LARGE_MM);
 }
 
 #[given("the user uses that large-model view as the parent")]
 fn verify_large_model_parent(world: &mut BddWorld) {
-    let parent = latest_base_view(world);
-    assert!((parent.scale - 0.01).abs() < 1e-6, "expected 1:100 parent");
+    assert_eq!(parent(world).name, "VIEW:2");
+    assert_parent_scale(world, 0.01);
 }
 
 #[given(
     "the user starts Auxiliary, selects the parent and a straight edge, and places a parent-linked auxiliary view"
 )]
 fn place_parent_linked_aux(world: &mut BddWorld) {
-    place_auxiliary_wire(world, true);
+    place_auxiliary(world, DISTANCE_MM);
 }
 
 #[given("a placed auxiliary view inherits its parent scale of 1 to 100")]
 fn verify_aux_inherits_1_100(world: &mut BddWorld) {
-    let aux = latest_auxiliary_view(world);
-    assert!((aux.scale - 0.01).abs() < 1e-6, "expected 1:100 aux scale");
+    assert_size(world, 0.01);
 }
 
 #[then("the scale field shows 1 to 100 and is disabled")]
 #[then("the scale field changes to 1 to 100 and is disabled")]
 fn verify_scale_1_100_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Scale from Base");
-    let scale = wait_for_widget(world, "Scale");
-    assert!(!scale.enabled, "expected Scale control disabled");
+    expect::widget_checked(world, &[LINK], true);
+    expect::field_value(world, "Scale", "1:100");
+    expect::widget_enabled(world, &["Scale"], false);
 }
 
 #[when("I clear the parent scale link")]
 fn clear_parent_scale_link(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Scale from Base");
+    expect::widget_checked(world, &[LINK], true);
+    click_control(world, LINK);
+    expect::widget_checked(world, &[LINK], false);
 }
 
 #[then("the scale field becomes editable")]
 fn verify_scale_editable(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Scale");
+    expect::widget_enabled(world, &["Scale"], true);
 }
 
 #[when("I set the scale to 1 to 50 and confirm")]
 fn set_scale_1_50_and_confirm(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Scale");
-    let _ = click_widget_live(world, "1:50");
-    let _ = click_widget_live(world, "OK");
-    assert_widget_absent(world, "Drawing View");
-    refresh_drawing_state(world);
+    enter_text(world, "Scale", "1:50");
+    confirm_view_panel(world);
 }
 
 #[then("the auxiliary view is twice its previous linear size")]
 fn verify_aux_twice_size(world: &mut BddWorld) {
-    let aux = latest_auxiliary_view(world);
-    assert!((aux.scale - 0.02).abs() < 1e-6, "expected 1:50 aux scale");
+    assert_size(world, 0.02);
 }
 
 #[then("the parent view retains its 1 to 100 scale")]
 fn verify_parent_retains_1_100(world: &mut BddWorld) {
-    let parent = latest_base_view(world);
-    assert!((parent.scale - 0.01).abs() < 1e-6, "expected 1:100 parent");
+    assert_parent_scale(world, 0.01);
 }
 
 #[given(
     "the user edits the auxiliary view, clears its scale link, sets scale to 1:50 and confirms"
 )]
 fn given_override_aux_scale_1_50(world: &mut BddWorld) {
-    let aux = latest_auxiliary_view(world);
-    open_view_editor(world, &aux);
+    let view = auxiliary(world);
+    open_view(world, &view);
     clear_parent_scale_link(world);
     set_scale_1_50_and_confirm(world);
 }
 
 #[given("a placed auxiliary view has an independent scale of 1 to 50")]
 fn verify_aux_independent_1_50(world: &mut BddWorld) {
-    let aux = latest_auxiliary_view(world);
-    assert!((aux.scale - 0.02).abs() < 1e-6, "expected 1:50 aux scale");
+    assert_size(world, 0.02);
 }
 
 #[given("its parent view scale is 1 to 100")]
@@ -101,40 +129,35 @@ fn verify_parent_is_1_100(world: &mut BddWorld) {
 
 #[when("I enable the parent scale link")]
 fn enable_parent_scale_link(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Scale from Base");
+    click_control(world, LINK);
+    expect::widget_checked(world, &[LINK], true);
 }
 
 #[when("I confirm the editor")]
 fn confirm_drawing_view_editor(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "OK");
-    assert_widget_absent(world, "Drawing View");
-    refresh_drawing_state(world);
+    confirm_view_panel(world);
 }
 
 #[then("the auxiliary view shrinks to its parent-linked size")]
 #[then("the auxiliary view is half its previous linear size")]
 fn verify_aux_half_size(world: &mut BddWorld) {
-    let parent = latest_base_view(world);
-    let aux = latest_auxiliary_view(world);
-    assert!(
-        (aux.scale - parent.scale).abs() < 1e-6,
-        "expected aux scale {} to match parent scale {}",
-        aux.scale,
-        parent.scale
-    );
+    let scale = parent(world).scale;
+    assert_size(world, scale);
 }
 
 #[when("I change the parent view scale to 1 to 200 and confirm")]
 fn change_parent_scale_to_1_200(world: &mut BddWorld) {
-    let parent = latest_base_view(world);
-    open_view_editor(world, &parent);
-    let _ = click_widget_live(world, "Scale");
-    let _ = click_widget_live(world, "1:200");
-    confirm_drawing_view_editor(world);
+    let view = parent(world);
+    open_view(world, &view);
+    enter_text(world, "Scale", "1:200");
+    confirm_view_panel(world);
 }
 
 #[then("it remains linked to the parent scale")]
 fn verify_aux_remains_linked(world: &mut BddWorld) {
-    let aux = latest_auxiliary_view(world);
-    assert!((aux.scale - 0.005).abs() < 1e-6, "expected 1:200 aux scale");
+    assert_parent_scale(world, 0.005);
+    let view = auxiliary(world);
+    open_view(world, &view);
+    expect::widget_checked(world, &[LINK], true);
+    expect::field_value(world, "Scale", "1:200");
 }

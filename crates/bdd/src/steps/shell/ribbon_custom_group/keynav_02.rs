@@ -2,13 +2,13 @@
 //! Black-box Cucumber steps for `keynav_02` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("\"Minimize to Tabs\" is marked as selected")]
-fn tabs_checked(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn tabs_checked(_world: &mut BddWorld) {
+    expect::not_implemented("\"Minimize to Tabs\" is marked as selected");
 }
 
 #[when("the user presses Down four times and Enter")]
@@ -29,23 +29,19 @@ fn unmatched_view_tip(world: &mut BddWorld) {
 
 #[then("the View ribbon remains selected")]
 #[then("the View ribbon and part remain visible")]
-fn view_remains(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn view_remains(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
-#[then("the temporary 3D Model command area opens")]
 #[then("the temporary 3D Model command area remains visible")]
-fn temporary_model(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn temporary_model(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the temporary command area closes leaving the ribbon minimized to tabs")]
 #[then("the temporary command area closes and the ribbon remains minimized to tabs")]
-fn temporary_closed(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn temporary_closed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("Modify is displayed as a compact group button")]
@@ -56,21 +52,14 @@ fn modify_compact(world: &mut BddWorld) {
 
 #[then("key tips appear on the visible 3D Model commands and compact groups")]
 #[then("the Modify group displays the key tip \"Y\"")]
-fn modify_group_key_tip(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
-}
-
-#[when("the user presses \"Y\"")]
-fn modify_group_key(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
+fn modify_group_key_tip(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the adjacent Modify command panel opens")]
 #[then("its commands display key tips including \"HO\" for Hole")]
-fn modify_group_command_tips(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn modify_group_command_tips(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(
@@ -82,15 +71,13 @@ fn open_modify_with_keys(world: &mut BddWorld) {
 }
 
 #[then("the Modify panel and its command key tips remain visible")]
-fn modify_panel_and_tips(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn modify_panel_and_tips(_world: &mut BddWorld) {
+    expect::not_implemented("the Modify panel and its command key tips remain visible");
 }
 
 #[then("the command key tips disappear")]
-fn nested_tips_hidden(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn nested_tips_hidden(_world: &mut BddWorld) {
+    expect::not_implemented("the command key tips disappear");
 }
 
 #[when("the user presses \"O\"")]
@@ -99,9 +86,8 @@ fn hole_key(world: &mut BddWorld) {
 }
 
 #[then("the Hole properties panel opens")]
-fn hole_panel_open(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn hole_panel_open(_world: &mut BddWorld) {
+    expect::not_implemented("the Hole properties panel opens");
 }
 
 #[when("the user cancels the Hole command")]
@@ -111,15 +97,13 @@ fn cancel_hole(world: &mut BddWorld) {
 }
 
 #[then("the properties panel closes without creating a hole")]
-fn hole_panel_closed(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn hole_panel_closed(_world: &mut BddWorld) {
+    expect::not_implemented("the properties panel closes without creating a hole");
 }
 
 #[then("the ribbon key tips and adjacent Modify panel disappear")]
-fn nested_hole_tips_closed(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn nested_hole_tips_closed(_world: &mut BddWorld) {
+    expect::not_implemented("the ribbon key tips and adjacent Modify panel disappear");
 }
 
 #[given(
@@ -152,9 +136,8 @@ fn rotate_right(world: &mut BddWorld) {
 }
 
 #[then("the displayed solid changes orientation")]
-fn orientation_changed(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn orientation_changed(_world: &mut BddWorld) {
+    expect::not_implemented("the displayed solid changes orientation");
 }
 
 #[when("the user presses the Left Arrow key")]
@@ -163,9 +146,8 @@ fn rotate_left(world: &mut BddWorld) {
 }
 
 #[then("the solid returns to its prior visible orientation")]
-fn orientation_restored(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn orientation_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the solid returns to its prior visible orientation");
 }
 
 #[when("the user presses the 3D Model tab key tip")]
@@ -174,7 +156,6 @@ fn model_tip(world: &mut BddWorld) {
 }
 
 #[then("the ribbon shows command-level key tips")]
-fn command_tips(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn command_tips(_world: &mut BddWorld) {
+    expect::not_implemented("the ribbon shows command-level key tips");
 }

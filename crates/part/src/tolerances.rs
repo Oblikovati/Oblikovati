@@ -64,6 +64,9 @@ pub(crate) const PART_POLICY_ANGULAR_TOL: f64 = 1.0e-4; // tol:part-policy-angul
 /// Default display tessellation chordal approximation tolerance for Part evaluation policies (`1e-2 cm` = 0.1 mm).
 pub(crate) const DEFAULT_DISPLAY_CHORDAL_TOL_CM: f64 = 1.0e-2; // tol:display-chordal — 1e-2 cm default display tessellation chordal bound
 
+/// Chord height of the paths that a 3D sketch takes from surfaces and edges (`1e-3 cm` = 0.01 mm).
+pub(crate) const SURFACE_CURVE_CHORD_CM: f64 = 1.0e-3; // tol:surface-curve-chord — 1e-3 cm chord height of a 3D sketch curve on a surface
+
 /// Default achieved modeling tolerance ceiling for Part evaluation policies (`1e-2 cm` = 0.1 mm).
 pub(crate) const DEFAULT_MAX_TOL_CM: f64 = 1.0e-2; // tol:max-achieved — 1e-2 cm ceiling on achieved kernel modeling tolerance
 
@@ -75,6 +78,10 @@ pub(crate) const COARSE_SOLVER_TOL: f64 = LENGTH_TOLERANCE_CM * 100.0; // tol:so
 
 /// Planar/spatial coincidence and vertex matching tolerance (`10 * LENGTH_TOLERANCE_CM`).
 pub(crate) const GEOMETRIC_COINCIDENCE_TOL: f64 = LENGTH_TOLERANCE_CM * 10.0; // tol:geometric — 1e-6 cm spatial coincidence window
+
+/// Chord error of the points that a spline interpolates on an outline without a closed form. A
+/// cubic through these points deviates less than 1e-5 cm at a curvature radius of 2 cm.
+pub(crate) const OUTLINE_CHORD_CM: f64 = 1.0e-2; // tol:outline-chord — 1e-2 cm spacing of interpolation points
 
 /// Kernel geometric confusion tolerance matching `Precision::confusion()`.
 pub(crate) const CONFUSION_TOL: f64 = LENGTH_TOLERANCE_CM; // tol:kernel-confusion — 1e-7 cm canonical linear confusion
@@ -126,3 +133,6 @@ pub(crate) const SQUARED_PARAMETRIC_TOL: f64 = SINGULARITY_TOL * SINGULARITY_TOL
 
 /// Smallest common volume that is an interference and not a contact.
 pub(crate) const MIN_OVERLAP_VOLUME_CM3: f64 = 1.0e-12; // tol:volume — cube of the 1e-4 cm sew length
+
+/// Largest error of the axes of a placement that is a rotation, with or without a mirror image.
+pub(crate) const PLACEMENT_AXES_TOL: f64 = 1.0e-9; // tol:placement-axes — noise of matrix products

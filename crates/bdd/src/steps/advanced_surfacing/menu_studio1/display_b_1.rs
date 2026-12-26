@@ -2,10 +2,9 @@
 //! Black-box Cucumber steps for surfacing studio menus (display_b) (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_model_has_features, assert_model_healthy, assert_model_tree_active,
-    assert_selection_count, assert_workspace_panels_ready, click_ui, ensure_cv_curve,
-    ensure_part_doc, ensure_surface_patch,
+    assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -55,15 +54,13 @@ fn when_toggle_visibility(world: &mut BddWorld) {
 }
 
 #[then("the visible surface is hidden and the hidden one is shown")]
-fn then_visibility_swapped_generic(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_visibility_swapped_generic(_world: &mut BddWorld) {
+    expect::not_implemented("the visible surface is hidden and the hidden one is shown");
 }
 
 #[then("A is invisible and B is visible")]
-fn then_a_invisible_b_visible(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_a_invisible_b_visible(_world: &mut BddWorld) {
+    expect::not_implemented("A is invisible and B is visible");
 }
 
 #[given("the grid is displayed")]
@@ -77,9 +74,8 @@ fn when_toggle_grid(world: &mut BddWorld) {
 }
 
 #[then("the grid is hidden")]
-fn then_grid_hidden(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_grid_hidden(_world: &mut BddWorld) {
+    expect::not_implemented("the grid is hidden");
 }
 
 #[given("Toggle Type Grid and Current Window")]
@@ -94,9 +90,12 @@ fn when_invoke_toggles_in_window(world: &mut BddWorld, win_name: String) {
 }
 
 #[then(regex = r"^the grid is hidden only in the (\w+) window$")]
-fn then_grid_hidden_only_in_window(world: &mut BddWorld, win_name: String) {
-    assert_workspace_panels_ready(world);
-    assert!(!win_name.is_empty(), "expected non-empty step parameter");
+fn then_grid_hidden_only_in_window(
+    _world: &mut BddWorld,
+    _win_name: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("opaque shaded surfaces")]
@@ -118,9 +117,8 @@ fn when_set_surface_transparency(world: &mut BddWorld, pct: f32) {
 }
 
 #[then("surfaces are drawn semi-transparent")]
-fn then_surfaces_semi_transparent(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_surfaces_semi_transparent(_world: &mut BddWorld) {
+    expect::not_implemented("surfaces are drawn semi-transparent");
 }
 
 #[given("surfaces at 100 percent transparency in front of a curve")]

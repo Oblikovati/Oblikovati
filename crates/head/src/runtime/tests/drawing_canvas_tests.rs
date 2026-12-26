@@ -106,7 +106,8 @@ fn desktop_runtime_opens_drawing_panels_routes_canvas_clicks_and_emits_accesskit
     rt.open_drawing_panel(DrawingPanelKind::SliceView, ToolLaunchMode::Create);
     assert_eq!(rt.active_drawing_panel(), Some(DrawingPanelKind::SliceView));
     assert_eq!(rt.active_drawing_prompt(), Some("Select the view to slice"));
-    assert!(rt.shell().property_panel().is_open());
+    // The panel of a change of a view opens after the user selected the view.
+    assert!(!rt.shell().property_panel().is_open());
 
     let tree = rt.accessibility_tree([1280, 800]);
     assert!(
@@ -213,10 +214,9 @@ fn start_sketch_on_plane_supports_origin_and_custom_work_planes() {
 }
 
 #[test]
-fn gui_events_viewport_clicks_and_shell_actions_route_into_drawing_and_sketch_handlers() {
+fn gui_events_and_shell_actions_route_into_drawing_and_sketch_handlers() {
     use oblikovati_foundation::FeatureId;
     use oblikovati_gui::{DeclarativeGuiEvent, GuiOriginPlaneKind, GuiShellAction};
-    use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers};
 
     let _guard = lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
@@ -265,18 +265,6 @@ fn gui_events_viewport_clicks_and_shell_actions_route_into_drawing_and_sketch_ha
     set_model_reference(&mut rt);
     add_base_view(&mut rt, "Front", [120.0, 140.0]);
     add_section_view(&mut rt, "Section A-A", "Front");
-    rt.set_drawing_view_hitboxes(vec![
-        DrawingViewHitBox {
-            name: "Front".into(),
-            min_mm: [80.0, 100.0],
-            max_mm: [160.0, 180.0],
-        },
-        DrawingViewHitBox {
-            name: "Section A-A".into(),
-            min_mm: [200.0, 20.0],
-            max_mm: [280.0, 100.0],
-        },
-    ]);
 
     // DeclarativeGuiEvent::ExecuteCommand -> open_drawing_panel (via slice spec, zero gui panel_spec).
     rt.handle_gui_event(&DeclarativeGuiEvent::ExecuteCommand(
@@ -313,17 +301,4 @@ fn gui_events_viewport_clicks_and_shell_actions_route_into_drawing_and_sketch_ha
         rt.active_drawing_panel(),
         Some(DrawingPanelKind::SectionView)
     );
-
-    // Viewport left double-click on Front hitbox -> handle_drawing_canvas_click -> edit_drawing_view("Front").
-    let click = ViewportEvent::Input(ViewportInput::Button {
-        button: ViewportButton::Left,
-        pressed: true,
-        position: [120, 140],
-        modifiers: ViewportModifiers::default(),
-    });
-    rt.push_viewport_event(click);
-    rt.push_viewport_event(click);
-    let _ = rt.step_frame([1024, 640], [1.0, 1.0], 1.0 / 60.0).unwrap();
-    assert_eq!(rt.active_drawing_panel(), Some(DrawingPanelKind::BaseView));
-    assert_eq!(rt.status_message(), "Editing drawing view Front");
 }

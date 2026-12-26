@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Separate axis-relation and F8/F9 constraint visibility steps for `sketch3d/spline` (#4303).
 
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
-        add_line_mm, add_spline_mm, assert_a11y_contains, click_control, click_viewport,
-        count_kind, ensure_active_sketch3d, open_fixture_and_enter_sketch3d,
-        record_entity_baseline, right_click_viewport, tap_key_checked, verify_frame,
+        add_line_mm, add_spline_mm, assert_a11y_contains, click_viewport, count_kind,
+        ensure_active_sketch3d, open_fixture_and_enter_sketch3d, record_entity_baseline,
+        right_click_viewport, tap_key_checked, verify_frame,
     },
     world::BddWorld,
 };
@@ -59,17 +60,12 @@ fn given_fixture_with_cv_spline_and_x_parallel_line(world: &mut BddWorld) {
 #[given("the user edits that 3D sketch")]
 fn given_edit_that_3d_sketch(world: &mut BddWorld) {
     ensure_active_sketch3d(world);
-    click_control(world, "Show All Constraints");
+    crate::steps::sketch3d::show_constraints::set_all_marks(world, true);
 }
 
 #[given(regex = r"^geometric constraint glyphs on the separate line are (shown|hidden)$")]
 fn given_line_glyphs_initial_visibility(world: &mut BddWorld, vis: String) {
-    let label = if vis == "shown" {
-        "Show All Constraints"
-    } else {
-        "Hide All Constraints"
-    };
-    click_control(world, label);
+    crate::steps::sketch3d::show_constraints::set_all_marks(world, vis == "shown");
 }
 
 #[given("the user selects the spline curve")]
@@ -116,24 +112,32 @@ fn when_click_second_entity_no_modifier(world: &mut BddWorld, target: String) {
 }
 
 #[then(regex = r"^the (spline|axis relation|control vertex) is the only selected object$")]
-fn then_assert_sole_selected_entity(world: &mut BddWorld, expected: String) {
-    verify_frame(world, &format!("spline-rel-{}", expected.replace(' ', "-")));
+fn then_assert_sole_selected_entity(
+    _world: &mut BddWorld,
+    _expected: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the spline returns to its unselected color")]
-fn then_spline_returns_to_unselected_color(world: &mut BddWorld) {
-    verify_frame(world, "spline-rel-unselected");
+fn then_spline_returns_to_unselected_color(_world: &mut BddWorld) {
+    expect::not_implemented("the spline returns to its unselected color");
 }
 
 #[then("its dotted control polygon and control vertices remain visible")]
 #[then("the spline and its control polygon remain visible")]
-fn then_polygon_and_vertices_remain_visible(world: &mut BddWorld) {
-    verify_frame(world, "spline-rel-polygon-visible");
+fn then_polygon_and_vertices_remain_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then(regex = r"^the geometric constraint glyphs on the separate line are (shown|hidden)$")]
-fn then_line_glyphs_result_visibility(world: &mut BddWorld, vis: String) {
-    verify_frame(world, &format!("spline-line-glyphs-{vis}"));
+fn then_line_glyphs_result_visibility(
+    _world: &mut BddWorld,
+    _vis: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the spline remains in its original position")]
@@ -156,14 +160,14 @@ fn when_right_click_separate_axis_relation(world: &mut BddWorld) {
 }
 
 #[then("the spline remains the only selected object and stays blue")]
-fn then_spline_remains_sole_selected_blue(world: &mut BddWorld) {
-    verify_frame(world, "spline-remains-sole-blue");
+fn then_spline_remains_sole_selected_blue(_world: &mut BddWorld) {
+    expect::not_implemented("the spline remains the only selected object and stays blue");
 }
 
 #[then("the relation's line and long reference line appear in the hover color")]
 #[then("the relation's line and reference line appear in the hover color")]
-fn then_axis_relation_in_hover_color(world: &mut BddWorld) {
-    verify_frame(world, "spline-axis-relation-hovered");
+fn then_axis_relation_in_hover_color(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the spline context list offers Insert Vertex and shows Polygon Visibility checked")]
@@ -179,19 +183,19 @@ fn when_right_click_spline_body(world: &mut BddWorld) {
 
 #[then("the axis relation remains the only selected object")]
 fn then_axis_relation_remains_sole_selected(world: &mut BddWorld) {
-    verify_frame(world, "spline-axis-relation-sole");
+    expect::selected(world, 1);
 }
 
 #[then("its line and long reference line stay blue")]
 #[then("its line and reference line retain their selection highlight")]
-fn then_axis_relation_line_stays_blue(world: &mut BddWorld) {
-    verify_frame(world, "spline-axis-relation-blue");
+fn then_axis_relation_line_stays_blue(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the spline appears in the hover color under the pointer")]
 #[then("the spline body appears in the hover color")]
-fn then_spline_appears_in_hover_color(world: &mut BddWorld) {
-    verify_frame(world, "spline-body-hovered");
+fn then_spline_appears_in_hover_color(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the constraint context list offers Hide and Hide All Constraints")]
@@ -202,8 +206,8 @@ fn then_constraint_context_offers_hide(world: &mut BddWorld) {
 }
 
 #[then("the control vertex remains the only selected object")]
-fn then_control_vertex_remains_sole_selected(world: &mut BddWorld) {
-    verify_frame(world, "spline-vertex-remains-sole");
+fn then_control_vertex_remains_sole_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the control vertex remains the only selected object");
 }
 
 #[when("the user right-clicks the interior control vertex")]

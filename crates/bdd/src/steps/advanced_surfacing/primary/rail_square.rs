@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Primary surfacing steps for rail, square, and square options (#4304).
 
+use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
         add_feature, assert_feature_present, assert_live_ui_text, assert_min_bodies,
@@ -16,7 +17,7 @@ use serde_json::json;
 fn line_json(a: [f64; 3], b: [f64; 3]) -> serde_json::Value {
     json!({
         "degree": 1,
-        "control_points": [a, b],
+        "controlPoints": [a, b],
         "weights": [1.0, 1.0],
         "knots": [0.0, 0.0, 1.0, 1.0]
     })
@@ -79,8 +80,8 @@ fn when_set_rail_boundary_g2(world: &mut BddWorld) {
 }
 
 #[then("the continuity check on that boundary reports curvature continuity")]
-fn then_rail_continuity_reports_g2(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_rail_continuity_reports_g2(_world: &mut BddWorld) {
+    expect::not_implemented("the continuity check on that boundary reports curvature continuity");
 }
 
 #[when("I select a generation curve that does not touch the selected rail")]
@@ -168,8 +169,8 @@ fn when_set_two_boundaries_g1(world: &mut BddWorld) {
 }
 
 #[then("the continuity check reports tangent continuity along both edges")]
-fn then_continuity_reports_g1_both(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_continuity_reports_g1_both(_world: &mut BddWorld) {
+    expect::not_implemented("the continuity check reports tangent continuity along both edges");
 }
 
 #[given("one boundary lies on the model's symmetry plane")]
@@ -183,8 +184,8 @@ fn when_set_boundary_implied_tangent(world: &mut BddWorld) {
 }
 
 #[then("mirroring the result produces no crease across the centre-line")]
-fn then_mirroring_produces_no_crease(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_mirroring_produces_no_crease(_world: &mut BddWorld) {
+    expect::not_implemented("mirroring the result produces no crease across the centre-line");
 }
 
 #[given("a square surface committed in the Model Browser")]
@@ -257,6 +258,8 @@ fn when_set_boundary_tangent_angle_10(world: &mut BddWorld) {
 }
 
 #[then("the surface leaves boundary 1 at 10 degrees to the adjacent tangent plane")]
-fn then_surface_leaves_boundary_at_10_deg(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_surface_leaves_boundary_at_10_deg(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the surface leaves boundary 1 at 10 degrees to the adjacent tangent plane",
+    );
 }

@@ -9,7 +9,10 @@ use serde_json::json;
 
 #[test]
 fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut files = MemoryDocumentFiles::default();
+    let pdf = b"%PDF-1.4\n0 0 m\n10 5 l\n".to_vec();
+    files.insert("/work/in.pdf", pdf).unwrap();
+    let mut ws = Workspace::new(files);
     let mut guids = SystemGuidSource;
     let host = WorkspaceHost::new(&mut ws, &mut guids, "0.1.0");
 
@@ -42,11 +45,11 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
         &host,
         METHOD_APPLICATION_SET_HUD_OPTIONS,
         &HeadsUpDisplayOptionsView {
-            enabled: false,
+            create_dimensions_on_value_input: true,
             ..hud0
         },
     );
-    assert!(!hud1.enabled);
+    assert!(hud1.create_dimensions_on_value_input);
 
     let st0: ListDocumentSubTypesResult =
         call_ok(&host, METHOD_DOCUMENTS_LIST_SUB_TYPES, &json!({}));
@@ -111,7 +114,7 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
         &host,
         METHOD_IMPORT_PDF,
         &ImportPDFArgs {
-            path: temp_file("in.pdf", b"%PDF-1.4\n0 0 m\n10 5 l\n"),
+            path: "/work/in.pdf".into(),
             plane: "YZ".into(),
         },
     );
@@ -220,6 +223,12 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
         },
     );
     assert!(rep.replaced);
+    // The assembly now uses the other file, which is not open yet.
+    let _: DocumentInfo = call_ok(
+        &host,
+        METHOD_DOCUMENTS_LOAD_FULL,
+        &LoadFullDocumentArgs { id: asm.id },
+    );
 
     let inter: InterferenceResultsResult = call_ok(
         &host,
@@ -235,7 +244,7 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
         METHOD_DOCUMENTS_CLOSE_ALL,
         &CloseAllDocumentsArgs { force: true },
     );
-    assert_eq!(closed.closed, 2);
+    assert_eq!(closed.closed, 3);
 }
 
 #[test]

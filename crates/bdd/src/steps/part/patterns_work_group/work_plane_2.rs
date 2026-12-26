@@ -117,11 +117,12 @@ fn part_with_offset_work_plane(world: &mut BddWorld) {
     create_work_plane(world, &WORK_PLANE_OFFSET.0, &["origin/plane/xy"], "10 mm");
 }
 
-fn create_circle_sketch_on_plane(world: &BddWorld, plane: &str) -> i64 {
+/// A sketch on `plane` with one circle at its origin; gives the index of the sketch.
+pub(in crate::steps::part) fn circle_sketch(world: &BddWorld, plane: &str, radius: &str) -> i64 {
     let client = world.client().expect("wire client");
-    let sk = create_sketch_on_plane(&client, plane);
-    add_5mm_circle(&client, sk);
-    sk
+    let sketch = create_sketch_on_plane(&client, plane);
+    add_circle(&client, sketch, radius);
+    sketch
 }
 
 fn create_sketch_on_plane(
@@ -139,15 +140,16 @@ fn create_sketch_on_plane(
         .sketch_index
 }
 
-fn add_5mm_circle(
+fn add_circle(
     client: &oblikovati_api::client::Client<&crate::driver::WireCaller>,
     sketch_index: i64,
+    radius: &str,
 ) {
     let args = AddSketchEntityArgs {
         sketch_index,
         kind: "circle".into(),
         points: Some(vec![Some(vec![0.0, 0.0])]),
-        radius: "5 mm".into(),
+        radius: radius.into(),
         ..Default::default()
     };
     client.sketch().add_entity(&args).expect("sketch circle");
@@ -155,7 +157,7 @@ fn add_5mm_circle(
 
 #[when("the user starts a sketch on that plane and extrudes a closed profile")]
 fn start_sketch_on_work_plane_and_extrude(world: &mut BddWorld) {
-    let sk = create_circle_sketch_on_plane(world, "plane/1");
+    let sk = circle_sketch(world, "plane/1", "5 mm");
     add_feature_wire(
         world,
         "extrude",

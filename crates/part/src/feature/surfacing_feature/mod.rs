@@ -3,16 +3,19 @@
 //! (Milestone M49 Steps 2, 6B-1, 7B; #4251, #4252, #4253, #4254, #4257, #4261).
 
 pub mod analytic_promote;
+mod curve_shapes;
 pub mod cv_sculpt;
 mod definition;
 mod eval;
 mod eval_ext;
 mod eval_helpers;
 mod eval_mesh;
+mod eval_mesh_edit;
 mod eval_ops;
 mod eval_ops_prim;
 mod eval_primitives;
 mod eval_square;
+mod freeform_grid;
 mod freeform_promote;
 pub mod inputs;
 mod inputs_face_key;
@@ -21,6 +24,7 @@ pub mod kinds;
 mod network;
 mod resolve;
 mod resolve_boundary;
+mod resolve_curve_tools;
 mod resolve_curves;
 mod resolve_mesh_subd;
 mod resolve_params;
@@ -34,11 +38,13 @@ mod tests_mesh_square;
 #[cfg(test)]
 mod tests_s1_s28;
 
+pub use curve_shapes::KeypointShape;
 pub use cv_sculpt::{CvSculptOffset, local_cv_uvn_frame};
 pub use definition::{
     ResolvedSurfacingFeature, SurfacingFeatureDefinition, SurfacingFeatureRecipe,
 };
 pub(crate) use eval_helpers::to_edge_side;
+pub(crate) use freeform_grid::grid_cage;
 pub use freeform_promote::freeform_to_subd_cage;
 #[cfg(test)]
 pub use inputs::resolve_surface_body_ref;
@@ -55,7 +61,8 @@ pub use kinds::{
 pub(crate) use network::join_profile;
 #[cfg(test)]
 pub use resolve::apply_parameter_expressions;
-pub(crate) use resolve_mesh_subd::patch_to_triangle_mesh;
+pub(crate) use resolve::orient_square_quad_curves;
+pub(crate) use resolve_mesh_subd::{mesh_of_body, patch_to_triangle_mesh};
 pub(crate) use sketch_curves::sketch2d_curves;
 
 use crate::feature::non_parametric_base::BrepBodyModel;
@@ -256,6 +263,9 @@ pub enum SurfacingOperation {
         body: Box<BrepBodyModel>,
         #[serde(default)]
         face_index: usize,
+        /// Remove only the newest trim.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        last_only: bool,
     },
     ExtendSurface {
         base_surface: NurbsSurfacePatch,

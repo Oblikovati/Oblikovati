@@ -4,6 +4,7 @@
 
 mod camera_math;
 mod gestures;
+mod held_command;
 mod selection_view;
 
 pub(super) use gestures::ViewGestures;
@@ -15,7 +16,7 @@ use oblikovati_api::types::{
 use oblikovati_gui::{
     GuiCubeFace, GuiOrientCommand, GuiShellAction, GuiViewAxes, GuiViewCommand, GuiViewProjection,
 };
-use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportNavigation};
+use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportNavigation, ViewportPhysicalKey};
 use oblikovati_workspace::{CameraState, DocumentFiles};
 
 /// Part of the document area that the model fills after a fit.
@@ -35,6 +36,8 @@ pub(super) struct ViewNavigation {
     locked: Vec<String>,
     /// Free part of the window for the model, as `[left, top, right, bottom]` in pixels.
     pub(super) document_area: Option<[u32; 4]>,
+    /// The key that keeps a navigation command running until the user lets it go.
+    held_key: Option<ViewportPhysicalKey>,
     /// The pointer is over a panel, thus the wheel belongs to the GUI.
     pub(super) gui_has_pointer: bool,
 }
@@ -66,12 +69,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    /// Arrow keys turn the view when no command and no text field uses them.
+    /// Arrow keys turn the view when no command, no text field, no open list, and no chosen row of
+    /// the browser uses them.
     fn try_route_navigation_key(&mut self, event: &ViewportEvent) -> bool {
         let Some(command) = gestures::arrow_navigation(event) else {
             return false;
         };
-        if self.frame.want_text_input || self.workspace.repl().active_tool().is_some() {
+        let frame = &self.frame;
+        let gui_has_keys = frame.want_text_input || frame.popup_open || frame.browser_has_arrows;
+        if gui_has_keys || self.workspace.repl().active_tool().is_some() {
             return false;
         }
         self.navigate_view(command);
@@ -197,7 +203,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Fit the visible model, and keep the old view for View Previous.
+    /// Show the full model, or the full sheet of the drawing in front.
     pub(super) fn show_all(&mut self) {
+        if self.active_sheet().is_some() {
+            self.frame.sheet_tool.fits = self.frame.sheet_tool.fits.wrapping_add(1);
+            return;
+        }
         self.remember_view();
         self.fit_view();
     }
@@ -205,14 +216,36 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn fit_view(&mut self) {
         let triangles = self.current_scene.triangles.iter();
         let points = triangles.flat_map(|t| t.positions.map(|point| point.map(f64::from)));
-        let points = points.chain(self.frame.sketches.model_points()).collect();
+        let points = points.chain(self.frame.sketches.model_points());
+        let points = points.chain(self.point_cloud_corners()).collect();
         self.fit_points(points);
+    }
+
+    /// The part of the window without the ribbon and the panels: left, top, right, bottom.
+    fn free_area(&self) -> [u32; 4] {
+        let [width, height] = self.view_extent();
+        let area = self.frame.navigation.document_area;
+        area.unwrap_or([0, 0, width, height])
+    }
+
+    /// Fit `points` when the window does not show all of them now; else the view stays.
+    pub(super) fn show_hidden_points(&mut self, points: Vec<[f64; 3]>) {
+        let extent = self.view_extent();
+        let [left, top, right, bottom] = self.free_area().map(i64::from);
+        let is_visible = |point: &[f64; 3]| {
+            let pixel = self.current_camera.model_pixel(*point, extent);
+            pixel.ok().flatten().is_some_and(|[x, y]| {
+                (left..right).contains(&i64::from(x)) && (top..bottom).contains(&i64::from(y))
+            })
+        };
+        if !points.iter().all(is_visible) {
+            self.fit_points(points);
+        }
     }
 
     fn fit_points(&mut self, points: Vec<[f64; 3]>) {
         let extent = self.view_extent();
-        let area = self.frame.navigation.document_area;
-        let area = area.unwrap_or([0, 0, extent[0], extent[1]]);
+        let area = self.free_area();
         let camera = self.workspace.camera();
         let framed = camera_math::framed(camera, points.into_iter(), area, extent, FIT_FILL);
         if let Some(next) = framed {
@@ -237,6 +270,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn show_previous_view(&mut self) {
+        if self.active_sheet().is_some() {
+            self.frame.sheet_tool.returns = self.frame.sheet_tool.returns.wrapping_add(1);
+            return;
+        }
         match self.frame.navigation.history.pop() {
             Some(camera) => self.show_view(camera),
             None => self.status_message = "View Previous: there is no earlier view".into(),
@@ -270,7 +307,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sync_camera_from_workspace();
     }
 
-    fn view_extent(&self) -> [u32; 2] {
+    /// The camera that shows in `to` what `camera` shows in `from`; both are pixel rectangles.
+    pub(super) fn view_in_area(
+        &self,
+        camera: &CameraState,
+        from: [u32; 4],
+        to: [u32; 4],
+    ) -> CameraState {
+        camera_math::moved_to_area(camera, [from, to], self.view_extent())
+    }
+
+    pub(super) fn view_extent(&self) -> [u32; 2] {
         self.frame.pick.extent.unwrap_or(DEFAULT_EXTENT)
     }
 }

@@ -98,6 +98,23 @@ pub enum SimplifyEnvelopeType {
 }
 
 impl SimplifyEnvelopeType {
+    /// The words of the wire for each type.
+    pub(crate) const WORDS: [(&'static str, Self); 3] = [
+        ("orthogonalBox", Self::OrthogonalBoundingBox),
+        ("orientedBox", Self::OrientedMinimumBoundingBox),
+        ("orientedCylinder", Self::OrientedMinimumBoundingCylinder),
+    ];
+
+    /// The type for a word of the wire; example: `SimplifyEnvelopeType::from_word("orientedBox")?`.
+    pub(crate) fn from_word(word: &str) -> Result<Self, String> {
+        let mut words = Self::WORDS.iter();
+        let found = words.find(|(name, _)| *name == word).map(|(_, kind)| *kind);
+        found.ok_or_else(|| {
+            let names = Self::WORDS.map(|(name, _)| name);
+            format!("envelope type {word:?}: expected one of {names:?}")
+        })
+    }
+
     /// All envelope geometry types in selector order.
     pub const ALL: [Self; 3] = [
         Self::OrthogonalBoundingBox,
@@ -255,6 +272,8 @@ pub struct ResolvedSimplify {
     pub envelope_mode: SimplifyEnvelopeMode,
     pub envelope_type: SimplifyEnvelopeType,
     pub envelope_bodies: Vec<Vec<u8>>,
+    /// Remove the bodies that are inside other bodies.
+    pub remove_internal_bodies: bool,
 }
 
 impl SimplifyDefinition {
@@ -333,6 +352,7 @@ impl SimplifyDefinition {
             envelope_mode: self.recipe.envelope_mode,
             envelope_type: self.recipe.envelope_type,
             envelope_bodies: self.recipe.envelope_bodies.clone(),
+            remove_internal_bodies: self.recipe.remove_internal_bodies,
         }
     }
 }

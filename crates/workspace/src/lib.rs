@@ -3,57 +3,127 @@
 //! user preferences, typed `DomainEvent` bus, cross-document evaluation propagation,
 //! thread-safe `dispatch`, and the single complete `WorkspaceHost`.
 
+mod addin_events;
+mod addin_notices;
+mod appearance_editing;
+mod body_rows;
+mod chamfer_edge;
+mod client_graphics;
 mod derived_sources;
+mod derived_tables;
+mod design_view_display;
 mod dispatch;
+mod drawing_baseline;
+mod drawing_dimension_set;
+mod drawing_items;
+mod drawing_models;
+mod drawing_ordinate;
+mod drawing_save;
+mod drawing_section_line;
+mod drawing_sheet_scene;
+mod drawing_styles;
+mod drawing_text_values;
 mod drawing_views;
 mod events;
+mod extrude_side;
 mod host;
+mod in_place_session;
+mod in_place_view;
+mod linked_documents;
+mod new_window_options;
 mod open_document;
+mod panel_body_name;
 mod panel_values;
 mod part_panel_commit;
+mod pattern_members;
+mod point_cloud_view;
 mod preferences;
 mod project;
+mod project_file;
 mod propagation;
+mod saved_options;
 mod selection;
 mod session;
 mod shell_state;
+mod sketch_owner;
 mod types;
 mod update_slice;
+mod window_overlays;
 mod wire_extensions;
 mod workspace;
 mod workspace_accessors;
+mod workspace_addin_panels;
 mod workspace_assembly_commit;
+mod workspace_assembly_features;
 mod workspace_assembly_resolve;
+mod workspace_background;
+mod workspace_bill;
 mod workspace_camera;
 mod workspace_catalog;
+mod workspace_component_copies;
+mod workspace_component_facts;
+mod workspace_component_items;
+mod workspace_component_patterns;
 mod workspace_component_pick;
+mod workspace_component_place;
+mod workspace_components;
+mod workspace_corner_pick;
+mod workspace_curvature_combs;
 mod workspace_desktop;
+mod workspace_drawing_commit;
+mod workspace_drawing_tables;
 mod workspace_edits;
 mod workspace_express;
+mod workspace_express_save;
+mod workspace_face_mesh;
+mod workspace_feature_preview;
+mod workspace_gizmos;
+mod workspace_in_place;
 mod workspace_io;
+mod workspace_keymap;
+mod workspace_line_chain;
 mod workspace_parameters;
 mod workspace_pick;
+mod workspace_relationship_edit;
+mod workspace_relationships;
 mod workspace_sample;
+mod workspace_save_policy;
+mod workspace_sheet_clipboard;
 mod workspace_shell_options;
+mod workspace_simplify;
 mod workspace_sketch3d_commit;
 mod workspace_sketch_annotations;
 mod workspace_sketch_choice;
 mod workspace_sketch_commit;
+mod workspace_sketch_format;
+mod workspace_sketch_items;
+mod workspace_sketch_measure;
 mod workspace_sketch_pick;
 mod workspace_sketch_queries;
+mod workspace_sketch_reports;
 mod workspace_sketch_selection;
 mod workspace_sketch_snap;
+mod workspace_sketch_steps;
 mod workspace_state;
+mod workspace_templates;
 mod workspace_tool_commit;
+mod workspace_window_selection;
 mod workspace_windows;
 mod workspace_work_overlay;
 
+#[cfg(test)]
+use tempfile as _;
+
+#[cfg(test)]
+mod apply_again_tests;
 #[cfg(test)]
 mod coverage_unit_tests;
 #[cfg(test)]
 mod express_unit_tests;
 #[cfg(test)]
 mod host_unit_tests;
+#[cfg(test)]
+mod pattern_members_tests;
 #[cfg(test)]
 mod sketch_drag_unit_tests;
 #[cfg(test)]
@@ -73,21 +143,26 @@ mod workspace_sample_tests;
 #[cfg(test)]
 mod workspace_unit_tests;
 
-pub use dispatch::{
-    DispatchWakeup, OwnerDispatch, PollingDispatchWakeup, QueuedCaller, owner_dispatch,
+pub use addin_notices::AddInLeavings;
+pub use client_graphics::{
+    DrawnGraphic, DrawnShape, GraphicsColors, GraphicsCorner, GraphicsOwners, GraphicsPick,
 };
-pub use drawing_views::DrawingViewLocation;
-pub use events::{DomainEvent, DomainEventBus, EventSubscription};
+pub use derived_tables::ParameterLinkSource;
+pub use dispatch::{DispatchWakeup, OwnerDispatch, QueuedCaller, owner_dispatch};
+pub use events::DomainEvent;
 pub use host::{WorkspaceHost, decode_wire_arguments, encode_wire_reply};
+pub use oblikovati_assembly::{
+    PatternLayout, RelationshipChange, RelationshipKey, RelationshipRecord, RelationshipRequest,
+};
+pub use oblikovati_drawing::BaselineLayout;
 pub use oblikovati_parameters::ParameterSheet;
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};
-pub use preferences::{ApplicationOptions, WorkspacePreferences};
-pub use project::{DesignProject, ResolvedReference};
-pub use propagation::{DependencyEdge, DownstreamRefreshReport, WorkspaceDependencies};
-pub use selection::{SelectionEngine, SelectionItem, SelectionKind};
-pub use session::{DocumentSession, OpenDocument, PresentationDocument, SaveWarning};
-pub use update_slice::CheckForUpdatesSlice;
+pub use preferences::ApplicationOptions;
+pub use project::DesignProject;
+pub use session::OpenDocument;
 pub use workspace::{CameraState, Workspace, WorkspaceError};
-pub use workspace_desktop::{WorkspaceBrowserItem, WorkspaceDisplaySnapshot, WorkspaceFaceMesh};
-pub use workspace_sample::WorkspaceParameterRow;
+pub use workspace_addin_panels::AddInPanelRevision;
+pub use workspace_desktop::WorkspaceDisplaySnapshot;
+pub use workspace_face_mesh::{WorkspaceBrowserItem, WorkspaceFaceMesh};
+pub use workspace_templates::{TemplateFile, TemplateFolder, TemplateMaterial};
 pub use workspace_windows::DocumentWindow;

@@ -37,6 +37,12 @@ impl EvaluatedPart {
         if let Some(id) = item.strip_prefix("entity:") {
             return spatial_curve_lines(part, id);
         }
+        if let Some(id) = item.strip_prefix("point:") {
+            return spatial_point_cross(part, id);
+        }
+        if let Some(lines) = spatial_sketch_lines(part, item) {
+            return Ok(lines);
+        }
         match selected_item(part, self, item)? {
             SelectedItem::Point(at) => Ok(vec![[at, at]]),
             SelectedItem::Edge(key) => self.first_of_body(item, |body| self.edge_lines(body, &key)),
@@ -46,7 +52,7 @@ impl EvaluatedPart {
                 SketchKernelService::sample_curves(it, DEFLECTION)
             }),
             SelectedItem::Curve(sketch, curve) => self.sketch_lines(part, sketch, |it| {
-                SketchKernelService::sample_curve(it, curve, DEFLECTION).map(|path| vec![path])
+                SketchKernelService::sample_entity(it, curve, DEFLECTION)
             }),
             SelectedItem::Profile(sketch, index) => self.profile_lines(part, sketch, index),
         }
@@ -144,6 +150,14 @@ impl EvaluatedPart {
     }
 }
 
+/// `None` when `item` is not a 3D sketch.
+fn spatial_sketch_lines(part: &PartDocument, item: &str) -> Option<Segments> {
+    let id = item.strip_prefix("sketch:")?.parse().ok()?;
+    let paths = part.sketches().spatial_sketch_paths(DocumentSketchId(id))?;
+    let lines = paths.iter().flat_map(|path| path.array_windows().copied());
+    Some(lines.collect())
+}
+
 fn spatial_curve_lines(part: &PartDocument, id: &str) -> Result<Segments, DomainError> {
     let number = id.parse().ok();
     let path = number.and_then(|id| part.sketches().spatial_curve_path(id));
@@ -154,4 +168,14 @@ fn spatial_curve_lines(part: &PartDocument, id: &str) -> Result<Segments, Domain
         )
     })?;
     Ok(path.array_windows().copied().collect())
+}
+
+/// The overlay draws a line without length as a small cross.
+fn spatial_point_cross(part: &PartDocument, id: &str) -> Result<Segments, DomainError> {
+    let sketches = part.sketches().spatial_sketches().iter();
+    let mut points = sketches.flat_map(|sketch| sketch.points());
+    let point = points.find(|point| point.id.0.to_string() == id);
+    let expected = "a point of a 3D sketch";
+    let point = point.ok_or_else(|| eval_err(format!("item \"point:{id}\""), expected))?;
+    Ok(vec![[point.position; 2]])
 }

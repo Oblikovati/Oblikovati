@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The rows of the 2D sketch menu for the selected items (#4430).
+
+use super::{
+    call_wire,
+    sketch_tool_input_tests::{Runtime, click, entities, frame, open_sketch, pixel, press},
+    viewport_menu_tests::{choose, right_click, rows},
+};
+use oblikovati_api::wire::*;
+use oblikovati_command_core::CurvatureCombLook;
+use oblikovati_gui::{GuiCurvatureChange, GuiShellAction, GuiViewportMenuRow};
+use oblikovati_viewport::ViewportPhysicalKey as Key;
+use serde_json::json;
+
+const CENTER: [f64; 2] = [2.0, 1.0];
+/// Not on an end of an axis, where the curve has a named point.
+const ON_CURVE: [f64; 2] = [3.5297, 1.6442];
+const FREE: [f64; 2] = [-2.0, -2.0];
+
+/// A level ellipse with its Horizontal relation.
+fn level_ellipse() -> Runtime {
+    let mut rt = open_sketch();
+    let shape = json!({"sketchIndex": 0, "kind": "ellipse", "points": [CENTER],
+        "axis": [1, 0], "majorRadius": "20 mm", "minorRadius": "10 mm"});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, shape);
+    let ellipse = entities(&mut rt, "ellipse")[0]["id"].clone();
+    let level = json!({"sketchIndex": 0, "kind": "horizontal", "entities": [ellipse]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_CONSTRAINT, level);
+    frame(&mut rt);
+    rt
+}
+
+fn menu_of(rt: &mut Runtime, selected: [f64; 2]) -> Vec<GuiViewportMenuRow> {
+    click(rt, selected);
+    let free = pixel(rt, FREE);
+    right_click(rt, free);
+    rows(rt)
+}
+
+fn has(rows: &[GuiViewportMenuRow], label: &str) -> bool {
+    rows.iter().any(|row| row.label == label && row.enabled)
+}
+
+#[test]
+fn a_curve_offers_construction_and_the_delete_of_its_constraints() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = level_ellipse();
+    let menu = menu_of(&mut rt, ON_CURVE);
+    assert!(has(&menu, "Delete") && has(&menu, "Construction"));
+    assert!(!has(&menu, "Center Point"));
+    choose(&mut rt, "Delete Constraints");
+    assert_eq!(rt.status_message(), "Deleted 1 constraint");
+    assert_eq!(entities(&mut rt, "ellipse").len(), 1);
+    let menu = menu_of(&mut rt, ON_CURVE);
+    assert!(!has(&menu, "Delete Constraints"), "no constraint is left");
+}
+
+#[test]
+fn a_center_offers_center_point_and_cannot_go_away_alone() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = level_ellipse();
+    let menu = menu_of(&mut rt, CENTER);
+    assert!(has(&menu, "Center Point") && !has(&menu, "Construction"));
+    let delete = menu.iter().find(|row| row.label == "Delete");
+    assert!(!delete.expect("the row stays").enabled);
+    let commands = rt.build_frame_commands();
+    assert!(!GuiShellAction::DeleteSketchSelection.enabled(&commands));
+}
+
+#[test]
+fn an_empty_place_has_no_row_for_items() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = level_ellipse();
+    let menu = menu_of(&mut rt, FREE);
+    for label in [
+        "Delete",
+        "Construction",
+        "Center Point",
+        "Delete Constraints",
+    ] {
+        assert!(menu.iter().all(|row| row.label != label), "{label}");
+    }
+}
+
+/// Ellipse-09: the same row shows and hides the comb, and it tells the state.
+#[test]
+fn the_curvature_row_shows_and_hides_the_comb() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = level_ellipse();
+    let checked = |rt: &mut Runtime| {
+        let menu = menu_of(rt, ON_CURVE);
+        let mut found = menu
+            .into_iter()
+            .filter(|row| row.label == "Display Curvature");
+        found.next().expect("the row of a curve").checked
+    };
+    assert!(!checked(&mut rt));
+    rt.take_sketch_overlay();
+    choose(&mut rt, "Display Curvature");
+    assert!(
+        rt.take_sketch_overlay().is_some(),
+        "the window draws the comb"
+    );
+    assert!(checked(&mut rt), "{}", rt.status_message());
+    choose(&mut rt, "Display Curvature");
+    assert!(!checked(&mut rt));
+    let menu = menu_of(&mut rt, CENTER);
+    assert!(!has(&menu, "Display Curvature"), "a point has no curvature");
+}
+
+/// Ellipse-10 and 11: Cancel gives the applied look back, and not the look before Apply.
+#[test]
+fn cancel_gives_the_applied_curvature_look_back() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = level_ellipse();
+    let menu = menu_of(&mut rt, ON_CURVE);
+    assert!(!has(&menu, "Setup Curvature Display"), "no comb is visible");
+    choose(&mut rt, "Display Curvature");
+    let look = |rt: &Runtime| rt.workspace().curvature_comb_look().expect("a part");
+    let use_window = |rt: &mut Runtime, change| {
+        rt.handle_shell_action(&GuiShellAction::CurvatureSettings(change));
+    };
+    let first = look(&rt);
+    let dense = CurvatureCombLook {
+        density: 90,
+        ..first
+    };
+    menu_of(&mut rt, ON_CURVE);
+    choose(&mut rt, "Setup Curvature Display");
+    assert_eq!(rt.build_frame_commands().curvature_settings, Some(first));
+    rt.take_sketch_overlay();
+    use_window(&mut rt, GuiCurvatureChange::Preview(dense));
+    assert_eq!(look(&rt), dense);
+    assert!(rt.take_sketch_overlay().is_some(), "a new picture");
+    use_window(&mut rt, GuiCurvatureChange::Cancel);
+    assert_eq!(look(&rt), first);
+    assert_eq!(rt.build_frame_commands().curvature_settings, None);
+
+    use_window(&mut rt, GuiCurvatureChange::Open);
+    use_window(&mut rt, GuiCurvatureChange::Apply(dense));
+    assert_eq!(rt.build_frame_commands().curvature_settings, Some(dense));
+    use_window(&mut rt, GuiCurvatureChange::Cancel);
+    assert_eq!(look(&rt), dense);
+}
+
+#[test]
+fn the_menu_repeats_the_last_sketch_tool() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = level_ellipse();
+    rt.start_command("Sketch.Arc").expect("3-point arc");
+    press(&mut rt, &[Key::Escape]);
+    assert!(rt.workspace().repl().active_tool().is_none());
+    menu_of(&mut rt, ON_CURVE);
+    choose(&mut rt, "Repeat Three Point Arc");
+    let tool = rt.workspace().repl().active_tool();
+    assert_eq!(tool.expect("the arc tool").command_id(), "Sketch.Arc");
+}

@@ -47,36 +47,14 @@ pub(crate) struct BrowserView {
     pub selected_row: Option<(usize, usize)>,
     /// The drawing view name selected from the sheet or browser.
     pub selected_drawing_view: Option<String>,
-    /// The drawing view name double-clicked in the browser to open its editor.
-    pub edit_drawing_view: Option<String>,
-    /// The drawing `(view_name, break_name)` chosen for Edit Break in the browser context menu.
-    pub edit_drawing_break: Option<(String, String)>,
-    /// The drawing `(view_name, break_name)` currently highlighted in the drawing sheet.
-    pub highlighted_drawing_break: Option<(String, String)>,
-    /// The drawing `(view_name, sketch_name)` selected in the drawing browser.
-    pub selected_drawing_sketch: Option<(String, String)>,
-    /// The drawing `(view_name, break_out_name)` chosen for Edit Break Out in the browser menu.
-    pub edit_drawing_break_out: Option<(String, String)>,
-    /// Set when Repeat Break Out is chosen from a Break Out browser entry context menu.
-    pub repeat_drawing_break_out: bool,
-    /// The drawing `(view_name, slice_name)` chosen for Edit Slice in the browser menu.
-    pub edit_drawing_slice: Option<(String, String)>,
-    /// Set when Repeat Slice is chosen from a Slice browser entry context menu.
-    pub repeat_drawing_slice: bool,
-    /// The drawing `(parent_view, overlay_name)` chosen for Edit Overlay via double-click or menu.
-    pub edit_drawing_overlay: Option<(String, String)>,
-    /// Set when Repeat Overlay is chosen from an Overlay browser entry context menu.
-    pub repeat_drawing_overlay: bool,
+    /// The view that the user selected on the sheet, as this browser saw it last.
+    followed_sheet_view: Option<String>,
+    /// The selected change of a view, for example a break: the view and the name of the change.
+    pub selected_drawing_item: Option<(String, String)>,
     /// The drawing sheet index selected in the drawing browser.
     pub selected_drawing_sheet: Option<usize>,
     /// Whether a drawing sheet has been copied for Paste on the drawing browser root.
     pub copied_drawing_sheet: bool,
-    /// Pending Edit Sheet modal request for the given sheet index.
-    pub open_edit_sheet: Option<usize>,
-    /// Pending Create Sheet Format modal request for the given sheet index.
-    pub open_create_sheet_format: Option<usize>,
-    /// Set when Base View is chosen from a drawing sheet's context menu.
-    pub request_base_view: bool,
     /// The origin row a click chose.
     pub selected_origin_row: Option<usize>,
     /// The origin row currently hovered by the pointer for viewport highlighting (#4194).
@@ -84,14 +62,14 @@ pub(crate) struct BrowserView {
     /// The Work Plane / Work Axis / Work Point feature currently hovered in the browser (#4194).
     pub hovered_datum_feature: Option<oblikovati_foundation::DatumFeatureId>,
     last_sent_hovered_datum: Option<oblikovati_foundation::DatumFeatureId>,
-    /// Additional origin rows highlighted by active multi-axis dialogs (e.g. Component Pattern).
-    pub extra_origin_highlights: Vec<usize>,
     pub(super) picked_plane_reference: Option<String>,
     pub(super) picked_axis_reference: Option<oblikovati_foundation::WorkAxisReference>,
     /// The last origin row retains a focus outline after viewport selection clears.
     pub focused_origin_row: Option<usize>,
     pub arrow_consumed: bool,
     pub feature_keyboard_focus: bool,
+    /// Origin or a row under it is chosen, and the browser has the keyboard.
+    pub origin_keyboard_focus: bool,
     pub feature_rows: Vec<crate::application::model_browser::feature_keys::FeatureRow>,
     pub feature_open: std::collections::BTreeMap<oblikovati_foundation::DatumFeatureId, bool>,
     pub feature_expansion: Option<(oblikovati_foundation::DatumFeatureId, bool)>,
@@ -137,6 +115,27 @@ impl Default for AutoExpandRepresentations {
     }
 }
 impl BrowserView {
+    /// Select the row of the view that the user selected on the sheet. A later click on a different
+    /// row stays, because only a change on the sheet moves the selection.
+    pub(crate) fn follow_sheet_selection(&mut self, selected: Option<&str>) {
+        if self.followed_sheet_view.as_deref() == selected {
+            return;
+        }
+        self.followed_sheet_view = selected.map(str::to_owned);
+        self.selected_row = None;
+        self.selected_drawing_view
+            .clone_from(&self.followed_sheet_view);
+    }
+    pub(crate) fn select_drawing_view(&mut self, view: &str) {
+        self.selected_row = None;
+        self.selected_drawing_item = None;
+        self.selected_drawing_view = Some(view.to_owned());
+    }
+    pub(crate) fn select_drawing_item(&mut self, view: &str, item: &str) {
+        self.selected_row = None;
+        self.selected_drawing_view = None;
+        self.selected_drawing_item = Some((view.to_owned(), item.to_owned()));
+    }
     /// Reset per-frame browser hover tracking before drawing tree rows (#4194).
     pub(crate) fn begin_frame_hover(&mut self) {
         self.hovered_origin_row = None;
@@ -184,7 +183,7 @@ impl BrowserView {
         self.search_field(ui);
     }
     fn menu(&mut self, ui: &Ui, drawing: bool) {
-        let Some(_menu) = ui.begin_popup(BROWSER_MENU) else {
+        let Some(_menu) = ui.popup_menu(BROWSER_MENU) else {
             return;
         };
         if !drawing {
@@ -207,31 +206,32 @@ impl BrowserView {
     }
     /// Display preferences that control the browser tree; unsupported choices stay unavailable.
     fn display_preferences(&mut self, ui: &Ui) {
-        ui.menu("Display Preferences", || {
-            muted_menu_item(ui, "Hide UCS");
-            let hidden = self.hide_work_features;
-            if ui
-                .menu_row_config("Hide Work Features")
-                .selected(hidden)
-                .build()
-            {
-                self.hide_work_features = !hidden;
-                self.origin_closes_on_return = hidden;
-            }
-            let [notes, documents, warnings, rest @ ..] = LISTED_DISPLAY_PREFERENCES;
-            for row in [notes, documents, warnings] {
-                muted_menu_item(ui, row);
-            }
-            ui.menu_row_config("Show Extended Names")
-                .build_with_ref(&mut self.show_extended_names);
-            for row in rest {
-                muted_menu_item(ui, row);
-            }
-            ui.menu_row_config("Auto expand Representations Folder on Open")
-                .build_with_ref(&mut self.auto_expand_representations.0);
-            ui.menu_row_config("Design View Expansion")
-                .build_with_ref(&mut self.design_view_expansion);
-        });
+        let Some(_menu) = ui.sub_menu("Display Preferences") else {
+            return;
+        };
+        muted_menu_item(ui, "Hide UCS");
+        self.work_feature_preference(ui);
+        let [notes, documents, warnings, rest @ ..] = LISTED_DISPLAY_PREFERENCES;
+        for row in [notes, documents, warnings] {
+            muted_menu_item(ui, row);
+        }
+        ui.menu_row_config("Show Extended Names")
+            .build_with_ref(&mut self.show_extended_names);
+        for row in rest {
+            muted_menu_item(ui, row);
+        }
+        ui.menu_row_config("Auto expand Representations Folder on Open")
+            .build_with_ref(&mut self.auto_expand_representations.0);
+        ui.menu_row_config("Design View Expansion")
+            .build_with_ref(&mut self.design_view_expansion);
+    }
+    fn work_feature_preference(&mut self, ui: &Ui) {
+        let hidden = self.hide_work_features;
+        let row = ui.menu_row_config("Hide Work Features").selected(hidden);
+        if row.build() {
+            self.hide_work_features = !hidden;
+            self.origin_closes_on_return = hidden;
+        }
     }
     /// The View branch of a part opens with the document.
     pub(crate) fn design_view_expansion(&self) -> bool {
@@ -270,15 +270,6 @@ impl BrowserView {
     /// A frame must follow so a dialog opens without waiting for an event.
     pub(crate) fn needs_frame(&self) -> bool {
         self.feature_expansion.is_some()
-            || self.edit_drawing_break_out.is_some()
-            || self.repeat_drawing_break_out
-            || self.edit_drawing_slice.is_some()
-            || self.repeat_drawing_slice
-            || self.edit_drawing_overlay.is_some()
-            || self.repeat_drawing_overlay
-            || self.open_edit_sheet.is_some()
-            || self.open_create_sheet_format.is_some()
-            || self.request_base_view
             || self.body_properties.needs_frame()
             || self.find.needs_frame()
             || self.geometry.needs_frame()
@@ -385,6 +376,7 @@ impl BrowserView {
         ui.input_text("##browser-search", query)
             .hint(SEARCH_HINT)
             .build();
+        ui.tell_field("Search", query);
         let focused = ui.is_item_active();
         drop(hint);
         drop(field);
@@ -393,7 +385,7 @@ impl BrowserView {
         let clear = crate::widget_abi::button(ui, "×##browser-search-close", [clear_width, height]);
         drop(background);
         if ui.is_item_hovered() {
-            ui.tooltip_text(if query.is_empty() {
+            ui.tip_text(if query.is_empty() {
                 "Close search"
             } else {
                 "Clear search"
@@ -430,7 +422,7 @@ impl BrowserView {
 pub(crate) fn muted_menu_item(ui: &Ui, label: &str) {
     ui.menu_row_config(label).enabled(false).build();
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text("This command is not available in this build.");
+        ui.tip_text("This command is not available in this build.");
     }
 }
 /// Where the query starts in a row, ignoring case; its length in bytes is the query's.

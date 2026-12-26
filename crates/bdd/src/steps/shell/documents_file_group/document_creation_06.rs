@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-creation` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,21 +13,13 @@ fn project_inspection_select_root_assembly_template(world: &mut BddWorld) {
 }
 
 #[then("the fixture project name and location are listed")]
-fn project_inspection_fixture_project_is_listed(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Name", "Project"],
-        "project_inspection_fixture_project_is_listed",
-    );
+fn project_inspection_fixture_project_is_listed(_world: &mut BddWorld) {
+    expect::not_implemented("the fixture project name and location are listed");
 }
 
 #[then("the fixture project is marked as active")]
-fn project_inspection_fixture_project_is_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Project"],
-        "project_inspection_fixture_project_is_active",
-    );
+fn project_inspection_fixture_project_is_active(_world: &mut BddWorld) {
+    expect::not_implemented("the fixture project is marked as active");
 }
 
 #[given("a document is open in the MCAD Software")]
@@ -36,7 +29,11 @@ fn steps_open_document(world: &mut BddWorld) {
 
 #[given("a part document is active in the MCAD Software")]
 fn steps_part_is_active(world: &mut BddWorld) {
-    ops::create_document(world, "part", "Part1");
+    ops::ensure_app_running(world);
+    // A step before can have opened the part of the scenario; an empty part must not hide it.
+    if crate::steps::shell::active_document_type(world).as_deref() != Some("part") {
+        ops::create_document(world, "part", "Part1");
+    }
 }
 
 #[given(
@@ -65,13 +62,13 @@ fn steps_ensure_chooser_open(world: &mut BddWorld) {
 }
 
 #[then("the new-document template chooser opens")]
-fn steps_chooser_open(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["New", "Template"], "steps_chooser_open");
+fn steps_chooser_open(_world: &mut BddWorld) {
+    expect::not_implemented("the new-document template chooser opens");
 }
 
 #[then("templates are grouped by document type")]
-fn steps_grouped_by_type(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Type"], "steps_grouped_by_type");
+fn steps_grouped_by_type(_world: &mut BddWorld) {
+    expect::not_implemented("templates are grouped by document type");
 }
 
 #[when("I select the metric template folder")]
@@ -99,30 +96,18 @@ fn steps_select_inch(world: &mut BddWorld) {
 }
 
 #[then("the template details identify a part with millimeter units")]
-fn steps_metric_details(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part", "Details", "Template"],
-        "steps_metric_details",
-    );
+fn steps_metric_details(_world: &mut BddWorld) {
+    expect::not_implemented("the template details identify a part with millimeter units");
 }
 
 #[then("the template details identify an assembly with millimeter units")]
-fn steps_assembly_details(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Assembly", "Details", "Template"],
-        "steps_assembly_details",
-    );
+fn steps_assembly_details(_world: &mut BddWorld) {
+    expect::not_implemented("the template details identify an assembly with millimeter units");
 }
 
 #[then("the template details identify a part with inch units")]
-fn steps_inch_details(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part", "Details", "Template"],
-        "steps_inch_details",
-    );
+fn steps_inch_details(_world: &mut BddWorld) {
+    expect::not_implemented("the template details identify a part with inch units");
 }
 
 #[when("the user cancels the chooser")]
@@ -136,12 +121,8 @@ fn steps_chooser_closed(world: &mut BddWorld) {
 }
 
 #[then("the previously active document remains displayed")]
-fn steps_previous_document(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["previously", "document"],
-        "steps_previous_document",
-    );
+fn steps_previous_document(_world: &mut BddWorld) {
+    expect::not_implemented("the previously active document remains displayed");
 }
 
 #[when("I choose Create")]
@@ -160,8 +141,8 @@ fn steps_empty_part(world: &mut BddWorld) {
 }
 
 #[then("its model browser displays an origin and an end-of-part marker")]
-fn steps_browser_origin(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part"], "steps_browser_origin");
+fn steps_browser_origin(_world: &mut BddWorld) {
+    expect::not_implemented("its model browser displays an origin and an end-of-part marker");
 }
 
 #[then("a new document tab is visible")]
@@ -200,8 +181,8 @@ fn steps_new_drawing(world: &mut BddWorld) {
 }
 
 #[then("a new presentation document becomes active")]
-fn steps_new_presentation(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["New"], "steps_new_presentation");
+fn steps_new_presentation(_world: &mut BddWorld) {
+    expect::not_implemented("a new presentation document becomes active");
 }
 
 #[then("its viewport contains no visible components")]
@@ -210,17 +191,15 @@ fn steps_no_components(world: &mut BddWorld) {
 }
 
 #[then("its model browser shows representations, relationships and origin entries")]
-fn steps_assembly_browser(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["model", "browser", "representations"],
-        "steps_assembly_browser",
+fn steps_assembly_browser(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "its model browser shows representations, relationships and origin entries",
     );
 }
 
 #[then("the assembly ribbon offers commands to place and create components")]
-fn steps_assembly_ribbon(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Assembly"], "steps_assembly_ribbon");
+fn steps_assembly_ribbon(_world: &mut BddWorld) {
+    expect::not_implemented("the assembly ribbon offers commands to place and create components");
 }
 
 #[given("a drawing template with a border and title block is available")]

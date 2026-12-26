@@ -107,6 +107,9 @@ pub(crate) fn configure_chrome(style: &mut imgui::Style) -> Result<(), String> {
     style.frame_rounding = 4.;
     style.popup_rounding = 6.;
     style.tab_rounding = 4.;
+    // The close mark of a short tab behind the front one covered its middle, thus a click that
+    // should show the panel closed it (#4404). Only the tab in front has the mark.
+    style.tab_min_width_for_close_button = f32::MAX;
     style.window_border_size = 1.;
     style.frame_border_size = 1.;
     style.popup_border_size = 1.;

@@ -2,7 +2,7 @@
 //! The panels of the work planes, axes, and points make real datums (#4308).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
-    args_fixture::{Fixture, chosen, fixture, selected, typed},
+    args_fixture::{Fixture, chosen, fixture, identity_in, selected, typed},
 };
 use oblikovati_api::wire::{METHOD_WORK_PLANES_CREATE, METHOD_WORK_PLANES_REDEFINE};
 use serde_json::{Value, json};
@@ -14,7 +14,7 @@ const CENTER: &str = "origin/point/center";
 
 impl Fixture {
     fn datum(&mut self, kind: Kind, values: &[(&str, oblikovati_command_core::PanelValue)]) -> u64 {
-        self.panel(kind, values)["index"].as_u64().unwrap()
+        identity_in(&self.panel(kind, values))
     }
 
     fn assert_plane(&mut self, normal: [f64; 3], offset: f64) {

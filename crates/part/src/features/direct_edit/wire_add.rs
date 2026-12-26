@@ -45,7 +45,7 @@ pub(crate) fn wire_add(
     require_unused(v, &unused, &format!("directEdit {name}"))?;
     let (body, faces) = target(doc, eval, v, &args)?;
     let kind = match name {
-        "move" => move_by(doc, v, args)?,
+        "move" => move_by(doc, v, args, faces)?,
         "rotate" => rotate(doc, v, args)?,
         "delete" => DirectEditOperationKind::Delete { faces },
         "scale" => scale(args)?,
@@ -74,19 +74,20 @@ fn target(
     let faces = decode_wire_refs(args.face_refs.as_deref(), "directEdit faceRefs")?;
     let mode = args.operation.trim();
     let subject = format!("directEdit {mode} with {} faces", faces.len());
-    match (mode == "delete", faces.is_empty()) {
-        (true, true) => Err(wire_err(subject, "at least one face")),
+    let takes_faces = matches!(mode, "delete" | "move");
+    match (takes_faces, faces.is_empty()) {
+        (true, true) if mode == "delete" => Err(wire_err(subject, "at least one face")),
         (true, false) => {
             let picked = face_selection(&eval.evaluate(doc)?, faces, None, "directEdit")?;
             Ok((picked.body, picked.keys))
         }
-        (false, true) => {
+        (_, true) => {
             let body = resolve_solid_target_body(doc, eval, v, "directEdit body")?;
             Ok((body, faces))
         }
         (false, false) => {
             let expected =
-                "no faces; the engine changes the whole body, and only delete uses faces";
+                "no faces; the engine changes the whole body, and only move and delete use faces";
             Err(wire_err(subject, expected))
         }
     }
@@ -96,6 +97,7 @@ fn move_by(
     doc: &PartDocument,
     v: &Value,
     args: DirectEdit,
+    faces: Faces,
 ) -> Result<DirectEditOperationKind, DomainError> {
     let translation = match vector_arg(args.translation, "directEdit translation")? {
         Some(translation) => {
@@ -108,9 +110,13 @@ fn move_by(
             direction.map(|part| part * distance)
         }
     };
+    let filter = match faces.is_empty() {
+        true => DirectEditSelectionFilter::Solids,
+        false => DirectEditSelectionFilter::Faces,
+    };
     Ok(DirectEditOperationKind::Move {
-        filter: DirectEditSelectionFilter::Solids,
-        faces: Vec::new(),
+        filter,
+        faces,
         translation,
     })
 }

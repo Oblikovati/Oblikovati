@@ -4,7 +4,7 @@ use crate::{DocumentFiles, OpenDocument, Workspace};
 use oblikovati_api::types::DrawingViewType;
 
 /// The place of one view in its drawing.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct DrawingViewLocation {
     /// The view name, which is unique in the drawing.
     pub name: String,
@@ -14,6 +14,10 @@ pub struct DrawingViewLocation {
     pub sheet_index: usize,
     /// Zero-based view index in the sheet.
     pub view_index: usize,
+    /// The letter of a section or a detail; the name of a different view.
+    pub identifier: String,
+    /// The changes of the view, for example its breaks, without their lines on the sheet.
+    pub items: Vec<oblikovati_foundation::SheetItem>,
     /// One-based position in the drawing, counted through all sheets.
     pub ordinal: u64,
 }
@@ -39,6 +43,8 @@ impl<F: DocumentFiles> Workspace<F> {
                 .map(
                     |(ordinal, (sheet_index, view_index, view))| DrawingViewLocation {
                         name: view.name.clone(),
+                        identifier: view.display_identifier().to_owned(),
+                        items: view.items(),
                         kind: view.kind,
                         sheet_index,
                         view_index,

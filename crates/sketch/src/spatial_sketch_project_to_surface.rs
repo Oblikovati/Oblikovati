@@ -69,7 +69,10 @@ impl SpatialProjectFacePlane {
 pub struct SpatialSketchProjectedCurve {
     pub id: SketchEntityId,
     pub ordinal: u64,
-    pub face: SpatialProjectFacePlane,
+    /// The plane of the target face; `None` for a curved face.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub face: Option<SpatialProjectFacePlane>,
+    /// The projected curve of the same sketch. A plane takes lines, and a curved face all curves.
     pub source_line: SketchEntityId,
     pub output_mode: SpatialProjectOutputMode,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -78,8 +81,9 @@ pub struct SpatialSketchProjectedCurve {
 }
 
 impl SpatialSketchProjectedCurve {
-    /// Validate identity, ordinal, source line reference, and projected polyline coordinates.
-    pub fn validate(&self, lines: &BTreeSet<SketchEntityId>) -> Result<(), String> {
+    /// Validate identity, ordinal, source curve reference, and projected polyline coordinates.
+    /// Example: a curve whose `source_line` is not in `curves` is refused with the name of that line.
+    pub fn validate(&self, curves: &BTreeSet<SketchEntityId>) -> Result<(), String> {
         if self.id.0 == 0 {
             return Err(format!(
                 "spatial projected curve {:?}: expected a nonzero identity",
@@ -92,9 +96,9 @@ impl SpatialSketchProjectedCurve {
                 self.id
             ));
         }
-        if !lines.contains(&self.source_line) {
+        if !curves.contains(&self.source_line) {
             return Err(format!(
-                "spatial projected curve {:?} source line {:?}: expected a line in the same sketch",
+                "spatial projected curve {:?} source {:?}: expected a curve in the same sketch",
                 self.id, self.source_line
             ));
         }
@@ -130,7 +134,10 @@ impl SpatialSketchProjectedCurve {
     pub fn same_recipe(&self, other: &Self) -> bool {
         self.id == other.id
             && self.ordinal == other.ordinal
-            && self.face.same_recipe(&other.face)
+            && match (&self.face, &other.face) {
+                (Some(face), Some(other)) => face.same_recipe(other),
+                (face, other) => face.is_none() && other.is_none(),
+            }
             && self.source_line == other.source_line
             && self.output_mode == other.output_mode
             && self.direction == other.direction
@@ -193,11 +200,26 @@ impl SpatialSketch {
         Ok(self)
     }
 
+    /// The curves that a projection can take.
+    fn source_curve_ids(&self) -> BTreeSet<SketchEntityId> {
+        let core = (self.lines.iter().map(|it| it.id))
+            .chain(self.arcs.iter().map(|it| it.id))
+            .chain(self.circles().iter().map(|it| it.id))
+            .chain(self.splines.iter().map(|it| it.id))
+            .chain(self.helices.iter().map(|it| it.id));
+        let extended = &self.extended;
+        core.chain(extended.equation_curves.iter().map(|it| it.id))
+            .chain(extended.included_curves.iter().map(|it| it.id))
+            .chain(extended.intersection_curves.iter().map(|it| it.id))
+            .chain(extended.curves_on_face.iter().map(|it| it.id))
+            .collect()
+    }
+
     pub(super) fn set_validated_projected_curves(
         &mut self,
         projected_curves: Vec<SpatialSketchProjectedCurve>,
     ) -> Result<(), String> {
-        let line_ids: BTreeSet<SketchEntityId> = self.lines.iter().map(|l| l.id).collect();
+        let sources = self.source_curve_ids();
         let mut ids: BTreeSet<SketchEntityId> = BTreeSet::new();
         for curve in &projected_curves {
             if !ids.insert(curve.id) {
@@ -206,7 +228,7 @@ impl SpatialSketch {
                     curve.id
                 ));
             }
-            curve.validate(&line_ids)?;
+            curve.validate(&sources)?;
         }
         self.extended.projected_curves = projected_curves;
         Ok(())

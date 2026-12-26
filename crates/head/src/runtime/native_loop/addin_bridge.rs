@@ -6,6 +6,7 @@
 
 mod calls;
 mod controls;
+mod program_controls;
 mod startup;
 #[cfg(test)]
 mod tests;
@@ -15,6 +16,7 @@ pub(super) use calls::{WindowSurface, with_settled_capture};
 use self::{
     calls::{AddInCatalog, PickParts, SurfaceCaller},
     controls::{AddInControl, ClientControls, ControlAnswer},
+    program_controls::{BorrowedRuntime, Completed},
     startup::StartupQueue,
 };
 use crate::addin_discovery::{NativeAddInDirectoryReader, addin_directory, discover_addins};
@@ -24,14 +26,15 @@ use oblikovati_api::{
     Error,
     client::Caller,
     contract::AddInRegistry,
-    wire::{BeginPickArgs, ViewportPickedEvent},
+    wire::{AddInsChangedEvent, BeginPickArgs, ViewportPickedEvent},
     wire::{
         METHOD_ADD_INS_GET, METHOD_ADD_INS_LIST, METHOD_INTERACTION_BEGIN_PICK, METHOD_SCRIPT_RUN,
     },
 };
 use oblikovati_viewport::ViewportWake;
 use oblikovati_workspace::{DispatchWakeup, DocumentFiles};
-use std::{collections::VecDeque, path::PathBuf, time::Duration};
+use serde::Serialize;
+use std::{collections::VecDeque, fmt::Debug, path::PathBuf, time::Duration};
 
 const QUEUE_CAPACITY: usize = 64;
 const CALL_TIMEOUT: Duration = Duration::from_secs(10);
@@ -54,7 +57,11 @@ pub(in crate::runtime) struct NativeAddInBridge<W: DispatchWakeup + 'static> {
     pick: Option<String>,
     /// Events that wait for the add-in thread: the add-in ID and the JSON payload.
     events: VecDeque<(String, Vec<u8>)>,
+    /// The add-ins that started or stopped; the other clients must hear it too (#4440).
+    changes: Vec<AddInsChangedEvent>,
     controls: ClientControls,
+    /// The end of a control that a program of a client had to wait for.
+    earlier: Option<Completed>,
 }
 
 impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
@@ -79,7 +86,9 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
             startup: StartupQueue::new(libraries),
             pick: None,
             events: VecDeque::new(),
+            changes: Vec::new(),
             controls: ClientControls::default(),
+            earlier: None,
         })
     }
 
@@ -99,10 +108,16 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
         let outcome = self.runtime.poll(CALLS_PER_FRAME, &caller);
         let parts = caller.into_parts();
         let others = self.keep_own_events(parts);
-        let completed = outcome.map_err(|cause| cause.to_string())?;
-        if let Some(completed) = completed.and_then(|done| self.controls.complete(done)) {
-            self.startup.complete(&mut self.runtime, completed)?;
+        for event in desktop.workspace_mut().take_addin_events() {
+            self.queue_event(&event);
         }
+        let left = self.runtime.take_leavings();
+        desktop.workspace_mut().forget_addin_leavings(&left);
+        let completed = outcome.map_err(|cause| cause.to_string())?;
+        for completed in self.earlier.take().into_iter().chain(completed) {
+            self.accept(completed)?;
+        }
+        self.tell_changes();
         self.start_next_control()?;
         if let Some(problems) = self.startup.take_problems() {
             desktop.report_addin_problems(&problems);
@@ -165,9 +180,13 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
         surface: &mut dyn WindowSurface<F>,
         request: &[u8],
     ) -> (Result<Vec<u8>, Error>, Vec<ViewportPickedEvent>) {
-        let caller = SurfaceCaller::new(desktop, surface, self.pick.take(), self.catalog());
+        let catalog = self.catalog();
+        let pick = self.pick.take();
+        let runtime = BorrowedRuntime::new(&mut self.runtime);
+        let caller = SurfaceCaller::new(desktop, surface, pick, catalog).with_controls(&runtime);
         let reply = caller.call(METHOD_SCRIPT_RUN, request);
         let parts = caller.into_parts();
+        self.earlier = runtime.into_earlier().or(self.earlier.take());
         (reply, self.keep_own_events(parts))
     }
 
@@ -204,6 +223,31 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
         }
     }
 
+    fn accept(&mut self, completed: Completed) -> Result<(), String> {
+        match self.controls.complete(completed) {
+            Some(completed) => self.startup.complete(&mut self.runtime, completed),
+            None => Ok(()),
+        }
+    }
+
+    /// Tell each active add-in which add-ins started or stopped.
+    fn tell_changes(&mut self) {
+        for change in self.runtime.take_changes() {
+            if !change.activated {
+                // A library that stopped cannot take the events that still wait for it.
+                self.events.retain(|(id, _)| *id != change.id);
+            }
+            self.queue_event(&change);
+            self.changes.push(change);
+        }
+    }
+
+    /// The add-ins that started or stopped since the last call, for the clients that are not
+    /// add-ins.
+    pub(in crate::runtime) fn take_changes(&mut self) -> Vec<AddInsChangedEvent> {
+        std::mem::take(&mut self.changes)
+    }
+
     fn start_next_control(&mut self) -> Result<(), String> {
         if self.runtime.control_pending() {
             return Ok(());
@@ -221,8 +265,8 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
     }
 
     /// The ABI does not name the add-in that made a call, thus each active add-in gets the event.
-    /// The pick ID tells an add-in if the event is its own.
-    fn queue_event(&mut self, event: &ViewportPickedEvent) {
+    /// The pick ID, the command ID, or the window ID tells an add-in if the event is its own.
+    fn queue_event(&mut self, event: &(impl Serialize + Debug)) {
         let payload = match serde_json::to_vec(event) {
             Ok(payload) => payload,
             Err(cause) => return self.startup.report(format!("event {event:?}: {cause}")),

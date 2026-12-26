@@ -24,7 +24,7 @@ use oblikovati_drawing::DrawingDocument;
 use oblikovati_foundation::{
     Document, DocumentId, DocumentKind, FileIdentity, GuidSource, SystemGuidSource,
 };
-use oblikovati_part::{EvaluatedPart, PartDocument};
+use oblikovati_part::PartDocument;
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
@@ -39,40 +39,56 @@ pub(crate) struct WorkspaceState {
     pub(crate) preferences: WorkspacePreferences,
     pub(crate) repl: CommandRepl,
     pub(crate) router: KeyboardRouter,
+    pub(crate) startup_problems: Vec<String>,
     pub(crate) events: DomainEventBus,
     pub(crate) dependencies: WorkspaceDependencies,
     pub(crate) camera: CameraState,
     pub(crate) shell: ShellHostState,
     pub(crate) session_scalars: WorkspaceSessionScalars,
+    pub(crate) in_place: Option<crate::in_place_session::InPlaceSession>,
     pub(crate) studio_lighting: crate::host::studio_lighting::StudioLightingState,
     pub(crate) live_clipping: crate::host::live_clipping::LiveClippingState,
     pub(crate) guid_source: Box<dyn GuidSource>,
-    pub(crate) document_sub_types: BTreeMap<DocumentId, String>,
     pub(crate) host_ext: crate::host::HostExtState,
     pub(crate) wire_extensions: crate::wire_extensions::WorkspaceWireExtensions,
+    pub(crate) addin_events: crate::addin_events::AddInEventQueue,
+    pub(crate) client_graphics: crate::client_graphics::ClientGraphicsStore,
+    pub(crate) appearance_edit: Option<crate::appearance_editing::AppearanceEdit>,
+    /// The drawing as it was at Copy Sheet, with the index of the sheet.
+    pub(crate) copied_sheet: Option<(oblikovati_drawing::DrawingDocument, usize)>,
+    pub(crate) veiled: crate::workspace_simplify::VeiledComponents,
 }
 
 impl WorkspaceState {
     pub(crate) fn new() -> Self {
-        let (repl, router) = build_command_runtime();
+        let commands = build_command_runtime();
         let mut state = Self {
             project: DesignProject::default(),
             documents: BTreeMap::new(),
             selection: SelectionEngine::new(),
-            preferences: WorkspacePreferences::default(),
-            repl,
-            router,
+            preferences: WorkspacePreferences {
+                keymap: Arc::new(commands.keymap),
+                ..Default::default()
+            },
+            repl: commands.repl,
+            router: commands.router,
+            startup_problems: commands.problems,
             events: DomainEventBus::new(),
             dependencies: WorkspaceDependencies::new(),
             camera: CameraState::default(),
             shell: ShellHostState::default(),
             session_scalars: WorkspaceSessionScalars::default(),
+            in_place: None,
             studio_lighting: Default::default(),
             live_clipping: Default::default(),
             guid_source: Box::new(SystemGuidSource),
-            document_sub_types: BTreeMap::new(),
             host_ext: crate::host::HostExtState::default(),
             wire_extensions: crate::wire_extensions::WorkspaceWireExtensions::default(),
+            addin_events: Default::default(),
+            client_graphics: Default::default(),
+            appearance_edit: None,
+            copied_sheet: None,
+            veiled: Default::default(),
         };
         state.sync_catalog_state();
         state
@@ -82,8 +98,12 @@ impl WorkspaceState {
         self.session_scalars.active_environment
     }
     pub(crate) fn set_active_environment(&mut self, env: Environment) {
+        let changed = self.session_scalars.active_environment != env;
         self.session_scalars.active_environment = env;
         self.sync_catalog_state();
+        if changed {
+            self.announce_environment();
+        }
     }
     pub(crate) fn sync_catalog_state(&mut self) {
         let active_document_kind = self
@@ -139,6 +159,7 @@ impl WorkspaceState {
 
     pub(crate) fn set_display_mode(&mut self, mode: DisplayModeEnum) {
         self.session_scalars.display_mode = mode;
+        self.keep_display_mode();
     }
 
     pub(crate) fn shadows(&self) -> &oblikovati_api::wire::ShadowSettings {
@@ -185,6 +206,7 @@ impl WorkspaceState {
             .unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION));
         self.camera = cam;
         self.session_scalars.camera_projection = proj;
+        self.set_display_mode(self.document_display_mode(id));
     }
 
     pub(crate) fn active_document_id(&self) -> Option<DocumentId> {
@@ -283,18 +305,6 @@ impl WorkspaceState {
         provider().map_err(WorkspaceError::Invalid)
     }
 
-    pub(crate) fn is_express_document(&self, id: DocumentId) -> bool {
-        self.session_scalars.express_documents.contains(&id)
-    }
-
-    pub(crate) fn mark_express(&mut self, id: DocumentId) {
-        self.session_scalars.express_documents.insert(id);
-    }
-
-    pub(crate) fn clear_express(&mut self, id: DocumentId) {
-        self.session_scalars.express_documents.remove(&id);
-    }
-
     pub(crate) fn link_documents(
         &mut self,
         source: DocumentId,
@@ -307,24 +317,21 @@ impl WorkspaceState {
         Ok(())
     }
 
-    pub(crate) fn select_single(&mut self, item: SelectionItem) -> bool {
-        let accepted = self.selection.select_single(item);
-        if accepted {
-            self.sync_catalog_state();
-            self.events.publish(DomainEvent::SelectionChanged {
-                count: self.selection.items().len(),
-            });
-        }
-        accepted
+    pub(crate) fn select_single(&mut self, item: SelectionItem) {
+        self.selection.select_single(item);
+        self.tell_selection_change();
     }
 
     /// Add `item` to the selection, or take it away.
     pub(crate) fn toggle_selection(&mut self, item: SelectionItem) {
-        if self.selection.toggle(item) {
-            self.sync_catalog_state();
-            let count = self.selection.items().len();
-            self.events.publish(DomainEvent::SelectionChanged { count });
-        }
+        self.selection.toggle(item);
+        self.tell_selection_change();
+    }
+
+    pub(crate) fn tell_selection_change(&mut self) {
+        self.sync_catalog_state();
+        let count = self.selection.items().len();
+        self.events.publish(DomainEvent::SelectionChanged { count });
     }
 
     pub(crate) fn clear_selection(&mut self) -> bool {
@@ -369,8 +376,8 @@ impl WorkspaceState {
         id: DocumentId,
         initial: Option<(CameraState, ProjectionTypeEnum)>,
     ) {
-        let (cam, proj) =
-            initial.unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION));
+        let (cam, proj) = initial.unwrap_or_else(|| self.new_window_camera());
+        self.set_display_mode(self.shell.display_mode_options.new_window_display_mode);
         self.session_scalars
             .document_cameras
             .insert(id, (cam.clone(), proj));
@@ -391,18 +398,21 @@ impl WorkspaceState {
             }
             doc.adopt_saved(resolved, identity);
         }
-    }
-
-    pub(crate) fn linked_part_snapshot(&self, id: DocumentId) -> Option<Arc<EvaluatedPart>> {
-        let source = self.dependencies.primary_source_of(id)?;
-        self.dependencies.part_snapshot(source).cloned()
+        self.host_ext
+            .replaced_refs
+            .retain(|(owner, _)| *owner != id);
     }
 
     fn after_document_closed(&mut self, id: DocumentId, kind: DocumentKind) {
+        let sources = self.direct_sources(id);
         self.dependencies.remove_document(id);
+        self.forget_in_place(id);
         self.session_scalars.document_cameras.remove(&id);
+        self.session_scalars.document_modes.remove(&id);
+        self.shell.stores.document_display_settings.remove(&id);
         self.session_scalars.document_pictures.remove(&id);
         self.shell.stores.document_views.remove(&id);
+        self.client_graphics.forget_document(id);
         if self.selection.remove_document(id) {
             self.events.publish(DomainEvent::SelectionChanged {
                 count: self.selection.items().len(),
@@ -414,6 +424,7 @@ impl WorkspaceState {
             self.activate_after_close(id);
         }
         self.session_scalars.activation_order.retain(|it| *it != id);
+        self.release_background(sources);
         self.sync_catalog_state();
     }
 
@@ -443,12 +454,16 @@ pub(crate) fn save_as_display_name(doc: &OpenDocument, destination: &Path) -> Op
     (!stem.is_empty()).then(|| stem.to_owned())
 }
 
-fn wrap_new<D: Document>(mut doc: D, id: FileIdentity, undo: usize) -> Box<DocumentSession<D>> {
+pub(crate) fn wrap_new<D: Document>(
+    mut doc: D,
+    id: FileIdentity,
+    undo: usize,
+) -> Box<DocumentSession<D>> {
     doc.base_mut().set_guid(id.internal_name);
     Box::new(DocumentSession::new(doc, None, id, undo, false))
 }
 
-fn new_session(
+pub(crate) fn new_session(
     id: DocumentId,
     kind: DocumentKind,
     name: String,

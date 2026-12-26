@@ -1,30 +1,32 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! STEP, IGES, STL, and OBJ encoding of certified shapes. STEP and IGES carry the exact B-rep;
-//! STL and OBJ are tessellated.
-use super::{checked_shape::kernel_parallel_enabled, import::scale_exchange_shape};
+//! Files of certified shapes. STEP and IGES carry the exact B-rep; STL, OBJ, PLY, and 3MF are
+//! tessellated.
+use super::{checked_shape::kernel_parallel_enabled, kernel_messages::report_only_warnings};
+use exchange_document::exchange_document;
 use martensite_tkbrep::{
-    brep::BRepBuilder,
-    topods::{Compound, Shape},
+    brep::BRepTool,
+    topexp::Explorer,
+    topods::{self, Shape},
 };
-use martensite_tkdeiges::iges_control::IgesControlWriter;
+use martensite_tkdeiges::{iges_control::IgesControlWriter, igescaf_control::IgesCafControlWriter};
 use martensite_tkdestep::{
     de_step::{DeStepParameters, DeStepWriteModeStepSchema, StepControlStepModelType},
-    step_control::StepControlWriter,
+    stepcaf_control::STEPCAFControlWriter,
 };
 use martensite_tkdestl::stl_api::StlApiWriter;
-use martensite_tkernel::{message::ProgressRange, standard::Failure};
+use martensite_tkernel::{
+    message::ProgressRange,
+    standard::{Failure, Handle},
+};
+use martensite_tkg3d::top_abs::ShapeEnum;
+use martensite_tklcaf::tdoc_std::TDocStdDocument;
+use martensite_tkmath::poly::mesh_purpose;
 use martensite_tkmesh::brep_mesh::{BRepMeshDiscretRoot, BRepMeshIncrementalMesh};
 use martensite_tkxsbase::if_select::IFSelectReturnStatus;
 
-#[cfg(not(target_arch = "wasm32"))]
-mod obj;
-#[cfg(target_arch = "wasm32")]
-#[path = "export/obj_web.rs"]
-mod obj;
-
-/// The kernel models in centimetres; exchange files are written in millimetres.
-const MILLIMETRES_PER_MODEL_UNIT: f64 = 10.0;
-const BINARY_STL_COUNT: std::ops::Range<usize> = 80..84;
+mod exchange_document;
+mod mesh_files;
+pub(crate) use exchange_document::{ExportModel, ExportPart, ExportPlacement, product_of};
 
 /// The schema of a STEP file.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -59,6 +61,12 @@ pub enum ExportFormat {
     Obj {
         limits: FacetLimits,
     },
+    Ply {
+        limits: FacetLimits,
+    },
+    ThreeMf {
+        limits: FacetLimits,
+    },
 }
 
 /// The complete contents of one exported file; the triangle count of an exact format is zero.
@@ -68,41 +76,78 @@ pub struct EncodedShapes {
     pub triangle_count: usize,
 }
 
-/// Encode `shapes` as one file; `product` names the STEP product.
+/// Encode `shapes` as one part with the name `product`.
+#[cfg(test)]
 pub(crate) fn encode_shapes(
     shapes: &[&Shape],
     format: ExportFormat,
     product: &str,
 ) -> Result<EncodedShapes, String> {
-    let joined = join_shapes(shapes)?;
-    let model = scale_exchange_shape(&joined, MILLIMETRES_PER_MODEL_UNIT)?;
-    match format {
-        ExportFormat::Step { schema } => encode_step(&model, schema, product),
-        ExportFormat::Iges { solids } => encode_iges(&model, solids),
-        ExportFormat::Stl { ascii, limits } => encode_stl(&model, ascii, limits),
-        ExportFormat::Obj { limits } => {
-            tessellate(&model, limits)?;
-            obj::encode_obj(&model)
+    let part = ExportPart {
+        name: product.into(),
+        shapes: shapes.to_vec(),
+    };
+    let model = ExportModel {
+        product,
+        parts: vec![part],
+        placements: Vec::new(),
+    };
+    encode_model(&model, format)
+}
+
+/// Encode a part, or an assembly with the places and the names of its components, as one file.
+pub(crate) fn encode_model(
+    model: &ExportModel<'_>,
+    format: ExportFormat,
+) -> Result<EncodedShapes, String> {
+    let exchange = exchange_document(model)?;
+    let document = &exchange.document;
+    let Some(limits) = format.facet_limits() else {
+        return encode_exact(document, format).map(exact);
+    };
+    tessellate(&exchange.shape, limits)?;
+    let bytes = match format {
+        ExportFormat::Obj { .. } => mesh_files::encode_obj(document),
+        ExportFormat::Ply { .. } => mesh_files::encode_ply(document),
+        ExportFormat::ThreeMf { .. } => mesh_files::encode_3mf(document),
+        _ => encode_stl(
+            &exchange.shape,
+            matches!(format, ExportFormat::Stl { ascii: true, .. }),
+        ),
+    };
+    Ok(EncodedShapes {
+        bytes: bytes?,
+        triangle_count: triangle_count(&exchange.shape)?,
+    })
+}
+
+impl ExportFormat {
+    fn facet_limits(self) -> Option<FacetLimits> {
+        match self {
+            Self::Step { .. } | Self::Iges { .. } => None,
+            Self::Stl { limits, .. }
+            | Self::Obj { limits }
+            | Self::Ply { limits }
+            | Self::ThreeMf { limits } => Some(limits),
         }
     }
 }
 
-fn join_shapes(shapes: &[&Shape]) -> Result<Shape, String> {
-    if let [single] = shapes {
-        return Ok((*single).clone());
+fn encode_exact(
+    document: &Handle<TDocStdDocument>,
+    format: ExportFormat,
+) -> Result<Vec<u8>, String> {
+    match format {
+        ExportFormat::Step { schema } => encode_step(document, schema),
+        _ => encode_iges(
+            document,
+            matches!(format, ExportFormat::Iges { solids: true }),
+        ),
     }
-    let builder = BRepBuilder::default();
-    let mut compound = Compound::default();
-    builder.make_compound(&mut compound);
-    for shape in shapes {
-        builder
-            .add(&mut compound, shape)
-            .map_err(|cause| format!("export compound: {cause}"))?;
-    }
-    Ok(compound.into())
 }
 
-fn encode_step(shape: &Shape, schema: StepSchema, product: &str) -> Result<EncodedShapes, String> {
+fn encode_step(document: &Handle<TDocStdDocument>, schema: StepSchema) -> Result<Vec<u8>, String> {
+    report_only_warnings();
     let text = |cause: Failure| format!("STEP export: {cause}");
     let parameters = DeStepParameters {
         write_schema: match schema {
@@ -110,53 +155,63 @@ fn encode_step(shape: &Shape, schema: StepSchema, product: &str) -> Result<Encod
             StepSchema::Ap214 => DeStepWriteModeStepSchema::AP214_IS,
             StepSchema::Ap242 => DeStepWriteModeStepSchema::AP242_DIS,
         },
-        write_product_name: product.into(),
         ..DeStepParameters::default()
     };
-    let writer = StepControlWriter::new().map_err(text)?;
+    let mut writer = STEPCAFControlWriter::new().map_err(text)?;
     let as_is = StepControlStepModelType::AS_IS;
-    let status = writer
-        .transfer_with(shape, as_is, &parameters, true, &ProgressRange::default())
-        .map_err(text)?;
-    require_done("transfer", status)?;
-    let mut bytes = Vec::new();
-    require_done("write", writer.write_stream(&mut bytes).map_err(text)?)?;
-    Ok(exact(bytes))
-}
-
-fn require_done(step: &str, status: IFSelectReturnStatus) -> Result<(), String> {
-    if status == IFSelectReturnStatus::RetDone {
-        return Ok(());
+    let progress = ProgressRange::default();
+    let moved = writer.transfer_document_with(document, &parameters, as_is, None, &progress);
+    if !moved.map_err(text)? {
+        return Err("STEP transfer: expected a product for each part".into());
     }
-    Err(format!(
-        "STEP {step} returned {status:?}: expected RetDone for every body"
-    ))
+    let mut bytes = Vec::new();
+    match writer.write_stream(&mut bytes).map_err(text)? {
+        IFSelectReturnStatus::RetDone => Ok(bytes),
+        status => Err(format!("STEP write returned {status:?}: expected RetDone")),
+    }
 }
 
-fn encode_iges(shape: &Shape, solids: bool) -> Result<EncodedShapes, String> {
+fn encode_iges(document: &Handle<TDocStdDocument>, solids: bool) -> Result<Vec<u8>, String> {
+    report_only_warnings();
     let text = |cause: Failure| format!("IGES export: {cause}");
-    let mut writer = IgesControlWriter::with_unit(b"MM", i32::from(solids)).map_err(text)?;
-    let added = writer.add_shape(shape, &ProgressRange::default());
+    let mut writer = IgesCafControlWriter::new().map_err(text)?;
+    *writer.base_mut() = IgesControlWriter::with_unit(b"MM", i32::from(solids)).map_err(text)?;
+    let added = writer.transfer_document(document, &ProgressRange::default());
     let mut bytes = Vec::new();
-    if !added.map_err(text)? || !writer.write_stream(&mut bytes, false).map_err(text)? {
-        return Err("IGES export: expected at least one entity for the bodies".into());
-    }
-    Ok(exact(bytes))
+    let is_written = added.map_err(text)?
+        && writer
+            .base_mut()
+            .write_stream(&mut bytes, false)
+            .map_err(text)?;
+    is_written
+        .then_some(bytes)
+        .ok_or_else(|| "IGES export: expected at least one entity for the bodies".into())
 }
 
-fn encode_stl(shape: &Shape, ascii: bool, limits: FacetLimits) -> Result<EncodedShapes, String> {
-    let text = |cause: Failure| format!("STL export: {cause}");
-    tessellate(shape, limits)?;
+fn encode_stl(shape: &Shape, ascii: bool) -> Result<Vec<u8>, String> {
     let mut writer = StlApiWriter::new();
     *writer.ascii_mode() = ascii;
     let mut bytes = Vec::new();
-    if !(writer.write_stream(shape, &mut bytes, &ProgressRange::default())).map_err(text)? {
-        return Err("STL export: expected at least one triangle for the bodies".into());
+    let written = writer.write_stream(shape, &mut bytes, &ProgressRange::default());
+    match written {
+        Ok(true) => Ok(bytes),
+        Ok(false) => Err("STL export: expected at least one triangle for the bodies".into()),
+        Err(cause) => Err(format!("STL export: {cause}")),
     }
-    Ok(EncodedShapes {
-        triangle_count: stl_triangle_count(&bytes, ascii)?,
-        bytes,
-    })
+}
+
+/// The triangles of each face at each of its places.
+fn triangle_count(shape: &Shape) -> Result<usize, String> {
+    let text = |cause: Failure| format!("export triangles: {cause}");
+    let mut faces = Explorer::new(shape, ShapeEnum::Face, ShapeEnum::Shape).map_err(text)?;
+    let mut total = 0;
+    while faces.more() {
+        let face = topods::face(faces.current()).map_err(text)?;
+        let (mesh, _) = BRepTool::triangulation(&face, mesh_purpose::NONE).map_err(text)?;
+        total += mesh.get().map_or(0, |mesh| mesh.nb_triangles() as usize);
+        faces.next().map_err(text)?;
+    }
+    Ok(total)
 }
 
 /// Store the triangles of each face on `shape`, for the mesh formats.
@@ -174,24 +229,6 @@ fn tessellate(shape: &Shape, limits: FacetLimits) -> Result<(), String> {
         mesher.is_done(),
         mesher.get_status_flags()
     ))
-}
-
-fn stl_triangle_count(bytes: &[u8], ascii: bool) -> Result<usize, String> {
-    if ascii {
-        let needle = b"endfacet";
-        return Ok(bytes.windows(needle.len()).filter(|w| w == needle).count());
-    }
-    let count = bytes
-        .get(BINARY_STL_COUNT)
-        .and_then(|raw| raw.try_into().ok());
-    count
-        .map(|raw| u32::from_le_bytes(raw) as usize)
-        .ok_or_else(|| {
-            format!(
-                "STL export: {} bytes, expected an 84-byte header",
-                bytes.len()
-            )
-        })
 }
 
 fn exact(bytes: Vec<u8>) -> EncodedShapes {

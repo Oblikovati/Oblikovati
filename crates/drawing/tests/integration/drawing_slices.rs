@@ -71,12 +71,25 @@ fn drawing_document_codec_and_command_slices_roundtrip_wire_and_tools() {
         };
         let _ = tool.on_viewport_pick(ToolPick::Point2D([100.0, 100.0]));
         let _ = tool.on_viewport_pick(ToolPick::Point2D([200.0, 100.0]));
+        // A cutting line, a fence, and a slice line need two more clicks.
+        let _ = tool.on_viewport_pick(ToolPick::Point2D([200.0, 140.0]));
+        let _ = tool.on_viewport_pick(ToolPick::Point2D([260.0, 120.0]));
         if *kind == DrawingCommandKind::BaseView {
             let _ = tool.on_command_token(&CommandToken::Value(2.0));
             let _ = tool.on_command_token(&CommandToken::Keyword("ISO".into()));
             let _ = tool.on_panel_edit("scale", PanelValue::Expression("2".into()));
         }
-        assert!(matches!(tool.on_enter(), ToolStepOutcome::Committed { .. }));
+        if *kind == DrawingCommandKind::CreateSheetFormat {
+            let _ = tool.on_panel_edit("name", PanelValue::Text("Shop".into()));
+        }
+        if [DrawingCommandKind::AddNote, DrawingCommandKind::LeaderText].contains(kind) {
+            let _ = tool.on_panel_edit("text", PanelValue::Text("Deburr".into()));
+        }
+        let ended = tool.on_enter();
+        assert!(
+            matches!(ended, ToolStepOutcome::Committed { .. }),
+            "{kind:?}: {ended:?}"
+        );
     }
 
     // Wire round-trip across views, sheets, styles, and annotations.
@@ -399,6 +412,14 @@ fn drawing_document_codec_and_command_slices_roundtrip_wire_and_tools() {
             .unwrap();
 }
 
+const VIEW_MAKERS: [&str; 5] = [
+    "Drawing.BaseView",
+    "Drawing.ProjectedView",
+    "Drawing.SectionView",
+    "Drawing.DetailView",
+    "Drawing.AuxiliaryView",
+];
+
 #[test]
 fn all_nine_drawing_view_commands_resolve_clean_panel_specs() {
     for command_id in [
@@ -426,6 +447,9 @@ fn all_nine_drawing_view_commands_resolve_clean_panel_specs() {
             },
         )
         .expect("edit panel spec");
-        assert!(edit.title.starts_with("Edit "), "{edit:?}");
+        // One editor changes each view that a command puts on the sheet.
+        let is_view = VIEW_MAKERS.contains(&command_id);
+        assert_eq!(edit.title == "Drawing View", is_view, "{edit:?}");
+        assert_eq!(edit.title.starts_with("Edit "), !is_view, "{edit:?}");
     }
 }

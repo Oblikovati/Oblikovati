@@ -1,84 +1,116 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Cucumber steps for `features/drawing/section-view/section-view.feature` (#4301).
+//! Black-box Cucumber steps for `features/drawing/section-view/section-view.feature` (#4434).
 
 mod edit_steps;
 mod steps;
 
 use crate::{
-    steps::drawing::{
-        drawing_view_shared::{sheet_mm_to_screen, view_center_screen},
-        helpers::{
-            assert_widget_absent, click_widget_live, ensure_base_view, ensure_drawing_document,
-            list_views, refresh_drawing_state, wait_for_widget,
+    steps::{
+        drawing::{
+            frame_probe::upright_line_part,
+            helpers::{
+                click_menu_item_live, list_views, refresh_drawing_state, right_click_until_widget,
+                sheet_mm_to_screen,
+            },
+            view_ui::{
+                PREVIEW, marks, middle, start_view_command, view_of_kind, view_on_screen,
+                wait_for_marks,
+            },
         },
+        expect,
     },
     world::BddWorld,
 };
-use oblikovati_api::wire::DrawingViewInfo;
 
-pub(super) fn find_base_view(world: &mut BddWorld) -> DrawingViewInfo {
-    ensure_drawing_document(world);
-    if let Some(base) = list_views(world).into_iter().find(|v| v.type_ == "base") {
-        return base;
+const PANEL: &str = "Section View";
+const START: &str = "Select a view or view sketch";
+const ENDS: &str = "Select the section line endpoints";
+const MORE: &str = "Select additional points or right-click and choose Continue";
+const PLACE: &str = "Select view location";
+/// The letter at the two ends of the line of the first section.
+const LETTER: &str = "A";
+/// Half the length of the cutting line, and the place of the section from the parent.
+const HALF_LINE_MM: f64 = 30.0;
+const RIGHT_MM: f64 = 90.0;
+/// A chain line has gaps, and the paper has none of its ink.
+const SHOWN_PART: f64 = 0.5;
+const HIDDEN_PART: f64 = 0.2;
+
+/// A point of the cutting line, from the middle of the parent.
+fn on_line(world: &BddWorld, up_mm: f64) -> [i16; 2] {
+    let base = view_of_kind(world, "base");
+    sheet_mm_to_screen(world, [base.center_xmm, base.center_ymm + up_mm])
+}
+
+fn click(world: &mut BddWorld, at: [i16; 2]) {
+    let clicked = world.click_at(at);
+    clicked.unwrap_or_else(|cause| panic!("click the sheet at {at:?}: {cause}"));
+}
+
+fn click_parent(world: &mut BddWorld) {
+    let parent = view_of_kind(world, "base").name;
+    let at = middle(view_on_screen(world, &parent));
+    click(world, at);
+}
+
+fn draw_line(world: &mut BddWorld) {
+    for up_mm in [HALF_LINE_MM, -HALF_LINE_MM] {
+        let at = on_line(world, up_mm);
+        click(world, at);
     }
-    let name = ensure_base_view(world, "VIEW:1", 120.0, 140.0);
-    list_views(world)
-        .into_iter()
-        .find(|v| v.name == name)
-        .expect("created base view")
+    expect::status(world, &[MORE]);
 }
 
-pub(super) fn ensure_section_base(world: &mut BddWorld) -> String {
-    find_base_view(world).name
+fn choose_continue(world: &mut BddWorld) {
+    let at = on_line(world, 0.0);
+    right_click_until_widget(world, at, "Continue");
+    click_menu_item_live(world, "Continue");
 }
 
-pub(super) fn find_section_view(world: &BddWorld) -> Option<DrawingViewInfo> {
-    list_views(world)
-        .into_iter()
-        .rev()
-        .find(|v| v.type_ == "section")
+/// The panel of a new section, after the user drew its line.
+pub(crate) fn open_section_panel(world: &mut BddWorld) {
+    start_view_command(world, "Section");
+    expect::status(world, &[START]);
+    click_parent(world);
+    expect::status(world, &[ENDS]);
+    draw_line(world);
+    choose_continue(world);
+    expect::panel_open(world, &[PANEL], true);
+    expect::status(world, &[PLACE]);
 }
 
-pub(super) fn open_section_form(world: &mut BddWorld) {
-    let base = find_base_view(world);
-    let center = view_center_screen(world, &base);
-    let p1 = sheet_mm_to_screen(world, base.center_xmm, base.center_ymm - 30.0);
-    let p2 = sheet_mm_to_screen(world, base.center_xmm, base.center_ymm + 30.0);
-    let _ = click_widget_live(world, "Section");
-    let _ = wait_for_widget(world, "Select a view or view sketch");
-    world
-        .click_at(center)
-        .expect("select base view for section");
-    let _ = wait_for_widget(world, "Click section line endpoints");
-    world.click_at(p1).expect("click first section line point");
-    std::thread::sleep(std::time::Duration::from_millis(120));
-    world.click_at(p2).expect("click second section line point");
-    let _ = wait_for_widget(world, "choose Continue");
-    world
-        .right_click_at(center)
-        .expect("open section line menu");
-    let _ = click_widget_live(world, "Continue");
-    let _ = wait_for_widget(world, "Section View");
-}
-
-pub(super) fn place_section_view_live(world: &mut BddWorld) -> DrawingViewInfo {
-    if world.find_widget("Section View").is_err() {
-        open_section_form(world);
-    }
-    let base = find_base_view(world);
-    let place = sheet_mm_to_screen(world, base.center_xmm + 120.0, base.center_ymm);
-    world.click_at(place).expect("place section view on sheet");
-    assert_widget_absent(world, "Section View");
+pub(crate) fn place_section(world: &mut BddWorld) {
+    let base = view_of_kind(world, "base");
+    let place = [base.center_xmm + RIGHT_MM, base.center_ymm];
+    let at = sheet_mm_to_screen(world, place);
+    click(world, at);
+    expect::panel_open(world, &[PANEL], false);
     refresh_drawing_state(world);
-    find_section_view(world).expect("expected placed section view")
+    assert_eq!(list_views(world).len(), 2, "the parent and its section");
 }
 
-pub(super) fn choose_distance_depth_combo(world: &mut BddWorld) {
-    let combo = click_widget_live(world, "Section Depth");
-    std::thread::sleep(std::time::Duration::from_millis(120));
-    let b = combo.bounds.expect("Section Depth combo bounds");
-    let distance_item = [b[0].saturating_add(40), b[1].saturating_add(b[3] + 38)];
-    world
-        .click_at(distance_item)
-        .unwrap_or_else(|e| panic!("select Distance depth at {distance_item:?}: {e}"));
+/// The part of the cutting line with ink between two heights of the parent.
+fn inked_line(world: &mut BddWorld, [top_mm, bottom_mm]: [f64; 2]) -> f64 {
+    let top = on_line(world, top_mm);
+    let bottom = on_line(world, bottom_mm)[1];
+    upright_line_part(world, top, bottom)
+}
+
+/// The sheet shows the entire line, with a letter at each end on the same side.
+fn assert_lettered_line(world: &mut BddWorld) {
+    let letters = wait_for_marks(world, LETTER, 2);
+    let line = on_line(world, 0.0)[0];
+    let sides = letters.iter().map(|at| (middle(*at)[0] - line).signum());
+    let sides: Vec<_> = sides.collect();
+    assert!(
+        sides[0] == sides[1] && sides[0] != 0,
+        "the letters: {letters:?}"
+    );
+    let part = inked_line(world, [HALF_LINE_MM, -HALF_LINE_MM]);
+    assert!(part >= SHOWN_PART, "the cutting line: {part:.2} is shown");
+}
+
+fn assert_no_preview(world: &BddWorld) {
+    assert_eq!(marks(world, PREVIEW), Vec::<[i16; 4]>::new());
+    assert_eq!(marks(world, LETTER), Vec::<[i16; 4]>::new());
 }

@@ -107,6 +107,8 @@ impl BddWorld {
             self.process = Some(proc);
             return Ok(());
         }
+        // A second window takes the keys: the focus goes to the first window with this title.
+        crate::process_pool::discard_parked();
         let proc = AppProcess::spawn(mode, documents)?;
         self.attach_os_window(mode, &proc)?;
         self.process = Some(proc);
@@ -226,6 +228,24 @@ impl BddWorld {
         crate::input_platform::dispatch_pointer_action(
             &mut self.provenance,
             crate::input_platform::PointerAction::Click,
+            position,
+        )?;
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        Ok(())
+    }
+
+    /// Move the pointer to screen coordinate `[x, y]` via real native OS input, with no click.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let mut world = BddWorld::new();
+    /// let _ = world.hover_at([100, 100]);
+    /// ```
+    pub fn hover_at(&mut self, position: [i16; 2]) -> Result<(), String> {
+        crate::input_platform::dispatch_pointer_action(
+            &mut self.provenance,
+            crate::input_platform::PointerAction::Hover,
             position,
         )?;
         std::thread::sleep(std::time::Duration::from_millis(25));

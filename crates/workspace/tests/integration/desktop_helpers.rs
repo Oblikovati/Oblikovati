@@ -53,10 +53,10 @@ fn create_extruded_part(
     );
     let sid = sk["sketchIndex"].as_i64().unwrap();
     for [a, b] in [
-        [[0.0, 0.0], [20.0, 0.0]],
-        [[20.0, 0.0], [20.0, 10.0]],
-        [[20.0, 10.0], [0.0, 10.0]],
-        [[0.0, 10.0], [0.0, 0.0]],
+        [[0.0, 0.0], [2.0, 0.0]],
+        [[2.0, 0.0], [2.0, 1.0]],
+        [[2.0, 1.0], [0.0, 1.0]],
+        [[0.0, 1.0], [0.0, 0.0]],
     ] {
         call_ok(
             &host,
@@ -267,7 +267,10 @@ fn workspace_command_tools_keyboard_routing_search_repl_and_project_file() {
     // Load `.opj` project file through `DocumentFiles`.
     let project_path = Path::new("/virtual/shop.opj");
     ws.files_mut()
-        .insert(project_path, b"name: \"Shop Floor\"\n".to_vec())
+        .insert(
+            project_path,
+            b"schemaVersion: 1\nname: Shop Floor\n".to_vec(),
+        )
         .unwrap();
     ws.load_project_file(project_path).unwrap();
     assert_eq!(ws.project().name(), "Shop Floor");
@@ -329,6 +332,7 @@ fn wire_command_line_submit_drains_pending_commit_into_workspace() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = TestGuids::default();
     let (doc_id, sketch) = create_sketched_part(&mut ws, &mut guids);
+    let sketch = ws.sketch_at_wire_index(sketch).unwrap();
     let profile = format!("sketch:{sketch}/profile/0");
     let done_val = {
         let host = WorkspaceHost::new(&mut ws, &mut guids, "0.1.0");
@@ -342,7 +346,9 @@ fn wire_command_line_submit_drains_pending_commit_into_workspace() {
     assert_eq!(snap.browser_features.len(), 1);
 }
 
+/// A rectangle with its corners in millimetres.
 fn add_rect_sketch(host: &dyn Caller, x0: f64, y0: f64, x1: f64, y1: f64) -> i64 {
+    let [x0, y0, x1, y1] = [x0, y0, x1, y1].map(|value| value / 10.0);
     let sk = call_ok(
         host,
         oblikovati_api::wire::METHOD_SKETCH_CREATE,

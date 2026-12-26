@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Work planes, work axes, work points, and the outline of the selected items (#4308).
 
-use super::DesktopRuntime;
+use super::{
+    DesktopRuntime,
+    model_item::{ModelItem, WorkFeatureKind},
+};
 use oblikovati_api::{
     types::{Rgba, TOKEN_PLANE_FAINT, TOKEN_PLANE_FILL, TOKEN_PLANE_SELECTED, ThemeToken},
     wire::ObjectVisibilityView,
@@ -20,6 +23,8 @@ const AXIS_COLOR: Rgba = Rgba {
 };
 const AXIS_WIDTH: f32 = 1.5;
 const SELECTED_WIDTH: f32 = 3.0;
+/// How much a selected plane covers the model behind it.
+const SELECTED_FILL: f32 = 0.3;
 /// Half the size of the cross of a point, as a part of the view height.
 const CROSS_RATIO: f64 = 0.008;
 
@@ -28,7 +33,10 @@ const CROSS_RATIO: f64 = 0.008;
 struct OverlayKey {
     document: Option<(DocumentId, u64)>,
     selected: Vec<String>,
+    /// The color and the items of the highlight sets of the add-ins.
+    highlighted: Vec<(Rgba, Vec<String>)>,
     theme: Option<u64>,
+    selected_color: Option<[f32; 4]>,
     in_sketch: bool,
     visible: ObjectVisibilityView,
     /// The height of the view, when the overlay has crosses. Their size on the screen is constant.
@@ -62,7 +70,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.frame.work_overlay.shown.as_ref() == Some(&key) {
             return None;
         }
-        let overlay = self.build_work_overlay(&key.selected);
+        let overlay = self.build_work_overlay(&key);
         let overlay = overlay.unwrap_or_else(|cause| {
             self.status_message = format!("Work features cannot be shown: {cause}");
             WorkOverlay::default()
@@ -78,7 +86,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         OverlayKey {
             document: document.map(|document| (document.id(), document.generation())),
             selected: self.outlined_items(),
+            highlighted: self.workspace.highlighted_items(),
             theme: self.frame.theme_revision,
+            selected_color: self.selected_color(),
             in_sketch: self.frame.in_sketch,
             visible: self.workspace.object_visibility().clone(),
             view_height: crosses.then(|| self.current_camera.scale.to_bits()),
@@ -86,6 +96,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn outlined_items(&self) -> Vec<String> {
+        if let Some(items) = self.relation_items() {
+            return items;
+        }
+        if let Some(items) = self.items_of_spatial_mark() {
+            return items;
+        }
         if self.sketch3d_panels.active_panel().is_some() {
             return self.sketch3d_outlined_items();
         }
@@ -108,7 +124,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         items.flatten().collect()
     }
 
-    fn build_work_overlay(&mut self, selected: &[String]) -> Result<WorkOverlay, String> {
+    fn build_work_overlay(&mut self, key: &OverlayKey) -> Result<WorkOverlay, String> {
         let Some(palette) = self.overlay_palette() else {
             return Ok(WorkOverlay::default());
         };
@@ -117,20 +133,57 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         // A sketch has its own axes; work features in front of it make it hard to read.
         if !self.frame.in_sketch {
             let datums = self.workspace.shown_datums();
-            let visible = self.workspace.object_visibility().clone();
-            for (_, shape) in datums.map_err(|cause| cause.to_string())? {
-                if shows_shape(&visible, &shape) {
-                    overlay.add_datum(&shape, &palette, cross);
-                }
-            }
+            let datums = datums.map_err(|cause| cause.to_string())?;
+            overlay.add_datums(
+                &datums,
+                self.workspace.object_visibility(),
+                (&palette, cross),
+            );
         }
-        for item in selected {
-            match self.workspace.item_outline(item) {
-                Ok(lines) => overlay.add_outline(&lines, &palette, cross),
-                Err(cause) => self.status_message = format!("The selection is not shown: {cause}"),
-            }
+        // The selection is the last one, thus its color wins on a common edge.
+        for (color, items) in &key.highlighted {
+            self.outline_items(&mut overlay, items, (color, cross));
         }
+        self.outline_items(&mut overlay, &key.selected, (&palette.selected, cross));
         Ok(overlay)
+    }
+
+    /// The work features of a window behind the front one. The selection belongs to the front one.
+    pub(super) fn window_work_overlay(
+        &mut self,
+        window: u64,
+        view_height: f64,
+    ) -> Result<WorkOverlay, String> {
+        let mut overlay = WorkOverlay::default();
+        let Some(palette) = self.overlay_palette() else {
+            return Ok(overlay);
+        };
+        let datums = self.workspace.window_datums(window);
+        let datums = datums.map_err(|cause| cause.to_string())?;
+        let style = (&palette, view_height * CROSS_RATIO);
+        overlay.add_datums(&datums, self.workspace.object_visibility(), style);
+        Ok(overlay)
+    }
+
+    fn outline_items(&mut self, overlay: &mut WorkOverlay, items: &[String], style: (&Rgba, f64)) {
+        for item in items.iter().filter(|item| has_outline(item)) {
+            match self.outline_of(item) {
+                Ok(lines) => {
+                    overlay.fill_plane(item, &lines, style.0);
+                    overlay.add_outline(&lines, style);
+                }
+                Err(cause) => self.status_message = format!("{item:?} is not shown: {cause}"),
+            }
+        }
+    }
+
+    /// The color scheme has one color for a face and one for the other items. There is none when
+    /// the window cannot draw the background of the scheme.
+    fn selected_color(&self) -> Option<[f32; 4]> {
+        let mut items = self.selected_model_items().iter();
+        let has_face = items.any(|item| ModelItem::of(item).is_own_face());
+        let scheme = self.color_scheme().ok()?;
+        Some(scheme.geometry_selection(has_face))
     }
 
     fn overlay_palette(&self) -> Option<Palette> {
@@ -139,9 +192,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some(Palette {
             fill: color(&TOKEN_PLANE_FILL)?,
             border: color(&TOKEN_PLANE_FAINT)?,
-            selected: color(&TOKEN_PLANE_SELECTED)?,
+            selected: match self.selected_color() {
+                Some([r, g, b, a]) => Rgba { r, g, b, a },
+                None => color(&TOKEN_PLANE_SELECTED)?,
+            },
         })
     }
+}
+
+/// The preview shows an occurrence of a pattern. The part has no geometry with that name, thus an
+/// outline would only put an error in the status bar (#4432).
+pub(super) fn has_outline(item: &str) -> bool {
+    !item.starts_with("occurrence:")
 }
 
 /// Object Visibility hides all work planes, all work axes, or all work points.
@@ -154,6 +216,18 @@ fn shows_shape(visible: &ObjectVisibilityView, shape: &[[f64; 3]]) -> bool {
 }
 
 impl WorkOverlay {
+    fn add_datums(
+        &mut self,
+        datums: &[(String, Vec<[f64; 3]>)],
+        visible: &ObjectVisibilityView,
+        (palette, cross): (&Palette, f64),
+    ) {
+        let shapes = datums.iter().map(|(_, shape)| shape);
+        for shape in shapes.filter(|shape| shows_shape(visible, shape)) {
+            self.add_datum(shape, palette, cross);
+        }
+    }
+
     fn add_datum(&mut self, shape: &[[f64; 3]], palette: &Palette, cross: f64) {
         match shape {
             &[a, b, c, d] => self.planes.push(ViewportDatumPlane {
@@ -175,16 +249,33 @@ impl WorkOverlay {
         }
     }
 
-    fn add_outline(&mut self, lines: &[[[f64; 3]; 2]], palette: &Palette, cross: f64) {
+    /// A selected plane is a surface, also when its own display is off. Four thin lines did not
+    /// tell a plane from a sketch rectangle (#4404).
+    fn fill_plane(&mut self, item: &str, lines: &[[[f64; 3]; 2]], color: &Rgba) {
+        let &[[a, _], [b, _], [c, _], [d, _]] = lines else {
+            return;
+        };
+        if ModelItem::of(item).datum_kind() == Some(WorkFeatureKind::Plane) {
+            self.planes.push(ViewportDatumPlane {
+                corners: [a, b, c, d],
+                fill: Rgba {
+                    a: SELECTED_FILL,
+                    ..color.clone()
+                },
+                border: color.clone(),
+            });
+        }
+    }
+
+    fn add_outline(&mut self, lines: &[[[f64; 3]; 2]], (color, cross): (&Rgba, f64)) {
         for line in lines {
             if line[0] != line[1] {
-                self.lines.push(solid(*line, &palette.selected));
+                self.lines.push(solid(*line, color));
                 continue;
             }
             self.has_crosses = true;
             let arms = cross_at(line[0], cross).into_iter();
-            self.lines
-                .extend(arms.map(|arm| solid(arm, &palette.selected)));
+            self.lines.extend(arms.map(|arm| solid(arm, color)));
         }
     }
 }

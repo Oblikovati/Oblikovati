@@ -5,6 +5,7 @@ use super::{
     constraint_ops::{current_sketch3d, ids_of_kind, status_text, tap_key_live},
     shared_live::{assert_accessible_contains, assert_command_idle},
 };
+use crate::steps::expect;
 use crate::{KEYSYM_CONTROL_L, steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::types::SKETCH3_D_ENTITY_ARC;
@@ -89,12 +90,11 @@ fn then_pick_cue_identifies_specific(world: &mut BddWorld, cue: String) {
 #[then("the viewport shows a distinct selected state")]
 #[then("the solid face is highlighted green beneath the cue")]
 #[then("the arc curve is selected in blue and its center marker returns to its ordinary color")]
-pub(crate) fn then_viewport_shows_selected_or_contextual_toolbar(world: &mut BddWorld) {
-    capture_and_verify_vulkan_frame(world, "sketch3d-selected-state");
-}
-
-pub(crate) fn then_file_picker_or_dialog_absent(world: &mut BddWorld) {
-    super::shared_live::assert_widget_absent(world, "File name");
+pub(crate) fn then_viewport_shows_selected_or_contextual_toolbar(
+    _world: &mut BddWorld,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 pub(crate) fn then_no_dialog_opens(world: &mut BddWorld) {

@@ -2,6 +2,7 @@
 //! Canonical shared live 3D Sketch steps and black-box helpers (`oblikovati-api` + AccessKit +
 //! cross-platform OS input) (#4303).
 
+use crate::steps::expect;
 use crate::{
     a11y::{collect_accessible_text, find_widget_by_name},
     steps::shell::{capture_and_verify_vulkan_frame, open_pinned_in_live_window},
@@ -266,11 +267,20 @@ pub(crate) fn assert_accessible_absent(world: &BddWorld, needle: &str) {
 }
 
 pub(crate) fn assert_command_idle(world: &BddWorld) {
+    let client = world.client().expect("wire client");
+    let state = client.interaction().state().expect("interaction.state");
+    let running = (state.active_command.as_str(), state.active_tool.as_str());
+    assert_eq!(running, ("", ""), "expected no active command");
     let status = status_text(world);
     assert!(
-        status.eq_ignore_ascii_case("Ready") || status.contains("Ready"),
-        "expected idle Ready status with no active command, got {status:?}"
+        is_idle_text(&status),
+        "expected the status of no active command, got {status:?}"
     );
+}
+
+/// The status bar without a command is "Ready", or the number of the selected items.
+fn is_idle_text(status: &str) -> bool {
+    status.contains("Ready") || status.ends_with(" selected") && !status.contains(':')
 }
 
 pub(crate) fn viewport_offset(world: &BddWorld, dx: i16, dy: i16) -> [i16; 2] {
@@ -280,14 +290,19 @@ pub(crate) fn viewport_offset(world: &BddWorld, dx: i16, dy: i16) -> [i16; 2] {
         .as_ref()
         .expect("live OS window for viewport input")
         .bounds;
-    let cx = wx.saturating_add(ww / 2).saturating_add(ww / 8);
-    let cy = wy.saturating_add(wh / 2).saturating_add(50);
+    // The scene fills the window, thus the camera target is in the middle of the window.
+    let [cx, cy] = [wx.saturating_add(ww / 2), wy.saturating_add(wh / 2)];
     [cx.saturating_add(dx), cy.saturating_add(dy)]
 }
 
 pub(crate) fn click_viewport_offset(world: &mut BddWorld, dx: i16, dy: i16) {
     let pos = viewport_offset(world, dx, dy);
     world.click_at(pos).expect("viewport click");
+}
+
+pub(crate) fn hover_viewport_offset(world: &mut BddWorld, dx: i16, dy: i16) {
+    let pos = viewport_offset(world, dx, dy);
+    world.hover_at(pos).expect("viewport hover");
 }
 
 pub(crate) fn right_click_viewport_offset(world: &mut BddWorld, dx: i16, dy: i16) {
@@ -320,67 +335,6 @@ fn given_no_modal_dialog_open(world: &mut BddWorld) {
 fn given_3d_sketch_environment_visible(world: &mut BddWorld) {
     ensure_active_sketch3d(world, None);
     capture_and_verify_vulkan_frame(world, "sketch3d-env");
-}
-
-#[when("the user clicks Command Search")]
-fn when_click_command_search(world: &mut BddWorld) {
-    world
-        .click_widget("Search Commands")
-        .expect("click Search Commands widget");
-}
-
-#[when(expr = "types {string}")]
-fn when_type_command_search(world: &mut BddWorld, query: String) {
-    type_command_search(world, &query);
-}
-
-/// Type `query` into the focused Command Search field and record the host's live
-/// `ui.search` hits, so later steps assert the real result list instead of a canned one.
-pub(crate) fn type_command_search(world: &mut BddWorld, query: &str) {
-    world
-        .type_text(query)
-        .unwrap_or_else(|e| panic!("type Command Search query {query:?}: {e}"));
-    let query = query.to_owned();
-    let reply = world
-        .client()
-        .expect("wire client")
-        .ui()
-        .search(&SearchCommandsArgs { query })
-        .expect("ui.search");
-    world.shell.last_search_hits = reply
-        .commands
-        .unwrap_or_default()
-        .into_iter()
-        .map(|h| h.display_name)
-        .collect();
-}
-
-#[then(expr = "the matching results appear under the {string} heading")]
-fn then_results_appear_under_heading(world: &mut BddWorld, heading: String) {
-    assert!(
-        !world.shell.last_search_hits.is_empty(),
-        "expected command search hits under {heading:?}"
-    );
-    assert_accessible_contains(world, &heading);
-}
-
-#[then(expr = "a result appears under {string}")]
-#[then(expr = "another result appears under {string}")]
-fn then_result_appears_under(world: &mut BddWorld, path: String) {
-    assert!(
-        !world.shell.last_search_hits.is_empty(),
-        "expected command search result under {path:?}"
-    );
-    let leaf = path.rsplit('>').next().unwrap_or(&path).trim();
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|hit| hit.to_lowercase().contains(&leaf.to_lowercase())),
-        "expected command search hits {:?} to contain {leaf:?}",
-        world.shell.last_search_hits
-    );
 }
 
 #[when("the user presses Escape")]
@@ -450,8 +404,8 @@ fn then_file_picker_open_controls(world: &mut BddWorld) {
 }
 
 #[then("a help control is visible")]
-fn then_help_control_visible(world: &mut BddWorld) {
-    assert_widget_visible(world, "Help");
+fn then_help_control_visible(_world: &mut BddWorld) {
+    expect::not_implemented("a help control is visible");
 }
 
 #[then("the error dialog offers Edit and Cancel")]

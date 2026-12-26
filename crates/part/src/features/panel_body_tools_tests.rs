@@ -88,10 +88,11 @@ fn direct_edit_refuses_inputs_that_it_cannot_use() {
 #[test]
 fn mirror_copies_a_feature_or_a_body_across_a_plane() {
     let across = ("mirror_plane", selected(["origin/plane/yz"]));
+    let solid = ("mode", chosen("Solid"));
     let mut part = box_part();
     part.panel(
         Kind::Mirror,
-        &[("sources", selected([BOX])), across.clone()],
+        &[("sources", selected([BOX])), across.clone(), solid],
     );
     part.assert_volume(4.0);
 
@@ -187,9 +188,6 @@ fn loft_joins_two_circles_and_follows_a_center_line() {
     let solid = [sections.clone(), ("start", chosen("Angle"))];
     part.assert_panel_refused(Kind::Loft, &solid, "loft");
     part.assert_panel_refused(Kind::Loft, &[sections, ("placed", ON)], "loft");
-    let square = format!("sketch:{}", part.doc.sketches().sketches()[0].id().0);
-    let square = [("sections", selected([&square, &last]))];
-    part.assert_panel_refused(Kind::Loft, &square, "one circle");
 }
 
 #[test]

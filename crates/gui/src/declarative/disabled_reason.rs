@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A disabled button says what the user must do first (#4308).
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::{ItemHoveredFlags, Ui};
 
@@ -13,7 +14,7 @@ pub(crate) fn explain(ui: &Ui, action: &GuiShellAction, state: &GuiCommandState)
 /// Show `text` when the pointer is on the last button, also when it is disabled.
 pub(crate) fn show(ui: &Ui, text: &str) {
     if ui.is_item_hovered_with_flags(ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text(text);
+        ui.tip_text(text);
     }
 }
 

@@ -4,6 +4,7 @@
 
 use super::{
     host_context::{SpatialHostContext, SpatialIncludeKind, resolve_include_ref},
+    model_curves::include_edge_curve,
     *,
 };
 use crate::{
@@ -215,6 +216,9 @@ fn push_included_ref(
             let cid =
                 push_included_segment(recipe, ids, a, b, reference.as_bytes().to_vec(), true)?;
             Ok(Some(cid))
+        }
+        Some(SpatialIncludeKind::Curve(curve)) => {
+            include_edge_curve(recipe, ids, curve, reference).map(Some)
         }
         None => Ok(None),
     }

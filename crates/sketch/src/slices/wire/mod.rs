@@ -5,20 +5,20 @@ mod blocks;
 mod constraints_dims;
 mod exchange;
 mod format_settings;
-mod frame_region;
 mod geometry_ops;
 mod lifecycle;
+mod line_types;
 mod pattern_offset;
 mod projection_conics;
 mod projection_curves;
 pub(crate) mod queries;
-mod region_loops;
 mod session;
 mod silhouette;
+mod text_content;
 mod text_media;
 
 use crate::{
-    document_sketch::{DocumentSketchId, DocumentSketches, PlacedSketch, SketchPlacement},
+    document_sketch::{DocumentSketchId, DocumentSketches, PlacedSketch},
     settings::SketchSettingsService,
     sketch::{Sketch2D, SketchEntityId, SketchPlane},
 };
@@ -29,12 +29,16 @@ use oblikovati_api::{
     },
     wire::*,
 };
-use oblikovati_foundation::{Dimension, DocumentGuid, RecipeIdAllocator, UnitsOfMeasure};
+use oblikovati_foundation::{
+    Dimension, DocumentGuid, PlanarCurve, RecipeIdAllocator, UnitsOfMeasure,
+};
 use oblikovati_parameters::ParameterCollection;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// All 59 extended 2D sketch and AutoCAD exchange wire methods dispatched by [`dispatch_extra_wire`].
+pub(super) use lifecycle::parse_hex_color;
+
+/// All 54 extended 2D sketch and AutoCAD exchange wire methods dispatched by [`dispatch_extra_wire`].
 pub const EXTRA_WIRE_METHODS: &[&str] = &[
     METHOD_DOCUMENT_GET_SKETCH_SETTINGS,
     METHOD_DOCUMENT_SET_SKETCH_SETTINGS,
@@ -63,7 +67,6 @@ pub const EXTRA_WIRE_METHODS: &[&str] = &[
     METHOD_SKETCH_EXIT_EDIT,
     METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE,
     METHOD_SKETCH_GET,
-    METHOD_SKETCH_GET_COORDINATE_FRAME,
     METHOD_SKETCH_GET_CUSTOM_LINE_TYPE,
     METHOD_SKETCH_GET_ENTITY_FORMAT,
     METHOD_SKETCH_GET_FORMAT_MODES,
@@ -74,18 +77,14 @@ pub const EXTRA_WIRE_METHODS: &[&str] = &[
     METHOD_SKETCH_LIST_BLOCK_INSTANCES,
     METHOD_SKETCH_MOVE_DIMENSION,
     METHOD_SKETCH_OFFSET,
-    METHOD_SKETCH_PREVIEW_COORDINATE_FRAME,
-    METHOD_SKETCH_PROFILES,
     METHOD_SKETCH_PROJECT,
     METHOD_SKETCH_PROJECT_SILHOUETTE,
     METHOD_SKETCH_REFERENCE_KEY,
-    METHOD_SKETCH_REGION_PROPERTIES,
     METHOD_SKETCH_RESOLVE_REFERENCE,
     METHOD_SKETCH_SET_ALL_CONSTRAINT_GLYPHS_VISIBILITY,
     METHOD_SKETCH_SET_BLOCK_DEFINITION_COLOR,
     METHOD_SKETCH_SET_BLOCK_INSTANCE_COLOR,
     METHOD_SKETCH_SET_CONSTRAINT_GLYPH_VISIBILITY,
-    METHOD_SKETCH_SET_COORDINATE_FRAME,
     METHOD_SKETCH_SET_CUSTOM_LINE_TYPE,
     METHOD_SKETCH_SET_ENTITY_FORMAT,
     METHOD_SKETCH_SET_FORMAT_MODES,
@@ -106,13 +105,8 @@ pub struct SketchWireSession {
     pub(super) settings: SketchSettings,
     pub(super) format_modes: SketchFormatModes,
     pub(super) inference_scopes: BTreeMap<u64, (SketchInferenceScope, Vec<u64>)>,
-    pub(super) custom_line_types: BTreeMap<u64, CustomLineTypeRecord>,
-    pub(super) text_fonts: BTreeMap<(u64, u64), (String, String)>,
-    pub(super) fill_regions: BTreeMap<u64, Vec<FillRegionRecord>>,
     pub(super) shared_sketches: BTreeSet<u64>,
     pub(super) deferred_sketches: BTreeSet<u64>,
-    pub(super) frame_generations: BTreeMap<u64, u64>,
-    pub(super) coordinate_frames: BTreeMap<u64, StoredCoordinateFrame>,
     #[serde(skip)]
     transient: SketchWireTransient,
 }
@@ -122,32 +116,10 @@ struct SketchWireTransient {
     host_parameters: Option<ParameterCollection<u64>>,
     host_feature_dependents: BTreeMap<u64, Vec<SketchDependent>>,
     host_brep_polylines: BTreeMap<String, Vec<Vec<[f64; 3]>>>,
-    host_silhouette_facets: Vec<(FacetSetResult, bool)>,
+    host_silhouette: Option<Result<Vec<PlanarCurve>, String>>,
+    host_planes: BTreeMap<u64, SketchPlane>,
     pending_expression_updates: Vec<(u64, String)>,
     pending_added_parameters: Vec<(u64, String, String, Dimension)>,
-}
-
-/// Stored authored coordinate frame for a 2D sketch.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub(super) struct StoredCoordinateFrame {
-    pub(super) origin: [f64; 3],
-    pub(super) x_axis: [f64; 3],
-    pub(super) y_axis: [f64; 3],
-    pub(super) normal: [f64; 3],
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub(super) struct CustomLineTypeRecord {
-    pub(super) full_file_name: String,
-    pub(super) line_type_name: String,
-    pub(super) pattern: Vec<f64>,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub(super) struct FillRegionRecord {
-    pub(super) entity_id: u64,
-    pub(super) seed: [f64; 2],
-    pub(super) style: String,
 }
 
 impl Default for SketchWireSession {
@@ -157,13 +129,8 @@ impl Default for SketchWireSession {
             settings: SketchSettingsService::default_settings(),
             format_modes: SketchFormatModes::default(),
             inference_scopes: BTreeMap::new(),
-            custom_line_types: BTreeMap::new(),
-            text_fonts: BTreeMap::new(),
-            fill_regions: BTreeMap::new(),
             shared_sketches: BTreeSet::new(),
             deferred_sketches: BTreeSet::new(),
-            frame_generations: BTreeMap::new(),
-            coordinate_frames: BTreeMap::new(),
             transient: SketchWireTransient::default(),
         }
     }
@@ -173,7 +140,8 @@ pub(super) struct SketchWireHostContext {
     pub parameters: ParameterCollection<u64>,
     pub feature_dependents: BTreeMap<u64, Vec<SketchDependent>>,
     pub brep_polylines: BTreeMap<String, Vec<Vec<[f64; 3]>>>,
-    pub silhouette_facets: Vec<(FacetSetResult, bool)>,
+    pub silhouette: Option<Result<Vec<PlanarCurve>, String>>,
+    pub planes: BTreeMap<u64, SketchPlane>,
     pub updated_expressions: Vec<(u64, String)>,
     pub added_parameters: Vec<(u64, String, String, Dimension)>,
 }
@@ -187,7 +155,7 @@ pub(super) struct SketchWireContext<'a> {
     pub(super) host: &'a mut SketchWireHostContext,
 }
 
-/// Dispatch any of the 59 extended 2D sketch and exchange wire methods.
+/// Dispatch any of the extended 2D sketch and exchange wire methods.
 pub(super) fn dispatch_extra_wire(
     sketches: &mut DocumentSketches,
     allocator: &mut RecipeIdAllocator,
@@ -201,9 +169,15 @@ pub(super) fn dispatch_extra_wire(
         return None;
     }
     let mut host = take_host_context(session, &units);
-    let result = run_wire_context(
-        sketches, allocator, guid, units, session, &mut host, method, request,
-    );
+    let mut context = SketchWireContext {
+        sketches,
+        allocator,
+        guid,
+        units,
+        session,
+        host: &mut host,
+    };
+    let result = route_extra_wire(&mut context, method, request);
     store_host_context(session, host);
     Some(result)
 }
@@ -220,7 +194,8 @@ fn take_host_context(
             .unwrap_or_else(|| ParameterCollection::new(units.clone())),
         feature_dependents: std::mem::take(&mut t.host_feature_dependents),
         brep_polylines: std::mem::take(&mut t.host_brep_polylines),
-        silhouette_facets: std::mem::take(&mut t.host_silhouette_facets),
+        silhouette: t.host_silhouette.take(),
+        planes: std::mem::take(&mut t.host_planes),
         updated_expressions: Vec::new(),
         added_parameters: Vec::new(),
     }
@@ -231,28 +206,6 @@ fn store_host_context(session: &mut SketchWireSession, host: SketchWireHostConte
     session.transient.host_feature_dependents = host.feature_dependents;
     session.transient.pending_expression_updates = host.updated_expressions;
     session.transient.pending_added_parameters = host.added_parameters;
-}
-
-#[allow(clippy::too_many_arguments)]
-fn run_wire_context(
-    sketches: &mut DocumentSketches,
-    allocator: &mut RecipeIdAllocator,
-    guid: DocumentGuid,
-    units: UnitsOfMeasure,
-    session: &mut SketchWireSession,
-    host: &mut SketchWireHostContext,
-    method: &str,
-    request: &[u8],
-) -> Result<Vec<u8>, Error> {
-    let mut ctx = SketchWireContext {
-        sketches,
-        allocator,
-        guid,
-        units,
-        session,
-        host,
-    };
-    route_extra_wire(&mut ctx, method, request)
 }
 
 fn route_extra_wire(
@@ -273,10 +226,10 @@ fn route_secondary_wire(
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
-    format_settings::try_dispatch(ctx, method, request)
+    line_types::try_dispatch(ctx, method, request)
+        .or_else(|| format_settings::try_dispatch(ctx, method, request))
         .or_else(|| exchange::try_dispatch(ctx, method, request))
         .or_else(|| pattern_offset::try_dispatch(ctx, method, request))
-        .or_else(|| frame_region::try_dispatch(ctx, method, request))
 }
 
 pub(super) fn decode_args<T: DeserializeOwned + Default>(
@@ -327,11 +280,17 @@ pub(super) fn alloc_entity(allocator: &mut RecipeIdAllocator) -> Result<SketchEn
         .map_err(|e| Error(format!("allocate entity id: {e}")))
 }
 
-pub(super) fn base_plane_for_sketch(placed: &PlacedSketch) -> SketchPlane {
-    match placed.placement() {
-        SketchPlacement::OriginPlane(origin) => SketchPlane::from_origin(origin),
-        SketchPlacement::Fixed(plane) => plane,
-        _ => SketchPlane::xy(),
+/// The current plane of a sketch. The host gives the plane of a sketch on a face or a work plane;
+/// without it such a sketch is refused, and never projected on an origin plane (#4426).
+pub(super) fn current_plane(
+    ctx: &SketchWireContext<'_>,
+    placed: &PlacedSketch,
+) -> Result<SketchPlane, Error> {
+    match ctx.host.planes.get(&placed.id().0) {
+        Some(plane) => Ok(*plane),
+        None => placed
+            .plane(None)
+            .map_err(|cause| Error(format!("sketch {}: {cause}", placed.id().0))),
     }
 }
 
@@ -383,4 +342,16 @@ pub(super) fn extract_vec2_or_origin(raw: Option<&[f64]>) -> [f64; 2] {
         Some([x, y, ..]) => [*x, *y],
         _ => [0.0, 0.0],
     }
+}
+
+pub(super) fn clone_geom(
+    ctx: &SketchWireContext<'_>,
+    id: DocumentSketchId,
+) -> Result<Sketch2D, Error> {
+    Ok(ctx
+        .sketches
+        .get(id)
+        .map_err(|e| Error(e.to_string()))?
+        .geometry()
+        .clone())
 }

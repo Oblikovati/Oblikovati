@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/application-closing` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -78,6 +79,8 @@ fn fixtures_finish_unsaved_sketch(world: &mut BddWorld) {
         world.shell.baseline_sketch_count = Some(sketch_count(world));
     }
     create_xy_sketch(world);
+    ops::click_control(world, "Finish Sketch");
+    expect::text_absent(world, &["Finish Sketch"]);
 }
 
 #[when("the user chooses No in the save-changes prompt")]
@@ -133,7 +136,16 @@ fn fixtures_escape_first_save_dialog(world: &mut BddWorld) {
 
 #[then("the MCAD Software remains open with the unsaved part and its sketch")]
 fn fixtures_first_save_cancellation_preserves_part(world: &mut BddWorld) {
-    ops::assert_doc_count_at_least(world, 1, "fixtures_first_save_cancellation_preserves_part");
+    expect::dialog_absent(world, "Save As");
+    expect::active_document(world, "part");
+    let created = world.shell.baseline_sketch_count.unwrap_or(0) + 1;
+    assert_eq!(sketch_count(world), created, "sketches of the unsaved part");
+    let documents = ops::list_documents(world);
+    let unsaved = documents.iter().any(|it| it.active && it.dirty);
+    assert!(
+        unsaved,
+        "active document: expected unsaved changes, got {documents:?}"
+    );
 }
 
 #[given(
@@ -153,6 +165,7 @@ fn fixtures_open_assembly_copy(world: &mut BddWorld) {
 
 #[given("the user creates a sketch on a datum plane without saving the document")]
 #[given("the user creates a sketch on the XY datum plane without saving the document")]
+#[given("the user creates a sketch on the XY datum plane without saving the part")]
 fn fixtures_create_unsaved_sketch(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
     create_xy_sketch(world);
@@ -255,42 +268,36 @@ fn wait_for_app_exit(world: &mut BddWorld, context: &str) {
 #[then("a save-changes prompt identifies the part document")]
 #[then("a save-changes prompt identifies the assembly document")]
 fn steps_prompt_identifies_document(world: &mut BddWorld) {
-    let expected = expected_dirty_document_stem(world);
-    let nodes = world.query_widgets().expect("query AccessKit widgets");
-    let matched = nodes.iter().any(|n| {
-        let lower = n.name.to_ascii_lowercase();
-        lower.contains("save changes") && lower.contains(&expected)
-    });
-    let names: Vec<&str> = nodes.iter().map(|n| n.name.as_str()).collect();
-    assert!(
-        matched,
-        "steps_prompt_identifies_document: expected a 'Save changes' prompt naming {expected:?}, got {names:?}",
-    );
+    let document = expected_dirty_document_stem(world);
+    let question = format!("Save changes to {document} before closing?");
+    expect::text_shown(world, &[&question]);
 }
 
 #[then("the save-changes prompt closes")]
 fn steps_prompt_closes(world: &mut BddWorld) {
-    ops::assert_no_modal_prompt(world, "steps_prompt_closes");
+    expect::dialog_absent(world, "Save changes");
 }
 
 #[then("the part document remains open")]
-#[then("the assembly document remains open")]
 fn steps_document_remains_open(world: &mut BddWorld) {
-    ops::assert_doc_count_at_least(world, 1, "steps_document_remains_open");
+    expect::active_document(world, "part");
+}
+
+#[then("the assembly document remains open")]
+fn steps_document_remains_open_2(world: &mut BddWorld) {
+    expect::active_document(world, "assembly");
 }
 
 #[then("the prompt shows the \"Always show this message\" setting")]
 fn steps_prompt_shows_frequency(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Always show this message"],
-        "steps_prompt_shows_frequency",
-    );
+    expect::field_value(world, "Show this message", "Always show this message");
 }
 
 #[then("the MCAD Software remains open")]
 fn steps_application_remains_open(world: &mut BddWorld) {
-    ops::assert_doc_count_at_least(world, 1, "steps_application_remains_open");
+    let process = world.process.as_mut().expect("application process");
+    let exited = process.has_exited().expect("state of the process");
+    assert!(!exited, "application: expected it to run, but it closed");
 }
 
 fn sketch_count(world: &BddWorld) -> usize {

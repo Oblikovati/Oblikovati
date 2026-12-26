@@ -116,16 +116,3 @@ pub(crate) fn assert_body_props_valid(world: &BddWorld) {
         .expect("body.physicalProps should succeed");
     assert!(props.volume_mm3 > 0.0 && props.volume_mm3.is_finite());
 }
-
-pub(crate) fn assert_commands_listed(world: &BddWorld) {
-    let cmds = world
-        .client()
-        .expect("wire client")
-        .commands()
-        .list()
-        .expect("commands.list should succeed");
-    assert!(
-        !cmds.commands.unwrap_or_default().is_empty(),
-        "expected non-empty command catalog"
-    );
-}

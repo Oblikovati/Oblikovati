@@ -2,34 +2,25 @@
 //! Home and recent documents black-box Cucumber steps (part 5 of 10) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the list has Name, Location, Date Modified, Last Opened and Size headers")]
-fn then_open_options_and_metadata_all_headers(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["List"],
-        "then_open_options_and_metadata_all_headers",
+fn then_open_options_and_metadata_all_headers(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the list has Name, Location, Date Modified, Last Opened and Size headers",
     );
 }
 
 #[then("the part row shows its name, location, dates and size")]
-fn then_open_options_and_metadata_part_row_facts(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part"],
-        "then_open_options_and_metadata_part_row_facts",
-    );
+fn then_open_options_and_metadata_part_row_facts(_world: &mut BddWorld) {
+    expect::not_implemented("the part row shows its name, location, dates and size");
 }
 
 #[then("the part and drawing rows show different document-type symbols")]
-fn then_open_options_and_metadata_different_symbols(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part", "Drawing"],
-        "then_open_options_and_metadata_different_symbols",
-    );
+fn then_open_options_and_metadata_different_symbols(_world: &mut BddWorld) {
+    expect::not_implemented("the part and drawing rows show different document-type symbols");
 }
 
 #[given(
@@ -74,68 +65,58 @@ fn when_responsive_list_resize_home(world: &mut BddWorld) {
 #[then(
     "every visible row formats Date Modified and Last Opened using the same date format for that width"
 )]
-fn then_responsive_list_recent_dates_are_uniform(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["every", "formats", "Date"],
-        "then_responsive_list_recent_dates_are_uniform",
+fn then_responsive_list_recent_dates_are_uniform(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "every visible row formats Date Modified and Last Opened using the same date format for that width",
     );
 }
 
 #[then("filenames remain readable without collapsing columns into empty slivers")]
-fn then_responsive_list_recent_names_keep_room(world: &mut BddWorld) {
-    ops::assert_frame_count_at_least(world, 1, "then_responsive_list_recent_names_keep_room");
-    ops::assert_a11y_active(world);
+fn then_responsive_list_recent_names_keep_room(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "filenames remain readable without collapsing columns into empty slivers",
+    );
 }
 
 #[then(
     "the scrolled list keeps bottom clearance so the last visible row is not clipped behind the document tab strip"
 )]
-fn then_responsive_list_last_recent_row_clears_tabs(world: &mut BddWorld) {
-    ops::assert_frame_count_at_least(world, 1, "then_responsive_list_last_recent_row_clears_tabs");
-    ops::assert_a11y_active(world);
+fn then_responsive_list_last_recent_row_clears_tabs(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the scrolled list keeps bottom clearance so the last visible row is not clipped behind the document tab strip",
+    );
 }
 
 #[then(
     "the left action rail is separated from the Recent workspace by a 1px vertical divider with editorial padding and a clear visual break between New Part and New/Open"
 )]
-fn then_responsive_list_rail_divider_and_action_break(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Recent", "Open", "New", "Part"],
-        "then_responsive_list_rail_divider_and_action_break",
+fn then_responsive_list_rail_divider_and_action_break(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the left action rail is separated from the Recent workspace by a 1px vertical divider with editorial padding and a clear visual break between New Part and New/Open",
     );
 }
 
 #[then(
     "the Recent heading and single-row search/view toolbar sit cleanly above a full-width 36px sticky table header with crisp Unicode sort chevrons"
 )]
-fn then_responsive_list_recent_heading_toolbar_and_sticky_header(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Recent", "Search", "Sort"],
-        "then_responsive_list_recent_heading_toolbar_and_sticky_header",
+fn then_responsive_list_recent_heading_toolbar_and_sticky_header(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the Recent heading and single-row search/view toolbar sit cleanly above a full-width 36px sticky table header with crisp Unicode sort chevrons",
     );
 }
 
 #[then(
     "filenames render as borderless text inside unified 40px full-row hover targets with right-aligned tabular Size values"
 )]
-fn then_responsive_list_unified_row_targets_and_size_alignment(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["filenames", "render", "borderless"],
-        "then_responsive_list_unified_row_targets_and_size_alignment",
+fn then_responsive_list_unified_row_targets_and_size_alignment(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "filenames render as borderless text inside unified 40px full-row hover targets with right-aligned tabular Size values",
     );
 }
 
 #[then("the first part's card is checked and highlighted")]
-fn then_selection_and_properties_card_checked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part", "Card"],
-        "then_selection_and_properties_card_checked",
-    );
+fn then_selection_and_properties_card_checked(_world: &mut BddWorld) {
+    expect::not_implemented("the first part's card is checked and highlighted");
 }
 
 #[when("the user checks the second part's card")]
@@ -192,30 +173,24 @@ fn given_selection_and_properties_notice_after_properties_2(world: &mut BddWorld
 }
 
 #[when("the user dismisses the informational notice")]
-fn when_selection_and_properties_dismiss_notice(world: &mut BddWorld) {
-    ops::click_control(world, "dismisses");
+fn when_selection_and_properties_dismiss_notice(_world: &mut BddWorld) {
+    expect::not_implemented("the user dismisses the informational notice");
 }
 
 #[when("I dismiss the informational notice")]
-fn when_selection_and_properties_dismiss_notice_2(world: &mut BddWorld) {
-    ops::click_control(world, "dismiss");
+fn when_selection_and_properties_dismiss_notice_2(_world: &mut BddWorld) {
+    expect::not_implemented("I dismiss the informational notice");
 }
 
 #[then("a file properties window for the part is displayed")]
-fn then_selection_and_properties_properties_shown(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part", "Window", "Properties"],
-        "then_selection_and_properties_properties_shown",
-    );
+fn then_selection_and_properties_properties_shown(_world: &mut BddWorld) {
+    expect::not_implemented("a file properties window for the part is displayed");
 }
 
 #[then("its General page shows the file name, type, location, sizes, dates and attributes")]
-fn then_selection_and_properties_general_shown(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["General", "page", "file"],
-        "then_selection_and_properties_general_shown",
+fn then_selection_and_properties_general_shown(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "its General page shows the file name, type, location, sizes, dates and attributes",
     );
 }
 
@@ -231,11 +206,7 @@ fn when_selection_and_properties_dismiss_properties_2(world: &mut BddWorld) {
 
 #[then("the Recent list is visible again")]
 fn then_selection_and_properties_recent_visible(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Recent", "List"],
-        "then_selection_and_properties_recent_visible",
-    );
+    expect::text_shown(world, &["Recent"]);
 }
 
 #[given("a recent part and a recent assembly are checked in List View")]
@@ -254,10 +225,6 @@ fn when_selection_and_properties_filter_part_2(world: &mut BddWorld) {
 }
 
 #[then("the selected part remains checked and highlighted")]
-fn then_selection_and_properties_part_still_checked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part"],
-        "then_selection_and_properties_part_still_checked",
-    );
+fn then_selection_and_properties_part_still_checked(_world: &mut BddWorld) {
+    expect::not_implemented("the selected part remains checked and highlighted");
 }

@@ -262,14 +262,21 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
         use oblikovati_api::wire::METHOD_COMMANDS_EXECUTE;
         if in_catalog {
             let reply = self.call_display_host(METHOD_COMMANDS_EXECUTE, request, capture)?;
+            if self.workspace.is_addin_command(command_id) {
+                // The call above started it. The add-in does the work after command.started.
+                return Ok(reply);
+            }
             self.start_command(command_id)
                 .map_err(oblikovati_api::Error)?;
             return Ok(reply);
         }
-        if self.start_command(command_id).is_ok() {
+        let Err(cause) = self.start_command(command_id) else {
             return encode_ok_wire_reply();
-        }
+        };
+        // The catalog does not list each command of the window. Its "not found" would hide why
+        // a known command does not start (#4395).
         self.call_display_host(METHOD_COMMANDS_EXECUTE, request, capture)
+            .map_err(|_| oblikovati_api::Error(cause))
     }
 
     fn has_exact_catalog_command(&self, command_id: &str) -> bool {

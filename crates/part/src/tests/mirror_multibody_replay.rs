@@ -116,6 +116,7 @@ fn build_cylinders_part(centers: &[[f64; 2]], radius: f64, height: f64) -> Docum
                 DatumLength::Constant(height),
             ],
             taper: None,
+            second_taper: None,
             reversed_normal: false,
             centered_normal: false,
             flip_side_to_cut: false,
@@ -314,7 +315,7 @@ fn canonical_wire_add_mirror_mirrors_all_active_solids_when_body_keys_omitted() 
         let req = serde_json::json!({
             "kind": "extrude",
             "args": {
-                "sketchIndex": sk_id.0,
+                "sketchIndex": doc.sketches().wire_index(sk_id).unwrap(),
                 "profileIndex": 0,
                 "distance": 0.5,
                 "operation": "new",
@@ -376,7 +377,7 @@ fn build_wire_two_cylinder_doc() -> (
             .unwrap();
         let req = serde_json::json!({
             "kind": "extrude",
-            "args": { "sketchIndex": sk_id.0, "profileIndex": 0, "distance": 0.5, "operation": "new" }
+            "args": { "sketchIndex": doc.sketches().wire_index(sk_id).unwrap(), "profileIndex": 0, "distance": 0.5, "operation": "new" }
         });
         crate::features::PartFeatureSlice::dispatch_wire(
             &mut doc,

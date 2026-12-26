@@ -1,18 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real Cucumber step-binding resolution for `.feature` files against [`crate::BddWorld`].
 
-use crate::world::BddWorld;
-use cucumber::{
-    World as _,
-    gherkin::{Feature, Rule, Scenario, Step},
-    step::Collection,
-};
+use crate::step_index::StepIndex;
+use cucumber::gherkin::{Feature, Rule, Scenario, Step, StepType};
 use std::{
-    collections::BTreeSet,
+    collections::HashMap,
     path::{Path, PathBuf},
 };
 
-const MAX_UNBOUND_SAMPLES: usize = 50;
+/// The number of uses of each step text.
+type StepUse = HashMap<(StepType, String), usize>;
 
 /// Aggregate step-binding counts produced by matching parsed Gherkin steps against `BddWorld`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -22,10 +19,13 @@ pub struct StepBindingSummary {
     pub bound_steps: usize,
     pub unbound_steps: usize,
     pub ambiguous_steps: usize,
-    pub sample_unbound_steps: Vec<String>,
+    /// Each step without a binding, one time: "When I press OK".
+    pub unbound: Vec<String>,
+    /// Each step with more than one binding, one time.
+    pub ambiguous: Vec<String>,
 }
 
-/// Evaluate real step bindings for all `files` against `BddWorld::collection()`.
+/// Evaluate real step bindings for all `files` against the bindings of `BddWorld`.
 ///
 /// # Example
 /// ```
@@ -34,30 +34,24 @@ pub struct StepBindingSummary {
 /// assert_eq!(summary.bound_steps, 0);
 /// ```
 pub fn evaluate_step_bindings(files: &[PathBuf]) -> Result<StepBindingSummary, String> {
-    let collection = BddWorld::collection();
-    evaluate_step_bindings_with(files, &collection)
-}
-
-/// Evaluate step bindings for `files` against a supplied Cucumber [`Collection`].
-///
-/// # Example
-/// ```
-/// use cucumber::step::Collection;
-/// use oblikovati_bdd::{BddWorld, step_bindings::evaluate_step_bindings_with};
-/// let summary = evaluate_step_bindings_with(&[], &Collection::<BddWorld>::new()).unwrap();
-/// assert_eq!(summary.step_count, 0);
-/// ```
-pub fn evaluate_step_bindings_with(
-    files: &[PathBuf],
-    collection: &Collection<BddWorld>,
-) -> Result<StepBindingSummary, String> {
+    let mut uses = StepUse::new();
     let mut summary = StepBindingSummary::default();
-    let mut samples = BTreeSet::new();
     for file in files {
-        let feature = parse_feature(file)?;
-        check_feature(&feature, collection, &mut summary, &mut samples);
+        check_feature(&parse_feature(file)?, &mut summary, &mut uses);
     }
-    summary.sample_unbound_steps = samples.into_iter().take(MAX_UNBOUND_SAMPLES).collect();
+    let index = StepIndex::of_world();
+    for ((keyword, text), count) in &uses {
+        let bindings = index.count(*keyword, text);
+        // The debug name of a keyword is the word of the scenario: "When".
+        classify_step(
+            bindings,
+            &format!("{keyword:?} {text}"),
+            *count,
+            &mut summary,
+        );
+    }
+    summary.unbound.sort();
+    summary.ambiguous.sort();
     Ok(summary)
 }
 
@@ -66,52 +60,37 @@ fn parse_feature(path: &Path) -> Result<Feature, String> {
         .map_err(|e| format!("parse feature {}: {e}", path.display()))
 }
 
-fn check_feature(
-    feature: &Feature,
-    collection: &Collection<BddWorld>,
-    summary: &mut StepBindingSummary,
-    samples: &mut BTreeSet<String>,
-) {
+fn check_feature(feature: &Feature, summary: &mut StepBindingSummary, uses: &mut StepUse) {
     if let Some(bg) = &feature.background {
-        check_steps(&bg.steps, collection, summary, samples);
+        check_steps(&bg.steps, summary, uses);
     }
     for scenario in &feature.scenarios {
-        check_scenario(scenario, collection, summary, samples);
+        check_scenario(scenario, summary, uses);
     }
     for rule in &feature.rules {
-        check_rule(rule, collection, summary, samples);
+        check_rule(rule, summary, uses);
     }
 }
 
-fn check_rule(
-    rule: &Rule,
-    collection: &Collection<BddWorld>,
-    summary: &mut StepBindingSummary,
-    samples: &mut BTreeSet<String>,
-) {
+fn check_rule(rule: &Rule, summary: &mut StepBindingSummary, uses: &mut StepUse) {
     if let Some(bg) = &rule.background {
-        check_steps(&bg.steps, collection, summary, samples);
+        check_steps(&bg.steps, summary, uses);
     }
     for scenario in &rule.scenarios {
-        check_scenario(scenario, collection, summary, samples);
+        check_scenario(scenario, summary, uses);
     }
 }
 
-fn check_scenario(
-    scenario: &Scenario,
-    collection: &Collection<BddWorld>,
-    summary: &mut StepBindingSummary,
-    samples: &mut BTreeSet<String>,
-) {
+fn check_scenario(scenario: &Scenario, summary: &mut StepBindingSummary, uses: &mut StepUse) {
     summary.scenario_count += 1;
     let rows = example_rows(scenario);
     if rows.is_empty() {
-        check_steps(&scenario.steps, collection, summary, samples);
+        check_steps(&scenario.steps, summary, uses);
         return;
     }
     for row in rows {
         let expanded = expand_scenario_steps(&scenario.steps, &row);
-        check_steps(&expanded, collection, summary, samples);
+        check_steps(&expanded, summary, uses);
     }
 }
 
@@ -157,39 +136,24 @@ fn expand_step(step: &Step, row: &[(String, String)]) -> Step {
     expanded
 }
 
-fn check_steps(
-    steps: &[Step],
-    collection: &Collection<BddWorld>,
-    summary: &mut StepBindingSummary,
-    samples: &mut BTreeSet<String>,
-) {
+/// Many scenarios have the same step, thus each text is searched one time.
+fn check_steps(steps: &[Step], summary: &mut StepBindingSummary, uses: &mut StepUse) {
+    summary.step_count += steps.len();
     for step in steps {
-        classify_step(step, collection, summary, samples);
+        *uses.entry((step.ty, step.value.clone())).or_default() += 1;
     }
 }
 
-fn classify_step(
-    step: &Step,
-    collection: &Collection<BddWorld>,
-    summary: &mut StepBindingSummary,
-    samples: &mut BTreeSet<String>,
-) {
-    summary.step_count += 1;
-    match collection.find(step) {
-        Ok(Some(_)) => summary.bound_steps += 1,
-        Ok(None) => {
-            summary.unbound_steps += 1;
-            record_unbound_sample(step, samples);
+fn classify_step(bindings: usize, step: &str, uses: usize, summary: &mut StepBindingSummary) {
+    match bindings {
+        0 => {
+            summary.unbound_steps += uses;
+            summary.unbound.push(step.to_owned());
         }
-        Err(_) => {
-            summary.ambiguous_steps += 1;
-            record_unbound_sample(step, samples);
+        1 => summary.bound_steps += uses,
+        _ => {
+            summary.ambiguous_steps += uses;
+            summary.ambiguous.push(step.to_owned());
         }
-    }
-}
-
-fn record_unbound_sample(step: &Step, samples: &mut BTreeSet<String>) {
-    if samples.len() < MAX_UNBOUND_SAMPLES {
-        samples.insert(format!("{}{}", step.keyword, step.value));
     }
 }

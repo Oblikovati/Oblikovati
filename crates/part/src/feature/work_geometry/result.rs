@@ -48,6 +48,7 @@ impl WorkGeometryResult {
                 definition.evaluate(parameters, current).map(Self::Point)
             }
             WorkGeometryDefinition::AxisThroughPoints(points) => axis_between(points, current),
+            WorkGeometryDefinition::WorkAxis(axis) => axis.evaluate_plain(current).map(Self::Axis),
             WorkGeometryDefinition::Ucs(definition) => Ok(Self::Ucs(definition.resolved())),
             plane => plane.evaluate(parameters, current).map(Self::Plane),
         }

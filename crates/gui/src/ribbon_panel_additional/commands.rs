@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Render additional ribbon commands and their context menus.
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 #[path = "coordinate_restriction.rs"]
 mod coordinate_restriction;
+use crate::declarative::ribbon::additional_columns::{Columns, TextRows};
 pub(super) fn options_flyout(
     ui: &Ui,
     display: &mut RibbonDisplayState,
@@ -20,13 +22,13 @@ pub(super) fn options_flyout(
 
 pub(in super::super) fn tool_options(ui: &Ui, display: &mut RibbonDisplayState) -> bool {
     let left = ui.cursor_pos()[0];
-    let reset = ui.button("Reset UI Layout");
+    let reset = ui.push_button("Reset UI Layout");
     if reset {
         display.request_reset();
     }
     let _disabled = ui.begin_disabled(true);
     crate::widget_abi::cursor_position(ui, [left, ui.cursor_pos()[1]]);
-    ui.button("iLogic Configuration");
+    ui.push_button("iLogic Configuration");
     reset
 }
 
@@ -49,9 +51,6 @@ pub(super) fn draw(
         );
         return;
     }
-    if panel == RibbonPanel::Create {
-        return;
-    }
     let Some(entries) = additional_icon_entries(panel) else {
         return;
     };
@@ -59,10 +58,23 @@ pub(super) fn draw(
         additional_icons(context, tab, panel, display, entries, bend_notice);
         return;
     }
-    for &(label, glyph) in entries {
-        if !additional_visible(label, context.owners.customization) {
-            continue;
-        }
+    additional_rows(context, tab, panel, display, entries, bend_notice);
+}
+
+/// The commands with their text, in columns.
+fn additional_rows(
+    context: &mut PanelDrawContext<'_>,
+    tab: RibbonTab,
+    panel: RibbonPanel,
+    display: &mut RibbonDisplayState,
+    entries: &'static [(&'static str, crate::icons::IconGlyph)],
+    bend_notice: &mut super::bend_notice::BendNotice,
+) {
+    let mut shown = entries.to_vec();
+    shown.retain(|it| additional_visible(it.0, context.owners.customization));
+    let rows = TextRows::of(context.ui, shown.len());
+    for (index, &(label, glyph)) in shown.iter().enumerate() {
+        crate::widget_abi::cursor_position(context.ui, rows.place(index));
         draw_additional_entry(
             context,
             tab,
@@ -70,10 +82,18 @@ pub(super) fn draw(
             display,
             label,
             glyph,
-            None,
+            Cell::Text(rows.cell),
             bend_notice,
         );
     }
+    crate::widget_abi::cursor_position(context.ui, rows.end(shown.len()));
+}
+
+/// How a command looks: an icon with its text, or as the chosen appearance of the ribbon tells.
+#[derive(Clone, Copy)]
+enum Cell {
+    Text([f32; 2]),
+    Icon([f32; 2]),
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -84,7 +104,7 @@ fn draw_additional_entry(
     display: &mut RibbonDisplayState,
     label: &'static str,
     glyph: crate::icons::IconGlyph,
-    button_size: Option<[f32; 2]>,
+    cell: Cell,
     bend_notice: &mut super::bend_notice::BendNotice,
 ) {
     let ui = context.ui;
@@ -98,9 +118,10 @@ fn draw_additional_entry(
                 .as_ref()
                 .is_none_or(|action| !action.dispatchable(context.state)),
     );
-    let pressed = match button_size {
-        Some(size) => context.owners.icons.button(ui, label, glyph, size),
-        None => context.owners.icons.flyout_button(ui, label, glyph),
+    let icons = context.owners.icons;
+    let pressed = match cell {
+        Cell::Icon(size) => icons.button(ui, label, glyph, size),
+        Cell::Text(size) => icons.cell_button(ui, label, glyph, size, true),
     };
     let bend_context_click =
         bend && display.context_tab_press(ui) && !has_visible_sketch(context.state);
@@ -127,34 +148,40 @@ fn draw_additional_entry(
     }
 }
 
-pub(super) fn normal_expansion_height(
+/// The width and the height of the window, when the commands have their text.
+pub(super) fn normal_expansion_size(
     ui: &Ui,
     panel: RibbonPanel,
     customization: &crate::application::ribbon_customization::RibbonCustomization,
-) -> Option<f32> {
-    if panel == RibbonPanel::Format {
-        return Some(190.);
-    }
-    let rows = if matches!(panel, RibbonPanel::ToolOptions | RibbonPanel::Create) {
+) -> Option<[f32; 2]> {
+    let commands = if panel == RibbonPanel::ToolOptions {
         2
-    } else if panel == RibbonPanel::Format {
-        3
     } else {
         additional_icon_entries(panel)?
             .iter()
             .filter(|(label, _)| additional_visible(label, customization))
             .count()
     };
+    let rows = Columns::rows(commands);
     let style = ui.clone_style();
     let footer = ui.text_line_height() + 2. * style.window_padding[1] + 7.;
-    Some(rows as f32 * (crate::icons::FLYOUT_ROW_HEIGHT + style.item_spacing[1]) + footer)
+    let height = rows as f32 * (crate::icons::FLYOUT_ROW_HEIGHT + style.item_spacing[1]) + footer;
+    Some([Columns::of(commands).width(), height])
 }
 
 fn additional_visible(
     label: &str,
-    _customization: &crate::application::ribbon_customization::RibbonCustomization,
+    customization: &crate::application::ribbon_customization::RibbonCustomization,
 ) -> bool {
-    label != "Shell"
+    match label {
+        crate::declarative::ribbon::move_body::LABEL => {
+            !crate::declarative::ribbon::move_body::is_main(customization)
+        }
+        crate::declarative::ribbon::shell::LABEL => {
+            crate::declarative::ribbon::shell::is_expanded(customization)
+        }
+        _ => true,
+    }
 }
 fn additional_icons(
     context: &mut PanelDrawContext<'_>,
@@ -170,7 +197,7 @@ fn additional_icons(
     for (index, &(label, glyph)) in entries.iter().enumerate() {
         let (position, size) = icons.appearance.cell(index);
         icons.cursor(ui, origin, position);
-        if label == "Shell" {
+        if !additional_visible(label, context.owners.customization) {
             continue;
         }
         draw_additional_entry(
@@ -180,7 +207,7 @@ fn additional_icons(
             display,
             label,
             glyph,
-            Some(size),
+            Cell::Icon(size),
             bend_notice,
         );
     }
@@ -219,9 +246,18 @@ fn additional_icon_entries(
             ("Fill Voids", Glyph::FillVoids),
             ("Define Envelopes", Glyph::Envelope),
         ],
+        RibbonPanel::Create => &[
+            ("Create Block", Glyph::CreateBlock),
+            ("Precise Input", Glyph::PreciseInput),
+        ],
         RibbonPanel::Constrain => &[
             ("Edit Coordinate System", Glyph::WorkCoordinateSystem),
             ("Constraint Inference Scope", Glyph::ConstraintScope),
+        ],
+        RibbonPanel::Format => &[
+            ("Geometry Format", Glyph::Customize),
+            ("Region Properties", Glyph::Measure),
+            ("Sketch Doctor", Glyph::Find),
         ],
         _ => return None,
     })
@@ -241,11 +277,11 @@ fn unavailable_tooltip(
         display.request_expansion_command_context(tab, panel, label);
     }
     if label == "Shell" {
-        ui.tooltip_text("Shell\nRemove faces to create a hollow solid.");
+        ui.tip_text("Shell\nRemove faces to create a hollow solid.");
         return;
     }
     if label == "Move Bodies" {
-        ui.tooltip_text("Move Bodies\nMove a solid body using parameter-driven offsets.");
+        ui.tip_text("Move Bodies\nMove a solid body using parameter-driven offsets.");
         return;
     }
     let help = if label == "Edit Coordinate System" {
@@ -254,10 +290,10 @@ fn unavailable_tooltip(
         ""
     };
     if available {
-        ui.tooltip_text(format!("{label}\n{help}"));
+        ui.tip_text(format!("{label}\n{help}"));
         return;
     }
-    ui.tooltip_text(format!(
+    ui.tip_text(format!(
         "{label}\n{help}This command is not available in this build."
     ));
 }
@@ -289,7 +325,12 @@ fn additional_action(label: &str) -> Option<GuiShellAction> {
         "Split" => Some(GuiShellAction::Command("Modify.Split")),
         "Mark" => Some(GuiShellAction::Command("Modify.Mark")),
         "Finish" => Some(GuiShellAction::Command("Modify.Finish")),
+        "Create Block" => Some(GuiShellAction::Command("Sketch.CreateBlock")),
+        "Precise Input" => Some(GuiShellAction::OpenPreciseInput),
         "Constraint Inference Scope" => Some(GuiShellAction::OpenInferenceScope),
+        "Geometry Format" => Some(GuiShellAction::Command("Sketch.Format")),
+        "Region Properties" => Some(GuiShellAction::Command("Sketch.RegionProperties")),
+        "Sketch Doctor" => Some(GuiShellAction::Command("Sketch.Doctor")),
         _ => None,
     }
 }
@@ -297,6 +338,27 @@ fn additional_action(label: &str) -> Option<GuiShellAction> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The additional commands of the sketch panel "Create" were an empty window (#4429).
+    #[test]
+    fn each_additional_sketch_command_has_an_action() {
+        let entries = additional_icon_entries(RibbonPanel::Create).unwrap();
+        let labels: Vec<_> = entries.iter().map(|it| it.0).collect();
+        assert_eq!(labels, ["Create Block", "Precise Input"]);
+        assert!(labels.iter().all(|it| additional_action(it).is_some()));
+    }
+    #[test]
+    fn precise_input_waits_for_a_sketch_tool() {
+        let mut state = GuiCommandState {
+            document: Some(1),
+            active_sketch: Some(oblikovati_foundation::DocumentSketchId(1)),
+            sketch_at_ready: true,
+            ..Default::default()
+        };
+        let action = additional_action("Precise Input").unwrap();
+        assert!(!action.dispatchable(&state));
+        state.sketch_at_ready = false;
+        assert!(action.dispatchable(&state));
+    }
     #[test]
     fn expanded_commands_keep_their_real_actions() {
         assert_eq!(

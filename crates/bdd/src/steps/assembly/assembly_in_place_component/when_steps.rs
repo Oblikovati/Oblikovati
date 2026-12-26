@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! When steps for `assembly-in-place-component` (#4302).
 
-use super::{choose_return, create_virtual_component, open_create_dialog, pick_assembly_xy_plane};
+use super::{
+    PLANE_CONSTRAINT, choose_return, choose_template, confirm_component, create_virtual_component,
+    enter_component_name, open_create_dialog, open_structure_list, pick_assembly_xy_plane,
+    replace_field_text, set_plane_constraint,
+};
 use crate::{
     steps::assembly::helpers::{
-        click_widget_live, double_click_widget_live, find_occ, list_occurrences, record_wire,
-        right_click_widget_live, wait_for_widget,
+        click_widget_live, double_click_widget_live, list_occurrences, right_click_widget_live,
+        wait_for_widget, wait_for_widget_checked,
     },
     world::BddWorld,
 };
 use cucumber::when;
-use oblikovati_api::{types::BOM_REFERENCE, wire::SetBOMStructureArgs};
 
 #[when("I choose Create on the Assemble ribbon")]
 #[when("I reopen Create In-Place Component in the same assembly session")]
@@ -20,7 +23,7 @@ fn when_choose_create(world: &mut BddWorld) {
 
 #[when("I open Default BOM Structure")]
 fn when_open_default_bom(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Default BOM Structure");
+    open_structure_list(world);
 }
 
 #[when("I enable Virtual Component")]
@@ -36,14 +39,7 @@ fn when_uncheck_virtual(world: &mut BddWorld) {
 
 #[when(expr = "I enter {string} as the component name")]
 fn when_enter_component_name(world: &mut BddWorld, name: String) {
-    let _ = click_widget_live(world, "New Component Name");
-    world
-        .key_combo(&[0xffe3], 0x0061)
-        .expect("select all in New Component Name");
-    world
-        .tap_key("BackSpace")
-        .expect("clear New Component Name");
-    world.type_text(&name).expect("type component name");
+    enter_component_name(world, &name);
 }
 
 #[when("I right-click that component in the assembly browser")]
@@ -57,25 +53,19 @@ fn when_right_click_virtual_fixture(world: &mut BddWorld) {
 
 #[when("Virtual Component is unchecked")]
 fn when_virtual_unchecked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Virtual Component");
+    let _ = wait_for_widget_checked(world, "Virtual Component", false);
 }
 
 #[when("I enter a new component name and choose OK")]
 fn when_enter_new_name_and_ok(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "New Component Name");
-    world.type_text("InPlacePart").expect("type InPlacePart");
-    let _ = click_widget_live(world, "OK");
-    world.assembly.active_dialog = None;
+    enter_component_name(world, "InPlacePart");
+    confirm_component(world);
 }
 
 #[when("I enter a new subassembly name and choose OK")]
 fn when_enter_new_subassembly_and_ok(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "New Component Name");
-    world
-        .type_text("InPlaceSubAsm")
-        .expect("type InPlaceSubAsm");
-    let _ = click_widget_live(world, "OK");
-    world.assembly.active_dialog = None;
+    enter_component_name(world, "InPlaceSubAsm");
+    confirm_component(world);
 }
 
 #[when("I expand assembly Origin and select its XY plane")]
@@ -92,7 +82,8 @@ fn when_choose_return(world: &mut BddWorld) {
 
 #[when("I clear \"Constrain sketch plane to selected face or plane\"")]
 fn when_clear_plane_constraint(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Constrain sketch plane to selected face or plane");
+    let _ = wait_for_widget_checked(world, PLANE_CONSTRAINT, true);
+    set_plane_constraint(world, false);
 }
 
 #[when("I select the assembly XY plane and choose Return from part modeling")]
@@ -104,26 +95,18 @@ fn when_select_xy_and_return(world: &mut BddWorld) {
 #[when("I clear New Component Name and choose OK")]
 #[when("I clear New Component Name and click OK")]
 fn when_clear_name_and_ok(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "New Component Name");
-    world
-        .key_combo(&[0xffe3], 0x0061)
-        .expect("select all in New Component Name");
-    world
-        .tap_key("BackSpace")
-        .expect("clear New Component Name");
+    replace_field_text(world, "New Component Name", "");
     let _ = click_widget_live(world, "OK");
 }
 
 #[when("I select the standard assembly template")]
 fn when_select_standard_assembly_template(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Standard (mm).opd");
-    let _ = click_widget_live(world, "Standard Assembly.oad");
+    choose_template(world, "Standard Assembly.oad");
 }
 
 #[when("I select the standard part template again")]
 fn when_select_standard_part_template_again(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Standard Assembly.oad");
-    let _ = click_widget_live(world, "Standard (mm).opd");
+    choose_template(world, "Standard (mm).opd");
 }
 
 #[when("I open the Template browser")]
@@ -216,17 +199,8 @@ fn when_open_bom_and_select_row(world: &mut BddWorld, part_number: String) {
 
 #[when("I set its occurrence BOM Structure to Reference")]
 fn when_set_component2_bom_reference(world: &mut BddWorld) {
-    let occ = find_occ(world, "Component2");
-    record_wire(world, "assembly.setBOMStructure");
-    world
-        .client()
-        .expect("wire client")
-        .assembly()
-        .set_bom_structure(&SetBOMStructureArgs {
-            occurrence: occ.id,
-            structure: BOM_REFERENCE,
-        })
-        .expect("assembly.setBOMStructure should succeed");
+    when_open_bom_structure_submenu(world);
+    let _ = click_widget_live(world, "Reference");
 }
 
 #[when("I open Bill of Materials on the Model Data tab")]
@@ -243,8 +217,7 @@ fn when_cancel_creation_dialog(world: &mut BddWorld) {
 
 #[when("I confirm the creation dialog")]
 fn when_confirm_creation_dialog(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "OK");
-    world.assembly.active_dialog = None;
+    confirm_component(world);
 }
 
 #[when("I press Escape before selecting a plane")]

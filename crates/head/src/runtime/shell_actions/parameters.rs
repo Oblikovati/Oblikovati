@@ -3,12 +3,19 @@
 
 use super::unavailable;
 use crate::runtime::DesktopRuntime;
-use oblikovati_api::types::USER_PARAM;
+use oblikovati_api::{
+    types::USER_PARAM,
+    wire::{
+        DerivedParameterTableAddArgs, DerivedParameterTableDeleteArgs,
+        METHOD_PARAMETERS_DERIVED_TABLES_ADD, METHOD_PARAMETERS_DERIVED_TABLES_DELETE,
+    },
+};
 use oblikovati_gui::{
     GuiParameterAction, GuiParameterCreation, GuiParameterGroupAction, GuiParameterInitialValue,
-    GuiParameterRowOperation, GuiParameterTextEdit, GuiParameterTextField, GuiParameterToggleField,
+    GuiParameterLinkEdit, GuiParameterRowOperation, GuiParameterTextEdit, GuiParameterTextField,
+    GuiParameterToggleField,
 };
-use oblikovati_workspace::{DocumentFiles, ParameterSheet};
+use oblikovati_workspace::{DocumentFiles, ParameterLinkSource, ParameterSheet};
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(in crate::runtime) fn handle_parameter_action(&mut self, action: &GuiParameterAction) {
@@ -27,10 +34,37 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         {
             return self.export_parameters(filename, *key_only);
         }
+        if let GuiParameterAction::DeleteLinkedTable { table, .. } = action {
+            let args = DerivedParameterTableDeleteArgs { id: *table };
+            return self.run_wire_change(METHOD_PARAMETERS_DERIVED_TABLES_DELETE, &args);
+        }
+        if let GuiParameterAction::Link(edit) = action {
+            return self.link_parameters(edit);
+        }
         let label = action_label(action);
         self.workspace
             .edit_parameters(label, |sheet, last_id| apply(sheet, last_id, action))?;
         self.sync_display_from_workspace().map(|_| ())
+    }
+
+    /// The picker has identities of the source; a table stores the names.
+    fn link_parameters(&mut self, edit: &GuiParameterLinkEdit) -> Result<(), String> {
+        edit.validate()?;
+        let sources = self.workspace.parameter_link_sources();
+        let source = sources
+            .into_iter()
+            .find(|source| source.document == edit.source_document);
+        let source = source.ok_or_else(|| {
+            format!(
+                "link parameters of document {}: expected an open document with user parameters",
+                edit.source_document
+            )
+        })?;
+        let args = DerivedParameterTableAddArgs {
+            linked: Some(linked_names(&source, &edit.linked)?),
+            source_document: source.reference,
+        };
+        self.run_wire_change(METHOD_PARAMETERS_DERIVED_TABLES_ADD, &args)
     }
 
     /// Write the parameters as XML. A relative name is in the folder of the document.
@@ -46,6 +80,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         std::fs::write(&target, parameters_xml(sheet, key_only)?)
             .map_err(|cause| format!("export parameters to {target:?}: {cause}"))
     }
+}
+
+fn linked_names(source: &ParameterLinkSource, linked: &[u64]) -> Result<Vec<String>, String> {
+    let name = |id: &u64| {
+        let found = source.parameters.iter().find(|(known, _)| known == id);
+        found.map(|(_, name)| name.clone()).ok_or_else(|| {
+            format!(
+                "linked parameter {id}: expected a numeric user parameter of {}",
+                source.display_name
+            )
+        })
+    };
+    linked.iter().map(name).collect()
 }
 
 fn action_document(action: &GuiParameterAction) -> u64 {
@@ -120,9 +167,12 @@ fn apply(
             edit.validate()?;
             join_group(sheet, edit.target.parameter, &edit.key.0)
         }
-        GuiParameterAction::Link(_)
-        | GuiParameterAction::DeleteLinkedTable { .. }
-        | GuiParameterAction::ExportXml { .. } => Err(unavailable(action)),
+        GuiParameterAction::DeleteLinkedTable { table, .. } => sheet
+            .delete_derived_table(*table)
+            .map_err(|cause| cause.to_string()),
+        GuiParameterAction::Link(_) | GuiParameterAction::ExportXml { .. } => {
+            Err(unavailable(action))
+        }
     }
 }
 
@@ -249,7 +299,8 @@ fn parameters_xml(sheet: &ParameterSheet, key_only: bool) -> Result<String, Stri
     Ok(xml)
 }
 
-fn escaped(raw: &str) -> String {
+/// The text of an XML element or attribute; example: `escaped("a<b")` is `"a&lt;b"`.
+pub(in crate::runtime) fn escaped(raw: &str) -> String {
     raw.replace('&', "&amp;")
         .replace('"', "&quot;")
         .replace('<', "&lt;")

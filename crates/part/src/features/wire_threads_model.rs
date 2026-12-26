@@ -153,6 +153,28 @@ fn find_thread_size<'a>(
     })
 }
 
+/// What the thread tables tell about one designation.
+pub(crate) struct NamedThread {
+    pub(crate) standard: &'static str,
+    pub(crate) size: String,
+    /// The class of the external thread, then the class of the internal one, for each fit.
+    pub(crate) classes: Vec<String>,
+}
+
+/// Find the standard and the size of a designation such as `M8x1.25` or `1/4-20 UNC`.
+pub(crate) fn named_thread(designation: &str) -> Result<NamedThread, DomainError> {
+    let parsed = parse_designation(designation)?;
+    if parsed.pitch_mm >= parsed.major_mm {
+        let expected = "a pitch that is less than the diameter, for example M8x1.25";
+        return Err(wire_err(format!("designation {designation:?}"), expected));
+    }
+    Ok(NamedThread {
+        standard: parsed.standard,
+        size: parsed.nominal,
+        classes: classes_for_standard(parsed.standard),
+    })
+}
+
 struct ParsedDesignation {
     major_mm: f64,
     pitch_mm: f64,

@@ -5,13 +5,18 @@ pub(crate) mod canvas_coords;
 pub(crate) mod drawn_text;
 pub(crate) mod frame_probe;
 pub(crate) mod helpers;
+pub(crate) mod panel_fields;
 pub(crate) mod state_polling;
+pub(crate) mod text_ui;
+pub(crate) mod view_sketch_ui;
+pub(crate) mod view_ui;
 pub(crate) mod view_wire;
 
 mod auxiliary_view;
 mod base_view;
 mod baseline_dimension;
 mod baseline_dimension_set;
+mod baseline_ui;
 mod break_out;
 mod break_view;
 mod crop_view;

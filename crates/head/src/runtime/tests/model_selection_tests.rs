@@ -2,17 +2,19 @@
 //! Clicks on Model Browser rows and on the model select items (#4308).
 use super::super::DesktopRuntime;
 use super::{author_extruded_part, call_wire};
-use oblikovati_api::wire::{METHOD_VIEW_SET_CAMERA, METHOD_WORK_PLANES_CREATE};
+use oblikovati_api::wire::{
+    METHOD_COLOR_SCHEMES_SET_ACTIVE, METHOD_VIEW_SET_CAMERA, METHOD_WORK_PLANES_CREATE,
+};
 use oblikovati_command_core::{OriginItem, PanelValue};
 use oblikovati_foundation::{DatumFeatureId, DocumentSketchId};
 use oblikovati_gui::{GuiBrowserChoice, GuiCommandState, GuiShellAction};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
 
-type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+pub(super) type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 
 /// The camera looks down on the box from above; the center of the window shows its top face.
-fn runtime_over_box() -> Runtime {
+pub(super) fn runtime_over_box() -> Runtime {
     let mut rt = Runtime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
     author_extruded_part(&mut rt, "Rows", "5 mm");
     let camera =
@@ -35,7 +37,7 @@ fn choose(rt: &mut Runtime, choice: GuiBrowserChoice) {
     rt.handle_shell_action(&GuiShellAction::BrowserChoice { document, choice });
 }
 
-fn choose_feature(rt: &mut Runtime, feature: u64) {
+pub(super) fn choose_feature(rt: &mut Runtime, feature: u64) {
     let feature = DatumFeatureId(feature);
     let document = document(rt);
     rt.handle_shell_action(&GuiShellAction::SelectBrowserFeature { document, feature });
@@ -55,7 +57,7 @@ fn choose_sketch(rt: &mut Runtime, toggle: bool) {
     rt.handle_shell_action(&action);
 }
 
-fn click_model(rt: &mut Runtime, pixel: [i32; 2], toggle: bool) {
+pub(super) fn click_model(rt: &mut Runtime, pixel: [i32; 2], toggle: bool) {
     let action = GuiShellAction::ClickModel {
         document: document(rt),
         pixel,
@@ -96,9 +98,48 @@ fn a_feature_row_stays_selected_until_escape_and_has_an_outline() {
     let outline = rt.take_work_overlay().expect("outline").lines;
     assert_eq!(outline.len(), 12, "a box has 12 edges");
     rt.escape_active_interaction();
+    assert_eq!(rt.status_message, "Ready");
     let browser = shown(&mut rt).browser.unwrap();
     assert!(browser.selected_features.is_empty());
     assert!(rt.take_work_overlay().expect("no outline").lines.is_empty());
+}
+
+/// The four lines of a selected plane alone looked like a sketch rectangle (#4404).
+#[test]
+fn a_selected_origin_plane_is_a_filled_surface_and_an_axis_is_a_line() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    choose(&mut rt, GuiBrowserChoice::Origin(OriginItem::YzPlane));
+    frame(&mut rt);
+    let shown = rt.take_work_overlay().expect("the plane");
+    assert_eq!((shown.planes.len(), shown.lines.len()), (1, 4), "{shown:?}");
+    assert!(shown.planes[0].fill.a > 0.1 && shown.planes[0].fill.a < 0.9);
+    choose(&mut rt, GuiBrowserChoice::Origin(OriginItem::YAxis));
+    frame(&mut rt);
+    let shown = rt.take_work_overlay().expect("the axis");
+    assert_eq!((shown.planes.len(), shown.lines.len()), (0, 1), "{shown:?}");
+}
+
+/// An add-in read an empty selection while the window showed "1 item selected" (#4429).
+#[test]
+fn the_selection_of_the_window_is_the_selection_of_an_add_in() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let extrusion = solid(&mut rt);
+    choose_feature(&mut rt, extrusion);
+    assert_eq!(wire_selection(&mut rt), [format!("feature:{extrusion}")]);
+    rt.escape_active_interaction();
+    assert!(wire_selection(&mut rt).is_empty());
+}
+
+fn wire_selection(rt: &mut Runtime) -> Vec<String> {
+    let mut no_picture = || Err("no picture in this test".into());
+    let reply = rt.dispatch_wire("model.selection", b"{}", &mut no_picture);
+    let reply: serde_json::Value = serde_json::from_slice(&reply.expect("reply")).expect("json");
+    let refs = reply["refs"].as_array().cloned().unwrap_or_default();
+    refs.iter()
+        .map(|it| it.as_str().expect("text").into())
+        .collect()
 }
 
 #[test]
@@ -147,8 +188,12 @@ fn a_panel_takes_an_origin_row_and_a_work_plane_row_and_refuses_a_wrong_row() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_over_box();
     let plane = json!({"kind": "plane-offset", "refs": ["origin/plane/xy"], "offset": "5 mm"});
-    let plane = call_wire(&mut rt, METHOD_WORK_PLANES_CREATE, plane)["index"]
-        .as_u64()
+    let plane = call_wire(&mut rt, METHOD_WORK_PLANES_CREATE, plane)["ref"].clone();
+    let plane = plane
+        .as_str()
+        .unwrap()
+        .trim_start_matches("plane/")
+        .parse()
         .unwrap();
     rt.start_command("Pattern.Mirror").unwrap();
     let extrusion = solid(&mut rt);
@@ -215,4 +260,72 @@ fn a_command_starts_with_the_items_that_were_selected_before() {
         rt.status_message
     );
     assert!(rt.selected_model_items().is_empty());
+}
+
+#[test]
+fn a_sketch_that_opens_is_no_longer_selected() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    choose_sketch(&mut rt, false);
+    assert_eq!(rt.selected_model_items().len(), 1);
+    let (document, sketch) = (document(&rt), sketch(&mut rt));
+    rt.edit_sketch(document, sketch).expect("open the sketch");
+    assert!(rt.selected_model_items().is_empty());
+}
+
+#[test]
+fn the_toolbar_is_at_the_selected_items_and_beside_a_clicked_face() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    assert_eq!(shown(&mut rt).selection_corner, None);
+    let extrusion = solid(&mut rt);
+    choose_feature(&mut rt, extrusion);
+    let corner = shown(&mut rt).selection_corner.expect("corner");
+    // The camera looks at the middle of the box, thus its corner is up and to the left.
+    assert!(corner[0] < 640 && corner[1] < 400, "{corner:?}");
+    click_model(&mut rt, [660, 390], false);
+    let [x, y] = shown(&mut rt).face_toolbar_anchor.expect("anchor");
+    assert!((x - 660).abs() <= 1 && (y - 390).abs() <= 1, "{x} {y}");
+    rt.start_command("Create.Extrude").expect("extrude");
+    let busy = shown(&mut rt);
+    assert!(busy.selection_corner.is_none() && busy.face_toolbar_anchor.is_none());
+}
+
+#[test]
+fn the_color_scheme_gives_the_color_of_the_selection() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let extrusion = solid(&mut rt);
+    choose_feature(&mut rt, extrusion);
+    frame(&mut rt);
+    let first = rt.take_work_overlay().expect("outline").lines;
+    let scheme = json!({"name": "Sky"});
+    call_wire(&mut rt, METHOD_COLOR_SCHEMES_SET_ACTIVE, scheme);
+    let second = rt.take_work_overlay().expect("new color").lines;
+    assert_ne!(first[0].color, second[0].color);
+}
+
+#[test]
+fn cancel_ends_the_tool_at_once_when_an_item_is_selected() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let extrusion = solid(&mut rt);
+    choose_feature(&mut rt, extrusion);
+    rt.handle_shell_action(&GuiShellAction::OpenFeatureEdit(DatumFeatureId(extrusion)));
+    frame(&mut rt);
+    assert!(rt.shell.property_panel().is_open());
+    rt.escape_active_interaction();
+    frame(&mut rt);
+    assert!(!rt.shell.property_panel().is_open());
+    assert!(rt.workspace.repl().active_tool().is_none());
+    rt.escape_active_interaction();
+    assert!(rt.selected_model_items().is_empty());
+}
+
+/// The status bar told that an occurrence of a pattern "is not shown" while its panel was open.
+#[test]
+fn an_occurrence_of_a_pattern_has_no_outline_of_its_own() {
+    use super::super::work_overlay::has_outline;
+    assert!(!has_outline("occurrence:0,1"));
+    assert!(has_outline("face:0:1"));
 }

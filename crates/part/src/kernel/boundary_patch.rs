@@ -36,12 +36,15 @@ impl CertifiedNamedSolidEvaluator<'_> {
         };
         let shell = build_boundary_patch_shell(&input)
             .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
+        let resolution = self
+            .source_body_resolution(&shell)
+            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
         let topology = BlendNamedTopology::from_boundary_patch_shell(
             self.history,
             self.document,
             feature,
             shell,
-            None,
+            resolution,
         )
         .map_err(|msg| failure(EvaluationFailureKind::InvalidReference, msg))?;
         Ok(NamedSolid::Derived(Box::new(topology)))

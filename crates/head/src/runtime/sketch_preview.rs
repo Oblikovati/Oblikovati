@@ -5,13 +5,16 @@
 use super::{DesktopRuntime, scene_upload};
 use oblikovati_api::types::Rgba;
 use oblikovati_command_core::{
-    PanelValue, SketchOverlayPalette, SketchOverlaySampler, SketchRenderPlane,
+    PanelValue, SketchAnnotation, SketchOverlayPalette, SketchOverlaySampler, SketchRenderPlane,
     SketchRenderPrimitive,
 };
 use oblikovati_foundation::DocumentId;
 use oblikovati_viewport::{ViewportCamera, ViewportPlaneFrame, ViewportSketchPreviewSource};
 use oblikovati_workspace::DocumentFiles;
 use std::{collections::BTreeMap, sync::Arc};
+
+/// tol:metric — a point this near to the plane of a sketch, in centimeters, belongs to its view.
+const ON_PLANE: f64 = 1.0e-3;
 
 /// Everything that can change the strokes at the cursor.
 #[derive(Clone, Debug, PartialEq)]
@@ -32,9 +35,15 @@ pub(super) struct SketchPreviewState {
     strokes: Option<Arc<dyn SketchOverlaySampler>>,
     revision: u64,
     dirty: bool,
+    /// The sizes at the cursor, for the fields of the active tool.
+    sizes: BTreeMap<String, String>,
 }
 
 impl SketchPreviewState {
+    pub(super) fn sizes(&self) -> &BTreeMap<String, String> {
+        &self.sizes
+    }
+
     fn show(&mut self, strokes: Option<Arc<dyn SketchOverlaySampler>>) {
         self.dirty |= strokes.is_some() || self.strokes.is_some();
         self.strokes = strokes;
@@ -79,13 +88,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         let strokes = key.as_ref().and_then(|key| self.strokes_at(key));
+        // The triad needs the plane in each frame, also when a view without a preview shows it. A
+        // plane that is not available is told by the next click.
+        let _ = self.edited_sketch_plane();
+        let cursor = key.as_ref().and_then(|key| key.cursor);
+        self.show_sizes_at(cursor);
         self.frame.sketch_preview.key = key;
         self.frame.sketch_preview.show(strokes);
     }
 
     /// `None` when no sketch is open. The cursor is `None` while it is not over the model.
     fn preview_key(&self) -> Option<PreviewKey> {
-        self.active_sketch_index()?;
+        self.active_sketch()?;
         let tool = self.workspace.repl().active_tool();
         let document = self.workspace.active_document();
         Some(PreviewKey {
@@ -108,6 +122,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let plane = render_plane(self.edited_sketch_plane().ok()?);
         self.workspace
             .preview_sketch_click(cursor, plane, &key.marked)
+    }
+
+    /// While the pointer is over a panel, the fields keep the sizes of its last position.
+    fn show_sizes_at(&mut self, cursor: Option<[i32; 2]>) {
+        let Some(cursor) = cursor.filter(|_| self.active_sketch_tool().is_some()) else {
+            return;
+        };
+        // A position that the tool refuses has no sizes; the click tells the reason.
+        let sizes = self
+            .sketch_position(cursor)
+            .ok()
+            .and_then(|(point, radius)| self.workspace.sketch_sizes_at(point, radius).ok())
+            .unwrap_or_default();
+        self.shell
+            .property_panel_mut()
+            .show_live_values(sizes.clone());
+        self.frame.sketch_preview.sizes = sizes;
     }
 
     /// Take the strokes at the cursor that the window does not show yet.
@@ -137,9 +168,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         let plane = self.edited_sketch_plane();
-        if let Err(cause) = plane.and_then(|plane| self.face_plane(plane)) {
-            self.status_message = cause;
+        let faced = plane.and_then(|plane| {
+            self.face_plane(plane)?;
+            Ok(self.sketch_points_on(plane))
+        });
+        match faced {
+            Ok(points) => self.show_hidden_points(points),
+            Err(cause) => self.status_message = cause,
         }
+    }
+
+    /// The curves and the dimension texts of the sketches on `plane`. The camera looks at the
+    /// origin of the plane, and a sketch can be far from it (scenario ellipse-19).
+    fn sketch_points_on(&self, plane: ViewportPlaneFrame) -> Vec<[f64; 3]> {
+        let labels = self.frame.annotations.iter().filter_map(|row| match row {
+            SketchAnnotation::Dimension(label) => Some(label.at),
+            _ => None,
+        });
+        let points = self.frame.sketches.model_points().into_iter().chain(labels);
+        let height = |point: &[f64; 3]| {
+            let parts = [0, 1, 2].map(|i| (point[i] - plane.origin[i]) * plane.normal[i]);
+            parts.iter().sum::<f64>().abs()
+        };
+        points.filter(|point| height(point) <= ON_PLANE).collect()
     }
 
     /// Turn the camera to a plane, and keep the old view for View Previous.

@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The configured marking menu at the right mouse button in a part and in its sketches (#4422).
+
+use super::{
+    DesktopRuntime,
+    shell_actions::{command_names, sheet_tools::SheetMenu},
+};
+use oblikovati_api::{
+    types::{BASE_ENVIRONMENT, Environment, SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT},
+    wire::MarkingMenuView,
+};
+use oblikovati_command_core::{MarkingMenuDisplay, MarkingMenuOverflow};
+use oblikovati_foundation::DocumentKind;
+use oblikovati_gui::{
+    GuiMarkingSector, GuiShellAction, GuiViewportMenu, GuiViewportMenuRow, marking_commands,
+};
+use oblikovati_workspace::DocumentFiles;
+use std::sync::Arc;
+
+/// What the menu at the cursor is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum OpenMenu {
+    Environment(Environment),
+    /// The sizes that the active Dimension tool can measure.
+    Measure,
+    /// What a click in the open sketch selects first.
+    Priority,
+    /// The controls of the active Line command.
+    Line,
+    Assembly,
+    /// The controls of the component that follows the cursor.
+    Placement,
+    /// The commands for a view on a sheet, or for the drawing command that runs.
+    Sheet,
+}
+
+/// The menu that is open, or that was open last.
+#[derive(Default)]
+pub(super) struct ViewportMenuState {
+    token: u64,
+    open: Option<OpenMenu>,
+    /// Where the user pressed the right button. A drag to a command must not change the item.
+    pub(super) pressed_at: Option<[i32; 2]>,
+    /// The relation under the cursor when the menu opened.
+    pub(super) relation: Option<u64>,
+    sheet: SheetMenu,
+}
+
+impl ViewportMenuState {
+    pub(super) fn show(&mut self, menu: OpenMenu, relation: Option<u64>) {
+        self.token += 1;
+        self.open = Some(menu);
+        self.relation = relation;
+    }
+
+    /// Open the menu of a sheet, which was made for the item under the pointer.
+    pub(super) fn show_on_sheet(&mut self, menu: SheetMenu) {
+        self.show(OpenMenu::Sheet, None);
+        self.sheet = menu;
+    }
+
+    /// Close the menu; false when it was closed.
+    pub(super) fn close(&mut self) -> bool {
+        self.open.take().is_some()
+    }
+}
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Open the menu of the part or of its 3D sketch, after the click selected the item under the
+    /// cursor. The menu of a 2D sketch opens when the user lets go of the button.
+    pub(super) fn open_part_menu(&mut self) {
+        let environment = self.menu_environment();
+        if let Some(environment) = environment.filter(|it| *it != SKETCH_ENVIRONMENT) {
+            let menu = OpenMenu::Environment(environment);
+            let relation = self.selected_spatial_mark();
+            self.frame.viewport_menu.show(menu, relation);
+        }
+    }
+
+    /// The environment that has a menu now; a tool or a panel keeps the mouse for itself.
+    fn menu_environment(&self) -> Option<Environment> {
+        if self.marks_take_the_mouse() {
+            return Some(SKETCH_ENVIRONMENT);
+        }
+        let is_free = self.workspace.repl().active_tool().is_none()
+            && !self.shell.property_panel().is_open()
+            && self.sketch3d_panels.active_panel().is_none()
+            && self.active_sketch().is_none();
+        let environment = self.workspace.active_environment();
+        let has_menu = [BASE_ENVIRONMENT, SKETCH3_D_ENVIRONMENT].contains(&environment);
+        (is_free && has_menu && self.is_active_part()).then_some(environment)
+    }
+
+    pub(super) fn viewport_menu(&self) -> Option<GuiViewportMenu> {
+        let rows = match self.frame.viewport_menu.open? {
+            OpenMenu::Environment(environment) => return self.environment_menu(environment),
+            OpenMenu::Measure => self.measure_rows(),
+            OpenMenu::Priority if self.marks_take_the_mouse() => self.priority_rows(),
+            OpenMenu::Priority => Vec::new(),
+            OpenMenu::Line if self.line_is_active() => {
+                return Some(self.menu_of(self.line_sectors(), self.line_rows()));
+            }
+            OpenMenu::Line => Vec::new(),
+            OpenMenu::Assembly => return self.assembly_menu(),
+            OpenMenu::Placement if self.places_component() => {
+                let sectors = self.placement_sectors();
+                return Some(self.menu_of(sectors, self.placement_rows()));
+            }
+            OpenMenu::Placement => Vec::new(),
+            OpenMenu::Sheet => {
+                let (sectors, rows) = self.frame.viewport_menu.sheet.clone();
+                let has_items = !sectors.is_empty() || !rows.is_empty();
+                return has_items.then(|| self.menu_of(sectors, rows));
+            }
+        };
+        (!rows.is_empty()).then(|| self.menu_of(Vec::new(), rows))
+    }
+
+    fn assembly_menu(&self) -> Option<GuiViewportMenu> {
+        let is_shown = self.is_active_kind(DocumentKind::Assembly) && !self.places_component();
+        is_shown.then(|| self.menu_of(self.assembly_sectors(), self.assembly_rows()))
+    }
+
+    fn menu_of(
+        &self,
+        sectors: Vec<GuiMarkingSector>,
+        rows: Vec<GuiViewportMenuRow>,
+    ) -> GuiViewportMenu {
+        GuiViewportMenu {
+            token: self.frame.viewport_menu.token,
+            sectors,
+            rows,
+        }
+    }
+
+    fn environment_menu(&self, environment: Environment) -> Option<GuiViewportMenu> {
+        if self.menu_environment() != Some(environment) {
+            return None;
+        }
+        let preferences = self.workspace.preferences();
+        let menu = preferences.marking_menus.get(environment);
+        Some(GuiViewportMenu {
+            token: self.frame.viewport_menu.token,
+            sectors: self.marking_sectors(&menu),
+            rows: self.menu_rows(&menu, preferences.marking_menu_display.overflow),
+        })
+    }
+
+    fn marking_sectors(&self, menu: &MarkingMenuView) -> Vec<GuiMarkingSector> {
+        let items = menu.quadrants.iter().flatten();
+        let sectors = items.map(|item| GuiMarkingSector {
+            quadrant: item.quadrant.0,
+            row: self.command_row(menu.environment, &item.command_id),
+        });
+        sectors.collect()
+    }
+
+    fn menu_rows(
+        &self,
+        menu: &MarkingMenuView,
+        overflow: MarkingMenuOverflow,
+    ) -> Vec<GuiViewportMenuRow> {
+        if overflow == MarkingMenuOverflow::RadialOnly {
+            return Vec::new();
+        }
+        let configured = menu.overflow.iter().flatten();
+        let mut rows: Vec<_> = configured
+            .map(|command| self.command_row(menu.environment, command))
+            .collect();
+        if overflow == MarkingMenuOverflow::Full && menu.environment == SKETCH_ENVIRONMENT {
+            rows.extend(self.sketch_menu_rows());
+        }
+        if overflow == MarkingMenuOverflow::Full && menu.environment == SKETCH3_D_ENVIRONMENT {
+            rows.extend(self.spatial_mark_rows());
+        }
+        rows
+    }
+
+    /// The row of a command that the user chose; a command without work in this version is gray.
+    pub(super) fn command_row(
+        &self,
+        environment: Environment,
+        command: &str,
+    ) -> GuiViewportMenuRow {
+        let catalog = self.workspace.repl().catalog();
+        let known = catalog.resolve_id_or_alias(command);
+        let mut names = marking_commands(environment).iter();
+        let name = names.find(|(id, _)| *id == command).map(|(_, name)| *name);
+        let label = name.or(known.map(|known| known.display_name.as_str()));
+        let ready = known.is_none_or(|known| known.is_enabled_for(&catalog.catalog_state()));
+        let action = GuiShellAction::RunCommand(command.to_owned());
+        GuiViewportMenuRow {
+            enabled: ready && !command_names::is_unavailable(command),
+            ..GuiViewportMenuRow::new(label.unwrap_or(command), action)
+        }
+    }
+
+    /// Store the changed menus and the presentation together; a refused menu changes nothing.
+    pub(super) fn set_marking_menus(
+        &mut self,
+        changed: &[MarkingMenuView],
+        display: MarkingMenuDisplay,
+    ) -> Result<(), String> {
+        let preferences = self.workspace.preferences_mut();
+        let mut menus = preferences.marking_menus.as_ref().clone();
+        for menu in changed {
+            menus.set(menu.clone())?;
+        }
+        preferences.marking_menus = Arc::new(menus);
+        preferences.marking_menu_display = display;
+        Ok(())
+    }
+}

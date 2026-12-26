@@ -5,6 +5,7 @@ use super::constraint_ops::{
     active_sketch3d, add_line3d, assert_status_contains, assert_ui_contains, bodies_list,
     create_named_sketch3d, has_constraint, ids_of_kind, search_commands, start_tool, tap_key_live,
 };
+use crate::steps::expect;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::types::{GEO3_D_ON_FACE, SKETCH3_D_ENTITY_LINE};
@@ -18,14 +19,8 @@ fn click_command_search_and_type_on_face(world: &mut BddWorld) {
 #[then(
     "a further visible result is \"Construction Surfaces\" under a path beginning \"View > Visibility > Object Visibility\""
 )]
-fn command_result_on_face(world: &mut BddWorld) {
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|h| h.contains("On Face"))
-    );
+fn command_result_on_face(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[given(
@@ -73,8 +68,8 @@ fn line_endpoint_moves_onto_face(world: &mut BddWorld) {
 }
 
 #[then("the displayed line projection changes")]
-fn displayed_line_projection_changes(world: &mut BddWorld) {
-    capture_and_verify_vulkan_frame(world, "on-face-projection-changed");
+fn displayed_line_projection_changes(_world: &mut BddWorld) {
+    expect::not_implemented("the displayed line projection changes");
 }
 
 #[then("the On Face command remains active for another geometry selection")]

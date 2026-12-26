@@ -135,7 +135,7 @@ impl Default for RibbonDisplayState {
         Self {
             mode: RibbonDisplay::Full,
             appearance: Default::default(),
-            minimized: Some(RibbonDisplay::Tabs),
+            minimized: Some(RibbonDisplay::PanelButtons),
             temporary: None,
             temporary_focus: false,
             control_press: Default::default(),
@@ -197,11 +197,20 @@ impl RibbonDisplayState {
     }
     /// Expand a new tab after an open compact panel; for example, Create to Annotate (#3856).
     pub(crate) fn switch_from_open_compact_panel(&mut self) {
-        if self.mode == RibbonDisplay::PanelButtons
+        // A full ribbon also opens a panel that has no room below its button (#4429).
+        let minimized = self.mode == RibbonDisplay::PanelButtons;
+        if (minimized || self.mode == RibbonDisplay::Full)
             && matches!(self.temporary, Some(TemporaryPanel::Group(_)))
         {
             self.temporary = None;
             self.mode = RibbonDisplay::Full;
+        }
+    }
+    /// A wider window gives a panel its place on the ribbon again, thus its window closes.
+    pub(crate) fn close_panel_with_room(&mut self, panel: RibbonPanel) {
+        let is_open = self.temporary == Some(TemporaryPanel::Group(panel));
+        if self.mode == RibbonDisplay::Full && is_open {
+            self.temporary = None;
         }
     }
     pub(crate) fn open_temporary(&mut self, panel: TemporaryPanel) {
@@ -260,7 +269,7 @@ impl RibbonDisplayState {
         }
         let at = [ui.item_rect_max()[0], ui.item_rect_min()[1]];
         crate::widget_abi::next_window_position(ui, at);
-        let Some(_list) = ui.begin_popup(SHOW_PANELS) else {
+        let Some(_list) = ui.popup_menu(SHOW_PANELS) else {
             return;
         };
         self.capture_submenu_bounds(ui);
@@ -269,6 +278,9 @@ impl RibbonDisplayState {
             if ui.menu_row_config(panel.label()).selected(shown).build() {
                 self.toggle_panel(tab, *panel);
                 self.finish_title_context_selection();
+                if self.mode == RibbonDisplay::Tabs {
+                    self.temporary = None;
+                }
             }
         }
     }
@@ -290,7 +302,7 @@ impl RibbonDisplayState {
         if context_opened {
             ui.open_popup(CONTEXT_MENU);
         }
-        let Some(_menu) = ui.begin_popup(CONTEXT_MENU) else {
+        let Some(_menu) = ui.popup_menu(CONTEXT_MENU) else {
             self.context_title = None;
             self.context_expansion = None;
             self.context_command = None;
@@ -360,7 +372,7 @@ impl RibbonDisplayState {
         if title_hovered && ui.is_mouse_clicked(imgui::MouseButton::Right) {
             ui.open_popup("##floating-ribbon-dock");
         }
-        let Some(_menu) = ui.begin_popup("##floating-ribbon-dock") else {
+        let Some(_menu) = ui.popup_menu("##floating-ribbon-dock") else {
             return;
         };
         for (label, position) in [

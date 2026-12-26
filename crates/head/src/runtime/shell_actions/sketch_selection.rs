@@ -4,14 +4,18 @@
 
 use super::requests::WireRequest;
 use crate::runtime::DesktopRuntime;
-use oblikovati_api::wire::{
-    METHOD_SKETCH_GET_FORMAT_MODES, METHOD_SKETCH_SET_FORMAT_MODES, SketchFormatModesView,
+use oblikovati_api::{
+    types::SketchFormatModes,
+    wire::{METHOD_SKETCH_GET_FORMAT_MODES, METHOD_SKETCH_SET_FORMAT_MODES, SketchFormatModesView},
 };
+use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId};
 use oblikovati_gui::{
     GuiCommandState, GuiShellAction, declarative::view_models::sketch::GuiSketchCurveFormat,
 };
 use oblikovati_workspace::DocumentFiles;
+
+const EDIT_COORDINATE_SYSTEM: &str = "Sketch.EditCoordinateSystem";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// A click in an open sketch without an active tool selects. `extend` keeps the selection.
@@ -20,18 +24,36 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         position: [i32; 2],
         extend: bool,
     ) -> bool {
-        if self.active_sketch_index().is_none() {
+        if self.active_sketch().is_none() {
             return false;
+        }
+        if self.measure_click(position) {
+            return true;
         }
         match self.sketch_position(position) {
             Ok((point, radius)) => {
-                self.workspace
-                    .select_sketch_entity_at(point, radius, extend);
+                let near = self.workspace.sketch_entities_near(point, radius);
+                match self.dimensions_with_line_at(position).first() {
+                    // The curves are below the lines, thus a line is only for a free place.
+                    Some(line) if near.is_empty() => {
+                        let _changed = self.workspace.select_sketch_constraint(*line, extend);
+                    }
+                    _ => self.select_nearest(near.first().map(|(entity, _)| *entity), extend),
+                }
+                self.note_sketch_pick(position, &near);
                 self.report_sketch_selection();
             }
             Err(reason) => self.status_message = reason,
         }
         true
+    }
+
+    fn select_nearest(&mut self, entity: Option<u64>, extend: bool) {
+        match entity {
+            Some(entity) => drop(self.workspace.select_sketch_entity(entity, extend)),
+            None if !extend => drop(self.workspace.clear_selection()),
+            None => {}
+        }
     }
 
     pub(in crate::runtime) fn report_sketch_selection(&mut self) {
@@ -51,7 +73,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Escape without a tool clears the selection of the open sketch; false when there is none.
     pub(in crate::runtime) fn clear_sketch_selection(&mut self) -> bool {
         let idle = self.workspace.repl().active_tool().is_none();
-        idle && self.has_sketch_selection() && self.workspace.clear_selection()
+        idle && (self.close_sketch_pick_list()
+            || self.has_sketch_selection() && self.workspace.clear_selection())
     }
 
     /// The actions on selected sketch geometry; `None` for each other action.
@@ -62,6 +85,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match action {
             GuiShellAction::DeleteSketchSelection => Some(self.delete_sketch_selection()),
             GuiShellAction::ToggleSketchFormat(format) => Some(self.toggle_sketch_format(*format)),
+            GuiShellAction::ToggleCenterPointFormat => Some(self.toggle_center_point_format()),
+            GuiShellAction::SketchPickCue(choice) => Some(self.use_sketch_pick_cue(*choice)),
+            GuiShellAction::RemoveSpatialRelations(ids) => Some(self.remove_relations(ids)),
+            GuiShellAction::RemoveSketchRelations(ids) => Some(self.remove_sketch_relations(ids)),
+            GuiShellAction::Measure(choice) => Some(self.use_measure_panel(*choice)),
+            GuiShellAction::EnterPrecisePoint(point) => Some(self.enter_typed_place(*point)),
+            GuiShellAction::PreciseTriad(step) => {
+                self.step_triad(*step);
+                Some(Ok(()))
+            }
             _ => None,
         }
     }
@@ -89,15 +122,37 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    /// Change the selected points, or the points that the point tool makes next.
+    fn toggle_center_point_format(&mut self) -> Result<(), String> {
+        if self.workspace.selected_sketch_entities().is_empty() {
+            return self.toggle_format_mode("Center point", |modes| &mut modes.center_point);
+        }
+        let changed = self.workspace.toggle_selected_center_points();
+        let center = changed.map_err(|cause| cause.to_string())?;
+        self.sync_display_from_workspace()?;
+        let kind = if center { "center" } else { "plain" };
+        self.status_message = format!("The selected points are {kind} points");
+        Ok(())
+    }
+
     fn toggle_construction_mode(&mut self) -> Result<(), String> {
+        self.toggle_format_mode("Construction", |modes| &mut modes.construction)
+    }
+
+    fn toggle_format_mode(
+        &mut self,
+        name: &str,
+        mode: fn(&mut SketchFormatModes) -> &mut bool,
+    ) -> Result<(), String> {
         let read = WireRequest::without_arguments(METHOD_SKETCH_GET_FORMAT_MODES);
         let mut view: SketchFormatModesView =
             serde_json::from_slice(&self.request_reply(&read)?)
                 .map_err(|cause| format!("sketch format: expected its API result: {cause}"))?;
-        view.modes.construction = !view.modes.construction;
+        let mode = mode(&mut view.modes);
+        *mode = !*mode;
+        let state = if *mode { "on" } else { "off" };
         self.request_reply(&WireRequest::new(METHOD_SKETCH_SET_FORMAT_MODES, &view)?)?;
-        let state = if view.modes.construction { "on" } else { "off" };
-        self.status_message = format!("Construction format is {state}");
+        self.status_message = format!("{name} format is {state}");
         Ok(())
     }
 
@@ -106,31 +161,57 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.active_sketch_tool().is_none() {
             return;
         }
+        if command == EDIT_COORDINATE_SYSTEM {
+            self.name_sketch_of_frame();
+            return;
+        }
         self.workspace.apply_sketch_format_to_tool();
         if let Some(step) = self.workspace.pick_selection_with_sketch_tool() {
             self.follow_sketch_step(command, &step, None);
         }
     }
 
+    /// The sketch that is selected in the browser is the one that gets the new frame.
+    fn name_sketch_of_frame(&mut self) {
+        let Some(sketch) = self.selected_browser_sketch() else {
+            return;
+        };
+        let sketch = PanelValue::Text(sketch.to_string());
+        self.workspace.edit_active_tool_field("sketch", sketch);
+        self.show_sketch_tool_panel();
+    }
+
     /// The sketch state that enables the sketch buttons of the window.
     pub(in crate::runtime) fn apply_sketch_state(&self, commands: &mut GuiCommandState) {
-        let Some(sketch) = self
-            .active_sketch_index()
-            .and_then(|id| u64::try_from(id).ok())
-        else {
+        let Some(sketch) = self.active_sketch() else {
             return;
         };
         let idle = self.workspace.repl().active_tool().is_none();
         let selected = self.workspace.selected_sketch_entities().into_iter();
         commands.sketch_at_ready = idle;
+        commands.dimension_tool_active = self.dimension_tool_is_active();
+        commands.dimension_value_request = self.frame.dimension_value_request;
+        let tool = self.active_sketch_tool();
+        commands.active_sketch_constraint =
+            tool.and_then(|tool| crate::runtime::prompt_modals::constraint_at_cursor(&tool));
         commands.sketch_format_available = idle;
         commands.sketch_selection.entities = selected
-            .map(|entity| (DocumentSketchId(sketch), SketchLocalEntityId(entity)))
+            .map(|entity| (sketch, SketchLocalEntityId(entity)))
             .collect();
-        commands.sketch_delete_available = idle && self.has_sketch_selection();
-        commands.sketch_inference_scope = Some(self.workspace.sketch_inference_scope(sketch));
+        commands.sketch_delete_available = idle && self.selection_can_be_deleted();
+        commands.sketch_inference_scope = Some(self.workspace.sketch_inference_scope(sketch.0));
         commands.sketch_formats = self.workspace.sketch_format_modes();
+        commands.sketch_triad = self.sketch_triad();
+        commands.dimensions_needed = dimensions_needed(commands, sketch);
+        commands.center_point_format = commands.sketch_formats.center_point;
     }
+}
+
+/// The free sizes and positions of a sketch, from its row in the browser of this frame.
+fn dimensions_needed(commands: &GuiCommandState, sketch: DocumentSketchId) -> Option<usize> {
+    let rows = &commands.browser.as_ref()?.sketches;
+    let row = rows.iter().find(|row| row.id == sketch)?;
+    usize::try_from(row.inspection.as_ref().ok()?.dof).ok()
 }
 
 /// Text such as "2 sketch entities and 1 sketch constraint".

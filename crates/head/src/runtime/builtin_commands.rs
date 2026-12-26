@@ -27,7 +27,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             // `Tool.Cancel` is the ID that `KeyboardRouter` binds to Escape.
             "Cancel" | "Command.Cancel" | "Tool.Cancel" => {
-                self.escape_active_interaction();
+                if !self.is_in_equation_field() {
+                    self.escape_active_interaction();
+                }
+                return Ok(true);
+            }
+            "Tools.CommandBar" | "View.CommandWindow" => {
+                let window = self.shell.command_window_mut();
+                window.set_open(!window.is_open());
                 return Ok(true);
             }
             "Manage.Parameters" => {
@@ -35,9 +42,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.status_message = "Parameters".into();
                 return Ok(true);
             }
+            "Tools.AppearanceBrowser" => {
+                self.appearance_action(&oblikovati_gui::GuiAppearanceAction::OpenBrowser);
+                return Ok(true);
+            }
             _ => {}
         }
-        if self.try_view_command(command_id) || self.try_toggle_sketch_marks(command_id)? {
+        if self.try_view_command(command_id)
+            || self.try_visibility_command(command_id)?
+            || self.try_toggle_sketch_marks(command_id)?
+            || self.try_open_priority_menu(command_id)?
+            || self.try_return_command(command_id)?
+            || self.try_start_measure(command_id)?
+            || self.try_start_spatial_relation(command_id)?
+            || self.try_spatial_marks_command(command_id)?
+            || self.try_selection_command(command_id)?
+            || self.try_component_creation_command(command_id)?
+            || self.try_relationship_command(command_id)?
+            || self.try_pattern_command(command_id)?
+            || self.try_copy_command(command_id)?
+            || self.try_simplify_command(command_id)?
+            || self.try_bill_command(command_id)?
+            || self.try_free_move_command(command_id)?
+            || self.try_place_command(command_id)?
+        {
             return Ok(true);
         }
         self.try_active_document_builtin_command(command_id)
@@ -48,7 +76,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some((panel, field, choice)) = command_names::panel_choice(command_id) else {
             return Ok(false);
         };
-        let opened = self.try_open_declarative_panel(panel)?;
+        let opened = self.try_open_declarative_panel(panel)? || self.try_start_repl_tool(panel);
         self.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
             PropertyPanelEvent::FieldChanged {
                 field_id: field.into(),
@@ -71,8 +99,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         command_id: &str,
     ) -> Result<bool, String> {
         match command_id {
-            "Edit.Undo" => self.builtin_undo(active),
-            "Edit.Redo" => self.builtin_redo(active),
+            "Edit.Undo" => self.builtin_undo(),
+            "Edit.Redo" => self.builtin_redo(),
             "File.Save" => self.save_or_prompt_save_as(active).map(|()| true),
             "View.Close" => {
                 let (id, force) = (active.raw(), false);
@@ -82,21 +110,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 }));
                 Ok(true)
             }
-            _ => Ok(false),
+            _ => self.try_sheet_command(command_id),
         }
-    }
-
-    fn builtin_undo(&mut self, active: oblikovati_foundation::DocumentId) -> Result<bool, String> {
-        self.workspace.undo(active).map_err(|e| e.to_string())?;
-        let _ = self.sync_display_from_workspace()?;
-        self.status_message = "Undid last edit".into();
-        Ok(true)
-    }
-
-    fn builtin_redo(&mut self, active: oblikovati_foundation::DocumentId) -> Result<bool, String> {
-        self.workspace.redo(active).map_err(|e| e.to_string())?;
-        let _ = self.sync_display_from_workspace()?;
-        self.status_message = "Redid edit".into();
-        Ok(true)
     }
 }

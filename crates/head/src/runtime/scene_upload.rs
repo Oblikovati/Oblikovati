@@ -8,6 +8,7 @@ use oblikovati_workspace::{CameraState, WorkspaceBrowserItem, WorkspaceDisplaySn
 
 const DEFAULT_BACKGROUND_RGB: [f64; 3] = [0.16, 0.19, 0.23];
 const DEFAULT_PART_RGBA: [f32; 4] = [0.72, 0.76, 0.82, 1.0];
+const SURROUNDING_RGBA: [f32; 4] = [0.55, 0.60, 0.68, 0.35];
 
 /// Build a validated [`ViewportScene`] directly from [`WorkspaceDisplaySnapshot`].
 ///
@@ -22,9 +23,20 @@ pub fn build_viewport_scene(snapshot: &WorkspaceDisplaySnapshot) -> ViewportScen
     for (face_index, face) in snapshot.faces.iter().enumerate() {
         append_face_triangles(face_index, face, &mut triangles);
     }
+    triangles.extend(snapshot.surroundings.iter().map(surrounding_triangle));
     ViewportScene {
         background: DEFAULT_BACKGROUND_RGB,
         triangles,
+    }
+}
+
+/// The components around the edited one are in the picture only: a click goes to the edited one.
+fn surrounding_triangle(positions: &[[f64; 3]; 3]) -> ViewportTriangle {
+    ViewportTriangle {
+        positions: positions.map(|at| at.map(|value| value as f32)),
+        normals: None,
+        color: SURROUNDING_RGBA,
+        face_index: None,
     }
 }
 
@@ -41,8 +53,8 @@ fn append_face_triangles(
         out.push(ViewportTriangle {
             positions: positions.map(|p| [p[0] as f32, p[1] as f32, p[2] as f32]),
             normals,
-            color: DEFAULT_PART_RGBA,
-            face_index: Some(face_index),
+            color: face.color.unwrap_or(DEFAULT_PART_RGBA),
+            face_index: (!face.is_overlay).then_some(face_index),
         });
     }
 }
@@ -103,6 +115,7 @@ pub fn build_browser_rows(items: &[WorkspaceBrowserItem]) -> Vec<BrowserFeatureR
             suppressed: item.suppressed,
             healthy: item.healthy,
             health_summary: item.health_summary.clone(),
+            extended_name: item.extended_name.clone(),
             editable: item.editable,
         })
         .collect()

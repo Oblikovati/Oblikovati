@@ -2,9 +2,9 @@
 //! Sheet-space shaded display triangles for shaded drawing view styles.
 use crate::{
     model::DrawingBaseViewDefinition,
-    tolerances::{NORM_EPS, SHADE_FACING_EPS},
+    tolerances::SHADE_FACING_EPS,
+    view_frame::{SheetPlacement, ViewFrame, cross, dot, normalize, sub},
 };
-use oblikovati_api::types::*;
 use oblikovati_assembly::EvaluatedAssembly;
 use oblikovati_foundation::DomainError;
 use oblikovati_part::EvaluatedPart;
@@ -43,16 +43,23 @@ pub fn sample_shaded_triangles_from_meshes(
         return Ok(Vec::new());
     }
     let origin = bounds_center(raw_triangles);
-    let basis = view_basis(view)?;
-    let rot = view.rotation_deg.to_radians().sin_cos();
-    let mut depth_sorted = Vec::with_capacity(raw_triangles.len());
-    for tri in raw_triangles {
-        if let Some(entry) = project_shaded_triangle(*tri, origin, basis, view, rot) {
-            depth_sorted.push(entry);
-        }
-    }
-    depth_sorted.sort_by(|a, b| a.0.total_cmp(&b.0));
-    Ok(depth_sorted.into_iter().map(|(_, tri)| tri).collect())
+    let frame = ViewFrame::of_view(view)?;
+    let sheet = SheetPlacement::of_view(view);
+    Ok(place_facets(raw_triangles, origin, &frame, &sheet))
+}
+
+/// The facets that the viewer sees, the farthest first. `origin` is the model point at the centre
+/// of the view.
+pub(crate) fn place_facets(
+    triangles: &[[[f64; 3]; 3]],
+    origin: [f64; 3],
+    frame: &ViewFrame,
+    sheet: &SheetPlacement,
+) -> Vec<ShadedDrawingTriangle> {
+    let place = |facet: &[[f64; 3]; 3]| project_shaded_triangle(*facet, origin, frame, sheet);
+    let mut facets: Vec<_> = triangles.iter().filter_map(place).collect();
+    facets.sort_by(|a, b| a.0.total_cmp(&b.0));
+    facets.into_iter().map(|(_, facet)| facet).collect()
 }
 
 pub(crate) fn collect_evaluated_part_triangles(
@@ -79,102 +86,28 @@ fn bounds_center(raw_triangles: &[[[f64; 3]; 3]]) -> [f64; 3] {
     std::array::from_fn(|axis| 0.5 * (min[axis] + max[axis]))
 }
 
-fn view_basis(view: &DrawingBaseViewDefinition) -> Result<[[f64; 3]; 3], String> {
-    if let Some(aux) = view.auxiliary_frame {
-        let z = normalize(aux.normal);
-        let x = normalize(aux.x_direction);
-        return Ok([x, normalize(cross(z, x)), z]);
-    }
-    orientation_basis(view.orientation)
-}
-
 fn project_shaded_triangle(
     tri: [[f64; 3]; 3],
     origin: [f64; 3],
-    [x_axis, y_axis, z_axis]: [[f64; 3]; 3],
-    view: &DrawingBaseViewDefinition,
-    (sin, cos): (f64, f64),
+    frame: &ViewFrame,
+    sheet: &SheetPlacement,
 ) -> Option<(f64, ShadedDrawingTriangle)> {
     let normal = normalize(cross(sub(tri[1], tri[0]), sub(tri[2], tri[0])));
-    if dot(normal, z_axis) < -SHADE_FACING_EPS {
+    if dot(normal, frame.toward_viewer) < -SHADE_FACING_EPS {
         return None;
     }
-    let light = normalize([
-        z_axis[0] * 0.8 + x_axis[0] * 0.3 - y_axis[0] * 0.4,
-        z_axis[1] * 0.8 + x_axis[1] * 0.3 - y_axis[1] * 0.4,
-        z_axis[2] * 0.8 + x_axis[2] * 0.3 - y_axis[2] * 0.4,
-    ]);
-    let shade = (0.45 + 0.45 * dot(normal, light).abs()) as f32;
-    let (depth, points) =
-        map_triangle_points(tri, origin, [x_axis, y_axis, z_axis], view, (sin, cos));
-    Some((depth / 3.0, ShadedDrawingTriangle { points, shade }))
+    let seen = tri.map(|vertex| frame.coordinates(sub(vertex, origin)));
+    let depth = seen.iter().map(|[_, _, height]| height).sum::<f64>() / 3.0;
+    let points = seen.map(|[x, y, _]| sheet.place([x, y]));
+    let shade = shade_of(normal, frame);
+    Some((depth, ShadedDrawingTriangle { points, shade }))
 }
 
-fn map_triangle_points(
-    tri: [[f64; 3]; 3],
-    origin: [f64; 3],
-    [x_axis, y_axis, z_axis]: [[f64; 3]; 3],
-    view: &DrawingBaseViewDefinition,
-    (sin, cos): (f64, f64),
-) -> (f64, [[f64; 2]; 3]) {
-    let mut depth = 0.0;
-    let mut points = [[0.0; 2]; 3];
-    for (slot, vertex) in points.iter_mut().zip(tri.iter()) {
-        let rel = sub(*vertex, origin);
-        let px = dot(rel, x_axis) * view.scale * 10.0;
-        let py = -dot(rel, y_axis) * view.scale * 10.0;
-        depth += dot(rel, z_axis);
-        *slot = [
-            view.center_x_mm + (px * cos - py * sin),
-            view.center_y_mm + (px * sin + py * cos),
-        ];
-    }
-    (depth, points)
-}
-
-fn orientation_basis(orientation: BaseViewOrientation) -> Result<[[f64; 3]; 3], String> {
-    let (normal, x_dir) = match orientation {
-        BASE_VIEW_FRONT => ([0., -1., 0.], [-1., 0., 0.]),
-        BASE_VIEW_BACK => ([0., 1., 0.], [1., 0., 0.]),
-        BASE_VIEW_TOP => ([0., 0., 1.], [-1., 0., 0.]),
-        BASE_VIEW_BOTTOM => ([0., 0., -1.], [-1., 0., 0.]),
-        BASE_VIEW_RIGHT => ([1., 0., 0.], [0., -1., 0.]),
-        BASE_VIEW_LEFT => ([-1., 0., 0.], [0., 1., 0.]),
-        BASE_VIEW_ISO => ([1., -1., 1.], [-1., -1., 0.]),
-        _ => {
-            return Err(format!(
-                "drawing orientation {orientation:?}: expected standard orientation"
-            ));
-        }
-    };
-    let z = normalize(normal);
-    let x = normalize(x_dir);
-    Ok([x, normalize(cross(z, x)), z])
-}
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-fn normalize(v: [f64; 3]) -> [f64; 3] {
-    let len = dot(v, v).sqrt();
-    if len <= NORM_EPS {
-        [0.0, 0.0, 1.0]
-    } else {
-        [v[0] / len, v[1] / len, v[2] / len]
-    }
+/// The light comes from the upper left, in front of the sheet.
+fn shade_of(normal: [f64; 3], frame: &ViewFrame) -> f32 {
+    let (right, up, toward) = (frame.right, frame.up, frame.toward_viewer);
+    let light = std::array::from_fn(|k| 0.8 * toward[k] - 0.3 * right[k] + 0.4 * up[k]);
+    (0.45 + 0.45 * dot(normal, normalize(light)).abs()) as f32
 }
 
 fn shaded_err(detail: String) -> DomainError {

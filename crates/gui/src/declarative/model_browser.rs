@@ -22,6 +22,8 @@ pub struct BrowserFeatureRow {
     pub suppressed: bool,
     pub healthy: bool,
     pub health_summary: String,
+    /// What the browser adds to the name while Show Extended Names is on.
+    pub extended_name: Option<String>,
 }
 
 /// Dockable Model Browser window dispatching unified feature editing.
@@ -105,7 +107,7 @@ impl DeclarativeModelBrowser {
             );
             ui.separator();
             if rows.is_empty() {
-                ui.text_disabled("No features yet");
+                ui.muted_text("No features yet");
                 return;
             }
             for row in rows {
@@ -149,7 +151,7 @@ impl DeclarativeModelBrowser {
         row: &BrowserFeatureRow,
         events: &mut Vec<DeclarativeGuiEvent>,
     ) {
-        let Some(_ctx) = ui.begin_popup_context_item() else {
+        let Some(_ctx) = ui.item_menu(None) else {
             return;
         };
         self.selected = Some(row.id);

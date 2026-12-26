@@ -2,7 +2,7 @@
 //! Anti-deletion capability ratchets and dead-dependency spoofing checks.
 
 use crate::{
-    archguard::{ast::CrateAstSummary, bdd_reachability::count_compiled_crate, rules::CrateRule},
+    archguard::{ast::CrateAstSummary, rules::CrateRule, step_checks::check_step_ratchets},
     cargo_tree::{Metadata, Package},
     process::BuildResult,
     tree::{read_text, source_files},
@@ -10,10 +10,6 @@ use crate::{
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
-};
-use syn::{
-    Attribute, Meta,
-    visit::{self, Visit},
 };
 
 /// Exact 8fdd9b04d non-test AST baseline of distinct `METHOD_*` constants wired in `crates/*/src/`.
@@ -172,7 +168,7 @@ pub(crate) fn check_global_ratchets(
     check_required_crates(workspace, violations);
     check_method_ratchet(summaries, violations);
     check_retired_legacy_crates(root, violations);
-    check_bdd_binding_ratchet(root, violations)?;
+    check_step_ratchets(root, MIN_BDD_STEP_BINDINGS, violations)?;
     check_fixture_ratchet(root, violations)
 }
 
@@ -214,17 +210,6 @@ pub(crate) fn check_retired_legacy_crates(root: &Path, violations: &mut Vec<Stri
     }
 }
 
-fn check_bdd_binding_ratchet(root: &Path, violations: &mut Vec<String>) -> BuildResult<()> {
-    let bdd = count_compiled_crate(&root.join("crates/bdd"), count_step_attrs_in_source)?;
-    if bdd.bindings < MIN_BDD_STEP_BINDINGS {
-        violations.push(format!(
-            "Ratchet: compiled Cucumber step-binding count dropped to {} in crates/bdd (minimum is {MIN_BDD_STEP_BINDINGS})",
-            bdd.bindings
-        ));
-    }
-    Ok(())
-}
-
 fn check_fixture_ratchet(root: &Path, violations: &mut Vec<String>) -> BuildResult<()> {
     let fixtures = count_cad_fixtures(root)?;
     if fixtures < MIN_CAD_FIXTURES {
@@ -246,46 +231,4 @@ pub(crate) fn count_cad_fixtures(root: &Path) -> BuildResult<usize> {
         })
         .count();
     Ok(count)
-}
-
-/// Counts compiled `#[given]`, `#[when]`, and `#[then]` attributes across `crates/bdd`.
-#[allow(dead_code)]
-pub(crate) fn count_cucumber_step_bindings(root: &Path) -> BuildResult<usize> {
-    let bdd = count_compiled_crate(&root.join("crates/bdd"), count_step_attrs_in_source)?;
-    Ok(bdd.bindings)
-}
-
-pub(crate) fn count_step_attrs_in_source(source: &str) -> BuildResult<usize> {
-    let parsed = syn::parse_file(source).map_err(|error| format!("syn step parse: {error}"))?;
-    let mut counter = StepAttrCounter { count: 0 };
-    counter.visit_file(&parsed);
-    Ok(counter.count)
-}
-
-struct StepAttrCounter {
-    count: usize,
-}
-
-impl<'ast> Visit<'ast> for StepAttrCounter {
-    fn visit_attribute(&mut self, attr: &'ast Attribute) {
-        if is_cucumber_step_attr(attr) {
-            self.count += 1;
-        }
-        visit::visit_attribute(self, attr);
-    }
-}
-
-fn is_cucumber_step_attr(attr: &Attribute) -> bool {
-    if !matches!(attr.meta, Meta::List(_)) {
-        return false;
-    }
-    let segs: Vec<String> = attr
-        .path()
-        .segments
-        .iter()
-        .map(|s| s.ident.to_string())
-        .collect();
-    let last = segs.last().map(String::as_str);
-    let is_kw = matches!(last, Some("given" | "when" | "then"));
-    is_kw && (segs.len() == 1 || (segs.len() == 2 && segs[0] == "cucumber"))
 }

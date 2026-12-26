@@ -79,6 +79,9 @@ pub struct ChamferOptions {
     pub edge_chain_second: bool,
     #[serde(default)]
     pub setback_second: bool,
+    /// The user asked for the edges that continue smoothly; the recipe has all of them.
+    #[serde(default)]
+    pub automatic_edge_chain: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub partial: Option<ChamferPartialSpec>,
 }
@@ -97,6 +100,7 @@ impl Default for ChamferOptions {
             reversed: false,
             edge_chain_second: false,
             setback_second: false,
+            automatic_edge_chain: false,
             partial: None,
         }
     }

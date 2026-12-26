@@ -7,7 +7,7 @@ use super::{
 };
 use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{Error, wire::SketchDependent};
-use oblikovati_foundation::{DomainError, FeatureReadKey};
+use oblikovati_foundation::{Document, DocumentId, DomainError, FeatureReadKey};
 use oblikovati_part::PartDocument;
 use oblikovati_sketch::{SketchToolSlice, SketchWireSession};
 use std::collections::BTreeMap;
@@ -32,21 +32,41 @@ fn dispatch_extra(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Resu
         .cloned()
         .unwrap_or_default();
     prepare_brep_projection_state(ws, doc_id, &mut session, method, request);
-    let reply = if SketchToolSlice::DOCUMENT_QUERY_METHODS.contains(&method) {
-        let mut copy = active_part(ws)?.clone();
-        run_with_document_context(&mut copy, &mut session, method, request)
-            .map_err(|e| Error(e.to_string()))?
-    } else {
-        ws.edit_part(doc_id, method, |doc| {
-            run_with_document_context(doc, &mut session, method, request)
-        })
-        .map_err(|e| Error(e.to_string()))?
-        .0
-    };
+    let mut staged = active_part(ws)?.clone();
+    let reply = run_with_document_context(&mut staged, &mut session, method, request)
+        .map_err(|e| Error(e.to_string()))?;
+    let query = SketchToolSlice::DOCUMENT_QUERY_METHODS.contains(&method);
+    if !query && !same_document_state(active_part(ws)?, &staged) {
+        commit_staged(ws, doc_id, method, staged)?;
+    }
     ws.session_scalars
         .sketch_wire_sessions
         .insert(doc_id, session);
     Ok(reply)
+}
+
+fn commit_staged(
+    ws: &mut WorkspaceState,
+    doc_id: DocumentId,
+    label: &str,
+    staged: PartDocument,
+) -> Result<(), Error> {
+    ws.edit_part(doc_id, label, |doc| {
+        *doc = staged;
+        Ok(())
+    })
+    .map(drop)
+    .map_err(|e| Error(e.to_string()))
+}
+
+/// A request that changes only the session must not add an undo step or delete the redo steps
+/// (#4426). A new reservation counts as a change, because the session can hold the new identity.
+fn same_document_state(before: &PartDocument, after: &PartDocument) -> bool {
+    let mark = |doc: &PartDocument| doc.base().reservations().high_water();
+    before.sketches().same_evaluated_state(after.sketches())
+        && before.parameters().same_evaluated_state(after.parameters())
+        && before.sketch_settings() == after.sketch_settings()
+        && mark(before) == mark(after)
 }
 
 fn run_with_document_context(

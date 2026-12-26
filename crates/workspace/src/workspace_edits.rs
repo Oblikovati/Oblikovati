@@ -230,24 +230,14 @@ impl WorkspaceState {
         {
             return Ok(Arc::clone(cached));
         }
+        self.evaluate_open_components(id);
+        self.settle_assembly(id)?;
         let doc = self.require_assembly(id)?.document().clone();
         let snapshot = self.dependencies.evaluate_assembly(id, &doc)?;
         if let Some(OpenDocument::Assembly(session)) = self.documents.get_mut(&id) {
             session.mark_evaluated();
         }
         Ok(snapshot)
-    }
-
-    pub(crate) fn project_drawing(
-        &mut self,
-        id: DocumentId,
-    ) -> Result<Vec<ProjectedDrawingView>, WorkspaceError> {
-        let doc = self.require_drawing(id)?.document().clone();
-        let views = self.dependencies.project_drawing(id, &doc)?;
-        if let Some(OpenDocument::Drawing(session)) = self.documents.get_mut(&id) {
-            session.mark_evaluated();
-        }
-        Ok(views)
     }
 
     pub(crate) fn sync_downstream(
@@ -286,11 +276,9 @@ impl WorkspaceState {
             kind,
             generation,
         });
-        let auto = self.preferences.options.auto_recompute_downstream;
-        if auto && !self.dependencies.transitive_consumers(id).is_empty() {
-            return self.sync_downstream(id);
-        }
-        Ok(DownstreamRefreshReport::default())
+        // After undo, the older state of the document has older copies of its sources.
+        self.refresh_links(id)?;
+        self.refresh_downstream(id)
     }
 
     pub(crate) fn relink_document_references(&mut self, id: DocumentId) {
@@ -439,7 +427,7 @@ impl WorkspaceState {
             .ok_or_else(|| expected_kind(id, "an Assembly"))
     }
 
-    fn require_drawing(
+    pub(crate) fn require_drawing(
         &self,
         id: DocumentId,
     ) -> Result<&DocumentSession<DrawingDocument>, WorkspaceError> {
@@ -478,15 +466,12 @@ fn match_open_doc(
     (doc.display_name() == reference).then_some(id)
 }
 
-fn collect_document_references(doc: &OpenDocument) -> Vec<String> {
+pub(crate) fn collect_document_references(doc: &OpenDocument) -> Vec<String> {
     match doc {
         OpenDocument::Assembly(s) => {
             crate::workspace_assembly_resolve::assembly_component_refs(s.document(), true)
         }
-        OpenDocument::Drawing(s) => Some(s.document().model_reference().trim())
-            .filter(|r| !r.is_empty())
-            .map(|r| vec![r.to_owned()])
-            .unwrap_or_default(),
+        OpenDocument::Drawing(s) => crate::drawing_models::model_references(s.document()),
         OpenDocument::Part(_) | OpenDocument::Presentation(_) => Vec::new(),
     }
 }

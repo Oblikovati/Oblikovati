@@ -2,6 +2,8 @@
 //! Black-box Cucumber steps for 2D Sketch Viewport Entity Interaction (part 5) (#4306).
 
 use super::ops;
+use crate::steps::expect;
+use crate::steps::sketch::pick::{self, Side, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -16,49 +18,53 @@ fn click_dimensioned_top_edge(world: &mut BddWorld) {
 }
 
 #[then("the rectangle remains visible and its edge is in the unselected color")]
-fn rect_visible_edge_unselected(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn rect_visible_edge_unselected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the rectangle remains visible and its edge is in the unselected color",
+    );
 }
 
 #[then("the length dimension remains visible")]
-fn length_dim_visible(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn length_dim_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the length dimension remains visible");
 }
 
 #[then("the empty-space marking menu offers Create Line and Finish 2D Sketch")]
 fn empty_marking_menu_line_finish(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+    expect::text_shown(world, &["Create Line", "Finish 2D Sketch"]);
 }
 
 #[then("the edge-specific Construction choice is absent")]
-fn construction_choice_absent(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn construction_choice_absent(_world: &mut BddWorld) {
+    expect::not_implemented("the edge-specific Construction choice is absent");
 }
 
 #[then("the dimension-specific Driven Dimension and Dimension Properties choices are absent")]
-fn dim_choices_absent(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn dim_choices_absent(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the dimension-specific Driven Dimension and Dimension Properties choices are absent",
+    );
 }
 
 #[then("the entire dimension annotation is selected in blue")]
 fn entire_dim_selected(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+    expect::selected(world, 1);
 }
 
 #[then("the dimension and rectangle remain visible in their original positions")]
 #[then("the rectangle and its dimension remain in place")]
-fn dim_and_rect_in_place(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn dim_and_rect_in_place(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user right-clicks the dimension text")]
 fn right_click_dim_text(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::right_click(world, Target::DimensionText);
 }
 
 #[when("the user right-clicks the rectangle's right edge away from its endpoints")]
 fn right_click_rect_right_edge(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::right_click(world, Target::Edge(Side::Right));
 }
 
 #[given(
@@ -99,45 +105,45 @@ fn select_rect_parallel_relation(world: &mut BddWorld) {
 }
 
 #[when("the user right-clicks the rectangle's Parallel constraint glyph")]
-fn right_click_rect_parallel_glyph(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+fn right_click_rect_parallel_glyph(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user clicks the separate rectangle's Parallel constraint glyph without a modifier")]
-fn click_rect_parallel_glyph(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+fn click_rect_parallel_glyph(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the Parallel relation is selected instead of the circle")]
 #[then("the current selection contains the Parallel relation only")]
-fn parallel_selected_not_circle(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn parallel_selected_not_circle(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("its associated rectangle sides are blue and the glyph is red")]
 #[then("the two related rectangle sides are blue and the relation glyphs are red")]
-fn parallel_sides_blue_glyph_red(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn parallel_sides_blue_glyph_red(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the circle returns to its unselected color")]
-fn circle_returns_unselected(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn circle_returns_unselected(_world: &mut BddWorld) {
+    expect::not_implemented("the circle returns to its unselected color");
 }
 
 #[then("the circle perimeter remains blue")]
-fn circle_perimeter_remains_blue(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn circle_perimeter_remains_blue(_world: &mut BddWorld) {
+    expect::not_implemented("the circle perimeter remains blue");
 }
 
 #[when("the user right-clicks the circle perimeter away from its center and other curves")]
 fn right_click_circle_perimeter(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::right_click(world, Target::CirclePerimeter);
 }
 
 #[when(
     "the user clicks the circle perimeter away from its center and other curves without a modifier"
 )]
 fn click_circle_perimeter(world: &mut BddWorld) {
-    ops::invoke_command(world, "View.Navigate");
+    pick::click(world, Target::CirclePerimeter);
 }

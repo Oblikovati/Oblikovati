@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Clicks on the work planes, work axes, and work points that the window shows (#4308).
 
-use super::{evaluated::EvaluatedPart, item_pick::Sight};
+use super::{datum_shapes::UCS_REFERENCE, evaluated::EvaluatedPart, item_pick::Sight};
+use crate::{document::PartDocument, features::panel_input::point_text};
 use oblikovati_foundation::DomainError;
 use oblikovati_sketch::SketchKernelService;
 
@@ -21,12 +22,28 @@ struct PlaneHit {
 }
 
 impl EvaluatedPart {
+    /// The shown datums that a selection can name.
+    ///
+    /// A feature has no reference to a coordinate system of the user, but its center is a point
+    /// in space, and a point field takes the coordinates (#4424).
+    fn pickable_datums(&self, part: &PartDocument) -> Vec<(String, Vec<[f64; 3]>)> {
+        let mut datums = self.shown_datums(part);
+        datums.retain_mut(|(reference, shape)| match shape.as_slice() {
+            [at] if reference.starts_with(UCS_REFERENCE) => {
+                *reference = point_text(*at);
+                true
+            }
+            _ => !reference.starts_with(UCS_REFERENCE),
+        });
+        datums
+    }
+
     /// The visible work plane or the planar face at the cursor. The border of a plane wins over
     /// a face, and a face wins over the inner area of a plane that covers it.
     pub(super) fn plane_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
         let front = self.nearest_pick(sight.part, sight.line, sight.spans)?;
         let front = front.map_or(f64::INFINITY, |pick| pick.hit.distance);
-        let datums = self.shown_datums(sight.part);
+        let datums = self.pickable_datums(sight.part);
         let hits = datums.into_iter().filter_map(|shape| meet(sight, shape));
         let seen = hits.filter(|hit| hit.reach <= front + sight.radius(hit.reach));
         let mut seen: Vec<PlaneHit> = seen.collect();
@@ -41,7 +58,7 @@ impl EvaluatedPart {
     /// The visible work axis at the cursor. A window draws an axis also in front of a body.
     pub(super) fn axis_item(&self, sight: &Sight<'_>) -> Option<String> {
         let mut nearest: Option<(f64, String)> = None;
-        for (reference, shape) in self.shown_datums(sight.part) {
+        for (reference, shape) in self.pickable_datums(sight.part) {
             let [start, end] = shape.as_slice() else {
                 continue;
             };
@@ -58,7 +75,7 @@ impl EvaluatedPart {
 
     /// The visible work point at the cursor.
     pub(super) fn work_point_item(&self, sight: &Sight<'_>) -> Option<String> {
-        let datums = self.shown_datums(sight.part).into_iter();
+        let datums = self.pickable_datums(sight.part).into_iter();
         let points = datums.filter_map(|(reference, shape)| match shape.as_slice() {
             [at] => Some((sight.measure(*at), reference)),
             _ => None,

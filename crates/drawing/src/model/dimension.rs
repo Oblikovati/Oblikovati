@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Drawing general dimension definitions, tolerance formatting, and ISO 286 fit deviations.
 pub use super::arrowhead::DrawingArrowheadStyle;
+use super::dimension_anchor::DrawingEdgeAnchor;
 use super::dimension_style::DrawingDimensionStyle;
 use serde::{Deserialize, Serialize};
 
@@ -64,6 +65,26 @@ impl DrawingToleranceMethod {
         Self::LimitsFitsShowTolerance,
     ];
 
+    /// The user gives the upper and the lower value for these methods.
+    pub(crate) const fn limits(self) -> [bool; 2] {
+        match self {
+            Self::Symmetric => [true, false],
+            Self::Deviation | Self::LimitsStacked | Self::LimitsLinear => [true; 2],
+            _ => [false; 2],
+        }
+    }
+
+    /// The method shows the classes of the hole and of the shaft.
+    pub(crate) const fn has_fit(self) -> bool {
+        matches!(
+            self,
+            Self::LimitsFitsStacked
+                | Self::LimitsFitsLinear
+                | Self::LimitsFitsShowSize
+                | Self::LimitsFitsShowTolerance
+        )
+    }
+
     /// Display label in the Edit Dimension tolerance method list.
     ///
     /// # Example
@@ -71,7 +92,7 @@ impl DrawingToleranceMethod {
     /// use oblikovati_drawing::model::DrawingToleranceMethod;
     /// assert_eq!(DrawingToleranceMethod::Basic.label(), "Basic");
     /// ```
-    pub fn label(self) -> &'static str {
+    pub const fn label(self) -> &'static str {
         match self {
             Self::Default => "Default",
             Self::Basic => "Basic",
@@ -152,6 +173,9 @@ pub struct DrawingDimensionDefinition {
     pub second_arrowhead_inside: bool,
     #[serde(default)]
     pub leader: bool,
+    /// A point of the dimension line, when a leader lets the text leave it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_through_mm: Option<[f64; 2]>,
     #[serde(default)]
     pub first_arrowhead_style: DrawingArrowheadStyle,
     #[serde(default)]
@@ -172,12 +196,19 @@ pub struct DrawingDimensionDefinition {
     pub dual_unit: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retrieved_from: Option<String>,
+    /// The model edges that the two ends follow. An end without one stays on its sheet position.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_on: Option<DrawingEdgeAnchor>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_on: Option<DrawingEdgeAnchor>,
 }
 
 /// Formatted drawing dimension text and frame metadata for sheet rendering.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FormattedDrawingDimension {
     pub primary_text: String,
+    /// What comes after the stacked values; empty when there are none.
+    pub trailing_text: String,
     pub stacked_upper: Option<String>,
     pub stacked_lower: Option<String>,
     pub stacked_in_parens: bool,
@@ -234,6 +265,7 @@ impl DrawingDimensionDefinition {
             first_arrowhead_inside: true,
             second_arrowhead_inside: true,
             leader: kind == DrawingDimensionKind::Radius,
+            line_through_mm: None,
             first_arrowhead_style: DrawingArrowheadStyle::ByStyle,
             second_arrowhead_style: DrawingArrowheadStyle::ByStyle,
             style_name: None,
@@ -244,6 +276,8 @@ impl DrawingDimensionDefinition {
             suffix: String::new(),
             dual_unit: false,
             retrieved_from: None,
+            start_on: None,
+            end_on: None,
         }
     }
 
@@ -302,13 +336,11 @@ impl DrawingDimensionDefinition {
                 .primary_text;
         }
         let mut core = self.wire_core_text(type_str, style);
-        if self.dual_unit && type_str != "angular" {
-            core.push_str(&format!(" [{:.3} in]", self.model_value_mm / 25.4));
-        }
+        core.push_str(&self.dual_unit_text(type_str, style));
         self.apply_text_template(core)
     }
 
-    fn format_body(
+    pub(super) fn format_body(
         &self,
         type_str: Option<&str>,
         style: &DrawingDimensionStyle,
@@ -336,7 +368,7 @@ impl DrawingDimensionDefinition {
             return self
                 .effective_override()
                 .map(str::to_owned)
-                .unwrap_or_else(|| format!("{:.2}°", self.value_deg));
+                .unwrap_or_else(|| self.angle_text(style));
         }
         let formatted = self.format_body(Some(type_str), style);
         if self.tolerance_method == DrawingToleranceMethod::LimitsStacked
@@ -345,6 +377,11 @@ impl DrawingDimensionDefinition {
             return format!("{}{up} / {lo}", formatted.primary_text);
         }
         formatted.primary_text
+    }
+
+    fn angle_text(&self, style: &DrawingDimensionStyle) -> String {
+        let places = self.precision.unwrap_or(style.angular_precision).min(8);
+        format!("{}°", style.number(self.value_deg, usize::from(places)))
     }
 
     fn is_diameter(&self, type_str: Option<&str>) -> bool {
@@ -406,8 +443,8 @@ impl DrawingDimensionDefinition {
         let base_num = self
             .effective_override()
             .map(str::to_owned)
-            .unwrap_or_else(|| format!("{nominal_val:.prec$}"));
-        format!("{symbol}{}{base_num}{suffix}", style.prefix)
+            .unwrap_or_else(|| style.number(nominal_val, prec));
+        format!("{symbol}{}{base_num}{suffix}{}", style.prefix, style.suffix)
     }
 }
 

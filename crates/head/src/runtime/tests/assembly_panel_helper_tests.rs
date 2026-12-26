@@ -3,11 +3,9 @@
 
 use super::super::assembly_panels_helpers::{
     component_number, geometry_ref, identity_matrix, remove_style_for_min_volume,
-    shrinkwrap_envelope_style, simplify_envelope_style, turned_about_z,
+    shrinkwrap_envelope_style, turned_about_z,
 };
-use oblikovati_api::types::{
-    ENVELOPE_NONE, ENVELOPE_PER_PART, ENVELOPE_WHOLE, REMOVE_NONE, REMOVE_SMALL_PARTS,
-};
+use oblikovati_api::types::{ENVELOPE_PER_PART, ENVELOPE_WHOLE, REMOVE_NONE, REMOVE_SMALL_PARTS};
 
 #[test]
 fn items_become_the_references_of_the_api() {
@@ -34,7 +32,7 @@ fn a_turn_keeps_the_position_and_adds_to_the_present_rotation() {
 }
 
 #[test]
-fn shrinkwrap_and_simplify_envelope_choices_map_to_wire_styles() {
+fn shrinkwrap_envelope_choices_map_to_wire_styles() {
     assert_eq!(
         shrinkwrap_envelope_style("Maintain Each Solid"),
         ENVELOPE_PER_PART
@@ -43,13 +41,6 @@ fn shrinkwrap_and_simplify_envelope_choices_map_to_wire_styles() {
         shrinkwrap_envelope_style("Single Solid Body"),
         ENVELOPE_WHOLE
     );
-    assert_eq!(
-        simplify_envelope_style("All in One Envelope"),
-        ENVELOPE_WHOLE
-    );
-    assert_eq!(simplify_envelope_style("Each Top Level"), ENVELOPE_PER_PART);
-    assert_eq!(simplify_envelope_style("Each Part"), ENVELOPE_PER_PART);
-    assert_eq!(simplify_envelope_style("None"), ENVELOPE_NONE);
 }
 
 #[test]

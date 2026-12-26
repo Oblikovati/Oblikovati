@@ -2,14 +2,14 @@
 //! Searchable command catalog for the application-bar Command Search popup.
 use crate::GuiShellAction;
 
-pub(super) struct SearchableCommand {
+pub(crate) struct SearchableCommand {
     pub label: &'static str,
     pub category: &'static str,
     pub keywords: &'static str,
     pub action: fn() -> GuiShellAction,
 }
 
-pub(super) const COMMANDS: &[SearchableCommand] = &[
+pub(crate) const COMMANDS: &[SearchableCommand] = &[
     SearchableCommand {
         label: "Constraint Visibility",
         category: "3D Sketch > Constrain > Constraint Visibility",
@@ -59,8 +59,8 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         action: || GuiShellAction::Command("Sketch3D.Perpendicular"),
     },
     SearchableCommand {
-        label: "Collinear",
-        category: "3D Sketch > Constrain > Collinear",
+        label: "Colinear",
+        category: "3D Sketch > Constrain > Colinear",
         keywords: "",
         action: || GuiShellAction::Command("Sketch3D.Collinear"),
     },
@@ -69,6 +69,12 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         category: "3D Sketch > Constrain > Equal",
         keywords: "",
         action: || GuiShellAction::Command("Sketch3D.Equal"),
+    },
+    SearchableCommand {
+        label: "Equal",
+        category: "Sketch > Constrain > Equal",
+        keywords: "",
+        action: || GuiShellAction::ConstrainSketch(crate::GuiSketchConstraint::Equal),
     },
     SearchableCommand {
         label: "Fix",
@@ -101,20 +107,20 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         action: || GuiShellAction::Command("Sketch3D.ParallelZ"),
     },
     SearchableCommand {
-        label: "XY Plane",
-        category: "3D Sketch > Constrain > Parallel with XY Plane",
+        label: "XY Parallel",
+        category: "3D Sketch > Constrain > XY Parallel",
         keywords: "parallel xy plane",
         action: || GuiShellAction::Command("Sketch3D.ParallelXY"),
     },
     SearchableCommand {
-        label: "YZ Plane",
-        category: "3D Sketch > Constrain > Parallel with YZ Plane",
+        label: "YZ Parallel",
+        category: "3D Sketch > Constrain > YZ Parallel",
         keywords: "parallel yz plane",
         action: || GuiShellAction::Command("Sketch3D.ParallelYZ"),
     },
     SearchableCommand {
-        label: "XZ Plane",
-        category: "3D Sketch > Constrain > Parallel with XZ Plane",
+        label: "XZ Parallel",
+        category: "3D Sketch > Constrain > XZ Parallel",
         keywords: "parallel xz plane",
         action: || GuiShellAction::Command("Sketch3D.ParallelXZ"),
     },
@@ -148,4 +154,29 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         keywords: "shell hollow",
         action: || GuiShellAction::OpenShellFeature,
     },
+    SearchableCommand {
+        label: "Mirror",
+        category: "3D Model > Pattern > Mirror",
+        keywords: "mirror equal symmetric",
+        action: || GuiShellAction::Command("Pattern.Mirror"),
+    },
+    SearchableCommand {
+        label: TANGENT_PLANE,
+        category: "3D Sketch > Work Features > Tangent to Surface and Parallel to Plane",
+        keywords: "work plane tangent",
+        action: tangent_plane,
+    },
+    SearchableCommand {
+        label: TANGENT_PLANE,
+        category: "3D Model > Work Features > Tangent to Surface and Parallel to Plane",
+        keywords: "work plane tangent",
+        action: tangent_plane,
+    },
 ];
+
+const TANGENT_PLANE: &str = "Tangent to Surface and Parallel to Plane";
+
+/// The ribbons of the part and of the 3D sketch have the same command.
+fn tangent_plane() -> GuiShellAction {
+    GuiShellAction::Command("Work.Plane.TangentParallel")
+}

@@ -7,6 +7,7 @@ use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec}
 /// Build a populated [`PropertyPanelSpec`] with real sections and controls for `kind`.
 pub(super) fn build_shell_panel_spec(kind: ShellPanelKind) -> PropertyPanelSpec {
     let mut spec = PropertyPanelSpec::new(kind.command_id(), kind.title());
+    spec.has_pages = kind == ShellPanelKind::DocumentSettings;
     spec.sections = sections_for_kind(kind);
     spec
 }
@@ -15,7 +16,10 @@ fn sections_for_kind(kind: ShellPanelKind) -> Vec<PanelSection> {
     match kind {
         ShellPanelKind::HomeNewDocument => home_new_document_sections(),
         ShellPanelKind::Projects => projects_sections(),
-        ShellPanelKind::DocumentSettings => document_settings_sections(),
+        // The host puts the settings of the active document in the panel when it opens.
+        ShellPanelKind::DocumentSettings => {
+            super::document_settings_panel::document_settings_pages(&Default::default())
+        }
         ShellPanelKind::ApplicationOptions => application_options_sections(),
         // The host puts the current values in the panel when it opens.
         ShellPanelKind::SketchOptions => super::sketch_options_panel::sketch_options_sections(
@@ -25,9 +29,14 @@ fn sections_for_kind(kind: ShellPanelKind) -> Vec<PanelSection> {
         ShellPanelKind::RibbonCustomization => ribbon_customization_sections(),
         ShellPanelKind::KeyboardMarkingMenu => keyboard_marking_menu_sections(),
         ShellPanelKind::ThemeColorScheme => theme_color_scheme_sections(),
-        ShellPanelKind::MaterialAppearanceBrowser => material_appearance_sections(),
+        // The host puts the assets of the active part in the panel when it opens.
+        ShellPanelKind::MaterialAppearanceBrowser => {
+            super::asset_panel::asset_panel_sections(None, &Default::default(), "")
+        }
         ShellPanelKind::ModelStateTable => model_state_table_sections(),
         ShellPanelKind::CommandSearch => command_search_sections(),
+        ShellPanelKind::AttachPointCloud => attach_point_cloud_sections(),
+        ShellPanelKind::ImportBodies => import_sections(),
         ShellPanelKind::WindowLayoutDocking => window_layout_docking_sections(),
     }
 }
@@ -95,18 +104,6 @@ fn projects_sections() -> Vec<PanelSection> {
     )]
 }
 
-fn document_settings_sections() -> Vec<PanelSection> {
-    vec![section(
-        "units",
-        "Units & Recompute",
-        vec![
-            choice("length_unit", "Length Unit", &["mm", "cm", "m", "in"], "mm"),
-            choice("angle_unit", "Angle Unit", &["deg", "rad"], "deg"),
-            toggle("auto_recompute", "Auto Recompute Downstream", true),
-        ],
-    )]
-}
-
 fn application_options_sections() -> Vec<PanelSection> {
     vec![section(
         "general",
@@ -115,12 +112,11 @@ fn application_options_sections() -> Vec<PanelSection> {
             choice(
                 "startup_action",
                 "Startup Action",
-                &["New Part", "Home", "None"],
-                "New Part",
+                &["New Part", "Home"],
+                "Home",
             ),
             choice("theme", "UI Theme", &["Dark", "Light"], "Dark"),
-            toggle("hud_enabled", "Heads-Up Display", true),
-            toggle("save_dependents", "Save Dependents", true),
+            toggle("save_dependents", "Save Dependents", false),
         ],
     )]
 }
@@ -164,22 +160,6 @@ fn theme_color_scheme_sections() -> Vec<PanelSection> {
     )]
 }
 
-fn material_appearance_sections() -> Vec<PanelSection> {
-    vec![section(
-        "assets",
-        "Material & Appearance",
-        vec![
-            text("filter", "Search Filter", "", false),
-            choice(
-                "material",
-                "Material",
-                &["Steel", "Aluminum 6061", "ABS Plastic", "Titanium"],
-                "Steel",
-            ),
-        ],
-    )]
-}
-
 fn model_state_table_sections() -> Vec<PanelSection> {
     vec![section(
         "model_state",
@@ -189,6 +169,22 @@ fn model_state_table_sections() -> Vec<PanelSection> {
             toggle("suppress_selected", "Suppress Selected", false),
         ],
     )]
+}
+
+fn attach_point_cloud_sections() -> Vec<PanelSection> {
+    vec![section(
+        "scan",
+        "Scan",
+        vec![
+            text("scan_file", "File", "", true),
+            text("scan_name", "Name (empty: automatic)", "", false),
+        ],
+    )]
+}
+
+fn import_sections() -> Vec<PanelSection> {
+    let file = text("import_file", "File", "", true);
+    vec![section("import", "File", vec![file])]
 }
 
 fn command_search_sections() -> Vec<PanelSection> {

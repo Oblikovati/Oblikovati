@@ -2,16 +2,13 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-creation` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the template gallery scrolls down")]
-fn named_navigation_gallery_scrolled_down(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Template"],
-        "named_navigation_gallery_scrolled_down",
-    );
+fn named_navigation_gallery_scrolled_down(_world: &mut BddWorld) {
+    expect::not_implemented("the template gallery scrolls down");
 }
 
 #[given(
@@ -38,13 +35,13 @@ fn named_navigation_select_mold_assembly(world: &mut BddWorld) {
 }
 
 #[then("Weldment (JIS) is selected and identified in the details pane")]
-fn named_navigation_weldment_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Details"], "named_navigation_weldment_selected");
+fn named_navigation_weldment_selected(_world: &mut BddWorld) {
+    expect::not_implemented("Weldment (JIS) is selected and identified in the details pane");
 }
 
 #[then("Mold Design (DIN) is selected and identified in the details pane")]
-fn named_navigation_mold_din_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Details"], "named_navigation_mold_din_selected");
+fn named_navigation_mold_din_selected(_world: &mut BddWorld) {
+    expect::not_implemented("Mold Design (DIN) is selected and identified in the details pane");
 }
 
 #[when("the user selects Standard (mm) and presses Right")]
@@ -55,22 +52,18 @@ fn named_navigation_press_right_on_last_tile(world: &mut BddWorld) {
 
 #[then("Standard (mm) remains selected and identified in the details pane")]
 #[then("Standard (mm) is selected and identified in the details pane")]
-fn named_navigation_remains_last(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Details"], "named_navigation_remains_last");
+fn named_navigation_remains_last(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the gallery scroll position advances within the Part group")]
-fn named_navigation_moves_toward_the_right(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part"], "named_navigation_moves_toward_the_right");
+fn named_navigation_moves_toward_the_right(_world: &mut BddWorld) {
+    expect::not_implemented("the gallery scroll position advances within the Part group");
 }
 
 #[then("Standard (DIN) is selected and identified in the details pane")]
-fn named_navigation_identifies_standard_din(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Details"],
-        "named_navigation_identifies_standard_din",
-    );
+fn named_navigation_identifies_standard_din(_world: &mut BddWorld) {
+    expect::not_implemented("Standard (DIN) is selected and identified in the details pane");
 }
 
 #[when("the user presses Home and then Left")]
@@ -80,21 +73,13 @@ fn named_navigation_home_then_left(world: &mut BddWorld) {
 
 #[then("Sheet Metal (DIN) remains selected and identified in the details pane")]
 #[then("Sheet Metal (DIN) is selected and identified in the details pane")]
-fn named_navigation_remains_first(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Sheet", "Details"],
-        "named_navigation_remains_first",
-    );
+fn named_navigation_remains_first(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the gallery returns to its leftmost horizontal position")]
-fn named_navigation_at_leftmost_position(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["gallery", "returns", "leftmost"],
-        "named_navigation_at_leftmost_position",
-    );
+fn named_navigation_at_leftmost_position(_world: &mut BddWorld) {
+    expect::not_implemented("the gallery returns to its leftmost horizontal position");
 }
 
 #[given("the active document is `fixtures/cad/document-opening/OpenPart.opd` in the MCAD Software")]
@@ -175,12 +160,8 @@ fn given_populated_layout_active_component_name(world: &mut BddWorld) {
 
 // A #[then] only observes: the part is created by the Given above.
 #[then("the component-selection dialog displays the proposed component")]
-fn populated_layout_expect_active_component_name(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part1", "Part", "Component"],
-        "populated_layout_expect_active_component_name",
-    );
+fn populated_layout_expect_active_component_name(_world: &mut BddWorld) {
+    expect::not_implemented("the component-selection dialog displays the proposed component");
 }
 
 #[when("the user confirms that component in the component-selection dialog")]
@@ -190,44 +171,34 @@ fn populated_layout_confirm_component(world: &mut BddWorld) {
 }
 
 #[then("a message identifies the component as needing an update")]
-fn populated_layout_component_needs_update(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Component"],
-        "populated_layout_component_needs_update",
-    );
+fn populated_layout_component_needs_update(_world: &mut BddWorld) {
+    expect::not_implemented("a message identifies the component as needing an update");
 }
 
 #[then("a message identifies the selected component as needing an update")]
-fn populated_layout_selected_component_needs_update(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Component"],
-        "populated_layout_selected_component_needs_update",
-    );
+fn populated_layout_selected_component_needs_update(_world: &mut BddWorld) {
+    expect::not_implemented("a message identifies the selected component as needing an update");
 }
 
 #[then("the message says the drawing reflects the model's non-updated state")]
-fn populated_layout_stale_layout_message(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Drawing"], "populated_layout_stale_layout_message");
+fn populated_layout_stale_layout_message(_world: &mut BddWorld) {
+    expect::not_implemented("the message says the drawing reflects the model's non-updated state");
 }
 
 #[then("the message includes a display preference and an OK control")]
-fn populated_layout_stale_layout_controls(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["OK"], "populated_layout_stale_layout_controls");
+fn populated_layout_stale_layout_controls(_world: &mut BddWorld) {
+    expect::not_implemented("the message includes a display preference and an OK control");
 }
 
 #[then("its sheet displays a border, title block and parts list")]
-fn populated_layout_populated_sheet(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Sheet"], "populated_layout_populated_sheet");
+fn populated_layout_populated_sheet(_world: &mut BddWorld) {
+    expect::not_implemented("its sheet displays a border, title block and parts list");
 }
 
 #[then("the drawing browser lists a parts list and a view referencing the component")]
-fn populated_layout_browser_shows_proposed_component(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Drawing", "Component"],
-        "populated_layout_browser_shows_proposed_component",
+fn populated_layout_browser_shows_proposed_component(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the drawing browser lists a parts list and a view referencing the component",
     );
 }
 
@@ -241,19 +212,11 @@ fn populated_layout_alternate_drawing_active(world: &mut BddWorld) {
 }
 
 #[then("its parts list identifies the selected component")]
-fn populated_layout_parts_list_names_alternate(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Component"],
-        "populated_layout_parts_list_names_alternate",
-    );
+fn populated_layout_parts_list_names_alternate(_world: &mut BddWorld) {
+    expect::not_implemented("its parts list identifies the selected component");
 }
 
 #[then("its browser contains a view referencing the selected component")]
-fn populated_layout_browser_shows_alternate_component(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Component"],
-        "populated_layout_browser_shows_alternate_component",
-    );
+fn populated_layout_browser_shows_alternate_component(_world: &mut BddWorld) {
+    expect::not_implemented("its browser contains a view referencing the selected component");
 }

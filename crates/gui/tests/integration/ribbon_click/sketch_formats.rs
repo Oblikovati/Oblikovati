@@ -28,14 +28,43 @@ fn curve_formats_dispatch_at_both_scales_and_refuse_caller_transactions() {
 fn format_capability_and_construction_point_admission_are_owner_derived() {
     let (mut engine, mut request) = format_ribbon_fixture(1.);
     let construction = ribbon_caption(&mut engine, &mut request, "Construction", false);
+    let circle = ribbon_caption(&mut engine, &mut request, "Circle", false);
+    let point = ribbon_caption(&mut engine, &mut request, "Point", false);
     request.commands.sketch_format_available = false;
     assert!(click_ribbon(&mut engine, &mut request, construction).is_empty());
     request.commands.sketch_formats.construction = true;
-    assert!(click_ribbon(&mut engine, &mut request, [300., 68.]).is_empty());
-    expect_ribbon(&mut engine, &mut request, [180., 68.], Place(Tool::Circle));
+    assert!(click_ribbon(&mut engine, &mut request, point).is_empty());
+    expect_ribbon(&mut engine, &mut request, circle, Place(Tool::Circle));
     request.commands.sketch_formats.construction = false;
     request.commands.sketch_formats.centerline = true;
-    expect_ribbon(&mut engine, &mut request, [300., 68.], Place(Tool::Point));
+    expect_ribbon(&mut engine, &mut request, point, Place(Tool::Point));
+}
+#[test]
+fn precise_input_opens_its_window_from_the_additional_commands_of_create() {
+    let (mut engine, mut request) = format_ribbon_fixture(1.);
+    request.commands.active_sketch = Some(oblikovati_foundation::DocumentSketchId(0));
+    // The command has one place only: a second button in Format was not there in a narrow window.
+    assert!(command_menu::widget(&mut engine, &mut request, "Precise Input").is_none());
+    let left = GuiPointerButton::Left;
+    command_menu::press(&mut engine, &mut request, "More Create commands", left);
+    let button = ribbon_caption(&mut engine, &mut request, "Precise Input", false);
+    // The window is a part of the GUI, thus the host gets no action.
+    assert!(click_ribbon(&mut engine, &mut request, button).is_empty());
+    settle_ribbon(&mut engine, &mut request);
+    ribbon_caption(&mut engine, &mut request, "Enter Point", false);
+}
+#[test]
+fn the_arrow_of_the_format_panel_shows_the_other_commands() {
+    for (caption, command) in [
+        ("Geometry Format", "Sketch.Format"),
+        ("Region Properties", "Sketch.RegionProperties"),
+        ("Sketch Doctor", "Sketch.Doctor"),
+    ] {
+        let (mut engine, mut request) = format_ribbon_fixture(1.);
+        open_collapsed_panel(&mut engine, &mut request, "Format");
+        let command = GuiShellAction::Command(command);
+        expect_caption(&mut engine, &mut request, caption, false, command);
+    }
 }
 fn format_button_colors(
     engine: &mut GuiFrameEngine,

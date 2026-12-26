@@ -3,7 +3,9 @@
 
 use crate::{
     model::{DrawingDocument, DrawingSheetFormat, DrawingSheetRecipe},
+    models::DrawingModels,
     slices::{
+        DrawingSheetModel,
         wire::{decode_json, encode_json, wire_err},
         wire_dxf::build_active_sheet_dxf,
         wire_sheets::{list_sheets_result, to_sheet_info},
@@ -15,18 +17,18 @@ use oblikovati_api::wire::{
     METHOD_DRAWING_EXPORT_DXF, SheetResult,
 };
 use oblikovati_foundation::DomainError;
-use oblikovati_part::EvaluatedPart;
 use std::{fs, path::Path};
 
 /// Dispatch read-only `drawing.exportDXF` wire query against `doc`.
 pub(super) fn try_dispatch_sheet_format_query(
     doc: &DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     method: &str,
     json: &str,
 ) -> Option<Result<String, DomainError>> {
     if method == METHOD_DRAWING_EXPORT_DXF {
-        return Some(handle_export_dxf(doc, source_part, json));
+        let model = DrawingSheetModel::of_sheet(doc, models.clone());
+        return Some(export_dxf(doc, &model, json));
     }
     None
 }
@@ -96,9 +98,9 @@ fn next_unique_sheet_name(doc: &DrawingDocument, requested: String) -> String {
     }
 }
 
-fn handle_export_dxf(
+pub(super) fn export_dxf(
     doc: &DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    model: &DrawingSheetModel<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: ExportDrawingDXFArgs = decode_json(METHOD_DRAWING_EXPORT_DXF, json)?;
@@ -108,7 +110,16 @@ fn handle_export_dxf(
             format!("non-empty DXF file path, got {:?}", args.path),
         ));
     }
-    let exported = build_active_sheet_dxf(doc, source_part, &args.version)?;
+    // A file cannot tell its reader that a view is missing.
+    if let Some(cause) = model
+        .projected
+        .iter()
+        .find_map(|shown| shown.as_ref().err())
+    {
+        let expected = format!("views that show their models: {cause}");
+        return Err(wire_err("exportDXF", expected));
+    }
+    let exported = build_active_sheet_dxf(doc, model, &args.version)?;
     write_dxf_file(&args.path, &exported.content)?;
     encode_json(&ExportDrawingDXFResult {
         path: args.path,

@@ -1,14 +1,75 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Make the `features.add` request of the Fillet panel.
-use crate::features::panel_input::{PanelInput, PanelRequest};
+use super::VARIABLE;
+use crate::features::{
+    list_field::RowSpec,
+    panel_input::{PanelInput, PanelRequest},
+};
 use oblikovati_api::wire::featureargs;
-use oblikovati_foundation::DomainError;
-use serde_json::json;
+use oblikovati_foundation::{Dimension, DomainError};
+use serde_json::{Value, json};
+
+/// The radius at each position along the edge; 0 is its start and 1 is its end.
+pub(crate) const POSITIONS: RowSpec = RowSpec {
+    columns: &[
+        ("Position", Dimension::Unitless),
+        ("Radius", Dimension::Length),
+    ],
+    defaults: &[&["0", "2 mm"], &["1", "2 mm"]],
+    add_label: "Add Position",
+    new_row: middle_of_largest_gap,
+};
+
+/// A new position goes where the edge has the fewest positions; it takes the radius before it.
+fn middle_of_largest_gap(rows: &[Vec<String>]) -> Vec<String> {
+    let mut at: Vec<(f64, &str)> = rows
+        .iter()
+        .filter_map(|row| Some((row.first()?.trim().parse().ok()?, row.get(1)?.as_str())))
+        .collect();
+    at.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let gaps = at.windows(2).map(|pair| (pair[1].0 - pair[0].0, pair[0]));
+    let largest = gaps.reduce(|best, gap| if gap.0 > best.0 { gap } else { best });
+    let (gap, (start, radius)) = largest.unwrap_or((1.0, (0.0, "2 mm")));
+    vec![(start + gap / 2.0).to_string(), radius.to_owned()]
+}
 
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let args = json!({
-        "edgeRefs": input.edges("edges")?,
-        "radius": input.expression("radius")?,
-    });
+    let edges = input.edges("edges")?;
+    let args = match input.choice("type")? == VARIABLE {
+        true => json!({ "edgeSets": [radius_along(input, &edges)?] }),
+        false => json!({
+            "edgeRefs": edges,
+            "radius": input.expression("radius")?,
+            "tangentPropagation": input.toggle("chain")?,
+        }),
+    };
+    // The selection mode has an effect on the clicks only; the edges are its result.
+    input.not_applicable(&["radius", "positions", "chain", "select"]);
     Ok(PanelRequest::feature(featureargs::KIND_FILLET, args))
+}
+
+fn radius_along(input: &mut PanelInput<'_>, edges: &[String]) -> Result<Value, DomainError> {
+    let mut points = Vec::new();
+    for row in input.rows("positions", &POSITIONS) {
+        let [position, radius] = row.as_slice() else {
+            return Err(input.refuse("positions", "a position and a radius in each row"));
+        };
+        points.push((input.evaluate("positions", position)?.value, radius.clone()));
+    }
+    points.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let [(first, start), middle @ .., (last, end)] = points.as_slice() else {
+        return Err(input.refuse("positions", "two or more positions"));
+    };
+    if *first != 0.0 || *last != 1.0 {
+        return Err(input.refuse("positions", "a radius at position 0 and at position 1"));
+    }
+    let middle = middle
+        .iter()
+        .map(|(t, radius)| json!({ "t": t, "radius": radius }));
+    Ok(json!({
+        "edgeRefs": edges,
+        "startRadius": start,
+        "radiusPoints": middle.collect::<Vec<_>>(),
+        "endRadius": end,
+    }))
 }

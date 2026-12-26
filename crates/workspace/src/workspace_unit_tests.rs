@@ -3,12 +3,14 @@
 //! DomainEventBus, DocumentSession, OpenDocument, and OwnerDispatch/QueuedCaller.
 
 use crate::{
-    ApplicationOptions, DesignProject, DispatchWakeup, DomainEvent, DomainEventBus, OpenDocument,
-    PollingDispatchWakeup, PresentationDocument, SelectionEngine, SelectionItem, SelectionKind,
-    Workspace, WorkspacePreferences, owner_dispatch,
+    ApplicationOptions, DesignProject, DispatchWakeup, DomainEvent, OpenDocument, Workspace,
+    events::DomainEventBus,
+    owner_dispatch,
+    preferences::WorkspacePreferences,
+    selection::{SelectionEngine, SelectionItem, SelectionKind},
+    session::PresentationDocument,
 };
 use oblikovati_api::{Error, client::Caller};
-use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::{
     Document, DocumentGuid, DocumentId, DocumentKind, GuidSource, IdentityTransitionError,
 };
@@ -75,7 +77,7 @@ fn workspace_preferences_validate_themes_ui_scale_and_defaults() {
 }
 
 #[test]
-fn selection_engine_respects_ambient_mode_and_active_tool_filters() {
+fn a_selection_replaces_toggles_and_forgets_items() {
     let doc = DocumentId::new(1).unwrap();
     let mut engine = SelectionEngine::new();
     let face = SelectionItem {
@@ -90,38 +92,16 @@ fn selection_engine_respects_ambient_mode_and_active_tool_filters() {
         reference_key: "edge:1".into(),
         label: "Edge 1".into(),
     };
-    assert!(engine.is_empty());
-    assert!(engine.select_single(face.clone()));
-    assert!(engine.toggle(edge.clone()));
+    assert!(engine.items().is_empty());
+    engine.select_single(face.clone());
+    engine.toggle(edge.clone());
     assert_eq!(engine.items().len(), 2);
-    assert!(engine.toggle(edge.clone()));
-    assert_eq!(engine.items().len(), 1);
-
-    engine.set_filter(Some(SelectorKind::Edge));
-    assert_eq!(engine.active_filter(), Some(SelectorKind::Edge));
-    assert!(!engine.select_single(face.clone()));
-    assert!(engine.toggle(face.clone()));
-    assert!(!engine.toggle(face));
-    assert!(engine.select_single(edge));
+    engine.toggle(edge.clone());
+    assert_eq!(engine.items(), [face]);
+    engine.select_single(edge.clone());
+    assert!(!engine.add(edge));
     assert!(engine.remove_document(doc));
     assert!(!engine.clear());
-
-    for (kind, filter, expected) in [
-        (SelectionKind::Profile, SelectorKind::Profile, true),
-        (SelectionKind::Plane, SelectorKind::WorkPlane, true),
-        (SelectionKind::Axis, SelectorKind::Axis, true),
-        (SelectionKind::Occurrence, SelectorKind::Body, true),
-        (SelectionKind::WorkPoint, SelectorKind::Vertex, true),
-        (
-            SelectionKind::SketchEntity,
-            SelectorKind::SketchEntity,
-            true,
-        ),
-        (SelectionKind::DrawingView, SelectorKind::AnyEntity, true),
-        (SelectionKind::DrawingView, SelectorKind::Face, false),
-    ] {
-        assert_eq!(kind.matches_filter(filter), expected);
-    }
 }
 
 #[test]
@@ -153,7 +133,7 @@ fn domain_event_bus_and_document_lifecycle_cover_all_four_kinds() {
         reference_key: "body:1".into(),
         label: "Body 1".into(),
     };
-    assert!(ws.select_single(item));
+    ws.state.select_single(item);
     assert!(ws.clear_selection());
     assert!(!ws.clear_selection());
 
@@ -293,7 +273,6 @@ fn owner_dispatch_enforces_worker_thread_queue_timeout_deferral_and_panic_contai
     let after_close = thread::spawn(move || c4.call("after", b"")).join().unwrap();
     assert!(after_close.unwrap_err().0.contains("closed"));
     owner.close();
-    let _ = PollingDispatchWakeup.wake();
 }
 
 #[test]
@@ -430,4 +409,22 @@ fn an_opened_document_has_the_identifier_of_its_workspace_entry() {
             .unwrap();
         assert_eq!(ws.document(reopened).unwrap().id(), reopened, "{path}");
     }
+}
+
+#[test]
+fn the_event_log_has_a_limit_and_loses_no_new_event() {
+    let mut bus = DomainEventBus::new();
+    let mut slow = bus.subscribe_from_start();
+    let mut quick = bus.subscribe();
+    for count in 0..20_000 {
+        bus.publish(DomainEvent::SelectionChanged { count });
+        let seen = bus.drain_for(&mut quick);
+        assert_eq!(seen, [DomainEvent::SelectionChanged { count }]);
+    }
+    assert!(bus.events().len() < 10_000, "{}", bus.events().len());
+    let last = bus.drain_for(&mut slow).pop();
+    assert_eq!(last, Some(DomainEvent::SelectionChanged { count: 19_999 }));
+    bus.clear();
+    bus.publish(DomainEvent::SelectionChanged { count: 7 });
+    assert_eq!(bus.drain_for(&mut quick).len(), 1);
 }

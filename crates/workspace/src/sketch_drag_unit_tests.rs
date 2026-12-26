@@ -48,12 +48,7 @@ fn call_wire<A: Serialize, R: DeserializeOwned>(
 
 fn read_point_cm(ws: &Workspace<MemoryDocumentFiles>, sketch_idx: i64, point_id: u64) -> [f64; 2] {
     let part = ws.active_document().unwrap().as_part().unwrap().document();
-    let sk = part
-        .sketches()
-        .sketches()
-        .iter()
-        .find(|s| s.id().0 == sketch_idx as u64)
-        .unwrap();
+    let sk = part.sketches().at_wire_index(sketch_idx).unwrap();
     sk.geometry()
         .point(SketchEntityId(point_id))
         .unwrap()
@@ -91,18 +86,7 @@ fn setup_fixed_horizontal_line(
         },
     )
     .unwrap();
-    let line: AddSketchEntityResult = call_wire(
-        ws,
-        guids,
-        METHOD_SKETCH_ADD_ENTITY,
-        &AddSketchEntityArgs {
-            sketch_index: sk.sketch_index,
-            kind: "line".into(),
-            points: Some(vec![Some(p0.to_vec()), Some(p1.to_vec())]),
-            ..Default::default()
-        },
-    )
-    .unwrap();
+    let line = add_line(ws, guids, sk.sketch_index, [p0, p1]);
     let pts = line.point_i_ds.unwrap();
     for (kind, entities) in [("fix", vec![pts[0]]), ("horizontal", vec![line.entity_id])] {
         let _: serde_json::Value = call_wire(
@@ -121,12 +105,50 @@ fn setup_fixed_horizontal_line(
     (sk.sketch_index, pts)
 }
 
+fn add_line(
+    ws: &mut Workspace<MemoryDocumentFiles>,
+    guids: &mut DragTestGuids,
+    sketch_index: i64,
+    ends: [[f64; 2]; 2],
+) -> AddSketchEntityResult {
+    let args = AddSketchEntityArgs {
+        sketch_index,
+        kind: "line".into(),
+        points: Some(ends.map(|end| Some(end.to_vec())).to_vec()),
+        ..Default::default()
+    };
+    call_wire(ws, guids, METHOD_SKETCH_ADD_ENTITY, &args).unwrap()
+}
+
+/// A line from `start` with an inferred horizontal relation, and the same relation of its ends.
+fn add_level_line_twice(
+    ws: &mut Workspace<MemoryDocumentFiles>,
+    guids: &mut DragTestGuids,
+    sketch_index: i64,
+    start: [f64; 2],
+) {
+    let end = [start[0] + 5.0, start[1]];
+    let line = add_line(ws, guids, sketch_index, [start, end]);
+    let _: serde_json::Value = call_wire(
+        ws,
+        guids,
+        METHOD_SKETCH_ADD_CONSTRAINT,
+        &AddConstraintArgs {
+            sketch_index,
+            kind: "horizontal".into(),
+            entities: line.point_i_ds,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+}
+
 #[test]
 fn plan_move_and_commit_move_certify_affine_drag_with_preview_commit_parity_and_undo() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = DragTestGuids(1);
     let (sketch_index, pts) =
-        setup_fixed_horizontal_line(&mut ws, &mut guids, [0.0, 0.0], [40.0, 0.0]);
+        setup_fixed_horizontal_line(&mut ws, &mut guids, [0.0, 0.0], [4.0, 0.0]);
 
     let before = read_point_cm(&ws, sketch_index, pts[1]);
     let plan: PlanSketchMoveResult = call_wire(
@@ -136,7 +158,7 @@ fn plan_move_and_commit_move_certify_affine_drag_with_preview_commit_parity_and_
         &PlanSketchMoveArgs {
             sketch_index,
             entities: Some(vec![pts[1]]),
-            vector: Some(vec![20.0, 30.0]),
+            vector: Some(vec![2.0, 3.0]),
             dimension_policy: SKETCH_MOVE_DIMENSION_NEVER,
             geometric_policy: SKETCH_MOVE_GEOMETRIC_NEVER,
         },
@@ -271,7 +293,7 @@ fn plan_move_certifies_nonlinear_circle_drag_and_declines_singular_and_stale_tok
         &AddSketchEntityArgs {
             sketch_index: sk.sketch_index,
             kind: "point".into(),
-            points: Some(vec![Some(vec![10.0, 0.0])]),
+            points: Some(vec![Some(vec![1.0, 0.0])]),
             ..Default::default()
         },
     )
@@ -297,7 +319,7 @@ fn plan_move_certifies_nonlinear_circle_drag_and_declines_singular_and_stale_tok
         &PlanSketchMoveArgs {
             sketch_index: sk.sketch_index,
             entities: Some(vec![pt.entity_id]),
-            vector: Some(vec![-10.0, 20.0]),
+            vector: Some(vec![-1.0, 2.0]),
             dimension_policy: SKETCH_MOVE_DIMENSION_NEVER,
             geometric_policy: SKETCH_MOVE_GEOMETRIC_NEVER,
         },
@@ -346,7 +368,7 @@ fn plan_move_certifies_nonlinear_circle_drag_and_declines_singular_and_stale_tok
         &PlanSketchMoveArgs {
             sketch_index: sk.sketch_index,
             entities: Some(vec![pt.entity_id]),
-            vector: Some(vec![5.0, 0.0]),
+            vector: Some(vec![0.5, 0.0]),
             dimension_policy: SketchMoveDimensionPolicy("bogus".into()),
             geometric_policy: SKETCH_MOVE_GEOMETRIC_NEVER,
         },
@@ -362,7 +384,7 @@ fn plan_move_certifies_nonlinear_circle_drag_and_declines_singular_and_stale_tok
         &PlanSketchMoveArgs {
             sketch_index: sk.sketch_index,
             entities: Some(vec![center_id]),
-            vector: Some(vec![5.0, 0.0]),
+            vector: Some(vec![0.5, 0.0]),
             dimension_policy: SKETCH_MOVE_DIMENSION_NEVER,
             geometric_policy: SKETCH_MOVE_GEOMETRIC_NEVER,
         },
@@ -381,9 +403,7 @@ fn plan_move_certifies_nonlinear_circle_drag_and_declines_singular_and_stale_tok
         .unwrap()
         .document()
         .sketches()
-        .sketches()
-        .iter()
-        .find(|s| s.id().0 == sk.sketch_index as u64)
+        .at_wire_index(sk.sketch_index)
         .unwrap()
         .geometry()
         .points()[0]
@@ -396,7 +416,7 @@ fn plan_move_certifies_nonlinear_circle_drag_and_declines_singular_and_stale_tok
         &PlanSketchMoveArgs {
             sketch_index: sk.sketch_index,
             entities: Some(vec![origin_id]),
-            vector: Some(vec![5.0, 0.0]),
+            vector: Some(vec![0.5, 0.0]),
             dimension_policy: SKETCH_MOVE_DIMENSION_NEVER,
             geometric_policy: SKETCH_MOVE_GEOMETRIC_NEVER,
         },
@@ -415,24 +435,14 @@ fn plan_move_certifies_nonlinear_circle_drag_and_declines_singular_and_stale_tok
         &PlanSketchMoveArgs {
             sketch_index: sk.sketch_index,
             entities: Some(vec![pt.entity_id]),
-            vector: Some(vec![10.0, -10.0]),
+            vector: Some(vec![1.0, -1.0]),
             dimension_policy: SKETCH_MOVE_DIMENSION_NEVER,
             geometric_policy: SKETCH_MOVE_GEOMETRIC_NEVER,
         },
     )
     .unwrap();
-    let _: serde_json::Value = call_wire(
-        &mut ws,
-        &mut guids,
-        METHOD_SKETCH_ADD_CONSTRAINT,
-        &AddConstraintArgs {
-            sketch_index: sk.sketch_index,
-            kind: "pointOnCircle".into(),
-            entities: Some(vec![pt.entity_id, circle.entity_id]),
-            ..Default::default()
-        },
-    )
-    .unwrap();
+    let start = read_point_cm(&ws, sk.sketch_index, pt.entity_id);
+    add_level_line_twice(&mut ws, &mut guids, sk.sketch_index, start);
     let stale_err = call_wire::<_, CommitSketchMoveResult>(
         &mut ws,
         &mut guids,
@@ -446,7 +456,7 @@ fn plan_move_certifies_nonlinear_circle_drag_and_declines_singular_and_stale_tok
     .unwrap_err();
     assert!(stale_err.0.contains("stale token"), "{stale_err:?}");
 
-    // Duplicate pointOnCircle now makes Jacobian singular: planMove declines with SingularConstraint.
+    // The second horizontal relation of the same two points now makes Jacobian singular: planMove declines with SingularConstraint.
     let before_singular = read_point_cm(&ws, sk.sketch_index, pt.entity_id);
     let singular = call_wire::<_, PlanSketchMoveResult>(
         &mut ws,
@@ -455,7 +465,7 @@ fn plan_move_certifies_nonlinear_circle_drag_and_declines_singular_and_stale_tok
         &PlanSketchMoveArgs {
             sketch_index: sk.sketch_index,
             entities: Some(vec![pt.entity_id]),
-            vector: Some(vec![10.0, -10.0]),
+            vector: Some(vec![1.0, -1.0]),
             dimension_policy: SKETCH_MOVE_DIMENSION_NEVER,
             geometric_policy: SKETCH_MOVE_GEOMETRIC_NEVER,
         },

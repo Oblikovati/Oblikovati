@@ -24,7 +24,7 @@ pub fn build_parametric_part() -> (PartDocument, EvaluatedPart, Vec<u8>) {
         "kind": "extrude",
         "args": {
             "name": "Extrude1",
-            "sketchIndex": sid.0,
+            "sketchIndex": 0,
             "distance": "depth",
             "operation": "newBody"
         }

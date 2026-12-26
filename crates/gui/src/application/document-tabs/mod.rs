@@ -42,12 +42,17 @@ fn document_rows(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAct
         }
     }
 }
-/// One document shows at a time for now, so window arrangements are offered muted with the reason.
-fn arrangement_rows(ui: &Ui) {
-    for label in ["Arrange", "Horizontal Tile", "Vertical Tile", "Restore All"] {
-        ui.menu_row_config(label).enabled(false).build();
-        if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-            ui.tooltip_text("This command is not available in this build.");
+/// The windows can share the document area when there is more than one.
+fn arrangement_rows(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+    for (label, arrangement) in crate::GuiWindowArrangement::ROWS {
+        let action = GuiShellAction::ArrangeWindows(arrangement);
+        let enabled = action.enabled(state);
+        if ui.menu_row_config(label).enabled(enabled).build() {
+            actions.push(action);
+        }
+        let flags = imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED;
+        if !enabled && ui.is_item_hovered_with_flags(flags) {
+            ui.tip_text("Open a second document window first.");
         }
     }
 }
@@ -90,8 +95,8 @@ pub(crate) fn document_list_control(
                 ui.open_popup(DOCUMENT_LIST_MENU);
             }
             drop(border);
-            if let Some(_menu) = ui.begin_popup(DOCUMENT_LIST_MENU) {
-                arrangement_rows(ui);
+            if let Some(_menu) = ui.popup_menu(DOCUMENT_LIST_MENU) {
+                arrangement_rows(ui, state, actions);
                 ui.separator();
                 document_rows(ui, state, actions);
                 ui.separator();
@@ -127,13 +132,15 @@ impl WindowSwitcher {
         if clicked {
             ui.open_popup(SWITCH_MENU);
         }
-        let Some(_menu) = ui.begin_popup(SWITCH_MENU) else {
+        let Some(_menu) = ui.popup_menu(SWITCH_MENU) else {
             return;
         };
         if ui.menu_row("Home") {
             actions.push(GuiShellAction::ShowHome);
         }
         document_rows(ui, state, actions);
+        ui.separator();
+        arrangement_rows(ui, state, actions);
         ui.separator();
         if ui.menu_row("More Windows...") {
             self.opening = true;
@@ -158,10 +165,9 @@ impl WindowSwitcher {
         if std::mem::take(&mut self.opening) {
             ui.open_popup(SELECT_WINDOW);
         }
-        let Some(_dialog) = ui.begin_modal_popup(SELECT_WINDOW) else {
+        let Some(_dialog) = ui.modal_dialog(SELECT_WINDOW) else {
             return;
         };
-        crate::accessibility::record_dialog(ui, SELECT_WINDOW);
         self.document_list(ui, state);
         if crate::widget_abi::button(ui, "OK", [80., 0.]) {
             actions.extend(self.selected.map(activate));
@@ -206,7 +212,7 @@ impl TabMenu {
         if ui.is_item_clicked_with_button(imgui::MouseButton::Right) {
             ui.open_popup(&identity);
         }
-        if let Some(_menu) = ui.begin_popup(&identity) {
+        if let Some(_menu) = ui.popup_menu(&identity) {
             self.items(ui, state, row, actions);
             ui.dummy([0., 4.]);
         }
@@ -222,7 +228,7 @@ impl TabMenu {
         if ui.is_item_clicked_with_button(imgui::MouseButton::Right) {
             ui.open_popup(IDENTITY);
         }
-        if let Some(_menu) = ui.begin_popup(IDENTITY)
+        if let Some(_menu) = ui.popup_menu(IDENTITY)
             && (ui.menu_row("Close Tabs") || ui.menu_row("Close All"))
         {
             actions.extend(tab_closes(state, None));

@@ -34,8 +34,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let replaces_target = input.output == ThickenOutputMode::Solid
             && (input.automatic_blending || input.boolean != ThickenBoolean::NewSolid);
         if replaces_target {
-            self.verify_result_lineage(body, &result)
-                .map_err(PartFeatureFailure::BodyReference)?;
+            return self.verify_and_return(body, result);
         }
         Ok(result)
     }

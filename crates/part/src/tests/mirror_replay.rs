@@ -98,6 +98,7 @@ fn box_part(x0: f64, x1: f64, y0: f64, y1: f64, height: f64) -> DocumentEditHist
             DatumLength::Constant(height),
         ],
         taper: None,
+        second_taper: None,
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,
@@ -316,6 +317,7 @@ fn emboss_feature_mirror_succeeds_in_identical_and_fails_in_adjust() {
 
     // Create 1 mm (0.1 cm) raised Emboss1.
     let emboss_def = SketchEmbossDefinition::from_recipe(&SketchEmbossRecipe {
+        text: None,
         version: 1,
         sketch: circle_sketch_id,
         selection: SketchPrismSelection {

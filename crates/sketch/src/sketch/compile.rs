@@ -32,6 +32,7 @@ pub(super) fn prepare(
     append_arc_sources(sketch, parameters, &mut prepared)?;
     append_pattern_point_sources(sketch, parameters, &mut prepared)?;
     append_pattern_radius_sources(sketch, &mut prepared)?;
+    super::symmetric_residual::append_radius_sources(sketch, &mut prepared)?;
     super::equation_curve_solve::append_equation_curve_sources(sketch, &mut prepared)?;
     Ok(prepared)
 }
@@ -39,10 +40,12 @@ fn authored_sources(
     sketch: &Sketch2D,
     parameters: &ParameterCollection<u64>,
 ) -> Result<(Vec<PreparedConstraint>, Vec<SketchRelationId>), SketchError> {
+    let met = sketch.met_coincidences();
     sketch
         .constraints
         .iter()
         .filter(|constraint| !sketch.reference_dimensions.contains(&constraint.id))
+        .filter(|constraint| !met.contains(&constraint.id))
         .map(|constraint| {
             Ok((
                 prepared_source(sketch, constraint, parameters)?,
@@ -157,6 +160,15 @@ fn prepared_source(
     }
     let equation = equation(sketch, constraint, parameters)?;
     super::circular_compile::prepare_relation(sketch, &constraint.relation, equation)
+}
+
+/// Refuse a dimension whose value has no equation.
+pub(super) fn require_target(
+    sketch: &Sketch2D,
+    constraint: &SketchConstraint,
+    parameters: &ParameterCollection<u64>,
+) -> Result<(), SketchError> {
+    prepared_source(sketch, constraint, parameters).map(|_| ())
 }
 
 fn equation(

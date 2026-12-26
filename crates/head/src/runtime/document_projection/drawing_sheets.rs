@@ -15,7 +15,8 @@ use oblikovati_api::{
 };
 use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::declarative::view_models::drawing::{
-    GuiDrawingBaseViewDefinition, GuiDrawingDocument, GuiDrawingSheetRecipe,
+    GuiDrawingAnnotationDefinition, GuiDrawingBaseViewDefinition, GuiDrawingDocument,
+    GuiDrawingSheetRecipe,
 };
 use oblikovati_workspace::DocumentFiles;
 
@@ -35,12 +36,43 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let views = views.and_then(|reply| reply.views).unwrap_or_default();
             let rows = views.into_iter().map(view_row);
             sheet.views = rows.filter_map(|row| note(row, issues)).collect();
+            self.complete_rows(&mut sheet.views);
+            sheet.annotations = self.table_rows(issues);
         }
         Some(GuiDrawingDocument {
             sheets,
             active_sheet,
             model_reference: listed.model_reference,
+            sheet_formats: self.workspace.active_sheet_formats(),
         })
+    }
+
+    /// The API gives no letter of a section or a detail and no change of a view, thus they come
+    /// from the drawing. The scene of the sheet is not ready yet when the rows are read.
+    fn complete_rows(&self, rows: &mut [GuiDrawingBaseViewDefinition]) {
+        for view in self.workspace.active_drawing_views().unwrap_or_default() {
+            if let Some(row) = rows.iter_mut().find(|row| row.name == view.name) {
+                row.identifier = view.identifier;
+                row.items = view.items;
+            }
+        }
+    }
+
+    /// The API lists a table without its cells, thus the tables come from the drawing (#4399).
+    fn table_rows(&self, issues: &mut Vec<String>) -> Vec<GuiDrawingAnnotationDefinition> {
+        let tables = self.workspace.sheet_tables();
+        let tables = tables.map_err(|cause| cause.to_string());
+        let read = |table| {
+            let table = serde_json::from_value(table);
+            let table = table.map_err(|cause| format!("general table: {cause}"));
+            note(table, issues)
+                .map(|table| GuiDrawingAnnotationDefinition::GeneralTable(Box::new(table)))
+        };
+        tables
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(read)
+            .collect()
     }
 }
 

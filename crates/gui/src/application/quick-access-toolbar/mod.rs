@@ -69,9 +69,6 @@ pub(crate) struct QuickAccessRequests {
     pub choose_plane: bool,
     pub choose_plane_for_extrude: bool,
     pub open_extrude: bool,
-    pub open_material_browser: bool,
-    pub open_appearance_browser: bool,
-    pub open_projects: bool,
     pub open_parameters: bool,
 }
 /// The toolbar's choices for this session; a later scenario may ask for them to persist.
@@ -167,11 +164,7 @@ impl QuickAccessToolbar {
             Some(StandardCommand::Update) => GuiShellAction::UpdatePart,
             Some(StandardCommand::IProperties) => GuiShellAction::OpenIProperties,
             Some(StandardCommand::Return) => {
-                if state.authoring == crate::GuiAuthoringContext::Sketch {
-                    GuiShellAction::FinishSketch
-                } else {
-                    return;
-                }
+                crate::declarative::in_place_return::primary_action(state)
             }
             Some(StandardCommand::ClearAppearance) => {
                 let Some(action) = clear_appearance::action(state) else {
@@ -188,14 +181,12 @@ impl QuickAccessToolbar {
                 return;
             }
             Some(StandardCommand::Projects) if !state.transaction_open => {
-                self.requests.open_projects = true;
-                return;
+                crate::ShellPanelKind::Projects.open_action()
             }
             Some(StandardCommand::MaterialBrowser)
                 if state.authoring == crate::GuiAuthoringContext::Part =>
             {
-                self.requests.open_material_browser = true;
-                return;
+                crate::ShellPanelKind::MaterialAppearanceBrowser.open_action()
             }
             Some(StandardCommand::Materials)
                 if state.authoring == crate::GuiAuthoringContext::Part
@@ -204,12 +195,7 @@ impl QuickAccessToolbar {
                 self.open_materials = true;
                 return;
             }
-            Some(StandardCommand::AppearanceBrowser)
-                if state.authoring == crate::GuiAuthoringContext::Part =>
-            {
-                self.requests.open_appearance_browser = true;
-                return;
-            }
+            Some(StandardCommand::AppearanceBrowser) => crate::GuiAppearanceAction::OPEN,
             Some(StandardCommand::Parameters) if state.document.is_some() => {
                 self.requests.open_parameters = true;
                 return;
@@ -236,8 +222,8 @@ impl QuickAccessToolbar {
             })
             .nth(index);
         let action = match label {
-            Some("Move Bodies") => GuiShellAction::OpenMoveBody,
-            Some("Shell") => GuiShellAction::OpenShellFeature,
+            Some(crate::declarative::ribbon::move_body::LABEL) => GuiShellAction::OpenMoveBody,
+            Some(crate::declarative::ribbon::shell::LABEL) => GuiShellAction::OpenShellFeature,
             _ => return,
         };
         if action.dispatchable(state) {
@@ -258,7 +244,7 @@ impl QuickAccessToolbar {
         if hovered && ui.is_mouse_released(MouseButton::Right) {
             ui.open_popup(UNDO_HISTORY);
         }
-        let Some(_menu) = ui.begin_popup(UNDO_HISTORY) else {
+        let Some(_menu) = ui.popup_menu(UNDO_HISTORY) else {
             return;
         };
         if ui.menu_row("History Browser…") && GuiShellAction::OpenHistoryBrowser.enabled(state) {
@@ -282,14 +268,14 @@ impl QuickAccessToolbar {
             separator(ui);
             return;
         };
-        if label == "Move Bodies" {
+        if label == crate::declarative::ribbon::move_body::LABEL {
             let action = GuiShellAction::OpenMoveBody;
             let disabled = ui.begin_disabled(!action.dispatchable(state));
-            if ui.button(label) {
+            if ui.push_button(label) {
                 actions.push(action);
             }
             drop(disabled);
-        } else if label == "Shell" {
+        } else if label == crate::declarative::ribbon::shell::LABEL {
             let action = GuiShellAction::OpenShellFeature;
             let _disabled = ui.begin_disabled(!action.dispatchable(state));
             if icons.compact_button(ui, label, crate::icons::IconGlyph::Shell) {
@@ -313,7 +299,7 @@ impl QuickAccessToolbar {
         }
     }
     fn shortcut_menu(&mut self, ui: &Ui, state: &GuiCommandState) {
-        let Some(_menu) = ui.begin_popup(SHORTCUT_MENU) else {
+        let Some(_menu) = ui.popup_menu(SHORTCUT_MENU) else {
             return;
         };
         let Some(label) = self.shortcut_under_menu.clone() else {
@@ -329,10 +315,10 @@ impl QuickAccessToolbar {
         ui.dummy([0., 2.]);
     }
     fn customize_control(&mut self, ui: &Ui, state: &GuiCommandState) {
-        if ui.button("...") {
+        if ui.sign_button("...", "Quick Access options", [0.; 2]) {
             ui.open_popup(CUSTOMIZE_MENU);
         }
-        let Some(_menu) = ui.begin_popup(CUSTOMIZE_MENU) else {
+        let Some(_menu) = ui.popup_menu(CUSTOMIZE_MENU) else {
             return;
         };
         for command in STANDARD {
@@ -348,7 +334,7 @@ impl QuickAccessToolbar {
             if !command.implemented()
                 && ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
             {
-                ui.tooltip_text(NOT_AVAILABLE);
+                ui.tip_text(NOT_AVAILABLE);
             }
         }
         ui.separator();
@@ -386,7 +372,7 @@ impl QuickAccessToolbar {
         if hovered && ui.is_mouse_released(MouseButton::Right) {
             ui.open_popup(&identity);
         }
-        let Some(_menu) = ui.begin_popup(&identity) else {
+        let Some(_menu) = ui.popup_menu(&identity) else {
             return;
         };
         self.add_shortcut_menu_item(ui, label, supported, state);
@@ -467,10 +453,10 @@ fn add_separator_after(selection: &mut KindSelection, label: &str) {
 fn muted_button(ui: &Ui, label: &str) {
     {
         let _muted = ui.begin_disabled(true);
-        ui.button(label);
+        ui.push_button(label);
     }
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text(NOT_AVAILABLE);
+        ui.tip_text(NOT_AVAILABLE);
     }
 }
 fn separator(ui: &Ui) {
@@ -489,3 +475,6 @@ fn separator(ui: &Ui) {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod panel_buttons_tests;

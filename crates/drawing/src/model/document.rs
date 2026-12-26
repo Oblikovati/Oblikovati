@@ -28,6 +28,7 @@ impl DrawingDocument {
                 sheets: vec![DrawingSheetRecipe::a3_landscape("Sheet:1")],
                 sheet_formats: Vec::new(),
                 dimension_styles: Vec::new(),
+                length_unit: None,
             },
             preserved_package: None,
         }
@@ -383,7 +384,9 @@ impl DrawingDocument {
             if new_orientation != old_orientation {
                 if child.detail.is_some() {
                     child.orientation = new_orientation;
-                } else if child.kind == oblikovati_api::types::DRAWING_VIEW_PROJECTED {
+                } else if child.kind == oblikovati_api::types::DRAWING_VIEW_PROJECTED
+                    && !child.independent_orientation
+                {
                     let direction = super::ProjectedDirection::from_offset(
                         base_center,
                         [child.center_x_mm, child.center_y_mm],
@@ -416,6 +419,9 @@ impl DrawingDocument {
         if let Some(cutout) = edit.cutout_shape {
             next.cutout_shape = cutout;
         }
+        if let Some(extents) = edit.fence_extents_mm {
+            next.fence_extents_mm = extents;
+        }
         if let Some(attach) = edit.attach_fence {
             next.attach_fence = attach;
         }
@@ -426,27 +432,6 @@ impl DrawingDocument {
             next.connection_line = conn;
         }
         target.views[index].detail = Some(next.normalized()?);
-        Ok(())
-    }
-    /// Update section-specific properties of an existing section view on one sheet.
-    pub fn edit_section_properties(
-        &mut self,
-        sheet: usize,
-        name: &str,
-        edit: super::DrawingSectionPropertiesEdit,
-    ) -> Result<(), DrawingError> {
-        let target = self.sheet_mut(sheet)?;
-        let index = view_index(target, name)?;
-        let parent_orientation = target.views[index].orientation;
-        let Some(mut next) = target.views[index].section.clone() else {
-            return Err(DrawingError(format!(
-                "drawing view {name:?}: expected a section view"
-            )));
-        };
-        next.apply_edit(edit)?;
-        let frame = super::section_frame_from_cutting_line(parent_orientation, &next)?;
-        target.views[index].auxiliary_frame = Some(frame);
-        target.views[index].section = Some(next);
         Ok(())
     }
     /// Break or restore parent alignment for a projected view on one sheet.

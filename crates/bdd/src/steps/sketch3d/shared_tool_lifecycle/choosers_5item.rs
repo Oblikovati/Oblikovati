@@ -5,6 +5,7 @@ use super::state::{
     add_length_dim, assert_menu_has, create_planar_sketch_with_shape, edit_3d_sketch, open_fixture,
     right_click_viewport_offset, start_3d_sketch,
 };
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, assert_accessible_contains, click_viewport_offset, sketch3d_entities,
@@ -119,9 +120,8 @@ fn then_segment_selection_after_chooser(world: &mut BddWorld, side: String) {
 #[then(
     "the selected object is the 3D Coincident constraint between the shared point and the second segment"
 )]
-fn then_selected_is_constraint_or_dim(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(!sketch3d_entities(world, sid).is_empty());
+fn then_selected_is_constraint_or_dim(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user clicks the former glyph location away from the segment and other visible glyphs")]
@@ -134,9 +134,8 @@ fn when_click_former_glyph_loc(world: &mut BddWorld) {
 #[then("both segments remain in their unselected color and the dimension remains visible")]
 #[then("the planar geometry remains in place and the 3D sketch remains active")]
 #[then("both curves remain in place and the 3D sketch remains active")]
-fn then_sketch_geometry_preserved(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(!sketch3d_entities(world, sid).is_empty());
+fn then_sketch_geometry_preserved(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user dismisses the menu and clicks the connected endpoint")]
@@ -151,7 +150,7 @@ fn when_dismiss_clear_reopen_ep_chooser(world: &mut BddWorld) {
     click_viewport_offset(world, -120, -120);
     click_viewport_offset(world, 0, 0);
     world
-        .click_widget("Select Other")
+        .click_widget("Show candidates")
         .expect("reopen endpoint chooser");
 }
 
@@ -197,7 +196,7 @@ fn when_click_crossing(world: &mut BddWorld) {
 #[when("the user opens the nearby pick chooser")]
 fn when_open_nearby_chooser(world: &mut BddWorld) {
     world
-        .click_widget("Select Other")
+        .click_widget("Show candidates")
         .expect("open nearby pick chooser");
 }
 

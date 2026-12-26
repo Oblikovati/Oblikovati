@@ -102,7 +102,7 @@ impl GuiDocumentFiles {
                 [FILE_MENU_WIDTH + 2. * padding, 0.],
                 imgui::Condition::Appearing,
             );
-            ui.begin_menu("File")
+            ui.sub_menu("File")
         };
         if let Some(_menu) = menu {
             menu_art::shadow(ui);
@@ -110,7 +110,7 @@ impl GuiDocumentFiles {
             ui.set_column_width(0, 200.);
             self.file_commands(ui, state, actions, icons);
             ui.next_column();
-            ui.text_disabled("Recent documents");
+            ui.muted_text("Recent documents");
             self.recent_menu.rows(ui, state, actions, icons);
             ui.columns(1, "file-menu-layout-end", false);
             ui.separator();
@@ -239,18 +239,19 @@ impl GuiDocumentFiles {
     /// Save As opens beside the menu with its related commands; only Save As itself is available.
     fn save_as_menu_item(&mut self, ui: &Ui, state: &GuiCommandState) {
         let enabled = state.document.is_some() && !state.transaction_open && !self.home_in_front;
-        ui.menu_with_enabled(menu_art::label("Save As"), enabled, || {
-            let chosen = ui.menu_row("Save As...");
-            ui.text_disabled("Save under a new name and keep working on the new file.");
-            if let Some(document) = state.document.filter(|_| chosen) {
-                self.save_as
-                    .request(document, active_name(state), state.document_type, false);
-            }
-            for (label, description) in SAVE_AS_COMMANDS {
-                unavailable_file_item(ui, label, NOT_AVAILABLE);
-                ui.text_disabled(description);
-            }
-        });
+        let Some(_menu) = ui.sub_menu_enabled(menu_art::label("Save As"), enabled) else {
+            return;
+        };
+        let chosen = ui.menu_row("Save As...");
+        ui.muted_text("Save under a new name and keep working on the new file.");
+        if let Some(document) = state.document.filter(|_| chosen) {
+            self.save_as
+                .request(document, active_name(state), state.document_type, false);
+        }
+        for (label, description) in SAVE_AS_COMMANDS {
+            unavailable_file_item(ui, label, NOT_AVAILABLE);
+            ui.muted_text(description);
+        }
     }
     pub(crate) fn validate(&self) -> Result<(), String> {
         self.open.validate()?;
@@ -345,7 +346,7 @@ fn active_name(state: &GuiCommandState) -> &str {
 fn unavailable_file_item(ui: &Ui, label: &str, reason: &str) {
     ui.menu_row_config(label).enabled(false).build();
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text(reason);
+        ui.tip_text(reason);
     }
 }
 fn file_save_item(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {

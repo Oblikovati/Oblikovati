@@ -112,6 +112,10 @@ impl DrawingSheetRecipe {
         sheet.dimensions_mm()?;
         Ok(sheet)
     }
+    /// The corner of the title block from its API name, for example `topLeft`.
+    pub(crate) fn title_corner(name: &str) -> Option<TitleBlockLocation> {
+        title_block_location::parse(name)
+    }
     /// Report authored format names, with an empty corner for a sheet without a title block.
     /// Example: `DrawingSheetRecipe::a3_landscape("Sheet:1").paper_spelling()?`.
     pub fn paper_spelling(&self) -> Result<[&'static str; 3], DrawingError> {
@@ -132,6 +136,20 @@ impl DrawingSheetRecipe {
             ))),
         }
     }
+    /// The corner of each general table on the sheet, in millimeters.
+    ///
+    /// ```
+    /// let drawing = oblikovati_drawing::DrawingDocument::new();
+    /// assert!(drawing.recipe().sheets.iter().all(|sheet| sheet.general_table_origins().next().is_none()));
+    /// ```
+    pub fn general_table_origins(&self) -> impl Iterator<Item = [f64; 2]> + '_ {
+        let annotations = self.annotations.iter();
+        annotations.filter_map(|annotation| match annotation {
+            super::DrawingAnnotationDefinition::GeneralTable(table) => Some(table.origin_mm),
+            _ => None,
+        })
+    }
+
     /// Return laid-out millimeter dimensions; custom dimensions are already orientation-applied.
     /// Example: `sheet.dimensions_mm()? == [420.,297.]` for A3 landscape.
     pub fn dimensions_mm(&self) -> Result<[f64; 2], DrawingError> {

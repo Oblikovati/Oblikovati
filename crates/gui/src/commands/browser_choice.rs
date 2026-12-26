@@ -2,6 +2,16 @@
 /// What a press on a browser row other than a feature or sketch asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GuiBrowserChoice {
+    /// Edit or suppress a feature of the open assembly.
+    AssemblyFeature {
+        id: u64,
+        choice: crate::GuiAssemblyFeatureChoice,
+    },
+    /// Edit a component pattern, or change one of its elements.
+    ComponentPattern {
+        id: u64,
+        choice: crate::GuiPatternChoice,
+    },
     /// Copy a stored part design view.
     CopyPartView(u64),
     /// Rename an authored part design view.
@@ -27,6 +37,8 @@ pub enum GuiBrowserChoice {
     },
     /// Activate a document-owned model state.
     ActivateModelState(u64),
+    /// Drive the part with the values of another row of the iPart table.
+    ActivateIpartMember(u64),
     /// No row stays chosen, as after a click on empty space.
     Nothing,
     /// Show this feature's dimensions in the view, or none.
@@ -36,11 +48,47 @@ pub enum GuiBrowserChoice {
         sketch: oblikovati_foundation::DocumentSketchId,
         shown: bool,
     },
+    /// Show or hide an attached point cloud.
+    ScanVisible {
+        name: String,
+        visible: bool,
+    },
+    /// Remove an attached point cloud from the part.
+    DeleteScan(String),
     Root,
     /// Choose a plane, an axis, or the center point of the origin.
     Origin(oblikovati_command_core::OriginItem),
     /// Choose a placed component by its generation-scoped owner path.
     Occurrence(crate::GuiOccurrencePath),
+    /// Choose a plane, an axis, or the center point of the origin of a component.
+    OccurrenceOrigin {
+        path: crate::GuiOccurrencePath,
+        item: oblikovati_command_core::OriginItem,
+    },
+    /// A command on a constraint or a joint of the assembly.
+    Relationship {
+        id: crate::GuiRelationshipId,
+        choice: crate::GuiRelationshipChoice,
+    },
+    /// Edit a component in its assembly; the path can go through subassemblies.
+    EditOccurrence(crate::GuiOccurrencePath),
+    /// Show the document of a component by itself.
+    OpenOccurrence(crate::GuiOccurrencePath),
+    /// Start Copy Components with this component.
+    CopyOccurrence(crate::GuiOccurrencePath),
+    /// Open the Properties window of a component.
+    OccurrenceProperties(crate::GuiOccurrencePath),
+    /// Change how the bill of materials counts a component.
+    SetOccurrenceStructure {
+        path: crate::GuiOccurrencePath,
+        structure: oblikovati_api::types::BOMStructure,
+    },
+    /// Show the folder of the document of a component.
+    OccurrenceFolder(crate::GuiOccurrencePath),
+    /// Select a component and start Free Move with it.
+    FreeMoveOccurrence(crate::GuiOccurrencePath),
+    /// Remove a component from the open assembly.
+    DeleteOccurrence(crate::GuiOccurrencePath),
     /// Change the suppression state of an assembly-owned occurrence.
     SetOccurrenceSuppressed {
         path: crate::GuiOccurrencePath,

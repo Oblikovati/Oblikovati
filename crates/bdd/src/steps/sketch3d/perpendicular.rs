@@ -35,14 +35,19 @@ fn click_command_search_and_type_perpendicular(world: &mut BddWorld) {
 #[then("the first command result is Perpendicular under 3D Sketch > Constrain")]
 #[then("another result is Perpendicular under Route > Constrain")]
 #[then("another result is Perpendicular under Sketch > Constrain")]
-fn search_results_perpendicular(world: &mut BddWorld) {
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|h| h.contains("Perpendicular"))
-    );
+fn search_results_perpendicular(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    let place = step
+        .value
+        .split(" under ")
+        .nth(1)
+        .expect("place of the command");
+    let first = if step.value.starts_with("the first") {
+        "the first "
+    } else {
+        ""
+    };
+    let row = format!("{first}{:?}", format!("{place} > Perpendicular"));
+    super::command_search::step_names_a_row(world, &row);
 }
 
 #[when("the user clicks the 3D Sketch result")]
@@ -70,7 +75,7 @@ fn constrain_gallery_remains_open(world: &mut BddWorld) {
 #[then("the first segment appears blue")]
 #[then("both related lines are highlighted green")]
 fn perpendicular_highlight_frame(world: &mut BddWorld) {
-    capture_and_verify_vulkan_frame(world, "perpendicular-highlight");
+    super::pick_colour::is_highlighted(world);
 }
 
 #[then("the status prompt still reads \"Select line, plane or axis\"")]
@@ -90,9 +95,13 @@ fn contains_two_separate_nonperp_lines(world: &mut BddWorld) {
     assert!(ids_of_kind(world, sid, SKETCH3_D_ENTITY_LINE.0.as_ref()).len() >= 2);
 }
 
+#[then("a red angular relation glyph appears beside the geometry")]
+fn perpendicular_glyph_is_visible(world: &mut BddWorld) {
+    super::marks::is_shown(world, "Perpendicular", true);
+}
+
 #[then("the line geometry changes position and direction")]
 #[then("the perpendicular relation remains applied to both lines")]
-#[then("a red angular relation glyph appears beside the geometry")]
 fn perpendicular_applied_frame(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     assert!(has_constraint(world, sid, GEO3_D_PERPENDICULAR.0.as_ref()));
@@ -136,7 +145,7 @@ fn apply_perpendicular_and_exit(world: &mut BddWorld) {
 
 #[when("the user clicks one of the related lines")]
 fn click_one_of_related_lines(world: &mut BddWorld) {
-    super::shared_live::click_viewport_offset(world, 0, 0);
+    super::constraint_ops::aim_and_click_nth_entity(world, "line", 0);
 }
 
 #[then("the status reports one constraint")]

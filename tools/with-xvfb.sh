@@ -2,6 +2,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
 set -eu
 
+# A killed parent (cargo xtask, a CI step, a terminal) must not leave the command and its display
+# running: the next run would share them (#4406).
+if [ "${OBK_XVFB_PARENT_WATCH:-}" != "$$" ] && command -v setpriv >/dev/null 2>&1; then
+    OBK_XVFB_PARENT_WATCH=$$ exec setpriv --pdeathsig TERM "$0" "$@"
+fi
+unset OBK_XVFB_PARENT_WATCH
+
 managed=0
 slots=1
 while [ "$#" -gt 0 ]; do
@@ -152,7 +159,7 @@ if ! command -v Xvfb >/dev/null 2>&1; then
     if [ "$managed" -eq 0 ] && [ "$slots" -eq 1 ] && command -v xvfb-run >/dev/null 2>&1; then
         start_atspi_session
         status=0
-        xvfb-run -a -s "-screen 0 1920x1080x24 -noreset" "$@" || status=$?
+        xvfb-run -a -s "-screen 0 1920x1080x24 -r -noreset" "$@" || status=$?
         cleanup_atspi
         exit "$status"
     fi
@@ -184,7 +191,32 @@ find_display_base() {
 }
 
 pids=""
+command_group=""
+# Nextest needs time to stop its tests, because each one has its own process group.
+stop_command() {
+    [ -n "$command_group" ] || return 0
+    kill -s TERM -- "-$command_group" 2>/dev/null || return 0
+    (sleep 15; kill -s KILL -- "-$command_group") >/dev/null 2>&1 &
+    killer=$!
+    wait "$command_group" 2>/dev/null || :
+    kill "$killer" 2>/dev/null || :
+    kill -s KILL -- "-$command_group" 2>/dev/null || :
+}
+
+run_command() {
+    exec 3<&0
+    setsid "$@" <&3 3<&- &
+    command_group=$!
+    status=0
+    wait "$command_group" || status=$?
+    # A process that the command leaves behind must stop too.
+    kill -s TERM -- "-$command_group" 2>/dev/null || :
+    command_group=""
+}
+
 cleanup() {
+    trap - INT TERM HUP
+    stop_command
     for pid in $pids; do
         kill "$pid" 2>/dev/null || :
     done
@@ -193,13 +225,24 @@ cleanup() {
     done
     cleanup_atspi
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
+# Two runs that start together must not choose the same display: the lock holds from the search until
+# the X servers have their sockets.
+display_lock="${TMPDIR:-/tmp}/oblikovati-xvfb-$(id -u).lock"
+exec 4>"$display_lock"
+if command -v flock >/dev/null 2>&1; then
+    flock 4
+fi
 base="$(find_display_base)"
 idx=0
 while [ "$idx" -lt "$slots" ]; do
     disp=$((base + idx))
-    Xvfb ":${disp}" -screen 0 1920x1080x24 -noreset -nolisten tcp >/dev/null 2>&1 &
+    # A slow frame or a late key release must not repeat a key that a test holds (#4434).
+    Xvfb ":${disp}" -r -screen 0 1920x1080x24 -noreset -nolisten tcp >/dev/null 2>&1 4>&- &
     pids="$pids $!"
     idx=$((idx + 1))
 done
@@ -218,6 +261,7 @@ while [ "$idx" -lt "$slots" ]; do
     done
     idx=$((idx + 1))
 done
+exec 4>&-
 
 if [ "$managed" -eq 1 ]; then
     idx=0
@@ -251,6 +295,5 @@ if [ "$slots" -gt 1 ] && [ -z "${NEXTEST_PROFILE:-}" ]; then
     export NEXTEST_PROFILE="parallel-display"
 fi
 
-status=0
-"$@" || status=$?
+run_command "$@"
 exit "$status"

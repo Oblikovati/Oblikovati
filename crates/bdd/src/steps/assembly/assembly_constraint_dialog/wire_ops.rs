@@ -3,6 +3,7 @@
 
 use crate::{
     driver::WireCaller,
+    steps::assembly::geometry_refs::geometry_ref,
     steps::assembly::helpers::{
         click_widget_live, ensure_assembly_document, list_occurrences, open_assembly_fixture,
         record_wire, refresh_assembly_state, right_click_widget_live,
@@ -20,19 +21,19 @@ use oblikovati_api::{
     },
 };
 
-pub(super) struct ConstraintInput<'a> {
+/// The scenarios give millimetres, and the API reads centimetres.
+const MM_TO_CM: f64 = 0.1;
+
+pub(super) struct ConstraintInput {
     pub(super) solution: u8,
     pub(super) value: f64,
     pub(super) a: ConstraintGeomRef,
     pub(super) b: ConstraintGeomRef,
-    pub(super) third_occ: u64,
-    pub(super) third_entity: &'a str,
+    pub(super) third: ConstraintGeomRef,
 }
 
-type DispatchFn = fn(
-    &Client<&WireCaller>,
-    &ConstraintInput<'_>,
-) -> Result<ConstraintResult, oblikovati_api::Error>;
+type DispatchFn =
+    fn(&Client<&WireCaller>, &ConstraintInput) -> Result<ConstraintResult, oblikovati_api::Error>;
 
 struct ConstraintKindSpec {
     kind: &'static str,
@@ -153,30 +154,35 @@ fn geom_ref(occurrence: u64, entity: &str) -> ConstraintGeomRef {
 
 fn dispatch_mate(
     c: &Client<&WireCaller>,
-    i: &ConstraintInput<'_>,
+    i: &ConstraintInput,
 ) -> Result<ConstraintResult, oblikovati_api::Error> {
     c.assembly_constraints().add_mate(&AddMateArgs {
         a: i.a.clone(),
         b: i.b.clone(),
-        offset: i.value,
-        solution: if i.solution == 1 { "aligned" } else { "mate" }.into(),
+        offset: i.value * MM_TO_CM,
+        solution: if i.solution == 1 {
+            "aligned"
+        } else {
+            "opposed"
+        }
+        .into(),
     })
 }
 
 fn dispatch_flush(
     c: &Client<&WireCaller>,
-    i: &ConstraintInput<'_>,
+    i: &ConstraintInput,
 ) -> Result<ConstraintResult, oblikovati_api::Error> {
     c.assembly_constraints().add_flush(&AddFlushArgs {
         a: i.a.clone(),
         b: i.b.clone(),
-        offset: i.value,
+        offset: i.value * MM_TO_CM,
     })
 }
 
 fn dispatch_angle(
     c: &Client<&WireCaller>,
-    i: &ConstraintInput<'_>,
+    i: &ConstraintInput,
 ) -> Result<ConstraintResult, oblikovati_api::Error> {
     let sol = match i.solution {
         0 => "directed",
@@ -186,15 +192,15 @@ fn dispatch_angle(
     c.assembly_constraints().add_angle(&AddAngleArgs {
         a: i.a.clone(),
         b: i.b.clone(),
-        angle: i.value,
+        angle: i.value.to_radians(),
         solution: sol.into(),
-        reference_vector: geom_ref(i.third_occ, i.third_entity),
+        reference_vector: i.third.clone(),
     })
 }
 
 fn dispatch_tangent(
     c: &Client<&WireCaller>,
-    i: &ConstraintInput<'_>,
+    i: &ConstraintInput,
 ) -> Result<ConstraintResult, oblikovati_api::Error> {
     c.assembly_constraints().add_tangent(&AddTangentArgs {
         a: i.a.clone(),
@@ -205,30 +211,30 @@ fn dispatch_tangent(
 
 fn dispatch_insert(
     c: &Client<&WireCaller>,
-    i: &ConstraintInput<'_>,
+    i: &ConstraintInput,
 ) -> Result<ConstraintResult, oblikovati_api::Error> {
     c.assembly_constraints().add_insert(&AddInsertArgs {
         a: i.a.clone(),
         b: i.b.clone(),
-        offset: i.value,
+        offset: i.value * MM_TO_CM,
         aligned: i.solution == 1,
     })
 }
 
 fn dispatch_symmetry(
     c: &Client<&WireCaller>,
-    i: &ConstraintInput<'_>,
+    i: &ConstraintInput,
 ) -> Result<ConstraintResult, oblikovati_api::Error> {
     c.assembly_constraints().add_symmetry(&AddSymmetryArgs {
         a: i.a.clone(),
         b: i.b.clone(),
-        plane: geom_ref(i.third_occ, i.third_entity),
+        plane: i.third.clone(),
     })
 }
 
 fn dispatch_rotate_rotate(
     c: &Client<&WireCaller>,
-    i: &ConstraintInput<'_>,
+    i: &ConstraintInput,
 ) -> Result<ConstraintResult, oblikovati_api::Error> {
     c.assembly_constraints()
         .add_rotate_rotate(&AddRotateRotateArgs {
@@ -240,19 +246,19 @@ fn dispatch_rotate_rotate(
 
 fn dispatch_rotate_translate(
     c: &Client<&WireCaller>,
-    i: &ConstraintInput<'_>,
+    i: &ConstraintInput,
 ) -> Result<ConstraintResult, oblikovati_api::Error> {
     c.assembly_constraints()
         .add_rotate_translate(&AddRotateTranslateArgs {
             a: i.a.clone(),
             b: i.b.clone(),
-            distance: i.value,
+            distance: i.value * MM_TO_CM,
         })
 }
 
 fn dispatch_transitional(
     c: &Client<&WireCaller>,
-    i: &ConstraintInput<'_>,
+    i: &ConstraintInput,
 ) -> Result<ConstraintResult, oblikovati_api::Error> {
     c.assembly_constraints()
         .add_transitional(&AddTransitionalArgs {
@@ -275,13 +281,17 @@ pub(super) fn commit_constraint_wire(
         .find(|s| s.kind == kind)
         .unwrap_or_else(|| panic!("unsupported constraint kind {kind:?}"));
     let (occ_a, occ_b) = resolve_occ_pair(world);
+    // A work plane belongs to the assembly, which has the occurrence number zero.
+    let third = match third_entity.starts_with("Work Plane") {
+        true => [0, occ_b],
+        false => [occ_b, occ_a],
+    };
     let input = ConstraintInput {
         solution,
         value,
-        a: geom_ref(occ_a, first_entity),
-        b: geom_ref(occ_b, second_entity),
-        third_occ: occ_b,
-        third_entity,
+        a: geometry_ref(world, [occ_a, occ_b], first_entity),
+        b: geometry_ref(world, [occ_b, occ_a], second_entity),
+        third: geometry_ref(world, third, third_entity),
     };
     record_wire(world, spec.method);
     let client = world.client().expect("wire client");
@@ -358,8 +368,8 @@ pub(super) fn add_rigid_joint_wire(world: &mut BddWorld) {
         .expect("wire client")
         .assembly_joints()
         .add_rigid(&AddJointArgs {
-            a: geom_ref(a, "Origin"),
-            b: geom_ref(b, "Origin"),
+            a: geom_ref(a, "Center Point"),
+            b: geom_ref(b, "Center Point"),
             gap: 0.0,
             flip: false,
         })
@@ -375,8 +385,8 @@ pub(super) fn add_suppressed_rotational_joint_wire(world: &mut BddWorld) {
         .expect("wire client")
         .assembly_joints()
         .add_rotational(&AddJointArgs {
-            a: geom_ref(occ_b, "Origin"),
-            b: geom_ref(occ_a, "Origin"),
+            a: geom_ref(occ_b, "Center Point"),
+            b: geom_ref(occ_a, "Center Point"),
             flip: false,
             gap: 0.0,
         })

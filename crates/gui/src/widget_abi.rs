@@ -1,29 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::accessible_controls::AccessibleControls;
 use imgui::{ImColor32, ImString, SelectableFlags, Ui};
+pub(crate) mod focus;
 
-/// Fill adjacent quads without feathering their shared edges. The caller draws the outer stroke.
-pub(crate) fn fill_joined_quads(_: &Ui, quads: &[[[f32; 2]; 4]], color: [f32; 4]) {
-    use imgui::sys;
-
-    let color = ImColor32::from(color).to_bits();
-    // The active UI frame owns the draw list, and each call consumes its points synchronously.
-    unsafe {
-        let list = sys::igGetWindowDrawList();
-        let flags = (*list).Flags;
-        (*list).Flags &= !(sys::ImDrawListFlags_AntiAliasedFill as sys::ImDrawListFlags);
-        for quad in quads {
-            let points = quad.map(|[x, y]| sys::ImVec2 { x, y });
-            sys::ImDrawList_AddConvexPolyFilled(list, points.as_ptr(), 4, color);
-        }
-        (*list).Flags = flags;
-    }
-}
 #[path = "widget_dockspace.rs"]
 mod dockspace;
 pub(crate) use dockspace::{
-    close_dock_tab, dock_tab_is_selected, dock_window_identity, exchange_model_dock_tab,
-    outer_dockspace, prepare_dock_hit_test, workspace_dockspace,
+    DockSide, close_dock_tab, dock_tab_button, dock_tab_is_selected, dock_window_at,
+    dock_window_beside, dock_window_identity, exchange_model_dock_tab, follow_tab_group,
+    move_window_to, outer_dockspace, panel_tab, place_next_window, prepare_dock_hit_test,
+    rest_pointer_hover, workspace_dockspace,
 };
 #[cfg(test)]
 pub(crate) use dockspace::{dock_selected_tab_id, select_dock_tab};
@@ -36,19 +22,23 @@ pub(crate) use scroll_region::{child_region, scroll_region};
 #[path = "widget_scalars.rs"]
 mod scalars;
 pub(crate) use scalars::{
-    document_tab_underline, filled_circle, filled_rect, frame_padding, image, invisible_button,
-    line, push_style_color, window_min_size, window_padding,
+    StyleColorGuard, document_tab_underline, fill_joined_quads, filled_circle, filled_rect,
+    frame_padding, image, invisible_button, line, push_style_color, window_min_size,
+    window_padding,
 };
 #[path = "widget_window_abi.rs"]
 mod window;
 pub(crate) use window::{
-    next_window_position, window_geometry, window_position, window_position_with_pivot, window_size,
+    input_waits, next_window_position, window_geometry, window_position,
+    window_position_with_pivot, window_size,
 };
 #[path = "widget_control_abi.rs"]
 mod control;
 #[cfg(test)]
-pub(crate) use control::{begin_table, input_text_multiline_always, selectable_sized};
-pub(crate) use control::{begin_table_with_sizing, input_text_multiline};
+pub(crate) use control::{begin_table, selectable_sized};
+pub(crate) use control::{
+    begin_table_with_sizing, input_text_multiline, input_text_multiline_always,
+};
 #[cfg(test)]
 #[path = "widget_abi/text_line_advance_tests.rs"]
 mod text_line_advance_tests;
@@ -100,6 +90,14 @@ unsafe extern "C" {
         y: f32,
         color: u32,
         background: bool,
+    );
+    fn oblikovati_gui_sized_text(
+        text: *const u8,
+        length: usize,
+        x: f32,
+        y: f32,
+        height: f32,
+        color: u32,
     );
 }
 /// Set the row height for one native multiline input, for example `text_line_advance(ui, 2.)`.
@@ -260,8 +258,24 @@ pub(crate) fn popup_choice<Row: AsRef<str>>(
     if button(ui, label, [0.; 2]) {
         ui.open_popup(popup);
     }
-    let _list = ui.begin_popup(popup)?;
+    let _list = ui.popup_menu(popup)?;
     rows.iter().position(|row| ui.menu_row(row.as_ref()))
+}
+/// Draw fields that scroll above a fixed row of `below` pixels.
+/// A panel that opens shows its first fields, not the place where the last panel stopped (#4434).
+/// The keyboard goes through the fields and the row as in one window. With its own order, the area
+/// would give the first focus to a button, and Enter would press Cancel in a new panel.
+pub(crate) fn scrolling_fields(_: &Ui, id: &std::ffi::CStr, below: f32, draw: impl FnOnce()) {
+    let size = imgui::sys::ImVec2 { x: 0., y: -below };
+    let flags = imgui::sys::ImGuiWindowFlags_NavFlattened as i32;
+    // The borrowed UI keeps the window live; End belongs to each Begin, also for a hidden area.
+    if unsafe { imgui::sys::igBeginChild_Str(id.as_ptr(), size, false, flags) } {
+        if unsafe { imgui::sys::igIsWindowAppearing() } {
+            unsafe { imgui::sys::igSetScrollY_Float(0.) };
+        }
+        draw();
+    }
+    unsafe { imgui::sys::igEndChild() };
 }
 /// Focus the current window, for example after selecting a row with a secondary click.
 pub(crate) fn focus_current_window(_: &Ui) {
@@ -310,6 +324,44 @@ pub(crate) fn literal_text(ui: &Ui, position: [f32; 2], color: [f32; 4], text: &
 /// Draw below windows without a vector ABI; example: `background_literal_text(ui, point, color, "d0 = 10 mm")`.
 pub(crate) fn background_literal_text(ui: &Ui, position: [f32; 2], color: [f32; 4], text: &str) {
     draw_literal_text(ui, position, color, text, true);
+}
+/// Draw in the current window with a given font height; example: `sized_text(ui, point, 9., color, "A3")`.
+pub(crate) fn sized_text(_: &Ui, position: [f32; 2], height: f32, color: [f32; 4], text: &str) {
+    let color: ImColor32 = color.into();
+    // The byte slice outlives AddText, which copies its glyph vertices into the draw list.
+    unsafe {
+        oblikovati_gui_sized_text(
+            text.as_ptr(),
+            text.len(),
+            position[0],
+            position[1],
+            height,
+            color.to_bits(),
+        )
+    };
+}
+/// Turn all that `draw` adds to the current window around `pivot`, clockwise as the user sees it.
+/// Example: `turned(ui, corner, 90., || sized_text(ui, corner, 9., ink, "A3"))`.
+pub(crate) fn turned(_: &Ui, pivot: [f32; 2], clockwise_deg: f32, draw: impl FnOnce()) {
+    use imgui::sys;
+    // SAFETY: the UI frame owns the draw list, and nothing else draws between the two reads.
+    let first = unsafe { (*sys::igGetWindowDrawList()).VtxBuffer.Size };
+    draw();
+    let (sin, cos) = clockwise_deg.to_radians().sin_cos();
+    // SAFETY: `draw` only appended vertices, thus the range from `first` to the end is valid.
+    let added = unsafe {
+        let vertices = &(*sys::igGetWindowDrawList()).VtxBuffer;
+        let count = (vertices.Size - first).max(0) as usize;
+        if count == 0 {
+            return;
+        }
+        std::slice::from_raw_parts_mut(vertices.Data.add(first as usize), count)
+    };
+    for vertex in added {
+        let [x, y] = [vertex.pos.x - pivot[0], vertex.pos.y - pivot[1]];
+        vertex.pos.x = pivot[0] + x * cos - y * sin;
+        vertex.pos.y = pivot[1] + x * sin + y * cos;
+    }
 }
 fn draw_literal_text(_: &Ui, position: [f32; 2], color: [f32; 4], text: &str, background: bool) {
     let color: ImColor32 = color.into();
@@ -414,12 +466,27 @@ pub(crate) fn icon_button(ui: &Ui, label: &str, presentation: IconButtonPresenta
     clicked
 }
 
-/// Find the active draw-list clip bottom; example: align a label within the window clip.
-pub(crate) fn window_draw_clip_bottom(_ui: &Ui) -> f32 {
-    let mut maximum = imgui::sys::ImVec2 { x: 0., y: 0. };
+/// The part of the current window that shows its content, as left, top, right, and bottom.
+/// Example: `let [_, top, _, bottom] = window_draw_clip(ui)` gives the visible rows of a list.
+pub(crate) fn window_draw_clip(_ui: &Ui) -> [f32; 4] {
+    let [mut minimum, mut maximum] = [imgui::sys::ImVec2 { x: 0., y: 0. }; 2];
     // The current window and its draw list remain live for the enclosing ImGui frame.
     unsafe {
-        imgui::sys::ImDrawList_GetClipRectMax(&mut maximum, imgui::sys::igGetWindowDrawList())
+        let list = imgui::sys::igGetWindowDrawList();
+        imgui::sys::ImDrawList_GetClipRectMin(&mut minimum, list);
+        imgui::sys::ImDrawList_GetClipRectMax(&mut maximum, list);
     };
-    maximum.y
+    [minimum.x, minimum.y, maximum.x, maximum.y]
+}
+
+/// Find the active draw-list clip bottom; example: align a label within the window clip.
+pub(crate) fn window_draw_clip_bottom(ui: &Ui) -> f32 {
+    window_draw_clip(ui)[3]
+}
+
+/// The left, top corner and the right, bottom corner of the window that is drawn now.
+pub(crate) fn window_bounds(ui: &imgui::Ui) -> [[f32; 2]; 2] {
+    let position = ui.window_pos();
+    let size = ui.window_size();
+    [position, [position[0] + size[0], position[1] + size[1]]]
 }

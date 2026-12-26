@@ -41,7 +41,12 @@ pub(crate) fn wire_add(
     let def = with_axis(sweep.apply(def)?, axis)?;
     let def = with_output(def, v, target)?;
     let def = def.with_thin_feature(profile.thin).map_err(refused)?;
-    let name = json_name(v, "Revolution");
+    let base = if def.is_surface() {
+        "RevolutionSrf"
+    } else {
+        "Revolution"
+    };
+    let name = json_name(v, base);
     Ok((name, PartFeatureDefinition::SketchRevolve(Box::new(def))))
 }
 

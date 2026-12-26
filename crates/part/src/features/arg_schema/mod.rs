@@ -33,7 +33,7 @@ pub(crate) const NO_ARGS: ArgTable = ArgTable {
 };
 
 /// `features.add` reads the name of the new feature for all kinds.
-const FEATURE_NAME: &str = "name";
+pub(crate) const FEATURE_NAME: &str = "name";
 
 impl ArgTable {
     /// The object that `features.list` gives in `schema`.

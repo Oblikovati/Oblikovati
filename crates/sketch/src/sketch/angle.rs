@@ -20,17 +20,41 @@ impl Sketch2D {
         lines: [SketchEntityId; 2],
         parameter: u64,
     ) -> Result<(), SketchError> {
-        let first = self.line(lines[0])?.endpoints;
-        let second = self.line(lines[1])?.endpoints;
-        let turn = self.angle_seed_turn(id, [first[0], first[1], second[0], second[1]])?;
+        self.add_sector_angle(id, lines, false, parameter)
+    }
+    /// The angle of one sector: with `supplement` the second line counts in its other direction.
+    /// Example: `sketch.add_sector_angle(id, [a, b], true, parameter)?`.
+    pub fn add_sector_angle(
+        &mut self,
+        id: SketchConstraintId,
+        lines: [SketchEntityId; 2],
+        supplement: bool,
+        parameter: u64,
+    ) -> Result<(), SketchError> {
+        let turn = self.angle_seed_turn(id, self.angle_points(lines, supplement)?)?;
         self.add_constraint(
             id,
             PlanarConstraint::Angle {
                 lines,
                 parameter,
                 turn,
+                supplement,
             },
         )
+    }
+    /// The start and the end of the two directions between which the angle is.
+    pub(super) fn angle_points(
+        &self,
+        lines: [SketchEntityId; 2],
+        supplement: bool,
+    ) -> Result<[SketchEntityId; 4], SketchError> {
+        let [a, b] = self.line(lines[0])?.endpoints;
+        let [c, d] = self.line(lines[1])?.endpoints;
+        Ok(if supplement {
+            [a, b, d, c]
+        } else {
+            [a, b, c, d]
+        })
     }
     /// Retain the turn around a shared vertex; example: `sketch.add_three_point_angle(id, vertex, [a, b], parameter)?`.
     pub fn add_three_point_angle(

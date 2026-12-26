@@ -44,16 +44,16 @@ fn model_select(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Erro
     if !is_add && !is_toggle {
         ws.selection.clear();
     }
-    for r in args.refs.unwrap_or_default() {
+    for r in selection_items(ws, args.refs)? {
         apply_select_ref(ws, doc_id, r, is_toggle);
     }
     encode_wire_reply(&selection_snapshot(ws))
 }
 
 fn apply_select_ref(ws: &mut WorkspaceState, doc_id: DocumentId, r: String, is_toggle: bool) {
-    let item = selection_item_from_ref(doc_id, r);
+    let item = SelectionItem::from_text(doc_id, r);
     if is_toggle {
-        let _ = ws.selection.toggle(item);
+        ws.selection.toggle(item);
     } else {
         let _ = ws.selection.add(item);
     }
@@ -66,7 +66,7 @@ fn model_clear_selection(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
 
 fn model_deselect(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: DeselectArgs = decode_wire_arguments(METHOD_MODEL_DESELECT, request)?;
-    let to_remove = args.refs.unwrap_or_default();
+    let to_remove = selection_items(ws, args.refs)?;
     let kept: Vec<SelectionItem> = ws
         .selection
         .items()
@@ -81,24 +81,16 @@ fn model_deselect(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Er
     encode_wire_reply(&selection_snapshot(ws))
 }
 
-fn selection_item_from_ref(doc_id: DocumentId, reference_key: String) -> SelectionItem {
-    let kind = if reference_key.starts_with("face/") {
-        SelectionKind::Face
-    } else if reference_key.starts_with("edge/") {
-        SelectionKind::Edge
-    } else if reference_key.starts_with("vertex/") {
-        SelectionKind::Vertex
-    } else if reference_key.starts_with("body/") {
-        SelectionKind::Body
-    } else {
-        SelectionKind::Any
+/// The item texts of the window for the references of an add-in.
+fn selection_items(ws: &WorkspaceState, refs: Option<Vec<String>>) -> Result<Vec<String>, Error> {
+    let refs = refs.unwrap_or_default();
+    let document = ws.active_document_id();
+    let Some(part) = document.and_then(|document| ws.require_part(document).ok()) else {
+        return Ok(refs);
     };
-    SelectionItem {
-        document: doc_id,
-        kind,
-        label: reference_key.clone(),
-        reference_key,
-    }
+    let part = part.document();
+    let items = part.sketches().selection_items(part.guid(), refs);
+    items.map_err(|cause| Error(cause.to_string()))
 }
 
 fn selection_snapshot(ws: &WorkspaceState) -> SelectionResult {

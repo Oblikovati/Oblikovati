@@ -13,7 +13,7 @@ use oblikovati_foundation::{
 };
 use oblikovati_parameters::ParameterCodec;
 use oblikovati_sketch::SketchCodec;
-use oblikovati_storage::RawDocumentPackage;
+use oblikovati_storage::{RawDocumentPackage, read_document_properties, write_document_properties};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_yaml_ng::{Mapping as YamlMapping, Value as YamlValue};
 use std::collections::BTreeMap;
@@ -42,6 +42,8 @@ impl AssemblyCodec {
         write_model_fields(&mut model, doc)?;
         pkg.root_mut()
             .insert("model".into(), YamlValue::Mapping(model));
+        write_document_properties(pkg.root_mut(), &doc.base().metadata().properties)
+            .map_err(|e| codec_err("properties", e))?;
         write_express_stream(pkg, doc.express_view())
     }
 
@@ -83,7 +85,8 @@ fn write_model_fields(model: &mut YamlMapping, doc: &AssemblyDocument) -> Result
     write_asset_overrides(model, doc.occurrence_asset_overrides())?;
     write_optional_vec(model, "patterns", doc.patterns())?;
     write_optional_vec(model, "relationships", doc.relationships())?;
-    write_optional_vec(model, "joints", doc.joints())
+    write_optional_vec(model, "joints", doc.joints())?;
+    crate::wire_state_codec::write(model, doc.wire_state())
 }
 
 fn require_assembly_type(pkg: &RawDocumentPackage) -> Result<(), DomainError> {
@@ -110,6 +113,7 @@ struct DecodedModel {
     patterns: Vec<crate::assembly_pattern::AssemblyPatternRecipe>,
     relationships: Vec<crate::assembly::AssemblyRelationshipRecipe>,
     joints: Vec<crate::assembly_joint::AssemblyJointRecipe>,
+    wire_state: crate::document_ops::AssemblyWireState,
     occurrence_assets: BTreeMap<u64, OccurrenceAssetOverride>,
 }
 
@@ -119,14 +123,18 @@ fn decode_restored_fields(
 ) -> Result<RestoredAssemblyFields, DomainError> {
     let m = decode_model_sections(&model_mapping(pkg))?;
     let s = decode_shared_sections(pkg)?;
-    let mut fields = build_restored_fields(
-        DocumentBase::new(id, pkg.manifest().display_name.clone()),
-        m,
-        s,
-    );
+    let mut fields = build_restored_fields(restored_base(id, pkg)?, m, s);
     fields.express_view = read_express_stream(pkg)?;
     fields.preserved_package = Some(pkg.clone());
     Ok(fields)
+}
+
+fn restored_base(id: DocumentId, pkg: &RawDocumentPackage) -> Result<DocumentBase, DomainError> {
+    let mut base = DocumentBase::new(id, pkg.manifest().display_name.clone());
+    base.metadata_mut().properties =
+        read_document_properties(pkg).map_err(|e| codec_err("properties", e))?;
+    base.mark_clean();
+    Ok(base)
 }
 
 fn decode_model_sections(model: &YamlMapping) -> Result<DecodedModel, DomainError> {
@@ -139,6 +147,7 @@ fn decode_model_sections(model: &YamlMapping) -> Result<DecodedModel, DomainErro
         patterns: read_optional_vec(model, "patterns")?,
         relationships: read_optional_vec(model, "relationships")?,
         joints: read_optional_vec(model, "joints")?,
+        wire_state: read_wire_state(model)?,
         occurrence_assets: read_asset_overrides(model)?,
     })
 }
@@ -156,6 +165,7 @@ fn build_restored_fields(
         patterns: m.patterns,
         relationships: m.relationships,
         joints: m.joints,
+        wire_state: m.wire_state,
         parameters: s.parameters,
         sketches: s.sketches,
         next_sketch_id: s.next_sketch_id,
@@ -315,6 +325,15 @@ fn read_ground_first(model: &YamlMapping) -> Result<bool, DomainError> {
     };
     flag.as_bool()
         .ok_or_else(|| codec_err("groundFirst", "boolean"))
+}
+
+/// The option for the first component has its own key, which the Go application also reads.
+fn read_wire_state(
+    model: &YamlMapping,
+) -> Result<crate::document_ops::AssemblyWireState, DomainError> {
+    let mut state = crate::wire_state_codec::read(model)?;
+    state.options.place_and_ground_first_component_at_origin = read_ground_first(model)?;
+    Ok(state)
 }
 
 fn read_asset_overrides(

@@ -2,7 +2,7 @@
 //! Authored drawing Slice operations defined by a view sketch in a related view.
 use super::{
     DrawingBaseViewDefinition, DrawingDocument, DrawingError, break_view::view_index,
-    validation::require_label,
+    validation::require_label, view_items::replace_named,
 };
 use serde::{Deserialize, Serialize};
 
@@ -21,6 +21,10 @@ pub struct DrawingSliceSpec {
 }
 
 impl DrawingSliceSpec {
+    pub(super) fn is_cut_by(&self, view: &str, sketch: &str) -> bool {
+        self.source_view == view && self.source_sketch == sketch
+    }
+
     /// Validate naming, related source view/sketch labels, and slice-line geometry.
     pub fn validate(&self) -> Result<(), DrawingError> {
         require_label("slice name", &self.name)?;
@@ -46,12 +50,6 @@ impl DrawingSliceSpec {
         }
         Ok(())
     }
-}
-
-/// Editable fields for updating an existing Slice operation in place.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct DrawingSliceEdit {
-    pub slice_whole_part: Option<bool>,
 }
 
 /// Return the next unused Slice name (`Slice1`, `Slice2`, ...) on `view`.
@@ -135,32 +133,19 @@ impl DrawingDocument {
         Ok(name)
     }
 
-    /// Update an existing Slice operation on `view_name` in place.
-    pub fn edit_view_slice(
+    /// Give a slice of a view new values. The name of `spec` tells which one changes.
+    /// Example: `drawing.replace_view_slice(0, "VIEW1", spec)?` with the name of a slice of the view.
+    pub fn replace_view_slice(
         &mut self,
         sheet_index: usize,
         view_name: &str,
-        slice_name: &str,
-        edit: DrawingSliceEdit,
+        spec: DrawingSliceSpec,
     ) -> Result<(), DrawingError> {
         let sheet = self.sheet_mut(sheet_index)?;
         let idx = view_index(sheet, view_name)?;
-        let entry = sheet.views[idx]
-            .slices
-            .iter_mut()
-            .find(|s| s.name == slice_name)
-            .ok_or_else(|| {
-                DrawingError(format!(
-                    "slice {slice_name:?}: not found on view {view_name:?}"
-                ))
-            })?;
-        let mut updated = entry.clone();
-        if let Some(whole) = edit.slice_whole_part {
-            updated.slice_whole_part = whole;
-        }
-        updated.validate()?;
-        *entry = updated;
-        Ok(())
+        spec.validate()?;
+        let items = &mut sheet.views[idx].slices;
+        replace_named(items, |item| &item.name, view_name, spec)
     }
 
     /// Delete an existing Slice operation from `view_name`.

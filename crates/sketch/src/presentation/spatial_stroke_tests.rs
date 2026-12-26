@@ -134,6 +134,10 @@ fn silhouette() -> SpatialSketchSilhouetteCurve {
             [[30., 0., 0.], [31., 0., 0.]],
             [[31., 0., 0.], [31., 1., 0.]],
         ],
+        arcs: vec![SpatialSilhouetteArc {
+            round: None,
+            path: vec![[31., 1., 0.], [30., 2., 0.], [30., 0., 0.]],
+        }],
         construction: false,
     }
 }
@@ -175,7 +179,9 @@ fn each_curve_is_drawn_through_its_own_geometry() {
     );
     assert!((helix[helix.len() - 1][2] - 4.).abs() < 1e-9);
     assert_eq!(path(15), included().samples);
-    let outline: Vec<_> = silhouette().segments.iter().map(|it| it.to_vec()).collect();
+    let lines = silhouette().segments.into_iter().map(Vec::from);
+    let arcs = silhouette().arcs.into_iter().map(|arc| arc.path);
+    let outline: Vec<_> = lines.chain(arcs).collect();
     assert_eq!(paths(&sketch, 16, 0.01), outline);
 }
 
@@ -203,7 +209,7 @@ fn the_batch_has_one_item_for_each_stroke_and_each_point() {
         .map(|point| (Some((SKETCH.0, point.id.0)), point.position))
         .collect();
     assert_eq!(dots.collect::<Vec<_>>(), expected);
-    assert_eq!(batch.items.len(), 5 + 8);
+    assert_eq!(batch.items.len(), 5 + 9);
 }
 
 fn document(editing: bool) -> DocumentSketches {

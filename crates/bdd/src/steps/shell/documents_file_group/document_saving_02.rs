@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-saving` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,12 +13,8 @@ fn dialog_navigation_folder_selected_without_opening(world: &mut BddWorld) {
 
 #[then("the file name field still displays the selected part file name")]
 #[then("the file name field still displays the part file name")]
-fn dialog_navigation_selected_name_retained(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part", "File", "Name"],
-        "dialog_navigation_selected_name_retained",
-    );
+fn dialog_navigation_selected_name_retained(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user clicks empty space in the file list")]
@@ -31,13 +28,19 @@ fn dialog_navigation_no_list_selection(world: &mut BddWorld) {
 }
 
 #[given("the file list is displayed in Details view")]
-#[then("the file list displays rows with name, modification date, type and size columns")]
 fn dialog_navigation_details_columns(world: &mut BddWorld) {
     ops::ensure_app_running(world);
     ops::assert_ui_contains_any(
         world,
         &["Name", "Type", "Size", "Details"],
         "dialog_navigation_details_columns",
+    );
+}
+
+#[then("the file list displays rows with name, modification date, type and size columns")]
+fn dialog_navigation_details_columns_2(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the file list displays rows with name, modification date, type and size columns",
     );
 }
 
@@ -48,17 +51,15 @@ fn dialog_navigation_activate_view(world: &mut BddWorld) {
 }
 
 #[then("the file list displays thumbnail tiles with names and file information")]
-fn dialog_navigation_tiles_shown(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["File"], "dialog_navigation_tiles_shown");
+fn dialog_navigation_tiles_shown(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the file list displays thumbnail tiles with names and file information",
+    );
 }
 
 #[then("the proposed file name and preview settings remain displayed")]
-fn dialog_navigation_name_and_preview_remain(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["File", "Preview", "Name"],
-        "dialog_navigation_name_and_preview_remain",
-    );
+fn dialog_navigation_name_and_preview_remain(_world: &mut BddWorld) {
+    expect::not_implemented("the proposed file name and preview settings remain displayed");
 }
 
 #[when("I choose the Details view shortcut")]
@@ -68,8 +69,8 @@ fn dialog_navigation_choose_details_shortcut(world: &mut BddWorld) {
 }
 
 #[then("the proposed file name remains displayed")]
-fn dialog_navigation_name_remains(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["File", "Name"], "dialog_navigation_name_remains");
+fn dialog_navigation_name_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the proposed file name remains displayed");
 }
 
 #[when("I select the existing part file")]
@@ -85,17 +86,15 @@ fn dialog_navigation_choose_save(world: &mut BddWorld) {
 }
 
 #[then("a confirmation identifies the existing file and asks whether to replace it")]
-fn dialog_navigation_replace_asked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["File"], "dialog_navigation_replace_asked");
+fn dialog_navigation_replace_asked(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a confirmation identifies the existing file and asks whether to replace it",
+    );
 }
 
 #[then("Save As remains open with the existing file name displayed")]
-fn dialog_navigation_save_as_remains(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Save As", "Open", "Save", "File"],
-        "dialog_navigation_save_as_remains",
-    );
+fn dialog_navigation_save_as_remains(_world: &mut BddWorld) {
+    expect::not_implemented("Save As remains open with the existing file name displayed");
 }
 
 #[then("the new unsaved part remains active")]
@@ -148,12 +147,8 @@ fn generated_part_save_assigned_output_path_absent(world: &mut BddWorld) {
 }
 
 #[then("the part file is written to its assigned output location")]
-fn generated_part_save_part_written_to_assigned_location(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part", "File"],
-        "generated_part_save_part_written_to_assigned_location",
-    );
+fn generated_part_save_part_written_to_assigned_location(_world: &mut BddWorld) {
+    expect::not_implemented("the part file is written to its assigned output location");
 }
 
 #[given(
@@ -198,7 +193,7 @@ fn native_fixtures_new_unsaved_metric_part(world: &mut BddWorld) {
 #[given("the user creates and finishes an empty sketch on the XY datum plane")]
 fn native_fixtures_finish_empty_sketch(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
-    ops::execute_command(world, "sketch.new2d");
+    ops::execute_command(world, "Sketch.Create2D");
 }
 
 #[given("the unsaved part containing that sketch is active")]
@@ -226,27 +221,15 @@ fn save_as_commands_expand_save_as(world: &mut BddWorld) {
 
 #[then("the menu offers Save As and Save Copy As")]
 fn save_as_commands_offers_save_as(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Save As", "Save Copy As", "Save", "Copy"],
-        "save_as_commands_offers_save_as",
-    );
+    expect::text_shown(world, &["Save As", "Save Copy As"]);
 }
 
 #[then("the submenu offers Save As and Save Copy As")]
 fn save_as_commands_save_as_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Save As", "Save Copy As", "Save", "Copy"],
-        "save_as_commands_save_as_rows",
-    );
+    expect::text_shown(world, &["Save As", "Save Copy As"]);
 }
 
 #[then("it offers Save Copy As Template and Pack and Go")]
 fn save_as_commands_offers_template(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Save Copy As", "Save", "Copy", "Template"],
-        "save_as_commands_offers_template",
-    );
+    expect::text_shown(world, &["Save Copy As Template", "Pack", "Go"]);
 }

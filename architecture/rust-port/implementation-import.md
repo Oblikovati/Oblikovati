@@ -44,6 +44,21 @@ STL meshes and STEP BRep solids into a Part document through Martensite's real
   - `crates/head/src/owner_import.rs` owns file inspection, live STEP preview,
     edit seeds, link suppression/restoration, and checkpointed commit.
 
+- **Current M50 path (`crates/part`):**
+  - `kernel/step_bodies.rs` reads STEP one time for each evaluation. Each solid,
+    and then each free surface shell, is one body of the feature (#4377). A file
+    with neither is refused by name.
+  - The name of a body comes from its `MANIFOLD_SOLID_BREP`, its
+    `SHELL_BASED_SURFACE_MODEL`, or its shell. The transfer results of the
+    reader connect the entity to the body, not the order of the entities. A body
+    without a name in the file gets a number (`Solid1`, `Srf1`). A name that the
+    user gives has priority; when the user clears it, the name of the file is
+    there again.
+  - `documents.import` gives a warning when the file has solids and surfaces,
+    because `solid` in the reply tells only about the first body.
+  - `kernel/stl_shape.rs` reads STL: the exact file length selects the binary
+    reader (#4420).
+
 ## Verification
 
 - Native Wayland BDD (`import-01`..`import-12`): 12/12 passed (66/66 steps) —

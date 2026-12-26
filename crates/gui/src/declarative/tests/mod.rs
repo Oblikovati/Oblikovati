@@ -1,39 +1,54 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Focused unit tests for declarative `oblikovati-command-core` GUI modules.
 
+mod action_rules;
+mod appearance_windows_tests;
 mod assembly_panels_tests;
+mod assembly_simplify_tests;
+mod asset_panel_tests;
+mod bom_window_tests;
 mod browser_rows_tests;
 mod chrome_tests;
+mod command_help_tests;
+mod command_search_sketch3d_tests;
+mod component_copies_tests;
+mod component_menu_tests;
+mod component_pattern_tests;
+mod conflict_analysis_tests;
 mod coverage_render_tests;
 mod drawing_panels_tests;
+mod drawing_table_rows_tests;
+mod motion_window_tests;
+mod overlay_colors_tests;
+mod panel_input_tests;
+mod panel_menu_tests;
+mod panel_preset_tests;
+mod panel_section_tests;
+mod panel_table_tests;
 mod panel_tests;
 mod part_panels_tests;
+mod preset_store_tests;
 mod prompt_prefs_tests;
+mod relationship_window_tests;
 mod shell_panels_tests;
 mod shell_tests;
 mod sketch3d_panels_tests;
 mod sketch_options_tests;
+mod style_editor_tests;
+mod table_editor_tests;
+mod window_place_tests;
 
 use super::*;
 use oblikovati_api::types::PART_RIBBON;
 use oblikovati_command_core::{
     BindableOperation, BindingScope, CommandAvailability, CommandCatalog, CommandDescriptor,
-    CustomViewId, InteractiveTool, KeyboardRouter, PanelControlSpec, PanelPreset, PanelSection,
-    PanelValue, PropertyPanelSpec, SelectorKind, ShortcutChord, ToolPick, ToolStepOutcome,
-    TriggerMode,
+    CustomViewId, InteractiveTool, KeyboardRouter, PanelControlSpec, PanelSection, PanelValue,
+    PropertyPanelSpec, SelectorKind, ShortcutChord, ToolPick, ToolStepOutcome, TriggerMode,
 };
 use oblikovati_foundation::Dimension;
 
 pub(super) fn full_test_panel_spec() -> PropertyPanelSpec {
     let mut spec = PropertyPanelSpec::new("Create.Extrude", "Extrude");
-    spec.presets.push(PanelPreset {
-        name: "10 mm Cut".into(),
-        values: vec![
-            ("distance".into(), PanelValue::Expression("10 mm".into())),
-            ("operation".into(), PanelValue::Choice("Cut".into())),
-            ("flip".into(), PanelValue::Toggle(true)),
-        ],
-    });
     spec.sections.push(PanelSection {
         id: "geometry".into(),
         title: "Input Geometry".into(),

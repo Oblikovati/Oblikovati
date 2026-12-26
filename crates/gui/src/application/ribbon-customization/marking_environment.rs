@@ -33,17 +33,6 @@ const SKETCH_SUB_ENVIRONMENTS: &[&str] = &[
     "Text",
 ];
 
-const SKETCH_3D_COMMANDS: &[(&str, &str)] = &[
-    ("Sketch3D.Line", "Line"),
-    ("Sketch3D.Bend", "Bend"),
-    ("Sketch3D.Arc", "Three Point Arc"),
-    ("edit.undo", "Undo"),
-    ("Sketch3D.Helix", "Helical Curve"),
-    ("Sketch3D.Dimension", "General Dimension"),
-    ("Sketch3D.Include", "Include Geometry"),
-    ("Sketch3D.Finish", "Finish 3D Sketch"),
-];
-
 const SKETCH_3D_SUB_ENVIRONMENTS: &[&str] = &[
     "3D Line, 3D Arc",
     "3D Point",
@@ -68,7 +57,10 @@ pub(super) fn selector(ui: &Ui, selected: &mut Environment) -> bool {
         .iter()
         .find_map(|(label, choice)| (*choice == Some(*selected)).then_some(*label));
     ui.set_next_item_width(190.);
-    let Some(_menu) = ui.begin_combo("Environment", preview.unwrap_or("2D Sketch")) else {
+    let Some(_menu) = ui
+        .drop_list("Environment", preview.unwrap_or("2D Sketch"))
+        .open()
+    else {
         return false;
     };
     for (label, choice) in CHOICES {
@@ -84,17 +76,10 @@ pub(super) fn selector(ui: &Ui, selected: &mut Environment) -> bool {
         if choice.is_none()
             && ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
         {
-            ui.tooltip_text("This marking menu is unavailable in this build.");
+            ui.tip_text("This marking menu is unavailable in this build.");
         }
     }
     true
-}
-
-pub(super) fn commands(environment: Environment) -> Vec<(&'static str, &'static str)> {
-    match environment {
-        types::SKETCH3_D_ENVIRONMENT => SKETCH_3D_COMMANDS.to_vec(),
-        _ => Vec::new(),
-    }
 }
 
 pub(super) fn sub_environment_selector(ui: &Ui, environment: Environment) -> bool {
@@ -105,11 +90,11 @@ pub(super) fn sub_environment_selector(ui: &Ui, environment: Environment) -> boo
     };
     let _disabled = ui.begin_disabled(choices.is_empty());
     ui.set_next_item_width(190.);
-    let Some(_menu) = ui.begin_combo_with_flags(
-        "Sub-Environment",
-        "None Selected",
-        ComboBoxFlags::HEIGHT_LARGEST,
-    ) else {
+    let Some(_menu) = ui
+        .drop_list("Sub-Environment", "None Selected")
+        .flags(ComboBoxFlags::HEIGHT_LARGEST)
+        .open()
+    else {
         return false;
     };
     for &label in choices {
@@ -120,7 +105,7 @@ pub(super) fn sub_environment_selector(ui: &Ui, environment: Environment) -> boo
             .build();
         if !selected && ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
         {
-            ui.tooltip_text("This sub-environment has no editable marking menu.");
+            ui.tip_text("This sub-environment has no editable marking menu.");
         }
     }
     true

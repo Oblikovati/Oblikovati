@@ -13,15 +13,10 @@ pub(super) fn draw(
     view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    muted_item(ui, "Repeat Simplify");
+    muted_menu_item(ui, "Repeat Simplify");
     muted_menu_item_shortcut(ui, "Select Other...", "Ctrl+A");
     ui.separator();
     file_location_item(ui, state, actions);
-    let has_doc_folder = state
-        .document
-        .map(GuiShellAction::OpenDocumentFolder)
-        .is_some_and(|action| action.enabled(state));
-    crate::accessibility::record_list_item(ui, "Open File Location", has_doc_folder);
     if crate::accessibility::menu_item_enabled(ui, "Copy File Path", browser.path.is_some()) {
         ui.set_clipboard_text(browser.path.as_deref().unwrap_or_default());
     }
@@ -29,11 +24,11 @@ pub(super) fn draw(
     ui.separator();
     muted_menu_item_shortcut(ui, "Create Drawing View", "Alt+C");
     muted_menu_item_shortcut(ui, "Create Presentation", "Alt+P");
-    muted_item(ui, "Open Drawing");
-    muted_item(ui, "Open Presentation");
+    muted_menu_item(ui, "Open Drawing");
+    muted_menu_item(ui, "Open Presentation");
     ui.separator();
-    muted_item(ui, "Create New Folder");
-    muted_item(ui, "Purge Unused");
+    muted_menu_item(ui, "Create New Folder");
+    muted_menu_item(ui, "Purge Unused");
     ui.separator();
     action_menu_item_shortcut(
         ui,
@@ -43,7 +38,7 @@ pub(super) fn draw(
         GuiShellAction::Command("Inspect.Measure"),
         actions,
     );
-    muted_item(ui, "Create Note");
+    muted_menu_item(ui, "Create Note");
     ui.separator();
     if crate::accessibility::menu_item(ui, "Expand All Children") {
         view.set_expansion(true);
@@ -59,12 +54,7 @@ pub(super) fn draw(
         GuiShellAction::OpenIProperties,
         actions,
     );
-    muted_item(ui, "How To");
-}
-
-fn muted_item(ui: &Ui, label: &str) {
-    muted_menu_item(ui, label);
-    crate::accessibility::record_list_item(ui, label, false);
+    muted_menu_item(ui, "How To");
 }
 
 fn muted_menu_item_shortcut(ui: &Ui, label: &str, shortcut: &str) {
@@ -75,7 +65,7 @@ fn muted_menu_item_shortcut(ui: &Ui, label: &str, shortcut: &str) {
         .build();
     crate::accessibility::record_list_item(ui, &format!("{label} ({shortcut})"), false);
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text("This command is not available in this build.");
+        ui.tip_text("This command is not available in this build.");
     }
 }
 

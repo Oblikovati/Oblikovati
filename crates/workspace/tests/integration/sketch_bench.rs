@@ -37,6 +37,12 @@ impl SketchBench {
         bench
     }
 
+    /// The identity of the sketch, which its reference texts and tool fields use.
+    pub fn sketch_id(&self) -> u64 {
+        let identity = self.workspace.sketch_at_wire_index(self.sketch);
+        identity.expect("the sketch of the bench")
+    }
+
     pub fn open() -> Self {
         let mut bench = Self::new();
         bench.ok(METHOD_SKETCH_EDIT, json!({"sketchIndex": bench.sketch}));
@@ -56,16 +62,21 @@ impl SketchBench {
             .unwrap_or_else(|cause| panic!("{method} {body}: {cause}"))
     }
 
-    /// Add an entity through the API and return its identity; plain numbers are millimetres.
+    /// Add an entity through the API and return its identity; plain numbers are centimetres.
     pub fn add(&mut self, kind: &str, fields: Value) -> u64 {
+        self.add_with_points(kind, fields).0
+    }
+
+    /// The identity of a new entity, and those of its defining points.
+    pub fn add_with_points(&mut self, kind: &str, fields: Value) -> (u64, Vec<u64>) {
         let mut body = json!({"sketchIndex": self.sketch, "kind": kind});
         for (key, value) in fields.as_object().expect("entity fields") {
             body[key] = value.clone();
         }
-        self.ok(METHOD_SKETCH_ADD_ENTITY, body);
-        let rows = self.entities();
-        let same_kind = rows.iter().rev().find(|row| row["kind"] == kind);
-        same_kind.expect("new entity")["id"].as_u64().expect("id")
+        let created = self.ok(METHOD_SKETCH_ADD_ENTITY, body);
+        let points = created["pointIds"].as_array().expect("points").iter();
+        let points = points.map(|id| id.as_u64().expect("id")).collect();
+        (created["entityId"].as_u64().expect("id"), points)
     }
 
     pub fn entities(&mut self) -> Vec<Value> {

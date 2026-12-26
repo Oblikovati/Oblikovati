@@ -12,6 +12,7 @@ use crate::{
         },
         dag::NotApplicableEntry,
         facade::check_facade_file,
+        function_limits::{FunctionCensus, is_test_function},
         rules::CrateRule,
     },
     process::BuildResult,
@@ -35,6 +36,7 @@ pub(crate) struct CrateAstSummary {
     pub(crate) referenced_methods: BTreeSet<String>,
     pub(crate) has_native_windowing: bool,
     pub(crate) violations: Vec<String>,
+    pub(crate) functions: FunctionCensus,
 }
 
 pub(crate) fn inspect_crate_sources(
@@ -155,6 +157,18 @@ impl<'a> SourceVisitor<'a> {
             surface_ctx: None,
         }
     }
+
+    fn count_function(
+        &mut self,
+        attributes: (&[Attribute], &syn::Visibility),
+        code: (&syn::Signature, &syn::Block),
+    ) {
+        if !self.in_cfg_test {
+            let functions = &mut self.summary.functions;
+            functions.record(self.file_path, attributes, code);
+        }
+    }
+
     fn check_legacy_bridge(&mut self, target: Option<String>, verb: &str) {
         if let Some(target) = target {
             self.summary.violations.push(format!(
@@ -238,7 +252,8 @@ impl<'ast> Visit<'ast> for SourceVisitor<'_> {
 
     fn visit_item_fn(&mut self, node: &'ast ItemFn) {
         let prev = self.in_cfg_test;
-        self.in_cfg_test = prev || has_cfg_test(&node.attrs);
+        self.in_cfg_test = prev || is_test_function(&node.attrs);
+        self.count_function((&node.attrs, &node.vis), (&node.sig, &node.block));
         visit::visit_item_fn(self, node);
         self.in_cfg_test = prev;
     }
@@ -247,7 +262,7 @@ impl<'ast> Visit<'ast> for SourceVisitor<'_> {
         let prev_test = self.in_cfg_test;
         let prev_slice = self.slice_ctx.clone();
         self.in_cfg_test = prev_test || has_cfg_test(&node.attrs);
-        if let Some((_, trait_path, _)) = &node.trait_
+        if let Some((trait_path, _)) = &node.trait_
             && is_slice_trait(trait_path)
         {
             self.slice_ctx = extract_type_ident(&node.self_ty);
@@ -261,6 +276,7 @@ impl<'ast> Visit<'ast> for SourceVisitor<'_> {
         let prev_test = self.in_cfg_test;
         let prev_surface = self.surface_ctx.clone();
         self.in_cfg_test = prev_test || has_cfg_test(&node.attrs);
+        self.count_function((&node.attrs, &node.vis), (&node.sig, &node.block));
         self.surface_ctx = Some(node.sig.ident.to_string());
         visit::visit_impl_item_fn(self, node);
         self.in_cfg_test = prev_test;

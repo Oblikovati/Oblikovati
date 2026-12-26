@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Declarative bounded-context panel and shell-action dispatch for [`DesktopRuntime`].
 
-use super::DesktopRuntime;
-use oblikovati_command_core::ToolLaunchMode;
+use super::{DesktopRuntime, model_item::ModelItem};
+use oblikovati_command_core::{SelectorKind, ToolLaunchMode};
+use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::{DrawingPanelKind, GuiOriginPlaneKind, GuiShellAction};
 use oblikovati_workspace::DocumentFiles;
 
@@ -11,7 +12,7 @@ const SKETCH_MOVE: &str = "Sketch.Move";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_open_declarative_panel(&mut self, command_id: &str) -> Result<bool, String> {
-        if self.try_open_doc_or_part_panel(command_id) {
+        if self.start_sheet_command(command_id)? || self.try_open_doc_or_part_panel(command_id) {
             return Ok(true);
         }
         self.try_sketch_or_shading_command(command_id)
@@ -50,6 +51,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.toggle_surface_shading(mode)?;
             return Ok(true);
         }
+        if command_id == super::surface_shading::CURVATURE_COMB {
+            self.toggle_curvature_combs()?;
+            return Ok(true);
+        }
         Ok(false)
     }
 
@@ -57,12 +62,64 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_canvas_shell_action(&mut self, action: &GuiShellAction) -> bool {
         if let Some(plane) = sketch_plane_from_shell_action(action) {
             self.start_sketch_or_status(&plane);
-        } else if let Some(kind) = drawing_panel_from_shell_action(action) {
-            self.open_drawing_panel(kind, ToolLaunchMode::Create);
+        } else if let GuiShellAction::StartSketchAt {
+            pixel,
+            origin_plane,
+            ..
+        } = action
+        {
+            self.start_sketch_at(*pixel, *origin_plane);
         } else {
             return false;
         }
         true
+    }
+
+    /// The window ignores the choice of a sketch plane in a document that has no sketches, thus
+    /// a typed command must tell the reason.
+    pub(super) fn require_sketch_owner(&self, action: &GuiShellAction) -> Result<(), String> {
+        let needs_owner = matches!(
+            action,
+            GuiShellAction::ChooseSketchPlane | GuiShellAction::ChooseSketchPlaneForExtrude
+        );
+        let kind = self
+            .workspace
+            .active_document()
+            .map(|document| document.kind());
+        match kind {
+            Some(DocumentKind::Part | DocumentKind::Assembly) => Ok(()),
+            _ if !needs_owner => Ok(()),
+            other => Err(format!(
+                "Start 2D Sketch: expected an open part or assembly, got {other:?}"
+            )),
+        }
+    }
+
+    /// The face below the pointer hides an origin plane, thus the face has priority.
+    fn start_sketch_at(&mut self, pixel: [i32; 2], origin: Option<GuiOriginPlaneKind>) {
+        let face = match self.is_active_kind(DocumentKind::Assembly) {
+            // An origin plane comes from the window, with the name that a sketch needs.
+            true => self
+                .item_at(SelectorKind::WorkPlane, pixel)
+                .map(|item| item.filter(|it| ModelItem::of(it).component_path().is_some())),
+            false => self
+                .pick_surface_at(pixel)
+                .map(|pick| pick.map(|found| format!("face:{}", found.face_key))),
+        };
+        let face = match face {
+            Ok(face) => face,
+            Err(error) => {
+                self.status_message = error;
+                return;
+            }
+        };
+        match face.or(origin.map(|kind| origin_plane_name(kind).to_owned())) {
+            Some(plane) => self.start_sketch_or_status(&plane),
+            None => {
+                self.status_message =
+                    "No face or plane at this point. Select a planar face.".into();
+            }
+        }
     }
 
     fn start_sketch_or_status(&mut self, plane: &str) {
@@ -97,7 +154,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let created: oblikovati_api::wire::CreateSketchResult = serde_json::from_slice(&reply)
             .map_err(|err| format!("start_sketch_on_plane {plane:?}: decode error: {err}"))?;
         let _ = self.sync_display_from_workspace()?;
-        self.status_message = format!("Started sketch on {plane}");
+        let place = plane.split(':').next().unwrap_or(plane);
+        self.status_message = format!("Started sketch on {place}");
         self.face_opened_sketch();
         Ok(created.sketch_index)
     }
@@ -114,12 +172,6 @@ fn origin_plane_name(kind: GuiOriginPlaneKind) -> &'static str {
 fn sketch_plane_from_shell_action(action: &GuiShellAction) -> Option<String> {
     match action {
         GuiShellAction::StartSketchOn(origin) => Some(origin_plane_name(*origin).to_owned()),
-        GuiShellAction::StartSketchAt {
-            origin_plane: Some(origin),
-            ..
-        } => Some(origin_plane_name(*origin).to_owned()),
         _ => None,
     }
 }
-
-use super::drawing_canvas::drawing_panel_from_shell_action;

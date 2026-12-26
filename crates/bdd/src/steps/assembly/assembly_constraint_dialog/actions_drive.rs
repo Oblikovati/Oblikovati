@@ -6,6 +6,7 @@ use super::{
     state::{find_constraint_by_kind, last_browser_relationship},
     wire_ops::{commit_constraint_wire, redo_wire, solve_and_refresh_wire, undo_wire},
 };
+use crate::steps::assembly::geometry_refs::{FACING_SIDE, Y_EDGE};
 use crate::{steps::assembly::helpers::wait_for_widget, world::BddWorld};
 
 pub(super) fn create_origin_constraint(
@@ -29,9 +30,9 @@ pub(super) fn create_face_angle(
         "Angle",
         solution,
         angle_deg,
-        "Face:1",
-        "Face:2",
-        third_edge.unwrap_or("EdgeX"),
+        FACING_SIDE,
+        FACING_SIDE,
+        third_edge.unwrap_or(Y_EDGE),
     )
 }
 
@@ -121,11 +122,23 @@ pub(super) fn drive_set_end(world: &mut BddWorld, text: &str) {
 }
 
 pub(super) fn drive_play_forward(world: &mut BddWorld) {
-    click_widget_live(world, ">");
+    let button = drive_button(world, ">", "Play Forward");
+    click_widget_live(world, button);
+}
+
+/// The Drive window of a joint has different names for its buttons.
+fn drive_button(world: &BddWorld, constraint: &'static str, joint: &'static str) -> &'static str {
+    let dialog = world.assembly.active_dialog.as_deref();
+    if dialog == Some("Drive Joint") {
+        joint
+    } else {
+        constraint
+    }
 }
 
 pub(super) fn drive_play_backward(world: &mut BddWorld) {
-    click_widget_live(world, "<");
+    let button = drive_button(world, "<", "Play Reverse");
+    click_widget_live(world, button);
 }
 
 pub(super) fn drive_go_end(world: &mut BddWorld) {

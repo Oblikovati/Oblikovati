@@ -20,7 +20,7 @@ fn plan_and_commit_move_enforce_prompt_policy_dimension_and_geometric_approvals(
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = DragTestGuids(300);
     let (sketch_index, pts) =
-        setup_fixed_horizontal_line(&mut ws, &mut guids, [10.0, 0.0], [50.0, 0.0]);
+        setup_fixed_horizontal_line(&mut ws, &mut guids, [1.0, 0.0], [5.0, 0.0]);
     let _: serde_json::Value = call_wire(
         &mut ws,
         &mut guids,
@@ -44,7 +44,7 @@ fn plan_and_commit_move_enforce_prompt_policy_dimension_and_geometric_approvals(
         &PlanSketchMoveArgs {
             sketch_index,
             entities: Some(vec![pts[1]]),
-            vector: Some(vec![20.0, 0.0]),
+            vector: Some(vec![2.0, 0.0]),
             dimension_policy: SKETCH_MOVE_DIMENSION_PROMPT,
             geometric_policy: SKETCH_MOVE_GEOMETRIC_NEVER,
         },
@@ -98,7 +98,7 @@ fn plan_and_commit_move_enforce_prompt_policy_dimension_and_geometric_approvals(
         &PlanSketchMoveArgs {
             sketch_index,
             entities: Some(vec![pts[0]]),
-            vector: Some(vec![0.0, 10.0]),
+            vector: Some(vec![0.0, 1.0]),
             dimension_policy: SKETCH_MOVE_DIMENSION_NEVER,
             geometric_policy: SKETCH_MOVE_GEOMETRIC_PROMPT,
         },

@@ -1,71 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Declarative Marking Menu and Customize views backed directly by `CommandCatalog` and `KeyboardRouter`.
+//! The declarative Customize view of the `KeyboardRouter` and the Quick Access Toolbar.
 
 use super::{DeclarativeGuiEvent, DeclarativeQuickAccess};
 use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
-use oblikovati_api::wire::MarkingMenuView;
-use oblikovati_command_core::{CommandCatalog, KeyboardRouter, ShortcutChord};
+use oblikovati_command_core::{KeyboardRouter, ShortcutChord};
 use std::collections::BTreeMap;
-
-/// One resolved radial sector on a declarative 8-sector Marking Menu.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MarkingSectorEntry {
-    pub sector: usize,
-    pub command_id: String,
-    pub display_name: String,
-    pub enabled: bool,
-}
-
-/// Declarative Marking Menu resolved directly from [`CommandCatalog`] and canonical [`MarkingMenuView`].
-pub struct DeclarativeMarkingMenu;
-
-impl DeclarativeMarkingMenu {
-    /// Resolve radial sectors from canonical `view` against `catalog`.
-    pub fn resolve_sectors(
-        catalog: &CommandCatalog,
-        view: &MarkingMenuView,
-    ) -> Vec<MarkingSectorEntry> {
-        let state = catalog.catalog_state();
-        view.quadrants
-            .as_deref()
-            .unwrap_or_default()
-            .iter()
-            .enumerate()
-            .filter_map(|(sector, item)| {
-                let desc = catalog.resolve_id_or_alias(&item.command_id)?;
-                Some(MarkingSectorEntry {
-                    sector,
-                    command_id: desc.id.clone(),
-                    display_name: desc.display_name.clone(),
-                    enabled: desc.is_enabled_for(&state),
-                })
-            })
-            .collect()
-    }
-
-    /// Draw the resolved marking menu entries inside an active ImGui popup.
-    pub fn draw_popup(
-        ui: &Ui,
-        popup_id: &str,
-        catalog: &CommandCatalog,
-        view: &MarkingMenuView,
-        events: &mut Vec<DeclarativeGuiEvent>,
-    ) {
-        let Some(_popup) = ui.begin_popup(popup_id) else {
-            return;
-        };
-        for entry in Self::resolve_sectors(catalog, view) {
-            if ui
-                .menu_row_config(format!("{}##mm-{}", entry.display_name, entry.sector))
-                .enabled(entry.enabled)
-                .build()
-            {
-                events.push(DeclarativeGuiEvent::ExecuteCommand(entry.command_id));
-            }
-        }
-    }
-}
 
 /// One searchable row in the declarative Customize view.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -156,8 +96,9 @@ impl DeclarativeCustomize {
         ui.set_next_item_width(240.);
         ui.input_text("Filter Commands##cust-filter", &mut self.filter)
             .build();
+        crate::accessibility::record_input(ui, "Filter Commands", &self.filter, true);
         if let Some(err) = &self.rebind_error {
-            ui.text_colored([0.95, 0.36, 0.36, 1.0], err);
+            ui.colored_text([0.95, 0.36, 0.36, 1.0], err);
         }
         ui.separator();
         for (idx, row) in self.rows(router, qat).iter().enumerate() {
@@ -183,13 +124,15 @@ impl DeclarativeCustomize {
             .input_text(format!("##chord-{idx}"), draft)
             .enter_returns_true(true)
             .build();
+        let caption = format!("{} shortcut", row.display_name);
+        crate::accessibility::record_input(ui, &caption, draft, true);
         let next_raw = draft.clone();
         ui.same_line();
-        if entered || ui.small_button(format!("Bind##bind-{idx}")) {
+        if entered || ui.small_push_button(format!("Bind##bind-{idx}")) {
             let _ = self.submit_rebind(&row.operation_id, &next_raw, events);
         }
         ui.same_line();
-        if ui.small_button(format!("Clear##clr-{idx}")) {
+        if ui.small_push_button(format!("Clear##clr-{idx}")) {
             self.chord_drafts
                 .insert(row.operation_id.clone(), String::new());
             let _ = self.submit_rebind(&row.operation_id, "", events);
@@ -210,7 +153,7 @@ fn draw_qat_pin_button(
     } else {
         format!("Pin QAT##pin-{idx}")
     };
-    if !ui.small_button(&label) {
+    if !ui.small_push_button(&label) {
         return;
     }
     let event = if row.pinned_to_qat {

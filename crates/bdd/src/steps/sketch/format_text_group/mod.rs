@@ -26,6 +26,7 @@ mod measure_entity_picking;
 mod ops;
 mod precise_input_a;
 mod precise_input_b;
+pub(super) mod precise_tool;
 mod shared_tool_lifecycle_a;
 mod shared_tool_lifecycle_b;
 mod sketch_doctor_a;
@@ -36,3 +37,5 @@ mod sketch_visibility;
 mod snap_to_grid_a;
 mod snap_to_grid_b;
 mod snap_to_grid_c;
+
+pub(crate) use precise_tool::typed_point_returned;

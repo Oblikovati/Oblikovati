@@ -16,16 +16,16 @@ use oblikovati_api::{
         FLAT_BACKSIDE_PIVOT_LEFT_VIEW_ORIENTATION, FLAT_BACKSIDE_PIVOT_RIGHT_VIEW_ORIENTATION,
         FLAT_BACKSIDE_PIVOT180_VIEW_ORIENTATION, FLAT_BACKSIDE_VIEW_ORIENTATION,
         FLAT_PIVOT_LEFT_VIEW_ORIENTATION, FLAT_PIVOT_RIGHT_VIEW_ORIENTATION,
-        FLAT_PIVOT180_VIEW_ORIENTATION, FRONT_VIEW_ORIENTATION, HIDDEN_EDGE_RENDERING,
-        ILLUSTRATION_RENDERING, ISO_BOTTOM_LEFT_VIEW_ORIENTATION,
-        ISO_BOTTOM_RIGHT_VIEW_ORIENTATION, ISO_TOP_LEFT_VIEW_ORIENTATION,
-        ISO_TOP_RIGHT_VIEW_ORIENTATION, LEFT_VIEW_ORIENTATION, MONOCHROME_RENDERING,
-        ORTHOGRAPHIC_PROJECTION, PERSPECTIVE_PROJECTION, PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION,
-        Point, ProjectionTypeEnum, REALISTIC_RENDERING, RIGHT_VIEW_ORIENTATION,
-        SAVED_CAMERA_VIEW_ORIENTATION, SHADED_RENDERING, SHADED_WITH_EDGES_RENDERING,
-        SHADED_WITH_HIDDEN_EDGES_RENDERING, TECHNICAL_ILLUSTRATION_RENDERING, TOP_VIEW_ORIENTATION,
-        Vector, ViewOrientationTypeEnum, WATERCOLOR_RENDERING, WIREFRAME_NO_HIDDEN_EDGES,
-        WIREFRAME_RENDERING, WIREFRAME_WITH_HIDDEN_EDGES_RENDERING,
+        FLAT_PIVOT180_VIEW_ORIENTATION, FRONT_VIEW_ORIENTATION, ILLUSTRATION_RENDERING,
+        ISO_BOTTOM_LEFT_VIEW_ORIENTATION, ISO_BOTTOM_RIGHT_VIEW_ORIENTATION,
+        ISO_TOP_LEFT_VIEW_ORIENTATION, ISO_TOP_RIGHT_VIEW_ORIENTATION, LEFT_VIEW_ORIENTATION,
+        MONOCHROME_RENDERING, NO_GROUND_SHADOW, ORTHOGRAPHIC_PROJECTION, PERSPECTIVE_PROJECTION,
+        PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION, Point, ProjectionTypeEnum, REALISTIC_RENDERING,
+        RIGHT_VIEW_ORIENTATION, SAVED_CAMERA_VIEW_ORIENTATION, SHADED_RENDERING,
+        SHADED_WITH_EDGES_RENDERING, SHADED_WITH_HIDDEN_EDGES_RENDERING,
+        TECHNICAL_ILLUSTRATION_RENDERING, TOP_VIEW_ORIENTATION, Vector, ViewOrientationTypeEnum,
+        WATERCOLOR_RENDERING, WIREFRAME_NO_HIDDEN_EDGES, WIREFRAME_RENDERING,
+        WIREFRAME_WITH_HIDDEN_EDGES_RENDERING,
     },
     wire::*,
 };
@@ -36,7 +36,8 @@ use oblikovati_storage::DocumentFiles;
 // tol:numerical — minimum squared norm for non-degenerate camera look and up vectors.
 const CAMERA_VECTOR_SQ_TOL: f64 = 1.0e-18;
 
-const ALL_DISPLAY_MODES: [(DisplayModeEnum, &str); 12] = [
+/// The modes that the view can show.
+const DISPLAY_MODES: [(DisplayModeEnum, &str); 7] = [
     (SHADED_RENDERING, "Shaded"),
     (SHADED_WITH_EDGES_RENDERING, "Shaded with Edges"),
     (
@@ -49,11 +50,14 @@ const ALL_DISPLAY_MODES: [(DisplayModeEnum, &str); 12] = [
         WIREFRAME_WITH_HIDDEN_EDGES_RENDERING,
         "Wireframe with Hidden Edges",
     ),
-    (HIDDEN_EDGE_RENDERING, "Hidden Edge"),
+    (MONOCHROME_RENDERING, "Monochrome"),
+];
+
+/// The modes of the contract that need shading that the view does not have.
+const REFUSED_DISPLAY_MODES: [(DisplayModeEnum, &str); 4] = [
     (REALISTIC_RENDERING, "Realistic"),
     (ILLUSTRATION_RENDERING, "Illustration"),
     (TECHNICAL_ILLUSTRATION_RENDERING, "Technical Illustration"),
-    (MONOCHROME_RENDERING, "Monochrome"),
     (WATERCOLOR_RENDERING, "Watercolor"),
 ];
 
@@ -113,20 +117,27 @@ fn dispatch_catalog(
 
 fn execute_command(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: ExecuteCommandArgs = decode_wire_arguments(METHOD_COMMANDS_EXECUTE, request)?;
-    ws.events_mut().publish(DomainEvent::CommandStarted {
-        command_id: args.id.clone(),
-    });
-    let outcome = ws
-        .catalog()
-        .execute(&args)
-        .map(|_| ())
-        .map_err(|cause| Error(format!("commands.execute: {cause}")));
-    ws.events_mut().publish(DomainEvent::CommandEnded {
-        command_id: args.id.clone(),
-        committed: outcome.is_ok(),
-    });
-    outcome?;
+    ws.run_catalog_command(&args)?;
     ok_reply()
+}
+
+impl WorkspaceState {
+    /// Check a command of the catalog and tell the subscribers about its start and its end.
+    pub(crate) fn run_catalog_command(&mut self, args: &ExecuteCommandArgs) -> Result<(), Error> {
+        self.events_mut().publish(DomainEvent::CommandStarted {
+            command_id: args.id.clone(),
+        });
+        let outcome = self
+            .catalog()
+            .execute(args)
+            .map(|_| ())
+            .map_err(|cause| Error(format!("commands.execute: {cause}")));
+        self.events_mut().publish(DomainEvent::CommandEnded {
+            command_id: args.id.clone(),
+            committed: outcome.is_ok(),
+        });
+        outcome
+    }
 }
 
 fn ui_search(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -214,12 +225,8 @@ fn view_get_display_mode(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
 
 fn view_set_display_mode(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetDisplayModeArgs = decode_wire_arguments(METHOD_VIEW_SET_DISPLAY_MODE, request)?;
-    let name = display_mode_name(args.mode).ok_or_else(|| {
-        Error(format!(
-            "view.setDisplayMode: unknown DisplayModeEnum {}",
-            args.mode.0
-        ))
-    })?;
+    let name = display_mode_name(args.mode)
+        .ok_or_else(|| refused_display_mode(METHOD_VIEW_SET_DISPLAY_MODE, args.mode))?;
     ws.set_display_mode(args.mode);
     encode_wire_reply(&DisplayModeView {
         mode: args.mode,
@@ -227,9 +234,40 @@ fn view_set_display_mode(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<
     })
 }
 
+fn refused_display_mode(method: &str, mode: DisplayModeEnum) -> Error {
+    let known = REFUSED_DISPLAY_MODES.iter().find(|(one, _)| *one == mode);
+    Error(known.map_or_else(
+        || format!("{method}: unknown DisplayModeEnum {}", mode.0),
+        |(_, name)| format!("{method}: {name:?} is not supported yet"),
+    ))
+}
+
+/// Check the first look of a new window.
+pub(super) fn check_new_window(
+    method: &str,
+    (mode, projection): (DisplayModeEnum, ProjectionTypeEnum),
+) -> Result<(), Error> {
+    if display_mode_name(mode).is_none() {
+        return Err(refused_display_mode(method, mode));
+    }
+    let projections = [
+        ORTHOGRAPHIC_PROJECTION,
+        PERSPECTIVE_PROJECTION,
+        PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION,
+    ];
+    if projections.contains(&projection) {
+        return Ok(());
+    }
+    let known = projections.map(|one| one.0);
+    Err(Error(format!(
+        "{method}: newWindowProjection {}: expected one of {known:?}",
+        projection.0
+    )))
+}
+
 fn view_list_display_modes(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
     let active_mode = ws.display_mode();
-    let modes = ALL_DISPLAY_MODES
+    let modes = DISPLAY_MODES
         .iter()
         .map(|&(mode, name)| DisplayModeInfo {
             mode,
@@ -238,6 +276,22 @@ fn view_list_display_modes(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
         })
         .collect();
     encode_wire_reply(&ListDisplayModesResult { modes: Some(modes) })
+}
+
+/// The view has only the shadow of a face on another face, with a sharp border.
+fn refuse_missing_shadows(shadows: &ShadowSettings) -> Result<(), Error> {
+    let ground = shadows.ground_shadow;
+    let missing = [
+        ("groundShadow", ground.0 != 0 && ground != NO_GROUND_SHADOW),
+        ("ambientShadows", shadows.ambient_shadows),
+        ("softness", shadows.softness > 0.0),
+    ];
+    let Some((name, _)) = missing.into_iter().find(|(_, asked)| *asked) else {
+        return Ok(());
+    };
+    Err(Error(format!(
+        "view.setShadows: {name} is not supported yet: expected only objectShadows and density"
+    )))
 }
 
 fn view_set_shadows(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -254,6 +308,7 @@ fn view_set_shadows(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, 
             shadows.softness
         )));
     }
+    refuse_missing_shadows(&shadows)?;
     ws.set_shadows(shadows.clone());
     encode_wire_reply(&shadows)
 }
@@ -273,7 +328,7 @@ pub(super) fn camera_view_from(ws: &WorkspaceState) -> CameraView {
 }
 
 fn display_mode_name(mode: DisplayModeEnum) -> Option<&'static str> {
-    ALL_DISPLAY_MODES
+    DISPLAY_MODES
         .iter()
         .find(|&&(m, _)| m == mode)
         .map(|&(_, name)| name)

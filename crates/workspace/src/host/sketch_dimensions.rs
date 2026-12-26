@@ -75,7 +75,7 @@ fn apply_rectangle(
     constrain_rect_loop(doc, &mut geom, pts, [w_param, h_param])?;
     doc.replace_sketch_geometry(sketch_id, geom)?;
     Ok(SketchRectangleResult {
-        sketch_index: sketch_id.0 as i64,
+        sketch_index: args.sketch_index,
         profiles: 1,
     })
 }

@@ -2,9 +2,18 @@
 //! Application HUD, display options, option groups, themes, keymap, language, and font
 //! wire handlers for [`crate::WorkspaceHost`].
 
-use super::{decode_wire_arguments, encode_wire_reply, ok_reply, sketch_options};
+use super::{
+    commands_camera::check_new_window,
+    decode_wire_arguments, encode_wire_reply, ok_reply,
+    option_checks::{check_display_values, check_save_values, refuse_unused_changes},
+    sketch_options,
+};
 use crate::workspace_state::WorkspaceState;
-use oblikovati_api::{Error, wire::*};
+use oblikovati_api::{
+    Error,
+    types::{STARTUP_EMPTY_WORKSPACE, STARTUP_NEW_PART},
+    wire::*,
+};
 use std::path::{Path, PathBuf};
 
 const ALL_OPTION_GROUPS: [&str; 5] = [
@@ -79,6 +88,9 @@ fn language_info(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
 fn set_hud_options(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: HeadsUpDisplayOptionsView =
         decode_wire_arguments(METHOD_APPLICATION_SET_HUD_OPTIONS, request)?;
+    let now = sketch_options::hud_view(&ws.shell.sketch_options);
+    let used = ["createDimensionsOnValueInput"];
+    refuse_unused_changes(METHOD_APPLICATION_SET_HUD_OPTIONS, (&now, &args), &used)?;
     ws.shell.sketch_options = sketch_options::with_hud(&ws.shell.sketch_options, &args);
     ws.shell.status_text = format!("HUD enabled={}", args.enabled);
     encode_wire_reply(&args)
@@ -86,6 +98,13 @@ fn set_hud_options(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
 
 fn set_display_mode_options(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: DisplayModeOptionsView = decode_wire_arguments(METHOD_DISPLAY_SET_OPTIONS, request)?;
+    let method = METHOD_DISPLAY_SET_OPTIONS;
+    let used = ["newWindowDisplayMode", "newWindowProjection"];
+    refuse_unused_changes(method, (&ws.shell.display_mode_options, &args), &used)?;
+    check_new_window(
+        method,
+        (args.new_window_display_mode, args.new_window_projection),
+    )?;
     ws.shell.display_mode_options = args;
     encode_wire_reply(&ws.shell.display_mode_options)
 }
@@ -226,7 +245,7 @@ fn fill_option_group(
 ) -> Result<(), Error> {
     match group {
         OPTION_GROUP_GENERAL => view.general = Some(Box::new(ws.shell.general_options.clone())),
-        OPTION_GROUP_DISPLAY => view.display = Some(Box::new(ws.shell.display_options.clone())),
+        OPTION_GROUP_DISPLAY => view.display = Some(Box::new(ws.display_options())),
         OPTION_GROUP_SKETCH => {
             view.sketch = Some(Box::new(sketch_options::view(&ws.shell.sketch_options)));
         }
@@ -249,14 +268,19 @@ fn set_option_group(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, 
 
 fn apply_option_group(ws: &mut WorkspaceState, view: OptionGroupView) -> Result<(), Error> {
     match view.group.as_str() {
-        OPTION_GROUP_GENERAL => ws.shell.general_options = require_group(view.general, "general")?,
-        OPTION_GROUP_DISPLAY => apply_display_group(ws, require_group(view.display, "display")?)?,
-        OPTION_GROUP_SKETCH => {
-            let view = require_group(view.sketch, "sketch")?;
-            ws.shell.sketch_options = sketch_options::merged(&ws.shell.sketch_options, &view)?;
+        OPTION_GROUP_GENERAL => {
+            let general = require_group(view.general, "general")?;
+            check_startup_action(&general)?;
+            ws.shell.general_options = general;
         }
-        OPTION_GROUP_PART => ws.shell.part_options = require_group(view.part, "part")?,
-        OPTION_GROUP_SAVE => ws.shell.save_options = require_group(view.save, "save")?,
+        OPTION_GROUP_DISPLAY => apply_display_group(ws, require_group(view.display, "display")?)?,
+        OPTION_GROUP_SKETCH => apply_sketch_group(ws, &require_group(view.sketch, "sketch")?)?,
+        OPTION_GROUP_PART => apply_part_group(ws, require_group(view.part, "part")?)?,
+        OPTION_GROUP_SAVE => {
+            let save = require_group(view.save, "save")?;
+            check_save_values(&save)?;
+            ws.shell.save_options = save;
+        }
         other => {
             return Err(Error(format!(
                 "option group {other:?}: expected one of {ALL_OPTION_GROUPS:?}"
@@ -266,7 +290,55 @@ fn apply_option_group(ws: &mut WorkspaceState, view: OptionGroupView) -> Result<
     Ok(())
 }
 
+fn apply_sketch_group(ws: &mut WorkspaceState, view: &SketchOptionsView) -> Result<(), Error> {
+    let now = sketch_options::view(&ws.shell.sketch_options);
+    let used = [
+        "gridSpacingCm",
+        "gridVisible",
+        "gridMajorEvery",
+        "snapToPoints",
+        "snapToGrid",
+    ];
+    refuse_unused_changes(METHOD_OPTIONS_SET_GROUP, (&now, view), &used)?;
+    ws.shell.sketch_options = sketch_options::merged(&ws.shell.sketch_options, view)?;
+    Ok(())
+}
+
+fn apply_part_group(ws: &mut WorkspaceState, part: PartOptionsView) -> Result<(), Error> {
+    let used = ["startupSketchPlane", "lookAtSketchPlane"];
+    let now = &ws.shell.part_options;
+    refuse_unused_changes(METHOD_OPTIONS_SET_GROUP, (now, &part), &used)?;
+    ws.shell.part_options = part;
+    Ok(())
+}
+
+fn check_startup_action(general: &GeneralOptionsView) -> Result<(), Error> {
+    let known = [STARTUP_NEW_PART, STARTUP_EMPTY_WORKSPACE];
+    if known.contains(&general.startup_action) {
+        return Ok(());
+    }
+    Err(Error(format!(
+        "startupAction {}: expected one of {:?}",
+        general.startup_action.0,
+        known.map(|action| action.0)
+    )))
+}
+
 fn apply_display_group(ws: &mut WorkspaceState, display: DisplayOptionsView) -> Result<(), Error> {
+    check_display_values(&display)?;
+    let used = [
+        "colorScheme",
+        "viewCubeHidden",
+        "compassHidden",
+        "cubeInactiveOpacity",
+        "cubeSizePx",
+        "cubeCorner",
+    ];
+    refuse_unused_changes(
+        METHOD_OPTIONS_SET_GROUP,
+        (&ws.display_options(), &display),
+        &used,
+    )?;
     let name = display.color_scheme.trim();
     if !name.is_empty() {
         let library = &mut ws.preferences_mut().themes;
@@ -305,41 +377,37 @@ fn try_keymap(
 
 fn keymap_set_chord(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetChordArgs = decode_wire_arguments(METHOD_KEYMAP_SET_CHORD, request)?;
-    ws.preferences_mut()
-        .keymap
-        .set_chord(&args.action_id, &args.chord)
+    ws.change_keymap(|keymap| keymap.set_chord(&args.action_id, &args.chord))
         .map_err(Error)?;
     ok_reply()
 }
 
 fn keymap_set_alias(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetAliasArgs = decode_wire_arguments(METHOD_KEYMAP_SET_ALIAS, request)?;
-    ws.preferences_mut()
-        .keymap
-        .set_alias(&args.action_id, &args.alias)
+    ws.change_keymap(|keymap| keymap.set_alias(&args.action_id, &args.alias))
         .map_err(Error)?;
     ok_reply()
 }
 
 fn keymap_reset(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: ResetBindingArgs = decode_wire_arguments(METHOD_KEYMAP_RESET, request)?;
-    ws.preferences_mut()
-        .keymap
-        .reset(&args.action_id)
+    ws.change_keymap(|keymap| keymap.reset(&args.action_id))
         .map_err(Error)?;
     ok_reply()
 }
 
 fn keymap_reset_all(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
-    ws.preferences_mut().keymap.reset_all();
+    ws.change_keymap(|keymap| {
+        keymap.reset_all();
+        Ok(())
+    })
+    .map_err(Error)?;
     ok_reply()
 }
 
 fn keymap_import(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: KeymapExport = decode_wire_arguments(METHOD_KEYMAP_IMPORT, request)?;
-    ws.preferences_mut()
-        .keymap
-        .restore_saved(&args)
+    ws.change_keymap(|keymap| keymap.restore_saved(&args))
         .map_err(Error)?;
     ok_reply()
 }

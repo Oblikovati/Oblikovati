@@ -6,15 +6,15 @@
 use crate::{
     document::PartDocument,
     feature::{
-        FeatureEvaluationStatus, FeatureHealthRecord, FeatureId,
+        FeatureHealthRecord, FeatureId,
         part::{PartFeatureEvaluation, PartFeatureFailure},
+        simplify::SimplifyEnvelopeType,
         work_axis::WorkAxisLine,
         work_plane::WorkPlaneResolver,
     },
     kernel::{
-        AnalyticBodyProperties, DrawingProjection, DrawingProjectionFrame, EvaluationFailure,
-        NamedEdgeHit, NamedFaceMesh, NamedSolid, PrismMeshOptions, body_queries::hex_key,
-        drawing_projection_solids,
+        AnalyticBodyProperties, EvaluationFailure, NamedEdgeHit, NamedFaceMesh, NamedSolid,
+        PrismMeshOptions, body_queries::hex_key,
     },
 };
 use oblikovati_foundation::{DocumentGuid, DomainError, EvaluationScope};
@@ -47,6 +47,9 @@ pub struct PickedFace {
     pub face_key: Vec<u8>,
     pub depth: f64,
 }
+
+/// The edges, the volume, and the lines of an envelope; see [`EvaluatedPart::envelope_of`].
+type EnvelopeFacts = ([f64; 3], f64, Vec<[[f64; 3]; 2]>);
 
 /// Complete evaluated Part snapshot backed by the real Martensite `PartFeatureEvaluation`.
 #[derive(Clone)]
@@ -81,6 +84,15 @@ impl EvaluatedPart {
     pub(super) fn with_stats(&self, stats: EvaluationStats) -> Self {
         let mut copy = self.clone();
         copy.stats = stats;
+        copy
+    }
+
+    pub(super) fn with_evaluation(
+        &self,
+        evaluation: PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
+    ) -> Self {
+        let mut copy = self.clone();
+        copy.evaluation = evaluation;
         copy
     }
 
@@ -154,19 +166,6 @@ impl EvaluatedPart {
             .datum_evaluation()
             .point(feature)
             .map_err(|e| eval_err("work_point", e))
-    }
-
-    /// Format the live evaluation health string for `feature` (empty when healthy or suppressed).
-    pub(crate) fn feature_health_summary(&self, feature: FeatureId) -> String {
-        let Some(rec) = self.health().iter().find(|r| r.feature == feature) else {
-            return String::new();
-        };
-        match &rec.status {
-            FeatureEvaluationStatus::Healthy | FeatureEvaluationStatus::Suppressed => String::new(),
-            FeatureEvaluationStatus::Failed(err) => format!("{err:?}"),
-            FeatureEvaluationStatus::ConditionFailed(err) => err.to_string(),
-            FeatureEvaluationStatus::Blocked { drivers } => format!("blocked by {drivers:?}"),
-        }
     }
 
     /// Resolve the real ADR-0021 body `ReferenceKey` for `feature`.
@@ -329,31 +328,28 @@ impl EvaluatedPart {
     /// that splits a body has more than one slot.
     pub fn tessellate_body(
         &self,
-        (feature, slot): (FeatureId, u32),
+        slot: (FeatureId, u32),
         options: PrismMeshOptions,
     ) -> Result<Vec<NamedFaceMesh>, DomainError> {
-        let mut bodies = self.evaluation.ordered_body_slots();
-        let body = bodies.find_map(|(at, body)| (at == (feature, slot)).then_some(body));
-        let body = match (body, slot) {
-            (Some(body), _) => body,
-            (None, 0) => self.require_body(feature)?,
-            _ => {
-                let subject = format!("body {feature:?} slot {slot}");
-                return Err(eval_err(subject, "a live body slot"));
-            }
-        };
+        let body = self.body_at(slot)?;
         body.named_face_meshes(&self.scope, self.document, options)
             .map_err(|e| eval_err("tessellate_body", e))
     }
 
-    /// Project all live bodies via OCCT HLR into 2D visible/hidden curves for Drawing.
-    pub fn project_hlr(
+    pub(super) fn body_at(
         &self,
-        frame: DrawingProjectionFrame,
-    ) -> Result<DrawingProjection, DomainError> {
-        let bodies: Vec<&NamedSolid> = self.evaluation.ordered_bodies().collect();
-        drawing_projection_solids(&self.scope, self.document, &bodies, frame)
-            .map_err(|e| eval_err("project_hlr", e))
+        (feature, slot): (FeatureId, u32),
+    ) -> Result<&NamedSolid, DomainError> {
+        let mut bodies = self.evaluation.ordered_body_slots();
+        let body = bodies.find_map(|(at, body)| (at == (feature, slot)).then_some(body));
+        match (body, slot) {
+            (Some(body), _) => Ok(body),
+            (None, 0) => self.require_body(feature),
+            _ => {
+                let subject = format!("body {feature:?} slot {slot}");
+                Err(eval_err(subject, "a live body slot"))
+            }
+        }
     }
 
     /// Compute the exact 3D bounding-box center across all live evaluated bodies.
@@ -364,20 +360,8 @@ impl EvaluatedPart {
             .map(|b| b.native_shape(&self.scope, self.document))
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| eval_err("bounds_center", e))?;
-        crate::kernel::prism::named::base_view::body_bounds_center(&shapes)
+        crate::kernel::prism::named::bounds::shapes_bounds_center(&shapes)
             .map_err(|e| eval_err("bounds_center", e))
-    }
-
-    /// Project all live bodies via OCCT HLR and sample exact visible/hidden 2D polylines in model units.
-    pub fn sample_hlr_polylines(
-        &self,
-        frame: DrawingProjectionFrame,
-        deflection: f64,
-    ) -> Result<[Vec<Vec<[f64; 2]>>; 2], DomainError> {
-        let proj = self.project_hlr(frame)?;
-        let vis = self.sample_curve_list(&proj.visible, deflection)?;
-        let hid = self.sample_curve_list(&proj.hidden, deflection)?;
-        Ok([vis, hid])
     }
 
     /// Compute exact 3D bounding-box center across all transformed part instances via `BRepBndLib`.
@@ -386,38 +370,33 @@ impl EvaluatedPart {
     ) -> Result<[f64; 3], DomainError> {
         let shapes = collect_transformed_shapes(instances)?;
         let refs: Vec<_> = shapes.iter().collect();
-        crate::kernel::prism::named::base_view::body_bounds_center(&refs)
+        crate::kernel::prism::named::bounds::shapes_bounds_center(&refs)
             .map_err(|e| eval_err("transformed_bounds_center", e))
     }
 
-    /// Project all transformed part instances through one shared OCCT HLR engine with occlusion.
-    pub fn sample_transformed_hlr_polylines(
+    /// The envelope of Simplify around the placed parts, in centimeters: its edges (of a cylinder,
+    /// two times the diameter, and the height), its volume, and the lines that show it (#4433).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::EvaluatedPart;
+    /// assert!(EvaluatedPart::envelope_of(&[], "orthogonalBox").is_err());
+    /// ```
+    pub fn envelope_of(
         instances: &[(&Self, [f64; 16])],
-        frame: DrawingProjectionFrame,
-        deflection: f64,
-    ) -> Result<[Vec<Vec<[f64; 2]>>; 2], DomainError> {
+        shape: &str,
+    ) -> Result<EnvelopeFacts, DomainError> {
+        let kind = SimplifyEnvelopeType::from_word(shape);
+        let kind = kind.map_err(|cause| eval_err("envelope", cause))?;
         let shapes = collect_transformed_shapes(instances)?;
-        crate::kernel::prism::named::assembly_projection::sample_hlr_shapes(
-            &shapes, frame, deflection,
-        )
-        .map_err(|e| eval_err("sample_transformed_hlr", e))
-    }
-
-    fn sample_curve_list(
-        &self,
-        curves: &[crate::kernel::DrawingProjectedCurve],
-        deflection: f64,
-    ) -> Result<Vec<Vec<[f64; 2]>>, DomainError> {
-        curves
-            .iter()
-            .map(|c| {
-                c.display_parameters(&self.scope, self.document, deflection)?
-                    .into_iter()
-                    .map(|t| c.point_at(&self.scope, self.document, t))
-                    .collect()
-            })
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|e| eval_err("sample_hlr", e))
+        let refs: Vec<_> = shapes.iter().collect();
+        let around = crate::kernel::envelope::envelope_box(&refs, kind);
+        let around = around.map_err(|cause| eval_err("envelope", cause))?;
+        Ok((
+            around.extents(kind),
+            around.volume(kind),
+            around.outline(kind),
+        ))
     }
 
     /// Produce read-only analytic body summaries for Assembly consumers.
@@ -450,7 +429,7 @@ impl EvaluatedPart {
     }
 }
 
-fn collect_transformed_shapes(
+pub(super) fn collect_transformed_shapes(
     instances: &[(&EvaluatedPart, [f64; 16])],
 ) -> Result<Vec<martensite_tkbrep::topods::Shape>, DomainError> {
     let mut shapes = Vec::new();

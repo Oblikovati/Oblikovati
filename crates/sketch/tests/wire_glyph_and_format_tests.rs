@@ -11,7 +11,7 @@ use wire_harness::Harness;
 #[test]
 fn constraints_glyphs_dimensions_and_auto_dimension_round_trip() {
     let mut h = Harness::new();
-    let sk = h.sketch_id.0 as i64;
+    let sk = 0;
     let mut geom = h
         .sketches
         .get(h.sketch_id)
@@ -121,7 +121,7 @@ fn constraints_glyphs_dimensions_and_auto_dimension_round_trip() {
 #[test]
 fn entity_format_modes_custom_line_type_and_inference_round_trip() {
     let mut h = Harness::new();
-    let sk = h.sketch_id.0 as i64;
+    let sk = 0;
     let line_id = h
         .sketches
         .get(h.sketch_id)
@@ -170,7 +170,7 @@ fn entity_format_modes_custom_line_type_and_inference_round_trip() {
         METHOD_SKETCH_SET_CUSTOM_LINE_TYPE,
         &SetSketchCustomLineTypeArgs {
             sketch_index: sk,
-            full_file_name: "acad.lin".into(),
+            full_file_name: String::new(),
             line_type_name: "DASHED".into(),
             replace_existing: true,
         },

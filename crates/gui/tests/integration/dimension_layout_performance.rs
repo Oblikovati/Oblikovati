@@ -17,6 +17,7 @@ fn request(count: usize, overlap: bool) -> GuiFrameRequest {
                 ]
             },
             line: None,
+            bend: Vec::new(),
             witnesses: None,
             unit: None,
             text: format!("{} mm", index + 1),

@@ -7,6 +7,7 @@ use crate::{
     steps::shell::{
         capture_and_verify_vulkan_frame, open_document_wire, open_pinned_in_live_window,
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::given;
@@ -14,10 +15,11 @@ use oblikovati_api::{
     json::EmptyObject,
     wire::{ActivateDocumentArgs, OccurrenceInfo},
 };
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-const WIDGET_WAIT_TIMEOUT: Duration = Duration::from_secs(3);
-const WIDGET_POLL_INTERVAL: Duration = Duration::from_millis(50);
+/// The application takes about one typed character in a frame, and a software display shows ten
+/// frames in one second: a long name needs more than three seconds.
+const WIDGET_WAIT_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub(crate) fn record_wire(world: &mut BddWorld, action: &str) {
     world
@@ -27,6 +29,7 @@ pub(crate) fn record_wire(world: &mut BddWorld, action: &str) {
 
 pub(crate) fn open_assembly_fixture(world: &mut BddWorld, relative: &str) -> u64 {
     let id = open_pinned_in_live_window(world, relative);
+    world.assembly.opened_fixture = Some(relative.to_owned());
     refresh_assembly_state(world);
     id
 }
@@ -68,58 +71,115 @@ pub(crate) fn target_name(world: &BddWorld) -> String {
         .unwrap_or_else(|| panic!("expected at least one assembly occurrence"))
 }
 
+/// A part has no occurrences and no joints: the row of its open menu tells the state. False when
+/// the active document is an assembly, whose own objects tell it.
+pub(crate) fn part_menu_tells(world: &BddWorld, command: &str, on: bool) -> bool {
+    use crate::steps::shell::{active_document_type, live_controls::expect_mark};
+    let is_assembly = active_document_type(world).as_deref() == Some("assembly");
+    if !is_assembly {
+        expect_mark(world, command, on);
+    }
+    !is_assembly
+}
+
 pub(crate) fn wait_for_widget(world: &BddWorld, query: &str) -> A11yNode {
-    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
+    wait_for(WIDGET_WAIT_TIMEOUT, || world.find_widget(query).ok()).unwrap_or_else(|| {
+        panic!(
+            "accessible widget {query:?} did not appear within {WIDGET_WAIT_TIMEOUT:?} (nodes: {})",
+            crate::steps::drawing::canvas_coords::visible_widget_summary(world)
+        )
+    })
+}
+
+/// The place of a widget on the screen. A menu has no visible part in its first frame, and a row of
+/// a long list needs the wheel, thus the first answer can have no place.
+pub(crate) fn shown_center(world: &mut BddWorld, query: &str) -> [i16; 2] {
+    const SETTLE_TIME: Duration = Duration::from_millis(500);
+    let found = wait_for_widget(world, query);
+    let placed = || world.find_widget(query).ok()?.center();
+    if let Some(center) = wait_for(SETTLE_TIME, placed) {
+        return center;
+    }
+    let shown = world.scroll_into_view(found);
+    let shown = shown.unwrap_or_else(|e| panic!("accessible widget {query:?}: {e}"));
+    let center = shown.center();
+    center.unwrap_or_else(|| panic!("accessible widget {query:?}: expected on the screen"))
+}
+
+/// The field with the name `label` gets the content `value`; typing needs one frame for each key.
+pub(crate) fn wait_for_field(world: &BddWorld, label: &str, value: &str) {
+    let deadline = std::time::Instant::now() + WIDGET_WAIT_TIMEOUT;
     loop {
-        let last_err = match world.find_widget(query) {
-            Ok(node) => return node,
-            Err(err) => err,
-        };
+        let nodes = world.query_widgets().expect("query accessible widgets");
+        let mut fields = nodes.iter().filter(|n| n.name == label);
+        if fields.any(|n| n.value == value) {
+            return;
+        }
         assert!(
-            Instant::now() < deadline,
-            "accessible widget {query:?} did not appear within {WIDGET_WAIT_TIMEOUT:?} (last error: {last_err}; nodes: {:?})",
-            world.query_widgets().map(|v| v
-                .into_iter()
-                .take(25)
-                .map(|n| format!("{}:{}", n.role, n.name))
-                .collect::<Vec<_>>())
+            std::time::Instant::now() < deadline,
+            "field {label:?}: expected {value:?}, got {:?}",
+            nodes.iter().find(|n| n.name == label).map(|n| &n.value)
         );
-        std::thread::sleep(WIDGET_POLL_INTERVAL);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+/// The field gets a name that the application made: `stem`, a number, and perhaps a file extension.
+pub(crate) fn wait_for_generated_name(world: &BddWorld, label: &str, stem: &str) {
+    crate::steps::shell::live_controls::eventually(label, || {
+        let nodes = world.query_widgets()?;
+        let fields = nodes.iter().filter(|node| node.name == label);
+        let shown: Vec<&str> = fields.map(|node| node.value.as_str()).collect();
+        let is_generated = shown.iter().any(|name| is_generated_name(name, stem));
+        let refusal = || format!("expected {stem:?} with a number, got {shown:?}");
+        is_generated.then_some(()).ok_or_else(refusal)
+    });
+}
+
+fn is_generated_name(name: &str, stem: &str) -> bool {
+    let number = name.strip_prefix(stem).map(|rest| rest.split('.').next());
+    let number = number.flatten().unwrap_or_default();
+    !number.is_empty() && number.chars().all(|digit| digit.is_ascii_digit())
+}
+
+#[cfg(test)]
+#[test]
+fn a_generated_name_has_a_number_after_its_stem() {
+    assert!(is_generated_name("Part1", "Part"));
+    assert!(is_generated_name("Part12.opd", "Part"));
+    for other in ["Part", "Partition1", "Assembly1", ""] {
+        assert!(!is_generated_name(other, "Part"), "{other:?}");
     }
 }
 
 pub(crate) fn wait_for_widget_enabled(world: &BddWorld, query: &str, expected: bool) -> A11yNode {
-    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
-    loop {
-        if let Ok(node) = world.find_widget(query)
-            && node.enabled == expected
-        {
-            return node;
-        }
-        assert!(
-            Instant::now() < deadline,
+    let reached = || {
+        world
+            .find_widget(query)
+            .ok()
+            .filter(|node| node.enabled == expected)
+    };
+    wait_for(WIDGET_WAIT_TIMEOUT, reached).unwrap_or_else(|| {
+        panic!(
             "accessible widget {query:?} did not reach enabled={expected} within {WIDGET_WAIT_TIMEOUT:?} (current: {:?})",
             world.find_widget(query)
-        );
-        std::thread::sleep(WIDGET_POLL_INTERVAL);
-    }
+        )
+    })
 }
 
 pub(crate) fn wait_for_widget_checked(world: &BddWorld, query: &str, expected: bool) -> A11yNode {
-    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
-    loop {
-        if let Ok(node) = world.find_widget(query)
-            && node.checked == expected
-        {
-            return node;
-        }
-        assert!(
-            Instant::now() < deadline,
+    let reached = || {
+        world
+            .find_widget(query)
+            .ok()
+            .filter(|node| node.checked == expected)
+    };
+    wait_for(WIDGET_WAIT_TIMEOUT, reached).unwrap_or_else(|| {
+        panic!(
             "accessible widget {query:?} did not reach checked={expected} within {WIDGET_WAIT_TIMEOUT:?} (current: {:?})",
             world.find_widget(query)
-        );
-        std::thread::sleep(WIDGET_POLL_INTERVAL);
-    }
+        )
+    })
 }
 
 pub(crate) fn click_widget_live(world: &mut BddWorld, query: &str) -> A11yNode {
@@ -136,6 +196,20 @@ pub(crate) fn right_click_widget_live(world: &mut BddWorld, query: &str) -> A11y
         .unwrap_or_else(|e| panic!("right-click accessible widget {query:?}: {e}"))
 }
 
+/// Open the menu of a row of the Model Browser. The tab of a document can have the same name.
+pub(crate) fn right_click_browser_row(world: &mut BddWorld, name: &str) {
+    let row = || {
+        let nodes = world.query_widgets().ok()?;
+        let mut rows = nodes.iter().filter(|node| node.role == "tree item");
+        rows.find(|node| node.name == name)?.center()
+    };
+    let center = wait_for(WIDGET_WAIT_TIMEOUT, row)
+        .unwrap_or_else(|| panic!("browser row {name:?}: expected on the screen, found none"));
+    world
+        .right_click_at(center)
+        .unwrap_or_else(|e| panic!("right-click browser row {name:?}: {e}"));
+}
+
 pub(crate) fn double_click_widget_live(world: &mut BddWorld, query: &str) -> A11yNode {
     let _ = wait_for_widget(world, query);
     world
@@ -144,14 +218,9 @@ pub(crate) fn double_click_widget_live(world: &mut BddWorld, query: &str) -> A11
 }
 
 pub(crate) fn assert_widget_absent(world: &BddWorld, query: &str) {
-    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
-    while Instant::now() < deadline {
-        if world.find_widget(query).is_err() {
-            return;
-        }
-        std::thread::sleep(WIDGET_POLL_INTERVAL);
-    }
-    panic!("expected accessible widget {query:?} to be absent");
+    let absent = || world.find_widget(query).is_err().then_some(());
+    wait_for(WIDGET_WAIT_TIMEOUT, absent)
+        .unwrap_or_else(|| panic!("expected accessible widget {query:?} to be absent"));
 }
 
 pub(crate) fn refresh_assembly_state(world: &mut BddWorld) {
@@ -188,6 +257,12 @@ pub(crate) fn find_open_doc_id(world: &BddWorld, name: &str) -> u64 {
 }
 
 pub(crate) fn activate_document_id(world: &mut BddWorld, id: u64) {
+    show_document(world, id);
+    refresh_assembly_state(world);
+}
+
+/// Activate a document of each kind; a part has no occurrences to read.
+pub(crate) fn show_document(world: &mut BddWorld, id: u64) {
     record_wire(world, "documents.activate");
     world
         .client()
@@ -196,7 +271,6 @@ pub(crate) fn activate_document_id(world: &mut BddWorld, id: u64) {
         .activate(&ActivateDocumentArgs { id })
         .expect("documents.activate should succeed");
     world.shell.active_document_id = Some(id);
-    refresh_assembly_state(world);
 }
 
 /// Clicks the last (top-most, latest drawn) widget whose name equals `query`, or
@@ -301,6 +375,9 @@ mod tests {
             bounds: Some([x, 0, 10, 10]),
             enabled: true,
             checked: false,
+            focused: false,
+            value: String::new(),
+            modal: false,
         }
     }
 

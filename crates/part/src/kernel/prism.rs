@@ -18,12 +18,11 @@ pub use named::{
     named_solid_part_properties, preview_sculpt_curves, retain_certified_named_sketch_prism,
 };
 pub use named::{
-    BlendNamedTopology, CertifiedNamedSolidEvaluator, DrawingProjectedCurve, DrawingProjection,
-    DrawingProjectionFrame, NamedEdgeHit, NamedFaceMesh, NamedSolid, NamedSurfaceHit,
-    PartKernelEvaluator, PrismSurfaceKind, RigidMotion, drawing_projection_solids,
+    BlendNamedTopology, CertifiedNamedSolidEvaluator, DrawingProjectionFrame, NamedEdgeHit,
+    NamedFaceMesh, NamedSolid, NamedSurfaceHit, PartKernelEvaluator, PrismSurfaceKind, RigidMotion,
     retain_named_sketch_prism,
 };
-pub(crate) use named::{PreservedDerivedBody, stitch_shapes};
+pub(crate) use named::{PreservedDerivedBody, curve_parameters, stitch_shapes};
 pub(crate) mod mesh;
 pub(crate) mod placement;
 pub(crate) mod profile;
@@ -34,7 +33,7 @@ pub use provenance::{
 pub(crate) mod report;
 mod resolution;
 pub use resolution::{PrismResolution, PrismResolutionPolicy};
-mod snapshot;
+pub(crate) mod snapshot;
 #[cfg(test)]
 #[path = "prism_snapshot_tests.rs"]
 mod snapshot_tests;
@@ -44,6 +43,7 @@ mod types;
 use crate::sketch::SketchPlane;
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakePrism;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
+pub(crate) use mesh::FaceLines;
 pub use mesh::{DisplayTriangle, PrismMeshOptions, PrismPresentation};
 #[cfg(test)]
 pub use snapshot::retain_prism_on_plane;

@@ -5,6 +5,7 @@ use super::{
     SketchEvalContext, SketchEvalOutput, SketchToolKind, SketchToolRecipe,
     line_inference::LineInference,
     tool_eval::{draws_shape, edit_sketch, evaluate_tool_recipe},
+    tool_frame::frame_sketch,
     tool_meta::meta_for,
     tool_panel::build_tool_panel,
     tool_request::{project_request, tool_request, uses_contract},
@@ -129,7 +130,7 @@ impl SketchToolSlice {
     /// ```
     pub fn contract_request(
         &self,
-        sketch_index: u64,
+        sketch_index: i64,
         values: &BTreeMap<String, PanelValue>,
         sketch: &crate::Sketch2D,
         parameters: &ParameterSheet,
@@ -188,31 +189,40 @@ impl SketchToolSlice {
         Ok((entities, edit.sizes))
     }
 
-    /// The position where a click closes the shape: the start of a line chain with two lines or
-    /// more. The start is not in the sketch before the tool ends, thus a pick cannot find it there.
+    /// The number of the finished sketch that the user gave to `Sketch.EditCoordinateSystem`.
     ///
     /// # Example
     /// ```
     /// use oblikovati_command_core::PanelValue;
-    /// use oblikovati_sketch::{Sketch2D, SketchToolKind, SketchToolSlice};
-    /// let sheet = oblikovati_parameters::ParameterSheet::new(Default::default());
-    /// let points = ["1 cm,0", "2 cm,0", "2 cm,1 cm"].map(String::from).to_vec();
-    /// let values = [("points".to_owned(), PanelValue::Selection(points))].into();
-    /// let line = SketchToolSlice::new(SketchToolKind::Line);
-    /// assert_eq!(line.closing_point(&values, &Sketch2D::default(), &sheet), Some([1.0, 0.0]));
+    /// use oblikovati_sketch::{SketchToolKind, SketchToolSlice};
+    /// let values = [("sketch".to_owned(), PanelValue::Text("3".into()))].into();
+    /// let frame = SketchToolSlice::new(SketchToolKind::EditCoordinateSystem);
+    /// assert_eq!(frame.named_sketch(&values).unwrap(), Some(3));
     /// ```
-    pub fn closing_point(
+    pub fn named_sketch(
+        &self,
+        values: &BTreeMap<String, PanelValue>,
+    ) -> Result<Option<u64>, DomainError> {
+        frame_sketch(&SketchToolRecipe::from_values(self.kind, values))
+    }
+
+    /// The problems that `Sketch.Doctor` finds, as text, and the entities that have them.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{Sketch2D, SketchToolKind, SketchToolSlice};
+    /// let doctor = SketchToolSlice::new(SketchToolKind::Doctor);
+    /// let (report, entities) = doctor.examine(&Default::default(), &Sketch2D::default()).unwrap();
+    /// assert_eq!(report, "Sketch Doctor: no problems found");
+    /// assert!(entities.is_empty());
+    /// ```
+    pub fn examine(
         &self,
         values: &BTreeMap<String, PanelValue>,
         sketch: &crate::Sketch2D,
-        parameters: &ParameterSheet,
-    ) -> Option<[f64; 2]> {
-        let recipe = SketchToolRecipe::from_values(self.kind, values);
-        if self.kind != SketchToolKind::Line || recipe.points.len() < 3 {
-            return None;
-        }
-        let points = recipe.resolve_points(sketch, parameters).ok()?;
-        points.first().map(|start| start.at)
+    ) -> Result<(String, Vec<u64>), DomainError> {
+        let recipe = SketchToolRecipe::from_values(SketchToolKind::Doctor, values);
+        super::doctor::examine(sketch, recipe.text("check"))
     }
 }
 
@@ -240,7 +250,7 @@ impl CommandSlice for SketchToolSlice {
         desc.category = meta.category.into();
         desc.alias = meta.aliases.first().copied().unwrap_or_default().into();
         desc.button_style = LARGE_ICON_BUTTON;
-        desc.availability = CommandAvailability::RequiresEnvironment(SKETCH_ENVIRONMENT);
+        desc.availability = availability(self.kind);
         desc.tooltip_title = meta.label.into();
         desc.keywords = keywords_for(self.kind);
         Surface::Provided(desc)
@@ -318,6 +328,14 @@ impl FeatureSlice for SketchToolSlice {
             }));
         }
         Surface::Provided(evaluate_tool_recipe(feature_id, recipe, ctx))
+    }
+}
+
+/// The frame of a sketch changes after the sketch is finished; other tools need the open sketch.
+fn availability(kind: SketchToolKind) -> CommandAvailability {
+    match kind {
+        SketchToolKind::EditCoordinateSystem => CommandAvailability::RequiresPartDocument,
+        _ => CommandAvailability::RequiresEnvironment(SKETCH_ENVIRONMENT),
     }
 }
 

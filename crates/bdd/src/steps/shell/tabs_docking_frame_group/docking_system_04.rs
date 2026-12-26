@@ -2,26 +2,23 @@
 //! Docking system black-box Cucumber steps (part 4 of 4) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[when("the user selects the closed panel")]
-fn when_steps_select_closed_panel(world: &mut BddWorld) {
-    ops::click_control(world, "selects");
+fn when_steps_select_closed_panel(_world: &mut BddWorld) {
+    expect::not_implemented("the user selects the closed panel");
 }
 
 #[then("the panel is restored to the workspace")]
-fn then_steps_restored_panel_docked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["panel", "restored", "workspace"],
-        "then_steps_restored_panel_docked",
-    );
+fn then_steps_restored_panel_docked(_world: &mut BddWorld) {
+    expect::not_implemented("the panel is restored to the workspace");
 }
 
 #[then("its contents are visible")]
-fn then_steps_restored_panel_contents(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["contents"], "then_steps_restored_panel_contents");
+fn then_steps_restored_panel_contents(_world: &mut BddWorld) {
+    expect::not_implemented("its contents are visible");
 }
 
 #[given("the Model Browser and a second dockable panel share a tabbed dock at the left")]
@@ -50,26 +47,18 @@ fn when_tabbed_document_scenario_switch_to_solid(world: &mut BddWorld) {
 }
 
 #[then("both panels remain available in the same left dock")]
-fn then_tabbed_document_scenario_shared_left_dock(world: &mut BddWorld) {
-    ops::assert_dockable_windows_available(world, "then_tabbed_document_scenario_shared_left_dock");
+fn then_tabbed_document_scenario_shared_left_dock(_world: &mut BddWorld) {
+    expect::not_implemented("both panels remain available in the same left dock");
 }
 
 #[then("the Model Browser is active and shows the current document")]
-fn then_tabbed_document_scenario_model_is_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Model Browser"],
-        "then_tabbed_document_scenario_model_is_active",
-    );
+fn then_tabbed_document_scenario_model_is_active(_world: &mut BddWorld) {
+    expect::not_implemented("the Model Browser is active and shows the current document");
 }
 
 #[then("the viewport shows the current document")]
-fn then_tabbed_document_scenario_solid_part_shown(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Viewport"],
-        "then_tabbed_document_scenario_solid_part_shown",
-    );
+fn then_tabbed_document_scenario_solid_part_shown(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport shows the current document");
 }
 
 #[when("the user switches back to `PartOne.opd`")]
@@ -78,21 +67,13 @@ fn when_tabbed_document_scenario_return_to_part_one(world: &mut BddWorld) {
 }
 
 #[then("the second panel is active again")]
-fn then_tabbed_document_scenario_log_is_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["second", "panel"],
-        "then_tabbed_document_scenario_log_is_active",
-    );
+fn then_tabbed_document_scenario_log_is_active(_world: &mut BddWorld) {
+    expect::not_implemented("the second panel is active again");
 }
 
 #[then("the viewport shows `PartOne.opd`")]
-fn then_tabbed_document_scenario_part_one_shown(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["PartOne.opd", "Viewport"],
-        "then_tabbed_document_scenario_part_one_shown",
-    );
+fn then_tabbed_document_scenario_part_one_shown(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport shows `PartOne.opd`");
 }
 
 #[given("two dockable panels are open in separate workspace regions")]
@@ -106,22 +87,18 @@ fn when_tabs_scenario_drag_to_panel(world: &mut BddWorld) {
 }
 
 #[then("the destination region indicates a tab insertion target")]
-fn then_tabs_scenario_tab_insertion_preview(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Tab"], "then_tabs_scenario_tab_insertion_preview");
+fn then_tabs_scenario_tab_insertion_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the destination region indicates a tab insertion target");
 }
 
 #[then("both panels occupy the same dock region as tabs")]
-fn then_tabs_scenario_panels_share_node(world: &mut BddWorld) {
-    ops::assert_dockable_windows_available(world, "then_tabs_scenario_panels_share_node");
+fn then_tabs_scenario_panels_share_node(_world: &mut BddWorld) {
+    expect::not_implemented("both panels occupy the same dock region as tabs");
 }
 
 #[then("one panel is active while the other remains available")]
-fn then_tabs_scenario_one_tab_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["panel", "while", "other"],
-        "then_tabs_scenario_one_tab_active",
-    );
+fn then_tabs_scenario_one_tab_active(_world: &mut BddWorld) {
+    expect::not_implemented("one panel is active while the other remains available");
 }
 
 #[when("the user selects the other panel tab")]
@@ -130,19 +107,11 @@ fn when_tabs_scenario_select_other_tab(world: &mut BddWorld) {
 }
 
 #[then("its contents replace the active panel contents in that region")]
-fn then_tabs_scenario_other_tab_contents(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["contents", "replace", "panel"],
-        "then_tabs_scenario_other_tab_contents",
-    );
+fn then_tabs_scenario_other_tab_contents(_world: &mut BddWorld) {
+    expect::not_implemented("its contents replace the active panel contents in that region");
 }
 
 #[then("the viewport and active document remain available")]
-fn then_tabs_scenario_viewport_and_document_remain(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Viewport"],
-        "then_tabs_scenario_viewport_and_document_remain",
-    );
+fn then_tabs_scenario_viewport_and_document_remain(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport and active document remain available");
 }

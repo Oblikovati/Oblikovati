@@ -37,7 +37,7 @@ fn continue_the_grid(ui: &Ui, view: FileListView) {
     }
 }
 impl FolderBrowser {
-    pub(super) fn sorted_rows(&self, filter: FileFilter) -> Vec<&FolderEntry> {
+    pub(super) fn sorted_rows(&self, filter: FileFilter<'_>) -> Vec<&FolderEntry> {
         let rows = self.listing.as_deref().unwrap_or_default();
         let mut shown: Vec<&FolderEntry> = rows.iter().filter(|row| listed(row, filter)).collect();
         if let Some(descending) = self.size_order_descending {
@@ -54,7 +54,7 @@ impl FolderBrowser {
     fn toggle_size_order(&mut self) {
         self.size_order_descending = Some(self.size_order_descending != Some(true));
     }
-    pub(super) fn listing_rows(&mut self, ui: &Ui, filter: FileFilter) -> ListingOutcome {
+    pub(super) fn listing_rows(&mut self, ui: &Ui, filter: FileFilter<'_>) -> ListingOutcome {
         let mut outcome = ListingOutcome::default();
         let total = self.listing_height(ui);
         ui.group(|| {
@@ -88,9 +88,9 @@ impl FolderBrowser {
                 }
             });
     }
-    fn listing_contents(&mut self, ui: &Ui, filter: FileFilter, outcome: &mut ListingOutcome) {
+    fn listing_contents(&mut self, ui: &Ui, filter: FileFilter<'_>, outcome: &mut ListingOutcome) {
         if let Err(cause) = &self.listing {
-            ui.text_disabled(cause);
+            ui.muted_text(cause);
             return;
         }
         let rows: Vec<FolderEntry> = self.sorted_rows(filter).into_iter().cloned().collect();
@@ -142,7 +142,7 @@ impl FolderBrowser {
         }
     }
     fn row_menu(&mut self, ui: &Ui) -> Option<([f32; 2], [f32; 2])> {
-        let _menu = ui.begin_popup(ROW_MENU)?;
+        let _menu = ui.popup_menu(ROW_MENU)?;
         let name = self.menu_row.clone()?;
         let origin = ui.window_pos();
         let size = ui.window_size();
@@ -244,7 +244,7 @@ impl FolderBrowser {
         }
     }
     /// The files a view needs a stored picture of, in the order it lists them.
-    pub(crate) fn listed_for_pictures(&self, filter: FileFilter) -> Vec<String> {
+    pub(crate) fn listed_for_pictures(&self, filter: FileFilter<'_>) -> Vec<String> {
         if !self.view.shows_pictures() {
             return Vec::new();
         }

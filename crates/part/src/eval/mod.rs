@@ -2,32 +2,60 @@
 //! Single authoritative checkpointed `PartEvaluationService` backed by the concrete
 //! `PartKernelEvaluator` and `PartReplayCheckpoints` (zero `PartFeatureEvaluator` shims).
 
+pub(crate) mod body_display;
+mod body_outline;
+#[cfg(test)]
+mod body_outline_tests;
 pub(crate) mod body_wire;
 mod datum_pick;
 mod datum_shapes;
+mod dress_up;
+#[cfg(test)]
+mod dress_up_tests;
+mod edge_groups;
+#[cfg(test)]
+mod edge_groups_tests;
 mod evaluated;
 #[cfg(test)]
 mod evaluated_tests;
 mod export;
 #[cfg(test)]
 mod export_tests;
+mod face_curves;
 mod face_wire;
+mod health_text;
+mod hlr_curves;
 mod item_outline;
 mod item_pick;
 mod item_plane;
+mod machining;
+#[cfg(test)]
+mod machining_tests;
 mod mass;
+mod named_edge_curves;
 mod overlap;
 #[cfg(test)]
 mod overlap_tests;
+mod part_pattern;
+mod profile_side;
+mod reference_mesh;
+mod reference_shape;
+#[cfg(test)]
+mod reference_shape_tests;
 mod row_item;
+mod silhouette;
 mod sketch_overlay;
 mod spatial_item;
 mod surface_pick;
 #[cfg(test)]
 mod surface_pick_tests;
+mod text_item;
+mod view_cut_curves;
+#[cfg(test)]
+mod view_edges_tests;
 mod wrapped_cylinder;
 
-pub use evaluated::{AssemblyBodySummary, EvaluatedPart, EvaluationStats, PickedFace};
+pub use evaluated::{AssemblyBodySummary, EvaluatedPart, EvaluationStats};
 pub(crate) use face_wire::to_wire_edge_geometry;
 
 use crate::{
@@ -260,10 +288,8 @@ impl PartEvaluationService {
         snapshot: &PartEvalSnapshot,
     ) -> Result<ReplayOutput, DomainError> {
         let scope = self.current_scope();
-        let mut kernel = PartKernelEvaluator::with_policy(&scope, guid, self.policy);
-        if !derived.is_empty() {
-            kernel = kernel.with_derived_sources(derived);
-        }
+        let kernel = PartKernelEvaluator::with_policy(&scope, guid, self.policy);
+        let mut kernel = kernel.with_derived_sources(derived);
         if let Some(prev) = self
             .checkpoints
             .as_ref()

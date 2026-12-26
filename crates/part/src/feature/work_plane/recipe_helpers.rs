@@ -149,6 +149,7 @@ pub(super) fn sketch_import_source_recipe(
         Def::WorkPlaneExtended(d) => Src::WorkPlaneExtended(Box::new(d.recipe())),
         Def::WorkPoint(d) => Src::WorkPoint(d.recipe()),
         Def::Axis(d) => Src::Axis(d.recipe()),
+        Def::WorkAxis(d) => Src::WorkAxis(d.clone()),
         Def::AxisThroughPoints(p) => Src::AxisThroughPoints(*p),
         _ => return None,
     })

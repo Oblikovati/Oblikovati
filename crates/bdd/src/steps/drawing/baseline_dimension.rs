@@ -1,29 +1,38 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber step definitions for `features/drawing/baseline-dimension/baseline-dimension.feature`.
 
+use super::baseline_ui::{
+    LOCATE, SELECT, SELECT_MORE, Side, assert_selected, choose_in_command_menu, circle_chords,
+    click_edge, click_place, is_reference, left_edge, member_text, members, place_and_end,
+    point_at_place,
+};
 use crate::{
-    steps::drawing::{
-        helpers::{
-            assert_widget_absent, capture_drawing_frame, click_widget_live,
-            ensure_drawing_document, list_dimensions, list_views, open_ribbon_tab,
-            refresh_drawing_state, set_model_reference, wait_for_widget,
+    steps::{
+        drawing::{
+            helpers::{
+                capture_drawing_frame, click_menu_item_live, ensure_drawing_document,
+                ensure_oriented_base_view, list_views, open_ribbon_tab, refresh_drawing_state,
+                right_click_until_widget, set_model_reference, wait_for_widget,
+            },
+            panel_fields::choose_option,
+            view_ui::wait_for_marks,
         },
-        helpers::{ensure_oriented_base_view, right_click_until_widget, sheet_mm_to_screen},
+        expect,
+        shell::shared::click_control,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use oblikovati_api::wire::DrawingDimensionInfo;
 
 const THREE_BODIES_FIXTURE: &str = "fixtures/cad/combine/three-bodies.opd";
 
-fn canvas_point(world: &BddWorld, dx: i16, dy: i16) -> [i16; 2] {
-    let center = world
-        .shell
-        .os_window
-        .as_ref()
-        .expect("live OS window bounds")
-        .center();
-    [center[0].saturating_add(dx), center[1].saturating_add(dy)]
+fn assert_vertical(dims: &[DrawingDimensionInfo]) {
+    let is_vertical = |dim: &DrawingDimensionInfo| dim.type_ == "vertical" && dim.value_mm > 0.0;
+    assert!(
+        dims.iter().all(is_vertical),
+        "vertical dimensions: {dims:?}"
+    );
 }
 
 #[given("the user places a top base view of `fixtures/cad/combine/three-bodies.opd`")]
@@ -50,31 +59,28 @@ fn background_verify_three_bodies_edges(world: &mut BddWorld) {
 fn when_choose_baseline_dimension(world: &mut BddWorld) {
     ensure_drawing_document(world);
     open_ribbon_tab(world, "Annotate");
-    let _ = click_widget_live(world, "Baseline");
-    let _ = wait_for_widget(world, "Select model or sketch geometry");
+    click_control(world, "Baseline");
+    expect::status(world, &[SELECT]);
 }
 
 #[then("the Baseline control is highlighted")]
 fn then_baseline_control_highlighted(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Baseline");
-    let _ = wait_for_widget(world, "Select model or sketch geometry");
-    capture_drawing_frame(world, "baseline-control-highlighted");
+    expect::status(world, &[SELECT]);
+    expect::widget_checked(world, &["Baseline"], true);
 }
 
 #[when("I select the block left vertical edge and the left circular edge")]
 fn when_select_left_vertical_and_left_circle(world: &mut BddWorld) {
-    world
-        .click_at(sheet_mm_to_screen(world, [100.0, 120.0]))
-        .expect("click block left vertical edge");
-    std::thread::sleep(std::time::Duration::from_millis(80));
-    world
-        .click_at(sheet_mm_to_screen(world, [120.0, 120.0]))
-        .expect("click left circular edge");
+    let (edge, [circle, _]) = (left_edge(world), circle_chords(world));
+    click_edge(world, edge);
+    assert_selected(world, 1);
+    click_edge(world, circle);
+    assert_selected(world, 2);
 }
 
 #[then("the status prompt still requests model or sketch geometry")]
 fn then_status_still_requests_geometry(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Select model or sketch geometry");
+    expect::status(world, &[SELECT]);
 }
 
 #[then("the marking menu offers Continue and Cancel")]
@@ -100,109 +106,82 @@ fn given_start_baseline_and_select_edges(world: &mut BddWorld) {
 
 #[given("Baseline Dimension is active")]
 fn given_baseline_active(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Baseline");
+    expect::status(world, &[SELECT]);
 }
 
 #[given("the vertical and opposite curved view edges are selected")]
 fn given_vertical_and_curved_selected(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Select model or sketch geometry");
+    assert_selected(world, 2);
 }
 
 #[when("I right-click and choose Continue")]
 fn when_right_click_and_continue(world: &mut BddWorld) {
-    let pos = sheet_mm_to_screen(world, [250.0, 120.0]);
-    right_click_until_widget(world, pos, "Continue");
-    let _ = click_widget_live(world, "Continue");
+    // The next step looks at the result, because each command continues with a different thing.
+    choose_in_command_menu(world, "Continue");
 }
 
 #[then("the status prompt requests a dimension location")]
 fn then_status_requests_location(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Select a dimension location");
+    expect::status(world, &[LOCATE]);
 }
 
 #[then("multiple vertical dimension previews appear beside the view")]
 fn then_multiple_vertical_previews_appear(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Select a dimension location");
-    capture_drawing_frame(world, "baseline-vertical-previews");
+    point_at_place(world, Side::Right);
+    let lines = wait_for_marks(world, "Dimension Preview", 2);
+    let is_beside = |[_, _, width, height]: &[i16; 4]| *width > 0 && *height > 0;
+    assert!(lines.iter().all(is_beside), "vertical previews: {lines:?}");
 }
 
 #[when("I click a location to the right of the view")]
 fn when_click_location_right_of_view(world: &mut BddWorld) {
-    world
-        .click_at(sheet_mm_to_screen(world, [210.0, 120.0]))
-        .expect("click location right of view");
-    refresh_drawing_state(world);
+    click_place(world, Side::Right);
 }
 
 #[then("the dimensions remain visible on the sheet")]
 fn then_dimensions_remain_visible(world: &mut BddWorld) {
-    let dims = list_dimensions(world);
-    assert!(
-        dims.len() >= 2,
-        "expected >= 2 baseline dimensions, got {}",
-        dims.len()
-    );
-    capture_drawing_frame(world, "baseline-dimensions-visible");
+    assert_vertical(&members(world, 2));
 }
 
 #[then("the status prompt requests additional model or sketch geometry")]
 #[given("the command requests additional model or sketch geometry")]
 #[then("the command still requests additional model or sketch geometry")]
 fn status_requests_additional_geometry(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Select additional model or sketch geometry");
+    expect::status(world, &[SELECT_MORE]);
 }
 
 #[when("I right-click and choose Done")]
 fn when_right_click_and_done(world: &mut BddWorld) {
-    world
-        .right_click_at(canvas_point(world, 30, 0))
-        .expect("right-click drawing canvas");
-    let _ = click_widget_live(world, "Done");
-    assert_widget_absent(world, "Done");
-    let _ = wait_for_widget(world, "Ready");
-    std::thread::sleep(std::time::Duration::from_millis(80));
-    refresh_drawing_state(world);
+    choose_in_command_menu(world, "Done");
 }
 
 #[then("the placed annotations remain visible")]
 fn then_placed_annotations_remain_visible(world: &mut BddWorld) {
-    let dims = list_dimensions(world);
-    assert!(
-        dims.len() >= 2,
-        "expected placed baseline annotations, got {}",
-        dims.len()
-    );
-    assert_widget_absent(world, "Done");
+    assert_vertical(&members(world, 2));
 }
 
 #[given(
     "the user chooses Continue, places the dimensions to the right of the view and ends the command"
 )]
 fn given_continue_place_and_end(world: &mut BddWorld) {
-    when_right_click_and_continue(world);
-    when_click_location_right_of_view(world);
-    when_right_click_and_done(world);
+    place_and_end(world, Side::Right);
 }
 
 #[given("several baseline dimensions are placed on a drawing view")]
 fn given_several_baseline_dims_placed(world: &mut BddWorld) {
-    let dims = list_dimensions(world);
-    assert!(
-        dims.len() >= 2,
-        "expected >= 2 placed baseline dimensions, got {}",
-        dims.len()
-    );
+    assert_vertical(&members(world, 2));
 }
 
 #[when("I right-click one baseline annotation")]
 fn when_right_click_one_baseline_annotation(world: &mut BddWorld) {
-    let pos = sheet_mm_to_screen(world, [210.0, 120.0]);
-    right_click_until_widget(world, pos, "Edit");
+    let at = member_text(world, Side::Right, 0);
+    right_click_until_widget(world, at, "Move Dimension");
 }
 
 #[then("that annotation is highlighted with grips")]
 fn then_annotation_highlighted_with_grips(world: &mut BddWorld) {
-    capture_drawing_frame(world, "baseline-annotation-grips");
+    let _ = wait_for_marks(world, "Selected Dimension", 1);
+    let _ = wait_for_marks(world, "Dimension Grip", 4);
 }
 
 #[then("its context menu offers Edit, Text, Options, Precision and Move Dimension")]
@@ -214,42 +193,32 @@ fn then_context_menu_offers_edit_items(world: &mut BddWorld) {
 
 #[when("I choose Edit")]
 fn when_choose_edit(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Edit");
+    click_menu_item_live(world, "Edit");
 }
 
 #[then("the Edit Dimension dialog opens for the selected annotation")]
 fn then_edit_dimension_dialog_opens(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    expect::panel_open(world, &["Edit Dimension"], true);
 }
 
 #[when("I choose Reference on Precision and Tolerance")]
 fn when_choose_reference_on_precision_and_tolerance(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Precision and Tolerance");
-    let _ = click_widget_live(world, "Tolerance Method");
-    let _ = click_widget_live(world, "Reference");
-    assert_widget_absent(world, "Symmetric");
+    if world.find_widget("Tolerance Method").is_err() {
+        click_control(world, "Precision and Tolerance");
+    }
+    choose_option(world, "Tolerance Method", "Reference");
 }
 
 #[then("the selected annotation previews its value in parentheses")]
 fn then_selected_previews_in_parens(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
-    let _ = wait_for_widget(world, "Tolerance Method");
+    expect::text_shown(world, &["Reference"]);
     capture_drawing_frame(world, "baseline-reference-preview");
 }
 
 #[then("the neighboring dimensions remain unchanged")]
 fn then_neighboring_dimensions_unchanged(world: &mut BddWorld) {
-    let dims = list_dimensions(world);
-    assert!(
-        dims.len() >= 2,
-        "expected neighboring dimensions to remain, got {}",
-        dims.len()
-    );
-    let non_paren = dims.iter().filter(|d| !d.text.starts_with('(')).count();
-    assert!(
-        non_paren >= 1,
-        "expected at least one unchanged neighboring dimension"
-    );
+    let others = members(world, 2);
+    assert!(!is_reference(&others[1]), "the neighbour: {others:?}");
 }
 
 #[when("I choose OK")]
@@ -281,13 +250,9 @@ fn edit_dimension_remains_open(world: &BddWorld) -> bool {
 
 #[then("the dialog closes and the selected annotation retains the parentheses")]
 fn then_dialog_closes_retains_parens(world: &mut BddWorld) {
-    assert_widget_absent(world, "Edit Dimension");
-    let dims = list_dimensions(world);
-    assert!(
-        dims.len() >= 2,
-        "expected placed baseline dimensions after Reference edit, got {dims:?}"
-    );
-    capture_drawing_frame(world, "baseline-reference-committed");
+    expect::panel_open(world, &["Edit Dimension"], false);
+    let dims = members(world, 2);
+    assert!(is_reference(&dims[0]), "the edited dimension: {dims:?}");
 }
 
 #[given(
@@ -300,58 +265,38 @@ fn given_continue_place_without_ending(world: &mut BddWorld) {
 
 #[given("Baseline Dimension has placed its initial dimensions from selected view edges")]
 fn given_initial_baseline_placed(world: &mut BddWorld) {
-    let dims = list_dimensions(world);
-    assert!(
-        dims.len() >= 2,
-        "expected initial baseline dimensions, got {}",
-        dims.len()
-    );
+    assert_vertical(&members(world, 2));
 }
 
 #[given("the same view has the separate right circular edge")]
 fn given_same_view_has_right_circle(world: &mut BddWorld) {
+    let [left, right] = circle_chords(world);
     assert!(
-        !list_views(world).is_empty(),
-        "expected drawing view with right circular edge"
+        right[0][0] - left[0][0] > 1.0,
+        "two circles: {left:?}, {right:?}"
     );
 }
 
 #[when("I click the right circular edge")]
 fn when_click_right_circular_edge(world: &mut BddWorld) {
-    world
-        .click_at(sheet_mm_to_screen(world, [145.0, 120.0]))
-        .expect("click right circular edge");
+    let [_, circle] = circle_chords(world);
+    click_edge(world, circle);
     refresh_drawing_state(world);
 }
 
 #[then("another vertical dimension appears alongside the existing dimensions")]
 fn then_another_vertical_dim_appears(world: &mut BddWorld) {
-    let dims = list_dimensions(world);
-    assert!(
-        dims.len() >= 3,
-        "expected >= 3 baseline dimensions after adding right circle, got {}",
-        dims.len()
-    );
+    assert_vertical(&members(world, 3));
 }
 
 #[then("the existing dimensions remain visible")]
 fn then_existing_dims_remain_visible(world: &mut BddWorld) {
-    let dims = list_dimensions(world);
-    assert!(
-        dims.len() >= 3,
-        "expected existing + added dimensions, got {}",
-        dims.len()
-    );
+    assert_vertical(&members(world, 3));
     capture_drawing_frame(world, "baseline-existing-dims-visible");
 }
 
 #[then("the command ends and the additional annotation remains visible")]
 fn then_command_ends_additional_visible(world: &mut BddWorld) {
-    assert_widget_absent(world, "Done");
-    let dims = list_dimensions(world);
-    assert!(
-        dims.len() >= 3,
-        "expected additional annotation to remain, got {}",
-        dims.len()
-    );
+    expect::status(world, &["Ready"]);
+    assert_vertical(&members(world, 3));
 }

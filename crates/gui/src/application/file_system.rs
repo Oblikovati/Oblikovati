@@ -101,9 +101,17 @@ pub(crate) fn timestamp_text(stamp: SystemTime) -> String {
     let seconds = stamp
         .duration_since(SystemTime::UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
-    let (year, month, day) = civil_date((seconds / 86_400) as i64);
+    let (year, month, day) = utc_date(stamp);
     let (hour, minute, second) = (seconds / 3600 % 24, seconds / 60 % 60, seconds % 60);
     format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02} UTC")
+}
+/// Year, month, and day in UTC; a time before 1970 gives the first day of 1970.
+///
+/// # Example
+/// `assert_eq!(oblikovati_gui::utc_date(std::time::SystemTime::UNIX_EPOCH), (1970, 1, 1));`
+pub fn utc_date(stamp: SystemTime) -> (i64, u32, u32) {
+    let since = stamp.duration_since(SystemTime::UNIX_EPOCH);
+    civil_date(since.map_or(0, |since| (since.as_secs() / 86_400) as i64))
 }
 /// Howard Hinnant's days-to-civil algorithm for the proleptic Gregorian calendar.
 fn civil_date(days: i64) -> (i64, u32, u32) {

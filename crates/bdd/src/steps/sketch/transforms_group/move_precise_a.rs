@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch move (precise part a) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -26,8 +27,8 @@ fn open_coordinate_modes(world: &mut BddWorld) {
 }
 
 #[then("four coordinate and angle combinations are listed")]
-fn coordinate_modes(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn coordinate_modes(_world: &mut BddWorld) {
+    expect::not_implemented("four coordinate and angle combinations are listed");
 }
 
 #[when("the user choose Distance and X axis angle")]
@@ -37,8 +38,8 @@ fn distance_angle(world: &mut BddWorld) {
 }
 
 #[then("the toolbar exposes Distance in mm and Angle in degrees")]
-fn distance_angle_units(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn distance_angle_units(_world: &mut BddWorld) {
+    expect::not_implemented("the toolbar exposes Distance in mm and Angle in degrees");
 }
 
 #[given("the selected ellipse is in precise Base Point mode")]
@@ -54,7 +55,7 @@ fn reference_menu(world: &mut BddWorld) {
 
 #[then("Relative and Absolute choices are visible")]
 fn reference_choices(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Relative", "Absolute"]);
 }
 
 #[when("the user choose Absolute")]
@@ -65,13 +66,13 @@ fn choose_absolute(world: &mut BddWorld) {
 
 #[then("the visible triad is at the sketch axes intersection")]
 #[then("the triad remains at the axes intersection")]
-fn triad_at_origin(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn triad_at_origin(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the selected ellipse retains its recorded position")]
-fn reference_retains_ellipse(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn reference_retains_ellipse(_world: &mut BddWorld) {
+    expect::not_implemented("the selected ellipse retains its recorded position");
 }
 
 #[when("the user reopen the dropdown and choose Relative")]
@@ -81,8 +82,8 @@ fn choose_relative(world: &mut BddWorld) {
 }
 
 #[then("the toolbar icon changes")]
-fn relative_icon(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn relative_icon(_world: &mut BddWorld) {
+    expect::not_implemented("the toolbar icon changes");
 }
 
 #[when("the user choose Base Point and click its center")]
@@ -92,8 +93,8 @@ fn choose_base(world: &mut BddWorld) {
 }
 
 #[then("the coordinate toolbar appears and the status requests an endpoint")]
-fn endpoint_requested(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn endpoint_requested(_world: &mut BddWorld) {
+    expect::not_implemented("the coordinate toolbar appears and the status requests an endpoint");
 }
 
 #[when("the user type 1 then 0 into X and Tab to Y")]
@@ -110,18 +111,18 @@ fn type_y(world: &mut BddWorld) {
 }
 
 #[then("Move returns to geometry selection without an error dialog")]
-fn move_ready(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn move_ready(_world: &mut BddWorld) {
+    expect::not_implemented("Move returns to geometry selection without an error dialog");
 }
 
 #[then("the ellipse appears above its original position")]
-fn ellipse_moved(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn ellipse_moved(_world: &mut BddWorld) {
+    expect::not_implemented("the ellipse appears above its original position");
 }
 
 #[then("Move closes and the displaced ellipse remains")]
-fn finished(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn finished(_world: &mut BddWorld) {
+    expect::not_implemented("Move closes and the displaced ellipse remains");
 }
 
 #[given("Move Copy is checked and the original ellipse is selected")]
@@ -147,12 +148,12 @@ fn copy_from_center(world: &mut BddWorld) {
 }
 
 #[then("Move returns to geometry selection")]
-fn copy_returns_to_selection(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn copy_returns_to_selection(_world: &mut BddWorld) {
+    expect::not_implemented("Move returns to geometry selection");
 }
 
 #[then("a displaced ellipse and the original ellipse are both visible")]
 #[then("both ellipse outlines remain")]
-fn copy_outlines(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn copy_outlines(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }

@@ -27,7 +27,7 @@ pub(crate) struct ToolVisibility {
     pub parameters: bool,
     pub selection_filter: bool,
     pub history: bool,
-    pub command_bar: bool,
+    pub command_window: bool,
 }
 
 #[derive(Debug)]
@@ -182,16 +182,19 @@ impl WorkspaceLayout {
     pub(crate) fn feature_keyboard_focus(&self) -> bool {
         self.view.feature_keyboard_focus
     }
-    /// Draw the mini-toolbar when its workspace preference and current tool allow it.
-    /// Example: `layout.selection_toolbar(ui, request, actions, menu_open)`.
+    /// A chosen row of the browser follows the arrow keys.
+    pub(crate) fn browser_has_arrows(&self) -> bool {
+        self.view.feature_keyboard_focus || self.view.origin_keyboard_focus
+    }
+    /// Draw the mini-toolbar when its workspace preference allows it. The menu of a face takes
+    /// its place. Example: `layout.selection_toolbar(ui, request, actions)`.
     pub(crate) fn selection_toolbar(
         &self,
         ui: &Ui,
         request: &crate::GuiFrameRequest,
         actions: &mut Vec<GuiShellAction>,
-        suppressed: bool,
     ) {
-        if self.selection_toolbar_visible && !suppressed {
+        if self.selection_toolbar_visible && !self.part_context_open {
             browser_feature::selection_toolbar(ui, request, actions);
         }
     }
@@ -204,7 +207,6 @@ impl WorkspaceLayout {
             crate::application::document_creation::workspaces::WorkspaceArea,
             &crate::icons::GuiRibbonIcons,
         ),
-        part_context_open: bool,
         selector_context_gesture: bool,
         actions: &mut Vec<GuiShellAction>,
     ) {
@@ -213,6 +215,7 @@ impl WorkspaceLayout {
         self.view.picked_plane_reference = None;
         self.view.picked_axis_reference = None;
         self.view.feature_keyboard_focus = false;
+        self.view.origin_keyboard_focus = false;
         self.view.document_area = Some(presentation.0);
         self.view.icons = Some(presentation.1.clone());
         self.view.view_clicks_taken = self.view_clicks_taken;
@@ -220,11 +223,14 @@ impl WorkspaceLayout {
             ui,
             state,
             &mut self.view,
-            part_context_open,
+            self.part_context_open,
             selector_context_gesture,
             actions,
         );
         let focus = self.panels.take_tab_focus();
+        if let Some(title) = focus.and_then(panel_tabs::DockPanel::follower) {
+            crate::widget_abi::follow_tab_group(title, "Model");
+        }
         if self.panels.model_visible() {
             let mut open = true;
             panel_tabs::ModelBrowserWindow::tabbed_dockable_window(ui, "Model", "Model", &mut open)
@@ -287,8 +293,8 @@ impl WorkspaceLayout {
             .build(|| crate::widget_abi::workspace_panel_menu(ui))
             .flatten()
     }
-    /// Show which origin row is chosen, in the view; example: each frame, under the panels.
-    pub(crate) fn draw_selected_origin(&mut self, ui: &Ui, request: &crate::GuiFrameRequest) {
+    /// Show the origin items in the view; example: each frame, under the panels.
+    pub(crate) fn draw_origin_items(&mut self, ui: &Ui, request: &crate::GuiFrameRequest) {
         self.view.layout_scale = request.layout_scale();
         let (vis, obj) = (&request.commands.origin_visibility, &self.object_visibility);
         let shown = oblikovati_command_core::OriginItem::ALL
@@ -296,12 +302,7 @@ impl WorkspaceLayout {
             .enumerate()
             .filter(|(row, item)| vis.is_visible(*item) && obj.shows_origin_row(*row))
             .map(|(row, _)| row);
-        let sel = self
-            .view
-            .selected_origin_row
-            .filter(|r| obj.shows_origin_row(*r));
-        let pts = obj.shows_user_work_points();
-        browser_origin::draw_selected_origin(ui, request, sel, shown, &self.view, pts);
+        browser_origin::draw_origin_items(ui, request, shown, &self.view);
     }
     pub(crate) fn reserve_for_ribbon(&mut self, left: f32, right: f32) {
         self.ribbon_left = left;
@@ -431,7 +432,7 @@ impl WorkspaceLayout {
         if clicked {
             ui.open_popup("##user-interface");
         }
-        if let Some(_menu) = ui.begin_popup("##user-interface") {
+        if let Some(_menu) = ui.popup_menu("##user-interface") {
             ui.check_row("ViewCube", &mut self.view_cube_visible);
             ui.check_row("Navigation Bar", &mut self.navigation_bar_visible);
             ui.check_row("Mini-Toolbar", &mut self.selection_toolbar_visible);
@@ -459,7 +460,7 @@ impl WorkspaceLayout {
                 ("Parameters", &mut tv.parameters),
                 ("Selection Filter", &mut tv.selection_filter),
                 ("History Browser", &mut tv.history),
-                ("Command Bar", &mut tv.command_bar),
+                ("Command Window", &mut tv.command_window),
             ] {
                 ui.check_row(label, flag);
             }

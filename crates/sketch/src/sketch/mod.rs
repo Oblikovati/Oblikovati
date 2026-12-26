@@ -129,6 +129,7 @@ mod tangent_residual;
 mod text;
 mod text_field_values;
 mod text_fields;
+mod text_font;
 mod text_presentation;
 mod variables;
 pub use angle::AngleTurn;
@@ -155,6 +156,7 @@ pub use text::{
 pub use text_field_values::{SketchTextParameterBinding, resolve_document_sketch_text};
 
 pub use text_fields::resolve_sketch_text_display;
+pub use text_font::SketchTextFont;
 pub use text_presentation::SketchTextDisplayDecline;
 
 /// Ordered sketch ownership; shared endpoints use the same local point identity.
@@ -325,6 +327,7 @@ mod line_split;
 
 mod commit;
 mod relation_shape;
+mod turned_relations;
 pub(crate) use commit::*;
 pub(crate) use relation_shape::relation_shape;
 mod line_endpoint;

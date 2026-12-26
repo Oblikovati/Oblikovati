@@ -52,9 +52,7 @@ mod planar_link;
 pub use planar_link::SpatialSketchPlanarPointLink;
 #[path = "spatial_sketch_silhouette.rs"]
 mod silhouette;
-pub use silhouette::{
-    SilhouetteFaceInput, SpatialSketchSilhouetteCurve, compute_silhouette_segments,
-};
+pub use silhouette::{SpatialSilhouetteArc, SpatialSketchSilhouetteCurve};
 #[path = "spatial_sketch_equation_curve.rs"]
 mod equation_curve;
 pub use equation_curve::{
@@ -94,8 +92,14 @@ mod mirror;
 #[path = "spatial_sketch_split.rs"]
 mod split;
 
+#[path = "spatial_sketch_remove_relations.rs"]
+mod remove_relations;
+
 #[path = "spatial_sketch_trim.rs"]
 mod trim;
+
+#[path = "spatial_sketch_shared_ends.rs"]
+pub(crate) mod shared_ends;
 
 #[path = "spatial_sketch_transform.rs"]
 mod transform;

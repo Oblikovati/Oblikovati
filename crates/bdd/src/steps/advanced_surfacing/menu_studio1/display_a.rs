@@ -2,11 +2,11 @@
 //! Black-box Cucumber steps for surfacing studio menus (display_a) (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_display_state_valid, assert_model_has_features, assert_model_healthy,
-    assert_model_tree_active, assert_preferences_and_ui_registries, assert_selection_count,
-    click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
+    assert_model_healthy, assert_model_tree_active, assert_selection_count, click_ui,
+    ensure_cv_curve, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
     set_viewport_display_mode,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::SHADED_WITH_EDGES_RENDERING;
@@ -22,9 +22,8 @@ fn when_switch_to_bounding_box(world: &mut BddWorld) {
 }
 
 #[then("only its bounding box is drawn")]
-fn then_only_bbox_drawn(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_only_bbox_drawn(_world: &mut BddWorld) {
+    expect::not_implemented("only its bounding box is drawn");
 }
 
 #[given("a surface in bounding-box display")]
@@ -48,9 +47,8 @@ fn when_show_cvs_and_hulls(world: &mut BddWorld) {
 }
 
 #[then("the surface's CVs and hulls are drawn")]
-fn then_cvs_and_hulls_drawn(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_cvs_and_hulls_drawn(_world: &mut BddWorld) {
+    expect::not_implemented("the surface's CVs and hulls are drawn");
 }
 
 #[given("two surfaces with one picked")]
@@ -79,8 +77,8 @@ fn when_increase_draw_precision(world: &mut BddWorld) {
 }
 
 #[then("its outline and shading look smoother and the geometry is unchanged")]
-fn then_smoother_geometry_unchanged(world: &mut BddWorld) {
-    assert_display_state_valid(world);
+fn then_smoother_geometry_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("its outline and shading look smoother and the geometry is unchanged");
 }
 
 #[given(regex = r"^Wireframe Chord Tolerance ([0-9.]+)$")]
@@ -95,9 +93,8 @@ fn when_choose_increase_draw_precision(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^the tolerance becomes ([0-9.]+)$")]
-fn then_tolerance_becomes(world: &mut BddWorld, expected: f64) {
-    assert_preferences_and_ui_registries(world);
-    assert!(expected.is_finite(), "expected finite numeric parameter");
+fn then_tolerance_becomes(_world: &mut BddWorld, _expected: f64, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("default draw style")]
@@ -111,9 +108,8 @@ fn when_set_curves_thicker(world: &mut BddWorld) {
 }
 
 #[then("curves are drawn thicker")]
-fn then_curves_drawn_thicker(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_curves_drawn_thicker(_world: &mut BddWorld) {
+    expect::not_implemented("curves are drawn thicker");
 }
 
 #[when("I set the Reference colour to blue")]
@@ -122,9 +118,8 @@ fn when_set_reference_color_blue(world: &mut BddWorld) {
 }
 
 #[then("the templated surface is drawn in blue")]
-fn then_templated_surface_drawn_blue(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_templated_surface_drawn_blue(_world: &mut BddWorld) {
+    expect::not_implemented("the templated surface is drawn in blue");
 }
 
 #[given("one picked surface among five")]
@@ -158,9 +153,8 @@ fn when_choose_invisible(world: &mut BddWorld) {
 }
 
 #[then("the surface is no longer drawn or pickable")]
-fn then_surface_not_drawn_or_pickable(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_surface_not_drawn_or_pickable(_world: &mut BddWorld) {
+    expect::not_implemented("the surface is no longer drawn or pickable");
 }
 
 #[given("a surface committed in the Model Browser from a curve")]
@@ -174,9 +168,8 @@ fn when_make_curve_invisible_and_move(world: &mut BddWorld) {
 }
 
 #[then("the surface updates")]
-fn then_surface_updates(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_surface_updates(_world: &mut BddWorld) {
+    expect::not_implemented("the surface updates");
 }
 
 #[given("a shaded model with jagged edges")]
@@ -190,9 +183,8 @@ fn when_toggle_shaded_aa_on(world: &mut BddWorld) {
 }
 
 #[then("shaded edges are smoothed")]
-fn then_shaded_edges_smoothed(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_shaded_edges_smoothed(_world: &mut BddWorld) {
+    expect::not_implemented("shaded edges are smoothed");
 }
 
 #[given(regex = r"^the GPU supports at most (\d+) samples$")]
@@ -226,5 +218,5 @@ fn then_samples_used_and_warning_once(world: &mut BddWorld, expected: u32) {
         Some(expected as usize)
     );
     assert_model_tree_active(world);
-    assert_model_healthy(world);
+    assert_model_healthy(&world.client().expect("wire client"));
 }

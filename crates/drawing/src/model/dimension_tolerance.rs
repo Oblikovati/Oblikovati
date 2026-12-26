@@ -6,6 +6,7 @@ use super::dimension::{
     FormattedDrawingDimension,
 };
 use super::dimension_style::DrawingDimensionStyle;
+use super::iso_fits::hole_deviations_mm;
 
 /// Context bundled for tolerance formatting to keep helper signatures compact.
 pub(super) struct ToleranceFormatCtx<'a> {
@@ -21,7 +22,7 @@ pub(super) struct ToleranceFormatCtx<'a> {
 impl DrawingDimensionDefinition {
     pub(super) fn apply_tolerance(&self, ctx: ToleranceFormatCtx<'_>) -> FormattedDrawingDimension {
         let shape = ctx.inspection_shape;
-        match self.tolerance_method {
+        match self.method_in(ctx.style) {
             DrawingToleranceMethod::Default => plain_formatted(ctx.nominal, false, shape),
             DrawingToleranceMethod::Basic => plain_formatted(ctx.nominal, true, shape),
             DrawingToleranceMethod::Reference => {
@@ -41,13 +42,21 @@ impl DrawingDimensionDefinition {
         }
     }
 
+    /// The method of the dimension; `Default` leaves the choice to the style.
+    fn method_in(&self, style: &DrawingDimensionStyle) -> DrawingToleranceMethod {
+        match self.tolerance_method {
+            DrawingToleranceMethod::Default => style.tolerance_method,
+            own => own,
+        }
+    }
+
     fn format_symmetric(&self, ctx: &ToleranceFormatCtx<'_>) -> FormattedDrawingDimension {
         let tol_prec = ctx.tol_prec;
         plain_formatted(
             format!(
-                "{} \u{00B1} {:.tol_prec$}",
+                "{} \u{00B1} {}",
                 ctx.nominal,
-                self.upper_tolerance.abs()
+                ctx.style.number(self.upper_tolerance.abs(), tol_prec)
             ),
             false,
             ctx.inspection_shape,
@@ -58,8 +67,14 @@ impl DrawingDimensionDefinition {
         let tol_prec = ctx.tol_prec;
         stacked_formatted(
             ctx.nominal.clone(),
-            format!("+{:.tol_prec$}", self.upper_tolerance.abs()),
-            format!("-{:.tol_prec$}", self.lower_tolerance.abs()),
+            format!(
+                "+{}",
+                ctx.style.number(self.upper_tolerance.abs(), tol_prec)
+            ),
+            format!(
+                "-{}",
+                ctx.style.number(self.lower_tolerance.abs(), tol_prec)
+            ),
             false,
             false,
             ctx.inspection_shape,
@@ -73,8 +88,10 @@ impl DrawingDimensionDefinition {
         let prec = ctx.prec;
         stacked_formatted(
             ctx.symbol.to_owned(),
-            format!("{:.prec$}", ctx.nominal_val + self.upper_tolerance),
-            format!("{:.prec$}", ctx.nominal_val - self.lower_tolerance.abs()),
+            ctx.style
+                .number(ctx.nominal_val + self.upper_tolerance, prec),
+            ctx.style
+                .number(ctx.nominal_val - self.lower_tolerance.abs(), prec),
             false,
             false,
             ctx.inspection_shape,
@@ -88,10 +105,12 @@ impl DrawingDimensionDefinition {
         let prec = ctx.prec;
         plain_formatted(
             format!(
-                "{}{:.prec$} - {:.prec$}",
+                "{}{} - {}",
                 ctx.symbol,
-                ctx.nominal_val - self.lower_tolerance.abs(),
-                ctx.nominal_val + self.upper_tolerance
+                ctx.style
+                    .number(ctx.nominal_val - self.lower_tolerance.abs(), prec),
+                ctx.style
+                    .number(ctx.nominal_val + self.upper_tolerance, prec)
             ),
             false,
             ctx.inspection_shape,
@@ -118,7 +137,12 @@ impl DrawingDimensionDefinition {
     }
 
     fn apply_fit_deviations(&self, ctx: &ToleranceFormatCtx<'_>) -> FormattedDrawingDimension {
-        let (up_mm, lo_mm) = iso_hole_fit_deviations_mm(&self.hole_fit, self.model_value_mm);
+        let limits = hole_deviations_mm(&self.hole_fit, self.model_value_mm);
+        let Some([up_mm, lo_mm]) = limits else {
+            // The model can grow out of the ranges of the standard after the user chose the fit.
+            let text = format!("{} {} (N/A)", ctx.nominal, self.hole_fit);
+            return plain_formatted(text, false, ctx.inspection_shape);
+        };
         let (up, lo) = (
             ctx.style.linear_unit.from_mm(up_mm),
             ctx.style.linear_unit.from_mm(lo_mm),
@@ -127,52 +151,16 @@ impl DrawingDimensionDefinition {
         let (top, bot) = if self.tolerance_method == DrawingToleranceMethod::LimitsFitsShowSize {
             let prec = ctx.prec;
             (
-                format!("{:.prec$}", ctx.nominal_val + up),
-                format!("{:.prec$}", ctx.nominal_val + lo),
+                ctx.style.number(ctx.nominal_val + up, prec),
+                ctx.style.number(ctx.nominal_val + lo, prec),
             )
         } else {
             (
-                format_signed(up, ctx.tol_prec),
-                format_signed(lo, ctx.tol_prec),
+                format_signed(ctx.style, up, ctx.tol_prec),
+                format_signed(ctx.style, lo, ctx.tol_prec),
             )
         };
         stacked_formatted(primary, top, bot, true, false, ctx.inspection_shape)
-    }
-}
-
-const ISO_IT6_BANDS_MM: &[(f64, f64)] = &[
-    (3.0, 0.006),
-    (6.0, 0.008),
-    (10.0, 0.009),
-    (18.0, 0.011),
-    (30.0, 0.013),
-    (50.0, 0.016),
-    (80.0, 0.019),
-    (120.0, 0.022),
-];
-
-/// Approximate ISO 286 hole fit deviations `(upper_mm, lower_mm)` for common designations.
-///
-/// # Example
-/// ```ignore
-/// use oblikovati_drawing::model::iso_hole_fit_deviations_mm;
-/// let (upper, lower) = iso_hole_fit_deviations_mm("H7", 20.0);
-/// assert!(upper > 0.0 && lower == 0.0);
-/// ```
-pub fn iso_hole_fit_deviations_mm(designation: &str, nominal_mm: f64) -> (f64, f64) {
-    let it_base = ISO_IT6_BANDS_MM
-        .iter()
-        .find(|&&(upper, _)| nominal_mm <= upper)
-        .map_or(0.025, |&(_, v)| v);
-    match designation {
-        "H6" => (it_base, 0.0),
-        "H7" => (it_base * 1.58, 0.0),
-        "H8" => (it_base * 2.42, 0.0),
-        "H9" => (it_base * 3.89, 0.0),
-        "H11" => (it_base * 10.0, 0.0),
-        "G7" => (it_base * 1.58 + 0.010, 0.010),
-        "JS7" => (it_base * 0.79, -it_base * 0.79),
-        _ => (it_base * 1.58, 0.0),
     }
 }
 
@@ -183,6 +171,7 @@ pub(super) fn plain_formatted(
 ) -> FormattedDrawingDimension {
     FormattedDrawingDimension {
         primary_text,
+        trailing_text: String::new(),
         stacked_upper: None,
         stacked_lower: None,
         stacked_in_parens: false,
@@ -202,6 +191,7 @@ fn stacked_formatted(
 ) -> FormattedDrawingDimension {
     FormattedDrawingDimension {
         primary_text,
+        trailing_text: String::new(),
         stacked_upper: Some(upper),
         stacked_lower: Some(lower),
         stacked_in_parens,
@@ -211,10 +201,8 @@ fn stacked_formatted(
     }
 }
 
-fn format_signed(value: f64, precision: usize) -> String {
-    if value < -crate::tolerances::MODEL_EPS {
-        format!("-{:.precision$}", value.abs())
-    } else {
-        format!("+{:.precision$}", value.abs())
-    }
+fn format_signed(style: &DrawingDimensionStyle, value: f64, precision: usize) -> String {
+    let is_negative = value < -crate::tolerances::MODEL_EPS;
+    let sign = if is_negative { '-' } else { '+' };
+    format!("{sign}{}", style.number(value.abs(), precision))
 }

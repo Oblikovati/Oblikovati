@@ -15,8 +15,19 @@ pub(crate) struct TestPart {
 
 /// A new part document that uses millimetres.
 pub(crate) fn part_mm() -> TestPart {
+    part_over(MemoryDocumentFiles::default())
+}
+
+/// A new part of a workspace that has one file.
+pub(crate) fn part_beside_file(path: &std::path::Path, bytes: Vec<u8>) -> TestPart {
+    let mut files = MemoryDocumentFiles::default();
+    files.insert(path, bytes).unwrap();
+    part_over(files)
+}
+
+fn part_over(files: MemoryDocumentFiles) -> TestPart {
     let mut part = TestPart {
-        workspace: Workspace::new(MemoryDocumentFiles::default()),
+        workspace: Workspace::new(files),
         guids: SeqGuids::default(),
     };
     let document = json!({"type": "part", "name": "Part1"});

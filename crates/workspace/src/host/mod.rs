@@ -3,35 +3,52 @@
 //! with zero optional modeling builders.
 
 mod assembly_drawing;
+pub(crate) use assembly_drawing::evaluated_source_part;
 #[cfg(test)]
 mod assembly_drawing_tests;
+mod assembly_features;
+mod assembly_sketches;
+mod client_graphics;
 mod clients_and_exchange;
 pub(crate) use documents_lifecycle::HostExtState;
 mod addin_commands;
 mod commands_camera;
 mod derived_parts;
+mod derived_tables;
+mod design_views;
 mod document_export;
+mod document_properties;
 mod documents;
 mod documents_files;
 mod documents_lifecycle;
 mod documents_metadata;
+mod drawing_sheets;
+mod drawing_units;
+mod file_imports;
+mod in_place;
 mod interference;
 mod lighting_presets;
 pub(crate) mod live_clipping;
 mod mass_properties;
 mod mass_rollup;
+mod occurrence_tree;
+pub(crate) mod opposite_hand;
+mod option_checks;
 mod params_assets;
+pub(crate) use params_assets::commit_document_assets;
 mod part_body;
 mod pdf_import;
-mod point_cloud_plane;
+mod point_clouds;
 mod shell_documents;
 mod shell_prefs;
 mod shell_ui;
 mod shell_views;
 pub(crate) mod sketch;
 pub(crate) mod sketch3d;
+mod sketch3d_face_curves;
 mod sketch3d_refs;
 mod sketch_brep_projection;
+mod sketch_corners;
 mod sketch_dimensions;
 mod sketch_drag;
 mod sketch_drag_policy;
@@ -39,12 +56,16 @@ mod sketch_entity_input;
 mod sketch_extra;
 #[cfg(test)]
 mod sketch_extra_tests;
+mod sketch_kept_sizes;
 mod sketch_options;
 mod sketch_placement;
 mod sketch_queries;
+mod sketch_regions;
 mod sketch_shapes;
 mod sketch_transform;
 pub(crate) mod studio_lighting;
+pub(crate) use mass_properties::document_mass;
+pub(crate) use option_checks::{check_display_values, check_save_values};
 mod transactions;
 mod updater;
 mod views_args;
@@ -152,10 +173,12 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         insert_all(&mut methods, views_selection::METHODS);
         insert_all(&mut methods, studio_lighting::METHODS);
         insert_all(&mut methods, live_clipping::METHODS);
+        insert_all(&mut methods, client_graphics::METHODS);
+        insert_all(&mut methods, point_clouds::METHODS);
         insert_all(&mut methods, documents_metadata::METHODS);
         insert_all(&mut methods, documents_lifecycle::METHODS);
         insert_all(&mut methods, clients_and_exchange::METHODS);
-        insert_all(&mut methods, &[METHOD_IMPORT_PDF]);
+        insert_all(&mut methods, file_imports::METHODS);
         crate::wire_extensions::WorkspaceWireExtensions::extend_supported_methods(&mut methods);
         methods.into_iter().collect()
     }
@@ -188,12 +211,14 @@ fn dispatch_documents<F: DocumentFiles>(
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
     documents::try_dispatch(ws, guids, version, method, request)
+        .or_else(|| file_imports::try_dispatch(ws, method, request))
         .or_else(|| derived_parts::try_dispatch(ws, method, request))
         .or_else(|| documents_metadata::try_dispatch(&mut ws.state, guids, method, request))
         .or_else(|| documents_lifecycle::try_dispatch(ws, guids, version, method, request))
         .or_else(|| clients_and_exchange::try_dispatch(&mut ws.state, method, request))
         .or_else(|| shell_documents::try_dispatch(ws, guids, version, method, request))
-        .or_else(|| assembly_drawing::try_dispatch_workspace(ws, method, request))
+        .or_else(|| assembly_drawing::try_dispatch_workspace(ws, guids, version, method, request))
+        .or_else(|| drawing_sheets::try_dispatch(ws, method, request))
         .or_else(|| commands_camera::try_dispatch_workspace(ws, method, request))
 }
 
@@ -206,15 +231,17 @@ fn dispatch_wire_extensions(
     let docs = WorkspaceDocView {
         documents: &ws.documents,
         active_document: ws.active_document_id(),
-        sub_types: &ws.document_sub_types,
     };
-    ws.wire_extensions.dispatch_all(&docs, method, request)
+    let reply = ws.wire_extensions.dispatch_all(&docs, method, request);
+    ws.tell_panel_events();
+    reply
 }
 
 fn insert_domain_methods(methods: &mut BTreeSet<String>) {
     insert_all(methods, documents::METHODS);
     insert_all(methods, ParameterWireService::QUERY_METHODS);
     insert_all(methods, params_assets::MUTATION_METHODS);
+    insert_all(methods, derived_tables::METHODS);
     insert_asset_methods(methods);
     insert_modeling_methods(methods);
 }
@@ -228,6 +255,7 @@ fn insert_asset_methods(methods: &mut BTreeSet<String>) {
 
 fn insert_modeling_methods(methods: &mut BTreeSet<String>) {
     insert_all(methods, sketch::METHODS);
+    insert_all(methods, sketch_regions::METHODS);
     insert_all(
         methods,
         oblikovati_sketch::SketchToolSlice::EXTRA_WIRE_METHODS,
@@ -235,10 +263,12 @@ fn insert_modeling_methods(methods: &mut BTreeSet<String>) {
     insert_all(methods, sketch3d::METHODS);
     insert_all(methods, part_body::METHODS);
     insert_all(methods, assembly_drawing::PLACEMENT_METHODS);
+    insert_all(methods, in_place::METHODS);
     insert_all(methods, &ASSEMBLY_COMMAND_METHODS);
     insert_all(methods, &ASSEMBLY_EXTRA_METHODS);
     insert_all(methods, &DRAWING_COMMAND_METHODS);
     insert_all(methods, assembly_drawing::EXTRA_METHODS);
+    insert_all(methods, drawing_sheets::METHODS);
 }
 
 fn insert_shell_methods(methods: &mut BTreeSet<String>) {
@@ -257,6 +287,9 @@ fn dispatch_state(
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
+    if let Some(res) = drawing_units::try_dispatch(ws, method, request) {
+        return res;
+    }
     if let Some(res) = params_assets::try_dispatch(ws, method, request) {
         return res;
     }
@@ -266,12 +299,15 @@ fn dispatch_state(
     dispatch_shell_state(ws, method, request)
 }
 
-fn try_dispatch_modeling_state(
+/// The methods that change the model; a sketch tool sends its contract request here.
+pub(crate) fn try_dispatch_modeling_state(
     ws: &mut crate::workspace_state::WorkspaceState,
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
-    sketch::try_dispatch(ws, method, request)
+    assembly_sketches::try_dispatch(ws, method, request)
+        .or_else(|| sketch::try_dispatch(ws, method, request))
+        .or_else(|| sketch_regions::try_dispatch(ws, method, request))
         .or_else(|| sketch_extra::try_dispatch(ws, method, request))
         .or_else(|| sketch3d::try_dispatch(ws, method, request))
         .or_else(|| part_body::try_dispatch(ws, method, request))
@@ -284,13 +320,15 @@ fn dispatch_shell_state(
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     commands_camera::try_dispatch(ws, method, request)
+        .or_else(|| in_place::try_dispatch(ws, method, request))
         .or_else(|| shell_prefs::try_dispatch(ws, method, request))
         .or_else(|| shell_ui::try_dispatch(ws, method, request))
         .or_else(|| shell_views::try_dispatch(ws, method, request))
         .or_else(|| views_selection::try_dispatch(ws, method, request))
         .or_else(|| studio_lighting::try_dispatch(ws, method, request))
         .or_else(|| live_clipping::try_dispatch(ws, method, request))
-        .or_else(|| point_cloud_plane::try_dispatch(ws, method, request))
+        .or_else(|| client_graphics::try_dispatch(ws, method, request))
+        .or_else(|| point_clouds::try_dispatch(ws, method, request))
         .or_else(|| dispatch_wire_extensions(ws, method, request))
         .unwrap_or_else(|| {
             Err(Error(format!(
@@ -299,35 +337,15 @@ fn dispatch_shell_state(
         })
 }
 
-/// Read-only view of the open documents. Example: `document_view(ws).active_part_document()?`.
-fn document_view(ws: &WorkspaceState) -> WorkspaceDocView<'_> {
-    WorkspaceDocView {
-        documents: &ws.documents,
-        active_document: ws.active_document_id(),
-        sub_types: &ws.document_sub_types,
-    }
-}
-
 struct WorkspaceDocView<'a> {
     documents: &'a std::collections::BTreeMap<
         oblikovati_foundation::DocumentId,
         crate::session::OpenDocument,
     >,
     active_document: Option<oblikovati_foundation::DocumentId>,
-    sub_types: &'a std::collections::BTreeMap<oblikovati_foundation::DocumentId, String>,
 }
 
 impl crate::wire_extensions::WorkspaceWireDocAccess for WorkspaceDocView<'_> {
-    fn active_part_document(&self) -> Result<u64, Error> {
-        let id = self
-            .active_document
-            .ok_or_else(|| Error("no active document".into()))?;
-        match self.documents.get(&id) {
-            Some(crate::session::OpenDocument::Part(_)) => Ok(id.raw()),
-            _ => Err(Error("active document: expected a part document".into())),
-        }
-    }
-
     fn active_sheet_metal_part(
         &self,
     ) -> Result<(u64, &oblikovati_parameters::ParameterSheet), Error> {
@@ -337,7 +355,7 @@ impl crate::wire_extensions::WorkspaceWireDocAccess for WorkspaceDocView<'_> {
         let Some(crate::session::OpenDocument::Part(session)) = self.documents.get(&id) else {
             return Err(Error("active document: expected a part document".into()));
         };
-        let sub_type = self.sub_types.get(&id).map(String::as_str).unwrap_or("");
+        let sub_type = self.documents[&id].metadata().sub_type.as_str();
         if sub_type != oblikovati_api::types::SUB_TYPE_SHEET_METAL_PART.0 {
             return Err(Error(format!(
                 "sheetMetal: the active part is not a sheet-metal part (create it with subType {:?})",

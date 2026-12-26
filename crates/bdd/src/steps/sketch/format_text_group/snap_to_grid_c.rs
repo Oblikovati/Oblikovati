@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch `snap-to-grid` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -25,13 +26,13 @@ fn open_tools_application_options_sketch(world: &mut BddWorld) {
 }
 
 #[then("Snap to grid and Grid lines are unchecked")]
-fn snap_and_grid_unchecked(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn snap_and_grid_unchecked(_world: &mut BddWorld) {
+    expect::not_implemented("Snap to grid and Grid lines are unchecked");
 }
 
 #[then("Minor grid lines and Axes are checked")]
-fn minor_grid_and_axes_checked(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn minor_grid_and_axes_checked(_world: &mut BddWorld) {
+    expect::not_implemented("Minor grid lines and Axes are checked");
 }
 
 #[when("the user closes Application Options and open Document Settings Sketch")]
@@ -41,12 +42,12 @@ fn close_options_and_open_document_settings_sketch(world: &mut BddWorld) {
 
 #[then("Snap Spacing X and Y each display 1.000 mm")]
 fn snap_spacing_displays_1mm(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["1.000 mm"]);
 }
 
 #[then("Grid Display shows 2 snaps per minor and 10 minor lines per major")]
-fn grid_display_shows_2_and_10(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn grid_display_shows_2_and_10(_world: &mut BddWorld) {
+    expect::not_implemented("Grid Display shows 2 snaps per minor and 10 minor lines per major");
 }
 
 #[when("the user clicks Cancel without typing into a field")]
@@ -56,7 +57,7 @@ fn click_cancel_without_typing(world: &mut BddWorld) {
 
 #[then("Document Settings closes")]
 fn document_settings_closes(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::panel_open(world, &["Document Settings"], false);
 }
 
 #[given("the fixture sketch has document X and Y snap spacing 1 mm")]
@@ -86,13 +87,13 @@ fn apply_and_close_document_settings(world: &mut BddWorld) {
 }
 
 #[then("X displays 5.000 mm and Y displays 3.000 mm")]
-fn x_5mm_y_3mm(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn x_5mm_y_3mm(_world: &mut BddWorld) {
+    expect::not_implemented("X displays 5.000 mm and Y displays 3.000 mm");
 }
 
 #[then("grid intervals remain 2 snaps per minor and 10 minor lines per major")]
-fn intervals_remain_2_and_10(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn intervals_remain_2_and_10(_world: &mut BddWorld) {
+    expect::not_implemented("grid intervals remain 2 snaps per minor and 10 minor lines per major");
 }
 
 #[when("Cancel is clicked without changing those fields")]
@@ -101,8 +102,10 @@ fn cancel_without_changing(world: &mut BddWorld) {
 }
 
 #[then("the applied unequal spacing remains available for the placement observation")]
-fn unequal_spacing_retained(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn unequal_spacing_retained(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the applied unequal spacing remains available for the placement observation",
+    );
 }
 
 #[given("the reopened Sketch settings retain X spacing 5 mm and Y spacing 3 mm")]
@@ -127,12 +130,12 @@ fn replace_x_zero_and_tab(world: &mut BddWorld) {
 
 #[then("a modal says Invalid expression for X snap spacing")]
 fn modal_invalid_x_spacing(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Invalid expression for X snap spacing"]);
 }
 
 #[then("X displays 0.000 mm and Y is selected")]
-fn x_zero_and_y_selected(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn x_zero_and_y_selected(_world: &mut BddWorld) {
+    expect::not_implemented("X displays 0.000 mm and Y is selected");
 }
 
 #[when("Y is replaced by 1 and X is selected and replaced by 1")]
@@ -141,11 +144,11 @@ fn replace_y_1_and_x_1(world: &mut BddWorld) {
 }
 
 #[then("Apply becomes disabled without another warning")]
-fn apply_disabled_without_warning(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn apply_disabled_without_warning(_world: &mut BddWorld) {
+    expect::not_implemented("Apply becomes disabled without another warning");
 }
 
 #[then("Document Settings closes and snapping remains off")]
-fn doc_settings_closes_snapping_off(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn doc_settings_closes_snapping_off(_world: &mut BddWorld) {
+    expect::not_implemented("Document Settings closes and snapping remains off");
 }

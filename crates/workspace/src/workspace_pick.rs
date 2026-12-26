@@ -13,6 +13,10 @@ impl<F: DocumentFiles> Workspace<F> {
     /// an ID, or `None` when the line meets no model face. Each item of `spans` is a visible part
     /// of the line, `[enter, leave]`, and is true when a section cap closes the model at `enter`.
     ///
+    /// An Assembly gives the face of a component: the point and the normal are in the frame of the
+    /// assembly, the UV stays that of the face, and each key names the component first, as in
+    /// `occurrence/2/face:<key>` (#4378).
+    ///
     /// # Example
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
@@ -25,7 +29,10 @@ impl<F: DocumentFiles> Workspace<F> {
         line: [[f64; 3]; 2],
         spans: &[([f64; 2], bool)],
     ) -> Result<Option<ViewportPickedEvent>, WorkspaceError> {
-        let id = self.picked_part()?;
+        if self.active_assembly().is_some() {
+            return self.pick_component_surface(line, spans);
+        }
+        let id = self.active_part("a Part or an Assembly")?;
         let (evaluated, part) = self.part_with_result(id)?;
         Ok(evaluated.pick_surface(part, line, spans)?)
     }
@@ -50,6 +57,29 @@ impl<F: DocumentFiles> Workspace<F> {
         spans: &[([f64; 2], bool)],
         aperture: [f64; 2],
     ) -> Result<Option<String>, WorkspaceError> {
+        self.pick_item_beside(None, kind, line, spans, aperture)
+    }
+
+    /// As [`Self::pick_active_item`], but the component `other` of the assembly is not there. A
+    /// relationship needs a second component, and two components can be at the same place (#4378).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::SelectorKind;
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let line = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
+    /// let picked = ws.pick_item_beside(Some(1), SelectorKind::Face, line, &[], [0.1, 0.0]);
+    /// assert!(picked.is_err());
+    /// ```
+    pub fn pick_item_beside(
+        &mut self,
+        other: Option<u64>,
+        kind: SelectorKind,
+        line: [[f64; 3]; 2],
+        spans: &[([f64; 2], bool)],
+        aperture: [f64; 2],
+    ) -> Result<Option<String>, WorkspaceError> {
         if self.active_assembly().is_some() {
             let spans = spans.to_vec();
             return self.pick_component_item(
@@ -59,7 +89,11 @@ impl<F: DocumentFiles> Workspace<F> {
                     spans,
                     aperture,
                 },
+                other,
             );
+        }
+        if kind == SelectorKind::Occurrence {
+            return self.pick_occurrence(line, spans);
         }
         let id = self.picked_part()?;
         let (evaluated, part) = self.part_with_result(id)?;
@@ -89,6 +123,26 @@ impl<F: DocumentFiles> Workspace<F> {
         let id = self.picked_part()?;
         let (evaluated, part) = self.part_with_result(id)?;
         Ok(evaluated.pick_spatial_item(part, kind, line, spans, aperture)?)
+    }
+
+    /// The edges that one click selects in the active Part. The rules are as in
+    /// [`EvaluatedPart::edge_group`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.edge_group(&[], "Chain", [0.0; 3]).is_err(), "no part is open");
+    /// ```
+    pub fn edge_group(
+        &mut self,
+        items: &[String],
+        rule: &str,
+        at: [f64; 3],
+    ) -> Result<Vec<String>, WorkspaceError> {
+        let id = self.picked_part()?;
+        let (evaluated, _) = self.part_with_result(id)?;
+        Ok(evaluated.edge_group(items, rule, at)?)
     }
 
     /// Change a Model Browser row of the active Part into the item that a selector of `kind`
@@ -123,12 +177,16 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     pub(crate) fn picked_part(&self) -> Result<DocumentId, WorkspaceError> {
+        self.active_part("a Part")
+    }
+
+    fn active_part(&self, expected: &str) -> Result<DocumentId, WorkspaceError> {
         let document = self.active_document();
         let part = document.filter(|doc| doc.as_part().is_some());
         part.map(|doc| doc.id()).ok_or_else(|| {
             let kind = document.map(|doc| doc.kind());
             WorkspaceError::Invalid(format!(
-                "surface pick in active document {kind:?}: expected a Part"
+                "surface pick in active document {kind:?}: expected {expected}"
             ))
         })
     }

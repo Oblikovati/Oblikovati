@@ -54,7 +54,7 @@ fn a_derived_part_has_the_scaled_body_of_its_source() {
     let PartFeatureDefinition::DerivedPart(derived) = part.last() else {
         panic!("{:?}", part.last());
     };
-    assert_eq!(derived.resolve().mirror, Some(DeriveMirrorPlane::YZ));
+    assert_eq!(derived.mirror_plane(), Some(DeriveMirrorPlane::YZ));
     assert_eq!(derived.source_name(), "base.opd");
 }
 
@@ -90,18 +90,58 @@ fn a_derive_refuses_what_it_cannot_make() {
     }
 }
 
-#[test]
-fn a_source_with_two_solids_makes_a_sick_feature() {
-    let mut source = box_part("20 mm");
-    source.add_box();
+/// Give `part` the source and derive it.
+fn derive_from(source: &Fixture) -> (Fixture, Value) {
     let mut part = fixture();
     part.doc.register_derived_source(BASE, &source.doc);
-    let args = json!({ "sourcePath": BASE });
-    let reply = part.try_add("derive", args).unwrap();
-    assert_eq!(reply["healthy"], false, "{reply}");
+    let reply = part.try_add("derive", json!({ "sourcePath": BASE }));
+    (part, reply.unwrap())
+}
+
+#[test]
+fn a_derived_part_joins_the_solids_of_its_source() {
+    let mut source = box_part("20 mm");
+    source.add_box();
+    let (mut part, reply) = derive_from(&source);
+    assert_eq!(reply["healthy"], true, "{reply}");
+    part.assert_volume(2.0);
+
+    // Bodies that do not touch are one body too.
+    let mut source = box_part("20 mm");
+    let away = json!({ "translation": [5.0, 0.0, 0.0], "bodyIndex": 1 });
+    source.add_box();
+    source.add("moveBody", away);
+    let (mut part, reply) = derive_from(&source);
+    assert_eq!(reply["healthy"], true, "{reply}");
+    part.assert_volume(4.0);
+}
+
+/// The features of the source keep the identity of the source in their selections (#4424).
+#[test]
+fn a_derived_part_has_the_features_that_select_an_entity() {
+    let mut source = box_part("20 mm");
+    let edge = source.edge([1.0, 0.0, 1.0]);
+    source.add("chamfer", json!({ "edgeRefs": [edge], "distance": "5 mm" }));
+    let volume = source.volume();
+    assert!(volume < 1.9, "{volume}");
+    let (mut part, reply) = derive_from(&source);
+    assert_eq!(reply["healthy"], true, "{reply}");
+    part.assert_volume(volume);
+    // The source of the next part is a derived part.
+    derive_from(&part).0.assert_volume(volume);
+}
+
+#[test]
+fn a_source_with_a_sick_feature_is_named() {
+    let mut source = box_part("20 mm");
+    let edge = source.edge([1.0, 0.0, 1.0]);
+    let large = json!({ "edgeRefs": [edge], "distance": "50 mm" });
+    let made = source.try_add("chamfer", large).unwrap();
+    assert_eq!(made["healthy"], false, "{made}");
+    let (_, reply) = derive_from(&source);
     let reason = reply["reason"].as_str().unwrap();
     assert!(
-        reason.contains("2 solid bodies: expected exactly one"),
+        reason.contains("Chamfer1") && reason.contains("has an error"),
         "{reason}"
     );
 }

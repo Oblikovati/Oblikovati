@@ -35,7 +35,8 @@ fn browser(rt: &mut Runtime) -> GuiModelBrowser {
     rt.build_frame_commands().browser.unwrap()
 }
 
-fn sketch_with_rectangle(rt: &mut Runtime, side: f64) -> i64 {
+fn sketch_with_rectangle(rt: &mut Runtime, side_mm: f64) -> i64 {
+    let side = side_mm / 10.0;
     let created = call_wire(rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
     let sketch = created["sketchIndex"].as_i64().unwrap();
     let corners = [[0.0, 0.0], [side, 0.0], [side, side], [0.0, side]];
@@ -122,7 +123,7 @@ fn sketch_tools_work_on_the_sketch_that_the_user_opened() {
     assert_eq!(commands.authoring, GuiAuthoringContext::Part);
     let edit = GuiShellAction::EditSketch {
         document: active(&rt),
-        sketch: DocumentSketchId(u64::try_from(first).unwrap()),
+        sketch: DocumentSketchId(rt.workspace.sketch_at_wire_index(first).unwrap()),
     };
     rt.handle_shell_action(&edit);
     assert_eq!(rt.active_sketch_index(), Some(first));
@@ -136,10 +137,11 @@ fn an_action_on_a_document_in_the_background_is_refused() {
     let mut rt = runtime_with_part();
     let first = active(&rt);
     let sketch = sketch_with_rectangle(&mut rt, 10.0);
+    let sketch = rt.workspace.sketch_at_wire_index(sketch).unwrap();
     rt.handle_shell_action(&GuiShellAction::NewPart);
     let edit = GuiShellAction::EditSketch {
         document: first,
-        sketch: DocumentSketchId(u64::try_from(sketch).unwrap()),
+        sketch: DocumentSketchId(sketch),
     };
     rt.handle_shell_action(&edit);
     let status = rt.status_message();
@@ -184,6 +186,26 @@ fn the_browser_hides_bodies_sketches_and_origin_planes() {
         plane.unwrap_or_else(|| panic!("{planes:?}"))["visible"],
         true
     );
+}
+
+#[test]
+fn view_commands_toggle_the_sketches_and_the_command_window() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_part();
+    let refusal = rt.start_command("View.SketchVisibility").unwrap_err();
+    assert!(refusal.contains("got none"), "{refusal}");
+    add_block(&mut rt);
+    let before = browser(&mut rt).sketches[0].visible;
+    rt.start_command("View.SketchVisibility").unwrap();
+    assert_eq!(browser(&mut rt).sketches[0].visible, !before);
+    rt.start_command("Edit.Undo").unwrap();
+    assert_eq!(browser(&mut rt).sketches[0].visible, before);
+
+    let open = rt.shell.command_window().is_open();
+    rt.start_command("View.CommandWindow").unwrap();
+    assert_eq!(rt.shell.command_window().is_open(), !open);
+    rt.start_command("Tools.CommandBar").unwrap();
+    assert_eq!(rt.shell.command_window().is_open(), open);
 }
 
 #[test]
@@ -270,20 +292,14 @@ fn ribbon_buttons_open_the_panel_of_their_tool() {
 fn an_action_without_an_implementation_is_named() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with_part();
-    for (action, name) in [
-        (GuiShellAction::OpenInferenceScope, "OpenInferenceScope"),
-        (
-            GuiShellAction::PlaceSketchTool(GuiSketchTool::GeometryText),
-            "PlaceSketchTool",
-        ),
-    ] {
-        rt.handle_shell_action(&action);
-        let status = rt.status_message();
-        assert!(
-            status.starts_with(name) && status.contains("not available"),
-            "{status}"
-        );
-    }
+    rt.handle_shell_action(&GuiShellAction::PlaceSketchTool(
+        GuiSketchTool::GeometryText,
+    ));
+    let status = rt.status_message();
+    assert!(
+        status.starts_with("PlaceSketchTool") && status.contains("not available"),
+        "{status}"
+    );
     let before = rt.status_message().to_owned();
     rt.handle_shell_action(&GuiShellAction::ShowHome);
     assert_eq!(rt.status_message(), before);

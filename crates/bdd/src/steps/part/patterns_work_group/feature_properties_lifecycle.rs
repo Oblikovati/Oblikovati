@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Feature Properties (part 3: dismissal, Chamfer, Direct Edit, Fit Mesh Face) (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
@@ -12,12 +13,11 @@ use crate::{
             click_part_widget, execute_part_command, right_click_part_widget, tap_part_key,
             type_part_text,
         },
-        shared_fixtures::ensure_live_solid_box,
+        shared_fixtures::{ensure_live_solid_box, import_into_part},
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::ImportRequest;
 
 #[given(
     regex = r"^a (Properties panel|task dialog|in-canvas toolbar|work geometry input|Freeform task dialog) is open for (creating a new feature|editing a feature|editing a selection|choosing a reference|creating a new form) with a pending change$"
@@ -171,24 +171,13 @@ fn click_direct_edit_red_x(world: &mut BddWorld) {
 }
 
 #[then("the pending selection clears and the toolbar remains open")]
-fn direct_edit_clears_and_stays_open(world: &mut BddWorld) {
-    assert_widget_visible(world, "Direct Edit");
+fn direct_edit_clears_and_stays_open(_world: &mut BddWorld) {
+    expect::not_implemented("the pending selection clears and the toolbar remains open");
 }
 
 #[given(expr = "the user imports `{word}` into the part")]
 fn import_stl_into_part(world: &mut BddWorld, relative: String) {
-    let staged = world
-        .copy_pinned_fixture(&relative)
-        .expect("stage import fixture");
-    world
-        .client()
-        .expect("wire client")
-        .documents()
-        .import(&ImportRequest {
-            path: staged.to_string_lossy().into_owned(),
-            ..Default::default()
-        })
-        .expect("documents.import");
+    import_into_part(world, &relative);
 }
 
 #[given(
@@ -210,8 +199,8 @@ fn fitted_surface_added(world: &mut BddWorld) {
 }
 
 #[then("the task dialog stays open with its selection cleared")]
-fn fit_mesh_face_stays_open_cleared(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fit Mesh Face");
+fn fit_mesh_face_stays_open_cleared(_world: &mut BddWorld) {
+    expect::not_implemented("the task dialog stays open with its selection cleared");
 }
 
 #[when("the user cancels a subsequent uncommitted selection")]

@@ -1,25 +1,32 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared live Part document, fixture, sketch, and primitive solid setup helpers (#4305).
 
+use crate::mm_point;
 use crate::{
     steps::{
-        part::shared::{add_feature_wire, snapshot_primary_body_metrics},
+        part::shared::{add_feature_wire, snapshot_primary_body_metrics, tap_part_key},
         shell::open_pinned_in_live_window,
     },
     world::BddWorld,
 };
 use oblikovati_api::{
     json::EmptyObject,
-    wire::{AddSketchEntityArgs, CreateDocumentArgs, CreateSketchArgs},
+    wire::{AddSketchEntityArgs, CreateDocumentArgs, CreateSketchArgs, ImportRequest},
 };
 use serde_json::json;
 
 /// Ensure a live `oblikovati` process is running with an active Part document.
 pub(super) fn ensure_live_part(world: &mut BddWorld) {
-    if world.process.is_some() {
-        return;
+    if world.process.is_none() {
+        new_part(world);
     }
-    world.launch_app(&[]).expect("launch live oblikovati");
+}
+
+/// Make an empty Part document the active document.
+pub(super) fn new_part(world: &mut BddWorld) {
+    if world.process.is_none() {
+        world.launch_app(&[]).expect("launch live oblikovati");
+    }
     world
         .client()
         .expect("wire client")
@@ -45,6 +52,9 @@ pub(super) fn open_part_fixture(world: &mut BddWorld, relative: &str) {
         !tree.document.is_empty(),
         "expected loaded Part document name"
     );
+    // The click that gives the keyboard to a new window can select an edge in the middle of the view,
+    // and the next command would take it.
+    tap_part_key(world, "Escape");
     snapshot_primary_body_metrics(world);
 }
 
@@ -159,9 +169,28 @@ fn add_sketch_lines(world: &BddWorld, sid: i64, segs: &[([f64; 2], [f64; 2])]) {
             .add_entity(&AddSketchEntityArgs {
                 sketch_index: sid,
                 kind: "line".into(),
-                points: Some(vec![Some(vec![p0[0], p0[1]]), Some(vec![p1[0], p1[1]])]),
+                points: Some(vec![mm_point(p0), mm_point(p1)]),
                 ..Default::default()
             })
             .expect("sketch.addEntity(line)");
     }
+}
+
+/// Import `relative` as a body of the active part, with the format of its file extension.
+pub(in crate::steps::part) fn import_into_part(world: &mut BddWorld, relative: &str) {
+    let source = world.copy_pinned_fixture(relative).expect("stage import");
+    let format = match source.extension().and_then(|extension| extension.to_str()) {
+        Some("stl") => "stl",
+        Some("stp" | "step") => "step",
+        other => panic!("import {relative:?}: expected an .stl or .stp file, got {other:?}"),
+    };
+    let request = ImportRequest {
+        path: source.to_string_lossy().into_owned(),
+        format: format.into(),
+        ..Default::default()
+    };
+    let client = world.client().expect("wire client");
+    let imported = client.documents().import(&request);
+    let imported = imported.expect("documents.import");
+    assert!(imported.body_count > 0, "import {relative:?}: {imported:?}");
 }

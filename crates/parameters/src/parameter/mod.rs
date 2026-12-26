@@ -4,7 +4,6 @@
 mod annotations;
 mod authored;
 mod batch_expressions;
-pub use batch_expressions::ParameterBatchError;
 mod conversion;
 mod copy;
 mod presentation;
@@ -20,6 +19,7 @@ mod derived;
 pub use derived::{DerivedTable, DerivedTableHealth};
 mod edit;
 mod editor;
+mod exposure;
 mod expression_context;
 pub use expression_context::DimensionExpressionContext;
 mod error;
@@ -44,7 +44,6 @@ pub use settings::{
 };
 mod sweep;
 mod tolerance;
-pub use reads::ParameterReads;
 pub use tolerance::tolerance_offset;
 
 use crate::expression::{BoundExpression, Expression};

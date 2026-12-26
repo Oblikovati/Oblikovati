@@ -5,8 +5,14 @@
 use crate::{
     a11y::{A11yNode, find_widget_by_name, query_accessible_widgets},
     input_platform::{PointerAction, dispatch_key_combo, dispatch_pointer_action, dispatch_scroll},
+    wait::Patience,
     world::BddWorld,
 };
+
+/// The application draws at least one frame in this time.
+const FRAME_TIME: std::time::Duration = std::time::Duration::from_millis(40);
+/// Time that the application has to show a widget after the previous step.
+const FIND_TIME: std::time::Duration = std::time::Duration::from_millis(1500);
 
 impl BddWorld {
     /// Scroll the mouse wheel at screen coordinate `(x, y)` by `delta_y` notches via native OS input.
@@ -48,7 +54,7 @@ impl BddWorld {
         query_accessible_widgets(pid)
     }
 
-    /// Find the first accessible widget whose label matches `query` (exact first, then substring).
+    /// Find the first accessible widget whose label matches `query` (see [`find_widget_by_name`]).
     ///
     /// # Example
     /// ```no_run
@@ -57,13 +63,13 @@ impl BddWorld {
     /// let _node = world.find_widget("OK");
     /// ```
     pub fn find_widget(&self, query: &str) -> Result<A11yNode, String> {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(450);
+        let mut patience = Patience::new(FIND_TIME);
         loop {
             let nodes = self.query_widgets()?;
             if let Some(found) = find_widget_by_name(&nodes, query) {
                 return Ok(found.clone());
             }
-            if std::time::Instant::now() >= deadline {
+            if patience.is_over() {
                 return Err(format!(
                     "accessible widget {query:?}: not found in {} node(s)",
                     nodes.len()
@@ -130,7 +136,7 @@ impl BddWorld {
     /// let _node = world.click_widget_with_role("Cartesian", "check box");
     /// ```
     pub fn click_widget_with_role(&mut self, query: &str, role: &str) -> Result<A11yNode, String> {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(450);
+        let mut patience = Patience::new(FIND_TIME);
         let node = loop {
             let nodes = self.query_widgets()?;
             if let Some(found) = nodes
@@ -139,7 +145,7 @@ impl BddWorld {
             {
                 break found.clone();
             }
-            if std::time::Instant::now() >= deadline {
+            if patience.is_over() {
                 return Err(format!(
                     "accessible widget {query:?} (role {role:?}): not found"
                 ));
@@ -152,6 +158,24 @@ impl BddWorld {
         Ok(node)
     }
 
+    /// The widget when two readings give the same place. A menu that opens gets its size and its
+    /// place in its first frames, thus a click on the first reading can hit another row (#4430).
+    fn widget_at_rest(&self, query: &str, first: A11yNode) -> A11yNode {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(450);
+        let mut last = first;
+        while std::time::Instant::now() < deadline {
+            std::thread::sleep(FRAME_TIME);
+            let Ok(next) = self.find_widget(query) else {
+                return last;
+            };
+            if next.bounds == last.bounds {
+                return next;
+            }
+            last = next;
+        }
+        last
+    }
+
     fn perform_widget_action(
         &mut self,
         query: &str,
@@ -161,6 +185,8 @@ impl BddWorld {
             Ok(n) => n,
             Err(err) => self.maybe_expand_sketch3d_ribbon(query, err)?,
         };
+        let node = self.widget_at_rest(query, node);
+        let node = self.scroll_into_view(node)?;
         let center = widget_center(&node, query)?;
         dispatch_pointer_action(&mut self.provenance, action, center)?;
         std::thread::sleep(std::time::Duration::from_millis(45));
@@ -190,6 +216,26 @@ impl BddWorld {
         self.attach_os_window(mode, &next)?;
         self.process = Some(next);
         Ok(new_pid)
+    }
+
+    /// Start the application with `profile` as its configuration folder. The profile is a
+    /// writable copy, thus the session can change it.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut world = oblikovati_bdd::BddWorld::new();
+    /// let profile = world.copy_pinned_fixture("fixtures/preferences/ribbon-normal").unwrap();
+    /// world.launch_app_with_profile(&profile).unwrap();
+    /// ```
+    pub fn launch_app_with_profile(&mut self, profile: &std::path::Path) -> Result<(), String> {
+        self.require_fresh_profile();
+        let mode = crate::driver::LaunchMode::from_env();
+        let folder = profile.to_string_lossy();
+        let env = [("OBK_CONFIG_DIR", folder.as_ref())];
+        let process = crate::driver::AppProcess::spawn_with_env(mode, &[], &env)?;
+        self.attach_os_window(mode, &process)?;
+        self.process = Some(process);
+        Ok(())
     }
 
     fn prepare_restart_config_dir(&mut self) -> Result<std::path::PathBuf, String> {
@@ -234,9 +280,14 @@ impl BddWorld {
             && let Ok(center) = widget_center(btn, group)
         {
             dispatch_pointer_action(&mut self.provenance, PointerAction::Click, center)?;
-            std::thread::sleep(std::time::Duration::from_millis(35));
         }
-        self.find_widget(query)
+        // A new popup shows its buttons without a place in its first frames.
+        let placed = crate::wait::wait_for(FIND_TIME, || {
+            self.find_widget(query)
+                .ok()
+                .filter(|node| node.bounds.is_some())
+        });
+        placed.ok_or(original_err)
     }
 }
 

@@ -2,12 +2,12 @@
 //! View ribbon Section View menu, existing-section prompt, and viewport toolbar (#4207).
 pub mod types;
 
-use super::frequency_label;
 use crate::accessible_controls::AccessibleControls;
+use crate::declarative::prompt_frequency::frequency_list;
 use crate::icons::{GuiRibbonIcons, IconGlyph};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{Condition, Ui, WindowFlags};
-use oblikovati_command_core::{ApplicationPrompt, PromptFrequency};
+use oblikovati_command_core::ApplicationPrompt;
 use types::{
     GuiSectionManipulationMode, GuiSectionStage, GuiSectionViewAction, GuiSectionViewMode,
     GuiSectionViewSession,
@@ -16,7 +16,6 @@ use types::{
 const MENU_POPUP: &str = "##section-view-menu";
 pub(crate) const EXISTING_PROMPT_TITLE: &str = "Section View";
 pub(crate) const TOOLBAR_WINDOW: &str = "Section View Toolbar##section-view-toolbar";
-const FREQUENCY_LIST_WIDTH: f32 = 240.0;
 const RING_COLOR: [f32; 4] = [0.22, 0.72, 1.0, 0.92];
 
 #[derive(Debug, Default)]
@@ -44,7 +43,7 @@ impl SectionViewUi {
             );
         }
         drop(disabled);
-        let Some(_popup) = ui.begin_popup(MENU_POPUP) else {
+        let Some(_popup) = ui.popup_menu(MENU_POPUP) else {
             return false;
         };
         for mode in [
@@ -173,7 +172,7 @@ fn draw_plane_selector_row(
                 ui.style_color(imgui::StyleColor::ButtonActive),
             )
         });
-        if ui.button(label) {
+        if ui.push_button(label) {
             actions.push(GuiShellAction::SectionView(
                 GuiSectionViewAction::SelectPlane(idx),
             ));
@@ -185,7 +184,7 @@ fn draw_plane_selector_row(
         GuiSectionViewMode::Quarter => GuiSectionViewMode::ThreeQuarter,
         _ => GuiSectionViewMode::Quarter,
     };
-    if ui.button(other_mode.label()) {
+    if ui.push_button(other_mode.label()) {
         actions.push(GuiShellAction::SectionView(
             GuiSectionViewAction::SwitchTwoPlaneMode(other_mode),
         ));
@@ -198,7 +197,7 @@ fn draw_controls_row(
     value_text: &mut String,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    if ui.button("Flip") {
+    if ui.push_button("Flip") {
         actions.push(GuiShellAction::SectionView(GuiSectionViewAction::Flip));
     }
     ui.same_line();
@@ -209,7 +208,7 @@ fn draw_controls_row(
             ui.style_color(imgui::StyleColor::ButtonActive),
         )
     });
-    if ui.button("Move") {
+    if ui.push_button("Move") {
         actions.push(GuiShellAction::SectionView(
             GuiSectionViewAction::SetManipulationMode(GuiSectionManipulationMode::Move),
         ));
@@ -223,7 +222,7 @@ fn draw_controls_row(
             ui.style_color(imgui::StyleColor::ButtonActive),
         )
     });
-    if ui.button("Rotate") {
+    if ui.push_button("Rotate") {
         actions.push(GuiShellAction::SectionView(
             GuiSectionViewAction::SetManipulationMode(GuiSectionManipulationMode::Rotate),
         ));
@@ -235,6 +234,7 @@ fn draw_controls_row(
         .input_text("##section-value", value_text)
         .enter_returns_true(true)
         .build();
+    crate::accessibility::record_input(ui, "Section value", value_text, true);
     let deactivated = ui.is_item_deactivated_after_edit();
     if (submitted || deactivated)
         && let Some(parsed) = parse_numeric_value(value_text)
@@ -247,14 +247,14 @@ fn draw_controls_row(
     }
     ui.same_line();
     if session.stage == GuiSectionStage::EditPlane1 && session.mode.plane_count() == 2 {
-        if ui.button("Next >") {
+        if ui.push_button("Next >") {
             actions.push(GuiShellAction::SectionView(GuiSectionViewAction::NextPlane));
         }
-    } else if ui.button("OK") {
+    } else if ui.push_button("OK") {
         actions.push(GuiShellAction::SectionView(GuiSectionViewAction::Accept));
     }
     ui.same_line();
-    if ui.button("Cancel") {
+    if ui.push_button("Cancel") {
         actions.push(GuiShellAction::SectionView(GuiSectionViewAction::Cancel));
     }
 }
@@ -283,42 +283,31 @@ fn draw_existing_prompt(
     ui.plain_text("A section view already exists in the active Design View.");
     ui.plain_text("Do you want to edit the existing section view?");
     ui.spacing();
-    frequency_selector(ui, state, actions);
+    actions.extend(frequency_list(
+        ui,
+        state,
+        ApplicationPrompt::ExistingSectionView,
+    ));
     ui.spacing();
-    if ui.button("Yes") {
+    if ui.push_button("Yes") {
         ui.close_current_popup();
         actions.push(GuiShellAction::SectionView(
             GuiSectionViewAction::PromptEditExisting,
         ));
     }
     ui.same_line();
-    if ui.button("No") {
+    if ui.push_button("No") {
         ui.close_current_popup();
         actions.push(GuiShellAction::SectionView(
             GuiSectionViewAction::PromptReplaceExisting,
         ));
     }
     ui.same_line();
-    if ui.button("Cancel") {
+    if ui.push_button("Cancel") {
         ui.close_current_popup();
         actions.push(GuiShellAction::SectionView(
             GuiSectionViewAction::PromptCancel,
         ));
-    }
-}
-
-fn frequency_selector(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-    let prompt = ApplicationPrompt::ExistingSectionView;
-    let current = state.prompts.frequency(prompt);
-    ui.set_next_item_width(FREQUENCY_LIST_WIDTH);
-    let Some(_combo) = ui.begin_combo("##section-prompt-frequency", frequency_label(current))
-    else {
-        return;
-    };
-    for frequency in PromptFrequency::ALL {
-        if ui.choice_row(frequency_label(frequency)) && frequency != current {
-            actions.push(GuiShellAction::SetPromptFrequency { prompt, frequency });
-        }
     }
 }
 

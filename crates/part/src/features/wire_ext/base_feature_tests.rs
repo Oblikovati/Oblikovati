@@ -5,10 +5,14 @@ use crate::{
     eval::PartEvaluationService,
     feature::{
         FeatureId,
-        non_parametric_base::{NonParametricBaseDefinition, NonParametricBaseRecipe},
+        non_parametric_base::{
+            NonParametricBaseDefinition, NonParametricBaseOutputType, NonParametricBaseRecipe,
+        },
         part::PartFeatureDefinition,
     },
     features::wire::dispatch_wire,
+    kernel::{NamedFaceMesh, PrismMeshOptions, body_queries::hex_key},
+    surfacing::subd::{SubdCage, subd_to_nurbs_patches},
 };
 use oblikovati_api::wire::{
     METHOD_BODY_LIST, METHOD_BREP_CREATE_PRIMITIVE, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT,
@@ -57,6 +61,33 @@ impl WirePart {
 
     fn edit(&mut self, id: u64, args: Value) -> Result<Value, String> {
         self.call(METHOD_FEATURES_EDIT, &json!({"id": id, "args": args}))
+    }
+
+    fn body_keys(&mut self) -> Vec<Value> {
+        let bodies = self.call(METHOD_BODY_LIST, &json!({})).unwrap();
+        let bodies = bodies["bodies"].as_array().unwrap().iter();
+        bodies.map(|body| body["key"].clone()).collect()
+    }
+
+    /// The key of the face of the only body whose points are all at this height.
+    fn top_face(&mut self, height: f64) -> String {
+        let evaluated = self.eval.evaluate(&mut self.doc).unwrap();
+        let slot = evaluated.live_body_slots()[0];
+        let options = PrismMeshOptions {
+            chord_error: 0.05,
+            angular_error: 0.25,
+        };
+        let faces = evaluated.tessellate_body(slot, options).unwrap();
+        let is_top = |face: &&NamedFaceMesh| {
+            let mut points = face.triangles.iter().flatten();
+            points.all(|point| (point[2] - height).abs() < 1e-9)
+        };
+        hex_key(&faces.iter().find(is_top).unwrap().key)
+    }
+
+    fn volume(&mut self) -> f64 {
+        let evaluated = self.eval.evaluate(&mut self.doc).unwrap();
+        evaluated.all_body_volumes().unwrap()[0].2
     }
 
     fn base(&self, id: u64) -> NonParametricBaseDefinition {
@@ -146,6 +177,50 @@ fn component_id_without_an_owner_is_refused() {
     let request = json!({"kind": "nonParametricBaseFeature", "args": args});
     let error = part.call(METHOD_FEATURES_ADD, &request).unwrap_err();
     assert!(error.contains("clientId"), "{error}");
+}
+
+/// The keys of the faces are from the feature, thus a later feature still finds its face after an
+/// add-in gives a new body (#4378).
+#[test]
+fn a_later_feature_follows_the_new_body() {
+    let mut part = WirePart::new();
+    let id = part.add_wing();
+    let top = part.top_face(2.0);
+    let shell = json!({"kind": "shell", "args": {"faceRefs": [top], "thickness": "1 mm"}});
+    let shell = part.call(METHOD_FEATURES_ADD, &shell).unwrap();
+    assert_eq!(shell["healthy"], true, "{shell}");
+    let taller = part.block(5.0);
+    part.edit(id, json!({"bodyHandle": taller})).unwrap();
+    assert_eq!(part.top_face(5.0), top);
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let shell = FeatureId(shell["id"].as_u64().unwrap());
+    assert_eq!(evaluated.feature_health_summary(shell), "");
+    let volume = part.volume();
+    let expected = 2.0 * 2.0 * 5.0 - 1.8 * 1.8 * 4.9;
+    assert!((volume - expected).abs() < 1e-6, "{volume} != {expected}");
+}
+
+/// The request joins only the two bodies that it names.
+#[test]
+fn stitch_joins_the_target_bodies_and_leaves_the_others() {
+    let mut part = WirePart::new();
+    for left in [0.0, 2.0, 10.0] {
+        let square = [[0.0, 0.0], [2.0, 0.0], [2.0, 2.0], [0.0, 2.0]];
+        let points = square.map(|[x, y]| [x + left, y, 0.0]).to_vec();
+        let sheet = SubdCage::new(points, vec![vec![0, 1, 2, 3]]).unwrap();
+        let body = subd_to_nurbs_patches(&sheet, 0).unwrap().brep_body;
+        let output = NonParametricBaseOutputType::Surface;
+        let base = NonParametricBaseDefinition::new(body, output).unwrap();
+        let base = PartFeatureDefinition::NonParametricBase(Box::new(base));
+        part.doc.append_feature("Sheet", base).unwrap();
+    }
+    let keys = part.body_keys();
+    assert_eq!(keys.len(), 3);
+    let stitch = json!({"kind": "stitch", "args": {"targetBodyKeys": keys[..2]}});
+    let stitch = part.call(METHOD_FEATURES_ADD, &stitch).unwrap();
+    assert_eq!(stitch["healthy"], true, "{stitch}");
+    let left = part.body_keys();
+    assert!(left.len() == 2 && left.contains(&keys[2]), "{left:?}");
 }
 
 #[test]

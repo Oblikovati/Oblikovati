@@ -7,7 +7,6 @@ use crate::{
     error::UpdaterError,
     native_sig::{NativeSignaturePolicy, matches_exact_thumbprint, normalize_expected_cn},
 };
-use sha2::{Digest, Sha256};
 use std::{ffi::c_void, os::windows::ffi::OsStrExt, path::Path, ptr};
 use windows::{
     Win32::{
@@ -199,7 +198,7 @@ fn cert_sha256_hex(cert: *const CERT_CONTEXT) -> Result<String, UpdaterError> {
         ));
     }
     let der = unsafe { std::slice::from_raw_parts(ptr, len) };
-    Ok(format!("{:x}", Sha256::digest(der)))
+    Ok(crate::digest_text::sha256_hex(der))
 }
 
 fn cert_sha1_hex(cert: *const CERT_CONTEXT) -> Result<String, UpdaterError> {
@@ -218,5 +217,5 @@ fn cert_sha1_hex(cert: *const CERT_CONTEXT) -> Result<String, UpdaterError> {
             "failed to read Authenticode SHA-1 certificate thumbprint".into(),
         ));
     }
-    Ok(buf.iter().map(|b| format!("{b:02x}")).collect())
+    Ok(crate::digest_text::lower_hex(&buf))
 }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::accessible_controls::AccessibleControls;
 use crate::application::ribbon_display::{RibbonDisplay, RibbonPlacement, TemporaryPanel};
 use crate::ribbon::{DocumentRibbon, RibbonFrame};
 use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction};
@@ -98,7 +99,7 @@ pub(crate) fn ribbon_band(
         crate::accessibility::record_current_window(
             ui,
             crate::GuiAccessibleRole::Toolbar,
-            "Ribbon",
+            band_name(owners.ribbon.display.placement),
         );
         ribbon_contents(
             ui,
@@ -110,7 +111,7 @@ pub(crate) fn ribbon_band(
             actions,
         );
         if !owners.quick_access.command_took_right_click {
-            request_context_menu_when_clicked(ui, owners.ribbon);
+            tab_click::request_context_menu_when_clicked(ui, owners.ribbon);
         }
         let tab = owners.ribbon.active;
         let panels = crate::ribbon_panels::panels_for_placement(
@@ -153,6 +154,15 @@ pub(crate) fn ribbon_band(
     height + owners.quick_access.below_height(owners.icons)
 }
 
+/// The band at the top keeps the File button when the ribbon is at a side (#4404).
+fn band_name(placement: RibbonPlacement) -> &'static str {
+    if placement == RibbonPlacement::Top {
+        "Ribbon"
+    } else {
+        "Application bar"
+    }
+}
+
 fn apply_key_tip(
     action: Option<crate::ribbon_key_tips::KeyTipAction>,
     owners: &mut RibbonDrawOwners<'_>,
@@ -181,10 +191,9 @@ fn apply_key_tip(
             }
         }
         Some(KeyTipAction::DocumentSettings) => {
-            if !state.transaction_open
-                && let Some(id) = state.document.filter(|_| state.document_units.is_some())
+            if !state.transaction_open && state.document.is_some() && state.document_units.is_some()
             {
-                owners.preferences.request_document(id);
+                actions.push(crate::ShellPanelKind::DocumentSettings.open_action());
             }
         }
         Some(KeyTipAction::OpenAdditional(panel)) => {
@@ -239,14 +248,6 @@ fn apply_key_tip(
         Some(KeyTipAction::Extrude) | None => {}
     }
     false
-}
-fn request_context_menu_when_clicked(ui: &Ui, ribbon: &mut DocumentRibbon) {
-    let hovered = ui.is_window_hovered_with_flags(imgui::WindowHoveredFlags::CHILD_WINDOWS);
-    if hovered && ui.is_mouse_clicked(imgui::MouseButton::Right) {
-        ribbon
-            .display
-            .request_context_menu(ribbon.panels.context_title.take());
-    }
 }
 fn begin_ribbon_band(ui: &Ui, width: f32, height: f32) -> Option<imgui::WindowToken<'_>> {
     // #3798: chrome owns a fixed band; wheel input must never move its commands.
@@ -480,7 +481,7 @@ pub(crate) fn command_control(
     if ui.is_item_hovered()
         && let Some(next) = action.next_label(state)
     {
-        ui.tooltip_text(format!("{label} {next}"));
+        ui.tip_text(format!("{label} {next}"));
     }
     if clicked && action.dispatchable(state) {
         actions.push(action);

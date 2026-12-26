@@ -11,7 +11,7 @@ use oblikovati_api::{
     json::{EmptyObject, JsonValue},
     wire::{
         AddFeatureArgs, BodyPhysicalPropertiesArgs, ExecuteCommandArgs, MeasureArgs,
-        ModelHealthArgs, ResolveThreadArgs, SelectArgs, ThreadTableQueryArgs, ValidateBodyArgs,
+        ResolveThreadArgs, SelectArgs, ThreadTableQueryArgs,
     },
 };
 use serde_json::Value;
@@ -21,9 +21,12 @@ pub(super) use super::shared_fixtures::{
     ensure_live_conical_solid, ensure_live_part, ensure_live_sketch_rect, ensure_live_solid_box,
     open_part_fixture,
 };
+pub(super) use super::widget_wait::{assert_text_visible, wait_for_widgets};
+pub(super) use crate::steps::live_checks::assert_model_healthy;
 
 #[then("accepting reduces the part volume")]
 fn then_accepting_reduces_part_volume(world: &mut BddWorld) {
+    super::panel::accept_open(world);
     assert_volume_reduced(world);
 }
 
@@ -85,8 +88,15 @@ pub(super) fn type_part_text(world: &mut BddWorld, text: &str) {
 
 /// Focus an accessible input widget, clear its existing text (`Cmd+A` on macOS, `Ctrl+A`
 /// elsewhere, then `BackSpace`), and type `text`.
-pub(super) fn replace_part_field_text(world: &mut BddWorld, label: &str, text: &str) {
+pub(crate) fn replace_part_field_text(world: &mut BddWorld, label: &str, text: &str) {
     click_part_widget(world, label);
+    select_all_text(world);
+    tap_part_key(world, "BackSpace");
+    type_part_text(world, text);
+}
+
+/// Select all text of the field that has the focus.
+pub(super) fn select_all_text(world: &mut BddWorld) {
     let modifier = if cfg!(target_os = "macos") {
         crate::KEYSYM_SUPER_L
     } else {
@@ -94,9 +104,7 @@ pub(super) fn replace_part_field_text(world: &mut BddWorld, label: &str, text: &
     };
     world
         .key_combo(&[modifier], u32::from(b'a'))
-        .unwrap_or_else(|e| panic!("select all in {label:?} failed: {e}"));
-    tap_part_key(world, "BackSpace");
-    type_part_text(world, text);
+        .unwrap_or_else(|e| panic!("select all text failed: {e}"));
 }
 
 /// Locate an accessible widget via live AccessKit AT-SPI and left-click it.
@@ -165,17 +173,6 @@ fn poll_widget_enabled(world: &BddWorld, label: &str, expected: bool) -> Option<
         std::thread::sleep(std::time::Duration::from_millis(25));
     }
     world.find_widget(label).ok().map(|n| n.enabled).or(last)
-}
-
-/// Assert that `needle` appears (case-insensitively) in the live accessible UI text.
-pub(super) fn assert_text_visible(world: &BddWorld, needle: &str) {
-    let nodes = world.query_widgets().expect("query AccessKit widgets");
-    let text = collect_accessible_text(&nodes);
-    assert!(
-        text.to_ascii_lowercase()
-            .contains(&needle.to_ascii_lowercase()),
-        "expected visible UI text containing {needle:?}, got: {text:?}"
-    );
 }
 
 /// Assert that `needle` does not appear in the live accessible UI text.
@@ -254,40 +251,6 @@ fn primary_body_vol_and_area_mm(world: &BddWorld) -> (f64, f64) {
     (props.volume_mm3, props.surface_area_mm2)
 }
 
-/// Assert the primary solid body exists, validates cleanly, and has positive analytic volume/area.
-pub(super) fn assert_valid_solid_body(world: &mut BddWorld) {
-    let bodies = world
-        .client()
-        .expect("wire client")
-        .body()
-        .list(&EmptyObject::default())
-        .expect("body.list");
-    let first = bodies
-        .bodies
-        .unwrap_or_default()
-        .into_iter()
-        .next()
-        .expect("solid body");
-    assert!(first.faces > 0 && first.shells >= 1, "invalid body counts");
-    validate_primary_body(world);
-    snapshot_primary_body_metrics(world);
-    assert!(world.part.last_volume_cm3.unwrap_or(0.0) > 0.0);
-}
-
-fn validate_primary_body(world: &BddWorld) {
-    let args = ValidateBodyArgs {
-        body_index: 0,
-        check_level: 1,
-    };
-    let res = world
-        .client()
-        .expect("wire client")
-        .body()
-        .validate(&args)
-        .expect("body.validate");
-    assert!(res.valid, "body.validate reported invalid solid");
-}
-
 /// Assert the primary body volume strictly decreased relative to the last recorded baseline.
 pub(super) fn assert_volume_reduced(world: &mut BddWorld) {
     let previous = world.part.last_volume_cm3;
@@ -300,17 +263,6 @@ pub(super) fn assert_volume_reduced(world: &mut BddWorld) {
         );
     }
     world.part.last_volume_cm3 = Some(current);
-}
-
-/// Assert the document model health reports zero sick features.
-pub(super) fn assert_model_healthy(world: &BddWorld) {
-    let health = world
-        .client()
-        .expect("wire client")
-        .analysis()
-        .model_health(&ModelHealthArgs::default())
-        .expect("analysis.modelHealth");
-    assert_eq!(health.sick_count, 0, "expected 0 sick features");
 }
 
 /// Assert the model tree contains at least `min_features` features and at least `min_bodies` bodies.

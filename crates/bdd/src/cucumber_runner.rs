@@ -4,12 +4,12 @@
 use crate::{BddArea, BddWorld, RecordedInput, report};
 use cucumber::{
     World as _, WriterExt as _,
-    gherkin::{Feature, Scenario},
+    gherkin::Scenario,
     writer::{self, Stats},
 };
 use std::{
     fs::File,
-    path::{Path, PathBuf},
+    path::Path,
     sync::{Arc, Mutex},
 };
 
@@ -41,28 +41,20 @@ impl CucumberRunStats {
     }
 }
 
-pub(crate) fn canonical_or_owned(path: &Path) -> PathBuf {
-    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
-}
-
-pub(crate) fn run_cucumber_targets(
+pub(crate) fn run_cucumber_scenarios(
     feature_root: &Path,
-    targets: &[(PathBuf, String)],
+    needle: Option<String>,
     shard: Option<(usize, usize)>,
     report_dir: Option<&Path>,
     provenance_err: &Arc<Mutex<Option<String>>>,
     recorded_provenance: &Arc<Mutex<Vec<RecordedInput>>>,
 ) -> Result<CucumberRunStats, String> {
     ACTIVE_BDD_AREA.with(|slot| slot.set(infer_area_from_path(feature_root)));
-    let target_list: Vec<(PathBuf, String)> = targets
-        .iter()
-        .map(|(p, name)| (canonical_or_owned(p), name.clone()))
-        .collect();
     if let Some(dir) = report_dir {
         return run_cucumber_with_report_files(
             feature_root,
             dir,
-            target_list,
+            needle,
             shard,
             provenance_err,
             recorded_provenance,
@@ -71,7 +63,7 @@ pub(crate) fn run_cucumber_targets(
     let writer = writer::Basic::stdout().summarized().normalized();
     Ok(run_cucumber_with_writer(
         feature_root,
-        target_list,
+        needle,
         shard,
         writer,
         provenance_err,
@@ -82,7 +74,7 @@ pub(crate) fn run_cucumber_targets(
 fn run_cucumber_with_report_files(
     feature_root: &Path,
     report_dir: &Path,
-    targets: Vec<(PathBuf, String)>,
+    needle: Option<String>,
     shard: Option<(usize, usize)>,
     provenance_err: &Arc<Mutex<Option<String>>>,
     recorded_provenance: &Arc<Mutex<Vec<RecordedInput>>>,
@@ -99,7 +91,7 @@ fn run_cucumber_with_report_files(
         .normalized();
     let stats = run_cucumber_with_writer(
         feature_root,
-        targets,
+        needle,
         shard,
         writer,
         provenance_err,
@@ -112,7 +104,7 @@ fn run_cucumber_with_report_files(
 
 fn run_cucumber_with_writer<W>(
     feature_root: &Path,
-    targets: Vec<(PathBuf, String)>,
+    needle: Option<String>,
     shard: Option<(usize, usize)>,
     writer: W,
     provenance_err: &Arc<Mutex<Option<String>>>,
@@ -150,13 +142,12 @@ where
             finalize_world_fut(world, Arc::clone(&err_slot), Arc::clone(&prov_slot), meta)
         });
     let seq = std::sync::atomic::AtomicUsize::new(0);
-    let result =
-        futures::executor::block_on(runner.filter_run(feature_root, move |feature, _, sc| {
-            target_matches(&targets, feature, sc)
-                && shard.is_none_or(|(idx, total)| {
-                    seq.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % total == idx
-                })
-        }));
+    let result = futures::executor::block_on(runner.filter_run(feature_root, move |_, _, sc| {
+        has_needle(needle.as_deref(), sc)
+            && shard.is_none_or(|(idx, total)| {
+                seq.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % total == idx
+            })
+    }));
     CucumberRunStats::from_writer(&result)
 }
 
@@ -179,17 +170,8 @@ fn create_report_file(path: &Path) -> Result<File, String> {
     File::create(path).map_err(|e| format!("create report file {}: {e}", path.display()))
 }
 
-fn target_matches(targets: &[(PathBuf, String)], feature: &Feature, sc: &Scenario) -> bool {
-    if targets.is_empty() {
-        return true;
-    }
-    let actual = feature.path.as_deref().map(canonical_or_owned);
-    targets.iter().any(|(path, name)| {
-        if path.as_os_str().is_empty() {
-            return sc.name.to_ascii_lowercase().contains(name);
-        }
-        sc.name == *name && actual.as_ref().is_some_and(|p| p == path)
-    })
+fn has_needle(needle: Option<&str>, sc: &Scenario) -> bool {
+    needle.is_none_or(|text| sc.name.to_ascii_lowercase().contains(text))
 }
 
 fn finalize_world_fut(

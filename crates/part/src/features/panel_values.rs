@@ -4,6 +4,7 @@
 //! Each value must give the same input when `panel_input` reads it back (#4308). An input that a
 //! panel cannot show gives no value; the edit then stops, and the feature does not change.
 use super::{
+    field::NEW_SOLID,
     spec::{expr_val, sel_val},
     wire_helpers::dto::resolve_open_or_closed_profile,
 };
@@ -35,6 +36,15 @@ pub(crate) fn angle_value(angle: &DatumAngle, doc: &PartDocument) -> PanelValue 
 
 pub(crate) fn optional_angle_value(angle: Option<&DatumAngle>, doc: &PartDocument) -> PanelValue {
     angle.map_or_else(|| expr_val(0.0, "deg"), |angle| angle_value(angle, doc))
+}
+
+/// The text that the user sees for a size.
+pub(crate) fn value_text(value: &PanelValue) -> String {
+    match value {
+        PanelValue::Expression(text) => text.clone(),
+        PanelValue::Quantity(quantity) => quantity.format_expr(),
+        _ => String::new(),
+    }
 }
 
 fn linked(parameter: Option<u64>, doc: &PartDocument) -> Option<PanelValue> {
@@ -71,7 +81,7 @@ pub(crate) fn feature_values(features: &[FeatureId]) -> PanelValue {
 
 pub(crate) fn boolean_value(operation: Option<PrismBoolean>) -> PanelValue {
     choice_value(match operation {
-        None => "NewBody",
+        None => NEW_SOLID,
         Some(PrismBoolean::Join) => "Join",
         Some(PrismBoolean::Cut) => "Cut",
         Some(PrismBoolean::Intersect) => "Intersect",

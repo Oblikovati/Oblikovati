@@ -64,14 +64,8 @@ fn click_command_search_and_type_equal(world: &mut BddWorld) {
 #[then("the top visible result is \"Equal\" under \"3D Sketch > Constrain > Equal\"")]
 #[then("the next visible result is \"Equal\" under \"Sketch > Constrain > Equal\"")]
 #[then("a further visible result is \"Mirror\" under \"3D Model > Pattern > Mirror\"")]
-fn equal_search_results(world: &mut BddWorld) {
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|h| h.contains("Equal"))
-    );
+fn equal_search_results(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[when("the user clicks the result under \"3D Sketch > Constrain > Equal\"")]
@@ -184,12 +178,7 @@ fn equal_accepted_relation_from_search(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     let lines = ids_of_kind(world, sid, SKETCH3_D_ENTITY_LINE.0.as_ref());
     assert!(lines.len() >= 2, "need 2 lines for Equal relation");
-    world
-        .click_widget("Search Commands")
-        .expect("open Command Search for Equal");
-    world
-        .click_widget_with_role("Equal", "list item")
-        .expect("start Equal from Command Search");
+    super::command_search::start(world, "Equal", "3D Sketch > Constrain > Equal");
     aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 0);
     aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 1);
 }
@@ -212,7 +201,7 @@ fn existing_segments_unchanged(world: &mut BddWorld) {
 
 #[then("the selected curve appears blue")]
 fn selected_curve_appears_blue(world: &mut BddWorld) {
-    capture_and_verify_vulkan_frame(world, "equal-selected-curve-blue");
+    super::pick_colour::is_highlighted(world);
 }
 
 #[then("the pick cue identifies \"1. Curve (3D Sketch1)\"")]

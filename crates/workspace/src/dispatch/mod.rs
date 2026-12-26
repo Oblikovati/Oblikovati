@@ -28,15 +28,6 @@ pub trait DispatchWakeup: Send + Sync + 'static {
     fn wake(&self) -> Result<(), String>;
 }
 
-/// Explicit polling mode for a CLI owner that already drains without native window wakeups.
-pub struct PollingDispatchWakeup;
-
-impl DispatchWakeup for PollingDispatchWakeup {
-    fn wake(&self) -> Result<(), String> {
-        Ok(())
-    }
-}
-
 const STATE_QUEUED: u8 = 0;
 const STATE_RUNNING: u8 = 1;
 const STATE_CANCELLED: u8 = 2;
@@ -73,9 +64,11 @@ struct SharedQueue<W> {
 /// A non-Send drain capability, created and used on the model owner thread.
 /// Moving it to a worker is rejected at compile time:
 /// ```compile_fail
-/// use oblikovati_workspace::{owner_dispatch, PollingDispatchWakeup};
-/// let (mut owner, _) = owner_dispatch(1, std::time::Duration::from_secs(1), PollingDispatchWakeup);
-/// std::thread::spawn(move || owner.close());
+/// use oblikovati_workspace::{owner_dispatch, DispatchWakeup};
+/// fn move_owner<W: DispatchWakeup + Send + 'static>(wakeup: W) {
+///     let (mut owner, _) = owner_dispatch(1, std::time::Duration::from_secs(1), wakeup);
+///     std::thread::spawn(move || owner.close());
+/// }
 /// ```
 pub struct OwnerDispatch<W: DispatchWakeup> {
     shared: Arc<SharedQueue<W>>,

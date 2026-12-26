@@ -3,17 +3,13 @@
 
 use super::{
     SketchToolKind,
-    tool_fields::{ToolField, fields_for, picks_for},
+    tool_fields::{ToolField, picks_for},
     tool_meta::meta_for,
     tool_recipe::SketchToolRecipe,
+    tool_steps::step_fields,
 };
-use oblikovati_command_core::{
-    CustomViewId, PanelControlSpec, PanelSection, PropertyPanelSpec, SelectorKind,
-};
+use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec, SelectorKind};
 use oblikovati_foundation::Dimension;
-
-/// Canonical [`CustomViewId`] key rendered by `Sketch.Text` for rich formatted text editing.
-pub(crate) const SKETCH_RICH_TEXT_VIEW: &str = "SketchRichText";
 
 pub(crate) fn build_tool_panel(recipe: &SketchToolRecipe) -> PropertyPanelSpec {
     let meta = meta_for(recipe.kind);
@@ -31,32 +27,14 @@ pub(crate) fn panel_has_control(spec: &PropertyPanelSpec, field_id: &str) -> boo
     spec.sections
         .iter()
         .flat_map(|s| &s.controls)
-        .any(|c| control_id(c) == field_id)
-}
-
-fn control_id(ctrl: &PanelControlSpec) -> &str {
-    match ctrl {
-        PanelControlSpec::Selector { id, .. }
-        | PanelControlSpec::QuantityInput { id, .. }
-        | PanelControlSpec::EnumChoice { id, .. }
-        | PanelControlSpec::Toggle { id, .. }
-        | PanelControlSpec::TextInput { id, .. }
-        | PanelControlSpec::CustomView { id, .. } => id,
-    }
+        .any(|c| c.id() == field_id)
 }
 
 fn controls_for(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
     let kind = recipe.kind;
     let mut controls = Vec::new();
-    if kind == SketchToolKind::Text {
-        controls.push(PanelControlSpec::CustomView {
-            id: "rich_text_editor".into(),
-            label: "Rich Text".into(),
-            view_id: CustomViewId(SKETCH_RICH_TEXT_VIEW.into()),
-        });
-    }
     controls.extend(selector(recipe));
-    controls.extend(fields_for(kind).iter().map(|field| {
+    controls.extend(step_fields(recipe).map(|field| {
         let value = recipe.fields.get(field.id).cloned().unwrap_or_default();
         field_control(field, value)
     }));
@@ -66,6 +44,15 @@ fn controls_for(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
             "Circumscribed",
             recipe.circumscribed,
         ));
+    }
+    if kind == SketchToolKind::Point {
+        controls.push(toggle("center_point", "Center Point", recipe.center_point));
+    }
+    if matches!(kind, SketchToolKind::Rotate | SketchToolKind::Scale) {
+        controls.push(toggle("copy", "Copy", recipe.copy));
+    }
+    if kind == SketchToolKind::Line {
+        controls.push(toggle("arc", "Next segment is a tangent arc", recipe.arc));
     }
     if draws_curves(kind) {
         controls.push(toggle("construction", "Construction", recipe.construction));
@@ -86,22 +73,39 @@ fn selector(recipe: &SketchToolRecipe) -> Option<PanelControlSpec> {
     })
 }
 
+fn quantity_control(field: &ToolField, expression: String) -> PanelControlSpec {
+    PanelControlSpec::QuantityInput {
+        id: field.id.into(),
+        label: field.label.into(),
+        dimension: field.dimension,
+        expression,
+        parameter_menu: true,
+    }
+}
+
+fn option_control(field: &ToolField, selected: String) -> PanelControlSpec {
+    let options = field.options.iter().map(|option| (*option).into());
+    PanelControlSpec::EnumChoice {
+        id: field.id.into(),
+        label: field.label.into(),
+        options: options.collect(),
+        selected,
+        radio: false,
+    }
+}
+
 /// An optional quantity is a text input, because an empty quantity input is an error.
 fn field_control(field: &ToolField, value: String) -> PanelControlSpec {
-    let (id, label) = (field.id.into(), field.label.into());
+    if !field.options.is_empty() {
+        return option_control(field, value);
+    }
     let is_quantity = matches!(field.dimension, Dimension::Length | Dimension::Angle);
     if is_quantity && field.is_required() {
-        return PanelControlSpec::QuantityInput {
-            id,
-            label,
-            dimension: field.dimension,
-            expression: value,
-            parameter_menu: true,
-        };
+        return quantity_control(field, value);
     }
     PanelControlSpec::TextInput {
-        id,
-        label,
+        id: field.id.into(),
+        label: field.label.into(),
         value,
         required: field.is_required(),
     }
@@ -118,7 +122,16 @@ fn toggle(id: &str, label: &str, checked: bool) -> PanelControlSpec {
 fn draws_curves(kind: SketchToolKind) -> bool {
     use SketchToolKind as K;
     let draws = picks_for(kind).entities == 0 && kind != K::Centerline;
-    let no_curve = matches!(kind, K::Point | K::Text | K::AutoDimension | K::PlaceBlock);
+    let no_curve = matches!(
+        kind,
+        K::Point
+            | K::Text
+            | K::AutoDimension
+            | K::PlaceBlock
+            | K::RegionProperties
+            | K::Doctor
+            | K::EditCoordinateSystem
+    );
     let blend = matches!(
         kind,
         K::Fillet | K::Chamfer | K::BridgeCurve | K::TangentCircle

@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box 2D Sketch `slot-center-to-center` (slot_center_to_center_a) Cucumber steps (#4306).
+//! Steps of the command Center to Center Slot in the live window, and its fixtures (#4430).
 
-use super::common;
+use super::{
+    super::{measure_tool, primitives_group::rect_tool},
+    common, slot_tool,
+};
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,132 +23,155 @@ fn open_readonly_slot_fixture(world: &mut BddWorld, fixture: String, right: Stri
     common::open_sketch_fixture_in_view(world, &fixture, &right);
 }
 
-#[given("Sketch1 is empty")]
-fn sketch1_is_empty(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+#[when("the user selects Center to Center Slot and supply two centers and a width point")]
+fn selects_center_to_center_slot_and_supply(world: &mut BddWorld) {
+    slot_tool::draw(world);
 }
 
-#[when("the user chooses Center to Center Slot and click the origin")]
-fn choose_slot_and_click_origin(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.StraightSlot");
+#[then(
+    "a closed-looking slot with straight sides, rounded caps and construction centerline remains"
+)]
+#[then("the slot and construction centerline are committed")]
+fn a_closed_looking_slot_with_straight_sides(world: &mut BddWorld) {
+    slot_tool::is_drawn(world);
 }
 
-#[when("the user enters length 10, press Tab, enter angle 0, and press Return")]
-fn enter_length_10_angle_0(world: &mut BddWorld) {
-    common::tap_key_step(world, "Return");
+#[then("tangent and parallel glyphs are visible at commitment")]
+fn tangent_and_parallel_glyphs_are_visible_at(world: &mut BddWorld) {
+    slot_tool::glyphs_are_shown(world);
 }
 
-#[when("the user enters width 4 and press Return, then Escape")]
-fn enter_width_4_and_escape(world: &mut BddWorld) {
+#[given("the user starts Center to Center Slot and selects two distinct centers")]
+fn starts_center_to_center_slot_and_selects(world: &mut BddWorld) {
+    slot_tool::start(world);
+    slot_tool::click_start(world);
+    slot_tool::click_end(world);
+}
+
+#[when("the user accepts the width")]
+fn accepts_width(world: &mut BddWorld) {
+    slot_tool::click_side(world);
+}
+
+#[then("the command returns to Select start center point")]
+#[then("the prompt returns to Select start center point without a failure dialog")]
+fn command_returns_to_select_start_center_point(world: &mut BddWorld) {
+    slot_tool::asks_for_start(world);
+}
+
+#[then("the accepted profile remains and Ready is shown")]
+fn accepted_profile_remains_and_ready_is_shown(world: &mut BddWorld) {
+    slot_tool::is_drawn(world);
+    expect::status(world, &["Ready"]);
+}
+
+#[when("the user starts Center to Center Slot and select its start center")]
+fn starts_center_to_center_slot_and_select(world: &mut BddWorld) {
+    slot_tool::start(world);
+    slot_tool::click_start(world);
+}
+
+#[given("the user starts Center to Center Slot and selects its start center")]
+#[given("the user starts Center to Center Slot and selects a start center")]
+fn starts_center_to_center_slot_and_selects_2(world: &mut BddWorld) {
+    slot_tool::start(world);
+    slot_tool::click_start(world);
+}
+
+#[then("the prompt changes to Select end center point")]
+fn prompt_changes_to_select_end_center_point(world: &mut BddWorld) {
+    slot_tool::asks_for_end(world);
+}
+
+#[then("Ready returns without a retained slot or centerline")]
+fn ready_returns_without_a_retained_slot_or(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
+    slot_tool::nothing_new(world);
+}
+
+#[then("the solver readout remains 186 dimensions needed")]
+fn solver_readout_remains_186_dimensions_needed(world: &mut BddWorld) {
+    slot_tool::needs(world, 186);
+}
+
+#[when("the user selects a distinct end center")]
+fn selects_a_distinct_end_center(world: &mut BddWorld) {
+    slot_tool::click_end(world);
+}
+
+#[then("the prompt changes to Select point on slot with one size field")]
+fn prompt_changes_to_select_point_on_slot(world: &mut BddWorld) {
+    slot_tool::asks_for_width(world);
+}
+
+#[then("the partial profile and centerline are discarded")]
+fn partial_profile_and_centerline_are_discarded(world: &mut BddWorld) {
+    slot_tool::nothing_new(world);
+}
+
+#[then("the baseline solver readout returns")]
+fn baseline_solver_readout_returns(world: &mut BddWorld) {
+    slot_tool::needs_as_before(world);
+}
+
+#[given("the user starts Center to Center Slot")]
+fn starts_center_to_center_slot(world: &mut BddWorld) {
+    slot_tool::start(world);
+}
+
+#[when("the user selects the start and end centers")]
+fn selects_start_and_end_centers(world: &mut BddWorld) {
+    slot_tool::click_start(world);
+    slot_tool::click_end(world);
+}
+
+#[when("the user presses 3 and Enter in the point-on-slot field separately")]
+fn presses_3_and_enter_in_point_on(world: &mut BddWorld) {
+    rect_tool::keys(world, &["3", "Return"]);
+}
+
+#[when("the user presses Escape and Ctrl+Z")]
+fn presses_escape_and_ctrl_z(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
+    common::undo_step(world);
 }
 
-#[then("the committed profile is visible and the status reads Fully Constrained")]
-fn committed_and_fully_constrained(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+#[then("the new slot disappears and the readout returns from 190 to 186")]
+fn new_slot_disappears_and_readout_returns_from(world: &mut BddWorld) {
+    slot_tool::nothing_new(world);
+    slot_tool::needs(world, 186);
 }
 
-#[then("the slot is vertical in the recorded Right view")]
-fn slot_vertical_in_right_view(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
-}
-
-#[when("the user measures both cap curves away from their midpoint snaps")]
-fn measure_both_caps_away_from_midpoints(world: &mut BddWorld) {
-    common::solve_active(world);
-}
-
-#[then("both curves report radius 2 mm, diameter 4 mm, length 6.283 mm, and angle 180 degrees")]
-fn verify_both_caps_2_4_6283_180(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
-}
-
-#[then("their centers are (0, 0, 0) mm and (0, 10, 0) mm")]
-fn verify_cap_centers_0_and_10(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
-}
-
-#[then("Center Distance and Minimum Distance are 10 mm and Maximum Distance is 14 mm")]
-fn verify_distances_10_10_14(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+#[then("the slot and centerline return with readout 190")]
+fn slot_and_centerline_return_with_readout_190(world: &mut BddWorld) {
+    slot_tool::is_drawn(world);
+    slot_tool::needs(world, 190);
 }
 
 #[given(
-    "the user creates a Center to Center Slot at the origin with center spacing 10 mm, angle 0 degrees and width 4 mm"
+    "the user creates a Center to Center Slot with width 3 mm and exits the command in this session"
 )]
-fn given_origin_slot_10_0_4(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+fn creates_a_center_to_center_slot_with(world: &mut BddWorld) {
+    slot_tool::draw_with_width(world, "3");
+    slot_tool::leave(world);
 }
 
-#[given("the user exits the command and opens Measure on the isolated slot")]
-fn given_exit_and_open_measure(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+#[given("the user undoes and redoes the creation")]
+fn undoes_and_redoes_creation(world: &mut BddWorld) {
+    rect_tool::undo_and_redo(world);
 }
 
-#[when("the user clicks the lower cap at its middle point")]
-fn click_lower_cap_midpoint(world: &mut BddWorld) {
-    common::solve_active(world);
+#[when("the user opens Measure and select the cap as a Curve away from point snaps")]
+fn opens_measure_and_select_cap_as_a(world: &mut BddWorld) {
+    slot_tool::measure_caps(world, 1);
 }
 
-#[then("Selection 1 is Middle Point with position (0, -2, 0) mm")]
-fn verify_middle_point_0_neg2_0(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+#[then("its Radius is 1.500 mm and Diameter is 3.000 mm")]
+fn its_radius_is_1_500_mm_and(world: &mut BddWorld) {
+    measure_tool::reports(world, &["Radius 1.500 mm", "Diameter 3.000 mm"]);
 }
 
-#[when("the user clicks empty canvas and then select the cap away from its middle point")]
-fn click_empty_then_cap_curve(world: &mut BddWorld) {
-    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
-    common::seed_arc(world, [10.0, 0.0], [12.0, 2.0], [10.0, 4.0]);
-}
-
-#[then("Selection 1 is Curve and its radius and diameter are displayed")]
-fn verify_curve_radius_diameter(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
-}
-
-#[when("the user enters 0 and press Return")]
-fn enter_zero_and_return(world: &mut BddWorld) {
-    common::tap_key_step(world, "Return");
-}
-
-#[then("the zero expression appears red and Select end center point remains active")]
-fn zero_spacing_red_and_active(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
-}
-
-#[then("no completed slot or modal warning appears")]
-fn no_slot_or_warning(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
-}
-
-#[then("the pointer preview returns while end-center selection remains active")]
-fn pointer_preview_returns_end_center_active(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
-}
-
-#[given(
-    "the user starts Center to Center Slot, selects a start center and clicks the same requested screen position again"
-)]
-fn start_and_click_near_start_center(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
-}
-
-#[given("the repeated-screen-position click has advanced to Select point on slot")]
-fn verify_advanced_to_point_on_slot(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
-}
-
-#[then("the width expression remains red and Select point on slot remains active")]
-fn zero_width_red_and_active(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
-}
-
-#[then("the numeric entry clears while the width stage remains active")]
-fn numeric_entry_clears_width_active(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
-}
-
-#[then("Ready returns with 34 dimensions needed and no new visible slot")]
-fn ready_with_34_no_slot(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+#[then("its arc Length is 4.712 mm and Angle is 180.00 degrees")]
+fn its_arc_length_is_4_712_mm(world: &mut BddWorld) {
+    measure_tool::reports(world, &["Length 4.712 mm", "Angle 180.00 deg"]);
 }

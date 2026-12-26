@@ -4,13 +4,14 @@
 //! The add-in runs on its own thread and can call the desktop during a control. The answer thus
 //! comes in a later frame, and the client waits for it while the window continues.
 
-use oblikovati_addin_host::{NativeAddInRuntime, NativeCompletion};
+use oblikovati_addin_host::{
+    NativeAddInRuntime, NativeCompletion, automation_payload, encode_automation_reply,
+};
 use oblikovati_api::{
     Error,
-    json::JsonValue,
     types::AddInLoadBehavior,
     wire::{
-        AddInRefArgs, CallAddInAutomationArgs, CallAddInAutomationResult, METHOD_ADD_INS_ACTIVATE,
+        AddInRefArgs, CallAddInAutomationArgs, METHOD_ADD_INS_ACTIVATE,
         METHOD_ADD_INS_CALL_AUTOMATION, METHOD_ADD_INS_DEACTIVATE,
         METHOD_ADD_INS_SET_LOAD_BEHAVIOR, OKResult, SetAddInLoadBehaviorArgs,
     },
@@ -47,15 +48,11 @@ impl AddInControl {
     }
 
     fn automation(args: CallAddInAutomationArgs) -> Self {
-        let payload = args.args.0.map(|value| value.to_string());
-        Self::Automation(
-            args.id,
-            args.method,
-            payload.unwrap_or_default().into_bytes(),
-        )
+        let payload = automation_payload(&args);
+        Self::Automation(args.id, args.method, payload)
     }
 
-    fn start<W: DispatchWakeup + 'static>(
+    pub(super) fn start<W: DispatchWakeup + 'static>(
         &self,
         runtime: &mut NativeAddInRuntime<W>,
     ) -> Result<(), Error> {
@@ -124,35 +121,21 @@ impl ClientControls {
     }
 }
 
-fn encode(completion: NativeCompletion) -> Result<Vec<u8>, Error> {
+/// The wire reply of a control that is complete.
+pub(super) fn encode(completion: NativeCompletion) -> Result<Vec<u8>, Error> {
     match completion {
         NativeCompletion::Finished => encode_wire_reply(&OKResult { ok: true }),
-        NativeCompletion::Automation(reply) => encode_wire_reply(&CallAddInAutomationResult {
-            result: automation_value(&reply)?,
-        }),
+        NativeCompletion::Automation(reply) => encode_automation_reply(&reply),
         other => Err(Error(format!(
             "add-in control {other:?}: expected a finished control or an automation reply"
         ))),
     }
 }
 
-/// An add-in can answer without a value.
-fn automation_value(reply: &[u8]) -> Result<JsonValue, Error> {
-    if reply.is_empty() {
-        return Ok(JsonValue::default());
-    }
-    serde_json::from_slice(reply).map_err(|cause| {
-        let text = String::from_utf8_lossy(reply);
-        Error(format!(
-            "{METHOD_ADD_INS_CALL_AUTOMATION} reply {text:?}: expected JSON: {cause}"
-        ))
-    })
-}
-
 /// Refuse a control from code that the control itself would wait for.
 pub(super) fn refuse_nested(method: &str) -> Error {
     Error(format!(
-        "{method}: an add-in or a program cannot wait for an add-in control; expected a call of an automation client"
+        "{method}: an add-in cannot control add-ins during its own call; expected a call of an automation client or its program"
     ))
 }
 

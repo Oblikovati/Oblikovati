@@ -1,57 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Stateless ImGui control, diagnostic, and lifecycle action renderers for [`PropertyPanelSpec`].
 
-use super::{CustomViewDrawer, PropertyPanelEvent};
+use super::{
+    CustomViewDrawer, PropertyPanelEvent,
+    choices::draw_choice,
+    inputs::{FieldStates, draw_quantity_input, draw_text_input},
+};
 use crate::accessible_controls::AccessibleControls;
 use imgui::{CollapsingHeader, StyleColor, Ui};
 use oblikovati_command_core::{
-    CustomViewId, PanelControlSpec, PanelPreset, PanelSection, PanelValue, PropertyPanelSpec,
-    SelectorKind,
+    CustomViewId, PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec, SelectorKind,
 };
 use oblikovati_foundation::{Diagnostic, Severity};
-
-pub(super) fn draw_presets(ui: &Ui, presets: &[PanelPreset], events: &mut Vec<PropertyPanelEvent>) {
-    if presets.is_empty() {
-        return;
-    }
-    ui.text_disabled("Presets");
-    for (idx, preset) in presets.iter().enumerate() {
-        draw_preset_button(ui, idx, preset, events);
-    }
-    ui.separator();
-}
-
-fn draw_preset_button(
-    ui: &Ui,
-    idx: usize,
-    preset: &PanelPreset,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    if idx > 0 {
-        ui.same_line();
-    }
-    let clicked = ui.small_button(format!("{}##panel-preset-{idx}", preset.name));
-    crate::accessibility::record_last_item(
-        ui,
-        crate::GuiAccessibleRole::Button,
-        &preset.name,
-        true,
-    );
-    if !clicked {
-        return;
-    }
-    events.push(PropertyPanelEvent::PresetSelected(preset.name.clone()));
-    for (field_id, value) in &preset.values {
-        events.push(PropertyPanelEvent::FieldChanged {
-            field_id: field_id.clone(),
-            value: value.clone(),
-        });
-    }
-}
 
 pub(super) fn draw_section(
     ui: &Ui,
     section: &mut PanelSection,
+    fields: &FieldStates<'_>,
     active_selector: &mut Option<String>,
     custom_drawer: &mut Option<CustomViewDrawer<'_>>,
     events: &mut Vec<PropertyPanelEvent>,
@@ -60,12 +25,50 @@ pub(super) fn draw_section(
     let opened = CollapsingHeader::new(&header_label)
         .default_open(!section.collapsed)
         .build(ui);
-    section.collapsed = !opened;
-    if !opened {
-        return;
+    let role = crate::GuiAccessibleRole::Button;
+    crate::accessibility::record_last_item_checked(ui, role, &section.title, true, Some(opened));
+    // The host sends the section as closed again after each change, thus only the click tells that
+    // the user opens it now. Without this the panel jumped back here at each change (#4432).
+    if opened && ui.is_item_toggled_open() {
+        // The controls of the last section are below the visible part of the panel.
+        ui.set_scroll_here_y_with_ratio(0.);
     }
+    section.collapsed = !opened;
+    if opened {
+        draw_controls(ui, section, fields, active_selector, custom_drawer, events);
+    }
+}
+
+impl super::PropertyPanelRenderer {
+    /// The controls of one page of a window that has its own title and its own buttons.
+    pub(crate) fn draw_page(
+        ui: &Ui,
+        page: &mut PanelSection,
+        events: &mut Vec<PropertyPanelEvent>,
+    ) {
+        let spec = PropertyPanelSpec::new("", "");
+        let fields = FieldStates::of(&spec);
+        draw_controls(ui, page, &fields, &mut None, &mut None, events);
+    }
+}
+
+pub(super) fn draw_controls(
+    ui: &Ui,
+    section: &mut PanelSection,
+    fields: &FieldStates<'_>,
+    active_selector: &mut Option<String>,
+    custom_drawer: &mut Option<CustomViewDrawer<'_>>,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
     for control in &mut section.controls {
-        draw_control(ui, control, active_selector, custom_drawer, events);
+        let _state = ui.begin_disabled(fields.disabled.contains(control.id()));
+        let _refused = fields.refusal_color(ui, control.id());
+        let is_drawn = draw_text_input(ui, control, fields, events)
+            || draw_quantity_input(ui, control, fields.parameters, events)
+            || draw_choice(ui, control, fields.lists, events);
+        if !is_drawn {
+            draw_control(ui, control, active_selector, custom_drawer, events);
+        }
     }
 }
 
@@ -87,24 +90,10 @@ fn draw_control(
         } => draw_selector(
             ui,
             (id, label, *kind),
-            (*min_count, *max_count, *selected_count),
+            (*min_count, *max_count, selected_count),
             active_selector,
             events,
         ),
-        PanelControlSpec::QuantityInput {
-            id,
-            label,
-            expression,
-            parameter_menu,
-            ..
-        } => draw_quantity_input(ui, id, label, expression, *parameter_menu, events),
-        PanelControlSpec::EnumChoice {
-            id,
-            label,
-            options,
-            selected,
-            radio,
-        } => draw_enum_choice(ui, id, label, options, selected, *radio, events),
         other => draw_simple_control(ui, other, custom_drawer, events),
     }
 }
@@ -117,32 +106,35 @@ fn draw_simple_control(
 ) {
     match control {
         PanelControlSpec::Toggle { id, label, checked } => {
-            let changed = ui.check_row(format!("{label}##{id}"), checked);
-            crate::accessibility::record_last_item_checked(
-                ui,
-                crate::GuiAccessibleRole::CheckBox,
-                label,
-                true,
-                Some(*checked),
-            );
-            if changed {
-                events.push(PropertyPanelEvent::FieldChanged {
-                    field_id: id.clone(),
-                    value: PanelValue::Toggle(*checked),
-                });
+            if draw_check_box(ui, id, label, checked) {
+                events.push(PropertyPanelEvent::changed(
+                    id,
+                    PanelValue::Toggle(*checked),
+                ));
             }
         }
-        PanelControlSpec::TextInput {
-            id,
-            label,
-            value,
-            required,
-        } => draw_text_input(ui, id, label, value, *required, events),
         PanelControlSpec::CustomView { label, view_id, .. } => {
             draw_custom_view(ui, label, view_id, custom_drawer);
         }
-        _ => {}
+        other => super::table::draw_button_or_table(ui, other, events),
     }
+}
+
+fn draw_check_box(ui: &Ui, id: &str, label: &str, checked: &mut bool) -> bool {
+    let changed = ui.check_row(format!("{label}##{id}"), checked);
+    crate::accessibility::record_last_item_checked(
+        ui,
+        crate::GuiAccessibleRole::CheckBox,
+        label,
+        true,
+        Some(*checked),
+    );
+    changed
+}
+
+/// The box that shows or hides the result in the view while the panel is open.
+pub(super) fn draw_preview_switch(ui: &Ui, shown: &mut bool) {
+    draw_check_box(ui, "panel-preview", "Preview", shown);
 }
 
 fn draw_custom_view(
@@ -154,7 +146,7 @@ fn draw_custom_view(
     if let Some(drawer) = custom_drawer.as_deref_mut() {
         drawer(ui, view_id);
     } else {
-        ui.text_disabled(format!("{label} [{}]", view_id.0));
+        ui.muted_text(format!("{label} [{}]", view_id.0));
     }
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, label, true);
 }
@@ -162,7 +154,7 @@ fn draw_custom_view(
 fn draw_selector(
     ui: &Ui,
     meta: (&str, &str, SelectorKind),
-    counts: (usize, Option<usize>, usize),
+    counts: (usize, Option<usize>, &mut usize),
     active_selector: &mut Option<String>,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
@@ -180,8 +172,9 @@ fn draw_selector(
             ui.style_color(StyleColor::ButtonActive),
         )
     });
-    let clicked = ui.button(format!("{label}: {range}##sel-{id}"));
-    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::Button, label, true);
+    let clicked = ui.push_button(format!("{label}: {range}##sel-{id}"));
+    let role = crate::GuiAccessibleRole::Button;
+    crate::declarative::accessible_values::record_last_value(ui, role, label, &range, true);
     if clicked {
         *active_selector = Some(id.to_owned());
         events.push(PropertyPanelEvent::SelectorActivated {
@@ -189,162 +182,19 @@ fn draw_selector(
             kind,
         });
     }
-}
-
-fn draw_quantity_input(
-    ui: &Ui,
-    id: &str,
-    label: &str,
-    expression: &mut String,
-    parameter_menu: bool,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    ui.set_next_item_width(160.);
-    let changed = ui
-        .input_text(format!("{label}##qty-{id}"), expression)
-        .build();
-    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::TextInput, label, true);
-    if changed {
-        events.push(PropertyPanelEvent::FieldChanged {
-            field_id: id.to_owned(),
-            value: PanelValue::Expression(expression.clone()),
-        });
-    }
-    if parameter_menu {
-        draw_parameter_menu(ui, id);
+    if *selected_count > 0 && draw_clear_button(ui, id, label) {
+        *selected_count = 0;
+        events.push(PropertyPanelEvent::changed(
+            id,
+            PanelValue::Selection(Vec::new()),
+        ));
     }
 }
 
-fn draw_parameter_menu(ui: &Ui, id: &str) {
+/// Remove all items of a selection field in one step.
+fn draw_clear_button(ui: &Ui, id: &str, label: &str) -> bool {
     ui.same_line();
-    if ui.small_button(format!("fx##fx-{id}")) {
-        ui.open_popup(format!("##fx-popup-{id}"));
-    }
-    if let Some(_popup) = ui.begin_popup(format!("##fx-popup-{id}")) {
-        ui.text_disabled("Enter expression or parameter name");
-    }
-}
-
-fn draw_enum_choice(
-    ui: &Ui,
-    id: &str,
-    label: &str,
-    options: &[String],
-    selected: &mut String,
-    radio: bool,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    if radio {
-        draw_radio_choice(ui, id, label, options, selected, events);
-        return;
-    }
-    draw_combo_choice(ui, id, label, options, selected, events);
-}
-
-fn draw_radio_choice(
-    ui: &Ui,
-    id: &str,
-    label: &str,
-    options: &[String],
-    selected: &mut String,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    ui.plain_text(label);
-    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, label, true);
-    for (idx, opt) in options.iter().enumerate() {
-        draw_radio_option(ui, id, idx, opt, selected, events);
-    }
-}
-
-fn push_choice_event(
-    id: &str,
-    opt: &str,
-    selected: &mut String,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    *selected = opt.to_owned();
-    events.push(PropertyPanelEvent::FieldChanged {
-        field_id: id.to_owned(),
-        value: PanelValue::Choice(opt.to_owned()),
-    });
-}
-
-fn draw_radio_option(
-    ui: &Ui,
-    id: &str,
-    idx: usize,
-    opt: &str,
-    selected: &mut String,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    if idx > 0 {
-        ui.same_line();
-    }
-    let is_selected = selected == opt;
-    let clicked = ui.radio_row(format!("{opt}##rad-{id}-{idx}"), is_selected);
-    let checked = Some(is_selected || clicked);
-    let role = crate::GuiAccessibleRole::RadioButton;
-    crate::accessibility::record_last_item_checked(ui, role, opt, true, checked);
-    if clicked {
-        push_choice_event(id, opt, selected, events);
-    }
-}
-
-fn draw_combo_choice(
-    ui: &Ui,
-    id: &str,
-    label: &str,
-    options: &[String],
-    selected: &mut String,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    let mut current = options.iter().position(|o| o == selected).unwrap_or(0);
-    ui.set_next_item_width(160.);
-    let changed = ui.combo_simple_string(format!("{label}##cmb-{id}"), &mut current, options);
-    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::ListItem, label, true);
-    if changed && let Some(chosen) = options.get(current) {
-        push_choice_event(id, chosen, selected, events);
-    }
-}
-
-fn draw_text_input(
-    ui: &Ui,
-    id: &str,
-    label: &str,
-    value: &mut String,
-    required: bool,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    let display = if required {
-        format!("{label} *##txt-{id}")
-    } else {
-        format!("{label}##txt-{id}")
-    };
-    ui.set_next_item_width(180.);
-    let changed = ui.input_text(&display, value).build();
-    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::TextInput, label, true);
-    if changed {
-        events.push(PropertyPanelEvent::FieldChanged {
-            field_id: id.to_owned(),
-            value: PanelValue::Text(value.clone()),
-        });
-    }
-}
-
-pub(super) fn draw_diagnostics(ui: &Ui, diagnostics: &[Diagnostic]) {
-    if diagnostics.is_empty() {
-        return;
-    }
-    ui.separator();
-    for diag in diagnostics {
-        let color = match diag.severity {
-            Severity::Error => [0.95, 0.36, 0.36, 1.0],
-            Severity::Warning => [0.96, 0.72, 0.22, 1.0],
-            Severity::Info => ui.style_color(StyleColor::TextDisabled),
-        };
-        let _col = crate::widget_abi::push_style_color(ui, StyleColor::Text, color);
-        ui.plain_text_wrapped(&diag.message);
-    }
+    ui.sign_button(format!("x##clear-{id}"), &format!("Clear {label}"), [0.; 2])
 }
 
 pub(super) fn draw_lifecycle_actions(
@@ -354,13 +204,10 @@ pub(super) fn draw_lifecycle_actions(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let valid = !diagnostics.iter().any(|d| d.severity == Severity::Error);
-    draw_action_button(
-        ui,
-        "OK##panel-ok",
-        spec.actions.can_ok && valid,
-        PropertyPanelEvent::Ok,
-        events,
-    );
+    let can_ok = spec.actions.can_ok && valid;
+    events.retain(|event| can_ok || *event != PropertyPanelEvent::Confirm);
+    let ok = format!("{}##panel-ok", spec.actions.ok_label);
+    draw_action_button(ui, &ok, can_ok, PropertyPanelEvent::Ok, events);
     ui.same_line();
     draw_action_button(
         ui,
@@ -372,7 +219,7 @@ pub(super) fn draw_lifecycle_actions(
     ui.same_line();
     draw_action_button(
         ui,
-        "Cancel##panel-cancel",
+        &format!("{}##panel-cancel", spec.actions.cancel_label),
         spec.actions.can_cancel,
         PropertyPanelEvent::Cancel,
         events,
@@ -387,9 +234,11 @@ fn draw_action_button(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let _dis = ui.begin_disabled(!enabled);
-    let clicked = ui.button(label);
+    let clicked = ui.push_button(label);
+    // An open list, such as the one of the ribbon panels, takes the first press for itself.
+    let pressed = crate::popup_press::pressed(ui);
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::Button, label, enabled);
-    if clicked {
+    if clicked || pressed {
         events.push(event);
     }
 }

@@ -71,7 +71,13 @@ pub(crate) fn root_row(
     let position = ui.cursor_screen_pos();
     let chosen =
         crate::widget_abi::selectable(ui, "##browser-root-row", browser.root_selected, false);
-    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::TreeItem, &caption, true);
+    crate::accessibility::record_last_item_checked(
+        ui,
+        crate::GuiAccessibleRole::TreeItem,
+        &caption,
+        true,
+        Some(browser.root_selected),
+    );
     crate::browser::browser_art::prefix(ui, view, glyph, position);
     crate::widget_abi::literal_text(
         ui,
@@ -99,11 +105,12 @@ fn root_menu(
     view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let Some(_menu) = ui.begin_popup(ROOT_MENU) else {
+    let Some(_menu) = ui.popup_menu(ROOT_MENU) else {
         return;
     };
     if browser.kind == crate::GuiBrowserKind::Assembly {
         super::assembly_root_menu::draw(ui, state, browser, view, actions);
+        crate::declarative::addin_menu::draw_addin_rows(ui, state, "document", actions);
         return;
     }
     file_location_item(ui, state, actions);
@@ -127,6 +134,7 @@ fn root_menu(
     if ui.menu_row("Find in Window") {
         find_in_window(view, ui, actions);
     }
+    crate::declarative::addin_menu::draw_addin_rows(ui, state, "document", actions);
 }
 
 pub(super) fn file_location_item(

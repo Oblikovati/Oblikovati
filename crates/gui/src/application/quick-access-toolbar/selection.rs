@@ -20,7 +20,7 @@ pub(super) fn button(
     }
     drop(disabled);
     let _padding = ui.push_style_var(imgui::StyleVar::WindowPadding([8., 4.]));
-    if let Some(_menu) = ui.begin_popup(MENU) {
+    if let Some(_menu) = ui.popup_menu(MENU) {
         choices(ui, state, actions);
         ui.dummy([0., 2.]);
     }

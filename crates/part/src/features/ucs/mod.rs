@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Vertical `FeatureSlice` for `Work.UCS`: a coordinate system of the user (#4424).
+mod wire_add;
+
+use crate::{
+    feature::ucs::UcsDefinition,
+    features::{
+        arg_edit::edit_with_args,
+        field::picks,
+        panel_input::{PanelInput, PanelRequest, point_text},
+        spec::{FEATURE_WIRE, PartSliceMeta, open_section, prelude::*},
+    },
+};
+use serde_json::json;
+pub(crate) use wire_add::{ARGS, wire_add};
+
+/// The name that the previous host had for this kind; the contract has no name for it.
+pub(crate) const KIND_UCS: &str = "ucs";
+
+const POINT: SelectorKind = SelectorKind::Vertex;
+
+/// Without a selection, the frame is at the origin and has the directions of the part.
+const SECTIONS: &[SectionBlueprint] = &[open_section(
+    "ucs",
+    "User Coordinate System",
+    &[
+        picks("origin", "Origin Point", POINT, 0, Some(1)),
+        picks("x_point", "Point on X Axis", POINT, 0, Some(1)),
+        picks("y_point", "Point on Y Side", POINT, 0, Some(1)),
+    ],
+)];
+
+const META: PartSliceMeta = PartSliceMeta {
+    command_id: "Work.UCS",
+    label: "UCS",
+    tab: "3D Model",
+    category: "Work Features",
+    alias: "UCS",
+    primary_word: "COORDINATESYSTEM",
+    aliases: &[],
+    syntax: "COORDINATESYSTEM (origin) (X point) (Y point)",
+    prompt: "Select origin point, X direction, and Y direction",
+    options: &[],
+    default_chord: None,
+    button_style: SMALL_ICON_BUTTON,
+    min_picks: 0,
+    supports_dim_input: false,
+    wire_endpoints: FEATURE_WIRE,
+};
+
+pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
+    meta: META,
+    sections: SECTIONS,
+    primary_quantity_id: None,
+    require_positive_primary: false,
+    hydrate_edit,
+    scalars: |_, _| Vec::new(),
+    apply_edit,
+    panel_request,
+};
+
+fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    let origin = point(input, "origin")?.unwrap_or_default();
+    let direction = |end: [f64; 3]| std::array::from_fn::<f64, 3, _>(|i| end[i] - origin[i]);
+    let args = json!({
+        "origin": origin,
+        "xDirection": point(input, "x_point")?.map(direction),
+        "yDirection": point(input, "y_point")?.map(direction),
+    });
+    Ok(PanelRequest::feature(KIND_UCS, args))
+}
+
+fn point(input: &mut PanelInput<'_>, id: &'static str) -> Result<Option<[f64; 3]>, DomainError> {
+    match input.points(id)?.as_slice() {
+        [] => Ok(None),
+        [only] => Ok(Some(*only)),
+        _ => Err(input.refuse(id, "one point")),
+    }
+}
+
+fn hydrate_edit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
+    let PartFeatureDefinition::Ucs(ucs) = def else {
+        return InitialPanelValues::new();
+    };
+    let end = |direction: [f64; 3]| shown_point(ucs, direction);
+    panel_map([
+        ("origin", end([0.0; 3])),
+        ("x_point", end(ucs.x_dir())),
+        ("y_point", end(ucs.y_dir())),
+    ])
+}
+
+/// The point at one step from the origin of the frame.
+fn shown_point(ucs: &UcsDefinition, step: [f64; 3]) -> PanelValue {
+    let origin = ucs.origin();
+    let at = std::array::from_fn(|i| origin[i] + step[i]);
+    sel_val(vec![point_text(at)])
+}
+
+fn apply_edit(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    _def: &PartFeatureDefinition,
+    request: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    edit_with_args(doc, eval, request, &[])
+}

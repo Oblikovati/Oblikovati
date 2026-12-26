@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Cross-sketch snapping, overlapping candidates, hull stations, and spatial T-junction steps (#4303).
 
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
         a11y_text, add_line_mm, assert_a11y_contains, assert_widget_absent, assert_widget_visible,
@@ -83,8 +84,8 @@ fn click_planar_line_endpoint(world: &mut BddWorld) {
 }
 
 #[then("the line placement triad moves to that location")]
-fn triad_moved_to_planar_endpoint(world: &mut BddWorld) {
-    verify_frame(world, "line-triad-at-planar-endpoint");
+fn triad_moved_to_planar_endpoint(_world: &mut BddWorld) {
+    expect::not_implemented("the line placement triad moves to that location");
 }
 
 #[then("a straight segment is visible from the planar endpoint location to the second location")]
@@ -128,7 +129,7 @@ fn activate_3d_sketch3_top_view(world: &mut BddWorld) {
 fn open_shared_point_candidates(world: &mut BddWorld) {
     click_control(world, "Line");
     click_viewport(world, 0, 0);
-    click_control(world, "Select Other");
+    click_control(world, "Show candidates");
 }
 
 #[when("the user clicks \"Point (Sketch2)\" in the candidate list")]
@@ -137,8 +138,8 @@ fn click_point_sketch2_candidate(world: &mut BddWorld) {
 }
 
 #[then("the pending 3D line preview starts at the selected 2D sketch point")]
-fn preview_starts_at_2d_point(world: &mut BddWorld) {
-    verify_frame(world, "line-preview-at-2d-point");
+fn preview_starts_at_2d_point(_world: &mut BddWorld) {
+    expect::not_implemented("the pending 3D line preview starts at the selected 2D sketch point");
 }
 
 #[then("an accepted straight segment extends from the selected 2D sketch point")]
@@ -203,8 +204,8 @@ fn click_existing_line_interior(world: &mut BddWorld) {
 
 #[then("the placement triad appears at the clicked screen location")]
 #[then("the placement triad is anchored at the junction")]
-fn triad_at_junction(world: &mut BddWorld) {
-    verify_frame(world, "line-triad-at-junction");
+fn triad_at_junction(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the existing line remains visible")]
@@ -258,7 +259,7 @@ fn new_start_coincident_to_existing(world: &mut BddWorld) {
 
 #[when("the user shows geometric constraints and clicks the junction")]
 fn show_constraints_and_click_junction(world: &mut BddWorld) {
-    click_control(world, "Show All Constraints");
+    crate::steps::sketch3d::show_constraints::set_all_marks(world, true);
     click_viewport(world, 20, 0);
 }
 
@@ -286,7 +287,7 @@ fn selected_is_coincident(world: &mut BddWorld) {
 
 #[then("the constraint context list offers Hide")]
 fn constraint_context_offers_hide(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hide");
+    expect::text_shown(world, &["Hide"]);
 }
 
 #[then("both lines remain visible")]
@@ -326,12 +327,15 @@ fn verify_t_junction_coincident(world: &mut BddWorld) {
 #[given("the user exits Line and shows all geometric constraints")]
 fn exit_line_and_show_constraints(world: &mut BddWorld) {
     tap_key_checked(world, "Escape");
-    click_control(world, "Show All Constraints");
+    crate::steps::sketch3d::show_constraints::set_all_marks(world, true);
 }
 
 #[when("the user starts Line and clicks the existing junction")]
 #[when("the user starts Line and clicks that existing junction")]
 fn start_line_and_click_junction(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return crate::steps::sketch::start_line_at_junction(world);
+    }
     click_control(world, "Line");
     click_viewport(world, 20, 0);
 }

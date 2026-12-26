@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Per-owner panel measurements keep the Go ribbon's width-dependent collapse behavior.
+use crate::accessible_controls::AccessibleControls;
 use crate::application::ribbon_display::{RibbonDisplay, RibbonDisplayState, TemporaryPanel};
 use crate::ribbon::RibbonTab;
 use crate::ribbon_panel_contents::highlight_new;
@@ -25,12 +26,13 @@ pub(crate) struct RibbonPanelLayout {
     widths: BTreeMap<(RibbonTab, RibbonPanel), f32>,
     full_row_available: Option<f32>,
     measured_appearance: Option<crate::ribbon_command_layout::RibbonAppearance>,
-    popup_press: crate::popup_press::PopupPress<(RibbonTab, RibbonPanel)>,
     title_press: crate::popup_press::PopupPress<(RibbonTab, RibbonPanel)>,
     pub pending_layout: bool,
     pub context_title: Option<RibbonPanel>,
     pending_additional: Option<(RibbonTab, RibbonPanel)>,
     pending_model_pick: bool,
+    /// The place of the panel of the command that runs, from the frame before.
+    pub command_panel: Option<[[f32; 2]; 2]>,
     retained_model_face: bool,
     pub(crate) additional: additional::PanelExpansions,
 }
@@ -38,7 +40,7 @@ pub(crate) struct RibbonPanelLayout {
 mod keyboard;
 #[path = "ribbon_panel_measurements.rs"]
 mod measurements;
-use measurements::{temporary_content_height, temporary_geometry};
+use measurements::{measure_new_panels, temporary_content_height, temporary_geometry};
 /// Editors and layout a ribbon panel's controls can change.
 pub(crate) struct RibbonPanelOwners<'a> {
     pub home_active: bool,
@@ -89,8 +91,12 @@ impl PanelDrawContext<'_> {
             crate::ribbon_panel_contents::compact_modify_commands(
                 self.ui,
                 origin,
-                self.owners.icons,
-                false,
+                (
+                    self.owners.icons,
+                    crate::declarative::ribbon::shell::large_in_main(self.owners.customization),
+                ),
+                self.state,
+                self.actions,
             );
         }
         acted
@@ -107,9 +113,11 @@ pub(crate) fn draw_panels(
     actions: &mut Vec<GuiShellAction>,
 ) {
     layout.pending_layout = false;
+    let shown = display.temporary;
     layout.context_title = None;
     layout.use_appearance(display.appearance);
     layout.additional.use_document(state.document);
+    layout.additional.use_authoring(state.authoring);
     layout.additional.use_mode(display.mode);
     layout
         .additional
@@ -134,18 +142,27 @@ pub(crate) fn draw_panels(
         actions,
     };
     if display.mode == RibbonDisplay::Full {
-        full_row(&mut context, tab, layout);
+        full_row(&mut context, tab, layout, display);
         layout.pending_additional = None;
-        additional::draw(&mut context, tab, layout, display);
     } else {
         compact_row(&mut context, tab, display);
-        temporary_panel(&mut context, tab, layout, display);
-        if display.temporary.is_none() {
-            layout.additional.clear();
-        }
     }
+    if display.temporary.is_some() {
+        temporary_panel(&mut context, tab, layout, display);
+    } else if display.mode == RibbonDisplay::Full {
+        additional::draw(&mut context, tab, layout, display);
+    }
+    if display.mode != RibbonDisplay::Full && display.temporary.is_none() {
+        layout.additional.clear();
+    }
+    layout.pending_layout |= display.temporary != shown;
 }
-fn full_row(context: &mut PanelDrawContext<'_>, tab: RibbonTab, layout: &mut RibbonPanelLayout) {
+fn full_row(
+    context: &mut PanelDrawContext<'_>,
+    tab: RibbonTab,
+    layout: &mut RibbonPanelLayout,
+    display: &mut RibbonDisplayState,
+) {
     let ui = context.ui;
     let available = ui.content_region_avail()[0].max(1.);
     layout.use_available_width(available);
@@ -156,7 +173,7 @@ fn full_row(context: &mut PanelDrawContext<'_>, tab: RibbonTab, layout: &mut Rib
     let region =
         crate::widget_abi::child_region(ui, "##ribbon-panels", [available, height], 0., flags);
     if region.visible {
-        draw_row(context, tab, layout, available);
+        draw_row(context, tab, layout, display, available);
     }
 }
 fn group_key_tip(ui: &Ui, panel: RibbonPanel, owners: &RibbonPanelOwners<'_>) {
@@ -189,6 +206,10 @@ fn compact_row(
         let lit = ui.style_color(imgui::StyleColor::ButtonActive);
         let _lit = open.then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
         let clicked = crate::widget_abi::button(ui, panel.label(), size);
+        // A command can have the same name as its panel, such as Pattern (#4404).
+        let role = crate::GuiAccessibleRole::Button;
+        let name = panel_name(panel);
+        crate::accessibility::record_last_item_checked(ui, role, &name, true, Some(open));
         group_key_tip(ui, panel, &context.owners);
         if clicked || display.take_keyboard_group(panel) {
             display.open_temporary(TemporaryPanel::Group(panel));
@@ -228,6 +249,8 @@ fn temporary_panel(
         .collapsible(false)
         .focused(focus)
         .build(|| {
+            let role = crate::GuiAccessibleRole::Toolbar;
+            crate::accessibility::record_current_window(ui, role, "Temporary ribbon panel");
             let local = temporary_contents(context, tab, layout, shown, display);
             keep = !local
                 && (ui.is_window_hovered_with_flags(
@@ -251,7 +274,7 @@ fn temporary_panel(
     }
     let close_group =
         escape && display.side_anchor.is_some() && matches!(shown, TemporaryPanel::Group(_));
-    let acted = flyout::has_closing_action(context.actions, before);
+    let acted = context.actions.len() > before;
     if display.selector_escape || close_group || !keep || acted {
         display.temporary = None;
     }
@@ -281,15 +304,23 @@ fn temporary_contents(
     match shown {
         TemporaryPanel::Group(panel) => {
             let combines_options = panel == RibbonPanel::ToolOptions && context.additional_allowed;
+            let is_full = display.mode == RibbonDisplay::Full;
             let compact_options = combines_options.then_some(display);
             let (width, local) =
                 draw_expanded(context, tab, panel, [0.; 2], layout, compact_options);
-            if !combines_options && (!context.side_groups || panel != RibbonPanel::PartModify) {
+            // Work Features stays a button after its Plane choices are grouped again; a new
+            // width of the ribbon measures the group again.
+            let known = layout.panel_width(tab, panel).unwrap_or(0.);
+            let keeps_button = is_full && panel == RibbonPanel::PartWorkFeatures && width < known;
+            let own_width = combines_options
+                || keeps_button
+                || (context.side_groups && panel == RibbonPanel::PartModify);
+            if !own_width {
                 layout.record_width(tab, panel, width);
             }
             local
         }
-        TemporaryPanel::WholeTab => draw_row(context, tab, layout, available),
+        TemporaryPanel::WholeTab => draw_row(context, tab, layout, display, available),
     }
 }
 /// The panels a user has not hidden, in the tab's order.
@@ -307,6 +338,7 @@ fn draw_row(
     context: &mut PanelDrawContext<'_>,
     tab: RibbonTab,
     layout: &mut RibbonPanelLayout,
+    display: &mut RibbonDisplayState,
     available: f32,
 ) -> bool {
     let panels = shown_panels(
@@ -315,6 +347,7 @@ fn draw_row(
         &context.hidden,
         context.owners.customization,
     );
+    measure_new_panels(context, tab, &panels, layout);
     let collapsed = panels
         .iter()
         .map(|panel| collapsed::caption_width(context, tab, *panel))
@@ -325,50 +358,31 @@ fn draw_row(
     let mut activated = false;
     for (index, panel) in panels.into_iter().enumerate() {
         if index > 0 {
-            draw_divider(context, x - 4.);
+            collapsed::draw_divider(context, x - 4.);
         }
         let force_compact = context.owners.icons.appearance
             == crate::ribbon_command_layout::RibbonAppearance::Compact
             && panel == RibbonPanel::PartSimplification;
         let user_commands_fit = collapsed::user_commands_fit(context, tab, panel, widths[index]);
         // Keep Finish directly available when other groups collapse (#3956).
-        let width = if (index < expanded
-            || matches!(panel, RibbonPanel::Exit | RibbonPanel::Sketch3DExit)
-            || user_commands_fit)
+        let width = if (index < expanded || panel.stays_expanded() || user_commands_fit)
             && !force_compact
         {
             let (width, local_action) = draw_expanded(context, tab, panel, [x, 0.], layout, None);
             activated |= local_action;
+            display.close_panel_with_room(panel);
             layout.record_width(tab, panel, width);
             width
         } else {
             let width = widths[index];
-            draw_collapsed(context, tab, panel, [x, 0.], width, layout);
+            draw_collapsed(context, tab, panel, ([x, 0.], width), display);
             width
         };
         x += width + 8.;
     }
-    layout.popup_press.finish_frame(context.ui);
     layout.title_press.finish_frame(context.ui);
     activated
 }
-fn draw_divider(context: &PanelDrawContext<'_>, x: f32) {
-    let ui = context.ui;
-    let origin = ui.window_pos();
-    let x = (origin[0] + x - ui.scroll_x()).floor() + 0.5;
-    let bottom = context
-        .owners
-        .icons
-        .cell([0., context.owners.icons.appearance.command_height() + 12.])[1];
-    ui.get_window_draw_list()
-        .add_line(
-            [x, origin[1] + 8.],
-            [x, origin[1] + bottom],
-            ui.style_color(imgui::StyleColor::Border),
-        )
-        .build();
-}
-
 fn draw_expanded(
     context: &mut PanelDrawContext<'_>,
     tab: RibbonTab,
@@ -434,61 +448,35 @@ fn draw_expanded(
     });
     (ui.item_rect_size()[0], local_action)
 }
+/// A panel without room shows its commands in the same window as a minimized ribbon.
 fn draw_collapsed(
     context: &mut PanelDrawContext<'_>,
     tab: RibbonTab,
     panel: RibbonPanel,
-    origin: [f32; 2],
-    width: f32,
-    layout: &mut RibbonPanelLayout,
+    (origin, width): ([f32; 2], f32),
+    display: &mut RibbonDisplayState,
 ) {
     let ui = context.ui;
     let identity = format!("##panel-{tab:?}-{panel:?}");
     crate::widget_abi::cursor_position(ui, origin);
-    let clicked = collapsed_button(context, tab, panel, &identity, width);
-    let through_popup = layout.popup_press.released(ui, (tab, panel));
-    if clicked || through_popup {
-        ui.open_popup(&identity);
+    let shown = TemporaryPanel::Group(panel);
+    let open = display.temporary == Some(shown);
+    if collapsed_button(context, tab, panel, &identity, width, open) {
+        display.open_temporary(shown);
+        display.temporary_anchor = ui.item_rect_min()[0];
     }
-    let anchor = ui.item_rect_min()[0];
     if ui.is_item_hovered() {
-        ui.tooltip_text(format!("Show {} commands", panel.label()));
+        ui.tip_text(format!("Show {} commands", panel.label()));
     }
-    draw_panel_popup(context, tab, panel, &identity, anchor, layout);
 }
 
-fn place_group_caption(
-    ui: &Ui,
-    panel: RibbonPanel,
-    width: f32,
-    expandable: bool,
-    shown: bool,
-) -> f32 {
-    let _font = crate::ui_scale::group_caption_font(ui);
-    let caption = panel.label().to_uppercase();
-    let advance = ui.calc_text_size(&caption)[0] + if expandable { 16. } else { 0. };
-    let width = width.max(advance + 16.);
-    let [x, y] = ui.cursor_pos();
-    crate::widget_abi::cursor_position(ui, [x + (width - advance) * 0.5, y]);
-    if shown {
-        ui.text_colored(ui.style_color(imgui::StyleColor::TextDisabled), caption);
-    }
-    width
-}
-fn retain_caption_width(ui: &Ui, origin: [f32; 2], content_width: f32, caption_width: f32) {
-    if caption_width > content_width {
-        crate::widget_abi::cursor_position(ui, origin);
-        crate::widget_abi::dummy(ui, [caption_width, 0.]);
-    }
-}
+use crate::declarative::ribbon::panel_caption::{
+    panel_name, place_group_caption, retain_caption_width,
+};
 
 #[path = "ribbon_collapsed.rs"]
 mod collapsed;
 use collapsed::collapsed_button;
-
-#[path = "ribbon_panel_flyout.rs"]
-mod flyout;
-use flyout::draw_panel_popup;
 
 #[cfg(test)]
 #[path = "ribbon_panels/appearance_tests.rs"]

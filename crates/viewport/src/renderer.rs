@@ -12,6 +12,7 @@ use martensite_tkservice::{
 };
 use martensite_tkv3d::v3d::{V3dViewSource, V3dViewer};
 mod background;
+mod client_graphics;
 mod datum_plane;
 mod lighting;
 #[path = "renderer/navigation.rs"]
@@ -23,9 +24,11 @@ mod sketch_palette;
 mod sketch_preview;
 mod sketch_structure;
 mod sketch_vertices;
+mod solid_look;
 mod spatial_preview;
 #[path = "renderer/status_text.rs"]
 mod status_text;
+pub(crate) use solid_look::SharedEdgeLayers;
 pub(crate) struct SavedViewCamera {
     pub state: ViewportCamera,
     members: Graphic3dCamera,
@@ -37,9 +40,11 @@ pub(crate) struct RenderView {
     pub view: Handle<dyn V3dViewSource>,
     pub renderer: Handle<Graphic3dRenderView>,
     structures: Vec<Handle<Graphic3dStructure>>,
+    solid: solid_look::SolidLook,
     pub(super) mesh_debug: crate::scene::MeshDebug,
     pub(super) diagnostic_shader: Option<crate::ViewportDiagnosticShader>,
     datums: datum_plane::DatumOverlay,
+    client_graphics: client_graphics::ClientGraphicsOverlay,
     status: status_text::StatusTextOverlay,
     preview: sketch_preview::SketchPreviewOverlay,
     sketches: sketch_display::SketchDisplayOverlay,
@@ -51,6 +56,7 @@ impl RenderView {
         driver: &Handle<Graphic3dRenderDriver>,
         window: &Handle<dyn AspectWindow>,
         extent: [u32; 2],
+        edge_layers: SharedEdgeLayers,
     ) -> Result<Self, String> {
         let viewer = V3dViewer::new(&driver.cast()).map_err(|error| error.to_string())?;
         let view = viewer.create_view().map_err(|error| error.to_string())?;
@@ -67,9 +73,11 @@ impl RenderView {
             background: None,
             sketch_palette: oblikovati_command_core::SketchOverlayPalette::dark_default(),
             structures: Vec::new(),
+            solid: solid_look::SolidLook::with_layers(edge_layers),
             mesh_debug: Default::default(),
             diagnostic_shader: None,
             datums: Default::default(),
+            client_graphics: Default::default(),
             status: Default::default(),
             preview: Default::default(),
             sketches: Default::default(),
@@ -77,7 +85,8 @@ impl RenderView {
             sketch_hover: Default::default(),
         };
         result.configure(window)?;
-        lighting::configure(&result.viewer)?;
+        let first = &mut result.solid;
+        first.lights.replace(&result.viewer, &first.look.lights)?;
         result.camera(ViewportCamera::default(), extent)?;
         Ok(result)
     }
@@ -101,55 +110,24 @@ impl RenderView {
     }
     pub fn submit(&mut self, scene: &ViewportScene) -> Result<(), String> {
         scene.validate()?;
-        let camera = self.camera_state();
-        let structures = crate::scene::build_scene(
-            &self.viewer,
-            &scene.triangles,
-            self.mesh_debug,
-            self.diagnostic_shader.as_ref(),
-            camera,
-        )?;
         background::apply_scene_background(&self.view, self.background, scene.background)?;
-        self.replace_structures(structures);
-        Ok(())
+        self.show_solid(scene)
     }
     pub(super) fn set_mesh_debug(
         &mut self,
         scene: Option<&ViewportScene>,
         debug: crate::scene::MeshDebug,
     ) -> Result<(), String> {
-        if let Some(scene) = scene {
-            let camera = self.camera_state();
-            let structures = crate::scene::build_scene(
-                &self.viewer,
-                &scene.triangles,
-                debug,
-                self.diagnostic_shader.as_ref(),
-                camera,
-            )?;
-            self.replace_structures(structures);
-        }
         self.mesh_debug = debug;
-        Ok(())
+        scene.map_or(Ok(()), |scene| self.show_solid(scene))
     }
     pub(super) fn set_diagnostic_shader(
         &mut self,
         scene: Option<&ViewportScene>,
         shader: Option<crate::ViewportDiagnosticShader>,
     ) -> Result<(), String> {
-        if let Some(scene) = scene {
-            let camera = self.camera_state();
-            let structures = crate::scene::build_scene(
-                &self.viewer,
-                &scene.triangles,
-                self.mesh_debug,
-                shader.as_ref(),
-                camera,
-            )?;
-            self.replace_structures(structures);
-        }
         self.diagnostic_shader = shader;
-        Ok(())
+        scene.map_or(Ok(()), |scene| self.show_solid(scene))
     }
     fn replace_structures(&mut self, structures: Vec<Handle<Graphic3dStructure>>) {
         for old in self.structures.drain(..) {
@@ -220,10 +198,12 @@ impl Drop for RenderView {
         for structure in self.structures.drain(..) {
             structure.remove();
         }
+        self.clear_solid_edges();
         self.status.clear();
         self.preview.clear();
         self.sketches.clear();
         self.datums.clear();
+        self.client_graphics.clear();
         self.view.remove();
     }
 }

@@ -1,24 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Browser outline, display tessellation, and `.opj` parsing helpers for [`crate::Workspace`].
+//! Browser outline and display tessellation helpers for [`crate::Workspace`].
 
 use crate::{
-    project::DesignProject,
     session::OpenDocument,
     types::WorkspaceError,
-    workspace_desktop::{WorkspaceBrowserItem, WorkspaceFaceMesh},
+    workspace_face_mesh::{WorkspaceBrowserItem, WorkspaceFaceMesh},
 };
 use oblikovati_assembly::AssemblyDocument;
 use oblikovati_drawing::DrawingDocument;
 use oblikovati_foundation::FeatureId;
 use oblikovati_part::{
-    EvaluatedPart, FeatureEvaluationStatus, PartDocument, PartFeatureKind, PrismMeshOptions,
+    EvaluatedPart, FeatureEvaluationStatus, PartDocument, PartFeatureKind, PartFeatureSlice,
+    PrismMeshOptions,
 };
-use std::path::Path;
 
 const DISPLAY_CHORD_ERROR: f64 = 0.05; // tol:tessellation display linear chord deflection
 const DISPLAY_ANGULAR_ERROR: f64 = 0.25; // tol:tessellation display angular deflection in radians
 
-pub(super) fn display_mesh_options() -> PrismMeshOptions {
+pub(crate) fn display_mesh_options() -> PrismMeshOptions {
     PrismMeshOptions {
         chord_error: DISPLAY_CHORD_ERROR,
         angular_error: DISPLAY_ANGULAR_ERROR,
@@ -47,6 +46,7 @@ pub(super) fn assembly_browser_items(doc: &AssemblyDocument) -> Vec<WorkspaceBro
                 suppressed: occ.suppressed,
                 healthy: true,
                 health_summary: String::new(),
+                extended_name: None,
             })
         })
         .collect()
@@ -66,27 +66,13 @@ pub(super) fn drawing_browser_items(doc: &DrawingDocument) -> Vec<WorkspaceBrows
                 suppressed: false,
                 healthy: true,
                 health_summary: String::new(),
+                extended_name: None,
             })
         })
         .collect()
 }
 
-pub(super) fn wrap_assembly_triangles(triangles: Vec<[[f64; 3]; 3]>) -> Vec<WorkspaceFaceMesh> {
-    if triangles.is_empty() {
-        return Vec::new();
-    }
-    let Ok(feature_id) = FeatureId::new(1) else {
-        return Vec::new();
-    };
-    vec![WorkspaceFaceMesh {
-        feature_id,
-        face_key: Vec::new(),
-        triangles,
-        normals: Vec::new(),
-    }]
-}
-
-pub(super) fn collect_part_face_meshes(
+pub(crate) fn collect_part_face_meshes(
     part: &PartDocument,
     evaluated: &EvaluatedPart,
 ) -> Result<Vec<WorkspaceFaceMesh>, WorkspaceError> {
@@ -95,9 +81,11 @@ pub(super) fn collect_part_face_meshes(
         let Ok(feature_id) = FeatureId::new(body.0.0) else {
             continue;
         };
-        let meshes = evaluated.tessellate_body(body, display_mesh_options())?;
-        out.extend(meshes.into_iter().map(|mesh| WorkspaceFaceMesh {
+        let meshes = evaluated.display_body(body, display_mesh_options())?;
+        out.extend(meshes.into_iter().map(|(mesh, color)| WorkspaceFaceMesh {
             feature_id,
+            color,
+            is_overlay: mesh.key.is_empty(),
             face_key: mesh.key,
             triangles: mesh.triangles,
             normals: mesh.normals,
@@ -120,7 +108,11 @@ pub(super) fn collect_part_browser_items(
             let suppressed = part
                 .feature_suppressed(feat.id())
                 .unwrap_or(feat.suppressed());
-            part_browser_item(feat.id().0, feat.name(), kind, suppressed, evaluated)
+            let item = part_browser_item(feat.id().0, feat.name(), kind, suppressed, evaluated)?;
+            Some(WorkspaceBrowserItem {
+                extended_name: PartFeatureSlice::extended_name(part, feat.id()),
+                ..item
+            })
         })
         .collect()
 }
@@ -142,6 +134,7 @@ fn part_browser_item(
         suppressed,
         healthy,
         health_summary,
+        extended_name: None,
     })
 }
 
@@ -153,35 +146,8 @@ fn feature_health(evaluated: &EvaluatedPart, raw_id: u64) -> (bool, String) {
         FeatureEvaluationStatus::Healthy | FeatureEvaluationStatus::Suppressed => {
             (true, String::new())
         }
-        FeatureEvaluationStatus::Failed(err) => (false, format!("{err:?}")),
+        FeatureEvaluationStatus::Failed(err) => (false, err.to_string()),
         FeatureEvaluationStatus::ConditionFailed(err) => (false, err.to_string()),
         FeatureEvaluationStatus::Blocked { drivers } => (false, format!("blocked by {drivers:?}")),
     }
-}
-
-pub(super) fn parse_project_bytes(
-    path: &Path,
-    bytes: &[u8],
-) -> Result<DesignProject, WorkspaceError> {
-    if let Ok(project) = serde_yaml_ng::from_slice::<DesignProject>(bytes) {
-        return Ok(project);
-    }
-    let text = std::str::from_utf8(bytes).map_err(|e| {
-        WorkspaceError::Codec(format!("project {}: invalid UTF-8: {e}", path.display()))
-    })?;
-    let stem = path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("Project");
-    let root = path.parent().unwrap_or_else(|| Path::new("."));
-    let name = extract_yaml_name(text).unwrap_or(stem);
-    Ok(DesignProject::new(name, root.to_path_buf()))
-}
-
-fn extract_yaml_name(text: &str) -> Option<&str> {
-    text.lines().find_map(|line| {
-        let rest = line.trim().strip_prefix("name:")?;
-        let clean = rest.trim().trim_matches('"').trim_matches('\'');
-        (!clean.is_empty()).then_some(clean)
-    })
 }

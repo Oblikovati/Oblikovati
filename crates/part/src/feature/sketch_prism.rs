@@ -7,6 +7,7 @@ mod extent;
 mod recipe;
 mod resolve;
 pub(crate) mod spatial_coplanar;
+mod tapers;
 pub(crate) mod validation;
 mod wrapped;
 use super::thin_feature::{ResolvedThinFeature, ThinFeatureSpec};
@@ -56,6 +57,7 @@ pub struct SketchPrismDefinition {
     direction: SketchPrismDirection,
     second_depth: Option<DatumLength>,
     taper: Option<DatumAngle>,
+    second_taper: Option<DatumAngle>,
     extent: Option<SketchPrismExtent>,
     boolean_target: Option<SketchPrismTarget>,
     additional_boolean_targets: Vec<SketchPrismTarget>,
@@ -96,6 +98,7 @@ impl SketchPrismDefinition {
             direction: SketchPrismDirection::Positive,
             second_depth: None,
             taper: None,
+            second_taper: None,
             extent: None,
             boolean_target: None,
             additional_boolean_targets: Vec::new(),
@@ -211,7 +214,7 @@ impl SketchPrismDefinition {
         self.taper
     }
 
-    /// Set the draft taper angle of a single-sided extrusion.
+    /// Set the draft taper angle; it is for the two sides until the second side has its own.
     ///
     /// # Example
     /// ```ignore
@@ -369,11 +372,14 @@ impl SketchPrismDefinition {
             && self.auto_boolean == other.auto_boolean
             && self.flip_side_to_cut == other.flip_side_to_cut
             && self.thin_feature == other.thin_feature
-            && match (self.taper, other.taper) {
-                (None, None) => true,
-                (Some(a), Some(b)) => a.same_recipe(b),
-                _ => false,
-            }
+            && [self.taper, self.second_taper]
+                .into_iter()
+                .zip([other.taper, other.second_taper])
+                .all(|pair| match pair {
+                    (None, None) => true,
+                    (Some(a), Some(b)) => a.same_recipe(b),
+                    _ => false,
+                })
             && match (self.second_depth, other.second_depth) {
                 (None, None) => true,
                 (Some(a), Some(b)) => a.same_recipe(b),

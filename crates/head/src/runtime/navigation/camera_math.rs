@@ -122,6 +122,35 @@ pub(super) fn zoomed(
     translated(&scaled, shift.map(|part| part * (1.0 - factor)))
 }
 
+/// Move a view from one part of the window to another one. The short side of the part gives the
+/// scale, thus the way back gives the same camera again.
+pub(super) fn moved_to_area(
+    camera: &CameraState,
+    [from, to]: [[u32; 4]; 2],
+    extent: [u32; 2],
+) -> CameraState {
+    let [back, forth] = [from, to].map(|part| offset_from_middle(part, extent));
+    let centred = panned(camera, back.map(|part| -part), extent);
+    let scaled = zoomed(&centred, short_side(from) / short_side(to), None, extent);
+    panned(&scaled, forth, extent)
+}
+
+fn short_side([left, top, right, bottom]: [u32; 4]) -> f64 {
+    let side = right.saturating_sub(left).min(bottom.saturating_sub(top));
+    f64::from(side.max(1))
+}
+
+/// From the middle of the window to the middle of a part of it.
+fn offset_from_middle([left, top, right, bottom]: [u32; 4], extent: [u32; 2]) -> [i32; 2] {
+    let middle = |low: u32, high: u32, size: u32| {
+        ((i64::from(low) + i64::from(high) - i64::from(size)) / 2) as i32
+    };
+    [
+        middle(left, right, extent[0]),
+        middle(top, bottom, extent[1]),
+    ]
+}
+
 /// Turn the eye about the target: `yaw` about the screen's up, then `pitch` about its right.
 pub(super) fn orbited(camera: &CameraState, yaw: f64, pitch: f64) -> CameraState {
     let Some(frame) = ViewFrame::of(camera) else {

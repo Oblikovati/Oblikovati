@@ -11,9 +11,9 @@ use oblikovati_api::{
         METHOD_APPLICATION_UPDATE_STATUS, SearchCommandsArgs, SetUpdateChannelArgs,
     },
 };
-use oblikovati_command_core::{CommandSlice, PanelValue, ToolLaunchMode};
+use oblikovati_command_core::{PanelValue, ToolLaunchMode};
 use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
-use oblikovati_workspace::{CheckForUpdatesSlice, MemoryDocumentFiles, Workspace, WorkspaceHost};
+use oblikovati_workspace::{MemoryDocumentFiles, Workspace, WorkspaceHost};
 
 #[test]
 fn help_check_for_updates_is_searchable_and_is_refused_without_a_window() {
@@ -54,22 +54,14 @@ impl GuidSource for TestGuids {
 }
 
 #[test]
-fn update_slice_and_workspace_host_expose_all_five_v0170_wire_endpoints() {
-    let endpoints = CheckForUpdatesSlice
-        .wire_handler()
-        .into_option()
-        .expect("wire endpoints");
-    let methods: Vec<&str> = endpoints.iter().map(|e| e.method).collect();
-    assert_eq!(
-        methods,
-        vec![
-            METHOD_APPLICATION_UPDATE_STATUS,
-            METHOD_APPLICATION_CHECK_UPDATES,
-            METHOD_APPLICATION_DOWNLOAD_UPDATE,
-            METHOD_APPLICATION_APPLY_UPDATE,
-            METHOD_APPLICATION_SET_UPDATE_CHANNEL,
-        ]
-    );
+fn the_workspace_host_serves_all_five_v0170_update_methods() {
+    let methods = [
+        METHOD_APPLICATION_UPDATE_STATUS,
+        METHOD_APPLICATION_CHECK_UPDATES,
+        METHOD_APPLICATION_DOWNLOAD_UPDATE,
+        METHOD_APPLICATION_APPLY_UPDATE,
+        METHOD_APPLICATION_SET_UPDATE_CHANNEL,
+    ];
     let supported = WorkspaceHost::<MemoryDocumentFiles>::supported_methods();
     for method in &methods {
         assert!(supported.iter().any(|m| m == method), "missing {method}");

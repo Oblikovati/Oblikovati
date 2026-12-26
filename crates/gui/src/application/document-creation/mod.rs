@@ -194,7 +194,7 @@ impl TemplateChooser {
         if crate::widget_abi::button(ui, "Display", [0.; 2]) {
             ui.open_popup(DISPLAY_MENU);
         }
-        let Some(_menu) = ui.begin_popup(DISPLAY_MENU) else {
+        let Some(_menu) = ui.popup_menu(DISPLAY_MENU) else {
             return;
         };
         for view in TemplateView::ALL {
@@ -338,9 +338,9 @@ impl TemplateChooser {
             ui.is_item_hovered() && ui.is_mouse_double_clicked(imgui::MouseButton::Left);
         if self.view == TemplateView::Details {
             ui.same_line_with_pos(layout.size);
-            ui.text_disabled(size_text(template.bytes(state)));
+            ui.muted_text(size_text(template.bytes(state)));
             ui.same_line_with_pos(layout.type_column);
-            ui.text_disabled(template.type_label());
+            ui.muted_text(template.type_label());
         }
         chosen || secondary
     }
@@ -402,12 +402,13 @@ impl TemplateChooser {
         }
         if let Some(active) = state.projects.iter().find(|project| project.active) {
             ui.same_line();
-            let proj_text = format!("Project: {}", active.name);
-            ui.plain_text(&proj_text);
-            crate::accessibility::record_last_item(
+            ui.plain_text(format!("Project File: {}", active.name));
+            let role = crate::GuiAccessibleRole::StaticText;
+            crate::declarative::accessible_values::record_last_value(
                 ui,
-                crate::GuiAccessibleRole::StaticText,
-                &proj_text,
+                role,
+                "Project File",
+                &active.name,
                 true,
             );
         }

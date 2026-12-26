@@ -6,54 +6,34 @@
 #[path = "workspace_desktop_helpers.rs"]
 mod helpers;
 
+use crate::workspace_face_mesh::{WorkspaceBrowserItem, WorkspaceFaceMesh};
 use crate::{
-    session::OpenDocument,
+    project_file::decode_project,
     types::{CameraState, WorkspaceError},
     workspace::Workspace,
     workspace_catalog::start_slice_tool,
     workspace_state::WorkspaceState,
 };
-use helpers::{
-    collect_part_browser_items, collect_part_face_meshes, display_mesh_options,
-    non_part_browser_items, parse_project_bytes, wrap_assembly_triangles,
-};
+use helpers::{collect_part_browser_items, non_part_browser_items};
+pub(crate) use helpers::{collect_part_face_meshes, display_mesh_options};
 use oblikovati_api::{
     types::{DisplayModeEnum, Environment},
     wire::{CommandInfo, CommandLineResult, SearchCommandsArgs, SubmitCommandLineArgs},
 };
+use oblikovati_assembly::AssemblyDocument;
 use oblikovati_command_core::{
-    BindableOperation, CommandDescriptor, InteractiveTool, KeyInputEvent, KeyboardRouter,
-    RouteDecision, RouterContext, SketchOverlaySampler, ToolLaunchMode,
+    BindableOperation, CommandDescriptor, InteractiveTool, KeyInputEvent, RouteDecision,
+    RouterContext, SketchOverlaySampler, ToolLaunchMode,
 };
 use oblikovati_foundation::{DocumentId, DocumentKind, FeatureId};
 use oblikovati_part::PartFeatureSlice;
 use oblikovati_storage::DocumentFiles;
 use std::{path::Path, sync::Arc};
 
-/// Plain tessellated face mesh emitted by [`Workspace::active_display_snapshot`] for viewport upload.
-#[derive(Clone, Debug, PartialEq)]
-pub struct WorkspaceFaceMesh {
-    pub feature_id: FeatureId,
-    pub face_key: Vec<u8>,
-    pub triangles: Vec<[[f64; 3]; 3]>,
-    pub normals: Vec<[[f64; 3]; 3]>,
-}
-
-/// Plain Model Browser outline entry emitted by [`Workspace::active_display_snapshot`].
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct WorkspaceBrowserItem {
-    pub id: FeatureId,
-    pub name: String,
-    pub kind: &'static str,
-    pub editable: bool,
-    pub suppressed: bool,
-    pub healthy: bool,
-    pub health_summary: String,
-}
-
+type SketchStrokes = Option<Arc<dyn SketchOverlaySampler>>;
 type DisplaySnapshotPayload = (
     Vec<WorkspaceFaceMesh>,
-    Option<Arc<dyn SketchOverlaySampler>>,
+    SketchStrokes,
     Vec<WorkspaceBrowserItem>,
 );
 
@@ -65,6 +45,8 @@ pub struct WorkspaceDisplaySnapshot {
     pub title: String,
     pub generation: u64,
     pub faces: Vec<WorkspaceFaceMesh>,
+    /// The other components of the assembly around a component that is edited in place.
+    pub surroundings: Vec<[[f64; 3]; 3]>,
     /// The visible 2D and 3D sketches; the viewport samples them for its zoom.
     pub sketches: Option<Arc<dyn SketchOverlaySampler>>,
     pub browser_features: Vec<WorkspaceBrowserItem>,
@@ -73,17 +55,6 @@ pub struct WorkspaceDisplaySnapshot {
 }
 
 impl<F: DocumentFiles> Workspace<F> {
-    /// Mutable access to the authoritative [`KeyboardRouter`] (e.g. for Keyboard Customize rebinding).
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
-    /// let _ = ws.router_mut();
-    /// ```
-    pub fn router_mut(&mut self) -> &mut KeyboardRouter {
-        &mut self.state.router
-    }
-
     /// Return the live authoring environment (e.g. Base vs Sketch) synced to `CommandCatalog`.
     ///
     /// # Example
@@ -219,6 +190,32 @@ impl<F: DocumentFiles> Workspace<F> {
         self.state.active_display_snapshot()
     }
 
+    /// What the window `id` shows, with its own camera, also while another window is in front.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.window_display_snapshot(7).is_err());
+    /// ```
+    pub fn window_display_snapshot(
+        &mut self,
+        id: u64,
+    ) -> Result<WorkspaceDisplaySnapshot, WorkspaceError> {
+        let (camera, display_mode, _) = self.window_view(id)?;
+        let (document, _) = self.state.window_place(id)?;
+        let kind = self.state.require_document(document)?.kind();
+        let payload = self.state.display_data_for_kind(document, kind)?;
+        let mut shown = self.state.display_snapshot_with(document, payload)?;
+        if self.active_document_id() != Some(document) {
+            // Only the document that the user edits in place has components around it.
+            shown.surroundings.clear();
+        }
+        shown.camera = camera;
+        shown.display_mode = display_mode;
+        Ok(shown)
+    }
+
     /// Load a `.opj` design project file from `self.files` and make it active on the workspace.
     ///
     /// # Example
@@ -227,21 +224,8 @@ impl<F: DocumentFiles> Workspace<F> {
     /// let _ = ws.load_project_file(std::path::Path::new("project.opj"));
     /// ```
     pub fn load_project_file(&mut self, path: &Path) -> Result<(), WorkspaceError> {
-        let canonical = self
-            .files_mut()
-            .canonical_path(path)
-            .map_err(|e| WorkspaceError::Io(e.to_string()))?;
-        let bytes = self
-            .files_mut()
-            .read(&canonical)
-            .map_err(|e| WorkspaceError::Io(e.to_string()))?;
-        let mut project = parse_project_bytes(&canonical, &bytes)?;
-        if project.root().is_none()
-            && let Some(parent) = canonical.parent()
-        {
-            project.set_root(parent.to_path_buf());
-        }
-        self.state.project = project;
+        let (canonical, bytes) = self.read_canonical(path)?;
+        self.state.project = decode_project(&canonical, &bytes)?;
         Ok(())
     }
 
@@ -319,6 +303,20 @@ impl WorkspaceState {
         })
     }
 
+    /// The editor window of a command that changes the complete part.
+    pub(crate) fn part_editor(
+        &mut self,
+        command: &str,
+    ) -> Result<Box<dyn InteractiveTool>, WorkspaceError> {
+        let id = self.active_document_id().ok_or_else(|| {
+            WorkspaceError::Invalid(format!("{command}: expected an active part"))
+        })?;
+        self.require_part(id)?;
+        let evaluated = self.evaluate_part(id)?;
+        let part = self.require_part(id)?.document();
+        Ok(part.editor(command, &evaluated)?)
+    }
+
     fn try_edit_active_part(&self, mode: ToolLaunchMode) -> Option<Box<dyn InteractiveTool>> {
         let ToolLaunchMode::Edit { target_id } = mode else {
             return None;
@@ -351,15 +349,15 @@ impl WorkspaceState {
         if self.repl.active_tool().is_none() {
             self.refresh_part_tool_factories();
         }
-        self.repl.submit(args)
+        match self.expand_alias(&args.line) {
+            Ok(line) => self.repl.submit(&SubmitCommandLineArgs { line }),
+            Err(reason) => self.repl.refuse(&args.line, &reason),
+        }
     }
 
     fn active_part_parameters(&self) -> Option<oblikovati_parameters::ParameterSheet> {
-        self.session_scalars
-            .active_document
-            .and_then(|id| self.documents.get(&id))
-            .and_then(OpenDocument::as_part)
-            .map(|part| part.document().parameters().clone())
+        let id = self.session_scalars.active_document?;
+        self.sketch_parameters(id).cloned()
     }
 
     pub(crate) fn active_display_snapshot(
@@ -368,22 +366,46 @@ impl WorkspaceState {
         let Some(id) = self.session_scalars.active_document else {
             return Ok(None);
         };
+        let kind = self.require_document(id)?.kind();
+        let payload = self.display_data_for_kind(id, kind)?;
+        self.display_snapshot_with(id, payload).map(Some)
+    }
+
+    fn display_snapshot_with(
+        &mut self,
+        id: DocumentId,
+        (faces, sketches, browser_features): DisplaySnapshotPayload,
+    ) -> Result<WorkspaceDisplaySnapshot, WorkspaceError> {
         let (kind, title, generation) = {
             let doc = self.require_document(id)?;
             (doc.kind(), doc.display_name().to_owned(), doc.generation())
         };
-        let (faces, sketches, browser_features) = self.display_data_for_kind(id, kind)?;
-        Ok(Some(WorkspaceDisplaySnapshot {
+        let surroundings = self.in_place_surroundings(display_mesh_options())?;
+        Ok(WorkspaceDisplaySnapshot {
             document_id: id,
             document_kind: kind,
             title,
             generation,
             faces,
+            surroundings,
             sketches,
             browser_features,
             camera: self.camera().clone(),
             display_mode: self.display_mode(),
-        }))
+        })
+    }
+
+    /// The picture of an open assembly with the content of `copy`; the assembly does not change.
+    pub(crate) fn display_of_assembly_copy(
+        &mut self,
+        id: DocumentId,
+        copy: &AssemblyDocument,
+    ) -> Result<WorkspaceDisplaySnapshot, WorkspaceError> {
+        let evaluated = self.dependencies.evaluate_assembly_copy(id, copy)?;
+        let faces = self.component_meshes(id, &evaluated, display_mesh_options())?;
+        let browser = non_part_browser_items(self.documents.get(&id));
+        let sketches = self.assembly_sketches(id)?;
+        self.display_snapshot_with(id, (faces, sketches, browser))
     }
 
     fn display_data_for_kind(
@@ -420,79 +442,25 @@ impl WorkspaceState {
         Ok((faces, Some(sketches), browser))
     }
 
-    fn assembly_display_data(
+    pub(crate) fn assembly_display_data(
         &mut self,
         id: DocumentId,
     ) -> Result<DisplaySnapshotPayload, WorkspaceError> {
-        self.ensure_linked_parts_evaluated(id)?;
         let evaluated = self.evaluate_assembly(id)?;
-        let triangles = evaluated.world_display_triangles(display_mesh_options())?;
-        let faces = wrap_assembly_triangles(triangles);
+        let faces = self.component_meshes(id, &evaluated, display_mesh_options())?;
         let browser = non_part_browser_items(self.documents.get(&id));
-        Ok((faces, None, browser))
+        Ok((faces, self.assembly_sketches(id)?, browser))
     }
 
-    fn ensure_linked_parts_evaluated(
-        &mut self,
-        consumer: DocumentId,
-    ) -> Result<(), WorkspaceError> {
-        let mut visited = std::collections::BTreeSet::from([consumer]);
-        for src in self.direct_sources(consumer) {
-            self.ensure_component_evaluated_rec(src, &mut visited)?;
+    /// The strokes of the sketches that belong to the assembly itself (#4428).
+    fn assembly_sketches(&mut self, id: DocumentId) -> Result<SketchStrokes, WorkspaceError> {
+        let sketches = self.sketches_of(id);
+        if sketches.is_none_or(|sketches| sketches.sketches().is_empty()) {
+            return Ok(None);
         }
-        Ok(())
-    }
-
-    pub(crate) fn ensure_component_evaluated(
-        &mut self,
-        id: DocumentId,
-    ) -> Result<(), WorkspaceError> {
-        let mut visited = std::collections::BTreeSet::new();
-        self.ensure_component_evaluated_rec(id, &mut visited)
-    }
-
-    fn ensure_component_evaluated_rec(
-        &mut self,
-        id: DocumentId,
-        visited: &mut std::collections::BTreeSet<DocumentId>,
-    ) -> Result<(), WorkspaceError> {
-        if !visited.insert(id) {
-            return Ok(());
-        }
-        match self.documents.get(&id).map(OpenDocument::kind) {
-            Some(DocumentKind::Part) => self.eval_part_if_missing(id),
-            Some(DocumentKind::Assembly) => self.eval_sub_assembly_if_missing(id, visited),
-            _ => Ok(()),
-        }
-    }
-
-    fn eval_part_if_missing(&mut self, id: DocumentId) -> Result<(), WorkspaceError> {
-        if self.dependencies.part_snapshot(id).is_none() {
-            let _ = self.evaluate_part(id)?;
-        }
-        Ok(())
-    }
-
-    fn eval_sub_assembly_if_missing(
-        &mut self,
-        id: DocumentId,
-        visited: &mut std::collections::BTreeSet<DocumentId>,
-    ) -> Result<(), WorkspaceError> {
-        for src in self.direct_sources(id) {
-            self.ensure_component_evaluated_rec(src, visited)?;
-        }
-        if self.dependencies.assembly_snapshot(id).is_none() {
-            let _ = self.evaluate_assembly(id)?;
-        }
-        Ok(())
-    }
-
-    fn direct_sources(&self, consumer: DocumentId) -> Vec<DocumentId> {
-        self.dependencies
-            .edges()
-            .into_iter()
-            .filter(|e| e.consumer == consumer)
-            .map(|e| e.source)
-            .collect()
+        let name = self.require_document(id)?.display_name().to_owned();
+        self.read_sketch_owner(id, |evaluated, part| {
+            Ok(Some(evaluated.sketch_overlay_sampler(part, &name)))
+        })
     }
 }

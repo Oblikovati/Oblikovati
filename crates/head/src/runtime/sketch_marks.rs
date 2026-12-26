@@ -10,17 +10,21 @@ use super::{
     part_panels::{bounds_contain, point_hits_any_widget},
 };
 use oblikovati_command_core::SketchAnnotation;
-use oblikovati_gui::GuiSketchMark;
+use oblikovati_gui::{GuiSketchMark, GuiSketchSelectionPriority};
 use oblikovati_workspace::DocumentFiles;
 
 /// A shorter movement during a click is not a drag.
-const DRAG_START_PIXELS: i32 = 4;
+pub(super) const DRAG_START_PIXELS: i32 = 4;
 
 #[derive(Default)]
 pub(super) struct SketchMarkState {
     /// The marks of the last frame.
     pub(super) shown: Vec<GuiSketchMark>,
     drag: Option<LabelDrag>,
+    /// What a click selects first where an entity is under a dimension label.
+    pub(super) priority: GuiSketchSelectionPriority,
+    /// The entity under the cursor gets the click, not the label.
+    pub(super) entity_first: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -67,9 +71,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn marks_take_the_mouse(&self) -> bool {
-        self.active_sketch_index().is_some()
+        self.active_sketch().is_some()
             && self.frame.sketch_move.is_none()
             && self.workspace.repl().active_tool().is_none()
+            && !self.workspace.sketch_measure_runs()
     }
 
     /// Select the mark at `position`, and start the drag of a dimension label. `None` when there is
@@ -79,11 +84,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.marks_take_the_mouse() {
             return None;
         }
+        if self.entity_has_priority(position) {
+            return Some(self.select_in_sketch(position, extend));
+        }
         let mark = self.mark_to_select(position)?;
         if self
             .workspace
             .select_sketch_constraint(mark.constraint, extend)
         {
+            let place = self.sketch_position(position).ok();
+            let near =
+                place.map(|(point, radius)| self.workspace.sketch_entities_near(point, radius));
+            self.note_sketch_pick(position, &near.unwrap_or_default());
             self.report_sketch_selection();
         }
         self.frame.marks.drag = mark.dimension.then_some(LabelDrag {
@@ -148,7 +160,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The mark under the cursor; a click selects it.
     pub(super) fn hovered_mark(&self) -> Option<u64> {
-        if !self.marks_take_the_mouse() {
+        if !self.marks_take_the_mouse() || self.frame.marks.entity_first {
             return None;
         }
         let mark = self.mark_to_select(self.sketch_cursor()?)?;
@@ -162,7 +174,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if marked.is_empty() {
             return Vec::new();
         }
-        let open = self.active_sketch_index();
+        let open = self.active_sketch().map(|sketch| sketch.0);
         let rows = self.frame.annotations.iter();
         let related = rows.filter_map(|row| match row {
             SketchAnnotation::Relation {
@@ -170,7 +182,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 constraint,
                 related,
                 ..
-            } if i64::try_from(*sketch).ok() == open && marked.contains(constraint) => {
+            } if Some(*sketch) == open && marked.contains(constraint) => {
                 Some(related.iter().copied())
             }
             _ => None,

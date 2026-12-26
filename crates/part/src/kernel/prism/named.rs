@@ -130,7 +130,7 @@ fn current_prism_result(
     }
 }
 mod blend;
-mod bounds;
+pub(crate) mod bounds;
 mod edge_pick;
 mod face_mesh;
 mod face_pick;
@@ -142,7 +142,9 @@ mod sheet_mass;
 pub(crate) mod solid;
 pub use edge_pick::NamedEdgeHit;
 pub(crate) use edge_pick::edge_segments;
+pub use reference_shape::ReferenceShape;
 pub use surface_pick::NamedSurfaceHit;
+mod reference_shape;
 mod subentities;
 mod surface_pick;
 pub use blend::{BlendCandidate, BlendNamedTopology, RigidMotion};
@@ -360,12 +362,12 @@ pub fn named_part_properties<'a>(
 
 #[path = "named/assembly_projection.rs"]
 pub(crate) mod assembly_projection;
-#[path = "named/base_view.rs"]
-pub mod base_view;
 #[path = "named/cut_edges.rs"]
 mod cut_edges;
 #[path = "named/discretize.rs"]
 mod discretize;
+#[path = "named/edge_normal_plane.rs"]
+mod edge_normal_plane;
 #[path = "named/face_geom_match.rs"]
 mod face_geom_match;
 #[path = "named/projection.rs"]
@@ -376,8 +378,7 @@ mod work_axis_queries;
 mod work_plane_queries;
 
 pub use cut_edges::CutEdgeCurve2D;
-pub use projection::{
-    DrawingProjectedCurve, DrawingProjection, DrawingProjectionFrame, drawing_projection_solids,
-};
+pub(crate) use discretize::curve_parameters;
+pub use projection::DrawingProjectionFrame;
 #[cfg(test)]
 pub use work_axis_queries::AnalyticEdgeAxisKind;

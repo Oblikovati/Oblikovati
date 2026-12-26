@@ -63,6 +63,8 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "modal:MESSAGE",
     ),
     ("ribbon_panels.rs", "##ribbon-temporary-panel"),
+    ("accessible_controls.rs", "modal:title"),
+    ("dockable_window.rs", "label"),
     ("dockable_window.rs", "title"),
     ("dockable_window.rs", "title"),
     ("ribbon_reset.rs", "modal:RESET_TITLE"),
@@ -124,22 +126,24 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "modal:MISSING_FILE",
     ),
     ("sketch/dimension-edit/mod.rs", "modal:WARNING"),
-    // The same dimension choice modal is also opened to close it when its draft ends.
-    ("sketch/dimension-edit/mod.rs", "modal:title"),
-    ("sketch/dimension-edit/mod.rs", "modal:title"),
-    (
-        "sketch/dimension-edit/linear_menus.rs",
-        "modal:STYLE_ERROR_TITLE",
-    ),
-    (
-        "sketch/dimension-edit/linear_menus.rs",
-        "modal:STYLE_ERROR_TITLE",
-    ),
-    ("sketch/dimension-edit/linear_menus.rs", "modal:title"),
-    ("sketch/dimension-edit/linear_menus.rs", "modal:title"),
     // Validation prompts are transient modals; their owning tools remain dockable.
     (
         "declarative/operation_dialogs/constraint_dialog.rs",
+        "modal:<unknown>",
+    ),
+    // The filters of the constraint glyphs wait for OK or Cancel (#4431).
+    (
+        "declarative/operation_dialogs/constraint_visibility.rs",
+        "modal:TITLE",
+    ),
+    // A question that waits for its answer; the panel of the view stays dockable (#4434).
+    (
+        "declarative/operation_dialogs/drawing_prompt.rs",
+        "modal:title",
+    ),
+    // The editor of one text; the panel of its view stays dockable (#4434).
+    (
+        "declarative/operation_dialogs/format_text/mod.rs",
         "modal:TITLE",
     ),
     // Transient confirmations; the Move tool itself remains dockable (#4054).
@@ -176,10 +180,8 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "modal:EXISTING_PROMPT_TITLE",
     ),
     // Assembly Bill of Materials transient configuration, renumbering, sort, and export modals.
-    (
-        "declarative/part_select_other.rs",
-        "PART_SELECT_OTHER_WINDOW",
-    ),
+    // The cue follows the click that it belongs to.
+    ("declarative/sketch_pick_cue.rs", "WINDOW"),
     // 3D Sketch Line transient error modal and viewport overlays.
     // Interpolation spline transient tension dialog, completion mini-toolbar, and creation error modal.
     // Dimension Properties failure modal and Parameters Export to XML modals.

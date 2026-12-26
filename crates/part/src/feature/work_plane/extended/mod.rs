@@ -3,9 +3,10 @@
 
 mod eval;
 
+pub(in crate::feature) use eval::PlainPlaneResolver;
 pub use eval::WorkPlaneExtendedResolver;
 
-use super::{WorkPlaneError, WorkPlaneFaceReference, WorkPlaneReference};
+use super::{WorkPlaneError, WorkPlaneFaceReference, WorkPlaneReference, WorkPlaneReferenceExt};
 use crate::{
     feature::{
         FeatureId, FeatureReadFootprint, FeatureReadKey,
@@ -100,7 +101,7 @@ pub enum WorkPlaneVertexReference {
 }
 
 impl WorkPlaneVertexReference {
-    fn read_key(&self) -> Option<FeatureReadKey> {
+    pub(in crate::feature) fn read_key(&self) -> Option<FeatureReadKey> {
         match self {
             Self::Origin => None,
             Self::WorkPoint(id) => Some(FeatureReadKey::Feature(*id)),
@@ -108,7 +109,7 @@ impl WorkPlaneVertexReference {
         }
     }
 
-    fn requires_topology(&self) -> bool {
+    pub(in crate::feature) fn requires_topology(&self) -> bool {
         matches!(self, Self::TopologyVertex(_))
     }
 
@@ -136,7 +137,7 @@ pub enum WorkPlaneEdgeReference {
 }
 
 impl WorkPlaneEdgeReference {
-    fn read_key(&self) -> Option<FeatureReadKey> {
+    pub(in crate::feature) fn read_key(&self) -> Option<FeatureReadKey> {
         match self {
             Self::OriginX | Self::OriginY | Self::OriginZ => None,
             Self::WorkAxis(id) => Some(FeatureReadKey::Feature(*id)),
@@ -144,7 +145,7 @@ impl WorkPlaneEdgeReference {
         }
     }
 
-    fn requires_topology(&self) -> bool {
+    pub(in crate::feature) fn requires_topology(&self) -> bool {
         matches!(self, Self::TopologyEdge(_))
     }
 
@@ -170,7 +171,7 @@ pub struct WorkPlaneSurfaceReference {
 }
 
 impl WorkPlaneSurfaceReference {
-    fn read_key(&self) -> FeatureReadKey {
+    pub(in crate::feature) fn read_key(&self) -> FeatureReadKey {
         FeatureReadKey::Feature(self.face.source())
     }
 }
@@ -217,6 +218,11 @@ pub enum WorkPlaneExtendedDefinition {
     TangentParallelToPlane {
         surface: WorkPlaneSurfaceReference,
         plane: WorkPlaneReference,
+    },
+    /// Normal to any edge of a body at a point of the edge.
+    NormalToEdgeAtPoint {
+        edge: WorkPlaneTopologyRef,
+        point: WorkPlaneVertexReference,
     },
     NormalToCurveAtPoint {
         sketch: crate::document_sketch::DocumentSketchId,
@@ -289,6 +295,10 @@ impl WorkPlaneExtendedDefinition {
                 keys.push(surface.read_key());
                 keys.extend(plane_key(plane));
             }
+            Self::NormalToEdgeAtPoint { edge, point } => {
+                keys.push(FeatureReadKey::Feature(edge.source()));
+                keys.extend(point.read_key());
+            }
             Self::NormalToCurveAtPoint { sketch, .. } => {
                 keys.push(FeatureReadKey::Sketch(sketch.0));
             }
@@ -298,27 +308,19 @@ impl WorkPlaneExtendedDefinition {
 
     /// Report whether replay must resolve named B-rep entities on a solid body.
     pub fn requires_topology(&self) -> bool {
-        let plane_is_face = |plane: &WorkPlaneReference| {
-            matches!(
-                plane,
-                WorkPlaneReference::Face(_) | WorkPlaneReference::GoPrismFace(_)
-            )
-        };
         match self {
-            Self::MidplaneTwoPlanes { first, second } => {
-                plane_is_face(first) || plane_is_face(second)
-            }
+            Self::MidplaneTwoPlanes { first, second } => first.is_face() || second.is_face(),
             Self::ThreePoints { points } => points
                 .iter()
                 .any(WorkPlaneVertexReference::requires_topology),
             Self::ParallelThroughPoint { base, point } => {
-                plane_is_face(base) || point.requires_topology()
+                base.is_face() || point.requires_topology()
             }
             Self::NormalToAxisThroughPoint { axis, point } => {
                 axis.requires_topology() || point.requires_topology()
             }
             Self::AngleToPlaneAroundEdge { base, edge, .. } => {
-                plane_is_face(base) || edge.requires_topology()
+                base.is_face() || edge.requires_topology()
             }
             Self::TwoCoplanarEdges { first, second } => {
                 first.requires_topology() || second.requires_topology()
@@ -326,7 +328,8 @@ impl WorkPlaneExtendedDefinition {
             Self::MidplaneOfTorus { .. }
             | Self::TangentThroughEdge { .. }
             | Self::TangentThroughPoint { .. }
-            | Self::TangentParallelToPlane { .. } => true,
+            | Self::TangentParallelToPlane { .. }
+            | Self::NormalToEdgeAtPoint { .. } => true,
             Self::NormalToCurveAtPoint { .. } => false,
         }
     }

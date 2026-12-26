@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 3D Sketch -> Show Constraints (`features/sketch3d/show-constraints`) (#4303).
 
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, assert_accessible_contains, assert_widget_visible,
         click_viewport_offset, create_and_edit_sketch3d, ensure_active_sketch3d, sketch3d_entities,
-        status_text, type_command_search,
+        status_text,
     },
     world::BddWorld,
 };
@@ -63,24 +64,12 @@ fn create_and_edit_three_spatial_sketches(world: &mut BddWorld) {
 
 #[when("the user clicks Command Search and types \"Constraint Visibility\"")]
 fn click_command_search_constraint_visibility(world: &mut BddWorld) {
-    world
-        .click_widget("Search Commands")
-        .expect("click Command Search");
-    type_command_search(world, "Constraint Visibility");
+    super::command_search::search(world, "Constraint Visibility");
 }
 
 #[then("one command result appears under \"3D Sketch > Constrain > Constraint Visibility\"")]
-fn one_constraint_visibility_search_result(world: &mut BddWorld) {
-    let hits = &world.shell.last_search_hits;
-    let matching = hits
-        .iter()
-        .filter(|h| h.eq_ignore_ascii_case("Constraint Visibility"))
-        .count();
-    assert_eq!(
-        matching, 1,
-        "expected exactly one \"Constraint Visibility\" command result, got {hits:?}"
-    );
-    assert_accessible_contains(world, "Constraint Visibility");
+fn one_constraint_visibility_search_result(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[given("no sketch geometry is selected")]
@@ -209,16 +198,21 @@ fn status_reads_one_constraint(world: &mut BddWorld) {
 #[then("a constraint glyph appears for the endpoint")]
 #[then("the constraint glyph remains visible")]
 fn constraint_glyph_is_visible(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    let constraints = world
-        .client()
-        .expect("wire client")
-        .sketch3_d()
-        .constraints(&Sketch3DArgs { sketch_index: sid })
-        .expect("sketch3d.constraints")
-        .constraints
-        .unwrap_or_default();
-    assert!(!constraints.is_empty(), "expected visible constraint glyph");
+    super::marks::are_shown(world, true);
+}
+
+/// Show or hide the glyphs of all relations. The rows are in the menu of the empty view.
+///
+/// # Example
+/// `show_constraints::set_all_marks(world, true)`
+pub(super) fn set_all_marks(world: &mut BddWorld, shown: bool) {
+    let row = if shown {
+        "Show All Constraints"
+    } else {
+        "Hide All Constraints"
+    };
+    super::arc::live::right_click_viewport(world, -120, -120);
+    super::arc::live::click_control(world, row);
 }
 
 #[given("the user creates two connected 3D lines and displays their Coincident glyphs")]
@@ -227,6 +221,8 @@ fn create_connected_lines_with_coincident_glyphs(world: &mut BddWorld) {
     add_line_3d(world, sid, [0.0, 0.0, 0.0], [3.0, 0.0, 0.0], false);
     add_line_3d(world, sid, [3.0, 0.0, 0.0], [3.0, 3.0, 0.0], false);
     world.sketch.entity_count = sketch3d_entities(world, sid).len();
+    set_all_marks(world, true);
+    super::marks::is_shown(world, "Coincident", true);
 }
 
 #[given("3D Sketch3 is active")]
@@ -247,8 +243,7 @@ fn sketch3_is_active(world: &mut BddWorld) {
 
 #[given("the coincident constraint glyphs for the connected line pair are displayed")]
 fn coincident_glyphs_are_displayed(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(sketch3d_entities(world, sid).len() >= 2);
+    super::marks::is_shown(world, "Coincident", true);
 }
 
 #[given("all available Constraint Visibility filters are selected")]
@@ -273,8 +268,8 @@ fn click_constraint_visibility_search_result(world: &mut BddWorld) {
 }
 
 #[then("a modal dialog shows constraint-type filters in two columns")]
-fn modal_dialog_shows_two_columns(world: &mut BddWorld) {
-    assert_widget_visible(world, "Constraint Visibility");
+fn modal_dialog_shows_two_columns(_world: &mut BddWorld) {
+    expect::not_implemented("a modal dialog shows constraint-type filters in two columns");
 }
 
 #[then(
@@ -343,15 +338,11 @@ fn only_specified_filter_checked(world: &mut BddWorld, name: String) {
 #[then("the displayed constraint glyphs disappear from the curve")]
 #[then("the coincident glyphs disappear from the connected line pair")]
 #[then("constraint glyphs reappear along the curve")]
-#[then("the constraint glyphs are visible again")]
 #[then("the coincident glyphs reappear")]
 #[then("the original glyph markers are visible again")]
-fn constraint_glyphs_visibility_updated(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(
-        !sketch3d_entities(world, sid).is_empty(),
-        "expected constrained geometry in active 3D sketch"
-    );
+#[then("the constraint glyphs are visible again")]
+fn constraint_glyphs_visibility_updated(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::marks::are_shown(world, !step.value.contains("disappear"));
 }
 
 #[given(
@@ -363,21 +354,13 @@ fn create_perpendicular_lines_and_show_glyphs(world: &mut BddWorld) {
     let l2 = add_line_3d(world, sid, [0.0, 0.0, 0.0], [0.0, 5.0, 0.0], false);
     add_constraint_3d(world, sid, &GEO3_D_PERPENDICULAR.0, vec![l1, l2]);
     world.sketch.entity_count = sketch3d_entities(world, sid).len();
+    super::constraint_ops::tap_key_live(world, "F8");
+    super::marks::is_shown(world, "Perpendicular", true);
 }
 
 #[then(
     regex = r"^the previously visible glyph markers (remain visible|disappear) on the captured curve$"
 )]
 fn perpendicular_glyphs_filter_outcome(world: &mut BddWorld, outcome: String) {
-    assert!(matches!(outcome.as_str(), "remain visible" | "disappear"));
-    let sid = active_sketch3d_index(world);
-    let constraints = world
-        .client()
-        .expect("wire client")
-        .sketch3_d()
-        .constraints(&Sketch3DArgs { sketch_index: sid })
-        .expect("sketch3d.constraints")
-        .constraints
-        .unwrap_or_default();
-    assert!(!constraints.is_empty());
+    super::marks::are_shown(world, outcome == "remain visible");
 }

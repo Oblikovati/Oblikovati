@@ -258,8 +258,7 @@ fn offset_tagged_segment(
     } = &item.seg
     {
         return offset_spline_segments(
-            item.parent,
-            role,
+            (item.parent, role),
             *degree,
             poles,
             weights.as_deref(),

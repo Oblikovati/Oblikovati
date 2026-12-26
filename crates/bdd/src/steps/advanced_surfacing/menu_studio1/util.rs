@@ -2,9 +2,9 @@
 //! Black-box Cucumber steps for surfacing studio menus (util) (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_documents_open, assert_model_healthy, assert_model_tree_active, click_ui,
-    ensure_part_doc,
+    assert_model_healthy, assert_model_tree_active, click_ui, ensure_part_doc,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,9 +19,8 @@ fn when_open_app_manager(world: &mut BddWorld) {
 }
 
 #[then("the add-on is listed with update and remove actions")]
-fn then_addon_listed_with_actions(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_addon_listed_with_actions(_world: &mut BddWorld) {
+    expect::not_implemented("the add-on is listed with update and remove actions");
 }
 
 #[given("an installed add-on whose max host version is below the current version")]
@@ -30,9 +29,8 @@ fn given_incompatible_addon(world: &mut BddWorld) {
 }
 
 #[then("its row is greyed and Enabled is unchecked")]
-fn then_addon_row_greyed_disabled(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_addon_row_greyed_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("its row is greyed and Enabled is unchecked");
 }
 
 #[given("an import that produced warnings")]
@@ -46,9 +44,8 @@ fn when_open_error_log(world: &mut BddWorld) {
 }
 
 #[then("the warnings are listed")]
-fn then_warnings_listed(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_warnings_listed(_world: &mut BddWorld) {
+    expect::not_implemented("the warnings are listed");
 }
 
 #[given(regex = r"^the log contains (\d+) errors and (\d+) warnings$")]
@@ -70,7 +67,7 @@ fn then_only_errors_listed(world: &mut BddWorld, expected_errors: usize) {
         Some(expected_errors)
     );
     assert_model_tree_active(world);
-    assert_model_healthy(world);
+    assert_model_healthy(&world.client().expect("wire client"));
 }
 
 #[given("a custom construction preset")]
@@ -84,8 +81,8 @@ fn when_export_construction_presets(world: &mut BddWorld) {
 }
 
 #[then("a presets file is written")]
-fn then_presets_file_written(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_presets_file_written(_world: &mut BddWorld) {
+    expect::not_implemented("a presets file is written");
 }
 
 #[given(regex = r#"^a preset named "([^"]+)" exists and the file contains "([^"]+)"$"#)]
@@ -104,11 +101,13 @@ fn when_import_presets_keep_both(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^presets "([^"]+)" and "([^"]+)" exist$"#)]
-fn then_both_presets_exist(world: &mut BddWorld, first: String, second: String) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
-    assert!(!first.is_empty(), "expected non-empty step parameter");
-    assert!(!second.is_empty(), "expected non-empty step parameter");
+fn then_both_presets_exist(
+    _world: &mut BddWorld,
+    _first: String,
+    _second: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("an installed plug-in that is not loaded")]
@@ -122,9 +121,8 @@ fn when_load_plugin(world: &mut BddWorld) {
 }
 
 #[then("its tools become available")]
-fn then_plugin_tools_available(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_plugin_tools_available(_world: &mut BddWorld) {
+    expect::not_implemented("its tools become available");
 }
 
 #[given("a plug-in built for an older ABI version")]
@@ -138,7 +136,6 @@ fn when_tick_loaded(world: &mut BddWorld) {
 }
 
 #[then("it stays unloaded and Info reports the ABI mismatch")]
-fn then_plugin_stays_unloaded_abi_mismatch(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_plugin_stays_unloaded_abi_mismatch(_world: &mut BddWorld) {
+    expect::not_implemented("it stays unloaded and Info reports the ABI mismatch");
 }

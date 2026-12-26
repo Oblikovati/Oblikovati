@@ -45,7 +45,8 @@ pub(super) fn try_dispatch(
     if AssetWireService::ASSIGNMENT_METHODS.contains(&method) {
         return Some(dispatch_asset_assignment(ws, method, request));
     }
-    try_parameter_or_unit(ws, method, request)
+    super::derived_tables::try_dispatch(ws, method, request)
+        .or_else(|| try_parameter_or_unit(ws, method, request))
 }
 
 fn try_parameter_or_unit(
@@ -316,7 +317,7 @@ fn dispatch_asset_assignment(
     ok_reply()
 }
 
-fn commit_document_assets(
+pub(crate) fn commit_document_assets(
     ws: &mut WorkspaceState,
     id: DocumentId,
     assets: DocumentAssets,

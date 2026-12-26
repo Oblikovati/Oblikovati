@@ -8,7 +8,7 @@ use crate::{
     kernel::{NamedSolid, body_queries::hex_key},
     surfacing::primary_surfaces::coons::COONS_CORNER_TOLERANCE,
 };
-use oblikovati_api::wire::{EDGE_EVAL_POINT, METHOD_FEATURES_ADD};
+use oblikovati_api::wire::{EDGE_EVAL_POINT, METHOD_BREP_CREATE_PRIMITIVE, METHOD_FEATURES_ADD};
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DocumentId;
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
@@ -63,7 +63,20 @@ pub(super) fn chosen(choice: &str) -> PanelValue {
 pub(super) const ON: PanelValue = PanelValue::Toggle(true);
 pub(super) const OFF: PanelValue = PanelValue::Toggle(false);
 
+/// The identity that the reference of a new work feature has: 7 for "plane/7".
+pub(super) fn identity_in(reply: &Value) -> u64 {
+    let reference = reply["ref"].as_str().expect("a reference");
+    let (_, identity) = reference.rsplit_once('/').expect("kind/identity");
+    identity.parse().expect("a number")
+}
+
 impl Fixture {
+    /// The API index of a sketch that a test knows by its identity.
+    pub(super) fn position(&self, sketch: u64) -> i64 {
+        let sketch = oblikovati_sketch::DocumentSketchId(sketch);
+        self.doc.sketches().wire_index(sketch).unwrap()
+    }
+
     /// Commit a panel that has these values and the defaults of the other fields.
     pub(super) fn try_panel(
         &mut self,
@@ -110,18 +123,32 @@ impl Fixture {
         format!("face:{}", crate::kernel::body_queries::hex_key(&key))
     }
 
-    pub(super) fn try_add(&mut self, kind: &str, args: Value) -> Result<Value, String> {
-        let request = json!({ "kind": kind, "args": args }).to_string();
+    pub(super) fn request(&mut self, method: &str, body: &Value) -> Result<Value, String> {
         let (doc, eval) = (&mut self.doc, &mut self.eval);
-        let reply = PartFeatureSlice::dispatch_wire(doc, eval, METHOD_FEATURES_ADD, &request);
+        let reply = PartFeatureSlice::dispatch_wire(doc, eval, method, &body.to_string());
         let reply = reply.map_err(|cause| cause.to_string())?;
         Ok(serde_json::from_str(&reply).unwrap())
+    }
+
+    pub(super) fn try_add(&mut self, kind: &str, args: Value) -> Result<Value, String> {
+        self.request(METHOD_FEATURES_ADD, &json!({ "kind": kind, "args": args }))
     }
 
     pub(super) fn add(&mut self, kind: &str, args: Value) -> Value {
         let reply = self.try_add(kind, args).expect(kind);
         assert_eq!(reply["healthy"], true, "{reply}");
         reply
+    }
+
+    /// Add a solid that no sketch made, from the arguments of `brep.createPrimitive`.
+    pub(super) fn add_primitive(&mut self, shape: &Value) {
+        let (doc, eval) = (&mut self.doc, &mut self.eval);
+        let request = shape.to_string();
+        let reply =
+            PartFeatureSlice::dispatch_wire(doc, eval, METHOD_BREP_CREATE_PRIMITIVE, &request);
+        let reply: Value = serde_json::from_str(&reply.unwrap()).unwrap();
+        let base = json!({ "bodyHandle": reply["handle"] });
+        self.add("nonParametricBaseFeature", base);
     }
 
     /// A flat 6 x 6 cm surface with its first corner at `x`, `z`; gives its body selector.
@@ -197,6 +224,11 @@ impl Fixture {
         let part = self.eval.evaluate(&mut self.doc).unwrap();
         let bodies = part.all_body_volumes().unwrap();
         bodies.iter().map(|(_, _, volume)| volume).sum()
+    }
+
+    pub(super) fn body_count(&mut self) -> usize {
+        let part = self.eval.evaluate(&mut self.doc).unwrap();
+        part.all_body_volumes().unwrap().len()
     }
 
     pub(super) fn assert_volume(&mut self, expected: f64) {

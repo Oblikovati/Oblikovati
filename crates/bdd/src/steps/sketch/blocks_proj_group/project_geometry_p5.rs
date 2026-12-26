@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `project-geometry` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -28,8 +29,8 @@ fn click_oblique_line_and_browser_y_axis(world: &mut BddWorld) {
 }
 
 #[then("no visible replacement occurs in that selection sequence")]
-fn no_visible_replacement_occurs(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn no_visible_replacement_occurs(_world: &mut BddWorld) {
+    expect::not_implemented("no visible replacement occurs in that selection sequence");
 }
 
 #[when("the user press Escape and hide Sketch2")]
@@ -38,8 +39,8 @@ fn press_escape_and_hide_sketch2(world: &mut BddWorld) {
 }
 
 #[then("the original horizontal yellow reference remains")]
-fn original_horizontal_yellow_reference_remains(world: &mut BddWorld) {
-    ops::assert_coordinate_frame_valid(world);
+fn original_horizontal_yellow_reference_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the original horizontal yellow reference remains");
 }
 
 #[given("the user projects Origin Z Axis into Sketch3 and exits Project Geometry")]
@@ -64,18 +65,19 @@ fn click_visible_vertical_y_axis(world: &mut BddWorld) {
 
 #[then("the command returns Ready with 4 dimensions needed")]
 fn command_returns_ready_with_4_dims(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::status(world, &["Ready"]);
+    expect::dimensions_needed(world, 4);
 }
 
 #[then("the horizontal yellow geometry remains in its recorded position")]
-fn horizontal_yellow_remains_recorded_pos(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn horizontal_yellow_remains_recorded_pos(_world: &mut BddWorld) {
+    expect::not_implemented("the horizontal yellow geometry remains in its recorded position");
 }
 
 #[then("Fully Constrained returns")]
 #[then("the constrained fixture is restored")]
-fn fully_constrained_returns(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn fully_constrained_returns(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user redo it")]
@@ -85,7 +87,7 @@ fn user_redo_it(world: &mut BddWorld) {
 
 #[then("4 dimensions needed returns")]
 fn four_dims_needed_returns(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::dimensions_needed(world, 4);
 }
 
 #[given("a writable copy of `fixtures/cad/project-cut-edges/rectangular-section-10mm.opd` is open")]

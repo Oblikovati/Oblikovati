@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Deformation rig and lattice steps (#4304).
 
+use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
-        add_feature, assert_body_range_box_finite, assert_min_bodies, click_ui_widget,
-        create_nurbs_primitive, exec_cmd, submit_line,
+        add_feature, click_ui_widget, create_nurbs_primitive, exec_cmd, submit_line,
     },
     world::BddWorld,
 };
@@ -43,8 +43,8 @@ fn when_conform_badge_onto_panel(world: &mut BddWorld) {
 #[then("the affected CVs rotate with the rig and the surface updates")]
 #[then("removing the rig's history leaves the surface in its last state")]
 #[then("the surface keeps its deformed shape and the rig object no longer exists")]
-fn then_deform_result_valid(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_deform_result_valid(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then(
@@ -54,18 +54,13 @@ fn then_deform_result_valid(world: &mut BddWorld) {
     regex = r#"^the surface twists progressively from 0 to (\d+(?:\.\d+)?) degrees along the axis$"#
 )]
 #[then(regex = r#"^the whole target is rotated (\d+(?:\.\d+)?) degrees about the axis$"#)]
-fn then_deform_numeric_result(world: &mut BddWorld, val: f64) {
-    assert!(
-        val.is_finite() && val > 0.0,
-        "expected positive finite deform result parameter, got {val}"
-    );
-    assert_min_bodies(world, 1);
-    assert_body_range_box_finite(world, 0);
+fn then_deform_numeric_result(_world: &mut BddWorld, _val: f64, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when(regex = r#"^I rotate the rig by (\d+(?:\.\d+)?) degrees$"#)]
 fn when_rotate_transformer_rig(world: &mut BddWorld, deg: f64) {
-    exec_cmd(world, "Surface.LatticeFfd");
+    exec_cmd(world, "Surface.DeformLattice");
     submit_line(world, &format!("RIGROTATE {deg}"));
 }
 
@@ -76,14 +71,14 @@ fn when_click_commit_rig(world: &mut BddWorld) {
 
 #[when(regex = r#"^I apply a twist of (\d+(?:\.\d+)?) degrees at the far end$"#)]
 fn when_apply_twist_at_far_end(world: &mut BddWorld, deg: f64) {
-    exec_cmd(world, "Surface.TwistDeform");
+    exec_cmd(world, "Surface.DeformTwist");
     submit_line(world, &format!("TWISTDEFORM {deg}"));
 }
 
 #[given(regex = r#"^a twist rig with one handle at (\d+(?:\.\d+)?) degrees$"#)]
 fn given_twist_rig_single_handle(world: &mut BddWorld, deg: f64) {
     create_nurbs_primitive(world, "plane", "TwistTarget1");
-    exec_cmd(world, "Surface.TwistDeform");
+    exec_cmd(world, "Surface.DeformTwist");
     submit_line(world, &format!("TWISTDEFORM {deg}"));
 }
 

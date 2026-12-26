@@ -13,10 +13,8 @@ mod wire;
 pub type ParameterSheet = parameter::ParameterCollection<u64>;
 
 pub use codec::{ParameterCodec, RestoredParameters};
-pub use expression::{
-    BoundExpression, ConditionalValue, Expression, ExpressionError, conditional_expression,
-};
-pub use oblikovati_foundation::{FitBand, FitError};
+pub use expression::{ConditionalValue, Expression, ExpressionError, conditional_expression};
+use oblikovati_foundation::{FitBand, FitError};
 
 /// Resolve a supported ISO 286 fit band in millimetres.
 pub fn fit_band(nominal_mm: f64, class: &str) -> Result<FitBand, FitError> {
@@ -24,9 +22,8 @@ pub fn fit_band(nominal_mm: f64, class: &str) -> Result<FitBand, FitError> {
 }
 pub use parameter::{
     CollectionSettings, CustomPropertyFormat, DerivedTable, DerivedTableHealth,
-    DimensionExpressionContext, ParameterAnnotations, ParameterBatchError, ParameterCollection,
-    ParameterError, ParameterFailure, ParameterGroup, ParameterHealth, ParameterReads,
-    ParameterState, ParameterValue, StandardToleranceRow,
+    DimensionExpressionContext, ParameterAnnotations, ParameterCollection, ParameterError,
+    ParameterFailure, ParameterHealth, ParameterState, ParameterValue, StandardToleranceRow,
 };
 pub use slice::ManageParametersSlice;
 pub use vocabulary::ParameterVocabulary;

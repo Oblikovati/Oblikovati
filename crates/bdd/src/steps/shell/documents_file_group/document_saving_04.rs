@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-saving` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -18,13 +19,13 @@ fn steps_sources_hidden(world: &mut BddWorld) {
 
 #[then("the preview area displays a placeholder")]
 #[then("the preview area still displays a placeholder")]
-fn steps_placeholder(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Preview"], "steps_placeholder");
+fn steps_placeholder(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the preview source choices reappear")]
-fn steps_sources_back(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Preview"], "steps_sources_back");
+fn steps_sources_back(_world: &mut BddWorld) {
+    expect::not_implemented("the preview source choices reappear");
 }
 
 #[when("I choose Active Window on Save")]
@@ -34,8 +35,8 @@ fn steps_choose_window(world: &mut BddWorld) {
 }
 
 #[then("that preview source is selected")]
-fn steps_window_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Preview"], "steps_window_selected");
+fn steps_window_selected(_world: &mut BddWorld) {
+    expect::not_implemented("that preview source is selected");
 }
 
 #[then("Active Component Iso View on Save is not selected")]
@@ -60,12 +61,8 @@ fn steps_choose_import(world: &mut BddWorld) {
 }
 
 #[then("a browse control appears beside that option")]
-fn steps_browse_beside(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["browse", "control", "beside"],
-        "steps_browse_beside",
-    );
+fn steps_browse_beside(_world: &mut BddWorld) {
+    expect::not_implemented("a browse control appears beside that option");
 }
 
 #[when("I choose the browse control")]
@@ -75,8 +72,8 @@ fn steps_choose_browse(world: &mut BddWorld) {
 }
 
 #[then("an image file chooser opens above the Save As dialog")]
-fn steps_chooser_above(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Save As", "Save", "File"], "steps_chooser_above");
+fn steps_chooser_above(_world: &mut BddWorld) {
+    expect::not_implemented("an image file chooser opens above the Save As dialog");
 }
 
 #[when("I cancel the image file chooser")]
@@ -87,12 +84,12 @@ fn steps_cancel_chooser(world: &mut BddWorld) {
 
 #[then("the Save As dialog remains open")]
 fn steps_dialog_remains(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Save As", "Open", "Save"], "steps_dialog_remains");
+    expect::panel_open(world, &["Save As"], true);
 }
 
 #[then("Import From File remains selected")]
-fn steps_import_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["File"], "steps_import_selected");
+fn steps_import_selected(_world: &mut BddWorld) {
+    expect::not_implemented("Import From File remains selected");
 }
 
 #[when("I open the file type list")]
@@ -102,8 +99,8 @@ fn steps_open_types(world: &mut BddWorld) {
 }
 
 #[then("the list offers the native part file type and an All Files filter")]
-fn steps_types_offered(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part", "File", "Type"], "steps_types_offered");
+fn steps_types_offered(_world: &mut BddWorld) {
+    expect::not_implemented("the list offers the native part file type and an All Files filter");
 }
 
 #[given("an unsaved part containing a finished empty sketch is active in the MCAD Software")]
@@ -123,12 +120,8 @@ fn steps_another_open(world: &mut BddWorld) {
 }
 
 #[then("a save-changes prompt offers Yes, No and Cancel")]
-fn steps_prompt_buttons(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Save", "Cancel", "Yes", "No"],
-        "steps_prompt_buttons",
-    );
+fn steps_prompt_buttons(_world: &mut BddWorld) {
+    expect::not_implemented("a save-changes prompt offers Yes, No and Cancel");
 }
 
 #[when("I cancel the save-changes prompt")]
@@ -151,11 +144,9 @@ fn steps_open_frequency(world: &mut BddWorld) {
 #[then(
     "the list offers always show, once per operation, suppress for this session and suppress permanently"
 )]
-fn steps_frequency_offers(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["list", "offers", "always"],
-        "steps_frequency_offers",
+fn steps_frequency_offers(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the list offers always show, once per operation, suppress for this session and suppress permanently",
     );
 }
 

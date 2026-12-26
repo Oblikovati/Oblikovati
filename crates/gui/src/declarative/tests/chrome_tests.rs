@@ -1,16 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unit tests for `CatalogCommandSearch`, `DeclarativeQuickAccess`, `DeclarativeRibbon`,
-//! `DeclarativeMarkingMenu`, and `DeclarativeCustomize`.
+//! and `DeclarativeCustomize`.
 
 use super::{sample_catalog_and_router, *};
-use oblikovati_api::{
-    types::{BASE_ENVIRONMENT, PART_RIBBON, QUADRANT_NORTH},
-    wire::{MarkingMenuItem, MarkingMenuView, SubmitCommandLineArgs},
-};
+use oblikovati_api::{types::PART_RIBBON, wire::SubmitCommandLineArgs};
 use oblikovati_command_core::{CommandDescriptor, CommandRepl, ShortcutChord};
 
 #[test]
-fn catalog_search_and_chrome_drive_qat_keytips_ribbon_marking_menu_and_customize() {
+fn catalog_search_and_chrome_drive_qat_keytips_ribbon_and_customize() {
     let (catalog, router) = sample_catalog_and_router();
 
     let mut search = CatalogCommandSearch::default();
@@ -43,18 +40,6 @@ fn catalog_search_and_chrome_drive_qat_keytips_ribbon_marking_menu_and_customize
     let tabs = DeclarativeRibbon::tabs_for_ribbon(&catalog, &PART_RIBBON);
     assert!(tabs.iter().any(|t| t.tab == "3D Model"));
     assert!(tabs.iter().any(|t| t.tab == "Tools"));
-
-    let mm_view = MarkingMenuView {
-        environment: BASE_ENVIRONMENT,
-        quadrants: Some(vec![MarkingMenuItem {
-            quadrant: QUADRANT_NORTH,
-            command_id: "Create.Extrude".into(),
-        }]),
-        overflow: None,
-    };
-    let sectors = DeclarativeMarkingMenu::resolve_sectors(&catalog, &mm_view);
-    assert_eq!(sectors.len(), 1);
-    assert_eq!(sectors[0].command_id, "Create.Extrude");
 
     // Customize rebinding: valid chord, invalid chord error, and clear binding.
     let mut customize = DeclarativeCustomize::default();
@@ -112,14 +97,6 @@ fn search_popup_ribbon_select_tab_marking_menu_customize_and_command_window_live
     let mut customize = DeclarativeCustomize::default();
     let mut ribbon = DeclarativeRibbon::default();
     ribbon.select_tab("Tools");
-    let mm_view = MarkingMenuView {
-        environment: BASE_ENVIRONMENT,
-        quadrants: Some(vec![MarkingMenuItem {
-            quadrant: QUADRANT_NORTH,
-            command_id: "Create.Extrude".into(),
-        }]),
-        overflow: None,
-    };
 
     let mut ctx = crate::test_context::create();
     ctx.set_ini_filename(None);
@@ -134,14 +111,6 @@ fn search_popup_ribbon_select_tab_marking_menu_customize_and_command_window_live
                 ribbon.draw(ui, &catalog, &PART_RIBBON, &mut events);
                 search.draw(ui, &catalog, Some(&router), &mut events);
                 customize.draw(ui, &router, &qat, &mut events);
-                ui.open_popup("##test-mm");
-                DeclarativeMarkingMenu::draw_popup(
-                    ui,
-                    "##test-mm",
-                    &catalog,
-                    &mm_view,
-                    &mut events,
-                );
             });
             cmd_win.draw(ui, &repl, &mut events);
         }

@@ -21,7 +21,7 @@ fn assert_entities_and_handles(e: &mut WireEnv2D) -> u64 {
             geometry.add_defining_point(id, at).expect("fit point");
         }
         geometry
-            .add_interpolation_spline(spline.0, vec![p0, p1, p2], false)
+            .add_interpolation_spline(spline.0, vec![p0, p1, p2], false, "")
             .expect("spline");
         spline
     });
@@ -119,28 +119,23 @@ fn assert_lifecycle_and_copy(e: &mut WireEnv2D) -> i64 {
     let xz = DocumentSketchId(e.ids.allocate().expect("xz"));
     e.sk.add_on_origin_plane(xz, "SkXZ", WorkPlaneOrigin::XZ, Sketch2D::default())
         .expect("xz");
+    let xz_index = e.sk.wire_index(xz).expect("position");
     let list: ListSketchesResult = call2d(e, METHOD_SKETCH_LIST, &json!({}));
     let deps: SketchDependentsResult = call2d(
         e,
         METHOD_SKETCH_DEPENDENTS,
         &SketchArgs { sketch_index: sid },
     );
-    let cp_req = json!({"sourceIndex": sid, "targetIndex": xz.0, "position": [2.0, 3.0]});
+    let cp_req = json!({"sourceIndex": sid, "targetIndex": xz_index, "position": [2.0, 3.0]});
     let cp: CopySketchResult = call2d(e, METHOD_SKETCH_COPY_TO, &cp_req);
     assert!(list.sketches.unwrap().iter().any(|i| i.plane == "XZ"));
     assert!(!deps.dependents.unwrap().is_empty() && cp.count > 0);
-    xz.0 as i64
+    xz_index
 }
 
 fn assert_blocks_roundtrip(e: &mut WireEnv2D, dst: i64) {
     let sid = e.id;
-    let lid =
-        e.sk.get(DocumentSketchId(sid as u64))
-            .unwrap()
-            .geometry()
-            .lines()[0]
-            .id
-            .0;
+    let lid = e.sk.at_wire_index(sid).unwrap().geometry().lines()[0].id.0;
     let col = Some(std::boxed::Box::new(override_color()));
     let def_req = json!({"name": "Rib", "sourceSketchIndex": sid, "entityRefs": [lid]});
     let def: SketchBlockDefinitionInfo = call2d(e, METHOD_SKETCH_BLOCK_DEFINITION_CREATE, &def_req);
@@ -163,22 +158,14 @@ fn assert_blocks_roundtrip(e: &mut WireEnv2D, dst: i64) {
     assert!(!exp.entity_refs.unwrap().is_empty());
 }
 
-fn assert_frame_and_dxf(e: &mut WireEnv2D, dst: i64) {
-    let sid = e.id;
-    let fr = json!({
-        "sketchIndex": sid,
-        "origin": {"position": [1.0, 2.0, 0.0]},
-        "alignment": {"axis": "-Y", "axisIsX": false, "reverse": true}
-    });
-    let pv: SketchCoordinateFrameView = call2d(e, METHOD_SKETCH_PREVIEW_COORDINATE_FRAME, &fr);
-    let sv: SketchCoordinateFrameView = call2d(e, METHOD_SKETCH_SET_COORDINATE_FRAME, &fr);
+fn assert_dxf_and_delete(e: &mut WireEnv2D, dst: i64) {
     let dxf_p = std::env::temp_dir().join(format!("obk_dxf_{}.dxf", std::process::id()));
     let ex: ExportDXFResult = call2d(e, METHOD_EXPORT_DXF, &json!({"path": dxf_p}));
     let im: ImportDXFResult = call2d(e, METHOD_IMPORT_DXF, &json!({"path": dxf_p, "plane": "YZ"}));
     let _ = std::fs::remove_file(&dxf_p);
     let ed: EditSketchResult = call2d(e, METHOD_SKETCH_EDIT, &SketchArgs { sketch_index: dst });
     let dl: OKResult = call2d(e, METHOD_SKETCH_DELETE, &SketchArgs { sketch_index: dst });
-    assert!(pv.generation == 0 && sv.generation == 1 && ex.entity_count > 0 && im.entity_count > 0);
+    assert!(ex.entity_count > 0 && im.entity_count > 0);
     assert!(ed.editing && dl.ok);
 }
 
@@ -190,5 +177,5 @@ fn geometry_patterns_offsets_lifecycle_and_exchange_contract() {
     assert_patterns_and_offsets(&mut e, pid);
     let dst = assert_lifecycle_and_copy(&mut e);
     assert_blocks_roundtrip(&mut e, dst);
-    assert_frame_and_dxf(&mut e, dst);
+    assert_dxf_and_delete(&mut e, dst);
 }

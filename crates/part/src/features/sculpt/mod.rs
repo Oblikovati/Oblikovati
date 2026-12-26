@@ -7,6 +7,7 @@ use crate::{
     },
     features::{
         feature_args::{contract_args, require_unused},
+        field::NEW_SOLID,
         spec::prelude::*,
         wire_helpers::dto::{
             evaluate_before_feature, resolve_body_selector, solid_body_key_in_evaluated,
@@ -43,7 +44,7 @@ const FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
         id: "operation",
         label: "Operation",
-        options: &["Fill", "Remove", "NewSolid"],
+        options: &["Fill", "Remove", NEW_SOLID],
         default_selected: "Fill",
         radio: true,
     },
@@ -128,7 +129,7 @@ fn resolve_sculpt_target(
 }
 
 fn parse_operation(raw: &str) -> Result<SculptOperation, DomainError> {
-    match raw.trim().to_ascii_lowercase().as_str() {
+    match raw.trim().to_ascii_lowercase().replace(' ', "").as_str() {
         "" | "fill" => Ok(SculptOperation::Fill),
         "remove" => Ok(SculptOperation::Remove),
         "newsolid" | "new_solid" | "newbody" => Ok(SculptOperation::NewSolid),
@@ -202,7 +203,7 @@ fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPane
     let operation = match r.operation {
         SculptOperation::Fill => "Fill",
         SculptOperation::Remove => "Remove",
-        SculptOperation::NewSolid => "NewSolid",
+        SculptOperation::NewSolid => NEW_SOLID,
     };
     let side = |side| {
         let surfaces = r

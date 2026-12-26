@@ -84,7 +84,7 @@ fn add_revolve_cut<T: Caller>(client: &Client<T>) -> String {
             sketch_index: sk.sketch_index,
             kind: "circle".into(),
             // Plane XZ has y_axis = -Z, so model z = +5 mm is sketch v = -5 mm.
-            points: Some(vec![Some(vec![17.0, -5.0])]),
+            points: Some(vec![Some(vec![1.7, -0.5])]),
             radius: "1 mm".into(),
             ..Default::default()
         })
@@ -94,7 +94,7 @@ fn add_revolve_cut<T: Caller>(client: &Client<T>) -> String {
         .add_entity(&AddSketchEntityArgs {
             sketch_index: sk.sketch_index,
             kind: "line".into(),
-            points: Some(vec![Some(vec![15.0, 0.0]), Some(vec![15.0, -10.0])]),
+            points: Some(vec![Some(vec![1.5, 0.0]), Some(vec![1.5, -1.0])]),
             construction: true,
             ..Default::default()
         })
@@ -125,7 +125,7 @@ fn add_sweep_join<T: Caller>(client: &Client<T>) -> String {
         .add_entity(&AddSketchEntityArgs {
             sketch_index: prof.sketch_index,
             kind: "circle".into(),
-            points: Some(vec![Some(vec![20.0, 0.0])]),
+            points: Some(vec![Some(vec![2.0, 0.0])]),
             radius: "2 mm".into(),
             ..Default::default()
         })
@@ -143,7 +143,7 @@ fn add_sweep_join<T: Caller>(client: &Client<T>) -> String {
             sketch_index: path.sketch_index,
             kind: "line".into(),
             // Plane XZ has y_axis = -Z, so sweeping +12 mm in +Z is v = -12 mm.
-            points: Some(vec![Some(vec![20.0, 0.0]), Some(vec![20.0, -12.0])]),
+            points: Some(vec![Some(vec![2.0, 0.0]), Some(vec![2.0, -1.2])]),
             ..Default::default()
         })
         .expect("sweep path line");
@@ -173,7 +173,7 @@ fn add_mirrored_extrude_cut<T: Caller>(client: &Client<T>) -> String {
         .add_entity(&AddSketchEntityArgs {
             sketch_index: sk.sketch_index,
             kind: "rectangle".into(),
-            points: Some(vec![Some(vec![10.0, 6.0]), Some(vec![14.0, 10.0])]),
+            points: Some(vec![Some(vec![1.0, 0.6]), Some(vec![1.4, 1.0])]),
             ..Default::default()
         })
         .expect("cut rect");

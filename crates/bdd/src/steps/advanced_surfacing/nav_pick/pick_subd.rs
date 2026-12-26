@@ -2,9 +2,10 @@
 //! Subdivision and hull picking black-box steps (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_model_healthy, assert_model_tree_active, assert_selection_count, click_ui,
-    ensure_cv_curve, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
+    assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
+    ensure_surface_patch,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -156,9 +157,8 @@ fn then_all_faces_loop_picked(world: &mut BddWorld) {
 }
 
 #[then("the loop ends before the pentagon")]
-fn then_loop_ends_before_pentagon(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_loop_ends_before_pentagon(_world: &mut BddWorld) {
+    expect::not_implemented("the loop ends before the pentagon");
 }
 
 #[then("the entire edge loop through that edge is picked")]
@@ -167,9 +167,8 @@ fn then_entire_edge_loop_picked(world: &mut BddWorld) {
 }
 
 #[then("the loop ends at that vertex")]
-fn then_edge_loop_ends_at_vertex(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_edge_loop_ends_at_vertex(_world: &mut BddWorld) {
+    expect::not_implemented("the loop ends at that vertex");
 }
 
 #[then("the whole loop containing that edge is picked")]
@@ -178,8 +177,6 @@ fn then_whole_loop_from_edge_picked(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^the message "([^"]+)" is shown$"#)]
-fn then_message_shown(world: &mut BddWorld, expected: String) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
-    assert!(!expected.is_empty(), "expected non-empty step parameter");
+fn then_message_shown(_world: &mut BddWorld, _expected: String, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }

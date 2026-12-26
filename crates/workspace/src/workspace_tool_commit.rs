@@ -3,20 +3,16 @@
 //! backing `PropertyPanelEvent::Ok`, `PropertyPanelEvent::Apply`, and `CommandRepl` commits.
 
 use crate::{
-    panel_values::{choice_value, text_value},
-    types::WorkspaceError,
-    workspace::Workspace,
-    workspace_assembly_commit::commit_assembly_tool,
-    workspace_state::WorkspaceState,
+    derived_sources::LoadedSource, types::WorkspaceError, workspace::Workspace,
+    workspace_assembly_commit::commit_assembly_tool, workspace_state::WorkspaceState,
 };
 use oblikovati_api::wire::{CommandLineResult, SubmitCommandLineArgs};
 use oblikovati_command_core::{
     InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolStepOutcome,
 };
-use oblikovati_drawing::DrawingCommandSlice;
 use oblikovati_foundation::{DocumentId, DocumentKind, DomainError, FeatureId};
+use oblikovati_part::PartDocument;
 use oblikovati_storage::DocumentFiles;
-use serde_json::json;
 use std::collections::BTreeMap;
 
 impl<F: DocumentFiles> Workspace<F> {
@@ -26,7 +22,8 @@ impl<F: DocumentFiles> Workspace<F> {
         doc_id: DocumentId,
         feature_id: FeatureId,
     ) -> Result<PropertyPanelSpec, WorkspaceError> {
-        let tool = self.state.edit_feature_tool(doc_id, feature_id)?;
+        let mut tool = self.state.edit_feature_tool(doc_id, feature_id)?;
+        self.show_body_name(tool.as_mut());
         let spec = tool.panel_spec();
         let _ = self.state.repl.install_tool(tool);
         Ok(spec)
@@ -38,7 +35,13 @@ impl<F: DocumentFiles> Workspace<F> {
         command_id: &str,
         mode: ToolLaunchMode,
     ) -> Result<PropertyPanelSpec, WorkspaceError> {
-        let tool = self.state.start_command_tool(command_id, mode)?;
+        let mut tool = match PartDocument::has_editor(command_id) {
+            true => self.state.part_editor(command_id)?,
+            false => self.state.start_command_tool(command_id, mode)?,
+        };
+        self.start_drawing_panel(tool.as_mut())?;
+        self.join_first_solid(tool.as_mut());
+        self.show_body_name(tool.as_mut());
         let spec = tool.panel_spec();
         let _ = self.state.repl.install_tool(tool);
         Ok(spec)
@@ -50,10 +53,16 @@ impl<F: DocumentFiles> Workspace<F> {
         field_id: &str,
         value: PanelValue,
     ) -> CommandLineResult {
-        self.state.repl.apply_panel_edit(field_id, value)
+        let reply = self.state.repl.apply_panel_edit(field_id, value);
+        self.follow_chamfer_edge(field_id);
+        self.follow_extrude_side(field_id);
+        self.follow_body_name(field_id);
+        self.follow_pattern_member(field_id);
+        self.follow_parent_view(reply)
     }
 
     /// Submit a command line to `CommandRepl` and transactionally commit any completed tool.
+    /// A sketch tool that the line starts takes the selected entities first, then the other words.
     ///
     /// # Example
     /// ```
@@ -64,10 +73,35 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(res.awaiting || !res.error.is_empty());
     /// ```
     pub fn submit_command_line(&mut self, line: &str) -> CommandLineResult {
+        let starts = self.state.repl.active_tool().is_none();
+        if !starts || self.selected_sketch_entities().is_empty() {
+            return self.submit_words(line);
+        }
+        let line = line.trim();
+        let (word, input) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+        let mut reply = self.submit_words(word);
+        if !reply.error.is_empty() {
+            return reply;
+        }
+        if let Some(picked) = self.pick_selection_with_sketch_tool() {
+            reply = followed_by(reply, picked);
+        }
+        if input.is_empty() || !reply.error.is_empty() {
+            return reply;
+        }
+        let answer = self.submit_words(input);
+        followed_by(reply, answer)
+    }
+
+    fn submit_words(&mut self, line: &str) -> CommandLineResult {
+        if let Some(res) = self.undo_line_segment(line) {
+            return res;
+        }
         let res = self.state.submit_repl(&SubmitCommandLineArgs {
             line: line.to_owned(),
         });
-        self.commit_finished_tool(res)
+        let res = self.commit_finished_tool(res);
+        self.place_line_segments(res)
     }
 
     /// Commit the tool that the last step finished. A refused commit gives the tool back.
@@ -78,6 +112,11 @@ impl<F: DocumentFiles> Workspace<F> {
         match commit_tool_into_workspace(self, tool.as_ref()) {
             Ok(msg) => {
                 self.state.repl.record_commit_message(&msg);
+                // The document can report more than the tool did, such as measured values.
+                let output = res.output.get_or_insert_default();
+                if output.last() != Some(&msg) {
+                    output.push(msg);
+                }
                 res
             }
             Err(err) => {
@@ -97,8 +136,16 @@ impl<F: DocumentFiles> Workspace<F> {
     /// When `keep_open` is `true` (`Apply`), the tool stays installed and re-hydrated.
     pub fn commit_active_tool(&mut self, keep_open: bool) -> Result<String, WorkspaceError> {
         let mut tool = self.take_active_tool_or_err()?;
-        if let ToolStepOutcome::Rejected { reason } = tool.on_enter() {
-            return Err(self.reject_tool_commit(tool, reason));
+        match tool.on_enter() {
+            ToolStepOutcome::Rejected { reason } => {
+                return Err(self.reject_tool_commit(tool, reason));
+            }
+            // The tool closed only a page of its panel, thus it has nothing to store yet.
+            ToolStepOutcome::Continue { prompt, .. } => {
+                self.state.repl.restore_active_tool(tool);
+                return Ok(prompt);
+            }
+            _ => {}
         }
         let message = match commit_tool_into_workspace(self, tool.as_ref()) {
             Ok(msg) => msg,
@@ -109,9 +156,22 @@ impl<F: DocumentFiles> Workspace<F> {
         };
         self.state.repl.record_commit_message(&message);
         if keep_open {
-            restore_tool_for_apply(&mut self.state, tool);
+            if let Err(reason) = restore_tool_for_apply(&mut self.state, tool) {
+                return Ok(format!("{message}. The panel closed, because {reason}"));
+            }
+            self.start_restored_panel()?;
         }
         Ok(message)
+    }
+
+    /// The panel that stays open after Apply makes the next view, thus it starts as a new one.
+    fn start_restored_panel(&mut self) -> Result<(), WorkspaceError> {
+        let Some(mut tool) = self.state.repl.take_active_tool() else {
+            return Ok(());
+        };
+        let started = self.start_drawing_panel(tool.as_mut());
+        self.state.repl.restore_active_tool(tool);
+        started
     }
 
     fn take_active_tool_or_err(&mut self) -> Result<Box<dyn InteractiveTool>, WorkspaceError> {
@@ -132,15 +192,58 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 }
 
-fn restore_tool_for_apply(state: &mut WorkspaceState, fallback: Box<dyn InteractiveTool>) {
+fn restore_tool_for_apply(
+    state: &mut WorkspaceState,
+    mut fallback: Box<dyn InteractiveTool>,
+) -> Result<(), String> {
     if let ToolLaunchMode::Edit { target_id } = fallback.launch_mode()
         && let Some(doc_id) = state.active_document_id()
         && let Ok(fresh) = state.edit_feature_tool(doc_id, target_id)
     {
         state.repl.restore_active_tool(fresh);
-        return;
+        return Ok(());
     }
+    // The clicks of a sheet command are used up; a second OK must not make the same view again.
+    let is_drawing = state
+        .active_document()
+        .is_some_and(|doc| doc.kind() == DocumentKind::Drawing);
+    if is_drawing
+        && fallback.launch_mode() == ToolLaunchMode::Create
+        && let Ok(fresh) = state.start_command_tool(fallback.command_id(), ToolLaunchMode::Create)
+    {
+        state.repl.restore_active_tool(fresh);
+        return Ok(());
+    }
+    // A tool that keeps its items would make the same feature again, thus it does not stay open.
+    clear_selections(fallback.as_mut())?;
     state.repl.restore_active_tool(fallback);
+    Ok(())
+}
+
+/// The feature that Apply made used the selected items. Without them, the next Apply or OK cannot
+/// make the same feature again; the sizes and the options stay for the next items.
+pub(crate) fn clear_selections(tool: &mut dyn InteractiveTool) -> Result<(), String> {
+    let values = tool.commit_values().into_iter();
+    // A field that the panel does not show now can also have items.
+    let selected = values.filter_map(|(id, value)| match value {
+        PanelValue::Selection(items) if !items.is_empty() => Some(id),
+        _ => None,
+    });
+    for id in selected {
+        let cleared = tool.on_panel_edit(&id, PanelValue::Selection(Vec::new()));
+        if let ToolStepOutcome::Rejected { reason } = cleared {
+            return Err(format!("field {id:?} keeps its selection: {reason}"));
+        }
+    }
+    Ok(())
+}
+
+/// The state after `next`, with the output of the two steps.
+fn followed_by(first: CommandLineResult, mut next: CommandLineResult) -> CommandLineResult {
+    let mut output = first.output.unwrap_or_default();
+    output.append(next.output.get_or_insert_default());
+    next.output = Some(output);
+    next
 }
 
 fn commit_tool_into_workspace<F: DocumentFiles>(
@@ -150,12 +253,16 @@ fn commit_tool_into_workspace<F: DocumentFiles>(
     let err = || WorkspaceError::Invalid("commit tool: no active document".into());
     let doc_id = ws.state.active_document_id().ok_or_else(err)?;
     let kind = ws.state.require_document(doc_id)?.kind();
-    let (spec, values) = (tool.panel_spec(), tool.commit_values());
+    let values = tool.commit_values();
     match kind {
-        DocumentKind::Part => commit_part_tool(&mut ws.state, doc_id, tool, &spec, &values),
-        DocumentKind::Assembly => commit_assembly_tool(ws, doc_id, tool.command_id(), &values),
+        DocumentKind::Part => {
+            let source = ws.panel_source(doc_id, tool.command_id(), &values)?;
+            let filled = (&tool.panel_spec(), &values);
+            commit_part_tool(&mut ws.state, doc_id, tool, filled, source)
+        }
+        DocumentKind::Assembly => commit_tool_into_assembly(ws, doc_id, tool, &values),
         DocumentKind::Drawing => {
-            commit_drawing_tool(&mut ws.state, doc_id, tool.command_id(), &values)
+            crate::workspace_drawing_commit::commit_drawing_tool(ws, doc_id, tool, &values)
         }
         DocumentKind::Presentation => Err(WorkspaceError::Invalid(format!(
             "commit {:?}: expected a part, an assembly, or a drawing, got a presentation",
@@ -164,17 +271,58 @@ fn commit_tool_into_workspace<F: DocumentFiles>(
     }
 }
 
+/// An assembly has sketches and work features too, and they use the tools of a part.
+fn commit_tool_into_assembly<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    doc_id: DocumentId,
+    tool: &dyn InteractiveTool,
+    values: &BTreeMap<String, PanelValue>,
+) -> Result<String, WorkspaceError> {
+    let command = tool.command_id();
+    let drawn = crate::workspace_sketch_commit::try_commit_in_assembly(
+        &mut ws.state,
+        doc_id,
+        command,
+        values,
+    );
+    if let Some(done) = drawn {
+        return done;
+    }
+    if is_work_feature(command) {
+        let filled = (&tool.panel_spec(), values);
+        return ws.state.on_sketch_owner(doc_id, |state| {
+            commit_part_tool(state, doc_id, tool, filled, None)
+        })?;
+    }
+    commit_assembly_tool(ws, doc_id, command, values)
+}
+
+/// An assembly can have its own work planes, axes, and points, and no other part feature (#4428).
+fn is_work_feature(command: &str) -> bool {
+    ["WorkPlane.", "WorkAxis.", "WorkPoint."]
+        .iter()
+        .any(|kind| command.starts_with(kind))
+}
+
 fn commit_part_tool(
     state: &mut WorkspaceState,
     doc_id: DocumentId,
     tool: &dyn InteractiveTool,
-    spec: &PropertyPanelSpec,
-    values: &BTreeMap<String, PanelValue>,
+    (spec, values): (&PropertyPanelSpec, &BTreeMap<String, PanelValue>),
+    source: Option<LoadedSource>,
 ) -> Result<String, WorkspaceError> {
     if let ToolLaunchMode::Edit { target_id } = tool.launch_mode() {
         return crate::part_panel_commit::commit_part_feature_edit(
-            state, doc_id, target_id, spec, values,
+            state, doc_id, target_id, spec, values, source,
         );
+    }
+    if PartDocument::has_editor(tool.command_id()) {
+        let command = tool.command_id();
+        state.edit_part(doc_id, &spec.title, |part| {
+            part.adopt_editor(command, values)
+        })?;
+        state.evaluate_part(doc_id)?;
+        return Ok(format!("Stored the changes of {}", spec.title));
     }
     if tool.command_id().starts_with("Sketch3D.") {
         return crate::workspace_sketch3d_commit::commit_sketch3d_repl_tool(
@@ -196,37 +344,8 @@ fn commit_part_tool(
         tool.command_id(),
         spec,
         values,
+        source,
     )
-}
-
-fn commit_drawing_tool(
-    state: &mut WorkspaceState,
-    doc_id: DocumentId,
-    command_id: &str,
-    values: &BTreeMap<String, PanelValue>,
-) -> Result<String, WorkspaceError> {
-    if command_id != "Drawing.AddSheet" {
-        return Err(WorkspaceError::Invalid(format!(
-            "commit {command_id:?}: expected Drawing.AddSheet; place this item on the sheet instead"
-        )));
-    }
-    let name = text_value(values, "name").unwrap_or_default();
-    let size = choice_value(values, "size")
-        .unwrap_or("a3")
-        .to_ascii_lowercase();
-    let orientation = choice_value(values, "orientation")
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    let payload = encode_json(&json!({ "name": name, "size": size, "orientation": orientation }))?;
-    let method = oblikovati_api::wire::METHOD_DRAWING_ADD_SHEET;
-    let (_, _) = state.edit_drawing(doc_id, "Add Drawing Sheet", |doc| {
-        DrawingCommandSlice::dispatch_wire(doc, None, method, &payload)
-    })?;
-    Ok("Added drawing sheet".into())
-}
-
-fn encode_json<T: serde::Serialize>(val: &T) -> Result<String, WorkspaceError> {
-    serde_json::to_string(val).map_err(|e| WorkspaceError::Codec(e.to_string()))
 }
 
 pub(crate) fn domain_err(subject: &str, expected: impl Into<String>) -> DomainError {

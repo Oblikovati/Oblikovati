@@ -41,29 +41,27 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         definition: &MirrorDefinition,
     ) -> Result<ResolvedMirrorPlane, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let recipe = definition.recipe();
-        match recipe.plane_ref {
-            Some(MirrorPlaneRef::Origin(origin)) => Ok(ResolvedMirrorPlane {
-                origin: [0.0; 3],
-                normal: origin.normal(),
-            }),
-            Some(MirrorPlaneRef::WorkPlane(plane_id)) => {
-                let frame = self
-                    .datums
-                    .plane(plane_id)
-                    .map_err(|cause| PartFeatureFailure::Unsupported(cause.to_string()))?;
-                Ok(ResolvedMirrorPlane {
-                    origin: frame.recipe().origin,
-                    normal: frame.normal(),
-                })
+        let (origin, normal) = (recipe.origin, recipe.normal);
+        let own_frame = MirrorPlaneRef::Custom { origin, normal };
+        self.resolve_plane_ref(recipe.plane_ref.unwrap_or(own_frame))
+            .map_err(PartFeatureFailure::Unsupported)
+    }
+
+    /// The place of a mirror plane at this moment of the replay. A work plane can move.
+    pub(super) fn resolve_plane_ref(
+        &self,
+        plane: MirrorPlaneRef,
+    ) -> Result<ResolvedMirrorPlane, String> {
+        let (origin, normal) = match plane {
+            MirrorPlaneRef::Origin(plane) => ([0.0; 3], plane.normal()),
+            MirrorPlaneRef::Custom { origin, normal } => (origin, normal),
+            MirrorPlaneRef::WorkPlane(plane) => {
+                let frame = self.datums.plane(plane);
+                let frame = frame.map_err(|cause| cause.to_string())?;
+                (frame.recipe().origin, frame.normal())
             }
-            Some(MirrorPlaneRef::Custom { origin, normal }) => {
-                Ok(ResolvedMirrorPlane { origin, normal })
-            }
-            None => Ok(ResolvedMirrorPlane {
-                origin: recipe.origin,
-                normal: recipe.normal,
-            }),
-        }
+        };
+        Ok(ResolvedMirrorPlane { origin, normal })
     }
 
     fn evaluate_mirror_features(
@@ -179,8 +177,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                     snapshot,
                     backend,
                     feature,
-                    source_id,
-                    authored.definition(),
+                    (source_id, authored.definition()),
                     active_body,
                     occurrence,
                 )?,

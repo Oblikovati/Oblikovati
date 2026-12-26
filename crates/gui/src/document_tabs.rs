@@ -37,6 +37,7 @@ pub(crate) struct DocumentTabs {
     home_press: crate::popup_press::PopupPress<()>,
     pub previews: crate::application::document_tabs::previews::TabPreviews,
     pub menu: crate::application::document_tabs::TabMenu,
+    pub tiles: crate::declarative::window_tiles::WindowTiles,
     /// The labels of the last frame; a change needs the frames below to finish its layout.
     drawn_labels: Vec<(u64, String, bool)>,
     settling_frames: u8,
@@ -114,6 +115,16 @@ impl DocumentTabs {
     }
 }
 impl DocumentTabs {
+    /// Divide the document area between the open windows; the result is for the one in front.
+    /// Example: `tabs.place_windows(area, &commands, home_active)` before the document draws.
+    pub(crate) fn place_windows(
+        &mut self,
+        area: crate::application::document_creation::workspaces::WorkspaceArea,
+        state: &crate::GuiCommandState,
+        home_active: bool,
+    ) -> crate::application::document_creation::workspaces::WorkspaceArea {
+        self.tiles.place(area, state, &self.detached, home_active)
+    }
     pub(crate) fn detached_drawings(&self) -> &[u64] {
         &self.detached
     }

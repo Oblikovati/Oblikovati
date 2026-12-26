@@ -2,6 +2,7 @@
 //! Encapsulated `PartDocument` aggregate root composing `DocumentBase` with zero `pub` fields.
 
 mod accessors;
+mod curvature_combs;
 mod derived_sources;
 mod feature_mutations;
 mod invariants;
@@ -9,12 +10,14 @@ mod model_states;
 mod mutations;
 mod sample;
 mod sketch_delete;
+mod sketch_dimensions;
 mod sketch_marks;
 mod sketch_queries;
+mod sketch_regions;
 mod sketch_relations;
 mod surfacing_state;
 
-pub(crate) use derived_sources::DerivedSources;
+pub(crate) use derived_sources::{DerivedSource, DerivedSources};
 
 use crate::{
     design_view::PartDesignViews,
@@ -23,6 +26,7 @@ use crate::{
     ipart_factory::IpartFactory,
     model_state::ModelStateMembers,
     origin_visibility::OriginVisibility,
+    point_cloud::PointClouds,
     shape_generator::ShapeGeneratorStudy,
 };
 use oblikovati_assets::DocumentAssets;
@@ -34,7 +38,10 @@ use oblikovati_parameters::ParameterSheet;
 use oblikovati_sketch::DocumentSketches;
 use oblikovati_storage::RawDocumentPackage;
 use serde_yaml_ng::Value;
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
 /// Authoritative ordered Part feature graph (real migrated `FeatureSequence`).
 pub type PartFeatureGraph = FeatureSequence<PartFeatureDefinition>;
@@ -54,9 +61,12 @@ pub(crate) struct PartExtras {
     pub(crate) model_states: ModelStateMembers,
     pub(crate) design_views: PartDesignViews,
     pub(crate) origin_visibility: OriginVisibility,
+    pub(crate) point_clouds: PointClouds,
     /// `None` means the canonical defaults; a file without the section stays without it.
     pub(crate) sketch_settings: Option<oblikovati_api::types::SketchSettings>,
+    pub(crate) dimension_names: oblikovati_sketch::SketchDimensionNameReservations,
     pub(crate) ipart_factory: Option<IpartFactory>,
+    pub(crate) export_objects: BTreeMap<String, bool>,
     pub(crate) shape_generator: Option<ShapeGeneratorStudy>,
     pub(crate) named_views: NamedViews,
     pub(crate) body_names: BTreeMap<String, String>,
@@ -65,6 +75,9 @@ pub(crate) struct PartExtras {
     pub(crate) freeform_cages: BTreeMap<u64, FreeformCageEdits>,
     pub(crate) symmetry_state: Option<oblikovati_api::wire::SymmetryState>,
     pub(crate) diagnostic_shading: Option<oblikovati_api::wire::DiagnosticShadingArgs>,
+    /// The sketch curves that show a curvature comb in this session; a file does not keep them.
+    pub(crate) curvature_combs: BTreeSet<oblikovati_sketch::SketchEntityId>,
+    pub(crate) curvature_comb_look: oblikovati_command_core::CurvatureCombLook,
     pub(crate) collections: Vec<oblikovati_api::wire::BodyCollectionInfo>,
     pub(crate) next_collection_id: u64,
     pub(crate) preview_picture: Option<Vec<u8>>,
@@ -177,12 +190,7 @@ impl PartDocument {
         )?;
         let dof = structure.degrees_of_freedom as i64;
         Ok(oblikovati_api::wire::ConstraintStatusResult {
-            status: if dof == 0 {
-                "fullyConstrained"
-            } else {
-                "underConstrained"
-            }
-            .into(),
+            status: oblikovati_sketch::Sketch2D::constraint_status_name(structure.status),
             dof,
             variables: structure.variables as i64,
             equations: structure.equations as i64,
@@ -244,6 +252,14 @@ impl PartDocument {
 
     pub(crate) fn model_states_mut(&mut self) -> &mut ModelStateMembers {
         &mut self.extras.model_states
+    }
+
+    pub(crate) fn point_clouds(&self) -> &PointClouds {
+        &self.extras.point_clouds
+    }
+
+    pub(crate) fn point_clouds_mut(&mut self) -> &mut PointClouds {
+        &mut self.extras.point_clouds
     }
 
     pub(crate) fn design_views_mut(&mut self) -> &mut PartDesignViews {

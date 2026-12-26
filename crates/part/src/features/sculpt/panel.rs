@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Make the `features.add` request of the Sculpt panel.
-use crate::features::panel_input::{PanelInput, PanelRequest};
+use crate::features::{
+    field::NEW_SOLID,
+    panel_input::{PanelInput, PanelRequest},
+};
 use oblikovati_api::wire::featureargs;
 use oblikovati_foundation::DomainError;
 use serde_json::{Value, json};
@@ -9,7 +12,7 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
     let operations = [
         ("Fill", "fill"),
         ("Remove", "remove"),
-        ("NewSolid", "newSolid"),
+        (NEW_SOLID, "newSolid"),
     ];
     let operation = input.choice_as("operation", &operations)?;
     let mut surfaces = surfaces(input, "surfaces", "positive")?;

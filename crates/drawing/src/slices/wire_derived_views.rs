@@ -8,9 +8,11 @@ use crate::{
         SectionArrowheadStyle, SectionCutEdges, SectionDepthMode, SectionMethod,
         next_detail_identifier, next_section_identifier, projected_orientation,
     },
+    models::DrawingModels,
     slices::wire::{
         decode_json, encode_json, find_view, next_view_name, project_counts, to_view_info, wire_err,
     },
+    tolerances::GEOM_EPS,
 };
 use oblikovati_api::{
     types::FROM_BASE_VIEW_STYLE,
@@ -21,44 +23,43 @@ use oblikovati_api::{
     },
 };
 use oblikovati_foundation::DomainError;
-use oblikovati_part::EvaluatedPart;
 
 pub(super) fn handle_add_projected(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddProjectedViewArgs = decode_json(METHOD_DRAWING_VIEWS_ADD_PROJECTED, json)?;
     let def = build_projected_def(doc, &args)?;
-    commit_derived_view(doc, def, source_part)
+    commit_derived_view(doc, def, models)
 }
 
 pub(super) fn handle_add_section(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddSectionViewArgs = decode_json(METHOD_DRAWING_VIEWS_ADD_SECTION, json)?;
     let def = build_section_def(doc, &args)?;
-    commit_derived_view(doc, def, source_part)
+    commit_derived_view(doc, def, models)
 }
 
 pub(super) fn handle_add_detail(
     doc: &mut DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddDetailViewArgs = decode_json(METHOD_DRAWING_VIEWS_ADD_DETAIL, json)?;
     let def = build_detail_def(doc, &args)?;
-    commit_derived_view(doc, def, source_part)
+    commit_derived_view(doc, def, models)
 }
 
 fn commit_derived_view(
     doc: &mut DrawingDocument,
     def: DrawingBaseViewDefinition,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
 ) -> Result<String, DomainError> {
-    let counts = project_counts(&def, source_part)?;
+    let counts = project_counts(&doc.sheets()[doc.active_sheet()].views, &def, models)?;
     doc.add_view_definition(doc.active_sheet(), def.clone())
         .map_err(|e| wire_err("addDerivedView", e))?;
     encode_json(&ViewResult {
@@ -97,7 +98,7 @@ fn build_section_def(
 ) -> Result<DrawingBaseViewDefinition, DomainError> {
     let section_type = parse_section_type(&args.section_type)?;
     let p = find_view(doc, doc.active_sheet(), &args.parent_view)?;
-    let spec = build_section_spec(doc, p, args);
+    let spec = build_section_spec(doc, p, args)?;
     let name = next_view_name(doc, &args.name);
     let mut view = make_section_view(&name, p, [args.center_xmm, args.center_ymm], spec)?;
     view.section_type = Some(section_type.into());
@@ -110,17 +111,8 @@ fn make_section_view(
     center: [f64; 2],
     spec: DrawingSectionSpec,
 ) -> Result<DrawingBaseViewDefinition, DomainError> {
-    DrawingBaseViewDefinition::new_section(
-        name,
-        &p.name,
-        p.orientation,
-        p.scale,
-        FROM_BASE_VIEW_STYLE,
-        center,
-        spec,
-        p.source_model.clone(),
-    )
-    .map_err(|e| wire_err("addSection", e))
+    DrawingBaseViewDefinition::new_section(name, p, p.scale, FROM_BASE_VIEW_STYLE, center, spec)
+        .map_err(|e| wire_err("addSection", e))
 }
 
 fn parse_section_type(raw: &str) -> Result<&'static str, DomainError> {
@@ -140,13 +132,51 @@ fn build_section_spec(
     doc: &DrawingDocument,
     parent: &DrawingBaseViewDefinition,
     args: &AddSectionViewArgs,
-) -> DrawingSectionSpec {
+) -> Result<DrawingSectionSpec, DomainError> {
     let id = next_section_id(doc);
-    let line = vec![
-        [args.x1 - parent.center_x_mm, args.y1 - parent.center_y_mm],
-        [args.x2 - parent.center_x_mm, args.y2 - parent.center_y_mm],
-    ];
-    make_section_spec(id, line, args.reverse, section_depth(args))
+    let ends = vec![[args.x1, args.y1], [args.x2, args.y2]];
+    let points = args.points.clone().unwrap_or(ends);
+    let is_stepped = args.points.is_some();
+    let center = [parent.center_x_mm, parent.center_y_mm];
+    let from_center = |point: [f64; 2]| [0, 1].map(|k| point[k] - center[k]);
+    let line = points.iter().copied().map(from_center).collect();
+    let spec = make_section_spec(id, line, args.reverse, section_depth(args));
+    if is_stepped {
+        check_stepped_line(&points)?;
+        let turned = |cause| wire_err("sectionPoints", format!("a line without {cause}"));
+        spec.legs(None).map_err(turned)?;
+    }
+    Ok(spec)
+}
+
+/// The view shows the cuts in one plane, thus each segment is a cut along the first one or a step
+/// across it.
+fn check_stepped_line(points: &[[f64; 2]]) -> Result<(), DomainError> {
+    let refused = |expected: &str| {
+        let refusal = format!("{expected}, got {points:?}");
+        Err(wire_err("sectionPoints", refusal))
+    };
+    let sides = points
+        .windows(2)
+        .map(|side| [0, 1].map(|k| side[1][k] - side[0][k]));
+    let sides: Vec<[f64; 2]> = sides.collect();
+    let Some(first) = sides.first().copied() else {
+        return refused("two or more points");
+    };
+    let has_length = |side: &[f64; 2]| side[0].hypot(side[1]) > GEOM_EPS;
+    if !sides.iter().all(has_length) {
+        return refused("finite points that are apart");
+    }
+    let is_square = |side: &[f64; 2]| {
+        let limit = GEOM_EPS * side[0].hypot(side[1]).max(1.0) * first[0].hypot(first[1]);
+        let along = first[0] * side[0] + first[1] * side[1];
+        let across = first[0] * side[1] - first[1] * side[0];
+        along.abs() <= limit || across.abs() <= limit
+    };
+    if !sides.iter().all(is_square) {
+        return refused("each segment parallel or at a right angle to the first one");
+    }
+    Ok(())
 }
 
 fn next_section_id(doc: &DrawingDocument) -> String {

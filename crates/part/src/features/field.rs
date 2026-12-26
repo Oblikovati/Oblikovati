@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! One field of a part panel: its description, its default value, and its control.
+use super::list_field::{RowSpec, StepSpec};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, SelectorKind};
 use oblikovati_foundation::Dimension;
 use std::collections::BTreeMap;
@@ -41,6 +42,23 @@ pub(crate) enum FieldBlueprint {
     Text {
         id: &'static str,
         label: &'static str,
+        required: bool,
+    },
+    /// A table with a button that adds a row.
+    Rows {
+        id: &'static str,
+        spec: &'static RowSpec,
+    },
+    /// An ordered list; the other fields show its active step.
+    Steps {
+        id: &'static str,
+        spec: &'static StepSpec,
+    },
+    /// A button that changes other fields.
+    Button {
+        id: &'static str,
+        label: &'static str,
+        press: fn(&mut BTreeMap<String, PanelValue>),
     },
 }
 
@@ -57,6 +75,9 @@ pub(crate) const fn quantity(
         default_expr,
     }
 }
+
+/// What one click selects when a tool needs edges.
+pub(crate) const EDGE_SELECT_MODES: &[&str] = &["Edge", "Loop", "Feature", "Solid"];
 
 pub(crate) const fn toggle(
     id: &'static str,
@@ -85,6 +106,18 @@ pub(crate) const fn choice(
     }
 }
 
+/// The option that makes a separate body and does not change the bodies of the part.
+pub(crate) const NEW_SOLID: &str = "New Solid";
+
+/// A text that can stay empty.
+pub(crate) const fn note(id: &'static str, label: &'static str) -> FieldBlueprint {
+    FieldBlueprint::Text {
+        id,
+        label,
+        required: false,
+    }
+}
+
 /// A selection of exactly one item.
 pub(crate) const fn one_pick(
     id: &'static str,
@@ -97,6 +130,23 @@ pub(crate) const fn one_pick(
         kind,
         min_count: 1,
         max_count: Some(1),
+    }
+}
+
+/// A selection of any number of items; `min_count` of them are necessary.
+pub(crate) const fn picks(
+    id: &'static str,
+    label: &'static str,
+    kind: SelectorKind,
+    min_count: usize,
+    max_count: Option<usize>,
+) -> FieldBlueprint {
+    FieldBlueprint::Selector {
+        id,
+        label,
+        kind,
+        min_count,
+        max_count,
     }
 }
 
@@ -129,12 +179,21 @@ impl FieldBlueprint {
             | Self::PositiveQuantity { id, label, .. }
             | Self::Choice { id, label, .. }
             | Self::Toggle { id, label, .. }
-            | Self::Text { id, label } => (id, label),
+            | Self::Button { id, label, .. }
+            | Self::Text { id, label, .. } => (id, label),
+            Self::Rows { id, .. } | Self::Steps { id, .. } => (id, id),
         };
         FieldHeader { id, label }
     }
 
     /// The name and the smallest and largest count of a selection.
+    pub(crate) fn quantity_id(self) -> Option<&'static str> {
+        match self {
+            Self::Quantity { id, .. } | Self::PositiveQuantity { id, .. } => Some(id),
+            _ => None,
+        }
+    }
+
     pub(crate) fn selector_bounds(self) -> Option<(&'static str, usize, Option<usize>)> {
         match self {
             Self::Selector {
@@ -153,7 +212,9 @@ impl FieldBlueprint {
             return None;
         };
         let mut options = options.iter().copied();
-        let choice = options.find(|option| option.eq_ignore_ascii_case(name));
+        // A word of the command line has no blank: NewSolid is the option "New Solid".
+        let word = |text: &str| text.replace(' ', "").to_ascii_lowercase();
+        let choice = options.find(|option| word(option) == word(name));
         choice.map(|choice| (id, choice))
     }
 
@@ -164,8 +225,10 @@ impl FieldBlueprint {
                 Self::Quantity { .. } | Self::PositiveQuantity { .. },
                 PanelValue::Expression(_) | PanelValue::Quantity(_),
             )
-            | (Self::Toggle { .. }, PanelValue::Toggle(_))
-            | (Self::Text { .. }, PanelValue::Text(_)) => true,
+            | (Self::Toggle { .. } | Self::Button { .. }, PanelValue::Toggle(_))
+            | (Self::Text { .. } | Self::Rows { .. } | Self::Steps { .. }, PanelValue::Text(_)) => {
+                true
+            }
             (Self::Choice { options, .. }, PanelValue::Choice(choice)) => {
                 options.iter().any(|option| option == choice)
             }
@@ -188,7 +251,10 @@ impl FieldBlueprint {
             Self::Toggle {
                 default_checked, ..
             } => PanelValue::Toggle(default_checked),
-            Self::Text { .. } => PanelValue::Text(String::new()),
+            Self::Button { .. } => PanelValue::Toggle(false),
+            Self::Text { .. } | Self::Rows { .. } | Self::Steps { .. } => {
+                PanelValue::Text(String::new())
+            }
         }
     }
 
@@ -216,13 +282,27 @@ impl FieldBlueprint {
     }
 }
 
-pub(crate) fn build_control(
+/// The controls of one field; a list has a table and a button.
+pub(crate) fn build_controls(
     field: FieldBlueprint,
     v: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
+) -> Vec<PanelControlSpec> {
+    match field {
+        FieldBlueprint::Rows { id, spec } => spec.controls(id, v.get(id)),
+        FieldBlueprint::Steps { id, spec } => spec.controls(id, v),
+        _ => vec![build_control(field, v)],
+    }
+}
+
+fn build_control(field: FieldBlueprint, v: &BTreeMap<String, PanelValue>) -> PanelControlSpec {
     use FieldBlueprint::*;
     let h = field.header();
     match field {
+        Button { .. } | Rows { .. } | Steps { .. } => PanelControlSpec::Button {
+            id: h.id.into(),
+            label: h.label.into(),
+            enabled: true,
+        },
         Selector { kind, .. } => selector_control(h, kind, field.bounds(), v),
         Quantity { dimension, .. } | PositiveQuantity { dimension, .. } => {
             quantity_control(h, dimension, field.default_str(), v)
@@ -231,7 +311,7 @@ pub(crate) fn build_control(
         Toggle {
             default_checked, ..
         } => toggle_control(h, default_checked, v),
-        Text { .. } => text_control(h, v),
+        Text { required, .. } => text_control(h, required, v),
     }
 }
 
@@ -296,8 +376,11 @@ fn choice_control(
     }
 }
 
-/// A part panel has a text field only for a value that it cannot do without.
-fn text_control(h: FieldHeader, values: &BTreeMap<String, PanelValue>) -> PanelControlSpec {
+fn text_control(
+    h: FieldHeader,
+    required: bool,
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelControlSpec {
     let value = match values.get(h.id) {
         Some(PanelValue::Text(text)) => text.clone(),
         _ => String::new(),
@@ -306,7 +389,7 @@ fn text_control(h: FieldHeader, values: &BTreeMap<String, PanelValue>) -> PanelC
         id: h.id.into(),
         label: h.label.into(),
         value,
-        required: true,
+        required,
     }
 }
 

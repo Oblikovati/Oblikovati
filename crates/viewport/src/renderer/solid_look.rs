@@ -1,0 +1,245 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The faces and the edges of the solid scene in the look of the view (#4423).
+
+use super::{RenderView, lighting::LightOverlay, sketch_structure::SketchStructure};
+use crate::{
+    ViewportBackground, ViewportEdges, ViewportFaces, ViewportLook, ViewportScene,
+    scene::{FacePaint, MeshDebug, SolidStyle, face_edges},
+};
+use martensite_tkernel::{
+    quantity::{Color, ColorSpace},
+    standard::Handle,
+};
+use martensite_tkservice::{
+    aspect::{AspectPolygonOffsetMode, AspectTypeOfLine},
+    graphic3d::*,
+};
+use martensite_tkv3d::v3d::V3dViewer;
+use std::{cell::Cell, rc::Rc};
+
+/// The color of a visible edge and of an edge behind a face, over a dark or a light picture.
+const VISIBLE_ON_FACES: [f64; 3] = [0.02; 3];
+const HIDDEN_ON_FACES: [f64; 3] = [0.25; 3];
+const VISIBLE_ON_DARK: [f64; 3] = [0.8; 3];
+const HIDDEN_ON_DARK: [f64; 3] = [0.3; 3];
+/// A background with less light than this needs light lines.
+const DARK: f64 = 0.2;
+const VISIBLE_WIDTH: f64 = 1.5;
+const HIDDEN_WIDTH: f64 = 1.;
+/// An edge is on its faces, thus it must win at equal depth.
+const DEPTH_STEPS: f32 = -1.;
+
+#[derive(Default)]
+pub(super) struct SolidLook {
+    pub(super) look: ViewportLook,
+    pub(super) lights: LightOverlay,
+    layers: SharedEdgeLayers,
+    edges: Vec<SketchStructure>,
+}
+
+/// The edge layers of all views of one graphic driver. The driver keeps the layers of all views in
+/// one list, but each viewer counts its layers from 1. Thus a second viewer cannot add its own
+/// ones, and the first view with edges makes the layers for all (#4422).
+pub(crate) type SharedEdgeLayers = Rc<Cell<Option<EdgeLayers>>>;
+
+/// The dashed lines come over the faces without a depth test. The visible lines come after them.
+#[derive(Clone, Copy)]
+pub(crate) struct EdgeLayers {
+    dashed: Graphic3dZLayerId,
+    visible: Graphic3dZLayerId,
+}
+
+impl SolidLook {
+    pub(super) fn with_layers(layers: SharedEdgeLayers) -> Self {
+        Self {
+            layers,
+            ..Self::default()
+        }
+    }
+}
+
+impl RenderView {
+    /// Show the scene in another look; false when the view has this look.
+    pub(crate) fn set_look(
+        &mut self,
+        scene: Option<&ViewportScene>,
+        look: &ViewportLook,
+    ) -> Result<bool, String> {
+        if self.solid.look == *look {
+            return Ok(false);
+        }
+        self.solid.lights.replace(&self.viewer, &look.lights)?;
+        self.solid.look = look.clone();
+        if let Some(scene) = scene {
+            self.show_solid(scene)?;
+        }
+        Ok(true)
+    }
+
+    /// Build the faces and the edges again.
+    pub(super) fn show_solid(&mut self, scene: &ViewportScene) -> Result<(), String> {
+        let faces = self.solid_faces(scene)?;
+        let edges = self.solid_edges(scene)?;
+        self.replace_structures(faces);
+        self.solid.edges = edges;
+        for edge in &self.solid.edges {
+            edge.0.display();
+        }
+        Ok(())
+    }
+
+    pub(super) fn clear_solid_edges(&mut self) {
+        self.solid.edges.clear();
+    }
+
+    /// A diagnostic picture is about the faces, thus it always shows them.
+    fn is_diagnostic(&self) -> bool {
+        self.diagnostic_shader.is_some() || self.mesh_debug != MeshDebug::default()
+    }
+
+    fn solid_faces(
+        &self,
+        scene: &ViewportScene,
+    ) -> Result<Vec<Handle<Graphic3dStructure>>, String> {
+        let paint = match self.solid.look.faces {
+            _ if self.is_diagnostic() => FacePaint::Own,
+            ViewportFaces::Lit => FacePaint::Own,
+            ViewportFaces::Gray => FacePaint::Gray,
+            ViewportFaces::Masked => FacePaint::Flat(self.background_color(scene)?),
+            ViewportFaces::Hidden => return Ok(Vec::new()),
+        };
+        let style = SolidStyle {
+            paint,
+            debug: self.mesh_debug,
+            diagnostic: self.diagnostic_shader.as_ref(),
+        };
+        crate::scene::build_scene(&self.viewer, &scene.triangles, style, self.camera_state())
+    }
+
+    /// The linear color of the background; a gradient gives the color of its center.
+    fn background_color(&self, scene: &ViewportScene) -> Result<[f32; 4], String> {
+        let [r, g, b] = match self.background {
+            None => scene.background,
+            Some(ViewportBackground::Solid(rgb)) => linear(rgb.map(f64::from))?,
+            Some(ViewportBackground::VerticalGradient { top, bottom }) => {
+                let center = |axis: usize| f64::from(top[axis]).midpoint(f64::from(bottom[axis]));
+                linear(std::array::from_fn(center))?
+            }
+        };
+        Ok([r as f32, g as f32, b as f32, 1.])
+    }
+
+    fn solid_edges(&mut self, scene: &ViewportScene) -> Result<Vec<SketchStructure>, String> {
+        let shown = self.solid.look.edges;
+        if shown == ViewportEdges::Hidden || scene.triangles.is_empty() {
+            return Ok(Vec::new());
+        }
+        let edges = face_edges(&scene.triangles);
+        if edges.is_empty() {
+            return Ok(Vec::new());
+        }
+        let layers = self.edge_layers()?;
+        let [visible, dashed] = self.edge_colors(scene)?;
+        let mut built = Vec::new();
+        if shown == ViewportEdges::VisibleAndDashed {
+            let style = EdgeLineStyle {
+                color: dashed,
+                kind: AspectTypeOfLine::Dash,
+                width: HIDDEN_WIDTH,
+            };
+            built.push(lines(&self.viewer, &edges, layers.dashed, style)?);
+        }
+        let style = EdgeLineStyle {
+            color: visible,
+            kind: AspectTypeOfLine::Solid,
+            width: VISIBLE_WIDTH,
+        };
+        built.push(lines(&self.viewer, &edges, layers.visible, style)?);
+        Ok(built)
+    }
+
+    fn edge_colors(&self, scene: &ViewportScene) -> Result<[[f64; 3]; 2], String> {
+        let faces = self.solid.look.faces;
+        let on_background = matches!(faces, ViewportFaces::Masked | ViewportFaces::Hidden);
+        let [r, g, b, _] = self.background_color(scene)?;
+        if on_background && f64::from(r + g + b) < 3. * DARK {
+            return Ok([VISIBLE_ON_DARK, HIDDEN_ON_DARK]);
+        }
+        Ok([VISIBLE_ON_FACES, HIDDEN_ON_FACES])
+    }
+
+    fn edge_layers(&mut self) -> Result<EdgeLayers, String> {
+        if let Some(layers) = self.solid.layers.get() {
+            return Ok(layers);
+        }
+        let dashed = add_layer(&self.viewer, GRAPHIC3D_ZLAYER_ID_DEFAULT, false)?;
+        let visible = add_layer(&self.viewer, dashed, true)?;
+        let layers = EdgeLayers { dashed, visible };
+        self.solid.layers.set(Some(layers));
+        Ok(layers)
+    }
+}
+
+fn add_layer(
+    viewer: &V3dViewer,
+    after: Graphic3dZLayerId,
+    depth_test: bool,
+) -> Result<Graphic3dZLayerId, String> {
+    let mut settings = Graphic3dZLayerSettings::default();
+    settings.set_clear_depth(false);
+    settings.set_enable_depth_test(depth_test);
+    settings.set_enable_depth_write(false);
+    let added = viewer.insert_layer_after(&settings, after);
+    added
+        .map_err(|cause| cause.to_string())?
+        .ok_or_else(|| format!("edge layer after layer {after}: expected a free layer in the view"))
+}
+
+fn linear(srgb: [f64; 3]) -> Result<[f64; 3], String> {
+    let [r, g, b] = srgb.map(|channel| channel / 255.);
+    let color = Color::new(r, g, b, ColorSpace::Srgb).map_err(|cause| cause.to_string())?;
+    Ok([color.red(), color.green(), color.blue()])
+}
+
+/// How the lines of one layer look.
+struct EdgeLineStyle {
+    /// The linear red, green, and blue parts.
+    color: [f64; 3],
+    kind: AspectTypeOfLine,
+    width: f64,
+}
+
+fn lines(
+    viewer: &V3dViewer,
+    edges: &[[[f32; 3]; 2]],
+    layer: Graphic3dZLayerId,
+    look: EdgeLineStyle,
+) -> Result<SketchStructure, String> {
+    let structure = SketchStructure(
+        Graphic3dStructure::new(&viewer.structure_manager(), &Handle::default())
+            .map_err(|cause| cause.to_string())?,
+    );
+    structure.0.set_z_layer(layer);
+    let group = structure.0.new_group().map_err(|cause| cause.to_string())?;
+    let [r, g, b] = look.color;
+    let color = Color::new(r, g, b, ColorSpace::Rgb).map_err(|cause| cause.to_string())?;
+    let style =
+        Graphic3dAspectLine3d::new(color, look.kind, look.width).map_err(|c| c.to_string())?;
+    style.set_polygon_offsets(AspectPolygonOffsetMode::ALL.0, DEPTH_STEPS, DEPTH_STEPS);
+    group.set_group_primitives_aspect(&Handle::new(style).cast());
+    group.add_primitive_array(&segments(edges)?.cast(), true);
+    Ok(structure)
+}
+
+fn segments(edges: &[[[f32; 3]; 2]]) -> Result<Handle<Graphic3dArrayOfPrimitives>, String> {
+    let count = i32::try_from(edges.len() * 2)
+        .map_err(|_| format!("{} edge lines: expected a 32-bit count", edges.len()))?;
+    let kind = Graphic3dTypeOfPrimitiveArray::Segments;
+    let array = Graphic3dArrayOfPrimitives::new(kind, count, 0, 0, 0);
+    let array = array.map_err(|cause| cause.to_string())?;
+    for &[x, y, z] in edges.as_flattened() {
+        let added = array.add_vertex(x, y, z);
+        added.map_err(|cause| cause.to_string())?;
+    }
+    Ok(Handle::new(array))
+}

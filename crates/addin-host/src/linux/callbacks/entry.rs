@@ -4,6 +4,8 @@ use std::{
     ffi::{c_char, c_int},
     panic::{AssertUnwindSafe, catch_unwind},
 };
+/// The borrowed C arguments: the method name, the payload, and its length.
+type CRequest = (*const c_char, *const u8, c_int);
 struct CopiedRequest {
     method: String,
     arguments: Vec<u8>,
@@ -15,6 +17,18 @@ pub(super) unsafe extern "C" fn host_call(
     reply: *mut *mut u8,
     reply_length: *mut c_int,
 ) -> c_int {
+    // SAFETY: the C caller obligations pass on unchanged.
+    unsafe { answer(None, (method, arguments, count), reply, reply_length) }
+}
+/// Answer a call that came through `door`.
+/// # Safety
+/// The obligations of the C prototype apply to the pointers.
+pub(super) unsafe fn answer(
+    door: Option<usize>,
+    request: CRequest,
+    reply: *mut *mut u8,
+    reply_length: *mut c_int,
+) -> c_int {
     if reply.is_null() || reply_length.is_null() {
         return ffi::OBK_ERR;
     }
@@ -23,9 +37,7 @@ pub(super) unsafe extern "C" fn host_call(
         *reply = std::ptr::null_mut();
         *reply_length = 0;
     }
-    let caught = catch_unwind(AssertUnwindSafe(|| unsafe {
-        invoke(method, arguments, count)
-    }));
+    let caught = catch_unwind(AssertUnwindSafe(|| unsafe { invoke(door, request) }));
     let outcome = match caught {
         Ok(result) => result,
         Err(_) => {
@@ -38,20 +50,13 @@ pub(super) unsafe extern "C" fn host_call(
     };
     unsafe { buffers::write_reply(outcome, reply, reply_length) }
 }
-unsafe fn invoke(
-    method: *const c_char,
-    arguments: *const u8,
-    count: c_int,
-) -> Result<Vec<u8>, Error> {
-    let request = unsafe { copy_request(method, arguments, count)? };
-    let lease = lease_endpoint()?;
-    lease.0.transport.call(&request.method, &request.arguments)
+unsafe fn invoke(door: Option<usize>, request: CRequest) -> Result<Vec<u8>, Error> {
+    let request = unsafe { copy_request(request)? };
+    let lease = lease_endpoint(door)?;
+    let transport = &lease.endpoint.transport;
+    transport.call_from(lease.addin.as_deref(), &request.method, &request.arguments)
 }
-unsafe fn copy_request(
-    method: *const c_char,
-    arguments: *const u8,
-    count: c_int,
-) -> Result<CopiedRequest, Error> {
+unsafe fn copy_request((method, arguments, count): CRequest) -> Result<CopiedRequest, Error> {
     validate_shape(method, arguments, count)?;
     // SAFETY: null/length guards precede references; NUL termination and readable extents remain C caller obligations.
     let bytes = unsafe { CStr::from_ptr(method) };

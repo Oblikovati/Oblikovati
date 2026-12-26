@@ -16,7 +16,7 @@ use std::{path::Path, rc::Rc};
 mod file_choices;
 #[path = "file_properties.rs"]
 mod file_properties;
-use file_choices::{FileChoices, FileKind};
+use file_choices::{FileChoices, FileKind, quoted_names};
 pub(crate) use file_properties::FileInspections;
 use file_properties::FileProperties;
 pub use file_properties::GuiInspectedFile;
@@ -79,6 +79,8 @@ pub(crate) struct OpenDialog {
     deferred: Option<GuiShellAction>,
     defer_message_off: bool,
     defer_opening: bool,
+    /// The host asked for the file of a model, and this dialog gives the answer.
+    chooses_model: bool,
 }
 impl Default for OpenDialog {
     fn default() -> Self {
@@ -103,6 +105,19 @@ impl OpenDialog {
             deferred: None,
             defer_message_off: false,
             defer_opening: false,
+            chooses_model: false,
+        }
+    }
+    /// The host asks one time; it takes the request back after the answer.
+    fn follow_model_request(&mut self, state: &GuiCommandState) {
+        let is_new = state.chooses_model_file && !self.chooses_model;
+        self.chooses_model = state.chooses_model_file;
+        if is_new {
+            self.request();
+            // The last name is a document that the user opened, not the model of this view.
+            if let Some(draft) = &mut self.draft {
+                draft.name.clear();
+            }
         }
     }
     /// Open where the last file opened from, or at the last folder; example: Control+O.
@@ -148,6 +163,7 @@ impl OpenDialog {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
+        self.follow_model_request(state);
         if self.draft.is_none()
             && ui.io().key_ctrl
             && ui.is_key_pressed_no_repeat(imgui::Key::O)
@@ -170,7 +186,7 @@ impl OpenDialog {
         if let Some((position, size)) = draft.geometry.take() {
             crate::widget_abi::window_geometry(ui, position, size, imgui::Condition::Always);
         }
-        let Some(_dialog) = ui.begin_modal_popup(TITLE) else {
+        let Some(_dialog) = ui.modal_dialog(TITLE) else {
             return;
         };
         self.dialog_contents(ui, state, actions);
@@ -203,6 +219,9 @@ impl OpenDialog {
         };
         self.properties.close();
         match end {
+            DialogOutcome::Cancelled if self.chooses_model => {
+                actions.push(GuiShellAction::CancelModelFile);
+            }
             DialogOutcome::Cancelled => {}
             DialogOutcome::Opened { name, defer } => {
                 self.last_opened = Some((self.browser.folder.clone(), name));
@@ -228,7 +247,7 @@ impl OpenDialog {
         if std::mem::take(&mut self.defer_opening) {
             ui.open_popup(DEFER_TITLE);
         }
-        let Some(_message) = ui.begin_modal_popup(DEFER_TITLE) else {
+        let Some(_message) = ui.modal_dialog(DEFER_TITLE) else {
             return;
         };
         ui.plain_text_wrapped(DEFER_MESSAGE);
@@ -339,7 +358,7 @@ fn preview(ui: &Ui, inspections: &FileInspections, browser: &FolderBrowser, path
                 browser.highlighted_folder().is_some() || !browser.several_selected().is_empty();
             match inspections.picture_of(path).filter(|_| !placeholder) {
                 Some(image) => crate::declarative::preview_picture::draw_preview_image(ui, image),
-                None => ui.text_disabled(NO_PREVIEW),
+                None => ui.muted_text(NO_PREVIEW),
             }
         });
 }
@@ -364,14 +383,6 @@ fn file_pane(ui: &Ui, draft: &mut OpenDraft, properties: &mut FileProperties, pa
     if crate::widget_abi::button(ui, "Properties", [0.; 2]) {
         properties.request(path);
     }
-}
-/// The names of several selected files, as the name field shows them.
-fn quoted_names(names: &[String]) -> String {
-    names
-        .iter()
-        .map(|name| format!("\"{name}\""))
-        .collect::<Vec<_>>()
-        .join(" ")
 }
 fn accept(
     ui: &Ui,

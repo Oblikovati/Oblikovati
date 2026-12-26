@@ -145,6 +145,10 @@ impl DocumentRibbon {
         self.settling_frames = TAB_SETTLING_FRAMES;
         true
     }
+    /// The hidden row of tabs keeps its old choice, thus the next row must show the tab in front.
+    pub(crate) fn forget_tab_row(&mut self) {
+        self.visible_tabs.clear();
+    }
     pub(crate) fn tabs_settling(&self) -> bool {
         self.settling_frames > 0
     }
@@ -370,11 +374,11 @@ fn document_tabs(
         tabs.push(RibbonTab::Repair);
     }
     if *key == PART_RIBBON {
-        tabs.push(if sheet_metal {
-            RibbonTab::SheetMetal
-        } else {
-            RibbonTab::Model
-        });
+        // A sheet-metal part also takes the features of a part, thus it has both tabs.
+        if sheet_metal {
+            tabs.push(RibbonTab::SheetMetal);
+        }
+        tabs.push(RibbonTab::Model);
         if sketch3d {
             tabs.push(RibbonTab::Sketch3D);
         }

@@ -32,7 +32,8 @@ const MAX_LOG_RECORDS: usize = 512;
 /// Headless state for add-in registry, help contexts, and trace logs.
 pub(crate) struct HostServicesState {
     help_contexts: BTreeMap<String, String>,
-    last_help_topic: Option<(String, String)>,
+    /// The page that the window must open in the web browser.
+    help_address: Option<String>,
     logs: Vec<LogRecord>,
     next_log_seq: u64,
     dropped_logs: u64,
@@ -44,7 +45,7 @@ impl Default for HostServicesState {
         help_contexts.insert(String::new(), "https://oblikovati.org/docs".into());
         Self {
             help_contexts,
-            last_help_topic: None,
+            help_address: None,
             logs: Vec::new(),
             next_log_seq: 1,
             dropped_logs: 0,
@@ -106,21 +107,52 @@ impl HostServicesState {
                 "help.registerContext: source and base are required".into(),
             ));
         }
+        // The desktop can start a program for any other text.
+        let web = is_web_address(&args.base);
+        if !web && !std::path::Path::new(&args.base).is_absolute() {
+            return Err(Error(format!(
+                "help.registerContext: base {:?}: expected a web address or an absolute path",
+                args.base
+            )));
+        }
         self.help_contexts.insert(args.source, args.base);
         encode(&OKResult { ok: true })
     }
 
     fn display_help(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
         let args: DisplayHelpArgs = decode(METHOD_HELP_DISPLAY, request)?;
-        if !self.help_contexts.contains_key(&args.source) {
-            return Err(Error(format!(
-                "help.display: unknown help source {:?}",
-                args.source
-            )));
-        }
-        self.last_help_topic = Some((args.source, args.topic));
-        let _ = &self.last_help_topic;
+        self.request_help(METHOD_HELP_DISPLAY, &args.source, &args.topic)?;
         encode(&OKResult { ok: true })
+    }
+
+    /// The page that a person or an add-in asked for; the window opens it one time.
+    pub(crate) fn take_help_address(&mut self) -> Option<String> {
+        self.help_address.take()
+    }
+
+    /// Ask for the page of a panel. A context is a help source, or a source, "/", and a topic.
+    pub(crate) fn request_context_help(&mut self, context: &str) -> Result<(), Error> {
+        let whole = self.help_contexts.contains_key(context);
+        let (source, topic) = match context.rsplit_once('/').filter(|_| !whole) {
+            Some(parts) => parts,
+            None => (context, ""),
+        };
+        self.request_help("help button", source, topic)
+    }
+
+    fn request_help(&mut self, caller: &str, source: &str, topic: &str) -> Result<(), Error> {
+        let base = self
+            .help_contexts
+            .get(source)
+            .ok_or_else(|| Error(format!("{caller}: unknown help source {source:?}")))?;
+        let scheme = if is_web_address(base) { "" } else { "file://" };
+        let base = base.trim_end_matches('/');
+        let topic = topic.trim_start_matches('/');
+        self.help_address = Some(match topic.is_empty() {
+            true => format!("{scheme}{base}"),
+            false => format!("{scheme}{base}/{topic}"),
+        });
+        Ok(())
     }
 
     fn help_path(&self, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -181,4 +213,8 @@ fn log_level_rank(level: &str) -> u8 {
         "error" => 3,
         _ => 0,
     }
+}
+
+fn is_web_address(text: &str) -> bool {
+    text.starts_with("https://") || text.starts_with("http://")
 }

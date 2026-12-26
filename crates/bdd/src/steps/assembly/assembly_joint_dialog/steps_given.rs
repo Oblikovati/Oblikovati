@@ -2,9 +2,14 @@
 //! Given step bindings for `features/assembly/assembly-joint-dialog` (#4302).
 
 use super::{
-    add_joint_wire, fast_click as click_widget_live, fast_right_click as right_click_widget_live,
-    latest_joint, list_joints, open_drive_joint, open_place_joint, preview_joint_drive_wire,
-    replace_field_text, update_joint_limits_wire, update_joint_state_wire,
+    add_joint_wire,
+    corner_clicks::{TOP_FAR, TOP_FIRST, click_corner, click_grounded_corner},
+    fast_click as click_widget_live, fast_right_click as right_click_widget_live,
+    joint_wire::mm,
+    latest_joint,
+    limit_text::asked_state,
+    list_joints, open_drive_joint, open_place_joint, replace_field_text, update_joint_limits_wire,
+    update_joint_state_wire,
 };
 use crate::{
     steps::assembly::helpers::{
@@ -14,7 +19,7 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::given;
-use oblikovati_api::wire::{JointLimits, SetJointStateArgs};
+use oblikovati_api::wire::SetJointStateArgs;
 
 fn open_rigid_separated(world: &mut BddWorld) {
     super::invalidate_a11y_cache();
@@ -102,7 +107,7 @@ fn given_occurrences_visible(world: &mut BddWorld) {
 )]
 fn given_conflicting_rotational_assembly(world: &mut BddWorld) {
     open_rigid_separated(world);
-    super::create_joint_gui(world, "Rigid", None, None);
+    super::create_joint_gui(world, "Rigid", Some(5.0), None);
 }
 
 #[given(
@@ -127,16 +132,10 @@ fn given_place_joint_conflicting_rotational_selected(world: &mut BddWorld) {
     "Place Joint has the grounded first occurrence's top-face local (0, 0, 8) mm corner and the movable second occurrence's top-face local (40, 0, 8) mm corner selected"
 )]
 fn given_place_joint_reconstructed_corners(world: &mut BddWorld) {
-    let occs = list_occurrences(world);
-    super::expand_assembly_browser(world);
-    click_widget_live(world, "Origin");
     open_place_joint(world);
-    click_widget_live(world, &format!("YZ Plane ({})", occs[1].name));
-    click_widget_live(world, &format!("YZ Plane ({})", occs[0].name));
-    std::thread::sleep(std::time::Duration::from_millis(120));
-    if world.find_widget("Joint Confirmation").is_ok() {
-        click_widget_live(world, "Yes");
-    }
+    click_corner(world, 0, TOP_FIRST);
+    click_corner(world, 1, TOP_FAR);
+    super::accept_second_joint(world);
 }
 
 #[given("Type is Rotational")]
@@ -149,7 +148,11 @@ fn given_type_is_rotational(world: &mut BddWorld) {
     "the user creates a Rigid joint between the top-face local (0, 0, 8) mm corners of the grounded first occurrence and movable second occurrence"
 )]
 fn given_create_rigid_top_corners(world: &mut BddWorld) {
-    super::create_joint_gui(world, "Rigid", None, None);
+    let pick = |world: &mut BddWorld| {
+        click_grounded_corner(world, TOP_FIRST);
+        click_corner(world, 1, TOP_FIRST);
+    };
+    super::create_joint_at(world, pick, ("Rigid", None, None));
 }
 
 #[given(
@@ -220,7 +223,9 @@ fn given_captured_ball_locked(world: &mut BddWorld) {
 )]
 fn given_captured_conflict_assembly(world: &mut BddWorld) {
     open_rigid_separated(world);
-    super::create_joint_gui(world, "Rigid", None, None);
+    // A quarter turn between the components does not permit any joint between equal planes.
+    let pick = |world: &mut BddWorld| super::pick_joint_planes(world, "XZ Plane");
+    super::create_joint_at(world, pick, ("Rigid", Some(5.0), None));
 }
 
 #[given(
@@ -229,12 +234,8 @@ fn given_captured_conflict_assembly(world: &mut BddWorld) {
 fn given_captured_rigid_origin_replacement_conflict(world: &mut BddWorld) {
     open_rigid_separated(world);
     let first = super::create_joint_gui(world, "Rigid", Some(-5.0), None);
-    right_click_widget_live(world, &first);
-    click_widget_live(world, "Suppress");
-    super::create_joint_gui(world, "Rigid", None, None);
-    right_click_widget_live(world, &first);
-    click_widget_live(world, "Suppress");
-    click_widget_live(world, "Continue");
+    // The second joint holds the same place, thus only a new origin of the first one conflicts.
+    super::create_joint_gui(world, "Rigid", Some(-5.0), None);
     world.assembly.relationship_names.push(first);
 }
 
@@ -286,11 +287,10 @@ fn given_place_joint_open_planar_first(world: &mut BddWorld) {
     super::open_edit_joint(world);
     super::ensure_edit_joint_origins(world);
     super::fast_click(world, "OK");
-    let occs = list_occurrences(world);
     open_place_joint(world);
     super::fast_click(world, "Type:");
     super::fast_click(world, "Planar");
-    super::fast_click(world, &format!("YZ Plane ({})", occs[1].name));
+    super::steps_when_origin_pick::pick_origin_for_occ(world, None, 1);
 }
 
 #[given("the expanded Drive window is open for that joint")]
@@ -304,24 +304,6 @@ fn given_increment_one_degree(world: &mut BddWorld) {
     wait_for_widget(world, "Amount of value");
 }
 
-#[given(
-    regex = r#"^(?:Lock and Protect are unchecked for that joint|that joint is unsuppressed|the joint Visibility menu option is unchecked|its linear limit endpoints are initially unchecked|both Angular endpoints are unchecked|the joint has a minus 5 mm gap and visible connected components|the unsuppressed joint appears under its original occurrence with a minus 5 mm gap|the Rigid joint appears in the Relationships browser with a minus 5 mm gap|Suppress is checked in the joint context menu|Automatic Playing is checked in the joint editor)$"#
-)]
-fn given_state_precondition_ok(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    ensure_assembly_document(world);
-    if list_joints(world).is_empty() {
-        assert!(list_occurrences(world).len() >= 2);
-        return;
-    }
-    let joint = latest_joint(world);
-    let s = step.value.as_str();
-    if s.contains("Lock and Protect are unchecked") {
-        assert!(!joint.locked && !joint.protected);
-    } else if s.contains("minus 5 mm gap") {
-        assert!((joint.gap + 5.0).abs() < 1e-2);
-    }
-}
-
 #[given("the Slider Drive window is open at Position 10 mm")]
 fn given_slider_drive_open_10(world: &mut BddWorld) {
     let id = latest_joint(world).id;
@@ -329,7 +311,7 @@ fn given_slider_drive_open_10(world: &mut BddWorld) {
         world,
         SetJointStateArgs {
             id,
-            linear_position: Some(Box::new(10.0)),
+            linear_position: Some(Box::new(mm(10.0))),
             ..Default::default()
         },
     );
@@ -340,17 +322,18 @@ fn given_slider_drive_open_10(world: &mut BddWorld) {
     "the user drives to minus 60 degrees and accepts, rotating the movable solid and clearing the angular endpoints"
 )]
 fn given_drive_neg60_and_accept(world: &mut BddWorld) {
-    let id = latest_joint(world).id;
-    preview_joint_drive_wire(world, "angular", 0.0, -60.0, 5.0);
-    update_joint_limits_wire(world, JointLimits::default());
-    update_joint_state_wire(
-        world,
-        SetJointStateArgs {
-            id,
-            angular_position: Some(Box::new(-60.0)),
-            ..Default::default()
-        },
-    );
+    open_drive_joint(world);
+    replace_field_text(world, "End", "-60 deg");
+    super::steps_when_drive_modify::reverse_and_accept(world, "Position: -60.000 deg");
+    crate::steps::shell::live_controls::eventually("no angular limits", || {
+        let limits = latest_joint(world).limits.as_deref().cloned();
+        match limits.unwrap_or_default() {
+            limits if limits.has_angular_min || limits.has_angular_max => {
+                Err(format!("expected no angular limits, got {limits:?}"))
+            }
+            _ => Ok(()),
+        }
+    });
 }
 
 #[given(
@@ -364,56 +347,6 @@ fn given_modify_neg15_conflict_canceled(world: &mut BddWorld) {
     );
 }
 
-fn parse_angular_limits(txt: &str, l: &mut JointLimits) {
-    if txt.contains("minus 30 and 30 degrees") {
-        (l.has_angular_min, l.angular_min) = (true, -30.0);
-        (l.has_angular_max, l.angular_max) = (true, 30.0);
-    } else if txt.contains("End minus 30 degrees") {
-        (l.has_angular_min, l.angular_min) = (true, -30.0);
-        (l.has_angular_max, l.angular_max) = (true, 0.0);
-    } else if txt.contains("both Angular") && txt.contains("0 degrees") {
-        (l.has_angular_min, l.has_angular_max) = (true, true);
-    } else if txt.contains("disables both Angular limits")
-        || txt.contains("both Angular endpoints unchecked")
-    {
-        (l.has_angular_min, l.has_angular_max) = (false, false);
-    }
-}
-
-fn parse_linear_limits(txt: &str, l: &mut JointLimits) {
-    if txt.contains("10 and 5 mm") || txt.contains("Start enabled at 10 mm") {
-        (l.has_linear_min, l.linear_min) = (true, 5.0);
-        (l.has_linear_max, l.linear_max) = (true, 10.0);
-    } else if txt.contains("Linear End") && txt.contains("5 mm") {
-        (l.has_linear_max, l.linear_max) = (true, 5.0);
-    }
-    if txt.contains("15 mm") {
-        (l.has_linear_min, l.linear_min) = (true, 5.0);
-        (l.has_linear_max, l.linear_max) = (true, 15.0);
-    }
-}
-
-fn parse_positions(txt: &str) -> (Option<f64>, Option<f64>) {
-    let ang = [
-        ("to 30 degrees", 30.0),
-        ("minus 25", -25.0),
-        ("minus 20", -20.0),
-        ("minus 15", -15.0),
-    ]
-    .into_iter()
-    .find(|(k, _)| txt.contains(k))
-    .map(|(_, v)| v);
-    let lin = [14.0, 12.0, 10.0, 6.0, 5.0, 4.0, 3.0, 2.0, 0.0]
-        .into_iter()
-        .find(|v| {
-            let n = *v as i64;
-            txt.contains(&format!("Linear Current to {n} mm"))
-                || txt.contains(&format!("linear Current {n} mm"))
-                || txt.contains(&format!("Linear Current at {n} mm"))
-        });
-    (ang, lin)
-}
-
 #[given(
     regex = r#"^(?:the user (?:configures (?:Linear|the joint's Drive range|its Drive range to 0 degrees)|enables (?:both|Angular|its (?:Start|End|Angular|Linear|Lock|Protect))|disables (?:both|Angular|Linear|angular|linear|its (?:Start|End|Angular|Linear|Lock|Protect))|sets (?:both Angular|Drive|Angular|Linear|angular|linear|the joint|its (?:Start|End|Angular|Linear|Current|Drive|Offset|Angle|Lock|Protect))|clears Protect,) .+|angular Current is 0 degrees with enabled Start 0 degrees and End minus 30 degrees|both Angular limits and Angular Current are 0 degrees)$"#
 )]
@@ -423,26 +356,19 @@ fn given_configure_joint_limits_and_flags(world: &mut BddWorld, step: &cucumber:
         return;
     }
     let joint = latest_joint(world);
-    update_limits_from_step(world, txt, joint.limits.map(|b| *b).unwrap_or_default());
-    let (ang, lin) = parse_positions(txt);
+    let asked = asked_state(txt, joint.limits.map(|limits| *limits).unwrap_or_default());
+    update_joint_limits_wire(world, asked.limits);
     update_joint_state_wire(
         world,
         SetJointStateArgs {
             id: joint.id,
-            linear_position: lin.map(Box::new),
-            angular_position: ang.map(Box::new),
+            linear_position: asked.linear.map(Box::new),
+            angular_position: asked.angular.map(Box::new),
             locked: parse_flag_toggle(txt, "enables Lock", "clears Lock").map(Box::new),
             protected: parse_flag_toggle(txt, "enables Protect", "clears Protect").map(Box::new),
             ..Default::default()
         },
     );
-}
-
-/// Applies the step's angular and linear limit phrases on top of the joint's current limits.
-fn update_limits_from_step(world: &mut BddWorld, txt: &str, mut limits: JointLimits) {
-    parse_angular_limits(txt, &mut limits);
-    parse_linear_limits(txt, &mut limits);
-    update_joint_limits_wire(world, limits);
 }
 
 /// Drives the step phrases that must go through the live dialogs; true when one matched.
@@ -458,14 +384,17 @@ fn apply_limit_step_through_gui(world: &mut BddWorld, txt: &str) -> bool {
         );
         return true;
     }
-    if !txt.contains("enables Angular Start and End at 0 degrees") {
+    let Some((_, range)) = txt.split_once("Drive range to ") else {
         return false;
-    }
-    super::open_edit_joint(world);
-    super::ensure_edit_joint_origins(world);
-    click_widget_live(world, "Limits");
-    click_widget_live(world, "Start");
-    click_widget_live(world, "OK");
+    };
+    let range = range.trim_end_matches(" in-session").replace("minus ", "-");
+    let ends = range.replace("degrees", "deg");
+    let (start, end) = ends.split_once(" through ").expect("a range with two ends");
+    open_drive_joint(world);
+    replace_field_text(world, "Start", start);
+    replace_field_text(world, "End", end);
+    // The window keeps its inputs for the next time.
+    click_widget_live(world, "Cancel");
     true
 }
 

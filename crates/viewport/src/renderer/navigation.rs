@@ -76,7 +76,10 @@ impl RenderView {
         self.sketches.world_bounds()
     }
     fn has_visible_geometry(&self) -> bool {
-        !self.structures.is_empty() || !self.sketches.is_empty() || !self.datums.is_empty()
+        !self.structures.is_empty()
+            || !self.sketches.is_empty()
+            || !self.datums.is_empty()
+            || !self.client_graphics.is_empty()
     }
     fn apply_fit_region(
         &self,

@@ -16,8 +16,8 @@ const ON_SECOND: [f64; 2] = [2.0, 1.0];
 /// Two lines, one of them not horizontal.
 fn two_lines() -> (SketchBench, [u64; 2]) {
     let mut bench = SketchBench::open();
-    let first = bench.add("line", json!({"points": [[0.0, 0.0], [40.0, 0.0]]}));
-    let second = bench.add("line", json!({"points": [[0.0, 9.0], [40.0, 11.0]]}));
+    let first = bench.add("line", json!({"points": [[0.0, 0.0], [4.0, 0.0]]}));
+    let second = bench.add("line", json!({"points": [[0.0, 0.9], [4.0, 1.1]]}));
     (bench, [first, second])
 }
 
@@ -48,9 +48,40 @@ fn a_click_selects_and_an_extending_click_adds_or_removes() {
     assert_eq!(select(&mut bench, ON_FIRST, true), [second]);
     assert_eq!(select(&mut bench, [9.0, 9.0], true), [second]);
     let refs = bench.ok(METHOD_MODEL_SELECTION, json!({}))["refs"].clone();
-    let expected = format!("sketch:{}/entity/{second}", bench.sketch);
+    let expected = format!("sketch:{}/entity/{second}", bench.sketch_id());
     assert_eq!(refs, json!([expected]), "add-ins see the selection");
     assert!(select(&mut bench, [9.0, 9.0], false).is_empty());
+}
+
+#[test]
+fn the_entities_at_one_place_come_with_the_points_first() {
+    let (mut bench, [first, _]) = two_lines();
+    let crossing = bench.add("line", json!({"points": [[0.0, 0.0], [0.0, 3.0]]}));
+    let near = bench.workspace.sketch_entities_near([0.0; 2], RADIUS_CM);
+    let kinds: Vec<&str> = near.iter().map(|(_, kind)| kind.0.as_ref()).collect();
+    let lines = kinds.iter().skip_while(|kind| **kind == "point");
+    assert_eq!(lines.collect::<Vec<_>>(), [&"line", &"line"], "{kinds:?}");
+    assert_eq!(kinds[0], "point");
+    let numbers: Vec<u64> = near.iter().map(|(id, _)| *id).collect();
+    assert!(numbers.contains(&first) && numbers.contains(&crossing));
+    assert!(bench.workspace.select_sketch_entity(crossing, false));
+    assert_eq!(bench.workspace.selected_sketch_entities(), [crossing]);
+    assert!(!bench.workspace.select_sketch_entity(9999, false));
+    assert_eq!(bench.workspace.selected_sketch_entities(), [crossing]);
+}
+
+#[test]
+fn the_end_that_two_lines_share_is_one_point() {
+    let (mut bench, [first, _]) = two_lines();
+    let second = bench.add("line", json!({"points": [[4.0, 0.0], [4.0, -3.0]]}));
+    let near = bench.workspace.sketch_entities_near([4.0, 0.0], RADIUS_CM);
+    let kinds: Vec<&str> = near.iter().map(|(_, kind)| kind.0.as_ref()).collect();
+    assert_eq!(kinds, ["point", "line", "line"]);
+    let selected = select(&mut bench, [4.0, 0.0], false);
+    assert_eq!(selected, [near[0].0], "a click selects the point");
+    assert!(![first, second].contains(&selected[0]));
+    let deleted = bench.workspace.delete_sketch_selection();
+    assert!(deleted.expect("the point has lines").iter().sum::<usize>() > 0);
 }
 
 #[test]

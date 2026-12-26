@@ -268,7 +268,7 @@ fn customize_and_ribbon_display_placements_render() {
 }
 
 #[test]
-fn template_chooser_command_bar_and_parameters_render() {
+fn template_chooser_command_window_and_parameters_render() {
     let mut engine = GuiFrameEngine::new().expect("engine");
     engine.home.active = false;
     let mut state = rich_part_state();
@@ -296,8 +296,7 @@ fn template_chooser_command_bar_and_parameters_render() {
         .frame(&frame_req(state.clone(), Vec::new()))
         .expect("new modal 2");
 
-    engine.workspace.tool_visibility.command_bar = true;
-    engine.command_bar.open();
+    engine.command_window_mut().set_open(true);
     let events = vec![
         GuiInputEvent::Text("LI".into()),
         GuiInputEvent::Key {
@@ -311,13 +310,14 @@ fn template_chooser_command_bar_and_parameters_render() {
     ];
     let _ = engine
         .frame(&frame_req(state.clone(), events))
-        .expect("command bar");
+        .expect("command window");
 
     engine.workspace.tool_visibility.parameters = true;
     engine.set_parameters_open(true);
     let _ = engine
         .parameter_editor
         .set_snapshot(Some(GuiParameterSnapshot {
+            document_name: "Part1".into(),
             document: 1,
             rows: vec![
                 GuiParameterRow {

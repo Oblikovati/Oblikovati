@@ -125,7 +125,7 @@ fn work_plane_and_circular_pattern_evaluation_coverage() {
     one!(snap.sketches.add(SkId(2), "Cy", SketchPlane::xy(), s2).unwrap(););
     let sel3 = add_rect(&mut snap, 3, [1.0, -0.25, 1.5, 0.25]);
     let sel4 = add_rect(&mut snap, 4, [9.8, -0.2, 10.2, 0.2]);
-    let sp = one!(SpatialSketch::new(SkId(9), Some("3D".into()), vec![], vec![]).unwrap().with_single_helix(EId(90), O, [0.0, 0.0, 3.0], [1.0, 0.0, 0.0], 2.0, 0.6, 2.0).unwrap(););
+    let sp = one!(SpatialSketch::new(SkId(9), Some("3D".into()), vec![], vec![]).unwrap().with_single_helix(EId(90), [O, [0.0, 0.0, 3.0]], [1.0, 0.0, 0.0], 2.0, 0.6, 2.0).unwrap(););
     snap.sketches.add_spatial(sp).unwrap();
     snap.sketches = one!(snap.solve_document_sketches(Default::default(), || false).candidate;);
     let pr = |sk, sel, cut: Option<Vec<u8>>| one!({ let d = SketchPrismDefinition::new(SkId(sk), sel, [c(0.0), c(0.0), c(2.0)]).unwrap(); cut.map_or(d.clone(), |k| d.with_boolean_target(PrismBoolean::Cut, k).unwrap()) };);
@@ -220,9 +220,11 @@ fn work_plane_and_circular_pattern_evaluation_coverage() {
     let fd = FilletDefinition::new(k1, vec![ve], c(0.2)).unwrap();
     let cid = step(&mut ch, |s, ids| s.create_chamfer("Ch", cd, ids));
     let fid = step(&mut fh, |s, ids| s.create_fillet("Fi", fd, ids));
-    // A blend has no tool body that the pattern can repeat; before, it had no effect and no error.
+    // Four turns of the square meet its four edges; three turns meet none (#4425).
     for (history, source) in [(&ch, cid), (&fh, fid)] {
         let r = mk(vec![source], 4, 360.0, false, CSp::Sweep);
+        assert!(matches!(run(history, r), FStat::Healthy));
+        let r = mk(vec![source], 3, 360.0, false, CSp::Sweep);
         assert!(matches!(run(history, r), FStat::Failed(_)));
     }
     let mut crec = mk(vec![c1], 4, 360.0, false, CSp::Sweep);
@@ -239,7 +241,7 @@ fn work_plane_and_circular_pattern_evaluation_coverage() {
     let fail_c = |r: CircularPatternRecipe| matches!(run(&ph, r), FStat::Failed(_));
     check_edits!(crec, fail_c;
         |r| r.axis_ref = Some(CAx::WorkAxis(fwp)), |r| r.base_point = Some(CPt::WorkPoint(fwp)),
-        |r| r.orientation = CircularPatternOrientation::Fixed,
+        |r| { r.orientation = CircularPatternOrientation::Fixed; r.base_point = None },
         |r| r.angle = Da::parameter(1), |r| r.sources = vec![c1, fwp], |r| r.sources = vec![fwp],
     );
     for srcs in [vec![b1], vec![c1, fwp], vec![c1, c2]] {

@@ -7,6 +7,7 @@ use super::{
 use crate::{
     feature::{
         FeatureId,
+        move_body::ResolvedBodyMotion,
         sketch_driven_pattern::{
             ResolvedSketchDrivenPattern, ResolvedSketchDrivenPatternKind,
             SketchDrivenPatternBasePoint, SketchDrivenPatternDefinition,
@@ -21,6 +22,18 @@ type ResolvedPrismPatternTarget<'a> = (
     Vec<&'a [u8]>,
     ResolvedSketchDrivenPatternKind<'a>,
 );
+
+/// Without a base point the kernel starts at the middle of the source, which only it knows.
+fn motions_from(
+    base_point: Option<[f64; 3]>,
+    points: &[[f64; 3]],
+) -> Result<Vec<ResolvedBodyMotion>, String> {
+    let base = base_point.ok_or("expected a sketch driven pattern with a base point")?;
+    let step = |point: &[f64; 3]| {
+        ResolvedBodyMotion::Translation(std::array::from_fn(|axis| point[axis] - base[axis]))
+    };
+    Ok(points.iter().map(step).collect())
+}
 
 impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
     pub(super) fn evaluate_sketch_driven_pattern(
@@ -101,6 +114,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                 .map_err(PartFeatureFailure::BodyReference)?;
         }
 
+        let motions = motions_from(base_point, &points);
         let input = ResolvedSketchDrivenPattern {
             points,
             base_point,
@@ -114,6 +128,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                 .verify_body_reference(&result, key)
                 .map_err(PartFeatureFailure::BodyReference)?;
         }
+        self.trace_pattern(feature, &recipe.sources, motions);
         self.commit_replaced_body(slot, feature, result)
     }
 

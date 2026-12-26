@@ -5,11 +5,12 @@ use crate::{
     eval::{EvaluatedPart, PartEvaluationService},
     feature::{
         part::PartFeatureDefinition,
-        shell::{ShellDefinition, ShellDirection, ShellFaceThickness},
+        shell::{ShellDefinition, ShellDirection, ShellFaceThickness, ShellOptions, ShellType},
     },
     features::{
-        feature_args::{contract_args, positive_length},
+        feature_args::{contract_args, named_arg, positive_length},
         selection::{BodySelection, face_selection},
+        shell::SHELL_TYPE,
         wire_helpers::{dto::decode_wire_ref, dto::decode_wire_refs, json_name, wire_err},
     },
 };
@@ -31,7 +32,12 @@ pub(crate) fn wire_add(
     let removed = face_selection(&part, removed, args.faces_geom.as_deref(), "shell")?;
     let walls = face_thicknesses(doc, &part, v, &removed)?;
     let BodySelection { body, keys } = removed;
-    let def = ShellDefinition::new(body, keys, thickness, direction, walls);
+    let names = [("sharp", ShellType::Sharp), ("rounded", ShellType::Rounded)];
+    let options = ShellOptions {
+        shell_type: named_arg(v, SHELL_TYPE, &names, "shell")?,
+        ..ShellOptions::default()
+    };
+    let def = ShellDefinition::new_with_options(body, keys, thickness, direction, walls, options);
     let def = def.map_err(|cause| wire_err("shell", cause))?;
     let name = json_name(v, "Shell");
     Ok((name, PartFeatureDefinition::Shell(Box::new(def))))

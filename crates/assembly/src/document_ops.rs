@@ -6,24 +6,40 @@ use crate::tolerances::TRANSFORM_DET_TOL;
 use crate::{
     assembly::{AssemblyOccurrenceRecipe, assign_open_occurrence_ids},
     document::{AssemblyDocument, identity_transform},
+    positioning::extras::{ConstraintExtras, JointExtras},
 };
 use oblikovati_api::{
     types::Matrix,
     wire::{AssemblyConstraintInfo, AssemblyFeatureInfo, AssemblyOptions, JointInfo, PatternInfo},
 };
 use oblikovati_foundation::{DocumentBase, DocumentGuid, DocumentId, DomainError};
-use oblikovati_sketch::DocumentSketches;
+use oblikovati_sketch::{DocumentSketchId, DocumentSketches};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Pattern record pairing wire [`PatternInfo`] with its per-element occurrence IDs.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct StoredWirePattern {
     pub(crate) info: PatternInfo,
     pub(crate) element_occurrences: Vec<u64>,
+    /// One list like `element_occurrences` for each more component that the pattern repeats (#4378).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) others: Vec<Vec<u64>>,
+    /// The source of the places; a pattern of the API has none (#4433).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) layout: Option<crate::slices::PatternLayout>,
+    /// The components of elements that the pattern no longer moves.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub(crate) independent: std::collections::BTreeSet<u64>,
+    /// Why the pattern cannot follow its part pattern now; the next evaluation finds it again.
+    #[serde(skip)]
+    pub(crate) lost: String,
 }
 
 /// Stored derive or shrinkwrap link tracked for assembly derive wire endpoints (#4302).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct StoredWireDerive {
     pub(crate) id: u64,
     pub(crate) name: String,
@@ -41,7 +57,12 @@ pub(crate) struct StoredWireDerive {
 }
 
 /// Persisted geometric specification for an assembly-level feature operation (#4302).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub(crate) enum StoredAssemblyFeatureOp {
     BoxCut {
         operation: String,
@@ -50,20 +71,30 @@ pub(crate) enum StoredAssemblyFeatureOp {
     },
     Extrude {
         operation: String,
-        sketch_index: i64,
+        #[serde(rename = "sketchIndex")]
+        sketch: DocumentSketchId,
         profile_index: i64,
         distance: f64,
+        /// Against the normal of the sketch, as a cut from the face of a component needs it.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        reversed: bool,
     },
     Revolve {
         operation: String,
-        sketch_index: i64,
+        #[serde(rename = "sketchIndex")]
+        sketch: DocumentSketchId,
         profile_index: i64,
+        /// A document from before the evaluation of this feature has no origin.
+        #[serde(default)]
+        origin: [f64; 3],
         axis: [f64; 3],
+        /// In radians.
         angle: f64,
     },
     Sweep {
         operation: String,
-        sketch_index: i64,
+        #[serde(rename = "sketchIndex")]
+        sketch: DocumentSketchId,
         profile_index: i64,
         path: Vec<[f64; 3]>,
         twist: f64,
@@ -93,22 +124,34 @@ pub(crate) enum StoredAssemblyFeatureOp {
 }
 
 /// Document-scoped Assembly wire collections preserved across transactions & undo/redo.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub(crate) struct AssemblyWireState {
     pub(crate) options: AssemblyOptions,
     pub(crate) next_constraint_id: u64,
     pub(crate) constraints: Vec<AssemblyConstraintInfo>,
     pub(crate) next_joint_id: u64,
     pub(crate) joints: Vec<JointInfo>,
+    /// The inputs that the wire records do not have, by the identity of the row.
+    pub(crate) constraint_extras: BTreeMap<u64, ConstraintExtras>,
+    pub(crate) joint_extras: BTreeMap<u64, JointExtras>,
+    /// The number of the next relationship in the order of creation.
+    pub(crate) next_sequence: u64,
     pub(crate) next_pattern_id: u64,
     pub(crate) patterns: Vec<StoredWirePattern>,
     pub(crate) next_feature_id: u64,
     pub(crate) features: Vec<AssemblyFeatureInfo>,
     pub(crate) feature_ops: BTreeMap<u64, StoredAssemblyFeatureOp>,
     pub(crate) end_of_features: Option<usize>,
+    /// The work planes, axes, and points that belong to the assembly itself (#4428).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) work_features: Option<oblikovati_part::PartFeatureProgramRecipe>,
     pub(crate) reps: crate::slices::wire_reps::AssemblyRepsState,
+    #[serde(skip_serializing_if = "crate::bill::BillState::is_new")]
+    pub(crate) bill: crate::bill::BillState,
     pub(crate) next_derive_id: u64,
     pub(crate) derives: Vec<StoredWireDerive>,
+    #[serde(with = "crate::wire_state_codec::child_placements")]
     pub(crate) flexible_children: BTreeMap<(u64, String), Matrix>,
 }
 
@@ -124,13 +167,18 @@ impl Default for AssemblyWireState {
             constraints: Vec::new(),
             next_joint_id: 1,
             joints: Vec::new(),
+            constraint_extras: BTreeMap::new(),
+            joint_extras: BTreeMap::new(),
+            next_sequence: 1,
             next_pattern_id: 1,
             patterns: Vec::new(),
             next_feature_id: 1,
             features: Vec::new(),
             feature_ops: BTreeMap::new(),
             end_of_features: None,
+            work_features: None,
             reps: crate::slices::wire_reps::AssemblyRepsState::default(),
+            bill: Default::default(),
             next_derive_id: 1,
             derives: Vec::new(),
             flexible_children: BTreeMap::new(),
@@ -142,6 +190,18 @@ impl AssemblyDocument {
     /// Read the assembly options persisted on this document.
     pub(crate) fn wire_state(&self) -> &AssemblyWireState {
         &self.wire_state
+    }
+
+    /// True when a constraint or a joint positions the components.
+    ///
+    /// # Example
+    /// ```
+    /// let id = oblikovati_foundation::DocumentId::new(1).unwrap();
+    /// let doc = oblikovati_assembly::AssemblyDocument::new(id, "A");
+    /// assert!(!doc.has_live_relationships());
+    /// ```
+    pub fn has_live_relationships(&self) -> bool {
+        !self.wire_state.constraints.is_empty() || !self.wire_state.joints.is_empty()
     }
 
     /// Mutate wire state and bump document generation.
@@ -254,13 +314,26 @@ impl AssemblyDocument {
 
 /// Generate the next unique `:N` suffixed occurrence name for a copied or patterned instance.
 pub(crate) fn next_instance_name(existing: &[AssemblyOccurrenceRecipe], source: &str) -> String {
-    let base = match source.rsplit_once(':') {
+    free_instance_name(existing, instance_stem(source), 2)
+}
+
+/// The name without its `:N` suffix.
+pub(crate) fn instance_stem(name: &str) -> &str {
+    match name.rsplit_once(':') {
         Some((stem, suffix)) if suffix.chars().all(|c| c.is_ascii_digit()) => stem,
-        _ => source,
-    };
-    let mut n: u64 = 2;
+        _ => name,
+    }
+}
+
+/// The first name `stem:N` from `first` on that no occurrence has.
+pub(crate) fn free_instance_name(
+    existing: &[AssemblyOccurrenceRecipe],
+    stem: &str,
+    first: u64,
+) -> String {
+    let mut n = first;
     loop {
-        let candidate = format!("{base}:{n}");
+        let candidate = format!("{stem}:{n}");
         if !existing.iter().any(|r| r.name == candidate) {
             return candidate;
         }

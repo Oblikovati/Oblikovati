@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Headless `InteractiveTool` shared across vertical Drawing command slices.
 
+use crate::slices::panel_rules;
 use crate::slices::spec::{DrawingSliceSpec, FieldBlueprint, FieldKind, build_panel};
 use oblikovati_command_core::{
     CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick,
@@ -28,6 +29,12 @@ impl DrawingInteractiveTool {
         }
     }
 
+    /// The tool with the values that an item of the drawing has now.
+    pub(crate) fn with_values(mut self, values: BTreeMap<String, PanelValue>) -> Self {
+        self.values = values;
+        self
+    }
+
     fn all_fields(&self) -> impl Iterator<Item = FieldBlueprint> + '_ {
         self.spec
             .sections
@@ -37,7 +44,7 @@ impl DrawingInteractiveTool {
 
     fn next_selector_id(&self) -> Option<&'static str> {
         let mut fallback = None;
-        for (id, min, max) in self.all_fields().filter_map(selector_bounds) {
+        for (id, min, max) in self.selectors() {
             let count = self.selection_len(id);
             if count < min {
                 return Some(id);
@@ -49,6 +56,13 @@ impl DrawingInteractiveTool {
         fallback
     }
 
+    /// The selection fields that a click can fill now.
+    fn selectors(&self) -> impl Iterator<Item = (&'static str, usize, Option<usize>)> + '_ {
+        let command = self.spec.meta.command_id;
+        let fields = self.all_fields().filter_map(selector_bounds);
+        fields.filter(move |(id, ..)| panel_rules::takes_clicks(command, id, &self.values))
+    }
+
     fn selection_len(&self, id: &str) -> usize {
         match self.values.get(id) {
             Some(PanelValue::Selection(items)) => items.len(),
@@ -58,7 +72,19 @@ impl DrawingInteractiveTool {
 
     fn record_pick(&mut self, tag: String) -> ToolStepOutcome {
         self.picks.push(tag.clone());
-        if let Some(sel_id) = self.next_selector_id() {
+        // The panel of a view that is on the sheet has its values, thus a click changes one of them.
+        let has_empty = self
+            .selectors()
+            .any(|(id, min, _)| self.selection_len(id) < min);
+        let is_edit = self.mode != ToolLaunchMode::Create;
+        let is_full = self.next_selector_id().is_none() || (is_edit && !has_empty);
+        // After the last field is full, a click moves it: the user looks for the best location.
+        let last = self.selectors().last();
+        let last = last.filter(|_| is_full).map(|(id, ..)| id);
+        if let Some(id) = last {
+            self.values.remove(id);
+        }
+        if let Some(sel_id) = last.or_else(|| self.next_selector_id()) {
             let entry = self
                 .values
                 .entry(sel_id.into())
@@ -129,6 +155,10 @@ impl InteractiveTool for DrawingInteractiveTool {
         self.spec.meta.command_id
     }
 
+    fn launch_mode(&self) -> ToolLaunchMode {
+        self.mode
+    }
+
     fn prompt(&self) -> &str {
         &self.step_prompt
     }
@@ -169,7 +199,10 @@ impl InteractiveTool for DrawingInteractiveTool {
                 reason: format!("invalid value for panel field {field_id}"),
             };
         }
+        let before = self.values.clone();
         self.values.insert(field_id.into(), value);
+        let command = self.spec.meta.command_id;
+        panel_rules::after_edit(command, field_id, &before, &mut self.values);
         self.continue_with(&format!("Updated {field_id}"))
     }
 
@@ -182,7 +215,12 @@ impl InteractiveTool for DrawingInteractiveTool {
     }
 
     fn on_enter(&mut self) -> ToolStepOutcome {
-        if self.picks.len() < self.spec.meta.min_picks || !self.panel_spec().is_valid() {
+        let needed = match self.mode {
+            ToolLaunchMode::Create => self.spec.meta.min_picks,
+            // The item gave its own values to the panel.
+            ToolLaunchMode::Edit { .. } => 0,
+        };
+        if self.picks.len() < needed || !self.panel_spec().is_valid() {
             return ToolStepOutcome::Rejected {
                 reason: format!("complete required inputs for {}", self.spec.meta.label),
             };
@@ -228,7 +266,9 @@ fn value_matches(field: FieldBlueprint, value: &PanelValue) -> bool {
         (FieldKind::Choice(options, _), PanelValue::Choice(choice)) => {
             options.iter().any(|o| o == choice)
         }
-        (FieldKind::Text, PanelValue::Text(_)) => true,
+        (FieldKind::Text, PanelValue::Text(_)) | (FieldKind::Toggle(_), PanelValue::Toggle(_)) => {
+            true
+        }
         _ => false,
     }
 }

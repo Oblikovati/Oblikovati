@@ -34,9 +34,33 @@ impl NamedPrismSnapshot {
 }
 
 pub(super) fn shape_bounds_center(shape: &Shape) -> Result<[f64; 3], String> {
+    shapes_bounds_center(&[shape])
+}
+
+fn shapes_box(shapes: &[&Shape]) -> Result<BoundingBox3, String> {
     let mut bounds = BoundingBox3::default();
-    BRepBndLib::add_optimal(shape, &mut bounds, false, false)
-        .map_err(|cause| format!("selection bounds: expected analytic B-rep bounds: {cause}"))?;
+    for shape in shapes {
+        BRepBndLib::add_optimal(shape, &mut bounds, false, false).map_err(|cause| {
+            format!("selection bounds: expected analytic B-rep bounds: {cause}")
+        })?;
+    }
+    Ok(bounds)
+}
+
+/// The shortest side of the box around the shape.
+pub(crate) fn shape_least_side(shape: &Shape) -> Result<f64, String> {
+    let sides = shapes_box(&[shape])?;
+    let sides = [
+        sides.x_max() - sides.x_min(),
+        sides.y_max() - sides.y_min(),
+        sides.z_max() - sides.z_min(),
+    ];
+    Ok(sides.into_iter().fold(f64::INFINITY, f64::min))
+}
+
+/// The analytic center of the box around all shapes.
+pub(crate) fn shapes_bounds_center(shapes: &[&Shape]) -> Result<[f64; 3], String> {
+    let bounds = shapes_box(shapes)?;
     let center = bounds
         .center()
         .ok_or("selection bounds: expected nonempty finite bounds")?;

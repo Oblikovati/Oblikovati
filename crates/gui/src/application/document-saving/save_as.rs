@@ -214,8 +214,7 @@ impl SaveAsDialog {
             ui.open_popup(TITLE);
         }
         center_dialog(ui, [1040., 480.]);
-        let _dialog = ui.begin_modal_popup(TITLE)?;
-        crate::accessibility::record_dialog(ui, TITLE);
+        let _dialog = ui.modal_dialog(TITLE)?;
         let end = self.contents(ui, state, actions);
         if end.is_some() {
             self.draft = None;
@@ -305,7 +304,7 @@ fn preview_options(ui: &Ui, draft: &mut SaveAsDraft, actions: &mut Vec<GuiShellA
             Some(image) => draw_preview_image(ui, image),
             None => {
                 let text = preview_text(draft);
-                ui.text_disabled(text);
+                ui.muted_text(text);
                 crate::accessibility::record_last_item(
                     ui,
                     crate::GuiAccessibleRole::StaticText,
@@ -364,7 +363,7 @@ fn source_control(ui: &Ui, draft: &mut SaveAsDraft, actions: &mut Vec<GuiShellAc
 }
 fn image_chooser(ui: &Ui, draft: &mut SaveAsDraft) {
     center_dialog(ui, [860., 480.]);
-    let Some(_chooser) = ui.begin_modal_popup(IMAGE_CHOOSER) else {
+    let Some(_chooser) = ui.modal_dialog(IMAGE_CHOOSER) else {
         draft.images.selection_redraw = false;
         return;
     };
@@ -427,7 +426,7 @@ fn footer(
 }
 /// A save must not replace a file silently; No returns to the dialog as it was.
 fn replace_confirmation(ui: &Ui, draft: &mut SaveAsDraft) -> bool {
-    let Some(_confirm) = ui.begin_modal_popup(CONFIRM_REPLACE) else {
+    let Some(_confirm) = ui.modal_dialog(CONFIRM_REPLACE) else {
         return false;
     };
     let path = draft.replacing.as_deref().unwrap_or_default();

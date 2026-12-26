@@ -292,14 +292,6 @@ fn assert_spatial_host_curves(e: &mut WireEnv3D, l0: u64, sp: u64, hx: u64) {
 }
 
 fn dispatch_host_includes(e: &mut WireEnv3D) -> Vec<u8> {
-    let bodies = [(
-        "B1".into(),
-        vec![(
-            b"f0".to_vec(),
-            [0.0, 0.0, 1.0],
-            vec![[[0.0, 0.0, 1.0], [2.0, 0.0, 1.0]]],
-        )],
-    )];
     let planes = [(
         vec!["WP1".into()],
         2_usize,
@@ -320,7 +312,7 @@ fn dispatch_host_includes(e: &mut WireEnv3D) -> Vec<u8> {
         &mut e.sk,
         &e.params,
         &mut e.ids,
-        (&bodies, &planes, &pts, &segs),
+        (&[], &planes, &pts, &segs, &[]),
         METHOD_SKETCH3_D_INCLUDE,
         &inc_raw,
     )

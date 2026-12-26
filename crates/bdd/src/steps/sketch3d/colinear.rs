@@ -30,14 +30,8 @@ fn click_command_search_and_type_colinear(world: &mut BddWorld) {
 #[then(
     "another visible result is \"On Line or Edge\" under \"3D Model > Work Features > Axis > On Line or Edge\""
 )]
-fn colinear_search_results(world: &mut BddWorld) {
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|h| h.contains("Colinear"))
-    );
+fn colinear_search_results(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[given(
@@ -111,7 +105,7 @@ fn click_colinear_second_line(world: &mut BddWorld) {
 
 #[then("the first line appears blue")]
 fn first_line_appears_blue(world: &mut BddWorld) {
-    capture_and_verify_vulkan_frame(world, "colinear-first-line-blue");
+    super::pick_colour::is_highlighted(world);
 }
 
 #[then("the status prompt reads \"Select line, plane or axis\"")]

@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Interpolation spline steps (`sketch/spline-interpolation/handle_selection.rs`, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::spline::interpolation_handles::{
         given_select_interp_first_entity, then_assert_interp_sole_selection,
@@ -34,18 +35,20 @@ fn click_separated_handle_line(world: &mut BddWorld) {
 
 #[then("the handle is the only selected object and the rest of the spline remains unselected")]
 #[then("the handle remains selected and highlighted")]
-fn handle_is_sole_selection(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn handle_is_sole_selection(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the context list shows Activate Handle checked and offers Reset Handle")]
-fn context_shows_activate_checked_and_reset(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn context_shows_activate_checked_and_reset(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the context list shows Activate Handle checked and offers Reset Handle",
+    );
 }
 
 #[then("the marking menu shows Construction checked and offers Centerline")]
-fn marking_shows_construction_and_centerline(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn marking_shows_construction_and_centerline(_world: &mut BddWorld) {
+    expect::not_implemented("the marking menu shows Construction checked and offers Centerline");
 }
 
 #[given("the user creates a separate rectangle with a visible Parallel constraint glyph")]
@@ -155,13 +158,13 @@ fn right_click_rect_dimension_label(world: &mut BddWorld) {
 
 #[then("the dimension is the only selected object")]
 fn dimension_sole_selected(world: &mut BddWorld) {
-    common::verify_dimensions_queried(world);
+    expect::selected(world, 1);
 }
 
 #[then("the spline handle line disappears while the spline remains visible")]
 #[then("the handle line is no longer displayed")]
-fn handle_line_hidden(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn handle_line_hidden(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user clicks the former handle-line location away from the spline")]
@@ -170,8 +173,10 @@ fn click_former_handle_location(world: &mut BddWorld) {
 }
 
 #[then("the dimension marking controls offer Driven Dimension and Dimension Properties")]
-fn dimension_marking_offers(world: &mut BddWorld) {
-    common::verify_dimensions_queried(world);
+fn dimension_marking_offers(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the dimension marking controls offer Driven Dimension and Dimension Properties",
+    );
 }
 
 #[given("the user activates an oblique endpoint handle and applies Horizontal to that handle")]
@@ -186,5 +191,5 @@ fn glyphs_shown_and_ready(world: &mut BddWorld) {
             world,
         );
     }
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    super::ellipse_selection_b::show_glyphs(world, "F8", true);
 }

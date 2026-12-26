@@ -20,7 +20,7 @@ For a reproducible focused run, restore and verify the checkout explicitly:
 
 ```sh
 git clone -c core.autocrlf=false --branch snapshot \
-  "$PWD/test-utilities/benchmarks/scenario-snapshots/mcad-scenarios-2026-12-16-e728d7e.bundle" \
+  "$PWD/test-utilities/benchmarks/scenario-snapshots/mcad-scenarios-2026-12-24-25dab33.bundle" \
   /absolute/path/to/scenario-checkout
 python3 tools/bdd/verify_snapshot.py /absolute/path/to/scenario-checkout
 export OBK_BDD_ROOT=/absolute/path/to/scenario-checkout
@@ -171,7 +171,7 @@ For a focused native run, pass `--area`, `--feature`, and (when needed)
 `--scenario` to `cargo xtask bdd run`. The command allocates a guaranteed-fresh
 `OBK_BDD_REPORTS` directory under `target/benchmarks/<area>/`, enforces
 `--test-threads=1` and `XMODIFIERS=@im=none`, selects the hardware Vulkan GPU
-locally (or pinned Lavapipe with `--software-vulkan`), and manages the display
+locally (or pinned Lavapipe with `--software-vulkan` or on a private Xvfb), and manages the display
 or compositor harness automatically:
 
 ```sh
@@ -179,13 +179,37 @@ cargo xtask bdd run --area sketch --feature pattern-rectangular
 cargo xtask bdd run --area solid-model --feature extrude --scenario "blind"
 ```
 
+The command builds the application before the time limit of the first test
+starts. Set `OBK_BDD_BIN` to use an application that you built.
+
+To run one live test, give its name (or the start of its name) to `--test`. A
+name without a match is an error:
+
+```sh
+cargo xtask bdd run --test live_native_click
+cargo xtask bdd run --test live_native_click --compositor wayland-weston
+```
+
+Live tests use a private X11 display, and Lavapipe draws on it, because Xvfb has
+no DRI3 for a hardware driver. A direct `cargo test` or `nextest` run on the
+desktop of the user is refused: its clicks can go to other applications. Add
+`--desktop` to give the desktop to the test (it sets
+`OBK_BDD_USE_DESKTOP=1`). The display must have a window manager.
+
 Use `cargo xtask bdd steps` to find undefined or ambiguous steps without
-opening a window (`step-bindings.json` is written to a fresh report folder):
+opening a window. It prints each unbound and each ambiguous step, and it writes
+`step-bindings.json` to a fresh report folder:
 
 ```sh
 cargo xtask bdd steps --area sketch --feature pattern-rectangular
 cargo xtask bdd steps --area application
 ```
+
+The test `each_pinned_step_has_one_binding` in `crates/bdd` fails for a pinned
+step without a binding or with two. The list
+`crates/bdd/tests/pinned_step_bindings/known-missing.txt` has the steps that had
+no binding when the test was made. When you bind a step, remove its line and
+decrease `MAX_KNOWN_MISSING`; never add a line.
 
 A successful diagnostic only confirms that it wrote a valid report.
 Use the native benchmark to verify behavior.
@@ -214,7 +238,8 @@ and Python GI bindings first) and checks screen bounds on X11 or
 window-relative bounds on Wayland.
 
 For nested Weston runs (`--compositor wayland-weston`), the harness starts a
-private Weston compositor with `--debug` inside Xvfb, sets
+private Weston compositor with `--debug` inside Xvfb, thus XTest input goes
+through Weston to the application and `ydotool` is not necessary. It sets
 `OBK_BDD_WESTON_DEBUG` and `OBK_BDD_WESTON_NESTED_X11=1`, and tears down all
 processes on exit or signal. For perimeter-resize cursor tests, run
 `python3 tools/bdd/compositor/cursor_theme.py "$XCURSOR_PATH"`
@@ -293,6 +318,20 @@ scenario declarations marked blocked with their parser error. The checked-in
 `behavior-source-inventory.json` is a source inventory: its null milestone,
 owner, and receipt fields do not establish implementation or acceptance.
 Do not overwrite future behavior classifications with this raw inventory.
+
+## Scenarios without a check
+
+A step that calls `expect::not_implemented` fails always, because nobody wrote
+its check. `cargo xtask bdd report` shows these gaps for each area in
+`missing_checks` (#4405). To count them for one checkout, use:
+
+```sh
+cargo xtask scenario-checks "$OBK_BDD_ROOT"
+```
+
+`scenarios_without_a_check` counts the declarations with one such `Then` step or
+more. These scenarios cannot pass. `then_bindings_without_a_check` counts the
+step functions that need a check. Two areas can use the same binding.
 
 ## Feature-by-feature run inventory
 

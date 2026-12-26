@@ -7,7 +7,7 @@ const PICK_GAP: f32 = 8.;
 
 /// Place the mini toolbar near a projected face pick. Example: `near_pick(ui, request)`.
 pub(super) fn near_pick(ui: &Ui, request: &GuiFrameRequest) -> Option<([f32; 2], [f32; 2])> {
-    let point = request.commands.face_toolbar_anchor.as_ref()?.pixel;
+    let point = request.commands.face_toolbar_anchor?;
     let scale = request.layout_scale();
     let anchor = std::array::from_fn(|axis| point[axis] as f32 / scale[axis]);
     let display = ui.io().display_size;

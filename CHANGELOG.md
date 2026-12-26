@@ -4,6 +4,22 @@
 
 ### Added
 
+- **Part features.** Added panels for Derive, iMate, Simplify, Repair Bodies, Copy Object, Freeform Cylinder, Sphere, Torus and Face, Convert to Freeform, and the curve, primitive, untrim, and mesh surface tools. Made work features from the geometry of a part. Raised and engraved the letters of a sketch text with Emboss, permitted more than two closed profiles in a loft, moved flat faces with Move Face, and added a parting plane to drafts. Made the member table of an iPart editable and usable. Accepted a work plane as the mirror plane of a derived part (#4424)
+- **Part panels.** Showed the result of a panel in the view before OK. Added a direction, a second distance or angle, and an end and a taper for each side to Extrude and Revolve. Added a variable radius and selection by loop, feature, or solid to Fillet. Added a partial chamfer, a reference face, and a swap of the distances to Chamfer. Completed the options of Thicken, Sweep, and Emboss. Added presets for settings, kept the link of an expression, and marked in red a value that a command cannot use (#4425, #4432)
+- **Sketch.** Added the commands Precise Input with a triad and all coordinate modes, Format, Sketch Doctor, Region Properties, Create Block, Dimension Properties, Dimension Display, curvature combs, and Measure. Drew tangent arcs with the Line tool. Accepted a typed length, angle, and width in each step of a tool. Placed a dimension by a click, and used the place of its text to select what it measures. Added a style for each character of a text, and parameters in a text (#4426, #4430)
+- **3D sketch.** Added a ribbon tab and rows in the Model Browser for 3D sketches. Added the relation commands with their marks, curves on curved faces, and an equation curve with Cartesian, cylindrical, and spherical coordinates. Made the silhouette of a body from exact lines and circles, not from short facet lines (#4397, #4426, #4431)
+- **Live sketch API.** Added diameter, angle, and arc length to `sketch.addDimension`, and all kinds of the contract to `sketch.addConstraint`. Added Stretch and Scale as commands only, because the API does not define them for `sketch.transform` (#4396)
+- **Assembly.** Gave constraints and joints their own windows, and moved the components on their real geometry. Added windows for Drive with collision stop that names both components (#4398), Modify, Pattern Component, Copy and Mirror Components, Simplify, Bill of Materials, and Relationship Conflict Analysis. Added work planes, sketches, and machining features that belong to an assembly (#4380, #4378, #4391, #4428, #4433)
+- **Edit in place.** Edited a component in its assembly after a double click, on several levels, with Return, Return to Parent, and Return to Top (#4438)
+- **Drawing.** Made and changed views, dimensions, tables, notes, and leaders with clicks on the sheet. Permitted a different part or assembly in each view. Added stepped and half sections, breaks, break-outs, slices, crops, overlays, sketches in a view, baseline and ordinate dimensions and sets, formatted text, sheet formats, and copy and paste of a sheet. Read tables from CSV files (#4399, #4427, #4434)
+- **Display.** Drew solids with the display modes, edges, lights, and shadows of the API, and showed the highlight sets. Opened a drawing in its own native window, and arranged several document windows side by side (#4421, #4422, #4423)
+- **Add-ins.** Sent the key of a clicked plot point (#4412), and `addins.changed` at the start and the stop of an add-in (#4440). Drew the panels, dialogs, notices, toolbars, menu rows, gizmos, client graphics, and legends of an add-in, and let the user pick and drag them. Sent events, the selection, and `addins.callAutomation` to the add-ins. Removed the graphics of an add-in or an automation client from all open documents when it stops, and closed the file dialogs, prompts, balloon tips, and progress bars of a stopped add-in. Reported the face of a component when an add-in asked for a pick in an assembly (#4378) (#4387, #4389, #4411, #4415)
+- **Laser scans.** Kept attached point clouds in a part. Drew, clipped, and picked them in the view, and served `pointClouds.*` (#4390)
+- **Appearances.** Added the Appearance Browser, the Appearance Editor, and the Texture Editor (#4429)
+- **Import and export.** Made one body from each solid and each free surface shell of a STEP file, with the name in the file, and gave a warning for a file with both kinds (#4377). Exported 3MF, PLY, and assemblies with names and places, and added Export Objects to select what a part exports (#4392)
+- **Window.** Added custom themes, the marking menu that the user configures, project templates in New and on Home, six pages in Document Settings, and old versions of a saved file. Gave each option an effect, or refused it by name (#4394, #4395, #4422)
+- **Screen readers.** Gave names, values, and states to buttons, fields, lists, tree rows, menus, tabs, and dialogs, also in the own window of a drawing (#4404, #4421)
+- **Development.** Added `cargo xtask bdd run --test <name>` for one live test on a private display. Made input files of the scenarios from their description. Limited the steps that prove nothing, the functions of more than 20 lines, and the public functions without a docstring in the architecture check (#4401, #4402, #4406)
 - The panels of the surface tools use all their fields and the surfaces that you select. Before, many fields had no effect, and some tools always used the newest surfaces. A surface trim now follows its work plane and its sketch curve, `keepPositive` keeps the side that the normal points to, and Extend moves the selected edge (#4308)
 - The panels of the work planes, work axes, and work points make and edit real datums. Before, they reported success and made nothing. `workPlanes.create` refuses an offset or an angle that it cannot read, and `workPlanes.redefine` accepts new references. A number without a unit is in the units of the document (#4308)
 - A new feature of a rolled-back part goes to the End of Part marker. Before, it went behind the marker and was not computed (#4308)
@@ -58,16 +74,9 @@
 - Added Assembly Design customization for the Assemble ribbon. Listed unavailable targets and kept a clean draft open when Escape dismissed its target selector. (#3856)
 - Added a curvature comb and live density and scale settings for sketch ellipses. (#3995)
 - Added a saved, opt-in set of default multi-character command aliases to Keyboard customization. Reset its search and filters when reopening Customize and copied the full shortcut table in display order. (#3856)
-- Added Italic to the Sketch Text editor and kept Bold when applying it. (#3907)
+- Added Italic to the Sketch Text editor and kept Bold when applying it. Opened the editor for existing Sketch Text on a double-click of the glyph. Added Bold preview and editing for a full Sketch Text selection. Added stacked fractions to Format Text and preserved them in native sketches and named presets. Added five line-spacing modes to Format Text and retained the selected spacing in native sketch files. Added typed Sketch Text creation, editing, and queries for automation. Added paragraph bullets, numbering, and diameter-symbol insertion to Format Text. Preserved valid character-format ranges in native sketch files and sketch history. (#3907)
 - Included applied ribbon, Quick Access, keyboard, marking menu, and mini-toolbar state in Customize exports. (#3856)
-- Opened the editor for existing Sketch Text on a double-click of the glyph. (#3907)
 - Listed 2-D Drawing, 3D PDF, 3D PDF Export, and Z Parallel as unavailable commands that can be arranged in custom ribbon panels. (#3856)
-- Added Bold preview and editing for a full Sketch Text selection. (#3907)
-- Added stacked fractions to Format Text and preserved them in native sketches and named presets. (#3907)
-- Added five line-spacing modes to Format Text and retained the selected spacing in native sketch files. (#3907)
-- Added typed Sketch Text creation, editing, and queries for automation. (#3907)
-- Added paragraph bullets, numbering, and diameter-symbol insertion to Format Text. (#3907)
-- Preserved valid character-format ranges in native sketch files and sketch history. (#3907)
 - Added a saved Mini-Toolbar visibility option to the View ribbon. (#3897)
 - Add an exact best-fit certificate for explicit affine equations; sketch drag integration remains open. (#4171)
 - Draw midpoint lines with pointer or typed length and angle, including explicit point selection. (#4178)
@@ -209,6 +218,11 @@
 
 ### Changed
 
+- **Breaking for add-ins:** changed `sketchIndex` and the indexes of work planes, axes, and points from internal numbers to positions in their lists, as the contract says (#4437)
+- **Breaking for add-ins:** read the numbers of `sketch.addEntity` in centimeters, as the contract says (#4426)
+- Upgraded `Oblikovati.API` to v0.172.0, and all packages to their newest usable versions. Removed four yanked packages (#4378)
+- Named a pattern that the API makes in an assembly "Component Pattern N:1", and a revolved surface "RevolutionSrf" (#4428, #4425)
+- Saved a drawing without its model file, and named each view without curves in the save (#4434)
 - Updated the Martensite kernel to `v0.18.6`. It adds a 3MF reader and writer, which the application does not use yet (#4392), and corrects a deadlock of the thread launcher.
 - Rewrote the Application / Shell BDD steps (`184` files / `7,539` Cucumber step bindings) from `crates/bdd-legacy/tests/application/` into `crates/bdd/src/steps/shell/` against the live binary, retired `crates/bdd-legacy`, and unlocked `BddArea::Application` with `44` per-feature targets. About half of the `#[then]` steps check only generic liveness (ribbon, AccessKit tree, camera, or layout readable) and the `native_gui_loop` journeys and AT-SPI harnesses are not ported yet (#4307).
 - Moved the native dimension-overlap helper and the shared `sketch_fixtures` (`fixtures`, `fixtures_midpoint`, `fixtures_observation`, `fixtures_panels`) from `crates/bdd-legacy/tests/sketch/` to `crates/bdd-legacy/tests/application/`, because the remaining application suites still use them (#4306).
@@ -340,6 +354,12 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 
 ### Fixed
 
+- Kept the body solid after a fillet or a chamfer (#4379). Made the face keys, the facets, and the normals of a body agree (#4418, #4419). Gave each body its own keys after Combine with kept tools (#4414). Accepted cylinders, cones, spheres, tori, and the results of Booleans in base features (#4388, #4413)
+- Closed the loops of a plane section (#4416), and kept the holes of the body open in a section cap (#4400). Made drawing curves and sketch silhouettes from the exact B-rep, not from facets (#4397)
+- Imported STL files that have a point with more than 16 edges, and binary files with an empty header (#4417, #4420). Stopped an import with many flat triangles from blocking the window (#4410)
+- Cut to the correct side with an extrusion on an XZ sketch, and corrected the test files that kept the old direction (#4424)
+- Repaired Start 2D Sketch, and showed all the state that the host has in the window (#4439, #4393). Reported a refused command or shortcut at the start, and started with the other commands (#4422)
+- Repaired six live tests that failed after the merge of M50 (#4436), and built the application before the time limit of a live test started (#4406)
 - `parameters.set` changes text and Boolean parameters, and it obeys a value list (#4308)
 - A theme choice changes the new window and its sketch colors. `theme.list` and `theme.active` return the true themes with all their colors, and an unknown theme name is refused (#4308)
 - `workPlanes.list`, `workAxes.list`, and `workPoints.list` include the origin planes, axes, and center point, with their true visibility (#4308)
@@ -384,33 +404,17 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 - Aligned and outlined Fillet, Chamfer, Hole, Offset Plane, Move Bodies, and Shell inputs and fitted their panels to the property rows and footer. Kept the Hole depth label visible and showed Through all in the empty field. Fitted Offset Plane to its controls and wrapped validation messages. Gave Extrude a 10.00 mm default, outlined its numeric inputs, and gave its four direction buttons equal width. Made From and Termination dropdowns and aligned their reference selectors. Kept floating modeling properties inside the viewport during resize and improved Light theme contrast for disabled property actions and read-only Theme Editor values. (#4063)
 - Centered the active document and model state in the titlebar, separated the brand mark from Quick Access, and restyled the window controls. Labelled compact ribbon groups across all tabs, aligned the 28 px tab strip, and fitted expanded command rows to the flyout width. Matched the Tools Options and Sketch Create flyouts to the icon and row spacing of the other panels. (#4063)
 - Restyled the File and Home recent lists with type icons, dedicated pin space, and more room for filenames. Gave Home Recent aligned 14 px checkboxes, a shared Search and Clear field, scroll-end padding above the document tabs, and one date format for both timestamp columns at each width. Gave the File menu matching footer rows, an accent on the open tab and current Recent controls, and a popup shadow. Gave the default Model browser about a quarter of the workspace when space allowed. Preserved viewport space, active document tabs, and side dock minimums during resize. Enforced the viewport width limit during splitter drags, recentered the projection in the resized document area, and kept the chosen dock widths when reopening the app. Labelled compact 3D Model groups with icons and fitted all default groups across the minimum-width ribbon. Kept Get Started and Tools visible while Home covered an open Part, suspended its docks, and cleared its title and viewport telemetry until the Part returned. (#4063)
-- Kept Work Plane and Sketch dropdown arrows inside their command cells, filled the ribbon height with single-command buttons, and placed selector labels to the left of their controls. Aligned the Large and Text headings with their Ribbon Customization checkboxes. The full-width Name header sorts available commands, returns to the top, and keeps the selected command. Fitted small icon-only custom commands and their separators into the ribbon without reserving space for hidden labels. (#3856)
+- Kept Work Plane and Sketch dropdown arrows inside their command cells, filled the ribbon height with single-command buttons, and placed selector labels to the left of their controls. Aligned the Large and Text headings with their Ribbon Customization checkboxes. The full-width Name header sorts available commands, returns to the top, and keeps the selected command. Fitted small icon-only custom commands and their separators into the ribbon without reserving space for hidden labels. Enabled Page Up and Page Down in the staged ribbon command list. Moved keyboard focus to Add when pressing Tab from a selected available ribbon command. Drew the 3D Annotations icon at its configured size in custom ribbon panels. Enabled Offset from Plane in the Plane menu and as a separate ungrouped command. Added menu icons and kept Work Features compact after regrouping until the ribbon width changes. Resized both Customize command lists with the dialog and restored its default size on reopening. Added a saved Standard or Large button size for Shell in the Modify panel. Added Shell to the commands that can be pinned to Quick Access. (#3856)
+- Added Part, 2D Sketch, and 3D Sketch profiles plus staged style, overflow, and classic context preferences to Marking Menu customization. Matched the default Part slots to the published profile and kept Chamfer in its overflow. Preserved available ribbon command selections when switching targets and selected the separator when a source filter hid the selected command. Returned to Ribbon Customization with an error when importing invalid XML, preserving staged edits. Selected command rows on secondary click in both Ribbon Customization lists. Selected the clicked face when a viewport right-click dismisses the ribbon panel selector, and showed its mini toolbar. Kept the unpinned Modify title strip available while its panel is hidden in the direct selector, and fixed closing the selector with its own button. Kept the active ribbon tab selected when opening the context menu on an inactive tab. Kept clicks on Home, Customize, Options, and the ribbon display menu working while the panel selector is open. Made the ribbon display control switch between full and tabs-only display in one click while the selector is open. (#3856)
+- Kept the Sketch Create title's Ribbon Appearance submenu open when Escape is pressed. Completed the floating Part ribbon group list and closed the Notes pane when switching tabs. Kept Finish Sketch directly visible in the Exit group when the ribbon is docked at a side. Highlighted active groups on side and floating ribbons and listed Slot, Draft, and Thread as disabled in Modify. Kept expanded ribbon commands open while their docking menu is in use. Closed unpinned expansions after panel visibility changes from their title menu. Preserved sketch selection when opening a point context menu. Disabled sketch marking-menu commands while a transaction is open. Made Escape from the ribbon target selector discard the pending customization. (#3856)
+- Included User Commands in Show Panels in the ribbon context menu and limited the Part Tools checklist to built-in panels. Added a missing-file warning and filename recovery to ribbon settings import. Fixed ribbon customization to keep display options per command and restore them after a staged removal. Kept reversed ribbon customization edits pending until Apply or Cancel. Fixed Escape in ribbon customization to discard pending edits without cancelling the active sketch. (#3856)
 - Kept long tab labels readable when the ribbon is docked on either side. Used the full height of the floating ribbon for its scrollable command groups. (#3860)
 - Allowed the only attached drawing to open in its own window, with Home in the main window. (#3900)
 - Wrapped long project names in the Projects dialog. (#3899)
 - Restored the template gallery's left edge when keyboard navigation reaches the first tile. Kept the saved template selection when the startup project loads after Home. (#3899)
-- Enabled Page Up and Page Down in the staged ribbon command list. (#3856)
-- Moved keyboard focus to Add when pressing Tab from a selected available ribbon command. (#3856)
-- Drew the 3D Annotations icon at its configured size in custom ribbon panels. (#3856)
-- Enabled Offset from Plane in the Plane menu and as a separate ungrouped command. Added menu icons and kept Work Features compact after regrouping until the ribbon width changes. (#3856)
-- Resized both Customize command lists with the dialog and restored its default size on reopening. (#3856)
-- Added a saved Standard or Large button size for Shell in the Modify panel. (#3856)
-- Added Shell to the commands that can be pinned to Quick Access. (#3856)
-- Added Part, 2D Sketch, and 3D Sketch profiles plus staged style, overflow, and classic context preferences to Marking Menu customization. Matched the default Part slots to the published profile and kept Chamfer in its overflow. (#3856)
 - Kept the entire Add Separator label visible in the Quick Access context menu and displayed icons for the Extrude and Print shortcuts. (#3955)
-- Preserved available ribbon command selections when switching targets and selected the separator when a source filter hid the selected command. (#3856)
-- Returned to Ribbon Customization with an error when importing invalid XML, preserving staged edits. (#3856)
-- Selected command rows on secondary click in both Ribbon Customization lists. (#3856)
 - Stored literal Extrude distances as built-in feature parameters so the model-state table could edit them per member. (#4119)
-- Selected the clicked face when a viewport right-click dismisses the ribbon panel selector, and showed its mini toolbar. (#3856)
-- Kept the unpinned Modify title strip available while its panel is hidden in the direct selector, and fixed closing the selector with its own button. (#3856)
-- Kept the active ribbon tab selected when opening the context menu on an inactive tab. (#3856)
 - Reported the supported version range when a document contains an unsupported work geometry recipe. (#4184)
-- Kept clicks on Home, Customize, Options, and the ribbon display menu working while the panel selector is open. Made the ribbon display control switch between full and tabs-only display in one click while the selector is open. (#3856)
-- Kept the Sketch Create title's Ribbon Appearance submenu open when Escape is pressed. (#3856)
-- Completed the floating Part ribbon group list and closed the Notes pane when switching tabs. (#3856)
-- Kept Finish Sketch directly visible in the Exit group when the ribbon is docked at a side. (#3856)
-- Highlighted active groups on side and floating ribbons and listed Slot, Draft, and Thread as disabled in Modify. (#3856)
 - Kept the desktop responsive when a resize clips a dock tab bar. (#3860)
 - Kept the Cargo workspace and repository checks running when the BDD ledger failed, and reported all failed stages. (#3860)
 - Canceled superseded Rust CI runs on the same branch or pull request so the latest checks can start sooner. (#3860)
@@ -420,8 +424,7 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 - Kept Home Recent sort headings and direction marks visible beside the asset dock. (#3898)
 - Showed complete calendar dates in compact Home Recent columns and full timestamps on hover. (#3898)
 - Restored Ready after closing the Rotate at Angle dialog. (#3872)
-- Restored installed Tahoma and the inherited color swatch when starting Sketch Text without a preset. (#3907)
-- Kept a modified Sketch Text linked to its named preset when reopening the editor or changing the preset name. (#3907)
+- Restored installed Tahoma and the inherited color swatch when starting Sketch Text without a preset. Kept a modified Sketch Text linked to its named preset when reopening the editor or changing the preset name. (#3907)
 - Restored the panel-add control after the last browser tab closes and activated the tab selected from its menu. (#3897)
 - Kept Add to Custom Colors above the scrollbar when the expanded Geometry Properties color picker fits the display. (#3896)
 - Animated ViewCube turns when the animated transitions option is enabled. Kept a single hover highlight across every visible side of a shared edge or corner. Added typed camera reads and writes for the active or addressed document window. Fixed argument-free camera reads from the typed Rust client. (#3961)
@@ -478,22 +481,13 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 - Kept the model inside the document area when using Home or Fit with docked panels. (#3872)
 - Selected a ribbon tab on the click that dismisses its context menu.
 - Closed unpinned ribbon expansions when Escape dismisses their title menu.
-- Kept expanded ribbon commands open while their docking menu is in use. Closed unpinned expansions after panel visibility changes from their title menu. (#3856)
 - Kept the ribbon docking submenu closed after Escape until it is opened again.
 - Made the default ribbon display control toggle between full and tabs-only modes.
 - Made Precise Input show coordinates and the triad for the selected reference mode.
 - Resolved API dimension Drive expressions once, as in the Go host, while keeping desktop formulas live.
 - Kept selected sketch geometry at the requested transform, and refused moves blocked by constraints.
 - Kept geometric constraint tools active for repeated selections and restored Coincident prompts.
-- Preserved sketch selection when opening a point context menu. (#3856)
-- Disabled sketch marking-menu commands while a transaction is open. (#3856)
-- Made Escape from the ribbon target selector discard the pending customization. (#3856)
 - Kept origin-plane labels inside the clickable workspace when starting a sketch. (#3857)
-- Included User Commands in Show Panels in the ribbon context menu and limited the Part Tools checklist to built-in panels. (#3856)
-- Added a missing-file warning and filename recovery to ribbon settings import. (#3856)
-- Fixed ribbon customization to keep display options per command and restore them after a staged removal. (#3856)
-- Kept reversed ribbon customization edits pending until Apply or Cancel. (#3856)
-- Fixed Escape in ribbon customization to discard pending edits without cancelling the active sketch. (#3856)
 - Show the model's reason when a sketch dimension value is refused. (#3855)
 - Reject driving dimension values that fail the sketch constraint's target checks, including a zero radius, before saving the edit. (#3855)
 - Resolved viewport body colors from document and catalog appearances. (#3859)

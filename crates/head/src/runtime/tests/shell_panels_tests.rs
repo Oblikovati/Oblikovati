@@ -205,10 +205,12 @@ fn verify_doc_and_project_shell_panels(rt: &mut DesktopRuntime<MemoryDocumentFil
     commit_text(rt, K::Projects, "project_name", "EngineProject");
     assert_eq!(rt.workspace().project().name(), "EngineProject");
     commit_choice(rt, K::DocumentSettings, "length_unit", "cm");
-    assert_eq!(
-        rt.workspace().preferences().options.default_length_unit,
-        "cm"
-    );
+    rt.refresh_document_projection();
+    let units = rt.build_frame_commands().document_units;
+    assert_eq!(units.expect("units of the document").length_unit, "cm");
+    // The settings of one document do not change the units of the next document.
+    let options = &rt.workspace().preferences().options;
+    assert_eq!(options.default_length_unit, "mm");
 }
 
 fn verify_customization_and_theme_shell_panels(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {

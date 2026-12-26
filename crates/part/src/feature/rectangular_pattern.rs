@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Authored feature grid whose occurrence identities survive replay (v1 + v2 #3918).
 pub mod options;
-#[cfg(test)]
 pub use options::{
-    IrregularPatternDistance, PatternBoundaryOptions, PatternCreationMethod, PatternPointRef,
-};
-pub use options::{
-    PatternBoundaryInclusion, PatternDirectionRef, PatternTargetMode, RectangularDistribution,
-    RectangularPatternOptions,
+    IrregularPatternDistance, PatternBoundaryInclusion, PatternBoundaryOptions,
+    PatternCreationMethod, PatternDirectionRef, PatternPointRef, PatternTargetMode,
+    RectangularDistribution, RectangularPatternOptions,
 };
 
 use super::extrusion_pattern::ExtrusionPatternOccurrence;
@@ -116,6 +113,11 @@ impl RectangularPatternDefinition {
             }
         }
         Ok(occurrences)
+    }
+
+    /// The distance (cm) of a cell from the seed along one direction. Example: `definition.distance_along(0, [1, 0])`.
+    pub(crate) fn distance_along(&self, axis: usize, cell: [i64; 2]) -> f64 {
+        crate::vec3::norm(self.axis_displacement(axis, cell))
     }
 
     fn axis_displacement(&self, axis: usize, offset: [i64; 2]) -> [f64; 3] {

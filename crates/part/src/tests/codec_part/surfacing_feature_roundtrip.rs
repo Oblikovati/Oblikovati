@@ -248,6 +248,7 @@ fn step7b_remaining_surfacing_features_round_trip_in_opd() {
             SurfacingOperation::UntrimSurface {
                 body: Box::new(trimmed),
                 face_index: 0,
+                last_only: false,
             },
         ),
         (

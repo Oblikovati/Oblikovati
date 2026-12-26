@@ -33,19 +33,26 @@ fn circular_flyouts_dispatch_both_choices_at_both_scales() {
     }
 }
 
+/// The places of the button Circle, of its arrow, and of the second row of the open list.
+fn circle_places(engine: &mut GuiFrameEngine, request: &mut GuiFrameRequest) -> [[f32; 2]; 3] {
+    let [x, y] = ribbon_caption(engine, request, "Circle", false);
+    [[x, y], [x + 55., y], [x + 115., y + 30.]]
+}
+
 #[test]
 fn circular_flyouts_refuse_transactions_and_stale_open_choices() {
     let (mut engine, mut request) = circular_ribbon_fixture(1.);
+    let [circle, arrow, row] = circle_places(&mut engine, &mut request);
     request.commands.transaction_open = true;
-    assert!(click_ribbon(&mut engine, &mut request, [240., 68.]).is_empty());
-    assert!(click_ribbon(&mut engine, &mut request, [300., 98.]).is_empty());
+    assert!(click_ribbon(&mut engine, &mut request, arrow).is_empty());
+    assert!(click_ribbon(&mut engine, &mut request, row).is_empty());
     request.commands.transaction_open = false;
-    assert!(click_ribbon(&mut engine, &mut request, [240., 68.]).is_empty());
+    assert!(click_ribbon(&mut engine, &mut request, arrow).is_empty());
     request.commands.transaction_open = true;
     settle_ribbon(&mut engine, &mut request);
-    assert!(click_ribbon(&mut engine, &mut request, [300., 98.]).is_empty());
+    assert!(click_ribbon(&mut engine, &mut request, row).is_empty());
     request.commands.transaction_open = false;
-    expect_ribbon(&mut engine, &mut request, [180., 68.], Place(Tool::Circle));
+    expect_ribbon(&mut engine, &mut request, circle, Place(Tool::Circle));
 }
 
 #[test]
@@ -65,12 +72,13 @@ fn circular_primary_menu_choices_preserve_the_original_commands() {
 #[test]
 fn a_context_change_retires_the_circular_menu_without_dispatch() {
     let (mut engine, mut request) = circular_ribbon_fixture(1.);
-    assert!(click_ribbon(&mut engine, &mut request, [240., 68.]).is_empty());
+    let [circle, arrow, _] = circle_places(&mut engine, &mut request);
+    assert!(click_ribbon(&mut engine, &mut request, arrow).is_empty());
     request.commands.authoring = GuiAuthoringContext::Part;
     assert!(settle_ribbon(&mut engine, &mut request).is_empty());
     request.commands.authoring = GuiAuthoringContext::Sketch;
     settle_ribbon(&mut engine, &mut request);
-    expect_ribbon(&mut engine, &mut request, [180., 68.], Place(Tool::Circle));
+    expect_ribbon(&mut engine, &mut request, circle, Place(Tool::Circle));
 }
 
 #[test]

@@ -21,17 +21,18 @@ all = "warn"
 
 [dependencies]
 cucumber = { version = "=0.23.0", features = ["output-json", "output-junit"] }
-futures = "=0.3.32"
+futures = "=0.3.34"
 oblikovati-api.workspace = true
-png = "=0.17.16"
+png = "=0.18.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sha2 = "0.10"
+sha2 = "=0.11.3"
 tempfile = "=3.27.0"
+zip = { version = "=9.10.1", default-features = false }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-x11rb = { version = "=0.14.0", features = ["xtest", "xfixes"] }
+x11rb = { version = "=0.14.0", features = ["res", "xtest", "xfixes"] }
 
 [dev-dependencies]
-base64 = "=0.22.1"
+base64 = "=0.23.1"
 ed25519-dalek = "3"

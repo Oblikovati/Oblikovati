@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Monitor benchmark inputs without treating discovery as scenario acceptance.
+mod checks;
 mod ledger;
 mod source;
+use crate::archguard::unchecked_steps::UncheckedSteps;
 use crate::process::BuildResult;
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 use source::{NativeScenarioSource, ScenarioSource};
 use std::path::Path;
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -54,6 +55,18 @@ pub(crate) fn print_local_ledger(root: &Path) -> BuildResult<()> {
     );
     Ok(())
 }
+/// Print the scenarios and the `#[then]` bindings without a check for each area of `root` (#4405).
+/// Example: `print_checks(Path::new("features-checkout"), Path::new("crates/bdd"))?`.
+pub(crate) fn print_checks(root: &Path, crate_dir: &Path) -> BuildResult<()> {
+    let unchecked = UncheckedSteps::read(crate_dir)?;
+    let report = checks::check_report(root, &mut NativeScenarioSource, &unchecked)?;
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&report)
+            .map_err(|cause| format!("scenario checks: expected JSON: {cause}"))?
+    );
+    Ok(())
+}
 pub(crate) fn print_inventory(root: &Path) -> BuildResult<()> {
     let inventory = scan(root, &mut NativeScenarioSource)?;
     println!(
@@ -92,21 +105,26 @@ fn describe(
                 .ok_or_else(|| format!("scenario path {path:?}: expected UTF-8 components"))
         })
         .collect::<BuildResult<_>>()?;
-    if components.len() != 4
-        || components[0] != "features"
-        || path.extension().and_then(|extension| extension.to_str()) != Some("feature")
-    {
-        return Err(format!(
-            "scenario path {relative:?}: expected features/<area>/<feature>/<name>.feature"
-        ));
-    }
+    let (area, feature) = area_and_feature(&components).ok_or_else(|| {
+        format!("scenario path {relative:?}: expected features/<area>/[<feature>/]<name>.feature")
+    })?;
     let bytes = source.read(path)?;
     Ok(ScenarioFeatureSource {
         path: components.join("/"),
-        area: components[1].into(),
-        feature: components[2].into(),
-        sha256: format!("{:x}", Sha256::digest(bytes)),
+        area: area.into(),
+        feature: feature.into(),
+        sha256: crate::digest_text::sha256_hex(bytes),
     })
+}
+/// A file directly in an area, such as `advanced-surfacing/integration.feature`, uses the functions
+/// of many features; its name is its feature.
+fn area_and_feature<'a>(components: &[&'a str]) -> Option<(&'a str, &'a str)> {
+    let name = components.last()?.strip_suffix(".feature")?;
+    match components {
+        ["features", area, _] => Some((area, name)),
+        ["features", area, feature, _] => Some((area, feature)),
+        _ => None,
+    }
 }
 #[cfg(test)]
 #[path = "inventory_tests.rs"]

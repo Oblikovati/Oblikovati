@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::{
-    PlanarSplineDefinition, PlanarSplineSample,
+    kernel::{PlanarSplineDefinition, PlanarSplineSample},
     tests::legacy::planar_spline::evaluate_planar_spline,
 };
 fn definition(kind: u8, scale: f64) -> PlanarSplineDefinition {

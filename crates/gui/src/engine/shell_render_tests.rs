@@ -167,22 +167,73 @@ fn ribbon_renders_every_active_tab_appearance_and_placement() {
     }
 }
 
+/// The band at the top told "Ribbon" also when the ribbon was at a side (#4404).
+#[test]
+fn the_ribbon_tells_its_own_place_and_tabs() {
+    let mut engine = GuiFrameEngine::new().unwrap();
+    let request = base_request(DOCUMENT_PART, crate::GuiAuthoringContext::Part);
+    engine.ribbon.select_tab(RibbonTab::Model);
+    for placement in [
+        RibbonPlacement::Top,
+        RibbonPlacement::Left,
+        RibbonPlacement::Right,
+        RibbonPlacement::Floating,
+    ] {
+        engine.ribbon.display.placement = placement;
+        let _ = engine.frame(&request).unwrap();
+        let widgets = engine.frame(&request).unwrap().accessible_widgets;
+        let named = |role, label: &str| {
+            let it = widgets
+                .iter()
+                .filter(|it| it.role == role && it.label == label);
+            it.map(|it| it.bounds).collect::<Vec<_>>()
+        };
+        let ribbon = named(crate::GuiAccessibleRole::Toolbar, "Ribbon");
+        let [[left, top, right, bottom]] = ribbon[..] else {
+            panic!("{placement:?}: expected one ribbon, got {ribbon:?}");
+        };
+        let [[x, y, ..]] = named(crate::GuiAccessibleRole::Tab, "Sketch")[..] else {
+            panic!("{placement:?}: expected one Sketch tab");
+        };
+        assert!(
+            left <= x && x < right && top <= y && y < bottom,
+            "{placement:?}"
+        );
+        assert_eq!(
+            right - left > bottom - top,
+            placement == RibbonPlacement::Top
+        );
+    }
+}
+
+/// A command can have the name of its panel, thus the small button has its own name (#4404).
+#[test]
+fn a_small_panel_button_tells_its_panel() {
+    let mut engine = GuiFrameEngine::new().unwrap();
+    let request = base_request(DOCUMENT_PART, crate::GuiAuthoringContext::Part);
+    engine.ribbon.select_tab(RibbonTab::Model);
+    engine.ribbon.display.placement = RibbonPlacement::Left;
+    let _ = engine.frame(&request).unwrap();
+    let widgets = engine.frame(&request).unwrap().accessible_widgets;
+    let names = widgets.iter().map(|it| &*it.label).collect::<Vec<_>>();
+    assert!(names.contains(&"Modify panel"), "got {names:?}");
+}
+
 #[test]
 fn ribbon_customization_and_application_options_render_headlessly() {
     let mut engine = GuiFrameEngine::new().unwrap();
     let mut req = base_request(DOCUMENT_PART, crate::GuiAuthoringContext::Part);
-    req.commands.marking_menus = Some(oblikovati_command_core::MarkingMenus::default());
+    req.commands.marking_menus = Some(Default::default());
     req.commands.part_options = Some(oblikovati_command_core::PartApplicationOptions::default());
     req.commands.sketch_options =
         Some(oblikovati_command_core::SketchApplicationOptions::default());
 
     engine.ribbon.customization.open(RibbonTab::Model);
     engine.preferences.request();
-    engine.command_bar.open();
+    engine.command_window_mut().set_open(true);
     engine.history_browser.open();
     engine.selection_filter.open();
     engine.parameter_editor.set_open(true);
-    engine.workspace.tool_visibility.command_bar = true;
     engine.workspace.tool_visibility.history = true;
     engine.workspace.tool_visibility.selection_filter = true;
     engine.workspace.tool_visibility.parameters = true;
@@ -208,8 +259,34 @@ fn declarative_drawing_panels_build_specs_and_round_trip_command_ids() {
             let spec = kind.default_panel_spec(mode);
             assert!(!spec.title.is_empty());
             // The drawing slices own the controls of the view panels; the others have none there.
-            let has_fallback = matches!(kind, Kind::Sheet | Kind::Dimension | Kind::Table);
+            let has_fallback = kind == Kind::Sheet;
             assert_eq!(!spec.sections.is_empty(), has_fallback, "{kind:?}");
         }
     }
+}
+
+/// ImGui draws the tabs of the panels, thus no name told a user where the browser is (#4404).
+#[test]
+fn the_tabs_of_the_panels_tell_their_name_and_which_one_is_in_front() {
+    use crate::application::workspace_layout::panel_tabs::DockPanel;
+    let mut engine = GuiFrameEngine::new().unwrap();
+    let mut request = base_request(DOCUMENT_PART, crate::GuiAuthoringContext::Part);
+    request.commands.browser = Some(Default::default());
+    let _ = engine.frame(&request).unwrap();
+    engine.workspace.panels.open_panel(DockPanel::Log);
+    for _ in 0..3 {
+        let _ = engine.frame(&request).unwrap();
+    }
+    let widgets = engine.frame(&request).unwrap().accessible_widgets;
+    let tab = |name: &str| {
+        let is_tab = |it: &&crate::GuiAccessibleWidget| {
+            it.role == crate::GuiAccessibleRole::Tab && it.label == name
+        };
+        let found: Vec<_> = widgets.iter().filter(is_tab).collect();
+        assert_eq!(found.len(), 1, "{name}: expected one tab, got {found:?}");
+        (found[0].checked, found[0].bounds)
+    };
+    let [(model, left), (log, right)] = ["Model", "Log"].map(tab);
+    assert_eq!([model, log], [Some(false), Some(true)]);
+    assert!(left[2] <= right[0] + 1., "{left:?} {right:?}");
 }

@@ -9,11 +9,12 @@ use super::{
     table_count,
 };
 use crate::{
-    steps::drawing::{
-        helpers::click_menu_item_live,
-        helpers::{
-            assert_widget_absent, click_widget_live, refresh_drawing_state, wait_for_widget,
+    steps::{
+        drawing::helpers::{
+            assert_widget_absent, click_menu_item_live, click_widget_live, refresh_drawing_state,
+            wait_for_widget,
         },
+        expect,
     },
     world::BddWorld,
 };
@@ -40,7 +41,7 @@ fn format_col_offers_basics(world: &mut BddWorld) {
 
 #[then("Use Default Formatting is selected")]
 fn use_default_formatting_selected(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Use Default Formatting");
+    expect::radio_chosen(world, "Use Default Formatting");
 }
 
 #[then("the unit-format controls are disabled")]
@@ -72,8 +73,8 @@ fn unit_format_controls_available(world: &mut BddWorld) {
 
 #[then("the captured selection shows Length with inches")]
 fn captured_selection_length_inches(world: &mut BddWorld) {
-    assert_widget_enabled(world, "Unit Type", true);
-    assert_widget_enabled(world, "Units", true);
+    expect::field_value(world, "Unit Type", "Length");
+    expect::field_value(world, "Units", "inches");
 }
 
 #[given("the user opens Format Column for the first column and selects Apply Units Formatting")]
@@ -125,7 +126,7 @@ fn choose_fraction_horizontal(world: &mut BddWorld) {
 
 #[then("Precision shows a fractional selection")]
 fn precision_shows_fractional(world: &mut BddWorld) {
-    assert_widget_enabled(world, "Precision", true);
+    expect::field_value(world, "Precision", "1/16");
 }
 
 #[then("Fractional Text Scale is enabled")]
@@ -170,17 +171,18 @@ fn choose_millimeters(world: &mut BddWorld) {
 
 #[then("Units shows millimeters")]
 fn units_shows_mm(world: &mut BddWorld) {
-    assert_widget_enabled(world, "Units", true);
+    expect::field_value(world, "Units", "millimeters");
 }
 
 #[then("Format changes to Decimal and is disabled")]
 fn format_decimal_disabled(world: &mut BddWorld) {
+    expect::field_value(world, "Format", "Decimal");
     assert_widget_enabled(world, "Format", false);
 }
 
 #[then("Precision shows a decimal selection")]
 fn precision_shows_decimal(world: &mut BddWorld) {
-    assert_widget_enabled(world, "Precision", true);
+    expect::field_value(world, "Precision", "0.12");
 }
 
 #[then("Fractional Text Scale is disabled")]
@@ -219,7 +221,7 @@ fn export_dialog_opens(world: &mut BddWorld) {
 
 #[then("the format list offers XLSX, XLSM, XLS, tab-delimited TXT and comma-delimited CSV")]
 fn export_format_list(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Save as type");
+    let _ = click_widget_live(world, "Files of type");
     for label in [
         "Excel Workbook (*.xlsx)",
         "Excel Macro-Enabled Workbook (*.xlsm)",
@@ -239,7 +241,7 @@ fn workbook_table_name_enabled(world: &mut BddWorld) {
 #[when("I select CSV")]
 fn select_csv_export(world: &mut BddWorld) {
     if world.find_widget("CSV (Comma delimited) (*.csv)").is_err() {
-        let _ = click_widget_live(world, "Save as type");
+        let _ = click_widget_live(world, "Files of type");
     }
     click_menu_item_live(world, "CSV (Comma delimited) (*.csv)");
 }
@@ -290,6 +292,8 @@ fn export_options_lists_4_cols(world: &mut BddWorld) {
         y4 < y3,
         "expected Column 4 before Column 3 in export options"
     );
+    let columns = ["Column 1", "Column 2", "Column 3", "Column 4"];
+    expect::widget_checked(world, &columns, true);
 }
 
 #[then("it shows formatting choices, a starting cell and a template field")]

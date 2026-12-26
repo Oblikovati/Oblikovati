@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
     DrawingBreakOutSpec, DrawingBreakSpec, DrawingCropSpec, DrawingDetailSpec, DrawingError,
-    DrawingOverlaySpec, DrawingSectionSpec, DrawingSliceSpec, DrawingViewSketchSpec, break_out,
-    crop_view, overlay_view, slice_view, spelling, validation::require_label,
+    DrawingOverlaySpec, DrawingSectionSpec, DrawingSliceSpec, DrawingTextStyleRun,
+    DrawingViewSketchSpec, break_out, crop_view, overlay_view, slice_view, spelling,
+    validation::require_label,
 };
 use oblikovati_api::types::{
     BaseViewOrientation, DRAWING_VIEW_AUXILIARY, DRAWING_VIEW_BASE, DRAWING_VIEW_BREAK,
@@ -37,7 +38,8 @@ fn format_ratio_number(value: f64) -> String {
 
 #[path = "auxiliary.rs"]
 mod auxiliary;
-pub use auxiliary::{AuxiliaryProjectionFrame, auxiliary_frame_from_parent_edge};
+pub use auxiliary::AuxiliaryProjectionFrame;
+pub(crate) use auxiliary::auxiliary_frame_from_parent_edge;
 
 /// Editable fields for updating an existing base view definition.
 #[derive(Default)]
@@ -81,7 +83,10 @@ pub struct DrawingBaseViewDefinition {
     #[serde(default, skip_serializing_if = "is_zero")]
     pub rotation_deg: f64,
     #[serde(default, skip_serializing_if = "String::is_empty")]
-    label_text: String,
+    pub(super) label_text: String,
+    /// The pieces of the caption that are bold or italic; empty when all of it is upright.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) label_runs: Vec<DrawingTextStyleRun>,
     #[serde(default, skip_serializing_if = "is_false")]
     hide_label: bool,
     #[serde(default, skip_serializing_if = "is_false")]
@@ -136,6 +141,12 @@ pub struct DrawingBaseViewDefinition {
     pub alignment: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub justification: Option<String>,
+    /// The model point, in centimetres, in the middle of a view that is fixed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fixed_center_cm: Option<[f64; 3]>,
+    /// The view keeps its direction when the user turns the base view.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub independent_orientation: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub draft_size_mm: Option<[f64; 2]>,
 }
@@ -157,6 +168,7 @@ impl DrawingBaseViewDefinition {
             center_y_mm: center[1],
             rotation_deg: 0.,
             label_text: String::new(),
+            label_runs: Vec::new(),
             hide_label: false,
             hide_name: false,
             hide_scale: false,
@@ -184,6 +196,8 @@ impl DrawingBaseViewDefinition {
             aligned_to: None,
             alignment: None,
             justification: None,
+            fixed_center_cm: None,
+            independent_orientation: false,
             draft_size_mm: None,
         };
         view.validate()?;
@@ -272,25 +286,22 @@ impl DrawingBaseViewDefinition {
         views: &'a [Self],
         default_reference: &'a str,
     ) -> &'a str {
-        let own = self
-            .model_reference
-            .as_deref()
-            .or(self.source_model.as_deref())
-            .filter(|r| !r.is_empty());
-        if let Some(reference) = own {
-            return reference;
+        let mut view = self;
+        // A loop of parents ends after as many steps as the sheet has views.
+        for _ in 0..=views.len() {
+            let own = view
+                .model_reference
+                .as_deref()
+                .or(view.source_model.as_deref());
+            if let Some(reference) = own.filter(|name| !name.is_empty()) {
+                return reference;
+            }
+            let parent = view.parent_view.as_deref();
+            let parent = parent.and_then(|name| views.iter().find(|one| one.name == name));
+            let Some(parent) = parent else { break };
+            view = parent;
         }
-        self.parent_view
-            .as_deref()
-            .and_then(|parent_name| views.iter().find(|c| c.name == parent_name))
-            .and_then(|parent| {
-                parent
-                    .model_reference
-                    .as_deref()
-                    .or(parent.source_model.as_deref())
-            })
-            .filter(|r| !r.is_empty())
-            .unwrap_or(default_reference)
+        default_reference
     }
     /// Resolve `FROM_BASE_VIEW_STYLE` against the sheet's views.
     pub fn resolved_style(&self, views: &[Self]) -> DrawingViewStyle {
@@ -310,32 +321,6 @@ impl DrawingBaseViewDefinition {
         self.require_view_measurements()?;
         self.validate_label(&self.label_text, self.label_position_mm())
     }
-    /// Compose the visible caption from its override or enabled default components.
-    pub fn label(&self) -> String {
-        if self.hide_label {
-            return String::new();
-        }
-        if !self.label_text.is_empty() {
-            return self.label_text.clone();
-        }
-        let title = if self.kind == DRAWING_VIEW_DETAIL {
-            format!("DETAIL {}", self.display_identifier())
-        } else if self.kind == DRAWING_VIEW_SECTION {
-            let id = self.display_identifier();
-            format!("SECTION {id}-{id}")
-        } else if self.kind == DRAWING_VIEW_PROJECTED && self.alignment_broken {
-            let callout = self.alignment_callout.as_deref().unwrap_or("A");
-            format!("VIEW {callout}-{callout}")
-        } else {
-            self.name.clone()
-        };
-        match (self.show_name(), self.show_scale()) {
-            (true, true) => format!("{title}  SCALE {}", format_scale(self.scale)),
-            (true, false) => title,
-            (false, true) => format!("SCALE {}", format_scale(self.scale)),
-            (false, false) => String::new(),
-        }
-    }
     pub fn show_label(&self) -> bool {
         !self.hide_label
     }
@@ -353,7 +338,7 @@ impl DrawingBaseViewDefinition {
         let position = edit.position_mm.unwrap_or_else(|| self.label_position_mm());
         self.validate_label(edit.text.unwrap_or(&self.label_text), position)?;
         if let Some(text) = edit.text {
-            self.label_text = text.into();
+            self.write_label(text);
         }
         self.hide_label = !edit.show_label.unwrap_or_else(|| self.show_label());
         self.hide_name = !edit.show_name.unwrap_or_else(|| self.show_name());

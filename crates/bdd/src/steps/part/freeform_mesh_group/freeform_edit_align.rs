@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Edit Form and Align Form (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::select_refs,
@@ -161,8 +162,8 @@ fn ff_align_form_when_yz_plane_selected(world: &mut BddWorld) {
 }
 
 #[then("a preview appears and OK becomes available")]
-fn ff_align_form_then_preview_appears_and_ok_available(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn ff_align_form_then_preview_appears_and_ok_available(_world: &mut BddWorld) {
+    expect::not_implemented("a preview appears and OK becomes available");
 }
 
 #[then("the dialog closes and the form is visibly repositioned")]

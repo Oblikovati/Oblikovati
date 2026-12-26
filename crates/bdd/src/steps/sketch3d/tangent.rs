@@ -63,17 +63,16 @@ fn click_command_search_and_type_tangent(world: &mut BddWorld) {
 }
 
 #[then("the first visible result is \"Tangent\" under \"3D Sketch > Constrain > Tangent\"")]
-#[then("two further visible results are named \"Tangent to Surface and Parallel to Plane\"")]
 #[then("one further result path begins with \"3D Sketch > Work Features\"")]
 #[then("another further result path begins with \"3D Model > Work Features\"")]
-fn tangent_search_results(world: &mut BddWorld) {
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|h| h.contains("Tangent"))
-    );
+fn tangent_search_results(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
+}
+
+#[then("two further visible results are named \"Tangent to Surface and Parallel to Plane\"")]
+fn two_tangent_plane_results(world: &mut BddWorld) {
+    let name = "Tangent to Surface and Parallel to Plane";
+    super::command_search::rows_with_name(world, name, 2);
 }
 
 #[given("3D Sketch1 is active and the control-vertex spline is connected to the line")]
@@ -98,16 +97,22 @@ fn status_prompt_select_spline(world: &mut BddWorld) {
     assert_status_contains(world, "Select spline");
 }
 
+/// The middle of the curve: three control points give a curve of degree 2, and its middle is
+/// (P0 + 2 P1 + P2) / 4.
 #[when("the user clicks the spline")]
+fn click_the_spline(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_3d_point(world, [-4.0, 0.75, 0.25]);
+}
+
 #[when("the user clicks the connected line")]
-fn click_tangent_viewport_curve(world: &mut BddWorld) {
-    super::shared_live::click_viewport_offset(world, 0, 0);
+fn click_the_connected_line(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_nth_entity(world, "line", 0);
 }
 
 #[then("the spline is highlighted blue")]
 #[then("the selected spline remains highlighted green")]
 fn tangent_spline_highlight_frame(world: &mut BddWorld) {
-    capture_and_verify_vulkan_frame(world, "tangent-spline-highlight");
+    super::pick_colour::is_highlighted(world);
 }
 
 #[then("the status prompt reads \"Select connected curve\"")]

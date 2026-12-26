@@ -1,78 +1,123 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Clean `Workspace`-backed `DesktopRuntime` coordinating `Workspace`, `GuiFrameEngine`,
-//! `KeyboardRouter`, active `InteractiveTool` / `PropertyPanelSpec`, scene upload, `AccessKit`,
-//! and `DisplayHost` with zero kernel or legacy owner dependencies.
+//! `DesktopRuntime` connects `Workspace`, `GuiFrameEngine`, `KeyboardRouter`, the active tool or
+//! panel, the scene upload, `AccessKit`, and `DisplayHost`, with no kernel dependency.
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 pub(crate) mod accessibility_legacy;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+pub(crate) mod accessibility_nodes;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 pub(crate) mod accessibility_ui;
 mod accessors;
-mod assembly_constraint_requests;
+mod addin_panels;
+mod appearance_windows;
+mod application_options;
+mod assembly_feature_panels;
 mod assembly_panels;
 mod assembly_panels_commit;
 mod assembly_panels_helpers;
+mod assembly_simplify;
+mod bill_window;
 mod builtin_commands;
+mod client_graphics;
+mod command_start;
 mod command_words;
+mod component_copies;
+mod component_creation;
+mod component_pattern;
+mod component_placement;
+mod component_properties;
+mod deferred_drawings;
 mod desktop_open;
 pub mod display_host;
 mod document_camera;
+mod document_loading;
 mod document_projection;
+mod document_settings;
 mod drawing_canvas;
+mod drawing_prompts;
+mod gizmos;
 pub use drawing_canvas::DrawingViewEditTarget;
+mod dimension_placement;
+mod dimension_properties;
 mod document_windows;
+mod edge_groups;
 mod edited_sketch;
+mod escape;
 mod events;
 mod express_producer;
+mod feature_preview;
 mod frame_state;
+mod free_move;
 mod gui_documents;
 mod guid_source;
-pub mod input_routing;
+pub mod in_place_edit;
+mod input_routing;
 mod key_routing;
+mod line_menu;
 mod live_clipping;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_accessibility;
+mod marking_menu;
+mod model_item;
 mod model_selection;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
 mod navigation;
+mod origin_items;
 mod panel_dispatch;
+mod panel_parameters;
+mod panel_presets;
 mod parameter_projection;
 mod part_panel_picks;
 mod part_panels;
 mod pick_filter;
+mod point_clouds;
+mod pointed_component;
+mod precise_triad;
 mod prompt_modals;
 mod prompt_preferences;
 mod recent_documents;
+mod relationships;
 pub mod scene_upload;
 mod script_run;
 mod section_view_modals;
+mod selection_presentation;
 pub(crate) mod shell_actions;
 mod shell_panel_apply;
 mod shell_panel_apply_assets;
 mod shell_panels;
+mod shown_sheets;
 mod sketch3d_panels;
 mod sketch3d_panels_commit;
 mod sketch3d_panels_helpers;
 mod sketch3d_picks;
 mod sketch_annotations;
+mod sketch_dimension_menu;
 mod sketch_grid;
 mod sketch_marks;
 mod sketch_menu;
 mod sketch_move_modals;
 mod sketch_overlay;
+mod sketch_pick_cue;
 mod sketch_preview;
 mod sketch_tool_input;
+mod sketch_typed_sizes;
 mod surface_shading;
+mod template_catalog;
 #[cfg(test)]
 mod tests;
+mod theme_files;
+mod update_events;
 pub mod updater_bridge;
 #[cfg(test)]
 pub(crate) mod updater_test_fakes;
 mod updater_wire;
+pub(crate) mod view_look;
 pub(crate) mod view_upload;
 mod viewport_pick;
 mod window_state;
+mod window_tiles;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod wire_server;
 mod work_overlay;
@@ -89,8 +134,7 @@ use guid_source::DesktopGuidSource;
 use oblikovati_api::types::{
     ASSEMBLY_RIBBON, DRAWING_RIBBON, PART_RIBBON, PRESENTATION_RIBBON, RibbonKey, ZERO_DOC_RIBBON,
 };
-use oblikovati_command_core::ToolLaunchMode;
-use oblikovati_foundation::{DocumentKind, FeatureId};
+use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::{DeclarativeFrameContext, GuiFrameEngine, GuiFrameOutput};
 use oblikovati_viewport::{ViewportCamera, ViewportCapture, ViewportScene};
 use oblikovati_workspace::{DocumentFiles, Workspace};
@@ -147,12 +191,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Self {
         Self {
             current_camera: scene_upload::build_viewport_camera(workspace.camera()),
+            status_message: workspace.startup_status(),
             workspace,
             guids: DesktopGuidSource::default(),
             version,
             shell,
             current_scene: scene_upload::empty_viewport_scene(),
-            status_message: "Ready".into(),
             updater,
             assembly_viewport: Default::default(),
             drawing_canvas: Default::default(),
@@ -179,6 +223,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .active_document()
             .map(|doc| (doc.id(), doc.generation(), clip_revision));
         if stamp == self.frame.last_scene_stamp {
+            self.follow_opened_marks();
             return Ok(false);
         }
         self.frame.last_scene_stamp = stamp;
@@ -188,111 +233,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .map_err(|e| e.to_string())?;
         self.apply_display_snapshot(snapshot);
         Ok(true)
-    }
-
-    /// Unified Model Browser Edit entry point (shared by right-click `"Edit Feature"` and double-click).
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.open_feature_edit(oblikovati_foundation::FeatureId::new(1).unwrap());
-    /// ```
-    pub fn open_feature_edit(&mut self, feature_id: FeatureId) -> Result<(), String> {
-        if self.edit_drawing_view_by_feature_id(feature_id)? {
-            return Ok(());
-        }
-        let doc_id = self
-            .workspace
-            .active_document_id()
-            .ok_or_else(|| "edit feature: no active document".to_owned())?;
-        let spec = self
-            .workspace
-            .edit_feature_in_repl(doc_id, feature_id)
-            .map_err(|e| e.to_string())?;
-        self.activate_repl_panel(spec);
-        Ok(())
-    }
-
-    pub(super) fn dismiss_all_domain_panels(&mut self, escape_repl: bool) {
-        if self.drawing_canvas.active_panel().is_some() {
-            drop(self.drawing_canvas.cancel());
-        }
-        if self.assembly_viewport.active_panel().is_some() {
-            self.assembly_viewport.cancel();
-        }
-        self.part_panel.cancel();
-        self.sketch3d_panels.cancel();
-        self.frame.sketch3d_selector_explicit = false;
-        if escape_repl {
-            drop(self.workspace.escape_command_line());
-        }
-    }
-
-    fn activate_repl_panel(&mut self, spec: oblikovati_command_core::PropertyPanelSpec) {
-        self.dismiss_all_domain_panels(false);
-        self.status_message = self.active_tool_prompt_or(&spec.title);
-        self.shell.open_property_panel(spec);
-    }
-
-    /// Start any catalog command by ID or alias, opening [`oblikovati_gui::GenericPropertyPanel`] when interactive.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.start_command("Part.Extrude");
-    /// ```
-    pub fn start_command(&mut self, command_id: &str) -> Result<(), String> {
-        let command_id = shell_actions::command_names::panel_name(command_id);
-        if self.try_builtin_workspace_command(command_id)?
-            || self.try_open_panel_choice(command_id)?
-            || self.try_open_declarative_panel(command_id)?
-            || self.try_start_repl_tool(command_id)
-            || self.try_catalog_action(command_id)?
-        {
-            return Ok(());
-        }
-        if !self.workspace.repl().has_tool(command_id) {
-            shell_actions::command_names::require_available(command_id)?;
-        }
-        self.execute_command_line_fallback(command_id)
-    }
-
-    fn try_start_repl_tool(&mut self, command_id: &str) -> bool {
-        let Ok(spec) = self
-            .workspace
-            .start_command_in_repl(command_id, ToolLaunchMode::Create)
-        else {
-            return false;
-        };
-        self.activate_repl_panel(spec);
-        self.prepare_sketch_tool(command_id);
-        true
-    }
-
-    fn execute_command_line_fallback(&mut self, command_id: &str) -> Result<(), String> {
-        let res = self.workspace.submit_command_line(command_id);
-        if !res.error.is_empty() {
-            return Err(res.error);
-        }
-        self.dismiss_all_domain_panels(false);
-        if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
-            self.shell.open_property_panel(spec);
-        } else {
-            self.shell.close_property_panel();
-        }
-        self.sync_display_from_workspace()?;
-        self.status_message = if res.prompt.is_empty() {
-            format!("Executed {command_id}")
-        } else {
-            res.prompt
-        };
-        Ok(())
-    }
-
-    fn active_tool_prompt_or(&self, fallback: &str) -> String {
-        self.workspace
-            .repl()
-            .active_tool()
-            .map(|t| t.prompt().to_owned())
-            .unwrap_or_else(|| fallback.to_owned())
     }
 
     /// Execute one complete desktop frame step (input routing -> workspace sync -> `GuiFrameEngine` -> events).
@@ -307,12 +247,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         framebuffer_scale: [f32; 2],
         delta_seconds: f32,
     ) -> Result<GuiFrameOutput, String> {
+        self.open_shown_file();
         self.sync_window_extent(extent);
         self.poll_background_update_check();
         let gui_events = self.prepare_frame_inputs()?;
-        let output =
+        let loads = self.loading_file().is_some();
+        let mut output =
             self.render_shell_frame(extent, framebuffer_scale, delta_seconds, &gui_events)?;
         self.apply_frame_output(&output);
+        self.finish_frame(loads, delta_seconds, &mut output);
         Ok(output)
     }
 
@@ -320,9 +263,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let raw_events = events::take_frame_events(&mut self.frame.pending_events);
         let gui_events = self.route_viewport_events(&raw_events);
         self.sync_panel_visibility_from_repl();
+        self.note_option_input(&raw_events);
+        self.sync_display_options();
         self.note_open_files();
-        self.note_shading_limits();
         let _ = self.sync_display_from_workspace()?;
+        self.offer_panel_parameters();
+        self.refresh_feature_preview()?;
         self.refresh_sketch_preview();
         Ok(gui_events)
     }
@@ -346,8 +292,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<GuiFrameOutput, String> {
         let (ribbon_key, doc_title) = self.active_ribbon_and_title();
         self.refresh_document_projection();
+        self.refresh_appearance_windows();
+        self.refresh_template_catalog();
+        self.refresh_shown_sheets();
         self.refresh_theme();
         self.refresh_parameter_editor();
+        self.refresh_selected_outlines();
+        self.refresh_pointed_component();
+        self.refresh_addin_panels();
+        self.place_mini_toolbars();
+        self.refresh_viewport_legends();
         let commands = self.build_frame_commands();
         let ctx = DeclarativeFrameContext {
             document_title: &doc_title,
@@ -378,7 +332,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn apply_frame_output(&mut self, output: &GuiFrameOutput) {
         self.frame.want_text_input = output.capture.text;
         self.frame.popup_open = output.capture.popup;
+        self.frame.browser_has_arrows = output.capture.arrows;
         self.frame.navigation.gui_has_pointer = output.capture.pointer;
+        self.follow_window_tiles(output);
         self.frame.navigation.document_area = output.document_area;
         self.frame
             .accessible_widgets
@@ -390,11 +346,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.handle_gui_event(event);
         }
         for action in &output.actions {
-            self.handle_shell_action(action);
+            match action {
+                oblikovati_gui::GuiShellAction::OpenDocument(request) => {
+                    self.show_and_open(request.clone())
+                }
+                _ => self.handle_shell_action(action),
+            }
         }
         for action in &output.parameter_actions {
             self.handle_parameter_action(action);
         }
+        self.sync_display_options();
+        self.save_changed_options();
         self.workspace.set_status_text(&self.status_message);
     }
 

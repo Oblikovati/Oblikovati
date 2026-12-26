@@ -66,15 +66,22 @@ fn every_dimension_has_a_label_near_its_geometry() {
             "ellipseRadius",
             &[ELLIPSE],
             [10.0 - 3.0 * 0.1_f64.cos(), 8.0 - 3.0 * 0.1_f64.sin()],
-            false,
+            true,
         ),
         (
             "ellipseMinorRadius",
             &[ELLIPSE],
             [10.0 - 3.0 * 0.1_f64.cos(), 8.0 - 3.0 * 0.1_f64.sin()],
-            false,
+            true,
         ),
-        ("angle", &[FLAT_LINE, STEEP_LINE], [4.55, 0.8], true),
+        // On the bisector below the flat line, at the distance of its middle from the corner. The
+        // place between the lines is in the sector of the supplement.
+        (
+            "angle",
+            &[FLAT_LINE, STEEP_LINE],
+            [3.437472242291, -3.175696174410],
+            true,
+        ),
         ("threePointAngle", &[14, 15, 16], [1.0, 9.0], false),
         ("offsetDim", &[4, FLAT_LINE], [1.0, 1.05], true),
         (
@@ -144,11 +151,11 @@ fn the_document_selects_what_the_text_says() {
     let mut driven = dimension("radius", &[CIRCLE]);
     driven.driven = true;
     for (mode, driving, measured) in [
-        (DIMENSION_DISPLAY_VALUE, "fx:41", "(10)"),
+        (DIMENSION_DISPLAY_VALUE, "41", "(10)"),
         (DIMENSION_DISPLAY_NAME, "d0", "(d0)"),
         (
             DIMENSION_DISPLAY_EXPRESSION,
-            "fx:d0 = 40 mm + 1 mm",
+            "d0 = 40 mm + 1 mm",
             "(d0 = 10)",
         ),
         (DIMENSION_DISPLAY_PRECISE_VALUE, "10", "(10)"),
@@ -163,6 +170,18 @@ fn the_document_selects_what_the_text_says() {
         );
     }
     assert_eq!(text(&shown(DIMENSION_DISPLAY_VALUE, "-1 mm")), "-1");
+}
+
+/// `2*6` had the sign too, and the user looked for the parameter that it follows.
+#[test]
+fn only_a_size_that_follows_a_parameter_has_the_sign() {
+    let mut sheet = no_parameters();
+    for (id, name, source) in [(92, "width", "40 mm"), (PARAMETER, "d0", "width + 1 mm")] {
+        let added = sheet.insert_expression(id, name, MODEL_PARAM, source);
+        added.expect("parameter");
+    }
+    assert_eq!(text(&sheet), "fx:41");
+    assert_eq!(text(&shown(DIMENSION_DISPLAY_VALUE, "2 mm * 6")), "12");
 }
 
 #[test]

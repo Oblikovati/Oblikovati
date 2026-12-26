@@ -9,8 +9,7 @@ use super::{
 };
 use crate::{
     feature::{
-        AuthoredFeature, FeatureId, derived_part::DerivedPartDefinition,
-        imported_model::ImportedModelDefinition, sketch_coil::SketchCoilDefinition,
+        AuthoredFeature, FeatureId, sketch_coil::SketchCoilDefinition,
         sketch_decal::SketchDecalDefinition, sketch_emboss::SketchEmbossDefinition,
         sketch_loft::SketchLoftDefinition, sketch_prism::SketchPrismDefinition,
         sketch_revolve::SketchRevolveDefinition, sketch_rib::SketchRibDefinition,
@@ -208,7 +207,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         self.register_single_body(id, solid)
     }
 
-    fn register_single_body(
+    pub(super) fn register_single_body(
         &mut self,
         feature_id: FeatureId,
         body: crate::kernel::NamedSolid,
@@ -284,7 +283,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         definition: &SketchLoftDefinition,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let sections = definition
-            .resolve(snapshot, &self.datums)
+            .resolve_for_builder(snapshot, &self.datums)
             .map_err(PartFeatureFailure::LoftInput)?;
         let body = backend.evaluate_loft(feature, sections)?;
         self.register_single_body(feature, body)
@@ -353,30 +352,6 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             );
         }
         let body = backend.evaluate_coil(feature, input)?;
-        self.register_single_body(feature, body)
-    }
-
-    pub(super) fn evaluate_derived_part(
-        &mut self,
-        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
-        feature: FeatureId,
-        definition: &DerivedPartDefinition,
-    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let input = definition.resolve();
-        if !input.include_bodies {
-            return Ok(());
-        }
-        let body = backend.evaluate_derived_part(feature, input)?;
-        self.register_single_body(feature, body)
-    }
-
-    pub(super) fn evaluate_imported_model(
-        &mut self,
-        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
-        feature: FeatureId,
-        definition: &ImportedModelDefinition,
-    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let body = backend.evaluate_imported_model(feature, definition.resolve())?;
         self.register_single_body(feature, body)
     }
 
@@ -483,7 +458,7 @@ fn prism_output_slots(
 fn feature_sketches_for(
     snapshot: &DocumentSnapshot,
     id: FeatureId,
-) -> Option<[Option<oblikovati_sketch::DocumentSketchId>; 3]> {
+) -> Option<Vec<oblikovati_sketch::DocumentSketchId>> {
     snapshot
         .work_geometry
         .get(id)

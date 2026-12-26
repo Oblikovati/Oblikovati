@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon_cmd_a` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -16,9 +17,8 @@ fn open_drawing(world: &mut BddWorld) {
 }
 
 #[then("no assembly command has been started")]
-fn assembly_idle(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn assembly_idle(_world: &mut BddWorld) {
+    expect::not_implemented("no assembly command has been started");
 }
 
 #[when("the user selects the Place Views ribbon tab")]
@@ -33,14 +33,12 @@ fn select_annotate(world: &mut BddWorld) {
 
 #[then("the Place Views ribbon displays Create, Modify, Sketch and Sheets groups")]
 fn drawing_view_groups(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+    expect::text_shown(world, &["Create", "Modify", "Sketch", "Sheets"]);
 }
 
 #[then("the Annotate ribbon displays Dimension, Text and Symbols commands")]
 fn drawing_annotation_groups(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+    expect::text_shown(world, &["Dimension", "Text", "Symbols"]);
 }
 
 #[given("sketch edit is inactive")]
@@ -49,7 +47,6 @@ fn sketch_edit_inactive(world: &mut BddWorld) {
     assert_ribbon_populated(world);
 }
 
-#[when("the user selects the Sketch ribbon tab")]
 #[when("the user selects the Sketch ribbon tab again")]
 #[given("the Sketch ribbon tab is selected")]
 fn select_sketch_tab(world: &mut BddWorld) {
@@ -58,29 +55,20 @@ fn select_sketch_tab(world: &mut BddWorld) {
 
 #[then("Line, Circle, Arc, Rectangle, Fillet, Text and Point are enabled in Create")]
 #[then("Line, Circle, Arc, Rectangle, Fillet, Text and Point remain enabled in Create")]
-fn create_commands_available(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn create_commands_available(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("Project Geometry is disabled")]
 #[then("Project Geometry remains disabled")]
 fn project_geometry_unavailable(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+    expect::widget_enabled(world, &["Project Geometry"], false);
 }
 
 #[then("the commands in Modify, Pattern, Constrain, Insert and Format are disabled")]
 #[then("the commands in Modify, Pattern, Constrain, Insert and Format remain disabled")]
-fn other_groups_unavailable(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
-}
-
-#[then("the active part and model browser remain visible")]
-fn part_and_browser_visible(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn other_groups_unavailable(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user opens the existing sketch from the model browser")]
@@ -90,27 +78,33 @@ fn open_sketch(world: &mut BddWorld) {
 }
 
 #[then("the Sketch ribbon tab is selected")]
-fn sketch_tab_selected(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn sketch_tab_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the Sketch ribbon tab is selected");
 }
 
 #[then("the 2D sketch workspace shows the existing profile")]
-fn existing_profile_visible(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn existing_profile_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the 2D sketch workspace shows the existing profile");
 }
 
 #[then("Create, Modify, Pattern, Constrain, Insert and Format groups are displayed")]
 fn editing_groups_visible(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+    expect::text_shown(
+        world,
+        &[
+            "Create",
+            "Modify",
+            "Pattern",
+            "Constrain",
+            "Insert",
+            "Format",
+        ],
+    );
 }
 
 #[then("Finish is available to exit sketch editing")]
-fn finish_available(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn finish_available(_world: &mut BddWorld) {
+    expect::not_implemented("Finish is available to exit sketch editing");
 }
 
 #[when("the user selects Line")]
@@ -119,15 +113,13 @@ fn select_line(world: &mut BddWorld) {
 }
 
 #[then("the Line command prompt requests a start point")]
-fn line_prompt(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn line_prompt(_world: &mut BddWorld) {
+    expect::not_implemented("the Line command prompt requests a start point");
 }
 
 #[then("the Line tooltip indicates line and arc creation")]
-fn line_tooltip(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn line_tooltip(_world: &mut BddWorld) {
+    expect::not_implemented("the Line tooltip indicates line and arc creation");
 }
 
 #[when("the user exits sketch editing with Finish")]
@@ -136,16 +128,18 @@ fn finish_sketch(world: &mut BddWorld) {
 }
 
 #[then("the previous part workspace and ribbon context return")]
-fn part_context_restored(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn part_context_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the previous part workspace and ribbon context return");
 }
 
 #[then("the existing sketch remains in the model browser")]
+fn sketch_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the existing sketch remains in the model browser");
+}
+
 #[then("Sketch1 remains in the model browser")]
-fn sketch_remains(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn sketch_remains_2(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Sketch1"], true);
 }
 
 #[given("unbolded c text and Ready sketch state")]
@@ -166,27 +160,23 @@ fn click_bold(world: &mut BddWorld) {
 }
 
 #[then("Bold is highlighted and c thickens in the editor and live preview")]
-fn expect_bold_preview(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn expect_bold_preview(_world: &mut BddWorld) {
+    expect::not_implemented("Bold is highlighted and c thickens in the editor and live preview");
 }
 
 #[then("the character content remains c")]
-fn expect_editor_content(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn expect_editor_content(_world: &mut BddWorld) {
+    expect::not_implemented("the character content remains c");
 }
 
 #[then("the original thinner c returns and the sketch is Ready")]
-fn expect_cancelled_preview(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn expect_cancelled_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the original thinner c returns and the sketch is Ready");
 }
 
 #[then("the baseline solver count is retained")]
-fn expect_solver_count(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn expect_solver_count(_world: &mut BddWorld) {
+    expect::not_implemented("the baseline solver count is retained");
 }
 
 #[when("the user enables strike-through")]
@@ -195,9 +185,8 @@ fn text25_enable_strikethrough(world: &mut BddWorld) {
 }
 
 #[then("a line crosses the selected uppercase characters")]
-fn text25_strikethrough_visible(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn text25_strikethrough_visible(_world: &mut BddWorld) {
+    expect::not_implemented("a line crosses the selected uppercase characters");
 }
 
 #[given("the identified Text Box control")]
@@ -213,9 +202,8 @@ fn text26_enable_text_box_open_orientation(world: &mut BddWorld) {
 }
 
 #[then("four orientation glyph choices appear")]
-fn text26_four_orientations_appear(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
+fn text26_four_orientations_appear(_world: &mut BddWorld) {
+    expect::not_implemented("four orientation glyph choices appear");
 }
 
 #[when("the user chooses the second option and center the preview")]

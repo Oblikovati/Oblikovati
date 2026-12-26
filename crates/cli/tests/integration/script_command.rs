@@ -405,10 +405,10 @@ fn lua_script_runs_unified_workspace_inventory_without_injected_owner_errors() {
     let files = RecordedFiles::default();
     let source = r#"oblikovati.documents.create{ type = "part", name = "UnifiedLua" }
 local sk = oblikovati.sketch.create{ plane = "xy" }
-oblikovati.sketch.addEntity{ sketchIndex = sk.sketchIndex, kind = "line", points = { {0, 0}, {40, 0} } }
-oblikovati.sketch.addEntity{ sketchIndex = sk.sketchIndex, kind = "line", points = { {40, 0}, {40, 30} } }
-oblikovati.sketch.addEntity{ sketchIndex = sk.sketchIndex, kind = "line", points = { {40, 30}, {0, 30} } }
-oblikovati.sketch.addEntity{ sketchIndex = sk.sketchIndex, kind = "line", points = { {0, 30}, {0, 0} } }
+oblikovati.sketch.addEntity{ sketchIndex = sk.sketchIndex, kind = "line", points = { {0, 0}, {4, 0} } }
+oblikovati.sketch.addEntity{ sketchIndex = sk.sketchIndex, kind = "line", points = { {4, 0}, {4, 3} } }
+oblikovati.sketch.addEntity{ sketchIndex = sk.sketchIndex, kind = "line", points = { {4, 3}, {0, 3} } }
+oblikovati.sketch.addEntity{ sketchIndex = sk.sketchIndex, kind = "line", points = { {0, 3}, {0, 0} } }
 local ext = oblikovati.features.add{ kind = "extrude", args = { name = "Ext1", sketchIndex = sk.sketchIndex, distance = "20 mm" } }
 assert(oblikovati.features.get{ id = ext.id }.feature.name == "Ext1")
 oblikovati.features.edit{ id = ext.id, scalars = { { index = 0, value = "4" } } }

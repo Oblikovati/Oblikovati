@@ -210,7 +210,7 @@ fn preview(kind: Kind, values: &Values, pick: ToolPick, sketch: &Sketch2D) -> Sk
     let strokes = SketchKernelService::preview_click(
         Some((id.as_str(), values)),
         Some(&pick),
-        &[],
+        (&[], &[]),
         (sketch, SketchRenderPlane::XY),
         &no_parameters(),
         (&session, 1),
@@ -308,7 +308,7 @@ fn the_cursor_shows_the_entity_and_the_selection_without_a_command() {
     let strokes = SketchKernelService::preview_click(
         None,
         Some(&pick),
-        &[5],
+        (&[5], &[]),
         (&sketch, SketchRenderPlane::XY),
         &no_parameters(),
         (&SketchWireSession::default(), 1),
@@ -317,4 +317,35 @@ fn the_cursor_shows_the_entity_and_the_selection_without_a_command() {
     let shown = paths(&batch);
     assert_eq!(shown.len(), 2);
     assert_eq!(shown[1], [[0., 0.], [3., 4.]]);
+}
+
+/// Ellipse outline (#4430): the selected relation shows which half axis it holds level.
+#[test]
+fn a_selected_relation_of_an_ellipse_shows_its_axis() {
+    let (point, ellipse) = (Id(1), Id(2));
+    let mut sketch = Sketch2D::default();
+    sketch.add_point(point, [1., 1.]).unwrap();
+    sketch
+        .add_ellipse_xy(ellipse, point, [1., 0.], [4., 2.])
+        .unwrap();
+    let relation = PlanarConstraint::EllipseAxisAlignment {
+        ellipse,
+        major_axis: true,
+        vertical: false,
+    };
+    sketch
+        .add_constraint(SketchConstraintId(3), relation)
+        .unwrap();
+    for (chosen, expected) in [(vec![3], vec![vec![[1., 1.], [5., 1.]]]), (vec![], vec![])] {
+        let strokes = SketchKernelService::preview_click(
+            None,
+            None,
+            (&[], &chosen),
+            (&sketch, SketchRenderPlane::XY),
+            &no_parameters(),
+            (&SketchWireSession::default(), 1),
+        );
+        let batch = strokes.sample(0.01, &Default::default()).expect("strokes");
+        assert_eq!(paths(&batch), expected);
+    }
 }

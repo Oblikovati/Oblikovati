@@ -8,9 +8,9 @@ use super::{
 use crate::{
     archguard,
     cargo_tree::Metadata,
-    coverage, docs,
-    env::find_on_path,
-    nextest,
+    coverage,
+    display_broker::{self, BrokerPlan, DisplayCommand, HostCapabilities},
+    docs, nextest,
     process::{BuildResult, Runner, execute},
     tree::{read_text, write_text},
 };
@@ -29,7 +29,7 @@ pub(super) fn run_for_crates(
         "build" => run_cargo_op(root, runner, "build", crates),
         "test" => run_tests(root, runner, crates, options),
         "lint" => run_lint(root, runner, crates, options),
-        "cov" => run_cov(root, runner, metadata, crates),
+        "cov" => run_cov(root, runner, metadata, crates, options),
         "dup" => run_dup(root, runner, crates),
         "verify" => run_verify(root, runner, metadata, crates, options),
         other => Err(format!("scoped command {other:?}: unsupported command")),
@@ -65,8 +65,8 @@ fn run_tests(
 ) -> BuildResult<()> {
     let use_nextest = options.test_mode != TestMode::Doc && nextest::available(runner, root);
     for pkg in crates {
-        let wrap_xvfb = need_xvfb_wrapper(root, pkg)?;
-        run_crate_test(root, runner, pkg, options, use_nextest, wrap_xvfb)?;
+        let display = display_plan(root, pkg, options)?;
+        run_crate_test(root, runner, pkg, options, use_nextest, display.as_ref())?;
     }
     Ok(())
 }
@@ -77,15 +77,15 @@ fn run_crate_test(
     pkg: &ResolvedCrate,
     opts: &ScopedOptions,
     nextest: bool,
-    xvfb: bool,
+    display: Option<&BrokerPlan>,
 ) -> BuildResult<()> {
     if opts.test_mode == TestMode::Doc {
-        return run_doctest(root, runner, &pkg.name, opts.filter.as_deref(), xvfb);
+        return run_doctest(root, runner, &pkg.name, opts.filter.as_deref(), display);
     }
     let args = build_test_args(pkg, opts, nextest);
-    stream_maybe_xvfb(root, runner, xvfb, "cargo", &args)?;
+    stream_cargo(root, runner, display, &args)?;
     if opts.test_mode == TestMode::All && opts.filter.is_none() {
-        run_doctest(root, runner, &pkg.name, None, xvfb)?;
+        run_doctest(root, runner, &pkg.name, None, display)?;
     }
     Ok(())
 }
@@ -136,7 +136,7 @@ fn run_doctest(
     runner: &dyn Runner,
     pkg_name: &str,
     filter: Option<&str>,
-    wrap_xvfb: bool,
+    display: Option<&BrokerPlan>,
 ) -> BuildResult<()> {
     let mut owned = vec![
         "test".into(),
@@ -149,7 +149,7 @@ fn run_doctest(
     if let Some(pattern) = filter {
         owned.push(pattern.to_owned());
     }
-    stream_maybe_xvfb(root, runner, wrap_xvfb, "cargo", &owned)
+    stream_cargo(root, runner, display, &owned)
 }
 
 fn run_lint(
@@ -190,10 +190,11 @@ fn run_cov(
     runner: &dyn Runner,
     metadata: &Metadata,
     crates: &[ResolvedCrate],
+    options: &ScopedOptions,
 ) -> BuildResult<()> {
-    let use_nextest = nextest::available(runner, root);
     for pkg in crates {
-        run_pkg_cov(root, runner, metadata, pkg, use_nextest)?;
+        let display = display_plan(root, pkg, options)?;
+        run_pkg_cov(root, runner, metadata, pkg, display.as_ref())?;
     }
     Ok(())
 }
@@ -203,13 +204,13 @@ fn run_pkg_cov(
     runner: &dyn Runner,
     metadata: &Metadata,
     pkg: &ResolvedCrate,
-    use_nextest: bool,
+    display: Option<&BrokerPlan>,
 ) -> BuildResult<()> {
-    let wrap_xvfb = need_xvfb_wrapper(root, pkg)?;
+    let use_nextest = nextest::available(runner, root);
     let report = root.join(format!("target/quality/coverage-{}.json", pkg.name));
     write_text(&report, "")?;
     let args = build_cov_args(pkg, &report, use_nextest);
-    stream_maybe_xvfb(root, runner, wrap_xvfb, "cargo", &args)?;
+    stream_cargo(root, runner, display, &args)?;
     coverage::check_packages_coverage(
         &read_text(&report)?,
         metadata,
@@ -267,61 +268,60 @@ fn run_verify(
     options: &ScopedOptions,
 ) -> BuildResult<()> {
     run_lint(root, runner, crates, options)?;
-    run_cov(root, runner, metadata, crates)?;
+    run_cov(root, runner, metadata, crates, options)?;
     run_dup(root, runner, crates)?;
     for pkg in crates {
-        let wrap_xvfb = need_xvfb_wrapper(root, pkg)?;
-        run_doctest(root, runner, &pkg.name, None, wrap_xvfb)?;
+        let display = display_plan(root, pkg, options)?;
+        run_doctest(root, runner, &pkg.name, None, display.as_ref())?;
     }
     Ok(())
 }
 
-fn need_xvfb_wrapper(root: &Path, pkg: &ResolvedCrate) -> BuildResult<bool> {
-    let has_display = non_empty_env("DISPLAY") || non_empty_env("WAYLAND_DISPLAY");
-    let path_env = std::env::var("PATH").unwrap_or_default();
-    let has_xvfb =
-        root.join("tools/with-xvfb.sh").is_file() && find_on_path("xvfb-run", &path_env).is_some();
-    decide_xvfb(pkg, cfg!(target_os = "linux"), has_display, has_xvfb)
-}
-
-fn non_empty_env(name: &str) -> bool {
-    std::env::var_os(name).is_some_and(|value| !value.is_empty())
-}
-
-pub(super) fn decide_xvfb(
+/// Display tests open windows and send input, thus they get a private display and not the desktop
+/// of the user (#4406).
+fn display_plan(
+    root: &Path,
     pkg: &ResolvedCrate,
-    linux: bool,
-    has_display: bool,
-    has_xvfb: bool,
-) -> BuildResult<bool> {
-    if !pkg.requires_display || !linux || has_display {
-        return Ok(false);
+    options: &ScopedOptions,
+) -> BuildResult<Option<BrokerPlan>> {
+    if !pkg.requires_display {
+        return Ok(None);
     }
-    if has_xvfb {
-        return Ok(true);
-    }
-    Err(format!(
-        "{}: required DISPLAY or WAYLAND_DISPLAY is missing (and xvfb-run is unavailable)",
-        pkg.name
-    ))
+    display_plan_on(&display_broker::detect_host(root), options)
+        .map(Some)
+        .map_err(|cause| format!("{}: {cause}", pkg.name))
 }
 
-fn stream_maybe_xvfb(
+/// The plan for a machine with the given displays, thus a test does not depend on its machine.
+pub(super) fn display_plan_on(
+    host: &HostCapabilities,
+    options: &ScopedOptions,
+) -> BuildResult<BrokerPlan> {
+    let private = !options.desktop;
+    let mut plan = display_broker::plan_single_for_host(host, private, options.software_vulkan)?;
+    if options.desktop {
+        plan.env.push(("OBK_BDD_USE_DESKTOP".into(), "1".into()));
+    }
+    Ok(plan)
+}
+
+fn stream_cargo(
     root: &Path,
     runner: &dyn Runner,
-    wrap_xvfb: bool,
-    program: &str,
-    owned_args: &[String],
+    display: Option<&BrokerPlan>,
+    args: &[String],
 ) -> BuildResult<()> {
-    if wrap_xvfb {
-        let wrapper = root.join("tools/with-xvfb.sh");
-        let wrapper_str = wrapper.to_string_lossy().into_owned();
-        let mut args = vec!["--window-manager", program];
-        args.extend(owned_args.iter().map(String::as_str));
-        println!("+ {wrapper_str} {}", args.join(" "));
-        return runner.stream_env(root, &wrapper_str, &args, &[]);
-    }
-    let args: Vec<&str> = owned_args.iter().map(String::as_str).collect();
-    println!("+ {program} {}", args.join(" "));
-    runner.stream_env(root, program, &args, &[])
+    let Some(plan) = display else {
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        println!("+ cargo {}", args.join(" "));
+        return runner.stream_env(root, "cargo", &args, &[]);
+    };
+    let command = DisplayCommand {
+        root,
+        workspace: root,
+        program: "cargo",
+        args,
+        extra_env: &[],
+    };
+    display_broker::stream_with_display(runner, plan, &command)
 }

@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Geometry and lineage helpers for Part Pattern Mirror B-rep evaluation (#3918).
-use super::super::*;
-use crate::{
-    feature::{
-        FeatureId,
-        draft::{DraftMode, DraftPartingTool, ResolvedDraft},
-        mirror::ResolvedMirrorPlane,
-    },
-    identity::ReferenceEnvelope,
+use super::super::{
+    dressup_pattern::{BlendSource, find_moved_blend_edges},
+    *,
+};
+use crate::feature::{
+    FeatureId,
+    draft::{DraftMode, DraftPartingTool, ResolvedDraft},
+    mirror::ResolvedMirrorPlane,
+    rigid_point::reflected_point,
 };
 use martensite_tkmath::gp::{Axis2, Direction3, Point3, Transform3};
 
@@ -49,72 +50,16 @@ pub(super) fn find_reflected_blend_edges(
     plane: ResolvedMirrorPlane,
     blend_size: f64,
 ) -> Result<Vec<Vec<u8>>, String> {
-    let nlen = (plane.normal[0].powi(2) + plane.normal[1].powi(2) + plane.normal[2].powi(2)).sqrt();
-    if nlen <= crate::tolerances::SINGULARITY_TOL {
+    if crate::vec3::norm(plane.normal) <= crate::tolerances::SINGULARITY_TOL {
         return Ok(Vec::new());
     }
-    let normal = plane.normal.map(|c| c / nlen);
-    let reflect_pt = |p: [f64; 3]| -> [f64; 3] {
-        let d = (p[0] - plane.origin[0]) * normal[0]
-            + (p[1] - plane.origin[1]) * normal[1]
-            + (p[2] - plane.origin[2]) * normal[2];
-        [
-            p[0] - 2.0 * d * normal[0],
-            p[1] - 2.0 * d * normal[1],
-            p[2] - 2.0 * d * normal[2],
-        ]
+    let source = BlendSource {
+        feature: source,
+        size: blend_size,
+        edges: 0,
     };
-
-    let face_keys = body.face_reference_keys(history, document)?;
-    let mut blend_centers = Vec::new();
-    for key in &face_keys {
-        if let Ok(env) = ReferenceEnvelope::decode(key)
-            && env.context == source.0
-            && let Ok(center) = body.face_bounds_center(history, document, key)
-        {
-            blend_centers.push(center);
-        }
-    }
-    if blend_centers.is_empty() {
-        return Ok(Vec::new());
-    }
-
-    let edge_keys = body.edge_reference_keys(history, document)?;
-    let search_tol = (blend_size * 1.4).max(0.05);
-    let mut matched = Vec::new();
-    for orig_center in &blend_centers {
-        let target = reflect_pt(*orig_center);
-        let orig_dist = dist3(*orig_center, target);
-        if orig_dist <= blend_size * 1.5 {
-            continue;
-        }
-        let mut best: Option<(f64, Vec<u8>)> = None;
-        for ekey in &edge_keys {
-            if let Ok(env) = ReferenceEnvelope::decode(ekey)
-                && env.context == source.0
-            {
-                continue;
-            }
-            let Ok((a, b, _)) = body.edge_span(history, document, ekey) else {
-                continue;
-            };
-            let mid = [
-                (a[0] + b[0]) * 0.5,
-                (a[1] + b[1]) * 0.5,
-                (a[2] + b[2]) * 0.5,
-            ];
-            let d = dist3(mid, target);
-            if d <= search_tol && best.as_ref().is_none_or(|(bd, _)| d < *bd) {
-                best = Some((d, ekey.clone()));
-            }
-        }
-        if let Some((_, key)) = best
-            && !matched.contains(&key)
-        {
-            matched.push(key);
-        }
-    }
-    Ok(matched)
+    let place = |point| reflected_point(point, plane.origin, plane.normal);
+    find_moved_blend_edges(body, history, document, source, &place)
 }
 
 /// Build a reflected `ResolvedDraft` targeting the mirrored faces of a source Draft feature.

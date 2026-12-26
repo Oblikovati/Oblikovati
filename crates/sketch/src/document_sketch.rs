@@ -13,13 +13,16 @@ mod curve_format;
 mod diff;
 mod dimension_placement;
 mod dimension_settings;
+mod drafting;
 mod entity_format;
 mod entity_infos;
 mod health;
 mod images;
 mod spatial;
+mod wire_index;
 pub use block_definitions::{SketchBlockDefinition, SketchBlockDefinitionRecipe};
 pub use block_instances::SketchBlockInstance;
+pub use drafting::{SketchCustomLineType, SketchDrafting, SketchFillRegion};
 pub use images::SketchImage;
 mod translation;
 mod version;
@@ -37,7 +40,9 @@ pub use placement::{
     SketchPlacement, SketchPlaneLookupError, SketchPlaneResolver, WorkPlaneOrigin,
     WrappedCylinderPlacement,
 };
+mod placed;
 mod point_projection;
+mod text_profile;
 pub use point_projection::{SketchPointProjection, SketchProjectionInputs};
 mod geometry_projection;
 pub use geometry_projection::SketchGeometryProjection;
@@ -88,6 +93,7 @@ pub struct PlacedSketch {
     geometry_projections: Vec<SketchGeometryProjection>,
     block_instances: Vec<SketchBlockInstance>,
     images: Vec<SketchImage>,
+    drafting: SketchDrafting,
     geometry: Sketch2D,
     evaluation: Option<health::SketchEvaluationStamp>,
 }
@@ -147,6 +153,9 @@ pub struct PlacedSketchRecipe {
     /// Version 18 stores inserted raster images in authored order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub images: Vec<SketchImage>,
+    /// Version 22 stores fill regions and the loaded line type.
+    #[serde(default, skip_serializing_if = "SketchDrafting::is_empty")]
+    pub drafting: SketchDrafting,
     pub geometry: SketchRecipe,
 }
 /// Collection schema and records; the enclosing document owns reservation marks.
@@ -159,45 +168,6 @@ pub struct DocumentSketchRecipe {
     pub block_definitions: Vec<SketchBlockDefinitionRecipe>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub spatial_sketches: Vec<crate::spatial_sketch::SpatialSketchRecipe>,
-}
-impl PlacedSketch {
-    fn new(
-        id: DocumentSketchId,
-        name: &str,
-        placement: SketchPlacement,
-        geometry: Sketch2D,
-    ) -> Self {
-        Self {
-            id,
-            name: name.into(),
-            visible: true,
-            constraints_shown: false,
-            degrees_of_freedom_shown: false,
-            hidden_constraint_glyphs: Default::default(),
-            line_style: SketchLineStyle::default(),
-            placement,
-            orientation: None,
-            frame_edit: None,
-            point_projections: Vec::new(),
-            geometry_projections: Vec::new(),
-            block_instances: Vec::new(),
-            images: Vec::new(),
-            geometry,
-            evaluation: None,
-        }
-    }
-    /// Inspect the saved local sketch ID; example: `sketch.id()`.
-    pub fn id(&self) -> DocumentSketchId {
-        self.id
-    }
-    /// Inspect the authored name; example: `sketch.name()`.
-    pub fn name(&self) -> &str {
-        &self.name
-    }
-    /// Inspect the immutable geometry owner; example: `sketch.geometry().points()`.
-    pub fn geometry(&self) -> &Sketch2D {
-        &self.geometry
-    }
 }
 impl DocumentSketches {
     /// Compare exact authored contents for dirty/history decisions; example: `baseline.same_recipe(&candidate)`.
@@ -233,6 +203,7 @@ impl DocumentSketches {
                             &second.block_instances,
                         )
                         && first.images == second.images
+                        && first.drafting == second.drafting
                         && first.geometry.same_recipe(&second.geometry)
                 })
     }
@@ -250,20 +221,6 @@ impl DocumentSketches {
     /// Inspect records in creation order; example: `document.sketches()`.
     pub fn sketches(&self) -> &[PlacedSketch] {
         &self.sketches
-    }
-    /// Find a sketch by a wire `sketchIndex`: its saved ID, or else its zero-based position.
-    /// Example: `document.at_wire_index(0)?` is the first sketch.
-    pub fn at_wire_index(&self, index: i64) -> Result<&PlacedSketch, SketchError> {
-        let saved = u64::try_from(index).ok().map(DocumentSketchId);
-        let by_id = self.sketches.iter().find(|item| Some(item.id()) == saved);
-        let by_position = || self.sketches.get(usize::try_from(index).ok()?);
-        by_id.or_else(by_position).ok_or_else(|| {
-            let known: Vec<_> = self.sketches.iter().map(|item| item.id().0).collect();
-            SketchError::Definition(format!(
-                "sketchIndex {index}: expected one of {known:?} or a position below {}",
-                known.len()
-            ))
-        })
     }
     /// Resolve a saved sketch ID; example: `document.get(DocumentSketchId(7))?`.
     pub fn get(&self, id: DocumentSketchId) -> Result<&PlacedSketch, SketchError> {
@@ -356,9 +313,9 @@ impl DocumentSketches {
     }
     /// Restore a complete collection before replacing a document owner; example: `DocumentSketches::from_recipe(&recipe)?`.
     pub fn from_recipe(recipe: &DocumentSketchRecipe) -> Result<Self, SketchError> {
-        if !matches!(recipe.version, 1..=21) {
+        if !matches!(recipe.version, 1..=22) {
             return Err(SketchError::Definition(format!(
-                "document sketch recipe version {}: expected 1 through 21",
+                "document sketch recipe version {}: expected 1 through 22",
                 recipe.version
             )));
         }
@@ -384,6 +341,7 @@ impl DocumentSketches {
             visibility::restore_line_style(&mut restored, sketch, recipe.version)?;
             restored.restore_block_instances(sketch, recipe.version)?;
             restored.restore_images(sketch, recipe.version)?;
+            restored.restore_drafting(sketch, recipe.version)?;
         }
         restored.restore_spatial_sketches(&recipe.spatial_sketches)?;
         Ok(restored)
@@ -411,6 +369,13 @@ impl DocumentSketches {
                             .map(|instance| instance.id().0),
                     )
                     .chain(sketch.images.iter().map(|image| image.id.0))
+                    .chain(
+                        sketch
+                            .drafting
+                            .fill_regions
+                            .iter()
+                            .map(|region| region.id.0),
+                    )
             })
             .chain(self.spatial_entity_ids())
             .collect()

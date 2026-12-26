@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 3D Sketch -> Dimension (`sketch3d/dimension`) (#4303).
 
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, assert_accessible_contains, assert_widget_visible,
@@ -12,7 +13,7 @@ use crate::{
 use cucumber::{given, then, when};
 use oblikovati_api::{
     types::SKETCH3_D_ENTITY_ARC,
-    wire::{AddSketch3DEntityArgs, Dimension3DInfo, SearchCommandsArgs, Sketch3DArgs},
+    wire::{AddSketch3DEntityArgs, Dimension3DInfo, Sketch3DArgs},
 };
 
 fn sketch3d_dimensions(world: &BddWorld, sid: i64) -> Vec<Dimension3DInfo> {
@@ -46,23 +47,7 @@ fn add_dim_arc_3d(world: &BddWorld, sid: i64) {
 
 #[when("The MCAD Software clicks Command Search and types \"Dimension\"")]
 fn click_command_search_and_type_dimension(world: &mut BddWorld) {
-    world
-        .click_widget("Search Commands")
-        .expect("click Command Search");
-    let reply = world
-        .client()
-        .expect("wire client")
-        .ui()
-        .search(&SearchCommandsArgs {
-            query: "Dimension".into(),
-        })
-        .expect("ui.search(Dimension)");
-    world.shell.last_search_hits = reply
-        .commands
-        .unwrap_or_default()
-        .into_iter()
-        .map(|h| h.display_name)
-        .collect();
+    super::command_search::search(world, "Dimension");
 }
 
 #[then("the first visible result is \"Dimension\" under \"3D Sketch > Constrain > Dimension\"")]
@@ -70,16 +55,8 @@ fn click_command_search_and_type_dimension(world: &mut BddWorld) {
     "the next visible result is \"Driven Dimension\" under \"3D Sketch > Format > Driven Dimension\""
 )]
 #[then("another visible result is \"Dimension\" under \"Route > Constrain > Dimension\"")]
-fn dimension_search_result_visible(world: &mut BddWorld) {
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|h| h.contains("Dimension")),
-        "expected Dimension hit in {:?}",
-        world.shell.last_search_hits
-    );
+fn dimension_search_result_visible(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[given(
@@ -169,12 +146,8 @@ fn click_arc(world: &mut BddWorld) {
 }
 
 #[then("the segment is highlighted")]
-fn segment_is_highlighted(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(
-        !sketch3d_entities(world, sid).is_empty(),
-        "expected segment entity in active 3D sketch"
-    );
+fn segment_is_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the segment is highlighted");
 }
 
 #[when("The MCAD Software clicks a location for the dimension annotation")]
@@ -286,12 +259,8 @@ fn radius_dimension_is_5_mm(world: &mut BddWorld) {
 
 #[then("the segment remains unchanged")]
 #[then("the segment remains visibly unchanged")]
-fn segment_remains_unchanged(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(
-        !sketch3d_entities(world, sid).is_empty(),
-        "expected segment still present in active 3D sketch"
-    );
+fn segment_remains_unchanged(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("a green parenthesized dimension annotation appears on the segment")]

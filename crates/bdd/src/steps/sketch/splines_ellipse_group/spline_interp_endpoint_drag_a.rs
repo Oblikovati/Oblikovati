@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Interpolation spline steps (endpoint_drag part a, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -18,18 +19,18 @@ fn click_offset_from_sloping_and_enter(world: &mut BddWorld) {
 }
 
 #[then("the next-point prompt appears")]
-fn next_point_prompt(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn next_point_prompt(_world: &mut BddWorld) {
+    expect::not_implemented("the next-point prompt appears");
 }
 
 #[then("Ready shows 79 dimensions needed in this fixture")]
-fn ready_shows_79(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+fn ready_shows_79(_world: &mut BddWorld) {
+    expect::not_implemented("Ready shows 79 dimensions needed in this fixture");
 }
 
 #[then("the curve context menu offers spline-specific controls")]
-fn curve_context_offers_spline_controls(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn curve_context_offers_spline_controls(_world: &mut BddWorld) {
+    expect::not_implemented("the curve context menu offers spline-specific controls");
 }
 
 #[when("the user dismisses the menu and press F8")]
@@ -42,27 +43,24 @@ fn press_f9(world: &mut BddWorld) {
     if world.is_sketch3d() {
         return crate::steps::sketch3d::common_steps::when_press_f9(world);
     }
-    common::set_sketch_glyphs_visible(world, false);
+    common::tap_key_step(world, "F9");
 }
 
 #[then("constraint glyphs are visible")]
 fn constraint_glyphs_visible(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::constraint_glyphs(world, true);
 }
 
 #[then("the constraint glyphs are hidden")]
 fn constraint_glyphs_hidden(world: &mut BddWorld) {
-    if world.is_sketch3d() {
-        return crate::steps::sketch3d::common_steps::then_viewport_shows_selected_or_contextual_toolbar(
-            world,
-        );
-    }
-    common::verify_sketch_status_ready(world);
+    expect::constraint_glyphs(world, false);
 }
 
 #[then("the first-point prompt offers dragging off an existing endpoint for tangent connection")]
-fn first_point_prompt_offers_drag(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn first_point_prompt_offers_drag(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the first-point prompt offers dragging off an existing endpoint for tangent connection",
+    );
 }
 
 #[when("the user drags from its right endpoint 60 screen pixels right and 38 pixels up")]
@@ -85,6 +83,8 @@ fn dismiss_chooser_and_f8(world: &mut BddWorld) {
 #[then(
     "constraint glyphs appear without establishing an identifiable tangent relation at the join"
 )]
-fn glyphs_appear_no_tangent(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn glyphs_appear_no_tangent(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "constraint glyphs appear without establishing an identifiable tangent relation at the join",
+    );
 }

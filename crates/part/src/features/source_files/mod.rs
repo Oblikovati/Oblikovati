@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The feature kinds that read another file: an exchange file or another Part (#4308).
 //!
-//! They have no panel. Thus an edit takes the present arguments from the definition itself.
+//! An edit takes the present arguments from the definition itself. An import has no panel.
 pub(crate) mod derive;
+pub(crate) mod derive_panel;
 pub(crate) mod import;
 
 use super::{
     PartFeatureSlice, add_registry::add_feature_definition, arg_edit::replace_args,
-    arg_schema::ArgTable, wire_helpers::wire_err,
+    wire_helpers::wire_err,
 };
 use crate::{
     document::PartDocument,
@@ -15,14 +16,16 @@ use crate::{
     feature::{FeatureId, part::PartFeatureDefinition},
 };
 use oblikovati_api::wire::{EditFeatureArgs, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT};
+use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
-use std::path::Path;
+use std::{collections::BTreeMap, path::Path};
 
 /// The contract has no name for these kinds; the names are those of the previous host.
 pub(crate) const KIND_DERIVE: &str = "derive";
 pub(crate) const KIND_IMPORT: &str = "import";
 pub(crate) const SOURCE_PATH: &str = "sourcePath";
+const SOURCE_NAME: &str = "sourceName";
 
 /// The kind and the arguments that make a feature with a source file.
 fn args_of(definition: &PartFeatureDefinition) -> Option<(&'static str, Value)> {
@@ -45,12 +48,13 @@ pub(crate) fn edit(
     request: &EditFeatureArgs,
 ) -> Option<Result<PartFeatureDefinition, DomainError>> {
     let (kind, args) = args_of(current)?;
-    Some(edited(doc, eval, (kind, args), request))
+    Some(edited(doc, eval, current, (kind, args), request))
 }
 
 fn edited(
     doc: &PartDocument,
     eval: &mut PartEvaluationService,
+    current: &PartFeatureDefinition,
     (kind, mut args): (&str, Value),
     request: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
@@ -63,7 +67,12 @@ fn edited(
             "only args; the feature has no scalars and no picks",
         ));
     }
-    replace_args(&mut args, request.args.0.as_ref())?;
+    let changes = request.args.0.as_ref();
+    replace_args(&mut args, changes)?;
+    if let PartFeatureDefinition::ImportedModel(model) = current {
+        let has_new_path = changes.is_some_and(|changes| !changes[SOURCE_PATH].is_null());
+        return import::edited(doc, model, &args, has_new_path);
+    }
     add_feature_definition(&mut doc.clone(), eval, kind, &args).map(|(_, definition)| definition)
 }
 
@@ -102,6 +111,30 @@ impl PartFeatureSlice {
         let path = path.filter(|path| is_derive && !path.is_empty());
         path.map(str::to_owned)
     }
+
+    /// The Part file that the panel `command` derives from.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PanelValue;
+    /// use oblikovati_part::PartFeatureSlice;
+    /// let values = [("source".to_owned(), PanelValue::Text("/base.opd".into()))].into();
+    /// let path = PartFeatureSlice::derived_source_in_panel("Create.Derive", &values);
+    /// assert_eq!(path, Some("/base.opd"));
+    /// assert_eq!(PartFeatureSlice::derived_source_in_panel("Create.Loft", &values), None);
+    /// ```
+    pub fn derived_source_in_panel<'a>(
+        command: &str,
+        values: &'a BTreeMap<String, PanelValue>,
+    ) -> Option<&'a str> {
+        let is_derive = command == derive_panel::SPEC.meta.command_id;
+        match values.get(derive_panel::SOURCE) {
+            Some(PanelValue::Text(path)) if is_derive => {
+                Some(path.trim()).filter(|p| !p.is_empty())
+            }
+            _ => None,
+        }
+    }
 }
 
 /// The text of an argument without the spaces around it; an absent argument is empty.
@@ -127,17 +160,10 @@ fn source_path<'a>(args: &'a Value, kind: &str) -> Result<&'a str, DomainError> 
 
 /// The name that the feature shows for its file.
 fn source_name(args: &Value, path: &str, kind: &str) -> Result<String, DomainError> {
-    let given = text(args, "sourceName", kind)?;
+    let given = text(args, SOURCE_NAME, kind)?;
     let file_name = Path::new(path).file_name().unwrap_or_default();
     Ok(match given {
         "" => file_name.to_string_lossy().into_owned(),
         given => given.to_owned(),
     })
-}
-
-const fn source_table(rest: ArgTable) -> ArgTable {
-    ArgTable {
-        text: &[SOURCE_PATH, "sourceName"],
-        ..rest
-    }
 }

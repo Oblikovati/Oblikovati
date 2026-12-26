@@ -2,17 +2,20 @@
 //! Black-box 2D Sketch Cucumber steps for `image` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the unmasked original-orientation checkerboard returns with count 263")]
-fn unmasked_checkerboard_returns_263(world: &mut BddWorld) {
-    ops::assert_coordinate_frame_valid(world);
+fn unmasked_checkerboard_returns_263(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the unmasked original-orientation checkerboard returns with count 263",
+    );
 }
 
 #[then("the prior sketch is restored with count 259")]
-fn prior_sketch_259(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn prior_sketch_259(_world: &mut BddWorld) {
+    expect::not_implemented("the prior sketch is restored with count 259");
 }
 
 #[given("the user opens the Image file chooser and navigates to `fixtures/cad/sketch-image`")]
@@ -31,8 +34,8 @@ fn select_and_open_z_bmp(world: &mut BddWorld) {
 }
 
 #[then("a modal says that z.bmp is too large to insert")]
-fn modal_says_z_bmp_too_large(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn modal_says_z_bmp_too_large(_world: &mut BddWorld) {
+    expect::not_implemented("a modal says that z.bmp is too large to insert");
 }
 
 #[when("the user acknowledge it")]
@@ -41,8 +44,8 @@ fn acknowledge_warning(world: &mut BddWorld) {
 }
 
 #[then("the sketch returns without another image node")]
-fn returns_without_image_node(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn returns_without_image_node(_world: &mut BddWorld) {
+    expect::not_implemented("the sketch returns without another image node");
 }
 
 #[given("the Image file picker is open and the PNG fixture is available")]
@@ -57,7 +60,8 @@ fn select_p_png_unlinked_open(world: &mut BddWorld) {
 
 #[then("Image2 remains and 60 dimensions needed is displayed")]
 fn image2_remains_60_dof(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+    expect::browser_rows(world, &["Image2"], true);
+    expect::dimensions_needed(world, 60);
 }
 
 #[given(
@@ -82,8 +86,8 @@ fn open_image2_properties(world: &mut BddWorld) {
 }
 
 #[then("Not transparent is selected and four Orientation icons are visible")]
-fn not_transparent_and_four_orientations(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn not_transparent_and_four_orientations(_world: &mut BddWorld) {
+    expect::not_implemented("Not transparent is selected and four Orientation icons are visible");
 }
 
 #[when("the user click the lower-right Orientation icon")]

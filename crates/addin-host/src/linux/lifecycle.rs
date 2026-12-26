@@ -104,12 +104,34 @@ impl LoadedAddIn {
     /// must provide that many readable bytes. Invalid signed lengths and null combinations are declined.
     pub unsafe fn automation(&mut self, method: &str, arguments: &[u8]) -> Result<Vec<u8>, Error> {
         self.require_state(AddInState::Active, "ObkAddInAutomation")?;
-        let export = self.exports.automation.ok_or_else(|| {
+        // SAFETY: the caller obeys the affinity and the trusted allocator rules of this export.
+        unsafe { self.automation_export()?.call(method, arguments) }
+    }
+    /// The automation export without the lifecycle, for a call during a different control.
+    pub(super) fn automation_export(&self) -> Result<AutomationExport, Error> {
+        let entry = self.exports.automation.ok_or_else(|| {
             Error(format!(
                 "add-in {:?}: expected optional ObkAddInAutomation export",
                 self.metadata.id
             ))
         })?;
+        Ok(AutomationExport {
+            entry,
+            free: self.exports.free,
+        })
+    }
+}
+/// The automation function of one resident library, with its matching allocator.
+#[derive(Clone, Copy)]
+pub(super) struct AutomationExport {
+    entry: ffi::ObkAddInAutomation,
+    free: ffi::ObkFree,
+}
+impl AutomationExport {
+    /// Call the add-in and copy its reply.
+    /// # Safety
+    /// The library must be active, and the obligations of [`LoadedAddIn::automation`] apply.
+    pub(super) unsafe fn call(self, method: &str, arguments: &[u8]) -> Result<Vec<u8>, Error> {
         let name = CString::new(method).map_err(|error| {
             Error(format!(
                 "automation method {method:?}: expected no embedded NUL; {error}"
@@ -117,6 +139,6 @@ impl LoadedAddIn {
         })?;
         let length = response::c_length(arguments.len())?;
         // SAFETY: canonical export, live borrowed request and trusted add-in allocator/free pair.
-        unsafe { response::invoke(export, self.exports.free, &name, arguments, length) }
+        unsafe { response::invoke(self.entry, self.free, &name, arguments, length) }
     }
 }

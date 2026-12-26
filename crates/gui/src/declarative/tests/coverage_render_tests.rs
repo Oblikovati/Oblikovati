@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Headless Dear ImGui render & interaction coverage tests for declarative surfaces:
 //! `GenericPropertyPanel` controls/validation, `DeclarativeCommandWindow` keyboard/callbacks,
-//! `DeclarativeSoftwareUpdate` edge states, `DeclarativeModelBrowser`, `part_select_other`,
+//! `DeclarativeSoftwareUpdate` edge states, `DeclarativeModelBrowser`, `select_other`,
 //! and `EngineDeclarativeDocks` host integration.
 
 use super::{StubTool, full_test_panel_spec, sample_catalog_and_router, *};
 use crate::application::document_creation::workspaces::WorkspaceArea;
-use crate::{GuiCommandState, GuiFrameEngine, GuiModelBrowser, GuiPartSelectOther};
+use crate::{GuiCommandState, GuiFrameEngine, GuiPartSelectOther};
 use imgui::Key;
 use oblikovati_api::types::PART_RIBBON;
 use oblikovati_command_core::{
-    CommandRepl, CustomViewId, PanelControlSpec, PanelPreset, PanelSection, PanelValue,
-    PropertyPanelSpec, RouteDecision, SelectorKind,
+    CommandRepl, CustomViewId, PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec,
+    RouteDecision, SelectorKind,
 };
 use oblikovati_foundation::{Diagnostic, Dimension, FeatureId, Severity};
 
@@ -25,13 +25,6 @@ fn headless_context() -> crate::test_context::TestContext {
 
 fn rich_property_panel_spec() -> PropertyPanelSpec {
     let mut spec = full_test_panel_spec();
-    spec.presets.push(PanelPreset {
-        name: "20 mm Join".into(),
-        values: vec![
-            ("distance".into(), PanelValue::Expression("20 mm".into())),
-            ("operation".into(), PanelValue::Choice("Join".into())),
-        ],
-    });
     spec.sections.push(PanelSection {
         id: "collapsed".into(),
         title: "Advanced".into(),
@@ -81,8 +74,6 @@ fn rich_property_panel_spec() -> PropertyPanelSpec {
 #[test]
 fn property_panel_controls_diagnostics_and_state_edge_cases() {
     let mut panel = GenericPropertyPanel::default();
-    assert!(panel.apply_preset("10 mm Cut").is_empty());
-
     let mut spec = rich_property_panel_spec();
     spec.diagnostics
         .push(Diagnostic::new(Severity::Error, "E1", "Zero length"));
@@ -92,7 +83,6 @@ fn property_panel_controls_diagnostics_and_state_edge_cases() {
         .push(Diagnostic::new(Severity::Info, "I1", "Preview ready"));
     panel.open(spec);
 
-    assert!(panel.apply_preset("Does Not Exist").is_empty());
     panel.set_active_selector(Some("stale_selector".into()));
     assert_eq!(panel.active_selector(), Some("stale_selector"));
     let cloned = panel.active_spec().unwrap().clone();
@@ -249,61 +239,29 @@ fn model_browser_covers_closed_empty_and_direct_edit_feature() {
 }
 
 #[test]
-fn part_select_other_renders_candidates_and_empty_guards() {
+fn select_other_shows_the_active_candidate_in_its_button() {
     let area = WorkspaceArea {
         left: 100.0,
         top: 80.0,
         right: 900.0,
         bottom: 620.0,
     };
+    let state = GuiCommandState {
+        document: Some(3),
+        select_other: Some(GuiPartSelectOther {
+            candidates: vec!["Bolt:1".into(), "Plate:1".into()],
+            active_index: 1,
+        }),
+        ..GuiCommandState::default()
+    };
     let mut ctx = headless_context();
     let mut actions = Vec::new();
-
-    // 1. No browser state -> early return
-    let empty_state = GuiCommandState::default();
-    {
-        let ui = ctx.frame();
-        crate::declarative::part_select_other::draw(ui, &empty_state, area, &mut actions);
-    }
+    let guard = crate::accessibility::begin_frame_capture();
+    crate::declarative::select_other::draw(ctx.frame(), &state, area, &mut actions);
     let _ = ctx.render();
-
-    // 2. Empty candidate list -> early return
-    let no_candidates = GuiCommandState {
-        document: Some(3),
-        browser: Some(GuiModelBrowser {
-            part_select_other: Some(GuiPartSelectOther {
-                candidates: Vec::new(),
-                active_index: 0,
-            }),
-            ..GuiModelBrowser::default()
-        }),
-        ..GuiCommandState::default()
-    };
-    {
-        let ui = ctx.frame();
-        crate::declarative::part_select_other::draw(ui, &no_candidates, area, &mut actions);
-    }
-    let _ = ctx.render();
-
-    // 3. Populated candidates -> draws floating Select Other window with close button & rows
-    let populated = GuiCommandState {
-        document: Some(3),
-        browser: Some(GuiModelBrowser {
-            part_select_other: Some(GuiPartSelectOther {
-                candidates: vec!["Face 1".into(), "Edge 2".into(), "Vertex 3".into()],
-                active_index: 1,
-            }),
-            ..GuiModelBrowser::default()
-        }),
-        ..GuiCommandState::default()
-    };
-    for _ in 0..2 {
-        {
-            let ui = ctx.frame();
-            crate::declarative::part_select_other::draw(ui, &populated, area, &mut actions);
-        }
-        let _ = ctx.render();
-    }
+    let widgets = crate::accessibility::finish_frame_capture(guard, [1.0, 1.0]);
+    assert!(widgets.iter().any(|widget| widget.label == "Plate:1 v"));
+    assert!(actions.is_empty());
 }
 
 #[test]

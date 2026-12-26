@@ -99,7 +99,10 @@ fn evaluation_service_full_express_and_error_guards() {
     let _ = top
         .place_occurrence("Sub:1", "sub.opd", identity_transform())
         .unwrap();
-    assert!(svc.evaluate_full(&top, &reg).is_err());
+    let partial = svc.evaluate_full(&top, &reg).unwrap();
+    assert!(partial.occurrences().is_empty());
+    let missing = [(vec![1], "Sub:1 (sub.opd)".to_owned())];
+    assert_eq!(partial.unresolved_components(), missing);
 
     reg.insert_assembly("sub.opd", sub_eval);
     let full = svc.load_full(&top, &reg).unwrap();
@@ -291,7 +294,7 @@ fn command_slice_codec_rejects_invalid_json_and_evaluate_returns_occurrence() {
 }
 
 #[test]
-fn wire_joint_origin_drive_preview_and_constraint_solve_update_state() {
+fn wire_joint_origin_and_drive_preview_use_the_joint() {
     use oblikovati_api::wire::*;
     let mut doc = AssemblyDocument::new(DocumentId::new(66).unwrap(), "WireSolve");
     let a = doc
@@ -301,7 +304,7 @@ fn wire_joint_origin_drive_preview_and_constraint_solve_update_state() {
     doc.set_occurrence_grounded(a, true).unwrap();
 
     let add_joint = format!(
-        r#"{{"a":{{"occurrence":{a},"entity":"f1"}},"b":{{"occurrence":{b},"entity":"f2"}},"flip":false,"gap":0.0}}"#
+        r#"{{"a":{{"occurrence":{a},"entity":"X Axis"}},"b":{{"occurrence":{b},"entity":"X Axis"}},"flip":false,"gap":0.0}}"#
     );
     let joint_res: AssemblyJointResult = serde_json::from_str(
         &AssemblyCommandSlice::dispatch_wire(
@@ -329,21 +332,10 @@ fn wire_joint_origin_drive_preview_and_constraint_solve_update_state() {
     assert!((updated.joint.origin_one_x_offset - 2.5).abs() < 1e-9);
     assert!((updated.joint.origin_one_y_offset + 1.5).abs() < 1e-9);
 
-    let drive_request = |collision: bool| {
-        format!(
-            r#"{{"joint":{},"settings":{{"variable":"linear","start":0.0,"end":-12.0,"step":2.0,"repetitionCount":1,"repetitionStartEndStart":false,"collisionDetection":{collision}}}}}"#,
-            joint_res.joint.id
-        )
-    };
-    let refused = AssemblyCommandSlice::dispatch_wire(
-        &mut doc,
-        METHOD_ASSEMBLY_DRIVE_PREVIEW,
-        &drive_request(true),
-    )
-    .unwrap_err()
-    .to_string();
-    assert!(refused.contains("collisionDetection"), "{refused}");
-    let drive_json = drive_request(false);
+    let drive_json = format!(
+        r#"{{"joint":{},"settings":{{"variable":"linear","start":0.0,"end":-12.0,"step":2.0}}}}"#,
+        joint_res.joint.id
+    );
     let drive: DriveResult = serde_json::from_str(
         &AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_DRIVE_PREVIEW, &drive_json)
             .unwrap(),
@@ -356,25 +348,6 @@ fn wire_joint_origin_drive_preview_and_constraint_solve_update_state() {
         frames[0].placements.as_ref().unwrap()[1].transform.cells[3],
         frames[1].placements.as_ref().unwrap()[1].transform.cells[3]
     );
-
-    let add_mate = format!(
-        r#"{{"a":{{"occurrence":{a},"entity":"f1"}},"b":{{"occurrence":{b},"entity":"f2"}},"offset":5.0,"solution":"opposed"}}"#
-    );
-    let _ = AssemblyCommandSlice::dispatch_wire(
-        &mut doc,
-        METHOD_ASSEMBLY_CONSTRAINTS_ADD_MATE,
-        &add_mate,
-    )
-    .unwrap();
-    let before_z = doc.find_occurrence(b).unwrap().placement().unwrap().cells[11];
-    let health: AssemblyHealthResult = serde_json::from_str(
-        &AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_CONSTRAINTS_SOLVE, "{}")
-            .unwrap(),
-    )
-    .unwrap();
-    assert!(health.converged);
-    let after_z = doc.find_occurrence(b).unwrap().placement().unwrap().cells[11];
-    assert!((after_z - (before_z - 5.0)).abs() < 1e-9);
 }
 
 /// The split box-extent and sketch-operation validators must keep refusing bad

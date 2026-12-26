@@ -129,6 +129,17 @@ impl BlendNamedTopology {
         )
     }
 
+    /// Name one body of an imported file. The first one has the names of a file with one body.
+    pub(crate) fn from_import(
+        history: &DocumentEditHistory,
+        (document, feature, output): (DocumentGuid, FeatureId, u32),
+        shape: Shape,
+        resolution: Option<PrismResolution>,
+    ) -> Result<Self, String> {
+        let (tag, ordinal) = ("derived-part", u64::from(output) + 1);
+        Self::from_derived_ordinal(history, document, feature, tag, ordinal, shape, resolution)
+    }
+
     pub(crate) fn from_simplify_envelope(
         history: &DocumentEditHistory,
         document: DocumentGuid,

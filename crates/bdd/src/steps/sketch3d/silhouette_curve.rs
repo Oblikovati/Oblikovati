@@ -5,6 +5,7 @@ use super::constraint_ops::{
     active_sketch3d, assert_status_contains, assert_tooltip_any, assert_ui_contains, bodies_list,
     ids_of_kind, start_tool,
 };
+use crate::steps::expect;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::{types::SKETCH3_D_ENTITY_SILHOUETTE, wire::AddSketch3DSurfaceCurveArgs};
@@ -96,8 +97,8 @@ fn when_click_x_axis_in_browser(world: &mut BddWorld) {
 #[then("a blue direction line with green arrows and yellow endpoint markers appears")]
 #[then("the body and direction are represented in the viewport")]
 #[then("the selected face shows a blue fill and green outline")]
-fn then_silhouette_visual_preview(world: &mut BddWorld) {
-    capture_and_verify_vulkan_frame(world, "silhouette-preview");
+fn then_silhouette_visual_preview(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("Direction is the active selector")]

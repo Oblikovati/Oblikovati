@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Non-destructive Finish evaluation, exact analytic area queries, and face color overrides (#3918).
 use super::blend::finish::{compute_finish_area_mm2, finish_appearance_rgba};
+use super::display_marks::inherit_display;
 use super::*;
 use crate::feature::finish::ResolvedFinish;
 use std::collections::BTreeMap;
@@ -76,15 +77,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let mut named = candidate
             .name_topology(self.history, self.document, feature)
             .map_err(|message| finish_failure(feature, message))?;
+        inherit_display(&mut named, body);
         let mut colors = body.finish_face_colors().cloned().unwrap_or_default();
         let rgba = finish_appearance_rgba(&input.appearance);
         for key in effective {
             colors.insert(key.to_vec(), rgba);
         }
         named.set_finish_face_colors(colors);
-        if !body.thread_overlay_triangles().is_empty() {
-            named.set_thread_overlays(body.thread_overlay_triangles().to_vec());
-        }
         self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
     }
 }

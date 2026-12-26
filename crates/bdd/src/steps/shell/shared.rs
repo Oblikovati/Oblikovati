@@ -11,6 +11,8 @@ use cucumber::gherkin::Step;
 use oblikovati_api::wire::{CreateDocumentArgs, DocumentInfo, OpenDocumentArgs};
 use std::path::{Path, PathBuf};
 
+pub(crate) use crate::steps::live_checks::assert_camera_valid;
+
 pub(crate) fn ensure_app_running(world: &mut BddWorld) {
     if world.process.is_none() {
         world
@@ -263,19 +265,6 @@ pub(crate) fn assert_ribbon_populated(world: &BddWorld) {
     );
 }
 
-pub(crate) fn assert_status_readable(world: &BddWorld) {
-    let status = world
-        .client()
-        .expect("wire client")
-        .status()
-        .text()
-        .expect("status.getText should succeed");
-    assert!(
-        !status.text.trim().is_empty(),
-        "expected non-empty status bar text"
-    );
-}
-
 /// Assert the live status bar mentions one of `terms` (case-insensitive).
 pub(crate) fn assert_status_contains_any(world: &BddWorld, terms: &[&str], context: &str) {
     let status = world
@@ -291,19 +280,6 @@ pub(crate) fn assert_status_contains_any(world: &BddWorld, terms: &[&str], conte
             .iter()
             .any(|t| lower.contains(&t.to_ascii_lowercase())),
         "{context}: expected status text to mention one of {terms:?}, got {status:?}"
-    );
-}
-
-pub(crate) fn assert_camera_valid(world: &BddWorld) {
-    let cam = world
-        .client()
-        .expect("wire client")
-        .view()
-        .camera()
-        .expect("view.getCamera should succeed");
-    assert!(
-        cam.eye.x.is_finite() && cam.eye.y.is_finite() && cam.eye.z.is_finite(),
-        "expected finite camera eye coordinates"
     );
 }
 
@@ -380,14 +356,6 @@ fn is_modal_prompt_node(node: &crate::a11y::A11yNode) -> bool {
         && ["save changes", "unsaved", "error", "warning"]
             .iter()
             .any(|k| name.contains(k))
-}
-
-pub(crate) fn assert_no_context_menu(world: &BddWorld, context: &str) {
-    let nodes = world.query_widgets().expect("query AccessKit widgets");
-    let has_menu = nodes
-        .iter()
-        .any(|n| n.role.to_ascii_lowercase().contains("menu item"));
-    assert!(!has_menu, "{context}: expected no open context menu items");
 }
 
 pub(crate) fn assert_checkbox_unchecked(world: &BddWorld, label: &str, context: &str) {

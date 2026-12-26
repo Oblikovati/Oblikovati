@@ -25,15 +25,13 @@ mod home_recent_07;
 mod home_recent_08;
 mod home_recent_09;
 mod home_recent_10;
-mod main_window_frame_01;
-mod main_window_frame_02;
-mod main_window_frame_03;
 mod ops;
 mod quick_access_toolbar_01;
 mod quick_access_toolbar_02;
 mod quick_access_toolbar_03;
 mod quick_access_toolbar_04;
 mod tab_close_steps;
+mod tab_detached_steps;
 mod tab_driver;
 mod tab_home_steps;
 mod tab_menu_steps;
@@ -44,3 +42,7 @@ mod tab_second_window_steps;
 mod tab_sketch_steps;
 mod tab_switch_steps;
 mod tab_window_steps;
+
+pub(super) use tab_sketch_steps::{
+    assert_sketch_environment, assert_sketch_unchanged, edit_sketch,
+};

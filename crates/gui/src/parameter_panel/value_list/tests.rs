@@ -73,6 +73,7 @@ fn failed_value_lists_keep_text_and_stale_results_cannot_close_reopened_editors(
 fn value_list_document_switch_and_deletion_retire_only_stale_targets() {
     let mut editor = ParameterValueListEditor::default();
     let snapshot = GuiParameterSnapshot {
+        document_name: "Part1".into(),
         linked_tables: Vec::new(),
         link_sources: Vec::new(),
         groups: Vec::new(),
@@ -83,6 +84,7 @@ fn value_list_document_switch_and_deletion_retire_only_stale_targets() {
     editor.synchronize(Some(&snapshot));
     assert!(editor.target.is_some());
     editor.synchronize(Some(&GuiParameterSnapshot {
+        document_name: "Part1".into(),
         linked_tables: Vec::new(),
         link_sources: Vec::new(),
         groups: Vec::new(),
@@ -92,6 +94,7 @@ fn value_list_document_switch_and_deletion_retire_only_stale_targets() {
     assert!(editor.target.is_none());
     editor.open(7, &snapshot.rows[0]).unwrap();
     editor.synchronize(Some(&GuiParameterSnapshot {
+        document_name: "Part1".into(),
         linked_tables: Vec::new(),
         link_sources: Vec::new(),
         groups: Vec::new(),

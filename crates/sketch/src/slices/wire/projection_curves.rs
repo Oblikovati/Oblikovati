@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! 2D sketch entity and 3D B-Rep curve/face projection onto target [`SketchPlane`]s (#4306).
 
-use super::{SketchWireContext, alloc_entity, base_plane_for_sketch, projection_conics as conics};
+use super::{SketchWireContext, alloc_entity, current_plane, projection_conics as conics};
 use crate::sketch::{
     Sketch2D, SketchEllipse2D, SketchEntityId, SketchPlane, SketchSpline2D, SketchSplineKind,
 };
@@ -137,12 +137,11 @@ fn project_found_entity(
     eid: SketchEntityId,
     trimmed: &str,
 ) -> Result<Vec<u64>, Error> {
-    for (src_plane, src_geom) in snapshot_source_sketches(ctx) {
-        if let Some(ids) =
+    if let Some((src_plane, src_geom)) = source_sketch(ctx, eid)?
+        && let Some(ids) =
             try_project_from_sketch(ctx, src_plane, &src_geom, target_plane, dst, eid)?
-        {
-            return Ok(ids);
-        }
+    {
+        return Ok(ids);
     }
     Err(Error(format!(
         "ref {trimmed:?} (entity {}): expected existing sketch entity or B-Rep reference",
@@ -150,12 +149,25 @@ fn project_found_entity(
     )))
 }
 
-fn snapshot_source_sketches(ctx: &SketchWireContext<'_>) -> Vec<(SketchPlane, Sketch2D)> {
-    ctx.sketches
-        .sketches()
-        .iter()
-        .map(|sk| (base_plane_for_sketch(sk), sk.geometry().clone()))
-        .collect()
+/// The plane and the geometry of the sketch that owns the entity.
+fn source_sketch(
+    ctx: &SketchWireContext<'_>,
+    eid: SketchEntityId,
+) -> Result<Option<(SketchPlane, Sketch2D)>, Error> {
+    let mut sketches = ctx.sketches.sketches().iter();
+    let owner = sketches.find(|sketch| owns_entity(sketch.geometry(), eid));
+    owner
+        .map(|sketch| Ok((current_plane(ctx, sketch)?, sketch.geometry().clone())))
+        .transpose()
+}
+
+fn owns_entity(geometry: &Sketch2D, eid: SketchEntityId) -> bool {
+    geometry.point(eid).is_ok()
+        || geometry.line(eid).is_ok()
+        || geometry.circle(eid).is_ok()
+        || geometry.arc(eid).is_ok()
+        || geometry.ellipse(eid).is_ok()
+        || geometry.spline(eid).is_ok()
 }
 
 fn try_project_from_sketch(

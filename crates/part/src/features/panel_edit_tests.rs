@@ -32,7 +32,7 @@ fn box_part() -> (Fixture, FeatureId) {
 #[test]
 fn an_edit_changes_only_the_edited_input_of_an_earlier_feature() {
     let (mut part, base) = box_part();
-    part.panel(Kind::Extrude, &[("boolean", chosen("NewBody"))]);
+    part.panel(Kind::Extrude, &[("boolean", chosen("New Solid"))]);
     part.assert_volume(3.0);
     assert_eq!(
         edit(&mut part, base, &[("distance", typed("30 mm"))]),
@@ -41,7 +41,7 @@ fn an_edit_changes_only_the_edited_input_of_an_earlier_feature() {
     part.assert_volume(4.0);
     assert_eq!(part.doc.features().features().len(), 2);
     assert_eq!(
-        edit(&mut part, base, &[("extent", chosen("Symmetric"))]),
+        edit(&mut part, base, &[("direction", chosen("Symmetric"))]),
         Ok(true)
     );
     part.assert_volume(4.0);
@@ -64,8 +64,9 @@ fn values_that_did_not_change_keep_the_feature() {
 #[test]
 fn an_edit_that_would_lose_an_input_is_refused() {
     let mut part = fixture();
-    let reversed = json!({ "sketchIndex": 0, "distance": "20 mm", "direction": "negative" });
-    part.add("extrude", reversed);
+    // The panel has no field for the thickness of a wall.
+    let wall = json!({ "sketchIndex": 0, "distance": "20 mm", "thinThickness": "1 mm" });
+    part.add("extrude", wall);
     let (id, before) = (newest(&part), part.last().clone());
     let error = edit(&mut part, id, &[("distance", typed("30 mm"))]).unwrap_err();
     assert!(error.contains("use the API"), "{error}");
@@ -98,7 +99,7 @@ fn a_panel_shows_the_name_of_the_parameter_that_drives_a_length() {
     let id = newest(&part);
     let (_, shown) = shown_values(&part.doc, id).unwrap();
     assert_eq!(shown.get("distance"), Some(&typed(&depth)));
-    let new_body = [("boolean", chosen("NewBody")), ("taper", typed("1 deg"))];
+    let new_body = [("boolean", chosen("New Solid")), ("taper", typed("1 deg"))];
     assert_eq!(edit(&mut part, id, &new_body), Ok(true));
     let Definition::SketchPrism(prism) = part.last() else {
         panic!("{}", part.last().kind());
@@ -122,4 +123,12 @@ fn a_feature_that_is_not_in_the_part_is_refused() {
     let (mut part, _) = box_part();
     let error = edit(&mut part, FeatureId(99), &[("surface", ON)]).unwrap_err();
     assert!(error.contains("99"), "{error}");
+}
+
+/// A panel that was made with "20 mm" showed "2 cm" when the user opened it again.
+#[test]
+fn an_edit_panel_shows_lengths_in_the_unit_of_the_part() {
+    let (part, id) = box_part();
+    let (_, shown) = shown_values(&part.doc, id).unwrap();
+    assert_eq!(shown["distance"], typed("20 mm"));
 }

@@ -218,3 +218,173 @@ fn an_empty_value_keeps_the_present_size() {
     let reason = tool_request(&[SPLINE, SPLINE], "").expect_err("two splines");
     assert!(reason.contains("Spline"), "{reason}");
 }
+
+fn measured(entities: &[u64], measure: &str) -> Result<serde_json::Value, String> {
+    let values = measure_values(entities, measure);
+    let slice = SketchConstraintSlice::new(SketchConstraintKind::GeneralDimension);
+    let sent = slice.contract_request(5, &values, &sketch_of_each_shape());
+    sent.map(|(_, body)| body)
+        .map_err(|cause| cause.to_string())
+}
+
+fn measure_values(
+    entities: &[u64],
+    measure: &str,
+) -> std::collections::BTreeMap<String, PanelValue> {
+    let ids = entities.iter().map(u64::to_string).collect();
+    [
+        ("entities".to_owned(), PanelValue::Selection(ids)),
+        ("measure".to_owned(), PanelValue::Choice(measure.into())),
+    ]
+    .into()
+}
+
+#[test]
+fn the_user_chooses_what_the_dimension_measures() {
+    let cases: [(&[u64], &str, &str, &str, &str); 6] = [
+        (
+            &[1, FREE_POINT],
+            "Horizontal",
+            "distance",
+            "horizontal",
+            "2 cm",
+        ),
+        (
+            &[1, FREE_POINT],
+            "Vertical",
+            "distance",
+            "vertical",
+            "1.5 cm",
+        ),
+        (&[1, FREE_POINT], "Aligned", "distance", "aligned", "2.5 cm"),
+        (&[BIG_CIRCLE], "Radius", "radius", "", "1.5 cm"),
+        (&[BIG_CIRCLE], "Automatic", "diameter", "", "3 cm"),
+        (&[ARC], "Diameter", "diameter", "", "4 cm"),
+    ];
+    for (entities, measure, kind, orientation, size) in cases {
+        let body = measured(entities, measure).expect(measure);
+        assert_eq!(body["kind"], kind, "{measure}");
+        assert_eq!(
+            body["orientation"].as_str().unwrap_or_default(),
+            orientation
+        );
+        assert_eq!(body["expression"], size, "{measure}");
+    }
+    assert_eq!(
+        measured(&[ARC], "Arc Length").expect("arc")["kind"],
+        "arcLength"
+    );
+}
+
+#[test]
+fn the_place_of_the_text_chooses_the_distance() {
+    let at = |entities: &[u64], measure, place: &str| {
+        let mut values = measure_values(entities, measure);
+        values.insert("text_place".into(), PanelValue::Text(place.into()));
+        let slice = SketchConstraintSlice::new(SketchConstraintKind::GeneralDimension);
+        let sketch = sketch_of_each_shape();
+        let (_, body) = slice.contract_request(1, &values, &sketch).expect("place");
+        body["orientation"].as_str().unwrap_or_default().to_owned()
+    };
+    let ends = [1, FREE_POINT];
+    assert_eq!(at(&ends, "Automatic", "1,40"), "horizontal", "above");
+    assert_eq!(at(&ends, "Automatic", "40,1"), "vertical", "beside");
+    assert_eq!(at(&ends, "Automatic", "-29,41"), "aligned", "square to it");
+    assert_eq!(at(&ends, "Aligned", "1,40"), "aligned", "the user chose it");
+    let level = [[0.0, 0.0], [4.0, 0.0]];
+    let beside = super::dimension_measure::placed_orientation(level, [40.0, 0.0]);
+    assert_eq!(beside, "aligned", "a level line has no height");
+    assert_eq!(at(&[BIG_CIRCLE], "Automatic", "40,0"), "", "a diameter");
+}
+
+/// Ellipse-13 and 15 (#4430): the text beside the ellipse asks for the radius along that side.
+#[test]
+fn the_place_of_the_text_chooses_the_radius_of_an_ellipse() {
+    let sketch = sketch_of_each_shape();
+    let ellipse = sketch.ellipses()[0];
+    let [x, y] = ellipse.major_axis();
+    let center = sketch.point(ellipse.center()).expect("center").position;
+    let kind_at = |along: f64, across: f64, measure: &str| {
+        let place = [
+            center[0] + along * x - across * y,
+            center[1] + along * y + across * x,
+        ];
+        let mut values = measure_values(&[ELLIPSE], measure);
+        SketchConstraintSlice::place_dimension_text(&mut values, place);
+        let slice = SketchConstraintSlice::new(SketchConstraintKind::GeneralDimension);
+        let sent = slice.contract_request(1, &values, &sketch);
+        sent.expect("request").1["kind"].clone()
+    };
+    assert_eq!(kind_at(1.0, 9.0, "Automatic"), "ellipseRadius");
+    assert_eq!(kind_at(1.0, -9.0, "Automatic"), "ellipseRadius");
+    assert_eq!(kind_at(-9.0, 1.0, "Automatic"), "ellipseMinorRadius");
+    assert_eq!(kind_at(9.0, 1.0, "Major Radius"), "ellipseRadius");
+}
+
+#[test]
+fn a_measure_that_does_not_fit_the_selection_is_refused_by_name() {
+    for (entities, measure) in [(&[FLAT_LINE][..], "Radius"), (&[CIRCLE], "Arc Length")] {
+        let reason = measured(entities, measure).expect_err(measure);
+        assert!(
+            reason.contains(measure) && reason.contains("Automatic"),
+            "{reason}"
+        );
+    }
+}
+
+#[test]
+fn the_offered_measures_mark_the_chosen_one() {
+    let slice = SketchConstraintSlice::new(SketchConstraintKind::GeneralDimension);
+    let sketch = sketch_of_each_shape();
+    let offered =
+        |entities: &[u64], chosen| slice.measures(&measure_values(entities, chosen), &sketch);
+    let line = [
+        ("Aligned", true),
+        ("Vertical", false),
+        ("Horizontal", false),
+    ];
+    assert_eq!(offered(&[FLAT_LINE], "Automatic"), line);
+    let circle = [("Diameter", false), ("Radius", true)];
+    assert_eq!(offered(&[CIRCLE], "Radius"), circle);
+    let radii = [("Major Radius", true), ("Minor Radius", false)];
+    assert_eq!(offered(&[ELLIPSE], "Automatic"), radii);
+    assert!(offered(&[OFFSET_SPLINE], "Automatic").is_empty());
+    let level = SketchConstraintSlice::new(SketchConstraintKind::Horizontal);
+    assert!(
+        level
+            .measures(&measure_values(&[FLAT_LINE], ""), &sketch)
+            .is_empty()
+    );
+}
+
+/// The place of the text selects the sector, and the edited angle keeps it (dimension-angular-02).
+#[test]
+fn the_place_of_the_text_chooses_the_sector_of_an_angle() {
+    use crate::sketch::{SketchConstraintId, SketchEntityId};
+    let turned = [0.0, 4.0];
+    for (place, degrees, after) in [([3.0, 1.0], 45.0, 90.0), ([-1.0, 3.0], 135.0, 90.0)] {
+        let mut sketch = Sketch2D::default();
+        for (id, at) in [(1, [0.0, 0.0]), (2, [4.0, 0.0]), (3, [4.0, 4.0])] {
+            sketch.add_point(SketchEntityId(id), at).expect("point");
+        }
+        let line = |sketch: &mut Sketch2D, id, ends: [u64; 2]| {
+            let added = sketch.add_line(SketchEntityId(id), ends.map(SketchEntityId));
+            added.expect("line");
+        };
+        line(&mut sketch, 4, [1, 2]);
+        line(&mut sketch, 5, [1, 3]);
+        let mut angle = request("angle", &[4, 5]);
+        angle.text_point = Some(place.to_vec());
+        let size = SketchConstraintSlice::measured_size(&sketch, &angle).expect("size");
+        assert!((size.value.to_degrees() - degrees).abs() < 1e-9, "{size:?}"); // tol:test
+        add(&mut sketch, &angle).expect("angle");
+        // A driving angle keeps its sector when the lines turn.
+        sketch
+            .set_position(SketchEntityId(3), turned)
+            .expect("turn");
+        let now = sketch
+            .measure_dimension(SketchConstraintId(90))
+            .expect("size");
+        assert!((now.value.to_degrees() - after).abs() < 1e-9, "{now:?}"); // tol:test
+    }
+}

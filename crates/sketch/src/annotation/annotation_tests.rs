@@ -102,6 +102,40 @@ fn a_diameter_line_goes_through_the_centre() {
     assert_eq!(default_position(&sketch, ID), Some([3.8, 3.8]));
 }
 
+/// The line is square to the witnesses, and it is at the side of the label.
+#[test]
+fn a_radius_of_an_ellipse_goes_from_the_center_to_the_end_of_the_axis() {
+    let ellipse = entity(2);
+    for (relation, label, expected, end) in [
+        (
+            PlanarConstraint::EllipseRadius {
+                ellipse,
+                parameter: 9,
+            },
+            [-2., 5.],
+            [[1., 5.], [-3., 5.]],
+            [-3., 1.],
+        ),
+        (
+            PlanarConstraint::EllipseMinorRadius {
+                ellipse,
+                parameter: 9,
+            },
+            [8., 2.],
+            [[8., 1.], [8., 3.]],
+            [1., 3.],
+        ),
+    ] {
+        let mut sketch = sketch_with_points(&[[1., 1.]]);
+        sketch
+            .add_ellipse_xy(ellipse, entity(1), [1., 0.], [4., 2.])
+            .unwrap();
+        let shape = line_for(&mut sketch, relation, label);
+        assert_line(shape.line, expected);
+        assert_line(shape.witnesses.expect("witnesses"), [[1., 1.], end]);
+    }
+}
+
 #[test]
 fn an_angle_line_stays_in_the_sector_of_its_label() {
     let corners = [[0., 0.], [5., 0.], [0., 0.], [0., 5.]];
@@ -113,6 +147,7 @@ fn an_angle_line_stays_in_the_sector_of_its_label() {
         lines,
         parameter: 9,
         turn: AngleTurn::CounterClockwise,
+        supplement: false,
     };
     sketch.add_constraint(ID, relation).unwrap();
     for (label, expected) in [
@@ -122,7 +157,62 @@ fn an_angle_line_stays_in_the_sector_of_its_label() {
     ] {
         let shape = measurement_line(&sketch, ID, label).expect("angle line");
         assert_line(shape.line, expected);
+        assert_on_arc(&shape, [0., 0.], label);
     }
+}
+
+/// Two lines whose middles are in the sector of 150 degrees; the measured angle is the other one.
+#[test]
+fn a_label_without_a_place_is_in_the_sector_of_the_measured_angle() {
+    let (sin, cos) = 30_f64.to_radians().sin_cos();
+    let ends = [[0., 0.], [6., 0.], [-6. * cos, -6. * sin], [0., 0.]];
+    for (supplement, wanted) in [(false, 30_f64), (true, 150_f64)] {
+        let mut sketch = sketch_with_points(&ends);
+        let lines = [entity(5), entity(6)];
+        sketch.add_line(lines[0], [entity(1), entity(2)]).unwrap();
+        sketch.add_line(lines[1], [entity(3), entity(4)]).unwrap();
+        let relation = PlanarConstraint::Angle {
+            lines,
+            parameter: 9,
+            turn: AngleTurn::CounterClockwise,
+            supplement,
+        };
+        sketch.add_constraint(ID, relation).unwrap();
+        let label = default_position(&sketch, ID).expect("label place");
+        let shape = measurement_line(&sketch, ID, label).expect("angle line");
+        let [a, b] = shape.line;
+        let size = (a[0] * b[1] - a[1] * b[0])
+            .abs()
+            .atan2(a[0] * b[0] + a[1] * b[1]);
+        assert!((size - wanted.to_radians()).abs() < NEAR, "{shape:?}");
+    }
+}
+
+/// The curved line stays on the circle through `label`, and one of its points is near the label.
+fn assert_on_arc(shape: &MeasurementLine, center: [f64; 2], label: [f64; 2]) {
+    let away = |at: [f64; 2], from: [f64; 2]| (at[0] - from[0]).hypot(at[1] - from[1]);
+    let radius = away(label, center);
+    let round = shape
+        .bend
+        .iter()
+        .all(|at| (away(*at, center) - radius).abs() < NEAR);
+    let gaps = shape.bend.iter().map(|at| away(*at, label));
+    let gap = gaps.fold(f64::INFINITY, f64::min);
+    assert!(round && gap < radius * 0.05, "{shape:?} for {label:?}");
+}
+
+#[test]
+fn the_line_of_an_arc_length_follows_the_arc() {
+    let mut sketch = sketch_with_points(&[[0., 0.], [2., 0.], [-2., 0.]]);
+    let ends = [entity(2), entity(3)];
+    sketch.add_arc(entity(4), entity(1), ends, true).unwrap();
+    let relation = PlanarConstraint::ArcLength {
+        arc: entity(4),
+        parameter: 9,
+    };
+    let shape = line_for(&mut sketch, relation, [0., 5.]);
+    assert_line(shape.line, [[5., 0.], [-5., 0.]]);
+    assert_on_arc(&shape, [0., 0.], [0., 5.]);
 }
 
 #[test]

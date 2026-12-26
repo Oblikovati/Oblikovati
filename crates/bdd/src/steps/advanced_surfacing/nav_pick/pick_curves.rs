@@ -2,9 +2,9 @@
 //! Curve picking black-box steps (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_display_state_valid, assert_model_healthy, assert_model_tree_active,
     assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -58,12 +58,9 @@ fn when_box_two_blend_points(world: &mut BddWorld) {
     click_ui(world, "OK");
 }
 
-#[when(
-    regex = r"^(I step the pick forward with the arrow key while holding the modifier|I press Right)$"
-)]
-fn when_step_edit_point_forward(world: &mut BddWorld, arg1: String) {
+#[when("I step the pick forward with the arrow key while holding the modifier")]
+fn when_step_edit_point_forward(world: &mut BddWorld) {
     click_ui(world, "OK");
-    assert!(!arg1.is_empty(), "expected non-empty step parameter");
 }
 
 #[when("I click one segment")]
@@ -102,9 +99,8 @@ fn then_third_edit_point_picked(world: &mut BddWorld) {
 }
 
 #[then("the pick is unchanged")]
-fn then_edit_point_unchanged(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_edit_point_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("the pick is unchanged");
 }
 
 #[then("only that segment is picked")]
@@ -113,8 +109,8 @@ fn then_only_that_cos_segment(world: &mut BddWorld) {
 }
 
 #[then("only the visual highlight curve is picked")]
-fn then_only_visual_highlight_picked(world: &mut BddWorld) {
-    assert_display_state_valid(world);
+fn then_only_visual_highlight_picked(_world: &mut BddWorld) {
+    expect::not_implemented("only the visual highlight curve is picked");
 }
 
 #[then("all three curves are picked")]
@@ -123,7 +119,6 @@ fn then_all_three_curves_picked(world: &mut BddWorld) {
 }
 
 #[then("the chain extends across the gap")]
-fn then_chain_extends_across_gap(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_chain_extends_across_gap(_world: &mut BddWorld) {
+    expect::not_implemented("the chain extends across the gap");
 }

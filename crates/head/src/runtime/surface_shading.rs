@@ -6,6 +6,7 @@ use oblikovati_api::wire::{DiagnosticShadingArgs, METHOD_INSPECT_SET_DIAGNOSTIC_
 use oblikovati_viewport::{DiagnosticShaderMode, ViewportDiagnosticShader};
 use oblikovati_workspace::DocumentFiles;
 
+pub(super) const CURVATURE_COMB: &str = "Inspect.CurvatureComb";
 const OFF: &str = "off";
 /// (command, mode of the API)
 const SHADING_COMMANDS: [(&str, &str); 5] = [
@@ -39,6 +40,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
+    /// The combs of the selected sketch curves come and go with the same command (#4424).
+    pub(super) fn toggle_curvature_combs(&mut self) -> Result<(), String> {
+        let status = self.workspace.toggle_curvature_combs();
+        self.status_message = status.map_err(|cause| cause.to_string())?;
+        // The combs are not a part of the document, thus it has the same generation.
+        self.show_accepted_scene()
+    }
+
     fn shading_args(&self) -> Option<DiagnosticShadingArgs> {
         let part = self.workspace.active_document()?.as_part()?;
         Some(part.document().diagnostic_shading())
@@ -47,18 +56,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The colors for the faces of the active part; `None` shows the part as usual.
     pub(super) fn surface_shader(&self) -> Option<ViewportDiagnosticShader> {
         self.shading_args().as_ref().and_then(shader_of)
-    }
-
-    /// The window cannot show each request of the API; the user must know what is missing.
-    pub(super) fn note_shading_limits(&mut self) {
-        let args = self.shading_args().filter(|args| args.mode != OFF);
-        if args == self.frame.shading {
-            return;
-        }
-        if let Some(limit) = args.as_ref().and_then(shading_limit) {
-            self.status_message = limit;
-        }
-        self.frame.shading = args;
     }
 }
 
@@ -76,23 +73,4 @@ fn shader_of(args: &DiagnosticShadingArgs) -> Option<ViewportDiagnosticShader> {
         shader.draft.negative_threshold_deg = -args.draft_angle_deg;
     }
     Some(shader)
-}
-
-fn shading_limit(args: &DiagnosticShadingArgs) -> Option<String> {
-    let mode = &args.mode;
-    if shader_of(args).is_none() {
-        return Some(format!("{mode} shading is not available in this version"));
-    }
-    let chosen = |keys: &Option<Vec<String>>| keys.as_ref().is_some_and(|keys| !keys.is_empty());
-    let ignored = [
-        ("bodyKeys", chosen(&args.body_keys)),
-        ("faceKeys", chosen(&args.face_keys)),
-        ("stripeDirection", args.stripe_direction.is_some()),
-        ("minValue", args.min_value.is_some()),
-        ("maxValue", args.max_value.is_some()),
-    ];
-    let names: Vec<_> = ignored.iter().filter(|(_, set)| *set).collect();
-    let names: Vec<_> = names.iter().map(|(name, _)| *name).collect();
-    let text = names.join(", ");
-    (!names.is_empty()).then(|| format!("{mode} shading: this version does not use {text}"))
 }

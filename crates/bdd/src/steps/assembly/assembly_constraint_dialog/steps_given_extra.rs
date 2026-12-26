@@ -14,10 +14,8 @@ use super::{
     state::{require_constraint_by_kind, require_last_constraint},
     wire_ops::{add_suppressed_rotational_joint_wire, commit_constraint_wire, set_limits_wire},
 };
-use crate::{
-    steps::assembly::helpers::{click_widget_live, ensure_assembly_document, wait_for_widget},
-    world::BddWorld,
-};
+use crate::steps::assembly::geometry_refs::{FACING_SIDE, add_offset_planes};
+use crate::{steps::assembly::helpers::ensure_assembly_document, world::BddWorld};
 use cucumber::given;
 use oblikovati_api::wire::ConstraintLimits;
 
@@ -49,8 +47,7 @@ fn apply_limits_for(
 )]
 fn given_create_wp_45(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    click_widget_live(world, "Plane");
-    wait_for_widget(world, "Work Plane1");
+    add_offset_planes(world, &["45 mm"]);
 }
 
 #[given(
@@ -58,17 +55,22 @@ fn given_create_wp_45(world: &mut BddWorld) {
 )]
 fn given_create_wp_45_55(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    click_widget_live(world, "Plane");
-    wait_for_widget(world, "Work Plane1");
-    click_widget_live(world, "Plane");
-    wait_for_widget(world, "Work Plane2");
+    add_offset_planes(world, &["45 mm", "55 mm"]);
 }
 
 #[given(
     "the user creates a first-solution Symmetry between the facing planar sides of the two occurrences about that work plane"
 )]
 fn given_create_symmetry_sol1(world: &mut BddWorld) {
-    commit_constraint_wire(world, "Symmetry", 0, 0.0, "Face:1", "Face:2", "Work Plane1");
+    commit_constraint_wire(
+        world,
+        "Symmetry",
+        0,
+        0.0,
+        FACING_SIDE,
+        FACING_SIDE,
+        "Work Plane 1",
+    );
 }
 
 #[given(
@@ -78,7 +80,15 @@ fn given_create_symmetry_sol1(world: &mut BddWorld) {
     "the user creates a second-solution Symmetry between the facing planar sides of the two occurrences about the 45 mm work plane"
 )]
 fn given_create_symmetry_sol2(world: &mut BddWorld) {
-    commit_constraint_wire(world, "Symmetry", 1, 0.0, "Face:1", "Face:2", "Work Plane1");
+    commit_constraint_wire(
+        world,
+        "Symmetry",
+        1,
+        0.0,
+        FACING_SIDE,
+        FACING_SIDE,
+        "Work Plane 1",
+    );
 }
 
 #[given(
@@ -185,7 +195,7 @@ fn given_enable_tangent_limits_0_10(world: &mut BddWorld) {
             has_min: true,
             min: 0.0,
             has_max: true,
-            max: 10.0,
+            max: 1.0,
             has_resting: false,
             resting: 0.0,
         },
@@ -204,9 +214,9 @@ fn given_enable_tangent_resting_3(world: &mut BddWorld) {
             has_min: true,
             min: 0.0,
             has_max: true,
-            max: 10.0,
+            max: 1.0,
             has_resting: true,
-            resting: 3.0,
+            resting: 0.3,
         },
     );
 }
@@ -216,14 +226,28 @@ fn given_enable_tangent_resting_3(world: &mut BddWorld) {
     "the user enables Maximum at 60 degrees and Minimum at 10 degrees and leaves Use Angle As Resting Position unchecked"
 )]
 fn given_enable_angle_limits_10_60(world: &mut BddWorld) {
-    apply_limits_for(world, "Angle", 10.0, 60.0, false, 0.0);
+    apply_limits_for(
+        world,
+        "Angle",
+        10.0_f64.to_radians(),
+        60.0_f64.to_radians(),
+        false,
+        0.0,
+    );
 }
 
 #[given(
     "the user enables Minimum at 10 degrees and Maximum at 60 degrees and sets Use Angle As Resting Position with Angle at 40 degrees"
 )]
 fn given_enable_angle_resting_40(world: &mut BddWorld) {
-    apply_limits_for(world, "Angle", 10.0, 60.0, true, 40.0);
+    apply_limits_for(
+        world,
+        "Angle",
+        10.0_f64.to_radians(),
+        60.0_f64.to_radians(),
+        true,
+        40.0_f64.to_radians(),
+    );
 }
 
 #[given(

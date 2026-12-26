@@ -35,14 +35,18 @@ const CHROME_GLYPH_RANGES: &[u32] = &[
 ];
 pub(crate) fn font_raster_scale(request: &GuiFrameRequest) -> Result<f32, String> {
     let scale = request.layout_scale().into_iter().fold(0., f32::max);
-    let pixels = DEFAULT_FONT_PIXELS * scale;
-    if !pixels.is_finite() || pixels <= 0. || pixels > MAX_FONT_PIXELS {
-        return Err(format!(
-            "GUI font size {pixels} pixels for layout scale {:?}: expected finite size in (0, {MAX_FONT_PIXELS}]",
-            request.layout_scale()
-        ));
-    }
+    check_font_pixels(scale)?;
     Ok(scale)
+}
+/// Refuse a scale that gives no usable font; example: `check_font_pixels(1.5)?`.
+pub(crate) fn check_font_pixels(scale: f32) -> Result<(), String> {
+    let pixels = DEFAULT_FONT_PIXELS * scale;
+    if pixels.is_finite() && pixels > 0. && pixels <= MAX_FONT_PIXELS {
+        return Ok(());
+    }
+    Err(format!(
+        "GUI font size {pixels} pixels for layout scale {scale}: expected finite size in (0, {MAX_FONT_PIXELS}]"
+    ))
 }
 pub(crate) fn rebuild_font_atlas(context: &mut Context, scale: f32) -> GuiAtlas {
     context.fonts().clear();
@@ -249,13 +253,6 @@ impl GuiScalePreferences {
     pub(crate) fn request(&mut self) {
         self.open.set_open(true);
     }
-    pub(crate) fn request_document(&mut self, _document: u64) {}
-    pub(crate) fn acknowledge_document_units(
-        &mut self,
-        _document: u64,
-        _result: Result<(), String>,
-    ) {
-    }
     pub(crate) fn validate_constraint_settings(
         &self,
         _action: &GuiShellAction,
@@ -287,8 +284,7 @@ impl GuiScalePreferences {
         let mut open = self.open.is_open();
         let mut close_requested = false;
         let escape = Self::dockable_window(ui, "Application Options", &mut open)
-            .scroll_bar(false)
-            .scrollable(false)
+            .without_scroll()
             .build(|| {
                 let body = crate::widget_abi::child_region(
                     ui,
@@ -303,7 +299,7 @@ impl GuiScalePreferences {
                         ui.plain_text("UI");
                     }
                     ui.separator();
-                    ui.text_colored(crate::theme::text_secondary(ui), "Text size");
+                    ui.colored_text(crate::theme::text_secondary(ui), "Text size");
                     scale_choices(
                         ui,
                         options,

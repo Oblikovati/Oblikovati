@@ -6,14 +6,36 @@ use oblikovati_command_core::MarkingMenuDisplay;
 pub enum GuiShellAction {
     /// Invoke a catalog command by its canonical ID (e.g. `"Create.Revolve"`).
     Command(&'static str),
+    /// Start the command that the user gave a place in a menu.
+    RunCommand(String),
+    /// Run the command of a row that an add-in put into a context menu.
+    RunAddInRow(String),
     OpenTeamWebInBrowser(&'static str),
     OpenDocumentFolder(u64),
     SetMarkingMenu(oblikovati_api::wire::SetMarkingMenuArgs),
     SetMarkingMenuPreferences(Vec<MarkingMenuView>, MarkingMenuDisplay),
     SetKeymap(oblikovati_command_core::KeymapPreferences),
     OpenInferenceScope,
+    /// Open the window that takes exact coordinates for the active sketch tool.
+    OpenPreciseInput,
+    /// Give a typed position to the active sketch tool.
+    EnterPrecisePoint(crate::GuiPrecisePoint),
+    /// Move the triad from which the typed positions start.
+    PreciseTriad(crate::GuiTriadStep),
     SetInferenceScope(oblikovati_api::wire::SketchInferenceScopeView),
     DrawingSheet(GuiDrawingSheetAction),
+    /// A click on the sheet of the active drawing.
+    PickSheet(crate::GuiSheetPick),
+    /// The right button at a point of the sheet: open the menu for the item there.
+    OpenSheetMenu(crate::GuiSheetPick),
+    /// The answer to [`crate::GuiDrawingPrompt`]: continue, or cancel.
+    AnswerDrawingPrompt(bool),
+    /// A change in the Format Text window, or its answer.
+    EditText(crate::GuiTextEdit),
+    /// The user closed the file dialog without a model for the base view.
+    CancelModelFile,
+    /// The pointer moved to this point of the sheet of a drawing, while its command needs it.
+    PointAtSheet(u64, [f64; 2]),
     OpenAssemblyBom,
     SetUiScale(oblikovati_command_core::UiScaleOptions),
     SetPromptFrequency {
@@ -32,18 +54,32 @@ pub enum GuiShellAction {
     SetPartOptions(oblikovati_command_core::PartApplicationOptions),
     /// Turn new points into center points, or back.
     ToggleCenterPointFormat,
-    SetCenterPoint {
-        point: u64,
-        center: bool,
-    },
-    DeleteSketchRelation(u64),
     DismissConstraintDialog,
+    /// The answer to the notice before a component is suppressed or comes back.
+    AnswerSuppression(bool),
+    /// The user read the message about the sheet.
+    CloseSheetNotice,
     /// Make the dimension that the document refused a driven dimension.
     MakeRefusedDimensionDriven,
+    /// Use the menu of the active Line command.
+    Line(crate::GuiLineChoice),
     /// Hide the mark of one relation of the open sketch.
     HideSketchConstraint(u64),
+    /// Remove relations of the open 3D sketch by their identity.
+    RemoveSpatialRelations(Vec<u64>),
+    /// Remove relations of the open 2D sketch by their identity.
+    RemoveSketchRelations(Vec<u64>),
+    /// Use the cue beside the last click in a sketch.
+    SketchPickCue(crate::GuiPickCueChoice),
+    /// Use a button of the Measure panel.
+    Measure(crate::GuiMeasureChoice),
     /// Show or hide the marks of all relations of the open sketch.
     SetSketchConstraintMarks(bool),
+    /// Show only the marks of these relation types in the 3D sketches.
+    SetConstraintFilters(crate::GuiConstraintFilters),
+    CloseConstraintFilters,
+    /// Open the Curvature Settings window, or use one of its controls.
+    CurvatureSettings(crate::GuiCurvatureChange),
     EditDimensionValue(crate::GuiDimensionValue),
     SetTheme(String),
     EditThemeColor {
@@ -145,6 +181,8 @@ pub enum GuiShellAction {
     NewPart,
     CreateDocument(crate::GuiDocumentTemplate),
     CreateProjectTemplate(crate::GuiProjectTemplate),
+    /// The New window opens and shows the template files of this moment.
+    ReadProjectTemplates,
     CaptureWindowPreview,
     CaptureIsometricPreview {
         document: u64,
@@ -155,6 +193,8 @@ pub enum GuiShellAction {
     ActivateWindow(u64),
     NewDocumentWindow,
     CloseDocumentWindow(u64),
+    /// Arrange, Horizontal Tile, Vertical Tile, and Restore All of the window menus.
+    ArrangeWindows(crate::GuiWindowArrangement),
     ChooseSketchPlane,
     ChooseSketchPlaneForExtrude,
     StartSketchOn(crate::GuiOriginPlaneKind),
@@ -181,6 +221,29 @@ pub enum GuiShellAction {
     ConstrainSketch(crate::GuiSketchConstraint),
     SectionView(crate::GuiSectionViewAction),
     SketchMove(crate::GuiSketchMoveAction),
+    ComponentCreation(crate::GuiComponentCreationAction),
+    /// Place Component: the file, the turn, and the end of the command.
+    Placement(crate::GuiPlacementAction),
+    CloseComponentProperties,
+    /// The Style and Standard Editor, and the style list of the ribbon.
+    StyleEditor(crate::GuiStyleEditorAction),
+    /// The Table Editor, and the file window for the source of a table.
+    Table(crate::GuiTableAction),
+    /// Place Constraint, Edit Constraint, and the warning of the solver.
+    Relationship(crate::GuiRelationshipAction),
+    /// The Appearance Browser and the editors that it opens.
+    Appearance(crate::GuiAppearanceAction),
+    /// Drive and Modify of a relationship.
+    Motion(crate::GuiMotionAction),
+    /// Relationship Conflict Analysis.
+    Analysis(crate::GuiAnalysisAction),
+    /// The Bill of Materials window.
+    Bill(crate::GuiBillAction),
+    /// Pattern Component and Edit Component Pattern.
+    Pattern(crate::GuiPatternAction),
+    /// An action in the Copy Components or Mirror Components window.
+    CopyComponents(crate::GuiCopyAction),
+    SimplifyAssembly(crate::GuiSimplifyAction),
     Dimension(crate::GuiDimensionAction),
     Save,
     UpdatePart,
@@ -203,5 +266,4 @@ pub enum GuiShellAction {
     Undo,
     Redo,
     Home,
-    CommandBar(crate::GuiCommandBarAction),
 }

@@ -12,21 +12,23 @@ use crate::{
 };
 use imgui::{ConfigFlags, Context};
 use std::sync::Arc;
+#[cfg(test)]
+#[path = "engine/browser_menu_tests.rs"]
+mod browser_menu_tests;
 #[path = "engine/close_prompt_scale.rs"]
 mod close_prompt_scale;
 #[path = "engine/dock_registration.rs"]
 pub(crate) mod dock_registration;
 #[path = "engine/dock_tab_actions.rs"]
-mod dock_tab_actions;
+pub(crate) mod dock_tab_actions;
 #[path = "engine/document_name.rs"]
 mod document_name;
 #[path = "engine/draw_controls.rs"]
 mod draw_controls;
 #[path = "engine/frame_inputs.rs"]
-mod frame_inputs;
-#[path = "engine/quick_access.rs"]
-mod quick_access;
-use quick_access::{apply_home_requests, apply_quick_access};
+pub(crate) mod frame_inputs;
+#[path = "engine/frame_types.rs"]
+mod frame_types;
 #[cfg(test)]
 #[path = "engine/shell_coverage_boost_tests.rs"]
 mod shell_coverage_boost_tests;
@@ -49,9 +51,6 @@ mod shell_render_tests;
 mod template_selection;
 #[path = "engine/workspace_layout.rs"]
 mod workspace_layout;
-use workspace_layout::home_follows_actions;
-#[path = "engine/frame_types.rs"]
-mod frame_types;
 pub use frame_types::{GuiFrameOutput, GuiFrameRequest, GuiWindowAction, GuiWindowControls};
 /// One GUI thread retains the active context for its lifetime; packets contain no borrowed FFI pointers.
 /// ```compile_fail
@@ -68,7 +67,6 @@ pub struct GuiFrameEngine {
     icons: crate::icons::GuiIconCache,
     raster_scale: f32,
     preferences: crate::ui_scale::GuiScalePreferences,
-    part_context_open: bool,
     selector_context_gesture: bool,
     pending_extrusion_shortcut: bool,
     /// Actions of typed commands. The next frame handles them as if a button sent them.
@@ -76,13 +74,10 @@ pub struct GuiFrameEngine {
     window_frame_interaction: crate::window_frame::FrameInteraction,
     accessible_focus: Option<crate::GuiAccessibleFocus>,
     dimension_value_editor: crate::sketch::dimension_edit::GuiDimensionValueEditor,
-    command_bar: crate::command_bar::CommandBarPanel,
     command_search: crate::command_search::CommandSearch,
     /// A popup was open last frame: Escape closes it, and the frame that opens is already too
     /// late to ask, since Dear ImGui acts on the key as the frame begins.
     popup_was_open: bool,
-    /// Keys a widget received the press of, so their release reaches it too.
-    widget_keys: Vec<crate::GuiKey>,
     quick_access: crate::application::quick_access_toolbar::QuickAccessToolbar,
     metadata: crate::application::document_metadata::MetadataEditor,
     home: crate::application::home_recent_documents::HomeWorkspace,
@@ -93,9 +88,9 @@ pub struct GuiFrameEngine {
     document_files: crate::files::GuiDocumentFiles,
     ribbon: crate::ribbon::DocumentRibbon,
     document_tabs: crate::document_tabs::DocumentTabs,
-    workspace: crate::application::workspace_layout::WorkspaceLayout,
+    pub(crate) workspace: crate::application::workspace_layout::WorkspaceLayout,
     workspace_layout_restored: bool,
-    orientation: crate::application::viewport_orientation::OrientationControl,
+    pub(crate) orientation: crate::application::viewport_orientation::OrientationControl,
     /// The documents of the latest frame, for dialogs an owner notice opens between frames.
     known_documents: Vec<oblikovati_api::wire::DocumentInfo>,
     known_document_type: Option<oblikovati_api::types::DocumentType>,
@@ -151,17 +146,14 @@ impl GuiFrameEngine {
             icons,
             raster_scale: 1.,
             preferences: Default::default(),
-            part_context_open: false,
             selector_context_gesture: false,
             pending_extrusion_shortcut: false,
             requested_actions: Vec::new(),
             window_frame_interaction: Default::default(),
             accessible_focus: None,
             dimension_value_editor: Default::default(),
-            command_bar: Default::default(),
             command_search: Default::default(),
             popup_was_open: false,
-            widget_keys: Vec::new(),
             quick_access: Default::default(),
             metadata: Default::default(),
             home: Default::default(),
@@ -225,11 +217,6 @@ impl GuiFrameEngine {
         result: Result<(), String>,
     ) {
         self.parameter_editor.acknowledge(action, result);
-    }
-    /// Report a document-units commit result to its draft; example: `engine.acknowledge_document_units(1, Ok(()))`.
-    pub fn acknowledge_document_units(&mut self, document: u64, result: Result<(), String>) {
-        self.preferences
-            .acknowledge_document_units(document, result);
     }
     /// Check the pending settings before a document write; example: `engine.validate_constraint_settings(action)?`.
     pub fn validate_constraint_settings(
@@ -392,23 +379,6 @@ fn validate_logical_inputs(request: &GuiFrameRequest) -> Result<(), String> {
         }
     }
     Ok(())
-}
-/// What the workspace shows, and where in window pixels, for the picture kept for its tab.
-fn workspace_front(
-    request: &GuiFrameRequest,
-    area: crate::application::document_creation::workspaces::WorkspaceArea,
-    home_active: bool,
-) -> Option<(
-    crate::application::document_tabs::previews::PreviewKey,
-    [[f32; 2]; 2],
-)> {
-    use crate::application::document_tabs::previews::front_key;
-    let scale = request.layout_scale();
-    let bounds = [
-        [area.left * scale[0], area.top * scale[1]],
-        [area.right * scale[0], area.bottom * scale[1]],
-    ];
-    front_key(&request.commands, home_active).map(|key| (key, bounds))
 }
 #[cfg(test)]
 #[path = "engine/parameter_shortcuts_tests/mod.rs"]

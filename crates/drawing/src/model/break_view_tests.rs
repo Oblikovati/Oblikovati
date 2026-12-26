@@ -82,16 +82,12 @@ fn edit_break_updates_style_and_disables_symbols_for_rectangular() {
         propagate_to_parent: false,
     };
     let name = doc.add_view_break(0, "VIEW:2", spec).unwrap();
-    doc.edit_view_break(
-        0,
-        "VIEW:2",
-        &name,
-        DrawingBreakEdit {
-            style: Some(DrawingBreakStyle::Rectangular),
-            ..Default::default()
-        },
-    )
-    .unwrap();
+    let changed = DrawingBreakSpec {
+        style: DrawingBreakStyle::Rectangular,
+        ..doc.sheets()[0].views[1].breaks[0].clone()
+    };
+    assert_eq!(changed.name, name);
+    doc.replace_view_break(0, "VIEW:2", changed).unwrap();
     let brk = &doc.sheets()[0].views[1].breaks[0];
     assert_eq!(brk.style, DrawingBreakStyle::Rectangular);
     assert!(!brk.style.allows_symbols());

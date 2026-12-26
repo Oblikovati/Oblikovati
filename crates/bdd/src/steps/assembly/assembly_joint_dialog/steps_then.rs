@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Then step bindings for Place/Edit Joint, Limits, Tooltip, and Browser state (#4302).
 
-use super::wait_for_widget_cached as wait_for_widget;
-use crate::{a11y::A11yNode, world::BddWorld};
+use super::{
+    limit_claims::{field_claims, wrong_fields},
+    wait_for_widget_cached as wait_for_widget,
+};
+use crate::{
+    a11y::A11yNode,
+    steps::{expect, shell::live_controls::eventually},
+    world::BddWorld,
+};
 use cucumber::then;
 use std::time::{Duration, Instant};
 
@@ -21,9 +28,9 @@ const ALL_JOINT_TYPES: [&str; 7] = [
 )]
 fn then_place_joint_open(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     if step.value.contains("Automatic") {
-        super::wait_for_all_widgets(world, &["Place Joint", "Automatic"]);
+        super::wait_for_all_widgets(world, &["Place Joint", "Type: Automatic"]);
     } else if step.value.contains("Planar") {
-        super::wait_for_all_widgets(world, &["Place Joint", "Planar", "Gap"]);
+        super::wait_for_all_widgets(world, &["Place Joint", "Type: Planar", "Gap"]);
     } else {
         wait_for_widget(world, "Place Joint");
     }
@@ -75,13 +82,14 @@ fn then_gap_state(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
         );
         return;
     }
-    let gap_node = wait_for_widget(world, "Gap");
-    if s.contains("disabled") {
-        assert!(!gap_node.enabled, "expected Gap disabled");
-        return;
-    }
-    if s.contains("field appears active") || s.contains("editable") {
-        assert!(gap_node.enabled, "expected Gap enabled");
+    let is_usable = |node: &A11yNode| node.name == "Gap" && node.role == "text" && node.enabled;
+    let nodes = world.query_widgets().expect("query live widgets");
+    let is_field = |node: &A11yNode| node.name == "Gap" && node.role == "text";
+    assert!(nodes.iter().any(is_field), "{s}: expected a Gap field");
+    let has_state = ["disabled", "active", "editable"];
+    if has_state.iter().any(|word| s.contains(word)) && !s.contains("selector is active") {
+        let is_enabled = nodes.iter().any(is_usable);
+        assert_eq!(is_enabled, !s.contains("disabled"), "{s}: the Gap field");
     }
 }
 
@@ -101,7 +109,8 @@ fn then_dialog_checkboxes(world: &mut BddWorld, step: &cucumber::gherkin::Step) 
     } else if s.contains("Suppress") {
         wait_for_widget(world, "Suppress");
     } else {
-        wait_for_widget(world, "Automatic Playing");
+        let is_checked = wait_for_widget(world, "Automatic Playing").checked;
+        assert_eq!(is_checked, !s.contains("unchecked"), "{s}");
     }
 }
 
@@ -151,10 +160,7 @@ fn then_controls_inactive(world: &mut BddWorld, step: &cucumber::gherkin::Step) 
         assert!(!found[2].enabled, "expected Animate disabled");
         return;
     }
-    assert!(
-        !wait_for_widget(world, "OK").enabled,
-        "expected OK disabled"
-    );
+    expect::widget_enabled(world, &["OK"], false);
 }
 
 #[then(
@@ -169,15 +175,17 @@ fn then_controls_active_and_preview(world: &mut BddWorld, step: &cucumber::gherk
         return;
     }
     let need_rigid = step.value.contains("Automatic resolves to Rigid");
+    let names = step.value.as_str();
+    let need_play = names.contains("play control") || names.contains("animation control");
     let check = |nodes: &[A11yNode]| {
         enabled_widget(nodes, "OK")
-            && enabled_widget(nodes, "Animate")
+            && (!need_play || enabled_widget(nodes, "Animate"))
             && (!need_rigid || crate::a11y::find_widget_by_name(nodes, "Rigid").is_some())
     };
     wait_until_cached_or_live(
         world,
         Duration::from_secs(2),
-        "expected OK and Animate enabled in Place/Edit Joint",
+        "expected OK enabled, and the Animate control that the step names",
         check,
     );
 }
@@ -232,25 +240,6 @@ pub(super) fn wait_until_cached_or_live(
     }
 }
 
-/// Like [`wait_until_cached_or_live`] but without panicking: false once `timeout` elapses.
-pub(super) fn poll_cached_or_live(
-    world: &BddWorld,
-    timeout: Duration,
-    check: impl Fn(&[A11yNode]) -> bool,
-) -> bool {
-    if cached_snapshot_matches(world, &check) {
-        return true;
-    }
-    let deadline = Instant::now() + timeout;
-    while Instant::now() < deadline {
-        if live_snapshot_matches(world, &check) {
-            return true;
-        }
-        std::thread::sleep(Duration::from_millis(40));
-    }
-    false
-}
-
 #[then(
     regex = r#"^(?:the tooltip is titled "Joint"|the tooltip footer says "Press F1 for more help"|the tooltip says joints determine component placement and motion|the tooltip says a joint fully defines component range of motion, placement, and behavior|the tooltip says all joint types except Rigid can be animated|the tooltip contains an illustration of two components joining)$"#
 )]
@@ -278,35 +267,30 @@ fn then_edit_joint_state(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     regex = r#"^(?:the Angular section shows Start and End unchecked|the Angular Start and End limits are unchecked|the Linear section shows Start and End unchecked|the Angular Current value is "0\.00 deg"|the Linear Current value is "0\.000 mm"|the unchecked Start and End limit value fields appear inactive|each section displays an information icon beside Current|the Linear limit controls are disabled|the angular limit controls are disabled|the Angular and Linear Start and End (?:limits|checkboxes) are unchecked(?: and their value fields are disabled)?|the Angular and Linear Start, Current and End controls are disabled|both angular limit value fields are enabled|both Angular Start and (?:Angular )?End (?:become|are) checked and their(?: value)? fields are enabled|both Angular Start and Angular End are unchecked and their fields are disabled|the disabled fields still display minus 30 degrees and 30 degrees|both Angular endpoint checkboxes (?:are|remain) checked and (?:their fields are enabled with the previous values|both fields display 0 degrees)|both Angular endpoints (?:are unchecked with disabled fields displaying 0 degrees|remain enabled at 0 degrees)|both Angular limit checkboxes remain checked|both Angular limits remain disabled and Linear End remains enabled at 5 mm|the linear controls are disabled while showing the previous values and enabled endpoint states|the disabled linear Start and End are unchecked at 0 mm|the disabled linear Current shows 14 mm|its value field is enabled while Linear End remains unchecked and disabled|the existing linear endpoint values remain 10 mm and 5 mm|the editor displays Current as 10 mm and End as 5 mm|Start shows 15 mm, Current shows 10 mm, and End shows 5 mm|Limits still shows Current minus 25 degrees and both angular endpoints unchecked at 0 degrees)$"#
 )]
 fn then_limits_tab_assertions(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    let s = step.value.as_str();
-    let nodes = super::a11y_cache::query_cached(world);
-    let found = if let Some(a) = crate::a11y::find_widget_by_name(&nodes, "Angular Start")
-        && let Some(l) = crate::a11y::find_widget_by_name(&nodes, "Linear Start")
-    {
-        vec![a.clone(), l.clone()]
-    } else {
+    assert_limit_fields(world, &step.value);
+}
+
+/// The fields of the Limits tab have the states and the values of the text.
+fn assert_limit_fields(world: &mut BddWorld, text: &str) {
+    super::invalidate_a11y_cache();
+    if world.find_widget("Angular Start").is_err() {
         super::fast_click(world, "Limits");
-        super::wait_for_all_widgets(world, &["Angular Start", "Linear Start"])
-    };
-    if s.contains("Linear limit controls are disabled") {
-        assert!(!found[1].enabled, "expected Linear Start disabled");
-    } else if s.contains("angular limit controls are disabled") {
-        assert!(!found[0].enabled, "expected Angular Start disabled");
     }
+    let claims = field_claims(text);
+    let fields = ["Angular Start", "Linear Start", "Angular Current (i)"];
+    let _ = super::wait_for_all_widgets(world, &fields);
+    eventually(text, || {
+        let wrong = wrong_fields(&world.query_widgets()?, &claims, text);
+        match wrong.is_empty() {
+            true => Ok(()),
+            false => Err(wrong.join("; ")),
+        }
+    });
 }
 
 #[then(
     regex = r#"^(?:[Aa]ngular (?:Current|Start).*|[Ll]inear (?:Current|Start|End).*|Start and End (?:are|remain) enabled at .*)$"#
 )]
 fn then_specific_limit_values(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    let s = step.value.as_str();
-    if s.contains("Angular Start, Current and End controls are disabled") {
-        let found = super::wait_for_all_widgets(world, &["Limits", "Angular Start"]);
-        assert!(!found[1].enabled, "expected Angular Start disabled");
-    } else if s.contains("Linear Start, Current and End controls are disabled") {
-        let found = super::wait_for_all_widgets(world, &["Limits", "Linear Start"]);
-        assert!(!found[1].enabled, "expected Linear Start disabled");
-    } else {
-        super::wait_for_all_widgets(world, &["Limits", "Current (i)"]);
-    }
+    assert_limit_fields(world, &step.value);
 }

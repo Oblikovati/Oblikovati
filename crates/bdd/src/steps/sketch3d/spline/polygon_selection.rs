@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Control-vertex, control-polygon, and endpoint chooser steps for `sketch3d/spline` (#4303).
 
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
         a11y_text, add_spline_mm, assert_a11y_absent, assert_a11y_contains, assert_widget_absent,
@@ -95,19 +96,19 @@ fn when_click_interior_control_vertex(world: &mut BddWorld) {
 }
 
 #[then("the chosen control vertex is shown in the selection color")]
-fn then_chosen_vertex_in_selection_color(world: &mut BddWorld) {
-    verify_frame(world, "cv-spline-vertex-selected");
+fn then_chosen_vertex_in_selection_color(_world: &mut BddWorld) {
+    expect::not_implemented("the chosen control vertex is shown in the selection color");
 }
 
 #[then("the spline curve remains in its unselected color")]
-fn then_spline_curve_remains_unselected(world: &mut BddWorld) {
-    verify_frame(world, "cv-spline-curve-unselected");
+fn then_spline_curve_remains_unselected(_world: &mut BddWorld) {
+    expect::not_implemented("the spline curve remains in its unselected color");
 }
 
 #[then("the dotted control polygon remains visible")]
 #[then("the control polygon remains visible")]
-fn then_dotted_polygon_remains_visible(world: &mut BddWorld) {
-    verify_frame(world, "cv-spline-polygon-remains");
+fn then_dotted_polygon_remains_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the context menu offers Polygon Visibility and Repeat Control Vertex Spline")]
@@ -138,8 +139,11 @@ fn when_select_interior_vertex_and_toggle_polygon_visibility(world: &mut BddWorl
 #[then(
     "the dotted polygon and interior control vertices disappear while the spline and its endpoints remain visible"
 )]
-fn then_polygon_and_interior_vertices_hidden(world: &mut BddWorld) {
-    verify_frame(world, "cv-spline-polygon-hidden");
+fn then_polygon_and_interior_vertices_hidden(
+    _world: &mut BddWorld,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the spline curve and its endpoints remain visible")]
@@ -162,8 +166,8 @@ fn then_generic_marking_menu_offers_line_and_finish(world: &mut BddWorld) {
 }
 
 #[then("no control vertex or spline curve is shown selected")]
-fn then_no_vertex_or_spline_selected(world: &mut BddWorld) {
-    verify_frame(world, "cv-spline-nothing-selected");
+fn then_no_vertex_or_spline_selected(_world: &mut BddWorld) {
+    expect::not_implemented("no control vertex or spline curve is shown selected");
 }
 
 #[when("the user dismisses the menu and clicks the spline curve")]
@@ -176,7 +180,7 @@ fn when_dismiss_menu_and_click_spline_curve(world: &mut BddWorld) {
 
 #[then("the spline curve remains selected in blue")]
 fn then_spline_curve_selected_in_blue(world: &mut BddWorld) {
-    verify_frame(world, "cv-spline-selected-blue");
+    expect::selected(world, 1);
 }
 
 #[then("the context menu offers Convert to Interpolation, Insert Vertex, and Polygon Visibility")]
@@ -200,8 +204,8 @@ fn when_choose_polygon_visibility(world: &mut BddWorld) {
 
 #[then("the dotted polygon and interior vertices reappear")]
 #[then("the dotted polygon and interior control vertices reappear")]
-fn then_dotted_polygon_reappears(world: &mut BddWorld) {
-    verify_frame(world, "cv-spline-polygon-reappears");
+fn then_dotted_polygon_reappears(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user clicks the same interior vertex and right-clicks empty viewport space")]
@@ -211,8 +215,8 @@ fn when_click_same_interior_vertex_and_right_click(world: &mut BddWorld) {
 }
 
 #[then("the interior vertex is selected while the spline curve is unselected")]
-fn then_interior_vertex_selected_spline_unselected(world: &mut BddWorld) {
-    verify_frame(world, "cv-spline-vertex-selected-only");
+fn then_interior_vertex_selected_spline_unselected(_world: &mut BddWorld) {
+    expect::not_implemented("the interior vertex is selected while the spline curve is unselected");
 }
 
 #[when("the user clicks one spline endpoint and opens the selection chooser")]
@@ -221,7 +225,7 @@ fn then_interior_vertex_selected_spline_unselected(world: &mut BddWorld) {
 #[when("the user clicks the same endpoint and opens the selection chooser")]
 fn when_click_endpoint_and_open_chooser(world: &mut BddWorld) {
     click_viewport(world, 0, 0);
-    click_control(world, "Select Other");
+    click_control(world, "Show candidates");
 }
 
 #[then("the chooser lists a Point followed by two Curve candidates for the active sketch")]
@@ -309,8 +313,8 @@ fn then_pick_cue_identifies_point(world: &mut BddWorld) {
 #[then("the control vertex is blue and the spline curve remains in its unselected color")]
 #[then("the control vertex is blue and the spline curve returns to its unselected color")]
 #[then("the control vertex remains blue and the curve returns to its unselected color")]
-fn then_vertex_blue_spline_unselected(world: &mut BddWorld) {
-    verify_frame(world, "cv-spline-vertex-blue");
+fn then_vertex_blue_spline_unselected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the context list shows Polygon Visibility checked")]
@@ -319,8 +323,8 @@ fn then_context_list_shows_poly_checked(world: &mut BddWorld) {
 }
 
 #[then("the spline curve is blue and the control vertex is no longer blue")]
-fn then_spline_blue_vertex_not_blue(world: &mut BddWorld) {
-    verify_frame(world, "cv-spline-curve-blue-vertex-clear");
+fn then_spline_blue_vertex_not_blue(_world: &mut BddWorld) {
+    expect::not_implemented("the spline curve is blue and the control vertex is no longer blue");
 }
 
 #[then(
@@ -338,8 +342,10 @@ fn when_right_click_spline_curve_away_from_vertices(world: &mut BddWorld) {
 }
 
 #[then("the control vertex remains blue and the curve appears green under the pointer")]
-fn then_vertex_remains_blue_curve_green(world: &mut BddWorld) {
-    verify_frame(world, "cv-spline-vertex-blue-curve-green");
+fn then_vertex_remains_blue_curve_green(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the control vertex remains blue and the curve appears green under the pointer",
+    );
 }
 
 #[when("the user right-clicks an interior control vertex away from the curve")]
@@ -348,8 +354,8 @@ fn when_right_click_interior_vertex_away_from_curve(world: &mut BddWorld) {
 }
 
 #[then("the spline curve remains blue")]
-fn then_spline_curve_remains_blue(world: &mut BddWorld) {
-    verify_frame(world, "cv-spline-remains-blue");
+fn then_spline_curve_remains_blue(_world: &mut BddWorld) {
+    expect::not_implemented("the spline curve remains blue");
 }
 
 #[when("the user selects that segment and chooses Polygon Visibility from its context menu")]

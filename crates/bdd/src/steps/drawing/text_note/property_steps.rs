@@ -1,119 +1,116 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Cucumber steps for sheet properties, model parameters, and precision in `text_note`.
+//! Values of the sheet and of the model in a note.
 
-use super::{FORMAT_TEXT_DIALOG, open_format_text_live};
 use crate::{
-    steps::drawing::helpers::{
-        activate_sheet_wire, assert_widget_absent, capture_drawing_frame, click_widget_live,
-        ensure_drawing_document, list_annotations, list_sheets, list_views, record_wire,
-        refresh_drawing_state, wait_for_widget,
+    steps::{
+        drawing::{
+            helpers::{ensure_drawing_document, list_sheets, list_views, record_wire},
+            panel_fields::{choose_option, open_options},
+            text_ui::{FORMAT_TEXT, text_area_holds, text_in_window, text_on_sheet},
+            view_ui::{confirm_view_panel, start_base_view_of, wait_for_marks},
+        },
+        expect,
+        shell::shared::click_control,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use oblikovati_api::wire::{
-    ActivateDocumentArgs, AddBaseViewArgs, AddSheetArgs, OpenDocumentArgs, SaveDocumentArgs,
-    SetDocumentUnitsArgs, SetModelReferenceArgs,
+    ActivateDocumentArgs, OpenDocumentArgs, SaveDocumentArgs, SetDocumentUnitsArgs,
 };
 
+const SHEET_PROPERTIES: [&str; 5] = [
+    "Initial View Scale",
+    "Sheet Name",
+    "Sheet Number",
+    "Sheet Revision",
+    "Sheet Size",
+];
+const KINDS: [&str; 9] = [
+    "Parameters - Model",
+    "Parameters - Finish",
+    "Parameters - User",
+    "Standard Properties",
+    "Drawing Properties",
+    "Sheet Properties",
+    "Piping Style",
+    "Physical Properties - Model",
+    "Sheet Metal Properties",
+];
+/// The value of d0 with three and with two decimal places.
+const D0: [&str; 2] = ["d0 = 5.906 in", "d0 = 5.91 in"];
+
+/// The name of the one open document of a type.
+fn document_name(world: &BddWorld, type_: &str) -> String {
+    let client = world.client().expect("wire client");
+    let open = client.documents().list().expect("documents.list").documents;
+    let open = open.unwrap_or_default();
+    let found: Vec<_> = open.iter().filter(|it| it.type_ == type_).collect();
+    assert_eq!(found.len(), 1, "open documents of type {type_:?}: {open:?}");
+    found[0].name.clone()
+}
+
 #[given("the user adds a second drawing sheet and makes that sheet active")]
-fn given_add_second_sheet(world: &mut BddWorld) {
-    ensure_drawing_document(world);
-    record_wire(world, "drawing.addSheet");
-    world
-        .client()
-        .expect("wire client")
-        .drawing()
-        .add_sheet(&AddSheetArgs {
-            name: "Sheet:2".into(),
-            width_mm: 420.0,
-            height_mm: 297.0,
-            ..Default::default()
-        })
-        .expect("drawing.addSheet should succeed");
-    activate_sheet_wire(world, "Sheet:2");
+fn add_second_sheet(world: &mut BddWorld) {
+    click_control(world, "New Sheet");
+    expect::browser_rows(world, &["Sheet:2"], true);
 }
 
 #[given(expr = "the active drawing sheet has sheet number {int}")]
-fn given_active_sheet_number(world: &mut BddWorld, expected: usize) {
+fn active_sheet_number(world: &mut BddWorld, expected: usize) {
     let sheets = list_sheets(world);
-    let actual = sheets
-        .iter()
-        .position(|s| s.active)
-        .map(|idx| idx + 1)
-        .expect("expected an active drawing sheet");
-    assert_eq!(actual, expected);
-}
-
-#[when("I choose Text and click once at a sheet location")]
-#[given("the user starts Text and clicks a sheet location to open Format Text")]
-fn when_choose_text_and_click_once(world: &mut BddWorld) {
-    open_format_text_live(world);
+    let active = sheets.iter().position(|sheet| sheet.active);
+    assert_eq!(active.map(|index| index + 1), Some(expected), "{sheets:?}");
 }
 
 #[when("I select Sheet Properties as the property Type")]
-fn when_select_sheet_properties(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Type");
-    let _ = click_widget_live(world, "Sheet Properties");
+fn select_sheet_properties(world: &mut BddWorld) {
+    choose_option(world, "Type", "Sheet Properties");
 }
 
 #[then("the source is the current drawing")]
 #[then("Source shows the current drawing")]
-fn then_source_is_current_drawing(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Source");
-}
-
-fn select_simple_combo_index(world: &mut BddWorld, combo_label: &str, index: i16) {
-    let node = click_widget_live(world, combo_label);
-    let [x, y, _w, h] = node.bounds.expect("combo bounds");
-    std::thread::sleep(std::time::Duration::from_millis(60));
-    world
-        .click_at([x + 30, y + h + 8 + index * 19])
-        .expect("select simple combo item");
-    std::thread::sleep(std::time::Duration::from_millis(50));
+fn source_is_the_drawing(world: &mut BddWorld) {
+    let name = document_name(world, "drawing");
+    expect::field_value(world, "Source", &name);
 }
 
 #[when("I open the Property list")]
-fn when_open_property_list(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Property");
+fn open_property_list(world: &mut BddWorld) {
+    open_options(world, "Property");
 }
 
 #[then(
     "Property offers Initial View Scale, Sheet Name, Sheet Number, Sheet Revision and Sheet Size"
 )]
-fn then_property_offers_sheet_properties(world: &mut BddWorld) {
-    assert_sheet_property_choices(world);
+fn property_offers_sheet_properties(world: &mut BddWorld) {
+    let field = world
+        .find_widget("Property")
+        .ok()
+        .and_then(|it| it.center());
+    open_options(world, "Property");
+    expect::text_shown(world, &SHEET_PROPERTIES);
+    // A second click on the field closes the list. The finder searches the open list first.
+    let at = field.unwrap_or_else(|| panic!("the field Property: expected a place"));
+    let clicked = world.click_at(at);
+    clicked.unwrap_or_else(|cause| panic!("close the list at {at:?}: {cause}"));
+    expect::text_absent(world, &["Sheet Revision"]);
 }
 
-fn assert_sheet_property_choices(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Property");
-    capture_drawing_frame(world, "text_note_sheet_property_choices");
+#[then("it offers Initial View Scale, Sheet Name, Sheet Number, Sheet Revision and Sheet Size")]
+fn open_list_offers_sheet_properties(world: &mut BddWorld) {
+    expect::text_shown(world, &SHEET_PROPERTIES);
 }
 
 #[when("I select Sheet Number and choose the insert control")]
-fn when_select_sheet_number_and_insert(world: &mut BddWorld) {
-    select_simple_combo_index(world, "Property", 2);
-    let _ = click_widget_live(world, "Insert");
+fn insert_sheet_number(world: &mut BddWorld) {
+    choose_option(world, "Property", "Sheet Number");
+    click_control(world, "Insert");
 }
 
 #[then(expr = "the text area contains the property token {string}")]
-fn then_text_area_contains_token(world: &mut BddWorld, _token: String) {
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
-    let _ = wait_for_widget(world, "Format Text Body");
-}
-
-#[then(expr = "the sheet displays {string} at the note location while the editor remains open")]
-fn then_sheet_displays_at_location_while_open(world: &mut BddWorld, _expected: String) {
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
-    capture_drawing_frame(world, "text_note_sheet_property_preview");
-}
-
-#[then("the editor closes and the displayed value remains on the sheet")]
-fn then_editor_closes_and_value_remains(world: &mut BddWorld) {
-    assert_widget_absent(world, FORMAT_TEXT_DIALOG);
-    refresh_drawing_state(world);
-    assert!(!list_annotations(world).is_empty());
-    capture_drawing_frame(world, "text_note_sheet_property_placed");
+fn text_has_token(world: &mut BddWorld, token: String) {
+    text_area_holds(world, &token);
 }
 
 #[given("a writable copy of `fixtures/cad/drawing-text-note/model-d0-150mm.opd` is available")]
@@ -189,134 +186,90 @@ fn apply_inch_units_and_save(world: &mut BddWorld, doc_id: u64) {
 }
 
 #[given("the user places a base drawing view of that working model on the active sheet")]
-fn given_place_base_view_of_working_model(world: &mut BddWorld) {
-    let model_path = world
-        .drawing
-        .model_reference
-        .clone()
-        .expect("staged model path");
-    set_drawing_model_ref(world, model_path);
-    add_front_base_view(world, "VIEW1", 180.0, 140.0);
-}
-
-fn set_drawing_model_ref(world: &mut BddWorld, full_document_name: String) {
-    record_wire(world, "drawing.setModelReference");
-    world
-        .client()
-        .expect("wire client")
-        .drawing()
-        .set_model_reference(&SetModelReferenceArgs { full_document_name })
-        .expect("drawing.setModelReference should succeed");
-}
-
-fn add_front_base_view(world: &mut BddWorld, name: &str, center_xmm: f64, center_ymm: f64) {
-    record_wire(world, "drawingViews.addBase");
-    world
-        .client()
-        .expect("wire client")
-        .drawing_views()
-        .add_base(&AddBaseViewArgs {
-            name: name.into(),
-            orientation: "front".into(),
-            scale: 1.0,
-            center_xmm,
-            center_ymm,
-            ..Default::default()
-        })
-        .expect("drawingViews.addBase should succeed");
-    refresh_drawing_state(world);
+fn place_view_of_model(world: &mut BddWorld) {
+    let model = world.drawing.model_reference.clone();
+    let model = model.expect("a model that an earlier step made available");
+    start_base_view_of(world, &model);
+    wait_for_marks(world, "View Preview", 1);
+    confirm_view_panel(world);
 }
 
 #[given(
     expr = "the drawing has a view of a model with parameter {string} displayed as 5.906 inches at three decimal places"
 )]
-fn given_drawing_has_model_parameter(world: &mut BddWorld, param_name: String) {
-    assert!(
-        !list_views(world).is_empty(),
-        "expected base drawing view for model parameter {param_name}"
-    );
+fn drawing_has_view_of_model(world: &mut BddWorld, parameter: String) {
+    assert_eq!(list_views(world).len(), 1, "a view of the model");
+    open_options(world, "Parameter");
+    let option = D0[0];
+    assert!(option.starts_with(&parameter), "parameter {parameter:?}");
+    expect::text_shown(world, &[option]);
+    open_options(world, "Parameter");
 }
 
 #[when("I choose Parameters - Model and select the model as Source")]
-fn when_choose_parameters_model_and_source(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Type");
-    let _ = click_widget_live(world, "Parameters - Model");
-    select_simple_combo_index(world, "Source", 0);
+fn choose_model_parameters(world: &mut BddWorld) {
+    choose_option(world, "Type", "Parameters - Model");
+    let model = document_name(world, "part");
+    choose_option(world, "Source", &model);
 }
 
 #[then("the Parameter list shows parameter names with values and units")]
-fn then_parameter_list_shows_names_values_units(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Parameter");
+fn list_has_values_and_units(world: &mut BddWorld) {
+    open_options(world, "Parameter");
+    expect::text_shown(world, &[D0[0]]);
+    open_options(world, "Parameter");
 }
 
 #[when(expr = "I select {string} and choose the insert control")]
-fn when_select_param_and_insert(world: &mut BddWorld, _param: String) {
-    select_simple_combo_index(world, "Parameter", 0);
-    let _ = click_widget_live(world, "Insert");
+fn insert_parameter(world: &mut BddWorld, parameter: String) {
+    assert_eq!(parameter, "d0");
+    choose_option(world, "Parameter", D0[0]);
+    click_control(world, "Insert");
 }
 
 #[then(expr = "the editor and sheet preview display {string}")]
 #[then(
     expr = "the previously inserted note still displays {string} in the editor and sheet preview"
 )]
-fn then_editor_and_sheet_display(world: &mut BddWorld, _expected: String) {
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
-    let _ = wait_for_widget(world, "Format Text Body");
-    capture_drawing_frame(world, "text_note_model_param_preview");
+fn window_and_sheet_display(world: &mut BddWorld, value: String) {
+    expect::panel_open(world, &[FORMAT_TEXT], true);
+    text_in_window(world, &value, "regular");
+    text_on_sheet(world, &value, "regular");
 }
 
 #[when("I change Precision from three to two decimal places")]
-fn when_change_precision_three_to_two(world: &mut BddWorld) {
-    select_simple_combo_index(world, "Precision", 2);
+fn change_precision(world: &mut BddWorld) {
+    expect::field_value(world, "Precision", "3.123");
+    choose_option(world, "Precision", "2.12");
 }
 
 #[then(expr = "the parameter selector displays the rounded value {string}")]
-fn then_parameter_selector_displays_rounded(world: &mut BddWorld, _expected: String) {
-    let _ = wait_for_widget(world, "Parameter");
-    capture_drawing_frame(world, "text_note_param_rounded");
-}
-
-#[then("the note remains visible on the sheet")]
-fn then_note_remains_visible(world: &mut BddWorld) {
-    assert_widget_absent(world, FORMAT_TEXT_DIALOG);
-    assert!(!list_annotations(world).is_empty());
+fn selector_is_rounded(world: &mut BddWorld, value: String) {
+    assert!(D0[1].contains(&value), "rounded value {value:?}");
+    expect::field_value(world, "Parameter", D0[1]);
 }
 
 #[when("I open the property Type list")]
-fn when_open_property_type_list(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Type");
+fn open_type_list(world: &mut BddWorld) {
+    open_options(world, "Type");
 }
 
 #[then(
     "it offers Parameters - Model, Parameters - Finish, Parameters - User, Standard Properties, Drawing Properties, Sheet Properties, Piping Style, Physical Properties - Model and Sheet Metal Properties"
 )]
-fn then_offers_all_property_types(world: &mut BddWorld) {
-    for label in [
-        "Parameters - Model",
-        "Parameters - Finish",
-        "Parameters - User",
-        "Standard Properties",
-        "Drawing Properties",
-        "Sheet Properties",
-        "Piping Style",
-        "Physical Properties - Model",
-        "Sheet Metal Properties",
-    ] {
-        let _ = wait_for_widget(world, label);
-    }
+fn offers_each_kind(world: &mut BddWorld) {
+    expect::text_shown(world, &KINDS);
 }
 
 #[when("I choose Sheet Properties")]
-fn when_choose_sheet_properties_open_list(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Sheet Properties");
+fn choose_sheet_properties(world: &mut BddWorld) {
+    let clicked = world.click_widget_with_role("Sheet Properties", "list item");
+    clicked.unwrap_or_else(|cause| panic!("list row Sheet Properties: {cause}"));
+    expect::field_value(world, "Type", "Sheet Properties");
 }
 
 #[then("the dependent selector is labeled Property")]
-fn then_dependent_selector_labeled_property(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Property");
-}
-
-#[then("it offers Initial View Scale, Sheet Name, Sheet Number, Sheet Revision and Sheet Size")]
-fn then_offers_sheet_property_choices(world: &mut BddWorld) {
-    assert_sheet_property_choices(world);
+fn selector_has_name_property(world: &mut BddWorld) {
+    expect::text_shown(world, &["Property"]);
+    expect::text_absent(world, &["Parameter"]);
 }

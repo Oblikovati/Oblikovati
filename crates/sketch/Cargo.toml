@@ -32,11 +32,10 @@ martensite-tkg3d.workspace = true
 martensite-tkgeomalgo.workspace = true
 martensite-tkgeombase.workspace = true
 martensite-tkmath.workspace = true
-martensite-tkmesh.workspace = true
 martensite-tkservice.workspace = true
 martensite-tktopalgo.workspace = true
 martensite-tkv3d.workspace = true
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 serde_yaml_ng = "=0.10.0"
 

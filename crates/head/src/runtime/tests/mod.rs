@@ -2,30 +2,81 @@
 //! Unit & headless integration tests for `DesktopRuntime`, `DisplayHost`, scene upload,
 //! keyboard routing, Model Browser unified edit, `AccessKit`, and zero-Martensite isolation.
 
+mod accessibility_node_tests;
 mod accessibility_tests;
-mod assembly_constraint_request_tests;
+mod alias_key_tests;
+mod angle_field_tests;
+mod api_inventory_tests;
+mod appearance_windows_tests;
+mod application_options_tests;
+mod assembly_feature_panels_tests;
 mod assembly_panel_helper_tests;
 mod assembly_panel_picks_tests;
 mod assembly_panels_tests;
+mod assembly_simplify_tests;
+mod assembly_surface_pick_tests;
+mod assembly_work_planes_tests;
+mod bill_window_tests;
 mod camera_tests;
+mod client_graphics_tests;
+mod client_leftovers_tests;
 mod close_prompt_tests;
 mod color_scheme_tests;
 mod command_words_tests;
+mod component_copies_tests;
+mod component_creation_tests;
+mod component_pattern_tests;
+mod component_properties_tests;
+mod created_mark_tests;
+mod deferred_drawing_tests;
+mod design_view_tests;
+mod dimension_placement_tests;
+mod dimension_properties_tests;
+mod document_loading_tests;
 mod document_projection_tests;
+mod document_settings_tests;
 mod document_window_tests;
 mod drawing_canvas_tests;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod drawing_window_tests;
+mod event_branch_tests;
 mod express_producer_tests;
+mod extrude_side_tests;
+mod feature_preview_tests;
+mod frame_command_guard_tests;
+mod free_move_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod front_picture_tests;
+mod gizmo_tests;
+mod in_place_edit_tests;
+mod joint_corner_tests;
+mod joint_manipulator_tests;
+mod keymap_tests;
+mod line_menu_tests;
 mod live_clipping_tests;
+mod marking_menu_tests;
+mod model_item_tests;
+mod model_pictures_tests;
 mod model_selection_tests;
 mod native_loop_tests;
 mod navigation_tests;
+mod origin_items_tests;
+mod panel_parameter_tests;
+mod panel_patch_tests;
+mod panel_presets_tests;
 mod parameter_editor_tests;
+mod part_analysis_tests;
 mod part_panel_picks_tests;
 mod part_panels_tests;
+mod place_component_tests;
+mod point_cloud_tests;
 mod prompt_modals_tests;
+mod relationship_motion_tests;
+mod relationship_window_tests;
+mod ribbon_area_tests;
 mod ribbon_command_guard_tests;
+mod runtime_source_tests;
+pub(super) mod sheet_view_tests;
 mod shell_actions_tests;
 mod shell_panels_failure_tests;
 mod shell_panels_tests;
@@ -36,17 +87,30 @@ mod sketch3d_picks_tests;
 mod sketch3d_selector_tests;
 mod sketch3d_sync_tests;
 mod sketch_annotation_tests;
+mod sketch_dimension_menu_tests;
 mod sketch_grid_tests;
+mod sketch_item_menu_tests;
 mod sketch_marks_tests;
-mod sketch_menu_tests;
+mod sketch_measure_tests;
 mod sketch_overlay_tests;
-mod sketch_tool_input_tests;
+mod sketch_pick_cue_tests;
+mod sketch_report_tests;
+pub(super) mod sketch_tool_input_tests;
+mod sketch_typed_size_tests;
 mod slow_frame_click_tests;
+mod spatial_mark_tests;
+mod spatial_relation_tests;
+mod spatial_sketch_tests;
 mod surface_shading_tests;
+mod template_catalog_tests;
+mod theme_files_tests;
 mod updater_wire_tests;
+mod view_look_tests;
+mod viewport_menu_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod viewport_pick_tests;
 mod window_chrome_tests;
+mod window_tile_tests;
 mod wire_server_tests;
 mod workflow_tests;
 
@@ -84,8 +148,8 @@ pub(super) fn dummy_capture() -> Result<ViewportCapture, String> {
     })
 }
 
-pub(super) fn call_wire(
-    rt: &mut DesktopRuntime<MemoryDocumentFiles>,
+pub(in crate::runtime) fn call_wire<F: oblikovati_workspace::DocumentFiles>(
+    rt: &mut DesktopRuntime<F>,
     method: &str,
     args: Value,
 ) -> Value {
@@ -113,10 +177,10 @@ pub(super) fn author_extruded_part(
     let sk = call_wire(rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
     let sid = sk["sketchIndex"].as_i64().unwrap();
     for [a, b] in [
-        [[0.0, 0.0], [20.0, 0.0]],
-        [[20.0, 0.0], [20.0, 10.0]],
-        [[20.0, 10.0], [0.0, 10.0]],
-        [[0.0, 10.0], [0.0, 0.0]],
+        [[0.0, 0.0], [2.0, 0.0]],
+        [[2.0, 0.0], [2.0, 1.0]],
+        [[2.0, 1.0], [0.0, 1.0]],
+        [[0.0, 1.0], [0.0, 0.0]],
     ] {
         call_wire(
             rt,
@@ -156,7 +220,7 @@ fn desktop_runtime_routes_keyboard_commands_display_host_wire_and_accesskit() {
         "Modify.Shell",
         "WorkPlane.Offset",
         "Sketch.Line",
-        "Assembly.Place",
+        "Assembly.Replace",
         "Drawing.BaseView",
     ] {
         rt.start_command(cmd_id).unwrap();
@@ -233,7 +297,10 @@ fn desktop_runtime_routes_keyboard_commands_display_host_wire_and_accesskit() {
     let project_path = Path::new("/mem/demo.opj");
     rt.workspace_mut()
         .files_mut()
-        .insert(project_path, b"name: \"DemoProject\"\n".to_vec())
+        .insert(
+            project_path,
+            b"schemaVersion: 1\nname: DemoProject\n".to_vec(),
+        )
         .unwrap();
     rt.open_initial_paths(&[project_path.to_path_buf()])
         .unwrap();
@@ -244,28 +311,6 @@ fn desktop_runtime_routes_keyboard_commands_display_host_wire_and_accesskit() {
     assert!(rt.exit_requested());
 }
 
-#[test]
-fn desktop_runtime_module_has_zero_martensite_or_legacy_desktop_owner_references() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/runtime");
-    for entry in std::fs::read_dir(&dir).unwrap() {
-        let path = entry.unwrap().path();
-        if path.extension().and_then(|e| e.to_str()) != Some("rs") {
-            continue;
-        }
-        let source = std::fs::read_to_string(&path).unwrap();
-        assert!(
-            !source.contains("oblikovati_martensite"),
-            "{} must not import oblikovati_martensite",
-            path.display()
-        );
-        assert!(
-            !source.contains("DesktopOwner"),
-            "{} must not reference legacy DesktopOwner",
-            path.display()
-        );
-    }
-}
-
 struct DummySurface;
 impl DisplaySurface for DummySurface {
     fn capture_framebuffer(&mut self) -> Result<ViewportCapture, String> {
@@ -274,204 +319,4 @@ impl DisplaySurface for DummySurface {
     fn push_event(&mut self, _: ViewportEvent) {}
     fn set_normal_debug(&mut self, _: bool) {}
     fn set_mesh_colors(&mut self, _: bool, _: bool) {}
-}
-
-#[test]
-fn runtime_events_input_routing_and_display_host_errors_achieve_full_branch_coverage() {
-    let _lease = crate::test_context::acquire();
-    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.1.0").unwrap();
-
-    for ev in [
-        ViewportEvent::Focus(true),
-        ViewportEvent::Expose,
-        ViewportEvent::Input(ViewportInput::Motion {
-            position: [12, 34],
-            modifiers: ViewportModifiers::default(),
-        }),
-        ViewportEvent::Input(ViewportInput::Button {
-            button: oblikovati_viewport::ViewportButton::Left,
-            pressed: true,
-            position: [10, 20],
-            modifiers: ViewportModifiers::default(),
-        }),
-        ViewportEvent::Input(ViewportInput::Button {
-            button: oblikovati_viewport::ViewportButton::Middle,
-            pressed: false,
-            position: [10, 20],
-            modifiers: ViewportModifiers::default(),
-        }),
-        ViewportEvent::Input(ViewportInput::Button {
-            button: oblikovati_viewport::ViewportButton::Right,
-            pressed: true,
-            position: [10, 20],
-            modifiers: ViewportModifiers::default(),
-        }),
-        ViewportEvent::Input(ViewportInput::Wheel {
-            notches: -2,
-            position: [10, 20],
-        }),
-        ViewportEvent::Input(ViewportInput::Text('x')),
-        ViewportEvent::Input(ViewportInput::Key {
-            key: oblikovati_viewport::ViewportKey::Home,
-            pressed: true,
-        }),
-    ] {
-        let _ = input_routing::viewport_event_to_gui(&ev);
-    }
-    let shift = ViewportModifiers {
-        shift: true,
-        ..ViewportModifiers::default()
-    };
-    let ctrl = ViewportModifiers {
-        control: true,
-        ..ViewportModifiers::default()
-    };
-    for key in [
-        ViewportPhysicalKey::A,
-        ViewportPhysicalKey::B,
-        ViewportPhysicalKey::C,
-        ViewportPhysicalKey::D,
-        ViewportPhysicalKey::F,
-        ViewportPhysicalKey::G,
-        ViewportPhysicalKey::H,
-        ViewportPhysicalKey::I,
-        ViewportPhysicalKey::J,
-        ViewportPhysicalKey::K,
-        ViewportPhysicalKey::L,
-        ViewportPhysicalKey::M,
-        ViewportPhysicalKey::N,
-        ViewportPhysicalKey::O,
-        ViewportPhysicalKey::P,
-        ViewportPhysicalKey::Q,
-        ViewportPhysicalKey::R,
-        ViewportPhysicalKey::S,
-        ViewportPhysicalKey::T,
-        ViewportPhysicalKey::U,
-        ViewportPhysicalKey::V,
-        ViewportPhysicalKey::W,
-        ViewportPhysicalKey::X,
-        ViewportPhysicalKey::Y,
-        ViewportPhysicalKey::Z,
-        ViewportPhysicalKey::Alpha0,
-        ViewportPhysicalKey::Alpha1,
-        ViewportPhysicalKey::Alpha2,
-        ViewportPhysicalKey::Alpha3,
-        ViewportPhysicalKey::Alpha4,
-        ViewportPhysicalKey::Alpha5,
-        ViewportPhysicalKey::Alpha6,
-        ViewportPhysicalKey::Alpha7,
-        ViewportPhysicalKey::Alpha8,
-        ViewportPhysicalKey::Alpha9,
-        ViewportPhysicalKey::Escape,
-    ] {
-        let _ = input_routing::key_input_event(key, ViewportModifiers::default(), true);
-        let _ = input_routing::key_input_event(key, shift, true);
-        let _ = input_routing::key_input_event(key, ctrl, true);
-    }
-
-    let _ = call_wire(
-        &mut rt,
-        METHOD_DOCUMENTS_CREATE,
-        json!({"type": "part", "name": "CoverPart"}),
-    );
-    let _ = call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
-    rt.handle_gui_event(&DeclarativeGuiEvent::ExecuteCommand(
-        "Create.Extrude".into(),
-    ));
-    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
-        PropertyPanelEvent::SelectorActivated {
-            field_id: "profiles".into(),
-            kind: oblikovati_command_core::SelectorKind::Profile,
-        },
-    ));
-    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
-        PropertyPanelEvent::PresetSelected("Default".into()),
-    ));
-    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
-        PropertyPanelEvent::Cancel,
-    ));
-    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine("E".into()));
-    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
-        "nonexistent_cmd".into(),
-    ));
-    rt.handle_gui_event(&DeclarativeGuiEvent::EscapeCommandLine);
-    rt.handle_gui_event(&DeclarativeGuiEvent::PinToQuickAccess(
-        "Modify.Shell".into(),
-    ));
-    rt.handle_gui_event(&DeclarativeGuiEvent::UnpinFromQuickAccess(
-        "Modify.Shell".into(),
-    ));
-    rt.handle_gui_event(&DeclarativeGuiEvent::RebindOperation {
-        operation_id: "Unknown.Op".into(),
-        chord: None,
-    });
-    rt.handle_gui_event(&DeclarativeGuiEvent::EditFeature(
-        oblikovati_foundation::FeatureId::new(999).unwrap(),
-    ));
-    assert!(rt.start_command("Edit.Undo").is_ok());
-    assert!(rt.start_command("Edit.Redo").is_ok());
-    assert!(rt.start_command("File.Save").is_ok());
-    assert!(rt.start_command("Cancel").is_ok());
-    assert!(rt.start_command("Tool.Cancel").is_ok());
-    assert_eq!(rt.status_message(), "Ready");
-    assert!(rt.start_command("Unknown.Nonexistent").is_err());
-
-    rt.push_viewport_event(ViewportEvent::Input(ViewportInput::PhysicalKey {
-        key: ViewportPhysicalKey::Z,
-        layout_key: ViewportPhysicalKey::Z,
-        command: None,
-        pressed: true,
-        modifiers: ctrl,
-    }));
-    let _ = rt.step_frame([800, 600], [1.0, 1.0], 1.0 / 60.0).unwrap();
-
-    let mut cap = dummy_capture;
-    assert!(
-        rt.dispatch_wire(
-            METHOD_VIEWPORT_CLICK,
-            br#"{"x":1,"y":2,"button":"bogus"}"#,
-            &mut cap
-        )
-        .is_err()
-    );
-    assert!(
-        rt.dispatch_wire(
-            METHOD_VIEWPORT_KEY,
-            br#"{"key":"UnsupportedKeyName"}"#,
-            &mut cap
-        )
-        .is_err()
-    );
-    assert!(
-        rt.dispatch_wire(METHOD_VIEWPORT_CAPTURE, br#"{"path":"bad.jpg"}"#, &mut cap)
-            .is_err()
-    );
-    assert!(
-        rt.dispatch_wire(METHOD_VIEWPORT_KEY, br#"{"key":"a"}"#, &mut cap)
-            .is_ok()
-    );
-    for k in [
-        "Enter",
-        "Tab",
-        "Space",
-        "Backspace",
-        "Delete",
-        "Home",
-        "End",
-        "Left",
-        "Right",
-        "Up",
-        "Down",
-        "Ctrl+S",
-        "Ctrl+Z",
-        "Ctrl+Y",
-    ] {
-        call_wire(&mut rt, METHOD_VIEWPORT_KEY, json!({"key": k}));
-    }
-    let _ = rt.current_camera();
-    let _ = rt.status_message();
-    let _ = rt.take_camera_dirty();
-    let _ = rt.workspace();
-    let _ = rt.shell_mut();
-    assert!(rt.active_tool().is_none());
 }

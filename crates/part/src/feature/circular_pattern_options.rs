@@ -179,15 +179,23 @@ pub enum ResolvedCircularPatternFeatureKind<'a> {
         source: FeatureId,
         emboss: ResolvedSketchEmboss<'a>,
     },
+    Fillet {
+        source: FeatureId,
+        fillet: crate::feature::fillet_options::ResolvedFillet,
+        edges: usize,
+    },
+    Chamfer {
+        source: FeatureId,
+        chamfer: crate::feature::chamfer_options::ResolvedChamfer,
+        edges: usize,
+    },
 }
 
 /// Resolved circular-pattern feature inputs ready for Martensite evaluation.
 #[derive(Debug)]
 pub struct ResolvedCircularPatternFeature<'a> {
-    pub axis: ResolvedCircularAxis,
     pub orientation: CircularPatternOrientation,
     pub base_point: Option<[f64; 3]>,
-    pub compute_method: CircularPatternComputeMethod,
     pub occurrences: Vec<ExtrusionPatternOccurrence>,
     pub target: ResolvedCircularPatternFeatureKind<'a>,
 }

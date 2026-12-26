@@ -28,13 +28,13 @@ fn persists_projected_curve_in_recipe_round_trip() {
     let projected = SpatialSketchProjectedCurve {
         id: SketchEntityId(4),
         ordinal: 1,
-        face: SpatialProjectFacePlane {
+        face: Some(SpatialProjectFacePlane {
             face_index: 5,
             origin: [-2.0, -1.25, 2.0],
             x_axis: [1.0, 0.0, 0.0],
             y_axis: [0.0, 1.0, 0.0],
             normal: [0.0, 0.0, 1.0],
-        },
+        }),
         source_line: SketchEntityId(3),
         output_mode: SpatialProjectOutputMode::AlongVector,
         direction: Some(SpatialProjectDirection::OriginZ),

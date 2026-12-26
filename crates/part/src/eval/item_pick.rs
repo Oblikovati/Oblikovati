@@ -8,6 +8,7 @@ use super::{
     default_part_policy,
     evaluated::{EvaluatedPart, eval_err},
     surface_pick::VisibleSpan,
+    text_item::text_item,
 };
 use crate::{
     document::PartDocument,
@@ -27,6 +28,9 @@ const VERTEX_KEY: u32 = 3;
 
 /// The reference of an edge, and a position on it.
 type EdgeHit = (String, [f64; 3]);
+
+/// The reference key of a vertex, and its position.
+type NamedPoint = (Vec<u8>, [f64; 3]);
 
 /// The view line through the cursor, its visible parts, and the pick radius around it.
 pub(super) struct Sight<'a> {
@@ -119,7 +123,10 @@ impl EvaluatedPart {
             SelectorKind::WorkPlane => self.plane_item(&sight),
             SelectorKind::Body => self.body_item(&sight),
             SelectorKind::AnyEntity => self.any_item(&snapshot, &sight),
+            SelectorKind::Boundary => self.boundary_item(&snapshot, &sight),
             SelectorKind::Edge => Ok(self.edge_hit(&sight)?.map(|(edge, _)| edge)),
+            // Only the panel knows the occurrences of a pattern that is not accepted.
+            SelectorKind::Occurrence => Err(eval_err("pick_item occurrence", "a pattern panel")),
             SelectorKind::Vertex => self.point_item(&snapshot, &sight),
             SelectorKind::Profile => self.profile_item(&snapshot, &sight),
             SelectorKind::SketchEntity => Ok(self.curve_item(&snapshot, &sight, false)),
@@ -163,6 +170,21 @@ impl EvaluatedPart {
         match self.edge_hit(sight)? {
             Some((edge, _)) => Ok(Some(edge)),
             None => self.plane_item(sight),
+        }
+    }
+
+    /// The smallest boundary under the cursor: a point, then a plane, then a curved face.
+    fn boundary_item(
+        &self,
+        snapshot: &PartEvalSnapshot,
+        sight: &Sight<'_>,
+    ) -> Result<Option<String>, DomainError> {
+        if let Some(point) = self.point_item(snapshot, sight)? {
+            return Ok(Some(point));
+        }
+        match self.plane_item(sight)? {
+            Some(plane) => Ok(Some(plane)),
+            None => self.face_item(sight),
         }
     }
 
@@ -269,6 +291,12 @@ impl EvaluatedPart {
     }
 
     pub(super) fn vertices(&self, part: &PartDocument) -> Result<Vec<[f64; 3]>, DomainError> {
+        let named = self.named_vertices(part)?;
+        Ok(named.into_iter().map(|(_, at)| at).collect())
+    }
+
+    /// Each vertex of the visible bodies with its reference key.
+    fn named_vertices(&self, part: &PartDocument) -> Result<Vec<NamedPoint>, DomainError> {
         let (scope, guid) = (self.scope(), self.document_guid());
         let failed = |cause: String| eval_err("pick_vertex", cause);
         let mut points = Vec::new();
@@ -277,14 +305,49 @@ impl EvaluatedPart {
             for key in body.subentity_reference_keys(scope, guid).map_err(failed)? {
                 let envelope = ReferenceEnvelope::decode(&key);
                 if envelope.map_err(|cause| failed(cause.to_string()))?.kind == VERTEX_KEY {
-                    points.push(body.subentity_point(scope, guid, &key).map_err(failed)?);
+                    let at = body.subentity_point(scope, guid, &key).map_err(failed)?;
+                    points.push((key.to_vec(), at));
                 }
             }
         }
         Ok(points)
     }
 
-    /// The closed profile under the cursor of the sketch that is nearest to the eye.
+    /// The key of the visible vertex of a body that is nearest to a view line, and its position.
+    /// The arguments are as in [`Self::pick_item`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
+    /// let mut part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let evaluated = PartEvaluationService::new().evaluate(&mut part).unwrap();
+    /// let line = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
+    /// let vertex = evaluated.pick_vertex(&part, line, &[([0.0, 100.0], false)], [0.1, 0.0]);
+    /// assert_eq!(vertex.unwrap(), None);
+    /// ```
+    pub fn pick_vertex(
+        &self,
+        part: &PartDocument,
+        line: [[f64; 3]; 2],
+        spans: &[([f64; 2], bool)],
+        aperture: [f64; 2],
+    ) -> Result<Option<(String, [f64; 3])>, DomainError> {
+        let sight = Sight::new(part, line, spans, aperture);
+        let mut nearest: Option<(f64, NamedPoint)> = None;
+        for (key, at) in self.named_vertices(part)? {
+            let Some(distance) = sight.near(at) else {
+                continue;
+            };
+            let closer = nearest.as_ref().is_none_or(|(best, _)| distance < *best);
+            if closer && self.is_seen(&sight, at)? {
+                nearest = Some((distance, (key, at)));
+            }
+        }
+        Ok(nearest.map(|(_, (key, at))| (hex_key(&key), at)))
+    }
+
+    /// The closed profile or the text under the cursor of the sketch that is nearest to the eye.
     fn profile_item(
         &self,
         snapshot: &PartEvalSnapshot,
@@ -298,6 +361,10 @@ impl EvaluatedPart {
             let found = pick_sketch_region_index(solved, default_part_policy(), sight.line);
             if let Some(index) = found.map_err(|cause| eval_err("pick_profile", cause))? {
                 return Ok(Some(format!("sketch:{}/profile/{index}", sketch.id.0)));
+            }
+            let text = SketchKernelService::text_at(sketch.geometry, sketch.at);
+            if let Some(text) = text {
+                return Ok(Some(text_item(sketch.id, text)));
             }
         }
         Ok(None)

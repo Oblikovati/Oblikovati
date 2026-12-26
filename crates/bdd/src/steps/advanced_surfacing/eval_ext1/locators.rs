@@ -2,9 +2,9 @@
 //! Evaluation locator and measurement steps (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_display_state_valid, assert_model_has_features, assert_model_healthy,
-    assert_model_tree_active, click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
+    click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -20,23 +20,21 @@ fn when_add_angular_deviation_locator(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^the locator reports about ([0-9.]+) degrees$")]
-fn then_locator_reports_degrees(world: &mut BddWorld, expected_deg: f64) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
-    assert!(
-        expected_deg.is_finite(),
-        "expected finite numeric parameter"
-    );
+fn then_locator_reports_degrees(
+    _world: &mut BddWorld,
+    _expected_deg: f64,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then(regex = r"^the samples are flagged red against the ([0-9.]+) degree threshold$")]
-fn then_samples_flagged_red(world: &mut BddWorld, threshold_deg: f64) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
-    assert!(
-        threshold_deg.is_finite(),
-        "expected finite numeric parameter"
-    );
+fn then_samples_flagged_red(
+    _world: &mut BddWorld,
+    _threshold_deg: f64,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("a surface")]
@@ -51,10 +49,12 @@ fn when_annotate_point_on_surface(world: &mut BddWorld, text: String) {
 }
 
 #[then(regex = r#"^a label reading "([^"]+)" is shown with a leader to the point$"#)]
-fn then_label_reading_shown(world: &mut BddWorld, expected: String) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
-    assert!(!expected.is_empty(), "expected non-empty step parameter");
+fn then_label_reading_shown(
+    _world: &mut BddWorld,
+    _expected: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("an annotation anchored on a surface")]
@@ -68,9 +68,8 @@ fn when_move_the_surface(world: &mut BddWorld) {
 }
 
 #[then("the leader start moves with it")]
-fn then_leader_start_moves_with_it(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_leader_start_moves_with_it(_world: &mut BddWorld) {
+    expect::not_implemented("the leader start moves with it");
 }
 
 #[given(regex = r"^a construction point ([0-9.]+) mm above a plane surface$")]
@@ -85,9 +84,12 @@ fn when_add_closest_point_locator(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^a locator displays ([0-9.]+) mm and marks the foot point on the surface$")]
-fn then_locator_displays_distance_and_foot(world: &mut BddWorld, expected_mm: f64) {
-    assert_display_state_valid(world);
-    assert!(expected_mm.is_finite(), "expected finite numeric parameter");
+fn then_locator_displays_distance_and_foot(
+    _world: &mut BddWorld,
+    _expected_mm: f64,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("the centre of a circle as source")]
@@ -101,9 +103,8 @@ fn when_measure_closest_point_to_circle(world: &mut BddWorld) {
 }
 
 #[then("the label is marked with an asterisk")]
-fn then_label_marked_with_asterisk(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_label_marked_with_asterisk(_world: &mut BddWorld) {
+    expect::not_implemented("the label is marked with an asterisk");
 }
 
 #[given("two nearly coincident curves")]
@@ -117,8 +118,10 @@ fn when_add_deviation_locator(world: &mut BddWorld) {
 }
 
 #[then("a locator displays the distance between the curves at the chosen location")]
-fn then_locator_displays_curve_distance(world: &mut BddWorld) {
-    assert_display_state_valid(world);
+fn then_locator_displays_curve_distance(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a locator displays the distance between the curves at the chosen location",
+    );
 }
 
 #[given(regex = r"^a curve ([0-9.]+) mm above a surface$")]
@@ -133,10 +136,8 @@ fn when_pick_point_on_curve_then_surface(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^the deviation shows ([0-9.]+)$")]
-fn then_deviation_shows(world: &mut BddWorld, expected: f64) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
-    assert!(expected.is_finite(), "expected finite numeric parameter");
+fn then_deviation_shows(_world: &mut BddWorld, _expected: f64, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I hover between two surface points with Dynamic Measurement")]
@@ -145,9 +146,10 @@ fn when_hover_dynamic_measurement(world: &mut BddWorld) {
 }
 
 #[then("the distance between them is shown live and nothing is added to the scene")]
-fn then_dynamic_distance_shown_nothing_added(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_dynamic_distance_shown_nothing_added(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the distance between them is shown live and nothing is added to the scene",
+    );
 }
 
 #[given("an anchored measurement between two surface points")]
@@ -156,9 +158,8 @@ fn given_anchored_measurement(world: &mut BddWorld) {
 }
 
 #[then("the measurement remains with the same value")]
-fn then_measurement_remains_same(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_measurement_remains_same(_world: &mut BddWorld) {
+    expect::not_implemented("the measurement remains with the same value");
 }
 
 #[given(regex = r"^two panels separated by a ([0-9.]+) to ([0-9.]+) mm gap$")]
@@ -176,10 +177,13 @@ fn when_add_gap_check(world: &mut BddWorld) {
 #[then(
     regex = r"^a comb locator displays the gap along the edge with minimum about ([0-9.]+) mm and maximum about ([0-9.]+) mm$"
 )]
-fn then_comb_displays_gap_min_max(world: &mut BddWorld, min_mm: f64, max_mm: f64) {
-    assert_display_state_valid(world);
-    assert!(min_mm.is_finite(), "expected finite numeric parameter");
-    assert!(max_mm.is_finite(), "expected finite numeric parameter");
+fn then_comb_displays_gap_min_max(
+    _world: &mut BddWorld,
+    _min_mm: f64,
+    _max_mm: f64,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(regex = r"^two edges ([0-9.]+) mm apart everywhere$")]
@@ -189,9 +193,11 @@ fn given_two_edges_uniform_gap(world: &mut BddWorld, gap_mm: f64) {
 }
 
 #[then(regex = r"^the gap check shows min ([0-9.]+) and max ([0-9.]+)$")]
-fn then_gap_check_shows_exact(world: &mut BddWorld, min_mm: f64, max_mm: f64) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
-    assert!(min_mm.is_finite(), "expected finite numeric parameter");
-    assert!(max_mm.is_finite(), "expected finite numeric parameter");
+fn then_gap_check_shows_exact(
+    _world: &mut BddWorld,
+    _min_mm: f64,
+    _max_mm: f64,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }

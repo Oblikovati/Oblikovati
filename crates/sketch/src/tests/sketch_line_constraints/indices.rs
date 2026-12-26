@@ -56,6 +56,7 @@ fn angular_dimensions() -> [PlanarConstraint; 2] {
             lines: [entity(3), entity(7)],
             parameter: 16,
             turn: AngleTurn::CounterClockwise,
+            supplement: false,
         },
         PlanarConstraint::ThreePointAngle {
             vertex: entity(1),

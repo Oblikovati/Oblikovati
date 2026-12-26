@@ -79,7 +79,7 @@ impl ObjectVisibility {
                 [ui.item_rect_min()[0], ui.item_rect_max()[1]],
             );
         }
-        let Some(_popup) = ui.begin_popup(MENU) else {
+        let Some(_popup) = ui.popup_menu(MENU) else {
             return false;
         };
         let before = self.categories;
@@ -126,7 +126,7 @@ impl ObjectVisibility {
             let hovered =
                 ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED);
             if not_drawn && hovered {
-                ui.tooltip_text(NOT_DRAWN_REASON);
+                ui.tip_text(NOT_DRAWN_REASON);
             }
         }
         changed
@@ -139,10 +139,6 @@ impl ObjectVisibility {
             6 => self.categories[2],
             _ => false,
         }
-    }
-
-    pub(super) fn shows_user_work_points(&self) -> bool {
-        self.categories[5]
     }
 
     pub(crate) fn dimension_positions(

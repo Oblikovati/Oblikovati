@@ -23,6 +23,23 @@ pub(super) fn linear_hex_color(hex: &str) -> Result<Color3, String> {
         b: channels[2],
     })
 }
+/// The linear light of one byte of a display color.
+pub(crate) fn linear_channel(byte: u8) -> f32 {
+    f32::from_bits(GAMMA_BITS[usize::from(byte)])
+}
+/// The byte of a display color whose linear light is nearest to `light`.
+pub(crate) fn display_channel(light: f32) -> u8 {
+    let above = GAMMA_BITS.partition_point(|bits| f32::from_bits(*bits) < light);
+    let above = above.min(GAMMA_BITS.len() - 1);
+    let below = above.saturating_sub(1);
+    let distance = |index: usize| (f32::from_bits(GAMMA_BITS[index]) - light).abs();
+    let nearest = if distance(below) < distance(above) {
+        below
+    } else {
+        above
+    };
+    nearest as u8
+}
 pub(super) fn emission_split(color: Color3) -> (f32, Color3) {
     let luminance = color.r.max(color.g).max(color.b);
     if luminance <= 0. {

@@ -24,8 +24,8 @@ impl BlendCandidate {
         sorted
             .into_iter()
             .enumerate()
-            .map(|(index, (solid, props))| {
-                self.bind_boolean_lump(history, document, feature, index, solid, props, &names)
+            .map(|(index, lump)| {
+                self.bind_boolean_lump(history, document, feature, index, lump, &names)
             })
             .collect()
     }
@@ -45,15 +45,13 @@ impl BlendCandidate {
         ))
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn bind_boolean_lump(
         &self,
         history: &DocumentEditHistory,
         document: DocumentGuid,
         feature: FeatureId,
         index: usize,
-        solid: Shape,
-        props: crate::kernel::ReleaseProbeProperties,
+        (solid, props): (Shape, crate::kernel::ReleaseProbeProperties),
         names: &ResultNames,
     ) -> Result<BlendNamedTopology, String> {
         let body = encode_split_body_key(document, feature, index, &self.body_parent)?;
@@ -70,7 +68,7 @@ impl BlendCandidate {
         let mut splits = self.inherited_splits.clone();
         splits.extend(lump_splits);
         let (bindings, live) = self.verify_lump_bindings(history, document, entries)?;
-        Ok(self.build_lump_topology(body, solid, props, live, deleted, splits, bindings))
+        Ok(self.build_lump_topology(body, (solid, props), live, deleted, splits, bindings))
     }
 
     fn verify_lump_bindings(
@@ -89,12 +87,10 @@ impl BlendCandidate {
         Ok((bindings, live))
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn build_lump_topology(
         &self,
         body: Vec<u8>,
-        solid: Shape,
-        props: crate::kernel::ReleaseProbeProperties,
+        (solid, props): (Shape, crate::kernel::ReleaseProbeProperties),
         live: Vec<Vec<u8>>,
         deleted: Vec<Vec<u8>>,
         splits: SplitTopologyNames,

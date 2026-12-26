@@ -37,8 +37,7 @@ pub(super) fn row_widths(
     let caption_floor = count * (minimum + context.ui.calc_text_size("M...")[0]);
     if widths_without_exit(panels, normal).sum::<f32>() <= room || room < caption_floor {
         let normal_widths: Vec<f32> = panels.iter().copied().map(normal).collect();
-        let expanded =
-            layout.expanded_count(tab, panels, natural, &normal_widths, available, factor);
+        let expanded = layout.expanded_count(tab, panels, natural, &normal_widths, available);
         return (normal_widths, expanded);
     }
     (
@@ -106,7 +105,7 @@ fn compact_room(
 ) -> f32 {
     let exit = if panels.contains(&RibbonPanel::Exit) {
         layout
-            .panel_width(tab, RibbonPanel::Exit, factor)
+            .panel_width(tab, RibbonPanel::Exit)
             .unwrap_or(132. * factor)
     } else {
         0.
@@ -156,8 +155,11 @@ pub(super) fn collapsed_button(
     panel: RibbonPanel,
     identity: &str,
     width: f32,
+    open: bool,
 ) -> bool {
     let ui = context.ui;
+    let lit = ui.style_color(imgui::StyleColor::ButtonActive);
+    let _lit = open.then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
     let icons = context.owners.icons;
     let cap = if tab == RibbonTab::Sketch { 52. } else { 58. };
     let height = (icons.appearance.command_height() - 2.).clamp(18., cap);
@@ -181,6 +183,8 @@ pub(super) fn collapsed_button(
             show_caption: true,
         },
     );
+    let role = crate::GuiAccessibleRole::Button;
+    crate::accessibility::record_last_item_checked(ui, role, &panel_name(panel), true, Some(open));
     draw_disclosure(ui, &caption, stacked);
     clicked
 }
@@ -261,6 +265,7 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
         RibbonPanel::AssembleRelationships => IconGlyph::ConstraintScope,
         RibbonPanel::AssembleManage => IconGlyph::BillOfMaterials,
         RibbonPanel::AssemblyPattern => IconGlyph::Mirror,
+        RibbonPanel::AssembleFeatures => IconGlyph::Extrude,
         RibbonPanel::AssembleWorkFeatures => IconGlyph::WorkPlane,
         RibbonPanel::AssembleAppearance => IconGlyph::Finish,
         RibbonPanel::AssembleSimplification => IconGlyph::Simplify,
@@ -303,4 +308,22 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
         RibbonPanel::PartPrint => IconGlyph::Print,
         RibbonPanel::UserCommands | RibbonPanel::PartAnnotationManage => IconGlyph::Customize,
     }
+}
+
+/// The line between two panels.
+pub(super) fn draw_divider(context: &PanelDrawContext<'_>, x: f32) {
+    let ui = context.ui;
+    let origin = ui.window_pos();
+    let x = (origin[0] + x - ui.scroll_x()).floor() + 0.5;
+    let bottom = context
+        .owners
+        .icons
+        .cell([0., context.owners.icons.appearance.command_height() + 12.])[1];
+    ui.get_window_draw_list()
+        .add_line(
+            [x, origin[1] + 8.],
+            [x, origin[1] + bottom],
+            ui.style_color(imgui::StyleColor::Border),
+        )
+        .build();
 }

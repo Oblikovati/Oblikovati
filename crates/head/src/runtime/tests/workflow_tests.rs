@@ -168,10 +168,11 @@ fn b2_bidirectional_tool_sync_between_property_panel_and_command_window() {
             .command_id,
         "Create.Extrude"
     );
+    let sketch = rt.workspace().sketch_at_wire_index(0).unwrap();
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
         PropertyPanelEvent::FieldChanged {
             field_id: "profiles".into(),
-            value: PanelValue::Selection(vec!["sketch:0".into()]),
+            value: PanelValue::Selection(vec![format!("sketch:{sketch}")]),
         },
     ));
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(

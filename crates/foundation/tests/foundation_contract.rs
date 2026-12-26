@@ -10,16 +10,12 @@ mod attributes;
 mod file_identity;
 #[path = "foundation_contract/identity.rs"]
 mod identity;
-#[path = "foundation_contract/identity_index.rs"]
-mod identity_index;
 #[path = "foundation_contract/identity_record.rs"]
 mod identity_record;
 #[path = "foundation_contract/interests.rs"]
 mod interests;
 #[path = "foundation_contract/quantity.rs"]
 mod quantity;
-#[path = "foundation_contract/reference_envelope.rs"]
-mod reference_envelope;
 #[path = "foundation_contract/semantic_references.rs"]
 mod semantic_references;
 #[path = "foundation_contract/unit_precision.rs"]
@@ -29,11 +25,11 @@ mod units;
 
 use oblikovati_api::types::VariantValue;
 use oblikovati_foundation::{
-    BodyKey, DESIGN_TRACKING, DOCUMENT_SUMMARY, Defect, DerivedReferenceName, Diagnostic,
-    Dimension, Document, DocumentBase, DocumentGuid, DocumentId, DocumentKind, DocumentResource,
-    DomainError, EditHistory, FaceKey, FeatureId, ParameterId, ProvenanceRecord, Quantity,
-    RecipeIdAllocator, ReferenceKey, ResourceContents, SUMMARY_INFORMATION, SemanticReferenceName,
-    Severity, USER_DEFINED, topology_reference_document,
+    DESIGN_TRACKING, DOCUMENT_SUMMARY, Defect, DerivedReferenceName, Diagnostic, Dimension,
+    Document, DocumentBase, DocumentGuid, DocumentId, DocumentKind, DocumentResource, DomainError,
+    EditHistory, FaceKey, FeatureId, ParameterId, Quantity, RecipeIdAllocator, ResourceContents,
+    SUMMARY_INFORMATION, SemanticReferenceName, Severity, USER_DEFINED,
+    topology_reference_document,
 };
 use std::collections::BTreeSet;
 
@@ -63,13 +59,9 @@ impl Document for DummyDocument {
 fn foundation_public_facade_round_trips_ids_quantities_and_history() {
     let doc_id = DocumentId::new(10).unwrap();
     let feat_id = FeatureId::new(20).unwrap();
-    let body = BodyKey::decode_hex("01020304").unwrap();
     let face = FaceKey::new(vec![0xaa, 0xbb]).unwrap();
-    let reference = ReferenceKey::decode_hex("cafe").unwrap();
-    let prov = ProvenanceRecord::new(doc_id, feat_id, "side-face", reference).unwrap();
-    assert_eq!(body.encode_hex(), "01020304");
     assert_eq!(face.encode_hex(), "aabb");
-    assert_eq!(prov.feature, feat_id);
+    assert_eq!(feat_id.raw(), 20);
 
     let q = Quantity::new(10.0, Dimension::Length);
     assert_eq!(q.checked_add(q).unwrap().value, 20.0);
@@ -185,7 +177,7 @@ fn foundation_document_metadata_properties_resources_and_derived_references() {
 
     // Exercise unit display formatting options (decimal, fractional, architectural, DMS).
     use oblikovati_api::types::{DISPLAY_FORMAT_ARCHITECTURAL, DISPLAY_FORMAT_FRACTIONAL};
-    use oblikovati_foundation::{AngleFormat, DisplayOptions, UnitsOfMeasure};
+    use oblikovati_foundation::{AngleFormat, UnitsOfMeasure};
     let mut units = UnitsOfMeasure::default();
     let len = Quantity::new(2.54, Dimension::Length);
     let ang = Quantity::new(std::f64::consts::FRAC_PI_4, Dimension::Angle);
@@ -193,14 +185,12 @@ fn foundation_document_metadata_properties_resources_and_derived_references() {
     assert_eq!(units.format_precise(len).unwrap(), "25.4 mm");
     assert_eq!(units.format_fixed_value(len, 2).unwrap(), "25.40");
     assert_eq!(units.measured_expression(len).unwrap(), "25.4 mm");
-    units
-        .set_display_options(DisplayOptions {
-            length_precision: 4,
-            angle_precision: 2,
-            length_format: DISPLAY_FORMAT_FRACTIONAL,
-            angle_format: AngleFormat::DegreesMinutesSeconds,
-        })
-        .unwrap();
+    let usual = units.display_options();
+    let mut options = usual;
+    options.length_precision = 4;
+    options.length_format = DISPLAY_FORMAT_FRACTIONAL;
+    options.angle_format = AngleFormat::DegreesMinutesSeconds;
+    units.set_display_options(options).unwrap();
     assert!(units.format_display(len).unwrap().contains("mm"));
     assert!(units.format_display(ang).unwrap().contains('°'));
     assert!(
@@ -209,11 +199,31 @@ fn foundation_document_metadata_properties_resources_and_derived_references() {
             .unwrap()
             .contains("deg")
     );
-    units
-        .set_display_options(DisplayOptions {
-            length_format: DISPLAY_FORMAT_ARCHITECTURAL,
-            ..DisplayOptions::default()
-        })
-        .unwrap();
+    options = usual;
+    options.length_format = DISPLAY_FORMAT_ARCHITECTURAL;
+    units.set_display_options(options).unwrap();
     assert!(units.format_display(len).unwrap().contains('"'));
+}
+
+#[test]
+fn a_converted_value_has_no_noise_of_the_conversion() {
+    let mut units = oblikovati_foundation::UnitsOfMeasure::default();
+    for (centimeters, shown) in [
+        (2.01, "20.1 mm"),
+        (0.07, "0.7 mm"),
+        (-2.01, "-20.1 mm"),
+        (0.0, "0 mm"),
+        (1.0 / 3.0, "3.333333333333333 mm"),
+        (2.0000000000001, "20.000000000001 mm"),
+    ] {
+        let length = Quantity::new(centimeters, Dimension::Length);
+        assert_eq!(units.format_precise(length).unwrap(), shown);
+    }
+    // A value in its stored unit keeps each digit.
+    units.set_preferred(Dimension::Length, "cm").unwrap();
+    let length = Quantity::new(0.1 + 0.2, Dimension::Length);
+    assert_eq!(
+        units.format_precise(length).unwrap(),
+        "0.30000000000000004 cm"
+    );
 }

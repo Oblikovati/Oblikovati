@@ -45,6 +45,8 @@ fn a_part_shows_its_sketch_below_the_feature_and_its_body() {
         (GuiBrowserKind::Part, true)
     );
     assert_eq!(browser.features[0].kind, "Extrusion");
+    let extended = browser.features[0].extended.as_deref();
+    assert_eq!(extended, Some("New Solid, 20 mm"));
     assert_eq!(
         browser.sketches[0].consumed_by,
         Some(browser.features[0].id)
@@ -84,6 +86,25 @@ fn an_assembly_shows_its_occurrences() {
     assert_eq!(browser.kind, GuiBrowserKind::Assembly);
     assert_eq!(browser.occurrences.len(), 1);
     assert!(browser.features.is_empty());
+}
+
+#[test]
+fn a_subassembly_shows_its_components_below_its_row() {
+    let _lease = crate::test_context::acquire();
+    let _gui = lock_gui_runtime();
+    let mut rt = runtime();
+    let part = create(&mut rt, "part");
+    let sub = create(&mut rt, "assembly");
+    let bolt = json!({"document": part["id"], "name": "Bolt:1"});
+    call_wire(&mut rt, "assembly.place", bolt);
+    create(&mut rt, "assembly");
+    let frame = json!({"document": sub["id"], "name": "Frame:1"});
+    call_wire(&mut rt, "assembly.place", frame);
+    let browser = frame_state(&mut rt).browser.unwrap();
+    let below = &browser.occurrences[0].children;
+    assert_eq!(below.len(), 1);
+    assert_eq!(below[0].name, "Bolt:1");
+    assert_eq!(below[0].path.len(), 2, "the row knows its owner");
 }
 
 #[test]

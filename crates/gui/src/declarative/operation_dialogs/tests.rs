@@ -2,13 +2,15 @@
 //! A pointer that tries each position of the window finds all controls of a dialog (#4308).
 use super::*;
 use crate::{
-    GuiConstraintDialogKind as Notice, GuiConstraintDialogState, GuiInputEvent, GuiPointerButton,
+    GuiConstraintDialogKind as Notice, GuiConstraintDialogState, GuiConstraintFilters,
+    GuiCurvatureChange, GuiDrawingPrompt, GuiInputEvent, GuiNoticedDimension, GuiPointerButton,
     GuiSectionManipulationMode as Manipulation, GuiSectionStage as Stage, GuiSectionViewAction,
     GuiSectionViewMode as Mode, GuiSectionViewSession, GuiSketchMoveAction as Move,
     GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage, GuiSketchMoveStatus,
 };
 use oblikovati_api::types::{INFERENCE_SCOPE_CURRENT_COMMAND, INFERENCE_SCOPE_SELECTED_GEOMETRY};
-use oblikovati_command_core::ApplicationPrompt;
+use oblikovati_command_core::PromptFrequency;
+use oblikovati_command_core::{ApplicationPrompt, CurvatureCombLook};
 use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId};
 
 const DISPLAY: [f32; 2] = [1280., 720.];
@@ -19,7 +21,10 @@ struct DialogFixture {
     context: crate::test_context::TestContext,
     dialogs: OperationDialogs,
     request: GuiFrameRequest,
-    opens_scope: bool,
+    icons: crate::icons::GuiRibbonIcons,
+    marking_menu_enabled: bool,
+    opens: Option<OperationWindow>,
+    point: [&'static str; 2],
 }
 
 impl DialogFixture {
@@ -39,7 +44,10 @@ impl DialogFixture {
                 delta_seconds: 1. / 60.,
                 framebuffer_scale: [1.; 2],
             },
-            opens_scope: false,
+            icons: crate::icons::GuiRibbonIcons::new().unwrap(),
+            marking_menu_enabled: true,
+            opens: None,
+            point: [""; 2],
         }
     }
 
@@ -49,12 +57,17 @@ impl DialogFixture {
         for event in events {
             crate::input::apply_input(self.context.io_mut(), event, [1.; 2]);
         }
-        if self.opens_scope {
-            self.dialogs.open_inference_scope();
+        if let Some(window) = self.opens {
+            self.dialogs.open(window);
+            self.dialogs.precise_input.set_values(self.point);
         }
         self.dialogs.sync_before_docking(&self.request.commands);
         let ui = self.context.frame();
-        self.dialogs.draw(ui, &self.request, actions);
+        let look = viewport_menu::ViewportMenuLook {
+            icons: &self.icons,
+            marking_menu_enabled: self.marking_menu_enabled,
+        };
+        self.dialogs.draw(ui, &self.request, &look, actions);
         let over_control = ui.is_any_item_hovered();
         self.context.render();
         over_control
@@ -183,6 +196,103 @@ fn a_notice_without_a_prompt_has_only_cancel() {
     }
 }
 
+#[test]
+fn a_dimension_notice_names_the_kind_and_accept_makes_it_driven() {
+    let over = Notice::OverConstrainedDimension(GuiNoticedDimension::Linear);
+    let found = DialogFixture::new(notice(over)).click_all(WHOLE);
+    assert!(found.contains(&GuiShellAction::MakeRefusedDimensionDriven));
+    let kinds = [
+        (over, "Create Linear Dimension"),
+        (
+            Notice::DimensionExists(GuiNoticedDimension::Radial),
+            "Create Radial Dimension",
+        ),
+        (
+            Notice::DimensionExists(GuiNoticedDimension::Angular),
+            "Create Angular Dimension",
+        ),
+        (
+            Notice::DimensionExists(GuiNoticedDimension::ArcLength),
+            "Create Arc Length Dimension",
+        ),
+        (
+            Notice::DimensionExists(GuiNoticedDimension::Diameter),
+            "Create Diameter Dimension",
+        ),
+        (
+            Notice::DimensionStaysDriven,
+            "Change Style of Multiple Sketch Objects",
+        ),
+    ];
+    for (kind, title) in kinds {
+        assert_eq!(kind.title(), title);
+        let dismisses = DialogFixture::new(notice(kind)).click_all(WHOLE);
+        assert!(!dismisses.is_empty(), "{title}");
+    }
+}
+
+#[test]
+fn each_question_of_a_drawing_takes_both_answers() {
+    let source = GuiDrawingPrompt::SaveSource {
+        model: "Bracket".into(),
+    };
+    let dependent = GuiDrawingPrompt::DependentViews {
+        views: vec!["VIEW2".into()],
+    };
+    for prompt in [source, dependent] {
+        let mut fixture = DialogFixture::new(GuiCommandState {
+            drawing_prompt: Some(prompt),
+            ..Default::default()
+        });
+        let found = fixture.click_all(WHOLE);
+        for answer in [true, false] {
+            let wanted = GuiShellAction::AnswerDrawingPrompt(answer);
+            assert!(found.contains(&wanted), "{wanted:?} in {found:?}");
+        }
+    }
+}
+
+#[test]
+fn the_text_window_inserts_a_value_changes_a_style_and_takes_both_answers() {
+    use crate::{GuiRichText, GuiTextEdit, GuiTextEditor};
+    let mut fixture = DialogFixture::new(GuiCommandState {
+        text_editor: Some(GuiTextEditor {
+            text: GuiRichText::plain("Hull "),
+            inserted: "<Sheet Number>".into(),
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    let found = fixture.click_all(WHOLE);
+    let inserted = GuiTextEdit::Text(GuiRichText::plain("Hull <Sheet Number>"));
+    for wanted in [inserted, GuiTextEdit::Accept, GuiTextEdit::Cancel] {
+        let wanted = GuiShellAction::EditText(wanted);
+        assert!(found.contains(&wanted), "{wanted:?} in {found:?}");
+    }
+}
+
+#[test]
+fn escape_answers_the_text_window_with_cancel() {
+    use crate::{GuiKey, GuiRichText, GuiTextEdit, GuiTextEditor};
+    let mut fixture = DialogFixture::new(GuiCommandState {
+        text_editor: Some(GuiTextEditor {
+            text: GuiRichText::plain("Hull"),
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    let mut found = Vec::new();
+    for _ in 0..3 {
+        fixture.frame(&[], &mut found);
+    }
+    let press = GuiInputEvent::Key {
+        key: GuiKey::Escape,
+        pressed: true,
+    };
+    fixture.frame(&[press], &mut found);
+    assert_eq!(found, [GuiShellAction::EditText(GuiTextEdit::Cancel)]);
+}
+
 fn section(stage: Stage, manipulation: Manipulation) -> GuiCommandState {
     let mut state = GuiCommandState::default();
     state.section_view.session = Some(GuiSectionViewSession {
@@ -265,7 +375,7 @@ fn the_inference_scope_needs_a_selection_for_selected_geometry() {
     };
     let scopes = |state: &GuiCommandState| {
         let mut fixture = DialogFixture::new(state.clone());
-        fixture.opens_scope = true;
+        fixture.opens = Some(OperationWindow::InferenceScope);
         let found = fixture.click_all(WHOLE).into_iter();
         let views = found.filter_map(|action| match action {
             GuiShellAction::SetInferenceScope(view) => Some((view.scope, view.entities)),
@@ -281,4 +391,100 @@ fn the_inference_scope_needs_a_selection_for_selected_geometry() {
     let entity = (DocumentSketchId(1), SketchLocalEntityId(7));
     state.sketch_selection.entities = vec![entity];
     assert!(scopes(&state).contains(&(selected, Some(vec![7]))));
+}
+
+#[path = "marking_menu_tests.rs"]
+mod marking_menu_tests;
+
+/// The positions that the Precise Input window gives after a click on each of its controls.
+fn precise_points(point: [&'static str; 2]) -> Vec<crate::GuiPrecisePoint> {
+    let mut fixture = DialogFixture::new(GuiCommandState {
+        active_sketch: Some(DocumentSketchId(1)),
+        ..Default::default()
+    });
+    fixture.opens = Some(OperationWindow::PreciseInput);
+    fixture.point = point;
+    let found = fixture.click_all(WHOLE).into_iter();
+    let points = found.filter_map(|action| match action {
+        GuiShellAction::EnterPrecisePoint(point) => Some(point),
+        _ => None,
+    });
+    points.collect()
+}
+
+#[test]
+fn precise_input_gives_the_typed_position_and_refuses_text() {
+    let points = precise_points(["12,5", "30"]);
+    assert!(!points.is_empty());
+    assert!(precise_points(["12", "wide"]).is_empty());
+}
+
+/// The four modes with the inputs of the scenario precise-input-04.
+#[test]
+fn each_coordinate_mode_gives_its_position() {
+    use precise_point::Coordinates as Mode;
+    for (mode, typed, expected) in [
+        (Mode::Both, [5.0, 6.0], [5.0, 6.0]),
+        (Mode::DistanceAndAngle, [10.0, 45.0], [7.071, 7.071]),
+        (Mode::XAndAngle, [8.0, 30.0], [8.0, 4.619]),
+        (Mode::YAndAngle, [8.0, 60.0], [4.619, 8.0]),
+    ] {
+        let place = mode.place(typed).expect("a position");
+        let gap = (place[0] - expected[0]).hypot(place[1] - expected[1]);
+        assert!(
+            gap < 0.001,
+            "{mode:?}: expected {expected:?}, got {place:?}"
+        ); // tol:test
+    }
+    assert_eq!(Mode::YAndAngle.place([8.0, 0.0]), None, "a flat direction");
+    assert_eq!(precise_point::number("inf"), None);
+}
+
+#[test]
+fn the_visibility_dialog_sends_the_types_that_the_user_changes() {
+    let filters = GuiConstraintFilters::default();
+    let mut fixture = DialogFixture::new(GuiCommandState {
+        constraint_filters: Some(filters),
+        ..Default::default()
+    });
+    let found = fixture.click_all(WHOLE);
+    assert!(found.contains(&GuiShellAction::CloseConstraintFilters));
+    let sent = found.iter().filter_map(|action| match action {
+        GuiShellAction::SetConstraintFilters(sent) => Some(*sent),
+        _ => None,
+    });
+    let sent: Vec<_> = sent.collect();
+    assert!(sent.iter().any(|it| *it != filters), "{sent:?}");
+}
+
+#[test]
+fn the_curvature_sliders_show_a_preview_and_the_applied_look_has_no_apply() {
+    let applied = CurvatureCombLook::default();
+    let mut fixture = DialogFixture::new(GuiCommandState {
+        curvature_settings: Some(applied),
+        ..Default::default()
+    });
+    let changes: Vec<_> = fixture
+        .click_all(WHOLE)
+        .into_iter()
+        .filter_map(|action| match action {
+            GuiShellAction::CurvatureSettings(change) => Some(change),
+            _ => None,
+        })
+        .collect();
+    let preview = |differs: fn(CurvatureCombLook, CurvatureCombLook) -> bool| {
+        changes.iter().any(|change| {
+            matches!(change, GuiCurvatureChange::Preview(look) if differs(*look, CurvatureCombLook::default()))
+        })
+    };
+    assert!(
+        preview(|look, first| look.density != first.density),
+        "{changes:?}"
+    );
+    assert!(
+        preview(|look, first| look.height != first.height),
+        "{changes:?}"
+    );
+    assert!(changes.contains(&GuiCurvatureChange::Cancel));
+    assert!(!changes.contains(&GuiCurvatureChange::Apply(applied)));
 }

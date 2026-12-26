@@ -1,17 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pure control-reading and geometry-reference helpers for [`super::assembly_panels_commit`] (#4302).
 
+use super::model_item::{ComponentItem, ModelItem, WorkFeatureKind};
 use oblikovati_api::{
     types::{
-        ENVELOPE_NONE, ENVELOPE_PER_PART, ENVELOPE_WHOLE, Matrix, REMOVE_NONE, REMOVE_SMALL_PARTS,
+        ENVELOPE_PER_PART, ENVELOPE_WHOLE, Matrix, REMOVE_NONE, REMOVE_SMALL_PARTS,
         ShrinkwrapEnvelopeStyle, ShrinkwrapRemoveStyle,
     },
-    wire::{
-        ConstraintGeomRef, CreatePatternArgs, METHOD_ASSEMBLY_JOINTS_ADD_BALL,
-        METHOD_ASSEMBLY_JOINTS_ADD_CYLINDRICAL, METHOD_ASSEMBLY_JOINTS_ADD_PLANAR,
-        METHOD_ASSEMBLY_JOINTS_ADD_RIGID, METHOD_ASSEMBLY_JOINTS_ADD_ROTATIONAL,
-        METHOD_ASSEMBLY_JOINTS_ADD_SLIDER,
-    },
+    wire::ConstraintGeomRef,
 };
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 
@@ -38,36 +34,32 @@ pub(super) fn turned_about_z(present: &Matrix, angle: f64) -> Matrix {
 
 /// The number of a selected component, such as 2 for `occurrence/2`.
 pub(super) fn component_number(item: &str) -> Result<u64, String> {
-    let number = item.strip_prefix("occurrence/");
-    number
-        .and_then(|number| number.parse().ok())
+    ModelItem::of(item)
+        .whole_component()
         .ok_or_else(|| format!("selected component {item:?}: expected \"occurrence/<number>\""))
 }
 
 /// The wire reference of a selected face, edge, or origin plane.
 pub(super) fn geometry_ref(item: &str) -> Result<ConstraintGeomRef, String> {
-    if let Some(plane) = item.strip_prefix("origin/plane/") {
-        let entity = format!("{} Plane", plane.to_uppercase());
-        return Ok(ConstraintGeomRef {
-            occurrence: 0,
-            entity,
-        });
-    }
-    let refusal = || {
-        format!(
-            "selected geometry {item:?}: expected a face or an edge of a component that is \
-             directly in this assembly, because the API has no path into a subassembly"
-        )
+    let read = ModelItem::of(item);
+    let (occurrence, entity) = match &read {
+        ModelItem::Origin(plane) if read.datum_kind() == Some(WorkFeatureKind::Plane) => {
+            (0, plane.label())
+        }
+        ModelItem::Component(path, Some(ComponentItem::Geometry(geometry))) if path.len() == 1 => {
+            (path[0], geometry.key)
+        }
+        _ => {
+            return Err(format!(
+                "selected geometry {item:?}: expected a face or an edge of a component that is \
+                 directly in this assembly, because the API has no path into a subassembly"
+            ));
+        }
     };
-    let place = item.strip_prefix("occurrence/").ok_or_else(refusal)?;
-    let (occurrence, geometry) = place.split_once('/').ok_or_else(refusal)?;
-    let (_, key) = geometry.split_once(':').ok_or_else(refusal)?;
-    let occurrence = occurrence.parse().map_err(|_| refusal())?;
-    let entity = key.to_owned();
-    if geometry.contains('/') {
-        return Err(refusal());
-    }
-    Ok(ConstraintGeomRef { occurrence, entity })
+    Ok(ConstraintGeomRef {
+        occurrence,
+        entity: entity.to_owned(),
+    })
 }
 
 /// Shrinkwrap `style` choice to the wire envelope style.
@@ -76,15 +68,6 @@ pub(super) fn shrinkwrap_envelope_style(style: &str) -> ShrinkwrapEnvelopeStyle 
         ENVELOPE_PER_PART
     } else {
         ENVELOPE_WHOLE
-    }
-}
-
-/// Simplify `envelopes` choice to the wire envelope style.
-pub(super) fn simplify_envelope_style(choice: &str) -> ShrinkwrapEnvelopeStyle {
-    match choice {
-        "All in One Envelope" => ENVELOPE_WHOLE,
-        "Each Top Level" | "Each Part" => ENVELOPE_PER_PART,
-        _ => ENVELOPE_NONE,
     }
 }
 
@@ -97,62 +80,11 @@ pub(super) fn remove_style_for_min_volume(min_volume_cm3: f64) -> ShrinkwrapRemo
     }
 }
 
-pub(super) fn joint_method_for_choice(choice: &str) -> &'static str {
-    match choice {
-        "Rotational" => METHOD_ASSEMBLY_JOINTS_ADD_ROTATIONAL,
-        "Slider" => METHOD_ASSEMBLY_JOINTS_ADD_SLIDER,
-        "Cylindrical" => METHOD_ASSEMBLY_JOINTS_ADD_CYLINDRICAL,
-        "Planar" => METHOD_ASSEMBLY_JOINTS_ADD_PLANAR,
-        "Ball" => METHOD_ASSEMBLY_JOINTS_ADD_BALL,
-        _ => METHOD_ASSEMBLY_JOINTS_ADD_RIGID,
-    }
-}
-
-pub(super) fn build_pattern_args(
-    seed: u64,
-    circular: bool,
-    count: i64,
-    spacing: f64,
-) -> CreatePatternArgs {
-    if circular {
-        return CreatePatternArgs {
-            kind: "circular".into(),
-            seed,
-            count,
-            angle: 45.0_f64.to_radians(),
-            axis: [0.0, 0.0, 1.0],
-            ..CreatePatternArgs::default()
-        };
-    }
-    CreatePatternArgs {
-        kind: "rectangular".into(),
-        seed,
-        count1: count,
-        spacing1: spacing,
-        direction1: [1.0, 0.0, 0.0],
-        count2: 1,
-        spacing2: spacing,
-        direction2: [0.0, 1.0, 0.0],
-        ..CreatePatternArgs::default()
-    }
-}
-
 fn find_control<'a>(spec: &'a PropertyPanelSpec, target: &str) -> Option<&'a PanelControlSpec> {
     spec.sections
         .iter()
         .flat_map(|s| s.controls.iter())
-        .find(|c| control_id(c) == target)
-}
-
-fn control_id(control: &PanelControlSpec) -> &str {
-    match control {
-        PanelControlSpec::Selector { id, .. }
-        | PanelControlSpec::QuantityInput { id, .. }
-        | PanelControlSpec::EnumChoice { id, .. }
-        | PanelControlSpec::Toggle { id, .. }
-        | PanelControlSpec::TextInput { id, .. } => id.as_str(),
-        PanelControlSpec::CustomView { .. } => "",
-    }
+        .find(|c| c.id() == target)
 }
 
 pub(super) fn spec_text(spec: &PropertyPanelSpec, id: &str) -> String {

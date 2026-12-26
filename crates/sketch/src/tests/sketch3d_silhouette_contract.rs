@@ -7,42 +7,42 @@ use oblikovati_api::{
     Error,
     wire::{
         AddSketch3DSurfaceCurveArgs, CreateSketch3DArgs, METHOD_SKETCH3_D_ADD_SURFACE_CURVE,
-        METHOD_SKETCH3_D_CREATE, SubmitCommandLineArgs,
+        METHOD_SKETCH3_D_CREATE, METHOD_SKETCH3_D_ENTITIES, SubmitCommandLineArgs,
     },
 };
 use oblikovati_command_core::{CatalogState, CommandCatalog, CommandRepl};
 use oblikovati_foundation::{RecipeIdAllocator, UnitsOfMeasure};
 use oblikovati_parameters::ParameterSheet;
+use std::rc::Rc;
 
-type RawFace = (Vec<u8>, [f64; 3], Vec<[[f64; 3]; 2]>);
 type RawSeg = (Vec<String>, [[f64; 3]; 2]);
+type OutlinePart = (Option<[[f64; 3]; 2]>, Vec<[f64; 3]>);
+type RawBody = (
+    String,
+    Vec<Vec<u8>>,
+    Rc<dyn Fn([f64; 3]) -> Result<Vec<OutlinePart>, String>>,
+);
 
-fn face_quad(prefix: &str, tag: &str, normal: [f64; 3], pts: [[f64; 3]; 4]) -> RawFace {
-    let key = format!("{prefix}_{tag}").into_bytes();
-    let [a, b, c, d] = pts;
-    let segs = vec![[a, b], [b, c], [c, d], [d, a]];
-    (key, normal, segs)
+/// A body with six named faces. Its outline is a line, and a half circle for a view along Z.
+fn fake_body(name: &str, prefix: &str) -> RawBody {
+    let faces = ["top", "bot", "s0", "s1", "s2", "s3"];
+    let faces = faces.map(|tag| format!("{prefix}_{tag}").into_bytes());
+    (name.into(), faces.to_vec(), Rc::new(fake_outline))
 }
 
-fn quad_layer(x0: f64, z: f64) -> [[f64; 3]; 4] {
-    let x1 = x0 + 1.0;
-    let a = [x0, 0.0, z];
-    let b = [x1, 0.0, z];
-    let c = [x1, 1.0, z];
-    let d = [x0, 1.0, z];
-    [a, b, c, d]
-}
-
-fn box_faces(prefix: &str, x0: f64) -> Vec<RawFace> {
-    let (p, q) = (quad_layer(x0, 0.0), quad_layer(x0, 1.0));
-    vec![
-        face_quad(prefix, "top", [0.0, 0.0, 1.0], q),
-        face_quad(prefix, "bot", [0.0, 0.0, -1.0], p),
-        face_quad(prefix, "s0", [0.0, -1.0, 0.0], [p[0], p[1], q[1], q[0]]),
-        face_quad(prefix, "s1", [1.0, 0.0, 0.0], [p[1], p[2], q[2], q[1]]),
-        face_quad(prefix, "s2", [0.0, 1.0, 0.0], [p[2], p[3], q[3], q[2]]),
-        face_quad(prefix, "s3", [-1.0, 0.0, 0.0], [p[3], p[0], q[0], q[3]]),
-    ]
+fn fake_outline(direction: [f64; 3]) -> Result<Vec<OutlinePart>, String> {
+    let line = (None, vec![[1.0, 0.0, 0.0], [1.0, 0.0, 2.0]]);
+    let circle = Some([[0.0; 3], [0.0, 0.0, 1.0]]);
+    let half = (
+        circle,
+        vec![[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [-1.0, 0.0, 0.0]],
+    );
+    match direction {
+        [0.0, 0.0, 1.0] => Ok(vec![line, half]),
+        [0.0, 1.0, 0.0] => Ok(vec![half]),
+        [1.0, 0.0, 0.0] => Ok(Vec::new()),
+        _ => Err("a face without a normal".into()),
+    }
 }
 
 fn seed_sketch() -> (DocumentSketches, ParameterSheet, RecipeIdAllocator) {
@@ -54,7 +54,7 @@ fn seed_sketch() -> (DocumentSketches, ParameterSheet, RecipeIdAllocator) {
         &mut sketches,
         &params,
         &mut ids,
-        (&[], &[], &[], &[]),
+        (&[], &[], &[], &[], &[]),
         METHOD_SKETCH3_D_CREATE,
         &req,
     )
@@ -66,7 +66,7 @@ fn run_silhouette(
     sketches: &mut DocumentSketches,
     params: &ParameterSheet,
     ids: &mut RecipeIdAllocator,
-    bodies: &[(String, Vec<RawFace>)],
+    bodies: &[RawBody],
     segs: &[RawSeg],
     args: AddSketch3DSurfaceCurveArgs,
 ) -> Result<Vec<u8>, Error> {
@@ -75,7 +75,7 @@ fn run_silhouette(
         sketches,
         params,
         ids,
-        (bodies, &[], &[], segs),
+        (bodies, &[], &[], segs, &[]),
         METHOD_SKETCH3_D_ADD_SURFACE_CURVE,
         &req,
     )
@@ -102,10 +102,7 @@ fn sketch3d_catalog_registers_line3d_and_commits_inline_coords() {
 #[test]
 fn multi_body_silhouette_maps_face_refs_to_owning_bodies_and_keeps_all() {
     let (mut sketches, params, mut ids) = seed_sketch();
-    let bodies = vec![
-        ("Solid1".into(), box_faces("b1", 0.0)),
-        ("Solid2".into(), box_faces("b2", 5.0)),
-    ];
+    let bodies = vec![fake_body("Solid1", "b1"), fake_body("Solid2", "b2")];
     let args = AddSketch3DSurfaceCurveArgs {
         sketch_index: 0,
         kind: "silhouette".into(),
@@ -122,7 +119,7 @@ fn multi_body_silhouette_maps_face_refs_to_owning_bodies_and_keeps_all() {
 #[test]
 fn silhouette_resolves_custom_work_axis_direction_from_host() {
     let (mut sketches, params, mut ids) = seed_sketch();
-    let bodies = vec![("Solid1".into(), box_faces("b1", 0.0))];
+    let bodies = vec![fake_body("Solid1", "b1")];
     let segs: Vec<RawSeg> = vec![(
         vec!["Work Axis1".into(), "axis/1".into()],
         [[0.0; 3], [0.0, 0.0, 1.0]],
@@ -143,7 +140,7 @@ fn silhouette_resolves_custom_work_axis_direction_from_host() {
 #[test]
 fn silhouette_rejects_out_of_range_face_ref_instead_of_body0_fallback() {
     let (mut sketches, params, mut ids) = seed_sketch();
-    let bodies = vec![("Solid1".into(), box_faces("b1", 0.0))];
+    let bodies = vec![fake_body("Solid1", "b1")];
     let args = AddSketch3DSurfaceCurveArgs {
         sketch_index: 0,
         kind: "silhouette".into(),
@@ -154,4 +151,57 @@ fn silhouette_rejects_out_of_range_face_ref_instead_of_body0_fallback() {
     let err = run_silhouette(&mut sketches, &params, &mut ids, &bodies, &[], args)
         .expect_err("out-of-range face ref must fail");
     assert!(err.0.contains("face:99"));
+}
+
+fn silhouette_along(view_dir: Vec<f64>) -> AddSketch3DSurfaceCurveArgs {
+    AddSketch3DSurfaceCurveArgs {
+        kind: "silhouette".into(),
+        view_dir: Some(view_dir),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn the_silhouette_keeps_the_lines_and_the_circles_of_the_host() {
+    let (mut sketches, params, mut ids) = seed_sketch();
+    let bodies = [fake_body("Solid1", "b1")];
+    for direction in [vec![0.0, 0.0, 1.0], vec![0.0, 1.0, 0.0]] {
+        let args = silhouette_along(direction);
+        run_silhouette(&mut sketches, &params, &mut ids, &bodies, &[], args).expect("outline");
+    }
+    let curves = sketches.spatial_sketches()[0].silhouette_curves();
+    assert_eq!((curves[0].segments.len(), curves[0].arcs.len()), (1, 1));
+    assert_eq!((curves[1].segments.len(), curves[1].arcs.len()), (0, 1));
+    assert!(curves[1].arcs[0].round.is_some());
+    let request = serde_json::json!({"sketchIndex": 0}).to_string();
+    let listed = Sketch3D::dispatch_wire_query(
+        &sketches,
+        "document",
+        METHOD_SKETCH3_D_ENTITIES,
+        request.as_bytes(),
+    );
+    let listed: serde_json::Value = serde_json::from_slice(&listed.unwrap()).unwrap();
+    let points = |at: usize| listed["entities"][at]["points"].as_array().unwrap().len();
+    // One pair of points for the line, and one for each of the two chords of the half circle.
+    assert_eq!((points(0), points(1)), (6, 4), "{listed}");
+    assert_eq!(listed["entities"][1]["radius"], 1.0, "{listed}");
+}
+
+#[test]
+fn an_outline_that_is_empty_or_fails_is_refused_with_the_body_and_the_direction() {
+    let (mut sketches, params, mut ids) = seed_sketch();
+    let bodies = [fake_body("Solid1", "b1")];
+    let cases = [
+        (vec![1.0, 0.0, 0.0], "no silhouette edges"),
+        (vec![0.0, -1.0, 0.0], "a face without a normal"),
+    ];
+    for (direction, cause) in cases {
+        let args = silhouette_along(direction.clone());
+        let refused = run_silhouette(&mut sketches, &params, &mut ids, &bodies, &[], args);
+        let refused = refused.expect_err("no outline").0;
+        let direction = format!("{direction:?}");
+        for part in ["Solid1", cause, direction.as_str()] {
+            assert!(refused.contains(part), "{refused}: expected {part}");
+        }
+    }
 }

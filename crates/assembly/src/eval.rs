@@ -6,6 +6,7 @@ use crate::{
     document::{AssemblyDocument, OccurrenceAssetOverride},
     document_ops::is_singular,
     express::{AssemblyLoadMode, SavedAssemblyTriangle, SavedAssemblyView},
+    machining::{Failures, Machining},
     tolerances::MAX_ASSEMBLY_DEPTH,
 };
 use martensite_tkmath::gp::Point3;
@@ -72,9 +73,59 @@ pub struct EvaluatedAssembly {
     express_triangles: Vec<SavedAssemblyTriangle>,
     total_volume: f64,
     total_area: f64,
+    feature_failures: Failures,
+    unresolved: Vec<UnresolvedComponent>,
 }
 
+/// The path of identities of a component without a loaded document, and its name with its file.
+type UnresolvedComponent = (Vec<u64>, String);
+
 impl EvaluatedAssembly {
+    /// The components that have no evaluated document, for example because the file is missing.
+    /// Each row has the path of identities and the name with the file. All other components are in
+    /// the evaluation (#4428).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::{AssemblyDocument, AssemblyEvaluationService};
+    /// let id = oblikovati_foundation::DocumentId::new(1).unwrap();
+    /// let empty = AssemblyDocument::new(id, "A");
+    /// let evaluated = AssemblyEvaluationService::new().evaluate_full(&empty, &Default::default());
+    /// assert!(evaluated.unwrap().unresolved_components().is_empty());
+    /// ```
+    pub fn unresolved_components(&self) -> &[(Vec<u64>, String)] {
+        &self.unresolved
+    }
+
+    /// Why an assembly feature did not change one of its components; `None` when it is healthy.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::{AssemblyDocument, AssemblyEvaluationService};
+    /// let id = oblikovati_foundation::DocumentId::new(1).unwrap();
+    /// let empty = AssemblyDocument::new(id, "A");
+    /// let evaluated = AssemblyEvaluationService::new().evaluate_full(&empty, &Default::default());
+    /// assert!(evaluated.unwrap().feature_failure(1).is_none());
+    /// ```
+    pub fn feature_failure(&self, feature: u64) -> Option<&str> {
+        self.feature_failures.get(&feature).map(String::as_str)
+    }
+
+    /// One sentence for each assembly feature that did not change a component.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::{AssemblyDocument, AssemblyEvaluationService};
+    /// let id = oblikovati_foundation::DocumentId::new(1).unwrap();
+    /// let empty = AssemblyDocument::new(id, "A");
+    /// let evaluated = AssemblyEvaluationService::new().evaluate_full(&empty, &Default::default());
+    /// assert_eq!(evaluated.unwrap().failed_features().count(), 0);
+    /// ```
+    pub fn failed_features(&self) -> impl Iterator<Item = String> + '_ {
+        let failures = self.feature_failures.iter();
+        failures.map(|(id, reason)| format!("assembly feature {id} failed: {reason}"))
+    }
+
     pub const fn generation(&self) -> u64 {
         self.generation
     }
@@ -109,7 +160,7 @@ impl EvaluatedAssembly {
         }
         let mut out = Vec::new();
         for occ in self.occurrences.iter().filter(|occ| !occ.hidden) {
-            append_transformed_triangles(occ, options, &mut out)?;
+            out.extend(occ.triangles_placed_at(&occ.world_transform, options)?);
         }
         Ok(out)
     }
@@ -119,6 +170,7 @@ impl EvaluatedAssembly {
 #[derive(Default)]
 pub struct AssemblyEvaluationService {
     cached: Option<Arc<EvaluatedAssembly>>,
+    machining: Machining,
 }
 
 impl AssemblyEvaluationService {
@@ -141,6 +193,8 @@ impl AssemblyEvaluationService {
             express_triangles: view.triangles.clone(),
             total_volume: 0.0,
             total_area: 0.0,
+            feature_failures: Failures::new(),
+            unresolved: Vec::new(),
         });
         self.cached = Some(Arc::clone(&evaluated));
         Ok(evaluated)
@@ -160,9 +214,16 @@ impl AssemblyEvaluationService {
             path_ids: Vec::new(),
             path_names: Vec::new(),
             depth: 0,
+            unresolved: Vec::new(),
         };
         collect_doc_occurrences(doc, snapshots, &mut ctx, &mut stack, &mut out)?;
-        let evaluated = Arc::new(finalize_full(doc.generation(), out));
+        let failures = self.machining.run(doc, &mut out)?;
+        let evaluated = Arc::new(finalize_full(
+            doc.generation(),
+            out,
+            failures,
+            ctx.unresolved,
+        ));
         self.cached = Some(Arc::clone(&evaluated));
         Ok(evaluated)
     }
@@ -186,6 +247,7 @@ struct EvalCtx {
     path_ids: Vec<u64>,
     path_names: Vec<String>,
     depth: usize,
+    unresolved: Vec<UnresolvedComponent>,
 }
 
 fn collect_doc_occurrences(
@@ -224,21 +286,17 @@ fn eval_one_occurrence(
     out: &mut Vec<EvaluatedOccurrence>,
 ) -> Result<(), DomainError> {
     let world = mul_mat4(&ctx.parent_xform, &parse_transform(&row.transform)?);
-    let snap = lookup_snapshot(snapshots, &row.component)?;
+    let Some(snap) = snapshots.get(&row.component) else {
+        let path = extend_path(&ctx.path_ids, row.session_id);
+        let text = format!("{} ({})", row.name, row.component);
+        ctx.unresolved.push((path, text));
+        return Ok(());
+    };
     enter_component(stack, &row.component)?;
     let asset = doc.occurrence_asset_override(row.session_id).cloned();
     push_snapshot_occurrences(snap, row, world, asset, ctx, out)?;
     stack.remove(&row.component);
     Ok(())
-}
-
-fn lookup_snapshot<'a>(
-    snapshots: &'a ComponentSnapshotRegistry,
-    component: &str,
-) -> Result<&'a ComponentSnapshot, DomainError> {
-    snapshots
-        .get(component)
-        .ok_or_else(|| eval_err("component", format!("loaded snapshot for {component:?}")))
 }
 
 fn enter_component(stack: &mut BTreeSet<String>, component: &str) -> Result<(), DomainError> {
@@ -253,7 +311,7 @@ fn push_snapshot_occurrences(
     row: &crate::assembly::AssemblyOccurrenceRecipe,
     world: [f64; 16],
     asset: Option<OccurrenceAssetOverride>,
-    ctx: &EvalCtx,
+    ctx: &mut EvalCtx,
     out: &mut Vec<EvaluatedOccurrence>,
 ) -> Result<(), DomainError> {
     let ids = extend_path(&ctx.path_ids, row.session_id);
@@ -264,6 +322,11 @@ fn push_snapshot_occurrences(
         }
         ComponentSnapshot::SubAssembly(sub) => {
             let first = out.len();
+            let inner = sub.unresolved.iter();
+            ctx.unresolved.extend(inner.map(|(path, text)| {
+                let within = format!("{} / {text}", names.join(" / "));
+                ([ids.as_slice(), path].concat(), within)
+            }));
             append_sub_assembly(sub, &ids, &names, &world, asset, out);
             out[first..]
                 .iter_mut()
@@ -339,7 +402,12 @@ fn rebase_child(
     }
 }
 
-fn finalize_full(generation: u64, occurrences: Vec<EvaluatedOccurrence>) -> EvaluatedAssembly {
+fn finalize_full(
+    generation: u64,
+    occurrences: Vec<EvaluatedOccurrence>,
+    feature_failures: Failures,
+    unresolved: Vec<UnresolvedComponent>,
+) -> EvaluatedAssembly {
     let total_volume = occurrences
         .iter()
         .flat_map(|o| &o.bodies)
@@ -357,25 +425,9 @@ fn finalize_full(generation: u64, occurrences: Vec<EvaluatedOccurrence>) -> Eval
         express_triangles: Vec::new(),
         total_volume,
         total_area,
+        feature_failures,
+        unresolved,
     }
-}
-
-fn append_transformed_triangles(
-    occ: &EvaluatedOccurrence,
-    options: PrismMeshOptions,
-    out: &mut Vec<[[f64; 3]; 3]>,
-) -> Result<(), DomainError> {
-    let m = &occ.world_transform;
-    for body in occ.part.live_body_slots() {
-        for face in occ.part.tessellate_body(body, options)? {
-            out.extend(
-                face.triangles
-                    .into_iter()
-                    .map(|tri| tri.map(|p| transform_point(m, p))),
-            );
-        }
-    }
-    Ok(())
 }
 
 pub(crate) fn transform_point(m: &[f64; 16], p: [f64; 3]) -> [f64; 3] {

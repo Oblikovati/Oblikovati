@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Each field of a sketch, pattern, or body panel changes the feature that the panel makes (#4308).
 use super::{
-    PartFeatureKind as Kind,
+    PartFeatureKind as Kind, PartFeatureSlice,
     args_fixture::{Fixture, ON, chosen, fixture, selected, typed},
 };
 use crate::feature::part::PartFeatureDefinition as Definition;
@@ -31,7 +31,10 @@ fn the_extrude_panel_uses_its_extent_distance_taper_and_operation() {
     let higher = [profile.clone(), ("distance", typed("30 mm"))];
     part.panel(Kind::Extrude, &higher);
     part.assert_volume(3.0);
-    let cut = [("extent", chosen("ThroughAll")), ("boolean", chosen("Cut"))];
+    let cut = [
+        ("extent", chosen("Through All")),
+        ("boolean", chosen("Cut")),
+    ];
     part.assert_panel_refused(
         Kind::Extrude,
         &[cut[0].clone(), ("distance", typed("x"))],
@@ -43,8 +46,8 @@ fn the_extrude_panel_uses_its_extent_distance_taper_and_operation() {
     );
     part.assert_volume(2.5);
     let symmetric = [
-        ("extent", chosen("Symmetric")),
-        ("boolean", chosen("NewBody")),
+        ("direction", chosen("Symmetric")),
+        ("boolean", chosen("New Solid")),
     ];
     part.panel(Kind::Extrude, &symmetric);
     part.assert_volume(3.5);
@@ -55,9 +58,9 @@ fn the_extrude_panel_can_stop_at_a_face_or_use_a_taper() {
     let mut part = box_part();
     let top = part.face([1.5, 0.5, 2.0], [0.0, 0.0, 1.0]);
     let to_face = [
-        ("extent", chosen("ToFace")),
+        ("extent", chosen("To Face")),
         ("to_face", selected([&top])),
-        ("boolean", chosen("NewBody")),
+        ("boolean", chosen("New Solid")),
     ];
     part.panel(Kind::Extrude, &to_face);
     part.assert_volume(4.0);
@@ -104,8 +107,13 @@ fn the_revolve_panel_turns_the_profile_about_the_selected_line() {
 
 /// Add an open path of 3 cm along Z and a line that is not a part of it.
 fn add_path(part: &mut Fixture) -> u64 {
+    add_path_to(part, 3.0)
+}
+
+/// The Y axis of the XZ plane is opposite to Z, thus a negative end is above the XY plane.
+fn add_path_to(part: &mut Fixture, end: f64) -> u64 {
     let mut path = Sketch2D::default();
-    let ends = [[1.0, 0.0], [1.0, 3.0], [5.0, 0.0], [5.0, 1.0]];
+    let ends = [[1.0, 0.0], [1.0, end], [5.0, 0.0], [5.0, 1.0]];
     for (id, end) in (21..).zip(ends) {
         path.add_point(SketchEntityId(id), end).unwrap();
     }
@@ -139,8 +147,52 @@ fn the_sweep_panel_follows_the_path_that_has_the_selected_curve() {
         ("orientation", chosen("Fixed")),
         ("twist", typed("90 deg")),
     ];
-    part.assert_panel_refused(Kind::Sweep, &twisted, "twist");
-    part.panel(Kind::Sweep, &twisted[..3]);
+    // The panel does not show the twist of a fixed section, thus the value has no effect.
+    part.panel(Kind::Sweep, &twisted);
+    part.assert_volume(6.0);
+}
+
+/// A circle with a radius of 0.2 cm in the bottom face of the box.
+fn add_circle_profile(part: &mut Fixture) -> String {
+    let mut circle = Sketch2D::default();
+    let [center, curve] = [31, 32].map(SketchEntityId);
+    circle.add_point(center, [1.5, 0.5]).unwrap();
+    circle.add_circle(curve, center, 0.2).unwrap();
+    let added = part.doc.add_sketch("Circle", SketchPlane::xy(), circle);
+    format!("sketch:{}", added.unwrap().0)
+}
+
+#[test]
+fn a_sweep_with_a_surface_output_uses_no_operation() {
+    let mut part = box_part();
+    let profile = add_circle_profile(&mut part);
+    let path = format!("sketch:{}/entity/26", add_path(&mut part));
+    let values = [
+        ("profile", selected([&profile])),
+        ("path", selected([&path])),
+        ("surface", ON),
+        // The panel hides this field, thus the value of the time before has no effect.
+        ("boolean", chosen("Join")),
+    ];
+    let made = part.panel(Kind::Sweep, &values);
+    assert_eq!(made["name"], "SweepSrf1", "{made}");
+    assert_eq!(part.body_count(), 2);
+}
+
+#[test]
+fn a_sweep_can_keep_only_the_common_part() {
+    let mut part = box_part();
+    let profile = add_circle_profile(&mut part);
+    let path = format!("sketch:{}/entity/26", add_path_to(&mut part, -3.0));
+    let values = [
+        ("profile", selected([&profile])),
+        ("path", selected([&path])),
+        ("boolean", chosen("Intersect")),
+    ];
+    part.panel(Kind::Sweep, &values);
+    assert_eq!(part.body_count(), 1);
+    // The box is 2 cm high and the sweep is 3 cm high.
+    part.assert_volume(PI * 0.2 * 0.2 * 2.0);
 }
 
 #[test]
@@ -161,6 +213,13 @@ fn a_rectangular_pattern_uses_both_directions() {
         other => panic!("{}", other.kind()),
     };
     assert_eq!(recipe.steps, [[1.0, 0.0, 0.0], [0.0, 0.0, 2.0]]);
+    let id = part.doc.features().features().last().unwrap().id();
+    let back = [("reverse1".to_owned(), ON)].into();
+    PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &back).unwrap();
+    let Definition::RectangularPattern(def) = part.last() else {
+        panic!("expected the same pattern after its edit");
+    };
+    assert_eq!(def.recipe().steps, [[-1.0, 0.0, 0.0], [0.0, 0.0, 2.0]]);
     let half = [("sources", selected([BOX])), ("count1", typed("2.5"))];
     part.assert_panel_refused(Kind::RectangularPattern, &half, "whole number");
 }
@@ -223,6 +282,8 @@ fn a_body_moves_freely_along_an_axis_or_about_it() {
         let mut part = box_part();
         values.push(bodies.clone());
         part.panel(Kind::MoveBody, &values);
+        let name = part.doc.features().features().last().unwrap().name();
+        assert_eq!(name, "Move1");
         let center = center(&mut part);
         let off = (0..3).map(|axis| (center[axis] - expected[axis]).abs());
         assert!(off.fold(0.0, f64::max) < 1e-6, "{center:?} != {expected:?}");
@@ -234,7 +295,7 @@ fn a_body_moves_freely_along_an_axis_or_about_it() {
 #[test]
 fn combine_and_delete_use_the_selected_bodies() {
     let mut part = box_part();
-    let second = [("boolean", chosen("NewBody"))];
+    let second = [("boolean", chosen("New Solid"))];
     part.panel(Kind::Extrude, &second);
     part.assert_volume(3.0);
     let cut = [

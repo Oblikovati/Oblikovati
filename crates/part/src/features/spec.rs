@@ -3,7 +3,11 @@
 //! used by all vertical Part `FeatureSlice` modules.
 
 pub(crate) use super::field::FieldBlueprint;
-use super::{field::build_control, panel_input::PanelRequestFn};
+use super::{
+    field::build_controls,
+    panel_input::PanelRequestFn,
+    shown_fields::{is_shown, without_unavailable},
+};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -194,19 +198,25 @@ pub(crate) fn build_panel(
         ToolLaunchMode::Edit { .. } => format!("Edit {}", spec.meta.label),
     };
     let mut panel = PropertyPanelSpec::new(spec.meta.command_id, title);
+    panel.has_small_tables = true;
     panel.sections = spec
         .sections
         .iter()
-        .map(|sec| build_section(sec, values))
+        .map(|sec| build_section(spec.meta.command_id, sec, values))
         .collect();
     panel
 }
 
-fn build_section(sec: &SectionBlueprint, values: &BTreeMap<String, PanelValue>) -> PanelSection {
-    let controls = sec
-        .fields
-        .iter()
-        .map(|field| build_control(*field, values))
+fn build_section(
+    command: &str,
+    sec: &SectionBlueprint,
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelSection {
+    let fields = sec.fields.iter().copied();
+    let controls = fields
+        .filter(|field| is_shown(command, field.id(), values))
+        .flat_map(|field| build_controls(field, values))
+        .map(|control| without_unavailable(command, control, values))
         .collect();
     PanelSection {
         id: sec.id.into(),
@@ -309,10 +319,26 @@ const fn modify_slice_meta(cfg: &ModifySliceConfig) -> PartSliceMeta {
         options: cfg.options,
         default_chord: None,
         button_style: cfg.button_style,
-        min_picks: 1,
+        min_picks: required_picks(cfg.sections),
         supports_dim_input: cfg.primary_quantity_id.is_some(),
         wire_endpoints: FEATURE_WIRE,
     }
+}
+
+/// The number of items that the selections of the panel need at least.
+const fn required_picks(sections: &[SectionBlueprint]) -> usize {
+    let (mut count, mut section) = (0, 0);
+    while section < sections.len() {
+        let mut field = 0;
+        while field < sections[section].fields.len() {
+            if let FieldBlueprint::Selector { min_count, .. } = sections[section].fields[field] {
+                count += min_count;
+            }
+            field += 1;
+        }
+        section += 1;
+    }
+    count
 }
 
 /// Compact shared imports for vertical `crates/part/src/features/<name>/` slices.
@@ -336,8 +362,8 @@ pub(crate) mod prelude {
                 eval_angle_expr_rad, eval_length_expr_cm, last_solid_body_key, owner_body_for_face,
                 resolve_solid_target_body,
             },
-            first_scalar_f64, json_bool, json_name, resolve_origin_or_work_plane,
-            resolve_work_plane_id, scalar, scalar_f64_at, scalar_int, wire_err,
+            first_scalar_f64, json_bool, json_name, plane_at_index, resolve_origin_or_work_plane,
+            scalar, scalar_f64_at, scalar_int, wire_err,
         },
     };
     pub(crate) use oblikovati_api::{

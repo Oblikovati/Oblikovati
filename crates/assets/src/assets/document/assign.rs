@@ -62,6 +62,17 @@ impl DocumentAssets {
         self.embed_material(material)?;
         Ok(())
     }
+    /// Find an appearance that this document can use: its own, then the project, then the catalog;
+    /// example: `assets.usable_appearance(&project, &catalog, "steel")?`.
+    pub fn usable_appearance<'a>(
+        &'a self,
+        project: &'a ProjectAssetLibrary,
+        catalog: &'a BuiltinAssetCatalog,
+        id: &str,
+    ) -> Result<&'a crate::assets::AppearanceAsset, String> {
+        let (own, shared) = (self.appearances(), project.appearances());
+        assignment_scope(own, shared, catalog.appearances()).resolve(id)
+    }
     fn retain_assignment_appearance(
         &mut self,
         original: &DocumentAssets,

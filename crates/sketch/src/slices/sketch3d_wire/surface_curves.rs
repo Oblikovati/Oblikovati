@@ -124,6 +124,7 @@ fn add_on_face(
         closed: false,
         link_broken: false,
         construction: false,
+        path: Vec::new(),
     });
     commit_surface_curve(sketches, &recipe, cid.0, request.kind)
 }
@@ -192,24 +193,18 @@ fn project_segment_endpoints(
     frame: ResolvedPlane,
     proj_dir: [f64; 3],
 ) -> Result<Vec<[f64; 3]>, Error> {
-    let pa = project_point_onto_plane_along_vector(a, frame.origin, frame.normal, proj_dir)
-        .ok_or_else(|| {
-            Error(format!(
-                "sketch3d.addSurfaceCurve: projection ray {proj_dir:?} is parallel to face normal {:?} (expected non-orthogonal ray)",
-                frame.normal
-            ))
-        })?;
-    let pb = project_point_onto_plane_along_vector(b, frame.origin, frame.normal, proj_dir)
-        .ok_or_else(|| {
-            Error(format!(
-                "sketch3d.addSurfaceCurve: projection ray {proj_dir:?} is parallel to face normal {:?} (expected non-orthogonal ray)",
-                frame.normal
-            ))
-        })?;
-    Ok(vec![pa, pb])
+    let on_plane = |point| {
+        project_point_onto_plane_along_vector(point, frame.origin, frame.normal, proj_dir)
+            .ok_or_else(|| {
+                Error(format!(
+                    "sketch3d.addSurfaceCurve: projection ray {proj_dir:?} is parallel to face normal {:?} (expected non-orthogonal ray)",
+                    frame.normal
+                ))
+            })
+    };
+    Ok(vec![on_plane(a)?, on_plane(b)?])
 }
 
-#[allow(clippy::too_many_arguments)]
 fn push_projected_curve(
     recipe: &mut SpatialSketchRecipe,
     ids: &mut RecipeIdAllocator,
@@ -224,13 +219,13 @@ fn push_projected_curve(
     recipe.projected_curves.push(SpatialSketchProjectedCurve {
         id: cid,
         ordinal,
-        face: SpatialProjectFacePlane {
+        face: Some(SpatialProjectFacePlane {
             face_index: frame.face_index,
             origin: frame.origin,
             x_axis: frame.u_axis,
             y_axis: frame.v_axis,
             normal: frame.normal,
-        },
+        }),
         source_line: SketchEntityId(source_line),
         output_mode,
         direction,
@@ -302,7 +297,7 @@ fn validate_wrap_projection(
     Ok((SpatialProjectOutputMode::WrapToSurface, normal, None))
 }
 
-fn nearest_axis_dir(v: [f64; 3]) -> SpatialProjectDirection {
+pub(super) fn nearest_axis_dir(v: [f64; 3]) -> SpatialProjectDirection {
     let (ax, ay, az) = (v[0].abs(), v[1].abs(), v[2].abs());
     if ax >= ay && ax >= az {
         SpatialProjectDirection::OriginX
@@ -393,6 +388,7 @@ fn push_intersection_segment(
         .push(SpatialSketchIntersectionCurve {
             id: cid,
             endpoints: [p0, p1],
+            path: Vec::new(),
             construction: false,
         });
     Ok(cid)
@@ -408,7 +404,7 @@ fn add_silhouette(
     commit_surface_curve(sketches, &updated, id, kind)
 }
 
-fn commit_surface_curve(
+pub(super) fn commit_surface_curve(
     sketches: &mut DocumentSketches,
     recipe: &SpatialSketchRecipe,
     entity_id: u64,
@@ -493,6 +489,6 @@ fn normalize_or_default(raw: Option<&[f64]>, default: [f64; 3]) -> Result<[f64; 
     Ok([v[0] / len, v[1] / len, v[2] / len])
 }
 
-fn next_ordinal(iter: impl Iterator<Item = u64>) -> u64 {
+pub(super) fn next_ordinal(iter: impl Iterator<Item = u64>) -> u64 {
     iter.max().map_or(1, |m| m + 1)
 }

@@ -13,6 +13,7 @@ use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
     features::{
+        body_name::default_name,
         wire_ext::{body_key_and_topo, build_body_info_entry, decode_json, encode_json},
         wire_helpers::wire_err,
         wire_surfacing_inspect::resolve_body,
@@ -103,8 +104,8 @@ fn handle_body_rename(
 ) -> Result<String, DomainError> {
     let args: BodyRenameArgs = decode_json(METHOD_BODY_RENAME, json)?;
     let (key, topo) = resolve_body_key_and_topo(doc, eval, args.body_index, METHOD_BODY_RENAME)?;
+    let default_name = default_name(&eval.evaluate(doc)?, &key, args.body_index, topo.solid);
     apply_body_name(doc, &key, args.name);
-    let default_name = format!("Solid{}", args.body_index + 1);
     let info = build_body_info_entry(doc, args.body_index, default_name, key, &topo);
     encode_json(&info)
 }
@@ -140,7 +141,7 @@ fn handle_body_set_visible(
     let (raw_key, topo) = body_key_and_topo(solid, &evaluated, METHOD_BODY_SET_VISIBLE)?;
     let key = hex_key(raw_key);
     doc.set_body_visible(key.clone(), args.visible);
-    let default_name = format!("Solid{}", args.body_index + 1);
+    let default_name = default_name(&evaluated, &key, args.body_index, topo.solid);
     encode_json(&build_body_info_entry(
         doc,
         args.body_index,

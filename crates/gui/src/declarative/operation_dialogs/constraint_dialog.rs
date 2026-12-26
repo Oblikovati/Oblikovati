@@ -1,12 +1,34 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Modal feedback for sketch constraint creation, cursor badge, and ellipse axis preview.
-use super::frequency_label;
+//! Modal feedback for sketch constraint creation, and the mark at the cursor.
 use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction, GuiSketchConstraint};
 use imgui::Ui;
 use oblikovati_command_core::{ApplicationPrompt, PromptFrequency};
 
 const TITLE: &str = "Create Constraint";
+const STYLE_TITLE: &str = "Change Style of Multiple Sketch Objects";
+
+/// The kind of dimension that a notice is about; it is in the title of the notice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuiNoticedDimension {
+    Linear,
+    Radial,
+    Diameter,
+    ArcLength,
+    Angular,
+}
+
+impl GuiNoticedDimension {
+    fn title(self) -> &'static str {
+        match self {
+            Self::Linear => "Create Linear Dimension",
+            Self::Radial => "Create Radial Dimension",
+            Self::Diameter => "Create Diameter Dimension",
+            Self::ArcLength => "Create Arc Length Dimension",
+            Self::Angular => "Create Angular Dimension",
+        }
+    }
+}
 
 /// Which Create Constraint notice is currently open.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,8 +37,38 @@ pub enum GuiConstraintDialogKind {
     AlreadyExists,
     OverConstrained,
     /// The document setting asks the user about a dimension that over-constrains the sketch.
-    OverConstrainedDimension,
+    OverConstrainedDimension(GuiNoticedDimension),
+    DimensionExists(GuiNoticedDimension),
+    /// A driven dimension cannot set its size again.
+    DimensionStaysDriven,
     FailedToCreate,
+}
+
+impl GuiConstraintDialogKind {
+    pub(super) fn title(self) -> &'static str {
+        match self {
+            Self::OverConstrainedDimension(size) | Self::DimensionExists(size) => size.title(),
+            Self::DimensionStaysDriven => STYLE_TITLE,
+            _ => TITLE,
+        }
+    }
+
+    fn text(self) -> &'static [&'static str] {
+        match self {
+            Self::FixedOrReference => {
+                &["Cannot constrain or dimension reference or fixed geometry"]
+            }
+            Self::OverConstrained => &["Adding this constraint will over-constrain the sketch"],
+            Self::OverConstrainedDimension(_) => &[
+                "Adding this dimension will over-constrain the sketch.",
+                "Click Accept to create a Driven Dimension.",
+            ],
+            Self::AlreadyExists => &["Sketch constraint already exists"],
+            Self::DimensionExists(_) => &["Sketch dimension already exists"],
+            Self::DimensionStaysDriven => &[],
+            Self::FailedToCreate => &["Failed to create constraint"],
+        }
+    }
 }
 
 /// Owner-published state for the Create Constraint modal dialog.
@@ -51,12 +103,8 @@ impl ConstraintDialogUi {
     }
 }
 
-/// Draw the active constraint cursor badge and ellipse major-axis hover preview.
+/// Draw the mark of the active constraint tool at the cursor.
 pub(crate) fn draw_tool_aids(ui: &Ui, request: &GuiFrameRequest) {
-    let scale = request.layout_scale();
-    if let Some([first, second]) = request.commands.sketch_ellipse_axis_preview {
-        draw_dashed_axis(ui, first, second, scale);
-    }
     if let Some(choice) = request.commands.active_sketch_constraint {
         draw_cursor_badge(ui, choice);
     }
@@ -82,33 +130,22 @@ pub(crate) fn draw_dialog(
             .map(|item| state.prompts.frequency(item))
             .unwrap_or(PromptFrequency::AlwaysShow);
         *prompts_open = false;
-        ui.open_popup(TITLE);
+        ui.open_popup(dialog.kind.title());
         *open = true;
     }
     let Some(_modal) = ui
-        .modal_popup_config(TITLE)
+        .modal_popup_config(dialog.kind.title())
         .always_auto_resize(true)
         .begin_popup()
     else {
         return;
     };
-    match dialog.kind {
-        GuiConstraintDialogKind::FixedOrReference => {
-            ui.plain_text("Cannot constrain or dimension reference or fixed geometry");
-        }
-        GuiConstraintDialogKind::OverConstrained => {
-            ui.plain_text("Adding this constraint will over-constrain the sketch");
-        }
-        GuiConstraintDialogKind::OverConstrainedDimension => {
-            ui.plain_text("Adding this dimension will over-constrain the sketch.");
-            ui.plain_text("Create a driven dimension?");
-        }
-        GuiConstraintDialogKind::AlreadyExists => {
-            ui.plain_text("Sketch constraint already exists");
-        }
-        GuiConstraintDialogKind::FailedToCreate => {
-            ui.plain_text("Failed to create constraint");
-        }
+    crate::declarative::accessible_values::record_modal(ui, dialog.kind.title());
+    for line in dialog.kind.text() {
+        ui.plain_text(line);
+    }
+    if dialog.kind == GuiConstraintDialogKind::DimensionStaysDriven {
+        draw_style_errors(ui);
     }
     if prompt.is_some() {
         ui.spacing();
@@ -120,7 +157,7 @@ pub(crate) fn draw_dialog(
             ui.spacing();
             for frequency in PromptFrequency::ALL {
                 let selected = *staged_frequency == frequency;
-                if ui.radio_row(frequency_label(frequency), selected) {
+                if ui.radio_row(frequency.label(), selected) {
                     *staged_frequency = frequency;
                 }
             }
@@ -141,8 +178,11 @@ pub(crate) fn draw_dialog(
         }
         ui.same_line();
     }
-    if dialog.kind == GuiConstraintDialogKind::OverConstrainedDimension {
-        if crate::widget_abi::button(ui, "Create Driven Dimension", [0.; 2]) {
+    if matches!(
+        dialog.kind,
+        GuiConstraintDialogKind::OverConstrainedDimension(_)
+    ) {
+        if crate::widget_abi::button(ui, "Accept", [0.; 2]) {
             ui.close_current_popup();
             actions.push(GuiShellAction::MakeRefusedDimensionDriven);
         }
@@ -154,10 +194,22 @@ pub(crate) fn draw_dialog(
     }
 }
 
+/// The reason is in a tree, because one change of style can fail for more than one object.
+fn draw_style_errors(ui: &Ui) {
+    let label = "Errors occurred while the style was changed";
+    let node = ui.tree_node(label);
+    crate::accessibility::record_tree_item(ui, label, true);
+    if let Some(_node) = node {
+        ui.plain_text("Changing this dimension to Normal would over-constrain the sketch");
+    }
+}
+
 fn prompt_for_dialog(kind: GuiConstraintDialogKind) -> Option<ApplicationPrompt> {
     match kind {
         GuiConstraintDialogKind::FixedOrReference
-        | GuiConstraintDialogKind::OverConstrainedDimension
+        | GuiConstraintDialogKind::OverConstrainedDimension(_)
+        | GuiConstraintDialogKind::DimensionExists(_)
+        | GuiConstraintDialogKind::DimensionStaysDriven
         | GuiConstraintDialogKind::FailedToCreate => None,
         GuiConstraintDialogKind::AlreadyExists => {
             Some(ApplicationPrompt::DuplicateSketchConstraint)
@@ -212,33 +264,4 @@ fn draw_cursor_badge(ui: &Ui, choice: GuiSketchConstraint) {
         .build();
     }
     list.add_text([at[0] + 13.0, at[1]], [0.95, 0.96, 0.99, 1.0], label);
-}
-
-fn draw_dashed_axis(ui: &Ui, first: [i32; 2], second: [i32; 2], scale: [f32; 2]) {
-    let a = [first[0] as f32 / scale[0], first[1] as f32 / scale[1]];
-    let b = [second[0] as f32 / scale[0], second[1] as f32 / scale[1]];
-    let dx = b[0] - a[0];
-    let dy = b[1] - a[1];
-    let total = dx.hypot(dy);
-    if total < 1.0 {
-        return;
-    }
-    let ux = dx / total;
-    let uy = dy / total;
-    let dash = 8.0_f32;
-    let gap = 5.0_f32;
-    let list = ui.get_background_draw_list();
-    let color = [0.20, 0.88, 0.35, 1.0];
-    let mut dist = 0.0_f32;
-    while dist < total {
-        let end = (dist + dash).min(total);
-        list.add_line(
-            [a[0] + ux * dist, a[1] + uy * dist],
-            [a[0] + ux * end, a[1] + uy * end],
-            color,
-        )
-        .thickness(2.0)
-        .build();
-        dist += dash + gap;
-    }
 }

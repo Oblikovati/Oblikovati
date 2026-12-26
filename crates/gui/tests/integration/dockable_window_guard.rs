@@ -22,7 +22,7 @@ impl<'ast> Visit<'ast> for WindowCalls {
         if call.method == "window" {
             self.names.push(window_name(call));
         }
-        if call.method == "begin_modal_popup" || call.method == "modal_popup_config" {
+        if opens_a_modal(&call.method) {
             self.names.push(format!("modal:{}", window_name(call)));
         }
         if call.method == "flags" && disables_dockable_window(call) {
@@ -50,7 +50,7 @@ impl<'ast> Visit<'ast> for WindowCalls {
         }
     }
     fn visit_item_impl(&mut self, item: &'ast ItemImpl) {
-        if item.trait_.as_ref().is_some_and(|(_, path, _)| {
+        if item.trait_.as_ref().is_some_and(|(path, _)| {
             path.segments
                 .last()
                 .is_some_and(|part| part.ident == "DockableWindow")
@@ -95,6 +95,12 @@ impl<'ast> Visit<'ast> for DockPolicy {
         visit::visit_path(self, path);
     }
 }
+fn opens_a_modal(method: &syn::Ident) -> bool {
+    ["begin_modal_popup", "modal_popup_config", "modal_dialog"]
+        .iter()
+        .any(|name| method == name)
+}
+
 fn disables_dockable_window(call: &ExprMethodCall) -> bool {
     let mut receiver = DockPolicy::default();
     receiver.visit_expr(&call.receiver);
@@ -240,7 +246,7 @@ fn guard_detects_direct_windows_and_ignores_test_fixtures() {
 #[test]
 fn guard_counts_each_modal_call_for_the_same_title() {
     let calls = calls_in(
-        "fn f(ui: &Ui) { ui.begin_modal_popup(REJECTION_POPUP); ui.begin_modal_popup(REJECTION_POPUP); }",
+        "fn f(ui: &Ui) { ui.modal_dialog(REJECTION_POPUP); ui.begin_modal_popup(REJECTION_POPUP); }",
     );
     assert_eq!(
         calls.names,
@@ -299,7 +305,7 @@ impl<'ast> Visit<'ast> for DockableInventory {
             syn::Type::Path(path) => path.path.segments.last().map(|part| part.ident.to_string()),
             _ => None,
         };
-        if item.trait_.as_ref().is_some_and(|(_, path, _)| {
+        if item.trait_.as_ref().is_some_and(|(path, _)| {
             path.segments
                 .last()
                 .is_some_and(|part| part.ident == "DockableWindow")

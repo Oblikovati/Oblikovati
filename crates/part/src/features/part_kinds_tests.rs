@@ -84,7 +84,8 @@ fn an_emboss_raises_or_engraves_its_profile() {
     ];
     for (extra, volume) in cases {
         let (mut part, sketch) = emboss_part();
-        let mut args = json!({ "sketchIndex": sketch, "profileIndex": 0, "depth": "1 mm" });
+        let mut args =
+            json!({ "sketchIndex": part.position(sketch), "profileIndex": 0, "depth": "1 mm" });
         for (key, value) in extra.as_object().unwrap() {
             args[key] = value.clone();
         }
@@ -96,10 +97,10 @@ fn an_emboss_raises_or_engraves_its_profile() {
 #[test]
 fn an_emboss_names_the_arguments_that_it_cannot_do() {
     let (mut part, sketch) = emboss_part();
-    let base = json!({ "sketchIndex": sketch, "profileIndex": 0, "depth": "1 mm" });
+    let base = json!({ "sketchIndex": part.position(sketch), "profileIndex": 0, "depth": "1 mm" });
     let cases = [
         ("profileIndices", json!([0, 1])),
-        ("textEntity", json!(4)),
+        ("textEntity", json!(100)),
         ("wrapToFace", json!("00ff")),
         ("depth", json!("0 mm")),
         ("taper", json!("90 deg")),
@@ -170,7 +171,7 @@ fn rib_part() -> (Fixture, u64) {
         .unwrap();
     part.add(
         "extrude",
-        json!({ "sketchIndex": body.0, "distance": "20 mm" }),
+        json!({ "sketchIndex": part.position(body.0), "distance": "20 mm" }),
     );
     let middle = plane([0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]);
     let line = outline(200, &[[3.0, 1.0], [1.0, 3.0]], false);
@@ -211,7 +212,7 @@ fn a_rib_to_the_body_needs_the_body_behind_its_full_line() {
 fn a_rib_refuses_what_it_cannot_make() {
     let (mut part, sketch) = rib_part();
     let base = json!({
-        "sketchIndex": sketch, "profileIndex": 0, "thickness": "2 mm",
+        "sketchIndex": part.position(sketch), "profileIndex": 0, "thickness": "2 mm",
         "direction": "parallelToSketchPlane",
     });
     let cases = [

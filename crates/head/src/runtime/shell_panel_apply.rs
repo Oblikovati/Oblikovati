@@ -4,17 +4,16 @@
 //! Every apply returns `Err` on a real failure so the panel stays open with the error in the
 //! status bar; asset, layout, and search panels live in `shell_panel_apply_assets`.
 
+mod import;
+
 use super::DesktopRuntime;
-use oblikovati_api::{
-    client::Caller,
-    types::{QUADRANT_NORTH, STARTUP_EMPTY_WORKSPACE, STARTUP_NEW_PART},
-    wire::*,
-};
-use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec, SketchApplicationOptions};
+use oblikovati_api::{client::Caller, types::QUADRANT_NORTH, wire::*};
+use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::ShellPanelKind;
 use oblikovati_workspace::{DesignProject, DocumentFiles, WorkspaceHost};
 use serde::Serialize;
+use std::sync::Arc;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn dispatch_shell_panel_apply(
@@ -34,7 +33,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ShellPanelKind::ModelStateTable => self.apply_model_state_table(spec),
             ShellPanelKind::CommandSearch => self.apply_command_search(spec),
             ShellPanelKind::WindowLayoutDocking => self.apply_window_layout(spec),
+            ShellPanelKind::AttachPointCloud => self.attach_typed_scan(spec),
             ShellPanelKind::SketchOptions => self.apply_sketch_options(spec),
+            ShellPanelKind::ImportBodies => self.import_typed_file(spec),
         }
     }
 
@@ -89,95 +90,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         format!("Applied Projects ({name})")
     }
 
-    fn apply_document_settings(
-        &mut self,
-        spec: Option<&PropertyPanelSpec>,
-    ) -> Result<String, String> {
-        let unit = spec_choice(spec, "length_unit").unwrap_or("mm").to_owned();
-        let angle = spec_choice(spec, "angle_unit").unwrap_or("deg").to_owned();
-        let opts = &mut self.workspace.preferences_mut().options;
-        opts.default_length_unit.clone_from(&unit);
-        opts.default_angle_unit.clone_from(&angle);
-        if let Some(auto) = spec_toggle(spec, "auto_recompute") {
-            opts.auto_recompute_downstream = auto;
-        }
-        self.sync_active_document_units(&unit, &angle)?;
-        Ok(format!("Applied Document Settings ({unit}/{angle})"))
-    }
-
-    fn sync_active_document_units(&mut self, length: &str, angle: &str) -> Result<(), String> {
-        if self.workspace.active_document_id().is_none() {
-            return Ok(());
-        }
-        let args = serde_json::json!({ "lengthUnit": length, "angleUnit": angle });
-        self.call_workspace_json(METHOD_DOCUMENTS_SET_UNITS, &args)
-            .map(|_| ())
-    }
-
-    fn apply_application_options(
-        &mut self,
-        spec: Option<&PropertyPanelSpec>,
-    ) -> Result<String, String> {
-        if let Some(theme) = spec_choice(spec, "theme") {
-            self.set_active_theme(theme)?;
-        }
-        if let Some(startup) = spec_choice(spec, "startup_action") {
-            self.sync_startup_option(startup)?;
-        }
-        if let Some(hud) = spec_toggle(spec, "hud_enabled") {
-            self.sync_hud_option(hud)?;
-        }
-        if let Some(save_deps) = spec_toggle(spec, "save_dependents") {
-            self.sync_save_dependents_option(save_deps)?;
-        }
-        Ok("Applied Application Options".into())
-    }
-
     pub(super) fn set_active_theme(&mut self, label: &str) -> Result<(), String> {
         let themes = &mut self.workspace.preferences_mut().themes;
         themes.select(label).map(|_| ())
-    }
-
-    fn sync_startup_option(&mut self, label: &str) -> Result<(), String> {
-        let startup_action = match label {
-            "New Part" => STARTUP_NEW_PART,
-            "Home" | "None" | "Empty" => STARTUP_EMPTY_WORKSPACE,
-            other => {
-                return Err(format!(
-                    "startup action {other:?}: expected \"New Part\", \"Home\", or \"None\""
-                ));
-            }
-        };
-        let view = OptionGroupView {
-            group: OPTION_GROUP_GENERAL.into(),
-            general: Some(Box::new(GeneralOptionsView { startup_action })),
-            ..Default::default()
-        };
-        self.call_workspace_json(METHOD_OPTIONS_SET_GROUP, &view)
-            .map(|_| ())
-    }
-
-    fn sync_hud_option(&mut self, enabled: bool) -> Result<(), String> {
-        let options = SketchApplicationOptions {
-            heads_up_display: enabled,
-            ..self.workspace.sketch_options().clone()
-        };
-        self.workspace.set_sketch_options(options)
-    }
-
-    fn sync_save_dependents_option(&mut self, save_dependents: bool) -> Result<(), String> {
-        let save = SaveOptionsView {
-            save_dependents,
-            old_versions_to_keep: 1,
-            ..Default::default()
-        };
-        let view = OptionGroupView {
-            group: OPTION_GROUP_SAVE.into(),
-            save: Some(Box::new(save)),
-            ..Default::default()
-        };
-        self.call_workspace_json(METHOD_OPTIONS_SET_GROUP, &view)
-            .map(|_| ())
     }
 
     fn apply_ribbon_customization(&mut self, spec: Option<&PropertyPanelSpec>) -> String {
@@ -211,14 +126,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn apply_keymap_binding(&mut self, action_id: &str, shortcut: &str) -> Result<(), String> {
-        let keymap = &mut self.workspace.preferences_mut().keymap;
-        if shortcut.trim().is_empty() {
-            return keymap.reset(action_id);
-        }
-        keymap
-            .set_chord(action_id, shortcut.trim())
-            .map(|_| ())
-            .map_err(|e| e.to_string())
+        self.workspace.change_keymap(|keymap| {
+            if shortcut.trim().is_empty() {
+                return keymap.reset(action_id);
+            }
+            keymap.set_chord(action_id, shortcut.trim())
+        })
     }
 
     fn sync_marking_menu_toggle(&mut self, action_id: &str, enabled: bool) -> Result<(), String> {
@@ -232,7 +145,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 command_id: action_id.to_owned(),
             }]);
         }
-        let menus = &mut self.workspace.preferences_mut().marking_menus;
+        let menus = Arc::make_mut(&mut self.workspace.preferences_mut().marking_menus);
         menus
             .set(menu)
             .map_err(|e| format!("Failed to update marking menu for {action_id}: {e}"))
@@ -250,21 +163,12 @@ fn parse_document_kind(label: &str) -> Result<DocumentKind, String> {
     }
 }
 
-fn control_id(control: &PanelControlSpec) -> Option<&str> {
-    match control {
-        PanelControlSpec::EnumChoice { id, .. }
-        | PanelControlSpec::Toggle { id, .. }
-        | PanelControlSpec::TextInput { id, .. } => Some(id.as_str()),
-        _ => None,
-    }
-}
-
 fn find_control<'a>(spec: Option<&'a PropertyPanelSpec>, id: &str) -> Option<&'a PanelControlSpec> {
     spec?
         .sections
         .iter()
         .flat_map(|s| &s.controls)
-        .find(|c| control_id(c) == Some(id))
+        .find(|c| c.id() == id)
 }
 
 pub(super) fn spec_choice<'a>(spec: Option<&'a PropertyPanelSpec>, id: &str) -> Option<&'a str> {

@@ -436,8 +436,7 @@ pub struct PartKernelEvaluator<'a> {
     pub(crate) scope: EvaluationScope,
     pub(crate) history: &'a DocumentEditHistory,
     pub(crate) document: DocumentGuid,
-    pub(crate) derived_sources:
-        Option<std::collections::BTreeMap<String, crate::eval_source::PartEvalSnapshot>>,
+    pub(crate) derived_sources: std::sync::Arc<crate::document::DerivedSources>,
     pub(crate) eval_counts: PartEvalCounts,
 }
 /// Legacy transitional alias for `PartKernelEvaluator`.
@@ -448,12 +447,15 @@ mod circular_pattern_evaluation;
 mod combine_evaluation;
 mod delete_face_evaluation;
 mod direct_edit_evaluation;
+mod display_marks;
 mod draft_evaluation;
+mod dressup_pattern;
 pub(crate) mod eval_helpers;
 mod evaluator;
 mod extend_surface_evaluation;
 mod extrude_surface_offset;
 mod extrude_trim_helpers;
+pub(crate) use extrude_trim_helpers::fuse_shapes;
 mod extrusion_boolean;
 mod extrusion_pattern;
 mod extrusion_span;
@@ -469,6 +471,7 @@ mod mirror_evaluation;
 mod move_body_evaluation;
 mod multibody_extrude;
 mod multibody_merge;
+mod pattern_boundary;
 mod pattern_flip_cut;
 mod prism_naming;
 pub use prism_naming::PartEvalCounts;
@@ -487,6 +490,6 @@ mod stitch_evaluation;
 mod surface_extrude;
 mod surface_trim_evaluation;
 mod surfacing_evaluation;
-mod symmetric_taper;
 mod thicken_offset_evaluation;
 mod thread_evaluation;
+mod two_sided_taper;

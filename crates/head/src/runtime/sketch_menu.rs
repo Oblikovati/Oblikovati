@@ -2,7 +2,8 @@
 
 //! The menu of the right mouse button in the open sketch, and the Sketch Options panel (#4308).
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, marking_menu::OpenMenu};
+use oblikovati_api::types::SKETCH_ENVIRONMENT;
 use oblikovati_api::wire::{
     AllConstraintGlyphsVisibilityArgs, ConstraintGlyphVisibilityArgs,
     METHOD_DOCUMENT_SET_SKETCH_SETTINGS, METHOD_SKETCH_SET_ALL_CONSTRAINT_GLYPHS_VISIBILITY,
@@ -10,28 +11,24 @@ use oblikovati_api::wire::{
 };
 use oblikovati_command_core::{PropertyPanelSpec, SketchApplicationOptions};
 use oblikovati_gui::{
-    GuiShellAction, GuiSketchContextMenu, GuiSketchContextRow, ShellPanelKind, read_sketch_options,
+    GuiShellAction, GuiViewportMenuRow, ShellPanelKind, read_sketch_options,
     sketch_options_sections,
 };
 use oblikovati_workspace::DocumentFiles;
 
-/// The menu that is open, or that was open last.
-#[derive(Default)]
-pub(super) struct SketchMenuState {
-    token: u64,
-    open: bool,
-    /// The relation under the cursor when the menu opened.
-    relation: Option<u64>,
-}
-
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Open the menu for the mark, the entity, or the free position under the cursor.
     pub(super) fn open_sketch_menu(&mut self, position: [i32; 2]) {
-        if !self.marks_take_the_mouse() {
+        if self.open_measure_menu(position)
+            || self.open_line_menu(position)
+            || !self.marks_take_the_mouse()
+        {
             return;
         }
-        let mark = self.marks_at(position).first().copied();
-        if mark.is_none() && self.pixel_is_over_ui(position) {
+        let entity_first = self.entity_has_priority(position);
+        let mut marks = self.marks_at(position).into_iter();
+        let mark = marks.find(|mark| !(entity_first && mark.dimension));
+        if mark.is_none() && !entity_first && self.pixel_is_over_ui(position) {
             return;
         }
         self.note_cursor(position);
@@ -44,12 +41,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 }
             }
         }
-        let menu = &mut self.frame.sketch_menu;
-        menu.token += 1;
-        menu.open = true;
-        menu.relation = mark
-            .filter(|mark| !mark.dimension)
-            .map(|mark| mark.constraint);
+        let relation = mark.filter(|mark| !mark.dimension);
+        let relation = relation.map(|mark| mark.constraint);
+        let menu = OpenMenu::Environment(SKETCH_ENVIRONMENT);
+        self.frame.viewport_menu.show(menu, relation);
     }
 
     fn select_mark_for_menu(&mut self, constraint: u64) {
@@ -60,40 +55,33 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Close the menu; false when it is not visible.
-    pub(super) fn close_sketch_menu(&mut self) -> bool {
-        std::mem::take(&mut self.frame.sketch_menu.open) && self.frame.popup_open
+    pub(super) fn close_viewport_menu(&mut self) -> bool {
+        self.frame.viewport_menu.close() && self.frame.popup_open
     }
 
-    pub(super) fn sketch_context_menu(&self) -> Option<GuiSketchContextMenu> {
-        let menu = &self.frame.sketch_menu;
-        (menu.open && self.marks_take_the_mouse()).then(|| GuiSketchContextMenu {
-            token: menu.token,
-            rows: self.sketch_menu_rows(),
-        })
-    }
-
-    fn sketch_menu_rows(&self) -> Vec<GuiSketchContextRow> {
+    pub(super) fn sketch_menu_rows(&self) -> Vec<GuiViewportMenuRow> {
         let options = self.workspace.sketch_options();
-        let mut rows = Vec::new();
-        if self.has_sketch_selection() {
-            rows.push(row("Delete", GuiShellAction::DeleteSketchSelection));
-        }
-        if let Some(relation) = self.frame.sketch_menu.relation {
+        let mut rows: Vec<_> = self.repeat_row().into_iter().collect();
+        rows.extend(self.sketch_item_rows());
+        rows.extend(self.driven_row());
+        rows.extend(self.properties_row());
+        rows.extend(self.display_group());
+        if let Some(relation) = self.frame.viewport_menu.relation {
             rows.push(row("Hide", GuiShellAction::HideSketchConstraint(relation)));
         }
         let marks = GuiShellAction::SetSketchConstraintMarks;
         rows.push(row("Show All Constraints", marks(true)));
         rows.push(row("Hide All Constraints", marks(false)));
         let [_, freedom] = self.workspace.sketch_marks_shown();
-        rows.push(GuiSketchContextRow {
-            label: "Show Degrees of Freedom".into(),
+        let marks = GuiShellAction::Command("Sketch.ShowDegreesOfFreedom");
+        rows.push(GuiViewportMenuRow {
             checked: freedom,
-            action: GuiShellAction::Command("Sketch.ShowDegreesOfFreedom"),
+            ..row("Show Degrees of Freedom", marks)
         });
         rows.push(snap_row(options));
         let panel = ShellPanelKind::SketchOptions.command_id();
         rows.push(row("Sketch Options...", GuiShellAction::Command(panel)));
-        rows.push(row("Finish Sketch", GuiShellAction::FinishSketch));
+        rows.push(row("Finish 2D Sketch", GuiShellAction::FinishSketch));
         rows
     }
 
@@ -108,6 +96,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 Some(self.set_all_constraint_marks(*visible))
             }
             GuiShellAction::MakeRefusedDimensionDriven => Some(self.make_dimension_driven()),
+            GuiShellAction::Dimension(action) => Some(self.dimension_action(action)),
+            GuiShellAction::Line(choice) => Some(self.line_choice(*choice)),
             _ => None,
         }
     }
@@ -124,17 +114,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             visible: false,
         };
         self.run_wire_change(METHOD_SKETCH_SET_CONSTRAINT_GLYPH_VISIBILITY, &request)?;
+        self.frame.created_marks.hide(constraint_id);
         self.workspace.clear_selection();
         self.status_message = "The constraint mark is hidden".into();
         Ok(())
     }
 
-    fn set_all_constraint_marks(&mut self, visible: bool) -> Result<(), String> {
+    pub(super) fn set_all_constraint_marks(&mut self, visible: bool) -> Result<(), String> {
         let request = AllConstraintGlyphsVisibilityArgs {
             sketch_index: self.open_sketch_index()?,
             visible,
         };
         self.run_wire_change(METHOD_SKETCH_SET_ALL_CONSTRAINT_GLYPHS_VISIBILITY, &request)?;
+        if !visible {
+            self.frame.created_marks.hide_all();
+        }
+        // The user looks at the marks now, thus no curve keeps the color of the selection.
+        self.workspace.clear_selection();
         let state = if visible { "visible" } else { "hidden" };
         self.status_message = format!("Constraint marks are {state}");
         Ok(())
@@ -180,20 +176,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-fn row(label: &str, action: GuiShellAction) -> GuiSketchContextRow {
-    GuiSketchContextRow {
-        label: label.into(),
-        checked: false,
-        action,
-    }
+fn row(label: &str, action: GuiShellAction) -> GuiViewportMenuRow {
+    GuiViewportMenuRow::new(label, action)
 }
 
-fn snap_row(options: &SketchApplicationOptions) -> GuiSketchContextRow {
+fn snap_row(options: &SketchApplicationOptions) -> GuiViewportMenuRow {
     let mut changed = options.clone();
     changed.snap_to_grid = !options.snap_to_grid;
-    GuiSketchContextRow {
-        label: "Snap to Grid".into(),
+    GuiViewportMenuRow {
         checked: options.snap_to_grid,
-        action: GuiShellAction::SetSketchOptions(changed),
+        ..row("Snap to Grid", GuiShellAction::SetSketchOptions(changed))
     }
 }

@@ -16,7 +16,7 @@ impl NativeAddInRegistry {
         if library.state() == AddInState::Active {
             return Ok(());
         }
-        let (call, free) = self.binding.callbacks();
+        let (call, free) = self.binding.callbacks_for(id)?;
         // SAFETY: callbacks remain owned by this host; the caller supplies dispatch and affinity.
         unsafe { library.activate(call, free) }
     }

@@ -100,7 +100,7 @@ fn zero_duplicate_replay_on_cache_hit_preview_commit_and_downstream_queries() {
         .pick_edge([0.0, 2.0, 10.0], [0.0, 0.0, -1.0], PICK_TOL)
         .unwrap();
     let _ = cached.physical_properties(fillet).unwrap();
-    let _ = cached.project_hlr(xy_projection_frame()).unwrap();
+    let _ = cached.hlr_curves(xy_projection_frame(), 0.01).unwrap();
     let _ = cached.assembly_body_summaries().unwrap();
     assert_eq!(svc.total_feature_evaluations(), evals_after_commit);
 
