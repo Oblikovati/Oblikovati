@@ -133,18 +133,7 @@ pub(crate) fn missing_face(field: &str, values: &InitialPanelValues) -> Option<S
 /// The arguments for the start, the two ends, the direction, and the tapers.
 pub(super) fn arguments(input: &mut PanelInput<'_>) -> Result<Map<String, Value>, DomainError> {
     let mut args = side(input, &FIRST)?;
-    let start = input.choice_as("start", &[(SKETCH_PLANE, ""), (REFERENCE, REFERENCE)])?;
-    if start.is_empty() {
-        input.not_applicable(&["from_face"]);
-    } else {
-        let extent = match args["extent"].as_str() {
-            Some("distance") => "distance-from-face",
-            Some("to-face") => "from-to",
-            _ => return Err(input.refuse("start", "the extent Distance, or ToFace with a plane")),
-        };
-        args.insert("extent".into(), json!(extent));
-        args.insert("fromFace".into(), json!(input.plane_ref("from_face")?));
-    }
+    start_plane(input, &mut args)?;
     let taper = input.nonzero_expression("taper")?;
     args.extend(taper.map(|taper| ("taper".into(), json!(taper))));
     if args["extent"] == "from-to" {
@@ -160,6 +149,26 @@ pub(super) fn arguments(input: &mut PanelInput<'_>) -> Result<Map<String, Value>
         }
     }
     Ok(args)
+}
+
+/// A start at a reference changes the name of the extent.
+fn start_plane(
+    input: &mut PanelInput<'_>,
+    args: &mut Map<String, Value>,
+) -> Result<(), DomainError> {
+    let start = input.choice_as("start", &[(SKETCH_PLANE, ""), (REFERENCE, REFERENCE)])?;
+    if start.is_empty() {
+        input.not_applicable(&["from_face"]);
+        return Ok(());
+    }
+    let extent = match args["extent"].as_str() {
+        Some("distance") => "distance-from-face",
+        Some("to-face") => "from-to",
+        _ => return Err(input.refuse("start", "the extent Distance, or ToFace with a plane")),
+    };
+    args.insert("extent".into(), json!(extent));
+    args.insert("fromFace".into(), json!(input.plane_ref("from_face")?));
+    Ok(())
 }
 
 fn without_second_side(input: &mut PanelInput<'_>) {
@@ -243,40 +252,38 @@ fn target(input: &mut PanelInput<'_>, side: &Side) -> Result<Map<String, Value>,
 /// A form that the panel does not have becomes the nearest choice; the edit then finds a different
 /// feature and refuses.
 pub(super) fn shown(recipe: &SketchPrismRecipe, doc: &PartDocument) -> InitialPanelValues {
-    let mut values = InitialPanelValues::new();
     let depth = length_value(&recipe.displacement[2], doc);
-    let mut start = |plane| {
-        values.insert("start".into(), choice_value(REFERENCE));
-        values.insert("from_face".into(), sel_val(vec![format_plane_ref(plane)]));
-    };
+    let mut values = InitialPanelValues::new();
     match &recipe.extent {
         None => _ = values.insert("distance".into(), depth),
         Some(SketchPrismExtent::DistanceFromPlane { from }) => {
-            start(from);
+            values = shown_start(from);
             values.insert("distance".into(), depth);
         }
-        Some(SketchPrismExtent::ToFace { to }) => values.extend(shown_face(&FIRST, to)),
+        Some(SketchPrismExtent::ToFace { to }) => values = shown_face(&FIRST, to),
         Some(SketchPrismExtent::FromTo { from, to }) => {
-            start(from);
+            values = shown_start(from);
             values.extend(shown_face(&FIRST, to));
         }
         Some(SketchPrismExtent::Directional { first, second }) => {
-            values.extend(shown_side(&FIRST, first, doc));
-            let second = second.as_ref();
-            values.extend(
-                second
-                    .map(|end| shown_side(&SECOND, end, doc))
-                    .unwrap_or_default(),
-            );
+            values = shown_side(&FIRST, first, doc);
+            let second = second.as_ref().map(|end| shown_side(&SECOND, end, doc));
+            values.extend(second.unwrap_or_default());
         }
         Some(SketchPrismExtent::ThroughAll { .. }) => {
             values.insert("extent".into(), choice_value("Through All"));
         }
     }
-    if let Some(second) = &recipe.second_depth {
-        values.insert("distance2".into(), length_value(second, doc));
-    }
+    let second = recipe.second_depth.as_ref();
+    values.extend(second.map(|depth| ("distance2".into(), length_value(depth, doc))));
     values
+}
+
+fn shown_start(plane: &crate::feature::work_plane::WorkPlaneReference) -> InitialPanelValues {
+    InitialPanelValues::from([
+        ("start".into(), choice_value(REFERENCE)),
+        ("from_face".into(), sel_val(vec![format_plane_ref(plane)])),
+    ])
 }
 
 /// The name of the first end when the model limits it. An end at a depth gives `None`.
@@ -311,33 +318,33 @@ fn shown_face(
 }
 
 fn shown_side(side: &Side, end: &ExtrudeEndCondition, doc: &PartDocument) -> InitialPanelValues {
-    let named = |name| InitialPanelValues::from([(side.extent.into(), choice_value(name))]);
+    let named = |name| (side.extent.into(), choice_value(name));
     match end {
-        ExtrudeEndCondition::Blind { distance } => {
-            let mut values = named("Distance");
-            values.insert(side.distance.into(), length_value(distance, doc));
-            values
-        }
-        ExtrudeEndCondition::UpToNext => named("To Next"),
+        ExtrudeEndCondition::Blind { distance } => InitialPanelValues::from([
+            named("Distance"),
+            (side.distance.into(), length_value(distance, doc)),
+        ]),
+        ExtrudeEndCondition::UpToNext => InitialPanelValues::from([named("To Next")]),
         ExtrudeEndCondition::UpToSurface { target } => shown_face(side, target),
-        ExtrudeEndCondition::UpToVertex { point } => {
-            let mut values = named("To Face");
-            values.insert(side.face.into(), sel_val(vec![point_text(*point)]));
-            values
-        }
+        ExtrudeEndCondition::UpToVertex { point } => InitialPanelValues::from([
+            named("To Face"),
+            (side.face.into(), sel_val(vec![point_text(*point)])),
+        ]),
         ExtrudeEndCondition::OffsetFromSurface {
             target,
             offset,
             reverse_offset,
         } => {
             let mut values = shown_face(side, target);
-            values.insert(side.extent.into(), choice_value("Offset From Face"));
-            values.insert("offset".into(), length_value(offset, doc));
-            values.insert("reverse_offset".into(), PanelValue::Toggle(*reverse_offset));
+            values.extend([
+                named("Offset From Face"),
+                ("offset".into(), length_value(offset, doc)),
+                ("reverse_offset".into(), PanelValue::Toggle(*reverse_offset)),
+            ]);
             values
         }
         ExtrudeEndCondition::ThroughAll | ExtrudeEndCondition::UpToBody { .. } => {
-            named("Through All")
+            InitialPanelValues::from([named("Through All")])
         }
     }
 }

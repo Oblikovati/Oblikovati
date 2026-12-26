@@ -96,25 +96,35 @@ pub(super) fn show_mesh(def: &PartFeatureDefinition, _: &PartDocument) -> Initia
     else {
         return InitialPanelValues::new();
     };
-    let count = number(f64::from(*iterations));
-    let (tool, sizes) = match kind {
-        SurfacingMeshKind::NurbsToMesh => ("convert", InitialPanelValues::new()),
-        SurfacingMeshKind::MeshHoleFill => ("fillHoles", InitialPanelValues::new()),
-        SurfacingMeshKind::MeshSmooth => {
-            let strength = ("strength", number(*factor));
-            ("smooth", panel_map([("passes", count), strength]))
-        }
-        SurfacingMeshKind::MeshReduce => ("reduce", panel_map([("triangles", count)])),
-        SurfacingMeshKind::MeshOffset => {
-            let distance = ("distance", expr_val(*factor, "cm"));
-            ("offset", panel_map([distance]))
-        }
-        SurfacingMeshKind::FitNurbsFromMesh => return InitialPanelValues::new(),
+    let Some((tool, mut shown)) = mesh_tool(*kind, *iterations, *factor) else {
+        return InitialPanelValues::new();
     };
-    let mut shown = sizes;
     shown.extend(panel_map([
         ("surfaces", shown_surfaces(def)),
         ("operation", shown_choice(MESH_TOOLS, tool)),
     ]));
     shown
+}
+
+/// The tool in the panel, and the values that it uses.
+fn mesh_tool(
+    kind: SurfacingMeshKind,
+    iterations: u32,
+    factor: f64,
+) -> Option<(&'static str, InitialPanelValues)> {
+    let count = number(f64::from(iterations));
+    Some(match kind {
+        SurfacingMeshKind::NurbsToMesh => ("convert", InitialPanelValues::new()),
+        SurfacingMeshKind::MeshHoleFill => ("fillHoles", InitialPanelValues::new()),
+        SurfacingMeshKind::MeshSmooth => {
+            let strength = ("strength", number(factor));
+            ("smooth", panel_map([("passes", count), strength]))
+        }
+        SurfacingMeshKind::MeshReduce => ("reduce", panel_map([("triangles", count)])),
+        SurfacingMeshKind::MeshOffset => {
+            let distance = ("distance", expr_val(factor, "cm"));
+            ("offset", panel_map([distance]))
+        }
+        SurfacingMeshKind::FitNurbsFromMesh => return None,
+    })
 }

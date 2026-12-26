@@ -34,18 +34,29 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> AddedFeature {
     let part = eval.evaluate(doc)?;
-    let faces = face_keys(v, "faceRefs")?;
-    let count = faces.len();
-    let mut all = faces;
-    all.extend(face_keys(v, "excludedFaceRefs")?);
-    let picked = face_selection(&part, all.clone(), None, "finish faceRefs")?;
-    let excluded_faces = all.split_off(count);
-    let note = |key| text_arg(v, key);
+    let included = face_keys(v, "faceRefs")?;
+    let excluded = face_keys(v, "excludedFaceRefs")?;
+    let all = [&included[..], &excluded[..]].concat();
+    let picked = face_selection(&part, all, None, "finish faceRefs")?;
     let recipe = FinishRecipe {
+        included_faces: included,
+        excluded_faces: excluded,
+        ..described_finish(v, picked.body)?
+    };
+    let finish = FinishDefinition::from_recipe(recipe);
+    let finish = finish.map_err(|cause| wire_err(KIND_FINISH, cause))?;
+    let definition = PartFeatureDefinition::Finish(Box::new(finish));
+    Ok((json_name(v, "Finish"), definition))
+}
+
+/// The type and the texts of the finish; it has no faces yet.
+fn described_finish(v: &Value, body: Vec<u8>) -> Result<FinishRecipe, DomainError> {
+    let note = |key| text_arg(v, key);
+    Ok(FinishRecipe {
         version: 1,
-        body: picked.body,
-        included_faces: all,
-        excluded_faces,
+        body,
+        included_faces: Vec::new(),
+        excluded_faces: Vec::new(),
         finish_type: finish_type(v)?,
         process: note("process")?,
         appearance: appearance(v)?,
@@ -56,11 +67,7 @@ pub(crate) fn wire_add(
         short_description: note("shortDescription")?,
         comment: note("comment")?,
         export_all_parameters: false,
-    };
-    let finish = FinishDefinition::from_recipe(recipe);
-    let finish = finish.map_err(|cause| wire_err(KIND_FINISH, cause))?;
-    let definition = PartFeatureDefinition::Finish(Box::new(finish));
-    Ok((json_name(v, "Finish"), definition))
+    })
 }
 
 fn face_keys(v: &Value, key: &str) -> Result<Vec<Vec<u8>>, DomainError> {

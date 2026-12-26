@@ -34,19 +34,7 @@ pub(crate) fn wire_add(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> AddedFeature {
-    let sketch = sketch_at_index(doc, index_arg(v, "sketchIndex")?)?;
-    let placed = doc.sketches().get(sketch);
-    let placed = placed.map_err(|cause| wire_err("mark sketchIndex", cause))?;
-    let curves = marked_curves(v, placed.geometry())?;
-    let types = [
-        ("surface", MarkType::MarkSurface),
-        ("through", MarkType::MarkThrough),
-    ];
-    let set = MarkGeometrySet {
-        sketch,
-        curves,
-        mark_type: named_arg(v, "type", &types, KIND_MARK)?,
-    };
+    let set = geometry_set(doc, v)?;
     let (method, faces) = target_faces(doc, eval, v)?;
     let recipe = MarkRecipe {
         version: 1,
@@ -60,6 +48,23 @@ pub(crate) fn wire_add(
     let mark = MarkDefinition::from_recipe(recipe).map_err(|cause| wire_err(KIND_MARK, cause))?;
     let definition = PartFeatureDefinition::Mark(Box::new(mark));
     Ok((json_name(v, "Mark"), definition))
+}
+
+const MARK_TYPES: &[(&str, MarkType)] = &[
+    ("surface", MarkType::MarkSurface),
+    ("through", MarkType::MarkThrough),
+];
+
+/// The curves of the sketch, and how deep they go.
+fn geometry_set(doc: &PartDocument, v: &Value) -> Result<MarkGeometrySet, DomainError> {
+    let sketch = sketch_at_index(doc, index_arg(v, "sketchIndex")?)?;
+    let placed = doc.sketches().get(sketch);
+    let placed = placed.map_err(|cause| wire_err("mark sketchIndex", cause))?;
+    Ok(MarkGeometrySet {
+        sketch,
+        curves: marked_curves(v, placed.geometry())?,
+        mark_type: named_arg(v, "type", MARK_TYPES, KIND_MARK)?,
+    })
 }
 
 /// The curves of `entities`, or all curves of the sketch that are not construction geometry.

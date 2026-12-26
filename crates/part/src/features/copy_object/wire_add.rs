@@ -20,6 +20,12 @@ use crate::{
 
 const TARGET: &str = "targetBodyKey";
 
+const OUTPUTS: &[(&str, (Method, Output))] = &[
+    ("surface", (Method::CreateObject, Output::Surface)),
+    ("composite", (Method::CreateObject, Output::Composite)),
+    ("join", (Method::JoinExisting, Output::Surface)),
+];
+
 pub(crate) const ARGS: ArgTable = ArgTable {
     text: &[TARGET],
     boolean: &["deleteOriginal"],
@@ -34,12 +40,7 @@ pub(crate) fn wire_add(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> AddedFeature {
-    let outputs = [
-        ("surface", (Method::CreateObject, Output::Surface)),
-        ("composite", (Method::CreateObject, Output::Composite)),
-        ("join", (Method::JoinExisting, Output::Surface)),
-    ];
-    let (method, output) = named_arg(v, "output", &outputs, KIND_COPY_OBJECT)?;
+    let (method, output) = named_arg(v, "output", OUTPUTS, KIND_COPY_OBJECT)?;
     let existing_target = match method {
         Method::JoinExisting => Some(target(doc, eval, v)?),
         Method::CreateObject => {

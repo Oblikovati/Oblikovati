@@ -52,13 +52,7 @@ pub(crate) fn add_edited_curve(
     let source = SourceArgs { args, kind };
     let tool = named_tool(source)?;
     source.only(tool.args)?;
-    let mut refs = SurfacingInputRefs::default();
-    if tool.args.contains(&"surface") {
-        let key = source.required("surface")?;
-        let surface = resolve_canonical_surface(doc, eval, 0, key, "", kind)?;
-        refs.body_refs.extend(surface.geom_ref);
-    }
-    refs.face_refs.extend(source.plane(doc, "plane")?);
+    let mut refs = place_references(doc, eval, source, tool)?;
     let mut curves = CurveInputs::new(doc, eval, args, kind);
     let curve = curves.curve("curve")?;
     if tool.args.contains(&"second") {
@@ -66,10 +60,8 @@ pub(crate) fn add_edited_curve(
     }
     refs.sketch_curve_refs = curves.references()?.sketch_curve_refs;
     if refs.sketch_curve_refs.is_empty() {
-        return Err(wire_err(
-            source.label("curve"),
-            "a reference to a curve of the part",
-        ));
+        let expected = "a reference to a curve of the part";
+        return Err(wire_err(source.label("curve"), expected));
     }
     let (curve_kind, recipe) = recipe(doc, source, tool)?;
     let operation = SurfacingOperation::Curve3D {
@@ -78,6 +70,23 @@ pub(crate) fn add_edited_curve(
     };
     let options = SurfacingEvalOptions::default();
     finalize_from_sources(doc, kind, operation, refs, (recipe, options))
+}
+
+/// The surface and the plane that the tool uses.
+fn place_references(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    source: SourceArgs<'_>,
+    tool: &CurveTool,
+) -> Result<SurfacingInputRefs, DomainError> {
+    let mut refs = SurfacingInputRefs::default();
+    if tool.args.contains(&"surface") {
+        let key = source.required("surface")?;
+        let surface = resolve_canonical_surface(doc, eval, 0, key, "", source.kind)?;
+        refs.body_refs.extend(surface.geom_ref);
+    }
+    refs.face_refs.extend(source.plane(doc, "plane")?);
+    Ok(refs)
 }
 
 fn named_tool(source: SourceArgs<'_>) -> Result<&'static CurveTool, DomainError> {

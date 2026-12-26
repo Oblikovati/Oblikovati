@@ -6,24 +6,14 @@ use oblikovati_api::wire::featureargs;
 use oblikovati_foundation::DomainError;
 use serde_json::json;
 
+const PARALLEL: &str = "parallelToOriginalProfile";
+const ORIENTATIONS: &[(&str, &str)] = &[(FOLLOW_PATH, "normalToPath"), (FIXED, PARALLEL)];
+
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let (sketch, profile) = input.profile("profile")?;
     let (path_sketch, path) = input.sweep_path("path")?;
-    let orientations = [
-        (FOLLOW_PATH, "normalToPath"),
-        (FIXED, "parallelToOriginalProfile"),
-    ];
-    // A fixed section does not turn and does not change its size.
-    let orientation = input.choice_as("orientation", &orientations)?;
-    let is_fixed = orientation == orientations[1].1;
-    let mut turn = |id| match is_fixed {
-        true => {
-            input.not_applicable(&[id]);
-            Ok(None)
-        }
-        false => input.nonzero_expression(id),
-    };
-    let (taper, twist) = (turn("taper")?, turn("twist")?);
+    let orientation = input.choice_as("orientation", ORIENTATIONS)?;
+    let [taper, twist] = turns(input, orientation)?;
     let (surface, operation) = input.body_output()?;
     let args = json!({
         "sketchIndex": sketch.index,
@@ -37,4 +27,17 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "surface": surface,
     });
     Ok(PanelRequest::feature(featureargs::KIND_SWEEP, args))
+}
+
+/// The taper and the twist. A fixed section does not turn and does not change its size.
+fn turns(
+    input: &mut PanelInput<'_>,
+    orientation: &str,
+) -> Result<[Option<String>; 2], DomainError> {
+    if orientation == PARALLEL {
+        input.not_applicable(&["taper", "twist"]);
+        return Ok([None, None]);
+    }
+    let taper = input.nonzero_expression("taper")?;
+    Ok([taper, input.nonzero_expression("twist")?])
 }

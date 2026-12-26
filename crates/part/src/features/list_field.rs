@@ -85,21 +85,15 @@ impl RowSpec {
         let row: usize = row.parse().map_err(|_| refuse())?;
         match value {
             PanelValue::Choice(action) if action == REMOVE && row < rows.len() => {
-                if rows.len() == 1 {
-                    return Err("table: expected at least one row".into());
-                }
-                rows.remove(row);
+                remove_row(rows, row)
             }
             PanelValue::Text(text) => {
-                let column = column.parse::<usize>().ok();
-                let cell = rows.get_mut(row).zip(column);
-                *cell
-                    .and_then(|(row, at)| row.get_mut(at))
-                    .ok_or_else(refuse)? = text.clone();
+                let cell = cell_at(rows, row, column).ok_or_else(refuse)?;
+                text.clone_into(cell);
+                Ok(())
             }
-            _ => return Err(refuse()),
+            _ => Err(refuse()),
         }
-        Ok(())
     }
 }
 
@@ -311,4 +305,16 @@ fn restored(raw: &Value) -> Option<PanelValue> {
         "on" => value.as_bool().map(PanelValue::Toggle),
         _ => text().map(PanelValue::Text),
     }
+}
+
+fn remove_row(rows: &mut Vec<Vec<String>>, row: usize) -> Result<(), String> {
+    if rows.len() == 1 {
+        return Err("table: expected at least one row".into());
+    }
+    rows.remove(row);
+    Ok(())
+}
+
+fn cell_at<'a>(rows: &'a mut [Vec<String>], row: usize, column: &str) -> Option<&'a mut String> {
+    rows.get_mut(row)?.get_mut(column.parse::<usize>().ok()?)
 }
