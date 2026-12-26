@@ -100,8 +100,10 @@ fn prepare_workflow_project(
     let source = project.join("src");
     std::fs::create_dir_all(&source).unwrap();
     let api = sdk.parent().unwrap().parent().unwrap();
+    // The copied lock selects the version of each package. A second number here goes out of date with
+    // each upgrade, and then only a computer with the old package in its cache can build (#4378).
     let manifest = format!(
-        "[package]\nname = \"typed-workflow-fixture\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[lib]\ncrate-type = [\"cdylib\"]\n[dependencies]\noblikovati-api = {{ path = {api:?} }}\nserde_json = \"=1.0.151\"\nserde = {{ version = \"1\", features = [\"derive\"] }}\n"
+        "[package]\nname = \"typed-workflow-fixture\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[lib]\ncrate-type = [\"cdylib\"]\n[dependencies]\noblikovati-api = {{ path = {api:?} }}\nserde_json = \"1\"\nserde = {{ version = \"1\", features = [\"derive\"] }}\n"
     );
     std::fs::write(project.join("Cargo.toml"), manifest).unwrap();
     let workspace_lock = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.lock");

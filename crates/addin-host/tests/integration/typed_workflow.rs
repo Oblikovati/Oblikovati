@@ -113,12 +113,34 @@ fn verify_loaded_workflow(
             "rust" => compiler.rust_workflow(&path, false),
             _ => compiler.go_workflow(&path, false),
         };
+        if language == "rust" {
+            assert_workspace_packages(&library);
+        }
         let report = verify_loaded_library(binding, awake, owner, runtime, &library, &path);
         assert_eq!(
             *radius_bits.get_or_insert(report.radius_bits),
             report.radius_bits
         );
     }
+}
+
+/// A package number of its own let the fixture build only where the old package was in the cache.
+/// The build after an upgrade of the packages failed in CI (#4378).
+fn assert_workspace_packages(library: &Path) {
+    let fixture = library.ancestors().nth(3).unwrap().join("Cargo.lock");
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.lock");
+    let [fixture, workspace] = [fixture, workspace].map(|lock| locked_serde_json(&lock));
+    assert_eq!(fixture, workspace);
+}
+
+fn locked_serde_json(lock: &Path) -> String {
+    let packages = std::fs::read_to_string(lock).unwrap();
+    let mut lines = packages.lines();
+    assert!(
+        lines.any(|line| line == "name = \"serde_json\""),
+        "{lock:?}"
+    );
+    lines.next().unwrap().to_owned()
 }
 
 fn verify_loaded_library(
