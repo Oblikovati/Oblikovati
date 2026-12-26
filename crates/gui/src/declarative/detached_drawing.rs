@@ -8,8 +8,9 @@ use super::drawing_sheet::SheetView;
 use crate::accessibility::{GuiAccessibleWidget, begin_frame_capture, finish_frame_capture};
 use crate::accessible_controls::AccessibleControls;
 use crate::application::{document_creation::workspaces::WorkspaceArea, document_tabs::TabMenu};
+use crate::widget_abi::context::RestorePrimaryContext;
 use crate::{GuiCommandState, GuiFrame, GuiInputEvent, GuiShellAction, GuiTextureResources};
-use imgui::{Condition, Context, SuspendedContext, Ui, WindowFlags, sys};
+use imgui::{Condition, Context, SuspendedContext, Ui, WindowFlags};
 use oblikovati_api::wire::{ActivateDocumentArgs, DocumentInfo};
 
 #[cfg(test)]
@@ -206,33 +207,4 @@ fn activate(context: &mut Option<SuspendedContext>) -> Result<Context, String> {
         *context = Some(parked);
         "drawing window: expected no other active GUI context".to_owned()
     })
-}
-
-/// Takes the context of the main window away, and gives it back at the end of the scope.
-struct RestorePrimaryContext {
-    primary: *mut sys::ImGuiContext,
-    #[cfg(test)]
-    _lease: crate::test_context::TestContextLease,
-}
-
-impl RestorePrimaryContext {
-    fn park() -> Self {
-        #[cfg(test)]
-        let _lease = crate::test_context::acquire();
-        // SAFETY: all contexts belong to the one GUI thread, and the main frame has ended.
-        let primary = unsafe { sys::igGetCurrentContext() };
-        unsafe { sys::igSetCurrentContext(std::ptr::null_mut()) };
-        Self {
-            primary,
-            #[cfg(test)]
-            _lease,
-        }
-    }
-}
-
-impl Drop for RestorePrimaryContext {
-    fn drop(&mut self) {
-        // SAFETY: the main window keeps its context alive longer than any drawing frame.
-        unsafe { sys::igSetCurrentContext(self.primary) };
-    }
 }

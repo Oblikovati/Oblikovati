@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::accessible_controls::AccessibleControls;
 use imgui::{ImColor32, ImString, SelectableFlags, Ui};
+pub(crate) mod context;
 pub(crate) mod focus;
 
 #[path = "widget_dockspace.rs"]

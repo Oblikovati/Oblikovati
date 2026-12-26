@@ -30,8 +30,6 @@ pub(crate) mod command_help;
 pub(crate) mod command_search_sketch3d;
 pub mod command_window;
 pub mod customize;
-// Two GUI contexts live on one thread, and the binding has no safe way to change between them.
-#[allow(unsafe_code)]
 mod detached_drawing;
 pub(crate) mod disabled_reason;
 mod display_options;
