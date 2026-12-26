@@ -94,7 +94,6 @@ pub use declarative::sketch_pick_cue::{GuiPickCueChoice, GuiSketchPickCue};
 pub use engine::{
     GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiWindowAction, GuiWindowControls,
 };
-mod model_pick_cue;
 pub use input::{GuiInputCapture, GuiInputEvent, GuiKey, GuiModifiers, GuiPointerButton};
 pub use oblikovati_viewport::{
     GuiAtlas, GuiBatch, GuiFrame, GuiTextureKey, GuiTextureResources, GuiTextureSource, GuiVertex,

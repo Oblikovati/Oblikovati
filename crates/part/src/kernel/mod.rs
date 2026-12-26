@@ -38,7 +38,7 @@ pub(crate) mod section_cut;
 pub(crate) mod shape_voids;
 pub mod sketch_prism;
 mod source_resolution;
-pub mod step_bodies;
+pub(crate) mod step_bodies;
 mod stl_shape;
 pub mod stored_prism;
 pub mod sweep;
