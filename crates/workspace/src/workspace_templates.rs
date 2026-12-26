@@ -318,7 +318,7 @@ fn decode_new_part(
     let mut part = PartDocument::decode_package(package).map_err(codec_err)?;
     part.base_mut().set_id(id);
     if package.section(PartCodec::NAMING_GUID).is_none() {
-        part.base_mut().set_guid(identity.internal_name.clone());
+        part.base_mut().set_guid(identity.internal_name);
     }
     let _ = part.on_parameters_changed(&[]);
     Ok(part)

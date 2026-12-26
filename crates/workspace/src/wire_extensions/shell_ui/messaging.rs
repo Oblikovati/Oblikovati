@@ -4,7 +4,7 @@
 
 use super::panels::{PanelStore, Reply};
 use crate::{
-    AddInNotice,
+    addin_notices::AddInNotice,
     host::{decode_wire_arguments as decode, encode_wire_reply as encode},
 };
 use oblikovati_api::{Error, types::PROMPT_ALLOW_REMEMBER, wire::*};

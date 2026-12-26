@@ -72,12 +72,12 @@ fn a_stopped_addin_leaves_no_toolbar_and_gives_its_graphics_to_the_owner() {
     }
     let desktop = RecordingDesktop::default();
     let left = surfaces.remove("fea", &desktop);
-    let mut expected = GraphicsOwners::default();
+    let mut expected = AddInLeavings::default();
     for (method, request) in shown {
         let request = serde_json::from_str(request).unwrap();
-        expected.note("fea".to_owned(), method, &request);
+        expected.note(Some("fea"), method, &request);
     }
-    assert_eq!(left.graphics, expected);
+    assert_eq!(left, expected);
     assert!(!left.is_empty());
     assert!(surfaces.remove("fea", &desktop).is_empty());
     let calls = desktop.0.lock().unwrap().clone();
@@ -133,7 +133,8 @@ fn a_surface_belongs_to_the_last_addin_that_showed_it() {
         let (closed, left) = end_of("first", &calls);
         assert!(closed.is_empty() && left.is_empty(), "{method}: {closed:?}");
         let (closed, left) = end_of("second", &calls);
-        assert_eq!(closed.len() + left.notices.len(), 1, "{method}");
+        let count = closed.len() + usize::from(!left.is_empty());
+        assert_eq!(count, 1, "{method}");
     }
 }
 
@@ -195,10 +196,10 @@ fn a_stopped_addin_gives_its_questions_and_tips_to_the_owner() {
     let calls = calls.map(|(method, request)| (Some("cam"), method, request, "{}"));
     let (closed, left) = end_of("cam", &calls);
     assert!(closed.is_empty(), "{closed:?}");
-    let expected = [
-        AddInNotice::FileDialog("open".into()),
-        AddInNotice::Prompt("save".into()),
-        AddInNotice::BalloonTip("tip".into()),
-    ];
-    assert_eq!(left.notices, expected);
+    let mut expected = AddInLeavings::default();
+    for (owner, method, request, _) in calls {
+        expected.note(owner, method, &serde_json::from_str(request).unwrap());
+    }
+    assert!(!left.is_empty());
+    assert_eq!(left, expected);
 }

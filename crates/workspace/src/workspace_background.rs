@@ -63,23 +63,30 @@ impl<F: DocumentFiles> Workspace<F> {
         for reference in references {
             if let Some(open) = self.state.find_open_by_reference(&reference, folder) {
                 components.push(open);
-                continue;
-            }
-            let Some(path) = self.existing_component_file(&reference, folder) else {
-                continue;
-            };
-            match self.open_document(&path, version, guids) {
-                Ok(id) => {
-                    self.state.send_to_background(id, front)?;
-                    components.push(id);
-                }
-                // The sheet names the model of each view that it cannot show.
-                Err(_) if self.is_drawing(consumer) => {}
-                Err(cause) => return Err(cause),
+            } else if let Some(path) = self.existing_component_file(&reference, folder) {
+                let opened = self.open_document(&path, version, guids);
+                components.extend(self.keep_behind(opened, front, consumer)?);
             }
         }
         self.state.relink_document_references(consumer);
         Ok(components)
+    }
+
+    /// A sheet names the model of each view that it cannot show, thus a drawing opens without it.
+    fn keep_behind(
+        &mut self,
+        opened: Result<DocumentId, WorkspaceError>,
+        front: DocumentId,
+        consumer: DocumentId,
+    ) -> Result<Option<DocumentId>, WorkspaceError> {
+        match opened {
+            Ok(id) => {
+                self.state.send_to_background(id, front)?;
+                Ok(Some(id))
+            }
+            Err(_) if self.is_drawing(consumer) => Ok(None),
+            Err(cause) => Err(cause),
+        }
     }
 
     fn is_drawing(&self, id: DocumentId) -> bool {

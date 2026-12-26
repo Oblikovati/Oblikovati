@@ -8,26 +8,19 @@ use oblikovati_api::wire::{
 };
 use oblikovati_storage::DocumentFiles;
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 /// A question or a tip that stays open until a person answers it. The contract has no method that
 /// closes it.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub enum AddInNotice {
+pub(crate) enum AddInNotice {
     FileDialog(String),
     Prompt(String),
     BalloonTip(String),
 }
 
 impl AddInNotice {
-    /// The notice that an accepted call opens; `None` for a method that opens no notice.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_workspace::AddInNotice;
-    /// let shown = AddInNotice::shown_by("prompts.show", &serde_json::json!({"id": "save"}));
-    /// assert_eq!(shown, Some(AddInNotice::Prompt("save".into())));
-    /// ```
-    pub fn shown_by(method: &str, request: &Value) -> Option<Self> {
+    fn shown_by(method: &str, request: &Value) -> Option<Self> {
         let kind = match method {
             METHOD_DIALOGS_SHOW_FILE_DIALOG => Self::FileDialog,
             METHOD_PROMPTS_SHOW => Self::Prompt,
@@ -38,15 +31,57 @@ impl AddInNotice {
     }
 }
 
-/// The graphics and the notices of the add-ins that stopped.
+/// The graphics and the notices of add-ins, each with the last add-in that showed it. Thus the end
+/// of an earlier add-in does not remove them.
 #[derive(Debug, Default, Eq, PartialEq)]
 pub struct AddInLeavings {
-    pub graphics: GraphicsOwners<String>,
-    pub notices: Vec<AddInNotice>,
+    graphics: GraphicsOwners<String>,
+    notices: BTreeMap<AddInNotice, String>,
 }
 
 impl AddInLeavings {
-    /// True when the stopped add-ins left nothing.
+    /// Remember who made what an accepted call shows. A notice that no add-in shows (`None`) has no
+    /// owner after this. Other methods change nothing.
+    ///
+    /// # Example
+    /// ```
+    /// let mut shown = oblikovati_workspace::AddInLeavings::default();
+    /// shown.note(Some("cam"), "prompts.show", &serde_json::json!({"id": "save"}));
+    /// assert!(shown.take("fea").is_empty());
+    /// assert!(!shown.take("cam").is_empty());
+    /// ```
+    pub fn note(&mut self, owner: Option<&str>, method: &str, request: &Value) {
+        if let Some(owner) = owner {
+            self.graphics.note(owner.to_owned(), method, request);
+        }
+        let Some(notice) = AddInNotice::shown_by(method, request) else {
+            return;
+        };
+        match owner {
+            Some(owner) => drop(self.notices.insert(notice, owner.to_owned())),
+            None => drop(self.notices.remove(&notice)),
+        }
+    }
+
+    /// Take out what `owner` shows, because this add-in stopped. The result is for
+    /// [`Workspace::forget_addin_leavings`].
+    ///
+    /// # Example
+    /// ```
+    /// let mut shown = oblikovati_workspace::AddInLeavings::default();
+    /// assert!(shown.take("cam").is_empty());
+    /// ```
+    pub fn take(&mut self, owner: &str) -> Self {
+        let all = std::mem::take(&mut self.notices).into_iter();
+        let (own, others): (BTreeMap<_, _>, BTreeMap<_, _>) = all.partition(|(_, by)| by == owner);
+        self.notices = others;
+        Self {
+            graphics: self.graphics.take(&[owner.to_owned()]),
+            notices: own,
+        }
+    }
+
+    /// True when no graphics and no notices are here.
     ///
     /// # Example
     /// ```
@@ -84,7 +119,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn forget_addin_leavings(&mut self, left: &AddInLeavings) {
         self.forget_client_graphics(&left.graphics);
-        for notice in &left.notices {
+        for notice in left.notices.keys() {
             self.state.wire_extensions.panels.forget_notice(notice);
         }
     }

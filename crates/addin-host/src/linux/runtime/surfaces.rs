@@ -6,7 +6,7 @@
 //! and it has no method that closes a question, thus the owner of the documents removes these.
 
 use super::*;
-use oblikovati_workspace::{AddInLeavings, AddInNotice, GraphicsOwners};
+use oblikovati_workspace::AddInLeavings;
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
@@ -40,14 +40,10 @@ const SURFACE_METHODS: [&str; 23] = [
     METHOD_BALLOON_TIP_REGISTER,
 ];
 
-/// How to take away one surface. The value is the same for each add-in that shows the surface.
+/// The method of the contract that takes away one surface, and its JSON arguments. The value is the
+/// same for each add-in that shows the surface.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
-enum Removal {
-    /// A method of the contract and its JSON arguments.
-    Call(&'static str, String),
-    /// Only the owner of the documents can close it.
-    Notice(AddInNotice),
-}
+struct Removal(&'static str, String);
 
 /// What one accepted call did to the surfaces.
 enum Change {
@@ -60,7 +56,8 @@ struct Shown {
     /// The last add-in that showed a surface owns it, thus the end of an earlier one does not
     /// close it.
     owners: BTreeMap<Removal, String>,
-    graphics: GraphicsOwners<String>,
+    /// Only the owner of the documents can remove these.
+    leavings: AddInLeavings,
 }
 
 /// The panels, the questions, and the graphics that the add-ins show.
@@ -69,7 +66,7 @@ pub(super) struct OwnedSurfaces(Mutex<Shown>);
 
 fn by_id(method: &'static str, id: &Value) -> Option<Removal> {
     let known = id.is_string() || id.is_i64();
-    known.then(|| Removal::Call(method, json!({ "id": id }).to_string()))
+    known.then(|| Removal(method, json!({ "id": id }).to_string()))
 }
 
 /// The surface that `method` shows. The host gives the number of a progress bar in its `reply`.
@@ -83,12 +80,12 @@ fn shown_by(method: &str, request: &Value, reply: &[u8]) -> Option<Removal> {
         METHOD_MINI_TOOLBAR_SET => by_id(METHOD_MINI_TOOLBAR_REMOVE, &request["toolbar"]["id"]),
         METHOD_BROWSER_SET_PANE => by_id(METHOD_BROWSER_DELETE_PANE, &request["pane"]["id"]),
         METHOD_MANIPULATORS_SET => by_id(METHOD_MANIPULATORS_REMOVE, &request["id"]),
-        METHOD_TRIAD_SHOW => Some(Removal::Call(METHOD_TRIAD_HIDE, "{}".into())),
+        METHOD_TRIAD_SHOW => Some(Removal(METHOD_TRIAD_HIDE, "{}".into())),
         METHOD_PROGRESS_BEGIN => {
             let reply: Value = serde_json::from_slice(reply).unwrap_or_default();
             by_id(METHOD_PROGRESS_END, &reply["id"])
         }
-        _ => AddInNotice::shown_by(method, request).map(Removal::Notice),
+        _ => None,
     }
 }
 
@@ -104,7 +101,7 @@ fn closed_by(method: &str, request: &Value) -> Option<Removal> {
         METHOD_PROGRESS_END,
     ];
     if method == METHOD_TRIAD_HIDE {
-        return Some(Removal::Call(METHOD_TRIAD_HIDE, "{}".into()));
+        return Some(Removal(METHOD_TRIAD_HIDE, "{}".into()));
     }
     let method = BY_ID.into_iter().find(|closing| *closing == method)?;
     by_id(method, &request["id"])
@@ -114,7 +111,7 @@ fn closed_by(method: &str, request: &Value) -> Option<Removal> {
 fn context_menu(request: &Value) -> Option<Change> {
     let (addin, kind) = (request["addin"].as_str()?, request["kind"].as_str()?);
     let empty = json!({"addin": addin, "kind": kind, "items": []});
-    let removal = Removal::Call(METHOD_UI_SET_CONTEXT_MENU, empty.to_string());
+    let removal = Removal(METHOD_UI_SET_CONTEXT_MENU, empty.to_string());
     let items = request["items"].as_array();
     Some(match items.is_none_or(Vec::is_empty) {
         true => Change::Gone(removal),
@@ -160,9 +157,7 @@ impl OwnedSurfaces {
         }
         let request: Value = serde_json::from_slice(request).unwrap_or_default();
         let mut shown = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(owner) = owner {
-            shown.graphics.note(owner.to_owned(), method, &request);
-        }
+        shown.leavings.note(owner, method, &request);
         if let Some(change) = change(method, &request, reply) {
             shown.note(owner, change);
         }
@@ -172,18 +167,14 @@ impl OwnedSurfaces {
     /// The desktop must still answer calls.
     pub(super) fn remove(&self, owner: &str, host: &impl Caller) -> AddInLeavings {
         let mut shown = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let graphics = shown.graphics.take(&[owner.to_owned()]);
+        let leavings = shown.leavings.take(owner);
         let own = shown.take(owner);
         drop(shown);
-        let mut notices = Vec::new();
-        for removal in own {
-            match removal {
-                // The person can have closed the panel, thus a refusal is normal.
-                Removal::Call(method, request) => drop(host.call(method, request.as_bytes())),
-                Removal::Notice(notice) => notices.push(notice),
-            }
+        for Removal(method, request) in own {
+            // The person can have closed the panel, thus a refusal is normal.
+            drop(host.call(method, request.as_bytes()));
         }
-        AddInLeavings { graphics, notices }
+        leavings
     }
 }
 

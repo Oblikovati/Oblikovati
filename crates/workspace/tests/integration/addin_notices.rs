@@ -6,7 +6,7 @@ use crate::seq_guids::SeqGuids;
 use oblikovati_api::wire::*;
 use oblikovati_command_core::{AddInPanelEvent as Did, AddInPanelSpecs, ToolLaunchMode};
 use oblikovati_workspace::{
-    AddInLeavings, AddInNotice, AddInPanelRevision, MemoryDocumentFiles, Workspace, WorkspaceHost,
+    AddInLeavings, AddInPanelRevision, MemoryDocumentFiles, Workspace, WorkspaceHost,
 };
 use serde_json::{Value, json};
 
@@ -256,24 +256,22 @@ fn the_message_center_is_open_until_the_person_closes_it() {
 #[test]
 fn the_notices_of_a_stopped_addin_close_and_the_others_stay() {
     let mut session = Session::new();
+    let mut shown = AddInLeavings::default();
     for id in ["gone", "here"] {
         let prompt = json!({"id": id, "message": "Save?", "buttons": ["Yes"]});
-        session.call(METHOD_PROMPTS_SHOW, prompt);
-        session.call(METHOD_DIALOGS_SHOW_FILE_DIALOG, json!({"id": id}));
         let tip = json!({"id": id, "title": "Tip", "text": "A tip"});
-        session.call(METHOD_BALLOON_TIP_REGISTER, tip);
+        let calls = [
+            (METHOD_PROMPTS_SHOW, prompt),
+            (METHOD_DIALOGS_SHOW_FILE_DIALOG, json!({"id": id})),
+            (METHOD_BALLOON_TIP_REGISTER, tip),
+        ];
+        for (method, request) in calls {
+            shown.note(Some(id), method, &request);
+            session.call(method, request);
+        }
         session.call(METHOD_BALLOON_TIP_SHOW, json!({"id": id}));
     }
-    let gone = || "gone".to_owned();
-    let left = AddInLeavings {
-        notices: vec![
-            AddInNotice::Prompt(gone()),
-            AddInNotice::FileDialog(gone()),
-            AddInNotice::BalloonTip(gone()),
-        ],
-        ..AddInLeavings::default()
-    };
-    session.workspace.forget_addin_leavings(&left);
+    session.workspace.forget_addin_leavings(&shown.take("gone"));
     let shown = session.shown();
     assert_eq!(shown.prompts.len(), 1);
     assert_eq!(shown.prompts[0].id, "here");

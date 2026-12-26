@@ -2,6 +2,25 @@
 //! A refused command does not stop the application, and it does not disappear without a message.
 
 use super::*;
+use oblikovati_api::wire::{
+    METHOD_APPLICATION_APPLY_UPDATE, METHOD_APPLICATION_CHECK_UPDATES,
+    METHOD_APPLICATION_DOWNLOAD_UPDATE, METHOD_APPLICATION_SET_UPDATE_CHANNEL,
+    METHOD_APPLICATION_UPDATE_STATUS,
+};
+
+#[test]
+fn the_update_command_declares_its_five_methods() {
+    let endpoints = CheckForUpdatesSlice.wire_handler().into_option().unwrap();
+    let methods: Vec<&str> = endpoints.iter().map(|endpoint| endpoint.method).collect();
+    let expected = [
+        METHOD_APPLICATION_UPDATE_STATUS,
+        METHOD_APPLICATION_CHECK_UPDATES,
+        METHOD_APPLICATION_DOWNLOAD_UPDATE,
+        METHOD_APPLICATION_APPLY_UPDATE,
+        METHOD_APPLICATION_SET_UPDATE_CHANNEL,
+    ];
+    assert_eq!(methods, expected);
+}
 
 #[test]
 fn all_commands_and_keys_of_the_application_are_accepted() {
