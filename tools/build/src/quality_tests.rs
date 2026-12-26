@@ -130,7 +130,7 @@ fn missing_required_display_and_wrong_tools_fail_by_name() {
             .contains("DISPLAY")
     );
     let runner = FakeRunner::default();
-    assert!(require_tool(&runner, tree.root(), "rustc", &["--version"], "1.99.0").is_err());
+    assert!(require_tool(&runner, tree.root(), "rustc", &["--version"], "1.101.0").is_err());
 }
 
 struct GateRunner {
@@ -155,7 +155,7 @@ impl Runner for GateRunner {
         match (program, arguments) {
             ("cargo", ["metadata", "--locked", "--format-version", "1"]) => Ok(self.help.metadata()),
             ("cargo", ["metadata", ..]) => Ok(serde_json::json!({"workspace_root": self.tree.root(), "workspace_members":["fixture"], "packages":[{"id":"fixture","name":"fixture","manifest_path":self.tree.root().join("Cargo.toml"),"license":"GPL-2.0-only","targets":[],"dependencies":[]}]}).to_string()),
-            ("rustc", _) => Ok("rustc 1.99.0 (fixture)".into()),
+            ("rustc", _) => Ok("rustc 1.101.0 (fixture)".into()),
             ("kache", ["--version"]) => Ok("kache 2.0.0".into()),
             ("cargo", ["llvm-cov", "--version"]) => Ok("cargo-llvm-cov 0.9.1".into()),
             ("cargo", ["llvm-cov", ..]) => {

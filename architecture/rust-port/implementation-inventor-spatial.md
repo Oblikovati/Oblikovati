@@ -1,6 +1,6 @@
 # Inventor spatial sketch input
 
-The persistence reader uses Corliss 0.1.0 to decode recognized 3D point and
+The persistence reader uses Corliss 0.1.1 to decode recognized 3D point and
 line records in an Inventor part. It returns the sketch name, segment-local
 node identities, coordinates in centimetres, and each line's point references.
 It refuses incomplete nodes, malformed coordinates, and endpoints that do not

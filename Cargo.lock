@@ -394,18 +394,18 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
 name = "bit-set"
-version = "0.10.0"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09ec2f926cc3060f09db9ebc5b52823d85268d24bb917e472c0c4bea35780a7d"
+checksum = "56d87354e4229f54a44f7bf2435906a4656dba36026ab6eaca629a2c436a691c"
 dependencies = [
  "bit-vec",
 ]
 
 [[package]]
 name = "bit-vec"
-version = "0.9.1"
+version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b71798fca2c1fe1086445a7258a4bc81e6e49dcd24c8d0dd9a1e57395b603f51"
+checksum = "72503af1e72be411d74ca45cd6b309878fcb35354e252fc2a3a8bda3a97082a0"
 
 [[package]]
 name = "bitflags"
@@ -519,9 +519,9 @@ dependencies = [
 
 [[package]]
 name = "cfb"
-version = "0.15.0"
+version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0f13298d9178622b7916ec5d01d470425c04273c8ed07e87b1c38b34c4f4612b"
+checksum = "e248fafff4fe4ec504973c4f6789f29f1b5d5131f2999949abba8e661275d197"
 dependencies = [
  "fnv",
  "uuid",
@@ -674,8 +674,8 @@ checksum = "773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b"
 
 [[package]]
 name = "corliss"
-version = "0.1.0"
-source = "git+https://github.com/Oblikovati/Corliss?rev=872ff91ea0fd9ebb3ad34d0030c67bbc7b5989fb#872ff91ea0fd9ebb3ad34d0030c67bbc7b5989fb"
+version = "0.1.1"
+source = "git+https://github.com/Oblikovati/Corliss?rev=bc10ea75af6c4bf340f74d07eb9a13bd5152d18c#bc10ea75af6c4bf340f74d07eb9a13bd5152d18c"
 dependencies = [
  "cfb",
  "flate2",
@@ -1173,9 +1173,9 @@ checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
 name = "flate2"
-version = "1.1.10"
+version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6e634e2e0ebac1ee034020da1ca582e17ffe4e0f5e985823721e168928136dcb"
+checksum = "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4"
 dependencies = [
  "crc32fast",
  "miniz_oxide 0.9.1",
@@ -1358,9 +1358,9 @@ dependencies = [
 
 [[package]]
 name = "gif"
-version = "0.13.3"
+version = "0.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ae047235e33e2829703574b54fdec96bfbad892062d97fed2f76022287de61b"
+checksum = "ee8cfcc411d9adbbaba82fb72661cc1bcca13e8bba98b364e62b2dba8f960159"
 dependencies = [
  "color_quant",
  "weezl",
@@ -1569,7 +1569,7 @@ dependencies = [
  "icu_provider",
  "icu_segmenter_data",
  "potential_utf",
- "smallvec",
+ "smallvec 1.16.7",
  "utf8_iter",
  "zerotrie",
  "zerovec",
@@ -1605,16 +1605,17 @@ dependencies = [
 
 [[package]]
 name = "image"
-version = "0.25.6"
+version = "0.25.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "db35664ce6b9810857a38a906215e75a9c879f0696556a39f59c62829710251a"
+checksum = "85ab80394333c02fe689eaf900ab500fbd0c2213da414687ebf995a65d5a6104"
 dependencies = [
  "bytemuck",
  "byteorder-lite",
  "color_quant",
  "gif",
+ "moxcms",
  "num-traits",
- "png 0.17.16",
+ "png",
  "zune-core",
  "zune-jpeg",
 ]
@@ -1692,18 +1693,19 @@ dependencies = [
 
 [[package]]
 name = "itoa"
-version = "1.0.18"
+version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
+checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "js-sys"
-version = "0.3.107"
+version = "0.3.108"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8dc09d2154098bbf4ef54eab6b117a3c24cbbffe94046b16ee6d6d4510584d3a"
+checksum = "33915f1f0a132c7128a9498205a2a52446ad796544e3e3b95dda059c48b7a849"
 dependencies = [
  "cfg-if",
  "futures-util",
+ "tokio",
  "wasm-bindgen",
 ]
 
@@ -1727,14 +1729,14 @@ dependencies = [
  "arrayvec",
  "euclid",
  "polycool",
- "smallvec",
+ "smallvec 1.16.7",
 ]
 
 [[package]]
 name = "libc"
-version = "0.2.190"
+version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ce5d3ddc6d3fa000eb1536d85e147bfe31aacaba692ed6a876f95cb7c855be78"
+checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "libloading"
@@ -1812,22 +1814,38 @@ dependencies = [
 
 [[package]]
 name = "mach2"
-version = "0.7.0"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0d28e293f2b8c9d2b2d1c0193bd3c1cbdc0d2cf396888dc01162f7cf9d6c3f3"
+checksum = "173eb56ebc9c6be115dcacdefc557bd5f7d3692ea44e98dcfc0bd257c6292ab9"
+
+[[package]]
+name = "macro_rules_attribute"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b3ae8f6d608c795738406608304d30a2dfbdc8e58e44f7ba43236da5208ded3c"
+dependencies = [
+ "macro_rules_attribute-proc_macro",
+ "pastey",
+]
+
+[[package]]
+name = "macro_rules_attribute-proc_macro"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fc04a4c58212d57930a24bf47d3fa87485264a3a054e9c10e042eb373573ad3c"
 
 [[package]]
 name = "martensite-cmath"
-version = "0.3.6"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.4.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "metallic",
 ]
 
 [[package]]
 name = "martensite-render-core"
-version = "0.1.3"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.2.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkernel",
@@ -1839,8 +1857,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkbo"
-version = "0.9.4"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.10.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -1857,8 +1875,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkbool"
-version = "0.9.1"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.10.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbo",
@@ -1876,8 +1894,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkbrep"
-version = "0.4.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.5.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkernel",
@@ -1889,8 +1907,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkcaf"
-version = "0.9.1"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.10.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbo",
@@ -1907,16 +1925,16 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkcdf"
-version = "0.4.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.5.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-tkernel",
 ]
 
 [[package]]
 name = "martensite-tkde"
-version = "0.10.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.11.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-tkbrep",
  "martensite-tkernel",
@@ -1926,8 +1944,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkde3mf"
-version = "0.1.0"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.2.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "flate2",
  "martensite-tkbrep",
@@ -1938,13 +1956,13 @@ dependencies = [
  "martensite-tkmath",
  "martensite-tkrwmesh",
  "martensite-tkxcaf",
- "quick-xml 0.42.0",
+ "quick-xml 0.43.0",
 ]
 
 [[package]]
 name = "martensite-tkdeiges"
-version = "0.14.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.15.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbool",
@@ -1967,8 +1985,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkdeobj"
-version = "0.14.4"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.15.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -1985,8 +2003,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkdeply"
-version = "0.14.3"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.15.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -2000,8 +2018,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkdestep"
-version = "0.13.4"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.14.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -2023,8 +2041,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkdestl"
-version = "0.12.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.13.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -2039,8 +2057,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkernel"
-version = "0.5.6"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.6.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "allocator-api2 0.4.0",
  "bytemuck",
@@ -2050,22 +2068,22 @@ dependencies = [
  "mach2",
  "martensite-cmath",
  "memchr",
- "nix 0.31.3",
+ "nix 0.31.4",
  "rustix",
- "smallvec",
+ "smallvec 2.0.0",
  "tempfile",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "winsafe",
  "xattr",
 ]
 
 [[package]]
 name = "martensite-tkfillet"
-version = "0.9.5"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.10.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbo",
@@ -2083,8 +2101,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkg2d"
-version = "0.4.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.5.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkernel",
@@ -2093,8 +2111,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkg3d"
-version = "0.4.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.5.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkernel",
@@ -2104,8 +2122,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkgeomalgo"
-version = "0.4.3"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.5.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -2118,8 +2136,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkgeombase"
-version = "0.4.3"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.5.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkernel",
@@ -2130,8 +2148,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkhlr"
-version = "0.4.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.5.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -2146,8 +2164,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tklcaf"
-version = "0.4.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.5.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-tkcdf",
  "martensite-tkernel",
@@ -2155,8 +2173,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkmath"
-version = "0.4.3"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.5.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkernel",
@@ -2167,8 +2185,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkmesh"
-version = "0.4.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.5.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "allocator-api2 0.4.0",
  "martensite-cmath",
@@ -2185,8 +2203,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkoffset"
-version = "0.11.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.12.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbo",
@@ -2206,8 +2224,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkprim"
-version = "0.4.1"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.5.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -2222,11 +2240,12 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkrwmesh"
-version = "0.14.3"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.15.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
+ "martensite-tkde",
  "martensite-tkernel",
  "martensite-tkg3d",
  "martensite-tklcaf",
@@ -2237,8 +2256,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkservice"
-version = "0.6.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.7.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "dispatch2",
  "flate2",
@@ -2256,15 +2275,15 @@ dependencies = [
  "swash",
  "wasm-bindgen",
  "web-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "winsafe",
  "x11-dl",
 ]
 
 [[package]]
 name = "martensite-tkshhealing"
-version = "0.4.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.5.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -2279,8 +2298,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tksketch"
-version = "0.1.3"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.2.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbo",
@@ -2299,8 +2318,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tksketch3d"
-version = "0.1.1"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.2.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -2312,8 +2331,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tksolve"
-version = "0.1.1"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.2.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "num-rational",
@@ -2322,8 +2341,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tktopalgo"
-version = "0.5.3"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.6.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -2337,8 +2356,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkv3d"
-version = "0.8.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.9.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -2356,8 +2375,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkvcaf"
-version = "0.10.1"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.11.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-tkbrep",
  "martensite-tkcaf",
@@ -2374,8 +2393,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkxcaf"
-version = "0.11.1"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.12.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-tkbrep",
  "martensite-tkcaf",
@@ -2394,8 +2413,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkxsbase"
-version = "0.10.1"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.11.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "martensite-tkbrep",
  "martensite-tkernel",
@@ -2409,8 +2428,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-vulkan"
-version = "0.9.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.10.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "ash",
  "martensite-cmath",
@@ -2425,8 +2444,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-webgpu"
-version = "0.2.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+version = "0.3.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=187530296b8df1884a5364cfc35bac113a571c54#187530296b8df1884a5364cfc35bac113a571c54"
 dependencies = [
  "bytemuck",
  "martensite-render-core",
@@ -2458,9 +2477,9 @@ checksum = "59dbb09ed53f8e4f314e353dc6c1853ae5b4c480a668a422657804a544ea9f65"
 
 [[package]]
 name = "memchr"
-version = "2.8.3"
+version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
+checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "memmap2"
@@ -2482,9 +2501,9 @@ dependencies = [
 
 [[package]]
 name = "metallic"
-version = "0.3.0"
+version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c93c1301b4423171c9ac8235383a713969ce16656d1d02b2c7835b122a4a0167"
+checksum = "6a1a3552801ca7288dcc07b5ce0fee57eac4adbad97598e330f6d34965c7bd57"
 dependencies = [
  "fast_polynomial",
 ]
@@ -2552,10 +2571,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "naga"
-version = "30.0.2"
+name = "moxcms"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fd0dd362bf26c0ffdd143df6da66a25d287e196eff482f117771010b207ad163"
+checksum = "c43bc72de2af4ccf9054523f29f90a5d5358c7fa55b10cbed92de2208ba71191"
+dependencies = [
+ "num-traits",
+ "pxfm",
+]
+
+[[package]]
+name = "naga"
+version = "31.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "17ba9a16a6cd50901d4f029de1ad351bd014bcc23d883c66f1911b0f27b7f508"
 dependencies = [
  "arrayvec",
  "bit-set",
@@ -2579,21 +2608,21 @@ dependencies = [
 
 [[package]]
 name = "naga-types"
-version = "30.0.2"
+version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "14474170feb673cfb18b3565111a9869797cc1d290fb9ec969c53f5e1e231c6d"
+checksum = "2428c828d90a9e4a88a0ad1a1e963136a5ae7e852c3bd9c120d6e0cdafa80cc3"
 dependencies = [
+ "bytemuck",
  "hashbrown 0.17.2",
  "indexmap",
  "rustc-hash 1.1.0",
- "thiserror",
 ]
 
 [[package]]
 name = "nix"
-version = "0.31.3"
+version = "0.31.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf20d2fde8ff38632c426f1165ed7436270b44f199fc55284c38276f9db47c3d"
+checksum = "2bc81ce8148d3b4f3274da811f11cdd824ae661ee4ef732cdb229825cf5be7f7"
 dependencies = [
  "bitflags 2.13.2",
  "cfg-if",
@@ -2635,9 +2664,9 @@ dependencies = [
 
 [[package]]
 name = "num-bigint"
-version = "0.4.6"
+version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a5e44f723f1133c9deac646763579fdb3ac745e418f2a7af9cd0c431da1f20b9"
+checksum = "c89e69e7e0f03bea5ef08013795c25018e101932225a656383bd384495ecc367"
 dependencies = [
  "num-integer",
  "num-traits",
@@ -2893,7 +2922,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -2948,7 +2977,7 @@ dependencies = [
  "ed25519-dalek",
  "futures",
  "oblikovati-api",
- "png 0.18.1",
+ "png",
  "serde",
  "serde_json",
  "sha2",
@@ -3091,7 +3120,7 @@ dependencies = [
  "oblikovati-script",
  "oblikovati-viewport",
  "oblikovati-workspace",
- "png 0.18.1",
+ "png",
  "serde",
  "serde_json",
  "serde_yaml_ng",
@@ -3108,7 +3137,7 @@ dependencies = [
  "oblikovati-command-core",
  "oblikovati-foundation",
  "oblikovati-storage",
- "quick-xml 0.42.0",
+ "quick-xml 0.43.0",
  "serde",
  "serde_json",
  "serde_yaml_ng",
@@ -3167,7 +3196,7 @@ dependencies = [
  "rustix",
  "serde",
  "serde_json",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -3214,7 +3243,7 @@ dependencies = [
  "corliss",
  "oblikovati-api",
  "oblikovati-foundation",
- "png 0.18.1",
+ "png",
  "serde",
  "serde_yaml_ng",
  "tempfile",
@@ -3225,7 +3254,7 @@ name = "oblikovati-thumbnailer"
 version = "0.1.0"
 dependencies = [
  "oblikovati-storage",
- "png 0.18.1",
+ "png",
  "tempfile",
  "windows 0.101.0",
  "windows-core 0.101.0",
@@ -3269,7 +3298,7 @@ dependencies = [
  "smithay-client-toolkit",
  "wayland-client",
  "web-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "x11-dl",
  "x11rb",
 ]
@@ -3368,9 +3397,15 @@ dependencies = [
  "cfg-if",
  "libc",
  "redox_syscall",
- "smallvec",
+ "smallvec 1.16.7",
  "windows-link 0.2.1",
 ]
+
+[[package]]
+name = "pastey"
+version = "0.2.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a28d003a040eac4d70a6c40185593e79451f27a6e870dcdfb90b53fa7b2083b"
 
 [[package]]
 name = "peg"
@@ -3493,19 +3528,6 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "png"
-version = "0.17.16"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "82151a2fc869e011c153adc57cf2789ccb8d9906ce52c0b39a6b5697749d7526"
-dependencies = [
- "bitflags 1.3.2",
- "crc32fast",
- "fdeflate",
- "flate2",
- "miniz_oxide 0.8.9",
-]
-
-[[package]]
-name = "png"
 version = "0.18.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61"
@@ -3589,9 +3611,9 @@ dependencies = [
 
 [[package]]
 name = "proc-macro2"
-version = "1.0.107"
+version = "1.0.109"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
+checksum = "34611df00ec4384840ce3db3961b9140195898b223594a99760834a95c39a2b0"
 dependencies = [
  "unicode-ident",
 ]
@@ -3601,6 +3623,12 @@ name = "profiling"
 version = "1.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
+
+[[package]]
+name = "pxfm"
+version = "0.2.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "26c301690eb006f320690710c034b16ae9951e083276b5c0adc6dce26be3d1ae"
 
 [[package]]
 name = "quick-xml"
@@ -3613,9 +3641,9 @@ dependencies = [
 
 [[package]]
 name = "quick-xml"
-version = "0.42.0"
+version = "0.43.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
+checksum = "d2163a4eb88ec81db00536d33b0a98bc395555c95c6df9da1e5e12b9733b40d7"
 dependencies = [
  "memchr",
  "serde",
@@ -3682,13 +3710,16 @@ dependencies = [
 
 [[package]]
 name = "read-fonts"
-version = "0.41.0"
+version = "0.47.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "046a7d674daf459825b32f5062056d6882db0d2f5a479fbd76ccfc870ac18709"
+checksum = "a39d2f8f681030a7bcbbcf3e8568775ac2393afd51401a2e2133ee89e3953897"
 dependencies = [
  "bytemuck",
+ "foldhash",
  "font-types",
  "once_cell",
+ "smallvec 1.16.7",
+ "yoke",
 ]
 
 [[package]]
@@ -3807,7 +3838,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "486c2179b4796f65bfe2ee33679acf0927ac83ecf583ad6c91c3b4570911b9ad"
 dependencies = [
  "bitflags 2.13.2",
- "smallvec",
+ "smallvec 1.16.7",
 ]
 
 [[package]]
@@ -3821,15 +3852,15 @@ dependencies = [
 
 [[package]]
 name = "rustix"
-version = "1.1.6"
+version = "1.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa"
+checksum = "78fc28619c8989d5a51b5e9d2aa50debdfbb0ede0659b117f31a1bf800072f51"
 dependencies = [
  "bitflags 2.13.2",
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -4057,12 +4088,15 @@ checksum = "cec46f711611ccc34f2e73b2c8a1ae785dc993c84467a374c7f9f70cc30acfb5"
 
 [[package]]
 name = "skrifa"
-version = "0.44.0"
+version = "0.50.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "819ab7d62b1d3e72d9d9dea5650bac30424f9111364bb94928dbf5ecad1baa68"
+checksum = "e85ba678a6023a063d0a78c8770f1c166674ef46af13523d05eff67430f79dfe"
 dependencies = [
  "bytemuck",
+ "once_cell",
  "read-fonts",
+ "smallvec 1.16.7",
+ "yoke",
 ]
 
 [[package]]
@@ -4076,6 +4110,12 @@ name = "smallvec"
 version = "1.16.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
+
+[[package]]
+name = "smallvec"
+version = "2.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "67e30a71d94fb456138fe66a47afec4a944113e0ae911e6f58237c089ed39915"
 
 [[package]]
 name = "smart-default"
@@ -4180,9 +4220,9 @@ dependencies = [
 
 [[package]]
 name = "swash"
-version = "0.2.10"
+version = "0.2.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c2499c2d826531388872b2268718aed907a39bd785ab0dcfe57fab26283f92e"
+checksum = "e6f621388fa1ef631c2d6e6349da3c850ef3a06df6b8c883b4ae7073046cde8e"
 dependencies = [
  "skrifa",
  "yazi",
@@ -4370,7 +4410,7 @@ dependencies = [
  "bytemuck",
  "cfg-if",
  "log",
- "png 0.18.1",
+ "png",
  "tiny-skia-path",
 ]
 
@@ -4677,9 +4717,9 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen"
-version = "0.2.130"
+version = "0.2.131"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a0181c14ddd6c7b8b0b0132a5f1ea2f32be0d893cd3ea97b6e3b28886b8a3d1c"
+checksum = "18e5f814917065b8ddd19846d13f505774b4a5467eecb0bbe8d4b09212855868"
 dependencies = [
  "cfg-if",
  "rustversion",
@@ -4689,20 +4729,19 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen-futures"
-version = "0.4.80"
+version = "0.4.81"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5e14e0327cb5368ad60ccb22d04a9827a693c95a926d8d125e9fa39e0baec501"
+checksum = "251b574f4957d9436b8af2536b4a26570593b4d752187881b07d9e231d5e608c"
 dependencies = [
  "js-sys",
- "tokio",
  "wasm-bindgen",
 ]
 
 [[package]]
 name = "wasm-bindgen-macro"
-version = "0.2.130"
+version = "0.2.131"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6e931a02a39abdbf66966fc35902b5ed58344750a70885bed4ebb3d8eaf28ed9"
+checksum = "d872aa2e0562d356030319721e531a8ed7d9a5993665fdbec34164f39b91b1a8"
 dependencies = [
  "quote",
  "wasm-bindgen-macro-support",
@@ -4710,9 +4749,9 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen-macro-support"
-version = "0.2.130"
+version = "0.2.131"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2ca4b54280e455bd831e33a6b8e734baf432fe63fbc35c42ac14ce67a043a53a"
+checksum = "7ee02243e690d838d8614750216a99a50c90d06273916bfe0fc863c708b95fe1"
 dependencies = [
  "bumpalo",
  "proc-macro2",
@@ -4723,9 +4762,9 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen-shared"
-version = "0.2.130"
+version = "0.2.131"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e"
+checksum = "dade1fafdb9d96e4fe7a4797eab844745770c213fed7782d44f9315167bc87b4"
 dependencies = [
  "unicode-ident",
 ]
@@ -4740,7 +4779,7 @@ dependencies = [
  "downcast-rs",
  "rustix",
  "scoped-tls",
- "smallvec",
+ "smallvec 1.16.7",
  "wayland-sys",
 ]
 
@@ -4854,9 +4893,9 @@ dependencies = [
 
 [[package]]
 name = "web-sys"
-version = "0.3.107"
+version = "0.3.108"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d7d179596ff5ec0f6de4db64d54011bde6289cc49603d3a6e4ce3f329207ab88"
+checksum = "9c9d4be7b2cd23cc3846041f92aad9858065ac34a8c384770c82e5f6a5a2f937"
 dependencies = [
  "js-sys",
  "wasm-bindgen",
@@ -4880,38 +4919,39 @@ checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
 
 [[package]]
 name = "wgpu"
-version = "30.0.2"
+version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "146fc3d654250e6207921a66c87534c621bc886c70df83dcf466c1d66813810e"
+checksum = "317ad7329421c30fe5a69a906f730dc07af8a20df6341d9289fcff9af7a9b4cf"
 dependencies = [
  "arrayvec",
  "bitflags 2.13.2",
  "bytemuck",
  "cfg-if",
  "cfg_aliases",
+ "concurrent-queue",
  "document-features",
  "hashbrown 0.17.2",
  "js-sys",
  "log",
  "naga",
- "portable-atomic",
  "profiling",
  "raw-window-handle",
- "smallvec",
+ "smallvec 1.16.7",
  "static_assertions",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
  "wgpu-core",
  "wgpu-hal",
+ "wgpu-sync",
  "wgpu-types",
 ]
 
 [[package]]
 name = "wgpu-core"
-version = "30.0.2"
+version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ad661da2ee99f208c30090b585284b2ab5b8bf2358ddf2d2215592808ec62f1a"
+checksum = "6db6d9be1e22e62742c9471baaa551f6a24accc60ae49deb1c57e43555072827"
 dependencies = [
  "arrayvec",
  "bit-set",
@@ -4925,44 +4965,54 @@ dependencies = [
  "log",
  "naga",
  "naga-types",
- "once_cell",
- "parking_lot",
- "portable-atomic",
+ "num-traits",
  "profiling",
  "raw-window-handle",
  "rustc-hash 1.1.0",
- "smallvec",
+ "scopeguard",
+ "smallvec 1.16.7",
  "thiserror",
  "wgpu-core-deps-apple",
- "wgpu-core-deps-windows-linux-android",
+ "wgpu-core-deps-linux-android-bsd",
+ "wgpu-core-deps-windows",
  "wgpu-hal",
  "wgpu-naga-bridge",
+ "wgpu-sync",
  "wgpu-types",
 ]
 
 [[package]]
 name = "wgpu-core-deps-apple"
-version = "30.0.2"
+version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d3f2f24aee039ffe9ef527300daf6b7428c58edeefdaa1700f4fa0fd754df16"
+checksum = "a7e39e024e1959e515a4f8d25a9b5210e0dc241d9fba1db8d1dd627dfa3f5b58"
 dependencies = [
  "wgpu-hal",
 ]
 
 [[package]]
-name = "wgpu-core-deps-windows-linux-android"
-version = "30.0.2"
+name = "wgpu-core-deps-linux-android-bsd"
+version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1331b08fa2362c5d454eccc4448e6e4f01eccfea569a00e310adbfc4415f2bdc"
+checksum = "6678f1b473c26671bcf09fe0e751e56e99a474292e5db391d4fbd459840c520b"
+dependencies = [
+ "wgpu-hal",
+]
+
+[[package]]
+name = "wgpu-core-deps-windows"
+version = "31.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e74fbf1552b6da5fde02f849a941b88f3758e739f1a4d28eef9a5bce03b7a0c9"
 dependencies = [
  "wgpu-hal",
 ]
 
 [[package]]
 name = "wgpu-hal"
-version = "30.0.2"
+version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a57452fe453658e141aafdb09de1028afa498805fab518238ddf372a518813ff"
+checksum = "97ba5a341557bbb85a670e1f710ea500d069013d4add5b23eea7548a3755e2db"
 dependencies = [
  "android_system_properties",
  "arrayvec",
@@ -4986,20 +5036,18 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-metal 0.3.2",
  "objc2-quartz-core 0.3.2",
- "once_cell",
  "ordered-float",
- "parking_lot",
- "portable-atomic",
- "portable-atomic-util",
  "profiling",
  "range-alloc",
  "raw-window-handle",
  "raw-window-metal",
  "renderdoc-sys",
- "smallvec",
+ "scopeguard",
+ "smallvec 1.16.7",
  "static_assertions",
  "thiserror",
  "wgpu-naga-bridge",
+ "wgpu-sync",
  "wgpu-types",
  "windows 0.62.2",
  "windows-core 0.62.2",
@@ -5007,24 +5055,39 @@ dependencies = [
 
 [[package]]
 name = "wgpu-naga-bridge"
-version = "30.0.2"
+version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "44a62ead68aad7cd40ac9e2cd2b8ec64f32dfbad2765f429b9fb74b8b735869f"
+checksum = "c4f06350741a4f03d1e075819766f5424b5fd5dafa7b3d150db2d1bda3901229"
 dependencies = [
  "naga",
  "wgpu-types",
 ]
 
 [[package]]
-name = "wgpu-types"
-version = "30.0.2"
+name = "wgpu-sync"
+version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a9f6ee0bd50f5ab79fb8c25e3f33afb27126f034af4ba5909c7a0967058659e6"
+checksum = "3d69b34b28350a5c6690d7023ebf72be32c9d1abed381045a0b6bdc067f20ba8"
+dependencies = [
+ "cfg-if",
+ "lock_api",
+ "once_cell",
+ "parking_lot",
+ "portable-atomic",
+ "portable-atomic-util",
+]
+
+[[package]]
+name = "wgpu-types"
+version = "31.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0862eb6089dfbf04cf0a669346e700bd80299dba6c523c648b0d3fa57b155878"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
  "js-sys",
  "log",
+ "macro_rules_attribute",
  "naga-types",
  "raw-window-handle",
  "static_assertions",
@@ -5687,15 +5750,15 @@ dependencies = [
 
 [[package]]
 name = "zune-core"
-version = "0.4.12"
+version = "0.5.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f423a2c17029964870cfaabb1f13dfab7d092a62a29a89264f4d36990ca414a"
+checksum = "7a0c9618cb48dd637f299644aee840956c4e0a4c758e53740bed4f0a780c595a"
 
 [[package]]
 name = "zune-jpeg"
-version = "0.4.21"
+version = "0.5.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "29ce2c8a9384ad323cf564b67da86e21d3cfdff87908bc1223ed5c99bc792713"
+checksum = "e39092388c778273591853da532df6a144145767ed5e4f7ab7c909e1bd59ca15"
 dependencies = [
  "zune-core",
 ]

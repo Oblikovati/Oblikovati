@@ -50,13 +50,6 @@ pub struct CertifiedPrismEvidence {
 }
 /// Evaluate an authored prism and certify its body/face names against construction history.
 /// Example: `retain_named_sketch_prism(&history, document_guid, FeatureId(1))?`.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "an entry point of the kernel tests against the OCCT oracle"
-    )
-)]
 pub fn retain_named_sketch_prism<H: crate::eval_source::PartHistoryOwner + ?Sized>(
     history: &H,
     document: DocumentGuid,

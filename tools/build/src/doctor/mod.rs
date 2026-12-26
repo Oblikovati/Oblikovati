@@ -268,7 +268,7 @@ fn probe_hooks_path(root: &Path, runner: &dyn Runner) -> Option<String> {
 }
 
 const TOOL_SPECS: [(&str, &str, &[&str], &str); 5] = [
-    ("rustc", "rustc", &["--version"], "rustc 1.99.0 "),
+    ("rustc", "rustc", &["--version"], "rustc 1.101.0 "),
     (
         "cargo-nextest",
         "cargo",

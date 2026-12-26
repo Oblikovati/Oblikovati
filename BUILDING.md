@@ -172,7 +172,7 @@ Install the pinned WASM toolchain, `wasm-bindgen-cli`, and WASI SDK 34.0 (used t
 cross-compile Dear ImGui C++ with `+atomics` and zero WASI imports) once:
 
 ```sh
-rustup toolchain install nightly-2026-09-25 --profile minimal --component rust-src --target wasm32-unknown-unknown
+rustup toolchain install nightly-2026-12-24 --profile minimal --component rust-src --target wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --locked --version 0.2.130
 mkdir -p ~/.cache/oblikovati
 curl -fsSL https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-x86_64-linux.tar.gz | tar -xz -C ~/.cache/oblikovati

@@ -14,7 +14,7 @@ runs:
         cache: false
     - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f
       with:
-        toolchain: 1.99.0
+        toolchain: 1.101.0
         components: rustfmt, clippy, llvm-tools-preview
     - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
       with:

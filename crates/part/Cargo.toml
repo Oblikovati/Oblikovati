@@ -56,7 +56,7 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 serde_yaml_ng = "=0.10.0"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-corliss = { git = "https://github.com/Oblikovati/Corliss", rev = "872ff91ea0fd9ebb3ad34d0030c67bbc7b5989fb", version = "=0.1.0" }
+corliss = { git = "https://github.com/Oblikovati/Corliss", rev = "bc10ea75af6c4bf340f74d07eb9a13bd5152d18c", version = "=0.1.1" }
 
 [dev-dependencies]
 martensite-tkrwmesh.workspace = true

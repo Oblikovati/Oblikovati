@@ -29,7 +29,7 @@ impl Runner for GateStub {
                 Ok(self.help.metadata())
             }
             ("cargo", ["metadata", ..]) => Ok(self.workspace_metadata()),
-            ("rustc", ["--version"]) => Ok("rustc 1.99.0 (fixture)\n".into()),
+            ("rustc", ["--version"]) => Ok("rustc 1.101.0 (fixture)\n".into()),
             ("kache", ["--version"]) => Ok("kache 2.0.0\n".into()),
             ("cargo", ["llvm-cov", "--version"]) => Ok("cargo-llvm-cov 0.9.1\n".into()),
             ("cargo", ["nextest", "--version"]) => Ok("cargo-nextest 0.9.148\n".into()),
@@ -79,7 +79,7 @@ impl GateStub {
         tree.put("architecture/allowed-not-applicable.toml", "entries = []\n");
         tree.put(
             "tools/build/wasm-toolchain.toml",
-            "[toolchain]\nchannel = \"nightly-2026-09-25\"\n",
+            "[toolchain]\nchannel = \"nightly-2026-12-24\"\n",
         );
         tree.put(
             "target/quality/duplication/jscpd-report.json",

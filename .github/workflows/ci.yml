@@ -249,7 +249,7 @@ jobs:
           corliss-key: ${{ secrets.CORLISS_DEPLOY_KEY }}
       - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f
         with:
-          toolchain: 1.99.0
+          toolchain: 1.101.0
       - name: Install pinned wasm32 toolchain and WASI SDK
         run: cargo xtask wasm-tools --check-only
       - name: Check wasm32 +atomics workspace crates

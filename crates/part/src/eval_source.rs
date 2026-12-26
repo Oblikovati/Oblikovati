@@ -80,13 +80,6 @@ pub trait PartEvalSource {
 }
 
 /// Document history owner providing both an `EvaluationScope` and a current `PartEvalSnapshot`.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "an entry point of the kernel tests against the OCCT oracle"
-    )
-)]
 pub trait PartHistoryOwner: HasEvaluationScope {
     /// Project the owner's current committed inputs into a `PartEvalSnapshot`.
     fn current_part_snapshot(&self) -> PartEvalSnapshot;
