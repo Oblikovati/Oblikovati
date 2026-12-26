@@ -185,16 +185,7 @@ impl PanelStore {
         answer: String,
         remembered: bool,
     ) -> Result<(), Error> {
-        let mut open = self.specs.prompts.iter();
-        let asked = open
-            .find(|open| open.id == prompt)
-            .ok_or_else(|| Error(format!("prompt {prompt:?}: expected an open prompt")))?;
-        let buttons = asked.buttons.as_deref().unwrap_or_default();
-        if !buttons.contains(&answer) {
-            return Err(Error(format!(
-                "prompt {prompt:?}: answer {answer:?}: expected one of {buttons:?}"
-            )));
-        }
+        let asked = self.asked_prompt(prompt, &answer)?;
         let remembered = remembered && asked.restriction == PROMPT_ALLOW_REMEMBER;
         if remembered {
             let id = prompt.to_owned();
@@ -208,6 +199,21 @@ impl PanelStore {
             remembered,
         });
         Ok(())
+    }
+
+    /// The open prompt that has a button with this answer.
+    fn asked_prompt(&self, prompt: &str, answer: &String) -> Result<&ShowPromptArgs, Error> {
+        let mut open = self.specs.prompts.iter();
+        let asked = open
+            .find(|open| open.id == prompt)
+            .ok_or_else(|| Error(format!("prompt {prompt:?}: expected an open prompt")))?;
+        let buttons = asked.buttons.as_deref().unwrap_or_default();
+        if buttons.contains(answer) {
+            return Ok(asked);
+        }
+        Err(Error(format!(
+            "prompt {prompt:?}: answer {answer:?}: expected one of {buttons:?}"
+        )))
     }
 }
 
