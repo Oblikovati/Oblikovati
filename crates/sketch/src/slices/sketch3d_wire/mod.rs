@@ -14,7 +14,7 @@ mod silhouette;
 mod surface_curves;
 mod transform;
 
-use host_context::{RawHostSlices, SpatialHostContext};
+pub use host_context::SpatialHostGeometry;
 use lifecycle::{eval_angle_rad, eval_length_cm, parse_finite_vec3, point3_at, vec3_opt};
 
 use crate::{
@@ -136,7 +136,7 @@ impl SpatialSketch {
     /// use oblikovati_api::wire::METHOD_SKETCH3_D_CREATE;
     /// use oblikovati_foundation::{RecipeIdAllocator, UnitsOfMeasure};
     /// use oblikovati_parameters::ParameterSheet;
-    /// use oblikovati_sketch::{DocumentSketches, Sketch3D};
+    /// use oblikovati_sketch::{DocumentSketches, Sketch3D, SpatialHostGeometry};
     /// let mut sketches = DocumentSketches::default();
     /// let params = ParameterSheet::new(UnitsOfMeasure::default());
     /// let mut ids = RecipeIdAllocator::default();
@@ -152,7 +152,7 @@ impl SpatialSketch {
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
-        let host = SpatialHostContext::default();
+        let host = SpatialHostGeometry::default();
         dispatch_wire_command_inner(sketches, params, ids, &host, method, request)
     }
 
@@ -165,24 +165,23 @@ impl SpatialSketch {
     /// use oblikovati_api::wire::METHOD_SKETCH3_D_CREATE;
     /// use oblikovati_foundation::{RecipeIdAllocator, UnitsOfMeasure};
     /// use oblikovati_parameters::ParameterSheet;
-    /// use oblikovati_sketch::{DocumentSketches, Sketch3D};
+    /// use oblikovati_sketch::{DocumentSketches, Sketch3D, SpatialHostGeometry};
     /// let mut sketches = DocumentSketches::default();
     /// let params = ParameterSheet::new(UnitsOfMeasure::default());
     /// let mut ids = RecipeIdAllocator::default();
     /// let _ = Sketch3D::dispatch_wire_command_with_host(
-    ///     &mut sketches, &params, &mut ids, (&[], &[], &[], &[], &[]), METHOD_SKETCH3_D_CREATE, b"{}"
+    ///     &mut sketches, &params, &mut ids, &SpatialHostGeometry::default(), METHOD_SKETCH3_D_CREATE, b"{}"
     /// );
     /// ```
     pub fn dispatch_wire_command_with_host(
         sketches: &mut DocumentSketches,
         params: &ParameterSheet,
         ids: &mut RecipeIdAllocator,
-        context: RawHostSlices<'_>,
+        host: &SpatialHostGeometry,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
-        let host = SpatialHostContext::from_slices(context);
-        dispatch_wire_command_inner(sketches, params, ids, &host, method, request)
+        dispatch_wire_command_inner(sketches, params, ids, host, method, request)
     }
 }
 
@@ -190,7 +189,7 @@ fn dispatch_wire_command_inner(
     sketches: &mut DocumentSketches,
     params: &ParameterSheet,
     ids: &mut RecipeIdAllocator,
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
@@ -235,7 +234,7 @@ fn dispatch_wire_command_geom(
     sketches: &mut DocumentSketches,
     params: &ParameterSheet,
     ids: &mut RecipeIdAllocator,
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
@@ -264,7 +263,7 @@ fn dispatch_wire_command_relations(
     sketches: &mut DocumentSketches,
     params: &ParameterSheet,
     ids: &mut RecipeIdAllocator,
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {

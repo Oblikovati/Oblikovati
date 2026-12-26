@@ -98,13 +98,13 @@ pub use document_sketch::{
 };
 pub use kernel::{SketchKernelService, SketchMeasurePick};
 pub use reservations::SketchDimensionNameReservations;
-pub use settings::SketchSettingsService;
 pub use sketch::{
     OwnedSketchGeometry, Sketch2D, SketchEntityId, SketchError, SketchPlane, SketchPlaneOptions,
     SketchPlaneRecipe, SketchPoint2D,
 };
 pub use slices::{
-    SketchConstraintKind, SketchConstraintSlice, SketchToolKind, SketchToolSlice, SketchWireSession,
+    SketchConstraintKind, SketchConstraintSlice, SketchToolKind, SketchToolSlice,
+    SketchWireSession, SpatialHostGeometry,
 };
 pub use spatial_sketch::SpatialSketch as Sketch3D;
 

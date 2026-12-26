@@ -283,7 +283,9 @@ impl PartDocument {
     /// ```
     pub fn sketch_settings(&self) -> oblikovati_api::types::SketchSettings {
         let explicit = self.extras.sketch_settings.as_ref();
-        oblikovati_sketch::SketchSettingsService::effective_settings(explicit)
+        explicit
+            .cloned()
+            .unwrap_or_else(oblikovati_command_core::default_sketch_settings)
     }
 
     /// Replace the sketch settings; they are saved with the document.

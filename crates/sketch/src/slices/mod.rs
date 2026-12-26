@@ -46,6 +46,7 @@ mod tool_steps;
 mod wire;
 
 pub use constraint_slice::SketchConstraintSlice;
+pub use sketch3d_wire::SpatialHostGeometry;
 pub use tool_eval::{SketchEvalContext, SketchEvalOutput};
 pub use tool_recipe::SketchToolRecipe;
 pub use tool_slice::SketchToolSlice;

@@ -7,7 +7,7 @@
 use oblikovati_api::wire::AddSketch3DSurfaceCurveArgs;
 use oblikovati_foundation::DomainError;
 use oblikovati_part::{EvaluatedPart, PartDocument};
-use oblikovati_sketch::Sketch3D;
+use oblikovati_sketch::{Sketch3D, SpatialHostGeometry};
 
 type Vec3 = [f64; 3];
 type Path = Vec<Vec3>;
@@ -30,7 +30,7 @@ pub(super) struct FaceCurveSolver<'a> {
     pub part: &'a PartDocument,
     pub curved: &'a [CurvedFace],
     /// The names and the frames `[origin, x axis, y axis, normal]` of flat faces and work planes.
-    pub planes: &'a [(Vec<String>, usize, [Vec3; 4])],
+    pub planes: &'a SpatialHostGeometry,
 }
 
 /// One of the two surfaces of an intersection.
@@ -100,9 +100,8 @@ impl FaceCurveSolver<'_> {
 
     /// The frame of a flat face, a work plane, or an origin plane.
     fn plane(&self, name: &str) -> Result<[Vec3; 4], DomainError> {
-        let mut planes = self.planes.iter();
-        if let Some((_, _, frame)) = planes.find(|(aliases, _, _)| is_named(aliases, name)) {
-            return Ok(*frame);
+        if let Some(frame) = self.planes.plane_frame(name) {
+            return Ok(frame);
         }
         let name = match name.trim().to_ascii_lowercase().as_str() {
             short @ ("xy" | "xz" | "yz") => format!("origin/plane/{short}"),

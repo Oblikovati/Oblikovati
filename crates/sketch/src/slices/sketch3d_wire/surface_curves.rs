@@ -21,7 +21,7 @@ pub(super) fn add(
     sketches: &mut DocumentSketches,
     _params: &ParameterSheet,
     ids: &mut RecipeIdAllocator,
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     request: AddSketch3DSurfaceCurveArgs,
 ) -> Result<Vec<u8>, Error> {
     match request.kind.as_str() {
@@ -106,7 +106,7 @@ fn compute_offset_shift(
 fn add_on_face(
     sketches: &mut DocumentSketches,
     ids: &mut RecipeIdAllocator,
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     request: AddSketch3DSurfaceCurveArgs,
 ) -> Result<Vec<u8>, Error> {
     let face_ref = single_face_ref(&request, "onFace")?;
@@ -160,7 +160,7 @@ fn push_uv_points(
 fn add_project_to_surface(
     sketches: &mut DocumentSketches,
     ids: &mut RecipeIdAllocator,
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     request: AddSketch3DSurfaceCurveArgs,
 ) -> Result<Vec<u8>, Error> {
     let face_ref = single_face_ref(&request, "projectToSurface")?;
@@ -251,7 +251,7 @@ fn single_face_ref<'a>(
 fn parse_projection_mode(
     request: &AddSketch3DSurfaceCurveArgs,
     normal: [f64; 3],
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     recipe: &SpatialSketchRecipe,
 ) -> Result<
     (
@@ -311,7 +311,7 @@ pub(super) fn nearest_axis_dir(v: [f64; 3]) -> SpatialProjectDirection {
 fn add_intersection(
     sketches: &mut DocumentSketches,
     ids: &mut RecipeIdAllocator,
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     request: AddSketch3DSurfaceCurveArgs,
 ) -> Result<Vec<u8>, Error> {
     let pairs = collect_surface_ref_pairs(&request)?;
@@ -329,7 +329,7 @@ fn add_intersection(
 fn add_one_intersection(
     recipe: &mut SpatialSketchRecipe,
     ids: &mut RecipeIdAllocator,
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     r0: &str,
     r1: &str,
 ) -> Result<SketchEntityId, Error> {
@@ -397,7 +397,7 @@ fn push_intersection_segment(
 fn add_silhouette(
     sketches: &mut DocumentSketches,
     ids: &mut RecipeIdAllocator,
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     request: AddSketch3DSurfaceCurveArgs,
 ) -> Result<Vec<u8>, Error> {
     let (updated, id, kind) = add_silhouette_curve(sketches, ids, host, request)?;

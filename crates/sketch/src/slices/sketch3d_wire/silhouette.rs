@@ -3,8 +3,8 @@
 
 use super::{
     host_context::{
-        OutlinePart, SpatialBodyInput, SpatialHostContext, SpatialIncludeKind, resolve_include_ref,
-        resolve_plane_frame,
+        OutlinePart, SpatialBodyInput, SpatialHostGeometry, SpatialIncludeKind,
+        resolve_include_ref, resolve_plane_frame,
     },
     *,
 };
@@ -18,7 +18,7 @@ use oblikovati_foundation::FaceKey;
 pub(super) fn add_silhouette_curve(
     sketches: &mut DocumentSketches,
     ids: &mut RecipeIdAllocator,
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     request: AddSketch3DSurfaceCurveArgs,
 ) -> Result<(SpatialSketchRecipe, u64, String), Error> {
     let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
@@ -34,7 +34,7 @@ pub(super) fn add_silhouette_curve(
 
 fn resolve_silhouette_view_dir(
     request: &AddSketch3DSurfaceCurveArgs,
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     recipe: &SpatialSketchRecipe,
 ) -> Result<[f64; 3], Error> {
     if let Some(raw) = request.view_dir.as_deref() {
@@ -63,7 +63,7 @@ fn parse_view_dir(raw: &[f64]) -> Result<[f64; 3], Error> {
 pub(super) fn resolve_project_along_vector(
     request: &AddSketch3DSurfaceCurveArgs,
     fallback_normal: [f64; 3],
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     recipe: &SpatialSketchRecipe,
 ) -> Result<[f64; 3], Error> {
     if let Some(raw) = request.project_direction.as_deref() {
@@ -81,7 +81,7 @@ pub(super) fn resolve_project_along_vector(
 
 pub(super) fn resolve_direction_ref(
     reference: &str,
-    host: &SpatialHostContext,
+    host: &SpatialHostGeometry,
     recipe: &SpatialSketchRecipe,
 ) -> Result<[f64; 3], Error> {
     let key = reference.trim();
@@ -151,7 +151,7 @@ fn compute_body_silhouettes<'a>(
 }
 
 fn select_silhouette_bodies<'a>(
-    host: &'a SpatialHostContext,
+    host: &'a SpatialHostGeometry,
     face_refs: &[String],
 ) -> Result<Vec<&'a SpatialBodyInput>, Error> {
     if host.bodies.is_empty() {
@@ -171,7 +171,7 @@ fn select_silhouette_bodies<'a>(
 }
 
 fn resolve_silhouette_body_refs<'a>(
-    host: &'a SpatialHostContext,
+    host: &'a SpatialHostGeometry,
     refs: &[&str],
 ) -> Result<Vec<&'a SpatialBodyInput>, Error> {
     let mut selected_indices = Vec::new();
@@ -186,7 +186,7 @@ fn resolve_silhouette_body_refs<'a>(
     Ok(selected)
 }
 
-fn find_silhouette_body_index(host: &SpatialHostContext, target: &str) -> Result<usize, Error> {
+fn find_silhouette_body_index(host: &SpatialHostGeometry, target: &str) -> Result<usize, Error> {
     let key = target.trim();
     if let Some(idx) = host
         .bodies
@@ -204,7 +204,7 @@ fn find_silhouette_body_index(host: &SpatialHostContext, target: &str) -> Result
     )))
 }
 
-fn find_body_by_face_ref(host: &SpatialHostContext, key: &str) -> Option<usize> {
+fn find_body_by_face_ref(host: &SpatialHostGeometry, key: &str) -> Option<usize> {
     if let Some(plane) = host
         .planes
         .iter()
@@ -246,7 +246,7 @@ fn face_key_matches(face_key: &[u8], target: &str) -> bool {
 }
 
 /// The number of a face counts through the faces of all bodies.
-fn find_body_by_face_ordinal(host: &SpatialHostContext, target_ord: usize) -> Option<usize> {
+fn find_body_by_face_ordinal(host: &SpatialHostGeometry, target_ord: usize) -> Option<usize> {
     let mut end = 0;
     host.bodies.iter().position(|body| {
         end += body.faces.len();

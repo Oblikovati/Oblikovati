@@ -15,10 +15,11 @@ use crate::{
 };
 use oblikovati_api::{types::SketchSettings, wire::METHOD_ASSEMBLY_CONSTRAINTS_SOLVE};
 use oblikovati_assembly::{AssemblyCommandSlice, AssemblyDocument};
+use oblikovati_command_core::default_sketch_settings;
 use oblikovati_foundation::{Document, DocumentId, DomainError};
 use oblikovati_parameters::ParameterSheet;
 use oblikovati_part::{EvaluatedPart, PartDocument};
-use oblikovati_sketch::{DocumentSketches, SketchSettingsService};
+use oblikovati_sketch::DocumentSketches;
 use std::collections::BTreeMap;
 
 /// One change of a sketch needs one step; the assembly has the history.
@@ -95,7 +96,7 @@ impl WorkspaceState {
     pub(crate) fn sketch_settings_of(&self, document: DocumentId) -> SketchSettings {
         let part = self.document(document).and_then(OpenDocument::as_part);
         let own = part.map(|part| part.document().sketch_settings());
-        own.unwrap_or_else(|| SketchSettingsService::effective_settings(None))
+        own.unwrap_or_else(default_sketch_settings)
     }
 }
 

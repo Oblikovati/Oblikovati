@@ -2,7 +2,7 @@
 //! Integration tests for 3D Sketch catalog/REPL registration, multi-body silhouette refs,
 //! and custom work-axis/plane silhouette direction resolution (#4303).
 
-use crate::{DocumentSketches, Sketch3D, SketchToolSlice};
+use crate::{DocumentSketches, Sketch3D, SketchToolSlice, SpatialHostGeometry};
 use oblikovati_api::{
     Error,
     wire::{
@@ -13,21 +13,23 @@ use oblikovati_api::{
 use oblikovati_command_core::{CatalogState, CommandCatalog, CommandRepl};
 use oblikovati_foundation::{RecipeIdAllocator, UnitsOfMeasure};
 use oblikovati_parameters::ParameterSheet;
-use std::rc::Rc;
 
 type RawSeg = (Vec<String>, [[f64; 3]; 2]);
 type OutlinePart = (Option<[[f64; 3]; 2]>, Vec<[f64; 3]>);
-type RawBody = (
-    String,
-    Vec<Vec<u8>>,
-    Rc<dyn Fn([f64; 3]) -> Result<Vec<OutlinePart>, String>>,
-);
+
+struct FakeBody {
+    name: String,
+    faces: Vec<Vec<u8>>,
+}
 
 /// A body with six named faces. Its outline is a line, and a half circle for a view along Z.
-fn fake_body(name: &str, prefix: &str) -> RawBody {
+fn fake_body(name: &str, prefix: &str) -> FakeBody {
     let faces = ["top", "bot", "s0", "s1", "s2", "s3"];
     let faces = faces.map(|tag| format!("{prefix}_{tag}").into_bytes());
-    (name.into(), faces.to_vec(), Rc::new(fake_outline))
+    FakeBody {
+        name: name.into(),
+        faces: faces.to_vec(),
+    }
 }
 
 fn fake_outline(direction: [f64; 3]) -> Result<Vec<OutlinePart>, String> {
@@ -54,7 +56,7 @@ fn seed_sketch() -> (DocumentSketches, ParameterSheet, RecipeIdAllocator) {
         &mut sketches,
         &params,
         &mut ids,
-        (&[], &[], &[], &[], &[]),
+        &SpatialHostGeometry::default(),
         METHOD_SKETCH3_D_CREATE,
         &req,
     )
@@ -66,16 +68,23 @@ fn run_silhouette(
     sketches: &mut DocumentSketches,
     params: &ParameterSheet,
     ids: &mut RecipeIdAllocator,
-    bodies: &[RawBody],
+    bodies: &[FakeBody],
     segs: &[RawSeg],
     args: AddSketch3DSurfaceCurveArgs,
 ) -> Result<Vec<u8>, Error> {
     let req = serde_json::to_vec(&args).expect("encode");
+    let mut host = SpatialHostGeometry::default();
+    for body in bodies {
+        host.add_body(body.name.clone(), body.faces.clone(), fake_outline);
+    }
+    for (names, ends) in segs {
+        host.add_segment(names.clone(), *ends);
+    }
     Sketch3D::dispatch_wire_command_with_host(
         sketches,
         params,
         ids,
-        (bodies, &[], &[], segs, &[]),
+        &host,
         METHOD_SKETCH3_D_ADD_SURFACE_CURVE,
         &req,
     )

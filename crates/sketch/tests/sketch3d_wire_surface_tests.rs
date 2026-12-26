@@ -4,19 +4,13 @@
 #![allow(unused_crate_dependencies)]
 
 use oblikovati_api::wire::*;
-use oblikovati_sketch::Sketch3D;
+use oblikovati_sketch::{Sketch3D, SpatialHostGeometry};
 use serde_json::json;
-use std::rc::Rc;
 
 mod common;
 use common::WireFixture;
 
 type OutlinePart = (Option<[[f64; 3]; 2]>, Vec<[f64; 3]>);
-type TestBody = (
-    String,
-    Vec<Vec<u8>>,
-    Rc<dyn Fn([f64; 3]) -> Result<Vec<OutlinePart>, String>>,
-);
 type TestSegment = (Vec<String>, [[f64; 3]; 2]);
 
 /// A part with one empty 3D sketch.
@@ -26,11 +20,13 @@ fn fixture_with_sketch() -> WireFixture {
     fx
 }
 
-/// The faces of a 2 x 2 x 1 box named `BoxBody`, and one line of its outline.
-fn box_body() -> Vec<TestBody> {
-    let faces = vec![b"top".to_vec(), b"side".to_vec()];
-    let outline = |_| Ok(vec![(None, vec![[0.0, 0.0, 1.0], [2.0, 0.0, 1.0]])]);
-    vec![("BoxBody".into(), faces, Rc::new(outline))]
+/// A 2 x 2 x 1 box with two of its faces, and one line of its outline.
+fn box_body() -> Vec<&'static str> {
+    vec!["BoxBody"]
+}
+
+fn box_outline(_: [f64; 3]) -> Result<Vec<OutlinePart>, String> {
+    Ok(vec![(None, vec![[0.0, 0.0, 1.0], [2.0, 0.0, 1.0]])])
 }
 
 fn silhouette_request() -> Vec<u8> {
@@ -43,16 +39,23 @@ fn silhouette_request() -> Vec<u8> {
 /// Dispatch `method` with evaluated bodies and include segments as the host context.
 fn host_cmd(
     fx: &mut WireFixture,
-    (bodies, segments): (&[TestBody], &[TestSegment]),
+    (bodies, segments): (&[&str], &[TestSegment]),
     method: &str,
     raw: &[u8],
 ) -> Result<serde_json::Value, oblikovati_api::Error> {
-    let context = (bodies, &[][..], &[][..], segments, &[][..]);
+    let mut host = SpatialHostGeometry::default();
+    for name in bodies {
+        let faces = vec![b"top".to_vec(), b"side".to_vec()];
+        host.add_body((*name).into(), faces, box_outline);
+    }
+    for (names, ends) in segments {
+        host.add_segment(names.clone(), *ends);
+    }
     let reply = Sketch3D::dispatch_wire_command_with_host(
         &mut fx.sketches,
         &fx.params,
         &mut fx.ids,
-        context,
+        &host,
         method,
         raw,
     )?;
@@ -144,7 +147,7 @@ fn sketch3d_include_resolves_only_host_minted_edge_and_vertex_aliases() {
 
 fn include_reply(
     fx: &mut WireFixture,
-    context: (&[TestBody], &[TestSegment]),
+    context: (&[&str], &[TestSegment]),
     reference: &str,
 ) -> serde_json::Value {
     let raw = serde_json::to_vec(&json!({"sketchIndex": 0, "refs": [reference]})).expect("encode");
@@ -172,8 +175,7 @@ fn sketch3d_intersection_pairs_all_first_and_second_set_refs() {
 fn sketch3d_silhouette_checks_all_face_refs_for_named_body() {
     let mut fx = fixture_with_sketch();
     let mut bodies = box_body();
-    let (_, faces, outline) = bodies[0].clone();
-    bodies.push(("SecondBody".into(), faces, outline));
+    bodies.push("SecondBody");
     let body = json!({
         "sketchIndex": 0, "kind": "silhouette",
         "faceRefs": ["face:0", "SecondBody"], "viewDir": [0.0, 0.0, 1.0]

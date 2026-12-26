@@ -10,29 +10,15 @@ use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{Error, wire::*};
 use oblikovati_foundation::{DocumentId, DomainError};
 use oblikovati_part::{EvaluatedPart, PartDocument, PartFeatureSlice};
-use oblikovati_sketch::Sketch3D;
-use std::{rc::Rc, sync::Arc};
-
-/// The outline of a body along a direction: its curves as in [`EvaluatedPart::edge_path`].
-type HostOutline = Rc<dyn Fn([f64; 3]) -> Result<Vec<HostOutlineCurve>, String>>;
-type HostOutlineCurve = (Option<[[f64; 3]; 2]>, Vec<[f64; 3]>);
-/// The name, the keys of the faces, and the outline of a body.
-type HostBodyEntry = (String, Vec<Vec<u8>>, HostOutline);
-type HostPlaneEntry = (Vec<String>, usize, [[f64; 3]; 4]);
-type HostPointEntry = (Vec<String>, [f64; 3]);
-type HostSegmentEntry = (Vec<String>, [[f64; 3]; 2]);
-type HostCurveEntry = (Vec<String>, Option<[[f64; 3]; 2]>, Vec<[f64; 3]>);
+use oblikovati_sketch::{Sketch3D, SpatialHostGeometry};
+use std::sync::Arc;
 
 /// The request, the number of the curved face, and the curves on it.
 type SolvedFaceCurves = (AddSketch3DSurfaceCurveArgs, usize, Vec<Vec<[f64; 3]>>);
 
 #[derive(Default)]
 struct BuiltHostContext {
-    bodies: Vec<HostBodyEntry>,
-    planes: Vec<HostPlaneEntry>,
-    points: Vec<HostPointEntry>,
-    segments: Vec<HostSegmentEntry>,
-    curves: Vec<HostCurveEntry>,
+    geometry: SpatialHostGeometry,
     curved_faces: Vec<CurvedFace>,
     evaluated: Option<Arc<EvaluatedPart>>,
 }
@@ -45,10 +31,10 @@ impl BuiltHostContext {
         };
         for item in named_items(&evaluated, doc, request)? {
             match item {
-                NamedItem::Point(name, at) => self.points.push((vec![name], at)),
-                NamedItem::Line(name, ends) => self.segments.push((vec![name], ends)),
+                NamedItem::Point(name, at) => self.geometry.add_point(vec![name], at),
+                NamedItem::Line(name, ends) => self.geometry.add_segment(vec![name], ends),
                 NamedItem::Curve(name, round, path) => {
-                    self.curves.push((vec![name], round, path));
+                    self.geometry.add_curve(vec![name], round, path);
                 }
             }
         }
@@ -74,7 +60,7 @@ impl BuiltHostContext {
             evaluated,
             part,
             curved: &self.curved_faces,
-            planes: &self.planes,
+            planes: &self.geometry,
         };
         let solved = solver.solve(&request)?;
         Ok(solved.map(|(face, paths)| (request, face, paths)))
@@ -226,19 +212,14 @@ fn apply_sketch3d_command(
             Some((request, face, paths)) => {
                 Sketch3D::add_face_curves(sketches, ids, &request, face, paths)
             }
-            None => {
-                let (bodies, planes) = (&ctx.bodies, &ctx.planes);
-                let context = (
-                    &**bodies,
-                    &**planes,
-                    &*ctx.points,
-                    &*ctx.segments,
-                    &*ctx.curves,
-                );
-                Sketch3D::dispatch_wire_command_with_host(
-                    sketches, params, ids, context, method, request,
-                )
-            }
+            None => Sketch3D::dispatch_wire_command_with_host(
+                sketches,
+                params,
+                ids,
+                &ctx.geometry,
+                method,
+                request,
+            ),
         };
         reply.map_err(|e| DomainError::Validation {
             subject: method.to_owned(),
@@ -274,9 +255,9 @@ fn build_host_context(ws: &mut WorkspaceState, id: DocumentId, method: &str) -> 
 fn collect_work_datums(doc: &PartDocument, evaluated: &EvaluatedPart, ctx: &mut BuiltHostContext) {
     for feature in doc.features().features() {
         match feature.definition().kind() {
-            "work-plane" => push_work_plane(feature, evaluated, &mut ctx.planes),
-            "work-axis" => push_work_axis(feature, evaluated, &mut ctx.segments),
-            "work-point" => push_work_point(feature, evaluated, &mut ctx.points),
+            "work-plane" => push_work_plane(feature, evaluated, &mut ctx.geometry),
+            "work-axis" => push_work_axis(feature, evaluated, &mut ctx.geometry),
+            "work-point" => push_work_point(feature, evaluated, &mut ctx.geometry),
             _ => {}
         }
     }
@@ -287,7 +268,7 @@ type PartFeatureNode = oblikovati_part::AuthoredFeature<oblikovati_part::PartFea
 fn push_work_plane(
     feature: &PartFeatureNode,
     evaluated: &EvaluatedPart,
-    planes: &mut Vec<HostPlaneEntry>,
+    geometry: &mut SpatialHostGeometry,
 ) {
     let Ok(plane) = evaluated.datum_plane(feature.id()) else {
         return;
@@ -297,13 +278,14 @@ fn push_work_plane(
         feature.name().to_owned(),
         format!("plane/{}", feature.id().0),
     ];
-    planes.push((aliases, 0, [r.origin, r.x_axis, r.y_axis, plane.normal()]));
+    let frame = [r.origin, r.x_axis, r.y_axis, plane.normal()];
+    geometry.add_plane(aliases, 0, frame);
 }
 
 fn push_work_axis(
     feature: &PartFeatureNode,
     evaluated: &EvaluatedPart,
-    segments: &mut Vec<HostSegmentEntry>,
+    geometry: &mut SpatialHostGeometry,
 ) {
     let Ok(axis) = evaluated.datum_axis(feature.id()) else {
         return;
@@ -315,13 +297,13 @@ fn push_work_axis(
         format!("axis/{}", feature.id().0),
         format!("axis:{}", feature.id().0),
     ];
-    segments.push((aliases, [o, b]));
+    geometry.add_segment(aliases, [o, b]);
 }
 
 fn push_work_point(
     feature: &PartFeatureNode,
     evaluated: &EvaluatedPart,
-    points: &mut Vec<HostPointEntry>,
+    geometry: &mut SpatialHostGeometry,
 ) {
     let Ok(pt) = evaluated.datum_point(feature.id()) else {
         return;
@@ -331,7 +313,7 @@ fn push_work_point(
         format!("point/{}", feature.id().0),
         format!("point:{}", feature.id().0),
     ];
-    points.push((aliases, pt));
+    geometry.add_point(aliases, pt);
 }
 
 fn collect_body_faces(
@@ -350,38 +332,27 @@ fn collect_body_faces(
             face_ordinal += 1;
         }
         let source = Arc::clone(evaluated);
-        let outline: HostOutline = Rc::new(move |direction| {
+        let outline = move |direction| {
             let curves = source.body_outline(body, direction);
             curves.map_err(|cause| cause.to_string())
-        });
-        let name = shown_body_name(&rows, evaluated, body.0, body_idx);
-        ctx.bodies.push((name, keys, outline));
+        };
+        // The rows have the order of the slots. A key of the feature is always its first body.
+        let name = rows.get(body_idx).map(|row| row.name.clone());
+        let name = name.unwrap_or_else(|| format!("Solid{}", body_idx + 1));
+        ctx.geometry.add_body(name, keys, outline);
     }
 }
 
 fn append_face(evaluated: &EvaluatedPart, key: &[u8], ordinal: usize, ctx: &mut BuiltHostContext) {
     let aliases = face_aliases(key, ordinal);
     match evaluated.planar_face_frame(key) {
-        Some(frame) => ctx.planes.push((aliases, ordinal, frame)),
+        Some(frame) => ctx.geometry.add_plane(aliases, ordinal, frame),
         None => ctx.curved_faces.push(CurvedFace {
             aliases,
             ordinal,
             key: key.to_vec(),
         }),
     }
-}
-
-/// The name of the body in the browser and in `body.list`.
-fn shown_body_name(
-    rows: &[BodyInfo],
-    evaluated: &EvaluatedPart,
-    feature_id: oblikovati_foundation::DatumFeatureId,
-    body_idx: usize,
-) -> String {
-    let key = evaluated.body_reference_key(feature_id).ok();
-    let key = key.map(|key| hex_key(&key));
-    let row = rows.iter().find(|row| Some(&row.key) == key.as_ref());
-    row.map_or_else(|| format!("Solid{}", body_idx + 1), |row| row.name.clone())
 }
 
 fn face_aliases(key: &[u8], face_ordinal: usize) -> Vec<String> {
