@@ -14,31 +14,37 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         value: &GuiDimensionValue,
     ) -> Result<(), String> {
-        let mut rows = self.frame.annotations.iter();
-        let label = rows.find_map(|row| match row {
-            SketchAnnotation::Dimension(label)
-                if (label.sketch, label.constraint) == (value.sketch, value.constraint) =>
-            {
-                Some(label)
-            }
-            _ => None,
-        });
-        let (sketch, constraint) = (value.sketch, value.constraint);
-        let label = label.ok_or_else(|| {
-            format!("dimension {constraint}: expected a dimension of sketch {sketch}")
-        })?;
-        if label.driven {
-            let name = &label.parameter;
-            return Err(format!("dimension {name}: expected a driving dimension"));
-        }
+        let name = self.driving_parameter(value)?;
         let change = ParameterSetArgs {
-            name: label.parameter.clone(),
+            name,
             expression: value.expression.clone(),
             ..Default::default()
         };
         self.in_one_step("Edit Dimension", |rt| rt.set_evaluated_size(&change))?;
         self.status_message = format!("{} = {}", change.name, change.expression);
         Ok(())
+    }
+
+    /// The parameter behind the label that the user edits.
+    fn driving_parameter(&self, value: &GuiDimensionValue) -> Result<String, String> {
+        let (sketch, constraint) = (value.sketch, value.constraint);
+        let mut rows = self.frame.annotations.iter();
+        let label = rows.find_map(|row| match row {
+            SketchAnnotation::Dimension(label)
+                if (label.sketch, label.constraint) == (sketch, constraint) =>
+            {
+                Some(label)
+            }
+            _ => None,
+        });
+        let label = label.ok_or_else(|| {
+            format!("dimension {constraint}: expected a dimension of sketch {sketch}")
+        })?;
+        let name = &label.parameter;
+        if label.driven {
+            return Err(format!("dimension {name}: expected a driving dimension"));
+        }
+        Ok(name.clone())
     }
 
     /// The API keeps an expression with an unknown name, because the parameter can come later. The

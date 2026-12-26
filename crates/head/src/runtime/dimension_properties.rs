@@ -134,20 +134,14 @@ fn values_of(sheet: &ParameterSheet, parameter: u64) -> Result<GuiDimensionPrope
     let state = sheet.get(parameter);
     let state = state.ok_or_else(|| format!("parameter {parameter}: expected a parameter"))?;
     let size = unit_size(sheet, nominal.dimension);
-    let is_angle = nominal.dimension == Dimension::Angle;
-    let centimeters = if is_angle {
-        1.0
-    } else {
-        size * sheet.units().working_scale()
-    };
     let stored = &state.tolerance;
     Ok(GuiDimensionProperties {
         parameter,
         name: state.name.clone(),
-        is_angle,
+        is_angle: nominal.dimension == Dimension::Angle,
         nominal: sheet.units().to_preferred(nominal),
         unit: sheet.units().preferred_name(nominal.dimension).to_owned(),
-        millimeters: centimeters * MILLIMETERS_PER_CENTIMETER,
+        millimeters: unit_centimeters(sheet, nominal.dimension) * MILLIMETERS_PER_CENTIMETER,
         precision: state.annotations.precision,
         tolerance: Tolerance {
             upper: stored.upper / size,
@@ -158,6 +152,14 @@ fn values_of(sheet: &ParameterSheet, parameter: u64) -> Result<GuiDimensionPrope
         settings: sheet.settings_info()?,
         ..GuiDimensionProperties::default()
     })
+}
+
+/// The length of one preferred unit. An angle has no length, thus its factor is 1.
+fn unit_centimeters(sheet: &ParameterSheet, dimension: Dimension) -> f64 {
+    match dimension {
+        Dimension::Angle => 1.0,
+        _ => unit_size(sheet, dimension) * sheet.units().working_scale(),
+    }
 }
 
 fn apply(sheet: &mut ParameterSheet, change: &GuiDimensionPropertiesChange) -> Result<(), String> {

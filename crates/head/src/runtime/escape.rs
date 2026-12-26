@@ -15,34 +15,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn escape_active_interaction(&mut self) {
-        if self.dismiss_constraint_dialog()
-            || self.close_viewport_menu()
-            || self.cancel_drawing_prompt()
-            || self.cancel_text()
-            || self.cancel_viewport_pick()
-            || self.cancel_base_plane()
-            || self.escape_relationship()
-            || self.close_motion_window()
-            || self.close_pattern_window()
-            || self.close_copy_window()
-            || self.close_simplify()
-            || self.close_analysis()
-            || self.escape_free_move()
-            || self.escape_placement()
-            || self.close_select_other()
-            || self.cancel_label_drag()
-            || self.end_measure()
-            || self.end_spatial_relation()
-            || self.close_spatial_pick_list()
-            || self.end_spatial_marks()
-            || self.close_style_editor()
-            || self.close_table_editor()
-            || self.end_sheet_drag()
-            || self.dismiss_active_domain_panel()
-            || self.end_sheet_command()
-            || self.stop_triad()
-            || self.clear_typed_size()
-            || self.clear_selection_without_tool()
+        if self.escape_question()
+            || self.escape_assembly_window()
+            || self.escape_model_pick()
+            || self.escape_panel_or_sheet()
         {
             return;
         }
@@ -54,6 +30,49 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } else {
             res.prompt
         };
+    }
+
+    /// End what waits for an answer before all other work.
+    fn escape_question(&mut self) -> bool {
+        self.dismiss_constraint_dialog()
+            || self.close_viewport_menu()
+            || self.cancel_drawing_prompt()
+            || self.cancel_text()
+            || self.cancel_viewport_pick()
+            || self.cancel_base_plane()
+    }
+
+    fn escape_assembly_window(&mut self) -> bool {
+        self.escape_relationship()
+            || self.close_motion_window()
+            || self.close_pattern_window()
+            || self.close_copy_window()
+            || self.close_simplify()
+            || self.close_analysis()
+            || self.escape_free_move()
+            || self.escape_placement()
+    }
+
+    /// End a command that takes items from the view.
+    fn escape_model_pick(&mut self) -> bool {
+        self.close_select_other()
+            || self.cancel_label_drag()
+            || self.end_measure()
+            || self.end_spatial_relation()
+            || self.close_spatial_pick_list()
+            || self.end_spatial_marks()
+    }
+
+    /// The selection goes last, thus it stays while a panel or a command is open.
+    fn escape_panel_or_sheet(&mut self) -> bool {
+        self.close_style_editor()
+            || self.close_table_editor()
+            || self.end_sheet_drag()
+            || self.dismiss_active_domain_panel()
+            || self.end_sheet_command()
+            || self.stop_triad()
+            || self.clear_typed_size()
+            || self.clear_selection_without_tool()
     }
 
     /// The items that were selected before a tool started must not keep Cancel from the tool.

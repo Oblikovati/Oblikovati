@@ -182,18 +182,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let adds = mode == ClickMode::Replace && self.measure_takes_second_item();
         let mode = if adds { ClickMode::Toggle } else { mode };
+        self.select_at(pixel, mode)?;
+        self.report_model_selection();
+        Ok(())
+    }
+
+    fn select_at(&mut self, pixel: [i32; 2], mode: ClickMode) -> Result<(), String> {
         let item = self.filtered_item_at(pixel)?;
-        let is_face = item
-            .as_ref()
-            .is_some_and(|it| ModelItem::of(it).is_own_face());
+        let read = item.as_deref().map(ModelItem::of);
         // Commands that the keys opened stay open over a selected face (#4099).
+        let is_face = read.is_some_and(|it| it.is_own_face());
         self.shell.resolve_ribbon_model_pick(is_face);
         match item {
             Some(item) => self.select_model_item(item, pixel, mode)?,
             None if mode == ClickMode::Replace => self.leave_component_row(),
             None => {}
         }
-        self.report_model_selection();
         Ok(())
     }
 

@@ -73,20 +73,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         before: &GuiDocumentSettings,
         after: &GuiDocumentSettings,
     ) -> Result<(), String> {
-        let sketch = after
-            .sketch
-            .clone()
-            .filter(|_| after.sketch != before.sketch);
+        let units = (after.units != before.units).then_some(&after.units);
+        let sketch = after.sketch.as_ref();
+        let sketch = sketch.filter(|_| after.sketch != before.sketch);
         let tolerances = after.tolerances.as_ref();
         let tolerances = tolerances.filter(|_| after.tolerances != before.tolerances);
-        if after.units == before.units && sketch.is_none() && tolerances.is_none() {
+        if units.is_none() && sketch.is_none() && tolerances.is_none() {
             return Ok(());
         }
         self.in_one_step("Document Settings", |rt| {
-            if after.units != before.units {
-                rt.call_workspace_json(METHOD_DOCUMENTS_SET_UNITS, &unit_changes(&after.units))?;
+            if let Some(units) = units {
+                rt.call_workspace_json(METHOD_DOCUMENTS_SET_UNITS, &unit_changes(units))?;
             }
-            if let Some(settings) = sketch {
+            if let Some(settings) = sketch.cloned() {
                 let document = document.raw();
                 let args = SetSketchSettingsArgs { document, settings };
                 rt.call_workspace_json(METHOD_DOCUMENT_SET_SKETCH_SETTINGS, &args)?;
