@@ -161,6 +161,58 @@ impl Default for SheetView {
     }
 }
 
+/// One sheet in its window during one frame.
+struct ShownSheet<'a> {
+    drawing: u64,
+    scene: &'a SheetScene,
+    area: WorkspaceArea,
+    placement: SheetPlacement,
+    /// The running command; it works only on the drawing in front.
+    tool: Option<&'a GuiSheetTool>,
+}
+
+impl ShownSheet<'_> {
+    fn drag(&self) -> Option<GuiSheetDrag> {
+        self.tool.and_then(|tool| tool.drag)
+    }
+
+    fn draws_box(&self) -> bool {
+        self.drag() == Some(GuiSheetDrag::Box)
+    }
+
+    /// A click at the pointer, without the text below it.
+    fn pick(&self, ui: &Ui) -> GuiSheetPick {
+        GuiSheetPick {
+            drawing: self.drawing,
+            sheet_mm: self.placement.to_sheet(ui.io().mouse_pos),
+            mm_per_pixel: self.placement.pixels_per_mm.recip(),
+            double_click: ui.is_mouse_double_clicked(MouseButton::Left),
+            from_mm: None,
+            text: None,
+        }
+    }
+
+    fn pick_with_text(&self, ui: &Ui) -> GuiSheetPick {
+        GuiSheetPick {
+            text: text_at(ui, self.placement, self.scene),
+            ..self.pick(ui)
+        }
+    }
+
+    fn paint(&self, ui: &Ui, drawn_box: Option<GuiSheetMark>) {
+        let area = self.area;
+        let list = ui.get_window_draw_list();
+        list.with_clip_rect_intersect([area.left, area.top], [area.right, area.bottom], || {
+            let painter = SheetPainter::new(ui, &list, self.placement);
+            painter.paint(self.scene, self.tool.map_or(&[], |tool| &tool.preview));
+            painter.paint_marks(self.tool.map_or(&[], |tool| &tool.marks));
+            painter.paint_marks(drawn_box.as_slice());
+            let selected = self.tool.map_or("", |tool| &tool.selected_text);
+            painter.paint_selection(self.scene, selected);
+        });
+    }
+}
+
 impl SheetView {
     /// Show the sheet of `drawing` in `area` of the current window, with the clicks on it.
     pub(crate) fn show(
@@ -170,93 +222,87 @@ impl SheetView {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if self.drawing != Some(drawing) {
-            *self = Self::default();
-            self.drawing = Some(drawing);
-        }
+        self.start_drawing(drawing);
         let scene = match state.drawing_sheets.get(&drawing) {
             Some(Ok(scene)) => scene,
             Some(Err(issue)) => return centered_text(ui, area, issue),
             None => return centered_text(ui, area, "The sheet is not ready."),
         };
-        // A command runs only on the drawing in front.
         let tool = (state.document == Some(drawing)).then_some(&state.sheet_tool);
-        if let Some(tool) = tool {
-            self.fit_on_request(tool.fits);
-            if !self.return_on_request(tool.returns) {
-                let none = "Previous View: there is no earlier view";
-                actions.push(GuiShellAction::ViewCommand(GuiViewCommand::Prompt(Some(
-                    none,
-                ))));
-            }
-        }
-        let drag = tool.and_then(|tool| tool.drag);
+        self.follow_view_requests(tool, actions);
         let under_pointer = ui.is_window_hovered() && contains(area, ui.io().mouse_pos);
         if under_pointer {
+            let drag = tool.and_then(|tool| tool.drag);
             let moves = drag.filter(|drag| *drag != GuiSheetDrag::Box);
             self.navigate(ui, (area, scene.size_mm), moves);
         }
-        let placement = self.placement(area, scene.size_mm);
-        let preview = tool.map_or(&[][..], |tool| &tool.preview);
-        let marks = tool.map_or(&[][..], |tool| &tool.marks);
-        let left = MouseButton::Left;
-        let holds = ui.is_mouse_down(left) || ui.is_mouse_released(left);
-        if drag != Some(GuiSheetDrag::Box) || !holds {
-            self.drawn_box.forget();
-        }
-        let drawn = self.drawn_box.mark(placement.to_sheet(ui.io().mouse_pos));
-        let list = ui.get_window_draw_list();
-        list.with_clip_rect_intersect([area.left, area.top], [area.right, area.bottom], || {
-            let painter = SheetPainter::new(ui, &list, placement);
-            painter.paint(scene, preview);
-            painter.paint_marks(marks);
-            painter.paint_marks(drawn.as_slice());
-            painter.paint_selection(scene, tool.map_or("", |tool| &tool.selected_text));
-        });
+        let shown = ShownSheet {
+            drawing,
+            scene,
+            area,
+            placement: self.placement(area, scene.size_mm),
+            tool,
+        };
+        shown.paint(ui, self.follow_drawn_box(ui, &shown));
         // A view can be beside the paper, thus the clicks there count too.
         if under_pointer {
-            let follows = tool.is_some_and(|tool| tool.follows_pointer);
-            self.report_pointer(ui, (placement, drawing, scene), (follows, drag), actions);
+            self.report_pointer(ui, &shown, actions);
         }
+    }
+
+    /// The zoom and the position belong to one drawing.
+    fn start_drawing(&mut self, drawing: u64) {
+        if self.drawing != Some(drawing) {
+            *self = Self::default();
+            self.drawing = Some(drawing);
+        }
+    }
+
+    fn follow_view_requests(
+        &mut self,
+        tool: Option<&GuiSheetTool>,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let Some(tool) = tool else { return };
+        self.fit_on_request(tool.fits);
+        if !self.return_on_request(tool.returns) {
+            let none = "Previous View: there is no earlier view";
+            let prompt = GuiViewCommand::Prompt(Some(none));
+            actions.push(GuiShellAction::ViewCommand(prompt));
+        }
+    }
+
+    /// The box that the user draws now, until the left button is up.
+    fn follow_drawn_box(&mut self, ui: &Ui, shown: &ShownSheet<'_>) -> Option<GuiSheetMark> {
+        let left = MouseButton::Left;
+        let holds = ui.is_mouse_down(left) || ui.is_mouse_released(left);
+        if !shown.draws_box() || !holds {
+            self.drawn_box.forget();
+        }
+        self.drawn_box
+            .mark(shown.placement.to_sheet(ui.io().mouse_pos))
     }
 
     fn report_pointer(
         &mut self,
         ui: &Ui,
-        (placement, drawing, scene): (SheetPlacement, u64, &SheetScene),
-        (follows, drag): (bool, Option<GuiSheetDrag>),
+        shown: &ShownSheet<'_>,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let (takes_clicks, draws_box) = (drag.is_none(), drag == Some(GuiSheetDrag::Box));
         let pointer = ui.io().mouse_pos;
-        let sheet_mm = placement.to_sheet(pointer);
-        let before = std::mem::replace(&mut self.pointer, pointer);
-        if follows && before != pointer {
-            actions.push(GuiShellAction::PointAtSheet(drawing, sheet_mm));
+        let moved = std::mem::replace(&mut self.pointer, pointer) != pointer;
+        if moved && shown.tool.is_some_and(|tool| tool.follows_pointer) {
+            let sheet_mm = shown.placement.to_sheet(pointer);
+            actions.push(GuiShellAction::PointAtSheet(shown.drawing, sheet_mm));
         }
-        let pick = GuiSheetPick {
-            drawing,
-            sheet_mm,
-            mm_per_pixel: placement.pixels_per_mm.recip(),
-            double_click: ui.is_mouse_double_clicked(MouseButton::Left),
-            from_mm: None,
-            text: None,
-        };
-        let text = || text_at(ui, placement, scene);
-        if draws_box {
-            let pick = self.drawn_box.take(ui, pick);
+        if shown.draws_box() {
+            let pick = self.drawn_box.take(ui, shown.pick(ui));
             actions.extend(pick.map(GuiShellAction::PickSheet));
-        } else if takes_clicks && ui.is_mouse_clicked(MouseButton::Left) {
-            actions.push(GuiShellAction::PickSheet(GuiSheetPick {
-                text: text(),
-                ..pick
-            }));
+        } else if shown.drag().is_none() && ui.is_mouse_clicked(MouseButton::Left) {
+            actions.push(GuiShellAction::PickSheet(shown.pick_with_text(ui)));
         }
         if ui.is_mouse_clicked(MouseButton::Right) {
-            actions.push(GuiShellAction::OpenSheetMenu(GuiSheetPick {
-                text: text(),
-                ..pick
-            }));
+            actions.push(GuiShellAction::OpenSheetMenu(shown.pick_with_text(ui)));
         }
     }
 
