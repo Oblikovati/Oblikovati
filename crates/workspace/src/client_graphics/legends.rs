@@ -53,17 +53,20 @@ impl ClientGraphicsStore {
                 placement.0
             ));
         }
-        if !legend.mapper_name.is_empty() && !self.is_known_mapper(&legend.mapper_name) {
+        self.check_legend_colors(legend)
+    }
+
+    /// A legend names a mapper or has its own one.
+    fn check_legend_colors(&self, legend: &ViewportLegendSpec) -> Result<(), String> {
+        let name = &legend.mapper_name;
+        if !name.is_empty() && !self.is_known_mapper(name) {
             return Err(format!(
-                "mapperName {:?}: expected a registered or built-in color mapper",
-                legend.mapper_name
+                "mapperName {name:?}: expected a registered or built-in color mapper"
             ));
         }
         match &legend.mapper {
             Some(mapper) => check_mapper(mapper),
-            None if legend.mapper_name.is_empty() => {
-                Err("no color mapper: expected mapperName or mapper".into())
-            }
+            None if name.is_empty() => Err("no color mapper: expected mapperName or mapper".into()),
             None => Ok(()),
         }
     }

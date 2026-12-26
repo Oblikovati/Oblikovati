@@ -7,8 +7,8 @@ use oblikovati_api::{
     types::{
         CANVAS2_D_SCALAR_GRID, CANVAS2_D_SCHEMATIC_SVG, COLORMAP_CATEGORICAL, COLORMAP_CIVIDIS,
         COLORMAP_COOL_WARM, COLORMAP_PLASMA, COLORMAP_TURBO, COLORMAP_VIRIDIS, MODAL_NAV_SIDEBAR,
-        MODAL_NAV_SINGLE, MODAL_NAV_TABS, MODAL_NAV_WIZARD, PANEL_CANVAS2_D, PANEL_PLOT,
-        PANEL_PROGRESS_BAR, PLOT_SERIES_BAR, PLOT_SERIES_ERROR_BAND, PLOT_SERIES_LINE,
+        MODAL_NAV_SINGLE, MODAL_NAV_TABS, MODAL_NAV_WIZARD, ModalNavigationKind, PANEL_CANVAS2_D,
+        PANEL_PLOT, PANEL_PROGRESS_BAR, PLOT_SERIES_BAR, PLOT_SERIES_ERROR_BAND, PLOT_SERIES_LINE,
         PLOT_SERIES_SCATTER, PLOT_SERIES_STEP,
     },
     wire::{ModalDialogSpec, PanelCanvas2DSpec, PanelControlSpec, PlotSeriesSpec, TaskPanelSpec},
@@ -122,19 +122,7 @@ fn check_canvas(canvas: Option<&PanelCanvas2DSpec>) -> Result<(), String> {
 
 /// Check a modal dialog and select its first page when the add-in selects none.
 pub(super) fn check_modal(by: &str, dialog: &mut ModalDialogSpec) -> Result<(), Error> {
-    let kinds = [
-        MODAL_NAV_SINGLE,
-        MODAL_NAV_SIDEBAR,
-        MODAL_NAV_TABS,
-        MODAL_NAV_WIZARD,
-    ];
-    if !kinds.contains(&dialog.navigation) {
-        let known = kinds.each_ref().map(|kind| kind.0.as_ref());
-        return Err(Error(format!(
-            "{by}: navigation {:?}: expected one of {known:?}",
-            dialog.navigation.0
-        )));
-    }
+    check_navigation(by, &dialog.navigation)?;
     check_controls(by, dialog.controls.as_deref())?;
     let pages = dialog.pages.as_deref().unwrap_or_default();
     for page in pages {
@@ -152,4 +140,21 @@ pub(super) fn check_modal(by: &str, dialog: &mut ModalDialogSpec) -> Result<(), 
             dialog.active_page_id
         ))),
     }
+}
+
+fn check_navigation(by: &str, navigation: &ModalNavigationKind) -> Result<(), Error> {
+    let kinds = [
+        MODAL_NAV_SINGLE,
+        MODAL_NAV_SIDEBAR,
+        MODAL_NAV_TABS,
+        MODAL_NAV_WIZARD,
+    ];
+    if kinds.contains(navigation) {
+        return Ok(());
+    }
+    let known = kinds.each_ref().map(|kind| kind.0.as_ref());
+    Err(Error(format!(
+        "{by}: navigation {:?}: expected one of {known:?}",
+        navigation.0
+    )))
 }

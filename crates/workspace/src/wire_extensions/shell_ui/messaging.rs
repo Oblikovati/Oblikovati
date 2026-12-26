@@ -3,7 +3,10 @@
 //! (#4217, #4423).
 
 use super::panels::{PanelStore, Reply};
-use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
+use crate::{
+    addin_notices::AddInNotice,
+    host::{decode_wire_arguments as decode, encode_wire_reply as encode},
+};
 use oblikovati_api::{Error, types::PROMPT_ALLOW_REMEMBER, wire::*};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -142,6 +145,19 @@ impl PanelStore {
         Ok(())
     }
 
+    /// Close a notice of an add-in that stopped. A person can have answered it before.
+    pub(crate) fn forget_notice(&mut self, notice: &AddInNotice) {
+        self.revision += 1;
+        match notice {
+            AddInNotice::FileDialog(id) => self.specs.file_dialogs.retain(|open| open.id != *id),
+            AddInNotice::Prompt(id) => self.specs.prompts.retain(|open| open.id != *id),
+            AddInNotice::BalloonTip(id) => {
+                self.known_tips.remove(id);
+                self.specs.balloon_tips.retain(|open| open.id != *id);
+            }
+        }
+    }
+
     fn show_prompt(&mut self, request: &[u8]) -> Reply {
         let args: ShowPromptArgs = decode(METHOD_PROMPTS_SHOW, request)?;
         check_prompt(&args)?;
@@ -169,16 +185,7 @@ impl PanelStore {
         answer: String,
         remembered: bool,
     ) -> Result<(), Error> {
-        let mut open = self.specs.prompts.iter();
-        let asked = open
-            .find(|open| open.id == prompt)
-            .ok_or_else(|| Error(format!("prompt {prompt:?}: expected an open prompt")))?;
-        let buttons = asked.buttons.as_deref().unwrap_or_default();
-        if !buttons.contains(&answer) {
-            return Err(Error(format!(
-                "prompt {prompt:?}: answer {answer:?}: expected one of {buttons:?}"
-            )));
-        }
+        let asked = self.asked_prompt(prompt, &answer)?;
         let remembered = remembered && asked.restriction == PROMPT_ALLOW_REMEMBER;
         if remembered {
             let id = prompt.to_owned();
@@ -192,6 +199,21 @@ impl PanelStore {
             remembered,
         });
         Ok(())
+    }
+
+    /// The open prompt that has a button with this answer.
+    fn asked_prompt(&self, prompt: &str, answer: &String) -> Result<&ShowPromptArgs, Error> {
+        let mut open = self.specs.prompts.iter();
+        let asked = open
+            .find(|open| open.id == prompt)
+            .ok_or_else(|| Error(format!("prompt {prompt:?}: expected an open prompt")))?;
+        let buttons = asked.buttons.as_deref().unwrap_or_default();
+        if buttons.contains(answer) {
+            return Ok(asked);
+        }
+        Err(Error(format!(
+            "prompt {prompt:?}: answer {answer:?}: expected one of {buttons:?}"
+        )))
     }
 }
 

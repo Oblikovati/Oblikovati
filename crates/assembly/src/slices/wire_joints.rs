@@ -3,6 +3,7 @@
 
 use crate::{
     document::AssemblyDocument,
+    document_ops::AssemblyWireState,
     eval::ComponentSnapshotRegistry,
     positioning::{
         HEALTHY, JointModel, JointVariable, extras::JointExtras, joint_freedom, joint_variables,
@@ -51,26 +52,14 @@ fn handle_add(
     doc: &mut AssemblyDocument,
     components: &ComponentSnapshotRegistry,
     method: &str,
-    [kind, prefix]: [&str; 2],
+    kind: [&str; 2],
     json: &str,
 ) -> Reply {
     let args: AddJointArgs = decode_json(method, json)?;
-    let state = doc.wire_state();
-    let alike = state.joints.iter().filter(|row| row.type_ == kind);
-    let joint = JointInfo {
-        id: state.next_joint_id,
-        type_: kind.into(),
-        name: format!("{prefix}:{}", alike.count() + 1),
-        a: args.a,
-        b: args.b,
-        flip: args.flip,
-        degrees_of_freedom: joint_freedom(kind),
-        health: HEALTHY.into(),
-        gap: finite(method, "gap", args.gap)?,
-        ..JointInfo::default()
-    };
+    let _ = finite(method, "gap", args.gap)?;
+    let joint = new_joint(doc.wire_state(), kind, args);
     let extras = JointExtras {
-        sequence: state.next_sequence,
+        sequence: doc.wire_state().next_sequence,
         ..JointExtras::default()
     };
     let _ = JointModel::resolve(doc, components, &joint, &extras)?;
@@ -81,6 +70,26 @@ fn handle_add(
         state.joints.push(joint.clone());
     });
     encode_json(&AssemblyJointResult { joint })
+}
+
+fn new_joint(
+    state: &AssemblyWireState,
+    [kind, prefix]: [&str; 2],
+    args: AddJointArgs,
+) -> JointInfo {
+    let alike = state.joints.iter().filter(|row| row.type_ == kind);
+    JointInfo {
+        id: state.next_joint_id,
+        type_: kind.into(),
+        name: format!("{prefix}:{}", alike.count() + 1),
+        a: args.a,
+        b: args.b,
+        flip: args.flip,
+        degrees_of_freedom: joint_freedom(kind),
+        health: HEALTHY.into(),
+        gap: args.gap,
+        ..JointInfo::default()
+    }
 }
 
 fn finite(method: &str, name: &str, value: f64) -> Result<f64, DomainError> {
@@ -172,9 +181,8 @@ fn apply_state(
     extras: &mut JointExtras,
     args: &SetJointStateArgs,
 ) -> Result<(), DomainError> {
-    let method = METHOD_ASSEMBLY_JOINTS_SET_STATE;
     if let Some(gap) = args.gap.as_deref() {
-        joint.gap = finite(method, "gap", *gap)?;
+        joint.gap = finite(METHOD_ASSEMBLY_JOINTS_SET_STATE, "gap", *gap)?;
     }
     if let Some(at) = args.linear_position.as_deref() {
         joint.linear_position = settable(joint, JointVariable::Linear, *at)?;
@@ -185,17 +193,21 @@ fn apply_state(
     if let Some(protected) = args.protected.as_deref() {
         joint.protected = *protected;
     }
+    apply_lock(joint, extras, args);
+    Ok(())
+}
+
+/// A locked joint goes to a position that the user asks for, and is then locked there.
+fn apply_lock(joint: &mut JointInfo, extras: &mut JointExtras, args: &SetJointStateArgs) {
     if let Some(locked) = args.locked.as_deref() {
         joint.locked = *locked;
     }
-    // A locked joint goes to a position that the user asks for, and is then locked there.
     let moves = [&args.gap, &args.linear_position, &args.angular_position];
     if !joint.locked || moves.iter().any(|value| value.is_some()) {
         extras.locked = None;
     }
     let free = joint_freedom(&joint.type_);
     joint.degrees_of_freedom = if joint.locked { 0 } else { free };
-    Ok(())
 }
 
 /// A joint without the motion stays at zero in it, thus only zero is a true position there.
@@ -218,28 +230,39 @@ fn handle_origin(
 ) -> Reply {
     let method = METHOD_ASSEMBLY_JOINTS_SET_ORIGIN;
     let args: SetJointOriginArgs = decode_json(method, json)?;
-    if args.which != 1 && args.which != 2 {
-        return Err(wire_err(
-            method,
-            format!("which in {{1, 2}}, got {}", args.which),
-        ));
-    }
+    let is_second = is_second_side(args.which)?;
     let mode = origin_mode(&args.mode)?;
-    let offsets = match mode {
-        "offset" => [
-            finite(method, "xOffset", args.x_offset)?,
-            finite(method, "yOffset", args.y_offset)?,
-        ],
-        _ => [0.0; 2],
-    };
+    let offsets = origin_offsets(mode, &args)?;
     edit(doc, components, (args.id, method), |joint, extras| {
         let faces = (mode == "betweenTwoFaces").then_some([args.face_a, args.face_b]);
-        extras.origin_faces[usize::from(args.which == 2)] = faces;
+        extras.origin_faces[usize::from(is_second)] = faces;
         // The mode gives the point now, and not the vertex of the window.
-        extras.origin_points[usize::from(args.which == 2)] = None;
-        store_origin(joint, args.which == 2, mode, offsets);
+        extras.origin_points[usize::from(is_second)] = None;
+        store_origin(joint, is_second, mode, offsets);
         Ok(())
     })
+}
+
+fn is_second_side(which: i64) -> Result<bool, DomainError> {
+    match which {
+        1 | 2 => Ok(which == 2),
+        other => Err(wire_err(
+            METHOD_ASSEMBLY_JOINTS_SET_ORIGIN,
+            format!("which in {{1, 2}}, got {other}"),
+        )),
+    }
+}
+
+/// Only an offset origin has distances. The other modes ignore the values of the request.
+fn origin_offsets(mode: &str, args: &SetJointOriginArgs) -> Result<[f64; 2], DomainError> {
+    if mode != "offset" {
+        return Ok([0.0; 2]);
+    }
+    let checked = |name, value| finite(METHOD_ASSEMBLY_JOINTS_SET_ORIGIN, name, value);
+    Ok([
+        checked("xOffset", args.x_offset)?,
+        checked("yOffset", args.y_offset)?,
+    ])
 }
 
 fn origin_mode(raw: &str) -> Result<&'static str, DomainError> {

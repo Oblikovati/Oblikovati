@@ -2,7 +2,10 @@
 //! The options of the person: one record that stays after a restart (#4394).
 
 use crate::{
-    Workspace, host::check_option_values, wire_extensions::DialogMemory,
+    Workspace,
+    host::{check_display_values, check_save_values},
+    shell_state::ShellHostState,
+    wire_extensions::DialogMemory,
     workspace_state::WorkspaceState,
 };
 use oblikovati_api::wire::{
@@ -53,24 +56,35 @@ impl SavedOptions {
         if let Some(sketch) = &self.sketch {
             sketch.validate()?;
         }
-        check_option_values(self.display.as_ref(), self.save.as_ref()).map_err(|cause| cause.0)
+        let display = self.display.as_ref().map_or(Ok(()), check_display_values);
+        let save = || self.save.as_ref().map_or(Ok(()), check_save_values);
+        display.and_then(|()| save()).map_err(|cause| cause.0)
     }
 
-    fn restore(self, state: &mut WorkspaceState) -> Result<(), String> {
+    fn restore(mut self, state: &mut WorkspaceState) -> Result<(), String> {
         self.check()?;
         if let Some(saved) = &self.keymap {
             state.change_keymap(|keymap| keymap.restore_saved(saved))?;
         }
-        let preferences = state.preferences_mut();
-        if let Some((font, icon)) = self.ui_scale {
-            let scale = UiScaleOptions::from_stored(font.unwrap_or(icon), icon)?;
-            preferences.ui_scale = match font {
-                Some(_) => scale,
-                None => scale.with_automatic_font(),
-            };
+        if let Some(factors) = self.ui_scale {
+            state.preferences_mut().ui_scale = ui_scale_of(factors)?;
         }
-        put(&mut state.wire_extensions.panels.memory, self.dialogs);
-        let shell = &mut state.shell;
+        put(
+            &mut state.wire_extensions.panels.memory,
+            self.dialogs.take(),
+        );
+        let display = self.display.take();
+        self.restore_groups(&mut state.shell);
+        let Some(display) = display else {
+            return Ok(());
+        };
+        let theme = display.color_scheme.clone();
+        state.shell.display_options = display;
+        // The theme is last: a theme of an earlier session can be gone.
+        state.preferences_mut().themes.select(&theme).map(|_| ())
+    }
+
+    fn restore_groups(self, shell: &mut ShellHostState) {
         put(&mut shell.general_options, self.general);
         put(&mut shell.display_mode_options, self.new_windows);
         put(&mut shell.sketch_options, self.sketch);
@@ -78,14 +92,16 @@ impl SavedOptions {
         // Options files of 0.171 and before hold `false`, which no chamfer obeyed (#4394).
         shell.part_options.chamfer_flat_corners = true;
         put(&mut shell.save_options, self.save);
-        let Some(display) = self.display else {
-            return Ok(());
-        };
-        let theme = display.color_scheme.clone();
-        shell.display_options = display;
-        // The theme is last: a theme of an earlier session can be gone.
-        state.preferences_mut().themes.select(&theme).map(|_| ())
     }
+}
+
+/// A file without a text factor lets the text follow the icons.
+fn ui_scale_of((font, icon): (Option<f32>, f32)) -> Result<UiScaleOptions, String> {
+    let scale = UiScaleOptions::from_stored(font.unwrap_or(icon), icon)?;
+    Ok(match font {
+        Some(_) => scale,
+        None => scale.with_automatic_font(),
+    })
 }
 
 fn put<T>(place: &mut T, saved: Option<T>) {

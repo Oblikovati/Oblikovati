@@ -34,6 +34,25 @@ pub(crate) struct AddInEventQueue {
     names: BTreeMap<DocumentId, String>,
 }
 
+fn selection_changed(count: usize) -> Value {
+    json!(SelectionChangedEvent {
+        type_: EVENT_SELECTION_CHANGED.into(),
+        count: i64::try_from(count).unwrap_or(i64::MAX),
+    })
+}
+
+fn command_started(command: &str) -> Value {
+    json!(CommandStartedEvent {
+        type_: EVENT_COMMAND_STARTED.into(),
+        command: command.to_owned(),
+    })
+}
+
+/// The contract has no type for this event; the names are those of the first host.
+fn command_ended(command: &str, committed: bool) -> Value {
+    json!({"type": EVENT_COMMAND_ENDED, "command": command, "failed": !committed})
+}
+
 impl AddInEventQueue {
     fn push(&mut self, event: Value) {
         if self.waiting.len() == MAX_WAITING_EVENTS {
@@ -60,37 +79,37 @@ impl AddInEventQueue {
         event: &DomainEvent,
         documents: &BTreeMap<DocumentId, OpenDocument>,
     ) -> Option<Value> {
-        let about = |kind: &str, id: &DocumentId| json!({"type": kind, "document": self.names.get(id), "id": id.raw()});
         Some(match event {
             DomainEvent::DocumentOpened { id, .. } => {
                 let stored = documents.get(id).is_some_and(|open| open.path().is_some());
-                about(opened_event(stored), id)
+                self.document_event(opened_event(stored), id)
             }
-            DomainEvent::DocumentClosed { id, .. } => about(EVENT_DOCUMENT_CLOSED, id),
+            DomainEvent::DocumentClosed { id, .. } => {
+                self.document_event(EVENT_DOCUMENT_CLOSED, id)
+            }
             DomainEvent::ActiveDocumentChanged { current, .. } => {
-                about(EVENT_DOCUMENT_ACTIVATED, current.as_ref()?)
+                self.document_event(EVENT_DOCUMENT_ACTIVATED, current.as_ref()?)
             }
-            DomainEvent::DocumentCommitted { id, .. } => json!(ModelChangedEvent {
-                type_: EVENT_MODEL_CHANGED.into(),
-                document: self.names.get(id).cloned().unwrap_or_default(),
-                changes: 1,
-            }),
-            DomainEvent::SelectionChanged { count } => json!(SelectionChangedEvent {
-                type_: EVENT_SELECTION_CHANGED.into(),
-                count: i64::try_from(*count).unwrap_or(i64::MAX),
-            }),
-            DomainEvent::CommandStarted { command_id } => json!(CommandStartedEvent {
-                type_: EVENT_COMMAND_STARTED.into(),
-                command: command_id.clone(),
-            }),
-            // The contract has no type for this event; the names are those of the first host.
+            DomainEvent::DocumentCommitted { id, .. } => self.model_changed(id),
+            DomainEvent::SelectionChanged { count } => selection_changed(*count),
+            DomainEvent::CommandStarted { command_id } => command_started(command_id),
             DomainEvent::CommandEnded {
                 command_id,
                 committed,
-            } => json!({
-                "type": EVENT_COMMAND_ENDED, "command": command_id, "failed": !committed,
-            }),
+            } => command_ended(command_id, *committed),
             DomainEvent::DownstreamInvalidated { .. } => return None,
+        })
+    }
+
+    fn document_event(&self, kind: &str, id: &DocumentId) -> Value {
+        json!({"type": kind, "document": self.names.get(id), "id": id.raw()})
+    }
+
+    fn model_changed(&self, id: &DocumentId) -> Value {
+        json!(ModelChangedEvent {
+            type_: EVENT_MODEL_CHANGED.into(),
+            document: self.names.get(id).cloned().unwrap_or_default(),
+            changes: 1,
         })
     }
 }

@@ -84,7 +84,7 @@ mod tests {
         ribbon
             .hidden_panels
             .insert((RibbonTab::Model, RibbonPanel::PartExplore));
-        let mut keymap = Keymap::desktop_defaults();
+        let mut keymap = Keymap::desktop_defaults().unwrap();
         keymap.set_chord("edit.undo", "Ctrl+U").unwrap();
         keymap.enable_default_aliases(true);
         let commands = GuiCommandState {

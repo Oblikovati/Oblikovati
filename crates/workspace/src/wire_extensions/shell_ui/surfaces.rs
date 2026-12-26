@@ -216,20 +216,7 @@ fn check_file_dialog(args: &ShowFileDialogArgs) -> Result<(), Error> {
     if args.id.trim().is_empty() {
         return Err(Error(format!("{method}: id is required")));
     }
-    let parts = args.filter.split('|').count();
-    let filters = if args.filter.is_empty() { 0 } else { parts / 2 };
-    if !args.filter.is_empty() && !parts.is_multiple_of(2) {
-        return Err(Error(format!(
-            "{method}: filter {:?}: expected pairs such as \"Meshes (*.stl)|*.stl\"",
-            args.filter
-        )));
-    }
-    let mut patterns = args.filter.split('|').skip(1).step_by(2);
-    if let Some(wrong) = patterns.find(|row| !row.split(';').all(is_file_ending)) {
-        return Err(Error(format!(
-            "{method}: filter pattern {wrong:?}: expected file name ends such as \"*.stl;*.obj\" or \"*.*\""
-        )));
-    }
+    let filters = count_filters(&args.filter)?;
     let index = usize::try_from(args.filter_index).ok();
     if index.is_none_or(|index| index >= filters.max(1)) {
         return Err(Error(format!(
@@ -244,4 +231,25 @@ fn check_file_dialog(args: &ShowFileDialogArgs) -> Result<(), Error> {
         )));
     }
     Ok(())
+}
+
+/// The number of pairs of a name and its patterns. An empty filter has none.
+fn count_filters(filter: &str) -> Result<usize, Error> {
+    let method = METHOD_DIALOGS_SHOW_FILE_DIALOG;
+    if filter.is_empty() {
+        return Ok(0);
+    }
+    let parts = filter.split('|').count();
+    if !parts.is_multiple_of(2) {
+        return Err(Error(format!(
+            "{method}: filter {filter:?}: expected pairs such as \"Meshes (*.stl)|*.stl\""
+        )));
+    }
+    let mut patterns = filter.split('|').skip(1).step_by(2);
+    match patterns.find(|row| !row.split(';').all(is_file_ending)) {
+        Some(wrong) => Err(Error(format!(
+            "{method}: filter pattern {wrong:?}: expected file name ends such as \"*.stl;*.obj\" or \"*.*\""
+        ))),
+        None => Ok(parts / 2),
+    }
 }

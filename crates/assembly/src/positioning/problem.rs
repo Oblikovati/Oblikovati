@@ -27,6 +27,11 @@ pub(crate) struct Problem<'a> {
 }
 
 impl Problem<'_> {
+    pub(crate) fn has(&self, id: RelationId) -> bool {
+        let mut own = self.relations.iter();
+        own.any(|index| self.model.relations[*index].id == id)
+    }
+
     /// Find placements that satisfy the relations, the pins, and the joint limits, from the first
     /// `seeds` start placements. A joint that passes a limit is held there, and the solve starts
     /// again. A pin is a position that the user asked for, thus its motion has no limit.
@@ -176,23 +181,36 @@ fn one_by_one(
     let mut waiting = free.to_vec();
     let mut reached = start.clone();
     while !waiting.is_empty() {
-        let is_next = |body: &u64| {
-            let mut own = relations.iter().filter(|relation| relation.touches(*body));
-            own.any(|relation| relation.bodies().any(|other| !waiting.contains(&other)))
-        };
-        let next = waiting.iter().position(is_next)?;
-        let body = [waiting.remove(next)];
+        let body = waiting.remove(next_in_chain(relations, &waiting)?);
         let is_ready = |relation: &&&Relation| {
             let mut others = relation.bodies();
-            relation.touches(body[0]) && !others.any(|other| waiting.contains(&other))
+            relation.touches(body) && !others.any(|other| waiting.contains(&other))
         };
         let ready: Vec<&Relation> = relations.iter().filter(is_ready).copied().collect();
-        let mut seeds = (0..seeds).map(|index| seed(index, &ready, &reached, &body));
-        reached = seeds.find_map(|seed| System::solve(&ready, &reached, &seed, &body))?;
+        reached = place_one(&ready, &reached, body, seeds)?;
     }
     System::new(relations, &reached, free)
         .holds()
         .then_some(reached)
+}
+
+/// The place in `waiting` of the first component with a relation to one that is placed.
+fn next_in_chain(relations: &[&Relation], waiting: &[u64]) -> Option<usize> {
+    waiting.iter().position(|body| {
+        let mut own = relations.iter().filter(|relation| relation.touches(*body));
+        own.any(|relation| relation.bodies().any(|other| !waiting.contains(&other)))
+    })
+}
+
+fn place_one(
+    ready: &[&Relation],
+    reached: &Placements,
+    body: u64,
+    seeds: usize,
+) -> Option<Placements> {
+    let body = [body];
+    let mut seeds = (0..seeds).map(|index| seed(index, ready, reached, &body));
+    seeds.find_map(|seed| System::solve(ready, reached, &seed, &body))
 }
 
 impl Model {

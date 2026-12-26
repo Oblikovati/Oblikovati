@@ -72,6 +72,13 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// Whether OK in the open panel can change a body. A work feature changes none.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(!workspace.panel_changes_bodies(), "no panel is open");
+    /// ```
     pub fn panel_changes_bodies(&self) -> bool {
         let changes = |kind: PartFeatureKind| !kind.is_datum();
         self.panel_feature_kind().is_some_and(changes)

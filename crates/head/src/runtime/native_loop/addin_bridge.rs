@@ -111,8 +111,8 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
         for event in desktop.workspace_mut().take_addin_events() {
             self.queue_event(&event);
         }
-        let left = self.runtime.take_left_graphics();
-        desktop.workspace_mut().forget_client_graphics(&left);
+        let left = self.runtime.take_leavings();
+        desktop.workspace_mut().forget_addin_leavings(&left);
         let completed = outcome.map_err(|cause| cause.to_string())?;
         for completed in self.earlier.take().into_iter().chain(completed) {
             self.accept(completed)?;

@@ -4,6 +4,7 @@
 //! thread-safe `dispatch`, and the single complete `WorkspaceHost`.
 
 mod addin_events;
+mod addin_notices;
 mod appearance_editing;
 mod body_rows;
 mod chamfer_edge;
@@ -142,6 +143,7 @@ mod workspace_sample_tests;
 #[cfg(test)]
 mod workspace_unit_tests;
 
+pub use addin_notices::AddInLeavings;
 pub use client_graphics::{
     DrawnGraphic, DrawnShape, GraphicsColors, GraphicsCorner, GraphicsOwners, GraphicsPick,
 };
@@ -158,7 +160,6 @@ pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentF
 pub use preferences::ApplicationOptions;
 pub use project::DesignProject;
 pub use session::OpenDocument;
-pub use update_slice::CheckForUpdatesSlice;
 pub use workspace::{CameraState, Workspace, WorkspaceError};
 pub use workspace_addin_panels::AddInPanelRevision;
 pub use workspace_desktop::WorkspaceDisplaySnapshot;

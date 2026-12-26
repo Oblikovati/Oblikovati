@@ -9,7 +9,7 @@ use super::{
 use oblikovati_api::{
     types::{
         INFERENCE_NONE, INFERENCE_POINT, Matrix, Point, PointInferenceKind, TRIAD_FREE,
-        TRIAD_ROTATE, TRIAD_TRANSLATE, TRIAD_TRANSLATE_PLANAR,
+        TRIAD_ROTATE, TRIAD_TRANSLATE, TRIAD_TRANSLATE_PLANAR, TriadMoveType, TriadSegment,
     },
     wire::{
         DragContext, EVENT_MANIPULATOR_DRAG, EVENT_TRIAD_DRAG, ManipulatorDragEvent, TriadDragEvent,
@@ -93,6 +93,15 @@ impl Motion {
     }
 }
 
+fn move_type(segment: TriadSegment) -> TriadMoveType {
+    match part_of(segment) {
+        Part::Origin => TRIAD_FREE,
+        Part::Axis(_) => TRIAD_TRANSLATE,
+        Part::Plane(_) => TRIAD_TRANSLATE_PLANAR,
+        Part::Ring(_) => TRIAD_ROTATE,
+    }
+}
+
 impl Gesture {
     /// Move to the pointer. The transform stays when the view does not give a position.
     fn follow(&mut self, pointer: &DragContext) {
@@ -141,12 +150,7 @@ impl Gesture {
                 type_: EVENT_TRIAD_DRAG.into(),
                 phase,
                 segment: *segment,
-                move_type: match part_of(*segment) {
-                    Part::Origin => TRIAD_FREE,
-                    Part::Axis(_) => TRIAD_TRANSLATE,
-                    Part::Plane(_) => TRIAD_TRANSLATE_PLANAR,
-                    Part::Ring(_) => TRIAD_ROTATE,
-                },
+                move_type: move_type(*segment),
                 delta: self.delta,
                 context,
             }),

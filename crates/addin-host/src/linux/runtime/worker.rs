@@ -67,7 +67,7 @@ pub(super) struct NativeReply {
     pub states: Vec<(String, AddInState)>,
     pub counts: HostBufferCounts,
     /// The graphics of the add-in that this control stopped.
-    pub left: GraphicsOwners<String>,
+    pub left: AddInLeavings,
 }
 pub(super) fn run<W: DispatchWakeup>(
     incoming: Receiver<NativeRequest>,
@@ -99,7 +99,7 @@ pub(super) fn run<W: DispatchWakeup>(
 fn checkpoint(
     registry: &NativeAddInRegistry,
     outcome: Result<NativeCompletion, Error>,
-    left: GraphicsOwners<String>,
+    left: AddInLeavings,
 ) -> NativeReply {
     let ids = registry.registered().unwrap_or_default();
     let catalog = ids

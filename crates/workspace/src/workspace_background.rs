@@ -57,29 +57,36 @@ impl<F: DocumentFiles> Workspace<F> {
         guids: &mut dyn GuidSource,
     ) -> Result<Vec<DocumentId>, WorkspaceError> {
         let front = self.state.session_scalars.active_document;
+        let front = front.unwrap_or(consumer);
         let references = collect_document_references(self.state.require_document(consumer)?);
         let mut components = Vec::new();
         for reference in references {
-            let open = self.state.find_open_by_reference(&reference, folder);
-            let component = match (open, self.existing_component_file(&reference, folder)) {
-                (Some(id), _) => id,
-                (None, Some(path)) => {
-                    let id = match self.open_document(&path, version, guids) {
-                        Ok(id) => id,
-                        // The sheet names the model of each view that it cannot show.
-                        Err(_) if self.is_drawing(consumer) => continue,
-                        Err(cause) => return Err(cause),
-                    };
-                    self.state
-                        .send_to_background(id, front.unwrap_or(consumer))?;
-                    id
-                }
-                (None, None) => continue,
-            };
-            components.push(component);
+            if let Some(open) = self.state.find_open_by_reference(&reference, folder) {
+                components.push(open);
+            } else if let Some(path) = self.existing_component_file(&reference, folder) {
+                let opened = self.open_document(&path, version, guids);
+                components.extend(self.keep_behind(opened, front, consumer)?);
+            }
         }
         self.state.relink_document_references(consumer);
         Ok(components)
+    }
+
+    /// A sheet names the model of each view that it cannot show, thus a drawing opens without it.
+    fn keep_behind(
+        &mut self,
+        opened: Result<DocumentId, WorkspaceError>,
+        front: DocumentId,
+        consumer: DocumentId,
+    ) -> Result<Option<DocumentId>, WorkspaceError> {
+        match opened {
+            Ok(id) => {
+                self.state.send_to_background(id, front)?;
+                Ok(Some(id))
+            }
+            Err(_) if self.is_drawing(consumer) => Ok(None),
+            Err(cause) => Err(cause),
+        }
     }
 
     fn is_drawing(&self, id: DocumentId) -> bool {

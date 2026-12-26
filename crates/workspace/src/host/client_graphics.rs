@@ -48,44 +48,52 @@ fn active_view(ws: &WorkspaceState, method: &str) -> Result<DocumentId, Error> {
 }
 
 fn in_document(ws: &mut WorkspaceState, id: DocumentId, method: &str, request: &[u8]) -> Reply {
+    let store = &ws.client_graphics;
+    match method {
+        METHOD_CLIENT_GRAPHICS_SET => set_group(ws, id, request),
+        METHOD_CLIENT_GRAPHICS_LIST => encode_wire_reply(&ListClientGraphicsResult {
+            groups: Some(store.group_list(id)),
+        }),
+        METHOD_CLIENT_GRAPHICS_LIST_LEGENDS => encode_wire_reply(&ListViewportLegendsResult {
+            legends: Some(store.legend_list(id)),
+        }),
+        _ => {
+            let done = change_graphics(ws, id, method, request)?;
+            done.map_err(|cause| Error(format!("{method}: {cause}")))?;
+            ok_reply()
+        }
+    }
+}
+
+/// The outer error is a request that has the wrong shape, and the inner one a refused change.
+fn change_graphics(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+    method: &str,
+    request: &[u8],
+) -> Result<Result<(), String>, Error> {
     let store = &mut ws.client_graphics;
-    let done = match method {
-        METHOD_CLIENT_GRAPHICS_SET => return set_group(ws, id, request),
-        METHOD_CLIENT_GRAPHICS_LIST => {
-            return encode_wire_reply(&ListClientGraphicsResult {
-                groups: Some(store.group_list(id)),
-            });
-        }
-        METHOD_CLIENT_GRAPHICS_LIST_LEGENDS => {
-            return encode_wire_reply(&ListViewportLegendsResult {
-                legends: Some(store.legend_list(id)),
-            });
-        }
-        METHOD_INTERACTION_GRAPHICS_UPDATE => update_interaction(ws, id, request)?,
-        METHOD_INTERACTION_GRAPHICS_CLEAR => {
-            store.clear_interaction(id);
-            Ok(())
-        }
+    match method {
+        METHOD_INTERACTION_GRAPHICS_UPDATE => return update_interaction(ws, id, request),
+        METHOD_INTERACTION_GRAPHICS_CLEAR => store.clear_interaction(id),
         METHOD_CLIENT_GRAPHICS_DELETE => {
             let args: DeleteClientGraphicsArgs = decode(method, request)?;
             store.delete_group(id, &args.client_id);
-            Ok(())
         }
         METHOD_CLIENT_GRAPHICS_SET_LEGEND => {
             let args: SetViewportLegendArgs = decode(method, request)?;
-            store.set_legend(id, args.legend)
+            return Ok(store.set_legend(id, args.legend));
         }
         METHOD_CLIENT_GRAPHICS_DELETE_LEGEND => {
             let args: DeleteViewportLegendArgs = decode(method, request)?;
-            store.delete_legend(id, &args.id)
+            return Ok(store.delete_legend(id, &args.id));
         }
         METHOD_CLIENT_GRAPHICS_SET_VISIBLE | METHOD_CLIENT_GRAPHICS_UPDATE_SCALARS => {
-            change_group(ws, id, method, request)?
+            return change_group(ws, id, method, request);
         }
-        _ => change_node(ws, id, method, request)?,
-    };
-    done.map_err(|cause| Error(format!("{method}: {cause}")))?;
-    ok_reply()
+        _ => return change_node(ws, id, method, request),
+    }
+    Ok(Ok(()))
 }
 
 fn set_group(ws: &mut WorkspaceState, id: DocumentId, request: &[u8]) -> Reply {

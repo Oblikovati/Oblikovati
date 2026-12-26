@@ -121,9 +121,8 @@ impl<W: DispatchWakeup> AddInTransport for PeerCaller<W> {
     ) -> Result<Vec<u8>, Error> {
         if method != METHOD_ADD_INS_CALL_AUTOMATION {
             let reply = self.queued.call(method, request)?;
-            if let Some(owner) = addin {
-                self.routes.surfaces.note(owner, method, request);
-            }
+            let call = (request, reply.as_slice());
+            self.routes.surfaces.note(addin, method, call);
             return Ok(reply);
         }
         let args: CallAddInAutomationArgs = decode_wire_arguments(method, request)?;

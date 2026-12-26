@@ -11,7 +11,7 @@ use super::{
 };
 use oblikovati_addin_host::{NativeAddInRuntime, NativeCompletion};
 use oblikovati_api::{Error, client::Caller, wire::METHOD_ADD_INS_CALL_AUTOMATION};
-use oblikovati_workspace::{DispatchWakeup, GraphicsOwners};
+use oblikovati_workspace::{AddInLeavings, DispatchWakeup};
 use std::cell::{Cell, RefCell};
 
 /// The outcome of one native control.
@@ -61,12 +61,9 @@ impl<W: DispatchWakeup + 'static> ProgramControls for BorrowedRuntime<'_, W> {
         runtime.wait(&desktop).and_then(encode)
     }
 
-    fn take_left_graphics(&self) -> GraphicsOwners<String> {
+    fn take_leavings(&self) -> AddInLeavings {
         let runtime = self.runtime.try_borrow_mut();
-        runtime.map_or_else(
-            |_| GraphicsOwners::default(),
-            |mut one| one.take_left_graphics(),
-        )
+        runtime.map_or_else(|_| AddInLeavings::default(), |mut one| one.take_leavings())
     }
 
     fn catalog(&self) -> Option<AddInCatalog> {

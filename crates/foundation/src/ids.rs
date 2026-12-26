@@ -15,6 +15,10 @@ macro_rules! define_typed_id {
         pub struct $name(NonZeroU64);
 
         impl $name {
+            /// The largest identifier. No counter reaches it, thus it can mark a value that is
+            /// never stored. Example: `DocumentId::MAX.raw() == u64::MAX`.
+            pub const MAX: Self = Self(NonZeroU64::MAX);
+
             /// Construct a validated non-zero identifier.
             pub fn new(raw: u64) -> Result<Self, DomainError> {
                 NonZeroU64::new(raw)

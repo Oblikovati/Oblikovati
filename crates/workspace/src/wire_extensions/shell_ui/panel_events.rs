@@ -83,36 +83,46 @@ impl PanelStore {
 
     fn answer_dialog(&mut self, event: AddInPanelEvent) -> Result<(), Error> {
         match event {
-            AddInPanelEvent::TaskPanelApplied { panel } => {
-                named(&mut self.specs.task_panels, BY_USER, &panel)?;
-                self.tell(TaskPanelAppliedEvent {
-                    type_: EVENT_TASK_PANEL_APPLIED.into(),
-                    id: panel,
-                });
-            }
+            AddInPanelEvent::TaskPanelApplied { panel } => self.apply_task_panel(panel),
             AddInPanelEvent::TaskPanelClosed { panel, accepted } => {
-                remove(&mut self.specs.task_panels, BY_USER, &panel)?;
-                self.tell(TaskPanelClosedEvent {
-                    type_: EVENT_TASK_PANEL_CLOSED.into(),
-                    id: panel,
-                    accepted,
-                });
+                self.close_task_panel(panel, accepted)
             }
             AddInPanelEvent::ModalAction {
                 dialog,
                 action,
                 page,
-            } => self.modal_action(dialog, action, page)?,
-            AddInPanelEvent::ModalClosed { dialog, accepted } => {
-                remove(&mut self.specs.modals, BY_USER, &dialog)?;
-                self.tell(ModalDialogClosedEvent {
-                    type_: EVENT_MODAL_DIALOG_CLOSED.into(),
-                    id: dialog,
-                    accepted,
-                });
-            }
-            other => self.answer_notice(other)?,
+            } => self.modal_action(dialog, action, page),
+            AddInPanelEvent::ModalClosed { dialog, accepted } => self.close_modal(dialog, accepted),
+            other => self.answer_notice(other),
         }
+    }
+
+    fn apply_task_panel(&mut self, panel: String) -> Result<(), Error> {
+        named(&mut self.specs.task_panels, BY_USER, &panel)?;
+        self.tell(TaskPanelAppliedEvent {
+            type_: EVENT_TASK_PANEL_APPLIED.into(),
+            id: panel,
+        });
+        Ok(())
+    }
+
+    fn close_task_panel(&mut self, panel: String, accepted: bool) -> Result<(), Error> {
+        remove(&mut self.specs.task_panels, BY_USER, &panel)?;
+        self.tell(TaskPanelClosedEvent {
+            type_: EVENT_TASK_PANEL_CLOSED.into(),
+            id: panel,
+            accepted,
+        });
+        Ok(())
+    }
+
+    fn close_modal(&mut self, dialog: String, accepted: bool) -> Result<(), Error> {
+        remove(&mut self.specs.modals, BY_USER, &dialog)?;
+        self.tell(ModalDialogClosedEvent {
+            type_: EVENT_MODAL_DIALOG_CLOSED.into(),
+            id: dialog,
+            accepted,
+        });
         Ok(())
     }
 
@@ -125,14 +135,7 @@ impl PanelStore {
             } => self.answer_prompt(&prompt, answer, remembered),
             AddInPanelEvent::FilesChosen { dialog, paths } => self.choose_files(dialog, paths),
             AddInPanelEvent::ProgressCancelled { bar } => self.cancel_progress(bar),
-            AddInPanelEvent::BalloonTipClicked { tip } => {
-                self.close_balloon_tip(&tip)?;
-                self.tell(BalloonTipClickedEvent {
-                    type_: EVENT_BALLOON_TIP_CLICKED.into(),
-                    id: tip,
-                });
-                Ok(())
-            }
+            AddInPanelEvent::BalloonTipClicked { tip } => self.click_balloon_tip(tip),
             AddInPanelEvent::BalloonTipClosed { tip, suppressed } => {
                 self.close_balloon_tip(&tip)?;
                 if suppressed {
@@ -146,6 +149,15 @@ impl PanelStore {
             }
             other => self.answer_surface(other),
         }
+    }
+
+    fn click_balloon_tip(&mut self, tip: String) -> Result<(), Error> {
+        self.close_balloon_tip(&tip)?;
+        self.tell(BalloonTipClickedEvent {
+            type_: EVENT_BALLOON_TIP_CLICKED.into(),
+            id: tip,
+        });
+        Ok(())
     }
 
     fn answer_surface(&mut self, event: AddInPanelEvent) -> Result<(), Error> {

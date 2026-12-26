@@ -44,45 +44,32 @@ fn fields<T: Serialize>(view: &T) -> Result<Map<String, Value>, Error> {
 const CUBE_SIZES: std::ops::RangeInclusive<i64> = 60..=400;
 const MOST_OLD_VERSIONS: i64 = 100;
 
-/// Check the values of the display group and of the save group.
+/// Check the values of the display group.
 ///
 /// # Errors
 /// Returns the name, the value, and the values that the application supports.
-pub(crate) fn check_option_values(
-    display: Option<&DisplayOptionsView>,
-    save: Option<&SaveOptionsView>,
-) -> Result<(), Error> {
-    if let Some(display) = display {
-        let size = display.cube_size_px;
-        within(
-            "cubeSizePx",
-            size,
-            size == 0 || CUBE_SIZES.contains(&size),
-            "0 or 60 to 400",
-        )?;
-        let corner = display.cube_corner;
-        within("cubeCorner", corner, (0..4).contains(&corner), "0 to 3")?;
-        let opacity = display.cube_inactive_opacity;
-        within(
-            "cubeInactiveOpacity",
-            opacity,
-            (0.0..=1.0).contains(&opacity),
-            "0 to 1",
-        )?;
-    }
-    if let Some(save) = save {
-        let count = save.old_versions_to_keep;
-        let known = (0..=MOST_OLD_VERSIONS).contains(&count);
-        within("oldVersionsToKeep", count, known, "0 to 100")?;
-        let none = save.thumbnail == THUMBNAIL_NONE;
-        within(
-            "thumbnail",
-            save.thumbnail.0,
-            none,
-            "none; the picture comes from the Preview page",
-        )?;
-    }
-    Ok(())
+pub(crate) fn check_display_values(display: &DisplayOptionsView) -> Result<(), Error> {
+    let size = display.cube_size_px;
+    let is_size = size == 0 || CUBE_SIZES.contains(&size);
+    within("cubeSizePx", size, is_size, "0 or 60 to 400")?;
+    let corner = display.cube_corner;
+    within("cubeCorner", corner, (0..4).contains(&corner), "0 to 3")?;
+    let opacity = display.cube_inactive_opacity;
+    let is_part = (0.0..=1.0).contains(&opacity);
+    within("cubeInactiveOpacity", opacity, is_part, "0 to 1")
+}
+
+/// Check the values of the save group.
+///
+/// # Errors
+/// Returns the name, the value, and the values that the application supports.
+pub(crate) fn check_save_values(save: &SaveOptionsView) -> Result<(), Error> {
+    let count = save.old_versions_to_keep;
+    let is_count = (0..=MOST_OLD_VERSIONS).contains(&count);
+    within("oldVersionsToKeep", count, is_count, "0 to 100")?;
+    let is_none = save.thumbnail == THUMBNAIL_NONE;
+    let expected = "none; the picture comes from the Preview page";
+    within("thumbnail", save.thumbnail.0, is_none, expected)
 }
 
 fn within(

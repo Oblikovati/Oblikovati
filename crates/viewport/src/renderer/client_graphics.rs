@@ -75,39 +75,51 @@ fn build(viewer: &V3dViewer, graphic: &ViewportGraphic) -> Result<SketchStructur
     }
     let group = structure.0.new_group().map_err(|cause| cause.to_string())?;
     match &graphic.shape {
-        Shape::Triangles(all) => {
-            let paint = Paint::of(all.as_flattened());
-            let aspect = paint.shaded_aspect()?;
-            bring_forward(&*aspect, graphic.priority);
-            group.set_group_primitives_aspect(&aspect.cast());
-            group.add_primitive_array(&arrays::triangles(all, &paint)?.cast(), true);
-        }
+        Shape::Triangles(all) => add_triangles(&group, all, graphic.priority)?,
         Shape::Lines {
             segments,
             pattern,
             width,
-        } => {
-            let paint = Paint::of(segments.as_flattened());
-            let aspect = line_aspect(&paint, *pattern, *width)?;
-            bring_forward(&aspect, graphic.priority);
-            let aspect = Handle::new(aspect);
-            group.set_group_primitives_aspect(&aspect.cast());
-            group.add_primitive_array(&arrays::segments(segments, &paint)?.cast(), true);
-        }
+        } => add_lines(&group, segments, (*pattern, *width), graphic.priority)?,
         Shape::Points { points, mark, size } => marks::add_points(&group, points, *mark, *size)?,
         Shape::Label {
             at,
             text,
             size,
             boxed,
-        } => add_label(
-            &group,
-            at,
-            text,
-            [*size as f32, f32::from(u8::from(*boxed))],
-        )?,
+        } => {
+            let boxed = f32::from(u8::from(*boxed));
+            add_label(&group, at, text, [*size as f32, boxed])?;
+        }
     }
     Ok(structure)
+}
+
+fn add_triangles(
+    group: &Handle<dyn Graphic3dGroup>,
+    all: &[[ViewportCorner; 3]],
+    priority: i64,
+) -> Result<(), String> {
+    let paint = Paint::of(all.as_flattened());
+    let aspect = paint.shaded_aspect()?;
+    bring_forward(&*aspect, priority);
+    group.set_group_primitives_aspect(&aspect.cast());
+    group.add_primitive_array(&arrays::triangles(all, &paint)?.cast(), true);
+    Ok(())
+}
+
+fn add_lines(
+    group: &Handle<dyn Graphic3dGroup>,
+    segments: &[[ViewportCorner; 2]],
+    (pattern, width): (ViewportLinePattern, f64),
+    priority: i64,
+) -> Result<(), String> {
+    let paint = Paint::of(segments.as_flattened());
+    let aspect = line_aspect(&paint, pattern, width)?;
+    bring_forward(&aspect, priority);
+    group.set_group_primitives_aspect(&Handle::new(aspect).cast());
+    group.add_primitive_array(&arrays::segments(segments, &paint)?.cast(), true);
+    Ok(())
 }
 
 /// A client usually puts a graphic exactly on a face, thus the graphic must win at equal depth.

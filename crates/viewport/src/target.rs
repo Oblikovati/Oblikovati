@@ -18,7 +18,7 @@ impl ViewTarget {
     ///
     /// The renderer can keep the native handle until it closes, and its release does not flush
     /// the connection. Thus a closed drawing window stayed on the screen (#4421). Windows and
-    /// macOS remove the window when the owner drops it.
+    /// macOS remove the window when the owner drops it. Example: `target.retire()`.
     pub fn retire(self) {
         #[cfg(target_os = "linux")]
         if let Self::Native(window) = &self {

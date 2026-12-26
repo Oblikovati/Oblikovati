@@ -9,7 +9,9 @@ use crate::{
     positioning::vector::{dot, minus, plus},
     tolerances::{POSITION_ANGLE_TOL, POSITION_LENGTH_TOL},
 };
-use oblikovati_foundation::{Document, DocumentId, DocumentSketchId, RecipeIdAllocator};
+use oblikovati_foundation::{
+    Document, DocumentId, DocumentSketchId, DomainError, RecipeIdAllocator,
+};
 use oblikovati_parameters::ParameterSheet;
 use oblikovati_part::PartDocument;
 use oblikovati_sketch::{Sketch2D, Sketch3D, SketchEntityId, SketchPlane};
@@ -58,17 +60,7 @@ impl SketchSource {
                 distance,
                 reversed,
                 ..
-            } => {
-                let direction = if *reversed { "negative" } else { "positive" };
-                let args = json!({
-                    "profileIndex": profile_index,
-                    "distance": cm(*distance),
-                    "direction": direction,
-                });
-                let (part, sketch) = self.part(self.geometry.clone())?;
-                let args = on_sketch(args, &part, sketch)?;
-                evaluated(part, "extrude", args)
-            }
+            } => self.extruded(*profile_index, *distance, *reversed),
             StoredAssemblyFeatureOp::Revolve {
                 profile_index,
                 origin,
@@ -84,6 +76,18 @@ impl SketchSource {
             } => self.swept(*profile_index, path, *twist),
             _ => Err("expected an extrusion, a revolution, or a sweep of a sketch".into()),
         }
+    }
+
+    fn extruded(&self, profile: i64, distance: f64, reversed: bool) -> ToolBuild {
+        let direction = if reversed { "negative" } else { "positive" };
+        let args = json!({
+            "profileIndex": profile,
+            "distance": cm(distance),
+            "direction": direction,
+        });
+        let (part, sketch) = self.part(self.geometry.clone())?;
+        let args = on_sketch(args, &part, sketch)?;
+        evaluated(part, "extrude", args)
     }
 
     /// The axis of a part feature is a line of its sketch, thus the copy gets that line.
@@ -120,23 +124,7 @@ impl SketchSource {
 
     fn swept(&self, profile: i64, path: &[[f64; 3]], twist: f64) -> ToolBuild {
         let (mut part, sketch) = self.part(self.geometry.clone())?;
-        let path = part.edit_spatial_sketches(|sketches, _, ids| {
-            let id = DocumentSketchId(ids.allocate()?);
-            let points = path
-                .iter()
-                .map(|at| Ok((SketchEntityId(ids.allocate()?), *at)));
-            let points = points.collect::<Result<Vec<_>, oblikovati_foundation::DomainError>>()?;
-            let mut lines = Vec::with_capacity(points.len());
-            for pair in points.windows(2) {
-                lines.push((SketchEntityId(ids.allocate()?), [pair[0].0, pair[1].0]));
-            }
-            let made = Sketch3D::from_point_line_coords(id, None, points, lines);
-            let made = made.map_err(|cause| path_error(path, cause))?;
-            let added = sketches.add_spatial(made);
-            added.map_err(|cause| path_error(path, cause))?;
-            Ok(id)
-        });
-        let path = path.map_err(text)?;
+        let path = add_path(&mut part, path).map_err(text)?;
         let mut args = json!({
             "profileIndex": profile,
             "pathSketchIndex": part.sketches().path_index(path).map_err(text)?,
@@ -160,8 +148,28 @@ impl SketchSource {
     }
 }
 
-fn path_error(path: &[[f64; 3]], cause: impl ToString) -> oblikovati_foundation::DomainError {
-    oblikovati_foundation::DomainError::Validation {
+/// The path of a sweep as a spatial sketch with one line between each two points.
+fn add_path(part: &mut PartDocument, path: &[[f64; 3]]) -> Result<DocumentSketchId, DomainError> {
+    part.edit_spatial_sketches(|sketches, _, ids| {
+        let id = DocumentSketchId(ids.allocate()?);
+        let points = path
+            .iter()
+            .map(|at| Ok((SketchEntityId(ids.allocate()?), *at)));
+        let points = points.collect::<Result<Vec<_>, DomainError>>()?;
+        let mut lines = Vec::with_capacity(points.len());
+        for pair in points.windows(2) {
+            lines.push((SketchEntityId(ids.allocate()?), [pair[0].0, pair[1].0]));
+        }
+        let made = Sketch3D::from_point_line_coords(id, None, points, lines);
+        let made = made.map_err(|cause| path_error(path, cause))?;
+        let added = sketches.add_spatial(made);
+        added.map_err(|cause| path_error(path, cause))?;
+        Ok(id)
+    })
+}
+
+fn path_error(path: &[[f64; 3]], cause: impl ToString) -> DomainError {
+    DomainError::Validation {
         subject: format!("sweep path {path:?}"),
         expected: cause.to_string(),
     }

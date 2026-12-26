@@ -15,8 +15,7 @@ impl Viewport {
             scene.validate()?;
         }
         let next = next_generation(self.scene)?;
-        let render = self.render.as_mut().expect("live view");
-        if !render.set_look(scene, look)? {
+        if !self.live_mut()?.set_look(scene, look)? {
             return Ok(false);
         }
         self.scene = next;

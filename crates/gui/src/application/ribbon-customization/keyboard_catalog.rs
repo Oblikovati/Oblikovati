@@ -294,7 +294,9 @@ mod tests {
     }
     #[test]
     fn filters_and_clipboard_use_real_catalog_values() {
-        let bindings = oblikovati_command_core::Keymap::desktop_defaults().catalog();
+        let bindings = oblikovati_command_core::Keymap::desktop_defaults()
+            .unwrap()
+            .catalog();
         assert_eq!(filtered(&bindings, "home", 2, 1).len(), 1);
         assert!(filtered(&bindings, "home", 1, 1).is_empty());
         // F8 and F9 of a 2D sketch, and F8 and F9 of a 3D sketch (#4431).
@@ -316,7 +318,7 @@ mod tests {
     }
     #[test]
     fn binding_edits_are_staged_and_acknowledged_by_owner_state() {
-        let original = oblikovati_command_core::Keymap::desktop_defaults();
+        let original = oblikovati_command_core::Keymap::desktop_defaults().unwrap();
         let mut dialog = RibbonCustomization::default();
         dialog.open.set_open(true);
         let mut state = crate::GuiCommandState {
@@ -345,7 +347,7 @@ mod tests {
     }
     #[test]
     fn a_binding_edit_changes_the_shortcut_and_the_alias() {
-        let mut original = oblikovati_command_core::Keymap::desktop_defaults();
+        let mut original = oblikovati_command_core::Keymap::desktop_defaults().unwrap();
         original.set_alias("view.pan", "move").unwrap();
         let mut dialog = RibbonCustomization {
             keyboard_draft: Some(original),
@@ -360,7 +362,7 @@ mod tests {
     }
     #[test]
     fn concurrent_keymap_change_refuses_to_submit_stale_draft() {
-        let original = oblikovati_command_core::Keymap::desktop_defaults();
+        let original = oblikovati_command_core::Keymap::desktop_defaults().unwrap();
         let mut state = crate::GuiCommandState {
             keymap: Some(original.clone().into()),
             ..Default::default()

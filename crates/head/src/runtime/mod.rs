@@ -191,12 +191,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Self {
         Self {
             current_camera: scene_upload::build_viewport_camera(workspace.camera()),
+            status_message: workspace.startup_status(),
             workspace,
             guids: DesktopGuidSource::default(),
             version,
             shell,
             current_scene: scene_upload::empty_viewport_scene(),
-            status_message: "Ready".into(),
             updater,
             assembly_viewport: Default::default(),
             drawing_canvas: Default::default(),

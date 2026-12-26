@@ -27,6 +27,22 @@ const LIT_COLOR: [f32; 4] = [1., 1., 1., 1.];
 /// The length of the line that shows the direction of a handle, in pixels.
 const DIRECTION_PIXELS: f64 = 40.;
 
+/// One line along each axis of the model, with `at` in the middle.
+fn cross(at: [f64; 3], half: f64) -> [Vec<[f64; 3]>; 3] {
+    [0, 1, 2].map(|axis| {
+        let mut arm = [0.; 3];
+        arm[axis] = half;
+        vec![Vec3::sub(at, arm), Vec3::add(at, arm)]
+    })
+}
+
+/// A handle without a direction gives only the point for its name.
+fn direction_line(handle: &ManipulatorHandleSpec, at: [f64; 3], length: f64) -> Vec<[f64; 3]> {
+    let way = handle.direction.as_deref();
+    let end = way.map(|way| Vec3::add(at, Vec3::scale([way.x, way.y, way.z], length)));
+    [at].into_iter().chain(end).collect()
+}
+
 impl SceneGizmosState {
     /// The strokes of all visible gizmos. `pixel` gives the size of a pixel at a point.
     pub(crate) fn strokes(
@@ -108,24 +124,9 @@ impl SceneGizmosState {
         let at = delta.map_or(own, |delta| moved_point(delta, own));
         let role = colors.role(&handle.color_role).unwrap_or(HANDLE_COLOR);
         let color = if self.is_lit(&grip) { LIT_COLOR } else { role };
-        let half = radius_of(handle) * pixel(at);
-        for axis in 0..3 {
-            let mut arm = [0.; 3];
-            arm[axis] = half;
-            strokes.push((
-                vec![Vec3::sub(at, arm), Vec3::add(at, arm)],
-                color,
-                String::new(),
-            ));
-        }
-        let mut line = vec![at];
-        if let Some(way) = handle.direction.as_deref() {
-            let way = [way.x, way.y, way.z];
-            line.push(Vec3::add(
-                at,
-                Vec3::scale(way, DIRECTION_PIXELS * pixel(at)),
-            ));
-        }
+        let arms = cross(at, radius_of(handle) * pixel(at));
+        strokes.extend(arms.map(|arm| (arm, color, String::new())));
+        let line = direction_line(handle, at, DIRECTION_PIXELS * pixel(at));
         strokes.push((line, color, handle.label.clone()));
     }
 }

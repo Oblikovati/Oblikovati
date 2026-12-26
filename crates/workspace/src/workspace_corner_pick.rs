@@ -3,7 +3,7 @@
 
 use crate::{
     DocumentFiles, Workspace, WorkspaceError,
-    workspace_component_pick::{Point, ViewSight, face_frame, face_text},
+    workspace_component_pick::{FrontFace, Point, ViewSight, face_frame, face_text},
 };
 
 /// How far from the plane of the face, in cm, a vertex of its border can be.
@@ -37,18 +37,26 @@ impl<F: DocumentFiles> Workspace<F> {
         let Some(front) = self.front_face(&shown, &sight)? else {
             return Ok(None);
         };
-        let Some([origin, _, _, normal]) = face_frame(front.placed, &front.face_key) else {
+        let corner = self.corner_of_face(&front, &sight)?;
+        Ok(corner.map(|key| (face_text(&front), key)))
+    }
+
+    /// The vertex of the component at the cursor, when it is in the plane of the flat face.
+    fn corner_of_face(
+        &self,
+        front: &FrontFace<'_>,
+        sight: &ViewSight,
+    ) -> Result<Option<String>, WorkspaceError> {
+        let placed = front.placed;
+        let Some([origin, _, _, normal]) = face_frame(placed, &front.face_key) else {
             return Ok(None);
         };
-        let (local, _) = sight.in_component(front.placed);
-        let part = self.component_part(&front.placed.occurrence_path)?;
-        let vertex =
-            front
-                .placed
-                .part
-                .pick_vertex(part, local.line, &local.spans, local.aperture)?;
+        let (local, _) = sight.in_component(placed);
+        let part = self.component_part(&placed.occurrence_path)?;
+        let shape = &placed.part;
+        let vertex = shape.pick_vertex(part, local.line, &local.spans, local.aperture)?;
         let height = |at: Point| (0..3).map(|i| (at[i] - origin[i]) * normal[i]).sum::<f64>();
         let vertex = vertex.filter(|(_, at)| height(*at).abs() <= ON_FACE);
-        Ok(vertex.map(|(key, _)| (face_text(&front), key)))
+        Ok(vertex.map(|(key, _)| key))
     }
 }

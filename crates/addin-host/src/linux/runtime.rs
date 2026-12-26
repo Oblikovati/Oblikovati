@@ -4,7 +4,7 @@ use super::{
 };
 use oblikovati_api::{Error, client::Caller, wire::*};
 use oblikovati_workspace::{
-    DispatchWakeup, GraphicsOwners, OwnerDispatch, QueuedCaller, owner_dispatch,
+    AddInLeavings, DispatchWakeup, OwnerDispatch, QueuedCaller, owner_dispatch,
 };
 use std::{
     path::Path,
@@ -62,7 +62,7 @@ pub struct NativeAddInRuntime<W: DispatchWakeup> {
     pending: Option<Receiver<NativeReply>>,
     catalog: Vec<AddInInfo>,
     changes: Vec<AddInsChangedEvent>,
-    left: GraphicsOwners<String>,
+    left: AddInLeavings,
     states: Vec<(String, AddInState)>,
     counts: HostBufferCounts,
 }
@@ -92,7 +92,7 @@ impl<W: DispatchWakeup + 'static> NativeAddInRuntime<W> {
             pending: None,
             catalog: Vec::new(),
             changes: Vec::new(),
-            left: GraphicsOwners::default(),
+            left: AddInLeavings::default(),
             states: Vec::new(),
             counts: HostBufferCounts::default(),
         })
@@ -145,10 +145,10 @@ impl<W: DispatchWakeup + 'static> NativeAddInRuntime<W> {
     pub fn take_changes(&mut self) -> Vec<AddInsChangedEvent> {
         std::mem::take(&mut self.changes)
     }
-    /// The graphics that stopped add-ins left. The owner removes them from all documents, because
-    /// the delete methods of the contract reach only the active one.
-    /// Example: `workspace.forget_client_graphics(&runtime.take_left_graphics());`.
-    pub fn take_left_graphics(&mut self) -> GraphicsOwners<String> {
+    /// The graphics and the questions that stopped add-ins left. The owner of the documents removes
+    /// them, because the contract has no method that does it.
+    /// Example: `workspace.forget_addin_leavings(&runtime.take_leavings());`.
+    pub fn take_leavings(&mut self) -> AddInLeavings {
         std::mem::take(&mut self.left)
     }
     fn begin(&mut self, action: NativeAction) -> Result<(), Error> {

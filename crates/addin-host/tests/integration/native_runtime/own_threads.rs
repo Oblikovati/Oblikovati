@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What an add-in shows from its own threads goes away with the add-in (#4389, #4411).
 use super::*;
+use oblikovati_workspace::AddInPanelRevision;
 use serde_json::{Value, json};
 use std::time::Instant;
 
@@ -87,6 +88,64 @@ fn show_from_own_threads(runtime: &mut Runtime, owner: &mut DocumentRuntimeOwner
     behind
 }
 
+/// Two add-ins show the same window, and the first one also asks questions.
+fn share_a_window_and_ask(runtime: &mut Runtime, owner: &mut DocumentRuntimeOwner) {
+    let window = json!({"window": {"id": "results", "title": "Results", "visible": true}});
+    for addin in [FIRST, SECOND] {
+        call_from_own_thread(runtime, owner, addin, ("dockableWindows.set", &window));
+    }
+    let prompt = json!({"id": "save", "message": "Save?", "buttons": ["Yes"]});
+    let tip = json!({"id": "tip", "title": "Tip", "text": "A tip"});
+    let calls = [
+        ("dialogs.showFileDialog", json!({"id": "open"})),
+        ("prompts.show", prompt),
+        ("balloonTip.register", tip),
+        ("balloonTip.show", json!({"id": "tip"})),
+        ("progress.begin", json!({"steps": 4})),
+    ];
+    for (method, request) in &calls {
+        call_from_own_thread(runtime, owner, FIRST, (method, request));
+    }
+}
+
+/// The number of the file dialogs, prompts, tips, and progress bars on the screen.
+fn open_notices(owner: &mut DocumentRuntimeOwner) -> [usize; 4] {
+    let shown = owner.workspace.addin_panels(&AddInPanelRevision::default());
+    let (_, panels) = shown.expect("the panels of the add-ins");
+    [
+        panels.file_dialogs.len(),
+        panels.prompts.len(),
+        panels.balloon_tips.len(),
+        panels.progress.len(),
+    ]
+}
+
+#[test]
+fn a_stopped_addin_closes_its_questions_but_not_the_window_of_another_addin() {
+    if isolation::case(
+        "OBK_RUNTIME_CASE",
+        "native_runtime::own_threads::a_stopped_addin_closes_its_questions_but_not_the_window_of_another_addin",
+    ) {
+        return;
+    }
+    let mut owner = DocumentRuntimeOwner::new();
+    let mut runtime = start_two_addins(&mut owner);
+    share_a_window_and_ask(&mut runtime, &mut owner);
+    assert_eq!(open_notices(&mut owner), [1; 4]);
+
+    unsafe { runtime.start_deactivate(FIRST) }.unwrap();
+    owner.wait(&mut runtime).unwrap();
+    let left = runtime.take_leavings();
+    owner.workspace.forget_addin_leavings(&left);
+    assert_eq!(open_notices(&mut owner), [0; 4]);
+    let windows = ["windows", "id"];
+    let shown = names(&mut owner, "dockableWindows.list", windows);
+    assert_eq!(shown, ["results"], "the second add-in still shows it");
+
+    unsafe { runtime.start_shutdown() }.unwrap();
+    owner.wait(&mut runtime).unwrap();
+}
+
 #[test]
 fn a_stopped_addin_leaves_nothing_that_its_own_threads_showed() {
     if isolation::case(
@@ -107,8 +166,8 @@ fn a_stopped_addin_leaves_nothing_that_its_own_threads_showed() {
 
     unsafe { runtime.start_deactivate(FIRST) }.unwrap();
     owner.wait(&mut runtime).unwrap();
-    let left = runtime.take_left_graphics();
-    owner.workspace.forget_client_graphics(&left);
+    let left = runtime.take_leavings();
+    owner.workspace.forget_addin_leavings(&left);
     assert_eq!(groups(&mut owner), ["cam"], "the other add-in still runs");
     assert!(names(&mut owner, "dockableWindows.list", windows).is_empty());
     ask(&mut owner, "documents.activate", &json!({"id": behind}));
@@ -116,7 +175,7 @@ fn a_stopped_addin_leaves_nothing_that_its_own_threads_showed() {
         groups(&mut owner).is_empty(),
         "the document behind is clean"
     );
-    assert!(runtime.take_left_graphics().is_empty());
+    assert!(runtime.take_leavings().is_empty());
 
     unsafe { runtime.start_shutdown() }.unwrap();
     let end = owner.wait(&mut runtime).unwrap();
