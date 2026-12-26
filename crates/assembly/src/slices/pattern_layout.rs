@@ -295,10 +295,6 @@ fn pattern_args(
     layout: &PatternLayout,
     shape: &dyn Fn(&ConstraintGeomRef) -> Result<Primitive, DomainError>,
 ) -> Result<CreatePatternArgs, DomainError> {
-    let side = |along: &Option<ConstraintGeomRef>, reversed: bool| match along {
-        Some(reference) => direction(&shape(reference)?, reversed),
-        None => Ok([0.0; 3]),
-    };
     match layout {
         PatternLayout::Associative { feature, .. } => {
             let expected = format!("a layout with an axis, got the part pattern {feature}");
@@ -309,16 +305,10 @@ fn pattern_args(
             reversed,
             counts,
             spacings,
-        } => Ok(CreatePatternArgs {
-            kind: "rectangular".into(),
-            direction1: side(&along[0], reversed[0])?,
-            direction2: side(&along[1], reversed[1])?,
-            spacing1: spacings[0],
-            spacing2: spacings[1],
-            count1: counts[0],
-            count2: counts[1],
-            ..CreatePatternArgs::default()
-        }),
+        } => {
+            let sides = side_directions(along, *reversed, shape)?;
+            Ok(rectangular_args(sides, *counts, *spacings))
+        }
         PatternLayout::Circular {
             axis,
             reversed,
@@ -326,15 +316,59 @@ fn pattern_args(
             angle,
             fitted,
             ..
-        } => Ok(CreatePatternArgs {
-            kind: "circular".into(),
-            origin: shape(axis)?.at,
-            axis: direction(&shape(axis)?, *reversed)?,
-            angle: step_angle(*angle, *count, *fitted),
-            count: *count,
-            ..CreatePatternArgs::default()
-        }),
+        } => {
+            let step = step_angle(*angle, *count, *fitted);
+            circular_args(&shape(axis)?, *reversed, *count, step)
+        }
     }
+}
+
+/// A side without a reference has no direction.
+fn side_directions(
+    along: &[Option<ConstraintGeomRef>; 2],
+    reversed: [bool; 2],
+    shape: &dyn Fn(&ConstraintGeomRef) -> Result<Primitive, DomainError>,
+) -> Result<[[f64; 3]; 2], DomainError> {
+    let mut sides = [[0.0; 3]; 2];
+    for (index, reference) in along.iter().enumerate() {
+        if let Some(reference) = reference {
+            sides[index] = direction(&shape(reference)?, reversed[index])?;
+        }
+    }
+    Ok(sides)
+}
+
+fn rectangular_args(
+    [direction1, direction2]: [[f64; 3]; 2],
+    [count1, count2]: [i64; 2],
+    [spacing1, spacing2]: [f64; 2],
+) -> CreatePatternArgs {
+    CreatePatternArgs {
+        kind: "rectangular".into(),
+        direction1,
+        direction2,
+        spacing1,
+        spacing2,
+        count1,
+        count2,
+        ..CreatePatternArgs::default()
+    }
+}
+
+fn circular_args(
+    axis: &Primitive,
+    reversed: bool,
+    count: i64,
+    step: f64,
+) -> Result<CreatePatternArgs, DomainError> {
+    Ok(CreatePatternArgs {
+        kind: "circular".into(),
+        origin: axis.at,
+        axis: direction(axis, reversed)?,
+        angle: step,
+        count,
+        ..CreatePatternArgs::default()
+    })
 }
 
 /// The angle between two elements. A full turn has no last element, because it is the seed.

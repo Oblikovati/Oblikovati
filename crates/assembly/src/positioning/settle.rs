@@ -3,7 +3,8 @@
 
 use super::{
     contradiction::Contradictions,
-    joint::{JointVariable, joint_variables},
+    extras::JointExtras,
+    joint::{JointModel, JointVariable, joint_variables},
     model::{Cluster, Model, Pin},
     problem::Problem,
     relation::RelationId,
@@ -36,6 +37,25 @@ struct Findings {
     now: Contradictions,
 }
 
+impl Findings {
+    /// Solve a set that no solve had before, or remember that it contradicts itself.
+    fn solve_new(
+        &mut self,
+        part: &Problem<'_>,
+        placements: &Placements,
+        is_tried: bool,
+    ) -> Option<Placements> {
+        let question = part.question(placements);
+        let seeds = self.before.seeds(&question);
+        let solved = (!is_tried).then(|| part.satisfy(placements, &[], seeds));
+        let solved = solved.flatten();
+        if solved.is_none() {
+            self.now.remember(question);
+        }
+        solved
+    }
+}
+
 /// A position that the user gave to a joint, and the angle before that.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Travel {
@@ -66,18 +86,8 @@ pub(crate) fn settle(
     components: &ComponentSnapshotRegistry,
     change: &Change,
 ) -> Result<(), DomainError> {
-    let mut model = Model::read(doc, components);
-    for (joint, variable) in &change.limited {
-        if let Some(joint) = model.joints.get_mut(joint) {
-            joint.enforce_limits(*variable);
-        }
-    }
-    let mut placements = Placements::read(doc)?;
-    for travel in &change.travels {
-        if travel.pin.variable == JointVariable::Angular {
-            placements.set_angle(travel.pin.joint, travel.from);
-        }
-    }
+    let model = limited_model(doc, components, change);
+    let mut placements = turned_placements(doc, change)?;
     let mut findings = Findings {
         healths: model.sick.iter().map(|(id, _)| (*id, SICK)).collect(),
         before: std::mem::take(&mut doc.contradictions),
@@ -90,6 +100,32 @@ pub(crate) fn settle(
     record(doc, &model, &placements, &findings.healths);
     doc.contradictions = findings.now;
     Ok(())
+}
+
+/// The model in which the joints with new limits obey them.
+fn limited_model(
+    doc: &AssemblyDocument,
+    components: &ComponentSnapshotRegistry,
+    change: &Change,
+) -> Model {
+    let mut model = Model::read(doc, components);
+    for (joint, variable) in &change.limited {
+        if let Some(joint) = model.joints.get_mut(joint) {
+            joint.enforce_limits(*variable);
+        }
+    }
+    model
+}
+
+/// The placements with the angles from which the joints travel.
+fn turned_placements(doc: &AssemblyDocument, change: &Change) -> Result<Placements, DomainError> {
+    let mut placements = Placements::read(doc)?;
+    for travel in &change.travels {
+        if travel.pin.variable == JointVariable::Angular {
+            placements.set_angle(travel.pin.joint, travel.from);
+        }
+    }
+    Ok(placements)
 }
 
 fn settle_cluster(
@@ -106,27 +142,43 @@ fn settle_cluster(
         free: &free,
     };
     let start = whole.oriented(start, &change.oriented);
-    // The step by step search of a known contradiction asks for all relations at its end.
-    let is_known = findings.before.is_known(&whole.question(&start));
-    let together = (!is_known).then(|| whole.satisfy(&start, &[], SEEDS));
-    let (mut reached, kept) = match together.flatten() {
-        Some(reached) => (reached, cluster.relations.clone()),
-        None => keep_consistent(whole, start, is_known, findings),
-    };
+    let (reached, kept) = reach_most(whole, start, findings);
     let problem = Problem {
         relations: &kept,
         ..whole
     };
-    let mut held = Vec::new();
-    for pin in own_pins(model, cluster, change) {
-        let is_kept = kept
-            .iter()
-            .any(|index| model.relations[*index].id == pin.id());
-        let next = is_kept.then(|| problem.travel(&reached, &held, pin));
-        reached = next.flatten().ok_or_else(|| out_of_reach(&pin))?;
-        held.push(pin);
+    let pins = own_pins(model, cluster, change);
+    let reached = travel_to(&problem, reached, &pins)?;
+    Ok(at_rest(&problem, change.placed, reached, pins))
+}
+
+/// Satisfy all relations together, or as many of them as do not contradict each other.
+fn reach_most(
+    whole: Problem<'_>,
+    start: Placements,
+    findings: &mut Findings,
+) -> (Placements, Vec<usize>) {
+    // The step by step search of a known contradiction asks for all relations at its end.
+    let is_known = findings.before.is_known(&whole.question(&start));
+    let together = (!is_known).then(|| whole.satisfy(&start, &[], SEEDS));
+    match together.flatten() {
+        Some(reached) => (reached, whole.relations.to_vec()),
+        None => keep_consistent(whole, start, is_known, findings),
     }
-    Ok(at_rest(&problem, change.placed, reached, held))
+}
+
+/// Move the joints to their pins one after the other. A joint at its pin stays there.
+fn travel_to(
+    problem: &Problem<'_>,
+    mut reached: Placements,
+    pins: &[Pin],
+) -> Result<Placements, DomainError> {
+    for (index, pin) in pins.iter().enumerate() {
+        let is_kept = problem.has(pin.id());
+        let next = is_kept.then(|| problem.travel(&reached, &pins[..index], *pin));
+        reached = next.flatten().ok_or_else(|| out_of_reach(pin))?;
+    }
+    Ok(reached)
 }
 
 /// Move the new joint to zero in each motion that has no position yet, or to its limit when zero is
@@ -137,20 +189,12 @@ fn at_rest(
     mut reached: Placements,
     mut held: Vec<Pin>,
 ) -> Placements {
-    let model = problem.model;
-    let own = |id: &u64| {
-        let mut kept = problem.relations.iter();
-        kept.any(|index| model.relations[*index].id == RelationId::Joint(*id))
-    };
-    let Some(joint) = placed.filter(own).and_then(|id| model.joints.get(&id)) else {
+    let own = placed.filter(|id| problem.has(RelationId::Joint(*id)));
+    let Some(joint) = own.and_then(|id| problem.model.joints.get(&id)) else {
         return reached;
     };
     for variable in joint_variables(&joint.row.type_) {
-        let pin = Pin {
-            joint: joint.row.id,
-            variable: *variable,
-            value: joint.violated_bound(*variable, 0.0).unwrap_or(0.0),
-        };
+        let pin = rest_pin(joint, *variable);
         if held.iter().any(|own| own.is_same_motion(&pin)) {
             continue;
         }
@@ -160,6 +204,14 @@ fn at_rest(
         }
     }
     reached
+}
+
+fn rest_pin(joint: &JointModel, variable: JointVariable) -> Pin {
+    Pin {
+        joint: joint.row.id,
+        variable,
+        value: joint.violated_bound(variable, 0.0).unwrap_or(0.0),
+    }
 }
 
 fn own_pins(model: &Model, cluster: &Cluster, change: &Change) -> Vec<Pin> {
@@ -201,16 +253,12 @@ fn keep_consistent(
             ..whole
         };
         // The caller already tried all relations together from this start.
-        let is_whole = !is_known && kept.len() == whole.relations.len() && placements == start;
-        let question = part.question(&placements);
-        let seeds = findings.before.seeds(&question);
-        let solved = (!is_whole).then(|| part.satisfy(&placements, &[], seeds));
-        if let Some(reached) = solved.flatten() {
+        let is_tried = !is_known && kept.len() == whole.relations.len() && placements == start;
+        if let Some(reached) = findings.solve_new(&part, &placements, is_tried) {
             placements = reached;
             continue;
         }
-        kept.truncate(kept.len() - 1);
-        findings.now.remember(question);
+        let _ = kept.pop();
         let id = whole.model.relations[*index].id;
         let _ = findings.healths.insert(id, INCONSISTENT);
     }
@@ -220,23 +268,16 @@ fn keep_consistent(
 /// Store the results; without a change the document keeps its generation.
 fn record(doc: &mut AssemblyDocument, model: &Model, placements: &Placements, healths: &Healths) {
     let old = doc.wire_state();
-    let health = |id| String::from(*healths.get(&id).unwrap_or(&HEALTHY));
     let mut constraints = old.constraints.clone();
     for row in &mut constraints {
-        row.health = health(RelationId::Constraint(row.id));
+        row.health = health(healths, RelationId::Constraint(row.id));
     }
     let mut joints = old.joints.clone();
     let mut extras = old.joint_extras.clone();
     for row in &mut joints {
-        row.health = health(RelationId::Joint(row.id));
-        let Some(joint) = model.joints.get(&row.id).filter(|_| row.health == HEALTHY) else {
-            continue;
-        };
-        measure(row, model, placements);
-        if row.locked {
-            let poses = [placements.pose(joint.a.body), placements.pose(joint.b.body)];
-            let own = extras.entry(row.id).or_default();
-            own.locked = own.locked.or_else(|| Some(joint.capture(poses)));
+        row.health = health(healths, RelationId::Joint(row.id));
+        if row.health == HEALTHY {
+            record_joint(row, &mut extras, model, placements);
         }
     }
     let is_same =
@@ -247,6 +288,28 @@ fn record(doc: &mut AssemblyDocument, model: &Model, placements: &Placements, he
             state.joints = joints;
             state.joint_extras = extras;
         });
+    }
+}
+
+fn health(healths: &Healths, id: RelationId) -> String {
+    String::from(*healths.get(&id).unwrap_or(&HEALTHY))
+}
+
+/// Store the position of a joint. A joint that is locked now keeps the placement of its sides.
+fn record_joint(
+    row: &mut JointInfo,
+    extras: &mut BTreeMap<u64, JointExtras>,
+    model: &Model,
+    placements: &Placements,
+) {
+    let Some(joint) = model.joints.get(&row.id) else {
+        return;
+    };
+    measure(row, model, placements);
+    if row.locked {
+        let poses = [placements.pose(joint.a.body), placements.pose(joint.b.body)];
+        let own = extras.entry(row.id).or_default();
+        own.locked = own.locked.or_else(|| Some(joint.capture(poses)));
     }
 }
 

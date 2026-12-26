@@ -4,6 +4,7 @@
 use crate::{
     document::AssemblyDocument,
     document_ops::{AssemblyWireState, free_instance_name, instance_stem},
+    positioning::extras::JointExtras,
     slices::{
         AssemblyCommandSlice,
         wire::{encode_json, wire_err},
@@ -134,19 +135,7 @@ fn copy_joints(state: &mut AssemblyWireState, copies: &BTreeMap<u64, u64>) {
         let Some([Some(a), Some(b), _]) = moved_sides(sides, copies) else {
             continue;
         };
-        let mut extras = state
-            .joint_extras
-            .get(&original.id)
-            .cloned()
-            .unwrap_or_default();
-        let faces = extras.origin_faces.iter_mut().flatten().flatten();
-        let points = extras.origin_points.iter_mut().flatten();
-        for side in faces
-            .chain(points)
-            .chain(extras.alignment.iter_mut().flatten())
-        {
-            side.occurrence = *copies.get(&side.occurrence).unwrap_or(&side.occurrence);
-        }
+        let mut extras = moved_extras(state, original.id, copies);
         let mut copy = original.clone();
         copy.id = take_next(&mut state.next_joint_id);
         copy.name = next_name(&original.name, |name| {
@@ -157,6 +146,19 @@ fn copy_joints(state: &mut AssemblyWireState, copies: &BTreeMap<u64, u64>) {
         let _ = state.joint_extras.insert(copy.id, extras);
         state.joints.push(copy);
     }
+}
+
+/// The other references of a joint. One to a component that has no copy stays as it is.
+fn moved_extras(state: &AssemblyWireState, joint: u64, copies: &BTreeMap<u64, u64>) -> JointExtras {
+    let extras = state.joint_extras.get(&joint);
+    let mut extras = extras.cloned().unwrap_or_default();
+    let faces = extras.origin_faces.iter_mut().flatten().flatten();
+    let points = extras.origin_points.iter_mut().flatten();
+    let turned = extras.alignment.iter_mut().flatten();
+    for side in faces.chain(points).chain(turned) {
+        side.occurrence = *copies.get(&side.occurrence).unwrap_or(&side.occurrence);
+    }
+    extras
 }
 
 /// The same sides on the copies, or `None` when one side is not on a copied component.

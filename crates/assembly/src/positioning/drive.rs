@@ -27,6 +27,23 @@ pub(crate) struct Drive<'a> {
     pub(crate) stops_at_collision: bool,
 }
 
+impl Drive<'_> {
+    fn moved_to(
+        &self,
+        problem: &Problem<'_>,
+        now: &Placements,
+        value: f64,
+    ) -> Result<Placements, DomainError> {
+        let pin = Pin {
+            joint: self.joint,
+            variable: self.variable,
+            value,
+        };
+        let next = problem.travel(now, &[], pin);
+        next.ok_or_else(|| out_of_reach(&pin))
+    }
+}
+
 /// Solve the assembly at each position of the drive. The document does not change.
 pub(crate) fn preview(
     doc: &AssemblyDocument,
@@ -129,13 +146,7 @@ fn play(
     let mut frames = Vec::with_capacity(drive.values.len());
     let mut now = start;
     for (step, value) in drive.values.iter().enumerate() {
-        let pin = Pin {
-            joint: drive.joint,
-            variable: drive.variable,
-            value: *value,
-        };
-        let next = problem.travel(&now, &[], pin);
-        now = next.ok_or_else(|| out_of_reach(&pin))?;
+        now = drive.moved_to(&problem, &now, *value)?;
         let blocked = hit(barriers.contact.as_ref(), &now)?;
         let collided = hit(barriers.collision.as_ref(), &now)?;
         if blocked.is_none() {

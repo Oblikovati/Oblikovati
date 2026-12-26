@@ -219,24 +219,34 @@ pub(crate) fn tangent(mut base: Relation, inside: bool, offset: f64) -> Result<R
     } else {
         a.radius + b.radius + offset
     };
-    let side = offset + if inside { -b.radius } else { b.radius };
     if distance < 0.0 {
         return Err(format!(
             "tangent offset {offset} cm: expected one that leaves the smaller face in the larger one"
         ));
     }
-    base.rows = match (a.form, b.form) {
-        (Form::Plane, Form::Cylinder) => vec![Equation::Square, Equation::Gap { value: side }],
-        (Form::Plane, Form::Sphere) => vec![Equation::Gap { value: side }],
+    let side = offset + if inside { -b.radius } else { b.radius };
+    base.rows = tangent_rows([&a, &b], side, distance)?;
+    Ok(base)
+}
+
+/// `side` is the distance of the center from a plane, and `distance` the one of two curved faces.
+fn tangent_rows(
+    [a, b]: [&Primitive; 2],
+    side: f64,
+    distance: f64,
+) -> Result<Vec<Equation>, String> {
+    let gap = Equation::Gap { value: side };
+    Ok(match (a.form, b.form) {
+        (Form::Plane, Form::Cylinder) => vec![Equation::Square, gap],
+        (Form::Plane, Form::Sphere) => vec![gap],
         (Form::Cylinder, Form::Cylinder) => vec![Equation::Parallel, beside_axis(distance)],
         (Form::Cylinder, Form::Sphere) => vec![beside_axis(distance)],
         (Form::Sphere, Form::Sphere) => vec![apart(distance)],
         _ => {
             let expected = "a cylindrical or spherical face and a plane or a second such face";
-            return Err(wrong_pair("tangent", expected, &a, &b));
+            return Err(wrong_pair("tangent", expected, a, b));
         }
-    };
-    Ok(base)
+    })
 }
 
 /// Contact between two faces: flat faces are mated, a curved face is tangent.
