@@ -6,6 +6,7 @@
 #[allow(unsafe_code)]
 pub(super) mod addin_bridge;
 mod clients;
+pub(super) mod drawing_accessibility;
 pub(super) mod drawing_windows;
 mod model_pictures;
 mod platform;

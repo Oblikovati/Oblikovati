@@ -385,7 +385,7 @@ pub(crate) fn find_matching_window(
 }
 
 #[cfg(target_os = "linux")]
-fn query_child_windows(
+pub(crate) fn query_child_windows(
     conn: &x11rb::rust_connection::RustConnection,
     win: u32,
 ) -> Result<Vec<u32>, String> {
@@ -437,7 +437,7 @@ fn read_window_pid(
 }
 
 #[cfg(target_os = "linux")]
-fn read_window_title(
+pub(crate) fn read_window_title(
     conn: &x11rb::rust_connection::RustConnection,
     win: u32,
     atoms: &X11Atoms,
@@ -473,7 +473,7 @@ fn read_text_property(
 }
 
 #[cfg(target_os = "linux")]
-fn read_window_bounds(
+pub(crate) fn read_window_bounds(
     conn: &x11rb::rust_connection::RustConnection,
     win: u32,
 ) -> Result<[i16; 4], String> {

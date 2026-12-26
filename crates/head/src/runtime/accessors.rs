@@ -251,11 +251,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             title: self.frame.window_title.clone(),
             maximized: self.frame.window_maximized,
             enabled: true,
-            bounds: [
+            bounds: Some([
                 [width - 138.0, 0.0, width - 92.0, 32.0],
                 [width - 92.0, 0.0, width - 46.0, 32.0],
                 [width - 46.0, 0.0, width, 32.0],
-            ],
+            ]),
             focused: None,
             prompt: self.frame.close_prompt.clone(),
             ui_nodes: self.collect_ui_nodes(extent),

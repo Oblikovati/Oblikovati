@@ -182,7 +182,7 @@ fn frame_tree_for_widgets(widgets: &[GuiAccessibleWidget]) -> accesskit::TreeUpd
         title: "Part1.opd".into(),
         maximized: false,
         enabled: true,
-        bounds: [[0.0; 4]; 3],
+        bounds: Some([[0.0; 4]; 3]),
         focused: None,
         prompt: None,
         ui_nodes: collect_gui_widgets_ui_nodes(widgets),

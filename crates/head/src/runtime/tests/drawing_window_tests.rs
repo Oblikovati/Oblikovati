@@ -180,3 +180,34 @@ fn a_closed_document_takes_its_window_with_it() {
     windows.step(&mut rt, &renderer, FRAME);
     assert!(windows.open_windows().is_empty());
 }
+
+/// The desktop draws the title bar, thus the window tells only its name and its own controls.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_drawing_window_tells_a_screen_reader_its_name_and_its_controls() {
+    use crate::runtime::native_loop::drawing_accessibility::window_semantics;
+    use oblikovati_gui::GuiDetachedDrawing;
+    let (rt, [_, drawing]) = part_and_drawing();
+    let state = rt.build_frame_commands();
+    let window = oblikovati_gui::GuiDrawingWindowFrame {
+        extent: [960, 720],
+        backing_scale: 1.,
+        delta_seconds: FRAME,
+    };
+    let mut shown = GuiDetachedDrawing::new(drawing).unwrap();
+    // A tab bar has no width before its second frame.
+    shown.frame(window, &state, &[]).unwrap();
+    let frame = shown.frame(window, &state, &[]).unwrap();
+    let told = window_semantics("Sheets", &frame.accessible_widgets).tree();
+    let names: Vec<_> = told
+        .nodes
+        .iter()
+        .filter_map(|(_, node)| node.label())
+        .collect();
+    assert_eq!(names[0], "Sheets");
+    assert!(
+        names[1..].contains(&"Sheets"),
+        "expected its tab: {names:?}"
+    );
+    assert!(!names.contains(&"Minimize"), "{names:?}");
+}

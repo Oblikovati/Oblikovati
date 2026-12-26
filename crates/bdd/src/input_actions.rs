@@ -318,10 +318,9 @@ fn focus_x11_oblikovati(
     conn: &x11rb::rust_connection::RustConnection,
     root: u32,
 ) -> Result<(), String> {
-    use x11rb::protocol::xproto::{ConnectionExt as _, InputFocus};
     let atoms = crate::input::X11Atoms::intern(conn)?;
     if let Some(win) = crate::input::find_matching_window(conn, root, u32::MAX, &atoms)? {
-        let _ = conn.set_input_focus(InputFocus::PARENT, win.window_id, 0_u32);
+        crate::input_windows::focus_application(conn, win.window_id)?;
     }
     Ok(())
 }
