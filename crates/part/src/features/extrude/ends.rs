@@ -319,34 +319,33 @@ fn shown_face(
 
 fn shown_side(side: &Side, end: &ExtrudeEndCondition, doc: &PartDocument) -> InitialPanelValues {
     let named = |name| (side.extent.into(), choice_value(name));
+    let mut values = InitialPanelValues::new();
     match end {
-        ExtrudeEndCondition::Blind { distance } => InitialPanelValues::from([
-            named("Distance"),
-            (side.distance.into(), length_value(distance, doc)),
-        ]),
-        ExtrudeEndCondition::UpToNext => InitialPanelValues::from([named("To Next")]),
-        ExtrudeEndCondition::UpToSurface { target } => shown_face(side, target),
-        ExtrudeEndCondition::UpToVertex { point } => InitialPanelValues::from([
-            named("To Face"),
-            (side.face.into(), sel_val(vec![point_text(*point)])),
-        ]),
+        ExtrudeEndCondition::Blind { distance } => {
+            let distance = (side.distance.into(), length_value(distance, doc));
+            values.extend([named("Distance"), distance]);
+        }
+        ExtrudeEndCondition::UpToNext => values.extend([named("To Next")]),
+        ExtrudeEndCondition::UpToSurface { target } => values = shown_face(side, target),
+        ExtrudeEndCondition::UpToVertex { point } => {
+            let point = (side.face.into(), sel_val(vec![point_text(*point)]));
+            values.extend([named("To Face"), point]);
+        }
         ExtrudeEndCondition::OffsetFromSurface {
             target,
             offset,
-            reverse_offset,
+            reverse_offset: is_reversed,
         } => {
-            let mut values = shown_face(side, target);
-            values.extend([
-                named("Offset From Face"),
-                ("offset".into(), length_value(offset, doc)),
-                ("reverse_offset".into(), PanelValue::Toggle(*reverse_offset)),
-            ]);
-            values
+            values = shown_face(side, target);
+            values.extend([named("Offset From Face")]);
+            values.insert("offset".into(), length_value(offset, doc));
+            values.insert("reverse_offset".into(), PanelValue::Toggle(*is_reversed));
         }
         ExtrudeEndCondition::ThroughAll | ExtrudeEndCondition::UpToBody { .. } => {
-            InitialPanelValues::from([named("Through All")])
+            values.extend([named("Through All")]);
         }
     }
+    values
 }
 
 /// Exchange the distances, the ends, and the tapers of the two sides.

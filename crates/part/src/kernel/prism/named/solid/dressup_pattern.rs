@@ -10,6 +10,9 @@ use crate::{
     vec3::dist,
 };
 
+/// The middle of an edge, and its reference key.
+type EdgeMiddle = ([f64; 3], Vec<u8>);
+
 /// The source feature of a pattern, with the size and the edge count of its blend.
 #[derive(Clone, Copy)]
 pub(super) struct BlendSource {
@@ -113,7 +116,7 @@ fn middles_of_other_edges(
     history: &DocumentEditHistory,
     document: DocumentGuid,
     feature: FeatureId,
-) -> Result<Vec<([f64; 3], Vec<u8>)>, String> {
+) -> Result<Vec<EdgeMiddle>, String> {
     let edges = body.edge_reference_keys(history, document)?.into_iter();
     let others = edges.filter(|key| !is_named_by(feature, key));
     let middles = others.filter_map(|key| {
@@ -123,7 +126,7 @@ fn middles_of_other_edges(
     Ok(middles.collect())
 }
 
-fn nearest_edge(middles: &[([f64; 3], Vec<u8>)], target: [f64; 3], size: f64) -> Option<&Vec<u8>> {
+fn nearest_edge(middles: &[EdgeMiddle], target: [f64; 3], size: f64) -> Option<&Vec<u8>> {
     let reach = (size * 1.4).max(0.05);
     let near = middles
         .iter()

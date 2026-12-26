@@ -104,6 +104,16 @@ pub(crate) struct Steps {
     pub(crate) steps: Vec<InitialPanelValues>,
 }
 
+impl Steps {
+    /// Remove a step. The active step stays active when it is another one.
+    fn remove(&mut self, row: usize) {
+        self.steps.remove(row);
+        let before = usize::from(row < self.active);
+        let last = self.steps.len().saturating_sub(1);
+        self.active = (self.active - before).min(last);
+    }
+}
+
 impl StepSpec {
     /// The steps in `values`, with the active step from the fields of the panel.
     pub(crate) fn steps(&self, id: &str, values: &InitialPanelValues) -> Steps {
@@ -182,10 +192,7 @@ impl StepSpec {
             (_, Some(row), PanelValue::Choice(action))
                 if action == REMOVE && self.can_remove(&list) =>
             {
-                list.steps.remove(row);
-                let before = usize::from(row < list.active);
-                let last = list.steps.len().saturating_sub(1);
-                list.active = (list.active - before).min(last);
+                list.remove(row);
             }
             _ => {
                 return Err(format!(
