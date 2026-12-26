@@ -142,10 +142,18 @@ impl RenderView {
         let [visible, dashed] = self.edge_colors(scene)?;
         let mut built = Vec::new();
         if shown == ViewportEdges::VisibleAndDashed {
-            let style = (dashed, AspectTypeOfLine::Dash, HIDDEN_WIDTH);
+            let style = EdgeLineStyle {
+                color: dashed,
+                kind: AspectTypeOfLine::Dash,
+                width: HIDDEN_WIDTH,
+            };
             built.push(lines(&self.viewer, &edges, layers.dashed, style)?);
         }
-        let style = (visible, AspectTypeOfLine::Solid, VISIBLE_WIDTH);
+        let style = EdgeLineStyle {
+            color: visible,
+            kind: AspectTypeOfLine::Solid,
+            width: VISIBLE_WIDTH,
+        };
         built.push(lines(&self.viewer, &edges, layers.visible, style)?);
         Ok(built)
     }
@@ -193,11 +201,19 @@ fn linear(srgb: [f64; 3]) -> Result<[f64; 3], String> {
     Ok([color.red(), color.green(), color.blue()])
 }
 
+/// How the lines of one layer look.
+struct EdgeLineStyle {
+    /// The linear red, green, and blue parts.
+    color: [f64; 3],
+    kind: AspectTypeOfLine,
+    width: f64,
+}
+
 fn lines(
     viewer: &V3dViewer,
     edges: &[[[f32; 3]; 2]],
     layer: Graphic3dZLayerId,
-    ([r, g, b], kind, width): ([f64; 3], AspectTypeOfLine, f64),
+    look: EdgeLineStyle,
 ) -> Result<SketchStructure, String> {
     let structure = SketchStructure(
         Graphic3dStructure::new(&viewer.structure_manager(), &Handle::default())
@@ -205,8 +221,10 @@ fn lines(
     );
     structure.0.set_z_layer(layer);
     let group = structure.0.new_group().map_err(|cause| cause.to_string())?;
+    let [r, g, b] = look.color;
     let color = Color::new(r, g, b, ColorSpace::Rgb).map_err(|cause| cause.to_string())?;
-    let style = Graphic3dAspectLine3d::new(color, kind, width).map_err(|c| c.to_string())?;
+    let style =
+        Graphic3dAspectLine3d::new(color, look.kind, look.width).map_err(|c| c.to_string())?;
     style.set_polygon_offsets(AspectPolygonOffsetMode::ALL.0, DEPTH_STEPS, DEPTH_STEPS);
     group.set_group_primitives_aspect(&Handle::new(style).cast());
     group.add_primitive_array(&segments(edges)?.cast(), true);
