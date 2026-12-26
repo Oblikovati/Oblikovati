@@ -5,7 +5,9 @@
 use crate::seq_guids::SeqGuids;
 use oblikovati_api::wire::*;
 use oblikovati_command_core::{AddInPanelEvent as Did, AddInPanelSpecs, ToolLaunchMode};
-use oblikovati_workspace::{AddInPanelRevision, MemoryDocumentFiles, Workspace, WorkspaceHost};
+use oblikovati_workspace::{
+    AddInLeavings, AddInNotice, AddInPanelRevision, MemoryDocumentFiles, Workspace, WorkspaceHost,
+};
 use serde_json::{Value, json};
 
 struct Session {
@@ -248,4 +250,37 @@ fn the_message_center_is_open_until_the_person_closes_it() {
     let close = Did::MessagesClosed;
     session.workspace.apply_addin_panel_event(close).unwrap();
     assert!(session.shown().messages.is_none());
+}
+
+/// Nobody waits for the answer of an add-in that stopped (#4411).
+#[test]
+fn the_notices_of_a_stopped_addin_close_and_the_others_stay() {
+    let mut session = Session::new();
+    for id in ["gone", "here"] {
+        let prompt = json!({"id": id, "message": "Save?", "buttons": ["Yes"]});
+        session.call(METHOD_PROMPTS_SHOW, prompt);
+        session.call(METHOD_DIALOGS_SHOW_FILE_DIALOG, json!({"id": id}));
+        let tip = json!({"id": id, "title": "Tip", "text": "A tip"});
+        session.call(METHOD_BALLOON_TIP_REGISTER, tip);
+        session.call(METHOD_BALLOON_TIP_SHOW, json!({"id": id}));
+    }
+    let gone = || "gone".to_owned();
+    let left = AddInLeavings {
+        notices: vec![
+            AddInNotice::Prompt(gone()),
+            AddInNotice::FileDialog(gone()),
+            AddInNotice::BalloonTip(gone()),
+        ],
+        ..AddInLeavings::default()
+    };
+    session.workspace.forget_addin_leavings(&left);
+    let shown = session.shown();
+    assert_eq!(shown.prompts.len(), 1);
+    assert_eq!(shown.prompts[0].id, "here");
+    assert_eq!(shown.file_dialogs.len(), 1);
+    assert_eq!(shown.file_dialogs[0].id, "here");
+    assert_eq!(shown.balloon_tips.len(), 1);
+    assert_eq!(shown.balloon_tips[0].id, "here");
+    let unknown = session.refusal(METHOD_BALLOON_TIP_SHOW, json!({"id": "gone"}));
+    assert!(unknown.contains("\"gone\""), "{unknown}");
 }

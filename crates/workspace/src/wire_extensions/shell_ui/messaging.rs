@@ -3,7 +3,10 @@
 //! (#4217, #4423).
 
 use super::panels::{PanelStore, Reply};
-use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
+use crate::{
+    AddInNotice,
+    host::{decode_wire_arguments as decode, encode_wire_reply as encode},
+};
 use oblikovati_api::{Error, types::PROMPT_ALLOW_REMEMBER, wire::*};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -140,6 +143,19 @@ impl PanelStore {
             return Err(Error(format!("balloon tip {tip:?}: expected an open tip")));
         }
         Ok(())
+    }
+
+    /// Close a notice of an add-in that stopped. A person can have answered it before.
+    pub(crate) fn forget_notice(&mut self, notice: &AddInNotice) {
+        self.revision += 1;
+        match notice {
+            AddInNotice::FileDialog(id) => self.specs.file_dialogs.retain(|open| open.id != *id),
+            AddInNotice::Prompt(id) => self.specs.prompts.retain(|open| open.id != *id),
+            AddInNotice::BalloonTip(id) => {
+                self.known_tips.remove(id);
+                self.specs.balloon_tips.retain(|open| open.id != *id);
+            }
+        }
     }
 
     fn show_prompt(&mut self, request: &[u8]) -> Reply {

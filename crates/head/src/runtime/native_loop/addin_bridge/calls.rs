@@ -17,7 +17,7 @@ use oblikovati_api::{
     },
 };
 use oblikovati_viewport::ViewportCapture;
-use oblikovati_workspace::{DocumentFiles, GraphicsOwners};
+use oblikovati_workspace::{AddInLeavings, DocumentFiles};
 use std::cell::RefCell;
 
 /// The active add-in pick, the events for the add-ins, and the events for other clients.
@@ -69,9 +69,9 @@ struct CallState<'a, F: DocumentFiles> {
 pub(super) trait ProgramControls {
     /// Run `control` to its end; `desktop` answers the calls of the add-ins during this time.
     fn run(&self, control: &AddInControl, desktop: &dyn Caller) -> Result<Vec<u8>, Error>;
-    /// The graphics of the add-ins that stopped in the last control. A nested control leaves them
-    /// to the outer one.
-    fn take_left_graphics(&self) -> GraphicsOwners<String>;
+    /// What the add-ins that stopped in the last control left. A nested control leaves it to the
+    /// outer one.
+    fn take_leavings(&self) -> AddInLeavings;
     /// The registered add-ins after the last control.
     fn catalog(&self) -> Option<AddInCatalog>;
 }
@@ -133,16 +133,16 @@ impl<F: DocumentFiles> Caller for SurfaceCaller<'_, F> {
 }
 
 impl<F: DocumentFiles> SurfaceCaller<'_, F> {
-    /// The next call of the program must not find the graphics of an add-in that stopped.
+    /// The next call of the program must not find the graphics or the questions of an add-in that stopped.
     fn control(
         &self,
         controls: &dyn ProgramControls,
         control: &AddInControl,
     ) -> Result<Vec<u8>, Error> {
         let reply = controls.run(control, self);
-        let left = controls.take_left_graphics();
+        let left = controls.take_leavings();
         let mut state = self.state.borrow_mut();
-        state.desktop.workspace_mut().forget_client_graphics(&left);
+        state.desktop.workspace_mut().forget_addin_leavings(&left);
         reply
     }
 
