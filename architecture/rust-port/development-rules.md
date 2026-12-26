@@ -46,7 +46,10 @@
   discipline, `unused_crate_dependencies = "deny"`, zero `#[path]`/`include!`
   escapes workspace-wide, and non-increasing production `.rs` file ceilings on
   frozen `#4298` legacy strangler surfaces (`model`, `session`, `automation`,
-  legacy `gui`, legacy `head`).
+  legacy `gui`, legacy `head`). It also counts, for each crate, the functions with
+  more than 20 lines and the public functions without a docstring, and compares
+  them with `architecture/function-limits.toml`. After you correct one, run
+  `cargo xtask archguard --lower-limits`; the numbers can only go down.
 - **`FeatureSlice` and `CommandSlice` workflow:** Implement new CAD features
   and interactive tools as vertical slices exporting recipe, kernel evaluation,
   declarative `PropertyPanelSpec`, and wire contract from one module, audited

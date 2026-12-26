@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
+mod function_limits;
 mod ratchets;
 mod step_checks;
 
