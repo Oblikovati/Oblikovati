@@ -26,7 +26,8 @@ pub enum MarkingMenuOverflow {
 }
 
 /// Application preferences for displaying marking menus.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
 pub struct MarkingMenuDisplay {
     pub classic: bool,
     pub style: MarkingMenuStyle,

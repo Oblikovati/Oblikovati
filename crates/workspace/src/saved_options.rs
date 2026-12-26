@@ -9,14 +9,15 @@ use crate::{
     workspace_state::WorkspaceState,
 };
 use oblikovati_api::wire::{
-    DisplayModeOptionsView, DisplayOptionsView, GeneralOptionsView, KeymapExport, PartOptionsView,
-    SaveOptionsView,
+    DisplayModeOptionsView, DisplayOptionsView, GeneralOptionsView, KeymapExport, MarkingMenuView,
+    PartOptionsView, SaveOptionsView,
 };
-use oblikovati_command_core::SketchApplicationOptions;
+use oblikovati_command_core::{MarkingMenuDisplay, MarkingMenus, SketchApplicationOptions};
 use oblikovati_foundation::UiScaleOptions;
 use oblikovati_storage::DocumentFiles;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::sync::Arc;
 
 /// A group that is not in the file keeps its default.
 #[derive(Default, Deserialize, Serialize)]
@@ -29,6 +30,9 @@ struct SavedOptions {
     part: Option<PartOptionsView>,
     save: Option<SaveOptionsView>,
     keymap: Option<KeymapExport>,
+    keymap_default_aliases: Option<bool>,
+    marking_menus: Option<Vec<MarkingMenuView>>,
+    marking_menu_display: Option<MarkingMenuDisplay>,
     /// The text factor, when the person chose one, and the icon factor.
     ui_scale: Option<(Option<f32>, f32)>,
     dialogs: Option<DialogMemory>,
@@ -46,6 +50,9 @@ impl SavedOptions {
             part: Some(shell.part_options.clone()),
             save: Some(shell.save_options.clone()),
             keymap: Some(preferences.keymap.export()),
+            keymap_default_aliases: Some(preferences.keymap.default_aliases()),
+            marking_menus: Some(preferences.marking_menus.all()),
+            marking_menu_display: Some(preferences.marking_menu_display),
             ui_scale: Some((scale.saved_font(), scale.icon())),
             dialogs: Some(state.wire_extensions.panels.memory.clone()),
         }
@@ -56,6 +63,12 @@ impl SavedOptions {
         if let Some(sketch) = &self.sketch {
             sketch.validate()?;
         }
+        if let Some(menus) = &self.marking_menus {
+            let mut validated = MarkingMenus::default();
+            for menu in menus {
+                validated.set(menu.clone())?;
+            }
+        }
         let display = self.display.as_ref().map_or(Ok(()), check_display_values);
         let save = || self.save.as_ref().map_or(Ok(()), check_save_values);
         display.and_then(|()| save()).map_err(|cause| cause.0)
@@ -63,12 +76,7 @@ impl SavedOptions {
 
     fn restore(mut self, state: &mut WorkspaceState) -> Result<(), String> {
         self.check()?;
-        if let Some(saved) = &self.keymap {
-            state.change_keymap(|keymap| keymap.restore_saved(saved))?;
-        }
-        if let Some(factors) = self.ui_scale {
-            state.preferences_mut().ui_scale = ui_scale_of(factors)?;
-        }
+        self.restore_preferences(state)?;
         put(
             &mut state.wire_extensions.panels.memory,
             self.dialogs.take(),
@@ -82,6 +90,40 @@ impl SavedOptions {
         state.shell.display_options = display;
         // The theme is last: a theme of an earlier session can be gone.
         state.preferences_mut().themes.select(&theme).map(|_| ())
+    }
+
+    fn restore_preferences(&mut self, state: &mut WorkspaceState) -> Result<(), String> {
+        self.restore_keymap(state)?;
+        if let Some(menus) = self.marking_menus.take() {
+            let mut restored = MarkingMenus::default();
+            for menu in menus {
+                restored.set(menu)?;
+            }
+            state.preferences_mut().marking_menus = Arc::new(restored);
+        }
+        put(
+            &mut state.preferences_mut().marking_menu_display,
+            self.marking_menu_display.take(),
+        );
+        if let Some(factors) = self.ui_scale {
+            state.preferences_mut().ui_scale = ui_scale_of(factors)?;
+        }
+        Ok(())
+    }
+
+    fn restore_keymap(&self, state: &mut WorkspaceState) -> Result<(), String> {
+        if self.keymap.is_none() && self.keymap_default_aliases.is_none() {
+            return Ok(());
+        }
+        state.change_keymap(|keymap| {
+            if let Some(saved) = &self.keymap {
+                keymap.restore_saved(saved)?;
+            }
+            if let Some(enabled) = self.keymap_default_aliases {
+                keymap.enable_default_aliases(enabled);
+            }
+            Ok(())
+        })
     }
 
     fn restore_groups(self, shell: &mut ShellHostState) {

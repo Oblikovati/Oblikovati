@@ -196,3 +196,45 @@ fn an_old_options_file_does_not_turn_the_flat_chamfer_corners_off() {
     desktop.restore_options(with(saved, "part", part)).unwrap();
     assert!(desktop.part_options().chamfer_flat_corners);
 }
+
+#[test]
+fn marking_menus_display_and_keymap_default_aliases_stay_after_a_restart() {
+    use oblikovati_api::types::{BASE_ENVIRONMENT, QUADRANT_NORTH};
+    use oblikovati_command_core::{MarkingMenuDisplay, MarkingMenuOverflow, MarkingMenuStyle};
+
+    let (mut first, _) = on_host(|host| {
+        let menu = json!({
+            "menu": {
+                "environment": BASE_ENVIRONMENT.0,
+                "quadrants": [{"quadrant": QUADRANT_NORTH.0, "commandId": "Modify.Chamfer"}],
+                "overflow": ["Inspect.Measure"]
+            }
+        });
+        call(host, METHOD_UI_SET_MARKING_MENU, menu);
+    });
+    first
+        .change_keymap(|keymap| {
+            keymap.enable_default_aliases(false);
+            Ok(())
+        })
+        .unwrap();
+    let custom_display = MarkingMenuDisplay {
+        classic: true,
+        style: MarkingMenuStyle::TextOnly,
+        overflow: MarkingMenuOverflow::Short,
+    };
+    first.preferences_mut().marking_menu_display = custom_display;
+
+    let saved = first.saved_options().unwrap();
+    let mut next = Workspace::new(MemoryDocumentFiles::default());
+    assert!(next.keymap().default_aliases());
+    next.restore_options(saved.clone()).unwrap();
+    assert!(!next.keymap().default_aliases());
+    assert_eq!(next.preferences().marking_menu_display, custom_display);
+    let restored_menu = next.preferences().marking_menus.get(BASE_ENVIRONMENT);
+    assert_eq!(
+        restored_menu.quadrants.as_ref().unwrap()[0].command_id,
+        "Modify.Chamfer"
+    );
+    assert_eq!(next.saved_options().unwrap(), saved);
+}
