@@ -385,11 +385,10 @@ fn apply_average_fade_4(patch: &mut NurbsSurfacePatch, bounds: &[CornerOptionBou
         return;
     };
     let center = patch.eval(0.5, 0.5);
-    for i in 1..(nu - 1) {
-        for j in 1..(nv - 1) {
-            let p = patch.cv_grid[i][j];
-            let d = vec3::dot(vec3::sub(p, center), avg_n);
-            patch.cv_grid[i][j] = vec3::sub(p, vec3::scale(avg_n, 0.25 * d));
+    for row in &mut patch.cv_grid[1..nu - 1] {
+        for pole in &mut row[1..nv - 1] {
+            let d = vec3::dot(vec3::sub(*pole, center), avg_n);
+            *pole = vec3::sub(*pole, vec3::scale(avg_n, 0.25 * d));
         }
     }
 }

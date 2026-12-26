@@ -69,7 +69,7 @@ impl Sight {
         let cosine = Vec3::dot(axis, self.direction);
         let square = 1. - cosine * cosine;
         let along = Vec3::dot(axis, between) - cosine * Vec3::dot(self.direction, between);
-        (square > LEAST_SIGHT_SINE * LEAST_SIGHT_SINE).then(|| along / square)
+        (square > LEAST_SIGHT_SINE * LEAST_SIGHT_SINE).then_some(along / square)
     }
 
     fn on_plane(&self, origin: V, normal: V) -> Option<V> {

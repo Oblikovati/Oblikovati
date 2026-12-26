@@ -233,7 +233,7 @@ fn newton_step(patch: &NurbsSurfacePatch, q: [f64; 3], at: [f64; 2]) -> Option<[
     let a11 = vec3::dot(sv, sv) + crate::tolerances::SINGULARITY_TOL;
     let det = a00 * a11 - a01 * a01;
     (det.abs() >= crate::tolerances::SQUARED_LENGTH_TOL)
-        .then(|| [-(a11 * g0 - a01 * g1) / det, -(-a01 * g0 + a00 * g1) / det])
+        .then_some([-(a11 * g0 - a01 * g1) / det, -(-a01 * g0 + a00 * g1) / det])
 }
 
 fn shorter_distance(

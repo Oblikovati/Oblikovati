@@ -295,5 +295,5 @@ fn shifted_line(line: [[i32; 2]; 2], offset: [i32; 2]) -> [[i32; 2]; 2] {
 fn screen_axis(from: [i32; 2], to: [i32; 2]) -> Option<[f32; 2]> {
     let [x, y] = [0, 1].map(|axis| (to[axis] - from[axis]) as f32);
     let length = x.hypot(y);
-    (length >= 1.0).then(|| [x / length, y / length])
+    (length >= 1.0).then_some([x / length, y / length])
 }

@@ -67,7 +67,7 @@ impl Coordinates {
     /// The position for two numbers; `None` when the direction never gets to the coordinate.
     pub(super) fn place(self, [first, second]: [f64; 2]) -> Option<[f64; 2]> {
         let (sin, cos) = second.to_radians().sin_cos();
-        let along = |part: f64| (part.abs() > f64::EPSILON).then(|| first / part);
+        let along = |part: f64| (part.abs() > f64::EPSILON).then_some(first / part);
         Some(match self {
             Self::Both => [first, second],
             Self::XAndAngle => [first, along(cos)? * sin],

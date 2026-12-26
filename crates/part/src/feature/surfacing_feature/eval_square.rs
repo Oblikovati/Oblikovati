@@ -391,12 +391,12 @@ fn apply_locked_crown(patch: &mut NurbsSurfacePatch, crown: f64, locks: [usize; 
     }
     let normal = patch.normal(0.5, 0.5).unwrap_or([0.0, 0.0, 1.0]);
     let (u_span, v_span) = ((u_hi - u_lo + 1) as f64, (v_hi - v_lo + 1) as f64);
-    for iu in u_lo..u_hi {
-        let su = (std::f64::consts::PI * ((iu - u_lo + 1) as f64 / u_span)).sin();
-        for iv in v_lo..v_hi {
-            let sv = (std::f64::consts::PI * ((iv - v_lo + 1) as f64 / v_span)).sin();
+    for (iu, row) in patch.cv_grid[u_lo..u_hi].iter_mut().enumerate() {
+        let su = (std::f64::consts::PI * ((iu + 1) as f64 / u_span)).sin();
+        for (iv, pole) in row[v_lo..v_hi].iter_mut().enumerate() {
+            let sv = (std::f64::consts::PI * ((iv + 1) as f64 / v_span)).sin();
             let shift = vec3::scale(normal, crown * su * sv);
-            patch.cv_grid[iu][iv] = vec3::add(patch.cv_grid[iu][iv], shift);
+            *pole = vec3::add(*pole, shift);
         }
     }
 }

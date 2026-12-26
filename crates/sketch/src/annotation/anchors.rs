@@ -32,7 +32,7 @@ pub(super) fn between([a, b]: [Point; 2], part: f64) -> Point {
 pub(super) fn toward(a: Point, b: Point) -> Option<Point> {
     let (x, y) = (b[0] - a[0], b[1] - a[1]);
     let length = x.hypot(y);
-    (length.is_finite() && length > DIRECTION_TOL).then(|| [x / length, y / length])
+    (length.is_finite() && length > DIRECTION_TOL).then_some([x / length, y / length])
 }
 
 /// Center and radius of a circle or an arc.

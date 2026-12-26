@@ -145,7 +145,7 @@ pub struct CurveCurvatureComb {
 /// Example: `assert_eq!(radius_of_curvature(0.5), Some(2.0));`
 pub fn radius_of_curvature(kappa: f64) -> Option<f64> {
     let abs_k = kappa.abs();
-    (abs_k.is_finite() && abs_k > GEOM_EPS).then(|| 1.0 / abs_k)
+    (abs_k.is_finite() && abs_k > GEOM_EPS).then_some(1.0 / abs_k)
 }
 
 /// Evaluate exact analytical point and 1st/2nd partial derivatives (`S`, `du`, `dv`, `duu`,

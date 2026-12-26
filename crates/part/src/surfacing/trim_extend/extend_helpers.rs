@@ -35,7 +35,7 @@ pub(crate) fn extend_u_max_along_edge(
     for k in 1..=p {
         let frac = (k as f64) / (p as f64);
         let mut row = Vec::with_capacity(nv);
-        for iv in 0..nv {
+        for (iv, &base) in patch.cv_grid[nu - 1].iter().enumerate() {
             let t = if nv > 1 {
                 (iv as f64) / ((nv - 1) as f64)
             } else {
@@ -43,7 +43,6 @@ pub(crate) fn extend_u_max_along_edge(
             };
             let interp = vec3::lerp(dir0, dir1, t);
             let dir = vec3::normalize(interp, TANGENT_EPS).unwrap_or(dir0);
-            let base = patch.cv_grid[nu - 1][iv];
             row.push(vec3::add(base, vec3::scale(dir, distance * frac)));
         }
         cv_grid.push(row);

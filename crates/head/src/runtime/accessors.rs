@@ -127,10 +127,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert!(!rt.exit_requested());
     /// ```
     pub fn exit_requested(&self) -> bool {
-        if self.frame.exit_requested {
-            return true;
-        }
-        false
+        self.frame.exit_requested
     }
 
     /// Tell who draws the frame of the window. A browser tab has its own buttons to close it.

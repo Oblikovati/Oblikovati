@@ -115,10 +115,10 @@ fn apply_tension(definition: &mut PlanarCurveDefinition, points: &[Point2], tens
     } else {
         pole_count.saturating_sub(degree)
     };
-    for index in start..end {
-        let pole = spline_def.poles[index];
+    let interior = end.saturating_sub(start);
+    for pole in spline_def.poles.iter_mut().skip(start).take(interior) {
         // Pull interior poles inward toward the chord polygon centroid proportionally to tension.
-        spline_def.poles[index] = [
+        *pole = [
             pole[0] + (centroid[0] - pole[0]) * alpha,
             pole[1] + (centroid[1] - pole[1]) * alpha,
         ];

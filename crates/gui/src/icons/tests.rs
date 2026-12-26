@@ -11,8 +11,8 @@ fn sentinel_passes_share_one_crop_and_preserve_their_quadrants() {
     let masks = rasterize_roles(QUADRANTS, 16).unwrap();
     assert_eq!(masks.edge, 16);
     for role in 0..4 {
-        for layer in 0..4 {
-            let coverage = masks.cover[layer][quadrant(role)];
+        for (layer, cover) in masks.cover.iter().enumerate() {
+            let coverage = cover[quadrant(role)];
             assert!(
                 if role == layer {
                     coverage > 200
