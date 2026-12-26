@@ -42,13 +42,16 @@ impl SuppressionNoticeUi {
         ui.plain_text(NOTICE);
         self.frequency_choice(ui);
         if let Some(accepted) = answer(ui) {
-            if accepted && self.frequency != state.prompts.frequency(PROMPT) {
-                actions.push(GuiShellAction::SetPromptFrequency {
-                    prompt: PROMPT,
-                    frequency: self.frequency,
-                });
-            }
+            let is_changed = self.frequency != state.prompts.frequency(PROMPT);
+            actions.extend((accepted && is_changed).then(|| self.new_frequency()));
             actions.push(GuiShellAction::AnswerSuppression(accepted));
+        }
+    }
+
+    fn new_frequency(&self) -> GuiShellAction {
+        GuiShellAction::SetPromptFrequency {
+            prompt: PROMPT,
+            frequency: self.frequency,
         }
     }
 

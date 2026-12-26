@@ -50,35 +50,28 @@ fn table(ui: &Ui, files: &[GuiCopyFile]) {
         | TableFlags::RESIZABLE
         | TableFlags::NO_SAVED_SETTINGS
         | TableFlags::SCROLL_Y;
-    let size = [0., TABLE_HEIGHT];
-    let table = crate::widget_abi::begin_table_with_sizing(
-        ui,
-        "##copy-files",
-        HEADS.len(),
-        flags,
-        size,
-        0.,
-    );
+    let (count, size) = (HEADS.len(), [0., TABLE_HEIGHT]);
+    let table =
+        crate::widget_abi::begin_table_with_sizing(ui, "##copy-files", count, flags, size, 0.);
     let Some(_table) = table else {
         return;
     };
     ui.table_next_row_with_flags(imgui::TableRowFlags::HEADERS);
-    for head in HEADS {
-        ui.table_next_column();
-        ui.plain_text(head);
-    }
+    cells(ui, HEADS);
     for file in files {
         ui.table_next_row();
-        for text in [
-            &file.source,
-            &file.output,
-            &file.display,
-            &file.location,
-            &file.status,
-        ] {
-            ui.table_next_column();
-            ui.plain_text(text);
-        }
+        let (source, output) = (&file.source, &file.output);
+        cells(
+            ui,
+            [source, output, &file.display, &file.location, &file.status],
+        );
+    }
+}
+
+fn cells<Text: AsRef<str>>(ui: &Ui, texts: [Text; HEADS.len()]) {
+    for text in texts {
+        ui.table_next_column();
+        ui.plain_text(text);
     }
 }
 

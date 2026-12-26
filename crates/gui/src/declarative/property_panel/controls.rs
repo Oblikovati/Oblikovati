@@ -107,10 +107,10 @@ fn draw_simple_control(
     match control {
         PanelControlSpec::Toggle { id, label, checked } => {
             if draw_check_box(ui, id, label, checked) {
-                events.push(PropertyPanelEvent::FieldChanged {
-                    field_id: id.clone(),
-                    value: PanelValue::Toggle(*checked),
-                });
+                events.push(PropertyPanelEvent::changed(
+                    id,
+                    PanelValue::Toggle(*checked),
+                ));
             }
         }
         PanelControlSpec::CustomView { label, view_id, .. } => {
@@ -184,10 +184,10 @@ fn draw_selector(
     }
     if *selected_count > 0 && draw_clear_button(ui, id, label) {
         *selected_count = 0;
-        events.push(PropertyPanelEvent::FieldChanged {
-            field_id: id.to_owned(),
-            value: PanelValue::Selection(Vec::new()),
-        });
+        events.push(PropertyPanelEvent::changed(
+            id,
+            PanelValue::Selection(Vec::new()),
+        ));
     }
 }
 

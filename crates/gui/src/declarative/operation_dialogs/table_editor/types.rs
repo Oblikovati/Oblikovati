@@ -35,6 +35,13 @@ impl GuiTableFormat {
     ];
 
     /// A workbook has a named table and cells with a look; a text file has only text.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::GuiTableFormat;
+    /// assert!(GuiTableFormat::Workbook.is_workbook());
+    /// assert!(!GuiTableFormat::CommaText.is_workbook());
+    /// ```
     pub const fn is_workbook(self) -> bool {
         matches!(
             self,

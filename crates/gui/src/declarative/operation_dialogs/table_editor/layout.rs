@@ -54,34 +54,19 @@ impl Layout {
 
     /// The result is false when the number of the automatic wrap is not valid.
     fn wrapping(&mut self, ui: &Ui) -> bool {
-        let draft = &mut self.draft;
-        let to_left = draft.wrap_direction == WrapDirection::Left;
-        if radio(ui, "Wrap Left", to_left, true) {
-            draft.wrap_direction = WrapDirection::Left;
-        }
-        ui.same_line();
-        if radio(ui, "Wrap Right", !to_left, true) {
-            draft.wrap_direction = WrapDirection::Right;
-        }
-        check(
-            ui,
-            "Enable Automatic Wrap",
-            &mut draft.auto_wrap_enabled,
-            true,
-        );
-        let is_on = draft.auto_wrap_enabled;
-        let by_rows = draft.auto_wrap_mode == WrapMode::MaximumRows;
-        if radio(ui, "Maximum Rows", by_rows, is_on) {
-            draft.auto_wrap_mode = WrapMode::MaximumRows;
-        }
-        ui.same_line();
-        if radio(ui, "Number of Sections", !by_rows, is_on) {
-            draft.auto_wrap_mode = WrapMode::NumberOfSections;
-        }
+        let (left, right) = (WrapDirection::Left, WrapDirection::Right);
+        let sides = [("Wrap Left", left), ("Wrap Right", right)];
+        radio_pair(ui, &mut self.draft.wrap_direction, sides, true);
+        let wraps = &mut self.draft.auto_wrap_enabled;
+        check(ui, "Enable Automatic Wrap", wraps, true);
+        let is_on = self.draft.auto_wrap_enabled;
+        let (rows, sections) = (WrapMode::MaximumRows, WrapMode::NumberOfSections);
+        let modes = [("Maximum Rows", rows), ("Number of Sections", sections)];
+        radio_pair(ui, &mut self.draft.auto_wrap_mode, modes, is_on);
         text(ui, "Rows or Sections", &mut self.wrap_count, is_on);
         let count = self.wrap_count.trim().parse().ok();
         let count = count.filter(|count| *count > 0);
-        draft.auto_wrap_count = count.unwrap_or(draft.auto_wrap_count);
+        self.draft.auto_wrap_count = count.unwrap_or(self.draft.auto_wrap_count);
         count.is_some() || !is_on
     }
 
@@ -153,4 +138,22 @@ fn picture(ui: &Ui, [left, top]: [f32; 2], placement: Heading) {
     }
     let color = ui.style_color(imgui::StyleColor::Text);
     list.add_rect([left, top], end, color).build();
+}
+
+/// Two choices in one line.
+fn radio_pair<T: Copy + PartialEq>(
+    ui: &Ui,
+    chosen: &mut T,
+    choices: [(&str, T); 2],
+    enabled: bool,
+) {
+    let before = *chosen;
+    for (index, (label, value)) in choices.into_iter().enumerate() {
+        if index > 0 {
+            ui.same_line();
+        }
+        if radio(ui, label, before == value, enabled) {
+            *chosen = value;
+        }
+    }
 }

@@ -61,27 +61,27 @@ pub(super) fn draw_text_input(
     };
     let mark = if *required { " *" } else { "" };
     let live = fields.live.get(id).map_or("", String::as_str);
-    ui.set_next_item_width(180.);
-    let input = ui.input_text(format!("{label}{mark}##txt-{id}"), value);
-    // A click chooses the old value, thus the first key replaces it (#4429).
-    let changed = input.hint(live).auto_select_all(true).build();
-    let shown = if value.is_empty() {
-        live
-    } else {
-        value.as_str()
-    };
-    crate::accessibility::record_input(ui, label, shown, true);
+    let name = format!("{label}{mark}##txt-{id}");
+    let changed = text_field(ui, (&name, label), live, value);
     if fields.locked.contains(id) {
         draw_lock(ui, label);
     }
     if changed {
-        events.push(PropertyPanelEvent::FieldChanged {
-            field_id: id.clone(),
-            value: PanelValue::Text(value.clone()),
-        });
+        let text = PanelValue::Text(value.clone());
+        events.push(PropertyPanelEvent::changed(id, text));
     }
     push_confirm(ui, events);
     true
+}
+
+/// A click chooses the old value, thus the first key replaces it (#4429).
+fn text_field(ui: &Ui, (name, label): (&str, &str), live: &str, value: &mut String) -> bool {
+    ui.set_next_item_width(180.);
+    let input = ui.input_text(name, value).hint(live);
+    let changed = input.auto_select_all(true).build();
+    let shown = if value.is_empty() { live } else { value };
+    crate::accessibility::record_input(ui, label, shown, true);
+    changed
 }
 
 /// A small padlock beside a field with a size that the pointer does not change.
@@ -123,23 +123,25 @@ pub(super) fn draw_quantity_input(
         return false;
     };
     let button = if *parameter_menu { fx_width(ui) } else { 0.0 };
-    ui.set_next_item_width(field_width(ui, label, button));
-    let changed = ui
-        .input_text(format!("{label}##qty-{id}"), expression)
-        .auto_select_all(true)
-        .build();
-    crate::accessibility::record_input(ui, label, expression, true);
+    let width = field_width(ui, label, button);
+    let changed = quantity_field(ui, (id, label), width, expression);
     if changed {
-        events.push(PropertyPanelEvent::FieldChanged {
-            field_id: id.clone(),
-            value: PanelValue::Expression(expression.clone()),
-        });
+        let text = PanelValue::Expression(expression.clone());
+        events.push(PropertyPanelEvent::changed(id, text));
     }
     push_confirm(ui, events);
     if *parameter_menu {
         draw_parameter_menu(ui, (id, label, *dimension), parameters, events);
     }
     true
+}
+
+fn quantity_field(ui: &Ui, (id, label): (&str, &str), width: f32, text: &mut String) -> bool {
+    ui.set_next_item_width(width);
+    let input = ui.input_text(format!("{label}##qty-{id}"), text);
+    let changed = input.auto_select_all(true).build();
+    crate::accessibility::record_input(ui, label, text, true);
+    changed
 }
 
 /// Enter in the field that was drawn last accepts the panel, after the change of the field.

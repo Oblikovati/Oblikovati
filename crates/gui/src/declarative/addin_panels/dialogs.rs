@@ -29,15 +29,7 @@ pub(super) fn draw_task_panel(
     (commands, drafts): (Option<&CommandCatalog>, &mut TextDrafts),
     out: &mut Vec<DeclarativeGuiEvent>,
 ) {
-    let width = if spec.width_px > 0 {
-        spec.width_px as f32
-    } else {
-        TASK_WIDTH
-    };
-    let [display_width, display_height] = ui.io().display_size;
-    let place = [(display_width - width - 80.).max(0.), 140.];
-    crate::widget_abi::window_position(ui, place, Condition::Appearing);
-    crate::widget_abi::window_size(ui, [width, display_height * 0.5], Condition::Appearing);
+    place_task_panel(ui, spec);
     let title = format!("{}###addin-task-{}", spec.title, spec.id);
     let mut open = true;
     TaskPanelWindow::window(ui, title, &mut open).build(|| {
@@ -56,6 +48,18 @@ pub(super) fn draw_task_panel(
     if !open {
         out.push(DeclarativeGuiEvent::AddInPanel(closed_task(spec, false)));
     }
+}
+
+/// The panel starts at the right side; later the person can move it.
+fn place_task_panel(ui: &Ui, spec: &TaskPanelSpec) {
+    let width = match spec.width_px {
+        1.. => spec.width_px as f32,
+        _ => TASK_WIDTH,
+    };
+    let [display_width, display_height] = ui.io().display_size;
+    let place = [(display_width - width - 80.).max(0.), 140.];
+    crate::widget_abi::window_position(ui, place, Condition::Appearing);
+    crate::widget_abi::window_size(ui, [width, display_height * 0.5], Condition::Appearing);
 }
 
 fn closed_task(spec: &TaskPanelSpec, accepted: bool) -> AddInPanelEvent {

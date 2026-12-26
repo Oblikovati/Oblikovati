@@ -4,6 +4,17 @@
 //! The host owns the text. The window reports each change, thus the sheet shows it at once.
 
 mod rich_text;
+/// The window starts in the lower corner that is away from the text.
+fn place_beside_text(ui: &Ui, is_text_at_left: bool) {
+    let [width, height] = ui.io().display_size;
+    let (x, side) = match is_text_at_left {
+        true => (width - CORNER_GAP, 1.),
+        false => (CORNER_GAP, 0.),
+    };
+    let corner = [x, height - CORNER_GAP];
+    crate::widget_abi::window_position_with_pivot(ui, corner, [side, 1.], Condition::Appearing);
+}
+
 #[cfg(test)]
 mod tests;
 
@@ -95,15 +106,7 @@ impl FormatTextUi {
         }
         // The user reads the result on the sheet behind the window.
         let _clear = crate::widget_abi::push_style_color(ui, StyleColor::ModalWindowDimBg, [0.; 4]);
-        let [width, height] = ui.io().display_size;
-        let (x, side) = if editor.is_text_at_left {
-            (width - CORNER_GAP, 1.)
-        } else {
-            (CORNER_GAP, 0.)
-        };
-        let corner = [x, height - CORNER_GAP];
-        let pivot = [side, 1.];
-        crate::widget_abi::window_position_with_pivot(ui, corner, pivot, Condition::Appearing);
+        place_beside_text(ui, editor.is_text_at_left);
         let window = ui.modal_popup_config(TITLE).always_auto_resize(true);
         let Some(_modal) = window.begin_popup() else {
             return;

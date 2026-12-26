@@ -77,20 +77,8 @@ fn draw_node(pen: &mut PanelPen, pane: &BrowserPaneSpec, node: &BrowserNodeSpec)
         return;
     }
     let ui = pen.ui;
-    let children = node.children.as_deref().unwrap_or_default();
     draw_icon(pen, node);
-    let _color = status_color(ui, &node.status)
-        .map(|color| ui.push_style_color(imgui::StyleColor::Text, color));
-    let row = ui
-        .tree_node_config(format!("{}###{}", row_text(node), node.id))
-        .flags(TreeNodeFlags::SPAN_AVAIL_WIDTH | TreeNodeFlags::OPEN_ON_ARROW)
-        // The person opens and closes a node; the value of the add-in is only its first state.
-        .opened(node.expanded, imgui::Condition::FirstUseEver)
-        .selected(node.selected)
-        .leaf(children.is_empty());
-    let open = row.push();
-    drop(_color);
-    crate::accessibility::record_tree_item(ui, &row_text(node), true);
+    let open = push_row(ui, node);
     let toggled = ui.is_item_toggled_open();
     if let Some(gesture) = gesture(ui, toggled, open.is_some()) {
         send(pen, (pane, node), gesture, "");
@@ -98,10 +86,25 @@ fn draw_node(pen: &mut PanelPen, pane: &BrowserPaneSpec, node: &BrowserNodeSpec)
     draw_menu(pen, pane, node);
     draw_tooltip(ui, node);
     if open.is_some() {
-        children
-            .iter()
-            .for_each(|child| draw_node(pen, pane, child));
+        for child in node.children.iter().flat_map(|children| children.iter()) {
+            draw_node(pen, pane, child);
+        }
     }
+}
+
+fn push_row<'ui>(ui: &'ui Ui, node: &BrowserNodeSpec) -> Option<imgui::TreeNodeToken<'ui>> {
+    let color = status_color(ui, &node.status);
+    let _color = color.map(|color| ui.push_style_color(imgui::StyleColor::Text, color));
+    let row = ui.tree_node_config(format!("{}###{}", row_text(node), node.id));
+    let row = row
+        .flags(TreeNodeFlags::SPAN_AVAIL_WIDTH | TreeNodeFlags::OPEN_ON_ARROW)
+        // The person opens and closes a node; the value of the add-in is only its first state.
+        .opened(node.expanded, imgui::Condition::FirstUseEver)
+        .selected(node.selected)
+        .leaf(node.children.as_deref().is_none_or(|it| it.is_empty()));
+    let open = row.push();
+    crate::accessibility::record_tree_item(ui, &row_text(node), true);
+    open
 }
 
 fn row_text(node: &BrowserNodeSpec) -> String {

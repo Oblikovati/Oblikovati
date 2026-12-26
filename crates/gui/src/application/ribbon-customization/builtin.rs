@@ -375,7 +375,7 @@ impl RibbonCustomization {
                 self.report_command_error(error);
             }
         }
-        if id == crate::shell_ribbon::ID
+        if id == crate::declarative::ribbon::shell::ID
             && !expanded
             && let Some(_size) = ui.sub_menu("Button Size")
         {

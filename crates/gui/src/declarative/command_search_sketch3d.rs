@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The rows of Command Search for the tools of the 3D Sketch ribbon tab (#4431).
 
-use super::catalog::SearchableCommand;
 use crate::GuiShellAction;
+use crate::command_search::catalog::SearchableCommand;
 
 /// A row with the path "3D Sketch > panel > label" of the ribbon.
 macro_rules! tool {
@@ -16,7 +16,7 @@ macro_rules! tool {
     };
 }
 
-pub(super) const TOOLS: &[SearchableCommand] = &[
+pub(crate) const TOOLS: &[SearchableCommand] = &[
     tool!("Draw", "Line", "Sketch3D.Line"),
     tool!("Draw", "Spline", "Sketch3D.Spline"),
     tool!("Draw", "Arc", "Sketch3D.Arc"),
@@ -37,7 +37,3 @@ pub(super) const TOOLS: &[SearchableCommand] = &[
     tool!("Pattern", "Mirror", "Sketch3D.Mirror"),
     tool!("Insert", "Points", "Sketch3D.ImportPoints"),
 ];
-
-#[cfg(test)]
-#[path = "command_search_sketch3d_tests.rs"]
-mod tests;

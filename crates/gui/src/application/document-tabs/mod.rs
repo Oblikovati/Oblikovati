@@ -6,8 +6,6 @@ mod preview_placement;
 pub(crate) mod previews;
 #[path = "properties.rs"]
 pub(crate) mod properties;
-#[path = "tiles.rs"]
-pub(crate) mod tiles;
 #[path = "windows.rs"]
 pub(crate) mod windows;
 use crate::accessible_controls::AccessibleControls;
@@ -46,7 +44,7 @@ fn document_rows(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAct
 }
 /// The windows can share the document area when there is more than one.
 fn arrangement_rows(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-    for (label, arrangement) in tiles::GuiWindowArrangement::ROWS {
+    for (label, arrangement) in crate::GuiWindowArrangement::ROWS {
         let action = GuiShellAction::ArrangeWindows(arrangement);
         let enabled = action.enabled(state);
         if ui.menu_row_config(label).enabled(enabled).build() {

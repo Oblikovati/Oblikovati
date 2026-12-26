@@ -8,7 +8,7 @@ use crate::{
     GuiShellAction,
 };
 
-fn window(kind: GuiCopyKind) -> GuiCopyWindow {
+pub(super) fn window(kind: GuiCopyKind) -> GuiCopyWindow {
     let component = |id: u64, status| GuiCopyComponent {
         id,
         name: format!("Bolt:{id}"),

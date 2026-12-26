@@ -4,6 +4,7 @@
 use super::dialogs::Dialog;
 use super::{Draft, Table};
 use crate::accessible_controls::AccessibleControls;
+use crate::declarative::view_models::drawing::GuiTableRowDefinition as RowDefinition;
 use crate::{GuiAccessibleRole, widget_abi};
 use imgui::{
     ListClipper, MouseButton, StyleColor, StyleVar, TableBgTarget, TableColumnFlags,
@@ -81,13 +82,7 @@ impl GridUi {
             return;
         };
         let (from_source, is_static) = (row.source_derived, row.static_value);
-        let checked = |label, on| ui.menu_row_config(label).selected(on).build();
-        if checked("Visible", row.visible) {
-            row.visible = !row.visible;
-        }
-        if checked("Wrap Table at Row", row.wrap_at_row) {
-            row.wrap_at_row = !row.wrap_at_row;
-        }
+        row_switches(ui, row);
         ui.separator();
         if ui.menu_row("Insert Row") {
             table.insert_row_after(self.row);
@@ -118,12 +113,7 @@ fn cells(ui: &Ui, table: &mut Table, footer: f32) -> Option<Clicked> {
     let size = [0., -footer];
     let _grid = widget_abi::begin_table_with_sizing(ui, "##table-grid", count, flags, size, 0.)?;
     ui.table_setup_scroll_freeze(1, 1);
-    for index in 0..count {
-        let mut column = TableColumnSetup::new("");
-        column.flags = TableColumnFlags::WIDTH_FIXED | TableColumnFlags::NO_RESIZE;
-        column.init_width_or_weight = if index == 0 { SELECTOR } else { COLUMN };
-        ui.table_setup_column_with(column);
-    }
+    set_widths(ui, count);
     let mut clicked = heads(ui, table).map(Clicked::Head);
     let rows = i32::try_from(table.rows.len()).unwrap_or(i32::MAX);
     let labels = table.column_labels();
@@ -135,6 +125,26 @@ fn cells(ui: &Ui, table: &mut Table, footer: f32) -> Option<Clicked> {
         }
     }
     clicked
+}
+
+/// The first column has the selectors of the rows.
+fn set_widths(ui: &Ui, count: usize) {
+    for index in 0..count {
+        let mut column = TableColumnSetup::new("");
+        column.flags = TableColumnFlags::WIDTH_FIXED | TableColumnFlags::NO_RESIZE;
+        column.init_width_or_weight = if index == 0 { SELECTOR } else { COLUMN };
+        ui.table_setup_column_with(column);
+    }
+}
+
+fn row_switches(ui: &Ui, row: &mut RowDefinition) {
+    let checked = |label, on| ui.menu_row_config(label).selected(on).build();
+    if checked("Visible", row.visible) {
+        row.visible = !row.visible;
+    }
+    if checked("Wrap Table at Row", row.wrap_at_row) {
+        row.wrap_at_row = !row.wrap_at_row;
+    }
 }
 
 /// The result is the column whose head the user clicked with the right button.

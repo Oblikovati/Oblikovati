@@ -11,7 +11,7 @@ const WINDOW: &str = "##select-other-control";
 const LIST: &str = "##select-other-list";
 
 /// Draw the control while the host has more than one candidate.
-/// Example: called from `GuiFrameEngine::draw_controls` when the document workspace is active.
+/// Example: `FrameStage` calls it when the document workspace is active.
 pub(crate) fn draw(
     ui: &Ui,
     state: &GuiCommandState,
@@ -32,17 +32,22 @@ pub(crate) fn draw(
         | WindowFlags::ALWAYS_AUTO_RESIZE;
     let window = ui.window(WINDOW).position(middle, Condition::Always);
     window.position_pivot([0.5, 0.0]).flags(flags).build(|| {
-        crate::accessibility::record_dialog(ui, "Select Other");
-        if crate::widget_abi::button(ui, &format!("{active} v"), [0.0; 2]) {
-            ui.open_popup(LIST);
-        }
-        ui.same_line();
-        let closed = crate::widget_abi::button(ui, "X", [0.0; 2]);
-        let dismissed = closed.then_some(GuiBrowserChoice::PartSelectOtherDismiss);
-        let choice = chosen_row(ui, other).or(dismissed);
         let document = state.document.unwrap_or(0);
+        let choice = draw_choice(ui, other, active);
         actions.extend(choice.map(|choice| GuiShellAction::BrowserChoice { document, choice }));
     });
+}
+
+/// The button with the active candidate opens the list; X keeps the first pick.
+fn draw_choice(ui: &Ui, other: &GuiPartSelectOther, active: &str) -> Option<GuiBrowserChoice> {
+    crate::accessibility::record_dialog(ui, "Select Other");
+    if crate::widget_abi::button(ui, &format!("{active} v"), [0.0; 2]) {
+        ui.open_popup(LIST);
+    }
+    ui.same_line();
+    let closed = crate::widget_abi::button(ui, "X", [0.0; 2]);
+    let dismissed = closed.then_some(GuiBrowserChoice::PartSelectOtherDismiss);
+    chosen_row(ui, other).or(dismissed)
 }
 
 fn chosen_row(ui: &Ui, other: &GuiPartSelectOther) -> Option<GuiBrowserChoice> {

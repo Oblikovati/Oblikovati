@@ -21,34 +21,20 @@ impl LayoutPlaces {
     /// The moves of the layout. `view_width` is the width of the 3D view in points.
     pub(super) fn of(specs: &AddInPanelSpecs, view_width: f32) -> Self {
         let layout = &specs.layout;
-        let window = |id: &String| {
-            let found = specs.windows.iter().find(|spec| spec.id == *id);
-            found.map(windows::window_title)
-        };
         let mut moves: Vec<_> = left_move(specs).into_iter().collect();
-        let groups = [
-            (
-                &layout.right_window_i_ds,
-                DockSide::Right,
-                layout.right_width_px,
-            ),
-            (
-                &layout.bottom_window_i_ds,
-                DockSide::Bottom,
-                layout.bottom_height_px,
-            ),
-        ];
-        for (ids, side, size) in groups {
-            let titles = ids.iter().flatten().filter_map(window);
-            moves.extend(titles.map(|title| (title, side, size as f32)));
-        }
-        let split = window(&layout.viewport_split_window_id);
+        let right = layout.right_window_i_ds.iter().flatten();
+        let size = layout.right_width_px as f32;
+        moves.extend(right.filter_map(|id| move_of(specs, id, DockSide::Right, size)));
+        let bottom = layout.bottom_window_i_ds.iter().flatten();
+        let size = layout.bottom_height_px as f32;
+        moves.extend(bottom.filter_map(|id| move_of(specs, id, DockSide::Bottom, size)));
         let width = layout.viewport_split_ratio as f32 * view_width;
-        moves.extend(split.map(|title| (title, DockSide::Right, width)));
-        let active = [&layout.right_active_id, &layout.bottom_active_id];
+        let split = &layout.viewport_split_window_id;
+        moves.extend(move_of(specs, split, DockSide::Right, width));
+        let active = [&layout.right_active_id, &layout.bottom_active_id].into_iter();
         Self {
             moves,
-            active: active.into_iter().filter_map(window).collect(),
+            active: active.filter_map(|id| title_of(specs, id)).collect(),
             waits: FRAMES_TO_FOCUS,
         }
     }
@@ -75,6 +61,20 @@ impl LayoutPlaces {
     pub(super) fn focuses(&self, title: &str) -> bool {
         self.waits == 1 && self.active.iter().any(|name| name == title)
     }
+}
+
+fn title_of(specs: &AddInPanelSpecs, window: &str) -> Option<String> {
+    let found = specs.windows.iter().find(|spec| spec.id == window);
+    found.map(windows::window_title)
+}
+
+fn move_of(
+    specs: &AddInPanelSpecs,
+    window: &str,
+    side: DockSide,
+    size: f32,
+) -> Option<(String, DockSide, f32)> {
+    title_of(specs, window).map(|title| (title, side, size))
 }
 
 /// The pane of the add-in, or the Model browser when the layout has only a width for the left.

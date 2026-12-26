@@ -56,41 +56,15 @@ impl ComponentRows<'_> {
             return;
         };
         let can_change = !self.state.transaction_open;
-        let (suppressed, shown) = (row.suppressed, row.shown);
-        let mut item = |label: &str, checked: bool, enabled: bool, choice| {
-            let config = self.ui.menu_row_config(label).selected(checked);
-            if config.enabled(enabled).build() {
-                actions.push(self.relationship_action(row, choice));
+        let entries = change_entries(row, can_change).into_iter();
+        let entries = entries.chain(joint_entries(row, can_change));
+        let delete = entry("Delete", can_change, GuiRelationshipChoice::Delete);
+        for entry in entries.chain([delete]) {
+            let config = self.ui.menu_row_config(entry.label).selected(entry.checked);
+            if config.enabled(entry.enabled).build() {
+                actions.push(self.relationship_action(row, entry.choice));
             }
-        };
-        item("Edit", false, can_change, GuiRelationshipChoice::Edit);
-        // A joint without a motion has no Drive at all.
-        if row.drives || row.guards.is_none() {
-            let can_drive = can_change && !suppressed && row.drives;
-            item("Drive", false, can_drive, GuiRelationshipChoice::Drive);
         }
-        let can_modify = can_change && row.moves;
-        item("Modify", false, can_modify, GuiRelationshipChoice::Modify);
-        let suppress = GuiRelationshipChoice::Suppress(!suppressed);
-        item("Suppress", suppressed, can_change, suppress);
-        let show = GuiRelationshipChoice::Show(!shown);
-        item("Visibility", shown, can_change, show);
-        let other = row.other_half;
-        let choice = GuiRelationshipChoice::OtherHalf(other.unwrap_or_default());
-        item("Other Half", false, other.is_some(), choice);
-        let repeat = match row.guards {
-            Some(_) => "Repeat Joint",
-            None => "Repeat Constraint",
-        };
-        item(repeat, false, can_change, GuiRelationshipChoice::Repeat);
-        if let Some(guards) = row.guards {
-            let can_guard = can_change && !suppressed && guards.has_motion;
-            let lock = GuiRelationshipChoice::Lock(!guards.locked);
-            item("Lock", guards.locked, can_guard, lock);
-            let protect = GuiRelationshipChoice::Protect(!guards.protected);
-            item("Protect", guards.protected, can_guard, protect);
-        }
-        item("Delete", false, can_change, GuiRelationshipChoice::Delete);
         self.ui.separator();
         for label in LATER_ROWS {
             self.ui.menu_row_config(label).enabled(false).build();
@@ -104,6 +78,71 @@ impl ComponentRows<'_> {
     ) -> GuiShellAction {
         self.action(GuiBrowserChoice::Relationship { id: row.id, choice })
     }
+}
+
+/// One row of the menu, with the choice that it sends.
+struct MenuEntry {
+    label: &'static str,
+    checked: bool,
+    enabled: bool,
+    choice: GuiRelationshipChoice,
+}
+
+fn entry(label: &'static str, enabled: bool, choice: GuiRelationshipChoice) -> MenuEntry {
+    switch(label, false, enabled, choice)
+}
+
+fn switch(
+    label: &'static str,
+    checked: bool,
+    enabled: bool,
+    choice: GuiRelationshipChoice,
+) -> MenuEntry {
+    MenuEntry {
+        label,
+        checked,
+        enabled,
+        choice,
+    }
+}
+
+/// The rows that a constraint and a joint have.
+fn change_entries(row: &GuiBrowserRelationship, can_change: bool) -> Vec<MenuEntry> {
+    use GuiRelationshipChoice::{Drive, Edit, Modify, OtherHalf, Repeat, Show, Suppress};
+    let (suppressed, shown, other) = (row.suppressed, row.shown, row.other_half);
+    let mut entries = vec![entry("Edit", can_change, Edit)];
+    // A joint without a motion has no Drive at all.
+    if row.drives || row.guards.is_none() {
+        let can_drive = can_change && !suppressed && row.drives;
+        entries.push(entry("Drive", can_drive, Drive));
+    }
+    let repeat = match row.guards {
+        Some(_) => "Repeat Joint",
+        None => "Repeat Constraint",
+    };
+    let half = OtherHalf(other.unwrap_or_default());
+    entries.extend([
+        entry("Modify", can_change && row.moves, Modify),
+        switch("Suppress", suppressed, can_change, Suppress(!suppressed)),
+        switch("Visibility", shown, can_change, Show(!shown)),
+        entry("Other Half", other.is_some(), half),
+        entry(repeat, can_change, Repeat),
+    ]);
+    entries
+}
+
+/// Only a joint has guards.
+fn joint_entries(row: &GuiBrowserRelationship, can_change: bool) -> Vec<MenuEntry> {
+    use GuiRelationshipChoice::{Lock, Protect};
+    let Some(guards) = row.guards else {
+        return Vec::new();
+    };
+    let (locked, protected) = (guards.locked, guards.protected);
+    let can_guard = can_change && !row.suppressed && guards.has_motion;
+    vec![
+        switch("Lock", locked, can_guard, Lock(!locked)),
+        switch("Protect", protected, can_guard, Protect(!protected)),
+    ]
 }
 
 fn shown_text(row: &GuiBrowserRelationship) -> String {

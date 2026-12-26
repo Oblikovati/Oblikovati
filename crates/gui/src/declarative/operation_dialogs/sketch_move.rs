@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Move tool's current selection, constraint policies, and canvas-pick stage.
 use crate::accessible_controls::AccessibleControls;
+use crate::declarative::prompt_frequency::frequency_list;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
-use crate::prompt_frequency::frequency_list;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_command_core::ApplicationPrompt;

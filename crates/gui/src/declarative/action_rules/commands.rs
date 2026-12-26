@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Commands by name, menus, and the history.
+
+use super::drawing::drawing_command_needs_model;
+use crate::{GuiCommandState, GuiShellAction as Action, declarative::in_place_return};
+
+pub(super) fn offers(action: &Action, state: &GuiCommandState) -> Option<bool> {
+    Some(match action {
+        // A block takes the geometry of the sketch that is open (#4429).
+        Action::Command("Sketch.CreateBlock") => {
+            state.active_sketch.is_some() && !state.transaction_open
+        }
+        Action::Command(id) => command(id, state),
+        Action::RunCommand(_) | Action::Home => true,
+        // The menu of the add-in tells if its own row is on; this question is only for commands.
+        Action::RunAddInRow(_) => false,
+        Action::Undo => state.undo_label.is_some() && !state.active_express(),
+        Action::Redo => state.redo_label.is_some() && !state.active_express(),
+        Action::OpenHistoryBrowser => !state.histories.is_empty(),
+        Action::JumpHistoryTo { document, position } => has_step(state, *document, *position),
+        _ => return None,
+    })
+}
+
+fn command(id: &str, state: &GuiCommandState) -> bool {
+    let target = in_place_return::has_target(id, state).unwrap_or(true);
+    let held = state.drawing_updates_deferred && drawing_command_needs_model(id);
+    state.document.is_some() && !held && !state.transaction_open && target
+}
+
+fn has_step(state: &GuiCommandState, document: u64, position: i64) -> bool {
+    let mut histories = state.histories.iter();
+    !state.transaction_open && position >= 0 && histories.any(|it| it.document == document)
+}

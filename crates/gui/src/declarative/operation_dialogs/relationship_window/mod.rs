@@ -70,15 +70,7 @@ impl RelationshipWindowUi {
         let Some(shown) = &window.draft else {
             return;
         };
-        let is_joint = matches!(shown.kind, GuiConstraintKind::Joint(_));
-        let title = match (window.editing.is_some(), is_joint) {
-            (false, false) => PLACE,
-            (true, false) => EDIT,
-            (false, true) => PLACE_JOINT,
-            (true, true) => EDIT_JOINT,
-        };
-        let tall = shown.expanded || (is_joint && shown.joint.shows_limits);
-        let size = if tall { EXPANDED } else { COMPACT };
+        let (title, size) = title_and_size(window, shown);
         let caption = retitled(title, PLACE);
         Self::fit_dockable(ui, &caption, POSITION, size);
         let mut draft = shown.clone();
@@ -86,19 +78,7 @@ impl RelationshipWindowUi {
         let shell = Self::dockable_window(ui, &caption, &mut open).sized_for(&self.size, size);
         shell.build(|| {
             crate::accessibility::record_dialog(ui, title);
-            match draft.kind {
-                GuiConstraintKind::Joint(kind) => {
-                    joint::draw(ui, kind, &mut draft, asked);
-                }
-                _ => controls::draw(ui, window, &mut draft),
-            }
-            if !window.refusal.is_empty() {
-                ui.plain_text_wrapped(&window.refusal);
-            }
-            footer(ui, window, &mut draft, asked);
-            if draft.expanded {
-                limits::draw(ui, &mut draft);
-            }
+            contents(ui, window, &mut draft, asked);
         });
         if draft != *shown {
             asked.insert(0, GuiRelationshipAction::Change(Box::new(draft)));
@@ -109,6 +89,40 @@ impl RelationshipWindowUi {
         if !window.question.is_empty() {
             joint::question(ui, &window.question, asked);
         }
+    }
+}
+
+fn title_and_size(
+    window: &GuiRelationshipWindow,
+    shown: &GuiConstraintDraft,
+) -> (&'static str, [f32; 2]) {
+    let is_joint = matches!(shown.kind, GuiConstraintKind::Joint(_));
+    let title = match (window.editing.is_some(), is_joint) {
+        (false, false) => PLACE,
+        (true, false) => EDIT,
+        (false, true) => PLACE_JOINT,
+        (true, true) => EDIT_JOINT,
+    };
+    let tall = shown.expanded || (is_joint && shown.joint.shows_limits);
+    (title, if tall { EXPANDED } else { COMPACT })
+}
+
+fn contents(
+    ui: &Ui,
+    window: &GuiRelationshipWindow,
+    draft: &mut GuiConstraintDraft,
+    asked: &mut Vec<GuiRelationshipAction>,
+) {
+    match draft.kind {
+        GuiConstraintKind::Joint(kind) => joint::draw(ui, kind, draft, asked),
+        _ => controls::draw(ui, window, draft),
+    }
+    if !window.refusal.is_empty() {
+        ui.plain_text_wrapped(&window.refusal);
+    }
+    footer(ui, window, draft, asked);
+    if draft.expanded {
+        limits::draw(ui, draft);
     }
 }
 

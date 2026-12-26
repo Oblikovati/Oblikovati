@@ -53,17 +53,14 @@ impl DrawingViewRows<'_> {
         browser: &mut BrowserView,
         actions: &mut Actions,
     ) {
-        let children = self.sheet.views.iter();
-        let children = children.filter(|it| it.parent_view.as_deref() == Some(&view.name));
-        let children: Vec<_> = children.collect();
+        let sketch = view.section_sketch();
+        let has_children = self.children(view).next().is_some();
         let node = Node {
             id: format!("draw-view-{}", view.name),
             label,
             glyph: view_glyph(view),
             selected: browser.selected_drawing_view.as_deref() == Some(&view.name),
-            is_leaf: children.is_empty()
-                && view.items.is_empty()
-                && view.section_sketch().is_none(),
+            is_leaf: !has_children && view.items.is_empty() && sketch.is_none(),
         };
         let token = self.node(&node, browser);
         if self.is_chosen() {
@@ -73,19 +70,30 @@ impl DrawingViewRows<'_> {
             let view = view.name.clone();
             self.act(actions, |drawing| Sheet::EditView { drawing, view });
         }
-        if token.is_none() {
-            return;
+        if token.is_some() {
+            self.below_view(view, sketch.as_deref(), browser, actions);
         }
+    }
+
+    /// The views that come from `view`.
+    fn children<'b>(&'b self, view: &'b ViewRow) -> impl Iterator<Item = &'b ViewRow> {
+        let views = self.sheet.views.iter();
+        views.filter(|it| it.parent_view.as_deref() == Some(&view.name))
+    }
+
+    fn below_view(
+        &self,
+        view: &ViewRow,
+        sketch: Option<&str>,
+        browser: &mut BrowserView,
+        actions: &mut Actions,
+    ) {
         self.items(view, "", browser, actions);
-        if let Some(sketch) = view.section_sketch() {
-            let node = leaf(
-                format!("draw-line-{}", view.name),
-                &sketch,
-                IconGlyph::CreateSketch,
-            );
-            drop(self.node(&node, browser));
+        if let Some(sketch) = sketch {
+            let id = format!("draw-line-{}", view.name);
+            drop(self.node(&leaf(id, sketch, IconGlyph::CreateSketch), browser));
         }
-        for child in children {
+        for child in self.children(view) {
             self.show((child, &child_label(child)), browser, actions);
         }
     }
@@ -107,39 +115,15 @@ impl DrawingViewRows<'_> {
         actions: &mut Actions,
     ) {
         let key = (item.view.clone(), item.name.clone());
+        let id = format!("draw-item-{}-{}", item.view, item.name);
         let node = Node {
             selected: browser.selected_drawing_item.as_ref() == Some(&key),
             is_leaf: item.sketch.is_empty(),
-            ..leaf(
-                format!("draw-item-{}-{}", item.view, item.name),
-                &item.name,
-                glyph_of(item.kind),
-            )
+            ..leaf(id, &item.name, glyph_of(item.kind))
         };
         let token = self.node(&node, browser);
         let menu = format!("##item-menu-{}", node.id);
-        let is_right_click =
-            self.ui.is_item_hovered() && self.ui.is_mouse_released(MouseButton::Right);
-        if self.is_chosen() || is_right_click {
-            browser.select_drawing_item(&item.view, &item.name);
-            let (view, item) = key.clone();
-            self.act(actions, |drawing| Sheet::SelectItem {
-                drawing,
-                view,
-                item,
-            });
-        }
-        if is_right_click {
-            self.ui.open_popup(&menu);
-        }
-        if self.is_double_clicked() && WITH_EDITOR.contains(&item.kind) {
-            let (view, item) = key;
-            self.act(actions, |drawing| Sheet::EditItem {
-                drawing,
-                view,
-                item,
-            });
-        }
+        self.follow_item_clicks(item, &menu, browser, actions);
         if let Some(_menu) = self.ui.popup_menu(&menu) {
             self.item_menu(item, actions);
         }
@@ -148,43 +132,84 @@ impl DrawingViewRows<'_> {
         }
     }
 
+    /// Read the pointer over the row of `item`, which was drawn last.
+    fn follow_item_clicks(
+        &self,
+        item: &SheetItem,
+        menu: &str,
+        browser: &mut BrowserView,
+        actions: &mut Actions,
+    ) {
+        let is_right_click =
+            self.ui.is_item_hovered() && self.ui.is_mouse_released(MouseButton::Right);
+        if self.is_chosen() || is_right_click {
+            browser.select_drawing_item(&item.view, &item.name);
+            self.act_on(item, actions, |drawing, view, item| Sheet::SelectItem {
+                drawing,
+                view,
+                item,
+            });
+        }
+        if is_right_click {
+            self.ui.open_popup(menu);
+        }
+        if self.is_double_clicked() && WITH_EDITOR.contains(&item.kind) {
+            self.edit_item(item, actions);
+        }
+    }
+
+    fn act_on(
+        &self,
+        item: &SheetItem,
+        actions: &mut Actions,
+        action: impl FnOnce(u64, String, String) -> Sheet,
+    ) {
+        let (view, name) = (item.view.clone(), item.name.clone());
+        self.act(actions, |drawing| action(drawing, view, name));
+    }
+
+    fn edit_item(&self, item: &SheetItem, actions: &mut Actions) {
+        self.act_on(item, actions, |drawing, view, item| Sheet::EditItem {
+            drawing,
+            view,
+            item,
+        });
+    }
+
     fn item_menu(&self, item: &SheetItem, actions: &mut Actions) {
         let kind = item.kind.label();
-        let key = || (item.view.clone(), item.name.clone());
         if let Some(command) = command_of(item.kind)
             && menu_item(self.ui, &format!("Repeat {kind}"))
         {
             actions.push(GuiShellAction::RunCommand(command.into()));
         }
         if WITH_EDITOR.contains(&item.kind) && menu_item(self.ui, &format!("Edit {kind}")) {
-            let (view, item) = key();
-            self.act(actions, |drawing| Sheet::EditItem {
-                drawing,
-                view,
-                item,
-            });
+            self.edit_item(item, actions);
         }
         if item.kind == SheetItemKind::Crop {
-            let is_shown = item.shows_lines;
-            if menu_item_checked(self.ui, "Display Crop Cut Lines", is_shown) {
-                let (view, show) = (item.view.clone(), !is_shown);
-                self.act(actions, |drawing| Sheet::ShowCropLines {
-                    drawing,
-                    view,
-                    show,
-                });
-            }
-            // The styles of a drawing have no window yet.
-            menu_item_enabled(self.ui, "Edit View Annotation Style", false);
+            self.crop_rows(item, actions);
         }
         if menu_item(self.ui, "Delete") {
-            let (view, item) = key();
-            self.act(actions, |drawing| Sheet::DeleteItem {
+            self.act_on(item, actions, |drawing, view, item| Sheet::DeleteItem {
                 drawing,
                 view,
                 item,
             });
         }
+    }
+
+    fn crop_rows(&self, item: &SheetItem, actions: &mut Actions) {
+        let is_shown = item.shows_lines;
+        if menu_item_checked(self.ui, "Display Crop Cut Lines", is_shown) {
+            let (view, show) = (item.view.clone(), !is_shown);
+            self.act(actions, |drawing| Sheet::ShowCropLines {
+                drawing,
+                view,
+                show,
+            });
+        }
+        // The styles of a drawing have no window yet.
+        menu_item_enabled(self.ui, "Edit View Annotation Style", false);
     }
 
     fn act(&self, actions: &mut Actions, action: impl FnOnce(u64) -> Sheet) {

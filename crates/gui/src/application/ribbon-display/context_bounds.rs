@@ -4,7 +4,7 @@ use super::{RibbonDisplayState, RibbonPanel, RibbonTab};
 use crate::accessible_controls::AccessibleControls;
 use crate::application::quick_access_toolbar::QuickAccessToolbar;
 use crate::application::ribbon_customization::RibbonCustomization;
-use crate::{move_body_ribbon, shell_ribbon};
+use crate::declarative::ribbon::{move_body, shell};
 use imgui::Ui;
 
 const ADD_SHORTCUT: &str = "Add to Quick Access Toolbar";
@@ -64,16 +64,16 @@ impl RibbonDisplayState {
         let Some(label) = self.context_command else {
             return;
         };
-        if label != move_body_ribbon::LABEL && label != shell_ribbon::LABEL {
+        if label != move_body::LABEL && label != shell::LABEL {
             muted_context_item(ui, ADD_SHORTCUT);
             muted_context_item(ui, TO_MAIN);
             return;
         }
         let is_new = !toolbar.has_ribbon_command(state, label);
-        if move_body_ribbon::menu_item(ui, ADD_SHORTCUT, is_new) {
+        if move_body::menu_item(ui, ADD_SHORTCUT, is_new) {
             toolbar.add_ribbon_command(state, label);
         }
-        if move_body_ribbon::menu_item(ui, TO_MAIN, true) {
+        if move_body::menu_item(ui, TO_MAIN, true) {
             match move_to_main(customization, label) {
                 Ok(()) => self.context_relocated = self.context_expansion,
                 Err(error) => customization.report_command_error(error),
@@ -128,10 +128,10 @@ impl RibbonDisplayState {
 }
 
 fn move_to_main(customization: &mut RibbonCustomization, label: &str) -> Result<(), String> {
-    if label == shell_ribbon::LABEL {
-        return customization.relocate_builtin(shell_ribbon::ID, false);
+    if label == shell::LABEL {
+        return customization.relocate_builtin(shell::ID, false);
     }
-    move_body_ribbon::set_main(customization, true)
+    move_body::set_main(customization, true)
 }
 
 fn muted_context_item(ui: &Ui, label: &str) {

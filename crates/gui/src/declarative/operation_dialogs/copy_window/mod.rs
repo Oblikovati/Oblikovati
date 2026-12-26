@@ -55,26 +55,33 @@ impl CopyWindowUi {
         };
         let caption = retitled(title, DOCK);
         Self::fit_dockable(ui, &caption, POSITION, size);
-        let mut draft = window.draft.clone();
         let mut asked = Vec::new();
         let mut open = true;
         let shell = Self::dockable_window(ui, &caption, &mut open).sized_for(&self.size, size);
         shell.build(|| {
             crate::accessibility::record_dialog(ui, title);
-            match window.draft.names_files {
-                false => status::draw(ui, window, &mut draft, &mut asked),
-                true => names::draw(ui, window, &mut draft),
-            }
-            footer(ui, window, &mut draft, &mut asked);
+            asked = contents(ui, window);
         });
-        if draft != window.draft {
-            asked.insert(0, GuiCopyAction::Change(Box::new(draft)));
-        }
         if !open {
             asked.push(GuiCopyAction::Close);
         }
         actions.extend(asked.into_iter().map(GuiShellAction::CopyComponents));
     }
+}
+
+/// The page of the window; the host gets a changed draft before the answer that uses it.
+fn contents(ui: &Ui, window: &GuiCopyWindow) -> Vec<GuiCopyAction> {
+    let mut draft = window.draft.clone();
+    let mut asked = Vec::new();
+    match window.draft.names_files {
+        false => status::draw(ui, window, &mut draft, &mut asked),
+        true => names::draw(ui, window, &mut draft),
+    }
+    footer(ui, window, &mut draft, &mut asked);
+    if draft != window.draft {
+        asked.insert(0, GuiCopyAction::Change(Box::new(draft)));
+    }
+    asked
 }
 
 fn footer(

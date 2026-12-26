@@ -5,7 +5,7 @@
 ///
 /// # Example
 /// `command_help("Sketch3D.ParallelX")`
-pub(super) fn command_help(command: &str) -> Option<String> {
+pub(crate) fn command_help(command: &str) -> Option<String> {
     let axis = |name: &str| {
         format!(
             "Parallel with {name}\nConstrains the selected linear geometry parallel to the {name}.\n\
@@ -40,7 +40,3 @@ const PERPENDICULAR: &str = "Perpendicular\n\
 const SHOW_CONSTRAINTS: &str = "Show Constraints\n\
     Displays the constraints of the sketch geometry that you select.\n\
     Use Constraint Visibility to filter the types that are displayed.";
-
-#[cfg(test)]
-#[path = "command_help_tests.rs"]
-mod tests;

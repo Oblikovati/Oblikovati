@@ -2,7 +2,7 @@
 //! The orientation control follows the display options of the application, and the options follow
 //! what the person chooses in the window (#4394).
 
-use super::GuiFrameEngine;
+use crate::GuiFrameEngine;
 use oblikovati_api::wire::DisplayOptionsView;
 
 impl GuiFrameEngine {

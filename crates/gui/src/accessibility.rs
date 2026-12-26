@@ -1,118 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Semantics, rendered widget bounds, and actions for GUI accessibility (#4301).
 
-use crate::declarative::accessible_values::{
-    accessible_name, is_same_control, record_last_value, record_visible_part,
+pub(crate) use crate::declarative::accessible_capture::{
+    AccessibleCaptureGuard, begin_frame_capture, finish_frame_capture, keep_widget, without_capture,
 };
+pub(crate) use crate::declarative::accessible_values::record_input;
+use crate::declarative::accessible_values::{accessible_name, record_visible_part};
+pub(crate) use crate::declarative::accessible_widget::is_empty;
+pub use crate::declarative::accessible_widget::{GuiAccessibleRole, GuiAccessibleWidget};
 use crate::widget_abi::window_draw_clip;
-use std::cell::RefCell;
-
-/// Semantic role for a rendered GUI widget exposed to AccessKit.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum GuiAccessibleRole {
-    Button,
-    Tab,
-    TreeItem,
-    Dialog,
-    /// A dialog that stops the rest of the window until the user answers it.
-    ModalDialog,
-    StaticText,
-    TextInput,
-    CheckBox,
-    RadioButton,
-    ListItem,
-    StatusBar,
-    Toolbar,
-    /// The window of an open menu; its rows are list items.
-    Menu,
-}
-
-/// Real rendered widget rectangle captured during [`crate::GuiFrameEngine::frame`].
-#[derive(Clone, Debug, PartialEq)]
-pub struct GuiAccessibleWidget {
-    pub role: GuiAccessibleRole,
-    pub label: String,
-    /// The part that the user can see; empty for a row that its list has scrolled away.
-    pub bounds: [f32; 4],
-    pub enabled: bool,
-    pub focused: bool,
-    pub checked: Option<bool>,
-    /// What a field holds or a list shows, such as "8 mm"; the label is only its caption.
-    pub value: Option<String>,
-}
-
-impl GuiAccessibleWidget {
-    /// True when no part of the widget is on the screen, thus nobody can point at it.
-    pub fn is_scrolled_away(&self) -> bool {
-        is_empty(self.bounds)
-    }
-}
-
-pub(crate) fn is_empty(bounds: [f32; 4]) -> bool {
-    bounds[2] <= bounds[0] || bounds[3] <= bounds[1]
-}
-
-thread_local! {
-    static FRAME_WIDGETS: RefCell<Option<Vec<GuiAccessibleWidget>>> = const { RefCell::new(None) };
-}
-
-/// Frame-scoped RAII guard capturing rendered ImGui widget bounds for one frame.
-pub(crate) struct AccessibleCaptureGuard {
-    active: bool,
-}
-
-impl Drop for AccessibleCaptureGuard {
-    fn drop(&mut self) {
-        if self.active {
-            FRAME_WIDGETS.with(|slot| {
-                *slot.borrow_mut() = None;
-            });
-        }
-    }
-}
-
-pub(crate) fn begin_frame_capture() -> AccessibleCaptureGuard {
-    FRAME_WIDGETS.with(|slot| {
-        *slot.borrow_mut() = Some(Vec::with_capacity(64));
-    });
-    AccessibleCaptureGuard { active: true }
-}
-
-pub(crate) fn finish_frame_capture(
-    mut guard: AccessibleCaptureGuard,
-    scale: [f32; 2],
-) -> Vec<GuiAccessibleWidget> {
-    guard.active = false;
-    let mut widgets = FRAME_WIDGETS
-        .with(|slot| slot.borrow_mut().take())
-        .unwrap_or_default();
-    for widget in &mut widgets {
-        scale_bounds(&mut widget.bounds, scale);
-    }
-    widgets
-}
-
-/// Draw without a report, for example controls that only give their size to a layout.
-pub(crate) fn without_capture<R>(draw: impl FnOnce() -> R) -> R {
-    let kept = FRAME_WIDGETS.with(|slot| slot.borrow_mut().take());
-    let result = draw();
-    FRAME_WIDGETS.with(|slot| *slot.borrow_mut() = kept);
-    result
-}
 
 pub(crate) fn record_raw_widget(widget: GuiAccessibleWidget) {
     if widget.label.is_empty() || is_empty(widget.bounds) {
         return;
     }
     keep_widget(widget);
-}
-
-pub(crate) fn keep_widget(widget: GuiAccessibleWidget) {
-    FRAME_WIDGETS.with(|slot| {
-        if let Some(widgets) = slot.borrow_mut().as_mut() {
-            push_or_refresh_widget(widgets, widget);
-        }
-    });
 }
 
 pub(crate) fn record_widget_with_checked(
@@ -142,22 +44,6 @@ pub(crate) fn record_widget(
     focused: bool,
 ) {
     record_widget_with_checked(role, label, bounds, enabled, focused, None);
-}
-
-/// Append `widget`, or refresh the state of the previous entry when the same item is
-/// recorded twice in a row (a draw helper and its caller both record the last item).
-fn push_or_refresh_widget(widgets: &mut Vec<GuiAccessibleWidget>, widget: GuiAccessibleWidget) {
-    if let Some(last) = widgets.last_mut()
-        && is_same_control(last, &widget)
-    {
-        last.role = widget.role;
-        last.enabled = widget.enabled;
-        last.focused = widget.focused;
-        last.checked = widget.checked.or(last.checked);
-        last.value = widget.value.or(last.value.take());
-        return;
-    }
-    widgets.push(widget);
 }
 
 pub(crate) fn record_last_item(
@@ -200,12 +86,6 @@ pub(crate) fn record_dialog(ui: &imgui::Ui, title: &str) {
 
 pub(crate) fn record_button(ui: &imgui::Ui, label: &str, enabled: bool) {
     record_last_item(ui, GuiAccessibleRole::Button, label, enabled);
-}
-
-/// Tell the caption and the content of the text field that was drawn last.
-/// Example: `record_input(ui, "Distance A", "8 mm", true)`.
-pub(crate) fn record_input(ui: &imgui::Ui, label: &str, value: &str, enabled: bool) {
-    record_last_value(ui, GuiAccessibleRole::TextInput, label, value, enabled);
 }
 
 pub(crate) fn record_list_item(ui: &imgui::Ui, label: &str, enabled: bool) {
@@ -277,13 +157,6 @@ pub(crate) fn record_current_window(ui: &imgui::Ui, role: GuiAccessibleRole, lab
 
 pub(crate) fn strip_imgui_id(label: &str) -> &str {
     label.split("##").next().unwrap_or(label)
-}
-
-fn scale_bounds(bounds: &mut [f32; 4], scale: [f32; 2]) {
-    bounds[0] *= scale[0];
-    bounds[1] *= scale[1];
-    bounds[2] *= scale[0];
-    bounds[3] *= scale[1];
 }
 
 /// A choice in the active guarded-close prompt.

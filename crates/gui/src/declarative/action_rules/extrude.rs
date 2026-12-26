@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::*;
+//! Extrude starts from a part and from an open sketch.
+
+use crate::{GuiAuthoringContext, GuiCommandState};
 
 pub(super) fn open(state: &GuiCommandState) -> bool {
     let available_context = state.authoring == GuiAuthoringContext::Part
@@ -9,17 +11,4 @@ pub(super) fn open(state: &GuiCommandState) -> bool {
         && !state.transaction_open
         && state.document.is_some()
         && state.browser.is_some()
-}
-
-pub(super) fn open_edit(
-    state: &GuiCommandState,
-    feature: oblikovati_foundation::DatumFeatureId,
-) -> bool {
-    state.document.is_some()
-        && state.authoring == GuiAuthoringContext::Part
-        && !state.transaction_open
-        && state
-            .browser
-            .as_ref()
-            .is_some_and(|browser| browser.features.iter().any(|row| row.id == feature))
 }

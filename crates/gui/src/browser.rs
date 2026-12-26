@@ -12,8 +12,6 @@ use oblikovati_foundation::DocumentSketchId;
 
 #[path = "browser_types.rs"]
 mod browser_types;
-#[path = "browser_edited_in.rs"]
-mod edited_in;
 pub use browser_types::*;
 #[path = "browser_sketch_row.rs"]
 pub(crate) mod sketch_rows;
@@ -47,7 +45,7 @@ pub(crate) fn browser_contents(
     browser_origin::follow_keys(ui, view, actions, state);
     view.follow_relationships();
     let _document = ui.push_id(format!("document-{:?}", state.document));
-    edited_in::inside_assemblies(ui, &browser.edited_in, || {
+    crate::declarative::browser_edited_in::inside_assemblies(ui, &browser.edited_in, || {
         document_rows(ui, state, browser, view, actions);
     });
 }

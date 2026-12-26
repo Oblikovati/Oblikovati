@@ -291,6 +291,13 @@ pub struct PanelPresets {
 
 impl PanelPresets {
     /// The row that the panel of `command` shows.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::declarative::panel_presets::PanelPresets;
+    /// let row = PanelPresets::default().row("Create.Extrude");
+    /// assert!(row.names.is_empty() && row.current.is_none());
+    /// ```
     pub fn row(&self, command: &str) -> PresetRow {
         let own = self.commands.get(command).cloned().unwrap_or_default();
         PresetRow {
@@ -304,6 +311,16 @@ impl PanelPresets {
 
     /// Do what the user asked in the row of `panel`, and give the settings that the panel must
     /// take. An error leaves the presets as they were.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::declarative::panel_presets::{PanelPresets, PresetAction};
+    /// let panel = PropertyPanelSpec::new("Create.Extrude", "Extrude");
+    /// let mut presets = PanelPresets::default();
+    /// presets.apply(&PresetAction::SaveNew, &panel).unwrap();
+    /// assert!(presets.apply(&PresetAction::Rename(String::new()), &panel).is_err());
+    /// ```
     pub fn apply(
         &mut self,
         action: &PresetAction,
@@ -335,12 +352,31 @@ impl PanelPresets {
     }
 
     /// Keep the settings of a feature that the user accepted.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::declarative::panel_presets::{FirstSettings, PanelPresets, PanelSettings, PresetAction};
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// let panel = PropertyPanelSpec::new("Create.Extrude", "Extrude");
+    /// let mut presets = PanelPresets::default();
+    /// let last_used = PresetAction::StartWith(FirstSettings::LastUsed);
+    /// presets.apply(&last_used, &panel).unwrap();
+    /// presets.note_used("Create.Extrude", PanelSettings::new());
+    /// assert!(presets.first_settings("Create.Extrude").is_empty());
+    /// ```
     pub fn note_used(&mut self, command: &str, settings: PanelSettings) {
         let own = self.commands.entry(command.to_owned()).or_default();
         own.last_used = settings;
     }
 
     /// The settings for the panel of a new feature. The row shows the preset that gives them.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::declarative::panel_presets::PanelPresets;
+    /// let mut presets = PanelPresets::default();
+    /// assert!(presets.first_settings("Create.Extrude").is_empty());
+    /// ```
     pub fn first_settings(&mut self, command: &str) -> PanelSettings {
         let Some(own) = self.commands.get_mut(command) else {
             return PanelSettings::new();
@@ -359,6 +395,17 @@ impl PanelPresets {
     }
 
     /// The panel of an existing feature opens with the values of the feature.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::declarative::panel_presets::{PanelPresets, PresetAction};
+    /// let panel = PropertyPanelSpec::new("Create.Extrude", "Extrude");
+    /// let mut presets = PanelPresets::default();
+    /// presets.apply(&PresetAction::SaveNew, &panel).unwrap();
+    /// presets.show_no_preset("Create.Extrude");
+    /// assert_eq!(presets.row("Create.Extrude").current, None);
+    /// ```
     pub fn show_no_preset(&mut self, command: &str) {
         if let Some(own) = self.commands.get_mut(command) {
             own.current = None;

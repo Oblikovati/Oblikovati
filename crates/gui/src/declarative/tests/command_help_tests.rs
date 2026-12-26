@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::command_help;
+use crate::declarative::command_help::command_help;
 
 #[test]
 fn the_help_names_the_axis_or_the_plane_of_the_command() {

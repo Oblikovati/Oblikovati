@@ -50,7 +50,7 @@ fn round_trip_preserves_tabs_commands_and_options() {
         commands,
         expanded_builtins: BTreeSet::from(["part.tools.clipboard.copy".into()]),
         ungrouped_builtins: BTreeSet::from(["part.model.work-features.plane".into()]),
-        large_builtins: BTreeSet::from([crate::shell_ribbon::ID.into()]),
+        large_builtins: BTreeSet::from([crate::declarative::ribbon::shell::ID.into()]),
         appearance: RibbonAppearance::Compact,
     };
     assert_eq!(decode(&encode(&settings).unwrap()).unwrap(), settings);

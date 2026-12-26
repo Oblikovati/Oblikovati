@@ -5,6 +5,7 @@ use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 #[path = "ribbon_panel_contents/appearance_other.rs"]
 mod appearance_other;
+pub(crate) use appearance_other::{PanelEnv, cell_command_button};
 #[path = "ribbon_panel_contents/appearance_sketch.rs"]
 mod appearance_sketch;
 #[path = "ribbon_panel_contents/appearance_tools.rs"]
@@ -14,18 +15,15 @@ pub(super) use appearance_tools::highlight_new;
 mod appearance_view;
 #[path = "ribbon_panel_contents/factory_scope.rs"]
 mod factory_scope;
-#[path = "ribbon_panel_contents/free_move_button.rs"]
-mod free_move_button;
+use crate::declarative::ribbon::{free_move_button, part_modify::part_modify_controls};
 #[path = "ribbon_panel_contents/freeform.rs"]
 mod freeform;
 #[path = "ribbon_panel_contents/muted.rs"]
 mod muted;
 pub(crate) use muted::{
     FLOATING_NOTES_HEIGHT, FLOATING_NOTES_WIDTH, compact_modify_commands, compact_modify_width,
-    floating_notes,
+    floating_notes, muted_command_position,
 };
-#[path = "ribbon_panel_contents/part_modify.rs"]
-mod part_modify;
 #[path = "ribbon_panel_contents/sketch.rs"]
 mod sketch;
 #[path = "ribbon_panel_contents/sketch3d.rs"]
@@ -33,7 +31,6 @@ mod sketch3d;
 #[path = "ribbon_panel_contents/view_visibility.rs"]
 pub(crate) mod view_visibility;
 use muted::muted_icon_commands;
-use part_modify::part_modify_controls;
 
 pub(crate) fn draw_panel_content(
     ui: &Ui,

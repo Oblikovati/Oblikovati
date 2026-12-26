@@ -82,16 +82,11 @@ impl PreciseInputUi {
         if !self.is_shown {
             return;
         }
-        if !was_shown {
-            self.values = Default::default();
-            self.focus = true;
-        }
         draw_triad(ui, request);
-        let moves = !was_shown && !self.options.keeps_place;
         let _alpha = ui.push_style_var(StyleVar::Alpha(self.options.alpha()));
         Self::fit_dockable(ui, WINDOW, POSITION, SIZE);
-        if moves {
-            crate::widget_abi::place_next_window(ui, POSITION);
+        if !was_shown {
+            self.start(ui);
         }
         let mut open = true;
         Self::dockable_window(ui, WINDOW, &mut open).build(|| {
@@ -101,6 +96,14 @@ impl PreciseInputUi {
         });
         if !open {
             self.wanted.set(false);
+        }
+    }
+
+    fn start(&mut self, ui: &Ui) {
+        self.values = Default::default();
+        self.focus = true;
+        if !self.options.keeps_place {
+            crate::widget_abi::place_next_window(ui, POSITION);
         }
     }
 

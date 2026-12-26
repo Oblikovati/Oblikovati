@@ -19,7 +19,7 @@ pub(super) fn draw_button_or_table(
         PanelControlSpec::Button { id, label, enabled } => {
             let _disabled = ui.begin_disabled(!*enabled);
             if ui.push_button(format!("{label}##btn-{id}")) {
-                events.push(changed(id, PanelValue::Toggle(true)));
+                events.push(PropertyPanelEvent::changed(id, PanelValue::Toggle(true)));
             }
         }
         PanelControlSpec::Note { text, .. } => {
@@ -32,13 +32,6 @@ pub(super) fn draw_button_or_table(
             row_actions,
         } => draw_table(ui, (id, columns), rows, row_actions, events),
         _ => {}
-    }
-}
-
-fn changed(field: &str, value: PanelValue) -> PropertyPanelEvent {
-    PropertyPanelEvent::FieldChanged {
-        field_id: field.to_owned(),
-        value,
     }
 }
 
@@ -67,6 +60,16 @@ fn draw_table(
         ui.table_setup_column(column);
     }
     ui.table_headers_row();
+    draw_rows(ui, columns, rows, actions, events);
+}
+
+fn draw_rows(
+    ui: &Ui,
+    columns: &[String],
+    rows: &mut [(String, Vec<PanelControlSpec>)],
+    actions: &[String],
+    events: &mut Vec<PropertyPanelEvent>,
+) {
     for (row, cells) in rows {
         ui.table_next_row();
         for (title, cell) in columns.iter().zip(cells) {
@@ -92,11 +95,7 @@ fn draw_cell(
     ui.set_next_item_width(COLUMN_WIDTH);
     match cell {
         PanelControlSpec::TextInput { id, value, .. } => {
-            let edited = ui.input_text(format!("##{id}"), value).build();
-            ui.tell_field(title, value);
-            if edited {
-                events.push(changed(id, PanelValue::Text(value.clone())));
-            }
+            draw_text_cell(ui, (id, title), value, events);
         }
         PanelControlSpec::EnumChoice {
             id,
@@ -105,10 +104,24 @@ fn draw_cell(
             ..
         } => {
             if let Some(chosen) = draw_choice_cell(ui, (id, title), options, selected) {
-                events.push(changed(id, PanelValue::Choice(chosen)));
+                events.push(PropertyPanelEvent::changed(id, PanelValue::Choice(chosen)));
             }
         }
         _ => {}
+    }
+}
+
+fn draw_text_cell(
+    ui: &Ui,
+    (id, title): (&str, &str),
+    value: &mut String,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    let edited = ui.input_text(format!("##{id}"), value).build();
+    ui.tell_field(title, value);
+    if edited {
+        let text = PanelValue::Text(value.clone());
+        events.push(PropertyPanelEvent::changed(id, text));
     }
 }
 
@@ -122,7 +135,10 @@ fn draw_note_cell(
 ) {
     let is_clicked = ui.choice_row(format!("{text}##{id}"));
     if let Some(action) = actions.first().filter(|_| is_clicked) {
-        events.push(changed(row, PanelValue::Choice(action.clone())));
+        events.push(PropertyPanelEvent::changed(
+            row,
+            PanelValue::Choice(action.clone()),
+        ));
     }
 }
 
@@ -158,7 +174,10 @@ fn draw_row_menu(
     };
     for action in actions {
         if crate::accessibility::menu_item_enabled(ui, action, true) {
-            events.push(changed(row, PanelValue::Choice(action.clone())));
+            events.push(PropertyPanelEvent::changed(
+                row,
+                PanelValue::Choice(action.clone()),
+            ));
         }
     }
 }

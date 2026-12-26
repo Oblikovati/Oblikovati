@@ -14,20 +14,35 @@ const VALUE_MENU: &str = "##value-menu";
 
 pub(super) fn draw(ui: &Ui, window: &GuiRelationshipWindow, draft: &mut GuiConstraintDraft) {
     let is_new = window.editing.is_none();
+    tab_row(ui, is_new, draft);
+    ui.separator();
+    type_row(ui, is_new, draft);
+    selections(ui, draft);
+    solutions(ui, draft);
+    value(ui, draft);
+    ui.check_row("Suppress", &mut draft.suppressed);
+    ui.same_line();
+    ui.check_row("Preview", &mut draft.preview);
+}
+
+/// A constraint that exists keeps its type, thus the other buttons are off.
+fn tab_row(ui: &Ui, is_new: bool, draft: &mut GuiConstraintDraft) {
     row(ui, GuiConstraintTab::ALL.iter(), |(tab, label)| {
         let active = draft.kind.tab() == *tab;
         if toggle(ui, label, active, is_new || active) && !active {
             draft.choose_kind(first_kind(*tab));
         }
     });
-    ui.separator();
+}
+
+fn type_row(ui: &Ui, is_new: bool, draft: &mut GuiConstraintDraft) {
     let tab = draft.kind.tab();
-    let kinds = GuiConstraintKind::ALL
-        .iter()
-        .filter(|(_, own, _)| *own == tab);
     // One type needs no button when its name is the name of the tab.
-    let kinds =
-        kinds.filter(|_| matches!(tab, GuiConstraintTab::Assembly | GuiConstraintTab::Motion));
+    if !matches!(tab, GuiConstraintTab::Assembly | GuiConstraintTab::Motion) {
+        return;
+    }
+    let kinds = GuiConstraintKind::ALL.iter();
+    let kinds = kinds.filter(|(_, own, _)| *own == tab);
     row(ui, kinds, |(kind, _, label)| {
         let active = draft.kind == *kind;
         let label = format!("{label}##type");
@@ -35,12 +50,6 @@ pub(super) fn draw(ui: &Ui, window: &GuiRelationshipWindow, draft: &mut GuiConst
             draft.choose_kind(*kind);
         }
     });
-    selections(ui, draft);
-    solutions(ui, draft);
-    value(ui, draft);
-    ui.check_row("Suppress", &mut draft.suppressed);
-    ui.same_line();
-    ui.check_row("Preview", &mut draft.preview);
 }
 
 fn first_kind(tab: GuiConstraintTab) -> GuiConstraintKind {

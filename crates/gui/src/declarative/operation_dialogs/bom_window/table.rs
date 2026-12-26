@@ -96,15 +96,8 @@ impl TableUi {
         icons: &GuiRibbonIcons,
         size: [f32; 2],
     ) -> Option<usize> {
-        let flags = TableFlags::BORDERS
-            | TableFlags::ROW_BG
-            | TableFlags::RESIZABLE
-            | TableFlags::NO_SAVED_SETTINGS
-            | TableFlags::SIZING_FIXED_FIT
-            | TableFlags::SCROLL_X
-            | TableFlags::SCROLL_Y;
         let id = format!("##bom-table-{}", self.widths.epoch);
-        let count = columns.len();
+        let (count, flags) = (columns.len(), grid_flags());
         let _grid = crate::widget_abi::begin_table_with_sizing(ui, &id, count, flags, size, 0.)?;
         ui.table_setup_scroll_freeze(0, 1);
         for width in &self.widths.start {
@@ -280,4 +273,14 @@ fn elided(ui: &Ui, text: &str, width: f32) -> String {
     let short = |end: usize| format!("{}...", text[..end].trim_end());
     let count = ends.partition_point(|&end| fits(&short(end)));
     short(count.checked_sub(1).map_or(0, |last| ends[last]))
+}
+
+fn grid_flags() -> TableFlags {
+    TableFlags::BORDERS
+        | TableFlags::ROW_BG
+        | TableFlags::RESIZABLE
+        | TableFlags::NO_SAVED_SETTINGS
+        | TableFlags::SIZING_FIXED_FIT
+        | TableFlags::SCROLL_X
+        | TableFlags::SCROLL_Y
 }

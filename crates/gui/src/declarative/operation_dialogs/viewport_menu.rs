@@ -111,25 +111,31 @@ impl ViewportMenuUi {
         actions: &mut Vec<GuiShellAction>,
     ) {
         self.flick.follow(ui);
-        let menu = state.viewport_menu.as_ref();
-        let menu = menu.filter(|menu| shows_sectors(menu, look) || !menu.rows.is_empty());
+        let menu = usable_menu(state, look);
         let token = menu.map(|menu| menu.token);
+        let is_new = token.is_some() && token != self.opened;
         // A press that the window did not show yet would close the new menu.
-        if token.is_some() && token != self.opened && crate::widget_abi::input_waits(ui) {
+        if is_new && crate::widget_abi::input_waits(ui) {
             return;
         }
-        let flicked = menu.and_then(|menu| self.flicked_action(state, menu, look));
         if self.opened.is_none() && token.is_none() {
             self.is_shown = false;
             return;
         }
-        let is_new = token.is_some() && token != self.opened;
+        self.show(ui, (state, look), (menu, is_new), actions);
         self.opened = token;
-        self.place(
-            ui,
-            is_new,
-            menu.filter(|menu| shows_directions(state, menu, look)),
-        );
+    }
+
+    fn show(
+        &mut self,
+        ui: &Ui,
+        (state, look): (&GuiCommandState, &ViewportMenuLook<'_>),
+        (menu, is_new): (Option<&GuiViewportMenu>, bool),
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let flicked = menu.and_then(|menu| self.flicked_action(state, menu, look));
+        let radial = menu.filter(|menu| shows_directions(state, menu, look));
+        self.place(ui, is_new, radial);
         if is_new && flicked.is_none() {
             ui.open_popup(POPUP);
         }
@@ -164,6 +170,15 @@ impl ViewportMenuUi {
         let at = [self.anchor[0], top.max(0.)];
         crate::widget_abi::window_position_with_pivot(ui, at, [0.5, 0.], Condition::Appearing);
     }
+}
+
+/// A menu without rows and sectors would be an empty window.
+fn usable_menu<'a>(
+    state: &'a GuiCommandState,
+    look: &ViewportMenuLook<'_>,
+) -> Option<&'a GuiViewportMenu> {
+    let menu = state.viewport_menu.as_ref();
+    menu.filter(|menu| shows_sectors(menu, look) || !menu.rows.is_empty())
 }
 
 fn draw_popup(

@@ -37,7 +37,7 @@ pub(crate) struct DocumentTabs {
     home_press: crate::popup_press::PopupPress<()>,
     pub previews: crate::application::document_tabs::previews::TabPreviews,
     pub menu: crate::application::document_tabs::TabMenu,
-    pub tiles: crate::application::document_tabs::tiles::WindowTiles,
+    pub tiles: crate::declarative::window_tiles::WindowTiles,
     /// The labels of the last frame; a change needs the frames below to finish its layout.
     drawn_labels: Vec<(u64, String, bool)>,
     settling_frames: u8,

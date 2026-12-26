@@ -10,8 +10,7 @@ use oblikovati_api::{
 use oblikovati_command_core::ThemePalette;
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::{
-    GuiViewportLegend,
-    addin_ui::{overlay_role_rgba, sample_builtin_colormap},
+    GuiViewportLegend, addin_ui::sample_builtin_colormap, declarative::overlay_role_rgba,
 };
 use oblikovati_viewport::{
     ViewClip, ViewportCorner, ViewportGraphic, ViewportGraphicShape, ViewportLinePattern,

@@ -140,26 +140,30 @@ fn draw_menu(
         push(events, PresetAction::DeleteCurrent);
     }
     ui.separator();
+    draw_orders(ui, row, events);
+    ui.separator();
+    ui.muted_text(format!("New {command} Default"));
+    draw_first_settings(ui, row, events);
+    renames
+}
+
+fn draw_orders(ui: &Ui, row: &PresetRow, events: &mut Vec<PropertyPanelEvent>) {
     ui.muted_text("Sort Order");
     for (order, name) in PresetOrder::ALL {
-        if ui
-            .menu_row_config(name)
-            .selected(row.order == order)
-            .build()
-        {
+        let entry = ui.menu_row_config(name).selected(row.order == order);
+        if entry.build() {
             push(events, PresetAction::Sort(order));
         }
     }
-    ui.separator();
-    ui.muted_text(format!("New {command} Default"));
+}
+
+fn draw_first_settings(ui: &Ui, row: &PresetRow, events: &mut Vec<PropertyPanelEvent>) {
     for (first, name) in FirstSettings::ALL {
-        let is_usable = has_current || first != FirstSettings::CurrentPreset;
-        let entry = ui
-            .menu_row_config(name)
-            .selected(row.first_settings == first);
+        let is_usable = row.current.is_some() || first != FirstSettings::CurrentPreset;
+        let is_chosen = row.first_settings == first;
+        let entry = ui.menu_row_config(name).selected(is_chosen);
         if entry.enabled(is_usable).build() {
             push(events, PresetAction::StartWith(first));
         }
     }
-    renames
 }

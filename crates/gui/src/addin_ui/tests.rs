@@ -5,8 +5,7 @@ use super::*;
 use oblikovati_api::{
     types::{
         COLORMAP_CATEGORICAL, COLORMAP_CIVIDIS, COLORMAP_COOL_WARM, COLORMAP_PLASMA,
-        COLORMAP_TURBO, COLORMAP_VIRIDIS, LEGEND_LOWER_RIGHT, LEGEND_UPPER_LEFT, OVERLAY_ROLE_LOAD,
-        OVERLAY_ROLE_SUPPORT, THEME_DARK, THEME_LIGHT,
+        COLORMAP_TURBO, COLORMAP_VIRIDIS, LEGEND_LOWER_RIGHT, LEGEND_UPPER_LEFT,
     },
     wire::ViewportLegendSpec,
 };
@@ -23,11 +22,6 @@ fn each_colormap_and_overlay_role_has_a_color() {
     ] {
         assert!(sample_builtin_colormap(name, 0.5).is_some(), "{name}");
     }
-    assert_ne!(
-        overlay_role_rgba(&OVERLAY_ROLE_SUPPORT, THEME_DARK),
-        overlay_role_rgba(&OVERLAY_ROLE_SUPPORT, THEME_LIGHT)
-    );
-    assert!(overlay_role_rgba(&OVERLAY_ROLE_LOAD, THEME_DARK).is_some());
     assert_eq!(categorical_color(0), categorical_color(6));
     assert_ne!(categorical_color(0), categorical_color(1));
 }

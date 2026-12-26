@@ -220,7 +220,9 @@ impl GuiRibbonIcons {
         let GuiShellAction::Command(command) = action else {
             return;
         };
-        if let Some(help) = super::command_help::command_help(command).filter(|_| hovered(ui)) {
+        if let Some(help) =
+            crate::declarative::command_help::command_help(command).filter(|_| hovered(ui))
+        {
             ui.tip_text(help);
         }
     }

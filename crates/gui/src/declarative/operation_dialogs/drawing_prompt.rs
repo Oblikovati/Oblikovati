@@ -23,6 +23,13 @@ pub enum GuiDrawingPrompt {
 
 impl GuiDrawingPrompt {
     /// The title of the dialog.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::GuiDrawingPrompt;
+    /// let prompt = GuiDrawingPrompt::DependentViews { views: vec!["B".into()] };
+    /// assert_eq!(prompt.title(), "Dependent Views");
+    /// ```
     pub const fn title(&self) -> &'static str {
         match self {
             Self::SaveSource { .. } => "Save Source Document",
@@ -78,16 +85,21 @@ impl DrawingPromptUi {
             return;
         };
         crate::accessibility::record_dialog(ui, title);
-        for line in prompt.lines() {
-            ui.plain_text(&line);
-        }
-        ui.spacing();
-        let accepted = crate::widget_abi::button(ui, prompt.accept_label(), [0.; 2]);
-        ui.same_line();
-        let cancelled = crate::widget_abi::button(ui, "Cancel", [0.; 2]);
-        if accepted || cancelled {
+        if let Some(accepted) = answer(ui, prompt) {
             ui.close_current_popup();
             actions.push(GuiShellAction::AnswerDrawingPrompt(accepted));
         }
     }
+}
+
+/// True for the button that accepts, and false for Cancel.
+fn answer(ui: &Ui, prompt: &GuiDrawingPrompt) -> Option<bool> {
+    for line in prompt.lines() {
+        ui.plain_text(&line);
+    }
+    ui.spacing();
+    let accepted = crate::widget_abi::button(ui, prompt.accept_label(), [0.; 2]);
+    ui.same_line();
+    let cancelled = crate::widget_abi::button(ui, "Cancel", [0.; 2]);
+    (accepted || cancelled).then_some(accepted)
 }

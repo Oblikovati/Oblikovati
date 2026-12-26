@@ -6,9 +6,8 @@ mod action;
 mod asset_kind;
 #[path = "commands/browser_choice.rs"]
 mod browser_choice;
-#[path = "commands_enabled.rs"]
-mod enabled;
-pub use enabled::drawing_enabled::drawing_command_needs_model;
+#[path = "commands/dispatchable.rs"]
+mod dispatchable;
 #[path = "commands/feature_requests.rs"]
 mod feature_requests;
 #[path = "commands/line_style.rs"]

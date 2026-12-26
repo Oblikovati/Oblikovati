@@ -40,21 +40,35 @@ pub(super) fn draw(
     asked: &mut Vec<GuiRelationshipAction>,
 ) {
     let shows_limits = draft.joint.shows_limits;
-    if toggle(ui, "Joint##tab", !shows_limits, true) {
-        draft.joint.shows_limits = false;
-    }
-    ui.same_line();
-    if toggle(ui, "Limits##tab", shows_limits, true) {
-        draft.joint.shows_limits = true;
-    }
+    page_tabs(ui, &mut draft.joint.shows_limits);
     ui.separator();
     type_list(ui, kind, draft);
     if shows_limits {
         let (angular, linear) = kind.motions();
         range(ui, &ANGULAR, angular, &mut draft.joint.angular);
         range(ui, &LINEAR, linear, &mut draft.joint.linear);
-        return;
+    } else {
+        placement_page(ui, kind, draft, asked);
     }
+}
+
+fn page_tabs(ui: &Ui, shows_limits: &mut bool) {
+    let before = *shows_limits;
+    if toggle(ui, "Joint##tab", !before, true) {
+        *shows_limits = false;
+    }
+    ui.same_line();
+    if toggle(ui, "Limits##tab", before, true) {
+        *shows_limits = true;
+    }
+}
+
+fn placement_page(
+    ui: &Ui,
+    kind: GuiJointKind,
+    draft: &mut GuiConstraintDraft,
+    asked: &mut Vec<GuiRelationshipAction>,
+) {
     origins(ui, draft);
     // A wrong value must not turn off the field that has it (#4433).
     let has_gap = has_origins(draft) && kind != GuiJointKind::Ball;

@@ -101,7 +101,7 @@ fn a_component_with_a_file_opens_and_copies() {
     }
 }
 
-fn properties(is_virtual: bool) -> GuiComponentProperties {
+pub(super) fn properties(is_virtual: bool) -> GuiComponentProperties {
     GuiComponentProperties {
         path: bolt().path,
         name: "Grease:1".into(),

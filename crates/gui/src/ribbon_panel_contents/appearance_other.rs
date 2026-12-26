@@ -2,13 +2,12 @@
 //! Document-specific ribbon controls share icon layout without changing their actions.
 use super::*;
 use crate::accessible_controls::AccessibleControls;
+use crate::declarative::ribbon::assembly_features;
 use crate::icons::IconGlyph as Glyph;
-#[path = "assembly_features.rs"]
-mod assembly_features;
 #[path = "drawing_panels.rs"]
 mod drawing_panels;
 
-pub(super) type PanelEnv<'a, 'b> = (
+pub(crate) type PanelEnv<'a, 'b> = (
     &'a Ui,
     [f32; 2],
     &'a GuiCommandState,
@@ -240,7 +239,7 @@ pub(super) fn cell_icon_button(
     icons.button(ui, label, glyph, size)
 }
 
-fn cell_command_button(
+pub(crate) fn cell_command_button(
     ui: &Ui,
     origin: [f32; 2],
     icons: &crate::icons::GuiRibbonIcons,
