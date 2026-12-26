@@ -43,8 +43,16 @@ pub(super) fn nearest(
     let pickable = graphics
         .iter()
         .filter(|graphic| graphic.selectable && !graphic.client.is_empty());
-    let picks = pickable.filter_map(|graphic| {
-        let (distance, point, normal) = sight.nearest_on(&graphic.shape)?;
+    let picks = pickable.filter_map(|graphic| sight.pick(graphic));
+    picks.min_by(|a, b| {
+        let layer = b.on_top.cmp(&a.on_top);
+        layer.then(a.distance.total_cmp(&b.distance))
+    })
+}
+
+impl Sight<'_> {
+    fn pick(&self, graphic: &DrawnGraphic) -> Option<GraphicsPick> {
+        let (distance, point, normal) = self.nearest_on(&graphic.shape)?;
         Some(GraphicsPick {
             client: graphic.client.clone(),
             node: graphic.node.clone(),
@@ -53,14 +61,8 @@ pub(super) fn nearest(
             distance,
             on_top: graphic.on_top,
         })
-    });
-    picks.min_by(|a, b| {
-        let layer = b.on_top.cmp(&a.on_top);
-        layer.then(a.distance.total_cmp(&b.distance))
-    })
-}
+    }
 
-impl Sight<'_> {
     fn nearest_on(&self, shape: &DrawnShape) -> Option<Hit> {
         let first = |hits: &mut dyn Iterator<Item = Hit>| {
             let seen = hits.filter(|hit| self.is_seen(hit.0));

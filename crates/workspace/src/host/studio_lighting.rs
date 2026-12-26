@@ -150,35 +150,13 @@ fn set_light(state: &mut StudioLightingState, request: &[u8]) -> Result<Vec<u8>,
 
 /// Refuse what the view cannot show, before the light changes.
 fn check_light(light: &LightInfo) -> Result<(), Error> {
-    let refused = |what: &str, value: String, expected: &str| {
-        let method = METHOD_LIGHTING_SET_LIGHT;
-        Err(Error(format!(
-            "{method}: {what} {value}: expected {expected}"
-        )))
-    };
     if ![MODEL_SPACE_LIGHT, VIEW_SPACE_LIGHT].contains(&light.light_type) {
-        let kind = light.light_type.0.to_string();
-        return refused("lightType", kind, "a light of the model or of the view");
+        let expected = "a light of the model or of the view";
+        return refused_light("lightType", light.light_type.0, expected);
     }
-    if light.intensity < 0.0 {
-        return refused("intensity", light.intensity.to_string(), "zero or more");
-    }
-    let channels = [light.color.r, light.color.g, light.color.b];
-    if channels
-        .iter()
-        .any(|channel| !(0.0..=1.0).contains(channel))
-    {
-        return refused("color", format!("{channels:?}"), "channels from 0 to 1");
-    }
+    check_emission(light)?;
     if light.light_definition_type != POINT_LIGHT {
-        let Vector { x, y, z } = light.direction;
-        if [x, y, z] == [0.0; 3] {
-            return refused(
-                "direction",
-                format!("{:?}", [x, y, z]),
-                "a vector with a length",
-            );
-        }
+        check_direction(&light.direction)?;
     }
     if light.light_definition_type != DIRECTIONAL_LIGHT {
         check_falloff(light)?;
@@ -187,6 +165,35 @@ fn check_light(light: &LightInfo) -> Result<(), Error> {
         check_cone(light)?;
     }
     Ok(())
+}
+
+fn check_emission(light: &LightInfo) -> Result<(), Error> {
+    if light.intensity < 0.0 {
+        return refused_light("intensity", light.intensity, "zero or more");
+    }
+    let channels = [light.color.r, light.color.g, light.color.b];
+    if channels.iter().all(|channel| (0.0..=1.0).contains(channel)) {
+        return Ok(());
+    }
+    refused_light("color", format!("{channels:?}"), "channels from 0 to 1")
+}
+
+fn check_direction(Vector { x, y, z }: &Vector) -> Result<(), Error> {
+    let direction = [*x, *y, *z];
+    if direction != [0.0; 3] {
+        return Ok(());
+    }
+    refused_light(
+        "direction",
+        format!("{direction:?}"),
+        "a vector with a length",
+    )
+}
+
+fn refused_light(what: &str, value: impl std::fmt::Display, expected: &str) -> Result<(), Error> {
+    Err(Error(format!(
+        "{METHOD_LIGHTING_SET_LIGHT}: {what} {value}: expected {expected}"
+    )))
 }
 
 fn check_falloff(light: &LightInfo) -> Result<(), Error> {

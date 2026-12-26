@@ -23,6 +23,16 @@ pub(crate) enum GroupOwner {
     Interaction(String),
 }
 
+impl GroupOwner {
+    /// The client that gets the picks; the interaction graphics have none.
+    fn client(&self) -> &str {
+        match self {
+            Self::Client(client) => client,
+            Self::Interaction(_) => "",
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct GraphicsGroup {
     pub(crate) lane: String,
@@ -236,25 +246,20 @@ impl ClientGraphicsStore {
     ) -> Vec<DrawnGraphic> {
         let legends = self.legends.get(&document).map(Vec::as_slice);
         let mut graphics = Vec::new();
-        for (owner, group) in self.groups_of(document) {
-            let client = match owner {
-                GroupOwner::Client(client) => client.as_str(),
-                GroupOwner::Interaction(_) => "",
-            };
+        for (owner, group) in self.groups_of(document).filter(|(_, group)| group.visible) {
             let colors = ColorSource {
-                client,
+                client: owner.client(),
                 mappers: &self.mappers,
                 legends: legends.unwrap_or_default(),
                 palette,
             };
             let place = Placement {
-                client,
+                client: owner.client(),
                 on_top: group.lane == GRAPHICS_LANE_OVERLAY.0,
                 host,
             };
-            for node in group.nodes.iter().filter(|_| group.visible) {
-                graphics.extend(place.node(node, &colors));
-            }
+            let nodes = group.nodes.iter();
+            graphics.extend(nodes.flat_map(|node| place.node(node, &colors)));
         }
         // The view draws in this order, thus a graphic with a high priority covers the others.
         graphics.sort_by_key(|graphic| graphic.priority);
