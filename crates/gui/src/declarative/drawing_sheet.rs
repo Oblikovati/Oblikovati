@@ -232,15 +232,14 @@ impl SheetView {
         self.follow_view_requests(tool, actions);
         let under_pointer = ui.is_window_hovered() && contains(area, ui.io().mouse_pos);
         if under_pointer {
-            let drag = tool.and_then(|tool| tool.drag);
-            let moves = drag.filter(|drag| *drag != GuiSheetDrag::Box);
-            self.navigate(ui, (area, scene.size_mm), moves);
+            self.navigate(ui, (area, scene.size_mm), moves_of(tool));
         }
+        let placement = self.placement(area, scene.size_mm);
         let shown = ShownSheet {
             drawing,
             scene,
             area,
-            placement: self.placement(area, scene.size_mm),
+            placement,
             tool,
         };
         shown.paint(ui, self.follow_drawn_box(ui, &shown));
@@ -345,6 +344,12 @@ impl SheetView {
         let moved = self.placement(area, size_mm).to_window(held);
         self.offset = [0, 1].map(|axis| self.offset[axis] + pointer[axis] - moved[axis]);
     }
+}
+
+/// A tool that draws a box does not move the sheet.
+fn moves_of(tool: Option<&GuiSheetTool>) -> Option<GuiSheetDrag> {
+    let drag = tool.and_then(|tool| tool.drag);
+    drag.filter(|drag| *drag != GuiSheetDrag::Box)
 }
 
 /// The last text is on top of the others.

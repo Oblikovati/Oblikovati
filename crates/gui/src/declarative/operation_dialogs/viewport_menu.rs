@@ -111,8 +111,7 @@ impl ViewportMenuUi {
         actions: &mut Vec<GuiShellAction>,
     ) {
         self.flick.follow(ui);
-        let menu = state.viewport_menu.as_ref();
-        let menu = menu.filter(|menu| shows_sectors(menu, look) || !menu.rows.is_empty());
+        let menu = usable_menu(state, look);
         let token = menu.map(|menu| menu.token);
         let is_new = token.is_some() && token != self.opened;
         // A press that the window did not show yet would close the new menu.
@@ -161,6 +160,15 @@ impl ViewportMenuUi {
         let at = [self.anchor[0], top.max(0.)];
         crate::widget_abi::window_position_with_pivot(ui, at, [0.5, 0.], Condition::Appearing);
     }
+}
+
+/// A menu without rows and sectors would be an empty window.
+fn usable_menu<'a>(
+    state: &'a GuiCommandState,
+    look: &ViewportMenuLook<'_>,
+) -> Option<&'a GuiViewportMenu> {
+    let menu = state.viewport_menu.as_ref();
+    menu.filter(|menu| shows_sectors(menu, look) || !menu.rows.is_empty())
 }
 
 fn draw_popup(

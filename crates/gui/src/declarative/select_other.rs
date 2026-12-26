@@ -11,7 +11,7 @@ const WINDOW: &str = "##select-other-control";
 const LIST: &str = "##select-other-list";
 
 /// Draw the control while the host has more than one candidate.
-/// Example: called from `GuiFrameEngine::draw_controls` when the document workspace is active.
+/// Example: `FrameStage` calls it when the document workspace is active.
 pub(crate) fn draw(
     ui: &Ui,
     state: &GuiCommandState,

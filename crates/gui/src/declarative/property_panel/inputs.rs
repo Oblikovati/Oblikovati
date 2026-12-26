@@ -123,10 +123,8 @@ pub(super) fn draw_quantity_input(
         return false;
     };
     let button = if *parameter_menu { fx_width(ui) } else { 0.0 };
-    ui.set_next_item_width(field_width(ui, label, button));
-    let input = ui.input_text(format!("{label}##qty-{id}"), expression);
-    let changed = input.auto_select_all(true).build();
-    crate::accessibility::record_input(ui, label, expression, true);
+    let width = field_width(ui, label, button);
+    let changed = quantity_field(ui, (id, label), width, expression);
     if changed {
         let text = PanelValue::Expression(expression.clone());
         events.push(PropertyPanelEvent::changed(id, text));
@@ -136,6 +134,14 @@ pub(super) fn draw_quantity_input(
         draw_parameter_menu(ui, (id, label, *dimension), parameters, events);
     }
     true
+}
+
+fn quantity_field(ui: &Ui, (id, label): (&str, &str), width: f32, text: &mut String) -> bool {
+    ui.set_next_item_width(width);
+    let input = ui.input_text(format!("{label}##qty-{id}"), text);
+    let changed = input.auto_select_all(true).build();
+    crate::accessibility::record_input(ui, label, text, true);
+    changed
 }
 
 /// Enter in the field that was drawn last accepts the panel, after the change of the field.

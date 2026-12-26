@@ -106,11 +106,14 @@ impl AddInWindow {
             draw_contents(&mut pen, spec, commands);
         });
         if !open {
-            self.open.set_open(false);
-            let window = spec.id.clone();
-            let closed = AddInPanelEvent::WindowClosed { window };
-            out.push(DeclarativeGuiEvent::AddInPanel(closed));
+            out.push(self.close(spec));
         }
+    }
+
+    fn close(&self, spec: &DockableWindowSpec) -> DeclarativeGuiEvent {
+        self.open.set_open(false);
+        let window = spec.id.clone();
+        DeclarativeGuiEvent::AddInPanel(AddInPanelEvent::WindowClosed { window })
     }
 }
 

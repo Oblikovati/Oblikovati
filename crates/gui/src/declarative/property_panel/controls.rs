@@ -108,7 +108,7 @@ fn draw_simple_control(
         PanelControlSpec::Toggle { id, label, checked } => {
             if draw_check_box(ui, id, label, checked) {
                 events.push(PropertyPanelEvent::changed(
-                    &id,
+                    id,
                     PanelValue::Toggle(*checked),
                 ));
             }
@@ -185,7 +185,7 @@ fn draw_selector(
     if *selected_count > 0 && draw_clear_button(ui, id, label) {
         *selected_count = 0;
         events.push(PropertyPanelEvent::changed(
-            &id,
+            id,
             PanelValue::Selection(Vec::new()),
         ));
     }

@@ -95,14 +95,7 @@ fn draw_cell(
     ui.set_next_item_width(COLUMN_WIDTH);
     match cell {
         PanelControlSpec::TextInput { id, value, .. } => {
-            let edited = ui.input_text(format!("##{id}"), value).build();
-            ui.tell_field(title, value);
-            if edited {
-                events.push(PropertyPanelEvent::changed(
-                    id,
-                    PanelValue::Text(value.clone()),
-                ));
-            }
+            draw_text_cell(ui, (id, title), value, events);
         }
         PanelControlSpec::EnumChoice {
             id,
@@ -115,6 +108,20 @@ fn draw_cell(
             }
         }
         _ => {}
+    }
+}
+
+fn draw_text_cell(
+    ui: &Ui,
+    (id, title): (&str, &str),
+    value: &mut String,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    let edited = ui.input_text(format!("##{id}"), value).build();
+    ui.tell_field(title, value);
+    if edited {
+        let text = PanelValue::Text(value.clone());
+        events.push(PropertyPanelEvent::changed(id, text));
     }
 }
 

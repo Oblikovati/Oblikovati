@@ -30,19 +30,28 @@ pub(super) fn draw_choice(
     };
     let has_icons = *radio && options.iter().all(|option| icon(option).is_some());
     let style = has_icons.then(|| lists.contains(id));
+    let shows_row = *radio && style != Some(true);
     let names = (id.as_str(), label.as_str());
-    let picked = if *radio && style != Some(true) {
-        draw_row(ui, names, options, selected, (style, events))
-    } else {
-        let picked = draw_list(ui, names, options, selected);
-        draw_style_menu(ui, names, style, events);
-        picked
-    };
-    if let Some(option) = picked {
+    if let Some(option) = pick(ui, names, (options, selected), (shows_row, style), events) {
         selected.clone_from(&option);
         events.push(PropertyPanelEvent::changed(id, PanelValue::Choice(option)));
     }
     true
+}
+
+fn pick(
+    ui: &Ui,
+    names: (&str, &str),
+    (options, selected): (&[String], &str),
+    (shows_row, style): (bool, Option<bool>),
+    events: &mut Vec<PropertyPanelEvent>,
+) -> Option<String> {
+    if shows_row {
+        return draw_row(ui, names, options, selected, (style, events));
+    }
+    let picked = draw_list(ui, names, options, selected);
+    draw_style_menu(ui, names, style, events);
+    picked
 }
 
 fn draw_row(
