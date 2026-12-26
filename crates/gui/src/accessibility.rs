@@ -2,7 +2,7 @@
 //! Semantics, rendered widget bounds, and actions for GUI accessibility (#4301).
 
 pub(crate) use crate::declarative::accessible_capture::{
-    begin_frame_capture, finish_frame_capture, keep_widget, without_capture,
+    AccessibleCaptureGuard, begin_frame_capture, finish_frame_capture, keep_widget, without_capture,
 };
 pub(crate) use crate::declarative::accessible_values::record_input;
 use crate::declarative::accessible_values::{accessible_name, record_visible_part};

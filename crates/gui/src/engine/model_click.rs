@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use crate::declarative::operation_dialogs::OperationWindow;
 impl GuiFrameEngine {
     /// Check whether a model click must resolve a ribbon expansion; example: `engine.has_pending_ribbon_model_pick()`.
     pub fn has_pending_ribbon_model_pick(&self) -> bool {
@@ -29,43 +28,6 @@ impl GuiFrameEngine {
             self.ribbon.tips.dismiss();
         }
     }
-}
-
-pub(super) fn take_utility_panel_actions(
-    panels: (
-        &mut crate::application::document_metadata::MetadataEditor,
-        &mut crate::history_browser::HistoryBrowser,
-        &mut crate::selection_filter::SelectionFilterPanel,
-    ),
-    commands: &GuiCommandState,
-    selected: &mut Vec<GuiShellAction>,
-) -> Option<OperationWindow> {
-    let (metadata, history_browser, selection_filter) = panels;
-    let mut opened = None;
-    selected.retain(|action| match action {
-        GuiShellAction::OpenInferenceScope => {
-            opened = Some(OperationWindow::InferenceScope);
-            false
-        }
-        GuiShellAction::OpenPreciseInput => {
-            opened = Some(OperationWindow::PreciseInput);
-            false
-        }
-        GuiShellAction::OpenIProperties => {
-            metadata.open(commands);
-            false
-        }
-        GuiShellAction::OpenHistoryBrowser => {
-            history_browser.open();
-            false
-        }
-        GuiShellAction::OpenSelectionFilter => {
-            selection_filter.open();
-            false
-        }
-        _ => true,
-    });
-    opened
 }
 
 impl crate::ribbon::DocumentRibbon {

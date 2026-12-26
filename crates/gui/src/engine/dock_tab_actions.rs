@@ -3,14 +3,14 @@
 use crate::application::workspace_layout::panel_tabs::DockPanel;
 use crate::widget_abi::DockTabAction;
 
-pub(super) struct DockTabOwners<'a> {
+pub(crate) struct DockTabOwners<'a> {
     pub workspace: &'a mut crate::application::workspace_layout::WorkspaceLayout,
     pub parameters: &'a mut crate::parameters::GuiParameterEditor,
     pub selection: &'a mut crate::selection_filter::SelectionFilterPanel,
     pub history: &'a mut crate::history_browser::HistoryBrowser,
 }
 
-pub(super) fn draw(
+pub(crate) fn draw(
     ui: &imgui::Ui,
     browser_available: bool,
     workspace_area: Option<crate::application::document_creation::workspaces::WorkspaceArea>,
@@ -95,13 +95,6 @@ fn asset_window(action: DockTabAction) -> Option<crate::GuiShellAction> {
     }
 }
 
-pub(super) struct DocumentPanels<'a> {
-    pub home_active: bool,
-    pub files: &'a mut crate::files::GuiDocumentFiles,
-    pub preferences: &'a mut crate::ui_scale::GuiScalePreferences,
-    pub tabs: &'a mut crate::document_tabs::DocumentTabs,
-}
-
 impl super::GuiFrameEngine {
     pub(super) fn finalize_frame_activity(
         &mut self,
@@ -126,33 +119,6 @@ impl super::GuiFrameEngine {
             dock_lifecycle_changed || extra_layout || self.plane_selection.active;
         Ok((capture, activity))
     }
-}
-
-pub(super) fn draw_document_properties_and_dock_tabs(
-    ui: &imgui::Ui,
-    request: &crate::GuiFrameRequest,
-    area: crate::application::document_creation::workspaces::WorkspaceArea,
-    panels: DocumentPanels<'_>,
-    owners: DockTabOwners<'_>,
-    selected: &mut Vec<crate::GuiShellAction>,
-) -> Result<(), String> {
-    if panels.files.take_options_request() {
-        panels.preferences.request();
-    }
-    if panels.files.take_properties_request()
-        && let Some(id) = request.commands.document
-    {
-        panels.tabs.menu.properties.request(&request.commands, id);
-    }
-    panels.tabs.menu.properties.panel(ui, &request.commands)?;
-    panels.files.closing_panel(ui, &request.commands, selected);
-    selected.extend(draw(
-        ui,
-        request.commands.browser.is_some(),
-        (!panels.home_active).then_some(area),
-        owners,
-    ));
-    Ok(())
 }
 
 pub(super) fn apply(

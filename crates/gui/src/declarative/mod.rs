@@ -43,6 +43,7 @@ pub(crate) mod drawing_table_rows;
 pub(crate) mod drawing_view_rows;
 pub mod engine_host;
 mod engine_host_shell;
+pub(crate) mod frame_stage;
 pub(crate) mod freedom_marks;
 pub(crate) mod gizmo_lines;
 pub mod icon_bank_cache;
