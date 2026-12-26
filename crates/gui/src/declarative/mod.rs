@@ -6,6 +6,7 @@
 //! and unified Model Browser feature editing.
 
 pub(crate) mod accessible_values;
+mod action_rules;
 pub(crate) mod addin_menu;
 mod addin_panels;
 mod assembly_feature_specs;
@@ -64,6 +65,7 @@ pub mod software_update;
 pub mod view_models;
 mod viewport_legends;
 
+pub use action_rules::drawing_command_needs_model;
 pub(crate) use addin_panels::AddInPanels;
 pub use assembly_panels::{AssemblyPanelKind, AssemblyViewportAction, AssemblyViewportInteraction};
 pub use asset_panel::{ChosenAssets, asset_panel_sections, read_asset_panel};

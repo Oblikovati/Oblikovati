@@ -40,6 +40,14 @@ fn each_action_is_offered_in_the_recorded_states() {
 }
 
 #[test]
+fn the_domain_of_each_action_has_a_rule_for_it() {
+    let state = crate::GuiCommandState::default();
+    let actions = samples::all().into_iter();
+    let forgotten: Vec<_> = actions.filter(|it| it.rule(&state).is_none()).collect();
+    assert!(forgotten.is_empty(), "no rule for {forgotten:?}");
+}
+
+#[test]
 fn the_samples_have_each_variant_of_the_actions() {
     let source = include_str!("../../../commands/action.rs");
     let variants = source.lines().filter_map(|line| {
