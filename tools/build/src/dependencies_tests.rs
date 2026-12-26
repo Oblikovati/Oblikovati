@@ -66,8 +66,8 @@ fn application_lock_consumes_the_pinned_kernel_modeling_release() {
     tree.put("Cargo.lock", include_str!("../../../Cargo.lock"));
     let pin = crate::release_config::load(tree.root()).unwrap().kernel;
     let names = locked_crates(&tree.root().join("Cargo.lock"), &pin).unwrap();
-    assert_eq!(pin.version, "0.19.0");
-    assert_eq!(pin.revision, "187530296b8df1884a5364cfc35bac113a571c54");
+    assert_eq!(pin.version, "0.19.1");
+    assert_eq!(pin.revision, "c6582986d8235e839567710c32eab9aa05aa4322");
     for name in [
         "martensite-tkprim",
         "martensite-tkbrep",
