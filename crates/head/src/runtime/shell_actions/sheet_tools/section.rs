@@ -203,46 +203,38 @@ fn beside([a, b]: [Point; 2], [low, high]: [Point; 2]) -> Option<Point> {
 }
 
 fn line_rows(drawing: u64, view: &str, is_entire: bool) -> Vec<Row> {
-    let row = |label: &str, action: Sheet| Row::new(label, GuiShellAction::DrawingSheet(action));
-    let view = || view.to_owned();
-    let arrow = |label: &str, is_first| {
-        let view = view();
-        row(
-            label,
-            Sheet::EditSectionArrow {
-                drawing,
-                view,
-                is_first,
-            },
-        )
+    let row = |label: &str, action: &dyn Fn(String) -> Sheet| {
+        let action = action(view.to_owned());
+        Row::new(label, GuiShellAction::DrawingSheet(action))
     };
-    let line = Sheet::EditSectionLine {
-        drawing,
-        view: view(),
+    let arrow = |is_first| {
+        move |view| Sheet::EditSectionArrow {
+            drawing,
+            view,
+            is_first,
+        }
     };
-    let properties = Sheet::EditSection {
+    let entire = |view| Sheet::ShowSectionLine {
         drawing,
-        view: view(),
-    };
-    let entire = Sheet::ShowSectionLine {
-        drawing,
-        view: view(),
+        view,
         entire: !is_entire,
     };
-    let reverse = Sheet::ReverseSection {
-        drawing,
-        view: view(),
-    };
     vec![
-        row("Edit", line),
-        row("Reverse Direction", reverse),
-        row("Edit Section Properties", properties),
+        row("Edit", &|view| Sheet::EditSectionLine { drawing, view }),
+        row("Reverse Direction", &|view| Sheet::ReverseSection {
+            drawing,
+            view,
+        }),
+        row("Edit Section Properties", &|view| Sheet::EditSection {
+            drawing,
+            view,
+        }),
         Row {
             checked: is_entire,
-            ..row("Show Entire Line", entire)
+            ..row("Show Entire Line", &entire)
         },
-        arrow("Edit 1st Arrowhead", true),
-        arrow("Edit 2nd Arrowhead", false),
+        row("Edit 1st Arrowhead", &arrow(true)),
+        row("Edit 2nd Arrowhead", &arrow(false)),
     ]
 }
 
