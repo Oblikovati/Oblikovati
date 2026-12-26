@@ -10,11 +10,13 @@ use crate::{
     eval_source::PartEvalSnapshot,
     feature::{
         FeatureEvaluationStatus, FeatureHealthRecord, FeatureId,
-        derived_part::{DeriveMirrorPlane, DerivedComponent, ResolvedDerivedPart, without_details},
+        derived_part::{DerivedComponent, ResolvedDerivedPart, without_details},
+        mirror::ResolvedMirrorPlane,
         part::PartFeatureFailure,
     },
-    history::SnapshotReplay,
+    history::{DocumentEditHistory, SnapshotReplay},
     kernel::{
+        checked_shape::{analytic_properties, copy_shape, require_geometry},
         prism::named::{assembly_projection::transform_shape_mat4, solid::fuse_shapes},
         shape_voids::fill_voids,
     },
@@ -22,7 +24,6 @@ use crate::{
 use martensite_tkbrep::topods::Shape;
 use martensite_tkmath::gp::{Axis2, Direction3, Point3, Transform3};
 use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform};
-use oblikovati_foundation::HasEvaluationScope;
 use std::borrow::Cow;
 
 const SCALE_EPSILON: f64 = 1e-12;
@@ -90,23 +91,36 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .evaluate_private_candidate(history.snapshot())
             .map_err(|cause| format!("derive source {name:?}: {cause}"))?;
         require_healthy(source, evaluation.health(), name)?;
-        let scope = history.evaluation_scope();
-        let mut solids = Vec::new();
-        for body in evaluation.ordered_bodies().filter(|it| !it.is_surface()) {
-            let key = body.body_reference_key(&scope, source.document)?;
-            if !source.withheld.contains(&hex_key(key)) {
-                solids.push(body);
-            }
-        }
-        let shapes = solids
-            .iter()
-            .map(|body| body.native_shape(history, source.document));
-        let shapes = shapes.collect::<Result<Vec<_>, _>>()?;
-        let resolution = solids.first().and_then(|body| match body {
-            NamedSolid::Prism(prism) => prism.certification().map(|item| item.resolution),
-            NamedSolid::Derived(derived) => derived.resolution(),
-        });
+        let (shapes, resolution) = exported_solids(source, evaluation.ordered_bodies(), history)?;
         Ok((join_solids(&shapes, name)?, resolution))
+    }
+}
+
+/// The solids that the source gives to other parts, and the resolution of the first one.
+fn exported_solids<'a>(
+    source: &DerivedSource,
+    bodies: impl Iterator<Item = &'a NamedSolid>,
+    history: &'a DocumentEditHistory,
+) -> Result<(Vec<&'a Shape>, Option<PrismResolution>), String> {
+    let scope = history.evaluation_scope();
+    let (mut shapes, mut resolution) = (Vec::new(), None);
+    for body in bodies.filter(|body| !body.is_surface()) {
+        let key = body.body_reference_key(&scope, source.document)?;
+        if source.withheld.contains(&hex_key(key)) {
+            continue;
+        }
+        if shapes.is_empty() {
+            resolution = resolution_of(body);
+        }
+        shapes.push(body.native_shape(history, source.document)?);
+    }
+    Ok((shapes, resolution))
+}
+
+fn resolution_of(body: &NamedSolid) -> Option<PrismResolution> {
+    match body {
+        NamedSolid::Prism(prism) => prism.certification().map(|item| item.resolution),
+        NamedSolid::Derived(derived) => derived.resolution(),
     }
 }
 
@@ -151,35 +165,35 @@ fn join_solids(shapes: &[&Shape], name: &str) -> Result<Shape, String> {
 }
 
 fn transform_derived_shape(source: &Shape, input: &ResolvedDerivedPart) -> Result<Shape, String> {
-    let (scale, mirror) = (input.scale, input.mirror);
-    let mut copier = crate::kernel::checked_shape::copy_shape(source, "derived source")
-        .map_err(|cause| cause.to_string())?;
+    let mut copier = copy_shape(source, "derived source").map_err(|cause| cause.to_string())?;
     let mut shape = copier.shape().map_err(|cause| cause.to_string())?.clone();
-    if (scale - 1.0).abs() > SCALE_EPSILON {
-        let mut scale_trsf = Transform3::default();
-        scale_trsf
-            .set_scale(Point3::default(), scale)
-            .map_err(|cause| cause.to_string())?;
-        shape = moved(&shape, scale_trsf)?;
+    if (input.scale - 1.0).abs() > SCALE_EPSILON {
+        shape = moved(&shape, scaling(input.scale)?)?;
     }
-    if let Some(plane) = mirror {
-        let [nx, ny, nz] = match plane {
-            DeriveMirrorPlane::XY => [0.0, 0.0, 1.0],
-            DeriveMirrorPlane::YZ => [1.0, 0.0, 0.0],
-            DeriveMirrorPlane::XZ => [0.0, 1.0, 0.0],
-        };
-        let direction = Direction3::new(nx, ny, nz).map_err(|cause| cause.to_string())?;
-        let frame = Axis2::new(Point3::default(), direction).map_err(|cause| cause.to_string())?;
-        shape = moved(&shape, Transform3::mirror_plane(frame))?;
+    if let Some(plane) = input.mirror {
+        shape = moved(&shape, reflection(plane)?)?;
     }
     if let Some(component) = &input.component {
         shape = placed(&shape, component)?;
     }
-    crate::kernel::checked_shape::require_geometry(&shape, "derived result")
-        .map_err(|cause| cause.to_string())?;
-    crate::kernel::checked_shape::analytic_properties(&shape, "derived result")
-        .map_err(|cause| cause.to_string())?;
+    let result = "derived result";
+    require_geometry(&shape, result).map_err(|cause| cause.to_string())?;
+    analytic_properties(&shape, result).map_err(|cause| cause.to_string())?;
     Ok(shape)
+}
+
+fn scaling(factor: f64) -> Result<Transform3, String> {
+    let mut scaling = Transform3::default();
+    let set = scaling.set_scale(Point3::default(), factor);
+    set.map_err(|cause| cause.to_string())?;
+    Ok(scaling)
+}
+
+fn reflection(plane: ResolvedMirrorPlane) -> Result<Transform3, String> {
+    let ([x, y, z], [nx, ny, nz]) = (plane.origin, plane.normal);
+    let normal = Direction3::new(nx, ny, nz).map_err(|cause| cause.to_string())?;
+    let frame = Axis2::new(Point3::new(x, y, z), normal).map_err(|cause| cause.to_string())?;
+    Ok(Transform3::mirror_plane(frame))
 }
 
 fn moved(shape: &Shape, transform: Transform3) -> Result<Shape, String> {

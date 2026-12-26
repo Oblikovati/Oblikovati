@@ -9,6 +9,7 @@ use crate::features::{
     field::{choice, picks, quantity, size, toggle},
     panel_input::{PanelInput, point_text},
     panel_values::{choice_value, length_value},
+    shown_fields::missing_selection,
     spec::{FieldBlueprint, InitialPanelValues, expr_val, sel_val},
     wire_helpers::dto::format_plane_ref,
 };
@@ -125,8 +126,7 @@ pub(crate) fn missing_face(field: &str, values: &InitialPanelValues) -> Option<S
         "to_face2" => "End Face B",
         _ => return None,
     };
-    let is_empty = |items: &PanelValue| matches!(items, PanelValue::Selection(s) if s.is_empty());
-    let is_missing = is_shown(field, values) && values.get(field).is_none_or(is_empty);
+    let is_missing = is_shown(field, values) && missing_selection(field, values);
     is_missing.then(|| format!("{label}: Select Face or a different reference, got 0 of 1"))
 }
 

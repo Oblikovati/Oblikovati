@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Authored Derived Part feature inputs, separate from kernel results.
-use crate::feature::FeatureReadFootprint;
+use crate::feature::{
+    FeatureId, FeatureReadFootprint, FeatureReadKey,
+    mirror::{MirrorOriginPlane, MirrorPlaneRef, ResolvedMirrorPlane, validate_plane_ref},
+};
 pub(crate) mod component;
 pub use component::DerivedComponent;
 pub(crate) use component::without_details;
@@ -15,13 +18,27 @@ pub enum DeriveStyle {
     SingleComposite,
 }
 
-/// Origin mirror plane offered when Mirror part is enabled in Options.
+/// Mirror plane when Mirror part is enabled in Options: an origin plane or a work plane.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum DeriveMirrorPlane {
     #[default]
     XY,
     YZ,
     XZ,
+    WorkPlane(FeatureId),
+}
+
+impl DeriveMirrorPlane {
+    /// The same plane as a Mirror feature refers to it, thus both features resolve it with the
+    /// same code. Example: `DeriveMirrorPlane::XY.reference()`.
+    pub fn reference(self) -> MirrorPlaneRef {
+        match self {
+            Self::XY => MirrorPlaneRef::Origin(MirrorOriginPlane::Xy),
+            Self::YZ => MirrorPlaneRef::Origin(MirrorOriginPlane::Yz),
+            Self::XZ => MirrorPlaneRef::Origin(MirrorOriginPlane::Xz),
+            Self::WorkPlane(plane) => MirrorPlaneRef::WorkPlane(plane),
+        }
+    }
 }
 
 /// Serialized Derived Part recipe stored inside the Part feature program (v47).
@@ -64,7 +81,7 @@ pub struct ResolvedDerivedPart {
     pub style: DeriveStyle,
     pub include_bodies: bool,
     pub scale: f64,
-    pub mirror: Option<DeriveMirrorPlane>,
+    pub mirror: Option<ResolvedMirrorPlane>,
     pub component: Option<DerivedComponent>,
 }
 
@@ -96,6 +113,7 @@ impl DerivedPartDefinition {
             .component
             .as_ref()
             .map_or(Ok(()), DerivedComponent::validate)?;
+        validate_plane_ref(Some(recipe.mirror_plane.reference()))?;
         Ok(Self {
             recipe: recipe.clone(),
         })
@@ -141,8 +159,10 @@ impl DerivedPartDefinition {
         self.recipe.mirror
     }
 
-    pub fn mirror_plane(&self) -> DeriveMirrorPlane {
-        self.recipe.mirror_plane
+    /// The plane of the mirror, or nothing when the body keeps its side.
+    /// Example: `definition.mirror_plane()`.
+    pub fn mirror_plane(&self) -> Option<DeriveMirrorPlane> {
+        self.recipe.mirror.then_some(self.recipe.mirror_plane)
     }
 
     pub fn link_face_color(&self) -> bool {
@@ -170,17 +190,23 @@ impl DerivedPartDefinition {
     }
 
     pub fn source_reads(&self) -> FeatureReadFootprint {
-        FeatureReadFootprint::new(std::iter::empty(), false)
+        let plane = match self.mirror_plane() {
+            Some(DeriveMirrorPlane::WorkPlane(plane)) => Some(FeatureReadKey::Feature(plane)),
+            _ => None,
+        };
+        FeatureReadFootprint::new(plane, false)
     }
 
-    pub fn resolve(&self) -> ResolvedDerivedPart {
+    /// The inputs of the kernel, with the place of the mirror plane at this moment.
+    /// Example: `definition.resolve(None)` for a definition without a mirror.
+    pub fn resolve(&self, mirror: Option<ResolvedMirrorPlane>) -> ResolvedDerivedPart {
         ResolvedDerivedPart {
             source_path: self.recipe.source_path.clone(),
             source_name: self.recipe.source_name.clone(),
             style: self.recipe.style,
             include_bodies: self.recipe.include_bodies,
             scale: self.recipe.scale,
-            mirror: self.recipe.mirror.then_some(self.recipe.mirror_plane),
+            mirror,
             component: self.recipe.component.clone(),
         }
     }

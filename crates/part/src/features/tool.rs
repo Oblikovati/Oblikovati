@@ -115,12 +115,12 @@ impl PartInteractiveTool {
         fallback
     }
 
-    /// The required text of a tool without a selection, for example the path of a file.
+    /// The required text of a tool that shows no selection, for example the path of a file.
     fn sole_text_field(&self) -> Option<&'static str> {
-        if self
+        let mut selectors = self
             .all_fields()
-            .any(|field| field.selector_bounds().is_some())
-        {
+            .filter(|field| field.selector_bounds().is_some());
+        if selectors.any(|field| self.shows(field.id())) {
             return None;
         }
         self.all_fields().find_map(|field| match field {

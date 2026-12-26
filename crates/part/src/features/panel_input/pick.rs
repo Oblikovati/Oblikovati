@@ -122,6 +122,15 @@ impl PanelInput<'_> {
         }
     }
 
+    /// A plane that the feature follows; a planar face is not possible, because it has no link.
+    pub(crate) fn work_plane_ref(&mut self, id: &'static str) -> Result<String, DomainError> {
+        let item = self.single_pick(id)?;
+        match is_plane(&item) {
+            true => Ok(item),
+            false => Err(self.refuse(id, "a work plane or an origin plane")),
+        }
+    }
+
     /// The normal of a plane that [`Self::plane_ref`] made.
     pub(crate) fn plane_normal(&self, id: &str, plane: &str) -> Result<[f64; 3], DomainError> {
         if is_plane(plane) {

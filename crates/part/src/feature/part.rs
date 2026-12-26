@@ -70,6 +70,7 @@ mod simplify_evaluation;
 mod sketch_body_evaluation;
 mod sketch_driven_pattern_evaluation;
 mod sketch_recompute;
+mod source_file_evaluation;
 mod surface_trim_evaluation;
 mod surfacing_evaluation;
 mod thicken_offset_evaluation;

@@ -19,6 +19,8 @@ mod delete_body;
 mod delete_face;
 #[cfg(test)]
 mod derive_component_tests;
+#[cfg(test)]
+mod derive_plane_tests;
 mod direct_edit;
 mod draft;
 mod emboss;
