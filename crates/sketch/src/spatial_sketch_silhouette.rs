@@ -130,6 +130,7 @@ impl SpatialSketchSilhouetteCurve {
     }
 
     /// Browser display label such as `"Silhouette Curve1"`.
+    /// Example: the curve with the ordinal 2 is `"Silhouette Curve2"`.
     pub fn display_name(&self) -> String {
         format!("Silhouette Curve{}", self.ordinal)
     }

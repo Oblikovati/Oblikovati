@@ -134,6 +134,7 @@ impl DrawingDocument {
     }
 
     /// Give a slice of a view new values. The name of `spec` tells which one changes.
+    /// Example: `drawing.replace_view_slice(0, "VIEW1", spec)?` with the name of a slice of the view.
     pub fn replace_view_slice(
         &mut self,
         sheet_index: usize,

@@ -18,6 +18,7 @@ use oblikovati_foundation::DomainError;
 impl DrawingCommandSlice {
     /// Attach a dimension to the same edges in another view of the sheet. A view that does not
     /// show these edges is refused, and the dimension stays in its view.
+    /// Example: `DrawingCommandSlice::move_dimension_to_view(&mut drawing, &models, &name, "VIEW2")?`.
     pub fn move_dimension_to_view(
         doc: &mut DrawingDocument,
         models: &DrawingModels<'_>,

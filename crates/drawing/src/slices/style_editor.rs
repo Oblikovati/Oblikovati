@@ -30,6 +30,13 @@ type Edits = BTreeMap<String, PanelValue>;
 impl DrawingCommandSlice {
     /// The names of the styles that the active standard offers for a dimension; the first one is
     /// the style of the standard.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// let names = DrawingCommandSlice::dimension_style_names(&DrawingDocument::new());
+    /// assert_eq!(names.len(), 1, "a new drawing has the style of its standard");
+    /// ```
     pub fn dimension_style_names(doc: &DrawingDocument) -> Vec<String> {
         let mut styles = doc.dimension_styles();
         styles.sort_by_key(|style| !style.is_standard);
@@ -38,6 +45,13 @@ impl DrawingCommandSlice {
     }
 
     /// The style that a dimension or an ordinate has; `None` for a name that is not on the sheet.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// let drawing = DrawingDocument::new();
+    /// assert_eq!(DrawingCommandSlice::style_of_dimension(&drawing, "no such one"), None);
+    /// ```
     pub fn style_of_dimension(doc: &DrawingDocument, name: &str) -> Option<String> {
         let sheet = doc.active_sheet();
         let dimensions = doc.dimensions_on_sheet(sheet).into_iter();
@@ -49,6 +63,7 @@ impl DrawingCommandSlice {
     }
 
     /// The pages of a style, with the values that the user changed and did not save.
+    /// Example: `dimension_style_pages(&drawing, &name, &edits)?` shows the comma of an edit that is not saved.
     pub fn dimension_style_pages(
         doc: &DrawingDocument,
         name: &str,
@@ -58,6 +73,16 @@ impl DrawingCommandSlice {
     }
 
     /// Give the changed values to a style; its dimensions show them at once.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// use oblikovati_command_core::PanelValue;
+    /// let mut drawing = DrawingDocument::new();
+    /// let name = DrawingCommandSlice::dimension_style_names(&drawing).remove(0);
+    /// let edits = [("precision".to_owned(), PanelValue::Choice("0.1".into()))].into();
+    /// DrawingCommandSlice::save_dimension_style(&mut drawing, &name, &edits).unwrap();
+    /// ```
     pub fn save_dimension_style(
         doc: &mut DrawingDocument,
         name: &str,
@@ -69,6 +94,16 @@ impl DrawingCommandSlice {
     }
 
     /// Make a style that starts with the values of another one.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// let mut drawing = DrawingDocument::new();
+    /// let source = DrawingCommandSlice::dimension_style_names(&drawing).remove(0);
+    /// DrawingCommandSlice::copy_dimension_style(&mut drawing, &source, "Shop", true).unwrap();
+    /// let names = DrawingCommandSlice::dimension_style_names(&drawing);
+    /// assert_eq!(names, [source, "Shop".into()]);
+    /// ```
     pub fn copy_dimension_style(
         doc: &mut DrawingDocument,
         source: &str,
@@ -80,6 +115,7 @@ impl DrawingCommandSlice {
     }
 
     /// Give a style to a dimension; `None` is the style of the standard.
+    /// Example: `DrawingCommandSlice::assign_dimension_style(&mut drawing, &name, Some("Shop"))?`.
     pub fn assign_dimension_style(
         doc: &mut DrawingDocument,
         dimension: &str,

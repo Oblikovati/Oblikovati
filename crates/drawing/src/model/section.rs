@@ -243,6 +243,7 @@ pub struct DrawingSectionPropertiesEdit {
 
 impl DrawingDocument {
     /// Update section-specific properties of an existing section view on one sheet.
+    /// Example: `drawing.edit_section_properties(0, "A", DrawingSectionPropertiesEdit { ends_at_line: Some(true), ..Default::default() })?`.
     pub fn edit_section_properties(
         &mut self,
         sheet: usize,

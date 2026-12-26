@@ -32,6 +32,7 @@ type Checks = Vec<(&'static str, bool)>;
 impl DrawingCommandSlice {
     /// Add a label for `origin` and for each point. All labels are in one line, and points with the
     /// same coordinate get one label. The result is the names of the new dimensions.
+    /// Example: two points 10 mm and 25 mm to the right of `origin` in a view of 1:1 get the labels 10 and 25.
     pub fn place_ordinates(
         doc: &mut DrawingDocument,
         models: &DrawingModels<'_>,
@@ -54,6 +55,15 @@ impl DrawingCommandSlice {
     }
 
     /// The labels that [`Self::place_ordinates`] would add: their leader and their text.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{BaselineLayout, DrawingCommandSlice, DrawingDocument};
+    /// let drawing = DrawingDocument::new();
+    /// let layout = BaselineLayout::default();
+    /// let labels = DrawingCommandSlice::ordinate_preview(&drawing, &layout, [0.0; 2], &[[9.0, 0.0]]);
+    /// assert!(labels.is_empty(), "the sheet has no view");
+    /// ```
     pub fn ordinate_preview(
         doc: &DrawingDocument,
         layout: &BaselineLayout,
@@ -76,6 +86,15 @@ impl DrawingCommandSlice {
     }
 
     /// The view and the position of the origin indicator near a point of the active sheet.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument, DrawingModels};
+    /// let drawing = DrawingDocument::new();
+    /// let models = DrawingModels::default();
+    /// let near = DrawingCommandSlice::ordinate_origin_near(&drawing, &models, [50.0, 40.0], 3.0);
+    /// assert!(near.is_none(), "the sheet has no ordinates");
+    /// ```
     pub fn ordinate_origin_near(
         doc: &DrawingDocument,
         models: &DrawingModels<'_>,
@@ -93,6 +112,7 @@ impl DrawingCommandSlice {
     }
 
     /// The options and the precisions of the menu of an ordinate dimension.
+    /// Example: the precision `"0.12"` has a check when the label shows two decimal places.
     pub fn ordinate_menu(doc: &DrawingDocument, name: &str) -> Option<(Checks, Checks)> {
         let own = ordinate(doc, name)?;
         let style = doc.resolve_dimension_style(own.style_name.as_deref());
@@ -105,6 +125,13 @@ impl DrawingCommandSlice {
     }
 
     /// The options of a set that is not on the sheet yet, with the rows that the user turned.
+    ///
+    /// # Example
+    /// ```
+    /// let rows = ["Reverse Direction".to_owned()];
+    /// let options = oblikovati_drawing::DrawingCommandSlice::new_ordinate_options(&rows);
+    /// assert!(options.contains(&("Reverse Direction", true)));
+    /// ```
     pub fn new_ordinate_options(turned: &[String]) -> Checks {
         let mut rows = option_rows(DrawingOrdinateSetOptions::default(), false);
         for (label, checked) in &mut rows {
@@ -114,6 +141,7 @@ impl DrawingCommandSlice {
     }
 
     /// Choose a row of [`Self::ordinate_menu`] for a dimension and for all members of its set.
+    /// Example: `DrawingCommandSlice::choose_for_ordinates(&mut drawing, &name, "Reverse Direction")?`.
     pub fn choose_for_ordinates(
         doc: &mut DrawingDocument,
         name: &str,
@@ -137,6 +165,7 @@ impl DrawingCommandSlice {
     }
 
     /// The layout and the origin that a new member of the set of `name` continues.
+    /// Example: give the layout and the origin to [`Self::place_ordinates`] to add a point to the set.
     pub fn ordinate_layout(
         doc: &DrawingDocument,
         models: &DrawingModels<'_>,

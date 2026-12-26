@@ -77,6 +77,7 @@ impl DrawingLeaderTextDefinition {
     }
 
     /// The pieces of the text with the values of the sheet properties.
+    /// Example: a run `"Sheet <Sheet Number>"` on the first sheet gives a run `"Sheet 1"`.
     pub fn resolved_runs(
         &self,
         drawing: &DrawingDocument,

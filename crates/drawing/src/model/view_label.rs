@@ -16,6 +16,7 @@ const PARENT_SHEET: &str = "<Parent Sheet>";
 
 impl DrawingBaseViewDefinition {
     /// The caption as the sheet shows it; empty when the user hides it.
+    /// Example: a section view with the identifier `A` and the standard caption starts with `"SECTION A-A"`.
     pub fn label(&self) -> String {
         if self.show_label() {
             self.with_values(&self.label_template())

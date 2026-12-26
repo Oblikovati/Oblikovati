@@ -17,6 +17,13 @@ const CHANGE: &str = "baseline dimension set";
 impl DrawingCommandSlice {
     /// The layout and the origin that a new member of the set of `name` continues; `None` when the
     /// dimension is not in a set.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// let drawing = DrawingDocument::new();
+    /// assert!(DrawingCommandSlice::baseline_layout(&drawing, "no such dimension").is_none());
+    /// ```
     pub fn baseline_layout(
         doc: &DrawingDocument,
         name: &str,
@@ -35,6 +42,7 @@ impl DrawingCommandSlice {
     }
 
     /// Measure all members from the far end of the member `name`. That member keeps its length.
+    /// Example: the lengths 10, 30, and 60 mm become 10, 20, and 50 mm when the first member is chosen.
     pub fn make_baseline_origin(doc: &mut DrawingDocument, name: &str) -> Result<(), DomainError> {
         let mut members = members_with(doc, name)?;
         let first_line = nearest_line(&members);
@@ -60,6 +68,7 @@ impl DrawingCommandSlice {
     }
 
     /// Put the lines of the set in equal steps, with the shortest one nearest to the view.
+    /// Example: members of 30, 10, and 20 mm get their lines in the order 10, 20, 30.
     pub fn arrange_baseline_set(doc: &mut DrawingDocument, name: &str) -> Result<(), DomainError> {
         let mut members = members_with(doc, name)?;
         let first_line = nearest_line(&members);
@@ -68,6 +77,7 @@ impl DrawingCommandSlice {
     }
 
     /// Take a dimension out of its set. The dimension stays on the sheet.
+    /// Example: `DrawingCommandSlice::detach_baseline_member(&mut drawing, &name)?`.
     pub fn detach_baseline_member(
         doc: &mut DrawingDocument,
         name: &str,
@@ -81,6 +91,7 @@ impl DrawingCommandSlice {
     }
 
     /// Give fields of the dimension editor to all members of the set of `name`.
+    /// Example: the field `("precision", PanelValue::Choice("0.1".into()))` shows one decimal place on all members.
     pub fn show_baseline_set(
         doc: &mut DrawingDocument,
         name: &str,
@@ -97,6 +108,14 @@ impl DrawingCommandSlice {
 
     /// Move the text of a dimension to a point of the sheet. The line goes with it, but not when
     /// the dimension has a leader.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// let mut drawing = DrawingDocument::new();
+    /// let moved = DrawingCommandSlice::move_dimension(&mut drawing, "no such one", [50.0, 20.0]);
+    /// assert!(moved.is_err());
+    /// ```
     pub fn move_dimension(
         doc: &mut DrawingDocument,
         name: &str,
@@ -112,6 +131,7 @@ impl DrawingCommandSlice {
 
     /// The lines of a dimension, or of all members of its set: from an end to the line of the
     /// dimension, and to the other end.
+    /// Example: a horizontal dimension gives one line with four points: an end, two corners, and the other end.
     pub fn dimension_outlines(doc: &DrawingDocument, name: &str) -> Vec<Vec<[f64; 2]>> {
         let shown = members_with(doc, name).unwrap_or_else(|_| {
             let mut own = doc.dimensions_on_sheet(doc.active_sheet());

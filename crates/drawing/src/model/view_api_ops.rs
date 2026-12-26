@@ -34,6 +34,7 @@ impl DrawingDocument {
 
     /// Let a view and the views that come from it show `reference` in place of the own model of the
     /// drawing. The drawing has no second name for its own model.
+    /// Example: `drawing.set_view_model(0, "VIEW1", "bracket.opd")?`.
     pub fn set_view_model(
         &mut self,
         sheet: usize,

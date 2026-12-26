@@ -18,6 +18,8 @@ pub struct SketchTextFont {
 }
 
 impl SketchTextFont {
+    /// Take the bytes of a font file; `family` is the name that the user sees.
+    /// Example: `SketchTextFont::new("Engraving", std::fs::read(path)?)`.
     pub fn new(family: &str, bytes: Vec<u8>) -> Self {
         Self {
             id: font_identity(&bytes),
@@ -27,14 +29,19 @@ impl SketchTextFont {
     }
 
     /// The stable name of the file in the document and in the font list of the kernel.
+    /// Example: `font.id().starts_with("font-")`.
     pub fn id(&self) -> &str {
         &self.id
     }
 
+    /// The family name that a text and the font list show.
+    /// Example: `SketchTextFont::new("Engraving", bytes).family()` is `"Engraving"`.
     pub fn family(&self) -> &str {
         &self.family
     }
 
+    /// The contents of the font file, as the user gave them.
+    /// Example: `SketchTextFont::new("Engraving", file.clone()).bytes() == file`.
     pub fn bytes(&self) -> &[u8] {
         self.file.bytes()
     }

@@ -82,6 +82,7 @@ pub struct SpatialSketchProjectedCurve {
 
 impl SpatialSketchProjectedCurve {
     /// Validate identity, ordinal, source curve reference, and projected polyline coordinates.
+    /// Example: a curve whose `source_line` is not in `curves` is refused with the name of that line.
     pub fn validate(&self, curves: &BTreeSet<SketchEntityId>) -> Result<(), String> {
         if self.id.0 == 0 {
             return Err(format!(
