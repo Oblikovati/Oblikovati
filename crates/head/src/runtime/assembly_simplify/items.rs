@@ -2,7 +2,7 @@
 //! The parts of the assembly, and the clicks that exclude them.
 
 use super::{PROMPT, SimplifyWindow};
-use crate::runtime::DesktopRuntime;
+use crate::runtime::{DesktopRuntime, model_item::ModelItem};
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::DocumentId;
 use oblikovati_workspace::DocumentFiles;
@@ -131,13 +131,7 @@ impl SimplifyWindow {
 
 /// The identities in an item, for example 1 and 2 of "occurrence/1/2/face:0a".
 fn component_path(item: &str) -> Result<Vec<u64>, String> {
-    let steps = item
-        .strip_prefix("occurrence/")
-        .unwrap_or_default()
-        .split('/');
-    let path: Vec<u64> = steps.map_while(|step| step.parse().ok()).collect();
-    match path.is_empty() {
-        true => Err(format!("Simplify: {item:?}: expected a component")),
-        false => Ok(path),
-    }
+    let read = ModelItem::of(item);
+    let path = read.component_path().map(<[u64]>::to_vec);
+    path.ok_or_else(|| format!("Simplify: {item:?}: expected a component"))
 }

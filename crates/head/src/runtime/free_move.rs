@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Free Move: the user drags a component of the open assembly to a new place (#4433).
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, model_item::ModelItem};
 use oblikovati_api::{types::Matrix, wire::*};
 use oblikovati_foundation::{DocumentKind, Vec3};
 use oblikovati_gui::GuiCommandState;
@@ -45,8 +45,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.dismiss_all_domain_panels(true);
         self.shell.close_property_panel();
         let items = self.selected_model_items();
-        let chosen = items.iter().find_map(|it| it.strip_prefix("occurrence/"));
-        let target = chosen.and_then(|number| number.parse().ok());
+        let mut items = items.iter();
+        let target = items.find_map(|item| ModelItem::of(item).whole_component());
         self.frame.free_move = Some(FreeMove { target, drag: None });
         let grounded = match target {
             Some(id) => self.placed_component(id)?.grounded,

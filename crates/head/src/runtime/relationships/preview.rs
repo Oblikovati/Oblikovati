@@ -8,7 +8,10 @@ use super::{
     manipulator::JointFrame,
     window::{RelationshipWindow, Segments},
 };
-use crate::runtime::DesktopRuntime;
+use crate::runtime::{
+    DesktopRuntime,
+    model_item::{GeometryKind, ModelItem},
+};
 use oblikovati_api::types::Matrix;
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::{GuiConstraintDraft, GuiConstraintKind, GuiJointKind};
@@ -191,7 +194,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn is_closed_edge(&mut self, item: &str) -> bool {
-        if !item.contains("/edge:") {
+        let geometry = ModelItem::of(item).geometry();
+        if geometry.is_none_or(|it| it.kind != GeometryKind::Edge) {
             return false;
         }
         let outline = self.outline_of(item).ok();

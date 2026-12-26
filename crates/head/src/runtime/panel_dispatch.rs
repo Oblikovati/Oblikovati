@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Declarative bounded-context panel and shell-action dispatch for [`DesktopRuntime`].
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, model_item::ModelItem};
 use oblikovati_command_core::{SelectorKind, ToolLaunchMode};
 use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::{DrawingPanelKind, GuiOriginPlaneKind, GuiShellAction};
@@ -101,7 +101,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             // An origin plane comes from the window, with the name that a sketch needs.
             true => self
                 .item_at(SelectorKind::WorkPlane, pixel)
-                .map(|item| item.filter(|item| item.starts_with("occurrence/"))),
+                .map(|item| item.filter(|it| ModelItem::of(it).component_path().is_some())),
             false => self
                 .pick_surface_at(pixel)
                 .map(|pick| pick.map(|found| format!("face:{}", found.face_key))),

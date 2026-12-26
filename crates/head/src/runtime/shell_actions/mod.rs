@@ -35,7 +35,6 @@ mod themes;
 mod view_commands;
 
 use super::DesktopRuntime;
-pub(super) use browser::origin_reference;
 use oblikovati_api::wire::{
     METHOD_TRANSACTION_ABORT, METHOD_TRANSACTION_BEGIN, METHOD_TRANSACTION_END,
     TransactionBeginArgs,
@@ -43,7 +42,6 @@ use oblikovati_api::wire::{
 use oblikovati_foundation::DocumentSketchId;
 use oblikovati_gui::{GuiShellAction, GuiSketchLineStyle, GuiViewCommand};
 use oblikovati_workspace::DocumentFiles;
-pub(super) use part_analysis::is_plane_item;
 use requests::WireRequest;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Commands that use the selected items of a part: the Symmetric Modeling commands (#4395).
 
-use crate::runtime::DesktopRuntime;
+use crate::runtime::{
+    DesktopRuntime,
+    model_item::{ModelItem, WorkFeatureKind},
+};
 use oblikovati_api::{
     json::EmptyObject,
     wire::{
@@ -93,16 +96,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-/// An origin plane or a work plane by its API name.
-pub(in crate::runtime) fn is_plane_item(item: &str) -> bool {
-    item.starts_with("plane/") || item.starts_with("origin/plane/")
-}
-
 /// The API name of a selected plane. The browser row of a work plane is a feature.
 fn plane_ref(item: &str) -> Option<String> {
-    if is_plane_item(item) {
-        return Some(item.to_owned());
+    let read = ModelItem::of(item);
+    match read {
+        ModelItem::FeatureRow(feature) => Some(format!("plane/{feature}")),
+        _ if read.datum_kind() == Some(WorkFeatureKind::Plane) => Some(item.to_owned()),
+        _ => None,
     }
-    let feature = item.strip_prefix("feature:")?;
-    Some(format!("plane/{feature}"))
 }
