@@ -118,30 +118,42 @@ fn edited(doc: &DrawingDocument, target: FeatureId) -> Result<&Annotation, Domai
     annotations.get(index).ok_or_else(missing)
 }
 
+/// The note that the open panel changes, or an empty one for a new note.
+fn note_of(
+    doc: &DrawingDocument,
+    mode: ToolLaunchMode,
+) -> Result<DrawingTextNoteDefinition, DomainError> {
+    let ToolLaunchMode::Edit { target_id } = mode else {
+        return Ok(DrawingTextNoteDefinition::new("", [0.0; 2], ""));
+    };
+    match edited(doc, target_id)? {
+        Annotation::TextNote(note) => Ok((**note).clone()),
+        other => Err(wire_err(
+            "editText",
+            format!("a note, got {:?}", other.name()),
+        )),
+    }
+}
+
+/// Two picks give the box of the text, and one pick gives its place.
+fn place_note(note: &mut DrawingTextNoteDefinition, input: &PanelInput) -> Result<(), DomainError> {
+    match input.points("anchor")?[..] {
+        [a, b] => note.place_in_box(a, b),
+        _ => note.position_mm = input.point("anchor")?,
+    }
+    Ok(())
+}
+
 pub(super) fn commit_note(
     doc: &mut DrawingDocument,
     input: &PanelInput,
     mode: ToolLaunchMode,
 ) -> Result<String, DomainError> {
-    let mut note = match mode {
-        ToolLaunchMode::Create => DrawingTextNoteDefinition::new("", [0.0; 2], ""),
-        ToolLaunchMode::Edit { target_id } => match edited(doc, target_id)? {
-            Annotation::TextNote(note) => (**note).clone(),
-            other => {
-                return Err(wire_err(
-                    "editText",
-                    format!("a note, got {:?}", other.name()),
-                ));
-            }
-        },
-    };
+    let mut note = note_of(doc, mode)?;
     (note.text, note.runs) = required_text(input)?;
     note.style_name = input.shown("style")?.to_owned();
     note.text_height_label = input.shown("height")?.trim().to_owned();
-    match input.points("anchor")?[..] {
-        [a, b] => note.place_in_box(a, b),
-        _ => note.position_mm = input.point("anchor")?,
-    }
+    place_note(&mut note, input)?;
     let refusal = |cause| wire_err("textNote", cause);
     let sheet = doc.active_sheet();
     if mode == ToolLaunchMode::Create {

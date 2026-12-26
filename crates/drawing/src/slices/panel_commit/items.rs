@@ -33,32 +33,55 @@ fn panel_of(
     view: &DrawingBaseViewDefinition,
     (item, kind): (&str, SheetItemKind),
 ) -> Result<(DrawingCommandKind, Values), DomainError> {
-    let center = [view.center_x_mm, view.center_y_mm];
     let found = match kind {
-        SheetItemKind::Break => {
-            let spec = view.breaks.iter().find(|it| it.name == item);
-            spec.map(|it| (DrawingCommandKind::BreakView, breaks::values_of(it, center)))
-        }
-        SheetItemKind::BreakOut => {
-            let spec = view.break_outs.iter().find(|it| it.name == item);
-            spec.map(|it| {
-                (
-                    DrawingCommandKind::BreakOutView,
-                    break_outs::values_of(doc, view, it),
-                )
-            })
-        }
-        SheetItemKind::Slice => {
-            let spec = view.slices.iter().find(|it| it.name == item);
-            spec.map(|it| (DrawingCommandKind::SliceView, view_changes::values_of(it)))
-        }
-        SheetItemKind::Overlay => {
-            let spec = view.overlays.iter().find(|it| it.name == item);
-            let values = spec.map(overlays::values_of).transpose()?;
-            values.map(|values| (DrawingCommandKind::OverlayView, values))
-        }
+        SheetItemKind::Break => break_values(view, item),
+        SheetItemKind::BreakOut => break_out_values(doc, view, item),
+        SheetItemKind::Slice => slice_values(view, item),
+        SheetItemKind::Overlay => overlay_values(view, item)?,
         SheetItemKind::Crop | SheetItemKind::Sketch => None,
     };
     let expected = || format!("an item with a panel, got the {} {item:?}", kind.label());
+    let found = command_of(kind).zip(found);
     found.ok_or_else(|| wire_err("item", expected()))
+}
+
+fn break_values(view: &DrawingBaseViewDefinition, item: &str) -> Option<Values> {
+    let spec = view.breaks.iter().find(|it| it.name == item)?;
+    Some(breaks::values_of(
+        spec,
+        [view.center_x_mm, view.center_y_mm],
+    ))
+}
+
+fn break_out_values(
+    doc: &DrawingDocument,
+    view: &DrawingBaseViewDefinition,
+    item: &str,
+) -> Option<Values> {
+    let spec = view.break_outs.iter().find(|it| it.name == item)?;
+    Some(break_outs::values_of(doc, view, spec))
+}
+
+fn slice_values(view: &DrawingBaseViewDefinition, item: &str) -> Option<Values> {
+    let spec = view.slices.iter().find(|it| it.name == item);
+    spec.map(view_changes::values_of)
+}
+
+fn overlay_values(
+    view: &DrawingBaseViewDefinition,
+    item: &str,
+) -> Result<Option<Values>, DomainError> {
+    let spec = view.overlays.iter().find(|it| it.name == item);
+    spec.map(overlays::values_of).transpose()
+}
+
+/// A crop and a sketch have no panel.
+fn command_of(kind: SheetItemKind) -> Option<DrawingCommandKind> {
+    match kind {
+        SheetItemKind::Break => Some(DrawingCommandKind::BreakView),
+        SheetItemKind::BreakOut => Some(DrawingCommandKind::BreakOutView),
+        SheetItemKind::Slice => Some(DrawingCommandKind::SliceView),
+        SheetItemKind::Overlay => Some(DrawingCommandKind::OverlayView),
+        SheetItemKind::Crop | SheetItemKind::Sketch => None,
+    }
 }

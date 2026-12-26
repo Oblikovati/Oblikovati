@@ -3,7 +3,7 @@
 //! style of the parent while they are linked (#4434).
 
 use super::{
-    spec_view_fields::{FIXED_FIELDS, STYLES},
+    spec_view_fields::{FIXED_FIELDS, label_of_style},
     wire::{find_view, next_view_name, style_name, wire_err},
 };
 use crate::model::{
@@ -15,6 +15,7 @@ use oblikovati_command_core::{
     ToolStepOutcome,
 };
 use oblikovati_foundation::DomainError;
+use std::collections::BTreeMap;
 
 /// The title of the editor of a view, and of a new base view.
 pub(super) const TITLE: &str = "Drawing View";
@@ -32,12 +33,10 @@ pub(super) fn makes_a_view(command: &str) -> bool {
     VIEW_COMMANDS.contains(&command)
 }
 
-/// Lock the fields that a parent or the application controls.
-pub(super) fn adapt(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode) {
-    let is_new = mode == ToolLaunchMode::Create;
+/// Only a new base view selects a model, and only it makes more views at the same time.
+fn adapt_model(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode) {
     let is_base = panel.command_id == "Drawing.BaseView";
-    // Only a new base view selects a model, and only it makes more views at the same time.
-    match (is_new, is_base) {
+    match (mode == ToolLaunchMode::Create, is_base) {
         // The user finds the file of the model in a dialog, or types its name in the field above.
         (true, true) => add_button(panel, "model", ("browse", "Browse")),
         (true, false) => {
@@ -49,6 +48,11 @@ pub(super) fn adapt(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode) {
             panel.set_enabled("model", false);
         }
     }
+}
+
+/// Lock the fields that a parent or the application controls.
+pub(super) fn adapt(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode) {
+    adapt_model(panel, mode);
     add_button(panel, "label", ("edit_label", "Edit View Label"));
     lock_section(panel);
     lock_detail(panel);
@@ -214,29 +218,52 @@ pub(super) fn follow_parent(
         let text = PanelValue::Text(DEFAULT_OVERLAY_LABEL_FORMAT.into());
         return give(tool, "label_text", text);
     }
+    let parent = parent_name(&values).filter(|_| makes_a_view(tool.command_id()));
+    let Some(parent) = parent else {
+        return Ok(());
+    };
+    let parent = find_view(doc, doc.active_sheet(), parent)?;
+    show_linked(doc, tool, parent, values.contains_key("scale"))
+}
+
+fn parent_name(values: &BTreeMap<String, PanelValue>) -> Option<&str> {
     let Some(PanelValue::Selection(tags)) = values.get("parent") else {
-        return Ok(());
+        return None;
     };
-    let name = tags.first().and_then(|tag| tag.strip_prefix("view:"));
-    let Some(name) = name.filter(|_| makes_a_view(tool.command_id())) else {
-        return Ok(());
-    };
-    let sheet = doc.active_sheet();
-    let parent = find_view(doc, sheet, name)?;
+    tags.first()?.strip_prefix("view:")
+}
+
+/// Show the scale and the style of `parent` in the fields that are linked to it. A detail without a
+/// scale of its own starts with an enlargement.
+fn show_linked(
+    doc: &DrawingDocument,
+    tool: &mut dyn InteractiveTool,
+    parent: &DrawingBaseViewDefinition,
+    has_scale: bool,
+) -> Result<(), DomainError> {
     let panel = tool.panel_spec();
     if is_checked(&panel, "scale_link") {
         set_scale(tool, parent.scale)?;
-    } else if !values.contains_key("scale") {
+    } else if !has_scale {
         set_scale(tool, parent.scale * DETAIL_SCALE)?;
     }
     if is_checked(&panel, "style_link") {
-        let style = style_name(parent.resolved_style(&doc.sheets()[sheet].views));
-        let label = STYLES.iter().find(|(_, api)| *api == style);
-        if let Some((label, _)) = label {
-            give(tool, "style", PanelValue::Choice((*label).to_owned()))?;
-        }
+        show_style(doc, tool, parent)?;
     }
     Ok(())
+}
+
+/// Show the style that `parent` has; it can come from the parent of the parent.
+fn show_style(
+    doc: &DrawingDocument,
+    tool: &mut dyn InteractiveTool,
+    parent: &DrawingBaseViewDefinition,
+) -> Result<(), DomainError> {
+    let views = &doc.sheets()[doc.active_sheet()].views;
+    match label_of_style(style_name(parent.resolved_style(views))) {
+        Some(label) => give(tool, "style", PanelValue::Choice(label.to_owned())),
+        None => Ok(()),
+    }
 }
 
 /// Give a value to a field. A field that refuses it is a fault of the panel, not of the user.

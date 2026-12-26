@@ -262,42 +262,53 @@ fn edit_look(
     view_links::commit(doc, sheet, new_name, input)
 }
 
+fn name_and_style<'a>(
+    view: &DrawingBaseViewDefinition,
+    input: &'a PanelInput,
+) -> Result<DrawingBaseViewEdit<'a>, DomainError> {
+    let name = new_name(input)?;
+    refuse_other_name(view, name, input)?;
+    Ok(DrawingBaseViewEdit {
+        name,
+        style: Some(style(input, view)?),
+        show_label: Some(input.is_checked("label")?),
+        ..DrawingBaseViewEdit::default()
+    })
+}
+
 fn looks<'a>(
     doc: &DrawingDocument,
     sheet: usize,
     view: &DrawingBaseViewDefinition,
     input: &'a PanelInput,
 ) -> Result<DrawingBaseViewEdit<'a>, DomainError> {
-    let name = new_name(input)?;
-    refuse_other_name(view, name, input)?;
-    let mut edit = DrawingBaseViewEdit {
-        name,
-        style: Some(style(input, view)?),
-        show_label: Some(input.is_checked("label")?),
-        ..DrawingBaseViewEdit::default()
-    };
-    let scale = input.shown("scale")?.trim();
-    let parent = view.parent_view.as_deref();
-    if parent.is_some() && input.is_checked("scale_link")? {
-        edit.scale_from_base = Some(true);
+    let mut edit = name_and_style(view, input)?;
+    let Some(parent) = view.parent_view.as_deref() else {
+        let orientation = input.shown("orientation")?.to_ascii_lowercase();
+        edit.orientation = Some(parse_orientation(&orientation)?);
+        edit.scale = Some(parse_scale(input.shown("scale")?.trim())?);
         return Ok(edit);
-    }
-    match parent {
-        None => {
-            let orientation = input.shown("orientation")?.to_ascii_lowercase();
-            edit.orientation = Some(parse_orientation(&orientation)?);
-            edit.scale = Some(parse_scale(scale)?);
-        }
-        Some(parent) if scale.is_empty() && view.detail.is_some() => {
-            edit.scale = Some(DETAIL_SCALE * find_view(doc, sheet, parent)?.scale);
-            edit.scale_from_base = Some(false);
-        }
-        Some(_) => {
-            edit.scale = Some(parse_scale(scale)?);
-            edit.scale_from_base = Some(false);
-        }
-    }
+    };
+    edit.scale = own_scale(view, input, || Ok(find_view(doc, sheet, parent)?.scale))?;
+    edit.scale_from_base = Some(edit.scale.is_none());
     Ok(edit)
+}
+
+/// The scale of a view with a parent; `None` when the view follows its parent. An empty field of a
+/// detail means the usual enlargement.
+fn own_scale(
+    view: &DrawingBaseViewDefinition,
+    input: &PanelInput,
+    parent_scale: impl FnOnce() -> Result<f64, DomainError>,
+) -> Result<Option<f64>, DomainError> {
+    let scale = input.shown("scale")?.trim();
+    if input.is_checked("scale_link")? {
+        return Ok(None);
+    }
+    if scale.is_empty() && view.detail.is_some() {
+        return Ok(Some(DETAIL_SCALE * parent_scale()?));
+    }
+    parse_scale(scale).map(Some)
 }
 
 fn new_name(input: &PanelInput) -> Result<Option<&str>, DomainError> {

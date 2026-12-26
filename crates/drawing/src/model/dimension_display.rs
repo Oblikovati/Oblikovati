@@ -17,7 +17,7 @@ impl DrawingDimensionDefinition {
         type_str: &str,
         style: &DrawingDimensionStyle,
     ) -> FormattedDrawingDimension {
-        let mut shown = self.format_body(Some(type_str), style);
+        let shown = self.format_body(Some(type_str), style);
         let hides_value =
             !self.text_template.is_empty() && !self.text_template.contains(VALUE_MARK);
         if self.hide_dimension_value {
@@ -28,15 +28,19 @@ impl DrawingDimensionDefinition {
             let text = self.format_wire_text(type_str, style);
             return plain_formatted(text, shown.basic_frame, shown.inspection_shape);
         }
-        let (before, after) = self
-            .text_template
-            .split_once(VALUE_MARK)
-            .unwrap_or_default();
-        let after = format!(
-            "{}{after}{}",
-            self.dual_unit_text(type_str, style),
-            self.suffix
-        );
+        let dual = self.dual_unit_text(type_str, style);
+        self.with_words(shown, &dual)
+    }
+
+    /// Put the words of the user around the value. Stacked values stand between them.
+    fn with_words(
+        &self,
+        mut shown: FormattedDrawingDimension,
+        dual: &str,
+    ) -> FormattedDrawingDimension {
+        let words = self.text_template.split_once(VALUE_MARK);
+        let (before, after) = words.unwrap_or_default();
+        let after = format!("{dual}{after}{}", self.suffix);
         shown.primary_text = format!("{}{before}{}", self.prefix, shown.primary_text);
         if shown.stacked_upper.is_some() {
             shown.trailing_text = after;

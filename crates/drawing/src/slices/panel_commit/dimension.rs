@@ -82,47 +82,66 @@ fn panel_values(
 ) -> BTreeMap<String, PanelValue> {
     let style = doc.resolve_dimension_style(from.style_name.as_deref());
     let places = from.effective_precision(&style).min(PRECISIONS.len() - 1);
-    let text = |value: &str| PanelValue::Text(value.to_owned());
-    let choice = |value: &str| PanelValue::Choice(value.to_owned());
-    let values = [
+    let measured = from.model_value_in_style_units(&style);
+    let model = [
+        ("model_value", text(&model_value(measured))),
+        ("precision", choice(PRECISIONS[places])),
+    ];
+    let own = text_values(from).into_iter().chain(tolerance_values(from));
+    let rest = arrow_values(from)
+        .into_iter()
+        .chain(inspection_values(from));
+    let values = own.chain(rest).chain(model);
+    values.map(|(id, value)| (id.to_owned(), value)).collect()
+}
+
+type FieldValue = (&'static str, PanelValue);
+
+fn text_values(from: &DrawingDimensionDefinition) -> [FieldValue; 4] {
+    let is_overridden = from.override_displayed_value;
+    [
         ("text", text(&from.text_template)),
         ("hide_value", PanelValue::Toggle(from.hide_dimension_value)),
-        (
-            "model_value",
-            text(&model_value(from.model_value_in_style_units(&style))),
-        ),
-        (
-            "overridden",
-            PanelValue::Toggle(from.override_displayed_value),
-        ),
+        ("overridden", PanelValue::Toggle(is_overridden)),
         ("override", text(&from.displayed_value_override)),
+    ]
+}
+
+fn tolerance_values(from: &DrawingDimensionDefinition) -> [FieldValue; 5] {
+    let number = |value: f64| PanelValue::Expression(value.to_string());
+    [
         ("tolerance", choice(from.tolerance_method.label())),
-        (
-            "upper",
-            PanelValue::Expression(from.upper_tolerance.to_string()),
-        ),
-        (
-            "lower",
-            PanelValue::Expression(from.lower_tolerance.to_string()),
-        ),
+        ("upper", number(from.upper_tolerance)),
+        ("lower", number(from.lower_tolerance)),
         ("hole", choice(&from.hole_fit)),
         ("shaft", choice(&from.shaft_fit)),
-        (
-            "first_inside",
-            PanelValue::Toggle(from.first_arrowhead_inside),
-        ),
-        (
-            "second_inside",
-            PanelValue::Toggle(from.second_arrowhead_inside),
-        ),
+    ]
+}
+
+fn arrow_values(from: &DrawingDimensionDefinition) -> [FieldValue; 3] {
+    let [first, second] = [from.first_arrowhead_inside, from.second_arrowhead_inside];
+    [
+        ("first_inside", PanelValue::Toggle(first)),
+        ("second_inside", PanelValue::Toggle(second)),
         ("leader", PanelValue::Toggle(from.leader)),
+    ]
+}
+
+fn inspection_values(from: &DrawingDimensionDefinition) -> [FieldValue; 4] {
+    [
         ("inspected", PanelValue::Toggle(from.inspection_enabled)),
-        ("precision", choice(PRECISIONS[places])),
         ("shape", choice(shape_label(from.inspection_shape))),
         ("label", text(&from.inspection_label)),
         ("rate", text(&from.inspection_rate)),
-    ];
-    values.map(|(id, value)| (id.to_owned(), value)).into()
+    ]
+}
+
+fn text(value: &str) -> PanelValue {
+    PanelValue::Text(value.to_owned())
+}
+
+fn choice(value: &str) -> PanelValue {
+    PanelValue::Choice(value.to_owned())
 }
 
 pub(super) fn edit(

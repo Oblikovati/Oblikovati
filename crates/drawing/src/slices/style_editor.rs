@@ -148,31 +148,20 @@ fn pages(style: &DrawingDimensionStyle) -> Vec<PanelSection> {
 }
 
 fn units(style: &DrawingDimensionStyle) -> Vec<Control> {
-    let marker = MARKERS
-        .iter()
-        .find(|own| own.starts_with(&style.decimal_marker));
-    let places = |places: u8| PRECISIONS[usize::from(places).min(PRECISIONS.len() - 1)];
+    let mut markers = MARKERS.iter();
+    let marker = markers.find(|own| own.starts_with(&style.decimal_marker));
+    let marker = marker.unwrap_or(&MARKERS[0]);
     let units = DrawingLinearUnit::ALL.map(DrawingLinearUnit::label);
+    let precision = |id, label, places: u8| {
+        let shown = PRECISIONS[usize::from(places).min(PRECISIONS.len() - 1)];
+        choice(id, label, PRECISIONS, shown)
+    };
+    let (linear, angular) = (style.linear_precision, style.angular_precision);
     vec![
         choice("unit", "Linear Units", &units, style.linear_unit.label()),
-        choice(
-            "marker",
-            "Decimal Marker",
-            &MARKERS,
-            marker.unwrap_or(&MARKERS[0]),
-        ),
-        choice(
-            "precision",
-            "Linear Precision",
-            PRECISIONS,
-            places(style.linear_precision),
-        ),
-        choice(
-            "angle_precision",
-            "Angular Precision",
-            PRECISIONS,
-            places(style.angular_precision),
-        ),
+        choice("marker", "Decimal Marker", &MARKERS, marker),
+        precision("precision", "Linear Precision", linear),
+        precision("angle_precision", "Angular Precision", angular),
         toggle("unit_string", "Unit String", style.unit_string),
         toggle("leading", "Leading Zeros", style.leading_zeros),
         toggle("trailing", "Trailing Zeros", style.trailing_zeros),
@@ -245,30 +234,50 @@ fn apply_choice(
     field: &str,
     label: &str,
 ) -> Result<(), DomainError> {
-    let places = || PRECISIONS.iter().position(|own| *own == label);
-    let refusal = || unknown(field, &label);
+    let digits = PRECISIONS.iter().position(|own| *own == label);
+    let digits = digits.map(|places| places as u8);
+    let marker = MARKERS.iter().find(|own| **own == label);
+    let applied = match field {
+        "unit" => put(
+            &mut style.linear_unit,
+            labelled(DrawingLinearUnit::ALL, DrawingLinearUnit::label, label),
+        ),
+        "marker" => put(&mut style.decimal_marker, marker.map(|own| own[..1].into())),
+        "precision" => put(&mut style.linear_precision, digits),
+        "angle_precision" => put(&mut style.angular_precision, digits),
+        _ => apply_symbol(style, field, label),
+    };
+    applied.ok_or_else(|| unknown(field, &label))
+}
+
+/// The arrowhead and the look of the tolerance.
+fn apply_symbol(style: &mut DrawingDimensionStyle, field: &str, label: &str) -> Option<()> {
     match field {
-        "unit" => {
-            let mut units = DrawingLinearUnit::ALL.into_iter();
-            style.linear_unit = units.find(|it| it.label() == label).ok_or_else(refusal)?;
-        }
-        "marker" => {
-            let marker = MARKERS.iter().find(|own| **own == label);
-            style.decimal_marker = marker.ok_or_else(refusal)?[..1].to_owned();
-        }
-        "precision" => style.linear_precision = places().ok_or_else(refusal)? as u8,
-        "angle_precision" => style.angular_precision = places().ok_or_else(refusal)? as u8,
         "arrowhead" => {
-            let found = arrowheads().find(|it| it.label() == label);
-            style.arrowhead_style = found.ok_or_else(refusal)?;
+            let found = labelled(arrowheads(), DrawingArrowheadStyle::label, label);
+            put(&mut style.arrowhead_style, found)
         }
         "method" => {
-            let found = METHODS.into_iter().find(|it| it.label() == label);
-            style.tolerance_method = found.ok_or_else(refusal)?;
+            let found = labelled(METHODS, DrawingToleranceMethod::label, label);
+            put(&mut style.tolerance_method, found)
         }
-        _ => return Err(refusal()),
+        _ => None,
     }
-    Ok(())
+}
+
+/// The row of a list that the user sees as `label`.
+fn labelled<T: Copy>(
+    rows: impl IntoIterator<Item = T>,
+    label_of: fn(T) -> &'static str,
+    label: &str,
+) -> Option<T> {
+    rows.into_iter().find(|row| label_of(*row) == label)
+}
+
+/// Set the value that belongs to a label; `None` for a label without a value.
+fn put<T>(slot: &mut T, value: Option<T>) -> Option<()> {
+    *slot = value?;
+    Some(())
 }
 
 fn apply_text(

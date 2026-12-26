@@ -123,27 +123,38 @@ fn draw_views(
             scene.defects.push(lost_view(view, cause));
             continue;
         }
-        let shown = shown_curves(shown);
-        let geometry = view_geometry(view, shown);
-        if let Some(shown) = shown {
-            scene.defects.extend(shown.defects.iter().cloned());
-            scene.fills.extend(shown.fills.iter().cloned());
-        }
-        if let Some(bounds) = draw_view(scene, view, &geometry) {
-            let index = scene.views.len();
-            let curves = exact_curves(&geometry).map(|curve| (index, curve));
-            scene.curves.extend(curves);
-            scene.views.push((view.name.clone(), bounds));
-        }
-        if points_of(&geometry).is_empty() {
-            scene.defects.push(Defect::new(
-                "drawing.view.empty",
-                &view.name,
-                "no edges of the model in the view",
-                "a part of the model with at least one edge",
-            ));
-        }
+        draw_shown_view(scene, view, shown_curves(shown));
     }
+}
+
+fn draw_shown_view(
+    scene: &mut SheetScene,
+    view: &DrawingBaseViewDefinition,
+    shown: Option<&ProjectedDrawingView>,
+) {
+    let geometry = view_geometry(view, shown);
+    if let Some(shown) = shown {
+        scene.defects.extend(shown.defects.iter().cloned());
+        scene.fills.extend(shown.fills.iter().cloned());
+    }
+    if let Some(bounds) = draw_view(scene, view, &geometry) {
+        let index = scene.views.len();
+        let curves = exact_curves(&geometry).map(|curve| (index, curve));
+        scene.curves.extend(curves);
+        scene.views.push((view.name.clone(), bounds));
+    }
+    if points_of(&geometry).is_empty() {
+        scene.defects.push(empty_view(view));
+    }
+}
+
+fn empty_view(view: &DrawingBaseViewDefinition) -> Defect {
+    Defect::new(
+        "drawing.view.empty",
+        &view.name,
+        "no edges of the model in the view",
+        "a part of the model with at least one edge",
+    )
 }
 
 fn lost_view(view: &DrawingBaseViewDefinition, cause: &str) -> Defect {

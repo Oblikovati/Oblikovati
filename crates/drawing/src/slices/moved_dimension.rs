@@ -53,25 +53,32 @@ fn require_same_model(doc: &DrawingDocument, from: &str, to: &str) -> Result<(),
     Err(wire_err("moveDimension", expected))
 }
 
-fn attached(
+/// The number of points that the dimension needs; all of them must be in `view`.
+fn require_points(
     own: &DrawingDimensionDefinition,
     view: &str,
     edges: &ModelEdges<'_>,
-) -> Result<DrawingDimensionDefinition, String> {
+) -> Result<usize, String> {
     let is_round = matches!(wire_kind_str(own), "radius" | "diameter");
     let end = own.end_on.as_ref().filter(|_| !is_round);
     let needed = if is_round { 1 } else { 2 };
-    let anchors: Vec<_> = own.start_on.iter().chain(end).collect();
-    let is_shown = |on: &&&_| {
-        let point = edges.point_of(on);
-        point.and_then(|point| edges.place(point)).is_some()
-    };
-    let shown = anchors.iter().filter(is_shown).count();
+    let points = own.start_on.iter().chain(end);
+    let points = points.filter_map(|on| edges.place(edges.point_of(on)?));
+    let shown = points.count();
     if shown < needed {
         return Err(format!(
             "{needed} attachment points in the view {view:?}, got {shown}"
         ));
     }
+    Ok(needed)
+}
+
+fn attached(
+    own: &DrawingDimensionDefinition,
+    view: &str,
+    edges: &ModelEdges<'_>,
+) -> Result<DrawingDimensionDefinition, String> {
+    let needed = require_points(own, view, edges)?;
     let mut asked = own.clone();
     view.clone_into(&mut asked.view_name);
     asked.baseline_set_id = None;

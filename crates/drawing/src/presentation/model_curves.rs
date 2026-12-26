@@ -71,27 +71,47 @@ impl SheetPresenter<'_> {
         })
     }
 
+    /// The pockets of the break-outs. A break-out that has no pocket becomes a defect.
+    fn pockets(
+        &self,
+        shown: &ModelView<'_>,
+        defects: &mut Vec<Defect>,
+    ) -> Result<Vec<Pocket>, DomainError> {
+        let mut pockets = Vec::new();
+        for spec in &shown.view.break_outs {
+            let pocket = self.pocket(shown, spec)?;
+            pockets.extend(pocket.map_err(|defect| defects.push(defect)).ok());
+        }
+        Ok(pockets)
+    }
+
+    /// The visible curves, the hidden curves, and the borders of the cuts.
+    fn hidden_line_curves(
+        &self,
+        shown: &ModelView<'_>,
+        section: Option<&SectionLine>,
+        defects: &mut Vec<Defect>,
+    ) -> Result<[Vec<PlanarCurve>; 3], DomainError> {
+        let (parts, frame) = (&self.instances, shown.projection());
+        let (tangent, deflection) = (shown.view.display_tangent_edges, shown.deflection);
+        let pockets = self.pockets(shown, defects)?;
+        if section.is_none() && pockets.is_empty() {
+            let [visible, hidden] =
+                EvaluatedPart::transformed_hlr_curves(parts, frame, tangent, deflection)?;
+            return Ok([visible, hidden, Vec::new()]);
+        }
+        let curves =
+            EvaluatedPart::cut_view_curves(parts, frame, section, &pockets, (tangent, deflection))?;
+        Ok(curves)
+    }
+
     fn cut_curves(
         &self,
         shown: &ModelView<'_>,
         section: Option<&SectionLine>,
         defects: &mut Vec<Defect>,
     ) -> Result<ViewCurves, DomainError> {
-        let (frame, deflection) = (shown.projection(), shown.deflection);
-        let tangent = shown.view.display_tangent_edges;
-        let mut pockets = Vec::new();
-        for spec in &shown.view.break_outs {
-            let pocket = self.pocket(shown, spec)?;
-            pockets.extend(pocket.map_err(|defect| defects.push(defect)).ok());
-        }
-        let [visible, hidden, borders] = if section.is_none() && pockets.is_empty() {
-            let [visible, hidden] =
-                EvaluatedPart::transformed_hlr_curves(&self.instances, frame, tangent, deflection)?;
-            [visible, hidden, Vec::new()]
-        } else {
-            let parts = &self.instances;
-            EvaluatedPart::cut_view_curves(parts, frame, section, &pockets, (tangent, deflection))?
-        };
+        let [visible, hidden, borders] = self.hidden_line_curves(shown, section, defects)?;
         if shows_only_the_cut(shown.view) {
             return Ok(shown.slices(&[borders]));
         }
