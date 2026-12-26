@@ -38,30 +38,27 @@ pub(crate) fn bounding_curves(
     if !profile.curves.iter().all(can_split) {
         return Ok(BoundingCurves::Unknown);
     }
-    let pieces = split_pieces(profile)?;
-    let kept = without_open_chains(pieces);
-    let bounds = |index: usize| kept.iter().any(|piece| piece.curve == index);
-    let curves: Vec<ProfileCurve> = profile
-        .curves
-        .iter()
-        .enumerate()
-        .filter(|(index, _)| bounds(*index))
-        .map(|(_, curve)| curve.clone())
-        .collect();
-    if curves.is_empty() {
-        return Ok(BoundingCurves::Nothing);
-    }
-    if curves.len() == profile.curves.len() {
-        return Ok(BoundingCurves::All);
-    }
+    let kept = without_open_chains(split_pieces(profile)?);
+    let curves = profile.curves.iter().enumerate();
+    let curves = curves.filter(|(index, _)| kept.iter().any(|piece| piece.curve == *index));
+    let curves: Vec<ProfileCurve> = curves.map(|(_, curve)| curve.clone()).collect();
+    Ok(match curves.len() {
+        0 => BoundingCurves::Nothing,
+        count if count == profile.curves.len() => BoundingCurves::All,
+        _ => BoundingCurves::Some(with_curves(profile, curves)),
+    })
+}
+
+/// The profile with `curves` only, and with the vertices at their ends.
+fn with_curves(profile: &SketchProfile, curves: Vec<ProfileCurve>) -> SketchProfile {
     let ends: Vec<ProfileVertexId> = curves.iter().flat_map(curve_ends).collect();
     let mut vertices = profile.vertices.clone();
     vertices.retain(|vertex| ends.contains(&vertex.id));
-    Ok(BoundingCurves::Some(SketchProfile {
+    SketchProfile {
         plane: profile.plane,
         vertices,
         curves,
-    }))
+    }
 }
 
 fn can_split(curve: &ProfileCurve) -> bool {

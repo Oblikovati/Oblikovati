@@ -6,11 +6,12 @@ use crate::{
     document::PartDocument,
     document_editor::{EditorTool, EditorValues},
     feature::FeatureId,
-    ipart_factory::{IpartColumnKind, IpartFactory, suppression_text},
+    ipart_factory::{IpartColumnKind, IpartFactory, IpartMember, suppression_text},
 };
 use oblikovati_api::types::VariantValue;
 use oblikovati_command_core::{InteractiveTool, PanelValue};
 use oblikovati_foundation::{DESIGN_TRACKING, Document, DomainError};
+use oblikovati_parameters::ParameterSheet;
 
 impl PartDocument {
     /// The editor of the member table, with a new table when the part has none.
@@ -121,37 +122,56 @@ impl PartDocument {
 
     fn use_table(&mut self, table: IpartFactory) -> Result<(), DomainError> {
         table.validate().map_err(refused)?;
-        let active = table.active().cloned();
-        let row = active.ok_or_else(|| {
-            refused(format!(
-                "active member {}: expected a row",
-                table.active_member
-            ))
+        let row = table.active().cloned().ok_or_else(|| {
+            let member = &table.active_member;
+            refused(format!("active member {member}: expected a row"))
         })?;
+        let parameters = self.row_parameters(&table, &row)?;
+        self.put_row_properties(&table, &row)?;
+        self.set_ipart_factory(Some(table));
+        self.replace_parameters(parameters)
+    }
+
+    /// The parameters of the part with the values of `row`.
+    fn row_parameters(
+        &self,
+        table: &IpartFactory,
+        row: &IpartMember,
+    ) -> Result<ParameterSheet, DomainError> {
         let mut parameters = self.parameters().clone();
-        let mut properties = vec![(DESIGN_TRACKING, "Part Number", row.part_number.clone())];
         for column in &table.columns {
-            let Some(value) = row.values.get(&column.id) else {
+            let (IpartColumnKind::Parameter { parameter_id }, Some(value)) =
+                (&column.kind, row.values.get(&column.id))
+            else {
                 continue;
             };
-            match &column.kind {
-                IpartColumnKind::Parameter { parameter_id } => parameters
-                    .set_source(*parameter_id, value)
-                    .map_err(|cause| refused(format!("{} {value:?}: {cause}", column.header)))?,
-                IpartColumnKind::Property { set, name } => {
-                    properties.push((set, name, value.clone()));
-                }
-                // The evaluation reads these from the table.
-                IpartColumnKind::Suppression { .. } | IpartColumnKind::Other { .. } => {}
-            }
+            parameters
+                .set_source(*parameter_id, value)
+                .map_err(|cause| refused(format!("{} {value:?}: {cause}", column.header)))?;
         }
-        for (set, name, value) in properties {
-            let sheet = &mut self.base_mut().metadata_mut().properties;
-            let stored = sheet.put(set, name, VariantValue::String(value));
+        Ok(parameters)
+    }
+
+    /// Store the part number and the property columns of `row`. The evaluation reads the other
+    /// columns from the table.
+    fn put_row_properties(
+        &mut self,
+        table: &IpartFactory,
+        row: &IpartMember,
+    ) -> Result<(), DomainError> {
+        let number = (DESIGN_TRACKING, "Part Number", &row.part_number);
+        let columns = table.columns.iter().filter_map(|column| {
+            let IpartColumnKind::Property { set, name } = &column.kind else {
+                return None;
+            };
+            Some((set.as_str(), name.as_str(), row.values.get(&column.id)?))
+        });
+        let sheet = &mut self.base_mut().metadata_mut().properties;
+        for (set, name, value) in std::iter::once(number).chain(columns) {
+            let stored = sheet.put(set, name, VariantValue::String(value.clone()));
             stored.map_err(|cause| refused(cause.to_string()))?;
         }
-        self.set_ipart_factory(Some(table.clone()));
-        self.replace_parameters(parameters)
+        Ok(())
     }
 }
 

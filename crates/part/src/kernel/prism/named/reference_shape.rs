@@ -14,7 +14,10 @@ use martensite_tkg3d::{
     top_abs::ShapeEnum,
 };
 use martensite_tkgeombase::gprop::GProps;
-use martensite_tkmath::geom_abs::{CurveType, SurfaceType};
+use martensite_tkmath::{
+    geom_abs::{CurveType, SurfaceType},
+    gp::Cylinder3,
+};
 use martensite_tktopalgo::brep_gprop::BRepGProp;
 
 const FACE_KEY: u32 = 1;
@@ -164,13 +167,7 @@ fn face_shape(native: &Shape, plane: Option<[[f64; 3]; 4]>) -> Result<ReferenceS
     match surface.get_type().map_err(text)? {
         SurfaceType::Cylinder => {
             let cylinder = surface.cylinder().map_err(text)?;
-            let axis = *cylinder.axis().direction().coordinates();
-            let origin = *cylinder.location().coordinates();
-            Ok(ReferenceShape::Cylinder {
-                at: beside_axis(origin, axis, face_centroid(native)?),
-                axis,
-                radius: cylinder.radius(),
-            })
+            cylinder_shape(&cylinder, face_centroid(native)?)
         }
         SurfaceType::Sphere => {
             let sphere = surface.sphere().map_err(text)?;
@@ -183,6 +180,17 @@ fn face_shape(native: &Shape, plane: Option<[[f64; 3]; 4]>) -> Result<ReferenceS
             "face surface {other:?}: expected a plane, a cylinder, or a sphere"
         )),
     }
+}
+
+/// The axis of the cylinder starts beside the middle of the face.
+fn cylinder_shape(cylinder: &Cylinder3, middle: [f64; 3]) -> Result<ReferenceShape, String> {
+    let axis = *cylinder.axis().direction().coordinates();
+    let origin = *cylinder.location().coordinates();
+    Ok(ReferenceShape::Cylinder {
+        at: beside_axis(origin, axis, middle),
+        axis,
+        radius: cylinder.radius(),
+    })
 }
 
 /// The point of the axis at the height of `point`: the middle of a cylindrical face.

@@ -43,30 +43,32 @@ impl PointClouds {
         source: &str,
         bytes: Vec<u8>,
     ) -> Result<&PointCloud, String> {
-        let taken = |name: &str| self.clouds.iter().any(|cloud| cloud.name == name);
-        let name = match name.trim() {
-            "" => free_name("Cloud", taken),
-            name if taken(name) => {
-                return Err(format!(
-                    "name {name:?}: expected a name that no point cloud has"
-                ));
-            }
-            name => name.to_owned(),
-        };
+        let name = self.name_for(name.trim())?;
         let samples = decode(source, &bytes)?;
-        let source = source.to_owned();
+        let scan = Scan {
+            source: source.to_owned(),
+            bytes,
+            samples,
+            issue: None,
+        };
         let place = self.clouds.len();
-        self.clouds.push(PointCloud::new(
-            name,
-            Scan {
-                source,
-                bytes,
-                samples,
-                issue: None,
-            },
-        ));
+        self.clouds.push(PointCloud::new(name, scan));
         self.stamp = Arc::default();
         Ok(&self.clouds[place])
+    }
+
+    /// The name of a new cloud. An empty name gets the first free number.
+    fn name_for(&self, name: &str) -> Result<String, String> {
+        let taken = |name: &str| self.clouds.iter().any(|cloud| cloud.name == name);
+        if name.is_empty() {
+            return Ok(free_name("Cloud", taken));
+        }
+        if taken(name) {
+            return Err(format!(
+                "name {name:?}: expected a name that no point cloud has"
+            ));
+        }
+        Ok(name.to_owned())
     }
 
     /// Change one cloud. A refused change must leave the document through its undo step.

@@ -21,29 +21,35 @@ pub(crate) fn project_edge(
     let view = topods::edge(edge).map_err(|cause| cause.to_string())?;
     let curve = BRepAdaptorCurve::with_edge(&view).map_err(|cause| cause.to_string())?;
     let range = finite_range(&curve)?;
-    let kind = curve.get_type().map_err(|cause| cause.to_string())?;
-    match kind {
-        CurveType::Line => Ok(PlanarCurve::Segment {
+    if let Some((position, radii)) = conic_of(&curve)? {
+        return project_conic(position, radii, range, map);
+    }
+    if curve.get_type().map_err(|cause| cause.to_string())? == CurveType::Line {
+        return Ok(PlanarCurve::Segment {
             start: point_at(&curve, map, range[0])?,
             end: point_at(&curve, map, range[1])?,
-        }),
+        });
+    }
+    let at = curve_parameters(edge, range, deflection)?;
+    let points = at.into_iter().map(|t| point_at(&curve, map, t));
+    let points = points.collect::<Result<Vec<_>, _>>()?;
+    Ok(PlanarCurve::from_points(points, CONFUSION_TOL))
+}
+
+/// The position and the two radii of a circle or of an ellipse.
+fn conic_of(curve: &BRepAdaptorCurve) -> Result<Option<(Axis2, [f64; 2])>, String> {
+    Ok(match curve.get_type().map_err(|cause| cause.to_string())? {
         CurveType::Circle => {
             let circle = curve.circle().map_err(|cause| cause.to_string())?;
-            let radius = circle.radius();
-            project_conic(circle.position(), [radius; 2], range, map)
+            Some((circle.position(), [circle.radius(); 2]))
         }
         CurveType::Ellipse => {
             let ellipse = curve.ellipse().map_err(|cause| cause.to_string())?;
             let radii = [ellipse.major_radius(), ellipse.minor_radius()];
-            project_conic(ellipse.position(), radii, range, map)
+            Some((ellipse.position(), radii))
         }
-        _ => {
-            let at = curve_parameters(edge, range, deflection)?;
-            let points = at.into_iter().map(|t| point_at(&curve, map, t));
-            let points = points.collect::<Result<Vec<_>, _>>()?;
-            Ok(PlanarCurve::from_points(points, CONFUSION_TOL))
-        }
-    }
+        _ => None,
+    })
 }
 
 fn finite_range(curve: &BRepAdaptorCurve) -> Result<[f64; 2], String> {

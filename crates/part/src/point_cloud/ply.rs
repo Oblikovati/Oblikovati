@@ -136,6 +136,15 @@ impl Layout {
         }
     }
 
+    /// The end of each property in the bytes of a record.
+    fn ends(&self) -> Vec<usize> {
+        let ends = self.scalars.iter().scan(0, |end, scalar| {
+            *end += scalar.size();
+            Some(*end)
+        });
+        ends.collect()
+    }
+
     fn sample(&self, value: impl Fn(usize) -> Option<f64>) -> Option<Sample> {
         let [x, y, z, intensity, red, green, blue] = self.columns;
         let color = |place: Option<usize>| {
@@ -174,11 +183,7 @@ fn read_records(header: &Header, body: &[u8]) -> Result<Samples, String> {
     let mut samples = Samples::in_unit(CM_PER_MILLIMETER);
     let big = header.encoding == Encoding::BigEndian;
     let scalars = &header.layout.scalars;
-    let ends = scalars.iter().scan(0, |end, scalar| {
-        *end += scalar.size();
-        Some(*end)
-    });
-    let ends: Vec<usize> = ends.collect();
+    let ends = header.layout.ends();
     let stride = ends.last().copied().unwrap_or(1);
     let records = body.chunks_exact(stride).take(header.vertices);
     if records.len() < header.vertices {
@@ -193,10 +198,8 @@ fn read_records(header: &Header, body: &[u8]) -> Result<Samples, String> {
             let scalar = scalars[place];
             scalar.value(&record[ends[place] - scalar.size()..ends[place]], big)
         };
-        header
-            .layout
-            .sample(value)
-            .map_or(Ok(()), |sample| samples.push(sample))?;
+        let sample = header.layout.sample(value);
+        sample.map_or(Ok(()), |sample| samples.push(sample))?;
     }
     Ok(samples)
 }

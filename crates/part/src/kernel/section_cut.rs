@@ -298,6 +298,15 @@ fn pocket_tool(
             "break-out floor at {bottom} cm: expected a floor below the front of the model"
         ));
     }
+    window_prism(frame, window, [bottom, height])
+}
+
+/// The prism of `height` over the window, from the level `bottom`.
+fn window_prism(
+    frame: DrawingProjectionFrame,
+    window: PlanarWindow,
+    [bottom, height]: [f64; 2],
+) -> Result<Shape, String> {
     let axes = |[x, y]: [f64; 2]| {
         let corner = model_point(frame, [x, y, bottom]);
         axes_at(corner, frame.normal, frame.x_direction)

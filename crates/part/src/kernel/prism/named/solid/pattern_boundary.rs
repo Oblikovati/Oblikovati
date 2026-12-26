@@ -84,20 +84,17 @@ impl CertifiedNamedSolidEvaluator<'_> {
         if corners.is_empty() {
             return Err(boundary.failure("expected a boundary face with vertices"));
         }
-        let frame = plane.recipe();
-        let axes = [frame.x_axis, frame.y_axis];
+        let origin = plane.recipe().origin;
+        let axes = [plane.recipe().x_axis, plane.recipe().y_axis];
         let ranges = axes.map(|axis| {
-            let along = corners.iter().map(|at| dot3(sub3(*at, frame.origin), axis));
-            let [low, high] = along.fold([f64::INFINITY, f64::NEG_INFINITY], |[low, high], at| {
-                [low.min(at), high.max(at)]
-            });
+            let [low, high] = range_along(&corners, origin, axis);
             [low + boundary.offset_cm, high - boundary.offset_cm]
         });
         if ranges.iter().any(|[low, high]| low > high) {
             return Err(boundary.failure("boundary offset exceeds boundary face extent"));
         }
         Ok(BoundaryArea {
-            origin: frame.origin,
+            origin,
             axes,
             normal: plane.normal(),
             ranges,
@@ -198,4 +195,12 @@ fn is_made_by(key: &[u8], sources: &[FeatureId]) -> bool {
     };
     let parents = DerivedReferenceName::decode(key);
     is_own(key) && !parents.is_ok_and(|name| name.parents().iter().any(is_other_face))
+}
+
+/// The least and the greatest distance of the points from `origin` along `axis`.
+fn range_along(points: &[[f64; 3]], origin: [f64; 3], axis: [f64; 3]) -> [f64; 2] {
+    let along = points.iter().map(|at| dot3(sub3(*at, origin), axis));
+    along.fold([f64::INFINITY, f64::NEG_INFINITY], |[low, high], at| {
+        [low.min(at), high.max(at)]
+    })
 }

@@ -22,34 +22,32 @@ pub(crate) fn canonical_frame(origin: Point3, main: Direction3) -> Result<Axis3,
 
 /// Build the surface of an analytic definition face. Example: `analytic_surface(&face.surface)?`.
 pub(super) fn analytic_surface(s: &BrepSurfaceModel) -> Result<Handle<dyn GeomSurface>, String> {
-    let main = if s.kind == "plane" {
-        &s.normal
-    } else {
-        &s.axis
+    let frame = surface_frame(s)?;
+    let surface = match s.kind.as_str() {
+        "plane" => Ok(Handle::new(GeomPlane::new(frame)).cast()),
+        "cylinder" => Cylinder3::new(frame, s.radius)
+            .map(|cylinder| Handle::new(GeomCylindricalSurface::from_cylinder(cylinder)).cast()),
+        "cone" => Cone3::new(frame, s.half_angle, s.radius.max(0.0))
+            .map(|cone| Handle::new(GeomConicalSurface::from_cone(cone)).cast()),
+        "sphere" => Sphere3::new(frame, s.radius)
+            .map(|sphere| Handle::new(GeomSphericalSurface::from_sphere(sphere)).cast()),
+        "torus" => Torus3::new(frame, s.major_radius, s.minor_radius)
+            .map(|torus| Handle::new(GeomToroidalSurface::from_torus(torus)).cast()),
+        other => return Err(format!("unsupported surface kind {other:?}")),
     };
-    let frame = canonical_frame(
+    surface.map_err(|cause| format!("definition {} surface: {cause}", s.kind))
+}
+
+/// The place of the surface; its main direction is the normal of a plane, or the axis.
+fn surface_frame(s: &BrepSurfaceModel) -> Result<Axis3, String> {
+    let main = match s.kind.as_str() {
+        "plane" => &s.normal,
+        _ => &s.axis,
+    };
+    canonical_frame(
         point(s.origin.as_deref().unwrap_or(&[0.0; 3])),
         direction(main.as_deref().unwrap_or(&Z_AXIS))?,
-    )?;
-    let refused = |cause: martensite_tkernel::standard::Failure| {
-        format!("definition {} surface: {cause}", s.kind)
-    };
-    Ok(match s.kind.as_str() {
-        "plane" => Handle::new(GeomPlane::new(frame)).cast(),
-        "cylinder" => Cylinder3::new(frame, s.radius)
-            .map(|cylinder| Handle::new(GeomCylindricalSurface::from_cylinder(cylinder)).cast())
-            .map_err(refused)?,
-        "cone" => Cone3::new(frame, s.half_angle, s.radius.max(0.0))
-            .map(|cone| Handle::new(GeomConicalSurface::from_cone(cone)).cast())
-            .map_err(refused)?,
-        "sphere" => Sphere3::new(frame, s.radius)
-            .map(|sphere| Handle::new(GeomSphericalSurface::from_sphere(sphere)).cast())
-            .map_err(refused)?,
-        "torus" => Torus3::new(frame, s.major_radius, s.minor_radius)
-            .map(|torus| Handle::new(GeomToroidalSurface::from_torus(torus)).cast())
-            .map_err(refused)?,
-        other => return Err(format!("unsupported surface kind {other:?}")),
-    })
+    )
 }
 
 /// Read a validated `[x, y, z]`. Example: `point(&[0.0, 0.0, 1.0])`.

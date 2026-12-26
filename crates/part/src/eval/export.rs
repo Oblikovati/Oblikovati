@@ -219,22 +219,14 @@ impl EvaluatedPart {
         product: &str,
     ) -> Result<(Vec<u8>, ExportResponse), DomainError> {
         let format = requested_format(request)?;
-        if let Some(key) = request.body_keys.iter().flatten().next() {
-            let subject = format!("export body key {key:?} of an assembly");
-            return Err(eval_err(
-                subject,
-                "no body keys, because they name bodies of one part",
-            ));
-        }
+        refuse_body_keys(request)?;
         let mut found = PlacedModel::default();
         for placed in placed {
             found.add(*placed)?;
         }
         if found.placements.is_empty() {
-            return Err(eval_err(
-                "export assembly without bodies",
-                "at least one body",
-            ));
+            let expected = "at least one body";
+            return Err(eval_err("export assembly without bodies", expected));
         }
         let model = ExportModel {
             product,
@@ -294,4 +286,13 @@ impl EvaluatedPart {
         }
         Ok(bodies)
     }
+}
+
+fn refuse_body_keys(request: &ExportRequest) -> Result<(), DomainError> {
+    let Some(key) = request.body_keys.iter().flatten().next() else {
+        return Ok(());
+    };
+    let subject = format!("export body key {key:?} of an assembly");
+    let expected = "no body keys, because they name bodies of one part";
+    Err(eval_err(subject, expected))
 }

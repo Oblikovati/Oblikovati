@@ -31,18 +31,18 @@ pub(crate) fn grid_cage(
         go_through_points(row);
     }
     for column in 0..columns {
-        let mut line: Vec<_> = points
-            .iter()
-            .skip(column)
-            .step_by(columns)
-            .copied()
-            .collect();
-        go_through_points(&mut line);
-        for (row, point) in line.into_iter().enumerate() {
-            points[row * columns + column] = point;
-        }
+        column_through_points(&mut points, columns, column);
     }
     Ok((points, build_grid_quads(rows, columns)))
+}
+
+fn column_through_points(points: &mut [[f64; 3]], columns: usize, column: usize) {
+    let line = points.iter().skip(column).step_by(columns);
+    let mut line: Vec<_> = line.copied().collect();
+    go_through_points(&mut line);
+    for (row, point) in line.into_iter().enumerate() {
+        points[row * columns + column] = point;
+    }
 }
 
 fn require_four_corners(points: &[[f64; 3]], columns: usize) -> Result<(), String> {

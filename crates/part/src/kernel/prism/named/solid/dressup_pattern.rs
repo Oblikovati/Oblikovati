@@ -85,19 +85,10 @@ pub(super) fn find_moved_blend_edges(
     source: BlendSource,
     place: &dyn Fn([f64; 3]) -> [f64; 3],
 ) -> Result<Vec<Vec<u8>>, String> {
-    let is_own = |key: &Vec<u8>| {
-        ReferenceEnvelope::decode(key).is_ok_and(|name| name.context == source.feature.0)
-    };
-    let edges = body.edge_reference_keys(history, document)?;
-    let middles: Vec<_> = (edges.into_iter().filter(|key| !is_own(key)))
-        .filter_map(|key| {
-            let (a, b, _) = body.edge_span(history, document, &key).ok()?;
-            Some(([0, 1, 2].map(|axis| (a[axis] + b[axis]) * 0.5), key))
-        })
-        .collect();
+    let middles = middles_of_other_edges(body, history, document, source.feature)?;
     let faces = body.face_reference_keys(history, document)?;
     let mut matched: Vec<Vec<u8>> = Vec::new();
-    for face in faces.iter().filter(|key| is_own(key)) {
+    for face in faces.iter().filter(|key| is_named_by(source.feature, key)) {
         let Ok(center) = body.face_bounds_center(history, document, face) else {
             continue;
         };
@@ -110,6 +101,26 @@ pub(super) fn find_moved_blend_edges(
         matched.extend(nearest.filter(|key| !matched.contains(key)).cloned());
     }
     Ok(matched)
+}
+
+fn is_named_by(feature: FeatureId, key: &[u8]) -> bool {
+    ReferenceEnvelope::decode(key).is_ok_and(|name| name.context == feature.0)
+}
+
+/// The middle between the ends of each edge that `feature` did not make.
+fn middles_of_other_edges(
+    body: &NamedSolid,
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+    feature: FeatureId,
+) -> Result<Vec<([f64; 3], Vec<u8>)>, String> {
+    let edges = body.edge_reference_keys(history, document)?.into_iter();
+    let others = edges.filter(|key| !is_named_by(feature, key));
+    let middles = others.filter_map(|key| {
+        let (a, b, _) = body.edge_span(history, document, &key).ok()?;
+        Some(([0, 1, 2].map(|axis| (a[axis] + b[axis]) * 0.5), key))
+    });
+    Ok(middles.collect())
 }
 
 fn nearest_edge(middles: &[([f64; 3], Vec<u8>)], target: [f64; 3], size: f64) -> Option<&Vec<u8>> {

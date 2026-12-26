@@ -31,6 +31,13 @@ struct NativeSection {
     path: NativePath,
 }
 
+/// The solid through the sections, with the first and the last cap.
+struct SolidLoft {
+    solid: Shape,
+    caps: [Shape; 2],
+    wall: Vec<(Vec<u64>, Shape)>,
+}
+
 /// Build the body of a loft through closed profiles.
 pub(crate) fn build_profile_loft(
     input: &ResolvedProfileLoft<'_>,
@@ -40,21 +47,11 @@ pub(crate) fn build_profile_loft(
         let text = format!("loft resolution: {cause}");
         Phase::Input.refused(Kind::InvalidInput, Entity::Body, text)
     })?;
+    let limit = resolution.maximum_tolerance;
     let sections = input.sections.iter().map(native_section);
     let sections = sections.collect::<Result<Vec<_>, _>>()?;
-    let mut maker = BRepOffsetAPIThruSections::new(true, false, resolution.maximum_tolerance);
-    for section in &sections {
-        maker.add_wire(&section.path.wire);
-    }
-    let solid = maker.shape().cloned();
-    let solid = solid.map_err(|cause| native(Phase::Loft, "body through the profiles", cause))?;
-    require_body_kind(&solid, true)?;
-    crate::kernel::checked_shape::require_geometry(&solid, "loft result")?;
-    let caps = [maker.first_shape(), maker.last_shape()].map(|face| face.as_ref().clone());
-    let wall = wall_history(&mut maker, &sections)?;
-    verify_faces(&solid, &sources(&caps, &wall))?;
+    let SolidLoft { solid, caps, wall } = solid_loft(&sections, limit)?;
     let shape = result_shape(&solid, &wall, input.output)?;
-    let limit = resolution.maximum_tolerance;
     let achieved = crate::kernel::checked_shape::measured_tolerances(&shape, limit, "loft")?;
     let [start, end] = caps;
     let last = sections.len() - 1;
@@ -67,6 +64,22 @@ pub(crate) fn build_profile_loft(
         resolution,
         achieved,
     })
+}
+
+/// Build the checked solid, and find the sources of its faces.
+fn solid_loft(sections: &[NativeSection], tolerance: f64) -> Result<SolidLoft, EvaluationFailure> {
+    let mut maker = BRepOffsetAPIThruSections::new(true, false, tolerance);
+    for section in sections {
+        maker.add_wire(&section.path.wire);
+    }
+    let solid = maker.shape().cloned();
+    let solid = solid.map_err(|cause| native(Phase::Loft, "body through the profiles", cause))?;
+    require_body_kind(&solid, true)?;
+    crate::kernel::checked_shape::require_geometry(&solid, "loft result")?;
+    let caps = [maker.first_shape(), maker.last_shape()].map(|face| face.as_ref().clone());
+    let wall = wall_history(&mut maker, sections)?;
+    verify_faces(&solid, &sources(&caps, &wall))?;
+    Ok(SolidLoft { solid, caps, wall })
 }
 
 fn sources<'a>(caps: &'a [Shape; 2], wall: &'a [(Vec<u64>, Shape)]) -> Vec<&'a Shape> {
