@@ -79,7 +79,7 @@ fn resetting_all_shortcuts_preserves_aliases() {
 }
 #[test]
 fn navigation_keys_are_protected_from_other_shortcuts() {
-    let mut map = Keymap::desktop_defaults();
+    let mut map = Keymap::desktop_defaults().unwrap();
     for chord in ["F2", "F3", "F4"] {
         assert!(map.set_chord("View.Close", chord).is_err());
     }

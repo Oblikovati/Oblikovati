@@ -48,7 +48,7 @@ pub struct WorkspacePreferences {
 impl Default for WorkspacePreferences {
     fn default() -> Self {
         Self {
-            keymap: Arc::new(Keymap::desktop_defaults()),
+            keymap: Arc::default(),
             marking_menus: Arc::default(),
             marking_menu_display: MarkingMenuDisplay::default(),
             themes: ThemeLibrary::new(Vec::new(), "Dark").expect("embedded themes are valid"),

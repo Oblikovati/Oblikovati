@@ -103,12 +103,22 @@ pub struct Keymap {
     aliases: BTreeMap<String, String>,
     default_aliases: bool,
 }
+impl Default for Keymap {
+    /// A keymap without actions; the defaults of the router stay in effect.
+    fn default() -> Self {
+        Self {
+            actions: Vec::new(),
+            chords: BTreeMap::new(),
+            aliases: BTreeMap::new(),
+            default_aliases: true,
+        }
+    }
+}
 impl Keymap {
     /// The shortcuts of the operations that the router has without the commands of the documents.
-    /// Example: `Keymap::desktop_defaults()`.
-    pub fn desktop_defaults() -> Self {
-        let router = KeyboardRouter::with_canonical_defaults();
-        Self::of_router(&router).expect("the default operations of the router are conflict-free")
+    /// Example: `Keymap::desktop_defaults()?`.
+    pub fn desktop_defaults() -> Result<Self, String> {
+        Self::of_router(&KeyboardRouter::with_canonical_defaults())
     }
     /// The keymap of all operations of `router`, so that each action in the list has real work.
     /// Example: `Keymap::of_router(&KeyboardRouter::with_canonical_defaults())?`.
@@ -149,9 +159,7 @@ impl Keymap {
         }
         let keymap = Self {
             actions,
-            chords: BTreeMap::new(),
-            aliases: BTreeMap::new(),
-            default_aliases: true,
+            ..Self::default()
         };
         keymap.check_conflicts()?;
         Ok(keymap)
