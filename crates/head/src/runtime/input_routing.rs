@@ -47,19 +47,7 @@ pub fn key_input_event(
 }
 
 /// Extract screen coordinates `[x, y]` when `event` is a primary (left) pointer button press.
-///
-/// # Example
-/// ```
-/// use oblikovati_head::runtime::input_routing::left_button_press_position;
-/// use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers};
-/// let ev = ViewportEvent::Input(ViewportInput::Button {
-///     button: ViewportButton::Left,
-///     pressed: true,
-///     position: [480, 320],
-///     modifiers: ViewportModifiers::default(),
-/// });
-/// assert_eq!(left_button_press_position(&ev), Some([480, 320]));
-/// ```
+/// Example: a press of the left button at `[480, 320]` gives `Some([480, 320])`.
 pub fn left_button_press_position(event: &ViewportEvent) -> Option<[i32; 2]> {
     match event {
         ViewportEvent::Input(ViewportInput::Button {

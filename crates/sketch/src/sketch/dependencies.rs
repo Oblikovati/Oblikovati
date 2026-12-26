@@ -48,7 +48,9 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```
-    /// let parameters = oblikovati_parameters::ParameterCollection::default();
+    /// use oblikovati_parameters::ParameterCollection;
+    /// let units = oblikovati_foundation::UnitsOfMeasure::default();
+    /// let parameters = ParameterCollection::<u64>::new(units);
     /// let sketch = oblikovati_sketch::Sketch2D::default();
     /// assert!(sketch.require_dimension_values(&parameters).is_ok());
     /// ```

@@ -13,7 +13,8 @@ impl DrawingCommandSlice {
     /// # Example
     /// ```
     /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
-    /// let table = DrawingCommandSlice::table_at(&DrawingDocument::new(), [10.0, 10.0]);
+    /// let drawing = DrawingDocument::new();
+    /// let table = DrawingCommandSlice::table_at(&drawing, [10.0, 10.0]);
     /// assert!(table.is_none(), "a new sheet has no table");
     /// ```
     pub fn table_at(doc: &DrawingDocument, point_mm: [f64; 2]) -> Option<&str> {

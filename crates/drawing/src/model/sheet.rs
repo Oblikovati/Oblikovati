@@ -139,9 +139,8 @@ impl DrawingSheetRecipe {
     /// The corner of each general table on the sheet, in millimeters.
     ///
     /// ```
-    /// use oblikovati_drawing::DrawingRecipe;
-    /// let recipe = DrawingRecipe::default();
-    /// assert!(recipe.sheets.iter().all(|sheet| sheet.general_table_origins().next().is_none()));
+    /// let drawing = oblikovati_drawing::DrawingDocument::new();
+    /// assert!(drawing.recipe().sheets.iter().all(|sheet| sheet.general_table_origins().next().is_none()));
     /// ```
     pub fn general_table_origins(&self) -> impl Iterator<Item = [f64; 2]> + '_ {
         let annotations = self.annotations.iter();

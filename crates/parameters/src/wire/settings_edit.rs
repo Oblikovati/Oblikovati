@@ -12,7 +12,8 @@ impl ParameterCollection<u64> {
     /// # Example
     /// ```
     /// use oblikovati_parameters::ParameterSheet;
-    /// let settings = ParameterSheet::default().settings_info().unwrap();
+    /// let sheet = ParameterSheet::new(oblikovati_foundation::UnitsOfMeasure::default());
+    /// let settings = sheet.settings_info().unwrap();
     /// assert_eq!(settings.dimension_display_type, "value");
     /// ```
     pub fn settings_info(&self) -> Result<ParameterSettingsInfo, String> {
@@ -24,7 +25,7 @@ impl ParameterCollection<u64> {
     /// # Example
     /// ```
     /// use oblikovati_parameters::ParameterSheet;
-    /// let mut sheet = ParameterSheet::default();
+    /// let mut sheet = ParameterSheet::new(oblikovati_foundation::UnitsOfMeasure::default());
     /// let mut settings = sheet.settings_info().unwrap();
     /// settings.dimension_display_type = "name".into();
     /// sheet.replace_settings(&settings).unwrap();

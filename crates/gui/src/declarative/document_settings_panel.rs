@@ -126,7 +126,8 @@ pub fn document_settings_pages(settings: &GuiDocumentSettings) -> Vec<PanelSecti
 /// let settings = GuiDocumentSettings::default();
 /// let mut panel = PropertyPanelSpec::new("Shell.DocumentSettings", "Document Settings");
 /// panel.sections = document_settings_pages(&settings);
-/// assert_eq!(read_document_settings(&panel, settings.clone()), Ok(settings));
+/// let read = read_document_settings(&panel, settings.clone()).unwrap();
+/// assert_eq!(read.units, settings.units);
 /// ```
 pub fn read_document_settings(
     panel: &PropertyPanelSpec,

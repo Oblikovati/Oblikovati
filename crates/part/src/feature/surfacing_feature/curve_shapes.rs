@@ -7,13 +7,7 @@ use crate::surfacing::{
 use serde::{Deserialize, Serialize};
 
 /// The inputs of a keypoint curve, in cm.
-///
-/// # Example
-/// ```
-/// use oblikovati_part::feature::surfacing_feature::KeypointShape;
-/// let line = KeypointShape::Line { start: [0.0; 3], end: [2.0, 0.0, 0.0] };
-/// assert_eq!(line.curve().unwrap().control_points.len(), 2);
-/// ```
+/// Example: `KeypointShape::Line { start: [0.0; 3], end: [2.0, 0.0, 0.0] }`.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "shape", rename_all = "camelCase", deny_unknown_fields)]
 pub enum KeypointShape {

@@ -214,16 +214,12 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```
+    /// use oblikovati_foundation::SystemGuidSource;
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
-    /// struct Zero;
-    /// impl oblikovati_foundation::GuidSource for Zero {
-    ///     fn next_guid(&mut self) -> Result<[u8; 16], oblikovati_foundation::GuidSourceError> {
-    ///         Ok([0; 16])
-    ///     }
-    /// }
     /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
     /// let file = std::path::Path::new("block.opd");
-    /// assert!(workspace.give_model_to_base_view(file, "1.0", &mut Zero).is_err());
+    /// let shown = workspace.give_model_to_base_view(file, "1.0", &mut SystemGuidSource);
+    /// assert!(shown.is_err(), "no drawing is in front");
     /// ```
     pub fn give_model_to_base_view(
         &mut self,
