@@ -116,7 +116,7 @@ impl<F: DocumentFiles> Workspace<F> {
     ) -> Result<TemplateFile, WorkspaceError> {
         let (path, bytes) = self.read_canonical(path)?;
         let package = template_package(&path, &bytes)?;
-        let document = decode_new_document(unstored_id(), &package, placeholder_identity(""), 1)?;
+        let document = decode_new_document(DocumentId::MAX, &package, placeholder_identity(""), 1)?;
         let units = ParameterCodec::document_units(&package).map_err(codec_err)?;
         let title = path.file_stem().unwrap_or_default().to_string_lossy();
         let assets = document.as_part().map(|part| part.document().assets());
@@ -317,14 +317,10 @@ fn decode_new_document(
 /// A document that is only read, and that the workspace never keeps.
 fn blank_document(kind: DocumentKind) -> OpenDocument {
     new_session(
-        unstored_id(),
+        DocumentId::MAX,
         kind,
         String::new(),
         placeholder_identity(""),
         1,
     )
-}
-
-fn unstored_id() -> DocumentId {
-    DocumentId::new(u64::MAX).expect("the largest number is a valid document number")
 }

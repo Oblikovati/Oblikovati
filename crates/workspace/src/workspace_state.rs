@@ -19,7 +19,7 @@ use oblikovati_api::types::{
     DisplayModeEnum, Environment, ORTHOGRAPHIC_PROJECTION, ProjectionTypeEnum,
 };
 use oblikovati_assembly::AssemblyDocument;
-use oblikovati_command_core::{CatalogState, CommandCatalog, CommandRepl, KeyboardRouter, Keymap};
+use oblikovati_command_core::{CatalogState, CommandCatalog, CommandRepl, KeyboardRouter};
 use oblikovati_drawing::DrawingDocument;
 use oblikovati_foundation::{
     Document, DocumentId, DocumentKind, FileIdentity, GuidSource, SystemGuidSource,
@@ -39,6 +39,7 @@ pub(crate) struct WorkspaceState {
     pub(crate) preferences: WorkspacePreferences,
     pub(crate) repl: CommandRepl,
     pub(crate) router: KeyboardRouter,
+    pub(crate) startup_problems: Vec<String>,
     pub(crate) events: DomainEventBus,
     pub(crate) dependencies: WorkspaceDependencies,
     pub(crate) camera: CameraState,
@@ -60,18 +61,18 @@ pub(crate) struct WorkspaceState {
 
 impl WorkspaceState {
     pub(crate) fn new() -> Self {
-        let (repl, router) = build_command_runtime();
-        let keymap = Keymap::of_router(&router).expect("the default chords are conflict-free");
+        let commands = build_command_runtime();
         let mut state = Self {
             project: DesignProject::default(),
             documents: BTreeMap::new(),
             selection: SelectionEngine::new(),
             preferences: WorkspacePreferences {
-                keymap: Arc::new(keymap),
+                keymap: Arc::new(commands.keymap),
                 ..Default::default()
             },
-            repl,
-            router,
+            repl: commands.repl,
+            router: commands.router,
+            startup_problems: commands.problems,
             events: DomainEventBus::new(),
             dependencies: WorkspaceDependencies::new(),
             camera: CameraState::default(),

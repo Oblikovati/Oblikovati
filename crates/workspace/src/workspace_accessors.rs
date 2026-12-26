@@ -79,6 +79,33 @@ impl<F: DocumentFiles> Workspace<F> {
         &mut self.state.preferences
     }
 
+    /// The commands and shortcuts that the workspace refused at its start. The application works
+    /// without them, thus it must show this list to the user.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.startup_problems().is_empty());
+    /// ```
+    pub fn startup_problems(&self) -> &[String] {
+        &self.state.startup_problems
+    }
+
+    /// The first status text of an application: "Ready", or what the start refused.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert_eq!(Workspace::new(MemoryDocumentFiles::default()).startup_status(), "Ready");
+    /// ```
+    pub fn startup_status(&self) -> String {
+        match self.startup_problems() {
+            [] => "Ready".into(),
+            problems => problems.join("; "),
+        }
+    }
+
     /// Borrow the unified [`CommandCatalog`].
     ///
     /// # Example
