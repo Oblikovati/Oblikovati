@@ -183,10 +183,13 @@ fn move_the_drawing_to_its_own_window(world: &mut BddWorld) {
     let start = [tab[0] + 20, tab[1] + tab[3] / 2];
     let middle = [left + width / 2, top + height / 2];
     world.drag_between(start, middle, 20).expect("drag the tab");
-    // The harness reads the widgets of the main window only.
-    let moved = || Ok(world.find_widget(CANVAS).is_err());
+    // The own window of the drawing has its tab in a different place than the main strip.
+    let moved = || {
+        let shown = world.find_widget("Sheets")?.bounds;
+        Ok(shown.is_some_and(|shown| shown[..2] != tab[..2]))
+    };
     pump_until(
-        "the main window without the sheet",
+        "the tab in the window of the drawing",
         FRAMES,
         POLL,
         |_| Ok(()),
