@@ -17,9 +17,13 @@ fn rows(changed: &str) -> Value {
     rows.collect()
 }
 
-fn chart(height: f64) -> Value {
+/// The two directions have the same limits, thus only the curve is different and not the axes.
+fn chart(reversed: bool) -> Value {
     let x: Vec<f64> = (0..60).map(f64::from).collect();
-    let y: Vec<f64> = x.iter().map(|at| (at / 8.).sin() * height).collect();
+    let mut y: Vec<f64> = x.iter().map(|at| (at / 8.).sin() * 10.).collect();
+    if reversed {
+        y.reverse();
+    }
     json!({"title": "Response", "xAxis": {"label": "Time", "unit": "s"},
         "yAxis": {"label": "Force", "unit": "N"}, "allowExport": true,
         "series": [{"id": "a", "label": "Load", "kind": "line", "x": x, "y": y}]})
@@ -29,7 +33,7 @@ fn show_study(window: &mut Window) {
     let controls = json!([
         {"id": "note", "kind": 17, "title": "Solved", "text": "The study has 6 modes.", "calloutSeverity": 1},
         {"id": "modes", "kind": 14, "tableColumns": ["Mode", "Hz"], "tableRows": rows("42")},
-        {"id": "chart", "kind": 19, "plot": chart(10.)},
+        {"id": "chart", "kind": 19, "plot": chart(false)},
     ]);
     let panel = json!({"id": "fea", "title": "Study results", "visible": true, "dock": 2,
         "controls": controls});
@@ -90,7 +94,7 @@ fn the_window_shows_the_table_and_the_plot_and_a_row_tells_its_key() {
     let plot = place_of(
         &mut window,
         &pictures,
-        json!({"id": "chart", "plot": chart(-35.)}),
+        json!({"id": "chart", "plot": chart(true)}),
     );
     let [wide, high] = [plot[2] - plot[0], plot[3] - plot[1]];
     assert!(cell[3] - cell[1] < 20, "one cell of the table: {cell:?}");

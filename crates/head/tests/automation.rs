@@ -40,6 +40,8 @@ impl Window {
         let mut process = desktop_command(profile.path())
             .args(["--automation-listen", "127.0.0.1:0"])
             .env("OBK_ADDINS_DIR", directory)
+            // The answer of the update server would change the status line between two pictures.
+            .env("OBLIKOVATI_DISABLE_AUTO_UPDATE", "1")
             .stdout(Stdio::piped())
             .spawn()
             .unwrap();
