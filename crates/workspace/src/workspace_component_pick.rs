@@ -6,23 +6,12 @@
 //! part, and `occurrence/2/5/edge:<key>` is an edge of a part in a placed subassembly.
 
 use crate::{DocumentFiles, Workspace, WorkspaceError};
-use oblikovati_api::{
-    types::{WORK_REF_XY_PLANE, WORK_REF_XZ_PLANE, WORK_REF_YZ_PLANE},
-    wire::ViewportPickedEvent,
-};
+use oblikovati_api::wire::ViewportPickedEvent;
 use oblikovati_assembly::{AssemblyLoadMode, EvaluatedAssembly, EvaluatedOccurrence};
-use oblikovati_command_core::SelectorKind;
+use oblikovati_command_core::{ComponentItem, GeometryKind, ModelItem, OriginItem, SelectorKind};
 use oblikovati_foundation::DocumentId;
 use oblikovati_part::{EvaluatedPart, PartDocument};
 use std::path::Path;
-
-pub(crate) const COMPONENT: &str = "occurrence/";
-/// Each origin plane of an assembly with its normal; each goes through the origin.
-const ORIGIN_PLANES: [(&str, [f64; 3]); 3] = [
-    (WORK_REF_YZ_PLANE, [1.0, 0.0, 0.0]),
-    (WORK_REF_XZ_PLANE, [0.0, 1.0, 0.0]),
-    (WORK_REF_XY_PLANE, [0.0, 0.0, 1.0]),
-];
 
 pub(crate) type Point = [f64; 3];
 type Segments = Vec<[Point; 2]>;
@@ -347,7 +336,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// does not draw its origin planes.
     pub(crate) fn component_outline(&mut self, item: &str) -> Result<Segments, WorkspaceError> {
         let assembly = self.picked_assembly()?;
-        if !item.starts_with(COMPONENT) {
+        if !item.starts_with(ModelItem::COMPONENT_PREFIX) {
             let outline =
                 |sketches: &EvaluatedPart, part: &PartDocument| sketches.item_outline(part, item);
             return self.state.read_sketch_owner(assembly, outline);
@@ -388,12 +377,11 @@ pub(crate) fn component_face_axes(
     evaluated: &EvaluatedAssembly,
     item: &str,
 ) -> Result<[Point; 3], WorkspaceError> {
-    let (path, geometry) = component_path(item)?;
-    let mut placed = evaluated.occurrences().iter();
-    let placed = placed.find(|it| it.occurrence_path == path);
-    let key = geometry.and_then(|geometry| geometry.strip_prefix("face:"));
-    let frame = placed.zip(key);
-    let frame = frame.and_then(|(placed, key)| Some((placed, face_frame(placed, key)?)));
+    let frame = component_face(item).and_then(|(path, key)| {
+        let mut placed = evaluated.occurrences().iter();
+        let placed = placed.find(|it| it.occurrence_path == path)?;
+        Some((placed, face_frame(placed, key)?))
+    });
     let (placed, [origin, x, y, _]) = frame.ok_or_else(|| {
         refused(format!(
             "selected plane {item:?}: expected a planar face of a component"
@@ -423,16 +411,19 @@ fn reach_of([start, along]: [Point; 2], at: Point) -> f64 {
     (0..3).map(|i| (at[i] - start[i]) * along[i]).sum()
 }
 
+/// The normal of an origin plane of the assembly; each goes through the origin.
 pub(crate) fn origin_plane(item: &str) -> Option<Point> {
-    let mut planes = ORIGIN_PLANES.iter();
-    planes
-        .find(|(name, _)| *name == item)
-        .map(|(_, normal)| *normal)
+    match ModelItem::of(item) {
+        ModelItem::Origin(OriginItem::YzPlane) => Some([1.0, 0.0, 0.0]),
+        ModelItem::Origin(OriginItem::XzPlane) => Some([0.0, 1.0, 0.0]),
+        ModelItem::Origin(OriginItem::XyPlane) => Some([0.0, 0.0, 1.0]),
+        _ => None,
+    }
 }
 
 fn component_text(path: &[u64]) -> String {
     let steps: Vec<String> = path.iter().map(u64::to_string).collect();
-    format!("{COMPONENT}{}", steps.join("/"))
+    format!("{}{}", ModelItem::COMPONENT_PREFIX, steps.join("/"))
 }
 
 pub(crate) fn face_text(front: &FrontFace<'_>) -> String {
@@ -442,25 +433,20 @@ pub(crate) fn face_text(front: &FrontFace<'_>) -> String {
 
 /// The occurrence numbers of an item, and its geometry in the part when it has one.
 pub(crate) fn component_path(item: &str) -> Result<(Vec<u64>, Option<&str>), WorkspaceError> {
-    let refusal = || {
+    ModelItem::component_parts(item).ok_or_else(|| {
         refused(format!(
             "selected item {item:?}: expected \"occurrence/<number>\""
         ))
+    })
+}
+
+/// The component of a selected face, and the key of the face in its part.
+pub(crate) fn component_face(item: &str) -> Option<(Vec<u64>, &str)> {
+    let ModelItem::Component(path, Some(ComponentItem::Geometry(geometry))) = ModelItem::of(item)
+    else {
+        return None;
     };
-    let mut rest = item.strip_prefix(COMPONENT);
-    let mut path = Vec::new();
-    while let Some(text) = rest {
-        let (step, tail) = text
-            .split_once('/')
-            .map_or((text, None), |(a, b)| (a, Some(b)));
-        let Ok(step) = step.parse() else { break };
-        path.push(step);
-        rest = tail;
-    }
-    if path.is_empty() {
-        return Err(refusal());
-    }
-    Ok((path, rest))
+    (geometry.kind == GeometryKind::Face).then_some((path, geometry.key))
 }
 
 /// The plane of a face in its part: origin, two axes, and the outward normal.

@@ -2,7 +2,7 @@
 //! Choices in the Model browser: visibility, choice, and deletion.
 
 use super::{WireRequest, representations::model_state_request, unavailable};
-use crate::runtime::{DesktopRuntime, model_item::origin_reference, model_selection::ClickMode};
+use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
 use oblikovati_api::wire::*;
 use oblikovati_foundation::{DatumFeatureId, DocumentSketchId};
 use oblikovati_gui::{GuiBrowserChoice, GuiOccurrencePath};
@@ -44,7 +44,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             GuiBrowserChoice::Body { key, toggle, .. } => self.choose_body(document, key, *toggle),
             GuiBrowserChoice::Origin(item) => {
-                self.click_row(document, origin_reference(*item).into(), ClickMode::Replace)
+                self.click_row(document, item.reference().into(), ClickMode::Replace)
             }
             GuiBrowserChoice::ToggleFeatureSelection(feature) => self.click_row(
                 document,
@@ -61,7 +61,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             GuiBrowserChoice::OccurrenceOrigin { path, item } => {
                 let component = self.occurrence_id(path)?;
-                let item = format!("occurrence/{component}/{}", origin_reference(*item));
+                let item = format!("occurrence/{component}/{}", item.reference());
                 self.click_row(document, item, ClickMode::Replace)
             }
             GuiBrowserChoice::Relationship { id, choice } => self.relationship_choice(*id, *choice),
@@ -208,7 +208,7 @@ fn scan_request(choice: &GuiBrowserChoice) -> Option<Request> {
 fn visibility_request(choice: &GuiBrowserChoice) -> Option<Request> {
     let (ref_, visible) = match choice {
         GuiBrowserChoice::OriginVisible { item, visible } => {
-            (origin_reference(*item).to_owned(), *visible)
+            (item.reference().to_owned(), *visible)
         }
         _ => return None,
     };

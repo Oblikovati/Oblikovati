@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What the text of a selected item means. The browser, the view, and the API share these texts;
-//! this module reads them once, thus no other place has to compare the start of a text.
+//! this module reads them, thus no other crate has to compare the start of a text.
 
+use crate::OriginItem;
 use oblikovati_api::types::*;
-use oblikovati_command_core::OriginItem;
 
 /// The meaning of one selected item.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) enum ModelItem<'a> {
+pub enum ModelItem<'a> {
     /// `origin/plane/xy`, of the document itself.
     Origin(OriginItem),
     /// `plane/4`, a work feature by its API name.
@@ -17,7 +17,7 @@ pub(super) enum ModelItem<'a> {
     /// `sketch:4`, a row of the browser.
     SketchRow(u64),
     /// `face:<key>` of the part itself.
-    Geometry(Geometry<'a>),
+    Geometry(ItemGeometry<'a>),
     /// `occurrence/2/5` and the item of that component, when the text has one.
     Component(Vec<u64>, Option<ComponentItem<'a>>),
     /// A text that this list does not have, such as a profile of a sketch.
@@ -25,7 +25,7 @@ pub(super) enum ModelItem<'a> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum WorkFeatureKind {
+pub enum WorkFeatureKind {
     Plane,
     Axis,
     Point,
@@ -33,13 +33,13 @@ pub(super) enum WorkFeatureKind {
 
 /// One part of a boundary, with the reference key that its part gives it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Geometry<'a> {
-    pub(super) kind: GeometryKind,
-    pub(super) key: &'a str,
+pub struct ItemGeometry<'a> {
+    pub kind: GeometryKind,
+    pub key: &'a str,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum GeometryKind {
+pub enum GeometryKind {
     Face,
     Edge,
     Vertex,
@@ -48,30 +48,62 @@ pub(super) enum GeometryKind {
 
 /// An item inside a placed component.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum ComponentItem<'a> {
+pub enum ComponentItem<'a> {
     Origin(OriginItem),
-    Geometry(Geometry<'a>),
+    Geometry(ItemGeometry<'a>),
     Other(&'a str),
 }
 
 impl<'a> ModelItem<'a> {
+    /// The start of the text of each component.
+    pub const COMPONENT_PREFIX: &'static str = "occurrence/";
+
+    /// The occurrence numbers of an item, and the text of its part in the component when it has one.
+    ///
+    /// ```
+    /// use oblikovati_command_core::ModelItem;
+    /// assert_eq!(ModelItem::component_parts("occurrence/2/5/body/0"), Some((vec![2, 5], Some("body/0"))));
+    /// assert_eq!(ModelItem::component_parts("face:0a"), None);
+    /// ```
+    pub fn component_parts(text: &'a str) -> Option<(Vec<u64>, Option<&'a str>)> {
+        let mut path = Vec::new();
+        let mut rest = text.strip_prefix(Self::COMPONENT_PREFIX);
+        while let Some(text) = rest {
+            let (step, tail) = match text.split_once('/') {
+                Some((step, tail)) => (step, Some(tail)),
+                None => (text, None),
+            };
+            let Ok(step) = step.parse() else { break };
+            path.push(step);
+            rest = tail;
+        }
+        (!path.is_empty()).then_some((path, rest))
+    }
+
     /// Read the text of an item.
-    /// Example: `ModelItem::of("occurrence/2/face:0a").component_path()` is `Some([2])`.
-    pub(super) fn of(text: &'a str) -> Self {
+    ///
+    /// ```
+    /// use oblikovati_command_core::ModelItem;
+    /// let item = ModelItem::of("occurrence/2/face:0a");
+    /// assert_eq!(item.component_path(), Some(&[2][..]));
+    /// ```
+    pub fn of(text: &'a str) -> Self {
         if let Some(item) = origin_item(text) {
             return Self::Origin(item);
         }
-        if let Some(geometry) = Geometry::of(text) {
+        if let Some(geometry) = ItemGeometry::of(text) {
             return Self::Geometry(geometry);
         }
-        let component = text.strip_prefix("occurrence/").and_then(component);
+        let component = Self::component_parts(text);
         component
+            .map(|(path, rest)| Self::Component(path, rest.map(inside_component)))
             .or_else(|| numbered(text))
             .unwrap_or(Self::Other(text))
     }
 
     /// The occurrence numbers of a component or of an item inside it.
-    pub(super) fn component_path(&self) -> Option<&[u64]> {
+    /// Example: `ModelItem::of("occurrence/2/5").component_path()` is `Some([2, 5])`.
+    pub fn component_path(&self) -> Option<&[u64]> {
         match self {
             Self::Component(path, _) => Some(path),
             _ => None,
@@ -79,7 +111,8 @@ impl<'a> ModelItem<'a> {
     }
 
     /// The number of a component that is directly in the assembly, when it is the item itself.
-    pub(super) fn whole_component(&self) -> Option<u64> {
+    /// Example: `ModelItem::of("occurrence/2").whole_component()` is `Some(2)`.
+    pub fn whole_component(&self) -> Option<u64> {
         match self {
             Self::Component(path, None) => {
                 <[u64; 1]>::try_from(path.as_slice()).ok().map(|[id]| id)
@@ -89,7 +122,8 @@ impl<'a> ModelItem<'a> {
     }
 
     /// The face, edge, vertex, or body, of the part itself or of a component.
-    pub(super) fn geometry(&self) -> Option<Geometry<'a>> {
+    /// Example: `ModelItem::of("edge:0b").geometry()` has the key `0b`.
+    pub fn geometry(&self) -> Option<ItemGeometry<'a>> {
         match self {
             Self::Geometry(geometry)
             | Self::Component(_, Some(ComponentItem::Geometry(geometry))) => Some(*geometry),
@@ -98,12 +132,15 @@ impl<'a> ModelItem<'a> {
     }
 
     /// A face of the part itself. A face of a component is not one.
-    pub(super) fn is_own_face(&self) -> bool {
+    /// Example: `ModelItem::of("face:0a").is_own_face()` is `true`.
+    #[must_use]
+    pub fn is_own_face(&self) -> bool {
         matches!(self, Self::Geometry(it) if it.kind == GeometryKind::Face)
     }
 
     /// The kind of an origin item or of a work feature; an origin item has the same three kinds.
-    pub(super) fn datum_kind(&self) -> Option<WorkFeatureKind> {
+    /// Example: `ModelItem::of("axis/3").datum_kind()` is `Some(WorkFeatureKind::Axis)`.
+    pub fn datum_kind(&self) -> Option<WorkFeatureKind> {
         match self {
             Self::Origin(item) => Some(WorkFeatureKind::of_origin(*item)),
             Self::WorkFeature(kind, _) => Some(*kind),
@@ -120,7 +157,7 @@ impl WorkFeatureKind {
     ];
 
     /// The words of the user interface; example: `WorkFeatureKind::Axis.label()`.
-    pub(super) const fn label(self) -> &'static str {
+    pub const fn label(self) -> &'static str {
         match self {
             Self::Plane => "Work Plane",
             Self::Axis => "Work Axis",
@@ -137,7 +174,7 @@ impl WorkFeatureKind {
     }
 }
 
-impl<'a> Geometry<'a> {
+impl<'a> ItemGeometry<'a> {
     fn of(text: &'a str) -> Option<Self> {
         let (kind, key) = text.split_once(':')?;
         let kind = match kind {
@@ -151,44 +188,30 @@ impl<'a> Geometry<'a> {
     }
 }
 
-/// The text of an origin item in a selection and in a request.
-/// Example: `origin_reference(OriginItem::XAxis)` is `"origin/axis/x"`.
-pub(super) const fn origin_reference(item: OriginItem) -> &'static str {
-    match item {
-        OriginItem::YzPlane => WORK_REF_YZ_PLANE,
-        OriginItem::XzPlane => WORK_REF_XZ_PLANE,
-        OriginItem::XyPlane => WORK_REF_XY_PLANE,
-        OriginItem::XAxis => WORK_REF_X_AXIS,
-        OriginItem::YAxis => WORK_REF_Y_AXIS,
-        OriginItem::ZAxis => WORK_REF_Z_AXIS,
-        OriginItem::CenterPoint => WORK_REF_CENTER,
+impl OriginItem {
+    /// The text of an origin item in a selection and in a request.
+    /// Example: `OriginItem::XAxis.reference()` is `"origin/axis/x"`.
+    pub const fn reference(self) -> &'static str {
+        match self {
+            OriginItem::YzPlane => WORK_REF_YZ_PLANE,
+            OriginItem::XzPlane => WORK_REF_XZ_PLANE,
+            OriginItem::XyPlane => WORK_REF_XY_PLANE,
+            OriginItem::XAxis => WORK_REF_X_AXIS,
+            OriginItem::YAxis => WORK_REF_Y_AXIS,
+            OriginItem::ZAxis => WORK_REF_Z_AXIS,
+            OriginItem::CenterPoint => WORK_REF_CENTER,
+        }
     }
 }
 
 fn origin_item(text: &str) -> Option<OriginItem> {
     let mut items = OriginItem::ALL.into_iter();
-    items.find(|item| origin_reference(*item) == text)
-}
-
-/// Read what follows `occurrence/`: numbers, and then an item of the last component.
-fn component(text: &str) -> Option<ModelItem<'_>> {
-    let mut path = Vec::new();
-    let mut rest = Some(text);
-    while let Some(text) = rest {
-        let (step, tail) = match text.split_once('/') {
-            Some((step, tail)) => (step, Some(tail)),
-            None => (text, None),
-        };
-        let Ok(step) = step.parse() else { break };
-        path.push(step);
-        rest = tail;
-    }
-    (!path.is_empty()).then(|| ModelItem::Component(path, rest.map(inside_component)))
+    items.find(|item| item.reference() == text)
 }
 
 fn inside_component(text: &str) -> ComponentItem<'_> {
     let origin = origin_item(text).map(ComponentItem::Origin);
-    let geometry = || Geometry::of(text).map(ComponentItem::Geometry);
+    let geometry = || ItemGeometry::of(text).map(ComponentItem::Geometry);
     origin
         .or_else(geometry)
         .unwrap_or(ComponentItem::Other(text))

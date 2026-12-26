@@ -12,7 +12,6 @@ use oblikovati_api::{
 use oblikovati_command_core::{
     CatalogState, CommandAvailability, CommandCatalog, CommandDescriptor, CommandError,
     CommandSlice, FeatureSlice, KeyboardRouter, MarkingMenus, Surface, ToolLaunchMode,
-    validate_command_id,
 };
 use oblikovati_foundation::{DocumentKind, FeatureId};
 
@@ -176,7 +175,11 @@ fn command_catalog_serves_search_list_create_set_state_execute_and_slices() {
         .unwrap();
     assert_eq!(created.id, "Addin.ExportBom");
     assert!(matches!(
-        validate_command_id("badid"),
+        catalog.create_addin_command(&CreateCommandArgs {
+            id: "badid".into(),
+            display_name: "Bad".into(),
+            ..CreateCommandArgs::default()
+        }),
         Err(CommandError::InvalidId { .. })
     ));
     assert!(matches!(

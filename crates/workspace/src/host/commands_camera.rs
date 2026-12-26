@@ -81,7 +81,7 @@ pub(super) fn try_dispatch_workspace<F: DocumentFiles>(
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
-    if method != oblikovati_command_core::REPL_WIRE_METHOD {
+    if method != METHOD_COMMAND_LINE_SUBMIT {
         return None;
     }
     Some(command_line_submit(ws, request))

@@ -4,11 +4,8 @@
 //! An open panel takes each item for its active selection field. Without a panel, the window
 //! keeps the items here and draws their outlines.
 
-use super::{
-    DesktopRuntime,
-    model_item::{ModelItem, origin_reference},
-};
-use oblikovati_command_core::OriginItem;
+use super::DesktopRuntime;
+use oblikovati_command_core::{ModelItem, OriginItem};
 use oblikovati_foundation::{DatumFeatureId, DocumentId, DocumentKind, DocumentSketchId};
 use oblikovati_gui::{GuiCommandState, GuiModelBrowser, GuiShellAction};
 use oblikovati_workspace::DocumentFiles;
@@ -349,12 +346,7 @@ fn mark_rows(browser: &mut GuiModelBrowser, selection: &ModelSelection) {
     let listed = |id: &DocumentSketchId| browser.sketches.iter().any(|row| row.id == *id);
     browser.selected_sketches = sketches.filter(listed).collect();
     let origin = OriginItem::ALL.into_iter().enumerate();
-    let is_chosen = |item| {
-        selection
-            .items
-            .iter()
-            .any(|it| it == origin_reference(item))
-    };
+    let is_chosen = |item: OriginItem| selection.items.iter().any(|it| it == item.reference());
     let chosen = origin.filter(|(_, item)| is_chosen(*item));
     browser.selected_origin_rows = chosen.map(|(row, _)| row).collect();
     browser.root_selected = selection.whole_document;

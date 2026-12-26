@@ -8,11 +8,9 @@ use super::{
     manipulator::JointFrame,
     window::{RelationshipWindow, Segments},
 };
-use crate::runtime::{
-    DesktopRuntime,
-    model_item::{GeometryKind, ModelItem},
-};
+use crate::runtime::DesktopRuntime;
 use oblikovati_api::types::Matrix;
+use oblikovati_command_core::{GeometryKind, ModelItem};
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::{GuiConstraintDraft, GuiConstraintKind, GuiJointKind};
 use oblikovati_workspace::{

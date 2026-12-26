@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Work planes, work axes, work points, and the outline of the selected items (#4308).
 
-use super::{
-    DesktopRuntime,
-    model_item::{ModelItem, WorkFeatureKind},
-};
+use super::DesktopRuntime;
 use oblikovati_api::{
     types::{Rgba, TOKEN_PLANE_FAINT, TOKEN_PLANE_FILL, TOKEN_PLANE_SELECTED, ThemeToken},
     wire::ObjectVisibilityView,
 };
-use oblikovati_command_core::PanelValue;
+use oblikovati_command_core::{ModelItem, PanelValue, WorkFeatureKind};
 use oblikovati_foundation::DocumentId;
 use oblikovati_viewport::{ViewportDatumAxis, ViewportDatumPlane};
 use oblikovati_workspace::DocumentFiles;

@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The texts of the selected items and their meaning.
 
-use crate::runtime::model_item::{
-    ComponentItem, Geometry, GeometryKind, ModelItem, WorkFeatureKind, origin_reference,
-};
-use oblikovati_command_core::OriginItem;
+use crate::OriginItem;
+use crate::model_item::{ComponentItem, GeometryKind, ItemGeometry, ModelItem, WorkFeatureKind};
 
-const fn face(key: &str) -> Geometry<'_> {
-    Geometry {
+const fn face(key: &str) -> ItemGeometry<'_> {
+    ItemGeometry {
         kind: GeometryKind::Face,
         key,
     }
@@ -50,10 +48,7 @@ fn each_text_has_one_meaning() {
 #[test]
 fn each_origin_item_comes_back_from_its_text() {
     for item in OriginItem::ALL {
-        assert_eq!(
-            ModelItem::of(origin_reference(item)),
-            ModelItem::Origin(item)
-        );
+        assert_eq!(ModelItem::of(item.reference()), ModelItem::Origin(item));
     }
 }
 

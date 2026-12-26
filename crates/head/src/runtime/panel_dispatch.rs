@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Declarative bounded-context panel and shell-action dispatch for [`DesktopRuntime`].
 
-use super::{DesktopRuntime, model_item::ModelItem};
-use oblikovati_command_core::{SelectorKind, ToolLaunchMode};
+use super::DesktopRuntime;
+use oblikovati_command_core::{ModelItem, SelectorKind, ToolLaunchMode};
 use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::{DrawingPanelKind, GuiOriginPlaneKind, GuiShellAction};
 use oblikovati_workspace::DocumentFiles;

@@ -75,7 +75,7 @@ use crate::{workspace::Workspace, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, client::Caller, wire::*};
 use oblikovati_assembly::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS};
 use oblikovati_assets::AssetWireService;
-use oblikovati_command_core::{CATALOG_WIRE_METHODS, REPL_WIRE_METHOD};
+use oblikovati_command_core::CATALOG_WIRE_METHODS;
 use oblikovati_drawing::DRAWING_COMMAND_METHODS;
 use oblikovati_foundation::GuidSource;
 use oblikovati_parameters::ParameterWireService;
@@ -274,7 +274,7 @@ fn insert_modeling_methods(methods: &mut BTreeSet<String>) {
 fn insert_shell_methods(methods: &mut BTreeSet<String>) {
     insert_all(methods, updater::METHODS);
     insert_all(methods, CATALOG_WIRE_METHODS);
-    methods.insert(REPL_WIRE_METHOD.into());
+    methods.insert(METHOD_COMMAND_LINE_SUBMIT.into());
     insert_all(methods, commands_camera::METHODS);
     insert_all(methods, shell_prefs::METHODS);
     insert_all(methods, shell_ui::METHODS);

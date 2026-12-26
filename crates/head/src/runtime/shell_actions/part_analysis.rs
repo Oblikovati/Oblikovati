@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Commands that use the selected items of a part: the Symmetric Modeling commands (#4395).
 
-use crate::runtime::{
-    DesktopRuntime,
-    model_item::{ModelItem, WorkFeatureKind},
-};
+use crate::runtime::DesktopRuntime;
 use oblikovati_api::{
     json::EmptyObject,
     wire::{
@@ -12,6 +9,7 @@ use oblikovati_api::{
         SymmetrySetArgs, SymmetryState,
     },
 };
+use oblikovati_command_core::{ModelItem, WorkFeatureKind};
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {

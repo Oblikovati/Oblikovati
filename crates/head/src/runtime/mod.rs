@@ -59,7 +59,6 @@ mod live_clipping;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_accessibility;
 mod marking_menu;
-mod model_item;
 mod model_selection;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
@@ -106,12 +105,12 @@ mod sketch_typed_sizes;
 mod surface_shading;
 mod template_catalog;
 #[cfg(test)]
+pub(crate) mod test_updater_fakes;
+#[cfg(test)]
 mod tests;
 mod theme_files;
 mod update_events;
 pub mod updater_bridge;
-#[cfg(test)]
-pub(crate) mod test_updater_fakes;
 mod updater_wire;
 pub(crate) mod view_look;
 pub(crate) mod view_upload;

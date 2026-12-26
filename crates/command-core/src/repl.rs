@@ -10,11 +10,8 @@ use crate::{
     panel::PanelValue,
     tool::{InteractiveTool, ToolPick, ToolStepOutcome},
 };
-use oblikovati_api::wire::{CommandLineResult, METHOD_COMMAND_LINE_SUBMIT, SubmitCommandLineArgs};
+use oblikovati_api::wire::{CommandLineResult, SubmitCommandLineArgs};
 use std::collections::BTreeMap;
-
-/// Canonical wire method served directly by [`CommandRepl`].
-pub const REPL_WIRE_METHOD: &str = METHOD_COMMAND_LINE_SUBMIT;
 
 /// Factory creating a fresh [`InteractiveTool`] instance for one canonical command ID.
 pub type ToolFactory = Box<dyn Fn() -> Box<dyn InteractiveTool>>;

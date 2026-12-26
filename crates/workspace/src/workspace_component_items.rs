@@ -5,15 +5,13 @@
 use crate::{
     DocumentFiles, Workspace, WorkspaceError,
     workspace_component_pick::{
-        COMPONENT, Point, component_path, face_frame, is_sketch_kind, origin_plane, refused,
+        Point, component_face, component_path, face_frame, is_sketch_kind, origin_plane, refused,
     },
 };
 use oblikovati_assembly::EvaluatedOccurrence;
-use oblikovati_command_core::SelectorKind;
+use oblikovati_command_core::{ModelItem, SelectorKind, WorkFeatureKind};
 use oblikovati_foundation::Vec3;
 use oblikovati_part::{EvaluatedPart, PartDocument};
-
-const WORK_PLANE: &str = "plane/";
 
 impl<F: DocumentFiles> Workspace<F> {
     /// Change a row of the Model Browser into the item that a selector of `kind` takes.
@@ -36,7 +34,7 @@ impl<F: DocumentFiles> Workspace<F> {
             SelectorKind::AnyEntity => Some(kind),
             _ => takes_plane.then_some(SelectorKind::WorkPlane),
         };
-        if let Some(kind) = own.filter(|_| !row.starts_with(COMPONENT)) {
+        if let Some(kind) = own.filter(|_| !row.starts_with(ModelItem::COMPONENT_PREFIX)) {
             return self.sketch_row_item(kind, row);
         }
         Err(refused(format!(
@@ -66,7 +64,7 @@ impl<F: DocumentFiles> Workspace<F> {
         if let Some(normal) = origin_plane(item) {
             return Ok([[0.0; 3], normal]);
         }
-        if item.starts_with(WORK_PLANE) {
+        if ModelItem::of(item).datum_kind() == Some(WorkFeatureKind::Plane) {
             let id = self.picked_assembly()?;
             let axes = |own: &EvaluatedPart, part: &PartDocument| own.item_axes(part, item);
             let [origin, x, y] = self.state.read_sketch_owner(id, axes)?;
@@ -82,8 +80,7 @@ impl<F: DocumentFiles> Workspace<F> {
 
 /// The plane of a selected face in the assembly; none when the item is not a planar face.
 fn placed_plane(shown: &[EvaluatedOccurrence], item: &str) -> Option<[Point; 2]> {
-    let (path, geometry) = component_path(item).ok()?;
-    let key = geometry?.strip_prefix("face:")?;
+    let (path, key) = component_face(item)?;
     let placed = shown.iter().find(|it| it.occurrence_path == path)?;
     let [origin, _, _, normal] = face_frame(placed, key)?;
     let origin = placed.point_in_assembly(origin);

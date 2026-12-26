@@ -2,8 +2,8 @@
 //! The parts of the assembly, and the clicks that exclude them.
 
 use super::{PROMPT, SimplifyWindow};
-use crate::runtime::{DesktopRuntime, model_item::ModelItem};
-use oblikovati_command_core::SelectorKind;
+use crate::runtime::DesktopRuntime;
+use oblikovati_command_core::{ModelItem, SelectorKind};
 use oblikovati_foundation::DocumentId;
 use oblikovati_workspace::DocumentFiles;
 use std::{collections::BTreeSet, path::PathBuf};

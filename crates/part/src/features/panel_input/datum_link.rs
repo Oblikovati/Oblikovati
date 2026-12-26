@@ -8,16 +8,18 @@ use crate::{
     identity::ReferenceEnvelope, kernel::body_queries::hex_key,
     tolerances::GEOMETRIC_COINCIDENCE_TOL, vec3,
 };
+use oblikovati_command_core::{GeometryKind, ModelItem, WorkFeatureKind};
 use oblikovati_foundation::DomainError;
 
 const VERTEX_KEY: u32 = 3;
 const POINT: &str = "a work point, or a vertex of a body";
 
-fn is_datum(item: &str, kind: &str) -> bool {
-    item.strip_prefix("origin/")
-        .unwrap_or(item)
-        .strip_prefix(kind)
-        .is_some_and(|rest| rest.starts_with('/'))
+fn is_datum(item: &str, kind: WorkFeatureKind) -> bool {
+    ModelItem::of(item).datum_kind() == Some(kind)
+}
+
+fn is_geometry(item: &str, kind: GeometryKind) -> bool {
+    matches!(ModelItem::of(item), ModelItem::Geometry(it) if it.kind == kind)
 }
 
 /// What a panel uses as a reference point.
@@ -30,7 +32,9 @@ pub(crate) enum VertexOrPoint {
 impl PanelInput<'_> {
     pub(crate) fn plane_links(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
         let items = self.picks(id)?;
-        let link = |item: &String| match is_datum(item, "plane") || item.starts_with("go-prism-") {
+        let link = |item: &String| match is_datum(item, WorkFeatureKind::Plane)
+            || item.starts_with("go-prism-")
+        {
             true => Ok(item.clone()),
             false => self.entity_link(id, item, "face"),
         };
@@ -51,7 +55,10 @@ impl PanelInput<'_> {
 
     pub(crate) fn axis_links(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
         let items = self.picks(id)?;
-        match items.iter().all(|item| is_datum(item, "axis")) {
+        match items
+            .iter()
+            .all(|item| is_datum(item, WorkFeatureKind::Axis))
+        {
             true => Ok(items),
             false => Err(self.refuse(id, "work axes")),
         }
@@ -70,12 +77,12 @@ impl PanelInput<'_> {
         let Some(item) = self.optional_pick(id)? else {
             return Ok(None);
         };
-        if item.starts_with("vertex:") {
+        if is_geometry(&item, GeometryKind::Vertex) {
             let key = self.entity_key(id, &item, "vertex")?;
             return Ok(Some(VertexOrPoint::Vertex(key)));
         }
         let at = self.point(id, &item)?;
-        let vertex = match is_datum(&item, "point") {
+        let vertex = match is_datum(&item, WorkFeatureKind::Point) {
             true => None,
             false => self.vertex_at(id, at)?,
         };
@@ -87,13 +94,13 @@ impl PanelInput<'_> {
 
     /// A click on a vertex gives its coordinates, and a datum needs the name of the vertex.
     fn point_link(&self, id: &str, item: &str) -> Result<String, DomainError> {
-        if is_datum(item, "point") {
+        if is_datum(item, WorkFeatureKind::Point) {
             return Ok(item.to_owned());
         }
-        if item.starts_with("vertex:") {
+        if is_geometry(item, GeometryKind::Vertex) {
             return self.entity_link(id, item, "vertex");
         }
-        if item.starts_with("edge:") || item.contains("/edge/") {
+        if is_geometry(item, GeometryKind::Edge) || item.contains("/edge/") {
             return self.entity_link(id, item, "edge");
         }
         let at = self.point(id, item)?;

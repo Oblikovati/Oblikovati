@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pure control-reading and geometry-reference helpers for [`super::assembly_panels_commit`] (#4302).
 
-use super::model_item::{ComponentItem, ModelItem, WorkFeatureKind};
 use oblikovati_api::{
     types::{
         ENVELOPE_PER_PART, ENVELOPE_WHOLE, Matrix, REMOVE_NONE, REMOVE_SMALL_PARTS,
@@ -9,7 +8,9 @@ use oblikovati_api::{
     },
     wire::ConstraintGeomRef,
 };
-use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
+use oblikovati_command_core::{
+    ComponentItem, ModelItem, PanelControlSpec, PropertyPanelSpec, WorkFeatureKind,
+};
 
 pub(super) fn identity_matrix() -> Matrix {
     Matrix {

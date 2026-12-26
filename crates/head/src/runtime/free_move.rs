@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Free Move: the user drags a component of the open assembly to a new place (#4433).
 
-use super::{DesktopRuntime, model_item::ModelItem};
+use super::DesktopRuntime;
 use oblikovati_api::{types::Matrix, wire::*};
+use oblikovati_command_core::ModelItem;
 use oblikovati_foundation::{DocumentKind, Vec3};
 use oblikovati_gui::GuiCommandState;
 use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput};

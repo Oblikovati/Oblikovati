@@ -1,13 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The selected items as sides of a relationship.
 
-use crate::runtime::{
-    DesktopRuntime,
-    assembly_panels_helpers::geometry_ref,
-    model_item::{ComponentItem, GeometryKind, ModelItem},
-};
+use crate::runtime::{DesktopRuntime, assembly_panels_helpers::geometry_ref};
 use oblikovati_api::wire::ConstraintGeomRef;
-use oblikovati_command_core::{OriginItem, SelectorKind};
+use oblikovati_command_core::{ComponentItem, GeometryKind, ModelItem, OriginItem, SelectorKind};
 use oblikovati_gui::GuiRelationshipSide;
 use oblikovati_workspace::DocumentFiles;
 

@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The kinds of items that a click selects in the model, in the order of their priority (#4308).
 
-use super::{
-    DesktopRuntime,
-    model_item::{ModelItem, WorkFeatureKind},
-};
-use oblikovati_command_core::SelectorKind;
+use super::DesktopRuntime;
+use oblikovati_command_core::{ModelItem, SelectorKind, WorkFeatureKind};
 use oblikovati_gui::{
     GuiCommandState, GuiSelectionFilter, GuiSelectionFilterEntry, GuiSelectionKind,
     GuiSelectionMode, GuiShellAction,

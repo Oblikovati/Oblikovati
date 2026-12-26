@@ -12,6 +12,9 @@ mod color_scheme;
 mod curvature_look;
 mod keymap;
 mod marking_menu;
+mod model_item;
+#[cfg(test)]
+mod model_item_tests;
 mod origin_visibility;
 mod panel;
 #[cfg(test)]
@@ -40,21 +43,22 @@ pub use application_prompts::{ApplicationPrompt, PromptFrequency, PromptPreferen
 pub use bill::{BillChange, BillComponent, BillRow, BillTable, BillView, BillViewSettings};
 pub use catalog::{
     CATALOG_WIRE_METHODS, CatalogState, CommandAvailability, CommandCatalog, CommandDescriptor,
-    CommandError, validate_command_id,
+    CommandError,
 };
 pub use cmdline::{
-    CommandCoord, CommandLineEntry, CommandSeverity, CommandToken, CommandVocabulary, parse_coord,
+    CommandCoord, CommandLineEntry, CommandSeverity, CommandToken, CommandVocabulary,
 };
 pub use color_scheme::{ColorScheme, ColorSchemeRegistry};
 pub use curvature_look::CurvatureCombLook;
 pub use keymap::{Keymap, KeymapPreferences, PhysicalKey};
 pub use marking_menu::{MarkingMenuDisplay, MarkingMenuOverflow, MarkingMenuStyle, MarkingMenus};
+pub use model_item::{ComponentItem, GeometryKind, ModelItem, WorkFeatureKind};
 pub use origin_visibility::{OriginItem, OriginVisibility};
 pub use panel::{
     CustomViewId, PanelControlSpec, PanelLifecycleActions, PanelSection, PanelValue,
     PropertyPanelSpec, SelectorKind, collect_selected_tags,
 };
-pub use repl::{CommandRepl, REPL_WIRE_METHOD};
+pub use repl::CommandRepl;
 pub use router::{
     BindableOperation, BindingError, BindingScope, KeyInputEvent, KeyModifiers, KeyboardRouter,
     RouteDecision, RouterContext, ShortcutChord, TriggerMode,
@@ -68,7 +72,7 @@ pub use sketch_render::{
 pub use sketch_selection::ViewportSketchSelection;
 pub use slice::{
     CommandBarGrammar, CommandSlice, FeatureSlice, RecipeCodec, Surface, ToolLaunchMode,
-    WireDispatchFn, WireEndpoint,
+    WireEndpoint,
 };
 pub use surface_form::{
     AppearanceEditing, AppearanceRow, PreviewLight, PreviewScene, SurfaceControl, SurfaceField,

@@ -13,8 +13,8 @@ use oblikovati_assembly::{
     AssemblyDocument, AssemblyEvaluationService, ComponentSnapshotRegistry, identity_transform,
 };
 use oblikovati_command_core::{
-    CommandSlice, CommandToken as Tok, FeatureSlice, PanelValue as PV, Surface, ToolLaunchMode,
-    ToolPick, ToolStepOutcome, parse_coord,
+    CommandCoord, CommandSlice, CommandToken as Tok, FeatureSlice, PanelValue as PV, Surface,
+    ToolLaunchMode, ToolPick, ToolStepOutcome,
 };
 use oblikovati_foundation::{DocumentId, DocumentKind, DomainError, FeatureId};
 use oblikovati_part::{EvaluatedPart, PartDocument, PartEvaluationService, PartFeatureSlice};
@@ -267,9 +267,14 @@ fn interactive_tool_rejections_and_slice_errors() {
     ] {
         assert!(is_rej(tool.on_command_token(&tok)));
     }
-    assert!(is_cont(
-        tool.on_command_token(&Tok::Coord(parse_coord("120,80").unwrap()))
-    ));
+    let at = CommandCoord {
+        x: 120.0,
+        y: 80.0,
+        z: 0.0,
+        relative: false,
+        has_z: false,
+    };
+    assert!(is_cont(tool.on_command_token(&Tok::Coord(at))));
     assert!(matches!(
         tool.on_command_token(&Tok::Keyword("OK".into())),
         ToolStepOutcome::Committed { .. }
