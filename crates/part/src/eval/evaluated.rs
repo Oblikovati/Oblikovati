@@ -176,6 +176,27 @@ impl EvaluatedPart {
             .map_err(|e| eval_err("body_reference_key", e))
     }
 
+    /// The keys of all bodies, in the order of [`Self::live_body_slots`]. One feature can make more
+    /// than one body, and [`Self::body_reference_key`] gives only its first (#4377).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Bracket");
+    /// let evaluated = PartEvaluationService::new().evaluate(&mut doc).unwrap();
+    /// assert!(evaluated.live_body_keys().unwrap().is_empty());
+    /// ```
+    pub fn live_body_keys(&self) -> Result<Vec<Vec<u8>>, DomainError> {
+        let bodies = self.evaluation.ordered_bodies();
+        let keys = bodies.map(|body| {
+            let key = body.body_reference_key(&self.scope, self.document);
+            key.map(<[u8]>::to_vec)
+        });
+        keys.collect::<Result<_, _>>()
+            .map_err(|cause| eval_err("body_reference_key", cause))
+    }
+
     /// Enumerate all real ADR-0021 face `ReferenceKey`s on `feature`'s current body.
     pub fn face_reference_keys(&self, feature: FeatureId) -> Result<Vec<Vec<u8>>, DomainError> {
         let body = self.require_body(feature)?;

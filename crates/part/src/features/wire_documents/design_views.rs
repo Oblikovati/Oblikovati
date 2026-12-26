@@ -138,11 +138,8 @@ fn handle_body_visibility(
     let req: SetPartDesignViewBodyVisibilityArgs =
         decode_json(METHOD_PART_DESIGN_VIEWS_SET_BODY_VISIBILITY, json)?;
     let evaluated = eval.evaluate(doc)?;
-    let mut available: BTreeSet<String> = evaluated
-        .live_body_slots()
-        .into_iter()
-        .filter_map(|(fid, _)| evaluated.body_reference_key(fid).ok().map(|k| hex_key(&k)))
-        .collect();
+    let keys = evaluated.live_body_keys()?;
+    let mut available: BTreeSet<String> = keys.iter().map(|key| hex_key(key)).collect();
     if available.is_empty() {
         for key in req.body_keys.as_deref().unwrap_or_default() {
             available.insert(key.clone());

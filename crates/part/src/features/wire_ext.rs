@@ -14,7 +14,7 @@ use crate::{
         part::PartFeatureDefinition,
         stitch::{StitchDefinition, StitchRecipe},
     },
-    features::{wire_cut_edges, wire_helpers::wire_err},
+    features::{body_name, wire_cut_edges, wire_helpers::wire_err},
     kernel::{NamedSolid, body_queries::hex_key},
 };
 use oblikovati_api::wire::{
@@ -204,12 +204,12 @@ pub(super) fn work_surfaces_snapshot(
 ) -> Result<Vec<WorkSurfaceInfo>, DomainError> {
     let evaluated = eval.evaluate(doc)?;
     let mut surfaces = Vec::new();
-    for (index, ((fid, _), solid)) in evaluated.evaluation().ordered_body_slots().enumerate() {
+    for (index, (_, solid)) in evaluated.evaluation().ordered_body_slots().enumerate() {
         let (raw_key, topo) = body_key_and_topo(solid, &evaluated, METHOD_WORK_SURFACES_LIST)?;
         if !topo.solid {
             let key = hex_key(raw_key);
-            let in_file = evaluated.evaluation().file_body_name(&key);
-            let default_name = in_file.map_or_else(|| format!("Srf{}", fid.0), str::to_owned);
+            // The same name as in `body.list`: one feature can make more than one surface (#4377).
+            let default_name = body_name::default_name(&evaluated, &key, index as i64, false);
             surfaces.push(work_surface_info(doc, index as i64, default_name, key));
         }
     }

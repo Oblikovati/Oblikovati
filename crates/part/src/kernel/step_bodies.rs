@@ -78,12 +78,12 @@ fn read_step(name: &str, mut bytes: &[u8]) -> Result<(StepControlReader, Shape),
 }
 
 /// The solids, then the shells that are not the boundary of a solid. Faces without a shell are one
-/// more surface when there are two bodies or more; they stay with a sole body.
+/// more surface beside them: in a solid, they would make its volume and its faces wrong.
 pub(crate) fn separate_bodies(shape: &Shape) -> Result<Vec<Shape>, String> {
     let mut bodies = parts_of(shape, ShapeEnum::Solid, ShapeEnum::Shape)?;
     bodies.extend(parts_of(shape, ShapeEnum::Shell, ShapeEnum::Solid)?);
     let faces = parts_of(shape, ShapeEnum::Face, ShapeEnum::Shell)?;
-    if bodies.len() > 1 && !faces.is_empty() {
+    if !bodies.is_empty() && !faces.is_empty() {
         bodies.push(compound_of(&faces)?);
     }
     Ok(bodies)

@@ -62,6 +62,7 @@ mod express_view_on_save_4433;
 mod host_caller;
 mod host_ownership_host;
 mod imported_body_is_owned;
+mod imported_body_names;
 mod in_place_edit_4438;
 mod interference_host;
 mod keymap_store;

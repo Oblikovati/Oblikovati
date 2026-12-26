@@ -319,6 +319,87 @@ fn faces_without_a_shell_are_not_lost_beside_other_bodies() {
     assert_eq!(bodies.iter().map(faces_of).collect::<Vec<_>>(), [6, 6, 1]);
 }
 
+/// The faces beside a sole solid would make its volume and its faces wrong.
+#[test]
+fn a_face_without_a_shell_does_not_go_into_the_only_solid() {
+    let builder = BRepBuilder::default();
+    let mut file = Compound::default();
+    builder.make_compound(&mut file);
+    let loose = first(&tube(), ShapeEnum::Face);
+    for shape in [&cube(0.0), &loose] {
+        builder.add(&mut file, shape).unwrap();
+    }
+    let bodies = separate_bodies(&Shape::from(file)).unwrap();
+    let kinds = bodies.iter().map(|body| body.shape_type().unwrap());
+    let kinds: Vec<_> = kinds.collect();
+    assert_eq!(kinds, [ShapeEnum::Solid, ShapeEnum::Compound]);
+    let bodies = import(&StepFile::new("loose", &[&cube(0.0), &loose])).unwrap();
+    assert_eq!(column(&bodies, "solid"), [true, false], "{bodies}");
+    assert_eq!(column(&bodies, "faces"), [6, 1], "{bodies}");
+}
+
+/// A part with the bodies of one import: a solid, another solid, and two surfaces.
+fn part_of_four_bodies(label: &str) -> (PartDocument, PartEvaluationService) {
+    let shapes = [
+        cube(0.0),
+        cube(3.0),
+        open_shell(&cube(6.0), 5),
+        open_shell(&cube(9.0), 4),
+    ];
+    let file = StepFile::new(label, &shapes.each_ref());
+    let mut part = target();
+    let import = json!({"kind": "import", "args": {"sourcePath": file.0}});
+    wire(&mut part, METHOD_FEATURES_ADD, &import);
+    part
+}
+
+#[test]
+fn work_surfaces_have_the_names_of_the_body_list() {
+    let mut part = part_of_four_bodies("work_surfaces");
+    let list = wire(&mut part, METHOD_WORK_SURFACES_LIST, &json!({}));
+    assert_eq!(
+        column(&list["surfaces"], "name"),
+        ["Srf1", "Srf2"],
+        "{list}"
+    );
+    let bodies = wire(&mut part, METHOD_BODY_LIST, &json!({}));
+    let names = column(&bodies["bodies"], "name");
+    assert_eq!(names[2..], ["Srf1", "Srf2"], "{bodies}");
+}
+
+#[test]
+fn a_design_view_hides_each_body_of_an_import() {
+    let mut part = part_of_four_bodies("design_view");
+    let bodies = wire(&mut part, METHOD_BODY_LIST, &json!({}));
+    let second = bodies["bodies"][1]["key"].clone();
+    let views = wire(&mut part, METHOD_PART_DESIGN_VIEWS_LIST, &json!({}));
+    let copy = json!({"sourceId": views["views"][0]["id"], "name": "Second"});
+    let view = wire(&mut part, METHOD_PART_DESIGN_VIEWS_COPY, &copy)["view"]["id"].clone();
+    wire(
+        &mut part,
+        METHOD_PART_DESIGN_VIEWS_ACTIVATE,
+        &json!({"id": view}),
+    );
+    let hide = json!({"id": view, "bodyKeys": [second], "visible": false});
+    let reply = wire(
+        &mut part,
+        METHOD_PART_DESIGN_VIEWS_SET_BODY_VISIBILITY,
+        &hide,
+    );
+    assert_eq!(reply["view"]["hiddenBodyKeys"], json!([second]), "{reply}");
+}
+
+#[test]
+fn delete_body_removes_the_body_at_its_index() {
+    let mut part = part_of_four_bodies("delete_body");
+    let before = wire(&mut part, METHOD_BODY_LIST, &json!({}));
+    let kept = |list: &Value| column(&list["bodies"], "faces");
+    assert_eq!(kept(&before), [6, 6, 5, 4]);
+    wire(&mut part, METHOD_BODY_DELETE, &json!({"bodyIndex": 2}));
+    let after = wire(&mut part, METHOD_BODY_LIST, &json!({}));
+    assert_eq!(kept(&after), [6, 6, 4], "{after}");
+}
+
 #[test]
 fn a_file_of_only_curves_is_refused() {
     let file = StepFile::new("curve", &[&first(&cube(0.0), ShapeEnum::Edge)]);
