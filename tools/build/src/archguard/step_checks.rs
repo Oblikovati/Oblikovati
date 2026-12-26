@@ -58,7 +58,7 @@ const ACTION_NAMES: &[&str] = &[
 
 /// Helpers whose result is the same for almost every state of the application, or that only do
 /// an action or save a picture. The deleted ones stay here, so that they cannot come back.
-const GENERAL_CHECKS: &[&str] = &[
+pub(super) const GENERAL_CHECKS: &[&str] = &[
     "assert_a11y_active",
     "assert_active_doc_open",
     "assert_appearances_listed",
@@ -168,17 +168,19 @@ impl<'ast> Visit<'ast> for StepCounts {
                 |name: &Option<String>| name.as_deref().is_some_and(|name| known.contains(&name));
             called.iter().all(is_known)
         };
-        if called
-            .iter()
-            .flatten()
-            .any(|name| name == "not_implemented")
-        {
+        if has_no_check(item) {
             self.unimplemented += checks;
         } else if every(GENERAL_CHECKS) {
             self.general += checks;
         }
         visit::visit_item_fn(self, item);
     }
+}
+
+/// True for a step that only tells that its check is not written.
+pub(super) fn has_no_check(item: &ItemFn) -> bool {
+    let mut called = item.block.stmts.iter().filter_map(called_function);
+    called.any(|name| name == "not_implemented")
 }
 
 /// The last name in the path of the function that the statement calls.
@@ -207,7 +209,7 @@ fn function_name(call: &ExprCall) -> Option<String> {
     Some(name.to_string())
 }
 
-fn is_step_attr(attr: &Attribute, keyword: &str) -> bool {
+pub(super) fn is_step_attr(attr: &Attribute, keyword: &str) -> bool {
     let names: Vec<String> = attr
         .path()
         .segments

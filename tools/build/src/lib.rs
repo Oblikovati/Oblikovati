@@ -122,6 +122,9 @@ fn scenario_and_local_task(
         ["gate-merge", dir] => gate_shards::gate_merge(root, runner, Path::new(dir)),
         ["scenarios", path] => scenarios::print_inventory(Path::new(path)),
         ["scenario-ledger", p, r] => scenarios::print_ledger(Path::new(p), r, runner),
+        ["scenario-checks", path] => {
+            scenarios::print_checks(Path::new(path), &root.join("crates/bdd"))
+        }
         ["scenario-local-ledger", path] => scenarios::print_local_ledger(Path::new(path)),
         ["native-validation", d, e] => {
             native_validation::prepare(root, runner, Path::new(d), Path::new(e))

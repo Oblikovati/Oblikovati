@@ -11,6 +11,7 @@ pub(crate) mod facade;
 pub(crate) mod ratchets;
 pub(crate) mod rules;
 pub(crate) mod step_checks;
+pub(crate) mod unchecked_steps;
 
 use crate::{
     archguard::ast::CrateAstSummary,

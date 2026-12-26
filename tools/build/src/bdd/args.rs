@@ -115,7 +115,7 @@ pub(crate) fn parse_steps(args: &[&str]) -> BuildResult<StepsOptions> {
         idx = consume_steps_arg(args, idx, &mut area, &mut feature, &mut root_override)?;
     }
     let area = area.ok_or(
-        "bdd steps: expected --area <application|assembly|drawing|sketch|sketch3d|solid-model>",
+        "bdd steps: expected --area <advanced-surfacing|application|assembly|drawing|sketch|sketch3d|solid-model>",
     )?;
     Ok(StepsOptions {
         area,
@@ -188,7 +188,7 @@ fn require_area_or_test(state: &RunParseState) -> BuildResult<()> {
             "bdd run --test {test:?}: expected no --area, --feature, or --scenario with it"
         )),
         (None, None) => Err(
-            "bdd run: expected --test <name> or --area <application|assembly|drawing|sketch|sketch3d|solid-model>"
+            "bdd run: expected --test <name> or --area <advanced-surfacing|application|assembly|drawing|sketch|sketch3d|solid-model>"
                 .into(),
         ),
         _ => Ok(()),
