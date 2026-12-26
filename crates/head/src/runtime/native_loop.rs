@@ -181,7 +181,9 @@ impl NativeLoopContext {
         desktop.draw_window_tiles(&self.renderer);
         upload_viewport_state(&mut self.view, desktop, &mut self.state.last_title)?;
         let semantics = desktop.frame_semantics(extent);
-        update_accessibility(&mut self.accessibility, &self.view, semantics, true)?;
+        // A screen reader must find one active window (#4421).
+        let active = !self.drawings.hold(desktop.active_document_number());
+        update_accessibility(&mut self.accessibility, &self.view, semantics, active)?;
         self.state.summary.attempts = self.state.summary.attempts.saturating_add(1);
         let presented = self.submit_and_present(desktop, &gui_output.draws);
         self.drawings.step(desktop, &self.renderer, elapsed);

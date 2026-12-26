@@ -150,6 +150,9 @@ fn a_drawing_tab_moves_into_its_own_window_and_back() {
         windows.step(&mut rt, &renderer, FRAME);
     }
     assert_eq!(windows.open_windows(), [drawing], "{}", rt.status_message());
+    // A screen reader finds one active window: that of the active document (#4421).
+    assert!(windows.hold(Some(drawing)));
+    assert!(!windows.hold(Some(part)) && !windows.hold(None));
     let picture = windows.view(drawing).unwrap().capture().unwrap();
     let paper = |pixel: &&[u8]| pixel[..3].iter().all(|channel| *channel > 235);
     let paper = picture.rgba.chunks(4).filter(paper).count();

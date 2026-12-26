@@ -56,6 +56,13 @@ impl DrawingWindows {
         }
     }
 
+    /// Tells if the active document is in a window of its own, thus not in the main window.
+    ///
+    /// Example: `windows.hold(desktop.active_document_number())`.
+    pub(in crate::runtime) fn hold(&self, active: Option<u64>) -> bool {
+        active.is_some_and(|id| self.0.contains_key(&id))
+    }
+
     fn step_window(
         &mut self,
         id: u64,
