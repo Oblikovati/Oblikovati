@@ -9,7 +9,7 @@ use crate::{
     archguard,
     cargo_tree::Metadata,
     coverage,
-    display_broker::{self, BrokerPlan, DisplayCommand},
+    display_broker::{self, BrokerPlan, DisplayCommand, HostCapabilities},
     docs, nextest,
     process::{BuildResult, Runner, execute},
     tree::{read_text, write_text},
@@ -287,13 +287,22 @@ fn display_plan(
     if !pkg.requires_display {
         return Ok(None);
     }
+    display_plan_on(&display_broker::detect_host(root), options)
+        .map(Some)
+        .map_err(|cause| format!("{}: {cause}", pkg.name))
+}
+
+/// The plan for a machine with the given displays, thus a test does not depend on its machine.
+pub(super) fn display_plan_on(
+    host: &HostCapabilities,
+    options: &ScopedOptions,
+) -> BuildResult<BrokerPlan> {
     let private = !options.desktop;
-    let mut plan = display_broker::plan_single_display(root, private, options.software_vulkan)
-        .map_err(|cause| format!("{}: {cause}", pkg.name))?;
+    let mut plan = display_broker::plan_single_for_host(host, private, options.software_vulkan)?;
     if options.desktop {
         plan.env.push(("OBK_BDD_USE_DESKTOP".into(), "1".into()));
     }
-    Ok(Some(plan))
+    Ok(plan)
 }
 
 fn stream_cargo(

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unit tests for crate-scoped and `--affected` inner-loop developer commands.
 
-use super::run;
+use super::{args, commands::display_plan_on, run};
 use crate::{
+    display_broker::{HostCapabilities, detect_host},
     process::{BuildResult, Runner, SystemRunner},
     tree::{tests::FixtureTree, write_text},
 };
@@ -379,17 +380,25 @@ fn fallback_without_nextest_runs_the_integration_tests_in_parallel() {
 /// A display test must not open windows on the desktop of the user (#4406).
 #[test]
 fn display_tests_get_a_private_display_unless_the_developer_gives_the_desktop() {
-    let runner = make_fixture(true, &[]);
-    let root = runner.tree.root();
-    let test = |options: &[&str]| {
+    let mut host = detect_host(Path::new("/"));
+    host.is_linux = true;
+    host.has_display = true;
+    host.active_xvfb_slots = None;
+    host.has_xvfb_stack = true;
+    let plan = |host: &HostCapabilities, options: &[&str]| {
         let arguments = [&["-p", "oblikovati-head", "--filter", "live"], options].concat();
-        run(root, &runner, "test", &arguments).map(|()| runner.calls.borrow().last().cloned())
+        display_plan_on(host, &args::parse("test", &arguments).unwrap())
     };
-    let desktop = test(&["--desktop"]).unwrap().unwrap();
-    assert_eq!(desktop[0], "cargo", "{desktop:?}");
-    // The fixture has no tools/with-xvfb.sh; a run of this test can have a private display.
-    match test(&[]) {
-        Ok(_) => assert!(std::env::var_os("OBK_XVFB_SLOTS").is_some()),
-        Err(refusal) => assert!(refusal.contains("--desktop"), "{refusal}"),
-    }
+    let desktop = plan(&host, &["--desktop"]).unwrap();
+    assert_eq!(desktop.display_mode, "native-desktop");
+    assert!(
+        desktop
+            .env
+            .contains(&("OBK_BDD_USE_DESKTOP".into(), "1".into()))
+    );
+    let private = plan(&host, &[]).unwrap();
+    assert!(private.use_xvfb_wrapper, "{private:?}");
+    host.has_xvfb_stack = false;
+    let refusal = plan(&host, &[]).unwrap_err();
+    assert!(refusal.contains("--desktop"), "{refusal}");
 }
