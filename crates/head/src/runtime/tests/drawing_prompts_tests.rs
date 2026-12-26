@@ -2,7 +2,7 @@
 //! A drawing command asks before it needs a file or turns more views than the user edits (#4434).
 
 use crate::runtime::tests::{
-    call_wire,
+    call_wire, kept_path,
     sheet_view_tests::{block_drawing, show},
     sketch_tool_input_tests::Runtime,
 };
@@ -123,7 +123,7 @@ fn browse_gives_the_chosen_file_to_the_open_panel() {
         ..Default::default()
     };
     rt.handle_shell_action(&GuiShellAction::OpenDocument(chosen));
-    let wanted = PanelValue::Text("/block.opd".into());
+    let wanted = PanelValue::Text(kept_path("/block.opd"));
     assert_eq!(model_field(&rt), Some(wanted), "{}", rt.status_message());
     assert_eq!(rt.workspace().active_document_id(), front);
     assert!(!rt.build_frame_commands().chooses_model_file);

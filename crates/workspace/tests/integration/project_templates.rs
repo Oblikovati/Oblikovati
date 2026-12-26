@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The project file, its template folder, and new documents from a template (#4439).
 
-use crate::{host_caller::call, saved_document_links::rounded_cube, seq_guids::SeqGuids};
+use crate::{
+    host_caller::{call, kept_path},
+    saved_document_links::rounded_cube,
+    seq_guids::SeqGuids,
+};
 use oblikovati_api::wire::METHOD_BODY_LIST;
 use oblikovati_foundation::DocumentKind;
 use oblikovati_storage::NativeDocumentFiles;
@@ -28,13 +32,22 @@ fn a_project_file_gives_each_folder_relative_to_the_file() {
     let ws = load(text).unwrap();
     let project = ws.project();
     assert_eq!(project.name(), "Acme");
-    assert_eq!(project.file(), Some(Path::new("/work/acme/gear.opj")));
-    assert_eq!(project.root(), Some(Path::new("/work/acme/models")));
-    let libraries = ["/work/fasteners", "/opt/bearings"].map(PathBuf::from);
+    assert_eq!(
+        project.file(),
+        Some(Path::new(&kept_path("/work/acme/gear.opj")))
+    );
+    assert_eq!(
+        project.root(),
+        Some(Path::new(&kept_path("/work/acme/models")))
+    );
+    let libraries = ["/work/fasteners", "/opt/bearings"].map(|path| PathBuf::from(kept_path(path)));
     assert_eq!(project.library_paths(), libraries);
-    let templates = [PathBuf::from("/work/acme/templates")];
+    let templates = [PathBuf::from(kept_path("/work/acme/templates"))];
     assert_eq!(project.template_paths(), templates);
-    assert_eq!(project.design_data(), Some(Path::new("/work/acme/design")));
+    assert_eq!(
+        project.design_data(),
+        Some(Path::new(&kept_path("/work/acme/design")))
+    );
 }
 
 #[test]

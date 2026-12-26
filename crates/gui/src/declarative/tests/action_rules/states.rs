@@ -45,7 +45,15 @@ fn document(document_type: types::DocumentType) -> GuiCommandState {
         ..Default::default()
     };
     let stored = GuiDocumentStorage {
-        path: Some("/work/one".into()),
+        // A path without a drive is not absolute on Windows.
+        path: Some(
+            if cfg!(windows) {
+                r"C:\work\one"
+            } else {
+                "/work/one"
+            }
+            .into(),
+        ),
         unsaved_edits: false,
     };
     let history = wire::TransactionHistory {

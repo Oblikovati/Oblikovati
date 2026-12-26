@@ -5,6 +5,7 @@ use super::{
     assembly_panel_picks_tests::{FIRST, Runtime},
     author_extruded_part, call_wire,
     component_copies_tests::{over_two_files, save},
+    kept_path,
     part_panel_picks_tests::{frame, pixel_at},
 };
 use oblikovati_api::wire::*;
@@ -110,7 +111,8 @@ fn the_first_save_writes_the_file_of_the_window() {
     let _lease = crate::test_context::acquire();
     let mut rt = started();
     ask(&mut rt, GuiSimplifyAction::Accept);
-    let file = Path::new("/work/Pair_Simplified.opd");
+    let file = kept_path("/work/Pair_Simplified.opd");
+    let file = Path::new(&file);
     assert!(!rt.workspace_mut().has_file(file).unwrap());
     rt.handle_shell_action(&GuiShellAction::Save);
     assert!(

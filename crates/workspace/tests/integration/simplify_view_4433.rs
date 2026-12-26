@@ -2,6 +2,7 @@
 //! Simplify leaves parts out of the view without a change of the assembly (#4433).
 
 use crate::{
+    host_caller::kept_path,
     mass_rollup_host::{IDENTITY, at_x, create_block_part, create_document, place},
     seq_guids::SeqGuids,
 };
@@ -47,7 +48,8 @@ fn a_component_has_the_file_of_its_part() {
     let first = place(&host, part, "Block:1", IDENTITY);
     let assembly = ws.active_document_id().unwrap();
     assert_eq!(ws.component_file(assembly, &[first]), None);
-    let (file, part) = (Path::new("/work/Block.opd"), DocumentId::new(part).unwrap());
+    let file = kept_path("/work/Block.opd");
+    let (file, part) = (Path::new(&file), DocumentId::new(part).unwrap());
     ws.save_document_as(part, file, "test", &mut guids).unwrap();
     let found = ws.component_file(assembly, &[first]);
     assert_eq!(found.as_deref(), Some(file));

@@ -3,7 +3,7 @@
 
 use super::{
     assembly_panel_picks_tests::{FIRST, Runtime, placed, position},
-    author_extruded_part, call_wire,
+    author_extruded_part, call_wire, kept_path,
     part_panel_picks_tests::{click_at, frame, pixel_at},
 };
 use oblikovati_api::{types::ORTHOGRAPHIC_PROJECTION, wire::*};
@@ -240,7 +240,7 @@ fn a_new_assembly_has_only_the_copies() {
     let front = rt.workspace().active_document().unwrap();
     assert_eq!(
         front.path(),
-        Some(Path::new("/work/Pair_CPY.oad")),
+        Some(Path::new(&kept_path("/work/Pair_CPY.oad"))),
         "{}",
         rt.status_message()
     );

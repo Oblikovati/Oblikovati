@@ -137,7 +137,7 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
             metadata: None,
         },
     );
-    assert_eq!(copy_res.full_document_name, "/work/part_copy.opt");
+    assert!(copy_res.full_document_name.ends_with("part_copy.opt"));
     let batch: BatchSaveResult = call_ok(
         &host,
         METHOD_DOCUMENTS_BATCH_SAVE,
@@ -191,14 +191,20 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
         .is_err()
     );
 
+    // Files in memory are on `C:` on Windows.
+    let top_file = if cfg!(windows) {
+        r"C:\work\top.oam"
+    } else {
+        "/work/top.oam"
+    };
     let fi: FileInfo = call_ok(
         &host,
         METHOD_FILES_GET,
         &GetFileArgs {
-            full_file_name: "/work/top.oam".into(),
+            full_file_name: top_file.into(),
         },
     );
-    assert_eq!(fi.full_file_name, "/work/top.oam");
+    assert_eq!(fi.full_file_name, top_file);
     let doc_refs: ListDocumentFileReferencesResult = call_ok(
         &host,
         METHOD_DOCUMENTS_LIST_FILE_REFERENCES,
@@ -209,7 +215,7 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
         &host,
         METHOD_FILES_LIST_REFERENCES,
         &GetFileArgs {
-            full_file_name: "/work/top.oam".into(),
+            full_file_name: top_file.into(),
         },
     );
     let first_ref = file_refs.references.unwrap()[0].full_file_name.clone();
@@ -217,7 +223,7 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
         &host,
         METHOD_FILES_REPLACE_REFERENCE,
         &ReplaceFileReferenceArgs {
-            full_file_name: "/work/top.oam".into(),
+            full_file_name: top_file.into(),
             requested_name: first_ref,
             new_file_name: "/work/part_copy.opt".into(),
         },

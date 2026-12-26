@@ -262,7 +262,8 @@ fn loopback_tcp_io() -> crate::driver_transport::TransportIo {
 fn spawn_stdin_blocking_process() -> (crate::driver::AppProcess, std::process::ChildStdin) {
     use crate::driver::{AppProcess, LaunchMode};
     use std::process::{Command, Stdio};
-    let prog = if cfg!(windows) { "more" } else { "cat" };
+    // Windows adds only `.exe` to a name, and `more` is a `.com` file.
+    let prog = if cfg!(windows) { "more.com" } else { "cat" };
     let mut child = Command::new(prog)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())

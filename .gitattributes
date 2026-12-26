@@ -1,3 +1,6 @@
 # Keep pinned BDD snapshot manifests byte-identical across Windows and Unix checkouts.
 test-utilities/benchmarks/scenario-snapshots/*.json text eol=lf
 test-utilities/benchmarks/scenario-snapshots/*.bundle binary
+# Tests read these files as text and look for line ends; a Windows checkout made CRLF of them.
+*.rs text eol=lf
+*.yml text eol=lf

@@ -2,7 +2,7 @@
 //! Copy Components and Mirror Components write new component files and place them (#4433).
 
 use crate::{
-    host_caller::call,
+    host_caller::{call, kept_path},
     mass_rollup_host::{at_x, create_block_part, create_document, place},
     seq_guids::SeqGuids,
 };
@@ -82,7 +82,7 @@ fn a_copy_uses_its_own_file_at_the_new_place() {
     );
     let document = |id| bench.ws.document_of_component(id).unwrap().unwrap();
     let path = bench.ws.document(document(placed[0])).unwrap().path();
-    assert_eq!(path, Some(Path::new("/parts/Block_CPY.opd")));
+    assert_eq!(path, Some(Path::new(&kept_path("/parts/Block_CPY.opd"))));
     assert_ne!(document(placed[0]), document(bench.block));
     assert_eq!(bench.ws.active_document_id(), Some(bench.top));
 }

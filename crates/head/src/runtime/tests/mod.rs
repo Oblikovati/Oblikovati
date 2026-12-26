@@ -131,6 +131,15 @@ use std::sync::{Mutex, MutexGuard};
 
 static GUI_CONTEXT_LOCK: Mutex<()> = Mutex::new(());
 
+/// The name under which a document in memory keeps `path`; on Windows these files are on `C:`.
+pub(super) fn kept_path(path: &str) -> String {
+    if cfg!(windows) {
+        format!("C:{}", path.replace('/', r"\"))
+    } else {
+        path.to_owned()
+    }
+}
+
 pub(super) fn lock_gui_runtime() -> MutexGuard<'static, ()> {
     GUI_CONTEXT_LOCK.lock().unwrap_or_else(|e| e.into_inner())
 }

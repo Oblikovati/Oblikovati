@@ -3,7 +3,7 @@
 //! `Assembly.Place` relinks cross-document references.
 
 use crate::{
-    host_caller::{call, call_err},
+    host_caller::{call, call_err, kept_path},
     seq_guids::SeqGuids,
 };
 use oblikovati_api::wire::{METHOD_ASSEMBLY_PLACE, METHOD_ASSEMBLY_REPLACE};
@@ -166,7 +166,7 @@ fn assembly_place_opens_evaluates_and_persists_durable_part_path() {
     let asm = new_asm(&mut ws, &mut guids);
     place_path(&mut ws, "/mem/a.opd");
     assert_eq!(ws.active_document_id(), Some(asm));
-    assert_eq!(first_component(&ws, asm), "/mem/a.opd");
+    assert_eq!(first_component(&ws, asm), kept_path("/mem/a.opd"));
     assert_eq!(ws.evaluate_assembly(asm).unwrap().occurrences().len(), 1);
 }
 
@@ -178,7 +178,7 @@ fn assembly_replace_resolves_open_component_file_path_and_relinks() {
     let asm = new_asm(&mut ws, &mut guids);
     place_path(&mut ws, "/mem/a.opd");
     replace_occ_path(&mut ws, asm, "/mem/b.opd");
-    assert_eq!(first_component(&ws, asm), "/mem/b.opd");
+    assert_eq!(first_component(&ws, asm), kept_path("/mem/b.opd"));
     assert!(has_dep(&ws, open_b, asm));
     assert_eq!(ws.evaluate_assembly(asm).unwrap().occurrences().len(), 1);
 }
@@ -250,8 +250,9 @@ fn command_repl_place_ground_and_replace_accept_paths_and_commit() {
     );
     let cmd = format!("REPLACE {} /mem/b.opd DONE", first_occ_id(&ws, asm));
     assert!(ws.submit_command_line(&cmd).error.is_empty());
+    assert_eq!(first_component(&ws, asm), kept_path("/mem/b.opd"));
     let doc = ws.document(asm).unwrap().as_assembly().unwrap().document();
-    assert!(doc.occurrences()[0].grounded && doc.occurrences()[0].component == "/mem/b.opd");
+    assert!(doc.occurrences()[0].grounded);
 }
 
 fn save_asm_with_ref(
@@ -333,6 +334,6 @@ fn wire_place_and_replace_persist_durable_paths_and_reject_invalid_or_cyclic() {
             json!({"id": occ_id, "document": p2.raw()}),
         );
     }
-    assert_eq!(first_component(&ws, asm), "/w/p2.opd");
+    assert_eq!(first_component(&ws, asm), kept_path("/w/p2.opd"));
     assert!(ws.dependencies().part_snapshot(p2).is_some());
 }

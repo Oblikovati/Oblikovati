@@ -55,9 +55,10 @@ fn a_saved_file_is_recent_and_the_options_file_keeps_it() {
     rt.handle_shell_action(&GuiShellAction::NewPart);
     save_as(&mut rt, "/work/first.opd");
     save_as(&mut rt, "/work/second.opd");
-    assert_eq!(recent_paths(&rt), ["/work/second.opd", "/work/first.opd"]);
+    let [first, second] = ["/work/first.opd", "/work/second.opd"].map(kept_path);
+    assert_eq!(recent_paths(&rt), [second.as_str(), &first]);
     let pin = GuiRecentAction::SetPinned {
-        path: "/work/first.opd".into(),
+        path: first.clone(),
         pinned: true,
     };
     rt.handle_shell_action(&GuiShellAction::Recent(pin));
@@ -66,8 +67,8 @@ fn a_saved_file_is_recent_and_the_options_file_keeps_it() {
         .with_prompt_prefs_path(Some(options.clone()))
         .unwrap();
     rt.handle_shell_action(&GuiShellAction::Recent(GuiRecentAction::ClearUnpinned));
-    assert_eq!(recent_paths(&rt), ["/work/first.opd"]);
-    let remove = GuiRecentAction::Remove("/work/first.opd".into());
+    assert_eq!(recent_paths(&rt), [first.as_str()]);
+    let remove = GuiRecentAction::Remove(first);
     rt.handle_shell_action(&GuiShellAction::Recent(remove));
     assert!(recent_paths(&rt).is_empty());
     let kept = std::fs::read_to_string(options).unwrap();
@@ -106,7 +107,10 @@ fn a_folder_and_a_web_page_open_with_the_desktop() {
     rt.handle_shell_action(&GuiShellAction::OpenDocumentFolder(id));
     let page = "https://example.com";
     rt.handle_shell_action(&GuiShellAction::OpenTeamWebInBrowser(page));
-    assert_eq!(*opener.0.lock().unwrap(), ["/work", page]);
+    assert_eq!(
+        *opener.0.lock().unwrap(),
+        [kept_path("/work").as_str(), page]
+    );
 }
 
 #[test]

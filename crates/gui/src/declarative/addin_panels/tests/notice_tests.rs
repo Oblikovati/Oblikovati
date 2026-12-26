@@ -152,8 +152,10 @@ fn file_dialog(save: bool, filter: &str) -> AddInPanelSpecs {
 }
 
 fn chosen(paths: &[&str]) -> Vec<DeclarativeGuiEvent> {
-    let folder = env!("CARGO_MANIFEST_DIR");
-    let paths = paths.iter().map(|name| format!("{folder}/{name}"));
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let paths = paths
+        .iter()
+        .map(|name| folder.join(name).display().to_string());
     did(AddInPanelEvent::FilesChosen {
         dialog: "f".into(),
         paths: paths.collect(),

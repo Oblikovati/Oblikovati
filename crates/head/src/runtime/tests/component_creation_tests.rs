@@ -99,7 +99,8 @@ fn a_component_waits_for_its_plane_and_then_is_edited_on_it() {
     click_plane(&mut desktop, OriginItem::XzPlane);
     assert_eq!(front(&desktop), "Cover");
     let cover = desktop.workspace.active_document().unwrap();
-    assert_eq!(cover.path().unwrap().to_str(), Some("/parts/Cover.opd"));
+    let file = cover.path().unwrap().display().to_string();
+    assert_eq!(file, kept_path("/parts/Cover.opd"));
     desktop.start_command("Assembly.Return").unwrap();
     let placed = components(&mut desktop);
     assert_eq!(placed[0]["name"], "Cover:1");
@@ -182,7 +183,8 @@ fn a_taken_name_keeps_the_window_open_with_the_cause() {
     );
     let window = desktop.build_frame_commands().component_creation.unwrap();
     let refusal = window.refusal.unwrap();
-    assert!(refusal.contains("/parts/Cover.opd"), "{refusal}");
+    let taken = Path::new("/parts").join("Cover.opd");
+    assert!(refusal.contains(&*taken.to_string_lossy()), "{refusal}");
     assert!(window.taken_names.contains(&"Cover:1".to_owned()));
 }
 

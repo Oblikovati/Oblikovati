@@ -2,7 +2,7 @@
 //! Linked parameter tables and Derived Parts follow the open source document (#4424, #4425).
 
 use crate::{
-    host_caller::{call, call_err},
+    host_caller::{call, call_err, kept_path},
     mass_rollup_host::{create_block_part, create_document},
     seq_guids::SeqGuids,
 };
@@ -133,7 +133,10 @@ fn a_link_follows_the_first_save_and_reads_the_source_when_the_document_opens() 
         let (gear, case) = gear_and_case(&host);
         link(&host, "Gear", &["module"]);
         save_as(&host, gear, "/parts/gear.opd");
-        assert_eq!(tables(&host)[0]["sourceDocument"], "/parts/gear.opd");
+        assert_eq!(
+            tables(&host)[0]["sourceDocument"],
+            kept_path("/parts/gear.opd")
+        );
         save_as(&host, case, "/parts/case.opd");
         activate(&host, gear);
         set(&host, METHOD_PARAMETERS_SET, "module", "4 mm");
