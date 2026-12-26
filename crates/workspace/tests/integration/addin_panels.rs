@@ -112,6 +112,55 @@ fn a_refused_patch_changes_nothing() {
     assert_eq!(value(&mut ws), "new");
 }
 
+#[test]
+fn a_partial_patch_validates_merged_plot_and_canvas_controls() {
+    let mut ws = workspace();
+    let plot = json!({"title": "Force", "series": [{"id": "s", "x": [1, 2], "y": [3, 4]}]});
+    let canvas = json!({"kind": "scalarGrid", "width": 1, "height": 1, "scalars": [0.5]});
+    set_window(
+        &mut ws,
+        json!([
+            {"id": "plot", "kind": 19, "plot": plot},
+            {"id": "grid", "kind": 20, "canvas": canvas},
+        ]),
+    );
+    let bad_plot = json!({"title": "Force", "series": [{"id": "s", "x": [1, 2], "y": [3]}]});
+    let args = json!({"windowId": "win", "controls": [{"id": "plot", "plot": bad_plot}]});
+    let err = refused(&mut ws, METHOD_DOCKABLE_WINDOWS_PATCH_CONTROLS, args);
+    assert!(err.contains("expected the same number"), "{err}");
+
+    let bad_keys = json!({"title": "Force", "series": [{"id": "s", "x": [1, 2], "y": [3, 4], "keys": ["only-one"]}]});
+    let args = json!({"windowId": "win", "controls": [{"id": "plot", "plot": bad_keys}]});
+    let err = refused(&mut ws, METHOD_DOCKABLE_WINDOWS_PATCH_CONTROLS, args);
+    assert!(err.contains("got 1 keys for 2 points"), "{err}");
+
+    let bad_canvas = json!({"kind": "scalarGrid", "width": 2, "height": 2, "scalars": [0.5]});
+    let args = json!({"windowId": "win", "controls": [{"id": "grid", "canvas": bad_canvas}]});
+    let err = refused(&mut ws, METHOD_DOCKABLE_WINDOWS_PATCH_CONTROLS, args);
+    assert!(err.contains("expected one scalar for each cell"), "{err}");
+
+    let kept = shown(&mut ws).windows[0].controls.clone().unwrap();
+    assert_eq!(
+        kept[0].plot.as_deref().unwrap().series.as_ref().unwrap()[0]
+            .y
+            .as_ref()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(
+        kept[1]
+            .canvas
+            .as_deref()
+            .unwrap()
+            .scalars
+            .as_ref()
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
 /// The window and the other controls are the same as before, also inside of a group.
 #[test]
 fn a_patch_changes_only_the_named_controls() {

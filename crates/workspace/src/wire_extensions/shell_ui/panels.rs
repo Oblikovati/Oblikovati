@@ -219,7 +219,6 @@ impl PanelStore {
         let method = METHOD_DOCKABLE_WINDOWS_PATCH_CONTROLS;
         let args: PatchDockableWindowControlsArgs = decode(method, request)?;
         let patches = args.controls.unwrap_or_default();
-        check_controls(method, Some(&patches))?;
         let given =
             GivenFields::read(request).map_err(|cause| Error(format!("{method}: {cause}")))?;
         let window = named(&mut self.specs.windows, method, &args.window_id)?;
@@ -227,6 +226,7 @@ impl PanelStore {
         let mut controls = window.controls.clone().unwrap_or_default();
         patch_controls(&mut controls, &patches, &given)
             .map_err(|cause| Error(format!("{method}: window {:?}: {cause}", args.window_id)))?;
+        check_controls(method, Some(&controls))?;
         window.controls = Some(controls);
         Ok(())
     }
