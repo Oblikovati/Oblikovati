@@ -244,10 +244,12 @@ fn handle_edit(
     eval: &mut PartEvaluationService,
     request_json: &str,
 ) -> Result<String, DomainError> {
-    let req: EditFeatureArgs = decode_json(METHOD_FEATURES_EDIT, request_json)?;
+    let mut req: EditFeatureArgs = decode_json(METHOD_FEATURES_EDIT, request_json)?;
     require_non_empty_edit(&req)?;
     let id = FeatureId(req.id);
     let current = feature_def_clone(doc, id)?;
+    let slots = feature_scalars(doc, &current);
+    super::wire_helpers::normalize_edit_scalars(doc, &slots, &mut req)?;
     let updated = match source_files::edit(doc, eval, &current, &req) {
         Some(updated) => updated?,
         None => edit_with_slice(doc, eval, &current, &req)?,

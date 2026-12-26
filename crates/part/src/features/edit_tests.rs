@@ -411,6 +411,9 @@ fn feature_get_reports_non_empty_health_error_when_feature_fails_evaluation() {
     );
 }
 
+#[path = "edit_scalar_units_tests.rs"]
+mod scalar_units_tests;
+
 pub(super) fn xy(z: f64) -> SketchPlane {
     SketchPlane::new(
         [0.0, 0.0, z],
