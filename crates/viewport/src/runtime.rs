@@ -116,6 +116,11 @@ impl Viewport {
             .as_ref()
             .ok_or_else(|| format!("viewport {}: expected a live view", self.id))
     }
+    fn live_mut(&mut self) -> Result<&mut RenderView, String> {
+        let id = self.id;
+        let view = self.render.as_mut();
+        view.ok_or_else(|| format!("viewport {id}: expected a live view"))
+    }
     fn generations(&self) -> [u64; 4] {
         [self.scene, self.camera, self.surface, self.overlay]
     }
@@ -133,19 +138,15 @@ impl Viewport {
             return Ok(false);
         }
         let next = next_generation(self.scene)?;
-        self.render
-            .as_mut()
-            .expect("live view")
-            .set_background(background)?;
+        self.live_mut()?.set_background(background)?;
         self.scene = next;
         self.completed = None;
         Ok(true)
     }
     /// Replace validated presentation inputs; example: `viewport.submit(&scene)?`.
     pub fn submit(&mut self, scene: &ViewportScene) -> Result<(), String> {
-        self.live()?;
         let next = next_generation(self.scene)?;
-        self.render.as_mut().expect("live view").submit(scene)?;
+        self.live_mut()?.submit(scene)?;
         self.scene = next;
         self.completed = None;
         Ok(())
@@ -157,10 +158,7 @@ impl Viewport {
         let next = next_generation(self.camera)?;
         let extent = self.extent;
         self.projection_cache.get_mut().clear();
-        self.render
-            .as_mut()
-            .expect("live view")
-            .camera(camera, extent)?;
+        self.live_mut()?.camera(camera, extent)?;
         self.camera = next;
         self.completed = None;
         Ok(())

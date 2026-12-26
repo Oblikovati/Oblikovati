@@ -41,7 +41,7 @@ impl Viewport {
         self.live()?;
         self.refresh_extent()?;
         let next = next_generation(self.overlay)?;
-        if !replace(self.render.as_mut().expect("live view"))? {
+        if !replace(self.live_mut()?)? {
             return Ok(false);
         }
         self.overlay = next;
