@@ -9,7 +9,7 @@ use super::{
     unify_shell_normals, untrim_surface,
 };
 use crate::surfacing::curves::NurbsCurve3D;
-use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, primitive_plane};
+use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, primitive_plane, primitive_sphere};
 use crate::surfacing::symmetry::SurfaceBoundaryEdge;
 use crate::vec3;
 
@@ -80,6 +80,23 @@ fn project_curve_normal_and_vector_produce_verified_cos() {
 
     let body = cos_ray.to_brep_body_with_patch(&patch);
     assert_eq!(body.faces[0].curves_on_surface.len(), 1);
+}
+
+/// A line through a sphere meets it two times at the same distance from the line. On Windows,
+/// rounding put the curve on the far side.
+#[test]
+fn a_projection_takes_the_side_nearest_to_the_curve() {
+    let sphere = primitive_sphere([0.0; 3], 5.0).expect("sphere");
+    for (height, along) in [(8.0, 1.0), (8.0, -1.0), (-8.0, 1.0), (-8.0, -1.0)] {
+        let ends = vec![[1.0, 1.0, height], [2.0, 3.0, height]];
+        let curve = NurbsCurve3D::from_cvs(1, ends, None).expect("line");
+        let cos = project_curve_onto_surface(&curve, &sphere, Some([0.0, 0.0, along])).unwrap();
+        for step in 0..=8 {
+            let [u, v] = cos.eval(f64::from(step) / 8.0);
+            let point = sphere.eval(u, v);
+            assert!(point[2] * height > 0.0, "{point:?} for z = {height}");
+        }
+    }
 }
 
 #[test]
