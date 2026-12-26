@@ -204,10 +204,15 @@ fn ci_native_requires_pinned_scenarios_and_forwards_partition() {
         calls: RefCell::new(Vec::new()),
         envs: RefCell::new(Vec::new()),
     };
-    run_workspace_ci_with_partition(&runner, dir.path(), Some("hash:2/4")).unwrap();
+    let here = LiveScenarios::Here;
+    run_workspace_ci_with_partition(&runner, dir.path(), Some("hash:2/4"), here).unwrap();
+    let linux = LiveScenarios::InTheLinuxShards;
+    run_workspace_ci_with_partition(&runner, dir.path(), None, linux).unwrap();
     let calls = runner.calls.borrow();
     let envs = runner.envs.borrow();
     assert!(!calls[0].contains(&"--exclude".to_owned()));
+    assert!(!calls[0].contains(&"-E".to_owned()));
     assert!(calls[0].contains(&"--partition=hash:2/4".to_owned()));
+    assert!(calls[1].ends_with(&["-E".into(), WITHOUT_SCENARIO_GROUPS.into()]));
     assert_eq!(envs[0], vec![("OBK_BDD_REQUIRE_PINNED".into(), "1".into())]);
 }
