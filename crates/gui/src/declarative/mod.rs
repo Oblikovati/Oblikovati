@@ -5,6 +5,7 @@
 //! declarative Ribbon / Quick Access Toolbar / Marking Menu / Customize views,
 //! and unified Model Browser feature editing.
 
+pub(crate) mod accessible_values;
 pub(crate) mod addin_menu;
 mod addin_panels;
 mod assembly_feature_specs;

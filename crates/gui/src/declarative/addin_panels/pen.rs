@@ -158,7 +158,7 @@ impl PanelPen<'_> {
             true => &control.id,
             false => &control.text,
         };
-        crate::accessibility::record_last_value(self.ui, role, name, shown, true);
+        crate::declarative::accessible_values::record_last_value(self.ui, role, name, shown, true);
         if self.ui.is_item_active() || self.ui.is_item_focused() {
             self.drafts.focused = Some(self.at(control));
         }

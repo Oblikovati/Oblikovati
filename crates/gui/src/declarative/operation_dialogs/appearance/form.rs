@@ -3,9 +3,10 @@
 
 use super::{number_field, picture, types::GuiAppearanceAction};
 use crate::GuiAccessibleRole as Role;
-use crate::accessibility::{name_hidden_caption, record_last_item, record_last_value};
+use crate::accessibility::record_last_item;
 use crate::accessible_controls::AccessibleControls;
 use crate::application::model_browser::color_dialog::{ColorAnswer, ColorDialog, TITLE};
+use crate::declarative::accessible_values::{name_hidden_caption, record_last_value};
 use imgui::{Condition, Ui, WindowFlags};
 use oblikovati_command_core::{SurfaceControl, SurfaceField, SurfaceSection, SurfaceValue};
 use std::collections::BTreeMap;

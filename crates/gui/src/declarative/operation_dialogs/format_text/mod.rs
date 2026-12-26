@@ -265,7 +265,13 @@ fn styled_piece(ui: &Ui, piece: &str, run: &GuiTextRun) {
     let _face = face.map(|face| ui.push_font(face));
     ui.plain_text(piece);
     let style = style_name(run.bold, run.italic);
-    crate::accessibility::record_last_value(ui, Role::StaticText, piece, style, true);
+    crate::declarative::accessible_values::record_last_value(
+        ui,
+        Role::StaticText,
+        piece,
+        style,
+        true,
+    );
 }
 
 /// The name of a style for a reader that cannot see the letters.

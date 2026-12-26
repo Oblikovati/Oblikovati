@@ -5,9 +5,10 @@
 use crate::accessible_controls::AccessibleControls;
 use crate::{
     GuiAccessibleRole, GuiDrawingSheetAction as Sheet, GuiShellAction,
-    accessibility::{menu_item, menu_item_checked, menu_item_enabled, record_last_item_checked},
+    accessibility::{menu_item, menu_item_enabled, record_last_item_checked},
     application::workspace_layout::browser_view::BrowserView,
     browser::browser_art::{prefix, tree_label_anchor},
+    declarative::accessible_values::menu_item_checked,
     declarative::view_models::drawing::{
         GuiDrawingBaseViewDefinition as ViewRow, GuiDrawingSheetRecipe,
     },

@@ -174,7 +174,7 @@ fn draw_selector(
     });
     let clicked = ui.push_button(format!("{label}: {range}##sel-{id}"));
     let role = crate::GuiAccessibleRole::Button;
-    crate::accessibility::record_last_value(ui, role, label, &range, true);
+    crate::declarative::accessible_values::record_last_value(ui, role, label, &range, true);
     if clicked {
         *active_selector = Some(id.to_owned());
         events.push(PropertyPanelEvent::SelectorActivated {

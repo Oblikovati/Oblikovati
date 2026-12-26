@@ -102,7 +102,8 @@ impl RibbonCustomization {
             }
             let _id = ui.push_id(format!("custom-command-{index}"));
             let label = command_label(entry, normal);
-            let _name = crate::accessibility::name_hidden_caption(entry.command.label());
+            let _name =
+                crate::declarative::accessible_values::name_hidden_caption(entry.command.label());
             let size = if normal {
                 normal_size(entry)
             } else {

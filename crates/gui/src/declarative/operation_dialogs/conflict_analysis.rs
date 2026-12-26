@@ -127,7 +127,7 @@ fn relationship(ui: &Ui, name: &str, is_broken: bool) {
     drop(red);
     let state = if is_broken { "conflict" } else { "" };
     let role = crate::GuiAccessibleRole::TreeItem;
-    crate::accessibility::record_last_value(ui, role, name, state, true);
+    crate::declarative::accessible_values::record_last_value(ui, role, name, state, true);
 }
 
 fn options(ui: &Ui, choices: &mut GuiAnalysisChoices) {

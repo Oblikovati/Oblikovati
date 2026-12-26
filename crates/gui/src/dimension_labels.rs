@@ -109,7 +109,7 @@ pub(crate) fn draw_dimension_labels(
         let top_left = std::array::from_fn(|axis| position.center[axis] - position.size[axis] / 2.);
         let lower = std::array::from_fn(|axis| top_left[axis] + position.size[axis] + 2.);
         let bounds = [top_left[0] - 2., top_left[1] - 2., lower[0], lower[1]];
-        crate::accessibility::record_annotation(
+        crate::declarative::accessible_values::record_annotation(
             &label.text,
             &label.caption(),
             bounds,

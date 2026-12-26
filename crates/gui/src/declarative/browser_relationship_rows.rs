@@ -32,7 +32,7 @@ impl ComponentRows<'_> {
         let node = self.ui.tree_node_config(shown_text(row));
         drop(node.leaf(true).push());
         drop(style);
-        crate::accessibility::record_last_value(
+        crate::declarative::accessible_values::record_last_value(
             self.ui,
             GuiAccessibleRole::TreeItem,
             &row.name,

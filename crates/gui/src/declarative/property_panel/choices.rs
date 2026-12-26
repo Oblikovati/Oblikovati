@@ -58,7 +58,7 @@ fn draw_row(
     ui.plain_text(label);
     // The value of the row is on its label: a list has it, too.
     let role = crate::GuiAccessibleRole::StaticText;
-    crate::accessibility::record_last_value(ui, role, label, selected, true);
+    crate::declarative::accessible_values::record_last_value(ui, role, label, selected, true);
     draw_style_menu(ui, (id, label), style, events);
     let mut picked = None;
     for (at, option) in options.iter().enumerate() {

@@ -4,9 +4,9 @@
 //! A raw `Ui` control draws only pixels: nothing outside the window knows its name or state.
 
 use crate::GuiAccessibleRole as Role;
-use crate::accessibility::{
-    ShownValue, record_input, record_last_item, record_last_item_checked, record_menu,
-    record_modal, record_tip, record_value,
+use crate::accessibility::{record_input, record_last_item, record_last_item_checked};
+use crate::declarative::accessible_values::{
+    ShownValue, record_menu, record_modal, record_tip, record_value,
 };
 use crate::widget_abi::window_draw_clip;
 use imgui::{
