@@ -170,41 +170,59 @@ fn structure_name(stored: &str) -> String {
     first.into_iter().chain(letters).collect()
 }
 
+type OccPath = Vec<(u64, u64, usize)>;
+
 /// Each switch of the menu, its present value, and the choice that changes it.
 fn switches(row: &GuiBrowserOccurrence) -> [(&'static str, bool, GuiBrowserChoice); 4] {
     let p = || row.path.clone();
     [
-        (
-            "Visibility",
-            !row.hidden,
-            GuiBrowserChoice::SetOccurrenceVisible {
-                path: p(),
-                visible: row.hidden,
-            },
-        ),
-        (
-            "Enabled",
-            !row.disabled,
-            GuiBrowserChoice::SetOccurrenceEnabled {
-                path: p(),
-                enabled: row.disabled,
-            },
-        ),
-        (
-            "Grounded",
-            row.grounded,
-            GuiBrowserChoice::SetOccurrenceGrounded {
-                path: p(),
-                grounded: !row.grounded,
-            },
-        ),
-        (
-            "Suppress",
-            row.suppressed,
-            GuiBrowserChoice::SetOccurrenceSuppressed {
-                path: p(),
-                suppressed: !row.suppressed,
-            },
-        ),
+        switch_visible(p(), row.hidden),
+        switch_enabled(p(), row.disabled),
+        switch_grounded(p(), row.grounded),
+        switch_suppressed(p(), row.suppressed),
     ]
+}
+
+fn switch_visible(path: OccPath, hidden: bool) -> (&'static str, bool, GuiBrowserChoice) {
+    (
+        "Visibility",
+        !hidden,
+        GuiBrowserChoice::SetOccurrenceVisible {
+            path,
+            visible: hidden,
+        },
+    )
+}
+
+fn switch_enabled(path: OccPath, disabled: bool) -> (&'static str, bool, GuiBrowserChoice) {
+    (
+        "Enabled",
+        !disabled,
+        GuiBrowserChoice::SetOccurrenceEnabled {
+            path,
+            enabled: disabled,
+        },
+    )
+}
+
+fn switch_grounded(path: OccPath, grounded: bool) -> (&'static str, bool, GuiBrowserChoice) {
+    (
+        "Grounded",
+        grounded,
+        GuiBrowserChoice::SetOccurrenceGrounded {
+            path,
+            grounded: !grounded,
+        },
+    )
+}
+
+fn switch_suppressed(path: OccPath, suppressed: bool) -> (&'static str, bool, GuiBrowserChoice) {
+    (
+        "Suppress",
+        suppressed,
+        GuiBrowserChoice::SetOccurrenceSuppressed {
+            path,
+            suppressed: !suppressed,
+        },
+    )
 }

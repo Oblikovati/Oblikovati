@@ -218,12 +218,22 @@ fn draw_end_value(
     let kept = kept_or_zero(&range.kept[index], rows.zero);
     let value = range.end_mut(index);
     let is_active = has_motion && value.is_some();
+    draw_end_input(ui, rows.caption, caption, kept, (is_active, value));
+}
+
+fn draw_end_input(
+    ui: &Ui,
+    row_caption: &str,
+    caption: &str,
+    kept: String,
+    (is_active, value): (bool, &mut Option<String>),
+) {
     let _disabled = ui.begin_disabled(!is_active);
     let mut text = value.clone().unwrap_or(kept);
     let changed = ui
         .input_text(format!("##{caption}-value"), &mut text)
         .build();
-    record_input(ui, &format!("{} {caption}", rows.caption), &text, is_active);
+    record_input(ui, &format!("{row_caption} {caption}"), &text, is_active);
     if changed && is_active {
         *value = Some(text);
     }

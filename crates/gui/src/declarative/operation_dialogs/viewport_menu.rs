@@ -193,13 +193,23 @@ fn draw_popup(
         ui.close_current_popup();
         return false;
     };
+    draw_popup_body(ui, state, menu, look, actions);
+    true
+}
+
+fn draw_popup_body(
+    ui: &Ui,
+    state: &GuiCommandState,
+    menu: &GuiViewportMenu,
+    look: &ViewportMenuLook<'_>,
+    actions: &mut Vec<GuiShellAction>,
+) {
     if shows_sectors(menu, look) {
         draw_sectors(ui, state, menu, look, actions);
     }
-    menu.rows
-        .iter()
-        .for_each(|r| draw_row(ui, state, r, actions));
-    true
+    for row in &menu.rows {
+        draw_row(ui, state, row, actions);
+    }
 }
 
 /// The classic menu is a list, thus it has no directions.

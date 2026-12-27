@@ -161,14 +161,24 @@ impl<'a> SelectorField<'a> {
         else {
             return None;
         };
-        let field = Self {
+        Some((
+            Self::new(id, label, (*kind, *min_count, *max_count)),
+            selected_count,
+        ))
+    }
+
+    fn new(
+        id: &'a str,
+        label: &'a str,
+        (kind, min_count, max_count): (SelectorKind, usize, Option<usize>),
+    ) -> Self {
+        Self {
             id,
             label,
-            kind: *kind,
-            min_count: *min_count,
-            max_count: *max_count,
-        };
-        Some((field, selected_count))
+            kind,
+            min_count,
+            max_count,
+        }
     }
 
     fn draw(
@@ -230,27 +240,24 @@ pub(super) fn draw_lifecycle_actions(
     let valid = !diagnostics.iter().any(|d| d.severity == Severity::Error);
     let can_ok = spec.actions.can_ok && valid;
     events.retain(|event| can_ok || *event != PropertyPanelEvent::Confirm);
+    draw_lifecycle_buttons(ui, spec, (can_ok, spec.actions.can_apply && valid), events);
+}
+
+fn draw_lifecycle_buttons(
+    ui: &Ui,
+    spec: &PropertyPanelSpec,
+    (can_ok, can_apply): (bool, bool),
+    events: &mut Vec<PropertyPanelEvent>,
+) {
     let ok = format!("{}##panel-ok", spec.actions.ok_label);
     let cancel = format!("{}##panel-cancel", spec.actions.cancel_label);
-    let buttons = [
-        (ok.as_str(), can_ok, PropertyPanelEvent::Ok),
-        (
-            "Apply##panel-apply",
-            spec.actions.can_apply && valid,
-            PropertyPanelEvent::Apply,
-        ),
-        (
-            cancel.as_str(),
-            spec.actions.can_cancel,
-            PropertyPanelEvent::Cancel,
-        ),
-    ];
-    for (idx, (label, enabled, event)) in buttons.into_iter().enumerate() {
-        if idx > 0 {
-            ui.same_line();
-        }
-        draw_action_button(ui, label, enabled, event, events);
-    }
+    draw_action_button(ui, &ok, can_ok, PropertyPanelEvent::Ok, events);
+    ui.same_line();
+    let apply_ev = PropertyPanelEvent::Apply;
+    draw_action_button(ui, "Apply##panel-apply", can_apply, apply_ev, events);
+    ui.same_line();
+    let cancel_ev = PropertyPanelEvent::Cancel;
+    draw_action_button(ui, &cancel, spec.actions.can_cancel, cancel_ev, events);
 }
 
 fn draw_action_button(

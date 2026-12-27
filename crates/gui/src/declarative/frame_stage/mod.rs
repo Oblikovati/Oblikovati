@@ -141,6 +141,7 @@ impl FrameStage<'_> {
         earlier: EarlierState,
         context: Option<&crate::DeclarativeFrameContext<'_>>,
     ) -> Result<DrawnShell, String> {
+        self.ribbon.panels.command_panel = self.surfaces.property_panel.bounds();
         let band_height = self.draw_ribbon(context);
         self.follow_tool_windows(start.was_open);
         let (window_action, window_controls) = self.draw_window_frame();

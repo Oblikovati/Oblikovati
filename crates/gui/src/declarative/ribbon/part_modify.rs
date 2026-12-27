@@ -37,21 +37,29 @@ fn draw_primary_modify_buttons(
     owners: &RibbonPanelOwners<'_>,
     large_shell: bool,
 ) {
-    let icons = owners.icons;
-    let mut cmd = |cell, label, action| {
-        let size = muted_command_position(ui, origin, icons, cell);
-        icons.command_button(ui, label, action, state, size, actions);
-    };
-    cmd(0, "Hole", GuiShellAction::Command("Modify.Hole"));
+    let ctx = (ui, origin, state, owners.icons);
+    let hole = GuiShellAction::Command("Modify.Hole");
+    draw_modify_cell(ctx, (0, "Hole", hole), actions);
     if owners.tips.hole {
         ribbon_key_tips::badge(ui, "HO");
     }
-    cmd(1, "Fillet", GuiShellAction::OpenFillet);
-    cmd(
-        if large_shell { 4 } else { 2 },
-        "Chamfer",
-        GuiShellAction::OpenChamfer,
-    );
+    draw_modify_cell(ctx, (1, "Fillet", GuiShellAction::OpenFillet), actions);
+    let cell = if large_shell { 4 } else { 2 };
+    draw_modify_cell(ctx, (cell, "Chamfer", GuiShellAction::OpenChamfer), actions);
+}
+
+fn draw_modify_cell(
+    (ui, origin, state, icons): (
+        &Ui,
+        [f32; 2],
+        &GuiCommandState,
+        &crate::icons::GuiRibbonIcons,
+    ),
+    (cell, label, action): (usize, &str, GuiShellAction),
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let size = muted_command_position(ui, origin, icons, cell);
+    icons.command_button(ui, label, action, state, size, actions);
 }
 
 fn shell_button(

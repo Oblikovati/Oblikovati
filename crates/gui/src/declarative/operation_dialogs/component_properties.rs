@@ -182,30 +182,44 @@ fn occurrence_page(ui: &Ui, shown: &GuiComponentProperties) -> Option<GuiBrowser
 }
 
 fn display_switches(ui: &Ui, shown: &GuiComponentProperties) -> Option<GuiBrowserChoice> {
-    use GuiBrowserChoice as C;
-    let can = !shown.is_virtual;
-    let mut change = None;
-    let (mut vis, mut en, mut gnd) = (shown.visible, shown.enabled, shown.grounded);
-    let path = || shown.path.clone();
-    if crate::accessibility::checkbox(ui, "Visible", &mut vis, can) {
-        change = Some(C::SetOccurrenceVisible {
-            path: path(),
-            visible: vis,
-        });
+    let (can, p) = (!shown.is_virtual, &shown.path);
+    let vis = switch_box(ui, "Visible", shown.visible, can, |v| visible_choice(p, v));
+    let en = switch_box(ui, "Enabled", shown.enabled, can, |e| enabled_choice(p, e));
+    let gnd = switch_box(ui, "Grounded", shown.grounded, can, |g| {
+        grounded_choice(p, g)
+    });
+    gnd.or(en).or(vis)
+}
+
+fn visible_choice(path: &[(u64, u64, usize)], visible: bool) -> GuiBrowserChoice {
+    GuiBrowserChoice::SetOccurrenceVisible {
+        path: path.to_vec(),
+        visible,
     }
-    if crate::accessibility::checkbox(ui, "Enabled", &mut en, can) {
-        change = Some(C::SetOccurrenceEnabled {
-            path: path(),
-            enabled: en,
-        });
+}
+
+fn enabled_choice(path: &[(u64, u64, usize)], enabled: bool) -> GuiBrowserChoice {
+    GuiBrowserChoice::SetOccurrenceEnabled {
+        path: path.to_vec(),
+        enabled,
     }
-    if crate::accessibility::checkbox(ui, "Grounded", &mut gnd, can) {
-        change = Some(C::SetOccurrenceGrounded {
-            path: path(),
-            grounded: gnd,
-        });
+}
+
+fn grounded_choice(path: &[(u64, u64, usize)], grounded: bool) -> GuiBrowserChoice {
+    GuiBrowserChoice::SetOccurrenceGrounded {
+        path: path.to_vec(),
+        grounded,
     }
-    change
+}
+
+fn switch_box(
+    ui: &Ui,
+    label: &str,
+    mut value: bool,
+    enabled: bool,
+    make: impl FnOnce(bool) -> GuiBrowserChoice,
+) -> Option<GuiBrowserChoice> {
+    crate::accessibility::checkbox(ui, label, &mut value, enabled).then(|| make(value))
 }
 
 /// A value that this window shows but does not change.

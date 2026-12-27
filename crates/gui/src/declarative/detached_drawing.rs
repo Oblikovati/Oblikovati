@@ -113,14 +113,23 @@ impl GuiDetachedDrawing {
         let told = begin_frame_capture();
         let properties = self.draw_ui(context, size, (state, row), &mut actions);
         let accessible_widgets = finish_frame_capture(told, [scale; 2]);
-        let draws = context.render();
-        properties?;
-        let draws = crate::snapshot::capture_frame(draws, window.extent, &self.resources)?;
+        let draws = self.finish_frame_draws(context, window.extent, properties)?;
         Ok(GuiDetachedDrawingFrame {
             draws,
             actions,
             accessible_widgets,
         })
+    }
+
+    fn finish_frame_draws(
+        &self,
+        context: &mut Context,
+        extent: [u32; 2],
+        properties: Result<(), String>,
+    ) -> Result<GuiFrame, String> {
+        let draws = context.render();
+        properties?;
+        crate::snapshot::capture_frame(draws, extent, &self.resources)
     }
 
     fn draw_ui(
@@ -153,12 +162,14 @@ impl GuiDetachedDrawing {
         self.sheet_view
             .show(ui, (sheet_area(ui, size), row.id), state, &mut on_sheet);
         if should_activate_detached(ui, state.document, row.id) {
-            on_sheet = vec![GuiShellAction::ActivateDocument(ActivateDocumentArgs {
-                id: row.id,
-            })];
+            on_sheet = vec![activate_detached(row.id)];
         }
         actions.extend(on_sheet);
     }
+}
+
+fn activate_detached(id: u64) -> GuiShellAction {
+    GuiShellAction::ActivateDocument(ActivateDocumentArgs { id })
 }
 
 impl Drop for GuiDetachedDrawing {

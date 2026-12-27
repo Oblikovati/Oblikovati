@@ -31,12 +31,21 @@ pub(crate) fn draw(
         return;
     };
     let middle = [(area.left + area.right) * 0.5, area.top + 24.0];
+    let doc = state.document.unwrap_or(0);
+    draw_select_other_window(ui, middle, (other, active, doc), actions);
+}
+
+fn draw_select_other_window(
+    ui: &Ui,
+    middle: [f32; 2],
+    (other, active, document): (&GuiPartSelectOther, &str, u64),
+    actions: &mut Vec<GuiShellAction>,
+) {
     ui.window(WINDOW)
         .position(middle, Condition::Always)
         .position_pivot([0.5, 0.0])
         .flags(SELECT_OTHER_FLAGS)
         .build(|| {
-            let document = state.document.unwrap_or(0);
             let choice = draw_choice(ui, other, active);
             actions.extend(choice.map(|choice| GuiShellAction::BrowserChoice { document, choice }));
         });

@@ -208,6 +208,14 @@ fn draw_policies(ui: &Ui, status: GuiSketchMoveStatus, actions: &mut Vec<GuiShel
         &GuiSketchMoveGeomPolicy::ALL,
         GuiSketchMoveGeomPolicy::label,
     );
+    push_policy_changes(dim, geom, actions);
+}
+
+fn push_policy_changes(
+    dim: Option<GuiSketchMoveDimPolicy>,
+    geom: Option<GuiSketchMoveGeomPolicy>,
+    actions: &mut Vec<GuiShellAction>,
+) {
     actions.extend(dim.map(|p| GuiShellAction::SketchMove(GuiSketchMoveAction::SetDimPolicy(p))));
     actions.extend(geom.map(|p| GuiShellAction::SketchMove(GuiSketchMoveAction::SetGeomPolicy(p))));
 }

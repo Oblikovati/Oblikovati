@@ -60,19 +60,22 @@ impl PlaceComponentUi {
             self.chooser = None;
             return;
         }
+        self.ensure_chooser_open(ui);
+        center_dialog(ui, SIZE);
+        if let Some(_window) = ui.modal_dialog(WINDOW) {
+            let answer = self
+                .chooser
+                .as_mut()
+                .and_then(|c| c.contents(ui, state, actions));
+            actions.extend(answer.map(GuiShellAction::Placement));
+        }
+    }
+
+    fn ensure_chooser_open(&mut self, ui: &Ui) {
         if self.chooser.is_none() {
             self.chooser = Some(Chooser::new());
             ui.open_popup(WINDOW);
         }
-        center_dialog(ui, SIZE);
-        let Some(_window) = ui.modal_dialog(WINDOW) else {
-            return;
-        };
-        let answer = self
-            .chooser
-            .as_mut()
-            .and_then(|c| c.contents(ui, state, actions));
-        actions.extend(answer.map(GuiShellAction::Placement));
     }
 }
 

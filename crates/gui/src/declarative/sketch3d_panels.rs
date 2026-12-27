@@ -338,14 +338,18 @@ fn surface_and_include_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec
             selector("faces", "Body / Faces", SelectorKind::Face, 1, None),
             selector("direction", "Direction", SelectorKind::Axis, 1, Some(1)),
         ],
-        _ => vec![selector(
-            "geometry",
-            "Edges / Vertices / Sketch",
-            SelectorKind::Edge,
-            1,
-            None,
-        )],
+        _ => include_geometry_controls(),
     }
+}
+
+fn include_geometry_controls() -> Vec<PanelControlSpec> {
+    vec![selector(
+        "geometry",
+        "Edges / Vertices / Sketch",
+        SelectorKind::Edge,
+        1,
+        None,
+    )]
 }
 
 fn intersection_controls() -> Vec<PanelControlSpec> {
