@@ -349,3 +349,65 @@ impl DisplaySurface for DummySurface {
     fn set_normal_debug(&mut self, _: bool) {}
     fn set_mesh_colors(&mut self, _: bool, _: bool) {}
 }
+
+fn decode_png_rgba(path: &Path) -> (u32, u32, Vec<u8>) {
+    let file = std::fs::File::open(path).expect("open captured png");
+    let mut reader = png::Decoder::new(std::io::BufReader::new(file))
+        .read_info()
+        .expect("read png header");
+    let mut buf = vec![0; reader.output_buffer_size().expect("png buffer size")];
+    let info = reader.next_frame(&mut buf).expect("decode png frame");
+    buf.truncate(info.buffer_size());
+    (info.width, info.height, buf)
+}
+
+#[test]
+fn viewport_capture_crops_to_3d_view_and_capture_window_keeps_full_window() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.1.0").unwrap();
+    let (fw, fh) = (16_u32, 12_u32);
+    let mut rgba = Vec::with_capacity((fw * fh * 4) as usize);
+    for y in 0..fh {
+        for x in 0..fw {
+            rgba.extend_from_slice(&[(x * 10) as u8, (y * 15) as u8, 128, 255]);
+        }
+    }
+    let mut make_cap = || {
+        Ok(ViewportCapture {
+            extent: [fw, fh],
+            rgba: rgba.clone(),
+            ..dummy_capture().unwrap()
+        })
+    };
+    let area = [3_u32, 2, 13, 10];
+    rt.frame.navigation.document_area = Some(area);
+    let tmp = tempfile::tempdir().unwrap();
+    let vp_png = tmp.path().join("viewport_3d.png");
+    let win_png = tmp.path().join("full_window.png");
+
+    let vp_req = serde_json::to_vec(&json!({"path": vp_png.to_string_lossy()})).unwrap();
+    let win_req = serde_json::to_vec(&json!({"path": win_png.to_string_lossy()})).unwrap();
+    let vp_reply: serde_json::Value = serde_json::from_slice(
+        &rt.dispatch_wire(METHOD_VIEWPORT_CAPTURE, &vp_req, &mut make_cap)
+            .unwrap(),
+    )
+    .unwrap();
+    let win_reply: serde_json::Value = serde_json::from_slice(
+        &rt.dispatch_wire(METHOD_VIEWPORT_CAPTURE_WINDOW, &win_req, &mut make_cap)
+            .unwrap(),
+    )
+    .unwrap();
+
+    let (vp_w, vp_h, vp_px) = decode_png_rgba(&vp_png);
+    let (win_w, win_h, win_px) = decode_png_rgba(&win_png);
+    assert_eq!((vp_w, vp_h), (area[2] - area[0], area[3] - area[1]));
+    assert_eq!((win_w, win_h), (fw, fh));
+    assert!(vp_w < win_w && vp_h < win_h);
+    assert_eq!(vp_reply["width"], json!(vp_w));
+    assert_eq!(vp_reply["height"], json!(vp_h));
+    assert_eq!(win_reply["width"], json!(win_w));
+    assert_eq!(win_reply["height"], json!(win_h));
+    // Top-left pixel of the cropped 3D view must match (area[0], area[1]) in the full window.
+    let expected_origin = ((area[1] * fw + area[0]) * 4) as usize;
+    assert_eq!(&vp_px[0..4], &win_px[expected_origin..expected_origin + 4]);
+}
