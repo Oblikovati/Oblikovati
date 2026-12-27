@@ -27,3 +27,32 @@ fn ci_native_source_delegates_linux_bdd_harness_to_ubuntu_ci_jobs() {
         "ci-native runs on Windows and macOS where Linux-only O_NOATIME/O_NOFOLLOW tools/bdd tests fail"
     );
 }
+
+#[test]
+fn ci_native_runs_full_test_sequence_for_all_six_targets() {
+    let tree = FixtureTree::new();
+    let runner = FakeRunner::default();
+    assert!(dispatch(&["ci-native", "unknown-target"], tree.root(), &runner).is_err());
+
+    let source = include_str!("lib.rs");
+    let (_, ci_native_section) = source
+        .split_once("fn ci_native")
+        .expect("ci_native definition");
+    let (ci_native_body, _) = ci_native_section
+        .split_once("fn native")
+        .expect("native definition");
+    assert!(
+        ci_native_body.contains("run_native_sequence(root, runner, true)"),
+        "ci_native must run full sharded test sequence for all 6 supported targets"
+    );
+    for target in [
+        "aarch64-pc-windows-msvc",
+        "x86_64-apple-darwin",
+        "aarch64-unknown-linux-gnu",
+    ] {
+        assert!(
+            !ci_native_body.contains(target),
+            "ci_native must not skip tests for {target}"
+        );
+    }
+}

@@ -94,7 +94,8 @@ pub(crate) struct CiMatrixEntry {
     pub(crate) shard: String,
 }
 
-pub(crate) const LINUX_NATIVE_SHARDS: usize = 4;
+/// Number of nextest hash partitions per target in the cross-platform `ci-native` matrix.
+pub(crate) const CI_NATIVE_SHARDS: usize = 4;
 
 pub(crate) fn platforms_for(filter: ReleasePlatform) -> Vec<Platform> {
     PLATFORMS
@@ -138,15 +139,8 @@ pub(crate) fn verify_upgrade_matrix_for(filter: ReleasePlatform) -> Vec<VerifyUp
 }
 
 fn push_ci_entries(entries: &mut Vec<CiMatrixEntry>, entry: Platform) {
-    if entry.target != "x86_64-unknown-linux-gnu" {
-        entries.push(ci_entry(entry, String::new()));
-        return;
-    }
-    for shard in 1..=LINUX_NATIVE_SHARDS {
-        entries.push(ci_entry(
-            entry,
-            format!("hash:{shard}/{LINUX_NATIVE_SHARDS}"),
-        ));
+    for shard in 1..=CI_NATIVE_SHARDS {
+        entries.push(ci_entry(entry, format!("hash:{shard}/{CI_NATIVE_SHARDS}")));
     }
 }
 
