@@ -212,3 +212,40 @@ fn ci_native_requires_pinned_scenarios_and_forwards_partition() {
     assert!(calls[0].contains(&"--partition=hash:2/4".to_owned()));
     assert_eq!(envs[0], vec![("OBK_BDD_REQUIRE_PINNED".into(), "1".into())]);
 }
+
+#[test]
+fn bdd_shard_requires_pinned_scenarios_and_forwards_partition() {
+    let dir = tempfile::tempdir().unwrap();
+    let with_nextest = StubRunner {
+        version: Some("cargo-nextest 0.9.148\n"),
+        calls: RefCell::new(Vec::new()),
+        envs: RefCell::new(Vec::new()),
+    };
+    run_bdd_shard_with_partition(&with_nextest, dir.path(), Some("hash:3/4")).unwrap();
+    let calls = with_nextest.calls.borrow();
+    let envs = with_nextest.envs.borrow();
+    assert_eq!(calls[0][1..3], ["nextest", "run"]);
+    assert!(calls[0].windows(2).any(|w| w == ["-p", "oblikovati-bdd"]));
+    assert!(calls[0].contains(&"--no-fail-fast".to_owned()));
+    assert!(calls[0].contains(&"--partition=hash:3/4".to_owned()));
+    assert_eq!(envs[0], vec![("OBK_BDD_REQUIRE_PINNED".into(), "1".into())]);
+
+    let without_nextest = StubRunner {
+        version: None,
+        calls: RefCell::new(Vec::new()),
+        envs: RefCell::new(Vec::new()),
+    };
+    run_bdd_shard_with_partition(&without_nextest, dir.path(), Some("hash:3/4")).unwrap();
+    let fallback = without_nextest.calls.borrow();
+    assert_eq!(fallback[0][1], "test");
+    assert!(
+        fallback[0]
+            .windows(2)
+            .any(|w| w == ["-p", "oblikovati-bdd"])
+    );
+    assert!(fallback[0].ends_with(&["--".into(), "--test-threads=1".into()]));
+    assert_eq!(
+        without_nextest.envs.borrow()[0],
+        vec![("OBK_BDD_REQUIRE_PINNED".into(), "1".into())]
+    );
+}

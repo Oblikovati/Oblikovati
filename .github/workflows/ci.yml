@@ -78,8 +78,34 @@ jobs:
           name: gate-coverage-shard-${{ matrix.shard }}
           path: target/quality/shard-${{ matrix.shard }}.lcov
           retention-days: 1
+  gate-bdd-shard:
+    if: inputs.platform == '' || inputs.platform == 'all' || inputs.platform == 'linux'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Reclaim unused runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /usr/share/swift /usr/local/share/boost
+          df -h /
+      - uses: ./.github/actions/private-dependencies
+        with:
+          corliss-key: ${{ secrets.CORLISS_DEPLOY_KEY }}
+      - uses: ./.github/actions/setup
+      - name: Run sharded Stage-3 BDD tests
+        env:
+          CARGO_BUILD_JOBS: '2'
+          OBK_NEXTEST_PARTITION: hash:${{ matrix.shard }}/4
+        run: ./tools/with-xvfb.sh --window-manager --slots 2 cargo xtask gate-bdd-shard
   gate:
-    needs: gate-shard
+    needs: [gate-shard, gate-bdd-shard]
     if: inputs.platform == '' || inputs.platform == 'all' || inputs.platform == 'linux'
     runs-on: ubuntu-24.04
     steps:
@@ -184,7 +210,7 @@ jobs:
           corliss-key: ${{ secrets.CORLISS_DEPLOY_KEY }}
       - uses: ./.github/actions/setup
       - name: Install the Windows Vulkan test runtime
-        if: runner.os == 'Windows' && matrix.target != 'aarch64-pc-windows-msvc'
+        if: runner.os == 'Windows'
         id: windows-vulkan
         uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
         with:
@@ -193,7 +219,7 @@ jobs:
           update: true
           pacboy: mesa:p vulkan-loader:p vulkan-validation-layers:p
       - name: Register Windows Lavapipe and validation
-        if: runner.os == 'Windows' && matrix.target != 'aarch64-pc-windows-msvc'
+        if: runner.os == 'Windows'
         shell: pwsh
         env:
           MSYS2_LOCATION: ${{ steps.windows-vulkan.outputs.msys2-location }}

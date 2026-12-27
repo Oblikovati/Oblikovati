@@ -226,6 +226,30 @@ pub(crate) fn run_bdd_suite(
     display_broker::stream_with_display(runner, broker, &cmd)
 }
 
+/// Run a sharded Stage-3 `oblikovati-bdd` suite under CI with pinned scenarios enforced.
+pub(crate) fn run_bdd_shard(runner: &dyn Runner, workspace: &Path) -> BuildResult<()> {
+    let partition = configured_partition();
+    run_bdd_shard_with_partition(runner, workspace, partition.as_deref())
+}
+
+/// Run `oblikovati-bdd` with an optional nextest partition and `OBK_BDD_REQUIRE_PINNED=1`.
+pub(crate) fn run_bdd_shard_with_partition(
+    runner: &dyn Runner,
+    workspace: &Path,
+    partition: Option<&str>,
+) -> BuildResult<()> {
+    let use_nextest = available(runner, workspace);
+    let owned = build_bdd_shard_args(partition, use_nextest);
+    let args: Vec<&str> = owned.iter().map(String::as_str).collect();
+    println!("+ cargo {}", args.join(" "));
+    runner.stream_env(
+        workspace,
+        "cargo",
+        &args,
+        &[("OBK_BDD_REQUIRE_PINNED", "1")],
+    )
+}
+
 fn build_headless_cov_args(
     report: &Path,
     exclude_crates: &[String],
@@ -259,7 +283,7 @@ fn build_display_cov_args(
     args
 }
 
-fn build_bdd_args(slots: usize, use_nextest: bool) -> Vec<String> {
+fn bdd_package_args(use_nextest: bool) -> Vec<String> {
     let mut args = if use_nextest {
         vec!["nextest".into(), "run".into()]
     } else {
@@ -272,7 +296,23 @@ fn build_bdd_args(slots: usize, use_nextest: bool) -> Vec<String> {
         "--all-targets".into(),
         "--all-features".into(),
     ]);
+    args
+}
+
+fn build_bdd_args(slots: usize, use_nextest: bool) -> Vec<String> {
+    let mut args = bdd_package_args(use_nextest);
     append_display_threads(&mut args, slots, use_nextest);
+    args
+}
+
+fn build_bdd_shard_args(partition: Option<&str>, use_nextest: bool) -> Vec<String> {
+    let mut args = bdd_package_args(use_nextest);
+    if use_nextest {
+        args.push("--no-fail-fast".into());
+        args.extend(partition.map(|spec| format!("--partition={spec}")));
+    } else {
+        args.extend(["--".into(), "--test-threads=1".into()]);
+    }
     args
 }
 

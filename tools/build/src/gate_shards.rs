@@ -75,6 +75,19 @@ pub(crate) fn gate_shard(root: &Path, runner: &dyn Runner, output: &Path) -> Bui
     Ok(())
 }
 
+/// Run a sharded Stage-3 `oblikovati-bdd` suite with pinned scenarios enforced.
+pub(crate) fn gate_bdd_shard(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+    dependencies::check_pins(root)?;
+    let workspaces = inventory(root, runner)?;
+    quality::check_display_env(&workspaces)?;
+    for workspace in &workspaces {
+        if has_bdd_package(workspace) {
+            nextest::run_bdd_shard(runner, &workspace.workspace_root)?;
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn gate_merge(root: &Path, runner: &dyn Runner, shards_dir: &Path) -> BuildResult<()> {
     dependencies::check_pins(root)?;
     let workspaces = inventory(root, runner)?;
@@ -294,5 +307,41 @@ mod tests {
             error.contains("Slice audit"),
             "expected Slice audit failure, got: {error}"
         );
+    }
+
+    #[test]
+    fn gate_bdd_shard_runs_pinned_bdd_suite_for_bdd_workspace() {
+        use crate::{process::tests::FakeRunner, tree::tests::FixtureTree};
+        let tree = FixtureTree::new();
+        tree.put("Cargo.toml", "[package]\nname = \"oblikovati-bdd\"\n");
+        tree.put("release.toml", include_str!("../../../release.toml"));
+        tree.put("Cargo.lock", include_str!("../../../Cargo.lock"));
+        let runner = FakeRunner::default();
+        let metadata = serde_json::json!({
+            "workspace_root": tree.root(),
+            "workspace_members": ["oblikovati-bdd"],
+            "packages": [{
+                "id": "oblikovati-bdd",
+                "name": "oblikovati-bdd",
+                "manifest_path": tree.root().join("Cargo.toml"),
+                "license": "GPL-2.0-only",
+                "dependencies": [],
+                "targets": []
+            }]
+        })
+        .to_string();
+        runner.replies.borrow_mut().extend([
+            Ok(metadata),
+            Ok("cargo-nextest 0.9.148\n".into()),
+            Ok(String::new()),
+        ]);
+        gate_bdd_shard(tree.root(), &runner).unwrap();
+        let calls = runner.calls.borrow();
+        let bdd_call = calls
+            .iter()
+            .find(|call| call.windows(2).any(|w| w == ["-p", "oblikovati-bdd"]))
+            .expect("expected oblikovati-bdd nextest invocation");
+        assert!(bdd_call.contains(&"nextest".to_owned()));
+        assert!(bdd_call.contains(&"--no-fail-fast".to_owned()));
     }
 }

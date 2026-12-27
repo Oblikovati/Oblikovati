@@ -120,6 +120,7 @@ fn scenario_and_local_task(
 ) -> BuildResult<()> {
     match arguments {
         ["gate-shard", out] => gate_shards::gate_shard(root, runner, Path::new(out)),
+        ["gate-bdd-shard"] => gate_shards::gate_bdd_shard(root, runner),
         ["gate-merge", dir] => gate_shards::gate_merge(root, runner, Path::new(dir)),
         ["scenarios", path] => scenarios::print_inventory(Path::new(path)),
         ["scenario-ledger", p, r] => scenarios::print_ledger(Path::new(p), r, runner),
@@ -247,13 +248,7 @@ fn print_version(root: &Path, runner: &dyn Runner, channel: &str) -> BuildResult
 }
 
 fn ci_native(root: &Path, runner: &dyn Runner, target: &str) -> BuildResult<()> {
-    if matches!(
-        target,
-        "aarch64-pc-windows-msvc" | "x86_64-apple-darwin" | "aarch64-unknown-linux-gnu"
-    ) {
-        quality::run(root, runner, "lint")?;
-        return quality::run(root, runner, "build");
-    }
+    platform::platform(target)?;
     run_native_sequence(root, runner, true)
 }
 
