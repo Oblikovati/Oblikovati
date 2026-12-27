@@ -60,26 +60,32 @@ fn append_active_handle(
     spline: &SketchSpline2D,
     handle: &crate::sketch::SketchSplineHandle2D,
 ) {
-    let Some(&fit_id) = spline.points().get(handle.fit_index()) else {
-        return;
-    };
-    let (Ok(fit), Ok(end)) = (
-        ctx.sketch.geometry.point(fit_id),
-        ctx.sketch.geometry.point(handle.end()),
-    ) else {
+    let Some((fit, end)) = active_handle_points(ctx.sketch, spline, handle) else {
         return;
     };
     let key = (ctx.sketch.sketch, spline.id(), handle.fit_index());
-    let color = if ctx.selected.spline_handles.contains(&key) {
+    let color = handle_color(ctx, ctx.selected.spline_handles.contains(&key));
+    let opp = [2.0 * fit[0] - end[0], 2.0 * fit[1] - end[1]];
+    push_handle_graphics(ctx, fit, opp, end, &color);
+}
+
+fn active_handle_points(
+    sketch: &ViewportSketchDisplay,
+    spline: &SketchSpline2D,
+    handle: &crate::sketch::SketchSplineHandle2D,
+) -> Option<([f64; 2], [f64; 2])> {
+    let fit_id = *spline.points().get(handle.fit_index())?;
+    let fit = sketch.geometry.point(fit_id).ok()?.position;
+    let end = sketch.geometry.point(handle.end()).ok()?.position;
+    Some((fit, end))
+}
+
+fn handle_color(ctx: &SketchDrawCtx<'_>, selected: bool) -> Rgba {
+    if selected {
         ctx.palette.selected.clone()
     } else {
         ctx.palette.geometry.clone()
-    };
-    let opp = [
-        2.0 * fit.position[0] - end.position[0],
-        2.0 * fit.position[1] - end.position[1],
-    ];
-    push_handle_graphics(ctx, fit.position, opp, end.position, &color);
+    }
 }
 
 fn append_selected_inactive_handles(ctx: &mut SketchDrawCtx<'_>, spline: &SketchSpline2D) {
@@ -129,21 +135,15 @@ fn inactive_handle_color(
     {
         return None;
     }
-    let key = (ctx.sketch.sketch, spline_id, fit_index);
-    let handle_selected = ctx.selected.spline_handles.contains(&key);
-    let curve_selected = ctx
+    let handle_sel =
+        ctx.selected
+            .spline_handles
+            .contains(&(ctx.sketch.sketch, spline_id, fit_index));
+    let curve_sel = ctx
         .selected
         .entities
         .contains(&(ctx.sketch.sketch, spline_id));
-    if !handle_selected && !curve_selected {
-        return None;
-    }
-    let color = if handle_selected {
-        &ctx.palette.selected
-    } else {
-        &ctx.palette.geometry
-    };
-    Some(color.clone())
+    (handle_sel || curve_sel).then(|| handle_color(ctx, handle_sel))
 }
 
 fn inactive_handle_dir(
@@ -164,14 +164,19 @@ fn push_handle_graphics(
     end: [f64; 2],
     color: &Rgba,
 ) {
-    ctx.batch.items.push(transient_path(
+    let items = &mut ctx.batch.items;
+    items.push(transient_path(
         ctx.sketch,
         vec![opp, end],
         SketchLineStyle::Dash,
         color,
     ));
-    ctx.batch.items.push(transient_dot(ctx.sketch, opp, color));
-    ctx.batch.items.push(transient_dot(ctx.sketch, end, color));
+    items.push(transient_dot(ctx.sketch, opp, color));
+    items.push(transient_dot(ctx.sketch, end, color));
+    push_handle_ring(ctx, fit, end, color);
+}
+
+fn push_handle_ring(ctx: &mut SketchDrawCtx<'_>, fit: [f64; 2], end: [f64; 2], color: &Rgba) {
     let radius = (end[0] - fit[0]).hypot(end[1] - fit[1]) * 0.12;
     if radius > MIN_HANDLE_RING_RADIUS {
         let ring = handle_ring(fit, radius);

@@ -159,6 +159,7 @@ fn planar_display(
     let source = sketch.geometry();
     let (geometry, text_declines) = source.text_display_geometry(parameters, file_name);
     let entity_states = solve_entity_states(source, parameters, &projected);
+    let line_color = sketch.line_style().color.map(opaque_color);
     ViewportSketchDisplay {
         working_scale: parameters.units().working_scale(),
         sketch: sketch.id(),
@@ -166,7 +167,7 @@ fn planar_display(
         geometry,
         text_declines,
         blocks,
-        line_color: sketch.line_style().color.map(opaque_color),
+        line_color,
         curvature: Vec::new(),
         entity_states,
         wrapped_cylinder,

@@ -136,32 +136,58 @@ pub(super) fn append_entity_for(
     if matches!(&entity.primitive, SketchDisplayPrimitive::GlyphEdges(e) if e.is_empty()) {
         return;
     }
-    let text_color = match resolve_entity_text_color(ctx.sketch, entity.entity, is_text) {
-        Ok(color) => color,
-        Err(cause) => {
-            return ctx
-                .batch
-                .declines
-                .push(display_decline(ctx.sketch, identity, cause));
-        }
-    };
-    let is_selected = is_entity_selected(ctx.sketch.sketch, identity, ctx.selected);
+    match resolve_entity_text_color(ctx.sketch, entity.entity, is_text) {
+        Ok(tc) => push_rendered_entity(
+            ctx,
+            entity,
+            identity,
+            instance_color.or(tc),
+            block_override,
+            is_text,
+        ),
+        Err(cause) => ctx
+            .batch
+            .declines
+            .push(display_decline(ctx.sketch, identity, cause)),
+    }
+}
+
+fn push_rendered_entity(
+    ctx: &mut SketchDrawCtx<'_>,
+    entity: &SketchDisplayEntity,
+    identity: SketchEntityId,
+    override_color: Option<&Color>,
+    block_override: Option<BlockLineOverride<'_>>,
+    is_text: bool,
+) {
     let show_format = !ctx.selected.formats_hidden;
-    let color = entity_color_for(
-        ctx.sketch,
-        entity.entity,
-        is_selected,
-        is_text,
-        instance_color.or(text_color),
-        ctx.palette,
-        show_format,
-    );
+    let color = resolved_entity_color(ctx, entity.entity, identity, is_text, override_color);
     let primitive = build_entity_primitive(ctx.sketch, entity, &color, show_format, block_override);
+    let entity_key = Some((ctx.sketch.sketch.0, identity.0));
     ctx.batch.items.push(SketchRenderItem {
-        entity_key: Some((ctx.sketch.sketch.0, identity.0)),
+        entity_key,
         is_text,
         primitive,
     });
+}
+
+fn resolved_entity_color(
+    ctx: &SketchDrawCtx<'_>,
+    entity: SketchEntityId,
+    identity: SketchEntityId,
+    is_text: bool,
+    override_color: Option<&Color>,
+) -> Rgba {
+    let is_selected = is_entity_selected(ctx.sketch.sketch, identity, ctx.selected);
+    entity_color_for(
+        ctx.sketch,
+        entity,
+        is_selected,
+        is_text,
+        override_color,
+        ctx.palette,
+        !ctx.selected.formats_hidden,
+    )
 }
 
 fn is_entity_selected(
@@ -225,17 +251,25 @@ fn build_point_primitive(
     } else {
         SketchPointStyle::Dot
     };
-    let color = color.clone();
+    point_primitive_for_plane(sketch, point, style, color.clone())
+}
+
+fn point_primitive_for_plane(
+    sketch: &ViewportSketchDisplay,
+    position: [f64; 2],
+    style: SketchPointStyle,
+    color: Rgba,
+) -> SketchRenderPrimitive {
     match sketch.wrapped_cylinder {
         Some(cyl) => SketchRenderPrimitive::Point3D {
-            position: wrapped_display_point(cyl, point),
+            position: wrapped_display_point(cyl, position),
             style,
             color,
             transient: false,
         },
         None => SketchRenderPrimitive::Point2D {
             plane: sketch.plane.into(),
-            position: point,
+            position,
             style,
             color,
             transient: false,
@@ -250,26 +284,36 @@ fn build_paths_primitive(
     line_style: SketchLineStyle,
     width: f64,
 ) -> SketchRenderPrimitive {
-    let color = color.clone();
-    match sketch.wrapped_cylinder {
-        Some(cyl) => SketchRenderPrimitive::Paths3D {
-            paths: paths
-                .iter()
-                .map(|p| wrapped_display_polyline(cyl, p))
-                .collect(),
-            color,
-            line_style,
-            width,
-            transient: false,
-        },
-        None => SketchRenderPrimitive::Paths2D {
-            plane: sketch.plane.into(),
-            paths: paths.to_vec(),
-            color,
-            line_style,
-            width,
-            transient: false,
-        },
+    if let Some(cyl) = sketch.wrapped_cylinder {
+        return wrapped_paths_primitive(cyl, paths, color.clone(), line_style, width);
+    }
+    SketchRenderPrimitive::Paths2D {
+        plane: sketch.plane.into(),
+        paths: paths.to_vec(),
+        color: color.clone(),
+        line_style,
+        width,
+        transient: false,
+    }
+}
+
+fn wrapped_paths_primitive(
+    cyl: super::types::WrappedCylinderFrame,
+    paths: &[Vec<[f64; 2]>],
+    color: Rgba,
+    line_style: SketchLineStyle,
+    width: f64,
+) -> SketchRenderPrimitive {
+    let paths = paths
+        .iter()
+        .map(|p| wrapped_display_polyline(cyl, p))
+        .collect();
+    SketchRenderPrimitive::Paths3D {
+        paths,
+        color,
+        line_style,
+        width,
+        transient: false,
     }
 }
 

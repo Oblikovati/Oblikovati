@@ -87,54 +87,68 @@ fn resolve_path(
     layout: &SketchGeometryTextLayout,
 ) -> Result<ResolvedPath, String> {
     match index.entity(layout.path).map_err(|e| e.to_string())? {
-        crate::sketch::OwnedSketchGeometry::Line(line) => {
-            let p0 = index
-                .point(line.endpoints[0])
-                .map_err(|e| e.to_string())?
-                .position;
-            let p1 = index
-                .point(line.endpoints[1])
-                .map_err(|e| e.to_string())?
-                .position;
-            Ok(ResolvedPath::Line { p0, p1 })
-        }
-        crate::sketch::OwnedSketchGeometry::Arc(arc) => {
-            let center = index.point(arc.center).map_err(|e| e.to_string())?.position;
-            let start = index.point(arc.start).map_err(|e| e.to_string())?.position;
-            let end = index.point(arc.end).map_err(|e| e.to_string())?.position;
-            let radius = (start[0] - center[0]).hypot(start[1] - center[1]);
-            if !radius.is_finite() || radius <= crate::tolerances::DIRECTION_TOL {
-                return Err("geometry text arc path has degenerate radius".into());
-            }
-            let start_angle = (start[1] - center[1]).atan2(start[0] - center[0]);
-            let end_angle = (end[1] - center[1]).atan2(end[0] - center[0]);
-            let sweep = if arc.counter_clockwise {
-                let delta = (end_angle - start_angle).rem_euclid(TAU);
-                if delta <= crate::tolerances::DIRECTION_TOL {
-                    TAU
-                } else {
-                    delta
-                }
-            } else {
-                let delta = (start_angle - end_angle).rem_euclid(TAU);
-                if delta <= crate::tolerances::DIRECTION_TOL {
-                    -TAU
-                } else {
-                    -delta
-                }
-            };
-            Ok(ResolvedPath::Arc {
-                center,
-                radius,
-                start_angle,
-                end_angle,
-                sweep,
-            })
-        }
+        crate::sketch::OwnedSketchGeometry::Line(line) => resolve_line_path(index, line),
+        crate::sketch::OwnedSketchGeometry::Arc(arc) => resolve_arc_path(index, arc),
         _ => Err(format!(
             "geometry text path {:?}: expected a sketch line or arc",
             layout.path
         )),
+    }
+}
+
+fn resolve_line_path(
+    index: &SketchReadIndex<'_>,
+    line: crate::sketch::SketchLine2D,
+) -> Result<ResolvedPath, String> {
+    let p0 = index
+        .point(line.endpoints[0])
+        .map_err(|e| e.to_string())?
+        .position;
+    let p1 = index
+        .point(line.endpoints[1])
+        .map_err(|e| e.to_string())?
+        .position;
+    Ok(ResolvedPath::Line { p0, p1 })
+}
+
+fn resolve_arc_path(
+    index: &SketchReadIndex<'_>,
+    arc: crate::sketch::SketchArc2D,
+) -> Result<ResolvedPath, String> {
+    let center = index.point(arc.center).map_err(|e| e.to_string())?.position;
+    let start = index.point(arc.start).map_err(|e| e.to_string())?.position;
+    let end = index.point(arc.end).map_err(|e| e.to_string())?.position;
+    let radius = (start[0] - center[0]).hypot(start[1] - center[1]);
+    if !radius.is_finite() || radius <= crate::tolerances::DIRECTION_TOL {
+        return Err("geometry text arc path has degenerate radius".into());
+    }
+    let start_angle = (start[1] - center[1]).atan2(start[0] - center[0]);
+    let end_angle = (end[1] - center[1]).atan2(end[0] - center[0]);
+    let sweep = arc_path_sweep(start_angle, end_angle, arc.counter_clockwise);
+    Ok(ResolvedPath::Arc {
+        center,
+        radius,
+        start_angle,
+        end_angle,
+        sweep,
+    })
+}
+
+fn arc_path_sweep(start_angle: f64, end_angle: f64, ccw: bool) -> f64 {
+    if ccw {
+        let d = (end_angle - start_angle).rem_euclid(TAU);
+        if d <= crate::tolerances::DIRECTION_TOL {
+            TAU
+        } else {
+            d
+        }
+    } else {
+        let d = (start_angle - end_angle).rem_euclid(TAU);
+        if d <= crate::tolerances::DIRECTION_TOL {
+            -TAU
+        } else {
+            -d
+        }
     }
 }
 
@@ -215,8 +229,27 @@ fn extract_char_sample(
     let mut bounds = BoundingBox3::default();
     BRepBndLib::add_optimal(shape, &mut bounds, false, false).map_err(|e| e.to_string())?;
     let [min_x, min_y, _, max_x, max_y, _] = bounds.get().map_err(|e| e.to_string())?;
-    let width = (max_x - min_x).max(em * 0.2);
-    let height = (max_y - min_y).max(em * 0.2);
+    let (width, height) = ((max_x - min_x).max(em * 0.2), (max_y - min_y).max(em * 0.2));
+    let mut edges = collect_glyph_edges(shape, [min_x, min_y], options)?;
+    if underline {
+        edges.push(vec![[0.0, -em * 0.12], [width, -em * 0.12]]);
+    }
+    if strike {
+        edges.push(vec![[0.0, height * 0.5], [width, height * 0.5]]);
+    }
+    Ok(CharSample {
+        edges,
+        width,
+        height,
+        em,
+    })
+}
+
+fn collect_glyph_edges(
+    shape: &topods::Shape,
+    [min_x, min_y]: [f64; 2],
+    options: SketchSamplingOptionsV1,
+) -> Result<Vec<Vec<[f64; 2]>>, String> {
     let mut edges = Vec::new();
     let mut explorer =
         Explorer::new(shape, ShapeEnum::Edge, ShapeEnum::Shape).map_err(|e| e.to_string())?;
@@ -229,20 +262,7 @@ fn extract_char_sample(
         );
         Explorer::next(&mut explorer).map_err(|e| e.to_string())?;
     }
-    if underline {
-        let y = -em * 0.12;
-        edges.push(vec![[0.0, y], [width, y]]);
-    }
-    if strike {
-        let y = height * 0.5;
-        edges.push(vec![[0.0, y], [width, y]]);
-    }
-    Ok(CharSample {
-        edges,
-        width,
-        height,
-        em,
-    })
+    Ok(edges)
 }
 
 fn place_on_line(

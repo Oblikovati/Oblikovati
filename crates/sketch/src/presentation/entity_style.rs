@@ -26,11 +26,19 @@ pub(super) fn entity_color_for(
     if selected {
         return palette.selected.clone();
     }
-    if let Some(color) =
-        instance_color.or_else(|| format_override_color(sketch, entity, show_format))
-    {
+    let ov = instance_color.or_else(|| format_override_color(sketch, entity, show_format));
+    if let Some(color) = ov {
         return api_color(color);
     }
+    default_entity_color(sketch, entity, is_text, palette)
+}
+
+fn default_entity_color(
+    sketch: &ViewportSketchDisplay,
+    entity: SketchEntityId,
+    is_text: bool,
+    palette: &SketchOverlayPalette,
+) -> Rgba {
     if let Some(color) = &sketch.line_color {
         return color.clone();
     }
@@ -138,24 +146,31 @@ pub(super) fn entity_line_width_with_override(
     if !show_format {
         return 1.0;
     }
-    let positive = |w: f64| (w > 0.0).then_some(w);
+    let weight = effective_line_weight(sketch, entity.entity, block_override);
+    weight.map_or(1.0, |w| (1.0 + w * 2.0).clamp(1.0, 10.0))
+}
+
+fn effective_line_weight(
+    sketch: &ViewportSketchDisplay,
+    entity: SketchEntityId,
+    block_override: Option<BlockLineOverride<'_>>,
+) -> Option<f64> {
+    let pos = |w: f64| (w > 0.0).then_some(w);
     let inst = block_override
         .and_then(|o| o.instance_line_weight)
         .map(f64::from)
-        .and_then(positive);
+        .and_then(pos);
     let ent = sketch
         .geometry
         .entity_format_overrides()
-        .get(&entity.entity)
+        .get(&entity)
         .map(|f| f.line_weight)
-        .and_then(positive);
+        .and_then(pos);
     let def = block_override
         .and_then(|o| o.definition_line_weight)
         .map(f64::from)
-        .and_then(positive);
-    inst.or(ent)
-        .or(def)
-        .map_or(1.0, |w| (1.0 + w * 2.0).clamp(1.0, 10.0))
+        .and_then(pos);
+    inst.or(ent).or(def)
 }
 
 pub(super) fn sketch_text_color(style: &SketchTextStyle) -> Result<Option<&Color>, String> {

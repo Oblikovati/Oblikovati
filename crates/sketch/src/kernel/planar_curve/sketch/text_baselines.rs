@@ -16,30 +16,20 @@ pub(super) fn set_baseline_advance(
         return Ok(plan);
     }
     let regions = (0..plan.nb_regions())
-        .map(|index| plan.region_handle(index).clone())
+        .map(|i| plan.region_handle(i).clone())
         .collect();
     let items = plan
         .items()
         .iter()
-        .map(|item| move_baseline(item, natural, advance));
+        .map(|i| move_baseline(i, natural, advance))
+        .collect();
     let top = *plan.upper_right();
     let bottom = Xy::new(
         plan.lower_left().x(),
         top.y() - (plan.height() / natural).round() * advance,
     );
-    BRepFontBuilder::create_text_plan(
-        plan.size(),
-        plan.tolerance(),
-        bottom,
-        top,
-        regions,
-        items.collect(),
-    )
-    .ok_or_else(|| {
-        format!(
-            "sketch text baseline advance {advance:?}: expected finite glyph positions and bounds"
-        )
-    })
+    BRepFontBuilder::create_text_plan(plan.size(), plan.tolerance(), bottom, top, regions, items)
+        .ok_or_else(|| format!("sketch text baseline advance {advance:?}: expected finite glyph positions and bounds"))
 }
 
 fn require_valid_advance(natural: f64, advance: f64) -> Result<(), String> {

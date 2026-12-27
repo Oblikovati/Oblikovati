@@ -233,31 +233,35 @@ impl SketchKernelService {
         entity: SketchEntityId,
     ) -> Result<([f64; 2], [f64; 2]), String> {
         let index = sketch.read_index();
-        let resolved = planar_curve::sketch::shape::resolve(
-            &index,
-            entity,
-            planar_curve::sketch::SketchLineDomain::Segment,
-            f64::MAX,
-        )
-        .map_err(|cause| cause.to_string())?;
+        let domain = planar_curve::sketch::SketchLineDomain::Segment;
+        let resolved = planar_curve::sketch::shape::resolve(&index, entity, domain, f64::MAX)
+            .map_err(|cause| cause.to_string())?;
         let curve = planar_curve::construct::build_curve(&resolved.definition)
             .map_err(|c| c.to_string())?;
-        let carrier = curve
-            .get()
-            .ok_or_else(|| "curve bounds: expected a native analytic curve".to_string())?;
-        let mut bounds = martensite_tkmath::bnd::BoundingBox2::default();
-        martensite_tkgeombase::bnd_lib::Add2dCurve::add_optimal(
-            &curve,
-            carrier.first_parameter(),
-            carrier.last_parameter(),
-            0.0,
-            &mut bounds,
-        )
-        .map_err(|cause| cause.to_string())?;
-        let [x_min, y_min, x_max, y_max] = bounds.get().map_err(|cause| cause.to_string())?;
-        Ok(([x_min, y_min], [x_max, y_max]))
+        native_curve_bounds(&curve)
     }
+}
 
+fn native_curve_bounds(
+    curve: &planar_curve::construct::CurveHandle,
+) -> Result<([f64; 2], [f64; 2]), String> {
+    let carrier = curve
+        .get()
+        .ok_or_else(|| "curve bounds: expected a native analytic curve".to_string())?;
+    let mut bounds = martensite_tkmath::bnd::BoundingBox2::default();
+    martensite_tkgeombase::bnd_lib::Add2dCurve::add_optimal(
+        curve,
+        carrier.first_parameter(),
+        carrier.last_parameter(),
+        0.0,
+        &mut bounds,
+    )
+    .map_err(|cause| cause.to_string())?;
+    let [x_min, y_min, x_max, y_max] = bounds.get().map_err(|cause| cause.to_string())?;
+    Ok(([x_min, y_min], [x_max, y_max]))
+}
+
+impl SketchKernelService {
     /// Verify circular or elliptical curve sampling fits within `max_points`.
     pub fn require_round_sampling_capacity(
         radius: f64,

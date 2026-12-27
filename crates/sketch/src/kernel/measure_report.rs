@@ -162,21 +162,7 @@ impl Reader<'_> {
     }
 
     fn pair_rows(&self, picks: [SketchMeasurePick; 2]) -> Rows {
-        let mut rows = Vec::new();
-        if let [
-            SketchMeasurePick::Curve(first),
-            SketchMeasurePick::Curve(second),
-        ] = picks
-        {
-            if let Some(angle) = lines_angle(self.sketch, [first, second])? {
-                rows.push(format!("Angle {}", self.angle(angle)?));
-            }
-            let conics = [self.measure(first)?.conic, self.measure(second)?.conic];
-            if let [Some(a), Some(b)] = conics {
-                let distance = self.length(gap([a.center, b.center]))?;
-                rows.push(format!("Center Distance {distance}"));
-            }
-        }
+        let mut rows = self.curve_pair_rows(picks)?;
         let places = self.nearest(picks)?;
         rows.push(format!("Minimum Distance {}", self.length(gap(places))?));
         if matches!(picks[1], SketchMeasurePick::Curve(_)) {
@@ -184,6 +170,25 @@ impl Reader<'_> {
         }
         rows.push(format!("Delta {}", self.model_delta(places)?));
         rows.extend(self.greatest_row(picks)?);
+        Ok(rows)
+    }
+
+    fn curve_pair_rows(&self, picks: [SketchMeasurePick; 2]) -> Rows {
+        let mut rows = Vec::new();
+        let [
+            SketchMeasurePick::Curve(first),
+            SketchMeasurePick::Curve(second),
+        ] = picks
+        else {
+            return Ok(rows);
+        };
+        if let Some(angle) = lines_angle(self.sketch, [first, second])? {
+            rows.push(format!("Angle {}", self.angle(angle)?));
+        }
+        if let [Some(a), Some(b)] = [self.measure(first)?.conic, self.measure(second)?.conic] {
+            let distance = self.length(gap([a.center, b.center]))?;
+            rows.push(format!("Center Distance {distance}"));
+        }
         Ok(rows)
     }
 
@@ -286,8 +291,7 @@ fn gap([a, b]: NearestPlaces) -> f64 {
 /// The angle that a dimension holds, the inner angle of a corner, or the acute angle between two
 /// lines without a common end. `None` when an item is not a line.
 fn lines_angle(sketch: &Sketch2D, lines: [SketchEntityId; 2]) -> Result<Option<f64>, String> {
-    let ends = lines.map(|id| sketch.line(id).map(|line| line.endpoints));
-    let [Ok(first), Ok(second)] = ends else {
+    let [Ok(first), Ok(second)] = lines.map(|id| sketch.line(id).map(|line| line.endpoints)) else {
         return Ok(None);
     };
     if let Some(angle) = dimension_angle(sketch, lines)? {
@@ -296,18 +300,17 @@ fn lines_angle(sketch: &Sketch2D, lines: [SketchEntityId; 2]) -> Result<Option<f
     let at = |id| {
         sketch
             .point(id)
-            .map(|point| point.position)
-            .map_err(|cause| cause.to_string())
+            .map(|p| p.position)
+            .map_err(|e| e.to_string())
     };
-    if let Some([corner, a, b]) = corner(sketch, first, second)? {
-        let corner = at(corner)?;
-        return Ok(Some(angle_between(
-            ray(corner, at(a)?),
-            ray(corner, at(b)?),
-        )));
+    if let Some([c, a, b]) = corner(sketch, first, second)? {
+        let c = at(c)?;
+        return Ok(Some(angle_between(ray(c, at(a)?), ray(c, at(b)?))));
     }
-    let along = |ends: [SketchEntityId; 2]| Ok::<_, String>(ray(at(ends[0])?, at(ends[1])?));
-    let angle = angle_between(along(first)?, along(second)?);
+    let angle = angle_between(
+        ray(at(first[0])?, at(first[1])?),
+        ray(at(second[0])?, at(second[1])?),
+    );
     Ok(Some(angle.min(std::f64::consts::PI - angle)))
 }
 

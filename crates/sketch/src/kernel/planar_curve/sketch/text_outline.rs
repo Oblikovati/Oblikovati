@@ -156,15 +156,7 @@ fn resolve_fallback_font(
     aspect: FontFontAspect,
     size: f64,
 ) -> Result<Option<Font>, String> {
-    let fallbacks: &[&str] =
-        if family.eq_ignore_ascii_case("Tahoma") || family.eq_ignore_ascii_case("Arial") {
-            &["Liberation Sans", "Noto Sans", "DejaVu Sans", "sans-serif"]
-        } else if family.eq_ignore_ascii_case("Times New Roman") {
-            &["Liberation Serif", "Noto Serif", "DejaVu Serif", "serif"]
-        } else {
-            &[]
-        };
-    for fallback in fallbacks {
+    for fallback in fallback_font_families(family) {
         let candidate = Font::from_name(
             &native_string(fallback)?,
             aspect,
@@ -176,6 +168,16 @@ fn resolve_fallback_font(
         }
     }
     Ok(None)
+}
+
+fn fallback_font_families(family: &str) -> &'static [&'static str] {
+    if family.eq_ignore_ascii_case("Tahoma") || family.eq_ignore_ascii_case("Arial") {
+        &["Liberation Sans", "Noto Sans", "DejaVu Sans", "sans-serif"]
+    } else if family.eq_ignore_ascii_case("Times New Roman") {
+        &["Liberation Serif", "Noto Serif", "DejaVu Serif", "serif"]
+    } else {
+        &[]
+    }
 }
 
 fn glyph_width_factor(style: &SketchTextStyle) -> Result<f32, String> {
@@ -238,12 +240,12 @@ fn render_uniform(
     advance: f64,
     width: f32,
 ) -> Result<topods::Shape, String> {
-    let text = native_string(&style.content)?;
     let fractions = style.stacked_fractions.as_deref().unwrap_or_default();
     if !fractions.is_empty() {
         SketchTextFraction::validate(Some(&style.content), fractions).map_err(|e| e.to_string())?;
         return text_fraction_geometry::render(font, options, style, fractions, advance, width);
     }
+    let text = native_string(&style.content)?;
     let natural = font.line_spacing();
     if advance == natural {
         return Ok(font.render_text_with(&text, options));

@@ -39,15 +39,7 @@ pub(super) fn render(
         builder: &builder,
         horizontal_padding,
     };
-    for (index, row) in input.iter().enumerate() {
-        let measured = drawing.measure(row)?;
-        drawing.place_row(
-            &mut geometry,
-            &measured,
-            options.horizontal_alignment,
-            -(index as f64) * advance,
-        )?;
-    }
+    drawing.place_all(&mut geometry, &input, options.horizontal_alignment, advance)?;
     Ok(geometry.into_shape())
 }
 
@@ -62,14 +54,12 @@ fn fraction_lines<'a>(
 ) -> Result<Vec<Vec<Run<'a>>>, String> {
     let offsets: Vec<_> = content
         .char_indices()
-        .map(|(offset, _)| offset)
-        .chain(std::iter::once(content.len()))
+        .map(|(o, _)| o)
+        .chain([content.len()])
         .collect();
-    let mut lines = vec![Vec::new()];
-    let mut from = 0;
+    let (mut lines, mut from) = (vec![Vec::new()], 0);
     for range in ranges {
-        let first = offsets[range.start as usize];
-        let last = offsets[range.end as usize];
+        let (first, last) = (offsets[range.start as usize], offsets[range.end as usize]);
         push_literal(&mut lines, &content[from..first]);
         let (top, bottom) = content[first..last]
             .split_once('/')
@@ -113,6 +103,20 @@ struct FractionDrawing<'a> {
 }
 
 impl FractionDrawing<'_> {
+    fn place_all(
+        &self,
+        geometry: &mut Compound,
+        input: &[Vec<Run<'_>>],
+        align: AlignX,
+        advance: f64,
+    ) -> Result<(), String> {
+        for (index, row) in input.iter().enumerate() {
+            let measured = self.measure(row)?;
+            self.place_row(geometry, &measured, align, -(index as f64) * advance)?;
+        }
+        Ok(())
+    }
+
     fn measure(&self, row: &[Run<'_>]) -> Result<Vec<Measured>, String> {
         row.iter()
             .map(|run| match run {
@@ -144,7 +148,7 @@ impl FractionDrawing<'_> {
             match item {
                 Measured::Literal(run) => self.add(geometry, self.font, run, [x, baseline])?,
                 Measured::Fraction { top, bottom, width } => {
-                    self.place_fraction(geometry, top, bottom, *width, [x, baseline])?;
+                    self.place_fraction(geometry, (top, bottom), *width, [x, baseline])?;
                 }
             }
             x += item.width();
@@ -155,32 +159,23 @@ impl FractionDrawing<'_> {
     fn place_fraction(
         &self,
         geometry: &mut Compound,
-        top: &Plan,
-        bottom: &Plan,
+        (top, bottom): (&Plan, &Plan),
         width: f64,
         [x, y]: [f64; 2],
     ) -> Result<(), String> {
         let size = self.font.size();
         let bar = y + self.font.ascender() * FRACTION_AXIS_HEIGHT;
         let gap = size * FRACTION_PADDING;
-        self.add(
-            geometry,
-            self.small,
-            top,
-            [
-                x + (width - top.width()) * 0.5,
-                bar + gap + self.small.descender().abs(),
-            ],
-        )?;
-        self.add(
-            geometry,
-            self.small,
-            bottom,
-            [
-                x + (width - bottom.width()) * 0.5,
-                bar - gap - self.small.ascender(),
-            ],
-        )?;
+        let top_pos = [
+            x + (width - top.width()) * 0.5,
+            bar + gap + self.small.descender().abs(),
+        ];
+        let bot_pos = [
+            x + (width - bottom.width()) * 0.5,
+            bar - gap - self.small.ascender(),
+        ];
+        self.add(geometry, self.small, top, top_pos)?;
+        self.add(geometry, self.small, bottom, bot_pos)?;
         let rule = fraction_bar(x, bar, width, size * FRACTION_BAR_THICKNESS)?;
         self.builder.add(geometry, &rule).map_err(|e| e.to_string())
     }
