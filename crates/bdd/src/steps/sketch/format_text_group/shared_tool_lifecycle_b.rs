@@ -3,7 +3,11 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{
+    assertions,
+    pick::{self, Target},
+    primitives_group::{line_draw, rect_tool},
+};
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -39,37 +43,47 @@ fn requests_center_of_another_arc(world: &mut BddWorld) {
 
 #[when("the user starts Line and chooses a start point")]
 fn start_line_first_input(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    line_draw::start_at_first(world);
 }
 
 #[when("the user starts Two Point Rectangle and chooses a first corner")]
 fn start_rectangle_first_input(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    rect_tool::start(world, rect_tool::TWO_POINT);
+    pick::click(world, Target::At(rect_tool::FIRST));
 }
 
 #[when("the user starts Center Point Circle and chooses a center")]
 fn start_circle_first_input(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    pick::look_at_area(world, [0.0; 2], rect_tool::EMPTY_VIEW);
+    ops::open_ribbon_tool(world, "Sketch", "Circle");
+    pick::click(world, Target::At([0.0, 0.0]));
 }
 
 #[when("the user starts Ellipse and chooses a center")]
 fn start_ellipse_first_input(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    pick::look_at_area(world, [0.0; 2], rect_tool::EMPTY_VIEW);
+    rect_tool::choose_beside(world, "Circle", "Ellipse");
+    pick::click(world, Target::At([0.0, 0.0]));
 }
 
 #[when("the user starts Three Point Arc and chooses a start point")]
 fn start_three_point_arc_first_input(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    pick::look_at_area(world, [0.0; 2], rect_tool::EMPTY_VIEW);
+    rect_tool::choose_beside(world, "Center Arc", "Three Point Arc");
+    pick::click(world, Target::At([-0.5, 0.0]));
 }
 
 #[when("the user starts Center Point Arc and chooses a center")]
 fn start_center_point_arc_first_input(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    pick::look_at_area(world, [0.0; 2], rect_tool::EMPTY_VIEW);
+    ops::open_ribbon_tool(world, "Sketch", "Center Arc");
+    pick::click(world, Target::At([0.0, 0.0]));
 }
 
 #[when("the user starts Tangent Arc and selects the existing line endpoint")]
 fn start_tangent_arc_first_input(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    rect_tool::choose_beside(world, "Center Arc", "Tangent Arc");
+    pick::click(world, Target::At([0.0, 0.0]));
 }
 
 #[when("the user presses Escape before completing the entity")]
