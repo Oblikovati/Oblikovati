@@ -56,35 +56,40 @@ impl SketchRevolveDefinition {
         self.resolve_on_sketch(snapshot, sketch)
     }
 
+    fn resolve_angles(
+        &self,
+        snapshot: &DocumentSnapshot,
+    ) -> Result<(f64, Option<f64>), SketchRevolveError> {
+        if self.full {
+            return Ok((std::f64::consts::TAU, None));
+        }
+        let primary = self
+            .angle
+            .resolve(&snapshot.parameters)
+            .map_err(|c| self.decline(SketchRevolveCause::Angle(c)))?;
+        let secondary = self
+            .second_angle
+            .map(|v| {
+                v.resolve(&snapshot.parameters)
+                    .map_err(|c| self.decline(SketchRevolveCause::Angle(c)))
+            })
+            .transpose()?;
+        Ok((primary, secondary))
+    }
+
     fn resolve_on_sketch<'a>(
         &'a self,
         snapshot: &'a DocumentSnapshot,
         sketch: ResolvedDocumentSketch<'a>,
     ) -> Result<ResolvedSketchRevolve<'a>, SketchRevolveError> {
-        let axis = current_axis(sketch.sketch.geometry(), self.axis)
-            .map_err(|cause| self.decline(cause))?;
-        let (angle, second_angle) = if self.full {
-            (std::f64::consts::TAU, None)
-        } else {
-            let primary = self
-                .angle
-                .resolve(&snapshot.parameters)
-                .map_err(|cause| self.decline(SketchRevolveCause::Angle(cause)))?;
-            let secondary = self
-                .second_angle
-                .map(|value| {
-                    value
-                        .resolve(&snapshot.parameters)
-                        .map_err(|cause| self.decline(SketchRevolveCause::Angle(cause)))
-                })
-                .transpose()?;
-            (primary, secondary)
-        };
+        let axis =
+            current_axis(sketch.sketch.geometry(), self.axis).map_err(|c| self.decline(c))?;
+        let (angle, second_angle) = self.resolve_angles(snapshot)?;
         let thin_feature = self
             .thin_feature
             .map(|spec| spec.resolve(&snapshot.parameters))
             .transpose()
-            .map_err(|cause| self.decline(SketchRevolveCause::Definition(cause)))?;
+            .map_err(|c| self.decline(SketchRevolveCause::Definition(c)))?;
         Ok(ResolvedSketchRevolve {
             sketch,
             selection: &self.selection,
@@ -98,35 +103,54 @@ impl SketchRevolveDefinition {
         })
     }
 
+    fn collect_own_read_keys(&self, keys: &mut std::collections::BTreeSet<FeatureReadKey>) {
+        keys.insert(FeatureReadKey::Sketch(self.sketch.0));
+        keys.extend(self.angle.parameter_id().map(FeatureReadKey::Parameter));
+        let second = self.second_angle.and_then(DatumAngle::parameter_id);
+        keys.extend(second.map(FeatureReadKey::Parameter));
+        if let Some((_, _, source)) = self.boolean_target() {
+            keys.insert(FeatureReadKey::Feature(source));
+        }
+        if let Some(thin) = self.thin_feature {
+            thin.collect_reads(keys);
+        }
+    }
+
     /// Attribute sketch, Boolean target, and angle dependencies; example: `definition.reads(&snapshot)?`.
     pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(
         &self,
         snapshot: &S,
     ) -> Result<FeatureReadFootprint, SketchRevolveError> {
         let part = snapshot.to_part_eval_snapshot();
-        let snapshot = &part;
-        let sketch = snapshot
+        let sketch = part
             .sketches
             .get(self.sketch)
-            .map_err(|cause| self.decline(SketchRevolveCause::Sketch(cause)))?;
+            .map_err(|c| self.decline(SketchRevolveCause::Sketch(c)))?;
         let mut keys = sketch.read_footprint().keys().clone();
-        keys.insert(FeatureReadKey::Sketch(self.sketch.0));
-        keys.extend(self.angle.parameter_id().map(FeatureReadKey::Parameter));
-        keys.extend(
-            self.second_angle
-                .and_then(DatumAngle::parameter_id)
-                .map(FeatureReadKey::Parameter),
-        );
-        if let Some((_, _, source)) = self.boolean_target() {
-            keys.insert(FeatureReadKey::Feature(source));
-        }
-        if let Some(thin) = self.thin_feature {
-            thin.collect_reads(&mut keys);
-        }
-        Ok(FeatureReadFootprint::new(
-            keys,
-            sketch.read_footprint().has_unattributed_reads(),
-        ))
+        self.collect_own_read_keys(&mut keys);
+        let unattributed = sketch.read_footprint().has_unattributed_reads();
+        Ok(FeatureReadFootprint::new(keys, unattributed))
+    }
+}
+
+fn axis_endpoints(
+    geometry: &crate::sketch::Sketch2D,
+    explicit: Option<SketchEntityId>,
+) -> Result<[SketchEntityId; 2], SketchRevolveCause> {
+    match explicit {
+        Some(entity) => Ok(geometry
+            .line(entity)
+            .map_err(SketchRevolveCause::Sketch)?
+            .endpoints),
+        None => geometry
+            .centerline_axis()
+            .map_err(SketchRevolveCause::Sketch)?
+            .map(|line| line.endpoints)
+            .ok_or_else(|| {
+                SketchRevolveCause::Definition(
+                    "revolve centerline: expected exactly one owned centerline".into(),
+                )
+            }),
     }
 }
 
@@ -134,31 +158,13 @@ fn current_axis(
     geometry: &crate::sketch::Sketch2D,
     explicit: Option<SketchEntityId>,
 ) -> Result<[[f64; 2]; 2], SketchRevolveCause> {
-    let endpoints = match explicit {
-        Some(entity) => {
-            geometry
-                .line(entity)
-                .map_err(SketchRevolveCause::Sketch)?
-                .endpoints
-        }
-        None => {
-            geometry
-                .centerline_axis()
-                .map_err(SketchRevolveCause::Sketch)?
-                .ok_or_else(|| {
-                    SketchRevolveCause::Definition(
-                        "revolve centerline: expected exactly one owned centerline".into(),
-                    )
-                })?
-                .endpoints
-        }
-    };
+    let [a, b] = axis_endpoints(geometry, explicit)?;
     let first = geometry
-        .point(endpoints[0])
+        .point(a)
         .map_err(SketchRevolveCause::Sketch)?
         .position;
     let second = geometry
-        .point(endpoints[1])
+        .point(b)
         .map_err(SketchRevolveCause::Sketch)?
         .position;
     Ok([first, second])

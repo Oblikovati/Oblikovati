@@ -66,7 +66,7 @@ pub fn resolve_sweep_path_by_index(
             "planar",
         );
     }
-    let paths = sketches
+    let paths: Vec<_> = sketches
         .spatial_sketches()
         .iter()
         .filter(|s| s.id() == id)

@@ -13,22 +13,21 @@ impl WorkAxisLine {
         first: SketchPlane,
         second: SketchPlane,
     ) -> Result<Self, WorkAxisError> {
-        let n1 = first.normal();
-        let n2 = second.normal();
+        let (n1, n2) = (first.normal(), second.normal());
         let dir = cross(n1, n2);
         let denom = dot(dir, dir);
         if !denom.is_finite() || denom <= PARALLEL_PLANE_EPSILON {
+            let msg = "plane intersection: expected two non-parallel planes".into();
             return Err(WorkAxisError::Direction {
                 direction: dir,
-                cause: SketchError::Definition(
-                    "plane intersection: expected two non-parallel planes".into(),
-                ),
+                cause: SketchError::Definition(msg),
             });
         }
-        let d1 = dot(n1, first.recipe().origin);
-        let d2 = dot(n2, second.recipe().origin);
-        let term = sub(scale(n2, d1), scale(n1, d2));
-        let origin = scale(cross(term, dir), 1.0 / denom);
+        let (d1, d2) = (
+            dot(n1, first.recipe().origin),
+            dot(n2, second.recipe().origin),
+        );
+        let origin = scale(cross(sub(scale(n2, d1), scale(n1, d2)), dir), 1.0 / denom);
         Self::new(origin, dir)
     }
 

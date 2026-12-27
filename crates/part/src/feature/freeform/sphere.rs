@@ -49,30 +49,13 @@ impl Default for FreeformSphereSpec {
 impl FreeformSphereSpec {
     /// Validate radius, subdivision counts, and center coordinates; example: `spec.validate()?`.
     pub fn validate(&self) -> Result<(), String> {
-        for (name, value) in [
-            ("center_x", self.center_cm[0]),
-            ("center_y", self.center_cm[1]),
-        ] {
-            if !value.is_finite() {
-                return Err(format!(
-                    "freeform sphere {name} {value}: expected finite cm"
-                ));
-            }
-        }
-        if !self.radius_cm.is_finite() || self.radius_cm <= crate::tolerances::COARSE_SOLVER_TOL {
-            return Err(format!(
-                "freeform sphere radius {}: expected finite positive cm > 1e-5",
-                self.radius_cm
-            ));
-        }
-        for (name, count) in [("longitude", self.longitude), ("latitude", self.latitude)] {
-            if !(1..=MAX_SPHERE_SUBDIVISIONS).contains(&count) {
-                return Err(format!(
-                    "freeform sphere {name} {count}: expected 1..={MAX_SPHERE_SUBDIVISIONS}"
-                ));
-            }
-        }
-        Ok(())
+        super::validate_center("sphere", self.center_cm)?;
+        super::validate_positive_dims("sphere", &[("radius", self.radius_cm)])?;
+        super::validate_face_counts(
+            "sphere",
+            &[("longitude", self.longitude), ("latitude", self.latitude)],
+            1..=MAX_SPHERE_SUBDIVISIONS,
+        )
     }
 }
 

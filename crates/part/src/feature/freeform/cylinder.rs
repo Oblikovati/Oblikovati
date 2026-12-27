@@ -90,36 +90,21 @@ impl Default for FreeformCylinderSpec {
 impl FreeformCylinderSpec {
     /// Validate radius, height, face counts, and center coordinates; example: `spec.validate()?`.
     pub fn validate(&self) -> Result<(), String> {
-        for (name, value) in [
-            ("center_x", self.center_cm[0]),
-            ("center_y", self.center_cm[1]),
-        ] {
-            if !value.is_finite() {
-                return Err(format!(
-                    "freeform cylinder {name} {value}: expected finite cm"
-                ));
-            }
-        }
-        for (name, value) in [("radius", self.radius_cm), ("height", self.height_cm)] {
-            if !value.is_finite() || value <= crate::tolerances::COARSE_SOLVER_TOL {
-                return Err(format!(
-                    "freeform cylinder {name} {value}: expected finite positive cm > 1e-5"
-                ));
-            }
-        }
-        if !(MIN_CYLINDER_DIAMETER_FACES..=MAX_CYLINDER_FACES).contains(&self.diameter_faces) {
-            return Err(format!(
-                "freeform cylinder diameter_faces {}: expected {MIN_CYLINDER_DIAMETER_FACES}..={MAX_CYLINDER_FACES}",
-                self.diameter_faces
-            ));
-        }
-        if !(1..=MAX_CYLINDER_FACES).contains(&self.height_faces) {
-            return Err(format!(
-                "freeform cylinder height_faces {}: expected 1..={MAX_CYLINDER_FACES}",
-                self.height_faces
-            ));
-        }
-        Ok(())
+        super::validate_center("cylinder", self.center_cm)?;
+        super::validate_positive_dims(
+            "cylinder",
+            &[("radius", self.radius_cm), ("height", self.height_cm)],
+        )?;
+        super::validate_face_counts(
+            "cylinder",
+            &[("diameter_faces", self.diameter_faces)],
+            MIN_CYLINDER_DIAMETER_FACES..=MAX_CYLINDER_FACES,
+        )?;
+        super::validate_face_counts(
+            "cylinder",
+            &[("height_faces", self.height_faces)],
+            1..=MAX_CYLINDER_FACES,
+        )
     }
 }
 

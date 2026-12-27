@@ -270,16 +270,8 @@ impl FreeformDefinition {
     pub fn reads(&self) -> FeatureReadFootprint {
         let mut footprint = FeatureReadFootprint::default();
         for primitive in &self.recipe.primitives {
-            match primitive.plane_reference() {
-                WorkPlaneReference::Origin(_) => {}
-                WorkPlaneReference::Feature(id) => {
-                    footprint.keys.insert(FeatureReadKey::Feature(*id));
-                }
-                WorkPlaneReference::Face(face) | WorkPlaneReference::GoPrismFace(face) => {
-                    footprint
-                        .keys
-                        .insert(FeatureReadKey::Feature(face.source()));
-                }
+            if let Some(id) = plane_feature_id(primitive.plane_reference()) {
+                footprint.keys.insert(FeatureReadKey::Feature(id));
             }
         }
         for op in &self.recipe.thickens {
@@ -433,6 +425,54 @@ impl FreeformDefinition {
         }
         ids
     }
+}
+
+fn plane_feature_id(plane: &WorkPlaneReference) -> Option<FeatureId> {
+    match plane {
+        WorkPlaneReference::Origin(_) => None,
+        WorkPlaneReference::Feature(id) => Some(*id),
+        WorkPlaneReference::Face(face) | WorkPlaneReference::GoPrismFace(face) => {
+            Some(face.source())
+        }
+    }
+}
+
+pub(super) fn validate_center(kind: &str, center_cm: [f64; 2]) -> Result<(), String> {
+    for (name, value) in [("center_x", center_cm[0]), ("center_y", center_cm[1])] {
+        if !value.is_finite() {
+            return Err(format!(
+                "freeform {kind} {name} {value}: expected finite cm"
+            ));
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn validate_positive_dims(kind: &str, dims: &[(&str, f64)]) -> Result<(), String> {
+    for &(name, value) in dims {
+        if !value.is_finite() || value <= crate::tolerances::COARSE_SOLVER_TOL {
+            return Err(format!(
+                "freeform {kind} {name} {value}: expected finite positive cm > 1e-5"
+            ));
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn validate_face_counts(
+    kind: &str,
+    counts: &[(&str, u32)],
+    range: std::ops::RangeInclusive<u32>,
+) -> Result<(), String> {
+    let (lo, hi) = (*range.start(), *range.end());
+    for &(name, faces) in counts {
+        if !range.contains(&faces) {
+            return Err(format!(
+                "freeform {kind} {name} {faces}: expected {lo}..={hi}"
+            ));
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn restore_definition(

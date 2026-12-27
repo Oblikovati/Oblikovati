@@ -159,25 +159,7 @@ impl WorkGeometryEvaluation {
             } = def.as_ref()
         {
             feature.validate_plane_metadata()?;
-            let spatial = sketches.spatial(*sketch).ok_or_else(|| {
-                WorkPlaneError::Frame(crate::sketch::SketchError::Definition(format!(
-                    "spatial sketch {sketch:?}: expected an existing 3D sketch"
-                )))
-            })?;
-            let helix = spatial.helix(*curve).ok_or_else(|| {
-                WorkPlaneError::Frame(crate::sketch::SketchError::Definition(format!(
-                    "spatial sketch {sketch:?} curve {curve:?}: expected a helical curve"
-                )))
-            })?;
-            let (origin, normal) = helix.endpoint(*at_end).map_err(|cause| {
-                WorkPlaneError::Frame(crate::sketch::SketchError::Definition(cause))
-            })?;
-            let plane = crate::sketch::SketchPlane::from_origin_normal(
-                origin,
-                normal,
-                crate::sketch::SketchPlaneOptions::default(),
-            )
-            .map_err(WorkPlaneError::Frame)?;
+            let plane = eval_normal_to_curve_plane(sketches, *sketch, *curve, *at_end)?;
             return self.insert_evaluated_plane(id, feature, plane);
         }
         self.evaluate_entry(sequence, id, parameters)
@@ -250,4 +232,30 @@ impl WorkGeometryEvaluation {
         self.datums.insert(id, datum);
         Ok(())
     }
+}
+
+fn frame_def_err(msg: String) -> WorkPlaneError {
+    WorkPlaneError::Frame(crate::sketch::SketchError::Definition(msg))
+}
+
+fn eval_normal_to_curve_plane(
+    sketches: &crate::document_sketch::DocumentSketches,
+    sketch: oblikovati_sketch::DocumentSketchId,
+    curve: oblikovati_sketch::SketchEntityId,
+    at_end: bool,
+) -> Result<crate::sketch::SketchPlane, WorkPlaneError> {
+    let spatial = sketches.spatial(sketch).ok_or_else(|| {
+        frame_def_err(format!(
+            "spatial sketch {sketch:?}: expected an existing 3D sketch"
+        ))
+    })?;
+    let helix = spatial.helix(curve).ok_or_else(|| {
+        frame_def_err(format!(
+            "spatial sketch {sketch:?} curve {curve:?}: expected a helical curve"
+        ))
+    })?;
+    let (origin, normal) = helix.endpoint(at_end).map_err(frame_def_err)?;
+    let opts = crate::sketch::SketchPlaneOptions::default();
+    crate::sketch::SketchPlane::from_origin_normal(origin, normal, opts)
+        .map_err(WorkPlaneError::Frame)
 }
