@@ -112,3 +112,24 @@ correction of the compile fault that #4453 removes:
 - `node --test "web/*.test.js"`: the order of the writes, no space, a closed storage, and no lock.
 
 Not checked: Safari, an iPad, and the share sheet. No CI job runs these two commands.
+
+## Touch, pen and screen keyboard (#4478)
+
+- `web/touch-gestures.js` turns fingers into the pointer and wheel messages of a mouse, because the
+  UI reads one pointer with buttons. One finger is the left button, and a long press is a right
+  click. Two fingers move the view and zoom. Over a panel they scroll.
+- A sketch takes a point when the button goes down. Thus a touch waits a short time for a second
+  finger before the button goes down.
+- A pen acts as a mouse. The fingers do nothing while the pen is down.
+- `web/screen-keyboard.js` keeps a hidden text field, because a tablet opens its keyboard only for
+  a field of the page. The field sends each character to the UI.
+- `web/touch-bar.js` has the buttons `Turn view`, `Esc`, `Tab`, `Keyboard` and `Hide`. They show
+  only after the first touch.
+
+Checked on 2026-12-27 on Windows 11 with Chromium and real WebGPU, with the same local correction:
+
+- `python3 web/e2e_touch_chromium.py`: taps, a drag, two fingers, a pen, and text from the
+  screen keyboard. The browser simulates the touches.
+- `node --test "web/*.test.js"`: the gestures and the keys.
+
+Not checked: Safari, an iPad, and a real pen.

@@ -223,6 +223,7 @@ function keepChangedFiles() {
   try {
     runtime.keep_changes((path, bytes) => documentStore.save(path, bytes));
     tellPage("hasUnsaved", runtime.has_unsaved_documents());
+    tellPage("isOverPanel", runtime.is_over_panel());
   } catch (error) {
     self.postMessage({ type: "fileState", state: "failed", cause: String(error) });
   }
@@ -242,9 +243,9 @@ function finishInput() {
   }
 }
 
-const told = { hasUnsaved: false };
+const told = { hasUnsaved: false, isOverPanel: false };
 
-/** The page needs the answer at once when it closes. */
+/** The page needs these answers at once, when it closes or when a finger moves. */
 function tellPage(name, value) {
   if (told[name] === value) return;
   told[name] = value;

@@ -35,6 +35,7 @@ pub struct WebDesktopHost {
     resources: GuiTextureResources,
     files: MemoryDocumentFiles,
     last_title: String,
+    is_over_panel: bool,
 }
 
 impl WebDesktopHost {
@@ -64,6 +65,7 @@ impl WebDesktopHost {
             resources,
             files,
             last_title: String::new(),
+            is_over_panel: false,
         };
         let _ = host.step()?;
         Ok(host)
@@ -82,6 +84,12 @@ impl WebDesktopHost {
         Ok(())
     }
 
+    /// Report whether the pointer is over a panel or a window, not over the model; two fingers
+    /// scroll there. Example: `let scrolls = host.is_over_panel();`.
+    pub fn is_over_panel(&self) -> bool {
+        self.is_over_panel
+    }
+
     /// Return the active backing scale factor (browser device pixel ratio).
     pub fn backing_scale(&self) -> f32 {
         self.view.backing_scale()
@@ -94,6 +102,7 @@ impl WebDesktopHost {
         let output = self
             .desktop
             .step_frame(extent, scale, WEB_FRAME_DT_SECONDS)?;
+        self.is_over_panel = output.capture.pointer;
         let next_res = self.desktop.shell().resources();
         if &self.resources != next_res {
             self.compiler = self.compiler.with_updated_resources(next_res)?;

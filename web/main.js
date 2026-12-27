@@ -3,6 +3,7 @@
 // Orchestrator Worker running the exact Oblikovati desktop UI (oblikovati-gui + oblikovati-head).
 
 import { connectFiles } from "./file-host.js";
+import { connectTouch } from "./touch-host.js";
 
 const canvas = document.getElementById("viewport");
 const bootOverlay = document.getElementById("boot-overlay");
@@ -13,6 +14,7 @@ let nextRequestId = 1;
 const pending = new Map();
 let ready = false;
 let fileHost = null;
+let touchHost = null;
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 let mcpState = {
@@ -88,8 +90,9 @@ function wireCanvasInput() {
     if (worker && ready) worker.postMessage(message);
   };
   fileHost = connectFiles(post, rpc);
+  touchHost = connectTouch(canvas, post);
   const sendPointer = (kind, event) => {
-    if (!worker || !ready) return;
+    if (!worker || !ready || touchHost.handle(kind, event)) return;
     const rect = canvas.getBoundingClientRect();
     worker.postMessage({
       type: "pointer",
@@ -105,7 +108,9 @@ function wireCanvasInput() {
   };
 
   canvas.addEventListener("pointerdown", (event) => {
-    canvas.focus({ preventScroll: true });
+    // The screen keyboard goes away when its text field loses the focus.
+    const keepsKeyboard = event.pointerType !== "mouse" && !fileHost.ownsKey({ target: document.activeElement });
+    if (!keepsKeyboard) canvas.focus({ preventScroll: true });
     canvas.setPointerCapture(event.pointerId);
     sendPointer(0, event);
     event.preventDefault();
@@ -229,6 +234,10 @@ async function boot() {
     }
     if (msg.type === "hasUnsaved") {
       fileHost?.setUnsaved(msg.value);
+      return;
+    }
+    if (msg.type === "isOverPanel") {
+      touchHost?.setOverPanel(msg.value);
       return;
     }
     if (msg.type === "addinLog") {

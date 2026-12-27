@@ -5,6 +5,7 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
   background: #1c1f24;
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
@@ -13,9 +14,12 @@ body {
   display: block;
   width: 100vw;
   height: 100vh;
+  height: calc(100dvh - var(--covered, 0px));
   outline: none;
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 #boot-overlay {
@@ -63,9 +67,35 @@ body {
 #page-bar {
   position: fixed;
   right: max(12px, env(safe-area-inset-right));
-  bottom: max(60px, env(safe-area-inset-bottom));
+  bottom: calc(max(60px, env(safe-area-inset-bottom)) + var(--covered, 0px));
   display: flex;
   gap: 6px;
+  touch-action: none;
+}
+
+#touch-keys,
+#touch-more {
+  display: none;
+}
+
+.has-touch #touch-keys:not([hidden]) {
+  display: flex;
+  gap: 6px;
+}
+
+.has-touch #touch-more {
+  display: block;
+}
+
+@media (pointer: coarse) {
+  #touch-keys:not([hidden]) {
+    display: flex;
+    gap: 6px;
+  }
+
+  #touch-more {
+    display: block;
+  }
 }
 
 #page-bar button,
@@ -81,6 +111,10 @@ body {
   font-size: 14px;
 }
 
+#page-bar button[aria-pressed="true"] {
+  background: #255a94;
+}
+
 #file-panel {
   position: fixed;
   left: 50%;
@@ -89,6 +123,7 @@ body {
   width: min(640px, 92vw);
   max-height: 70vh;
   overflow: auto;
+  touch-action: pan-y;
   padding: 16px;
   border: 1px solid #353c47;
   border-radius: 6px;
@@ -122,4 +157,17 @@ body {
 .bad,
 #page-bar .bad {
   color: #ff9c9c;
+}
+
+/* Safari zooms the page into a text field with a font below 16 px. */
+#screen-keyboard {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
 }

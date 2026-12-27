@@ -119,6 +119,12 @@ impl WebCadRuntime {
         Ok(0)
     }
 
+    /// True if the pointer is over a panel, where two fingers scroll.
+    /// Example (JS): `const scrolls = cad.is_over_panel();`.
+    pub fn is_over_panel(&self) -> bool {
+        self.host.is_over_panel()
+    }
+
     /// Queue a browser wheel event for the next animation frame.
     pub fn wheel_event(
         &mut self,
