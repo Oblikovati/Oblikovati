@@ -56,9 +56,19 @@ pub(in crate::features) fn axes() -> Vec<WorkAxisInfo> {
         (OriginItem::ZAxis, WORK_REF_Z_AXIS, [0.0, 0.0, 1.0]),
     ]
     .into_iter()
-    .zip(0..)
-    .map(|((item, reference, direction), place)| WorkAxisInfo {
-        index: place,
+    .enumerate()
+    .map(|(i, (item, reference, dir))| origin_axis_info(i as i64, item, reference, dir))
+    .collect()
+}
+
+fn origin_axis_info(
+    index: i64,
+    item: OriginItem,
+    reference: &str,
+    direction: [f64; 3],
+) -> WorkAxisInfo {
+    WorkAxisInfo {
+        index,
         name: item.label().into(),
         ref_: reference.into(),
         kind: WORK_AXIS_LINE.0.into_owned(),
@@ -67,8 +77,7 @@ pub(in crate::features) fn axes() -> Vec<WorkAxisInfo> {
         is_origin: true,
         healthy: true,
         ..WorkAxisInfo::default()
-    })
-    .collect()
+    }
 }
 
 /// The center point of the origin frame.

@@ -30,11 +30,10 @@ pub(crate) fn edit_offset(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let PartFeatureDefinition::Offset { base, distance } = def else {
-        let msg = format!("offset work plane, got {:?}", def.kind());
-        return Err(wire_err("edit workPlane", msg));
+        return Err(expected_plane_err("offset work plane", def));
     };
     let (base_arg, flip) = parse_offset_args(req)?;
-    let has_scalar = req.scalars.as_deref().is_some_and(|s| !s.is_empty());
+    let has_scalar = has_nonempty_scalars(req);
     if !has_scalar && base_arg.is_none() && flip.is_none() {
         return Err(wire_err(
             "edit workPlane",
@@ -46,6 +45,17 @@ pub(crate) fn edit_offset(
         base: base_arg.unwrap_or_else(|| base.clone()),
         distance: next_dist,
     })
+}
+
+fn has_nonempty_scalars(req: &EditFeatureArgs) -> bool {
+    req.scalars.as_deref().is_some_and(|s| !s.is_empty())
+}
+
+fn expected_plane_err(expected: &str, def: &PartFeatureDefinition) -> DomainError {
+    wire_err(
+        "edit workPlane",
+        format!("{expected}, got {:?}", def.kind()),
+    )
 }
 
 fn parse_offset_args(
@@ -93,13 +103,11 @@ fn resolve_offset_distance(
     has_scalar: bool,
     flip: Option<bool>,
 ) -> Result<WorkPlaneDistance, DomainError> {
-    let flipped = flip.unwrap_or(false);
+    let sign = if flip.unwrap_or(false) { -1.0 } else { 1.0 };
     if has_scalar {
-        let val = first_scalar_f64(req)?;
-        let signed = if flipped { -val } else { val };
-        return Ok(WorkPlaneDistance::Constant(signed));
+        return Ok(WorkPlaneDistance::Constant(sign * first_scalar_f64(req)?));
     }
-    if !flipped {
+    if sign > 0.0 {
         return Ok(*current);
     }
     let cur = current
@@ -115,12 +123,11 @@ pub(crate) fn edit_angle_axis(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let PartFeatureDefinition::AtAngleAboutAxis(a) = def else {
-        let msg = format!("angle work plane, got {:?}", def.kind());
-        return Err(wire_err("edit workPlane", msg));
+        return Err(expected_plane_err("angle work plane", def));
     };
     let mut next = a.clone();
     let (changed_arg, flip) = apply_angle_args(&mut next, req)?;
-    let has_scalar = req.scalars.as_deref().is_some_and(|s| !s.is_empty());
+    let has_scalar = has_nonempty_scalars(req);
     if !has_scalar && !changed_arg && flip.is_none() {
         return Err(wire_err(
             "edit workPlane",
@@ -157,12 +164,11 @@ fn resolve_angle_plane(
     has_scalar: bool,
     flip: Option<bool>,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let cw = flip.unwrap_or(false);
+    let sign = if flip.unwrap_or(false) { -1.0 } else { 1.0 };
     if has_scalar {
-        let deg = first_scalar_f64(req)?;
-        return update_angle_plane(next, if cw { -deg } else { deg });
+        return update_angle_plane(next, sign * first_scalar_f64(req)?);
     }
-    if !cw {
+    if sign > 0.0 {
         return Ok(PartFeatureDefinition::AtAngleAboutAxis(next.clone()));
     }
     let cur = next
@@ -259,22 +265,7 @@ pub(crate) fn edit_line_point(
     def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let args = edit_args_obj(req)?;
-    reject_unsupported_choice(
-        args,
-        "edit workPlane",
-        "normal",
-        "Default",
-        "refs/axis/point",
-    )?;
-    if args.get("refs").is_some() {
-        return parse_line_point(&json_str_list(args, "refs")?, false);
-    }
-    let PartFeatureDefinition::LineThroughPoint(d) = def else {
-        let msg = format!("LineThroughPoint definition, got {:?}", def.kind());
-        return Err(wire_err("edit workPlane", msg));
-    };
-    patch_line_point(d, args).map(PartFeatureDefinition::LineThroughPoint)
+    edit_axis_point_plane(def, req, false)
 }
 
 pub(crate) fn edit_normal_axis(
@@ -283,22 +274,29 @@ pub(crate) fn edit_normal_axis(
     def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
+    edit_axis_point_plane(def, req, true)
+}
+
+fn edit_axis_point_plane(
+    def: &PartFeatureDefinition,
+    req: &EditFeatureArgs,
+    normal: bool,
+) -> Result<PartFeatureDefinition, DomainError> {
     let args = edit_args_obj(req)?;
-    reject_unsupported_choice(
-        args,
-        "edit workPlane",
-        "normal",
-        "Default",
-        "refs/axis/point",
-    )?;
+    let exp = "refs/axis/point";
+    reject_unsupported_choice(args, "edit workPlane", "normal", "Default", exp)?;
     if args.get("refs").is_some() {
-        return parse_line_point(&json_str_list(args, "refs")?, true);
+        return parse_line_point(&json_str_list(args, "refs")?, normal);
     }
-    let PartFeatureDefinition::NormalToAxis(d) = def else {
-        let msg = format!("NormalToAxis definition, got {:?}", def.kind());
-        return Err(wire_err("edit workPlane", msg));
-    };
-    patch_line_point(d, args).map(PartFeatureDefinition::NormalToAxis)
+    match (normal, def) {
+        (false, PartFeatureDefinition::LineThroughPoint(d)) => {
+            patch_line_point(d, args).map(PartFeatureDefinition::LineThroughPoint)
+        }
+        (true, PartFeatureDefinition::NormalToAxis(d)) => {
+            patch_line_point(d, args).map(PartFeatureDefinition::NormalToAxis)
+        }
+        _ => Err(expected_plane_err("line/point plane", def)),
+    }
 }
 
 fn patch_line_point(

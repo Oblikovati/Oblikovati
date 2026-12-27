@@ -60,20 +60,19 @@ pub(super) fn clearance_bore(
     request: &HoleClearance,
 ) -> Result<(HoleFastenerSpec, f64), DomainError> {
     let (fit, column) = fit(&request.fit)?;
-    let (size, bores, is_metric) = size_row(&request.fastener).ok_or_else(|| {
-        let rows = BORES.iter().chain(INCH_BORES);
-        let sizes: Vec<_> = rows.map(|(name, _)| *name).collect();
-        let subject = format!("hole clearance fastener {:?}", request.fastener);
-        wire_err(subject, format!("one of {}", sizes.join(", ")))
-    })?;
-    let (standard, fastener_type) = match is_metric {
-        true => (METRIC, "Metric"),
-        false => (INCH, "Inch"),
+    let (size, bores, is_metric) =
+        size_row(&request.fastener).ok_or_else(|| unknown_fastener_err(&request.fastener))?;
+    let (standard, fastener_type) = if is_metric {
+        (METRIC, "Metric")
+    } else {
+        (INCH, "Inch")
     };
     let given = request.standard.trim();
     if !given.is_empty() && !given.eq_ignore_ascii_case(standard) {
-        let subject = format!("hole clearance standard {given:?} of {size}");
-        return Err(wire_err(subject, standard));
+        return Err(wire_err(
+            format!("hole clearance standard {given:?} of {size}"),
+            standard,
+        ));
     }
     let fastener = HoleFastenerSpec {
         standard: standard.into(),
@@ -82,6 +81,18 @@ pub(super) fn clearance_bore(
         fit,
     };
     Ok((fastener, bores[column]))
+}
+
+fn unknown_fastener_err(fastener: &str) -> DomainError {
+    let sizes: Vec<_> = BORES
+        .iter()
+        .chain(INCH_BORES)
+        .map(|(name, _)| *name)
+        .collect();
+    wire_err(
+        format!("hole clearance fastener {fastener:?}"),
+        format!("one of {}", sizes.join(", ")),
+    )
 }
 
 /// The name of a size, its bores in cm, and if it is a metric size.

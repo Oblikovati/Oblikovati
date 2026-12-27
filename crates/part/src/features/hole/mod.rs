@@ -217,10 +217,8 @@ fn resolve_validated_planar_face(
         .ordered_bodies()
         .any(|b| b.face_plane(scope, guid, &face_key).is_ok());
     if !planar {
-        return Err(wire_err(
-            format!("hole {field} {raw:?}"),
-            "planar B-Rep face belonging to an evaluated body",
-        ));
+        let exp = "planar B-Rep face belonging to an evaluated body";
+        return Err(wire_err(format!("hole {field} {raw:?}"), exp));
     }
     Ok((body_key, face_key))
 }
