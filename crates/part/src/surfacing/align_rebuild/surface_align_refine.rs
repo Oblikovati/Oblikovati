@@ -187,10 +187,9 @@ where
     NurbsSurfacePatch::new(u_deg, v_deg, uk, vk, grid, weights).map_err(|e| e.to_string())
 }
 
-fn assemble_u_columns(
-    cols: &[NurbsCurve3D],
-    has_weights: bool,
-) -> (Vec<Vec<[f64; 3]>>, Option<Vec<Vec<f64>>>) {
+type SurfacePoleGrid = (Vec<Vec<[f64; 3]>>, Option<Vec<Vec<f64>>>);
+
+fn assemble_u_columns(cols: &[NurbsCurve3D], has_weights: bool) -> SurfacePoleGrid {
     let (new_nu, nv) = (cols[0].control_points.len(), cols.len());
     let mut grid = vec![vec![[0.0; 3]; nv]; new_nu];
     let mut weights = has_weights.then(|| vec![vec![1.0; nv]; new_nu]);
@@ -221,10 +220,7 @@ where
     NurbsSurfacePatch::new(u_deg, v_deg, uk, vk, grid, weights).map_err(|e| e.to_string())
 }
 
-fn assemble_v_rows(
-    rows: &[NurbsCurve3D],
-    has_weights: bool,
-) -> (Vec<Vec<[f64; 3]>>, Option<Vec<Vec<f64>>>) {
+fn assemble_v_rows(rows: &[NurbsCurve3D], has_weights: bool) -> SurfacePoleGrid {
     let grid = rows.iter().map(|r| r.control_points.clone()).collect();
     let weights = has_weights.then(|| {
         rows.iter()
@@ -306,7 +302,7 @@ fn ensure_cross_edge_capacity(
         true => (work.poles_u(), work.u_domain()),
         false => (work.poles_v(), work.v_domain()),
     };
-    if poles >= rank + 1 {
+    if poles > rank {
         return Ok(work);
     }
     insert_surface_knot(&work, cross_is_u, 0.5 * (c0 + c1), (rank + 1) - poles)
