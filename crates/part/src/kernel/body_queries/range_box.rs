@@ -56,24 +56,35 @@ pub(super) fn surface_trimmed_obb(shape: &Shape) -> Result<BodyRangeBoxResult, S
 }
 
 pub(super) fn obb_to_result(obb: &OrientedBoundingBox) -> BodyRangeBoxResult {
-    let c = obb.center();
-    let x = obb.x_direction();
-    let y = obb.y_direction();
-    let z = obb.z_direction();
-    let h = obb.half_sizes();
+    let (c, x, y, z, h) = (
+        obb.center(),
+        obb.x_direction(),
+        obb.y_direction(),
+        obb.z_direction(),
+        obb.half_sizes(),
+    );
     let corner = vec![
         c.x() - h.x * x.x() - h.y * y.x() - h.z * z.x(),
         c.y() - h.x * x.y() - h.y * y.y() - h.z * z.y(),
         c.z() - h.x * x.z() - h.y * y.z() - h.z * z.z(),
     ];
-    let dir1 = vec![2.0 * h.x * x.x(), 2.0 * h.x * x.y(), 2.0 * h.x * x.z()];
-    let dir2 = vec![2.0 * h.y * y.x(), 2.0 * h.y * y.y(), 2.0 * h.y * y.z()];
-    let dir3 = vec![2.0 * h.z * z.x(), 2.0 * h.z * z.y(), 2.0 * h.z * z.z()];
     BodyRangeBoxResult {
         corner: Some(corner),
-        direction_one: Some(dir1),
-        direction_two: Some(dir2),
-        direction_three: Some(dir3),
+        direction_one: Some(vec![
+            2.0 * h.x * x.x(),
+            2.0 * h.x * x.y(),
+            2.0 * h.x * x.z(),
+        ]),
+        direction_two: Some(vec![
+            2.0 * h.y * y.x(),
+            2.0 * h.y * y.y(),
+            2.0 * h.y * y.z(),
+        ]),
+        direction_three: Some(vec![
+            2.0 * h.z * z.x(),
+            2.0 * h.z * z.y(),
+            2.0 * h.z * z.z(),
+        ]),
         ..Default::default()
     }
 }
@@ -190,9 +201,8 @@ fn accumulate_precise_faces(shape: &Shape, acc: &mut AabbAcc) -> Result<(), Stri
 }
 
 fn accumulate_precise_edges(shape: &Shape, acc: &mut AabbAcc) -> Result<(), String> {
-    let edges = collect_unique_shapes(shape, ShapeEnum::Edge, ShapeEnum::Shape)?;
-    for edge_shape in &edges {
-        let edge = topods::edge(edge_shape).map_err(|cause| cause.to_string())?;
+    for edge_shape in &collect_unique_shapes(shape, ShapeEnum::Edge, ShapeEnum::Shape)? {
+        let edge = topods::edge(edge_shape).map_err(|c| c.to_string())?;
         if BRepTool::degenerated(&edge).unwrap_or(false) {
             continue;
         }
@@ -202,13 +212,10 @@ fn accumulate_precise_edges(shape: &Shape, acc: &mut AabbAcc) -> Result<(), Stri
         let (Ok(t0), Ok(t1)) = (curve.first_parameter(), curve.last_parameter()) else {
             continue;
         };
-        if !t0.is_finite()
-            || !t1.is_finite()
-            || (t1 - t0).abs() <= crate::tolerances::SINGULARITY_TOL
+        if t0.is_finite() && t1.is_finite() && (t1 - t0).abs() > crate::tolerances::SINGULARITY_TOL
         {
-            continue;
+            sample_curve_tight(&curve, t0, t1, acc);
         }
-        sample_curve_tight(&curve, t0, t1, acc);
     }
     Ok(())
 }
@@ -345,16 +352,15 @@ fn existing_triangulation_aabb(shape: &Shape) -> Result<Option<[f64; 6]>, String
     }
     let mut acc = AabbAcc::new();
     for face_shape in &faces {
-        let face = topods::face(face_shape).map_err(|cause| cause.to_string())?;
-        let (tri, location) = BRepTool::triangulation(&face, mesh_purpose::NONE)
-            .map_err(|cause| cause.to_string())?;
+        let face = topods::face(face_shape).map_err(|c| c.to_string())?;
+        let (tri, loc) =
+            BRepTool::triangulation(&face, mesh_purpose::NONE).map_err(|c| c.to_string())?;
         if tri.is_null() {
             return Ok(None);
         }
-        let trsf = location.transformation();
-        let node_count = tri.nb_nodes();
-        for i in 1..=node_count {
-            let mut pt = tri.node(i).map_err(|cause| cause.to_string())?;
+        let trsf = loc.transformation();
+        for i in 1..=tri.nb_nodes() {
+            let mut pt = tri.node(i).map_err(|c| c.to_string())?;
             pt.transform(trsf);
             acc.include([pt.x(), pt.y(), pt.z()]);
         }

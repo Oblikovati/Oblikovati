@@ -106,11 +106,8 @@ fn verify_traversal(
         explorer.next().map_err(traversal_failure)?;
     }
     if explorer.more() {
-        return Err(Phase::Sweep.refused(
-            Kind::InvalidGeometry,
-            Entity::Body,
-            "sweep path: found unaccounted wire edges".into(),
-        ));
+        let msg = "sweep path: found unaccounted wire edges".into();
+        return Err(Phase::Sweep.refused(Kind::InvalidGeometry, Entity::Body, msg));
     }
     Ok(())
 }
@@ -152,7 +149,7 @@ fn build_2d_path_curve(
         OwnedSketchGeometry::Line(l) => build_line_2d(sketch, id, l.endpoints),
         OwnedSketchGeometry::Circle(c) => build_circle_2d(sketch, id, c.center, c.radius),
         OwnedSketchGeometry::Arc(a) => {
-            build_arc_2d(sketch, id, a.center, a.start, a.end, a.counter_clockwise)
+            build_arc_2d(sketch, id, (a.center, a.start, a.end), a.counter_clockwise)
         }
         OwnedSketchGeometry::Ellipse(e) => {
             build_ellipse_2d(sketch, id, e.center(), e.major_axis(), e.radii())
@@ -207,9 +204,7 @@ fn build_circle_2d(
 fn build_arc_2d(
     sketch: &Sketch2D,
     id: SketchEntityId,
-    center: SketchEntityId,
-    start: SketchEntityId,
-    end: SketchEntityId,
+    (center, start, end): (SketchEntityId, SketchEntityId, SketchEntityId),
     ccw: bool,
 ) -> Result<Handle<dyn Geom2dCurve>, EvaluationFailure> {
     let (c, s, e) = (
@@ -222,9 +217,9 @@ fn build_arc_2d(
     let circ =
         Geom2dCircle::from_axis(Axis2d::new(Point2::new(c[0], c[1]), dir), sx.hypot(sy), ccw)
             .map_err(|err| path_input(id, err.to_string()))?;
-    let circ_handle: Handle<dyn Geom2dCurve> = Handle::new(circ).cast();
+    let h: Handle<dyn Geom2dCurve> = Handle::new(circ).cast();
     let sweep = arc_sweep_angle([sx, sy], [e[0] - c[0], e[1] - c[1]], ccw);
-    let trimmed = Geom2dTrimmedCurve::new(&circ_handle, 0.0, sweep, true, false)
+    let trimmed = Geom2dTrimmedCurve::new(&h, 0.0, sweep, true, false)
         .map_err(|err| path_input(id, err.to_string()))?;
     Ok(Handle::new(trimmed).cast())
 }
@@ -265,7 +260,7 @@ fn build_spline_2d(
     id: SketchEntityId,
 ) -> Result<Handle<dyn Geom2dCurve>, EvaluationFailure> {
     let def = SketchKernelService::resolve_spline_definition(sketch, id)
-        .map_err(|cause| path_input(id, cause))?
+        .map_err(|c| path_input(id, c))?
         .ok_or_else(|| {
             path_input(
                 id,
@@ -279,7 +274,7 @@ fn build_spline_2d(
         def.periodic,
     );
     let bspline = build_native_bspline_2d(&def.poles, params, def.weights.as_deref())
-        .map_err(|cause| path_input(id, cause.to_string()))?;
+        .map_err(|c| path_input(id, c.to_string()))?;
     Ok(Handle::new(bspline).cast())
 }
 

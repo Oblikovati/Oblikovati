@@ -20,20 +20,20 @@ impl BlendNamedTopology {
         document: DocumentGuid,
         feature: FeatureId,
         sketch_id: u64,
-        candidate: RevolveCandidate,
+        cand: RevolveCandidate,
     ) -> Result<Self, String> {
-        let achieved = Some(candidate.achieved_tolerance());
+        let achieved = Some(cand.achieved_tolerance());
         let body = revolve_body_key(document, feature, "revolve", sketch_id)?;
-        let faces = name_revolve_faces(document, feature, sketch_id, "revolve", candidate.faces)?;
+        let faces = name_revolve_faces(document, feature, sketch_id, "revolve", cand.faces)?;
         require_unique(&faces)?;
-        let edges = revolve_edges(document, feature, sketch_id, &candidate.shape, &faces)?;
+        let edges = revolve_edges(document, feature, sketch_id, &cand.shape, &faces)?;
         bind_named_faces_and_edges_section_body(
             history,
             document,
             feature,
             body,
-            candidate.shape,
-            candidate.resolution,
+            cand.shape,
+            cand.resolution,
             achieved,
             faces,
             edges,
@@ -136,32 +136,29 @@ fn name_surface_revolve_edges(
     let mut unique = IndexedMapOfShape::default();
     topexp::map_shapes_of_type(shell, ShapeEnum::Edge, &mut unique)
         .map_err(|c| format!("surface revolve edges: {c}"))?;
-    let mut named = Vec::with_capacity(unique.extent());
-    for index in 1..=unique.extent() {
-        let edge = unique
-            .find_key(index)
-            .map_err(|c| format!("surface revolve edge {index}: {c}"))?
-            .clone();
-        named.push(name_one_surface_revolve_edge(
-            document, feature, sketch_id, faces, &trims, edge,
-        )?);
-    }
+    let named: Vec<_> = (1..=unique.extent())
+        .map(|i| {
+            let e = unique
+                .find_key(i)
+                .map_err(|c| format!("surface revolve edge {i}: {c}"))?
+                .clone();
+            name_one_surface_revolve_edge((document, feature, sketch_id), faces, &trims, e)
+        })
+        .collect::<Result<_, _>>()?;
     require_unique(&named)?;
     Ok(named)
 }
 
 fn name_one_surface_revolve_edge(
-    document: DocumentGuid,
-    feature: FeatureId,
-    sketch_id: u64,
+    (document, feature, sketch_id): (DocumentGuid, FeatureId, u64),
     faces: &[(Vec<u8>, Shape)],
     (start_edges, end_edges): &(Vec<Shape>, Vec<Shape>),
     edge: Shape,
 ) -> Result<(Vec<u8>, Shape), String> {
     let mut parents: Vec<&[u8]> = faces
         .iter()
-        .filter(|(_, face)| face_contains_edge(face, &edge))
-        .map(|(key, _)| key.as_slice())
+        .filter(|(_, f)| face_contains_edge(f, &edge))
+        .map(|(k, _)| k.as_slice())
         .collect();
     parents.sort_unstable();
     if parents.is_empty() {

@@ -118,21 +118,19 @@ fn split_names_ctx(
     splits: &mut SplitTopologyNames,
 ) -> Result<Entries, String> {
     let mut grouped = BTreeMap::<Vec<u8>, Vec<Shape>>::new();
-    for (name, shape) in names {
-        grouped.entry(name).or_default().push(shape);
-    }
-    let mut vertex_upper: Option<UpperIncidenceIndex> = None;
-    let mut entries = Vec::new();
+    names
+        .into_iter()
+        .for_each(|(n, s)| grouped.entry(n).or_default().push(s));
+    let (mut vertex_upper, mut entries) = (None, Vec::new());
     for (parent, descendants) in grouped {
         if let [shape] = descendants.as_slice() {
             entries.push((parent, shape.clone()));
             continue;
         }
-        let child_names = name_split_group(&parent, &descendants, ctx, &mut vertex_upper)?;
+        let mut child_names = name_split_group(&parent, &descendants, ctx, &mut vertex_upper)?;
         entries.extend(child_names.iter().cloned().zip(descendants));
-        let mut sorted = child_names;
-        sorted.sort();
-        splits.insert(parent, sorted);
+        child_names.sort();
+        splits.insert(parent, child_names);
     }
     require_unique(&entries)?;
     Ok(entries)
@@ -144,25 +142,19 @@ fn name_split_group(
     ctx: &NamingCtx<'_>,
     vertex_upper: &mut Option<UpperIncidenceIndex>,
 ) -> Result<Vec<Vec<u8>>, String> {
-    let mut witnesses = descendants
+    let mut w: Vec<_> = descendants
         .iter()
-        .map(|s| incident_sources(s, ctx.history_index, ctx.upper, ctx.incidence, ctx.kind))
-        .collect::<Result<Vec<_>, _>>()?;
-    if ctx.kind == 2 && !ctx.upper.is_empty() && has_duplicate_witnesses(&witnesses) {
-        let index = match vertex_upper.as_ref() {
+        .map(|s| incident_sources(s, ctx))
+        .collect::<Result<_, _>>()?;
+    if ctx.kind == 2 && !ctx.upper.is_empty() && has_duplicate_witnesses(&w) {
+        let idx = match vertex_upper.as_ref() {
             Some(i) => i,
             None => vertex_upper.insert(UpperIncidenceIndex::build(ctx.upper, ShapeEnum::Vertex)?),
         };
-        add_vertex_upper_witnesses(descendants, &mut witnesses, ctx.upper, index)?;
+        add_vertex_upper_witnesses(descendants, &mut w, ctx.upper, idx)?;
     }
-    disambiguate_identical_siblings(
-        descendants,
-        &mut witnesses,
-        ctx.document,
-        ctx.feature,
-        ctx.kind,
-    )?;
-    encode_split_names(parent, &witnesses, ctx.document, ctx.feature, ctx.kind)
+    disambiguate_identical_siblings(descendants, &mut w, ctx.document, ctx.feature, ctx.kind)?;
+    encode_split_names(parent, &w, ctx.document, ctx.feature, ctx.kind)
 }
 
 fn has_duplicate_witnesses(witnesses: &[BTreeSet<Vec<u8>>]) -> bool {
@@ -266,19 +258,19 @@ fn distinguishing_signatures(
     parent: &[u8],
     witnesses: &[BTreeSet<Vec<u8>>],
 ) -> Option<Vec<BTreeSet<Vec<u8>>>> {
-    let candidates: BTreeSet<_> = witnesses
+    let cands: BTreeSet<_> = witnesses
         .iter()
         .flatten()
-        .filter(|key| key.as_slice() != parent)
-        .map(|key| (key.len(), key))
+        .filter(|k| k.as_slice() != parent)
+        .map(|k| (k.len(), k))
         .collect();
     let mut unresolved: Vec<_> = (0..witnesses.len())
         .flat_map(|a| ((a + 1)..witnesses.len()).map(move |b| (a, b)))
         .collect();
-    let mut signatures = vec![BTreeSet::new(); witnesses.len()];
-    for (_, key) in candidates {
-        if apply_distinguishing_key(key, witnesses, &mut unresolved, &mut signatures) {
-            return Some(signatures);
+    let mut sigs = vec![BTreeSet::new(); witnesses.len()];
+    for (_, key) in cands {
+        if apply_distinguishing_key(key, witnesses, &mut unresolved, &mut sigs) {
+            return Some(sigs);
         }
     }
     None
@@ -302,29 +294,26 @@ fn apply_distinguishing_key(
     unresolved.is_empty()
 }
 
-fn incident_sources(
-    shape: &Shape,
-    history_index: &HistoryIndex<'_>,
-    upper: &[Entry],
-    incidence: Option<&UpperIncidenceIndex>,
-    kind: u32,
-) -> Result<BTreeSet<Vec<u8>>, String> {
+fn incident_sources(shape: &Shape, ctx: &NamingCtx<'_>) -> Result<BTreeSet<Vec<u8>>, String> {
     let mut parents = BTreeSet::new();
-    history_index.contributing_names(shape, &mut parents);
-    if kind == 1 {
-        for edge in shapes(shape, ShapeEnum::Edge)? {
-            history_index.contributing_names(&edge, &mut parents);
+    ctx.history_index.contributing_names(shape, &mut parents);
+    if ctx.kind == 1 {
+        for e in shapes(shape, ShapeEnum::Edge)? {
+            ctx.history_index.contributing_names(&e, &mut parents);
         }
     }
-    if kind <= 2 {
-        for vertex in shapes(shape, ShapeEnum::Vertex)? {
-            history_index.contributing_names(&vertex, &mut parents);
+    if ctx.kind <= 2 {
+        for v in shapes(shape, ShapeEnum::Vertex)? {
+            ctx.history_index.contributing_names(&v, &mut parents);
         }
     }
-    if let Some(index) = incidence {
-        for &idx in index.parent_indices(shape) {
-            parents.insert(upper[idx].0.clone());
-        }
+    if let Some(index) = ctx.incidence {
+        parents.extend(
+            index
+                .parent_indices(shape)
+                .iter()
+                .map(|&i| ctx.upper[i].0.clone()),
+        );
     }
     Ok(parents)
 }
@@ -360,10 +349,7 @@ pub(super) fn incident_name(
 ) -> Result<Vec<u8>, String> {
     let mut parents = Vec::new();
     for (name, entity) in upper {
-        if shapes(entity, kind)?
-            .iter()
-            .any(|candidate| candidate.is_same(shape))
-        {
+        if shapes(entity, kind)?.iter().any(|c| c.is_same(shape)) {
             parents.push(name.clone());
         }
     }

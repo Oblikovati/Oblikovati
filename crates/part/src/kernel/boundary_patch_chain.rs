@@ -237,9 +237,8 @@ fn loops_starting_at(
     let seed = segments[start_idx];
     let mut visited = vec![false; segments.len()];
     visited[start_idx] = true;
-    let mut pts = vec![seed.start, seed.end];
-    let mut ids = vec![seed.id.0];
-    let mut found = BTreeMap::new();
+    let (mut pts, mut ids, mut found) =
+        (vec![seed.start, seed.end], vec![seed.id.0], BTreeMap::new());
     dfs_all_loops(
         segments,
         seed.start,
@@ -303,17 +302,14 @@ fn point_strictly_inside_polygon(pt: [f64; 2], poly: &[[f64; 2]]) -> bool {
     }
     let mut inside = false;
     for i in 0..poly.len() {
-        let a = poly[i];
-        let b = poly[(i + 1) % poly.len()];
+        let (a, b) = (poly[i], poly[(i + 1) % poly.len()]);
         if point_to_segment_dist2(pt, a, b) <= POINT_TOL {
             return false;
         }
-        let crosses = (a[1] > pt[1]) != (b[1] > pt[1]);
-        if crosses {
-            let x_int = a[0] + (pt[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]);
-            if pt[0] < x_int {
-                inside = !inside;
-            }
+        if (a[1] > pt[1]) != (b[1] > pt[1])
+            && pt[0] < a[0] + (pt[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1])
+        {
+            inside = !inside;
         }
     }
     inside
