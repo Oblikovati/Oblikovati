@@ -214,6 +214,67 @@ fn replace_reference_matches_paths_across_slash_separators() {
 }
 
 #[test]
+fn a_replaced_reference_of_a_drawing_stays_in_its_file() {
+    on_host(|host| {
+        let old_part = create(host, "part", "old_part");
+        save_as(host, old_part, "/work/old_part.opd");
+        let new_part = create(host, "part", "new_part");
+        save_as(host, new_part, "/work/new_part.opd");
+
+        let sheet = create(host, "drawing", "Sheet");
+        call(
+            host,
+            METHOD_DRAWING_SET_MODEL_REFERENCE,
+            json!({"fullDocumentName": kept_path("/work/old_part.opd")}),
+        );
+        save_as(host, sheet, "/work/sheet.odr");
+        let old = references(host, "/work/sheet.odr")[0]["fullFileName"].clone();
+        assert_eq!(old, kept_path("/work/old_part.opd"));
+        assert_eq!(file(host, &kept_path("/work/old_part.opd"))["referenced"], true);
+
+        let replace = json!({
+            "fullFileName": kept_path("/work/sheet.odr"),
+            "requestedName": old,
+            "newFileName": kept_path("/work/new_part.opd"),
+        });
+        let entry = call(host, METHOD_FILES_REPLACE_REFERENCE, replace);
+        assert_eq!(entry["replaced"], json!(true));
+        assert_eq!(
+            references(host, "/work/sheet.odr")[0]["fullFileName"],
+            kept_path("/work/new_part.opd")
+        );
+        let doc_refs = call(
+            host,
+            METHOD_DOCUMENTS_LIST_FILE_REFERENCES,
+            json!({"document": sheet}),
+        );
+        assert_eq!(
+            doc_refs["references"][0]["fullFileName"],
+            kept_path("/work/new_part.opd")
+        );
+        assert_eq!(
+            file(host, &kept_path("/work/old_part.opd"))["referenced"],
+            false
+        );
+        assert_eq!(
+            file(host, &kept_path("/work/new_part.opd"))["referenced"],
+            true
+        );
+
+        call(host, METHOD_TRANSACTION_UNDO, json!({}));
+        assert_eq!(references(host, "/work/sheet.odr")[0]["fullFileName"], old);
+        call(host, METHOD_TRANSACTION_REDO, json!({}));
+
+        save_as(host, sheet, "/work/sheet.odr");
+        reopen(host, "/work/sheet.odr");
+        let saved = references(host, "/work/sheet.odr");
+        assert_eq!(saved.as_array().unwrap().len(), 1, "{saved}");
+        assert_eq!(saved[0]["fullFileName"], kept_path("/work/new_part.opd"));
+        assert!(!saved.to_string().contains("old_part"));
+    });
+}
+
+#[test]
 fn attributes_stay_after_save_close_and_open_for_all_document_types() {
     on_host(|host| {
         for (kind, ext) in [
