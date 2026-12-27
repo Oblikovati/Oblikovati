@@ -82,11 +82,9 @@ fn import_reply(
     let bodies = listed_bodies(doc, eval)?;
     let added = bodies.get(before..).unwrap_or_default();
     // The solids are the first bodies of the feature.
-    let Some(first) = added.first() else {
-        return Err(import_err(
-            "the file contains no body: expected one or more",
-        ));
-    };
+    let first = added
+        .first()
+        .ok_or_else(|| import_err("the file contains no body: expected one or more"))?;
     Ok(ImportResponse {
         body_count: added.len() as i64,
         solid: *first,

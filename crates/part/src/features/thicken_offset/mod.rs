@@ -118,13 +118,15 @@ fn build_thicken_recipe(
     args: &featureargs::Thicken,
 ) -> Result<ThickenOffsetRecipe, DomainError> {
     let (output, boolean) = parse_operation(&args.operation)?;
+    let distance = eval_length_expr_cm(doc, &args.thickness, "thickness", 0.2)?;
+    let direction = parse_direction(&args.direction)?;
     Ok(ThickenOffsetRecipe {
         version: 1,
         target_body,
         faces,
         output,
-        distance: eval_length_expr_cm(doc, &args.thickness, "thickness", 0.2)?,
-        direction: parse_direction(&args.direction)?,
+        distance,
+        direction,
         boolean,
         automatic_face_chain: args.automatic_face_chain,
         automatic_blending: args.automatic_blending,
@@ -163,29 +165,31 @@ fn parse_operation(raw: &str) -> Result<(ThickenOutputMode, ThickenBoolean), Dom
     }
 }
 
+fn thicken_dir_label(dir: ThickenDirection) -> &'static str {
+    match dir {
+        ThickenDirection::Positive => "Positive",
+        ThickenDirection::Negative => "Negative",
+        ThickenDirection::Symmetric => "Symmetric",
+    }
+}
+
 fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::ThickenOffset(d) = def else {
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let dir = match r.direction {
-        ThickenDirection::Positive => "Positive",
-        ThickenDirection::Negative => "Negative",
-        ThickenDirection::Symmetric => "Symmetric",
-    };
+    let chain = PanelValue::Toggle(r.automatic_face_chain);
+    let blend = PanelValue::Toggle(r.automatic_blending);
     panel_map([
         ("faces", face_values(&r.faces)),
         ("distance", expr_val(r.distance, "cm")),
-        ("direction", PanelValue::Choice(dir.into())),
+        (
+            "direction",
+            PanelValue::Choice(thicken_dir_label(r.direction).into()),
+        ),
         (OUTPUT, choice_value(output_name(r.output, r.boolean))),
-        (
-            "automatic_face_chain",
-            PanelValue::Toggle(r.automatic_face_chain),
-        ),
-        (
-            "automatic_blending",
-            PanelValue::Toggle(r.automatic_blending),
-        ),
+        ("automatic_face_chain", chain),
+        ("automatic_blending", blend),
     ])
 }
 

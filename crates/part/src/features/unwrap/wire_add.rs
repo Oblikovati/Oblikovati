@@ -10,6 +10,25 @@ use crate::{
 };
 use oblikovati_api::wire::featureargs::Unwrap;
 
+fn build_unwrap_recipe(
+    target_body: Vec<u8>,
+    face: Vec<u8>,
+    v: &Value,
+) -> Result<UnwrapRecipe, DomainError> {
+    Ok(UnwrapRecipe {
+        version: 1,
+        target_body,
+        faces: vec![face],
+        alignment_vertex: None,
+        auto_face_chain: false,
+        merge_result_body: true,
+        alignment: named_arg(v, "alignment", &UnwrapAlignment::ALL.map(named), "unwrap")?,
+        linear_result_edges: Vec::new(),
+        rigid_result_edges: Vec::new(),
+        seam_edges: Vec::new(),
+    })
+}
+
 /// Make the flat pattern of one face. The kernel refuses a face that it cannot unfold exactly.
 pub(crate) fn wire_add(
     doc: &mut PartDocument,
@@ -19,20 +38,9 @@ pub(crate) fn wire_add(
     let args: Unwrap = contract_args(v, featureargs::KIND_UNWRAP)?;
     let face = decode_wire_ref(&args.face_ref, "faceRef")?;
     let part = eval.evaluate(doc)?;
-    let recipe = UnwrapRecipe {
-        version: 1,
-        target_body: owner_body_for_face(&part, &face, "faceRef")?,
-        faces: vec![face],
-        alignment_vertex: None,
-        auto_face_chain: false,
-        merge_result_body: true,
-        alignment: named_arg(v, "alignment", &UnwrapAlignment::ALL.map(named), "unwrap")?,
-        linear_result_edges: Vec::new(),
-        rigid_result_edges: Vec::new(),
-        seam_edges: Vec::new(),
-    };
-    let unwrap =
-        UnwrapDefinition::from_recipe(&recipe).map_err(|cause| wire_err("unwrap", cause))?;
+    let body = owner_body_for_face(&part, &face, "faceRef")?;
+    let recipe = build_unwrap_recipe(body, face, v)?;
+    let unwrap = UnwrapDefinition::from_recipe(&recipe).map_err(|c| wire_err("unwrap", c))?;
     Ok((
         json_name(v, "Unwrap"),
         PartFeatureDefinition::Unwrap(Box::new(unwrap)),

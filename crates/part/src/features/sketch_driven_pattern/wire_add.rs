@@ -21,17 +21,16 @@ pub(crate) const ARGS: ArgTable = ArgTable {
     ..NO_ARGS
 };
 
-/// Copy an emboss or extrusions to each sketch point. The copies keep the direction of the source.
-pub(crate) fn wire_add(
+fn build_pattern_recipe(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     v: &Value,
-) -> AddedFeature {
+) -> Result<SketchDrivenPatternRecipe, DomainError> {
     let sources = source_features(doc, v)?;
     let part = eval.evaluate(doc)?;
     let (point_sketch, points) = pattern_points(doc, &part, v)?;
     let (orientation, reference_face) = orientation(v)?;
-    let pattern = SketchDrivenPatternDefinition::new(SketchDrivenPatternRecipe {
+    Ok(SketchDrivenPatternRecipe {
         sources,
         point_sketch,
         points,
@@ -40,10 +39,20 @@ pub(crate) fn wire_add(
         base_point: base_point(v)?,
         target_body: None,
         compute_method: SketchDrivenPatternComputeMethod::default(),
-    });
-    let pattern = pattern.map_err(|cause| wire_err("patternSketchDriven", cause))?;
-    let definition = PartFeatureDefinition::SketchDrivenPattern(Box::new(pattern));
-    Ok((json_name(v, "SketchDrivenPattern"), definition))
+    })
+}
+
+/// Copy an emboss or extrusions to each sketch point. The copies keep the direction of the source.
+pub(crate) fn wire_add(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> AddedFeature {
+    let recipe = build_pattern_recipe(doc, eval, v)?;
+    let pattern = SketchDrivenPatternDefinition::new(recipe)
+        .map_err(|cause| wire_err("patternSketchDriven", cause))?;
+    let def = PartFeatureDefinition::SketchDrivenPattern(Box::new(pattern));
+    Ok((json_name(v, "SketchDrivenPattern"), def))
 }
 
 type Orientation = (SketchDrivenPatternOrientation, Option<Vec<u8>>);

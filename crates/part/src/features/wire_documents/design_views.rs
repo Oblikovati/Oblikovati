@@ -27,6 +27,17 @@ pub(crate) fn try_dispatch(
         METHOD_PART_DESIGN_VIEWS_RENAME => handle_rename(doc, json),
         METHOD_PART_DESIGN_VIEWS_DELETE => handle_delete(doc, json),
         METHOD_PART_DESIGN_VIEWS_ACTIVATE => handle_activate(doc, json),
+        _ => return try_dispatch_view_state(doc, eval, method, json),
+    })
+}
+
+fn try_dispatch_view_state(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    method: &str,
+    json: &str,
+) -> Option<Result<String, DomainError>> {
+    Some(match method {
         METHOD_PART_DESIGN_VIEWS_CAPTURE_CAMERA => handle_capture_camera(doc, json),
         METHOD_PART_DESIGN_VIEWS_GET_CAMERA => handle_get_camera(doc, json),
         METHOD_PART_DESIGN_VIEWS_SET_OPTIONS => handle_set_options(doc, json),

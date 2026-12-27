@@ -51,13 +51,7 @@ pub(crate) fn edit(
     Some(edited(doc, eval, current, (kind, args), request))
 }
 
-fn edited(
-    doc: &PartDocument,
-    eval: &mut PartEvaluationService,
-    current: &PartFeatureDefinition,
-    (kind, mut args): (&str, Value),
-    request: &EditFeatureArgs,
-) -> Result<PartFeatureDefinition, DomainError> {
+fn reject_scalars_and_repicks(kind: &str, request: &EditFeatureArgs) -> Result<(), DomainError> {
     let scalars = request.scalars.iter().flatten().count();
     let repicks = request.repick.iter().flatten().count();
     if scalars + repicks > 0 {
@@ -67,13 +61,41 @@ fn edited(
             "only args; the feature has no scalars and no picks",
         ));
     }
+    Ok(())
+}
+
+fn edited(
+    doc: &PartDocument,
+    eval: &mut PartEvaluationService,
+    current: &PartFeatureDefinition,
+    (kind, mut args): (&str, Value),
+    request: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    reject_scalars_and_repicks(kind, request)?;
     let changes = request.args.0.as_ref();
     replace_args(&mut args, changes)?;
     if let PartFeatureDefinition::ImportedModel(model) = current {
-        let has_new_path = changes.is_some_and(|changes| !changes[SOURCE_PATH].is_null());
+        let has_new_path = changes.is_some_and(|c| !c[SOURCE_PATH].is_null());
         return import::edited(doc, model, &args, has_new_path);
     }
-    add_feature_definition(&mut doc.clone(), eval, kind, &args).map(|(_, definition)| definition)
+    add_feature_definition(&mut doc.clone(), eval, kind, &args).map(|(_, def)| def)
+}
+
+fn is_derive_request(doc: &PartDocument, method: &str, request: &Value) -> Option<bool> {
+    match method {
+        METHOD_FEATURES_ADD => Some(request["kind"] == KIND_DERIVE),
+        METHOD_FEATURES_EDIT => {
+            let feature = doc
+                .features()
+                .get(FeatureId(request["id"].as_u64()?))
+                .ok()?;
+            Some(matches!(
+                feature.definition(),
+                PartFeatureDefinition::DerivedPart(_)
+            ))
+        }
+        _ => Some(false),
+    }
 }
 
 impl PartFeatureSlice {
@@ -96,20 +118,14 @@ impl PartFeatureSlice {
         request_json: &str,
     ) -> Option<String> {
         let request: Value = serde_json::from_str(request_json).ok()?;
-        let is_derive = match method {
-            METHOD_FEATURES_ADD => request["kind"] == KIND_DERIVE,
-            METHOD_FEATURES_EDIT => {
-                let feature = doc
-                    .features()
-                    .get(FeatureId(request["id"].as_u64()?))
-                    .ok()?;
-                matches!(feature.definition(), PartFeatureDefinition::DerivedPart(_))
-            }
-            _ => false,
-        };
-        let path = request["args"][SOURCE_PATH].as_str().map(str::trim);
-        let path = path.filter(|path| is_derive && !path.is_empty());
-        path.map(str::to_owned)
+        if !is_derive_request(doc, method, &request)? {
+            return None;
+        }
+        request["args"][SOURCE_PATH]
+            .as_str()
+            .map(str::trim)
+            .filter(|path| !path.is_empty())
+            .map(str::to_owned)
     }
 
     /// The Part file that the panel `command` derives from.

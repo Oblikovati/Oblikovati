@@ -52,22 +52,30 @@ pub(crate) fn wire_add(
     Ok((json_name(v, "Thread"), definition))
 }
 
+fn resolve_thread_face(
+    part: &EvaluatedPart,
+    args: &Thread,
+) -> Result<(Vec<u8>, Vec<u8>, bool, f64), DomainError> {
+    let face = decode_wire_ref(&args.face_ref, "thread faceRef")?;
+    let mut picked = face_selection(part, vec![face], None, "thread")?;
+    let face = picked.keys.remove(0);
+    let (internal, face_length) = round_surface(part, &face)?;
+    Ok((picked.body, face, internal, face_length))
+}
+
 fn recipe(
     doc: &PartDocument,
     part: &EvaluatedPart,
     v: &Value,
     args: &Thread,
 ) -> Result<ThreadRecipe, DomainError> {
-    let face = decode_wire_ref(&args.face_ref, "thread faceRef")?;
-    let mut picked = face_selection(part, vec![face], None, "thread")?;
-    let face = picked.keys.remove(0);
-    let (internal, face_length) = round_surface(part, &face)?;
+    let (body, face, internal, face_length) = resolve_thread_face(part, args)?;
     let spec = specification(args, internal)?;
     let (depth, offset) = span(doc, v)?;
     require_start_on_face(doc, offset, face_length)?;
     Ok(ThreadRecipe {
         version: 1,
-        body: picked.body,
+        body,
         face,
         full_depth: depth.is_none(),
         depth,

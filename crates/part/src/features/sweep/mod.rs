@@ -143,15 +143,12 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
     };
     let r = d.recipe();
     let profile = profile_tag(doc, r.profile_sketch, &r.profile);
-    let curves = sweep_path_tags(r.path_sketch.0, &r.path);
+    let orient = choice_value(sweep_orientation_label(r.orientation));
     let op = d.boolean_target().map(|(op, _, _)| op);
     panel_map([
         ("profile", sel_val(profile.into_iter().collect())),
-        ("path", sel_val(curves)),
-        (
-            "orientation",
-            choice_value(sweep_orientation_label(r.orientation)),
-        ),
+        ("path", sel_val(sweep_path_tags(r.path_sketch.0, &r.path))),
+        ("orientation", orient),
         ("boolean", boolean_value(op)),
         ("surface", PanelValue::Toggle(r.surface)),
         ("taper", optional_angle_value(r.taper.as_ref(), doc)),

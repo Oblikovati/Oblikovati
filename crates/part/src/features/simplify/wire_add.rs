@@ -40,13 +40,11 @@ const UNAVAILABLE: &[(&str, &str)] = &[
 /// The diagonal that a recipe without a size limit keeps; it has no effect.
 const NO_LIMIT_CM: f64 = 1.0;
 
-/// Remove bodies by selection or by size, and replace the others with boxes around them.
-pub(crate) fn wire_add(
+fn build_simplify_recipe(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     v: &Value,
-) -> AddedFeature {
-    refuse_unavailable(v, UNAVAILABLE, SUBJECT)?;
+) -> Result<SimplifyRecipe, DomainError> {
     let modes = [
         ("exclude", SimplifyBodyMode::Exclude),
         ("include", SimplifyBodyMode::Include),
@@ -61,11 +59,23 @@ pub(crate) fn wire_add(
     recipe.envelope_type = named_arg(v, "envelopeType", &SimplifyEnvelopeType::WORDS, SUBJECT)?;
     recipe.remove_internal_bodies = flag_arg(v, "removeInternal", SUBJECT)?;
     recipe.envelope_bodies = body_key_list(doc, eval, v, SUBJECT, "envelopeBodyKeys")?;
+    Ok(recipe)
+}
+
+/// Remove bodies by selection or by size, and replace the others with boxes around them.
+pub(crate) fn wire_add(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> AddedFeature {
+    refuse_unavailable(v, UNAVAILABLE, SUBJECT)?;
+    let recipe = build_simplify_recipe(doc, eval, v)?;
     require_work(&recipe)?;
-    let simplify = SimplifyDefinition::from_recipe(recipe);
-    let simplify = simplify.map_err(|cause| wire_err(SUBJECT, cause))?;
-    let definition = PartFeatureDefinition::Simplify(Box::new(simplify));
-    Ok((json_name(v, "Simplify"), definition))
+    let simplify = SimplifyDefinition::from_recipe(recipe).map_err(|c| wire_err(SUBJECT, c))?;
+    Ok((
+        json_name(v, "Simplify"),
+        PartFeatureDefinition::Simplify(Box::new(simplify)),
+    ))
 }
 
 fn envelope_mode(v: &Value) -> Result<SimplifyEnvelopeMode, DomainError> {
