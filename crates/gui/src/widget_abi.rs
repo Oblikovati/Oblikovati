@@ -479,3 +479,10 @@ pub(crate) fn window_bounds(ui: &imgui::Ui) -> [[f32; 2]; 2] {
     let size = ui.window_size();
     [position, [position[0] + size[0], position[1] + size[1]]]
 }
+
+#[cfg(test)]
+pub(crate) fn current_font_has_glyph(_ui: &Ui, ch: char) -> bool {
+    // SAFETY: `igGetFont()` returns the active ImFont for this live ImGui frame;
+    // `ImFont_FindGlyphNoFallback` returns null when the glyph is absent from the atlas.
+    unsafe { !imgui::sys::ImFont_FindGlyphNoFallback(imgui::sys::igGetFont(), ch as u32).is_null() }
+}

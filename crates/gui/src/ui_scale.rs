@@ -14,17 +14,13 @@ const INTER_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/Inter-SemiBold.ttf
 const NUMERIC_FACE: &[u8] = include_bytes!("../assets/fonts/JetBrainsMono-Medium.ttf");
 const CHROME_GLYPH_RANGES: &[u32] = &[
     0x0020, 0x007E, // Basic Latin
-    0x00A0, 0x00FF, // Latin-1 Supplement (·, °, ±, ×, Ø, accented letters)
+    0x00A0, 0x00FF, // Latin-1 Supplement (·, °, ±, ×, Ø, ÷, accented letters)
     0x03B8, 0x03B8, // Greek small letter theta θ
     0x03C6, 0x03C6, // Greek small letter phi φ
-    0x2013, 0x2014, // en-dash, em-dash
-    0x2018, 0x201D, // curly quotes ‘ ’ “ ”
-    0x2022, 0x2022, // bullet •
-    0x2026, 0x2026, // ellipsis …
+    0x2010, 0x2027, // General Punctuation (–, —, ‘, ’, “, ”, •, …)
     0x2039, 0x203A, // single angle quotes ‹ ›
-    0x2190, 0x2193, // arrows ← ↑ → ↓
-    0x2212, 0x2212, // minus −
-    0x22EE, 0x22EE, // vertical ellipsis ⋮
+    0x2190, 0x21FF, // Arrows (←, ↑, →, ↓, ↔, ↵, ↩)
+    0x2200, 0x22FF, // Mathematical Operators (−, ≠, ≤, ≥, ≈, ∞, ⋮)
     0x2300, 0x2300, // diameter ⌀
     0x25A0, 0x25FF, // geometric shapes (■, □, ▴, ▸, ▼, ▾, ●, ○, ◆)
     0x26A0, 0x26A1, // warning ⚠, high voltage ⚡
@@ -66,9 +62,10 @@ fn chrome_font_config(size_pixels: f32, glyph_ranges: FontGlyphRanges) -> FontCo
     }
 }
 const UI_SYMBOL_FALLBACK_RANGES: &[u32] = &[
-    0x22EE, 0x22EE, // vertical ellipsis ⋮
+    0x2190, 0x21FF, // arrows
+    0x2200, 0x22FF, // mathematical operators (⋮, ≠, ≤, ≥, ≈)
     0x25A0, 0x25FF, // geometric shapes (●, ○, ▴, ▸, ▾, ◆)
-    0x26A0, 0x26A1, // warning ⚠
+    0x26A0, 0x26A1, // warning ⚠, high voltage ⚡
     0x2713, 0x2718, // check/cross marks ✓ ✕ ✗
     0,
 ];
@@ -470,3 +467,7 @@ fn scale_percent_row(
         actions.push(GuiShellAction::SetUiScale(updated));
     }
 }
+
+#[cfg(test)]
+#[path = "ui_scale_tests.rs"]
+mod glyph_tests;

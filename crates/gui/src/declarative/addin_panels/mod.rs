@@ -112,10 +112,11 @@ impl AddInPanels {
         commands: Option<&CommandCatalog>,
         out: &mut Vec<DeclarativeGuiEvent>,
     ) {
+        let area = self.area;
         for spec in &self.specs.windows {
             if let Some(window) = self.windows.get(&spec.id) {
                 let focused = self.layout.focuses(&windows::window_title(spec));
-                window.draw(ui, (spec, focused), (commands, &mut self.drafts), out);
+                window.draw(ui, (spec, focused, area), (commands, &mut self.drafts), out);
             }
         }
         for panel in &self.specs.task_panels {
