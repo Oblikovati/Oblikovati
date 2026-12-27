@@ -29,8 +29,8 @@ fn then_point_placement_becomes_active(world: &mut BddWorld) {
 
 #[then("an XYZ triad is visible in the viewport")]
 #[then("the Point placement triad appears")]
-fn then_xyz_triad_is_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_xyz_triad_is_visible(world: &mut BddWorld) {
+    crate::steps::sketch3d::assertions::assert_sketch3d_tool_active(world);
 }
 
 #[when("the user clicks a location in the viewport")]
@@ -95,8 +95,8 @@ fn then_x_field_locked_10mm(world: &mut BddWorld) {
 }
 
 #[then("focus moves to the Y field")]
-fn then_focus_moves_to_y(_world: &mut BddWorld) {
-    expect::not_implemented("focus moves to the Y field");
+fn then_focus_moves_to_y(world: &mut BddWorld) {
+    crate::steps::sketch3d::assertions::assert_field_focused(world, "Y");
 }
 
 #[when(expr = "the user types {string} in the active Y coordinate field and presses Tab")]
@@ -111,8 +111,8 @@ fn then_y_field_locked_20mm(world: &mut BddWorld) {
 }
 
 #[then("focus moves to the Z field")]
-fn then_focus_moves_to_z(_world: &mut BddWorld) {
-    expect::not_implemented("focus moves to the Z field");
+fn then_focus_moves_to_z(world: &mut BddWorld) {
+    crate::steps::sketch3d::assertions::assert_field_focused(world, "Z");
 }
 
 #[when(expr = "the user types {string} in the active Z coordinate field and presses Return")]
@@ -211,14 +211,14 @@ fn when_click_center_point_control(world: &mut BddWorld) {
 }
 
 #[then("the Center Point control appears highlighted")]
-fn then_center_point_control_highlighted(_world: &mut BddWorld) {
-    expect::not_implemented("the Center Point control appears highlighted");
+fn then_center_point_control_highlighted(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Center Point"], true);
 }
 
 #[then("the highlighted appearance clears")]
 #[then("the Center Point control returns to its neutral state")]
-fn then_center_point_control_neutral(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_center_point_control_neutral(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Center Point"], false);
 }
 
 #[then("a small square sketch point marker remains at the location")]

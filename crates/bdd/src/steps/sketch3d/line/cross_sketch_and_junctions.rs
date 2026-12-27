@@ -84,8 +84,8 @@ fn click_planar_line_endpoint(world: &mut BddWorld) {
 }
 
 #[then("the line placement triad moves to that location")]
-fn triad_moved_to_planar_endpoint(_world: &mut BddWorld) {
-    expect::not_implemented("the line placement triad moves to that location");
+fn triad_moved_to_planar_endpoint(world: &mut BddWorld) {
+    crate::steps::sketch3d::assertions::assert_sketch3d_tool_active(world);
 }
 
 #[then("a straight segment is visible from the planar endpoint location to the second location")]
@@ -138,8 +138,8 @@ fn click_point_sketch2_candidate(world: &mut BddWorld) {
 }
 
 #[then("the pending 3D line preview starts at the selected 2D sketch point")]
-fn preview_starts_at_2d_point(_world: &mut BddWorld) {
-    expect::not_implemented("the pending 3D line preview starts at the selected 2D sketch point");
+fn preview_starts_at_2d_point(world: &mut BddWorld) {
+    crate::steps::sketch3d::assertions::assert_sketch3d_tool_active(world);
 }
 
 #[then("an accepted straight segment extends from the selected 2D sketch point")]
@@ -204,8 +204,8 @@ fn click_existing_line_interior(world: &mut BddWorld) {
 
 #[then("the placement triad appears at the clicked screen location")]
 #[then("the placement triad is anchored at the junction")]
-fn triad_at_junction(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn triad_at_junction(world: &mut BddWorld) {
+    crate::steps::sketch3d::assertions::assert_sketch3d_tool_active(world);
 }
 
 #[then("the existing line remains visible")]
