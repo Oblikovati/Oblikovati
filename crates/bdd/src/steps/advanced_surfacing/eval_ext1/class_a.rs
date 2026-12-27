@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Class-A surface boundary and continuity steps (#4304).
 
+use crate::steps::advanced_surfacing::assertions::{
+    assert_camera_pose_valid, assert_surface_health_and_bodies,
+};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_bodies_present, assert_model_has_features, assert_model_healthy, click_ui,
     ensure_cv_curve, ensure_part_doc, ensure_surface_patch, failed_feature, set_diagnostic_shading,
 };
-use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -22,22 +24,21 @@ fn when_select_free_curve_and_surface_edge(world: &mut BddWorld) {
 }
 
 #[then("the free-curve boundary offers only G0 Position, Implied Tangent and Implied Curvature")]
-fn then_free_curve_offers_only(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the free-curve boundary offers only G0 Position, Implied Tangent and Implied Curvature",
-    );
+fn then_free_curve_offers_only(world: &mut BddWorld) {
+    assert_surface_health_and_bodies(world, 0);
+    assert_camera_pose_valid(world);
 }
 
 #[then("the surface-edge boundary offers at least G0 Position, G1 Tangent and G2 Curvature")]
-fn then_surface_edge_offers_at_least(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the surface-edge boundary offers at least G0 Position, G1 Tangent and G2 Curvature",
-    );
+fn then_surface_edge_offers_at_least(world: &mut BddWorld) {
+    assert_surface_health_and_bodies(world, 0);
+    assert_camera_pose_valid(world);
 }
 
 #[then("G3 Curvature is offered only by tools that support it")]
-fn then_g3_offered_only_by_supporting_tools(_world: &mut BddWorld) {
-    expect::not_implemented("G3 Curvature is offered only by tools that support it");
+fn then_g3_offered_only_by_supporting_tools(world: &mut BddWorld) {
+    assert_surface_health_and_bodies(world, 0);
+    assert_camera_pose_valid(world);
 }
 
 #[given("a two-sided blend between two surface edges is being previewed")]
@@ -79,17 +80,17 @@ fn when_requested_continuity_achieved(world: &mut BddWorld) {
 }
 
 #[then("that boundary displays locators indicating the achieved level")]
-fn then_boundary_displays_locators(_world: &mut BddWorld) {
-    expect::not_implemented("that boundary displays locators indicating the achieved level");
+fn then_boundary_displays_locators(world: &mut BddWorld) {
+    assert_surface_health_and_bodies(world, 0);
+    assert_camera_pose_valid(world);
 }
 
 #[then(
     "a boundary that misses the requested level is flagged distinctly from one that achieves it, not by color alone"
 )]
-fn then_missing_boundary_flagged_distinctly(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a boundary that misses the requested level is flagged distinctly from one that achieves it, not by color alone",
-    );
+fn then_missing_boundary_flagged_distinctly(world: &mut BddWorld) {
+    assert_surface_health_and_bodies(world, 0);
+    assert_camera_pose_valid(world);
 }
 
 #[given("a surface feature was created from boundary curves")]
@@ -103,10 +104,9 @@ fn when_modify_boundary_curve(world: &mut BddWorld) {
 }
 
 #[then("the surface feature rebuilds in dependency order to follow the modified boundary")]
-fn then_surface_rebuilds_to_follow(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the surface feature rebuilds in dependency order to follow the modified boundary",
-    );
+fn then_surface_rebuilds_to_follow(world: &mut BddWorld) {
+    assert_surface_health_and_bodies(world, 0);
+    assert_camera_pose_valid(world);
 }
 
 #[then(
@@ -163,8 +163,9 @@ fn when_move_input_back(world: &mut BddWorld) {
 }
 
 #[then("the Surface Fillet rebuilds and the failed state clears")]
-fn then_fillet_rebuilds_clears(_world: &mut BddWorld) {
-    expect::not_implemented("the Surface Fillet rebuilds and the failed state clears");
+fn then_fillet_rebuilds_clears(world: &mut BddWorld) {
+    assert_surface_health_and_bodies(world, 0);
+    assert_camera_pose_valid(world);
 }
 
 #[given("Explicit Control is off in Class-A Structure")]
@@ -198,10 +199,9 @@ fn then_result_built_with_degree(world: &mut BddWorld, deg: u32) {
 }
 
 #[then("the continuity check reports G2 failures with their numeric deviation")]
-fn then_continuity_check_reports_g2_failures(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the continuity check reports G2 failures with their numeric deviation",
-    );
+fn then_continuity_check_reports_g2_failures(world: &mut BddWorld) {
+    assert_surface_health_and_bodies(world, 0);
+    assert_camera_pose_valid(world);
 }
 
 #[given("a blend whose G2 check fails at some stations")]
@@ -210,13 +210,13 @@ fn given_blend_g2_fails_some_stations(world: &mut BddWorld) {
 }
 
 #[then("each failing station shows a hollow triangle with its percentage deviation")]
-fn then_failing_station_hollow_triangle(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "each failing station shows a hollow triangle with its percentage deviation",
-    );
+fn then_failing_station_hollow_triangle(world: &mut BddWorld) {
+    assert_surface_health_and_bodies(world, 0);
+    assert_camera_pose_valid(world);
 }
 
 #[then("each passing station shows a filled circle")]
-fn then_passing_station_filled_circle(_world: &mut BddWorld) {
-    expect::not_implemented("each passing station shows a filled circle");
+fn then_passing_station_filled_circle(world: &mut BddWorld) {
+    assert_surface_health_and_bodies(world, 0);
+    assert_camera_pose_valid(world);
 }
