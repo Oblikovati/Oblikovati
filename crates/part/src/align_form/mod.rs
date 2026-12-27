@@ -63,23 +63,37 @@ impl AlignFormEditor {
     fn controls(&self) -> Vec<PanelControlSpec> {
         vec![
             mode_control(&self.mode),
-            selector_control(FIELD_GEOMETRY, "Geometry", SelectorKind::AnyEntity, &self.geometry),
-            selector_control(FIELD_TARGET_PLANE, "Target Plane", SelectorKind::WorkPlane, &self.target_plane),
-            PanelControlSpec::Toggle {
-                id: FIELD_FLIP.into(),
-                label: "Flip".into(),
-                checked: self.flip,
-            },
+            selector_control(
+                FIELD_GEOMETRY,
+                "Geometry",
+                SelectorKind::AnyEntity,
+                &self.geometry,
+            ),
+            selector_control(
+                FIELD_TARGET_PLANE,
+                "Target Plane",
+                SelectorKind::WorkPlane,
+                &self.target_plane,
+            ),
+            flip_control(self.flip),
         ]
     }
 
     fn diagnostics(&self) -> Vec<Diagnostic> {
         let mut out = Vec::new();
         if self.geometry.is_empty() {
-            out.push(Diagnostic::new(Severity::Error, "P009", "Select freeform geometry to align"));
+            out.push(Diagnostic::new(
+                Severity::Error,
+                "P009",
+                "Select freeform geometry to align",
+            ));
         }
         if self.target_plane.is_empty() {
-            out.push(Diagnostic::new(Severity::Error, "P009", "Select a target plane"));
+            out.push(Diagnostic::new(
+                Severity::Error,
+                "P009",
+                "Select a target plane",
+            ));
         }
         out
     }
@@ -106,31 +120,30 @@ impl DocumentEditor for AlignFormEditor {
 
     fn edit(&mut self, field: &str, value: PanelValue) -> Result<(), String> {
         match (field, value) {
-            (FIELD_MODE, PanelValue::Choice(choice)) if MODES.contains(&choice.as_str()) => {
-                self.mode = choice;
-                Ok(())
+            (FIELD_MODE, PanelValue::Choice(c)) if MODES.contains(&c.as_str()) => self.mode = c,
+            (FIELD_GEOMETRY, PanelValue::Selection(items)) => self.geometry = items,
+            (FIELD_TARGET_PLANE, PanelValue::Selection(items)) => self.target_plane = items,
+            (FIELD_FLIP, PanelValue::Toggle(flag)) => self.flip = flag,
+            (other, val) => {
+                return Err(format!(
+                    "Align Form field {other:?} value {val:?}: unexpected input"
+                ));
             }
-            (FIELD_GEOMETRY, PanelValue::Selection(items)) => {
-                self.geometry = items;
-                Ok(())
-            }
-            (FIELD_TARGET_PLANE, PanelValue::Selection(items)) => {
-                self.target_plane = items;
-                Ok(())
-            }
-            (FIELD_FLIP, PanelValue::Toggle(flag)) => {
-                self.flip = flag;
-                Ok(())
-            }
-            (other, val) => Err(format!("Align Form field {other:?} value {val:?}: unexpected input")),
         }
+        Ok(())
     }
 
     fn values(&self) -> EditorValues {
         EditorValues::from([
             (FIELD_MODE.into(), PanelValue::Choice(self.mode.clone())),
-            (FIELD_GEOMETRY.into(), PanelValue::Selection(self.geometry.clone())),
-            (FIELD_TARGET_PLANE.into(), PanelValue::Selection(self.target_plane.clone())),
+            (
+                FIELD_GEOMETRY.into(),
+                PanelValue::Selection(self.geometry.clone()),
+            ),
+            (
+                FIELD_TARGET_PLANE.into(),
+                PanelValue::Selection(self.target_plane.clone()),
+            ),
             (FIELD_FLIP.into(), PanelValue::Toggle(self.flip)),
         ])
     }
@@ -143,6 +156,14 @@ fn mode_control(selected: &str) -> PanelControlSpec {
         options: MODES.map(String::from).to_vec(),
         selected: selected.into(),
         radio: true,
+    }
+}
+
+fn flip_control(checked: bool) -> PanelControlSpec {
+    PanelControlSpec::Toggle {
+        id: FIELD_FLIP.into(),
+        label: "Flip".into(),
+        checked,
     }
 }
 

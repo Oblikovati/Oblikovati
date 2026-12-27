@@ -31,15 +31,7 @@ pub(crate) fn wire_add(
     let sketch = sketch_at_index(doc, index_arg(v, "sketchIndex")?)?;
     let image = resolve_image_id(doc, sketch, v)?;
     let (target_body, target_face) = resolve_target_face(doc, eval, v)?;
-    let recipe = SketchDecalRecipe {
-        version: 1,
-        sketch,
-        image,
-        target_face,
-        target_body,
-        chain_faces: optional_bool(v, "chainFaces", true)?,
-        wrap_to_face: optional_bool(v, "wrapToFace", false)?,
-    };
+    let recipe = build_recipe(sketch, image, target_face, target_body, v)?;
     let decal =
         SketchDecalDefinition::from_recipe(&recipe).map_err(|cause| wire_err(KIND_DECAL, cause))?;
     Ok((
@@ -48,27 +40,51 @@ pub(crate) fn wire_add(
     ))
 }
 
+fn build_recipe(
+    sketch: DocumentSketchId,
+    image: SketchEntityId,
+    target_face: Vec<u8>,
+    target_body: Vec<u8>,
+    v: &Value,
+) -> Result<SketchDecalRecipe, DomainError> {
+    Ok(SketchDecalRecipe {
+        version: 1,
+        sketch,
+        image,
+        target_face,
+        target_body,
+        chain_faces: optional_bool(v, "chainFaces", true)?,
+        wrap_to_face: optional_bool(v, "wrapToFace", false)?,
+    })
+}
+
+fn explicit_image_id(v: &Value) -> Result<Option<SketchEntityId>, DomainError> {
+    let Some(raw) = v.get("imageId").filter(|val| !val.is_null()) else {
+        return Ok(None);
+    };
+    raw.as_u64()
+        .filter(|&n| n > 0)
+        .map(|id| Some(SketchEntityId(id)))
+        .ok_or_else(|| wire_err("decal imageId", "a positive integer sketch image id"))
+}
+
 fn resolve_image_id(
     doc: &PartDocument,
     sketch: DocumentSketchId,
     v: &Value,
 ) -> Result<SketchEntityId, DomainError> {
+    if let Some(id) = explicit_image_id(v)? {
+        return Ok(id);
+    }
     let placed = doc
         .sketches()
         .get(sketch)
-        .map_err(|cause| wire_err("decal sketchIndex", cause))?;
-    if let Some(raw) = v.get("imageId").filter(|val| !val.is_null()) {
-        let id = raw
-            .as_u64()
-            .filter(|&n| n > 0)
-            .ok_or_else(|| wire_err("decal imageId", "a positive integer sketch image id"))?;
-        return Ok(SketchEntityId(id));
-    }
+        .map_err(|c| wire_err("decal sketchIndex", c))?;
     match placed.images() {
         [only] => Ok(only.id),
         _ => Err(wire_err(
             "decal imageId",
-            "an explicit imageId or a sketch containing exactly one inserted image",
+            "an explicit imageId or a sketch with one image",
         )),
     }
 }

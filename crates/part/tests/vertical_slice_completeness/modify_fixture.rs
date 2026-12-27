@@ -99,7 +99,11 @@ impl PartFixture {
         let face = self.top_face_hex();
         let sketch = self
             .doc
-            .add_sketch("DecalSketch", xy_plane(4.0), oblikovati_sketch::Sketch2D::default())
+            .add_sketch(
+                "DecalSketch",
+                xy_plane(4.0),
+                oblikovati_sketch::Sketch2D::default(),
+            )
             .unwrap();
         let image = oblikovati_sketch::SketchImage::new(
             oblikovati_sketch::SketchEntityId(30),
@@ -112,12 +116,12 @@ impl PartFixture {
         );
         self.doc
             .edit_sketches(|sketches, _, _| {
-                sketches
-                    .add_image(sketch, image)
-                    .map_err(|e| oblikovati_foundation::DomainError::Validation {
+                sketches.add_image(sketch, image).map_err(|e| {
+                    oblikovati_foundation::DomainError::Validation {
                         subject: "image".into(),
                         expected: e.to_string(),
-                    })
+                    }
+                })
             })
             .unwrap();
         self.add_feature(

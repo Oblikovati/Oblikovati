@@ -41,9 +41,15 @@ fn align_form_panel_blocks_ok_until_geometry_and_target_plane_selected() {
     assert_eq!(initial.diagnostics.len(), 2);
     assert!(matches!(tool.on_enter(), ToolStepOutcome::Rejected { .. }));
 
-    tool.on_panel_edit("geometry", PanelValue::Selection(vec!["freeform/0/vertex/0".into()]));
+    tool.on_panel_edit(
+        "geometry",
+        PanelValue::Selection(vec!["freeform/0/vertex/0".into()]),
+    );
     assert_eq!(tool.panel_spec().diagnostics.len(), 1);
-    tool.on_panel_edit("target_plane", PanelValue::Selection(vec!["origin/plane/yz".into()]));
+    tool.on_panel_edit(
+        "target_plane",
+        PanelValue::Selection(vec!["origin/plane/yz".into()]),
+    );
     assert!(tool.panel_spec().diagnostics.is_empty());
     assert!(matches!(tool.on_enter(), ToolStepOutcome::Committed { .. }));
 }
@@ -54,8 +60,14 @@ fn align_form_commit_translates_freeform_cage_onto_target_plane() {
     let eval = PartEvaluationService::new().evaluate(&mut doc).unwrap();
     let mut tool = doc.editor(COMMAND, &eval).unwrap();
     tool.on_panel_edit("mode", PanelValue::Choice("Vertex".into()));
-    tool.on_panel_edit("geometry", PanelValue::Selection(vec!["freeform/0/vertex/0".into()]));
-    tool.on_panel_edit("target_plane", PanelValue::Selection(vec!["origin/plane/yz".into()]));
+    tool.on_panel_edit(
+        "geometry",
+        PanelValue::Selection(vec!["freeform/0/vertex/0".into()]),
+    );
+    tool.on_panel_edit(
+        "target_plane",
+        PanelValue::Selection(vec!["origin/plane/yz".into()]),
+    );
     tool.on_panel_edit("flip", PanelValue::Toggle(false));
     doc.adopt_editor(COMMAND, &tool.commit_values()).unwrap();
 
@@ -63,7 +75,10 @@ fn align_form_commit_translates_freeform_cage_onto_target_plane() {
     let edits = doc.freeform_cage(feature_id).expect("cage edits persisted");
     assert!(!edits.vertex_offsets.is_empty());
     let first_dx = edits.vertex_offsets[&0][0];
-    assert!(first_dx.abs() > 1e-6, "expected non-zero X shift onto YZ plane");
+    assert!(
+        first_dx.abs() > 1e-6,
+        "expected non-zero X shift onto YZ plane"
+    );
 }
 
 #[test]
@@ -71,8 +86,16 @@ fn align_form_refuses_part_without_freeform_body() {
     let mut doc = PartDocument::new(DocumentId::new(2).unwrap(), "Empty");
     let eval = PartEvaluationService::new().evaluate(&mut doc).unwrap();
     let mut tool = doc.editor(COMMAND, &eval).unwrap();
-    tool.on_panel_edit("geometry", PanelValue::Selection(vec!["freeform/0/vertex/0".into()]));
-    tool.on_panel_edit("target_plane", PanelValue::Selection(vec!["origin/plane/xz".into()]));
-    let err = doc.adopt_editor(COMMAND, &tool.commit_values()).unwrap_err();
+    tool.on_panel_edit(
+        "geometry",
+        PanelValue::Selection(vec!["freeform/0/vertex/0".into()]),
+    );
+    tool.on_panel_edit(
+        "target_plane",
+        PanelValue::Selection(vec!["origin/plane/xz".into()]),
+    );
+    let err = doc
+        .adopt_editor(COMMAND, &tool.commit_values())
+        .unwrap_err();
     assert!(err.to_string().contains("freeform"), "{err}");
 }

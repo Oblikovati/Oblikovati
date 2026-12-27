@@ -51,7 +51,10 @@ fn hydrate_edit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelVa
     let image_tag = format!("sketch:{}/image/{}", recipe.sketch.0, recipe.image.0);
     panel_map([
         ("image", sel_val(vec![image_tag])),
-        ("face", face_values(std::slice::from_ref(&recipe.target_face))),
+        (
+            "face",
+            face_values(std::slice::from_ref(&recipe.target_face)),
+        ),
         ("chain_faces", PanelValue::Toggle(recipe.chain_faces)),
         ("wrap_to_face", PanelValue::Toggle(recipe.wrap_to_face)),
     ])

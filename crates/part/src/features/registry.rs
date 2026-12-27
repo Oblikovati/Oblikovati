@@ -39,7 +39,6 @@ const fn sketch_solid_kind(def: &PartFeatureDefinition) -> Option<PartFeatureKin
         D::SketchLoft(_) => Some(PartFeatureKind::Loft),
         D::SketchCoil(_) => Some(PartFeatureKind::Coil),
         D::SketchEmboss(_) => Some(PartFeatureKind::Emboss),
-        D::SketchDecal(_) => Some(PartFeatureKind::Decal),
         D::SketchRib(_) => Some(PartFeatureKind::Rib),
         D::Unwrap(_) => Some(PartFeatureKind::Unwrap),
         D::Fillet(_) => Some(PartFeatureKind::Fillet),
@@ -86,6 +85,7 @@ const fn utility_feature_kind(def: &PartFeatureDefinition) -> Option<PartFeature
         D::FitMeshFace(_) => Some(PartFeatureKind::FitMeshFace),
         D::CopyObject(_) => Some(PartFeatureKind::CopyObject),
         D::DerivedPart(_) => Some(PartFeatureKind::DerivedPart),
+        D::SketchDecal(_) => Some(PartFeatureKind::Decal),
         _ => None,
     }
 }

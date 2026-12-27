@@ -55,19 +55,22 @@ fn target_plane(reference: &str) -> Result<([f64; 3], [f64; 3]), DomainError> {
     Err(invalid("target_plane", "an origin plane (XY, YZ, or XZ)"))
 }
 
-fn find_freeform(
-    doc: &PartDocument,
-    geometry: &str,
-) -> Result<(u64, FreeformDefinition), DomainError> {
-    let freeforms: Vec<(u64, FreeformDefinition)> = doc
-        .features()
+fn freeform_features(doc: &PartDocument) -> Vec<(u64, FreeformDefinition)> {
+    doc.features()
         .features()
         .iter()
         .filter_map(|f| match f.definition() {
             PartFeatureDefinition::Freeform(def) => Some((f.id().0, (**def).clone())),
             _ => None,
         })
-        .collect();
+        .collect()
+}
+
+fn find_freeform(
+    doc: &PartDocument,
+    geometry: &str,
+) -> Result<(u64, FreeformDefinition), DomainError> {
+    let freeforms = freeform_features(doc);
     if let Some(idx) = parse_index_after(geometry, "freeform/")
         && let Some(found) = freeforms.get(idx)
     {
@@ -126,9 +129,8 @@ fn apply_alignment(
         } else {
             shifted
         };
-        let delta = vec3::sub(final_pos, pos);
         let entry = edits.vertex_offsets.entry(idx).or_insert([0.0; 3]);
-        *entry = vec3::add(*entry, delta);
+        *entry = vec3::add(*entry, vec3::sub(final_pos, pos));
     }
 }
 

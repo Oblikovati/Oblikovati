@@ -4,10 +4,9 @@ use super::{AddKind, kind};
 use crate::features::{
     arg_schema::solids as args, bend_part, chamfer, circular_pattern, coil, combine, copy_object,
     decal, delete_face, direct_edit, draft, emboss, extrude, fillet, finish, fit_mesh_face, hole,
-    imate,
-    loft, mark, mirror, move_body, rectangular_pattern, repair_body, replace_face, revolve, rib,
-    sculpt, shell, simplify, sketch_driven_pattern, slot, split, sweep, thicken_offset, thread,
-    ucs, unwrap, wire_ext,
+    imate, loft, mark, mirror, move_body, rectangular_pattern, repair_body, replace_face, revolve,
+    rib, sculpt, shell, simplify, sketch_driven_pattern, slot, split, sweep, thicken_offset,
+    thread, ucs, unwrap, wire_ext,
 };
 use oblikovati_api::wire::featureargs;
 
