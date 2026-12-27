@@ -8,8 +8,8 @@ use super::super::{
     shared::active_sketch_index,
 };
 use super::{
-    line_draw::{self, newest, SHARED_MM},
-    rect_shape::{ends_of, gap_mm, length_mm, lines, noted, Ends, ROUNDED_MM},
+    line_draw::{self, SHARED_MM, newest},
+    rect_shape::{Ends, ROUNDED_MM, ends_of, gap_mm, length_mm, lines, noted},
 };
 use crate::{steps::expect, world::BddWorld};
 use oblikovati_api::wire::SketchArgs;

@@ -8,8 +8,8 @@ use super::super::{
     shared::{open_ribbon_tool, tap_key},
 };
 use super::{
-    rect_shape::{ends_of, gap_mm, lines, lines_before, note_lines, note_shape, Ends, CHANGE_TIME},
-    rect_tool::{keys, leave, EMPTY_VIEW, FIRST, OBLIQUE},
+    rect_shape::{CHANGE_TIME, Ends, ends_of, gap_mm, lines, lines_before, note_lines, note_shape},
+    rect_tool::{EMPTY_VIEW, FIRST, OBLIQUE, keys, leave},
 };
 use crate::{steps::expect, wait::wait_for, world::BddWorld};
 

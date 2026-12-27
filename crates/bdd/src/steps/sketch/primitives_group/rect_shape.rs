@@ -4,7 +4,7 @@
 
 use super::{
     super::{dimensions_group::annotation, pick, shared_asserts::active_sketch_entities},
-    rect_tool::{no_warning, EMPTY_VIEW, FIRST, OBLIQUE},
+    rect_tool::{EMPTY_VIEW, FIRST, OBLIQUE, no_warning},
 };
 use crate::{steps::expect, wait::wait_for, world::BddWorld};
 use oblikovati_api::wire::SketchEntityInfo;

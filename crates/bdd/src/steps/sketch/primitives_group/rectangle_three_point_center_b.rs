@@ -8,7 +8,7 @@ use super::{
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
-use cucumber::{gherkin::Step, given, then, when};
+use cucumber::{given, then, when};
 
 #[then("the preview status shows Length 3.000 mm")]
 fn preview_status_shows_length_3_000_mm(world: &mut BddWorld) {

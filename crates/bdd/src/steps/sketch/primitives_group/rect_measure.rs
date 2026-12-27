@@ -8,8 +8,8 @@ use super::{
         pick::{self, Target},
     },
     rect_shape::{
-        center, diagonal_from, direction, ends_of, length_mm, lines, rectangle_sides, Ends,
-        ROUNDED_MM,
+        Ends, ROUNDED_MM, center, diagonal_from, direction, ends_of, length_mm, lines,
+        rectangle_sides,
     },
     rect_tool::leave,
 };
