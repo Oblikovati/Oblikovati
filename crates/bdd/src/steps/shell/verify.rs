@@ -242,3 +242,175 @@ pub(crate) fn accessible_omits(world: &BddWorld, needle: &str) {
         "accessible UI: expected {needle:?} to be absent"
     );
 }
+
+/// Record the current live camera pose in `cameras_before_navigation` for delta checks.
+pub(crate) fn record_camera_before(world: &mut BddWorld) {
+    let cam = world
+        .client()
+        .expect("wire client")
+        .view()
+        .camera()
+        .expect("view.getCamera");
+    world.shell.cameras_before_navigation.push(cam);
+}
+
+fn camera_distance(cam: &oblikovati_api::wire::CameraView) -> f64 {
+    let dx = cam.eye.x - cam.target.x;
+    let dy = cam.eye.y - cam.target.y;
+    let dz = cam.eye.z - cam.target.z;
+    (dx * dx + dy * dy + dz * dz).sqrt()
+}
+
+fn camera_unit_dir(cam: &oblikovati_api::wire::CameraView) -> [f64; 3] {
+    let dist = camera_distance(cam);
+    assert!(
+        dist.is_finite() && dist > 1e-6,
+        "view.getCamera: expected finite positive distance, got {dist}"
+    );
+    [
+        (cam.eye.x - cam.target.x) / dist,
+        (cam.eye.y - cam.target.y) / dist,
+        (cam.eye.z - cam.target.z) / dist,
+    ]
+}
+
+/// Assert the camera eye-to-target distance decreased relative to the recorded pre-input camera.
+pub(crate) fn camera_zoomed_in(world: &BddWorld) {
+    let before = world
+        .shell
+        .cameras_before_navigation
+        .last()
+        .expect("camera before zoom must be recorded");
+    let now = world
+        .client()
+        .expect("wire client")
+        .view()
+        .camera()
+        .expect("view.getCamera");
+    let before_dist = camera_distance(before);
+    let now_dist = camera_distance(&now);
+    assert!(
+        now_dist.is_finite() && now_dist < before_dist - 1e-6,
+        "view.getCamera: expected zoom-in distance < {before_dist}, got {now_dist}"
+    );
+}
+
+/// Assert the camera viewing direction changed relative to the recorded pre-input camera.
+pub(crate) fn camera_orientation_changed(world: &BddWorld) {
+    let before = world
+        .shell
+        .cameras_before_navigation
+        .last()
+        .expect("camera before rotation must be recorded");
+    let now = world
+        .client()
+        .expect("wire client")
+        .view()
+        .camera()
+        .expect("view.getCamera");
+    let a = camera_unit_dir(before);
+    let b = camera_unit_dir(&now);
+    let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    assert!(
+        dot < 1.0 - 1e-4,
+        "view.getCamera: expected camera orientation to change, before={a:?} now={b:?}"
+    );
+}
+
+/// Assert the camera viewing direction returned to the recorded pre-input camera.
+pub(crate) fn camera_orientation_restored(world: &BddWorld) {
+    let before = world
+        .shell
+        .cameras_before_navigation
+        .last()
+        .expect("camera before rotation must be recorded");
+    let now = world
+        .client()
+        .expect("wire client")
+        .view()
+        .camera()
+        .expect("view.getCamera");
+    let a = camera_unit_dir(before);
+    let b = camera_unit_dir(&now);
+    let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    assert!(
+        dot > 1.0 - 1e-3,
+        "view.getCamera: expected camera orientation restored, before={a:?} now={b:?}"
+    );
+}
+
+/// Assert a field or control matching `label` is visible and has a non-empty value.
+pub(crate) fn field_non_empty(world: &BddWorld, label: &str) {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let needle = label.to_ascii_lowercase();
+    let found = nodes
+        .iter()
+        .find(|n| n.name.to_ascii_lowercase().contains(&needle) && !n.value.trim().is_empty());
+    assert!(
+        found.is_some(),
+        "field {label:?}: expected a visible control with non-empty value"
+    );
+}
+
+/// Assert a visible widget matching `label` has bounding-box height within `[min_px, max_px]`.
+pub(crate) fn widget_height_in_range(world: &BddWorld, label: &str, min_px: f64, max_px: f64) {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let needle = label.to_ascii_lowercase();
+    let node = nodes
+        .iter()
+        .find(|n| n.name.to_ascii_lowercase().contains(&needle))
+        .unwrap_or_else(|| panic!("widget {label:?}: expected in AccessKit tree"));
+    let [_, _, _, height] = node
+        .bounds
+        .unwrap_or_else(|| panic!("widget {label:?}: expected bounding box in AccessKit tree"));
+    let h = f64::from(height);
+    assert!(
+        (min_px..=max_px).contains(&h),
+        "widget {label:?}: expected height in {min_px}..={max_px}px, got {h}px"
+    );
+}
+
+/// Assert the active document's name contains `needle` (case-insensitive).
+pub(crate) fn active_doc_name_contains(world: &BddWorld, needle: &str) {
+    let doc = active_doc(world);
+    assert!(
+        doc.name
+            .to_ascii_lowercase()
+            .contains(&needle.to_ascii_lowercase()),
+        "active document: expected name containing {needle:?}, got {:?}",
+        doc.name
+    );
+}
+
+/// Assert `documents.list` has at least one open document of wire type `doc_type`.
+pub(crate) fn open_document_exists(world: &BddWorld, doc_type: &str) {
+    let docs = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default();
+    assert!(
+        docs.iter().any(|d| d.type_ == doc_type),
+        "documents.list: expected an open {doc_type:?} document, got {docs:?}"
+    );
+}
+
+/// Assert `documents.list` has at least `min` open documents.
+pub(crate) fn open_document_count_at_least(world: &BddWorld, min: usize) {
+    let docs = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default();
+    assert!(
+        docs.len() >= min,
+        "documents.list: expected >= {min} open document(s), got {}",
+        docs.len()
+    );
+}

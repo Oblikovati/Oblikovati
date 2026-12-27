@@ -60,7 +60,7 @@ fn search(world: &mut BddWorld, query: String) {
 
 #[then("the document region reports no document match")]
 fn no_results(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["not found"]);
 }
 
 #[then("the library region lists matching materials with Name, Library and Category columns")]
@@ -102,7 +102,7 @@ fn assign(world: &mut BddWorld) {
 
 #[then("the material appears in the document materials results")]
 fn document_result(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Aluminum"]);
 }
 
 #[then("the top material selector shows the assigned material")]

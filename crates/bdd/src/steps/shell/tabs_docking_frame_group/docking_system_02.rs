@@ -13,7 +13,7 @@ fn when_dock_menu_steps_select_and_close_log(world: &mut BddWorld) {
 
 #[then("Log is removed from the tab bar")]
 fn then_dock_menu_steps_log_removed(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_absent(world, &["Log"]);
 }
 
 #[then("Model is still available in the same dock region")]
@@ -135,7 +135,7 @@ fn when_floating_appearance_scenario_switch_to_solid_part(world: &mut BddWorld) 
 
 #[then("that document is active again")]
 fn then_floating_appearance_scenario_solid_part_is_visible(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    verify::active_doc_name_contains(world, "docking-visible-solid-current");
 }
 
 #[given("a dockable panel is floating over the workspace")]
@@ -210,5 +210,5 @@ fn then_resize_visual_inspect_both_selectors(world: &mut BddWorld) {
     "inactive dock tab labels and dark/light material swatches remain clearly legible with visible swatch borders"
 )]
 fn then_resize_visual_check_tab_contrast_and_swatches(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Material Browser", "Appearance Browser"]);
 }

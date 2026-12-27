@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-creation` (#4307).
 
 use super::ops;
-use crate::steps::shell::verify;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,12 +14,12 @@ fn project_inspection_select_root_assembly_template(world: &mut BddWorld) {
 
 #[then("the fixture project name and location are listed")]
 fn project_inspection_fixture_project_is_listed(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Project"]);
 }
 
 #[then("the fixture project is marked as active")]
 fn project_inspection_fixture_project_is_active(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::widget_checked(world, &["Project"], true);
 }
 
 #[given("a document is open in the MCAD Software")]
@@ -63,12 +63,12 @@ fn steps_ensure_chooser_open(world: &mut BddWorld) {
 
 #[then("the new-document template chooser opens")]
 fn steps_chooser_open(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::panel_open(world, &["Create New File"], true);
 }
 
 #[then("templates are grouped by document type")]
 fn steps_grouped_by_type(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Part", "Assembly", "Drawing"]);
 }
 
 #[when("I select the metric template folder")]
@@ -97,17 +97,17 @@ fn steps_select_inch(world: &mut BddWorld) {
 
 #[then("the template details identify a part with millimeter units")]
 fn steps_metric_details(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Part", "mm"]);
 }
 
 #[then("the template details identify an assembly with millimeter units")]
 fn steps_assembly_details(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Assembly", "mm"]);
 }
 
 #[then("the template details identify a part with inch units")]
 fn steps_inch_details(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Part", "in"]);
 }
 
 #[when("the user cancels the chooser")]
@@ -122,7 +122,7 @@ fn steps_chooser_closed(world: &mut BddWorld) {
 
 #[then("the previously active document remains displayed")]
 fn steps_previous_document(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::active_document(world, "part");
 }
 
 #[when("I choose Create")]
@@ -182,7 +182,7 @@ fn steps_new_drawing(world: &mut BddWorld) {
 
 #[then("a new presentation document becomes active")]
 fn steps_new_presentation(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::active_document(world, "presentation");
 }
 
 #[then("its viewport contains no visible components")]

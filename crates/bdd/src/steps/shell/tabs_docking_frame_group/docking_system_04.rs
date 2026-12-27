@@ -94,8 +94,8 @@ fn when_tabs_scenario_drag_to_panel(world: &mut BddWorld) {
 }
 
 #[then("the destination region indicates a tab insertion target")]
-fn then_tabs_scenario_tab_insertion_preview(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+fn then_tabs_scenario_tab_insertion_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the destination region indicates a tab insertion target");
 }
 
 #[then("both panels occupy the same dock region as tabs")]

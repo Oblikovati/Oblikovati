@@ -28,7 +28,7 @@ fn members_listed(world: &mut BddWorld) {
 
 #[then("the member table has a Member column")]
 fn member_column(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Member"]);
 }
 
 #[when("the user selects the Properties category")]
@@ -54,7 +54,7 @@ fn category_chosen(world: &mut BddWorld) {
 
 #[then("a Category column appears in the member table")]
 fn category_in_grid(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Category"]);
 }
 
 #[then("it does not have a Category column")]
@@ -84,7 +84,7 @@ fn reopen_table(world: &mut BddWorld) {
 
 #[then("the member table has Member and Category columns")]
 fn member_and_category(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Member", "Category"]);
 }
 
 #[then("it lists Primary and both named states")]

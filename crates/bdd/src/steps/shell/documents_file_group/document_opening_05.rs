@@ -155,7 +155,7 @@ fn selections_part_tile_lit(world: &mut BddWorld) {
 
 #[then("the file name field identifies the part")]
 fn selections_name_is_part(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opd"]);
 }
 
 #[given("the working folder contains `OpenDrawingA.odd` and `OpenPart.opd` as thumbnails")]

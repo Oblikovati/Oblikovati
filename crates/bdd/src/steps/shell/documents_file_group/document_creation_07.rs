@@ -72,7 +72,7 @@ fn steps_details_remain(world: &mut BddWorld) {
 
 #[then("its template tiles are visible again")]
 fn steps_tiles_back(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Standard"]);
 }
 
 #[then("the sheet-metal template remains selected")]
@@ -82,7 +82,7 @@ fn steps_sheet_metal_remains(world: &mut BddWorld) {
 
 #[then("the gallery shows the English folder's templates")]
 fn steps_english_gallery(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["(in)"]);
 }
 
 #[then("the details still identify the previously selected metric sheet-metal template")]

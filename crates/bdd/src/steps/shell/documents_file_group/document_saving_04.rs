@@ -103,7 +103,7 @@ fn steps_open_types(world: &mut BddWorld) {
 
 #[then("the list offers the native part file type and an All Files filter")]
 fn steps_types_offered(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Part", "All Files"]);
 }
 
 #[given("an unsaved part containing a finished empty sketch is active in the MCAD Software")]

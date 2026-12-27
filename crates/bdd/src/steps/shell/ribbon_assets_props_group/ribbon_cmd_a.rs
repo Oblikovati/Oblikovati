@@ -88,7 +88,7 @@ fn sketch_tab_selected(world: &mut BddWorld) {
 
 #[then("the 2D sketch workspace shows the existing profile")]
 fn existing_profile_visible(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    verify::model_tree_counts(world, 1, 0);
 }
 
 #[then("Create, Modify, Pattern, Constrain, Insert and Format groups are displayed")]
@@ -135,7 +135,8 @@ fn finish_sketch(world: &mut BddWorld) {
 
 #[then("the previous part workspace and ribbon context return")]
 fn part_context_restored(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::active_document(world, "part");
+    verify::ribbon_tab_selected(world, "3D Model");
 }
 
 #[then("the existing sketch remains in the model browser")]

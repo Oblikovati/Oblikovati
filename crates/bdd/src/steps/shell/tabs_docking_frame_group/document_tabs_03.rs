@@ -53,5 +53,5 @@ fn when_home_and_previews_home_from_switch_3(world: &mut BddWorld) {
 
 #[then("the part document remains available as an open tab")]
 fn then_home_and_previews_part_in_strip_2(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    verify::open_document_exists(world, "part");
 }

@@ -39,7 +39,7 @@ fn dialog_navigation_details_columns(world: &mut BddWorld) {
 
 #[then("the file list displays rows with name, modification date, type and size columns")]
 fn dialog_navigation_details_columns_2(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Name", "Type", "Size"]);
 }
 
 #[when("I activate the file-list view control")]
@@ -50,7 +50,7 @@ fn dialog_navigation_activate_view(world: &mut BddWorld) {
 
 #[then("the file list displays thumbnail tiles with names and file information")]
 fn dialog_navigation_tiles_shown(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opd"]);
 }
 
 #[then("the proposed file name and preview settings remain displayed")]
@@ -67,7 +67,7 @@ fn dialog_navigation_choose_details_shortcut(world: &mut BddWorld) {
 
 #[then("the proposed file name remains displayed")]
 fn dialog_navigation_name_remains(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opd"]);
 }
 
 #[when("I select the existing part file")]
@@ -84,7 +84,8 @@ fn dialog_navigation_choose_save(world: &mut BddWorld) {
 
 #[then("a confirmation identifies the existing file and asks whether to replace it")]
 fn dialog_navigation_replace_asked(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["replace"]);
 }
 
 #[then("Save As remains open with the existing file name displayed")]
@@ -143,7 +144,7 @@ fn generated_part_save_assigned_output_path_absent(world: &mut BddWorld) {
 
 #[then("the part file is written to its assigned output location")]
 fn generated_part_save_part_written_to_assigned_location(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    verify::active_doc_dirty(world, false);
 }
 
 #[given(

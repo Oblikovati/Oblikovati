@@ -23,7 +23,7 @@ fn when_steps_select_list_3(world: &mut BddWorld) {
 
 #[then("recent documents appear as rows with metadata columns")]
 fn then_steps_list_rows(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Name", "Location", "Date Modified"]);
 }
 
 #[given("recent parts and assemblies are available")]
@@ -53,7 +53,7 @@ fn when_steps_filter_assembly_2(world: &mut BddWorld) {
 
 #[then("the recent list displays assembly documents")]
 fn then_steps_assemblies_shown(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".oad"]);
 }
 
 #[then("the filter control indicates one active filter")]
@@ -80,12 +80,12 @@ fn then_steps_assembly_unchecked(world: &mut BddWorld) {
 
 #[then("recent parts and assemblies are displayed again")]
 fn then_steps_both_again(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opd", ".oad"]);
 }
 
 #[then("the broader recent list includes parts and assemblies")]
 fn then_steps_both_again_2(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opd", ".oad"]);
 }
 
 #[then("the Get Started tab is selected alongside the Tools tab")]
@@ -125,7 +125,7 @@ fn then_workspace_chrome_home_spans_workspace_2(world: &mut BddWorld) {
 
 #[then("the Recent list occupies the remaining workspace width with readable columns")]
 fn then_workspace_chrome_recent_uses_home_area(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Recent", "Name"]);
 }
 
 #[then(

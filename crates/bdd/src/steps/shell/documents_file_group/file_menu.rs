@@ -13,7 +13,7 @@ fn appearance_contract_saved_part_with_closed_menu(world: &mut BddWorld) {
 
 #[then("the File tab displays an active highlight while the menu overlay is open")]
 fn appearance_contract_file_trigger_is_active(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::widget_checked(world, &["File"], true);
 }
 
 #[then(
@@ -27,12 +27,12 @@ fn appearance_contract_footer_matches_command_rows(world: &mut BddWorld) {
     "the currently active Recent ordering option is visually distinguished from inactive ordering controls"
 )]
 fn appearance_contract_ordering_retains_its_accent(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["By Ordered List"]);
 }
 
 #[then("the File menu overlay renders with floating elevation shadow over the workspace")]
 fn appearance_contract_shadow_darkens_the_workspace(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::menu_open(world, true);
 }
 
 #[given("`fixtures/cad/planar-sketch-empty-xy.opd` is open and saved in the MCAD Software")]
@@ -72,7 +72,7 @@ fn steps_menu_entries(world: &mut BddWorld) {
 
 #[then("a recent-documents region is visible")]
 fn steps_recent_documents(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Recent"]);
 }
 
 #[then("the model workspace remains visible behind the menu")]
@@ -153,7 +153,7 @@ fn steps_recent_available(world: &mut BddWorld) {
 
 #[then("the recent-documents region shows an ordering control labeled By Ordered List")]
 fn steps_ordering_control(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["By Ordered List"]);
 }
 
 #[then("a separate display control is visible beside it")]
@@ -164,7 +164,7 @@ fn steps_display_control(world: &mut BddWorld) {
 
 #[then("each visible recent-document row shows a document-type symbol and name on the left")]
 fn steps_row_left(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opd"]);
 }
 
 #[then("each visible row shows a pin control on the right")]
@@ -175,12 +175,12 @@ fn steps_row_pin(world: &mut BddWorld) {
 
 #[then("the active part remains visible around the menu")]
 fn steps_part_around_menu(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::active_document(world, "part");
 }
 
 #[then("the region lists document names with document-type symbols and pin controls")]
 fn steps_recent_rows_with_controls(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &[".opd", "Pin"]);
 }
 
 #[when("I press Alt+F to open the File menu")]
@@ -201,7 +201,7 @@ fn steps_new_submenu_displayed(world: &mut BddWorld) {
 
 #[then("the submenu describes creating a file from the available templates")]
 fn steps_new_description(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["template"]);
 }
 
 #[then("it lists Assembly, Weldment, Drawing, Part, Sheet Metal and Presentation")]
@@ -227,7 +227,7 @@ fn steps_drawing_disclosure(world: &mut BddWorld) {
 
 #[then("the active part remains visible behind the menu")]
 fn steps_part_behind_new_menu(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::active_document(world, "part");
 }
 
 #[then("no document type has been activated")]

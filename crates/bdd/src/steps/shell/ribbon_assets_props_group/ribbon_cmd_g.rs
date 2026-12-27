@@ -26,7 +26,7 @@ fn user_source_has_no_parameters(world: &mut BddWorld) {
 
 #[then("the inserted filename field remains")]
 fn filename_is_retained(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["FILENAME"]);
 }
 
 #[given("the filename property remains in the fresh editor")]
@@ -237,7 +237,7 @@ fn no_preset_retains_standard_format(world: &mut BddWorld) {
 
 #[then("the saved preset g remains listed")]
 fn named_preset_remains_available(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["g"]);
 }
 
 #[given("preset g exists and is selected")]

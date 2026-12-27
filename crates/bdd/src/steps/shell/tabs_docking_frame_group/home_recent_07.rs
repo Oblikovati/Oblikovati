@@ -59,12 +59,12 @@ fn then_sort_and_rows_menu_remove(world: &mut BddWorld) {
 
 #[then("the menu offers commands to open or explore the containing folder")]
 fn then_sort_and_rows_menu_folder(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Open Containing Folder"]);
 }
 
 #[then("the menu offers document properties")]
 fn then_sort_and_rows_menu_properties(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Properties"]);
 }
 
 #[given("a recent-document checkbox is selected")]

@@ -132,12 +132,13 @@ fn show_tips(world: &mut BddWorld) {
 
 #[when("the user presses the Right Arrow key")]
 fn rotate_right(world: &mut BddWorld) {
+    verify::record_camera_before(world);
     tap_live_key(world, "Right");
 }
 
 #[then("the displayed solid changes orientation")]
 fn orientation_changed(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
+    verify::camera_orientation_changed(world);
 }
 
 #[when("the user presses the Left Arrow key")]
@@ -147,7 +148,7 @@ fn rotate_left(world: &mut BddWorld) {
 
 #[then("the solid returns to its prior visible orientation")]
 fn orientation_restored(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
+    verify::camera_orientation_restored(world);
 }
 
 #[when("the user presses the 3D Model tab key tip")]

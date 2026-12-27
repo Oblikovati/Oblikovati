@@ -230,7 +230,8 @@ fn insert_filename(world: &mut BddWorld) {
     "the editor shows a shaded FILENAME field and the canvas shows the current document filename"
 )]
 fn show_filename_editor_and_preview(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    let doc = verify::active_doc(world);
+    expect::text_shown(world, &["FILENAME", &doc.name]);
 }
 
 #[when("the user selects Parameters - Finish")]

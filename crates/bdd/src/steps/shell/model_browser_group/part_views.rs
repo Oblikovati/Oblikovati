@@ -80,12 +80,12 @@ fn toggle_view_publication(world: &mut BddWorld) {
 
 #[then("Publish is unchecked when the context menu is reopened")]
 fn view_publication_unchecked(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::widget_checked(world, &["Publish"], false);
 }
 
 #[then("Publish is checked when the context menu is reopened")]
 fn view_publication_checked(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::widget_checked(world, &["Publish"], true);
 }
 
 #[then("the copied view remains active")]

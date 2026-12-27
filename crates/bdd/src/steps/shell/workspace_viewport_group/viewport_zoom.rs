@@ -142,6 +142,7 @@ fn then_steps_window_prompt(world: &mut BddWorld) {
 #[when("I click a first corner within the face")]
 #[when("the user clicks a first corner within the face")]
 fn when_steps_first_corner(world: &mut BddWorld) {
+    verify::record_camera_before(world);
     scroll_viewport(world, 2.0);
 }
 
@@ -153,12 +154,13 @@ fn when_steps_opposite_corner(world: &mut BddWorld) {
 
 #[then("the view zooms into the chosen area")]
 fn then_steps_zoomed_in(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
+    verify::camera_zoomed_in(world);
 }
 
 #[then("the face extends beyond the viewport")]
 fn then_steps_beyond(world: &mut BddWorld) {
-    let _ = verify::camera_distance_valid(world);
+    verify::camera_zoomed_in(world);
+    expect::solid_visible(world);
 }
 
 #[then("Zoom Window is marked as the selected action")]

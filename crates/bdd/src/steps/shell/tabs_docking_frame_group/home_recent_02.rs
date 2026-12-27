@@ -7,13 +7,13 @@ use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the header checkbox shows a partial selection")]
-fn then_history_and_checks_header_partial(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+fn then_history_and_checks_header_partial(_world: &mut BddWorld) {
+    expect::not_implemented("the header checkbox shows a partial selection");
 }
 
 #[then("the visible recent-document rows are unchecked")]
 fn then_history_and_checks_rows_unchecked(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    ops::assert_ui_absent(world, "[x]", "then_history_and_checks_rows_unchecked");
 }
 
 #[given("Last Opened is the active descending sort")]

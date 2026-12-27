@@ -42,12 +42,12 @@ fn steps_projects_above(world: &mut BddWorld) {
 #[then("it lists project names and locations")]
 #[then("the dialog lists project names and locations")]
 fn steps_project_rows_listed(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Name", "Location"]);
 }
 
 #[then("the active project is marked")]
 fn steps_project_marked(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["ActiveProject"]);
 }
 
 #[then("the dialog displays a project settings tree")]
@@ -68,7 +68,7 @@ fn steps_projects_closed(world: &mut BddWorld) {
 
 #[then("the template chooser is displayed again")]
 fn steps_chooser_again(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::panel_open(world, &["Create New File"], true);
 }
 
 #[then("New, Browse, Save, Apply and Done controls are displayed")]
@@ -106,7 +106,7 @@ fn steps_tree_shows_other(world: &mut BddWorld) {
 #[then("the active project remains marked in the project list")]
 #[then("the original project remains marked active")]
 fn steps_mark_remains(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["ActiveProject"]);
 }
 
 #[when("I choose Done")]
@@ -128,7 +128,7 @@ fn steps_existing_active(world: &mut BddWorld) {
 #[then("the new-project wizard opens on a project-type page")]
 #[then("the project-type page is displayed")]
 fn steps_type_page(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["New Single User Project"]);
 }
 
 #[then("New Single User Project is selected")]
@@ -158,12 +158,12 @@ fn steps_choose_next(world: &mut BddWorld) {
 #[then("the project-file page is displayed")]
 #[then("its project name and workspace folder remain displayed")]
 fn steps_file_page(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Name", "Workspace"]);
 }
 
 #[then("it provides a folder browsing control")]
 fn steps_browse_control(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::widget_enabled(world, &["Browse"], true);
 }
 
 #[then("the wizard displays a Select Libraries page")]

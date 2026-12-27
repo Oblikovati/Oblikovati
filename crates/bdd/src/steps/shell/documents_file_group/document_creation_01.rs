@@ -245,7 +245,7 @@ fn chooser_details_create_disabled_2(world: &mut BddWorld) {
 
 #[then("template tiles are displayed")]
 fn chooser_details_tiles_displayed(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["Standard"]);
 }
 
 #[then("its assembly details are displayed")]
@@ -279,5 +279,5 @@ fn chooser_details_english_only(world: &mut BddWorld) {
 
 #[then("the gallery displays the English folder templates")]
 fn chooser_details_english_folder_gallery(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    expect::text_shown(world, &["(in)"]);
 }

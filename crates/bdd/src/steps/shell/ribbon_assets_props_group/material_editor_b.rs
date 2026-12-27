@@ -8,7 +8,7 @@ use cucumber::{given, then, when};
 
 #[then("Comments contains the value saved from the prompt")]
 fn comments_contains_saved_value(world: &mut BddWorld) {
-    let _ = verify::active_doc(world);
+    verify::field_non_empty(world, "Comments");
 }
 
 #[given("the editor is open for the captured generic appearance asset")]
