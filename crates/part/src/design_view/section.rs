@@ -35,26 +35,28 @@ pub struct SectionPlaneSpec {
 impl SectionPlaneSpec {
     /// Reject non-finite or degenerate section planes; example: `plane.validate()?`.
     pub fn validate(&self) -> Result<(), String> {
-        if self
+        let all_finite = self
             .origin
             .iter()
             .chain(&self.normal)
             .chain(&self.u_axis)
-            .any(|value| !value.is_finite())
-        {
+            .all(|value| value.is_finite());
+        if !all_finite {
             return Err(format!(
                 "section plane {self:?}: expected finite coordinates and axes"
             ));
         }
-        let n_len = vec_len(self.normal);
-        let u_len = vec_len(self.u_axis);
-        if n_len < crate::tolerances::DIRECTION_TOL || u_len < crate::tolerances::DIRECTION_TOL {
+        self.validate_axes()
+    }
+
+    fn validate_axes(&self) -> Result<(), String> {
+        let tol = crate::tolerances::DIRECTION_TOL;
+        if vec_len(self.normal) < tol || vec_len(self.u_axis) < tol {
             return Err(format!(
                 "section plane {self:?}: expected non-zero normal and tangent axes"
             ));
         }
-        let cross_len = vec_len(cross(self.normal, self.u_axis));
-        if cross_len < crate::tolerances::DIRECTION_TOL {
+        if vec_len(cross(self.normal, self.u_axis)) < tol {
             return Err(format!(
                 "section plane {self:?}: expected independent normal and tangent axes"
             ));
@@ -71,18 +73,10 @@ impl SectionPlaneSpec {
             ));
         }
         let unit_n = [normal[0] / len, normal[1] / len, normal[2] / len];
-        let reference = if unit_n[2].abs() < 0.9 {
-            [0.0, 0.0, 1.0]
-        } else {
-            [1.0, 0.0, 0.0]
-        };
-        let raw_u = cross(reference, unit_n);
-        let u_len = vec_len(raw_u);
-        let u_axis = [raw_u[0] / u_len, raw_u[1] / u_len, raw_u[2] / u_len];
         let spec = Self {
             origin,
             normal: unit_n,
-            u_axis,
+            u_axis: tangent_for_normal(unit_n),
         };
         spec.validate()?;
         Ok(spec)
@@ -163,6 +157,17 @@ fn normalize(v: [f64; 3]) -> [f64; 3] {
         return v;
     }
     [v[0] / len, v[1] / len, v[2] / len]
+}
+
+fn tangent_for_normal(unit_n: [f64; 3]) -> [f64; 3] {
+    let reference = if unit_n[2].abs() < 0.9 {
+        [0.0, 0.0, 1.0]
+    } else {
+        [1.0, 0.0, 0.0]
+    };
+    let raw_u = cross(reference, unit_n);
+    let u_len = vec_len(raw_u);
+    [raw_u[0] / u_len, raw_u[1] / u_len, raw_u[2] / u_len]
 }
 
 fn rodrigues(v: [f64; 3], axis: [f64; 3], angle: f64) -> [f64; 3] {

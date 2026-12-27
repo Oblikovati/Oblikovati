@@ -84,23 +84,22 @@ fn build_revolve_grid(
     narcs: usize,
 ) -> (Vec<Vec<[f64; 3]>>, Vec<Vec<f64>>) {
     let (nv, nu) = (prof.control_points.len(), 2 * narcs + 1);
-    let arc = (
-        narcs,
-        angle / narcs as f64,
-        (angle / (2.0 * narcs as f64)).cos(),
-    );
+    let (arc, frame) = (revolve_arc_params(angle, narcs), (origin, axis));
     let (mut cv, mut wt) = (vec![vec![[0.0; 3]; nv]; nu], vec![vec![1.0; nv]; nu]);
     for j in 0..nv {
         let wj = prof.weights.as_ref().map_or(1.0, |ws| ws[j]);
-        fill_revolve_column(
-            (&mut cv, &mut wt),
-            j,
-            (prof.control_points[j], wj),
-            (origin, axis),
-            arc,
-        );
+        let pt = (prof.control_points[j], wj);
+        fill_revolve_column((&mut cv, &mut wt), j, pt, frame, arc);
     }
     (cv, wt)
+}
+
+fn revolve_arc_params(angle: f64, narcs: usize) -> (usize, f64, f64) {
+    (
+        narcs,
+        angle / narcs as f64,
+        (angle / (2.0 * narcs as f64)).cos(),
+    )
 }
 
 fn fill_revolve_column(

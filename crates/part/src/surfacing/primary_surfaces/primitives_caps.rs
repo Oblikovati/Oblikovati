@@ -81,20 +81,23 @@ fn push_planar_face(
     uses: Vec<BrepEdgeUseModel>,
 ) {
     let face_idx = body.faces.len() as i32;
+    body.faces.push(planar_face_model(c, n, uses));
+    if let Some(shell) = body.lumps.first_mut().and_then(|l| l.shells.first_mut()) {
+        shell.faces.push(face_idx);
+    }
+}
+
+fn planar_face_model(c: [f64; 3], n: [f64; 3], uses: Vec<BrepEdgeUseModel>) -> BrepFaceModel {
     let surface = BrepSurfaceModel {
         kind: "plane".to_string(),
         origin: Some(c.to_vec()),
         normal: Some(n.to_vec()),
         ..Default::default()
     };
-    let loops = vec![BrepLoopModel { uses }];
-    body.faces.push(BrepFaceModel {
+    BrepFaceModel {
         surface,
-        loops,
+        loops: vec![BrepLoopModel { uses }],
         ..Default::default()
-    });
-    if let Some(shell) = body.lumps.first_mut().and_then(|l| l.shells.first_mut()) {
-        shell.faces.push(face_idx);
     }
 }
 

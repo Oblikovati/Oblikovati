@@ -73,17 +73,7 @@ impl ModelStateMembers {
 
     /// Check restored content before adoption. Example: `members.validate()?`.
     pub fn validate(&self) -> Result<(), String> {
-        if self.members.first()
-            != Some(&ModelStateMember {
-                id: 1,
-                name: "Primary".into(),
-            })
-        {
-            return Err(format!(
-                "members {:?}: expected immutable Primary with ID 1 first",
-                self.members
-            ));
-        }
+        self.require_primary_first()?;
         let mut seen = Self::default();
         for member in self.members.iter().skip(1) {
             seen.insert(member.id, &member.name)?;
@@ -93,6 +83,20 @@ impl ModelStateMembers {
         self.validate_table_columns(&self.table_columns)?;
         self.property_table.validate(&self.members)?;
         self.parameter_table.validate(&self.members)
+    }
+
+    fn require_primary_first(&self) -> Result<(), String> {
+        let primary = ModelStateMember {
+            id: 1,
+            name: "Primary".into(),
+        };
+        if self.members.first() != Some(&primary) {
+            return Err(format!(
+                "members {:?}: expected immutable Primary with ID 1 first",
+                self.members
+            ));
+        }
+        Ok(())
     }
 
     /// Create an inactive member with an externally reserved identity. Example: `members.insert(id, "Variant")?`.
@@ -186,27 +190,24 @@ impl ModelStateMembers {
                 "model-state order {order:?}: expected Primary first and every member exactly once"
             ));
         }
+        self.members = self.collect_reordered_members(order)?;
+        Ok(())
+    }
+
+    fn collect_reordered_members(&self, order: &[u64]) -> Result<Vec<ModelStateMember>, String> {
+        let err = || format!("model-state order {order:?}: expected existing unique members");
         let mut reordered = Vec::with_capacity(order.len());
-        for id in order {
-            let member = self
-                .members
-                .iter()
-                .find(|member| member.id == *id)
-                .ok_or_else(|| {
-                    format!("model-state order {order:?}: expected existing unique members")
-                })?;
+        for &id in order {
+            let member = self.members.iter().find(|m| m.id == id).ok_or_else(err)?;
             if reordered
                 .iter()
-                .any(|previous: &ModelStateMember| previous.id == *id)
+                .any(|prev: &ModelStateMember| prev.id == id)
             {
-                return Err(format!(
-                    "model-state order {order:?}: expected existing unique members"
-                ));
+                return Err(err());
             }
             reordered.push(member.clone());
         }
-        self.members = reordered;
-        Ok(())
+        Ok(reordered)
     }
 
     /// Inspect retained parameter expressions; example: `members.parameter_table()`.

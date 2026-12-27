@@ -142,17 +142,14 @@ impl DocumentSnapshot {
             .get(id)
             .map_err(DocumentSketchPlacementError::Sketch)?;
         let datums = self.placement_frames(placed, injected.is_none())?;
-        let planes = datums
-            .as_ref()
-            .map(|datum| datum as &dyn SketchPlaneResolver);
-        let owned = datums
-            .as_ref()
-            .map(|datum| datum as &dyn SketchAxisResolver);
-        let result = placed.plane_with_optional_axes(planes, injected.or(owned));
-        result.map_err(|cause| DocumentSketchPlacementError::Plane {
-            sketch: id,
-            cause: cause.into(),
-        })
+        let planes = datums.as_ref().map(|d| d as &dyn SketchPlaneResolver);
+        let owned = datums.as_ref().map(|d| d as &dyn SketchAxisResolver);
+        placed
+            .plane_with_optional_axes(planes, injected.or(owned))
+            .map_err(|cause| DocumentSketchPlacementError::Plane {
+                sketch: id,
+                cause: cause.into(),
+            })
     }
     fn placement_frames(
         &self,
@@ -226,15 +223,13 @@ impl DocumentSnapshot {
             .get(id)
             .map_err(DocumentSketchPlacementError::Sketch)?;
         if !sketch.is_wrapped_cylinder() {
+            let msg = format!("sketch {id:?}: expected wrapped cylindrical placement");
             return Err(DocumentSketchPlacementError::Sketch(
-                SketchError::Definition(format!(
-                    "sketch {id:?}: expected wrapped cylindrical placement"
-                )),
+                SketchError::Definition(msg),
             ));
         }
-        let projections = Ok(Vec::new());
         let verification = sketch
-            .require_converged_with_projection_inputs(&self.parameters, &projections)
+            .require_converged_with_projection_inputs(&self.parameters, &Ok(Vec::new()))
             .map_err(DocumentSketchPlacementError::Verification)?;
         Ok((sketch, verification))
     }
@@ -249,21 +244,31 @@ impl DocumentSnapshot {
             .sketches
             .get(id)
             .map_err(DocumentSketchPlacementError::Sketch)?;
-        let projections = Ok(points);
-        let verification = match requirement {
-            RequiredSolve::FullyConstrained => sketch
-                .require_fully_constrained_with_projection_inputs(&self.parameters, &projections),
-            RequiredSolve::Converged => {
-                sketch.require_converged_with_projection_inputs(&self.parameters, &projections)
-            }
-        }
-        .map_err(DocumentSketchPlacementError::Verification)?;
+        let verification = verify_sketch_solve(sketch, &self.parameters, points, requirement)?;
         Ok(ResolvedDocumentSketch {
             sketch,
             plane,
             verification,
         })
     }
+}
+
+fn verify_sketch_solve<'a>(
+    sketch: &'a PlacedSketch,
+    params: &oblikovati_parameters::ParameterSheet,
+    points: Vec<SketchPoint2D>,
+    requirement: RequiredSolve,
+) -> Result<&'a SketchSolveDiagnostics, DocumentSketchPlacementError> {
+    let projections = Ok(points);
+    match requirement {
+        RequiredSolve::FullyConstrained => {
+            sketch.require_fully_constrained_with_projection_inputs(params, &projections)
+        }
+        RequiredSolve::Converged => {
+            sketch.require_converged_with_projection_inputs(params, &projections)
+        }
+    }
+    .map_err(DocumentSketchPlacementError::Verification)
 }
 
 fn placement_needs_datums(placed: &PlacedSketch, owned_axes: bool) -> bool {

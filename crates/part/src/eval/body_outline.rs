@@ -101,15 +101,9 @@ impl EvaluatedPart {
     pub fn numbered_vertex(&self, number: usize) -> Result<Option<[f64; 3]>, DomainError> {
         let (scope, document) = (self.scope(), self.document_guid());
         let refused = |cause: String| eval_err("numbered_vertex", cause);
-        let is_vertex = |key: &Vec<u8>| {
-            ReferenceEnvelope::decode(key).is_ok_and(|name| name.kind == VERTEX_KIND)
-        };
         let mut left = number;
         for body in self.evaluation().ordered_bodies() {
-            let mut keys = body
-                .subentity_reference_keys(scope, document)
-                .map_err(refused)?;
-            keys.retain(is_vertex);
+            let keys = self.vertex_keys_for_body(body).map_err(refused)?;
             match left.checked_sub(keys.len()) {
                 Some(after) => left = after,
                 None => {
@@ -119,5 +113,16 @@ impl EvaluatedPart {
             }
         }
         Ok(None)
+    }
+
+    fn vertex_keys_for_body(
+        &self,
+        body: &crate::kernel::NamedSolid,
+    ) -> Result<Vec<Vec<u8>>, String> {
+        let mut keys = body.subentity_reference_keys(self.scope(), self.document_guid())?;
+        keys.retain(|key| {
+            ReferenceEnvelope::decode(key).is_ok_and(|name| name.kind == VERTEX_KIND)
+        });
+        Ok(keys)
     }
 }

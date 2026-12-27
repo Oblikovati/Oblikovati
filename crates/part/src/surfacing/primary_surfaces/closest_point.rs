@@ -160,23 +160,33 @@ impl NurbsSurfacePatch {
         target: [f64; 3],
         dom: &DomainBounds,
         st: &mut RefineState,
-        (grad, hess): ((f64, f64), (f64, f64, f64)),
+        gh: ((f64, f64), (f64, f64, f64)),
     ) -> bool {
         for _ in 0..12 {
-            let (su, sv) = lm_step(grad, hess, st.lambda);
-            if !su.is_finite() || !sv.is_finite() {
-                st.lambda = (st.lambda * 10.0).min(1e12);
-                continue;
-            }
-            let next = dom.clamp_uv(st.u + su, st.v + sv);
-            if dom.converged(st.u, st.v, next.0, next.1) {
-                return false;
-            }
-            if let Some(keep) = self.try_accept_lm(target, dom, st, next) {
+            if let Some(keep) = self.lm_damping_step(target, dom, st, gh) {
                 return keep;
             }
         }
         false
+    }
+
+    fn lm_damping_step(
+        &self,
+        target: [f64; 3],
+        dom: &DomainBounds,
+        st: &mut RefineState,
+        (grad, hess): ((f64, f64), (f64, f64, f64)),
+    ) -> Option<bool> {
+        let (su, sv) = lm_step(grad, hess, st.lambda);
+        if !su.is_finite() || !sv.is_finite() {
+            st.lambda = (st.lambda * 10.0).min(1e12);
+            return None;
+        }
+        let next = dom.clamp_uv(st.u + su, st.v + sv);
+        if dom.converged(st.u, st.v, next.0, next.1) {
+            return Some(false);
+        }
+        self.try_accept_lm(target, dom, st, next)
     }
 
     fn try_accept_lm(

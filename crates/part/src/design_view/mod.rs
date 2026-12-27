@@ -61,11 +61,7 @@ impl PartDesignView {
             locked: false,
             published: true,
             autosave_camera: true,
-            annotation_scale: PartAnnotationScale {
-                mode: PART_ANNOTATION_SCALE_AUTO,
-                numerator: 0,
-                denominator: 0,
-            },
+            annotation_scale: auto_annotation_scale(),
             standard_orientation: standard_orientation(id),
             camera: None,
             hidden_body_keys: BTreeSet::new(),
@@ -172,6 +168,14 @@ impl oblikovati_api::contract::PartDesignView for PartDesignView {
     }
     fn standard_orientation(&self) -> ViewOrientationTypeEnum {
         self.standard_orientation
+    }
+}
+
+fn auto_annotation_scale() -> PartAnnotationScale {
+    PartAnnotationScale {
+        mode: PART_ANNOTATION_SCALE_AUTO,
+        numerator: 0,
+        denominator: 0,
     }
 }
 

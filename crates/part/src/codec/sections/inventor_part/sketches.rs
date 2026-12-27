@@ -122,22 +122,32 @@ fn add_lines(
     entity_ids: &mut RecipeIdAllocator,
 ) -> Result<(), PackageCodecError> {
     for line in &source.lines {
-        let start = find_or_insert_point(geometry, points, line.start, entity_ids)?;
-        let end = find_or_insert_point(geometry, points, line.end, entity_ids)?;
-        if start == end {
-            continue;
-        }
-        let id = SketchEntityId(allocate_id(entity_ids, "line")?);
-        geometry
-            .add_line(id, [start, end])
-            .map_err(|error| inventor_error(format!("Inventor line {}: {error}", line.index)))?;
-        if line.reference {
-            geometry
-                .set_curve_construction(&[id], true)
-                .map_err(|error| {
-                    inventor_error(format!("Inventor line {}: {error}", line.index))
-                })?;
-        }
+        add_single_line(
+            geometry,
+            points,
+            (line.index, line.start, line.end, line.reference),
+            entity_ids,
+        )?;
+    }
+    Ok(())
+}
+
+fn add_single_line(
+    geometry: &mut Sketch2D,
+    points: &mut Vec<(SketchEntityId, [f64; 2])>,
+    (index, start_pos, end_pos, reference): (usize, [f64; 2], [f64; 2], bool),
+    entity_ids: &mut RecipeIdAllocator,
+) -> Result<(), PackageCodecError> {
+    let start = find_or_insert_point(geometry, points, start_pos, entity_ids)?;
+    let end = find_or_insert_point(geometry, points, end_pos, entity_ids)?;
+    if start == end {
+        return Ok(());
+    }
+    let id = SketchEntityId(allocate_id(entity_ids, "line")?);
+    let err = |error| inventor_error(format!("Inventor line {index}: {error}"));
+    geometry.add_line(id, [start, end]).map_err(err)?;
+    if reference {
+        geometry.set_curve_construction(&[id], true).map_err(err)?;
     }
     Ok(())
 }

@@ -315,18 +315,14 @@ fn clip_face_with_plane_halfspace(
     let eval = |uv: [f64; 2]| s * vec3::dot(vec3::sub(patch.eval(uv[0], uv[1]), origin), n);
     let sub = subdivide_polygon(outer, patch);
     let vals: Vec<f64> = sub.iter().map(|&p| eval(p)).collect();
-    let (min_s, max_s) = min_max_slice(&vals);
-    if max_s <= PLANE_EPS {
-        return None;
+    match min_max_slice(&vals) {
+        (_, max_s) if max_s <= PLANE_EPS => None,
+        (min_s, _) if min_s >= -PLANE_EPS => Some(make_bspline_face(patch, outer, holes)),
+        _ => {
+            let clipped = walk_halfspace_clip(&sub, &vals, (outer, cos_pts), &eval);
+            finish_halfspace_face(patch, holes, clipped)
+        }
     }
-    if min_s >= -PLANE_EPS {
-        return Some(make_bspline_face(patch, outer, holes));
-    }
-    finish_halfspace_face(
-        patch,
-        holes,
-        walk_halfspace_clip(&sub, &vals, (outer, cos_pts), &eval),
-    )
 }
 
 fn finish_halfspace_face(

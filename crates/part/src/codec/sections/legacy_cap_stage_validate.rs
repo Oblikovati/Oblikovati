@@ -70,16 +70,24 @@ fn restore_solved_sketches(
         ));
     }
     for (orig, curr) in before.sketches.iter().zip(&mut after.sketches) {
-        let orig_ids = orig.geometry.points.iter().map(|p| p.id);
-        if !orig_ids.eq(curr.geometry.points.iter().map(|p| p.id)) {
-            return Err(failure(format!(
-                "sketch {:?}: expected unchanged point identities",
-                orig.id
-            )));
-        }
-        curr.geometry.points = orig.geometry.points.clone();
+        restore_sketch_points(orig.id, &orig.geometry.points, &mut curr.geometry.points)?;
     }
     DocumentSketches::from_recipe(&after).map_err(failure)
+}
+
+fn restore_sketch_points(
+    id: crate::document_sketch::DocumentSketchId,
+    orig: &[crate::sketch::SketchPoint2D],
+    curr: &mut Vec<crate::sketch::SketchPoint2D>,
+) -> Result<(), PackageCodecError> {
+    let orig_ids = orig.iter().map(|p| p.id);
+    if !orig_ids.eq(curr.iter().map(|p| p.id)) {
+        return Err(failure(format!(
+            "sketch {id:?}: expected unchanged point identities"
+        )));
+    }
+    *curr = orig.to_vec();
+    Ok(())
 }
 
 pub(super) fn validate_identities(

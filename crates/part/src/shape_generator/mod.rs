@@ -88,21 +88,25 @@ impl ShapeGeneratorStudy {
         if self.name.trim().is_empty() {
             return Err("shape generator study name is empty: expected a non-empty title".into());
         }
-        if !self.settings.target_reduction_percent.is_finite()
-            || !self.settings.target_mass_kg.is_finite()
-            || !self.settings.minimum_member_size_mm.is_finite()
-        {
+        let s = &self.settings;
+        let finite = s.target_reduction_percent.is_finite()
+            && s.target_mass_kg.is_finite()
+            && s.minimum_member_size_mm.is_finite();
+        if !finite {
             return Err("shape generator settings contain non-finite values".into());
         }
-        if !self.mesh_settings.average_element_size.is_finite()
-            || self.mesh_settings.average_element_size <= 0.0
-            || !self.mesh_settings.minimum_element_size.is_finite()
-            || self.mesh_settings.minimum_element_size <= 0.0
-            || !self.mesh_settings.grading_factor.is_finite()
-            || self.mesh_settings.grading_factor <= 0.0
-            || !self.mesh_settings.maximum_turn_angle_deg.is_finite()
-            || self.mesh_settings.maximum_turn_angle_deg <= 0.0
-        {
+        self.validate_mesh_settings()
+    }
+
+    fn validate_mesh_settings(&self) -> Result<(), String> {
+        let m = &self.mesh_settings;
+        let vals = [
+            m.average_element_size,
+            m.minimum_element_size,
+            m.grading_factor,
+            m.maximum_turn_angle_deg,
+        ];
+        if !vals.iter().all(|v| v.is_finite() && *v > 0.0) {
             return Err("shape generator mesh settings must be finite and positive".into());
         }
         Ok(())

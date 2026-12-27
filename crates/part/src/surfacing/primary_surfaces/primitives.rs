@@ -238,6 +238,10 @@ const CIRCLE_OFFSETS: [(f64, f64); 9] = [
     (1.0, 0.0),
 ];
 
+const CIRCLE_KNOTS: [f64; 12] = [
+    0.0, 0.0, 0.0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1.0, 1.0, 1.0,
+];
+
 fn torus_generatrix(
     center: [f64; 3],
     axis_hat: [f64; 3],
@@ -247,19 +251,21 @@ fn torus_generatrix(
     let rad = orthogonal_unit(axis_hat);
     let tc = vec_add(center, vec_scale(rad, major_r));
     let pts = CIRCLE_OFFSETS
-        .map(|(dr, da)| {
-            vec_add(
-                tc,
-                vec_add(vec_scale(rad, dr * r), vec_scale(axis_hat, da * r)),
-            )
-        })
+        .map(|(dr, da)| torus_circle_point(tc, rad, axis_hat, (dr * r, da * r)))
         .to_vec();
     let w = FRAC_1_SQRT_2;
     let weights = Some(vec![1.0, w, 1.0, w, 1.0, w, 1.0, w, 1.0]);
-    let knots = vec![
-        0.0, 0.0, 0.0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1.0, 1.0, 1.0,
-    ];
-    NurbsCurve3D::from_explicit(2, pts, weights, knots).map_err(PrimarySurfaceError::InvalidInput)
+    NurbsCurve3D::from_explicit(2, pts, weights, CIRCLE_KNOTS.to_vec())
+        .map_err(PrimarySurfaceError::InvalidInput)
+}
+
+fn torus_circle_point(
+    tc: [f64; 3],
+    rad: [f64; 3],
+    axis_hat: [f64; 3],
+    (dr, da): (f64, f64),
+) -> [f64; 3] {
+    vec_add(tc, vec_add(vec_scale(rad, dr), vec_scale(axis_hat, da)))
 }
 
 /// Construct a 6-face closed NURBS box primitive starting at `origin = [x0, y0, z0]` with

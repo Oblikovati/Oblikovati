@@ -130,21 +130,25 @@ fn refine_closest_on_rail(
 ) -> (f64, f64) {
     let (mut lo, mut hi) = ((best_v - step).max(0.0), (best_v + step).min(1.0));
     for _ in 0..16 {
-        let (m1, m2) = (lo + (hi - lo) / 3.0, hi - (hi - lo) / 3.0);
-        let d1 = vec_norm(vec_sub(rail.eval(m1), pt));
-        let d2 = vec_norm(vec_sub(rail.eval(m2), pt));
-        let (mv, md) = if d1 < d2 {
-            hi = m2;
-            (m1, d1)
-        } else {
-            lo = m1;
-            (m2, d2)
-        };
+        let (mv, md) = ternary_rail_step(rail, pt, &mut lo, &mut hi);
         if md < best_d {
             (best_d, best_v) = (md, mv);
         }
     }
     (best_v, best_d)
+}
+
+fn ternary_rail_step(rail: &NurbsCurve3D, pt: [f64; 3], lo: &mut f64, hi: &mut f64) -> (f64, f64) {
+    let (m1, m2) = (*lo + (*hi - *lo) / 3.0, *hi - (*hi - *lo) / 3.0);
+    let d1 = vec_norm(vec_sub(rail.eval(m1), pt));
+    let d2 = vec_norm(vec_sub(rail.eval(m2), pt));
+    if d1 < d2 {
+        *hi = m2;
+        (m1, d1)
+    } else {
+        *lo = m1;
+        (m2, d2)
+    }
 }
 
 fn validate_generations_on_rail(
