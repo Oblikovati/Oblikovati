@@ -226,13 +226,7 @@ fn push_projected_curve(
 ) -> Result<SketchEntityId, Error> {
     let id = alloc_entity_id(ids)?;
     let ordinal = next_ordinal(recipe.projected_curves.iter().map(|c| c.ordinal));
-    let face = Some(SpatialProjectFacePlane {
-        face_index: frame.face_index,
-        origin: frame.origin,
-        x_axis: frame.u_axis,
-        y_axis: frame.v_axis,
-        normal: frame.normal,
-    });
+    let face = Some(project_face_plane(frame));
     recipe.projected_curves.push(SpatialSketchProjectedCurve {
         id,
         ordinal,
@@ -243,6 +237,16 @@ fn push_projected_curve(
         projected_points,
     });
     Ok(id)
+}
+
+fn project_face_plane(frame: ResolvedPlane) -> SpatialProjectFacePlane {
+    SpatialProjectFacePlane {
+        face_index: frame.face_index,
+        origin: frame.origin,
+        x_axis: frame.u_axis,
+        y_axis: frame.v_axis,
+        normal: frame.normal,
+    }
 }
 
 fn single_face_ref<'a>(

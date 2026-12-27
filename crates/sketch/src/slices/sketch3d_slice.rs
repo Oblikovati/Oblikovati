@@ -279,22 +279,33 @@ impl Sketch3DInteractiveTool {
     }
 
     fn apply_keyword(&mut self, kw: &str) -> ToolStepOutcome {
-        if kw.eq_ignore_ascii_case("Done") {
-            return self.on_enter();
-        }
-        if kw.eq_ignore_ascii_case("Construction") {
-            self.construction = !self.construction;
-            return self.continue_with(format!("Construction = {}", self.construction));
-        }
-        if kw.eq_ignore_ascii_case("Closed") {
-            self.closed = !self.closed;
-            return self.continue_with(format!("Closed = {}", self.closed));
-        }
         let upper = kw.to_ascii_uppercase();
-        if matches!(upper.as_str(), "XY" | "YZ" | "XZ") {
-            self.plane = Some(upper.clone());
-            return self.continue_with(format!("Plane = {upper}"));
+        match upper.as_str() {
+            "DONE" => self.on_enter(),
+            "CONSTRUCTION" => self.set_construction(!self.construction),
+            "CLOSED" => self.set_closed(!self.closed),
+            "XY" | "YZ" | "XZ" => self.set_plane(upper),
+            _ => self.reject_token(kw),
         }
+    }
+
+    fn set_construction(&mut self, value: bool) -> ToolStepOutcome {
+        self.construction = value;
+        self.continue_with(format!("Construction = {value}"))
+    }
+
+    fn set_closed(&mut self, value: bool) -> ToolStepOutcome {
+        self.closed = value;
+        self.continue_with(format!("Closed = {value}"))
+    }
+
+    fn set_plane(&mut self, plane: String) -> ToolStepOutcome {
+        let msg = format!("Plane = {plane}");
+        self.plane = Some(plane);
+        self.continue_with(msg)
+    }
+
+    fn reject_token(&self, kw: &str) -> ToolStepOutcome {
         let id = SKETCH3D_META[self.kind as usize].id;
         let reason =
             format!("{id}: unexpected token {kw:?} (expected 3D coordinate x,y,z or Done)");
@@ -413,21 +424,12 @@ impl InteractiveTool for Sketch3DInteractiveTool {
 
     fn on_panel_edit(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
         match (field_id, &value) {
-            ("construction", PanelValue::Toggle(b)) => {
-                self.construction = *b;
-                self.continue_with(format!("Construction = {b}"))
-            }
-            ("closed", PanelValue::Toggle(b)) => {
-                self.closed = *b;
-                self.continue_with(format!("Closed = {b}"))
-            }
+            ("construction", PanelValue::Toggle(b)) => self.set_construction(*b),
+            ("closed", PanelValue::Toggle(b)) => self.set_closed(*b),
             ("radius", PanelValue::Expression(s) | PanelValue::Text(s)) => {
                 self.apply_radius_edit(s)
             }
-            ("plane", PanelValue::Choice(s) | PanelValue::Text(s)) => {
-                self.plane = Some(s.clone());
-                self.continue_with(format!("Plane = {s}"))
-            }
+            ("plane", PanelValue::Choice(s) | PanelValue::Text(s)) => self.set_plane(s.clone()),
             ("triad_delta", PanelValue::Text(s)) => self.apply_triad_edit(s),
             ("points", _) => self.apply_points_edit(&value),
             _ => self.continue_with(String::new()),
@@ -452,29 +454,28 @@ impl InteractiveTool for Sketch3DInteractiveTool {
     }
 
     fn commit_values(&self) -> BTreeMap<String, PanelValue> {
+        let pts = PanelValue::Text(encode_semicolon_points(&self.points));
         let mut out = BTreeMap::from([
-            (
-                "points".into(),
-                PanelValue::Text(encode_semicolon_points(&self.points)),
-            ),
+            ("points".into(), pts),
             ("construction".into(), PanelValue::Toggle(self.construction)),
             ("closed".into(), PanelValue::Toggle(self.closed)),
         ]);
-        if let Some(expr) = self.radius_expr.as_ref() {
+        if let Some(expr) = &self.radius_expr {
             out.insert("radius".into(), PanelValue::Expression(expr.clone()));
         }
-        if let Some(plane) = self.plane.as_ref() {
+        if let Some(plane) = &self.plane {
             out.insert("plane".into(), PanelValue::Choice(plane.clone()));
         }
-        if self.triad_delta != [0.0; 3] {
-            let [x, y, z] = self.triad_delta;
-            out.insert(
-                "triad_delta".into(),
-                PanelValue::Text(format!("{x},{y},{z}")),
-            );
+        if let Some(delta) = triad_delta_value(self.triad_delta) {
+            out.insert("triad_delta".into(), delta);
         }
         out
     }
+}
+
+fn triad_delta_value(delta: [f64; 3]) -> Option<PanelValue> {
+    let [x, y, z] = delta;
+    (delta != [0.0; 3]).then(|| PanelValue::Text(format!("{x},{y},{z}")))
 }
 
 fn encode_semicolon_points(points: &[[f64; 3]]) -> String {

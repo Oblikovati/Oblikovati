@@ -6,7 +6,7 @@ use super::{
     SketchConstraintKind, SketchConstraintSlice,
     constraint_session::TEXT_PLACE,
     dimension_measure::{chosen_measure, placed_orientation, placed_radius},
-    dimension_operands::dimensional_creation,
+    dimension_operands::{dimensional_creation, line_pair},
     relation_operands::{Operand, Shape, geometric_creation, operands},
 };
 use crate::sketch::{
@@ -228,16 +228,28 @@ fn keep_sizes(
         Creation::CircularTangent { curves } => {
             sketch.solve_preserving_circle_radii(parameters, anchors, *curves, opts)
         }
-        Creation::Relation(PlanarConstraint::EqualRadius { curves }) => {
+        Creation::Relation(rel) => keep_relation_sizes(sketch, rel, parameters, anchors, opts),
+        _ => Ok(None),
+    }
+}
+
+fn keep_relation_sizes(
+    sketch: &Sketch2D,
+    relation: &PlanarConstraint,
+    parameters: &ParameterSheet,
+    anchors: &[SketchPoint2D],
+    opts: SolveOptions,
+) -> Result<Option<Sketch2D>, SketchError> {
+    use PlanarConstraint as C;
+    match relation {
+        C::EqualRadius { curves } => {
             sketch.solve_preserving_equal_radius(parameters, anchors, *curves, opts)
         }
-        Creation::Relation(PlanarConstraint::Smooth { curves }) => {
-            sketch.solve_preserving_smooth(parameters, anchors, *curves, opts)
-        }
-        Creation::Relation(PlanarConstraint::Lines {
+        C::Smooth { curves } => sketch.solve_preserving_smooth(parameters, anchors, *curves, opts),
+        C::Lines {
             lines: [_, moved],
             relation: LineRelation::Collinear,
-        }) => keep_line_place(sketch, *moved, parameters, anchors),
+        } => keep_line_place(sketch, *moved, parameters, anchors),
         _ => Ok(None),
     }
 }
@@ -316,21 +328,26 @@ fn dimension_request(
     let (kind, entities) = resolve_dimension_kind(sketch, selected, &shapes)?;
     let measure = chosen_measure(values, &shapes)?;
     let (chosen, orientation) = measure.clone().unwrap_or_default();
-    let mut request = build_dimension_args(
-        sketch_index,
-        values,
-        chosen.unwrap_or(kind),
-        orientation,
-        entities,
-    )?;
-    if measure.is_none() {
-        request.kind = kind_at_text(sketch, selected, &request)?;
-        request.orientation = orientation_at_text(sketch, &request)?.into();
+    let args = (chosen.unwrap_or(kind), orientation, entities);
+    let mut request = build_dimension_args(sketch_index, values, args)?;
+    fill_dimension_defaults(sketch, selected, measure.is_none(), &mut request)?;
+    encode(METHOD_SKETCH_ADD_DIMENSION, &request)
+}
+
+fn fill_dimension_defaults(
+    sketch: &Sketch2D,
+    selected: &[Operand],
+    infer_kind: bool,
+    request: &mut AddDimensionArgs,
+) -> Result<(), DomainError> {
+    if infer_kind {
+        request.kind = kind_at_text(sketch, selected, request)?;
+        request.orientation = orientation_at_text(sketch, request)?.into();
     }
     if request.expression.is_empty() {
-        request.expression = measured_expression(sketch, &request)?;
+        request.expression = measured_expression(sketch, request)?;
     }
-    encode(METHOD_SKETCH_ADD_DIMENSION, &request)
+    Ok(())
 }
 
 fn resolve_dimension_kind(
@@ -347,24 +364,20 @@ fn resolve_dimension_kind(
 fn build_dimension_args(
     sketch_index: i64,
     values: &BTreeMap<String, PanelValue>,
-    kind: DimensionConstraintKind,
-    orientation: String,
-    entities: Vec<u64>,
+    (kind, orientation, entities): (DimensionConstraintKind, String, Vec<u64>),
 ) -> Result<AddDimensionArgs, DomainError> {
     let expression = match values.get("value") {
         Some(PanelValue::Expression(raw) | PanelValue::Text(raw)) => raw.trim().into(),
         _ => String::new(),
     };
-    let driven = matches!(values.get("driven"), Some(PanelValue::Toggle(true)));
-    let text_point = text_place(values)?;
     Ok(AddDimensionArgs {
         sketch_index,
         kind: kind.0.into_owned(),
         orientation,
         entities: Some(entities),
         expression,
-        driven,
-        text_point,
+        driven: matches!(values.get("driven"), Some(PanelValue::Toggle(true))),
+        text_point: text_place(values)?,
         ..Default::default()
     })
 }
@@ -463,31 +476,4 @@ fn multi_operand_dimension_kind(
         }
         _ => None,
     }
-}
-
-/// Parallel lines have a distance; other lines have an angle.
-fn line_pair(
-    sketch: &Sketch2D,
-    first: Operand,
-    second: Operand,
-) -> Option<(DimensionConstraintKind, Vec<u64>)> {
-    let (a, b) = (
-        line_unit_dir(sketch, first.id)?,
-        line_unit_dir(sketch, second.id)?,
-    );
-    if (a[0] * b[1] - a[1] * b[0]).abs() > crate::tolerances::DIRECTION_TOL {
-        return Some((DIM_CONSTRAINT_ANGLE, vec![first.id.0, second.id.0]));
-    }
-    let start = sketch.line(first.id).ok()?.endpoints[0];
-    Some((DIM_CONSTRAINT_OFFSET, vec![start.0, second.id.0]))
-}
-
-fn line_unit_dir(sketch: &Sketch2D, id: crate::sketch::SketchEntityId) -> Option<[f64; 2]> {
-    let [a, b] = sketch.line(id).ok()?.endpoints;
-    let (a, b) = (
-        sketch.point(a).ok()?.position,
-        sketch.point(b).ok()?.position,
-    );
-    let length = (b[0] - a[0]).hypot(b[1] - a[1]);
-    Some([(b[0] - a[0]) / length, (b[1] - a[1]) / length])
 }

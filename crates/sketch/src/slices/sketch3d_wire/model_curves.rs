@@ -124,7 +124,20 @@ fn push_on_face(
     let fit_points = push_on_face_fits(recipe, ids, request, &path)?;
     let id = alloc_entity_id(ids)?;
     let ordinal = next_ordinal(recipe.curves_on_face.iter().map(|c| c.ordinal));
-    let curve = SpatialSketchCurveOnFace {
+    recipe.curves_on_face.push(build_curve_on_face(
+        (id, ordinal, face_index),
+        fit_points,
+        path,
+    ));
+    Ok(id)
+}
+
+fn build_curve_on_face(
+    (id, ordinal, face_index): (SketchEntityId, u64, usize),
+    fit_points: Vec<SketchEntityId>,
+    path: Vec<Vec3>,
+) -> SpatialSketchCurveOnFace {
+    SpatialSketchCurveOnFace {
         id,
         ordinal,
         face_index,
@@ -133,9 +146,7 @@ fn push_on_face(
         link_broken: false,
         construction: false,
         path,
-    };
-    recipe.curves_on_face.push(curve);
-    Ok(id)
+    }
 }
 
 fn push_on_face_fits(
@@ -202,8 +213,10 @@ fn push_arc(
     [center, normal]: [Vec3; 2],
     [start, end]: [Vec3; 2],
 ) -> Result<u64, Error> {
-    let radius = distance(start, center);
-    let sweep_radians = counterclockwise_angle(normal, center, [start, end]);
+    let (radius, sweep_radians) = (
+        distance(start, center),
+        counterclockwise_angle(normal, center, [start, end]),
+    );
     let [center, start, end] = push_point_triple(recipe, ids, [center, start, end])?;
     let id = alloc_entity_id(ids)?;
     recipe.arcs.push(SpatialSketchArc {

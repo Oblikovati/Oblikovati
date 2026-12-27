@@ -52,7 +52,7 @@ impl EntityEmitter<'_> {
             "free"
         };
         let key = format!("{}:sketch3d:{}:{}", self.doc_guid, self.sketch.id().0, id.0);
-        self.out.push(Sketch3DEntityInfo {
+        let info = Sketch3DEntityInfo {
             index,
             id: id.0,
             kind: kind.0.into_owned(),
@@ -62,7 +62,8 @@ impl EntityEmitter<'_> {
             reference_key: key,
             moveable_status: moveable.to_owned(),
             coordinate_system,
-        });
+        };
+        self.out.push(info);
         Ok(())
     }
 }
@@ -323,22 +324,25 @@ fn add_curve_entity_to_recipe(
     ids: &mut RecipeIdAllocator,
     request: &AddSketch3DEntityArgs,
 ) -> Result<AddSketch3DEntityResult, Error> {
-    let k = request.kind.as_str();
-    if k == SKETCH3_D_ENTITY_BEND.0.as_ref() {
-        return entities_curves::add_bend(params, recipe, ids, request);
+    match request.kind.as_str() {
+        k if k == SKETCH3_D_ENTITY_BEND.0.as_ref() => {
+            entities_curves::add_bend(params, recipe, ids, request)
+        }
+        k if is_spline_kind(k) => entities_curves::add_spline(recipe, ids, request),
+        k if k == SKETCH3_D_ENTITY_HELICAL.0.as_ref() || k == "helix" => {
+            entities_curves::add_helix(params, recipe, ids, request)
+        }
+        k if k == SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref() => {
+            entities_curves::add_equation_curve(recipe, ids, request)
+        }
+        k => Err(unsupported_entity_kind(k)),
     }
-    if is_spline_kind(k) {
-        return entities_curves::add_spline(recipe, ids, request);
-    }
-    if k == SKETCH3_D_ENTITY_HELICAL.0.as_ref() || k == "helix" {
-        return entities_curves::add_helix(params, recipe, ids, request);
-    }
-    if k == SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref() {
-        return entities_curves::add_equation_curve(recipe, ids, request);
-    }
-    Err(Error(format!(
+}
+
+fn unsupported_entity_kind(k: &str) -> Error {
+    Error(format!(
         "sketch3d.addEntity: unsupported kind {k:?} (expected point|line|arc|circle|bend|spline|controlPointSpline|helical|equationCurve)"
-    )))
+    ))
 }
 
 fn is_spline_kind(k: &str) -> bool {

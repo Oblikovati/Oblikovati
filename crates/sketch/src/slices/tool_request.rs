@@ -204,9 +204,8 @@ fn text(
     let height = format!("{} cm", recipe.value("primary", sheet)?);
     let parsed = read_marks(content, recipe.text("text_style"), sheet);
     if parsed.content.is_empty() {
-        return Err(recipe.refused(&format!(
-            "characters between the style marks, got {content:?}"
-        )));
+        let msg = format!("characters between the style marks, got {content:?}");
+        return Err(recipe.refused(&msg));
     }
     let args = json!({
         "anchor": anchor, "text": parsed.content, "height": height,

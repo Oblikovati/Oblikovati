@@ -276,20 +276,19 @@ impl SketchToolRecipe {
         sheet: &ParameterSheet,
     ) -> Result<ToolPoint, DomainError> {
         if let Some(end) = raw.strip_prefix(TANGENT_ARC) {
-            return Ok(ToolPoint {
-                ends_arc: true,
-                ..self.resolve_point(end, before, sketch, sheet)?
-            });
+            let mut pt = self.resolve_point(end, before, sketch, sheet)?;
+            pt.ends_arc = true;
+            return Ok(pt);
         }
         let (toward, typed) = typed_parts(raw);
         if toward != raw {
             let picked = self.resolve_point(toward, before, sketch, sheet)?;
             return self.at_typed_sizes(picked, before, typed, sheet);
         }
-        if let Some(pt) = self.resolve_tagged_point(raw, sketch, sheet)? {
-            return Ok(pt);
+        match self.resolve_tagged_point(raw, sketch, sheet)? {
+            Some(pt) => Ok(pt),
+            None => self.resolve_plain_point(raw, before, sheet),
         }
-        self.resolve_plain_point(raw, before, sheet)
     }
 
     fn resolve_tagged_point(
@@ -299,30 +298,30 @@ impl SketchToolRecipe {
         sheet: &ParameterSheet,
     ) -> Result<Option<ToolPoint>, DomainError> {
         if let Some((position, curve)) = raw.split_once(ON_CURVE) {
-            let curve = Some(self.entity_id(curve)?);
-            return Ok(Some(ToolPoint {
-                curve,
-                ..ToolPoint::exact(self.position(position, sheet)?)
-            }));
+            let mut pt = ToolPoint::exact(self.position(position, sheet)?);
+            pt.curve = Some(self.entity_id(curve)?);
+            return Ok(Some(pt));
         }
         if let Some(position) = raw.strip_prefix(MOUSE_POSITION) {
-            return Ok(Some(ToolPoint {
-                freedom: Freedom::Free,
-                ..ToolPoint::exact(self.position(position, sheet)?)
-            }));
+            let mut pt = ToolPoint::exact(self.position(position, sheet)?);
+            pt.freedom = Freedom::Free;
+            return Ok(Some(pt));
         }
-        if let Some(id) = raw.strip_prefix('#') {
-            let id = self.entity_id(id)?;
-            let at = sketch
-                .point(id)
-                .map_err(crate::sketch::SketchError::into_domain_error)?
-                .position;
-            return Ok(Some(ToolPoint {
-                owned: Some(id),
-                ..ToolPoint::exact(at)
-            }));
-        }
-        Ok(None)
+        raw.strip_prefix('#')
+            .map(|id| self.resolve_entity_point(id, sketch))
+            .transpose()
+    }
+
+    fn resolve_entity_point(&self, id: &str, sketch: &Sketch2D) -> Result<ToolPoint, DomainError> {
+        let id = self.entity_id(id)?;
+        let at = sketch
+            .point(id)
+            .map_err(crate::sketch::SketchError::into_domain_error)?
+            .position;
+        Ok(ToolPoint {
+            owned: Some(id),
+            ..ToolPoint::exact(at)
+        })
     }
 
     fn resolve_plain_point(

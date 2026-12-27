@@ -116,11 +116,14 @@ fn two_operands(
         (Shape::Line, Shape::Line) if *kind == DIM_CONSTRAINT_ANGLE => {
             line_angle_creation(sketch, ids, request)
         }
-        (Shape::Point, Shape::Line) if *kind == DIM_CONSTRAINT_OFFSET => seeded(Offset {
-            point_line: ids,
-            linear_diameter: request.linear_diameter,
-        }),
-        (Shape::Line, shape) if shape.is_circular() && *kind == DIM_CONSTRAINT_TANGENT_DISTANCE => {
+        (Shape::Point, Shape::Line) if *kind == DIM_CONSTRAINT_OFFSET => {
+            let linear_diameter = request.linear_diameter;
+            seeded(Offset {
+                point_line: ids,
+                linear_diameter,
+            })
+        }
+        (Shape::Line, s) if s.is_circular() && *kind == DIM_CONSTRAINT_TANGENT_DISTANCE => {
             tangent_distance_creation(ids, request)
         }
         _ => None,
@@ -177,4 +180,31 @@ fn three_points(kind: &DimensionConstraintKind, operands: [Operand; 3]) -> Optio
         return None;
     }
     seeded(ThreePointAngle(operands.map(|operand| operand.id)))
+}
+
+/// Parallel lines have a distance; other lines have an angle.
+pub(super) fn line_pair(
+    sketch: &Sketch2D,
+    first: Operand,
+    second: Operand,
+) -> Option<(DimensionConstraintKind, Vec<u64>)> {
+    let (a, b) = (
+        line_unit_dir(sketch, first.id)?,
+        line_unit_dir(sketch, second.id)?,
+    );
+    if (a[0] * b[1] - a[1] * b[0]).abs() > crate::tolerances::DIRECTION_TOL {
+        return Some((DIM_CONSTRAINT_ANGLE, vec![first.id.0, second.id.0]));
+    }
+    let start = sketch.line(first.id).ok()?.endpoints[0];
+    Some((DIM_CONSTRAINT_OFFSET, vec![start.0, second.id.0]))
+}
+
+fn line_unit_dir(sketch: &Sketch2D, id: SketchEntityId) -> Option<[f64; 2]> {
+    let [a, b] = sketch.line(id).ok()?.endpoints;
+    let (a, b) = (
+        sketch.point(a).ok()?.position,
+        sketch.point(b).ok()?.position,
+    );
+    let length = (b[0] - a[0]).hypot(b[1] - a[1]);
+    Some([(b[0] - a[0]) / length, (b[1] - a[1]) / length])
 }

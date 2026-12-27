@@ -161,12 +161,14 @@ fn two_operands(
         (Shape::Point, Shape::Point) => points(kind, curves),
         (Shape::Point, _) => point_on(kind, first.id, second),
         (Shape::Line, Shape::Line) => lines(kind, curves),
-        (a, b) if a.is_circular() && b.is_circular() && *kind == GEO_CONSTRAINT_EQUAL_RADIUS => {
-            relation(EqualRadius { curves })
-        }
+        (a, b) if a.is_circular() && b.is_circular() => equal_radius(kind, curves),
         (Shape::Ellipse, _) | (_, Shape::Ellipse) => axes(kind, first, second, request),
         _ => None,
     }
+}
+
+fn equal_radius(kind: &GeometricConstraintKind, curves: [SketchEntityId; 2]) -> Option<Creation> {
+    (*kind == GEO_CONSTRAINT_EQUAL_RADIUS).then(|| relation(EqualRadius { curves }))?
 }
 
 fn special_two_operands(
@@ -267,13 +269,14 @@ fn axes(
         return relation(AxisCollinear { axes });
     }
     let perpendicular = *kind == GEO_CONSTRAINT_PERPENDICULAR;
-    if !perpendicular && *kind != GEO_CONSTRAINT_PARALLEL {
-        return None;
-    }
-    relation(AxisRelation {
-        axes,
-        perpendicular,
-    })
+    (perpendicular || *kind == GEO_CONSTRAINT_PARALLEL)
+        .then(|| {
+            relation(AxisRelation {
+                axes,
+                perpendicular,
+            })
+        })
+        .flatten()
 }
 
 fn axis(operand: Operand, major_axis: bool) -> Option<SketchAxisOperand> {

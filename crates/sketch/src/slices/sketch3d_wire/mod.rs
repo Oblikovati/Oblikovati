@@ -212,20 +212,17 @@ fn dispatch_command_lifecycle(
     method: &str,
     req: &[u8],
 ) -> Result<Vec<u8>, Error> {
+    let sk = &mut *ctx.sketches;
     match method {
-        METHOD_SKETCH3_D_CREATE => {
-            lifecycle::create(ctx.sketches, ctx.ids, decode_args(method, req)?)
-        }
-        METHOD_SKETCH3_D_DELETE => lifecycle::delete(ctx.sketches, decode_args(method, req)?),
+        METHOD_SKETCH3_D_CREATE => lifecycle::create(sk, ctx.ids, decode_args(method, req)?),
+        METHOD_SKETCH3_D_DELETE => lifecycle::delete(sk, decode_args(method, req)?),
         METHOD_SKETCH3_D_EDIT | METHOD_SKETCH3_D_EXIT_EDIT => lifecycle::set_edit(
-            ctx.sketches,
+            sk,
             decode_args(method, req)?,
             method == METHOD_SKETCH3_D_EDIT,
         ),
-        METHOD_SKETCH3_D_SET_PROPERTY => {
-            lifecycle::set_property(ctx.sketches, decode_args(method, req)?)
-        }
-        METHOD_SKETCH3_D_SOLVE => lifecycle::solve(ctx.sketches, decode_args(method, req)?),
+        METHOD_SKETCH3_D_SET_PROPERTY => lifecycle::set_property(sk, decode_args(method, req)?),
+        METHOD_SKETCH3_D_SOLVE => lifecycle::solve(sk, decode_args(method, req)?),
         _ => dispatch_wire_command_geom(ctx, method, req),
     }
 }

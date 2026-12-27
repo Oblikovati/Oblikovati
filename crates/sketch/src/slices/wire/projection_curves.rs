@@ -355,9 +355,9 @@ pub(super) fn insert_spline(
     kind: SketchSplineKind,
 ) -> Result<Vec<u64>, Error> {
     if pts.len() < 2 {
+        let len = pts.len();
         return Err(Error(format!(
-            "spline points len {}: expected at least 2 [x, y] points",
-            pts.len()
+            "spline points len {len}: expected at least 2 [x, y] points"
         )));
     }
     let pt_ids: Vec<_> = pts
