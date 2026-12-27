@@ -61,7 +61,6 @@ fn fit_recent_columns(
 ) -> RecentColumnWidths {
     let minima = visible_recent_headings(minima, shown, available);
     let (minimum, extra) = total_minima_and_extra(&minima);
-    // Reserve the heading widths, then give filenames first claim on the flexible space.
     let heading_scale = (available / minimum).clamp(0., 1.);
     let name_target = if extra > 0. {
         (available * 0.36).max(240.)
@@ -74,9 +73,11 @@ fn fit_recent_columns(
     } else {
         0.
     };
-    minima.map(|(field, width)| {
-        let growth = column_growth(field, width, name_extra, extra_scale);
-        (field, heading_scale * width + growth)
+    minima.map(|(f, w)| {
+        (
+            f,
+            heading_scale * w + column_growth(f, w, name_extra, extra_scale),
+        )
     })
 }
 
@@ -122,10 +123,9 @@ fn visible_recent_headings(
     let mut needed =
         minima.iter().map(|(_, w)| w).sum::<f32>() + (MINIMUM_NAME_WIDTH - minima[0].1).max(0.);
     for field in DROPPABLE_COLUMNS {
-        if needed <= available {
-            break;
-        }
-        if let Some((_, width)) = minima.iter_mut().find(|(col, _)| *col == field) {
+        if needed > available
+            && let Some((_, width)) = minima.iter_mut().find(|(col, _)| *col == field)
+        {
             needed -= std::mem::take(width);
         }
     }

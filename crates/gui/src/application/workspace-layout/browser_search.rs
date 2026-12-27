@@ -116,10 +116,9 @@ fn push_matching_branch(
         return;
     }
     results.push(branch_result_row(branch, hit));
-    results.extend(
-        rows.into_iter()
-            .map(|(i, t)| child_result_row(t, !hit, origin.then_some(i))),
-    );
+    for (i, t) in rows {
+        results.push(child_result_row(t, !hit, origin.then_some(i)));
+    }
 }
 
 fn branch_result_row(text: &str, hit: bool) -> ResultRow {

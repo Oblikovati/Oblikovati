@@ -18,10 +18,8 @@ pub(super) fn datum_visibility_menu_item(
             feature: feature.id,
             visible: !visible,
         };
-        actions.push(GuiShellAction::BrowserChoice {
-            document: state.document.unwrap_or(0),
-            choice,
-        });
+        let document = state.document.unwrap_or(0);
+        actions.push(GuiShellAction::BrowserChoice { document, choice });
     }
 }
 

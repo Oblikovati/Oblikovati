@@ -38,9 +38,10 @@ fn paint(ui: &Ui, checked: bool, partial: bool) {
     draw.add_rect(min, max, ui.style_color(StyleColor::Border))
         .rounding(3.)
         .build();
+    let center = min.map(|edge| edge + HALF_BOX);
     paint_mark(
         &draw,
-        min.map(|edge| edge + HALF_BOX),
+        center,
         ui.style_color(StyleColor::CheckMark),
         checked,
         partial,
