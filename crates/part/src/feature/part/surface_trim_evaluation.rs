@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Surface Trim features during ordered Part replay (#3918).
-use super::{PartFeatureEvaluation, PartFeatureFailure, body_resolution::resolve_body_slot};
+use super::{PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot};
 use crate::{
     feature::{
         FeatureId,
@@ -13,72 +13,71 @@ use crate::{
     sketch::SketchPlane,
 };
 
+type TrimFailure = PartFeatureFailure<crate::kernel::EvaluationFailure>;
+
 impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
     pub(super) fn evaluate_surface_trim(
         &mut self,
         backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &SurfaceTrimDefinition,
-    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let target_slot = resolve_body_slot(
-            &self.bodies,
-            &self.body_lineage,
-            backend,
-            definition.body_source(),
-            definition.target_body(),
-        )
-        .map_err(PartFeatureFailure::BodyReference)?;
-        let (tool, tool_slot) = match definition.tool() {
-            SurfaceTrimTool::OriginPlane(origin) => {
-                (ResolvedSurfaceTrimTool::Plane(origin_plane(*origin)), None)
-            }
-            SurfaceTrimTool::WorkPlane(plane_id) => {
-                let plane = self.datums.plane(*plane_id).map_err(|cause| {
-                    PartFeatureFailure::SurfaceTrimInput(format!(
-                        "surface trim work plane {plane_id:?}: {cause}"
-                    ))
-                })?;
-                (ResolvedSurfaceTrimTool::Plane(plane), None)
-            }
-            SurfaceTrimTool::SurfaceFace { body, face } => {
-                let source = definition.tool_body_source().ok_or_else(|| {
-                    PartFeatureFailure::SurfaceTrimInput(
-                        "surface trim tool face: expected a tool body source".into(),
-                    )
-                })?;
-                let slot =
-                    resolve_body_slot(&self.bodies, &self.body_lineage, backend, source, body)
-                        .map_err(PartFeatureFailure::BodyReference)?;
-                (
-                    ResolvedSurfaceTrimTool::SurfaceFace {
-                        face_key: face.clone(),
-                    },
-                    Some(slot),
-                )
-            }
-        };
-        let target = self.bodies.get(&target_slot).ok_or_else(|| {
-            PartFeatureFailure::BodyReference(format!(
-                "surface trim target slot {target_slot:?}: expected an active surface body"
-            ))
-        })?;
-        let tool_body = match tool_slot {
-            Some(slot) => Some(self.bodies.get(&slot).ok_or_else(|| {
-                PartFeatureFailure::BodyReference(format!(
-                    "surface trim tool slot {slot:?}: expected an active tool body"
-                ))
-            })?),
-            None => None,
-        };
+    ) -> Result<(), TrimFailure> {
+        let slot =
+            self.resolve_slot(backend, definition.body_source(), definition.target_body())?;
+        let (tool, tool_slot) = self.resolve_trim_tool(backend, definition)?;
+        let target = self.require_body(slot, "surface trim target slot")?;
+        let tool_body = self.require_opt_body(tool_slot, "surface trim tool slot")?;
         let input = ResolvedSurfaceTrim {
             tool,
             remove_side: definition.remove_side(),
         };
         let result = backend.evaluate_surface_trim(feature, target, tool_body, input)?;
-        backend
-            .verify_body_reference(&result, definition.target_body())
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.commit_replaced_body(target_slot, feature, result)
+        self.verify_and_commit_replaced(backend, slot, feature, definition.target_body(), result)
+    }
+
+    fn resolve_trim_tool(
+        &self,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
+        definition: &SurfaceTrimDefinition,
+    ) -> Result<(ResolvedSurfaceTrimTool, Option<BodySlot>), TrimFailure> {
+        match definition.tool() {
+            SurfaceTrimTool::OriginPlane(origin) => {
+                Ok((ResolvedSurfaceTrimTool::Plane(origin_plane(*origin)), None))
+            }
+            SurfaceTrimTool::WorkPlane(id) => self.resolve_trim_work_plane(*id),
+            SurfaceTrimTool::SurfaceFace { body, face } => {
+                self.resolve_trim_face_tool(backend, definition, body, face)
+            }
+        }
+    }
+
+    fn resolve_trim_work_plane(
+        &self,
+        id: FeatureId,
+    ) -> Result<(ResolvedSurfaceTrimTool, Option<BodySlot>), TrimFailure> {
+        let plane = self.datums.plane(id).map_err(|cause| {
+            PartFeatureFailure::SurfaceTrimInput(format!("surface trim work plane {id:?}: {cause}"))
+        })?;
+        Ok((ResolvedSurfaceTrimTool::Plane(plane), None))
+    }
+
+    fn resolve_trim_face_tool(
+        &self,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
+        definition: &SurfaceTrimDefinition,
+        body: &[u8],
+        face: &[u8],
+    ) -> Result<(ResolvedSurfaceTrimTool, Option<BodySlot>), TrimFailure> {
+        let source = definition.tool_body_source().ok_or_else(|| {
+            PartFeatureFailure::SurfaceTrimInput(
+                "surface trim tool face: expected a tool body source".into(),
+            )
+        })?;
+        let slot = self.resolve_slot(backend, source, body)?;
+        let tool = ResolvedSurfaceTrimTool::SurfaceFace {
+            face_key: face.to_vec(),
+        };
+        Ok((tool, Some(slot)))
     }
 }
 

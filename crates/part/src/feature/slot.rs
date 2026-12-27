@@ -370,28 +370,34 @@ fn resolve_slot_seat(
 ) -> Result<ResolvedSlotSeat, String> {
     match *seat {
         SlotSeat::None => Ok(ResolvedSlotSeat::None),
-        SlotSeat::Counterbore {
-            width: sw,
-            depth: sd,
-        } => {
-            let (width, depth) = resolve_cylindrical_seat(sw, sd, width, params, "counterbore")?;
-            Ok(ResolvedSlotSeat::Counterbore { width, depth })
+        SlotSeat::Counterbore { width: w, depth: d } => {
+            resolve_slot_recess(w, d, width, params, false)
         }
-        SlotSeat::Spotface {
-            width: sw,
-            depth: sd,
-        } => {
-            let (width, depth) = resolve_cylindrical_seat(sw, sd, width, params, "spotface")?;
-            Ok(ResolvedSlotSeat::Spotface { width, depth })
-        }
+        SlotSeat::Spotface { width: w, depth: d } => resolve_slot_recess(w, d, width, params, true),
         SlotSeat::Countersink {
-            width: sw,
+            width: w,
             angle_deg,
         } => {
-            let width = resolve_wider_seat(sw, width, params, "countersink")?;
+            let width = resolve_wider_seat(w, width, params, "countersink")?;
             Ok(ResolvedSlotSeat::Countersink { width, angle_deg })
         }
     }
+}
+
+fn resolve_slot_recess(
+    sw: DatumLength,
+    sd: DatumLength,
+    width: f64,
+    params: &ParameterCollection<u64>,
+    spotface: bool,
+) -> Result<ResolvedSlotSeat, String> {
+    let label = if spotface { "spotface" } else { "counterbore" };
+    let (width, depth) = resolve_cylindrical_seat(sw, sd, width, params, label)?;
+    Ok(if spotface {
+        ResolvedSlotSeat::Spotface { width, depth }
+    } else {
+        ResolvedSlotSeat::Counterbore { width, depth }
+    })
 }
 
 pub(crate) fn validate_length_source_with_zero(

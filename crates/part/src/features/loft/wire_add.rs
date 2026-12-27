@@ -70,17 +70,8 @@ fn build_loft_recipe(
     args: &Loft,
 ) -> Result<SketchLoftRecipe, DomainError> {
     let rails = parse_guide_rails(doc, args.rails.as_deref().unwrap_or_default())?;
-    let center_line = args
-        .centerline
-        .as_deref()
-        .map(|r| center_line(doc, r))
-        .transpose()?;
-    let takeoff = args
-        .first
-        .as_deref()
-        .map(|e| takeoff(doc, e))
-        .transpose()?
-        .flatten();
+    let center_line = parse_opt_center_line(doc, args.centerline.as_deref())?;
+    let takeoff = parse_opt_takeoff(doc, args.first.as_deref())?;
     let placed = placed_section(args.area_graph.as_deref().unwrap_or_default())?;
     Ok(SketchLoftRecipe {
         sections: sections(doc, v, !rails.is_empty())?,
@@ -90,6 +81,20 @@ fn build_loft_recipe(
         takeoff,
         rails,
     })
+}
+
+fn parse_opt_center_line(
+    doc: &PartDocument,
+    raw: Option<&LoftRail>,
+) -> Result<Option<SketchLoftCenterLine>, DomainError> {
+    raw.map(|r| center_line(doc, r)).transpose()
+}
+
+fn parse_opt_takeoff(
+    doc: &PartDocument,
+    raw: Option<&oblikovati_api::wire::featureargs::LoftEnd>,
+) -> Result<Option<LoftTakeoffCondition>, DomainError> {
+    Ok(raw.map(|e| takeoff(doc, e)).transpose()?.flatten())
 }
 
 fn parse_guide_rails(
@@ -112,14 +117,18 @@ fn sections(
         let msg = format!("loft with {} sections", items.len());
         return Err(wire_err(msg, "two sections or more"));
     }
-    let profiles: Vec<_> = items
-        .iter()
-        .map(|i| profile(doc, i))
-        .collect::<Result<_, _>>()?;
+    let profiles = parse_loft_profiles(doc, items)?;
     if !has_rails && let Some(circles) = two_circle_sections(doc, &profiles) {
         return Ok(SketchLoftSections::Circles(circles));
     }
     Ok(SketchLoftSections::Profiles(profiles))
+}
+
+fn parse_loft_profiles(
+    doc: &PartDocument,
+    items: &[Value],
+) -> Result<Vec<SketchLoftProfile>, DomainError> {
+    items.iter().map(|i| profile(doc, i)).collect()
 }
 
 fn two_circle_sections(

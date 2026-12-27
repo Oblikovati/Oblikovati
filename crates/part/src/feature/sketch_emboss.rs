@@ -160,9 +160,14 @@ fn validate_emboss_inputs(recipe: &SketchEmbossRecipe) -> Result<(), String> {
     if recipe.selection.outer.is_empty() != recipe.text.is_some() {
         let (sel, txt) = (&recipe.selection, recipe.text);
         return Err(format!(
-            "emboss profile {sel:?} with text {txt:?}: expected a nonempty outer boundary, or a text"
+            "emboss profile {sel:?} with text {txt:?}: expected outer boundary or text"
         ));
     }
+    validate_emboss_scalars(recipe)?;
+    validate_emboss_wrap(recipe)
+}
+
+fn validate_emboss_scalars(recipe: &SketchEmbossRecipe) -> Result<(), String> {
     recipe
         .depth
         .validate_source()
@@ -170,8 +175,7 @@ fn validate_emboss_inputs(recipe: &SketchEmbossRecipe) -> Result<(), String> {
     recipe
         .taper
         .validate_source()
-        .map_err(|c| format!("emboss taper: {c}"))?;
-    validate_emboss_wrap(recipe)
+        .map_err(|c| format!("emboss taper: {c}"))
 }
 
 fn validate_emboss_wrap(recipe: &SketchEmbossRecipe) -> Result<(), String> {

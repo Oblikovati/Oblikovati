@@ -96,27 +96,41 @@ fn curve_in_space(
     patch: &NurbsSurfacePatch,
 ) -> Result<NurbsCurve3D, String> {
     let (start, end) = on_surface.domain();
-    let at = |ratio: f64| {
-        let [u, v] = on_surface.eval(start + ratio * (end - start));
-        patch.eval(u, v)
-    };
+    let at = |r: f64| surface_point(on_surface, patch, start + r * (end - start));
     let mut distance = f64::INFINITY;
     for count in SAMPLES {
-        let points = evenly(count).map(at).collect::<Vec<_>>();
-        let spacing = KnotSpacing::Uniform;
-        let fitted =
-            NurbsCurve3D::interpolate_edit_points_with_options(3, &points, spacing, false)?;
-        let (first, last) = fitted.domain();
-        // Uniform parameters: the same ratio gives the same point on both curves.
-        let gap = |ratio| vec3::dist(fitted.eval(first + ratio * (last - first)), at(ratio));
-        distance = evenly(4 * count).map(gap).fold(0.0, f64::max);
-        if distance <= PROJECTION_FIT_TOL {
+        let (fitted, gap) = fit_curve_samples(count, &at)?;
+        if gap <= PROJECTION_FIT_TOL {
             return Ok(fitted);
         }
+        distance = gap;
     }
     Err(format!(
-        "projected curve is {distance:e} cm away from the surface: expected {PROJECTION_FIT_TOL:e} cm or less"
+        "projected curve is {distance:e} cm away from surface (tol {PROJECTION_FIT_TOL:e})"
     ))
+}
+
+fn surface_point(on_surface: &CurveOnSurface2D, patch: &NurbsSurfacePatch, t: f64) -> [f64; 3] {
+    let [u, v] = on_surface.eval(t);
+    patch.eval(u, v)
+}
+
+fn fit_curve_samples(
+    count: usize,
+    at: &impl Fn(f64) -> [f64; 3],
+) -> Result<(NurbsCurve3D, f64), String> {
+    let points: Vec<_> = evenly(count).map(at).collect();
+    let fitted = NurbsCurve3D::interpolate_edit_points_with_options(
+        3,
+        &points,
+        KnotSpacing::Uniform,
+        false,
+    )?;
+    let (first, last) = fitted.domain();
+    // Uniform parameters: the same ratio gives the same point on both curves.
+    let gap = |r| vec3::dist(fitted.eval(first + r * (last - first)), at(r));
+    let max_gap = evenly(4 * count).map(gap).fold(0.0, f64::max);
+    Ok((fitted, max_gap))
 }
 
 fn evenly(count: usize) -> impl Iterator<Item = f64> {

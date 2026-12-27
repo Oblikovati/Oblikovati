@@ -142,7 +142,18 @@ impl SurfacingFeatureDefinition {
         operation
             .build_body_model_with_options(&eval_options)
             .map_err(|cause| format!("surfacing feature validation: {cause}"))?;
-        let recipe = SurfacingFeatureRecipe {
+        let recipe = Self::build_recipe(operation, input_refs, eval_options);
+        Ok(Self {
+            recipe: Arc::new(recipe),
+        })
+    }
+
+    fn build_recipe(
+        operation: SurfacingOperation,
+        input_refs: SurfacingInputRefs,
+        eval_options: SurfacingEvalOptions,
+    ) -> SurfacingFeatureRecipe {
+        SurfacingFeatureRecipe {
             version: 1,
             operation,
             input_refs,
@@ -150,10 +161,7 @@ impl SurfacingFeatureDefinition {
             mesh_options: eval_options.mesh_options,
             boundary_options: eval_options.boundary_options.filter(|b| !b.is_empty()),
             tool: String::new(),
-        };
-        Ok(Self {
-            recipe: Arc::new(recipe),
-        })
+        }
     }
 
     /// Return the persisted [`MeshFeatureOptions`] on this feature, if any.

@@ -451,11 +451,7 @@ impl SketchLoftDefinition {
             spatial::resolve_section(snapshot, datums, first)?,
             spatial::resolve_section(snapshot, datums, last)?,
         ];
-        let center_line = self
-            .0
-            .center_line
-            .map(|path| spatial::resolve_center_line(snapshot, datums, path))
-            .transpose()?;
+        let center_line = self.resolve_center_line(snapshot, datums)?;
         Ok(ResolvedSketchLoft {
             sections,
             output: self.0.output,
@@ -463,5 +459,16 @@ impl SketchLoftDefinition {
             placed: self.0.placed,
             takeoff: self.0.takeoff,
         })
+    }
+
+    fn resolve_center_line(
+        &self,
+        snapshot: &DocumentSnapshot,
+        datums: &WorkGeometryEvaluation,
+    ) -> Result<Option<ResolvedLoftCenterLine>, String> {
+        self.0
+            .center_line
+            .map(|path| spatial::resolve_center_line(snapshot, datums, path))
+            .transpose()
     }
 }

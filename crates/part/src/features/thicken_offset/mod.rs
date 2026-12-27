@@ -120,7 +120,20 @@ fn build_thicken_recipe(
     let (output, boolean) = parse_operation(&args.operation)?;
     let distance = eval_length_expr_cm(doc, &args.thickness, "thickness", 0.2)?;
     let direction = parse_direction(&args.direction)?;
-    Ok(ThickenOffsetRecipe {
+    let mut recipe =
+        base_thicken_recipe((target_body, faces), (output, distance, direction, boolean));
+    recipe.automatic_face_chain = args.automatic_face_chain;
+    recipe.automatic_blending = args.automatic_blending;
+    Ok(recipe)
+}
+
+type ThickenParams = (ThickenOutputMode, f64, ThickenDirection, ThickenBoolean);
+
+fn base_thicken_recipe(
+    (target_body, faces): (Vec<u8>, Vec<Vec<u8>>),
+    (output, distance, direction, boolean): ThickenParams,
+) -> ThickenOffsetRecipe {
+    ThickenOffsetRecipe {
         version: 1,
         target_body,
         faces,
@@ -128,13 +141,13 @@ fn build_thicken_recipe(
         distance,
         direction,
         boolean,
-        automatic_face_chain: args.automatic_face_chain,
-        automatic_blending: args.automatic_blending,
+        automatic_face_chain: false,
+        automatic_blending: false,
         allow_approximation: false,
         approximation_type: ThickenApproximationType::Mean,
         approximation_tolerance: ThickenApproximationTolerance::Optimized,
         approximation_percent: None,
-    })
+    }
 }
 
 fn parse_direction(raw: &str) -> Result<ThickenDirection, DomainError> {

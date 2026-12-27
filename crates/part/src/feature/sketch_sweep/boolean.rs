@@ -34,13 +34,17 @@ impl SketchSweepRecipe {
 }
 
 impl SketchSweepDefinition {
-    /// Join this Sweep to a named body. Example: `sweep.with_join_target(body_key)?`.
-    pub fn with_join_target(self, key: Vec<u8>) -> Result<Self, SketchSweepError> {
-        let version = if self.0.thin_feature.is_some() {
+    fn target_version_with(&self, fallback: u32) -> u32 {
+        if self.0.thin_feature.is_some() {
             THIN_VERSION
         } else {
-            JOIN_VERSION
-        };
+            fallback
+        }
+    }
+
+    /// Join this Sweep to a named body. Example: `sweep.with_join_target(body_key)?`.
+    pub fn with_join_target(self, key: Vec<u8>) -> Result<Self, SketchSweepError> {
+        let version = self.target_version_with(JOIN_VERSION);
         Self::from_recipe(SketchSweepRecipe {
             version,
             join_target: Some(key),
@@ -64,11 +68,7 @@ impl SketchSweepDefinition {
         if operation == PrismBoolean::Join {
             return self.with_join_target(key);
         }
-        let version = if self.0.thin_feature.is_some() {
-            THIN_VERSION
-        } else {
-            BOOLEAN_VERSION
-        };
+        let version = self.target_version_with(BOOLEAN_VERSION);
         Self::from_recipe(SketchSweepRecipe {
             version,
             join_target: None,

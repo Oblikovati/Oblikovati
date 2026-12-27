@@ -41,13 +41,7 @@ pub(crate) fn wire_add_trim(
     p: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: Trim = serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_TRIM, e))?;
-    refuse_unused(
-        KIND_TRIM,
-        &[
-            ("toolBodyIndex", args.tool_body_index.is_some()),
-            ("extend", args.extend),
-        ],
-    )?;
+    refuse_trim_unused(&args)?;
     let target = resolve_trim_target(doc, eval, &args)?;
     let (tool, tool_refs) = parse_trim_tool(doc, eval, &args)?;
     let op = SurfacingOperation::TrimSurface {
@@ -58,6 +52,14 @@ pub(crate) fn wire_add_trim(
     };
     let refs = trim_input_refs(target.geom_ref, tool_refs);
     finalize_with_refs(doc, KIND_TRIM, op, refs)
+}
+
+fn refuse_trim_unused(args: &Trim) -> Result<(), DomainError> {
+    let unused = [
+        ("toolBodyIndex", args.tool_body_index.is_some()),
+        ("extend", args.extend),
+    ];
+    refuse_unused(KIND_TRIM, &unused)
 }
 
 /// The reference of a cutting plane keeps the trim on that plane when the plane moves.

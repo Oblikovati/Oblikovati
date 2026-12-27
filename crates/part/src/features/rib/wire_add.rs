@@ -34,21 +34,54 @@ fn build_rib_recipe(
 ) -> Result<SketchRibRecipe, DomainError> {
     let sketch = sketch_at_index(doc, index_arg(v, "sketchIndex")?)?;
     let depth = rib_depth(doc, v)?;
-    Ok(SketchRibRecipe {
+    let thickness = positive_length(doc, v, "thickness", SUBJECT)?;
+    let draft = tilt_angle(doc, v, "draft", SUBJECT)?;
+    let seed = (sketch, thickness, draft);
+    let mut recipe = default_rib_recipe(seed);
+    recipe.profile_curves = vec![profile_line(doc, sketch, v)?];
+    recipe.depth = depth;
+    recipe.to_next = depth.is_none();
+    recipe.direction = direction(v)?;
+    recipe.flip_direction = flag_arg(v, "flipDirection", SUBJECT)?;
+    recipe.thicken_side = thicken_side(v)?;
+    populate_rib_extras(doc, eval, v, &mut recipe)?;
+    Ok(recipe)
+}
+
+fn populate_rib_extras(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+    recipe: &mut SketchRibRecipe,
+) -> Result<(), DomainError> {
+    recipe.extend_profile = flag_arg(v, "extendProfile", SUBJECT)?;
+    recipe.thickness_plane = thickness_plane(v)?;
+    recipe.target_body = sole_solid_key(doc, eval, SUBJECT)?;
+    Ok(())
+}
+
+type RibSeed = (
+    DocumentSketchId,
+    crate::feature::work_geometry::DatumLength,
+    crate::feature::work_geometry::DatumAngle,
+);
+
+fn default_rib_recipe((sketch, thickness, draft): RibSeed) -> SketchRibRecipe {
+    SketchRibRecipe {
         version: 1,
         sketch,
-        profile_curves: vec![profile_line(doc, sketch, v)?],
-        thickness: positive_length(doc, v, "thickness", SUBJECT)?,
-        depth,
-        to_next: depth.is_none(),
-        direction: direction(v)?,
-        flip_direction: flag_arg(v, "flipDirection", SUBJECT)?,
-        thicken_side: thicken_side(v)?,
-        extend_profile: flag_arg(v, "extendProfile", SUBJECT)?,
-        draft: tilt_angle(doc, v, "draft", SUBJECT)?,
-        thickness_plane: thickness_plane(v)?,
-        target_body: sole_solid_key(doc, eval, SUBJECT)?,
-    })
+        profile_curves: Vec::new(),
+        thickness,
+        depth: None,
+        to_next: true,
+        direction: Default::default(),
+        flip_direction: false,
+        thicken_side: Default::default(),
+        extend_profile: false,
+        draft,
+        thickness_plane: Default::default(),
+        target_body: Vec::new(),
+    }
 }
 
 /// Make a Rib that joins the only solid body of the part.

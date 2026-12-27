@@ -115,22 +115,25 @@ fn resolve_ruling_kind(
     let kind = raw_type.trim().to_ascii_lowercase();
     match (kind.as_str(), dir) {
         ("" | "sweep", Some(direction)) => Ok(Ruling::Along(direction)),
-        ("sweep", None) => Err(wire_err(
-            "ruledSurface.direction",
-            "a direction for the type sweep",
-        )),
+        ("sweep", None) => Err(wire_err("ruledSurface.direction", "a direction for sweep")),
         ("" | "normal" | "tangent", None) if mode == "tangent" => Ok(Ruling::Tangent),
         ("tangent", None) => Ok(Ruling::Tangent),
         ("" | "normal", None) => Ok(Ruling::Normal),
-        ("normal" | "tangent", Some(d)) => Err(wire_err(
-            format!("ruledSurface.direction {d:?} with the type {kind}"),
-            "no direction, or the type sweep",
-        )),
-        _ => Err(wire_err(
-            format!("ruledSurface.type {raw_type:?}"),
-            "normal, tangent, or sweep",
-        )),
+        ("normal" | "tangent", Some(d)) => Err(ruling_unexpected_dir(&kind, d)),
+        _ => Err(ruling_invalid_type(raw_type)),
     }
+}
+
+fn ruling_invalid_type(raw_type: &str) -> DomainError {
+    wire_err(
+        format!("ruledSurface.type {raw_type:?}"),
+        "normal, tangent, or sweep",
+    )
+}
+
+fn ruling_unexpected_dir(kind: &str, d: [f64; 3]) -> DomainError {
+    let subj = format!("ruledSurface.direction {d:?} with the type {kind}");
+    wire_err(subj, "no direction, or the type sweep")
 }
 
 fn ruled_from_edge(

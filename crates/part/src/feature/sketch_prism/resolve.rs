@@ -119,7 +119,7 @@ impl SketchPrismDefinition {
     ) -> Result<ResolvedSketchPrism<'a>, SketchPrismError> {
         let mut disp = self.resolve_displacement(snapshot)?;
         let ([offset, depth], profile) =
-            self.resolve_span(snapshot, sketch.plane, resolver, target_span, disp[2])?;
+            self.resolve_span((snapshot, sketch.plane), resolver, target_span, disp[2])?;
         disp[2] = depth;
         let start = self.sweep_start(sketch.plane, offset)?;
         let tapers = self.swept_tapers(self.taper_angles(snapshot)?);
@@ -161,8 +161,7 @@ impl SketchPrismDefinition {
     /// to the plane of the profile.
     fn resolve_span(
         &self,
-        snapshot: &DocumentSnapshot,
-        plane: SketchPlane,
+        (snapshot, plane): (&DocumentSnapshot, SketchPlane),
         resolver: &impl WorkPlaneResolver,
         mut target: impl FnMut(SketchPlane, ThroughAllDirection) -> Result<(f64, f64), String>,
         depth: f64,
@@ -178,6 +177,15 @@ impl SketchPrismDefinition {
             }
             None => 0.,
         };
+        self.resolve_normal_span(snapshot, start, depth)
+    }
+
+    fn resolve_normal_span(
+        &self,
+        snapshot: &DocumentSnapshot,
+        start: f64,
+        depth: f64,
+    ) -> Result<([f64; 2], f64), SketchPrismError> {
         self.validate_normal_source(depth)
             .map_err(|c| self.decline(c))?;
         let (offset, span) = self.normal_span(snapshot, depth)?;

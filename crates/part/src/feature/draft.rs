@@ -90,12 +90,7 @@ impl DraftDefinition {
     /// Validate and construct a Draft definition from its serialized recipe.
     /// Example: `DraftDefinition::from_recipe(recipe)?`.
     pub fn from_recipe(recipe: DraftRecipe) -> Result<Self, String> {
-        if recipe.version != 1 {
-            return Err(format!(
-                "draft recipe version {}: expected 1",
-                recipe.version
-            ));
-        }
+        validate_draft_version(recipe.version)?;
         let (doc, body_source) = reference_identity(&recipe.body, 4, "draft body")?;
         let pull_source = validate_draft_pull(&recipe, doc)?;
         let face_sources = validate_draft_faces(&recipe.faces, &recipe.pull_direction, doc)?;
@@ -196,6 +191,13 @@ fn validate_draft_pull(
     Ok(Some(pull_source))
 }
 
+fn validate_draft_version(version: u32) -> Result<(), String> {
+    if version != 1 {
+        return Err(format!("draft recipe version {version}: expected 1"));
+    }
+    Ok(())
+}
+
 fn validate_one_draft_face<'a>(
     face: &'a Vec<u8>,
     pull: &[u8],
@@ -210,6 +212,13 @@ fn validate_one_draft_face<'a>(
             "draft faces: pull direction face cannot also be selected as a drafted face".into(),
         );
     }
+    validate_face_document(face, doc)
+}
+
+fn validate_face_document(
+    face: &[u8],
+    doc: oblikovati_foundation::DocumentGuid,
+) -> Result<FeatureId, String> {
     let (face_doc, source) = reference_identity(face, 1, "draft face")?;
     if face_doc != doc {
         return Err(format!(

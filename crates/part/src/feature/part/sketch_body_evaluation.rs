@@ -181,7 +181,15 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         let input = definition
             .resolve_for_surface_extent(snapshot, &self.datums)
             .map_err(PartFeatureFailure::Inputs)?;
-        let mut bodies = backend.evaluate_prism_to_surface(feature_id, None, input, bounds)?;
+        let bodies = backend.evaluate_prism_to_surface(feature_id, None, input, bounds)?;
+        self.register_single_surface_prism(feature_id, bodies)
+    }
+
+    fn register_single_surface_prism(
+        &mut self,
+        feature_id: FeatureId,
+        mut bodies: Vec<crate::kernel::NamedSolid>,
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         if bodies.len() != 1 {
             return Err(PartFeatureFailure::BodyReference(format!(
                 "surface extent prism outputs {}: expected 1 solid",

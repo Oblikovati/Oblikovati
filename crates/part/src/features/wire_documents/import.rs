@@ -81,16 +81,19 @@ fn import_reply(
     }
     let bodies = listed_bodies(doc, eval)?;
     let added = bodies.get(before..).unwrap_or_default();
+    build_import_response(added)
+}
+
+fn build_import_response(added: &[bool]) -> Result<ImportResponse, DomainError> {
     let Some(&solid) = added.first() else {
         return Err(import_err(
             "the file contains no body: expected one or more",
         ));
     };
-    let warnings = mixed_bodies(added).map(|w| vec![w]);
     Ok(ImportResponse {
         body_count: added.len() as i64,
         solid,
-        warnings,
+        warnings: mixed_bodies(added).map(|w| vec![w]),
     })
 }
 

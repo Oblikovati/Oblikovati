@@ -83,12 +83,8 @@ pub(crate) fn edit_non_parametric(
         return Err(base_err("no name in an edit; use features.rename"));
     }
     let input = decode_args(patch)?;
-    let lineage = updated_base_lineage(
-        doc,
-        current,
-        &input,
-        patch.get("drivingParameters").is_some(),
-    )?;
+    let has_params = patch.get("drivingParameters").is_some();
+    let lineage = updated_base_lineage(doc, current, &input, has_params)?;
     let body = resolve_body(&input, eval)?.unwrap_or_else(|| current.body_definition().clone());
     let keep = (body.solid == current.body_definition().solid).then(|| current.output_type());
     let output = parse_base_output(&input.output_type, body.solid, keep)?;

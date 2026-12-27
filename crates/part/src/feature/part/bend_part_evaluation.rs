@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Part Modify Bend Part features during ordered part replay (#3918).
-use super::{
-    PartFeatureEvaluation, PartFeatureFailure,
-    body_resolution::{resolve_body_face, resolve_body_slot},
-};
+use super::{PartFeatureEvaluation, PartFeatureFailure, body_resolution::resolve_body_face};
 use crate::{
     document_sketch::SketchPlacement,
     feature::{
@@ -15,6 +12,22 @@ use crate::{
 
 type BendLineGeometry = ([f64; 3], [f64; 3], [f64; 3]);
 
+fn build_resolved_bend_part(
+    definition: &BendPartDefinition,
+    (line_start, line_end, plane_normal): BendLineGeometry,
+) -> ResolvedBendPart {
+    ResolvedBendPart {
+        line_start,
+        line_end,
+        plane_normal,
+        radius_cm: definition.radius_cm(),
+        angle_rad: definition.angle_rad(),
+        side: definition.side(),
+        direction: definition.direction(),
+        bend_minimum: definition.bend_minimum(),
+    }
+}
+
 impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
     pub(super) fn evaluate_bend_part(
         &mut self,
@@ -23,32 +36,12 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         feature: FeatureId,
         definition: &BendPartDefinition,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let slot = resolve_body_slot(
-            &self.bodies,
-            &self.body_lineage,
-            backend,
-            definition.body_source(),
-            definition.body(),
-        )
-        .map_err(PartFeatureFailure::BodyReference)?;
-        let (line_start, line_end, plane_normal) = self
+        let slot = self.resolve_slot(backend, definition.body_source(), definition.body())?;
+        let line = self
             .resolve_bend_line(snapshot, backend, definition)
             .map_err(PartFeatureFailure::BodyReference)?;
-        let input = ResolvedBendPart {
-            line_start,
-            line_end,
-            plane_normal,
-            radius_cm: definition.radius_cm(),
-            angle_rad: definition.angle_rad(),
-            side: definition.side(),
-            direction: definition.direction(),
-            bend_minimum: definition.bend_minimum(),
-        };
-        let body = self.bodies.get(&slot).ok_or_else(|| {
-            PartFeatureFailure::BodyReference(format!(
-                "bend part body slot {slot:?}: expected an active solid body"
-            ))
-        })?;
+        let input = build_resolved_bend_part(definition, line);
+        let body = self.require_body(slot, "bend part body slot")?;
         let result = backend.evaluate_bend_part(feature, body, input)?;
         backend
             .verify_body_reference(&result, definition.body())

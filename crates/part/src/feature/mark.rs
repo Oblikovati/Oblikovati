@@ -134,6 +134,36 @@ fn validate_mark_curves(index: usize, curves: &[SketchEntityId]) -> Result<(), S
     Ok(())
 }
 
+fn validate_mark_version(version: u32) -> Result<(), String> {
+    if version != 1 {
+        return Err(format!("mark recipe version {version}: expected 1"));
+    }
+    Ok(())
+}
+
+fn validate_mark_geometry_sets(sets: &[MarkGeometrySet]) -> Result<(), String> {
+    if sets.is_empty() {
+        return Err("mark geometry sets: expected at least one geometry set".into());
+    }
+    for (i, s) in sets.iter().enumerate() {
+        validate_mark_geometry_set(i, s)?;
+    }
+    Ok(())
+}
+
+fn extend_mark_sketch_reads(
+    part: &crate::eval_source::PartEvalSnapshot,
+    sketch_id: DocumentSketchId,
+    keys: &mut BTreeSet<FeatureReadKey>,
+) -> Result<bool, String> {
+    let sketch = part
+        .sketches
+        .get(sketch_id)
+        .map_err(|c| format!("mark sketch {sketch_id:?}: {c}"))?;
+    keys.extend(sketch.read_footprint().keys().iter().copied());
+    Ok(sketch.read_footprint().has_unattributed_reads())
+}
+
 fn validate_mark_geometry_set(index: usize, set: &MarkGeometrySet) -> Result<(), String> {
     if set.sketch.0 == 0 {
         let sk = set.sketch;
@@ -180,21 +210,9 @@ impl MarkDefinition {
     /// Validate and construct a Mark definition from its serialized recipe.
     /// Example: `MarkDefinition::from_recipe(recipe)?`.
     pub fn from_recipe(recipe: MarkRecipe) -> Result<Self, String> {
-        if recipe.version != 1 {
-            return Err(format!(
-                "mark recipe version {}: expected 1",
-                recipe.version
-            ));
-        }
+        validate_mark_version(recipe.version)?;
         let (document, body_source) = reference_identity(&recipe.body, 4, "mark body")?;
-        if recipe.geometry_sets.is_empty() {
-            return Err("mark geometry sets: expected at least one geometry set".into());
-        }
-        recipe
-            .geometry_sets
-            .iter()
-            .enumerate()
-            .try_for_each(|(i, s)| validate_mark_geometry_set(i, s))?;
+        validate_mark_geometry_sets(&recipe.geometry_sets)?;
         let face_sources = validate_mark_faces(recipe.method, &recipe.faces, document)?;
         Ok(Self {
             recipe,
@@ -253,16 +271,12 @@ impl MarkDefinition {
         keys.extend(
             self.face_sources
                 .iter()
-                .map(|&s| FeatureReadKey::Feature(s)),
+                .copied()
+                .map(FeatureReadKey::Feature),
         );
         let mut unattributed = false;
         for set in &self.recipe.geometry_sets {
-            let sketch = part
-                .sketches
-                .get(set.sketch)
-                .map_err(|c| format!("mark sketch {:?}: {c}", set.sketch))?;
-            keys.extend(sketch.read_footprint().keys().iter().copied());
-            unattributed |= sketch.read_footprint().has_unattributed_reads();
+            unattributed |= extend_mark_sketch_reads(&part, set.sketch, &mut keys)?;
         }
         Ok(FeatureReadFootprint::new(keys, unattributed))
     }

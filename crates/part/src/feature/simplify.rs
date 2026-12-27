@@ -179,7 +179,7 @@ impl Default for SimplifyFeatureRemoval {
 }
 
 /// Persisted Part Simplify recipe (Part program version 86, source version 76).
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SimplifyRecipe {
     pub version: u32,
@@ -222,26 +222,21 @@ impl SimplifyRecipe {
     /// Construct canonical defaults for a Simplify preset.
     /// Example: `SimplifyRecipe::for_preset(SimplifyPreset::NoSimplification)`.
     pub fn for_preset(preset: SimplifyPreset) -> Self {
-        let (exclude_by_size, max_diagonal_cm, envelope_mode, removal_mode) =
-            preset_parameters(preset);
+        let (exclude_by_size, max_diagonal_cm, envelope_mode, m) = preset_parameters(preset);
         Self {
             version: 1,
             preset,
             body_mode: SimplifyBodyMode::Exclude,
-            selected_bodies: Vec::new(),
             exclude_by_size,
             max_diagonal_cm,
             envelope_mode,
-            envelope_type: SimplifyEnvelopeType::OrthogonalBoundingBox,
-            envelope_bodies: Vec::new(),
-            remove_holes: SimplifyFeatureRemoval::new(removal_mode, 1.0),
-            remove_fillets: SimplifyFeatureRemoval::new(removal_mode, 0.5),
-            remove_chamfers: SimplifyFeatureRemoval::new(removal_mode, 0.5),
-            remove_pockets: SimplifyFeatureRemoval::new(removal_mode, 1.0),
-            remove_embosses: SimplifyFeatureRemoval::new(removal_mode, 1.0),
-            remove_tunnels: removal_mode,
-            fill_internal_voids: false,
-            remove_internal_bodies: false,
+            remove_holes: SimplifyFeatureRemoval::new(m, 1.0),
+            remove_fillets: SimplifyFeatureRemoval::new(m, 0.5),
+            remove_chamfers: SimplifyFeatureRemoval::new(m, 0.5),
+            remove_pockets: SimplifyFeatureRemoval::new(m, 1.0),
+            remove_embosses: SimplifyFeatureRemoval::new(m, 1.0),
+            remove_tunnels: m,
+            ..Self::default()
         }
     }
 }

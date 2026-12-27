@@ -104,23 +104,29 @@ fn seat_pair(
 pub(crate) fn seat(seat: &HoleSeat, doc: &PartDocument) -> InitialPanelValues {
     match seat {
         HoleSeat::None => panel_map([("seat", choice_value("None"))]),
-        HoleSeat::Counterbore { diameter, depth } => seat_pair(
-            "Counterbore",
-            length_value(diameter, doc),
-            ("seat_depth", length_value(depth, doc)),
-        ),
-        HoleSeat::Spotface { diameter, depth } => seat_pair(
-            "Spotface",
-            length_value(diameter, doc),
-            ("seat_depth", length_value(depth, doc)),
-        ),
+        HoleSeat::Counterbore { diameter, depth } => {
+            seat_with_depth("Counterbore", diameter, depth, doc)
+        }
+        HoleSeat::Spotface { diameter, depth } => seat_with_depth("Spotface", diameter, depth, doc),
         HoleSeat::Countersink {
             diameter,
             angle_deg,
-        } => seat_pair(
-            "Countersink",
-            length_value(diameter, doc),
-            ("seat_angle", expr_val(*angle_deg, "deg")),
-        ),
+        } => {
+            let field = ("seat_angle", expr_val(*angle_deg, "deg"));
+            seat_pair("Countersink", length_value(diameter, doc), field)
+        }
     }
+}
+
+fn seat_with_depth(
+    kind: &'static str,
+    diameter: &crate::feature::work_geometry::DatumLength,
+    depth: &crate::feature::work_geometry::DatumLength,
+    doc: &PartDocument,
+) -> InitialPanelValues {
+    seat_pair(
+        kind,
+        length_value(diameter, doc),
+        ("seat_depth", length_value(depth, doc)),
+    )
 }

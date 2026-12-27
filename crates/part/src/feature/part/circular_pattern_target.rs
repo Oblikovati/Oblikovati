@@ -26,11 +26,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
     ) -> Result<CircularTarget<'a>, Failure> {
         match definition {
             PartFeatureDefinition::SketchEmboss(emboss) => {
-                let (key, body_source) = emboss.target_body();
-                let emboss = emboss
-                    .resolve_for_replay(snapshot, &self.datums)
-                    .map_err(PartFeatureFailure::EmbossInput)?;
-                Ok((key, body_source, Target::Emboss { source, emboss }))
+                emboss_target(snapshot, &self.datums, source, emboss)
             }
             PartFeatureDefinition::Fillet(fillet) => fillet_target(snapshot, source, fillet),
             PartFeatureDefinition::Chamfer(chamfer) => chamfer_target(snapshot, source, chamfer),
@@ -40,6 +36,19 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             ))),
         }
     }
+}
+
+fn emboss_target<'a>(
+    snapshot: &'a DocumentSnapshot,
+    datums: &crate::feature::work_geometry::WorkGeometryEvaluation,
+    source: FeatureId,
+    emboss: &'a crate::feature::sketch_emboss::SketchEmbossDefinition,
+) -> Result<CircularTarget<'a>, Failure> {
+    let (key, body_source) = emboss.target_body();
+    let emboss = emboss
+        .resolve_for_replay(snapshot, datums)
+        .map_err(PartFeatureFailure::EmbossInput)?;
+    Ok((key, body_source, Target::Emboss { source, emboss }))
 }
 
 fn fillet_target<'a>(

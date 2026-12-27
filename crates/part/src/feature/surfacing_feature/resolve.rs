@@ -42,18 +42,14 @@ impl SurfacingFeatureDefinition {
     pub fn reads(&self) -> FeatureReadFootprint {
         let refs = &self.recipe.input_refs;
         let mut keys = BTreeSet::new();
-        for r in refs
+        let all_refs = refs
             .sketch_curve_refs
             .iter()
             .chain(&refs.body_refs)
-            .chain(&refs.face_refs)
-        {
-            if let Some(fid) = r.bound_feature_id() {
-                keys.insert(FeatureReadKey::Feature(fid));
-            }
-            if let Some(sid) = r.bound_sketch_id() {
-                keys.insert(FeatureReadKey::Sketch(sid.0));
-            }
+            .chain(&refs.face_refs);
+        for r in all_refs {
+            keys.extend(r.bound_feature_id().map(FeatureReadKey::Feature));
+            keys.extend(r.bound_sketch_id().map(|s| FeatureReadKey::Sketch(s.0)));
         }
         keys.extend(
             refs.parameter_ids
@@ -169,12 +165,7 @@ impl SurfacingFeatureDefinition {
         let refs = &self.recipe.input_refs;
         if has_geometry_refs(refs) || self.has_curve_points() {
             let curve_edit_recipe = self.recipe.curve_edit_recipe.as_ref();
-            let ctx = ResolveCtx {
-                refs,
-                snapshot: &part,
-                self_id,
-                curve_edit_recipe,
-            };
+            let ctx = ResolveCtx::new(refs, &part, self_id, curve_edit_recipe);
             refresh_geometry_inputs(&mut op, &ctx)?;
         }
         if !refs.parameter_expressions.is_empty() {
@@ -196,6 +187,20 @@ pub(super) struct ResolveCtx<'a> {
 }
 
 impl<'a> ResolveCtx<'a> {
+    fn new(
+        refs: &'a SurfacingInputRefs,
+        snapshot: &'a DocumentSnapshot,
+        self_id: Option<FeatureId>,
+        curve_edit_recipe: Option<&'a CurveEditRecipe>,
+    ) -> Self {
+        Self {
+            refs,
+            snapshot,
+            self_id,
+            curve_edit_recipe,
+        }
+    }
+
     pub(super) fn first_surf_ref(&self) -> Option<&'a SurfacingGeometryRef> {
         self.refs
             .body_refs
@@ -279,36 +284,38 @@ fn refresh_primary_inputs(
     op: &mut SurfacingOperation,
     ctx: &ResolveCtx<'_>,
 ) -> Result<bool, String> {
+    use SurfacingOperation as Op;
     match op {
-        SurfacingOperation::Skin { sections, .. } => refresh_skin_sections(sections, ctx)?,
-        SurfacingOperation::Network {
+        Op::Skin { sections, .. } => refresh_skin_sections(sections, ctx)?,
+        Op::Network {
             u_curves, v_curves, ..
-        } => {
-            refresh_network(u_curves, v_curves, ctx)?;
-        }
+        } => refresh_network(u_curves, v_curves, ctx)?,
+        Op::Rail { .. } => refresh_rail_or_ruled(op, ctx)?,
+        Op::Square { c0, c1, d0, d1, .. } => refresh_square_curves(c0, c1, d0, d1, ctx)?,
+        Op::Revolve { profile, .. } => refresh_single_curve(profile, ctx)?,
+        Op::SetPlanar { boundary, .. } => refresh_single_curve(boundary, ctx)?,
+        _ => return Ok(false),
+    }
+    Ok(true)
+}
+
+fn refresh_rail_or_ruled(op: &mut SurfacingOperation, ctx: &ResolveCtx<'_>) -> Result<(), String> {
+    match op {
         SurfacingOperation::Rail {
             profile,
             rail_1,
             rail_2: None,
             parallel: true,
             ..
-        } => {
-            refresh_ruled_profile(profile, rail_1, ctx)?;
-        }
+        } => refresh_ruled_profile(profile, rail_1, ctx),
         SurfacingOperation::Rail {
             profile,
             rail_1,
             rail_2,
             ..
-        } => refresh_rail_curves(profile, rail_1, rail_2, ctx)?,
-        SurfacingOperation::Square { c0, c1, d0, d1, .. } => {
-            refresh_square_curves(c0, c1, d0, d1, ctx)?;
-        }
-        SurfacingOperation::Revolve { profile, .. } => refresh_single_curve(profile, ctx)?,
-        SurfacingOperation::SetPlanar { boundary, .. } => refresh_single_curve(boundary, ctx)?,
-        _ => return Ok(false),
+        } => refresh_rail_curves(profile, rail_1, rail_2, ctx),
+        _ => Ok(()),
     }
-    Ok(true)
 }
 
 fn refresh_square_curves(

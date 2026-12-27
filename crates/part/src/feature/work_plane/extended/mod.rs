@@ -257,62 +257,71 @@ impl WorkPlaneExtendedDefinition {
     /// Attribute all feature and parameter dependencies; example: `definition.reads()`.
     pub fn reads(&self) -> FeatureReadFootprint {
         let mut keys = Vec::new();
+        self.push_plane_reads(&mut keys);
+        self.push_surface_reads(&mut keys);
+        FeatureReadFootprint::new(keys, false)
+    }
+
+    fn push_plane_reads(&self, keys: &mut Vec<FeatureReadKey>) {
         match self {
             Self::MidplaneTwoPlanes { first, second } => {
-                keys.extend(plane_key(first));
-                keys.extend(plane_key(second));
+                keys.extend(plane_key(first).into_iter().chain(plane_key(second)));
             }
             Self::ThreePoints { points } => {
                 keys.extend(points.iter().filter_map(WorkPlaneVertexReference::read_key));
             }
             Self::ParallelThroughPoint { base, point } => {
-                keys.extend(plane_key(base));
-                keys.extend(point.read_key());
+                keys.extend(plane_key(base).into_iter().chain(point.read_key()));
             }
             Self::NormalToAxisThroughPoint { axis, point } => {
-                keys.extend(axis.read_key());
-                keys.extend(point.read_key());
+                keys.extend(axis.read_key().into_iter().chain(point.read_key()));
             }
+            _ => self.push_edge_plane_reads(keys),
+        }
+    }
+
+    fn push_edge_plane_reads(&self, keys: &mut Vec<FeatureReadKey>) {
+        match self {
             Self::AngleToPlaneAroundEdge { base, edge, angle } => {
-                keys.extend(plane_key(base));
-                keys.extend(edge.read_key());
+                keys.extend(plane_key(base).into_iter().chain(edge.read_key()));
                 keys.extend(angle.parameter_id().map(FeatureReadKey::Parameter));
             }
             Self::TwoCoplanarEdges { first, second } => {
-                keys.extend(first.read_key());
-                keys.extend(second.read_key());
+                keys.extend(first.read_key().into_iter().chain(second.read_key()));
             }
+            Self::NormalToEdgeAtPoint { edge, point } => push_key_pair(
+                keys,
+                FeatureReadKey::Feature(edge.source()),
+                point.read_key(),
+            ),
+            Self::NormalToCurveAtPoint { sketch, .. } => {
+                keys.push(FeatureReadKey::Sketch(sketch.0))
+            }
+            _ => {}
+        }
+    }
+
+    fn push_surface_reads(&self, keys: &mut Vec<FeatureReadKey>) {
+        match self {
             Self::MidplaneOfTorus { surface } => keys.push(surface.read_key()),
             Self::TangentThroughEdge { surface, edge } => {
-                keys.push(surface.read_key());
-                keys.extend(edge.read_key());
+                push_key_pair(keys, surface.read_key(), edge.read_key())
             }
             Self::TangentThroughPoint { surface, point } => {
-                keys.push(surface.read_key());
-                keys.extend(point.read_key());
+                push_key_pair(keys, surface.read_key(), point.read_key())
             }
             Self::TangentParallelToPlane { surface, plane } => {
-                keys.push(surface.read_key());
-                keys.extend(plane_key(plane));
+                push_key_pair(keys, surface.read_key(), plane_key(plane))
             }
-            Self::NormalToEdgeAtPoint { edge, point } => {
-                keys.push(FeatureReadKey::Feature(edge.source()));
-                keys.extend(point.read_key());
-            }
-            Self::NormalToCurveAtPoint { sketch, .. } => {
-                keys.push(FeatureReadKey::Sketch(sketch.0));
-            }
+            _ => {}
         }
-        FeatureReadFootprint::new(keys, false)
     }
 
     /// Report whether replay must resolve named B-rep entities on a solid body.
     pub fn requires_topology(&self) -> bool {
         match self {
             Self::MidplaneTwoPlanes { first, second } => first.is_face() || second.is_face(),
-            Self::ThreePoints { points } => points
-                .iter()
-                .any(WorkPlaneVertexReference::requires_topology),
+            Self::ThreePoints { points } => points.iter().any(|p| p.requires_topology()),
             Self::ParallelThroughPoint { base, point } => {
                 base.is_face() || point.requires_topology()
             }
@@ -325,12 +334,8 @@ impl WorkPlaneExtendedDefinition {
             Self::TwoCoplanarEdges { first, second } => {
                 first.requires_topology() || second.requires_topology()
             }
-            Self::MidplaneOfTorus { .. }
-            | Self::TangentThroughEdge { .. }
-            | Self::TangentThroughPoint { .. }
-            | Self::TangentParallelToPlane { .. }
-            | Self::NormalToEdgeAtPoint { .. } => true,
             Self::NormalToCurveAtPoint { .. } => false,
+            _ => true,
         }
     }
 
@@ -352,4 +357,13 @@ impl WorkPlaneExtendedDefinition {
             _ => self == other,
         }
     }
+}
+
+fn push_key_pair(
+    keys: &mut Vec<FeatureReadKey>,
+    first: FeatureReadKey,
+    second: Option<FeatureReadKey>,
+) {
+    keys.push(first);
+    keys.extend(second);
 }

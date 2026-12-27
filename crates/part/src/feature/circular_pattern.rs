@@ -79,16 +79,22 @@ impl CircularPatternRecipe {
         spacing: CircularPatternSpacing,
         suppressed: BTreeSet<u64>,
     ) -> Self {
+        Self::v1_from_parts(V1Parts(
+            sources, count, angle, origin, direction, mid_plane, spacing, suppressed,
+        ))
+    }
+
+    fn v1_from_parts(p: V1Parts) -> Self {
         Self {
             version: 1,
-            sources,
-            count,
-            angle,
-            origin,
-            direction,
-            mid_plane,
-            spacing,
-            suppressed,
+            sources: p.0,
+            count: p.1,
+            angle: p.2,
+            origin: p.3,
+            direction: p.4,
+            mid_plane: p.5,
+            spacing: p.6,
+            suppressed: p.7,
             axis_ref: None,
             orientation: CircularPatternOrientation::Rotational,
             base_point: None,
@@ -205,11 +211,7 @@ impl CircularPatternDefinition {
             return Ok(Vec::new());
         }
         let increment = angle / spacing_divisor(recipe.spacing, recipe.count);
-        let seed = if recipe.mid_plane {
-            (recipe.count - 1) / 2
-        } else {
-            0
-        };
+        let seed = u32::from(recipe.mid_plane) * ((recipe.count - 1) / 2);
         let overrides = irregular_angle_map(&recipe.irregular_members);
         collect_occurrence_angles(recipe, seed, increment, &overrides)
     }
@@ -313,20 +315,23 @@ fn validate_extents(extents: Option<&CircularPatternExtents>) -> Result<Option<F
         return Ok(None);
     };
     if !ext.offset_cm.is_finite() {
-        let off = ext.offset_cm;
         return Err(format!(
-            "circular pattern extents offset {off}: expected a finite length"
+            "circular pattern extents offset {}: expected finite",
+            ext.offset_cm
         ));
     }
     validate_optional_point(ext.occurrence_base, "occurrence_base")?;
+    validate_extents_boundary(ext)
+}
+
+fn validate_extents_boundary(ext: &CircularPatternExtents) -> Result<Option<FeatureId>, String> {
     let Some(face_key) = &ext.boundary_face else {
         return Ok(None);
     };
     let (_, source) = reference_identity(face_key, 1, "circular pattern boundary face")?;
     if ext.inclusion == CircularPatternInclusion::BasePoint && ext.occurrence_base.is_none() {
         return Err(
-            "circular pattern extents: Base Point inclusion requires an occurrence base point"
-                .into(),
+            "circular pattern extents: Base Point inclusion requires occurrence base point".into(),
         );
     }
     Ok(Some(source))
@@ -397,6 +402,17 @@ fn collect_occurrence_angles(
     Ok(results)
 }
 
+struct V1Parts(
+    Vec<FeatureId>,
+    u32,
+    DatumAngle,
+    [f64; 3],
+    [f64; 3],
+    bool,
+    CircularPatternSpacing,
+    BTreeSet<u64>,
+);
+
 fn occurrence_angle_at(
     recipe: &CircularPatternRecipe,
     seed: u32,
@@ -413,12 +429,17 @@ fn occurrence_angle_at(
         .get(&member)
         .copied()
         .unwrap_or(increment * offset as f64);
+    require_finite_angle(rad, index)?;
+    Ok(Some((member, offset, rad)))
+}
+
+fn require_finite_angle(rad: f64, index: u32) -> Result<(), String> {
     if !rad.is_finite() {
         return Err(format!(
             "circular pattern element {index}: expected a finite rotation"
         ));
     }
-    Ok(Some((member, offset, rad)))
+    Ok(())
 }
 
 #[cfg(test)]

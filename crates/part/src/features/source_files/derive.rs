@@ -65,26 +65,27 @@ pub(crate) fn wire_add(
 
 fn recipe(doc: &PartDocument, args: &Value, path: &str) -> Result<DerivedPartRecipe, DomainError> {
     let mirror_plane = mirror_plane(doc, args)?;
-    Ok(DerivedPartRecipe {
+    let mut r = base_derived_recipe(path, source_name(args, path, KIND_DERIVE)?);
+    r.scale = scale(args)?;
+    r.mirror = mirror_plane.is_some();
+    r.mirror_plane = mirror_plane.unwrap_or_default();
+    r.component = component(args)?;
+    Ok(r)
+}
+
+fn base_derived_recipe(path: &str, source_name: String) -> DerivedPartRecipe {
+    DerivedPartRecipe {
         version: 1,
         source_path: path.to_owned(),
-        source_name: source_name(args, path, KIND_DERIVE)?,
+        source_name,
         style: DeriveStyle::SingleSolid,
         include_bodies: true,
-        include_sketches: false,
-        include_work_geometry: false,
-        include_parameters: false,
-        scale: scale(args)?,
-        mirror: mirror_plane.is_some(),
-        mirror_plane: mirror_plane.unwrap_or_default(),
-        link_face_color: false,
-        link_sketch_format: false,
-        show_all_objects: false,
+        scale: 1.0,
         linked: true,
         model_state: PRIMARY.into(),
         design_view: PRIMARY.into(),
-        component: component(args)?,
-    })
+        ..Default::default()
+    }
 }
 
 fn component(args: &Value) -> Result<Option<DerivedComponent>, DomainError> {

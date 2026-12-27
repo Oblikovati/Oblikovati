@@ -66,10 +66,8 @@ pub(crate) fn wire_add(
     };
     let copy = CopyObjectDefinition::from_recipe(recipe)
         .map_err(|cause| wire_err("copyObject bodyKeys", cause))?;
-    Ok((
-        json_name(v, output.feature_prefix()),
-        PartFeatureDefinition::CopyObject(Box::new(copy)),
-    ))
+    let name = json_name(v, output.feature_prefix());
+    Ok((name, PartFeatureDefinition::CopyObject(Box::new(copy))))
 }
 
 /// The surface that gets the copies. A solid would lose its volume, thus it is an error.

@@ -28,38 +28,36 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         feature: FeatureId,
         definition: &FreeformDefinition,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        // An unfinished Form is actively being sculpted in the Freeform environment
-        // and only publishes a solid B-rep body upon Finish Freeform.
         if !definition.is_finished() {
             return Ok(());
         }
-        if let Some(edits) = snapshot
-            .freeform_cages
-            .get(&feature.0)
-            .filter(|e| e.has_edits())
-        {
+        if let Some(edits) = active_freeform_edits(snapshot, feature) {
             return self.evaluate_edited_freeform(snapshot, backend, feature, definition, edits);
         }
-        let bodies = &self.bodies;
-        let lineage = &self.body_lineage;
-        let datums = &self.datums;
-        let resolved = definition
+        let resolved = self.resolve_freeform_input(backend, definition)?;
+        let result = backend.evaluate_freeform(feature, resolved)?;
+        self.register_single_body(feature, result)
+    }
+
+    fn resolve_freeform_input(
+        &self,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
+        definition: &FreeformDefinition,
+    ) -> Result<
+        crate::feature::freeform::ResolvedFreeform,
+        PartFeatureFailure<crate::kernel::EvaluationFailure>,
+    > {
+        let (bodies, lineage, datums) = (&self.bodies, &self.body_lineage, &self.datums);
+        definition
             .resolve(
-                |reference| resolve_freeform_plane(datums, bodies, lineage, backend, reference),
-                |axis_ref| {
-                    axis_ref
-                        .line(datums)
-                        .map(|line| line.direction())
-                        .map_err(|cause| cause.to_string())
+                |r| resolve_freeform_plane(datums, bodies, lineage, backend, r),
+                |a| {
+                    a.line(datums)
+                        .map(|l| l.direction())
+                        .map_err(|c| c.to_string())
                 },
             )
-            .map_err(PartFeatureFailure::BodyReference)?;
-        let result = backend.evaluate_freeform(feature, resolved)?;
-        self.body_lineage
-            .register(feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.insert(feature.into(), result);
-        Ok(())
+            .map_err(PartFeatureFailure::BodyReference)
     }
 
     fn evaluate_edited_freeform(
@@ -75,6 +73,16 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         let def = SurfacingFeatureDefinition::new(op).map_err(PartFeatureFailure::BodyReference)?;
         self.evaluate_surfacing_feature(snapshot, backend, feature, &def)
     }
+}
+
+fn active_freeform_edits(
+    snapshot: &DocumentSnapshot,
+    feature: FeatureId,
+) -> Option<&FreeformCageEdits> {
+    snapshot
+        .freeform_cages
+        .get(&feature.0)
+        .filter(|e| e.has_edits())
 }
 
 fn build_edited_subd_op(

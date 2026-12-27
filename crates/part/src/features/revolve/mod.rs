@@ -159,21 +159,33 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let profile = profile_tag(doc, r.sketch, &r.selection);
-    let axis = r
-        .axis
-        .map(|line| format!("sketch:{}/entity/{}", r.sketch.0, line.0));
+    let (profile, axis) = revolve_selection_tags(&r, doc);
     let (angle, second) = revolve_angles(&r, doc);
-    let operation = r.boolean_target.as_ref().map(|target| target.operation);
+    let op = r.boolean_target.as_ref().map(|target| target.operation);
     panel_map([
-        ("profile", sel_val(profile.into_iter().collect())),
-        ("axis", sel_val(axis.into_iter().collect())),
+        ("profile", sel_val(profile)),
+        ("axis", sel_val(axis)),
         ("direction", choice_value(panel::shown_direction(&r))),
         ("angle", angle),
         ("angle2", second),
-        ("boolean", boolean_value(operation)),
+        ("boolean", boolean_value(op)),
         ("surface", PanelValue::Toggle(r.surface)),
     ])
+}
+
+fn revolve_selection_tags(
+    r: &crate::feature::sketch_revolve::SketchRevolveRecipe,
+    doc: &PartDocument,
+) -> (Vec<String>, Vec<String>) {
+    let profile = profile_tag(doc, r.sketch, &r.selection)
+        .into_iter()
+        .collect();
+    let axis = r
+        .axis
+        .map(|l| format!("sketch:{}/entity/{}", r.sketch.0, l.0))
+        .into_iter()
+        .collect();
+    (profile, axis)
 }
 
 fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {

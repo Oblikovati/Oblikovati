@@ -23,10 +23,8 @@ impl WorkAxisLine {
                 cause: SketchError::Definition(msg),
             });
         }
-        let (d1, d2) = (
-            dot(n1, first.recipe().origin),
-            dot(n2, second.recipe().origin),
-        );
+        let d1 = dot(n1, first.recipe().origin);
+        let d2 = dot(n2, second.recipe().origin);
         let origin = scale(cross(sub(scale(n2, d1), scale(n1, d2)), dir), 1.0 / denom);
         Self::new(origin, dir)
     }

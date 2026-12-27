@@ -126,15 +126,20 @@ impl SurfacingGeometryRef {
     /// Bind stable document IDs from `snapshot` onto this reference if not already bound.
     pub fn bind_ids<S: crate::eval_source::PartEvalSource + ?Sized>(&mut self, snapshot: &S) {
         let part = snapshot.to_part_eval_snapshot();
-        let snapshot = &part;
+        if let Self::SketchCurve {
+            sketch, sketch_id, ..
+        } = self
+        {
+            *sketch_id = sketch_id.or_else(|| find_sketch_id_by_name(&part, sketch));
+            return;
+        }
+        if let Some((name, fid)) = self.feature_name_and_id_mut() {
+            *fid = fid.or_else(|| find_feature_id_by_name(&part, name));
+        }
+    }
+
+    fn feature_name_and_id_mut(&mut self) -> Option<(&str, &mut Option<FeatureId>)> {
         match self {
-            Self::SketchCurve {
-                sketch, sketch_id, ..
-            } => {
-                if sketch_id.is_none() {
-                    *sketch_id = find_sketch_id_by_name(snapshot, sketch);
-                }
-            }
             Self::ModelEdge {
                 feature,
                 feature_id,
@@ -144,16 +149,12 @@ impl SurfacingGeometryRef {
                 feature,
                 feature_id,
                 ..
-            } => {
-                if feature_id.is_none() {
-                    *feature_id = find_feature_id_by_name(snapshot, feature);
-                }
             }
-            Self::WorkPlane { plane, feature_id } => {
-                if feature_id.is_none() {
-                    *feature_id = find_feature_id_by_name(snapshot, plane);
-                }
-            }
+            | Self::WorkPlane {
+                plane: feature,
+                feature_id,
+            } => Some((feature.as_str(), feature_id)),
+            Self::SketchCurve { .. } => None,
         }
     }
 }
@@ -188,27 +189,33 @@ impl SurfacingInputRefs {
     /// renames and parameter edits automatically keep this feature associative.
     pub fn bind_ids<S: crate::eval_source::PartEvalSource + ?Sized>(&mut self, snapshot: &S) {
         let part = snapshot.to_part_eval_snapshot();
-        let snapshot = &part;
-        for r in &mut self.sketch_curve_refs {
-            r.bind_ids(snapshot);
-        }
-        for r in &mut self.body_refs {
-            r.bind_ids(snapshot);
-        }
-        for r in &mut self.face_refs {
-            r.bind_ids(snapshot);
+        let refs = self
+            .sketch_curve_refs
+            .iter_mut()
+            .chain(&mut self.body_refs)
+            .chain(&mut self.face_refs);
+        for r in refs {
+            r.bind_ids(&part);
         }
         let mut param_set: BTreeSet<ParameterId> = self.parameter_ids.iter().copied().collect();
-        for expr_src in self.parameter_expressions.values() {
-            if let Ok(expr) = Expression::parse(expr_src, snapshot.parameters.units()) {
-                for name in expr.references() {
-                    if let Some(pid) = snapshot.parameters.find(name) {
-                        param_set.insert(pid);
-                    }
-                }
-            }
-        }
+        collect_expression_param_ids(&self.parameter_expressions, &part, &mut param_set);
         self.parameter_ids = param_set.into_iter().collect();
+    }
+}
+
+fn collect_expression_param_ids(
+    exprs: &BTreeMap<String, String>,
+    snapshot: &DocumentSnapshot,
+    out: &mut BTreeSet<ParameterId>,
+) {
+    for expr_src in exprs.values() {
+        if let Ok(expr) = Expression::parse(expr_src, snapshot.parameters.units()) {
+            out.extend(
+                expr.references()
+                    .iter()
+                    .filter_map(|n| snapshot.parameters.find(n)),
+            );
+        }
     }
 }
 

@@ -92,19 +92,12 @@ pub(crate) fn edit_coordinates(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let PartFeatureDefinition::Point(coords) = def else {
-        return Err(wire_err(
-            "edit workPoint",
-            format!("Point definition, got {:?}", def.kind()),
-        ));
+        let msg = format!("Point definition, got {:?}", def.kind());
+        return Err(wire_err("edit workPoint", msg));
     };
     if let Some(args) = req.args.0.as_ref().filter(|v| !v.is_null()) {
-        reject_unsupported_choice(
-            args,
-            "edit workPoint",
-            "frame",
-            "ModelOrigin",
-            "coordinate scalars 0..=2",
-        )?;
+        let exp = "coordinate scalars 0..=2";
+        reject_unsupported_choice(args, "edit workPoint", "frame", "ModelOrigin", exp)?;
     }
     apply_point_scalars(*coords, req).map(PartFeatureDefinition::Point)
 }

@@ -112,11 +112,13 @@ fn parse_axis_construction(kind: &str, refs: &[String]) -> Result<Axis, DomainEr
         }),
         [edge] if kind == WORK_AXIS_ANALYTIC_EDGE.0 => Ok(Axis::Edge(edge_key_link(edge)?)),
         [face] if kind == WORK_AXIS_REVOLVED_FACE.0 => Ok(Axis::RevolvedFace(surface_link(face)?)),
-        _ => Err(wire_err(
-            format!("create axis kind {kind:?} with refs {refs:?}"),
-            format!("a supported kind with {EXPECTED}"),
-        )),
+        _ => Err(unsupported_axis_err(kind, refs)),
     }
+}
+
+fn unsupported_axis_err(kind: &str, refs: &[String]) -> DomainError {
+    let subj = format!("create axis kind {kind:?} with refs {refs:?}");
+    wire_err(subj, format!("a supported kind with {EXPECTED}"))
 }
 
 /// The API kind and the references of an axis of this slice; other definitions have no references.

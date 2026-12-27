@@ -133,13 +133,11 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         ShellType::Sharp => "Sharp",
         ShellType::Rounded => "Rounded",
     };
+    let dir = shell_direction_label(r.direction);
     let mut values = panel_map([
         ("remove_faces", face_values(&r.openings)),
         ("thickness", length_value(&r.thickness, doc)),
-        (
-            "direction",
-            choice_value(shell_direction_label(r.direction)),
-        ),
+        ("direction", choice_value(dir)),
         ("shell_type", choice_value(corners)),
     ]);
     values.extend(override_values(&r.face_thicknesses, doc));

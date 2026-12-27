@@ -238,17 +238,24 @@ fn variable_radius(
         return Err(wire_err(msg, "exactly one edge for a radius that changes"));
     }
     let pts = variable_radius_points(doc, set, subject)?;
-    let radius = pts[0].radius;
+    Ok(build_variable_fillet_shape(picked, pts))
+}
+
+fn build_variable_fillet_shape(
+    picked: BodySelection,
+    variable_points: Vec<FilletVariablePoint>,
+) -> FilletShape {
+    let radius = variable_points[0].radius;
     let options = FilletOptions {
         mode: FilletMode::Variable,
-        variable_points: pts,
+        variable_points,
         ..Default::default()
     };
-    Ok(FilletShape {
+    FilletShape {
         picked,
         radius,
         options,
-    })
+    }
 }
 
 fn variable_radius_points(

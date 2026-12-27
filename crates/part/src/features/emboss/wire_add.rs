@@ -47,17 +47,34 @@ pub(crate) fn wire_add(
     ))
 }
 
+type EmbossProfileSource = (
+    DocumentSketchId,
+    SketchPrismSelection,
+    Option<SketchEntityId>,
+);
+
 fn build_emboss_recipe(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     v: &Value,
     args: &Emboss,
 ) -> Result<SketchEmbossRecipe, DomainError> {
-    let (sketch, selection, text) = profile_source(doc, v, args.text_entity)?;
+    let source = profile_source(doc, v, args.text_entity)?;
     let wrap_face = wrap_face(args)?;
     let target_body = sole_solid_key(doc, eval, SUBJECT)?;
-    let (depth, emboss_type, direction_reversed, taper) = emboss_params(doc, v, args)?;
-    Ok(SketchEmbossRecipe {
+    let params = emboss_params(doc, v, args)?;
+    let mut recipe = assemble_emboss_recipe(source, params, target_body);
+    recipe.wrap_to_face = wrap_face.is_some();
+    recipe.wrap_face = wrap_face;
+    Ok(recipe)
+}
+
+fn assemble_emboss_recipe(
+    (sketch, selection, text): EmbossProfileSource,
+    (depth, emboss_type, direction_reversed, taper): EmbossParams,
+    target_body: Vec<u8>,
+) -> SketchEmbossRecipe {
+    SketchEmbossRecipe {
         version: 1,
         sketch,
         selection,
@@ -66,10 +83,10 @@ fn build_emboss_recipe(
         emboss_type,
         direction_reversed,
         taper,
-        wrap_to_face: wrap_face.is_some(),
-        wrap_face,
+        wrap_to_face: false,
+        wrap_face: None,
         target_body,
-    })
+    }
 }
 
 type EmbossParams = (

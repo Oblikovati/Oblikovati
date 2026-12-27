@@ -202,17 +202,24 @@ impl SketchPrismDefinition {
         }
         let mut seen = std::collections::BTreeSet::new();
         keys.into_iter()
-            .map(|key| {
-                if !seen.insert(key.clone()) {
-                    let msg = format!(
-                        "extrude {operation} target duplicate ({} bytes): expected distinct body keys",
-                        key.len()
-                    );
-                    return Err(self.decline(SketchPrismCause::Definition(msg)));
-                }
-                self.build_prism_target(operation, key)
-            })
+            .map(|key| self.build_unique_target(operation, key, &mut seen))
             .collect()
+    }
+
+    fn build_unique_target(
+        &self,
+        operation: PrismBoolean,
+        key: Vec<u8>,
+        seen: &mut std::collections::BTreeSet<Vec<u8>>,
+    ) -> Result<SketchPrismTarget, SketchPrismError> {
+        if !seen.insert(key.clone()) {
+            let msg = format!(
+                "extrude {operation} target duplicate ({} bytes): expected distinct body keys",
+                key.len()
+            );
+            return Err(self.decline(SketchPrismCause::Definition(msg)));
+        }
+        self.build_prism_target(operation, key)
     }
     /// Read the target for Cut. Example: `definition.cut_target()` before resolving Through All.
     pub fn cut_target(&self) -> Option<&SketchPrismTarget> {
@@ -268,21 +275,30 @@ pub fn resolve_body_selector_index(
     candidates: &[(String, String)],
     field: &str,
 ) -> Result<usize, String> {
-    let same_name = candidates
+    if let Some(index) = candidates
         .iter()
-        .filter(|(name, _)| name == selector)
-        .count();
-    let by_key = candidates
-        .iter()
-        .position(|(_, hex)| hex.eq_ignore_ascii_case(selector));
-    if by_key.is_none() && same_name > 1 {
+        .position(|(_, hex)| hex.eq_ignore_ascii_case(selector))
+    {
+        return Ok(index);
+    }
+    resolve_name_selector_index(selector, candidates, field)
+}
+
+fn resolve_name_selector_index(
+    selector: &str,
+    candidates: &[(String, String)],
+    field: &str,
+) -> Result<usize, String> {
+    let same_name = candidates.iter().filter(|(n, _)| n == selector).count();
+    if same_name > 1 {
         // The bodies of one STEP file can have the same name (#4377).
         return Err(ambiguous_selector_err(
             field, selector, same_name, candidates,
         ));
     }
-    by_key
-        .or_else(|| candidates.iter().position(|(name, _)| name == selector))
+    candidates
+        .iter()
+        .position(|(name, _)| name == selector)
         .or_else(|| find_unique_ci_name(selector, candidates))
         .ok_or_else(|| missing_selector_err(field, selector, candidates))
 }

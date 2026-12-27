@@ -212,15 +212,11 @@ fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPane
         SculptOperation::Remove => "Remove",
         SculptOperation::NewSolid => NEW_SOLID,
     };
+    let surfaces = sculpt_side_values(&r.surfaces, SculptSurfaceSide::Direction1);
+    let flipped = sculpt_side_values(&r.surfaces, SculptSurfaceSide::Direction2);
     panel_map([
-        (
-            "surfaces",
-            sculpt_side_values(&r.surfaces, SculptSurfaceSide::Direction1),
-        ),
-        (
-            "flipped",
-            sculpt_side_values(&r.surfaces, SculptSurfaceSide::Direction2),
-        ),
+        ("surfaces", surfaces),
+        ("flipped", flipped),
         ("solid", body_values(&r.target_solid)),
         ("operation", choice_value(operation)),
     ])
@@ -354,12 +350,8 @@ fn apply_sculpt_wire_dto(
     let patch: featureargs::Sculpt = deserialize_dto(val, featureargs::KIND_SCULPT)?;
     let mut mutated = apply_sculpt_dto_op_and_surfaces(recipe, &patch)?;
     if let Some(&idx) = patch.affected_body_index.as_deref() {
-        let evaluated = evaluate_before_feature(doc, eval, edited_id, "sculpt edit")?;
-        recipe.target_solid = Some(solid_body_key_in_evaluated(
-            &evaluated,
-            idx,
-            "affectedBodyIndex",
-        )?);
+        let ev = evaluate_before_feature(doc, eval, edited_id, "sculpt edit")?;
+        recipe.target_solid = Some(solid_body_key_in_evaluated(&ev, idx, "affectedBodyIndex")?);
         mutated = true;
     }
     Ok(mutated)

@@ -34,18 +34,7 @@ pub(crate) fn resolve_curve_ref_before(
     before_feature: Option<FeatureId>,
 ) -> Result<NurbsCurve3D, String> {
     match r {
-        SurfacingGeometryRef::SketchCurve {
-            sketch,
-            sketch_id,
-            entity_index,
-            reference_key,
-        } => {
-            let place = (
-                entity_index.unwrap_or(0),
-                entity_of(reference_key.as_deref()),
-            );
-            resolve_sketch_curve(snapshot, sketch, *sketch_id, place)
-        }
+        SurfacingGeometryRef::SketchCurve { .. } => resolve_sketch_curve_ref(snapshot, r),
         SurfacingGeometryRef::ModelEdge {
             feature,
             feature_id,
@@ -56,6 +45,26 @@ pub(crate) fn resolve_curve_ref_before(
             "expected sketchCurve or modelEdge reference, got {other:?}"
         )),
     }
+}
+
+fn resolve_sketch_curve_ref(
+    snapshot: &DocumentSnapshot,
+    r: &SurfacingGeometryRef,
+) -> Result<NurbsCurve3D, String> {
+    let SurfacingGeometryRef::SketchCurve {
+        sketch,
+        sketch_id,
+        entity_index,
+        reference_key,
+    } = r
+    else {
+        unreachable!()
+    };
+    let place = (
+        entity_index.unwrap_or(0),
+        entity_of(reference_key.as_deref()),
+    );
+    resolve_sketch_curve(snapshot, sketch, *sketch_id, place)
 }
 
 /// Resolve a `SurfacingGeometryRef` (surface body/face) into its latest `(NurbsSurfacePatch, Option<BrepBodyModel>)`
@@ -176,49 +185,44 @@ pub fn resolve_work_plane_ref<S: crate::eval_source::PartEvalSource + ?Sized>(
     r: &SurfacingGeometryRef,
 ) -> Result<([f64; 3], [f64; 3]), String> {
     let part = snapshot.to_part_eval_snapshot();
-    let snapshot = &part;
-    let (plane_name, feature_id) = match r {
-        SurfacingGeometryRef::WorkPlane { plane, feature_id } => (plane.trim(), *feature_id),
-        other => return Err(format!("expected workPlane reference, got {other:?}")),
+    let SurfacingGeometryRef::WorkPlane { plane, feature_id } = r else {
+        return Err(format!("expected workPlane reference, got {r:?}"));
     };
-    if let Some(fid) = feature_id {
-        let eval = snapshot
-            .work_geometry
-            .evaluate_work_geometry(&snapshot.parameters)
-            .map_err(|e| format!("evaluate work planes for {plane_name:?}: {e}"))?;
-        let plane = eval
-            .plane(fid)
-            .map_err(|e| format!("work plane {plane_name:?} ({fid:?}): {e}"))?;
-        return Ok((plane.recipe().origin, plane.normal()));
+    let name = plane.trim();
+    if let Some(fid) = *feature_id {
+        return eval_work_plane_by_id(&part, name, fid);
     }
-    match plane_name.to_ascii_lowercase().as_str() {
-        "xy plane" | "xy" => {
-            let p = crate::sketch::SketchPlane::xy();
-            return Ok((p.recipe().origin, p.normal()));
-        }
-        "yz plane" | "yz" => {
-            let p = crate::sketch::SketchPlane::yz();
-            return Ok((p.recipe().origin, p.normal()));
-        }
-        "xz plane" | "xz" => {
-            let p = crate::sketch::SketchPlane::xz();
-            return Ok((p.recipe().origin, p.normal()));
-        }
-        _ => {}
+    if let Some(origin_plane) = origin_work_plane(name) {
+        return Ok(origin_plane);
     }
+    let fid = find_feature_index(part.work_geometry.features(), name, None)
+        .map(|i| part.work_geometry.features()[i].id())
+        .ok_or_else(|| format!("referenced work plane {name:?} not found in document"))?;
+    eval_work_plane_by_id(&part, name, fid)
+}
+
+fn origin_work_plane(name: &str) -> Option<([f64; 3], [f64; 3])> {
+    let p = match name.to_ascii_lowercase().as_str() {
+        "xy plane" | "xy" => crate::sketch::SketchPlane::xy(),
+        "yz plane" | "yz" => crate::sketch::SketchPlane::yz(),
+        "xz plane" | "xz" => crate::sketch::SketchPlane::xz(),
+        _ => return None,
+    };
+    Some((p.recipe().origin, p.normal()))
+}
+
+fn eval_work_plane_by_id(
+    snapshot: &DocumentSnapshot,
+    plane_name: &str,
+    fid: FeatureId,
+) -> Result<([f64; 3], [f64; 3]), String> {
     let eval = snapshot
         .work_geometry
         .evaluate_work_geometry(&snapshot.parameters)
         .map_err(|e| format!("evaluate work planes for {plane_name:?}: {e}"))?;
-    let record = snapshot
-        .work_geometry
-        .features()
-        .iter()
-        .find(|f| f.name() == plane_name)
-        .ok_or_else(|| format!("referenced work plane {plane_name:?} not found in document"))?;
     let plane = eval
-        .plane(record.id())
-        .map_err(|e| format!("work plane {plane_name:?}: {e}"))?;
+        .plane(fid)
+        .map_err(|e| format!("work plane {plane_name:?} ({fid:?}): {e}"))?;
     Ok((plane.recipe().origin, plane.normal()))
 }
 
@@ -248,40 +252,49 @@ fn find_feature_index(
     slice.iter().position(|f| f.name() == name)
 }
 
+type SurfacingChainHit<'a> = (
+    &'a AuthoredFeature<WorkGeometryDefinition>,
+    &'a super::SurfacingFeatureDefinition,
+);
+
 pub(super) fn follow_surfacing_chain(
     slice: &[AuthoredFeature<WorkGeometryDefinition>],
     start_idx: usize,
-) -> Option<(
-    &AuthoredFeature<WorkGeometryDefinition>,
-    &super::SurfacingFeatureDefinition,
-)> {
-    let initial = &slice[start_idx];
-    let mut current_rec = initial;
-    let mut current_def = match initial.definition() {
-        WorkGeometryDefinition::Surfacing(def) => Some(def.as_ref()),
-        _ => None,
-    };
-    let root_id = initial.id();
-    let root_name = initial.name();
-    let mut current_id = root_id;
-    let mut current_name = root_name;
+) -> Option<SurfacingChainHit<'_>> {
+    let init = &slice[start_idx];
+    let mut cur_rec = init;
+    let mut cur_def = surfacing_def(init);
+    let (root_id, root_name) = (init.id(), init.name());
     for later in &slice[(start_idx + 1)..] {
-        if let WorkGeometryDefinition::Surfacing(def) = later.definition() {
-            let matches_target = match def.in_place_target_feature_id() {
-                Some(tid) => tid == current_id || tid == root_id,
-                None => def
-                    .in_place_target_feature_name()
-                    .is_some_and(|t| t == current_name || t == root_name),
-            };
-            if matches_target {
-                current_rec = later;
-                current_def = Some(def.as_ref());
-                current_id = later.id();
-                current_name = later.name();
-            }
+        if let Some(def) = surfacing_def(later)
+            && targets_chain(def, (cur_rec.id(), root_id), (cur_rec.name(), root_name))
+        {
+            (cur_rec, cur_def) = (later, Some(def));
         }
     }
-    current_def.map(|def| (current_rec, def))
+    cur_def.map(|def| (cur_rec, def))
+}
+
+fn surfacing_def(
+    feature: &AuthoredFeature<WorkGeometryDefinition>,
+) -> Option<&super::SurfacingFeatureDefinition> {
+    match feature.definition() {
+        WorkGeometryDefinition::Surfacing(def) => Some(def.as_ref()),
+        _ => None,
+    }
+}
+
+fn targets_chain(
+    def: &super::SurfacingFeatureDefinition,
+    (current_id, root_id): (FeatureId, FeatureId),
+    (current_name, root_name): (&str, &str),
+) -> bool {
+    match def.in_place_target_feature_id() {
+        Some(tid) => tid == current_id || tid == root_id,
+        None => def
+            .in_place_target_feature_name()
+            .is_some_and(|t| t == current_name || t == root_name),
+    }
 }
 
 /// The entity in `entity/<n>`. It selects the same curve after the sketch changes; a position
@@ -295,61 +308,89 @@ fn resolve_sketch_curve(
     snapshot: &DocumentSnapshot,
     sketch_name: &str,
     sketch_id: Option<DocumentSketchId>,
-    (entity_index, entity): (usize, Option<SketchEntityId>),
+    place: (usize, Option<SketchEntityId>),
 ) -> Result<NurbsCurve3D, String> {
-    let placed_2d = match sketch_id {
+    if let Some(placed) = find_placed_2d_sketch(snapshot, sketch_name, sketch_id) {
+        return resolve_2d_sketch_curve(snapshot, placed, place);
+    }
+    if let Some(sp) = find_spatial_sketch(snapshot, sketch_name, sketch_id) {
+        let name = sp.name().unwrap_or(sketch_name);
+        return extract_spatial_sketch_curves(sp)?
+            .into_iter()
+            .nth(place.0)
+            .ok_or_else(|| format!("3D sketch {name:?} has no curve at entityIndex {}", place.0));
+    }
+    Err(format!(
+        "referenced sketch {sketch_name:?} (id={sketch_id:?}) not found in document"
+    ))
+}
+
+fn find_placed_2d_sketch<'a>(
+    snapshot: &'a DocumentSnapshot,
+    sketch_name: &str,
+    sketch_id: Option<DocumentSketchId>,
+) -> Option<&'a crate::document_sketch::PlacedSketch> {
+    match sketch_id {
         Some(sid) => snapshot.sketches.get(sid).ok(),
         None => snapshot
             .sketches
             .sketches()
             .iter()
             .find(|s| s.name() == sketch_name),
-    };
-    if let Some(placed) = placed_2d {
-        let eval = snapshot
-            .work_geometry
-            .evaluate_work_geometry(&snapshot.parameters)
-            .ok();
-        let plane = placed
-            .plane(
-                eval.as_ref()
-                    .map(|e| e as &dyn crate::document_sketch::SketchPlaneResolver),
-            )
-            .map_err(|e| format!("resolve plane of sketch {:?}: {e}", placed.name()))?;
-        if let Some(entity) = entity {
-            return extract_sketch2d_entity_curve(placed.geometry(), plane, entity);
-        }
-        let mut curves = sketch2d_curves(placed.geometry(), plane)?.into_iter();
-        return curves
-            .nth(entity_index)
-            .map(|(_, curve)| curve)
-            .ok_or_else(|| {
-                format!(
-                    "sketch {:?} has no curve at entityIndex {entity_index}",
-                    placed.name()
-                )
-            });
     }
-    let spatial = match sketch_id {
+}
+
+fn find_spatial_sketch<'a>(
+    snapshot: &'a DocumentSnapshot,
+    sketch_name: &str,
+    sketch_id: Option<DocumentSketchId>,
+) -> Option<&'a crate::spatial_sketch::SpatialSketch> {
+    match sketch_id {
         Some(sid) => snapshot.sketches.spatial(sid),
         None => snapshot
             .sketches
             .spatial_sketches()
             .iter()
             .find(|s| s.name() == Some(sketch_name)),
-    };
-    if let Some(sp) = spatial {
-        let curves = extract_spatial_sketch_curves(sp)?;
-        return curves.into_iter().nth(entity_index).ok_or_else(|| {
-            format!(
-                "3D sketch {:?} has no curve at entityIndex {entity_index}",
-                sp.name().unwrap_or(sketch_name)
-            )
-        });
     }
-    Err(format!(
-        "referenced sketch {sketch_name:?} (id={sketch_id:?}) not found in document"
-    ))
+}
+
+fn resolve_2d_sketch_curve(
+    snapshot: &DocumentSnapshot,
+    placed: &crate::document_sketch::PlacedSketch,
+    (entity_index, entity): (usize, Option<SketchEntityId>),
+) -> Result<NurbsCurve3D, String> {
+    let eval = snapshot
+        .work_geometry
+        .evaluate_work_geometry(&snapshot.parameters)
+        .ok();
+    let resolver = eval
+        .as_ref()
+        .map(|e| e as &dyn crate::document_sketch::SketchPlaneResolver);
+    let plane = placed
+        .plane(resolver)
+        .map_err(|e| format!("resolve plane of sketch {:?}: {e}", placed.name()))?;
+    if let Some(entity) = entity {
+        return extract_sketch2d_entity_curve(placed.geometry(), plane, entity);
+    }
+    nth_2d_sketch_curve(placed, plane, entity_index)
+}
+
+fn nth_2d_sketch_curve(
+    placed: &crate::document_sketch::PlacedSketch,
+    plane: crate::sketch::SketchPlane,
+    entity_index: usize,
+) -> Result<NurbsCurve3D, String> {
+    sketch2d_curves(placed.geometry(), plane)?
+        .into_iter()
+        .nth(entity_index)
+        .map(|(_, curve)| curve)
+        .ok_or_else(|| {
+            format!(
+                "sketch {:?} has no curve at entityIndex {entity_index}",
+                placed.name()
+            )
+        })
 }
 
 fn resolve_model_edge(
@@ -359,29 +400,43 @@ fn resolve_model_edge(
     edge_index: usize,
     before_feature: Option<FeatureId>,
 ) -> Result<NurbsCurve3D, String> {
-    let slice = feature_prefix_slice(snapshot, before_feature);
-    if let Some(idx) = find_feature_index(slice, feature_name, feature_id)
-        && let Some((latest_rec, latest_def)) = follow_surfacing_chain(slice, idx)
+    if let Some(curve) = resolve_curve3d_feature(snapshot, feature_name, feature_id, before_feature)
     {
-        let op = latest_def
-            .resolve_with_snapshot(snapshot, Some(latest_rec.id()))
-            .unwrap_or_else(|_| latest_def.operation().clone());
-        if let super::SurfacingOperation::Curve3D { curve, .. } = op {
-            return Ok(curve);
-        }
+        return Ok(curve);
     }
-    let (patch, _) = resolve_surface_body_ref_before(
-        snapshot,
-        &SurfacingGeometryRef::SurfaceBody {
-            feature: feature_name.to_string(),
-            feature_id,
-            face_index: 0,
-            reference_key: None,
-        },
-        before_feature,
-    )?;
-    let (u0, u1) = patch.u_domain();
-    let (v0, v1) = patch.v_domain();
+    let body_ref = SurfacingGeometryRef::SurfaceBody {
+        feature: feature_name.to_string(),
+        feature_id,
+        face_index: 0,
+        reference_key: None,
+    };
+    let (patch, _) = resolve_surface_body_ref_before(snapshot, &body_ref, before_feature)?;
+    sample_patch_boundary_edge(&patch, edge_index)
+}
+
+fn resolve_curve3d_feature(
+    snapshot: &DocumentSnapshot,
+    feature_name: &str,
+    feature_id: Option<FeatureId>,
+    before_feature: Option<FeatureId>,
+) -> Option<NurbsCurve3D> {
+    let slice = feature_prefix_slice(snapshot, before_feature);
+    let idx = find_feature_index(slice, feature_name, feature_id)?;
+    let (latest_rec, latest_def) = follow_surfacing_chain(slice, idx)?;
+    let op = latest_def
+        .resolve_with_snapshot(snapshot, Some(latest_rec.id()))
+        .unwrap_or_else(|_| latest_def.operation().clone());
+    match op {
+        super::SurfacingOperation::Curve3D { curve, .. } => Some(curve),
+        _ => None,
+    }
+}
+
+fn sample_patch_boundary_edge(
+    patch: &NurbsSurfacePatch,
+    edge_index: usize,
+) -> Result<NurbsCurve3D, String> {
+    let ((u0, u1), (v0, v1)) = (patch.u_domain(), patch.v_domain());
     let samples = 8usize;
     let pts: Vec<[f64; 3]> = (0..=samples)
         .map(|i| {

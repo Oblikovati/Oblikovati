@@ -55,21 +55,19 @@ fn edge_at(
     sel: &featureargs::GeomEdgeSel,
     label: &str,
 ) -> Result<Vec<u8>, DomainError> {
-    let subject = format!(
-        "{label} midpoint {:?} cm, direction {:?}",
-        sel.midpoint, sel.direction
-    );
+    let (mid, dir) = (&sel.midpoint, &sel.direction);
+    let subject = format!("{label} midpoint {mid:?} cm, direction {dir:?}");
     let (midpoint, direction) = parse_edge_query(sel, label, &subject)?;
-    let found: Vec<&MeasuredEdge> = measured
+    let found: Vec<_> = measured
         .iter()
         .filter(|e| e.agrees(midpoint, direction))
         .collect();
     match found.as_slice() {
         [only] => Ok(only.key.clone()),
-        _ => Err(wire_err(
-            subject,
-            format!("1 matching edge, found {}", found.len()),
-        )),
+        _ => {
+            let expected = format!("1 matching edge, found {}", found.len());
+            Err(wire_err(subject, expected))
+        }
     }
 }
 

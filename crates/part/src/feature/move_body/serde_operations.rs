@@ -55,14 +55,23 @@ impl From<MoveBodyOperation> for StoredOperation {
                 origin,
                 direction,
                 angle,
-            } => Self::Rotation {
-                origin: origin.map(Into::into),
-                direction,
-                angle: angle.source().into(),
-            },
+            } => stored_rotation(origin, direction, angle),
         }
     }
 }
+
+fn stored_rotation(
+    origin: [DatumLength; 3],
+    direction: [f64; 3],
+    angle: DatumAngle,
+) -> StoredOperation {
+    StoredOperation::Rotation {
+        origin: origin.map(Into::into),
+        direction,
+        angle: angle.source().into(),
+    }
+}
+
 impl StoredOperation {
     fn restore(self) -> Result<MoveBodyOperation, String> {
         use MoveBodyOperation as Op;
@@ -79,13 +88,21 @@ impl StoredOperation {
                 origin,
                 direction,
                 angle,
-            } => Ok(Op::Rotation {
-                origin: origin.map(Into::into),
-                direction,
-                angle: restore_angle(angle)?,
-            }),
+            } => restore_rotation(origin, direction, angle),
         }
     }
+}
+
+fn restore_rotation(
+    origin: [Scalar; 3],
+    direction: [f64; 3],
+    angle: Scalar,
+) -> Result<MoveBodyOperation, String> {
+    Ok(MoveBodyOperation::Rotation {
+        origin: origin.map(Into::into),
+        direction,
+        angle: restore_angle(angle)?,
+    })
 }
 fn restore_angle(value: Scalar) -> Result<DatumAngle, String> {
     match value {

@@ -92,13 +92,7 @@ fn row_edit_for(
     row: &ModelStateTableRow,
     draft_ids: &mut BTreeMap<String, u64>,
 ) -> Result<ModelStateRowEdit, DomainError> {
-    let id = if row.ref_.member_id != 0 {
-        row.ref_.member_id
-    } else {
-        let new_id = doc.allocate_id_wire()?;
-        draft_ids.insert(row.ref_.draft_key.clone(), new_id);
-        new_id
-    };
+    let id = allocate_or_keep_row_id(doc, &row.ref_, draft_ids)?;
     let source = row
         .source
         .as_deref()
@@ -108,6 +102,19 @@ fn row_edit_for(
         name: row.name.clone(),
         source,
     })
+}
+
+fn allocate_or_keep_row_id(
+    doc: &mut PartDocument,
+    row_ref: &ModelStateTableRowRef,
+    draft_ids: &mut BTreeMap<String, u64>,
+) -> Result<u64, DomainError> {
+    if row_ref.member_id != 0 {
+        return Ok(row_ref.member_id);
+    }
+    let new_id = doc.allocate_id_wire()?;
+    draft_ids.insert(row_ref.draft_key.clone(), new_id);
+    Ok(new_id)
 }
 
 fn collect_row_edits(
@@ -133,13 +140,8 @@ pub(super) fn apply_table_edit(
             .map_err(|e| wire_err("modelStates.setTable", e))?;
     }
     apply_table_cells(doc, req, &draft_ids)?;
-    let cols = req
-        .columns
-        .as_deref()
-        .unwrap_or_default()
-        .iter()
-        .filter_map(decode_column)
-        .collect();
+    let raw = req.columns.as_deref().unwrap_or_default();
+    let cols = raw.iter().filter_map(decode_column).collect();
     doc.model_states_mut()
         .set_table_columns(cols)
         .map_err(|e| wire_err("modelStates.setTable", e))
@@ -179,18 +181,21 @@ fn ensure_param_base(
     if bases.iter().any(|b| b.parameter == col.parameter_id) {
         return;
     }
-    let expression = if !col.base.is_empty() {
-        col.base.clone()
-    } else {
-        doc.parameters()
-            .get(col.parameter_id)
-            .map(|p| p.source.clone())
-            .unwrap_or_default()
-    };
+    let expression = param_base_expression(doc, col);
     bases.push(ModelStateParameterBase {
         parameter: col.parameter_id,
         expression,
     });
+}
+
+fn param_base_expression(doc: &PartDocument, col: &ModelStateTableParameter) -> String {
+    if !col.base.is_empty() {
+        return col.base.clone();
+    }
+    doc.parameters()
+        .get(col.parameter_id)
+        .map(|p| p.source.clone())
+        .unwrap_or_default()
 }
 
 fn apply_param_col(

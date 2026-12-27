@@ -57,16 +57,26 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         options.distribution = Default::default();
     }
     let (step_x, step_y) = grid_steps(input)?;
-    let args = json!({
+    let args = rect_panel_args(input, (step_x, step_y), mid_plane, is_fitted, options)?;
+    Ok(PanelRequest::feature(
+        featureargs::KIND_PATTERN_RECTANGULAR,
+        args,
+    ))
+}
+
+fn rect_panel_args(
+    input: &mut PanelInput<'_>,
+    (step_x, step_y): ([f64; 3], [f64; 3]),
+    mid_plane: [bool; 2],
+    is_fitted: bool,
+    options: crate::feature::rectangular_pattern::RectangularPatternOptions,
+) -> Result<serde_json::Value, DomainError> {
+    Ok(json!({
         "sourceFeatures": input.source_features("sources")?,
         "countX": input.count("count1")?, "countY": input.count("count2")?,
         "stepX": step_x, "stepY": step_y,
         "midPlaneX": mid_plane[0], "midPlaneY": mid_plane[1],
         "spacingType": if is_fitted { "fitted" } else { "spacing" },
         HOST_OPTIONS: options,
-    });
-    Ok(PanelRequest::feature(
-        featureargs::KIND_PATTERN_RECTANGULAR,
-        args,
-    ))
+    }))
 }

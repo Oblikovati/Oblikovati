@@ -98,28 +98,26 @@ fn point(construction: Point) -> Result<PartFeatureDefinition, DomainError> {
 
 /// Read the references of a point at an intersection.
 pub(super) fn parse(kind: &str, refs: &[String]) -> Result<PartFeatureDefinition, DomainError> {
-    let is = |other: &str| kind == other;
     let pt = match refs {
-        [first, second] if is(&WORK_POINT_TWO_LINES.0) => Point::TwoLines {
-            first: axis_ref(first)?,
-            second: axis_ref(second)?,
+        [a, b] if kind == WORK_POINT_TWO_LINES.0 => Point::TwoLines {
+            first: axis_ref(a)?,
+            second: axis_ref(b)?,
         },
-        [plane, line] if is(&WORK_POINT_PLANE_AXIS_INTERSECTION.0) => Point::PlaneAndLine {
-            plane: plane_link(plane)?,
-            line: axis_ref(line)?,
+        [p, l] if kind == WORK_POINT_PLANE_AXIS_INTERSECTION.0 => Point::PlaneAndLine {
+            plane: plane_link(p)?,
+            line: axis_ref(l)?,
         },
-        [a, b, c] if is(&WORK_POINT_THREE_PLANES.0) => {
+        [a, b, c] if kind == WORK_POINT_THREE_PLANES.0 => {
             Point::ThreePlanes([plane_link(a)?, plane_link(b)?, plane_link(c)?])
         }
-        _ => {
-            let subject = format!("create point kind {kind:?} with refs {refs:?}");
-            return Err(wire_err(
-                subject,
-                format!("a supported kind with {EXPECTED}"),
-            ));
-        }
+        _ => return Err(unsupported_point_err(kind, refs)),
     };
     point(pt)
+}
+
+fn unsupported_point_err(kind: &str, refs: &[String]) -> DomainError {
+    let subject = format!("create point kind {kind:?} with refs {refs:?}");
+    wire_err(subject, format!("a supported kind with {EXPECTED}"))
 }
 
 /// A point on a vertex, or at the center of a round edge.
@@ -148,26 +146,43 @@ fn describe_entity_point(prefix: &str, key: &[u8]) -> (&'static str, SelectorRef
 }
 
 fn describe_point_construction(construction: &Point) -> Option<(&'static str, SelectorRefs)> {
-    let plane = |p| ("planes", format_plane_ref(p));
-    let axis = |a| ("axis", format_axis_ref(a));
-    let pair = match construction {
-        Point::OnVertex(v) => describe_entity_point("vertex", v.key()),
-        Point::LoopCenter(e) => describe_entity_point("edge", e.key()),
-        Point::TwoLines { first, second } => (
+    match construction {
+        Point::OnVertex(v) => Some(describe_entity_point("vertex", v.key())),
+        Point::LoopCenter(e) => Some(describe_entity_point("edge", e.key())),
+        Point::TwoLines { first, second } => Some((
             WORK_POINT_TWO_LINES.0.as_ref(),
-            vec![axis(*first), axis(*second)],
-        ),
-        Point::PlaneAndLine { plane: b, line } => (
+            two_axis_refs(*first, *second),
+        )),
+        Point::PlaneAndLine { plane, line } => Some((
             WORK_POINT_PLANE_AXIS_INTERSECTION.0.as_ref(),
-            vec![plane(b), axis(*line)],
-        ),
-        Point::ThreePlanes(ps) => (
+            plane_line_refs(plane, *line),
+        )),
+        Point::ThreePlanes(ps) => Some((
             WORK_POINT_THREE_PLANES.0.as_ref(),
-            ps.iter().map(plane).collect(),
-        ),
-        Point::Grounded(_) => return None,
-    };
-    Some(pair)
+            ps.iter().map(|p| ("planes", format_plane_ref(p))).collect(),
+        )),
+        Point::Grounded(_) => None,
+    }
+}
+
+fn two_axis_refs(
+    first: crate::feature::work_axis::WorkAxisReference,
+    second: crate::feature::work_axis::WorkAxisReference,
+) -> SelectorRefs {
+    vec![
+        ("axis", format_axis_ref(first)),
+        ("axis", format_axis_ref(second)),
+    ]
+}
+
+fn plane_line_refs(
+    plane: &crate::feature::work_plane::WorkPlaneReference,
+    line: crate::feature::work_axis::WorkAxisReference,
+) -> SelectorRefs {
+    vec![
+        ("planes", format_plane_ref(plane)),
+        ("axis", format_axis_ref(line)),
+    ]
 }
 
 /// The API kind and the references of a point; other definitions have no references.

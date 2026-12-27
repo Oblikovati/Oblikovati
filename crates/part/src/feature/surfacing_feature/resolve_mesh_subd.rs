@@ -114,17 +114,16 @@ pub(super) fn refresh_subd_surface(
     let Some(r) = ctx.first_surf_ref() else {
         return Ok(());
     };
-    let cage = if let Some(CurveEditRecipe::FreeformGrid { faces: grid }) = ctx.curve_edit_recipe {
-        grid_cage(
-            &resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?.0,
-            *grid,
-        )?
-    } else if let Some(cage) = find_upstream_subd_cage(ctx.snapshot, r, ctx.self_id)? {
-        cage
-    } else {
-        patch_to_quad_cage(&resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?.0)?
-    };
-    (*vertices, *faces) = cage;
+    let resolve_patch =
+        || Ok::<_, String>(resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?.0);
+    (*vertices, *faces) =
+        if let Some(CurveEditRecipe::FreeformGrid { faces: grid }) = ctx.curve_edit_recipe {
+            grid_cage(&resolve_patch()?, *grid)?
+        } else if let Some(cage) = find_upstream_subd_cage(ctx.snapshot, r, ctx.self_id)? {
+            cage
+        } else {
+            patch_to_quad_cage(&resolve_patch()?)?
+        };
     Ok(())
 }
 
@@ -136,18 +135,23 @@ fn mesh_from_surfacing(
     let op = def
         .resolve_with_snapshot(snapshot, Some(fid))
         .unwrap_or_else(|_| def.operation().clone());
-    match op {
-        super::SurfacingOperation::MeshSurface {
-            kind,
-            mesh,
-            iterations,
-            factor,
-        } if def.mesh_options().is_some() && is_in_place_mesh(kind) => {
-            edited_mesh(kind, &mesh, iterations, factor).ok()
-        }
-        super::SurfacingOperation::MeshSurface { mesh, .. } => Some(mesh),
-        _ => None,
+    mesh_from_op(op, def.mesh_options().is_some())
+}
+
+fn mesh_from_op(op: super::SurfacingOperation, has_opts: bool) -> Option<TriangleMesh> {
+    let super::SurfacingOperation::MeshSurface {
+        kind,
+        mesh,
+        iterations,
+        factor,
+    } = op
+    else {
+        return None;
+    };
+    if has_opts && is_in_place_mesh(kind) {
+        return edited_mesh(kind, &mesh, iterations, factor).ok();
     }
+    Some(mesh)
 }
 
 fn find_upstream_mesh(

@@ -145,28 +145,16 @@ impl ShellDefinition {
     }
 
     fn build_validated(mut recipe: ShellRecipe) -> Result<Self, String> {
-        use super::fillet::{reference_identity, validate_radius_source, validate_topology_keys};
+        use super::fillet::{reference_identity, validate_radius_source};
         validate_shell_options(recipe.options)?;
         let (doc, body_source) = reference_identity(&recipe.body, 4, "shell")?;
         validate_radius_source(recipe.thickness, "shell thickness")?;
-        let (openings, open_srcs) = validate_topology_keys(
-            doc,
-            body_source,
-            recipe.openings,
-            1,
-            "opening face",
-            "shell",
-        )?;
-        let (face_thicknesses, ov_srcs) =
-            validate_overrides(doc, body_source, &openings, recipe.face_thicknesses)?;
-        let sources: BTreeSet<_> = open_srcs.into_iter().chain(ov_srcs).collect();
-        recipe.openings = openings;
-        recipe.face_thicknesses = face_thicknesses;
+        let sources = validate_shell_faces(doc, body_source, &mut recipe)?;
         recipe.version = if recipe.options.is_default() { 1 } else { 2 };
         Ok(Self {
             recipe,
             body_source,
-            sources: sources.into_iter().collect(),
+            sources,
         })
     }
 
@@ -324,4 +312,25 @@ fn validate_overrides(
     }
     overrides.sort_by(|left, right| left.face.cmp(&right.face));
     Ok((overrides, sources.into_iter().collect()))
+}
+
+fn validate_shell_faces(
+    doc: crate::identity::DocumentGuid,
+    body_source: FeatureId,
+    recipe: &mut ShellRecipe,
+) -> Result<Vec<FeatureId>, String> {
+    let openings = std::mem::take(&mut recipe.openings);
+    let (openings, open_srcs) = super::fillet::validate_topology_keys(
+        doc,
+        body_source,
+        openings,
+        1,
+        "opening face",
+        "shell",
+    )?;
+    let overrides = std::mem::take(&mut recipe.face_thicknesses);
+    let (ov, ov_srcs) = validate_overrides(doc, body_source, &openings, overrides)?;
+    let sources: BTreeSet<_> = open_srcs.into_iter().chain(ov_srcs).collect();
+    (recipe.openings, recipe.face_thicknesses) = (openings, ov);
+    Ok(sources.into_iter().collect())
 }

@@ -56,20 +56,32 @@ fn build_bend_recipe(
 ) -> Result<BendPartRecipe, DomainError> {
     let sketch = sketch_at_index(doc, index_arg(v, "sketchIndex")?)?;
     let method = named_arg(v, "bendType", METHODS, SUBJECT)?;
-    let [radius_cm, angle_rad, arc_length_cm] = sizes(doc, v, method)?;
-    Ok(BendPartRecipe {
+    let sizes = sizes(doc, v, method)?;
+    let body = sole_solid_key(doc, eval, SUBJECT)?;
+    let line_entity = bend_line(doc, sketch, v)?;
+    let mut recipe = assemble_bend_recipe((body, sketch, line_entity), method, sizes);
+    recipe.direction = bend_direction(v)?;
+    Ok(recipe)
+}
+
+fn assemble_bend_recipe(
+    (body, sketch, line_entity): (Vec<u8>, DocumentSketchId, SketchEntityId),
+    method: BendMethod,
+    [radius_cm, angle_rad, arc_length_cm]: [f64; 3],
+) -> BendPartRecipe {
+    BendPartRecipe {
         version: 1,
-        body: sole_solid_key(doc, eval, SUBJECT)?,
+        body,
         sketch,
-        line_entity: bend_line(doc, sketch, v)?,
+        line_entity,
         method,
         radius_cm,
         angle_rad,
         arc_length_cm,
         side: BendSide::default(),
-        direction: bend_direction(v)?,
+        direction: BendDirection::Up,
         bend_minimum: true,
-    })
+    }
 }
 
 fn bend_direction(v: &Value) -> Result<BendDirection, DomainError> {

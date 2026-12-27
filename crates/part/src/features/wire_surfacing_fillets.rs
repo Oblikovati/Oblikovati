@@ -56,30 +56,24 @@ fn resolve_set_surface(
     resolve_surface_input(doc, eval, first, label)
 }
 
+type FilletParams = (
+    SurfaceFilletMode,
+    f64,
+    f64,
+    crate::surfacing::ContinuityOrder,
+    FilletTrimType,
+);
+
 fn parse_fillet_params(
     doc: &PartDocument,
     args: &SurfaceFillet,
-) -> Result<
-    (
-        SurfaceFilletMode,
-        f64,
-        f64,
-        crate::surfacing::ContinuityOrder,
-        FilletTrimType,
-    ),
-    DomainError,
-> {
+) -> Result<FilletParams, DomainError> {
     let mode = parse_section_mode(&args.section_mode)?;
     let radius = parse_fillet_radius(doc, args, mode)?;
     let form = eval_scalar_expr_or(doc, &args.form_factor, 1.0, "surfaceFillet.formFactor")?;
     let continuity = parse_continuity_str(&args.continuity, "surfaceFillet.continuity")?;
-    Ok((
-        mode,
-        radius,
-        form,
-        continuity,
-        parse_trim_type(&args.trim_type)?,
-    ))
+    let trim = parse_trim_type(&args.trim_type)?;
+    Ok((mode, radius, form, continuity, trim))
 }
 
 fn build_fillet_spec(
@@ -88,8 +82,17 @@ fn build_fillet_spec(
     surface_a: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
     surface_b: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
 ) -> Result<SurfaceFilletSpec, DomainError> {
-    let (mode, radius, form_factor, continuity, trim_type) = parse_fillet_params(doc, args)?;
-    Ok(SurfaceFilletSpec {
+    let params = parse_fillet_params(doc, args)?;
+    Ok(assemble_fillet_spec(args, surface_a, surface_b, params))
+}
+
+fn assemble_fillet_spec(
+    args: &SurfaceFillet,
+    surface_a: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
+    surface_b: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
+    (mode, radius, form_factor, continuity, trim_type): FilletParams,
+) -> SurfaceFilletSpec {
+    SurfaceFilletSpec {
         surface_a,
         surface_b,
         mode,
@@ -101,7 +104,7 @@ fn build_fillet_spec(
         flip_normal_a: args.flip_normal_a,
         flip_normal_b: args.flip_normal_b,
         u_samples: 9,
-    })
+    }
 }
 
 fn parse_fillet_radius(

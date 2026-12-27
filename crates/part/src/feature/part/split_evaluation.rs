@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Part Modify Split features (face splits and multi-body solid splits, #3918).
-use super::{
-    PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot,
-    body_resolution::resolve_body_slot,
-};
+use super::{PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot};
 use crate::{
     document_sketch::DocumentSketchId,
     feature::{
@@ -28,56 +25,46 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         feature: FeatureId,
         definition: &SplitDefinition,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let slot = resolve_body_slot(
-            &self.bodies,
-            &self.body_lineage,
-            backend,
-            definition.body_source(),
-            definition.body(),
-        )
-        .map_err(PartFeatureFailure::BodyReference)?;
+        let slot = self.resolve_slot(backend, definition.body_source(), definition.body())?;
         let tool = self
             .resolve_split_tool(snapshot, backend, definition.tool())
             .map_err(PartFeatureFailure::SplitInput)?;
-        let target = match definition.target() {
-            SplitTarget::AllFaces { .. } => ResolvedSplitTarget::AllFaces,
-            SplitTarget::Faces { faces, .. } => ResolvedSplitTarget::Faces(faces.clone()),
-            SplitTarget::Solid { .. } => ResolvedSplitTarget::Solid,
-        };
-        let input = ResolvedSplit {
-            mode: definition.mode(),
-            tool,
-            target,
-            keep_side: definition.keep_side(),
-        };
-        let body = self.bodies.get(&slot).ok_or_else(|| {
-            PartFeatureFailure::BodyReference(format!(
-                "split body slot {slot:?}: expected a current body"
-            ))
-        })?;
-        let mut results = backend.evaluate_split(feature, body, input)?;
-        let expected_count = match (definition.mode(), definition.keep_side()) {
-            (SplitMode::Solid, SplitKeepSide::Both) => 2,
-            _ => 1,
-        };
-        if results.len() != expected_count {
-            return Err(PartFeatureFailure::SplitInput(format!(
-                "split outputs {}: expected {expected_count} bodies",
-                results.len()
-            )));
+        let input = build_resolved_split(definition, tool);
+        let body = self.require_body(slot, "split body slot")?;
+        let results = backend.evaluate_split(feature, body, input)?;
+        self.commit_split_results(backend, slot, feature, definition, results)
+    }
+
+    fn commit_split_results(
+        &mut self,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
+        slot: BodySlot,
+        feature: FeatureId,
+        definition: &SplitDefinition,
+        mut results: Vec<crate::kernel::NamedSolid>,
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+        let expected = expected_split_count(definition);
+        if results.len() != expected {
+            return Err(split_count_err(results.len(), expected));
         }
-        if expected_count == 1 {
-            let result = results.remove(0);
-            backend
-                .verify_body_reference(&result, definition.body())
-                .map_err(PartFeatureFailure::BodyReference)?;
-            self.commit_replaced_body(slot, feature, result)?;
-            return Ok(());
+        if expected == 1 {
+            let body = results.remove(0);
+            let key = definition.body();
+            return self.verify_and_commit_replaced(backend, slot, feature, key, body);
         }
+        self.commit_two_split_bodies(slot, feature, results)
+    }
+
+    fn commit_two_split_bodies(
+        &mut self,
+        slot: BodySlot,
+        feature: FeatureId,
+        results: Vec<crate::kernel::NamedSolid>,
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let slots: Vec<_> = (0..results.len())
-            .map(|index| BodySlot {
+            .map(|i| BodySlot {
                 feature,
-                output: index as u32,
+                output: i as u32,
             })
             .collect();
         let slot_set: BTreeSet<_> = slots.iter().copied().collect();
@@ -115,49 +102,100 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         sketch_id: DocumentSketchId,
         entity: SketchEntityId,
     ) -> Result<ResolvedSplitCurve, String> {
-        let resolved =
-            self.resolve_converged_sketch_with_face(snapshot, backend, sketch_id, "split")?;
-        let geometry = resolved.sketch.geometry();
-        let plane = resolved.plane;
-        if let Ok(line) = geometry.line(entity) {
+        let r = self.resolve_converged_sketch_with_face(snapshot, backend, sketch_id, "split")?;
+        let (geo, plane) = (r.sketch.geometry(), r.plane);
+        if let Ok(line) = geo.line(entity) {
             let (start, end, plane_normal) =
-                Self::resolve_sketch_line_3d(geometry, plane, line.endpoints)?;
+                Self::resolve_sketch_line_3d(geo, plane, line.endpoints)?;
             return Ok(ResolvedSplitCurve::Line {
                 start,
                 end,
                 plane_normal,
             });
         }
-        if let Ok(arc) = geometry.arc(entity) {
-            let c = geometry
-                .point(arc.center)
-                .map_err(|cause| cause.to_string())?;
-            let s = geometry
-                .point(arc.start)
-                .map_err(|cause| cause.to_string())?;
-            let e = geometry.point(arc.end).map_err(|cause| cause.to_string())?;
-            return Ok(ResolvedSplitCurve::Arc {
-                center: plane.to_model(c.position).map_err(|e| e.to_string())?,
-                start: plane.to_model(s.position).map_err(|e| e.to_string())?,
-                end: plane.to_model(e.position).map_err(|e| e.to_string())?,
-                counter_clockwise: arc.counter_clockwise,
-                plane,
-            });
-        }
-        if let Ok(circle) = geometry.circle(entity) {
-            let c = geometry
-                .point(circle.center)
-                .map_err(|cause| cause.to_string())?;
-            return Ok(ResolvedSplitCurve::Circle {
-                center: plane.to_model(c.position).map_err(|e| e.to_string())?,
-                radius: circle.radius,
-                plane,
-            });
-        }
-        Err(format!(
-            "split sketch {sketch_id:?}, entity {entity:?}: expected a line, arc, or circle"
-        ))
+        resolve_split_arc_or_circle(geo, plane, sketch_id, entity)
     }
+}
+
+fn split_count_err(
+    actual: usize,
+    expected: usize,
+) -> PartFeatureFailure<crate::kernel::EvaluationFailure> {
+    PartFeatureFailure::SplitInput(format!(
+        "split outputs {actual}: expected {expected} bodies"
+    ))
+}
+
+fn expected_split_count(definition: &SplitDefinition) -> usize {
+    match (definition.mode(), definition.keep_side()) {
+        (SplitMode::Solid, SplitKeepSide::Both) => 2,
+        _ => 1,
+    }
+}
+
+fn resolve_split_arc_or_circle(
+    geometry: &crate::sketch::Sketch2D,
+    plane: SketchPlane,
+    sketch_id: DocumentSketchId,
+    entity: SketchEntityId,
+) -> Result<ResolvedSplitCurve, String> {
+    if let Ok(arc) = geometry.arc(entity) {
+        let pts = [arc.center, arc.start, arc.end];
+        return resolve_split_arc(geometry, plane, pts, arc.counter_clockwise);
+    }
+    if let Ok(c) = geometry.circle(entity) {
+        return resolve_split_circle(geometry, plane, c.center, c.radius);
+    }
+    Err(format!(
+        "split sketch {sketch_id:?}, entity {entity:?}: expected a line, arc, or circle"
+    ))
+}
+
+fn build_resolved_split(definition: &SplitDefinition, tool: ResolvedSplitTool) -> ResolvedSplit {
+    let target = match definition.target() {
+        SplitTarget::AllFaces { .. } => ResolvedSplitTarget::AllFaces,
+        SplitTarget::Faces { faces, .. } => ResolvedSplitTarget::Faces(faces.clone()),
+        SplitTarget::Solid { .. } => ResolvedSplitTarget::Solid,
+    };
+    ResolvedSplit {
+        mode: definition.mode(),
+        tool,
+        target,
+        keep_side: definition.keep_side(),
+    }
+}
+
+fn resolve_split_arc(
+    geometry: &crate::sketch::Sketch2D,
+    plane: SketchPlane,
+    [center, start, end]: [SketchEntityId; 3],
+    counter_clockwise: bool,
+) -> Result<ResolvedSplitCurve, String> {
+    let pt = |id| {
+        let p = geometry.point(id).map_err(|c| c.to_string())?.position;
+        plane.to_model(p).map_err(|e| e.to_string())
+    };
+    Ok(ResolvedSplitCurve::Arc {
+        center: pt(center)?,
+        start: pt(start)?,
+        end: pt(end)?,
+        counter_clockwise,
+        plane,
+    })
+}
+
+fn resolve_split_circle(
+    geometry: &crate::sketch::Sketch2D,
+    plane: SketchPlane,
+    center: SketchEntityId,
+    radius: f64,
+) -> Result<ResolvedSplitCurve, String> {
+    let p = geometry.point(center).map_err(|c| c.to_string())?.position;
+    Ok(ResolvedSplitCurve::Circle {
+        center: plane.to_model(p).map_err(|e| e.to_string())?,
+        radius,
+        plane,
+    })
 }
 
 fn origin_plane(plane: HoleOriginPlane) -> SketchPlane {

@@ -57,9 +57,16 @@ impl<Body, Failure: Clone> PartFeatureEvaluation<Body, Failure> {
         let bodies = self
             .bodies
             .iter()
-            .map(|(id, body)| capture(id.feature, body).map(|body| (*id, body)))
+            .map(|(id, body)| capture(id.feature, body).map(|b| (*id, b)))
             .collect::<Result<_, _>>()?;
-        Ok(PartFeatureEvaluation {
+        Ok(self.with_mapped_bodies(bodies))
+    }
+
+    fn with_mapped_bodies<Mapped>(
+        &self,
+        bodies: std::collections::BTreeMap<super::body_lineage::BodySlot, Mapped>,
+    ) -> PartFeatureEvaluation<Mapped, Failure> {
+        PartFeatureEvaluation {
             datums: self.datums.clone(),
             bodies,
             body_lineage: self.body_lineage.clone(),
@@ -69,7 +76,7 @@ impl<Body, Failure: Clone> PartFeatureEvaluation<Body, Failure> {
             health: self.health.clone(),
             perf: self.perf.clone(),
             source: self.source.clone(),
-        })
+        }
     }
 }
 
@@ -96,58 +103,69 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         candidate: &DocumentSnapshot,
         backend: &mut PartKernelEvaluator<'_>,
     ) -> Result<BorrowedPartReplay<'a, NamedSolid, EvaluationFailure>, String> {
+        let range = self.validate_candidate_tail_range(candidate)?;
+        self.replay_tail(candidate, backend, range)
+    }
+
+    fn validate_candidate_tail_range(
+        &self,
+        candidate: &DocumentSnapshot,
+    ) -> Result<FeatureReplayRange, String> {
         let source = self
             .source
             .as_deref()
             .ok_or("part prefix: expected its source recipe")?;
         let expected = self.health.len();
-        let range = candidate
-            .part_replay_range()
-            .map_err(|error| error.to_string())?;
-        let changed = source
-            .part_replay_change(candidate)
-            .ok_or("part prefix: expected a changed tail")?;
-        if changed.start != expected || expected > range.end {
-            return Err(format!(
-                "part prefix {expected}, change {changed:?}: expected an unchanged complete prefix"
-            ));
+        let end = candidate_replay_end(candidate)?;
+        let changed = changed_tail_range(source, candidate)?;
+        if changed.start != expected || expected > end {
+            return Err(prefix_mismatch_err(expected, changed));
         }
-        self.replay_tail(
-            candidate,
-            backend,
-            FeatureReplayRange {
-                start: expected,
-                end: range.end,
-            },
-        )
+        Ok(FeatureReplayRange {
+            start: expected,
+            end,
+        })
     }
+
     pub(super) fn replay_tail<'a>(
         &'a self,
         candidate: &DocumentSnapshot,
         backend: &mut PartKernelEvaluator<'_>,
         range: FeatureReplayRange,
     ) -> Result<BorrowedPartReplay<'a, NamedSolid, EvaluationFailure>, String> {
-        let sequence =
+        let seq =
             super::body_dependencies::with_replacement_reads(candidate.effective_work_geometry())
-                .map_err(|error| error.to_string())?;
-        let mut controller = FeatureReplayController::new_with_parameters(
-            &sequence,
+                .map_err(|e| e.to_string())?;
+        let mut ctrl = FeatureReplayController::new_with_parameters(
+            &seq,
             range,
             self.health.clone(),
             &candidate.parameters,
         )
-        .map_err(|error| error.to_string())?;
-        let mut result = self.clone_prefix();
-        let mut candidate = Cow::Borrowed(candidate);
-        result
-            .replay(&mut candidate, backend, &mut controller, None, &mut || {
-                false
-            })
-            .map_err(|error| error.to_string())?;
-        result.refresh_sketch_references(&candidate, backend);
-        result.health = controller.finish().map_err(|error| error.to_string())?;
-        result.source = Some(std::sync::Arc::new(candidate.as_ref().clone()));
+        .map_err(|e| e.to_string())?;
+        let mut result = self.run_tail_replay(candidate, backend, &mut ctrl)?;
+        result.health = ctrl.finish().map_err(|e| e.to_string())?;
         Ok(BorrowedPartReplay(result, std::marker::PhantomData))
+    }
+
+    fn run_tail_replay(
+        &self,
+        candidate: &DocumentSnapshot,
+        backend: &mut PartKernelEvaluator<'_>,
+        ctrl: &mut FeatureReplayController<
+            '_,
+            super::PartFeatureDefinition,
+            super::PartFeatureFailure<EvaluationFailure>,
+        >,
+    ) -> Result<Self, String> {
+        let mut result = self.clone_prefix();
+        let mut cow = Cow::Borrowed(candidate);
+        result
+            .replay(&mut cow, backend, ctrl, None, &mut || false)
+            .map_err(|e| e.to_string())?;
+        result.refresh_sketch_references(&cow, backend);
+        result.source = Some(std::sync::Arc::new(cow.as_ref().clone()));
+        Ok(result)
     }
     fn clone_prefix(&self) -> Self {
         Self {
@@ -162,4 +180,24 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
             source: None,
         }
     }
+}
+
+fn prefix_mismatch_err(expected: usize, changed: FeatureReplayRange) -> String {
+    format!("part prefix {expected}, change {changed:?}: expected an unchanged complete prefix")
+}
+
+fn candidate_replay_end(candidate: &DocumentSnapshot) -> Result<usize, String> {
+    candidate
+        .part_replay_range()
+        .map(|range| range.end)
+        .map_err(|e| e.to_string())
+}
+
+fn changed_tail_range(
+    source: &DocumentSnapshot,
+    candidate: &DocumentSnapshot,
+) -> Result<FeatureReplayRange, String> {
+    source
+        .part_replay_change(candidate)
+        .ok_or_else(|| "part prefix: expected a changed tail".into())
 }

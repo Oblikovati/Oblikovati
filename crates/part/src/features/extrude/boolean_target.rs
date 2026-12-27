@@ -35,17 +35,23 @@ fn apply_resolved_boolean_scope(
 ) -> Result<SketchPrismDefinition, DomainError> {
     if let Some(target_bodies) = raw.get("targetBodies").filter(|v| !v.is_null()) {
         let keys = resolve_target_bodies_array(doc, eval, raw, target_bodies)?;
-        return prism
-            .with_boolean_targets(op, keys)
-            .map_err(|e| wire_err("extrude boolean", e));
+        return with_boolean_targets(prism, op, keys);
     }
     if has_explicit_body_target(raw) {
         let key = resolve_explicit_body_key(doc, eval, raw)?;
-        return prism
-            .with_boolean_target(op, key)
-            .map_err(|e| wire_err("extrude boolean", e));
+        return with_boolean_targets(prism, op, vec![key]);
     }
     apply_implicit_boolean_scope(doc, eval, prism, op)
+}
+
+fn with_boolean_targets(
+    prism: SketchPrismDefinition,
+    op: PrismBoolean,
+    keys: Vec<Vec<u8>>,
+) -> Result<SketchPrismDefinition, DomainError> {
+    prism
+        .with_boolean_targets(op, keys)
+        .map_err(|e| wire_err("extrude boolean", e))
 }
 
 fn apply_implicit_boolean_scope(

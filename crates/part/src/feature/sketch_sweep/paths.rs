@@ -59,20 +59,22 @@ pub fn resolve_sweep_path_by_index(
         SketchSweepError::Definition(format!("pathSketchIndex {path_sketch_index}: {cause}"))
     })?;
     if let Ok(sketch) = sketches.get(id) {
-        return select_chain(
-            id,
-            planar_sweep_paths(sketch.geometry()),
-            path_index,
-            "planar",
-        );
+        let paths = planar_sweep_paths(sketch.geometry());
+        return select_chain(id, paths, path_index, "planar");
     }
-    let paths: Vec<_> = sketches
+    select_chain(id, spatial_paths_for_id(sketches, id), path_index, "3D")
+}
+
+fn spatial_paths_for_id(
+    sketches: &crate::document_sketch::DocumentSketches,
+    id: DocumentSketchId,
+) -> Vec<Vec<SketchDirectedCurve>> {
+    sketches
         .spatial_sketches()
         .iter()
         .filter(|s| s.id() == id)
         .flat_map(spatial_sweep_paths)
-        .collect();
-    select_chain(id, paths, path_index, "3D")
+        .collect()
 }
 
 fn select_chain(

@@ -52,15 +52,7 @@ fn ruled_rail_op(
     direction: [f64; 3],
     spec: &RuledSpec,
 ) -> Result<SurfacingOperation, DomainError> {
-    let dist = if spec.flip {
-        -spec.distance
-    } else {
-        spec.distance
-    };
-    let start = profile.control_points[0];
-    let end = vec3::add(start, vec3::scale(direction, dist));
-    let rail = NurbsCurve3D::from_cvs(1, vec![start, end], None)
-        .map_err(|c| wire_err(KIND_RULED_SURFACE, c))?;
+    let rail = ruled_linear_rail(profile.control_points[0], direction, spec)?;
     Ok(SurfacingOperation::Rail {
         profile,
         rail_1: rail,
@@ -69,6 +61,20 @@ fn ruled_rail_op(
         continuity: None,
         parallel: true,
     })
+}
+
+fn ruled_linear_rail(
+    start: [f64; 3],
+    direction: [f64; 3],
+    spec: &RuledSpec,
+) -> Result<NurbsCurve3D, DomainError> {
+    let dist = if spec.flip {
+        -spec.distance
+    } else {
+        spec.distance
+    };
+    let end = vec3::add(start, vec3::scale(direction, dist));
+    NurbsCurve3D::from_cvs(1, vec![start, end], None).map_err(|c| wire_err(KIND_RULED_SURFACE, c))
 }
 
 /// The sketch, and the curve that `curve` selects or all curves of the profile.

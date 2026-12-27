@@ -140,6 +140,21 @@ impl BodyLineageIndex {
         feature: FeatureId,
         slots: BTreeSet<BodySlot>,
     ) -> Result<(), String> {
+        self.validate_new_outputs(feature, &slots)?;
+        let grouped = slots.len() > 1;
+        let outputs = ProducerOutputs {
+            grouped,
+            slots: OutputSlots::from_set(slots),
+        };
+        std::sync::Arc::make_mut(&mut self.owners).insert(feature, outputs);
+        Ok(())
+    }
+
+    fn validate_new_outputs(
+        &self,
+        feature: FeatureId,
+        slots: &BTreeSet<BodySlot>,
+    ) -> Result<(), String> {
         if self.owners.contains_key(&feature)
             || slots.is_empty()
             || slots.iter().any(|slot| slot.feature != feature)
@@ -148,14 +163,6 @@ impl BodyLineageIndex {
                 "body feature {feature:?}, slots {slots:?}: expected an unused producer and its own output slots"
             ));
         }
-        let grouped = slots.len() > 1;
-        std::sync::Arc::make_mut(&mut self.owners).insert(
-            feature,
-            ProducerOutputs {
-                grouped,
-                slots: OutputSlots::from_set(slots),
-            },
-        );
         Ok(())
     }
     pub(super) fn has_grouped_outputs(&self, source: FeatureId) -> bool {
@@ -207,18 +214,7 @@ impl BodyLineageIndex {
         next: FeatureId,
         slots: BTreeSet<BodySlot>,
     ) -> Result<(), String> {
-        if self.owners.contains_key(&next)
-            || slots.is_empty()
-            || slots.iter().any(|slot| slot.feature != next)
-            || !self
-                .owners
-                .values()
-                .any(|owners| owners.slots.contains(&current))
-        {
-            return Err(format!(
-                "body replacement {current:?} -> {next:?} ({slots:?}): expected a live source and unused multi-output target"
-            ));
-        }
+        self.validate_replace_outputs(current, next, &slots)?;
         self.register_outputs(next, slots.clone())?;
         let grouped = slots.len() > 1;
         for (owner, outputs) in std::sync::Arc::make_mut(&mut self.owners) {
@@ -226,6 +222,22 @@ impl BodyLineageIndex {
                 outputs.slots.extend_from_set(&slots);
                 outputs.grouped |= grouped || outputs.slots.len() > 1;
             }
+        }
+        Ok(())
+    }
+
+    fn validate_replace_outputs(
+        &self,
+        current: BodySlot,
+        next: FeatureId,
+        slots: &BTreeSet<BodySlot>,
+    ) -> Result<(), String> {
+        if self.validate_new_outputs(next, slots).is_err()
+            || !self.owners.values().any(|o| o.slots.contains(&current))
+        {
+            return Err(format!(
+                "body replacement {current:?} -> {next:?} ({slots:?}): expected a live source and unused multi-output target"
+            ));
         }
         Ok(())
     }

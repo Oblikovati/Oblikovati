@@ -77,6 +77,16 @@ impl SketchRevolveDefinition {
         Ok((primary, secondary))
     }
 
+    fn resolve_thin_feature(
+        &self,
+        snapshot: &DocumentSnapshot,
+    ) -> Result<Option<ResolvedThinFeature>, SketchRevolveError> {
+        self.thin_feature
+            .map(|spec| spec.resolve(&snapshot.parameters))
+            .transpose()
+            .map_err(|c| self.decline(SketchRevolveCause::Definition(c)))
+    }
+
     fn resolve_on_sketch<'a>(
         &'a self,
         snapshot: &'a DocumentSnapshot,
@@ -85,12 +95,18 @@ impl SketchRevolveDefinition {
         let axis =
             current_axis(sketch.sketch.geometry(), self.axis).map_err(|c| self.decline(c))?;
         let (angle, second_angle) = self.resolve_angles(snapshot)?;
-        let thin_feature = self
-            .thin_feature
-            .map(|spec| spec.resolve(&snapshot.parameters))
-            .transpose()
-            .map_err(|c| self.decline(SketchRevolveCause::Definition(c)))?;
-        Ok(ResolvedSketchRevolve {
+        let thin_feature = self.resolve_thin_feature(snapshot)?;
+        Ok(self.build_resolved(sketch, axis, (angle, second_angle), thin_feature))
+    }
+
+    fn build_resolved<'a>(
+        &'a self,
+        sketch: ResolvedDocumentSketch<'a>,
+        axis: [[f64; 2]; 2],
+        (angle, second_angle): (f64, Option<f64>),
+        thin_feature: Option<ResolvedThinFeature>,
+    ) -> ResolvedSketchRevolve<'a> {
+        ResolvedSketchRevolve {
             sketch,
             selection: &self.selection,
             axis,
@@ -100,7 +116,7 @@ impl SketchRevolveDefinition {
             direction: self.direction,
             surface: self.surface,
             thin_feature,
-        })
+        }
     }
 
     fn collect_own_read_keys(&self, keys: &mut std::collections::BTreeSet<FeatureReadKey>) {

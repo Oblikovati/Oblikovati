@@ -190,10 +190,8 @@ impl SketchSweepDefinition {
         path: Vec<SketchDirectedCurve>,
     ) -> Result<Self, SketchSweepError> {
         Self::from_recipe(default_sweep_recipe(
-            profile_sketch,
-            profile,
-            path_sketch,
-            path,
+            (profile_sketch, profile),
+            (path_sketch, path),
         ))
     }
 
@@ -375,10 +373,8 @@ impl SketchSweepDefinition {
 }
 
 fn default_sweep_recipe(
-    profile_sketch: DocumentSketchId,
-    profile: SketchPrismSelection,
-    path_sketch: DocumentSketchId,
-    path: Vec<SketchDirectedCurve>,
+    (profile_sketch, profile): (DocumentSketchId, SketchPrismSelection),
+    (path_sketch, path): (DocumentSketchId, Vec<SketchDirectedCurve>),
 ) -> SketchSweepRecipe {
     SketchSweepRecipe {
         version: VERSION,

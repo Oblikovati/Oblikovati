@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate Part Pattern Circular Pattern features (extrusion and non-extrusion features, #3918).
 use super::{
-    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureFailure,
-    body_lineage::BodySlot,
-    body_resolution::{resolve_body_face, resolve_body_face_slot, resolve_body_slot},
+    PartFeatureDefinition, PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot,
+    body_resolution::resolve_body_face_slot, pattern_tool_sources::ToolPatternEvalRequest,
 };
 use crate::{
     feature::{
@@ -18,17 +17,22 @@ use crate::{
             ExtrusionPatternOccurrence, PatternPrismSource, ResolvedPatternBoundary,
         },
         rectangular_pattern::PatternBoundaryInclusion,
-        work_geometry::DatumFaceResolver,
+        sketch_prism::{SketchPrismDefinition, SketchPrismTarget},
         work_plane::WorkPlaneFaceReference,
     },
     history::DocumentSnapshot,
+    kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator},
 };
 
-/// The plane of an emboss gives a point to follow the circle; the other sources have no such point.
+type EvalFail = PartFeatureFailure<EvaluationFailure>;
+type PatternPrismSources<'a> = (BodySlot, Vec<&'a [u8]>, Vec<PatternPrismSource<'a>>);
+type AuthoredPartFeature = crate::feature::AuthoredFeature<PartFeatureDefinition>;
+type CircularResolved = (Option<[f64; 3]>, Vec<ExtrusionPatternOccurrence>);
+
 fn require_base_point(
     orientation: CircularPatternOrientation,
     base_point: Option<[f64; 3]>,
-) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+) -> Result<(), EvalFail> {
     match (orientation, base_point) {
         (CircularPatternOrientation::Fixed, None) => Err(PartFeatureFailure::Unsupported(
             "Edit circular pattern failed: Fixed orientation without a Base Point; expected a \
@@ -39,7 +43,6 @@ fn require_base_point(
     }
 }
 
-/// With a fixed orientation, an occurrence follows the circle of the base point and does not turn.
 fn in_direction(
     orientation: CircularPatternOrientation,
     base_point: Option<[f64; 3]>,
@@ -53,11 +56,7 @@ fn in_direction(
     occurrences
 }
 
-/// The optimized method copies the result of the source on one face, and this kernel has no such
-/// copy. Without a refusal the user would think that the pattern uses it.
-fn require_available(
-    method: CircularPatternComputeMethod,
-) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+fn require_available(method: CircularPatternComputeMethod) -> Result<(), EvalFail> {
     match method {
         CircularPatternComputeMethod::Optimized => Err(PartFeatureFailure::Unsupported(
             "Edit circular pattern failed: the Optimized creation method is not available; \
@@ -68,110 +67,103 @@ fn require_available(
     }
 }
 
-type PatternPrismSources<'a> = (BodySlot, Vec<&'a [u8]>, Vec<PatternPrismSource<'a>>);
-
-impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
+impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
     pub(super) fn evaluate_circular_pattern(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
+        backend: &mut PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &CircularPatternDefinition,
-    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+    ) -> Result<(), EvalFail> {
+        let recipe = definition.recipe();
+        require_available(recipe.compute_method)?;
+        let (base, occ) = self.resolve_circular_occurrences(snapshot, backend, definition)?;
+        self.trace_occurrences(backend, (feature, &recipe.sources), &occ, None);
+        self.dispatch_circular_pattern(snapshot, backend, feature, definition, (base, occ))
+    }
+
+    fn resolve_circular_occurrences(
+        &self,
+        snapshot: &DocumentSnapshot,
+        backend: &PartKernelEvaluator<'_>,
+        definition: &CircularPatternDefinition,
+    ) -> Result<CircularResolved, EvalFail> {
         let axis = self.resolve_circular_axis(definition)?;
-        let occurrences = definition
+        let raw = definition
             .occurrences_on_axis(&snapshot.parameters, axis)
             .map_err(PartFeatureFailure::Unsupported)?;
         let recipe = definition.recipe();
-        require_available(recipe.compute_method)?;
-        let occurrences = self.occurrences_in_extents(backend, recipe, occurrences)?;
-        let base_point = self.resolve_circular_point(recipe.base_point)?;
-        let occurrences = in_direction(recipe.orientation, base_point, occurrences);
-        self.trace_occurrences(backend, (feature, &recipe.sources), &occurrences, None);
-        let first_id = *recipe.sources.first().ok_or_else(|| {
-            PartFeatureFailure::Unsupported(
-                "circular pattern: expected at least one source feature".into(),
-            )
-        })?;
-        let first = snapshot
-            .work_geometry
-            .get(first_id)
-            .map_err(|cause| PartFeatureFailure::Unsupported(cause.to_string()))?;
-        if all_sources_match(snapshot, &recipe.sources, |d| {
-            matches!(d, PartFeatureDefinition::SketchPrism(_))
-        }) {
-            require_base_point(recipe.orientation, base_point)?;
-            return self.evaluate_circular_prisms(
-                snapshot,
-                backend,
-                feature,
-                definition,
-                &occurrences,
-            );
-        }
-        if all_sources_match(
-            snapshot,
-            &recipe.sources,
-            super::pattern_tool_sources::is_tool_pattern_source,
-        ) {
-            require_base_point(recipe.orientation, base_point)?;
-            return self.evaluate_tool_pattern_sources(
-                snapshot,
-                backend,
-                super::pattern_tool_sources::ToolPatternEvalRequest {
-                    feature,
-                    source_ids: &recipe.sources,
-                    occurrences: &occurrences,
-                    boundary: None,
-                    solid_mode: false,
-                },
-            );
-        }
-        if recipe.sources.len() != 1 {
-            return Err(PartFeatureFailure::Unsupported(
-                "circular pattern non-extrusion features: expected a single source feature".into(),
-            ));
-        }
-        let (key, body_source, kind) =
-            self.resolve_circular_target(snapshot, first_id, first.definition())?;
-        let slot = resolve_body_slot(&self.bodies, &self.body_lineage, backend, body_source, key)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        let input = ResolvedCircularPatternFeature {
-            orientation: recipe.orientation,
-            base_point,
-            occurrences,
-            target: kind,
-        };
-        let body = self.bodies.get(&slot).ok_or_else(|| {
-            PartFeatureFailure::BodyReference(format!(
-                "circular pattern target slot {slot:?}: expected an active body"
-            ))
-        })?;
-        let result = backend.evaluate_circular_pattern_feature(feature, body, input)?;
-        backend
-            .verify_body_reference(&result, key)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.commit_replaced_body(slot, feature, result)
+        let in_extents = self.occurrences_in_extents(backend, recipe, raw)?;
+        let base = self.resolve_circular_point(recipe.base_point)?;
+        Ok((base, in_direction(recipe.orientation, base, in_extents)))
     }
 
-    /// Leave out the occurrences that are not inside the boundary face.
+    fn dispatch_circular_pattern(
+        &mut self,
+        snap: &DocumentSnapshot,
+        backend: &mut PartKernelEvaluator<'_>,
+        feat: FeatureId,
+        def: &CircularPatternDefinition,
+        (base, occ): CircularResolved,
+    ) -> Result<(), EvalFail> {
+        use CircularSourceGroup as G;
+        let (recipe, srcs) = (def.recipe(), &def.recipe().sources);
+        let group = classify_circular_sources(snap, srcs);
+        if !matches!(group, G::Single) {
+            require_base_point(recipe.orientation, base)?;
+        }
+        match group {
+            G::Prisms => self.evaluate_circular_prisms(snap, backend, feat, srcs, &occ),
+            G::Tools => self.evaluate_circular_tools(snap, backend, feat, srcs, &occ),
+            G::Single => self.evaluate_circular_single(snap, backend, feat, recipe, (base, occ)),
+        }
+    }
+
+    fn evaluate_circular_tools(
+        &mut self,
+        snapshot: &DocumentSnapshot,
+        backend: &mut PartKernelEvaluator<'_>,
+        feature: FeatureId,
+        source_ids: &[FeatureId],
+        occurrences: &[ExtrusionPatternOccurrence],
+    ) -> Result<(), EvalFail> {
+        let req = ToolPatternEvalRequest {
+            feature,
+            source_ids,
+            occurrences,
+            boundary: None,
+            solid_mode: false,
+        };
+        self.evaluate_tool_pattern_sources(snapshot, backend, req)
+    }
+
+    fn evaluate_circular_single(
+        &mut self,
+        snapshot: &DocumentSnapshot,
+        backend: &mut PartKernelEvaluator<'_>,
+        feature: FeatureId,
+        recipe: &CircularPatternRecipe,
+        (base_point, occurrences): CircularResolved,
+    ) -> Result<(), EvalFail> {
+        let (id, first) = require_single_circular_source(snapshot, &recipe.sources)?;
+        let (key, src, target) = self.resolve_circular_target(snapshot, id, first.definition())?;
+        let slot = self.resolve_slot(backend, src, key)?;
+        let body = self.require_body(slot, "circular pattern target slot")?;
+        let input = build_circular_input(recipe.orientation, base_point, occurrences, target);
+        let result = backend.evaluate_circular_pattern_feature(feature, body, input)?;
+        self.verify_and_commit_replaced(backend, slot, feature, key, result)
+    }
+
     fn occurrences_in_extents(
         &self,
-        backend: &crate::kernel::PartKernelEvaluator<'_>,
+        backend: &PartKernelEvaluator<'_>,
         recipe: &CircularPatternRecipe,
         occurrences: Vec<ExtrusionPatternOccurrence>,
-    ) -> Result<Vec<ExtrusionPatternOccurrence>, PartFeatureFailure<crate::kernel::EvaluationFailure>>
-    {
-        let extents = recipe.extents.as_ref();
-        let Some((extents, face)) =
-            extents.and_then(|extents| Some((extents, extents.boundary_face.clone()?)))
-        else {
+    ) -> Result<Vec<ExtrusionPatternOccurrence>, EvalFail> {
+        let Some((extents, face)) = extents_boundary_face(recipe) else {
             return Ok(occurrences);
         };
-        let reference = WorkPlaneFaceReference::new(face.clone())
-            .map_err(|cause| PartFeatureFailure::Unsupported(cause.to_string()))?;
-        let slot = resolve_body_face_slot(&self.bodies, &self.body_lineage, backend, &reference)
-            .map_err(PartFeatureFailure::BodyReference)?;
+        let slot = self.resolve_extents_face_slot(backend, &face)?;
         let base = self.resolve_circular_point(extents.occurrence_base)?;
         let boundary = circular_boundary(extents, face, base);
         let body = &self.bodies[&slot];
@@ -180,26 +172,27 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             .map_err(PartFeatureFailure::Unsupported)
     }
 
+    fn resolve_extents_face_slot(
+        &self,
+        backend: &PartKernelEvaluator<'_>,
+        face: &[u8],
+    ) -> Result<BodySlot, EvalFail> {
+        let r = WorkPlaneFaceReference::new(face.to_vec()).map_err(unsupported_err)?;
+        resolve_body_face_slot(&self.bodies, &self.body_lineage, backend, &r)
+            .map_err(PartFeatureFailure::BodyReference)
+    }
+
     fn resolve_circular_axis(
         &self,
         definition: &CircularPatternDefinition,
-    ) -> Result<ResolvedCircularAxis, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+    ) -> Result<ResolvedCircularAxis, EvalFail> {
         let recipe = definition.recipe();
         match recipe.axis_ref {
-            Some(CircularPatternAxisRef::Origin(origin)) => Ok(ResolvedCircularAxis {
+            Some(CircularPatternAxisRef::Origin(o)) => Ok(ResolvedCircularAxis {
                 origin: [0.0; 3],
-                direction: origin.direction(),
+                direction: o.direction(),
             }),
-            Some(CircularPatternAxisRef::WorkAxis(axis_id)) => {
-                let axis = self
-                    .datums
-                    .axis(axis_id)
-                    .map_err(|cause| PartFeatureFailure::Unsupported(cause.to_string()))?;
-                Ok(ResolvedCircularAxis {
-                    origin: axis.origin(),
-                    direction: axis.direction(),
-                })
-            }
+            Some(CircularPatternAxisRef::WorkAxis(id)) => self.resolve_circular_work_axis(id),
             Some(CircularPatternAxisRef::Custom { origin, direction }) => {
                 Ok(ResolvedCircularAxis { origin, direction })
             }
@@ -210,18 +203,29 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         }
     }
 
+    fn resolve_circular_work_axis(&self, id: FeatureId) -> Result<ResolvedCircularAxis, EvalFail> {
+        let axis = self
+            .datums
+            .axis(id)
+            .map_err(|c| PartFeatureFailure::Unsupported(c.to_string()))?;
+        Ok(ResolvedCircularAxis {
+            origin: axis.origin(),
+            direction: axis.direction(),
+        })
+    }
+
     fn resolve_circular_point(
         &self,
         point: Option<CircularPatternPointRef>,
-    ) -> Result<Option<[f64; 3]>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+    ) -> Result<Option<[f64; 3]>, EvalFail> {
         match point {
             None => Ok(None),
             Some(CircularPatternPointRef::OriginCenter) => Ok(Some([0.0, 0.0, 0.0])),
-            Some(CircularPatternPointRef::WorkPoint(point_id)) => self
+            Some(CircularPatternPointRef::WorkPoint(id)) => self
                 .datums
-                .point(point_id)
+                .point(id)
                 .map(Some)
-                .map_err(|cause| PartFeatureFailure::Unsupported(cause.to_string())),
+                .map_err(|c| PartFeatureFailure::Unsupported(c.to_string())),
             Some(CircularPatternPointRef::Custom(coords)) => Ok(Some(coords)),
         }
     }
@@ -229,101 +233,166 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
     fn evaluate_circular_prisms(
         &mut self,
         snapshot: &DocumentSnapshot,
-        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
+        backend: &mut PartKernelEvaluator<'_>,
         feature: FeatureId,
-        definition: &CircularPatternDefinition,
-        occurrences: &[ExtrusionPatternOccurrence],
-    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let recipe = definition.recipe();
-        let (slot, target_keys, sources) = self.resolve_pattern_prism_sources(
-            snapshot,
-            backend,
-            &recipe.sources,
-            "extrusion pattern",
-            "circular pattern",
-        )?;
-        let result = backend.evaluate_extrusion_pattern(
-            feature,
-            &self.bodies[&slot],
-            &sources,
-            occurrences,
-        )?;
-        for key in target_keys {
-            backend
-                .verify_body_reference(&result, key)
-                .map_err(PartFeatureFailure::BodyReference)?;
-        }
-        self.commit_replaced_body(slot, feature, result)
+        sources: &[FeatureId],
+        occ: &[ExtrusionPatternOccurrence],
+    ) -> Result<(), EvalFail> {
+        let labels = ("extrusion pattern", "circular pattern");
+        let (slot, keys, prisms) =
+            self.resolve_pattern_prism_sources(snapshot, backend, sources, labels.0, labels.1)?;
+        let res = backend.evaluate_extrusion_pattern(feature, &self.bodies[&slot], &prisms, occ)?;
+        verify_body_keys(backend, &res, &keys)?;
+        self.commit_replaced_body(slot, feature, res)
     }
 
     pub(super) fn resolve_pattern_prism_sources<'a>(
         &self,
         snapshot: &'a DocumentSnapshot,
-        backend: &crate::kernel::PartKernelEvaluator<'_>,
+        backend: &PartKernelEvaluator<'_>,
         source_ids: &[FeatureId],
         source_label: &str,
         pattern_label: &str,
-    ) -> Result<PatternPrismSources<'a>, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let mut slot: Option<BodySlot> = None;
-        let mut target_keys = Vec::with_capacity(source_ids.len());
-        let mut sources = Vec::with_capacity(source_ids.len());
-        let resolver = DatumFaceResolver {
-            datums: &self.datums,
-            resolve_face: &|reference: &WorkPlaneFaceReference| {
-                resolve_body_face(&self.bodies, &self.body_lineage, backend, reference)
-            },
-        };
-        for source in source_ids {
-            let authored = snapshot
-                .work_geometry
-                .get(*source)
-                .map_err(|cause| PartFeatureFailure::Unsupported(cause.to_string()))?;
-            let PartFeatureDefinition::SketchPrism(prism) = authored.definition() else {
-                return Err(PartFeatureFailure::Unsupported(format!(
-                    "{source_label} source {source:?}: expected an extrusion"
-                )));
-            };
-            let target = prism.boolean_target().ok_or_else(|| {
-                PartFeatureFailure::Unsupported(format!(
-                    "{source_label} source {source:?}: expected a Join or Cut extrusion"
-                ))
-            })?;
-            let current = resolve_body_slot(
-                &self.bodies,
-                &self.body_lineage,
-                backend,
-                target.source(),
-                target.key(),
-            )
-            .map_err(PartFeatureFailure::BodyReference)?;
-            if slot.is_some_and(|other| current != other)
-                || !self
-                    .body_lineage
-                    .candidates(*source)
-                    .any(|id| id == current)
-            {
-                return Err(PartFeatureFailure::BodyReference(format!(
-                    "{source_label} source {source:?}: expected a healthy source on the common current body"
-                )));
-            }
-            let body = &self.bodies[&current];
-            let input = prism
-                .resolve_with_datums(snapshot, &self.datums, &resolver, |p, direction| {
-                    backend.prism_through_all_span(body, p, direction)
-                })
-                .map_err(PartFeatureFailure::Inputs)?;
-            sources.push(PatternPrismSource {
-                source: *source,
-                prism: input,
-                operation: target.operation(),
-            });
-            target_keys.push(target.key());
-            slot = Some(current);
+    ) -> Result<PatternPrismSources<'a>, EvalFail> {
+        let (mut slot, mut keys, mut sources) = (None, Vec::new(), Vec::new());
+        for &src in source_ids {
+            let (k, item) =
+                self.resolve_one_prism_src(snapshot, backend, &mut slot, src, source_label)?;
+            keys.push(k);
+            sources.push(item);
         }
-        let slot = slot.ok_or_else(|| {
-            PartFeatureFailure::BodyReference(format!("{pattern_label}: expected a source body"))
-        })?;
-        Ok((slot, target_keys, sources))
+        let slot = slot.ok_or_else(|| missing_pattern_body(pattern_label))?;
+        Ok((slot, keys, sources))
+    }
+
+    fn resolve_one_prism_src<'a>(
+        &self,
+        snapshot: &'a DocumentSnapshot,
+        backend: &PartKernelEvaluator<'_>,
+        slot: &mut Option<BodySlot>,
+        source: FeatureId,
+        label: &str,
+    ) -> Result<(&'a [u8], PatternPrismSource<'a>), EvalFail> {
+        let (prism, target) = lookup_pattern_prism(snapshot, source, label)?;
+        let cur = self.require_common_slot(backend, slot, source, target.source(), target.key())?;
+        let input =
+            self.resolve_prism_for_pattern_body(snapshot, backend, prism, &self.bodies[&cur])?;
+        let item = PatternPrismSource {
+            source,
+            prism: input,
+            operation: target.operation(),
+        };
+        Ok((target.key(), item))
+    }
+}
+
+enum CircularSourceGroup {
+    Prisms,
+    Tools,
+    Single,
+}
+
+fn classify_circular_sources(
+    snapshot: &DocumentSnapshot,
+    sources: &[FeatureId],
+) -> CircularSourceGroup {
+    if all_sources_match(snapshot, sources, |d| {
+        matches!(d, PartFeatureDefinition::SketchPrism(_))
+    }) {
+        CircularSourceGroup::Prisms
+    } else if all_sources_match(
+        snapshot,
+        sources,
+        super::pattern_tool_sources::is_tool_pattern_source,
+    ) {
+        CircularSourceGroup::Tools
+    } else {
+        CircularSourceGroup::Single
+    }
+}
+
+fn missing_pattern_body(label: &str) -> EvalFail {
+    PartFeatureFailure::BodyReference(format!("{label}: expected a source body"))
+}
+
+fn extents_boundary_face(
+    recipe: &CircularPatternRecipe,
+) -> Option<(&CircularPatternExtents, Vec<u8>)> {
+    recipe
+        .extents
+        .as_ref()
+        .and_then(|e| Some((e, e.boundary_face.clone()?)))
+}
+
+fn verify_body_keys(
+    backend: &PartKernelEvaluator<'_>,
+    result: &NamedSolid,
+    keys: &[&[u8]],
+) -> Result<(), EvalFail> {
+    for key in keys {
+        backend
+            .verify_body_reference(result, key)
+            .map_err(PartFeatureFailure::BodyReference)?;
+    }
+    Ok(())
+}
+
+fn require_single_circular_source<'a>(
+    snapshot: &'a DocumentSnapshot,
+    sources: &[FeatureId],
+) -> Result<(FeatureId, &'a AuthoredPartFeature), EvalFail> {
+    let first_id = *sources.first().ok_or_else(|| {
+        PartFeatureFailure::Unsupported(
+            "circular pattern: expected at least one source feature".into(),
+        )
+    })?;
+    if sources.len() != 1 {
+        return Err(PartFeatureFailure::Unsupported(
+            "circular pattern non-extrusion features: expected a single source feature".into(),
+        ));
+    }
+    let first = snapshot
+        .work_geometry
+        .get(first_id)
+        .map_err(unsupported_err)?;
+    Ok((first_id, first))
+}
+
+fn lookup_pattern_prism<'a>(
+    snapshot: &'a DocumentSnapshot,
+    source: FeatureId,
+    label: &str,
+) -> Result<(&'a SketchPrismDefinition, &'a SketchPrismTarget), EvalFail> {
+    let authored = snapshot
+        .work_geometry
+        .get(source)
+        .map_err(unsupported_err)?;
+    let PartFeatureDefinition::SketchPrism(prism) = authored.definition() else {
+        let msg = format!("{label} source {source:?}: expected an extrusion");
+        return Err(PartFeatureFailure::Unsupported(msg));
+    };
+    let target = prism.boolean_target().ok_or_else(|| {
+        let msg = format!("{label} source {source:?}: expected a Join or Cut extrusion");
+        PartFeatureFailure::Unsupported(msg)
+    })?;
+    Ok((prism, target))
+}
+
+fn unsupported_err(cause: impl std::fmt::Display) -> EvalFail {
+    PartFeatureFailure::Unsupported(cause.to_string())
+}
+
+fn build_circular_input<'a>(
+    orientation: CircularPatternOrientation,
+    base_point: Option<[f64; 3]>,
+    occurrences: Vec<ExtrusionPatternOccurrence>,
+    target: crate::feature::circular_pattern::ResolvedCircularPatternFeatureKind<'a>,
+) -> ResolvedCircularPatternFeature<'a> {
+    ResolvedCircularPatternFeature {
+        orientation,
+        base_point,
+        occurrences,
+        target,
     }
 }
 
