@@ -53,17 +53,18 @@ pub(super) fn append_curvature(
     sketch: &ViewportSketchDisplay,
     color: &Rgba,
 ) {
-    for request in &sketch.curvature {
-        match build_comb(sketch, *request, color) {
+    for &request in &sketch.curvature {
+        let key = (sketch.sketch.0, request.entity.0);
+        match build_comb(sketch, request, color) {
             Ok(Some(primitive)) => batch.items.push(SketchRenderItem {
-                entity_key: Some((sketch.sketch.0, request.entity.0)),
+                entity_key: Some(key),
                 is_text: false,
                 primitive,
             }),
             Ok(None) => (),
             Err(cause) => batch.declines.push(SketchRenderDecline {
-                sketch: sketch.sketch.0,
-                entity: request.entity.0,
+                sketch: key.0,
+                entity: key.1,
                 cause,
             }),
         }
@@ -75,22 +76,30 @@ fn build_comb(
     request: ViewportSketchCurvature,
     color: &Rgba,
 ) -> Result<Option<SketchRenderPrimitive>, String> {
-    let definition = resolve_sketch_curve(&sketch.geometry, request.entity)
-        .map_err(|error| error.to_string())?;
-    let stations = sample_planar_curvature(&definition, request.intervals)
-        .map_err(|error| error.to_string())?;
+    let definition =
+        resolve_sketch_curve(&sketch.geometry, request.entity).map_err(|e| e.to_string())?;
+    let stations =
+        sample_planar_curvature(&definition, request.intervals).map_err(|e| e.to_string())?;
     let paths = comb_paths(&stations, request.envelope_ratio)?;
     if paths.is_empty() {
         return Ok(None);
     }
-    Ok(Some(SketchRenderPrimitive::Paths2D {
+    Ok(Some(comb_primitive(sketch, paths, color)))
+}
+
+fn comb_primitive(
+    sketch: &ViewportSketchDisplay,
+    paths: Vec<Vec<[f64; 2]>>,
+    color: &Rgba,
+) -> SketchRenderPrimitive {
+    SketchRenderPrimitive::Paths2D {
         plane: sketch.plane.into(),
         paths,
         color: color.clone(),
         line_style: SketchLineStyle::Solid,
         width: 1.0,
         transient: true,
-    }))
+    }
 }
 
 pub(super) fn comb_paths(
@@ -104,12 +113,20 @@ pub(super) fn comb_paths(
     }
     let peak = stations
         .iter()
-        .map(|point| point.curvature[0].hypot(point.curvature[1]))
+        .map(|p| p.curvature[0].hypot(p.curvature[1]))
         .fold(0., f64::max);
     if peak == 0. || envelope_ratio == 0. {
         return Ok(Vec::new());
     }
     let reach = curve_span(stations) * envelope_ratio;
+    Ok(build_comb_teeth(stations, peak, reach))
+}
+
+fn build_comb_teeth(
+    stations: &[PlanarCurvatureStation],
+    peak: f64,
+    reach: f64,
+) -> Vec<Vec<[f64; 2]>> {
     let mut envelope = Vec::with_capacity(stations.len());
     let mut paths = Vec::with_capacity(stations.len() + 1);
     for station in stations {
@@ -120,7 +137,7 @@ pub(super) fn comb_paths(
         paths.push(vec![station.position, tip]);
     }
     paths.push(envelope);
-    Ok(paths)
+    paths
 }
 
 fn curve_span(stations: &[PlanarCurvatureStation]) -> f64 {

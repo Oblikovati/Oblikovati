@@ -61,22 +61,38 @@ impl DocumentSketches {
     ) -> Arc<dyn SketchOverlaySampler> {
         let mut result = CommittedSketches::default();
         for sketch in self.sketches().iter().filter(|sketch| sketch.visible()) {
-            match resolve(sketch) {
-                Ok(frame) => {
-                    let blocks = self.overlay_blocks(sketch, parameters, file_name, &mut result);
-                    let mut display = planar_display(sketch, frame, parameters, file_name, blocks);
-                    display.curvature = comb_requests(sketch.geometry(), combs);
-                    result.planar.push(display);
-                }
-                Err(cause) => result.declines.push(whole_sketch(sketch.id(), cause)),
-            }
+            self.push_planar_overlay(sketch, parameters, file_name, combs, &resolve, &mut result);
         }
-        let spatial = self.spatial_sketches().iter();
-        result.spatial = spatial
+        result.spatial = self.visible_spatial_strokes();
+        Arc::new(result)
+    }
+
+    fn push_planar_overlay(
+        &self,
+        sketch: &PlacedSketch,
+        parameters: &ParameterSheet,
+        file_name: &str,
+        combs: (&BTreeSet<SketchEntityId>, CurvatureCombLook),
+        resolve: &impl Fn(&PlacedSketch) -> Result<ResolvedFrame, String>,
+        result: &mut CommittedSketches,
+    ) {
+        match resolve(sketch) {
+            Ok(frame) => {
+                let blocks = self.overlay_blocks(sketch, parameters, file_name, result);
+                let mut display = planar_display(sketch, frame, parameters, file_name, blocks);
+                display.curvature = comb_requests(sketch.geometry(), combs);
+                result.planar.push(display);
+            }
+            Err(cause) => result.declines.push(whole_sketch(sketch.id(), cause)),
+        }
+    }
+
+    fn visible_spatial_strokes(&self) -> Vec<SpatialStrokes> {
+        self.spatial_sketches()
+            .iter()
             .filter(|sketch| sketch.visible())
             .map(SpatialStrokes::capture)
-            .collect();
-        Arc::new(result)
+            .collect()
     }
 
     fn overlay_blocks(
@@ -88,26 +104,48 @@ impl DocumentSketches {
     ) -> Vec<ViewportSketchBlock> {
         let mut blocks = Vec::new();
         for instance in sketch.block_instances() {
-            let mut definitions = self.block_definitions().iter();
-            let Some(definition) = definitions.find(|item| item.name() == instance.definition())
-            else {
-                let (id, name) = (instance.id().0, instance.definition());
-                let cause = format!("block instance {id}: missing definition {name:?}");
-                result.declines.push(whole_sketch(sketch.id(), cause));
-                continue;
-            };
-            let source = definition.geometry();
-            let (geometry, text_declines) = source.text_display_geometry(parameters, file_name);
-            blocks.push(ViewportSketchBlock {
-                instance: instance.clone(),
-                geometry,
-                text_declines,
-                definition_color: definition.color().cloned(),
-                definition_line_type: definition.line_type().map(str::to_owned),
-                definition_line_weight: definition.line_weight(),
-            });
+            match self.build_overlay_block(instance, parameters, file_name) {
+                Ok(block) => blocks.push(block),
+                Err(cause) => result.declines.push(whole_sketch(sketch.id(), cause)),
+            }
         }
         blocks
+    }
+
+    fn build_overlay_block(
+        &self,
+        instance: &crate::document_sketch::SketchBlockInstance,
+        parameters: &ParameterSheet,
+        file_name: &str,
+    ) -> Result<ViewportSketchBlock, String> {
+        let definition = self.find_block_definition(instance)?;
+        let (geometry, text_declines) = definition
+            .geometry()
+            .text_display_geometry(parameters, file_name);
+        Ok(ViewportSketchBlock {
+            instance: instance.clone(),
+            geometry,
+            text_declines,
+            definition_color: definition.color().cloned(),
+            definition_line_type: definition.line_type().map(str::to_owned),
+            definition_line_weight: definition.line_weight(),
+        })
+    }
+
+    fn find_block_definition(
+        &self,
+        instance: &crate::document_sketch::SketchBlockInstance,
+    ) -> Result<&crate::document_sketch::SketchBlockDefinition, String> {
+        self.block_definitions()
+            .iter()
+            .find(|item| item.name() == instance.definition())
+            .ok_or_else(|| {
+                format!(
+                    "block instance {}: missing definition {:?}",
+                    instance.id().0,
+                    instance.definition()
+                )
+            })
     }
 }
 
@@ -120,11 +158,7 @@ fn planar_display(
 ) -> ViewportSketchDisplay {
     let source = sketch.geometry();
     let (geometry, text_declines) = source.text_display_geometry(parameters, file_name);
-    // The states select colours only. A sketch that cannot be solved shows its error elsewhere and
-    // keeps the plain geometry colour here.
-    let entity_states = source
-        .entity_constraint_states(parameters, &projected, Default::default())
-        .unwrap_or_default();
+    let entity_states = solve_entity_states(source, parameters, &projected);
     ViewportSketchDisplay {
         working_scale: parameters.units().working_scale(),
         sketch: sketch.id(),
@@ -137,6 +171,18 @@ fn planar_display(
         entity_states,
         wrapped_cylinder,
     }
+}
+
+fn solve_entity_states(
+    source: &crate::sketch::Sketch2D,
+    parameters: &ParameterSheet,
+    projected: &[crate::sketch::SketchPoint2D],
+) -> std::collections::BTreeMap<SketchEntityId, crate::sketch::SketchEntityConstraintState> {
+    // The states select colours only. A sketch that cannot be solved shows its error elsewhere and
+    // keeps the plain geometry colour here.
+    source
+        .entity_constraint_states(parameters, projected, Default::default())
+        .unwrap_or_default()
 }
 
 fn whole_sketch(id: DocumentSketchId, cause: String) -> SketchRenderDecline {

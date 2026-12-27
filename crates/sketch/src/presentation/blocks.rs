@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Block-instance presentation transform and cylindrical wrapping helpers (#4308).
 
-use super::display::{append_entity_for, display_decline};
+use super::display::{SketchDrawCtx, append_entity_for, display_decline};
 use super::entity_style::{BlockLineOverride, api_color};
 use super::types::{
     SketchOverlayPalette, SketchPointStyle, SketchRenderBatch, SketchRenderItem,
@@ -14,90 +14,73 @@ use crate::kernel::planar_curve::sketch::{
     sample_sketch_display,
 };
 use crate::sketch::SketchPoint2D;
+use oblikovati_api::types::Rgba;
 
 const WRAPPED_MIN_RADIUS: f64 = 1e-6; // tol:parametric
 
 pub(super) fn append_block(
-    batch: &mut SketchRenderBatch,
-    sketch: &ViewportSketchDisplay,
+    ctx: &mut SketchDrawCtx<'_>,
     block: &ViewportSketchBlock,
     deflection: f64,
-    palette: &SketchOverlayPalette,
-    selected: &ViewportSketchSelection,
 ) {
-    batch
-        .declines
-        .extend(block.text_declines.iter().map(|decline| {
-            display_decline(
-                sketch,
-                block.instance.id(),
-                format!("block child {:?}: {}", decline.entity, decline.cause),
-            )
-        }));
-    let report = match sample_block(block, deflection, sketch.working_scale) {
-        Ok(report) => report,
+    let text_declines = block
+        .text_declines
+        .iter()
+        .map(|d| (d.entity, d.cause.clone()));
+    push_block_declines(ctx.batch, ctx.sketch, block.instance.id(), text_declines);
+    match sample_block(block, deflection, ctx.sketch.working_scale) {
+        Ok(report) => append_block_report(ctx, block, report),
         Err(cause) => {
-            batch
+            ctx.batch
                 .declines
-                .push(display_decline(sketch, block.instance.id(), cause));
-            return;
+                .push(display_decline(ctx.sketch, block.instance.id(), cause))
         }
-    };
-    append_block_report(batch, sketch, block, report, palette, selected);
+    }
+}
+
+fn push_block_declines(
+    batch: &mut SketchRenderBatch,
+    sketch: &ViewportSketchDisplay,
+    instance_id: crate::sketch::SketchEntityId,
+    declines: impl IntoIterator<Item = (crate::sketch::SketchEntityId, String)>,
+) {
+    for (entity, cause) in declines {
+        let message = format!("block child {entity:?}: {cause}");
+        batch
+            .declines
+            .push(display_decline(sketch, instance_id, message));
+    }
 }
 
 fn append_block_report(
-    batch: &mut SketchRenderBatch,
-    sketch: &ViewportSketchDisplay,
+    ctx: &mut SketchDrawCtx<'_>,
     block: &ViewportSketchBlock,
     report: SketchDisplayReport,
-    palette: &SketchOverlayPalette,
-    selected: &ViewportSketchSelection,
 ) {
-    let definition = block_display(sketch, block);
-    for decline in report.declines {
-        batch.declines.push(display_decline(
-            sketch,
-            block.instance.id(),
-            format!("block child {:?}: {}", decline.entity, decline.cause),
-        ));
+    let definition = block_display(ctx.sketch, block);
+    let declines = report.declines.into_iter().map(|d| (d.entity, d.cause));
+    push_block_declines(ctx.batch, ctx.sketch, block.instance.id(), declines);
+    let mut def_ctx = SketchDrawCtx {
+        batch: ctx.batch,
+        sketch: &definition,
+        palette: ctx.palette,
+        selected: ctx.selected,
+    };
+    let markers = report.center_markers.into_iter().map(center_marker);
+    for entity in markers.chain(report.entities) {
+        append_transformed_block_entity(&mut def_ctx, block, entity);
     }
-    for point in report.center_markers {
-        let entity = center_marker(point);
-        append_transformed_block_entity(batch, &definition, block, entity, palette, selected);
-    }
-    for entity in report.entities {
-        append_transformed_block_entity(batch, &definition, block, entity, palette, selected);
-    }
-    append_insertion_point_cross(batch, sketch, block, palette, selected);
+    append_insertion_point_cross(ctx, block);
 }
 
-fn append_insertion_point_cross(
-    batch: &mut SketchRenderBatch,
-    sketch: &ViewportSketchDisplay,
-    block: &ViewportSketchBlock,
-    palette: &SketchOverlayPalette,
-    selected: &ViewportSketchSelection,
-) {
+fn append_insertion_point_cross(ctx: &mut SketchDrawCtx<'_>, block: &ViewportSketchBlock) {
     let instance = &block.instance;
-    let is_selected = selected.sketches.contains(&sketch.sketch)
-        || selected.entities.contains(&(sketch.sketch, instance.id()));
-    let color = if is_selected {
-        palette.selected.clone()
-    } else if !selected.formats_hidden {
-        instance
-            .color()
-            .or(block.definition_color.as_ref())
-            .map(api_color)
-            .unwrap_or_else(|| palette.geometry.clone())
-    } else {
-        palette.geometry.clone()
-    };
-    batch.items.push(SketchRenderItem {
-        entity_key: Some((sketch.sketch.0, instance.id().0)),
+    let color = insertion_cross_color(ctx.sketch, block, ctx.palette, ctx.selected);
+    ctx.batch.items.push(SketchRenderItem {
+        entity_key: Some((ctx.sketch.sketch.0, instance.id().0)),
         is_text: false,
         primitive: SketchRenderPrimitive::Point2D {
-            plane: sketch.plane.into(),
+            plane: ctx.sketch.plane.into(),
             position: instance.position(),
             style: SketchPointStyle::Cross,
             color,
@@ -106,41 +89,60 @@ fn append_insertion_point_cross(
     });
 }
 
-fn append_transformed_block_entity(
-    batch: &mut SketchRenderBatch,
+fn insertion_cross_color(
     sketch: &ViewportSketchDisplay,
     block: &ViewportSketchBlock,
-    mut entity: SketchDisplayEntity,
     palette: &SketchOverlayPalette,
     selected: &ViewportSketchSelection,
+) -> Rgba {
+    let instance = &block.instance;
+    if selected.sketches.contains(&sketch.sketch)
+        || selected.entities.contains(&(sketch.sketch, instance.id()))
+    {
+        return palette.selected.clone();
+    }
+    if !selected.formats_hidden
+        && let Some(color) = instance.color().or(block.definition_color.as_ref())
+    {
+        return api_color(color);
+    }
+    palette.geometry.clone()
+}
+
+fn append_transformed_block_entity(
+    ctx: &mut SketchDrawCtx<'_>,
+    block: &ViewportSketchBlock,
+    mut entity: SketchDisplayEntity,
 ) {
     let instance = &block.instance;
     match transform_primitive(&entity.primitive, instance) {
         Ok(primitive) => {
             entity.primitive = primitive;
-            let block_override = Some(BlockLineOverride {
-                instance_line_type: instance.line_type(),
-                instance_line_weight: instance.line_weight(),
-                definition_line_type: block.definition_line_type.as_deref(),
-                definition_line_weight: block.definition_line_weight,
-            });
+            let ov = block_line_override(block);
             append_entity_for(
-                batch,
-                sketch,
+                ctx,
                 &entity,
                 instance.id(),
                 instance.color(),
-                block_override,
-                None,
-                palette,
-                selected,
+                Some(ov),
+                false,
             );
         }
-        Err(cause) => batch.declines.push(display_decline(
-            sketch,
-            instance.id(),
-            format!("block child {:?}: {cause}", entity.entity),
-        )),
+        Err(cause) => {
+            let msg = format!("block child {:?}: {cause}", entity.entity);
+            ctx.batch
+                .declines
+                .push(display_decline(ctx.sketch, instance.id(), msg));
+        }
+    }
+}
+
+fn block_line_override(block: &ViewportSketchBlock) -> BlockLineOverride<'_> {
+    BlockLineOverride {
+        instance_line_type: block.instance.line_type(),
+        instance_line_weight: block.instance.line_weight(),
+        definition_line_type: block.definition_line_type.as_deref(),
+        definition_line_weight: block.definition_line_weight,
     }
 }
 
@@ -163,6 +165,7 @@ pub(super) fn block_display(
     sketch: &ViewportSketchDisplay,
     block: &ViewportSketchBlock,
 ) -> ViewportSketchDisplay {
+    let line_color = block.definition_color.as_ref().map(api_color);
     ViewportSketchDisplay {
         working_scale: sketch.working_scale,
         sketch: sketch.sketch,
@@ -171,11 +174,7 @@ pub(super) fn block_display(
         text_declines: Vec::new(),
         blocks: Vec::new(),
         curvature: Vec::new(),
-        line_color: block
-            .definition_color
-            .as_ref()
-            .map(api_color)
-            .or_else(|| sketch.line_color.clone()),
+        line_color: line_color.or_else(|| sketch.line_color.clone()),
         entity_states: Default::default(),
         wrapped_cylinder: sketch.wrapped_cylinder,
     }
@@ -199,21 +198,24 @@ pub(super) fn transform_primitive(
             *point, instance,
         )?)),
         SketchDisplayPrimitive::Curve(points) => Ok(SketchDisplayPrimitive::Curve(
-            points
-                .iter()
-                .map(|point| transform_point(*point, instance))
-                .collect::<Result<Vec<_>, _>>()?,
+            transform_points(points, instance)?,
         )),
         SketchDisplayPrimitive::GlyphEdges(edges) => edges
             .iter()
-            .map(|path| {
-                path.iter()
-                    .map(|&point| transform_point(point, instance))
-                    .collect()
-            })
+            .map(|path| transform_points(path, instance))
             .collect::<Result<_, _>>()
             .map(SketchDisplayPrimitive::GlyphEdges),
     }
+}
+
+fn transform_points(
+    points: &[[f64; 2]],
+    instance: &SketchBlockInstance,
+) -> Result<Vec<[f64; 2]>, String> {
+    points
+        .iter()
+        .map(|&point| transform_point(point, instance))
+        .collect()
 }
 
 pub(super) fn transform_point(
@@ -239,20 +241,28 @@ pub(super) fn wrapped_display_polyline(
     cyl: WrappedCylinderFrame,
     points: &[[f64; 2]],
 ) -> Vec<[f64; 3]> {
-    if points.is_empty() {
+    let Some(&first) = points.first() else {
         return Vec::new();
-    }
+    };
     let mut out = Vec::with_capacity(points.len());
-    out.push(wrapped_display_point(cyl, points[0]));
+    out.push(wrapped_display_point(cyl, first));
     for pair in points.windows(2) {
-        let [a, b] = [pair[0], pair[1]];
-        let d_angle = ((b[0] - a[0]) / cyl.radius.max(WRAPPED_MIN_RADIUS)).abs();
-        let steps = ((d_angle / 0.05).ceil() as usize).clamp(1, 64);
-        for step in 1..=steps {
-            let t = step as f64 / steps as f64;
-            let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-            out.push(wrapped_display_point(cyl, p));
-        }
+        append_wrapped_segment(cyl, pair[0], pair[1], &mut out);
     }
     out
+}
+
+fn append_wrapped_segment(
+    cyl: WrappedCylinderFrame,
+    a: [f64; 2],
+    b: [f64; 2],
+    out: &mut Vec<[f64; 3]>,
+) {
+    let d_angle = ((b[0] - a[0]) / cyl.radius.max(WRAPPED_MIN_RADIUS)).abs();
+    let steps = ((d_angle / 0.05).ceil() as usize).clamp(1, 64);
+    for step in 1..=steps {
+        let t = step as f64 / steps as f64;
+        let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        out.push(wrapped_display_point(cyl, p));
+    }
 }

@@ -42,25 +42,35 @@ impl SketchOverlaySampler for SketchClickStrokes {
             maximum_curve_points: MAXIMUM_CURVE_POINTS,
         };
         let mut batch = SketchRenderBatch::default();
-        let (geometry, used) = &self.used;
-        let now = [
-            (geometry, &self.selected, &palette.selected),
-            (geometry, used, &palette.candidate),
-        ];
-        let result = self.result.iter();
-        let result = result.map(|(geometry, made)| (geometry, made, &palette.preview));
-        for (geometry, members, color) in result.chain(now) {
-            let sampled = sample_sketch_preview_members(geometry, members, options)?;
-            let items = sampled.iter().map(|member| self.item(member, color));
-            batch.items.extend(items);
-        }
-        let axes = self.axes.iter().map(|axis| self.axis(axis, palette));
-        batch.items.extend(axes);
+        self.append_groups(&mut batch, options, palette)?;
+        batch
+            .items
+            .extend(self.axes.iter().map(|axis| self.axis(axis, palette)));
         Ok(batch)
     }
 }
 
 impl SketchClickStrokes {
+    fn append_groups(
+        &self,
+        batch: &mut SketchRenderBatch,
+        options: SketchSamplingOptionsV1,
+        palette: &SketchOverlayPalette,
+    ) -> Result<(), String> {
+        let (geometry, used) = &self.used;
+        let now = [
+            (geometry, &self.selected, &palette.selected),
+            (geometry, used, &palette.candidate),
+        ];
+        let result = self.result.iter().map(|(g, m)| (g, m, &palette.preview));
+        for (geometry, members, color) in result.chain(now) {
+            let sampled = sample_sketch_preview_members(geometry, members, options)?;
+            batch
+                .items
+                .extend(sampled.iter().map(|m| self.item(m, color)));
+        }
+        Ok(())
+    }
     fn axis(&self, ends: &[[f64; 2]; 2], palette: &SketchOverlayPalette) -> SketchRenderItem {
         let member = PlacementPreviewMember {
             member_index: 0,
@@ -87,28 +97,39 @@ fn build_member(
     color: &Rgba,
 ) -> SketchRenderPrimitive {
     let paths = match &member.primitive {
-        SketchDisplayPrimitive::Point(point) => {
-            return SketchRenderPrimitive::Point2D {
-                plane,
-                position: *point,
-                style: if member.center_point {
-                    SketchPointStyle::Cross
-                } else {
-                    SketchPointStyle::Dot
-                },
-                color: color.clone(),
-                transient: true,
-            };
+        SketchDisplayPrimitive::Point(p) => {
+            return build_member_point(plane, *p, member.center_point, color);
         }
         SketchDisplayPrimitive::Curve(points) => vec![points.clone()],
         SketchDisplayPrimitive::GlyphEdges(edges) => edges.clone(),
     };
+    let line_style = curve_role_line_style(member.construction, member.centerline);
     SketchRenderPrimitive::Paths2D {
         plane,
         paths,
         color: color.clone(),
-        line_style: curve_role_line_style(member.construction, member.centerline),
+        line_style,
         width: 1.0,
+        transient: true,
+    }
+}
+
+fn build_member_point(
+    plane: SketchRenderPlane,
+    position: [f64; 2],
+    center_point: bool,
+    color: &Rgba,
+) -> SketchRenderPrimitive {
+    let style = if center_point {
+        SketchPointStyle::Cross
+    } else {
+        SketchPointStyle::Dot
+    };
+    SketchRenderPrimitive::Point2D {
+        plane,
+        position,
+        style,
+        color: color.clone(),
         transient: true,
     }
 }
