@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
     PlanarConstraint, Sketch2D, SketchConstraint, SketchEntityId, SketchError,
-    TangentDistanceOptions, TangentLean,
+    TangentDistanceContact, TangentDistanceOptions, TangentLean,
 };
 use super::{
     compile::{self, DimensionDomain},
@@ -14,44 +14,13 @@ pub(super) fn prepare_distance(
     constraint: &SketchConstraint,
     parameters: &ParameterCollection<u64>,
 ) -> Result<PlanarEquation, SketchError> {
-    let PlanarConstraint::TangentDistance {
-        line,
-        curve,
-        parameter,
-        options,
-        contact,
-    } = constraint.relation
-    else {
-        return Err(SketchError::Definition(format!(
-            "sketch constraint {:?} relation {:?}: expected a tangent-distance dimension",
-            constraint.id, constraint.relation
-        )));
-    };
+    let (line, curve, parameter, options, contact) = extract_tangent_distance(constraint)?;
     let target = linear_target(constraint, parameter, parameters, options)?;
     let at_b = sketch.shared_line_contact(line, curve)?;
     if let Some(at_b) = at_b
         && let Some(radius) = driving_radius(sketch, curve, parameters)?
     {
-        let ratio = if options.far_side {
-            target / radius - 1.0
-        } else {
-            1.0 + target / radius
-        };
-        let angle = shared_angle(
-            constraint,
-            ratio,
-            contact.lean.ok_or_else(|| {
-                SketchError::Definition(format!(
-                    "sketch constraint {:?} shared contact {contact:?}: expected a retained lean",
-                    constraint.id
-                ))
-            })?,
-        )?;
-        return Ok(PlanarEquation::PinnedTangentDistance {
-            target: angle,
-            at_b,
-            side: contact.side,
-        });
+        return pinned_tangent_distance(constraint, target, radius, options, contact, at_b);
     }
     Ok(PlanarEquation::TangentDistance {
         target,
@@ -60,6 +29,60 @@ pub(super) fn prepare_distance(
         at_b,
     })
 }
+
+type TangentDistanceParts = (
+    SketchEntityId,
+    SketchEntityId,
+    u64,
+    TangentDistanceOptions,
+    TangentDistanceContact,
+);
+
+fn extract_tangent_distance(
+    constraint: &SketchConstraint,
+) -> Result<TangentDistanceParts, SketchError> {
+    match constraint.relation {
+        PlanarConstraint::TangentDistance {
+            line,
+            curve,
+            parameter,
+            options,
+            contact,
+        } => Ok((line, curve, parameter, options, contact)),
+        _ => Err(SketchError::Definition(format!(
+            "sketch constraint {:?} relation {:?}: expected a tangent-distance dimension",
+            constraint.id, constraint.relation
+        ))),
+    }
+}
+
+fn pinned_tangent_distance(
+    constraint: &SketchConstraint,
+    target: f64,
+    radius: f64,
+    options: TangentDistanceOptions,
+    contact: TangentDistanceContact,
+    at_b: bool,
+) -> Result<PlanarEquation, SketchError> {
+    let ratio = if options.far_side {
+        target / radius - 1.0
+    } else {
+        1.0 + target / radius
+    };
+    let lean = contact.lean.ok_or_else(|| {
+        SketchError::Definition(format!(
+            "sketch constraint {:?} shared contact {contact:?}: expected a retained lean",
+            constraint.id
+        ))
+    })?;
+    let angle = shared_angle(constraint, ratio, lean)?;
+    Ok(PlanarEquation::PinnedTangentDistance {
+        target: angle,
+        at_b,
+        side: contact.side,
+    })
+}
+
 fn linear_target(
     constraint: &SketchConstraint,
     parameter: u64,
@@ -69,18 +92,7 @@ fn linear_target(
     let value = if options.far_side {
         compile::positive_length_target(constraint, parameter, parameters, "far offset")?
     } else {
-        compile::dimensional_target(
-            constraint,
-            parameter,
-            parameters,
-            DimensionDomain {
-                kind: Dimension::Length,
-                minimum: f64::NEG_INFINITY,
-                maximum: f64::INFINITY,
-                label: "near offset",
-                expected: "a healthy finite signed working-unit length",
-            },
-        )?
+        near_offset_target(constraint, parameter, parameters)?
     };
     if !options.linear_diameter {
         return Ok(value);
@@ -93,6 +105,21 @@ fn linear_target(
     )
 }
 
+fn near_offset_target(
+    constraint: &SketchConstraint,
+    parameter: u64,
+    parameters: &ParameterCollection<u64>,
+) -> Result<f64, SketchError> {
+    let domain = DimensionDomain {
+        kind: Dimension::Length,
+        minimum: f64::NEG_INFINITY,
+        maximum: f64::INFINITY,
+        label: "near offset",
+        expected: "a healthy finite signed working-unit length",
+    };
+    compile::dimensional_target(constraint, parameter, parameters, domain)
+}
+
 fn driving_radius(
     sketch: &Sketch2D,
     curve: SketchEntityId,
@@ -100,29 +127,35 @@ fn driving_radius(
 ) -> Result<Option<f64>, SketchError> {
     let mut radii = Vec::new();
     for constraint in &sketch.constraints {
-        match constraint.relation {
-            PlanarConstraint::Radius {
-                curve: owner,
-                parameter,
-            } if owner == curve => radii.push(compile::positive_length_target(
-                constraint, parameter, parameters, "radius",
-            )?),
-            PlanarConstraint::Diameter {
-                curve: owner,
-                parameter,
-            } if owner == curve => {
-                radii.push(compile::diameter_radius(constraint, parameter, parameters)?)
-            }
-            _ => {}
+        if let Some(radius) = constraint_curve_radius(constraint, curve, parameters)? {
+            radii.push(radius);
         }
     }
     radii.sort_by(f64::total_cmp);
     radii.dedup();
-    Ok(if radii.len() == 1 {
-        Some(radii[0])
-    } else {
-        None
-    })
+    Ok((radii.len() == 1).then(|| radii[0]))
+}
+
+fn constraint_curve_radius(
+    constraint: &SketchConstraint,
+    curve: SketchEntityId,
+    parameters: &ParameterCollection<u64>,
+) -> Result<Option<f64>, SketchError> {
+    match constraint.relation {
+        PlanarConstraint::Radius {
+            curve: owner,
+            parameter,
+        } if owner == curve => Ok(Some(compile::positive_length_target(
+            constraint, parameter, parameters, "radius",
+        )?)),
+        PlanarConstraint::Diameter {
+            curve: owner,
+            parameter,
+        } if owner == curve => Ok(Some(compile::diameter_radius(
+            constraint, parameter, parameters,
+        )?)),
+        _ => Ok(None),
+    }
 }
 fn shared_angle(
     constraint: &SketchConstraint,

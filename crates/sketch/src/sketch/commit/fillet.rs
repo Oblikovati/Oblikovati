@@ -301,17 +301,16 @@ impl ArcLineFrame {
     }
 }
 
+type ArcLineJunction<'a> = (
+    &'a crate::sketch::SketchArc2D,
+    SketchEntityId,
+    SketchEntityId,
+);
+
 fn resolve_arc_line_junction<'a>(
     sketch: &'a Sketch2D,
     input: &SketchArcLineFillet,
-) -> Result<
-    (
-        &'a crate::sketch::SketchArc2D,
-        SketchEntityId,
-        SketchEntityId,
-    ),
-    SketchError,
-> {
+) -> Result<ArcLineJunction<'a>, SketchError> {
     let arc = sketch.arc(input.arc)?;
     let arc_junction = match input.arc_end {
         SketchLineEnd::First => arc.start,

@@ -194,12 +194,8 @@ impl Sketch2D {
         let c2 = self.push_point(controls[2], alloc)?;
         let sid = alloc()?;
         let pts = vec![start, c1, c2, end];
-        self.add_spline(SketchSpline2D::new(
-            sid,
-            pts.clone(),
-            false,
-            SketchSplineKind::Control,
-        )?)?;
+        let spline = SketchSpline2D::new(sid, pts.clone(), false, SketchSplineKind::Control)?;
+        self.add_spline(spline)?;
         if construction {
             self.set_curve_construction(&[sid], true)?;
         }

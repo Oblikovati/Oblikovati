@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Atomic 2D sketch curve trim mutations validated through the sketch recipe.
 use super::{
-    Sketch2D, SketchArc2D, SketchEntityEditError, SketchEntityId, SketchError, SketchLineEnd,
-    entity_geometry, require_position,
+    Sketch2D, SketchEntityEditError, SketchEntityId, SketchError, SketchLineEnd, entity_geometry,
+    require_position,
 };
 use crate::identity::RecipeIdError;
 use std::collections::BTreeSet;
@@ -77,8 +77,8 @@ impl Sketch2D {
                 circle,
                 start,
                 end,
-                counter_clockwise,
-            } => self.apply_circle_to_arc(source, circle, [start, end], counter_clockwise, reserve),
+                counter_clockwise: ccw,
+            } => self.apply_circle_to_arc(source, circle, [start, end], ccw, reserve),
             E::ShortenArc {
                 arc,
                 replace_start,
@@ -214,13 +214,11 @@ impl Sketch2D {
         point: SketchEntityId,
     ) -> Result<(), SketchError> {
         self.point(point)?;
-        let target: &mut SketchArc2D =
-            self.arcs
-                .iter_mut()
-                .find(|c| c.id == arc_id)
-                .ok_or_else(|| {
-                    SketchError::Definition(format!("trim arc {arc_id:?}: expected an owned arc"))
-                })?;
+        let Some(target) = self.arcs.iter_mut().find(|c| c.id == arc_id) else {
+            return Err(SketchError::Definition(format!(
+                "trim arc {arc_id:?}: expected an owned arc"
+            )));
+        };
         if replace_start {
             target.start = point;
         } else {

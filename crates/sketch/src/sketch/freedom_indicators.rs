@@ -56,15 +56,16 @@ impl Sketch2D {
             options.squared_freedom_tolerance,
         )
         .map_err(SolveError::from)?;
-        let free = prepared.restore_freedoms(&active_free)?;
-        let active_slots = prepared.active_slots();
-        let ctx = IndicatorCtx {
+        let (free, active_slots) = (
+            prepared.restore_freedoms(&active_free)?,
+            prepared.active_slots(),
+        );
+        collect_all_indicators(&IndicatorCtx {
             sketch: self,
             free: &free,
             evaluated: &evaluated,
             active_slots: &active_slots,
-        };
-        collect_all_indicators(&ctx)
+        })
     }
 }
 
@@ -199,24 +200,37 @@ fn push_line_indicators(
     indicators: &mut Vec<SketchFreedomIndicator>,
 ) -> Result<(), SketchError> {
     let [start_id, end_id] = line.endpoints;
-    let (p0, p1) = (
-        ctx.sketch.point(start_id)?.position,
-        ctx.sketch.point(end_id)?.position,
-    );
-    let len = (p1[0] - p0[0]).hypot(p1[1] - p0[1]);
-    if !len.is_finite() || len <= crate::tolerances::DIRECTION_TOL {
+    let Some(frame) = line_mid_and_normal(ctx.sketch, start_id, end_id)? else {
         return Ok(());
-    }
-    let normal = [-(p1[1] - p0[1]) / len, (p1[0] - p0[0]) / len];
-    let mid = [(p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5];
+    };
     let ([cx0, cy0], [cx1, cy1]) = (
         coord_columns(ctx.sketch, start_id)?,
         coord_columns(ctx.sketch, end_id)?,
     );
     let cols = [cx0, cy0, cx1, cy1];
     let flags = cols.map(|c| ctx.free.get(c).copied().unwrap_or(false));
-    push_line_motion(ctx, line.id, [mid, normal], (cols, flags), indicators);
+    push_line_motion(ctx, line.id, frame, (cols, flags), indicators);
     Ok(())
+}
+
+fn line_mid_and_normal(
+    sketch: &Sketch2D,
+    start_id: SketchEntityId,
+    end_id: SketchEntityId,
+) -> Result<Option<[[f64; 2]; 2]>, SketchError> {
+    let (p0, p1) = (
+        sketch.point(start_id)?.position,
+        sketch.point(end_id)?.position,
+    );
+    let len = (p1[0] - p0[0]).hypot(p1[1] - p0[1]);
+    if !len.is_finite() || len <= crate::tolerances::DIRECTION_TOL {
+        return Ok(None);
+    }
+    let normal = [-(p1[1] - p0[1]) / len, (p1[0] - p0[0]) / len];
+    Ok(Some([
+        [(p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5],
+        normal,
+    ]))
 }
 
 fn push_line_motion(

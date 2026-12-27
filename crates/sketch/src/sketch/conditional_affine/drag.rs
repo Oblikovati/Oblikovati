@@ -91,41 +91,59 @@ impl Sketch2D {
         if let Some(decline) = blocked_anchor(anchors, targets) {
             return Ok(SketchDragOutcome::Declined(decline));
         }
-        let initial = self.variable_values();
-        if initial.iter().any(|v| !v.is_finite()) {
-            return Ok(SketchDragOutcome::Declined(
-                SketchDragDecline::InvalidInput(
-                    "sketch variables: expected finite initial coordinates".into(),
-                ),
-            ));
-        }
-        let interval_targets = match axis_distance_targets(self, parameters) {
-            Ok(targets) => targets,
-            Err(decline) => return Ok(SketchDragOutcome::Declined(decline)),
-        };
-        let bounds = match drag_domain_box(&initial, &preferences, self, anchors) {
-            Ok(bounds) => bounds,
-            Err(decline) => return Ok(SketchDragOutcome::Declined(decline)),
-        };
-        let system = match self.conditional_affine_system_with_anchors(
-            parameters,
-            &bounds,
-            &initial,
-            &interval_targets,
-            anchors,
-        ) {
-            Ok(system) => system,
-            Err(error) => return Ok(SketchDragOutcome::Declined(decline_from_affine(error))),
-        };
-        let optimum = match system.certify_optimum(&preferences, limits, cancelled) {
-            Ok(optimum) => optimum,
-            Err(error) => return Ok(SketchDragOutcome::Declined(decline_from_affine(error))),
-        };
-        match optimum.verify_rounded(self, parameters, options.relative_tolerance) {
-            Ok(certified) => Ok(SketchDragOutcome::Certified(Box::new(certified))),
-            Err(error) => Ok(SketchDragOutcome::Declined(decline_from_affine(error))),
-        }
+        Ok(
+            match self.run_affine_drag(
+                parameters,
+                anchors,
+                &preferences,
+                options,
+                limits,
+                cancelled,
+            ) {
+                Ok(certified) => SketchDragOutcome::Certified(Box::new(certified)),
+                Err(decline) => SketchDragOutcome::Declined(decline),
+            },
+        )
     }
+
+    fn run_affine_drag(
+        &self,
+        parameters: &ParameterCollection<u64>,
+        anchors: &[SketchPoint2D],
+        preferences: &[(usize, f64)],
+        options: SolveOptions,
+        limits: AffineLimits,
+        cancelled: impl FnMut() -> bool,
+    ) -> Result<CertifiedRoundedSketchOptimum, SketchDragDecline> {
+        let initial = finite_initial_values(self)?;
+        let interval_targets = axis_distance_targets(self, parameters)?;
+        let bounds = drag_domain_box(&initial, preferences, self, anchors)?;
+        let system = self
+            .conditional_affine_system_with_anchors(
+                parameters,
+                &bounds,
+                &initial,
+                &interval_targets,
+                anchors,
+            )
+            .map_err(decline_from_affine)?;
+        let optimum = system
+            .certify_optimum(preferences, limits, cancelled)
+            .map_err(decline_from_affine)?;
+        optimum
+            .verify_rounded(self, parameters, options.relative_tolerance)
+            .map_err(decline_from_affine)
+    }
+}
+
+fn finite_initial_values(sketch: &Sketch2D) -> Result<Vec<f64>, SketchDragDecline> {
+    let initial = sketch.variable_values();
+    if initial.iter().any(|v| !v.is_finite()) {
+        return Err(SketchDragDecline::InvalidInput(
+            "sketch variables: expected finite initial coordinates".into(),
+        ));
+    }
+    Ok(initial)
 }
 
 pub(super) fn validate_drag_targets(
@@ -206,25 +224,29 @@ fn axis_distance_targets(
     sketch: &Sketch2D,
     parameters: &ParameterCollection<u64>,
 ) -> Result<Vec<SketchIntervalTarget>, SketchDragDecline> {
-    let mut targets = Vec::new();
-    for (constraint, parameter) in sketch.dimensional_constraints() {
-        if matches!(
-            constraint.relation,
-            PlanarConstraint::Distance {
-                measure: DistanceMeasure::Horizontal | DistanceMeasure::Vertical,
-                ..
-            }
-        ) {
+    sketch
+        .dimensional_constraints()
+        .filter(|(c, _)| is_axis_distance(&c.relation))
+        .map(|(constraint, parameter)| {
             let bound = conditional_parameter_bound(parameters, parameter)
                 .map_err(|cause| SketchDragDecline::Indeterminate { cause })?;
-            targets.push(SketchIntervalTarget {
+            Ok(SketchIntervalTarget {
                 relation: SketchRelationId::Authored(constraint.id),
                 parameter,
                 bounds: bound.bounds(),
-            });
+            })
+        })
+        .collect()
+}
+
+fn is_axis_distance(relation: &PlanarConstraint) -> bool {
+    matches!(
+        relation,
+        PlanarConstraint::Distance {
+            measure: DistanceMeasure::Horizontal | DistanceMeasure::Vertical,
+            ..
         }
-    }
-    Ok(targets)
+    )
 }
 
 pub(super) fn drag_domain_box(
@@ -292,19 +314,7 @@ fn decline_from_affine(error: SketchAffineError) -> SketchDragDecline {
         SketchAffineError::Interval(SketchIntervalError::Unsupported(relation)) => {
             SketchDragDecline::UncertifiedRelation { relation }
         }
-        SketchAffineError::Interval(other) => SketchDragDecline::Indeterminate {
-            cause: other.to_string(),
-        },
-        SketchAffineError::Solve(AffinePreferenceError::Inconsistent) => {
-            SketchDragDecline::Inconsistent
-        }
-        SketchAffineError::Solve(AffinePreferenceError::Cancelled) => SketchDragDecline::Cancelled,
-        SketchAffineError::Solve(AffinePreferenceError::Limit(cause)) => {
-            SketchDragDecline::ResourceLimit(cause)
-        }
-        SketchAffineError::Solve(other) => SketchDragDecline::Indeterminate {
-            cause: other.to_string(),
-        },
+        SketchAffineError::Solve(solve) => decline_from_solve(solve),
         SketchAffineError::OutsideDomain { .. } => SketchDragDecline::OutsideDomain,
         SketchAffineError::ToleranceExceeded {
             coordinate_error_upper,
@@ -315,11 +325,20 @@ fn decline_from_affine(error: SketchAffineError) -> SketchDragDecline {
             residual_upper,
             tolerance,
         },
-        SketchAffineError::Indeterminate { .. } | SketchAffineError::Arithmetic(_) => {
-            SketchDragDecline::Indeterminate {
-                cause: error.to_string(),
-            }
-        }
         SketchAffineError::Input(cause) => SketchDragDecline::InvalidInput(cause),
+        other => SketchDragDecline::Indeterminate {
+            cause: other.to_string(),
+        },
+    }
+}
+
+fn decline_from_solve(error: AffinePreferenceError) -> SketchDragDecline {
+    match error {
+        AffinePreferenceError::Inconsistent => SketchDragDecline::Inconsistent,
+        AffinePreferenceError::Cancelled => SketchDragDecline::Cancelled,
+        AffinePreferenceError::Limit(cause) => SketchDragDecline::ResourceLimit(cause),
+        other => SketchDragDecline::Indeterminate {
+            cause: other.to_string(),
+        },
     }
 }

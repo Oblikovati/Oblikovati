@@ -50,17 +50,26 @@ impl Sketch2D {
     > {
         let (mut remap, mut created) = (BTreeMap::new(), Vec::with_capacity(shared.len()));
         for &old_id in shared {
-            let position = self.point(old_id)?.position;
-            let new_id = reserve_id().map_err(|cause| {
-                SketchError::Definition(format!(
-                    "detach shared point {old_id:?}: failed to allocate entity id ({cause})"
-                ))
-            })?;
-            self.add_defining_point(new_id, position)?;
+            let new_id = self.clone_one_shared_point(old_id, reserve_id)?;
             remap.insert(old_id, new_id);
             created.push(new_id);
         }
         Ok((remap, created))
+    }
+
+    fn clone_one_shared_point(
+        &mut self,
+        old_id: SketchEntityId,
+        reserve_id: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
+    ) -> Result<SketchEntityId, SketchError> {
+        let position = self.point(old_id)?.position;
+        let new_id = reserve_id().map_err(|cause| {
+            SketchError::Definition(format!(
+                "detach shared point {old_id:?}: failed to allocate entity id ({cause})"
+            ))
+        })?;
+        self.add_defining_point(new_id, position)?;
+        Ok(new_id)
     }
 
     fn unselected_referenced_points(
@@ -92,17 +101,7 @@ impl Sketch2D {
         include_splines: bool,
         points: &mut BTreeSet<SketchEntityId>,
     ) {
-        self.lines
-            .iter()
-            .filter(|l| include(l.id))
-            .for_each(|l| points.extend(l.endpoints));
-        self.circles.iter().filter(|c| include(c.id)).for_each(|c| {
-            points.insert(c.center);
-        });
-        self.arcs
-            .iter()
-            .filter(|a| include(a.id))
-            .for_each(|a| points.extend([a.center, a.start, a.end]));
+        self.collect_basic_curve_points(&include, points);
         self.ellipses
             .iter()
             .filter(|e| include(e.id()))
@@ -115,6 +114,24 @@ impl Sketch2D {
                 .filter(|s| include(s.id()))
                 .for_each(|s| points.extend(s.points()));
         }
+    }
+
+    fn collect_basic_curve_points(
+        &self,
+        include: &impl Fn(SketchEntityId) -> bool,
+        points: &mut BTreeSet<SketchEntityId>,
+    ) {
+        self.lines
+            .iter()
+            .filter(|l| include(l.id))
+            .for_each(|l| points.extend(l.endpoints));
+        self.circles.iter().filter(|c| include(c.id)).for_each(|c| {
+            points.insert(c.center);
+        });
+        self.arcs
+            .iter()
+            .filter(|a| include(a.id))
+            .for_each(|a| points.extend([a.center, a.start, a.end]));
     }
 
     fn rewrite_selected_curve_points(
@@ -160,6 +177,14 @@ fn rewrite_arcs_and_ellipses(
             }
         }
     }
+    rewrite_ellipses(ellipses, selected, remap);
+}
+
+fn rewrite_ellipses(
+    ellipses: &mut [super::SketchEllipse2D],
+    selected: &BTreeSet<SketchEntityId>,
+    remap: &BTreeMap<SketchEntityId, SketchEntityId>,
+) {
     for e in ellipses.iter_mut().filter(|e| selected.contains(&e.id())) {
         if let Some(&next) = remap.get(&e.center())
             && let Ok(updated) =

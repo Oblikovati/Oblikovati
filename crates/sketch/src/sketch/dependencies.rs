@@ -78,50 +78,62 @@ impl Sketch2D {
     }
     /// Inspect driving target IDs even when resolution fails; example: `sketch.parameter_dependencies()`.
     pub fn parameter_dependencies(&self) -> Vec<u64> {
-        let mut dependencies = Vec::new();
-        for (constraint, parameter) in self.dimensional_constraints() {
-            if self.reference_dimensions.contains(&constraint.id) {
-                continue;
-            }
-            if !dependencies.contains(&parameter) {
-                dependencies.push(parameter);
+        let mut deps = Vec::new();
+        for (c, param) in self.dimensional_constraints() {
+            if !self.reference_dimensions.contains(&c.id) {
+                push_unique(&mut deps, param);
             }
         }
-        for term in self.pattern_offsets.iter().flat_map(|offset| &offset.terms) {
-            if !dependencies.contains(&term.parameter) {
-                dependencies.push(term.parameter);
-            }
+        for term in self.pattern_offsets.iter().flat_map(|o| &o.terms) {
+            push_unique(&mut deps, term.parameter);
         }
-        for parameter in self
+        for param in self
             .rectangular_patterns
             .iter()
-            .flat_map(|pattern| pattern.definition.spacing)
+            .flat_map(|p| p.definition.spacing)
         {
-            if !dependencies.contains(&parameter) {
-                dependencies.push(parameter);
-            }
+            push_unique(&mut deps, param);
         }
-        dependencies
+        deps
     }
 }
+
+fn push_unique(deps: &mut Vec<u64>, parameter: u64) {
+    if !deps.contains(&parameter) {
+        deps.push(parameter);
+    }
+}
+
 pub(super) fn dimension_parameter(relation: &PlanarConstraint) -> Option<u64> {
+    linear_dimension_parameter(relation).or_else(|| angular_dimension_parameter(relation))
+}
+
+fn linear_dimension_parameter(relation: &PlanarConstraint) -> Option<u64> {
+    use PlanarConstraint as C;
     match *relation {
-        PlanarConstraint::OffsetSplineDistance { parameter, .. }
-        | PlanarConstraint::CircleOffset { parameter, .. }
-        | PlanarConstraint::CornerSetback { parameter, .. }
-        | PlanarConstraint::Distance { parameter, .. }
-        | PlanarConstraint::Radius { parameter, .. }
-        | PlanarConstraint::EllipseRadius { parameter, .. }
-        | PlanarConstraint::EllipseMinorRadius { parameter, .. }
-        | PlanarConstraint::Diameter { parameter, .. }
-        | PlanarConstraint::Offset { parameter, .. }
-        | PlanarConstraint::TangentDistance { parameter, .. }
-        | PlanarConstraint::ArcLength { parameter, .. }
-        | PlanarConstraint::ArcSweep { parameter, .. }
-        | PlanarConstraint::Angle { parameter, .. }
-        | PlanarConstraint::PointAngle { parameter, .. }
-        | PlanarConstraint::LineAngle { parameter, .. }
-        | PlanarConstraint::ThreePointAngle { parameter, .. } => Some(parameter),
+        C::OffsetSplineDistance { parameter, .. }
+        | C::CircleOffset { parameter, .. }
+        | C::CornerSetback { parameter, .. }
+        | C::Distance { parameter, .. }
+        | C::Radius { parameter, .. }
+        | C::EllipseRadius { parameter, .. }
+        | C::EllipseMinorRadius { parameter, .. }
+        | C::Diameter { parameter, .. }
+        | C::Offset { parameter, .. }
+        | C::TangentDistance { parameter, .. }
+        | C::ArcLength { parameter, .. } => Some(parameter),
+        _ => None,
+    }
+}
+
+fn angular_dimension_parameter(relation: &PlanarConstraint) -> Option<u64> {
+    use PlanarConstraint as C;
+    match *relation {
+        C::ArcSweep { parameter, .. }
+        | C::Angle { parameter, .. }
+        | C::PointAngle { parameter, .. }
+        | C::LineAngle { parameter, .. }
+        | C::ThreePointAngle { parameter, .. } => Some(parameter),
         _ => None,
     }
 }
@@ -136,23 +148,31 @@ fn measured_relation(relation: &PlanarConstraint) -> PlanarConstraint {
 }
 
 fn dimension_parameter_mut(relation: &mut PlanarConstraint) -> Option<&mut u64> {
+    use PlanarConstraint as C;
     match relation {
-        PlanarConstraint::OffsetSplineDistance { parameter, .. }
-        | PlanarConstraint::CircleOffset { parameter, .. }
-        | PlanarConstraint::CornerSetback { parameter, .. }
-        | PlanarConstraint::Distance { parameter, .. }
-        | PlanarConstraint::Radius { parameter, .. }
-        | PlanarConstraint::EllipseRadius { parameter, .. }
-        | PlanarConstraint::EllipseMinorRadius { parameter, .. }
-        | PlanarConstraint::Diameter { parameter, .. }
-        | PlanarConstraint::Offset { parameter, .. }
-        | PlanarConstraint::TangentDistance { parameter, .. }
-        | PlanarConstraint::ArcLength { parameter, .. }
-        | PlanarConstraint::ArcSweep { parameter, .. }
-        | PlanarConstraint::Angle { parameter, .. }
-        | PlanarConstraint::PointAngle { parameter, .. }
-        | PlanarConstraint::LineAngle { parameter, .. }
-        | PlanarConstraint::ThreePointAngle { parameter, .. } => Some(parameter),
+        C::ArcSweep { parameter, .. }
+        | C::Angle { parameter, .. }
+        | C::PointAngle { parameter, .. }
+        | C::LineAngle { parameter, .. }
+        | C::ThreePointAngle { parameter, .. } => Some(parameter),
+        other => linear_dimension_parameter_mut(other),
+    }
+}
+
+fn linear_dimension_parameter_mut(relation: &mut PlanarConstraint) -> Option<&mut u64> {
+    use PlanarConstraint as C;
+    match relation {
+        C::OffsetSplineDistance { parameter, .. }
+        | C::CircleOffset { parameter, .. }
+        | C::CornerSetback { parameter, .. }
+        | C::Distance { parameter, .. }
+        | C::Radius { parameter, .. }
+        | C::EllipseRadius { parameter, .. }
+        | C::EllipseMinorRadius { parameter, .. }
+        | C::Diameter { parameter, .. }
+        | C::Offset { parameter, .. }
+        | C::TangentDistance { parameter, .. }
+        | C::ArcLength { parameter, .. } => Some(parameter),
         _ => None,
     }
 }

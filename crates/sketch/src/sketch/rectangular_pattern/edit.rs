@@ -37,6 +37,33 @@ impl Sketch2D {
         reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
         preview_fractional: bool,
     ) -> Result<SketchRectangularPatternEdit, SketchCopyError> {
+        let (position, old) = self.locate_editable_pattern(id, &definition)?;
+        let desired = validate_pattern_occurrences(&definition, parameters, preview_fractional)?;
+        let mut candidate = self.clone();
+        candidate.rectangular_patterns.remove(position);
+        let deletion = candidate
+            .remove_obsolete_occurrences(&old, &desired)
+            .map_err(SketchCopyError::Sketch)?;
+        let members =
+            candidate.rebuild_pattern_members(&old, &definition, &desired, parameters, reserve)?;
+        let preview = preview_fractional && definition.options.count_values.is_some();
+        let pattern = SketchRectangularPattern {
+            id,
+            definition,
+            members,
+        };
+        if !preview {
+            candidate.replace_pattern_record(position, &pattern)?;
+        }
+        *self = candidate;
+        Ok(SketchRectangularPatternEdit { pattern, deletion })
+    }
+
+    fn locate_editable_pattern(
+        &self,
+        id: SketchEntityId,
+        definition: &SketchRectangularPatternDefinition,
+    ) -> Result<(usize, SketchRectangularPattern), SketchCopyError> {
         let position = self
             .rectangular_patterns
             .iter()
@@ -53,39 +80,24 @@ impl Sketch2D {
                 definition.seed, old.definition.seed
             ))));
         }
-        definition
-            .validate_parameters(parameters)
+        Ok((position, old))
+    }
+
+    fn replace_pattern_record(
+        &mut self,
+        position: usize,
+        pattern: &SketchRectangularPattern,
+    ) -> Result<(), SketchCopyError> {
+        self.adopt_rectangular_pattern(pattern.clone())
             .map_err(SketchCopyError::Sketch)?;
-        let desired = definition
-            .occurrences_with_preview(preview_fractional)
-            .map_err(SketchCopyError::Sketch)?;
-        let mut candidate = self.clone();
-        candidate.rectangular_patterns.remove(position);
-        let deletion = candidate
-            .remove_obsolete_occurrences(&old, &desired)
-            .map_err(SketchCopyError::Sketch)?;
-        let members =
-            candidate.rebuild_pattern_members(&old, &definition, &desired, parameters, reserve)?;
-        let has_fractional_preview =
-            preview_fractional && definition.options.count_values.is_some();
-        let pattern = SketchRectangularPattern {
-            id,
-            definition,
-            members,
-        };
-        if !has_fractional_preview {
-            candidate
-                .adopt_rectangular_pattern(pattern.clone())
-                .map_err(SketchCopyError::Sketch)?;
-            let added = candidate.rectangular_patterns.pop().ok_or_else(|| {
-                SketchCopyError::Sketch(SketchError::Definition(format!(
-                    "pattern edit {id:?}: expected the validated replacement record"
-                )))
-            })?;
-            candidate.rectangular_patterns.insert(position, added);
-        }
-        *self = candidate;
-        Ok(SketchRectangularPatternEdit { pattern, deletion })
+        let added = self.rectangular_patterns.pop().ok_or_else(|| {
+            SketchCopyError::Sketch(SketchError::Definition(format!(
+                "pattern edit {:?}: expected the validated replacement record",
+                pattern.id
+            )))
+        })?;
+        self.rectangular_patterns.insert(position, added);
+        Ok(())
     }
     fn remove_obsolete_occurrences(
         &mut self,
@@ -109,37 +121,45 @@ impl Sketch2D {
         parameters: &ParameterCollection<u64>,
         reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
     ) -> Result<Vec<SketchRectangularPatternMember>, SketchCopyError> {
-        let retained: BTreeMap<_, _> = old
-            .members
+        let retained: BTreeMap<_, _> = old.members.iter().map(|m| (m.index, m)).collect();
+        desired
             .iter()
-            .map(|member| (member.index, member))
-            .collect();
-        let mut members = Vec::with_capacity(desired.len());
-        for (index, terms) in desired {
-            if let Some(member) = retained.get(index) {
-                self.update_member_offsets(&definition.seed, member, terms)
-                    .map_err(SketchCopyError::Sketch)?;
-                members.push((*member).clone());
-            } else {
-                let reports = self.copy_parametric_translations(
-                    &definition.seed,
-                    std::slice::from_ref(terms),
-                    parameters,
-                    reserve,
-                )?;
-                let report = reports.into_iter().next().ok_or_else(|| {
-                    SketchCopyError::Sketch(SketchError::Definition(format!(
-                        "pattern occurrence {index:?}: expected one copy report"
-                    )))
-                })?;
-                members.push(SketchRectangularPatternMember {
-                    index: *index,
-                    entities: report.copies,
-                });
-            }
-        }
-        Ok(members)
+            .map(|(index, terms)| {
+                if let Some(member) = retained.get(index) {
+                    self.update_member_offsets(&definition.seed, member, terms)
+                        .map_err(SketchCopyError::Sketch)?;
+                    return Ok((*member).clone());
+                }
+                self.copy_pattern_occurrence(&definition.seed, *index, terms, parameters, reserve)
+            })
+            .collect()
     }
+
+    fn copy_pattern_occurrence(
+        &mut self,
+        seed: &[SketchEntityId],
+        index: [u32; 2],
+        terms: &[SketchPatternOffsetTerm],
+        parameters: &ParameterCollection<u64>,
+        reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
+    ) -> Result<SketchRectangularPatternMember, SketchCopyError> {
+        let reports = self.copy_parametric_translations(
+            seed,
+            std::slice::from_ref(&terms.to_vec()),
+            parameters,
+            reserve,
+        )?;
+        let report = reports.into_iter().next().ok_or_else(|| {
+            SketchCopyError::Sketch(SketchError::Definition(format!(
+                "pattern occurrence {index:?}: expected one copy report"
+            )))
+        })?;
+        Ok(SketchRectangularPatternMember {
+            index,
+            entities: report.copies,
+        })
+    }
+
     fn update_member_offsets(
         &mut self,
         seed: &[SketchEntityId],
@@ -147,22 +167,31 @@ impl Sketch2D {
         terms: &[SketchPatternOffsetTerm],
     ) -> Result<(), SketchError> {
         let shapes = entity_geometry::catalogue(self);
-        let mut points = BTreeSet::new();
-        for (&source, &copy) in seed.iter().zip(&member.entities) {
-            for (_, target) in shapes[&source]
-                .points()
-                .into_iter()
-                .zip(shapes[&copy].points())
-            {
-                points.insert(target);
-            }
-        }
-        for point in points {
+        let points: BTreeSet<_> = seed
+            .iter()
+            .zip(&member.entities)
+            .flat_map(|(src, dst)| shapes[src].points().into_iter().zip(shapes[dst].points()))
+            .map(|(_, target)| target)
+            .collect();
+        for member in points {
             self.set_pattern_offset(SketchPatternOffset {
-                member: point,
+                member,
                 terms: terms.to_vec(),
             })?;
         }
         Ok(())
     }
+}
+
+fn validate_pattern_occurrences(
+    definition: &SketchRectangularPatternDefinition,
+    parameters: &ParameterCollection<u64>,
+    preview_fractional: bool,
+) -> Result<Vec<PatternOccurrence>, SketchCopyError> {
+    definition
+        .validate_parameters(parameters)
+        .map_err(SketchCopyError::Sketch)?;
+    definition
+        .occurrences_with_preview(preview_fractional)
+        .map_err(SketchCopyError::Sketch)
 }
