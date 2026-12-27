@@ -360,7 +360,10 @@ pub(crate) fn widget_height_in_range(world: &BddWorld, label: &str, min_px: f64,
         .iter()
         .find(|n| n.name.to_ascii_lowercase().contains(&needle))
         .unwrap_or_else(|| panic!("widget {label:?}: expected in AccessKit tree"));
-    let h = f64::from(node.height);
+    let [_, _, _, height] = node
+        .bounds
+        .unwrap_or_else(|| panic!("widget {label:?}: expected bounding box in AccessKit tree"));
+    let h = f64::from(height);
     assert!(
         (min_px..=max_px).contains(&h),
         "widget {label:?}: expected height in {min_px}..={max_px}px, got {h}px"
@@ -390,7 +393,7 @@ pub(crate) fn open_document_exists(world: &BddWorld, doc_type: &str) {
         .documents
         .unwrap_or_default();
     assert!(
-        docs.iter().any(|d| d.doc_type == doc_type),
+        docs.iter().any(|d| d.type_ == doc_type),
         "documents.list: expected an open {doc_type:?} document, got {docs:?}"
     );
 }
