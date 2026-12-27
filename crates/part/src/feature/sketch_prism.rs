@@ -34,7 +34,7 @@ pub struct SketchDirectedCurve {
     pub reversed: bool,
 }
 /// Explicit ordered boundaries over shared authored endpoints; this is not automatic region detection.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SketchPrismSelection {
     pub outer: Vec<SketchDirectedCurve>,

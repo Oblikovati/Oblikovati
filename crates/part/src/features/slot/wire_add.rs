@@ -6,8 +6,8 @@ use super::KIND_SLOT;
 use crate::{
     eval::EvaluatedPart,
     feature::{
-        hole::{HoleKind, HoleSeat},
-        slot::{SlotCenterMarks, SlotDefinition, SlotEndMill, SlotRecipe, SlotSeat, SlotShape},
+        hole::HoleSeat,
+        slot::{SlotDefinition, SlotRecipe, SlotSeat, SlotShape},
     },
     features::{
         add_registry::AddedFeature,
@@ -102,25 +102,13 @@ fn empty_slot_recipe(
     position: crate::feature::hole::HolePosition,
     extent: crate::feature::hole::HoleExtent,
 ) -> SlotRecipe {
-    let zero = crate::feature::work_geometry::DatumLength::Constant(0.0);
     SlotRecipe {
         version: 1,
         body,
         face,
         position,
-        shape: SlotShape::Rounded,
-        length: zero,
-        width: zero,
-        rotation_deg: 0.0,
         extent,
-        kind: HoleKind::Simple,
-        seat: SlotSeat::None,
-        end_mill: SlotEndMill::Flat,
-        center_marks: SlotCenterMarks::None,
-        direction_flipped: false,
-        extend_start: false,
-        imate: false,
-        fastener: None,
+        ..SlotRecipe::default()
     }
 }
 

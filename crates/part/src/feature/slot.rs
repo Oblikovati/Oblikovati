@@ -76,7 +76,7 @@ pub enum SlotCenterMarks {
 }
 
 /// Persisted Part Modify Slot recipe (Part program version 53).
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SlotRecipe {
     pub version: u32,

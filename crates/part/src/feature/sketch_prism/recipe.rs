@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 /// Versioned authored prism inputs; no derived state or body cache is serialized.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SketchPrismRecipe {
     pub version: u32,
@@ -74,26 +74,27 @@ impl SketchPrismDefinition {
     }
 
     fn base_recipe(&self) -> SketchPrismRecipe {
-        SketchPrismRecipe {
-            version: 0,
+        let mut recipe = SketchPrismRecipe {
             sketch: self.sketch,
             selection: self.selection.clone(),
             additional_outputs: self.additional_outputs.clone(),
             displacement: self.displacement,
             reversed_normal: self.direction == SketchPrismDirection::Negative,
             centered_normal: self.direction == SketchPrismDirection::Symmetric,
-            second_depth: self.second_depth,
-            taper: self.taper,
-            second_taper: self.second_taper,
-            extent: self.extent.clone(),
-            cut_target: None,
-            join_target: None,
-            intersection_target: None,
-            additional_target_bodies: Vec::new(),
-            auto_boolean_operation: self.auto_boolean,
-            flip_side_to_cut: self.flip_side_to_cut,
-            thin_feature: self.thin_feature,
-        }
+            ..SketchPrismRecipe::default()
+        };
+        self.apply_optional_recipe_fields(&mut recipe);
+        recipe
+    }
+
+    fn apply_optional_recipe_fields(&self, recipe: &mut SketchPrismRecipe) {
+        recipe.second_depth = self.second_depth;
+        recipe.taper = self.taper;
+        recipe.second_taper = self.second_taper;
+        recipe.extent = self.extent.clone();
+        recipe.auto_boolean_operation = self.auto_boolean;
+        recipe.flip_side_to_cut = self.flip_side_to_cut;
+        recipe.thin_feature = self.thin_feature;
     }
 
     fn expected_recipe_version(recipe: &SketchPrismRecipe) -> u32 {

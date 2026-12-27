@@ -253,17 +253,16 @@ fn project_spatial_points(
         .collect()
 }
 
+type SpatialLineEntry = (
+    crate::sketch::SketchEntityId,
+    [crate::sketch::SketchEntityId; 2],
+);
+
 fn project_spatial_lines(
     source_lines: &[InventorSpatialLine],
     mapping: &mut BTreeMap<usize, crate::sketch::SketchEntityId>,
     ids: &mut crate::identity::RecipeIdAllocator,
-) -> Result<
-    Vec<(
-        crate::sketch::SketchEntityId,
-        [crate::sketch::SketchEntityId; 2],
-    )>,
-    String,
-> {
+) -> Result<Vec<SpatialLineEntry>, String> {
     source_lines
         .iter()
         .map(|line| {

@@ -126,16 +126,11 @@ impl<Definition> Default for FeatureSequence<Definition> {
 
 impl<Definition> AuthoredFeature<Definition> {
     /// Construct an owned authored entry; example: `AuthoredFeature::new(FeatureId(1), "Plane", plane, reads)`.
-    pub fn new(
-        id: FeatureId,
-        name: &str,
-        definition: Definition,
-        reads: FeatureReadFootprint,
-    ) -> Self {
+    pub fn new(id: FeatureId, name: &str, def: Definition, reads: FeatureReadFootprint) -> Self {
         Self {
             id,
             name: name.into(),
-            definition,
+            definition: def,
             suppressed: false,
             construction_datum: false,
             datum_visible: true,

@@ -234,10 +234,21 @@ impl LegacyPartCandidate {
             document,
             feature,
         };
+        self.migrate_role_offset(role, sequence, document, target, &adapter)
+    }
+
+    fn migrate_role_offset(
+        &self,
+        role: LegacyExtrusionFaceRole,
+        sequence: u64,
+        document: DocumentGuid,
+        target: &AuthoredFeature<crate::PartFeatureDefinition>,
+        adapter: &PrefixVerifier<'_>,
+    ) -> Result<crate::feature::work_plane::WorkPlaneDefinition, PackageCodecError> {
         if matches!(role, LegacyExtrusionFaceRole::Side(_)) {
-            self.migrate_side_offset_for_stage(sequence, document, target, &adapter)
+            self.migrate_side_offset_for_stage(sequence, document, target, adapter)
         } else {
-            self.migrate_cap_offset_for_stage(sequence, document, target, &adapter)
+            self.migrate_cap_offset_for_stage(sequence, document, target, adapter)
         }
     }
 

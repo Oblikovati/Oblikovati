@@ -13,14 +13,16 @@ pub use types::{
 };
 
 /// Position on the named placement face in model coordinates.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum HolePosition {
+    #[default]
     FaceCentroid,
     ModelPoint([DatumLength; 3]),
 }
 /// The extent of a straight bore, measured into the selected face.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum HoleExtent {
+    #[default]
     ThroughAll,
     Distance(DatumLength),
     ToSurface(HoleTerminationSurface),
