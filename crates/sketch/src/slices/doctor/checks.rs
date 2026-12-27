@@ -103,7 +103,6 @@ impl Joints {
 }
 
 fn constrained_ends(sketch: &Sketch2D, ends: &[CurveEnd]) -> Groups {
-    // The points between two ends also carry the relation: end, point, and other end.
     let mut numbers: BTreeMap<SketchEntityId, usize> = BTreeMap::new();
     let mut groups = Groups::new(ends.len());
     for (number, end) in ends.iter().enumerate() {
@@ -113,20 +112,25 @@ fn constrained_ends(sketch: &Sketch2D, ends: &[CurveEnd]) -> Groups {
         }
     }
     for constraint in sketch.constraints() {
-        let PlanarConstraint::Coincident { points } = constraint.relation else {
-            continue;
-        };
-        let [a, b] = points.map(|point| {
-            let next = groups.0.len();
-            let number = *numbers.entry(point).or_insert(next);
-            if number == next {
-                groups.0.push(next);
-            }
-            number
-        });
-        groups.join(a, b);
+        if let PlanarConstraint::Coincident { points } = constraint.relation {
+            let [a, b] = points.map(|point| group_id(&mut groups, &mut numbers, point));
+            groups.join(a, b);
+        }
     }
     groups
+}
+
+fn group_id(
+    groups: &mut Groups,
+    numbers: &mut BTreeMap<SketchEntityId, usize>,
+    point: SketchEntityId,
+) -> usize {
+    let next = groups.0.len();
+    let number = *numbers.entry(point).or_insert(next);
+    if number == next {
+        groups.0.push(next);
+    }
+    number
 }
 
 /// All pairs of positions that are not farther apart than `reach`, without a full comparison.

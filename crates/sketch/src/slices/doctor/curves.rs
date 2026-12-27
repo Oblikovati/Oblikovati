@@ -85,12 +85,15 @@ fn curve_ends(
         OwnedSketchGeometry::OffsetSpline(_) => return derived_ends(sketch, id),
         _ => Vec::new(),
     };
-    let end = |point| {
-        let at = index.point(point).ok()?.position;
-        let point = Some(point);
-        Some(CurveEnd { point, at })
-    };
-    points.into_iter().map(end).collect()
+    points
+        .into_iter()
+        .map(|point| {
+            Some(CurveEnd {
+                point: Some(point),
+                at: index.point(point).ok()?.position,
+            })
+        })
+        .collect()
 }
 
 fn derived_ends(sketch: &Sketch2D, id: SketchEntityId) -> Option<Vec<CurveEnd>> {

@@ -30,16 +30,7 @@ pub(super) fn contacts(curves: &[ProfileCurve]) -> Result<Contacts, DomainError>
     let mut order: Vec<usize> = (0..curves.len()).collect();
     let left = |curve: usize| curves[curve].limits[0][0];
     order.sort_by(|a, b| left(*a).total_cmp(&left(*b)).then(a.cmp(b)));
-    for (place, &first) in order.iter().enumerate() {
-        let right = curves[first].limits[1][0] + GEOMETRIC_COINCIDENCE_TOL;
-        let near = order[place + 1..].iter();
-        for &second in near.take_while(|second| left(**second) <= right) {
-            if boxes_meet(&curves[first], &curves[second]) {
-                let pair = [first.min(second), first.max(second)];
-                found.add(curves, pair, &meetings(curves, pair)?);
-            }
-        }
-    }
+    collect_pair_contacts(curves, &order, &mut found)?;
     for (number, curve) in curves.iter().enumerate() {
         if crosses_itself(curve)? {
             found.self_crossings.push(number);
@@ -49,6 +40,24 @@ pub(super) fn contacts(curves: &[ProfileCurve]) -> Result<Contacts, DomainError>
     found.crossings.dedup();
     found.overlaps.sort_unstable();
     Ok(found)
+}
+
+fn collect_pair_contacts(
+    curves: &[ProfileCurve],
+    order: &[usize],
+    found: &mut Contacts,
+) -> Result<(), DomainError> {
+    for (place, &first) in order.iter().enumerate() {
+        let right = curves[first].limits[1][0] + GEOMETRIC_COINCIDENCE_TOL;
+        let near = order[place + 1..].iter();
+        for &second in near.take_while(|s| curves[**s].limits[0][0] <= right) {
+            if boxes_meet(&curves[first], &curves[second]) {
+                let pair = [first.min(second), first.max(second)];
+                found.add(curves, pair, &meetings(curves, pair)?);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Only a free curve can cross itself; a line, a circle, and an ellipse cannot.

@@ -24,25 +24,29 @@ pub(super) type ToolRequest = (&'static str, Value);
 /// True when a contract method does the work of `kind`.
 pub(super) fn uses_contract(kind: SketchToolKind) -> bool {
     use SketchToolKind as K;
-    matches!(
+    let creation = matches!(
         kind,
         K::Text
             | K::EquationCurve
             | K::BridgeCurve
             | K::Offset
-            | K::Move
-            | K::Copy
-            | K::Mirror
-            | K::RectangularPattern
-            | K::CircularPattern
             | K::AutoDimension
             | K::ProjectGeometry
-            | K::CreateBlock
-            | K::PlaceBlock
-            | K::ExplodeBlock
             | K::RegionProperties
             | K::EditCoordinateSystem
-    )
+    );
+    creation
+        || matches!(
+            kind,
+            K::Move
+                | K::Copy
+                | K::Mirror
+                | K::RectangularPattern
+                | K::CircularPattern
+                | K::CreateBlock
+                | K::PlaceBlock
+                | K::ExplodeBlock
+        )
 }
 
 /// The request of a tool whose picks are already evaluated.
@@ -189,13 +193,11 @@ fn text(
             "characters between the style marks, got {content:?}"
         )));
     }
-    Ok((
-        METHOD_SKETCH_ADD_TEXT,
-        json!({
-            "anchor": anchor, "text": text.content, "height": height,
-            "formattingRuns": text.runs, "linkedFields": text.linked
-        }),
-    ))
+    let args = json!({
+        "anchor": anchor, "text": text.content, "height": height,
+        "formattingRuns": text.runs, "linkedFields": text.linked
+    });
+    Ok((METHOD_SKETCH_ADD_TEXT, args))
 }
 
 fn equation_curve(

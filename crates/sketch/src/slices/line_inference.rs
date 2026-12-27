@@ -175,7 +175,6 @@ impl KnownLines {
     ) -> Result<Option<InferredRelation>, SketchError> {
         let end = self.points[line + 1];
         self.add_end(end)?;
-        // An arc has no direction; the curve before it and its end give its form.
         if end.ends_arc {
             return Ok(None);
         }
@@ -185,12 +184,21 @@ impl KnownLines {
             .map(|d| self.adopt(line, d))
             .transpose()?
             .flatten();
+        self.record_segment(line, ends)?;
+        Ok(relation)
+    }
+
+    fn record_segment(
+        &mut self,
+        line: usize,
+        ends: [SketchEntityId; 2],
+    ) -> Result<(), SketchError> {
         if ends[0] != ends[1] {
             let id = self.fresh_id();
             self.sketch.add_line(id, ends)?;
             self.lines.insert(id, line);
         }
-        Ok(relation)
+        Ok(())
     }
 
     /// Only an exact direction is of use for a line that must not move. The strongest direction
@@ -320,19 +328,33 @@ impl AlignedLines {
     ) -> Result<Vec<SketchConstraintId>, SketchError> {
         let mut added = Vec::new();
         for inferred in &self.relations {
-            let Some(relation) = inferred.relation(lines)? else {
-                continue;
-            };
-            if inferred.can_repeat {
-                added.extend(add_unless_repeated(sketch, relation, parameters, ids)?);
-            } else {
-                let id = new_relation_id(ids)?;
-                sketch.add_constraint(id, relation)?;
-                added.push(id);
+            if let Some(relation) = inferred.relation(lines)? {
+                added.extend(apply_inferred(
+                    sketch,
+                    relation,
+                    inferred.can_repeat,
+                    parameters,
+                    ids,
+                )?);
             }
         }
         Ok(added)
     }
+}
+
+fn apply_inferred(
+    sketch: &mut Sketch2D,
+    relation: PlanarConstraint,
+    can_repeat: bool,
+    parameters: &ParameterSheet,
+    ids: &mut RecipeIdAllocator,
+) -> Result<Option<SketchConstraintId>, SketchError> {
+    if can_repeat {
+        return add_unless_repeated(sketch, relation, parameters, ids);
+    }
+    let id = new_relation_id(ids)?;
+    sketch.add_constraint(id, relation)?;
+    Ok(Some(id))
 }
 
 /// A new point that is not on a curve has no relation yet.

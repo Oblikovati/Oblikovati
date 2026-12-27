@@ -114,18 +114,37 @@ fn shape_of(
     if let Some(arc) = continued_arc(recipe) {
         return shape_of(&arc, sketch, parameters, inference);
     }
-    let mut points = recipe.resolve_points(sketch, parameters)?;
-    let complete = SketchInteractiveTool::missing_in(recipe).is_none();
-    if !complete {
+    let points = recipe.resolve_points(sketch, parameters)?;
+    if SketchInteractiveTool::missing_in(recipe).is_some() {
         return guide_line(recipe, &points);
     }
     if uses_contract(recipe.kind) {
         return Ok(None);
     }
-    if let Some(inference) = inference.filter(|_| draws_lines(recipe)) {
-        let aligned = inference.align(sketch, points, parameters.units());
-        points = aligned.map_err(|cause| cause.into_domain_error())?.points;
-    }
+    let points = align_preview_points(recipe, sketch, points, parameters, inference)?;
+    complete_shape(recipe, sketch, points, parameters)
+}
+
+fn align_preview_points(
+    recipe: &SketchToolRecipe,
+    sketch: &Sketch2D,
+    points: Vec<ToolPoint>,
+    parameters: &ParameterSheet,
+    inference: Option<LineInference>,
+) -> Result<Vec<ToolPoint>, DomainError> {
+    let Some(inference) = inference.filter(|_| draws_lines(recipe)) else {
+        return Ok(points);
+    };
+    let aligned = inference.align(sketch, points, parameters.units());
+    Ok(aligned.map_err(|cause| cause.into_domain_error())?.points)
+}
+
+fn complete_shape(
+    recipe: &SketchToolRecipe,
+    sketch: &Sketch2D,
+    points: Vec<ToolPoint>,
+    parameters: &ParameterSheet,
+) -> Result<Option<Shape>, DomainError> {
     if draws_shape(recipe) {
         let mut shape = placement(recipe, points, parameters)?;
         shape.picked_points.clear();

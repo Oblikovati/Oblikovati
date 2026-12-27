@@ -122,26 +122,53 @@ impl SketchConstraintTool {
             selected_count: self.entities.len(),
         }];
         if self.is_dimension() {
-            controls.push(PanelControlSpec::TextInput {
-                id: "value".into(),
-                label: "Size (optional)".into(),
-                value: self.value.clone(),
-                required: false,
-            });
-            controls.push(PanelControlSpec::EnumChoice {
-                id: MEASURE_FIELD.into(),
-                label: "Measure".into(),
-                options: MEASURES.map(String::from).to_vec(),
-                selected: self.measure.clone(),
-                radio: false,
-            });
-            controls.push(PanelControlSpec::Toggle {
-                id: "driven".into(),
-                label: "Driven".into(),
-                checked: self.driven,
-            });
+            self.push_dimension_controls(&mut controls);
         }
         controls
+    }
+
+    fn push_dimension_controls(&self, controls: &mut Vec<PanelControlSpec>) {
+        controls.push(PanelControlSpec::TextInput {
+            id: "value".into(),
+            label: "Size (optional)".into(),
+            value: self.value.clone(),
+            required: false,
+        });
+        controls.push(PanelControlSpec::EnumChoice {
+            id: MEASURE_FIELD.into(),
+            label: "Measure".into(),
+            options: MEASURES.map(String::from).to_vec(),
+            selected: self.measure.clone(),
+            radio: false,
+        });
+        controls.push(PanelControlSpec::Toggle {
+            id: "driven".into(),
+            label: "Driven".into(),
+            checked: self.driven,
+        });
+    }
+
+    fn edit_dimension_field(
+        &mut self,
+        field_id: &str,
+        value: &PanelValue,
+    ) -> Option<ToolStepOutcome> {
+        match (field_id, value) {
+            ("value", PanelValue::Expression(raw) | PanelValue::Text(raw)) => {
+                Some(self.set_value(raw.clone()))
+            }
+            (MEASURE_FIELD, PanelValue::Choice(measure))
+                if MEASURES.contains(&measure.as_str()) =>
+            {
+                self.measure = measure.clone();
+                Some(self.proceed("Option changed"))
+            }
+            ("driven", PanelValue::Toggle(on)) => {
+                self.driven = *on;
+                Some(self.proceed("Option changed"))
+            }
+            _ => None,
+        }
     }
 }
 
@@ -210,32 +237,20 @@ impl InteractiveTool for SketchConstraintTool {
     }
 
     fn on_panel_edit(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
-        match (field_id, value) {
-            ("entities", PanelValue::Selection(ids)) => {
-                self.entities = ids;
-                self.points = 0;
-                self.dim_focused = self.is_dimension() && !self.entities.is_empty();
-                self.proceed("Selection changed")
-            }
-            ("value", PanelValue::Expression(raw) | PanelValue::Text(raw))
-                if self.is_dimension() =>
-            {
-                self.set_value(raw)
-            }
-            (MEASURE_FIELD, PanelValue::Choice(measure))
-                if self.is_dimension() && MEASURES.contains(&measure.as_str()) =>
-            {
-                self.measure = measure;
-                self.proceed("Option changed")
-            }
-            ("driven", PanelValue::Toggle(on)) if self.is_dimension() => {
-                self.driven = on;
-                self.proceed("Option changed")
-            }
-            (_, value) => self.reject(format_args!(
-                "expected a field of this constraint, got {field_id:?} = {value:?}"
-            )),
+        if let ("entities", PanelValue::Selection(ids)) = (field_id, &value) {
+            self.entities = ids.clone();
+            self.points = 0;
+            self.dim_focused = self.is_dimension() && !self.entities.is_empty();
+            return self.proceed("Selection changed");
         }
+        if self.is_dimension()
+            && let Some(outcome) = self.edit_dimension_field(field_id, &value)
+        {
+            return outcome;
+        }
+        self.reject(format_args!(
+            "expected a field of this constraint, got {field_id:?} = {value:?}"
+        ))
     }
 
     fn on_command_token(&mut self, token: &CommandToken) -> ToolStepOutcome {

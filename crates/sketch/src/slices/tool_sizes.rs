@@ -62,15 +62,16 @@ fn typed<'a>(recipe: &'a SketchToolRecipe, id: &str) -> Option<&'a str> {
 
 /// The typed length and the typed angle of each line.
 fn line_sizes(recipe: &SketchToolRecipe, placed: &PlacedShape) -> Vec<AddDimensionArgs> {
-    // The centers of the tangent arcs come after the corners of the chain.
-    let arcs = recipe.points.iter();
-    let arcs = arcs.filter(|end| end.starts_with(TANGENT_ARC)).count();
+    let arcs = recipe
+        .points
+        .iter()
+        .filter(|end| end.starts_with(TANGENT_ARC))
+        .count();
     let corners = placed.points.len() - arcs;
     let ends = recipe.points.iter().enumerate().skip(1);
     let mut sizes: BTreeMap<usize, [Option<&str>; 2]> = ends
         .map(|(end, raw)| (end - 1, typed_parts(raw).1))
         .collect();
-    // A chain that returns to its start has fewer corners than picks, and ignores the last fields.
     if corners == recipe.points.len() {
         let last = sizes.entry(corners - 2).or_default();
         *last = [
@@ -78,16 +79,23 @@ fn line_sizes(recipe: &SketchToolRecipe, placed: &PlacedShape) -> Vec<AddDimensi
             typed(recipe, "angle").or(last[1]),
         ];
     }
-    let of_line = |(line, [length, angle]): (usize, [Option<&str>; 2])| {
-        let ends = [placed.points[line], placed.points[(line + 1) % corners]];
-        let length =
-            length.map(|typed| dimension(&DIM_CONSTRAINT_DISTANCE, &ends, "aligned", typed));
-        // One line has its angle from the horizontal axis of the sketch.
-        let along = [placed.members[line]];
-        let angle = angle.map(|typed| dimension(&DIM_CONSTRAINT_ANGLE, &along, "", typed));
-        length.into_iter().chain(angle)
-    };
-    sizes.into_iter().flat_map(of_line).collect()
+    sizes
+        .into_iter()
+        .flat_map(|(line, pair)| line_dimensions(placed, corners, line, pair))
+        .collect()
+}
+
+fn line_dimensions(
+    placed: &PlacedShape,
+    corners: usize,
+    line: usize,
+    [length, angle]: [Option<&str>; 2],
+) -> impl Iterator<Item = AddDimensionArgs> {
+    let ends = [placed.points[line], placed.points[(line + 1) % corners]];
+    let length = length.map(|typed| dimension(&DIM_CONSTRAINT_DISTANCE, &ends, "aligned", typed));
+    let along = [placed.members[line]];
+    let angle = angle.map(|typed| dimension(&DIM_CONSTRAINT_ANGLE, &along, "", typed));
+    length.into_iter().chain(angle)
 }
 
 fn size_of(
@@ -98,27 +106,20 @@ fn size_of(
     typed: &str,
 ) -> Option<AddDimensionArgs> {
     use SketchToolKind as K;
-    let label = match (kind, id) {
-        (K::Circle | K::Polygon, _) => "Diameter",
-        (K::Ellipse, "secondary") => {
-            let ellipse = [placed.members[0]];
-            let minor = &DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS;
-            return Some(dimension(minor, &ellipse, "", typed));
-        }
-        (K::Ellipse, _) => "Major",
-        // The arc has no curve between its ends; the typed angle only gives the place of the end.
-        (K::ThreePointArc, "primary") => {
-            return bound_dimension(SketchPlacementBinding::Distance([1, 2]), placed, typed);
-        }
-        (K::ThreePointArc, "secondary") => "Radius",
-        (_, "angle") => "Angle",
-        (kind, "primary") if aimed_share(kind).is_some() => "Length",
-        (K::Rectangle | K::CenterRectangle, "secondary") => "Height",
-        _ => "Width",
-    };
+    if kind == K::Ellipse && id == "secondary" {
+        return Some(dimension(
+            &DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS,
+            &[placed.members[0]],
+            "",
+            typed,
+        ));
+    }
+    if kind == K::ThreePointArc && id == "primary" {
+        return bound_dimension(SketchPlacementBinding::Distance([1, 2]), placed, typed);
+    }
+    let label = size_label(kind, id);
     let field = shape.fields.iter().find(|field| field.label == label)?;
     let measured = match (kind, field.binding) {
-        // The tool asks for the radius, but the preview shows the diameter.
         (K::Circle | K::Polygon, SketchPlacementBinding::Diameter(curve)) => {
             SketchPlacementBinding::Radius(curve)
         }
@@ -127,25 +128,41 @@ fn size_of(
     bound_dimension(measured, placed, typed)
 }
 
+fn size_label(kind: SketchToolKind, id: &str) -> &'static str {
+    use SketchToolKind as K;
+    match (kind, id) {
+        (K::Circle | K::Polygon, _) => "Diameter",
+        (K::Ellipse, _) => "Major",
+        (K::ThreePointArc, "secondary") => "Radius",
+        (_, "angle") => "Angle",
+        (kind, "primary") if aimed_share(kind).is_some() => "Length",
+        (K::Rectangle | K::CenterRectangle, "secondary") => "Height",
+        _ => "Width",
+    }
+}
+
 fn bound_dimension(
     binding: SketchPlacementBinding,
     placed: &PlacedShape,
     typed: &str,
 ) -> Option<AddDimensionArgs> {
     use SketchPlacementBinding as B;
-    let distance = |pair: [usize; 2], orientation| {
-        let ends = pair.map(|point| placed.points[point]);
-        dimension(&DIM_CONSTRAINT_DISTANCE, &ends, orientation, typed)
+    let dist = |pair: [usize; 2], orient| {
+        dimension(
+            &DIM_CONSTRAINT_DISTANCE,
+            &pair.map(|p| placed.points[p]),
+            orient,
+            typed,
+        )
     };
     let curve = |kind, member: usize| dimension(kind, &[placed.members[member]], "", typed);
     Some(match binding {
-        B::Distance(pair) => distance(pair, "aligned"),
-        B::HorizontalDistance(pair) => distance(pair, "horizontal"),
-        B::VerticalDistance(pair) => distance(pair, "vertical"),
+        B::Distance(pair) => dist(pair, "aligned"),
+        B::HorizontalDistance(pair) => dist(pair, "horizontal"),
+        B::VerticalDistance(pair) => dist(pair, "vertical"),
         B::Radius(member) => curve(&DIM_CONSTRAINT_RADIUS, member),
         B::Diameter(member) => curve(&DIM_CONSTRAINT_DIAMETER, member),
         B::EllipseRadius(member) => curve(&DIM_CONSTRAINT_ELLIPSE_RADIUS, member),
-        // One line has its angle from the horizontal axis of the sketch.
         B::LineAngle(member) => curve(&DIM_CONSTRAINT_ANGLE, member),
         B::SteeringAngle | B::SteeringLength | B::ArcSweep(_) => return None,
     })

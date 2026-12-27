@@ -251,15 +251,10 @@ fn keep_line_place(
 ) -> Result<Option<Sketch2D>, SketchError> {
     let [first, last] = sketch.line(line)?.endpoints;
     let ends = [*sketch.point(first)?, *sketch.point(last)?];
-    let solved = sketch.solve_with_point_preferences(
-        parameters,
-        anchors,
-        &ends,
-        SolveOptions::default(),
-        || false,
-    );
-    // The normal solve reports a failure of the relation itself.
-    let Ok((outcome, _)) = solved else {
+    let opts = SolveOptions::default();
+    let Ok((outcome, _)) =
+        sketch.solve_with_point_preferences(parameters, anchors, &ends, opts, || false)
+    else {
         return Ok(None);
     };
     let converged = outcome.numerical().termination == SolveTermination::Converged;
@@ -361,14 +356,16 @@ fn build_dimension_args(
         Some(PanelValue::Expression(raw) | PanelValue::Text(raw)) => raw.trim(),
         _ => "",
     };
+    let driven = matches!(values.get("driven"), Some(PanelValue::Toggle(true)));
+    let text_point = text_place(values)?;
     Ok(AddDimensionArgs {
         sketch_index,
         kind: kind.0.into_owned(),
         orientation,
         entities: Some(entities),
         expression: typed.into(),
-        driven: matches!(values.get("driven"), Some(PanelValue::Toggle(true))),
-        text_point: text_place(values)?,
+        driven,
+        text_point,
         ..Default::default()
     })
 }
@@ -439,7 +436,6 @@ fn dimension_kind(
     selected: &[Operand],
 ) -> Option<(DimensionConstraintKind, Vec<u64>)> {
     let in_order = selected.iter().map(|o| o.id.0).collect();
-    let reversed = selected.iter().rev().map(|o| o.id.0).collect();
     let shapes: Vec<Shape> = selected.iter().map(|o| o.shape).collect();
     match shapes.as_slice() {
         [Shape::Line] | [Shape::Point, Shape::Point] => Some((DIM_CONSTRAINT_DISTANCE, in_order)),
@@ -447,9 +443,20 @@ fn dimension_kind(
         [Shape::Arc] => Some((DIM_CONSTRAINT_RADIUS, in_order)),
         [Shape::Ellipse] => Some((DIM_CONSTRAINT_ELLIPSE_RADIUS, in_order)),
         [Shape::OffsetSpline] => Some((DIM_CONSTRAINT_OFFSET_SPLINE, in_order)),
+        [Shape::Line, Shape::Line] => line_pair(sketch, selected[0], selected[1]),
+        _ => multi_operand_dimension_kind(selected, &shapes, in_order),
+    }
+}
+
+fn multi_operand_dimension_kind(
+    selected: &[Operand],
+    shapes: &[Shape],
+    in_order: Vec<u64>,
+) -> Option<(DimensionConstraintKind, Vec<u64>)> {
+    let reversed = selected.iter().rev().map(|o| o.id.0).collect();
+    match shapes {
         [Shape::Point, Shape::Line] => Some((DIM_CONSTRAINT_OFFSET, in_order)),
         [Shape::Line, Shape::Point] => Some((DIM_CONSTRAINT_OFFSET, reversed)),
-        [Shape::Line, Shape::Line] => line_pair(sketch, selected[0], selected[1]),
         [Shape::Line, b] if b.is_circular() => Some((DIM_CONSTRAINT_TANGENT_DISTANCE, in_order)),
         [a, Shape::Line] if a.is_circular() => Some((DIM_CONSTRAINT_TANGENT_DISTANCE, reversed)),
         [Shape::Point, Shape::Point, Shape::Point] => {

@@ -57,6 +57,13 @@ fn later_prompts(kind: SketchToolKind) -> &'static [&'static str] {
             "Select second point on circle",
             "Select third point on circle",
         ],
+        _ => later_curve_prompts(kind),
+    }
+}
+
+fn later_curve_prompts(kind: SketchToolKind) -> &'static [&'static str] {
+    use SketchToolKind as K;
+    match kind {
         K::ThreePointArc => ARC_THROUGH,
         K::CenterPointArc => ARC_ABOUT,
         K::ArcSlot => SLOT_THROUGH,

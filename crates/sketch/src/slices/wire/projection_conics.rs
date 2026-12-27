@@ -67,9 +67,13 @@ fn insert_projected_conic(
         return insert_point(ctx, dst, center);
     }
     if minor < PROJ_MIN_LEN_CM {
-        let a = [center[0] - axis[0] * major, center[1] - axis[1] * major];
-        let b = [center[0] + axis[0] * major, center[1] + axis[1] * major];
-        return insert_line_or_point(ctx, dst, a, b);
+        let [dx, dy] = [axis[0] * major, axis[1] * major];
+        return insert_line_or_point(
+            ctx,
+            dst,
+            [center[0] - dx, center[1] - dy],
+            [center[0] + dx, center[1] + dy],
+        );
     }
     if (major - minor).abs() <= PROJ_COLLINEAR_TOL_CM {
         return insert_circle(ctx, dst, center, 0.5 * (major + minor));

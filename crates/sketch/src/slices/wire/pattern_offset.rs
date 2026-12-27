@@ -236,21 +236,15 @@ fn offset_line(
     endpoints: [SketchEntityId; 2],
     dist: f64,
 ) -> Result<SketchEntityId, Error> {
-    let a = src
-        .point(endpoints[0])
-        .map_err(|e| Error(e.to_string()))?
-        .position;
-    let b = src
-        .point(endpoints[1])
-        .map_err(|e| Error(e.to_string()))?
-        .position;
+    let pt = |id| {
+        src.point(id)
+            .map(|p| p.position)
+            .map_err(|e| Error(e.to_string()))
+    };
+    let (a, b) = (pt(endpoints[0])?, pt(endpoints[1])?);
     let n = line_offset_normal(a, b, endpoints, dist)?;
-    insert_offset_line(
-        ctx,
-        dst,
-        [a[0] + n[0], a[1] + n[1]],
-        [b[0] + n[0], b[1] + n[1]],
-    )
+    let shifted = ([a[0] + n[0], a[1] + n[1]], [b[0] + n[0], b[1] + n[1]]);
+    insert_offset_line(ctx, dst, shifted.0, shifted.1)
 }
 
 fn line_offset_normal(
@@ -355,21 +349,26 @@ fn insert_offset_arc(
     ends: [[f64; 2]; 2],
     ccw: bool,
 ) -> Result<SketchEntityId, Error> {
-    let (cid, sid, eid, aid) = (
-        alloc_entity(ctx.allocator)?,
-        alloc_entity(ctx.allocator)?,
-        alloc_entity(ctx.allocator)?,
-        alloc_entity(ctx.allocator)?,
-    );
-    dst.add_defining_point(cid, c)
-        .map_err(|err| Error(err.to_string()))?;
-    dst.add_defining_point(sid, ends[0])
-        .map_err(|err| Error(err.to_string()))?;
-    dst.add_defining_point(eid, ends[1])
-        .map_err(|err| Error(err.to_string()))?;
+    let [cid, sid, eid] = [
+        add_offset_point(ctx, dst, c)?,
+        add_offset_point(ctx, dst, ends[0])?,
+        add_offset_point(ctx, dst, ends[1])?,
+    ];
+    let aid = alloc_entity(ctx.allocator)?;
     dst.add_arc(aid, cid, [sid, eid], ccw)
         .map_err(|err| Error(err.to_string()))?;
     Ok(aid)
+}
+
+fn add_offset_point(
+    ctx: &mut SketchWireContext<'_>,
+    dst: &mut Sketch2D,
+    pos: [f64; 2],
+) -> Result<SketchEntityId, Error> {
+    let id = alloc_entity(ctx.allocator)?;
+    dst.add_defining_point(id, pos)
+        .map_err(|err| Error(err.to_string()))?;
+    Ok(id)
 }
 
 fn radial_offset(center: [f64; 2], pt: [f64; 2], dist: f64) -> Result<[f64; 2], Error> {

@@ -27,13 +27,13 @@ pub(super) fn project_silhouette(
     let sketch = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
     validate_silhouette_args(&args)?;
     let curves = host_outline(ctx, &args.face_ref)?;
-    let placed = ctx.sketches.get(sketch).map_err(|e| Error(e.to_string()))?;
-    let mut geometry = placed.geometry().clone();
-    let mut created = Vec::with_capacity(curves.len());
-    for curve in &curves {
-        created.extend(insert_curve(ctx, &mut geometry, curve)?);
-    }
-    mark_construction(&mut geometry, &created)?;
+    let mut geometry = ctx
+        .sketches
+        .get(sketch)
+        .map_err(|e| Error(e.to_string()))?
+        .geometry()
+        .clone();
+    let created = insert_silhouette_curves(ctx, &mut geometry, &curves)?;
     ctx.sketches
         .replace_geometry(sketch, geometry)
         .map_err(|e| Error(e.to_string()))?;
@@ -41,6 +41,19 @@ pub(super) fn project_silhouette(
         created: Some(created),
         healthy: true,
     })
+}
+
+fn insert_silhouette_curves(
+    ctx: &mut SketchWireContext<'_>,
+    geometry: &mut Sketch2D,
+    curves: &[PlanarCurve],
+) -> Result<Vec<u64>, Error> {
+    let mut created = Vec::with_capacity(curves.len());
+    for curve in curves {
+        created.extend(insert_curve(ctx, geometry, curve)?);
+    }
+    mark_construction(geometry, &created)?;
+    Ok(created)
 }
 
 fn validate_silhouette_args(args: &ProjectSilhouetteArgs) -> Result<(), Error> {

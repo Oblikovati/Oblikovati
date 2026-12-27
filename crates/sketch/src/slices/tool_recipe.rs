@@ -162,14 +162,18 @@ impl SketchToolRecipe {
             .iter()
             .map(|(id, raw)| (id.clone(), PanelValue::Text(raw.clone())))
             .collect();
-        let lists = [
+        for (id, items) in [
             ("points", &self.points),
             ("entities", &self.entities),
             (CHAIN, &self.chain),
-        ];
-        for (id, items) in lists {
+        ] {
             values.insert(id.into(), PanelValue::Selection(items.clone()));
         }
+        self.insert_toggles(&mut values);
+        values
+    }
+
+    fn insert_toggles(&self, values: &mut BTreeMap<String, PanelValue>) {
         for (id, on) in [
             ("construction", self.construction),
             ("closed", self.closed),
@@ -180,7 +184,6 @@ impl SketchToolRecipe {
         ] {
             values.insert(id.into(), PanelValue::Toggle(on));
         }
-        values
     }
 
     /// The text of a field without spaces at its ends; empty when the user gave nothing.
@@ -327,17 +330,9 @@ impl SketchToolRecipe {
         [length, angle]: [Option<&str>; 2],
         sheet: &ParameterSheet,
     ) -> Result<ToolPoint, DomainError> {
-        let value = |raw: Option<&str>, dimension| {
-            let subject = format!("{:?} {dimension:?}", self.kind);
-            raw.map(|raw| evaluate(sheet, raw, dimension, &subject))
-                .transpose()
-        };
-        let (length, angle) = (
-            value(length, Dimension::Length)?,
-            value(angle, Dimension::Angle)?,
-        );
+        let length = self.eval_typed_dim(length, Dimension::Length, sheet)?;
+        let angle = self.eval_typed_dim(angle, Dimension::Angle, sheet)?;
         let freedom = match picked.freedom {
-            // The mouse gives no direction when the user typed the angle.
             Freedom::Free if angle.is_none() => Freedom::AtLength,
             Freedom::Free => Freedom::Exact,
             other => other,
@@ -347,6 +342,17 @@ impl SketchToolRecipe {
             freedom,
             ..ToolPoint::exact(typed_end(self, ends, [length, angle])?)
         })
+    }
+
+    fn eval_typed_dim(
+        &self,
+        raw: Option<&str>,
+        dimension: Dimension,
+        sheet: &ParameterSheet,
+    ) -> Result<Option<f64>, DomainError> {
+        let subject = format!("{:?} {dimension:?}", self.kind);
+        raw.map(|raw| evaluate(sheet, raw, dimension, &subject))
+            .transpose()
     }
 
     /// The point at `length` from `start` in the direction of `toward`.

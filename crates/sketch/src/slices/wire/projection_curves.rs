@@ -90,25 +90,26 @@ pub(super) fn insert_projected_polyline(
     dst: &mut Sketch2D,
     pts2: &[[f64; 2]],
 ) -> Result<Vec<u64>, Error> {
-    if pts2.is_empty() {
-        return Ok(Vec::new());
+    match pts2 {
+        [] => Ok(Vec::new()),
+        [only] => insert_point(ctx, dst, *only),
+        [first, .., last] if pts2.len() == 2 || is_collinear_2d(pts2) => {
+            insert_line_or_point(ctx, dst, *first, *last)
+        }
+        _ => {
+            let closed =
+                pts2.len() >= 4 && dist2(pts2[0], pts2[pts2.len() - 1]) < PROJ_COLLINEAR_TOL_CM;
+            let fit = if closed {
+                &pts2[..pts2.len() - 1]
+            } else {
+                pts2
+            };
+            let kind = SketchSplineKind::Fit {
+                method: oblikovati_api::types::SPLINE_FIT_SMOOTH,
+            };
+            insert_spline(ctx, dst, &downsample(fit, 16), closed, kind)
+        }
     }
-    if pts2.len() == 1 {
-        return insert_point(ctx, dst, pts2[0]);
-    }
-    if pts2.len() == 2 || is_collinear_2d(pts2) {
-        return insert_line_or_point(ctx, dst, pts2[0], pts2[pts2.len() - 1]);
-    }
-    let closed = pts2.len() >= 4 && dist2(pts2[0], pts2[pts2.len() - 1]) < PROJ_COLLINEAR_TOL_CM;
-    let fit = if closed {
-        &pts2[..pts2.len() - 1]
-    } else {
-        pts2
-    };
-    let fit_kind = SketchSplineKind::Fit {
-        method: oblikovati_api::types::SPLINE_FIT_SMOOTH,
-    };
-    insert_spline(ctx, dst, &downsample(fit, 16), closed, fit_kind)
 }
 
 fn project_sketch_entity_ref(
@@ -268,6 +269,17 @@ pub(super) fn insert_point(
     Ok(vec![id.0])
 }
 
+fn add_def_point(
+    ctx: &mut SketchWireContext<'_>,
+    dst: &mut Sketch2D,
+    pos: [f64; 2],
+) -> Result<SketchEntityId, Error> {
+    let id = alloc_entity(ctx.allocator)?;
+    dst.add_defining_point(id, pos)
+        .map_err(|e| Error(e.to_string()))?;
+    Ok(id)
+}
+
 pub(super) fn insert_line_or_point(
     ctx: &mut SketchWireContext<'_>,
     dst: &mut Sketch2D,
@@ -277,15 +289,8 @@ pub(super) fn insert_line_or_point(
     if dist2(a, b) < PROJ_MIN_LEN_CM {
         return insert_point(ctx, dst, a);
     }
-    let (p0, p1, lid) = (
-        alloc_entity(ctx.allocator)?,
-        alloc_entity(ctx.allocator)?,
-        alloc_entity(ctx.allocator)?,
-    );
-    dst.add_defining_point(p0, a)
-        .map_err(|e| Error(e.to_string()))?;
-    dst.add_defining_point(p1, b)
-        .map_err(|e| Error(e.to_string()))?;
+    let (p0, p1) = (add_def_point(ctx, dst, a)?, add_def_point(ctx, dst, b)?);
+    let lid = alloc_entity(ctx.allocator)?;
     dst.add_line(lid, [p0, p1])
         .map_err(|e| Error(e.to_string()))?;
     Ok(vec![lid.0])
@@ -313,18 +318,10 @@ pub(super) fn insert_arc(
     end: [f64; 2],
     ccw: bool,
 ) -> Result<Vec<u64>, Error> {
-    let (c, s, e, aid) = (
-        alloc_entity(ctx.allocator)?,
-        alloc_entity(ctx.allocator)?,
-        alloc_entity(ctx.allocator)?,
-        alloc_entity(ctx.allocator)?,
-    );
-    dst.add_defining_point(c, center)
-        .map_err(|err| Error(err.to_string()))?;
-    dst.add_defining_point(s, start)
-        .map_err(|err| Error(err.to_string()))?;
-    dst.add_defining_point(e, end)
-        .map_err(|err| Error(err.to_string()))?;
+    let c = add_def_point(ctx, dst, center)?;
+    let s = add_def_point(ctx, dst, start)?;
+    let e = add_def_point(ctx, dst, end)?;
+    let aid = alloc_entity(ctx.allocator)?;
     dst.add_arc(aid, c, [s, e], ccw)
         .map_err(|err| Error(err.to_string()))?;
     Ok(vec![aid.0])
@@ -358,13 +355,10 @@ pub(super) fn insert_spline(
             pts.len()
         )));
     }
-    let mut pt_ids = Vec::with_capacity(pts.len());
-    for &p in pts {
-        let pid = alloc_entity(ctx.allocator)?;
-        dst.add_defining_point(pid, p)
-            .map_err(|e| Error(e.to_string()))?;
-        pt_ids.push(pid);
-    }
+    let pt_ids = pts
+        .iter()
+        .map(|&p| add_def_point(ctx, dst, p))
+        .collect::<Result<Vec<_>, _>>()?;
     let sid = alloc_entity(ctx.allocator)?;
     let spline =
         SketchSpline2D::new(sid, pt_ids, closed, kind).map_err(|e| Error(e.to_string()))?;

@@ -233,29 +233,43 @@ fn sizes_have_steps(kind: SketchToolKind) -> bool {
 }
 
 fn check_typed_sizes(recipe: &SketchToolRecipe, sheet: &ParameterSheet) -> SketchPickCheck {
-    let is_rectangle = matches!(
+    let is_rect = matches!(
         recipe.kind,
         SketchToolKind::Rectangle | SketchToolKind::CenterRectangle
     );
     let mut draws_nothing = false;
     for field in step_fields(recipe) {
-        let refused = |reason| SketchPickCheck::Refused {
-            field: Some(field.id),
-            reason,
-        };
-        let is_length = field.dimension == Dimension::Length;
-        match recipe.optional(field.id, sheet) {
-            Err(cause) if is_length || field.dimension == Dimension::Angle => {
-                return refused(Some(cause.to_string()));
-            }
-            Ok(Some(size)) if is_length && size == 0.0 && is_rectangle => draws_nothing = true,
-            Ok(Some(size)) if is_length && size <= 0.0 => return refused(None),
-            _ => {}
+        match check_one_typed_size(recipe, (field.id, field.dimension), is_rect, sheet) {
+            SketchPickCheck::DrawsNothing => draws_nothing = true,
+            SketchPickCheck::Fits => {}
+            stop => return stop,
         }
     }
-    match draws_nothing {
-        true => SketchPickCheck::DrawsNothing,
-        false => SketchPickCheck::Fits,
+    if draws_nothing {
+        SketchPickCheck::DrawsNothing
+    } else {
+        SketchPickCheck::Fits
+    }
+}
+
+fn check_one_typed_size(
+    recipe: &SketchToolRecipe,
+    (field_id, dimension): (&'static str, Dimension),
+    is_rect: bool,
+    sheet: &ParameterSheet,
+) -> SketchPickCheck {
+    let is_length = dimension == Dimension::Length;
+    match recipe.optional(field_id, sheet) {
+        Err(cause) if is_length || dimension == Dimension::Angle => SketchPickCheck::Refused {
+            field: Some(field_id),
+            reason: Some(cause.to_string()),
+        },
+        Ok(Some(size)) if is_length && size == 0.0 && is_rect => SketchPickCheck::DrawsNothing,
+        Ok(Some(size)) if is_length && size <= 0.0 => SketchPickCheck::Refused {
+            field: Some(field_id),
+            reason: None,
+        },
+        _ => SketchPickCheck::Fits,
     }
 }
 

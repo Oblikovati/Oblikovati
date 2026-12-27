@@ -169,15 +169,17 @@ pub(super) fn dispatch_extra_wire(
         return None;
     }
     let mut host = take_host_context(session, &units);
-    let mut context = SketchWireContext {
-        sketches,
-        allocator,
-        guid,
-        units,
-        session,
-        host: &mut host,
+    let result = {
+        let mut ctx = SketchWireContext {
+            sketches,
+            allocator,
+            guid,
+            units,
+            session,
+            host: &mut host,
+        };
+        route_extra_wire(&mut ctx, method, request)
     };
-    let result = route_extra_wire(&mut context, method, request);
     store_host_context(session, host);
     Some(result)
 }

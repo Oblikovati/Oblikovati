@@ -45,11 +45,15 @@ pub(super) fn placement(
     };
     let mut shape = drawing.shape()?;
     connect(&mut shape, &picked);
+    apply_construction(&mut shape, recipe.construction);
+    Ok(shape)
+}
+
+fn apply_construction(shape: &mut SketchPlacementRecipe, construction: bool) {
     for member in &mut shape.members {
         let is_point = matches!(member.geometry, SketchPlacementGeometry::Point(_));
-        member.construction |= recipe.construction && !is_point;
+        member.construction |= construction && !is_point;
     }
-    Ok(shape)
 }
 
 /// Use the selected sketch point instead of a new point at the same position.
@@ -101,9 +105,16 @@ impl Drawing<'_> {
                 let axis = [self.at(0)?, self.at(1)?];
                 SketchPlacementRecipe::three_point_center_rectangle(axis, self.beside(axis)?)
             }
+            _ => return self.curve_or_slot(),
+        };
+        shape.map_err(SketchError::into_domain_error)
+    }
+
+    fn curve_or_slot(&self) -> Result<SketchPlacementRecipe, DomainError> {
+        use SketchToolKind as K;
+        let shape = match self.recipe.kind {
             K::ThreePointCircle => {
-                let [a, b, c] = self.three_points()?;
-                let (center, radius) = self.circle_through([a, b, c])?;
+                let (center, radius) = self.circle_through(self.three_points()?)?;
                 SketchPlacementRecipe::circle(center, radius)
             }
             K::ThreePointArc => {
@@ -135,6 +146,14 @@ impl Drawing<'_> {
                 let side = self.beside([mirrored(end, center), end])?;
                 SketchPlacementRecipe::center_point_slot(center, end, side)
             }
+            _ => return self.arc_slot(),
+        };
+        shape.map_err(SketchError::into_domain_error)
+    }
+
+    fn arc_slot(&self) -> Result<SketchPlacementRecipe, DomainError> {
+        use SketchToolKind as K;
+        let shape = match self.recipe.kind {
             K::ArcSlot => {
                 let (center, ends, ccw) = self.arc_through_points()?;
                 let width = self.width_about(center, ends[0])?;
@@ -142,8 +161,8 @@ impl Drawing<'_> {
             }
             K::SlotCenterPointArc => {
                 let (center, ends, ccw) = self.arc_from_center()?;
-                let width = self.width_about(center, ends[0])?;
-                let outer = 1.0 + width / 2.0 / distance(center, ends[0]);
+                let outer =
+                    1.0 + self.width_about(center, ends[0])? / 2.0 / distance(center, ends[0]);
                 let side = toward(center, ends[0], outer);
                 SketchPlacementRecipe::center_point_arc_slot(center, ends, side, ccw)
             }
@@ -176,25 +195,30 @@ impl Drawing<'_> {
         let returns = points.len() > 3 && points.first() == points.last();
         if returns {
             points.pop();
-        }
-        // Sizes that the user typed after the last pick belong to the last line.
-        let typed = [self.primary, self.angle];
-        if !returns && typed != [None, None] {
-            let last = points.len() - 1;
-            if self.points[last].ends_arc {
-                return Err(self.recipe.refused("no typed size for a tangent arc"));
-            }
-            points[last] = typed_end(self.recipe, [points[last - 1], points[last]], typed)?;
+        } else {
+            self.apply_typed_last_end(&mut points)?;
         }
         let arcs: Vec<bool> = self.points[1..].iter().map(|end| end.ends_arc).collect();
-        let chain = SketchPlacementRecipe::line_chain(&points, returns || self.recipe.closed);
-        let chain = chain.map_err(SketchError::into_domain_error)?;
+        let err = SketchError::into_domain_error;
+        let chain = SketchPlacementRecipe::line_chain(&points, returns || self.recipe.closed)
+            .map_err(err)?;
         if !arcs.contains(&true) {
             return Ok(chain);
         }
-        chain
-            .with_tangent_arcs(&arcs)
-            .map_err(SketchError::into_domain_error)
+        chain.with_tangent_arcs(&arcs).map_err(err)
+    }
+
+    fn apply_typed_last_end(&self, points: &mut [[f64; 2]]) -> Result<(), DomainError> {
+        let typed = [self.primary, self.angle];
+        if typed == [None, None] {
+            return Ok(());
+        }
+        let last = points.len() - 1;
+        if self.points[last].ends_arc {
+            return Err(self.recipe.refused("no typed size for a tangent arc"));
+        }
+        points[last] = typed_end(self.recipe, [points[last - 1], points[last]], typed)?;
+        Ok(())
     }
 
     fn centerline(&self) -> Result<SketchPlacementRecipe, DomainError> {
