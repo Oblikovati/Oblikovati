@@ -68,22 +68,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Option<Result<(), String>> {
         use GuiShellAction as A;
         Some(match action {
-            A::SelectBrowserFeature {
-                document: d,
-                feature: f,
-            } => self.click_row(*d, format!("feature:{}", f.0), ClickMode::Replace),
+            A::SelectBrowserFeature { document, feature } => self.click_row(
+                *document,
+                format!("feature:{}", feature.0),
+                ClickMode::Replace,
+            ),
             A::SelectBrowserSketch {
-                document: d,
-                sketch: s,
+                document,
+                sketch,
                 toggle,
-            } => self.click_row(*d, format!("sketch:{}", s.0), mode_of(*toggle)),
+            } => self.click_row(*document, format!("sketch:{}", sketch.0), mode_of(*toggle)),
             A::ClickModel {
-                document: d,
+                document,
                 pixel,
                 toggle,
                 ..
-            } => self.click_model_action(*d, *pixel, *toggle),
-            A::ContextClickModel { document: d, pixel } => self.context_click_model(*d, *pixel),
+            } => self.click_model_action(*document, *pixel, *toggle),
+            A::ContextClickModel { document, pixel } => self.context_click_model(*document, *pixel),
             _ => return None,
         })
     }
@@ -320,13 +321,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         mark_rows(browser, selection);
-        let chosen = self
-            .frame
-            .projection
-            .components()
-            .iter()
-            .find(|(it, _)| selection.marks_component(it));
-        browser.selected_occurrence = chosen.map(|(_, path)| path.clone());
+        browser.selected_occurrence = self.selected_occurrence_path(selection);
         browser
             .focused_occurrence
             .clone_from(&browser.selected_occurrence);
@@ -335,6 +330,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .items
             .iter()
             .any(|it| ModelItem::of(it).is_own_face());
+    }
+
+    fn selected_occurrence_path(
+        &self,
+        selection: &ModelSelection,
+    ) -> Option<oblikovati_gui::GuiOccurrencePath> {
+        self.frame
+            .projection
+            .components()
+            .iter()
+            .find(|(it, _)| selection.marks_component(it))
+            .map(|(_, path)| path.clone())
     }
 }
 

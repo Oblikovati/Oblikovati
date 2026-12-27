@@ -97,16 +97,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The face below the pointer hides an origin plane, thus the face has priority.
     fn start_sketch_at(&mut self, pixel: [i32; 2], origin: Option<GuiOriginPlaneKind>) {
-        let face = match self.is_active_kind(DocumentKind::Assembly) {
-            // An origin plane comes from the window, with the name that a sketch needs.
-            true => self
-                .item_at(SelectorKind::WorkPlane, pixel)
-                .map(|item| item.filter(|it| ModelItem::of(it).component_path().is_some())),
-            false => self
-                .pick_surface_at(pixel)
-                .map(|pick| pick.map(|found| format!("face:{}", found.face_key))),
-        };
-        let face = match face {
+        let face = match self.face_plane_at(pixel) {
             Ok(face) => face,
             Err(error) => {
                 self.status_message = error;
@@ -120,6 +111,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     "No face or plane at this point. Select a planar face.".into();
             }
         }
+    }
+
+    fn face_plane_at(&mut self, pixel: [i32; 2]) -> Result<Option<String>, String> {
+        if self.is_active_kind(DocumentKind::Assembly) {
+            // An origin plane comes from the window, with the name that a sketch needs.
+            return self
+                .item_at(SelectorKind::WorkPlane, pixel)
+                .map(|item| item.filter(|it| ModelItem::of(it).component_path().is_some()));
+        }
+        self.pick_surface_at(pixel)
+            .map(|pick| pick.map(|found| format!("face:{}", found.face_key)))
     }
 
     fn start_sketch_or_status(&mut self, plane: &str) {
@@ -138,11 +140,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let _idx = rt.start_sketch_on_plane("XY");
     /// ```
     pub fn start_sketch_on_plane(&mut self, plane: &str) -> Result<i64, String> {
-        let req = serde_json::to_vec(&oblikovati_api::wire::CreateSketchArgs {
+        let created = self.create_sketch_via_wire(plane)?;
+        let _ = self.sync_display_from_workspace()?;
+        let place = plane.split(':').next().unwrap_or(plane);
+        self.status_message = format!("Started sketch on {place}");
+        self.face_opened_sketch();
+        Ok(created.sketch_index)
+    }
+
+    fn create_sketch_via_wire(
+        &mut self,
+        plane: &str,
+    ) -> Result<oblikovati_api::wire::CreateSketchResult, String> {
+        let args = oblikovati_api::wire::CreateSketchArgs {
             plane: plane.to_owned(),
             ..Default::default()
-        })
-        .map_err(|err| format!("start_sketch_on_plane {plane:?}: encode error: {err}"))?;
+        };
+        let req = serde_json::to_vec(&args)
+            .map_err(|err| format!("start_sketch_on_plane {plane:?}: encode error: {err}"))?;
         let mut no_cap = || Err("start_sketch_on_plane: viewport capture unavailable".to_owned());
         let reply = self
             .dispatch_wire(
@@ -151,13 +166,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 &mut no_cap,
             )
             .map_err(|err| err.0)?;
-        let created: oblikovati_api::wire::CreateSketchResult = serde_json::from_slice(&reply)
-            .map_err(|err| format!("start_sketch_on_plane {plane:?}: decode error: {err}"))?;
-        let _ = self.sync_display_from_workspace()?;
-        let place = plane.split(':').next().unwrap_or(plane);
-        self.status_message = format!("Started sketch on {place}");
-        self.face_opened_sketch();
-        Ok(created.sketch_index)
+        serde_json::from_slice(&reply)
+            .map_err(|err| format!("start_sketch_on_plane {plane:?}: decode error: {err}"))
     }
 }
 

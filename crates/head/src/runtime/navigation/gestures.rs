@@ -53,10 +53,7 @@ impl ViewGestures {
                 position,
                 modifiers,
             } => self.drag_command(position, modifiers),
-            ViewportInput::Wheel { notches, position } => Some(ViewportNavigation::Zoom {
-                factor: WHEEL_ZOOM_FACTOR.powi(notches),
-                anchor: Some(position),
-            }),
+            ViewportInput::Wheel { notches, position } => Some(wheel_zoom(notches, position)),
             _ => None,
         }
     }
@@ -80,20 +77,16 @@ impl ViewGestures {
     }
 }
 
+fn wheel_zoom(notches: i32, position: [i32; 2]) -> ViewportNavigation {
+    ViewportNavigation::Zoom {
+        factor: WHEEL_ZOOM_FACTOR.powi(notches),
+        anchor: Some(position),
+    }
+}
+
 /// One press of an arrow key turns the view; the opposite key turns it back.
 pub(super) fn arrow_navigation(event: &ViewportEvent) -> Option<ViewportNavigation> {
-    let ViewportEvent::Input(ViewportInput::PhysicalKey {
-        key,
-        pressed: true,
-        modifiers,
-        ..
-    }) = event
-    else {
-        return None;
-    };
-    if *modifiers != ViewportModifiers::default() {
-        return None;
-    }
+    let key = unmodified_pressed_key(event)?;
     let step = ARROW_STEP_DEGREES.to_radians();
     let (yaw, pitch) = match key {
         ViewportPhysicalKey::LeftArrow => (-step, 0.0),
@@ -103,6 +96,18 @@ pub(super) fn arrow_navigation(event: &ViewportEvent) -> Option<ViewportNavigati
         _ => return None,
     };
     Some(ViewportNavigation::Orbit { yaw, pitch })
+}
+
+fn unmodified_pressed_key(event: &ViewportEvent) -> Option<ViewportPhysicalKey> {
+    match event {
+        ViewportEvent::Input(ViewportInput::PhysicalKey {
+            key,
+            pressed: true,
+            modifiers,
+            ..
+        }) if *modifiers == ViewportModifiers::default() => Some(*key),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
