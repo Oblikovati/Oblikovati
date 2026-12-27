@@ -57,14 +57,11 @@ impl Sketch2D {
         if !settings.infer_constraints || !allows_type(settings, SKETCH_INFER_COINCIDENT) {
             return Ok(None);
         }
-        Ok(snap::nearest_point(
-            self.points()
-                .iter()
-                .filter(|point| !excluded.contains(&point.id) && candidates.contains(point.id)),
-            position,
-            policy.snap_distance_working,
-        )
-        .map(|point| point.id))
+        let eligible = self
+            .points()
+            .iter()
+            .filter(|pt| !excluded.contains(&pt.id) && candidates.contains(pt.id));
+        Ok(snap::nearest_point(eligible, position, policy.snap_distance_working).map(|pt| pt.id))
     }
     /// Propose relations for a fresh segment without altering existing recipe state.
     /// Example: `sketch.infer_line_placement([[0.0, 0.0], [4.0, 0.01]], &settings, policy)?;`.
@@ -119,15 +116,7 @@ impl Sketch2D {
         ];
         let mut report =
             self.line_point_proposals(endpoints, &points, settings, policy, candidates)?;
-        report
-            .points
-            .retain(|suggestion| !protected[suggestion.endpoint]);
-        for (index, &fixed) in protected.iter().enumerate() {
-            if fixed {
-                report.candidate_endpoints[index] = endpoints[index];
-            }
-        }
-        // Shared endpoints already belong to another segment or the source sketch and must not move.
+        restore_protected_endpoints(&mut report, endpoints, protected);
         for (point, position) in points.into_iter().zip(report.candidate_endpoints) {
             self.set_position(point, position)?;
         }
@@ -142,19 +131,12 @@ impl Sketch2D {
         candidates: &scope::ResolvedCandidates,
     ) -> Result<SketchLinePlacementInference, SketchError> {
         policy.require_valid()?;
-        for endpoint in endpoints {
-            require_position(endpoint)?;
-        }
+        require_position(endpoints[0])?;
+        require_position(endpoints[1])?;
         let mut report = empty_report(endpoints);
         if settings.infer_constraints && allows_type(settings, SKETCH_INFER_COINCIDENT) {
-            snap::propose(
-                self,
-                excluded,
-                &mut report,
-                settings.auto_apply_constraints,
-                policy,
-                candidates,
-            );
+            let apply = settings.auto_apply_constraints;
+            snap::propose(self, excluded, &mut report, apply, policy, candidates);
         }
         Ok(report)
     }
@@ -175,6 +157,22 @@ impl Sketch2D {
             )?;
         }
         Ok(report)
+    }
+}
+
+fn restore_protected_endpoints(
+    report: &mut SketchLinePlacementInference,
+    endpoints: [[f64; 2]; 2],
+    protected: [bool; 2],
+) {
+    // Shared endpoints already belong to another segment or the source sketch and must not move.
+    report
+        .points
+        .retain(|suggestion| !protected[suggestion.endpoint]);
+    for (index, &fixed) in protected.iter().enumerate() {
+        if fixed {
+            report.candidate_endpoints[index] = endpoints[index];
+        }
     }
 }
 

@@ -186,11 +186,10 @@ impl SketchTangentCircle {
 
     /// Three lines have up to four tangent circles; the picks select one of them.
     fn solve(&self, sketch: &Sketch2D) -> Result<TouchingCircle, SketchError> {
-        let [a, b, c] = self.lines;
         let frames = [
-            line_frame(sketch, a)?,
-            line_frame(sketch, b)?,
-            line_frame(sketch, c)?,
+            line_frame(sketch, self.lines[0])?,
+            line_frame(sketch, self.lines[1])?,
+            line_frame(sketch, self.lines[2])?,
         ];
         let sides = [[1.0, 1.0], [1.0, -1.0], [-1.0, 1.0], [-1.0, -1.0]];
         sides

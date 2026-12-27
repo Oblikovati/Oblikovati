@@ -246,14 +246,8 @@ pub(super) fn validate_constraints(
     identities: &mut BTreeSet<SketchEntityId>,
 ) -> Result<(), String> {
     validate_coincident_constraints(constraints, point_ids, line_ids, identities)?;
-    validate_axis_and_fix_constraints(
-        axis_constraints,
-        fix_constraints,
-        point_ids,
-        line_ids,
-        arc_ids,
-        identities,
-    )?;
+    validate_axis_constraints(axis_constraints, line_ids, identities)?;
+    validate_fix_constraints(fix_constraints, point_ids, line_ids, arc_ids, identities)?;
     validate_colinear_and_length(colinear_constraints, annotations, line_ids, identities)?;
     validate_radius_annotations(radius_annotations, arc_ids, identities)
 }
@@ -293,10 +287,7 @@ fn validate_one_coincident(
             c.id, c.point
         ));
     }
-    let ok = line_ids.contains(&c.curve)
-        || (point_ids.contains(&c.curve) && c.curve != c.point)
-        || (c.external_sketch.is_some() && c.curve.0 != 0);
-    if !ok {
+    if !is_valid_coincident_target(c, point_ids, line_ids) {
         return Err(format!(
             "spatial constraint {:?} target {:?}: expected a line, distinct point, or external sketch point",
             c.id, c.curve
@@ -305,16 +296,14 @@ fn validate_one_coincident(
     Ok(())
 }
 
-fn validate_axis_and_fix_constraints(
-    axis_constraints: &[SpatialSketchAxisConstraint],
-    fix_constraints: &[SpatialSketchFixConstraint],
+fn is_valid_coincident_target(
+    c: &SpatialSketchCoincident,
     point_ids: &BTreeSet<SketchEntityId>,
     line_ids: &BTreeSet<SketchEntityId>,
-    arc_ids: &BTreeSet<SketchEntityId>,
-    identities: &mut BTreeSet<SketchEntityId>,
-) -> Result<(), String> {
-    validate_axis_constraints(axis_constraints, line_ids, identities)?;
-    validate_fix_constraints(fix_constraints, point_ids, line_ids, arc_ids, identities)
+) -> bool {
+    line_ids.contains(&c.curve)
+        || (point_ids.contains(&c.curve) && c.curve != c.point)
+        || (c.external_sketch.is_some() && c.curve.0 != 0)
 }
 
 fn validate_axis_constraints(
@@ -343,9 +332,9 @@ fn validate_fix_constraints(
 ) -> Result<(), String> {
     for fix in fix_constraints {
         require_unique_id("spatial fix constraint", fix.id, identities)?;
-        let known = line_ids.contains(&fix.entity)
-            || point_ids.contains(&fix.entity)
-            || arc_ids.contains(&fix.entity);
+        let known = [point_ids, line_ids, arc_ids]
+            .iter()
+            .any(|s| s.contains(&fix.entity));
         if !known {
             return Err(format!(
                 "spatial fix constraint {:?} entity {:?}: expected a point, line, or arc in the same sketch",
@@ -435,10 +424,13 @@ fn validate_one_radius_annotation(
             ann.radius_mm
         ));
     }
-    if !ann.text_position.iter().all(|v| v.is_finite()) {
+    require_finite_pos(ann.id, ann.text_position)
+}
+
+fn require_finite_pos(id: SketchEntityId, pos: [f64; 3]) -> Result<(), String> {
+    if !pos.iter().all(|v| v.is_finite()) {
         return Err(format!(
-            "spatial radius annotation {:?}: expected finite text position",
-            ann.id
+            "spatial radius annotation {id:?}: expected finite text position"
         ));
     }
     Ok(())

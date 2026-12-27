@@ -60,16 +60,6 @@ impl fmt::Display for SketchError {
         match self {
             Self::Definition(message) => message.fmt(f),
             Self::ProjectionSource { point, cause } => point_failure(f, point, cause),
-            Self::PatternParameter {
-                member,
-                parameter,
-                cause,
-            } => write!(f, "pattern point {member:?} parameter {parameter}: {cause}"),
-            Self::Parameter {
-                constraint,
-                parameter,
-                cause,
-            } => write_parameter_failure(f, *constraint, *parameter, cause),
             Self::Numerical(cause) => cause.fmt(f),
             Self::AngleSelection { constraint, cause }
             | Self::ContactSelection { constraint, cause } => {
@@ -77,17 +67,35 @@ impl fmt::Display for SketchError {
             }
             Self::ArcMidpoint { arc, cause } => arc_error(f, arc, "midpoint", cause),
             Self::ArcCircularity { arc, cause } => arc_error(f, arc, "circularity", cause),
+            Self::Residual { constraint, cause } => relation_error(f, constraint, None, cause),
+            other => other.fmt_parameter_or_pattern(f),
+        }
+    }
+}
+impl SketchError {
+    fn fmt_parameter_or_pattern(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::PatternParameter {
+                member,
+                parameter,
+                cause,
+            } => {
+                write!(f, "pattern point {member:?} parameter {parameter}: {cause}")
+            }
+            Self::Parameter {
+                constraint,
+                parameter,
+                cause,
+            } => write_parameter_failure(f, *constraint, *parameter, cause),
             Self::PatternRadiusLink { member, cause } => {
                 write!(f, "pattern circle {member:?} radius link: {cause}")
             }
             Self::PatternPointLink { member, cause } => {
                 write!(f, "pattern point {member:?} link: {cause}")
             }
-            Self::Residual { constraint, cause } => relation_error(f, constraint, None, cause),
+            _ => unreachable!("handled in Display::fmt"),
         }
     }
-}
-impl SketchError {
     fn selection_label(&self) -> Option<&'static str> {
         match self {
             Self::AngleSelection { .. } => Some("angle"),

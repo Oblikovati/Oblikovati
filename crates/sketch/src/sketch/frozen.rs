@@ -18,20 +18,16 @@ fn record_relation(
 ) -> Result<(), SketchError> {
     match relation {
         PlanarConstraint::Fix { point, position } => {
-            record_point(sketch, targets, *point, *position)?
+            record_point(sketch, targets, *point, *position)
         }
         PlanarConstraint::FixCircle { circle, center, .. } => {
-            let shape = sketch.circle(*circle)?;
-            record_point(sketch, targets, shape.center, *center)?;
+            record_point(sketch, targets, sketch.circle(*circle)?.center, *center)
         }
-        PlanarConstraint::Ground { points } => {
-            for point in points {
-                record_point(sketch, targets, point.id, point.position)?;
-            }
-        }
-        _ => {}
+        PlanarConstraint::Ground { points } => points
+            .iter()
+            .try_for_each(|p| record_point(sketch, targets, p.id, p.position)),
+        _ => Ok(()),
     }
-    Ok(())
 }
 
 fn record_point(

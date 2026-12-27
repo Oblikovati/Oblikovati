@@ -73,19 +73,11 @@ fn curve_ends(
     index: &SketchReadIndex<'_>,
     id: SketchEntityId,
 ) -> Option<Vec<CurveEnd>> {
-    let points = match index.entity(id).ok()? {
-        OwnedSketchGeometry::Line(line) => line.endpoints.to_vec(),
-        OwnedSketchGeometry::Arc(arc) => vec![arc.start, arc.end],
-        OwnedSketchGeometry::Spline(spline) if !spline.closed() => {
-            vec![*spline.points().first()?, *spline.points().last()?]
-        }
-        OwnedSketchGeometry::EquationCurve(curve) => {
-            curve.endpoints.map_or_else(Vec::new, |ends| ends.to_vec())
-        }
-        OwnedSketchGeometry::OffsetSpline(_) => return derived_ends(sketch, id),
-        _ => Vec::new(),
-    };
-    points
+    let geom = index.entity(id).ok()?;
+    if matches!(geom, OwnedSketchGeometry::OffsetSpline(_)) {
+        return derived_ends(sketch, id);
+    }
+    explicit_end_ids(geom)?
         .into_iter()
         .map(|point| {
             Some(CurveEnd {
@@ -94,6 +86,18 @@ fn curve_ends(
             })
         })
         .collect()
+}
+
+fn explicit_end_ids(geom: OwnedSketchGeometry<'_>) -> Option<Vec<SketchEntityId>> {
+    Some(match geom {
+        OwnedSketchGeometry::Line(line) => line.endpoints.to_vec(),
+        OwnedSketchGeometry::Arc(arc) => vec![arc.start, arc.end],
+        OwnedSketchGeometry::Spline(s) if !s.closed() => {
+            vec![*s.points().first()?, *s.points().last()?]
+        }
+        OwnedSketchGeometry::EquationCurve(c) => c.endpoints.map_or_else(Vec::new, |e| e.to_vec()),
+        _ => Vec::new(),
+    })
 }
 
 fn derived_ends(sketch: &Sketch2D, id: SketchEntityId) -> Option<Vec<CurveEnd>> {

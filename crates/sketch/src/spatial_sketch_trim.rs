@@ -29,24 +29,24 @@ pub fn plan_line_trim(
     pick_point: [f64; 3],
     tol: f64,
 ) -> Option<SpatialLineTrimOutcome> {
-    let line = sketch.line(line_id)?;
-    let (a, b) = sketch.line_endpoints(line)?;
+    let (a, b) = sketch.line_endpoints(sketch.line(line_id)?)?;
     let pick_t = project_param_on_segment(pick_point, a, b);
     let boundaries = interior_boundaries(sketch, line_id, a, b, tol);
-    if boundaries.is_empty() {
-        return Some(SpatialLineTrimOutcome::NoBoundary);
-    }
+    Some(trim_outcome(&boundaries, pick_t))
+}
+
+fn trim_outcome(boundaries: &[(f64, [f64; 3])], pick_t: f64) -> SpatialLineTrimOutcome {
     let lo = boundaries.iter().copied().rfind(|(t, _)| *t <= pick_t);
     let hi = boundaries.iter().copied().find(|(t, _)| *t >= pick_t);
-    Some(match (lo, hi) {
+    match (lo, hi) {
         (None, Some((_, pt))) => SpatialLineTrimOutcome::ShortenedStart { intersection: pt },
         (Some((_, pt)), None) => SpatialLineTrimOutcome::ShortenedEnd { intersection: pt },
-        (Some((_, p_lo)), Some((_, p_hi))) => SpatialLineTrimOutcome::SplitMiddle {
-            start_end: p_lo,
-            end_start: p_hi,
+        (Some((_, start_end)), Some((_, end_start))) => SpatialLineTrimOutcome::SplitMiddle {
+            start_end,
+            end_start,
         },
         (None, None) => SpatialLineTrimOutcome::NoBoundary,
-    })
+    }
 }
 
 impl SpatialSketch {
@@ -70,67 +70,94 @@ impl SpatialSketch {
         if matches!(outcome, SpatialLineTrimOutcome::NoBoundary) {
             return Ok(None);
         }
+        self.apply_line_trim(line_id, outcome, &mut alloc_id)
+            .map(Some)
+    }
+
+    fn apply_line_trim(
+        &self,
+        line_id: SketchEntityId,
+        outcome: SpatialLineTrimOutcome,
+        alloc_id: &mut impl FnMut() -> Result<SketchEntityId, String>,
+    ) -> Result<Self, String> {
         let target = self
             .line(line_id)
             .copied()
             .ok_or_else(|| format!("spatial line {line_id:?}: not found"))?;
-        let mut points = self.points.clone();
-        let mut lines = self.lines.clone();
-        let mut removed_endpoints = Vec::new();
-        match outcome {
-            SpatialLineTrimOutcome::ShortenedStart { intersection } => {
-                let split_pt = find_or_insert_point(&mut points, intersection, &mut alloc_id)?;
-                if let Some(slot) = lines.iter_mut().find(|l| l.id == line_id) {
-                    removed_endpoints.push(slot.endpoints[0]);
-                    slot.endpoints[0] = split_pt;
-                }
-            }
-            SpatialLineTrimOutcome::ShortenedEnd { intersection } => {
-                let split_pt = find_or_insert_point(&mut points, intersection, &mut alloc_id)?;
-                if let Some(slot) = lines.iter_mut().find(|l| l.id == line_id) {
-                    removed_endpoints.push(slot.endpoints[1]);
-                    slot.endpoints[1] = split_pt;
-                }
-            }
-            SpatialLineTrimOutcome::SplitMiddle {
-                start_end,
-                end_start,
-            } => {
-                let pt_lo = find_or_insert_point(&mut points, start_end, &mut alloc_id)?;
-                let pt_hi = find_or_insert_point(&mut points, end_start, &mut alloc_id)?;
-                let new_line_id = alloc_id()?;
-                if let Some(slot) = lines.iter_mut().find(|l| l.id == line_id) {
-                    slot.endpoints[1] = pt_lo;
-                }
-                lines.push(SpatialSketchLine {
-                    id: new_line_id,
-                    endpoints: [pt_hi, target.endpoints[1]],
-                    construction: target.construction,
-                });
-            }
-            SpatialLineTrimOutcome::NoBoundary => return Ok(None),
-        }
-        let length_annotations = self
-            .length_annotations
-            .iter()
-            .copied()
-            .filter(|ann| ann.line != line_id)
-            .collect();
-        for old_pt in removed_endpoints {
-            if !self.is_point_referenced(old_pt, &lines) {
-                points.retain(|pt| pt.id != old_pt);
-            }
-        }
         let mut next = self.clone();
-        next.points = points;
-        next.lines = lines;
-        next.length_annotations = length_annotations;
-        Ok(Some(next.rebuild_core_validated()?))
+        let removed = apply_trim_edit(&mut next, target, outcome, alloc_id)?;
+        next.length_annotations.retain(|ann| ann.line != line_id);
+        for old_pt in removed {
+            if !self.is_point_referenced(old_pt, &next.lines) {
+                next.points.retain(|pt| pt.id != old_pt);
+            }
+        }
+        next.rebuild_core_validated()
     }
 
     fn is_point_referenced(&self, pt_id: SketchEntityId, lines: &[SpatialSketchLine]) -> bool {
         self.is_point_referenced_with(pt_id, lines, &self.constraints)
     }
+}
+
+fn apply_trim_edit(
+    next: &mut SpatialSketch,
+    target: SpatialSketchLine,
+    outcome: SpatialLineTrimOutcome,
+    alloc_id: &mut impl FnMut() -> Result<SketchEntityId, String>,
+) -> Result<Vec<SketchEntityId>, String> {
+    use SpatialLineTrimOutcome as O;
+    match outcome {
+        O::ShortenedStart { intersection } => {
+            replace_trimmed_end(next, target.id, 0, intersection, alloc_id)
+        }
+        O::ShortenedEnd { intersection } => {
+            replace_trimmed_end(next, target.id, 1, intersection, alloc_id)
+        }
+        O::SplitMiddle {
+            start_end,
+            end_start,
+        } => {
+            split_trimmed_middle(next, target, start_end, end_start, alloc_id).map(|()| Vec::new())
+        }
+        O::NoBoundary => Ok(Vec::new()),
+    }
+}
+
+fn replace_trimmed_end(
+    next: &mut SpatialSketch,
+    line_id: SketchEntityId,
+    end_idx: usize,
+    intersection: [f64; 3],
+    alloc_id: &mut impl FnMut() -> Result<SketchEntityId, String>,
+) -> Result<Vec<SketchEntityId>, String> {
+    let split_pt = find_or_insert_point(&mut next.points, intersection, alloc_id)?;
+    let mut removed = Vec::new();
+    if let Some(slot) = next.lines.iter_mut().find(|l| l.id == line_id) {
+        removed.push(std::mem::replace(&mut slot.endpoints[end_idx], split_pt));
+    }
+    Ok(removed)
+}
+
+fn split_trimmed_middle(
+    next: &mut SpatialSketch,
+    target: SpatialSketchLine,
+    start_end: [f64; 3],
+    end_start: [f64; 3],
+    alloc_id: &mut impl FnMut() -> Result<SketchEntityId, String>,
+) -> Result<(), String> {
+    let pt_lo = find_or_insert_point(&mut next.points, start_end, alloc_id)?;
+    let pt_hi = find_or_insert_point(&mut next.points, end_start, alloc_id)?;
+    let new_line_id = alloc_id()?;
+    if let Some(slot) = next.lines.iter_mut().find(|l| l.id == target.id) {
+        slot.endpoints[1] = pt_lo;
+    }
+    next.lines.push(SpatialSketchLine {
+        id: new_line_id,
+        endpoints: [pt_hi, target.endpoints[1]],
+        construction: target.construction,
+    });
+    Ok(())
 }
 
 fn interior_boundaries(

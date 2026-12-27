@@ -49,12 +49,8 @@ fn plan_line_trim(
     if splits.is_empty() {
         return Ok(None);
     }
-    let (low, high) = bracket_interval(
-        0.0,
-        frame.length,
-        &splits,
-        frame.project(pick).clamp(0.0, frame.length),
-    );
+    let pick_t = frame.project(pick).clamp(0.0, frame.length);
+    let (low, high) = bracket_interval(0.0, frame.length, &splits, pick_t);
     Ok(Some(line_trim_edit(line.id, &frame, low, high)))
 }
 
@@ -114,12 +110,8 @@ fn plan_arc_trim(
     if splits.is_empty() {
         return Ok(None);
     }
-    let (low, high) = bracket_interval(
-        0.0,
-        frame.span,
-        &splits,
-        frame.tau(pick).clamp(0.0, frame.span),
-    );
+    let pick_t = frame.tau(pick).clamp(0.0, frame.span);
+    let (low, high) = bracket_interval(0.0, frame.span, &splits, pick_t);
     Ok(Some(arc_trim_edit(arc.id, &frame, low, high)))
 }
 

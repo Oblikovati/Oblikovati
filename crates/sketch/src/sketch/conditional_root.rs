@@ -113,18 +113,16 @@ impl SketchSolveOutcome {
     ) -> Result<ConditionalSketchRoot, String> {
         let (center, box_rows, point_rows) =
             self.evaluate_root_interval_rows(parameters, bounds, targets, fixed)?;
-        let box_input: Vec<_> = box_rows.iter().map(krawczyk::RootRow::from).collect();
-        let point_input: Vec<_> = point_rows.iter().map(krawczyk::RootRow::from).collect();
-        let result = krawczyk::evaluate(&center, bounds, &box_input, &point_input, preconditioner)?;
-        Ok(self.pack_conditional_root(
-            center,
+        let box_in: Vec<_> = box_rows.iter().map(krawczyk::RootRow::from).collect();
+        let pt_in: Vec<_> = point_rows.iter().map(krawczyk::RootRow::from).collect();
+        let result = krawczyk::evaluate(&center, bounds, &box_in, &pt_in, preconditioner)?;
+        let assumptions = RootAssumptions {
             bounds,
-            &box_rows,
-            result,
             preconditioner,
             targets,
             fixed,
-        ))
+        };
+        Ok(self.pack_conditional_root(center, &box_rows, result, assumptions))
     }
 
     fn evaluate_root_interval_rows(
@@ -166,32 +164,35 @@ impl SketchSolveOutcome {
             .map_err(|e| e.to_string())
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn pack_conditional_root(
         &self,
         center: Vec<f64>,
-        bounds: &[[f64; 2]],
         box_rows: &[super::SketchIntervalEquation],
         result: krawczyk::RootCheck,
-        preconditioner: &[Vec<f64>],
-        targets: &[SketchIntervalTarget],
-        fixed: &[FixedCoordinateAssumption],
+        a: RootAssumptions<'_>,
     ) -> ConditionalSketchRoot {
         let relations = box_rows.iter().map(|r| (r.relation, r.equation)).collect();
         ConditionalSketchRoot {
             sketch: self.candidate().clone(),
             center,
-            input_box: bounds.to_vec(),
+            input_box: a.bounds.to_vec(),
             enclosure: result.enclosure,
             relations,
             source_rows: self.residual_rows(),
-            preconditioner: preconditioner.to_vec(),
-            targets: targets.to_vec(),
+            preconditioner: a.preconditioner.to_vec(),
+            targets: a.targets.to_vec(),
             parameter_bounds: None,
-            fixed_assumptions: fixed.to_vec(),
+            fixed_assumptions: a.fixed.to_vec(),
             contraction_upper: result.contraction_upper,
         }
     }
+}
+
+struct RootAssumptions<'a> {
+    bounds: &'a [[f64; 2]],
+    preconditioner: &'a [Vec<f64>],
+    targets: &'a [SketchIntervalTarget],
+    fixed: &'a [FixedCoordinateAssumption],
 }
 
 type RootIntervalRows = (
@@ -281,10 +282,11 @@ fn push_unique_source_target(
         return Ok(());
     }
     let bound = super::conditional_parameter_bound(parameters, parameter)?;
+    let bounds = bound.bounds();
     targets.push(SketchIntervalTarget {
         relation,
         parameter,
-        bounds: bound.bounds(),
+        bounds,
     });
     evidence.push(bound);
     Ok(())
@@ -345,9 +347,7 @@ fn mark_fixed_assumption(
     let matches: Vec<_> = assumptions
         .iter()
         .enumerate()
-        .filter(|(_, a)| {
-            a.relation == relation && a.equation == equation && a.value.to_bits() == value.to_bits()
-        })
+        .filter(|(_, a)| a.matches_target(relation, equation, value))
         .collect();
     let [(index, _)] = matches.as_slice() else {
         return Err(format!(
@@ -356,4 +356,12 @@ fn mark_fixed_assumption(
     };
     used[*index] = true;
     Ok(())
+}
+
+impl FixedCoordinateAssumption {
+    fn matches_target(&self, relation: SketchRelationId, equation: usize, value: f64) -> bool {
+        self.relation == relation
+            && self.equation == equation
+            && self.value.to_bits() == value.to_bits()
+    }
 }

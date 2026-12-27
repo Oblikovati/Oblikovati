@@ -57,14 +57,18 @@ fn project_text(
             None
         }
         Err(error) => {
-            // Keep the entity and its anchor in the packet, but submit no glyphs for the failed field.
-            text.style.content.clear();
-            text.style.linked_fields = None;
-            text.style.formatting_runs = None;
-            text.style.stacked_fractions = None;
+            clear_failed_text_style(&mut text.style);
             Some(error.to_string())
         }
     };
     text.parameter_bindings.clear();
     failure
+}
+
+fn clear_failed_text_style(style: &mut SketchTextStyle) {
+    // Keep the entity and its anchor in the packet, but submit no glyphs for the failed field.
+    style.content.clear();
+    style.linked_fields = None;
+    style.formatting_runs = None;
+    style.stacked_fractions = None;
 }

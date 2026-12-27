@@ -195,47 +195,63 @@ fn crossed_loops(curves: &[ProfileCurve], joints: &Joints, contacts: &Contacts) 
 fn missing_coincident(curves: &[ProfileCurve], joints: &Joints) -> Vec<Finding> {
     let mut findings = Vec::new();
     let mut reported = BTreeSet::new();
-    for [a, b] in near_pairs(&joints.places, LOOKS_JOINED) {
-        let groups = [a, b].map(|end| joints.constrained.of(end));
-        let owners = [a, b].map(|end| joints.ends[end].0);
-        let has_points = [a, b].iter().all(|end| {
-            let (curve, end) = joints.ends[*end];
-            curves[curve].ends[end].point.is_some()
-        });
-        if groups[0] == groups[1] || owners[0] == owners[1] || !has_points {
+    for pair in near_pairs(&joints.places, LOOKS_JOINED) {
+        let groups = pair.map(|end| joints.constrained.of(end));
+        let owners = pair.map(|end| joints.ends[end].0);
+        if groups[0] == groups[1]
+            || owners[0] == owners[1]
+            || !ends_have_points(curves, joints, pair)
+        {
             continue;
         }
         if reported.insert([groups[0].min(groups[1]), groups[0].max(groups[1])]) {
+            let entities = owners.map(|curve| curves[curve].id).to_vec();
             findings.push(Finding {
                 problem: Problem::MissingCoincident,
-                entities: owners.map(|curve| curves[curve].id).to_vec(),
+                entities,
             });
         }
     }
     findings
 }
 
+fn ends_have_points(curves: &[ProfileCurve], joints: &Joints, pair: [usize; 2]) -> bool {
+    pair.iter().all(|&end| {
+        let (curve, idx) = joints.ends[end];
+        curves[curve].ends[idx].point.is_some()
+    })
+}
+
 /// Sketch points that no curve uses and that are at one position.
 fn redundant_points(sketch: &Sketch2D) -> Vec<Finding> {
-    let index = sketch.read_index();
+    let free = free_sketch_points(&sketch.read_index());
+    let places: Vec<[f64; 2]> = free.iter().map(|point| point.position).collect();
+    near_pairs(&places, GEOMETRIC_COINCIDENCE_TOL)
+        .into_iter()
+        .map(|pair| Finding {
+            problem: Problem::RedundantPoints,
+            entities: pair.map(|point| free[point].id).to_vec(),
+        })
+        .collect()
+}
+
+fn free_sketch_points(
+    index: &crate::sketch::SketchReadIndex<'_>,
+) -> Vec<crate::sketch::SketchPoint2D> {
     let shapes = || {
         index
             .entity_ids()
             .iter()
             .filter_map(|id| index.entity(*id).ok())
     };
-    let curves = shapes().filter(|shape| !matches!(shape, OwnedSketchGeometry::Point(_)));
-    let used: BTreeSet<SketchEntityId> = curves.flat_map(OwnedSketchGeometry::points).collect();
-    let free = shapes().filter_map(|shape| match shape {
-        OwnedSketchGeometry::Point(point) if !used.contains(&point.id) => Some(point),
-        _ => None,
-    });
-    let free: Vec<_> = free.collect();
-    let places: Vec<[f64; 2]> = free.iter().map(|point| point.position).collect();
-    let pairs = near_pairs(&places, GEOMETRIC_COINCIDENCE_TOL).into_iter();
-    let finding = pairs.map(|pair| Finding {
-        problem: Problem::RedundantPoints,
-        entities: pair.map(|point| free[point].id).to_vec(),
-    });
-    finding.collect()
+    let used: BTreeSet<SketchEntityId> = shapes()
+        .filter(|s| !matches!(s, OwnedSketchGeometry::Point(_)))
+        .flat_map(OwnedSketchGeometry::points)
+        .collect();
+    shapes()
+        .filter_map(|s| match s {
+            OwnedSketchGeometry::Point(p) if !used.contains(&p.id) => Some(p),
+            _ => None,
+        })
+        .collect()
 }

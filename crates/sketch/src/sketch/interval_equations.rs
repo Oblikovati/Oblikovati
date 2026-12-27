@@ -132,7 +132,7 @@ fn source_rows(
     let local: Vec<_> = source
         .variables
         .iter()
-        .map(|&col| variables[col].clone())
+        .map(|&c| variables[c].clone())
         .collect();
     let values = evaluate_interval_source(
         sketch,
@@ -176,10 +176,10 @@ fn evaluate_interval_source(
         target,
     } = *equation
     {
-        let target = target_for(sketch, relation, target, targets, used, var_count)?;
+        let bound = target_for(sketch, relation, target, targets, used, var_count)?;
         let axis = usize::from(measure == DistanceMeasure::Vertical);
         return linear_equations::axis_distance(local, axis)
-            .and_then(|value| Ok(vec![value.subtract_target(&target)?]))
+            .and_then(|value| Ok(vec![value.subtract_target(&bound)?]))
             .map_err(|cause| SketchIntervalError::Arithmetic { relation, cause });
     }
     evaluate_linear_interval_source(equation, relation, local)

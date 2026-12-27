@@ -27,21 +27,26 @@ pub(super) fn validate_parallel_constraints(
     identities: &mut BTreeSet<SketchEntityId>,
 ) -> Result<(), String> {
     for p in parallel_constraints {
-        if p.id.0 == 0 || !identities.insert(p.id) {
-            return Err(format!(
-                "spatial parallel constraint {:?}: expected a unique nonzero identity",
-                p.id
-            ));
-        }
-        if !line_ids.contains(&p.first_line)
-            || !line_ids.contains(&p.second_line)
-            || p.first_line == p.second_line
-        {
-            return Err(format!(
-                "spatial parallel constraint {:?} ({:?}, {:?}): expected two distinct lines in the same sketch",
-                p.id, p.first_line, p.second_line
-            ));
-        }
+        validate_one_parallel(p, line_ids, identities)?;
+    }
+    Ok(())
+}
+
+fn validate_one_parallel(
+    p: &SpatialSketchParallelConstraint,
+    line_ids: &BTreeSet<SketchEntityId>,
+    identities: &mut BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    let (id, a, b) = (p.id, p.first_line, p.second_line);
+    if id.0 == 0 || !identities.insert(id) {
+        return Err(format!(
+            "spatial parallel constraint {id:?}: expected a unique nonzero identity"
+        ));
+    }
+    if a == b || !line_ids.contains(&a) || !line_ids.contains(&b) {
+        return Err(format!(
+            "spatial parallel constraint {id:?} ({a:?}, {b:?}): expected two distinct lines in the same sketch"
+        ));
     }
     Ok(())
 }
@@ -94,12 +99,7 @@ fn projected_plane_dir(
     if !len.is_finite() || len < crate::tolerances::DIRECTION_TOL {
         return Err("3D parallel axis: moved line has degenerate length".into());
     }
-    let (proj, fallback) = match axis {
-        SpatialAxis::Xy => ([d[0], d[1], 0.0], [1.0, 0.0, 0.0]),
-        SpatialAxis::Yz => ([0.0, d[1], d[2]], [0.0, 1.0, 0.0]),
-        SpatialAxis::Xz => ([d[0], 0.0, d[2]], [1.0, 0.0, 0.0]),
-        _ => ([1.0, 0.0, 0.0], [1.0, 0.0, 0.0]),
-    };
+    let (proj, fallback) = plane_projection_and_fallback(d, axis);
     let plen = crate::vec3::norm(proj);
     Ok(
         if plen.is_finite() && plen >= crate::tolerances::DIRECTION_TOL {
@@ -108,6 +108,15 @@ fn projected_plane_dir(
             fallback
         },
     )
+}
+
+fn plane_projection_and_fallback(d: [f64; 3], axis: SpatialAxis) -> ([f64; 3], [f64; 3]) {
+    match axis {
+        SpatialAxis::Xy => ([d[0], d[1], 0.0], [1.0, 0.0, 0.0]),
+        SpatialAxis::Yz => ([0.0, d[1], d[2]], [0.0, 1.0, 0.0]),
+        SpatialAxis::Xz => ([d[0], 0.0, d[2]], [1.0, 0.0, 0.0]),
+        _ => ([1.0, 0.0, 0.0], [1.0, 0.0, 0.0]),
+    }
 }
 
 impl SpatialSketch {

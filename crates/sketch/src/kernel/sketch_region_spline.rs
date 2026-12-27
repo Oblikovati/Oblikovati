@@ -15,19 +15,22 @@ pub(super) fn closed_spline_region_pick_at(
 ) -> Result<Option<SketchRegionPick>, SketchRegionFailure> {
     let mut found: Option<SketchRegionPick> = None;
     for spline in sketch.splines() {
-        let Some(pick) =
+        if let Some(pick) =
             try_pick_closed_spline(sketch, spline, point, boundary_tolerance, excluded)?
-        else {
-            continue;
-        };
-        if found
-            .as_ref()
-            .is_none_or(|b| pick.measure.area < b.measure.area)
         {
-            found = Some(pick);
+            keep_smaller_pick(&mut found, pick);
         }
     }
     Ok(found)
+}
+
+fn keep_smaller_pick(best: &mut Option<SketchRegionPick>, pick: SketchRegionPick) {
+    if best
+        .as_ref()
+        .is_none_or(|b| pick.measure.area < b.measure.area)
+    {
+        *best = Some(pick);
+    }
 }
 
 fn try_pick_closed_spline(
@@ -37,12 +40,7 @@ fn try_pick_closed_spline(
     boundary_tolerance: f64,
     excluded: &[SketchEntityId],
 ) -> Result<Option<SketchRegionPick>, SketchRegionFailure> {
-    if excluded.contains(&spline.id())
-        || sketch
-            .is_explicit_construction(spline.id())
-            .unwrap_or(false)
-        || !is_closed_spline_loop(sketch, spline)
-    {
+    if !is_eligible_closed_spline(sketch, spline, excluded) {
         return Ok(None);
     }
     let ring = sample_closed_spline(sketch, spline.id())?;
@@ -51,6 +49,18 @@ fn try_pick_closed_spline(
         return Ok(None);
     }
     Ok(measure_ring_pick(&ring))
+}
+
+fn is_eligible_closed_spline(
+    sketch: &Sketch2D,
+    spline: &SketchSpline2D,
+    excluded: &[SketchEntityId],
+) -> bool {
+    !excluded.contains(&spline.id())
+        && !sketch
+            .is_explicit_construction(spline.id())
+            .unwrap_or(false)
+        && is_closed_spline_loop(sketch, spline)
 }
 
 fn is_closed_spline_loop(sketch: &Sketch2D, spline: &SketchSpline2D) -> bool {
@@ -64,9 +74,10 @@ fn is_closed_spline_loop(sketch: &Sketch2D, spline: &SketchSpline2D) -> bool {
     let (Some(&first), Some(&last)) = (points.first(), points.last()) else {
         return false;
     };
-    if first == last {
-        return true;
-    }
+    first == last || endpoints_coincident(sketch, first, last)
+}
+
+fn endpoints_coincident(sketch: &Sketch2D, first: SketchEntityId, last: SketchEntityId) -> bool {
     if !points_coincident_constrained(sketch, first, last) {
         return false;
     }

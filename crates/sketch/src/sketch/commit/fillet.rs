@@ -67,22 +67,25 @@ impl SketchTFillet {
         let (center, ccw) = seed
             .arc
             .ok_or_else(|| definition("T fillet: expected an arc from the corner construction"))?;
+        let (contact, stem) = self.trim_t_fillet_stem(candidate, seed.endpoints, ids)?;
+        let ends = [contact, stem.created];
+        let arc = append_fillet_arc(candidate, center, ends, ccw, self.construction, ids)?;
+        Ok((arc, contact, stem.previous))
+    }
+
+    fn trim_t_fillet_stem(
+        &self,
+        candidate: &mut Sketch2D,
+        endpoints: [[f64; 2]; 2],
+        ids: &mut RecipeIdAllocator,
+    ) -> Result<(SketchEntityId, crate::sketch::SketchLineEndpointReport), SketchError> {
+        let mut alloc = || entity_id(ids);
         let stem = candidate
-            .replace_line_endpoint(self.stem, self.stem_end, seed.endpoints[1], &mut || {
-                entity_id(ids)
-            })
+            .replace_line_endpoint(self.stem, self.stem_end, endpoints[1], &mut alloc)
             .map_err(definition)?;
         let contact = entity_id(ids).map_err(definition)?;
-        candidate.add_defining_point(contact, seed.endpoints[0])?;
-        let arc = append_fillet_arc(
-            candidate,
-            center,
-            [contact, stem.created],
-            ccw,
-            self.construction,
-            ids,
-        )?;
-        Ok((arc, contact, stem.previous))
+        candidate.add_defining_point(contact, endpoints[0])?;
+        Ok((contact, stem))
     }
 
     fn add_t_fillet_constraints(
@@ -138,6 +141,24 @@ impl SketchArcLineFillet {
         seed: &FilletCircle,
         ids: &mut RecipeIdAllocator,
     ) -> Result<SketchEntityId, SketchError> {
+        let [on_arc, on_line] = self.trim_blend_ends(candidate, seed, ids)?;
+        let ccw = seed.counter_clockwise();
+        append_fillet_arc(
+            candidate,
+            seed.center,
+            [on_arc, on_line],
+            ccw,
+            self.construction,
+            ids,
+        )
+    }
+
+    fn trim_blend_ends(
+        &self,
+        candidate: &mut Sketch2D,
+        seed: &FilletCircle,
+        ids: &mut RecipeIdAllocator,
+    ) -> Result<[SketchEntityId; 2], SketchError> {
         let on_arc = candidate
             .replace_arc_endpoint(self.arc, self.arc_end, seed.on_arc, &mut || entity_id(ids))
             .map_err(definition)?;
@@ -146,15 +167,7 @@ impl SketchArcLineFillet {
                 entity_id(ids)
             })
             .map_err(definition)?;
-        let ccw = seed.counter_clockwise();
-        append_fillet_arc(
-            candidate,
-            seed.center,
-            [on_arc.created, on_line.created],
-            ccw,
-            self.construction,
-            ids,
-        )
+        Ok([on_arc.created, on_line.created])
     }
 }
 
@@ -207,21 +220,18 @@ struct ArcLineFrame {
 impl ArcLineFrame {
     fn read(sketch: &Sketch2D, input: &SketchArcLineFillet) -> Result<Self, SketchError> {
         let (arc, arc_junction, line_far) = resolve_arc_line_junction(sketch, input)?;
-        let at = |id| sketch.point(id).map(|point| point.position);
-        let (arc_center, junction) = (at(arc.center)?, at(arc_junction)?);
-        let (along_line, line_length) = unit(minus(at(line_far)?, junction))?;
+        let arc_center = sketch.point(arc.center)?.position;
+        let junction = sketch.point(arc_junction)?.position;
+        let (along_line, line_length) = unit(minus(sketch.point(line_far)?.position, junction))?;
         let (radial, arc_radius) = unit(minus(junction, arc_center))?;
-        let toward_arc =
-            normal_toward_arc(along_line, radial, arc.counter_clockwise, input.arc_end);
-        let arc_angles = [
-            angle(minus(at(arc.start)?, arc_center)),
-            angle(minus(at(arc.end)?, arc_center)),
-        ];
+        let ccw = arc.counter_clockwise;
+        let toward_arc = normal_toward_arc(along_line, radial, ccw, input.arc_end);
+        let arc_angles = arc_endpoint_angles(sketch, arc, arc_center)?;
         Ok(Self {
             arc_center,
             arc_radius,
             arc_angles,
-            counter_clockwise: arc.counter_clockwise,
+            counter_clockwise: ccw,
             junction,
             along_line,
             line_length,
@@ -301,17 +311,27 @@ impl ArcLineFrame {
     }
 }
 
+fn arc_endpoint_angles(
+    sketch: &Sketch2D,
+    arc: &crate::sketch::SketchArc2D,
+    center: [f64; 2],
+) -> Result<[f64; 2], SketchError> {
+    Ok([
+        angle(minus(sketch.point(arc.start)?.position, center)),
+        angle(minus(sketch.point(arc.end)?.position, center)),
+    ])
+}
+
+type ArcLineJunction<'a> = (
+    &'a crate::sketch::SketchArc2D,
+    SketchEntityId,
+    SketchEntityId,
+);
+
 fn resolve_arc_line_junction<'a>(
     sketch: &'a Sketch2D,
     input: &SketchArcLineFillet,
-) -> Result<
-    (
-        &'a crate::sketch::SketchArc2D,
-        SketchEntityId,
-        SketchEntityId,
-    ),
-    SketchError,
-> {
+) -> Result<ArcLineJunction<'a>, SketchError> {
     let arc = sketch.arc(input.arc)?;
     let arc_junction = match input.arc_end {
         SketchLineEnd::First => arc.start,

@@ -67,18 +67,25 @@ fn insert_projected_conic(
         return insert_point(ctx, dst, center);
     }
     if minor < PROJ_MIN_LEN_CM {
-        let [dx, dy] = [axis[0] * major, axis[1] * major];
-        return insert_line_or_point(
-            ctx,
-            dst,
-            [center[0] - dx, center[1] - dy],
-            [center[0] + dx, center[1] + dy],
-        );
+        return insert_flat_conic(ctx, dst, center, axis, major);
     }
     if (major - minor).abs() <= PROJ_COLLINEAR_TOL_CM {
         return insert_circle(ctx, dst, center, 0.5 * (major + minor));
     }
     insert_ellipse(ctx, dst, center, axis, [major, minor])
+}
+
+fn insert_flat_conic(
+    ctx: &mut SketchWireContext<'_>,
+    dst: &mut Sketch2D,
+    center: [f64; 2],
+    axis: [f64; 2],
+    major: f64,
+) -> Result<Vec<u64>, Error> {
+    let [dx, dy] = [axis[0] * major, axis[1] * major];
+    let a = [center[0] - dx, center[1] - dy];
+    let b = [center[0] + dx, center[1] + dy];
+    insert_line_or_point(ctx, dst, a, b)
 }
 
 fn principal_conic_axes(u: [f64; 2], v: [f64; 2]) -> (f64, f64, [f64; 2]) {

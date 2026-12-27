@@ -7,8 +7,7 @@ use super::{
     SpatialSketchCoincident, SpatialSketchDimensionKind, SpatialSketchRecipe,
     align_segment_colinear_to_line, align_segment_parallel_to_axis, align_segment_parallel_to_line,
     align_segment_perpendicular_to_line, align_spline_cv_tangent_to_line,
-    connected_lines_shared_vertex, project_point_onto_supporting_line, resize_arc_to_radius,
-    resize_segment_to_length, rotate_connected_endpoint_to_angle,
+    project_point_onto_supporting_line, resize_arc_to_radius, resize_segment_to_length,
 };
 use crate::{sketch::SketchEntityId, tolerances::COARSE_SOLVER_TOL};
 
@@ -351,24 +350,30 @@ fn solve_dimensions_pass(
 ) -> f64 {
     let mut max_err = 0.0_f64;
     for dim in recipe.dimensions.clone() {
-        if dim.driven {
-            continue;
+        if !dim.driven {
+            max_err = max_err.max(solve_one_dim(recipe, fixed, &dim));
         }
-        let err = match dim.kind {
-            SpatialSketchDimensionKind::Length { line } => {
-                solve_length_dim(recipe, fixed, line, dim.value / 10.0)
-            }
-            SpatialSketchDimensionKind::Radius { arc } => {
-                solve_radius_dim(recipe, fixed, arc, dim.value / 10.0)
-            }
-            SpatialSketchDimensionKind::Angle {
-                first_line,
-                second_line,
-            } => solve_angle_dim(recipe, fixed, first_line, second_line, dim.value),
-        };
-        max_err = max_err.max(err);
     }
     max_err
+}
+
+fn solve_one_dim(
+    recipe: &mut SpatialSketchRecipe,
+    fixed: &BTreeSet<SketchEntityId>,
+    dim: &super::SpatialSketchDimension,
+) -> f64 {
+    match dim.kind {
+        SpatialSketchDimensionKind::Length { line } => {
+            solve_length_dim(recipe, fixed, line, dim.value / 10.0)
+        }
+        SpatialSketchDimensionKind::Radius { arc } => {
+            solve_radius_dim(recipe, fixed, arc, dim.value / 10.0)
+        }
+        SpatialSketchDimensionKind::Angle {
+            first_line,
+            second_line,
+        } => super::dimension::solve_angle_dim(recipe, fixed, first_line, second_line, dim.value),
+    }
 }
 
 fn solve_length_dim(
@@ -386,11 +391,11 @@ fn solve_length_dim(
     };
     set_pt_if_free(recipe, fixed, ep[0], na);
     set_pt_if_free(recipe, fixed, ep[1], nb);
-    let actual = dist3(
+    let (pa, pb) = (
         get_pt(recipe, ep[0]).unwrap_or(a),
         get_pt(recipe, ep[1]).unwrap_or(b),
     );
-    (actual - target_cm).abs()
+    (dist3(pa, pb) - target_cm).abs()
 }
 
 fn solve_radius_dim(
@@ -407,58 +412,26 @@ fn solve_radius_dim(
     let Some(idx) = recipe.arcs.iter().position(|a| a.id == arc_id) else {
         return 0.0;
     };
+    solve_arc_radius_at(recipe, fixed, idx, target_cm)
+}
+
+fn solve_arc_radius_at(
+    recipe: &mut SpatialSketchRecipe,
+    fixed: &BTreeSet<SketchEntityId>,
+    idx: usize,
+    target_cm: f64,
+) -> f64 {
     let arc = recipe.arcs[idx];
-    let (Some(center), Some(start)) = (get_pt(recipe, arc.center), get_pt(recipe, arc.start))
-    else {
+    let (Some(c), Some(s)) = (get_pt(recipe, arc.center), get_pt(recipe, arc.start)) else {
         return 0.0;
     };
-    let Ok((new_arc, ns, ne)) = resize_arc_to_radius(arc, center, start, target_cm) else {
+    let Ok((new_arc, ns, ne)) = resize_arc_to_radius(arc, c, s, target_cm) else {
         return f64::INFINITY;
     };
     set_pt_if_free(recipe, fixed, arc.start, ns);
     set_pt_if_free(recipe, fixed, arc.end, ne);
     recipe.arcs[idx] = new_arc;
-    (dist3(center, get_pt(recipe, arc.start).unwrap_or(start)) - target_cm).abs()
-}
-
-fn solve_angle_dim(
-    recipe: &mut SpatialSketchRecipe,
-    fixed: &BTreeSet<SketchEntityId>,
-    l1_id: SketchEntityId,
-    l2_id: SketchEntityId,
-    deg: f64,
-) -> f64 {
-    let Some(pts) = angle_vertex_positions(recipe, l1_id, l2_id) else {
-        return 0.0;
-    };
-    let Ok(np2) = rotate_connected_endpoint_to_angle(pts.shared, pts.first, pts.second, deg) else {
-        return f64::INFINITY;
-    };
-    set_pt_if_free(recipe, fixed, pts.free_id, np2);
-    dist3(pts.second, np2)
-}
-
-struct AngleVertexPositions {
-    shared: [f64; 3],
-    first: [f64; 3],
-    second: [f64; 3],
-    free_id: SketchEntityId,
-}
-
-fn angle_vertex_positions(
-    recipe: &SpatialSketchRecipe,
-    l1_id: SketchEntityId,
-    l2_id: SketchEntityId,
-) -> Option<AngleVertexPositions> {
-    let l1 = *recipe.lines.iter().find(|l| l.id == l1_id)?;
-    let l2 = *recipe.lines.iter().find(|l| l.id == l2_id)?;
-    let (shared, other1, other2) = connected_lines_shared_vertex(l1, l2)?;
-    Some(AngleVertexPositions {
-        shared: get_pt(recipe, shared)?,
-        first: get_pt(recipe, other1)?,
-        second: get_pt(recipe, other2)?,
-        free_id: other2,
-    })
+    (dist3(c, get_pt(recipe, arc.start).unwrap_or(s)) - target_cm).abs()
 }
 
 fn line_pts(
@@ -466,9 +439,11 @@ fn line_pts(
     id: SketchEntityId,
 ) -> Option<([SketchEntityId; 2], [f64; 3], [f64; 3])> {
     let line = recipe.lines.iter().find(|l| l.id == id)?;
-    let a = get_pt(recipe, line.endpoints[0])?;
-    let b = get_pt(recipe, line.endpoints[1])?;
-    Some((line.endpoints, a, b))
+    Some((
+        line.endpoints,
+        get_pt(recipe, line.endpoints[0])?,
+        get_pt(recipe, line.endpoints[1])?,
+    ))
 }
 
 pub(crate) fn get_pt(recipe: &SpatialSketchRecipe, id: SketchEntityId) -> Option<[f64; 3]> {
@@ -479,20 +454,17 @@ pub(crate) fn get_pt(recipe: &SpatialSketchRecipe, id: SketchEntityId) -> Option
         .map(|p| p.position)
 }
 
-fn set_pt_if_free(
+pub(super) fn set_pt_if_free(
     recipe: &mut SpatialSketchRecipe,
     fixed: &BTreeSet<SketchEntityId>,
     id: SketchEntityId,
     pos: [f64; 3],
 ) {
-    if fixed.contains(&id) {
-        return;
-    }
-    if let Some(pt) = recipe.points.iter_mut().find(|p| p.id == id) {
+    if !fixed.contains(&id)
+        && let Some(pt) = recipe.points.iter_mut().find(|p| p.id == id)
+    {
         pt.position = pos;
     }
 }
 
-fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
-}
+use crate::vec3::dist as dist3;

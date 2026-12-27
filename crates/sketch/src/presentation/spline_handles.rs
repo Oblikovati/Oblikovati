@@ -127,23 +127,24 @@ fn inactive_handle_color(
     spline_id: crate::sketch::SketchEntityId,
     fit_index: usize,
 ) -> Option<Rgba> {
-    if ctx
-        .sketch
-        .geometry
-        .spline_handle(spline_id, fit_index)
-        .is_ok()
-    {
+    if has_active_handle(ctx.sketch, spline_id, fit_index) {
         return None;
     }
-    let handle_sel =
-        ctx.selected
-            .spline_handles
-            .contains(&(ctx.sketch.sketch, spline_id, fit_index));
-    let curve_sel = ctx
+    let sketch = ctx.sketch.sketch;
+    let handle_sel = ctx
         .selected
-        .entities
-        .contains(&(ctx.sketch.sketch, spline_id));
+        .spline_handles
+        .contains(&(sketch, spline_id, fit_index));
+    let curve_sel = ctx.selected.entities.contains(&(sketch, spline_id));
     (handle_sel || curve_sel).then(|| handle_color(ctx, handle_sel))
+}
+
+fn has_active_handle(
+    sketch: &ViewportSketchDisplay,
+    spline_id: crate::sketch::SketchEntityId,
+    fit_index: usize,
+) -> bool {
+    sketch.geometry.spline_handle(spline_id, fit_index).is_ok()
 }
 
 fn inactive_handle_dir(

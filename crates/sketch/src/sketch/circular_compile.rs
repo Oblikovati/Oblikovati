@@ -153,21 +153,17 @@ fn contact_equation(
     relation: &PlanarConstraint,
     equation: PlanarEquation,
 ) -> Result<(PlanarEquation, Option<SketchEntityId>), SketchError> {
-    match relation {
+    match *relation {
         PlanarConstraint::LineTangent { line, curve, side } => {
-            let eq = sketch
-                .shared_line_contact(*line, *curve)?
-                .map_or(equation, |at_b| PlanarEquation::PinnedLineTangent {
-                    at_b,
-                    side: *side,
-                });
+            let eq = match sketch.shared_line_contact(line, curve)? {
+                Some(at_b) => PlanarEquation::PinnedLineTangent { at_b, side },
+                None => equation,
+            };
             Ok((eq, None))
         }
         PlanarConstraint::CircularTangent { curves, contact } => {
-            let touch = sketch.shared_circular_contact(*curves)?;
-            let eq = touch.map_or(equation, |_| {
-                PlanarEquation::PinnedCircularTangent(*contact)
-            });
+            let touch = sketch.shared_circular_contact(curves)?;
+            let eq = touch.map_or(equation, |_| PlanarEquation::PinnedCircularTangent(contact));
             Ok((eq, touch))
         }
         _ => Ok((equation, None)),

@@ -64,7 +64,22 @@ fn nearest_on_adaptor(
 ) -> Result<PlanarPickPoint, PlanarCurveFailure> {
     let bounds = domain::continuity_bounds(curve, options.maximum_intervals)?;
     let point = Point2::new(query[0], query[1]);
-    let mut witnesses = candidates::boundaries(curve, point, &bounds)?;
+    let witnesses = collect_pick_witnesses(curve, point, &bounds, options)?;
+    witnesses
+        .into_iter()
+        .min_by(candidate_order)
+        .ok_or_else(|| {
+            PlanarCurveFailure::incomplete_operation("planar pick with no finite candidates")
+        })
+}
+
+fn collect_pick_witnesses(
+    curve: &Geom2dAdaptorCurve,
+    point: Point2,
+    bounds: &[f64],
+    options: PlanarPickOptionsV1,
+) -> Result<Vec<PlanarPickPoint>, PlanarCurveFailure> {
+    let mut witnesses = candidates::boundaries(curve, point, bounds)?;
     for span in bounds.windows(2) {
         witnesses.extend(candidates::stationary(
             curve,
@@ -73,12 +88,7 @@ fn nearest_on_adaptor(
             options,
         )?);
     }
-    witnesses
-        .into_iter()
-        .min_by(candidate_order)
-        .ok_or_else(|| {
-            PlanarCurveFailure::incomplete_operation("planar pick with no finite candidates")
-        })
+    Ok(witnesses)
 }
 fn candidate_order(first: &PlanarPickPoint, second: &PlanarPickPoint) -> std::cmp::Ordering {
     first
@@ -103,23 +113,23 @@ pub(super) fn require_pick_options(
     query: [f64; 2],
     options: PlanarPickOptionsV1,
 ) -> Result<(), PlanarCurveFailure> {
-    let limits = [
-        options.native_tolerance,
-        options.maximum_position_residual,
-        options.maximum_stationarity_residual,
-    ];
-    if query.iter().any(|value| !value.is_finite())
-        || limits
-            .iter()
-            .any(|value| !value.is_finite() || *value <= 0.)
-        || options.maximum_intervals == 0
-        || options.maximum_intervals >= i32::MAX as usize
-    {
+    if !pick_options_valid(query, options) {
         return Err(PlanarCurveFailure::input(format!(
             "pick query {query:?}, options {options:?}: expected finite coordinates, positive finite length limits, and interval budget in 1..i32::MAX"
         )));
     }
     Ok(())
+}
+
+fn pick_options_valid(query: [f64; 2], options: PlanarPickOptionsV1) -> bool {
+    let limits = [
+        options.native_tolerance,
+        options.maximum_position_residual,
+        options.maximum_stationarity_residual,
+    ];
+    query.iter().all(|v| v.is_finite())
+        && limits.iter().all(|v| v.is_finite() && *v > 0.)
+        && (1..i32::MAX as usize).contains(&options.maximum_intervals)
 }
 
 #[cfg(test)]

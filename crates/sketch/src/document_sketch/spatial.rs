@@ -124,16 +124,9 @@ impl DocumentSketches {
         let mut updated_count = 0;
         let snapshot = self.sketches.clone();
         for spatial in &mut self.spatial_sketches {
-            if spatial.planar_point_links().is_empty() {
-                continue;
+            if recompute_one_spatial_links(spatial, &snapshot, &mut resolve_plane)? {
+                updated_count += 1;
             }
-            let recomputed = spatial
-                .recompute_planar_point_links(|sk_id, pt_id| {
-                    resolve_linked_2d_point(&snapshot, sk_id, pt_id, &mut resolve_plane)
-                })
-                .map_err(SketchError::Definition)?;
-            *spatial = recomputed;
-            updated_count += 1;
         }
         Ok(updated_count)
     }
@@ -154,27 +147,50 @@ impl DocumentSketches {
     }
 }
 
+fn recompute_one_spatial_links(
+    spatial: &mut SpatialSketch,
+    snapshot: &[super::PlacedSketch],
+    resolve_plane: &mut impl FnMut(&super::PlacedSketch) -> Result<crate::sketch::SketchPlane, String>,
+) -> Result<bool, SketchError> {
+    if spatial.planar_point_links().is_empty() {
+        return Ok(false);
+    }
+    *spatial = spatial
+        .recompute_planar_point_links(|sk_id, pt_id| {
+            resolve_linked_2d_point(snapshot, sk_id, pt_id, resolve_plane)
+        })
+        .map_err(SketchError::Definition)?;
+    Ok(true)
+}
+
 fn resolve_linked_2d_point(
     sketches: &[super::PlacedSketch],
     source_sketch: DocumentSketchId,
     source_point: crate::sketch::SketchEntityId,
     resolve_plane: &mut impl FnMut(&super::PlacedSketch) -> Result<crate::sketch::SketchPlane, String>,
 ) -> Result<[f64; 3], String> {
-    let placed = sketches
+    let placed = find_linked_sketch(sketches, source_sketch)?;
+    let point = placed
+        .geometry()
+        .point(source_point)
+        .map_err(|e| e.to_string())?;
+    resolve_plane(placed)?
+        .to_model(point.position)
+        .map_err(|e| e.to_string())
+}
+
+fn find_linked_sketch(
+    sketches: &[super::PlacedSketch],
+    source_sketch: DocumentSketchId,
+) -> Result<&super::PlacedSketch, String> {
+    sketches
         .iter()
         .find(|sk| sk.id() == source_sketch)
         .ok_or_else(|| {
             format!(
                 "planar-to-spatial link source {source_sketch:?}: expected an existing 2D sketch"
             )
-        })?;
-    let point = placed
-        .geometry()
-        .point(source_point)
-        .map_err(|cause| cause.to_string())?;
-    resolve_plane(placed)?
-        .to_model(point.position)
-        .map_err(|cause| cause.to_string())
+        })
 }
 
 fn spatial_ids(sketch: &SpatialSketch) -> impl Iterator<Item = u64> + '_ {

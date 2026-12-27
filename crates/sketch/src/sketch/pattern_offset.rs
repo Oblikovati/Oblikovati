@@ -19,8 +19,24 @@ pub struct SketchPatternOffset {
 impl Sketch2D {
     /// Bind a member point to parameter-driven offset terms; example: `sketch.set_pattern_offset(offset)?;`.
     pub fn set_pattern_offset(&mut self, offset: SketchPatternOffset) -> Result<(), SketchError> {
-        if self.rectangular_patterns.iter().any(|pattern| {
-            let shapes = super::entity_geometry::catalogue(self);
+        if self.is_member_owned_by_rectangular_pattern(offset.member) {
+            return Err(offset.invalid("an offset not owned by a recorded pattern"));
+        }
+        let linked = self
+            .pattern_point_links
+            .iter()
+            .any(|link| link.member == offset.member);
+        if !linked {
+            return Err(offset.invalid("a member with an existing pattern point link"));
+        }
+        validate_terms(&offset.terms)?;
+        self.upsert_pattern_offset(offset);
+        Ok(())
+    }
+
+    fn is_member_owned_by_rectangular_pattern(&self, member_point: SketchEntityId) -> bool {
+        let shapes = super::entity_geometry::catalogue(self);
+        self.rectangular_patterns.iter().any(|pattern| {
             pattern
                 .members
                 .iter()
@@ -28,19 +44,12 @@ impl Sketch2D {
                 .any(|id| {
                     shapes
                         .get(id)
-                        .is_some_and(|shape| shape.points().contains(&offset.member))
+                        .is_some_and(|shape| shape.points().contains(&member_point))
                 })
-        }) {
-            return Err(offset.invalid("an offset not owned by a recorded pattern"));
-        }
-        if !self
-            .pattern_point_links
-            .iter()
-            .any(|link| link.member == offset.member)
-        {
-            return Err(offset.invalid("a member with an existing pattern point link"));
-        }
-        validate_terms(&offset.terms)?;
+        })
+    }
+
+    fn upsert_pattern_offset(&mut self, offset: SketchPatternOffset) {
         if let Some(existing) = self
             .pattern_offsets
             .iter_mut()
@@ -50,7 +59,6 @@ impl Sketch2D {
         } else {
             self.pattern_offsets.push(offset);
         }
-        Ok(())
     }
     /// Inspect stored pattern offset formulas; example: `sketch.pattern_offsets()`.
     pub fn pattern_offsets(&self) -> &[SketchPatternOffset] {
@@ -70,22 +78,26 @@ impl Sketch2D {
         match (recipe.version, &recipe.pattern_offsets) {
             (1..=14, None) | (16..=super::SKETCH_RECIPE_VERSION, None) => Ok(()),
             (15..=super::SKETCH_RECIPE_VERSION, Some(offsets)) if !offsets.is_empty() => {
-                for offset in offsets {
-                    if self
-                        .pattern_offsets
-                        .iter()
-                        .any(|existing| existing.member == offset.member)
-                    {
-                        return Err(offset.invalid("one formula per member"));
-                    }
-                    self.set_pattern_offset(offset.clone())?;
-                }
-                Ok(())
+                self.restore_offset_list(offsets)
             }
             shape => Err(SketchError::Definition(format!(
                 "pattern offset recipe {shape:?}: expected no formulas before version 15 or a nonempty formula list in version 15"
             ))),
         }
+    }
+
+    fn restore_offset_list(&mut self, offsets: &[SketchPatternOffset]) -> Result<(), SketchError> {
+        for offset in offsets {
+            let dup = self
+                .pattern_offsets
+                .iter()
+                .any(|existing| existing.member == offset.member);
+            if dup {
+                return Err(offset.invalid("one formula per member"));
+            }
+            self.set_pattern_offset(offset.clone())?;
+        }
+        Ok(())
     }
 }
 impl SketchPatternOffset {
@@ -115,26 +127,36 @@ pub(super) fn resolve_offset(
 ) -> Result<[f64; 2], SketchError> {
     let mut value = [0.0; 2];
     for term in &offset.terms {
-        let quantity = parameters.model_value(term.parameter).map_err(|cause| {
-            SketchError::PatternParameter {
-                member: offset.member,
-                parameter: term.parameter,
-                cause: Box::new(cause),
-            }
-        })?;
-        if quantity.dimension != Dimension::Length
-            || !quantity.value.is_finite()
-            || quantity.value < 0.0
-        {
-            return Err(offset.invalid(&format!(
-                "parameter {} to be a finite nonnegative length, found {quantity:?}",
-                term.parameter
-            )));
-        }
+        let len = resolve_offset_term_length(offset, *term, parameters)?;
         for (coordinate, coefficient) in value.iter_mut().zip(term.coefficient) {
-            *coordinate += coefficient * quantity.value;
+            *coordinate += coefficient * len;
         }
         require_position(value)?;
     }
     Ok(value)
+}
+
+fn resolve_offset_term_length(
+    offset: &SketchPatternOffset,
+    term: SketchPatternOffsetTerm,
+    parameters: &ParameterCollection<u64>,
+) -> Result<f64, SketchError> {
+    let quantity =
+        parameters
+            .model_value(term.parameter)
+            .map_err(|cause| SketchError::PatternParameter {
+                member: offset.member,
+                parameter: term.parameter,
+                cause: Box::new(cause),
+            })?;
+    if quantity.dimension != Dimension::Length
+        || !quantity.value.is_finite()
+        || quantity.value < 0.0
+    {
+        return Err(offset.invalid(&format!(
+            "parameter {} to be a finite nonnegative length, found {quantity:?}",
+            term.parameter
+        )));
+    }
+    Ok(quantity.value)
 }

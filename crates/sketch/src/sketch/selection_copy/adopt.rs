@@ -47,40 +47,52 @@ fn append_curve(
 ) -> Result<(), SketchError> {
     match shape {
         OwnedSketchGeometry::Line(line) => target.add_line(id, ids.pair(line.endpoints)?),
-        OwnedSketchGeometry::Circle(circle) => {
-            target.add_circle(id, ids.get(circle.center)?, circle.radius)
-        }
+        OwnedSketchGeometry::Circle(c) => target.add_circle(id, ids.get(c.center)?, c.radius),
         OwnedSketchGeometry::Arc(arc) => append_arc(target, arc, ids, id),
-        OwnedSketchGeometry::Ellipse(ellipse) => {
-            target.add_ellipse(ellipse.copy_identity(id, ids.get(ellipse.center())?)?)
+        OwnedSketchGeometry::Ellipse(e) => {
+            target.add_ellipse(e.copy_identity(id, ids.get(e.center())?)?)
         }
         OwnedSketchGeometry::Spline(spline) => append_spline(target, spline, ids, id),
-        OwnedSketchGeometry::Text(text) => target.add_text(SketchText2D {
-            id,
-            anchor: ids.get(text.anchor)?,
-            geometry_path: text.geometry_path.as_ref().and_then(|layout| {
-                ids.get(layout.path).ok().map(|path| {
-                    let mut copy = layout.clone();
-                    copy.path = path;
-                    copy
-                })
-            }),
-            ..text.clone()
-        }),
-        OwnedSketchGeometry::EquationCurve(curve) => {
-            let endpoints = match curve.endpoints {
-                Some(ends) => Some(ids.pair(ends)?),
-                None => None,
-            };
-            target.add_equation_curve(crate::sketch::SketchEquationCurve2D {
-                id,
-                ordinal: target.next_equation_curve_ordinal(),
-                endpoints,
-                ..curve.clone()
-            })
-        }
+        OwnedSketchGeometry::Text(text) => append_text(target, text, ids, id),
+        OwnedSketchGeometry::EquationCurve(curve) => append_equation_curve(target, curve, ids, id),
         _ => Err(copy_selection_error(shape.id())),
     }
+}
+
+fn append_text(
+    target: &mut Sketch2D,
+    text: &SketchText2D,
+    ids: &CopyIdentities,
+    id: SketchEntityId,
+) -> Result<(), SketchError> {
+    let geometry_path = text.geometry_path.as_ref().and_then(|layout| {
+        ids.get(layout.path).ok().map(|path| {
+            let mut copy = layout.clone();
+            copy.path = path;
+            copy
+        })
+    });
+    target.add_text(SketchText2D {
+        id,
+        anchor: ids.get(text.anchor)?,
+        geometry_path,
+        ..text.clone()
+    })
+}
+
+fn append_equation_curve(
+    target: &mut Sketch2D,
+    curve: &crate::sketch::SketchEquationCurve2D,
+    ids: &CopyIdentities,
+    id: SketchEntityId,
+) -> Result<(), SketchError> {
+    let endpoints = curve.endpoints.map(|ends| ids.pair(ends)).transpose()?;
+    target.add_equation_curve(crate::sketch::SketchEquationCurve2D {
+        id,
+        ordinal: target.next_equation_curve_ordinal(),
+        endpoints,
+        ..curve.clone()
+    })
 }
 fn append_spline(
     target: &mut Sketch2D,

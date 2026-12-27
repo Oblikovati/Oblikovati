@@ -50,11 +50,21 @@ pub fn sample_geometry_text(
     if glyphs.is_empty() {
         return Ok(Vec::new());
     }
+    place_glyphs_on_path(path, &glyphs, style, layout, options.working_scale)
+}
+
+fn place_glyphs_on_path(
+    path: ResolvedPath,
+    glyphs: &[CharSample],
+    style: &SketchTextStyle,
+    layout: &SketchGeometryTextLayout,
+    working_scale: f64,
+) -> Result<Vec<Vec<[f64; 2]>>, String> {
     match path {
         ResolvedPath::Line { p0, p1 } => {
-            place_on_line(&glyphs, style, layout, p0, p1, options.working_scale)
+            place_on_line(glyphs, style, layout, p0, p1, working_scale)
         }
-        ResolvedPath::Arc(arc) => place_on_arc(&glyphs, layout, &arc, options.working_scale),
+        ResolvedPath::Arc(arc) => place_on_arc(glyphs, layout, &arc, working_scale),
     }
 }
 
@@ -94,20 +104,34 @@ fn resolve_arc_path(
     let center = index.point(arc.center).map_err(|e| e.to_string())?.position;
     let start = index.point(arc.start).map_err(|e| e.to_string())?.position;
     let end = index.point(arc.end).map_err(|e| e.to_string())?.position;
-    let radius = (start[0] - center[0]).hypot(start[1] - center[1]);
-    if !radius.is_finite() || radius <= crate::tolerances::DIRECTION_TOL {
-        return Err("geometry text arc path has degenerate radius".into());
-    }
+    build_arc_path(center, start, end, arc.counter_clockwise).map(ResolvedPath::Arc)
+}
+
+fn build_arc_path(
+    center: [f64; 2],
+    start: [f64; 2],
+    end: [f64; 2],
+    ccw: bool,
+) -> Result<ArcPath, String> {
+    let radius = arc_path_radius(center, start)?;
     let start_angle = (start[1] - center[1]).atan2(start[0] - center[0]);
     let end_angle = (end[1] - center[1]).atan2(end[0] - center[0]);
-    let sweep = arc_path_sweep(start_angle, end_angle, arc.counter_clockwise);
-    Ok(ResolvedPath::Arc(ArcPath {
+    let sweep = arc_path_sweep(start_angle, end_angle, ccw);
+    Ok(ArcPath {
         center,
         radius,
         start_angle,
         end_angle,
         sweep,
-    }))
+    })
+}
+
+fn arc_path_radius(center: [f64; 2], start: [f64; 2]) -> Result<f64, String> {
+    let radius = (start[0] - center[0]).hypot(start[1] - center[1]);
+    if !radius.is_finite() || radius <= crate::tolerances::DIRECTION_TOL {
+        return Err("geometry text arc path has degenerate radius".into());
+    }
+    Ok(radius)
 }
 
 fn arc_path_sweep(start_angle: f64, end_angle: f64, ccw: bool) -> f64 {
@@ -163,31 +187,52 @@ fn sample_one_character(
     options: SketchSamplingOptionsV1,
 ) -> Result<CharSample, String> {
     let idx_u32 = u32::try_from(idx).unwrap_or(u32::MAX);
+    let em = resolve_char_em(style, layout, idx_u32, options.working_scale)?;
+    if ch.is_whitespace() {
+        return Ok(whitespace_char_sample(em, width_factor));
+    }
+    sample_visible_character(style, layout, idx_u32, ch, em, width_factor, options)
+}
+
+fn sample_visible_character(
+    style: &SketchTextStyle,
+    layout: &SketchGeometryTextLayout,
+    idx_u32: u32,
+    ch: char,
+    em: f64,
+    width_factor: f32,
+    options: SketchSamplingOptionsV1,
+) -> Result<CharSample, String> {
+    let (bold, italic, underline, strike) = char_flags(style, idx_u32);
+    let family = char_family(style, layout, idx_u32);
+    let stretch = layout.stretch_percent;
+    let shape = render_glyph_shape(family, ch, em, width_factor, (bold, italic), stretch)?;
+    extract_char_sample(&shape, em, underline, strike, options)
+}
+
+fn resolve_char_em(
+    style: &SketchTextStyle,
+    layout: &SketchGeometryTextLayout,
+    idx_u32: u32,
+    working_scale: f64,
+) -> Result<f64, String> {
     let height_cm = char_height_cm(style, layout, idx_u32);
-    let em = height_cm / options.working_scale;
+    let em = height_cm / working_scale;
     if !em.is_finite() || em <= 0.0 {
         return Err(format!(
             "geometry text size {height_cm:?}: expected positive cm"
         ));
     }
-    if ch.is_whitespace() {
-        return Ok(CharSample {
-            edges: Vec::new(),
-            width: em * 0.35 * f64::from(width_factor),
-            height: em,
-            em,
-        });
-    }
-    let (bold, italic, underline, strike) = char_flags(style, idx_u32);
-    let shape = render_glyph_shape(
-        char_family(style, layout, idx_u32),
-        ch,
+    Ok(em)
+}
+
+fn whitespace_char_sample(em: f64, width_factor: f32) -> CharSample {
+    CharSample {
+        edges: Vec::new(),
+        width: em * 0.35 * f64::from(width_factor),
+        height: em,
         em,
-        width_factor,
-        (bold, italic),
-        layout.stretch_percent,
-    )?;
-    extract_char_sample(&shape, em, underline, strike, options)
+    }
 }
 
 fn render_glyph_shape(
@@ -198,13 +243,20 @@ fn render_glyph_shape(
     (bold, italic): (bool, bool),
     stretch_percent: f64,
 ) -> Result<topods::Shape, String> {
-    let aspect = glyph_aspect(bold, italic);
-    let font = resolve_sketch_font(family, aspect, em)?;
+    let font = resolve_sketch_font(family, glyph_aspect(bold, italic), em)?;
     if !font.set_width_scaling(width_factor) {
         return Err(format!(
             "geometry text stretch {stretch_percent}: native font declined width factor"
         ));
     }
+    render_char_with_font(&font, family, ch)
+}
+
+fn render_char_with_font(
+    font: &martensite_tkv3d::std_prs::StdPrsBRepFont,
+    family: &str,
+    ch: char,
+) -> Result<topods::Shape, String> {
     let mut buf = [0u8; 4];
     let text = native_string(ch.encode_utf8(&mut buf))?;
     let text_opts = StdPrsBRepFontTextOptions {

@@ -25,16 +25,15 @@ impl SketchPlacementRecipe {
             return Ok(());
         }
         let backend = construction.ok_or_else(|| {
+            let n = self.circular_checks.len();
             SketchError::Definition(format!(
-                "placement circular checks {}: expected an injected construction service",
-                self.circular_checks.len()
+                "placement circular checks {n}: expected an injected construction service"
             ))
         })?;
         let index = geometry.read_index();
-        for check in &self.circular_checks {
-            check.verify(&index, members, backend)?;
-        }
-        Ok(())
+        self.circular_checks
+            .iter()
+            .try_for_each(|c| c.verify(&index, members, backend))
     }
 }
 impl SketchCircularPlacementCheck {

@@ -67,6 +67,11 @@ impl SpatialSketchEquationCurve {
                 self.id
             ));
         }
+        self.validate_endpoints(points)?;
+        self.sample_points(8).map(|_| ())
+    }
+
+    fn validate_endpoints(&self, points: &BTreeSet<SketchEntityId>) -> Result<(), String> {
         if !points.contains(&self.start_point) {
             return Err(format!(
                 "spatial equation curve {:?}: start point {:?} not in sketch",
@@ -79,16 +84,6 @@ impl SpatialSketchEquationCurve {
                 self.id, self.end_point
             ));
         }
-        sample_equation_curve(
-            self.coordinate_system,
-            &self.expr_1,
-            &self.expr_2,
-            &self.expr_3,
-            self.t_min,
-            self.t_max,
-            8,
-            0.1,
-        )?;
         Ok(())
     }
 
@@ -133,55 +128,92 @@ pub fn sample_equation_curve(
     steps: usize,
     length_scale: f64,
 ) -> Result<Vec<[f64; 3]>, String> {
+    validate_equation_range(t_min, t_max, length_scale)?;
+    let out = sample_equation_points(
+        system,
+        [expr_1, expr_2, expr_3],
+        (t_min, t_max),
+        steps.max(4),
+        length_scale,
+    )?;
+    if polyline_arc_length(&out) <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
+        return Err("equation curve has zero length".to_owned());
+    }
+    Ok(out)
+}
+
+fn sample_equation_points(
+    system: SpatialEquationCoordinateSystem,
+    exprs: [&str; 3],
+    (t_min, t_max): (f64, f64),
+    count: usize,
+    scale: f64,
+) -> Result<Vec<[f64; 3]>, String> {
+    (0..=count)
+        .map(|i| {
+            let t = t_min + (t_max - t_min) * (i as f64 / count as f64);
+            eval_equation_point(system, exprs, t, scale)
+        })
+        .collect()
+}
+
+fn validate_equation_range(t_min: f64, t_max: f64, length_scale: f64) -> Result<(), String> {
     if !t_min.is_finite() || !t_max.is_finite() || t_min >= t_max {
         return Err("parameter range requires finite tmin < tmax".to_owned());
     }
     if !length_scale.is_finite() || length_scale <= 0.0 {
         return Err("length scale must be positive and finite".to_owned());
     }
-    let count = steps.max(4);
-    let mut out = Vec::with_capacity(count + 1);
-    for i in 0..=count {
-        let u = i as f64 / count as f64;
-        let t = t_min + (t_max - t_min) * u;
-        let v1 = eval_parametric_expr(expr_1, t)?;
-        let v2 = eval_parametric_expr(expr_2, t)?;
-        let v3 = eval_parametric_expr(expr_3, t)?;
-        let pt = match system {
-            SpatialEquationCoordinateSystem::Cartesian => {
-                [v1 * length_scale, v2 * length_scale, v3 * length_scale]
-            }
-            SpatialEquationCoordinateSystem::Cylindrical => {
-                let r = v1 * length_scale;
-                [r * v2.cos(), r * v2.sin(), v3 * length_scale]
-            }
-            SpatialEquationCoordinateSystem::Spherical => {
-                let r = v1 * length_scale;
-                [
-                    r * v2.sin() * v3.cos(),
-                    r * v2.sin() * v3.sin(),
-                    r * v2.cos(),
-                ]
-            }
-        };
-        if !pt.iter().all(|c| c.is_finite()) {
-            return Err("non-finite curve point".to_owned());
+    Ok(())
+}
+
+fn eval_equation_point(
+    system: SpatialEquationCoordinateSystem,
+    exprs: [&str; 3],
+    t: f64,
+    scale: f64,
+) -> Result<[f64; 3], String> {
+    let vals = [
+        eval_parametric_expr(exprs[0], t)?,
+        eval_parametric_expr(exprs[1], t)?,
+        eval_parametric_expr(exprs[2], t)?,
+    ];
+    let pt = map_equation_coords(system, vals, scale);
+    pt.iter()
+        .all(|c| c.is_finite())
+        .then_some(pt)
+        .ok_or_else(|| "non-finite curve point".to_owned())
+}
+
+fn map_equation_coords(
+    system: SpatialEquationCoordinateSystem,
+    [v1, v2, v3]: [f64; 3],
+    scale: f64,
+) -> [f64; 3] {
+    match system {
+        SpatialEquationCoordinateSystem::Cartesian => [v1 * scale, v2 * scale, v3 * scale],
+        SpatialEquationCoordinateSystem::Cylindrical => {
+            let r = v1 * scale;
+            [r * v2.cos(), r * v2.sin(), v3 * scale]
         }
-        out.push(pt);
+        SpatialEquationCoordinateSystem::Spherical => {
+            let r = v1 * scale;
+            [
+                r * v2.sin() * v3.cos(),
+                r * v2.sin() * v3.sin(),
+                r * v2.cos(),
+            ]
+        }
     }
-    let arc_len: f64 = out
-        .windows(2)
-        .map(|seg| {
-            let dx = seg[1][0] - seg[0][0];
-            let dy = seg[1][1] - seg[0][1];
-            let dz = seg[1][2] - seg[0][2];
+}
+
+fn polyline_arc_length(pts: &[[f64; 3]]) -> f64 {
+    pts.windows(2)
+        .map(|s| {
+            let (dx, dy, dz) = (s[1][0] - s[0][0], s[1][1] - s[0][1], s[1][2] - s[0][2]);
             (dx * dx + dy * dy + dz * dz).sqrt()
         })
-        .sum();
-    if arc_len <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
-        return Err("equation curve has zero length".to_owned());
-    }
-    Ok(out)
+        .sum()
 }
 
 impl SpatialSketch {

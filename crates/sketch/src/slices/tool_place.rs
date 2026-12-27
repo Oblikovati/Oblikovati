@@ -159,13 +159,7 @@ impl Drawing<'_> {
                 let width = self.width_about(center, ends[0])?;
                 SketchPlacementRecipe::three_point_arc_slot(center, ends, width, ccw)
             }
-            K::SlotCenterPointArc => {
-                let (center, ends, ccw) = self.arc_from_center()?;
-                let outer =
-                    1.0 + self.width_about(center, ends[0])? / 2.0 / distance(center, ends[0]);
-                let side = toward(center, ends[0], outer);
-                SketchPlacementRecipe::center_point_arc_slot(center, ends, side, ccw)
-            }
+            K::SlotCenterPointArc => self.center_point_arc_slot()?,
             other => {
                 return Err(self
                     .recipe
@@ -173,6 +167,17 @@ impl Drawing<'_> {
             }
         };
         shape.map_err(SketchError::into_domain_error)
+    }
+
+    fn center_point_arc_slot(
+        &self,
+    ) -> Result<Result<SketchPlacementRecipe, SketchError>, DomainError> {
+        let (center, ends, ccw) = self.arc_from_center()?;
+        let outer = 1.0 + self.width_about(center, ends[0])? / 2.0 / distance(center, ends[0]);
+        let side = toward(center, ends[0], outer);
+        Ok(SketchPlacementRecipe::center_point_arc_slot(
+            center, ends, side, ccw,
+        ))
     }
 
     fn at(&self, index: usize) -> Result<[f64; 2], DomainError> {

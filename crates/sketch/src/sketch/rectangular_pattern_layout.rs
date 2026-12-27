@@ -23,6 +23,18 @@ impl SketchRectangularPatternLayout {
     /// Example: `let occurrences = layout.occurrences()?;`.
     pub fn occurrences(&self) -> Result<Vec<SketchRectangularOccurrence>, SketchError> {
         self.validate()?;
+        let mut result = self.allocate_occurrences()?;
+        for column in 0..self.counts[0] {
+            for row in 0..self.counts[1] {
+                if self.is_active_occurrence([column, row]) {
+                    result.push(self.occurrence([column, row])?);
+                }
+            }
+        }
+        Ok(result)
+    }
+
+    fn allocate_occurrences(&self) -> Result<Vec<SketchRectangularOccurrence>, SketchError> {
         let omitted = self.suppressed.union(&self.boundary_excluded).count();
         let count = (self.counts[0] as usize)
             .checked_mul(self.counts[1] as usize)
@@ -32,18 +44,13 @@ impl SketchRectangularPatternLayout {
         result
             .try_reserve_exact(count)
             .map_err(|_| self.invalid("allocatable occurrence count"))?;
-        for column in 0..self.counts[0] {
-            for row in 0..self.counts[1] {
-                let index = [column, row];
-                if index != [0, 0]
-                    && !self.suppressed.contains(&index)
-                    && !self.boundary_excluded.contains(&index)
-                {
-                    result.push(self.occurrence(index)?);
-                }
-            }
-        }
         Ok(result)
+    }
+
+    fn is_active_occurrence(&self, index: [u32; 2]) -> bool {
+        index != [0, 0]
+            && !self.suppressed.contains(&index)
+            && !self.boundary_excluded.contains(&index)
     }
 
     fn validate(&self) -> Result<(), SketchError> {

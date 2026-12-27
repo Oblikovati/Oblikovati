@@ -90,20 +90,7 @@ pub(super) fn prepare_with_fixed_scalars(
     scalars: &[(super::variables::SketchVariable, f64)],
 ) -> Result<GroundedSketch, SketchError> {
     let (prepared, layout, constants) = prepare_coordinates(sketch, parameters, anchors, scalars)?;
-    let (origins, sources): (Vec<_>, Vec<_>) = prepared
-        .origins
-        .into_iter()
-        .zip(prepared.sources)
-        .filter_map(|(origin, source)| {
-            let residual = GroundedResidual::new(source, &layout);
-            if matches!(origin, SketchRelationId::ArcCircularity(_))
-                && residual.variables.is_empty()
-            {
-                return None;
-            }
-            Some((origin, residual))
-        })
-        .unzip();
+    let (origins, sources) = ground_residuals(prepared.origins, prepared.sources, &layout);
     Ok(GroundedSketch {
         values: layout.active_values(&prepared.values),
         constants: layout.active_constants(&constants),
@@ -112,6 +99,23 @@ pub(super) fn prepare_with_fixed_scalars(
         sources,
         layout,
     })
+}
+
+fn ground_residuals(
+    origins: Vec<SketchRelationId>,
+    sources: Vec<PreparedConstraint>,
+    layout: &GroundedLayout,
+) -> (Vec<SketchRelationId>, Vec<GroundedResidual>) {
+    origins
+        .into_iter()
+        .zip(sources)
+        .filter_map(|(origin, source)| {
+            let residual = GroundedResidual::new(source, layout);
+            let redundant = matches!(origin, SketchRelationId::ArcCircularity(_))
+                && residual.variables.is_empty();
+            (!redundant).then_some((origin, residual))
+        })
+        .unzip()
 }
 type PreparedCoordinates = (compile::PreparedSketch, GroundedLayout, Vec<(usize, f64)>);
 fn prepare_coordinates(
@@ -142,19 +146,30 @@ pub(super) fn add_fixed_scalar_columns(
         return Ok(());
     }
     let values = sketch.variable_values();
-    for (variable, expected) in scalars {
-        let column = sketch.variable_column(*variable)?;
-        let actual = *values.get(column).ok_or_else(|| SketchError::Definition(format!(
-            "inference source scalar {variable:?} column {column}: expected an owned solver value"
-        )))?;
-        if actual.to_bits() != expected.to_bits() {
-            return Err(SketchError::Definition(format!(
-                "inference source scalar {variable:?} is {actual:?}: expected unchanged {expected:?}"
-            )));
-        }
-        columns.insert(column);
+    for &(variable, expected) in scalars {
+        columns.insert(verify_fixed_scalar(sketch, &values, variable, expected)?);
     }
     Ok(())
+}
+
+fn verify_fixed_scalar(
+    sketch: &Sketch2D,
+    values: &[f64],
+    variable: super::variables::SketchVariable,
+    expected: f64,
+) -> Result<usize, SketchError> {
+    let column = sketch.variable_column(variable)?;
+    let actual = *values.get(column).ok_or_else(|| {
+        SketchError::Definition(format!(
+            "inference source scalar {variable:?} column {column}: expected an owned solver value"
+        ))
+    })?;
+    if actual.to_bits() != expected.to_bits() {
+        return Err(SketchError::Definition(format!(
+            "inference source scalar {variable:?} is {actual:?}: expected unchanged {expected:?}"
+        )));
+    }
+    Ok(column)
 }
 
 fn grounded_seed(
@@ -172,23 +187,34 @@ fn grounded_seed(
     }
     let indexed = super::point_index::PointIndex::new(&seed);
     for anchor in anchors {
-        if !identities.insert(anchor.id) {
-            return Err(SketchError::Definition(format!(
-                "grounded sketch point {:?}: expected one current coordinate source per point",
-                anchor.id
-            )));
-        }
-        super::geometry::require_position(anchor.position)?;
-        let index = indexed.index(sketch, anchor.id)?;
-        let point = seed.points.get_mut(index).ok_or_else(|| {
-            SketchError::Definition(format!(
-                "grounded sketch point {:?}: expected a valid indexed position",
-                anchor.id
-            ))
-        })?;
-        point.position = anchor.position;
+        apply_indexed_anchor(sketch, &indexed, &mut seed, &mut identities, anchor)?;
     }
     Ok((seed, identities))
+}
+
+fn apply_indexed_anchor(
+    sketch: &Sketch2D,
+    indexed: &super::point_index::PointIndex,
+    seed: &mut Sketch2D,
+    identities: &mut BTreeSet<super::SketchEntityId>,
+    anchor: &SketchPoint2D,
+) -> Result<(), SketchError> {
+    if !identities.insert(anchor.id) {
+        return Err(SketchError::Definition(format!(
+            "grounded sketch point {:?}: expected one current coordinate source per point",
+            anchor.id
+        )));
+    }
+    super::geometry::require_position(anchor.position)?;
+    let index = indexed.index(sketch, anchor.id)?;
+    let point = seed.points.get_mut(index).ok_or_else(|| {
+        SketchError::Definition(format!(
+            "grounded sketch point {:?}: expected a valid indexed position",
+            anchor.id
+        ))
+    })?;
+    point.position = anchor.position;
+    Ok(())
 }
 fn grounded_columns(
     seed: &Sketch2D,

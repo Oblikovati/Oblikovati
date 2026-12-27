@@ -248,23 +248,16 @@ impl Sketch2D {
         targets: &[SketchIntervalTarget],
         projected_anchors: &[SketchPoint2D],
     ) -> Result<ConditionalSketchAffineSystem, SketchAffineError> {
-        let (mut coefficients, mut right_hand_side, relations) =
-            self.derive_affine_rows(parameters, bounds, anchor, targets)?;
+        let mut derived = self.derive_affine_rows(parameters, bounds, anchor, targets)?;
         let projected = append_projected_anchor_rows(
             self,
             projected_anchors,
             anchor.len(),
-            &mut coefficients,
-            &mut right_hand_side,
+            &mut derived.0,
+            &mut derived.1,
         )?;
         Ok(build_affine_system(
-            coefficients,
-            right_hand_side,
-            relations,
-            bounds,
-            anchor,
-            targets,
-            projected,
+            derived, bounds, anchor, targets, projected,
         ))
     }
 
@@ -288,9 +281,7 @@ impl Sketch2D {
 }
 
 fn build_affine_system(
-    coefficients: Vec<Vec<f64>>,
-    right_hand_side: Vec<f64>,
-    relations: Vec<(SketchRelationId, usize)>,
+    (coefficients, right_hand_side, relations): DerivedAffineRows,
     bounds: &[[f64; 2]],
     anchor: &[f64],
     targets: &[SketchIntervalTarget],
@@ -309,23 +300,16 @@ fn build_affine_system(
 
 fn append_projected_anchor_rows(
     sketch: &Sketch2D,
-    projected_anchors: &[SketchPoint2D],
-    columns: usize,
-    coefficients: &mut Vec<Vec<f64>>,
-    right_hand_side: &mut Vec<f64>,
+    anchors: &[SketchPoint2D],
+    cols: usize,
+    coeffs: &mut Vec<Vec<f64>>,
+    rhs: &mut Vec<f64>,
 ) -> Result<Vec<(usize, f64)>, SketchAffineError> {
     let mut seen = BTreeSet::new();
-    let mut pinned = Vec::with_capacity(projected_anchors.len() * 2);
-    for anchor in projected_anchors {
-        let index = validated_projected_anchor_index(sketch, anchor, &mut seen)?;
-        push_pinned_anchor(
-            index,
-            anchor.position,
-            columns,
-            coefficients,
-            right_hand_side,
-            &mut pinned,
-        );
+    let mut pinned = Vec::with_capacity(anchors.len() * 2);
+    for anchor in anchors {
+        let idx = validated_projected_anchor_index(sketch, anchor, &mut seen)?;
+        push_pinned_anchor(idx, anchor.position, cols, coeffs, rhs, &mut pinned);
     }
     Ok(pinned)
 }
@@ -353,21 +337,16 @@ fn validated_projected_anchor_index(
     anchor: &SketchPoint2D,
     seen: &mut BTreeSet<super::SketchEntityId>,
 ) -> Result<usize, SketchAffineError> {
-    if !seen.insert(anchor.id) || !anchor.position.iter().all(|value| value.is_finite()) {
+    if !seen.insert(anchor.id) || !anchor.position.iter().all(|v| v.is_finite()) {
         return Err(SketchAffineError::Input(format!(
             "projected anchor {anchor:?}: expected a unique point with finite coordinates"
         )));
     }
-    sketch
-        .points()
-        .iter()
-        .position(|p| p.id == anchor.id)
-        .ok_or_else(|| {
-            SketchAffineError::Input(format!(
-                "projected anchor {:?}: expected an owned point",
-                anchor.id
-            ))
-        })
+    let found = sketch.points().iter().position(|p| p.id == anchor.id);
+    found.ok_or_else(|| {
+        let id = anchor.id;
+        SketchAffineError::Input(format!("projected anchor {id:?}: expected an owned point"))
+    })
 }
 
 fn validate_anchor(bounds: &[[f64; 2]], anchor: &[f64]) -> Result<(), SketchAffineError> {

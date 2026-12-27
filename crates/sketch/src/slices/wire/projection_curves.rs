@@ -96,20 +96,25 @@ pub(super) fn insert_projected_polyline(
         [first, .., last] if pts2.len() == 2 || is_collinear_2d(pts2) => {
             insert_line_or_point(ctx, dst, *first, *last)
         }
-        _ => {
-            let closed =
-                pts2.len() >= 4 && dist2(pts2[0], pts2[pts2.len() - 1]) < PROJ_COLLINEAR_TOL_CM;
-            let fit = if closed {
-                &pts2[..pts2.len() - 1]
-            } else {
-                pts2
-            };
-            let kind = SketchSplineKind::Fit {
-                method: oblikovati_api::types::SPLINE_FIT_SMOOTH,
-            };
-            insert_spline(ctx, dst, &downsample(fit, 16), closed, kind)
-        }
+        _ => insert_projected_spline(ctx, dst, pts2),
     }
+}
+
+fn insert_projected_spline(
+    ctx: &mut SketchWireContext<'_>,
+    dst: &mut Sketch2D,
+    pts2: &[[f64; 2]],
+) -> Result<Vec<u64>, Error> {
+    let closed = pts2.len() >= 4 && dist2(pts2[0], pts2[pts2.len() - 1]) < PROJ_COLLINEAR_TOL_CM;
+    let fit = if closed {
+        &pts2[..pts2.len() - 1]
+    } else {
+        pts2
+    };
+    let kind = SketchSplineKind::Fit {
+        method: oblikovati_api::types::SPLINE_FIT_SMOOTH,
+    };
+    insert_spline(ctx, dst, &downsample(fit, 16), closed, kind)
 }
 
 fn project_sketch_entity_ref(
@@ -355,10 +360,10 @@ pub(super) fn insert_spline(
             pts.len()
         )));
     }
-    let pt_ids = pts
+    let pt_ids: Vec<_> = pts
         .iter()
         .map(|&p| add_def_point(ctx, dst, p))
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<_, _>>()?;
     let sid = alloc_entity(ctx.allocator)?;
     let spline =
         SketchSpline2D::new(sid, pt_ids, closed, kind).map_err(|e| Error(e.to_string()))?;

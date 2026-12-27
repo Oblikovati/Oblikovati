@@ -196,11 +196,7 @@ impl DocumentSketches {
         &self,
         instance: &SketchBlockInstance,
     ) -> Result<(), SketchError> {
-        let has_def = self
-            .block_definitions
-            .iter()
-            .any(|item| item.name() == instance.definition());
-        if !has_def {
+        if !self.has_block_definition(instance.definition()) {
             return Err(SketchError::Definition(format!(
                 "block instance {:?} definition {:?}: expected an existing definition",
                 instance.id(),
@@ -214,6 +210,12 @@ impl DocumentSketches {
             )));
         }
         Ok(())
+    }
+
+    fn has_block_definition(&self, name: &str) -> bool {
+        self.block_definitions
+            .iter()
+            .any(|item| item.name() == name)
     }
 
     fn assign_block_ordinal(&self, instance: &SketchBlockInstance) -> Result<u64, SketchError> {
@@ -308,10 +310,7 @@ fn check_instance_style_versions(
     instance: &SketchBlockInstance,
     version: u32,
 ) -> Result<(), SketchError> {
-    let has_line = instance.line_type.is_some()
-        || instance.line_weight.is_some()
-        || instance.line_scale.is_some();
-    if version < 20 && has_line {
+    if version < 20 && has_instance_line_props(instance) {
         let msg = format!(
             "block instance {:?} line properties in recipe version {version}: expected version 20 or later",
             instance.id()
@@ -326,6 +325,10 @@ fn check_instance_style_versions(
         return Err(SketchError::Definition(msg));
     }
     Ok(())
+}
+
+fn has_instance_line_props(instance: &SketchBlockInstance) -> bool {
+    instance.line_type.is_some() || instance.line_weight.is_some() || instance.line_scale.is_some()
 }
 
 pub(super) fn same_instances(

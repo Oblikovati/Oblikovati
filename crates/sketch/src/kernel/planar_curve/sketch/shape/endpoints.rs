@@ -8,22 +8,43 @@ pub(in crate::kernel::planar_curve::sketch) fn measure(
 ) -> Result<[f64; 2], SketchCurveFailure> {
     let native = construct::build_curve(&curve.definition)
         .map_err(|cause| SketchCurveFailure::curve(curve.entity, cause))?;
-    let mut residuals = [0.0; 2];
-    for (index, parameter) in parameters.into_iter().enumerate() {
-        let actual = native
-            .value(parameter)
-            .map_err(|cause| SketchCurveFailure::curve(curve.entity, cause.into()))?;
-        let residual = (actual.x() - endpoints[index][0]).hypot(actual.y() - endpoints[index][1]);
-        if !residual.is_finite() || residual > limit {
-            return Err(SketchCurveFailure::input(
-                curve.entity,
-                format!(
-                    "endpoint {index} = {:?}, residual {residual}: expected distance <= {limit} to the authored analytic curve",
-                    endpoints[index]
-                ),
-            ));
-        }
-        residuals[index] = residual;
+    Ok([
+        endpoint_residual(curve.entity, &native, 0, parameters[0], endpoints[0], limit)?,
+        endpoint_residual(curve.entity, &native, 1, parameters[1], endpoints[1], limit)?,
+    ])
+}
+
+fn endpoint_residual(
+    entity: crate::sketch::SketchEntityId,
+    native: &construct::CurveHandle,
+    index: usize,
+    parameter: f64,
+    endpoint: [f64; 2],
+    limit: f64,
+) -> Result<f64, SketchCurveFailure> {
+    let actual = native
+        .value(parameter)
+        .map_err(|cause| SketchCurveFailure::curve(entity, cause.into()))?;
+    let residual = (actual.x() - endpoint[0]).hypot(actual.y() - endpoint[1]);
+    if residual.is_finite() && residual <= limit {
+        return Ok(residual);
     }
-    Ok(residuals)
+    Err(endpoint_residual_error(
+        entity, index, endpoint, residual, limit,
+    ))
+}
+
+fn endpoint_residual_error(
+    entity: crate::sketch::SketchEntityId,
+    index: usize,
+    endpoint: [f64; 2],
+    residual: f64,
+    limit: f64,
+) -> SketchCurveFailure {
+    SketchCurveFailure::input(
+        entity,
+        format!(
+            "endpoint {index} = {endpoint:?}, residual {residual}: expected distance <= {limit} to the authored analytic curve"
+        ),
+    )
 }

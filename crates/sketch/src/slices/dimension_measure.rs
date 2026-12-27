@@ -67,15 +67,19 @@ pub(super) fn chosen_measure(
             expected: format!("one of {:?}", [&[AUTOMATIC], fitting(shapes)].concat()),
         });
     }
+    Ok(Some(measure_kind_or_orientation(chosen)))
+}
+
+fn measure_kind_or_orientation(chosen: &str) -> (Option<DimensionConstraintKind>, String) {
     let kind = match chosen {
         RADIUS => DIM_CONSTRAINT_RADIUS,
         DIAMETER => DIM_CONSTRAINT_DIAMETER,
         ARC_LENGTH => DIM_CONSTRAINT_ARC_LENGTH,
         MAJOR_RADIUS => DIM_CONSTRAINT_ELLIPSE_RADIUS,
         MINOR_RADIUS => DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS,
-        orientation => return Ok(Some((None, orientation.to_ascii_lowercase()))),
+        orientation => return (None, orientation.to_ascii_lowercase()),
     };
-    Ok(Some((Some(kind), String::new())))
+    (Some(kind), String::new())
 }
 
 fn chosen(values: &BTreeMap<String, PanelValue>) -> Option<&str> {

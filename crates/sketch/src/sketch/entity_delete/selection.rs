@@ -17,23 +17,27 @@ impl Sketch2D {
         &mut self,
         selected: &SketchDeletionSelection,
     ) -> Result<SketchEntityDeletion, SketchError> {
-        let relations = self.validate_selected_relations(selected)?;
+        let mut retired = self.validate_selected_relations(selected)?;
         let mut candidate = self.clone();
-        for id in &relations {
-            let dimensional = selected.dimensions.contains(id);
-            candidate.remove_authored_relation(*id, dimensional)?;
+        for &id in &retired {
+            candidate.remove_authored_relation(id, selected.dimensions.contains(&id))?;
         }
         let mut report = candidate.delete_entities(&selected.entities)?;
-        let mut retired = relations;
         retired.extend(report.constraints.iter().map(|row| row.id));
-        report.constraints = self
-            .constraints
+        report.constraints = self.collect_retired_constraints(&retired);
+        *self = candidate;
+        Ok(report)
+    }
+
+    fn collect_retired_constraints(
+        &self,
+        retired: &BTreeSet<SketchConstraintId>,
+    ) -> Vec<super::SketchConstraint> {
+        self.constraints
             .iter()
             .filter(|row| retired.contains(&row.id))
             .cloned()
-            .collect();
-        *self = candidate;
-        Ok(report)
+            .collect()
     }
     /// Remove entities and relations of any category as one change.
     ///
@@ -60,14 +64,14 @@ impl Sketch2D {
         &self,
         selected: &SketchDeletionSelection,
     ) -> Result<BTreeSet<SketchConstraintId>, SketchError> {
-        for id in &selected.entities {
-            self.entity_kind(*id)?;
+        for &id in &selected.entities {
+            self.entity_kind(id)?;
         }
-        for id in &selected.dimensions {
-            self.dimension_source(*id)?;
+        for &id in &selected.dimensions {
+            self.dimension_source(id)?;
         }
-        for id in &selected.geometric_constraints {
-            self.geometric_constraint_index(*id)?;
+        for &id in &selected.geometric_constraints {
+            self.geometric_constraint_index(id)?;
         }
         let removed: BTreeSet<_> = selected.geometric_constraints.iter().copied().collect();
         self.require_corner_connectivity_after_removing(&removed, &selected.entities)?;

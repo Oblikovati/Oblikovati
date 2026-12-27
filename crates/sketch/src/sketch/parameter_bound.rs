@@ -82,6 +82,23 @@ impl<'a> SourceBounds<'a> {
         Ok(bound)
     }
     fn evaluate_uncached(&mut self, id: u64) -> Result<ConditionalValue, String> {
+        let (source, value) = self.validated_source_state(id)?;
+        self.sources.push((id, source.clone()));
+        let mut referenced = BTreeSet::new();
+        let result = conditional_expression(&source, self.parameters.units(), |name| {
+            self.reference(id, name, &mut referenced)
+        })?;
+        self.require_drivers(id, &referenced, result.dimension, value.dimension)?;
+        Ok(ConditionalValue {
+            bounds: result.bounds.include(value.value)?,
+            dimension: result.dimension,
+        })
+    }
+
+    fn validated_source_state(
+        &self,
+        id: u64,
+    ) -> Result<(String, crate::quantity::Quantity), String> {
         let state = self
             .parameters
             .get(id)
@@ -97,17 +114,7 @@ impl<'a> SourceBounds<'a> {
             .current_value()
             .filter(|value| value.value.is_finite())
             .ok_or_else(|| format!("parameter {id}: expected a healthy finite value"))?;
-        let source = state.source.clone();
-        self.sources.push((id, source.clone()));
-        let mut referenced = BTreeSet::new();
-        let result = conditional_expression(&source, self.parameters.units(), |name| {
-            self.reference(id, name, &mut referenced)
-        })?;
-        self.require_drivers(id, &referenced, result.dimension, value.dimension)?;
-        Ok(ConditionalValue {
-            bounds: result.bounds.include(value.value)?,
-            dimension: result.dimension,
-        })
+        Ok((state.source.clone(), value))
     }
     fn reference(
         &mut self,

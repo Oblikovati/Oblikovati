@@ -280,12 +280,8 @@ impl KnownLines {
         direction: SketchDirectionInference,
     ) -> Result<[f64; 2], SketchError> {
         let keeps_length = end.freedom == Freedom::AtLength;
-        // The other coordinate of a horizontal or vertical line stays on the grid.
-        if !keeps_length && direction.kind == INFER_HORIZONTAL {
-            return Ok([end.at[0], start[1]]);
-        }
-        if !keeps_length && direction.kind == INFER_VERTICAL {
-            return Ok([start[0], end.at[1]]);
+        if let Some(snapped) = cardinal_end(start, end.at, direction.kind, keeps_length) {
+            return Ok(snapped);
         }
         let offset = [end.at[0] - start[0], end.at[1] - start[1]];
         let axis = self.axis_of(direction)?;
@@ -327,12 +323,12 @@ impl AlignedLines {
         ids: &mut RecipeIdAllocator,
     ) -> Result<Vec<SketchConstraintId>, SketchError> {
         let mut added = Vec::new();
-        for inferred in &self.relations {
-            if let Some(relation) = inferred.relation(lines)? {
+        for inf in &self.relations {
+            if let Some(rel) = inf.relation(lines)? {
                 added.extend(apply_inferred(
                     sketch,
-                    relation,
-                    inferred.can_repeat,
+                    rel,
+                    inf.can_repeat,
                     parameters,
                     ids,
                 )?);
@@ -368,25 +364,45 @@ impl InferredRelation {
         let Some(&line) = lines.get(self.line) else {
             return Ok(None);
         };
-        let target = match self.chain_target {
-            Some(index) => lines.get(index).copied(),
-            None => self.direction.target,
-        };
-        let pair = |relation: LineRelation, target| PlanarConstraint::Lines {
-            lines: [line, target],
-            relation,
-        };
-        match (self.direction.kind, target) {
-            (INFER_HORIZONTAL, None) => Ok(Some(PlanarConstraint::LineHorizontal { line })),
-            (INFER_VERTICAL, None) => Ok(Some(PlanarConstraint::LineVertical { line })),
-            (INFER_PARALLEL, Some(target)) => Ok(Some(pair(LineRelation::Parallel, target))),
-            (INFER_PERPENDICULAR, Some(target)) => {
-                Ok(Some(pair(LineRelation::Perpendicular, target)))
-            }
-            shape => Err(SketchError::Definition(format!(
-                "inferred line relation {shape:?}: expected horizontal or vertical without a \
-                 line, or parallel or perpendicular with a line"
-            ))),
-        }
+        let target = self
+            .chain_target
+            .map_or(self.direction.target, |index| lines.get(index).copied());
+        build_inferred_relation(self.direction.kind, line, target).map(Some)
+    }
+}
+
+fn cardinal_end(
+    start: [f64; 2],
+    end: [f64; 2],
+    kind: oblikovati_api::types::ConstraintInferenceKind,
+    keeps_length: bool,
+) -> Option<[f64; 2]> {
+    if keeps_length {
+        return None;
+    }
+    match kind {
+        k if k == INFER_HORIZONTAL => Some([end[0], start[1]]),
+        k if k == INFER_VERTICAL => Some([start[0], end[1]]),
+        _ => None,
+    }
+}
+
+fn build_inferred_relation(
+    kind: oblikovati_api::types::ConstraintInferenceKind,
+    line: SketchEntityId,
+    target: Option<SketchEntityId>,
+) -> Result<PlanarConstraint, SketchError> {
+    let pair = |relation: LineRelation, t| PlanarConstraint::Lines {
+        lines: [line, t],
+        relation,
+    };
+    match (kind, target) {
+        (k, None) if k == INFER_HORIZONTAL => Ok(PlanarConstraint::LineHorizontal { line }),
+        (k, None) if k == INFER_VERTICAL => Ok(PlanarConstraint::LineVertical { line }),
+        (k, Some(t)) if k == INFER_PARALLEL => Ok(pair(LineRelation::Parallel, t)),
+        (k, Some(t)) if k == INFER_PERPENDICULAR => Ok(pair(LineRelation::Perpendicular, t)),
+        shape => Err(SketchError::Definition(format!(
+            "inferred line relation {shape:?}: expected horizontal or vertical without a line, or parallel or perpendicular with a line"
+        ))),
     }
 }

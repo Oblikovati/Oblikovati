@@ -224,17 +224,23 @@ impl Sketch2D {
         self.geometric_constraints()
             .enumerate()
             .filter(|(_, c)| self.relation_touches_points(&c.relation, points))
-            .filter_map(|(idx, c)| {
-                let (kind, _) = super::relation_shape(&c.relation)?;
-                let ids = self
-                    .constraint_points(&c.relation)
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(|id| id.0)
-                    .collect();
-                Some((idx, c.id.0, kind.0.into_owned(), ids))
-            })
+            .filter_map(|(idx, c)| self.touching_constraint_row(idx, c))
             .collect()
+    }
+
+    fn touching_constraint_row(
+        &self,
+        idx: usize,
+        constraint: &super::SketchConstraint,
+    ) -> Option<(usize, u64, String, Vec<u64>)> {
+        let (kind, _) = super::relation_shape(&constraint.relation)?;
+        let ids = self
+            .constraint_points(&constraint.relation)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|id| id.0)
+            .collect();
+        Some((idx, constraint.id.0, kind.0.into_owned(), ids))
     }
 
     /// Measure one owned dimensional constraint by raw ID, returning `(value, dimension)`.
@@ -348,15 +354,13 @@ impl DocumentSketches {
         } else {
             SketchFrameAxis::X
         };
-        self.set_orientation(
-            id,
-            Some(SketchOrientationDefinition {
-                reference,
-                sketch_axis,
-                reverse: false,
-                origin: None,
-            }),
-        )
+        let orientation = SketchOrientationDefinition {
+            reference,
+            sketch_axis,
+            reverse: false,
+            origin: None,
+        };
+        self.set_orientation(id, Some(orientation))
     }
 
     /// Attach an associative origin point projection on `id` anchored at `anchor`.

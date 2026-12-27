@@ -54,25 +54,34 @@ impl Sketch2D {
         offsets: &[[f64; 2]],
         reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
     ) -> Result<Vec<SketchCopyReport>, SketchCopyError> {
-        self.validate_associative_selection(entities)
-            .map_err(SketchCopyError::Sketch)?;
-        for offset in offsets {
-            super::super::require_position(*offset).map_err(SketchCopyError::Sketch)?;
-        }
-        let operations: Vec<_> = offsets
+        self.validate_associative_offsets(entities, offsets)?;
+        let ops: Vec<_> = offsets
             .iter()
             .copied()
             .map(SketchCopyOperation::Translate)
             .collect();
         let mut candidate = self.clone();
-        let reports = candidate.copy_selected_entities_batch(entities, &operations, reserve)?;
-        for (report, offset) in reports.iter().zip(offsets) {
+        let reports = candidate.copy_selected_entities_batch(entities, &ops, reserve)?;
+        for (report, &offset) in reports.iter().zip(offsets) {
             candidate
-                .link_translation(report, *offset)
+                .link_translation(report, offset)
                 .map_err(SketchCopyError::Sketch)?;
         }
         *self = candidate;
         Ok(reports)
+    }
+
+    fn validate_associative_offsets(
+        &self,
+        entities: &[SketchEntityId],
+        offsets: &[[f64; 2]],
+    ) -> Result<(), SketchCopyError> {
+        self.validate_associative_selection(entities)
+            .map_err(SketchCopyError::Sketch)?;
+        for &offset in offsets {
+            super::super::require_position(offset).map_err(SketchCopyError::Sketch)?;
+        }
+        Ok(())
     }
     fn validate_associative_selection(
         &self,

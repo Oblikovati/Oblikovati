@@ -99,25 +99,25 @@ fn resolve_analyzed_units(
     expected: ExpectedEquationUnit,
     parameters: &ParameterCollection<u64>,
 ) -> EquationExprStatus {
-    let len_unit = parameters.units().preferred_name(Dimension::Length);
-    let ang_unit = parameters.units().preferred_name(Dimension::Angle);
-    let target = expected.powers();
-    if let Some(with_units) = implicit_unit_rewrite(ast, check.powers, expected, len_unit, ang_unit)
-    {
+    let units = parameters.units();
+    let (len, ang) = (
+        units.preferred_name(Dimension::Length),
+        units.preferred_name(Dimension::Angle),
+    );
+    if let Some(with_units) = implicit_unit_rewrite(ast, check.powers, expected, len, ang) {
         return EquationExprStatus::Valid {
             depends_on_var: check.depends_on_var,
             with_units,
         };
     }
-    if check.powers != target {
-        let message = format!(
-            "{field} contains unit errors. Expected units are {}.",
-            expected.label()
-        );
+    if check.powers != expected.powers() {
         return EquationExprStatus::UnitError {
             field: field.to_owned(),
             expected,
-            message,
+            message: format!(
+                "{field} contains unit errors. Expected units are {}.",
+                expected.label()
+            ),
         };
     }
     EquationExprStatus::Valid {
@@ -229,13 +229,11 @@ fn check_var_node(
             depends_on_var: true,
         });
     }
-    if name.eq_ignore_ascii_case("pi") || name.eq_ignore_ascii_case("e") {
-        return Ok(CheckInfo {
-            powers: (0, 0),
-            depends_on_var: false,
-        });
-    }
-    let powers = parameter_unit_powers(name, parameters)?;
+    let powers = if name.eq_ignore_ascii_case("pi") || name.eq_ignore_ascii_case("e") {
+        (0, 0)
+    } else {
+        parameter_unit_powers(name, parameters)?
+    };
     Ok(CheckInfo {
         powers,
         depends_on_var: false,
@@ -444,16 +442,10 @@ fn eval_binary(op: char, l: f64, r: f64) -> Result<f64, String> {
 }
 
 fn eval_call(name: &str, v: f64) -> Result<f64, String> {
+    if let Some(trig) = eval_trig_call(name, v) {
+        return Ok(trig);
+    }
     match name {
-        "sin" => Ok(v.to_radians().sin()),
-        "cos" => Ok(v.to_radians().cos()),
-        "tan" => Ok(v.to_radians().tan()),
-        "asin" => Ok(v.asin().to_degrees()),
-        "acos" => Ok(v.acos().to_degrees()),
-        "atan" => Ok(v.atan().to_degrees()),
-        "sinh" => Ok(v.sinh()),
-        "cosh" => Ok(v.cosh()),
-        "tanh" => Ok(v.tanh()),
         "sqrt" => Ok(v.sqrt()),
         "abs" => Ok(v.abs()),
         "exp" => Ok(v.exp()),
@@ -461,4 +453,19 @@ fn eval_call(name: &str, v: f64) -> Result<f64, String> {
         "log" => Ok(v.log10()),
         _ => Err(format!("unknown function {name:?}")),
     }
+}
+
+fn eval_trig_call(name: &str, v: f64) -> Option<f64> {
+    Some(match name {
+        "sin" => v.to_radians().sin(),
+        "cos" => v.to_radians().cos(),
+        "tan" => v.to_radians().tan(),
+        "asin" => v.asin().to_degrees(),
+        "acos" => v.acos().to_degrees(),
+        "atan" => v.atan().to_degrees(),
+        "sinh" => v.sinh(),
+        "cosh" => v.cosh(),
+        "tanh" => v.tanh(),
+        _ => return None,
+    })
 }

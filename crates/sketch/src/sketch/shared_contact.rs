@@ -35,27 +35,14 @@ impl Sketch2D {
         first: &[SketchEntityId; 2],
         second: &[SketchEntityId; 2],
     ) -> Result<Option<SketchEntityId>, SketchError> {
-        let mut shared: BTreeSet<SketchEntityId> = first
+        let mut shared: BTreeSet<_> = first
             .iter()
             .copied()
-            .filter(|point| second.contains(point))
+            .filter(|p| second.contains(p))
             .collect();
         for constraint in self.constraints() {
-            let PlanarConstraint::Coincident { points: [a, b] } = constraint.relation else {
-                continue;
-            };
-            if first.contains(&a)
-                && !second.contains(&a)
-                && second.contains(&b)
-                && !first.contains(&b)
-            {
-                shared.insert(a);
-            } else if first.contains(&b)
-                && !second.contains(&b)
-                && second.contains(&a)
-                && !first.contains(&a)
-            {
-                shared.insert(b);
+            if let Some(point) = coincident_bridge_point(&constraint.relation, first, second) {
+                shared.insert(point);
             }
         }
         if shared.len() > 1 {
@@ -92,5 +79,26 @@ impl Sketch2D {
             _ => {}
         }
         Ok(())
+    }
+}
+
+fn coincident_bridge_point(
+    relation: &PlanarConstraint,
+    first: &[SketchEntityId; 2],
+    second: &[SketchEntityId; 2],
+) -> Option<SketchEntityId> {
+    let PlanarConstraint::Coincident { points: [a, b] } = *relation else {
+        return None;
+    };
+    if first.contains(&a) && !second.contains(&a) && second.contains(&b) && !first.contains(&b) {
+        Some(a)
+    } else if first.contains(&b)
+        && !second.contains(&b)
+        && second.contains(&a)
+        && !first.contains(&a)
+    {
+        Some(b)
+    } else {
+        None
     }
 }

@@ -285,43 +285,46 @@ pub(super) fn resolve_equation_curve(
     curve: &SketchEquationCurve2D,
 ) -> Result<ResolvedSketchCurve, SketchCurveFailure> {
     let entity = curve.id;
-    let mut pts: Vec<Point2> = Vec::with_capacity(curve.samples.len());
-    for &[x, y] in &curve.samples {
-        let p = Point2::new(x, y);
-        if pts.last().is_none_or(|prev| {
-            (prev.x() - x).hypot(prev.y() - y) > crate::tolerances::CONFUSION_TOL
-        }) {
-            pts.push(p);
-        }
-    }
-    let closed = curve.is_closed() && pts.len() >= 4;
-    if closed
-        && let (Some(first), Some(last)) = (pts.first(), pts.last())
-        && (first.x() - last.x()).hypot(first.y() - last.y())
-            <= crate::tolerances::COARSE_SOLVER_TOL
-    {
-        pts.pop();
-    }
+    let (pts, closed) = dedup_equation_samples(curve);
     if pts.len() < 2 {
         return Err(SketchCurveFailure::input(
             entity,
             "equation curve samples: expected at least two distinct points".into(),
         ));
     }
-    let spacing = super::natural_tangent::fit_spacing(SketchSplineKind::Fit {
+    let intent = SketchSplineIntent::Fit(equation_fit_spacing(entity)?);
+    let report = build_unhandled_spline(&pts, intent, closed, SketchSplineOptionsV1::default())
+        .map_err(|cause| SketchCurveFailure::curve(entity, cause.into()))?;
+    resolved_report(entity, report.definition.clone(), report)
+}
+
+fn dedup_equation_samples(curve: &SketchEquationCurve2D) -> (Vec<Point2>, bool) {
+    let mut pts: Vec<Point2> = Vec::with_capacity(curve.samples.len());
+    for &[x, y] in &curve.samples {
+        if pts
+            .last()
+            .is_none_or(|p| (p.x() - x).hypot(p.y() - y) > crate::tolerances::CONFUSION_TOL)
+        {
+            pts.push(Point2::new(x, y));
+        }
+    }
+    let closed = curve.is_closed() && pts.len() >= 4;
+    if closed
+        && let (Some(a), Some(b)) = (pts.first(), pts.last())
+        && (a.x() - b.x()).hypot(a.y() - b.y()) <= crate::tolerances::COARSE_SOLVER_TOL
+    {
+        pts.pop();
+    }
+    (pts, closed)
+}
+
+fn equation_fit_spacing(entity: SketchEntityId) -> Result<SketchFitSpacing, SketchCurveFailure> {
+    super::natural_tangent::fit_spacing(SketchSplineKind::Fit {
         method: oblikovati_api::types::SPLINE_FIT_CHORD,
     })
     .ok_or_else(|| {
         SketchCurveFailure::input(entity, "equation curve: unsupported fit spacing".into())
-    })?;
-    let report = build_unhandled_spline(
-        &pts,
-        SketchSplineIntent::Fit(spacing),
-        closed,
-        SketchSplineOptionsV1::default(),
-    )
-    .map_err(|cause| SketchCurveFailure::curve(entity, cause.into()))?;
-    resolved_report(entity, report.definition.clone(), report)
+    })
 }
 
 fn offset_parent<'a>(

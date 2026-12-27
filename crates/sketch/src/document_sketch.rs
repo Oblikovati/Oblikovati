@@ -328,24 +328,7 @@ impl DocumentSketches {
     pub fn entity_ids(&self) -> Vec<u64> {
         self.sketches
             .iter()
-            .flat_map(|sketch| {
-                geometry_ids(&sketch.geometry)
-                    .into_iter()
-                    .chain(
-                        sketch
-                            .block_instances
-                            .iter()
-                            .map(|instance| instance.id().0),
-                    )
-                    .chain(sketch.images.iter().map(|image| image.id.0))
-                    .chain(
-                        sketch
-                            .drafting
-                            .fill_regions
-                            .iter()
-                            .map(|region| region.id.0),
-                    )
-            })
+            .flat_map(placed_sketch_entity_ids)
             .chain(self.spatial_entity_ids())
             .collect()
     }
@@ -360,19 +343,7 @@ impl DocumentSketches {
         replacing: Option<DocumentSketchId>,
         geometry: &Sketch2D,
     ) -> Result<(), SketchError> {
-        let retained: BTreeSet<u64> = self
-            .sketches
-            .iter()
-            .filter(|sketch| Some(sketch.id) != replacing)
-            .flat_map(|sketch| geometry_ids(&sketch.geometry))
-            .chain(self.sketches.iter().flat_map(|sketch| {
-                sketch
-                    .block_instances
-                    .iter()
-                    .map(|instance| instance.id().0)
-            }))
-            .chain(self.spatial_entity_ids())
-            .collect();
+        let retained = self.retained_entity_ids(replacing);
         for id in geometry_ids(geometry) {
             if retained.contains(&id) {
                 return Err(SketchError::Definition(format!(
@@ -382,6 +353,28 @@ impl DocumentSketches {
         }
         Ok(())
     }
+
+    fn retained_entity_ids(&self, replacing: Option<DocumentSketchId>) -> BTreeSet<u64> {
+        self.sketches
+            .iter()
+            .filter(|sketch| Some(sketch.id) != replacing)
+            .flat_map(|sketch| geometry_ids(&sketch.geometry))
+            .chain(
+                self.sketches
+                    .iter()
+                    .flat_map(|sketch| sketch.block_instances.iter().map(|inst| inst.id().0)),
+            )
+            .chain(self.spatial_entity_ids())
+            .collect()
+    }
+}
+
+fn placed_sketch_entity_ids(sketch: &PlacedSketch) -> Vec<u64> {
+    let mut ids = geometry_ids(&sketch.geometry);
+    ids.extend(sketch.block_instances.iter().map(|inst| inst.id().0));
+    ids.extend(sketch.images.iter().map(|image| image.id.0));
+    ids.extend(sketch.drafting.fill_regions.iter().map(|r| r.id.0));
+    ids
 }
 fn geometry_ids(geometry: &Sketch2D) -> Vec<u64> {
     geometry

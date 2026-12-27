@@ -22,20 +22,11 @@ impl SpatialSketch {
         length_annotations: Vec<SpatialSketchLengthAnnotation>,
         visible: bool,
     ) -> Result<Self, String> {
-        Self::with_all_geometry(
-            id,
-            name,
-            points,
-            lines,
-            arcs,
-            center_points,
-            helices,
-            constraints,
-            Vec::new(),
-            length_annotations,
-            Vec::new(),
-            visible,
-        )
+        let mut core =
+            super::edit_helpers::SpatialSketchCoreInput::minimal(id, name, points, lines, visible);
+        (core.arcs, core.center_points, core.helices) = (arcs, center_points, helices);
+        (core.constraints, core.length_annotations) = (constraints, length_annotations);
+        Self::build_validated(core)
     }
 
     /// Validate a sketch including bend radius annotations and axis-alignment constraints.
@@ -54,21 +45,20 @@ impl SpatialSketch {
         radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
         visible: bool,
     ) -> Result<Self, String> {
-        Self::with_complete_spatial_geometry(
-            id,
-            name,
-            points,
-            lines,
-            arcs,
-            Vec::new(),
-            center_points,
-            helices,
-            constraints,
-            axis_constraints,
-            length_annotations,
-            radius_annotations,
-            visible,
-        )
+        let mut core =
+            super::edit_helpers::SpatialSketchCoreInput::minimal(id, name, points, lines, visible);
+        (
+            core.arcs,
+            core.center_points,
+            core.helices,
+            core.constraints,
+        ) = (arcs, center_points, helices, constraints);
+        (
+            core.axis_constraints,
+            core.length_annotations,
+            core.radius_annotations,
+        ) = (axis_constraints, length_annotations, radius_annotations);
+        Self::build_validated(core)
     }
 
     /// Validate a sketch including splines, arcs, bends, helices, and constraints.

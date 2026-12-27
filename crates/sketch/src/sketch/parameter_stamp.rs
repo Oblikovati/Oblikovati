@@ -31,24 +31,11 @@ impl ParameterStamp {
         let mut pending = roots.to_vec();
         let mut inputs = Vec::new();
         while let Some(id) = pending.pop() {
-            if !seen.insert(id) {
-                continue;
+            if seen.insert(id) {
+                let stamp = capture_input(parameters, id)?;
+                pending.extend(stamp.drivers.iter().copied());
+                inputs.push(stamp);
             }
-            let state = parameters.get(id)?;
-            let drivers = parameters.drivers(id).ok()?;
-            pending.extend(drivers.iter().copied());
-            inputs.push(ParameterInputStamp {
-                id,
-                name: state.name.clone(),
-                source: state.source.clone(),
-                kind: state.kind,
-                model_value_type: state.model_value_type,
-                context: state.expression_context.clone(),
-                nominal: state
-                    .current_value()
-                    .map(|value| (value.dimension, value.value.to_bits())),
-                drivers,
-            });
         }
         inputs.sort_by_key(|input| input.id);
         Some(Self {
@@ -60,4 +47,22 @@ impl ParameterStamp {
     pub fn matches(&self, parameters: &ParameterCollection<u64>, roots: &[u64]) -> bool {
         Self::capture(parameters, roots).as_ref() == Some(self)
     }
+}
+
+fn capture_input(parameters: &ParameterCollection<u64>, id: u64) -> Option<ParameterInputStamp> {
+    let state = parameters.get(id)?;
+    let drivers = parameters.drivers(id).ok()?;
+    let nominal = state
+        .current_value()
+        .map(|value| (value.dimension, value.value.to_bits()));
+    Some(ParameterInputStamp {
+        id,
+        name: state.name.clone(),
+        source: state.source.clone(),
+        kind: state.kind,
+        model_value_type: state.model_value_type,
+        context: state.expression_context.clone(),
+        nominal,
+        drivers,
+    })
 }

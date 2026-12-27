@@ -28,6 +28,24 @@ impl Sketch2D {
     }
     /// Adopt one handle after its parent and end point have been resolved; example: `sketch.add_spline_handle(handle)?`.
     pub fn add_spline_handle(&mut self, handle: SketchSplineHandle2D) -> Result<(), SketchError> {
+        self.validate_spline_handle_target(handle)?;
+        if self
+            .spline_handles
+            .iter()
+            .any(|s| s.parent() == handle.parent() && s.fit_index() == handle.fit_index())
+        {
+            return Err(SketchError::Definition(format!(
+                "spline handle {handle:?}: expected one handle per fit point"
+            )));
+        }
+        self.spline_handles.push(handle);
+        Ok(())
+    }
+
+    fn validate_spline_handle_target(
+        &self,
+        handle: SketchSplineHandle2D,
+    ) -> Result<(), SketchError> {
         let parent = self.spline(handle.parent())?;
         if !matches!(parent.kind(), SketchSplineKind::Fit { .. })
             || handle.fit_index() >= parent.points().len()
@@ -42,14 +60,6 @@ impl Sketch2D {
                 "spline handle {handle:?}: expected a hidden owned end point"
             )));
         }
-        if self.spline_handles.iter().any(|saved| {
-            saved.parent() == handle.parent() && saved.fit_index() == handle.fit_index()
-        }) {
-            return Err(SketchError::Definition(format!(
-                "spline handle {handle:?}: expected one handle per fit point"
-            )));
-        }
-        self.spline_handles.push(handle);
         Ok(())
     }
     /// Resolve one active handle by parent and fit-point index; example: `sketch.spline_handle(parent, 1)?`.

@@ -157,17 +157,7 @@ impl DocumentSketches {
             .filter(|p| !matches!(p.source, SketchProjectionSource::CutEdge { .. }))
             .cloned()
             .collect();
-        for (feature, cut_idx, entity, points) in cut_edges {
-            next.push(SketchGeometryProjection {
-                entity,
-                points,
-                ground_constraint: None,
-                source: SketchProjectionSource::CutEdge {
-                    feature,
-                    index: cut_idx,
-                },
-            });
-        }
+        next.extend(cut_edges.into_iter().map(cut_edge_projection));
         self.set_geometry_projections(id, next)
     }
 
@@ -183,5 +173,16 @@ impl DocumentSketches {
             )));
         }
         self.set_geometry_projections(recipe.id, recipe.geometry_projections.clone())
+    }
+}
+
+fn cut_edge_projection(
+    (feature, index, entity, points): (FeatureId, u32, SketchEntityId, Vec<SketchEntityId>),
+) -> SketchGeometryProjection {
+    SketchGeometryProjection {
+        entity,
+        points,
+        ground_constraint: None,
+        source: SketchProjectionSource::CutEdge { feature, index },
     }
 }

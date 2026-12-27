@@ -47,59 +47,62 @@ impl SpatialSketchHelix {
     /// Validate finiteness, axis length, radial separation, and positive parameters.
     /// Example: `helix.validate()?`.
     pub fn validate(&self) -> Result<(), String> {
-        if self.id.0 == 0 {
-            return Err(format!(
-                "spatial helix {:?}: expected a nonzero identity",
-                self.id
-            ));
+        let id = self.id;
+        if id.0 == 0 {
+            return Err(format!("spatial helix {id:?}: expected a nonzero identity"));
         }
         let coords = [self.axis_start, self.axis_end, self.start_point];
         if coords.iter().flatten().any(|v| !v.is_finite()) {
             return Err(format!(
-                "spatial helix {:?}: expected finite axis and start coordinates",
-                self.id
+                "spatial helix {id:?}: expected finite axis and start coordinates"
             ));
         }
-        if !self.diameter.is_finite() || self.diameter <= 0.0 {
+        self.validate_dimensions()?;
+        self.validate_angles()?;
+        self.frame().map(|_| ())
+    }
+
+    fn validate_dimensions(&self) -> Result<(), String> {
+        Self::require_pos_param(self.id, "diameter", self.diameter, "length")?;
+        Self::require_pos_param(self.id, "pitch", self.pitch, "length")?;
+        Self::require_pos_param(self.id, "revolutions", self.revolutions, "count")
+    }
+
+    fn require_pos_param(
+        id: SketchEntityId,
+        name: &str,
+        val: f64,
+        unit: &str,
+    ) -> Result<(), String> {
+        if !val.is_finite() || val <= 0.0 {
             return Err(format!(
-                "spatial helix {:?} diameter {}: expected a finite positive length",
-                self.id, self.diameter
+                "spatial helix {id:?} {name} {val}: expected a finite positive {unit}"
             ));
         }
-        if !self.pitch.is_finite() || self.pitch <= 0.0 {
-            return Err(format!(
-                "spatial helix {:?} pitch {}: expected a finite positive length",
-                self.id, self.pitch
-            ));
-        }
-        if !self.revolutions.is_finite() || self.revolutions <= 0.0 {
-            return Err(format!(
-                "spatial helix {:?} revolutions {}: expected a finite positive count",
-                self.id, self.revolutions
-            ));
-        }
+        Ok(())
+    }
+
+    fn validate_angles(&self) -> Result<(), String> {
+        let id = self.id;
         if !self.taper_radians.is_finite() || self.taper_radians.abs() >= FRAC_PI_2 {
+            let deg = self.taper_radians.to_degrees();
             return Err(format!(
-                "spatial helix {:?} taper {}: expected an angle strictly between -90 and 90 deg",
-                self.id,
-                self.taper_radians.to_degrees()
+                "spatial helix {id:?} taper {deg}: expected an angle strictly between -90 and 90 deg"
             ));
         }
-        let end_radius =
-            self.diameter * 0.5 + self.pitch * self.revolutions * self.taper_radians.tan();
-        if !end_radius.is_finite() || end_radius <= crate::tolerances::CONFUSION_TOL {
+        let end_r = self.diameter * 0.5 + self.pitch * self.revolutions * self.taper_radians.tan();
+        if !end_r.is_finite() || end_r <= crate::tolerances::CONFUSION_TOL {
             return Err(format!(
-                "spatial helix {:?}: taper collapses end radius to {end_radius}",
-                self.id
+                "spatial helix {id:?}: taper collapses end radius to {end_r}"
             ));
         }
         if !self.start_angle_radians.is_finite() {
             return Err(format!(
-                "spatial helix {:?} start_angle {}: expected a finite angle in radians",
-                self.id, self.start_angle_radians
+                "spatial helix {id:?} start_angle {}: expected a finite angle in radians",
+                self.start_angle_radians
             ));
         }
-        self.frame().map(|_| ())
+        Ok(())
     }
 
     /// Compare authored fields by exact bit representation.
@@ -130,55 +133,42 @@ impl SpatialSketchHelix {
         axis_end: [f64; 3],
         diameter: f64,
     ) -> Option<[f64; 3]> {
-        let axis_vec = sub3(axis_end, axis_start);
-        let axis_len = norm3(axis_vec);
-        if !axis_len.is_finite()
-            || axis_len <= crate::tolerances::DIRECTION_TOL
-            || !diameter.is_finite()
-            || diameter <= 0.0
-        {
+        if !diameter.is_finite() || diameter <= 0.0 {
             return None;
         }
-        let axis = scale3(axis_vec, 1.0 / axis_len);
+        let axis = Self::unit_vec3(sub3(axis_end, axis_start))?;
         let ref_vec = if axis[0].abs() < 0.9 {
             [1.0, 0.0, 0.0]
         } else {
             [0.0, 1.0, 0.0]
         };
-        let radial = cross3(axis, ref_vec);
-        let r_len = norm3(radial);
-        if !r_len.is_finite() || r_len <= crate::tolerances::DIRECTION_TOL {
-            return None;
-        }
-        Some(add3(axis_start, scale3(radial, (diameter * 0.5) / r_len)))
+        let radial = Self::unit_vec3(cross3(axis, ref_vec))?;
+        Some(add3(axis_start, scale3(radial, diameter * 0.5)))
     }
 
     /// Compute the orthonormal cylindrical frame anchored at the projection of `start_point`.
     /// Example: `let frame = helix.frame()?;`.
     pub fn frame(&self) -> Result<HelixFrame, String> {
-        let axis_vec = sub3(self.axis_end, self.axis_start);
-        let axis_len = norm3(axis_vec);
-        if !axis_len.is_finite() || axis_len <= crate::tolerances::DIRECTION_TOL {
-            return Err(format!(
-                "spatial helix {:?}: expected distinct axis start and end points",
-                self.id
-            ));
-        }
-        let axis = scale3(axis_vec, 1.0 / axis_len);
-        let rel = sub3(self.start_point, self.axis_start);
-        let along = dot3(rel, axis);
+        let id = self.id;
+        let axis = Self::unit_vec3(sub3(self.axis_end, self.axis_start)).ok_or_else(|| {
+            format!("spatial helix {id:?}: expected distinct axis start and end points")
+        })?;
+        let along = dot3(sub3(self.start_point, self.axis_start), axis);
         let foot = add3(self.axis_start, scale3(axis, along));
-        let radial = sub3(self.start_point, foot);
-        let r_len = norm3(radial);
-        if !r_len.is_finite() || r_len <= crate::tolerances::DIRECTION_TOL {
-            return Err(format!(
-                "spatial helix {:?}: helix start point must not lie on the axis",
-                self.id
-            ));
-        }
-        let u = scale3(radial, 1.0 / r_len);
-        let v = cross3(axis, u);
-        Ok(HelixFrame { foot, u, v, axis })
+        let u = Self::unit_vec3(sub3(self.start_point, foot)).ok_or_else(|| {
+            format!("spatial helix {id:?}: helix start point must not lie on the axis")
+        })?;
+        Ok(HelixFrame {
+            foot,
+            u,
+            v: cross3(axis, u),
+            axis,
+        })
+    }
+
+    fn unit_vec3(v: [f64; 3]) -> Option<[f64; 3]> {
+        let len = norm3(v);
+        (len.is_finite() && len > crate::tolerances::DIRECTION_TOL).then(|| scale3(v, 1.0 / len))
     }
 
     /// Evaluate a point on the helix at turn parameter `turn` in `0.0..=self.revolutions`.

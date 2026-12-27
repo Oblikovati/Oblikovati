@@ -175,21 +175,18 @@ fn map_reference_target(
     sketches: &DocumentSketches,
     target: SketchReferenceTarget,
 ) -> Result<ResolveSketchReferenceResult, Error> {
-    let sketch_index = sketches.wire_index(target.sketch);
-    let sketch_index = sketch_index.map_err(|cause| Error(cause.to_string()))?;
-    Ok(match target.entity {
-        Some(entity) => ResolveSketchReferenceResult {
-            found: true,
-            kind: "entity".into(),
-            sketch_index,
-            entity_id: entity.0,
-        },
-        None => ResolveSketchReferenceResult {
-            found: true,
-            kind: "sketch".into(),
-            sketch_index,
-            entity_id: 0,
-        },
+    let sketch_index = sketches
+        .wire_index(target.sketch)
+        .map_err(|cause| Error(cause.to_string()))?;
+    let (kind, entity_id) = match target.entity {
+        Some(entity) => ("entity", entity.0),
+        None => ("sketch", 0),
+    };
+    Ok(ResolveSketchReferenceResult {
+        found: true,
+        kind: kind.into(),
+        sketch_index,
+        entity_id,
     })
 }
 

@@ -36,16 +36,9 @@ fn evaluate_bound_text_parameter(
     bindings: &[SketchTextParameterBinding],
     parameters: &ParameterCollection<u64>,
 ) -> Result<String, SketchError> {
-    let index = bindings
-        .binary_search_by_key(&field.at, |binding| binding.at)
-        .map_err(|_| {
-            SketchError::Definition(format!(
-                "text field at {} parameter {:?}: expected an authored parameter identity",
-                field.at, field.parameter
-            ))
-        })?;
+    let parameter_id = find_bound_parameter(field, bindings)?;
     let amount = parameters
-        .model_value(bindings[index].parameter_id)
+        .model_value(parameter_id)
         .map_err(field_value_error)?;
     let digits = field
         .precision
@@ -56,6 +49,21 @@ fn evaluate_bound_text_parameter(
         .units()
         .format_fixed_value(amount, digits)
         .map_err(field_value_error)
+}
+
+fn find_bound_parameter(
+    field: &SketchTextField,
+    bindings: &[SketchTextParameterBinding],
+) -> Result<u64, SketchError> {
+    let index = bindings
+        .binary_search_by_key(&field.at, |binding| binding.at)
+        .map_err(|_| {
+            SketchError::Definition(format!(
+                "text field at {} parameter {:?}: expected an authored parameter identity",
+                field.at, field.parameter
+            ))
+        })?;
+    Ok(bindings[index].parameter_id)
 }
 
 fn field_value_error(error: impl std::fmt::Display) -> SketchError {

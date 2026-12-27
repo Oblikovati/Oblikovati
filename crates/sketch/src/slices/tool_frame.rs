@@ -24,23 +24,26 @@ pub(super) fn frame_request(
     recipe: &SketchToolRecipe,
     sheet: &ParameterSheet,
 ) -> Result<(&'static str, Value), DomainError> {
-    let mut arguments = json!({});
-    let origin = recipe.text("origin");
-    if !origin.is_empty() {
-        arguments["origin"] = origin_argument(recipe, origin, sheet)?;
-    }
-    let axis = recipe.text("axis");
-    if !axis.is_empty() {
-        arguments["alignment"] = json!({
-            "axis": axis,
-            "axisIsX": recipe.text("frameAxis") == "X",
-            "reverse": recipe.text("direction") == "Reverse",
-        });
-    }
+    let (origin, axis) = (recipe.text("origin"), recipe.text("axis"));
     if origin.is_empty() && axis.is_empty() {
         return Err(recipe.refused("an origin or an axis, got two empty fields"));
     }
+    let mut arguments = json!({});
+    if !origin.is_empty() {
+        arguments["origin"] = origin_argument(recipe, origin, sheet)?;
+    }
+    if !axis.is_empty() {
+        arguments["alignment"] = alignment_argument(recipe, axis);
+    }
     Ok((METHOD_SKETCH_SET_COORDINATE_FRAME, arguments))
+}
+
+fn alignment_argument(recipe: &SketchToolRecipe, axis: &str) -> Value {
+    json!({
+        "axis": axis,
+        "axisIsX": recipe.text("frameAxis") == "X",
+        "reverse": recipe.text("direction") == "Reverse",
+    })
 }
 
 fn origin_argument(
@@ -48,22 +51,18 @@ fn origin_argument(
     origin: &str,
     sheet: &ParameterSheet,
 ) -> Result<Value, DomainError> {
-    if POINT_PREFIXES
-        .iter()
-        .any(|prefix| origin.starts_with(prefix))
-    {
+    if POINT_PREFIXES.iter().any(|p| origin.starts_with(p)) {
         return Ok(json!({"datumRef": origin}));
     }
     if !origin.contains(',') {
         return Ok(json!({"topologyKey": origin}));
     }
-    let position = origin
+    let pos: Vec<f64> = origin
         .split(',')
-        .map(|raw| recipe.length(raw.trim(), sheet));
-    let position = position.collect::<Result<Vec<f64>, _>>()?;
-    if position.len() != 3 {
-        let expected = format!("an origin \"x,y,z\", got {origin:?}");
-        return Err(recipe.refused(&expected));
+        .map(|raw| recipe.length(raw.trim(), sheet))
+        .collect::<Result<_, _>>()?;
+    if pos.len() != 3 {
+        return Err(recipe.refused(&format!("an origin \"x,y,z\", got {origin:?}")));
     }
-    Ok(json!({"position": position}))
+    Ok(json!({"position": pos}))
 }

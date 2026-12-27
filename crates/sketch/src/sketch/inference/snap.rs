@@ -12,24 +12,31 @@ pub(super) fn propose(
     candidates: &super::scope::ResolvedCandidates,
 ) {
     for endpoint in 0..2 {
-        let Some(target) = nearest_point(
-            sketch
-                .points()
-                .iter()
-                .filter(|point| !excluded.contains(&point.id) && candidates.contains(point.id)),
-            report.candidate_endpoints[endpoint],
-            policy.snap_distance_working,
-        ) else {
-            continue;
-        };
-        report.points.push(SketchEndpointInference {
-            endpoint,
-            target: target.id,
-        });
-        if constrain {
-            report.candidate_endpoints[endpoint] = target.position;
+        let pos = report.candidate_endpoints[endpoint];
+        if let Some(target) = nearest_eligible(sketch, excluded, candidates, pos, policy) {
+            report.points.push(SketchEndpointInference {
+                endpoint,
+                target: target.id,
+            });
+            if constrain {
+                report.candidate_endpoints[endpoint] = target.position;
+            }
         }
     }
+}
+
+fn nearest_eligible(
+    sketch: &Sketch2D,
+    excluded: &[SketchEntityId],
+    candidates: &super::scope::ResolvedCandidates,
+    position: [f64; 2],
+    policy: SketchInferencePolicy,
+) -> Option<SketchPoint2D> {
+    let eligible = sketch
+        .points()
+        .iter()
+        .filter(|pt| !excluded.contains(&pt.id) && candidates.contains(pt.id));
+    nearest_point(eligible, position, policy.snap_distance_working)
 }
 pub(super) fn nearest_point<'a>(
     points: impl Iterator<Item = &'a SketchPoint2D>,

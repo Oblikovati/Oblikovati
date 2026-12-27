@@ -38,24 +38,15 @@ pub(super) fn build_equation_curve(
     endpoints: Option<[SketchEntityId; 2]>,
     samples: Vec<[f64; 2]>,
 ) -> SketchEquationCurve2D {
-    let SketchEquationCurveInput {
-        representation,
-        coordinate_system,
-        expr_a,
-        expr_b,
-        min_expr,
-        max_expr,
-        ..
-    } = input;
     SketchEquationCurve2D {
         id,
         ordinal,
-        representation,
-        coordinate_system,
-        expr_a,
-        expr_b,
-        min_expr,
-        max_expr,
+        representation: input.representation,
+        coordinate_system: input.coordinate_system,
+        expr_a: input.expr_a,
+        expr_b: input.expr_b,
+        min_expr: input.min_expr,
+        max_expr: input.max_expr,
         offset: [0.0, 0.0],
         rotation_deg: 0.0,
         endpoints,

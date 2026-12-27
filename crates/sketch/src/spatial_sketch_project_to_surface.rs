@@ -85,43 +85,47 @@ impl SpatialSketchProjectedCurve {
     /// Validate identity, ordinal, source curve reference, and projected polyline coordinates.
     /// Example: a curve whose `source_line` is not in `curves` is refused with the name of that line.
     pub fn validate(&self, curves: &BTreeSet<SketchEntityId>) -> Result<(), String> {
-        if self.id.0 == 0 {
+        let id = self.id;
+        if id.0 == 0 {
             return Err(format!(
-                "spatial projected curve {:?}: expected a nonzero identity",
-                self.id
+                "spatial projected curve {id:?}: expected a nonzero identity"
             ));
         }
         if self.ordinal == 0 {
             return Err(format!(
-                "spatial projected curve {:?}: expected a nonzero ordinal",
-                self.id
+                "spatial projected curve {id:?}: expected a nonzero ordinal"
             ));
         }
         if !curves.contains(&self.source_line) {
             return Err(format!(
-                "spatial projected curve {:?} source {:?}: expected a curve in the same sketch",
-                self.id, self.source_line
+                "spatial projected curve {id:?} source {:?}: expected a curve in the same sketch",
+                self.source_line
             ));
         }
+        self.validate_projection_geometry()
+    }
+
+    fn validate_projection_geometry(&self) -> Result<(), String> {
+        let id = self.id;
         if self.output_mode == SpatialProjectOutputMode::AlongVector && self.direction.is_none() {
             return Err(format!(
-                "spatial projected curve {:?}: AlongVector mode requires a direction",
-                self.id
+                "spatial projected curve {id:?}: AlongVector mode requires a direction"
             ));
         }
         if self.projected_points.len() < 2 {
             return Err(format!(
-                "spatial projected curve {:?}: expected at least 2 projected points",
-                self.id
+                "spatial projected curve {id:?}: expected at least 2 projected points"
             ));
         }
-        for pt in &self.projected_points {
-            if !pt.iter().all(|v| v.is_finite()) {
-                return Err(format!(
-                    "spatial projected curve {:?}: projected coordinates must be finite",
-                    self.id
-                ));
-            }
+        if self
+            .projected_points
+            .iter()
+            .flatten()
+            .any(|v| !v.is_finite())
+        {
+            return Err(format!(
+                "spatial projected curve {id:?}: projected coordinates must be finite"
+            ));
         }
         Ok(())
     }
@@ -162,17 +166,8 @@ pub fn project_point_onto_plane_along_vector(
     if denom.abs() <= crate::tolerances::DIRECTION_TOL {
         return None;
     }
-    let delta = [
-        plane_origin[0] - point[0],
-        plane_origin[1] - point[1],
-        plane_origin[2] - point[2],
-    ];
-    let t = dot3(delta, plane_normal) / denom;
-    Some([
-        point[0] + direction[0] * t,
-        point[1] + direction[1] * t,
-        point[2] + direction[2] * t,
-    ])
+    let t = dot3(crate::vec3::sub(plane_origin, point), plane_normal) / denom;
+    Some(crate::vec3::add(point, crate::vec3::scale(direction, t)))
 }
 
 use crate::vec3::dot as dot3;

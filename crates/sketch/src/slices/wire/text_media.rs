@@ -49,18 +49,17 @@ fn insert_text_entity(
     pos: [f64; 2],
     style: SketchTextStyle,
 ) -> Result<SketchEntityId, Error> {
-    let fields = style.linked_fields.as_deref();
-    let parameter_bindings = text_content::bindings_for(fields, &ctx.host.parameters)?;
+    let bindings =
+        text_content::bindings_for(style.linked_fields.as_deref(), &ctx.host.parameters)?;
     let mut geom = clone_geom(ctx, sk_id)?;
-    let anchor_id = alloc_entity(ctx.allocator)?;
-    let text_id = alloc_entity(ctx.allocator)?;
+    let (anchor_id, text_id) = (alloc_entity(ctx.allocator)?, alloc_entity(ctx.allocator)?);
     geom.add_defining_point(anchor_id, pos)
         .map_err(|e| Error(e.to_string()))?;
-    geom.add_text(SketchText2D {
-        parameter_bindings,
+    let text = SketchText2D {
+        parameter_bindings: bindings,
         ..SketchText2D::new(text_id, anchor_id, style)
-    })
-    .map_err(|e| Error(e.to_string()))?;
+    };
+    geom.add_text(text).map_err(|e| Error(e.to_string()))?;
     ctx.sketches
         .replace_geometry(sk_id, geom)
         .map_err(|e| Error(e.to_string()))?;

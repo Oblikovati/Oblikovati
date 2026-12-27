@@ -65,13 +65,10 @@ fn line_sizes(recipe: &SketchToolRecipe, placed: &PlacedShape) -> Vec<AddDimensi
     let arcs = recipe
         .points
         .iter()
-        .filter(|end| end.starts_with(TANGENT_ARC))
+        .filter(|e| e.starts_with(TANGENT_ARC))
         .count();
     let corners = placed.points.len() - arcs;
-    let ends = recipe.points.iter().enumerate().skip(1);
-    let mut sizes: BTreeMap<usize, [Option<&str>; 2]> = ends
-        .map(|(end, raw)| (end - 1, typed_parts(raw).1))
-        .collect();
+    let mut sizes = collected_line_sizes(recipe);
     if corners == recipe.points.len() {
         let last = sizes.entry(corners - 2).or_default();
         *last = [
@@ -81,7 +78,17 @@ fn line_sizes(recipe: &SketchToolRecipe, placed: &PlacedShape) -> Vec<AddDimensi
     }
     sizes
         .into_iter()
-        .flat_map(|(line, pair)| line_dimensions(placed, corners, line, pair))
+        .flat_map(|(l, p)| line_dimensions(placed, corners, l, p))
+        .collect()
+}
+
+fn collected_line_sizes(recipe: &SketchToolRecipe) -> BTreeMap<usize, [Option<&str>; 2]> {
+    recipe
+        .points
+        .iter()
+        .enumerate()
+        .skip(1)
+        .map(|(end, raw)| (end - 1, typed_parts(raw).1))
         .collect()
 }
 
@@ -105,27 +112,43 @@ fn size_of(
     placed: &PlacedShape,
     typed: &str,
 ) -> Option<AddDimensionArgs> {
-    use SketchToolKind as K;
-    if kind == K::Ellipse && id == "secondary" {
-        return Some(dimension(
-            &DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS,
-            &[placed.members[0]],
-            "",
-            typed,
-        ));
+    if let Some(special) = special_size_of(kind, id, placed, typed) {
+        return Some(special);
     }
-    if kind == K::ThreePointArc && id == "primary" {
+    let field = shape
+        .fields
+        .iter()
+        .find(|f| f.label == size_label(kind, id))?;
+    let measured = normalize_size_binding(kind, field.binding);
+    bound_dimension(measured, placed, typed)
+}
+
+fn special_size_of(
+    kind: SketchToolKind,
+    id: &str,
+    placed: &PlacedShape,
+    typed: &str,
+) -> Option<AddDimensionArgs> {
+    if kind == SketchToolKind::Ellipse && id == "secondary" {
+        let k = &DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS;
+        return Some(dimension(k, &[placed.members[0]], "", typed));
+    }
+    if kind == SketchToolKind::ThreePointArc && id == "primary" {
         return bound_dimension(SketchPlacementBinding::Distance([1, 2]), placed, typed);
     }
-    let label = size_label(kind, id);
-    let field = shape.fields.iter().find(|field| field.label == label)?;
-    let measured = match (kind, field.binding) {
-        (K::Circle | K::Polygon, SketchPlacementBinding::Diameter(curve)) => {
-            SketchPlacementBinding::Radius(curve)
+    None
+}
+
+fn normalize_size_binding(
+    kind: SketchToolKind,
+    binding: SketchPlacementBinding,
+) -> SketchPlacementBinding {
+    match (kind, binding) {
+        (SketchToolKind::Circle | SketchToolKind::Polygon, SketchPlacementBinding::Diameter(c)) => {
+            SketchPlacementBinding::Radius(c)
         }
-        (_, binding) => binding,
-    };
-    bound_dimension(measured, placed, typed)
+        (_, other) => other,
+    }
 }
 
 fn size_label(kind: SketchToolKind, id: &str) -> &'static str {
@@ -147,25 +170,39 @@ fn bound_dimension(
     typed: &str,
 ) -> Option<AddDimensionArgs> {
     use SketchPlacementBinding as B;
-    let dist = |pair: [usize; 2], orient| {
-        dimension(
-            &DIM_CONSTRAINT_DISTANCE,
-            &pair.map(|p| placed.points[p]),
-            orient,
-            typed,
-        )
-    };
-    let curve = |kind, member: usize| dimension(kind, &[placed.members[member]], "", typed);
-    Some(match binding {
-        B::Distance(pair) => dist(pair, "aligned"),
-        B::HorizontalDistance(pair) => dist(pair, "horizontal"),
-        B::VerticalDistance(pair) => dist(pair, "vertical"),
-        B::Radius(member) => curve(&DIM_CONSTRAINT_RADIUS, member),
-        B::Diameter(member) => curve(&DIM_CONSTRAINT_DIAMETER, member),
-        B::EllipseRadius(member) => curve(&DIM_CONSTRAINT_ELLIPSE_RADIUS, member),
-        B::LineAngle(member) => curve(&DIM_CONSTRAINT_ANGLE, member),
-        B::SteeringAngle | B::SteeringLength | B::ArcSweep(_) => return None,
-    })
+    match binding {
+        B::Distance(pair) => Some(point_pair_dim(placed, pair, "aligned", typed)),
+        B::HorizontalDistance(pair) => Some(point_pair_dim(placed, pair, "horizontal", typed)),
+        B::VerticalDistance(pair) => Some(point_pair_dim(placed, pair, "vertical", typed)),
+        B::Radius(m) => Some(curve_dim(&DIM_CONSTRAINT_RADIUS, placed, m, typed)),
+        B::Diameter(m) => Some(curve_dim(&DIM_CONSTRAINT_DIAMETER, placed, m, typed)),
+        B::EllipseRadius(m) => Some(curve_dim(&DIM_CONSTRAINT_ELLIPSE_RADIUS, placed, m, typed)),
+        B::LineAngle(m) => Some(curve_dim(&DIM_CONSTRAINT_ANGLE, placed, m, typed)),
+        B::SteeringAngle | B::SteeringLength | B::ArcSweep(_) => None,
+    }
+}
+
+fn point_pair_dim(
+    placed: &PlacedShape,
+    pair: [usize; 2],
+    orientation: &str,
+    typed: &str,
+) -> AddDimensionArgs {
+    dimension(
+        &DIM_CONSTRAINT_DISTANCE,
+        &pair.map(|i| placed.points[i]),
+        orientation,
+        typed,
+    )
+}
+
+fn curve_dim(
+    kind: &DimensionConstraintKind,
+    placed: &PlacedShape,
+    member: usize,
+    typed: &str,
+) -> AddDimensionArgs {
+    dimension(kind, &[placed.members[member]], "", typed)
 }
 
 fn dimension(

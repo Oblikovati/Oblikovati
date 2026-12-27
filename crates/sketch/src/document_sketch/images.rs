@@ -105,18 +105,22 @@ impl SketchImageOrientation {
         src_w: usize,
         src_h: usize,
     ) -> (usize, usize) {
-        let (out_w, _) = self.output_dimensions(src_w, src_h);
-        let rx = if self.flip_horizontal {
-            out_w.saturating_sub(1).saturating_sub(dx)
-        } else {
-            dx
-        };
+        let rx = self.flipped_x(dx, src_w, src_h);
         let (mx, my) = (src_w.saturating_sub(1), src_h.saturating_sub(1));
         match self.quarter_turns_ccw % 4 {
             0 => (rx, dy),
             1 => (mx.saturating_sub(dy), rx),
             2 => (mx.saturating_sub(rx), my.saturating_sub(dy)),
             _ => (dy, my.saturating_sub(rx)),
+        }
+    }
+
+    fn flipped_x(self, dx: usize, src_w: usize, src_h: usize) -> usize {
+        let (out_w, _) = self.output_dimensions(src_w, src_h);
+        if self.flip_horizontal {
+            out_w.saturating_sub(1).saturating_sub(dx)
+        } else {
+            dx
         }
     }
 }
@@ -171,6 +175,19 @@ impl SketchImage {
             height,
             rotation,
             opacity,
+            ..Self::default_options()
+        }
+    }
+
+    fn default_options() -> Self {
+        Self {
+            id: SketchEntityId(0),
+            reference: String::new(),
+            anchor: [0.0, 0.0],
+            width: 0.0,
+            height: 0.0,
+            rotation: 0.0,
+            opacity: default_opacity(),
             name: String::new(),
             ordinal: 0,
             linked: false,
@@ -300,21 +317,21 @@ impl DocumentSketches {
         mut image: SketchImage,
     ) -> Result<(), SketchError> {
         image.validate()?;
-        if self.entity_ids().contains(&image.id.0) {
-            return Err(SketchError::Definition(format!(
-                "sketch image entity ID {}: expected a unique entity identity",
-                image.id.0
-            )));
-        }
+        self.require_unique_image_id(image.id)?;
         let index = self.index(sketch)?;
         let target = &mut self.sketches[index];
-        if image.ordinal == 0 {
-            image.ordinal = target.next_image_ordinal();
-        }
-        if image.name.trim().is_empty() {
-            image.name = format!("Image{}", image.ordinal);
-        }
+        assign_default_image_label(&mut image, target);
         target.images.push(image);
+        Ok(())
+    }
+
+    fn require_unique_image_id(&self, id: SketchEntityId) -> Result<(), SketchError> {
+        if self.entity_ids().contains(&id.0) {
+            return Err(SketchError::Definition(format!(
+                "sketch image entity ID {}: expected a unique entity identity",
+                id.0
+            )));
+        }
         Ok(())
     }
 
@@ -410,5 +427,14 @@ impl DocumentSketches {
             self.add_image(sketch.id, image.clone())?;
         }
         Ok(())
+    }
+}
+
+fn assign_default_image_label(image: &mut SketchImage, target: &PlacedSketch) {
+    if image.ordinal == 0 {
+        image.ordinal = target.next_image_ordinal();
+    }
+    if image.name.trim().is_empty() {
+        image.name = format!("Image{}", image.ordinal);
     }
 }

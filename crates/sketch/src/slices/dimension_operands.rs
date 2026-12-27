@@ -28,13 +28,15 @@ pub(super) fn dimensional_creation(
         [a, b, c] => three_points(&kind, [*a, *b, *c]),
         _ => None,
     };
-    creation.ok_or_else(|| {
-        let shapes: Vec<Shape> = selected.iter().map(|operand| operand.shape).collect();
-        DomainError::Validation {
-            subject: format!("sketch dimension {:?} of {ids:?} {shapes:?}", request.kind),
-            expected: "a dimension kind that measures entities of these shapes".into(),
-        }
-    })
+    creation.ok_or_else(|| invalid_dimension_error(&request.kind, ids, &selected))
+}
+
+fn invalid_dimension_error(kind: &str, ids: &[u64], selected: &[Operand]) -> DomainError {
+    let shapes: Vec<Shape> = selected.iter().map(|operand| operand.shape).collect();
+    DomainError::Validation {
+        subject: format!("sketch dimension {kind:?} of {ids:?} {shapes:?}"),
+        expected: "a dimension kind that measures entities of these shapes".into(),
+    }
 }
 
 fn orientation(name: &str) -> Result<DistanceMeasure, DomainError> {
@@ -65,18 +67,27 @@ fn one_operand(
 ) -> Option<Creation> {
     let id = operand.id;
     match operand.shape {
-        // The length of a line is the distance between its ends.
-        Shape::Line if *kind == DIM_CONSTRAINT_DISTANCE => {
-            let points = sketch.line(id).ok()?.endpoints;
-            measured(Distance { points, measure })
-        }
-        // The angle from the horizontal axis of the sketch.
+        Shape::Line if *kind == DIM_CONSTRAINT_DISTANCE => measured(Distance {
+            points: sketch.line(id).ok()?.endpoints,
+            measure,
+        }),
         Shape::Line if *kind == DIM_CONSTRAINT_ANGLE => seeded(LineAngle(id)),
-        Shape::Arc if *kind == DIM_CONSTRAINT_ARC_LENGTH => measured(ArcLength { arc: id }),
-        shape if shape.is_circular() && *kind == DIM_CONSTRAINT_RADIUS => {
-            measured(Radius { curve: id })
+        Shape::OffsetSpline if *kind == DIM_CONSTRAINT_OFFSET_SPLINE => {
+            seeded(OffsetSpline { offset: id })
         }
-        shape if shape.is_circular() && *kind == DIM_CONSTRAINT_DIAMETER => {
+        shape => one_curve_operand(kind, shape, id),
+    }
+}
+
+fn one_curve_operand(
+    kind: &DimensionConstraintKind,
+    shape: Shape,
+    id: SketchEntityId,
+) -> Option<Creation> {
+    match shape {
+        Shape::Arc if *kind == DIM_CONSTRAINT_ARC_LENGTH => measured(ArcLength { arc: id }),
+        s if s.is_circular() && *kind == DIM_CONSTRAINT_RADIUS => measured(Radius { curve: id }),
+        s if s.is_circular() && *kind == DIM_CONSTRAINT_DIAMETER => {
             measured(Diameter { curve: id })
         }
         Shape::Ellipse if *kind == DIM_CONSTRAINT_ELLIPSE_RADIUS => {
@@ -84,9 +95,6 @@ fn one_operand(
         }
         Shape::Ellipse if *kind == DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS => {
             measured(EllipseMinorRadius { ellipse: id })
-        }
-        Shape::OffsetSpline if *kind == DIM_CONSTRAINT_OFFSET_SPLINE => {
-            seeded(OffsetSpline { offset: id })
         }
         _ => None,
     }
@@ -99,35 +107,50 @@ fn two_operands(
     request: &AddDimensionArgs,
     measure: DistanceMeasure,
 ) -> Option<Creation> {
-    let ids: [SketchEntityId; 2] = [first.id, second.id];
-    let linear_diameter = request.linear_diameter;
+    let ids = [first.id, second.id];
     match (first.shape, second.shape) {
-        (Shape::Point, Shape::Point) if *kind == DIM_CONSTRAINT_DISTANCE => {
-            let points = ids;
-            measured(Distance { points, measure })
-        }
+        (Shape::Point, Shape::Point) if *kind == DIM_CONSTRAINT_DISTANCE => measured(Distance {
+            points: ids,
+            measure,
+        }),
         (Shape::Line, Shape::Line) if *kind == DIM_CONSTRAINT_ANGLE => {
-            seeded(match is_in_supplement(sketch, ids, request) {
-                true => SupplementAngle(ids),
-                false => Angle(ids),
-            })
+            line_angle_creation(sketch, ids, request)
         }
         (Shape::Point, Shape::Line) if *kind == DIM_CONSTRAINT_OFFSET => seeded(Offset {
             point_line: ids,
-            linear_diameter,
+            linear_diameter: request.linear_diameter,
         }),
         (Shape::Line, shape) if shape.is_circular() && *kind == DIM_CONSTRAINT_TANGENT_DISTANCE => {
-            let options = TangentDistanceOptions {
-                far_side: request.far_side,
-                linear_diameter,
-            };
-            seeded(TangentDistance {
-                line_curve: ids,
-                options,
-            })
+            tangent_distance_creation(ids, request)
         }
         _ => None,
     }
+}
+
+fn line_angle_creation(
+    sketch: &Sketch2D,
+    ids: [SketchEntityId; 2],
+    request: &AddDimensionArgs,
+) -> Option<Creation> {
+    seeded(if is_in_supplement(sketch, ids, request) {
+        SupplementAngle(ids)
+    } else {
+        Angle(ids)
+    })
+}
+
+fn tangent_distance_creation(
+    ids: [SketchEntityId; 2],
+    request: &AddDimensionArgs,
+) -> Option<Creation> {
+    let options = TangentDistanceOptions {
+        far_side: request.far_side,
+        linear_diameter: request.linear_diameter,
+    };
+    seeded(TangentDistance {
+        line_curve: ids,
+        options,
+    })
 }
 
 /// The text of the angle is in the sector between one line and the other way of the second line.

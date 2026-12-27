@@ -26,16 +26,7 @@ pub(super) fn evaluate(
     point_rows: &[RootRow],
     matrix: &[Vec<f64>],
 ) -> Result<RootCheck, String> {
-    let n = center.len();
-    if matrix.len() != n
-        || matrix
-            .iter()
-            .any(|row| row.len() != n || row.iter().any(|v| !v.is_finite()))
-    {
-        return Err(format!(
-            "preconditioner {matrix:?}: expected a finite {n} by {n} matrix"
-        ));
-    }
+    validate_preconditioner(center.len(), matrix)?;
     let coefficient = coefficients(box_rows, matrix)?;
     let contraction_upper = contraction(&coefficient)?;
     if contraction_upper >= 1.0 {
@@ -44,6 +35,27 @@ pub(super) fn evaluate(
         ));
     }
     let enclosure = image(center, bounds, point_rows, matrix, &coefficient)?;
+    require_strict_interior(&enclosure, bounds)?;
+    Ok(RootCheck {
+        enclosure,
+        contraction_upper,
+    })
+}
+
+fn validate_preconditioner(n: usize, matrix: &[Vec<f64>]) -> Result<(), String> {
+    let invalid = matrix.len() != n
+        || matrix
+            .iter()
+            .any(|row| row.len() != n || row.iter().any(|v| !v.is_finite()));
+    if invalid {
+        return Err(format!(
+            "preconditioner {matrix:?}: expected a finite {n} by {n} matrix"
+        ));
+    }
+    Ok(())
+}
+
+fn require_strict_interior(enclosure: &[[f64; 2]], bounds: &[[f64; 2]]) -> Result<(), String> {
     for (index, (&value, &outer)) in enclosure.iter().zip(bounds).enumerate() {
         if value[0] <= outer[0] || value[1] >= outer[1] {
             return Err(format!(
@@ -51,10 +63,7 @@ pub(super) fn evaluate(
             ));
         }
     }
-    Ok(RootCheck {
-        enclosure,
-        contraction_upper,
-    })
+    Ok(())
 }
 fn point(value: f64) -> Result<Enclosure, String> {
     Enclosure::new([value, value])
@@ -95,20 +104,27 @@ fn image(
     c: &[Vec<f64>],
     coefficient: &[Vec<Enclosure>],
 ) -> Result<Vec<[f64; 2]>, String> {
-    let n = center.len();
-    (0..n)
-        .map(|i| {
-            let correction = (0..n).try_fold(zero()?, |sum, k| {
-                sum.sum(point(c[i][k])?.product(Enclosure::new(rows[k].value)?)?)
-            })?;
-            let base = point(center[i])?.difference(correction)?;
-            let result = (0..n).try_fold(base, |sum, j| {
-                sum.sum(
-                    coefficient[i][j]
-                        .product(Enclosure::new(bounds[j])?.difference(point(center[j])?)?)?,
-                )
-            })?;
-            Ok(result.bounds())
-        })
+    (0..center.len())
+        .map(|i| image_component(i, center, bounds, rows, &c[i], &coefficient[i]))
         .collect()
+}
+
+fn image_component(
+    i: usize,
+    center: &[f64],
+    bounds: &[[f64; 2]],
+    rows: &[RootRow],
+    c_row: &[f64],
+    coeff_row: &[Enclosure],
+) -> Result<[f64; 2], String> {
+    let n = center.len();
+    let correction = (0..n).try_fold(zero()?, |sum, k| {
+        sum.sum(point(c_row[k])?.product(Enclosure::new(rows[k].value)?)?)
+    })?;
+    let base = point(center[i])?.difference(correction)?;
+    let result = (0..n).try_fold(base, |sum, j| {
+        let delta = Enclosure::new(bounds[j])?.difference(point(center[j])?)?;
+        sum.sum(coeff_row[j].product(delta)?)
+    })?;
+    Ok(result.bounds())
 }

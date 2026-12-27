@@ -63,12 +63,7 @@ impl Sketch2D {
             return Ok(());
         };
         let selected: BTreeSet<SketchEntityId> = ids.iter().copied().collect();
-        let expected: Vec<SketchEntityId> = self
-            .points
-            .iter()
-            .filter(|point| selected.contains(&point.id))
-            .map(|point| point.id)
-            .collect();
+        let expected = self.ordered_selected_points(&selected);
         if *ids != expected {
             return Err(SketchError::Definition(format!(
                 "defining points {ids:?}: expected distinct owned point IDs in authored order {expected:?}"
@@ -77,6 +72,14 @@ impl Sketch2D {
         self.entity_order.retain(|id| !selected.contains(id));
         self.defining_points = selected;
         Ok(())
+    }
+
+    fn ordered_selected_points(&self, selected: &BTreeSet<SketchEntityId>) -> Vec<SketchEntityId> {
+        self.points
+            .iter()
+            .filter(|point| selected.contains(&point.id))
+            .map(|point| point.id)
+            .collect()
     }
 }
 pub(super) fn require_point_ownership_schema(recipe: &SketchRecipe) -> Result<(), SketchError> {

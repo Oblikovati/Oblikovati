@@ -198,17 +198,10 @@ impl ArcSlotFrame {
         ccw: bool,
     ) -> Result<Self, SketchError> {
         let (radius, end_on_radius) = normalized_arc_end(center, endpoints)?;
-        let inner = radius - width / 2.0;
-        if inner < -crate::tolerances::DIRECTION_TOL {
-            return Err(SketchError::Definition(format!(
-                "arc slot radius {radius}, width {width}: width exceeds twice the center arc radius"
-            )));
-        }
+        let inner = validated_arc_slot_inner_radius(radius, width)?;
         let start = endpoints[0];
-        let (from_dir, to_dir) = (
-            unit_ray(center, start, radius),
-            unit_ray(center, end_on_radius, radius),
-        );
+        let from_dir = unit_ray(center, start, radius);
+        let to_dir = unit_ray(center, end_on_radius, radius);
         let (start_angle, sweep) = arc_angles(center, start, end_on_radius, ccw);
         Ok(Self {
             center,
@@ -223,6 +216,16 @@ impl ArcSlotFrame {
             sweep,
         })
     }
+}
+
+fn validated_arc_slot_inner_radius(radius: f64, width: f64) -> Result<f64, SketchError> {
+    let inner = radius - width / 2.0;
+    if inner < -crate::tolerances::DIRECTION_TOL {
+        return Err(SketchError::Definition(format!(
+            "arc slot radius {radius}, width {width}: width exceeds twice the center arc radius"
+        )));
+    }
+    Ok(inner)
 }
 
 fn unit_ray(center: [f64; 2], point: [f64; 2], radius: f64) -> [f64; 2] {
@@ -363,25 +366,12 @@ fn center_point_arc_fields(
     width_span: [[f64; 2]; 2],
     width_arc_idx: usize,
 ) -> Vec<SketchPlacementField> {
+    let radial = [frame.center, frame.start];
+    let chord = [frame.start, frame.end_on_radius];
     vec![
-        field(
-            "Radius",
-            frame.radius,
-            [frame.center, frame.start],
-            Radius(center_arc_idx),
-        ),
-        field(
-            "Start angle",
-            frame.start_angle,
-            [frame.center, frame.start],
-            SteeringAngle,
-        ),
-        field(
-            "Sweep",
-            frame.sweep,
-            [frame.start, frame.end_on_radius],
-            ArcSweep(center_arc_idx),
-        ),
+        field("Radius", frame.radius, radial, Radius(center_arc_idx)),
+        field("Start angle", frame.start_angle, radial, SteeringAngle),
+        field("Sweep", frame.sweep, chord, ArcSweep(center_arc_idx)),
         field("Width", frame.width, width_span, Diameter(width_arc_idx)),
     ]
 }
@@ -419,8 +409,7 @@ fn curved_fields(
 }
 fn slot_width_from_point(centers: [[f64; 2]; 2], point: [f64; 2]) -> Result<f64, SketchError> {
     let [first, last] = centers;
-    let dx = last[0] - first[0];
-    let dy = last[1] - first[1];
+    let (dx, dy) = (last[0] - first[0], last[1] - first[1]);
     let len_sq = dx * dx + dy * dy;
     if !len_sq.is_finite() || len_sq <= 0.0 {
         return Err(SketchError::Definition(format!(
@@ -428,8 +417,7 @@ fn slot_width_from_point(centers: [[f64; 2]; 2], point: [f64; 2]) -> Result<f64,
         )));
     }
     let t = (((point[0] - first[0]) * dx + (point[1] - first[1]) * dy) / len_sq).clamp(0.0, 1.0);
-    let nearest = [first[0] + t * dx, first[1] + t * dy];
-    let width = 2.0 * (point[0] - nearest[0]).hypot(point[1] - nearest[1]);
+    let width = 2.0 * (point[0] - (first[0] + t * dx)).hypot(point[1] - (first[1] + t * dy));
     if !width.is_finite() || width <= 0.0 {
         return Err(SketchError::Definition(format!(
             "slot width {width}: expected a point away from the centerline"

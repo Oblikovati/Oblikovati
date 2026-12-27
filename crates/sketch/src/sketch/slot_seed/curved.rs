@@ -15,27 +15,44 @@ pub(super) fn arc(
             "arc slot radius {radius}, width {width}: expected a positive inner radius"
         )));
     }
-    let outer = radius + half;
-    let inner = radius - half;
+    let points = arc_slot_points(
+        center,
+        [start, end],
+        [from, to],
+        [radius + half, radius - half],
+    );
     Ok(SketchSlotLayout {
-        points: vec![
-            shifted(center, from.map(|v| v * outer)),
-            shifted(center, from.map(|v| v * inner)),
-            shifted(center, to.map(|v| v * outer)),
-            shifted(center, to.map(|v| v * inner)),
-            center,
-            center,
-            end,
-            start,
-        ],
-        // Preserve the Go boundary order and separate concentric-center ownership.
-        members: [
-            arc_member(4, [0, 2], ccw),
-            arc_member(6, [2, 3], ccw),
-            arc_member(5, [3, 1], !ccw),
-            arc_member(7, [1, 0], ccw),
-        ],
+        points,
+        members: arc_slot_members(ccw),
     })
+}
+
+fn arc_slot_points(
+    center: [f64; 2],
+    [start, end]: [[f64; 2]; 2],
+    [from, to]: [[f64; 2]; 2],
+    [outer, inner]: [f64; 2],
+) -> Vec<[f64; 2]> {
+    vec![
+        shifted(center, from.map(|v| v * outer)),
+        shifted(center, from.map(|v| v * inner)),
+        shifted(center, to.map(|v| v * outer)),
+        shifted(center, to.map(|v| v * inner)),
+        center,
+        center,
+        end,
+        start,
+    ]
+}
+
+fn arc_slot_members(ccw: bool) -> [SketchPathMember; 4] {
+    // Preserve the Go boundary order and separate concentric-center ownership.
+    [
+        arc_member(4, [0, 2], ccw),
+        arc_member(6, [2, 3], ccw),
+        arc_member(5, [3, 1], !ccw),
+        arc_member(7, [1, 0], ccw),
+    ]
 }
 pub(super) fn center_point(
     center: [f64; 2],
@@ -50,15 +67,9 @@ pub(super) fn center_point(
     }
     require_position(center)?;
     require_position(start)?;
-    let delta = [start[0] - center[0], start[1] - center[1]];
+    let (dx, dy) = (start[0] - center[0], start[1] - center[1]);
     let (sin, cos) = sweep.sin_cos();
-    let end = shifted(
-        center,
-        [
-            delta[0] * cos - delta[1] * sin,
-            delta[0] * sin + delta[1] * cos,
-        ],
-    );
+    let end = shifted(center, [dx * cos - dy * sin, dx * sin + dy * cos]);
     arc(center, [start, end], width, sweep > 0.0)
 }
 

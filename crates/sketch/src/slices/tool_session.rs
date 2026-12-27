@@ -362,19 +362,7 @@ impl InteractiveTool for SketchInteractiveTool {
                 "expected a field of this tool, got {field_id:?}"
             ));
         }
-        match value {
-            PanelValue::Selection(ids) if field_id == "entities" => {
-                self.recipe.entities = ids;
-                self.proceed("Selection changed")
-            }
-            PanelValue::Expression(raw) | PanelValue::Text(raw) | PanelValue::Choice(raw)
-                if field_id != "entities" =>
-            {
-                self.set_field(field_id, raw)
-            }
-            PanelValue::Toggle(on) => self.set_toggle(field_id, on),
-            other => self.reject(format_args!("field {field_id:?} does not accept {other:?}")),
-        }
+        apply_panel_value(self, field_id, value)
     }
 
     fn on_command_token(&mut self, token: &CommandToken) -> ToolStepOutcome {
@@ -414,6 +402,26 @@ impl InteractiveTool for SketchInteractiveTool {
         ToolStepOutcome::Cancelled {
             message: format!("Cancelled {}", meta_for(self.kind()).label),
         }
+    }
+}
+
+fn apply_panel_value(
+    tool: &mut SketchInteractiveTool,
+    field_id: &str,
+    value: PanelValue,
+) -> ToolStepOutcome {
+    match value {
+        PanelValue::Selection(ids) if field_id == "entities" => {
+            tool.recipe.entities = ids;
+            tool.proceed("Selection changed")
+        }
+        PanelValue::Expression(raw) | PanelValue::Text(raw) | PanelValue::Choice(raw)
+            if field_id != "entities" =>
+        {
+            tool.set_field(field_id, raw)
+        }
+        PanelValue::Toggle(on) => tool.set_toggle(field_id, on),
+        other => tool.reject(format_args!("field {field_id:?} does not accept {other:?}")),
     }
 }
 

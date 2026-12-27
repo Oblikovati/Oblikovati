@@ -303,18 +303,12 @@ impl SpatialSketch {
         length_annotations: Vec<SpatialSketchLengthAnnotation>,
         visible: bool,
     ) -> Result<Self, String> {
-        Self::with_complete_geometry(
-            id,
-            name,
-            points,
-            lines,
-            vec![],
-            vec![],
-            helices,
-            constraints,
-            length_annotations,
-            visible,
-        )
+        let mut core =
+            edit_helpers::SpatialSketchCoreInput::minimal(id, name, points, lines, visible);
+        core.helices = helices;
+        core.constraints = constraints;
+        core.length_annotations = length_annotations;
+        Self::build_validated(core)
     }
 
     fn build_validated(core: edit_helpers::SpatialSketchCoreInput) -> Result<Self, String> {

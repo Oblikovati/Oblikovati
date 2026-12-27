@@ -124,7 +124,7 @@ fn push_on_face(
     let fit_points = push_on_face_fits(recipe, ids, request, &path)?;
     let id = alloc_entity_id(ids)?;
     let ordinal = next_ordinal(recipe.curves_on_face.iter().map(|c| c.ordinal));
-    recipe.curves_on_face.push(SpatialSketchCurveOnFace {
+    let curve = SpatialSketchCurveOnFace {
         id,
         ordinal,
         face_index,
@@ -133,7 +133,8 @@ fn push_on_face(
         link_broken: false,
         construction: false,
         path,
-    });
+    };
+    recipe.curves_on_face.push(curve);
     Ok(id)
 }
 

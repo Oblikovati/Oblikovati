@@ -22,43 +22,42 @@ impl Sketch2D {
         self.validate_deletion_selection(selected)?;
         let retired = self.deletion_closure(selected)?;
         self.require_pattern_members_survive(&retired)?;
-        let mut candidate = self.clone();
-        candidate.retain_surviving_geometry(&retired);
-        let mut constraints = candidate.remove_owned_relations(&retired)?;
-        constraints.extend(candidate.remove_dangling_relations()?);
+        let (validated, constraints) = self.apply_deletion_candidate(&retired)?;
         let entities = self.retired_entity_ids(&retired);
-        let validated = Self::from_recipe(&candidate.recipe())?;
         *self = validated;
         Ok(SketchEntityDeletion {
             entities,
             constraints,
         })
     }
+
+    fn apply_deletion_candidate(
+        &self,
+        retired: &BTreeSet<SketchEntityId>,
+    ) -> Result<(Self, Vec<SketchConstraint>), SketchError> {
+        let mut candidate = self.clone();
+        candidate.retain_surviving_geometry(retired);
+        let mut constraints = candidate.remove_owned_relations(retired)?;
+        constraints.extend(candidate.remove_dangling_relations()?);
+        let validated = Self::from_recipe(&candidate.recipe())?;
+        Ok((validated, constraints))
+    }
+
     fn require_pattern_members_survive(
         &self,
         retired: &BTreeSet<SketchEntityId>,
     ) -> Result<(), SketchError> {
-        for pattern in &self.rectangular_patterns {
-            require_pattern_untouched(
-                "owning pattern",
-                pattern.id,
-                &pattern.definition.seed,
-                pattern
-                    .members
-                    .iter()
-                    .flat_map(|m| m.entities.iter().copied()),
-                retired,
-            )?;
+        for p in &self.rectangular_patterns {
+            let m = p.members.iter().flat_map(|m| m.entities.iter().copied());
+            require_pattern_untouched("owning pattern", p.id, &p.definition.seed, m, retired)?;
         }
-        for pattern in &self.circular_patterns {
+        for p in &self.circular_patterns {
+            let m = p.members.iter().flat_map(|m| m.entities.iter().copied());
             require_pattern_untouched(
                 "owning circular pattern",
-                pattern.id,
-                &pattern.definition.seed,
-                pattern
-                    .members
-                    .iter()
-                    .flat_map(|m| m.entities.iter().copied()),
+                p.id,
+                &p.definition.seed,
+                m,
                 retired,
             )?;
         }
@@ -182,24 +181,25 @@ impl Sketch2D {
     pub(super) fn remove_dangling_relations(
         &mut self,
     ) -> Result<Vec<SketchConstraint>, SketchError> {
-        // The seed was validated and geometry values did not change. Only missing ownership can invalidate a relation here.
-        let ids: Vec<_> = self
-            .constraints
-            .iter()
-            .filter(|c| self.validate_constraint_relation(&c.relation).is_err())
-            .map(|c| {
-                (
-                    c.id,
-                    super::dependencies::dimension_parameter(&c.relation).is_some(),
-                )
-            })
-            .collect();
+        let ids = self.dangling_relation_ids();
         let mut removed = Vec::with_capacity(ids.len());
         for (id, dim) in ids {
             self.owned_relations.remove(&id);
             removed.push(self.remove_authored_relation(id, dim)?);
         }
         Ok(removed)
+    }
+
+    fn dangling_relation_ids(&self) -> Vec<(super::SketchConstraintId, bool)> {
+        // The seed was validated and geometry values did not change. Only missing ownership can invalidate a relation here.
+        self.constraints
+            .iter()
+            .filter(|c| self.validate_constraint_relation(&c.relation).is_err())
+            .map(|c| {
+                let dim = super::dependencies::dimension_parameter(&c.relation).is_some();
+                (c.id, dim)
+            })
+            .collect()
     }
 }
 

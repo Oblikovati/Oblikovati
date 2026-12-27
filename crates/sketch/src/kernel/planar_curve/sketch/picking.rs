@@ -45,12 +45,8 @@ fn curve_witness(
     query: [f64; 2],
     options: PlanarPickOptionsV1,
 ) -> Result<SketchEntityPickWitness, SketchCurveFailure> {
-    let resolved = shape::resolve(
-        index,
-        entity,
-        SketchLineDomain::Segment,
-        options.maximum_position_residual,
-    )?;
+    let tol = options.maximum_position_residual;
+    let resolved = shape::resolve(index, entity, SketchLineDomain::Segment, tol)?;
     let curve = nearest_planar_curve_candidate(&resolved.definition, query, options)
         .map_err(|cause| SketchCurveFailure::curve(entity, cause))?;
     Ok(SketchEntityPickWitness {

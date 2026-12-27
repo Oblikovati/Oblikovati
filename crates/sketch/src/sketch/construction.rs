@@ -30,22 +30,29 @@ impl Sketch2D {
         construction: bool,
     ) -> Result<Vec<SketchEntityId>, SketchError> {
         let selected = self.validate_curve_selection(entities)?;
-        let changed: Vec<SketchEntityId> = self
-            .entity_order
+        let changed = self.changed_construction_ids(&selected, construction);
+        for &id in &changed {
+            if construction {
+                self.construction_curves.insert(id);
+            } else {
+                self.construction_curves.remove(&id);
+            }
+        }
+        Ok(changed)
+    }
+
+    fn changed_construction_ids(
+        &self,
+        selected: &BTreeSet<SketchEntityId>,
+        construction: bool,
+    ) -> Vec<SketchEntityId> {
+        self.entity_order
             .iter()
             .copied()
             .filter(|id| {
                 selected.contains(id) && self.construction_curves.contains(id) != construction
             })
-            .collect();
-        for id in &changed {
-            if construction {
-                self.construction_curves.insert(*id);
-            } else {
-                self.construction_curves.remove(id);
-            }
-        }
-        Ok(changed)
+            .collect()
     }
     /// Select profile curves in authored order, excluding construction but keeping shared points.
     /// Example: `let boundary_candidates = sketch.profile_curve_ids();`.

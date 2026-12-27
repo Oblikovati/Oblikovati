@@ -151,17 +151,36 @@ impl DocumentSketches {
 
 fn planar_display(
     sketch: &PlacedSketch,
-    (plane, projected, wrapped_cylinder): ResolvedFrame,
+    frame: ResolvedFrame,
     parameters: &ParameterSheet,
     file_name: &str,
     blocks: Vec<ViewportSketchBlock>,
 ) -> ViewportSketchDisplay {
-    let source = sketch.geometry();
-    let (geometry, text_declines) = source.text_display_geometry(parameters, file_name);
-    let entity_states = solve_entity_states(source, parameters, &projected);
+    let (plane, projected, wrapped_cylinder) = frame;
+    let display_data =
+        planar_display_geometry(sketch.geometry(), parameters, file_name, &projected);
+    assemble_planar_display(
+        sketch,
+        plane,
+        wrapped_cylinder,
+        parameters.units().working_scale(),
+        blocks,
+        display_data,
+    )
+}
+
+fn assemble_planar_display(
+    sketch: &PlacedSketch,
+    plane: SketchPlane,
+    wrapped_cylinder: Option<WrappedCylinderFrame>,
+    working_scale: f64,
+    blocks: Vec<ViewportSketchBlock>,
+    display: PlanarDisplayGeometry,
+) -> ViewportSketchDisplay {
+    let (geometry, text_declines, entity_states) = display;
     let line_color = sketch.line_style().color.map(opaque_color);
     ViewportSketchDisplay {
-        working_scale: parameters.units().working_scale(),
+        working_scale,
         sketch: sketch.id(),
         plane,
         geometry,
@@ -172,6 +191,23 @@ fn planar_display(
         entity_states,
         wrapped_cylinder,
     }
+}
+
+type PlanarDisplayGeometry = (
+    crate::sketch::Sketch2D,
+    Vec<crate::sketch::SketchTextDisplayDecline>,
+    std::collections::BTreeMap<SketchEntityId, crate::sketch::SketchEntityConstraintState>,
+);
+
+fn planar_display_geometry(
+    source: &crate::sketch::Sketch2D,
+    parameters: &ParameterSheet,
+    file_name: &str,
+    projected: &[crate::sketch::SketchPoint2D],
+) -> PlanarDisplayGeometry {
+    let (geometry, text_declines) = source.text_display_geometry(parameters, file_name);
+    let entity_states = solve_entity_states(source, parameters, projected);
+    (geometry, text_declines, entity_states)
 }
 
 fn solve_entity_states(

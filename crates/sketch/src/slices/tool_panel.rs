@@ -31,36 +31,34 @@ pub(crate) fn panel_has_control(spec: &PropertyPanelSpec, field_id: &str) -> boo
 }
 
 fn controls_for(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
-    let kind = recipe.kind;
     let mut controls = Vec::new();
     controls.extend(selector(recipe));
     controls.extend(step_fields(recipe).map(|field| {
         let value = recipe.fields.get(field.id).cloned().unwrap_or_default();
         field_control(field, value)
     }));
-    if kind == SketchToolKind::Polygon {
-        controls.push(toggle(
-            "circumscribed",
-            "Circumscribed",
-            recipe.circumscribed,
-        ));
+    append_tool_toggles(recipe, &mut controls);
+    controls
+}
+
+fn append_tool_toggles(recipe: &SketchToolRecipe, controls: &mut Vec<PanelControlSpec>) {
+    if let Some(specific) = kind_specific_toggle(recipe) {
+        controls.push(specific);
     }
-    if kind == SketchToolKind::Point {
-        controls.push(toggle("center_point", "Center Point", recipe.center_point));
-    }
-    if matches!(
-        kind,
-        SketchToolKind::Move | SketchToolKind::Rotate | SketchToolKind::Scale
-    ) {
-        controls.push(toggle("copy", "Copy", recipe.copy));
-    }
-    if kind == SketchToolKind::Line {
-        controls.push(toggle("arc", "Next segment is a tangent arc", recipe.arc));
-    }
-    if draws_curves(kind) {
+    if draws_curves(recipe.kind) {
         controls.push(toggle("construction", "Construction", recipe.construction));
     }
-    controls
+}
+
+fn kind_specific_toggle(recipe: &SketchToolRecipe) -> Option<PanelControlSpec> {
+    use SketchToolKind as K;
+    Some(match recipe.kind {
+        K::Polygon => toggle("circumscribed", "Circumscribed", recipe.circumscribed),
+        K::Point => toggle("center_point", "Center Point", recipe.center_point),
+        K::Move | K::Rotate | K::Scale => toggle("copy", "Copy", recipe.copy),
+        K::Line => toggle("arc", "Next segment is a tangent arc", recipe.arc),
+        _ => return None,
+    })
 }
 
 fn selector(recipe: &SketchToolRecipe) -> Option<PanelControlSpec> {

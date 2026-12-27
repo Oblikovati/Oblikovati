@@ -86,21 +86,28 @@ fn split_line_at_pick(
     pick_t: f64,
     options: SketchIntersectionOptionsV1,
 ) -> Option<SketchSplitPlan> {
-    let snapped = independent_points(sketch)
-        .into_iter()
-        .filter_map(|pt| {
-            let t = frame.project(pt);
-            (t > PARAM_TOLERANCE
-                && t < frame.length - PARAM_TOLERANCE
-                && frame.perp(pt) <= options.maximum_endpoint_residual
-                && (pick_t - t).abs() <= POINT_PICK_SNAP)
-                .then_some(t)
-        })
-        .min_by(|a, b| (pick_t - a).abs().total_cmp(&(pick_t - b).abs()));
-    let cut_t = snapped.unwrap_or(pick_t);
+    let cut_t = snap_line_pick_t(sketch, frame, pick_t, options).unwrap_or(pick_t);
     (cut_t > PARAM_TOLERANCE && cut_t < frame.length - PARAM_TOLERANCE)
         .then(|| line_split_plan(line, vec![frame.point_at(cut_t)]))
         .flatten()
+}
+
+fn snap_line_pick_t(
+    sketch: &Sketch2D,
+    frame: &LineFrame,
+    pick_t: f64,
+    options: SketchIntersectionOptionsV1,
+) -> Option<f64> {
+    independent_points(sketch)
+        .into_iter()
+        .filter_map(|pt| {
+            let t = frame.project(pt);
+            let on_line = t > PARAM_TOLERANCE
+                && t < frame.length - PARAM_TOLERANCE
+                && frame.perp(pt) <= options.maximum_endpoint_residual;
+            (on_line && (pick_t - t).abs() <= POINT_PICK_SNAP).then_some(t)
+        })
+        .min_by(|a, b| (pick_t - a).abs().total_cmp(&(pick_t - b).abs()))
 }
 
 fn line_split_plan(line: SketchEntityId, cuts: Vec<[f64; 2]>) -> Option<SketchSplitPlan> {
@@ -131,24 +138,36 @@ fn plan_circle_split(
     pick: [f64; 2],
     options: SketchIntersectionOptionsV1,
 ) -> Result<Option<SketchSplitPlan>, SketchCurveFailure> {
-    let (center, mut angles) = circle_hit_angles(sketch, circle, options)?;
-    let tol = options.maximum_endpoint_residual;
-    collect_circle_point_angles(sketch, center, circle.radius, tol, &mut angles);
-    dedup_cyclic_angles(&mut angles, ANGLE_TOLERANCE);
+    let (center, angles) = collect_circle_split_angles(sketch, circle, options)?;
     if angles.len() < 2 {
         return Ok(None);
     }
     let (a0, a1) = bracket_cyclic(&angles, normalized_angle(center, pick));
     let p0 = circle_point_at(center, circle.radius, a0);
     let p1 = circle_point_at(center, circle.radius, a1);
-    let edit = SketchSplitEdit::SplitCircle {
-        circle: circle.id,
-        cuts: [p0, p1],
-    };
-    Ok(Some(SketchSplitPlan {
-        edit,
+    Ok(Some(circle_split_plan(circle.id, p0, p1)))
+}
+
+fn collect_circle_split_angles(
+    sketch: &Sketch2D,
+    circle: SketchCircle2D,
+    options: SketchIntersectionOptionsV1,
+) -> Result<([f64; 2], Vec<f64>), SketchCurveFailure> {
+    let (center, mut angles) = circle_hit_angles(sketch, circle, options)?;
+    let tol = options.maximum_endpoint_residual;
+    collect_circle_point_angles(sketch, center, circle.radius, tol, &mut angles);
+    dedup_cyclic_angles(&mut angles, ANGLE_TOLERANCE);
+    Ok((center, angles))
+}
+
+fn circle_split_plan(circle: SketchEntityId, p0: [f64; 2], p1: [f64; 2]) -> SketchSplitPlan {
+    SketchSplitPlan {
+        edit: SketchSplitEdit::SplitCircle {
+            circle,
+            cuts: [p0, p1],
+        },
         markers: vec![p0, p1],
-    }))
+    }
 }
 
 fn collect_circle_point_angles(
@@ -174,14 +193,7 @@ fn plan_arc_split(
     let Some(frame) = ArcFrame::resolve(sketch, arc)? else {
         return Ok(None);
     };
-    let mut splits = frame.interior_hits(sketch, arc.id, options)?;
-    collect_arc_point_splits(
-        sketch,
-        &frame,
-        options.maximum_endpoint_residual,
-        &mut splits,
-    );
-    dedup_sorted(&mut splits, ANGLE_TOLERANCE);
+    let splits = collect_arc_splits(sketch, arc.id, &frame, options)?;
     if splits.is_empty() {
         return Ok(None);
     }
@@ -191,6 +203,23 @@ fn plan_arc_split(
         .map(|tau| frame.point_at_tau(tau))
         .collect();
     Ok(arc_split_plan(arc.id, cuts))
+}
+
+fn collect_arc_splits(
+    sketch: &Sketch2D,
+    arc_id: SketchEntityId,
+    frame: &ArcFrame,
+    options: SketchIntersectionOptionsV1,
+) -> Result<Vec<f64>, SketchCurveFailure> {
+    let mut splits = frame.interior_hits(sketch, arc_id, options)?;
+    collect_arc_point_splits(
+        sketch,
+        frame,
+        options.maximum_endpoint_residual,
+        &mut splits,
+    );
+    dedup_sorted(&mut splits, ANGLE_TOLERANCE);
+    Ok(splits)
 }
 
 fn arc_split_plan(arc: SketchEntityId, cuts: Vec<[f64; 2]>) -> Option<SketchSplitPlan> {

@@ -27,18 +27,18 @@ impl Sketch2D {
         &mut self,
         id: SketchEntityId,
         center: SketchEntityId,
-        endpoints: [SketchEntityId; 2],
+        [start, end]: [SketchEntityId; 2],
         counter_clockwise: bool,
     ) -> Result<(), SketchError> {
         self.require_new_entity(id)?;
-        for point in [center, endpoints[0], endpoints[1]] {
+        for point in [center, start, end] {
             self.point(point)?;
         }
         self.arcs.push(SketchArc2D {
             id,
             center,
-            start: endpoints[0],
-            end: endpoints[1],
+            start,
+            end,
             counter_clockwise,
         });
         self.entity_order.push(id);

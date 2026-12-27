@@ -150,26 +150,31 @@ pub(super) fn entity_line_width_with_override(
     weight.map_or(1.0, |w| (1.0 + w * 2.0).clamp(1.0, 10.0))
 }
 
+fn positive_weight(weight: Option<f64>) -> Option<f64> {
+    weight.filter(|&w| w > 0.0)
+}
+
+fn block_weight(
+    block_override: Option<BlockLineOverride<'_>>,
+    pick: impl FnOnce(BlockLineOverride<'_>) -> Option<f32>,
+) -> Option<f64> {
+    positive_weight(block_override.and_then(pick).map(f64::from))
+}
+
 fn effective_line_weight(
     sketch: &ViewportSketchDisplay,
     entity: SketchEntityId,
     block_override: Option<BlockLineOverride<'_>>,
 ) -> Option<f64> {
-    let pos = |w: f64| (w > 0.0).then_some(w);
-    let inst = block_override
-        .and_then(|o| o.instance_line_weight)
-        .map(f64::from)
-        .and_then(pos);
-    let ent = sketch
-        .geometry
-        .entity_format_overrides()
-        .get(&entity)
-        .map(|f| f.line_weight)
-        .and_then(pos);
-    let def = block_override
-        .and_then(|o| o.definition_line_weight)
-        .map(f64::from)
-        .and_then(pos);
+    let inst = block_weight(block_override, |o| o.instance_line_weight);
+    let ent = positive_weight(
+        sketch
+            .geometry
+            .entity_format_overrides()
+            .get(&entity)
+            .map(|f| f.line_weight),
+    );
+    let def = block_weight(block_override, |o| o.definition_line_weight);
     inst.or(ent).or(def)
 }
 

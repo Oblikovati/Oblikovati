@@ -110,10 +110,15 @@ fn bounded_faces(
     if sources.is_empty() {
         return Ok(Vec::new());
     }
+    let builder = build_planar_faces(&sources)?;
+    collect_bounded_areas(builder.areas())
+}
+
+fn build_planar_faces(sources: &[Edge]) -> Result<BuilderFace, SketchRegionFailure> {
     let plane = BRepBuilderAPIMakeFace::from_plane(Plane3::default())?.face()?;
     let mut builder = BuilderFace::new();
     builder.set_face(&plane);
-    builder.set_shapes(&oriented_edges(&split_edges(&sources)?, &plane)?);
+    builder.set_shapes(&oriented_edges(&split_edges(sources)?, &plane)?);
     builder.perform()?;
     if builder.options().has_errors() {
         return Err(SketchRegionFailure(format!(
@@ -121,7 +126,7 @@ fn bounded_faces(
             sources.len()
         )));
     }
-    collect_bounded_areas(builder.areas())
+    Ok(builder)
 }
 
 fn collect_bounded_areas(
@@ -232,59 +237,85 @@ fn append_profile_edges(
     edges: &mut Vec<Edge>,
 ) -> Result<(), SketchRegionFailure> {
     let definition = resolve_sketch_curve(sketch, entity)?;
-    let measure = measure_sketch_curve(sketch, entity)?;
-    let ends = measure.endpoints;
-    match (&definition.geometry, ends) {
-        (PlanarGeometry::Line { .. }, Some([first, last])) => {
-            edges.push(
-                BRepBuilderAPIMakeEdge::from_points(model_point(first), model_point(last))?
-                    .edge()?,
-            );
-        }
-        (PlanarGeometry::Circle { frame, radius }, Some([first, last])) => {
-            let circle = Circle3::new(axis(frame.center)?, *radius)?;
-            // The kernel's circle runs counterclockwise; a clockwise arc swaps its ends.
-            let edge = if frame.counterclockwise {
-                BRepBuilderAPIMakeEdge::from_circ_points(
-                    circle,
-                    model_point(first),
-                    model_point(last),
-                )?
-                .edge()?
-            } else {
-                BRepBuilderAPIMakeEdge::from_circ_points(
-                    circle,
-                    model_point(last),
-                    model_point(first),
-                )?
-                .edge()?
-            };
-            edges.push(edge);
+    let ends = measure_sketch_curve(sketch, entity)?.endpoints;
+    append_resolved_profile_edges(entity, &definition.geometry, ends, edges)
+}
+
+fn append_resolved_profile_edges(
+    entity: SketchEntityId,
+    geometry: &PlanarGeometry,
+    ends: Option<[[f64; 2]; 2]>,
+    edges: &mut Vec<Edge>,
+) -> Result<(), SketchRegionFailure> {
+    match (geometry, ends) {
+        (PlanarGeometry::Line { .. }, Some(ends)) => append_line_edge(ends, edges),
+        (PlanarGeometry::Circle { frame, radius }, Some(ends)) => {
+            append_arc_edge(frame.center, *radius, frame.counterclockwise, ends, edges)
         }
         (PlanarGeometry::Circle { frame, radius }, None) => {
-            let circle = Circle3::new(axis(frame.center)?, *radius)?;
-            let p0 = model_point([frame.center[0] + radius, frame.center[1]]);
-            let p1 = model_point([frame.center[0] - radius, frame.center[1]]);
-            edges.push(BRepBuilderAPIMakeEdge::from_circ_points(circle, p0, p1)?.edge()?);
-            edges.push(BRepBuilderAPIMakeEdge::from_circ_points(circle, p1, p0)?.edge()?);
+            append_circle_edges(frame.center, *radius, edges)
         }
         (PlanarGeometry::Ellipse { frame, radii }, None) => {
-            let axes = Axis2::with_x_direction(
-                model_point(frame.center),
-                Direction3::new(0., 0., 1.)?,
-                Direction3::new(frame.axis[0], frame.axis[1], 0.)?,
-            )?;
-            edges.push(
-                BRepBuilderAPIMakeEdge::from_elips(Ellipse3::new(axes, radii[0], radii[1])?)?
-                    .edge()?,
-            );
+            append_ellipse_edge(frame.center, frame.axis, *radii, edges)
         }
-        (geometry, _) => {
-            return Err(SketchRegionFailure(format!(
-                "sketch curve {entity:?} {geometry:?}: expected a line, circle, arc or ellipse"
-            )));
-        }
+        (geom, _) => Err(SketchRegionFailure(format!(
+            "sketch curve {entity:?} {geom:?}: expected a line, circle, arc or ellipse"
+        ))),
     }
+}
+
+fn append_line_edge(
+    [first, last]: [[f64; 2]; 2],
+    edges: &mut Vec<Edge>,
+) -> Result<(), SketchRegionFailure> {
+    edges.push(BRepBuilderAPIMakeEdge::from_points(model_point(first), model_point(last))?.edge()?);
+    Ok(())
+}
+
+fn append_arc_edge(
+    center: [f64; 2],
+    radius: f64,
+    ccw: bool,
+    [first, last]: [[f64; 2]; 2],
+    edges: &mut Vec<Edge>,
+) -> Result<(), SketchRegionFailure> {
+    let circle = Circle3::new(axis(center)?, radius)?;
+    // The kernel's circle runs counterclockwise; a clockwise arc swaps its ends.
+    let (p0, p1) = if ccw { (first, last) } else { (last, first) };
+    edges.push(
+        BRepBuilderAPIMakeEdge::from_circ_points(circle, model_point(p0), model_point(p1))?
+            .edge()?,
+    );
+    Ok(())
+}
+
+fn append_circle_edges(
+    center: [f64; 2],
+    radius: f64,
+    edges: &mut Vec<Edge>,
+) -> Result<(), SketchRegionFailure> {
+    let circle = Circle3::new(axis(center)?, radius)?;
+    let p0 = model_point([center[0] + radius, center[1]]);
+    let p1 = model_point([center[0] - radius, center[1]]);
+    edges.push(BRepBuilderAPIMakeEdge::from_circ_points(circle, p0, p1)?.edge()?);
+    edges.push(BRepBuilderAPIMakeEdge::from_circ_points(circle, p1, p0)?.edge()?);
+    Ok(())
+}
+
+fn append_ellipse_edge(
+    center: [f64; 2],
+    major_axis: [f64; 2],
+    radii: [f64; 2],
+    edges: &mut Vec<Edge>,
+) -> Result<(), SketchRegionFailure> {
+    let axes = Axis2::with_x_direction(
+        model_point(center),
+        Direction3::new(0., 0., 1.)?,
+        Direction3::new(major_axis[0], major_axis[1], 0.)?,
+    )?;
+    edges.push(
+        BRepBuilderAPIMakeEdge::from_elips(Ellipse3::new(axes, radii[0], radii[1])?)?.edge()?,
+    );
     Ok(())
 }
 fn axis(center: [f64; 2]) -> Result<Axis2, Failure> {

@@ -124,19 +124,26 @@ pub(super) fn validate_bindings(
     let mut anchors = BTreeSet::new();
     let mut sources = BTreeSet::new();
     for binding in bindings {
-        geometry.point(binding.anchor)?;
-        let source = match binding.reference {
-            WorkPointReference::Origin => None,
-            WorkPointReference::Feature(id) => Some(id),
-        };
-        if source == Some(FeatureId(0))
-            || !anchors.insert(binding.anchor)
-            || !sources.insert(source)
-        {
-            return Err(SketchError::Definition(format!(
-                "sketch point projection {binding:?}: expected a unique anchor and source with a nonzero feature ID"
-            )));
-        }
+        validate_one_binding(geometry, binding, &mut anchors, &mut sources)?;
+    }
+    Ok(())
+}
+
+fn validate_one_binding(
+    geometry: &Sketch2D,
+    binding: &SketchPointProjection,
+    anchors: &mut BTreeSet<SketchEntityId>,
+    sources: &mut BTreeSet<Option<FeatureId>>,
+) -> Result<(), SketchError> {
+    geometry.point(binding.anchor)?;
+    let source = match binding.reference {
+        WorkPointReference::Origin => None,
+        WorkPointReference::Feature(id) => Some(id),
+    };
+    if source == Some(FeatureId(0)) || !anchors.insert(binding.anchor) || !sources.insert(source) {
+        return Err(SketchError::Definition(format!(
+            "sketch point projection {binding:?}: expected a unique anchor and source with a nonzero feature ID"
+        )));
     }
     Ok(())
 }

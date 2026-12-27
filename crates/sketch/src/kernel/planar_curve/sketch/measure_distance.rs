@@ -62,16 +62,23 @@ fn interior_places(
     ) else {
         return Ok(Vec::new());
     };
-    let failed = |cause| SketchCurveFailure::curve(curves[0], cause);
     let extrema = ExtremaCurveCurve::new(&a_handle, &b_handle, a[0], a[1], b[0], b[1])
-        .map_err(|cause| failed(cause.into()))?;
-    let place = |index| {
-        let (a, b) = extrema
-            .points(index)
-            .map_err(|cause| failed(cause.into()))?;
-        Ok([[a.x(), a.y()], [b.x(), b.y()]])
-    };
-    (1..=extrema.nb_extrema()).map(place).collect()
+        .map_err(|cause| SketchCurveFailure::curve(curves[0], cause.into()))?;
+    collect_extrema_places(curves[0], &extrema)
+}
+
+fn collect_extrema_places(
+    entity: SketchEntityId,
+    extrema: &ExtremaCurveCurve,
+) -> Result<Vec<NearestPlaces>, SketchCurveFailure> {
+    (1..=extrema.nb_extrema())
+        .map(|index| {
+            let (a, b) = extrema
+                .points(index)
+                .map_err(|cause| SketchCurveFailure::curve(entity, cause.into()))?;
+            Ok([[a.x(), a.y()], [b.x(), b.y()]])
+        })
+        .collect()
 }
 
 type NativeCurve = (Geom2dAdaptorCurve, construct::CurveHandle);

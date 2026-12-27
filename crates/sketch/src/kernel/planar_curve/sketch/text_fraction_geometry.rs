@@ -29,18 +29,23 @@ pub(super) fn render(
 ) -> Result<Shape, String> {
     let small = sketch_font(style, font.size() * FRACTION_SCALE, width)?;
     let input = fraction_lines(&style.content, ranges)?;
-    let builder = BRepBuilder::default();
-    let mut geometry = Compound::default();
-    builder.make_compound(&mut geometry);
-    let horizontal_padding = font.size() * FRACTION_PADDING * f64::from(width);
+    let (builder, mut geometry) = new_compound();
+    let pad = font.size() * FRACTION_PADDING * f64::from(width);
     let drawing = FractionDrawing {
         font,
         small: &small,
         builder: &builder,
-        horizontal_padding,
+        horizontal_padding: pad,
     };
     drawing.place_all(&mut geometry, &input, options.horizontal_alignment, advance)?;
     Ok(geometry.into_shape())
+}
+
+fn new_compound() -> (BRepBuilder, Compound) {
+    let builder = BRepBuilder::default();
+    let mut geometry = Compound::default();
+    builder.make_compound(&mut geometry);
+    (builder, geometry)
 }
 
 enum Run<'a> {
@@ -171,6 +176,21 @@ impl FractionDrawing<'_> {
     ) -> Result<(), String> {
         let size = self.font.size();
         let bar = y + self.font.ascender() * FRACTION_AXIS_HEIGHT;
+        let (top_pos, bot_pos) = self.fraction_positions(top, bottom, width, [x, bar], size);
+        self.add(geometry, self.small, top, top_pos)?;
+        self.add(geometry, self.small, bottom, bot_pos)?;
+        let rule = fraction_bar(x, bar, width, size * FRACTION_BAR_THICKNESS)?;
+        self.builder.add(geometry, &rule).map_err(|e| e.to_string())
+    }
+
+    fn fraction_positions(
+        &self,
+        top: &Plan,
+        bottom: &Plan,
+        width: f64,
+        [x, bar]: [f64; 2],
+        size: f64,
+    ) -> ([f64; 2], [f64; 2]) {
         let gap = size * FRACTION_PADDING;
         let top_pos = [
             x + (width - top.width()) * 0.5,
@@ -180,10 +200,7 @@ impl FractionDrawing<'_> {
             x + (width - bottom.width()) * 0.5,
             bar - gap - self.small.ascender(),
         ];
-        self.add(geometry, self.small, top, top_pos)?;
-        self.add(geometry, self.small, bottom, bot_pos)?;
-        let rule = fraction_bar(x, bar, width, size * FRACTION_BAR_THICKNESS)?;
-        self.builder.add(geometry, &rule).map_err(|e| e.to_string())
+        (top_pos, bot_pos)
     }
 
     fn add(

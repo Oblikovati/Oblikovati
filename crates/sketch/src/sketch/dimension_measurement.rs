@@ -44,20 +44,10 @@ fn measurement(
 ) -> Result<DualNumber, ResidualError> {
     use PlanarConstraint::*;
     match relation {
-        ArcLength { arc, .. } => super::arc_length::length_measure(
-            variables,
-            sketch
-                .arc(*arc)
-                .map_err(|cause| ResidualError::Domain(cause.to_string()))?
-                .counter_clockwise,
-        ),
-        ArcSweep { arc, .. } => super::arc_sweep::sweep_measure(
-            variables,
-            sketch
-                .arc(*arc)
-                .map_err(|cause| ResidualError::Domain(cause.to_string()))?
-                .counter_clockwise,
-        ),
+        ArcLength { arc, .. } => {
+            super::arc_length::length_measure(variables, arc_ccw(sketch, *arc)?)
+        }
+        ArcSweep { arc, .. } => super::arc_sweep::sweep_measure(variables, arc_ccw(sketch, *arc)?),
         Angle { .. } | ThreePointAngle { .. } => Ok(super::angle::angle_measure(variables)?.abs()?),
         LineAngle { .. } | PointAngle { .. } => {
             positive_direction(super::angle::line_angle_measure(variables)?)
@@ -65,6 +55,13 @@ fn measurement(
         TangentDistance { options, .. } => tangent_measurement(variables, *options),
         _ => linear_measurement(relation, variables),
     }
+}
+
+fn arc_ccw(sketch: &Sketch2D, arc: super::SketchEntityId) -> Result<bool, ResidualError> {
+    Ok(sketch
+        .arc(arc)
+        .map_err(|cause| ResidualError::Domain(cause.to_string()))?
+        .counter_clockwise)
 }
 /// Report a direction in [0, 360) degrees, as the Line input shows it.
 fn positive_direction(angle: DualNumber) -> Result<DualNumber, ResidualError> {
@@ -107,13 +104,7 @@ fn linear_measurement(
         CornerSetback { .. } => super::corner_setback::measure(variables),
         OffsetSplineDistance { signed: true, .. } => Ok(variables[0].clone()),
         OffsetSplineDistance { .. } => Ok(variables[0].abs()?),
-        CircleOffset { inward, .. } => {
-            if *inward {
-                Ok(variables[0].minus(&variables[1])?)
-            } else {
-                Ok(variables[1].minus(&variables[0])?)
-            }
-        }
+        CircleOffset { inward, .. } => circle_offset_measure(variables, *inward),
         Radius { .. } | EllipseRadius { .. } | EllipseMinorRadius { .. } => {
             Ok(variables[0].clone())
         }
@@ -127,5 +118,16 @@ fn linear_measurement(
         _ => Err(ResidualError::Domain(format!(
             "measurement relation {relation:?}: expected a dimensional relation"
         ))),
+    }
+}
+
+fn circle_offset_measure(
+    variables: &[DualNumber],
+    inward: bool,
+) -> Result<DualNumber, ResidualError> {
+    if inward {
+        Ok(variables[0].minus(&variables[1])?)
+    } else {
+        Ok(variables[1].minus(&variables[0])?)
     }
 }

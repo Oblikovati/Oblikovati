@@ -63,17 +63,29 @@ fn map_line_glyphs(
     let mut paths = Vec::new();
     for (glyph, &s_start) in glyphs.iter().zip(positions) {
         for edge in &glyph.edges {
-            let placed = edge.iter().map(|&[lx, ly]| {
-                let (s, n) = (s_start + lx, perp + ly);
-                [
-                    origin[0] + s * dir[0] + n * up[0],
-                    origin[1] + s * dir[1] + n * up[1],
-                ]
-            });
-            paths.push(placed.collect());
+            paths.push(place_line_edge(edge, s_start, perp, origin, dir, up));
         }
     }
     paths
+}
+
+fn place_line_edge(
+    edge: &[[f64; 2]],
+    s_start: f64,
+    perp: f64,
+    origin: [f64; 2],
+    dir: [f64; 2],
+    up: [f64; 2],
+) -> Vec<[f64; 2]> {
+    edge.iter()
+        .map(|&[lx, ly]| {
+            let (s, n) = (s_start + lx, perp + ly);
+            [
+                origin[0] + s * dir[0] + n * up[0],
+                origin[1] + s * dir[1] + n * up[1],
+            ]
+        })
+        .collect()
 }
 
 pub(super) fn place_on_arc(
@@ -82,7 +94,23 @@ pub(super) fn place_on_arc(
     arc: &ArcPath,
     working_scale: f64,
 ) -> Result<Vec<Vec<[f64; 2]>>, String> {
-    let arc_len = arc.radius * arc.sweep.abs();
+    let (a_base, step_sign, r_base) = arc_placement_basis(arc, layout, working_scale);
+    let positions = arc_positions(glyphs, layout, arc.radius * arc.sweep.abs());
+    let mut paths = Vec::new();
+    for (glyph, s_start) in glyphs.iter().zip(positions) {
+        let shift = layout.start_angle_rad + (s_start + glyph.width * 0.5) / arc.radius;
+        let theta = a_base + step_sign * shift;
+        let pose = (arc.center, r_base, theta, step_sign, layout.position);
+        append_arc_glyph(&mut paths, glyph, pose);
+    }
+    Ok(paths)
+}
+
+fn arc_placement_basis(
+    arc: &ArcPath,
+    layout: &SketchGeometryTextLayout,
+    working_scale: f64,
+) -> (f64, f64, f64) {
     let (a_base, step_sign) = match layout.direction {
         GeometryTextDirection::Forward => (arc.start_angle, arc.sweep.signum()),
         GeometryTextDirection::Reverse => (arc.end_angle, -arc.sweep.signum()),
@@ -92,32 +120,13 @@ pub(super) fn place_on_arc(
         GeometryTextPosition::First => arc.radius + offset_w,
         GeometryTextPosition::Second => (arc.radius - offset_w).max(0.05),
     };
-    let positions = arc_positions(glyphs, layout, arc_len);
-    let mut paths = Vec::new();
-    for (glyph, s_start) in glyphs.iter().zip(positions) {
-        let theta = a_base
-            + step_sign * (layout.start_angle_rad + (s_start + glyph.width * 0.5) / arc.radius);
-        append_arc_glyph(
-            &mut paths,
-            glyph,
-            arc.center,
-            r_base,
-            theta,
-            step_sign,
-            layout.position,
-        );
-    }
-    Ok(paths)
+    (a_base, step_sign, r_base)
 }
 
 fn append_arc_glyph(
     paths: &mut Vec<Vec<[f64; 2]>>,
     glyph: &CharSample,
-    center: [f64; 2],
-    r_base: f64,
-    theta: f64,
-    step_sign: f64,
-    position: GeometryTextPosition,
+    (center, r_base, theta, step_sign, position): ([f64; 2], f64, f64, f64, GeometryTextPosition),
 ) {
     let (sin, cos) = theta.sin_cos();
     let anchor = [center[0] + r_base * cos, center[1] + r_base * sin];
@@ -127,15 +136,26 @@ fn append_arc_glyph(
         GeometryTextPosition::Second => [-cos, -sin],
     };
     for edge in &glyph.edges {
-        let placed = edge.iter().map(|&[lx, ly]| {
-            let cx = lx - glyph.width * 0.5;
+        paths.push(place_arc_edge(edge, glyph.width, anchor, dir, up));
+    }
+}
+
+fn place_arc_edge(
+    edge: &[[f64; 2]],
+    width: f64,
+    anchor: [f64; 2],
+    dir: [f64; 2],
+    up: [f64; 2],
+) -> Vec<[f64; 2]> {
+    edge.iter()
+        .map(|&[lx, ly]| {
+            let cx = lx - width * 0.5;
             [
                 anchor[0] + cx * dir[0] + ly * up[0],
                 anchor[1] + cx * dir[1] + ly * up[1],
             ]
-        });
-        paths.push(placed.collect());
-    }
+        })
+        .collect()
 }
 
 fn horizontal_positions(
@@ -150,14 +170,18 @@ fn horizontal_positions(
     let gap = default_gap(glyphs, layout.stretch_percent);
     let total_w: f64 =
         glyphs.iter().map(|g| g.width).sum::<f64>() + gap * glyphs.len().saturating_sub(1) as f64;
-    let s0 = if style.h_align == TEXT_ALIGN_CENTER {
+    let s0 = aligned_start(style, span, total_w);
+    advance_positions(glyphs, s0, gap)
+}
+
+fn aligned_start(style: &SketchTextStyle, span: f64, total_w: f64) -> f64 {
+    if style.h_align == TEXT_ALIGN_CENTER {
         (span - total_w) * 0.5
     } else if style.h_align == TEXT_ALIGN_RIGHT {
         span - total_w
     } else {
         0.0
-    };
-    advance_positions(glyphs, s0, gap)
+    }
 }
 
 fn arc_positions(

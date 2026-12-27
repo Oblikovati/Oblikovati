@@ -55,32 +55,56 @@ impl SketchKernelService {
         parameters: &ParameterSheet,
         (session, sketch_id): (&SketchWireSession, u64),
     ) -> Arc<dyn SketchOverlaySampler> {
-        let tool = command.and_then(|(id, values)| Some((tool_kind(id)?, values)));
-        let result = tool.zip(pick).and_then(|((kind, values), pick)| {
-            let recipe = recipe_after(kind, values, pick);
-            let inference = LineInference::of(session, sketch_id).ok()?;
-            shape_of(&recipe, sketch, parameters, inference)
-                .ok()
-                .flatten()
-        });
-        let mut used = command.map_or_else(Vec::new, |(_, values)| held_by(values));
-        if let Some(ToolPick::Entity { id, .. }) = pick {
-            used.extend(picked_entity(id));
-        }
-        used.retain(|id| sketch.read_index().entity_ids().contains(id));
-        used.sort_unstable_by_key(|id| id.0);
-        used.dedup();
+        let result = preview_result(command, pick, sketch, parameters, session, sketch_id);
+        let used = (sketch.clone(), used_preview_entities(command, pick, sketch));
+        let selected = selected.iter().copied().map(SketchEntityId).collect();
+        let axes = held_axes(sketch, relations);
         Arc::new(SketchClickStrokes {
             plane,
             result,
-            used: (sketch.clone(), used),
-            selected: selected.iter().copied().map(SketchEntityId).collect(),
-            axes: relations
-                .iter()
-                .filter_map(|id| held_axis(sketch, SketchConstraintId(*id)))
-                .collect(),
+            used,
+            selected,
+            axes,
         })
     }
+}
+
+fn held_axes(sketch: &Sketch2D, relations: &[u64]) -> Vec<[[f64; 2]; 2]> {
+    relations
+        .iter()
+        .filter_map(|id| held_axis(sketch, SketchConstraintId(*id)))
+        .collect()
+}
+
+fn preview_result(
+    command: Option<(&str, &PanelValues)>,
+    pick: Option<&ToolPick>,
+    sketch: &Sketch2D,
+    parameters: &ParameterSheet,
+    session: &SketchWireSession,
+    sketch_id: u64,
+) -> Option<Shape> {
+    let ((id, values), pick) = (command?, pick?);
+    let recipe = recipe_after(tool_kind(id)?, values, pick);
+    let inference = LineInference::of(session, sketch_id).ok()?;
+    shape_of(&recipe, sketch, parameters, inference)
+        .ok()
+        .flatten()
+}
+
+fn used_preview_entities(
+    command: Option<(&str, &PanelValues)>,
+    pick: Option<&ToolPick>,
+    sketch: &Sketch2D,
+) -> Vec<SketchEntityId> {
+    let mut used = command.map_or_else(Vec::new, |(_, values)| held_by(values));
+    if let Some(ToolPick::Entity { id, .. }) = pick {
+        used.extend(picked_entity(id));
+    }
+    used.retain(|id| sketch.read_index().entity_ids().contains(id));
+    used.sort_unstable_by_key(|id| id.0);
+    used.dedup();
+    used
 }
 
 fn tool_kind(command: &str) -> Option<SketchToolKind> {

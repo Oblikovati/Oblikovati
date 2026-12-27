@@ -36,21 +36,19 @@ impl PointIndex {
         sketch: &Sketch2D,
         id: SketchEntityId,
     ) -> Result<usize, SketchError> {
-        self.0
+        let found = self
+            .0
             .get(&id)
             .copied()
-            .filter(|&index| {
-                sketch
-                    .points()
-                    .get(index)
-                    .is_some_and(|point| point.id == id)
-            })
-            .ok_or_else(|| {
-                sketch.point(id).err().unwrap_or_else(|| {
-                    SketchError::Definition(format!(
-                        "sketch point {id:?}: expected an indexed existing point"
-                    ))
-                })
-            })
+            .filter(|&i| sketch.points().get(i).is_some_and(|p| p.id == id));
+        found.ok_or_else(|| missing_indexed_point(sketch, id))
     }
+}
+
+fn missing_indexed_point(sketch: &Sketch2D, id: SketchEntityId) -> SketchError {
+    sketch.point(id).err().unwrap_or_else(|| {
+        SketchError::Definition(format!(
+            "sketch point {id:?}: expected an indexed existing point"
+        ))
+    })
 }

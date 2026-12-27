@@ -75,16 +75,22 @@ pub(super) fn check_typed_radius(
         Err(cause) => return Some(refused_radius(Some(cause.to_string()))),
     };
     let points = recipe.resolve_points(sketch, sheet).ok()?;
-    let ends = [points[0].at, points[1].at];
+    Some(evaluate_typed_radius(
+        radius,
+        [points[0].at, points[1].at],
+        points[2].at,
+    ))
+}
+
+fn evaluate_typed_radius(radius: f64, ends: [[f64; 2]; 2], third: [f64; 2]) -> SketchPickCheck {
     if radius <= 0.0 || radius < half_chord(ends) {
-        return Some(refused_radius(None));
+        return refused_radius(None);
     }
-    let has_side = side_of(ends, points[2].at).abs() > DIRECTION_TOL;
-    Some(if has_side {
+    if side_of(ends, third).abs() > DIRECTION_TOL {
         SketchPickCheck::Fits
     } else {
         SketchPickCheck::StepsBack
-    })
+    }
 }
 
 fn refused_radius(reason: Option<String>) -> SketchPickCheck {

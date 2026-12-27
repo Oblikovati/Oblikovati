@@ -65,6 +65,15 @@ pub(super) fn validate_geometry_text_layout(
     layout: &SketchGeometryTextLayout,
 ) -> Result<(), SketchError> {
     let _ = geometry_text_path_anchor(sketch, layout.path)?;
+    validate_layout_metrics(layout)?;
+    let char_count = u32::try_from(content.chars().count()).unwrap_or(u32::MAX);
+    layout
+        .character_runs
+        .iter()
+        .try_for_each(|run| validate_character_run(run, char_count))
+}
+
+fn validate_layout_metrics(layout: &SketchGeometryTextLayout) -> Result<(), SketchError> {
     if !layout.offset_cm.is_finite()
         || !layout.stretch_percent.is_finite()
         || layout.stretch_percent <= 0.0
@@ -75,21 +84,25 @@ pub(super) fn validate_geometry_text_layout(
             layout.offset_cm, layout.stretch_percent, layout.start_angle_rad
         )));
     }
-    let char_count = u32::try_from(content.chars().count()).unwrap_or(u32::MAX);
-    for run in &layout.character_runs {
-        if run.start > run.end || run.end > char_count {
-            return Err(SketchError::Definition(format!(
-                "geometry text character run {}..{} exceeds content length {char_count}",
-                run.start, run.end
-            )));
-        }
-        if let Some(height) = run.height_cm
-            && (!height.is_finite() || height <= 0.0)
-        {
-            return Err(SketchError::Definition(format!(
-                "geometry text character run height {height:?}: expected positive finite cm"
-            )));
-        }
+    Ok(())
+}
+
+fn validate_character_run(
+    run: &GeometryTextCharacterRun,
+    char_count: u32,
+) -> Result<(), SketchError> {
+    if run.start > run.end || run.end > char_count {
+        return Err(SketchError::Definition(format!(
+            "geometry text character run {}..{} exceeds content length {char_count}",
+            run.start, run.end
+        )));
+    }
+    if let Some(height) = run.height_cm
+        && (!height.is_finite() || height <= 0.0)
+    {
+        return Err(SketchError::Definition(format!(
+            "geometry text character run height {height:?}: expected positive finite cm"
+        )));
     }
     Ok(())
 }

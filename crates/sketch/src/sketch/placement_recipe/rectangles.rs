@@ -84,16 +84,7 @@ fn oriented_rectangle(
     let relations = [[0, 1], [1, 2], [2, 3]]
         .map(SketchPlacementRelation::Perpendicular)
         .to_vec();
-    let fields = vec![
-        field(
-            "Length",
-            distance(length_span),
-            length_span,
-            Distance([0, 1]),
-        ),
-        field("Angle", axis[1].atan2(axis[0]), length_span, LineAngle(0)),
-        field("Width", distance(width_span), width_span, Distance([1, 2])),
-    ];
+    let fields = oriented_rectangle_fields(length_span, width_span, axis);
     checked_rectangle(SketchPlacementRecipe {
         picked_points: Default::default(),
         circular_checks: Vec::new(),
@@ -102,6 +93,23 @@ fn oriented_rectangle(
         relations,
         fields,
     })
+}
+
+fn oriented_rectangle_fields(
+    length_span: [[f64; 2]; 2],
+    width_span: [[f64; 2]; 2],
+    axis: [f64; 2],
+) -> Vec<SketchPlacementField> {
+    vec![
+        field(
+            "Length",
+            distance(length_span),
+            length_span,
+            Distance([0, 1]),
+        ),
+        field("Angle", axis[1].atan2(axis[0]), length_span, LineAngle(0)),
+        field("Width", distance(width_span), width_span, Distance([1, 2])),
+    ]
 }
 fn axis_rectangle(points: Vec<[f64; 2]>) -> Result<SketchPlacementRecipe, SketchError> {
     use SketchPlacementRelation::{LineHorizontal, LineVertical};
