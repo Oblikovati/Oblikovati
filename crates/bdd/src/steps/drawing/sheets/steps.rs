@@ -189,8 +189,14 @@ fn when_ctrl_page_down(world: &mut BddWorld) {
         world
             .key_combo(&[KEYSYM_CONTROL_L], KEYSYM_PAGE_DOWN)
             .expect("press Ctrl+Page Down via OS input");
-        std::thread::sleep(std::time::Duration::from_millis(150));
-        if list_sheets(world).get(1).is_some_and(|s| s.active) {
+        if wait_for(Duration::from_millis(150), || {
+            list_sheets(world)
+                .get(1)
+                .is_some_and(|s| s.active)
+                .then_some(())
+        })
+        .is_some()
+        {
             break;
         }
     }

@@ -14,16 +14,24 @@ use crate::input_platform::PointerAction;
 
 /// Return whether native input should go through `ydotool` instead of X11 XTest.
 pub(crate) fn use_wayland_backend() -> bool {
-    let has_wayland = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty());
-    let forced = std::env::var_os("OBK_BDD_WAYLAND").is_some_and(|v| v == "1");
-    let no_x11 = std::env::var_os("DISPLAY").is_none_or(|v| v.is_empty());
+    use_wayland_backend_from(|name| std::env::var(name).ok())
+}
+
+fn use_wayland_backend_from(lookup: impl Fn(&str) -> Option<String>) -> bool {
+    let has_wayland = lookup("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty());
+    let forced = lookup("OBK_BDD_WAYLAND").is_some_and(|v| v == "1");
+    let no_x11 = lookup("DISPLAY").is_none_or(|v| v.is_empty());
     has_wayland && (forced || no_x11)
 }
 
 /// Without its daemon `ydotool` gives an error only at the first click of a scenario.
 pub(crate) fn require_daemon() -> Result<(), String> {
-    let running = std::fs::read_dir("/proc")
-        .map_err(|e| format!("read /proc: {e}"))?
+    require_daemon_in(std::path::Path::new("/proc"))
+}
+
+fn require_daemon_in(proc_dir: &std::path::Path) -> Result<(), String> {
+    let running = std::fs::read_dir(proc_dir)
+        .map_err(|e| format!("read {}: {e}", proc_dir.display()))?
         .flatten()
         .filter_map(|entry| std::fs::read_to_string(entry.path().join("comm")).ok())
         .any(|name| name.trim() == "ydotoold");
@@ -238,5 +246,49 @@ mod tests {
     fn key_combo_presses_modifiers_around_the_key() {
         let seq = key_combo_sequence(&[KEYSYM_CONTROL_L], u32::from(b'z')).unwrap();
         assert_eq!(seq, ["29:1", "44:1", "44:0", "29:0"]);
+    }
+
+    #[test]
+    fn wayland_backend_selection_respects_display_and_opt_in_flag() {
+        let selected = |pairs: &[(&str, &str)]| {
+            use_wayland_backend_from(|name| {
+                pairs
+                    .iter()
+                    .find(|(k, _)| *k == name)
+                    .map(|(_, v)| (*v).to_owned())
+            })
+        };
+        assert!(!selected(&[("DISPLAY", ":1")]));
+        assert!(!selected(&[
+            ("WAYLAND_DISPLAY", "wayland-0"),
+            ("DISPLAY", ":1"),
+        ]));
+        assert!(selected(&[("WAYLAND_DISPLAY", "wayland-0")]));
+        assert!(selected(&[
+            ("WAYLAND_DISPLAY", "wayland-0"),
+            ("DISPLAY", ":1"),
+            ("OBK_BDD_WAYLAND", "1"),
+        ]));
+        assert!(!selected(&[
+            ("WAYLAND_DISPLAY", ""),
+            ("OBK_BDD_WAYLAND", "1"),
+        ]));
+    }
+
+    #[test]
+    fn require_daemon_detects_ydotoold_in_proc_tree() {
+        let dir = tempfile::tempdir().unwrap();
+        let other = dir.path().join("1234");
+        std::fs::create_dir(&other).unwrap();
+        std::fs::write(other.join("comm"), "weston\n").unwrap();
+
+        let err = require_daemon_in(dir.path()).unwrap_err();
+        assert!(err.contains("ydotoold"), "{err}");
+        assert!(err.contains("wayland-weston"), "{err}");
+
+        let daemon = dir.path().join("5678");
+        std::fs::create_dir(&daemon).unwrap();
+        std::fs::write(daemon.join("comm"), "ydotoold\n").unwrap();
+        assert_eq!(require_daemon_in(dir.path()), Ok(()));
     }
 }
