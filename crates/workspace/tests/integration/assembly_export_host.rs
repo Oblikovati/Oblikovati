@@ -108,6 +108,45 @@ fn a_step_assembly_has_one_product_for_a_part_that_it_uses_two_times() {
 }
 
 #[test]
+fn a_gltf_assembly_keeps_component_names_and_writes_glb() {
+    let mut ws = Workspace::new(NativeDocumentFiles);
+    let mut guids = SeqGuids::default();
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "0.171.0");
+    rack(&host);
+    let gltf_path = scratch_file("rack.gltf");
+    let reply = call(
+        &host,
+        METHOD_DOCUMENTS_EXPORT,
+        json!({"path": gltf_path, "format": "gltf"}),
+    );
+    assert_eq!(reply["triangleCount"], 24);
+    assert_eq!(reply["warnings"], Value::Null);
+    let doc: Value = serde_json::from_slice(&std::fs::read(&gltf_path).unwrap()).unwrap();
+    std::fs::remove_file(&gltf_path).unwrap();
+    assert_eq!(doc["asset"]["version"], "2.0");
+    let nodes: Vec<&str> = doc["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|n| n["name"].as_str())
+        .collect();
+    let root_name = gltf_path.file_stem().unwrap().to_str().unwrap();
+    for expected in [root_name, "Pair:1", "Block:1", "Block:2"] {
+        assert!(nodes.contains(&expected), "{nodes:?}");
+    }
+    assert_eq!(doc["meshes"][0]["name"], "Block");
+    let glb_path = scratch_file("rack.glb");
+    let reply = call(
+        &host,
+        METHOD_DOCUMENTS_EXPORT,
+        json!({"path": glb_path, "format": "glb"}),
+    );
+    assert_eq!(reply["triangleCount"], 24);
+    assert!(std::fs::read(&glb_path).unwrap().starts_with(b"glTF"));
+    std::fs::remove_file(&glb_path).unwrap();
+}
+
+#[test]
 fn an_assembly_refuses_body_keys_and_a_missing_body() {
     let mut ws = Workspace::new(NativeDocumentFiles);
     let mut guids = SeqGuids::default();

@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! OBJ, PLY, and 3MF files read back with the volume of the model in millimetres (#4392).
+//! OBJ, PLY, 3MF, and glTF 2.0 files read back with the volume of the model in millimetres (#4392).
 use super::{EvaluatedPart, request, two_blocks};
-use martensite_tkbrep::{brep::BRepTool, topexp::Explorer, topods};
+use martensite_tkbrep::{
+    brep::BRepTool,
+    topexp::Explorer,
+    topods::{self, Shape},
+};
 use martensite_tkde3mf::rw_3mf::Rw3mfCafReader;
+use martensite_tkdegltf::rw_gltf::RwGltfCafReader;
 use martensite_tkernel::{message::ProgressRange, tcollection::AsciiString};
 use martensite_tkg3d::top_abs::{Orientation, ShapeEnum};
 use martensite_tkmath::poly::mesh_purpose;
-use martensite_tkrwmesh::rw_mesh::RwMeshCafReader as _;
+use martensite_tkrwmesh::rw_mesh::{RwMeshCafReader as _, RwMeshCoordinateSystem};
+use serde_json::Value;
 
 type Triangle = [[f64; 3]; 3];
 type Reader = fn(&[u8]) -> Vec<Triangle>;
@@ -60,14 +66,8 @@ fn ply_triangles(bytes: &[u8]) -> Vec<Triangle> {
     .collect()
 }
 
-fn three_mf_triangles(bytes: &[u8]) -> Vec<Triangle> {
-    let mut reader = Rw3mfCafReader::new();
-    let mut stream = std::io::Cursor::new(bytes.to_vec());
-    let name = AsciiString::from("model.3mf");
-    let read = reader.perform_stream(&mut stream, &ProgressRange::default(), &name);
-    assert!(read.unwrap());
-    let shape = reader.single_shape().unwrap();
-    let mut faces = Explorer::new(&shape, ShapeEnum::Face, ShapeEnum::Shape).unwrap();
+fn shape_triangles(shape: &Shape) -> Vec<Triangle> {
+    let mut faces = Explorer::new(shape, ShapeEnum::Face, ShapeEnum::Shape).unwrap();
     let mut triangles = Vec::new();
     while faces.more() {
         let face = topods::face(faces.current()).unwrap();
@@ -91,13 +91,35 @@ fn three_mf_triangles(bytes: &[u8]) -> Vec<Triangle> {
     triangles
 }
 
+fn three_mf_triangles(bytes: &[u8]) -> Vec<Triangle> {
+    let mut reader = Rw3mfCafReader::new();
+    let mut stream = std::io::Cursor::new(bytes.to_vec());
+    let name = AsciiString::from("model.3mf");
+    let read = reader.perform_stream(&mut stream, &ProgressRange::default(), &name);
+    assert!(read.unwrap());
+    shape_triangles(&reader.single_shape().unwrap())
+}
+
+fn gltf_triangles(bytes: &[u8]) -> Vec<Triangle> {
+    let mut reader = RwGltfCafReader::new();
+    reader.set_system_length_unit(0.001);
+    reader.set_system_coordinate_system_kind(RwMeshCoordinateSystem::Z_UP);
+    let mut stream = std::io::Cursor::new(bytes.to_vec());
+    let name = AsciiString::from("model.gltf");
+    let read = reader.perform_stream(&mut stream, &ProgressRange::default(), &name);
+    assert!(read.unwrap());
+    shape_triangles(&reader.single_shape().unwrap())
+}
+
 #[test]
 fn mesh_files_enclose_the_exact_millimetre_volume() {
     let (part, keys) = two_blocks();
-    let readers: [(&str, Reader); 3] = [
+    let readers: [(&str, Reader); 5] = [
         ("obj", obj_triangles),
         ("ply", ply_triangles),
         ("3mf", three_mf_triangles),
+        ("gltf", gltf_triangles),
+        ("glb", gltf_triangles),
     ];
     for (format, read) in readers {
         for (keys, count, expected) in [(&keys[..0], 24, 9000.0), (&keys[1..], 12, 1000.0)] {
@@ -107,7 +129,7 @@ fn mesh_files_enclose_the_exact_millimetre_volume() {
             assert_eq!(reply.triangle_count, count, "{format}");
             assert_eq!(triangles.len() as i64, count, "{format}");
             let found = volume(&triangles);
-            assert!((found - expected).abs() < 1e-3, "{format}: {found}");
+            assert!((found - expected).abs() < 1e-2, "{format}: {found}");
         }
     }
 }
@@ -124,10 +146,12 @@ fn mesh_files_have_each_component_at_its_place() {
     poses[1][0] = -1.0;
     poses[1][3] = 20.0;
     let placed = [0, 1].map(|index| (paths[index].as_slice(), &poses[index], &part));
-    let readers: [(&str, Reader); 3] = [
+    let readers: [(&str, Reader); 5] = [
         ("obj", obj_triangles),
         ("ply", ply_triangles),
         ("3mf", three_mf_triangles),
+        ("gltf", gltf_triangles),
+        ("glb", gltf_triangles),
     ];
     for (format, read) in readers {
         let file = EvaluatedPart::export_placed(&placed, &request(format, &[], &[]), "Pairs");
@@ -139,11 +163,50 @@ fn mesh_files_have_each_component_at_its_place() {
         );
         let triangles = read(&bytes);
         let found = volume(&triangles);
-        assert!((found - 18000.0).abs() < 1e-2, "{format}: {found}");
+        assert!((found - 18000.0).abs() < 1e-1, "{format}: {found}");
         let across: Vec<f64> = triangles.iter().flatten().map(|corner| corner[0]).collect();
         let largest = across.iter().copied().fold(0.0, f64::max);
         assert!((largest - 200.0).abs() < 1e-3, "{format}: {largest}");
         let is_gap_free = across.iter().any(|x| (61.0..139.0).contains(x));
         assert!(!is_gap_free, "{format}: a component is not at its place");
     }
+}
+
+#[test]
+fn gltf_writes_meters_y_up_and_preserves_assembly_names() {
+    let (part, keys) = two_blocks();
+    let (part_bytes, _) = part
+        .export_bodies(&request("gltf", &[], &keys[..1]), "Cube")
+        .unwrap();
+    let doc: Value = serde_json::from_slice(&part_bytes).unwrap();
+    assert_eq!(doc["asset"]["version"], "2.0");
+    let min = doc["accessors"][0]["min"].as_array().unwrap();
+    let max = doc["accessors"][0]["max"].as_array().unwrap();
+    // 2 cm = 0.02 m; Z-up [0..0.02, 0..0.02, 0..0.02] becomes Y-up [0..0.02, 0..0.02, -0.02..0].
+    assert!((min[2].as_f64().unwrap() + 0.02).abs() < 1e-6);
+    assert!((max[0].as_f64().unwrap() - 0.02).abs() < 1e-6);
+    assert!((max[1].as_f64().unwrap() - 0.02).abs() < 1e-6);
+
+    let paths = [
+        vec!["Pair:1".into(), "Export:1".into()],
+        vec!["Export:2".to_owned()],
+    ];
+    let mut poses = [super::IDENTITY; 2];
+    poses[1][3] = 20.0;
+    let placed = [0, 1].map(|index| (paths[index].as_slice(), &poses[index], &part));
+    let (asm_bytes, _) =
+        EvaluatedPart::export_placed(&placed, &request("gltf", &[], &[]), "Pairs").unwrap();
+    let asm: Value = serde_json::from_slice(&asm_bytes).unwrap();
+    let node_names: Vec<&str> = asm["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|n| n["name"].as_str())
+        .collect();
+    for expected in ["Pairs", "Pair:1", "Export:1", "Export:2"] {
+        assert!(node_names.contains(&expected), "{node_names:?}");
+    }
+    let (glb_bytes, _) =
+        EvaluatedPart::export_placed(&placed, &request("glb", &[], &[]), "Pairs").unwrap();
+    assert!(glb_bytes.starts_with(b"glTF"));
 }

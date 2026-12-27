@@ -29,6 +29,7 @@ oblikovati-storage = { path = "../storage" }
 martensite-tkbo.workspace = true
 martensite-tkbrep.workspace = true
 martensite-tkde3mf.workspace = true
+martensite-tkdegltf.workspace = true
 martensite-tkdeiges.workspace = true
 martensite-tkdeobj.workspace = true
 martensite-tkdeply.workspace = true

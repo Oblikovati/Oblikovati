@@ -14,14 +14,14 @@ use crate::{
 };
 use martensite_tkbrep::topods::Shape;
 use oblikovati_api::types::{
-    FORMAT_IGES, FORMAT_OBJ, FORMAT_PLY, FORMAT_STEP, FORMAT_STL, FORMAT3_MF, RESOLUTION_HIGH,
-    RESOLUTION_LOW, RESOLUTION_MEDIUM,
+    FORMAT_GLTF, FORMAT_IGES, FORMAT_OBJ, FORMAT_PLY, FORMAT_STEP, FORMAT_STL, FORMAT3_MF,
+    RESOLUTION_HIGH, RESOLUTION_LOW, RESOLUTION_MEDIUM,
 };
 use oblikovati_api::wire::{ExportRequest, ExportResponse};
 use oblikovati_foundation::DomainError;
 use std::collections::{BTreeMap, BTreeSet};
 
-const FORMATS: &str = "step, iges, stl, obj, ply, or 3mf";
+const FORMATS: &str = "step, iges, stl, obj, ply, 3mf, gltf, or glb";
 
 /// The names of the owners of an occurrence and its own name, its row-major pose in cm, its part.
 type PlacedPart<'a> = (&'a [String], &'a [f64; 16], &'a EvaluatedPart);
@@ -29,7 +29,8 @@ type PlacedPart<'a> = (&'a [String], &'a [f64; 16], &'a EvaluatedPart);
 impl ExportFormat {
     /// Read the wire spellings of a format, a mesh resolution, and the translator options.
     /// Options: `schema` (step: ap203, ap214, ap242), `representation` (iges: solids, surfaces),
-    /// and `encoding` (stl: binary, ascii); the other formats have none. An unknown option is an error.
+    /// `encoding` (stl: binary, ascii; gltf: json, binary); the other formats have none. An
+    /// unknown option is an error.
     /// Example: `ExportFormat::from_wire("step", "", &options)?`.
     fn from_wire(
         format: &str,
@@ -51,6 +52,10 @@ impl ExportFormat {
             let ascii = pick("encoding", &["binary", "ascii"])? == 1;
             return Ok(Self::Stl { ascii, limits });
         }
+        if format == FORMAT_GLTF.0 {
+            let binary = pick("encoding", &["json", "binary"])? == 1;
+            return Ok(Self::Gltf { binary, limits });
+        }
         if let Some(name) = options.keys().next() {
             let subject = format!("{format} export option {name:?}");
             return Err(eval_err(subject, "no options"));
@@ -59,6 +64,10 @@ impl ExportFormat {
             _ if format == FORMAT_OBJ.0 => Ok(Self::Obj { limits }),
             _ if format == FORMAT_PLY.0 => Ok(Self::Ply { limits }),
             _ if format == FORMAT3_MF.0 => Ok(Self::ThreeMf { limits }),
+            "glb" => Ok(Self::Gltf {
+                binary: true,
+                limits,
+            }),
             _ => Err(eval_err(format!("export format {format:?}"), FORMATS)),
         }
     }
