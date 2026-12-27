@@ -235,24 +235,20 @@ impl PartEvalSnapshot {
     }
 }
 
-fn solve_one_with_project(
+type SketchProjectResult = Result<Vec<oblikovati_sketch::SketchPoint2D>, SketchError>;
+
+fn solve_one_with_project<P>(
     sketches: &DocumentSketches,
     params: &oblikovati_parameters::ParameterSheet,
     id: DocumentSketchId,
     o: SketchSolveLimits,
     cancelled: impl FnMut() -> bool,
-    project: impl Fn(
-        &oblikovati_sketch::PlacedSketch,
-    ) -> Result<Vec<oblikovati_sketch::SketchPoint2D>, SketchError>,
-) -> Result<(DocumentSketches, bool), SketchError> {
-    sketches.solve_one_with_limits(
-        id,
-        params,
-        o.max_iterations,
-        o.max_trial_steps,
-        o.relative_tolerance,
-        o.rank_tolerance,
-        cancelled,
-        project,
-    )
+    project: P,
+) -> Result<(DocumentSketches, bool), SketchError>
+where
+    P: Fn(&oblikovati_sketch::PlacedSketch) -> SketchProjectResult,
+{
+    let (mi, mt) = (o.max_iterations, o.max_trial_steps);
+    let (rt, rk) = (o.relative_tolerance, o.rank_tolerance);
+    sketches.solve_one_with_limits(id, params, mi, mt, rt, rk, cancelled, project)
 }

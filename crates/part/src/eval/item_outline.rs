@@ -15,6 +15,10 @@ use oblikovati_foundation::DomainError;
 use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchKernelService};
 
 type Segments = Vec<[[f64; 3]; 2]>;
+type ResolvedSketchFrame<'a> = (
+    crate::sketch::SketchPlane,
+    &'a crate::document_sketch::PlacedSketch,
+);
 
 impl EvaluatedPart {
     /// The border of a selected item as line segments; a point gives one segment without length.
@@ -118,23 +122,33 @@ impl EvaluatedPart {
     ) -> Result<Segments, DomainError> {
         let failed = |cause: String| eval_err(format!("sketch {} curves", sketch.0), cause);
         let snapshot = part.to_eval_snapshot();
-        let datums = self.evaluation().datum_evaluation();
-        let plane = snapshot.resolve_sketch_plane_with_replay_datums(sketch, &datums);
-        let plane = plane.map_err(|cause| failed(cause.to_string()))?;
-        let placed = snapshot.sketches.get(sketch);
-        let placed = placed.map_err(|cause| failed(cause.to_string()))?;
-        let place = |at| {
-            plane
-                .to_model(at)
-                .map_err(|cause| failed(cause.to_string()))
-        };
+        let (plane, placed) = self.resolved_sketch_frame(&snapshot, sketch)?;
         let mut lines = Vec::new();
         for path in paths(placed.geometry()).map_err(failed)? {
             for pair in path.windows(2) {
-                lines.push([place(pair[0])?, place(pair[1])?]);
+                let a = plane.to_model(pair[0]).map_err(|e| failed(e.to_string()))?;
+                let b = plane.to_model(pair[1]).map_err(|e| failed(e.to_string()))?;
+                lines.push([a, b]);
             }
         }
         Ok(lines)
+    }
+
+    fn resolved_sketch_frame<'a>(
+        &self,
+        snapshot: &'a crate::eval_source::PartEvalSnapshot,
+        sketch: DocumentSketchId,
+    ) -> Result<ResolvedSketchFrame<'a>, DomainError> {
+        let failed = |cause: String| eval_err(format!("sketch {} curves", sketch.0), cause);
+        let datums = self.evaluation().datum_evaluation();
+        let plane = snapshot
+            .resolve_sketch_plane_with_replay_datums(sketch, &datums)
+            .map_err(|cause| failed(cause.to_string()))?;
+        let placed = snapshot
+            .sketches
+            .get(sketch)
+            .map_err(|cause| failed(cause.to_string()))?;
+        Ok((plane, placed))
     }
 
     fn profile_lines(

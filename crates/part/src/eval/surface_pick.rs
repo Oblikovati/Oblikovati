@@ -85,18 +85,11 @@ impl EvaluatedPart {
     ) -> Result<Option<SurfacePick>, DomainError> {
         for &(range, capped) in spans {
             let hits = self.surface_hits(part, line, range)?;
-            let covered = |(is_solid, pick): &(bool, SurfacePick)| {
-                capped && *is_solid && leaves_body(&pick.hit, line[1])
-            };
-            if hits.iter().any(covered) {
+            if capped && hits.iter().any(|(s, p)| *s && leaves_body(&p.hit, line[1])) {
                 return Ok(None);
             }
-            let nearest = hits.into_iter().map(|(_, pick)| pick).min_by(|a, b| {
-                let order = a.hit.distance.total_cmp(&b.hit.distance);
-                order.then(a.body_key.cmp(&b.body_key))
-            });
-            if nearest.is_some() {
-                return Ok(nearest);
+            if let Some(nearest) = closest_surface_pick(hits) {
+                return Ok(Some(nearest));
             }
         }
         Ok(None)
@@ -108,22 +101,48 @@ impl EvaluatedPart {
         line: [[f64; 3]; 2],
         range: [f64; 2],
     ) -> Result<Vec<(bool, SurfacePick)>, DomainError> {
-        let (scope, document) = (self.scope(), self.document_guid());
         let mut hits = Vec::new();
-        let bodies = self.evaluation().ordered_bodies();
-        for body in bodies.filter(|body| self.is_shown(part, body)) {
-            let hit = body
-                .surface_hit_on_line(scope, document, line, range)
-                .map_err(|e| eval_err("pick_surface", e))?;
-            let Some(hit) = hit else { continue };
-            let key = body
-                .body_reference_key(scope, document)
-                .map_err(|e| eval_err("body_reference_key", e))?;
-            let body_key = key.to_vec();
-            hits.push((!body.is_surface(), SurfacePick { body_key, hit }));
+        for body in self
+            .evaluation()
+            .ordered_bodies()
+            .filter(|b| self.is_shown(part, b))
+        {
+            if let Some(entry) = self.body_surface_hit(body, line, range)? {
+                hits.push(entry);
+            }
         }
         Ok(hits)
     }
+
+    fn body_surface_hit(
+        &self,
+        body: &crate::kernel::NamedSolid,
+        line: [[f64; 3]; 2],
+        range: [f64; 2],
+    ) -> Result<Option<(bool, SurfacePick)>, DomainError> {
+        let (scope, doc) = (self.scope(), self.document_guid());
+        let hit = body
+            .surface_hit_on_line(scope, doc, line, range)
+            .map_err(|e| eval_err("pick_surface", e))?;
+        let Some(hit) = hit else { return Ok(None) };
+        let key = body
+            .body_reference_key(scope, doc)
+            .map_err(|e| eval_err("body_reference_key", e))?;
+        let pick = SurfacePick {
+            body_key: key.to_vec(),
+            hit,
+        };
+        Ok(Some((!body.is_surface(), pick)))
+    }
+}
+
+fn closest_surface_pick(hits: Vec<(bool, SurfacePick)>) -> Option<SurfacePick> {
+    hits.into_iter().map(|(_, pick)| pick).min_by(|a, b| {
+        a.hit
+            .distance
+            .total_cmp(&b.hit.distance)
+            .then(a.body_key.cmp(&b.body_key))
+    })
 }
 
 /// True when the line goes out of the solid at `hit`, thus the span started inside it.

@@ -125,15 +125,27 @@ impl EvaluatedPart {
             SelectorKind::AnyEntity => self.any_item(&snapshot, &sight),
             SelectorKind::Boundary => self.boundary_item(&snapshot, &sight),
             SelectorKind::Edge => Ok(self.edge_hit(&sight)?.map(|(edge, _)| edge)),
+            _ => self.pick_secondary_item(&snapshot, &sight, kind),
+        }
+    }
+
+    fn pick_secondary_item(
+        &self,
+        snapshot: &PartEvalSnapshot,
+        sight: &Sight<'_>,
+        kind: SelectorKind,
+    ) -> Result<Option<String>, DomainError> {
+        match kind {
             // Only the panel knows the occurrences of a pattern that is not accepted.
             SelectorKind::Occurrence => Err(eval_err("pick_item occurrence", "a pattern panel")),
-            SelectorKind::Vertex => self.point_item(&snapshot, &sight),
-            SelectorKind::Profile => self.profile_item(&snapshot, &sight),
-            SelectorKind::SketchEntity => Ok(self.curve_item(&snapshot, &sight, false)),
+            SelectorKind::Vertex => self.point_item(snapshot, sight),
+            SelectorKind::Profile => self.profile_item(snapshot, sight),
+            SelectorKind::SketchEntity => Ok(self.curve_item(snapshot, sight, false)),
             SelectorKind::Axis => {
-                let axis = self.axis_item(&sight);
-                Ok(axis.or_else(|| self.curve_item(&snapshot, &sight, true)))
+                let axis = self.axis_item(sight);
+                Ok(axis.or_else(|| self.curve_item(snapshot, sight, true)))
             }
+            _ => Ok(None),
         }
     }
 

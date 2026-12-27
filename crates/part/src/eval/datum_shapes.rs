@@ -77,32 +77,49 @@ fn origin_shapes(
     snapshot: &PartEvalSnapshot,
     reach: Option<[[f64; 3]; 2]>,
 ) -> Vec<DatumShape> {
-    let shown = |item| part.origin_visibility().is_visible(item);
-    let plane = |item, name: &str, frame| {
-        let corners = plane_corners(snapshot, frame, &WorkPlaneDisplaySettings::default())?;
-        Some((format!("origin/plane/{name}"), shown(item), corners))
-    };
-    let axis = |item, name: &str, direction| {
-        let ends = axis_ends([0.0; 3], direction, reach);
-        Some((format!("origin/axis/{name}"), shown(item), ends))
-    };
-    let center = OriginItem::CenterPoint;
-    let center = (
+    let mut shapes = origin_plane_shapes(part, snapshot);
+    shapes.extend(origin_axis_shapes(part, reach));
+    shapes.push((
         "origin/point/center".to_owned(),
-        shown(center),
+        part.origin_visibility().is_visible(OriginItem::CenterPoint),
         vec![[0.0; 3]],
-    );
+    ));
+    shapes
+}
+
+fn origin_plane_shapes(part: &PartDocument, snapshot: &PartEvalSnapshot) -> Vec<DatumShape> {
+    let vis = part.origin_visibility();
+    let settings = WorkPlaneDisplaySettings::default();
+    let specs = [
+        (OriginItem::YzPlane, "yz", SketchPlane::yz()),
+        (OriginItem::XzPlane, "xz", SketchPlane::xz()),
+        (OriginItem::XyPlane, "xy", SketchPlane::xy()),
+    ];
+    specs
+        .into_iter()
+        .filter_map(|(item, name, frame)| {
+            let corners = plane_corners(snapshot, frame, &settings)?;
+            Some((
+                format!("origin/plane/{name}"),
+                vis.is_visible(item),
+                corners,
+            ))
+        })
+        .collect()
+}
+
+fn origin_axis_shapes(part: &PartDocument, reach: Option<[[f64; 3]; 2]>) -> Vec<DatumShape> {
+    let vis = part.origin_visibility();
     [
-        plane(OriginItem::YzPlane, "yz", SketchPlane::yz()),
-        plane(OriginItem::XzPlane, "xz", SketchPlane::xz()),
-        plane(OriginItem::XyPlane, "xy", SketchPlane::xy()),
-        axis(OriginItem::XAxis, "x", [1.0, 0.0, 0.0]),
-        axis(OriginItem::YAxis, "y", [0.0, 1.0, 0.0]),
-        axis(OriginItem::ZAxis, "z", [0.0, 0.0, 1.0]),
-        Some(center),
+        (OriginItem::XAxis, "x", [1.0, 0.0, 0.0]),
+        (OriginItem::YAxis, "y", [0.0, 1.0, 0.0]),
+        (OriginItem::ZAxis, "z", [0.0, 0.0, 1.0]),
     ]
     .into_iter()
-    .flatten()
+    .map(|(item, name, dir)| {
+        let ends = axis_ends([0.0; 3], dir, reach);
+        (format!("origin/axis/{name}"), vis.is_visible(item), ends)
+    })
     .collect()
 }
 
@@ -119,23 +136,25 @@ fn ucs_is_visible(snapshot: &PartEvalSnapshot, id: FeatureId) -> bool {
 fn ucs_shapes(snapshot: &PartEvalSnapshot, ucs: ResolvedUcs) -> Vec<(&'static str, Vec<[f64; 3]>)> {
     let settings = WorkPlaneDisplaySettings::default();
     let plane = |name, frame: Result<SketchPlane, String>| {
-        let corners = plane_corners(snapshot, frame.ok()?, &settings)?;
-        Some((name, corners))
+        Some((name, plane_corners(snapshot, frame.ok()?, &settings)?))
     };
-    let axis = |name, direction: [f64; 3]| {
-        let end = std::array::from_fn(|i| ucs.origin[i] + direction[i] * UCS_AXIS_LENGTH);
-        Some((name, vec![ucs.origin, end]))
-    };
-    let shapes = [
+    let planes = [
         plane("plane/yz", ucs.yz_plane()),
         plane("plane/xz", ucs.xz_plane()),
         plane("plane/xy", ucs.xy_plane()),
-        axis("axis/x", ucs.x_dir),
-        axis("axis/y", ucs.y_dir),
-        axis("axis/z", ucs.z_dir),
-        Some(("point/center", vec![ucs.origin])),
     ];
-    shapes.into_iter().flatten().collect()
+    let axes = [
+        ucs_axis(ucs.origin, "axis/x", ucs.x_dir),
+        ucs_axis(ucs.origin, "axis/y", ucs.y_dir),
+        ucs_axis(ucs.origin, "axis/z", ucs.z_dir),
+        ("point/center", vec![ucs.origin]),
+    ];
+    planes.into_iter().flatten().chain(axes).collect()
+}
+
+fn ucs_axis(origin: [f64; 3], name: &'static str, dir: [f64; 3]) -> (&'static str, Vec<[f64; 3]>) {
+    let end = std::array::from_fn(|i| origin[i] + dir[i] * UCS_AXIS_LENGTH);
+    (name, vec![origin, end])
 }
 
 /// The display rectangle, or `None` when its saved corners make no rectangle on the plane.

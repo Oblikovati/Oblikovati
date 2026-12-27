@@ -92,25 +92,28 @@ fn meet(sight: &Sight<'_>, (reference, shape): (String, Vec<[f64; 3]>)) -> Optio
     let &[corner, beside, _, above] = shape.as_slice() else {
         return None;
     };
-    let [origin, direction] = sight.line;
     let (u, v) = (minus(beside, corner), minus(above, corner));
-    let normal = crate::vec3::cross(u, v);
-    let reach = dot(minus(corner, origin), normal) / dot(direction, normal);
-    // A view along the plane gives a reach that is not a finite number.
-    if !reach.is_finite() || !sight.shows(reach) {
-        return None;
-    }
+    let reach = plane_reach(sight, corner, crate::vec3::cross(u, v))?;
+    let [origin, direction] = sight.line;
     let at = std::array::from_fn(|i| origin[i] + direction[i] * reach);
-    let inside = |side: [f64; 3]| {
-        let length = dot(side, side).sqrt();
-        let along = dot(minus(at, corner), side) / length;
-        along.min(length - along)
-    };
-    let depth = inside(u).min(inside(v));
+    let depth = edge_depth(at, corner, u).min(edge_depth(at, corner, v));
     let radius = sight.radius(reach);
     (depth >= -radius).then_some(PlaneHit {
         reference,
         reach,
         on_border: depth <= radius,
     })
+}
+
+fn plane_reach(sight: &Sight<'_>, corner: [f64; 3], normal: [f64; 3]) -> Option<f64> {
+    let [origin, direction] = sight.line;
+    let reach = dot(minus(corner, origin), normal) / dot(direction, normal);
+    // A view along the plane gives a reach that is not a finite number.
+    (reach.is_finite() && sight.shows(reach)).then_some(reach)
+}
+
+fn edge_depth(at: [f64; 3], corner: [f64; 3], side: [f64; 3]) -> f64 {
+    let length = dot(side, side).sqrt();
+    let along = dot(minus(at, corner), side) / length;
+    along.min(length - along)
 }
