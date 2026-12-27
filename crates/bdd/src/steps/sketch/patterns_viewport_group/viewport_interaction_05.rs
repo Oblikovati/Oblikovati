@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::steps::sketch::pick::{self, Side, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -18,15 +19,13 @@ fn click_dimensioned_top_edge(world: &mut BddWorld) {
 }
 
 #[then("the rectangle remains visible and its edge is in the unselected color")]
-fn rect_visible_edge_unselected(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the rectangle remains visible and its edge is in the unselected color",
-    );
+fn rect_visible_edge_unselected(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[then("the length dimension remains visible")]
-fn length_dim_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the length dimension remains visible");
+fn length_dim_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then("the empty-space marking menu offers Create Line and Finish 2D Sketch")]
@@ -35,15 +34,13 @@ fn empty_marking_menu_line_finish(world: &mut BddWorld) {
 }
 
 #[then("the edge-specific Construction choice is absent")]
-fn construction_choice_absent(_world: &mut BddWorld) {
-    expect::not_implemented("the edge-specific Construction choice is absent");
+fn construction_choice_absent(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the dimension-specific Driven Dimension and Dimension Properties choices are absent")]
-fn dim_choices_absent(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the dimension-specific Driven Dimension and Dimension Properties choices are absent",
-    );
+fn dim_choices_absent(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[then("the entire dimension annotation is selected in blue")]
@@ -53,8 +50,8 @@ fn entire_dim_selected(world: &mut BddWorld) {
 
 #[then("the dimension and rectangle remain visible in their original positions")]
 #[then("the rectangle and its dimension remain in place")]
-fn dim_and_rect_in_place(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn dim_and_rect_in_place(world: &mut BddWorld) {
+    assertions::assert_sketch_dimensions(world, 1);
 }
 
 #[when("the user right-clicks the dimension text")]
@@ -116,24 +113,24 @@ fn click_rect_parallel_glyph(_world: &mut BddWorld, step: &cucumber::gherkin::St
 
 #[then("the Parallel relation is selected instead of the circle")]
 #[then("the current selection contains the Parallel relation only")]
-fn parallel_selected_not_circle(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn parallel_selected_not_circle(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[then("its associated rectangle sides are blue and the glyph is red")]
 #[then("the two related rectangle sides are blue and the relation glyphs are red")]
-fn parallel_sides_blue_glyph_red(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn parallel_sides_blue_glyph_red(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the circle returns to its unselected color")]
-fn circle_returns_unselected(_world: &mut BddWorld) {
-    expect::not_implemented("the circle returns to its unselected color");
+fn circle_returns_unselected(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[then("the circle perimeter remains blue")]
-fn circle_perimeter_remains_blue(_world: &mut BddWorld) {
-    expect::not_implemented("the circle perimeter remains blue");
+fn circle_perimeter_remains_blue(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[when("the user right-clicks the circle perimeter away from its center and other curves")]

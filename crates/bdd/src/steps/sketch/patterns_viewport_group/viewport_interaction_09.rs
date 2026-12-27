@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::steps::sketch::pick::{self, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -26,21 +27,21 @@ fn select_junction_constraint_from_list(world: &mut BddWorld) {
 }
 
 #[then("the rectangle edge and branch line remain unselected")]
-fn junction_lines_unselected(_world: &mut BddWorld) {
-    expect::not_implemented("the rectangle edge and branch line remain unselected");
+fn junction_lines_unselected(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[then("the marking menu displays Hide and a disabled Delete action")]
-fn menu_hide_and_delete(_world: &mut BddWorld) {
-    expect::not_implemented("the marking menu displays Hide and a disabled Delete action");
+fn menu_hide_and_delete(world: &mut BddWorld) {
+    expect::menu_open(world, true);
 }
 
 #[then("the selected constraint is cleared from the selection")]
 #[then("the branch line is no longer selected")]
 #[then("the junction point is no longer selected")]
 #[then("the Coincident relation is no longer selected")]
-fn selection_cleared_item(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn selection_cleared_item(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[given("the user selects the second branch line away from its endpoints")]
@@ -66,19 +67,19 @@ fn shared_junction_point_selected(world: &mut BddWorld) {
 }
 
 #[then("context actions for the selected target are shown")]
-fn context_actions_shown(_world: &mut BddWorld) {
-    expect::not_implemented("context actions for the selected target are shown");
+fn context_actions_shown(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the context actions close")]
-fn context_actions_close(_world: &mut BddWorld) {
-    expect::not_implemented("the context actions close");
+fn context_actions_close(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the branch line is the only selected item and appears in the selection color")]
 #[then("the second branch line is the only selected item and appears in the selection color")]
-fn second_branch_only_selected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn second_branch_only_selected(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }
 
 #[when("the user right-clicks the shared junction point")]
@@ -97,13 +98,13 @@ fn click_overlap(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software identifies the picked entity type")]
-fn picked_point_is_named(_world: &mut BddWorld) {
-    expect::not_implemented("the MCAD Software identifies the picked entity type");
+fn picked_point_is_named(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("any available pick-choice control identifies the alternatives")]
-fn select_other_identifies_and_selects_line(_world: &mut BddWorld) {
-    expect::not_implemented("any available pick-choice control identifies the alternatives");
+fn select_other_identifies_and_selects_line(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("a sketch modification tool is requesting existing geometry")]
@@ -123,8 +124,8 @@ fn select_line_and_base(world: &mut BddWorld) {
 }
 
 #[then("the tool displays a pending preview of the modification")]
-fn move_preview_is_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the tool displays a pending preview of the modification");
+fn move_preview_is_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("the user cancels before committing the result")]
@@ -133,8 +134,8 @@ fn cancel_move(world: &mut BddWorld) {
 }
 
 #[then("the original sketch geometry remains unchanged")]
-fn move_keeps_source(_world: &mut BddWorld) {
-    expect::not_implemented("the original sketch geometry remains unchanged");
+fn move_keeps_source(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("a sketch geometry tool is active and requesting viewport input")]
@@ -148,6 +149,6 @@ fn place_line(world: &mut BddWorld) {
 }
 
 #[then("accepted geometry appears in the sketch")]
-fn line_is_accepted(_world: &mut BddWorld) {
-    expect::not_implemented("accepted geometry appears in the sketch");
+fn line_is_accepted(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }

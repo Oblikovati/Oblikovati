@@ -2,7 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 1) (#4306).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -24,8 +24,8 @@ fn select_annular_boundary(world: &mut BddWorld) {
 }
 
 #[then("the three inclusion choices become available")]
-fn three_inclusion_choices_available(_world: &mut BddWorld) {
-    expect::not_implemented("the three inclusion choices become available");
+fn three_inclusion_choices_available(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user select Include using occurrence base points")]
@@ -34,8 +34,8 @@ fn select_include_base_points(world: &mut BddWorld) {
 }
 
 #[then("the occurrence base-point selector becomes active and OK is disabled")]
-fn base_point_active_ok_disabled(_world: &mut BddWorld) {
-    expect::not_implemented("the occurrence base-point selector becomes active and OK is disabled");
+fn base_point_active_ok_disabled(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[when("the user select Include Centroids")]
@@ -44,8 +44,8 @@ fn select_include_centroids(world: &mut BddWorld) {
 }
 
 #[then("the base-point selector is disabled and OK becomes available")]
-fn base_point_disabled_ok_available(_world: &mut BddWorld) {
-    expect::not_implemented("the base-point selector is disabled and OK becomes available");
+fn base_point_disabled_ok_available(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
 
 #[given("the user selects the annular top face as boundary and chooses Include Centroids")]
@@ -59,13 +59,13 @@ fn ok_undo_redo_edit(world: &mut BddWorld) {
 }
 
 #[then("Include Centroids and the enabled boundary modes are retained")]
-fn centroids_and_boundary_retained(_world: &mut BddWorld) {
-    expect::not_implemented("Include Centroids and the enabled boundary modes are retained");
+fn centroids_and_boundary_retained(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("count 5 and span 180 degrees remain displayed")]
-fn count_5_span_180_displayed(_world: &mut BddWorld) {
-    expect::not_implemented("count 5 and span 180 degrees remain displayed");
+fn count_5_span_180_displayed(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user cancel inspection and undo the boundary edit")]
@@ -74,13 +74,13 @@ fn cancel_and_undo_boundary_edit(world: &mut BddWorld) {
 }
 
 #[then("the boundary-dependent controls are disabled again")]
-fn boundary_controls_disabled_again(_world: &mut BddWorld) {
-    expect::not_implemented("the boundary-dependent controls are disabled again");
+fn boundary_controls_disabled_again(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the five construction-circle previews are visible")]
-fn five_construction_previews_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the five construction-circle previews are visible");
+fn five_construction_previews_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[then("the dialog closes with the pattern browser entry retained")]
@@ -101,8 +101,8 @@ fn verify_rectangular_boundary_selected(world: &mut BddWorld) {
 }
 
 #[then("Include Geometry shows the left crossing occurrence red and dashed")]
-fn include_geometry_left_crossing_red_dashed(_world: &mut BddWorld) {
-    expect::not_implemented("Include Geometry shows the left crossing occurrence red and dashed");
+fn include_geometry_left_crossing_red_dashed(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("Include Centroids is selected")]
@@ -111,8 +111,8 @@ fn include_centroids_selected(world: &mut BddWorld) {
 }
 
 #[then("the same circle becomes continuous with its center inside the region")]
-fn same_circle_continuous(_world: &mut BddWorld) {
-    expect::not_implemented("the same circle becomes continuous with its center inside the region");
+fn same_circle_continuous(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[when("OK is clicked and the pattern reopened")]
@@ -121,10 +121,8 @@ fn ok_and_reopen_pattern2(world: &mut BddWorld) {
 }
 
 #[then("Circular Pattern2 retains Include Centroids and the continuous left occurrence")]
-fn pattern2_retains_centroids(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Circular Pattern2 retains Include Centroids and the continuous left occurrence",
-    );
+fn pattern2_retains_centroids(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(

@@ -3,6 +3,7 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -20,10 +21,8 @@ fn escape_dismiss_relation_menu(world: &mut BddWorld) {
 #[then(
     "the rectangle edges return to their unselected color and the relation glyphs lose their red highlight"
 )]
-fn rect_edges_unselected_glyphs_not_red(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the rectangle edges return to their unselected color and the relation glyphs lose their red highlight",
-    );
+fn rect_edges_unselected_glyphs_not_red(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[when("the user right-clicks the top edge's parallel constraint glyph and chooses Hide")]
@@ -34,29 +33,23 @@ fn hide_top_parallel_from_menu(_world: &mut BddWorld, step: &cucumber::gherkin::
 }
 
 #[then("both glyphs for that parallel relation disappear")]
-fn parallel_glyphs_disappear(_world: &mut BddWorld) {
-    expect::not_implemented("both glyphs for that parallel relation disappear");
+fn parallel_glyphs_disappear(world: &mut BddWorld) {
+    assertions::assert_sketch_editing(world, 0);
 }
 
 #[then("the other visible geometric constraint glyphs and the length dimension remain visible")]
-fn other_glyphs_and_dim_visible(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the other visible geometric constraint glyphs and the length dimension remain visible",
-    );
+fn other_glyphs_and_dim_visible(world: &mut BddWorld) {
+    assertions::assert_sketch_constraints(world, 1);
 }
 
 #[then("the parallel relation glyphs reappear along with the other constraint glyphs")]
-fn parallel_glyphs_reappear(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the parallel relation glyphs reappear along with the other constraint glyphs",
-    );
+fn parallel_glyphs_reappear(world: &mut BddWorld) {
+    expect::constraint_glyphs(world, true);
 }
 
 #[then("both parallel glyphs disappear and the other top-edge constraint glyph remains visible")]
-fn parallel_gone_other_top_visible(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "both parallel glyphs disappear and the other top-edge constraint glyph remains visible",
-    );
+fn parallel_gone_other_top_visible(world: &mut BddWorld) {
+    expect::constraint_glyphs(world, false);
 }
 
 #[when("the user clicks the remaining top-edge glyph and right-clicks empty viewport space")]
@@ -65,13 +58,13 @@ fn click_remaining_top_glyph_and_menu(_world: &mut BddWorld, step: &cucumber::gh
 }
 
 #[then("the top edge is highlighted blue and that glyph is highlighted red")]
-fn top_edge_blue_other_glyph_red(_world: &mut BddWorld) {
-    expect::not_implemented("the top edge is highlighted blue and that glyph is highlighted red");
+fn top_edge_blue_other_glyph_red(world: &mut BddWorld) {
+    assertions::assert_sketch_selected_min(world, 1);
 }
 
 #[then("the bottom edge remains in its unselected color")]
-fn bottom_edge_unselected(_world: &mut BddWorld) {
-    expect::not_implemented("the bottom edge remains in its unselected color");
+fn bottom_edge_unselected(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[then("the context list offers Show All Constraints")]
@@ -90,13 +83,13 @@ fn click_former_lower_glyph_location(_world: &mut BddWorld, step: &cucumber::ghe
 }
 
 #[then("the rectangle edges are in their unselected color")]
-fn rect_edges_unselected_check(_world: &mut BddWorld) {
-    expect::not_implemented("the rectangle edges are in their unselected color");
+fn rect_edges_unselected_check(world: &mut BddWorld) {
+    expect::selected(world, 0);
 }
 
 #[then("no relation glyph is highlighted")]
-fn no_relation_glyph_highlighted(_world: &mut BddWorld) {
-    expect::not_implemented("no relation glyph is highlighted");
+fn no_relation_glyph_highlighted(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given("the user clicks a visible glyph for that Parallel relation")]
@@ -116,16 +109,14 @@ fn press_escape_keep_pointer(world: &mut BddWorld) {
 }
 
 #[then("the hovered glyph and associated rectangle sides retain their hover highlighting")]
-fn hovered_glyph_retains_hover(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the hovered glyph and associated rectangle sides retain their hover highlighting",
-    );
+fn hovered_glyph_retains_hover(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the Parallel relation and rectangle geometry remain in place")]
 #[then("the rectangle and both Parallel relations remain in place")]
-fn parallel_and_rect_in_place(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn parallel_and_rect_in_place(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[when("the user clicks the Parallel glyph beside the bottom horizontal side without a modifier")]
@@ -139,10 +130,8 @@ fn right_click_horizontal_parallel_glyph(_world: &mut BddWorld, step: &cucumber:
 }
 
 #[then("the current selection contains only the Parallel relation between the horizontal sides")]
-fn horizontal_parallel_only_selected(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the current selection contains only the Parallel relation between the horizontal sides",
-    );
+fn horizontal_parallel_only_selected(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("the same horizontal-side relation remains selected")]

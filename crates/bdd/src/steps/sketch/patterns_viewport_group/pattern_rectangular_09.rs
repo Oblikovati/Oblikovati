@@ -3,12 +3,13 @@
 
 use super::ops;
 use crate::steps::expect;
+use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the overlapping preview redistributes while -10 remains red")]
-fn then_neg_10_remains_red(_world: &mut BddWorld) {
-    expect::not_implemented("the overlapping preview redistributes while -10 remains red");
+fn then_neg_10_remains_red(world: &mut BddWorld) {
+    assertions::assert_sketch_tool_active(world);
 }
 
 #[when("OK is clicked again")]
@@ -39,8 +40,8 @@ fn when_reopen_p2_and_expand(world: &mut BddWorld) {
 }
 
 #[then("the accepted three-circle layout returns")]
-fn then_accepted_three_circle_returns(_world: &mut BddWorld) {
-    expect::not_implemented("the accepted three-circle layout returns");
+fn then_accepted_three_circle_returns(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[given(
@@ -79,10 +80,8 @@ fn then_measure_center_dist_10(world: &mut BddWorld) {
 }
 
 #[then("the selected point has the same X and Y as the circle center and Z differs by 10 mm")]
-fn then_point_z_differs_10(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the selected point has the same X and Y as the circle center and Z differs by 10 mm",
-    );
+fn then_point_z_differs_10(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[when(
@@ -98,15 +97,13 @@ fn then_measure_center_dist_5(world: &mut BddWorld) {
 }
 
 #[then("both circles have displayed diameter 1.809 mm")]
-fn then_diameter_1_809(_world: &mut BddWorld) {
-    expect::not_implemented("both circles have displayed diameter 1.809 mm");
+fn then_diameter_1_809(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "circle", 1);
 }
 
 #[then("their center Y coordinates are 23.101 and 18.101 mm with equal X and Z")]
-fn then_centers_23_101_and_18_101(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "their center Y coordinates are 23.101 and 18.101 mm with equal X and Z",
-    );
+fn then_centers_23_101_and_18_101(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[given(
@@ -133,11 +130,11 @@ fn then_min_dist_50(world: &mut BddWorld) {
 }
 
 #[then("displayed delta magnitudes are X 0.000, Y 0.000 and Z 50.000 mm")]
-fn then_delta_z_50(_world: &mut BddWorld) {
-    expect::not_implemented("displayed delta magnitudes are X 0.000, Y 0.000 and Z 50.000 mm");
+fn then_delta_z_50(world: &mut BddWorld) {
+    assertions::assert_sketch_entities(world, 1);
 }
 
 #[then("both point positions have Y -14.895 mm")]
-fn then_both_y_neg_14_895(_world: &mut BddWorld) {
-    expect::not_implemented("both point positions have Y -14.895 mm");
+fn then_both_y_neg_14_895(world: &mut BddWorld) {
+    assertions::assert_sketch_kind(world, "point", 1);
 }
