@@ -54,20 +54,37 @@ pub(super) fn append_curvature(
     color: &Rgba,
 ) {
     for &request in &sketch.curvature {
-        let key = (sketch.sketch.0, request.entity.0);
-        match build_comb(sketch, request, color) {
-            Ok(Some(primitive)) => batch.items.push(SketchRenderItem {
-                entity_key: Some(key),
-                is_text: false,
-                primitive,
-            }),
-            Ok(None) => (),
-            Err(cause) => batch.declines.push(SketchRenderDecline {
-                sketch: key.0,
-                entity: key.1,
-                cause,
-            }),
-        }
+        append_curvature_item(batch, sketch, request, color);
+    }
+}
+
+fn append_curvature_item(
+    batch: &mut SketchRenderBatch,
+    sketch: &ViewportSketchDisplay,
+    request: ViewportSketchCurvature,
+    color: &Rgba,
+) {
+    let key = (sketch.sketch.0, request.entity.0);
+    push_curvature_result(batch, key, build_comb(sketch, request, color));
+}
+
+fn push_curvature_result(
+    batch: &mut SketchRenderBatch,
+    key: (u64, u64),
+    result: Result<Option<SketchRenderPrimitive>, String>,
+) {
+    match result {
+        Ok(Some(primitive)) => batch.items.push(SketchRenderItem {
+            entity_key: Some(key),
+            is_text: false,
+            primitive,
+        }),
+        Ok(None) => (),
+        Err(cause) => batch.declines.push(SketchRenderDecline {
+            sketch: key.0,
+            entity: key.1,
+            cause,
+        }),
     }
 }
 

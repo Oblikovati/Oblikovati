@@ -12,21 +12,29 @@ impl DocumentSketches {
             return None;
         }
         let mut changed = BTreeSet::new();
+        self.collect_changed_planar(other, &mut changed);
+        self.collect_changed_spatial(other, &mut changed);
+        Some(changed)
+    }
+
+    fn collect_changed_planar(&self, other: &Self, changed: &mut BTreeSet<u64>) {
         collect_changed_ids(
             &self.sketches,
             &other.sketches,
             |s| s.id.0,
             same_placed_evaluated_state,
-            &mut changed,
+            changed,
         );
+    }
+
+    fn collect_changed_spatial(&self, other: &Self, changed: &mut BTreeSet<u64>) {
         collect_changed_ids(
             &self.spatial_sketches,
             &other.spatial_sketches,
             |s| s.id().0,
             crate::spatial_sketch::SpatialSketch::same_recipe,
-            &mut changed,
+            changed,
         );
-        Some(changed)
     }
 }
 

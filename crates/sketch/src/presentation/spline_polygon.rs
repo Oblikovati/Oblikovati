@@ -48,21 +48,27 @@ fn append_polygon_segment(
     seg_idx: usize,
 ) {
     let geom = &ctx.sketch.geometry;
-    let (Ok(a), Ok(b)) = (
-        geom.point(points[seg_idx]),
-        geom.point(points[(seg_idx + 1) % points.len()]),
-    ) else {
+    let next = (seg_idx + 1) % points.len();
+    let (Ok(a), Ok(b)) = (geom.point(points[seg_idx]), geom.point(points[next])) else {
         return;
     };
-    let key = (ctx.sketch.sketch, spline.id(), seg_idx);
-    let color = if ctx.selected.spline_polygon_segments.contains(&key) {
-        &ctx.palette.selected
-    } else {
-        &ctx.palette.construction
-    };
+    let color = polygon_segment_color(ctx, spline.id(), seg_idx);
     ctx.batch.items.push(polygon_segment_item(
         ctx.sketch, a.position, b.position, color,
     ));
+}
+
+fn polygon_segment_color<'a>(
+    ctx: &'a SketchDrawCtx<'_>,
+    spline_id: crate::sketch::SketchEntityId,
+    seg_idx: usize,
+) -> &'a Rgba {
+    let key = (ctx.sketch.sketch, spline_id, seg_idx);
+    if ctx.selected.spline_polygon_segments.contains(&key) {
+        &ctx.palette.selected
+    } else {
+        &ctx.palette.construction
+    }
 }
 
 fn polygon_segment_item(

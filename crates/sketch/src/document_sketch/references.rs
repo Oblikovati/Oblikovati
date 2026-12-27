@@ -31,28 +31,21 @@ impl DocumentSketchReferenceIndex {
     }
     fn insert_sketch(&mut self, placed: &super::PlacedSketch) -> Result<(), SketchError> {
         let sketch = placed.id();
-        self.insert(
-            self.guid.sketch_key(sketch.0).to_string(),
-            SketchReferenceTarget {
-                sketch,
-                entity: None,
-            },
-        )?;
-        for entity in placed.geometry().owned_entity_ids().into_iter().chain(
-            placed
-                .block_instances()
-                .iter()
-                .map(|instance| instance.id()),
-        ) {
-            self.insert(
-                self.guid.sketch_entity_key(entity.0).to_string(),
-                SketchReferenceTarget {
-                    sketch,
-                    entity: Some(entity),
-                },
-            )?;
+        self.insert_target(self.guid.sketch_key(sketch.0).to_string(), sketch, None)?;
+        for entity in placed_reference_entities(placed) {
+            let key = self.guid.sketch_entity_key(entity.0).to_string();
+            self.insert_target(key, sketch, Some(entity))?;
         }
         Ok(())
+    }
+
+    fn insert_target(
+        &mut self,
+        key: String,
+        sketch: DocumentSketchId,
+        entity: Option<SketchEntityId>,
+    ) -> Result<(), SketchError> {
+        self.insert(key, SketchReferenceTarget { sketch, entity })
     }
     /// Resolve exact canonical text; unknown and deleted names have no target.
     /// Example: `names.resolve(&stored_key)`.
@@ -110,6 +103,17 @@ impl DocumentSketchReferenceIndex {
         self.verified_key(key, target).map(|_| ())
     }
 }
+
+fn placed_reference_entities(
+    placed: &super::PlacedSketch,
+) -> impl Iterator<Item = SketchEntityId> + '_ {
+    placed
+        .geometry()
+        .owned_entity_ids()
+        .into_iter()
+        .chain(placed.block_instances().iter().map(|inst| inst.id()))
+}
+
 #[cfg(test)]
 #[path = "references_tests.rs"]
 mod tests;

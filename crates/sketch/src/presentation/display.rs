@@ -137,19 +137,18 @@ pub(super) fn append_entity_for(
         return;
     }
     match resolve_entity_text_color(ctx.sketch, entity.entity, is_text) {
-        Ok(tc) => push_rendered_entity(
-            ctx,
-            entity,
-            identity,
-            instance_color.or(tc),
-            block_override,
-            is_text,
-        ),
-        Err(cause) => ctx
-            .batch
-            .declines
-            .push(display_decline(ctx.sketch, identity, cause)),
+        Ok(tc) => {
+            let color = instance_color.or(tc);
+            push_rendered_entity(ctx, entity, identity, color, block_override, is_text);
+        }
+        Err(cause) => push_display_decline(ctx, identity, cause),
     }
+}
+
+fn push_display_decline(ctx: &mut SketchDrawCtx<'_>, identity: SketchEntityId, cause: String) {
+    ctx.batch
+        .declines
+        .push(display_decline(ctx.sketch, identity, cause));
 }
 
 fn push_rendered_entity(
@@ -260,20 +259,29 @@ fn point_primitive_for_plane(
     style: SketchPointStyle,
     color: Rgba,
 ) -> SketchRenderPrimitive {
-    match sketch.wrapped_cylinder {
-        Some(cyl) => SketchRenderPrimitive::Point3D {
-            position: wrapped_display_point(cyl, position),
-            style,
-            color,
-            transient: false,
-        },
-        None => SketchRenderPrimitive::Point2D {
-            plane: sketch.plane.into(),
-            position,
-            style,
-            color,
-            transient: false,
-        },
+    if let Some(cyl) = sketch.wrapped_cylinder {
+        return wrapped_point_primitive(cyl, position, style, color);
+    }
+    SketchRenderPrimitive::Point2D {
+        plane: sketch.plane.into(),
+        position,
+        style,
+        color,
+        transient: false,
+    }
+}
+
+fn wrapped_point_primitive(
+    cyl: super::types::WrappedCylinderFrame,
+    position: [f64; 2],
+    style: SketchPointStyle,
+    color: Rgba,
+) -> SketchRenderPrimitive {
+    SketchRenderPrimitive::Point3D {
+        position: wrapped_display_point(cyl, position),
+        style,
+        color,
+        transient: false,
     }
 }
 

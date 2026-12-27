@@ -209,17 +209,12 @@ impl DocumentSketches {
         version: u32,
     ) -> Result<(), SketchError> {
         validate_block_definition_version(item, version)?;
-        let geometry = item
-            .geometry
-            .as_ref()
-            .map(Sketch2D::from_recipe)
-            .transpose()?
-            .unwrap_or_default();
-        require_unconstrained_block_geometry(&item.name, &geometry)?;
+        let geometry = restore_block_geometry(item)?;
         let index = self.define_empty_block_inner(&item.name, true)?;
-        self.block_definitions[index].description = item.description.clone();
-        self.block_definitions[index].insertion_point_visible = item.insertion_point_visible;
-        self.block_definitions[index].geometry = geometry;
+        let def = &mut self.block_definitions[index];
+        def.description = item.description.clone();
+        def.insertion_point_visible = item.insertion_point_visible;
+        def.geometry = geometry;
         self.set_block_definition_style(
             &item.name,
             item.color.clone(),
@@ -318,4 +313,15 @@ fn validate_name(name: &str, allow_empty: bool) -> Result<(), SketchError> {
         )));
     }
     Ok(())
+}
+
+fn restore_block_geometry(item: &SketchBlockDefinitionRecipe) -> Result<Sketch2D, SketchError> {
+    let geometry = item
+        .geometry
+        .as_ref()
+        .map(Sketch2D::from_recipe)
+        .transpose()?
+        .unwrap_or_default();
+    require_unconstrained_block_geometry(&item.name, &geometry)?;
+    Ok(geometry)
 }

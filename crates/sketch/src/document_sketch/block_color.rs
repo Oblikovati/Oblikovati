@@ -90,20 +90,26 @@ impl DocumentSketches {
     ) -> Result<(), SketchError> {
         validate_block_color(color.as_ref())?;
         validate_block_line_props(line_weight, line_scale)?;
-        let definition = self
-            .block_definitions
+        let definition = self.block_definition_mut(name)?;
+        definition.color = color;
+        definition.line_type = line_type.and_then(|value| normalize_line_type(&value));
+        definition.line_weight = line_weight;
+        definition.line_scale = line_scale;
+        Ok(())
+    }
+
+    fn block_definition_mut(
+        &mut self,
+        name: &str,
+    ) -> Result<&mut super::SketchBlockDefinition, SketchError> {
+        self.block_definitions
             .iter_mut()
             .find(|definition| definition.name() == name)
             .ok_or_else(|| {
                 SketchError::Definition(format!(
                     "block definition {name:?}: expected an existing name"
                 ))
-            })?;
-        definition.color = color;
-        definition.line_type = line_type.and_then(|value| normalize_line_type(&value));
-        definition.line_weight = line_weight;
-        definition.line_scale = line_scale;
-        Ok(())
+            })
     }
     /// Set or clear one placement color; example: `sketches.set_block_instance_color(sketch, instance, None)?`.
     pub fn set_block_instance_color(

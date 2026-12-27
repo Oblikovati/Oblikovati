@@ -66,6 +66,7 @@ fn append_sketch(
 ) -> Result<(), PackageCodecError> {
     let plane = legacy_plane(&row.plane)?;
     let mut geom = legacy_geometry(row.points, row.entities)?;
+    let (id, name, seq) = (DocumentSketchId(row.id), row.name, row.seq);
     append_constraints(
         candidate,
         &mut geom,
@@ -73,14 +74,7 @@ fn append_sketch(
         row.dimensions,
         claimed,
     )?;
-    register_legacy_sketch(
-        candidate,
-        DocumentSketchId(row.id),
-        &row.name,
-        row.seq,
-        plane,
-        geom,
-    )
+    register_legacy_sketch(candidate, id, &name, seq, plane, geom)
 }
 
 fn register_legacy_sketch(

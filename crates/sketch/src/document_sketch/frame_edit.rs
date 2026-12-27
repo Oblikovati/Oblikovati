@@ -72,15 +72,25 @@ impl DocumentSketches {
                 "frame change with no origin and no alignment: expected one of the two".into(),
             ));
         }
-        let kept = self.get(id)?.frame_edit.clone();
-        let (kept_origin, kept_axis) =
-            kept.map_or((None, None), |edit| (edit.origin, edit.alignment));
-        let axis = axis.map(|(reference, item)| SketchFrameAxisEdit::new(reference, item));
+        let (kept_origin, kept_axis) = self.kept_frame_parts(id)?;
         let edit = SketchFrameEditDefinition {
             origin: origin.or(kept_origin),
-            alignment: axis.or(kept_axis),
+            alignment: axis
+                .map(|(r, item)| SketchFrameAxisEdit::new(r, item))
+                .or(kept_axis),
         };
         self.set_frame_edit(id, Some(edit))
+    }
+
+    fn kept_frame_parts(
+        &self,
+        id: DocumentSketchId,
+    ) -> Result<(Option<SketchFrameOrigin>, Option<SketchFrameAxisEdit>), SketchError> {
+        Ok(self
+            .get(id)?
+            .frame_edit
+            .clone()
+            .map_or((None, None), |e| (e.origin, e.alignment)))
     }
 }
 impl SketchFrameEditDefinition {

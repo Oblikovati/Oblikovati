@@ -45,22 +45,30 @@ fn entity_info(
     reference_key: String,
     scale: f64,
 ) -> Result<SketchEntityInfo, SketchError> {
-    let point = |point: &[f64; 2]| {
-        let pair = point.map(|value| centimetres(value, scale));
-        pair.into_iter().collect::<Result<Vec<_>, _>>().map(Some)
-    };
     Ok(SketchEntityInfo {
         index,
         id: shape.id.0,
         kind: shape.kind.0.into_owned(),
         construction: shape.construction,
-        points: Some(shape.points.iter().map(point).collect::<Result<_, _>>()?),
+        points: Some(scale_points(&shape.points, scale)?),
         radius: centimetres(shape.radius, scale)?,
         reference_key,
         moveable_status: movement_name(shape.movement)?.into(),
         fit_method: fit_method_name(shape.fit_method)?.into(),
         ..Default::default()
     })
+}
+
+fn scale_points(points: &[[f64; 2]], scale: f64) -> Result<Vec<Option<Vec<f64>>>, SketchError> {
+    points.iter().map(|p| scale_point(p, scale)).collect()
+}
+
+fn scale_point(point: &[f64; 2], scale: f64) -> Result<Option<Vec<f64>>, SketchError> {
+    point
+        .map(|value| centimetres(value, scale))
+        .into_iter()
+        .collect::<Result<Vec<_>, _>>()
+        .map(Some)
 }
 
 fn centimetres(value: f64, scale: f64) -> Result<f64, SketchError> {

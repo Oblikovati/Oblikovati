@@ -91,12 +91,7 @@ impl PlacedSketch {
         projections: Result<Vec<SketchPoint2D>, SketchError>,
         result: &Result<SketchSolveOutcome, SketchError>,
     ) {
-        let inputs = self
-            .geometry
-            .parameter_dependencies()
-            .into_iter()
-            .map(|id| (id, parameter_input(parameters, id)))
-            .collect();
+        let inputs = self.capture_parameter_inputs(parameters);
         self.evaluation = Some(SketchEvaluationStamp {
             inputs,
             evaluation: evaluation(result),
@@ -105,6 +100,17 @@ impl PlacedSketch {
             orientation: self.orientation,
             frame_edit: self.frame_edit.clone(),
         });
+    }
+
+    fn capture_parameter_inputs(
+        &self,
+        parameters: &ParameterCollection<u64>,
+    ) -> Vec<(u64, SketchParameterInput)> {
+        self.geometry
+            .parameter_dependencies()
+            .into_iter()
+            .map(|id| (id, parameter_input(parameters, id)))
+            .collect()
     }
 }
 fn same_projection_inputs(

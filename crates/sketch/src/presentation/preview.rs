@@ -96,13 +96,10 @@ fn build_member(
     member: &PlacementPreviewMember,
     color: &Rgba,
 ) -> SketchRenderPrimitive {
-    let paths = match &member.primitive {
-        SketchDisplayPrimitive::Point(p) => {
-            return build_member_point(plane, *p, member.center_point, color);
-        }
-        SketchDisplayPrimitive::Curve(points) => vec![points.clone()],
-        SketchDisplayPrimitive::GlyphEdges(edges) => edges.clone(),
-    };
+    if let SketchDisplayPrimitive::Point(p) = &member.primitive {
+        return build_member_point(plane, *p, member.center_point, color);
+    }
+    let paths = member_curve_paths(&member.primitive);
     let line_style = curve_role_line_style(member.construction, member.centerline);
     SketchRenderPrimitive::Paths2D {
         plane,
@@ -111,6 +108,14 @@ fn build_member(
         line_style,
         width: 1.0,
         transient: true,
+    }
+}
+
+fn member_curve_paths(primitive: &SketchDisplayPrimitive) -> Vec<Vec<[f64; 2]>> {
+    match primitive {
+        SketchDisplayPrimitive::Curve(points) => vec![points.clone()],
+        SketchDisplayPrimitive::GlyphEdges(edges) => edges.clone(),
+        SketchDisplayPrimitive::Point(_) => Vec::new(),
     }
 }
 

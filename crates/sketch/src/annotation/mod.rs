@@ -147,11 +147,7 @@ impl SketchAnnotator<'_> {
         parameter: u64,
         label: &mut SketchDimensionLabel,
     ) -> Result<(), String> {
-        let measured = self
-            .sketch
-            .geometry()
-            .measure_dimension(id)
-            .map_err(|e| e.to_string())?;
+        let measured = self.measure_dimension(id)?;
         let state = self.parameter_state(parameter)?;
         let expression = self.editor_expression(parameter, state, measured);
         let has_drivers = !self.parameter_drivers(parameter)?.is_empty();
@@ -164,6 +160,16 @@ impl SketchAnnotator<'_> {
             has_drivers,
         };
         self.apply_reading_text(id, &reading, label)
+    }
+
+    fn measure_dimension(
+        &self,
+        id: SketchConstraintId,
+    ) -> Result<crate::quantity::Quantity, String> {
+        self.sketch
+            .geometry()
+            .measure_dimension(id)
+            .map_err(|e| e.to_string())
     }
 
     fn parameter_state(

@@ -156,19 +156,16 @@ fn restore_collection(
     constraint_marks: Option<&BTreeMap<u64, u64>>,
     dimension_names: Option<&BTreeMap<u64, u64>>,
 ) -> Result<RestoredDocumentSketches, PackageCodecError> {
-    let (sketch_ids, entity_ids) = (
-        restore_id_mark(sketch_mark, &sketches.sketch_ids())?,
-        restore_id_mark(entity_mark, &sketches.entity_ids())?,
-    );
+    let sketch_ids = restore_id_mark(sketch_mark, &sketches.sketch_ids())?;
+    let entity_ids = restore_id_mark(entity_mark, &sketches.entity_ids())?;
     let constraint_ids = restore_constraint_marks(&sketches, sketch_mark, constraint_marks)?;
-    let dimension_names =
-        restore_dimension_names(package, &sketches, sketch_mark, dimension_names)?;
+    let names = restore_dimension_names(package, &sketches, sketch_mark, dimension_names)?;
     Ok(RestoredDocumentSketches {
         sketches,
         sketch_ids,
         entity_ids,
         constraint_ids,
-        dimension_names,
+        dimension_names: names,
     })
 }
 

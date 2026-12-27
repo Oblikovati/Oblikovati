@@ -104,13 +104,17 @@ pub(super) fn restore_hidden_glyphs(
     let mut unique = std::collections::BTreeSet::new();
     for relation in &recipe.hidden_constraint_glyphs {
         if !unique.insert(*relation) {
-            return Err(SketchError::Definition(format!(
-                "duplicate hidden constraint glyph {relation:?}: expected unique geometric relation identities"
-            )));
+            return Err(duplicate_hidden_glyph_error(*relation));
         }
         sketches.set_constraint_glyph_visible(recipe.id, *relation, false)?;
     }
     Ok(())
+}
+
+fn duplicate_hidden_glyph_error(relation: crate::sketch::SketchConstraintId) -> SketchError {
+    SketchError::Definition(format!(
+        "duplicate hidden constraint glyph {relation:?}: expected unique geometric relation identities"
+    ))
 }
 pub(super) fn restore_visibility(
     sketches: &mut DocumentSketches,
