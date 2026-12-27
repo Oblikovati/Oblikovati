@@ -81,20 +81,7 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         owned: bool,
         local_names: &BTreeMap<String, String>,
     ) -> Result<(), ParameterError<Id>> {
-        if let Some(name) = local_names.keys().find(|name| !linked.contains(name)) {
-            return Err(table_error(
-                id,
-                name,
-                "a local-name mapping for a selected source link",
-            ));
-        }
-        if id <= 0 || source.is_empty() || self.derived_table(id).is_some() {
-            return Err(table_error(
-                id,
-                source,
-                "a unique positive ID and nonempty source document",
-            ));
-        }
+        self.validate_restore_table(id, source, linked, local_names)?;
         let produced = self.reconnect_derived_links(id, linked, local_names)?;
         self.derived_tables.push(DerivedTable {
             id,
@@ -107,44 +94,60 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         Ok(())
     }
 
+    fn validate_restore_table(
+        &self,
+        id: i64,
+        source: &str,
+        linked: &[String],
+        local_names: &BTreeMap<String, String>,
+    ) -> Result<(), ParameterError<Id>> {
+        if let Some(name) = local_names.keys().find(|n| !linked.contains(n)) {
+            let expected = "a local-name mapping for a selected source link";
+            return Err(table_error(id, name, expected));
+        }
+        if id <= 0 || source.is_empty() || self.derived_table(id).is_some() {
+            let expected = "a unique positive ID and nonempty source document";
+            return Err(table_error(id, source, expected));
+        }
+        Ok(())
+    }
+
     fn reconnect_derived_links(
         &self,
         table: i64,
         linked: &[String],
         local_names: &BTreeMap<String, String>,
     ) -> Result<BTreeMap<String, Id>, ParameterError<Id>> {
-        let mut seen = BTreeSet::new();
-        let mut produced = BTreeMap::new();
+        let (mut seen, mut produced) = (BTreeSet::new(), BTreeMap::new());
         for name in linked {
             if name.is_empty() || !seen.insert(name) {
-                return Err(table_error(
-                    table,
-                    name,
-                    "unique nonempty linked parameter names",
-                ));
+                let expected = "unique nonempty linked parameter names";
+                return Err(table_error(table, name, expected));
             }
-            let local = local_names.get(name).unwrap_or(name);
-            let resolved = self.find(local);
-            if local_names.contains_key(name) && resolved.is_none() {
-                return Err(table_error(
-                    table,
-                    local,
-                    "an existing derived parameter for an explicit local name",
-                ));
-            }
-            if let Some(id) = resolved {
-                if produced.values().any(|other| *other == id) {
-                    return Err(table_error(
-                        table,
-                        local,
-                        "one source link per local derived parameter",
-                    ));
-                }
-                self.require_unowned_derived(table, name, id)?;
+            if let Some(id) = self.resolve_derived_link(table, name, local_names, &produced)? {
                 produced.insert(name.clone(), id);
             }
         }
         Ok(produced)
+    }
+
+    fn resolve_derived_link(
+        &self,
+        table: i64,
+        name: &str,
+        local_names: &BTreeMap<String, String>,
+        produced: &BTreeMap<String, Id>,
+    ) -> Result<Option<Id>, ParameterError<Id>> {
+        let local = local_names.get(name).map_or(name, String::as_str);
+        let Some(id) = self.find(local) else {
+            return missing_local_link(table, local, local_names.contains_key(name));
+        };
+        if produced.values().any(|other| *other == id) {
+            let expected = "one source link per local derived parameter";
+            return Err(table_error(table, local, expected));
+        }
+        self.require_unowned_derived(table, name, id)?;
+        Ok(Some(id))
     }
 
     fn require_unowned_derived(
@@ -180,6 +183,21 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
             }
         }
     }
+}
+
+fn missing_local_link<Id>(
+    table: i64,
+    local: &str,
+    explicit: bool,
+) -> Result<Option<Id>, ParameterError<Id>> {
+    if explicit {
+        return Err(table_error(
+            table,
+            local,
+            "an existing derived parameter for an explicit local name",
+        ));
+    }
+    Ok(None)
 }
 
 fn table_error<Id>(id: i64, found: impl ToString, expected: &'static str) -> ParameterError<Id> {

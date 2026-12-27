@@ -74,6 +74,18 @@ pub(super) fn compile_context_source(
     context.validate(units)?;
     Expression::parse_with_bare_unit(source, units, &context.bare_unit)
 }
+fn format_scalar_source(
+    source: &str,
+    units: &UnitsOfMeasure,
+    unit: &str,
+) -> Result<String, ExpressionError> {
+    let expression = Expression::parse(source, units)?;
+    let promote = expression.references().is_empty()
+        && expression
+            .evaluate()
+            .is_ok_and(|value| value.dimension == Dimension::Unitless);
+    Ok(expression.scalar_display(units, unit, promote))
+}
 impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
     /// Format an owned scalar for editing without changing its stored source.
     /// Example: `parameters.scalar_editor_expression(id, Dimension::Length)?`.
@@ -83,27 +95,23 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         dimension: Dimension,
     ) -> Result<String, ParameterError<Id>> {
         let state = &self.require_record(id)?.state;
-        let source = &state.source;
-        let unit = state
-            .expression_context
-            .as_ref()
-            .map_or(self.units.preferred_name(dimension), |context| {
-                context.bare_unit.as_str()
-            });
-        let expression = Expression::parse(source, &self.units)?;
-        let promote = expression.references().is_empty()
-            && expression
-                .evaluate()
-                .is_ok_and(|value| value.dimension == Dimension::Unitless);
-        let formatted = expression.scalar_display(&self.units, unit, promote);
+        let unit = self.editor_unit(state, dimension);
+        let formatted = format_scalar_source(&state.source, &self.units, unit)?;
         let result = self.evaluate_scalar_expression(&formatted, dimension);
-        if state
+        let same = state
             .current_value()
-            .is_some_and(|original| result.as_ref() == Ok(&original))
-        {
-            Ok(formatted)
+            .is_some_and(|v| result.as_ref() == Ok(&v));
+        Ok(if same {
+            formatted
         } else {
-            Ok(source.clone())
+            state.source.clone()
+        })
+    }
+
+    fn editor_unit<'a>(&'a self, state: &'a ParameterState<Id>, dimension: Dimension) -> &'a str {
+        match &state.expression_context {
+            Some(c) => c.bare_unit.as_str(),
+            None => self.units.preferred_name(dimension),
         }
     }
     /// Store a dimensioned Model expression with its original text and captured unit.

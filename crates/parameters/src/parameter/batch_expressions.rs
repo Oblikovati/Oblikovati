@@ -41,7 +41,7 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         edits: &[(Id, String)],
     ) -> Result<Vec<CompiledParameterEdit<Id>>, ParameterBatchError<Id>> {
         let mut seen = BTreeSet::new();
-        let mut compiled = Vec::new();
+        let mut compiled = Vec::with_capacity(edits.len());
         for (id, source) in edits {
             if !seen.insert(*id) {
                 return Err(ParameterBatchError::at(
@@ -49,18 +49,25 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
                     DependencyError::Duplicate(*id).into(),
                 ));
             }
-            self.require_editable(*id)
-                .map_err(|error| ParameterBatchError::at(*id, error))?;
-            self.require_formula(*id)
-                .map_err(|error| ParameterBatchError::at(*id, error))?;
-            let context = self
-                .current_expression_context(*id)
-                .map_err(|error| ParameterBatchError::at(*id, error))?;
-            let expression = compile_context_source(source, &self.units, context.as_ref())
-                .map_err(|error| ParameterBatchError::at(*id, error.into()))?;
-            compiled.push((*id, expression, context));
+            compiled.push(self.compile_batch_entry(*id, source)?);
         }
         Ok(compiled)
+    }
+    fn compile_batch_entry(
+        &self,
+        id: Id,
+        source: &str,
+    ) -> Result<CompiledParameterEdit<Id>, ParameterBatchError<Id>> {
+        self.require_editable(id)
+            .map_err(|e| ParameterBatchError::at(id, e))?;
+        self.require_formula(id)
+            .map_err(|e| ParameterBatchError::at(id, e))?;
+        let context = self
+            .current_expression_context(id)
+            .map_err(|e| ParameterBatchError::at(id, e))?;
+        let expression = compile_context_source(source, &self.units, context.as_ref())
+            .map_err(|e| ParameterBatchError::at(id, e.into()))?;
+        Ok((id, expression, context))
     }
     fn detach_batch(
         &mut self,
@@ -78,6 +85,18 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         edits: Vec<CompiledParameterEdit<Id>>,
     ) -> Result<(), ParameterBatchError<Id>> {
         let ids: Vec<Id> = edits.iter().map(|(id, _, _)| *id).collect();
+        self.write_batch_expressions(edits);
+        for id in &ids {
+            self.bind_expression(*id)
+                .map_err(|e| ParameterBatchError::at(*id, e))?;
+        }
+        for id in &ids {
+            self.recompute(*id)
+                .map_err(|e| ParameterBatchError::at(*id, e))?;
+        }
+        self.require_healthy_batch(&ids)
+    }
+    fn write_batch_expressions(&mut self, edits: Vec<CompiledParameterEdit<Id>>) {
         for (id, expression, context) in edits {
             let record = self.records.get_mut(&id).expect("validated parameter");
             record.state.source = expression.source().into();
@@ -89,15 +108,6 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
                 .expect("validated formula")
                 .expression = expression;
         }
-        for id in &ids {
-            self.bind_expression(*id)
-                .map_err(|error| ParameterBatchError::at(*id, error))?;
-        }
-        for id in &ids {
-            self.recompute(*id)
-                .map_err(|error| ParameterBatchError::at(*id, error))?;
-        }
-        self.require_healthy_batch(&ids)
     }
     fn require_healthy_batch(&self, ids: &[Id]) -> Result<(), ParameterBatchError<Id>> {
         for id in ids {

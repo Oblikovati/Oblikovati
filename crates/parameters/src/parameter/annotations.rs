@@ -38,18 +38,7 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         annotations: ParameterAnnotations,
     ) -> Result<(), ParameterError<Id>> {
         self.require_record(id)?;
-        if annotations.precision < 0
-            || !matches!(
-                annotations.display_format,
-                DISPLAY_FORMAT_DECIMAL | DISPLAY_FORMAT_FRACTIONAL | DISPLAY_FORMAT_ARCHITECTURAL
-            )
-        {
-            return Err(ParameterError::Value {
-                id,
-                found: format!("{annotations:?}"),
-                expected: "nonnegative precision and a Decimal, Fractional, or Architectural display format",
-            });
-        }
+        validate_annotations(id, &annotations)?;
         self.records
             .get_mut(&id)
             .expect("validated parameter")
@@ -57,4 +46,22 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
             .annotations = annotations;
         Ok(())
     }
+}
+
+fn validate_annotations<Id>(
+    id: Id,
+    annotations: &ParameterAnnotations,
+) -> Result<(), ParameterError<Id>> {
+    let valid_format = matches!(
+        annotations.display_format,
+        DISPLAY_FORMAT_DECIMAL | DISPLAY_FORMAT_FRACTIONAL | DISPLAY_FORMAT_ARCHITECTURAL
+    );
+    if annotations.precision < 0 || !valid_format {
+        return Err(ParameterError::Value {
+            id,
+            found: format!("{annotations:?}"),
+            expected: "nonnegative precision and a Decimal, Fractional, or Architectural display format",
+        });
+    }
+    Ok(())
 }

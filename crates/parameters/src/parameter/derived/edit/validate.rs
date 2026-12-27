@@ -41,6 +41,15 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
                 "exactly one allocated ID for each new or unproduced selected link",
             ));
         }
+        self.validate_allocated_ids(table, selected, new_ids)
+    }
+
+    fn validate_allocated_ids(
+        &self,
+        table: &DerivedTable<Id>,
+        selected: &BTreeSet<&String>,
+        new_ids: &BTreeMap<String, Id>,
+    ) -> Result<(), ParameterError<Id>> {
         let mut unique_ids = BTreeSet::new();
         for (name, id) in new_ids {
             if self.records.contains_key(id) || !unique_ids.insert(id) {
@@ -50,14 +59,23 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
                     "unique unused parameter IDs",
                 ));
             }
-            let removed_owner = self.find(name).filter(|owner| {
-                table
-                    .produced
-                    .iter()
-                    .any(|(source, id)| id == owner && !selected.contains(source))
-            });
-            self.require_available_name(name, removed_owner)?;
+            let removed = self.removed_derived_owner(table, selected, name);
+            self.require_available_name(name, removed)?;
         }
         Ok(())
+    }
+
+    fn removed_derived_owner(
+        &self,
+        table: &DerivedTable<Id>,
+        selected: &BTreeSet<&String>,
+        name: &str,
+    ) -> Option<Id> {
+        self.find(name).filter(|owner| {
+            table
+                .produced
+                .iter()
+                .any(|(source, id)| id == owner && !selected.contains(source))
+        })
     }
 }

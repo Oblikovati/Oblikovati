@@ -25,6 +25,7 @@ pub(super) struct Token<'a> {
 }
 
 impl Token<'_> {
+    /// Build a syntax error reporting this token against `expected`.
     pub fn expected(self, expected: &'static str) -> ExpressionError {
         ExpressionError::Syntax {
             position: self.position,

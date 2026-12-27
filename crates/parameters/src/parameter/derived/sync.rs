@@ -80,12 +80,22 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
             self.update_measured(id, *value)?;
             return Ok(true);
         }
-        self.records.get_mut(&id).expect("owned link").state.health =
-            ParameterHealth::Failed(ParameterFailure::ExternalLink {
-                source_document: table.source_document.clone(),
-                source_parameter: name.into(),
-            });
-        self.recompute(id)?;
+        self.mark_external_link_failed(id, &table.source_document, name)?;
         Ok(false)
+    }
+
+    fn mark_external_link_failed(
+        &mut self,
+        id: Id,
+        source_document: &str,
+        name: &str,
+    ) -> Result<(), ParameterError<Id>> {
+        let failure = ParameterFailure::ExternalLink {
+            source_document: source_document.into(),
+            source_parameter: name.into(),
+        };
+        self.records.get_mut(&id).expect("owned link").state.health =
+            ParameterHealth::Failed(failure);
+        self.recompute(id)
     }
 }

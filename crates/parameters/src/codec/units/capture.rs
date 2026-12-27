@@ -5,35 +5,34 @@ use super::*;
 pub(in crate::codec) fn capture_units(units: &UnitsOfMeasure) -> Result<Value, PackageCodecError> {
     let mut entries: BTreeMap<String, String> = CATEGORIES
         .iter()
-        .map(|dimension| {
+        .map(|dim| {
             (
-                category_name(*dimension).into(),
-                units.preferred_name(*dimension).into(),
+                category_name(*dim).into(),
+                units.preferred_name(*dim).into(),
             )
         })
         .collect();
-    let display = units.display_options();
-    entries.insert(
-        "lengthPrecision".into(),
-        display.length_precision.to_string(),
-    );
-    entries.insert("anglePrecision".into(), display.angle_precision.to_string());
-    entries.insert(
-        "lengthFormat".into(),
-        format_name(display.length_format)?.into(),
-    );
-    entries.insert(
-        "angleFormat".into(),
-        match display.angle_format {
-            AngleFormat::Decimal => "decimal",
-            AngleFormat::DegreesMinutesSeconds => "dms",
-        }
-        .into(),
-    );
+    insert_display_entries(&mut entries, units)?;
     if units.working_scale() != 1.0 {
         entries.insert("workingScale".into(), units.working_scale().to_string());
     }
     serde_yaml_ng::to_value(entries).map_err(codec_error)
+}
+
+fn insert_display_entries(
+    entries: &mut BTreeMap<String, String>,
+    units: &UnitsOfMeasure,
+) -> Result<(), PackageCodecError> {
+    let d = units.display_options();
+    entries.insert("lengthPrecision".into(), d.length_precision.to_string());
+    entries.insert("anglePrecision".into(), d.angle_precision.to_string());
+    entries.insert("lengthFormat".into(), format_name(d.length_format)?.into());
+    let angle = match d.angle_format {
+        AngleFormat::Decimal => "decimal",
+        AngleFormat::DegreesMinutesSeconds => "dms",
+    };
+    entries.insert("angleFormat".into(), angle.into());
+    Ok(())
 }
 
 fn format_name(format: ParameterDisplayFormat) -> Result<&'static str, PackageCodecError> {

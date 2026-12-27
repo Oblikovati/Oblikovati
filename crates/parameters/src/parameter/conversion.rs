@@ -28,19 +28,7 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         target: ParameterKind,
     ) -> Result<(), ParameterError<Id>> {
         let state = &self.require_record(id)?.state;
-        if state.built_in || state.kind == DERIVED_PARAM {
-            return Err(ParameterError::Value {
-                id,
-                found: format!("kind={:?}, built_in={}", state.kind, state.built_in),
-                expected: "a non-built-in, non-Derived source parameter",
-            });
-        }
-        if !matches!(target, USER_PARAM | MODEL_PARAM | REFERENCE_PARAM) {
-            return Err(ParameterError::Kind {
-                kind: target,
-                expected: "a User, Model, or Reference conversion target",
-            });
-        }
+        validate_kind_conversion(id, state, target)?;
         self.records
             .get_mut(&id)
             .expect("validated parameter")
@@ -90,4 +78,25 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
             .find(|name| self.find(name).is_none())
             .expect("more distinct candidates than occupied names")
     }
+}
+
+fn validate_kind_conversion<Id>(
+    id: Id,
+    state: &ParameterState<Id>,
+    target: ParameterKind,
+) -> Result<(), ParameterError<Id>> {
+    if state.built_in || state.kind == DERIVED_PARAM {
+        return Err(ParameterError::Value {
+            id,
+            found: format!("kind={:?}, built_in={}", state.kind, state.built_in),
+            expected: "a non-built-in, non-Derived source parameter",
+        });
+    }
+    if !matches!(target, USER_PARAM | MODEL_PARAM | REFERENCE_PARAM) {
+        return Err(ParameterError::Kind {
+            kind: target,
+            expected: "a User, Model, or Reference conversion target",
+        });
+    }
+    Ok(())
 }

@@ -89,9 +89,7 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
     ) -> Result<(), ParameterError<Id>> {
         self.require_editable(id)?;
         let previous = self.require_record(id)?.state.current();
-        if !previous
-            .is_some_and(|old| std::mem::discriminant(old) == std::mem::discriminant(&value))
-        {
+        if !same_variant(previous, &value) {
             return Err(value_kind_error(id, previous, literal_kind(&value)));
         }
         if previous == Some(&value) {
@@ -102,6 +100,10 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         record.state.last_good_value = Some(value);
         self.recompute(id)
     }
+}
+
+fn same_variant(previous: Option<&ParameterValue>, value: &ParameterValue) -> bool {
+    previous.is_some_and(|old| std::mem::discriminant(old) == std::mem::discriminant(value))
 }
 
 fn literal_kind(value: &ParameterValue) -> &'static str {

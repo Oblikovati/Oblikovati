@@ -14,16 +14,17 @@ pub(super) fn add(
     request: ParameterSetArgs,
 ) -> Result<ParameterInfo, Error> {
     let id = allocate()?;
-    let result = match request.value_type.trim().to_lowercase().as_str() {
-        "" | "numeric" => {
-            require_expression(&request)?;
-            let kind = if request.kind.trim().eq_ignore_ascii_case("model") {
-                MODEL_PARAM
-            } else {
-                USER_PARAM
-            };
-            parameters.insert_expression(id, &request.name, kind, &request.expression)
-        }
+    insert_typed(parameters, id, &request).map_err(|error| Error(error.to_string()))?;
+    parameters::information(parameters, id)
+}
+
+fn insert_typed(
+    parameters: &mut ParameterCollection<u64>,
+    id: u64,
+    request: &ParameterSetArgs,
+) -> Result<(), Error> {
+    let res = match request.value_type.trim().to_lowercase().as_str() {
+        "" | "numeric" => return insert_numeric(parameters, id, request),
         "text" => parameters.insert_text(id, &request.name, &request.expression),
         "boolean" | "bool" => {
             parameters.insert_boolean(id, &request.name, boolean_literal(&request.expression)?)
@@ -35,8 +36,23 @@ pub(super) fn add(
             )));
         }
     };
-    result.map_err(|error| Error(error.to_string()))?;
-    parameters::information(parameters, id)
+    res.map_err(|error| Error(error.to_string()))
+}
+
+fn insert_numeric(
+    parameters: &mut ParameterCollection<u64>,
+    id: u64,
+    request: &ParameterSetArgs,
+) -> Result<(), Error> {
+    require_expression(request)?;
+    let kind = if request.kind.trim().eq_ignore_ascii_case("model") {
+        MODEL_PARAM
+    } else {
+        USER_PARAM
+    };
+    parameters
+        .insert_expression(id, &request.name, kind, &request.expression)
+        .map_err(|error| Error(error.to_string()))
 }
 
 pub(super) fn set(

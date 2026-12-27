@@ -32,6 +32,16 @@ fn update_annotations(
         )));
     }
     let mut annotations = state.annotations.clone();
+    assign_annotation_fields(&mut annotations, request)?;
+    parameters
+        .set_annotations(id, annotations)
+        .map_err(|error| Error(error.to_string()))
+}
+
+fn assign_annotation_fields(
+    annotations: &mut crate::parameter::ParameterAnnotations,
+    request: &ParameterUpdateArgs,
+) -> Result<(), Error> {
     assign(&mut annotations.comment, request.comment.clone());
     assign(&mut annotations.is_key, request.is_key.clone());
     assign(&mut annotations.visible, request.visible.clone());
@@ -41,22 +51,24 @@ fn update_annotations(
         request.exposed_as_property.clone(),
     );
     if let Some(name) = &request.display_format {
-        annotations.display_format = [
-            DISPLAY_FORMAT_DECIMAL,
-            DISPLAY_FORMAT_FRACTIONAL,
-            DISPLAY_FORMAT_ARCHITECTURAL,
-        ]
-        .into_iter()
-        .find(|value| display_name(*value) == Some(name.as_str()))
-        .ok_or_else(|| {
-            Error(format!(
-                "display format {name:?}: expected decimal, fractional, or architectural"
-            ))
-        })?;
+        annotations.display_format = parse_display_format(name)?;
     }
-    parameters
-        .set_annotations(id, annotations)
-        .map_err(|error| Error(error.to_string()))
+    Ok(())
+}
+
+fn parse_display_format(name: &str) -> Result<ParameterDisplayFormat, Error> {
+    [
+        DISPLAY_FORMAT_DECIMAL,
+        DISPLAY_FORMAT_FRACTIONAL,
+        DISPLAY_FORMAT_ARCHITECTURAL,
+    ]
+    .into_iter()
+    .find(|value| display_name(*value) == Some(name))
+    .ok_or_else(|| {
+        Error(format!(
+            "display format {name:?}: expected decimal, fractional, or architectural"
+        ))
+    })
 }
 
 fn update_enums(
@@ -117,15 +129,24 @@ fn property_format(request: CustomPropertyFormatInfo) -> Result<CustomPropertyFo
             )));
         }
     };
-    let precision = PRECISION_NAMES.iter().find(|(name, _)| *name == request.precision)
-        .map(|(_, precision)| *precision)
-        .ok_or_else(|| Error(format!("custom property precision {:?}: expected a canonical precision from {PRECISION_NAMES:?}", request.precision)))?;
     Ok(CustomPropertyFormat {
         property_type,
-        precision,
+        precision: parse_property_precision(&request.precision)?,
         units: request.units,
         show_leading_zeros: request.show_leading_zeros,
         show_trailing_zeros: request.show_trailing_zeros,
         show_units_string: request.show_units_string,
     })
+}
+
+fn parse_property_precision(name: &str) -> Result<CustomPropertyPrecision, Error> {
+    PRECISION_NAMES
+        .iter()
+        .find(|(spelling, _)| *spelling == name)
+        .map(|(_, precision)| *precision)
+        .ok_or_else(|| {
+            Error(format!(
+                "custom property precision {name:?}: expected a canonical precision from {PRECISION_NAMES:?}"
+            ))
+        })
 }

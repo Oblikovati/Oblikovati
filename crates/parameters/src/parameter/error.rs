@@ -49,56 +49,63 @@ pub enum ParameterError<Id> {
 }
 
 impl<Id: fmt::Debug> fmt::Display for ParameterError<Id> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Dependency(error) => error.fmt(formatter),
+            Self::Dependency(error) => error.fmt(f),
+            Self::Syntax(error) => error.fmt(f),
             Self::DerivedTable {
                 id,
                 found,
                 expected,
-            } => write!(
-                formatter,
-                "derived table {id}: found {found}; expected {expected}"
+            } => {
+                write!(f, "derived table {id}: found {found}; expected {expected}")
+            }
+            Self::Settings { found, expected } => {
+                write!(f, "parameter settings: found {found}; expected {expected}")
+            }
+            _ => self.fmt_parameter_detail(f),
+        }
+    }
+}
+
+impl<Id: fmt::Debug> ParameterError<Id> {
+    fn fmt_parameter_detail(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Selection(s) => write!(
+                f,
+                "model value selection {s:?}: expected Nominal, Lower, Upper, or Median"
             ),
-            Self::Syntax(error) => error.fmt(formatter),
-            Self::Settings { found, expected } => write!(
-                formatter,
-                "parameter settings: found {found}; expected {expected}"
+            Self::Name { name, expected } => {
+                write!(f, "parameter name {name:?}: expected {expected}")
+            }
+            Self::Kind { kind, expected } => {
+                write!(f, "parameter kind {kind:?}: expected {expected}")
+            }
+            Self::InUse { id, readers } => write!(
+                f,
+                "parameter {id:?} is used by {readers:?}: expected no readers or owning feature"
             ),
-            Self::Selection(selection) => write!(
-                formatter,
-                "model value selection {selection:?}: expected Nominal, Lower, Upper, or Median"
-            ),
+            _ => self.fmt_access_error(f),
+        }
+    }
+
+    fn fmt_access_error(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
             Self::Value {
                 id,
                 found,
                 expected,
-            } => write!(
-                formatter,
-                "parameter {id:?}: found {found}; expected {expected}"
-            ),
-            Self::Name { name, expected } => {
-                write!(formatter, "parameter name {name:?}: expected {expected}")
-            }
-            Self::Kind { kind, expected } => {
-                write!(formatter, "parameter kind {kind:?}: expected {expected}")
-            }
+            } => write!(f, "parameter {id:?}: found {found}; expected {expected}"),
             Self::ReadOnly { id, name } => write!(
-                formatter,
+                f,
                 "parameter {name:?} ({id:?}): expected an editable parameter"
             ),
             Self::Group {
                 key,
                 found,
                 expected,
-            } => write!(
-                formatter,
-                "group {key:?}: found {found:?}; expected {expected}"
-            ),
-            Self::InUse { id, readers } => write!(
-                formatter,
-                "parameter {id:?} is used by {readers:?}: expected no readers or owning feature"
-            ),
+            } => write!(f, "group {key:?}: found {found:?}; expected {expected}"),
+            _ => unreachable!("handled in Display::fmt"),
         }
     }
 }
