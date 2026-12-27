@@ -65,27 +65,31 @@ impl CopyWindow {
     }
 
     fn shown(&self, assembly: String) -> GuiCopyWindow {
-        let plane = self
-            .plane
-            .as_ref()
-            .map_or_else(String::new, |(n, _)| n.clone());
-        let files = self
-            .outputs
-            .rows
-            .iter()
-            .map(outputs::Output::shown)
-            .collect();
         GuiCopyWindow {
             kind: self.kind,
             draft: self.draft.clone(),
             assembly,
             components: self.rows.iter().map(CopyRow::shown).collect(),
-            plane,
-            files,
+            plane: self.shown_plane(),
+            files: self.shown_files(),
             can_increment: self.outputs.can_increment,
             can_continue: self.can_continue(),
             refusal: self.outputs.refusal.clone(),
         }
+    }
+
+    fn shown_plane(&self) -> String {
+        self.plane
+            .as_ref()
+            .map_or_else(String::new, |(n, _)| n.clone())
+    }
+
+    fn shown_files(&self) -> Vec<oblikovati_gui::GuiCopyFile> {
+        self.outputs
+            .rows
+            .iter()
+            .map(outputs::Output::shown)
+            .collect()
     }
 }
 
@@ -234,20 +238,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn copy_row(&mut self, id: u64, item: &str) -> Result<CopyRow, String> {
-        let window = self
-            .frame
-            .copies
-            .as_ref()
-            .ok_or("Copy Components: expected an open window")?;
-        let reuses = window.draft.reuses_standard;
+        let reuses = self.copy_reuses_standard()?;
         let placement = self.placed_component(id)?;
         let name = placement.name.clone();
         let document = self.loaded_component_document(id, &name)?;
-        let outline = preview_lines(
-            self.workspace
-                .item_outline(item)
-                .map_err(|c| c.to_string())?,
-        );
+        let raw_outline = self
+            .workspace
+            .item_outline(item)
+            .map_err(|c| c.to_string())?;
         let is_standard = self.is_in_library(document);
         Ok(CopyRow {
             id,
@@ -255,9 +253,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             status: first_status(is_standard, reuses),
             document,
             placement,
-            outline,
+            outline: preview_lines(raw_outline),
             is_standard,
         })
+    }
+
+    fn copy_reuses_standard(&self) -> Result<bool, String> {
+        let window = self
+            .frame
+            .copies
+            .as_ref()
+            .ok_or("Copy Components: expected an open window")?;
+        Ok(window.draft.reuses_standard)
     }
 
     fn loaded_component_document(&self, id: u64, name: &str) -> Result<DocumentId, String> {

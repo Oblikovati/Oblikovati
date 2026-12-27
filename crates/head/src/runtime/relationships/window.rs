@@ -310,25 +310,33 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         side: &GuiRelationshipSide,
     ) -> Result<Option<&'static str>, String> {
-        let draft = self
-            .frame
-            .relationship
-            .as_ref()
-            .filter(|w| w.editing.is_none());
-        let Some(draft) = draft.and_then(|w| w.draft.as_ref()) else {
+        let Some((kind, active, first)) = self.active_joint_draft_state() else {
             return Ok(None);
         };
-        let GuiConstraintKind::Joint(kind) = draft.kind else {
-            return Ok(None);
-        };
-        if draft.active == 0 {
+        if active == 0 {
             let asks = kind != GuiJointKind::Automatic && side.component != 0;
             let grounded = asks && self.placed_component(side.component)?.grounded;
             return Ok(grounded.then_some(GROUNDED));
         }
-        let first = draft.sides[0].first().map(|f| f.component);
         let joined = first.is_some_and(|f| self.has_joint_between([f, side.component]));
         Ok(joined.then_some(JOINED))
+    }
+
+    fn active_joint_draft_state(&self) -> Option<(GuiJointKind, usize, Option<u64>)> {
+        let draft = self
+            .frame
+            .relationship
+            .as_ref()
+            .filter(|w| w.editing.is_none())
+            .and_then(|w| w.draft.as_ref())?;
+        let GuiConstraintKind::Joint(kind) = draft.kind else {
+            return None;
+        };
+        Some((
+            kind,
+            draft.active,
+            draft.sides[0].first().map(|f| f.component),
+        ))
     }
 
     fn has_joint_between(&self, [a, b]: [u64; 2]) -> bool {

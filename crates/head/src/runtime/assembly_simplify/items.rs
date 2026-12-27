@@ -66,11 +66,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         assembly: DocumentId,
     ) -> Result<Vec<SourcePart>, String> {
+        let parts = self.visible_source_parts(assembly)?;
+        if parts.is_empty() {
+            return Err(
+                "Simplify: expected an assembly with a visible solid part, got none".into(),
+            );
+        }
+        Ok(parts)
+    }
+
+    fn visible_source_parts(&mut self, assembly: DocumentId) -> Result<Vec<SourcePart>, String> {
         let evaluated = self
             .workspace
             .evaluate_assembly(assembly)
             .map_err(|cause| cause.to_string())?;
-        let parts: Vec<_> = evaluated
+        Ok(evaluated
             .occurrences()
             .iter()
             .filter(|it| !it.hidden && !it.bodies.is_empty())
@@ -82,13 +92,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     it.world_transform,
                 )
             })
-            .collect();
-        if parts.is_empty() {
-            return Err(
-                "Simplify: expected an assembly with a visible solid part, got none".into(),
-            );
-        }
-        Ok(parts)
+            .collect())
     }
 
     fn source_part_from_occurrence(

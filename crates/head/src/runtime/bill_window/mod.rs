@@ -61,10 +61,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let done = match action {
             GuiBillAction::DismissNotice => return,
             GuiBillAction::Close => return self.close_bill(),
-            GuiBillAction::Show(view) => {
-                window.view = *view;
-                return;
-            }
+            GuiBillAction::Show(view) => return window.view = *view,
             GuiBillAction::Change(change) => self.change_bill(assembly, change),
             GuiBillAction::Export(export) => self.export_bill(assembly, export),
             GuiBillAction::SaveCustomization(path) => self.save_bill_settings(assembly, path),

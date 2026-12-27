@@ -32,20 +32,24 @@ pub(in crate::runtime) fn contents(
     refuse_template(&options.template)?;
     let name = sheet_name(&options.table_name)?;
     let start = cell_place(&options.starting_cell)?;
-    let sheet = sheet(lines, start, options)?;
+    let sheet_xml = sheet(lines, start, options)?;
+    package(&workbook_parts(main_type, name, sheet_xml))
+}
+
+fn workbook_parts(main_type: &str, name: &str, sheet_xml: String) -> [(&'static str, String); 6] {
     let main = links(&[("officeDocument", "xl/workbook.xml")]);
     let parts = links(&[
         ("worksheet", "worksheets/sheet1.xml"),
         ("styles", "styles.xml"),
     ]);
-    package(&[
+    [
         ("[Content_Types].xml", content_types(main_type)),
         ("_rels/.rels", main),
         ("xl/workbook.xml", workbook(name)),
         ("xl/_rels/workbook.xml.rels", parts),
         ("xl/styles.xml", styles()),
-        ("xl/worksheets/sheet1.xml", sheet),
-    ])
+        ("xl/worksheets/sheet1.xml", sheet_xml),
+    ]
 }
 
 fn refuse_template(template: &str) -> Result<(), String> {
@@ -112,25 +116,33 @@ fn sheet(
     start: [usize; 2],
     options: &GuiBillExportOptions,
 ) -> Result<String, String> {
-    let [column, row] = start;
-    let end = [column + lines[0].len(), row + lines.len()];
-    if end[0] > LIMITS[0] || end[1] > LIMITS[1] {
-        let start = &options.starting_cell;
-        return Err(format!(
-            "Export starting cell {start:?}: expected a cell that leaves space for {} rows",
-            lines.len()
-        ));
-    }
-    let rows = lines.iter().enumerate();
-    let rows = rows.map(|(index, cells)| sheet_row(cells, index, start, options));
-    let rows: String = rows.collect();
-    let widths = match options.fits_columns {
-        true => widths(lines, column),
-        false => String::new(),
-    };
+    check_sheet_bounds(lines, start, &options.starting_cell)?;
+    let rows: String = lines
+        .iter()
+        .enumerate()
+        .map(|(index, cells)| sheet_row(cells, index, start, options))
+        .collect();
+    let widths = options
+        .fits_columns
+        .then(|| widths(lines, start[0]))
+        .unwrap_or_default();
     Ok(format!(
         r#"{HEAD}<worksheet xmlns="{MAIN}">{widths}<sheetData>{rows}</sheetData></worksheet>"#
     ))
+}
+
+fn check_sheet_bounds(
+    lines: &[Vec<&str>],
+    [column, row]: [usize; 2],
+    starting_cell: &str,
+) -> Result<(), String> {
+    if column + lines[0].len() > LIMITS[0] || row + lines.len() > LIMITS[1] {
+        return Err(format!(
+            "Export starting cell {starting_cell:?}: expected a cell that leaves space for {} rows",
+            lines.len()
+        ));
+    }
+    Ok(())
 }
 
 /// The line at `index`. The title and the names of the columns have the style of a head.
