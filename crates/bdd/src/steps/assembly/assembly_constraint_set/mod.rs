@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `features/assembly/assembly-constraint-set` (#4302).
 
+mod mate_boxes;
 mod steps_given;
 mod steps_then;
 mod steps_when;
