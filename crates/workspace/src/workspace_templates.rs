@@ -2,6 +2,7 @@
 //! The template files of the active project, and new documents from them (#4439).
 
 use crate::{
+    component_paths::follow_folder,
     derived_sources::attach_derived_sources,
     session::{DocumentSession, OpenDocument, PresentationDocument},
     types::WorkspaceError,
@@ -214,6 +215,9 @@ impl<F: DocumentFiles> Workspace<F> {
     ) -> Result<DocumentId, WorkspaceError> {
         let (path, bytes) = self.read_canonical(template)?;
         let mut package = template_package(&path, &bytes)?;
+        if let Some(folder) = path.parent() {
+            follow_folder(&mut package, folder, &mut self.files);
+        }
         package.manifest_mut().display_name = name.to_owned();
         package.root_mut().insert("displayName".into(), name.into());
         let identity = FileIdentity::new(version, guids);

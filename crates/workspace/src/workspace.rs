@@ -7,7 +7,7 @@ use crate::{
     derived_sources::attach_derived_sources,
     derived_tables::link_name,
     session::SaveWarning,
-    workspace_io::{SaveEncodeContext, commit_bytes, decode_document, encode_for_save},
+    workspace_io::{SaveEncodeContext, commit_bytes, encode_for_save},
     workspace_state::{WorkspaceState, save_as_display_name},
 };
 use oblikovati_api::types::NewFileMetadata;
@@ -85,9 +85,7 @@ impl<F: DocumentFiles> Workspace<F> {
             return Ok(id);
         }
         let id = self.state.allocate_document_id()?;
-        let undo = self.state.preferences.options.undo_depth;
-        let (mut session, camera) =
-            decode_document(id, &bytes, canonical.clone(), version, guids, undo)?;
+        let (mut session, camera) = self.decode_file(id, (&canonical, &bytes), version, guids)?;
         if let Some(part) = session.as_part_mut() {
             let files = &mut self.files;
             part.sync_derived_in_place(|part| attach_derived_sources(part, &canonical, files));
@@ -163,9 +161,11 @@ impl<F: DocumentFiles> Workspace<F> {
         let express = self.state.refresh_express_view(id);
         let (views, mut warnings) = self.views_for_save((id, destination), version, guids)?;
         let (cam, proj) = self.state.camera_for_document(id);
+        let references = self.component_references(id, destination)?;
         let ctx = SaveEncodeContext {
             display_name_override,
             copy,
+            references,
             version,
             guids,
             views: views.as_ref(),
