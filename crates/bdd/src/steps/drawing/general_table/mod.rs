@@ -19,6 +19,7 @@ use crate::{
         helpers::{right_click_until_widget, sheet_mm_to_screen},
         state_polling::{poll_state, poll_state_until},
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use std::time::Duration;
@@ -208,12 +209,12 @@ pub(super) fn open_table_editor_live(world: &mut BddWorld) {
         world
             .double_click_at(pos)
             .expect("double-click table on live sheet");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
-        while std::time::Instant::now() < deadline {
-            if world.find_widget(TABLE_EDITOR_DIALOG).is_ok() {
-                return;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(50));
+        if wait_for(Duration::from_millis(600), || {
+            world.find_widget(TABLE_EDITOR_DIALOG).ok()
+        })
+        .is_some()
+        {
+            return;
         }
     }
     let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);

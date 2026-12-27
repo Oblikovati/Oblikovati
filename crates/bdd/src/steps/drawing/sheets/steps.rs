@@ -18,9 +18,11 @@ use crate::{
         shared_ui::escape_dismiss_target_from_nodes,
     },
     steps::expect,
+    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use std::time::Duration;
 
 const KEYSYM_PAGE_UP: u32 = 0xFF55;
 const KEYSYM_PAGE_DOWN: u32 = 0xFF56;
@@ -215,18 +217,11 @@ fn focus_main_window(world: &mut BddWorld) {
 
 #[then("the second sheet becomes active")]
 fn then_second_sheet_becomes_active(world: &mut BddWorld) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-    loop {
+    let active = wait_for(Duration::from_secs(2), || {
         let sheets = list_sheets(world);
-        if sheets.len() >= 2 && sheets[1].active {
-            return;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "expected second sheet active"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
+        (sheets.len() >= 2 && sheets[1].active).then_some(())
+    });
+    assert!(active.is_some(), "expected second sheet active");
 }
 
 #[when("I press Control and Page Up")]

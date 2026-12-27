@@ -95,6 +95,31 @@ pub fn wait_for<T>(timeout: Duration, mut probe: impl FnMut() -> Option<T>) -> O
     }
 }
 
+/// Poll `read` until `done` accepts the value or `timeout` elapses, returning the last read.
+///
+/// Always calls `read` at least once so callers can assert on the final observed state.
+///
+/// # Example
+/// ```
+/// use std::time::Duration;
+/// let v = oblikovati_bdd::wait::wait_until_or_last(Duration::ZERO, || 7, |&n| n == 7);
+/// assert_eq!(v, 7);
+/// ```
+pub fn wait_until_or_last<T>(
+    timeout: Duration,
+    mut read: impl FnMut() -> T,
+    mut done: impl FnMut(&T) -> bool,
+) -> T {
+    let mut patience = Patience::new(timeout);
+    loop {
+        let value = read();
+        if done(&value) || patience.is_over() {
+            return value;
+        }
+        std::thread::sleep(LIVE_POLL_INTERVAL);
+    }
+}
+
 /// Pump at most `max_frames` iterations until `predicate()` returns `Ok(true)`.
 pub fn pump_until<S, P>(
     label: impl Into<String>,

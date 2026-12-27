@@ -20,10 +20,12 @@ use crate::{
         expect,
         shell::shared::click_control,
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use oblikovati_api::wire::DrawingDimensionInfo;
+use std::time::Duration;
 
 const THREE_BODIES_FIXTURE: &str = "fixtures/cad/combine/three-bodies.opd";
 
@@ -238,14 +240,10 @@ fn when_choose_ok(world: &mut BddWorld) {
 }
 
 fn edit_dimension_remains_open(world: &BddWorld) -> bool {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(300);
-    while std::time::Instant::now() < deadline {
-        if world.find_widget("Edit Dimension").is_err() {
-            return false;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
-    true
+    wait_for(Duration::from_millis(300), || {
+        world.find_widget("Edit Dimension").is_err().then_some(())
+    })
+    .is_none()
 }
 
 #[then("the dialog closes and the selected annotation retains the parentheses")]

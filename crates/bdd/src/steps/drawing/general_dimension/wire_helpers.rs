@@ -10,10 +10,12 @@ use crate::steps::drawing::{
     },
     state_polling::poll_state,
 };
+use crate::wait::wait_for;
 use crate::world::BddWorld;
 use oblikovati_api::wire::{
     AddLinearDimensionArgs, AddRadialDimensionArgs, DeleteDimensionArgs, ViewCurvesArgs,
 };
+use std::time::Duration;
 
 pub(super) const LINEAR_DIM_TEXT_MM: [f64; 2] = [120.0, 55.0];
 
@@ -127,12 +129,12 @@ pub(super) fn click_checkbox_live(world: &mut BddWorld, name: &str) {
 pub(super) fn double_click_until_dialog(world: &mut BddWorld, pos: [i16; 2], dialog: &str) {
     for _ in 0..4 {
         world.double_click_at(pos).expect("double-click dimension");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
-        while std::time::Instant::now() < deadline {
-            if world.find_widget(dialog).is_ok() {
-                return;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(50));
+        if wait_for(Duration::from_millis(600), || {
+            world.find_widget(dialog).ok()
+        })
+        .is_some()
+        {
+            return;
         }
     }
     let _ = wait_for_widget(world, dialog);
