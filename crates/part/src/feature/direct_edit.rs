@@ -267,62 +267,69 @@ pub fn validate_scale_factor(value: f64, label: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn validate_operation(op: &DirectEditOperation) -> Result<(), String> {
-    if op.name.trim().is_empty() || op.name.contains('\0') {
+fn validate_scale_op(
+    mode: DirectEditScaleMode,
+    uniform: f64,
+    factors: [f64; 3],
+    base: Option<[f64; 3]>,
+) -> Result<(), String> {
+    validate_scale_factor(uniform, "uniform")?;
+    base.map_or(Ok(()), |b| require_finite3(b, "scale base"))?;
+    if mode == DirectEditScaleMode::NonUniform {
+        validate_scale_factor(factors[0], "X")?;
+        validate_scale_factor(factors[1], "Y")?;
+        validate_scale_factor(factors[2], "Z")?;
+    }
+    Ok(())
+}
+
+fn validate_rotate_op(origin: [f64; 3], axis: [f64; 3], angle_deg: f64) -> Result<(), String> {
+    require_finite3(origin, "rotate origin")?;
+    require_finite3(axis, "rotate axis")?;
+    if axis.iter().all(|c| *c == 0.0) {
         return Err(format!(
-            "direct edit operation name {:?}: expected a non-empty name without NUL",
-            op.name
+            "direct edit rotate axis {axis:?}: expected a nonzero axis"
         ));
     }
-    match &op.kind {
-        DirectEditOperationKind::Move { translation, .. } => {
-            require_finite3(*translation, "move translation")
-        }
-        DirectEditOperationKind::Size { offset, .. } => {
-            if !offset.is_finite() {
-                return Err(format!(
-                    "direct edit size offset {offset:?}: expected a finite offset"
-                ));
-            }
-            Ok(())
-        }
-        DirectEditOperationKind::Scale {
+    if !angle_deg.is_finite() {
+        return Err(format!(
+            "direct edit rotate angle {angle_deg:?}: expected a finite angle"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_operation_kind(kind: &DirectEditOperationKind) -> Result<(), String> {
+    use DirectEditOperationKind as K;
+    match kind {
+        K::Move { translation, .. } => require_finite3(*translation, "move translation"),
+        K::Size { offset, .. } if !offset.is_finite() => Err(format!(
+            "direct edit size offset {offset:?}: expected a finite offset"
+        )),
+        K::Size { .. } | K::Delete { .. } => Ok(()),
+        K::Scale {
             mode,
             uniform,
             factors,
             base,
-        } => {
-            validate_scale_factor(*uniform, "uniform")?;
-            base.map_or(Ok(()), |base| require_finite3(base, "scale base"))?;
-            if *mode == DirectEditScaleMode::NonUniform {
-                validate_scale_factor(factors[0], "X")?;
-                validate_scale_factor(factors[1], "Y")?;
-                validate_scale_factor(factors[2], "Z")?;
-            }
-            Ok(())
-        }
-        DirectEditOperationKind::Rotate {
+        } => validate_scale_op(*mode, *uniform, *factors, *base),
+        K::Rotate {
             origin,
             axis,
             angle_deg,
             ..
-        } => {
-            require_finite3(*origin, "rotate origin")?;
-            require_finite3(*axis, "rotate axis")?;
-            if axis.iter().all(|c| *c == 0.0) {
-                return Err(format!(
-                    "direct edit rotate axis {axis:?}: expected a nonzero axis"
-                ));
-            }
-            if !angle_deg.is_finite() {
-                return Err(format!(
-                    "direct edit rotate angle {angle_deg:?}: expected a finite angle"
-                ));
-            }
-            Ok(())
-        }
-        DirectEditOperationKind::Delete { .. } => Ok(()),
+        } => validate_rotate_op(*origin, *axis, *angle_deg),
     }
+}
+
+fn validate_operation(op: &DirectEditOperation) -> Result<(), String> {
+    if op.name.trim().is_empty() || op.name.contains('\0') {
+        let name = &op.name;
+        return Err(format!(
+            "direct edit operation name {name:?}: expected a non-empty name without NUL"
+        ));
+    }
+    validate_operation_kind(&op.kind)
 }
 
 fn require_finite3(values: [f64; 3], label: &str) -> Result<(), String> {
@@ -342,73 +349,89 @@ fn same_f64_3(a: [f64; 3], b: [f64; 3]) -> bool {
     same_f64(a[0], b[0]) && same_f64(a[1], b[1]) && same_f64(a[2], b[2])
 }
 
-fn same_operation_kind(a: &DirectEditOperationKind, b: &DirectEditOperationKind) -> bool {
+fn same_move_or_scale(a: &DirectEditOperationKind, b: &DirectEditOperationKind) -> bool {
+    use DirectEditOperationKind as K;
     match (a, b) {
         (
-            DirectEditOperationKind::Move {
+            K::Move {
                 filter: f1,
                 faces: fa1,
                 translation: t1,
             },
-            DirectEditOperationKind::Move {
+            K::Move {
                 filter: f2,
                 faces: fa2,
                 translation: t2,
             },
         ) => f1 == f2 && fa1 == fa2 && same_f64_3(*t1, *t2),
         (
-            DirectEditOperationKind::Size {
-                faces: fa1,
-                offset: o1,
-            },
-            DirectEditOperationKind::Size {
-                faces: fa2,
-                offset: o2,
-            },
-        ) => fa1 == fa2 && same_f64(*o1, *o2),
-        (
-            DirectEditOperationKind::Scale {
+            K::Scale {
                 mode: m1,
                 uniform: u1,
                 factors: f1,
                 base: b1,
             },
-            DirectEditOperationKind::Scale {
+            K::Scale {
                 mode: m2,
                 uniform: u2,
                 factors: f2,
                 base: b2,
             },
         ) => m1 == m2 && same_f64(*u1, *u2) && same_f64_3(*f1, *f2) && b1 == b2,
-        (
-            DirectEditOperationKind::Rotate {
-                filter: f1,
-                faces: fa1,
-                coordinate: c1,
-                origin: o1,
-                axis: a1,
-                angle_deg: d1,
-            },
-            DirectEditOperationKind::Rotate {
-                filter: f2,
-                faces: fa2,
-                coordinate: c2,
-                origin: o2,
-                axis: a2,
-                angle_deg: d2,
-            },
-        ) => {
-            f1 == f2
-                && fa1 == fa2
-                && c1 == c2
-                && same_f64_3(*o1, *o2)
-                && same_f64_3(*a1, *a2)
-                && same_f64(*d1, *d2)
+        _ => false,
+    }
+}
+
+fn same_rotate_kind(a: &DirectEditOperationKind, b: &DirectEditOperationKind) -> bool {
+    use DirectEditOperationKind::Rotate as R;
+    let R {
+        filter: f1,
+        faces: fa1,
+        coordinate: c1,
+        origin: o1,
+        axis: a1,
+        angle_deg: d1,
+    } = a
+    else {
+        return false;
+    };
+    let R {
+        filter: f2,
+        faces: fa2,
+        coordinate: c2,
+        origin: o2,
+        axis: a2,
+        angle_deg: d2,
+    } = b
+    else {
+        return false;
+    };
+    f1 == f2
+        && fa1 == fa2
+        && c1 == c2
+        && same_f64_3(*o1, *o2)
+        && same_f64_3(*a1, *a2)
+        && same_f64(*d1, *d2)
+}
+
+fn same_operation_kind(a: &DirectEditOperationKind, b: &DirectEditOperationKind) -> bool {
+    use DirectEditOperationKind as K;
+    match (a, b) {
+        (K::Move { .. }, K::Move { .. }) | (K::Scale { .. }, K::Scale { .. }) => {
+            same_move_or_scale(a, b)
         }
         (
-            DirectEditOperationKind::Delete { faces: fa1 },
-            DirectEditOperationKind::Delete { faces: fa2 },
-        ) => fa1 == fa2,
+            K::Size {
+                faces: fa1,
+                offset: o1,
+            },
+            K::Size {
+                faces: fa2,
+                offset: o2,
+            },
+        ) => fa1 == fa2 && same_f64(*o1, *o2),
+        (K::Rotate { .. }, K::Rotate { .. }) => same_rotate_kind(a, b),
+        (K::Delete { faces: fa1 }, K::Delete { faces: fa2 }) => fa1 == fa2,
         _ => false,
     }
 }

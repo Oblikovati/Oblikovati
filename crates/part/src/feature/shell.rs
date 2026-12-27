@@ -144,6 +144,32 @@ impl ShellDefinition {
         )
     }
 
+    fn build_validated(mut recipe: ShellRecipe) -> Result<Self, String> {
+        use super::fillet::{reference_identity, validate_radius_source, validate_topology_keys};
+        validate_shell_options(recipe.options)?;
+        let (doc, body_source) = reference_identity(&recipe.body, 4, "shell")?;
+        validate_radius_source(recipe.thickness, "shell thickness")?;
+        let (openings, open_srcs) = validate_topology_keys(
+            doc,
+            body_source,
+            recipe.openings,
+            1,
+            "opening face",
+            "shell",
+        )?;
+        let (face_thicknesses, ov_srcs) =
+            validate_overrides(doc, body_source, &openings, recipe.face_thicknesses)?;
+        let sources: BTreeSet<_> = open_srcs.into_iter().chain(ov_srcs).collect();
+        recipe.openings = openings;
+        recipe.face_thicknesses = face_thicknesses;
+        recipe.version = if recipe.options.is_default() { 1 } else { 2 };
+        Ok(Self {
+            recipe,
+            body_source,
+            sources: sources.into_iter().collect(),
+        })
+    }
+
     /// Validate named inputs with extended v2 Shell options.
     pub fn new_with_options(
         body: Vec<u8>,
@@ -153,41 +179,14 @@ impl ShellDefinition {
         face_thicknesses: Vec<ShellFaceThickness>,
         options: ShellOptions,
     ) -> Result<Self, String> {
-        if !options.approximation_percent.is_finite() || options.approximation_percent <= 0.0 {
-            return Err(format!(
-                "shell approximation percent {}: expected a finite positive value",
-                options.approximation_percent
-            ));
-        }
-        let (document, body_source) = super::fillet::reference_identity(&body, 4, "shell")?;
-        super::fillet::validate_radius_source(thickness, "shell thickness")?;
-        let (openings, opening_sources) = super::fillet::validate_topology_keys(
-            document,
-            body_source,
+        Self::build_validated(ShellRecipe {
+            version: 2,
+            body,
             openings,
-            1,
-            "opening face",
-            "shell",
-        )?;
-        let (face_thicknesses, override_sources) =
-            validate_overrides(document, body_source, &openings, face_thicknesses)?;
-        let sources = opening_sources
-            .into_iter()
-            .chain(override_sources)
-            .collect::<BTreeSet<_>>();
-        let version = if options.is_default() { 1 } else { 2 };
-        Ok(Self {
-            recipe: ShellRecipe {
-                version,
-                body,
-                openings,
-                thickness,
-                direction,
-                face_thicknesses,
-                options,
-            },
-            body_source,
-            sources: sources.into_iter().collect(),
+            thickness,
+            direction,
+            face_thicknesses,
+            options,
         })
     }
 
@@ -203,31 +202,21 @@ impl ShellDefinition {
 
     /// Validate a saved recipe; for example, `ShellDefinition::from_recipe(&saved)`.
     pub fn from_recipe(recipe: &ShellRecipe) -> Result<Self, String> {
-        match recipe.version {
-            1 => {
-                if !recipe.options.is_default() {
-                    return Err("shell recipe version 1: unexpected v2 options".into());
-                }
-                Self::new(
-                    recipe.body.clone(),
-                    recipe.openings.clone(),
-                    recipe.thickness,
-                    recipe.direction,
-                    recipe.face_thicknesses.clone(),
-                )
+        let options = match recipe.version {
+            1 if !recipe.options.is_default() => {
+                return Err("shell recipe version 1: unexpected v2 options".into());
             }
-            2 => Self::new_with_options(
-                recipe.body.clone(),
-                recipe.openings.clone(),
-                recipe.thickness,
-                recipe.direction,
-                recipe.face_thicknesses.clone(),
-                recipe.options,
-            ),
-            other => Err(format!(
-                "shell recipe version {other}: expected version 1 or 2"
-            )),
-        }
+            1 => ShellOptions::default(),
+            2 => recipe.options,
+            other => {
+                return Err(format!(
+                    "shell recipe version {other}: expected version 1 or 2"
+                ));
+            }
+        };
+        let mut copy = recipe.clone();
+        copy.options = options;
+        Self::build_validated(copy)
     }
 
     /// Identify the source body producer; for example, `definition.body_source()`.
@@ -294,28 +283,45 @@ fn positive_thickness(
     Ok(value)
 }
 
+fn validate_shell_options(options: ShellOptions) -> Result<(), String> {
+    if !options.approximation_percent.is_finite() || options.approximation_percent <= 0.0 {
+        let pct = options.approximation_percent;
+        return Err(format!(
+            "shell approximation percent {pct}: expected a finite positive value"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_one_override(
+    document: crate::identity::DocumentGuid,
+    openings: &[Vec<u8>],
+    entry: &ShellFaceThickness,
+    faces: &mut BTreeSet<Vec<u8>>,
+) -> Result<FeatureId, String> {
+    let (owner, source) = super::fillet::reference_identity(&entry.face, 1, "shell override")?;
+    if owner != document || openings.contains(&entry.face) || !faces.insert(entry.face.clone()) {
+        return Err(format!(
+            "shell override face {:?}: expected a unique retained face in document {document:?}",
+            entry.face
+        ));
+    }
+    super::fillet::validate_radius_source(entry.thickness, "shell override thickness")?;
+    Ok(source)
+}
+
 fn validate_overrides(
     document: crate::identity::DocumentGuid,
     body: FeatureId,
     openings: &[Vec<u8>],
-    overrides: Vec<ShellFaceThickness>,
+    mut overrides: Vec<ShellFaceThickness>,
 ) -> Result<(Vec<ShellFaceThickness>, Vec<FeatureId>), String> {
-    let mut faces = BTreeSet::new();
-    let mut sources = BTreeSet::new();
+    let (mut faces, mut sources) = (BTreeSet::new(), BTreeSet::from([body]));
     for entry in &overrides {
-        let (owner, source) = super::fillet::reference_identity(&entry.face, 1, "shell override")?;
-        if owner != document || openings.contains(&entry.face) || !faces.insert(entry.face.clone())
-        {
-            return Err(format!(
-                "shell override face {:?}: expected a unique retained face in document {document:?}",
-                entry.face
-            ));
-        }
-        super::fillet::validate_radius_source(entry.thickness, "shell override thickness")?;
-        sources.insert(source);
+        sources.insert(validate_one_override(
+            document, openings, entry, &mut faces,
+        )?);
     }
-    sources.insert(body);
-    let mut overrides = overrides;
     overrides.sort_by(|left, right| left.face.cmp(&right.face));
     Ok((overrides, sources.into_iter().collect()))
 }

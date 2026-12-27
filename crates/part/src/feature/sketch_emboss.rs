@@ -150,40 +150,48 @@ impl ResolvedSketchEmboss<'_> {
     }
 }
 
+fn validate_emboss_inputs(recipe: &SketchEmbossRecipe) -> Result<(), String> {
+    if recipe.version != 1 {
+        return Err(format!(
+            "emboss recipe version {}: expected 1",
+            recipe.version
+        ));
+    }
+    if recipe.selection.outer.is_empty() != recipe.text.is_some() {
+        let (sel, txt) = (&recipe.selection, recipe.text);
+        return Err(format!(
+            "emboss profile {sel:?} with text {txt:?}: expected a nonempty outer boundary, or a text"
+        ));
+    }
+    recipe
+        .depth
+        .validate_source()
+        .map_err(|c| format!("emboss depth: {c}"))?;
+    recipe
+        .taper
+        .validate_source()
+        .map_err(|c| format!("emboss taper: {c}"))?;
+    validate_emboss_wrap(recipe)
+}
+
+fn validate_emboss_wrap(recipe: &SketchEmbossRecipe) -> Result<(), String> {
+    if !recipe.wrap_to_face {
+        return Ok(());
+    }
+    if recipe.emboss_type == EmbossType::EmbossEngraveFromPlane {
+        return Err("emboss: Wrap to Face is not supported for Emboss/Engrave from Plane".into());
+    }
+    let face = recipe
+        .wrap_face
+        .as_deref()
+        .ok_or("emboss: Wrap to Face requires a selected face")?;
+    reference_identity(face, 1, "emboss wrap face").map(|_| ())
+}
+
 impl SketchEmbossDefinition {
     /// Validate and construct an Emboss definition from its versioned recipe.
     pub fn from_recipe(recipe: &SketchEmbossRecipe) -> Result<Self, String> {
-        if recipe.version != 1 {
-            return Err(format!(
-                "emboss recipe version {}: expected 1",
-                recipe.version
-            ));
-        }
-        if recipe.selection.outer.is_empty() != recipe.text.is_some() {
-            return Err(format!(
-                "emboss profile {:?} with text {:?}: expected a nonempty outer boundary, or a text",
-                recipe.selection, recipe.text
-            ));
-        }
-        recipe
-            .depth
-            .validate_source()
-            .map_err(|cause| format!("emboss depth: {cause}"))?;
-        recipe
-            .taper
-            .validate_source()
-            .map_err(|cause| format!("emboss taper: {cause}"))?;
-        if recipe.wrap_to_face {
-            if recipe.emboss_type == EmbossType::EmbossEngraveFromPlane {
-                return Err(
-                    "emboss: Wrap to Face is not supported for Emboss/Engrave from Plane".into(),
-                );
-            }
-            let Some(face) = &recipe.wrap_face else {
-                return Err("emboss: Wrap to Face requires a selected face".into());
-            };
-            reference_identity(face, 1, "emboss wrap face")?;
-        }
+        validate_emboss_inputs(recipe)?;
         let (_, target_feature) = reference_identity(&recipe.target_body, 4, "emboss target body")?;
         Ok(Self {
             sketch: recipe.sketch,
@@ -324,18 +332,35 @@ impl SketchEmbossDefinition {
             .require_converged_sketch_with_datums(self.sketch, datums)
             .map_err(|cause| format!("emboss sketch {}: {cause}", self.sketch.0))?;
         let (depth, taper) = self.resolve_scalars(&snapshot.parameters)?;
-        let letters = self.text.map(|text| EmbossLetters::of(sketch.sketch, text));
-        Ok(ResolvedSketchEmboss {
+        let letters = self.resolve_letters(sketch.sketch)?;
+        Ok(self.build_resolved(sketch, letters, depth, taper))
+    }
+
+    fn resolve_letters(&self, sketch: &PlacedSketch) -> Result<Option<Box<EmbossLetters>>, String> {
+        self.text
+            .map(|t| EmbossLetters::of(sketch, t))
+            .transpose()
+            .map(|o| o.map(Box::new))
+    }
+
+    fn build_resolved<'a>(
+        &'a self,
+        sketch: ResolvedDocumentSketch<'a>,
+        letters: Option<Box<EmbossLetters>>,
+        depth: f64,
+        taper: f64,
+    ) -> ResolvedSketchEmboss<'a> {
+        ResolvedSketchEmboss {
             sketch,
             selection: &self.selection,
-            letters: letters.transpose()?.map(Box::new),
+            letters,
             depth,
             emboss_type: self.emboss_type,
             direction_reversed: self.direction_reversed,
             taper,
             wrap_to_face: self.wrap_to_face,
             wrap_face: self.wrap_face.as_deref(),
-        })
+        }
     }
 
     fn resolve_scalars(

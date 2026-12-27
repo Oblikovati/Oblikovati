@@ -447,16 +447,17 @@ impl SketchLoftDefinition {
         datums: &WorkGeometryEvaluation,
     ) -> Result<ResolvedSketchLoft, String> {
         let [first, last] = self.0.sections.circles()?;
+        let sections = [
+            spatial::resolve_section(snapshot, datums, first)?,
+            spatial::resolve_section(snapshot, datums, last)?,
+        ];
         let center_line = self
             .0
             .center_line
             .map(|path| spatial::resolve_center_line(snapshot, datums, path))
             .transpose()?;
         Ok(ResolvedSketchLoft {
-            sections: [
-                spatial::resolve_section(snapshot, datums, first)?,
-                spatial::resolve_section(snapshot, datums, last)?,
-            ],
+            sections,
             output: self.0.output,
             center_line,
             placed: self.0.placed,

@@ -117,6 +117,81 @@ pub struct SketchCoilDefinition {
     boolean_target: Option<(RevolveBooleanRecipe, FeatureId)>,
 }
 
+fn validate_opt_length(val: Option<DatumLength>, label: &str) -> Result<(), String> {
+    match val {
+        Some(len) => len.validate_source().map_err(|c| format!("{label}: {c}")),
+        None => Ok(()),
+    }
+}
+
+fn validate_coil_scalars(recipe: &SketchCoilRecipe) -> Result<(), String> {
+    validate_opt_length(recipe.pitch, "coil pitch")?;
+    validate_opt_length(recipe.height, "coil height")?;
+    if let Some(revs) = recipe.revolutions
+        && (!revs.is_finite() || revs <= 0.0)
+    {
+        return Err(format!(
+            "coil revolutions {revs}: expected a positive finite turn count"
+        ));
+    }
+    recipe
+        .taper
+        .validate_source()
+        .map_err(|c| format!("coil taper: {c}"))?;
+    recipe
+        .start_end
+        .map_or(Ok(()), CoilEndTreatment::validate)?;
+    recipe.end_end.map_or(Ok(()), CoilEndTreatment::validate)
+}
+
+fn validate_coil_method(recipe: &SketchCoilRecipe) -> Result<(), String> {
+    match recipe.method {
+        CoilMethod::PitchAndRevolution | CoilMethod::Spiral
+            if recipe.pitch.is_none() || recipe.revolutions.is_none() =>
+        {
+            Err("coil: expected pitch and revolutions".into())
+        }
+        CoilMethod::RevolutionAndHeight
+            if recipe.revolutions.is_none() || recipe.height.is_none() =>
+        {
+            Err("coil: expected revolutions and height".into())
+        }
+        CoilMethod::PitchAndHeight if recipe.pitch.is_none() || recipe.height.is_none() => {
+            Err("coil: expected pitch and height".into())
+        }
+        _ => Ok(()),
+    }
+}
+
+fn validate_coil_boolean(
+    target: Option<&RevolveBooleanRecipe>,
+) -> Result<Option<(RevolveBooleanRecipe, FeatureId)>, String> {
+    target
+        .map(|t| reference_identity(&t.key, 4, "coil Boolean target").map(|(_, s)| (t.clone(), s)))
+        .transpose()
+}
+
+fn coil_from_validated(
+    recipe: &SketchCoilRecipe,
+    boolean_target: Option<(RevolveBooleanRecipe, FeatureId)>,
+) -> SketchCoilDefinition {
+    SketchCoilDefinition {
+        sketch: recipe.sketch,
+        selection: recipe.selection.clone(),
+        axis: recipe.axis,
+        axis_reversed: recipe.axis_reversed,
+        method: recipe.method,
+        pitch: recipe.pitch,
+        revolutions: recipe.revolutions,
+        height: recipe.height,
+        taper: recipe.taper,
+        handedness: recipe.handedness,
+        start_end: recipe.start_end,
+        end_end: recipe.end_end,
+        boolean_target,
+    }
+}
+
 impl SketchCoilDefinition {
     /// Construct and validate a Coil definition from its recipe.
     pub fn from_recipe(recipe: &SketchCoilRecipe) -> Result<Self, String> {
@@ -129,73 +204,10 @@ impl SketchCoilDefinition {
         if recipe.selection.outer.is_empty() {
             return Err("coil profile: expected a nonempty outer boundary".into());
         }
-        if let Some(pitch) = recipe.pitch {
-            pitch
-                .validate_source()
-                .map_err(|cause| format!("coil pitch: {cause}"))?;
-        }
-        if let Some(height) = recipe.height {
-            height
-                .validate_source()
-                .map_err(|cause| format!("coil height: {cause}"))?;
-        }
-        if let Some(revs) = recipe.revolutions
-            && (!revs.is_finite() || revs <= 0.0)
-        {
-            return Err(format!(
-                "coil revolutions {revs}: expected a positive finite turn count"
-            ));
-        }
-        recipe
-            .taper
-            .validate_source()
-            .map_err(|cause| format!("coil taper: {cause}"))?;
-        if let Some(end) = recipe.start_end {
-            end.validate()?;
-        }
-        if let Some(end) = recipe.end_end {
-            end.validate()?;
-        }
-        match recipe.method {
-            CoilMethod::PitchAndRevolution | CoilMethod::Spiral => {
-                if recipe.pitch.is_none() || recipe.revolutions.is_none() {
-                    return Err("coil: expected pitch and revolutions".into());
-                }
-            }
-            CoilMethod::RevolutionAndHeight => {
-                if recipe.revolutions.is_none() || recipe.height.is_none() {
-                    return Err("coil: expected revolutions and height".into());
-                }
-            }
-            CoilMethod::PitchAndHeight => {
-                if recipe.pitch.is_none() || recipe.height.is_none() {
-                    return Err("coil: expected pitch and height".into());
-                }
-            }
-        }
-        let boolean_target = recipe
-            .boolean_target
-            .as_ref()
-            .map(|target| {
-                let (_, source) = reference_identity(&target.key, 4, "coil Boolean target")?;
-                Ok::<_, String>((target.clone(), source))
-            })
-            .transpose()?;
-        Ok(Self {
-            sketch: recipe.sketch,
-            selection: recipe.selection.clone(),
-            axis: recipe.axis,
-            axis_reversed: recipe.axis_reversed,
-            method: recipe.method,
-            pitch: recipe.pitch,
-            revolutions: recipe.revolutions,
-            height: recipe.height,
-            taper: recipe.taper,
-            handedness: recipe.handedness,
-            start_end: recipe.start_end,
-            end_end: recipe.end_end,
-            boolean_target,
-        })
+        validate_coil_scalars(recipe)?;
+        validate_coil_method(recipe)?;
+        let boolean_target = validate_coil_boolean(recipe.boolean_target.as_ref())?;
+        Ok(coil_from_validated(recipe, boolean_target))
     }
 
     /// Capture the exact versioned recipe.
@@ -285,29 +297,33 @@ impl SketchCoilDefinition {
             .map(|(recipe, source)| (recipe.operation, recipe.key.as_slice(), *source))
     }
 
+    fn param_reads(&self) -> Vec<FeatureReadKey> {
+        let mut keys: Vec<_> = [
+            self.pitch.and_then(DatumLength::parameter),
+            self.height.and_then(DatumLength::parameter),
+            self.taper.parameter_id(),
+        ]
+        .into_iter()
+        .flatten()
+        .map(FeatureReadKey::Parameter)
+        .collect();
+        for end in [self.start_end, self.end_end].into_iter().flatten() {
+            let ids = [
+                end.flat_angle.parameter_id(),
+                end.transition_angle.parameter_id(),
+            ];
+            keys.extend(ids.into_iter().flatten().map(FeatureReadKey::Parameter));
+        }
+        keys
+    }
+
     /// Direct sketch, axis feature, target body, and scalar parameter dependencies.
     pub fn source_reads(&self) -> FeatureReadFootprint {
         let mut keys = vec![FeatureReadKey::Sketch(self.sketch.0)];
         if let CoilAxisSource::WorkAxis(WorkAxisReference::Feature(id)) = self.axis {
             keys.push(FeatureReadKey::Feature(id));
         }
-        if let Some(p) = self.pitch.and_then(DatumLength::parameter) {
-            keys.push(FeatureReadKey::Parameter(p));
-        }
-        if let Some(h) = self.height.and_then(DatumLength::parameter) {
-            keys.push(FeatureReadKey::Parameter(h));
-        }
-        if let Some(p) = self.taper.parameter_id() {
-            keys.push(FeatureReadKey::Parameter(p));
-        }
-        for end in [self.start_end, self.end_end].into_iter().flatten() {
-            if let Some(p) = end.flat_angle.parameter_id() {
-                keys.push(FeatureReadKey::Parameter(p));
-            }
-            if let Some(p) = end.transition_angle.parameter_id() {
-                keys.push(FeatureReadKey::Parameter(p));
-            }
-        }
+        keys.extend(self.param_reads());
         if let Some((_, _, source)) = self.boolean_target() {
             keys.push(FeatureReadKey::Feature(source));
         }
@@ -316,35 +332,33 @@ impl SketchCoilDefinition {
 
     /// Compare exact authored inputs, including exact scalar representation.
     pub fn same_recipe(&self, other: &Self) -> bool {
-        let same_len = |a: Option<DatumLength>, b: Option<DatumLength>| match (a, b) {
-            (Some(x), Some(y)) => x.same_recipe(y),
-            (None, None) => true,
-            _ => false,
-        };
-        let same_end = |a: Option<CoilEndTreatment>, b: Option<CoilEndTreatment>| match (a, b) {
-            (Some(x), Some(y)) => x.same_recipe(y),
-            (None, None) => true,
-            _ => false,
-        };
-        let same_revs = match (self.revolutions, other.revolutions) {
-            (Some(a), Some(b)) => a.to_bits() == b.to_bits(),
-            (None, None) => true,
-            _ => false,
-        };
         self.sketch == other.sketch
             && self.selection == other.selection
             && self.axis == other.axis
             && self.axis_reversed == other.axis_reversed
             && self.method == other.method
-            && same_len(self.pitch, other.pitch)
-            && same_revs
-            && same_len(self.height, other.height)
+            && same_opt_len(self.pitch, other.pitch)
+            && same_opt_f64(self.revolutions, other.revolutions)
+            && same_opt_len(self.height, other.height)
             && self.taper.same_recipe(other.taper)
             && self.handedness == other.handedness
-            && same_end(self.start_end, other.start_end)
-            && same_end(self.end_end, other.end_end)
+            && same_opt_end(self.start_end, other.start_end)
+            && same_opt_end(self.end_end, other.end_end)
             && self.boolean_target == other.boolean_target
     }
+}
+
+fn same_opt_len(a: Option<DatumLength>, b: Option<DatumLength>) -> bool {
+    matches!((a, b), (None, None)) || matches!((a, b), (Some(x), Some(y)) if x.same_recipe(y))
+}
+
+fn same_opt_end(a: Option<CoilEndTreatment>, b: Option<CoilEndTreatment>) -> bool {
+    matches!((a, b), (None, None)) || matches!((a, b), (Some(x), Some(y)) if x.same_recipe(y))
+}
+
+fn same_opt_f64(a: Option<f64>, b: Option<f64>) -> bool {
+    matches!((a, b), (None, None))
+        || matches!((a, b), (Some(x), Some(y)) if x.to_bits() == y.to_bits())
 }
 
 impl PartialEq for SketchCoilDefinition {
