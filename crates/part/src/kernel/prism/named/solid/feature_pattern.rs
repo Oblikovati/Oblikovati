@@ -34,59 +34,60 @@ impl CertifiedNamedSolidEvaluator<'_> {
         if occurrences.is_empty() {
             return Ok(body.clone());
         }
-        let failure = |cause| pattern_failure(feature, cause);
-        let filtered = match boundary {
-            Some(boundary) => {
-                let ids: Vec<_> = sources.iter().map(source_id).collect();
-                self.occurrences_inside(body, &ids, boundary, occurrences)
-                    .map_err(failure)?
-            }
-            None => occurrences.to_vec(),
-        };
-        let body_parent = body
+        let filtered =
+            self.filter_pattern_occurrences(feature, body, &sources, occurrences, boundary)?;
+        let parent = body
             .body_reference_key(self.history, self.document)
             .map_err(PartFeatureFailure::BodyReference)?
             .to_vec();
         let mut current = body.clone();
-        for (source_idx, source) in sources.into_iter().enumerate() {
-            current = match source {
-                PatternFeatureSource::Prism(prism_source) => self.apply_single_prism_pattern(
-                    feature,
-                    &current,
-                    &prism_source,
-                    &filtered,
-                    &body_parent,
-                )?,
-                PatternFeatureSource::Tool(tool_source) => self.apply_tool_source_pattern(
-                    feature,
-                    &current,
-                    *tool_source,
-                    source_idx,
-                    &filtered,
-                    &body_parent,
-                )?,
-                PatternFeatureSource::Chamfer {
-                    source: chamfer_id,
-                    distance,
-                } => self.apply_chamfer_pattern(
-                    feature,
-                    &current,
-                    chamfer_id,
-                    distance,
-                    &filtered,
-                    &body_parent,
-                )?,
-                PatternFeatureSource::SolidBody { source: solid_id } => self
-                    .apply_solid_body_pattern(
-                        feature,
-                        &current,
-                        solid_id,
-                        &filtered,
-                        &body_parent,
-                    )?,
-            };
+        for (idx, source) in sources.into_iter().enumerate() {
+            current =
+                self.apply_pattern_source(feature, &current, source, idx, &filtered, &parent)?;
         }
         self.verify_and_return(body, current)
+    }
+
+    fn filter_pattern_occurrences(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        sources: &[PatternFeatureSource<'_>],
+        occurrences: &[ExtrusionPatternOccurrence],
+        boundary: Option<&ResolvedPatternBoundary>,
+    ) -> Result<Vec<ExtrusionPatternOccurrence>, PartFeatureFailure<EvaluationFailure>> {
+        let Some(boundary) = boundary else {
+            return Ok(occurrences.to_vec());
+        };
+        let ids: Vec<_> = sources.iter().map(source_id).collect();
+        self.occurrences_inside(body, &ids, boundary, occurrences)
+            .map_err(|c| pattern_failure(feature, c))
+    }
+
+    fn apply_pattern_source(
+        &mut self,
+        feature: FeatureId,
+        current: &NamedSolid,
+        source: PatternFeatureSource<'_>,
+        idx: usize,
+        occ: &[ExtrusionPatternOccurrence],
+        parent: &[u8],
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        match source {
+            PatternFeatureSource::Prism(s) => {
+                self.apply_single_prism_pattern(feature, current, &s, occ, parent)
+            }
+            PatternFeatureSource::Tool(s) => {
+                self.apply_tool_source_pattern(feature, current, *s, idx, occ, parent)
+            }
+            PatternFeatureSource::Chamfer {
+                source: id,
+                distance,
+            } => self.apply_chamfer_pattern(feature, current, id, distance, occ, parent),
+            PatternFeatureSource::SolidBody { source: id } => {
+                self.apply_solid_body_pattern(feature, current, id, occ, parent)
+            }
+        }
     }
 
     fn apply_single_prism_pattern(
@@ -176,30 +177,39 @@ impl CertifiedNamedSolidEvaluator<'_> {
         occurrences: &[ExtrusionPatternOccurrence],
         body_parent: &[u8],
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |cause| pattern_failure(feature, cause);
+        let tools = self
+            .build_chamfer_pattern_tools(feature, body, chamfer_source, distance, occurrences)
+            .map_err(|c| pattern_failure(feature, c))?;
+        self.apply_pattern_tools(feature, body, tools, PrismBoolean::Cut, body_parent)
+    }
+
+    fn build_chamfer_pattern_tools(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        chamfer_source: FeatureId,
+        distance: f64,
+        occurrences: &[ExtrusionPatternOccurrence],
+    ) -> Result<Vec<BooleanTool>, String> {
         let wedges =
-            build_chamfer_seed_wedges(self.history, self.document, body, chamfer_source, distance)
-                .map_err(failure)?;
-        let resolution = self.resolution.map(policy_resolution);
+            build_chamfer_seed_wedges(self.history, self.document, body, chamfer_source, distance)?;
+        let res = self.resolution.map(policy_resolution);
         let mut tools = Vec::new();
-        for &occurrence in occurrences {
-            let marker = occurrence_name(self.document, feature, chamfer_source, occurrence)
-                .map_err(failure)?;
-            for (wedge_idx, wedge) in wedges.iter().enumerate() {
-                let tool = transform_shape_to_tool(
+        for &occ in occurrences {
+            let m = occurrence_name(self.document, feature, chamfer_source, occ)?;
+            for (i, w) in wedges.iter().enumerate() {
+                tools.push(transform_shape_to_tool(
                     self.document,
                     feature,
-                    wedge,
-                    &occurrence.motion,
-                    &marker,
-                    wedge_idx,
-                    resolution,
-                )
-                .map_err(failure)?;
-                tools.push(tool);
+                    w,
+                    &occ.motion,
+                    &m,
+                    i,
+                    res,
+                )?);
             }
         }
-        self.apply_pattern_tools(feature, body, tools, PrismBoolean::Cut, body_parent)
+        Ok(tools)
     }
 
     fn apply_solid_body_pattern(
@@ -219,10 +229,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 body_parent,
             );
         }
-        let failure = |cause| pattern_failure(feature, cause);
         let tools = self
             .build_body_pattern_tools(feature, body, solid_source, occurrences)
-            .map_err(failure)?;
+            .map_err(|c| pattern_failure(feature, c))?;
         self.apply_pattern_tools(feature, body, tools, PrismBoolean::Join, body_parent)
     }
 
@@ -233,21 +242,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
         solid_source: FeatureId,
         occurrences: &[ExtrusionPatternOccurrence],
     ) -> Result<Vec<BooleanTool>, String> {
-        let base_shape = body.native_shape(self.history, self.document)?;
-        let resolution = self.resolution.map(policy_resolution);
+        let base = body.native_shape(self.history, self.document)?;
+        let res = self.resolution.map(policy_resolution);
         occurrences
             .iter()
             .map(|&occ| {
-                let marker = occurrence_name(self.document, feature, solid_source, occ)?;
-                transform_shape_to_tool(
-                    self.document,
-                    feature,
-                    base_shape,
-                    &occ.motion,
-                    &marker,
-                    0,
-                    resolution,
-                )
+                let m = occurrence_name(self.document, feature, solid_source, occ)?;
+                transform_shape_to_tool(self.document, feature, base, &occ.motion, &m, 0, res)
             })
             .collect()
     }
@@ -273,22 +274,22 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         body: &NamedSolid,
         body_parent: &[u8],
-        combined: Shape,
+        shape: Shape,
     ) -> Result<NamedSolid, String> {
         let deleted = body.prior_non_body_keys(self.history, self.document, body_parent)?;
-        let res = self.resolution.map(policy_resolution);
-        let topology =
-            BlendNamedTopology::from_trimmed_shell_preserving_body(PreservedDerivedBody {
-                history: self.history,
-                document: self.document,
-                feature,
-                primary_body: body_parent.to_vec(),
-                deleted,
-                shape: combined,
-                resolution: res,
-            })?
-            .inherit_splits_from(body);
-        Ok(NamedSolid::Derived(Box::new(topology)))
+        let resolution = self.resolution.map(policy_resolution);
+        let p = PreservedDerivedBody {
+            history: self.history,
+            document: self.document,
+            feature,
+            primary_body: body_parent.to_vec(),
+            deleted,
+            shape,
+            resolution,
+        };
+        let topo =
+            BlendNamedTopology::from_trimmed_shell_preserving_body(p)?.inherit_splits_from(body);
+        Ok(NamedSolid::Derived(Box::new(topo)))
     }
 
     fn build_surface_pattern_shell(

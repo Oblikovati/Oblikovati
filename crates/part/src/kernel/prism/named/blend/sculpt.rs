@@ -47,35 +47,50 @@ pub fn preview_sculpt_curves(
     if surfaces.is_empty() {
         return Err("sculpt preview surfaces []: expected at least one bounding surface".into());
     }
-    let surface_shapes = collect_native_shapes(surfaces, history, document)?;
-    let mut section_polylines = Vec::new();
-    if let Some(solid) = target {
-        let solid_shape = solid.native_shape(history, document)?;
-        for surf in &surface_shapes {
-            let edges = section_edges(solid_shape, surf)?;
-            for e in &edges {
-                if let Some(poly) = sample_edge_polyline(e, 32) {
-                    section_polylines.push(poly);
-                }
-            }
-        }
-    } else {
-        for (i, first) in surface_shapes.iter().enumerate() {
-            for second in surface_shapes.iter().skip(i + 1) {
-                let edges = section_edges(first, second)?;
-                for e in &edges {
-                    if let Some(poly) = sample_edge_polyline(e, 32) {
-                        section_polylines.push(poly);
-                    }
-                }
-            }
-        }
-    }
-    let curve_count = section_polylines.len();
+    let shapes = collect_native_shapes(surfaces, history, document)?;
+    let polys = match target {
+        Some(s) => collect_target_section_polylines(s.native_shape(history, document)?, &shapes)?,
+        None => collect_pairwise_section_polylines(&shapes)?,
+    };
+    let curve_count = polys.len();
     Ok(SculptPreviewReport {
-        section_polylines,
+        section_polylines: polys,
         curve_count,
     })
+}
+
+fn collect_target_section_polylines(
+    solid: &Shape,
+    surfaces: &[Shape],
+) -> Result<Vec<Vec<[f64; 3]>>, String> {
+    let mut out = Vec::new();
+    for surf in surfaces {
+        append_section_polylines(solid, surf, &mut out)?;
+    }
+    Ok(out)
+}
+
+fn collect_pairwise_section_polylines(surfaces: &[Shape]) -> Result<Vec<Vec<[f64; 3]>>, String> {
+    let mut out = Vec::new();
+    for (i, first) in surfaces.iter().enumerate() {
+        for second in surfaces.iter().skip(i + 1) {
+            append_section_polylines(first, second, &mut out)?;
+        }
+    }
+    Ok(out)
+}
+
+fn append_section_polylines(
+    a: &Shape,
+    b: &Shape,
+    out: &mut Vec<Vec<[f64; 3]>>,
+) -> Result<(), String> {
+    for edge in &section_edges(a, b)? {
+        if let Some(poly) = sample_edge_polyline(edge, 32) {
+            out.push(poly);
+        }
+    }
+    Ok(())
 }
 
 /// Evaluate Sculpt in Martensite, returning `Ok(None)` for a completed empty removal result.
@@ -87,6 +102,23 @@ pub(in crate::kernel::prism::named) fn evaluate_sculpt_result(
     feature: FeatureId,
     input: &ResolvedSculpt,
 ) -> Result<Option<NamedSolid>, String> {
+    validate_sculpt_surfaces(surfaces, input)?;
+    let shapes = collect_native_shapes(surfaces, history, document)?;
+    let res = target
+        .and_then(body_resolution)
+        .or_else(|| surfaces.first().and_then(|s| body_resolution(s)));
+    if input.operation == SculptOperation::NewSolid {
+        let solid = build_new_solid_from_surfaces(&shapes)?;
+        let topo = BlendNamedTopology::from_derived(history, document, feature, solid, res)?;
+        return Ok(Some(NamedSolid::Derived(Box::new(topo))));
+    }
+    evaluate_sculpt_on_target((target, &shapes), (history, document, feature, res), input)
+}
+
+fn validate_sculpt_surfaces(
+    surfaces: &[&NamedSolid],
+    input: &ResolvedSculpt,
+) -> Result<(), String> {
     if surfaces.is_empty() {
         return Err("sculpt surfaces []: expected at least one bounding surface".into());
     }
@@ -97,101 +129,122 @@ pub(in crate::kernel::prism::named) fn evaluate_sculpt_result(
             surfaces.len()
         ));
     }
-    let surface_shapes = collect_native_shapes(surfaces, history, document)?;
-    let resolution = target
-        .and_then(body_resolution)
-        .or_else(|| surfaces.first().and_then(|s| body_resolution(s)));
+    Ok(())
+}
 
-    if input.operation == SculptOperation::NewSolid {
-        let solid = build_new_solid_from_surfaces(&surface_shapes)?;
-        let topology =
-            BlendNamedTopology::from_derived(history, document, feature, solid, resolution)?;
-        return Ok(Some(NamedSolid::Derived(Box::new(topology))));
-    }
-
-    let target_body = target.ok_or_else(|| {
-        format!(
-            "sculpt {} target None: expected an existing solid body",
-            input.operation
-        )
-    })?;
-    if target_body.is_surface() {
-        return Err("sculpt target: expected a solid body, got an open surface body".into());
-    }
-    let target_shape = target_body.native_shape(history, document)?;
-
-    let mut total_section_edges = 0usize;
-    for surf in &surface_shapes {
-        total_section_edges += section_edges(target_shape, surf)?.len();
-    }
-    if total_section_edges == 0 {
-        return Err("sculpt: selected surfaces do not intersect the target solid".into());
-    }
-
-    let split_solids = split_target_solid(target_shape, &surface_shapes)?;
-    let primary_side = input.sides[0];
-    let kept_shape =
-        select_sculpt_result_shape(target_shape, &split_solids, input.operation, primary_side)?;
-
-    let Some(shape) = kept_shape else {
+fn evaluate_sculpt_on_target(
+    (target, surfaces): (Option<&NamedSolid>, &[Shape]),
+    ctx: (
+        &DocumentEditHistory,
+        DocumentGuid,
+        FeatureId,
+        Option<PrismResolution>,
+    ),
+    input: &ResolvedSculpt,
+) -> Result<Option<NamedSolid>, String> {
+    let body = require_sculpt_solid_target(target, input.operation)?;
+    let target_shape = body.native_shape(ctx.0, ctx.1)?;
+    require_sculpt_intersections(target_shape, surfaces)?;
+    let split = split_target_solid(target_shape, surfaces)?;
+    let Some(shape) =
+        select_sculpt_result_shape(target_shape, &split, input.operation, input.sides[0])?
+    else {
         return Ok(None);
     };
-    let primary_body = target_body.body_reference_key(history, document)?.to_vec();
-    let deleted = target_body.prior_non_body_keys(history, document, &primary_body)?;
-    let topology = BlendNamedTopology::from_tagged_preserving_body(
-        "sculpt",
-        PreservedDerivedBody {
-            history,
-            document,
-            feature,
-            primary_body,
-            deleted,
-            shape,
-            resolution,
-        },
-    )?
-    .inherit_splits_from(target_body);
-    Ok(Some(NamedSolid::Derived(Box::new(topology))))
+    wrap_sculpt_result(body, ctx, shape).map(Some)
+}
+
+fn wrap_sculpt_result(
+    body: &NamedSolid,
+    (history, document, feature, resolution): (
+        &DocumentEditHistory,
+        DocumentGuid,
+        FeatureId,
+        Option<PrismResolution>,
+    ),
+    shape: Shape,
+) -> Result<NamedSolid, String> {
+    let primary_body = body.body_reference_key(history, document)?.to_vec();
+    let deleted = body.prior_non_body_keys(history, document, &primary_body)?;
+    let p = PreservedDerivedBody {
+        history,
+        document,
+        feature,
+        primary_body,
+        deleted,
+        shape,
+        resolution,
+    };
+    let topo =
+        BlendNamedTopology::from_tagged_preserving_body("sculpt", p)?.inherit_splits_from(body);
+    Ok(NamedSolid::Derived(Box::new(topo)))
+}
+
+fn require_sculpt_solid_target(
+    target: Option<&NamedSolid>,
+    op: SculptOperation,
+) -> Result<&NamedSolid, String> {
+    let body = target
+        .ok_or_else(|| format!("sculpt {op} target None: expected an existing solid body"))?;
+    if body.is_surface() {
+        return Err("sculpt target: expected a solid body, got an open surface body".into());
+    }
+    Ok(body)
+}
+
+fn require_sculpt_intersections(target: &Shape, surfaces: &[Shape]) -> Result<(), String> {
+    let mut total = 0usize;
+    for surf in surfaces {
+        total += section_edges(target, surf)?.len();
+    }
+    if total == 0 {
+        return Err("sculpt: selected surfaces do not intersect the target solid".into());
+    }
+    Ok(())
 }
 
 fn select_sculpt_result_shape(
-    target_shape: &Shape,
+    target: &Shape,
     split_solids: &[Shape],
-    operation: SculptOperation,
+    op: SculptOperation,
     side: SculptSurfaceSide,
 ) -> Result<Option<Shape>, String> {
     if split_solids.len() >= 2 {
-        let mut ranked: Vec<(f64, Shape)> = Vec::with_capacity(split_solids.len());
-        for solid in split_solids {
-            let valid = ensure_positive_solid(solid.clone(), "sculpt sub-solid")?;
-            let vol = solid_volume(&valid)?;
-            ranked.push((vol, valid));
-        }
-        ranked.sort_by(|a, b| a.0.total_cmp(&b.0));
-        return match (operation, side) {
-            (SculptOperation::Remove, SculptSurfaceSide::Both) => Ok(None),
-            (SculptOperation::Remove, SculptSurfaceSide::Direction1) => {
-                Ok(ranked.first().map(|(_, s)| s.clone()))
-            }
-            (SculptOperation::Remove, SculptSurfaceSide::Direction2) => {
-                Ok(ranked.last().map(|(_, s)| s.clone()))
-            }
-            (SculptOperation::Fill, _) => Ok(ranked.last().map(|(_, s)| s.clone())),
-            (SculptOperation::NewSolid, _) => unreachable!(),
-        };
+        return select_from_split_solids(split_solids, op, side);
     }
-
-    // Open surface intersects the solid without partitioning it into separate closed regions.
-    match (operation, side) {
+    match (op, side) {
         (SculptOperation::Remove, SculptSurfaceSide::Direction1 | SculptSurfaceSide::Both) => {
             Ok(None)
         }
         (SculptOperation::Remove, SculptSurfaceSide::Direction2) | (SculptOperation::Fill, _) => {
-            let mut copier =
-                crate::kernel::checked_shape::copy_shape(target_shape, "sculpt target")
-                    .map_err(|cause| cause.to_string())?;
-            let copied = copier.shape().map_err(|cause| cause.to_string())?.clone();
-            Ok(Some(copied))
+            let mut c = crate::kernel::checked_shape::copy_shape(target, "sculpt target")
+                .map_err(|e| e.to_string())?;
+            Ok(Some(c.shape().map_err(|e| e.to_string())?.clone()))
+        }
+        (SculptOperation::NewSolid, _) => unreachable!(),
+    }
+}
+
+fn select_from_split_solids(
+    solids: &[Shape],
+    op: SculptOperation,
+    side: SculptSurfaceSide,
+) -> Result<Option<Shape>, String> {
+    let mut ranked: Vec<_> = solids
+        .iter()
+        .map(|s| {
+            ensure_positive_solid(s.clone(), "sculpt sub-solid")
+                .and_then(|v| Ok((solid_volume(&v)?, v)))
+        })
+        .collect::<Result<_, _>>()?;
+    ranked.sort_by(|a, b| a.0.total_cmp(&b.0));
+    match (op, side) {
+        (SculptOperation::Remove, SculptSurfaceSide::Both) => Ok(None),
+        (SculptOperation::Remove, SculptSurfaceSide::Direction1) => {
+            Ok(ranked.first().map(|(_, s)| s.clone()))
+        }
+        (SculptOperation::Remove, SculptSurfaceSide::Direction2) | (SculptOperation::Fill, _) => {
+            Ok(ranked.last().map(|(_, s)| s.clone()))
         }
         (SculptOperation::NewSolid, _) => unreachable!(),
     }
@@ -202,29 +255,27 @@ fn split_target_solid(target_shape: &Shape, surfaces: &[Shape]) -> Result<Vec<Sh
     let mut arguments = List::default();
     arguments.append(target_shape.clone());
     let mut tools = List::default();
-    for surf in surfaces {
-        tools.append(surf.clone());
-    }
+    surfaces.iter().for_each(|s| {
+        tools.append(s.clone());
+    });
     splitter.set_arguments(&arguments);
     splitter.set_tools(&tools);
     if splitter.build().is_err() || !splitter.is_done() || splitter.has_errors() {
         return Ok(Vec::new());
     }
-    let mut solids = Vec::new();
+    collect_valid_split_solids(splitter.shape())
+}
+
+fn collect_valid_split_solids(shape: &Shape) -> Result<Vec<Shape>, String> {
     let mut map = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(splitter.shape(), ShapeEnum::Solid, &mut map)
-        .map_err(|cause| cause.to_string())?;
+    topexp::map_shapes_of_type(shape, ShapeEnum::Solid, &mut map).map_err(|c| c.to_string())?;
+    let mut solids = Vec::new();
     for index in 1..=map.extent() {
-        let s = map
-            .find_key(index)
-            .cloned()
-            .map_err(|cause| cause.to_string())?;
-        let analyzer = BRepCheckAnalyzer::new(&s, true, false, false)
-            .map_err(|cause| format!("sculpt split check: {cause}"))?;
-        if analyzer
-            .is_valid()
-            .map_err(|cause| format!("sculpt split validity: {cause}"))?
-        {
+        let s = map.find_key(index).cloned().map_err(|c| c.to_string())?;
+        let valid = BRepCheckAnalyzer::new(&s, true, false, false)
+            .and_then(|a| a.is_valid())
+            .map_err(|c| format!("sculpt split validity: {c}"))?;
+        if valid {
             solids.push(s);
         }
     }
@@ -232,40 +283,47 @@ fn split_target_solid(target_shape: &Shape, surfaces: &[Shape]) -> Result<Vec<Sh
 }
 
 fn build_new_solid_from_surfaces(surfaces: &[Shape]) -> Result<Shape, String> {
-    let mut sewing = BRepBuilderAPISewing::new(1.0e-3, true, true, true, false);
-    for shape in surfaces {
-        for face in collect_shapes(shape, ShapeEnum::Face)? {
-            sewing
-                .add(&face)
-                .map_err(|cause| format!("sculpt new solid sewing add: {cause}"))?;
-        }
-    }
-    sewing
-        .perform(&ProgressRange::default())
-        .map_err(|cause| format!("sculpt new solid sewing: {cause}"))?;
-    let sewed = sewing.sewed_shape().to_owned();
+    let sewed = sew_sculpt_surfaces(surfaces)?;
     if matches!(sewed.shape_type(), Ok(ShapeEnum::Solid)) {
         return ensure_positive_solid(sewed, "sculpt new solid");
     }
     let sh = shell(&sewed).map_err(|_| {
         "sculpt new solid: selected surfaces do not enclose a closed solid volume".to_string()
     })?;
-    let maker = BRepBuilderAPIMakeSolid::from_shell(&sh).map_err(|cause| {
-        format!("sculpt new solid: selected surfaces do not enclose a closed volume: {cause}")
-    })?;
-    let solid = maker
+    let solid = BRepBuilderAPIMakeSolid::from_shell(&sh)
+        .map_err(|c| {
+            format!("sculpt new solid: selected surfaces do not enclose a closed volume: {c}")
+        })?
         .solid()
-        .map_err(|cause| format!("sculpt new solid: {cause}"))?
+        .map_err(|c| format!("sculpt new solid: {c}"))?
         .into_shape();
-    let analyzer = BRepCheckAnalyzer::new(&solid, true, false, false)
-        .map_err(|cause| format!("sculpt new solid check: {cause}"))?;
-    if !analyzer
-        .is_valid()
-        .map_err(|cause| format!("sculpt new solid validity: {cause}"))?
-    {
+    require_valid_sculpt_solid(&solid)?;
+    ensure_positive_solid(solid, "sculpt new solid")
+}
+
+fn require_valid_sculpt_solid(solid: &Shape) -> Result<(), String> {
+    let valid = BRepCheckAnalyzer::new(solid, true, false, false)
+        .and_then(|a| a.is_valid())
+        .map_err(|c| format!("sculpt new solid validity: {c}"))?;
+    if !valid {
         return Err("sculpt new solid: selected surfaces do not enclose a valid solid".into());
     }
-    ensure_positive_solid(solid, "sculpt new solid")
+    Ok(())
+}
+
+fn sew_sculpt_surfaces(surfaces: &[Shape]) -> Result<Shape, String> {
+    let mut sewing = BRepBuilderAPISewing::new(1.0e-3, true, true, true, false);
+    for shape in surfaces {
+        for face in collect_shapes(shape, ShapeEnum::Face)? {
+            sewing
+                .add(&face)
+                .map_err(|c| format!("sculpt new solid sewing add: {c}"))?;
+        }
+    }
+    sewing
+        .perform(&ProgressRange::default())
+        .map_err(|c| format!("sculpt new solid sewing: {c}"))?;
+    Ok(sewing.sewed_shape().to_owned())
 }
 
 fn section_edges(first: &Shape, second: &Shape) -> Result<Vec<Shape>, String> {

@@ -71,19 +71,19 @@ pub(in crate::kernel::prism::named) fn evaluate_stitch_result(
             surfaces.len()
         ));
     }
-    let resolution = surfaces.first().and_then(|s| body_resolution(s));
+    let res = surfaces.first().and_then(|s| body_resolution(s));
     let shapes = collect_input_shapes(surfaces, history, document)?;
     let (stitched, _) = stitch_shapes(
         &shapes,
         input.maximum_tolerance_cm,
         input.maintain_as_surface,
     )?;
-    let topology = if matches!(stitched.shape_type(), Ok(ShapeEnum::Solid)) {
-        BlendNamedTopology::from_derived(history, document, feature, stitched, resolution)?
+    let topo = if matches!(stitched.shape_type(), Ok(ShapeEnum::Solid)) {
+        BlendNamedTopology::from_derived(history, document, feature, stitched, res)?
     } else {
-        BlendNamedTopology::from_stitch_shell(history, document, feature, stitched, resolution)?
+        BlendNamedTopology::from_stitch_shell(history, document, feature, stitched, res)?
     };
-    Ok(NamedSolid::Derived(Box::new(topology)))
+    Ok(NamedSolid::Derived(Box::new(topo)))
 }
 
 /// Sew shapes into a closed solid, or into one shell when they stay open or must stay a surface.
@@ -139,39 +139,35 @@ pub(crate) fn sew_surface_shapes(
     Ok((sewed, report))
 }
 
-fn perform_sewing(
-    shapes: &[Shape],
-    tolerance_cm: f64,
-) -> Result<(Shape, BRepBuilderAPISewing), String> {
-    if !tolerance_cm.is_finite() || tolerance_cm <= 0.0 {
+fn perform_sewing(shapes: &[Shape], tol: f64) -> Result<(Shape, BRepBuilderAPISewing), String> {
+    if !tol.is_finite() || tol <= 0.0 {
         return Err(format!(
-            "stitch tolerance {tolerance_cm}: expected a finite positive tolerance in cm"
+            "stitch tolerance {tol}: expected a finite positive tolerance in cm"
         ));
     }
-    let mut sewing = BRepBuilderAPISewing::new(
-        tolerance_cm.max(crate::tolerances::CONFUSION_TOL),
-        true,
-        true,
-        true,
-        false,
-    );
+    let eff = tol.max(crate::tolerances::CONFUSION_TOL);
+    let mut sewing = BRepBuilderAPISewing::new(eff, true, true, true, false);
     for shape in shapes {
         sewing
             .add(shape)
-            .map_err(|cause| format!("stitch add surface: {cause}"))?;
+            .map_err(|c| format!("stitch add surface: {c}"))?;
     }
     sewing
         .perform(&ProgressRange::default())
-        .map_err(|cause| format!("stitch sewing perform: {cause}"))?;
+        .map_err(|c| format!("stitch sewing perform: {c}"))?;
     let sewed = sewing.sewed_shape().clone();
-    if sewed.is_null() {
-        return Err("stitch sewing produced a null shape".into());
-    }
-    let faces = collect_shapes(&sewed, ShapeEnum::Face)?;
-    if faces.is_empty() {
-        return Err("stitch sewing produced zero faces".into());
+    if sewed.is_null() || collect_shapes(&sewed, ShapeEnum::Face)?.is_empty() {
+        return Err("stitch sewing produced no valid faces".into());
     }
     Ok((sewed, sewing))
+}
+
+fn is_seam_edge(edge: &Edge, faces: &martensite_tkernel::ncollection::List<Shape>) -> bool {
+    faces
+        .first()
+        .and_then(|f| face(f).ok())
+        .and_then(|f| BRepTool::is_closed_on_face(edge, &f).ok())
+        .unwrap_or(false)
 }
 
 fn is_closed_shell(sewed: &Shape) -> Result<bool, String> {
@@ -180,94 +176,73 @@ fn is_closed_shell(sewed: &Shape) -> Result<bool, String> {
     }
     let mut edge_faces = IndexedDataMapOfShapeListOfShape::default();
     topexp::map_shapes_and_ancestors(sewed, ShapeEnum::Edge, ShapeEnum::Face, &mut edge_faces)
-        .map_err(|cause| cause.to_string())?;
+        .map_err(|c| c.to_string())?;
     for i in 1..=edge_faces.extent() {
-        let Ok(edge_shape) = edge_faces.find_key(i) else {
+        let Some((edge, faces)) = non_degenerate_edge_faces(&edge_faces, i) else {
             continue;
         };
-        let Ok(edge) = martensite_tkbrep::topods::edge(edge_shape) else {
-            continue;
-        };
-        if BRepTool::degenerated(&edge).unwrap_or(true) {
-            continue;
-        }
-        let Ok(faces) = edge_faces.find_from_index(i) else {
-            continue;
-        };
-        if count_distinct_shapes(faces) == 1 {
-            let is_seam = faces
-                .first()
-                .and_then(|f| face(f).ok())
-                .and_then(|f| BRepTool::is_closed_on_face(&edge, &f).ok())
-                .unwrap_or(false);
-            if !is_seam {
-                return Ok(false);
-            }
+        if count_distinct_shapes(faces) == 1 && !is_seam_edge(&edge, faces) {
+            return Ok(false);
         }
     }
     Ok(true)
+}
+
+fn non_degenerate_edge_faces(
+    map: &IndexedDataMapOfShapeListOfShape,
+    i: usize,
+) -> Option<(Edge, &martensite_tkernel::ncollection::List<Shape>)> {
+    let edge = martensite_tkbrep::topods::edge(map.find_key(i).ok()?).ok()?;
+    if BRepTool::degenerated(&edge).unwrap_or(true) {
+        return None;
+    }
+    Some((edge, map.find_from_index(i).ok()?))
 }
 
 fn classify_sewed_edges(
     sewing: &BRepBuilderAPISewing,
     sewed: &Shape,
 ) -> Result<StitchAnalysisReport, String> {
-    let mut edge_faces = IndexedDataMapOfShapeListOfShape::default();
-    topexp::map_shapes_and_ancestors(sewed, ShapeEnum::Edge, ShapeEnum::Face, &mut edge_faces)
-        .map_err(|cause| cause.to_string())?;
-
-    let mut stitched_polylines = Vec::new();
-    let mut near_tangent_edges = Vec::new();
-    let mut raw_free_edges: Vec<(Edge, f64, Vec<[f64; 3]>)> = Vec::new();
-
-    for i in 1..=edge_faces.extent() {
-        let Ok(edge_shape) = edge_faces.find_key(i) else {
-            continue;
-        };
-        let Ok(edge) = martensite_tkbrep::topods::edge(edge_shape) else {
-            continue;
-        };
-        if BRepTool::degenerated(&edge).unwrap_or(true) {
-            continue;
-        }
-        let Ok(faces) = edge_faces.find_from_index(i) else {
-            continue;
-        };
-        let distinct_faces = count_distinct_shapes(faces);
-        let polyline = sample_edge_polyline(&edge);
-        if distinct_faces >= 2 {
-            if is_near_tangent_pair(&edge, faces) {
-                near_tangent_edges.push(polyline.clone());
-            }
-            stitched_polylines.push(polyline);
-        } else if distinct_faces == 1 {
-            // Skip cylindrical/periodic seam edges (appear twice on one face).
-            let is_seam = faces
-                .first()
-                .and_then(|f| face(f).ok())
-                .and_then(|f| BRepTool::is_closed_on_face(&edge, &f).ok())
-                .unwrap_or(false);
-            if !is_seam {
-                let len_mm = edge_length_mm(&edge);
-                raw_free_edges.push((edge, len_mm, polyline));
-            }
+    let mut map = IndexedDataMapOfShapeListOfShape::default();
+    topexp::map_shapes_and_ancestors(sewed, ShapeEnum::Edge, ShapeEnum::Face, &mut map)
+        .map_err(|c| c.to_string())?;
+    let (mut stitched, mut near_tan, mut raw_free) = (Vec::new(), Vec::new(), Vec::new());
+    for i in 1..=map.extent() {
+        if let Some((e, fs)) = non_degenerate_edge_faces(&map, i) {
+            classify_one_sewed_edge(e, fs, &mut stitched, &mut near_tan, &mut raw_free);
         }
     }
-
-    let stitched_edge_count = stitched_polylines
-        .len()
-        .max(usize::try_from(sewing.nb_contigous_edges().max(0)).unwrap_or(0));
-
-    let free_edges = build_free_edge_reports(&raw_free_edges);
-    let closed_shell = free_edges.is_empty()
-        && matches!(sewed.shape_type(), Ok(ShapeEnum::Shell | ShapeEnum::Solid));
+    let nb = usize::try_from(sewing.nb_contigous_edges().max(0)).unwrap_or(0);
+    let free = build_free_edge_reports(&raw_free);
+    let closed =
+        free.is_empty() && matches!(sewed.shape_type(), Ok(ShapeEnum::Shell | ShapeEnum::Solid));
     Ok(StitchAnalysisReport {
-        stitched_edge_count,
-        free_edges,
-        near_tangent_edges,
-        stitched_polylines,
-        closed_shell,
+        stitched_edge_count: stitched.len().max(nb),
+        free_edges: free,
+        near_tangent_edges: near_tan,
+        stitched_polylines: stitched,
+        closed_shell: closed,
     })
+}
+
+fn classify_one_sewed_edge(
+    edge: Edge,
+    faces: &martensite_tkernel::ncollection::List<Shape>,
+    stitched: &mut Vec<Vec<[f64; 3]>>,
+    near_tan: &mut Vec<Vec<[f64; 3]>>,
+    raw_free: &mut Vec<(Edge, f64, Vec<[f64; 3]>)>,
+) {
+    let count = count_distinct_shapes(faces);
+    let poly = sample_edge_polyline(&edge);
+    if count >= 2 {
+        if is_near_tangent_pair(&edge, faces) {
+            near_tan.push(poly.clone());
+        }
+        stitched.push(poly);
+    } else if count == 1 && !is_seam_edge(&edge, faces) {
+        let len = edge_length_mm(&edge);
+        raw_free.push((edge, len, poly));
+    }
 }
 
 fn count_distinct_shapes(list: &martensite_tkernel::ncollection::List<Shape>) -> usize {
@@ -337,22 +312,13 @@ fn nearest_other_free_edge_gap_mm(
     polyline: &[[f64; 3]],
     all: &[(Edge, f64, Vec<[f64; 3]>)],
 ) -> Option<f64> {
-    let mid = polyline.get(polyline.len() / 2)?;
-    let mut best = f64::INFINITY;
-    for (idx, (_, _, other)) in all.iter().enumerate() {
-        if idx == current || other.is_empty() {
-            continue;
-        }
-        if let Some(other_mid) = other.get(other.len() / 2) {
-            let dx = mid[0] - other_mid[0];
-            let dy = mid[1] - other_mid[1];
-            let dz = mid[2] - other_mid[2];
-            let dist = (dx * dx + dy * dy + dz * dz).sqrt();
-            if dist < best {
-                best = dist;
-            }
-        }
-    }
+    let mid = *polyline.get(polyline.len() / 2)?;
+    let best = all
+        .iter()
+        .enumerate()
+        .filter(|&(i, (_, _, o))| i != current && !o.is_empty())
+        .filter_map(|(_, (_, _, o))| o.get(o.len() / 2).map(|&m| crate::vec3::dist(mid, m)))
+        .fold(f64::INFINITY, f64::min);
     best.is_finite().then_some(best * 10.0)
 }
 
@@ -360,9 +326,6 @@ fn is_near_tangent_pair(edge: &Edge, faces: &martensite_tkernel::ncollection::Li
     let mut unique = IndexedMapOfShape::default();
     for shape in faces.iter() {
         unique.add(shape.clone());
-    }
-    if unique.extent() < 2 {
-        return false;
     }
     let (Ok(f1), Ok(f2)) = (
         unique.find_key(1).and_then(face),
@@ -373,9 +336,11 @@ fn is_near_tangent_pair(edge: &Edge, faces: &martensite_tkernel::ncollection::Li
     let (Some(n1), Some(n2)) = (face_mid_normal(edge, &f1), face_mid_normal(edge, &f2)) else {
         return false;
     };
-    let dot = (n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2]).clamp(-1.0, 1.0);
-    let angle_deg = dot.abs().acos().to_degrees();
-    // Near-tangent: smoothly aligned within 15 degrees (but not 90-degree sharp corners).
+    let angle_deg = crate::vec3::dot(n1, n2)
+        .clamp(-1.0, 1.0)
+        .abs()
+        .acos()
+        .to_degrees();
     angle_deg > 0.1 && angle_deg <= 15.0
 }
 
