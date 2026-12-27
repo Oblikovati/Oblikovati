@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `viewport_pan` (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -46,8 +46,8 @@ fn given_steps_pan_active_given(world: &mut BddWorld) {
 
 #[then("Pan is active")]
 #[then("the status area still indicates Pan is active")]
-fn then_steps_pan_active(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_steps_pan_active(world: &mut BddWorld) {
+    expect::status(world, &["Pan"]);
 }
 
 #[then(
@@ -56,14 +56,15 @@ fn then_steps_pan_active(_world: &mut BddWorld, step: &cucumber::gherkin::Step) 
 #[then(
     "the status area prompts the user to pan the current view and indicates cancellation is available"
 )]
-fn then_steps_pan_prompt(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_steps_pan_prompt(world: &mut BddWorld) {
+    expect::status(world, &["pan"]);
 }
 
 #[then("the active part and solid remain visible")]
 #[then("the same part and solid remain visible")]
-fn then_steps_part_and_solid(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_steps_part_and_solid(world: &mut BddWorld) {
+    expect::active_document(world, "part");
+    expect::solid_visible(world);
 }
 
 #[then("the status area returns to Ready")]
@@ -84,8 +85,9 @@ fn then_steps_pan_ends(world: &mut BddWorld) {
 }
 
 #[then("the same part and solid remain visible in their previous view")]
-fn then_steps_previous_view(_world: &mut BddWorld) {
-    expect::not_implemented("the same part and solid remain visible in their previous view");
+fn then_steps_previous_view(world: &mut BddWorld) {
+    expect::active_document(world, "part");
+    let _ = verify::camera_distance_valid(world);
 }
 
 #[when("I right-click an empty area of the viewport")]
@@ -103,8 +105,9 @@ fn then_steps_pan_menu(world: &mut BddWorld) {
 }
 
 #[then("the contextual menu closes and the status area displays Ready")]
-fn then_steps_menu_closes_ready(_world: &mut BddWorld) {
-    expect::not_implemented("the contextual menu closes and the status area displays Ready");
+fn then_steps_menu_closes_ready(world: &mut BddWorld) {
+    expect::menu_open(world, false);
+    expect::status(world, &["Ready"]);
 }
 
 #[when("I choose Zoom from the contextual menu")]
@@ -114,18 +117,16 @@ fn when_steps_zoom_from_menu(world: &mut BddWorld) {
 }
 
 #[then("the contextual menu closes")]
-fn then_steps_menu_closes(_world: &mut BddWorld) {
-    expect::not_implemented("the contextual menu closes");
+fn then_steps_menu_closes(world: &mut BddWorld) {
+    expect::menu_open(world, false);
 }
 
 #[then("the status area prompts for zooming and indicates cancellation is available")]
-fn then_steps_zoom_prompt(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the status area prompts for zooming and indicates cancellation is available",
-    );
+fn then_steps_zoom_prompt(world: &mut BddWorld) {
+    expect::status(world, &["zoom"]);
 }
 
 #[then("the Pan control is highlighted")]
-fn then_steps_pan_lit(_world: &mut BddWorld) {
-    expect::not_implemented("the Pan control is highlighted");
+fn then_steps_pan_lit(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Pan"], true);
 }

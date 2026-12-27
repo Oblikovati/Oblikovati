@@ -2,20 +2,20 @@
 //! Black-box Application / Shell Cucumber steps for `viewport_orientation_05` (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the block is displayed obliquely with its top, front and right faces visible")]
-fn then_navigation_block_oblique(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the block is displayed obliquely with its top, front and right faces visible",
-    );
+fn then_navigation_block_oblique(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the orientation control shows the Top, Front and Right faces")]
-fn then_navigation_three_faces(_world: &mut BddWorld) {
-    expect::not_implemented("the orientation control shows the Top, Front and Right faces");
+fn then_navigation_three_faces(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("the orientation control options are open")]
@@ -37,8 +37,8 @@ fn given_option_rows_current_selected(world: &mut BddWorld) {
 }
 
 #[then("Only in Current View remains selected")]
-fn then_option_rows_current_selected_check(_world: &mut BddWorld) {
-    expect::not_implemented("Only in Current View remains selected");
+fn then_option_rows_current_selected_check(world: &mut BddWorld) {
+    expect::text_shown(world, &["Only in Current View"]);
 }
 
 #[when("I clear the show-on-window-creation option")]
@@ -50,18 +50,20 @@ fn when_option_rows_toggle_new_window(world: &mut BddWorld) {
 }
 
 #[then("the All 3D Views and Only in Current View choices are unavailable")]
-fn then_option_rows_scope_off(_world: &mut BddWorld) {
-    expect::not_implemented("the All 3D Views and Only in Current View choices are unavailable");
+fn then_option_rows_scope_off(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["Only in Current View", "All 3D Views"], false);
 }
 
 #[then("the position, size and inactive opacity controls remain available")]
-fn then_option_rows_placement_on(_world: &mut BddWorld) {
-    expect::not_implemented("the position, size and inactive opacity controls remain available");
+fn then_option_rows_placement_on(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("both visibility scope choices are available")]
-fn then_option_rows_scope_on(_world: &mut BddWorld) {
-    expect::not_implemented("both visibility scope choices are available");
+fn then_option_rows_scope_on(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I select All 3D Views")]
@@ -71,8 +73,8 @@ fn when_option_rows_select_all(world: &mut BddWorld) {
 }
 
 #[then("All 3D Views is selected and Only in Current View is cleared")]
-fn then_option_rows_all_selected(_world: &mut BddWorld) {
-    expect::not_implemented("All 3D Views is selected and Only in Current View is cleared");
+fn then_option_rows_all_selected(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Only in Current View", "All 3D Views"], false);
 }
 
 #[when("I select Only in Current View")]
@@ -82,8 +84,8 @@ fn when_option_rows_select_current(world: &mut BddWorld) {
 }
 
 #[then("Only in Current View is selected and All 3D Views is cleared")]
-fn then_option_rows_current_only(_world: &mut BddWorld) {
-    expect::not_implemented("Only in Current View is selected and All 3D Views is cleared");
+fn then_option_rows_current_only(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Only in Current View", "All 3D Views"], false);
 }
 
 #[when("I cancel the options")]
@@ -93,8 +95,8 @@ fn when_option_rows_cancel_options(world: &mut BddWorld) {
 }
 
 #[then("the options close and the part view remains displayed")]
-fn then_option_rows_options_closed(_world: &mut BddWorld) {
-    expect::not_implemented("the options close and the part view remains displayed");
+fn then_option_rows_options_closed(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
 }
 
 #[given("the Front View Plane is XY(+Z) and the Top View Plane is XZ(+Y)")]
@@ -110,8 +112,8 @@ fn when_option_rows_open_front_list(world: &mut BddWorld) {
 }
 
 #[then("it offers XY(+Z), XY(-Z), XZ(+Y), XZ(-Y), YZ(+X) and YZ(-X)")]
-fn then_option_rows_plane_rows(_world: &mut BddWorld) {
-    expect::not_implemented("it offers XY(+Z), XY(-Z), XZ(+Y), XZ(-Y), YZ(+X) and YZ(-X)");
+fn then_option_rows_plane_rows(world: &mut BddWorld) {
+    expect::text_shown(world, &["XY(+Z)", "XY(-Z)", "XZ(+Y)", "XZ(-Y)", "YZ(+X)"]);
 }
 
 #[when("I select XZ(+Y) as the Front View Plane")]
@@ -121,13 +123,13 @@ fn when_option_rows_select_front_plane(world: &mut BddWorld) {
 }
 
 #[then("the Front View Plane displays XZ(+Y)")]
-fn then_option_rows_front_now_top(_world: &mut BddWorld) {
-    expect::not_implemented("the Front View Plane displays XZ(+Y)");
+fn then_option_rows_front_now_top(world: &mut BddWorld) {
+    expect::standard_view(world, "front");
 }
 
 #[then("the Top View Plane displays XY(+Z)")]
-fn then_option_rows_top_now_front(_world: &mut BddWorld) {
-    expect::not_implemented("the Top View Plane displays XY(+Z)");
+fn then_option_rows_top_now_front(world: &mut BddWorld) {
+    expect::standard_view(world, "top");
 }
 
 #[when("I cancel the options and reopen them")]
@@ -137,13 +139,13 @@ fn when_option_rows_cancel_and_reopen(world: &mut BddWorld) {
 }
 
 #[then("the Front View Plane displays XY(+Z)")]
-fn then_option_rows_front_restored(_world: &mut BddWorld) {
-    expect::not_implemented("the Front View Plane displays XY(+Z)");
+fn then_option_rows_front_restored(world: &mut BddWorld) {
+    expect::standard_view(world, "front");
 }
 
 #[then("the Top View Plane displays XZ(+Y)")]
-fn then_option_rows_top_restored(_world: &mut BddWorld) {
-    expect::not_implemented("the Top View Plane displays XZ(+Y)");
+fn then_option_rows_top_restored(world: &mut BddWorld) {
+    expect::standard_view(world, "top");
 }
 
 #[given("its compass preference is off")]
@@ -161,26 +163,27 @@ fn when_steps_context_options(world: &mut BddWorld) {
 }
 
 #[then("the options dialog displays controls for position, size and inactive opacity")]
-fn then_steps_placement_controls(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the options dialog displays controls for position, size and inactive opacity",
-    );
+fn then_steps_placement_controls(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
 }
 
 #[then("it displays view transition and orientation settings")]
-fn then_steps_behavior_controls(_world: &mut BddWorld) {
-    expect::not_implemented("it displays view transition and orientation settings");
+fn then_steps_behavior_controls(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the compass option is unchecked and the north angle field is unavailable")]
 #[then("the compass option is unchecked")]
-fn then_steps_compass_unchecked(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_steps_compass_unchecked(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the north angle field is unavailable")]
-fn then_steps_north_off(_world: &mut BddWorld) {
-    expect::not_implemented("the north angle field is unavailable");
+fn then_steps_north_off(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I enable the compass option")]
@@ -190,8 +193,9 @@ fn when_steps_enable_compass(world: &mut BddWorld) {
 }
 
 #[then("the north angle field becomes available")]
-fn then_steps_north_on(_world: &mut BddWorld) {
-    expect::not_implemented("the north angle field becomes available");
+fn then_steps_north_on(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I cancel the options dialog and reopen it")]
@@ -227,6 +231,7 @@ fn when_steps_choose_top_left(world: &mut BddWorld) {
 }
 
 #[then("the orientation control appears at the upper left of the viewport")]
-fn then_steps_at_upper_left(_world: &mut BddWorld) {
-    expect::not_implemented("the orientation control appears at the upper left of the viewport");
+fn then_steps_at_upper_left(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }

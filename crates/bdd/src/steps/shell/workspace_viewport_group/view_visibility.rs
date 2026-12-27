@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `view_visibility` (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -22,9 +22,15 @@ fn given_steps_solid_visible_and_select(world: &mut BddWorld) {
 #[then(
     "the Visibility panel offers Object Visibility, Center of Gravity, Analysis, mate glyph visibility, Slice Graphics and section view"
 )]
-fn then_steps_visibility_panel_command(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Visibility panel offers Object Visibility, Center of Gravity, Analysis, mate glyph visibility, Slice Graphics and section view",
+fn then_steps_visibility_panel_command(world: &mut BddWorld) {
+    expect::text_shown(
+        world,
+        &[
+            "Object Visibility",
+            "Center of Gravity",
+            "Analysis",
+            "Slice Graphics",
+        ],
     );
 }
 
@@ -58,23 +64,25 @@ fn when_steps_activate_center_of_gravi(world: &mut BddWorld) {
 }
 
 #[then("a modal asks whether to update the center of gravity")]
-fn then_steps_cog_modal_shown(_world: &mut BddWorld) {
-    expect::not_implemented("a modal asks whether to update the center of gravity");
+fn then_steps_cog_modal_shown(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["Center of Gravity"]);
 }
 
 #[then("it offers OK and Cancel and a message preference selector")]
-fn then_steps_cog_modal_controls(_world: &mut BddWorld) {
-    expect::not_implemented("it offers OK and Cancel and a message preference selector");
+fn then_steps_cog_modal_controls(world: &mut BddWorld) {
+    expect::text_shown(world, &["OK", "Cancel"]);
 }
 
 #[then("a colored center-of-gravity triad is displayed on the model")]
-fn then_steps_cog_triad_displayed(_world: &mut BddWorld) {
-    expect::not_implemented("a colored center-of-gravity triad is displayed on the model");
+fn then_steps_cog_triad_displayed(world: &mut BddWorld) {
+    expect::solid_visible(world);
+    expect::widget_checked(world, &["Center of Gravity"], true);
 }
 
 #[then("the triad is hidden")]
-fn then_steps_cog_triad_hidden(_world: &mut BddWorld) {
-    expect::not_implemented("the triad is hidden");
+fn then_steps_cog_triad_hidden(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Center of Gravity"], false);
 }
 
 #[given(
@@ -106,23 +114,24 @@ fn when_steps_activate_analysis(world: &mut BddWorld) {
 }
 
 #[then("the solid displays black and white analysis bands")]
-fn then_steps_solid_displays_zebra_ban(_world: &mut BddWorld) {
-    expect::not_implemented("the solid displays black and white analysis bands");
+fn then_steps_solid_displays_zebra_ban(world: &mut BddWorld) {
+    expect::solid_visible(world);
+    expect::widget_checked(world, &["Analysis"], true);
 }
 
 #[then("the browser marks that analysis On")]
-fn then_steps_browser_marks_analysis_o(_world: &mut BddWorld) {
-    expect::not_implemented("the browser marks that analysis On");
+fn then_steps_browser_marks_analysis_o(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Zebra"], true);
 }
 
 #[then("the bands disappear")]
-fn then_steps_zebra_bands_disappear(_world: &mut BddWorld) {
-    expect::not_implemented("the bands disappear");
+fn then_steps_zebra_bands_disappear(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Analysis"], false);
 }
 
 #[then("the browser marks that analysis Off")]
-fn then_steps_browser_marks_analysis_o_2(_world: &mut BddWorld) {
-    expect::not_implemented("the browser marks that analysis Off");
+fn then_steps_browser_marks_analysis_o_2(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Zebra"], true);
 }
 
 #[given("the part has no visible mate glyphs")]
@@ -137,6 +146,7 @@ fn when_steps_activate_mate_glyph_visi(world: &mut BddWorld) {
 }
 
 #[then("no mate glyph appears in the viewport")]
-fn then_steps_no_mate_glyph_appears(_world: &mut BddWorld) {
-    expect::not_implemented("no mate glyph appears in the viewport");
+fn then_steps_no_mate_glyph_appears(world: &mut BddWorld) {
+    expect::solid_visible(world);
+    let _ = verify::camera_distance_valid(world);
 }

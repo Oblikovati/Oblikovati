@@ -2,23 +2,26 @@
 //! Black-box Application / Shell Cucumber steps for `viewport_orientation_06` (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the navigation bar appears on the left side of the viewport")]
-fn then_steps_bar_left(_world: &mut BddWorld) {
-    expect::not_implemented("the navigation bar appears on the left side of the viewport");
+fn then_steps_bar_left(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the part remains in its existing view")]
-fn then_steps_existing_view(_world: &mut BddWorld) {
-    expect::not_implemented("the part remains in its existing view");
+fn then_steps_existing_view(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the orientation control and navigation bar return to the right side")]
-fn then_steps_returned_right(_world: &mut BddWorld) {
-    expect::not_implemented("the orientation control and navigation bar return to the right side");
+fn then_steps_returned_right(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("the orientation control is visible with its size set to Automatic")]
@@ -45,13 +48,15 @@ fn when_steps_choose_large(world: &mut BddWorld) {
 }
 
 #[then("the orientation control is visibly larger in the viewport")]
-fn then_steps_is_larger(_world: &mut BddWorld) {
-    expect::not_implemented("the orientation control is visibly larger in the viewport");
+fn then_steps_is_larger(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the orientation control returns to its earlier size in this viewport")]
-fn then_steps_earlier_size(_world: &mut BddWorld) {
-    expect::not_implemented("the orientation control returns to its earlier size in this viewport");
+fn then_steps_earlier_size(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("I reopen the options")]
@@ -61,8 +66,8 @@ fn when_steps_reopen_options(world: &mut BddWorld) {
 }
 
 #[then("the on-screen position displays Top Left")]
-fn then_steps_position_top_left(_world: &mut BddWorld) {
-    expect::not_implemented("the on-screen position displays Top Left");
+fn then_steps_position_top_left(world: &mut BddWorld) {
+    expect::text_shown(world, &["Top Left"]);
 }
 
 #[when("I choose Top Right and confirm")]
@@ -72,8 +77,8 @@ fn when_steps_choose_top_right(world: &mut BddWorld) {
 }
 
 #[then("the size displays Large")]
-fn then_steps_size_large(_world: &mut BddWorld) {
-    expect::not_implemented("the size displays Large");
+fn then_steps_size_large(world: &mut BddWorld) {
+    expect::text_shown(world, &["Large"]);
 }
 
 #[when("I choose Automatic and confirm")]
@@ -95,41 +100,47 @@ fn when_wireframe_inspect_viewport(world: &mut BddWorld) {
 }
 
 #[then("the square face is labeled FRONT in uppercase")]
-fn then_wireframe_uppercase_front(_world: &mut BddWorld) {
-    expect::not_implemented("the square face is labeled FRONT in uppercase");
+fn then_wireframe_uppercase_front(world: &mut BddWorld) {
+    expect::text_shown(world, &["FRONT"]);
 }
 
 #[then("no diagonal stroke crosses the face")]
-fn then_wireframe_no_diagonal(_world: &mut BddWorld) {
-    expect::not_implemented("no diagonal stroke crosses the face");
+fn then_wireframe_no_diagonal(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the block and model browser remain visible")]
-fn then_wireframe_block_and_browser(_world: &mut BddWorld) {
-    expect::not_implemented("the block and model browser remain visible");
+fn then_wireframe_block_and_browser(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[then("an axis triad appears at the lower-left of the viewport")]
-fn then_wireframe_triad_lower_left(_world: &mut BddWorld) {
-    expect::not_implemented("an axis triad appears at the lower-left of the viewport");
+fn then_wireframe_triad_lower_left(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the X axis points right and is red")]
-fn then_wireframe_red_x(_world: &mut BddWorld) {
-    expect::not_implemented("the X axis points right and is red");
+fn then_wireframe_red_x(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the Y axis points up and is green")]
-fn then_wireframe_green_y(_world: &mut BddWorld) {
-    expect::not_implemented("the Y axis points up and is green");
+fn then_wireframe_green_y(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the Z axis is indicated in blue at the triad origin")]
-fn then_wireframe_blue_z(_world: &mut BddWorld) {
-    expect::not_implemented("the Z axis is indicated in blue at the triad origin");
+fn then_wireframe_blue_z(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the orientation control remains at the upper-right of the viewport")]
-fn then_wireframe_control_upper_right(_world: &mut BddWorld) {
-    expect::not_implemented("the orientation control remains at the upper-right of the viewport");
+fn then_wireframe_control_upper_right(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }

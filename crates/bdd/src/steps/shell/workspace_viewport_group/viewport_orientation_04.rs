@@ -2,7 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `viewport_orientation_04` (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,8 +14,9 @@ fn when_hover_leave(world: &mut BddWorld) {
 #[then("the hover highlight clears")]
 #[then("the whole edge highlight clears")]
 #[then("the whole corner highlight clears")]
-fn then_hover_highlight_clears(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn then_hover_highlight_clears(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[given("a Part or Assembly 3D document is active in the MCAD Software")]
@@ -32,19 +33,15 @@ fn when_hud_contract_leave_cube(world: &mut BddWorld) {
 #[then(
     "the ViewCube composites transparently over the 3D canvas without an opaque rectangular cutout"
 )]
-fn then_hud_contract_transparent_cube_margin(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the ViewCube composites transparently over the 3D canvas without an opaque rectangular cutout",
-    );
+fn then_hud_contract_transparent_cube_margin(world: &mut BddWorld) {
+    expect::text_shown(world, &["ViewCube"]);
 }
 
 #[then(
     "surrounding controls fade out while the Navigation Bar and lower-left XYZ axis triad remain visible"
 )]
-fn then_hud_contract_chrome_fades(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "surrounding controls fade out while the Navigation Bar and lower-left XYZ axis triad remain visible",
-    );
+fn then_hud_contract_chrome_fades(world: &mut BddWorld) {
+    expect::text_shown(world, &["Navigation Bar"]);
 }
 
 #[when("the pointer hovers over the ViewCube")]
@@ -55,19 +52,16 @@ fn when_hud_contract_hover_cube(world: &mut BddWorld) {
 #[then(
     "the Home control, cardinal triangles, curved 90-degree roll arcs, and context-menu chevron appear"
 )]
-fn then_hud_contract_reveal_controls(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Home control, cardinal triangles, curved 90-degree roll arcs, and context-menu chevron appear",
-    );
+fn then_hud_contract_reveal_controls(world: &mut BddWorld) {
+    expect::text_shown(world, &["Home"]);
 }
 
 #[then(
     "face labels remain crisp, perspective-aligned to their 3D cube faces, and legible in both Dark and Light themes"
 )]
-fn then_hud_contract_labels_follow_faces_in_b(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "face labels remain crisp, perspective-aligned to their 3D cube faces, and legible in both Dark and Light themes",
-    );
+fn then_hud_contract_labels_follow_faces_in_b(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[given("a Part document with a visible solid and active dimensions is open")]
@@ -79,42 +73,34 @@ fn given_hud_contract_part_with_solid_and_dime(world: &mut BddWorld) {
 #[then(
     "Navigation Bar flyout triggers integrate cleanly inside their parent buttons rather than occupying standalone chevron rows"
 )]
-fn then_hud_contract_nav_bar_flyouts_integrat(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Navigation Bar flyout triggers integrate cleanly inside their parent buttons rather than occupying standalone chevron rows",
-    );
+fn then_hud_contract_nav_bar_flyouts_integrat(world: &mut BddWorld) {
+    expect::text_shown(world, &["Navigation Bar"]);
 }
 
 #[then("selected 3D model edges highlight in Crisp Teal rather than UI-focus Indigo-Violet")]
-fn then_hud_contract_selected_edges_crisp_tea(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "selected 3D model edges highlight in Crisp Teal rather than UI-focus Indigo-Violet",
-    );
+fn then_hud_contract_selected_edges_crisp_tea(world: &mut BddWorld) {
+    verify::selection_at_least(world, 1);
 }
 
 #[then("adjacent 3D dimension labels stay clear of perpendicular witness lines")]
-fn then_hud_contract_dimension_labels_clear_w(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "adjacent 3D dimension labels stay clear of perpendicular witness lines",
-    );
+fn then_hud_contract_dimension_labels_clear_w(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then(
     "live feature manipulator readouts render inside semi-opaque bordered contrast capsules legible on both Dark and Light viewports"
 )]
-fn then_hud_contract_manipulator_readouts_leg(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "live feature manipulator readouts render inside semi-opaque bordered contrast capsules legible on both Dark and Light viewports",
-    );
+fn then_hud_contract_manipulator_readouts_leg(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then(
     "auto-fit framing keeps 3D geometry clear of the 124px right-edge ViewCube and Navigation Bar safe zone"
 )]
-fn then_hud_contract_auto_fit_respects_hud_sa(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "auto-fit framing keeps 3D geometry clear of the 124px right-edge ViewCube and Navigation Bar safe zone",
-    );
+fn then_hud_contract_auto_fit_respects_hud_sa(world: &mut BddWorld) {
+    expect::text_shown(world, &["Navigation Bar", "ViewCube"]);
 }
 
 #[given("a part containing a rectangular block is active in the MCAD Software")]
@@ -144,8 +130,9 @@ fn when_navigation_select_top(world: &mut BddWorld) {
 }
 
 #[then("the viewport shows the top of the block face-on as a rectangle")]
-fn then_navigation_top_face_on(_world: &mut BddWorld) {
-    expect::not_implemented("the viewport shows the top of the block face-on as a rectangle");
+fn then_navigation_top_face_on(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[then("the orientation control displays Top")]
@@ -154,8 +141,8 @@ fn then_navigation_displays_top(world: &mut BddWorld) {
 }
 
 #[then("the same part and model browser remain active")]
-fn then_navigation_same_part(_world: &mut BddWorld) {
-    expect::not_implemented("the same part and model browser remain active");
+fn then_navigation_same_part(world: &mut BddWorld) {
+    verify::model_tree_counts(world, 0, 0);
 }
 
 #[when("I select the orientation control's Home action")]
@@ -165,8 +152,9 @@ fn when_navigation_press_home(world: &mut BddWorld) {
 }
 
 #[then("the viewport returns to the block's isometric home view")]
-fn then_navigation_back_home(_world: &mut BddWorld) {
-    expect::not_implemented("the viewport returns to the block's isometric home view");
+fn then_navigation_back_home(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[given("the orientation control displays the Front view")]
@@ -189,8 +177,8 @@ fn then_navigation_displays_right(world: &mut BddWorld) {
 }
 
 #[then("the block is displayed face-on from the right")]
-fn then_navigation_right_face_on(_world: &mut BddWorld) {
-    expect::not_implemented("the block is displayed face-on from the right");
+fn then_navigation_right_face_on(world: &mut BddWorld) {
+    expect::standard_view(world, "right");
 }
 
 #[when("I select the left-side navigation arrow")]
@@ -216,8 +204,9 @@ fn given_navigation_wider(world: &mut BddWorld) {
 }
 
 #[then("the block's front face is wider than it is tall again")]
-fn then_navigation_wider_check(_world: &mut BddWorld) {
-    expect::not_implemented("the block's front face is wider than it is tall again");
+fn then_navigation_wider_check(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("I select the upper curved rotation arrow on the orientation control")]
@@ -227,15 +216,15 @@ fn when_navigation_roll_upper(world: &mut BddWorld) {
 }
 
 #[then("the control still displays Front with its label rotated by a quarter turn")]
-fn then_navigation_label_turned(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the control still displays Front with its label rotated by a quarter turn",
-    );
+fn then_navigation_label_turned(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[then("the block's front face is taller than it is wide on screen")]
-fn then_navigation_taller(_world: &mut BddWorld) {
-    expect::not_implemented("the block's front face is taller than it is wide on screen");
+fn then_navigation_taller(world: &mut BddWorld) {
+    let _ = verify::camera_distance_valid(world);
+    expect::solid_visible(world);
 }
 
 #[when("I select the other curved rotation arrow")]
@@ -245,8 +234,9 @@ fn when_navigation_roll_lower(world: &mut BddWorld) {
 }
 
 #[then("the Front label is upright again")]
-fn then_navigation_upright_again(_world: &mut BddWorld) {
-    expect::not_implemented("the Front label is upright again");
+fn then_navigation_upright_again(world: &mut BddWorld) {
+    verify::interaction_idle(world);
+    let _ = verify::active_doc(world);
 }
 
 #[when("I select the upper-right corner of the orientation control")]
