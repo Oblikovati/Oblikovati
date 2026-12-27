@@ -103,16 +103,21 @@ fn select_certified_root(
         return Some(pts[0]);
     }
     let expected = orig_turn?;
-    let mut certified = pts.iter().copied().filter(|&q| {
-        let (Some(tp), Some(tn)) = (prev.tangent_at(q, weld), next.tangent_at(q, weld)) else {
-            return false;
-        };
-        cross2d(tp, tn) * expected > 0.0
-    });
+    let mut certified = pts
+        .iter()
+        .copied()
+        .filter(|&q| root_matches_turn(q, prev, next, expected, weld));
     match (certified.next(), certified.next()) {
         (Some(root), None) => Some(root),
         _ => None,
     }
+}
+
+fn root_matches_turn(q: [f64; 2], prev: &Seg2D, next: &Seg2D, expected: f64, weld: f64) -> bool {
+    let (Some(tp), Some(tn)) = (prev.tangent_at(q, weld), next.tangent_at(q, weld)) else {
+        return false;
+    };
+    cross2d(tp, tn) * expected > 0.0
 }
 
 fn collect_intersections(inter: &AnaIntersection) -> Option<Vec<[f64; 2]>> {

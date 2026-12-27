@@ -16,32 +16,26 @@ pub(super) fn plane_thicken_vector(
     op: &ResolvedFreeformThicken,
 ) -> [f64; 3] {
     let normal = spec.plane.normal();
-    let sign = if op.reverse { -1.0 } else { 1.0 };
-    let t = op.thickness_cm;
-    match op.axis_direction {
-        None => [
-            normal[0] * t * sign,
-            normal[1] * t * sign,
-            normal[2] * t * sign,
-        ],
-        Some(raw) => {
-            let len = (raw[0] * raw[0] + raw[1] * raw[1] + raw[2] * raw[2]).sqrt();
-            let dir = if len > crate::tolerances::DIRECTION_TOL {
-                [raw[0] / len, raw[1] / len, raw[2] / len]
-            } else {
-                normal
-            };
-            let dot = dir[0] * normal[0] + dir[1] * normal[1] + dir[2] * normal[2];
-            if dot.abs() > 1.0e-3 {
-                [dir[0] * t * sign, dir[1] * t * sign, dir[2] * t * sign]
-            } else {
-                [
-                    (dir[0] + normal[0]) * t * sign,
-                    (dir[1] + normal[1]) * t * sign,
-                    (dir[2] + normal[2]) * t * sign,
-                ]
-            }
-        }
+    let scale = op.thickness_cm * if op.reverse { -1.0 } else { 1.0 };
+    let dir = match op.axis_direction {
+        None => normal,
+        Some(raw) => thicken_axis_dir(raw, normal),
+    };
+    dir.map(|c| c * scale)
+}
+
+fn thicken_axis_dir(raw: [f64; 3], normal: [f64; 3]) -> [f64; 3] {
+    let len = (raw[0] * raw[0] + raw[1] * raw[1] + raw[2] * raw[2]).sqrt();
+    let dir = if len > crate::tolerances::DIRECTION_TOL {
+        raw.map(|c| c / len)
+    } else {
+        normal
+    };
+    let dot = dir[0] * normal[0] + dir[1] * normal[1] + dir[2] * normal[2];
+    if dot.abs() > 1.0e-3 {
+        dir
+    } else {
+        [dir[0] + normal[0], dir[1] + normal[1], dir[2] + normal[2]]
     }
 }
 
@@ -51,24 +45,23 @@ pub(super) fn build_thickened_plane_solid(
     op: &ResolvedFreeformThicken,
 ) -> Result<Shape, String> {
     let face = super::plane::build_freeform_plane_face(spec, "freeform thicken")?;
-    let vec = plane_thicken_vector(spec, op);
-    let mut prism = BRepPrimAPIMakePrism::new(
-        &face.into_shape(),
-        Vector3::new(vec[0], vec[1], vec[2]),
-        false,
-        true,
-    )
-    .map_err(|cause| format!("freeform thicken prism init: {cause}"))?;
+    let v = plane_thicken_vector(spec, op);
+    let solid = extrude_plane_face(face.into_shape(), Vector3::new(v[0], v[1], v[2]))?;
+    super::validate_freeform_solid(&solid, "freeform thicken")?;
+    Ok(solid)
+}
+
+fn extrude_plane_face(face: Shape, dir: Vector3) -> Result<Shape, String> {
+    let mut prism = BRepPrimAPIMakePrism::new(&face, dir, false, true)
+        .map_err(|c| format!("freeform thicken prism init: {c}"))?;
     prism
         .build(&ProgressRange::default())
-        .map_err(|cause| format!("freeform thicken prism build: {cause}"))?;
+        .map_err(|c| format!("freeform thicken prism build: {c}"))?;
     if !prism.is_done() {
         return Err("freeform thicken prism: expected completed solid".into());
     }
-    let solid = prism
+    prism
         .shape()
-        .map_err(|cause| format!("freeform thicken prism shape: {cause}"))?
-        .clone();
-    super::validate_freeform_solid(&solid, "freeform thicken")?;
-    Ok(solid)
+        .cloned()
+        .map_err(|c| format!("freeform thicken prism shape: {c}"))
 }

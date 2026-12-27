@@ -11,31 +11,32 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         input: ResolvedThickenOffset,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |kind, message| {
-            PartFeatureFailure::Kernel(
-                crate::kernel::EvaluationPhase::Prism
-                    .refused(kind, crate::kernel::EvaluationEntity::Body, message)
-                    .for_feature(feature),
-            )
-        };
         let result = body
             .evaluate_thicken_offset_result(self.history, self.document, feature, &input)
-            .map_err(|decline| match decline {
-                BooleanFailure::UnchangedCut { faces, .. } => failure(
-                    crate::kernel::EvaluationFailureKind::UnchangedCut,
-                    format!(
-                        "The Thicken operation did not change the target body ({faces} faces)."
-                    ),
-                ),
-                BooleanFailure::Refused(message) => {
-                    failure(crate::kernel::EvaluationFailureKind::InvalidResult, message)
-                }
-            })?;
-        let replaces_target = input.output == ThickenOutputMode::Solid
+            .map_err(|d| thicken_decline_failure(feature, d))?;
+        let replaces = input.output == ThickenOutputMode::Solid
             && (input.automatic_blending || input.boolean != ThickenBoolean::NewSolid);
-        if replaces_target {
+        if replaces {
             return self.verify_and_return(body, result);
         }
         Ok(result)
     }
+}
+
+fn thicken_decline_failure(
+    feature: FeatureId,
+    decline: BooleanFailure,
+) -> PartFeatureFailure<EvaluationFailure> {
+    let (kind, msg) = match decline {
+        BooleanFailure::UnchangedCut { faces, .. } => (
+            Kind::UnchangedCut,
+            format!("The Thicken operation did not change the target body ({faces} faces)."),
+        ),
+        BooleanFailure::Refused(m) => (Kind::InvalidResult, m),
+    };
+    PartFeatureFailure::Kernel(
+        Phase::Prism
+            .refused(kind, Entity::Body, msg)
+            .for_feature(feature),
+    )
 }

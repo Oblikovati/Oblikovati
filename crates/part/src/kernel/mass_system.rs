@@ -69,30 +69,34 @@ impl MassItem {
 pub fn compose_mass_system(items: &[MassItem]) -> Result<Option<MassSystem>, String> {
     let mut props = GProps::new();
     for item in items.iter().filter(|item| item.mass != 0.0) {
-        props.add(&item.as_gprops(), 1.0).map_err(|cause| {
-            format!("mass item {item:?}: expected composable integrals: {cause}")
-        })?;
+        props
+            .add(&item.as_gprops(), 1.0)
+            .map_err(|c| format!("mass item {item:?}: expected composable integrals: {c}"))?;
     }
     if props.mass() == 0.0 {
         return Ok(None);
     }
-    let centroid = props.centre_of_mass();
+    finalize_mass_system(&props, items).map(Some)
+}
+
+fn finalize_mass_system(props: &GProps, items: &[MassItem]) -> Result<MassSystem, String> {
+    let c = props.centre_of_mass();
     let total = MassItem {
         mass: props.mass(),
-        volume: items.iter().map(|item| item.volume).sum(),
-        area: items.iter().map(|item| item.area).sum(),
-        centroid: [centroid.x(), centroid.y(), centroid.z()],
-        inertia: inertia_integrals(&props)?,
+        volume: items.iter().map(|i| i.volume).sum(),
+        area: items.iter().map(|i| i.area).sum(),
+        centroid: [c.x(), c.y(), c.z()],
+        inertia: inertia_integrals(props)?,
     };
-    let (principal_moments, principal_axes) = principal_integrals(&props)?;
+    let (principal_moments, principal_axes) = principal_integrals(props)?;
     for (moment, axis) in principal_moments.iter().zip(principal_axes) {
         certify_eigenpair(total.inertia, *moment, axis)?;
     }
-    Ok(Some(MassSystem {
+    Ok(MassSystem {
         total,
         principal_moments,
         principal_axes,
-    }))
+    })
 }
 
 fn require_rigid(rotation: &[[f64; 3]; 3]) -> Result<(), String> {

@@ -42,22 +42,25 @@ impl NamedSolid {
         plane: SketchPlane,
     ) -> Result<Vec<CutEdgeCurve2D>, String> {
         let shape = self.native_shape(history, document)?;
-        let origin = plane.recipe().origin;
-        let normal = plane.normal();
-        let dir = Direction3::new(normal[0], normal[1], normal[2])
-            .map_err(|cause| format!("project cut edges plane normal: {cause}"))?;
-        let plane3 = Plane3::new(Point3::new(origin[0], origin[1], origin[2]), dir)
-            .map_err(|cause| format!("project cut edges plane: {cause}"))?;
+        let plane3 = native_section_plane(plane)?;
         let section = BRepAlgoAPISection::from_shape_plane(shape, plane3, true)
-            .map_err(|cause| format!("project cut edges section: {cause}"))?;
+            .map_err(|c| format!("project cut edges section: {c}"))?;
         let raw = section.shape().to_shape();
-        let edges = collect_unique_shapes(&raw, ShapeEnum::Edge, ShapeEnum::Shape)?;
         let mut curves = Vec::new();
-        for edge_shape in edges {
-            extract_edge_curves(&edge_shape, plane, normal, &mut curves)?;
+        for edge in collect_unique_shapes(&raw, ShapeEnum::Edge, ShapeEnum::Shape)? {
+            extract_edge_curves(&edge, plane, plane.normal(), &mut curves)?;
         }
         Ok(dedup_and_sort(curves))
     }
+}
+
+fn native_section_plane(plane: SketchPlane) -> Result<Plane3, String> {
+    let origin = plane.recipe().origin;
+    let normal = plane.normal();
+    let dir = Direction3::new(normal[0], normal[1], normal[2])
+        .map_err(|c| format!("project cut edges plane normal: {c}"))?;
+    Plane3::new(Point3::new(origin[0], origin[1], origin[2]), dir)
+        .map_err(|c| format!("project cut edges plane: {c}"))
 }
 
 fn extract_edge_curves(

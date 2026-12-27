@@ -72,34 +72,42 @@ fn polylines(
     arc_segments: u32,
 ) -> Result<Vec<Vec<[f64; 2]>>, String> {
     let mut explorer = topexp::Explorer::new(shape, ShapeEnum::Wire, ShapeEnum::Shape)
-        .map_err(|cause| cause.to_string())?;
+        .map_err(|c| c.to_string())?;
     let mut loops = Vec::new();
     while explorer.more() {
-        let wire = topods::wire(explorer.current()).map_err(|cause| cause.to_string())?;
-        if !BRepTool::is_closed(&wire).map_err(|cause| cause.to_string())? {
-            return Err(
-                "sketch profile offset produced an open wire: expected a closed contour".into(),
-            );
-        }
-        let mut edges = WireExplorer::with_wire(&wire).map_err(|cause| cause.to_string())?;
-        let mut points = Vec::new();
-        while edges.more() {
-            sample_edge(&edges, plane, arc_segments, &mut points)?;
-            edges.next().map_err(|cause| cause.to_string())?;
-        }
-        if points.len() < 3 {
-            return Err(format!(
-                "offset wire has {} samples: expected a closed contour with at least three vertices",
-                points.len()
-            ));
-        }
-        loops.push(points);
-        explorer.next().map_err(|cause| cause.to_string())?;
+        loops.push(sample_closed_wire(explorer.current(), plane, arc_segments)?);
+        explorer.next().map_err(|c| c.to_string())?;
     }
     if loops.is_empty() {
         return Err("offset profile collapsed: expected at least one closed contour".into());
     }
     Ok(loops)
+}
+
+fn sample_closed_wire(
+    shape: &Shape,
+    plane: SketchPlane,
+    arc_segments: u32,
+) -> Result<Vec<[f64; 2]>, String> {
+    let wire = topods::wire(shape).map_err(|c| c.to_string())?;
+    if !BRepTool::is_closed(&wire).map_err(|c| c.to_string())? {
+        return Err(
+            "sketch profile offset produced an open wire: expected a closed contour".into(),
+        );
+    }
+    let mut edges = WireExplorer::with_wire(&wire).map_err(|c| c.to_string())?;
+    let mut points = Vec::new();
+    while edges.more() {
+        sample_edge(&edges, plane, arc_segments, &mut points)?;
+        edges.next().map_err(|c| c.to_string())?;
+    }
+    if points.len() < 3 {
+        let n = points.len();
+        return Err(format!(
+            "offset wire has {n} samples: expected a closed contour with at least three vertices"
+        ));
+    }
+    Ok(points)
 }
 
 fn sample_edge(
@@ -108,30 +116,38 @@ fn sample_edge(
     arc_segments: u32,
     points: &mut Vec<[f64; 2]>,
 ) -> Result<(), String> {
-    let edge = topods::edge(explorer.current()).map_err(|cause| cause.to_string())?;
-    let curve = BRepAdaptorCurve::with_edge(&edge).map_err(|cause| cause.to_string())?;
-    let spans = if curve.get_type().map_err(|cause| cause.to_string())? == CurveType::Line {
-        1
-    } else if BRepTool::is_closed(&edge).map_err(|cause| cause.to_string())? {
-        arc_segments.max(3)
-    } else {
-        arc_segments
-    };
+    let edge = topods::edge(explorer.current()).map_err(|c| c.to_string())?;
+    let curve = BRepAdaptorCurve::with_edge(&edge).map_err(|c| c.to_string())?;
+    let spans = edge_sample_spans(&edge, &curve, arc_segments)?;
     let mut ends = [
-        curve.first_parameter().map_err(|cause| cause.to_string())?,
-        curve.last_parameter().map_err(|cause| cause.to_string())?,
+        curve.first_parameter().map_err(|c| c.to_string())?,
+        curve.last_parameter().map_err(|c| c.to_string())?,
     ];
     if edge.orientation() == Orientation::Reversed {
         ends.reverse();
     }
-    for index in 0..spans {
-        let parameter = ends[0] + (ends[1] - ends[0]) * f64::from(index) / f64::from(spans);
-        let point = curve.value(parameter).map_err(|cause| cause.to_string())?;
+    for i in 0..spans {
+        let t = ends[0] + (ends[1] - ends[0]) * f64::from(i) / f64::from(spans);
+        let pt = curve.value(t).map_err(|c| c.to_string())?;
         points.push(
             plane
-                .to_sketch(*point.coordinates())
-                .map_err(|cause| cause.to_string())?,
+                .to_sketch(*pt.coordinates())
+                .map_err(|c| c.to_string())?,
         );
     }
     Ok(())
+}
+
+fn edge_sample_spans(
+    edge: &martensite_tkbrep::topods::Edge,
+    curve: &BRepAdaptorCurve,
+    arc_segments: u32,
+) -> Result<u32, String> {
+    if curve.get_type().map_err(|c| c.to_string())? == CurveType::Line {
+        Ok(1)
+    } else if BRepTool::is_closed(edge).map_err(|c| c.to_string())? {
+        Ok(arc_segments.max(3))
+    } else {
+        Ok(arc_segments)
+    }
 }

@@ -21,39 +21,65 @@ impl TransientBrepRegistry {
         match_topology: bool,
         match_reflection: bool,
     ) -> Result<BrepIdenticalBodiesResult, String> {
-        let tol = if tolerance > 0.0 && tolerance.is_finite() {
-            tolerance
-        } else {
-            crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
-        };
-        let mut signatures = Vec::with_capacity(handles.len());
-        for &h in handles {
-            let shape = self.shape(h)?;
-            signatures.push(BodySignature::compute(shape)?);
-        }
-
-        let mut assigned = vec![false; handles.len()];
-        let mut groups: Vec<Option<Vec<i64>>> = Vec::new();
-        for i in 0..handles.len() {
-            if assigned[i] {
-                continue;
-            }
-            assigned[i] = true;
-            let mut group = vec![i as i64];
-            for j in (i + 1)..handles.len() {
-                if !assigned[j]
-                    && signatures[i].matches(&signatures[j], tol, match_topology, match_reflection)
-                {
-                    assigned[j] = true;
-                    group.push(j as i64);
-                }
-            }
-            groups.push(Some(group));
-        }
+        let tol = effective_tolerance(tolerance);
+        let signatures = handles
+            .iter()
+            .map(|&h| BodySignature::compute(self.shape(h)?))
+            .collect::<Result<Vec<_>, _>>()?;
+        let groups = group_signatures(&signatures, tol, match_topology, match_reflection);
         Ok(BrepIdenticalBodiesResult {
             groups: (!groups.is_empty()).then_some(groups),
         })
     }
+}
+
+fn effective_tolerance(tolerance: f64) -> f64 {
+    if tolerance > 0.0 && tolerance.is_finite() {
+        tolerance
+    } else {
+        crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
+    }
+}
+
+fn group_signatures(
+    signatures: &[BodySignature],
+    tol: f64,
+    match_topology: bool,
+    match_reflection: bool,
+) -> Vec<Option<Vec<i64>>> {
+    let mut assigned = vec![false; signatures.len()];
+    let mut groups = Vec::new();
+    let opts = (tol, match_topology, match_reflection);
+    for i in 0..signatures.len() {
+        if !assigned[i] {
+            assigned[i] = true;
+            groups.push(Some(collect_matching_group(
+                signatures,
+                &mut assigned,
+                i,
+                opts,
+            )));
+        }
+    }
+    groups
+}
+
+fn collect_matching_group(
+    signatures: &[BodySignature],
+    assigned: &mut [bool],
+    i: usize,
+    (tol, match_topology, match_reflection): (f64, bool, bool),
+) -> Vec<i64> {
+    let mut group = vec![i as i64];
+    for j in (i + 1)..signatures.len() {
+        if !assigned[j]
+            && signatures[i].matches(&signatures[j], tol, match_topology, match_reflection)
+        {
+            assigned[j] = true;
+            group.push(j as i64);
+        }
+    }
+    group
 }
 
 struct BodySignature {
@@ -70,44 +96,17 @@ impl BodySignature {
     fn compute(shape: &Shape) -> Result<Self, String> {
         let faces = collect_unique_shapes(shape, ShapeEnum::Face, ShapeEnum::Shape)?.len();
         let edges = collect_unique_shapes(shape, ShapeEnum::Edge, ShapeEnum::Shape)?.len();
-        let vertices_shapes = collect_unique_shapes(shape, ShapeEnum::Vertex, ShapeEnum::Shape)?;
-        let vertices = vertices_shapes.len();
-
-        let mut vprops = GProps::new();
-        let volume = if BRepGProp::volume_properties(shape, &mut vprops, true, false, false).is_ok()
-        {
-            vprops.mass().abs()
-        } else {
-            0.0
-        };
+        let vertex_shapes = collect_unique_shapes(shape, ShapeEnum::Vertex, ShapeEnum::Shape)?;
+        let (volume, center) = volume_and_center(shape);
         let area = surface_area(shape)?;
-        let mut obb = OrientedBoundingBox::default();
-        let mut obb_extents = [0.0; 3];
-        if BRepBndLib::add_obb(shape, &mut obb, false, false, true).is_ok() {
-            let h = obb.half_sizes();
-            obb_extents = [2.0 * h.x, 2.0 * h.y, 2.0 * h.z];
-            obb_extents.sort_by(f64::total_cmp);
-        }
-        let cm = vprops.centre_of_mass();
-        let c = [cm.x(), cm.y(), cm.z()];
-        let mut pts = Vec::with_capacity(vertices_shapes.len());
-        for vs in &vertices_shapes {
-            if let Ok(v) = topods::vertex(vs)
-                && let Ok(p) = BRepTool::pnt(&v)
-            {
-                pts.push([p.x() - c[0], p.y() - c[1], p.z() - c[2]]);
-            }
-        }
-        let chirality = pts
-            .windows(3)
-            .map(|w| dot3(w[0], cross3(w[1], w[2])))
-            .sum::<f64>();
+        let obb_extents = sorted_obb_extents(shape);
+        let chirality = vertex_chirality(&vertex_shapes, center);
         Ok(Self {
             volume,
             area,
             faces,
             edges,
-            vertices,
+            vertices: vertex_shapes.len(),
             obb_extents,
             chirality,
         })
@@ -120,26 +119,62 @@ impl BodySignature {
         match_topology: bool,
         match_reflection: bool,
     ) -> bool {
-        if match_topology
-            && (self.faces != other.faces
-                || self.edges != other.edges
-                || self.vertices != other.vertices)
-        {
+        if match_topology && !self.same_topology(other) {
             return false;
         }
         if !rel_eq(self.volume, other.volume, tol) || !rel_eq(self.area, other.area, tol) {
             return false;
         }
-        for k in 0..3 {
-            if !rel_eq(self.obb_extents[k], other.obb_extents[k], tol.max(1e-4)) {
-                return false;
-            }
+        let obb_tol = tol.max(1e-4);
+        if (0..3).any(|k| !rel_eq(self.obb_extents[k], other.obb_extents[k], obb_tol)) {
+            return false;
         }
-        let is_mirrored = self.chirality.abs() > tol
-            && other.chirality.abs() > tol
-            && self.chirality.signum() != other.chirality.signum();
-        match_reflection || !is_mirrored
+        match_reflection || !self.is_mirrored(other, tol)
     }
+
+    fn same_topology(&self, other: &Self) -> bool {
+        self.faces == other.faces && self.edges == other.edges && self.vertices == other.vertices
+    }
+
+    fn is_mirrored(&self, other: &Self, tol: f64) -> bool {
+        self.chirality.abs() > tol
+            && other.chirality.abs() > tol
+            && self.chirality.signum() != other.chirality.signum()
+    }
+}
+
+fn volume_and_center(shape: &Shape) -> (f64, [f64; 3]) {
+    let mut vprops = GProps::new();
+    let volume = if BRepGProp::volume_properties(shape, &mut vprops, true, false, false).is_ok() {
+        vprops.mass().abs()
+    } else {
+        0.0
+    };
+    let cm = vprops.centre_of_mass();
+    (volume, [cm.x(), cm.y(), cm.z()])
+}
+
+fn sorted_obb_extents(shape: &Shape) -> [f64; 3] {
+    let mut obb = OrientedBoundingBox::default();
+    let mut extents = [0.0; 3];
+    if BRepBndLib::add_obb(shape, &mut obb, false, false, true).is_ok() {
+        let h = obb.half_sizes();
+        extents = [2.0 * h.x, 2.0 * h.y, 2.0 * h.z];
+        extents.sort_by(f64::total_cmp);
+    }
+    extents
+}
+
+fn vertex_chirality(vertex_shapes: &[Shape], c: [f64; 3]) -> f64 {
+    let mut pts = Vec::with_capacity(vertex_shapes.len());
+    for vs in vertex_shapes {
+        if let Ok(v) = topods::vertex(vs)
+            && let Ok(p) = BRepTool::pnt(&v)
+        {
+            pts.push([p.x() - c[0], p.y() - c[1], p.z() - c[2]]);
+        }
+    }
+    pts.windows(3).map(|w| dot3(w[0], cross3(w[1], w[2]))).sum()
 }
 
 fn rel_eq(a: f64, b: f64, tol: f64) -> bool {

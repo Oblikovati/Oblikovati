@@ -51,30 +51,33 @@ pub(crate) fn read_step_bodies(name: &str, bytes: &[u8]) -> Result<Vec<ExchangeB
 }
 
 /// Read all roots of a STEP file as one shape with a solid or a shell. The errors show `name`.
-fn read_step(name: &str, mut bytes: &[u8]) -> Result<(StepControlReader, Shape), String> {
-    report_only_warnings();
-    let mut reader =
-        StepControlReader::new().map_err(|cause| format!("STEP reader init: {cause}"))?;
-    let status = reader
-        .read_stream(name, &mut bytes)
-        .map_err(|cause| format!("STEP read {name:?}: {cause}"))?;
-    if status != IFSelectReturnStatus::RetDone {
-        return Err(format!("STEP read {name:?}: returned {status:?}"));
-    }
+fn read_step(name: &str, bytes: &[u8]) -> Result<(StepControlReader, Shape), String> {
+    let mut reader = open_step_reader(name, bytes)?;
     reader
         .transfer_roots(&ProgressRange::default())
-        .map_err(|cause| format!("STEP transfer {name:?}: {cause}"))?;
+        .map_err(|c| format!("STEP transfer {name:?}: {c}"))?;
     let shape = reader.xs_reader().one_shape();
     if shape.is_null() {
         return Err(format!("STEP transfer {name:?}: produced no shape"));
     }
-    // A part holds bodies. A file of only wires or points once gave a body without a face (#4377).
     if separate_bodies(&shape)?.is_empty() {
         return Err(format!(
             "STEP read {name:?}: expected a solid or a surface shell"
         ));
     }
     Ok((reader, shape))
+}
+
+fn open_step_reader(name: &str, mut bytes: &[u8]) -> Result<StepControlReader, String> {
+    report_only_warnings();
+    let mut reader = StepControlReader::new().map_err(|c| format!("STEP reader init: {c}"))?;
+    let status = reader
+        .read_stream(name, &mut bytes)
+        .map_err(|c| format!("STEP read {name:?}: {c}"))?;
+    if status != IFSelectReturnStatus::RetDone {
+        return Err(format!("STEP read {name:?}: returned {status:?}"));
+    }
+    Ok(reader)
 }
 
 /// The solids, then the shells that are not the boundary of a solid. Faces without a shell are one

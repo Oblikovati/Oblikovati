@@ -129,21 +129,27 @@ pub(super) fn transform_sketch_plane(
     motion: &ResolvedBodyMotion,
 ) -> Result<SketchPlane, String> {
     let trsf = rigid_motion::compose(&[to_rigid_motion(motion)])?;
-    let recipe = plane.recipe();
-    let p = Point3::new(recipe.origin[0], recipe.origin[1], recipe.origin[2]).transformed(trsf);
-    let x_vec = transformed_vec3(recipe.x_axis, trsf);
+    let r = plane.recipe();
+    let p = Point3::new(r.origin[0], r.origin[1], r.origin[2]).transformed(trsf);
+    let x_vec = transformed_vec3(r.x_axis, trsf);
     let n_vec = transformed_vec3(plane.normal(), trsf);
+    let (ortho_x, unit_y) = orthogonal_frame_from_axes(x_vec, n_vec)?;
+    SketchPlane::new([p.x(), p.y(), p.z()], ortho_x, unit_y, plane.options())
+        .map_err(|cause| cause.to_string())
+}
+
+fn orthogonal_frame_from_axes(
+    x_vec: [f64; 3],
+    n_vec: [f64; 3],
+) -> Result<([f64; 3], [f64; 3]), String> {
     let unit_n = vec3::normalize(n_vec, DIRECTION_TOL)
         .ok_or_else(|| format!("transformed normal {n_vec:?}: expected nonzero finite axis"))?;
-    // Choose right-handed `y' = n' x x'` so reflections still keep `x' x y' = R(normal)`.
     let unit_y = vec3::normalize(vec3::cross(unit_n, x_vec), DIRECTION_TOL).ok_or_else(|| {
         format!(
             "transformed y-axis from normal {unit_n:?} and x {x_vec:?}: expected orthogonal frame"
         )
     })?;
-    let ortho_x = vec3::cross(unit_y, unit_n);
-    SketchPlane::new([p.x(), p.y(), p.z()], ortho_x, unit_y, plane.options())
-        .map_err(|cause| cause.to_string())
+    Ok((vec3::cross(unit_y, unit_n), unit_y))
 }
 
 fn transformed_vec3(v: [f64; 3], trsf: Transform3) -> [f64; 3] {

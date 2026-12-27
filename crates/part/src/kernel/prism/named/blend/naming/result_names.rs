@@ -29,27 +29,41 @@ impl BlendCandidate {
         let history_index = HistoryIndex::build(&self.history)?;
         let (mut entries, mut upper, mut splits) =
             (Vec::new(), Vec::new(), SplitTopologyNames::new());
-        for (kind, shape_kind) in [
+        for level in [
             (1, ShapeEnum::Face),
             (2, ShapeEnum::Edge),
             (3, ShapeEnum::Vertex),
         ] {
-            let incidence = (!upper.is_empty())
-                .then(|| UpperIncidenceIndex::build(&upper, shape_kind))
-                .transpose()?;
-            let ctx = NamingCtx {
-                document,
-                feature,
-                kind,
-                history_index: &history_index,
-                upper: &upper,
-                incidence: incidence.as_ref(),
-            };
-            let names = self.names_of_kind(&ctx, shape_kind)?;
-            upper = split_names_ctx(names, &ctx, &mut splits)?;
+            upper = self.resolve_kind_level(
+                (document, feature, level.0, level.1),
+                &history_index,
+                &upper,
+                &mut splits,
+            )?;
             entries.extend(upper.iter().cloned());
         }
         Ok(ResultNames { entries, splits })
+    }
+
+    fn resolve_kind_level(
+        &self,
+        (doc, feat, kind, shape_kind): (DocumentGuid, FeatureId, u32, ShapeEnum),
+        history_index: &HistoryIndex<'_>,
+        upper: &[Entry],
+        splits: &mut SplitTopologyNames,
+    ) -> Result<Entries, String> {
+        let inc = (!upper.is_empty())
+            .then(|| UpperIncidenceIndex::build(upper, shape_kind))
+            .transpose()?;
+        let ctx = NamingCtx {
+            document: doc,
+            feature: feat,
+            kind,
+            history_index,
+            upper,
+            incidence: inc.as_ref(),
+        };
+        split_names_ctx(self.names_of_kind(&ctx, shape_kind)?, &ctx, splits)
     }
 
     fn names_of_kind(&self, ctx: &NamingCtx<'_>, shape_kind: ShapeEnum) -> Result<Entries, String> {
@@ -65,27 +79,19 @@ fn resolve_entity_name(
     shape_kind: ShapeEnum,
     shape: &Shape,
 ) -> Result<Vec<u8>, String> {
-    if let Some(key) = ctx
+    let direct = ctx
         .history_index
-        .direct_name(shape, ctx.kind, ctx.document, ctx.feature)?
-    {
+        .direct_name(shape, ctx.kind, ctx.document, ctx.feature)?;
+    if let Some(key) = direct {
         return Ok(key);
     }
     if ctx.kind == 1 {
         return Err("blend face: expected kernel history".into());
     }
+    let (doc, feat, k, up) = (ctx.document, ctx.feature, ctx.kind, ctx.upper);
     match ctx.incidence {
-        Some(idx) => {
-            incident_name_indexed(ctx.document, ctx.feature, ctx.kind, shape, ctx.upper, idx)
-        }
-        None => incident_name(
-            ctx.document,
-            ctx.feature,
-            ctx.kind,
-            shape_kind,
-            shape,
-            ctx.upper,
-        ),
+        Some(idx) => incident_name_indexed(doc, feat, k, shape, up, idx),
+        None => incident_name(doc, feat, k, shape_kind, shape, up),
     }
 }
 
@@ -122,15 +128,15 @@ fn split_names_ctx(
         .into_iter()
         .for_each(|(n, s)| grouped.entry(n).or_default().push(s));
     let (mut vertex_upper, mut entries) = (None, Vec::new());
-    for (parent, descendants) in grouped {
-        if let [shape] = descendants.as_slice() {
+    for (parent, desc) in grouped {
+        if let [shape] = desc.as_slice() {
             entries.push((parent, shape.clone()));
             continue;
         }
-        let mut child_names = name_split_group(&parent, &descendants, ctx, &mut vertex_upper)?;
-        entries.extend(child_names.iter().cloned().zip(descendants));
-        child_names.sort();
-        splits.insert(parent, child_names);
+        let mut children = name_split_group(&parent, &desc, ctx, &mut vertex_upper)?;
+        entries.extend(children.iter().cloned().zip(desc));
+        children.sort();
+        splits.insert(parent, children);
     }
     require_unique(&entries)?;
     Ok(entries)
@@ -190,22 +196,30 @@ fn disambiguate_identical_siblings(
     let mut keys: Vec<_> = descendants
         .iter()
         .enumerate()
-        .map(|(index, shape)| Ok((index, geometric_sort_key(shape)?)))
+        .map(|(i, s)| Ok((i, geometric_sort_key(s)?)))
         .collect::<Result<_, String>>()?;
     keys.sort_by_key(|(_, key)| *key);
     for (rank, (index, _)) in keys.into_iter().enumerate() {
-        let tag = crate::identity::SemanticReferenceName::new(
-            document,
-            feature.0,
-            kind,
-            "split",
-            "ordinal",
-            &[(rank + 1) as u64],
-        )?
-        .encode()?;
-        witnesses[index].insert(tag);
+        witnesses[index].insert(split_ordinal_tag(document, feature, kind, rank + 1)?);
     }
     Ok(())
+}
+
+fn split_ordinal_tag(
+    document: DocumentGuid,
+    feature: FeatureId,
+    kind: u32,
+    ordinal: usize,
+) -> Result<Vec<u8>, String> {
+    crate::identity::SemanticReferenceName::new(
+        document,
+        feature.0,
+        kind,
+        "split",
+        "ordinal",
+        &[ordinal as u64],
+    )?
+    .encode()
 }
 
 pub(super) fn geometric_sort_key(shape: &Shape) -> Result<[i64; 6], String> {
@@ -268,12 +282,10 @@ fn distinguishing_signatures(
         .flat_map(|a| ((a + 1)..witnesses.len()).map(move |b| (a, b)))
         .collect();
     let mut sigs = vec![BTreeSet::new(); witnesses.len()];
-    for (_, key) in cands {
-        if apply_distinguishing_key(key, witnesses, &mut unresolved, &mut sigs) {
-            return Some(sigs);
-        }
-    }
-    None
+    cands
+        .into_iter()
+        .any(|(_, key)| apply_distinguishing_key(key, witnesses, &mut unresolved, &mut sigs))
+        .then_some(sigs)
 }
 
 fn apply_distinguishing_key(
@@ -298,14 +310,10 @@ fn incident_sources(shape: &Shape, ctx: &NamingCtx<'_>) -> Result<BTreeSet<Vec<u
     let mut parents = BTreeSet::new();
     ctx.history_index.contributing_names(shape, &mut parents);
     if ctx.kind == 1 {
-        for e in shapes(shape, ShapeEnum::Edge)? {
-            ctx.history_index.contributing_names(&e, &mut parents);
-        }
+        collect_child_contributors(shape, ShapeEnum::Edge, ctx.history_index, &mut parents)?;
     }
     if ctx.kind <= 2 {
-        for v in shapes(shape, ShapeEnum::Vertex)? {
-            ctx.history_index.contributing_names(&v, &mut parents);
-        }
+        collect_child_contributors(shape, ShapeEnum::Vertex, ctx.history_index, &mut parents)?;
     }
     if let Some(index) = ctx.incidence {
         parents.extend(
@@ -316,6 +324,18 @@ fn incident_sources(shape: &Shape, ctx: &NamingCtx<'_>) -> Result<BTreeSet<Vec<u
         );
     }
     Ok(parents)
+}
+
+fn collect_child_contributors(
+    shape: &Shape,
+    kind: ShapeEnum,
+    history_index: &HistoryIndex<'_>,
+    out: &mut BTreeSet<Vec<u8>>,
+) -> Result<(), String> {
+    for child in shapes(shape, kind)? {
+        history_index.contributing_names(&child, out);
+    }
+    Ok(())
 }
 
 fn incident_name_indexed(

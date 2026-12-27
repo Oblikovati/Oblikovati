@@ -15,34 +15,40 @@ pub(super) fn build(
     input: ResolvedSketchSweep<'_>,
     resolution: PrismResolution,
 ) -> Result<(Shape, Vec<(SweepFaceRole, Shape)>), EvaluationFailure> {
-    let (path, [start, end]) = straight_ends(&input)?;
+    let (path, ends) = straight_ends(&input)?;
     let normal = input.profile.plane.normal();
-    let offset = difference(start, input.profile.plane.recipe().origin);
-    let delta = difference(end, start);
-    let distance = dot(offset, normal).abs();
-    if !distance.is_finite()
-        || distance > resolution.maximum_tolerance
-        || dot(delta, normal).abs() <= resolution.maximum_tolerance
-        || delta.iter().any(|value| !value.is_finite())
-    {
-        return Err(Phase::Input.refused(
-            Kind::InvalidInput,
-            Entity::SketchEntity(path.0),
-            "sweep Fixed orientation requires a straight path starting in and leaving the profile plane".into(),
-        ));
-    }
+    let origin = input.profile.plane.recipe().origin;
+    let delta = validate_fixed_path(path, ends, normal, origin, resolution)?;
     if let Some(thin) = input.thin_feature {
         let (regions, thin_sel) =
             super::resolve_thin_region(&input.profile, input.boundary, thin, resolution)?;
         let region = super::selected_region_from_list(&regions, &thin_sel)?;
         return build_prism_from_region(region, path, delta);
     }
-    let regions = resolved_regions(
-        input.profile,
-        crate::kernel::PrismResolutionPolicy::Fixed(resolution),
-    )?;
+    let policy = crate::kernel::PrismResolutionPolicy::Fixed(resolution);
+    let regions = resolved_regions(input.profile, policy)?;
     let region = selected_region(regions.as_ref(), input.boundary)?;
     build_prism_from_region(region, path, delta)
+}
+
+fn validate_fixed_path(
+    path: crate::sketch::SketchEntityId,
+    [start, end]: [[f64; 3]; 2],
+    normal: [f64; 3],
+    origin: [f64; 3],
+    resolution: PrismResolution,
+) -> Result<[f64; 3], EvaluationFailure> {
+    let distance = dot(difference(start, origin), normal).abs();
+    let delta = difference(end, start);
+    let valid = distance.is_finite()
+        && distance <= resolution.maximum_tolerance
+        && dot(delta, normal).abs() > resolution.maximum_tolerance
+        && delta.iter().all(|v| v.is_finite());
+    if valid {
+        return Ok(delta);
+    }
+    let msg = "sweep Fixed orientation requires a straight path starting in and leaving the profile plane";
+    Err(Phase::Input.refused(Kind::InvalidInput, Entity::SketchEntity(path.0), msg.into()))
 }
 
 fn build_prism_from_region(
@@ -67,35 +73,38 @@ fn collect_prism_faces(
     region: &martensite_tkbo::profile_extrusion::PlanarRegion,
     path: crate::sketch::SketchEntityId,
 ) -> Result<Vec<(SweepFaceRole, Shape)>, EvaluationFailure> {
-    let cap_error = |cause| history_failure(Entity::Body, cause);
+    let cap_err = |cause| history_failure(Entity::Body, cause);
     let mut faces = vec![
-        (
-            SweepFaceRole::Start,
-            maker.first_shape().map_err(cap_error)?,
-        ),
-        (SweepFaceRole::End, maker.last_shape().map_err(cap_error)?),
+        (SweepFaceRole::Start, maker.first_shape().map_err(cap_err)?),
+        (SweepFaceRole::End, maker.last_shape().map_err(cap_err)?),
     ];
     for (curve, edge) in region.edges() {
-        let generated = maker
-            .generated(edge.as_ref())
-            .map_err(|cause| history_failure(Entity::SketchEntity(curve.0), cause))?;
-        let side = generated
-            .first()
-            .filter(|_| generated.len() == 1)
-            .ok_or_else(|| {
-                Phase::History.refused(
-                    Kind::IncompleteHistory,
-                    Entity::SketchEntity(curve.0),
-                    "sweep Fixed orientation requires one side from each profile curve".into(),
-                )
-            })?;
-        faces.push((
-            SweepFaceRole::Side {
-                profile: crate::sketch::SketchEntityId(curve.0),
-                path,
-            },
-            side.clone(),
-        ));
+        faces.push(prism_side_face(maker, curve.0, edge.as_ref(), path)?);
     }
     Ok(faces)
+}
+
+fn prism_side_face(
+    maker: &mut BRepPrimAPIMakePrism,
+    curve_id: u64,
+    edge: &Shape,
+    path: crate::sketch::SketchEntityId,
+) -> Result<(SweepFaceRole, Shape), EvaluationFailure> {
+    let generated = maker
+        .generated(edge)
+        .map_err(|cause| history_failure(Entity::SketchEntity(curve_id), cause))?;
+    let Some(side) = generated.first().filter(|_| generated.len() == 1) else {
+        return Err(missing_prism_side(curve_id));
+    };
+    let profile = crate::sketch::SketchEntityId(curve_id);
+    Ok((SweepFaceRole::Side { profile, path }, side.clone()))
+}
+
+fn missing_prism_side(curve_id: u64) -> EvaluationFailure {
+    let msg = "sweep Fixed orientation requires one side from each profile curve";
+    Phase::History.refused(
+        Kind::IncompleteHistory,
+        Entity::SketchEntity(curve_id),
+        msg.into(),
+    )
 }

@@ -87,15 +87,20 @@ pub(crate) fn hlr_curves(
     }
     let (algo, projector) = run_shared_hlr(shapes, frame)?;
     let output = HLRToShape::new(&algo);
-    let tangent = tangent_edges.then_some(TANGENT_EDGES);
-    let kinds: Vec<_> = EDGE_KINDS.into_iter().chain(tangent).collect();
-    let shown =
-        |visible| curves_with_visibility(&output, &projector, (&kinds, visible), deflection);
-    let visible = shown(true)?;
+    let kinds = hlr_edge_kinds(tangent_edges);
+    let visible = curves_with_visibility(&output, &projector, (&kinds, true), deflection)?;
     if visible.is_empty() {
         return Err("drawing projection: expected at least one visible curve".into());
     }
-    Ok([visible, shown(false)?])
+    let hidden = curves_with_visibility(&output, &projector, (&kinds, false), deflection)?;
+    Ok([visible, hidden])
+}
+
+fn hlr_edge_kinds(tangent_edges: bool) -> Vec<TypeOfResultingEdge> {
+    EDGE_KINDS
+        .into_iter()
+        .chain(tangent_edges.then_some(TANGENT_EDGES))
+        .collect()
 }
 
 fn run_shared_hlr(
@@ -123,24 +128,33 @@ fn curves_with_visibility(
     (kinds, visible): (&[TypeOfResultingEdge], bool),
     deflection: f64,
 ) -> Result<Vec<PlanarCurve>, String> {
-    let map = |point| view_point(projector, point);
     let mut curves = Vec::new();
-    for kind in kinds.iter().copied() {
+    for &kind in kinds {
         let compound = output
             .compound_of_edges(kind, visible, true)
-            .map_err(|cause| cause.to_string())?;
-        if compound.is_null() {
-            continue;
-        }
-        let edges = Explorer::new(&compound, ShapeEnum::Edge, ShapeEnum::Shape)
-            .map_err(|cause| cause.to_string())?;
-        for edge in edges {
-            crate::kernel::checked_shape::require_geometry(&edge, "projected drawing edge")
-                .map_err(|cause| cause.to_string())?;
-            curves.push(project_edge(&edge, &map, deflection)?);
+            .map_err(|c| c.to_string())?;
+        if !compound.is_null() {
+            append_projected_edges(&compound, projector, deflection, &mut curves)?;
         }
     }
     Ok(curves)
+}
+
+fn append_projected_edges(
+    compound: &Shape,
+    projector: &Projector,
+    deflection: f64,
+    curves: &mut Vec<PlanarCurve>,
+) -> Result<(), String> {
+    let map = |point| view_point(projector, point);
+    let edges =
+        Explorer::new(compound, ShapeEnum::Edge, ShapeEnum::Shape).map_err(|c| c.to_string())?;
+    for edge in edges {
+        crate::kernel::checked_shape::require_geometry(&edge, "projected drawing edge")
+            .map_err(|c| c.to_string())?;
+        curves.push(project_edge(&edge, &map, deflection)?);
+    }
+    Ok(())
 }
 
 fn view_point(projector: &Projector, [x, y, z]: [f64; 3]) -> Result<[f64; 2], String> {

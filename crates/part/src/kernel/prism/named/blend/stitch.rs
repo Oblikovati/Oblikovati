@@ -78,6 +78,16 @@ pub(in crate::kernel::prism::named) fn evaluate_stitch_result(
         input.maximum_tolerance_cm,
         input.maintain_as_surface,
     )?;
+    wrap_stitched_shape(history, document, feature, stitched, res)
+}
+
+fn wrap_stitched_shape(
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+    feature: FeatureId,
+    stitched: Shape,
+    res: Option<PrismResolution>,
+) -> Result<NamedSolid, String> {
     let topo = if matches!(stitched.shape_type(), Ok(ShapeEnum::Solid)) {
         BlendNamedTopology::from_derived(history, document, feature, stitched, res)?
     } else {
@@ -145,13 +155,7 @@ fn perform_sewing(shapes: &[Shape], tol: f64) -> Result<(Shape, BRepBuilderAPISe
             "stitch tolerance {tol}: expected a finite positive tolerance in cm"
         ));
     }
-    let eff = tol.max(crate::tolerances::CONFUSION_TOL);
-    let mut sewing = BRepBuilderAPISewing::new(eff, true, true, true, false);
-    for shape in shapes {
-        sewing
-            .add(shape)
-            .map_err(|c| format!("stitch add surface: {c}"))?;
-    }
+    let mut sewing = init_sewing(shapes, tol.max(crate::tolerances::CONFUSION_TOL))?;
     sewing
         .perform(&ProgressRange::default())
         .map_err(|c| format!("stitch sewing perform: {c}"))?;
@@ -160,6 +164,16 @@ fn perform_sewing(shapes: &[Shape], tol: f64) -> Result<(Shape, BRepBuilderAPISe
         return Err("stitch sewing produced no valid faces".into());
     }
     Ok((sewed, sewing))
+}
+
+fn init_sewing(shapes: &[Shape], eff: f64) -> Result<BRepBuilderAPISewing, String> {
+    let mut sewing = BRepBuilderAPISewing::new(eff, true, true, true, false);
+    for shape in shapes {
+        sewing
+            .add(shape)
+            .map_err(|c| format!("stitch add surface: {c}"))?;
+    }
+    Ok(sewing)
 }
 
 fn is_seam_edge(edge: &Edge, faces: &martensite_tkernel::ncollection::List<Shape>) -> bool {
@@ -203,15 +217,7 @@ fn classify_sewed_edges(
     sewing: &BRepBuilderAPISewing,
     sewed: &Shape,
 ) -> Result<StitchAnalysisReport, String> {
-    let mut map = IndexedDataMapOfShapeListOfShape::default();
-    topexp::map_shapes_and_ancestors(sewed, ShapeEnum::Edge, ShapeEnum::Face, &mut map)
-        .map_err(|c| c.to_string())?;
-    let (mut stitched, mut near_tan, mut raw_free) = (Vec::new(), Vec::new(), Vec::new());
-    for i in 1..=map.extent() {
-        if let Some((e, fs)) = non_degenerate_edge_faces(&map, i) {
-            classify_one_sewed_edge(e, fs, &mut stitched, &mut near_tan, &mut raw_free);
-        }
-    }
+    let (stitched, near_tan, raw_free) = collect_classified_edges(sewed)?;
     let nb = usize::try_from(sewing.nb_contigous_edges().max(0)).unwrap_or(0);
     let free = build_free_edge_reports(&raw_free);
     let closed =
@@ -223,6 +229,25 @@ fn classify_sewed_edges(
         stitched_polylines: stitched,
         closed_shell: closed,
     })
+}
+
+type ClassifiedEdges = (
+    Vec<Vec<[f64; 3]>>,
+    Vec<Vec<[f64; 3]>>,
+    Vec<(Edge, f64, Vec<[f64; 3]>)>,
+);
+
+fn collect_classified_edges(sewed: &Shape) -> Result<ClassifiedEdges, String> {
+    let mut map = IndexedDataMapOfShapeListOfShape::default();
+    topexp::map_shapes_and_ancestors(sewed, ShapeEnum::Edge, ShapeEnum::Face, &mut map)
+        .map_err(|c| c.to_string())?;
+    let (mut stitched, mut near_tan, mut raw_free) = (Vec::new(), Vec::new(), Vec::new());
+    for i in 1..=map.extent() {
+        if let Some((e, fs)) = non_degenerate_edge_faces(&map, i) {
+            classify_one_sewed_edge(e, fs, &mut stitched, &mut near_tan, &mut raw_free);
+        }
+    }
+    Ok((stitched, near_tan, raw_free))
 }
 
 fn classify_one_sewed_edge(
@@ -336,12 +361,12 @@ fn is_near_tangent_pair(edge: &Edge, faces: &martensite_tkernel::ncollection::Li
     let (Some(n1), Some(n2)) = (face_mid_normal(edge, &f1), face_mid_normal(edge, &f2)) else {
         return false;
     };
-    let angle_deg = crate::vec3::dot(n1, n2)
+    let deg = crate::vec3::dot(n1, n2)
         .clamp(-1.0, 1.0)
         .abs()
         .acos()
         .to_degrees();
-    angle_deg > 0.1 && angle_deg <= 15.0
+    deg > 0.1 && deg <= 15.0
 }
 
 fn face_mid_normal(edge: &Edge, face: &martensite_tkbrep::topods::Face) -> Option<[f64; 3]> {

@@ -98,20 +98,17 @@ impl CertifiedNamedSolidEvaluator<'_> {
 }
 
 fn build_rounded_freeform_box(spec: &ResolvedFreeformBox) -> Result<Shape, String> {
-    let hx = spec.length_cm * 0.5;
-    let hy = spec.width_cm * 0.5;
+    let (hx, hy) = (spec.length_cm * 0.5, spec.width_cm * 0.5);
     let (z0, z1) = match spec.direction {
         FreeformBoxDirection::OneSide => (0.0, spec.height_cm),
         FreeformBoxDirection::Symmetric => (-spec.height_cm * 0.5, spec.height_cm * 0.5),
     };
-    let mut box_maker =
+    let raw_box =
         BRepPrimAPIMakeBox::from_points(Point3::new(-hx, -hy, z0), Point3::new(hx, hy, z1))
-            .map_err(|cause| format!("freeform box primitive: {cause}"))?;
-    let raw_box = box_maker
-        .shape()
-        .map_err(|cause| format!("freeform box shape: {cause}"))?
-        .clone();
-
+            .map_err(|c| format!("freeform box primitive: {c}"))?
+            .shape()
+            .map_err(|c| format!("freeform box shape: {c}"))?
+            .clone();
     let min_dim = spec
         .length_cm
         .min(spec.width_cm)
@@ -162,30 +159,37 @@ fn build_freeform_torus(spec: &ResolvedFreeformTorus) -> Result<Shape, String> {
 
 fn round_all_box_edges(raw_box: &Shape, radius: f64) -> Result<Shape, String> {
     let mut fillet = BRepFilletAPIMakeFillet::new(raw_box, FilletShape::Rational)
-        .map_err(|cause| format!("freeform box fillet init: {cause}"))?;
-    let mut explorer = Explorer::new(raw_box, ShapeEnum::Edge, ShapeEnum::Shape)
-        .map_err(|cause| format!("freeform box edge explorer: {cause}"))?;
-    while explorer.more() {
-        let edge_shape = explorer.current();
-        let edge =
-            topods::edge(edge_shape).map_err(|cause| format!("freeform box edge cast: {cause}"))?;
-        fillet
-            .add_with_radius(radius, &edge)
-            .map_err(|cause| format!("freeform box fillet edge: {cause}"))?;
-        explorer
-            .next()
-            .map_err(|cause| format!("freeform box edge next: {cause}"))?;
-    }
+        .map_err(|c| format!("freeform box fillet init: {c}"))?;
+    add_all_box_fillet_edges(&mut fillet, raw_box, radius)?;
     fillet
         .build(&ProgressRange::default())
-        .map_err(|cause| format!("freeform box fillet build: {cause}"))?;
+        .map_err(|c| format!("freeform box fillet build: {c}"))?;
     if !fillet.is_done() {
         return Err("freeform box fillet: expected completed rounded solid".into());
     }
-    Ok(fillet
+    fillet
         .shape()
-        .map_err(|cause| format!("freeform box fillet shape: {cause}"))?
-        .clone())
+        .cloned()
+        .map_err(|c| format!("freeform box fillet shape: {c}"))
+}
+
+fn add_all_box_fillet_edges(
+    fillet: &mut BRepFilletAPIMakeFillet,
+    raw_box: &Shape,
+    radius: f64,
+) -> Result<(), String> {
+    let mut exp = Explorer::new(raw_box, ShapeEnum::Edge, ShapeEnum::Shape)
+        .map_err(|c| format!("freeform box edge explorer: {c}"))?;
+    while exp.more() {
+        let edge =
+            topods::edge(exp.current()).map_err(|c| format!("freeform box edge cast: {c}"))?;
+        fillet
+            .add_with_radius(radius, &edge)
+            .map_err(|c| format!("freeform box fillet edge: {c}"))?;
+        exp.next()
+            .map_err(|c| format!("freeform box edge next: {c}"))?;
+    }
+    Ok(())
 }
 
 pub(super) fn orient_to_plane(
@@ -253,35 +257,38 @@ fn combine_freeform_shapes(mut shapes: Vec<Shape>) -> Result<Shape, String> {
     if shapes.len() == 1 {
         return Ok(shapes.remove(0));
     }
-    let all_shells = shapes
+    if shapes
         .iter()
-        .all(|shape| matches!(shape.shape_type(), Ok(ShapeEnum::Shell)));
-    let builder = BRepBuilder::default();
-    if all_shells {
-        let mut shell = Shell::default();
-        builder.make_shell(&mut shell);
-        let mut result = shell.to_shape().clone();
-        for part in shapes {
-            let mut explorer = Explorer::new(&part, ShapeEnum::Face, ShapeEnum::Shape)
-                .map_err(|cause| format!("freeform shell explorer: {cause}"))?;
-            while explorer.more() {
-                builder
-                    .add(&mut result, explorer.current())
-                    .map_err(|cause| format!("freeform shell add: {cause}"))?;
-                explorer
-                    .next()
-                    .map_err(|cause| format!("freeform shell next: {cause}"))?;
-            }
-        }
-        return Ok(result);
+        .all(|s| matches!(s.shape_type(), Ok(ShapeEnum::Shell)))
+    {
+        return merge_freeform_shells(shapes);
     }
-    let mut compound = Compound::default();
+    let (builder, mut compound) = (BRepBuilder::default(), Compound::default());
     builder.make_compound(&mut compound);
     let mut result = compound.to_shape().clone();
     for solid in shapes {
         builder
             .add(&mut result, &solid)
-            .map_err(|cause| format!("freeform compound add: {cause}"))?;
+            .map_err(|c| format!("freeform compound add: {c}"))?;
+    }
+    Ok(result)
+}
+
+fn merge_freeform_shells(shapes: Vec<Shape>) -> Result<Shape, String> {
+    let builder = BRepBuilder::default();
+    let mut shell = Shell::default();
+    builder.make_shell(&mut shell);
+    let mut result = shell.to_shape().clone();
+    for part in shapes {
+        let mut exp = Explorer::new(&part, ShapeEnum::Face, ShapeEnum::Shape)
+            .map_err(|c| format!("freeform shell explorer: {c}"))?;
+        while exp.more() {
+            builder
+                .add(&mut result, exp.current())
+                .map_err(|c| format!("freeform shell add: {c}"))?;
+            exp.next()
+                .map_err(|c| format!("freeform shell next: {c}"))?;
+        }
     }
     Ok(result)
 }

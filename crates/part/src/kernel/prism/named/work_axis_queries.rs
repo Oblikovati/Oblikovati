@@ -76,42 +76,46 @@ impl PartKernelEvaluator<'_> {
 }
 
 fn analytic_edge_axis(shape: &Shape) -> Result<Option<AnalyticEdgeAxis>, String> {
-    let edge = topods::edge(shape).map_err(|cause| cause.to_string())?;
-    let curve = BRepAdaptorCurve::with_edge(&edge).map_err(|cause| cause.to_string())?;
-    let kind = curve.get_type().map_err(|cause| cause.to_string())?;
-    match kind {
+    let edge = topods::edge(shape).map_err(|c| c.to_string())?;
+    let curve = BRepAdaptorCurve::with_edge(&edge).map_err(|c| c.to_string())?;
+    let Some((kind, origin, dir)) = extract_curve_axis(&curve)? else {
+        return Ok(None);
+    };
+    let line = WorkAxisLine::new(origin, dir).map_err(|c| c.to_string())?;
+    Ok(Some(AnalyticEdgeAxis { kind, line }))
+}
+
+type CurveAxisSample = (AnalyticEdgeAxisKind, [f64; 3], [f64; 3]);
+
+fn extract_curve_axis(curve: &BRepAdaptorCurve) -> Result<Option<CurveAxisSample>, String> {
+    use AnalyticEdgeAxisKind::{CircularOrElliptical, Straight};
+    Ok(match curve.get_type().map_err(|c| c.to_string())? {
         CurveType::Line => {
-            let line = curve.line().map_err(|cause| cause.to_string())?;
-            let origin = point_coords(line.location());
-            let direction = *line.direction().coordinates();
-            let axis = WorkAxisLine::new(origin, direction).map_err(|cause| cause.to_string())?;
-            Ok(Some(AnalyticEdgeAxis {
-                kind: AnalyticEdgeAxisKind::Straight,
-                line: axis,
-            }))
+            let l = curve.line().map_err(|c| c.to_string())?;
+            Some((
+                Straight,
+                point_coords(l.location()),
+                *l.direction().coordinates(),
+            ))
         }
         CurveType::Circle => {
-            let circle = curve.circle().map_err(|cause| cause.to_string())?;
-            let origin = point_coords(circle.location());
-            let direction = *circle.axis().direction().coordinates();
-            let axis = WorkAxisLine::new(origin, direction).map_err(|cause| cause.to_string())?;
-            Ok(Some(AnalyticEdgeAxis {
-                kind: AnalyticEdgeAxisKind::CircularOrElliptical,
-                line: axis,
-            }))
+            let c = curve.circle().map_err(|e| e.to_string())?;
+            Some((
+                CircularOrElliptical,
+                point_coords(c.location()),
+                *c.axis().direction().coordinates(),
+            ))
         }
         CurveType::Ellipse => {
-            let ellipse = curve.ellipse().map_err(|cause| cause.to_string())?;
-            let origin = point_coords(ellipse.location());
-            let direction = *ellipse.axis().direction().coordinates();
-            let axis = WorkAxisLine::new(origin, direction).map_err(|cause| cause.to_string())?;
-            Ok(Some(AnalyticEdgeAxis {
-                kind: AnalyticEdgeAxisKind::CircularOrElliptical,
-                line: axis,
-            }))
+            let e = curve.ellipse().map_err(|err| err.to_string())?;
+            Some((
+                CircularOrElliptical,
+                point_coords(e.location()),
+                *e.axis().direction().coordinates(),
+            ))
         }
-        _ => Ok(None),
-    }
+        _ => None,
+    })
 }
 
 fn analytic_revolved_face_axis(shape: &Shape) -> Result<Option<WorkAxisLine>, String> {

@@ -41,24 +41,41 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         input: ResolvedUnwrap<'_>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        use EvaluationFailureKind::{InvalidReference, InvalidResult};
-        let fail = |k, m| {
-            crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(feature, k, m)
-        };
-        let key = only_face(&input).map_err(|c| fail(InvalidResult, c))?;
-        let face = body
-            .native_face(self.history, self.document, key)
-            .map_err(|c| fail(InvalidReference, format!("unwrap face: {c}")))?;
-        let src = body
-            .native_shape(self.history, self.document)
-            .map_err(|c| fail(InvalidResult, c))?;
-        let shell = flat_pattern(face)
-            .and_then(|o| planar_shell(&o, pattern_origin(src)?, input.alignment))
-            .map_err(|c| fail(InvalidResult, c))?;
-        BlendNamedTopology::from_unwrap_shell(self.history, self.document, feature, shell, None)
+        use EvaluationFailureKind::InvalidReference;
+        let (h, d) = (self.history, self.document);
+        let shell = self.build_unwrap_shell(feature, body, &input)?;
+        BlendNamedTopology::from_unwrap_shell(h, d, feature, shell, None)
             .map(|t| NamedSolid::Derived(Box::new(t)))
-            .map_err(|c| fail(InvalidReference, c))
+            .map_err(|c| unwrap_err(feature, InvalidReference, c))
     }
+
+    fn build_unwrap_shell(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        input: &ResolvedUnwrap<'_>,
+    ) -> Result<Shape, PartFeatureFailure<EvaluationFailure>> {
+        use EvaluationFailureKind::{InvalidReference, InvalidResult};
+        let (h, d) = (self.history, self.document);
+        let key = only_face(input).map_err(|c| unwrap_err(feature, InvalidResult, c))?;
+        let face = body
+            .native_face(h, d, key)
+            .map_err(|c| unwrap_err(feature, InvalidReference, format!("unwrap face: {c}")))?;
+        let src = body
+            .native_shape(h, d)
+            .map_err(|c| unwrap_err(feature, InvalidResult, c))?;
+        flat_pattern(face)
+            .and_then(|o| planar_shell(&o, pattern_origin(src)?, input.alignment))
+            .map_err(|c| unwrap_err(feature, InvalidResult, c))
+    }
+}
+
+fn unwrap_err(
+    feature: FeatureId,
+    kind: EvaluationFailureKind,
+    msg: String,
+) -> PartFeatureFailure<EvaluationFailure> {
+    crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
 }
 
 fn only_face<'a>(input: &ResolvedUnwrap<'a>) -> Result<&'a [u8], String> {

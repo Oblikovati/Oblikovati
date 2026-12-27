@@ -57,26 +57,32 @@ impl CertifiedNamedSolidEvaluator<'_> {
         source: BlendSource,
         occurrences: &[ExtrusionPatternOccurrence],
     ) -> Result<Vec<Vec<u8>>, String> {
-        let mut all: Vec<Vec<u8>> = Vec::new();
-        for (index, occurrence) in occurrences.iter().enumerate() {
-            let place = |point| occurrence.motion.moved(point);
-            let found = find_moved_blend_edges(body, self.history, self.document, source, &place)?;
-            if found.len() < source.edges {
-                return Err(format!(
-                    "pattern occurrence {}: found {} edges for the blend; expected {}",
-                    index + 2,
-                    found.len(),
-                    source.edges
-                ));
-            }
-            all.extend(
-                found
-                    .into_iter()
-                    .filter(|key| !all.contains(key))
-                    .collect::<Vec<_>>(),
-            );
+        let mut all = Vec::new();
+        for (i, occ) in occurrences.iter().enumerate() {
+            let mut found = self.occurrence_blend_edges(body, source, *occ, i + 2)?;
+            found.retain(|k| !all.contains(k));
+            all.extend(found);
         }
         Ok(all)
+    }
+
+    fn occurrence_blend_edges(
+        &self,
+        body: &NamedSolid,
+        source: BlendSource,
+        occ: ExtrusionPatternOccurrence,
+        number: usize,
+    ) -> Result<Vec<Vec<u8>>, String> {
+        let found = find_moved_blend_edges(body, self.history, self.document, source, &|pt| {
+            occ.motion.moved(pt)
+        })?;
+        if found.len() < source.edges {
+            let (got, want) = (found.len(), source.edges);
+            return Err(format!(
+                "pattern occurrence {number}: found {got} edges for the blend; expected {want}"
+            ));
+        }
+        Ok(found)
     }
 }
 
@@ -90,20 +96,27 @@ pub(super) fn find_moved_blend_edges(
 ) -> Result<Vec<Vec<u8>>, String> {
     let middles = middles_of_other_edges(body, history, document, source.feature)?;
     let faces = body.face_reference_keys(history, document)?;
-    let mut matched: Vec<Vec<u8>> = Vec::new();
-    for face in faces.iter().filter(|key| is_named_by(source.feature, key)) {
-        let Ok(center) = body.face_bounds_center(history, document, face) else {
-            continue;
-        };
-        let target = place(center);
-        // A face that stays at its place has its blend already.
-        if dist(center, target) <= source.size * 1.5 {
-            continue;
+    let mut matched = Vec::new();
+    for face in faces.iter().filter(|k| is_named_by(source.feature, k)) {
+        if let Ok(center) = body.face_bounds_center(history, document, face)
+            && let Some(key) = moved_edge_for_center(center, place(center), &middles, source.size)
+            && !matched.contains(key)
+        {
+            matched.push(key.clone());
         }
-        let nearest = nearest_edge(&middles, target, source.size);
-        matched.extend(nearest.filter(|key| !matched.contains(key)).cloned());
     }
     Ok(matched)
+}
+
+fn moved_edge_for_center(
+    center: [f64; 3],
+    target: [f64; 3],
+    middles: &[EdgeMiddle],
+    size: f64,
+) -> Option<&Vec<u8>> {
+    (dist(center, target) > size * 1.5)
+        .then(|| nearest_edge(middles, target, size))
+        .flatten()
 }
 
 fn is_named_by(feature: FeatureId, key: &[u8]) -> bool {

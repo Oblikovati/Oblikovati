@@ -26,32 +26,41 @@ impl NamedSolid {
         feature: FeatureId,
         input: &ResolvedRepairBodies,
     ) -> Result<NamedSolid, String> {
-        let base_shape = self.repair_native_shape();
-        let mut copier =
-            crate::kernel::checked_shape::copy_shape(base_shape, "repair bodies input")
-                .map_err(|cause| cause.to_string())?;
-        let mut shape = copier.shape().map_err(|cause| cause.to_string())?.clone();
-
+        let mut copier = crate::kernel::checked_shape::copy_shape(
+            self.repair_native_shape(),
+            "repair bodies input",
+        )
+        .map_err(|cause| cause.to_string())?;
+        let mut shape = copier.shape().map_err(|c| c.to_string())?.clone();
         for op in &input.operations {
             shape = apply_repair_operation(&shape, op)?;
         }
+        self.wrap_repaired_shape(history, document, feature, shape)
+    }
 
+    fn wrap_repaired_shape(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+        shape: Shape,
+    ) -> Result<NamedSolid, String> {
         let primary_body = self.body_reference_key(history, document)?.to_vec();
         let deleted = self.prior_non_body_keys(history, document, &primary_body)?;
         let resolution = match self {
             Self::Prism(body) => body.certification.as_ref().map(|c| c.resolution),
             Self::Derived(body) => body.resolution(),
         };
-        let topology =
-            BlendNamedTopology::from_repair_shape_preserving_body(PreservedDerivedBody {
-                history,
-                document,
-                feature,
-                primary_body,
-                deleted,
-                shape,
-                resolution,
-            })?
+        let preserved = PreservedDerivedBody {
+            history,
+            document,
+            feature,
+            primary_body,
+            deleted,
+            shape,
+            resolution,
+        };
+        let topology = BlendNamedTopology::from_repair_shape_preserving_body(preserved)?
             .inherit_splits_from(self);
         Ok(NamedSolid::Derived(Box::new(topology)))
     }
@@ -203,36 +212,38 @@ fn apply_repair_operation(shape: &Shape, op: &RepairBodyOperation) -> Result<Sha
     }
 }
 
-fn unstitch_faces_to_surface_shell(shape: &Shape, face_indices: &[usize]) -> Result<Shape, String> {
-    let faces = collect_shapes(shape, ShapeEnum::Face)?;
+fn validate_face_indices(faces: &[Shape], indices: &[usize], label: &str) -> Result<(), String> {
     if faces.is_empty() {
-        return Err("repair unstitch: expected a body with faces".into());
+        return Err(format!("{label}: expected a body with faces"));
     }
-    for &idx in face_indices {
+    for &idx in indices {
         if idx >= faces.len() {
             return Err(format!(
-                "repair unstitch face index {idx}: expected index < {}",
+                "{label} face index {idx}: expected index < {}",
                 faces.len()
             ));
         }
     }
-    // Detach selected face(s) from the closed solid into an open surface shell (`ShapeEnum::Shell`),
-    // keeping all faces in stable canonical order so subsequent Stitch re-sews them cleanly.
-    let mut shell = Shell::default();
-    let builder = Builder;
+    Ok(())
+}
+
+fn unstitch_faces_to_surface_shell(shape: &Shape, face_indices: &[usize]) -> Result<Shape, String> {
+    let faces = collect_shapes(shape, ShapeEnum::Face)?;
+    validate_face_indices(&faces, face_indices, "repair unstitch")?;
+    let (builder, mut shell) = (Builder, Shell::default());
     builder.make_shell(&mut shell);
     let mut shell_shape = shell.into_shape();
     for (idx, face) in faces.iter().enumerate() {
         let added = if face_indices.contains(&idx) {
             let mut copy = crate::kernel::checked_shape::copy_shape(face, "unstitch face")
-                .map_err(|cause| cause.to_string())?;
-            copy.shape().map_err(|cause| cause.to_string())?.clone()
+                .map_err(|c| c.to_string())?;
+            copy.shape().map_err(|c| c.to_string())?.clone()
         } else {
             face.clone()
         };
         builder
             .add(&mut shell_shape, &added)
-            .map_err(|cause| format!("repair unstitch shell build: {cause}"))?;
+            .map_err(|c| format!("repair unstitch shell build: {c}"))?;
     }
     Ok(shell_shape)
 }
@@ -317,55 +328,45 @@ fn orient_positive_solid(shape: Shape, label: &str) -> Result<Shape, String> {
 
 fn reverse_face_orientations(shape: &Shape, flip_indices: &[usize]) -> Result<Shape, String> {
     let faces = collect_shapes(shape, ShapeEnum::Face)?;
-    if faces.is_empty() {
-        return Err("repair reverse normal: expected a body with faces".into());
-    }
-    for &idx in flip_indices {
-        if idx >= faces.len() {
-            return Err(format!(
-                "repair reverse normal face index {idx}: expected index < {}",
-                faces.len()
-            ));
-        }
-    }
-    let is_solid = matches!(shape.shape_type(), Ok(ShapeEnum::Solid));
-    let builder = Builder;
-    let mut shell = Shell::default();
-    builder.make_shell(&mut shell);
-    let mut shell_shape = shell.into_shape();
-    for (idx, face) in faces.into_iter().enumerate() {
-        let mut next = face;
-        if flip_indices.contains(&idx) {
-            next.reverse();
-        }
-        builder
-            .add(&mut shell_shape, &next)
-            .map_err(|cause| format!("repair reverse normal shell: {cause}"))?;
-    }
-    if !is_solid {
+    validate_face_indices(&faces, flip_indices, "repair reverse normal")?;
+    let shell_shape = build_flipped_shell(faces, flip_indices)?;
+    if !matches!(shape.shape_type(), Ok(ShapeEnum::Solid)) {
         return Ok(shell_shape);
     }
     let mut solid = Solid::default();
-    builder.make_solid(&mut solid);
+    Builder.make_solid(&mut solid);
     let mut solid_shape = solid.into_shape();
-    builder
+    Builder
         .add(&mut solid_shape, &shell_shape)
-        .map_err(|cause| format!("repair reverse normal solid: {cause}"))?;
+        .map_err(|c| format!("repair reverse normal solid: {c}"))?;
     Ok(solid_shape)
+}
+
+fn build_flipped_shell(faces: Vec<Shape>, flip_indices: &[usize]) -> Result<Shape, String> {
+    let mut shell = Shell::default();
+    Builder.make_shell(&mut shell);
+    let mut shell_shape = shell.into_shape();
+    for (idx, mut face) in faces.into_iter().enumerate() {
+        if flip_indices.contains(&idx) {
+            face.reverse();
+        }
+        Builder
+            .add(&mut shell_shape, &face)
+            .map_err(|c| format!("repair reverse normal shell: {c}"))?;
+    }
+    Ok(shell_shape)
 }
 
 fn heal_face_orientations(shape: &Shape) -> Result<Shape, String> {
     let diag = diagnose_shape_orientation(shape)?;
-    let healed = if diag.flipped_face_indices.is_empty() {
+    let mut healed = if diag.flipped_face_indices.is_empty() {
         shape.clone()
     } else {
         reverse_face_orientations(shape, &diag.flipped_face_indices)?
     };
-    let healed = if diag.is_closed_solid {
-        orient_positive_solid(healed, "repair heal errors")?
-    } else {
-        healed
-    };
+    if diag.is_closed_solid {
+        healed = orient_positive_solid(healed, "repair heal errors")?;
+    }
     let after = diagnose_shape_orientation(&healed)?;
     if after.face_orientation_issues != 0 {
         return Err(format!(

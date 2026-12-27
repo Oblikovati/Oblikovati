@@ -58,20 +58,13 @@ pub(crate) fn evaluate(
     resolution: Resolution,
 ) -> Result<crate::kernel::CertifiedPrismSnapshot, EvaluationFailure> {
     if !input.additional_outputs.is_empty() {
-        return Err(Phase::Input.refused(
-            Kind::InvalidInput,
-            Entity::Body,
-            "single-body extrusion: expected one output".into(),
-        ));
+        let msg = "single-body extrusion: expected one output".into();
+        return Err(Phase::Input.refused(Kind::InvalidInput, Entity::Body, msg));
     }
     let plane = input.sweep_start;
     let (profile, sources) = super::regions::input::profile(input.sketch.sketch.geometry(), plane)?;
-    let (profile, selection) = match input.thin_feature {
-        Some(thin) => {
-            super::thin_profile::build_thin_profile(&profile, input.selection, thin, resolution)?
-        }
-        None => (profile, input.selection.clone()),
-    };
+    let (profile, selection) =
+        resolve_thin_selection(&profile, input.selection, input.thin_feature, resolution)?;
     let vector = crate::kernel::prism::placement::model_displacement(plane, input.displacement)?;
     let taper = crate::kernel::prism::PrismTaper::new(plane, vector, input.taper_radians);
     let mut result = crate::kernel::prism::retain_certified_tapered_prism(
@@ -83,6 +76,24 @@ pub(crate) fn evaluate(
     )?;
     result.vertex_sources = sources;
     Ok(result)
+}
+
+fn resolve_thin_selection(
+    profile: &martensite_tkbo::profile_extrusion::SketchProfile,
+    selection: &crate::feature::sketch_prism::SketchPrismSelection,
+    thin_feature: Option<crate::feature::thin_feature::ResolvedThinFeature>,
+    resolution: Resolution,
+) -> Result<
+    (
+        martensite_tkbo::profile_extrusion::SketchProfile,
+        crate::feature::sketch_prism::SketchPrismSelection,
+    ),
+    EvaluationFailure,
+> {
+    match thin_feature {
+        Some(thin) => super::thin_profile::build_thin_profile(profile, selection, thin, resolution),
+        None => Ok((profile.clone(), selection.clone())),
+    }
 }
 
 pub(crate) fn evaluate_feature_outputs(

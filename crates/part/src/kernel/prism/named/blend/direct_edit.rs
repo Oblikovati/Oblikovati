@@ -93,17 +93,23 @@ fn selected_shapes(
     let faces = match op {
         DirectEditOperationKind::Move { faces, .. } => faces,
         DirectEditOperationKind::Rotate { faces, .. } if !faces.is_empty() => {
-            let subject = format!("direct edit {mode} of {} faces", faces.len());
-            return Err(format!("{subject}: expected {FACE_EDIT_EXPECTED}"));
+            return Err(format!(
+                "direct edit {mode} of {} faces: expected {FACE_EDIT_EXPECTED}",
+                faces.len()
+            ));
         }
         _ => return Ok(Vec::new()),
     };
-    let shapes = faces.iter().map(|key| {
-        let at = originals.iter().position(|(name, _)| name == key);
-        let shape = at.map(|index| tracked[index].clone());
-        shape.ok_or_else(|| format!("direct edit {mode}: expected faces that the body has now"))
-    });
-    shapes.collect()
+    faces
+        .iter()
+        .map(|key| {
+            originals
+                .iter()
+                .position(|(name, _)| name == key)
+                .map(|i| tracked[i].clone())
+                .ok_or_else(|| format!("direct edit {mode}: expected faces that the body has now"))
+        })
+        .collect()
 }
 
 fn apply_operation(

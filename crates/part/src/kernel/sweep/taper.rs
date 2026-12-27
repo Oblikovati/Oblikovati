@@ -15,13 +15,8 @@ pub(super) fn build(
 ) -> Result<(Shape, Vec<(SweepFaceRole, Shape)>), EvaluationFailure> {
     let (section, center, radius) = circular_section(&input, "taper")?;
     let (path, ends) = straight_ends(&input)?;
-    let (normal, height) = normal_path(
-        ends,
-        input.profile.plane.normal(),
-        center,
-        resolution,
-        "taper",
-    )?;
+    let plane_normal = input.profile.plane.normal();
+    let (normal, height) = normal_path(ends, plane_normal, center, resolution, "taper")?;
     let end_radius = tapered_end_radius(radius, height, input.taper, resolution)?;
     let x_axis = input.profile.plane.recipe().x_axis;
     validate_taper_profile(&input, resolution)?;
@@ -90,10 +85,8 @@ pub(super) fn require_coaxial_twist(
         let along = dot(offset, normal);
         let radial = std::array::from_fn(|i| offset[i] - along * normal[i]);
         if dot(radial, radial).sqrt() > resolution.maximum_tolerance {
-            return Err(angle_input(
-                "twist",
-                "expected a straight path through the circle center",
-            ));
+            let msg = "expected a straight path through the circle center";
+            return Err(angle_input("twist", msg));
         }
     }
     Ok(())
@@ -133,16 +126,22 @@ fn normal_path(
     let height = axial.abs();
     let off_axis = std::array::from_fn(|i| delta[i] - axial * normal[i]);
     let drift = dot(off_axis, off_axis).sqrt();
-    if height <= resolution.maximum_tolerance
-        || drift > height * resolution.angular
-        || dot(offset, normal).abs() + drift > resolution.maximum_tolerance
-    {
-        return Err(angle_input(
-            option,
-            "expected a nonzero path normal to and starting in the profile plane",
-        ));
+    if !is_valid_normal_path(height, drift, dot(offset, normal).abs(), resolution) {
+        let msg = "expected a nonzero path normal to and starting in the profile plane";
+        return Err(angle_input(option, msg));
     }
     Ok((normal.map(|v| v * axial.signum()), height))
+}
+
+fn is_valid_normal_path(
+    height: f64,
+    drift: f64,
+    start_offset: f64,
+    resolution: PrismResolution,
+) -> bool {
+    height > resolution.maximum_tolerance
+        && drift <= height * resolution.angular
+        && start_offset + drift <= resolution.maximum_tolerance
 }
 
 fn cone_faces(

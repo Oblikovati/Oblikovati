@@ -96,19 +96,15 @@ impl CertifiedNamedSolidEvaluator<'_> {
         input: ResolvedMirrorSolid,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         let spec = self.mirror_spec(feature, output_index, transform);
-        if input.remove_original {
-            let topology = solid
-                .mirror_preserving_surface_topology(spec)
-                .map_err(|cause| mirror_failure(feature, cause))?;
-            return self.finalize_preserving_mirror(solid, topology);
-        }
-        if input.operation == MirrorSolidOperation::Join {
-            let topology = solid
-                .mirror_join_surface_topology(spec)
-                .map_err(|cause| mirror_failure(feature, cause))?;
-            return self.finalize_preserving_mirror(solid, topology);
-        }
-        self.mirror_new_surface(feature, solid, output_index, transform)
+        let topo = if input.remove_original {
+            solid.mirror_preserving_surface_topology(spec)
+        } else if input.operation == MirrorSolidOperation::Join {
+            solid.mirror_join_surface_topology(spec)
+        } else {
+            return self.mirror_new_surface(feature, solid, output_index, transform);
+        };
+        let topology = topo.map_err(|c| mirror_failure(feature, c))?;
+        self.finalize_preserving_mirror(solid, topology)
     }
 
     fn mirror_new_surface(
@@ -288,22 +284,11 @@ impl CertifiedNamedSolidEvaluator<'_> {
         plane: ResolvedMirrorPlane,
         compute_method: MirrorComputeMethod,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let mirrored_edges = find_reflected_blend_edges(
-            body,
-            self.history,
-            self.document,
-            source,
-            plane,
-            chamfer.distance,
-        )
-        .map_err(|cause| mirror_failure(feature, cause))?;
-        if !mirrored_edges.is_empty() {
-            return self.evaluate_named_chamfer_v2(feature, body, &mirrored_edges, chamfer.clone());
+        let edges = self.reflected_blend_edges(feature, body, source, plane, chamfer.distance)?;
+        if !edges.is_empty() {
+            return self.evaluate_named_chamfer_v2(feature, body, &edges, chamfer.clone());
         }
-        if compute_method == MirrorComputeMethod::Adjust {
-            return Err(mirror_failure(feature, ADJUST_FAILURE_MSG.into()));
-        }
-        self.preserve_body_identity(feature, body)
+        self.mirror_empty_blend_fallback(feature, body, compute_method)
     }
 
     fn evaluate_mirror_fillet(
@@ -315,18 +300,31 @@ impl CertifiedNamedSolidEvaluator<'_> {
         plane: ResolvedMirrorPlane,
         compute_method: MirrorComputeMethod,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let mirrored_edges = find_reflected_blend_edges(
-            body,
-            self.history,
-            self.document,
-            source,
-            plane,
-            fillet.radius,
-        )
-        .map_err(|cause| mirror_failure(feature, cause))?;
-        if !mirrored_edges.is_empty() {
-            return self.evaluate_named_fillet_v2(feature, body, &mirrored_edges, fillet.clone());
+        let edges = self.reflected_blend_edges(feature, body, source, plane, fillet.radius)?;
+        if !edges.is_empty() {
+            return self.evaluate_named_fillet_v2(feature, body, &edges, fillet.clone());
         }
+        self.mirror_empty_blend_fallback(feature, body, compute_method)
+    }
+
+    fn reflected_blend_edges(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        source: FeatureId,
+        plane: ResolvedMirrorPlane,
+        size: f64,
+    ) -> Result<Vec<Vec<u8>>, PartFeatureFailure<EvaluationFailure>> {
+        find_reflected_blend_edges(body, self.history, self.document, source, plane, size)
+            .map_err(|cause| mirror_failure(feature, cause))
+    }
+
+    fn mirror_empty_blend_fallback(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        compute_method: MirrorComputeMethod,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         if compute_method == MirrorComputeMethod::Adjust {
             return Err(mirror_failure(feature, ADJUST_FAILURE_MSG.into()));
         }

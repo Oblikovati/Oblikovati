@@ -346,30 +346,31 @@ pub(super) fn try_coaxial_rounded_cylinder_blend(
 }
 
 pub(super) fn ensure_positive_solid(shape: Shape, label: &str) -> Result<Shape, String> {
-    let solids = collect_shapes(&shape, ShapeEnum::Solid)?;
-    let Some(solid) = solids.into_iter().next() else {
+    let Some(solid) = collect_shapes(&shape, ShapeEnum::Solid)?.into_iter().next() else {
         return Err(format!("{label}: expected a closed solid result"));
     };
     let props = crate::kernel::checked_shape::analytic_properties(&solid, label)
-        .map_err(|cause| cause.to_string())?;
+        .map_err(|c| c.to_string())?;
     let solid = if props.volume < 0.0 {
-        let mut rebuilt = Solid::default();
-        let builder = Builder;
-        builder.make_solid(&mut rebuilt);
-        let mut rebuilt_shape = rebuilt.into_shape();
-        for mut shell in collect_shapes(&solid, ShapeEnum::Shell)? {
-            shell.reverse();
-            builder
-                .add(&mut rebuilt_shape, &shell)
-                .map_err(|cause| cause.to_string())?;
-        }
-        rebuilt_shape
+        reverse_solid_shells(&solid)?
     } else {
         solid
     };
-    crate::kernel::checked_shape::require_geometry(&solid, label)
-        .map_err(|cause| cause.to_string())?;
+    crate::kernel::checked_shape::require_geometry(&solid, label).map_err(|c| c.to_string())?;
     Ok(solid)
+}
+
+fn reverse_solid_shells(solid: &Shape) -> Result<Shape, String> {
+    let mut rebuilt = Solid::default();
+    Builder.make_solid(&mut rebuilt);
+    let mut rebuilt_shape = rebuilt.into_shape();
+    for mut shell in collect_shapes(solid, ShapeEnum::Shell)? {
+        shell.reverse();
+        Builder
+            .add(&mut rebuilt_shape, &shell)
+            .map_err(|c| c.to_string())?;
+    }
+    Ok(rebuilt_shape)
 }
 
 pub(super) fn translate_shape(shape: &Shape, delta: [f64; 3]) -> Result<Shape, String> {

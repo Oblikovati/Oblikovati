@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Name a Loft through profiles from the curves of its sections (#4425).
 use super::{
-    section_body::{bind_named_faces_and_edges_section_body, incident_names},
+    section_body::{SectionBodyTarget, bind_named_faces_and_edges_section_body, incident_names},
     *,
 };
 use crate::{
@@ -48,27 +48,25 @@ impl BlendNamedTopology {
         history: &DocumentEditHistory,
         document: DocumentGuid,
         feature: FeatureId,
-        candidate: ProfileLoftCandidate,
+        cand: ProfileLoftCandidate,
     ) -> Result<Self, String> {
         let names = LoftNames { document, feature };
-        let sections = [candidate.caps[0].0, candidate.caps[1].0];
-        let mut faces = names.faces(candidate.wall, candidate.caps)?;
-        // The caps give a name to the open edges of a surface, as they do in the solid.
-        let edges = names.edges(&candidate.solid, &faces)?;
-        if candidate.output != SketchLoftOutput::Solid {
+        let body = names.name(4, "body", &[cand.caps[0].0, cand.caps[1].0])?;
+        let mut faces = names.faces(cand.wall, cand.caps)?;
+        let edges = names.edges(&cand.solid, &faces)?;
+        if cand.output != SketchLoftOutput::Solid {
             faces.truncate(faces.len() - 2);
         }
-        bind_named_faces_and_edges_section_body(
+        let target = SectionBodyTarget {
             history,
             document,
             feature,
-            names.name(4, "body", &sections)?,
-            candidate.shape,
-            candidate.resolution,
-            Some(candidate.achieved),
-            faces,
-            edges,
-        )
+            body,
+            shape: cand.shape,
+            resolution: cand.resolution,
+            achieved: Some(cand.achieved),
+        };
+        bind_named_faces_and_edges_section_body(target, faces, edges)
     }
 }
 

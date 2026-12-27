@@ -57,26 +57,30 @@ pub fn measured_tolerances(
     maximum: f64,
     context: &str,
 ) -> Result<PrismAchievedTolerance, EvaluationFailure> {
-    let measure = |kind| {
-        let tolerance = BRepTool::max_tolerance(shape, kind).map_err(|cause| {
-            Phase::Validation.native(Entity::Body, format!("{context} {kind:?} tolerance"), cause)
-        })?;
-        if !tolerance.is_finite() || !(0.0..=maximum).contains(&tolerance) {
-            return Err(Phase::Validation.refused(
-                Kind::ToleranceExceeded,
-                Entity::Body,
-                format!(
-                    "{context} {kind:?} tolerance {tolerance}: expected a finite value in 0..={maximum}"
-                ),
-            ));
-        }
-        Ok(tolerance)
-    };
     Ok(PrismAchievedTolerance {
-        vertex: measure(ShapeEnum::Vertex)?,
-        edge: measure(ShapeEnum::Edge)?,
-        face: measure(ShapeEnum::Face)?,
+        vertex: measure_kind_tolerance(shape, ShapeEnum::Vertex, maximum, context)?,
+        edge: measure_kind_tolerance(shape, ShapeEnum::Edge, maximum, context)?,
+        face: measure_kind_tolerance(shape, ShapeEnum::Face, maximum, context)?,
     })
+}
+
+fn measure_kind_tolerance(
+    shape: &Shape,
+    kind: ShapeEnum,
+    maximum: f64,
+    context: &str,
+) -> Result<f64, EvaluationFailure> {
+    let tol = BRepTool::max_tolerance(shape, kind).map_err(|cause| {
+        Phase::Validation.native(Entity::Body, format!("{context} {kind:?} tolerance"), cause)
+    })?;
+    if !tol.is_finite() || !(0.0..=maximum).contains(&tol) {
+        return Err(Phase::Validation.refused(
+            Kind::ToleranceExceeded,
+            Entity::Body,
+            format!("{context} {kind:?} tolerance {tol}: expected a finite value in 0..={maximum}"),
+        ));
+    }
+    Ok(tol)
 }
 
 /// Detach the same native topology, geometry, and mesh; example: `copy_shape(shape, "copy")?`.
@@ -97,19 +101,16 @@ fn require_detached_copy(
     source: &Shape,
     context: &str,
 ) -> Result<(), EvaluationFailure> {
-    let shape = copier.shape().map_err(|cause| {
+    let shape = copier.shape().map_err(|c| {
         Phase::Copy.native(
             Entity::Body,
             format!("{context}: expected a completed B-rep"),
-            cause,
+            c,
         )
     })?;
     if shape.is_partner(source) {
-        return Err(Phase::Copy.refused(
-            Kind::InvalidResult,
-            Entity::Body,
-            format!("{context}: expected detached root topology"),
-        ));
+        let msg = format!("{context}: expected detached root topology");
+        return Err(Phase::Copy.refused(Kind::InvalidResult, Entity::Body, msg));
     }
     Ok(())
 }

@@ -88,22 +88,22 @@ fn axis_for_sections(
     tolerance: f64,
 ) -> Result<[f64; 3], EvaluationFailure> {
     let delta: [f64; 3] = std::array::from_fn(|i| last.center[i] - first.center[i]);
-    let off_axis = |normal: [f64; 3]| {
-        let projected: f64 = delta.into_iter().zip(normal).map(|(a, b)| a * b).sum();
-        delta
-            .into_iter()
-            .zip(normal)
-            .map(|(offset, direction)| offset - projected * direction)
-            .fold(0.0_f64, f64::hypot)
-    };
-    if separation <= tolerance || off_axis(first.normal).max(off_axis(last.normal)) > tolerance {
-        return Err(Phase::Profile.refused(
-            Kind::Unsupported,
-            Entity::Body,
-            "A weighted Loft takeoff requires separate, coaxial circular sections.".into(),
-        ));
+    if separation <= tolerance
+        || off_axis_dist(delta, first.normal).max(off_axis_dist(delta, last.normal)) > tolerance
+    {
+        let msg = "A weighted Loft takeoff requires separate, coaxial circular sections.".into();
+        return Err(Phase::Profile.refused(Kind::Unsupported, Entity::Body, msg));
     }
     Ok(delta.map(|component| component / separation))
+}
+
+fn off_axis_dist(delta: [f64; 3], normal: [f64; 3]) -> f64 {
+    let proj: f64 = delta.into_iter().zip(normal).map(|(a, b)| a * b).sum();
+    delta
+        .into_iter()
+        .zip(normal)
+        .map(|(o, d)| o - proj * d)
+        .fold(0.0_f64, f64::hypot)
 }
 
 fn one_face_shell(face: &Shape) -> Result<Shape, Failure> {

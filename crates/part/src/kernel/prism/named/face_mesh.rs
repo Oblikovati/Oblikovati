@@ -30,22 +30,25 @@ impl NamedSolid {
         let keys = self.face_reference_keys(history, document)?;
         let faces = keys
             .iter()
-            .map(|key| self.native_face(history, document, key).cloned())
+            .map(|k| self.native_face(history, document, k).cloned())
             .collect::<Result<Vec<_>, _>>()?;
-        let display = super::super::mesh::named_face_display_triangles(
-            self.native_shape(history, document)?,
-            &faces,
-            options,
-            true,
-        )?;
+        let body = self.native_shape(history, document)?;
+        let display =
+            super::super::mesh::named_face_display_triangles(body, &faces, options, true)?;
         Ok(keys
             .into_iter()
             .zip(display)
-            .map(|(key, face)| NamedFaceMesh {
-                key,
-                triangles: face.iter().map(|tri| tri.positions).collect(),
-                normals: face.into_iter().filter_map(|tri| tri.normals).collect(),
-            })
+            .map(to_named_face_mesh)
             .collect())
+    }
+}
+
+fn to_named_face_mesh(
+    (key, face): (Vec<u8>, Vec<super::super::mesh::DisplayTriangle>),
+) -> NamedFaceMesh {
+    NamedFaceMesh {
+        key,
+        triangles: face.iter().map(|t| t.positions).collect(),
+        normals: face.into_iter().filter_map(|t| t.normals).collect(),
     }
 }

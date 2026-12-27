@@ -177,10 +177,11 @@ fn build_reflected_topology(
     )?;
     let naming = reflected_naming_spec(solid, spec, kind, keys, shape);
     let topology = BlendNamedTopology::finalize_derived_with_edges(naming, faces, edges)?;
-    if kind.preserves_body() {
-        return Ok(topology.inherit_splits_from(solid));
-    }
-    Ok(topology)
+    Ok(if kind.preserves_body() {
+        topology.inherit_splits_from(solid)
+    } else {
+        topology
+    })
 }
 
 fn reflected_naming_spec<'a>(

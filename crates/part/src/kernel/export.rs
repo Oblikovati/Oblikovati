@@ -2,7 +2,7 @@
 //! Files of certified shapes. STEP and IGES carry the exact B-rep; STL, OBJ, PLY, 3MF, and glTF
 //! are tessellated.
 use super::{checked_shape::kernel_parallel_enabled, kernel_messages::report_only_warnings};
-use exchange_document::exchange_document;
+use exchange_document::{ExchangeDocument, exchange_document};
 use martensite_tkbrep::{
     brep::BRepTool,
     topexp::Explorer,
@@ -106,25 +106,31 @@ pub(crate) fn encode_model(
     format: ExportFormat,
 ) -> Result<EncodedShapes, String> {
     let exchange = exchange_document(model)?;
-    let document = &exchange.document;
     let Some(limits) = format.facet_limits() else {
-        return encode_exact(document, format).map(exact);
+        return encode_exact(&exchange.document, format).map(exact);
     };
     tessellate(&exchange.shape, limits)?;
-    let bytes = match format {
-        ExportFormat::Obj { .. } => mesh_files::encode_obj(document),
-        ExportFormat::Ply { .. } => mesh_files::encode_ply(document),
-        ExportFormat::ThreeMf { .. } => mesh_files::encode_3mf(document),
-        ExportFormat::Gltf { binary, .. } => mesh_files::encode_gltf(document, binary),
+    let bytes = encode_mesh_format(&exchange, format)?;
+    Ok(EncodedShapes {
+        bytes,
+        triangle_count: triangle_count(&exchange.shape)?,
+    })
+}
+
+fn encode_mesh_format(
+    exchange: &ExchangeDocument,
+    format: ExportFormat,
+) -> Result<Vec<u8>, String> {
+    match format {
+        ExportFormat::Obj { .. } => mesh_files::encode_obj(&exchange.document),
+        ExportFormat::Ply { .. } => mesh_files::encode_ply(&exchange.document),
+        ExportFormat::ThreeMf { .. } => mesh_files::encode_3mf(&exchange.document),
+        ExportFormat::Gltf { binary, .. } => mesh_files::encode_gltf(&exchange.document, binary),
         _ => encode_stl(
             &exchange.shape,
             matches!(format, ExportFormat::Stl { ascii: true, .. }),
         ),
-    };
-    Ok(EncodedShapes {
-        bytes: bytes?,
-        triangle_count: triangle_count(&exchange.shape)?,
-    })
+    }
 }
 
 impl ExportFormat {

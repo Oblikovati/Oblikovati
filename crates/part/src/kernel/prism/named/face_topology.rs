@@ -133,26 +133,25 @@ fn projected_plane(
 ) -> Result<crate::sketch::SketchPlane, String> {
     let frame = plane.position();
     let normal = *frame.direction().coordinates();
-    let location = *frame.location().coordinates();
-    let distance: f64 = normal.iter().zip(location).map(|(a, b)| a * b).sum();
-    let origin = normal.map(|value| value * distance);
-    let y_axis = *frame.y_direction().coordinates();
-    let oriented_y = match orientation {
-        Orientation::Forward => y_axis,
-        Orientation::Reversed => y_axis.map(|value| -value),
-        other => {
-            return Err(format!(
-                "face orientation {other:?}: expected Forward or Reversed"
-            ));
-        }
-    };
-    crate::sketch::SketchPlane::from_directions(
-        origin,
-        *frame.x_direction().coordinates(),
-        oriented_y,
-        Default::default(),
-    )
-    .map_err(|cause| cause.to_string())
+    let dist: f64 = normal
+        .iter()
+        .zip(*frame.location().coordinates())
+        .map(|(a, b)| a * b)
+        .sum();
+    let x = *frame.x_direction().coordinates();
+    let y = orient_axis(*frame.y_direction().coordinates(), orientation)?;
+    crate::sketch::SketchPlane::from_directions(normal.map(|v| v * dist), x, y, Default::default())
+        .map_err(|c| c.to_string())
+}
+
+fn orient_axis(axis: [f64; 3], orientation: Orientation) -> Result<[f64; 3], String> {
+    match orientation {
+        Orientation::Forward => Ok(axis),
+        Orientation::Reversed => Ok(axis.map(|v| -v)),
+        other => Err(format!(
+            "face orientation {other:?}: expected Forward or Reversed"
+        )),
+    }
 }
 
 #[cfg(test)]

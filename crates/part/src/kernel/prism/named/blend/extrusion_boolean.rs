@@ -150,18 +150,12 @@ impl NamedPrismSnapshot {
     ) -> Result<BooleanTool, String> {
         let mut tool = self.boolean_tool(history, document)?;
         distinguish_pattern_tool(&mut tool.sources, document, marker)?;
-        let mut moved = BRepBuilderAPITransform::with_shape(
-            &tool.shape,
-            super::rigid_motion::compose(&[motion])?,
-            false,
-            false,
-        )
-        .map_err(|error| error.to_string())?;
-        tool.shape = moved.shape().map_err(|error| error.to_string())?.clone();
+        let trsf = super::rigid_motion::compose(&[motion])?;
+        let mut moved = BRepBuilderAPITransform::with_shape(&tool.shape, trsf, false, false)
+            .map_err(|e| e.to_string())?;
+        tool.shape = moved.shape().map_err(|e| e.to_string())?.clone();
         for (_, shape) in &mut tool.sources {
-            *shape = moved
-                .modified_shape(shape)
-                .map_err(|error| error.to_string())?;
+            *shape = moved.modified_shape(shape).map_err(|e| e.to_string())?;
         }
         Ok(tool)
     }

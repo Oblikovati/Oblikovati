@@ -94,11 +94,9 @@ fn find_unique_source_shape(
         })
         .collect();
     let [rec] = matches.as_slice() else {
+        let (r, s, n) = (wanted.role, wanted.source, matches.len());
         return Err(history_refused(format!(
-            "extrusion {:?} {:?} has {} matching source shapes: expected one",
-            wanted.role,
-            wanted.source,
-            matches.len()
+            "extrusion {r:?} {s:?} has {n} matching source shapes: expected one"
         )));
     };
     result_entity_shape(result, rec.result)
@@ -129,18 +127,7 @@ fn record(
     entity: ResultEntity,
     shape: &Shape,
 ) -> Result<PrismSubentityProvenance, EvaluationFailure> {
-    let records: Vec<_> = result
-        .history()
-        .records
-        .iter()
-        .filter(|r| r.result == entity)
-        .collect();
-    let [rec] = records.as_slice() else {
-        return Err(history_refused(format!(
-            "extrusion {entity:?} has {} parents: expected one",
-            records.len()
-        )));
-    };
+    let rec = single_history_record(result, entity)?;
     let (source, role) = semantic_role(rec, entity)?;
     let relation = match rec.relation {
         HistoryRelation::Generated => PrismHistoryRelation::Generated,
@@ -156,6 +143,25 @@ fn record(
         relation,
         point,
     })
+}
+
+fn single_history_record(
+    result: &OperationResult,
+    entity: ResultEntity,
+) -> Result<&HistoryRecord, EvaluationFailure> {
+    let records: Vec<_> = result
+        .history()
+        .records
+        .iter()
+        .filter(|r| r.result == entity)
+        .collect();
+    let [rec] = records.as_slice() else {
+        return Err(history_refused(format!(
+            "extrusion {entity:?} has {} parents: expected one",
+            records.len()
+        )));
+    };
+    Ok(rec)
 }
 
 fn semantic_role(
@@ -220,25 +226,27 @@ fn measure_edge_midpoint(shape: &Shape) -> Result<[f64; 3], martensite_tkernel::
 }
 
 pub(super) fn representative(shape: &Shape, entity: &str) -> Result<[f64; 3], EvaluationFailure> {
-    if let Ok(vertex) = martensite_tkbrep::topods::vertex(shape) {
-        let p = martensite_tkbrep::brep::BRepTool::pnt(&vertex).map_err(|c| {
-            Phase::Measurement.native(Entity::Body, format!("extrusion {entity:?} vertex"), c)
-        })?;
+    if let Ok(v) = martensite_tkbrep::topods::vertex(shape) {
+        let p = martensite_tkbrep::brep::BRepTool::pnt(&v)
+            .map_err(|c| measurement_err(entity, "vertex", c))?;
         return check_finite_representative([p.x(), p.y(), p.z()], entity);
     }
     let mut bounds = BoundingBox3::default();
-    BRepBndLib::add_optimal(shape, &mut bounds, false, false).map_err(|c| {
-        Phase::Measurement.native(
-            Entity::Body,
-            format!("extrusion {entity:?} analytic bounds"),
-            c,
-        )
-    })?;
+    BRepBndLib::add_optimal(shape, &mut bounds, false, false)
+        .map_err(|c| measurement_err(entity, "analytic bounds", c))?;
     let center = match bounds.center() {
         Some(c) => [c.x(), c.y(), c.z()],
         None => degenerate_vertex_point(shape, entity)?,
     };
     check_finite_representative(center, entity)
+}
+
+fn measurement_err(
+    entity: &str,
+    label: &str,
+    cause: martensite_tkernel::standard::Failure,
+) -> EvaluationFailure {
+    Phase::Measurement.native(Entity::Body, format!("extrusion {entity:?} {label}"), cause)
 }
 
 fn check_finite_representative(
@@ -258,25 +266,17 @@ fn degenerate_vertex_point(shape: &Shape, entity: &str) -> Result<[f64; 3], Eval
     use martensite_tkbrep::{brep::BRepTool, topexp, toptools::IndexedMapOfShape};
     use martensite_tkg3d::top_abs::ShapeEnum;
     let mut vertices = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(shape, ShapeEnum::Vertex, &mut vertices).map_err(|cause| {
-        Phase::Measurement.native(
-            Entity::Body,
-            format!("extrusion {entity:?} vertices"),
-            cause,
-        )
+    topexp::map_shapes_of_type(shape, ShapeEnum::Vertex, &mut vertices).map_err(|c| {
+        Phase::Measurement.native(Entity::Body, format!("extrusion {entity:?} vertices"), c)
     })?;
     if vertices.extent() >= 1
-        && let Ok(v_shape) = vertices.find_key(1)
-        && let Ok(vertex) = topods::vertex(v_shape)
-        && let Ok(pt) = BRepTool::pnt(&vertex)
+        && let Ok(v) = vertices.find_key(1).and_then(|s| topods::vertex(s))
+        && let Ok(pt) = BRepTool::pnt(&v)
     {
         return Ok([pt.x(), pt.y(), pt.z()]);
     }
-    Err(Phase::Measurement.refused(
-        Kind::InvalidResult,
-        Entity::Body,
-        format!("extrusion {entity:?} bounds: expected a finite center"),
-    ))
+    let msg = format!("extrusion {entity:?} bounds: expected a finite center");
+    Err(Phase::Measurement.refused(Kind::InvalidResult, Entity::Body, msg))
 }
 fn ordered(
     mut records: Vec<PrismSubentityProvenance>,

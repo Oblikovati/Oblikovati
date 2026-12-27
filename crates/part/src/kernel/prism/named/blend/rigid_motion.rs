@@ -77,32 +77,33 @@ fn motion(operation: RigidMotion) -> Result<Transform3, String> {
         }
         RigidMotion::Reflection { origin, normal } => {
             finite(origin, "reflection origin")?;
-            Axis2::new(
-                Point3::new(origin[0], origin[1], origin[2]),
-                unit_direction(normal, "reflection normal")?,
-            )
-            .map(Transform3::mirror_plane)
-            .map_err(|cause| cause.to_string())
+            let pt = Point3::new(origin[0], origin[1], origin[2]);
+            Axis2::new(pt, unit_direction(normal, "reflection normal")?)
+                .map(Transform3::mirror_plane)
+                .map_err(|cause| cause.to_string())
         }
         RigidMotion::Rotation {
             origin,
             direction,
             radians,
-        } => {
-            finite(origin, "rotation origin")?;
-            if !radians.is_finite() {
-                return Err(format!(
-                    "rotation angle {radians:?}: expected finite radians"
-                ));
-            }
-            let direction = unit_direction(direction, "rotation direction")?;
-            Transform3::rotation(
-                Axis1::new(Point3::new(origin[0], origin[1], origin[2]), direction),
-                radians,
-            )
-            .map_err(|cause| cause.to_string())
-        }
+        } => rotation_motion(origin, direction, radians),
     }
+}
+
+fn rotation_motion(
+    origin: [f64; 3],
+    direction: [f64; 3],
+    radians: f64,
+) -> Result<Transform3, String> {
+    finite(origin, "rotation origin")?;
+    if !radians.is_finite() {
+        return Err(format!(
+            "rotation angle {radians:?}: expected finite radians"
+        ));
+    }
+    let dir = unit_direction(direction, "rotation direction")?;
+    let pt = Point3::new(origin[0], origin[1], origin[2]);
+    Transform3::rotation(Axis1::new(pt, dir), radians).map_err(|cause| cause.to_string())
 }
 fn unit_direction(vector: [f64; 3], label: &str) -> Result<Direction3, String> {
     finite(vector, label)?;
@@ -148,21 +149,25 @@ fn moved_history(
 ) -> Result<Vec<BlendHistoryRecord>, String> {
     sources
         .into_iter()
-        .map(|(name, source)| {
-            let output = moved.modified_shape(&source).map_err(|cause| {
-                format!(
-                    "rigid source {}: expected one transformed entity: {cause}",
-                    super::diagnostics::format_shape_label(None, &name, &source)
-                )
-            })?;
-            Ok(BlendHistoryRecord {
-                name,
-                source,
-                generated: Vec::new(),
-                modified: vec![output],
-                deleted: false,
-                transient: false,
-            })
-        })
+        .map(|(name, source)| moved_record(moved, name, source))
         .collect()
+}
+
+fn moved_record(
+    moved: &BRepBuilderAPITransform,
+    name: Vec<u8>,
+    source: Shape,
+) -> Result<BlendHistoryRecord, String> {
+    let output = moved.modified_shape(&source).map_err(|cause| {
+        let label = super::diagnostics::format_shape_label(None, &name, &source);
+        format!("rigid source {label}: expected one transformed entity: {cause}")
+    })?;
+    Ok(BlendHistoryRecord {
+        name,
+        source,
+        generated: Vec::new(),
+        modified: vec![output],
+        deleted: false,
+        transient: false,
+    })
 }

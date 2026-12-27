@@ -86,17 +86,19 @@ fn select_faces(
     }
     face_keys
         .iter()
-        .map(|wanted| {
-            keyed
-                .iter()
-                .find(|(_, k)| k == wanted)
-                .cloned()
-                .ok_or_else(|| {
-                    let known: Vec<&str> = keyed.iter().map(|(_, k)| k.as_str()).collect();
-                    format!("faceKeys entry {wanted:?}: expected one of {known:?}")
-                })
-        })
+        .map(|wanted| find_keyed_face(keyed, wanted))
         .collect()
+}
+
+fn find_keyed_face(keyed: &[(Shape, String)], wanted: &str) -> Result<(Shape, String), String> {
+    keyed
+        .iter()
+        .find(|(_, k)| k == wanted)
+        .cloned()
+        .ok_or_else(|| {
+            let known: Vec<&str> = keyed.iter().map(|(_, k)| k.as_str()).collect();
+            format!("faceKeys entry {wanted:?}: expected one of {known:?}")
+        })
 }
 
 fn build_imprints(
@@ -121,9 +123,9 @@ fn build_uv_imprints(
         return Ok(Vec::new());
     }
     let [(face, _)] = selected else {
+        let n = selected.len();
         return Err(format!(
-            "uvCurves address the (u, v) space of one face: expected one faceKeys entry, got {} selected faces",
-            selected.len()
+            "uvCurves address the (u, v) space of one face: expected one faceKeys entry, got {n} selected faces"
         ));
     };
     uv_curves
@@ -142,14 +144,7 @@ fn imprint_tool(
 ) -> Result<Imprint, String> {
     let mut edges = Vec::new();
     for (face, _) in selected {
-        let section = BRepAlgoAPISection::from_shapes(face, &tool.shape, None, true)
-            .map_err(|cause| format!("toolBodies[{index}] section: {cause}"))?;
-        let shape = section.shape().to_shape();
-        edges.extend(collect_unique_shapes(
-            &shape,
-            ShapeEnum::Edge,
-            ShapeEnum::Shape,
-        )?);
+        edges.extend(section_face_with_tool(face, &tool.shape, index)?);
     }
     if edges.is_empty() {
         return Err(format!(
@@ -161,6 +156,13 @@ fn imprint_tool(
         associative_id: String::new(),
         names_left_side: true,
     })
+}
+
+fn section_face_with_tool(face: &Shape, tool: &Shape, index: usize) -> Result<Vec<Shape>, String> {
+    let section = BRepAlgoAPISection::from_shapes(face, tool, None, true)
+        .map_err(|c| format!("toolBodies[{index}] section: {c}"))?;
+    let shape = section.shape().to_shape();
+    collect_unique_shapes(&shape, ShapeEnum::Edge, ShapeEnum::Shape)
 }
 
 fn no_division_error(selected: &[(Shape, String)]) -> String {

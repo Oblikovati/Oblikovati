@@ -37,31 +37,32 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         input: ResolvedDerivedPart,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |kind| {
-            move |msg| {
-                crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(
-                    feature, kind, msg,
-                )
-            }
-        };
-        let source = self.derive_source(&input);
-        let source = source.map_err(failure(EvaluationFailureKind::InvalidReference))?;
-        let shape = self.source_shape(source, &input);
-        let (shape, resolution) = shape.map_err(failure(EvaluationFailureKind::InvalidResult))?;
-        let shape = transform_derived_shape(&shape, &input)
-            .map_err(|cause| format!("derive transform: {cause}"))
-            .map_err(failure(EvaluationFailureKind::InvalidResult))?;
-        let topology = BlendNamedTopology::from_derived(
-            self.history,
-            self.document,
-            feature,
-            shape,
-            resolution,
+        let (inv_ref, inv_res) = (
+            EvaluationFailureKind::InvalidReference,
+            EvaluationFailureKind::InvalidResult,
         );
-        let topology = topology
-            .map_err(|cause| format!("derive topology: {cause}"))
-            .map_err(failure(EvaluationFailureKind::InvalidReference))?;
-        Ok(NamedSolid::Derived(Box::new(topology)))
+        let source = self
+            .derive_source(&input)
+            .map_err(|m| derive_err(feature, inv_ref, m))?;
+        let (shape, res) = self
+            .source_shape(source, &input)
+            .map_err(|m| derive_err(feature, inv_res, m))?;
+        let shape = transform_derived_shape(&shape, &input)
+            .map_err(|c| derive_err(feature, inv_res, format!("derive transform: {c}")))?;
+        self.build_derived_topology(feature, shape, res)
+    }
+
+    fn build_derived_topology(
+        &mut self,
+        feature: FeatureId,
+        shape: Shape,
+        res: Option<PrismResolution>,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let inv_ref = EvaluationFailureKind::InvalidReference;
+        let topo =
+            BlendNamedTopology::from_derived(self.history, self.document, feature, shape, res)
+                .map_err(|c| derive_err(feature, inv_ref, format!("derive topology: {c}")))?;
+        Ok(NamedSolid::Derived(Box::new(topo)))
     }
 
     fn derive_source(&self, input: &ResolvedDerivedPart) -> Result<&DerivedSource, String> {
@@ -72,7 +73,17 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let source = self.derived_sources.get(path);
         source.ok_or_else(|| format!("derive source {path:?}: source part was not loaded"))
     }
+}
 
+fn derive_err(
+    feature: FeatureId,
+    kind: EvaluationFailureKind,
+    msg: String,
+) -> PartFeatureFailure<EvaluationFailure> {
+    crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
+}
+
+impl CertifiedNamedSolidEvaluator<'_> {
     /// Evaluate the source as its own document, and join its solids.
     fn source_shape(
         &self,

@@ -212,23 +212,50 @@ fn sample_derived_curve(
     spatial: &SpatialSketch,
     id: SketchEntityId,
 ) -> Result<Vec<[f64; 3]>, EvaluationFailure> {
-    if let Some(inc) = spatial.included_curve(id) {
-        let pts = spatial.included_curve_samples(inc);
-        return require_min_samples(id, pts.ok_or_else(|| invalid_curve(id, "missing"))?);
-    }
-    if let Some(proj) = spatial.projected_curves().iter().find(|c| c.id == id) {
-        return require_min_samples(id, proj.projected_points.clone());
-    }
-    if let Some(crossing) = spatial.intersection_curves().iter().find(|c| c.id == id) {
-        return require_min_samples(id, crossing.path.clone());
-    }
-    if let Some(on_face) = spatial.curve_on_face(id) {
-        let pts = spatial.curve_on_face_samples(on_face);
-        let missing = || invalid_curve(id, "curve on face: expected all fit points in the sketch");
-        return require_min_samples(id, pts.ok_or_else(missing)?);
+    if let Some(pts) = derived_curve_samples(spatial, id)? {
+        return require_min_samples(id, pts);
     }
     let msg = format!("unsupported curve {:?}", spatial.id());
     Err(invalid_curve(id, &msg))
+}
+
+fn derived_curve_samples(
+    spatial: &SpatialSketch,
+    id: SketchEntityId,
+) -> Result<Option<Vec<[f64; 3]>>, EvaluationFailure> {
+    if let Some(inc) = spatial.included_curve(id) {
+        return Ok(Some(
+            spatial
+                .included_curve_samples(inc)
+                .ok_or_else(|| invalid_curve(id, "missing"))?,
+        ));
+    }
+    if let Some(pts) = projected_or_crossing_samples(spatial, id) {
+        return Ok(Some(pts));
+    }
+    if let Some(on_face) = spatial.curve_on_face(id) {
+        let msg = "curve on face: expected all fit points in the sketch";
+        return Ok(Some(
+            spatial
+                .curve_on_face_samples(on_face)
+                .ok_or_else(|| invalid_curve(id, msg))?,
+        ));
+    }
+    Ok(None)
+}
+
+fn projected_or_crossing_samples(
+    spatial: &SpatialSketch,
+    id: SketchEntityId,
+) -> Option<Vec<[f64; 3]>> {
+    if let Some(proj) = spatial.projected_curves().iter().find(|c| c.id == id) {
+        return Some(proj.projected_points.clone());
+    }
+    spatial
+        .intersection_curves()
+        .iter()
+        .find(|c| c.id == id)
+        .map(|c| c.path.clone())
 }
 
 fn require_min_samples(

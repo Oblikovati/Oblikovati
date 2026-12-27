@@ -83,21 +83,25 @@ impl PartKernelEvaluator<'_> {
         input: ResolvedSketchPrism<'_>,
     ) -> Result<Vec<NamedPrismSnapshot>, EvaluationFailure> {
         let sketch = input.sketch.sketch.id();
-        let slots =
-            std::iter::once(0).chain(input.additional_outputs.iter().map(|output| output.slot));
-        let (bodies, resolution) =
-            crate::kernel::sketch_prism::certified::evaluate_feature_outputs(
-                input, policy, feature,
-            )?;
+        let slots: Vec<u32> = std::iter::once(0)
+            .chain(input.additional_outputs.iter().map(|o| o.slot))
+            .collect();
+        let (bodies, res) = crate::kernel::sketch_prism::certified::evaluate_feature_outputs(
+            input, policy, feature,
+        )?;
         slots
+            .into_iter()
             .zip(bodies)
             .map(|(slot, body)| {
-                let output = PrismOutputName {
-                    feature,
-                    sketch,
-                    slot,
-                };
-                self.name_certified_prism(output, body, resolution)
+                self.name_certified_prism(
+                    PrismOutputName {
+                        feature,
+                        sketch,
+                        slot,
+                    },
+                    body,
+                    res,
+                )
             })
             .collect()
     }
@@ -123,18 +127,13 @@ impl PartKernelEvaluator<'_> {
     ) -> Result<NamedPrismSnapshot, EvaluationFailure> {
         let mut named = self
             .attach_verified_prism(output, result.body)
-            .map_err(|error| error.for_feature(output.feature))?;
-        named
-            .bind_subentities(
-                self.history,
-                self.document,
-                output,
-                &result.subentities,
-                result.subentity_shapes,
-            )
-            .map_err(|message| {
-                naming_decline(output.sketch, message).for_feature(output.feature)
-            })?;
+            .map_err(|e| e.for_feature(output.feature))?;
+        self.bind_certified_subentities(
+            &mut named,
+            output,
+            &result.subentities,
+            result.subentity_shapes,
+        )?;
         named.certification = Some(CertifiedPrismEvidence {
             resolution,
             achieved_tolerance: result.achieved_tolerance,
@@ -142,6 +141,18 @@ impl PartKernelEvaluator<'_> {
             vertex_sources: result.vertex_sources,
         });
         Ok(named)
+    }
+
+    fn bind_certified_subentities(
+        &self,
+        named: &mut NamedPrismSnapshot,
+        output: PrismOutputName,
+        subentities: &crate::kernel::prism::PrismSubentityHistory,
+        shapes: Vec<martensite_tkbrep::topods::Shape>,
+    ) -> Result<(), EvaluationFailure> {
+        named
+            .bind_subentities(self.history, self.document, output, subentities, shapes)
+            .map_err(|m| naming_decline(output.sketch, m).for_feature(output.feature))
     }
 }
 

@@ -53,10 +53,14 @@ fn build_edge(def: &BrepEdgeModel, verts: &[Vertex]) -> Result<Edge, String> {
         return build_nurbs_edge(payload.ok_or("expected a bspline curve or vertices")?);
     }
     let bounded = bounded_curve(&def.curve)?;
-    let ends = [def.start_vertex, def.end_vertex].map(|index| &verts[index as usize]);
-    let mut edge = Edge::default();
-    let failed = |cause: martensite_tkernel::standard::Failure| cause.to_string();
+    let ends = [def.start_vertex, def.end_vertex].map(|i| &verts[i as usize]);
+    assemble_bounded_edge(&bounded, ends)
+}
+
+fn assemble_bounded_edge(bounded: &BoundedCurve, ends: [&Vertex; 2]) -> Result<Edge, String> {
+    let failed = |c: martensite_tkernel::standard::Failure| c.to_string();
     let builder = BRepBuilder::default();
+    let mut edge = Edge::default();
     builder
         .make_edge_with_curve(&mut edge, &bounded.curve, CONFUSION_TOL)
         .map_err(failed)?;
@@ -64,10 +68,10 @@ fn build_edge(def: &BrepEdgeModel, verts: &[Vertex]) -> Result<Edge, String> {
         (bounded.first, Orientation::Forward),
         (bounded.last, Orientation::Reversed),
     ];
-    for (vertex, (parameter, orientation)) in ends.into_iter().zip(bounds) {
-        cover_curve_end(&builder, vertex, &bounded.curve, parameter)?;
+    for (vertex, (param, orient)) in ends.into_iter().zip(bounds) {
+        cover_curve_end(&builder, vertex, &bounded.curve, param)?;
         builder
-            .add(&mut edge, &vertex.oriented(orientation))
+            .add(&mut edge, &vertex.oriented(orient))
             .map_err(failed)?;
     }
     builder

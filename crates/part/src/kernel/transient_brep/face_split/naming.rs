@@ -33,18 +33,31 @@ pub(super) fn name_split_faces(
         faces: Vec::new(),
         split_keys: Vec::new(),
     };
+    let keep = spec.keep_parent_keys;
     for (face, key) in keyed {
-        let images = images_of(splitter, face)?;
-        if let [only] = images.as_slice() {
-            names.faces.push((only.clone(), key.clone()));
-            continue;
-        }
-        require_selected_face(selected, key)?;
-        let keys = sub_face_keys(&images, key, &curves, spec.keep_parent_keys)?;
-        names.split_keys.extend(keys.iter().cloned());
-        names.faces.extend(images.into_iter().zip(keys));
+        name_one_split_face(splitter, (face, key), selected, &curves, keep, &mut names)?;
     }
     Ok(names)
+}
+
+fn name_one_split_face(
+    splitter: &BRepAlgoAPISplitter,
+    (face, key): (&Shape, &str),
+    selected: &[(Shape, String)],
+    curves: &[NamedCurve<'_>],
+    keep_parent_keys: bool,
+    names: &mut SplitFaceNames,
+) -> Result<(), String> {
+    let images = images_of(splitter, face)?;
+    if let [only] = images.as_slice() {
+        names.faces.push((only.clone(), key.to_owned()));
+        return Ok(());
+    }
+    require_selected_face(selected, key)?;
+    let keys = sub_face_keys(&images, key, curves, keep_parent_keys)?;
+    names.split_keys.extend(keys.iter().cloned());
+    names.faces.extend(images.into_iter().zip(keys));
+    Ok(())
 }
 
 fn require_selected_face(selected: &[(Shape, String)], key: &str) -> Result<(), String> {
@@ -63,23 +76,28 @@ fn named_curves<'a>(
     imprints
         .iter()
         .filter(|i| !i.associative_id.is_empty())
-        .map(|imprint| {
-            let mut edges = Vec::new();
-            for edge in &imprint.edges {
-                edges.extend(images_of(splitter, edge)?);
-            }
-            let wanted = if imprint.names_left_side {
-                Orientation::Forward
-            } else {
-                Orientation::Reversed
-            };
-            Ok(NamedCurve {
-                id: &imprint.associative_id,
-                edges,
-                wanted,
-            })
-        })
+        .map(|imprint| build_named_curve(splitter, imprint))
         .collect()
+}
+
+fn build_named_curve<'a>(
+    splitter: &BRepAlgoAPISplitter,
+    imprint: &'a Imprint,
+) -> Result<NamedCurve<'a>, String> {
+    let mut edges = Vec::new();
+    for edge in &imprint.edges {
+        edges.extend(images_of(splitter, edge)?);
+    }
+    let wanted = if imprint.names_left_side {
+        Orientation::Forward
+    } else {
+        Orientation::Reversed
+    };
+    Ok(NamedCurve {
+        id: &imprint.associative_id,
+        edges,
+        wanted,
+    })
 }
 
 fn images_of(splitter: &BRepAlgoAPISplitter, source: &Shape) -> Result<Vec<Shape>, String> {
@@ -101,22 +119,30 @@ fn sub_face_keys(
 ) -> Result<Vec<String>, String> {
     let claims = images
         .iter()
-        .map(|image| claiming_id(image, curves))
+        .map(|img| claiming_id(img, curves))
         .collect::<Result<Vec<_>, _>>()?;
-    let unclaimed = claims.iter().filter(|claim| claim.is_none()).count();
-    let keep_parent = keep_parent_key && unclaimed == 1;
+    let keep_parent = keep_parent_key && claims.iter().filter(|c| c.is_none()).count() == 1;
     let mut ordinal = 0;
     Ok(claims
         .into_iter()
-        .map(|claim| match claim {
-            Some(id) => id.to_owned(),
-            None if keep_parent => parent.to_owned(),
-            None => {
-                ordinal += 1;
-                format!("{parent}/split:{ordinal}")
-            }
-        })
+        .map(|claim| assign_sub_face_key(claim, parent, keep_parent, &mut ordinal))
         .collect())
+}
+
+fn assign_sub_face_key(
+    claim: Option<&str>,
+    parent: &str,
+    keep_parent: bool,
+    ordinal: &mut usize,
+) -> String {
+    match claim {
+        Some(id) => id.to_owned(),
+        None if keep_parent => parent.to_owned(),
+        None => {
+            *ordinal += 1;
+            format!("{parent}/split:{ordinal}")
+        }
+    }
 }
 
 /// Return the ID of the curve that has `image` on its named side.

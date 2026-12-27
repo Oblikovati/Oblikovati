@@ -43,12 +43,12 @@ fn certify_planar_regions(
     profile: &SketchProfile,
     resolution: Resolution,
 ) -> PlanarRegionWorkResult {
-    let all_lines = profile
+    let limit = PlanarProofWorkLimit::CurrentDefault;
+    if profile
         .curves
         .iter()
-        .all(|c| matches!(c, ProfileCurve::Line { .. }));
-    let limit = PlanarProofWorkLimit::CurrentDefault;
-    if all_lines {
+        .all(|c| matches!(c, ProfileCurve::Line { .. }))
+    {
         return build_planar_line_regions_with_work_and_cancel(profile, resolution, limit, || {
             false
         });
@@ -256,24 +256,28 @@ fn pair_position(
     let verts = vertex_map(profile);
     let first = profile.curves.iter().find(|c| c.id() == first_id)?;
     let second = profile.curves.iter().find(|c| c.id() == second_id)?;
-    if first_id != second_id {
-        let s_vids = curve_endpoint_ids(second);
-        if let Some(&pos) = curve_endpoint_ids(first)
-            .iter()
-            .find(|v| s_vids.contains(v))
-            .and_then(|v| verts.get(v))
-        {
-            return Some(pos);
-        }
+    if first_id != second_id
+        && let Some(pos) = shared_endpoint_pos(first, second, &verts)
+    {
+        return Some(pos);
     }
-    let (pts_a, pts_b) = (
-        curve_sample_points(first, &verts),
-        curve_sample_points(second, &verts),
-    );
+    let pts_a = curve_sample_points(first, &verts);
     if first_id == second_id {
         return pts_a.first().copied();
     }
-    closest_midpoint(&pts_a, &pts_b)
+    closest_midpoint(&pts_a, &curve_sample_points(second, &verts))
+}
+
+fn shared_endpoint_pos(
+    first: &ProfileCurve,
+    second: &ProfileCurve,
+    verts: &BTreeMap<ProfileVertexId, [f64; 2]>,
+) -> Option<[f64; 2]> {
+    let s_vids = curve_endpoint_ids(second);
+    curve_endpoint_ids(first)
+        .iter()
+        .find(|v| s_vids.contains(v))
+        .and_then(|v| verts.get(v).copied())
 }
 
 fn closest_midpoint(a_pts: &[[f64; 2]], b_pts: &[[f64; 2]]) -> Option<[f64; 2]> {

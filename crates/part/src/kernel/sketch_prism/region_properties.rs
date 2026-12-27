@@ -32,21 +32,22 @@ pub fn certified_sketch_region_properties<S: crate::eval_source::PartEvalSource 
 ) -> Result<Vec<SketchRegionProperties>, EvaluationFailure> {
     let document = document.to_part_eval_snapshot();
     let mut sketch = resolve_sketch(&document, sketch_id, None)?;
-    // The measures do not depend on the placement; canonical XY avoids tilted-plane declines (#3918).
     sketch.plane = crate::sketch::SketchPlane::xy();
-    let list =
-        with_prepared_profile(
-            sketch,
-            policy,
-            |profile, resolution| match ResolvedRegionList::build(profile, resolution) {
-                Ok(list) => Ok(Some(list)),
-                Err(failure) => match bounding_curves(profile)? {
-                    BoundingCurves::Nothing => Ok(None),
-                    _ => Err(failure),
-                },
-            },
-        )?;
+    let list = with_prepared_profile(sketch, policy, build_optional_regions)?;
     list.flatten().map_or_else(|| Ok(Vec::new()), measure_all)
+}
+
+fn build_optional_regions(
+    profile: &martensite_tkbo::profile_extrusion::SketchProfile,
+    resolution: martensite_tkbo::profile_extrusion::Resolution,
+) -> Result<Option<Arc<ResolvedRegionList>>, EvaluationFailure> {
+    match ResolvedRegionList::build(profile, resolution) {
+        Ok(list) => Ok(Some(list)),
+        Err(failure) => match bounding_curves(profile)? {
+            BoundingCurves::Nothing => Ok(None),
+            _ => Err(failure),
+        },
+    }
 }
 
 fn measure_all(

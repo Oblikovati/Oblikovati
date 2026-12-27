@@ -41,7 +41,7 @@ impl<'a> PartKernelEvaluator<'a> {
 }
 
 impl CertifiedNamedSolidEvaluator<'_> {
-    fn require_policy(
+    pub(super) fn require_policy(
         &self,
         label: &str,
     ) -> Result<PrismResolutionPolicy, PartFeatureFailure<EvaluationFailure>> {
@@ -91,11 +91,12 @@ impl CertifiedNamedSolidEvaluator<'_> {
         match input {
             ResolvedLoft::Circles(i) => {
                 let cand = crate::kernel::loft::build_loft(&i, policy).map_err(err)?;
+                let secs = i.sections.map(|s| s.source);
                 Ok(BlendNamedTopology::from_loft(
                     h,
                     d,
                     feature,
-                    i.sections.map(|s| s.source),
+                    secs,
                     i.center_line.map(|p| p.source),
                     cand,
                 ))
@@ -169,21 +170,16 @@ impl CertifiedNamedSolidEvaluator<'_> {
         op: crate::feature::sketch_prism::PrismBoolean,
         label: &str,
     ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
-        let invalid = crate::kernel::EvaluationFailureKind::InvalidResult;
+        let inv = crate::kernel::EvaluationFailureKind::InvalidResult;
         let tool = tool
             .sweep_boolean_tool(self.history, self.document)
-            .map_err(|m| derived_prism_failure(feature, invalid, m))?;
+            .map_err(|m| derived_prism_failure(feature, inv, m))?;
+        let tag = format!("{label} {op}");
         let cand = body
-            .boolean_tools(
-                self.history,
-                self.document,
-                vec![tool],
-                op,
-                &format!("{label} {op}"),
-            )
+            .boolean_tools(self.history, self.document, vec![tool], op, &tag)
             .map_err(|d| map_boolean_decline(feature, d))?;
         self.finalize_boolean_candidate(feature, body, cand, None, |m| {
-            derived_prism_failure(feature, invalid, m)
+            derived_prism_failure(feature, inv, m)
         })
     }
 }

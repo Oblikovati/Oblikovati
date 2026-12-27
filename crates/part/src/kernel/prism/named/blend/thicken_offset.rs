@@ -233,25 +233,36 @@ impl NamedSolid {
         let body_shape = self.native_shape(history, document)?;
         let mut copier =
             crate::kernel::checked_shape::copy_shape(body_shape, "thicken/offset input")
-                .map_err(|cause| cause.to_string())?;
+                .map_err(|c| c.to_string())?;
         let own = collect_shapes(body_shape, ShapeEnum::Face)?;
         let mut out = Vec::with_capacity(face_keys.len());
         for key in face_keys {
-            let source = self.native_face(history, document, key)?;
-            // A named face has no fixed orientation; only the solid says which side is outside.
-            let in_solid = own.iter().find(|face| face.is_same(source));
-            let orientation = in_solid.unwrap_or(source).orientation();
-            let copies = copier.modified(source).map_err(|cause| cause.to_string())?;
-            let Some(copied) = copies.first() else {
-                return Err(format!(
-                    "thicken/offset {}: expected one detached face copy",
-                    super::diagnostics::format_shape_label(None, key, source)
-                ));
-            };
-            out.push(copied.oriented(orientation));
+            let src = self.native_face(history, document, key)?;
+            out.push(copy_oriented_face(src, key, &own, &mut copier)?);
         }
         Ok(out)
     }
+}
+
+fn copy_oriented_face(
+    source: &Shape,
+    key: &[u8],
+    own: &[Shape],
+    copier: &mut martensite_tktopalgo::brep_builder_api::BRepBuilderAPICopy,
+) -> Result<Shape, String> {
+    let orientation = own
+        .iter()
+        .find(|f| f.is_same(source))
+        .unwrap_or(source)
+        .orientation();
+    let copies = copier.modified(source).map_err(|c| c.to_string())?;
+    let Some(copied) = copies.first() else {
+        let label = super::diagnostics::format_shape_label(None, key, source);
+        return Err(format!(
+            "thicken/offset {label}: expected one detached face copy"
+        ));
+    };
+    Ok(copied.oriented(orientation))
 }
 
 fn build_offset_surface_shell(
@@ -260,35 +271,41 @@ fn build_offset_surface_shell(
     direction: ThickenDirection,
 ) -> Result<Shape, String> {
     let mut shell = Shell::default();
-    let builder = Builder;
-    builder.make_shell(&mut shell);
+    Builder.make_shell(&mut shell);
     let mut shell_shape = shell.into_shape();
-
     if distance == 0.0 {
         for face in faces {
-            builder
+            Builder
                 .add(&mut shell_shape, face)
-                .map_err(|cause| cause.to_string())?;
+                .map_err(|c| c.to_string())?;
         }
         return Ok(shell_shape);
     }
+    let offsets = offset_distances(distance, direction);
+    append_offset_faces(&mut shell_shape, faces, &offsets)?;
+    Ok(shell_shape)
+}
 
-    let offsets: Vec<f64> = match direction {
+fn offset_distances(distance: f64, direction: ThickenDirection) -> Vec<f64> {
+    match direction {
         ThickenDirection::Negative => vec![-distance],
         ThickenDirection::Positive => vec![distance],
         ThickenDirection::Symmetric => vec![-0.5 * distance, 0.5 * distance],
-    };
-    for signed_offset in offsets {
+    }
+}
+
+fn append_offset_faces(shell: &mut Shape, faces: &[Shape], offsets: &[f64]) -> Result<(), String> {
+    for &signed_offset in offsets {
         for face in faces {
             let offset_shape = offset_single_face(face, signed_offset)?;
             for result_face in collect_shapes(&offset_shape, ShapeEnum::Face)? {
-                builder
-                    .add(&mut shell_shape, &result_face)
-                    .map_err(|cause| cause.to_string())?;
+                Builder
+                    .add(shell, &result_face)
+                    .map_err(|c| c.to_string())?;
             }
         }
     }
-    Ok(shell_shape)
+    Ok(())
 }
 
 fn offset_single_face(face: &Shape, signed_offset: f64) -> Result<Shape, String> {
@@ -331,20 +348,19 @@ fn build_thickened_solids(
 }
 
 fn merge_tool_solids(solids: &[Shape]) -> Result<Shape, String> {
-    let Some(first) = solids.first() else {
+    let Some((first, rest)) = solids.split_first() else {
         return Err("thicken: expected at least one solid tool".into());
     };
     let mut current = first.clone();
-    for next in &solids[1..] {
+    for next in rest {
         let mut boolean = BRepAlgoAPIBooleanOperation::new();
-        let mut args = List::default();
+        let (mut args, mut tools) = (List::default(), List::default());
         args.append(current);
-        let mut tools = List::default();
         tools.append(next.clone());
         boolean.set_arguments(&args);
         boolean.set_tools(&tools);
         boolean.set_operation(Operation::Fuse);
-        boolean.build().map_err(|cause| cause.to_string())?;
+        boolean.build().map_err(|c| c.to_string())?;
         if !boolean.is_done() || boolean.has_errors() {
             return Err("thicken multi-face merge failed".into());
         }

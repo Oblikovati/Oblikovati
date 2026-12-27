@@ -138,26 +138,30 @@ impl NamedSolid {
 }
 
 fn extract_facet_geometry(face: &Shape) -> Result<FacetGeometry, String> {
+    let vertices = collect_unique_facet_vertices(face)?;
+    if vertices.len() < 3 {
+        let n = vertices.len();
+        return Err(format!(
+            "fit mesh face facet vertices {n}: expected at least 3 distinct vertices"
+        ));
+    }
+    FacetGeometry::from_vertices(vertices)
+}
+
+fn collect_unique_facet_vertices(face: &Shape) -> Result<Vec<[f64; 3]>, String> {
     let mut vertices: Vec<[f64; 3]> = Vec::new();
-    let mut explorer =
+    let mut exp =
         Explorer::new(face, ShapeEnum::Vertex, ShapeEnum::Shape).map_err(|e| e.to_string())?;
-    while explorer.more() {
-        let current = explorer.current();
-        let vertex = topods::vertex(current).map_err(|e| e.to_string())?;
-        let pt = BRepTool::pnt(&vertex).map_err(|e| e.to_string())?;
+    while exp.more() {
+        let pt = BRepTool::pnt(&topods::vertex(exp.current()).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
         let coords = [pt.x(), pt.y(), pt.z()];
         if !vertices.iter().any(|v| dist3(*v, coords) <= POINT_NEAR_TOL) {
             vertices.push(coords);
         }
-        explorer.next().map_err(|e| e.to_string())?;
+        exp.next().map_err(|e| e.to_string())?;
     }
-    if vertices.len() < 3 {
-        return Err(format!(
-            "fit mesh face facet vertices {}: expected at least 3 distinct vertices",
-            vertices.len()
-        ));
-    }
-    FacetGeometry::from_vertices(vertices)
+    Ok(vertices)
 }
 
 fn shares_mesh_vertex(a: &[[f64; 3]], b: &[[f64; 3]]) -> bool {

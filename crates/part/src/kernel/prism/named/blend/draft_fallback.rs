@@ -212,10 +212,10 @@ fn collect_neighbor_clips(
 }
 
 fn drafted_clip_surface(geom: &LateralGeom, tan_draft: f64) -> ClipSurface {
-    match geom {
+    match *geom {
         LateralGeom::Plane { n2d, d0, .. } => ClipSurface::Plane {
-            n2d: *n2d,
-            d0: *d0,
+            n2d,
+            d0,
             tan_slope: tan_draft,
         },
         LateralGeom::Cone {
@@ -224,26 +224,26 @@ fn drafted_clip_surface(geom: &LateralGeom, tan_draft: f64) -> ClipSurface {
             outward_is_radial_out,
             ..
         } => ClipSurface::Cone {
-            center: *center,
-            r0: *r0,
-            dr_dh: if *outward_is_radial_out {
+            center,
+            r0,
+            dr_dh: if outward_is_radial_out {
                 -tan_draft
             } else {
                 tan_draft
             },
-            outward_is_radial_out: *outward_is_radial_out,
+            outward_is_radial_out,
         },
     }
 }
 
 fn original_clip_surface(geom: &LateralGeom) -> ClipSurface {
-    match geom {
+    match *geom {
         LateralGeom::Plane {
             n2d, d0, tan_orig, ..
         } => ClipSurface::Plane {
-            n2d: *n2d,
-            d0: *d0,
-            tan_slope: *tan_orig,
+            n2d,
+            d0,
+            tan_slope: tan_orig,
         },
         LateralGeom::Cone {
             center,
@@ -252,10 +252,10 @@ fn original_clip_surface(geom: &LateralGeom) -> ClipSurface {
             outward_is_radial_out,
             ..
         } => ClipSurface::Cone {
-            center: *center,
-            r0: *r0,
-            dr_dh: *dr_dh,
-            outward_is_radial_out: *outward_is_radial_out,
+            center,
+            r0,
+            dr_dh,
+            outward_is_radial_out,
         },
     }
 }

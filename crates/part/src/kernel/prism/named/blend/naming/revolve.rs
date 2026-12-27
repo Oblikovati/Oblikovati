@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
     result_names::require_unique,
-    section_body::{bind_named_faces_and_edges_section_body, incident_names},
+    section_body::{SectionBodyTarget, bind_named_faces_and_edges_section_body, incident_names},
     *,
 };
 use crate::identity::SemanticReferenceName;
@@ -27,17 +27,16 @@ impl BlendNamedTopology {
         let faces = name_revolve_faces(document, feature, sketch_id, "revolve", cand.faces)?;
         require_unique(&faces)?;
         let edges = revolve_edges(document, feature, sketch_id, &cand.shape, &faces)?;
-        bind_named_faces_and_edges_section_body(
+        let target = SectionBodyTarget {
             history,
             document,
             feature,
             body,
-            cand.shape,
-            cand.resolution,
+            shape: cand.shape,
+            resolution: cand.resolution,
             achieved,
-            faces,
-            edges,
-        )
+        };
+        bind_named_faces_and_edges_section_body(target, faces, edges)
     }
 
     pub(in crate::kernel::prism::named) fn from_surface_revolve(
@@ -45,38 +44,26 @@ impl BlendNamedTopology {
         document: DocumentGuid,
         feature: FeatureId,
         sketch_id: u64,
-        candidate: SurfaceRevolveCandidate,
+        cand: SurfaceRevolveCandidate,
     ) -> Result<Self, String> {
-        let achieved = Some(candidate.achieved_tolerance());
+        let achieved = Some(cand.achieved_tolerance());
         let body = revolve_body_key(document, feature, "surface-revolve", sketch_id)?;
-        let faces = name_revolve_faces(
-            document,
-            feature,
-            sketch_id,
-            "surface-revolve",
-            candidate.faces,
-        )?;
+        let faces =
+            name_revolve_faces(document, feature, sketch_id, "surface-revolve", cand.faces)?;
         require_unique(&faces)?;
-        let trims = (candidate.start_trim.as_ref(), candidate.end_trim.as_ref());
-        let edges = name_surface_revolve_edges(
-            document,
-            feature,
-            sketch_id,
-            &candidate.shell,
-            &faces,
-            trims,
-        )?;
-        bind_named_faces_and_edges_section_body(
+        let trims = (cand.start_trim.as_ref(), cand.end_trim.as_ref());
+        let edges =
+            name_surface_revolve_edges((document, feature, sketch_id), &cand.shell, &faces, trims)?;
+        let target = SectionBodyTarget {
             history,
             document,
             feature,
             body,
-            candidate.shell,
-            candidate.resolution,
+            shape: cand.shell,
+            resolution: cand.resolution,
             achieved,
-            faces,
-            edges,
-        )
+        };
+        bind_named_faces_and_edges_section_body(target, faces, edges)
     }
 }
 
@@ -112,22 +99,31 @@ fn name_revolve_faces(
     source_faces
         .into_iter()
         .map(|(role, shape)| {
-            let (tag, ids): (&str, Vec<u64>) = match role {
-                RevolveFaceRole::Start => ("start", vec![sketch_id]),
-                RevolveFaceRole::End => ("end", vec![sketch_id]),
-                RevolveFaceRole::ProfileEdge(c) => ("side", vec![sketch_id, c]),
-            };
-            let key = SemanticReferenceName::new(document, feature.0, 1, namespace, tag, &ids)?
-                .encode()?;
-            Ok((key, shape))
+            Ok((
+                revolve_face_key(document, feature, sketch_id, namespace, role)?,
+                shape,
+            ))
         })
         .collect()
 }
 
-fn name_surface_revolve_edges(
+fn revolve_face_key(
     document: DocumentGuid,
     feature: FeatureId,
     sketch_id: u64,
+    namespace: &str,
+    role: RevolveFaceRole,
+) -> Result<Vec<u8>, String> {
+    let (tag, ids): (&str, Vec<u64>) = match role {
+        RevolveFaceRole::Start => ("start", vec![sketch_id]),
+        RevolveFaceRole::End => ("end", vec![sketch_id]),
+        RevolveFaceRole::ProfileEdge(c) => ("side", vec![sketch_id, c]),
+    };
+    SemanticReferenceName::new(document, feature.0, 1, namespace, tag, &ids)?.encode()
+}
+
+fn name_surface_revolve_edges(
+    ctx: (DocumentGuid, FeatureId, u64),
     shell: &Shape,
     faces: &[(Vec<u8>, Shape)],
     (start_trim, end_trim): (Option<&Shape>, Option<&Shape>),
@@ -137,38 +133,54 @@ fn name_surface_revolve_edges(
     topexp::map_shapes_of_type(shell, ShapeEnum::Edge, &mut unique)
         .map_err(|c| format!("surface revolve edges: {c}"))?;
     let named: Vec<_> = (1..=unique.extent())
-        .map(|i| {
-            let e = unique
-                .find_key(i)
-                .map_err(|c| format!("surface revolve edge {i}: {c}"))?
-                .clone();
-            name_one_surface_revolve_edge((document, feature, sketch_id), faces, &trims, e)
-        })
+        .map(|i| name_indexed_revolve_edge(ctx, faces, &trims, &unique, i))
         .collect::<Result<_, _>>()?;
     require_unique(&named)?;
     Ok(named)
 }
 
+fn name_indexed_revolve_edge(
+    ctx: (DocumentGuid, FeatureId, u64),
+    faces: &[(Vec<u8>, Shape)],
+    trims: &(Vec<Shape>, Vec<Shape>),
+    unique: &IndexedMapOfShape,
+    index: usize,
+) -> Result<(Vec<u8>, Shape), String> {
+    let edge = unique
+        .find_key(index)
+        .map_err(|c| format!("surface revolve edge {index}: {c}"))?
+        .clone();
+    name_one_surface_revolve_edge(ctx, faces, trims, edge)
+}
+
 fn name_one_surface_revolve_edge(
-    (document, feature, sketch_id): (DocumentGuid, FeatureId, u64),
+    (doc, feature, sketch_id): (DocumentGuid, FeatureId, u64),
     faces: &[(Vec<u8>, Shape)],
     (start_edges, end_edges): &(Vec<Shape>, Vec<Shape>),
     edge: Shape,
 ) -> Result<(Vec<u8>, Shape), String> {
+    let parents = incident_face_keys(faces, &edge)?;
+    let role = surface_revolve_edge_role(&edge, start_edges, end_edges, parents.len());
+    let ids = edge_sources(sketch_id, &parents);
+    let key =
+        SemanticReferenceName::new(doc, feature.0, 2, "surface-revolve", role, &ids)?.encode()?;
+    Ok((key, edge))
+}
+
+fn incident_face_keys<'a>(
+    faces: &'a [(Vec<u8>, Shape)],
+    edge: &Shape,
+) -> Result<Vec<&'a [u8]>, String> {
     let mut parents: Vec<&[u8]> = faces
         .iter()
-        .filter(|(_, f)| face_contains_edge(f, &edge))
+        .filter(|(_, f)| face_contains_edge(f, edge))
         .map(|(k, _)| k.as_slice())
         .collect();
     parents.sort_unstable();
     if parents.is_empty() {
         return Err("surface revolve edge has no named incident face".into());
     }
-    let role = surface_revolve_edge_role(&edge, start_edges, end_edges, parents.len());
-    let ids = edge_sources(sketch_id, &parents);
-    let key = SemanticReferenceName::new(document, feature.0, 2, "surface-revolve", role, &ids)?
-        .encode()?;
-    Ok((key, edge))
+    Ok(parents)
 }
 
 fn surface_revolve_edge_role(

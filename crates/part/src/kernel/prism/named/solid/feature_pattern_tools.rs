@@ -24,21 +24,11 @@ pub(super) fn build_chamfer_seed_wedges(
     let keys = body.face_reference_keys(history, document)?;
     let mut wedges = Vec::new();
     for key in &keys {
-        let Ok(env) = ReferenceEnvelope::decode(key) else {
-            continue;
-        };
-        if env.context != chamfer_source.0 || env.kind != 1 {
-            continue;
+        if let Some(w) =
+            try_chamfer_face_wedge((history, document), body, chamfer_source, key, distance)?
+        {
+            wedges.push(w);
         }
-        let Ok(plane) = body.face_plane(history, document, key) else {
-            continue;
-        };
-        let face = body.native_face(history, document, key)?;
-        let verts = face_vertices(face)?;
-        if verts.len() < 3 {
-            continue;
-        }
-        wedges.push(wedge_from_chamfer_face(&plane, &verts, distance)?);
     }
     if wedges.is_empty() {
         return Err(format!(
@@ -46,6 +36,26 @@ pub(super) fn build_chamfer_seed_wedges(
         ));
     }
     Ok(wedges)
+}
+
+fn try_chamfer_face_wedge(
+    (history, document): (&DocumentEditHistory, DocumentGuid),
+    body: &NamedSolid,
+    source: FeatureId,
+    key: &[u8],
+    distance: f64,
+) -> Result<Option<Shape>, String> {
+    let ok = ReferenceEnvelope::decode(key).is_ok_and(|e| e.context == source.0 && e.kind == 1);
+    if !ok {
+        return Ok(None);
+    }
+    let Ok(plane) = body.face_plane(history, document, key) else {
+        return Ok(None);
+    };
+    let verts = face_vertices(body.native_face(history, document, key)?)?;
+    (verts.len() >= 3)
+        .then(|| wedge_from_chamfer_face(&plane, &verts, distance))
+        .transpose()
 }
 
 fn wedge_from_chamfer_face(
@@ -146,20 +156,26 @@ pub(in super::super) fn transform_shape_with_motions_to_tool(
     sub_index: usize,
     resolution: Option<PrismResolution>,
 ) -> Result<BooleanTool, String> {
-    let rigids: Vec<_> = motions
-        .iter()
-        .map(super::super::move_body_evaluation::to_rigid_motion)
-        .collect();
-    let trsf = crate::kernel::prism::named::blend::rigid_motion::compose(&rigids)?;
-    let mut moved = BRepBuilderAPITransform::with_shape(shape, trsf, true, false)
-        .map_err(|cause| cause.to_string())?;
-    let transformed = moved.shape().map_err(|cause| cause.to_string())?.clone();
+    let transformed = apply_motions_to_shape(shape, motions)?;
     let sources = name_transformed_tool_faces(document, feature, &transformed, marker, sub_index)?;
     Ok(BooleanTool {
         shape: transformed,
         sources,
         resolution,
     })
+}
+
+fn apply_motions_to_shape(shape: &Shape, motions: &[ResolvedBodyMotion]) -> Result<Shape, String> {
+    let rigids: Vec<_> = motions
+        .iter()
+        .map(super::super::move_body_evaluation::to_rigid_motion)
+        .collect();
+    let trsf = crate::kernel::prism::named::blend::rigid_motion::compose(&rigids)?;
+    BRepBuilderAPITransform::with_shape(shape, trsf, true, false)
+        .map_err(|c| c.to_string())?
+        .shape()
+        .cloned()
+        .map_err(|c| c.to_string())
 }
 
 fn name_transformed_tool_faces(
@@ -171,25 +187,26 @@ fn name_transformed_tool_faces(
 ) -> Result<Vec<(Vec<u8>, Shape)>, String> {
     let mut faces = IndexedMapOfShape::default();
     topexp::map_shapes_of_type(transformed, ShapeEnum::Face, &mut faces)
-        .map_err(|cause| cause.to_string())?;
-    let mut sources = Vec::with_capacity(faces.extent());
-    for index in 1..=faces.extent() {
-        let face = faces
-            .find_key(index)
-            .map_err(|cause| cause.to_string())?
-            .to_owned();
-        let role = format!("pattern-tool-{sub_index}-face-{index}");
-        let name = DerivedReferenceName::new(
-            document,
-            feature.0,
-            1,
-            &role,
-            std::slice::from_ref(&marker.to_vec()),
-        )?
+        .map_err(|c| c.to_string())?;
+    let marker_vec = marker.to_vec();
+    (1..=faces.extent())
+        .map(|i| name_one_tool_face(document, feature, &faces, i, &marker_vec, sub_index))
+        .collect()
+}
+
+fn name_one_tool_face(
+    doc: DocumentGuid,
+    feature: FeatureId,
+    faces: &IndexedMapOfShape,
+    index: usize,
+    marker: &Vec<u8>,
+    sub_index: usize,
+) -> Result<(Vec<u8>, Shape), String> {
+    let face = faces.find_key(index).map_err(|c| c.to_string())?.to_owned();
+    let role = format!("pattern-tool-{sub_index}-face-{index}");
+    let name = DerivedReferenceName::new(doc, feature.0, 1, &role, std::slice::from_ref(marker))?
         .encode()?;
-        sources.push((name, face));
-    }
-    Ok(sources)
+    Ok((name, face))
 }
 
 pub(in super::super) fn face_vertices(face: &Shape) -> Result<Vec<[f64; 3]>, String> {

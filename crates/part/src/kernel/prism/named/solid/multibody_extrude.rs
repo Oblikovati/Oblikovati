@@ -62,15 +62,10 @@ impl CertifiedNamedSolidEvaluator<'_> {
         if input.neutral.is_some() {
             return self
                 .build_two_sided_tapered_tool(feature, input)
-                .map(|tool| vec![tool]);
+                .map(|t| vec![t]);
         }
-        let policy = self.resolution.ok_or_else(|| {
-            PartFeatureFailure::Unsupported(format!(
-                "extrude {kind}: expected certified prism replay"
-            ))
-        })?;
-        let snapshots = self.build_prism_snapshots(feature, policy, input)?;
-        snapshots
+        let policy = self.require_policy(&format!("extrude {kind}"))?;
+        self.build_prism_snapshots(feature, policy, input)?
             .iter()
             .map(|snap| snap.boolean_tool(self.history, self.document))
             .collect::<Result<Vec<_>, _>>()
@@ -116,42 +111,38 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let tool_bbox = combined_tool_bbox(tools).map_err(|m| prism_failure(feature, m))?;
         let mut matched = Vec::new();
         for (idx, body) in candidates.iter().enumerate() {
-            if self.candidate_matches_prism_scope(feature, body, tool_bbox, tools, kind)? {
+            if self
+                .candidate_matches_prism_scope(body, tool_bbox, tools, kind)
+                .map_err(|m| prism_failure(feature, m))?
+            {
                 matched.push(idx);
             }
         }
         if matched.is_empty() {
-            let msg = format!(
-                "extrude {kind} auto-scope: profile affects 0 of {} active solid bodies; expected profile to intersect or touch at least one solid body",
-                candidates.len()
-            );
-            return Err(prism_failure(feature, msg));
+            return Err(prism_failure(
+                feature,
+                auto_scope_empty_msg(kind, candidates.len()),
+            ));
         }
         Ok(matched)
     }
 
     fn candidate_matches_prism_scope(
         &self,
-        feature: FeatureId,
         body: &NamedSolid,
         tool_bbox: [f64; 6],
         tools: &[BooleanTool],
         kind: PrismBoolean,
-    ) -> Result<bool, PartFeatureFailure<EvaluationFailure>> {
-        let bbox = body
-            .bounding_box(self.history, self.document)
-            .map_err(|m| prism_failure(feature, m))?;
+    ) -> Result<bool, String> {
+        let bbox = body.bounding_box(self.history, self.document)?;
         if !bboxes_overlap(bbox, tool_bbox, crate::tolerances::PLANARITY_SEW_TOL) {
             return Ok(false);
         }
-        let shape = body
-            .native_shape(self.history, self.document)
-            .map_err(|m| prism_failure(feature, m))?;
-        let hit = match kind {
+        let shape = body.native_shape(self.history, self.document)?;
+        match kind {
             PrismBoolean::Cut | PrismBoolean::Intersect => any_tool_overlaps_solid(shape, tools),
             PrismBoolean::Join => any_tool_touches_solid(shape, tools),
-        };
-        hit.map_err(|m| prism_failure(feature, m))
+        }
     }
 
     fn apply_prism_tools_to_targets(
@@ -322,6 +313,13 @@ fn run_exact_probe_boolean(
     boolean.set_operation(op);
     boolean.build().map_err(|err| err.to_string())?;
     Ok((boolean.is_done() && !boolean.has_errors()).then(|| boolean.shape().clone()))
+}
+
+fn auto_scope_empty_msg(kind: PrismBoolean, count: usize) -> String {
+    format!(
+        "extrude {kind} auto-scope: profile affects 0 of {count} active solid bodies; \
+         expected profile to intersect or touch at least one solid body"
+    )
 }
 
 fn solid_count(shape: &Shape) -> Result<usize, String> {

@@ -169,58 +169,42 @@ fn pick_region<T>(
     [origin, direction]: [[f64; 3]; 2],
     project: impl FnMut(usize, &PlanarRegion) -> T,
 ) -> Result<Option<T>, EvaluationFailure> {
-    let failed = |cause| Phase::Profile.refused(Kind::InvalidInput, Entity::Body, cause);
-    let Some(point) = crate::kernel::sketch_projection(
-        sketch.plane,
-        origin,
-        direction,
-        crate::kernel::SKETCH_PROJECTION_MIN_NORMAL_COSINE,
-    )
-    .map_err(failed)?
+    let failed = |c| Phase::Profile.refused(Kind::InvalidInput, Entity::Body, c);
+    let min_cos = crate::kernel::SKETCH_PROJECTION_MIN_NORMAL_COSINE;
+    let Some(pt) = crate::kernel::sketch_projection(sketch.plane, origin, direction, min_cos)
+        .map_err(failed)?
     else {
         return Ok(None);
     };
-    // Classify in canonical XY so tilted-plane arc/circle sketches avoid kernel self-join declines (#3918, #4212).
     let flat = ResolvedDocumentSketch {
         plane: crate::sketch::SketchPlane::xy(),
         ..sketch
     };
-    // A sketch without curves has no size, thus it has no resolution either (#4426).
     let Some(regions) = resolved_region_list(flat, policy)? else {
         return Ok(None);
     };
-    let resolution = policy.for_sketch(&sketch)?;
-    classify_region_list(
-        &regions,
-        Point3::new(point[0], point[1], 0.0),
-        resolution.weld,
-        project,
-    )
+    let tol = policy.for_sketch(&sketch)?.weld;
+    classify_region_list(&regions, Point3::new(pt[0], pt[1], 0.0), tol, project)
 }
 
 pub(super) fn classify_region_list<T>(
     regions: &super::intersecting::ResolvedRegionList,
     point: Point3,
-    tolerance: f64,
+    tol: f64,
     mut project: impl FnMut(usize, &PlanarRegion) -> T,
 ) -> Result<Option<T>, EvaluationFailure> {
     let mut hit = None;
-    for (index, region) in regions.iter_regions().into_iter().enumerate() {
-        let classifier = BRepClassFaceClassifier::with_face_point3d(
-            region.face(),
-            &point,
-            tolerance,
-            false,
-            tolerance,
-        )
-        .map_err(|cause| {
-            Phase::Profile.native(Entity::Body, "classify sketch profile".into(), cause)
-        })?;
-        if matches!(classifier.state(), State::In | State::On) {
+    for (i, region) in regions.iter_regions().into_iter().enumerate() {
+        let cls =
+            BRepClassFaceClassifier::with_face_point3d(region.face(), &point, tol, false, tol)
+                .map_err(|c| {
+                    Phase::Profile.native(Entity::Body, "classify sketch profile".into(), c)
+                })?;
+        if matches!(cls.state(), State::In | State::On) {
             if hit.is_some() {
                 return Ok(None);
             }
-            hit = Some(project(index, region));
+            hit = Some(project(i, region));
         }
     }
     Ok(hit)
@@ -231,18 +215,19 @@ pub(super) fn resolve_sketch<'a>(
     sketch_id: DocumentSketchId,
     datums: Option<&WorkGeometryEvaluation>,
 ) -> Result<ResolvedDocumentSketch<'a>, EvaluationFailure> {
+    let err = |cause: String| {
+        Phase::Input
+            .refused(Kind::InvalidInput, Entity::Body, cause)
+            .with_sketch_identity(sketch_id)
+    };
     if document
         .sketches
         .get(sketch_id)
-        .is_ok_and(|sketch| sketch.is_wrapped_cylinder())
+        .is_ok_and(|s| s.is_wrapped_cylinder())
     {
         let (sketch, verification) = document
             .require_converged_wrapped_sketch(sketch_id)
-            .map_err(|cause| {
-                Phase::Input
-                    .refused(Kind::InvalidInput, Entity::Body, cause.to_string())
-                    .with_sketch_identity(sketch_id)
-            })?;
+            .map_err(|c| err(c.to_string()))?;
         return Ok(ResolvedDocumentSketch {
             sketch,
             plane: crate::sketch::SketchPlane::xy(),
@@ -250,14 +235,10 @@ pub(super) fn resolve_sketch<'a>(
         });
     }
     match datums {
-        Some(datums) => document.require_converged_resolved_sketch_with_datums(sketch_id, datums),
+        Some(d) => document.require_converged_resolved_sketch_with_datums(sketch_id, d),
         None => document.require_converged_resolved_sketch(sketch_id),
     }
-    .map_err(|cause| {
-        Phase::Input
-            .refused(Kind::InvalidInput, Entity::Body, cause.to_string())
-            .with_sketch_identity(sketch_id)
-    })
+    .map_err(|c| err(c.to_string()))
 }
 
 pub(super) fn with_prepared_profile<T>(
@@ -269,20 +250,20 @@ pub(super) fn with_prepared_profile<T>(
     ) -> Result<T, EvaluationFailure>,
 ) -> Result<Option<T>, EvaluationFailure> {
     let sketch_id = sketch.sketch.id();
-    let policy = policy.validate().map_err(|cause| {
+    let policy = policy.validate().map_err(|c| {
         Phase::Input
-            .refused(Kind::InvalidInput, Entity::Body, cause)
+            .refused(Kind::InvalidInput, Entity::Body, c)
             .with_sketch_identity(sketch_id)
     })?;
     let (profile, _) = input::profile(sketch.sketch.geometry(), sketch.plane)
-        .map_err(|cause| cause.with_sketch_identity(sketch_id))?;
+        .map_err(|c| c.with_sketch_identity(sketch_id))?;
     if profile.curves.is_empty() {
         return Ok(None);
     }
-    let resolution = policy.for_sketch(&sketch)?;
-    let regions = build(&profile, resolution.kernel())
-        .map_err(|cause| cause.with_sketch_identity(sketch_id))?;
-    Ok(Some(regions))
+    let res = policy.for_sketch(&sketch)?;
+    build(&profile, res.kernel())
+        .map(Some)
+        .map_err(|c| c.with_sketch_identity(sketch_id))
 }
 
 pub(crate) fn resolved_region_list(

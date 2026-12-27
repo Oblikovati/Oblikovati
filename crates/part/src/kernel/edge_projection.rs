@@ -18,22 +18,34 @@ pub(crate) fn project_edge(
     map: PlaneMap<'_>,
     deflection: f64,
 ) -> Result<PlanarCurve, String> {
-    let view = topods::edge(edge).map_err(|cause| cause.to_string())?;
-    let curve = BRepAdaptorCurve::with_edge(&view).map_err(|cause| cause.to_string())?;
+    let edge_ref = topods::edge(edge).map_err(|c| c.to_string())?;
+    let curve = BRepAdaptorCurve::with_edge(&edge_ref).map_err(|c| c.to_string())?;
     let range = finite_range(&curve)?;
     if let Some((position, radii)) = conic_of(&curve)? {
         return project_conic(position, radii, range, map);
     }
-    if curve.get_type().map_err(|cause| cause.to_string())? == CurveType::Line {
+    if curve.get_type().map_err(|c| c.to_string())? == CurveType::Line {
+        let start = point_at(&curve, map, range[0])?;
         return Ok(PlanarCurve::Segment {
-            start: point_at(&curve, map, range[0])?,
+            start,
             end: point_at(&curve, map, range[1])?,
         });
     }
-    let at = curve_parameters(edge, range, deflection)?;
-    let points = at.into_iter().map(|t| point_at(&curve, map, t));
-    let points = points.collect::<Result<Vec<_>, _>>()?;
-    Ok(PlanarCurve::from_points(points, CONFUSION_TOL))
+    project_sampled_curve(edge, &curve, range, map, deflection)
+}
+
+fn project_sampled_curve(
+    edge: &Shape,
+    curve: &BRepAdaptorCurve,
+    range: [f64; 2],
+    map: PlaneMap<'_>,
+    deflection: f64,
+) -> Result<PlanarCurve, String> {
+    let pts: Vec<_> = curve_parameters(edge, range, deflection)?
+        .into_iter()
+        .map(|t| point_at(curve, map, t))
+        .collect::<Result<_, _>>()?;
+    Ok(PlanarCurve::from_points(pts, CONFUSION_TOL))
 }
 
 /// The position and the two radii of a circle or of an ellipse.

@@ -12,29 +12,43 @@ impl CertifiedNamedSolidEvaluator<'_> {
         tools: &[&NamedSolid],
         input: ResolvedCombine,
     ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |kind, message| {
-            PartFeatureFailure::Kernel(
-                crate::kernel::EvaluationPhase::Prism
-                    .refused(kind, crate::kernel::EvaluationEntity::Body, message)
-                    .for_feature(feature),
-            )
-        };
         let kept_by = input.keep_toolbodies.then_some(feature);
         let candidate = base
             .combine_candidate(self.history, self.document, tools, kept_by, input.operation)
-            .map_err(|decline| match decline {
-                BooleanFailure::UnchangedCut { faces, .. } => failure(
-                    crate::kernel::EvaluationFailureKind::UnchangedCut,
-                    format!(
-                        "The Combine operation did not change the target body ({faces} faces)."
-                    ),
-                ),
-                BooleanFailure::Refused(message) => {
-                    failure(crate::kernel::EvaluationFailureKind::InvalidResult, message)
-                }
-            })?;
-        self.finalize_boolean_candidate(feature, base, candidate, None, |message| {
-            failure(crate::kernel::EvaluationFailureKind::InvalidResult, message)
+            .map_err(|d| combine_decline_failure(feature, d))?;
+        self.finalize_boolean_candidate(feature, base, candidate, None, |msg| {
+            combine_failure(
+                feature,
+                crate::kernel::EvaluationFailureKind::InvalidResult,
+                msg,
+            )
         })
     }
+}
+
+fn combine_decline_failure(
+    feature: FeatureId,
+    decline: BooleanFailure,
+) -> PartFeatureFailure<EvaluationFailure> {
+    use crate::kernel::EvaluationFailureKind::{InvalidResult, UnchangedCut};
+    match decline {
+        BooleanFailure::UnchangedCut { faces, .. } => combine_failure(
+            feature,
+            UnchangedCut,
+            format!("The Combine operation did not change the target body ({faces} faces)."),
+        ),
+        BooleanFailure::Refused(msg) => combine_failure(feature, InvalidResult, msg),
+    }
+}
+
+fn combine_failure(
+    feature: FeatureId,
+    kind: crate::kernel::EvaluationFailureKind,
+    message: String,
+) -> PartFeatureFailure<EvaluationFailure> {
+    PartFeatureFailure::Kernel(
+        crate::kernel::EvaluationPhase::Prism
+            .refused(kind, crate::kernel::EvaluationEntity::Body, message)
+            .for_feature(feature),
+    )
 }

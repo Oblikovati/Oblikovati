@@ -190,25 +190,32 @@ fn resolve_neutral_plane(
     pull_origin: [f64; 3],
     pull_vec: [f64; 3],
 ) -> Result<Plane3, String> {
-    let (origin, normal) = match request.mode {
+    let (origin, normal) = neutral_plane_origin_normal(request, pull_origin, pull_vec)?;
+    let dir = Direction3::new(normal[0], normal[1], normal[2])
+        .map_err(|c| format!("draft neutral plane normal: {c}"))?;
+    Plane3::new(Point3::new(origin[0], origin[1], origin[2]), dir)
+        .map_err(|c| format!("draft neutral plane: {c}"))
+}
+
+fn neutral_plane_origin_normal(
+    request: &DraftRequest<'_>,
+    pull_origin: [f64; 3],
+    pull_vec: [f64; 3],
+) -> Result<([f64; 3], [f64; 3]), String> {
+    Ok(match request.mode {
         DraftMode::FixedEdge => (pull_origin, pull_vec),
-        DraftMode::FixedPlane => match request.parting_plane {
-            Some((part_origin, part_normal)) => {
-                orient_neutral_plane(part_origin, part_normal, pull_vec)
-            }
-            None => (pull_origin, pull_vec),
-        },
+        DraftMode::FixedPlane => request
+            .parting_plane
+            .map_or((pull_origin, pull_vec), |(o, n)| {
+                orient_neutral_plane(o, n, pull_vec)
+            }),
         DraftMode::PartingTool => {
-            let (part_origin, part_normal) = request
+            let (o, n) = request
                 .parting_plane
                 .ok_or("draft parting tool: expected a resolved parting plane")?;
-            orient_neutral_plane(part_origin, part_normal, pull_vec)
+            orient_neutral_plane(o, n, pull_vec)
         }
-    };
-    let dir = Direction3::new(normal[0], normal[1], normal[2])
-        .map_err(|cause| format!("draft neutral plane normal: {cause}"))?;
-    Plane3::new(Point3::new(origin[0], origin[1], origin[2]), dir)
-        .map_err(|cause| format!("draft neutral plane: {cause}"))
+    })
 }
 
 fn orient_neutral_plane(
@@ -234,22 +241,18 @@ fn draft_history_records(
     maker: &BRepOffsetAPIDraftAngle,
     sources: &[(Vec<u8>, Shape)],
 ) -> Result<Vec<BlendHistoryRecord>, String> {
-    let mut records = Vec::with_capacity(sources.len());
-    for (name, source) in sources {
-        let modified = match maker.modified_shape(source) {
+    let record = |(name, source): &(Vec<u8>, Shape)| BlendHistoryRecord {
+        name: name.clone(),
+        source: source.clone(),
+        generated: Vec::new(),
+        modified: match maker.modified_shape(source) {
             Ok(image) if !image.is_same(source) => vec![image],
             _ => Vec::new(),
-        };
-        records.push(BlendHistoryRecord {
-            name: name.clone(),
-            source: source.clone(),
-            generated: Vec::new(),
-            modified,
-            deleted: false,
-            transient: false,
-        });
-    }
-    Ok(records)
+        },
+        deleted: false,
+        transient: false,
+    };
+    Ok(sources.iter().map(record).collect())
 }
 
 fn validate_draft_inputs(
@@ -257,7 +260,7 @@ fn validate_draft_inputs(
     request: &DraftRequest<'_>,
 ) -> Result<(), String> {
     validate_angle_deg(request.angle_deg)?;
-    let _ = request.angle_mode;
+    validate_draft_pull(sources, request)?;
     let unique: BTreeSet<_> = request.faces.iter().collect();
     if request.faces.is_empty() || unique.len() != request.faces.len() {
         return Err(format!(
@@ -265,14 +268,6 @@ fn validate_draft_inputs(
             request.faces.len(),
             unique.len()
         ));
-    }
-    if !request.pull_direction.is_empty() {
-        let _ = named_face_source(sources, request.pull_direction, "pull direction")?;
-    } else if request.parting_plane.is_none() {
-        return Err(
-            "draft neutral plane: expected a resolved origin or work plane; errors during the part update"
-                .into(),
-        );
     }
     for key in request.faces {
         if !request.pull_direction.is_empty() && key.as_slice() == request.pull_direction {
@@ -285,6 +280,22 @@ fn validate_draft_inputs(
     Ok(())
 }
 
+fn validate_draft_pull(
+    sources: &[(Vec<u8>, Shape)],
+    request: &DraftRequest<'_>,
+) -> Result<(), String> {
+    let _ = request.angle_mode;
+    if !request.pull_direction.is_empty() {
+        let _ = named_face_source(sources, request.pull_direction, "pull direction")?;
+    } else if request.parting_plane.is_none() {
+        return Err(
+            "draft neutral plane: expected a resolved origin or work plane; errors during the part update"
+                .into(),
+        );
+    }
+    Ok(())
+}
+
 fn named_face_source<'a>(
     sources: &'a [(Vec<u8>, Shape)],
     key: &[u8],
@@ -292,17 +303,16 @@ fn named_face_source<'a>(
 ) -> Result<&'a Shape, String> {
     let matches: Vec<_> = sources
         .iter()
-        .filter(|(name, _)| name == key)
-        .map(|(_, shape)| shape)
+        .filter(|(n, _)| n == key)
+        .map(|(_, s)| s)
         .collect();
+    let face_label = format_face_key_label(key, sources);
     let [shape] = matches.as_slice() else {
-        let face_label = format_face_key_label(key, sources);
         return Err(format!(
             "draft {label} ({face_label}), matches {}: expected exactly one named face in the source body",
             matches.len()
         ));
     };
-    let face_label = format_face_key_label(key, sources);
     topods::face(shape)
         .map_err(|cause| format!("draft {label} ({face_label}): expected a face: {cause}"))?;
     Ok(shape)

@@ -2,6 +2,7 @@
 //! Exact planar-profile revolutions backed by Martensite construction history.
 mod placement;
 mod solid;
+mod solid_build;
 
 fn matches_selection(
     region: &martensite_tkbo::profile_extrusion::PlanarRegion,
@@ -127,20 +128,14 @@ fn require_unique_face_role(
     let face = faces
         .find_key(index)
         .map_err(|cause| Phase::History.native(Entity::Body, String::new(), cause))?;
-    let count = lineage
-        .iter()
-        .filter(|(_, candidate)| candidate.is_same(face))
-        .count();
+    let count = lineage.iter().filter(|(_, c)| c.is_same(face)).count();
     if count == 1 {
         return Ok(());
     }
-    Err(Phase::History.refused(
-        Kind::IncompleteHistory,
-        Entity::FaceIndex(index),
-        format!(
-            "revolve face {index} history count={count}: expected exactly one construction role"
-        ),
-    ))
+    let msg = format!(
+        "revolve face {index} history count={count}: expected exactly one construction role"
+    );
+    Err(Phase::History.refused(Kind::IncompleteHistory, Entity::FaceIndex(index), msg))
 }
 
 fn result_faces(shape: &Shape) -> Result<IndexedMapOfShape, EvaluationFailure> {

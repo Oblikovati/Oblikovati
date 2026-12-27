@@ -204,17 +204,25 @@ fn inner_half(
     };
     let mut inner = BRepOffsetMakeOffset::new();
     inner.initialize(body, -thickness * 0.5, offset_tol, sharp);
+    apply_inner_face_offsets(&mut inner, faces)?;
+    inner
+        .make_offset_shape(&ProgressRange::default())
+        .map_err(|c| format!("shell both, thickness {thickness}: inner side: {c}"))?;
+    require_done(&inner, thickness)?;
+    Ok(inner)
+}
+
+fn apply_inner_face_offsets(
+    inner: &mut BRepOffsetMakeOffset,
+    faces: &ShellFaces<'_>,
+) -> Result<(), String> {
     for key in faces.openings {
         inner.set_offset_on_face(&faces.source(key)?, 0.0);
     }
     for (key, wall) in faces.overrides {
         inner.set_offset_on_face(&faces.source(key)?, wall * -0.5);
     }
-    inner
-        .make_offset_shape(&ProgressRange::default())
-        .map_err(|cause| format!("shell both, thickness {thickness}: inner side: {cause}"))?;
-    require_done(&inner, thickness)?;
-    Ok(inner)
+    Ok(())
 }
 
 fn thick_solid(maker: &mut BRepOffsetMakeOffset, thickness: f64) -> Result<Shape, String> {
@@ -245,32 +253,35 @@ fn offset_history_records(
 ) -> Result<Vec<BlendHistoryRecord>, String> {
     sources
         .iter()
-        .map(|(name, source)| {
-            let generated: Vec<Shape> = maker
-                .generated(source)
-                .map_err(|cause| cause.to_string())?
-                .iter()
-                .cloned()
-                .collect();
-            let modified: Vec<Shape> = maker
-                .modified(source)
-                .map_err(|cause| cause.to_string())?
-                .iter()
-                .cloned()
-                .collect();
-            let deleted = maker
-                .is_deleted(source)
-                .map_err(|cause| cause.to_string())?;
-            Ok(BlendHistoryRecord {
-                name: name.clone(),
-                source: source.clone(),
-                generated,
-                modified,
-                deleted,
-                transient: false,
-            })
-        })
+        .map(|(name, src)| single_offset_record(maker, name, src))
         .collect()
+}
+
+fn single_offset_record(
+    maker: &mut BRepOffsetMakeOffset,
+    name: &[u8],
+    source: &Shape,
+) -> Result<BlendHistoryRecord, String> {
+    let generated = shape_list_vec(maker.generated(source))?;
+    let modified = shape_list_vec(maker.modified(source))?;
+    let deleted = maker.is_deleted(source).map_err(|c| c.to_string())?;
+    Ok(BlendHistoryRecord {
+        name: name.to_vec(),
+        source: source.clone(),
+        generated,
+        modified,
+        deleted,
+        transient: false,
+    })
+}
+
+fn shape_list_vec(
+    list: Result<
+        &martensite_tkernel::ncollection::List<Shape>,
+        martensite_tkernel::standard::Failure,
+    >,
+) -> Result<Vec<Shape>, String> {
+    Ok(list.map_err(|c| c.to_string())?.iter().cloned().collect())
 }
 
 fn composed_offset_history(

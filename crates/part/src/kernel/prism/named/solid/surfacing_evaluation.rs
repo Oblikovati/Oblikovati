@@ -20,27 +20,14 @@ use martensite_tkbrep::{
 use martensite_tkg3d::top_abs::ShapeEnum;
 
 fn wrap_faces_as_shell(shape: Shape) -> Result<Shape, String> {
-    if matches!(shape.shape_type(), Ok(ShapeEnum::Shell)) {
+    if matches!(shape.shape_type(), Ok(ShapeEnum::Shell)) || is_populated_shell_compound(&shape)? {
         return Ok(shape);
     }
-    // Preserve multi-shell compounds (e.g. TrimKeepRegion::Divide) so distinct
-    // disconnected shells are not collapsed into a single invalid shell (#4253, S24).
-    if matches!(shape.shape_type(), Ok(ShapeEnum::Compound)) {
-        let shell_exp = Explorer::new(&shape, ShapeEnum::Shell, ShapeEnum::Shape)
-            .map_err(|e| format!("surfacing compound shell explorer: {e}"))?;
-        let face_exp = Explorer::new(&shape, ShapeEnum::Face, ShapeEnum::Shape)
-            .map_err(|e| format!("surfacing compound face explorer: {e}"))?;
-        if shell_exp.more() && face_exp.more() {
-            return Ok(shape);
-        }
-    }
-    let builder = BRepBuilder::default();
-    let mut shell = Shell::default();
+    let (builder, mut shell, mut count) = (BRepBuilder::default(), Shell::default(), 0usize);
     builder.make_shell(&mut shell);
     let mut shell_shape = shell.into_shape();
     let mut exp = Explorer::new(&shape, ShapeEnum::Face, ShapeEnum::Shape)
         .map_err(|e| format!("surfacing shell explorer: {e}"))?;
-    let mut count = 0usize;
     for face in &mut exp {
         builder
             .add(&mut shell_shape, &face)
@@ -51,6 +38,17 @@ fn wrap_faces_as_shell(shape: Shape) -> Result<Shape, String> {
         return Err("surfacing feature produced no faces".into());
     }
     Ok(shell_shape)
+}
+
+fn is_populated_shell_compound(shape: &Shape) -> Result<bool, String> {
+    if !matches!(shape.shape_type(), Ok(ShapeEnum::Compound)) {
+        return Ok(false);
+    }
+    let shell_exp = Explorer::new(shape, ShapeEnum::Shell, ShapeEnum::Shape)
+        .map_err(|e| format!("surfacing compound shell explorer: {e}"))?;
+    let face_exp = Explorer::new(shape, ShapeEnum::Face, ShapeEnum::Shape)
+        .map_err(|e| format!("surfacing compound face explorer: {e}"))?;
+    Ok(shell_exp.more() && face_exp.more())
 }
 
 fn ensure_wire_edges(shape: Shape) -> Result<Shape, String> {
@@ -102,20 +100,14 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         input: ResolvedSurfacingFeature,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let invalid = |msg| prism_failure_kind(feature, EvaluationFailureKind::InvalidResult, msg);
-        let (shape, output_type, has_faces) =
-            build_certified_surfacing_shape(&input).map_err(invalid)?;
-        let resolution = self.source_body_resolution(&shape).map_err(invalid)?;
-        let topology = BlendNamedTopology::from_non_parametric_base(
-            self.history,
-            self.document,
-            feature,
-            output_type,
-            has_faces,
-            shape,
-            resolution,
+        let invalid = |m| prism_failure_kind(feature, EvaluationFailureKind::InvalidResult, m);
+        let (shape, kind, has_faces) = build_certified_surfacing_shape(&input).map_err(invalid)?;
+        let res = self.source_body_resolution(&shape).map_err(invalid)?;
+        let (h, d) = (self.history, self.document);
+        let topo = BlendNamedTopology::from_non_parametric_base(
+            h, d, feature, kind, has_faces, shape, res,
         )
         .map_err(invalid)?;
-        Ok(NamedSolid::Derived(Box::new(topology)))
+        Ok(NamedSolid::Derived(Box::new(topo)))
     }
 }

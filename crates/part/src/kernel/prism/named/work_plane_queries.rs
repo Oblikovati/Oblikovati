@@ -295,24 +295,31 @@ fn tangent_cylinder_point(
     point: [f64; 3],
 ) -> Result<SketchPlane, String> {
     let rel = sub3(point, axis_origin);
-    let along = dot3(rel, axis_dir);
-    let radial = sub3(rel, scale3(axis_dir, along));
+    let radial = sub3(rel, scale3(axis_dir, dot3(rel, axis_dir)));
     let dist = len3(radial);
     if dist < radius - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err("tangent through point: point lies inside cylinder".into());
     }
     let u_r = normalize3(radial).ok_or("tangent through point: point lies on cylinder axis")?;
-    let normal = if (dist - radius).abs() <= crate::tolerances::COARSE_SOLVER_TOL {
-        u_r
-    } else {
-        let cos_t = (radius / dist).clamp(-1.0, 1.0);
-        let sin_t = (1.0 - cos_t * cos_t).max(0.0).sqrt();
-        let u_t = normalize3(cross3(axis_dir, u_r))
-            .ok_or("tangent through point: degenerate radial frame")?;
-        add3(scale3(u_r, cos_t), scale3(u_t, sin_t))
-    };
+    let normal = cylinder_tangent_normal(axis_dir, u_r, radius, dist)?;
     SketchPlane::from_origin_normal(point, normal, SketchPlaneOptions::default())
-        .map_err(|cause| cause.to_string())
+        .map_err(|c| c.to_string())
+}
+
+fn cylinder_tangent_normal(
+    axis_dir: [f64; 3],
+    u_r: [f64; 3],
+    radius: f64,
+    dist: f64,
+) -> Result<[f64; 3], String> {
+    if (dist - radius).abs() <= crate::tolerances::COARSE_SOLVER_TOL {
+        return Ok(u_r);
+    }
+    let cos_t = (radius / dist).clamp(-1.0, 1.0);
+    let sin_t = (1.0 - cos_t * cos_t).max(0.0).sqrt();
+    let u_t = normalize3(cross3(axis_dir, u_r))
+        .ok_or("tangent through point: degenerate radial frame")?;
+    Ok(add3(scale3(u_r, cos_t), scale3(u_t, sin_t)))
 }
 
 fn tangent_sphere_point(

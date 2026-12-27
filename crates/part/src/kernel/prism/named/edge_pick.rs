@@ -201,13 +201,7 @@ fn edge_distance(
 ) -> Result<NamedEdgeHit, String> {
     let ext = BRepExtremaDistShapeShape::with_shapes(edge, ray, Default::default())
         .map_err(|c| c.to_string())?;
-    let distance = ext.value().map_err(|c| c.to_string())?;
-    if !ext.is_done() || ext.nb_solution() <= 0 || !distance.is_finite() || distance < 0. {
-        return Err(format!(
-            "edge {key:?}, distance {distance}, solutions {}: expected completed finite extrema",
-            ext.nb_solution()
-        ));
-    }
+    let distance = checked_extrema_distance(&ext, key)?;
     let (reach, point) = nearest_extrema_solution(&ext, key, start, dir)?;
     Ok(NamedEdgeHit {
         key: key.to_vec(),
@@ -215,6 +209,17 @@ fn edge_distance(
         reach,
         point,
     })
+}
+
+fn checked_extrema_distance(ext: &BRepExtremaDistShapeShape, key: &[u8]) -> Result<f64, String> {
+    let distance = ext.value().map_err(|c| c.to_string())?;
+    if !ext.is_done() || ext.nb_solution() <= 0 || !distance.is_finite() || distance < 0. {
+        let n = ext.nb_solution();
+        return Err(format!(
+            "edge {key:?}, distance {distance}, solutions {n}: expected completed finite extrema"
+        ));
+    }
+    Ok(distance)
 }
 
 fn nearest_extrema_solution(
@@ -225,20 +230,31 @@ fn nearest_extrema_solution(
 ) -> Result<(f64, [f64; 3]), String> {
     let (mut reach, mut nearest) = (f64::INFINITY, start);
     for i in 1..=ext.nb_solution() {
-        let p = ext.point_on_shape2(i).map_err(|c| c.to_string())?;
-        let val =
-            (p.x() - start[0]) * dir[0] + (p.y() - start[1]) * dir[1] + (p.z() - start[2]) * dir[2];
-        if !val.is_finite() {
-            return Err(format!(
-                "edge {key:?}, ray reach {val}: expected a finite distance"
-            ));
-        }
+        let val = extrema_ray_reach(ext, i, key, start, dir)?;
         if val < reach {
             let e = ext.point_on_shape1(i).map_err(|c| c.to_string())?;
             (reach, nearest) = (val, [e.x(), e.y(), e.z()]);
         }
     }
     Ok((reach, nearest))
+}
+
+fn extrema_ray_reach(
+    ext: &BRepExtremaDistShapeShape,
+    i: i32,
+    key: &[u8],
+    start: [f64; 3],
+    dir: [f64; 3],
+) -> Result<f64, String> {
+    let p = ext.point_on_shape2(i).map_err(|c| c.to_string())?;
+    let val =
+        (p.x() - start[0]) * dir[0] + (p.y() - start[1]) * dir[1] + (p.z() - start[2]) * dir[2];
+    if !val.is_finite() {
+        return Err(format!(
+            "edge {key:?}, ray reach {val}: expected a finite distance"
+        ));
+    }
+    Ok(val)
 }
 
 /// Sample one native edge for display, in the coordinates of its shape.
@@ -253,19 +269,24 @@ pub(crate) fn edge_segments(shape: &Shape, deflection: f64) -> Result<Vec<[[f64;
     ];
     let eff = super::super::mesh::effective_chord_error(shape, deflection);
     let params = super::discretize::curve_parameters(shape, range, eff)?;
-    let pts: Vec<_> = params
-        .into_iter()
-        .map(|t| {
-            curve
-                .value(t)
-                .map(|p| [p.x(), p.y(), p.z()])
-                .map_err(|c| c.to_string())
-        })
-        .collect::<Result<_, _>>()?;
+    let pts = eval_edge_points(&curve, params)?;
+    Ok(pts.windows(2).map(|w| [w[0], w[1]]).collect())
+}
+
+fn eval_edge_points(
+    curve: &martensite_tkbrep::brep_adaptor::BRepAdaptorCurve,
+    params: Vec<f64>,
+) -> Result<Vec<[f64; 3]>, String> {
+    use martensite_tkg3d::adaptor3d::Adaptor3dCurve;
+    let mut pts = Vec::with_capacity(params.len());
+    for t in params {
+        let p = curve.value(t).map_err(|c| c.to_string())?;
+        pts.push([p.x(), p.y(), p.z()]);
+    }
     if pts.iter().flatten().any(|v| !v.is_finite()) {
         return Err(format!(
             "display points {pts:?}: expected finite coordinates"
         ));
     }
-    Ok(pts.windows(2).map(|w| [w[0], w[1]]).collect())
+    Ok(pts)
 }

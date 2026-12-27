@@ -25,21 +25,7 @@ use martensite_tktopalgo::{
 
 /// Build a certified Freeform Cylinder as a rounded solid (when capped) or open shell (when uncapped).
 pub(super) fn build_freeform_cylinder(spec: &ResolvedFreeformCylinder) -> Result<Shape, String> {
-    let z0 = match spec.direction {
-        FreeformCylinderDirection::OneSide => 0.0,
-        FreeformCylinderDirection::Symmetric => -spec.height_cm * 0.5,
-    };
-    let axis = Axis2::new(
-        Point3::new(0.0, 0.0, z0),
-        Direction3::new(0.0, 0.0, 1.0).map_err(|cause| format!("cylinder z dir: {cause}"))?,
-    )
-    .map_err(|cause| format!("cylinder axis: {cause}"))?;
-    let mut cyl_maker = BRepPrimAPIMakeCylinder::with_axes(axis, spec.radius_cm, spec.height_cm);
-    let raw_cyl = cyl_maker
-        .shape()
-        .map_err(|cause| format!("freeform cylinder shape: {cause}"))?
-        .clone();
-
+    let raw_cyl = make_raw_cylinder(spec)?;
     if !spec.capped {
         let open_shell = extract_lateral_cylinder_shell(&raw_cyl)?;
         let oriented = super::orient_to_plane(&open_shell, &spec.plane, spec.center_cm)?;
@@ -47,44 +33,58 @@ pub(super) fn build_freeform_cylinder(spec: &ResolvedFreeformCylinder) -> Result
         validate_freeform_surface(&shell)?;
         return Ok(shell);
     }
-
     let min_dim = (spec.radius_cm * 2.0).min(spec.height_cm).max(1.0e-4);
-    let fillet_radius = (min_dim * 0.14).clamp(1.0e-4, min_dim * 0.25);
-    let rounded = round_cylinder_cap_edges(&raw_cyl, fillet_radius)?;
+    let rounded =
+        round_cylinder_cap_edges(&raw_cyl, (min_dim * 0.14).clamp(1.0e-4, min_dim * 0.25))?;
     let oriented = super::orient_to_plane(&rounded, &spec.plane, spec.center_cm)?;
     super::validate_freeform_solid(&oriented, "freeform cylinder")?;
     Ok(oriented)
 }
 
-fn extract_lateral_cylinder_shell(raw_cyl: &Shape) -> Result<Shape, String> {
-    let mut explorer = Explorer::new(raw_cyl, ShapeEnum::Face, ShapeEnum::Shape)
-        .map_err(|cause| format!("freeform cylinder face explorer: {cause}"))?;
-    let mut lateral = None;
-    while explorer.more() {
-        let face_shape = explorer.current();
-        let native = topods::face(face_shape)
-            .map_err(|cause| format!("freeform cylinder face cast: {cause}"))?;
-        let adaptor = BRepAdaptorSurface::with_face(&native, false)
-            .map_err(|cause| format!("freeform cylinder face adaptor: {cause}"))?;
-        if matches!(adaptor.get_type(), Ok(SurfaceType::Cylinder)) {
-            lateral = Some(face_shape.clone());
-            break;
-        }
-        explorer
-            .next()
-            .map_err(|cause| format!("freeform cylinder face next: {cause}"))?;
-    }
-    let Some(lateral_face) = lateral else {
-        return Err("freeform cylinder: expected a cylindrical lateral face".into());
+fn make_raw_cylinder(spec: &ResolvedFreeformCylinder) -> Result<Shape, String> {
+    let z0 = match spec.direction {
+        FreeformCylinderDirection::OneSide => 0.0,
+        FreeformCylinderDirection::Symmetric => -spec.height_cm * 0.5,
     };
+    let dir = Direction3::new(0.0, 0.0, 1.0).map_err(|c| format!("cylinder z dir: {c}"))?;
+    let axis =
+        Axis2::new(Point3::new(0.0, 0.0, z0), dir).map_err(|c| format!("cylinder axis: {c}"))?;
+    let mut cyl_maker = BRepPrimAPIMakeCylinder::with_axes(axis, spec.radius_cm, spec.height_cm);
+    cyl_maker
+        .shape()
+        .cloned()
+        .map_err(|c| format!("freeform cylinder shape: {c}"))
+}
+
+fn extract_lateral_cylinder_shell(raw_cyl: &Shape) -> Result<Shape, String> {
+    let lateral_face = find_cylindrical_face(raw_cyl)?
+        .ok_or_else(|| "freeform cylinder: expected a cylindrical lateral face".to_string())?;
     let builder = BRepBuilder::default();
     let mut shell = Shell::default();
     builder.make_shell(&mut shell);
     let mut shell_shape = shell.to_shape().clone();
     builder
         .add(&mut shell_shape, &lateral_face)
-        .map_err(|cause| format!("freeform cylinder shell add: {cause}"))?;
+        .map_err(|c| format!("freeform cylinder shell add: {c}"))?;
     Ok(shell_shape)
+}
+
+fn find_cylindrical_face(raw_cyl: &Shape) -> Result<Option<Shape>, String> {
+    let mut exp = Explorer::new(raw_cyl, ShapeEnum::Face, ShapeEnum::Shape)
+        .map_err(|c| format!("freeform cylinder face explorer: {c}"))?;
+    while exp.more() {
+        let face_shape = exp.current();
+        let native =
+            topods::face(face_shape).map_err(|c| format!("freeform cylinder face cast: {c}"))?;
+        let adaptor = BRepAdaptorSurface::with_face(&native, false)
+            .map_err(|c| format!("freeform cylinder face adaptor: {c}"))?;
+        if matches!(adaptor.get_type(), Ok(SurfaceType::Cylinder)) {
+            return Ok(Some(face_shape.clone()));
+        }
+        exp.next()
+            .map_err(|c| format!("freeform cylinder face next: {c}"))?;
+    }
+    Ok(None)
 }
 
 fn ensure_shell_shape(shape: Shape) -> Result<Shape, String> {
@@ -110,39 +110,45 @@ fn ensure_shell_shape(shape: Shape) -> Result<Shape, String> {
 
 fn round_cylinder_cap_edges(raw_cyl: &Shape, radius: f64) -> Result<Shape, String> {
     let mut fillet = BRepFilletAPIMakeFillet::new(raw_cyl, FilletShape::Rational)
-        .map_err(|cause| format!("freeform cylinder fillet init: {cause}"))?;
-    let mut explorer = Explorer::new(raw_cyl, ShapeEnum::Edge, ShapeEnum::Shape)
-        .map_err(|cause| format!("freeform cylinder edge explorer: {cause}"))?;
-    let mut added = 0usize;
-    while explorer.more() {
-        let edge_shape = explorer.current();
-        let edge = topods::edge(edge_shape)
-            .map_err(|cause| format!("freeform cylinder edge cast: {cause}"))?;
+        .map_err(|c| format!("freeform cylinder fillet init: {c}"))?;
+    if add_circle_cap_edges(&mut fillet, raw_cyl, radius)? == 0 {
+        return Ok(raw_cyl.clone());
+    }
+    fillet
+        .build(&ProgressRange::default())
+        .map_err(|c| format!("freeform cylinder fillet build: {c}"))?;
+    if !fillet.is_done() {
+        return Err("freeform cylinder fillet: expected completed rounded solid".into());
+    }
+    fillet
+        .shape()
+        .cloned()
+        .map_err(|c| format!("freeform cylinder fillet shape: {c}"))
+}
+
+fn add_circle_cap_edges(
+    fillet: &mut BRepFilletAPIMakeFillet,
+    raw_cyl: &Shape,
+    radius: f64,
+) -> Result<usize, String> {
+    let mut exp = Explorer::new(raw_cyl, ShapeEnum::Edge, ShapeEnum::Shape)
+        .map_err(|c| format!("freeform cylinder edge explorer: {c}"))?;
+    let mut added = 0;
+    while exp.more() {
+        let edge =
+            topods::edge(exp.current()).map_err(|c| format!("freeform cylinder edge cast: {c}"))?;
         if let Ok(curve) = BRepAdaptorCurve::with_edge(&edge)
             && matches!(curve.get_type(), Ok(CurveType::Circle))
         {
             fillet
                 .add_with_radius(radius, &edge)
-                .map_err(|cause| format!("freeform cylinder fillet edge: {cause}"))?;
+                .map_err(|c| format!("freeform cylinder fillet edge: {c}"))?;
             added += 1;
         }
-        explorer
-            .next()
-            .map_err(|cause| format!("freeform cylinder edge next: {cause}"))?;
+        exp.next()
+            .map_err(|c| format!("freeform cylinder edge next: {c}"))?;
     }
-    if added == 0 {
-        return Ok(raw_cyl.clone());
-    }
-    fillet
-        .build(&ProgressRange::default())
-        .map_err(|cause| format!("freeform cylinder fillet build: {cause}"))?;
-    if !fillet.is_done() {
-        return Err("freeform cylinder fillet: expected completed rounded solid".into());
-    }
-    Ok(fillet
-        .shape()
-        .map_err(|cause| format!("freeform cylinder fillet shape: {cause}"))?
-        .clone())
+    Ok(added)
 }
 
 fn validate_freeform_surface(shape: &Shape) -> Result<(), String> {

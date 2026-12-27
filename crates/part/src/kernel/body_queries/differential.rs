@@ -281,28 +281,17 @@ pub fn curve_curvature_and_normal(d1: [f64; 3], d2: [f64; 3]) -> (f64, [f64; 3])
     let speed_sq = dot3(d1, d1);
     let speed = speed_sq.sqrt();
     if !speed.is_finite() || speed <= crate::tolerances::SINGULARITY_TOL {
-        return (0.0, [0.0, 0.0, 0.0]);
+        return (0.0, [0.0; 3]);
     }
     let c = cross3(d1, d2);
-    let c_len = dot3(c, c).sqrt();
-    let kappa = c_len / (speed_sq * speed);
+    let kappa = dot3(c, c).sqrt() / (speed_sq * speed);
     if !kappa.is_finite() || kappa <= crate::tolerances::SINGULARITY_TOL {
-        return (0.0, [0.0, 0.0, 0.0]);
+        return (0.0, [0.0; 3]);
     }
     let t_hat = [d1[0] / speed, d1[1] / speed, d1[2] / speed];
     let proj = dot3(d2, t_hat);
-    let n_raw = [
-        d2[0] - proj * t_hat[0],
-        d2[1] - proj * t_hat[1],
-        d2[2] - proj * t_hat[2],
-    ];
-    let n_len = dot3(n_raw, n_raw).sqrt();
-    let normal = if n_len > crate::tolerances::SINGULARITY_TOL {
-        [n_raw[0] / n_len, n_raw[1] / n_len, n_raw[2] / n_len]
-    } else {
-        [0.0, 0.0, 0.0]
-    };
-    (kappa, normal)
+    let n_raw = [0, 1, 2].map(|i| d2[i] - proj * t_hat[i]);
+    (kappa, normalize_or(n_raw, [0.0; 3]))
 }
 
 /// Compute principal, Gaussian, and mean curvatures + unit principal directions from surface D2.
@@ -377,12 +366,7 @@ fn principal_direction_3d(
     } else {
         (-r2.1, r2.0)
     };
-    let v = [
-        a * du[0] + b * dv[0],
-        a * du[1] + b * dv[1],
-        a * du[2] + b * dv[2],
-    ];
-    normalize_or(v, fallback)
+    normalize_or([0, 1, 2].map(|i| a * du[i] + b * dv[i]), fallback)
 }
 
 pub(crate) fn project_point_on_curve(
