@@ -291,8 +291,8 @@ pub(super) fn answer_row(
             return AnswerOutcome::InvalidScale;
         }
         emit_apply(state, editing, actions);
-        (editing.applied, editing.applied_mixed_color) =
-            (editing.style.clone(), editing.mixed_color);
+        editing.applied = editing.style.clone();
+        editing.applied_mixed_color = editing.mixed_color;
     }
     if ok || cancel {
         AnswerOutcome::Close

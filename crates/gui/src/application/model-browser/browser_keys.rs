@@ -23,10 +23,6 @@ pub(crate) struct OriginMove {
 /// folder, then enters it. Example: `moved(cursor, Key::DownArrow)`.
 pub(crate) fn moved(cursor: OriginCursor, key: Key) -> OriginMove {
     let last = ORIGIN_ROWS.len() - 1;
-    let stay = |c| OriginMove {
-        cursor: c,
-        set_open: None,
-    };
     let folder = OriginCursor {
         row: None,
         folder: true,
@@ -40,6 +36,13 @@ pub(crate) fn moved(cursor: OriginCursor, key: Key) -> OriginMove {
         (Key::RightArrow, None, true, false) => toggle_folder(folder, true),
         (Key::RightArrow | Key::DownArrow, None, true, true) => stay(row_cursor(cursor, 0)),
         _ => stay(cursor),
+    }
+}
+
+fn stay(cursor: OriginCursor) -> OriginMove {
+    OriginMove {
+        cursor,
+        set_open: None,
     }
 }
 

@@ -295,28 +295,18 @@ impl OrientationOptions {
     }
     /// Two names for one plane cannot stand: picking the other's plane swaps them.
     fn view_plane_rows(&mut self, ui: &Ui) {
-        let (front, top) = (self.editing.front_plane, self.editing.top_plane);
-        choice_list(
+        pick_swapping_plane(
             ui,
             FRONT_PLANE,
-            &ViewPlane::ALL,
-            ViewPlane::label,
             &mut self.editing.front_plane,
-        );
-        if self.editing.front_plane == top {
-            self.editing.top_plane = front;
-        }
-        let (front, top) = (self.editing.front_plane, self.editing.top_plane);
-        choice_list(
-            ui,
-            TOP_PLANE,
-            &ViewPlane::ALL,
-            ViewPlane::label,
             &mut self.editing.top_plane,
         );
-        if self.editing.top_plane == front {
-            self.editing.front_plane = top;
-        }
+        pick_swapping_plane(
+            ui,
+            TOP_PLANE,
+            &mut self.editing.top_plane,
+            &mut self.editing.front_plane,
+        );
     }
     fn placement_rows(&mut self, ui: &Ui) {
         choice_list(
@@ -385,6 +375,14 @@ fn choice_list<T: Copy + PartialEq>(
         {
             *chosen = *item;
         }
+    }
+}
+
+fn pick_swapping_plane(ui: &Ui, label: &str, primary: &mut ViewPlane, other: &mut ViewPlane) {
+    let previous = *primary;
+    choice_list(ui, label, &ViewPlane::ALL, ViewPlane::label, primary);
+    if *primary == *other {
+        *other = previous;
     }
 }
 

@@ -50,12 +50,8 @@ pub(super) fn cube_hit(
     let boundary = if face_on { 0.6 } else { BEVEL_BOUNDARY };
     let (h, v) = (strip(across, boundary), strip(down, boundary));
     let command = hit_command(shown.face, axes, face_on, h, v);
-    let regions = hit_regions(
-        faces,
-        (shown.face, h, v, boundary),
-        command,
-        (axes, layout, origin),
-    );
+    let hit = (shown.face, h, v, boundary);
+    let regions = hit_regions(faces, hit, command, (axes, layout, origin));
     Some(CubeHit { regions, command })
 }
 

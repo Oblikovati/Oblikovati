@@ -105,13 +105,7 @@ impl OrientationControl {
         [position, size]: [[f32; 2]; 2],
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let mut glass = ui.style_color(StyleColor::PopupBg);
-        glass[3] = 0.88;
-        let _s = ui.push_style_color(StyleColor::WindowBg, glass);
-        let _b = ui.push_style_color(StyleColor::Border, crate::theme::border_subtle(ui));
-        let _p = ui.push_style_var(imgui::StyleVar::WindowPadding([5., 6.]));
-        let _m = ui.push_style_var(imgui::StyleVar::WindowMinSize([1., 1.]));
-        let _r = ui.push_style_var(imgui::StyleVar::WindowRounding(6.));
+        let _style = push_navigation_capsule_style(ui);
         crate::widget_abi::window_geometry(ui, position, size, imgui::Condition::Always);
         let flags = control_flags() - WindowFlags::NO_BACKGROUND;
         ui.window(NAVIGATION_WINDOW).flags(flags).build(|| {
@@ -119,6 +113,26 @@ impl OrientationControl {
                 .buttons(ui, icons, &request.commands, request.extent, actions)
         });
     }
+}
+
+fn push_navigation_capsule_style(
+    ui: &Ui,
+) -> (
+    [imgui::ColorStackToken<'_>; 2],
+    [imgui::StyleStackToken<'_>; 3],
+) {
+    let mut glass = ui.style_color(StyleColor::PopupBg);
+    glass[3] = 0.88;
+    let colors = [
+        ui.push_style_color(StyleColor::WindowBg, glass),
+        ui.push_style_color(StyleColor::Border, crate::theme::border_subtle(ui)),
+    ];
+    let vars = [
+        ui.push_style_var(imgui::StyleVar::WindowPadding([5., 6.])),
+        ui.push_style_var(imgui::StyleVar::WindowMinSize([1., 1.])),
+        ui.push_style_var(imgui::StyleVar::WindowRounding(6.)),
+    ];
+    (colors, vars)
 }
 
 #[cfg(test)]

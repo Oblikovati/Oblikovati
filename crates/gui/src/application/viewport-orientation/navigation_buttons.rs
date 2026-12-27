@@ -49,13 +49,8 @@ impl NavigationBar {
         actions: &mut Vec<GuiShellAction>,
     ) {
         let _tight = ui.push_style_var(imgui::StyleVar::ItemSpacing([0., 0.]));
-        if self.mode_button(
-            ui,
-            icons,
-            "Zoom",
-            IconGlyph::NavZoom,
-            GuiNavigationMode::Zoom,
-        ) {
+        let mode = GuiNavigationMode::Zoom;
+        if self.mode_button(ui, icons, "Zoom", IconGlyph::NavZoom, mode) {
             self.run_zoom_action(self.zoom_action, state, extent, actions);
         }
         if menu_button(ui, "##zoom-actions", "Zoom options") {

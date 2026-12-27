@@ -111,14 +111,21 @@ pub(crate) fn follow(
     let (Some(current), Some(key)) = (current, pressed_arrow(ui)) else {
         return;
     };
-    let next = neighbour(&view.feature_rows, current, key)
-        .or_else(|| horizontal(view, browser, current, key));
-    if let Some(row) = next {
+    if let Some(row) = next_feature_row(view, browser, current, key) {
         view.arrow_consumed = true;
         if row != current {
             push_feature_selection(state, row, actions);
         }
     }
+}
+
+fn next_feature_row(
+    view: &mut BrowserView,
+    browser: &GuiModelBrowser,
+    current: FeatureRow,
+    key: Key,
+) -> Option<FeatureRow> {
+    neighbour(&view.feature_rows, current, key).or_else(|| horizontal(view, browser, current, key))
 }
 
 fn push_feature_selection(

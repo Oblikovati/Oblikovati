@@ -254,26 +254,28 @@ impl FindDialog {
     }
     fn criteria_list(&mut self, ui: &Ui) {
         let mut chosen = None;
-        let child = ui
-            .child_window("##find-criteria")
+        ui.child_window("##find-criteria")
             .size([0., LIST_HEIGHT])
-            .border(true);
-        child.build(|| {
-            for (i, row) in self.criteria.iter().enumerate() {
-                let label = format!("{}##criterion-{i}", row.row_text());
-                if ui
-                    .choice_row_config(&label)
-                    .selected(self.selected == Some(i))
-                    .build()
-                {
-                    chosen = Some(i);
-                }
-            }
-        });
+            .border(true)
+            .build(|| chosen = self.draw_criteria_rows(ui));
         if let Some(index) = chosen {
             self.selected = chosen;
             self.pending = PendingCriterion::of_listed(&self.criteria[index]);
         }
+    }
+    fn draw_criteria_rows(&self, ui: &Ui) -> Option<usize> {
+        let mut chosen = None;
+        for (i, row) in self.criteria.iter().enumerate() {
+            let label = format!("{}##criterion-{i}", row.row_text());
+            if ui
+                .choice_row_config(&label)
+                .selected(self.selected == Some(i))
+                .build()
+            {
+                chosen = Some(i);
+            }
+        }
+        chosen
     }
     fn buttons(
         &mut self,
@@ -358,11 +360,11 @@ impl FindDialog {
         state: &GuiCommandState,
         browser: &GuiModelBrowser,
     ) -> Option<GuiShellAction> {
+        let params: Vec<&str> = state.parameters.iter().map(|k| k.name.as_str()).collect();
         let row = browser.sketches.iter().find(|r| {
-            let parameters = state.parameters.iter().map(|k| k.name.as_str()).collect();
             let facts = FindRow {
                 name: &r.name,
-                parameters,
+                parameters: params.clone(),
                 ..Default::default()
             };
             row_meets(&self.criteria, &facts, self.match_case)

@@ -175,7 +175,7 @@ impl FeatureProperties {
         appearance_row(ui, editing, browser);
         ui.separator();
         let esc = ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
-        answer_row(ui, state, editing, &params, actions) || esc
+        answer_row(ui, (state, &params), editing, actions) || esc
     }
 }
 /// A row of a list: choosing it closes the list and not the dialog under it.
@@ -256,9 +256,8 @@ fn appearance_row(ui: &Ui, editing: &mut Editing, browser: &GuiModelBrowser) {
 /// True when the dialog closes.
 fn answer_row(
     ui: &Ui,
-    state: &GuiCommandState,
+    (state, parameters): (&GuiCommandState, &[String]),
     editing: &Editing,
-    parameters: &[String],
     actions: &mut Vec<GuiShellAction>,
 ) -> bool {
     let accepted = {

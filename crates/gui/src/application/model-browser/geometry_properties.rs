@@ -46,8 +46,10 @@ impl Editing {
         mixed_color: bool,
         mixed_scale: bool,
     ) -> Self {
-        let scale_checked = !mixed_scale && style.scale.is_some();
-        let scale_shown = style.scale.unwrap_or(1.);
+        let (scale_checked, scale_shown) = (
+            !mixed_scale && style.scale.is_some(),
+            style.scale.unwrap_or(1.),
+        );
         Self {
             target,
             applied: style.clone(),

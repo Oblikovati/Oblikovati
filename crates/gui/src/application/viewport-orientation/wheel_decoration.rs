@@ -58,12 +58,7 @@ pub(super) fn draw_mini_segments(
 ) {
     let radius = side * RING_SHARE;
     if let Some(place) = under {
-        let [dx, dy] = tool_direction(place, count);
-        let at = [center[0] + dx * radius * 0.6, center[1] + dy * radius * 0.6];
-        list.add_circle(at, radius * 0.3, HOVER_FILL)
-            .num_segments(12)
-            .filled(true)
-            .build();
+        draw_mini_hover_dot(list, center, radius, place, count);
     }
     let (sin, cos) = (std::f32::consts::TAU / count as f32 / 2.).sin_cos();
     for place in 0..count {
@@ -72,6 +67,21 @@ pub(super) fn draw_mini_segments(
         let end = [center[0] + edge[0] * radius, center[1] + edge[1] * radius];
         list.add_line(center, end, HOVER_FILL).build();
     }
+}
+
+fn draw_mini_hover_dot(
+    list: &imgui::DrawListMut,
+    center: [f32; 2],
+    radius: f32,
+    place: usize,
+    count: usize,
+) {
+    let [dx, dy] = tool_direction(place, count);
+    let at = [center[0] + dx * radius * 0.6, center[1] + dy * radius * 0.6];
+    list.add_circle(at, radius * 0.3, HOVER_FILL)
+        .num_segments(12)
+        .filled(true)
+        .build();
 }
 #[cfg(test)]
 mod tests {

@@ -146,10 +146,9 @@ fn draw_part_root_menu(
     actions: &mut Vec<GuiShellAction>,
 ) {
     file_location_item(ui, state, actions);
-    let has_path = browser.path.is_some();
     if ui
         .menu_row_config("Copy File Path")
-        .enabled(has_path)
+        .enabled(browser.path.is_some())
         .build()
     {
         ui.set_clipboard_text(browser.path.as_deref().unwrap_or_default());
