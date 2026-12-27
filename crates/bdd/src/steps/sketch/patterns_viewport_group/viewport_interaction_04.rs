@@ -129,8 +129,9 @@ fn dim_blue_right_edge_purple(world: &mut BddWorld) {
 }
 
 #[when("the user clicks the parallel glyph on the top edge and right-clicks empty sketch space")]
-fn click_top_parallel_and_menu(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn click_top_parallel_and_menu(world: &mut BddWorld) {
+    pick::click_glyph(world, "Parallel constraint", Some(Side::Top));
+    pick::right_click(world, Target::Empty);
 }
 
 #[then("the top and bottom edges appear blue and the parallel glyphs appear red")]
@@ -166,6 +167,8 @@ fn parallel_glyphs_visible_not_red(world: &mut BddWorld) {
 #[when(
     "the user presses Escape, clicks the top parallel glyph, and right-clicks empty sketch space"
 )]
-fn escape_click_top_parallel_menu(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn escape_click_top_parallel_menu(world: &mut BddWorld) {
+    ops::tap_key(world, "Escape");
+    pick::click_glyph(world, "Parallel constraint", Some(Side::Top));
+    pick::right_click(world, Target::Empty);
 }

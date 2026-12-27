@@ -7,6 +7,7 @@
 
 mod chooser;
 mod framing;
+mod glyph;
 mod ink;
 mod sector;
 mod seed;
@@ -17,6 +18,10 @@ mod view;
 
 pub(super) use chooser::{choose_candidate, chooser_closed, chooser_lists, chooser_open};
 pub(super) use framing::{from_view, look_at_area, look_at_sketch, to_view};
+pub(super) use glyph::{
+    click_former_lower_glyph, click_glyph, click_other_horizontal_glyph, click_other_top_glyph,
+    click_same_glyph, hide_glyph, right_click_glyph,
+};
 pub(super) use ink::has_selection_color;
 pub(super) use seed::{
     seed_crossed_rectangle, seed_dimensioned_arc, seed_rectangle, seed_rectangle_and_circle,
