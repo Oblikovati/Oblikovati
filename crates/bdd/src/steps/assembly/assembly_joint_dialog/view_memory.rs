@@ -39,7 +39,7 @@ fn poses(world: &BddWorld) -> Vec<[f64; 16]> {
 }
 
 /// Keep the places of the components when `window` opens.
-pub(super) fn remember_view(world: &mut BddWorld, window: &str) {
+pub(in crate::steps::assembly) fn remember_view(world: &mut BddWorld, window: &str) {
     let _ = wait_for_widget(world, window);
     uncover_model(world);
     let view = JointView {

@@ -57,7 +57,7 @@ fn when_open_edit_joint_and_change_gap_10(world: &mut BddWorld) {
         .expect("expected an existing joint before opening Edit Joint");
     right_click_widget_live(world, &joint.name);
     click_widget_live(world, "Edit");
-    wait_for_widget(world, "Edit Joint");
+    super::assembly_joint_dialog::remember_edit_joint_view(world);
     click_widget_live(world, "Gap");
     replace_focused_field(world, "10 mm");
     world.assembly.active_dialog = Some("Edit Joint".into());

@@ -25,6 +25,10 @@ use a11y_cache::{
 };
 pub(super) use joint_wire::{add_joint_wire, update_joint_limits_wire, update_joint_state_wire};
 
+pub(super) fn remember_edit_joint_view(world: &mut BddWorld) {
+    view_memory::remember_view(world, "Edit Joint");
+}
+
 use crate::{
     steps::assembly::helpers::{
         ensure_assembly_document, list_occurrences, shown_center, wait_for_widget,
