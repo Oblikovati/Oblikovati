@@ -58,11 +58,19 @@ impl FaceCurveSolver<'_> {
         let Some(face) = self.curved_face(name) else {
             return Ok(None);
         };
-        let path = match request.kind.as_str() {
-            "onFace" => self.on_face(face, request)?,
-            _ => self.projection(face, request)?,
-        };
+        let path = self.single_face_curve(face, request)?;
         Ok(Some((face.ordinal, vec![path])))
+    }
+
+    fn single_face_curve(
+        &self,
+        face: &CurvedFace,
+        request: &AddSketch3DSurfaceCurveArgs,
+    ) -> Result<Path, DomainError> {
+        match request.kind.as_str() {
+            "onFace" => self.on_face(face, request),
+            _ => self.projection(face, request),
+        }
     }
 
     fn curved_face(&self, name: &str) -> Option<&CurvedFace> {
@@ -140,19 +148,26 @@ impl FaceCurveSolver<'_> {
         match request.projection_type.as_str() {
             "" | "closestPoint" => self.evaluated.path_on_face(&face.key, &source, None),
             "alongVector" => {
-                let along = self.direction(request)?;
-                self.evaluated.path_on_face(&face.key, &source, Some(along))
-            }
-            "wrap" => {
-                let [origin, x, y, _] = self.plane(&request.wrap_plane_ref)?;
                 self.evaluated
-                    .wrapped_path_on_face(&face.key, &source, [origin, x, y])
+                    .path_on_face(&face.key, &source, Some(self.direction(request)?))
             }
+            "wrap" => self.wrap_projection(face, &source, &request.wrap_plane_ref),
             other => Err(refused(
                 "projectionType",
                 format!("closestPoint, alongVector, or wrap, got {other:?}"),
             )),
         }
+    }
+
+    fn wrap_projection(
+        &self,
+        face: &CurvedFace,
+        source: &Path,
+        wrap_plane_ref: &str,
+    ) -> Result<Path, DomainError> {
+        let [origin, x, y, _] = self.plane(wrap_plane_ref)?;
+        self.evaluated
+            .wrapped_path_on_face(&face.key, source, [origin, x, y])
     }
 
     fn source_path(&self, request: &AddSketch3DSurfaceCurveArgs) -> Result<Path, DomainError> {

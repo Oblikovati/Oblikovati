@@ -53,6 +53,16 @@ pub(crate) fn try_dispatch(
         METHOD_SKETCH_DIMENSIONS => sketch_dimensions(ws, request),
         METHOD_SKETCH_CONSTRAINT_STATUS => sketch_constraint_status(ws, request),
         METHOD_SKETCH_ADD_CONSTRAINT => constrain_add(ws, request),
+        _ => return try_dispatch_transform(ws, method, request),
+    })
+}
+
+fn try_dispatch_transform(
+    ws: &mut WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
+    Some(match method {
         METHOD_SKETCH_ADD_DIMENSION => super::sketch_dimensions::sketch_add_dimension(ws, request),
         METHOD_SKETCH_RECTANGLE => super::sketch_dimensions::sketch_rectangle(ws, request),
         METHOD_SKETCH_TRANSFORM => super::sketch_drag::sketch_transform(ws, request),
@@ -210,12 +220,7 @@ fn add_entity_to_part(
 ) -> Result<AddSketchEntityResult, DomainError> {
     let sizes = kept_sizes(doc, args)?;
     let sketch_id = resolve_sketch_id(doc, args.sketch_index)?;
-    let mut geom = doc
-        .sketches()
-        .get(sketch_id)
-        .map_err(sketch_err)?
-        .geometry()
-        .clone();
+    let mut geom = clone_sketch_geometry(doc, sketch_id)?;
     let res = match args.kind.as_str() {
         "line" => add_line_entity((doc, session), (sketch_id, &mut geom), args)?,
         _ => dispatch_entity_kind(doc, &mut geom, args)?,
@@ -227,6 +232,18 @@ fn add_entity_to_part(
     doc.replace_sketch_geometry(sketch_id, geom)?;
     keep_sizes(doc, sketch_id, sizes, &res)?;
     Ok(res)
+}
+
+fn clone_sketch_geometry(
+    doc: &PartDocument,
+    sketch_id: DocumentSketchId,
+) -> Result<Sketch2D, DomainError> {
+    Ok(doc
+        .sketches()
+        .get(sketch_id)
+        .map_err(sketch_err)?
+        .geometry()
+        .clone())
 }
 
 fn dispatch_entity_kind(

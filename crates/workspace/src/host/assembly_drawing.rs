@@ -219,10 +219,7 @@ fn dispatch_assembly(
     }
     let json = request_str(request)?;
     if is_bill_query(method) {
-        return ws
-            .bill_reply(id, method, json)
-            .map(String::into_bytes)
-            .map_err(|c| Error(c.to_string()));
+        return dispatch_bill_query(ws, id, method, json);
     }
     let sources = ws.assembly_sources(id);
     if is_assembly_read_only(method) {
@@ -230,6 +227,17 @@ fn dispatch_assembly(
         return feature_reply(ws, id, method, reply);
     }
     edit_assembly_wire(ws, id, &sources, method, request, json)
+}
+
+fn dispatch_bill_query(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+    method: &str,
+    json: &str,
+) -> Result<Vec<u8>, Error> {
+    ws.bill_reply(id, method, json)
+        .map(String::into_bytes)
+        .map_err(|c| Error(c.to_string()))
 }
 
 fn edit_assembly_wire(
@@ -301,19 +309,25 @@ fn dispatch_drawing(
             .map(String::into_bytes)
             .map_err(|c| Error(c.to_string()));
     }
-    let drawing = ws
-        .require_drawing(id)
-        .map_err(|e| Error(e.to_string()))?
-        .document()
-        .clone();
-    let open = ws
-        .drawing_models(id, &drawing)
-        .map_err(|e| Error(e.to_string()))?;
+    let open = load_drawing_models(ws, id)?;
     let source_params = resolve_drawing_source_params(ws, id);
     if is_drawing_read_only(method) {
         return dispatch_drawing_query(ws, id, &open.models(), &source_params, method, json);
     }
     edit_drawing_wire(ws, id, &open.models(), &source_params, method, json)
+}
+
+fn load_drawing_models(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+) -> Result<crate::drawing_models::OpenModels, Error> {
+    let drawing = ws
+        .require_drawing(id)
+        .map_err(|e| Error(e.to_string()))?
+        .document()
+        .clone();
+    ws.drawing_models(id, &drawing)
+        .map_err(|e| Error(e.to_string()))
 }
 
 /// Point the drawing at another model; `json` is a `SetModelReferenceArgs`.

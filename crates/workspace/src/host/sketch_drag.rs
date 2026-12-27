@@ -408,21 +408,16 @@ fn collect_entity_points(
 ) -> Result<(), DomainError> {
     if geom.point(id).is_ok() {
         out.push(id);
-        return Ok(());
-    }
-    if let Ok(line) = geom.line(id) {
+    } else if let Ok(line) = geom.line(id) {
         out.extend(line.endpoints);
-        return Ok(());
-    }
-    if let Some(circle) = geom.circles().iter().find(|c| c.id == id) {
+    } else if let Some(circle) = geom.circles().iter().find(|c| c.id == id) {
         out.push(circle.center);
-        return Ok(());
-    }
-    if let Some(arc) = geom.arcs().iter().find(|a| a.id == id) {
+    } else if let Some(arc) = geom.arcs().iter().find(|a| a.id == id) {
         out.extend([arc.center, arc.start, arc.end]);
-        return Ok(());
+    } else {
+        return Err(sketch_err(format!("owned sketch entity {id:?}")));
     }
-    Err(sketch_err(format!("owned sketch entity {id:?}")))
+    Ok(())
 }
 
 fn shifted_target(

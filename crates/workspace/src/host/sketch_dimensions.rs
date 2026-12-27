@@ -125,16 +125,25 @@ fn constrain_rect_loop(
         .map(|_| doc.base_mut().reservations_mut().allocate())
         .collect::<Result<_, _>>()?;
     geom.add_ground_point(cids[0], pts[0]).map_err(sketch_err)?;
-    geom.add_horizontal_constraint(cids[1], [pts[0], pts[1]])
-        .map_err(sketch_err)?;
-    geom.add_horizontal_constraint(cids[2], [pts[3], pts[2]])
-        .map_err(sketch_err)?;
-    geom.add_vertical_constraint(cids[3], [pts[1], pts[2]])
-        .map_err(sketch_err)?;
-    geom.add_vertical_constraint(cids[4], [pts[0], pts[3]])
-        .map_err(sketch_err)?;
+    add_rect_orientation_constraints(geom, &cids[1..5], pts)?;
     geom.add_axis_distance_constraint(cids[5], [pts[0], pts[1]], params[0], true)
         .map_err(sketch_err)?;
     geom.add_axis_distance_constraint(cids[6], [pts[0], pts[3]], params[1], false)
         .map_err(sketch_err)
+}
+
+fn add_rect_orientation_constraints(
+    geom: &mut Sketch2D,
+    cids: &[u64],
+    pts: [SketchEntityId; 4],
+) -> Result<(), DomainError> {
+    for (cid, pair) in [(cids[0], [pts[0], pts[1]]), (cids[1], [pts[3], pts[2]])] {
+        geom.add_horizontal_constraint(cid, pair)
+            .map_err(sketch_err)?;
+    }
+    for (cid, pair) in [(cids[2], [pts[1], pts[2]]), (cids[3], [pts[0], pts[3]])] {
+        geom.add_vertical_constraint(cid, pair)
+            .map_err(sketch_err)?;
+    }
+    Ok(())
 }
