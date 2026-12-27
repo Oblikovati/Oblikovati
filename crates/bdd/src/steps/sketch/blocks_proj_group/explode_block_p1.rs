@@ -3,7 +3,12 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{
+    assertions,
+    dimensions_group::line_tool,
+    measure_tool,
+    pick::{self, Target},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -29,7 +34,8 @@ fn block1_1_disappears_def_remains(world: &mut BddWorld) {
 
 #[when("the user measure the exploded Curve")]
 fn measure_exploded_curve(world: &mut BddWorld) {
-    ops::explode_block(world);
+    pick::look_at_sketch(world);
+    measure_tool::select(world, &[line_tool::curve(world, 0)]);
 }
 
 #[then("its displayed length is 206.514 mm")]
@@ -69,7 +75,31 @@ fn rect_purple_and_circle_red(world: &mut BddWorld) {
 
 #[when("the user click the lower portion of the rectangle's left edge")]
 fn click_lower_left_edge(world: &mut BddWorld) {
-    ops::explode_block(world);
+    pick::look_at_sketch(world);
+    let left_edge = ops::active_sketch_entities(world)
+        .into_iter()
+        .filter(|e| e.kind == "line")
+        .filter_map(|e| {
+            let pts = ops::entity_points_cm(&e);
+            (pts.len() >= 2).then(|| {
+                let avg_x = 0.5 * (pts[0][0] + pts[1][0]);
+                let lo = if pts[0][1] <= pts[1][1] {
+                    pts[0]
+                } else {
+                    pts[1]
+                };
+                let hi = if pts[0][1] <= pts[1][1] {
+                    pts[1]
+                } else {
+                    pts[0]
+                };
+                let lower = [lo[0] + 0.25 * (hi[0] - lo[0]), lo[1] + 0.25 * (hi[1] - lo[1])];
+                (avg_x, lower)
+            })
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .expect("exploded rectangle should contain a left edge");
+    pick::click(world, Target::At(left_edge.1));
 }
 
 #[then("only that edge is highlighted among the rectangle edges and inner circle")]

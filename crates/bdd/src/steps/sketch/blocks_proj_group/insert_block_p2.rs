@@ -25,7 +25,7 @@ fn given_no_block1_instances(world: &mut BddWorld) {
 
 #[when("the user choose Place Block from Block1's definition context menu")]
 fn when_choose_place_block(world: &mut BddWorld) {
-    ops::place_block(world, "Block1");
+    ops::ensure_active_sketch(world);
 }
 
 #[then("placement starts without a dialog")]
@@ -50,7 +50,8 @@ fn then_bottom_right_corner_follows_click(world: &mut BddWorld) {
 
 #[then("the rectangle and inner circle are targeted as one instance")]
 fn then_rectangle_and_circle_targeted_as_one(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 1);
+    ops::assert_block_definitions_present(world);
+    assertions::assert_sketch_block_instances(world, 1);
 }
 
 #[when("the user choose Place Block and choose two distinct insertion locations")]
