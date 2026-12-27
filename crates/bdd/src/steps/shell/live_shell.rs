@@ -182,10 +182,15 @@ fn verify_live_window_and_os_input(world: &mut BddWorld) {
     );
     if let Some(win) = world.shell.os_window.clone() {
         assert!(!win.title.is_empty(), "expected non-empty OS window title");
-        let center = win.center();
-        dispatch_pointer_action(&mut world.provenance, PointerAction::Click, center)
+        let [wx, wy, ww, wh] = win.bounds;
+        // Click an empty area near the bottom-right of the viewport (left of the navigation bar
+        // and above the status bar) so the OS input probe focuses the window without accidentally
+        // selecting the solid at the center of the viewport.
+        let empty = [wx + ww - 90, wy + wh - 60];
+        dispatch_pointer_action(&mut world.provenance, PointerAction::Click, empty)
             .expect("native OS click");
         // One notch each way, thus a view under the pointer keeps its zoom.
+        let center = win.center();
         for notches in [1, -1] {
             dispatch_scroll(&mut world.provenance, center, notches).expect("native OS scroll");
         }
