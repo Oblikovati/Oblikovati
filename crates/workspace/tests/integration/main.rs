@@ -29,6 +29,7 @@ mod client_graphics;
 mod coil_4359_4360;
 mod combine_and_thin_feature;
 mod combine_kept_tool_keys;
+mod component_colors;
 mod component_copies_4433;
 mod component_pattern_follows_4378;
 mod component_picks;

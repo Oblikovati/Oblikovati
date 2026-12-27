@@ -2,6 +2,7 @@
 //! Browser outline and display tessellation helpers for [`crate::Workspace`].
 
 use crate::{
+    component_colors::ColorTriangles,
     session::OpenDocument,
     types::WorkspaceError,
     workspace_face_mesh::{WorkspaceBrowserItem, WorkspaceFaceMesh},
@@ -79,7 +80,7 @@ pub(crate) fn collect_part_face_meshes(
     collect_part_face_meshes_with_assets(part, evaluated, None)
 }
 
-type AssetLibs<'a> = (
+pub(crate) type AssetLibs<'a> = (
     &'a oblikovati_assets::ProjectAssetLibrary,
     &'a oblikovati_assets::BuiltinAssetCatalog,
 );
@@ -101,6 +102,29 @@ pub(crate) fn collect_part_face_meshes_with_assets(
             .and_then(|i| assignment_ref(&keys[i]));
         let meshes = evaluated.display_body(body, display_mesh_options())?;
         push_body_faces((part, libraries), (fid, bref.as_ref()), meshes, &mut out);
+    }
+    Ok(out)
+}
+
+/// The faces of all bodies with their colors. Without a document there is only the color that a
+/// Finish feature gives. The part window has a mesh for each face to select it; an assembly needs
+/// only the triangles of each color.
+pub(crate) fn body_color_triangles(
+    source: Option<(&PartDocument, AssetLibs<'_>)>,
+    evaluated: &EvaluatedPart,
+    options: PrismMeshOptions,
+) -> Result<ColorTriangles, WorkspaceError> {
+    let (keys, slots) = (evaluated.live_body_keys()?, evaluated.live_body_slots());
+    let mut out = ColorTriangles::new();
+    for (slot, key) in slots.into_iter().zip(&keys) {
+        let body = assignment_ref(key);
+        let faces = evaluated.display_body(slot, options)?.into_iter();
+        // The lines of threads and marks have no key; an assembly does not show them.
+        for (mesh, own) in faces.filter(|(mesh, _)| !mesh.key.is_empty()) {
+            let assigned =
+                |(part, libs)| face_display_color(part, Some(libs), body.as_ref(), &mesh.key, own);
+            out.push((source.map_or(own, assigned), mesh.triangles));
+        }
     }
     Ok(out)
 }
