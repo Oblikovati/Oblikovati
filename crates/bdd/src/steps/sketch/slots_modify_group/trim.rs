@@ -3,7 +3,12 @@
 
 use super::common;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{
+    assertions,
+    dimensions_group::line_tool,
+    measure_tool,
+    pick::{self, Target},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -39,6 +44,9 @@ fn setup_measure_retained_line(world: &mut BddWorld) {
 #[when("the user invokes Trim and click the upper circular portion")]
 fn trim_upper_circle_step(world: &mut BddWorld) {
     common::invoke_tool(world, "Sketch.Trim");
+    pick::look_at_sketch(world);
+    let pt = common::first_circle_point(world, std::f64::consts::FRAC_PI_2);
+    pick::click(world, Target::At(pt));
 }
 
 #[when("the user undoes then redo")]
@@ -74,6 +82,7 @@ fn close_measure_redo_and_measure(world: &mut BddWorld) {
 #[when("the user invokes Trim and open its context menu")]
 fn invoke_trim_and_open_menu(world: &mut BddWorld) {
     common::invoke_tool(world, "Sketch.Trim");
+    pick::right_click(world, Target::Empty);
 }
 
 #[when("the user chooses Cancel before selecting a curve")]
@@ -84,15 +93,24 @@ fn choose_cancel_from_trim_menu(world: &mut BddWorld) {
 #[when("the user invokes Trim and click its upper-right portion")]
 fn trim_measured_circle_upper_right(world: &mut BddWorld) {
     common::invoke_tool(world, "Sketch.Trim");
+    pick::look_at_sketch(world);
+    let pt = common::first_circle_point(world, std::f64::consts::FRAC_PI_2);
+    pick::click(world, Target::At(pt));
 }
 
 #[when("the user presses Escape and measure the remaining Curve")]
 fn escape_and_measure_remaining_arc(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
+    pick::look_at_sketch(world);
+    let pt = common::first_arc_point(world, 0.5);
+    measure_tool::select(world, &[Target::At(pt)]);
 }
 
 #[when("the user closes Measure and undo")]
 fn close_measure_and_undo(world: &mut BddWorld) {
+    if !measure_tool::rows(world).is_empty() {
+        measure_tool::close(world);
+    }
     common::undo_step(world);
 }
 
@@ -103,12 +121,16 @@ fn undo_again(world: &mut BddWorld) {
 
 #[when("the user selects its isolated curve in Measure")]
 fn measure_isolated_line(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Trim");
+    pick::look_at_sketch(world);
+    measure_tool::select(world, &[line_tool::curve(world, 0)]);
 }
 
 #[when("the user closes Measure and start Trim")]
 fn close_measure_and_start_trim(world: &mut BddWorld) {
-    common::solve_active(world);
+    if !measure_tool::rows(world).is_empty() {
+        measure_tool::close(world);
+    }
+    common::invoke_tool(world, "Sketch.Trim");
 }
 
 #[when("the user presses Escape before selecting the line")]

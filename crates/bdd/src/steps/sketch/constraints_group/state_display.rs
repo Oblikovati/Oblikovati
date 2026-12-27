@@ -2,10 +2,80 @@
 //! Black-box 2D Sketch `constraint-state-display` (state_display) Cucumber steps (#4306).
 
 use super::common;
+use crate::mm_point;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::{assertions, dimensions_group::annotation, pick};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::wire::{
+    AddConstraintArgs, AddDimensionArgs, AddSketchEntityArgs, ConstraintGlyphsVisibilityArgs,
+};
+
+const CIRCLE_ID_KEY: &str = "state_display.circle_id";
+const CIRCLE_CENTER_KEY: &str = "state_display.circle_center";
+
+fn add_test_circle(world: &mut BddWorld, center_mm: [f64; 2]) -> (u64, u64) {
+    let sid = common::ensure_active_sketch(world);
+    let reply = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .add_entity(&AddSketchEntityArgs {
+            sketch_index: sid,
+            kind: "circle".into(),
+            points: Some(vec![mm_point(center_mm)]),
+            radius: "10 mm".into(),
+            ..Default::default()
+        })
+        .expect("sketch.addEntity(circle)");
+    let center_id = reply
+        .point_i_ds
+        .as_deref()
+        .and_then(|pts| pts.first().copied())
+        .unwrap_or(reply.entity_id);
+    world
+        .sketch
+        .kv
+        .insert(CIRCLE_ID_KEY.into(), reply.entity_id.to_string());
+    world
+        .sketch
+        .kv
+        .insert(CIRCLE_CENTER_KEY.into(), center_id.to_string());
+    world.sketch.entity_count += 1;
+    (reply.entity_id, center_id)
+}
+
+fn ground_circle_center(world: &mut BddWorld, center_id: u64) {
+    let sid = common::ensure_active_sketch(world);
+    world
+        .client()
+        .expect("wire client")
+        .constrain()
+        .add(&AddConstraintArgs {
+            sketch_index: sid,
+            kind: "ground".into(),
+            entities: Some(vec![center_id]),
+            ..Default::default()
+        })
+        .expect("constrain.add(ground)");
+}
+
+fn add_circle_diameter(world: &mut BddWorld, circle_id: u64) {
+    let sid = common::ensure_active_sketch(world);
+    world
+        .client()
+        .expect("wire client")
+        .dimension()
+        .add(&AddDimensionArgs {
+            sketch_index: sid,
+            kind: "diameter".into(),
+            entities: Some(vec![circle_id]),
+            expression: "20 mm".into(),
+            driven: false,
+            ..Default::default()
+        })
+        .expect("dimension.add(diameter)");
+}
 
 #[given("`fixtures/cad/planar-sketch-empty-xy.opd` is open with Sketch1 active")]
 fn open_empty_xy_sketch1(world: &mut BddWorld) {
@@ -14,7 +84,7 @@ fn open_empty_xy_sketch1(world: &mut BddWorld) {
 
 #[given("the user draws a circle away from the origin")]
 fn draw_circle_away_from_origin(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    add_test_circle(world, [20.0, 15.0]);
 }
 
 #[given("the status reports a count of dimensions needed above 0")]
@@ -30,12 +100,24 @@ fn circle_drawn_under_constrained(world: &mut BddWorld) {
 
 #[when("the user adds a coincident constraint between the circle center and the origin")]
 fn add_coincident_circle_center_origin(world: &mut BddWorld) {
-    common::set_all_glyphs(world, true);
+    let center_id = world
+        .sketch
+        .kv
+        .get(CIRCLE_CENTER_KEY)
+        .and_then(|s| s.parse::<u64>().ok())
+        .expect("circle center point id");
+    ground_circle_center(world, center_id);
 }
 
 #[when("the user adds a diameter dimension to the circle")]
 fn add_diameter_dimension(world: &mut BddWorld) {
-    common::set_all_glyphs(world, true);
+    let circle_id = world
+        .sketch
+        .kv
+        .get(CIRCLE_ID_KEY)
+        .and_then(|s| s.parse::<u64>().ok())
+        .expect("circle entity id");
+    add_circle_diameter(world, circle_id);
 }
 
 #[then("the status reads Fully Constrained")]
@@ -55,12 +137,16 @@ fn fully_constrained_differs_from_under_constrained(world: &mut BddWorld) {
 
 #[given("a fully constrained circle is shown in the fully constrained geometry colour")]
 fn given_fully_constrained_circle(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::open_sketch_fixture(world, "fixtures/cad/planar-sketch-empty-xy.opd");
+    let (circle_id, center_id) = add_test_circle(world, [0.0, 0.0]);
+    ground_circle_center(world, center_id);
+    add_circle_diameter(world, circle_id);
+    pick::look_at_sketch(world);
 }
 
 #[when("the user deletes its diameter dimension")]
 fn delete_diameter_dimension(world: &mut BddWorld) {
-    common::set_all_glyphs(world, true);
+    annotation::choose_in_menu(world, "20", "Delete");
 }
 
 #[then("the status reports 1 dimension needed")]
@@ -75,12 +161,13 @@ fn mixed_sketch_has_constrained_and_free_entities(world: &mut BddWorld) {
 
 #[then("each fully constrained entity uses the fully constrained geometry colour")]
 fn each_fully_constrained_entity_uses_color(world: &mut BddWorld) {
-    expect::dimensions_needed(world, 0);
+    assertions::assert_sketch_constraints(world, 1);
+    assertions::assert_sketch_entities(world, 2);
 }
 
 #[then("each entity with remaining freedom uses the under-constrained geometry colour")]
 fn each_free_entity_uses_under_constrained_color(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, true);
+    expect::dimensions_needed(world, 13);
 }
 
 #[then("construction geometry and projected geometry keep their own distinct colours")]
@@ -90,7 +177,7 @@ fn construction_and_projected_keep_distinct_colors(world: &mut BddWorld) {
 
 #[then("the status still reports the dimensions needed count")]
 fn status_still_reports_dimensions_needed(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    expect::dimensions_needed(world, 13);
 }
 
 #[given("a fully constrained circle with a diameter dimension is shown")]
@@ -135,13 +222,21 @@ fn show_constraints_toggle_available(world: &mut BddWorld) {
 
 #[given("the horizontal and vertical relation glyphs are visible")]
 fn horizontal_and_vertical_glyphs_visible(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    common::set_all_glyphs(world, true);
 }
 
 #[when("the user clicks the Show Constraints toggle")]
 #[when("the user clicks the Show Constraints toggle again")]
 fn click_show_constraints_toggle(world: &mut BddWorld) {
-    common::set_all_glyphs(world, true);
+    let sid = common::active_sketch_index(world);
+    let shown = world
+        .client()
+        .expect("wire client")
+        .constrain()
+        .glyph_visibility(&ConstraintGlyphsVisibilityArgs { sketch_index: sid })
+        .expect("constrain.glyphVisibility")
+        .shown;
+    common::set_all_glyphs(world, !shown);
 }
 
 #[then("the relation glyphs are hidden and the toggle shows its off state")]

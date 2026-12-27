@@ -33,6 +33,7 @@ pub(super) fn apply_constraint(world: &mut BddWorld, kind: &str, arity: usize) {
             ..Default::default()
         })
         .unwrap_or_else(|e| panic!("constrain.add({kind}) failed: {e}"));
+    set_all_glyphs(world, true);
 }
 
 fn resolve_constraint_targets(
