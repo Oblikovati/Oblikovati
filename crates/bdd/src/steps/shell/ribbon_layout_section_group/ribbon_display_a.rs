@@ -2,8 +2,8 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon-display` part A (#4307).
 
 use super::common::*;
-use crate::steps::{expect, shell::verify};
 use crate::steps::shell::live_controls::click;
+use crate::steps::{expect, shell::verify};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 

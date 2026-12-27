@@ -82,7 +82,10 @@ fn then_minimum_layout_minimum_docks_and_ribbon(world: &mut BddWorld) {
 fn then_minimum_layout_floating_panel_is_clamped(world: &mut BddWorld) {
     let nodes = world.query_widgets().expect("query AccessKit widgets");
     let frame = require_window_bounds(world, &nodes);
-    for node in nodes.iter().filter(|n| n.role == "dialog" && n.bounds.is_some()) {
+    for node in nodes
+        .iter()
+        .filter(|n| n.role == "dialog" && n.bounds.is_some())
+    {
         assert_node_within_frame(node, frame);
     }
 }
