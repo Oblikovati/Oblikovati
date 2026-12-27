@@ -87,21 +87,22 @@ impl CertifiedNamedSolidEvaluator<'_> {
         policy: PrismResolutionPolicy,
     ) -> Result<Result<BlendNamedTopology, String>, PartFeatureFailure<EvaluationFailure>> {
         let err = |e: EvaluationFailure| PartFeatureFailure::Kernel(e.for_feature(feature));
-        let (history, doc) = (self.history, self.document);
+        let (h, d) = (self.history, self.document);
         match input {
             ResolvedLoft::Circles(i) => {
                 let cand = crate::kernel::loft::build_loft(&i, policy).map_err(err)?;
-                let sections = i.sections.map(|s| s.source);
-                let cl = i.center_line.map(|p| p.source);
                 Ok(BlendNamedTopology::from_loft(
-                    history, doc, feature, sections, cl, cand,
+                    h,
+                    d,
+                    feature,
+                    i.sections.map(|s| s.source),
+                    i.center_line.map(|p| p.source),
+                    cand,
                 ))
             }
             ResolvedLoft::Profiles(i) => {
                 let cand = crate::kernel::loft::build_profile_loft(&i, policy).map_err(err)?;
-                Ok(BlendNamedTopology::from_profile_loft(
-                    history, doc, feature, cand,
-                ))
+                Ok(BlendNamedTopology::from_profile_loft(h, d, feature, cand))
             }
         }
     }
@@ -111,24 +112,18 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         input: crate::feature::sketch_revolve::ResolvedSketchRevolve<'_>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let policy = self.require_policy("revolve")?;
-        let sketch_id = input.sketch.sketch.id().0;
+        let (policy, sid) = (self.require_policy("revolve")?, input.sketch.sketch.id().0);
         let err = |e: EvaluationFailure| PartFeatureFailure::Kernel(e.for_feature(feature));
-        let topology = if input.surface {
-            let cand = crate::kernel::revolve::build_surface_revolve(input, policy).map_err(err)?;
-            BlendNamedTopology::from_surface_revolve(
-                self.history,
-                self.document,
-                feature,
-                sketch_id,
-                cand,
-            )
+        let (h, d) = (self.history, self.document);
+        let topo = if input.surface {
+            let c = crate::kernel::revolve::build_surface_revolve(input, policy).map_err(err)?;
+            BlendNamedTopology::from_surface_revolve(h, d, feature, sid, c)
         } else {
-            let cand = crate::kernel::revolve::build_revolve(input, policy).map_err(err)?;
-            BlendNamedTopology::from_revolve(self.history, self.document, feature, sketch_id, cand)
+            let c = crate::kernel::revolve::build_revolve(input, policy).map_err(err)?;
+            BlendNamedTopology::from_revolve(h, d, feature, sid, c)
         }
         .map_err(|c| Self::naming_err(feature, "revolve", c))?;
-        Ok(NamedSolid::Derived(Box::new(topology)))
+        Ok(NamedSolid::Derived(Box::new(topo)))
     }
 
     pub(super) fn evaluate_named_coil(
@@ -152,23 +147,18 @@ impl CertifiedNamedSolidEvaluator<'_> {
         input: crate::feature::sketch_sweep::ResolvedSketchSweep<'_>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         let policy = self.require_policy("sweep")?;
-        let sources = [input.profile.sketch.id().0, input.path.sketch_id().0];
+        let srcs = [input.profile.sketch.id().0, input.path.sketch_id().0];
         let err = |e: EvaluationFailure| PartFeatureFailure::Kernel(e.for_feature(feature));
-        let topology = if input.surface {
-            let cand = crate::kernel::sweep::build_surface_sweep(input, policy).map_err(err)?;
-            BlendNamedTopology::from_surface_sweep(
-                self.history,
-                self.document,
-                feature,
-                sources,
-                cand,
-            )
+        let (h, d) = (self.history, self.document);
+        let topo = if input.surface {
+            let c = crate::kernel::sweep::build_surface_sweep(input, policy).map_err(err)?;
+            BlendNamedTopology::from_surface_sweep(h, d, feature, srcs, c)
         } else {
-            let cand = crate::kernel::sweep::build_sweep(input, policy).map_err(err)?;
-            BlendNamedTopology::from_sweep(self.history, self.document, feature, sources, cand)
+            let c = crate::kernel::sweep::build_sweep(input, policy).map_err(err)?;
+            BlendNamedTopology::from_sweep(h, d, feature, srcs, c)
         }
         .map_err(|c| Self::naming_err(feature, "sweep", c))?;
-        Ok(NamedSolid::Derived(Box::new(topology)))
+        Ok(NamedSolid::Derived(Box::new(topo)))
     }
 
     pub(super) fn apply_derived_tool_boolean(
@@ -176,24 +166,25 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         body: &NamedSolid,
         tool: &BlendNamedTopology,
-        operation: crate::feature::sketch_prism::PrismBoolean,
+        op: crate::feature::sketch_prism::PrismBoolean,
         label: &str,
     ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
-        let fail = |kind, msg| derived_prism_failure(feature, kind, msg);
         let invalid = crate::kernel::EvaluationFailureKind::InvalidResult;
         let tool = tool
             .sweep_boolean_tool(self.history, self.document)
-            .map_err(|m| fail(invalid, m))?;
-        let candidate = body
+            .map_err(|m| derived_prism_failure(feature, invalid, m))?;
+        let cand = body
             .boolean_tools(
                 self.history,
                 self.document,
                 vec![tool],
-                operation,
-                &format!("{label} {operation}"),
+                op,
+                &format!("{label} {op}"),
             )
             .map_err(|d| map_boolean_decline(feature, d))?;
-        self.finalize_boolean_candidate(feature, body, candidate, None, |m| fail(invalid, m))
+        self.finalize_boolean_candidate(feature, body, cand, None, |m| {
+            derived_prism_failure(feature, invalid, m)
+        })
     }
 }
 
