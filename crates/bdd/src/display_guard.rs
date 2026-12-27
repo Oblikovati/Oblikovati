@@ -38,6 +38,7 @@ pub(crate) fn refuse_user_desktop(lookup: impl Fn(&str) -> Option<String>) -> Re
 ///
 /// A root property pointing to a window that no longer points back to itself indicates a
 /// crashed or stopped window manager.
+#[cfg(any(target_os = "linux", test))]
 pub(crate) fn verify_wm_check_window(
     root: u32,
     read_property: impl Fn(u32) -> Option<u32>,
@@ -46,6 +47,7 @@ pub(crate) fn verify_wm_check_window(
 }
 
 /// Fail fast when X11 has no active window manager, unless a nested Wayland session owns windows.
+#[cfg(any(target_os = "linux", test))]
 pub(crate) fn check_x11_window_manager(
     lookup: impl Fn(&str) -> Option<String>,
     probe_wm: impl FnOnce() -> Result<Option<u32>, String>,
