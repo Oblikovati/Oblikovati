@@ -44,12 +44,14 @@
   `drawing`, `workspace`), `crates/gui/src/declarative/`, or
   `crates/head/src/runtime/`. `cargo xtask archguard` enforces the DAG, facade
   discipline, `unused_crate_dependencies = "deny"`, zero `#[path]`/`include!`
-  escapes workspace-wide, and non-increasing production `.rs` file ceilings on
-  frozen `#4298` legacy strangler surfaces (`model`, `session`, `automation`,
-  legacy `gui`, legacy `head`). It also counts, for each crate, the functions with
-  more than 20 lines and the public functions without a docstring, and compares
-  them with `architecture/function-limits.toml`. After you correct one, run
-  `cargo xtask archguard --lower-limits`; the numbers can only go down.
+  escapes workspace-wide, the permanent `RETIRED_LEGACY_CRATES` ban on deleted
+  legacy strangler crates (`bdd-legacy`, `model`, `session`, `automation`,
+  `persistence`, `martensite`), and `step_checks.rs` BDD assertion ratchets
+  (`MAX_GENERAL_THEN_BINDINGS`, `MAX_UNIMPLEMENTED_THEN_BINDINGS`,
+  `MAX_ACTION_NAMED_CONTROLS`). It also counts, for each crate, the functions
+  with more than 20 lines and the public functions without a docstring, and
+  compares them with `architecture/function-limits.toml`. After you correct one,
+  run `cargo xtask archguard --lower-limits`; the numbers can only go down.
 - **`FeatureSlice` and `CommandSlice` workflow:** Implement new CAD features
   and interactive tools as vertical slices exporting recipe, kernel evaluation,
   declarative `PropertyPanelSpec`, and wire contract from one module, audited
@@ -61,11 +63,9 @@
 - **3-tier isolated testing and coverage:** Keep Tier 1 unit tests alongside
   production modules (`*_tests.rs` / `tests/`), Tier 2 public-API integration
   tests in each crate's `tests/`, and Tier 3 live black-box desktop acceptance
-  in `crates/bdd`. `cargo xtask gate` enforces strictly `>80%` isolated
-  production line coverage (excluding `crates/bdd`) on
-  every M50/core crate plus `crates/gui/src/declarative/` and
-  `crates/head/src/runtime/`, with explicit `#4298` non-decreasing floors on
-  frozen legacy strangler crates until deleted.
+  in `crates/bdd`. `cargo xtask gate` enforces uniform, fail-closed `>80%`
+  per-crate production line coverage across every non-BDD crate (excluding
+  `crates/bdd`).
 
 ## Testing instructions
 

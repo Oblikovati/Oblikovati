@@ -129,8 +129,9 @@ The Go reference is `../Oblikovati` on `go-legacy`.
   owning Bounded-Context crate (`foundation`, `storage`, `command-core`,
   `parameters`, `assets`, `sketch`, `part`, `assembly`, `drawing`, `workspace`),
   new UI to `crates/gui/src/declarative/`, and new host orchestration to
-  `crates/head/src/runtime/`. Never add a deleted legacy crate again
-  (`archguard` refuses it).
+  `crates/head/src/runtime/`. Never add a retired legacy crate again
+  (`archguard` enforces `RETIRED_LEGACY_CRATES` and `step_checks.rs` BDD
+  ratchets).
 - **Vertical slices (`FeatureSlice` / `CommandSlice`):** Implement every new
   CAD feature or command as a self-contained vertical slice registering its
   recipe, evaluation, preview, declarative `PropertyPanelSpec`, and wire
@@ -139,16 +140,16 @@ The Go reference is `../Oblikovati` on `go-legacy`.
   `oblikovati-command-core::KeyboardRouter` with explicit `ModifierState`
   bindings; never hardcode bare-letter chord shortcuts in panels or handlers.
 - **3-tier testing & fail-closed coverage:** Tier 1 in-crate unit tests,
-  Tier 2 crate `tests/` integration suites (both proving strictly `>80%`
-  production line coverage on every M50/core crate plus
-  `crates/gui/src/declarative/` and `crates/head/src/runtime/`, without
-  `crates/bdd`), and Tier 3 live black-box UI
-  acceptance in `crates/bdd`.
+  Tier 2 crate `tests/` integration suites (both proving uniform, fail-closed
+  `>80%` per-crate production line coverage across every non-BDD crate,
+  excluding `crates/bdd`), and Tier 3 live black-box UI acceptance in
+  `crates/bdd`.
 
 ## Work and verification
 
-- Start with `architecture/rust-port/STATUS.md` and `ACTION-PLAN.md`.
-- Before coding, testing, changing dependencies, or preparing a release, read
+- Start with `architecture/rust-port/STATUS.md` and
+  `architecture/rust-port/development-rules.md`.
+- Before coding, testing, changing dependencies, or preparing a release, follow
   `architecture/rust-port/development-rules.md`.
 - Before kernel, geometry, modeling, or host integration work, read
   `architecture/rust-port/kernel-host-rules.md` and the applicable ADRs.
