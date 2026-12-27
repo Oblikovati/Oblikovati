@@ -332,7 +332,7 @@ impl CommandCatalog {
                 match_rank(desc, &query).map(|rank| (rank, idx, desc))
             })
             .collect();
-        ranked.sort_by_key(|&(rank, idx, _)| (rank, idx));
+        ranked.sort_by_key(|&(rank, idx, desc)| (rank, !desc.is_enabled_for(&self.state), idx));
         let commands = ranked
             .into_iter()
             .map(|(_, _, d)| d.to_wire_info_for(&self.state))

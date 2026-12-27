@@ -78,8 +78,8 @@ fn descriptor_from_spec(spec: &CommandSpec) -> CommandDescriptor {
     let (ribbon, environment, availability) = context_mapping(spec.context);
     let mut desc = CommandDescriptor::builtin(spec.action_id, display_name_for(spec));
     desc.ribbon = ribbon;
-    desc.tab = spec.context.label().into();
-    desc.category = spec.category.label().into();
+    desc.tab = ribbon_tab_for(spec).into();
+    desc.category = ribbon_panel_for(spec).into();
     desc.environment = environment;
     desc.availability = availability;
     desc.alias = single_letter_alias(spec.action_id)
@@ -139,7 +139,115 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Sketch3D.ConstraintVisibility", "Constraint Visibility"),
     ("Sketch3D.Start", "Start 3D Sketch"),
     ("Sketch3D.Edit", "Edit 3D Sketch"),
+    ("Sketch3D.EquationCurve", "Equation Curve"),
 ];
+
+fn ribbon_tab_for(spec: &CommandSpec) -> &'static str {
+    match spec.context {
+        CommandContext::Sketch3D => "3D Sketch",
+        CommandContext::Sketch2D => "Sketch",
+        CommandContext::Part => "3D Model",
+        CommandContext::Assembly => "Assemble",
+        CommandContext::Drawing => "Place Views",
+        CommandContext::SheetMetal => "Sheet Metal",
+        CommandContext::Global => spec.context.label(),
+    }
+}
+
+fn ribbon_panel_for(spec: &CommandSpec) -> &'static str {
+    match spec.context {
+        CommandContext::Sketch3D => sketch3d_panel(spec.action_id),
+        CommandContext::Sketch2D => sketch2d_panel(spec.action_id),
+        CommandContext::Part => part_panel(spec),
+        _ => spec.category.label(),
+    }
+}
+
+const SKETCH3D_CONSTRAIN_IDS: &[&str] = &[
+    "Sketch3D.Dimension",
+    "Sketch3D.Coincident",
+    "Sketch3D.Perpendicular",
+    "Sketch3D.Parallel",
+    "Sketch3D.Collinear",
+    "Sketch3D.Equal",
+    "Sketch3D.Fix",
+    "Sketch3D.ParallelX",
+    "Sketch3D.ParallelY",
+    "Sketch3D.ParallelZ",
+    "Sketch3D.ParallelXY",
+    "Sketch3D.ParallelYZ",
+    "Sketch3D.ParallelXZ",
+    "Sketch3D.OnFace",
+    "Sketch3D.ShowConstraints",
+    "Sketch3D.ShowAllConstraints",
+    "Sketch3D.HideAllConstraints",
+    "Sketch3D.ConstraintVisibility",
+    "Sketch3D.Tangent",
+    "Sketch3D.Smooth",
+];
+
+const SKETCH2D_CONSTRAIN_IDS: &[&str] = &[
+    "Sketch.Dimension",
+    "Sketch.AutoDimension",
+    "Sketch.Coincident",
+    "Sketch.Collinear",
+    "Sketch.Concentric",
+    "Sketch.Equal",
+    "Sketch.Fix",
+    "Sketch.Horizontal",
+    "Sketch.Vertical",
+    "Sketch.Parallel",
+    "Sketch.Perpendicular",
+    "Sketch.Tangent",
+    "Sketch.Symmetric",
+    "Sketch.Smooth",
+];
+
+const SKETCH2D_MODIFY_IDS: &[&str] = &[
+    "Sketch.Fillet",
+    "Sketch.Chamfer",
+    "Sketch.Trim",
+    "Sketch.Extend",
+    "Sketch.Offset",
+    "Sketch.Mirror",
+    "Sketch.Move",
+    "Sketch.Copy",
+    "Sketch.Rotate",
+    "Sketch.Scale",
+    "Sketch.Stretch",
+    "Sketch.Split",
+];
+
+fn sketch3d_panel(action_id: &str) -> &'static str {
+    match action_id {
+        "Sketch3D.Trim" | "Sketch3D.Extend" => "Modify",
+        "Sketch3D.Finish" => "Exit",
+        id if SKETCH3D_CONSTRAIN_IDS.contains(&id) => "Constrain",
+        _ => "Draw",
+    }
+}
+
+fn sketch2d_panel(action_id: &str) -> &'static str {
+    match action_id {
+        "Sketch.Centerline" | "Sketch.Construction" => "Format",
+        "Sketch.Finish" => "Exit",
+        "Sketch.RectangularPattern" | "Sketch.CircularPattern" => "Pattern",
+        id if SKETCH2D_MODIFY_IDS.contains(&id) => "Modify",
+        id if SKETCH2D_CONSTRAIN_IDS.contains(&id) => "Constrain",
+        _ => "Draw",
+    }
+}
+
+fn part_panel(spec: &CommandSpec) -> &'static str {
+    match spec.action_id {
+        "Modify.Mirror"
+        | "Modify.RectangularPattern"
+        | "Modify.CircularPattern"
+        | "Modify.SketchDrivenPattern" => "Pattern",
+        "Sketch3D.Start" | "Sketch3D.Edit" | "Sketch.Create2D" | "Sketch.Create3D" => "Sketch",
+        _ => spec.category.label(),
+    }
+}
 
 fn display_name_for(spec: &CommandSpec) -> String {
     if let Some(&(_, name)) = DISPLAY_NAME_OVERRIDES

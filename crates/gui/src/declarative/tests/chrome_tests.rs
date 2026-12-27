@@ -15,6 +15,7 @@ fn catalog_search_and_chrome_drive_qat_keytips_ribbon_and_customize() {
     let hits = search.matches(&catalog, Some(&router));
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].command_id, "Create.Extrude");
+    assert_eq!(hits[0].category, "3D Model > Create > Extrude");
     assert_eq!(hits[0].alias, "E");
     assert!(!hits[0].shortcut_hint.is_empty());
     assert_eq!(

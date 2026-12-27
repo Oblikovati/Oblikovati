@@ -282,3 +282,26 @@ fn requires_part_document_availability_allows_only_active_part() {
     assert!(!desc.is_enabled_for(&catalog_state(false, Some(DocumentKind::Part))));
     assert!(desc.is_enabled_for(&CatalogState::default()));
 }
+
+#[test]
+fn sketch3d_commands_expose_ribbon_tab_panel_and_rank_first_when_active() {
+    let mut catalog = CommandCatalog::with_canonical_defaults();
+    catalog.set_catalog_state(CatalogState {
+        active_environment: oblikovati_api::types::SKETCH3_D_ENVIRONMENT,
+        ..CatalogState::default()
+    });
+    let hits = catalog
+        .search(&SearchCommandsArgs {
+            query: "Coincident".into(),
+        })
+        .commands
+        .unwrap_or_default();
+    assert_eq!(hits[0].id, "Sketch3D.Coincident");
+    assert_eq!(hits[0].tab, "3D Sketch");
+    assert_eq!(hits[0].category, "Constrain");
+    assert!(hits[0].enabled);
+    let sketch2d = hits.iter().find(|c| c.id == "Sketch.Coincident").unwrap();
+    assert_eq!(sketch2d.tab, "Sketch");
+    assert_eq!(sketch2d.category, "Constrain");
+    assert!(!sketch2d.enabled);
+}
