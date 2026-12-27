@@ -40,26 +40,28 @@ pub enum GuiPickCueChoice {
     Choose(usize),
 }
 
+const PICK_CUE_FLAGS: WindowFlags = WindowFlags::NO_TITLE_BAR
+    .union(WindowFlags::NO_RESIZE)
+    .union(WindowFlags::NO_MOVE)
+    .union(WindowFlags::NO_SAVED_SETTINGS)
+    .union(WindowFlags::NO_FOCUS_ON_APPEARING)
+    .union(WindowFlags::ALWAYS_AUTO_RESIZE);
+
 pub(crate) fn draw(ui: &Ui, request: &GuiFrameRequest, actions: &mut Vec<GuiShellAction>) {
     let Some(cue) = &request.commands.sketch_pick_cue else {
         return;
     };
     let scale = request.layout_scale();
     let [x, y] = [0, 1].map(|axis| cue.pixel[axis] as f32 / scale[axis]);
-    let flags = WindowFlags::NO_TITLE_BAR
-        | WindowFlags::NO_RESIZE
-        | WindowFlags::NO_MOVE
-        | WindowFlags::NO_SAVED_SETTINGS
-        | WindowFlags::NO_FOCUS_ON_APPEARING
-        | WindowFlags::ALWAYS_AUTO_RESIZE;
     ui.window(WINDOW)
         .position([x + DISTANCE, y - DISTANCE], Condition::Always)
         .position_pivot([0.0, 1.0])
-        .flags(flags)
+        .flags(PICK_CUE_FLAGS)
         .build(|| {
-            let choice = match cue.list_open {
-                true => draw_list(ui, cue),
-                false => draw_cue(ui, cue),
+            let choice = if cue.list_open {
+                draw_list(ui, cue)
+            } else {
+                draw_cue(ui, cue)
             };
             actions.extend(choice.map(GuiShellAction::SketchPickCue));
         });

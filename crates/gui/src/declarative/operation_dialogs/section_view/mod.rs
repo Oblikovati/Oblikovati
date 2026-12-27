@@ -282,14 +282,14 @@ fn draw_existing_prompt(
         *prompt_open = false;
         return;
     }
-    if !*prompt_open {
+    if !std::mem::replace(prompt_open, true) {
         ui.open_popup(EXISTING_PROMPT_TITLE);
-        *prompt_open = true;
     }
-    let modal = ui
+    if let Some(_modal) = ui
         .modal_popup_config(EXISTING_PROMPT_TITLE)
-        .always_auto_resize(true);
-    if let Some(_modal) = modal.begin_popup() {
+        .always_auto_resize(true)
+        .begin_popup()
+    {
         draw_existing_prompt_body(ui, state, actions);
     }
 }

@@ -94,11 +94,7 @@ pub struct GuiDocumentSettings {
 pub fn document_settings_pages(settings: &GuiDocumentSettings) -> Vec<PanelSection> {
     let sketch = settings.sketch.as_ref().map(document_sketch_controls);
     let tolerance = settings.tolerances.as_ref().map(tolerance_controls);
-    let recompute = PanelControlSpec::Toggle {
-        id: RECOMPUTE.into(),
-        label: "Auto Recompute Downstream".into(),
-        checked: settings.recompute,
-    };
+    let recompute = toggle(RECOMPUTE, "Auto Recompute Downstream", settings.recompute);
     vec![
         section("standard", "Standard", standard_controls(settings)),
         section("units", "Units", unit_controls(&settings.units)),
@@ -300,16 +296,14 @@ fn read_choice(id: &str, selected: &str, settings: &mut GuiDocumentSettings) {
         LENGTH => selected.clone_into(&mut settings.units.length_unit),
         ANGLE => selected.clone_into(&mut settings.units.angle_unit),
         PROJECTION => {
-            let is_parallel = selected == ORTHOGRAPHIC;
-            settings.display.new_window_projection = if is_parallel {
+            settings.display.new_window_projection = if selected == ORTHOGRAPHIC {
                 ORTHOGRAPHIC_PROJECTION
             } else {
                 PERSPECTIVE_PROJECTION
             };
         }
         DISPLAY_MODE => {
-            let mut modes = settings.display_modes.iter();
-            if let Some((_, mode)) = modes.find(|(name, _)| *name == selected) {
+            if let Some((_, mode)) = settings.display_modes.iter().find(|(n, _)| *n == selected) {
                 settings.display.new_window_display_mode = *mode;
             }
         }

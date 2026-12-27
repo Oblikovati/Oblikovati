@@ -44,26 +44,35 @@ fn warning(ui: &Ui, rule: &str) {
     }
 }
 
+const COPY_TABLE_FLAGS: TableFlags = TableFlags::BORDERS
+    .union(TableFlags::ROW_BG)
+    .union(TableFlags::RESIZABLE)
+    .union(TableFlags::NO_SAVED_SETTINGS)
+    .union(TableFlags::SCROLL_Y);
+
 fn table(ui: &Ui, files: &[GuiCopyFile]) {
-    let flags = TableFlags::BORDERS
-        | TableFlags::ROW_BG
-        | TableFlags::RESIZABLE
-        | TableFlags::NO_SAVED_SETTINGS
-        | TableFlags::SCROLL_Y;
-    let (count, size) = (HEADS.len(), [0., TABLE_HEIGHT]);
-    let table =
-        crate::widget_abi::begin_table_with_sizing(ui, "##copy-files", count, flags, size, 0.);
-    let Some(_table) = table else {
-        return;
-    };
+    let table = crate::widget_abi::begin_table_with_sizing(
+        ui,
+        "##copy-files",
+        HEADS.len(),
+        COPY_TABLE_FLAGS,
+        [0., TABLE_HEIGHT],
+        0.,
+    );
+    let Some(_table) = table else { return };
     ui.table_next_row_with_flags(imgui::TableRowFlags::HEADERS);
     cells(ui, HEADS);
     for file in files {
         ui.table_next_row();
-        let (source, output) = (&file.source, &file.output);
         cells(
             ui,
-            [source, output, &file.display, &file.location, &file.status],
+            [
+                &file.source,
+                &file.output,
+                &file.display,
+                &file.location,
+                &file.status,
+            ],
         );
     }
 }

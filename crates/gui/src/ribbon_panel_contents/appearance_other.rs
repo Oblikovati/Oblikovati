@@ -116,13 +116,13 @@ fn component((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
         actions.push(GuiShellAction::Command("Assembly.Place"));
     }
     let create = GuiShellAction::Command("Assembly.CreateInPlace");
-    let dis = owners.home_active || !create.enabled(state);
-    if draw_cell_icon(
-        ui,
-        origin,
-        icons,
-        (1, "Create", Glyph::CreateInPlaceComponent, dis),
-    ) {
+    let item = (
+        1,
+        "Create",
+        Glyph::CreateInPlaceComponent,
+        owners.home_active || !create.enabled(state),
+    );
+    if draw_cell_icon(ui, origin, icons, item) {
         actions.push(create);
     }
 }
