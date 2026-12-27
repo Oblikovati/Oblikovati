@@ -39,32 +39,28 @@ impl Sketch2D {
         retired: &BTreeSet<SketchEntityId>,
     ) -> Result<(), SketchError> {
         for pattern in &self.rectangular_patterns {
-            if pattern
-                .definition
-                .seed
-                .iter()
-                .chain(pattern.members.iter().flat_map(|member| &member.entities))
-                .any(|id| retired.contains(id))
-            {
-                return Err(SketchError::Definition(format!(
-                    "delete entities {retired:?}: expected the owning pattern {:?} to be removed first",
-                    pattern.id
-                )));
-            }
+            require_pattern_untouched(
+                "owning pattern",
+                pattern.id,
+                &pattern.definition.seed,
+                pattern
+                    .members
+                    .iter()
+                    .flat_map(|m| m.entities.iter().copied()),
+                retired,
+            )?;
         }
         for pattern in &self.circular_patterns {
-            if pattern
-                .definition
-                .seed
-                .iter()
-                .chain(pattern.members.iter().flat_map(|member| &member.entities))
-                .any(|id| retired.contains(id))
-            {
-                return Err(SketchError::Definition(format!(
-                    "delete entities {retired:?}: expected the owning circular pattern {:?} to be removed first",
-                    pattern.id
-                )));
-            }
+            require_pattern_untouched(
+                "owning circular pattern",
+                pattern.id,
+                &pattern.definition.seed,
+                pattern
+                    .members
+                    .iter()
+                    .flat_map(|m| m.entities.iter().copied()),
+                retired,
+            )?;
         }
         Ok(())
     }
@@ -87,20 +83,13 @@ impl Sketch2D {
         &self,
         selected: &[SketchEntityId],
     ) -> Result<BTreeSet<SketchEntityId>, SketchError> {
-        let mut edges: BTreeMap<SketchEntityId, Vec<SketchEntityId>> =
-            entity_geometry::catalogue(self)
-                .into_iter()
-                .map(|(id, shape)| (id, shape.ownership_dependencies()))
-                .collect();
-        for handle in self.spline_handles() {
-            edges.entry(handle.end()).or_default().push(handle.parent());
-        }
+        let edges = self.ownership_dependency_edges();
         let mut retired: BTreeSet<SketchEntityId> = selected.iter().copied().collect();
         self.extend_owned_dependencies(&edges, &mut retired)?;
         let live: BTreeSet<SketchEntityId> = edges
             .iter()
             .filter(|(id, _)| !retired.contains(id))
-            .flat_map(|(_, dependencies)| dependencies.iter().copied())
+            .flat_map(|(_, deps)| deps.iter().copied())
             .collect();
         retired.extend(
             self.defining_points
@@ -110,6 +99,18 @@ impl Sketch2D {
         );
         Ok(retired)
     }
+
+    fn ownership_dependency_edges(&self) -> BTreeMap<SketchEntityId, Vec<SketchEntityId>> {
+        let mut edges: BTreeMap<_, _> = entity_geometry::catalogue(self)
+            .into_iter()
+            .map(|(id, shape)| (id, shape.ownership_dependencies()))
+            .collect();
+        for handle in self.spline_handles() {
+            edges.entry(handle.end()).or_default().push(handle.parent());
+        }
+        edges
+    }
+
     fn extend_owned_dependencies(
         &self,
         edges: &BTreeMap<SketchEntityId, Vec<SketchEntityId>>,
@@ -118,30 +119,45 @@ impl Sketch2D {
         loop {
             let previous = retired.len();
             extend_dependent_entities(edges, retired);
-            let mut candidate = self.clone();
-            candidate.retain_surviving_geometry(retired);
-            for (constraint, owner) in &self.owned_relations {
-                let relation = self
-                    .constraints
-                    .iter()
-                    .find(|row| row.id == *constraint)
-                    .ok_or_else(|| {
-                        SketchError::Definition(format!(
-                            "owned relation {constraint:?}: expected an existing relation"
-                        ))
-                    })?;
-                if candidate
-                    .validate_constraint_relation(&relation.relation)
-                    .is_err()
-                {
-                    retired.insert(*owner);
-                }
-            }
+            self.retire_broken_owned_relation_owners(retired)?;
             if retired.len() == previous {
                 return Ok(());
             }
         }
     }
+
+    fn retire_broken_owned_relation_owners(
+        &self,
+        retired: &mut BTreeSet<SketchEntityId>,
+    ) -> Result<(), SketchError> {
+        let mut candidate = self.clone();
+        candidate.retain_surviving_geometry(retired);
+        for (&constraint, &owner) in &self.owned_relations {
+            let relation = self.find_owned_constraint(constraint)?;
+            if candidate
+                .validate_constraint_relation(&relation.relation)
+                .is_err()
+            {
+                retired.insert(owner);
+            }
+        }
+        Ok(())
+    }
+
+    fn find_owned_constraint(
+        &self,
+        id: super::SketchConstraintId,
+    ) -> Result<&SketchConstraint, SketchError> {
+        self.constraints
+            .iter()
+            .find(|row| row.id == id)
+            .ok_or_else(|| {
+                SketchError::Definition(format!(
+                    "owned relation {id:?}: expected an existing relation"
+                ))
+            })
+    }
+
     pub(super) fn remove_owned_relations(
         &mut self,
         retired: &BTreeSet<SketchEntityId>,
@@ -155,21 +171,14 @@ impl Sketch2D {
         let mut removed = Vec::new();
         for id in ids {
             self.owned_relations.remove(&id);
-            let relation = self
-                .constraints
-                .iter()
-                .find(|row| row.id == id)
-                .ok_or_else(|| {
-                    SketchError::Definition(format!(
-                        "owned relation {id:?}: expected an existing relation"
-                    ))
-                })?;
             let dimensional =
-                super::dependencies::dimension_parameter(&relation.relation).is_some();
+                super::dependencies::dimension_parameter(&self.find_owned_constraint(id)?.relation)
+                    .is_some();
             removed.push(self.remove_authored_relation(id, dimensional)?);
         }
         Ok(removed)
     }
+
     pub(super) fn remove_dangling_relations(
         &mut self,
     ) -> Result<Vec<SketchConstraint>, SketchError> {
@@ -177,24 +186,41 @@ impl Sketch2D {
         let ids: Vec<_> = self
             .constraints
             .iter()
-            .filter(|constraint| {
-                self.validate_constraint_relation(&constraint.relation)
-                    .is_err()
-            })
-            .map(|constraint| {
+            .filter(|c| self.validate_constraint_relation(&c.relation).is_err())
+            .map(|c| {
                 (
-                    constraint.id,
-                    super::dependencies::dimension_parameter(&constraint.relation).is_some(),
+                    c.id,
+                    super::dependencies::dimension_parameter(&c.relation).is_some(),
                 )
             })
             .collect();
-        ids.into_iter()
-            .map(|(id, dimensional)| {
-                self.owned_relations.remove(&id);
-                self.remove_authored_relation(id, dimensional)
-            })
-            .collect()
+        let mut removed = Vec::with_capacity(ids.len());
+        for (id, dim) in ids {
+            self.owned_relations.remove(&id);
+            removed.push(self.remove_authored_relation(id, dim)?);
+        }
+        Ok(removed)
     }
+}
+
+fn require_pattern_untouched(
+    kind: &str,
+    pattern_id: impl std::fmt::Debug,
+    seed: &[SketchEntityId],
+    members: impl Iterator<Item = SketchEntityId>,
+    retired: &BTreeSet<SketchEntityId>,
+) -> Result<(), SketchError> {
+    if seed
+        .iter()
+        .copied()
+        .chain(members)
+        .any(|id| retired.contains(&id))
+    {
+        return Err(SketchError::Definition(format!(
+            "delete entities {retired:?}: expected the {kind} {pattern_id:?} to be removed first"
+        )));
+    }
+    Ok(())
 }
 fn extend_dependent_entities(
     edges: &BTreeMap<SketchEntityId, Vec<SketchEntityId>>,
@@ -202,14 +228,10 @@ fn extend_dependent_entities(
 ) {
     loop {
         let previous = retired.len();
-        let dependents: Vec<SketchEntityId> = edges
+        let dependents: Vec<_> = edges
             .iter()
-            .filter(|(_, dependencies)| {
-                dependencies
-                    .iter()
-                    .any(|dependency| retired.contains(dependency))
-            })
-            .map(|(id, _)| *id)
+            .filter(|(_, deps)| deps.iter().any(|d| retired.contains(d)))
+            .map(|(&id, _)| id)
             .collect();
         retired.extend(dependents);
         if retired.len() == previous {

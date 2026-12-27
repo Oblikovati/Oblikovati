@@ -32,17 +32,18 @@ pub(super) fn render(
     let builder = BRepBuilder::default();
     let mut geometry = Compound::default();
     builder.make_compound(&mut geometry);
+    let horizontal_padding = font.size() * FRACTION_PADDING * f64::from(width);
     let drawing = FractionDrawing {
         font,
         small: &small,
         builder: &builder,
-        horizontal_padding: font.size() * FRACTION_PADDING * f64::from(width),
+        horizontal_padding,
     };
     for (index, row) in input.iter().enumerate() {
-        let row = drawing.measure(row)?;
+        let measured = drawing.measure(row)?;
         drawing.place_row(
             &mut geometry,
-            &row,
+            &measured,
             options.horizontal_alignment,
             -(index as f64) * advance,
         )?;
@@ -162,20 +163,26 @@ impl FractionDrawing<'_> {
         let size = self.font.size();
         let bar = y + self.font.ascender() * FRACTION_AXIS_HEIGHT;
         let gap = size * FRACTION_PADDING;
-        let upper = [
-            x + (width - top.width()) * 0.5,
-            bar + gap + self.small.descender().abs(),
-        ];
-        let lower = [
-            x + (width - bottom.width()) * 0.5,
-            bar - gap - self.small.ascender(),
-        ];
-        self.add(geometry, self.small, top, upper)?;
-        self.add(geometry, self.small, bottom, lower)?;
+        self.add(
+            geometry,
+            self.small,
+            top,
+            [
+                x + (width - top.width()) * 0.5,
+                bar + gap + self.small.descender().abs(),
+            ],
+        )?;
+        self.add(
+            geometry,
+            self.small,
+            bottom,
+            [
+                x + (width - bottom.width()) * 0.5,
+                bar - gap - self.small.ascender(),
+            ],
+        )?;
         let rule = fraction_bar(x, bar, width, size * FRACTION_BAR_THICKNESS)?;
-        self.builder
-            .add(geometry, &rule)
-            .map_err(|error| error.to_string())
+        self.builder.add(geometry, &rule).map_err(|e| e.to_string())
     }
 
     fn add(
@@ -198,13 +205,12 @@ impl FractionDrawing<'_> {
         }
         self.builder
             .add(geometry, &shape)
-            .map_err(|error| error.to_string())
+            .map_err(|e| e.to_string())
     }
 }
 
 fn fraction_bar(x: f64, y: f64, width: f64, thickness: f64) -> Result<Shape, String> {
-    let y_bottom = y - thickness * 0.5;
-    let y_top = y + thickness * 0.5;
+    let (y_bottom, y_top) = (y - thickness * 0.5, y + thickness * 0.5);
     let mut polygon = BRepBuilderAPIMakePolygon::new();
     for [px, py] in [
         [x, y_bottom],
@@ -214,12 +220,12 @@ fn fraction_bar(x: f64, y: f64, width: f64, thickness: f64) -> Result<Shape, Str
     ] {
         polygon
             .add_point(Point3::new(px, py, 0.))
-            .map_err(|error| error.to_string())?;
+            .map_err(|e| e.to_string())?;
     }
-    polygon.close().map_err(|error| error.to_string())?;
-    let wire = polygon.wire().map_err(|error| error.to_string())?;
+    polygon.close().map_err(|e| e.to_string())?;
+    let wire = polygon.wire().map_err(|e| e.to_string())?;
     BRepBuilderAPIMakeFace::from_wire(&wire, true)
         .and_then(|face| face.face())
         .map(Into::into)
-        .map_err(|error| error.to_string())
+        .map_err(|e| e.to_string())
 }
