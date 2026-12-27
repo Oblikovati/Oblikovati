@@ -4,7 +4,7 @@
 use crate::{
     assembly::AssemblyOccurrenceRecipe,
     document::AssemblyDocument,
-    eval::ComponentSnapshotRegistry,
+    eval::{ComponentSnapshot, ComponentSnapshotRegistry},
     slices::{
         wire_bill, wire_derive, wire_drive, wire_features, wire_joints, wire_occurrences,
         wire_patterns, wire_relations, wire_reps, wire_settle::Before,
@@ -161,7 +161,7 @@ pub(crate) fn dispatch_query(
     request_json: &str,
 ) -> Result<String, DomainError> {
     if method == METHOD_ASSEMBLY_OCCURRENCES {
-        return handle_list(doc);
+        return handle_list(doc, sources);
     }
     try_dispatch_query_groups(doc, sources, method, request_json)
         .unwrap_or_else(|| Err(unknown_query_method(method)))
@@ -244,7 +244,7 @@ fn dispatch_command(
         return reply;
     }
     match method {
-        METHOD_ASSEMBLY_OCCURRENCES => handle_list(doc),
+        METHOD_ASSEMBLY_OCCURRENCES => handle_list(doc, sources),
         METHOD_ASSEMBLY_PLACE_BY_DEFINITION => handle_place_by_def(doc, request_json),
         METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH => handle_place_batch(doc, request_json),
         _ => dispatch_occurrence_edit(doc, method, request_json),
@@ -288,15 +288,44 @@ fn dispatch_occurrence_edit(
     }
 }
 
-fn handle_list(doc: &AssemblyDocument) -> Result<String, DomainError> {
-    let rows = doc
-        .occurrences()
-        .iter()
-        .map(to_occurrence_info)
-        .collect::<Result<Vec<_>, _>>()?;
+fn handle_list(
+    doc: &AssemblyDocument,
+    sources: Option<&AssemblySources>,
+) -> Result<String, DomainError> {
+    let rows = match sources {
+        Some(src) => occurrence_tree_rows(doc, &src.components)?,
+        None => doc
+            .occurrences()
+            .iter()
+            .map(to_occurrence_info)
+            .collect::<Result<Vec<_>, _>>()?,
+    };
     encode_json(&OccurrencesResult {
         occurrences: Some(rows),
     })
+}
+
+/// Build hierarchical occurrence rows, attaching evaluated subassembly children when present.
+pub(crate) fn occurrence_tree_rows(
+    doc: &AssemblyDocument,
+    components: &ComponentSnapshotRegistry,
+) -> Result<Vec<OccurrenceInfo>, DomainError> {
+    doc.occurrences()
+        .iter()
+        .map(|row| occurrence_row_with_children(row, components))
+        .collect()
+}
+
+fn occurrence_row_with_children(
+    row: &AssemblyOccurrenceRecipe,
+    components: &ComponentSnapshotRegistry,
+) -> Result<OccurrenceInfo, DomainError> {
+    let mut info = to_occurrence_info(row)?;
+    if let Some(ComponentSnapshot::SubAssembly(sub)) = components.get(&row.component) {
+        let kids = sub.occurrence_tree();
+        info.children = (!kids.is_empty()).then(|| kids.to_vec());
+    }
+    Ok(info)
 }
 
 fn handle_place_by_def(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
@@ -329,7 +358,7 @@ fn handle_suppress(doc: &mut AssemblyDocument, json: &str) -> Result<String, Dom
 fn handle_remove(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: RemoveOccurrenceArgs = decode_json(METHOD_ASSEMBLY_REMOVE, json)?;
     let _ = doc.remove_occurrence(args.id)?;
-    handle_list(doc)
+    handle_list(doc, None)
 }
 
 fn handle_ground(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
