@@ -47,6 +47,13 @@ impl ViewportScene {
             .into_iter()
             .map(display_triangle)
             .collect::<Result<_, _>>()?;
+        Self::from_validated(background, triangles)
+    }
+
+    fn from_validated(
+        background: [f64; 3],
+        triangles: Vec<ViewportTriangle>,
+    ) -> Result<Self, String> {
         let scene = Self {
             background,
             triangles,

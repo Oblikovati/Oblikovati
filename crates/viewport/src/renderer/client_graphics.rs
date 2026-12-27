@@ -91,13 +91,21 @@ fn populate_group(
             width,
         } => add_lines(group, segments, (*pattern, *width), priority),
         Shape::Points { points, mark, size } => marks::add_points(group, points, *mark, *size),
-        Shape::Label {
-            at,
-            text,
-            size,
-            boxed,
-        } => add_label(group, at, text, [*size as f32, f32::from(u8::from(*boxed))]),
+        Shape::Label { .. } => add_shape_label(group, shape),
     }
+}
+
+fn add_shape_label(group: &Handle<dyn Graphic3dGroup>, shape: &Shape) -> Result<(), String> {
+    let Shape::Label {
+        at,
+        text,
+        size,
+        boxed,
+    } = shape
+    else {
+        return Ok(());
+    };
+    add_label(group, at, text, [*size as f32, f32::from(u8::from(*boxed))])
 }
 
 fn add_triangles(

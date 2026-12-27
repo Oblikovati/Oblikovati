@@ -225,13 +225,16 @@ fn translate_letter_or_digit_code(code: &str) -> Option<ViewportPhysicalKey> {
 }
 
 fn translate_function_or_keypad_code(code: &str) -> Option<ViewportPhysicalKey> {
-    use ViewportPhysicalKey as K;
     if let Some(n) = code.strip_prefix('F').and_then(|s| s.parse::<usize>().ok())
         && (1..=12).contains(&n)
     {
         return Some(DOM_FN_KEYS[n - 1]);
     }
-    let rest = code.strip_prefix("Numpad")?;
+    translate_keypad_suffix(code.strip_prefix("Numpad")?)
+}
+
+fn translate_keypad_suffix(rest: &str) -> Option<ViewportPhysicalKey> {
+    use ViewportPhysicalKey as K;
     if let [b @ b'0'..=b'9'] = rest.as_bytes() {
         return Some(DOM_NUMPAD_DIGITS[(b - b'0') as usize]);
     }
@@ -257,16 +260,12 @@ pub fn translate_web_pointer(event: WebPointerEvent, dpr: f64) -> Option<Viewpor
             position,
             modifiers,
         },
-        WebPointerKind::Down | WebPointerKind::Up => {
-            let button = web_button(event.button)?;
-            let pressed = event.kind == WebPointerKind::Down;
-            ViewportInput::Button {
-                button,
-                pressed,
-                position,
-                modifiers,
-            }
-        }
+        WebPointerKind::Down | WebPointerKind::Up => ViewportInput::Button {
+            button: web_button(event.button)?,
+            pressed: event.kind == WebPointerKind::Down,
+            position,
+            modifiers,
+        },
     };
     Some(ViewportEvent::Input(input))
 }

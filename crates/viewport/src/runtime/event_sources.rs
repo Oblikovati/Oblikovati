@@ -111,9 +111,19 @@ pub(crate) fn wait_for_native_sources<W: crate::linux::LinuxEventSource>(
     }
     let wait = min_window_timeout(windows.clone(), timeout);
     let sources = windows.map(W::descriptor).collect::<Result<Vec<_>, _>>()?;
+    wait_on_descriptors(clipboard, wake, &sources, wait)
+}
+
+#[cfg(target_os = "linux")]
+fn wait_on_descriptors(
+    clipboard: Option<&crate::NativeClipboardEndpoint>,
+    wake: &ViewportWake,
+    sources: &[std::os::fd::BorrowedFd<'_>],
+    wait: Option<Duration>,
+) -> Result<ViewportReady, String> {
     match clipboard {
-        Some(clipboard) => clipboard.wait_with_sources(wake, &sources, wait),
-        None => wake.wait_sources(&sources, wait),
+        Some(clipboard) => clipboard.wait_with_sources(wake, sources, wait),
+        None => wake.wait_sources(sources, wait),
     }
 }
 

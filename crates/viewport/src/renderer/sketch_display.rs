@@ -55,21 +55,27 @@ impl SketchDisplayOverlay {
         palette: &SketchOverlayPalette,
         replaced_text: Option<(u64, u64)>,
     ) -> Self {
-        let items = overlay.items;
         let mut result = Self {
-            source: None,
             last_revision: revision,
             last_deflection: deflection,
             palette: palette.clone(),
             declines: overlay.declines,
-            structures: Vec::with_capacity(items.len()),
-            text_structures: BTreeMap::new(),
+            structures: Vec::with_capacity(overlay.items.len()),
             replaced_text,
+            ..Self::default()
         };
-        items
-            .into_iter()
-            .for_each(|item| result.push_item(viewer, item));
+        result.push_items(viewer, overlay.items);
         result
+    }
+
+    fn push_items(
+        &mut self,
+        viewer: &V3dViewer,
+        items: Vec<oblikovati_command_core::SketchRenderItem>,
+    ) {
+        for item in items {
+            self.push_item(viewer, item);
+        }
     }
 
     fn push_item(&mut self, viewer: &V3dViewer, item: oblikovati_command_core::SketchRenderItem) {

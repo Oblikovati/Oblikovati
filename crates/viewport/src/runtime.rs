@@ -41,6 +41,11 @@ pub struct ViewportRuntime {
 }
 mod runtime_owner;
 
+#[cfg(target_os = "linux")]
+type PreviewRgb = martensite_tkservice::image::ImagePixMap;
+#[cfg(not(target_os = "linux"))]
+type PreviewRgb = ();
+
 /// Kernel views retire before their native target; the shared runtime outlives both.
 ///
 /// ```compile_fail
@@ -62,8 +67,7 @@ pub struct Viewport {
     view_history: VecDeque<crate::renderer::SavedViewCamera>,
     layout_framing: Option<crate::fit_region::FitFraming>,
     projection_cache: RefCell<projection_cache::ProjectionCache>,
-    #[cfg(target_os = "linux")]
-    preview_rgb: martensite_tkservice::image::ImagePixMap,
+    preview_rgb: PreviewRgb,
 }
 impl Viewport {
     /// Report whether the drawable belongs to Wayland, for example when opening its clipboard.
