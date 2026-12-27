@@ -77,7 +77,7 @@ long = 22
 undocumented = 0
 
 [crates.oblikovati-viewport]
-long = 65
+long = 64
 undocumented = 0
 
 [crates.oblikovati-web]

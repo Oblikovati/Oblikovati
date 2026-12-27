@@ -140,18 +140,28 @@ impl RenderView {
         }
         let layers = self.edge_layers()?;
         let [visible, dashed] = self.edge_colors(scene)?;
+        self.build_edge_structures(&edges, layers, [visible, dashed], shown)
+    }
+
+    fn build_edge_structures(
+        &self,
+        edges: &[[[f32; 3]; 2]],
+        layers: EdgeLayers,
+        [visible, dashed]: [[f64; 3]; 2],
+        shown: ViewportEdges,
+    ) -> Result<Vec<SketchStructure>, String> {
         let mut built = Vec::new();
         if shown == ViewportEdges::VisibleAndDashed {
             built.push(lines(
                 &self.viewer,
-                &edges,
+                edges,
                 layers.dashed,
                 EdgeLineStyle::dashed(dashed),
             )?);
         }
         built.push(lines(
             &self.viewer,
-            &edges,
+            edges,
             layers.visible,
             EdgeLineStyle::visible(visible),
         )?);

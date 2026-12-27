@@ -35,24 +35,34 @@ impl RenderView {
     ) -> Result<RestyledOverlays, String> {
         let (overlay, hover_primitives) = self.sample_palette_overlay(deflection, palette)?;
         let sketches = self.build_palette_sketches(overlay, deflection, palette);
-        let preview = SketchPreviewOverlay::build_from_source(
-            &self.viewer,
-            self.preview.source.as_deref(),
-            deflection,
-            &palette.preview,
-        )?;
+        let preview = self.build_palette_preview(deflection, palette)?;
         let hover = SketchHoverOverlay::build(&self.viewer, &hover_primitives)?;
-        let spatial = self
-            .spatial_preview
-            .as_ref()
-            .map(|p| p.restyled(&self.viewer, &palette.preview))
-            .transpose()?;
+        let spatial = self.build_palette_spatial(palette)?;
         Ok(RestyledOverlays {
             sketches,
             preview,
             hover,
             spatial,
         })
+    }
+
+    fn build_palette_preview(
+        &self,
+        deflection: f64,
+        palette: &SketchOverlayPalette,
+    ) -> Result<SketchPreviewOverlay, String> {
+        let src = self.preview.source.as_deref();
+        SketchPreviewOverlay::build_from_source(&self.viewer, src, deflection, &palette.preview)
+    }
+
+    fn build_palette_spatial(
+        &self,
+        palette: &SketchOverlayPalette,
+    ) -> Result<Option<crate::renderer::spatial_preview::SpatialPreviewOverlay>, String> {
+        self.spatial_preview
+            .as_ref()
+            .map(|p| p.restyled(&self.viewer, &palette.preview))
+            .transpose()
     }
 
     fn build_palette_sketches(

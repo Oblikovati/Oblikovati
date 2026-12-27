@@ -110,19 +110,28 @@ impl GuiFrameCompiler {
         }
         let mut draws = Vec::with_capacity(frame.batches.len());
         for batch in &frame.batches {
-            if batch.indices.is_empty() {
-                self.image(batch.texture)?;
-            } else {
-                draws.push(self.prepare_draw(
-                    batch,
-                    projection,
-                    &mut prepared.batches,
-                    draws.len(),
-                )?);
+            if let Some(draw) =
+                self.prepare_or_check(batch, projection, &mut prepared.batches, draws.len())?
+            {
+                draws.push(draw);
             }
         }
         prepared.batches.truncate(draws.len());
         Ok(draws)
+    }
+    fn prepare_or_check(
+        &self,
+        batch: &GuiBatch,
+        projection: [f32; 16],
+        prepared: &mut Vec<PreparedGuiBatch>,
+        index: usize,
+    ) -> Result<Option<PrimitiveDraw>, String> {
+        if batch.indices.is_empty() {
+            self.image(batch.texture)?;
+            return Ok(None);
+        }
+        self.prepare_draw(batch, projection, prepared, index)
+            .map(Some)
     }
     fn prepare_draw(
         &self,
