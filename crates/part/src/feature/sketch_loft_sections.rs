@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The sections of a Loft: two circles, or closed profiles of any curves (#4425).
-use super::{ResolvedSketchLoft, SketchLoftDefinition, SketchLoftOutput, SketchLoftSection};
+use super::{
+    ResolvedSketchLoft, SketchLoftDefinition, SketchLoftOutput, SketchLoftRail, SketchLoftSection,
+};
 use crate::{
     document_sketch::DocumentSketchId,
     feature::{sketch_prism::SketchDirectedCurve, work_geometry::WorkGeometryEvaluation},
     history::{DocumentSnapshot, ResolvedDocumentSketch},
+    sketch::SketchEntityId,
 };
 
 /// One closed profile of a sketch, as its curves in the order of the boundary.
@@ -31,9 +34,9 @@ impl From<[SketchLoftSection; 2]> for SketchLoftSections {
 }
 
 impl super::SketchLoftRecipe {
-    /// Older programs cannot hold profiles.
+    /// Older programs cannot hold profiles or guide rails.
     pub(crate) fn has_profiles(&self) -> bool {
-        matches!(self.sections, SketchLoftSections::Profiles(_))
+        matches!(self.sections, SketchLoftSections::Profiles(_)) || !self.rails.is_empty()
     }
 }
 
@@ -81,9 +84,16 @@ pub struct ResolvedLoftProfile<'a> {
     pub boundary: Vec<SketchDirectedCurve>,
 }
 
-/// The current profiles of a Loft and the authored result kind.
+/// One guide rail curve with its current sketch.
+pub struct ResolvedLoftRail<'a> {
+    pub sketch: ResolvedDocumentSketch<'a>,
+    pub curve: SketchEntityId,
+}
+
+/// The current profiles of a Loft, optional guide rails, and the authored result kind.
 pub struct ResolvedProfileLoft<'a> {
     pub sections: Vec<ResolvedLoftProfile<'a>>,
+    pub rails: Vec<ResolvedLoftRail<'a>>,
     pub output: SketchLoftOutput,
 }
 
@@ -128,16 +138,50 @@ impl SketchLoftDefinition {
                 .resolve(snapshot, datums)
                 .map(|circles| ResolvedLoft::Circles(Box::new(circles)));
         };
-        let section = |profile: &SketchLoftProfile| {
-            let sketch = snapshot
-                .require_converged_sketch_with_datums(profile.sketch, datums)
-                .map_err(|cause| cause.to_string())?;
-            let boundary = profile.boundary.clone();
-            Ok::<_, String>(ResolvedLoftProfile { sketch, boundary })
-        };
+        let sections = resolve_profiles(profiles, snapshot, datums)?;
+        let rails = resolve_rails(&self.recipe().rails, snapshot, datums)?;
         Ok(ResolvedLoft::Profiles(ResolvedProfileLoft {
-            sections: profiles.iter().map(section).collect::<Result<_, _>>()?,
+            sections,
+            rails,
             output: self.recipe().output,
         }))
     }
+}
+
+fn resolve_profiles<'a>(
+    profiles: &[SketchLoftProfile],
+    snapshot: &'a DocumentSnapshot,
+    datums: &WorkGeometryEvaluation,
+) -> Result<Vec<ResolvedLoftProfile<'a>>, String> {
+    profiles
+        .iter()
+        .map(|profile| {
+            let sketch = snapshot
+                .require_converged_sketch_with_datums(profile.sketch, datums)
+                .map_err(|cause| cause.to_string())?;
+            Ok(ResolvedLoftProfile {
+                sketch,
+                boundary: profile.boundary.clone(),
+            })
+        })
+        .collect()
+}
+
+fn resolve_rails<'a>(
+    rails: &[SketchLoftRail],
+    snapshot: &'a DocumentSnapshot,
+    datums: &WorkGeometryEvaluation,
+) -> Result<Vec<ResolvedLoftRail<'a>>, String> {
+    rails
+        .iter()
+        .map(|rail| {
+            let sketch = snapshot
+                .require_converged_sketch_with_datums(rail.sketch, datums)
+                .map_err(|cause| cause.to_string())?;
+            Ok(ResolvedLoftRail {
+                sketch,
+                curve: rail.curve,
+            })
+        })
+        .collect()
 }

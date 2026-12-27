@@ -63,6 +63,7 @@ fn fillet_shows(field: &str, shown: Shown<'_>) -> bool {
         // A radius that changes needs exactly one edge, thus a chain has no effect there.
         "radius" | "chain" => shown.choice("type", "Constant") == "Constant",
         "positions" => shown.choice("type", "Constant") == "Variable",
+        "rho" => shown.choice("section", "Arc") == "Conic",
         _ => true,
     }
 }

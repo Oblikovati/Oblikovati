@@ -8,7 +8,8 @@ mod spatial;
 use crate::{document_sketch::DocumentSketchId, history::DocumentSnapshot, sketch::SketchEntityId};
 pub(crate) use sections::ResolvedLoft;
 pub use sections::{
-    ResolvedLoftProfile, ResolvedProfileLoft, SketchLoftProfile, SketchLoftSections,
+    ResolvedLoftProfile, ResolvedLoftRail, ResolvedProfileLoft, SketchLoftProfile,
+    SketchLoftSections,
 };
 
 /// An exact authored circle in its source sketch.
@@ -25,6 +26,14 @@ pub struct SketchLoftSection {
 pub struct SketchLoftCenterLine {
     pub sketch: DocumentSketchId,
     pub line: SketchEntityId,
+}
+
+/// One authored guide rail curve in a separate sketch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SketchLoftRail {
+    pub sketch: DocumentSketchId,
+    pub curve: SketchEntityId,
 }
 
 /// A closed solid or a shell lofted through the current section boundaries.
@@ -132,6 +141,8 @@ pub struct SketchLoftRecipe {
     pub placed: Option<SketchLoftPlacedSection>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub takeoff: Option<LoftTakeoffCondition>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rails: Vec<SketchLoftRail>,
 }
 
 /// A Loft whose sources are structurally valid and can be resolved for the current Part.
@@ -219,6 +230,7 @@ impl SketchLoftDefinition {
             center_line: None,
             placed: None,
             takeoff: None,
+            rails: Vec::new(),
         })
     }
 
@@ -241,7 +253,8 @@ impl SketchLoftDefinition {
             loft = loft.with_center_line(path)?;
         }
         loft.with_placed_section(recipe.placed)?
-            .with_takeoff(recipe.takeoff)
+            .with_takeoff(recipe.takeoff)?
+            .with_rails(recipe.rails)
     }
 
     /// Choose the result kind (solid or open surface) over the same sections.
@@ -328,6 +341,36 @@ impl SketchLoftDefinition {
         Ok(self)
     }
 
+    /// Bind ordered guide rail curves that the loft surface must follow (#4425).
+    ///
+    /// # Example
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_loft::{SketchLoftDefinition, SketchLoftRail};
+    /// # fn guide(loft: SketchLoftDefinition, rail: SketchLoftRail) {
+    /// let _guided = loft.with_rails(vec![rail]);
+    /// # }
+    /// ```
+    pub fn with_rails(mut self, rails: Vec<SketchLoftRail>) -> Result<Self, String> {
+        if rails.is_empty() {
+            self.0.rails.clear();
+            return Ok(self);
+        }
+        if self.0.center_line.is_some() || self.0.placed.is_some() || self.0.takeoff.is_some() {
+            return Err("Loft rails cannot combine with center line, placed, or takeoff.".into());
+        }
+        let used = self.0.sections.sketches();
+        if let Some(bad) = rails
+            .iter()
+            .find(|r| r.sketch.0 == 0 || r.curve.0 == 0 || used.contains(&r.sketch))
+        {
+            return Err(format!(
+                "Loft guide rail {bad:?}: expected a separate sketch"
+            ));
+        }
+        self.0.rails = rails;
+        Ok(self)
+    }
+
     /// Visit the source sketches consumed by this Loft definition.
     ///
     /// # Example
@@ -343,6 +386,7 @@ impl SketchLoftDefinition {
             .sketches()
             .into_iter()
             .chain(self.0.center_line.map(|path| path.sketch))
+            .chain(self.0.rails.iter().map(|rail| rail.sketch))
     }
 
     /// Borrow the versioned source recipe without resolved geometry.

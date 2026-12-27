@@ -5,13 +5,22 @@
 //! results have the same faces, edges, and names.
 use super::*;
 use crate::{
-    feature::sketch_loft::{ResolvedLoftProfile, ResolvedProfileLoft},
+    feature::{
+        sketch_loft::{ResolvedLoftProfile, ResolvedLoftRail, ResolvedProfileLoft},
+        sketch_prism::SketchDirectedCurve,
+    },
     kernel::{
         sketch_prism::profile_extent::resolved_profile_extent,
         sweep::path::{NativePath, build_path},
     },
 };
 use martensite_tkbrep::topods::{Builder, Shell};
+use martensite_tkgeombase::gprop::GProps;
+use martensite_tkoffset::guided_loft::{
+    GuidedLoftOptions, LoftGuideRail, LoftSectionStation, build_guided_loft,
+};
+use martensite_tktopalgo::brep_gprop::BRepGProp;
+use oblikovati_sketch::SketchPlane;
 
 /// The checked body, and the source curves of each face of its wall.
 pub(crate) struct ProfileLoftCandidate {
@@ -50,7 +59,10 @@ pub(crate) fn build_profile_loft(
     let limit = resolution.maximum_tolerance;
     let sections = input.sections.iter().map(native_section);
     let sections = sections.collect::<Result<Vec<_>, _>>()?;
-    let SolidLoft { solid, caps, wall } = solid_loft(&sections, limit)?;
+    let SolidLoft { solid, caps, wall } = match input.rails.is_empty() {
+        true => solid_loft(&sections, limit)?,
+        false => guided_solid_loft(&sections, &input.sections, &input.rails, limit)?,
+    };
     let shape = result_shape(&solid, &wall, input.output)?;
     let achieved = crate::kernel::checked_shape::measured_tolerances(&shape, limit, "loft")?;
     let [start, end] = caps;
@@ -80,6 +92,152 @@ fn solid_loft(sections: &[NativeSection], tolerance: f64) -> Result<SolidLoft, E
     let wall = wall_history(&mut maker, sections)?;
     verify_faces(&solid, &sources(&caps, &wall))?;
     Ok(SolidLoft { solid, caps, wall })
+}
+
+fn guided_solid_loft(
+    sections: &[NativeSection],
+    profiles: &[ResolvedLoftProfile<'_>],
+    rails: &[ResolvedLoftRail<'_>],
+    tolerance: f64,
+) -> Result<SolidLoft, EvaluationFailure> {
+    let solid = build_guided_solid(sections, rails, tolerance)?;
+    require_body_kind(&solid, true)?;
+    crate::kernel::checked_shape::require_geometry(&solid, "guided loft result")?;
+    let planes = [
+        profiles[0].sketch.plane,
+        profiles[profiles.len() - 1].sketch.plane,
+    ];
+    let (caps, wall) = split_guided_faces(&solid, sections[0].sketch, planes, tolerance.max(1e-3))?;
+    verify_faces(&solid, &sources(&caps, &wall))?;
+    Ok(SolidLoft { solid, caps, wall })
+}
+
+fn build_guided_solid(
+    sections: &[NativeSection],
+    rails: &[ResolvedLoftRail<'_>],
+    tolerance: f64,
+) -> Result<Shape, EvaluationFailure> {
+    let stations = guided_stations(sections);
+    let native_rails = rails
+        .iter()
+        .enumerate()
+        .map(|(i, r)| native_rail(i, r))
+        .collect::<Result<Vec<_>, _>>()?;
+    let options = GuidedLoftOptions::new(tolerance, tolerance.max(1.0e-2));
+    let built = build_guided_loft(&stations, &native_rails, &options)
+        .map_err(|cause| native(Phase::Loft, "guided loft through rails", cause))?
+        .map_err(|decline| {
+            let text = format!("guided loft declined: {decline:?}");
+            Phase::Loft.refused(Kind::InvalidInput, Entity::Body, text)
+        })?;
+    Ok(built.solid().clone().into_shape())
+}
+
+fn guided_stations(sections: &[NativeSection]) -> Vec<LoftSectionStation> {
+    sections
+        .iter()
+        .enumerate()
+        .map(|(i, s)| LoftSectionStation::new(format!("s{i}"), s.path.wire.clone()))
+        .collect()
+}
+
+fn native_rail(
+    index: usize,
+    rail: &ResolvedLoftRail<'_>,
+) -> Result<LoftGuideRail, EvaluationFailure> {
+    let sketch = rail.sketch.sketch.id();
+    let member = [SketchDirectedCurve {
+        curve: rail.curve,
+        reversed: false,
+    }];
+    let path = build_path(rail_source(rail), &member)
+        .map_err(|cause| cause.for_sketch(sketch, format!("loft rail {sketch:?}")))?;
+    let [(_, edge)] = path.edges.as_slice() else {
+        let text = format!("loft rail {sketch:?}: expected a single guide curve");
+        return Err(Phase::Profile.refused(Kind::InvalidInput, Entity::Body, text));
+    };
+    Ok(LoftGuideRail::new(format!("r{index}"), edge.clone()))
+}
+
+fn rail_source<'a>(rail: &ResolvedLoftRail<'a>) -> crate::history::ResolvedDocumentSketch<'a> {
+    crate::history::ResolvedDocumentSketch {
+        sketch: rail.sketch.sketch,
+        plane: rail.sketch.plane,
+        verification: rail.sketch.verification,
+    }
+}
+
+type GuidedFaces = ([Shape; 2], Vec<(Vec<u64>, Shape)>);
+
+fn split_guided_faces(
+    solid: &Shape,
+    first_sketch: u64,
+    planes: [SketchPlane; 2],
+    tol: f64,
+) -> Result<GuidedFaces, EvaluationFailure> {
+    let faces = collect_solid_faces(solid)?;
+    let (mut start, mut end, mut wall) = (None, None, Vec::new());
+    for face in faces {
+        classify_guided_face(
+            face,
+            first_sketch,
+            planes,
+            tol,
+            &mut start,
+            &mut end,
+            &mut wall,
+        );
+    }
+    let (Some(start), Some(end)) = (start, end) else {
+        let text = "guided loft result: expected start and end cap faces".into();
+        return Err(Phase::History.refused(Kind::IncompleteHistory, Entity::Body, text));
+    };
+    Ok(([start, end], wall))
+}
+
+fn collect_solid_faces(solid: &Shape) -> Result<Vec<Shape>, EvaluationFailure> {
+    let mut explorer = Explorer::new(solid, ShapeEnum::Face, ShapeEnum::Shape)
+        .map_err(|cause| native(Phase::History, "guided loft faces", cause))?;
+    let mut faces = Vec::new();
+    while explorer.more() {
+        faces.push(explorer.current().clone());
+        explorer
+            .next()
+            .map_err(|cause| native(Phase::History, "next guided loft face", cause))?;
+    }
+    Ok(faces)
+}
+
+fn classify_guided_face(
+    face: Shape,
+    first_sketch: u64,
+    planes: [SketchPlane; 2],
+    tol: f64,
+    start: &mut Option<Shape>,
+    end: &mut Option<Shape>,
+    wall: &mut Vec<(Vec<u64>, Shape)>,
+) {
+    if start.is_none() && face_on_plane(&face, planes[0], tol) {
+        *start = Some(face);
+    } else if end.is_none() && face_on_plane(&face, planes[1], tol) {
+        *end = Some(face);
+    } else {
+        wall.push((vec![first_sketch, (wall.len() + 1) as u64], face));
+    }
+}
+
+fn face_on_plane(face: &Shape, plane: SketchPlane, tol: f64) -> bool {
+    let mut props = GProps::default();
+    if BRepGProp::surface_properties(face, &mut props, false, false).is_err() {
+        return false;
+    }
+    let c = props.centre_of_mass();
+    let origin = plane.recipe().origin;
+    let normal = plane.normal();
+    let dist = (c.x() - origin[0]) * normal[0]
+        + (c.y() - origin[1]) * normal[1]
+        + (c.z() - origin[2]) * normal[2];
+    dist.abs() <= tol
 }
 
 fn sources<'a>(caps: &'a [Shape; 2], wall: &'a [(Vec<u64>, Shape)]) -> Vec<&'a Shape> {

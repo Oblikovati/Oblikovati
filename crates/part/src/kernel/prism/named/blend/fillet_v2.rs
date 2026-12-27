@@ -2,7 +2,11 @@
 //! Extended v2 Fillet construction (variable radius and edge sets).
 use super::*;
 use crate::feature::fillet_options::{FilletContinuity, FilletMode, ResolvedFillet};
-use martensite_tkfillet::{brep_fillet_api::BRepFilletAPIMakeFillet, chfi3d::FilletShape};
+use martensite_tkfillet::{
+    blend_func::{ConicRho, SectionLaw},
+    brep_fillet_api::{BRepFilletAPILocalOperation, BRepFilletAPIMakeFillet},
+    chfi3d::FilletShape,
+};
 use martensite_tkmath::{geom_abs::Shape as Continuity, gp::Point2};
 
 impl NamedPrismSnapshot {
@@ -45,7 +49,6 @@ fn build_fillet_v2_candidate(
     resolved: &ResolvedFillet,
 ) -> Result<BlendCandidate, String> {
     validate_inputs(edges, resolved.radius)?;
-    refuse_other_sections(resolved)?;
     validate_selected_edges(&input.source, edges)?;
     let (shape, copied) = input.copy_body_and_sources("fillet v2 input")?;
     let (result_shape, history_records) = construct_fillet_v2(&shape, &copied, edges, resolved)?;
@@ -61,16 +64,88 @@ fn build_fillet_v2_candidate(
     Ok(input.into_candidate(history, document, result_shape, history_records, achieved))
 }
 
-/// The kernel makes circular arcs and its own corner patch, and it ignores other requests
-/// (Oblikovati/Oblikovati#4425). A different part without a message is not permitted.
-fn refuse_other_sections(resolved: &ResolvedFillet) -> Result<(), String> {
+fn section_law(resolved: &ResolvedFillet) -> Result<SectionLaw, String> {
     if resolved.continuity == FilletContinuity::SmoothG2 {
-        return Err("fillet continuity SmoothG2: expected Tangent".into());
+        return Ok(SectionLaw::CurvatureContinuous);
     }
-    if resolved.corner_setback.is_some() || resolved.mode == FilletMode::CornerSetback {
-        return Err("fillet with a corner setback: expected no setback".into());
+    match resolved.conic_rho {
+        Some(rho) => ConicRho::new(rho)
+            .map(SectionLaw::Conic)
+            .map_err(|cause| cause.to_string()),
+        None => Ok(SectionLaw::Circular),
+    }
+}
+
+fn apply_section_law(
+    maker: &mut BRepFilletAPIMakeFillet,
+    resolved: &ResolvedFillet,
+) -> Result<(), String> {
+    let law = section_law(resolved)?;
+    if law.is_circular() {
+        return Ok(());
+    }
+    for ic in 1..=maker.nb_contours() {
+        maker
+            .set_section_law(law.clone(), ic)
+            .map_err(|cause| cause.to_string())?;
     }
     Ok(())
+}
+
+fn apply_corner_setback(
+    maker: &mut BRepFilletAPIMakeFillet,
+    sources: &[(Vec<u8>, Shape)],
+    resolved: &ResolvedFillet,
+) -> Result<(), String> {
+    let Some((vertex_key, _minimal, distances)) = &resolved.corner_setback else {
+        return match resolved.mode == FilletMode::CornerSetback {
+            true => Err("fillet corner setback: expected vertex and setback distances".into()),
+            false => Ok(()),
+        };
+    };
+    let shape = named_edge_source(sources, vertex_key)?;
+    let vertex = martensite_tkbrep::topods::vertex(shape).map_err(|cause| cause.to_string())?;
+    set_vertex_setbacks(maker, &vertex, distances)
+}
+
+fn set_vertex_setbacks(
+    maker: &mut BRepFilletAPIMakeFillet,
+    vertex: &martensite_tkbrep::topods::Vertex,
+    distances: &[f64],
+) -> Result<(), String> {
+    let touching: Vec<i32> = (1..=maker.nb_contours())
+        .filter(|&ic| contour_touches(maker, ic, vertex))
+        .collect();
+    for (applied, ic) in touching.iter().copied().enumerate() {
+        let dist = distances.get(applied).or_else(|| distances.first());
+        let dist = *dist.ok_or("fillet corner setback: expected a setback distance")?;
+        maker
+            .set_setback(ic, vertex, dist)
+            .map_err(|e| e.to_string())?;
+    }
+    (!touching.is_empty())
+        .then_some(())
+        .ok_or_else(|| "fillet corner setback: expected a vertex ending a filleted edge".into())
+}
+
+fn contour_touches(
+    maker: &BRepFilletAPIMakeFillet,
+    ic: i32,
+    vertex: &martensite_tkbrep::topods::Vertex,
+) -> bool {
+    maker.first_vertex(ic).is_ok_and(|v| v.is_same(vertex))
+        || maker.last_vertex(ic).is_ok_and(|v| v.is_same(vertex))
+}
+
+fn finalize_fillet_v2(
+    maker: &mut BRepFilletAPIMakeFillet,
+    sources: &[(Vec<u8>, Shape)],
+    edges: &[Vec<u8>],
+    resolved: &ResolvedFillet,
+) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
+    apply_section_law(maker, resolved)?;
+    apply_corner_setback(maker, sources, resolved)?;
+    diagnostics::finish_fillet_blend(maker, sources, edges, resolved.radius)
 }
 
 fn construct_fillet_v2(
@@ -97,7 +172,7 @@ fn construct_fillet_v2(
                 format!("fillet {label}, radii {pairs:?}: expected a variable radius that fits the edge: {cause}")
             })?;
         }
-        return diagnostics::finish_fillet_blend(&mut maker, sources, edges, resolved.radius);
+        return finalize_fillet_v2(&mut maker, sources, edges, resolved);
     }
 
     if !resolved.edge_sets.is_empty() {
@@ -117,7 +192,7 @@ fn construct_fillet_v2(
                 all_edges.push(key.clone());
             }
         }
-        return diagnostics::finish_fillet_blend(&mut maker, sources, &all_edges, resolved.radius);
+        return finalize_fillet_v2(&mut maker, sources, &all_edges, resolved);
     }
 
     for key in edges {
@@ -133,7 +208,7 @@ fn construct_fillet_v2(
                 )
             })?;
     }
-    diagnostics::finish_fillet_blend(&mut maker, sources, edges, resolved.radius)
+    finalize_fillet_v2(&mut maker, sources, edges, resolved)
 }
 
 #[cfg(test)]

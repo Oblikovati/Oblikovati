@@ -284,7 +284,7 @@ pub(crate) const FILLET: ArgTable = ArgTable {
     ],
     choice: &[
         ("cornerType", &["miter"]),
-        ("crossSection", &["arc"]),
+        ("crossSection", &["arc", "conic", "g2"]),
         ("concaveStrategy", &["outward"]),
     ],
     ..NO_ARGS

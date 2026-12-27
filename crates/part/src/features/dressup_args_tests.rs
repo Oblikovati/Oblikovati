@@ -93,8 +93,7 @@ fn a_fillet_refuses_what_it_cannot_make() {
     let mut part = box_part();
     let base = json!({ "edgesGeom": [vertical(1.0, 0.0)], "radius": "1 mm" });
     let cases = [
-        ("crossSection", json!("g2")),
-        ("crossSection", json!("conic")),
+        ("crossSection", json!("bezier")),
         ("cornerType", json!("round")),
         ("concaveStrategy", json!("inward")),
         ("rho", json!(0.4)),
@@ -115,6 +114,79 @@ fn a_fillet_refuses_what_it_cannot_make() {
     let error = part.try_add("fillet", json!({ "radius": "1 mm" }));
     assert!(error.unwrap_err().contains("edgeRefs"));
     part.assert_volume(2.0);
+}
+
+#[test]
+fn a_fillet_builds_conic_and_g2_sections_and_refuses_bad_rho() {
+    let volume_for = |extra: serde_json::Value| {
+        let mut part = box_part();
+        let mut args = json!({ "edgesGeom": [vertical(1.0, 0.0)], "radius": "2 mm" });
+        for (k, v) in extra.as_object().unwrap() {
+            args[k] = v.clone();
+        }
+        part.add("fillet", args);
+        part.volume()
+    };
+    let arc = volume_for(json!({ "crossSection": "arc" }));
+    let conic_low = volume_for(json!({ "crossSection": "conic", "rho": 0.25 }));
+    let conic_high = volume_for(json!({ "crossSection": "conic", "rho": 0.75 }));
+    let g2 = volume_for(json!({ "crossSection": "g2" }));
+    assert!(conic_low < conic_high, "low={conic_low} high={conic_high}");
+    assert!((g2 - arc).abs() > 1e-4, "g2={g2} arc={arc}");
+    let mut part = box_part();
+    let bad = json!({
+        "edgesGeom": [vertical(1.0, 0.0)], "radius": "2 mm",
+        "crossSection": "conic", "rho": 1.0,
+    });
+    assert!(part.try_add("fillet", bad).unwrap_err().contains("rho"));
+}
+
+#[test]
+fn a_fillet_corner_setback_applies_to_three_edges_meeting_at_a_corner() {
+    use crate::feature::{
+        fillet::FilletDefinition,
+        fillet_options::{FilletCornerSetback, FilletMode, FilletOptions},
+        part::PartFeatureDefinition,
+        work_geometry::DatumLength,
+    };
+    let mut part = box_part();
+    let eval = part.eval.evaluate(&mut part.doc).unwrap();
+    let body = eval.evaluation().ordered_bodies().next().unwrap();
+    let (scope, guid) = (eval.scope(), eval.document_guid());
+    let body_key = body.body_reference_key(scope, guid).unwrap().to_vec();
+    let corner = body
+        .subentity_reference_keys(scope, guid)
+        .unwrap()
+        .into_iter()
+        .find(|k| {
+            body.resolve_topology_point(scope, guid, k).is_ok_and(|p| {
+                (p[0] - 1.0).abs() < 1e-4 && p[1].abs() < 1e-4 && (p[2] - 2.0).abs() < 1e-4
+            })
+        })
+        .expect("corner vertex at (1, 0, 2)");
+    let edges: Vec<Vec<u8>> = [[1.0, 0.0, 1.0], [1.5, 0.0, 2.0], [1.0, 0.5, 2.0]]
+        .into_iter()
+        .map(|pt| super::wire_helpers::dto::decode_wire_ref(&part.edge(pt), "edge").unwrap())
+        .collect();
+    let options = FilletOptions {
+        mode: FilletMode::CornerSetback,
+        corner_setback: Some(FilletCornerSetback {
+            vertex: corner,
+            minimal: false,
+            distances: vec![DatumLength::Constant(0.25)],
+        }),
+        ..FilletOptions::default()
+    };
+    let def =
+        FilletDefinition::new_with_options(body_key, edges, DatumLength::Constant(0.1), options)
+            .unwrap();
+    part.doc
+        .append_feature(
+            "SetbackFillet",
+            PartFeatureDefinition::Fillet(Box::new(def)),
+        )
+        .unwrap();
+    assert!(part.volume() < 2.0 && part.volume() > 1.9);
 }
 
 #[test]

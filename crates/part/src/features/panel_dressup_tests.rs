@@ -69,6 +69,41 @@ fn the_fillet_panel_changes_the_radius_along_one_edge() {
 }
 
 #[test]
+fn the_fillet_panel_builds_conic_and_g2_sections() {
+    let mut part = box_part();
+    let edge = vertical(&mut part);
+    let conic = [
+        ("edges", selected([&edge])),
+        ("radius", typed("2 mm")),
+        ("section", chosen("Conic")),
+        ("rho", typed("0.3")),
+    ];
+    part.panel(Kind::Fillet, &conic);
+    let conic_vol = part.volume();
+    let mut part = box_part();
+    let edge = vertical(&mut part);
+    let g2 = [
+        ("edges", selected([&edge])),
+        ("radius", typed("2 mm")),
+        ("section", chosen("G2")),
+    ];
+    part.panel(Kind::Fillet, &g2);
+    assert!(conic_vol < 2.0 && part.volume() < 2.0);
+    assert!((conic_vol - part.volume()).abs() > 1e-4);
+    let id = part.doc.features().features().last().unwrap().id();
+    let edited = [
+        ("section".to_owned(), chosen("Conic")),
+        ("rho".to_owned(), typed("0.3")),
+    ]
+    .into();
+    assert_eq!(
+        super::PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &edited),
+        Ok(true)
+    );
+    assert!((part.volume() - conic_vol).abs() < 1e-5);
+}
+
+#[test]
 fn the_chamfer_panel_uses_the_values_of_its_mode() {
     let edge = |part: &mut Fixture| ("edges", selected([&vertical(part)]));
     let cases = [

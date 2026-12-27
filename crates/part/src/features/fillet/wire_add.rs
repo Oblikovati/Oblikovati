@@ -6,7 +6,8 @@ use crate::{
     feature::{
         fillet::FilletDefinition,
         fillet_options::{
-            FilletAdvancedOptions, FilletEdgeSet, FilletMode, FilletOptions, FilletVariablePoint,
+            FilletAdvancedOptions, FilletContinuity, FilletEdgeSet, FilletMode, FilletOptions,
+            FilletVariablePoint,
         },
         part::PartFeatureDefinition,
         work_geometry::DatumLength,
@@ -35,21 +36,57 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: Fillet = contract_args(v, featureargs::KIND_FILLET)?;
-    let face_form = ["faceRefsA", "faceRefsB", "width", "rho"];
-    require_unused(v, &face_form, "fillet")?;
-    require_choice(v, "cornerType", "miter", "fillet")?;
-    require_choice(v, "concaveStrategy", "outward", "fillet")?;
-    // The kernel makes a circular arc for each section shape, so another name is not true.
-    require_choice(v, "crossSection", "arc", "fillet")?;
-    let shape = match args.edge_sets.as_deref().unwrap_or_default() {
+    check_fillet_options(v)?;
+    let (continuity, conic_rho) = cross_section(v)?;
+    let mut shape = match args.edge_sets.as_deref().unwrap_or_default() {
         [] => one_radius(doc, eval, v, &args)?,
         sets => radius_per_set(doc, eval, v, sets.len())?,
     };
+    shape.options.continuity = continuity;
+    shape.options.conic_rho = conic_rho;
     let BodySelection { body, keys } = shape.picked;
-    let def = FilletDefinition::new_with_options(body, keys, shape.radius, shape.options);
-    let def = def.map_err(|cause| wire_err("fillet", cause))?;
-    let name = json_name(v, "Fillet");
-    Ok((name, PartFeatureDefinition::Fillet(Box::new(def))))
+    let def = FilletDefinition::new_with_options(body, keys, shape.radius, shape.options)
+        .map_err(|cause| wire_err("fillet", cause))?;
+    Ok((
+        json_name(v, "Fillet"),
+        PartFeatureDefinition::Fillet(Box::new(def)),
+    ))
+}
+
+fn check_fillet_options(v: &Value) -> Result<(), DomainError> {
+    require_unused(v, &["faceRefsA", "faceRefsB", "width"], "fillet")?;
+    require_choice(v, "cornerType", "miter", "fillet")?;
+    require_choice(v, "concaveStrategy", "outward", "fillet")
+}
+
+fn cross_section(v: &Value) -> Result<(FilletContinuity, Option<f64>), DomainError> {
+    let raw = v["crossSection"].as_str().unwrap_or_default().trim();
+    match raw {
+        "" | "arc" => {
+            require_unused(v, &["rho"], "fillet")?;
+            Ok((FilletContinuity::Tangent, None))
+        }
+        "g2" => {
+            require_unused(v, &["rho"], "fillet")?;
+            Ok((FilletContinuity::SmoothG2, None))
+        }
+        "conic" => Ok((FilletContinuity::Tangent, Some(conic_rho(v)?))),
+        other => Err(wire_err(
+            format!("fillet crossSection {other:?}"),
+            "arc, conic, or g2",
+        )),
+    }
+}
+
+fn conic_rho(v: &Value) -> Result<f64, DomainError> {
+    let raw = &v["rho"];
+    if raw.is_null() {
+        return Ok(0.5);
+    }
+    let rho = raw
+        .as_f64()
+        .filter(|r| r.is_finite() && *r > 0.0 && *r < 1.0);
+    rho.ok_or_else(|| wire_err(format!("fillet rho {raw}"), "a number between 0 and 1"))
 }
 
 fn one_radius(

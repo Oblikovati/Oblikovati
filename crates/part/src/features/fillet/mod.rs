@@ -13,13 +13,15 @@ use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
-        fillet::FilletDefinition, fillet_options::FilletVariablePoint, part::PartFeatureDefinition,
+        fillet::FilletDefinition,
+        fillet_options::{FilletContinuity, FilletVariablePoint},
+        part::PartFeatureDefinition,
         work_geometry::DatumLength,
     },
     features::{
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            panel_map,
+            expr_val, panel_map,
         },
         wire_helpers::{first_scalar_f64, scalar, wire_err},
     },
@@ -45,6 +47,9 @@ const WIRE: &[WireEndpoint] = &[
 const CONSTANT: &str = "Constant";
 /// The radius changes along one edge, from position 0 to position 1.
 const VARIABLE: &str = "Variable";
+pub(super) const ARC: &str = "Arc";
+pub(super) const CONIC: &str = "Conic";
+pub(super) const G2: &str = "G2";
 
 const FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Selector {
@@ -61,6 +66,13 @@ const FIELDS: &[FieldBlueprint] = &[
         default_expr: "2 mm",
     },
     choice("type", "Type", &[CONSTANT, VARIABLE], CONSTANT),
+    choice("section", "Cross Section", &[ARC, CONIC, G2], ARC),
+    FieldBlueprint::PositiveQuantity {
+        id: "rho",
+        label: "Conic Rho",
+        dimension: Dimension::Unitless,
+        default_expr: "0.5",
+    },
     FieldBlueprint::Rows {
         id: "positions",
         spec: &POSITIONS,
@@ -108,24 +120,56 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let points = &r.options.variable_points;
-    let kind = match (points.is_empty(), r.options.edge_sets.is_empty()) {
+    let kind = match (
+        r.options.variable_points.is_empty(),
+        r.options.edge_sets.is_empty(),
+    ) {
         (true, true) => CONSTANT,
         (false, true) => VARIABLE,
-        // The panel has no fields for more edge sets, and an edit must not lose them.
         _ => return InitialPanelValues::new(),
     };
-    let chain = r.options.advanced.automatic_edge_chain;
+    hydrate_fillet_values(&r, kind, doc)
+}
+
+fn fillet_section_label(r: &crate::feature::fillet::FilletRecipe) -> &'static str {
+    match (r.options.continuity, r.options.conic_rho) {
+        (FilletContinuity::SmoothG2, _) => G2,
+        (_, Some(_)) => CONIC,
+        _ => ARC,
+    }
+}
+
+fn hydrate_fillet_values(
+    r: &crate::feature::fillet::FilletRecipe,
+    kind: &str,
+    doc: &PartDocument,
+) -> InitialPanelValues {
+    let chain = PanelValue::Toggle(r.options.advanced.automatic_edge_chain);
     let mut values = panel_map([
         ("edges", edge_values(&r.edges)),
         ("radius", length_value(&r.radius, doc)),
         ("type", choice_value(kind)),
-        ("chain", PanelValue::Toggle(chain)),
+        ("section", choice_value(fillet_section_label(r))),
+        ("chain", chain),
     ]);
-    if !points.is_empty() {
-        values.insert("positions".into(), shown_positions(points, doc));
-    }
+    add_fillet_extras(&mut values, r, doc);
     values
+}
+
+fn add_fillet_extras(
+    values: &mut InitialPanelValues,
+    r: &crate::feature::fillet::FilletRecipe,
+    doc: &PartDocument,
+) {
+    if let Some(rho) = r.options.conic_rho {
+        values.insert("rho".into(), expr_val(rho, ""));
+    }
+    if !r.options.variable_points.is_empty() {
+        values.insert(
+            "positions".into(),
+            shown_positions(&r.options.variable_points, doc),
+        );
+    }
 }
 
 /// The rows of the table with the radius positions.
