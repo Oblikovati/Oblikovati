@@ -281,7 +281,9 @@ fn assembly_pattern((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
         actions.push(copy);
     }
 }
-const UNAVAILABLE_PANEL_ENTRIES: &[(RibbonPanel, &[(&str, Option<Glyph>)])] = &[
+type UnavailableEntry = (&'static str, Option<Glyph>);
+
+const UNAVAILABLE_PANEL_ENTRIES: &[(RibbonPanel, &[UnavailableEntry])] = &[
     (
         RibbonPanel::SheetMetalTools,
         &[

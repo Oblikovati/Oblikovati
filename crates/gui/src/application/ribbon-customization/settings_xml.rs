@@ -182,7 +182,7 @@ impl SettingsDecoder {
                     .collect();
                 self.start(name.local_name, &attrs)
             }
-            XmlEvent::EndElement { .. } => Ok(self.end_element()),
+            XmlEvent::EndElement { .. } => self.end_element(),
             XmlEvent::Characters(text) if !text.trim().is_empty() => {
                 Err(format!("XML text {text:?}: expected no text content"))
             }
@@ -197,11 +197,12 @@ impl SettingsDecoder {
         }
     }
 
-    fn end_element(&mut self) {
+    fn end_element(&mut self) -> Result<(), String> {
         self.path.pop();
         if self.path.len() == 1 {
             self.current = None;
         }
+        Ok(())
     }
     fn start(&mut self, tag: String, attrs: &[(&str, &str)]) -> Result<(), String> {
         match (self.path.as_slice(), tag.as_str()) {
