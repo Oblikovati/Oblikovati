@@ -55,15 +55,21 @@ fn handle_copy(doc: &mut PartDocument, json: &str) -> Result<String, DomainError
     } else {
         req.name
     };
-    let mut id = doc.allocate_id_wire()?;
-    while id <= 5 || doc.design_views().list().iter().any(|v| v.id() == id) {
-        id = doc.allocate_id_wire()?;
-    }
+    let id = allocate_design_view_id(doc)?;
     doc.design_views_mut()
         .copy(req.source_id, id, &name)
         .map_err(|e| wire_err("partDesignViews.copy", e))?;
     doc.mark_mutated();
     view_reply(doc, id)
+}
+
+fn allocate_design_view_id(doc: &mut PartDocument) -> Result<u64, DomainError> {
+    loop {
+        let id = doc.allocate_id_wire()?;
+        if id > 5 && !doc.design_views().list().iter().any(|v| v.id() == id) {
+            return Ok(id);
+        }
+    }
 }
 
 fn handle_rename(doc: &mut PartDocument, json: &str) -> Result<String, DomainError> {
@@ -137,50 +143,46 @@ fn handle_body_visibility(
 ) -> Result<String, DomainError> {
     let req: SetPartDesignViewBodyVisibilityArgs =
         decode_json(METHOD_PART_DESIGN_VIEWS_SET_BODY_VISIBILITY, json)?;
-    let evaluated = eval.evaluate(doc)?;
-    let keys = evaluated.live_body_keys()?;
-    let mut available: BTreeSet<String> = keys.iter().map(|key| hex_key(key)).collect();
-    if available.is_empty() {
-        for key in req.body_keys.as_deref().unwrap_or_default() {
-            available.insert(key.clone());
-        }
-    }
-    let locked = doc
-        .design_views()
-        .get(req.id)
-        .map_err(|e| wire_err("partDesignViews.setBodyVisibility", e))?
-        .locked();
-    if !locked {
+    let body_keys = req.body_keys.as_deref().unwrap_or_default();
+    let available = available_body_keys(doc, eval, body_keys)?;
+    if !is_view_locked(doc, req.id, "partDesignViews.setBodyVisibility")? {
         doc.design_views_mut()
-            .set_body_visibility(
-                req.id,
-                req.body_keys.as_deref().unwrap_or_default(),
-                &available,
-                req.visible,
-            )
+            .set_body_visibility(req.id, body_keys, &available, req.visible)
             .map_err(|e| wire_err("partDesignViews.setBodyVisibility", e))?;
         doc.mark_mutated();
     }
     view_reply(doc, req.id)
 }
 
+fn available_body_keys(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    fallback: &[String],
+) -> Result<BTreeSet<String>, DomainError> {
+    let keys = eval.evaluate(doc)?.live_body_keys()?;
+    let mut available: BTreeSet<String> = keys.iter().map(|key| hex_key(key)).collect();
+    if available.is_empty() {
+        available.extend(fallback.iter().cloned());
+    }
+    Ok(available)
+}
+
+fn is_view_locked(doc: &PartDocument, id: u64, method: &str) -> Result<bool, DomainError> {
+    Ok(doc
+        .design_views()
+        .get(id)
+        .map_err(|e| wire_err(method, e))?
+        .locked())
+}
+
 fn handle_collection_visibility(doc: &mut PartDocument, json: &str) -> Result<String, DomainError> {
     let req: SetPartDesignViewCollectionVisibilityArgs =
         decode_json(METHOD_PART_DESIGN_VIEWS_SET_COLLECTION_VISIBILITY, json)?;
     let available: BTreeSet<String> = doc.collections().iter().map(|c| c.id.clone()).collect();
-    let locked = doc
-        .design_views()
-        .get(req.id)
-        .map_err(|e| wire_err("partDesignViews.setCollectionVisibility", e))?
-        .locked();
-    if !locked {
+    if !is_view_locked(doc, req.id, "partDesignViews.setCollectionVisibility")? {
+        let ids = req.collection_i_ds.as_deref().unwrap_or_default();
         doc.design_views_mut()
-            .set_collection_visibility(
-                req.id,
-                req.collection_i_ds.as_deref().unwrap_or_default(),
-                &available,
-                req.visible,
-            )
+            .set_collection_visibility(req.id, ids, &available, req.visible)
             .map_err(|e| wire_err("partDesignViews.setCollectionVisibility", e))?;
         doc.mark_mutated();
     }

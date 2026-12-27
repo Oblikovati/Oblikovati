@@ -33,9 +33,9 @@ pub(crate) fn project_cut_edges(
     if curves.is_empty() {
         return Err(cut_err("the sketch plane cuts no solid or surface body"));
     }
-    let created = append_cut_edges(doc, sketch_id, &curves)?;
+    let created = Some(append_cut_edges(doc, sketch_id, &curves)?);
     serde_json::to_string(&ProjectGeometryResult {
-        created: Some(created),
+        created,
         healthy: true,
     })
     .map_err(cut_err)
@@ -100,23 +100,32 @@ fn append_cut_edges(
 ) -> Result<Vec<u64>, DomainError> {
     let placed = doc.sketches().get(sketch_id).map_err(cut_err)?.clone();
     let mut geom = placed.geometry().clone();
-    let mut next_index = placed.next_cut_edge_index();
-    let mut added: Vec<CutEdgeRecord> = Vec::new();
-    let mut created = Vec::new();
-    for &(feature, curve) in curves {
-        if has_matching_cut_edge(&placed, &geom, feature, curve) {
-            continue;
-        }
-        let (entity, points) = insert_curve(doc, &mut geom, curve)?;
-        added.push((feature, next_index, entity, points));
-        next_index += 1;
-        created.push(entity.0);
-    }
+    let (added, created) = insert_missing_cut_edges(doc, &placed, &mut geom, curves)?;
     if !created.is_empty() {
         doc.replace_sketch_geometry(sketch_id, geom)?;
         doc.append_sketch_cut_edge_projections(sketch_id, added)?;
     }
     Ok(created)
+}
+
+fn insert_missing_cut_edges(
+    doc: &mut PartDocument,
+    placed: &PlacedSketch,
+    geom: &mut Sketch2D,
+    curves: &[(FeatureId, CutEdgeCurve2D)],
+) -> Result<(Vec<CutEdgeRecord>, Vec<u64>), DomainError> {
+    let mut next_index = placed.next_cut_edge_index();
+    let (mut added, mut created) = (Vec::new(), Vec::new());
+    for &(feature, curve) in curves {
+        if has_matching_cut_edge(placed, geom, feature, curve) {
+            continue;
+        }
+        let (entity, points) = insert_curve(doc, geom, curve)?;
+        added.push((feature, next_index, entity, points));
+        next_index += 1;
+        created.push(entity.0);
+    }
+    Ok((added, created))
 }
 
 fn sync_single_sketch(
@@ -133,13 +142,24 @@ fn sync_single_sketch(
     if !old_ids.is_empty() {
         let _ = geom.delete_entities(&old_ids);
     }
-    let mut next_records: Vec<CutEdgeRecord> = Vec::with_capacity(curves.len());
-    for (idx, &(feature, curve)) in curves.iter().enumerate() {
-        let (entity, points) = insert_curve(doc, &mut geom, curve)?;
-        next_records.push((feature, idx as u32, entity, points));
-    }
-    doc.sync_sketch_cut_edges_in_place(sketch_id, geom, next_records)?;
+    let records = insert_all_cut_edges(doc, &mut geom, curves)?;
+    doc.sync_sketch_cut_edges_in_place(sketch_id, geom, records)?;
     Ok(true)
+}
+
+fn insert_all_cut_edges(
+    doc: &mut PartDocument,
+    geom: &mut Sketch2D,
+    curves: &[(FeatureId, CutEdgeCurve2D)],
+) -> Result<Vec<CutEdgeRecord>, DomainError> {
+    curves
+        .iter()
+        .enumerate()
+        .map(|(idx, &(feature, curve))| {
+            let (entity, points) = insert_curve(doc, geom, curve)?;
+            Ok((feature, idx as u32, entity, points))
+        })
+        .collect()
 }
 
 fn cut_edges_already_match(placed: &PlacedSketch, curves: &[(FeatureId, CutEdgeCurve2D)]) -> bool {

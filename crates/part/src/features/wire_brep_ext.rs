@@ -76,12 +76,21 @@ fn with_operands<R: Serialize>(
     let registry = eval.transient_brep_mut();
     let outcome = resolved
         .and_then(|()| run(registry, &operands.handles).map_err(|cause| wire_err(method, cause)));
-    for handle in operands.temporary {
+    cleanup_temporary_handles(registry, method, operands.temporary)?;
+    encode_json(&outcome?)
+}
+
+fn cleanup_temporary_handles(
+    registry: &mut TransientBrepRegistry,
+    method: &str,
+    handles: Vec<i64>,
+) -> Result<(), DomainError> {
+    for handle in handles {
         registry
             .delete(handle)
             .map_err(|cause| wire_err(method, cause))?;
     }
-    encode_json(&outcome?)
+    Ok(())
 }
 
 fn resolve_operand(
@@ -93,18 +102,27 @@ fn resolve_operand(
     let handle = match parse_ref(source)? {
         SourceRef::Handle(handle) => handle,
         SourceRef::BodyIndex(index) => {
-            let evaluated = eval.evaluate(doc)?;
-            let solid = body_at(&evaluated, index, "")?;
-            let copy = eval
-                .transient_brep_mut()
-                .copy_named_solid(solid, evaluated.scope(), evaluated.document_guid())
-                .map_err(|cause| wire_err("brep", cause))?;
-            operands.temporary.push(copy.handle);
-            copy.handle
+            let handle = copy_doc_body_handle(doc, eval, index, "brep")?;
+            operands.temporary.push(handle);
+            handle
         }
     };
     operands.handles.push(handle);
     Ok(())
+}
+
+fn copy_doc_body_handle(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    index: i64,
+    method: &str,
+) -> Result<i64, DomainError> {
+    let evaluated = eval.evaluate(doc)?;
+    let solid = body_at(&evaluated, index, "")?;
+    eval.transient_brep_mut()
+        .copy_named_solid(solid, evaluated.scope(), evaluated.document_guid())
+        .map(|copy| copy.handle)
+        .map_err(|cause| wire_err(method, cause))
 }
 
 fn handle_copy(
@@ -119,10 +137,10 @@ fn handle_copy(
             .copy_handle(h)
             .map_err(|e| wire_err(METHOD_BREP_COPY, e))?,
         SourceRef::BodyIndex(idx) => {
-            let evaluated = eval.evaluate(doc)?;
-            let solid = body_at(&evaluated, idx, "")?;
+            let ev = eval.evaluate(doc)?;
+            let solid = body_at(&ev, idx, "")?;
             eval.transient_brep_mut()
-                .copy_named_solid(solid, evaluated.scope(), evaluated.document_guid())
+                .copy_named_solid(solid, ev.scope(), ev.document_guid())
                 .map_err(|e| wire_err(METHOD_BREP_COPY, e))?
         }
     };
@@ -145,25 +163,36 @@ fn handle_boolean(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: BrepBooleanArgs = decode_json(METHOD_BREP_BOOLEAN, json)?;
-    let reply = match parse_ref(&args.tool)? {
-        SourceRef::Handle(tool) => eval
-            .transient_brep_mut()
-            .boolean_with_handle(args.blank_handle, tool, &args.operation)
-            .map_err(|e| wire_err(METHOD_BREP_BOOLEAN, e))?,
-        SourceRef::BodyIndex(idx) => {
-            let evaluated = eval.evaluate(doc)?;
-            let solid = body_at(&evaluated, idx, "")?;
-            eval.transient_brep_mut()
-                .boolean_with_named_solid(
-                    args.blank_handle,
-                    solid,
-                    evaluated.scope(),
-                    evaluated.document_guid(),
-                    &args.operation,
-                )
-                .map_err(|e| wire_err(METHOD_BREP_BOOLEAN, e))?
+    match parse_ref(&args.tool)? {
+        SourceRef::Handle(tool) => {
+            let reply = eval
+                .transient_brep_mut()
+                .boolean_with_handle(args.blank_handle, tool, &args.operation)
+                .map_err(|e| wire_err(METHOD_BREP_BOOLEAN, e))?;
+            encode_json(&reply)
         }
-    };
+        SourceRef::BodyIndex(idx) => boolean_with_doc_body(doc, eval, &args, idx),
+    }
+}
+
+fn boolean_with_doc_body(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    args: &BrepBooleanArgs,
+    idx: i64,
+) -> Result<String, DomainError> {
+    let ev = eval.evaluate(doc)?;
+    let solid = body_at(&ev, idx, "")?;
+    let reply = eval
+        .transient_brep_mut()
+        .boolean_with_named_solid(
+            args.blank_handle,
+            solid,
+            ev.scope(),
+            ev.document_guid(),
+            &args.operation,
+        )
+        .map_err(|e| wire_err(METHOD_BREP_BOOLEAN, e))?;
     encode_json(&reply)
 }
 
@@ -186,18 +215,13 @@ fn handle_section(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: BrepSectionArgs = decode_json(METHOD_BREP_SECTION_WITH_PLANE, json)?;
+    let (origin, normal) = (args.plane_origin.as_deref(), args.plane_normal.as_deref());
     with_operands(
         doc,
         eval,
         METHOD_BREP_SECTION_WITH_PLANE,
         &[&args.source],
-        |registry, on| {
-            registry.section_with_plane(
-                on[0],
-                args.plane_origin.as_deref(),
-                args.plane_normal.as_deref(),
-            )
-        },
+        |reg, on| reg.section_with_plane(on[0], origin, normal),
     )
 }
 

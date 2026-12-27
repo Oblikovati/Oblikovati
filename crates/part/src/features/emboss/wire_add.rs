@@ -38,9 +38,24 @@ pub(crate) fn wire_add(
 ) -> AddedFeature {
     let args: Emboss = contract_args(v, featureargs::KIND_EMBOSS)?;
     refuse_unavailable(v, NOT_AVAILABLE, SUBJECT)?;
+    let recipe = build_emboss_recipe(doc, eval, v, &args)?;
+    let emboss =
+        SketchEmbossDefinition::from_recipe(&recipe).map_err(|cause| wire_err(SUBJECT, cause))?;
+    Ok((
+        json_name(v, "Emboss"),
+        PartFeatureDefinition::SketchEmboss(Box::new(emboss)),
+    ))
+}
+
+fn build_emboss_recipe(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+    args: &Emboss,
+) -> Result<SketchEmbossRecipe, DomainError> {
     let (sketch, selection, text) = profile_source(doc, v, args.text_entity)?;
-    let wrap_face = wrap_face(&args)?;
-    let recipe = SketchEmbossRecipe {
+    let wrap_face = wrap_face(args)?;
+    Ok(SketchEmbossRecipe {
         version: 1,
         sketch,
         selection,
@@ -52,11 +67,7 @@ pub(crate) fn wire_add(
         wrap_to_face: wrap_face.is_some(),
         wrap_face,
         target_body: sole_solid_key(doc, eval, SUBJECT)?,
-    };
-    let emboss = SketchEmbossDefinition::from_recipe(&recipe);
-    let emboss = emboss.map_err(|cause| wire_err(SUBJECT, cause))?;
-    let emboss = PartFeatureDefinition::SketchEmboss(Box::new(emboss));
-    Ok((json_name(v, "Emboss"), emboss))
+    })
 }
 
 /// The kernel finds out if the profile can follow the face; a curved face has no way to do it yet.
@@ -93,13 +104,15 @@ fn profile_source(
     }
     let sketch = sketch_at_index(doc, index_arg(args, "sketchIndex")?)?;
     let refused = |cause: String| wire_err(format!("textEntity {text}"), cause);
-    let placed = doc.sketches().get(sketch);
-    let placed = placed.map_err(|cause| refused(cause.to_string()))?;
+    let placed = doc
+        .sketches()
+        .get(sketch)
+        .map_err(|c| refused(c.to_string()))?;
     let text = SketchEntityId(text);
     placed.text_profile(text).map_err(refused)?;
     let letters = SketchPrismSelection {
-        outer: Vec::new(),
-        holes: Vec::new(),
+        outer: vec![],
+        holes: vec![],
     };
     Ok((sketch, letters, Some(text)))
 }
@@ -115,7 +128,7 @@ fn emboss_type(args: &Value, engrave: bool) -> Result<EmbossType, DomainError> {
     let has_type = args
         .get("type")
         .and_then(Value::as_str)
-        .is_some_and(|text| !text.is_empty());
+        .is_some_and(|t| !t.is_empty());
     match (engrave, has_type) {
         (false, _) => Ok(named),
         (true, false) => Ok(EmbossType::EngraveFromFace),

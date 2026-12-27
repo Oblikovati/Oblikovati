@@ -97,13 +97,23 @@ fn draft_degrees(doc: &PartDocument, text: &str) -> Result<f64, DomainError> {
 fn ruling(args: &RuledSurface) -> Result<Ruling, DomainError> {
     let pull = parse_vec3_slice(args.pull_direction.as_deref(), "ruledSurface.pullDirection")?;
     let along = parse_vec3_slice(args.direction.as_deref(), "ruledSurface.direction")?;
-    let kind = args.type_.trim().to_ascii_lowercase();
     let mode = args.flange_mode.trim().to_ascii_lowercase();
     if !["", "none", "draft", "normal", "tangent"].contains(&mode.as_str()) {
-        let subject = format!("ruledSurface.flangeMode {:?}", args.flange_mode);
-        return Err(wire_err(subject, "none, draft, normal, or tangent"));
+        return Err(wire_err(
+            format!("ruledSurface.flangeMode {:?}", args.flange_mode),
+            "none, draft, normal, or tangent",
+        ));
     }
-    match (kind.as_str(), pull.or(along)) {
+    resolve_ruling_kind(&args.type_, &mode, pull.or(along))
+}
+
+fn resolve_ruling_kind(
+    raw_type: &str,
+    mode: &str,
+    dir: Option<[f64; 3]>,
+) -> Result<Ruling, DomainError> {
+    let kind = raw_type.trim().to_ascii_lowercase();
+    match (kind.as_str(), dir) {
         ("" | "sweep", Some(direction)) => Ok(Ruling::Along(direction)),
         ("sweep", None) => Err(wire_err(
             "ruledSurface.direction",
@@ -112,14 +122,14 @@ fn ruling(args: &RuledSurface) -> Result<Ruling, DomainError> {
         ("" | "normal" | "tangent", None) if mode == "tangent" => Ok(Ruling::Tangent),
         ("tangent", None) => Ok(Ruling::Tangent),
         ("" | "normal", None) => Ok(Ruling::Normal),
-        ("normal" | "tangent", Some(direction)) => {
-            let subject = format!("ruledSurface.direction {direction:?} with the type {kind}");
-            Err(wire_err(subject, "no direction, or the type sweep"))
-        }
-        _ => {
-            let subject = format!("ruledSurface.type {:?}", args.type_);
-            Err(wire_err(subject, "normal, tangent, or sweep"))
-        }
+        ("normal" | "tangent", Some(d)) => Err(wire_err(
+            format!("ruledSurface.direction {d:?} with the type {kind}"),
+            "no direction, or the type sweep",
+        )),
+        _ => Err(wire_err(
+            format!("ruledSurface.type {raw_type:?}"),
+            "normal, tangent, or sweep",
+        )),
     }
 }
 
@@ -134,25 +144,37 @@ fn ruled_from_edge(
     }
     let (base, side, edge) = resolve_side(doc, eval, key, "ruledSurface.edgeRefs")?;
     let op = SurfacingOperation::Flange {
-        spec: Box::new(FlangeSpec {
-            base_surface: base.patch,
-            edge: to_edge_side(side),
-            direction: match spec.ruling {
-                Ruling::Normal => FlangeDirection::SurfaceNormal,
-                Ruling::Tangent => FlangeDirection::SurfaceTangent,
-                Ruling::Along(direction) => FlangeDirection::PullDirection(direction),
-            },
-            draft_angle_deg: spec.draft_deg,
-            length: spec.distance,
-            crown: 0.0,
-            flip: spec.flip,
-        }),
+        spec: Box::new(build_flange_spec(base.patch, to_edge_side(side), spec)),
     };
     let refs = SurfacingInputRefs {
         sketch_curve_refs: collect_refs([edge]),
         ..single_body_refs(base.geom_ref)
     };
     finalize_with_refs(doc, KIND_RULED_SURFACE, op, refs)
+}
+
+fn build_flange_spec(
+    base_surface: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
+    edge: crate::surfacing::fillets_blends::SurfaceEdgeSide,
+    spec: &RuledSpec,
+) -> FlangeSpec {
+    FlangeSpec {
+        base_surface,
+        edge,
+        direction: ruling_flange_direction(spec.ruling),
+        draft_angle_deg: spec.draft_deg,
+        length: spec.distance,
+        crown: 0.0,
+        flip: spec.flip,
+    }
+}
+
+fn ruling_flange_direction(ruling: Ruling) -> FlangeDirection {
+    match ruling {
+        Ruling::Normal => FlangeDirection::SurfaceNormal,
+        Ruling::Tangent => FlangeDirection::SurfaceTangent,
+        Ruling::Along(direction) => FlangeDirection::PullDirection(direction),
+    }
 }
 
 fn ruled_from_edges(
@@ -163,29 +185,42 @@ fn ruled_from_edges(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let edges = keys
         .iter()
-        .map(|key| decode_wire_ref(key, "ruledSurface.edgeRefs"));
-    let recipe = RuledSurfaceRecipe {
+        .map(|key| decode_wire_ref(key, "ruledSurface.edgeRefs"))
+        .collect::<Result<_, _>>()?;
+    let target_body = body_with_edges(doc, eval, keys)?;
+    let recipe = build_ruled_surface_recipe(target_body, edges, spec);
+    let def = RuledSurfaceDefinition::from_recipe(recipe)
+        .map_err(|cause| wire_err(KIND_RULED_SURFACE, cause))?;
+    Ok((
+        "RuledSurface".to_owned(),
+        PartFeatureDefinition::RuledSurface(Box::new(def)),
+    ))
+}
+
+fn build_ruled_surface_recipe(
+    target_body: Vec<u8>,
+    edges: Vec<Vec<u8>>,
+    spec: &RuledSpec,
+) -> RuledSurfaceRecipe {
+    let (ruled_type, vector) = match spec.ruling {
+        Ruling::Normal => (RuledSurfaceType::Normal, None),
+        Ruling::Tangent => (RuledSurfaceType::Tangent, None),
+        Ruling::Along(d) => (
+            RuledSurfaceType::Sweep,
+            Some(RuledSurfaceVector::Direction(d)),
+        ),
+    };
+    RuledSurfaceRecipe {
         version: 1,
-        target_body: body_with_edges(doc, eval, keys)?,
-        edges: edges.collect::<Result<_, _>>()?,
-        ruled_type: match spec.ruling {
-            Ruling::Normal => RuledSurfaceType::Normal,
-            Ruling::Tangent => RuledSurfaceType::Tangent,
-            Ruling::Along(_) => RuledSurfaceType::Sweep,
-        },
+        target_body,
+        edges,
+        ruled_type,
         distance: spec.distance,
         angle_deg: spec.draft_deg,
         flip: spec.flip,
         automatic_edge_chain: false,
-        vector: match spec.ruling {
-            Ruling::Along(direction) => Some(RuledSurfaceVector::Direction(direction)),
-            _ => None,
-        },
-    };
-    let def = RuledSurfaceDefinition::from_recipe(recipe);
-    let def = def.map_err(|cause| wire_err(KIND_RULED_SURFACE, cause))?;
-    let name = "RuledSurface".to_owned();
-    Ok((name, PartFeatureDefinition::RuledSurface(Box::new(def))))
+        vector,
+    }
 }
 
 fn body_with_edges(
@@ -196,15 +231,18 @@ fn body_with_edges(
     let part = eval.evaluate(doc)?;
     let (scope, guid) = (part.scope(), part.document_guid());
     for body in part.evaluation().ordered_bodies() {
-        let own = body.edge_reference_keys(scope, guid);
-        let own = own.map_err(|cause| wire_err(KIND_RULED_SURFACE, cause))?;
-        let own: Vec<String> = own.iter().map(|key| hex_key(key)).collect();
-        let has = |key: &String| own.iter().any(|own| own.eq_ignore_ascii_case(key));
-        if keys.iter().all(has) {
-            let key = body.body_reference_key(scope, guid);
-            return key
-                .map(|key| key.to_vec())
-                .map_err(|cause| wire_err(KIND_RULED_SURFACE, cause));
+        let own = body
+            .edge_reference_keys(scope, guid)
+            .map_err(|c| wire_err(KIND_RULED_SURFACE, c))?;
+        let own_hex: Vec<String> = own.iter().map(|k| hex_key(k)).collect();
+        if keys
+            .iter()
+            .all(|k| own_hex.iter().any(|o| o.eq_ignore_ascii_case(k)))
+        {
+            return body
+                .body_reference_key(scope, guid)
+                .map(|k| k.to_vec())
+                .map_err(|c| wire_err(KIND_RULED_SURFACE, c));
         }
     }
     Err(wire_err(

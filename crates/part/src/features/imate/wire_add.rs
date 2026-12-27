@@ -85,21 +85,20 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> AddedFeature {
     let relation = named_arg(v, "type", TYPES, KIND_IMATE)?;
-    let face = v.get("faceRef").and_then(Value::as_str);
-    let entity = decode_wire_ref(face.unwrap_or_default(), "iMate faceRef")?;
-    let sized = sized_recipe(doc, v, relation)?;
+    let face = v.get("faceRef").and_then(Value::as_str).unwrap_or_default();
+    let entity = decode_wire_ref(face, "iMate faceRef")?;
     let mut recipe = IMateRecipe {
         solution: solution(v, relation)?,
         matching_list: matching_list(v)?,
         entity,
-        ..sized
+        ..sized_recipe(doc, v, relation)?
     };
     recipe.body = owner_body_for_face(&eval.evaluate(doc)?, &recipe.entity, "iMate faceRef")?;
-    let imate =
-        IMateDefinition::from_recipe(recipe).map_err(|cause| wire_err(KIND_IMATE, cause))?;
-    let definition = PartFeatureDefinition::IMate(Box::new(imate));
-    // The next number follows: "iMate:1", as an assembly shows and matches the names.
-    Ok((json_name(v, "iMate:"), definition))
+    let imate = IMateDefinition::from_recipe(recipe).map_err(|c| wire_err(KIND_IMATE, c))?;
+    Ok((
+        json_name(v, "iMate:"),
+        PartFeatureDefinition::IMate(Box::new(imate)),
+    ))
 }
 
 /// A recipe with the one size of the relation and with its limits.
@@ -109,11 +108,16 @@ fn sized_recipe(
     relation: Relation,
 ) -> Result<IMateRecipe, DomainError> {
     let size = relation.size();
-    let mut others = vec!["offset", "angle", "ratio"];
-    others.retain(|key| *key != size);
+    let others: Vec<_> = ["offset", "angle", "ratio"]
+        .into_iter()
+        .filter(|k| *k != size)
+        .collect();
     require_unused(v, &others, KIND_IMATE)?;
-    let read = |key| sized_text(doc, v, key, size);
-    let [value, maximum, minimum] = [read(size)?, read("maximum")?, read("minimum")?];
+    let [value, maximum, minimum] = [
+        sized_text(doc, v, size, size)?,
+        sized_text(doc, v, "maximum", size)?,
+        sized_text(doc, v, "minimum", size)?,
+    ];
     let mut recipe = IMateRecipe {
         max_limit_enabled: !maximum.is_empty(),
         max_limit: maximum,
@@ -121,12 +125,16 @@ fn sized_recipe(
         min_limit: minimum,
         ..empty_recipe(relation)
     };
+    set_relation_size(&mut recipe, size, value);
+    Ok(recipe)
+}
+
+fn set_relation_size(recipe: &mut IMateRecipe, size: &str, value: String) {
     match size {
         "angle" => recipe.angle = value,
         "ratio" => recipe.ratio = value,
         _ => recipe.offset = value,
     }
-    Ok(recipe)
 }
 
 fn empty_recipe(relation: Relation) -> IMateRecipe {
@@ -136,11 +144,21 @@ fn empty_recipe(relation: Relation) -> IMateRecipe {
     };
     IMateRecipe {
         version: 1,
-        body: Vec::new(),
-        entity: Vec::new(),
         category,
         assembly_type,
         motion_type,
+        ..default_imate_recipe()
+    }
+}
+
+fn default_imate_recipe() -> IMateRecipe {
+    IMateRecipe {
+        version: 1,
+        body: Vec::new(),
+        entity: Vec::new(),
+        category: IMateCategory::Assembly,
+        assembly_type: Assembly::default(),
+        motion_type: Motion::default(),
         solution: IMateSolution::default(),
         offset: String::new(),
         angle: String::new(),
@@ -170,21 +188,15 @@ fn sized_text(doc: &PartDocument, v: &Value, key: &str, size: &str) -> Result<St
     if text.is_empty() {
         return Ok(String::new());
     }
-    let subject = format!("{KIND_IMATE} {key} {text:?}");
-    let is_size = match size {
-        "angle" => datum_angle(doc, v, key).is_ok(),
-        "ratio" => text.parse::<f64>().is_ok_and(f64::is_finite),
-        _ => datum_length(doc, v, key).is_ok(),
+    let (is_size, expected) = match size {
+        "angle" => (datum_angle(doc, v, key).is_ok(), "an angle"),
+        "ratio" => (text.parse::<f64>().is_ok_and(f64::is_finite), "a number"),
+        _ => (datum_length(doc, v, key).is_ok(), "a length"),
     };
-    let expected = match size {
-        "angle" => "an angle",
-        "ratio" => "a number",
-        _ => "a length",
-    };
-    match is_size {
-        true => Ok(text.to_owned()),
-        false => Err(wire_err(subject, expected)),
+    if !is_size {
+        return Err(wire_err(format!("{KIND_IMATE} {key} {text:?}"), expected));
     }
+    Ok(text.to_owned())
 }
 
 fn matching_list(v: &Value) -> Result<Vec<String>, DomainError> {
