@@ -8,6 +8,7 @@ use martensite_tkmath::{
 };
 use martensite_tkmesh::brep_mesh::{BRepMeshDiscretRoot, BRepMeshIncrementalMesh};
 use martensite_tktopalgo::{brep_bnd_lib::BRepBndLib, brep_lib::BRepLibToolTriangulatedShape};
+mod retry;
 /// Relative chord-error floor as a fraction of bounding-box diagonal for large-scale display models.
 /// Preserves `DISPLAY_MESH.chord_error` (0.002) for small parts (diagonal <= 4 units) while preventing
 /// multi-million-triangle blowups on multi-metre surfacing models.
@@ -181,21 +182,21 @@ fn has_compatible_triangulation(shape: &Shape, max_deflection: f64) -> bool {
     any_face
 }
 fn mesh_shape(shape: &Shape, options: PrismMeshOptions) -> Result<(), String> {
-    let effective = effective_mesh_options(shape, options);
+    run_mesher(shape, effective_mesh_options(shape, options))
+        .map_err(|cause| format!("prism mesh {options:?}: {cause}"))
+}
+fn run_mesher(shape: &Shape, options: PrismMeshOptions) -> Result<(), String> {
     let parallel = crate::kernel::checked_shape::kernel_parallel_enabled();
-    let mesher = BRepMeshIncrementalMesh::with_shape(
-        shape,
-        effective.chord_error,
-        false,
-        effective.angular_error,
-        parallel,
-    )
-    .map_err(|error| {
-        format!("prism mesh {options:?}: expected completed kernel meshing: {error}")
-    })?;
+    let PrismMeshOptions {
+        chord_error,
+        angular_error,
+    } = options;
+    let mesher =
+        BRepMeshIncrementalMesh::with_shape(shape, chord_error, false, angular_error, parallel)
+            .map_err(|error| format!("expected completed kernel meshing: {error}"))?;
     if !mesher.is_done() || mesher.get_status_flags() != 0 {
         return Err(format!(
-            "prism mesh done={}, flags={}: expected completed meshing without defects",
+            "done={}, flags={}: expected completed meshing without defects",
             mesher.is_done(),
             mesher.get_status_flags()
         ));
@@ -342,7 +343,7 @@ pub(super) fn named_face_display_triangles(
             copied.push(mapped.first().expect("one verified face").clone());
         }
         owned_copy = copier.shape().map_err(|cause| cause.to_string())?.clone();
-        mesh_shape(&owned_copy, options)?;
+        retry::mesh_for_display(&owned_copy, options)?;
         (&owned_copy, copied)
     };
     let body_faces = snapshot::BodyFaceIndex::new(shape)?;
@@ -363,7 +364,12 @@ pub(super) fn named_face_display_triangles(
                 "named display face {index}: expected a unique face identity"
             ));
         }
-        result.push(face_display_triangles(&face, "named display face")?);
+        // A face that the mesher refuses has no triangles, and the other faces are shown.
+        result.push(if retry::has_triangles(&face) {
+            face_display_triangles(&face, "named display face")?
+        } else {
+            Vec::new()
+        });
     }
     Ok(result)
 }
