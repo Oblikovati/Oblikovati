@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Files of certified shapes. STEP and IGES carry the exact B-rep; STL, OBJ, PLY, and 3MF are
-//! tessellated.
+//! Files of certified shapes. STEP and IGES carry the exact B-rep; STL, OBJ, PLY, 3MF, and glTF
+//! are tessellated.
 use super::{checked_shape::kernel_parallel_enabled, kernel_messages::report_only_warnings};
 use exchange_document::exchange_document;
 use martensite_tkbrep::{
@@ -67,6 +67,11 @@ pub enum ExportFormat {
     ThreeMf {
         limits: FacetLimits,
     },
+    /// `binary` writes a `.glb` container; without it, `.gltf` JSON with an embedded data URI.
+    Gltf {
+        binary: bool,
+        limits: FacetLimits,
+    },
 }
 
 /// The complete contents of one exported file; the triangle count of an exact format is zero.
@@ -110,6 +115,7 @@ pub(crate) fn encode_model(
         ExportFormat::Obj { .. } => mesh_files::encode_obj(document),
         ExportFormat::Ply { .. } => mesh_files::encode_ply(document),
         ExportFormat::ThreeMf { .. } => mesh_files::encode_3mf(document),
+        ExportFormat::Gltf { binary, .. } => mesh_files::encode_gltf(document, binary),
         _ => encode_stl(
             &exchange.shape,
             matches!(format, ExportFormat::Stl { ascii: true, .. }),
@@ -128,7 +134,8 @@ impl ExportFormat {
             Self::Stl { limits, .. }
             | Self::Obj { limits }
             | Self::Ply { limits }
-            | Self::ThreeMf { limits } => Some(limits),
+            | Self::ThreeMf { limits }
+            | Self::Gltf { limits, .. } => Some(limits),
         }
     }
 }

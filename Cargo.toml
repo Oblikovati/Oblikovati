@@ -16,6 +16,7 @@ martensite-render-core = { git = "https://github.com/Oblikovati/Martensite", rev
 martensite-tkbo = { git = "https://github.com/Oblikovati/Martensite", rev = "4f85830cb276d5e2bef35b0cffd336ac05d60b21", version = "=0.10.1" }
 martensite-tkbrep = { git = "https://github.com/Oblikovati/Martensite", rev = "4f85830cb276d5e2bef35b0cffd336ac05d60b21", version = "=0.5.0" }
 martensite-tkde3mf = { git = "https://github.com/Oblikovati/Martensite", rev = "4f85830cb276d5e2bef35b0cffd336ac05d60b21", version = "=0.2.0" }
+martensite-tkdegltf = { git = "https://github.com/Oblikovati/Martensite", rev = "4f85830cb276d5e2bef35b0cffd336ac05d60b21", version = "=0.1.0" }
 martensite-tkdeiges = { git = "https://github.com/Oblikovati/Martensite", rev = "4f85830cb276d5e2bef35b0cffd336ac05d60b21", version = "=0.15.0" }
 martensite-tkdeobj = { git = "https://github.com/Oblikovati/Martensite", rev = "4f85830cb276d5e2bef35b0cffd336ac05d60b21", version = "=0.15.0" }
 martensite-tkdeply = { git = "https://github.com/Oblikovati/Martensite", rev = "4f85830cb276d5e2bef35b0cffd336ac05d60b21", version = "=0.15.0" }

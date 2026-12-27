@@ -148,6 +148,13 @@ fn translator_options_change_the_written_file() {
         .map(|n| n.parse::<f64>().unwrap())
         .fold(0.0, f64::max);
     assert_eq!(largest, 20.0, "2 cm is 20 mm");
+    let (gltf_json, reply) = encode("gltf", &[]);
+    assert_eq!(reply.triangle_count, 12);
+    let gltf: Value = serde_json::from_slice(&gltf_json).unwrap();
+    assert_eq!(gltf["asset"]["version"], "2.0");
+    let (gltf_bin, reply) = encode("gltf", &[("encoding", "binary")]);
+    assert_eq!(reply.triangle_count, 12);
+    assert!(gltf_bin.starts_with(b"glTF"));
 }
 
 #[test]
@@ -157,7 +164,8 @@ fn unsupported_requests_name_the_wrong_value() {
         let error = part.export_bodies(request, "Export").unwrap_err();
         error.to_string()
     };
-    assert!(refuse(&request("gltf", &[], &[])).contains("gltf"));
+    assert!(refuse(&request("dxf", &[], &[])).contains("dxf"));
+    assert!(refuse(&request("gltf", &[("encoding", "ascii")], &[])).contains("ascii"));
     assert!(refuse(&request("obj", &[("encoding", "ascii")], &[])).contains("encoding"));
     assert!(refuse(&request("step", &[("unit", "in")], &[])).contains("unit"));
     assert!(refuse(&request("iges", &[("representation", "mesh")], &[])).contains("mesh"));

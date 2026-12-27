@@ -1960,6 +1960,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "martensite-tkdegltf"
+version = "0.1.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=4f85830cb276d5e2bef35b0cffd336ac05d60b21#4f85830cb276d5e2bef35b0cffd336ac05d60b21"
+dependencies = [
+ "martensite-tkbrep",
+ "martensite-tkde",
+ "martensite-tkernel",
+ "martensite-tklcaf",
+ "martensite-tkmath",
+ "martensite-tkrwmesh",
+ "martensite-tkxcaf",
+ "serde_json",
+]
+
+[[package]]
 name = "martensite-tkdeiges"
 version = "0.15.0"
 source = "git+https://github.com/Oblikovati/Martensite?rev=4f85830cb276d5e2bef35b0cffd336ac05d60b21#4f85830cb276d5e2bef35b0cffd336ac05d60b21"
@@ -3150,6 +3165,7 @@ dependencies = [
  "martensite-tkbo",
  "martensite-tkbrep",
  "martensite-tkde3mf",
+ "martensite-tkdegltf",
  "martensite-tkdeiges",
  "martensite-tkdeobj",
  "martensite-tkdeply",
