@@ -2,6 +2,7 @@
 //! Workspace layout & viewport helpers delegating shared operations to
 //! [`crate::steps::shell::shared`].
 
+pub(crate) use crate::steps::shell::live_controls;
 pub(crate) use crate::steps::shell::shared::{
     assert_a11y_active, assert_camera_valid, assert_table_in_a11y, click_control, ensure_live_part,
     open_fixture_live as open_fixture, right_click_control, tap_live_key,
@@ -119,6 +120,46 @@ pub(crate) fn set_view_orientation(world: &BddWorld, orientation: ViewOrientatio
             fit: true,
         })
         .expect("view.setOrientation should succeed");
+}
+
+/// Right-click the ViewCube above (or below) the Navigation Bar to open its context menu.
+pub(crate) fn open_orientation_menu(world: &mut BddWorld) {
+    let nav = live_controls::await_control(world, "button", "Navigation Wheel");
+    let [bx, by, bw, _bh] = nav.bounds.expect("Navigation Wheel bounds");
+    let cx = bx + bw / 2;
+    let pos = if by > 240 {
+        [cx, by - 55]
+    } else {
+        [cx, by + 220]
+    };
+    world
+        .right_click_at(pos)
+        .expect("right-click orientation control");
+    let _ = live_controls::await_menu_row(world, "Options");
+}
+
+pub(crate) fn open_orientation_options(world: &mut BddWorld) {
+    if live_controls::control(world, "list item", "On-screen Position").is_ok() {
+        return;
+    }
+    open_orientation_menu(world);
+    live_controls::click_menu_row(world, "Options");
+    let _ = live_controls::await_control(world, "list item", "On-screen Position");
+}
+
+pub(crate) fn choose_orientation_combo(world: &mut BddWorld, combo: &str, item: &str) {
+    live_controls::click(world, "list item", combo);
+    live_controls::click_menu_row(world, item);
+}
+
+pub(crate) fn confirm_orientation_options(world: &mut BddWorld) {
+    live_controls::click(world, "button", "OK");
+    live_controls::await_absent(world, "list item", "On-screen Position");
+}
+
+pub(crate) fn cancel_orientation_options(world: &mut BddWorld) {
+    live_controls::click(world, "button", "Cancel");
+    live_controls::await_absent(world, "list item", "On-screen Position");
 }
 
 pub(crate) fn orientation_from_text(text: &str) -> ViewOrientationTypeEnum {

@@ -9,7 +9,7 @@ use cucumber::{given, then, when};
 #[when("I confirm the options")]
 #[when("the user confirms the options")]
 fn when_behaviour_confirm_options(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    confirm_orientation_options(world);
 }
 
 #[then("the compass is visible around the orientation control")]
@@ -38,7 +38,7 @@ fn then_behaviour_ninety_shown(world: &mut BddWorld) {
 #[when("I change the north angle to 0 degrees and confirm")]
 #[when("the user changes the north angle to 0 degrees and confirms")]
 fn when_behaviour_change_to_zero(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    confirm_orientation_options(world);
 }
 
 #[then("the compass north indicator appears above the Top face")]
@@ -50,7 +50,9 @@ fn then_behaviour_north_above(world: &mut BddWorld) {
 #[when("I disable the compass in the orientation control options and confirm")]
 #[when("the user disables the compass in the orientation control options and confirms")]
 fn when_behaviour_disable_compass(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    open_orientation_options(world);
+    live_controls::click(world, "check box", "Show the compass");
+    confirm_orientation_options(world);
 }
 
 #[then("the compass is hidden and the block remains visible")]
