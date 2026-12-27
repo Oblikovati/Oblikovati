@@ -7,6 +7,10 @@ use crate::{GuiFrameActivity, GuiInputCapture};
 #[path = "feature_actions.rs"]
 pub(super) mod feature_actions;
 
+type ViewScale = ([f32; 2], [u32; 2]);
+type Actions = Vec<GuiShellAction>;
+type FrameOutputIo = (crate::GuiFrame, GuiInputCapture, GuiFrameActivity);
+
 impl GuiFrameEngine {
     pub(super) fn draw_controls(
         &mut self,
@@ -17,7 +21,9 @@ impl GuiFrameEngine {
         let accessible_capture = crate::accessibility::begin_frame_capture();
         let stage = self.frame_stage(request, actions);
         let drawn = stage.draw(&start, declarative_ctx)?;
-        self.known_documents.clone_from(&request.commands.documents);
+        self.frame_state
+            .known_documents
+            .clone_from(&request.commands.documents);
         self.known_document_type = request.commands.document_type;
         self.finish_frame(request, accessible_capture, drawn)
     }
@@ -33,56 +39,40 @@ impl GuiFrameEngine {
         let keys = self.prepare_control_inputs(request);
         self.sync_tool_visibility(commands);
         let was_open = self.workspace.tool_visibility;
-        let mut actions = std::mem::take(&mut self.requested_actions);
-        self.prepare_dock_owners(commands, &mut actions);
-        let pointer = workspace_layout::workspace_pointer(&self.context, request);
-        crate::widget_abi::prepare_dock_hit_test(pointer);
-        Ok((
-            FrameStart {
-                seed_asset_dock,
-                keys,
-                was_open,
-            },
-            actions,
-        ))
+        let actions = self.take_frame_actions(request);
+        let start = FrameStart {
+            seed_asset_dock,
+            keys,
+            was_open,
+        };
+        Ok((start, actions))
     }
 
-    /// Lend each part of the engine to the stages. The list is long because the parts are.
-    fn frame_stage<'a>(
-        &'a mut self,
-        request: &'a GuiFrameRequest,
-        actions: Vec<GuiShellAction>,
-    ) -> FrameStage<'a> {
+    fn take_frame_actions(&mut self, request: &GuiFrameRequest) -> Vec<GuiShellAction> {
+        let mut actions = std::mem::take(&mut self.frame_state.requested_actions);
+        self.prepare_dock_owners(&request.commands, &mut actions);
+        let pointer = workspace_layout::workspace_pointer(&self.context, request);
+        crate::widget_abi::prepare_dock_hit_test(pointer);
+        actions
+    }
+
+    /// Lend each part of the engine to the stages.
+    fn frame_stage<'a>(&'a mut self, req: &'a GuiFrameRequest, acts: Actions) -> FrameStage<'a> {
         FrameStage {
             ui: self.context.frame(),
-            request,
-            actions,
+            request: req,
+            actions: acts,
             declarative_events: Vec::new(),
             icons: &self.icons.presentation,
-            dock_lifecycle: &mut self.dock_lifecycle,
             workspace: &mut self.workspace,
-            files: &mut self.document_files,
-            home: &mut self.home,
             ribbon: &mut self.ribbon,
             surfaces: &mut self.declarative,
             parameters: &mut self.parameter_editor,
-            theme_editor: &mut self.theme_editor,
-            preferences: &mut self.preferences,
             quick_access: &mut self.quick_access,
             command_search: &mut self.command_search,
-            plane_selection: &mut self.plane_selection,
-            selection_filter: &mut self.selection_filter,
-            history: &mut self.history_browser,
-            metadata: &mut self.metadata,
-            tabs: &mut self.document_tabs,
-            workspaces: &mut self.workspaces,
             orientation: &mut self.orientation,
-            dimension_editor: &mut self.dimension_value_editor,
-            window_frame: &mut self.window_frame_interaction,
-            accessible_focus: &mut self.accessible_focus,
-            selector_gesture: &mut self.selector_context_gesture,
-            extrusion_shortcut: &mut self.pending_extrusion_shortcut,
-            popup_was_open: &mut self.popup_was_open,
+            panels: &mut self.panels,
+            state: &mut self.frame_state,
         }
     }
 
@@ -94,43 +84,50 @@ impl GuiFrameEngine {
         drawn: DrawnFrame,
     ) -> Result<GuiFrameOutput, String> {
         let scale = request.layout_scale();
-        let prompt = self.document_files.close_prompt_semantics();
+        let prompt = self.panels.document_files.close_prompt_semantics();
         let draws = self.capture_controls(request.extent)?;
         let widgets = collect_frame_widgets(request, accessible_capture, &drawn, scale);
-        let more = drawn.cancelled_pick || self.workspace_needs_frame(drawn.home_was_active);
-        let flags = [drawn.popup_open, drawn.docks_changed, more];
-        let over = (self.dimension_value_editor.over_label, false, false);
-        let input = self.finalize_frame_activity(request, flags, over)?;
-        let mut output = self.frame_output(request, (draws, input), drawn);
+        let input = self.finish_frame_input(request, &drawn)?;
+        let mut output =
+            self.frame_output((scale, request.extent), (draws, input.0, input.1), drawn);
         output.close_prompt = super::close_prompt_scale::scale_optional(prompt, scale);
         output.accessible_widgets = widgets;
         Ok(output)
     }
 
-    fn frame_output(
-        &self,
+    fn finish_frame_input(
+        &mut self,
         request: &GuiFrameRequest,
-        (draws, (capture, activity)): (crate::GuiFrame, (GuiInputCapture, GuiFrameActivity)),
-        drawn: DrawnFrame,
-    ) -> GuiFrameOutput {
-        let (scale, extent) = (request.layout_scale(), request.extent);
+        drawn: &DrawnFrame,
+    ) -> Result<(GuiInputCapture, GuiFrameActivity), String> {
+        let more = drawn.cancelled_pick || self.workspace_needs_frame(drawn.home_was_active);
+        let flags = [drawn.popup_open, drawn.docks_changed, more];
+        let over = (
+            self.frame_state.dimension_value_editor.over_label,
+            false,
+            false,
+        );
+        self.finalize_frame_activity(request, flags, over)
+    }
+
+    fn frame_output(&self, v: ViewScale, io: FrameOutputIo, d: DrawnFrame) -> GuiFrameOutput {
         GuiFrameOutput {
-            window_action: drawn.window_action,
-            window_controls: drawn.window_controls,
+            window_action: d.window_action,
+            window_controls: d.window_controls,
             close_prompt: None,
             accessible_widgets: Vec::new(),
-            accessibility_popup_active: self.popup_was_open,
-            draws,
-            actions: drawn.actions,
-            declarative_events: drawn.declarative_events,
-            parameter_actions: drawn.parameter_actions,
-            sketch_marks: drawn.sketch_marks,
+            accessibility_popup_active: self.frame_state.popup_was_open,
+            draws: io.0,
+            actions: d.actions,
+            declarative_events: d.declarative_events,
+            parameter_actions: d.parameter_actions,
+            sketch_marks: d.sketch_marks,
             extrude_profile_target: None,
-            capture,
-            sketch_double_click: drawn.sketch_double_click,
-            activity,
-            document_area: drawn.area.framebuffer_region(scale, extent),
-            window_tiles: self.document_tabs.tiles.output(scale, extent),
+            capture: io.1,
+            sketch_double_click: d.sketch_double_click,
+            activity: io.2,
+            document_area: d.area.framebuffer_region(v.0, v.1),
+            window_tiles: self.panels.document_tabs.tiles.output(v.0, v.1),
         }
     }
 }

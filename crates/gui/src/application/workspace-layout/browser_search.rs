@@ -107,11 +107,7 @@ fn push_matching_branch(
     origin: bool,
 ) {
     let hit = match_start(branch, query).is_some();
-    let rows: Vec<_> = children
-        .iter()
-        .enumerate()
-        .filter(|(_, n)| hit || match_start(n, query).is_some())
-        .collect();
+    let rows = matching_children(children, query, hit);
     if !rows.is_empty() || hit {
         results.push(branch_result_row(branch, hit));
         results.extend(
@@ -119,6 +115,15 @@ fn push_matching_branch(
                 .map(|(i, t)| child_result_row(t, !hit, origin.then_some(i))),
         );
     }
+}
+
+fn matching_children<'a>(children: &[&'a str], query: &str, hit: bool) -> Vec<(usize, &'a str)> {
+    children
+        .iter()
+        .copied()
+        .enumerate()
+        .filter(|(_, n)| hit || match_start(n, query).is_some())
+        .collect()
 }
 
 fn branch_result_row(text: &str, hit: bool) -> ResultRow {

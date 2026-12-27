@@ -17,7 +17,7 @@ impl FrameStage<'_> {
     ) -> Result<(), String> {
         self.draw_home(front);
         self.draw_options();
-        self.dimension_editor.panel(
+        self.state.dimension_value_editor.panel(
             self.ui,
             self.request,
             dimension_positions,
@@ -31,25 +31,37 @@ impl FrameStage<'_> {
 
     fn draw_home(&mut self, front: WorkspaceArea) {
         let (ui, commands) = (self.ui, &self.request.commands);
-        self.home
+        self.panels
+            .home
             .panel(ui, commands, front, &mut self.actions, self.icons);
-        let requests = std::mem::take(&mut self.home.requests);
+        let requests = std::mem::take(&mut self.panels.home.requests);
         if requests.new_document {
-            self.files.request_new();
+            self.panels.document_files.request_new();
         }
         if requests.open_document {
-            self.files.request_open();
+            self.panels.document_files.request_open();
         }
         if let Some(path) = requests.file_properties {
-            self.tabs.menu.properties.request_file(&path);
+            self.panels
+                .document_tabs
+                .menu
+                .properties
+                .request_file(&path);
         }
     }
 
     fn draw_options(&mut self) {
         let (ui, commands, icons) = (self.ui, &self.request.commands, self.icons);
-        self.files.panel(ui, commands, &mut self.actions, icons);
-        self.preferences
-            .panel(ui, commands, &mut self.actions, self.home.active, icons);
+        self.panels
+            .document_files
+            .panel(ui, commands, &mut self.actions, icons);
+        self.panels.preferences.panel(
+            ui,
+            commands,
+            &mut self.actions,
+            self.panels.home.active,
+            icons,
+        );
         let interface = (&*self.quick_access, &*self.workspace);
         self.ribbon
             .customization_panel(ui, commands, &mut self.actions, interface, false);
@@ -57,11 +69,17 @@ impl FrameStage<'_> {
 
     fn take_document_keys(&mut self, keys: &FrameKeys) {
         let (ui, commands) = (self.ui, &self.request.commands);
-        crate::sketch_delete::key(ui, commands, self.home, self.workspace, &mut self.actions);
+        crate::sketch_delete::key(
+            ui,
+            commands,
+            &self.panels.home,
+            self.workspace,
+            &mut self.actions,
+        );
         crate::application::document_tabs::document_keys(
             ui,
             keys.switch_document,
-            self.home.active,
+            self.panels.home.active,
             commands,
             &mut self.actions,
         );
@@ -72,17 +90,19 @@ impl FrameStage<'_> {
 
     fn draw_document_properties(&mut self) -> Result<(), String> {
         let (ui, commands) = (self.ui, &self.request.commands);
-        if self.files.take_options_request() {
-            self.preferences.request();
+        if self.panels.document_files.take_options_request() {
+            self.panels.preferences.request();
         }
-        let properties = &mut self.tabs.menu.properties;
-        if self.files.take_properties_request()
+        let properties = &mut self.panels.document_tabs.menu.properties;
+        if self.panels.document_files.take_properties_request()
             && let Some(id) = commands.document
         {
             properties.request(commands, id);
         }
         properties.panel(ui, commands)?;
-        self.files.closing_panel(ui, commands, &mut self.actions);
+        self.panels
+            .document_files
+            .closing_panel(ui, commands, &mut self.actions);
         Ok(())
     }
 
@@ -90,11 +110,11 @@ impl FrameStage<'_> {
         let owners = DockTabOwners {
             workspace: self.workspace,
             parameters: self.parameters,
-            selection: self.selection_filter,
-            history: self.history,
+            selection: &mut self.panels.selection_filter,
+            history: &mut self.panels.history_browser,
         };
         let has_browser = self.request.commands.browser.is_some();
-        let area = (!self.home.active).then_some(front);
+        let area = (!self.panels.home.active).then_some(front);
         self.actions
             .extend(dock_tab_actions::draw(self.ui, has_browser, area, owners));
     }

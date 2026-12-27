@@ -87,22 +87,28 @@ fn filtered_picture(
     maximum: [f32; 2],
 ) -> GuiAtlas {
     let [width, height] = extent.map(|side| side as usize);
-    let [left, top] = minimum.map(|edge| edge as usize);
-    let (right, bottom) = (
-        (maximum[0] as usize).min(width),
-        (maximum[1] as usize).min(height),
-    );
-    let (cols, rows) = (
-        (right - left).min(MAX_EXTENT[0]),
-        (bottom - top).min(MAX_EXTENT[1]),
-    );
-    let x_taps = source_taps(left, right - left, cols);
-    let y_taps = source_taps(top, bottom - top, rows);
+    let (x_taps, y_taps) = crop_taps([width, height], minimum, maximum);
     let rgba = Arc::new(sample_filtered_rows(pixels, width, &x_taps, &y_taps));
     GuiAtlas {
-        extent: [cols as u32, rows as u32],
+        extent: [x_taps.len() as u32, y_taps.len() as u32],
         rgba,
     }
+}
+
+fn crop_taps(
+    [width, height]: [usize; 2],
+    minimum: [f32; 2],
+    maximum: [f32; 2],
+) -> (Vec<[usize; 2]>, Vec<[usize; 2]>) {
+    let [left, top] = minimum.map(|edge| edge as usize);
+    let right = (maximum[0] as usize).min(width);
+    let bottom = (maximum[1] as usize).min(height);
+    let cols = (right - left).min(MAX_EXTENT[0]);
+    let rows = (bottom - top).min(MAX_EXTENT[1]);
+    (
+        source_taps(left, right - left, cols),
+        source_taps(top, bottom - top, rows),
+    )
 }
 
 fn sample_filtered_rows(

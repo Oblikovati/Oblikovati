@@ -31,21 +31,27 @@ fn paint(ui: &Ui, checked: bool, partial: bool) {
         StyleColor::FrameBg
     };
     let draw = ui.get_window_draw_list();
-    draw.add_rect(min, max, ui.style_color(bg))
+    let (fill, border, mark) = (
+        ui.style_color(bg),
+        ui.style_color(StyleColor::Border),
+        ui.style_color(StyleColor::CheckMark),
+    );
+    paint_box(&draw, min, max, fill, border);
+    paint_mark(&draw, min.map(|e| e + HALF_BOX), mark, checked, partial);
+}
+
+fn paint_box(
+    draw: &imgui::DrawListMut<'_>,
+    min: [f32; 2],
+    max: [f32; 2],
+    bg: [f32; 4],
+    border: [f32; 4],
+) {
+    draw.add_rect(min, max, bg)
         .rounding(3.)
         .filled(true)
         .build();
-    draw.add_rect(min, max, ui.style_color(StyleColor::Border))
-        .rounding(3.)
-        .build();
-    let center = min.map(|edge| edge + HALF_BOX);
-    paint_mark(
-        &draw,
-        center,
-        ui.style_color(StyleColor::CheckMark),
-        checked,
-        partial,
-    );
+    draw.add_rect(min, max, border).rounding(3.).build();
 }
 
 fn paint_mark(

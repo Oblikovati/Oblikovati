@@ -88,10 +88,13 @@ fn clicking_panel_selector_again_closes_it_without_changing_visibility() {
     settle(&mut owner, &mut request);
     let before = owner.ribbon.display.hidden_panels.clone();
     click(&mut owner, &mut request, [1418., 45.]);
-    assert!(owner.popup_was_open, "expected the direct panel list");
+    assert!(
+        owner.frame_state.popup_was_open,
+        "expected the direct panel list"
+    );
     click(&mut owner, &mut request, [1418., 45.]);
     assert!(
-        !owner.popup_was_open,
+        !owner.frame_state.popup_was_open,
         "expected the direct panel list to close"
     );
     assert_eq!(owner.ribbon.display.hidden_panels, before);
@@ -120,7 +123,7 @@ fn home_and_end_keep_the_focused_panel_row() {
             "{key:?}: expected Create to remain focused"
         );
         assert!(
-            owner.popup_was_open,
+            owner.frame_state.popup_was_open,
             "{key:?}: expected selector to remain open"
         );
     }
@@ -140,7 +143,7 @@ fn keyboard_panel_round_trip(activate: GuiKey) {
             "hidden panels: {:?}",
             owner.ribbon.display.hidden_panels
         );
-        assert!(owner.popup_was_open);
+        assert!(owner.frame_state.popup_was_open);
     }
 }
 fn focus_create_in_panel_selector(owner: &mut GuiFrameEngine, request: &mut GuiFrameRequest) {
@@ -168,7 +171,7 @@ fn keyboard_wraps_from_first_to_last_panel() {
             .contains(&(RibbonTab::Model, RibbonPanel::PartPrint)),
         "expected the last panel to be hidden after wrapping focus"
     );
-    assert!(owner.popup_was_open);
+    assert!(owner.frame_state.popup_was_open);
 }
 fn press_key(owner: &mut GuiFrameEngine, request: &mut GuiFrameRequest, key: GuiKey) {
     for pressed in [true, false] {
@@ -185,10 +188,13 @@ fn direct_selector_round_trip(backing: f32) {
     let key = (RibbonTab::Model, RibbonPanel::Parameters);
     assert!(owner.ribbon.display.hidden_panels.contains(&key));
     click(&mut owner, &mut request, [1418. * backing, 45. * backing]);
-    assert!(owner.popup_was_open, "expected the direct panel list");
+    assert!(
+        owner.frame_state.popup_was_open,
+        "expected the direct panel list"
+    );
     toggle_parameter_twice(&mut owner, &mut request, backing);
     dismiss_selector(&mut owner, &mut request);
-    assert!(!owner.popup_was_open);
+    assert!(!owner.frame_state.popup_was_open);
     assert!(owner.ribbon.display.hidden_panels.contains(&key));
 }
 fn toggle_parameter_twice(owner: &mut GuiFrameEngine, request: &mut GuiFrameRequest, backing: f32) {
@@ -207,7 +213,10 @@ fn toggle_parameter_twice(owner: &mut GuiFrameEngine, request: &mut GuiFrameRequ
     for hidden in [false, true] {
         let released = click(owner, request, point);
         assert_eq!(owner.ribbon.display.hidden_panels.contains(&key), hidden);
-        assert!(owner.popup_was_open, "the panel list must stay open");
+        assert!(
+            owner.frame_state.popup_was_open,
+            "the panel list must stay open"
+        );
         require_parameter_icon_on_release(owner, &released, !hidden);
     }
 }

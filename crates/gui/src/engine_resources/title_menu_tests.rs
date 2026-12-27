@@ -53,7 +53,7 @@ fn titles(owner: &mut GuiFrameEngine, request: &GuiFrameRequest) -> Vec<(String,
 
 fn check_titles(tab: RibbonTab, authoring: GuiAuthoringContext) {
     let mut owner = GuiFrameEngine::new().unwrap();
-    owner.home.active = false;
+    owner.panels.home.active = false;
     let mut request = request(authoring);
     owner.ribbon.select_tab(tab);
     frames(&mut owner, &mut request, Vec::new());
@@ -86,7 +86,10 @@ fn close(owner: &mut GuiFrameEngine, request: &mut GuiFrameRequest) {
     };
     frames(owner, request, vec![button(true)]);
     frames(owner, request, vec![button(false)]);
-    assert!(!owner.popup_was_open, "expected the menu closed");
+    assert!(
+        !owner.frame_state.popup_was_open,
+        "expected the menu closed"
+    );
 }
 
 #[test]

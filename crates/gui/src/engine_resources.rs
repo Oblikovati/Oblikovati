@@ -12,10 +12,12 @@ impl GuiFrameRequest {
 impl GuiFrameEngine {
     pub(super) fn capture_controls(&mut self, extent: [u32; 2]) -> Result<crate::GuiFrame, String> {
         self.resources = self
+            .panels
             .document_tabs
             .previews
             .frame_resources(&self.resources)?;
         self.resources = self
+            .panels
             .document_tabs
             .tiles
             .frame_resources(self.resources.clone())?;
@@ -25,25 +27,32 @@ impl GuiFrameEngine {
     /// Show the view of a window that is behind the one in front, while the windows are tiled.
     /// Example: `engine.receive_window_picture(tile.window, picture)` after an offscreen render.
     pub fn receive_window_picture(&mut self, window: u64, picture: crate::GuiAtlas) {
-        self.document_tabs.tiles.receive_picture(window, picture);
+        self.panels
+            .document_tabs
+            .tiles
+            .receive_picture(window, picture);
     }
 
     /// Report whether the tab preview can use the next frame.
     /// Example: `engine.needs_frame_pixels()` before reading the composed surface.
     pub fn needs_frame_pixels(&self) -> bool {
-        self.document_tabs.previews.needs_frame_pixels()
+        self.panels.document_tabs.previews.needs_frame_pixels()
     }
 
     /// Report whether the displayed region needs a new sample of the composed frame.
     /// Example: `engine.needs_frame_pixels_at(view.completed_generations())`.
     pub fn needs_frame_pixels_at(&self, completed: Option<[u64; 4]>) -> bool {
-        self.document_tabs.previews.needs_frame_pixels_at(completed)
+        self.panels
+            .document_tabs
+            .previews
+            .needs_frame_pixels_at(completed)
     }
 
     /// Report whether presentation must read preview pixels immediately on this frame.
     /// Example: `engine.needs_immediate_preview_capture(view.completed_generations())`.
     pub fn needs_immediate_preview_capture(&self, completed: Option<[u64; 4]>) -> bool {
-        self.document_tabs
+        self.panels
+            .document_tabs
             .previews
             .needs_immediate_capture(completed)
     }
@@ -51,7 +60,8 @@ impl GuiFrameEngine {
     /// Record that the current frame presented lazily without reading back preview pixels.
     /// Example: `engine.note_presented_without_preview(view.completed_generations())`.
     pub fn note_presented_without_preview(&mut self, completed: Option<[u64; 4]>) {
-        self.document_tabs
+        self.panels
+            .document_tabs
             .previews
             .note_presented_without_preview(completed);
     }
@@ -59,7 +69,8 @@ impl GuiFrameEngine {
     /// Report whether `state` switches away from the currently shown front preview key.
     /// Example: `engine.front_preview_changes(&commands)` before stepping the GUI.
     pub fn front_preview_changes(&self, state: &GuiCommandState) -> bool {
-        self.document_tabs
+        self.panels
+            .document_tabs
             .previews
             .front_changes_for(state, self.home_in_front())
     }
@@ -76,9 +87,11 @@ impl GuiFrameEngine {
             capture.surface_generation,
             capture.overlay_generation,
         ];
-        self.document_tabs
-            .previews
-            .note_frame_at(capture.extent, &capture.rgba, Some(generations));
+        self.panels.document_tabs.previews.note_frame_at(
+            capture.extent,
+            &capture.rgba,
+            Some(generations),
+        );
     }
 
     /// Publish borrowed preview pixels from an accepted viewport frame.
@@ -89,7 +102,8 @@ impl GuiFrameEngine {
         generations: [u64; 4],
         pixels: oblikovati_viewport::ViewportPreviewPixels<'_>,
     ) {
-        self.document_tabs
+        self.panels
+            .document_tabs
             .previews
             .note_pixels_at(extent, pixels, Some(generations));
     }

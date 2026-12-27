@@ -36,9 +36,9 @@ impl FrameStage<'_> {
     ) -> Vec<crate::GuiParameterAction> {
         self.draw_tabs(areas.whole);
         self.draw_utility_panels();
-        let docks = (band_height, (!self.home.active).then_some(areas.whole));
+        let aux = (!self.panels.home.active).then_some(areas.whole);
         self.ribbon
-            .draw_aux_docks(self.ui, self.request, docks, &mut self.actions);
+            .draw_aux_docks(self.ui, self.request, (band_height, aux), &mut self.actions);
         let parameter_actions = self.parameters.panel(self.ui);
         self.draw_browser(areas.front, earlier.selector_gesture);
         self.draw_view_controls(areas.front);
@@ -48,13 +48,16 @@ impl FrameStage<'_> {
     }
 
     fn draw_tabs(&mut self, whole: WorkspaceArea) {
-        self.tabs.previews.synchronize(&self.request.commands);
-        self.tabs.panel(
+        self.panels
+            .document_tabs
+            .previews
+            .synchronize(&self.request.commands);
+        self.panels.document_tabs.panel(
             self.ui,
             self.request,
             self.workspace,
             (whole, self.icons),
-            self.home,
+            &mut self.panels.home,
             &mut self.actions,
         );
     }
@@ -62,9 +65,13 @@ impl FrameStage<'_> {
     fn draw_utility_panels(&mut self) {
         let opened = self.take_utility_requests();
         let (ui, commands) = (self.ui, &self.request.commands);
-        self.metadata.panel(ui, commands, &mut self.actions);
-        self.selection_filter.draw(ui, commands, &mut self.actions);
-        self.history.draw(ui, commands, &mut self.actions);
+        self.panels.metadata.panel(ui, commands, &mut self.actions);
+        self.panels
+            .selection_filter
+            .draw(ui, commands, &mut self.actions);
+        self.panels
+            .history_browser
+            .draw(ui, commands, &mut self.actions);
         if let Some(window) = opened {
             self.surfaces.operation_dialogs.open(window);
         }
@@ -79,9 +86,11 @@ impl FrameStage<'_> {
                     opened = Some(OperationWindow::InferenceScope);
                 }
                 GuiShellAction::OpenPreciseInput => opened = Some(OperationWindow::PreciseInput),
-                GuiShellAction::OpenIProperties => self.metadata.open(&self.request.commands),
-                GuiShellAction::OpenHistoryBrowser => self.history.open(),
-                GuiShellAction::OpenSelectionFilter => self.selection_filter.open(),
+                GuiShellAction::OpenIProperties => {
+                    self.panels.metadata.open(&self.request.commands)
+                }
+                GuiShellAction::OpenHistoryBrowser => self.panels.history_browser.open(),
+                GuiShellAction::OpenSelectionFilter => self.panels.selection_filter.open(),
                 _ => return true,
             }
             false
@@ -103,7 +112,7 @@ impl FrameStage<'_> {
     }
 
     fn draw_view_controls(&mut self, front: WorkspaceArea) {
-        if self.home.active {
+        if self.panels.home.active {
             return self.orientation.set_suspended(true);
         }
         if let Some(zoom) = self.ribbon.customization.pending_zoom.take() {
@@ -121,19 +130,30 @@ impl FrameStage<'_> {
 
     fn draw_document_windows(&mut self, front: WorkspaceArea) {
         let (ui, commands) = (self.ui, &self.request.commands);
-        if !self.home.active {
-            let detached = self.tabs.is_detached(commands.document);
-            self.workspaces
+        let panels = &mut self.panels;
+        if !panels.home.active {
+            let detached = panels.document_tabs.is_detached(commands.document);
+            self.state
+                .workspaces
                 .panel(ui, commands, front, detached, &mut self.actions);
         }
-        self.tabs.tiles.panel(ui, commands, &mut self.actions);
-        self.plane_selection
-            .take_browser_choice(self.workspace, &mut self.actions);
-        let scale = self.request.layout_scale();
-        self.plane_selection
-            .panel(ui, commands, scale, front, &mut self.actions);
-        self.tabs.previews.showing = self.picture_of_front(front);
-        self.tabs.previews.showing_document = commands.document.filter(|_| !self.home.active);
+        panels
+            .document_tabs
+            .tiles
+            .panel(ui, commands, &mut self.actions);
+        self.draw_plane_selection_and_preview(front);
+    }
+
+    fn draw_plane_selection_and_preview(&mut self, front: WorkspaceArea) {
+        let (ui, commands, scale) = (self.ui, &self.request.commands, self.request.layout_scale());
+        let ps = &mut self.panels.plane_selection;
+        ps.take_browser_choice(self.workspace, &mut self.actions);
+        ps.panel(ui, commands, scale, front, &mut self.actions);
+        let showing = self.picture_of_front(front);
+        let doc = commands.document.filter(|_| !self.panels.home.active);
+        let previews = &mut self.panels.document_tabs.previews;
+        previews.showing = showing;
+        previews.showing_document = doc;
     }
 
     /// What the workspace shows, and where in window pixels, for the picture kept for its tab.
@@ -143,11 +163,11 @@ impl FrameStage<'_> {
             [area.left * x, area.top * y],
             [area.right * x, area.bottom * y],
         ];
-        front_key(&self.request.commands, self.home.active).map(|key| (key, bounds))
+        front_key(&self.request.commands, self.panels.home.active).map(|key| (key, bounds))
     }
 
     fn draw_viewport_tools(&mut self, front: WorkspaceArea) {
-        if self.home.active {
+        if self.panels.home.active {
             return;
         }
         let (ui, request, actions) = (self.ui, self.request, &mut self.actions);

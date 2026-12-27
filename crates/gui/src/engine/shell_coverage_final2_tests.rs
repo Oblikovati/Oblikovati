@@ -233,7 +233,7 @@ fn commands_enabled_covers_part_assembly_and_sketch_variants() {
 #[test]
 fn customize_and_ribbon_display_placements_render() {
     let mut engine = GuiFrameEngine::new().expect("engine");
-    engine.home.active = false;
+    engine.panels.home.active = false;
     let state = rich_part_state();
 
     engine.ribbon.customization.open(RibbonTab::Model);
@@ -270,7 +270,7 @@ fn customize_and_ribbon_display_placements_render() {
 #[test]
 fn template_chooser_command_window_and_parameters_render() {
     let mut engine = GuiFrameEngine::new().expect("engine");
-    engine.home.active = false;
+    engine.panels.home.active = false;
     let mut state = rich_part_state();
     state.project_templates = std::sync::Arc::from([GuiProjectTemplate {
         title: "ISO A3 Drawing".into(),
@@ -288,7 +288,7 @@ fn template_chooser_command_window_and_parameters_render() {
         .map(std::sync::Arc::new),
     }]);
 
-    engine.document_files.request_new();
+    engine.panels.document_files.request_new();
     let _ = engine
         .frame(&frame_req(state.clone(), Vec::new()))
         .expect("new modal 1");

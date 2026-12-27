@@ -10,7 +10,7 @@ impl GuiFrameEngine {
         prepare_frame_inputs(
             &mut self.context,
             request,
-            &mut self.modifiers_held,
+            &mut self.frame_state.modifiers_held,
             self.ribbon.display.retain_appearance_on_escape()
                 && request.commands.authoring == crate::GuiAuthoringContext::Sketch,
         )

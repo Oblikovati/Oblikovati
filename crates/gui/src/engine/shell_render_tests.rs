@@ -229,10 +229,10 @@ fn ribbon_customization_and_application_options_render_headlessly() {
         Some(oblikovati_command_core::SketchApplicationOptions::default());
 
     engine.ribbon.customization.open(RibbonTab::Model);
-    engine.preferences.request();
+    engine.panels.preferences.request();
     engine.command_window_mut().set_open(true);
-    engine.history_browser.open();
-    engine.selection_filter.open();
+    engine.panels.history_browser.open();
+    engine.panels.selection_filter.open();
     engine.parameter_editor.set_open(true);
     engine.workspace.tool_visibility.history = true;
     engine.workspace.tool_visibility.selection_filter = true;

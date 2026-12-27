@@ -20,23 +20,26 @@ pub(crate) fn status_bar(
     tool_prompt: Option<&str>,
     update_badge: Option<&str>,
 ) -> bool {
-    let mut clicked = false;
     let [width, height] = ui.io().display_size;
     let _colors = push_status_colors(ui, request.commands.theme.as_ref());
     let _min = crate::widget_abi::window_min_size(ui, [1., 1.]);
-    let pos = [0., height - STATUS_BAR_HEIGHT];
-    crate::widget_abi::window_geometry(
-        ui,
-        pos,
-        [width, STATUS_BAR_HEIGHT],
-        imgui::Condition::Always,
-    );
+    let rect = ([0., height - STATUS_BAR_HEIGHT], [width, STATUS_BAR_HEIGHT]);
+    crate::widget_abi::window_geometry(ui, rect.0, rect.1, imgui::Condition::Always);
+    let prompt = resolve_status_prompt(request, home, alias, tool_prompt);
+    draw_status_window(ui, request, home, (&prompt, update_badge), width)
+}
+
+fn draw_status_window(
+    ui: &Ui,
+    request: &GuiFrameRequest,
+    home: bool,
+    (prompt, update_badge): (&str, Option<&str>),
+    width: f32,
+) -> bool {
+    let mut clicked = false;
     ui.window("##status-bar")
         .flags(status_flags(update_badge.is_some()))
-        .build(|| {
-            let prompt = resolve_status_prompt(request, home, alias, tool_prompt);
-            clicked = draw_status_contents(ui, request, home, (&prompt, update_badge), width);
-        });
+        .build(|| clicked = draw_status_contents(ui, request, home, (prompt, update_badge), width));
     clicked
 }
 
@@ -136,11 +139,7 @@ fn build_telemetry_cells<'a>(
     commands: &'a crate::GuiCommandState,
     [coords, dof, sel, zoom]: [Option<&'a str>; 4],
 ) -> [(Option<&'a str>, CellTone); 6] {
-    let snap = commands
-        .active_sketch_plane
-        .and(commands.sketch_options.as_ref());
     let sel_tone = tone_if(commands.dimensions_needed == Some(0), CellTone::Success);
-    let snap_tone = tone_if(snap.is_some_and(|o| o.snap_to_grid), CellTone::Highlighted);
     let unit = commands
         .document_units
         .as_ref()
@@ -149,10 +148,18 @@ fn build_telemetry_cells<'a>(
         (coords, CellTone::Normal),
         (dof, CellTone::Normal),
         (sel, sel_tone),
-        (snap.map(|_| "Snap to Grid"), snap_tone),
+        snap_telemetry_cell(commands),
         (unit, CellTone::Normal),
         (zoom, CellTone::Normal),
     ]
+}
+
+fn snap_telemetry_cell(commands: &crate::GuiCommandState) -> (Option<&'static str>, CellTone) {
+    let snap = commands
+        .active_sketch_plane
+        .and(commands.sketch_options.as_ref());
+    let tone = tone_if(snap.is_some_and(|o| o.snap_to_grid), CellTone::Highlighted);
+    (snap.map(|_| "Snap to Grid"), tone)
 }
 
 fn tone_if(active: bool, tone: CellTone) -> CellTone {

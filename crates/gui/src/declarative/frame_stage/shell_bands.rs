@@ -10,14 +10,14 @@ use crate::{GuiAccessibleFocus, GuiAppearanceAction, GuiShellAction, ShellPanelK
 impl FrameStage<'_> {
     pub(super) fn open(&mut self) -> Result<EarlierState, String> {
         let (ui, request) = (self.ui, self.request);
-        close_menu_level(ui, request, *self.popup_was_open);
-        self.dock_lifecycle.reconcile_native_tabs(ui)?;
+        close_menu_level(ui, request, self.state.popup_was_open);
+        self.panels.dock_lifecycle.reconcile_native_tabs(ui)?;
         self.workspace
             .sync_origin_document(request.commands.document);
         self.workspace.draw_origin_items(ui, request);
-        self.files.home_in_front = self.home.active;
+        self.panels.document_files.home_in_front = self.panels.home.active;
         Ok(EarlierState {
-            home_active: self.home.active,
+            home_active: self.panels.home.active,
             selector_gesture: self.follow_selector_gesture(),
         })
     }
@@ -26,10 +26,10 @@ impl FrameStage<'_> {
     fn follow_selector_gesture(&mut self) -> bool {
         let right = imgui::MouseButton::Right;
         if self.ui.is_mouse_clicked(right) {
-            *self.selector_gesture = self.ribbon.display.selector_open;
+            self.state.selector_context_gesture = self.ribbon.display.selector_open;
         }
-        let gesture = *self.selector_gesture;
-        *self.selector_gesture &= self.ui.is_mouse_down(right);
+        let gesture = self.state.selector_context_gesture;
+        self.state.selector_context_gesture &= self.ui.is_mouse_down(right);
         gesture
     }
 
@@ -37,20 +37,20 @@ impl FrameStage<'_> {
     pub(super) fn draw_ribbon(&mut self, ctx: Option<&crate::DeclarativeFrameContext<'_>>) -> f32 {
         let catalog = ctx.map_or_else(|| self.surfaces.standalone_repl.catalog(), |c| c.catalog);
         let owners = crate::chrome::RibbonDrawOwners {
-            home_active: self.home.active,
+            home_active: self.panels.home.active,
             icons: self.icons,
             ribbon: self.ribbon,
             parameters: self.parameters,
-            files: self.files,
-            theme_editor: self.theme_editor,
-            preferences: self.preferences,
+            files: &mut self.panels.document_files,
+            theme_editor: &mut self.panels.theme_editor,
+            preferences: &mut self.panels.preferences,
             workspace: self.workspace,
             quick_access: self.quick_access,
             command_search: self.command_search,
             catalog,
             router: ctx.map(|c| c.router),
             declarative_events: &mut self.declarative_events,
-            plane_selection_active: self.plane_selection.active,
+            plane_selection_active: self.panels.plane_selection.active,
         };
         crate::chrome::ribbon_band(self.ui, self.request, owners, &mut self.actions)
     }
@@ -64,39 +64,39 @@ impl FrameStage<'_> {
         self.actions
             .extend(material.toggled(was_open.material, now.material));
         self.parameters.set_open(now.parameters);
-        self.selection_filter.set_open(now.selection_filter);
-        self.history.set_open(now.history);
+        self.panels.selection_filter.set_open(now.selection_filter);
+        self.panels.history_browser.set_open(now.history);
         self.surfaces.command_window.set_open(now.command_window);
     }
 
     pub(super) fn draw_window_frame(
         &mut self,
     ) -> (Option<crate::GuiWindowAction>, crate::GuiWindowControls) {
-        let focus = self.accessible_focus.take();
+        let focus = self.state.accessible_focus.take();
         if let Some(GuiAccessibleFocus::ClosePrompt(choice)) = focus {
-            self.files.focus_close_prompt(choice);
+            self.panels.document_files.focus_close_prompt(choice);
         }
         crate::window_frame::draw(
             self.ui,
             self.request,
             crate::chrome::application_bar_height(self.icons),
             &mut self.actions,
-            self.window_frame,
+            &mut self.state.window_frame_interaction,
             frame_focus(focus),
         )
     }
 
     /// The toolbar and the ribbon ask; the owners that can answer are other parts of the engine.
     pub(super) fn answer_quick_access(&mut self) {
-        if std::mem::take(self.extrusion_shortcut) {
+        if std::mem::take(&mut self.state.pending_extrusion_shortcut) {
             self.actions.push(GuiShellAction::OpenExtrude);
         }
         let requests = self.quick_access.take_requests();
         if requests.new_document {
-            self.files.request_new();
+            self.panels.document_files.request_new();
         }
         if requests.open_document {
-            self.files.request_open();
+            self.panels.document_files.request_open();
         }
         if requests.open_parameters {
             self.parameters.open(self.request.commands.document);
@@ -116,13 +116,13 @@ impl FrameStage<'_> {
     /// A plane that is already selected needs no choice.
     fn start_plane_choice(&mut self) {
         let selected = self.workspace.take_selected_origin_plane();
-        self.plane_selection.active = selected.is_none();
+        self.panels.plane_selection.active = selected.is_none();
         self.actions
             .extend(selected.map(GuiShellAction::StartSketchOn));
     }
 
     pub(super) fn draw_status(&mut self, home_was_active: bool) {
-        let workspaces = self.workspaces.status_prompt();
+        let workspaces = self.state.workspaces.status_prompt();
         let prompt = workspaces.or_else(|| self.parameters.status_prompt());
         let badge = self.surfaces.status_bar_update_badge();
         let badge_clicked = self.workspace.draw_status(
@@ -132,7 +132,7 @@ impl FrameStage<'_> {
             (self.surfaces.command_window.typed_alias(), prompt),
             badge.as_deref(),
         );
-        let menu = self.files.take_check_updates_request();
+        let menu = self.panels.document_files.take_check_updates_request();
         self.surfaces
             .handle_update_triggers(self.ui, menu, badge_clicked);
     }
@@ -146,9 +146,12 @@ impl FrameStage<'_> {
         let commands = &self.request.commands;
         self.workspace
             .sync_before_docking(commands, earlier.home_active);
-        self.dock_lifecycle.reconcile_native_tabs(self.ui)?;
+        self.panels.dock_lifecycle.reconcile_native_tabs(self.ui)?;
         let whole = self.draw_dock_root(band_height, seed_asset_dock);
-        let front = self.tabs.place_windows(whole, commands, self.home.active);
+        let front =
+            self.panels
+                .document_tabs
+                .place_windows(whole, commands, self.panels.home.active);
         Ok(FrameAreas { whole, front })
     }
 

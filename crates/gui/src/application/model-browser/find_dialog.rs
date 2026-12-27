@@ -361,19 +361,23 @@ impl FindDialog {
         browser: &GuiModelBrowser,
     ) -> Option<GuiShellAction> {
         let params: Vec<&str> = state.parameters.iter().map(|k| k.name.as_str()).collect();
-        let row = browser.sketches.iter().find(|r| {
-            let facts = FindRow {
-                name: &r.name,
-                parameters: params.clone(),
-                ..Default::default()
-            };
-            row_meets(&self.criteria, &facts, self.match_case)
-        })?;
+        let row = browser
+            .sketches
+            .iter()
+            .find(|r| self.sketch_matches(&r.name, &params))?;
         Some(GuiShellAction::SelectBrowserSketch {
             document,
             sketch: row.id,
             toggle: false,
         })
+    }
+    fn sketch_matches(&self, name: &str, params: &[&str]) -> bool {
+        let facts = FindRow {
+            name,
+            parameters: params.to_vec(),
+            ..Default::default()
+        };
+        row_meets(&self.criteria, &facts, self.match_case)
     }
     fn prompts(&mut self, ui: &Ui) {
         if let Some(title) = self.opening_prompt.take() {

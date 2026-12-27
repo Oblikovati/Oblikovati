@@ -42,16 +42,12 @@ impl QuickAccessToolbar {
         }
     }
 
-    fn handle_local_standard_tip(
-        &mut self,
-        command: StandardCommand,
-        state: &GuiCommandState,
-    ) -> bool {
+    fn handle_local_standard_tip(&mut self, cmd: StandardCommand, state: &GuiCommandState) -> bool {
         let can_select =
             GuiShellAction::SetSelectionMode(crate::GuiSelectionMode::All).enabled(state);
         let in_part =
             state.authoring == crate::GuiAuthoringContext::Part && !state.transaction_open;
-        match command {
+        match cmd {
             StandardCommand::New => self.requests.new_document = true,
             StandardCommand::Open => self.requests.open_document = true,
             StandardCommand::Select if can_select => self.open_selection = true,

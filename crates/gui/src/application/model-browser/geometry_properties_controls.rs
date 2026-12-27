@@ -290,15 +290,23 @@ pub(super) fn answer_row(
         if invalid {
             return AnswerOutcome::InvalidScale;
         }
-        emit_apply(state, editing, actions);
-        editing.applied = editing.style.clone();
-        editing.applied_mixed_color = editing.mixed_color;
+        commit_editing_style(state, editing, actions);
     }
     if ok || cancel {
         AnswerOutcome::Close
     } else {
         AnswerOutcome::Stay
     }
+}
+
+fn commit_editing_style(
+    state: &GuiCommandState,
+    editing: &mut Editing,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    emit_apply(state, editing, actions);
+    editing.applied = editing.style.clone();
+    editing.applied_mixed_color = editing.mixed_color;
 }
 
 fn edit_status(editing: &Editing) -> (bool, bool) {

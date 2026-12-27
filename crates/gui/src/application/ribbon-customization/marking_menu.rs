@@ -218,6 +218,11 @@ fn marking_selector<T: Copy + Eq>(
     let Some(_combo) = ui.drop_list(label, preview).open() else {
         return false;
     };
+    draw_marking_choices(ui, value, choices);
+    true
+}
+
+fn draw_marking_choices<T: Copy + Eq>(ui: &Ui, value: &mut T, choices: &[(T, &str)]) {
     for &(choice, name) in choices {
         if ui
             .choice_row_config(name)
@@ -227,7 +232,6 @@ fn marking_selector<T: Copy + Eq>(
             *value = choice;
         }
     }
-    true
 }
 
 fn slot_editor(
@@ -240,9 +244,12 @@ fn slot_editor(
     let preview = slot_preview(menu, slot, commands);
     ui.set_next_item_width(200.);
     let id = format!("{label}##marking-slot-{slot}");
-    let Some(_combo) = ui.drop_list(id, preview).open() else {
-        return;
-    };
+    if let Some(_combo) = ui.drop_list(id, preview).open() {
+        draw_slot_choices(ui, menu, slot, commands);
+    }
+}
+
+fn draw_slot_choices(ui: &Ui, menu: &mut MarkingMenuView, slot: u8, commands: &[(&str, &str)]) {
     if ui.choice_row("None") {
         replace_slot(menu, slot, "");
     }

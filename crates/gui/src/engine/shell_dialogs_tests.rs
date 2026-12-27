@@ -135,17 +135,18 @@ fn home_recent_documents_file_menu_and_save_open_dialogs_render() {
     };
     assert!(!engine.frame(&req).unwrap().draws.batches.is_empty());
 
-    engine.document_files.request_new();
+    engine.panels.document_files.request_new();
     assert!(!engine.frame(&req).unwrap().draws.batches.is_empty());
-    engine.document_files.request_open();
+    engine.panels.document_files.request_open();
     assert!(!engine.frame(&req).unwrap().draws.batches.is_empty());
-    engine.document_files.request_menu();
+    engine.panels.document_files.request_menu();
     req.commands.document = Some(1);
     req.commands.document_type = Some(DOCUMENT_PART);
     req.commands.authoring = crate::GuiAuthoringContext::Part;
-    engine.home.active = false;
+    engine.panels.home.active = false;
     assert!(!engine.frame(&req).unwrap().draws.batches.is_empty());
     let _ = engine
+        .panels
         .document_files
         .request_save_path(1, "Part1", Some(DOCUMENT_PART));
     assert!(!engine.frame(&req).unwrap().draws.batches.is_empty());
