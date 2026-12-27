@@ -40,17 +40,13 @@ fn verify_two_crossing_segments(world: &mut BddWorld) {
 #[when("the user clicks Trim in the 3D Sketch ribbon's Modify panel")]
 fn click_trim_in_modify_panel(world: &mut BddWorld) {
     ensure_active_sketch3d(world, None);
-    world
-        .click_widget("Trim")
-        .expect("click Trim ribbon button");
+    super::constraint_ops::click_panel_button(world, "Modify", "Trim");
 }
 
 #[when("the user hovers over Trim in the 3D Sketch ribbon's Modify panel")]
 fn hover_trim_in_modify_panel(world: &mut BddWorld) {
     ensure_active_sketch3d(world, None);
-    world
-        .hover_widget("Trim")
-        .expect("hover Trim ribbon button");
+    super::constraint_ops::hover_panel_button(world, "Modify", "Trim");
 }
 
 #[then("the command tooltip identifies X as the Trim shortcut")]

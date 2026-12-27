@@ -234,6 +234,36 @@ pub(super) fn start_tool(world: &mut BddWorld, widget: &str, _dialog: &str) {
         .unwrap_or_else(|e| panic!("click {widget:?}: {e}"));
 }
 
+/// Expand collapsed ribbon `panel` when `button` is not yet visible, then click exact `button`.
+pub(super) fn click_panel_button(world: &mut BddWorld, panel: &str, button: &str) {
+    ensure_panel_button_visible(world, panel, button);
+    world
+        .click_widget_with_role(button, "button")
+        .unwrap_or_else(|e| panic!("click {button:?} in {panel:?} panel: {e}"));
+}
+
+/// Expand collapsed ribbon `panel` when `button` is not yet visible, then hover `button`.
+pub(super) fn hover_panel_button(world: &mut BddWorld, panel: &str, button: &str) {
+    ensure_panel_button_visible(world, panel, button);
+    world
+        .hover_widget(button)
+        .unwrap_or_else(|e| panic!("hover {button:?} in {panel:?} panel: {e}"));
+}
+
+fn ensure_panel_button_visible(world: &mut BddWorld, panel: &str, button: &str) {
+    let visible = world.query_widgets().is_ok_and(|nodes| {
+        nodes
+            .iter()
+            .any(|n| n.role == "button" && n.name.eq_ignore_ascii_case(button))
+    });
+    if !visible {
+        world
+            .click_widget_with_role(panel, "button")
+            .or_else(|_| world.click_widget(panel))
+            .unwrap_or_else(|e| panic!("expand {panel:?} ribbon panel: {e}"));
+    }
+}
+
 fn pt3(p: [f64; 3]) -> Point {
     Point {
         x: p[0],

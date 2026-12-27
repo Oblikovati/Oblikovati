@@ -2,12 +2,14 @@
 //! Black-box Cucumber steps for 3D Sketch -> On Face (`features/sketch3d/on-face`) (#4303).
 
 use super::constraint_ops::{
-    active_sketch3d, add_line3d, assert_status_contains, assert_ui_contains, bodies_list,
-    create_named_sketch3d, has_constraint, ids_of_kind, search_commands, start_tool, tap_key_live,
+    active_sketch3d, add_line3d, aim_and_click_3d_point, aim_and_click_nth_entity,
+    assert_has_constraint, assert_status_contains, assert_ui_contains, bodies_list,
+    click_panel_button, create_named_sketch3d, has_constraint, ids_of_kind, search_commands,
+    tap_key_live,
 };
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
-use oblikovati_api::types::{GEO3_D_ON_FACE, SKETCH3_D_ENTITY_LINE};
+use oblikovati_api::types::{GEO3_D_ON_FACE, SKETCH3_D_ENTITY_LINE, SKETCH3_D_ENTITY_POINT};
 
 #[when("the user clicks Command Search and types \"On Face\"")]
 fn click_command_search_and_type_on_face(world: &mut BddWorld) {
@@ -40,7 +42,7 @@ fn free_endpoint_above_top_face(world: &mut BddWorld) {
 
 #[when("the user clicks On Face in the 3D Sketch ribbon's Constrain panel")]
 fn click_on_face_in_constrain_panel(world: &mut BddWorld) {
-    start_tool(world, "On Face", "On Face");
+    click_panel_button(world, "Constrain", "On Face");
 }
 
 #[then("the status prompt reads \"Select point, line, arc or spline\"")]
@@ -49,9 +51,13 @@ fn status_prompt_select_source(world: &mut BddWorld) {
 }
 
 #[when("the user clicks the line endpoint")]
+fn click_on_face_line_endpoint(world: &mut BddWorld) {
+    aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_POINT.0.as_ref(), 0);
+}
+
 #[when("the user clicks the solid face")]
-fn click_on_face_viewport_target(world: &mut BddWorld) {
-    super::shared_live::click_viewport_offset(world, 0, 0);
+fn click_on_face_solid_face(world: &mut BddWorld) {
+    aim_and_click_3d_point(world, [-2.5, -1.25, 0.0]);
 }
 
 #[then("the status prompt reads \"Select plane or select face for points\"")]
@@ -62,7 +68,7 @@ fn status_prompt_select_target(world: &mut BddWorld) {
 #[then("the line endpoint moves onto the face in the viewport")]
 fn line_endpoint_moves_onto_face(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
-    assert!(has_constraint(world, sid, GEO3_D_ON_FACE.0.as_ref()));
+    assert_has_constraint(world, sid, GEO3_D_ON_FACE.0.as_ref());
     capture_and_verify_vulkan_frame(world, "on-face-endpoint-moved");
 }
 

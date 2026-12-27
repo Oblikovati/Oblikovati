@@ -41,17 +41,13 @@ fn vertical_crosses_projected_extension(world: &mut BddWorld) {
 #[when("the user clicks Extend in the 3D Sketch ribbon's Modify panel")]
 fn click_extend_in_modify_panel(world: &mut BddWorld) {
     ensure_active_sketch3d(world, None);
-    world
-        .click_widget("Extend")
-        .expect("click Extend ribbon button");
+    super::constraint_ops::click_panel_button(world, "Modify", "Extend");
 }
 
 #[when("the user hovers over Extend in the 3D Sketch ribbon's Modify panel")]
 fn hover_extend_in_modify_panel(world: &mut BddWorld) {
     ensure_active_sketch3d(world, None);
-    world
-        .hover_widget("Extend")
-        .expect("hover Extend ribbon button");
+    super::constraint_ops::hover_panel_button(world, "Modify", "Extend");
 }
 
 #[then("the status prompt reads \"Select curve to extend\"")]
@@ -174,8 +170,11 @@ fn extend_ends_status_ready(world: &mut BddWorld) {
 #[then("the horizontal segment returns to its original endpoint")]
 fn extension_undone_original_endpoint(world: &mut BddWorld) {
     let sid = active_sketch3d_index(world);
-    let entities = sketch3d_entities(world, sid);
-    let max_x = entities[0]
+    let horiz = sketch3d_entities(world, sid)
+        .into_iter()
+        .find(|e| e.kind == "line")
+        .expect("expected horizontal line entity after undo");
+    let max_x = horiz
         .points
         .as_deref()
         .unwrap_or(&[])
@@ -191,10 +190,9 @@ fn extension_undone_original_endpoint(world: &mut BddWorld) {
 #[then("the vertical boundary remains visible")]
 fn vertical_boundary_remains_visible(world: &mut BddWorld) {
     let sid = active_sketch3d_index(world);
-    let entities = sketch3d_entities(world, sid);
-    assert_eq!(
-        entities.len(),
-        2,
-        "expected horizontal and vertical segments"
-    );
+    let lines = sketch3d_entities(world, sid)
+        .into_iter()
+        .filter(|e| e.kind == "line")
+        .count();
+    assert_eq!(lines, 2, "expected horizontal and vertical segments");
 }
