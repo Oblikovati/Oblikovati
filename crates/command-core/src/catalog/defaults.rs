@@ -121,9 +121,30 @@ fn ribbon_for(ctx: CommandContext) -> RibbonKey {
     }
 }
 
+const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
+    ("Sketch.Smooth", "Smooth (G2)"),
+    ("Sketch3D.Smooth", "Smooth (G2)"),
+    ("Sketch3D.Collinear", "Colinear"),
+    ("Sketch3D.ParallelX", "X Parallel"),
+    ("Sketch3D.ParallelY", "Y Parallel"),
+    ("Sketch3D.ParallelZ", "Z Parallel"),
+    ("Sketch3D.ParallelXY", "XY Parallel"),
+    ("Sketch3D.ParallelYZ", "YZ Parallel"),
+    ("Sketch3D.ParallelXZ", "XZ Parallel"),
+    ("Sketch3D.ShowConstraints", "Show Constraints"),
+    ("Sketch3D.ShowAllConstraints", "Show All Constraints"),
+    ("Sketch3D.HideAllConstraints", "Hide All Constraints"),
+    ("Sketch3D.ConstraintVisibility", "Constraint Visibility"),
+    ("Sketch3D.Start", "Start 3D Sketch"),
+    ("Sketch3D.Edit", "Edit 3D Sketch"),
+];
+
 fn display_name_for(spec: &CommandSpec) -> String {
-    if matches!(spec.action_id, "Sketch.Smooth" | "Sketch3D.Smooth") {
-        return "Smooth (G2)".to_owned();
+    if let Some(&(_, name)) = DISPLAY_NAME_OVERRIDES
+        .iter()
+        .find(|&&(id, _)| id == spec.action_id)
+    {
+        return name.to_owned();
     }
     spec.action_id
         .rsplit('.')
