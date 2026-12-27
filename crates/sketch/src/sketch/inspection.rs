@@ -109,10 +109,8 @@ impl Sketch2D {
             options.squared_freedom_tolerance,
         )
         .map_err(SolveError::from)?;
-        Ok((
-            prepared.restore_freedoms(&free)?,
-            structure.status == ConstraintStatus::OverConstrained,
-        ))
+        let over = structure.status == ConstraintStatus::OverConstrained;
+        Ok((prepared.restore_freedoms(&free)?, over))
     }
 
     fn point_constraint_states(
@@ -123,21 +121,31 @@ impl Sketch2D {
     ) -> Result<BTreeMap<SketchEntityId, SketchEntityConstraintState>, SketchError> {
         let mut states = BTreeMap::new();
         for point in self.points() {
-            let state = if projected.contains(&point.id) {
-                SketchEntityConstraintState::Projected
-            } else if over_constrained {
-                SketchEntityConstraintState::OverConstrained
-            } else {
-                let columns: Vec<usize> = self
-                    .point_variables(&[point.id])
-                    .into_iter()
-                    .map(|variable| self.variable_column(variable))
-                    .collect::<Result<_, _>>()?;
-                classify_columns(&columns, free)
-            };
+            let state = self.classify_point_state(point.id, projected, over_constrained, free)?;
             states.insert(point.id, state);
         }
         Ok(states)
+    }
+
+    fn classify_point_state(
+        &self,
+        id: SketchEntityId,
+        projected: &BTreeSet<SketchEntityId>,
+        over_constrained: bool,
+        free: &[bool],
+    ) -> Result<SketchEntityConstraintState, SketchError> {
+        if projected.contains(&id) {
+            return Ok(SketchEntityConstraintState::Projected);
+        }
+        if over_constrained {
+            return Ok(SketchEntityConstraintState::OverConstrained);
+        }
+        let cols = self
+            .point_variables(&[id])
+            .into_iter()
+            .map(|v| self.variable_column(v))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(classify_columns(&cols, free))
     }
 
     fn classify_shape_state(

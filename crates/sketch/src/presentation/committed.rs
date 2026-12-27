@@ -175,8 +175,10 @@ fn assemble_planar_display(
     wrapped_cylinder: Option<WrappedCylinderFrame>,
     working_scale: f64,
     blocks: Vec<ViewportSketchBlock>,
-    (geometry, text_declines, entity_states): PlanarDisplayGeometry,
+    display: PlanarDisplayGeometry,
 ) -> ViewportSketchDisplay {
+    let (geometry, text_declines, entity_states) = display;
+    let line_color = sketch.line_style().color.map(opaque_color);
     ViewportSketchDisplay {
         working_scale,
         sketch: sketch.id(),
@@ -184,7 +186,7 @@ fn assemble_planar_display(
         geometry,
         text_declines,
         blocks,
-        line_color: sketch.line_style().color.map(opaque_color),
+        line_color,
         curvature: Vec::new(),
         entity_states,
         wrapped_cylinder,

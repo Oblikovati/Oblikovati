@@ -85,20 +85,35 @@ fn eval_circle_and_arc(
     vars: &[DualNumber],
 ) -> Option<Result<Vec<DualNumber>, ResidualError>> {
     use PlanarEquation as E;
-    Some(match equation {
-        E::ArcCircularity => arc_residual::circularity(vars),
-        E::ArcMidpoint(ccw) => arc_midpoint::midpoint_residual(vars, *ccw),
+    match equation {
+        E::ArcCircularity => Some(arc_residual::circularity(vars)),
+        E::ArcMidpoint(ccw) => Some(arc_midpoint::midpoint_residual(vars, *ccw)),
         E::ArcLength {
             target,
-            counter_clockwise: ccw,
-        } => arc_length::length_residual(vars, *target, *ccw),
+            counter_clockwise,
+        } => Some(arc_length::length_residual(
+            vars,
+            *target,
+            *counter_clockwise,
+        )),
         E::ArcSweep {
             target,
-            counter_clockwise: ccw,
-        } => arc_sweep::sweep_residual(vars, *target, *ccw),
-        E::PointOnCircle => circle_residual::point_on_circle(vars),
-        E::EqualRadius => circle_residual::equal_radius(vars),
-        E::CircleOffset { target, inward } => eval_circle_offset(vars, *target, *inward),
+            counter_clockwise,
+        } => Some(arc_sweep::sweep_residual(vars, *target, *counter_clockwise)),
+        other => eval_circle_only(other, vars),
+    }
+}
+
+fn eval_circle_only(
+    equation: &PlanarEquation,
+    vars: &[DualNumber],
+) -> Option<Result<Vec<DualNumber>, ResidualError>> {
+    Some(match equation {
+        PlanarEquation::PointOnCircle => circle_residual::point_on_circle(vars),
+        PlanarEquation::EqualRadius => circle_residual::equal_radius(vars),
+        PlanarEquation::CircleOffset { target, inward } => {
+            eval_circle_offset(vars, *target, *inward)
+        }
         _ => return None,
     })
 }
@@ -159,15 +174,23 @@ fn eval_distance_and_tangent_dist(
     equation: &PlanarEquation,
     vars: &[DualNumber],
 ) -> Option<Result<Vec<DualNumber>, ResidualError>> {
-    use PlanarEquation as E;
+    match equation {
+        PlanarEquation::ScalarLength { target, domain } => Some(
+            scalar_length::scalar_length_target(&vars[0], *target, *domain),
+        ),
+        PlanarEquation::Distance { measure, target } => {
+            Some(distance(vars, *measure).and_then(|d| Ok(vec![d.shifted(-*target)?])))
+        }
+        other => eval_tangent_distance(other, vars),
+    }
+}
+
+fn eval_tangent_distance(
+    equation: &PlanarEquation,
+    vars: &[DualNumber],
+) -> Option<Result<Vec<DualNumber>, ResidualError>> {
     Some(match equation {
-        E::ScalarLength { target, domain } => {
-            scalar_length::scalar_length_target(&vars[0], *target, *domain)
-        }
-        E::Distance { measure, target } => {
-            distance(vars, *measure).and_then(|d| Ok(vec![d.shifted(-*target)?]))
-        }
-        E::TangentDistance {
+        PlanarEquation::TangentDistance {
             target,
             far_side,
             contact,
@@ -175,7 +198,7 @@ fn eval_distance_and_tangent_dist(
         } => {
             tangent_distance_residual::distance_residual(vars, *target, *far_side, *contact, *at_b)
         }
-        E::PinnedTangentDistance { target, at_b, side } => {
+        PlanarEquation::PinnedTangentDistance { target, at_b, side } => {
             tangent_distance_residual::angular_residual(vars, *target, *at_b, *side)
         }
         _ => return None,

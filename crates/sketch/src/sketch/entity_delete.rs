@@ -48,22 +48,16 @@ impl Sketch2D {
         retired: &BTreeSet<SketchEntityId>,
     ) -> Result<(), SketchError> {
         for p in &self.rectangular_patterns {
-            let members = p.members.iter().flat_map(|m| m.entities.iter().copied());
-            require_pattern_untouched(
-                "owning pattern",
-                p.id,
-                &p.definition.seed,
-                members,
-                retired,
-            )?;
+            let m = p.members.iter().flat_map(|m| m.entities.iter().copied());
+            require_pattern_untouched("owning pattern", p.id, &p.definition.seed, m, retired)?;
         }
         for p in &self.circular_patterns {
-            let members = p.members.iter().flat_map(|m| m.entities.iter().copied());
+            let m = p.members.iter().flat_map(|m| m.entities.iter().copied());
             require_pattern_untouched(
                 "owning circular pattern",
                 p.id,
                 &p.definition.seed,
-                members,
+                m,
                 retired,
             )?;
         }

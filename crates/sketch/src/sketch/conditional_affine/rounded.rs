@@ -25,13 +25,9 @@ impl ConditionalSketchAffineOptimum {
         let candidate = sketch
             .candidate_values(&rounded)
             .map_err(|e| SketchAffineError::Input(e.to_string()))?;
+        let cert = self.clone();
         Ok(CertifiedRoundedSketchOptimum::new(
-            candidate,
-            self.clone(),
-            coord_err,
-            res_err,
-            sketch_res,
-            tolerance,
+            candidate, cert, coord_err, res_err, sketch_res, tolerance,
         ))
     }
 

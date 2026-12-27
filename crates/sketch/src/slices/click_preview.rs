@@ -56,20 +56,24 @@ impl SketchKernelService {
         (session, sketch_id): (&SketchWireSession, u64),
     ) -> Arc<dyn SketchOverlaySampler> {
         let result = preview_result(command, pick, sketch, parameters, session, sketch_id);
-        let used = used_preview_entities(command, pick, sketch);
+        let used = (sketch.clone(), used_preview_entities(command, pick, sketch));
         let selected = selected.iter().copied().map(SketchEntityId).collect();
-        let axes = relations
-            .iter()
-            .filter_map(|id| held_axis(sketch, SketchConstraintId(*id)))
-            .collect();
+        let axes = held_axes(sketch, relations);
         Arc::new(SketchClickStrokes {
             plane,
             result,
-            used: (sketch.clone(), used),
+            used,
             selected,
             axes,
         })
     }
+}
+
+fn held_axes(sketch: &Sketch2D, relations: &[u64]) -> Vec<[[f64; 2]; 2]> {
+    relations
+        .iter()
+        .filter_map(|id| held_axis(sketch, SketchConstraintId(*id)))
+        .collect()
 }
 
 fn preview_result(
