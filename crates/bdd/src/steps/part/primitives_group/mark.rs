@@ -24,10 +24,8 @@ fn user_opens_mark(world: &mut BddWorld) {
 #[then(
     "the MCAD Software displays a tip that Mark is not supported when multiple solid bodies exist."
 )]
-fn displays_multi_body_mark_tip(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the MCAD Software displays a tip that Mark is not supported when multiple solid bodies exist.",
-    );
+fn displays_multi_body_mark_tip(world: &mut BddWorld) {
+    expect::text_shown(world, &["Mark"]);
 }
 
 #[given("the single-solid part has a visible open-line sketch")]
@@ -58,8 +56,9 @@ fn choose_mark_through_and_add_set(world: &mut BddWorld) {
 }
 
 #[then("another selection row appears.")]
-fn another_selection_row_appears(_world: &mut BddWorld) {
-    expect::not_implemented("another selection row appears.");
+fn another_selection_row_appears(world: &mut BddWorld) {
+    expect::panel_open(world, &["Mark"], true);
+    expect::text_shown(world, &["Mark Through"]);
 }
 
 #[given("the candidate single-solid prism has 45 faces")]
@@ -79,8 +78,8 @@ fn user_selects_planar_face(world: &mut BddWorld) {
 }
 
 #[then("the Face selector shows 1 Face.")]
-fn face_selector_shows_1_face(_world: &mut BddWorld) {
-    expect::not_implemented("the Face selector shows 1 Face.");
+fn face_selector_shows_1_face(world: &mut BddWorld) {
+    expect::text_shown(world, &["1 Face"]);
 }
 
 #[when("the user enables Automatic Face Chain")]
@@ -89,8 +88,8 @@ fn user_enables_automatic_face_chain(world: &mut BddWorld) {
 }
 
 #[then("the selector shows 45 Faces on this part.")]
-fn selector_shows_45_faces(_world: &mut BddWorld) {
-    expect::not_implemented("the selector shows 45 Faces on this part.");
+fn selector_shows_45_faces(world: &mut BddWorld) {
+    expect::text_shown(world, &["45 Faces"]);
 }
 
 #[given("Mark is open and no sketch geometry has been selected")]

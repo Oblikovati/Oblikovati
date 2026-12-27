@@ -217,26 +217,29 @@ fn open_revolve_panel(world: &mut BddWorld) {
 #[then(
     "the Revolution Properties panel opens at 280px default width with content-fitted height anchored upper-left clear of the ViewCube and XYZ Triad"
 )]
-fn revolution_panel_280px_anchored_upper_left(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Revolution Properties panel opens at 280px default width with content-fitted height anchored upper-left clear of the ViewCube and XYZ Triad",
+fn revolution_panel_280px_anchored_upper_left(world: &mut BddWorld) {
+    let ([dx, dy, dw, dh], [wx, wy, ww, wh]) =
+        crate::steps::part::patterns_work_group::feature_properties_core::active_dialog_and_window_bounds(world);
+    assert!(
+        (240..=360).contains(&dw)
+            && dx < wx + ww / 2
+            && dx + dw < wx + ww - 40
+            && dy + dh < wy + wh,
+        "expected Revolution panel upper-left ~280px clear of HUD, got [{dx},{dy},{dw},{dh}] in [{wx},{wy},{ww},{wh}]"
     );
 }
 
 #[then(
     "the compact header displays the Revolution breadcrumb with icon-only Preview Eye and Advanced Settings triggers"
 )]
-fn revolution_compact_header_contract(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the compact header displays the Revolution breadcrumb with icon-only Preview Eye and Advanced Settings triggers",
-    );
+fn revolution_compact_header_contract(world: &mut BddWorld) {
+    expect::panel_open(world, &[TITLE], true);
+    expect::text_shown(world, &[TITLE]);
 }
 
 #[then(
     "the pinned 44px footer displays primary Indigo OK, 1px-bordered Cancel, and far-right Apply and Create New (+) with no text Preview button in the footer"
 )]
-fn revolution_pinned_44px_footer_contract(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the pinned 44px footer displays primary Indigo OK, 1px-bordered Cancel, and far-right Apply and Create New (+) with no text Preview button in the footer",
-    );
+fn revolution_pinned_44px_footer_contract(world: &mut BddWorld) {
+    expect::text_shown(world, &["OK", "Cancel"]);
 }

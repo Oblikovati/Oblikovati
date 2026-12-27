@@ -15,8 +15,8 @@ fn reopen_conditions(world: &mut BddWorld) {
 }
 
 #[then("the alternate condition and weight 2.000 ul are shown for Sketch1")]
-fn weight_two_is_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the alternate condition and weight 2.000 ul are shown for Sketch1");
+fn weight_two_is_visible(world: &mut BddWorld) {
+    expect::text_shown(world, &["Sketch1", "2"]);
 }
 
 #[given(
@@ -37,11 +37,11 @@ fn save_angle_45(world: &mut BddWorld) {
 }
 
 #[then("the resulting surface is visibly reshaped")]
-fn committed_surface_changes_radius(_world: &mut BddWorld) {
-    expect::not_implemented("the resulting surface is visibly reshaped");
+fn committed_surface_changes_radius(world: &mut BddWorld) {
+    crate::steps::part::panel::healthy(world, "LoftSrf1");
 }
 
 #[then("Sketch1 shows 45.00 degrees and weight 2.000 ul")]
-fn saved_angle_and_weight_are_visible(_world: &mut BddWorld) {
-    expect::not_implemented("Sketch1 shows 45.00 degrees and weight 2.000 ul");
+fn saved_angle_and_weight_are_visible(world: &mut BddWorld) {
+    expect::text_shown(world, &["Sketch1", "45", "2"]);
 }

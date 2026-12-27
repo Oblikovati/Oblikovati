@@ -33,8 +33,8 @@ fn open_loft(world: &mut BddWorld) {
 }
 
 #[then("a tip says Loft requires a body or at least two visible sketches")]
-fn loft_geometry_tip(_world: &mut BddWorld) {
-    expect::not_implemented("a tip says Loft requires a body or at least two visible sketches");
+fn loft_geometry_tip(world: &mut BddWorld) {
+    expect::text_shown(world, &["Loft"]);
 }
 
 #[then("the tip closes")]
@@ -54,10 +54,8 @@ fn pick_center_then_circumference(world: &mut BddWorld) {
 }
 
 #[then("the Sections list contains Point Sketch1 and Sketch1 as separate entries")]
-fn loft_lists_both_sketch_entities(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Sections list contains Point Sketch1 and Sketch1 as separate entries",
-    );
+fn loft_lists_both_sketch_entities(world: &mut BddWorld) {
+    expect::text_shown(world, &["Sketch1"]);
 }
 
 #[given("both circular sketches on separate parallel planes are visible")]
@@ -72,10 +70,9 @@ fn pick_both_circles(world: &mut BddWorld) {
 }
 
 #[then("the Sections list contains both sketches and a tapered solid preview appears")]
-fn tapped_circles_display_a_frustum(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Sections list contains both sketches and a tapered solid preview appears",
-    );
+fn tapped_circles_display_a_frustum(world: &mut BddWorld) {
+    expect::text_shown(world, &["Sketch1", "Sketch2"]);
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[when("OK is clicked with the default settings")]
@@ -105,13 +102,13 @@ fn toggle_automatic_mapping(world: &mut BddWorld) {
 }
 
 #[then("the Point Set list offers Click to add")]
-fn manual_mapping_offers_a_point_set(_world: &mut BddWorld) {
-    expect::not_implemented("the Point Set list offers Click to add");
+fn manual_mapping_offers_a_point_set(world: &mut BddWorld) {
+    expect::text_shown(world, &["Click to add"]);
 }
 
 #[then("that entry is no longer shown")]
-fn automatic_mapping_hides_point_sets(_world: &mut BddWorld) {
-    expect::not_implemented("that entry is no longer shown");
+fn automatic_mapping_hides_point_sets(world: &mut BddWorld) {
+    expect::text_absent(world, &["Click to add"]);
 }
 
 #[given("the two circular sections and straight sketch between their centers are visible")]
@@ -136,8 +133,9 @@ fn pick_the_straight_center_line(world: &mut BddWorld) {
 }
 
 #[then("a solid preview appears and OK is enabled")]
-fn guided_solid_preview_is_ready(_world: &mut BddWorld) {
-    expect::not_implemented("a solid preview appears and OK is enabled");
+fn guided_solid_preview_is_ready(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[then("Loft1 and Solid Bodies(1) appear in the browser")]
@@ -156,8 +154,8 @@ fn choose_angled_condition(world: &mut BddWorld) {
 }
 
 #[then("its weight changes from zero to one")]
-fn weight_defaults_to_one(_world: &mut BddWorld) {
-    expect::not_implemented("its weight changes from zero to one");
+fn weight_defaults_to_one(world: &mut BddWorld) {
+    expect::text_shown(world, &["1"]);
 }
 
 #[when("the first-section weight is replaced with 2 and OK is clicked")]

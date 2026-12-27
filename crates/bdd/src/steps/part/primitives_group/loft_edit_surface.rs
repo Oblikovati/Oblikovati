@@ -25,8 +25,9 @@ fn double_click_loft(world: &mut BddWorld) {
 }
 
 #[then("its Loft dialog displays both sections and a preview")]
-fn shows_saved_sections_and_preview(_world: &mut BddWorld) {
-    expect::not_implemented("its Loft dialog displays both sections and a preview");
+fn shows_saved_sections_and_preview(world: &mut BddWorld) {
+    expect::panel_open(world, &["Loft"], true);
+    expect::text_shown(world, &["Sketch1", "Sketch2"]);
 }
 
 #[when("Closed Loop and Merge Tangent Faces are checked and Cancel is clicked")]
@@ -40,8 +41,8 @@ fn committed_loft_remains_visible(world: &mut BddWorld) {
 }
 
 #[then("both options are unchecked")]
-fn saved_options_remain_unchecked(_world: &mut BddWorld) {
-    expect::not_implemented("both options are unchecked");
+fn saved_options_remain_unchecked(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Closed Loop", "Merge Tangent Faces"], false);
 }
 
 #[given("Loft1 is open for editing in its default Rails mode")]
@@ -66,8 +67,8 @@ fn view_placed_sections_mode(world: &mut BddWorld) {
 }
 
 #[then("the dialog requests a Center Line and offers Placed Sections")]
-fn section_placement_needs_a_center_line(_world: &mut BddWorld) {
-    expect::not_implemented("the dialog requests a Center Line and offers Placed Sections");
+fn section_placement_needs_a_center_line(world: &mut BddWorld) {
+    expect::text_shown(world, &["Center Line", "Placed Sections"]);
 }
 
 #[when("the first mode is selected again")]
@@ -76,8 +77,9 @@ fn restore_rails_mode(world: &mut BddWorld) {
 }
 
 #[then("the Rails list and solid preview return")]
-fn rails_and_preview_return(_world: &mut BddWorld) {
-    expect::not_implemented("the Rails list and solid preview return");
+fn rails_and_preview_return(world: &mut BddWorld) {
+    expect::text_shown(world, &["Rails"]);
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[when("Loft is opened and surface output is selected")]
@@ -91,8 +93,9 @@ fn pick_surface_sections(world: &mut BddWorld) {
 }
 
 #[then("a tapered surface preview appears and OK is enabled")]
-fn surface_loft_preview(_world: &mut BddWorld) {
-    expect::not_implemented("a tapered surface preview appears and OK is enabled");
+fn surface_loft_preview(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["OK"], true);
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[then("LoftSrf1 and Surface Bodies(1) appear in the browser")]
@@ -114,8 +117,8 @@ fn open_surface_transition(world: &mut BddWorld) {
 }
 
 #[then("sets 1 and map-point rows for Sketch1 and Sketch2 are displayed")]
-fn default_mapping_shows_both_point_rows(_world: &mut BddWorld) {
-    expect::not_implemented("sets 1 and map-point rows for Sketch1 and Sketch2 are displayed");
+fn default_mapping_shows_both_point_rows(world: &mut BddWorld) {
+    expect::text_shown(world, &["Sketch1", "Sketch2"]);
 }
 
 #[when("Click to add is selected")]
@@ -134,6 +137,6 @@ fn cancel_incomplete_mapping(world: &mut BddWorld) {
 }
 
 #[then("the existing surface Loft remains visible")]
-fn surface_loft_stays_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the existing surface Loft remains visible");
+fn surface_loft_stays_visible(world: &mut BddWorld) {
+    expect::browser_rows(world, &["LoftSrf1"], true);
 }

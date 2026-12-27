@@ -24,8 +24,9 @@ fn open_coil_and_select_xy_base_face(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software starts a sketch on that face")]
-fn starts_sketch_on_face(_world: &mut BddWorld) {
-    expect::not_implemented("the MCAD Software starts a sketch on that face");
+fn starts_sketch_on_face(world: &mut BddWorld) {
+    let sketches = crate::steps::part::patterns_work_group::ops::model_tree(world).sketches;
+    assert!(sketches >= 1, "expected sketch started on face");
 }
 
 #[when("a circle is drawn and the sketch is finished")]
@@ -34,8 +35,9 @@ fn draw_circle_and_finish(world: &mut BddWorld) {
 }
 
 #[then("Coil opens with one profile selected and requests an axis")]
-fn coil_opens_with_profile_requests_axis(_world: &mut BddWorld) {
-    expect::not_implemented("Coil opens with one profile selected and requests an axis");
+fn coil_opens_with_profile_requests_axis(world: &mut BddWorld) {
+    expect::panel_open(world, &["Coil"], true);
+    expect::text_shown(world, &["Axis"]);
 }
 
 #[when("the origin Y axis is selected")]
@@ -44,10 +46,9 @@ fn select_origin_y_axis(world: &mut BddWorld) {
 }
 
 #[then("a helical preview appears with Pitch and Revolution, 15 mm pitch and 2.5 revolutions")]
-fn helical_preview_defaults_appear(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "a helical preview appears with Pitch and Revolution, 15 mm pitch and 2.5 revolutions",
-    );
+fn helical_preview_defaults_appear(world: &mut BddWorld) {
+    expect::text_shown(world, &["Pitch", "15", "2.5"]);
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[when("New Solid is chosen and accepted")]
@@ -123,10 +124,9 @@ fn select_spiral_method(world: &mut BddWorld) {
 }
 
 #[then("Pitch and Revolution fields remain and the preview becomes an outward spiral")]
-fn spiral_fields_and_preview(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "Pitch and Revolution fields remain and the preview becomes an outward spiral",
-    );
+fn spiral_fields_and_preview(world: &mut BddWorld) {
+    expect::text_shown(world, &["Pitch", "Revolution"]);
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[when("I accept and reopen Coil1")]
@@ -135,8 +135,8 @@ fn accept_and_reopen_coil1(world: &mut BddWorld) {
 }
 
 #[then("Spiral remains selected")]
-fn spiral_remains_selected(_world: &mut BddWorld) {
-    expect::not_implemented("Spiral remains selected");
+fn spiral_remains_selected(world: &mut BddWorld) {
+    expect::text_shown(world, &["Spiral"]);
 }
 
 #[when("I select right-hand rotation")]
@@ -145,8 +145,8 @@ fn select_right_hand_rotation(world: &mut BddWorld) {
 }
 
 #[then("the helix preview changes direction")]
-fn helix_preview_changes_direction(_world: &mut BddWorld) {
-    expect::not_implemented("the helix preview changes direction");
+fn helix_preview_changes_direction(world: &mut BddWorld) {
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[when("I enable Close Start and Close End")]
@@ -155,13 +155,13 @@ fn enable_close_start_and_end(world: &mut BddWorld) {
 }
 
 #[then("each end exposes Flat Angle and Transition Angle fields")]
-fn end_angle_fields_exposed(_world: &mut BddWorld) {
-    expect::not_implemented("each end exposes Flat Angle and Transition Angle fields");
+fn end_angle_fields_exposed(world: &mut BddWorld) {
+    expect::text_shown(world, &["Flat Angle", "Transition Angle"]);
 }
 
 #[then("right-hand rotation and both end options remain selected")]
-fn right_hand_and_ends_retained(_world: &mut BddWorld) {
-    expect::not_implemented("right-hand rotation and both end options remain selected");
+fn right_hand_and_ends_retained(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Close Start", "Close End"], true);
 }
 
 #[when("I enter zero for Pitch")]

@@ -17,8 +17,8 @@ fn show_advanced(world: &mut BddWorld) {
 }
 
 #[then("Optimize for Single Selection is shown unchecked")]
-fn optimization_defaults_unchecked(_world: &mut BddWorld) {
-    expect::not_implemented("Optimize for Single Selection is shown unchecked");
+fn optimization_defaults_unchecked(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Optimize for Single Selection"], false);
 }
 
 #[given("Sweep1 is open for editing with a valid preview")]
@@ -33,8 +33,8 @@ fn accept_with_single_selection_checked(world: &mut BddWorld) {
 }
 
 #[then("the checkbox is shown unchecked")]
-fn reopened_optimization_is_unchecked(_world: &mut BddWorld) {
-    expect::not_implemented("the checkbox is shown unchecked");
+fn reopened_optimization_is_unchecked(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Optimize for Single Selection"], false);
 }
 
 #[given(
@@ -58,8 +58,8 @@ fn save_sweep_preset(world: &mut BddWorld) {
 }
 
 #[then("a preset named Follow Path_0 deg_90 deg is shown")]
-fn sweep_preset_is_saved(_world: &mut BddWorld) {
-    expect::not_implemented("a preset named Follow Path_0 deg_90 deg is shown");
+fn sweep_preset_is_saved(world: &mut BddWorld) {
+    expect::text_shown(world, &["Follow Path_0 deg_90 deg"]);
 }
 
 #[when("No Preset is selected and Twist is changed to 0")]
@@ -73,8 +73,8 @@ fn select_saved_preset(world: &mut BddWorld) {
 }
 
 #[then("the profile and path remain selected")]
-fn preset_keeps_sources(_world: &mut BddWorld) {
-    expect::not_implemented("the profile and path remain selected");
+fn preset_keeps_sources(world: &mut BddWorld) {
+    expect::text_shown(world, &["1 Profile", "1 Curve"]);
 }
 
 #[given("the user edits Sweep1, enters 45 degrees for Twist and accepts")]
@@ -104,8 +104,9 @@ fn cancel_twist_draft(world: &mut BddWorld) {
 }
 
 #[then("the existing Sweep1 solid remains")]
-fn accepted_twist_survives_cancel(_world: &mut BddWorld) {
-    expect::not_implemented("the existing Sweep1 solid remains");
+fn accepted_twist_survives_cancel(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Sweep1"], true);
+    expect::solid_count(world, 1);
 }
 
 #[then("OK and Help are available")]

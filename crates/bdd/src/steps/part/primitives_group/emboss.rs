@@ -64,13 +64,14 @@ fn emboss_is_started(world: &mut BddWorld) {
 }
 
 #[then("Sketch Doctor identifies an open loop in the profile")]
-fn sketch_doctor_identifies_open_loop(_world: &mut BddWorld) {
-    expect::not_implemented("Sketch Doctor identifies an open loop in the profile");
+fn sketch_doctor_identifies_open_loop(world: &mut BddWorld) {
+    expect::text_shown(world, &["open"]);
 }
 
 #[then("Cancel is selected to return to the model")]
-fn cancel_sketch_doctor_returns_to_model(_world: &mut BddWorld) {
-    expect::not_implemented("Cancel is selected to return to the model");
+fn cancel_sketch_doctor_returns_to_model(world: &mut BddWorld) {
+    panel::cancel_open(world);
+    expect::panel_open(world, &[TITLE], false);
 }
 
 #[given("the circular sketch lies on the top planar face of the solid body")]

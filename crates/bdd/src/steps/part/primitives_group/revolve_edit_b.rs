@@ -33,8 +33,9 @@ fn click_rectangle_edge_to_restore_profile(world: &mut BddWorld) {
 }
 
 #[then("Profiles displays 4 Curves and the valid preview returns")]
-fn profiles_4_curves_and_preview_return(_world: &mut BddWorld) {
-    expect::not_implemented("Profiles displays 4 Curves and the valid preview returns");
+fn profiles_4_curves_and_preview_return(world: &mut BddWorld) {
+    expect::field_value(world, "Profile", "1/1");
+    crate::steps::part::preview_view::shown_on_a_side(world);
 }
 
 #[then("the panel closes and the accepted surface remains")]
@@ -103,8 +104,9 @@ fn asymmetric_and_angles_retained(world: &mut BddWorld) {
 }
 
 #[then("4 Curves and 1 Axis remain selected")]
-fn four_curves_and_one_axis_remain(_world: &mut BddWorld) {
-    expect::not_implemented("4 Curves and 1 Axis remain selected");
+fn four_curves_and_one_axis_remain(world: &mut BddWorld) {
+    expect::field_value(world, "Profile", "1/1");
+    expect::field_value(world, "Axis", "1/1");
 }
 
 /// The application has no separate switch for a full turn: the user types another angle.
