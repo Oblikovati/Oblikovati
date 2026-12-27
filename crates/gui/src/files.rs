@@ -407,7 +407,7 @@ fn open_file_menu(ui: &Ui) -> Option<imgui::MenuToken<'_>> {
     let padding = ui.clone_style().window_padding[0];
     let size = [FILE_MENU_WIDTH + 2. * padding, 0.];
     crate::widget_abi::window_size(ui, size, imgui::Condition::Appearing);
-    ui.sub_menu("File")
+    ui.menu_tab("File")
 }
 fn draw_unavailable_file_commands(ui: &Ui, icons: &GuiRibbonIcons) {
     for (label, glyph) in [
