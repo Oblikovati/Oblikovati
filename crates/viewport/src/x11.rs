@@ -110,38 +110,40 @@ impl NativeWindow {
             XwWindow::create(&display, title, 100, 100, width, height)
                 .map_err(|error| error.to_string())?,
         );
-        let state_atom = unsafe {
-            (x11.api.XInternAtom)(
-                display.get_display_aspect() as *mut xlib::Display,
-                c"_NET_WM_STATE".as_ptr(),
-                0,
-            )
-        };
+        let result = Self::assemble(x11, display, window, [width, height])?;
+        if !system_frame {
+            result.set_application_frame()?;
+        }
+        result.activate_window()?;
+        Ok(result)
+    }
+    fn assemble(
+        x11: Rc<NativeX11>,
+        display: Handle<AspectDisplayConnection>,
+        window: Handle<XwWindow>,
+        extent: [i32; 2],
+    ) -> Result<Self, String> {
+        let raw_display = display.get_display_aspect() as *mut xlib::Display;
+        let state_atom =
+            unsafe { (x11.api.XInternAtom)(raw_display, c"_NET_WM_STATE".as_ptr(), 0) };
         let display_scale = dpi::DisplayScale::watch(&x11.api, &display);
-        let result = Self {
-            keyboard: keyboard::NativeKeyboard::open(
-                x11.clone(),
-                display.clone(),
-                window.native_handle(),
-            )?,
+        let keyboard =
+            keyboard::NativeKeyboard::open(x11.clone(), display.clone(), window.native_handle())?;
+        Ok(Self {
+            keyboard,
             copied_input: RefCell::new(VecDeque::new()),
             capture: RefCell::new(None),
             maximized: Cell::new(false),
             frame_cursor: Cell::new(0),
             frame_press: Cell::new([0; 2]),
-            frame_extent: Cell::new([width, height]),
+            frame_extent: Cell::new(extent),
             state_atom,
             display_scale,
             published_title: TitlePublication::default(),
             window,
             display,
             x11,
-        };
-        if !system_frame {
-            result.set_application_frame()?;
-        }
-        result.activate_window()?;
-        Ok(result)
+        })
     }
     fn activate_window(&self) -> Result<(), String> {
         self.configure_events()?;

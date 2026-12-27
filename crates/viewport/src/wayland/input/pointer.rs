@@ -99,11 +99,12 @@ impl WindowState {
         if button == ViewportButton::Left && self.frame_press(seat, serial, pressed, position) {
             return;
         }
+        let modifiers = self.input.modifiers;
         self.send_input(ViewportInput::Button {
             button,
             pressed,
             position,
-            modifiers: self.input.modifiers,
+            modifiers,
         });
     }
 
@@ -155,17 +156,17 @@ fn resize_edge(
     [width, height]: [u32; 2],
     border: i32,
 ) -> Option<(ResizeEdge, CursorIcon)> {
-    use CursorIcon as Cursor;
-    use ResizeEdge as Edge;
-    if x < 0 || y < 0 || x >= width as i32 || y >= height as i32 {
+    let (w, h) = (width as i32, height as i32);
+    if x < 0 || y < 0 || x >= w || y >= h {
         return None;
     }
-    match (
-        x < border,
-        x >= width as i32 - border,
-        y < border,
-        y >= height as i32 - border,
-    ) {
+    edge_from_flags((x < border, x >= w - border, y < border, y >= h - border))
+}
+
+fn edge_from_flags(flags: (bool, bool, bool, bool)) -> Option<(ResizeEdge, CursorIcon)> {
+    use CursorIcon as Cursor;
+    use ResizeEdge as Edge;
+    match flags {
         (true, _, true, _) => Some((Edge::TopLeft, Cursor::NwResize)),
         (_, true, true, _) => Some((Edge::TopRight, Cursor::NeResize)),
         (true, _, _, true) => Some((Edge::BottomLeft, Cursor::SwResize)),

@@ -98,16 +98,19 @@ impl SelectionEndpoint {
             return Ok(false);
         }
         let length = snapshot.incremental_length()?;
+        let deadline = self.operation_deadline()?;
         let text = OutboundText {
             target,
             snapshot,
             offset: 0,
-            deadline: self.operation_deadline()?,
+            deadline,
         };
         self.retain_requestor_mask(window)?;
         if let Err(cause) = self.write_words(window, property, self.atoms.incr, &[length]) {
-            let cleanup = self.release_requestor_mask(window);
-            return Err(combine_send_failure(cause, cleanup));
+            return Err(combine_send_failure(
+                cause,
+                self.release_requestor_mask(window),
+            ));
         }
         self.outbound.borrow_mut().texts.insert(key, text);
         Ok(true)

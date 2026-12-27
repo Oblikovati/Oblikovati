@@ -35,18 +35,13 @@ impl SelectionEndpoint {
         target: Atom,
         deadline: Instant,
     ) -> Result<GetPropertyReply, String> {
-        self.request_conversion(
-            requestor,
-            self.atoms.clipboard,
-            target,
-            self.atoms.receive,
-            x11rb::CURRENT_TIME,
-        )?;
+        let (clip, recv) = (self.atoms.clipboard, self.atoms.receive);
+        self.request_conversion(requestor, clip, target, recv, x11rb::CURRENT_TIME)?;
         let notification = self.await_conversion(requestor, target, deadline)?;
-        if notification.property != self.atoms.receive {
+        if notification.property != recv {
             return Err(format!(
-                "clipboard target {target}, property {}: expected receive property {}",
-                notification.property, self.atoms.receive
+                "clipboard target {target}, property {}: expected receive property {recv}",
+                notification.property
             ));
         }
         let limit = if target == self.atoms.targets {
@@ -64,18 +59,18 @@ impl SelectionEndpoint {
     ) -> Result<SelectionNotifyEvent, String> {
         loop {
             require_live_deadline(deadline)?;
-            if let Some(event) = self.next_event()? {
-                if let Event::SelectionNotify(notification) = &event
-                    && notification.requestor == requestor
-                    && notification.selection == self.atoms.clipboard
-                    && notification.target == target
-                {
-                    return Ok(*notification);
-                }
-                self.service_event(event)?;
+            let Some(event) = self.next_event()? else {
+                properties::wait_selection(&self.connection, deadline)?;
                 continue;
+            };
+            if let Event::SelectionNotify(note) = &event
+                && note.requestor == requestor
+                && note.selection == self.atoms.clipboard
+                && note.target == target
+            {
+                return Ok(*note);
             }
-            properties::wait_selection(&self.connection, deadline)?;
+            self.service_event(event)?;
         }
     }
     fn read_property(&self, requestor: Window, limit: usize) -> Result<GetPropertyReply, String> {

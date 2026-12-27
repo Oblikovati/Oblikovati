@@ -281,16 +281,17 @@ impl DataSourceHandler for WindowState {
         let Some((owner, text)) = &self.clipboard.published else {
             return;
         };
-        if owner.inner() == source
+        let can_send = owner.inner() == source
             && TEXT_TARGETS.contains(&mime.as_str())
             && self.clipboard.writes.len() < TRANSFER_LIMIT
-            && nonblocking(&pipe).is_ok()
-        {
+            && nonblocking(&pipe).is_ok();
+        if can_send {
+            let deadline = Instant::now() + TRANSFER_TIMEOUT;
             self.clipboard.writes.push(PendingWrite {
                 pipe,
                 text: text.clone(),
                 sent: 0,
-                deadline: Instant::now() + TRANSFER_TIMEOUT,
+                deadline,
             });
         }
     }

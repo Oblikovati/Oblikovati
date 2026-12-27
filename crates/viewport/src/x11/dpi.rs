@@ -47,22 +47,8 @@ impl DisplayScale {
         // SAFETY: each arm reads only the member identified by the event's type.
         unsafe {
             match event.get_type() {
-                xlib::PropertyNotify => {
-                    let property = event.property;
-                    property.display == display
-                        && ((property.window == self.root
-                            && property.atom == xlib::XA_RESOURCE_MANAGER)
-                            || (property.window == self.settings_owner.get()
-                                && property.atom == self.settings_property))
-                }
-                xlib::ClientMessage => {
-                    let message = event.client_message;
-                    message.display == display
-                        && message.window == self.root
-                        && message.message_type == self.manager
-                        && message.format == 32
-                        && message.data.get_long(1) as xlib::Atom == self.settings_selection
-                }
+                xlib::PropertyNotify => self.handles_property(event.property, display),
+                xlib::ClientMessage => self.handles_client_message(event.client_message, display),
                 xlib::DestroyNotify => {
                     let destroyed = event.destroy_window;
                     destroyed.display == display && destroyed.window == self.settings_owner.get()
@@ -70,6 +56,29 @@ impl DisplayScale {
                 _ => false,
             }
         }
+    }
+
+    fn handles_property(
+        &self,
+        property: xlib::XPropertyEvent,
+        display: *mut xlib::Display,
+    ) -> bool {
+        property.display == display
+            && ((property.window == self.root && property.atom == xlib::XA_RESOURCE_MANAGER)
+                || (property.window == self.settings_owner.get()
+                    && property.atom == self.settings_property))
+    }
+
+    fn handles_client_message(
+        &self,
+        message: xlib::XClientMessageEvent,
+        display: *mut xlib::Display,
+    ) -> bool {
+        message.display == display
+            && message.window == self.root
+            && message.message_type == self.manager
+            && message.format == 32
+            && message.data.get_long(1) as xlib::Atom == self.settings_selection
     }
 
     pub(super) fn refresh(&self, api: &xlib::Xlib, display: *mut xlib::Display) -> bool {
@@ -90,23 +99,17 @@ impl DisplayScale {
         // Keep the manager window stable while finding, watching, and reading it.
         // SAFETY: this connection is live and the grab is released before returning.
         unsafe { (api.XGrabServer)(display) };
-        // SAFETY: the selection atom was interned on the live display.
         let owner = unsafe { (api.XGetSelectionOwner)(display, self.settings_selection) };
         let previous = self.settings_owner.replace(owner);
-        let mut dpi = None;
-        if owner != 0 {
-            if owner != previous {
-                watch_window(api, display, owner);
-            }
-            dpi = read_property(
-                api,
-                display,
-                owner,
-                self.settings_property,
-                self.settings_property,
-                xsettings::dpi,
-            );
-        }
+        let dpi = (owner != 0)
+            .then(|| {
+                if owner != previous {
+                    watch_window(api, display, owner);
+                }
+                let prop = self.settings_property;
+                read_property(api, display, owner, prop, prop, xsettings::dpi)
+            })
+            .flatten();
         // SAFETY: release this connection's server grab and send the release promptly.
         unsafe {
             (api.XUngrabServer)(display);
@@ -137,6 +140,35 @@ fn read_property<T>(
     expected_type: xlib::Atom,
     read: impl FnOnce(&[u8]) -> Option<T>,
 ) -> Option<T> {
+    let raw = fetch_raw_property(api, display, window, property, expected_type)?;
+    let valid = raw.status == i32::from(xlib::Success)
+        && raw.kind == expected_type
+        && raw.format == 8
+        && raw.remaining == 0;
+    // SAFETY: Xlib returned count bytes for this 8-bit property and allocated data.
+    let result = valid
+        .then(|| read(unsafe { slice::from_raw_parts(raw.data, raw.count) }))
+        .flatten();
+    unsafe { (api.XFree)(raw.data.cast()) };
+    result
+}
+
+struct RawProperty {
+    status: i32,
+    kind: xlib::Atom,
+    format: i32,
+    count: usize,
+    remaining: std::ffi::c_ulong,
+    data: *mut u8,
+}
+
+fn fetch_raw_property(
+    api: &xlib::Xlib,
+    display: *mut xlib::Display,
+    window: xlib::Window,
+    property: xlib::Atom,
+    expected_type: xlib::Atom,
+) -> Option<RawProperty> {
     let (mut kind, mut format, mut count, mut remaining) = (0, 0, 0, 0);
     let mut data = ptr::null_mut();
     // SAFETY: output slots are writable and the caller keeps the display and window live.
@@ -156,23 +188,14 @@ fn read_property<T>(
             &mut data,
         )
     };
-    if data.is_null() {
-        return None;
-    }
-    let result = if status == i32::from(xlib::Success)
-        && kind == expected_type
-        && format == 8
-        && remaining == 0
-    {
-        // SAFETY: Xlib returned count bytes for this 8-bit property.
-        let bytes = unsafe { slice::from_raw_parts(data, count as usize) };
-        read(bytes)
-    } else {
-        None
-    };
-    // SAFETY: XGetWindowProperty allocated this non-null result.
-    unsafe { (api.XFree)(data.cast()) };
-    result
+    (!data.is_null()).then_some(RawProperty {
+        status,
+        kind,
+        format,
+        count: count as usize,
+        remaining,
+        data,
+    })
 }
 
 fn resource_dpi(resource: &str) -> Option<f32> {

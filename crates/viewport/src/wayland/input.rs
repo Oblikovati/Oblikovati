@@ -81,10 +81,10 @@ impl WindowState {
     fn key_event(&mut self, event: &KeyEvent, pressed: bool) {
         let modifiers = self.input.modifiers;
         if let Some(key) = evdev::key(event.raw_code) {
-            let symbol = event.keysym.raw();
+            let layout_key = crate::x11::layout::named_layout_key(key, event.keysym.raw().into());
             self.send_input(ViewportInput::PhysicalKey {
                 key,
-                layout_key: crate::x11::layout::named_layout_key(key, symbol.into()),
+                layout_key,
                 command: None,
                 pressed,
                 modifiers,
@@ -160,23 +160,10 @@ impl SeatHandler for WindowState {
     ) {
         match capability {
             Capability::Keyboard if self.input.keyboard.is_none() => {
-                match self.input.seats.get_keyboard(queue, &seat, None) {
-                    Ok(keyboard) => self.input.keyboard = Some(keyboard),
-                    Err(error) => self.input.keyboard_issue = Some(error.to_string()),
-                }
+                self.bind_keyboard_capability(queue, &seat);
             }
             Capability::Pointer if self.input.pointer.is_none() => {
-                self.input.pointer = self
-                    .input
-                    .seats
-                    .get_pointer_with_theme::<_, ()>(
-                        queue,
-                        &seat,
-                        self.input.shm.wl_shm(),
-                        self.input.compositor.create_surface(queue),
-                        smithay_client_toolkit::seat::pointer::ThemeSpec::System,
-                    )
-                    .ok();
+                self.bind_pointer_capability(queue, &seat);
             }
             _ => {}
         }
@@ -189,11 +176,41 @@ impl SeatHandler for WindowState {
         seat: wl_seat::WlSeat,
         capability: Capability,
     ) {
-        if capability == Capability::Keyboard
-            && let Some(keyboard) = self.input.keyboard.as_ref()
+        match capability {
+            Capability::Keyboard => self.unbind_keyboard_capability(&seat),
+            Capability::Pointer => self.unbind_pointer_capability(&seat),
+            _ => {}
+        }
+    }
+}
+
+impl WindowState {
+    fn bind_keyboard_capability(&mut self, queue: &QueueHandle<Self>, seat: &wl_seat::WlSeat) {
+        match self.input.seats.get_keyboard(queue, seat, None) {
+            Ok(keyboard) => self.input.keyboard = Some(keyboard),
+            Err(error) => self.input.keyboard_issue = Some(error.to_string()),
+        }
+    }
+
+    fn bind_pointer_capability(&mut self, queue: &QueueHandle<Self>, seat: &wl_seat::WlSeat) {
+        self.input.pointer = self
+            .input
+            .seats
+            .get_pointer_with_theme::<_, ()>(
+                queue,
+                seat,
+                self.input.shm.wl_shm(),
+                self.input.compositor.create_surface(queue),
+                smithay_client_toolkit::seat::pointer::ThemeSpec::System,
+            )
+            .ok();
+    }
+
+    fn unbind_keyboard_capability(&mut self, seat: &wl_seat::WlSeat) {
+        if let Some(keyboard) = self.input.keyboard.as_ref()
             && keyboard
                 .data::<KeyboardData<Self, ()>>()
-                .is_some_and(|data| data.seat() == &seat)
+                .is_some_and(|d| d.seat() == seat)
         {
             if keyboard.version() >= 3 {
                 keyboard.release();
@@ -201,12 +218,14 @@ impl SeatHandler for WindowState {
             self.input.keyboard = None;
             self.input.repeating = None;
         }
-        if capability == Capability::Pointer
-            && let Some(pointer) = self.input.pointer.as_ref()
+    }
+
+    fn unbind_pointer_capability(&mut self, seat: &wl_seat::WlSeat) {
+        if let Some(pointer) = self.input.pointer.as_ref()
             && pointer
                 .pointer()
                 .data::<PointerData<()>>()
-                .is_some_and(|data| data.seat() == &seat)
+                .is_some_and(|d| d.seat() == seat)
         {
             self.input.pointer = None;
             self.input.pointer_press = None;

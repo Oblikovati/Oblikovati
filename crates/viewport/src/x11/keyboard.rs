@@ -54,19 +54,18 @@ impl NativeKeyboard {
         translated: &mut xlib::XKeyEvent,
         filtered: bool,
     ) -> Result<Vec<ViewportEvent>, String> {
-        let mut events = Vec::new();
-        if let Some(input) = self.physical_input(api, original) {
-            events.push(ViewportEvent::Input(input));
+        let mut events: Vec<_> = self
+            .physical_input(api, original)
+            .map(ViewportEvent::Input)
+            .into_iter()
+            .collect();
+        if original.type_ == xlib::KeyPress && !filtered && plain_commit(original.state) {
+            let text = self.input.committed_text(translated);
+            events.extend(
+                text.chars()
+                    .map(|ch| ViewportEvent::Input(ViewportInput::Text(ch))),
+            );
         }
-        if original.type_ != xlib::KeyPress || filtered || !plain_commit(original.state) {
-            return Ok(events);
-        }
-        events.extend(
-            self.input
-                .committed_text(translated)
-                .chars()
-                .map(|character| ViewportEvent::Input(ViewportInput::Text(character))),
-        );
         Ok(events)
     }
     fn physical_input(&self, api: &xlib::Xlib, event: xlib::XKeyEvent) -> Option<ViewportInput> {
@@ -130,21 +129,19 @@ fn keyboard_modifiers(
     held: &BTreeMap<u32, HeldKeyboardKey>,
 ) -> ViewportModifiers {
     let mut modifiers = input::copied_modifiers(state);
-    let Some(key) = key else {
-        return modifiers;
-    };
+    let Some(key) = key else { return modifiers };
     use ViewportPhysicalKey::*;
-    let remaining = |keys: &[ViewportPhysicalKey]| {
-        held.values()
-            .any(|held| held.key.is_some_and(|key| keys.contains(&key)))
+    let active = |keys: &[ViewportPhysicalKey]| {
+        pressed
+            || held
+                .values()
+                .any(|h| h.key.is_some_and(|k| keys.contains(&k)))
     };
     match key {
-        LeftCtrl | RightCtrl => modifiers.control = pressed || remaining(&[LeftCtrl, RightCtrl]),
-        LeftShift | RightShift => modifiers.shift = pressed || remaining(&[LeftShift, RightShift]),
-        LeftAlt | RightAlt => modifiers.alt = pressed || remaining(&[LeftAlt, RightAlt]),
-        LeftSuper | RightSuper => {
-            modifiers.super_key = pressed || remaining(&[LeftSuper, RightSuper])
-        }
+        LeftCtrl | RightCtrl => modifiers.control = active(&[LeftCtrl, RightCtrl]),
+        LeftShift | RightShift => modifiers.shift = active(&[LeftShift, RightShift]),
+        LeftAlt | RightAlt => modifiers.alt = active(&[LeftAlt, RightAlt]),
+        LeftSuper | RightSuper => modifiers.super_key = active(&[LeftSuper, RightSuper]),
         _ => {}
     }
     modifiers
@@ -162,17 +159,29 @@ impl NativeWindow {
         if !self.admit_input_event(&mut event)? {
             return Ok(Vec::new());
         }
+        if self.preprocess_window_event(event)? {
+            return Ok(Vec::new());
+        }
+        self.dispatch_filtered_event(event)
+    }
+    fn preprocess_window_event(&self, event: xlib::XEvent) -> Result<bool, String> {
         if event.get_type() == xlib::PropertyNotify
             && unsafe { event.property.atom } == self.state_atom
         {
             self.refresh_maximized()?;
         }
         if self.handle_frame_pointer(event)? {
-            return Ok(Vec::new());
+            return Ok(true);
         }
         if let Some(focused) = keyboard_focus_transition(event.get_type()) {
             self.keyboard.focus(focused)?;
         }
+        Ok(false)
+    }
+    fn dispatch_filtered_event(
+        &self,
+        mut event: xlib::XEvent,
+    ) -> Result<Vec<ViewportEvent>, String> {
         let original = event;
         let filtered =
             unsafe { (self.x11.api.XFilterEvent)(&mut event, self.window.native_handle()) } != 0;

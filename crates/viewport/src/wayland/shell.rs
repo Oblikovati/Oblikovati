@@ -60,11 +60,26 @@ impl WindowState {
         let shell = xdg.create_window(surface, decorations(system_frame), &qh);
         let input = SeatInput::new(globals, &qh, compositor)?;
         let clipboard = ClipboardSelection::new(globals, &qh, input.seats.seats().next());
-        shell.set_title(title);
-        shell.set_app_id("org.oblikovati.Oblikovati");
-        shell.set_min_size((!system_frame).then_some((640, 480)));
-        shell.commit();
-        Ok(Self {
+        configure_new_shell(&shell, title, system_frame);
+        Ok(Self::initial(
+            globals,
+            &qh,
+            (scale, shell, input, clipboard),
+            title,
+            extent,
+            system_frame,
+        ))
+    }
+
+    fn initial(
+        globals: &GlobalList,
+        qh: &QueueHandle<Self>,
+        (scale, shell, input, clipboard): (DrawableScale, Window, SeatInput, ClipboardSelection),
+        title: &str,
+        extent: [u32; 2],
+        system_frame: bool,
+    ) -> Self {
+        Self {
             scale,
             shell,
             input,
@@ -77,9 +92,9 @@ impl WindowState {
             application_frame: !system_frame,
             restored_size: extent,
             registry: RegistryState::new(globals),
-            output: OutputState::new(globals, &qh),
-            activation: ActivationState::bind(globals, &qh).ok(),
-        })
+            output: OutputState::new(globals, qh),
+            activation: ActivationState::bind(globals, qh).ok(),
+        }
     }
 
     pub(super) fn is_our_surface(&self, surface: &wl_surface::WlSurface) -> bool {
@@ -139,6 +154,13 @@ impl WindowState {
     }
 }
 
+fn configure_new_shell(shell: &Window, title: &str, system_frame: bool) {
+    shell.set_title(title);
+    shell.set_app_id("org.oblikovati.Oblikovati");
+    shell.set_min_size((!system_frame).then_some((640, 480)));
+    shell.commit();
+}
+
 fn decorations(system_frame: bool) -> WindowDecorations {
     if system_frame {
         WindowDecorations::RequestServer
@@ -160,6 +182,12 @@ impl WindowHandler for WindowState {
         configure: WindowConfigure,
         _: u32,
     ) {
+        self.apply_configure(&configure);
+    }
+}
+
+impl WindowState {
+    fn apply_configure(&mut self, configure: &WindowConfigure) {
         let maximized = configure.is_maximized();
         let fallback = if self.maximized && !maximized {
             self.restored_size
@@ -172,8 +200,7 @@ impl WindowHandler for WindowState {
         ];
         let changed =
             !self.configured || self.maximized != maximized || self.scale.logical != extent;
-        self.maximized = maximized;
-        self.configured = true;
+        (self.maximized, self.configured) = (maximized, true);
         self.set_logical_size(extent);
         if !maximized && !configure.is_fullscreen() && !configure.is_tiled() {
             self.restored_size = extent;

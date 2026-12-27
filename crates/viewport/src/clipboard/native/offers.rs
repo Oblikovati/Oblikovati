@@ -11,14 +11,11 @@ impl SelectionEndpoint {
         request: SelectionRequestEvent,
         property: Atom,
     ) -> Result<bool, String> {
-        if request.owner != self.window || request.selection != self.atoms.clipboard {
-            return Ok(false);
-        }
-        if self
+        let busy = self
             .outbound
             .borrow()
-            .contains((request.requestor, property))
-        {
+            .contains((request.requestor, property));
+        if request.owner != self.window || request.selection != self.atoms.clipboard || busy {
             return Ok(false);
         }
         let Some(text) = self.snapshot.borrow().clone() else {
@@ -111,15 +108,11 @@ impl SelectionEndpoint {
         text: Rc<str>,
     ) -> Result<bool, String> {
         let mut pairs = self.read_multiple_pairs(request.requestor, property)?;
-        let mut destinations = BTreeSet::new();
+        let mut used = BTreeSet::new();
         for pair in pairs.as_chunks_mut::<2>().0 {
-            if !self.accept_multiple_destination(
-                request.requestor,
-                pair,
-                property,
-                &mut destinations,
-            ) || !self.write_offered_target(request.requestor, pair[1], pair[0], text.clone())?
-            {
+            let ok = self.accept_multiple_destination(request.requestor, pair, property, &mut used)
+                && self.write_offered_target(request.requestor, pair[1], pair[0], text.clone())?;
+            if !ok {
                 pair[1] = 0;
             }
         }
