@@ -138,7 +138,8 @@ pub(crate) fn title_block_row(
     view: &crate::application::workspace_layout::browser_view::BrowserView,
 ) -> bool {
     let token = push_title_block_node(ui, expansion, selected);
-    decorate_title_block_row(ui, selected, view);
+    let anchor = super::browser_art::tree_label_anchor(ui);
+    super::browser_art::prefix(ui, view, crate::icons::IconGlyph::Annotation, anchor);
     let chosen = ui.is_item_clicked() && !ui.is_item_toggled_open();
     if token.is_some() {
         ui.plain_text(TITLE_BLOCK_FIELD);
@@ -147,37 +148,24 @@ pub(crate) fn title_block_row(
     chosen
 }
 
-fn decorate_title_block_row(
-    ui: &imgui::Ui,
-    selected: bool,
-    view: &crate::application::workspace_layout::browser_view::BrowserView,
-) {
-    let role = crate::GuiAccessibleRole::TreeItem;
-    crate::accessibility::record_last_item_checked(
-        ui,
-        role,
-        SHEET_TITLE_BLOCK,
-        true,
-        Some(selected),
-    );
-    let anchor = super::browser_art::tree_label_anchor(ui);
-    super::browser_art::prefix(ui, view, crate::icons::IconGlyph::Annotation, anchor);
-}
-
 fn push_title_block_node<'a>(
     ui: &'a imgui::Ui,
     expansion: Option<bool>,
     selected: bool,
 ) -> Option<imgui::TreeNodeToken<'a>> {
+    let label = format!("    {SHEET_TITLE_BLOCK}###sheet-title-block");
     let node = ui
-        .tree_node_config(format!("    {SHEET_TITLE_BLOCK}###sheet-title-block"))
+        .tree_node_config(label)
         .open_on_arrow(true)
         .default_open(true)
         .selected(selected);
-    match expansion {
+    let token = match expansion {
         Some(open) => node.opened(open, imgui::Condition::Always).push(),
         None => node.push(),
-    }
+    };
+    use crate::{GuiAccessibleRole::TreeItem, accessibility::record_last_item_checked};
+    record_last_item_checked(ui, TreeItem, SHEET_TITLE_BLOCK, true, Some(selected));
+    token
 }
 
 #[cfg(test)]
