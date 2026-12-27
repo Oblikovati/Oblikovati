@@ -49,64 +49,78 @@ impl WebNavigationController {
                 pressed,
                 position,
                 modifiers,
-            } => {
-                if !pressed {
-                    self.drag = None;
-                    return None;
-                }
-                let mode = match button {
-                    ViewportButton::Left if !modifiers.shift => DragMode::Orbit,
-                    ViewportButton::Middle if modifiers.shift => DragMode::Orbit,
-                    ViewportButton::Middle | ViewportButton::Right | ViewportButton::Left => {
-                        DragMode::Pan
-                    }
-                };
-                self.drag = Some((mode, position));
-                None
-            }
-            ViewportInput::Motion { position, .. } => {
-                let (mode, last) = self.drag?;
-                self.drag = Some((mode, position));
-                let dx = position[0].saturating_sub(last[0]);
-                let dy = position[1].saturating_sub(last[1]);
-                if dx == 0 && dy == 0 {
-                    return None;
-                }
-                match mode {
-                    DragMode::Orbit => Some(ViewportNavigation::Orbit {
-                        yaw: -f64::from(dx) * ORBIT_RADIANS_PER_PIXEL,
-                        pitch: -f64::from(dy) * ORBIT_RADIANS_PER_PIXEL,
-                    }),
-                    DragMode::Pan => Some(ViewportNavigation::Pan([dx, dy])),
-                }
-            }
-            ViewportInput::Wheel { notches, position } => {
-                if notches == 0 {
-                    return None;
-                }
-                let factor = ZOOM_STEP_FACTOR.powi(notches);
-                Some(ViewportNavigation::Zoom {
-                    factor,
-                    anchor: Some(position),
-                })
-            }
-            ViewportInput::Key {
-                key: ViewportKey::Home,
-                pressed: true,
-            }
-            | ViewportInput::PhysicalKey {
-                key: oblikovati_viewport::ViewportPhysicalKey::Home,
-                pressed: true,
-                ..
-            }
-            | ViewportInput::PhysicalKey {
-                command: Some(ViewportKey::Home),
-                pressed: true,
-                ..
-            } => Some(ViewportNavigation::Home { margin: 0.1 }),
+            } => self.handle_button(button, pressed, position, modifiers.shift),
+            ViewportInput::Motion { position, .. } => self.handle_motion(position),
+            ViewportInput::Wheel { notches, position } => handle_wheel(notches, position),
+            other if is_home_key(&other) => Some(ViewportNavigation::Home { margin: 0.1 }),
             _ => None,
         }
     }
+
+    fn handle_button(
+        &mut self,
+        button: ViewportButton,
+        pressed: bool,
+        position: [i32; 2],
+        shift: bool,
+    ) -> Option<ViewportNavigation> {
+        if !pressed {
+            self.drag = None;
+            return None;
+        }
+        let mode = match button {
+            ViewportButton::Left if !shift => DragMode::Orbit,
+            ViewportButton::Middle if shift => DragMode::Orbit,
+            ViewportButton::Middle | ViewportButton::Right | ViewportButton::Left => DragMode::Pan,
+        };
+        self.drag = Some((mode, position));
+        None
+    }
+
+    fn handle_motion(&mut self, position: [i32; 2]) -> Option<ViewportNavigation> {
+        let (mode, last) = self.drag?;
+        self.drag = Some((mode, position));
+        let dx = position[0].saturating_sub(last[0]);
+        let dy = position[1].saturating_sub(last[1]);
+        if dx == 0 && dy == 0 {
+            return None;
+        }
+        match mode {
+            DragMode::Orbit => Some(ViewportNavigation::Orbit {
+                yaw: -f64::from(dx) * ORBIT_RADIANS_PER_PIXEL,
+                pitch: -f64::from(dy) * ORBIT_RADIANS_PER_PIXEL,
+            }),
+            DragMode::Pan => Some(ViewportNavigation::Pan([dx, dy])),
+        }
+    }
+}
+
+fn handle_wheel(notches: i32, position: [i32; 2]) -> Option<ViewportNavigation> {
+    if notches == 0 {
+        return None;
+    }
+    Some(ViewportNavigation::Zoom {
+        factor: ZOOM_STEP_FACTOR.powi(notches),
+        anchor: Some(position),
+    })
+}
+
+fn is_home_key(input: &ViewportInput) -> bool {
+    matches!(
+        input,
+        ViewportInput::Key {
+            key: ViewportKey::Home,
+            pressed: true,
+        } | ViewportInput::PhysicalKey {
+            key: oblikovati_viewport::ViewportPhysicalKey::Home,
+            pressed: true,
+            ..
+        } | ViewportInput::PhysicalKey {
+            command: Some(ViewportKey::Home),
+            pressed: true,
+            ..
+        }
+    )
 }
 
 /// Build an oriented camera around the current target at the current eye distance.
@@ -119,7 +133,13 @@ pub fn oriented_camera(current: ViewportCamera, view: WebViewOrientation) -> Vie
         .sum::<f64>()
         .sqrt()
         .max(1.0);
-    let (direction, up) = match view {
+    let (direction, up) = orientation_basis(view);
+    let eye = std::array::from_fn(|axis| current.target[axis] + direction[axis] * distance);
+    ViewportCamera { eye, up, ..current }
+}
+
+fn orientation_basis(view: WebViewOrientation) -> ([f64; 3], [f64; 3]) {
+    match view {
         WebViewOrientation::Iso => {
             let s = 1.0 / 3.0_f64.sqrt();
             ([s, s, s], [0.0, 1.0, 0.0])
@@ -130,9 +150,7 @@ pub fn oriented_camera(current: ViewportCamera, view: WebViewOrientation) -> Vie
         WebViewOrientation::Left => ([-1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
         WebViewOrientation::Top => ([0.0, 1.0, 0.0], [0.0, 0.0, -1.0]),
         WebViewOrientation::Bottom => ([0.0, -1.0, 0.0], [0.0, 0.0, 1.0]),
-    };
-    let eye = std::array::from_fn(|axis| current.target[axis] + direction[axis] * distance);
-    ViewportCamera { eye, up, ..current }
+    }
 }
 
 #[cfg(test)]

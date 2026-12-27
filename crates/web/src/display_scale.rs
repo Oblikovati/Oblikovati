@@ -35,10 +35,7 @@ pub fn compute_display_metrics(
         device_pixel_ratio: dpr,
     })?;
     let backing_scale = dpr as f32;
-    let logical_size = [
-        physical_extent[0] as f32 / backing_scale,
-        physical_extent[1] as f32 / backing_scale,
-    ];
+    let logical_size = physical_extent.map(|px| px as f32 / backing_scale);
     Ok(WebDisplayMetrics {
         physical_extent,
         logical_size,

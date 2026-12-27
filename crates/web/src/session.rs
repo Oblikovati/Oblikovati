@@ -6,16 +6,16 @@ mod snapshot;
 
 use crate::{
     WebCommand, WebFeatureSummary, WebNavigationController, WebStateSnapshot, WebTheme,
-    navigation::oriented_camera, sample_prism_bytes,
+    sample_prism_bytes,
 };
 use oblikovati_foundation::{
     DocumentGuid, DocumentId, DocumentKind, GuidSource, IdentityTransitionError,
 };
 use oblikovati_viewport::{
-    Viewport, ViewportCapture, ViewportEvent, ViewportInput, ViewportKey, ViewportNavigation,
-    ViewportOptions, ViewportPresentation, ViewportRuntime, ViewportScene, WebKeyEvent,
-    WebPointerEvent, WebResizeEvent, WebWheelEvent, translate_web_key, translate_web_pointer,
-    translate_web_resize, translate_web_wheel,
+    Viewport, ViewportCapture, ViewportEvent, ViewportInput, ViewportKey, ViewportOptions,
+    ViewportPresentation, ViewportRuntime, ViewportScene, WebKeyEvent, WebPointerEvent,
+    WebResizeEvent, WebWheelEvent, translate_web_key, translate_web_pointer, translate_web_resize,
+    translate_web_wheel,
 };
 use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
 use std::path::{Path, PathBuf};
@@ -154,23 +154,7 @@ impl WebSession {
     /// Save the active document into the in-memory store and return its filename and `.opd` bytes.
     /// Example: `let (filename, bytes) = session.export_active_document_bytes()?;`.
     pub fn export_active_document_bytes(&mut self) -> Result<(String, Vec<u8>), String> {
-        let id = self
-            .workspace
-            .active_document_id()
-            .ok_or_else(|| "export document: expected an active document".to_owned())?;
-        let (display, existing_path) = {
-            let doc = self
-                .workspace
-                .document(id)
-                .ok_or_else(|| "export document: active document missing".to_owned())?;
-            (
-                doc.display_name().to_owned(),
-                doc.path().map(Path::to_path_buf),
-            )
-        };
-        let filename = ensure_opd_extension(&display);
-        let path = existing_path
-            .unwrap_or_else(|| virtual_web_path(&format!("export-{}-{filename}", id.raw())));
+        let (id, filename, path) = self.active_export_target()?;
         self.workspace
             .save_document_as(id, &path, WEB_APP_VERSION, &mut self.guids)
             .map_err(|err| err.to_string())?;
@@ -181,6 +165,23 @@ impl WebSession {
             .ok_or_else(|| format!("export {path:?}: expected persisted package bytes"))?;
         self.status_message = format!("Exported {filename} ({} bytes)", bytes.len());
         Ok((filename, bytes))
+    }
+
+    fn active_export_target(&self) -> Result<(DocumentId, String, PathBuf), String> {
+        let id = self
+            .workspace
+            .active_document_id()
+            .ok_or_else(|| "export document: expected an active document".to_owned())?;
+        let doc = self
+            .workspace
+            .document(id)
+            .ok_or_else(|| "export document: active document missing".to_owned())?;
+        let filename = ensure_opd_extension(doc.display_name());
+        let path = doc
+            .path()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| virtual_web_path(&format!("export-{}-{filename}", id.raw())));
+        Ok((id, filename, path))
     }
 
     /// Parse and execute a JSON-encoded [`WebCommand`], returning the updated JSON snapshot.
@@ -202,87 +203,34 @@ impl WebSession {
             WebCommand::LoadSamplePart => {
                 self.load_sample_part()?;
             }
-            WebCommand::ActivateDocument { id } => {
-                let doc_id = DocumentId::new(id).map_err(|err| err.to_string())?;
-                self.workspace
-                    .set_active_document(doc_id)
-                    .map_err(|err| err.to_string())?;
-                self.status_message = format!("Activated document #{id}");
-                self.refresh_active_scene(true)?;
-            }
-            WebCommand::CloseDocument { id } => {
-                let doc_id = DocumentId::new(id).map_err(|err| err.to_string())?;
-                self.workspace
-                    .close_document(doc_id, true)
-                    .map_err(|err| err.to_string())?;
-                self.status_message = format!("Closed document #{id}");
-                self.refresh_active_scene(true)?;
-            }
+            WebCommand::ActivateDocument { id } => self.activate_document(id)?,
+            WebCommand::CloseDocument { id } => self.close_document(id)?,
             WebCommand::SetParameter { name, expression } => {
                 self.edit_parameter(&name, &expression)?;
             }
             WebCommand::Undo => self.apply_undo()?,
             WebCommand::Redo => self.apply_redo()?,
-            WebCommand::Orient { view } => {
-                let next = oriented_camera(self.viewport.camera_state()?, view);
-                self.viewport.set_camera(next)?;
-                let _ = self
-                    .viewport
-                    .navigate(ViewportNavigation::Fit { margin: 0.12 });
-                self.status_message = format!("Oriented view: {view:?}");
-            }
-            WebCommand::Fit => {
-                let _ = self
-                    .viewport
-                    .navigate(ViewportNavigation::Fit { margin: 0.12 });
-                self.status_message = "Fitted view".into();
-            }
-            WebCommand::Home => {
-                let _ = self
-                    .viewport
-                    .navigate(ViewportNavigation::Home { margin: 0.12 });
-                self.status_message = "Reset to Home view".into();
-            }
-            WebCommand::SetProjection { perspective } => {
-                let mut camera = self.viewport.camera_state()?;
-                camera.perspective = perspective;
-                self.viewport.set_camera(camera)?;
-                self.status_message = if perspective {
-                    "Projection: Perspective".into()
-                } else {
-                    "Projection: Orthographic".into()
-                };
-            }
-            WebCommand::SetTheme { theme } => {
-                self.theme = theme;
-                self.viewport.set_background(theme.viewport_background())?;
-                self.status_message = format!("Theme: {theme:?}");
-            }
-            WebCommand::SetNormalDebug { enabled } => {
-                self.normal_debug = enabled;
-                self.viewport
-                    .set_normal_debug(self.current_scene.as_ref(), enabled)?;
-                self.status_message = if enabled {
-                    "Normal debug enabled".into()
-                } else {
-                    "Normal debug disabled".into()
-                };
-            }
-            WebCommand::Orbit { yaw, pitch } => {
-                let _ = self
-                    .viewport
-                    .navigate(ViewportNavigation::Orbit { yaw, pitch })?;
-            }
-            WebCommand::Pan { dx, dy } => {
-                let _ = self.viewport.navigate(ViewportNavigation::Pan([dx, dy]))?;
-            }
-            WebCommand::Zoom { factor, anchor } => {
-                let _ = self
-                    .viewport
-                    .navigate(ViewportNavigation::Zoom { factor, anchor })?;
-            }
+            other => self.execute_view_command(other)?,
         }
         Ok(self.snapshot())
+    }
+
+    fn activate_document(&mut self, id: u64) -> Result<(), String> {
+        let doc_id = DocumentId::new(id).map_err(|err| err.to_string())?;
+        self.workspace
+            .set_active_document(doc_id)
+            .map_err(|err| err.to_string())?;
+        self.status_message = format!("Activated document #{id}");
+        self.refresh_active_scene(true)
+    }
+
+    fn close_document(&mut self, id: u64) -> Result<(), String> {
+        let doc_id = DocumentId::new(id).map_err(|err| err.to_string())?;
+        self.workspace
+            .close_document(doc_id, true)
+            .map_err(|err| err.to_string())?;
+        self.status_message = format!("Closed document #{id}");
+        self.refresh_active_scene(true)
     }
 
     /// Handle a translated browser pointer event; returns true if the camera moved.
@@ -311,56 +259,49 @@ impl WebSession {
         let ctx = oblikovati_command_core::RouterContext::default();
         let mut changed = false;
         for translated in translate_web_key(event) {
-            if let ViewportEvent::Input(ViewportInput::PhysicalKey {
-                layout_key,
-                modifiers,
-                pressed: true,
-                ..
-            }) = translated
-            {
-                let key_event = oblikovati_command_core::KeyInputEvent {
-                    key: layout_key,
-                    modifiers: oblikovati_command_core::KeyModifiers {
-                        shift: modifiers.shift,
-                        ctrl: modifiers.control,
-                        alt: modifiers.alt,
-                        super_key: modifiers.super_key,
-                    },
-                    text: None,
-                    pressed: true,
-                    repeat: false,
-                };
-                if let oblikovati_command_core::RouteDecision::InvokeOperation {
-                    command_id, ..
-                } = self.keyboard_router.route(&key_event, &ctx)
-                {
-                    match command_id.as_str() {
-                        "Edit.Undo" => {
-                            let _ = self.apply_undo();
-                            changed = true;
-                            continue;
-                        }
-                        "Edit.Redo" => {
-                            let _ = self.apply_redo();
-                            changed = true;
-                            continue;
-                        }
-                        "View.Home" => {
-                            changed |= self.apply_viewport_event(ViewportEvent::Input(
-                                ViewportInput::Key {
-                                    key: ViewportKey::Home,
-                                    pressed: true,
-                                },
-                            ))?;
-                            continue;
-                        }
-                        _ => {}
-                    }
-                }
+            if let Some(handled) = self.try_route_shortcut(&translated, &ctx)? {
+                changed |= handled;
+                continue;
             }
             changed |= self.apply_viewport_event(translated)?;
         }
         Ok(changed)
+    }
+
+    fn try_route_shortcut(
+        &mut self,
+        translated: &ViewportEvent,
+        ctx: &oblikovati_command_core::RouterContext,
+    ) -> Result<Option<bool>, String> {
+        let Some(key_event) = physical_press_event(translated) else {
+            return Ok(None);
+        };
+        let oblikovati_command_core::RouteDecision::InvokeOperation { command_id, .. } =
+            self.keyboard_router.route(&key_event, ctx)
+        else {
+            return Ok(None);
+        };
+        self.dispatch_routed_command(&command_id)
+    }
+
+    fn dispatch_routed_command(&mut self, command_id: &str) -> Result<Option<bool>, String> {
+        match command_id {
+            "Edit.Undo" => {
+                let _ = self.apply_undo();
+                Ok(Some(true))
+            }
+            "Edit.Redo" => {
+                let _ = self.apply_redo();
+                Ok(Some(true))
+            }
+            "View.Home" => self
+                .apply_viewport_event(ViewportEvent::Input(ViewportInput::Key {
+                    key: ViewportKey::Home,
+                    pressed: true,
+                }))
+                .map(Some),
+            _ => Ok(None),
+        }
     }
 
     /// Read the active backing scale factor (browser device pixel ratio on web).
@@ -412,6 +353,39 @@ impl WebSession {
             return Ok(false);
         };
         self.viewport.navigate(step)
+    }
+}
+
+fn physical_press_event(
+    translated: &ViewportEvent,
+) -> Option<oblikovati_command_core::KeyInputEvent> {
+    let ViewportEvent::Input(ViewportInput::PhysicalKey {
+        layout_key,
+        modifiers,
+        pressed: true,
+        ..
+    }) = *translated
+    else {
+        return None;
+    };
+    Some(build_router_key_event(layout_key, modifiers))
+}
+
+fn build_router_key_event(
+    layout_key: oblikovati_viewport::ViewportPhysicalKey,
+    modifiers: oblikovati_viewport::ViewportModifiers,
+) -> oblikovati_command_core::KeyInputEvent {
+    oblikovati_command_core::KeyInputEvent {
+        key: layout_key,
+        modifiers: oblikovati_command_core::KeyModifiers {
+            shift: modifiers.shift,
+            ctrl: modifiers.control,
+            alt: modifiers.alt,
+            super_key: modifiers.super_key,
+        },
+        text: None,
+        pressed: true,
+        repeat: false,
     }
 }
 
