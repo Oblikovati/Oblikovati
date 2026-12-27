@@ -161,8 +161,8 @@ fn entity_is_solid(world: &mut BddWorld) {
 #[then("the selected segment appears blue")]
 #[then("the control vertex is the only selected sketch object")]
 #[then("the vertex remains selected")]
-fn entity_is_selected_in_sketch(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn entity_is_selected_in_sketch(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }
 
 #[then("the arc is the selected sketch object")]

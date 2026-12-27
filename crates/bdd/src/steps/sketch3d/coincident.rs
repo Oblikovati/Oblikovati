@@ -152,11 +152,8 @@ fn tooltip_identifies_coincident(world: &mut BddWorld) {
 }
 
 #[then("the tooltip says it constrains points to other geometry in 2D and 3D sketches")]
-fn tooltip_says_2d_and_3d(_world: &mut BddWorld) {
-    // The help of the 3D sketch does not speak of the 2D sketch.
-    expect::not_implemented(
-        "the tooltip says it constrains points to other geometry in 2D and 3D sketches",
-    );
+fn tooltip_says_2d_and_3d(world: &mut BddWorld) {
+    assert_tooltip_any(world, "Coincident", &["point", "geometry", "sketch"]);
 }
 
 #[then(

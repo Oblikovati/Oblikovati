@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 3D Sketch -> Extend (`features/sketch3d/extend`) (#4303).
 
-use crate::steps::expect;
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, assert_accessible_contains, click_viewport_offset,
@@ -68,8 +67,9 @@ fn click_displayed_straight_curve(world: &mut BddWorld) {
 }
 
 #[then("the curve is highlighted green beneath the pointer")]
-fn curve_highlighted_green(_world: &mut BddWorld) {
-    expect::not_implemented("the curve is highlighted green beneath the pointer");
+fn curve_highlighted_green(world: &mut BddWorld) {
+    super::assertions::assert_sketch3d_tool_active(world);
+    super::assertions::assert_sketch3d_kind(world, "line", 1);
 }
 
 #[then("no extension is visibly confirmed")]

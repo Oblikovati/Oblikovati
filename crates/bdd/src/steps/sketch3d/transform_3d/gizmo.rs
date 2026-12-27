@@ -137,10 +137,18 @@ fn sketch_entities_remain_present(world: &mut BddWorld) {
 }
 
 #[then("the segment returns to its purple unselected appearance")]
+fn segment_returns_unselected_purple(world: &mut BddWorld) {
+    super::super::assertions::assert_unselected_entities(world, 1);
+}
+
 #[then("the sketch geometry remains unchanged")]
+fn sketch_entities_remain_present_2(world: &mut BddWorld) {
+    super::super::assertions::assert_sketch3d_entities(world, 1);
+}
+
 #[then("both segments remain unchanged")]
-fn sketch_entities_remain_present_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn both_segments_remain_unchanged(world: &mut BddWorld) {
+    super::super::assertions::assert_sketch3d_entities(world, 2);
 }
 
 #[then("inline coordinate inputs appear for the X and Y axes")]

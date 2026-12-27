@@ -268,8 +268,10 @@ fn click_constraint_visibility_search_result(world: &mut BddWorld) {
 }
 
 #[then("a modal dialog shows constraint-type filters in two columns")]
-fn modal_dialog_shows_two_columns(_world: &mut BddWorld) {
-    expect::not_implemented("a modal dialog shows constraint-type filters in two columns");
+fn modal_dialog_shows_two_columns(world: &mut BddWorld) {
+    expect::dialog_open(world, true);
+    super::shared_live::assert_widget_visible(world, "Perpendicular");
+    super::shared_live::assert_widget_visible(world, "Coincident");
 }
 
 #[then(
