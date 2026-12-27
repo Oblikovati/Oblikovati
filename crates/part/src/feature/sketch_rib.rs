@@ -236,40 +236,7 @@ impl SketchRibDefinition {
         let sketch = snapshot
             .require_converged_sketch_with_datums(self.recipe.sketch, datums)
             .map_err(|cause| format!("rib sketch {}: {cause}", self.recipe.sketch.0))?;
-        let thickness = self
-            .recipe
-            .thickness
-            .resolve(&snapshot.parameters)
-            .map_err(|cause| format!("rib thickness: {cause}"))?;
-        if !thickness.is_finite() || thickness <= 0.0 {
-            return Err(format!(
-                "The expression is out of the expected range: expected positive rib thickness, got {thickness:?}"
-            ));
-        }
-        let depth = match self.recipe.depth {
-            Some(length) => {
-                let value = length
-                    .resolve(&snapshot.parameters)
-                    .map_err(|cause| format!("rib depth: {cause}"))?;
-                if !value.is_finite() || value <= 0.0 {
-                    return Err(format!(
-                        "The expression is out of the expected range: expected positive rib depth, got {value:?}"
-                    ));
-                }
-                Some(value)
-            }
-            None => None,
-        };
-        let draft = self
-            .recipe
-            .draft
-            .resolve(&snapshot.parameters)
-            .map_err(|cause| format!("rib draft: {cause}"))?;
-        if !draft.is_finite() || draft.abs() >= std::f64::consts::FRAC_PI_2 {
-            return Err(format!(
-                "rib draft {draft:?}: expected finite angle strictly within (-90 deg, 90 deg)"
-            ));
-        }
+        let (thickness, depth, draft) = self.resolve_scalars(&snapshot.parameters)?;
         Ok(ResolvedSketchRib {
             sketch,
             profile_curves: &self.recipe.profile_curves,
@@ -284,6 +251,51 @@ impl SketchRibDefinition {
             thickness_plane: self.recipe.thickness_plane,
         })
     }
+
+    fn resolve_scalars(
+        &self,
+        params: &oblikovati_parameters::ParameterCollection<u64>,
+    ) -> Result<(f64, Option<f64>, f64), String> {
+        let thickness = resolve_rib_positive(self.recipe.thickness, params, "thickness")?;
+        let depth = self
+            .recipe
+            .depth
+            .map(|l| resolve_rib_positive(l, params, "depth"))
+            .transpose()?;
+        let draft = resolve_rib_draft(self.recipe.draft, params)?;
+        Ok((thickness, depth, draft))
+    }
+}
+
+fn resolve_rib_positive(
+    length: DatumLength,
+    params: &oblikovati_parameters::ParameterCollection<u64>,
+    label: &str,
+) -> Result<f64, String> {
+    let value = length
+        .resolve(params)
+        .map_err(|c| format!("rib {label}: {c}"))?;
+    if !value.is_finite() || value <= 0.0 {
+        return Err(format!(
+            "The expression is out of the expected range: expected positive rib {label}, got {value:?}"
+        ));
+    }
+    Ok(value)
+}
+
+fn resolve_rib_draft(
+    angle: DatumAngle,
+    params: &oblikovati_parameters::ParameterCollection<u64>,
+) -> Result<f64, String> {
+    let draft = angle
+        .resolve(params)
+        .map_err(|c| format!("rib draft: {c}"))?;
+    if !draft.is_finite() || draft.abs() >= std::f64::consts::FRAC_PI_2 {
+        return Err(format!(
+            "rib draft {draft:?}: expected finite angle strictly within (-90 deg, 90 deg)"
+        ));
+    }
+    Ok(draft)
 }
 
 impl PartialEq for SketchRibDefinition {

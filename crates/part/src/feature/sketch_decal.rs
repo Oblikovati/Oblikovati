@@ -139,17 +139,7 @@ impl SketchDecalDefinition {
         let sketch = snapshot
             .require_converged_sketch_with_datums(self.recipe.sketch, datums)
             .map_err(|cause| format!("decal sketch {}: {cause}", self.recipe.sketch.0))?;
-        let image = sketch
-            .sketch
-            .images()
-            .iter()
-            .find(|item| item.id == self.recipe.image)
-            .ok_or_else(|| {
-                format!(
-                    "decal image {}: expected an inserted image in sketch {}",
-                    self.recipe.image.0, self.recipe.sketch.0
-                )
-            })?;
+        let image = find_decal_image(sketch.sketch, self.recipe.sketch, self.recipe.image)?;
         Ok(ResolvedSketchDecal {
             sketch,
             image,
@@ -158,6 +148,23 @@ impl SketchDecalDefinition {
             wrap_to_face: self.recipe.wrap_to_face,
         })
     }
+}
+
+fn find_decal_image(
+    sketch: &crate::document_sketch::PlacedSketch,
+    sketch_id: DocumentSketchId,
+    image_id: SketchEntityId,
+) -> Result<&oblikovati_sketch::SketchImage, String> {
+    sketch
+        .images()
+        .iter()
+        .find(|item| item.id == image_id)
+        .ok_or_else(|| {
+            format!(
+                "decal image {}: expected an inserted image in sketch {}",
+                image_id.0, sketch_id.0
+            )
+        })
 }
 
 impl PartialEq for SketchDecalDefinition {

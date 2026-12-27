@@ -323,22 +323,7 @@ impl SketchEmbossDefinition {
         let sketch = snapshot
             .require_converged_sketch_with_datums(self.sketch, datums)
             .map_err(|cause| format!("emboss sketch {}: {cause}", self.sketch.0))?;
-        let depth = self
-            .depth
-            .resolve(&snapshot.parameters)
-            .map_err(|cause| format!("emboss depth: {cause}"))?;
-        if !depth.is_finite() || depth <= 0.0 {
-            return Err(format!("emboss depth {depth}: expected a positive length"));
-        }
-        let taper = self
-            .taper
-            .resolve(&snapshot.parameters)
-            .map_err(|cause| format!("emboss taper: {cause}"))?;
-        if !taper.is_finite() || taper.abs() >= std::f64::consts::FRAC_PI_2 {
-            return Err(format!(
-                "emboss taper {taper}: expected an angle within (-90, 90) deg"
-            ));
-        }
+        let (depth, taper) = self.resolve_scalars(&snapshot.parameters)?;
         let letters = self.text.map(|text| EmbossLetters::of(sketch.sketch, text));
         Ok(ResolvedSketchEmboss {
             sketch,
@@ -352,6 +337,44 @@ impl SketchEmbossDefinition {
             wrap_face: self.wrap_face.as_deref(),
         })
     }
+
+    fn resolve_scalars(
+        &self,
+        params: &oblikovati_parameters::ParameterCollection<u64>,
+    ) -> Result<(f64, f64), String> {
+        Ok((
+            resolve_emboss_depth(self.depth, params)?,
+            resolve_emboss_taper(self.taper, params)?,
+        ))
+    }
+}
+
+fn resolve_emboss_depth(
+    length: DatumLength,
+    params: &oblikovati_parameters::ParameterCollection<u64>,
+) -> Result<f64, String> {
+    let depth = length
+        .resolve(params)
+        .map_err(|c| format!("emboss depth: {c}"))?;
+    if !depth.is_finite() || depth <= 0.0 {
+        return Err(format!("emboss depth {depth}: expected a positive length"));
+    }
+    Ok(depth)
+}
+
+fn resolve_emboss_taper(
+    angle: DatumAngle,
+    params: &oblikovati_parameters::ParameterCollection<u64>,
+) -> Result<f64, String> {
+    let taper = angle
+        .resolve(params)
+        .map_err(|c| format!("emboss taper: {c}"))?;
+    if !taper.is_finite() || taper.abs() >= std::f64::consts::FRAC_PI_2 {
+        return Err(format!(
+            "emboss taper {taper}: expected an angle within (-90, 90) deg"
+        ));
+    }
+    Ok(taper)
 }
 
 impl PartialEq for SketchEmbossDefinition {
