@@ -302,13 +302,8 @@ fn nearest_ray_hit(
     let (mut least_miss, mut nearest) = (f64::INFINITY, None);
     for start in ray_starts(patch, q, dir) {
         if let Ok(hit) = descend_to_ray(patch, (q, dir), start) {
-            record_ray_hit(
-                patch.eval(hit[0], hit[1]),
-                (q, dir),
-                hit,
-                &mut least_miss,
-                &mut nearest,
-            );
+            let pt = patch.eval(hit[0], hit[1]);
+            record_ray_hit(pt, (q, dir), hit, &mut least_miss, &mut nearest);
         }
     }
     nearest

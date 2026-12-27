@@ -44,20 +44,41 @@ pub fn trim_surface_with_uv_loop(
     keep: TrimKeepRegion,
 ) -> Result<BrepBodyModel, TrimExtendError> {
     let cleaned = validate_and_normalize_uv_loop(patch, uv_loop)?;
-    let (u_min, u_max) = patch.u_domain();
-    let (v_min, v_max) = patch.v_domain();
-    let natural_ccw = vec![
-        [u_min, v_min],
-        [u_max, v_min],
-        [u_max, v_max],
-        [u_min, v_max],
-    ];
-
-    let ccw_loop = orient_uv_polygon(&cleaned, true);
-    let cw_loop = orient_uv_polygon(&cleaned, false);
+    let ((u0, u1), (v0, v1)) = (patch.u_domain(), patch.v_domain());
+    let natural_ccw = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+    let (ccw, cw) = (
+        orient_uv_polygon(&cleaned, true),
+        orient_uv_polygon(&cleaned, false),
+    );
     let bspline = patch.to_bspline_surface_model();
+    let interior = is_strictly_interior(&cleaned, u0, u1, v0, v1);
+    let make_face = |loops| bspline_face_with_loops(&bspline, loops);
+    let faces = collect_trim_faces(keep, &natural_ccw, (&ccw, &cw), interior, &make_face)?;
+    Ok(sheet_body_from_faces(faces))
+}
 
-    let make_face = |loops: Vec<BrepLoopModel>| BrepFaceModel {
+fn collect_trim_faces<F: Fn(Vec<BrepLoopModel>) -> BrepFaceModel>(
+    keep: TrimKeepRegion,
+    nat: &[[f64; 2]],
+    (ccw, cw): (&[[f64; 2]], &[[f64; 2]]),
+    interior: bool,
+    make: &F,
+) -> Result<Vec<BrepFaceModel>, TrimExtendError> {
+    let mut all = Vec::new();
+    if matches!(keep, TrimKeepRegion::KeepInside | TrimKeepRegion::Divide) {
+        all.push(make(vec![pcurve_loop_from_polygon(ccw)]));
+    }
+    if matches!(keep, TrimKeepRegion::KeepOutside | TrimKeepRegion::Divide) {
+        all.extend(build_outside_faces(nat, ccw, cw, interior, make)?);
+    }
+    Ok(all)
+}
+
+fn bspline_face_with_loops(
+    bspline: &crate::feature::non_parametric_base::BsplineSurfaceModel,
+    loops: Vec<BrepLoopModel>,
+) -> BrepFaceModel {
+    BrepFaceModel {
         surface: BrepSurfaceModel {
             kind: "bspline".to_string(),
             bspline: Some(bspline.clone()),
@@ -65,48 +86,16 @@ pub fn trim_surface_with_uv_loop(
         },
         loops,
         ..Default::default()
-    };
+    }
+}
 
-    let (faces, shells) = match keep {
-        TrimKeepRegion::KeepInside => (
-            vec![make_face(vec![pcurve_loop_from_polygon(&ccw_loop)])],
-            vec![BrepShellModel { faces: vec![0] }],
-        ),
-        TrimKeepRegion::KeepOutside => {
-            let outside_faces = build_outside_faces(
-                &natural_ccw,
-                &ccw_loop,
-                &cw_loop,
-                is_strictly_interior(&cleaned, u_min, u_max, v_min, v_max),
-                &make_face,
-            )?;
-            let shells = (0..outside_faces.len())
-                .map(|i| BrepShellModel {
-                    faces: vec![i as i32],
-                })
-                .collect();
-            (outside_faces, shells)
-        }
-        TrimKeepRegion::Divide => {
-            let mut all_faces = vec![make_face(vec![pcurve_loop_from_polygon(&ccw_loop)])];
-            let outside_faces = build_outside_faces(
-                &natural_ccw,
-                &ccw_loop,
-                &cw_loop,
-                is_strictly_interior(&cleaned, u_min, u_max, v_min, v_max),
-                &make_face,
-            )?;
-            all_faces.extend(outside_faces);
-            let shells = (0..all_faces.len())
-                .map(|i| BrepShellModel {
-                    faces: vec![i as i32],
-                })
-                .collect();
-            (all_faces, shells)
-        }
-    };
-
-    Ok(BrepBodyModel {
+fn sheet_body_from_faces(faces: Vec<BrepFaceModel>) -> BrepBodyModel {
+    let shells = (0..faces.len())
+        .map(|i| BrepShellModel {
+            faces: vec![i as i32],
+        })
+        .collect();
+    BrepBodyModel {
         solid: false,
         vertices: Vec::new(),
         edges: Vec::new(),
@@ -115,7 +104,7 @@ pub fn trim_surface_with_uv_loop(
             shells,
             wires: Vec::new(),
         }],
-    })
+    }
 }
 
 /// Which trim stages to undo during an untrim operation (`untrim-02`, `untrim-20`).
@@ -140,66 +129,65 @@ pub fn untrim_surface_stages(
     stages: UntrimStages,
 ) -> Result<BrepBodyModel, TrimExtendError> {
     let face = body.faces.get(face_index).ok_or_else(|| {
-        TrimExtendError::InvalidInput(format!(
-            "face_index {face_index} out of range 0..{}",
-            body.faces.len()
-        ))
+        let len = body.faces.len();
+        TrimExtendError::InvalidInput(format!("face_index {face_index} out of range 0..{len}"))
     })?;
     if face.surface.kind != "bspline" || face.surface.bspline.is_none() {
-        return Err(TrimExtendError::InvalidInput(format!(
-            "face[{face_index}] has surface kind {:?}, expected \"bspline\" with payload",
-            face.surface.kind
-        )));
+        let kind = &face.surface.kind;
+        let msg = format!(
+            "face[{face_index}] has surface kind {kind:?}, expected \"bspline\" with payload"
+        );
+        return Err(TrimExtendError::InvalidInput(msg));
     }
     let mut restored = body.clone();
-    let loops = &mut restored.faces[face_index].loops;
-    match stages {
-        UntrimStages::All => loops.clear(),
-        UntrimStages::Last => {
-            if loops.len() > 2 {
-                // Multi-stage hole trim: remove only the most recently added hole loop.
-                loops.pop();
-            } else {
-                // Single-stage trim (1 outer loop or natural outer + 1 hole): restore untrimmed.
-                loops.clear();
-            }
-        }
-    }
+    apply_untrim_stages(&mut restored.faces[face_index].loops, stages);
     Ok(restored)
+}
+
+fn apply_untrim_stages(loops: &mut Vec<BrepLoopModel>, stages: UntrimStages) {
+    if matches!(stages, UntrimStages::Last) && loops.len() > 2 {
+        loops.pop();
+    } else {
+        loops.clear();
+    }
 }
 
 pub(super) fn validate_and_normalize_uv_loop(
     patch: &NurbsSurfacePatch,
     uv_loop: &[[f64; 2]],
 ) -> Result<Vec<[f64; 2]>, TrimExtendError> {
-    if uv_loop.len() < 3 {
-        return Err(TrimExtendError::InvalidInput(format!(
-            "UV trim loop needs at least 3 vertices, got {}",
-            uv_loop.len()
-        )));
-    }
-    for (idx, &p) in uv_loop.iter().enumerate() {
-        if !p[0].is_finite() || !p[1].is_finite() {
-            return Err(TrimExtendError::InvalidInput(format!(
-                "UV loop vertex[{idx}] {p:?} must be finite"
-            )));
-        }
-    }
-    let (u_min, u_max) = patch.u_domain();
-    let (v_min, v_max) = patch.v_domain();
-    let pts = clip_uv_polygon_to_domain(uv_loop, u_min, u_max, v_min, v_max);
+    check_uv_loop_vertices(uv_loop)?;
+    let ((u0, u1), (v0, v1)) = (patch.u_domain(), patch.v_domain());
+    let pts = clip_uv_polygon_to_domain(uv_loop, u0, u1, v0, v1);
     if pts.len() < 3 {
+        let n = pts.len();
         return Err(TrimExtendError::InvalidInput(format!(
-            "UV trim loop does not intersect patch domain [{u_min}, {u_max}] x [{v_min}, {v_max}] (clipped to {} vertices)",
-            pts.len()
+            "UV trim loop does not intersect patch domain [{u0}, {u1}] x [{v0}, {v1}] (clipped to {n} vertices)"
         )));
     }
     if signed_area_2d(&pts).abs() < AREA_EPS {
         return Err(TrimExtendError::InvalidInput(format!(
-            "UV trim loop has zero enclosed area inside patch domain [{u_min}, {u_max}] x [{v_min}, {v_max}]"
+            "UV trim loop has zero enclosed area inside patch domain [{u0}, {u1}] x [{v0}, {v1}]"
         )));
     }
     Ok(pts)
+}
+
+fn check_uv_loop_vertices(uv_loop: &[[f64; 2]]) -> Result<(), TrimExtendError> {
+    if uv_loop.len() < 3 {
+        let msg = format!(
+            "UV trim loop needs at least 3 vertices, got {}",
+            uv_loop.len()
+        );
+        return Err(TrimExtendError::InvalidInput(msg));
+    }
+    for (idx, &p) in uv_loop.iter().enumerate() {
+        if !p[0].is_finite() || !p[1].is_finite() {
+            let msg = format!("UV loop vertex[{idx}] {p:?} must be finite");
+            return Err(TrimExtendError::InvalidInput(msg));
+        }
+    }
+    Ok(())
 }
 
 fn is_strictly_interior(pts: &[[f64; 2]], u_min: f64, u_max: f64, v_min: f64, v_max: f64) -> bool {
@@ -299,51 +287,15 @@ pub(crate) fn build_split_trimmed_body(
     loop_b: &[[f64; 2]],
     keep: TrimKeepRegion,
 ) -> Result<BrepBodyModel, TrimExtendError> {
-    let clean_a = validate_and_normalize_uv_loop(patch, loop_a)?;
-    let clean_b = validate_and_normalize_uv_loop(patch, loop_b)?;
-    let ccw_a = orient_uv_polygon(&clean_a, true);
-    let ccw_b = orient_uv_polygon(&clean_b, true);
+    let ccw_a = orient_uv_polygon(&validate_and_normalize_uv_loop(patch, loop_a)?, true);
+    let ccw_b = orient_uv_polygon(&validate_and_normalize_uv_loop(patch, loop_b)?, true);
     let bspline = patch.to_bspline_surface_model();
-
-    let make_face = |loops: Vec<BrepLoopModel>| BrepFaceModel {
-        surface: BrepSurfaceModel {
-            kind: "bspline".to_string(),
-            bspline: Some(bspline.clone()),
-            ..Default::default()
-        },
-        loops,
-        ..Default::default()
+    let face =
+        |pts: &[[f64; 2]]| bspline_face_with_loops(&bspline, vec![pcurve_loop_from_polygon(pts)]);
+    let faces = match keep {
+        TrimKeepRegion::KeepInside => vec![face(&ccw_a)],
+        TrimKeepRegion::KeepOutside => vec![face(&ccw_b)],
+        TrimKeepRegion::Divide => vec![face(&ccw_a), face(&ccw_b)],
     };
-
-    let (faces, shells) = match keep {
-        TrimKeepRegion::KeepInside => (
-            vec![make_face(vec![pcurve_loop_from_polygon(&ccw_a)])],
-            vec![BrepShellModel { faces: vec![0] }],
-        ),
-        TrimKeepRegion::KeepOutside => (
-            vec![make_face(vec![pcurve_loop_from_polygon(&ccw_b)])],
-            vec![BrepShellModel { faces: vec![0] }],
-        ),
-        TrimKeepRegion::Divide => (
-            vec![
-                make_face(vec![pcurve_loop_from_polygon(&ccw_a)]),
-                make_face(vec![pcurve_loop_from_polygon(&ccw_b)]),
-            ],
-            vec![
-                BrepShellModel { faces: vec![0] },
-                BrepShellModel { faces: vec![1] },
-            ],
-        ),
-    };
-
-    Ok(BrepBodyModel {
-        solid: false,
-        vertices: Vec::new(),
-        edges: Vec::new(),
-        faces,
-        lumps: vec![BrepLumpModel {
-            shells,
-            wires: Vec::new(),
-        }],
-    })
+    Ok(sheet_body_from_faces(faces))
 }

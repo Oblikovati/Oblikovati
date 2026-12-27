@@ -14,29 +14,27 @@ type AppendWeightsFn = fn(Option<&WeightGrid>, usize, usize) -> Option<WeightGri
 pub(crate) fn extend_u_max_along_edge(
     patch: &NurbsSurfacePatch,
     distance: f64,
-    edge_dir_start: ([f64; 3], f64),
-    edge_dir_end: ([f64; 3], f64),
+    edge_start: ([f64; 3], f64),
+    edge_end: ([f64; 3], f64),
     append_weights: AppendWeightsFn,
     append_knots: fn(&[f64], usize, f64) -> Vec<f64>,
 ) -> Result<NurbsSurfacePatch, TrimExtendError> {
-    let dir0 = vec3::normalize(edge_dir_start.0, TANGENT_EPS).ok_or_else(|| {
-        TrimExtendError::GeometryError("degenerate start lateral edge tangent in alongEdge".into())
-    })?;
-    let dir1 = vec3::normalize(edge_dir_end.0, TANGENT_EPS).ok_or_else(|| {
-        TrimExtendError::GeometryError("degenerate end lateral edge tangent in alongEdge".into())
-    })?;
-    let du_ext = distance / (0.5 * (edge_dir_start.1 + edge_dir_end.1)).max(TANGENT_EPS);
-    let cv_grid = append_along_edge_rows(patch, distance, dir0, dir1);
-    let weights = append_weights(patch.weights.as_ref(), patch.poles_u() - 1, patch.u_degree);
-    let u_knots = append_knots(&patch.u_knots, patch.u_degree, du_ext);
-    Ok(NurbsSurfacePatch::new(
-        patch.u_degree,
-        patch.v_degree,
-        u_knots,
-        patch.v_knots.clone(),
-        cv_grid,
-        weights,
-    )?)
+    let d0 = norm_edge_dir(edge_start.0, "start")?;
+    let d1 = norm_edge_dir(edge_end.0, "end")?;
+    let du = distance / (0.5 * (edge_start.1 + edge_end.1)).max(TANGENT_EPS);
+    let cv = append_along_edge_rows(patch, distance, d0, d1);
+    let w = append_weights(patch.weights.as_ref(), patch.poles_u() - 1, patch.u_degree);
+    let uk = append_knots(&patch.u_knots, patch.u_degree, du);
+    let (ud, vd, vk) = (patch.u_degree, patch.v_degree, patch.v_knots.clone());
+    Ok(NurbsSurfacePatch::new(ud, vd, uk, vk, cv, w)?)
+}
+
+fn norm_edge_dir(v: [f64; 3], label: &str) -> Result<[f64; 3], TrimExtendError> {
+    vec3::normalize(v, TANGENT_EPS).ok_or_else(|| {
+        TrimExtendError::GeometryError(format!(
+            "degenerate {label} lateral edge tangent in alongEdge"
+        ))
+    })
 }
 
 fn append_along_edge_rows(
@@ -45,26 +43,32 @@ fn append_along_edge_rows(
     dir0: [f64; 3],
     dir1: [f64; 3],
 ) -> Vec<Vec<[f64; 3]>> {
-    let (nu, nv, p) = (patch.poles_u(), patch.poles_v(), patch.u_degree);
+    let (nu, p) = (patch.poles_u(), patch.u_degree);
+    let dirs = interp_edge_dirs(patch.poles_v(), dir0, dir1);
     let mut cv_grid = patch.cv_grid.clone();
     for k in 1..=p {
-        let frac = k as f64 / p as f64;
+        let dk = distance * (k as f64 / p as f64);
         let row = patch.cv_grid[nu - 1]
             .iter()
-            .enumerate()
-            .map(|(iv, &base)| {
-                let t = if nv > 1 {
-                    iv as f64 / (nv - 1) as f64
-                } else {
-                    0.0
-                };
-                let dir = vec3::normalize(vec3::lerp(dir0, dir1, t), TANGENT_EPS).unwrap_or(dir0);
-                vec3::add(base, vec3::scale(dir, distance * frac))
-            })
+            .zip(&dirs)
+            .map(|(&b, &d)| vec3::add(b, vec3::scale(d, dk)))
             .collect();
         cv_grid.push(row);
     }
     cv_grid
+}
+
+fn interp_edge_dirs(nv: usize, dir0: [f64; 3], dir1: [f64; 3]) -> Vec<[f64; 3]> {
+    (0..nv)
+        .map(|iv| {
+            let t = if nv > 1 {
+                iv as f64 / (nv - 1) as f64
+            } else {
+                0.0
+            };
+            vec3::normalize(vec3::lerp(dir0, dir1, t), TANGENT_EPS).unwrap_or(dir0)
+        })
+        .collect()
 }
 
 /// Extend along a curved circular arc continuing from the boundary tangent (Section 5o).

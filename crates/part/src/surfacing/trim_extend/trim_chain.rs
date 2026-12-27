@@ -40,51 +40,77 @@ pub fn trim_body_by_plane(
         })?;
     let mut out_faces = Vec::new();
     for face in &body.faces {
-        let patch = face_patch(face)?;
-        if face.loops.is_empty() {
-            let trimmed = trim_surface_by_plane(&patch, plane_origin, n_unit, keep)?;
-            out_faces.extend(trimmed.faces);
-            continue;
-        }
-        let (outer, holes) = face_outer_and_holes(face, &patch);
-        let cos_pts = surface_plane_intersection_cos(&patch, plane_origin, n_unit)
-            .ok()
-            .map(|cos| sample_cos_uv(&cos, &patch, 48));
-        if cos_pts
-            .as_ref()
-            .is_some_and(|pts| is_closed_uv_curve(pts, &patch))
-        {
-            let pts = cos_pts.expect("checked");
-            out_faces.extend(clip_face_with_closed_loop(
-                &patch,
-                &outer,
-                &holes,
-                &pts[..pts.len() - 1],
-                keep,
-            )?);
-            continue;
-        }
-        let cos_slice = cos_pts.as_deref().unwrap_or(&[]);
-        let sides: &[bool] = match keep {
-            TrimKeepRegion::KeepInside => &[true],
-            TrimKeepRegion::KeepOutside => &[false],
-            TrimKeepRegion::Divide => &[true, false],
-        };
-        for &keep_inside in sides {
-            if let Some(f) = clip_face_with_plane_halfspace(
-                &patch,
-                &outer,
-                &holes,
-                plane_origin,
-                n_unit,
-                keep_inside,
-                cos_slice,
-            ) {
-                out_faces.push(f);
-            }
-        }
+        trim_face_by_plane(face, (plane_origin, n_unit), keep, &mut out_faces)?;
     }
     assemble_trimmed_faces(out_faces)
+}
+
+type LoopPair<'a> = (&'a [[f64; 2]], &'a [Vec<[f64; 2]>]);
+
+fn trim_face_by_plane(
+    face: &BrepFaceModel,
+    plane: ([f64; 3], [f64; 3]),
+    keep: TrimKeepRegion,
+    out: &mut Vec<BrepFaceModel>,
+) -> Result<(), TrimExtendError> {
+    let patch = face_patch(face)?;
+    if face.loops.is_empty() {
+        out.extend(trim_surface_by_plane(&patch, plane.0, plane.1, keep)?.faces);
+        return Ok(());
+    }
+    trim_looped_face_by_plane(face, &patch, plane, keep, out)
+}
+
+fn trim_looped_face_by_plane(
+    face: &BrepFaceModel,
+    patch: &NurbsSurfacePatch,
+    plane: ([f64; 3], [f64; 3]),
+    keep: TrimKeepRegion,
+    out: &mut Vec<BrepFaceModel>,
+) -> Result<(), TrimExtendError> {
+    let (outer, holes) = face_outer_and_holes(face, patch);
+    let loops = (&outer[..], &holes[..]);
+    let cos = sample_plane_cos(patch, plane);
+    if let Some(pts) = cos.as_ref().filter(|p| is_closed_uv_curve(p, patch)) {
+        let lp = &pts[..pts.len() - 1];
+        out.extend(clip_face_with_closed_loop(patch, loops, lp, keep)?);
+        return Ok(());
+    }
+    let slice = cos.as_deref().unwrap_or(&[]);
+    push_halfspace_sides(patch, loops, plane, keep, slice, out);
+    Ok(())
+}
+
+fn sample_plane_cos(
+    patch: &NurbsSurfacePatch,
+    plane: ([f64; 3], [f64; 3]),
+) -> Option<Vec<[f64; 2]>> {
+    surface_plane_intersection_cos(patch, plane.0, plane.1)
+        .ok()
+        .map(|c| sample_cos_uv(&c, patch, 48))
+}
+
+fn push_halfspace_sides(
+    patch: &NurbsSurfacePatch,
+    loops: LoopPair<'_>,
+    plane: ([f64; 3], [f64; 3]),
+    keep: TrimKeepRegion,
+    cos_slice: &[[f64; 2]],
+    out: &mut Vec<BrepFaceModel>,
+) {
+    for &keep_in in keep_sides(keep) {
+        if let Some(f) = clip_face_with_plane_halfspace(patch, loops, plane, keep_in, cos_slice) {
+            out.push(f);
+        }
+    }
+}
+
+fn keep_sides(keep: TrimKeepRegion) -> &'static [bool] {
+    match keep {
+        TrimKeepRegion::KeepInside => &[true],
+        TrimKeepRegion::KeepOutside => &[false],
+        TrimKeepRegion::Divide => &[true, false],
+    }
 }
 
 /// Accumulate a 2D UV loop trim onto an existing (possibly already-trimmed) `BrepBodyModel`.
@@ -93,20 +119,18 @@ pub fn trim_body_with_uv_loop(
     uv_loop: &[[f64; 2]],
     keep: TrimKeepRegion,
 ) -> Result<BrepBodyModel, TrimExtendError> {
-    let mut out_faces = Vec::new();
+    let mut out = Vec::new();
     for face in &body.faces {
         let patch = face_patch(face)?;
         if face.loops.is_empty() {
-            let trimmed = trim_surface_with_uv_loop(&patch, uv_loop, keep)?;
-            out_faces.extend(trimmed.faces);
-            continue;
+            out.extend(trim_surface_with_uv_loop(&patch, uv_loop, keep)?.faces);
+        } else {
+            let (outer, holes) = face_outer_and_holes(face, &patch);
+            let loops = (&outer[..], &holes[..]);
+            out.extend(clip_face_with_closed_loop(&patch, loops, uv_loop, keep)?);
         }
-        let (outer, holes) = face_outer_and_holes(face, &patch);
-        out_faces.extend(clip_face_with_closed_loop(
-            &patch, &outer, &holes, uv_loop, keep,
-        )?);
     }
-    assemble_trimmed_faces(out_faces)
+    assemble_trimmed_faces(out)
 }
 
 /// Accumulate a 3D curve trim onto an existing (possibly already-trimmed) `BrepBodyModel`.
@@ -118,39 +142,65 @@ pub fn trim_body_by_3d_curve(
 ) -> Result<BrepBodyModel, TrimExtendError> {
     let mut out_faces = Vec::new();
     for face in &body.faces {
-        let patch = face_patch(face)?;
-        if face.loops.is_empty() {
-            let trimmed = trim_surface_by_3d_curve(&patch, curve_3d, direction, keep)?;
-            out_faces.extend(trimmed.faces);
-            continue;
-        }
-        let cos = project_curve_onto_surface(curve_3d, &patch, direction)?;
-        let uv_pts = sample_cos_uv(&cos, &patch, 48);
-        let (outer, holes) = face_outer_and_holes(face, &patch);
-        if is_closed_uv_curve(&uv_pts, &patch) {
-            out_faces.extend(clip_face_with_closed_loop(
-                &patch,
-                &outer,
-                &holes,
-                &uv_pts[..uv_pts.len() - 1],
-                keep,
-            )?);
-        } else {
-            let split_body = trim_surface_by_3d_curve(&patch, curve_3d, direction, keep)?;
-            for split_face in &split_body.faces {
-                if let Some(split_outer) =
-                    split_face.loops.first().and_then(extract_loop_uv_polygon)
-                {
-                    let clipped = clip_polygon_convex_or_bbox(&outer, &split_outer);
-                    if clipped.len() >= 3 && signed_area_2d(&clipped).abs() > AREA_TOL {
-                        let kept_holes = filter_holes_inside(&holes, &clipped);
-                        out_faces.push(make_bspline_face(&patch, &clipped, &kept_holes));
-                    }
-                }
+        trim_face_by_3d_curve(face, curve_3d, direction, keep, &mut out_faces)?;
+    }
+    assemble_trimmed_faces(out_faces)
+}
+
+fn trim_face_by_3d_curve(
+    face: &BrepFaceModel,
+    curve: &NurbsCurve3D,
+    dir: Option<[f64; 3]>,
+    keep: TrimKeepRegion,
+    out: &mut Vec<BrepFaceModel>,
+) -> Result<(), TrimExtendError> {
+    let patch = face_patch(face)?;
+    if face.loops.is_empty() {
+        out.extend(trim_surface_by_3d_curve(&patch, curve, dir, keep)?.faces);
+        return Ok(());
+    }
+    trim_looped_face_by_3d_curve(face, &patch, curve, dir, keep, out)
+}
+
+fn trim_looped_face_by_3d_curve(
+    face: &BrepFaceModel,
+    patch: &NurbsSurfacePatch,
+    curve: &NurbsCurve3D,
+    dir: Option<[f64; 3]>,
+    keep: TrimKeepRegion,
+    out: &mut Vec<BrepFaceModel>,
+) -> Result<(), TrimExtendError> {
+    let uv = sample_cos_uv(&project_curve_onto_surface(curve, patch, dir)?, patch, 48);
+    let (outer, holes) = face_outer_and_holes(face, patch);
+    let loops = (&outer[..], &holes[..]);
+    if is_closed_uv_curve(&uv, patch) {
+        let lp = &uv[..uv.len() - 1];
+        out.extend(clip_face_with_closed_loop(patch, loops, lp, keep)?);
+    } else {
+        clip_face_by_open_3d_split(patch, loops, curve, dir, keep, out)?;
+    }
+    Ok(())
+}
+
+fn clip_face_by_open_3d_split(
+    patch: &NurbsSurfacePatch,
+    (outer, holes): (&[[f64; 2]], &[Vec<[f64; 2]>]),
+    curve_3d: &NurbsCurve3D,
+    direction: Option<[f64; 3]>,
+    keep: TrimKeepRegion,
+    out_faces: &mut Vec<BrepFaceModel>,
+) -> Result<(), TrimExtendError> {
+    let split_body = trim_surface_by_3d_curve(patch, curve_3d, direction, keep)?;
+    for split_face in &split_body.faces {
+        if let Some(split_outer) = split_face.loops.first().and_then(extract_loop_uv_polygon) {
+            let clipped = clip_polygon_convex_or_bbox(outer, &split_outer);
+            if clipped.len() >= 3 && signed_area_2d(&clipped).abs() > AREA_TOL {
+                let kept_holes = filter_holes_inside(holes, &clipped);
+                out_faces.push(make_bspline_face(patch, &clipped, &kept_holes));
             }
         }
     }
-    assemble_trimmed_faces(out_faces)
+    Ok(())
 }
 
 fn face_patch(face: &BrepFaceModel) -> Result<NurbsSurfacePatch, TrimExtendError> {
@@ -256,127 +306,159 @@ fn face_outer_and_holes(
 
 fn clip_face_with_plane_halfspace(
     patch: &NurbsSurfacePatch,
-    outer: &[[f64; 2]],
-    holes: &[Vec<[f64; 2]>],
-    origin: [f64; 3],
-    n_unit: [f64; 3],
-    keep_inside: bool,
+    (outer, holes): LoopPair<'_>,
+    (origin, n): ([f64; 3], [f64; 3]),
+    keep_in: bool,
     cos_pts: &[[f64; 2]],
 ) -> Option<BrepFaceModel> {
-    let sign = if keep_inside { -1.0 } else { 1.0 };
-    let eval_s = |uv: [f64; 2]| -> f64 {
-        let p = patch.eval(uv[0], uv[1]);
-        sign * vec3::dot(vec3::sub(p, origin), n_unit)
-    };
-    let subdivided = subdivide_polygon(outer, patch);
-    let vals: Vec<f64> = subdivided.iter().map(|&p| eval_s(p)).collect();
-    let max_s = vals.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-    let min_s = vals.iter().copied().fold(f64::INFINITY, f64::min);
+    let s = if keep_in { -1.0 } else { 1.0 };
+    let eval = |uv: [f64; 2]| s * vec3::dot(vec3::sub(patch.eval(uv[0], uv[1]), origin), n);
+    let sub = subdivide_polygon(outer, patch);
+    let vals: Vec<f64> = sub.iter().map(|&p| eval(p)).collect();
+    let (min_s, max_s) = min_max_slice(&vals);
     if max_s <= PLANE_EPS {
         return None;
     }
     if min_s >= -PLANE_EPS {
         return Some(make_bspline_face(patch, outer, holes));
     }
+    finish_halfspace_face(
+        patch,
+        holes,
+        walk_halfspace_clip(&sub, &vals, (outer, cos_pts), &eval),
+    )
+}
 
-    let n = subdivided.len();
-    let mut clipped: Vec<[f64; 2]> = Vec::with_capacity(n + cos_pts.len());
-    let mut pending_exit: Option<[f64; 2]> = None;
-    for i in 0..n {
-        let a = subdivided[i];
-        let b = subdivided[(i + 1) % n];
-        let sa = vals[i];
-        let sb = vals[(i + 1) % n];
+fn finish_halfspace_face(
+    patch: &NurbsSurfacePatch,
+    holes: &[Vec<[f64; 2]>],
+    c: Vec<[f64; 2]>,
+) -> Option<BrepFaceModel> {
+    (c.len() >= 3 && signed_area_2d(&c).abs() > AREA_TOL)
+        .then(|| make_bspline_face(patch, &c, &filter_holes_inside(holes, &c)))
+}
+
+fn min_max_slice(vals: &[f64]) -> (f64, f64) {
+    vals.iter()
+        .copied()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| {
+            (a.min(v), b.max(v))
+        })
+}
+
+fn walk_halfspace_clip<F: Fn([f64; 2]) -> f64>(
+    sub: &[[f64; 2]],
+    vals: &[f64],
+    ctx: (&[[f64; 2]], &[[f64; 2]]),
+    eval: &F,
+) -> Vec<[f64; 2]> {
+    let (mut clipped, mut pending) = (Vec::with_capacity(sub.len() + ctx.1.len()), None);
+    for i in 0..sub.len() {
+        let j = (i + 1) % sub.len();
+        let (a, b, sa, sb) = (sub[i], sub[j], vals[i], vals[j]);
         if sa >= 0.0 {
             push_dedup(&mut clipped, a);
         }
         if (sa > 0.0 && sb < 0.0) || (sa < 0.0 && sb > 0.0) {
-            let x = bisect_crossing(a, b, sa, &eval_s);
-            if sa > 0.0 {
-                push_dedup(&mut clipped, x);
-                pending_exit = Some(x);
-            } else {
-                if let Some(exit_pt) = pending_exit.take() {
-                    insert_cos_bridge(&mut clipped, exit_pt, x, outer, cos_pts);
-                }
-                push_dedup(&mut clipped, x);
-            }
+            record_halfspace_crossing(&mut clipped, &mut pending, (a, b, sa), ctx, eval);
         }
     }
-    if let Some(exit_pt) = pending_exit.take()
+    finish_halfspace_clip(&mut clipped, pending, ctx.0, ctx.1);
+    clipped
+}
+
+fn finish_halfspace_clip(
+    clipped: &mut Vec<[f64; 2]>,
+    pending: Option<[f64; 2]>,
+    outer: &[[f64; 2]],
+    cos_pts: &[[f64; 2]],
+) {
+    if let Some(exit_pt) = pending
         && let Some(&first_pt) = clipped.first()
     {
-        insert_cos_bridge(&mut clipped, exit_pt, first_pt, outer, cos_pts);
+        insert_cos_bridge(clipped, exit_pt, first_pt, outer, cos_pts);
     }
     if clipped.len() >= 2 && hypot2(clipped[0], *clipped.last().expect("non-empty")) <= DEDUP_TOL {
         clipped.pop();
     }
-    if clipped.len() < 3 || signed_area_2d(&clipped).abs() <= AREA_TOL {
-        return None;
+}
+
+fn record_halfspace_crossing<F: Fn([f64; 2]) -> f64>(
+    clipped: &mut Vec<[f64; 2]>,
+    pending_exit: &mut Option<[f64; 2]>,
+    (a, b, sa): ([f64; 2], [f64; 2], f64),
+    (outer, cos_pts): (&[[f64; 2]], &[[f64; 2]]),
+    eval_s: &F,
+) {
+    let x = bisect_crossing(a, b, sa, eval_s);
+    if sa > 0.0 {
+        push_dedup(clipped, x);
+        *pending_exit = Some(x);
+    } else {
+        if let Some(exit_pt) = pending_exit.take() {
+            insert_cos_bridge(clipped, exit_pt, x, outer, cos_pts);
+        }
+        push_dedup(clipped, x);
     }
-    let kept_holes = filter_holes_inside(holes, &clipped);
-    Some(make_bspline_face(patch, &clipped, &kept_holes))
 }
 
 fn clip_face_with_closed_loop(
     patch: &NurbsSurfacePatch,
-    outer: &[[f64; 2]],
-    holes: &[Vec<[f64; 2]>],
+    loops: LoopPair<'_>,
     uv_loop: &[[f64; 2]],
     keep: TrimKeepRegion,
 ) -> Result<Vec<BrepFaceModel>, TrimExtendError> {
     let cleaned = validate_and_normalize_uv_loop(patch, uv_loop)?;
-    let ccw_loop = orient_uv_polygon(&cleaned, true);
-    let cw_loop = orient_uv_polygon(&cleaned, false);
+    let ccw = orient_uv_polygon(&cleaned, true);
+    let cw = orient_uv_polygon(&cleaned, false);
     let mut faces = Vec::new();
-    let build_inside = || -> Option<BrepFaceModel> {
-        let inter = if is_convex_ccw(&ccw_loop) {
-            clip_polygon_convex_or_bbox(outer, &ccw_loop)
-        } else if is_convex_ccw(outer) {
-            clip_polygon_convex_or_bbox(&ccw_loop, outer)
-        } else {
-            clip_polygon_convex_or_bbox(outer, &ccw_loop)
-        };
-        if inter.len() >= 3 && signed_area_2d(&inter).abs() > AREA_TOL {
-            let kept_holes = filter_holes_inside(holes, &inter);
-            Some(make_bspline_face(patch, &inter, &kept_holes))
-        } else {
-            None
-        }
-    };
-    let build_outside = || -> Result<Vec<BrepFaceModel>, TrimExtendError> {
-        if is_polygon_strictly_inside(&ccw_loop, outer) {
-            let mut next_holes = holes.to_vec();
-            next_holes.push(cw_loop.clone());
-            return Ok(vec![make_bspline_face(patch, outer, &next_holes)]);
-        }
-        let notched = subtract_notch_from_outer(outer, &ccw_loop);
-        if notched.is_empty() {
-            return Err(TrimExtendError::NoIntersection(
-                "chained UV trim loop discarded the entire face".into(),
-            ));
-        }
-        Ok(notched
-            .into_iter()
-            .map(|new_outer| {
-                let kept_holes = filter_holes_inside(holes, &new_outer);
-                make_bspline_face(patch, &new_outer, &kept_holes)
-            })
-            .collect())
-    };
-    match keep {
-        TrimKeepRegion::KeepInside => {
-            if let Some(f) = build_inside() {
-                faces.push(f);
-            }
-        }
-        TrimKeepRegion::KeepOutside => faces.extend(build_outside()?),
-        TrimKeepRegion::Divide => {
-            if let Some(f) = build_inside() {
-                faces.push(f);
-            }
-            faces.extend(build_outside()?);
-        }
+    if matches!(keep, TrimKeepRegion::KeepInside | TrimKeepRegion::Divide) {
+        faces.extend(build_inside_face(patch, loops.0, loops.1, &ccw));
+    }
+    if matches!(keep, TrimKeepRegion::KeepOutside | TrimKeepRegion::Divide) {
+        faces.extend(build_outside_chained_faces(patch, loops, (&ccw, &cw))?);
     }
     Ok(faces)
+}
+
+fn build_inside_face(
+    patch: &NurbsSurfacePatch,
+    outer: &[[f64; 2]],
+    holes: &[Vec<[f64; 2]>],
+    ccw_loop: &[[f64; 2]],
+) -> Option<BrepFaceModel> {
+    let inter = if !is_convex_ccw(ccw_loop) && is_convex_ccw(outer) {
+        clip_polygon_convex_or_bbox(ccw_loop, outer)
+    } else {
+        clip_polygon_convex_or_bbox(outer, ccw_loop)
+    };
+    if inter.len() < 3 || signed_area_2d(&inter).abs() <= AREA_TOL {
+        return None;
+    }
+    Some(make_bspline_face(
+        patch,
+        &inter,
+        &filter_holes_inside(holes, &inter),
+    ))
+}
+
+fn build_outside_chained_faces(
+    patch: &NurbsSurfacePatch,
+    (outer, holes): LoopPair<'_>,
+    (ccw, cw): (&[[f64; 2]], &[[f64; 2]]),
+) -> Result<Vec<BrepFaceModel>, TrimExtendError> {
+    if is_polygon_strictly_inside(ccw, outer) {
+        let mut next_holes = holes.to_vec();
+        next_holes.push(cw.to_vec());
+        return Ok(vec![make_bspline_face(patch, outer, &next_holes)]);
+    }
+    let notched = subtract_notch_from_outer(outer, ccw);
+    if notched.is_empty() {
+        let msg = "chained UV trim loop discarded the entire face".into();
+        return Err(TrimExtendError::NoIntersection(msg));
+    }
+    Ok(notched
+        .into_iter()
+        .map(|o| make_bspline_face(patch, &o, &filter_holes_inside(holes, &o)))
+        .collect())
 }
