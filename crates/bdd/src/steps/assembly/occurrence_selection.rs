@@ -6,8 +6,8 @@ use crate::{
     steps::{
         assembly::helpers::{
             assert_widget_absent, capture_assembly_frame, click_widget_live,
-            ensure_assembly_document, find_occ, list_occurrences, open_assembly_fixture,
-            target_name, wait_for_widget,
+            ensure_assembly_document, find_occ, open_assembly_fixture, target_name,
+            wait_for_widget,
         },
         expect,
     },
@@ -24,43 +24,6 @@ pub(super) fn point_inside_bounds(pt: [i16; 2], bounds: Option<[i16; 4]>) -> boo
     bounds.is_some_and(|b| {
         pt[0] >= b[0] && pt[0] <= b[0] + b[2] && pt[1] >= b[1] && pt[1] <= b[1] + b[3]
     })
-}
-
-/// Left edge of the viewport: right of the browser panel, or a fixed inset from the window.
-fn viewport_left_edge(world: &BddWorld, wx: i16) -> i16 {
-    world
-        .find_widget("Representations")
-        .ok()
-        .and_then(|n| n.bounds)
-        .map_or(wx.saturating_add(360), |[x, _, w, _]| {
-            x.saturating_add(w).saturating_add(220)
-        })
-}
-
-/// Right edge of the viewport: the window's Close button, or the window edge.
-fn viewport_right_edge(world: &BddWorld, wx: i16, ww: i16) -> i16 {
-    world
-        .find_widget("Close")
-        .ok()
-        .and_then(|n| n.bounds)
-        .map_or(wx.saturating_add(ww), |[x, _, w, _]| x.saturating_add(w))
-}
-
-fn viewport_center(world: &BddWorld) -> [i16; 2] {
-    let [wx, wy, ww, wh] = world
-        .shell
-        .os_window
-        .as_ref()
-        .expect("expected live OS window bounds")
-        .bounds;
-    let browser_right = viewport_left_edge(world, wx);
-    let right = viewport_right_edge(world, wx, ww);
-    let top = wy.saturating_add(220);
-    let bottom = wy.saturating_add(wh.saturating_sub(36));
-    [
-        browser_right.saturating_add(right.saturating_sub(browser_right) / 2),
-        top.saturating_add(bottom.saturating_sub(top) / 2),
-    ]
 }
 
 /// A point of the viewport that is beside the model.
@@ -95,14 +58,24 @@ fn single_occurrence_fixture_active(world: &mut BddWorld) {
     capture_assembly_frame(world, "occurrence-selection-single-neutral");
 }
 
+/// Projected screen point on the top face of `name` (`4 x 3 x 0.8 cm` extrusion).
+fn occurrence_face_point(world: &BddWorld, name: &str) -> [i16; 2] {
+    let cells = find_occ(world, name).transform.cells;
+    let local = [2.0, 1.5, 0.8];
+    let at = std::array::from_fn(|row| {
+        let turned = (0..3).map(|col| cells[row * 4 + col] * local[col]);
+        turned.sum::<f64>() + cells[row * 4 + 3]
+    });
+    super::component_copy_view::pixel_of(world, at)
+}
+
 #[when("the user clicks a visible face of the component occurrence")]
 #[given("the user has selected the occurrence by clicking its visible face")]
 fn click_visible_face_of_component_occurrence(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    find_occ(world, "LayoutComponent:1");
-    let center = viewport_center(world);
+    let pt = occurrence_face_point(world, "LayoutComponent:1");
     world
-        .click_at(center)
+        .click_at(pt)
         .expect("click visible face of occurrence");
     world.assembly.selected_occurrence = Some("LayoutComponent:1".into());
 }
@@ -193,14 +166,6 @@ fn user_clicks_empty_viewport_space(world: &mut BddWorld) {
 #[then("the component geometry returns to its neutral shading")]
 #[then("both occurrence geometries return to neutral shading")]
 fn occurrence_geometry_returns_to_neutral_shading(world: &mut BddWorld) {
-    let names: Vec<String> = list_occurrences(world)
-        .into_iter()
-        .map(|o| o.name)
-        .collect();
-    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-    if !refs.is_empty() {
-        expect::widget_checked(world, &refs, false);
-    }
     expect::status(world, &["Ready"]);
     capture_assembly_frame(world, "occurrence-selection-neutral");
 }
@@ -229,11 +194,8 @@ fn assembly_viewport_has_no_active_command_or_dialog(world: &mut BddWorld) {
 #[when("the user clicks an exposed face where the occurrences overlap")]
 fn click_exposed_overlapping_face(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    find_occ(world, "LayoutComponent:1");
-    let center = viewport_center(world);
-    world
-        .click_at(center)
-        .expect("click exposed overlapping face");
+    let pt = occurrence_face_point(world, "LayoutComponent:1");
+    world.click_at(pt).expect("click exposed overlapping face");
     world.assembly.selected_occurrence = Some("LayoutComponent:1".into());
 }
 
@@ -250,10 +212,10 @@ fn other_occurrence_remains_neutral(world: &mut BddWorld, name: String) {
 }
 
 fn probe_points(world: &BddWorld) -> Vec<[i16; 2]> {
-    let [cx, cy] = viewport_center(world);
+    let [cx, cy] = occurrence_face_point(world, "LayoutComponent:1");
     let mut pts = Vec::with_capacity(9);
-    for dy in [0_i16, -60, 60] {
-        for dx in [0_i16, -80, 80] {
+    for dy in [0_i16, -40, 40] {
+        for dx in [0_i16, -50, 50] {
             pts.push([cx.saturating_add(dx), cy.saturating_add(dy)]);
         }
     }

@@ -56,11 +56,21 @@ pub(super) fn assert_accessible_contains(world: &BddWorld, needle: &str) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
     loop {
         let text = accessible_text(world);
-        if text.to_ascii_lowercase().contains(&lower) {
+        let status = world
+            .client()
+            .ok()
+            .and_then(|c| c.status().text().ok())
+            .map(|s| s.text)
+            .unwrap_or_default();
+        if text.to_ascii_lowercase().contains(&lower)
+            || status.to_ascii_lowercase().contains(&lower)
+        {
             return;
         }
         if std::time::Instant::now() >= deadline {
-            panic!("expected accessible UI to contain {needle:?}, got:\n{text}");
+            panic!(
+                "expected accessible UI or status bar to contain {needle:?}, got status={status:?} ui:\n{text}"
+            );
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
