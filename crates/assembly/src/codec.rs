@@ -42,8 +42,7 @@ impl AssemblyCodec {
         write_model_fields(&mut model, doc)?;
         pkg.root_mut()
             .insert("model".into(), YamlValue::Mapping(model));
-        write_document_properties(pkg.root_mut(), &doc.base().metadata().properties)
-            .map_err(|e| codec_err("properties", e))?;
+        write_exposed_properties(&mut pkg, doc)?;
         pkg.write_document_attributes(&doc.base().metadata().attributes)
             .map_err(|e| codec_err("attributes", e))?;
         write_express_stream(pkg, doc.express_view())
@@ -57,6 +56,17 @@ impl AssemblyCodec {
         require_assembly_type(pkg)?;
         AssemblyDocument::restore(decode_restored_fields(id, pkg)?)
     }
+}
+
+fn write_exposed_properties(
+    pkg: &mut RawDocumentPackage,
+    doc: &AssemblyDocument,
+) -> Result<(), DomainError> {
+    let properties = doc
+        .parameters()
+        .with_exposed_properties(&doc.base().metadata().properties)
+        .map_err(|e| codec_err("properties", e))?;
+    write_document_properties(pkg.root_mut(), &properties).map_err(|e| codec_err("properties", e))
 }
 
 fn write_shared_sections(
@@ -125,7 +135,10 @@ fn decode_restored_fields(
 ) -> Result<RestoredAssemblyFields, DomainError> {
     let m = decode_model_sections(&model_mapping(pkg))?;
     let s = decode_shared_sections(pkg)?;
-    let mut fields = build_restored_fields(restored_base(id, pkg)?, m, s);
+    let mut base = restored_base(id, pkg)?;
+    s.parameters
+        .remove_exposed_properties(&mut base.metadata_mut().properties);
+    let mut fields = build_restored_fields(base, m, s);
     fields.express_view = read_express_stream(pkg)?;
     fields.preserved_package = Some(pkg.clone());
     Ok(fields)
