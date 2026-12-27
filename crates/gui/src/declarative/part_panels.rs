@@ -48,6 +48,7 @@ pub enum PartPanelKind {
     Derive,
     IPart,
     ExportObjects,
+    ShapeGenerator,
 }
 
 struct PartPanelMeta {
@@ -369,6 +370,13 @@ const PART_PANEL_META: &[PartPanelMeta] = &[
         "Export Objects",
         "Select the objects that a derived part gets from this part",
     ),
+    meta(
+        PartPanelKind::ShapeGenerator,
+        "Part.ShapeGenerator",
+        "Manage.ShapeGenerator",
+        "Shape Generator",
+        "Configure Shape Generator study settings for the part",
+    ),
 ];
 
 const _: () = assert!(PART_PANEL_META.len() == PartPanelKind::ALL.len());
@@ -418,6 +426,7 @@ impl PartPanelKind {
         Self::Derive,
         Self::IPart,
         Self::ExportObjects,
+        Self::ShapeGenerator,
     ];
 
     /// Canonical `Part.*` command ID for this Part panel.

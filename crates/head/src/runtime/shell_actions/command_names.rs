@@ -226,7 +226,6 @@ pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Manage.ExtractIFeature",
     "Manage.InsertIFeature",
     "Part.FinishAnalysis",
-    "Part.ShapeGenerator",
     "Presentation.InsertModel",
     "Repair.FindErrors",
     "Repair.Finish",
@@ -270,10 +269,6 @@ const REASONS: &[(&str, &str)] = &[
     ("Manage.InsertIFeature", NO_IFEATURE),
     ("Part.ExtractIFeature", NO_IFEATURE),
     ("Part.InsertIFeature", NO_IFEATURE),
-    (
-        "Part.ShapeGenerator",
-        "the API has no methods for a shape study",
-    ),
     ("Surface.CenterPivot", NO_PIVOT),
     ("Surface.LocalAxes", NO_PIVOT),
     ("Surface.SetPivot", NO_PIVOT),

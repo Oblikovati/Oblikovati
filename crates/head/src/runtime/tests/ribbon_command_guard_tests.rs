@@ -37,7 +37,6 @@ const STEP_COMMANDS_WITHOUT_WORK: &[&str] = &[
     "Create.Decal",
     "Manage.ExtractIFeature",
     "Manage.InsertIFeature",
-    "Part.ShapeGenerator",
     "Surface.CenterPivot",
     "Surface.LocalAxes",
 ];

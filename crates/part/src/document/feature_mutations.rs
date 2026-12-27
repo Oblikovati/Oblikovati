@@ -6,6 +6,7 @@ use crate::{
     feature::{AuthoredFeature, FeatureId, part::PartFeatureDefinition},
     ipart_factory::IpartFactory,
     origin_visibility::OriginItem,
+    shape_generator::ShapeGeneratorStudy,
 };
 use oblikovati_foundation::{DomainError, NamedViewCamera};
 
@@ -456,6 +457,12 @@ impl PartDocument {
         statuses: std::collections::BTreeMap<String, bool>,
     ) {
         self.extras.export_objects = statuses;
+        self.bump_generation();
+    }
+
+    /// Store or clear the persisted Shape Generator study attached to this part (#4424).
+    pub fn set_shape_generator_study(&mut self, study: Option<ShapeGeneratorStudy>) {
+        self.extras.shape_generator = study;
         self.bump_generation();
     }
 

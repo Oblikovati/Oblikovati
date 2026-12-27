@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shape Generator study domain model (#3918).
+mod editor;
 pub mod solver;
 pub mod types;
 
+pub(crate) use editor::COMMAND;
 #[cfg(test)]
 pub use solver::{evaluate_readiness, render_html_report, run_study, write_ascii_stl};
 pub use types::*;
@@ -107,5 +109,7 @@ impl ShapeGeneratorStudy {
     }
 }
 
+#[cfg(test)]
+mod editor_tests;
 #[cfg(test)]
 mod tests;

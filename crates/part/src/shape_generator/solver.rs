@@ -9,13 +9,6 @@ use std::fmt::Write as _;
 
 /// Evaluate whether a Shape Generator study is ready to run and collect warnings.
 /// Example: `let readiness = evaluate_readiness(&study, solid_bodies.len());`
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "#4308: the parity check decides the command that needs it"
-    )
-)]
 pub fn evaluate_readiness(study: &ShapeGeneratorStudy, solid_body_count: usize) -> StudyReadiness {
     if solid_body_count != 1 {
         return StudyReadiness {
