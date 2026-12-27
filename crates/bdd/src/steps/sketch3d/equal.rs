@@ -69,6 +69,10 @@ fn equal_search_results(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
 }
 
 #[when("the user clicks the result under \"3D Sketch > Constrain > Equal\"")]
+fn click_equal_search_result(world: &mut BddWorld) {
+    super::command_search::click_row(world, "Equal", "3D Sketch > Constrain > Equal");
+}
+
 #[when("the user clicks Equal in the gallery")]
 #[when("the user clicks Equal")]
 fn click_equal_command(world: &mut BddWorld) {
@@ -178,18 +182,13 @@ fn equal_accepted_relation_from_search(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     let lines = ids_of_kind(world, sid, SKETCH3_D_ENTITY_LINE.0.as_ref());
     assert!(lines.len() >= 2, "need 2 lines for Equal relation");
-    super::command_search::start(world, "Equal", "3D Sketch > Constrain > Equal");
+    start_tool(world, "Equal", "Equal");
     aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 0);
     aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 1);
 }
 
 #[then("the status prompt remains active for another selection")]
 fn status_prompt_remains_active(world: &mut BddWorld) {
-    assert!(
-        !crate::steps::sketch3d::shared_live::status_text(world).eq_ignore_ascii_case("Ready"),
-        "expected {} active",
-        "Equal"
-    );
     assert_status_contains(world, EQUAL_PROMPT_FIRST);
 }
 

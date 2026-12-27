@@ -71,7 +71,7 @@ fn given_shared_branch_coincident(world: &mut BddWorld) {
 #[when("the user clicks the shared endpoint and opens the five-item selection chooser")]
 #[when("the user clicks the shared endpoint and opens its five-item selection chooser")]
 fn when_open_junction_candidates(world: &mut BddWorld) {
-    click_viewport_offset(world, 0, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, [0.0, 0.0, 0.0]);
     world
         .click_widget("Show candidates")
         .expect("open selection candidate chooser");

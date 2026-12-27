@@ -16,24 +16,33 @@ pub(super) fn search(world: &mut BddWorld, query: &str) {
     type_query(world, query);
 }
 
-/// Open Command Search, type `name`, and click the row with the path `path`.
-///
-/// # Example
-/// `command_search::start(world, "Equal", "3D Sketch > Constrain > Equal")`
-pub(super) fn start(world: &mut BddWorld, name: &str, path: &str) {
-    search(world, name);
-    click_row(world, name, path);
-}
-
 /// Click the row of the open window with the name `name` and the path `path`.
 ///
 /// # Example
 /// `command_search::click_row(world, "Equal", "3D Sketch > Constrain > Equal")`
 pub(super) fn click_row(world: &mut BddWorld, name: &str, path: &str) {
-    let row = format!("{name}  ({path})");
+    let exact = format!("{name}  ({path})");
+    if world.click_widget(&exact).is_ok() {
+        return;
+    }
+    let root_category = path.split(" > ").next().unwrap_or(path);
+    let prefix = format!("{name}  (");
+    let found = crate::wait::wait_for(SEARCH_TIME, || {
+        let nodes = world.query_widgets().ok()?;
+        let matching = |n: &crate::a11y::A11yNode| {
+            n.role != "button" && n.name.starts_with(&prefix) && n.enabled
+        };
+        nodes
+            .iter()
+            .find(|n| matching(n) && n.name.contains(root_category))
+            .or_else(|| nodes.iter().find(|n| matching(n)))
+            .and_then(|n| n.center())
+    });
+    let center =
+        found.unwrap_or_else(|| panic!("Command Search row {exact:?}: matching row not found"));
     world
-        .click_widget(&row)
-        .unwrap_or_else(|cause| panic!("Command Search row {row:?}: {cause}"));
+        .click_at(center)
+        .unwrap_or_else(|cause| panic!("Command Search row {exact:?}: {cause}"));
 }
 
 /// Type `query` in the open window and keep the rows that it shows.

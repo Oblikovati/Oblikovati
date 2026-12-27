@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 3D Sketch -> Parallel with YZ Plane (`features/sketch3d/parallel-yz-plane`) (#4303).
 
-use super::constraint_ops::{current_sketch3d, has_constraint, set_camera_view, start_tool};
+use super::constraint_ops::{assert_has_constraint, current_sketch3d, set_camera_view, start_tool};
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::types::GEO3_D_PARALLEL_TO_YZ_PLANE;
@@ -24,11 +24,7 @@ fn click_yz_parallel_in_gallery(world: &mut BddWorld) {
 #[then("the visible projection changes from horizontal to diagonal")]
 fn visible_projection_changes_horizontal_to_diagonal(world: &mut BddWorld) {
     let sid = current_sketch3d(world);
-    assert!(has_constraint(
-        world,
-        sid,
-        GEO3_D_PARALLEL_TO_YZ_PLANE.0.as_ref()
-    ));
+    assert_has_constraint(world, sid, GEO3_D_PARALLEL_TO_YZ_PLANE.0.as_ref());
     capture_and_verify_vulkan_frame(world, "parallel-yz-applied");
 }
 

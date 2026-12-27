@@ -2,8 +2,8 @@
 //! Black-box Cucumber steps for 3D Sketch -> Parallel with Y Axis (`features/sketch3d/parallel-y`) (#4303).
 
 use super::constraint_ops::{
-    assert_command_active, command_tooltip, constraints3d, current_sketch3d, first_line_endpoints,
-    has_constraint, start_tool,
+    assert_command_active, assert_has_constraint, command_tooltip, constraints3d, current_sketch3d,
+    first_line_endpoints, start_tool,
 };
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
@@ -49,11 +49,7 @@ fn click_y_parallel_in_ribbon(world: &mut BddWorld) {
 #[then("the line appears vertical in the captured view after changing position")]
 fn line_appears_vertical_after_moving(world: &mut BddWorld) {
     let sid = current_sketch3d(world);
-    assert!(has_constraint(
-        world,
-        sid,
-        GEO3_D_PARALLEL_TO_Y_AXIS.0.as_ref()
-    ));
+    assert_has_constraint(world, sid, GEO3_D_PARALLEL_TO_Y_AXIS.0.as_ref());
     capture_and_verify_vulkan_frame(world, "parallel-y-applied");
 }
 

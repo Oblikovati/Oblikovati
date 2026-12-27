@@ -42,7 +42,11 @@ fn given_create_one_isolated_point_and_exit(world: &mut BddWorld) {
 
 #[when("the user clicks the point marker")]
 fn when_click_the_point_marker(world: &mut BddWorld) {
-    click_viewport(world, 0, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(
+        world,
+        SKETCH3_D_ENTITY_POINT.0.as_ref(),
+        0,
+    );
 }
 
 #[then("the selected marker is blue and cross-shaped")]
@@ -97,12 +101,16 @@ fn given_create_sketch_with_line_and_center_point(world: &mut BddWorld) {
 
 #[when("the user clicks the line away from its endpoints")]
 fn when_click_line_midpoint(world: &mut BddWorld) {
-    click_viewport(world, -40, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(
+        world,
+        SKETCH3_D_ENTITY_LINE.0.as_ref(),
+        0,
+    );
 }
 
 #[when("the user clicks the separate center point without a modifier")]
 fn when_click_separate_center_point(world: &mut BddWorld) {
-    click_viewport(world, 30, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_last_point(world);
 }
 
 #[then("the center-point marker is selected in blue and the line is in its unselected color")]
@@ -127,7 +135,11 @@ fn then_menus_close_and_center_point_selected_blue(world: &mut BddWorld) {
     "the user clicks the separate line without a modifier and right-clicks empty viewport space"
 )]
 fn when_click_line_and_right_click_empty(world: &mut BddWorld) {
-    click_viewport(world, -40, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(
+        world,
+        SKETCH3_D_ENTITY_LINE.0.as_ref(),
+        0,
+    );
     right_click_viewport(world, -140, -140);
 }
 
@@ -185,7 +197,7 @@ fn given_set_line_constraint_glyph_visibility(world: &mut BddWorld, vis: String)
 
 #[given("the center point is selected")]
 fn given_select_the_center_point(world: &mut BddWorld) {
-    click_viewport(world, 30, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_last_point(world);
 }
 
 #[then("the center point remains visible in its unselected color")]
@@ -249,7 +261,7 @@ fn then_single_point_remains_in_place(world: &mut BddWorld) {
 
 #[given("the user selects the center point and right-clicks empty viewport space")]
 fn given_select_center_point_and_right_click_empty(world: &mut BddWorld) {
-    click_viewport(world, 0, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_last_point(world);
     right_click_viewport(world, -140, -140);
 }
 
@@ -267,7 +279,11 @@ fn given_no_command_and_no_selection(world: &mut BddWorld) {
 
 #[when("the user right-clicks the center-point marker")]
 fn when_right_click_center_point_marker(world: &mut BddWorld) {
-    right_click_viewport(world, 0, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_right_click_nth_entity(
+        world,
+        SKETCH3_D_ENTITY_POINT.0.as_ref(),
+        0,
+    );
 }
 
 #[when("the user presses Escape and right-clicks empty viewport space")]
@@ -285,5 +301,5 @@ fn then_point_specific_marking_menu_shown_again(world: &mut BddWorld) {
 fn given_no_command_and_center_point_selected(world: &mut BddWorld) {
     ensure_active_sketch3d(world);
     tap_key_checked(world, "Escape");
-    click_viewport(world, 0, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_last_point(world);
 }

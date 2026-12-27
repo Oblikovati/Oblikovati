@@ -2,9 +2,9 @@
 //! Selection switching, overlap chooser, right-click hover, and fixture steps for 3D Sketch Arc (#4303).
 
 use super::live::{
-    add_arc_mm, add_line_mm, assert_a11y_absent, assert_a11y_contains, click_control,
-    click_viewport, count_kind, ensure_active_sketch3d, open_fixture_and_enter_sketch3d,
-    record_entity_baseline, right_click_viewport, tap_key_checked, verify_frame,
+    add_arc_mm, add_line_mm, assert_a11y_absent, assert_a11y_contains, click_control, count_kind,
+    ensure_active_sketch3d, open_fixture_and_enter_sketch3d, record_entity_baseline,
+    right_click_viewport, tap_key_checked, verify_frame,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -33,7 +33,11 @@ fn arc_and_center_separately_pickable(world: &mut BddWorld) {
 #[when("the user clicks the arc curve away from its endpoints without a modifier")]
 #[given("the user selects the arc curve away from its endpoints")]
 fn click_arc_away_from_endpoints(world: &mut BddWorld) {
-    click_viewport(world, 30, -30);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(
+        world,
+        SKETCH3_D_ENTITY_ARC.0.as_ref(),
+        0,
+    );
 }
 
 #[then("the whole arc is blue while its center marker remains in its ordinary color")]
@@ -54,7 +58,8 @@ fn arc_menu_curvature_and_construction(world: &mut BddWorld) {
 #[when("the user dismisses the menu and clicks the arc center marker without a modifier")]
 fn dismiss_and_click_arc_center(world: &mut BddWorld) {
     tap_key_checked(world, "Escape");
-    click_viewport(world, 0, 0);
+    let (center, _, _) = crate::steps::sketch3d::constraint_ops::arc_points_3d(world, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, center);
 }
 
 #[then("the center marker is blue and the arc curve returns to its ordinary color")]
@@ -78,7 +83,8 @@ fn point_menu_center_and_3d_transform(world: &mut BddWorld) {
 #[when("the user selects the arc endpoint as a point")]
 #[given("the arc endpoint is selected as a point")]
 fn click_arc_endpoint(world: &mut BddWorld) {
-    click_viewport(world, -40, 0);
+    let (_, start, _) = crate::steps::sketch3d::constraint_ops::arc_points_3d(world, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, start);
 }
 
 #[then("the compact pick cue identifies a Point in the active 3D sketch")]
@@ -117,12 +123,17 @@ fn choose_curve_candidate(world: &mut BddWorld) {
 #[given("geometric constraint glyphs are hidden and the arc curve is selected")]
 fn arc_curve_is_selected(world: &mut BddWorld) {
     ensure_active_sketch3d(world);
-    click_viewport(world, 30, -30);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(
+        world,
+        SKETCH3_D_ENTITY_ARC.0.as_ref(),
+        0,
+    );
 }
 
 #[when("the user right-clicks the arc center marker")]
 fn right_click_arc_center(world: &mut BddWorld) {
-    right_click_viewport(world, 0, 0);
+    let (center, _, _) = crate::steps::sketch3d::constraint_ops::arc_points_3d(world, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_right_click_3d_point(world, center);
 }
 
 #[then("the arc remains selected in blue")]
@@ -138,7 +149,8 @@ fn point_3d_transform_absent(world: &mut BddWorld) {
 
 #[when("the user right-clicks the arc endpoint")]
 fn right_click_arc_endpoint(world: &mut BddWorld) {
-    right_click_viewport(world, -40, 0);
+    let (_, start, _) = crate::steps::sketch3d::constraint_ops::arc_points_3d(world, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_right_click_3d_point(world, start);
 }
 
 #[then("the context menu offers Select Other for the overlapping endpoint and curve")]
@@ -159,8 +171,13 @@ fn choose_point_candidate_and_right_click_empty(world: &mut BddWorld) {
 
 #[given("the user selects the arc body and then selects its center without a modifier")]
 fn select_arc_body_then_center(world: &mut BddWorld) {
-    click_viewport(world, 30, -30);
-    click_viewport(world, 0, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(
+        world,
+        SKETCH3_D_ENTITY_ARC.0.as_ref(),
+        0,
+    );
+    let (center, _, _) = crate::steps::sketch3d::constraint_ops::arc_points_3d(world, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, center);
 }
 
 #[given("the arc center is the only selected object")]
@@ -174,7 +191,11 @@ fn arc_center_only_selected(world: &mut BddWorld) {
 #[when("the user right-clicks the arc curve away from its endpoints")]
 #[when("the user right-clicks the arc body at the captured pick location away from its endpoints")]
 fn right_click_arc_body(world: &mut BddWorld) {
-    right_click_viewport(world, 30, -30);
+    crate::steps::sketch3d::constraint_ops::aim_and_right_click_nth_entity(
+        world,
+        SKETCH3_D_ENTITY_ARC.0.as_ref(),
+        0,
+    );
 }
 
 #[then("the arc body appears in the hover color under the pointer")]
@@ -241,7 +262,8 @@ fn no_constraint_overlaps_arc_endpoint(world: &mut BddWorld) {
 
 #[when("the user clicks the arc endpoint and opens the selection candidate list")]
 fn click_endpoint_and_open_candidates(world: &mut BddWorld) {
-    click_viewport(world, -40, 0);
+    let (_, start, _) = crate::steps::sketch3d::constraint_ops::arc_points_3d(world, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, start);
     click_control(world, "Show candidates");
 }
 
@@ -263,7 +285,8 @@ fn arc_selected_instead_of_endpoint(world: &mut BddWorld) {
 
 #[given("the arc center point is selected")]
 fn select_arc_center_point(world: &mut BddWorld) {
-    click_viewport(world, 0, 0);
+    let (center, _, _) = crate::steps::sketch3d::constraint_ops::arc_points_3d(world, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, center);
 }
 
 #[then("the center point remains selected")]

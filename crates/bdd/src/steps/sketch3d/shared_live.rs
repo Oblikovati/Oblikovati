@@ -277,9 +277,14 @@ pub(crate) fn assert_command_idle(world: &BddWorld) {
     );
 }
 
-/// The status bar without a command is "Ready", or the number of the selected items.
+/// The status bar without a command is "Ready", the number of selected items, or a transient
+/// post-action confirmation when `interaction.state` reports no active command or tool.
 fn is_idle_text(status: &str) -> bool {
-    status.contains("Ready") || status.ends_with(" selected") && !status.contains(':')
+    status.contains("Ready")
+        || (status.ends_with(" selected") && !status.contains(':'))
+        || status == "Undid last edit"
+        || status == "Redid last edit"
+        || status.starts_with("Constraint marks are ")
 }
 
 pub(crate) fn viewport_offset(world: &BddWorld, dx: i16, dy: i16) -> [i16; 2] {
