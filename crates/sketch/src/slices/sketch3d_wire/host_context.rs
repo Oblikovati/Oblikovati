@@ -152,13 +152,13 @@ pub(super) fn resolve_plane_frame(
     if let Some(origin_plane) = resolve_origin_plane(key) {
         return Ok(origin_plane);
     }
-    if let Some(plane) = host.plane(key) {
+    if let Some(p) = host.plane(key) {
         return Ok(ResolvedPlane {
-            face_index: plane.face_index,
-            origin: plane.origin,
-            u_axis: plane.u_axis,
-            v_axis: plane.v_axis,
-            normal: plane.normal,
+            face_index: p.face_index,
+            origin: p.origin,
+            u_axis: p.u_axis,
+            v_axis: p.v_axis,
+            normal: p.normal,
         });
     }
     Err(Error(format!(
@@ -168,15 +168,9 @@ pub(super) fn resolve_plane_frame(
 
 fn resolve_origin_plane(reference: &str) -> Option<ResolvedPlane> {
     let (u_axis, v_axis, normal) = match reference.to_ascii_lowercase().as_str() {
-        "xy" | "xy plane" | "origin/plane/xy" => {
-            ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0])
-        }
-        "yz" | "yz plane" | "origin/plane/yz" => {
-            ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0])
-        }
-        "xz" | "xz plane" | "origin/plane/xz" => {
-            ([1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0])
-        }
+        "xy" | "xy plane" | "origin/plane/xy" => ([1., 0., 0.], [0., 1., 0.], [0., 0., 1.]),
+        "yz" | "yz plane" | "origin/plane/yz" => ([0., 1., 0.], [0., 0., 1.], [1., 0., 0.]),
+        "xz" | "xz plane" | "origin/plane/xz" => ([1., 0., 0.], [0., 0., 1.], [0., 1., 0.]),
         _ => return None,
     };
     Some(ResolvedPlane {

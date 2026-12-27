@@ -131,23 +131,29 @@ fn compute_body_silhouettes<'a>(
     bodies: &[&'a SpatialBodyInput],
     view_dir: [f64; 3],
 ) -> Result<Vec<BodySilhouette<'a>>, Error> {
-    let mut computed = Vec::with_capacity(bodies.len());
-    for body in bodies {
-        let refused = |cause: &str| {
-            Error(format!(
-                "sketch3d.addSurfaceCurve: silhouette on {:?} along {view_dir:?}: {cause}",
-                body.name
-            ))
-        };
-        let outline = (body.outline)(view_dir).map_err(|cause| refused(&cause))?;
-        if outline.is_empty() {
-            return Err(refused(
-                "no silhouette edges found, expected a face that turns away",
-            ));
-        }
-        computed.push((body.name.as_str(), outline));
+    bodies
+        .iter()
+        .map(|body| compute_one_body_silhouette(body, view_dir))
+        .collect()
+}
+
+fn compute_one_body_silhouette<'a>(
+    body: &'a SpatialBodyInput,
+    view_dir: [f64; 3],
+) -> Result<BodySilhouette<'a>, Error> {
+    let refused = |cause: &str| {
+        Error(format!(
+            "sketch3d.addSurfaceCurve: silhouette on {:?} along {view_dir:?}: {cause}",
+            body.name
+        ))
+    };
+    let outline = (body.outline)(view_dir).map_err(|cause| refused(&cause))?;
+    if outline.is_empty() {
+        return Err(refused(
+            "no silhouette edges found, expected a face that turns away",
+        ));
     }
-    Ok(computed)
+    Ok((body.name.as_str(), outline))
 }
 
 fn select_silhouette_bodies<'a>(
@@ -205,26 +211,28 @@ fn find_silhouette_body_index(host: &SpatialHostGeometry, target: &str) -> Resul
 }
 
 fn find_body_by_face_ref(host: &SpatialHostGeometry, key: &str) -> Option<usize> {
-    if let Some(plane) = host
+    find_body_by_plane_alias(host, key)
+        .or_else(|| {
+            host.bodies
+                .iter()
+                .position(|b| b.faces.iter().any(|f| face_key_matches(f, key)))
+        })
+        .or_else(|| {
+            key.strip_prefix("face:")?
+                .parse::<usize>()
+                .ok()
+                .and_then(|o| find_body_by_face_ordinal(host, o))
+        })
+}
+
+fn find_body_by_plane_alias(host: &SpatialHostGeometry, key: &str) -> Option<usize> {
+    let plane = host
         .planes
         .iter()
-        .find(|p| p.aliases.iter().any(|a| a.eq_ignore_ascii_case(key)))
-        && let Some(idx) = host
-            .bodies
-            .iter()
-            .position(|b| body_has_any_alias(b, &plane.aliases))
-    {
-        return Some(idx);
-    }
-    if let Some(idx) = host
-        .bodies
+        .find(|p| p.aliases.iter().any(|a| a.eq_ignore_ascii_case(key)))?;
+    host.bodies
         .iter()
-        .position(|b| b.faces.iter().any(|face| face_key_matches(face, key)))
-    {
-        return Some(idx);
-    }
-    let ord = key.strip_prefix("face:")?.parse::<usize>().ok()?;
-    find_body_by_face_ordinal(host, ord)
+        .position(|b| body_has_any_alias(b, &plane.aliases))
 }
 
 fn body_has_any_alias(body: &SpatialBodyInput, aliases: &[String]) -> bool {
@@ -262,22 +270,35 @@ fn push_silhouette_curve(
     outline: Vec<OutlinePart>,
 ) -> Result<SketchEntityId, Error> {
     let (segments, arcs) = straight_and_curved(outline);
-    let cid = alloc_entity_id(ids)?;
+    let id = alloc_entity_id(ids)?;
     let ordinal = next_silhouette_ordinal(recipe);
-    recipe.silhouette_curves.push(SpatialSketchSilhouetteCurve {
-        id: cid,
+    recipe.silhouette_curves.push(build_silhouette_curve(
+        id, ordinal, body_name, view_dir, segments, arcs,
+    ));
+    Ok(id)
+}
+
+fn build_silhouette_curve(
+    id: SketchEntityId,
+    ordinal: u64,
+    body_name: &str,
+    direction: [f64; 3],
+    segments: Vec<[[f64; 3]; 2]>,
+    arcs: Vec<SpatialSilhouetteArc>,
+) -> SpatialSketchSilhouetteCurve {
+    SpatialSketchSilhouetteCurve {
+        id,
         ordinal,
         body_name: body_name.to_owned(),
-        direction_label: silhouette_direction_label(view_dir),
-        direction: view_dir,
+        direction_label: silhouette_direction_label(direction),
+        direction,
         exclude_straight_faces: false,
         exclude_internal_faces: false,
         excluded_faces: Vec::new(),
         segments,
         arcs,
         construction: false,
-    });
-    Ok(cid)
+    }
 }
 
 fn straight_and_curved(
@@ -318,17 +339,20 @@ pub(super) fn try_offset_circle(
     let Some(mut circle) = recipe.circles.iter().find(|c| c.id == src_id).copied() else {
         return Ok(None);
     };
-    let next_r = circle.radius + dist;
-    if !next_r.is_finite() || next_r <= crate::tolerances::PARAMETRIC_TOL {
-        return Err(Error(format!(
-            "sketch3d.addSurfaceCurve: offset radius {next_r} from radius {} + {dist} must be > 0",
-            circle.radius
-        )));
-    }
+    circle.radius = validated_offset_radius(circle.radius, dist)?;
     circle.id = alloc_entity_id(ids)?;
-    circle.radius = next_r;
     recipe.circles.push(circle);
     Ok(Some(circle.id))
+}
+
+fn validated_offset_radius(radius: f64, dist: f64) -> Result<f64, Error> {
+    let next_r = radius + dist;
+    if !next_r.is_finite() || next_r <= crate::tolerances::PARAMETRIC_TOL {
+        return Err(Error(format!(
+            "sketch3d.addSurfaceCurve: offset radius {next_r} from radius {radius} + {dist} must be > 0"
+        )));
+    }
+    Ok(next_r)
 }
 
 pub(super) fn try_project_circle(
@@ -341,13 +365,7 @@ pub(super) fn try_project_circle(
     let Some(circle) = recipe.circles.iter().find(|c| c.id == src_id).copied() else {
         return Ok(None);
     };
-    let face = crate::spatial_sketch::SpatialProjectFacePlane {
-        face_index: frame.face_index,
-        origin: frame.origin,
-        x_axis: frame.u_axis,
-        y_axis: frame.v_axis,
-        normal: frame.normal,
-    };
+    let face = plane_to_project_face(frame);
     let cid = alloc_entity_id(ids)?;
     let projected = crate::spatial_sketch::project_2d_circle_onto_plane(
         cid,
@@ -360,4 +378,16 @@ pub(super) fn try_project_circle(
     .map_err(Error)?;
     recipe.circles.push(projected);
     Ok(Some(cid))
+}
+
+fn plane_to_project_face(
+    frame: super::host_context::ResolvedPlane,
+) -> crate::spatial_sketch::SpatialProjectFacePlane {
+    crate::spatial_sketch::SpatialProjectFacePlane {
+        face_index: frame.face_index,
+        origin: frame.origin,
+        x_axis: frame.u_axis,
+        y_axis: frame.v_axis,
+        normal: frame.normal,
+    }
 }

@@ -66,15 +66,23 @@ pub(super) fn add(
     let (dim, wire_value) = build_dimension(params, &mut recipe, dim_id, name.clone(), &request)?;
     recipe.dimensions.push(dim);
     let updated = SpatialSketch::from_recipe(&recipe).map_err(Error)?;
-    let index = wire_count(updated.dimensions().len().saturating_sub(1))?;
-    let dof = analyze_dof(&updated)?.dof;
+    let reply = added_dimension_reply(&updated, request.kind, name, wire_value)?;
     sketches.replace_spatial(updated).map_err(api_err)?;
-    encode_reply(&AddSketch3DDimensionResult {
-        index,
-        kind: request.kind,
-        parameter: name,
-        value: wire_value,
-        dof,
+    encode_reply(&reply)
+}
+
+fn added_dimension_reply(
+    updated: &SpatialSketch,
+    kind: String,
+    parameter: String,
+    value: f64,
+) -> Result<AddSketch3DDimensionResult, Error> {
+    Ok(AddSketch3DDimensionResult {
+        index: wire_count(updated.dimensions().len().saturating_sub(1))?,
+        kind,
+        parameter,
+        value,
+        dof: analyze_dof(updated)?.dof,
     })
 }
 
@@ -86,17 +94,37 @@ fn build_dimension(
     request: &AddSketch3DDimensionArgs,
 ) -> Result<(SpatialSketchDimension, f64), Error> {
     let refs = request.entities.as_deref().unwrap_or(&[]);
-    let kind = request.kind.as_str();
-    if kind == DIM3_D_LINE_LENGTH.0.as_ref() {
-        build_length_dim(params, recipe, id, name, refs, &request.expression)
-    } else if kind == DIM3_D_RADIUS.0.as_ref() {
-        build_radius_dim(params, recipe, id, name, refs, &request.expression)
-    } else if kind == DIM3_D_TWO_LINE_ANGLE.0.as_ref() {
-        build_angle_dim(params, recipe, id, name, refs, &request.expression)
-    } else {
-        Err(Error(format!(
+    let expr = &request.expression;
+    match request.kind.as_str() {
+        k if k == DIM3_D_LINE_LENGTH.0.as_ref() => {
+            build_length_dim(params, recipe, id, name, refs, expr)
+        }
+        k if k == DIM3_D_RADIUS.0.as_ref() => {
+            build_radius_dim(params, recipe, id, name, refs, expr)
+        }
+        k if k == DIM3_D_TWO_LINE_ANGLE.0.as_ref() => {
+            build_angle_dim(params, recipe, id, name, refs, expr)
+        }
+        kind => Err(Error(format!(
             "sketch3d.addDimension: unsupported kind {kind:?} (expected lineLength|radius|twoLineAngle)"
-        )))
+        ))),
+    }
+}
+
+fn new_dimension(
+    id: SketchEntityId,
+    name: String,
+    kind: SpatialSketchDimensionKind,
+    value: f64,
+    text_position: [f64; 3],
+) -> SpatialSketchDimension {
+    SpatialSketchDimension {
+        id,
+        name,
+        kind,
+        value,
+        driven: false,
+        text_position,
     }
 }
 
@@ -131,18 +159,9 @@ fn build_length_dim(
     require_dim_refs("lineLength", refs, 1)?;
     let cm = eval_positive_length(params, "length", expr)?;
     let line = SketchEntityId(refs[0]);
-    let text_position = apply_line_length(recipe, line, cm)?;
-    Ok((
-        SpatialSketchDimension {
-            id,
-            name,
-            kind: SpatialSketchDimensionKind::Length { line },
-            value: cm * 10.0,
-            driven: false,
-            text_position,
-        },
-        cm,
-    ))
+    let pos = apply_line_length(recipe, line, cm)?;
+    let kind = SpatialSketchDimensionKind::Length { line };
+    Ok((new_dimension(id, name, kind, cm * 10.0, pos), cm))
 }
 
 fn build_radius_dim(
@@ -156,18 +175,9 @@ fn build_radius_dim(
     require_dim_refs("radius", refs, 1)?;
     let cm = eval_positive_length(params, "radius", expr)?;
     let arc = SketchEntityId(refs[0]);
-    let text_position = apply_arc_radius(recipe, arc, cm)?;
-    Ok((
-        SpatialSketchDimension {
-            id,
-            name,
-            kind: SpatialSketchDimensionKind::Radius { arc },
-            value: cm * 10.0,
-            driven: false,
-            text_position,
-        },
-        cm,
-    ))
+    let pos = apply_arc_radius(recipe, arc, cm)?;
+    let kind = SpatialSketchDimensionKind::Radius { arc };
+    Ok((new_dimension(id, name, kind, cm * 10.0, pos), cm))
 }
 
 fn build_angle_dim(
@@ -181,22 +191,12 @@ fn build_angle_dim(
     require_dim_refs("twoLineAngle", refs, 2)?;
     let (rad, deg) = eval_open_angle(params, expr)?;
     let (first_line, second_line) = (SketchEntityId(refs[0]), SketchEntityId(refs[1]));
-    let text_position = apply_two_line_angle(recipe, first_line, second_line, deg)?;
+    let pos = apply_two_line_angle(recipe, first_line, second_line, deg)?;
     let kind = SpatialSketchDimensionKind::Angle {
         first_line,
         second_line,
     };
-    Ok((
-        SpatialSketchDimension {
-            id,
-            name,
-            kind,
-            value: deg,
-            driven: false,
-            text_position,
-        },
-        rad,
-    ))
+    Ok((new_dimension(id, name, kind, deg, pos), rad))
 }
 
 fn eval_open_angle(params: &ParameterSheet, expr: &str) -> Result<(f64, f64), Error> {
@@ -216,16 +216,7 @@ pub(super) fn drive(
     request: DriveSketch3DDimensionArgs,
 ) -> Result<Vec<u8>, Error> {
     let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
-    let idx = usize::try_from(request.dimension_index)
-        .ok()
-        .filter(|&i| i < recipe.dimensions.len())
-        .ok_or_else(|| {
-            Error(format!(
-                "sketch3d.driveDimension: index {} out of range ({} dimensions)",
-                request.dimension_index,
-                recipe.dimensions.len()
-            ))
-        })?;
+    let idx = resolve_dimension_index(request.dimension_index, recipe.dimensions.len())?;
     if request.set_driven {
         recipe.dimensions[idx].driven = request.driven;
     }
@@ -237,27 +228,36 @@ pub(super) fn drive(
     encode_reply(&OKResult { ok: true })
 }
 
+fn resolve_dimension_index(raw: i64, len: usize) -> Result<usize, Error> {
+    usize::try_from(raw)
+        .ok()
+        .filter(|&i| i < len)
+        .ok_or_else(|| {
+            Error(format!(
+                "sketch3d.driveDimension: index {raw} out of range ({len} dimensions)"
+            ))
+        })
+}
+
 fn apply_driven_expression(
     params: &ParameterSheet,
     recipe: &mut SpatialSketchRecipe,
     idx: usize,
     expr: &str,
 ) -> Result<(), Error> {
-    let kind = recipe.dimensions[idx].kind;
-    let is_driven = recipe.dimensions[idx].driven;
-    let new_val = match kind {
+    let (kind, driven) = (recipe.dimensions[idx].kind, recipe.dimensions[idx].driven);
+    recipe.dimensions[idx].value = match kind {
         SpatialSketchDimensionKind::Length { line } => {
-            drive_length_value(params, recipe, line, expr, is_driven)?
+            drive_length_value(params, recipe, line, expr, driven)?
         }
         SpatialSketchDimensionKind::Radius { arc } => {
-            drive_radius_value(params, recipe, arc, expr, is_driven)?
+            drive_radius_value(params, recipe, arc, expr, driven)?
         }
         SpatialSketchDimensionKind::Angle {
             first_line,
             second_line,
-        } => drive_angle_value(params, recipe, first_line, second_line, expr, is_driven)?,
+        } => drive_angle_value(params, recipe, first_line, second_line, expr, driven)?,
     };
-    recipe.dimensions[idx].value = new_val;
     Ok(())
 }
 
@@ -338,6 +338,14 @@ fn apply_arc_radius(
         .iter()
         .position(|a| a.id == arc_id)
         .ok_or_else(|| Error(format!("sketch3d: no arc or circle with id {}", arc_id.0)))?;
+    resize_arc_at(recipe, idx, radius_cm)
+}
+
+fn resize_arc_at(
+    recipe: &mut SpatialSketchRecipe,
+    idx: usize,
+    radius_cm: f64,
+) -> Result<[f64; 3], Error> {
     let arc = recipe.arcs[idx];
     let (center, start) = (
         point_pos(recipe, arc.center)?,
@@ -358,12 +366,7 @@ fn apply_two_line_angle(
     angle_deg: f64,
 ) -> Result<[f64; 3], Error> {
     let (l1, l2) = (find_line(recipe, l1_id)?, find_line(recipe, l2_id)?);
-    let (shared, other1, other2) = connected_lines_shared_vertex(l1, l2).ok_or_else(|| {
-        Error(format!(
-            "sketch3d: twoLineAngle lines [{}, {}] do not share a vertex (expected two connected lines)",
-            l1_id.0, l2_id.0
-        ))
-    })?;
+    let (shared, other1, other2) = shared_line_vertex(l1, l2, l1_id, l2_id)?;
     let (vertex, p1, p2) = (
         point_pos(recipe, shared)?,
         point_pos(recipe, other1)?,
@@ -372,6 +375,20 @@ fn apply_two_line_angle(
     let new_p2 = rotate_connected_endpoint_to_angle(vertex, p1, p2, angle_deg).map_err(Error)?;
     set_point_pos(recipe, other2, new_p2)?;
     Ok(vertex)
+}
+
+fn shared_line_vertex(
+    l1: crate::spatial_sketch::SpatialSketchLine,
+    l2: crate::spatial_sketch::SpatialSketchLine,
+    l1_id: SketchEntityId,
+    l2_id: SketchEntityId,
+) -> Result<(SketchEntityId, SketchEntityId, SketchEntityId), Error> {
+    connected_lines_shared_vertex(l1, l2).ok_or_else(|| {
+        Error(format!(
+            "sketch3d: twoLineAngle lines [{}, {}] do not share a vertex (expected two connected lines)",
+            l1_id.0, l2_id.0
+        ))
+    })
 }
 
 fn find_line(

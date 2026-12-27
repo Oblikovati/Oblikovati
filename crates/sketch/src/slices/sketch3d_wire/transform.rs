@@ -169,9 +169,8 @@ fn copy_selected_points(
     selection: &[u64],
     v: [f64; 3],
 ) -> Result<(BTreeMap<SketchEntityId, SketchEntityId>, Vec<u64>), Error> {
-    let mut pt_map = BTreeMap::new();
-    let mut created = Vec::new();
-    let orig: Vec<SpatialSketchPoint> = recipe
+    let (mut pt_map, mut created) = (BTreeMap::new(), Vec::new());
+    let orig: Vec<_> = recipe
         .points
         .iter()
         .filter(|p| pts.contains(&p.id))
@@ -218,17 +217,12 @@ fn push_copied_line(
     line: SpatialSketchLine,
 ) -> Result<SketchEntityId, Error> {
     let lid = alloc_entity_id(ids)?;
-    let a = pt_map
-        .get(&line.endpoints[0])
-        .copied()
-        .unwrap_or(line.endpoints[0]);
-    let b = pt_map
-        .get(&line.endpoints[1])
-        .copied()
-        .unwrap_or(line.endpoints[1]);
+    let endpoints = line
+        .endpoints
+        .map(|id| pt_map.get(&id).copied().unwrap_or(id));
     recipe.lines.push(SpatialSketchLine {
         id: lid,
-        endpoints: [a, b],
+        endpoints,
         construction: line.construction,
     });
     Ok(lid)
@@ -241,24 +235,28 @@ fn rotate_selection(
     axis: [f64; 3],
     angle: f64,
 ) -> Result<(), Error> {
-    let len = (axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]).sqrt();
-    if len <= PARAMETRIC_TOL {
-        return Err(Error(format!(
-            "sketch3d.transform: rotate axis {axis:?} has length {len} (expected nonzero [x,y,z])"
-        )));
-    }
-    let k = [axis[0] / len, axis[1] / len, axis[2] / len];
+    let k = normalize_rotate_axis(axis)?;
     let pts = collect_point_ids(recipe, selection);
     for p in recipe.points.iter_mut().filter(|p| pts.contains(&p.id)) {
         p.position = rodrigues_rotate(p.position, center, k, angle);
     }
-    let sel: BTreeSet<SketchEntityId> = selection.iter().map(|&id| SketchEntityId(id)).collect();
+    let sel: BTreeSet<_> = selection.iter().map(|&id| SketchEntityId(id)).collect();
     for c in recipe.circles.iter_mut().filter(|c| sel.contains(&c.id)) {
         c.center = rodrigues_rotate(c.center, center, k, angle);
         c.normal = rodrigues_rotate(c.normal, [0.0; 3], k, angle);
         c.x_axis = rodrigues_rotate(c.x_axis, [0.0; 3], k, angle);
     }
     Ok(())
+}
+
+fn normalize_rotate_axis(axis: [f64; 3]) -> Result<[f64; 3], Error> {
+    let len = (axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]).sqrt();
+    if len <= PARAMETRIC_TOL {
+        return Err(Error(format!(
+            "sketch3d.transform: rotate axis {axis:?} has length {len} (expected nonzero [x,y,z])"
+        )));
+    }
+    Ok([axis[0] / len, axis[1] / len, axis[2] / len])
 }
 
 fn rodrigues_rotate(p: [f64; 3], c: [f64; 3], k: [f64; 3], theta: f64) -> [f64; 3] {

@@ -28,21 +28,24 @@ pub(super) fn profiles(
     request: Sketch3DArgs,
 ) -> Result<Vec<u8>, Error> {
     let sketch = spatial_at(sketches, request.sketch_index)?;
-    let loops = extract_planar_loops(sketch);
-    let out = loops
+    let out = extract_planar_loops(sketch)
         .into_iter()
         .enumerate()
-        .map(|(i, (area, normal, verts))| {
-            Ok(Profile3DInfo {
-                index: wire_count(i)?,
-                area,
-                normal: Some(normal.to_vec()),
-                vertices: wire_count(verts)?,
-            })
-        })
+        .map(profile_3d_info)
         .collect::<Result<Vec<_>, Error>>()?;
     encode_reply(&ListProfiles3DResult {
         profiles: Some(out),
+    })
+}
+
+fn profile_3d_info(
+    (i, (area, normal, verts)): (usize, (f64, [f64; 3], usize)),
+) -> Result<Profile3DInfo, Error> {
+    Ok(Profile3DInfo {
+        index: wire_count(i)?,
+        area,
+        normal: Some(normal.to_vec()),
+        vertices: wire_count(verts)?,
     })
 }
 
@@ -112,13 +115,16 @@ fn extract_chains(sketch: &SpatialSketch) -> Vec<(bool, usize)> {
         let closed = comp.len() >= 3
             && comp
                 .iter()
-                .all(|n| adj.get(n).is_some_and(|nbrs| nbrs.len() == 2));
+                .all(|n| adj.get(n).is_some_and(|v| v.len() == 2));
         chains.push((closed, comp.len()));
     }
-    for circle in sketch.circles().iter().filter(|c| !c.construction) {
-        let _ = circle.id;
-        chains.push((true, 1));
-    }
+    chains.extend(
+        sketch
+            .circles()
+            .iter()
+            .filter(|c| !c.construction)
+            .map(|_| (true, 1)),
+    );
     chains
 }
 
@@ -167,13 +173,7 @@ fn trace_planar_loop(
     visited: &mut BTreeSet<SketchEntityId>,
 ) -> Option<(f64, [f64; 3], usize)> {
     let order = walk_closed_cycle(start, adj, visited)?;
-    let pts: Vec<[f64; 3]> = order
-        .iter()
-        .filter_map(|id| sketch.point(*id).map(|p| p.position))
-        .collect();
-    if pts.len() != order.len() {
-        return None;
-    }
+    let pts = resolve_loop_points(sketch, &order)?;
     let area_vec = polygon_area_vector(&pts);
     let mag = (area_vec[0].powi(2) + area_vec[1].powi(2) + area_vec[2].powi(2)).sqrt();
     if mag <= DIRECTION_TOL {
@@ -186,14 +186,20 @@ fn trace_planar_loop(
     ))
 }
 
+fn resolve_loop_points(sketch: &SpatialSketch, order: &[SketchEntityId]) -> Option<Vec<[f64; 3]>> {
+    let pts: Vec<[f64; 3]> = order
+        .iter()
+        .filter_map(|id| sketch.point(*id).map(|p| p.position))
+        .collect();
+    (pts.len() == order.len()).then_some(pts)
+}
+
 fn walk_closed_cycle(
     start: SketchEntityId,
     adj: &BTreeMap<SketchEntityId, Vec<SketchEntityId>>,
     visited: &mut BTreeSet<SketchEntityId>,
 ) -> Option<Vec<SketchEntityId>> {
-    let mut order = Vec::new();
-    let mut curr = start;
-    let mut prev = None;
+    let (mut order, mut curr, mut prev) = (Vec::new(), start, None);
     while visited.insert(curr) {
         order.push(curr);
         let nbrs = adj.get(&curr).filter(|n| n.len() == 2)?;
@@ -202,8 +208,7 @@ fn walk_closed_cycle(
         } else {
             nbrs[0]
         };
-        prev = Some(curr);
-        curr = next;
+        (prev, curr) = (Some(curr), next);
         if curr == start {
             return (order.len() >= 3).then_some(order);
         }
@@ -239,7 +244,7 @@ fn extract_planar_2d_rings(sketch: &SpatialSketch) -> Vec<Vec<[f64; 2]>> {
         let Some(order) = walk_closed_cycle(start, &adj, &mut visited) else {
             continue;
         };
-        let pts: Vec<[f64; 3]> = order
+        let pts: Vec<_> = order
             .iter()
             .filter_map(|id| sketch.point(*id).map(|p| p.position))
             .collect();
@@ -256,20 +261,19 @@ fn ring_plane_basis(ring3: &[[f64; 3]]) -> Option<([f64; 3], [f64; 3], [f64; 3])
     }
     let o = ring3[0];
     let e1 = [ring3[1][0] - o[0], ring3[1][1] - o[1], ring3[1][2] - o[2]];
-    let len = (e1[0] * e1[0] + e1[1] * e1[1] + e1[2] * e1[2]).sqrt();
-    let area_vec = polygon_area_vector(ring3);
-    let amag = (area_vec[0].powi(2) + area_vec[1].powi(2) + area_vec[2].powi(2)).sqrt();
-    if len <= DIRECTION_TOL || amag <= DIRECTION_TOL {
-        return None;
-    }
-    let u = [e1[0] / len, e1[1] / len, e1[2] / len];
-    let n = [area_vec[0] / amag, area_vec[1] / amag, area_vec[2] / amag];
+    let u = unit_vec3(e1)?;
+    let n = unit_vec3(polygon_area_vector(ring3))?;
     let v = [
         n[1] * u[2] - n[2] * u[1],
         n[2] * u[0] - n[0] * u[2],
         n[0] * u[1] - n[1] * u[0],
     ];
     Some((o, u, v))
+}
+
+fn unit_vec3(v: [f64; 3]) -> Option<[f64; 3]> {
+    let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    (len > DIRECTION_TOL).then_some([v[0] / len, v[1] / len, v[2] / len])
 }
 
 fn project_ring_to_2d(ring3: &[[f64; 3]]) -> Option<Vec<[f64; 2]>> {
@@ -303,36 +307,28 @@ fn compute_polygon_region_properties(
     accuracy: &str,
 ) -> Result<RegionPropertiesResult, Error> {
     require_polygon_ring(ring)?;
-    let (sa2, perim, cx_a, cy_a, ixx0, iyy0, ixy0) = integrate_polygon(ring);
-    let area = 0.5 * sa2.abs();
+    let integral = integrate_polygon(ring);
+    let area = 0.5 * integral.0.abs();
     if area <= SINGULARITY_TOL {
         return Err(Error(format!(
             "region properties: profile area {area} is degenerate (expected > {SINGULARITY_TOL})"
         )));
     }
-    Ok(build_region_result(
-        sa2,
-        area,
-        perim,
-        (cx_a, cy_a),
-        (ixx0, iyy0, ixy0),
-        accuracy,
-    ))
+    Ok(build_region_result(area, integral, accuracy))
 }
 
 fn build_region_result(
-    sa2: f64,
     area: f64,
-    perimeter: f64,
-    (cx_a, cy_a): (f64, f64),
-    (ixx0, iyy0, ixy0): (f64, f64, f64),
+    (sa2, perimeter, cx_a, cy_a, ixx0, iyy0, ixy0): (f64, f64, f64, f64, f64, f64, f64),
     accuracy: &str,
 ) -> RegionPropertiesResult {
     let sign = if sa2 >= 0.0 { 1.0 } else { -1.0 };
     let (cx, cy) = (cx_a / (3.0 * sa2), cy_a / (3.0 * sa2));
-    let ixx = (sign * ixx0 / 12.0) - area * cy * cy;
-    let iyy = (sign * iyy0 / 12.0) - area * cx * cx;
-    let ixy = (sign * ixy0 / 24.0) - area * cx * cy;
+    let (ixx, iyy, ixy) = (
+        (sign * ixx0 / 12.0) - area * cy * cy,
+        (sign * iyy0 / 12.0) - area * cx * cx,
+        (sign * ixy0 / 24.0) - area * cx * cy,
+    );
     let (i1, i2, theta) = principal_inertia(ixx, iyy, ixy);
     let (ct, st) = (theta.cos(), theta.sin());
     RegionPropertiesResult {
