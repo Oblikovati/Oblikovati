@@ -321,12 +321,15 @@ impl DrawingBaseViewDefinition {
         self.require_view_measurements()?;
         self.validate_label(&self.label_text, self.label_position_mm())
     }
+    /// Return whether the view caption label is shown.
     pub fn show_label(&self) -> bool {
         !self.hide_label
     }
+    /// Return whether the view name is included in the caption label.
     pub fn show_name(&self) -> bool {
         !self.hide_name
     }
+    /// Return whether the view scale is included in the caption label.
     pub fn show_scale(&self) -> bool {
         !self.hide_scale
     }

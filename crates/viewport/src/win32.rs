@@ -124,6 +124,7 @@ impl NativeWindow {
         Ok(native)
     }
 
+    /// Perform a minimize, maximize-toggle, or caption-drag window action.
     pub fn window_action(&self, action: crate::ViewportWindowAction) -> Result<(), String> {
         match action {
             crate::ViewportWindowAction::Minimize => unsafe {
@@ -146,16 +147,19 @@ impl NativeWindow {
         }
         Ok(())
     }
+    /// Bring the Win32 window to the foreground for accessibility focus.
     pub fn request_accessible_focus(&self) -> Result<(), String> {
         if unsafe { SetForegroundWindow(self.hwnd) } == 0 {
             return Err(win_error("focus accessible viewport window"));
         }
         Ok(())
     }
+    /// Return whether the Win32 window is currently maximized.
     pub fn window_maximized(&self) -> Result<bool, String> {
         Ok(unsafe { IsZoomed(self.hwnd) != 0 })
     }
 
+    /// Sync the virtual window dimensions with the current Win32 client rectangle.
     pub fn refresh_extent(&self) {
         let mut rect = RECT::default();
         if unsafe { GetClientRect(self.hwnd, &mut rect) } != 0 && rect.right > 0 && rect.bottom > 0
@@ -164,11 +168,13 @@ impl NativeWindow {
         }
     }
 
+    /// Return the window DPI scaling factor relative to 96 DPI.
     pub fn backing_scale(&self) -> f32 {
         let dpi = unsafe { GetDpiForWindow(self.hwnd) };
         if dpi == 0 { 1.0 } else { dpi as f32 / 96.0 }
     }
 
+    /// Resize the Win32 window to fit the requested client pixel extent.
     pub fn resize(&self, extent: [u32; 2]) -> Result<(), String> {
         let [width, height] = valid_extent(extent)?;
         let rect = window_rect(width, height, self.style)?;
@@ -189,16 +195,19 @@ impl NativeWindow {
         Ok(())
     }
 
+    /// Return whether the Win32 window is visible and not minimized.
     pub fn is_mapped(&self) -> bool {
         unsafe { IsWindowVisible(self.hwnd) != 0 && IsIconic(self.hwnd) == 0 }
     }
 
+    /// Show or hide the Win32 window and record the resulting mapping state.
     pub fn mapped(&self, mapped: bool) -> Result<(), String> {
         unsafe { ShowWindow(self.hwnd, if mapped { SW_RESTORE } else { SW_HIDE }) };
         self.events.observe_mapping(self.hwnd);
         Ok(())
     }
 
+    /// Pump Win32 thread messages and drain up to `limit` queued viewport events.
     pub fn poll(&self, limit: usize) -> Result<Vec<ViewportEvent>, String> {
         for _ in 0..limit {
             if self.events.queue.borrow().len() >= limit {
@@ -223,6 +232,7 @@ impl NativeWindow {
         Ok(queue.drain(..count).collect())
     }
 
+    /// Wait until pending native events or the wake signal become ready.
     pub fn wait_events(
         &self,
         wake: &ViewportWake,
@@ -239,6 +249,7 @@ impl NativeWindow {
         !self.events.queue.borrow().is_empty()
     }
 
+    /// Set the Win32 window title text.
     pub fn set_title(&self, title: &str) -> Result<(), String> {
         let title = wide_title(title)?;
         if unsafe { SetWindowTextW(self.hwnd, title.as_ptr()) } == 0 {
@@ -247,6 +258,7 @@ impl NativeWindow {
         Ok(())
     }
 
+    /// Read the current Win32 window title text.
     pub fn title(&self) -> Result<String, String> {
         let len = unsafe { GetWindowTextLengthW(self.hwnd) };
         let mut title = vec![0; len as usize + 1];
@@ -255,6 +267,7 @@ impl NativeWindow {
             .map_err(|err| format!("viewport title: {err}"))
     }
 
+    /// Return any active platform text-input initialization diagnostic.
     pub fn text_input_issue(&self) -> Option<String> {
         None
     }
@@ -263,6 +276,7 @@ impl NativeWindow {
         WindowsClipboard::new(self.hwnd, std::rc::Rc::downgrade(&self.events))
     }
 
+    /// Stage an RGBA frame buffer and request an immediate Win32 repaint.
     pub fn present(&self, extent: [u32; 2], rgba: &[u8]) -> Result<(), String> {
         *self.events.frame.borrow_mut() = Some(pixels::WindowFrame::from_rgba(extent, rgba)?);
         unsafe {

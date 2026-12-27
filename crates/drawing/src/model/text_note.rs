@@ -20,6 +20,7 @@ pub struct DrawingTextStyleRun {
 }
 
 impl DrawingTextStyleRun {
+    /// Construct an unstyled text run from the given string.
     pub fn plain(text: impl Into<String>) -> Self {
         Self {
             text: text.into(),
@@ -29,6 +30,7 @@ impl DrawingTextStyleRun {
         }
     }
 
+    /// Return whether two runs have identical bold, italic, and underline flags.
     pub fn same_style(&self, other: &Self) -> bool {
         self.bold == other.bold && self.italic == other.italic && self.underline == other.underline
     }

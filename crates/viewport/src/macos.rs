@@ -91,15 +91,18 @@ impl NativeWindow {
         Ok(native)
     }
 
+    /// Return the underlying Martensite window handle for this Cocoa viewport.
     pub fn window(&self) -> Handle<dyn AspectWindow> {
         self.cocoa.clone().cast()
     }
 
+    /// Synchronize the Metal layer scale and recompute the window extent.
     pub fn refresh_extent(&self) {
         delegate::sync_metal_layer_scale(self.cocoa.h_view());
         let _ = self.cocoa.do_resize();
     }
 
+    /// Return the window backing scale factor, defaulting to `1.0` when unavailable.
     pub fn backing_scale(&self) -> f32 {
         ns_window_for(&self.cocoa)
             .map(|win| win.backingScaleFactor() as f32)
@@ -108,6 +111,7 @@ impl NativeWindow {
             .unwrap_or(1.0)
     }
 
+    /// Resize the Cocoa content view to match the requested physical pixel extent.
     pub fn resize(&self, extent: [u32; 2]) -> Result<(), String> {
         let scale = f64::from(self.backing_scale());
         let [width_pt, height_pt] = physical_to_logical_size(extent, scale)?;
@@ -117,6 +121,7 @@ impl NativeWindow {
         Ok(())
     }
 
+    /// Return whether the Cocoa window is visible and not miniaturized.
     pub fn is_mapped(&self) -> bool {
         self.cocoa.is_mapped()
             && ns_window_for(&self.cocoa)
@@ -124,6 +129,7 @@ impl NativeWindow {
                 .unwrap_or(true)
     }
 
+    /// Show or hide the Cocoa window and record the resulting mapping state.
     pub fn mapped(&self, mapped: bool) -> Result<(), String> {
         if mapped {
             let ns_window = ns_window_for(&self.cocoa)?;
@@ -135,6 +141,7 @@ impl NativeWindow {
         Ok(())
     }
 
+    /// Perform a minimize, maximize-toggle, or drag-move window action.
     pub fn window_action(&self, action: crate::ViewportWindowAction) -> Result<(), String> {
         let ns_window = ns_window_for(&self.cocoa)?;
         match action {
@@ -149,6 +156,7 @@ impl NativeWindow {
         Ok(())
     }
 
+    /// Activate the application and bring the window to the front for accessibility focus.
     pub fn request_accessible_focus(&self) -> Result<(), String> {
         let ns_window = ns_window_for(&self.cocoa)?;
         #[allow(deprecated)]
@@ -157,10 +165,12 @@ impl NativeWindow {
         Ok(())
     }
 
+    /// Return whether the Cocoa window is currently zoomed (maximized).
     pub fn window_maximized(&self) -> Result<bool, String> {
         Ok(ns_window_for(&self.cocoa)?.isZoomed())
     }
 
+    /// Set the Cocoa window title, rejecting embedded NUL characters.
     pub fn set_title(&self, title: &str) -> Result<(), String> {
         if title.contains('\0') {
             return Err("viewport title: expected no embedded NUL characters".into());
@@ -169,10 +179,12 @@ impl NativeWindow {
         Ok(())
     }
 
+    /// Read the current Cocoa window title.
     pub fn title(&self) -> Result<String, String> {
         Ok(ns_window_for(&self.cocoa)?.title().to_string())
     }
 
+    /// Return any active platform text-input initialization diagnostic.
     pub fn text_input_issue(&self) -> Option<String> {
         None
     }
@@ -181,6 +193,7 @@ impl NativeWindow {
         MacosClipboard
     }
 
+    /// Pump AppKit events and drain up to `limit` queued viewport events.
     pub fn poll(&self, limit: usize) -> Result<Vec<ViewportEvent>, String> {
         let app = NSApplication::sharedApplication(self.mtm);
         self.pump_appkit_events(&app, limit)?;
@@ -218,6 +231,7 @@ impl NativeWindow {
         Ok(())
     }
 
+    /// Wait until pending native events or the wake signal become ready.
     pub fn wait_events(
         &self,
         wake: &ViewportWake,

@@ -132,6 +132,7 @@ pub enum DrawingViewSketchEntity {
 }
 
 impl DrawingViewSketchEntity {
+    /// Validate that the sketch entity has finite coordinates and positive radius.
     pub fn validate(&self) -> Result<(), DrawingError> {
         let ok = match *self {
             Self::Line { start_mm, end_mm } => {

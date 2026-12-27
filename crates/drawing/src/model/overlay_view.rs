@@ -24,6 +24,7 @@ pub enum DrawingOverlayLayer {
 impl DrawingOverlayLayer {
     pub const ALL: [Self; 2] = [Self::AsOverlay, Self::AsParts];
 
+    /// Return the display label for this overlay layer mode.
     pub const fn label(self) -> &'static str {
         match self {
             Self::AsOverlay => "As Overlay",

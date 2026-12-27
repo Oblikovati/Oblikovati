@@ -30,7 +30,7 @@ undocumented = 13
 
 [crates.oblikovati-drawing]
 long = 197
-undocumented = 22
+undocumented = 0
 
 [crates.oblikovati-foundation]
 long = 25
@@ -78,7 +78,7 @@ undocumented = 0
 
 [crates.oblikovati-viewport]
 long = 131
-undocumented = 52
+undocumented = 0
 
 [crates.oblikovati-web]
 long = 12

@@ -73,6 +73,7 @@ impl NativeWindow {
             .map_err(|error| error.to_string())?;
         connection.flush().map_err(|error| error.to_string())
     }
+    /// Send an EWMH or ICCCM window-manager request for minimize, maximize, or move.
     pub fn window_action(&self, action: ViewportWindowAction) -> Result<(), String> {
         let (connection, screen) = self.frame_connection()?;
         let root = connection.setup().roots[screen].root;
@@ -104,6 +105,7 @@ impl NativeWindow {
             }
         }
     }
+    /// Query the root-relative `[left, top, right, bottom]` screen bounds of the X11 window.
     pub fn window_screen_bounds(&self) -> Result<[i32; 4], String> {
         let (connection, screen) = self.frame_connection()?;
         let window = self.window.native_handle() as u32;
@@ -126,6 +128,7 @@ impl NativeWindow {
             y + i32::from(geometry.height),
         ])
     }
+    /// Ask the window manager to activate this window via `_NET_ACTIVE_WINDOW`.
     pub fn request_accessible_focus(&self) -> Result<(), String> {
         let (connection, screen) = self.frame_connection()?;
         let root = connection.setup().roots[screen].root;
@@ -137,6 +140,7 @@ impl NativeWindow {
             [2, 0, 0, 0, 0],
         )
     }
+    /// Return the cached maximized state of the X11 window.
     pub fn window_maximized(&self) -> Result<bool, String> {
         Ok(self.maximized.get())
     }

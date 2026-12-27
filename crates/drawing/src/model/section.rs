@@ -59,6 +59,7 @@ impl SectionArrowheadStyle {
         Self::None,
     ];
 
+    /// Return the display label for this cutting-line arrowhead style.
     pub const fn label(self) -> &'static str {
         match self {
             Self::ByStyle => "By Style",

@@ -35,6 +35,7 @@ struct InitializedXlib {
     input_locale: Result<(), String>,
 }
 impl NativeX11 {
+    /// Load Xlib with thread support initialized and return a shared handle.
     pub fn open() -> Result<Rc<Self>, String> {
         // Runtime creation precedes all application X11 connections and add-in activation.
         // Keep the initialized library loaded: XInitThreads state belongs to that library.
@@ -82,6 +83,7 @@ pub(crate) struct NativeWindow {
     published_title: TitlePublication,
 }
 impl NativeWindow {
+    /// Create and map a new X11 viewport window on the default display connection.
     pub fn create(
         x11: Rc<NativeX11>,
         title: &str,
@@ -192,11 +194,13 @@ impl NativeWindow {
     pub(crate) fn backing_scale(&self) -> f32 {
         self.display_scale.get()
     }
+    /// Flush the X11 request queue and wait for server processing.
     pub fn sync(&self) {
         unsafe {
             (self.x11.api.XSync)(self.pointer(), 0);
         }
     }
+    /// Resize the X11 window to `extent` and synchronize the kernel window state.
     pub fn resize(&self, extent: [u32; 2]) -> Result<(), String> {
         valid_extent(extent)?;
         unsafe {
@@ -211,9 +215,11 @@ impl NativeWindow {
         self.window.do_resize();
         Ok(())
     }
+    /// Return whether the X11 window is currently mapped.
     pub fn is_mapped(&self) -> bool {
         self.window.is_mapped()
     }
+    /// Map or unmap the X11 window and wait until the server reflects the state.
     pub fn mapped(&self, mapped: bool) -> Result<(), String> {
         if mapped {
             self.window.map();
@@ -253,6 +259,7 @@ impl NativeWindow {
         // The borrowed connection stays owned by this native target throughout the wait.
         Ok(unsafe { rustix::fd::BorrowedFd::borrow_raw(descriptor) })
     }
+    /// Drain up to `limit` pending X11 events translated into viewport events.
     pub fn poll(&self, limit: usize) -> Result<Vec<ViewportEvent>, String> {
         let mut events = Vec::new();
         for _ in 0..limit {
@@ -315,6 +322,7 @@ impl NativeWindow {
             && message.data.get_long(0) as u64 == atom)
             .then_some(ViewportEvent::CloseRequested)
     }
+    /// Read back the current RGBA pixels of the X11 window drawable.
     pub fn pixels(&self) -> Result<Vec<u8>, String> {
         let mut capture = self.capture.borrow_mut();
         if capture.is_none() {
@@ -399,6 +407,7 @@ pub(crate) mod private_server;
 mod tests;
 
 impl NativeWindow {
+    /// Store a new title on the X11 window.
     pub fn set_title(&self, title: &str) -> Result<(), String> {
         let window = self.title_target()?;
         self.store_title(window, title)
@@ -440,6 +449,7 @@ impl NativeWindow {
             Ok(())
         })
     }
+    /// Read the current title stored on the X11 window.
     pub fn title(&self) -> Result<String, String> {
         let pointer = self.title_pointer()?;
         let bytes = unsafe { CStr::from_ptr(pointer) }.to_bytes().to_vec();
