@@ -36,9 +36,7 @@ pub(super) fn commit(
     mode: ToolLaunchMode,
 ) -> Result<String, DomainError> {
     if let ToolLaunchMode::Edit { target_id } = mode {
-        let (sheet, view) = view_at(doc, target_id.raw())?;
-        let name = view.name.clone();
-        return change(doc, sheet, &name, input).map(|()| format!("Changed view {name}"));
+        return edit_target_view(doc, target_id.raw(), input);
     }
     let sheet = doc.active_sheet();
     let added = match input.spec.command_id.as_str() {
@@ -52,6 +50,16 @@ pub(super) fn commit(
     Ok(format!("Added view {}", new_name(input)?.unwrap_or(&added)))
 }
 
+fn edit_target_view(
+    doc: &mut DrawingDocument,
+    target_id: u64,
+    input: &PanelInput,
+) -> Result<String, DomainError> {
+    let (sheet, view) = view_at(doc, target_id)?;
+    let name = view.name.clone();
+    change(doc, sheet, &name, input).map(|()| format!("Changed view {name}"))
+}
+
 /// A new base view, and a view in line with it for each other click.
 fn add_base_with_projections(
     doc: &mut DrawingDocument,
@@ -59,11 +67,7 @@ fn add_base_with_projections(
     input: &PanelInput,
 ) -> Result<String, DomainError> {
     let mut base = add_base(doc, input)?;
-    let model = input.shown("model")?.trim();
-    if !model.is_empty() {
-        doc.set_view_model(sheet, &base, model)
-            .map_err(|e| wire_err("model", e))?;
-    }
+    apply_optional_model(doc, sheet, &base, input)?;
     change(doc, sheet, &base, input)?;
     if let Some(name) = new_name(input)? {
         base = name.to_owned();
@@ -75,6 +79,20 @@ fn add_base_with_projections(
     Ok(format!("Added view {base}"))
 }
 
+fn apply_optional_model(
+    doc: &mut DrawingDocument,
+    sheet: usize,
+    base: &str,
+    input: &PanelInput,
+) -> Result<(), DomainError> {
+    let model = input.shown("model")?.trim();
+    if !model.is_empty() {
+        doc.set_view_model(sheet, base, model)
+            .map_err(|e| wire_err("model", e))?;
+    }
+    Ok(())
+}
+
 /// The panel gives its values to each new view; only the first one can have the identifier.
 fn add_projections(
     doc: &mut DrawingDocument,
@@ -84,14 +102,8 @@ fn add_projections(
     let parent = parent_of(doc, input)?.name.clone();
     let mut names = Vec::new();
     for at in input.points("location")? {
-        names.push(add_one_projection(
-            doc,
-            sheet,
-            &parent,
-            at,
-            input,
-            names.is_empty(),
-        )?);
+        let keep = names.is_empty();
+        names.push(add_one_projection(doc, sheet, &parent, at, input, keep)?);
     }
     if names.is_empty() {
         input.point("location")?;
@@ -177,22 +189,11 @@ fn add_detail(doc: &mut DrawingDocument, input: &PanelInput) -> Result<String, D
 
 fn add_auxiliary(doc: &mut DrawingDocument, input: &PanelInput) -> Result<String, DomainError> {
     let parent = parent_of(doc, input)?;
-    let [a, b] = input.line("edge")?;
+    let line = input.line("edge")?;
     let at = input.point("location")?;
-    let [a, b] = if (b[0], b[1]) < (a[0], a[1]) {
-        [b, a]
-    } else {
-        [a, b]
-    };
-    let edge = [b[0] - a[0], b[1] - a[1]];
-    let to_view = [at[0] - parent.center_x_mm, at[1] - parent.center_y_mm];
-    let left_of_edge = edge[0] * to_view[1] - edge[1] * to_view[0];
     let is_third_angle = doc.recipe().standard == DRAFTING_ANSI;
-    let side = if (left_of_edge < 0.0) == is_third_angle {
-        -1.0
-    } else {
-        1.0
-    };
+    let (edge, side) =
+        super::view_changes::auxiliary_edge_and_side(parent, line, at, is_third_angle);
     let view = auxiliary_view(&next_view_name(doc, ""), parent, edge, side, at)?;
     let name = view.name.clone();
     doc.add_view_definition(doc.active_sheet(), view)
@@ -227,15 +228,7 @@ fn change(
 ) -> Result<(), DomainError> {
     let view = find_view(doc, sheet, name)?.clone();
     change_derived_geometry(doc, sheet, &view, input)?;
-    let field = if view.parent_view.is_none() {
-        "placement"
-    } else {
-        "location"
-    };
-    let at = input.point(field)?;
-    if input.is_create || at != [view.center_x_mm, view.center_y_mm] {
-        place(doc, sheet, name, at)?;
-    }
+    reposition_view(doc, sheet, &view, input)?;
     let looks = looks(doc, sheet, &view, input)?;
     let has_letter = view.section.is_some() || view.detail.is_some();
     let new_name = looks
@@ -244,6 +237,24 @@ fn change(
         .unwrap_or(name)
         .to_owned();
     edit_look(doc, sheet, (name, &new_name), (looks, input))
+}
+
+fn reposition_view(
+    doc: &mut DrawingDocument,
+    sheet: usize,
+    view: &DrawingBaseViewDefinition,
+    input: &PanelInput,
+) -> Result<(), DomainError> {
+    let field = if view.parent_view.is_none() {
+        "placement"
+    } else {
+        "location"
+    };
+    let at = input.point(field)?;
+    if input.is_create || at != [view.center_x_mm, view.center_y_mm] {
+        place(doc, sheet, &view.name, at)?;
+    }
+    Ok(())
 }
 
 fn change_derived_geometry(
@@ -425,23 +436,31 @@ fn cutting_line(
     view: &DrawingBaseViewDefinition,
     input: &PanelInput,
 ) -> Result<Vec<[f64; 2]>, DomainError> {
-    let parent = view.parent_view.as_deref().unwrap_or_default();
-    let parent = find_view(doc, sheet, parent)?;
-    let from_center = |[x, y]: [f64; 2]| [x - parent.center_x_mm, y - parent.center_y_mm];
-    let [start, end] = [input.point("start")?, input.point("end")?].map(from_center);
+    let parent = find_view(doc, sheet, view.parent_view.as_deref().unwrap_or_default())?;
+    let center = [parent.center_x_mm, parent.center_y_mm];
+    let shift = |[x, y]: [f64; 2]| [x - center[0], y - center[1]];
+    let [start, end] = [input.point("start")?, input.point("end")?].map(shift);
     let bends = bends(input)?;
     if !bends.is_empty() {
-        let bends = bends.into_iter().map(from_center);
-        return Ok([start, end].into_iter().chain(bends).collect());
+        return Ok(bends_line(start, end, bends, center));
     }
     if input.shown("line")? != "Stepped" {
         return Ok(vec![start, end]);
     }
-    let line = view.section.iter().map(|section| &section.line_points_mm);
-    let mut line = line.filter(|line| line.len() > 2);
-    let is_same = |line: &&Vec<[f64; 2]>| line[0] == start && line[line.len() - 1] == end;
-    let kept = line.find(is_same).cloned();
-    Ok(kept.unwrap_or_else(|| stepped_line(start, end)))
+    Ok(super::view_changes::kept_stepped_line(view, start, end)
+        .unwrap_or_else(|| stepped_line(start, end)))
+}
+
+fn bends_line(
+    start: [f64; 2],
+    end: [f64; 2],
+    bends: Vec<[f64; 2]>,
+    center: [f64; 2],
+) -> Vec<[f64; 2]> {
+    let shifted = bends
+        .into_iter()
+        .map(|[x, y]| [x - center[0], y - center[1]]);
+    [start, end].into_iter().chain(shifted).collect()
 }
 
 fn change_fence(

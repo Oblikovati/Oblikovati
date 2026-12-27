@@ -62,15 +62,7 @@ fn nearest_arc(
     pick: [f64; 2],
 ) -> Result<(SheetArc, Option<DrawingEdgeAnchor>), DomainError> {
     let geometry = extract_view_geometry(target.views, target.view, target.models)?;
-    let cmp = |a: &super::wire_view_geom::ViewArc, b: &super::wire_view_geom::ViewArc| {
-        a.distance_to_point(pick)
-            .total_cmp(&b.distance_to_point(pick))
-    };
-    let arc = geometry
-        .arcs
-        .iter()
-        .copied()
-        .min_by(cmp)
+    let arc = nearest_view_arc(&geometry.arcs, pick)
         .ok_or_else(|| missing_arc_error(&target.view.name, pick))?;
     let shown = SheetArc {
         center_mm: arc.center_mm,
@@ -82,6 +74,16 @@ fn nearest_arc(
         .as_ref()
         .and_then(|e| e.edge_of_arc(shown, arc.middle_mm()));
     Ok((shown, on))
+}
+
+fn nearest_view_arc(
+    arcs: &[super::wire_view_geom::ViewArc],
+    pick: [f64; 2],
+) -> Option<super::wire_view_geom::ViewArc> {
+    arcs.iter().copied().min_by(|a, b| {
+        a.distance_to_point(pick)
+            .total_cmp(&b.distance_to_point(pick))
+    })
 }
 
 fn missing_arc_error(view: &str, pick: [f64; 2]) -> DomainError {

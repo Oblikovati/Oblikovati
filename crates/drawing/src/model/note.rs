@@ -36,24 +36,33 @@ impl DrawingDocument {
     pub fn add_note(
         &mut self,
         requested_name: &str,
-        [x_mm, y_mm]: [f64; 2],
+        position: [f64; 2],
         text: &str,
-        [leader_x_mm, leader_y_mm]: [f64; 2],
+        leader: [f64; 2],
     ) -> Result<DrawingAnnotationDefinition, DrawingError> {
         let sheet = self.active_sheet();
         let name = unique_name(requested_name, &self.sheets()[sheet].annotations);
-        let note = DrawingAnnotationDefinition::Note {
-            name,
-            x_mm,
-            y_mm,
-            leader_x_mm,
-            leader_y_mm,
-            text: text.into(),
-            characteristic: None,
-            material_removal: None,
-        };
+        let note = build_note(name, position, text, leader);
         self.add_annotation_definition(sheet, note.clone())?;
         Ok(note)
+    }
+}
+
+fn build_note(
+    name: String,
+    [x_mm, y_mm]: [f64; 2],
+    text: &str,
+    [leader_x_mm, leader_y_mm]: [f64; 2],
+) -> DrawingAnnotationDefinition {
+    DrawingAnnotationDefinition::Note {
+        name,
+        x_mm,
+        y_mm,
+        leader_x_mm,
+        leader_y_mm,
+        text: text.into(),
+        characteristic: None,
+        material_removal: None,
     }
 }
 

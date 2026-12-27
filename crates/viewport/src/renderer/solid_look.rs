@@ -152,19 +152,11 @@ impl RenderView {
     ) -> Result<Vec<SketchStructure>, String> {
         let mut built = Vec::new();
         if shown == ViewportEdges::VisibleAndDashed {
-            built.push(lines(
-                &self.viewer,
-                edges,
-                layers.dashed,
-                EdgeLineStyle::dashed(dashed),
-            )?);
+            let style = EdgeLineStyle::dashed(dashed);
+            built.push(lines(&self.viewer, edges, layers.dashed, style)?);
         }
-        built.push(lines(
-            &self.viewer,
-            edges,
-            layers.visible,
-            EdgeLineStyle::visible(visible),
-        )?);
+        let style = EdgeLineStyle::visible(visible);
+        built.push(lines(&self.viewer, edges, layers.visible, style)?);
         Ok(built)
     }
 

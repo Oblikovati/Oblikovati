@@ -113,10 +113,15 @@ impl ViewportDiagnosticShader {
         view_dir: [f64; 3],
         fallback: [f32; 4],
     ) -> [f32; 4] {
+        self.eval_reflection_or_angle(normal, view_dir)
+            .unwrap_or(fallback)
+    }
+
+    fn eval_reflection_or_angle(&self, normal: [f64; 3], view_dir: [f64; 3]) -> Option<[f32; 4]> {
         use DiagnosticShaderMode::{
             ClayAo, DraftAngle, HighlightLines, Isophote, LightTunnel, Orientation,
         };
-        let opt = match self.mode {
+        match self.mode {
             HighlightLines | LightTunnel => {
                 DiagnosticShader::eval_light_tunnel_rgba(normal, view_dir, &self.light_tunnel)
             }
@@ -127,8 +132,7 @@ impl ViewportDiagnosticShader {
             }
             ClayAo => DiagnosticShader::eval_clay_ao_rgba(normal, view_dir, None, &self.clay_ao),
             _ => None,
-        };
-        opt.unwrap_or(fallback)
+        }
     }
 
     fn shade_zebra(

@@ -92,26 +92,35 @@ fn extended(points: &[Point], line: [Point; 2], reach_mm: f64) -> Result<Vec<Poi
 
 fn nearest_extension_join(
     len: usize,
-    [first, last]: [Point; 2],
-    [a, b]: [Point; 2],
+    ends: [Point; 2],
+    line: [Point; 2],
     reach_mm: f64,
 ) -> Result<(usize, Point), DomainError> {
+    extension_joins(len, ends, line)
+        .into_iter()
+        .min_by(|x, y| x.0.total_cmp(&y.0))
+        .filter(|it| it.0 <= reach_mm)
+        .map(|(_, i, p)| (i, p))
+        .ok_or_else(|| extension_join_err(ends, line))
+}
+
+fn extension_join_err([first, last]: [Point; 2], [a, b]: [Point; 2]) -> DomainError {
+    let expected = format!("a line from an end of the cutting line, {first:?} or {last:?}");
+    wire_err("section", format!("{expected}, got {a:?} to {b:?}"))
+}
+
+fn extension_joins(
+    len: usize,
+    [first, last]: [Point; 2],
+    [a, b]: [Point; 2],
+) -> [(f64, usize, Point); 4] {
     let gap = |end: Point, at: Point| (end[0] - at[0]).hypot(end[1] - at[1]);
-    let joins = [
+    [
         (gap(last, a), len, b),
         (gap(last, b), len, a),
         (gap(first, a), 0, b),
         (gap(first, b), 0, a),
-    ];
-    let nearest = joins.into_iter().min_by(|x, y| x.0.total_cmp(&y.0));
-    let refusal = || {
-        let expected = format!("a line from an end of the cutting line, {first:?} or {last:?}");
-        wire_err("section", format!("{expected}, got {a:?} to {b:?}"))
-    };
-    nearest
-        .filter(|it| it.0 <= reach_mm)
-        .map(|(_, i, p)| (i, p))
-        .ok_or_else(refusal)
+    ]
 }
 
 #[cfg(test)]

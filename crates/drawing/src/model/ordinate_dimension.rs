@@ -76,7 +76,7 @@ impl Default for DrawingOrdinateSetOptions {
 }
 
 /// Persisted drawing ordinate dimension referencing a view origin.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DrawingOrdinateDimension {
     pub name: String,
@@ -120,17 +120,23 @@ impl DrawingOrdinateDimension {
             name: name.into(),
             view_name: view_name.into(),
             origin_name: origin_name.into(),
+            ..Self::with_geometry(axis, target_mm, text_position_mm, model_value_mm)
+        }
+    }
+
+    fn with_geometry(
+        axis: DrawingOrdinateAxis,
+        target_mm: [f64; 2],
+        text_position_mm: [f64; 2],
+        model_value_mm: f64,
+    ) -> Self {
+        Self {
             axis,
             target_mm,
             text_position_mm,
             model_value_mm,
-            precision: None,
-            style_name: None,
             text_template: default_text_template(),
-            ordinate_set_id: None,
-            set_options: DrawingOrdinateSetOptions::default(),
-            signed_delta_mm: None,
-            on: None,
+            ..Self::default()
         }
     }
 

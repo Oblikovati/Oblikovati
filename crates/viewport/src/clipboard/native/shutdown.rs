@@ -52,22 +52,36 @@ impl SelectionEndpoint {
             super::receive::require_live_deadline(deadline)?;
             self.expire_transfers()?;
             let Some(event) = self.next_event()? else {
-                let expiry = self
-                    .outbound
-                    .borrow()
-                    .deadline()
-                    .unwrap_or(deadline)
-                    .min(deadline);
-                properties::wait_selection(&self.connection, expiry)?;
+                properties::wait_selection(&self.connection, self.next_handoff_expiry(deadline))?;
                 continue;
             };
-            if let Event::SelectionNotify(note) = &event
-                && self.is_handoff_notification(note, requestor, timestamp)
-            {
-                return classify_handoff_property(note.property, self.atoms.handoff);
+            if let Some(done) = self.try_handoff_result(&event, requestor, timestamp) {
+                return done;
             }
             self.service_event(event)?;
         }
+    }
+    fn try_handoff_result(
+        &self,
+        event: &Event,
+        requestor: Window,
+        timestamp: Timestamp,
+    ) -> Option<Result<NativeClipboardHandoff, String>> {
+        match event {
+            Event::SelectionNotify(note)
+                if self.is_handoff_notification(note, requestor, timestamp) =>
+            {
+                Some(classify_handoff_property(note.property, self.atoms.handoff))
+            }
+            _ => None,
+        }
+    }
+    fn next_handoff_expiry(&self, deadline: Instant) -> Instant {
+        self.outbound
+            .borrow()
+            .deadline()
+            .unwrap_or(deadline)
+            .min(deadline)
     }
     fn is_handoff_notification(
         &self,

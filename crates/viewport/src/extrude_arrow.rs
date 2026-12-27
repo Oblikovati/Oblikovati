@@ -83,20 +83,24 @@ fn append_cone_head(
     head_len: f64,
     radius: f64,
 ) {
+    let cap = build_cone_cap(frame, head_len, radius);
+    for i in 0..SEGMENTS {
+        append_cone_slice(out, frame, &cap, i);
+    }
+}
+
+fn build_cone_cap(frame: &ArrowFrame, head_len: f64, radius: f64) -> ConeCap {
     let slope = if head_len > 1e-9 {
         radius / head_len
     } else {
         0.5
     };
-    let cap = ConeCap {
+    ConeCap {
         slope,
         radius,
         tip: to_f32(add(frame.tip, scale(frame.dir, head_len))),
         base: to_f32(frame.tip),
         back_normal: to_f32(scale(frame.dir, -1.0)),
-    };
-    for i in 0..SEGMENTS {
-        append_cone_slice(out, frame, &cap, i);
     }
 }
 

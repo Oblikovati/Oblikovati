@@ -126,12 +126,7 @@ impl DrawingCommandSlice {
         }
         let style = style.map(str::to_owned);
         let sheet = doc.active_sheet();
-        if let Some(mut own) = doc
-            .dimensions_on_sheet(sheet)
-            .into_iter()
-            .find(|d| d.name == dimension)
-            .cloned()
-        {
+        if let Some(mut own) = find_dimension(doc, sheet, dimension) {
             own.style_name = style;
             return doc
                 .update_drawing_dimension(sheet, own)
@@ -142,18 +137,24 @@ impl DrawingCommandSlice {
     }
 }
 
+fn find_dimension(
+    doc: &DrawingDocument,
+    sheet: usize,
+    name: &str,
+) -> Option<crate::model::DrawingDimensionDefinition> {
+    doc.dimensions_on_sheet(sheet)
+        .into_iter()
+        .find(|d| d.name == name)
+        .cloned()
+}
+
 fn assign_ordinate_style(
     doc: &mut DrawingDocument,
     sheet: usize,
     dimension: &str,
     style: Option<String>,
 ) -> Result<(), DomainError> {
-    let own = doc
-        .ordinate_dimensions_on_sheet(sheet)
-        .into_iter()
-        .find(|d| d.name == dimension)
-        .cloned();
-    let mut own = own.ok_or_else(|| {
+    let mut own = find_ordinate(doc, sheet, dimension).ok_or_else(|| {
         wire_err(
             STYLES,
             format!("a dimension of the active sheet, got {dimension:?}"),
@@ -163,6 +164,17 @@ fn assign_ordinate_style(
     doc.update_ordinate_dimension(sheet, own)
         .map(drop)
         .map_err(|e| wire_err(STYLES, e))
+}
+
+fn find_ordinate(
+    doc: &DrawingDocument,
+    sheet: usize,
+    name: &str,
+) -> Option<crate::model::DrawingOrdinateDimension> {
+    doc.ordinate_dimensions_on_sheet(sheet)
+        .into_iter()
+        .find(|d| d.name == name)
+        .cloned()
 }
 
 fn style_named(doc: &DrawingDocument, name: &str) -> Result<DrawingDimensionStyle, DomainError> {
@@ -196,17 +208,19 @@ fn pages(style: &DrawingDimensionStyle) -> Vec<PanelSection> {
         page("Text", texts(style)),
         page("Tolerance", tolerances(style)),
     ];
-    pages.extend(EMPTY_PAGES.map(|title| {
-        let text = "A dimension style has no values of this type in this version.".into();
-        page(
-            title,
-            vec![Control::Note {
-                id: format!("no-{title}"),
-                text,
-            }],
-        )
-    }));
+    pages.extend(EMPTY_PAGES.map(empty_style_page));
     pages
+}
+
+fn empty_style_page(title: &str) -> PanelSection {
+    let text = "A dimension style has no values of this type in this version.".into();
+    page(
+        title,
+        vec![Control::Note {
+            id: format!("no-{title}"),
+            text,
+        }],
+    )
 }
 
 fn units(style: &DrawingDimensionStyle) -> Vec<Control> {

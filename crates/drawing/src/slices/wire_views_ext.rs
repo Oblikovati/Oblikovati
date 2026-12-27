@@ -220,12 +220,19 @@ fn build_breakout_spec(
         radius_mm: args.radius_mm,
     };
     let name = opt_or_name(&args.name, || next_break_out_name(parent));
-    let depth_mode = DrawingBreakOutDepthMode::ThroughPart;
+    through_part_breakout(name, boundary, source_sketch)
+}
+
+fn through_part_breakout(
+    name: String,
+    boundary: DrawingCropBoundary,
+    source_sketch: String,
+) -> DrawingBreakOutSpec {
     DrawingBreakOutSpec {
         name,
         boundary,
         source_sketch,
-        depth_mode,
+        depth_mode: DrawingBreakOutDepthMode::ThroughPart,
         depth_mm: 0.0,
         depth_point_mm: None,
         depth_view: None,

@@ -25,10 +25,7 @@ pub(in crate::slices) fn draw_ordinates(
     lost: &LostOrdinates,
 ) {
     let origins = doc.ordinate_origins_on_sheet(sheet);
-    for origin in origins.iter().filter(|o| o.indicator_visible) {
-        pen.arc(SheetInk::Dimension, circle(origin.origin_mm, MARK_MM));
-        cross(pen, SheetInk::Dimension, origin.origin_mm);
-    }
+    draw_origin_marks(pen, &origins);
     for ordinate in doc.ordinate_dimensions_on_sheet(sheet) {
         let ink = if lost.contains_key(&ordinate.name) {
             SheetInk::Lost
@@ -37,6 +34,13 @@ pub(in crate::slices) fn draw_ordinates(
         };
         let origin = origins.iter().find(|own| own.name == ordinate.origin_name);
         draw_ordinate((&mut *pen, ink), doc, ordinate, origin.copied());
+    }
+}
+
+fn draw_origin_marks(pen: &mut dyn SheetPen, origins: &[&DrawingOrdinateOrigin]) {
+    for origin in origins.iter().filter(|o| o.indicator_visible) {
+        pen.arc(SheetInk::Dimension, circle(origin.origin_mm, MARK_MM));
+        cross(pen, SheetInk::Dimension, origin.origin_mm);
     }
 }
 

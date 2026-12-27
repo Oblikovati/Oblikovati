@@ -25,25 +25,27 @@ pub(in crate::slices) fn draw_frame(
     let sheet = &doc.sheets()[index];
     let inner = inner_corners(sheet, size);
     if sheet.border {
-        let outer = [[0.0; 2], size];
-        rectangle(pen, INK, inner[0], inner[1]);
-        zones(
-            pen,
-            0,
-            (sheet.border_h_zones, sheet.border_h_label),
-            outer,
-            inner,
-        );
-        zones(
-            pen,
-            1,
-            (sheet.border_v_zones, sheet.border_v_label),
-            outer,
-            inner,
-        );
+        draw_border_and_zones(pen, sheet, size, inner);
     }
     if !sheet.title_block.is_empty() {
         title_block(pen, doc, index, inner);
+    }
+}
+
+fn draw_border_and_zones(
+    pen: &mut dyn SheetPen,
+    sheet: &DrawingSheetRecipe,
+    size: [f64; 2],
+    inner: Corners,
+) {
+    let outer = [[0.0; 2], size];
+    rectangle(pen, INK, inner[0], inner[1]);
+    let specs = [
+        (0, (sheet.border_h_zones, sheet.border_h_label)),
+        (1, (sheet.border_v_zones, sheet.border_v_label)),
+    ];
+    for (axis, spec) in specs {
+        zones(pen, axis, spec, outer, inner);
     }
 }
 
@@ -78,19 +80,23 @@ fn draw_zone_cell(
     step: f64,
     [out, border]: [f64; 2],
 ) {
-    let point = |place: f64, across: f64| {
-        let mut p = [across; 2];
-        p[axis] = place;
-        p
-    };
     if zone > 0 {
         let place = start + zone as f64 * step;
-        pen.line(INK, point(place, out), point(place, border));
+        let a = zone_point(axis, place, out);
+        let b = zone_point(axis, place, border);
+        pen.line(INK, a, b);
     }
     if mode != NO_BORDER_LABEL {
-        let middle = point(start + (zone as f64 + 0.5) * step, 0.5 * (out + border));
+        let pos = start + (zone as f64 + 0.5) * step;
+        let middle = zone_point(axis, pos, 0.5 * (out + border));
         pen.text(centred_text(INK, middle, zone_label(zone, mode)));
     }
+}
+
+fn zone_point(axis: usize, place: f64, across: f64) -> [f64; 2] {
+    let mut p = [across; 2];
+    p[axis] = place;
+    p
 }
 
 /// `1, 2, 3` or `A, B, … Z, AA`.

@@ -132,7 +132,16 @@ pub enum DrawingViewSketchEntity {
 impl DrawingViewSketchEntity {
     /// Validate that the sketch entity has finite coordinates and positive radius.
     pub fn validate(&self) -> Result<(), DrawingError> {
-        let ok = match *self {
+        if !self.has_finite_geometry() {
+            return Err(DrawingError(
+                "drawing sketch entity: expected finite geometry".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn has_finite_geometry(&self) -> bool {
+        match *self {
             Self::Line {
                 start_mm: a,
                 end_mm: b,
@@ -145,13 +154,7 @@ impl DrawingViewSketchEntity {
                 center_mm,
                 radius_mm,
             } => finite_points(&[center_mm]) && radius_mm.is_finite() && radius_mm > 0.0,
-        };
-        if !ok {
-            return Err(DrawingError(
-                "drawing sketch entity: expected finite geometry".into(),
-            ));
         }
-        Ok(())
     }
 }
 

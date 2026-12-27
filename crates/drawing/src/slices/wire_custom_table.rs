@@ -163,23 +163,26 @@ impl DrawingCommandSlice {
             .source
             .ok_or_else(|| wire_err(SUBJECT, "a source with the path of a file, got none"))?;
         Self::check_table_source(&source.path, content)?;
-        let first_row = match source.first_row_headers {
-            true => TableFirstRow::Headings,
-            false => TableFirstRow::Data,
-        };
-        let origin = [args.xmm, args.ymm];
-        let mut table = DrawingGeneralTableDefinition::from_csv(
-            args.name,
-            origin,
-            source.path,
-            content,
-            first_row,
-        )
-        .map_err(|e| wire_err(SUBJECT, e))?;
+        let mut table = build_linked_table(args.name, [args.xmm, args.ymm], *source, content)?;
         table.title = args.title.trim().to_owned();
         table.show_title = !table.title.is_empty();
         add(doc, table)
     }
+}
+
+fn build_linked_table(
+    name: String,
+    origin: [f64; 2],
+    source: oblikovati_api::wire::CustomTableSource,
+    content: &str,
+) -> Result<DrawingGeneralTableDefinition, DomainError> {
+    let first_row = if source.first_row_headers {
+        TableFirstRow::Headings
+    } else {
+        TableFirstRow::Data
+    };
+    DrawingGeneralTableDefinition::from_csv(name, origin, source.path, content, first_row)
+        .map_err(|e| wire_err(SUBJECT, e))
 }
 
 #[cfg(test)]

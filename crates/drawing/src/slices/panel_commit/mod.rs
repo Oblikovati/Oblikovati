@@ -275,11 +275,15 @@ fn commit_panel_annotation(
         dimension_arrow::COMMAND => dimension_arrow::commit(doc, input, mode),
         unit_attributes::COMMAND => unit_attributes::commit(doc, input, mode),
         "Drawing.GeneralDimension" => dimension::edit(doc, input, mode),
-        other => Err(wire_err(
-            "commit",
-            format!("a command that can put an item on the sheet from its panel, got {other:?}"),
-        )),
+        other => Err(unsupported_panel_command(other)),
     }
+}
+
+fn unsupported_panel_command(other: &str) -> DomainError {
+    wire_err(
+        "commit",
+        format!("a command that can put an item on the sheet from its panel, got {other:?}"),
+    )
 }
 
 fn try_commit_view_modifier(

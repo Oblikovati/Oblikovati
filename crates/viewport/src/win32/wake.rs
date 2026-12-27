@@ -77,12 +77,14 @@ fn classify_wait_status(
             native_events: true,
         }),
         WAIT_TIMEOUT => Ok(ViewportReady::default()),
-        WAIT_FAILED => Err(format!(
-            "viewport event wait: {}",
-            std::io::Error::last_os_error()
-        )),
-        _ => Err(format!(
-            "viewport event wait {status}: expected event, input or timeout"
-        )),
+        _ => Err(wait_status_error(status)),
+    }
+}
+
+fn wait_status_error(status: u32) -> String {
+    if status == WAIT_FAILED {
+        format!("viewport event wait: {}", std::io::Error::last_os_error())
+    } else {
+        format!("viewport event wait {status}: expected event, input or timeout")
     }
 }

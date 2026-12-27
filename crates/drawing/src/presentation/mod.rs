@@ -147,12 +147,7 @@ impl<'a> SheetPresenter<'a> {
         depth: usize,
     ) -> Result<ViewCurves, DomainError> {
         let parent = self.parent_of(view)?;
-        if depth == 0 {
-            return Err(proj_err(
-                "detail",
-                format!("a parent chain without a loop, got view {:?}", view.name),
-            ));
-        }
+        ensure_detail_depth(view, depth)?;
         let ratio = view.scale / parent.scale;
         let nearer = Look {
             magnification: look.magnification * ratio,
@@ -173,7 +168,19 @@ impl<'a> SheetPresenter<'a> {
             proj_err("parentView", format!("{expected}, got {name:?}"))
         })
     }
+}
 
+fn ensure_detail_depth(view: &DrawingBaseViewDefinition, depth: usize) -> Result<(), DomainError> {
+    if depth == 0 {
+        return Err(proj_err(
+            "detail",
+            format!("a parent chain without a loop, got view {:?}", view.name),
+        ));
+    }
+    Ok(())
+}
+
+impl SheetPresenter<'_> {
     fn view_named(&self, name: &str) -> Option<&DrawingBaseViewDefinition> {
         self.views.iter().find(|view| view.name == name)
     }

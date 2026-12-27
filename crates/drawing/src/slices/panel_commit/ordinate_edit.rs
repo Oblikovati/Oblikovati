@@ -87,21 +87,22 @@ fn find_edited_ordinate(
     sheet: usize,
     mode: ToolLaunchMode,
 ) -> Result<crate::model::DrawingOrdinateDimension, DomainError> {
-    let missing = || {
-        wire_err(
-            "editDimension",
-            format!("an ordinate of the sheet, got {mode:?}"),
-        )
-    };
     let ToolLaunchMode::Edit { target_id } = mode else {
-        return Err(missing());
+        return Err(missing_ordinate(mode));
     };
     let index = usize::try_from(target_id.raw() - 1).ok();
     let ordinates = doc.ordinate_dimensions_on_sheet(sheet);
     index
         .and_then(|i| ordinates.get(i).copied())
         .cloned()
-        .ok_or_else(missing)
+        .ok_or_else(|| missing_ordinate(mode))
+}
+
+fn missing_ordinate(mode: ToolLaunchMode) -> DomainError {
+    wire_err(
+        "editDimension",
+        format!("an ordinate of the sheet, got {mode:?}"),
+    )
 }
 
 #[cfg(test)]

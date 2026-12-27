@@ -37,9 +37,8 @@ impl DrawingDocument {
         rows: Vec<Option<Vec<String>>>,
     ) -> Result<DrawingAnnotationDefinition, DrawingError> {
         let sheet = self.active_sheet();
-        let name = unique_name(requested_name, &self.sheets()[sheet].annotations);
         let table = DrawingAnnotationDefinition::CustomTable {
-            name,
+            name: unique_name(requested_name, &self.sheets()[sheet].annotations),
             x_mm,
             y_mm,
             headers,

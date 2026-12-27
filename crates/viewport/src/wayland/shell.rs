@@ -53,44 +53,28 @@ impl WindowState {
         system_frame: bool,
     ) -> Result<Self, String> {
         let qh = queue.handle();
-        let compositor = CompositorState::bind(globals, &qh).map_err(wayland_error)?;
-        let xdg = XdgShell::bind(globals, &qh).map_err(wayland_error)?;
-        let surface = compositor.create_surface(&qh);
-        let scale = DrawableScale::new(globals, &qh, &surface, extent);
-        let shell = xdg.create_window(surface, decorations(system_frame), &qh);
-        let input = SeatInput::new(globals, &qh, compositor)?;
-        let clipboard = ClipboardSelection::new(globals, &qh, input.seats.seats().next());
-        configure_new_shell(&shell, title, system_frame);
-        Ok(Self::initial(
+        let parts = bind_window_parts(globals, &qh, title, extent, system_frame)?;
+        Ok(Self::initial((
             globals,
             &qh,
-            (scale, shell, input, clipboard),
-            title,
-            extent,
-            system_frame,
-        ))
+            parts,
+            (title, extent, system_frame),
+        )))
     }
 
-    fn initial(
-        globals: &GlobalList,
-        qh: &QueueHandle<Self>,
-        (scale, shell, input, clipboard): (DrawableScale, Window, SeatInput, ClipboardSelection),
-        title: &str,
-        extent: [u32; 2],
-        system_frame: bool,
-    ) -> Self {
+    fn initial((globals, qh, parts, spec): WindowInit<'_>) -> Self {
         Self {
-            scale,
-            shell,
-            input,
-            clipboard,
+            scale: parts.0,
+            shell: parts.1,
+            input: parts.2,
+            clipboard: parts.3,
             pending: VecDeque::new(),
-            title: title.to_owned(),
+            title: spec.0.to_owned(),
             visible: true,
             configured: false,
             maximized: false,
-            application_frame: !system_frame,
-            restored_size: extent,
+            application_frame: !spec.2,
+            restored_size: spec.1,
             registry: RegistryState::new(globals),
             output: OutputState::new(globals, qh),
             activation: ActivationState::bind(globals, qh).ok(),
@@ -154,6 +138,33 @@ impl WindowState {
     }
 }
 
+type WindowParts = (DrawableScale, Window, SeatInput, ClipboardSelection);
+type WindowSpec<'a> = (&'a str, [u32; 2], bool);
+type WindowInit<'a> = (
+    &'a GlobalList,
+    &'a QueueHandle<WindowState>,
+    WindowParts,
+    WindowSpec<'a>,
+);
+
+fn bind_window_parts(
+    globals: &GlobalList,
+    qh: &QueueHandle<WindowState>,
+    title: &str,
+    extent: [u32; 2],
+    system_frame: bool,
+) -> Result<WindowParts, String> {
+    let compositor = CompositorState::bind(globals, qh).map_err(wayland_error)?;
+    let xdg = XdgShell::bind(globals, qh).map_err(wayland_error)?;
+    let surface = compositor.create_surface(qh);
+    let scale = DrawableScale::new(globals, qh, &surface, extent);
+    let shell = xdg.create_window(surface, decorations(system_frame), qh);
+    let input = SeatInput::new(globals, qh, compositor)?;
+    let clipboard = ClipboardSelection::new(globals, qh, input.seats.seats().next());
+    configure_new_shell(&shell, title, system_frame);
+    Ok((scale, shell, input, clipboard))
+}
+
 fn configure_new_shell(shell: &Window, title: &str, system_frame: bool) {
     shell.set_title(title);
     shell.set_app_id("org.oblikovati.Oblikovati");
@@ -189,15 +200,7 @@ impl WindowHandler for WindowState {
 impl WindowState {
     fn apply_configure(&mut self, configure: &WindowConfigure) {
         let maximized = configure.is_maximized();
-        let fallback = if self.maximized && !maximized {
-            self.restored_size
-        } else {
-            self.scale.logical
-        };
-        let extent = [
-            configure.new_size.0.map_or(fallback[0], |side| side.get()),
-            configure.new_size.1.map_or(fallback[1], |side| side.get()),
-        ];
+        let extent = self.configured_extent(configure, maximized);
         let changed =
             !self.configured || self.maximized != maximized || self.scale.logical != extent;
         (self.maximized, self.configured) = (maximized, true);
@@ -209,6 +212,18 @@ impl WindowState {
             self.pending
                 .push_back(ViewportEvent::Resized(self.scale.drawable()));
         }
+    }
+
+    fn configured_extent(&self, configure: &WindowConfigure, maximized: bool) -> [u32; 2] {
+        let fallback = if self.maximized && !maximized {
+            self.restored_size
+        } else {
+            self.scale.logical
+        };
+        [
+            configure.new_size.0.map_or(fallback[0], |side| side.get()),
+            configure.new_size.1.map_or(fallback[1], |side| side.get()),
+        ]
     }
 }
 

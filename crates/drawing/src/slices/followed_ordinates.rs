@@ -53,31 +53,45 @@ pub(super) fn settle_ordinates(
     sheet: usize,
     models: &DrawingModels<'_>,
 ) -> LostOrdinates {
-    let mut origins: Vec<_> = doc
-        .ordinate_origins_on_sheet(sheet)
-        .into_iter()
-        .cloned()
-        .collect();
-    let mut ordinates: Vec<_> = doc
-        .ordinate_dimensions_on_sheet(sheet)
-        .into_iter()
-        .cloned()
-        .collect();
+    let (mut origins, mut ordinates) = cloned_sheet_ordinates(doc, sheet);
     let mut lost = LostOrdinates::new();
     let views = doc.sheets().get(sheet).map_or(&[][..], |own| &own.views);
     let mut edges = SheetEdges::new(views, models);
     let data = settle_origins(&mut origins, &mut edges);
-    for own in &mut ordinates {
-        if let Some(Err(cause)) = data
-            .get(&own.origin_name)
-            .map(|d| follow(own, d, &mut edges))
-        {
-            lost.insert(own.name.clone(), cause);
-        }
-    }
+    follow_ordinate_list(&mut ordinates, &data, &mut edges, &mut lost);
     drop(edges);
     write_back(doc, sheet, (origins, ordinates), &mut lost);
     lost
+}
+
+fn cloned_sheet_ordinates(
+    doc: &DrawingDocument,
+    sheet: usize,
+) -> (Vec<DrawingOrdinateOrigin>, Vec<DrawingOrdinateDimension>) {
+    let origins = doc
+        .ordinate_origins_on_sheet(sheet)
+        .into_iter()
+        .cloned()
+        .collect();
+    let ordinates = doc
+        .ordinate_dimensions_on_sheet(sheet)
+        .into_iter()
+        .cloned()
+        .collect();
+    (origins, ordinates)
+}
+
+fn follow_ordinate_list(
+    ordinates: &mut [DrawingOrdinateDimension],
+    data: &BTreeMap<String, (DrawingOrdinateOrigin, Datum)>,
+    edges: &mut SheetEdges<'_, '_>,
+    lost: &mut LostOrdinates,
+) {
+    for own in ordinates {
+        if let Some(Err(cause)) = data.get(&own.origin_name).map(|d| follow(own, d, edges)) {
+            lost.insert(own.name.clone(), cause);
+        }
+    }
 }
 
 fn settle_origins(

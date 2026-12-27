@@ -64,7 +64,7 @@ pub struct DrawingViewLabelEdit<'a> {
 }
 
 /// An authored base-view definition. Its source must still be resolved and projected before display.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DrawingBaseViewDefinition {
     pub name: String,
@@ -166,39 +166,8 @@ impl DrawingBaseViewDefinition {
             style: HIDDEN_LINE_VIEW_STYLE,
             center_x_mm: center[0],
             center_y_mm: center[1],
-            rotation_deg: 0.,
-            label_text: String::new(),
-            label_runs: Vec::new(),
-            hide_label: false,
-            hide_name: false,
-            hide_scale: false,
-            label_x_mm: 0.,
-            label_y_mm: 0.,
-            parent_view: None,
-            independent_scale: false,
-            model_reference: None,
-            auxiliary_frame: None,
-            detail: None,
-            section: None,
-            source_model: None,
-            alignment_broken: false,
-            alignment_callout: None,
-            breaks: Vec::new(),
-            break_outs: Vec::new(),
-            slices: Vec::new(),
-            overlays: Vec::new(),
-            crop: None,
-            sketches: Vec::new(),
             display_tangent_edges: true,
-            projected_direction: None,
-            fold_angle_deg: 0.,
-            section_type: None,
-            aligned_to: None,
-            alignment: None,
-            justification: None,
-            fixed_center_cm: None,
-            independent_orientation: false,
-            draft_size_mm: None,
+            ..Self::default()
         };
         view.validate()?;
         Ok(view)

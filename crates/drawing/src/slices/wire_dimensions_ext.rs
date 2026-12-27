@@ -135,22 +135,41 @@ fn picked_sides(
     if let (Some(first), Some(second)) = (first, second) {
         return Ok([first, second]);
     }
+    resolve_missing_sides(target, [picks[0].0, picks[1].0], [first, second])
+}
+
+fn resolve_missing_sides(
+    target: &DimensionTarget<'_>,
+    picks: [[f64; 2]; 2],
+    [first, second]: [Option<ViewSegment>; 2],
+) -> Result<[ViewSegment; 2], DomainError> {
     let geometry = extract_view_geometry(target.views, target.view, target.models)?;
     let lines = all_straight_segments(&geometry);
-    let nearest = |pick: usize, other: Option<ViewSegment>| {
-        let near = nearest_segment(&lines, picks[pick].0, other);
-        near.ok_or_else(|| {
-            let (view, at) = (&target.view.name, picks[pick].0);
-            let expected = "at least two straight edges, one of them near";
-            wire_err(
-                "addAngular",
-                format!("view {view:?} with {expected} {at:?}"),
-            )
-        })
-    };
-    let first = first.map_or_else(|| nearest(0, second), Ok)?;
-    let second = second.map_or_else(|| nearest(1, Some(first)), Ok)?;
+    let view = &target.view.name;
+    let first = first.map_or_else(
+        || require_nearest_segment(&lines, view, picks[0], second),
+        Ok,
+    )?;
+    let second = second.map_or_else(
+        || require_nearest_segment(&lines, view, picks[1], Some(first)),
+        Ok,
+    )?;
     Ok([first, second])
+}
+
+fn require_nearest_segment(
+    lines: &[ViewSegment],
+    view: &str,
+    at: [f64; 2],
+    other: Option<ViewSegment>,
+) -> Result<ViewSegment, DomainError> {
+    nearest_segment(lines, at, other).ok_or_else(|| {
+        let expected = "at least two straight edges, one of them near";
+        wire_err(
+            "addAngular",
+            format!("view {view:?} with {expected} {at:?}"),
+        )
+    })
 }
 
 fn nearest_segment(

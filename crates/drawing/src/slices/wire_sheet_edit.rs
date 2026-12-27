@@ -30,23 +30,25 @@ fn changed_sheet(
     args: &EditSheetArgs,
 ) -> Result<DrawingSheetEdit, DomainError> {
     let paper = changed_paper(now, args)?;
-    let keeps_paper = [paper.width_mm, paper.height_mm] == [now.width_mm, now.height_mm]
-        && paper.size == now.size;
-    let name = args.name.as_deref().unwrap_or(&now.name).clone();
-    let size_preset = if keeps_paper {
-        now.size_preset.clone()
-    } else {
-        String::new()
-    };
     Ok(DrawingSheetEdit {
-        name,
+        name: args.name.as_deref().unwrap_or(&now.name).to_owned(),
         size: paper.size,
-        size_preset,
+        size_preset: preserved_size_preset(now, &paper),
         orientation: paper.orientation,
         width_mm: paper.width_mm,
         height_mm: paper.height_mm,
         ..sheet_edit_defaults(now)
     })
+}
+
+fn preserved_size_preset(now: &DrawingSheetRecipe, paper: &DrawingSheetRecipe) -> String {
+    let keeps_paper = [paper.width_mm, paper.height_mm] == [now.width_mm, now.height_mm]
+        && paper.size == now.size;
+    if keeps_paper {
+        now.size_preset.clone()
+    } else {
+        String::new()
+    }
 }
 
 fn sheet_edit_defaults(now: &DrawingSheetRecipe) -> DrawingSheetEdit {

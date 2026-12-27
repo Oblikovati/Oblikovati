@@ -67,20 +67,65 @@ fn resolve_slice_line(
     sketch: &str,
 ) -> Result<[[f64; 2]; 2], DomainError> {
     if !are_related_views(&doc.sheets()[sheet].views, &view.name, source) {
-        let msg = format!(
-            "a sketch of a view in line with {:?}, got {source:?}",
-            view.name
-        );
-        return Err(wire_err("sliceSource", msg));
+        return Err(unrelated_slice_err(&view.name, source));
     }
     let drawn = sketch_of(find_view(doc, sheet, source)?, sketch)?;
-    drawn.only_line().ok_or_else(|| {
-        let msg = format!(
-            "one line in sketch {sketch:?}, got {} curves",
-            drawn.entities.len()
-        );
-        wire_err("sliceSource", msg)
-    })
+    drawn
+        .only_line()
+        .ok_or_else(|| slice_curve_count_err(sketch, drawn.entities.len()))
+}
+
+fn unrelated_slice_err(view_name: &str, source: &str) -> DomainError {
+    wire_err(
+        "sliceSource",
+        format!("a sketch of a view in line with {view_name:?}, got {source:?}"),
+    )
+}
+
+fn slice_curve_count_err(sketch: &str, count: usize) -> DomainError {
+    wire_err(
+        "sliceSource",
+        format!("one line in sketch {sketch:?}, got {count} curves"),
+    )
+}
+
+pub(super) fn auxiliary_edge_and_side(
+    parent: &DrawingBaseViewDefinition,
+    line: [[f64; 2]; 2],
+    at: [f64; 2],
+    is_third_angle: bool,
+) -> ([f64; 2], f64) {
+    let edge = ordered_edge_vector(line);
+    let to_view = [at[0] - parent.center_x_mm, at[1] - parent.center_y_mm];
+    let left_of_edge = edge[0] * to_view[1] - edge[1] * to_view[0];
+    let side = if (left_of_edge < 0.0) == is_third_angle {
+        -1.0
+    } else {
+        1.0
+    };
+    (edge, side)
+}
+
+fn ordered_edge_vector([a, b]: [[f64; 2]; 2]) -> [f64; 2] {
+    let [a, b] = if (b[0], b[1]) < (a[0], a[1]) {
+        [b, a]
+    } else {
+        [a, b]
+    };
+    [b[0] - a[0], b[1] - a[1]]
+}
+
+pub(super) fn kept_stepped_line(
+    view: &DrawingBaseViewDefinition,
+    start: [f64; 2],
+    end: [f64; 2],
+) -> Option<Vec<[f64; 2]>> {
+    view.section
+        .iter()
+        .map(|section| &section.line_points_mm)
+        .filter(|line| line.len() > 2)
+        .find(|line| line[0] == start && line[line.len() - 1] == end)
+        .cloned()
 }
 
 pub(super) fn values_of(spec: &DrawingSliceSpec) -> Values {

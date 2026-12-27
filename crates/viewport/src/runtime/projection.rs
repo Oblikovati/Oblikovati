@@ -63,21 +63,34 @@ impl Viewport {
             return Ok(Vec::new());
         }
         self.require_projection_extent()?;
-        let key = super::projection_cache::ProjectionKey {
-            plane,
-            camera: self.camera,
-            surface: self.surface,
-        };
+        let key = self.projection_key(plane);
         if let Some(projected) = self.projection_cache.borrow_mut().get(key, points) {
             self.require_projection_extent()?;
             return Ok(projected);
         }
+        self.project_and_cache_sketch_pixels(key, plane, points)
+    }
+
+    fn project_and_cache_sketch_pixels(
+        &self,
+        key: super::projection_cache::ProjectionKey,
+        plane: ViewportPlaneFrame,
+        points: &[[f64; 2]],
+    ) -> Result<Vec<[i32; 2]>, String> {
         let projected = self.project_sketch_points(plane, points)?;
         self.require_projection_extent()?;
         self.projection_cache
             .borrow_mut()
             .store(key, points, &projected);
         Ok(projected)
+    }
+
+    fn projection_key(&self, plane: ViewportPlaneFrame) -> super::projection_cache::ProjectionKey {
+        super::projection_cache::ProjectionKey {
+            plane,
+            camera: self.camera,
+            surface: self.surface,
+        }
     }
     fn project_sketch_points(
         &self,

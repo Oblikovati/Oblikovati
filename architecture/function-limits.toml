@@ -29,7 +29,7 @@ long = 0
 undocumented = 0
 
 [crates.oblikovati-drawing]
-long = 89
+long = 0
 undocumented = 0
 
 [crates.oblikovati-foundation]
@@ -77,7 +77,7 @@ long = 0
 undocumented = 0
 
 [crates.oblikovati-viewport]
-long = 64
+long = 0
 undocumented = 0
 
 [crates.oblikovati-web]

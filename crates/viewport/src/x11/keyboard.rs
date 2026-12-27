@@ -59,6 +59,16 @@ impl NativeKeyboard {
             .map(ViewportEvent::Input)
             .into_iter()
             .collect();
+        self.push_committed_text(&mut events, original, translated, filtered);
+        Ok(events)
+    }
+    fn push_committed_text(
+        &self,
+        events: &mut Vec<ViewportEvent>,
+        original: xlib::XKeyEvent,
+        translated: &mut xlib::XKeyEvent,
+        filtered: bool,
+    ) {
         if original.type_ == xlib::KeyPress && !filtered && plain_commit(original.state) {
             let text = self.input.committed_text(translated);
             events.extend(
@@ -66,7 +76,6 @@ impl NativeKeyboard {
                     .map(|ch| ViewportEvent::Input(ViewportInput::Text(ch))),
             );
         }
-        Ok(events)
     }
     fn physical_input(&self, api: &xlib::Xlib, event: xlib::XKeyEvent) -> Option<ViewportInput> {
         // GLFW 3.4 XIM commits can carry keycode zero without a physical key transition.
@@ -131,12 +140,7 @@ fn keyboard_modifiers(
     let mut modifiers = input::copied_modifiers(state);
     let Some(key) = key else { return modifiers };
     use ViewportPhysicalKey::*;
-    let active = |keys: &[ViewportPhysicalKey]| {
-        pressed
-            || held
-                .values()
-                .any(|h| h.key.is_some_and(|k| keys.contains(&k)))
-    };
+    let active = |keys: &[ViewportPhysicalKey]| pressed || any_held(held, keys);
     match key {
         LeftCtrl | RightCtrl => modifiers.control = active(&[LeftCtrl, RightCtrl]),
         LeftShift | RightShift => modifiers.shift = active(&[LeftShift, RightShift]),
@@ -145,6 +149,11 @@ fn keyboard_modifiers(
         _ => {}
     }
     modifiers
+}
+
+fn any_held(held: &BTreeMap<u32, HeldKeyboardKey>, keys: &[ViewportPhysicalKey]) -> bool {
+    held.values()
+        .any(|h| h.key.is_some_and(|k| keys.contains(&k)))
 }
 
 impl NativeWindow {

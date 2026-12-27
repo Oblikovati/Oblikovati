@@ -98,13 +98,7 @@ pub(super) fn follow(
     edges: &ModelEdges<'_>,
 ) -> FollowedDimension {
     let mut now = dimension.clone();
-    let result = match wire_kind_str(dimension) {
-        "radius" | "diameter" => follow_circle(&mut now, edges),
-        "arcLength" => follow_arc(&mut now, edges),
-        "angular" => follow_angle(&mut now, edges),
-        _ => follow_length(&mut now, edges),
-    };
-    match result {
+    match follow_by_kind(&mut now, edges) {
         Ok(()) => {
             move_text(&mut now, dimension);
             FollowedDimension {
@@ -113,6 +107,18 @@ pub(super) fn follow(
             }
         }
         Err(cause) => kept(dimension, Some(cause)),
+    }
+}
+
+fn follow_by_kind(
+    now: &mut DrawingDimensionDefinition,
+    edges: &ModelEdges<'_>,
+) -> Result<(), String> {
+    match wire_kind_str(now) {
+        "radius" | "diameter" => follow_circle(now, edges),
+        "arcLength" => follow_arc(now, edges),
+        "angular" => follow_angle(now, edges),
+        _ => follow_length(now, edges),
     }
 }
 

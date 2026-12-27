@@ -192,20 +192,20 @@ impl ViewportClipboard for WaylandClipboard {
             .events
             .upgrade()
             .ok_or("Wayland clipboard: expected a live window")?;
-        let mut window = events.borrow_mut();
-        let (seat, serial) = window
-            .state
-            .input
-            .last_serial
-            .clone()
-            .ok_or("Wayland clipboard: expected a compositor input serial")?;
-        let queue = window.queue.handle();
-        window
-            .state
-            .clipboard
-            .publish(&queue, &seat, serial, text)?;
+        publish_to_window(&mut events.borrow_mut(), text)?;
         self.connection.flush().or_else(ignore_would_block)
     }
+}
+
+fn publish_to_window(window: &mut WaylandEvents, text: &str) -> Result<(), String> {
+    let (seat, serial) = window
+        .state
+        .input
+        .last_serial
+        .clone()
+        .ok_or("Wayland clipboard: expected a compositor input serial")?;
+    let queue = window.queue.handle();
+    window.state.clipboard.publish(&queue, &seat, serial, text)
 }
 
 fn preferred_text_target(mimes: &[String]) -> Option<String> {
@@ -260,6 +260,27 @@ fn clipboard_error(cause: impl std::fmt::Display) -> String {
     format!("Wayland clipboard: {cause}")
 }
 
+impl WindowState {
+    fn queue_clipboard_write(&mut self, source: &WlDataSource, mime: &str, pipe: WritePipe) {
+        let Some((owner, text)) = &self.clipboard.published else {
+            return;
+        };
+        let can_send = owner.inner() == source
+            && TEXT_TARGETS.contains(&mime)
+            && self.clipboard.writes.len() < TRANSFER_LIMIT
+            && nonblocking(&pipe).is_ok();
+        if can_send {
+            let deadline = Instant::now() + TRANSFER_TIMEOUT;
+            self.clipboard.writes.push(PendingWrite {
+                pipe,
+                text: text.clone(),
+                sent: 0,
+                deadline,
+            });
+        }
+    }
+}
+
 impl DataSourceHandler for WindowState {
     fn accept_mime(
         &mut self,
@@ -278,22 +299,7 @@ impl DataSourceHandler for WindowState {
         mime: String,
         pipe: WritePipe,
     ) {
-        let Some((owner, text)) = &self.clipboard.published else {
-            return;
-        };
-        let can_send = owner.inner() == source
-            && TEXT_TARGETS.contains(&mime.as_str())
-            && self.clipboard.writes.len() < TRANSFER_LIMIT
-            && nonblocking(&pipe).is_ok();
-        if can_send {
-            let deadline = Instant::now() + TRANSFER_TIMEOUT;
-            self.clipboard.writes.push(PendingWrite {
-                pipe,
-                text: text.clone(),
-                sent: 0,
-                deadline,
-            });
-        }
+        self.queue_clipboard_write(source, &mime, pipe);
     }
 
     fn cancelled(&mut self, _: &Connection, _: &QueueHandle<Self>, source: &WlDataSource) {

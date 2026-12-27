@@ -7,6 +7,15 @@ const ORTHO_COORD_CLEARANCE_RATIO: f64 = 1.0e-4; // tol:camera orthographic near
 const ORTHO_MIN_CLEARANCE: f64 = 1.0e-2; // tol:camera minimum orthographic near clearance in model units
 const ORTHO_TRIGGER_FRACTION: f64 = 0.25; // tol:camera hysteresis fraction so repeated FitDepth is idempotent
 
+fn reset_tile_for_fit(command: ViewportNavigation, candidate: &Handle<Graphic3dCamera>) {
+    if matches!(
+        command,
+        ViewportNavigation::Fit { .. } | ViewportNavigation::Home { .. }
+    ) {
+        candidate.set_tile(&Default::default());
+    }
+}
+
 impl RenderView {
     pub(crate) fn camera_state(&self) -> ViewportCamera {
         let camera = self.view.camera();
@@ -33,12 +42,7 @@ impl RenderView {
         self.view
             .set_camera(&candidate)
             .map_err(|c| c.to_string())?;
-        if matches!(
-            command,
-            ViewportNavigation::Fit { .. } | ViewportNavigation::Home { .. }
-        ) {
-            candidate.set_tile(&Default::default());
-        }
+        reset_tile_for_fit(command, &candidate);
         let outcome = self
             .apply_navigation(command)
             .and_then(|()| self.apply_fit_region(framing))

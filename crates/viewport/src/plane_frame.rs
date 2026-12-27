@@ -116,16 +116,26 @@ impl ViewportPlaneFrame {
         if !denom.is_finite() || denom.abs() <= min_normal_cosine {
             return Ok(None);
         }
-        let delta = Vec3::sub(self.origin, ray_origin);
-        let t = Vec3::dot(delta, n_hat) / denom;
-        if !t.is_finite() {
-            return Err(format!(
-                "sketch projection line {ray_origin:?}/{ray_direction:?}: non-finite ray intersection parameter {t}"
-            ));
-        }
+        let t = ray_intersection_t(self.origin, ray_origin, ray_direction, n_hat, denom)?;
         let hit = Vec3::add(ray_origin, Vec3::scale(d_hat, t));
         self.to_sketch(hit).map(Some)
     }
+}
+
+fn ray_intersection_t(
+    plane_origin: [f64; 3],
+    ray_origin: [f64; 3],
+    ray_direction: [f64; 3],
+    n_hat: [f64; 3],
+    denom: f64,
+) -> Result<f64, String> {
+    let t = Vec3::dot(Vec3::sub(plane_origin, ray_origin), n_hat) / denom;
+    if !t.is_finite() {
+        return Err(format!(
+            "sketch projection line {ray_origin:?}/{ray_direction:?}: non-finite ray intersection parameter {t}"
+        ));
+    }
+    Ok(t)
 }
 
 fn validate_projection_inputs(

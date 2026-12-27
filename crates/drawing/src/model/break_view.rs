@@ -120,10 +120,14 @@ impl DrawingBreakSpec {
                 "break {name:?} span {span}: expected at least {MIN_BREAK_SPAN_MM} mm between boundaries"
             )));
         }
+        self.validate_gap(span)
+    }
+
+    fn validate_gap(&self, span: f64) -> Result<(), DrawingError> {
         if !self.gap_mm.is_finite() || self.gap_mm <= 0.0 || self.gap_mm >= span {
             return Err(DrawingError(format!(
-                "break {name:?} gap {}: expected positive finite mm strictly less than span {span}",
-                self.gap_mm
+                "break {:?} gap {}: expected positive finite mm strictly less than span {span}",
+                self.name, self.gap_mm
             )));
         }
         Ok(())
@@ -149,6 +153,19 @@ impl DrawingBreakSpec {
     pub fn removed_span_mm(&self) -> f64 {
         (self.end_offset_mm - self.start_offset_mm - self.gap_mm).max(0.0)
     }
+}
+
+fn prepare_break_spec(
+    existing: &[DrawingBreakSpec],
+    view_name: &str,
+    mut spec: DrawingBreakSpec,
+) -> Result<DrawingBreakSpec, DrawingError> {
+    if spec.name.trim().is_empty() {
+        spec.name = next_break_name(existing);
+    }
+    let spec = spec.normalized()?;
+    ensure_unique_break(existing, view_name, &spec.name)?;
+    Ok(spec)
 }
 
 fn ensure_unique_break(
@@ -187,22 +204,25 @@ fn scaled_parent_break(
     scales: [f64; 2],
     spec: &DrawingBreakSpec,
 ) -> Result<DrawingBreakSpec, DrawingError> {
-    let ratio = if scales[0] > 0.0 && scales[1] > 0.0 {
-        scales[0] / scales[1]
-    } else {
-        1.0
-    };
+    let ratio = scale_ratio(scales);
     let (start, end) = (spec.start_offset_mm * ratio, spec.end_offset_mm * ratio);
-    let gap = spec.gap_mm.min(((end - start).abs() * 0.45).max(0.1));
     DrawingBreakSpec {
         name: next_break_name(existing),
         start_offset_mm: start,
         end_offset_mm: end,
-        gap_mm: gap,
+        gap_mm: spec.gap_mm.min(((end - start).abs() * 0.45).max(0.1)),
         propagate_to_parent: false,
         ..spec.clone()
     }
     .normalized()
+}
+
+fn scale_ratio([parent, child]: [f64; 2]) -> f64 {
+    if parent > 0.0 && child > 0.0 {
+        parent / child
+    } else {
+        1.0
+    }
 }
 
 /// Generate the next unique browser name (`Break1`, `Break2`, ...) for a view's breaks.
@@ -224,18 +244,16 @@ impl DrawingDocument {
         &mut self,
         sheet: usize,
         view_name: &str,
-        mut spec: DrawingBreakSpec,
+        spec: DrawingBreakSpec,
     ) -> Result<String, DrawingError> {
         let target = self.sheet_mut(sheet)?;
         let index = super::document::view_index(target, view_name)?;
-        if spec.name.trim().is_empty() {
-            spec.name = next_break_name(&target.views[index].breaks);
-        }
-        let spec = spec.normalized()?;
-        ensure_unique_break(&target.views[index].breaks, view_name, &spec.name)?;
+        let spec = prepare_break_spec(&target.views[index].breaks, view_name, spec)?;
         let created_name = spec.name.clone();
-        let child_scale = target.views[index].scale;
-        let parent_name = target.views[index].parent_view.clone();
+        let (child_scale, parent_name) = (
+            target.views[index].scale,
+            target.views[index].parent_view.clone(),
+        );
         target.views[index].breaks.push(spec.clone());
         if spec.propagate_to_parent {
             propagate_break_to_parent(target, parent_name.as_deref(), child_scale, &spec)?;

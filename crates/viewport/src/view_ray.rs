@@ -116,14 +116,23 @@ impl ViewportCamera {
         } else {
             1.0
         };
-        let [width, height] = extent.map(f64::from);
-        let across = dot(from_eye, screen.right) * shrink / screen.half;
-        let above = dot(from_eye, screen.up) * shrink / screen.half;
-        let pixel = [(across + width - 1.0) * 0.5, (height - 1.0 - above) * 0.5];
-        // A saturated position would turn the line that it ends.
-        let shown = pixel.iter().all(|v| v.abs() < f64::from(i32::MAX));
-        Ok(shown.then(|| pixel.map(|v| v.round() as i32)))
+        Ok(project_screen_pixel(&screen, from_eye, shrink, extent))
     }
+}
+
+fn project_screen_pixel(
+    screen: &ScreenFrame,
+    from_eye: [f64; 3],
+    shrink: f64,
+    extent: [u32; 2],
+) -> Option<[i32; 2]> {
+    let [width, height] = extent.map(f64::from);
+    let across = dot(from_eye, screen.right) * shrink / screen.half;
+    let above = dot(from_eye, screen.up) * shrink / screen.half;
+    let pixel = [(across + width - 1.0) * 0.5, (height - 1.0 - above) * 0.5];
+    // A saturated position would turn the line that it ends.
+    let shown = pixel.iter().all(|v| v.abs() < f64::from(i32::MAX));
+    shown.then(|| pixel.map(|v| v.round() as i32))
 }
 
 impl ViewRay {

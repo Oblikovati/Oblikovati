@@ -39,11 +39,7 @@ impl SheetPresenter<'_> {
     ) -> Result<ViewCurves, DomainError> {
         let shown = self.model_view(view, look)?;
         let mut defects = not_shown(view);
-        let line = view
-            .section
-            .as_ref()
-            .map(|spec| self.section_line(&shown, spec, &mut defects))
-            .transpose()?;
+        let line = self.optional_section_line(&shown, view, &mut defects)?;
         let slices = self.slice_borders(&shown, &mut defects)?;
         let mut curves = if slices.is_empty() {
             self.cut_curves(&shown, line.as_ref(), &mut defects)?
@@ -55,6 +51,18 @@ impl SheetPresenter<'_> {
             self.shade(view, shown.origin, &shown.frame, &mut curves)?;
         }
         Ok(curves)
+    }
+
+    fn optional_section_line(
+        &self,
+        shown: &ModelView<'_>,
+        view: &DrawingBaseViewDefinition,
+        defects: &mut Vec<Defect>,
+    ) -> Result<Option<SectionLine>, DomainError> {
+        view.section
+            .as_ref()
+            .map(|spec| self.section_line(shown, spec, defects))
+            .transpose()
     }
 
     fn model_view<'v>(
@@ -147,16 +155,27 @@ impl SheetPresenter<'_> {
     ) -> Result<Result<Pocket, Defect>, DomainError> {
         let outline = boundary_window(&spec.boundary);
         let window = shown.sheet.window_point_at_center_offset(outline);
-        let start = match spec.depth_mode {
-            DrawingBreakOutDepthMode::ThroughPart => return Ok(Ok((window, None))),
-            DrawingBreakOutDepthMode::FromPoint => spec.depth_point_mm.unwrap_or(middle(outline)),
+        match spec.depth_mode {
+            DrawingBreakOutDepthMode::ThroughPart => Ok(Ok((window, None))),
+            DrawingBreakOutDepthMode::FromPoint => {
+                let start = spec.depth_point_mm.unwrap_or(middle(outline));
+                self.pocket_from_point(shown, spec, window, start)
+            }
             DrawingBreakOutDepthMode::ToSketch | DrawingBreakOutDepthMode::ToHole => {
                 let h = self.depth_in_other_view(shown, spec)?;
-                return Ok(h
-                    .map(|v| (window, Some(v)))
-                    .ok_or_else(|| missing_depth(shown.view, spec)));
+                Ok(h.map(|v| (window, Some(v)))
+                    .ok_or_else(|| missing_depth(shown.view, spec)))
             }
-        };
+        }
+    }
+
+    fn pocket_from_point(
+        &self,
+        shown: &ModelView<'_>,
+        spec: &DrawingBreakOutSpec,
+        window: PlanarWindow,
+        start: [f64; 2],
+    ) -> Result<Result<Pocket, Defect>, DomainError> {
         let at = shown.sheet.point_at_center_offset(start);
         let front = EvaluatedPart::front_height(&self.instances, shown.projection(), at)?;
         let depth = front.map(|h| (window, Some(h - spec.depth_mm / 10.0)));
@@ -226,17 +245,20 @@ fn build_slice_plane(
     let along = normalize(frame.direction([end[0] - start[0], end[1] - start[1]]));
     let normal = cross(along, frame.toward_viewer);
     let from_center = frame.direction(start);
-    let side = if dot(normal, shown.frame.toward_viewer) < 0.0 {
-        -1.0
-    } else {
-        1.0
-    };
-    let origin = std::array::from_fn(|k| shown.origin[k] + from_center[k]);
+    let side = slice_plane_side(normal, shown.frame.toward_viewer);
     Ok(DrawingProjectionFrame {
-        origin,
+        origin: std::array::from_fn(|k| shown.origin[k] + from_center[k]),
         normal: normal.map(|v| side * v),
         x_direction: along,
     })
+}
+
+fn slice_plane_side(normal: [f64; 3], toward_viewer: [f64; 3]) -> f64 {
+    if dot(normal, toward_viewer) < 0.0 {
+        -1.0
+    } else {
+        1.0
+    }
 }
 
 fn placed_section_legs(

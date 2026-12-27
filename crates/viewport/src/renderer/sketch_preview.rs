@@ -113,16 +113,24 @@ impl super::RenderView {
             self.preview.source = source;
             return Ok(false);
         }
-        let mut next = SketchPreviewOverlay::build_from_source(
+        let next = SketchPreviewOverlay::build_from_source(
             &self.viewer,
             source.as_deref(),
             deflection,
             color,
         )?;
+        self.install_preview(next, source);
+        Ok(true)
+    }
+
+    fn install_preview(
+        &mut self,
+        mut next: SketchPreviewOverlay,
+        source: Option<Box<dyn ViewportSketchPreviewSource>>,
+    ) {
         next.source = source;
         next.show();
         self.preview = next;
-        Ok(true)
     }
 
     pub(crate) fn refresh_sketch_preview(&mut self) -> Result<bool, String> {

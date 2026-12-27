@@ -193,22 +193,38 @@ fn reanchor_baseline_members(
     scale: f64,
 ) -> Result<(), DomainError> {
     for member in members {
-        if member.name == name {
-            turn_around(member);
-        } else {
-            member.anchor_start_mm = chosen.anchor_end_mm;
-            member.start_on.clone_from(&chosen.end_on);
-        }
-        let (from, to) = (member.anchor_start_mm, member.anchor_end_mm);
-        member.model_value_mm = measure_linear_mm(member.kind, from, to, scale);
-        if member.model_value_mm <= NO_LENGTH_MM {
-            return Err(wire_err(
-                CHANGE,
-                format!("{:?} away from the new origin", member.name),
-            ));
-        }
+        reanchor_member(member, chosen, name, scale)?;
     }
     Ok(())
+}
+
+fn reanchor_member(
+    member: &mut DrawingDimensionDefinition,
+    chosen: &DrawingDimensionDefinition,
+    name: &str,
+    scale: f64,
+) -> Result<(), DomainError> {
+    reanchor_member_start(member, chosen, name);
+    let (from, to) = (member.anchor_start_mm, member.anchor_end_mm);
+    member.model_value_mm = measure_linear_mm(member.kind, from, to, scale);
+    if member.model_value_mm <= NO_LENGTH_MM {
+        let msg = format!("{:?} away from the new origin", member.name);
+        return Err(wire_err(CHANGE, msg));
+    }
+    Ok(())
+}
+
+fn reanchor_member_start(
+    member: &mut DrawingDimensionDefinition,
+    chosen: &DrawingDimensionDefinition,
+    name: &str,
+) {
+    if member.name == name {
+        turn_around(member);
+    } else {
+        member.anchor_start_mm = chosen.anchor_end_mm;
+        member.start_on.clone_from(&chosen.end_on);
+    }
 }
 
 fn replace(

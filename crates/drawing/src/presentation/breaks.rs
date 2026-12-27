@@ -150,18 +150,23 @@ pub(crate) fn break_line(
     let across = 1 - axis;
     let low = corners[0][across] - OVERSHOOT_MM;
     let high = corners[1][across] + OVERSHOOT_MM;
+    let offsets = break_offsets(spec, (high - low).max(1.0));
+    offsets
+        .into_iter()
+        .map(|(along, delta)| {
+            let mut point = [low + along; 2];
+            point[axis] = at + delta;
+            point
+        })
+        .collect()
+}
+
+fn break_offsets(spec: &DrawingBreakSpec, span: f64) -> Offsets {
     let reach = (1.6 * spec.display_amplitude).clamp(0.4, 4.5);
-    let span = (high - low).max(1.0);
-    let offsets = match spec.style {
+    match spec.style {
         DrawingBreakStyle::Rectangular => teeth(span, reach),
         DrawingBreakStyle::Structural => kinks(span, reach, spec.symbols),
-    };
-    let point = |(along, across): (f64, f64)| {
-        let mut point = [low + along; 2];
-        point[axis] = at + across;
-        point
-    };
-    offsets.into_iter().map(point).collect()
+    }
 }
 
 /// Distances along the break line and out of it.

@@ -96,30 +96,32 @@ impl WindowState {
         if pressed {
             self.input.last_serial = Some((seat.clone(), serial));
         }
-        if button == ViewportButton::Left && self.frame_press(seat, serial, pressed, position) {
+        if button == ViewportButton::Left && self.frame_press((seat, serial), pressed, position) {
             return;
         }
-        let modifiers = self.input.modifiers;
+        self.send_button(button, pressed, position);
+    }
+
+    fn send_button(&mut self, button: ViewportButton, pressed: bool, position: [i32; 2]) {
         self.send_input(ViewportInput::Button {
             button,
             pressed,
             position,
-            modifiers,
+            modifiers: self.input.modifiers,
         });
     }
 
     fn frame_press(
         &mut self,
-        seat: &wl_seat::WlSeat,
-        serial: u32,
+        (seat, serial): (&wl_seat::WlSeat, u32),
         pressed: bool,
-        position: [i32; 2],
+        pos: [i32; 2],
     ) -> bool {
         if !pressed {
             self.input.pointer_press = None;
             return std::mem::take(&mut self.input.resize_grab);
         }
-        if let Some((edge, _)) = self.frame_edge(position) {
+        if let Some((edge, _)) = self.frame_edge(pos) {
             self.shell.resize(seat, serial, edge);
             self.input.resize_grab = true;
             return true;

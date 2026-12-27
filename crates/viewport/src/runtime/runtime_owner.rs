@@ -4,6 +4,8 @@ use super::*;
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 use crate::native::WindowHandle;
 
+type NewViewportParts = (u64, RenderView, ViewTarget, [u32; 2]);
+
 impl ViewportRuntime {
     /// Set Vulkan swapchain synchronization for native Linux windows.
     /// Example: `runtime.set_vertical_sync(false);` before opening a window.
@@ -177,31 +179,24 @@ impl ViewportRuntime {
         let layers = self.state.edge_layers.clone();
         let render = RenderView::new(&self.state.driver, &target.window(), extent, layers)?;
         self.state.next_view.set(next);
-        Ok(self.new_viewport(id, render, target, extent))
+        Ok(self.new_viewport((id, render, target, extent)))
     }
-    fn new_viewport(
-        &self,
-        id: u64,
-        render: RenderView,
-        target: ViewTarget,
-        extent: [u32; 2],
-    ) -> Viewport {
+    fn new_viewport(&self, parts: NewViewportParts) -> Viewport {
         Viewport {
-            render: Some(render),
-            target: Some(target),
+            render: Some(parts.1),
+            target: Some(parts.2),
             _runtime: self.state.clone(),
-            id,
+            id: parts.0,
             scene: 0,
             camera: 0,
             surface: 0,
-            extent,
+            extent: parts.3,
             completed: None,
             overlay: 0,
             gui_surface: None,
             view_history: VecDeque::new(),
             layout_framing: None,
             projection_cache: RefCell::new(projection_cache::ProjectionCache::default()),
-            #[cfg(target_os = "linux")]
             preview_rgb: Default::default(),
         }
     }

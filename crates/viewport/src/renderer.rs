@@ -51,6 +51,24 @@ pub(crate) struct RenderView {
     spatial_preview: Option<spatial_preview::SpatialPreviewOverlay>,
     sketch_hover: sketch_hover::SketchHoverOverlay,
 }
+type ViewHandles = (
+    Handle<V3dViewer>,
+    Handle<dyn V3dViewSource>,
+    Handle<Graphic3dRenderView>,
+);
+
+fn create_kernel_view(driver: &Handle<Graphic3dRenderDriver>) -> Result<ViewHandles, String> {
+    let viewer = V3dViewer::new(&driver.cast()).map_err(|error| error.to_string())?;
+    let view = viewer.create_view().map_err(|error| error.to_string())?;
+    view.set_immediate_update(false);
+    let renderer = view
+        .get()
+        .ok_or("viewport creation: expected a non-null kernel view")?
+        .view()
+        .cast();
+    Ok((viewer, view, renderer))
+}
+
 impl RenderView {
     /// Create a new 3D render view bound to `window` and initialized to `extent`.
     pub fn new(
@@ -59,15 +77,8 @@ impl RenderView {
         extent: [u32; 2],
         edge_layers: SharedEdgeLayers,
     ) -> Result<Self, String> {
-        let viewer = V3dViewer::new(&driver.cast()).map_err(|error| error.to_string())?;
-        let view = viewer.create_view().map_err(|error| error.to_string())?;
-        view.set_immediate_update(false);
-        let renderer = view
-            .get()
-            .ok_or("viewport creation: expected a non-null kernel view")?
-            .view()
-            .cast();
-        let mut result = Self::empty(viewer, view, renderer, edge_layers);
+        let handles = create_kernel_view(driver)?;
+        let mut result = Self::empty(handles, edge_layers);
         result.configure(window)?;
         result
             .solid
@@ -76,16 +87,11 @@ impl RenderView {
         result.camera(ViewportCamera::default(), extent)?;
         Ok(result)
     }
-    fn empty(
-        viewer: Handle<V3dViewer>,
-        view: Handle<dyn V3dViewSource>,
-        renderer: Handle<Graphic3dRenderView>,
-        edge_layers: SharedEdgeLayers,
-    ) -> Self {
+    fn empty(handles: ViewHandles, edge_layers: SharedEdgeLayers) -> Self {
         Self {
-            viewer,
-            view,
-            renderer,
+            viewer: handles.0,
+            view: handles.1,
+            renderer: handles.2,
             background: None,
             sketch_palette: oblikovati_command_core::SketchOverlayPalette::dark_default(),
             structures: Vec::new(),

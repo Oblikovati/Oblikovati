@@ -19,12 +19,7 @@ pub(super) fn dispatch(
     match msg {
         WM_LBUTTONDOWN | WM_LBUTTONUP | WM_MBUTTONDOWN | WM_MBUTTONUP | WM_RBUTTONDOWN
         | WM_RBUTTONUP => return Some(button(events, hwnd, msg, wparam, position)),
-        WM_CAPTURECHANGED | WM_CANCELMODE => {
-            if !events.releasing_capture.get() {
-                events.push(ViewportEvent::Focus(false));
-            }
-            return None;
-        }
+        WM_CAPTURECHANGED | WM_CANCELMODE => return handle_capture_lost(events),
         _ => {}
     }
     if let Some(ev) = translate_input_message(events, hwnd, msg, wparam, lparam, position)? {
@@ -32,6 +27,13 @@ pub(super) fn dispatch(
     }
     // Preserve native system shortcuts such as Alt+F4 and Alt+Space.
     (!matches!(msg, WM_SYSKEYDOWN | WM_SYSKEYUP)).then_some(0)
+}
+
+fn handle_capture_lost(events: &WindowEvents) -> Option<LRESULT> {
+    if !events.releasing_capture.get() {
+        events.push(ViewportEvent::Focus(false));
+    }
+    None
 }
 
 fn translate_input_message(
@@ -61,21 +63,25 @@ fn button(
     wparam: WPARAM,
     position: [i32; 2],
 ) -> LRESULT {
+    let (button, pressed) = decode_mouse_button(msg);
+    events.push(ViewportEvent::Input(ViewportInput::Button {
+        button,
+        pressed,
+        position,
+        modifiers: modifiers(),
+    }));
+    update_mouse_capture(events, hwnd, pressed, wparam);
+    0
+}
+
+fn decode_mouse_button(msg: u32) -> (ViewportButton, bool) {
     let button = match msg {
         WM_LBUTTONDOWN | WM_LBUTTONUP => ViewportButton::Left,
         WM_MBUTTONDOWN | WM_MBUTTONUP => ViewportButton::Middle,
         _ => ViewportButton::Right,
     };
     let pressed = matches!(msg, WM_LBUTTONDOWN | WM_MBUTTONDOWN | WM_RBUTTONDOWN);
-    let modifiers = modifiers();
-    events.push(ViewportEvent::Input(ViewportInput::Button {
-        button,
-        pressed,
-        position,
-        modifiers,
-    }));
-    update_mouse_capture(events, hwnd, pressed, wparam);
-    0
+    (button, pressed)
 }
 
 fn update_mouse_capture(events: &WindowEvents, hwnd: HWND, pressed: bool, wparam: WPARAM) {

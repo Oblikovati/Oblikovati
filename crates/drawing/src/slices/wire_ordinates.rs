@@ -33,15 +33,22 @@ pub(super) fn handle_add_ordinate(
     let (origin, members) = ordinate_set(doc, models, &args)?;
     let names = store_ordinate_set(doc, sheet, origin, members)?;
     let (doc, _) = shown_ordinates(doc, sheet, models);
-    let shown = doc
-        .ordinate_dimensions_on_sheet(sheet)
-        .into_iter()
-        .filter(|own| names.contains(&own.name))
-        .map(|own| ordinate_to_info(&doc, own))
-        .collect();
+    let shown = collect_ordinate_infos(&doc, sheet, &names);
     encode_json(&DimensionSetResult {
         dimensions: Some(shown),
     })
+}
+
+fn collect_ordinate_infos(
+    doc: &DrawingDocument,
+    sheet: usize,
+    names: &[String],
+) -> Vec<oblikovati_api::wire::DrawingDimensionInfo> {
+    doc.ordinate_dimensions_on_sheet(sheet)
+        .into_iter()
+        .filter(|own| names.contains(&own.name))
+        .map(|own| ordinate_to_info(doc, own))
+        .collect()
 }
 
 fn store_ordinate_set(

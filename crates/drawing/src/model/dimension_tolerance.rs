@@ -142,7 +142,17 @@ impl DrawingDimensionDefinition {
             ctx.style.linear_unit.from_mm(lo_mm),
         );
         let primary = format!("{} {}", ctx.nominal, self.hole_fit);
-        let (top, bot) = if self.tolerance_method == DrawingToleranceMethod::LimitsFitsShowSize {
+        let (top, bot) = self.format_fit_bounds(ctx, up, lo);
+        stacked_formatted(primary, top, bot, true, false, ctx.inspection_shape)
+    }
+
+    fn format_fit_bounds(
+        &self,
+        ctx: &ToleranceFormatCtx<'_>,
+        up: f64,
+        lo: f64,
+    ) -> (String, String) {
+        if self.tolerance_method == DrawingToleranceMethod::LimitsFitsShowSize {
             (
                 ctx.style.number(ctx.nominal_val + up, ctx.prec),
                 ctx.style.number(ctx.nominal_val + lo, ctx.prec),
@@ -152,8 +162,7 @@ impl DrawingDimensionDefinition {
                 format_signed(ctx.style, up, ctx.tol_prec),
                 format_signed(ctx.style, lo, ctx.tol_prec),
             )
-        };
-        stacked_formatted(primary, top, bot, true, false, ctx.inspection_shape)
+        }
     }
 }
 

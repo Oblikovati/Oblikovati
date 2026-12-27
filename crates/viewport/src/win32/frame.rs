@@ -11,6 +11,60 @@ use windows_sys::Win32::{
     },
 };
 
+pub(super) fn toggle_maximize(hwnd: HWND) {
+    unsafe {
+        let cmd = if IsZoomed(hwnd) != 0 {
+            SW_RESTORE
+        } else {
+            SW_MAXIMIZE
+        };
+        ShowWindow(hwnd, cmd);
+    }
+}
+
+pub(super) type WindowCreateSpec<'a> = (
+    *const u16,
+    *const u16,
+    u32,
+    &'a RECT,
+    windows_sys::Win32::Foundation::HINSTANCE,
+);
+
+pub(super) fn create_window_ex((class, title, style, r, inst): WindowCreateSpec<'_>) -> HWND {
+    unsafe {
+        CreateWindowExW(
+            0,
+            class,
+            title,
+            style,
+            CW_USEDEFAULT,
+            CW_USEDEFAULT,
+            r.right - r.left,
+            r.bottom - r.top,
+            ptr::null_mut(),
+            ptr::null_mut(),
+            inst,
+            ptr::null(),
+        )
+    }
+}
+
+pub(super) fn apply_dpi_rect(hwnd: HWND, lparam: LPARAM) {
+    if let Some(r) = unsafe { (lparam as *const RECT).as_ref() } {
+        unsafe {
+            SetWindowPos(
+                hwnd,
+                ptr::null_mut(),
+                r.left,
+                r.top,
+                r.right - r.left,
+                r.bottom - r.top,
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+        };
+    }
+}
+
 pub(super) fn apply_custom_frame(hwnd: HWND) {
     // Force Windows to recompute WM_NCCALCSIZE now that GWLP_USERDATA is installed.
     unsafe {

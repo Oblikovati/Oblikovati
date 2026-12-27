@@ -57,7 +57,7 @@ impl DrawingLinearUnit {
 }
 
 /// Authored local dimension style stored in a drawing document.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DrawingDimensionStyle {
     pub name: String,
@@ -118,23 +118,17 @@ impl DrawingDimensionStyle {
 
     fn standard_base() -> Self {
         Self {
-            name: String::new(),
             is_standard: true,
             in_standard: true,
-            linear_unit: DrawingLinearUnit::Millimeters,
             decimal_marker: ".".into(),
             linear_precision: 2,
             angular_precision: 2,
-            unit_string: false,
             leading_zeros: true,
             trailing_zeros: true,
-            alternate_units_enabled: false,
             text_height_mm: 3.5,
             arrow_size_mm: 3.5,
-            prefix: String::new(),
-            suffix: String::new(),
-            tolerance_method: DrawingToleranceMethod::Default,
             arrowhead_style: DrawingArrowheadStyle::Filled,
+            ..Self::default()
         }
     }
 
@@ -148,11 +142,7 @@ impl DrawingDimensionStyle {
         let Some((whole, fraction)) = digits.split_once('.') else {
             return shown;
         };
-        let fraction = if self.trailing_zeros {
-            fraction
-        } else {
-            fraction.trim_end_matches('0')
-        };
+        let fraction = self.trim_fraction(fraction);
         if fraction.is_empty() {
             return format!("{sign}{whole}");
         }
@@ -162,6 +152,14 @@ impl DrawingDimensionStyle {
             whole
         };
         format!("{sign}{whole}{}{fraction}", self.decimal_marker)
+    }
+
+    fn trim_fraction<'a>(&self, fraction: &'a str) -> &'a str {
+        if self.trailing_zeros {
+            fraction
+        } else {
+            fraction.trim_end_matches('0')
+        }
     }
 
     /// Unit text appended after a linear value: `" <unit>"` when `unit_string` is on, else
