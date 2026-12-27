@@ -191,17 +191,26 @@ pub(super) fn draw_header(
         if index > 0 {
             pen.ui.same_line();
         }
-        let known = commands.and_then(|catalog| catalog.get(id));
-        let name = known.map_or(id, |command| &command.display_name);
-        let _state = pen.ui.begin_disabled(known.is_some_and(|one| !one.enabled));
-        if pen.ui.small_push_button(format!("{name}##header-{index}")) {
-            pen.run(id);
-        }
-        crate::accessibility::record_button(pen.ui, name, true);
+        draw_header_button(pen, index, id, commands);
     }
     if !ids.is_empty() {
         pen.ui.separator();
     }
+}
+
+fn draw_header_button(
+    pen: &mut PanelPen,
+    index: usize,
+    id: &str,
+    commands: Option<&CommandCatalog>,
+) {
+    let known = commands.and_then(|catalog| catalog.get(id));
+    let name = known.map_or(id, |command| &command.display_name);
+    let _state = pen.ui.begin_disabled(known.is_some_and(|one| !one.enabled));
+    if pen.ui.small_push_button(format!("{name}##header-{index}")) {
+        pen.run(id);
+    }
+    crate::accessibility::record_button(pen.ui, name, true);
 }
 
 fn draw_footer(pen: &mut PanelPen, footer: &PanelFooterSpec) {

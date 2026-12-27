@@ -83,7 +83,7 @@ impl FrontModal {
         let config = ui.modal_popup_config(&name).resizable(false).movable(false);
         if let Some(_popup) = config.begin_popup() {
             crate::accessibility::record_current_window(ui, Role::ModalDialog, front.title());
-            self.draw_contents(ui, &front, drafts, out);
+            self.draw_contents(ui, &front, (drafts, out));
         }
     }
 
@@ -107,8 +107,7 @@ impl FrontModal {
         &mut self,
         ui: &Ui,
         front: &Front,
-        drafts: &mut TextDrafts,
-        out: &mut Vec<DeclarativeGuiEvent>,
+        (drafts, out): (&mut TextDrafts, &mut Vec<DeclarativeGuiEvent>),
     ) {
         let panel = match front {
             Front::Dialog(spec) => spec.id.as_str(),
@@ -122,13 +121,17 @@ impl FrontModal {
             drafts,
             out,
         };
+        self.dispatch_front(&mut pen, front);
+    }
+
+    fn dispatch_front(&mut self, pen: &mut PanelPen, front: &Front) {
         match front {
-            Front::Prompt(spec) => prompts::draw(&mut pen, spec, &mut self.remember),
-            Front::Dialog(spec) => dialogs::draw_modal_body(&mut pen, spec),
+            Front::Prompt(spec) => prompts::draw(pen, spec, &mut self.remember),
+            Front::Dialog(spec) => dialogs::draw_modal_body(pen, spec),
             Front::Files(spec) => {
                 self.files
                     .get_or_insert_with(|| FileChoice::new(spec))
-                    .draw(&mut pen, spec);
+                    .draw(pen, spec);
             }
         }
     }

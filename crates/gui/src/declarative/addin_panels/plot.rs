@@ -72,26 +72,26 @@ pub(super) fn draw(pen: &mut PanelPen, control: &PanelControlSpec) {
     let Some(plot) = control.plot.as_deref() else {
         return pen.caption(control);
     };
-    let title = if plot.title.is_empty() {
-        &control.text
-    } else {
-        &plot.title
-    };
+    let title = plot_title(control, plot);
     if !title.is_empty() {
         pen.text(title);
     }
     draw_chart(pen, control, plot);
     let name = if title.is_empty() { &control.id } else { title };
-    crate::accessibility::record_last_item(
-        pen.ui,
-        Role::StaticText,
-        &format!("Chart {name}"),
-        true,
-    );
+    let label = format!("Chart {name}");
+    crate::accessibility::record_last_item(pen.ui, Role::StaticText, &label, true);
     draw_axis_name(pen, &plot.x_axis);
     draw_legend(pen, plot);
     if plot.allow_export {
         draw_export(pen, plot);
+    }
+}
+
+fn plot_title<'a>(control: &'a PanelControlSpec, plot: &'a PanelPlotSpec) -> &'a str {
+    if plot.title.is_empty() {
+        &control.text
+    } else {
+        &plot.title
     }
 }
 

@@ -83,26 +83,28 @@ fn scale(axis: &PlotAxisSpec, values: impl Iterator<Item = f64>) -> PlotScale {
         high: 1.,
         log,
     };
-    let ends = values
+    let (low, high) = placed_bounds(free, values);
+    let limit = |given: &Option<Box<f64>>| free.placed(**given.as_ref()?);
+    let low = limit(&axis.min).unwrap_or(low);
+    let high = limit(&axis.max).unwrap_or(high);
+    // One value has no range; it goes to the middle of the chart.
+    let (low, high) = if low < high {
+        (low, high)
+    } else {
+        (low - 0.5, low + 0.5)
+    };
+    PlotScale { low, high, log }
+}
+
+fn placed_bounds(free: PlotScale, values: impl Iterator<Item = f64>) -> (f64, f64) {
+    values
         .filter_map(|value| free.placed(value))
         .filter(|value| value.is_finite())
         .fold(None, |ends: Option<(f64, f64)>, value| {
             let (low, high) = ends.unwrap_or((value, value));
             Some((low.min(value), high.max(value)))
-        });
-    let (low, high) = ends.unwrap_or((0., 1.));
-    let limit = |given: &Option<Box<f64>>| free.placed(**given.as_ref()?);
-    let low = limit(&axis.min).unwrap_or(low);
-    let high = limit(&axis.max).unwrap_or(high);
-    match low < high {
-        true => PlotScale { low, high, log },
-        // One value has no range; it goes to the middle of the chart.
-        false => PlotScale {
-            low: low - 0.5,
-            high: low + 0.5,
-            log,
-        },
-    }
+        })
+        .unwrap_or((0., 1.))
 }
 
 /// The points of a line with at most four of them for each pixel column: the first, the lowest,
