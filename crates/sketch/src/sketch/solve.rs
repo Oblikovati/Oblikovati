@@ -55,28 +55,31 @@ pub struct SketchResidualRow {
 impl SketchSolveOutcome {
     /// Retain raw source-ordered evidence; example: `outcome.residual_rows()`.
     pub fn residual_rows(&self) -> Vec<SketchResidualRow> {
-        let numerical = &self.numerical;
-        numerical
+        self.numerical
             .evaluation
             .source_rows()
             .iter()
             .enumerate()
-            .flat_map(|(source, rows)| {
-                let relation = self.origins[source];
-                rows.clone()
-                    .enumerate()
-                    .map(move |(equation, index)| SketchResidualRow {
-                        relation,
-                        equation,
-                        operands: self.operands[source].clone(),
-                        operand_indices: self.equations[source][equation].operands.clone(),
-                        targets: self.equations[source][equation].targets.clone(),
-                        value: numerical.evaluation.values()[index],
-                        convergence_domain: numerical.residual_domains[index],
-                        unit: numerical.residual_units[index],
-                    })
-            })
+            .flat_map(|(source, rows)| self.source_residual_rows(source, rows.clone()))
             .collect()
+    }
+    fn source_residual_rows(
+        &self,
+        source: usize,
+        rows: std::ops::Range<usize>,
+    ) -> impl Iterator<Item = SketchResidualRow> + '_ {
+        let relation = self.origins[source];
+        rows.enumerate()
+            .map(move |(equation, index)| SketchResidualRow {
+                relation,
+                equation,
+                operands: self.operands[source].clone(),
+                operand_indices: self.equations[source][equation].operands.clone(),
+                targets: self.equations[source][equation].targets.clone(),
+                value: self.numerical.evaluation.values()[index],
+                convergence_domain: self.numerical.residual_domains[index],
+                unit: self.numerical.residual_units[index],
+            })
     }
     /// Return whether the captured parameter dependency stamp still matches `parameters`.
     pub fn source_stamp_current(&self, parameters: &ParameterCollection<u64>) -> bool {
@@ -94,11 +97,7 @@ impl SketchSolveOutcome {
         if values.len() != self.numerical.values.len() || prepared.origins != self.origins {
             return Err("interval solve inputs: expected the same unprojected variable and relation identities".into());
         }
-        if !values
-            .iter()
-            .zip(&self.numerical.values)
-            .all(|(a, b)| a.to_bits() == b.to_bits())
-        {
+        if !exact_values_match(&values, &self.numerical.values) {
             return Err("interval solve values: expected the exact accepted candidate".into());
         }
         for (index, source) in prepared.sources.iter().enumerate() {
@@ -175,37 +174,30 @@ impl Sketch2D {
     ) -> Result<(SketchSolveOutcome, PreferenceTermination), SketchError> {
         let prepared = grounded::prepare(self, parameters, anchors)?;
         let (preferences, blocked) = self.preferred_coordinates(&prepared, targets)?;
-        let result = solve_with_preference(
+        let result = self.solve_preferred_values(&prepared, &preferences, options, cancelled)?;
+        let candidate = self.candidate_values(&prepared.restore(&result.solution.values)?)?;
+        let outcome =
+            self.build_solve_outcome(parameters, prepared, anchors, candidate, result.solution)?;
+        let status = preference_status(blocked, result.preference);
+        Ok((outcome, status))
+    }
+
+    fn solve_preferred_values(
+        &self,
+        prepared: &grounded::GroundedSketch,
+        preferences: &[(usize, f64)],
+        options: SolveOptions,
+        cancelled: impl FnMut() -> bool,
+    ) -> Result<oblikovati_solve::nonlinear::PreferenceResult, SketchError> {
+        solve_with_preference(
             &prepared.warm_start_values(self),
             &prepared.blocks(),
             &prepared.constants,
-            &preferences,
+            preferences,
             options,
             cancelled,
         )
-        .map_err(|cause| source_failure(&prepared.origins, cause))?;
-        let candidate = self.candidate_values(&prepared.restore(&result.solution.values)?)?;
-        let operands = residual_operands(self, &prepared, &result.solution.values, anchors)?;
-        let equations = prepared.equation_evidence(self);
-        let parameter_stamp = super::parameter_stamp::ParameterStamp::capture(
-            parameters,
-            &prepared.parameter_dependencies,
-        );
-        let outcome = SketchSolveOutcome {
-            parameter_stamp,
-            equations,
-            operands,
-            origins: prepared.origins,
-            candidate,
-            numerical: result.solution,
-            parameter_dependencies: prepared.parameter_dependencies,
-        };
-        let status = if blocked && result.preference == PreferenceTermination::Converged {
-            PreferenceTermination::Unavailable
-        } else {
-            result.preference
-        };
-        Ok((outcome, status))
+        .map_err(|cause| source_failure(&prepared.origins, cause))
     }
 
     fn preferred_coordinates(
@@ -217,30 +209,49 @@ impl Sketch2D {
         let mut result = Vec::new();
         let mut blocked = false;
         for target in targets {
-            if !seen.insert(target.id) || !target.position.iter().all(|value| value.is_finite()) {
-                return Err(SketchError::Definition(format!(
-                    "preferred point {target:?}: expected a unique point with finite coordinates"
-                )));
-            }
-            let index = self
-                .points()
-                .iter()
-                .position(|point| point.id == target.id)
-                .ok_or_else(|| {
-                    SketchError::Definition(format!(
-                        "preferred point {:?}: expected an owned point",
-                        target.id
-                    ))
-                })?;
-            for (axis, value) in target.position.into_iter().enumerate() {
-                let (slot, conflict) = prepared.preference_slot(index * 2 + axis, value);
-                if let Some(slot) = slot {
-                    result.push((slot, value));
-                }
-                blocked |= conflict;
-            }
+            blocked |= self.push_preferred_point(prepared, target, &mut seen, &mut result)?;
         }
         Ok((result, blocked))
+    }
+
+    fn push_preferred_point(
+        &self,
+        prepared: &grounded::GroundedSketch,
+        target: &SketchPoint2D,
+        seen: &mut std::collections::BTreeSet<super::SketchEntityId>,
+        result: &mut Vec<(usize, f64)>,
+    ) -> Result<bool, SketchError> {
+        let index = self.validated_preferred_point_index(target, seen)?;
+        let mut blocked = false;
+        for (axis, value) in target.position.into_iter().enumerate() {
+            let (slot, conflict) = prepared.preference_slot(index * 2 + axis, value);
+            if let Some(slot) = slot {
+                result.push((slot, value));
+            }
+            blocked |= conflict;
+        }
+        Ok(blocked)
+    }
+
+    fn validated_preferred_point_index(
+        &self,
+        target: &SketchPoint2D,
+        seen: &mut std::collections::BTreeSet<super::SketchEntityId>,
+    ) -> Result<usize, SketchError> {
+        if !seen.insert(target.id) || !target.position.iter().all(|value| value.is_finite()) {
+            return Err(SketchError::Definition(format!(
+                "preferred point {target:?}: expected a unique point with finite coordinates"
+            )));
+        }
+        self.points()
+            .iter()
+            .position(|point| point.id == target.id)
+            .ok_or_else(|| {
+                SketchError::Definition(format!(
+                    "preferred point {:?}: expected an owned point",
+                    target.id
+                ))
+            })
     }
     /// Solve on owned values with healthy parameter targets; example: `sketch.solve(&parameters, SolveOptions::default(), || false)?`.
     pub fn solve(
@@ -262,31 +273,38 @@ impl Sketch2D {
     ) -> Result<SketchSolveOutcome, SketchError> {
         let prepared = grounded::prepare(self, parameters, anchors)?;
         let mut numerical = self.solve_prepared_grounded(&prepared, options, cancelled)?;
-        let mut candidate = self.candidate_values(&prepared.restore(&numerical.values)?)?;
-        if let Some(adjusted) = super::arc_sweep_preserve::preserve_free_arc_sweeps(
+        let candidate = self.candidate_values(&prepared.restore(&numerical.values)?)?;
+        let candidate = super::arc_sweep_preserve::preserve_free_arc_sweeps(
             self,
             &candidate,
             &prepared,
             anchors,
             &mut numerical,
-        ) {
-            candidate = adjusted;
-        }
+        )
+        .unwrap_or(candidate);
+        self.build_solve_outcome(parameters, prepared, anchors, candidate, numerical)
+    }
+    fn build_solve_outcome(
+        &self,
+        parameters: &ParameterCollection<u64>,
+        prepared: grounded::GroundedSketch,
+        anchors: &[SketchPoint2D],
+        candidate: Sketch2D,
+        numerical: NonlinearResult,
+    ) -> Result<SketchSolveOutcome, SketchError> {
         let operands = residual_operands(self, &prepared, &numerical.values, anchors)?;
         let equations = prepared.equation_evidence(self);
-        let parameter_stamp = super::parameter_stamp::ParameterStamp::capture(
-            parameters,
-            &prepared.parameter_dependencies,
-        );
-        Ok(SketchSolveOutcome {
-            parameter_stamp,
+        let deps = prepared.parameter_dependencies;
+        let stamp = super::parameter_stamp::ParameterStamp::capture(parameters, &deps);
+        Ok(pack_solve_outcome(
+            stamp,
             equations,
             operands,
-            origins: prepared.origins,
+            prepared.origins,
             candidate,
             numerical,
-            parameter_dependencies: prepared.parameter_dependencies,
-        })
+            deps,
+        ))
     }
     pub(super) fn solve_prepared_grounded(
         &self,
@@ -368,43 +386,81 @@ fn residual_operand(
     }
 }
 
+fn pack_solve_outcome(
+    parameter_stamp: Option<super::parameter_stamp::ParameterStamp>,
+    equations: Vec<Vec<super::equation_evidence::EquationEvidence>>,
+    operands: Vec<Vec<SketchResidualOperand>>,
+    origins: Vec<SketchRelationId>,
+    candidate: Sketch2D,
+    numerical: NonlinearResult,
+    parameter_dependencies: Vec<u64>,
+) -> SketchSolveOutcome {
+    SketchSolveOutcome {
+        parameter_stamp,
+        equations,
+        operands,
+        origins,
+        candidate,
+        numerical,
+        parameter_dependencies,
+    }
+}
+
+fn preference_status(blocked: bool, status: PreferenceTermination) -> PreferenceTermination {
+    if blocked && status == PreferenceTermination::Converged {
+        PreferenceTermination::Unavailable
+    } else {
+        status
+    }
+}
+
+fn exact_values_match(first: &[f64], second: &[f64]) -> bool {
+    first
+        .iter()
+        .zip(second)
+        .all(|(a, b)| a.to_bits() == b.to_bits())
+}
+
 fn verify_relation(
     outcome: &SketchSolveOutcome,
     source: &super::residual::PreparedConstraint,
     index: usize,
     values: &[f64],
 ) -> Result<(), String> {
-    let operands = &outcome.operands[index];
-    if operands.len() != source.variables.len()
-        || operands
-            .iter()
-            .zip(&source.variables)
-            .any(|(operand, &column)| {
-                operand.externally_grounded
-                    || operand.column != column
-                    || operand.point
-                        != outcome
-                            .candidate
-                            .points()
-                            .get(column / 2)
-                            .map(|point| (point.id, column % 2))
-                    || operand.value.to_bits() != values[column].to_bits()
-            })
-    {
+    let origin = outcome.origins[index];
+    if !operands_match_unprojected(outcome, source, index, values) {
         return Err(format!(
-            "interval relation {:?}: expected unchanged unprojected operands",
-            outcome.origins[index]
+            "interval relation {origin:?}: expected unchanged unprojected operands"
         ));
     }
-    let current =
-        super::equation_evidence::rows(&outcome.candidate, outcome.origins[index], source);
+    let current = super::equation_evidence::rows(&outcome.candidate, origin, source);
     if !same_equation_evidence(&outcome.equations[index], &current) {
         return Err(format!(
-            "interval relation {:?}: expected unchanged equation inputs and targets",
-            outcome.origins[index]
+            "interval relation {origin:?}: expected unchanged equation inputs and targets"
         ));
     }
     Ok(())
+}
+
+fn operands_match_unprojected(
+    outcome: &SketchSolveOutcome,
+    source: &super::residual::PreparedConstraint,
+    index: usize,
+    values: &[f64],
+) -> bool {
+    let operands = &outcome.operands[index];
+    operands.len() == source.variables.len()
+        && operands.iter().zip(&source.variables).all(|(op, &col)| {
+            let expected_pt = outcome
+                .candidate
+                .points()
+                .get(col / 2)
+                .map(|point| (point.id, col % 2));
+            !op.externally_grounded
+                && op.column == col
+                && op.point == expected_pt
+                && op.value.to_bits() == values[col].to_bits()
+        })
 }
 pub(super) fn same_equation_evidence(
     first: &[super::equation_evidence::EquationEvidence],
