@@ -194,20 +194,18 @@ fn draw_policies(ui: &Ui, status: GuiSketchMoveStatus, actions: &mut Vec<GuiShel
     if !ui.section_header("Constraint Policies", imgui::TreeNodeFlags::empty()) {
         return;
     }
-    let dim_all = &GuiSketchMoveDimPolicy::ALL;
     let dim = draw_policy_combo(
         ui,
         "Relax Dimensions",
         status.dim_policy,
-        dim_all,
+        &GuiSketchMoveDimPolicy::ALL,
         GuiSketchMoveDimPolicy::label,
     );
-    let geom_all = &GuiSketchMoveGeomPolicy::ALL;
     let geom = draw_policy_combo(
         ui,
         "Break Constraints",
         status.geom_policy,
-        geom_all,
+        &GuiSketchMoveGeomPolicy::ALL,
         GuiSketchMoveGeomPolicy::label,
     );
     actions.extend(dim.map(|p| GuiShellAction::SketchMove(GuiSketchMoveAction::SetDimPolicy(p))));

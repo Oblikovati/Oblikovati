@@ -182,16 +182,14 @@ impl DimensionPropertiesUi {
         }
         self.dimension.dirty &= dimension.is_none();
         self.document.dirty = false;
-        let (document, parameter) = (shown.document, shown.parameter);
-        Some(GuiDimensionAction::ApplyProperties(Box::new(
-            GuiDimensionPropertiesChange {
-                document,
-                parameter,
-                settings,
-                dimension,
-                close,
-            },
-        )))
+        let change = GuiDimensionPropertiesChange {
+            document: shown.document,
+            parameter: shown.parameter,
+            settings,
+            dimension,
+            close,
+        };
+        Some(GuiDimensionAction::ApplyProperties(Box::new(change)))
     }
 
     /// The window with the cause of a refusal; true when the user closed it.

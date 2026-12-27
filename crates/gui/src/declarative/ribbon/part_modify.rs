@@ -47,8 +47,11 @@ fn draw_primary_modify_buttons(
         ribbon_key_tips::badge(ui, "HO");
     }
     cmd(1, "Fillet", GuiShellAction::OpenFillet);
-    let cell = if large_shell { 4 } else { 2 };
-    cmd(cell, "Chamfer", GuiShellAction::OpenChamfer);
+    cmd(
+        if large_shell { 4 } else { 2 },
+        "Chamfer",
+        GuiShellAction::OpenChamfer,
+    );
 }
 
 fn shell_button(

@@ -114,17 +114,25 @@ impl FrameStage<'_> {
         let front = shell.areas.front;
         let view = self.draw_document_view(shell.areas, shell.band_height, earlier);
         self.draw_owner_panels(front, &view.dimension_positions, &start.keys)?;
-        let cancelled_pick = self.settle_actions();
-        let dialogs = self.draw_dialogs();
-        let mut events = std::mem::take(&mut self.declarative_events);
-        events.extend(self.draw_surfaces(front, context));
-        let docks_changed = self.dock_lifecycle.reconcile_native_tabs(self.ui)?;
-        let flags = (cancelled_pick, dialogs, docks_changed);
+        let (events, flags) = self.finish_frame(front, context)?;
         Ok(build_drawn_frame(
             (earlier, shell, view),
             (self.actions, events),
             flags,
         ))
+    }
+
+    fn finish_frame(
+        &mut self,
+        front: WorkspaceArea,
+        context: Option<&crate::DeclarativeFrameContext<'_>>,
+    ) -> Result<(Vec<crate::DeclarativeGuiEvent>, (bool, (bool, bool), bool)), String> {
+        let cancelled_pick = self.settle_actions();
+        let dialogs = self.draw_dialogs();
+        let mut events = std::mem::take(&mut self.declarative_events);
+        events.extend(self.draw_surfaces(front, context));
+        let docks_changed = self.dock_lifecycle.reconcile_native_tabs(self.ui)?;
+        Ok((events, (cancelled_pick, dialogs, docks_changed)))
     }
 
     fn draw_shell(

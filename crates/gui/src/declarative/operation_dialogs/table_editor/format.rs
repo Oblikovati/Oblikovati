@@ -33,21 +33,21 @@ impl FormatColumn {
 
     /// The result is false when a number is not valid.
     pub(super) fn fields(&mut self, ui: &Ui) -> bool {
-        let column = &mut self.column;
-        text(ui, "Heading", &mut column.heading, true);
+        let col = &mut self.column;
+        text(ui, "Heading", &mut col.heading, true);
         text(ui, "Width (mm)", &mut self.width, true);
         let sides = (&Justification::ALL[..], Justification::label as fn(_) -> _);
         choice(
             ui,
             "Heading Justification",
-            &mut column.heading_justification,
+            &mut col.heading_justification,
             sides,
             true,
         );
         choice(
             ui,
             "Value Justification",
-            &mut column.value_justification,
+            &mut col.value_justification,
             sides,
             true,
         );

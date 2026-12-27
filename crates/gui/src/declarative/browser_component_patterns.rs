@@ -88,26 +88,24 @@ impl ComponentRows<'_> {
     fn pattern_element_menu(
         &self,
         pattern: u64,
-        element: &GuiPatternElement,
+        el: &GuiPatternElement,
         actions: &mut Vec<GuiShellAction>,
     ) {
         let Some(_menu) = self.ui.item_menu(None) else {
             return;
         };
-        let can_change = !self.state.transaction_open && element.index > 0;
-        if self.pattern_toggle(
-            "Suppress",
-            element.suppressed,
-            can_change && !element.independent,
-        ) {
-            let choice = GuiPatternChoice::Suppress(element.index, !element.suppressed);
-            actions.push(self.pattern_action(pattern, choice));
+        let can = !self.state.transaction_open && el.index > 0;
+        if self.pattern_toggle("Suppress", el.suppressed, can && !el.independent) {
+            actions.push(self.pattern_action(
+                pattern,
+                GuiPatternChoice::Suppress(el.index, !el.suppressed),
+            ));
         }
-        if !element.suppressed
-            && self.pattern_toggle("Independent", element.independent, can_change)
-        {
-            let choice = GuiPatternChoice::Independent(element.index, !element.independent);
-            actions.push(self.pattern_action(pattern, choice));
+        if !el.suppressed && self.pattern_toggle("Independent", el.independent, can) {
+            actions.push(self.pattern_action(
+                pattern,
+                GuiPatternChoice::Independent(el.index, !el.independent),
+            ));
         }
     }
 

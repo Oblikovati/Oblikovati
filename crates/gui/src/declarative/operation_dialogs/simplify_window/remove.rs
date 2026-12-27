@@ -13,8 +13,7 @@ pub(super) fn components(ui: &Ui, window: &GuiSimplifyWindow, draft: &mut GuiSim
     if draft.by_size {
         let _ = input(ui, "Max. Diagonal", &mut draft.max_diagonal, true);
     }
-    let top = draft.envelope == GuiEnvelopeScope::Top;
-    let (items, ask) = if top {
+    let (items, ask) = if draft.envelope == GuiEnvelopeScope::Top {
         ("Components", "Select Components")
     } else {
         ("Parts", "Select Parts")

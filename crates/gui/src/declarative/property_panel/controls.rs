@@ -161,17 +161,14 @@ impl<'a> SelectorField<'a> {
         else {
             return None;
         };
-        let (kind, min_count, max_count) = (*kind, *min_count, *max_count);
-        Some((
-            Self {
-                id,
-                label,
-                kind,
-                min_count,
-                max_count,
-            },
-            selected_count,
-        ))
+        let field = Self {
+            id,
+            label,
+            kind: *kind,
+            min_count: *min_count,
+            max_count: *max_count,
+        };
+        Some((field, selected_count))
     }
 
     fn draw(
@@ -235,25 +232,23 @@ pub(super) fn draw_lifecycle_actions(
     events.retain(|event| can_ok || *event != PropertyPanelEvent::Confirm);
     let ok = format!("{}##panel-ok", spec.actions.ok_label);
     let cancel = format!("{}##panel-cancel", spec.actions.cancel_label);
-    let buttons = [
-        (ok.as_str(), can_ok, PropertyPanelEvent::Ok),
-        (
-            "Apply##panel-apply",
-            spec.actions.can_apply && valid,
-            PropertyPanelEvent::Apply,
-        ),
-        (
-            cancel.as_str(),
-            spec.actions.can_cancel,
-            PropertyPanelEvent::Cancel,
-        ),
-    ];
-    for (i, (label, enabled, event)) in buttons.into_iter().enumerate() {
-        if i > 0 {
-            ui.same_line();
-        }
-        draw_action_button(ui, label, enabled, event, events);
-    }
+    draw_action_button(ui, &ok, can_ok, PropertyPanelEvent::Ok, events);
+    ui.same_line();
+    draw_action_button(
+        ui,
+        "Apply##panel-apply",
+        spec.actions.can_apply && valid,
+        PropertyPanelEvent::Apply,
+        events,
+    );
+    ui.same_line();
+    draw_action_button(
+        ui,
+        &cancel,
+        spec.actions.can_cancel,
+        PropertyPanelEvent::Cancel,
+        events,
+    );
 }
 
 fn draw_action_button(

@@ -133,15 +133,20 @@ const TOOLBAR_DIALOGS: [(&str, fn(&Table) -> Dialog); 3] = [
 
 /// The commands of the editor, and the file that the rows come from.
 fn toolbar(ui: &Ui, table: &Table, folder: &str) -> Option<Dialog> {
-    let mut opened = None;
-    for (idx, (label, make)) in TOOLBAR_DIALOGS.into_iter().enumerate() {
-        if idx > 0 {
-            ui.same_line();
-        }
-        if button(ui, label, true) {
-            opened = Some(make(table));
-        }
-    }
+    let mut opened =
+        TOOLBAR_DIALOGS
+            .into_iter()
+            .enumerate()
+            .fold(None, |acc, (i, (label, make))| {
+                if i > 0 {
+                    ui.same_line();
+                }
+                if button(ui, label, true) {
+                    Some(make(table))
+                } else {
+                    acc
+                }
+            });
     ui.same_line();
     if button(ui, "Export", true) {
         opened = Some(Dialog::export(table, folder));

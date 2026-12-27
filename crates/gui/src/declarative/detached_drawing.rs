@@ -149,10 +149,9 @@ impl GuiDetachedDrawing {
             let _tab = ui.page_tab(&row.name);
             self.menu.popup(ui, state, row, actions);
         }
-        let area = sheet_area(ui, size);
         let mut on_sheet = Vec::new();
         self.sheet_view
-            .show(ui, (area, row.id), state, &mut on_sheet);
+            .show(ui, (sheet_area(ui, size), row.id), state, &mut on_sheet);
         if ui.is_window_hovered()
             && ui.is_mouse_clicked(imgui::MouseButton::Left)
             && state.document != Some(row.id)
