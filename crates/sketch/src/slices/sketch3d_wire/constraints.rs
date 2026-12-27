@@ -176,19 +176,28 @@ fn push_on_face(
     face_ref: &str,
     host: &SpatialHostGeometry,
 ) -> Result<(), Error> {
-    let pt_id = SketchEntityId(require_one(GEO3_D_ON_FACE.0.as_ref(), refs)?);
+    let point = SketchEntityId(require_one(GEO3_D_ON_FACE.0.as_ref(), refs)?);
     let plane = host_context::resolve_plane_frame(face_ref, host)?;
-    if let Some(pt) = recipe.points.iter_mut().find(|p| p.id == pt_id) {
-        pt.position =
-            project_point_onto_plane(pt.position, plane.origin, plane.normal).map_err(Error)?;
-    }
+    project_point_to_plane(&mut recipe.points, point, &plane)?;
     let c = SpatialSketchOnFaceConstraint {
         id,
-        point: pt_id,
+        point,
         face_index: plane.face_index,
         hidden: false,
     };
     recipe.on_face_constraints.push(c);
+    Ok(())
+}
+
+fn project_point_to_plane(
+    points: &mut [crate::spatial_sketch::SpatialSketchPoint],
+    point: SketchEntityId,
+    plane: &host_context::ResolvedPlane,
+) -> Result<(), Error> {
+    if let Some(pt) = points.iter_mut().find(|p| p.id == point) {
+        pt.position =
+            project_point_onto_plane(pt.position, plane.origin, plane.normal).map_err(Error)?;
+    }
     Ok(())
 }
 
@@ -258,18 +267,23 @@ fn add_pair_constraint(
 ) -> Result<(), Error> {
     if kind == GEO3_D_PARALLEL.0.as_ref() {
         push_parallel(recipe, id, require_two(kind, refs)?);
-    } else if kind == GEO3_D_PERPENDICULAR.0.as_ref() {
-        push_perpendicular(recipe, id, require_two(kind, refs)?);
-    } else if kind == GEO3_D_TANGENT.0.as_ref() {
-        return push_spline_relation(recipe, id, require_two(kind, refs)?, false);
-    } else if kind == GEO3_D_SMOOTH.0.as_ref() {
-        return push_spline_relation(recipe, id, require_two(kind, refs)?, true);
-    } else {
-        return Err(Error(format!(
-            "sketch3d.addConstraint: unsupported kind {kind:?} (expected coincident|ground|collinear|equal|parallel|perpendicular|tangent|smooth|onFace|parallelTo*)"
-        )));
+        return Ok(());
     }
-    Ok(())
+    if kind == GEO3_D_PERPENDICULAR.0.as_ref() {
+        push_perpendicular(recipe, id, require_two(kind, refs)?);
+        return Ok(());
+    }
+    if kind == GEO3_D_TANGENT.0.as_ref() || kind == GEO3_D_SMOOTH.0.as_ref() {
+        let smooth = kind == GEO3_D_SMOOTH.0.as_ref();
+        return push_spline_relation(recipe, id, require_two(kind, refs)?, smooth);
+    }
+    Err(unsupported_constraint_kind(kind))
+}
+
+fn unsupported_constraint_kind(kind: &str) -> Error {
+    Error(format!(
+        "sketch3d.addConstraint: unsupported kind {kind:?} (expected coincident|ground|collinear|equal|parallel|perpendicular|tangent|smooth|onFace|parallelTo*)"
+    ))
 }
 
 fn push_parallel(recipe: &mut SpatialSketchRecipe, id: SketchEntityId, [a, b]: [u64; 2]) {

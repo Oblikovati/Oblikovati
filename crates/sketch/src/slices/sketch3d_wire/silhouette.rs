@@ -273,18 +273,19 @@ fn push_silhouette_curve(
     let id = alloc_entity_id(ids)?;
     let ordinal = next_silhouette_ordinal(recipe);
     recipe.silhouette_curves.push(build_silhouette_curve(
-        id, ordinal, body_name, view_dir, segments, arcs,
+        (id, ordinal),
+        body_name,
+        view_dir,
+        (segments, arcs),
     ));
     Ok(id)
 }
 
 fn build_silhouette_curve(
-    id: SketchEntityId,
-    ordinal: u64,
+    (id, ordinal): (SketchEntityId, u64),
     body_name: &str,
     direction: [f64; 3],
-    segments: Vec<[[f64; 3]; 2]>,
-    arcs: Vec<SpatialSilhouetteArc>,
+    (segments, arcs): (Vec<[[f64; 3]; 2]>, Vec<SpatialSilhouetteArc>),
 ) -> SpatialSketchSilhouetteCurve {
     SpatialSketchSilhouetteCurve {
         id,
@@ -362,22 +363,32 @@ pub(super) fn try_project_circle(
     frame: super::host_context::ResolvedPlane,
     proj_dir: [f64; 3],
 ) -> Result<Option<SketchEntityId>, Error> {
-    let Some(circle) = recipe.circles.iter().find(|c| c.id == src_id).copied() else {
+    let Some(c) = recipe.circles.iter().find(|c| c.id == src_id).copied() else {
         return Ok(None);
     };
-    let face = plane_to_project_face(frame);
     let cid = alloc_entity_id(ids)?;
-    let projected = crate::spatial_sketch::project_2d_circle_onto_plane(
-        cid,
-        circle.center,
-        proj_dir,
-        circle.radius,
-        &face,
-        circle.construction,
-    )
-    .map_err(Error)?;
-    recipe.circles.push(projected);
+    recipe
+        .circles
+        .push(project_circle_onto_plane(cid, c, frame, proj_dir)?);
     Ok(Some(cid))
+}
+
+fn project_circle_onto_plane(
+    cid: SketchEntityId,
+    c: crate::spatial_sketch::SpatialSketchCircle,
+    frame: super::host_context::ResolvedPlane,
+    proj_dir: [f64; 3],
+) -> Result<crate::spatial_sketch::SpatialSketchCircle, Error> {
+    let face = plane_to_project_face(frame);
+    crate::spatial_sketch::project_2d_circle_onto_plane(
+        cid,
+        c.center,
+        proj_dir,
+        c.radius,
+        &face,
+        c.construction,
+    )
+    .map_err(Error)
 }
 
 fn plane_to_project_face(

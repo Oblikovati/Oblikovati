@@ -36,18 +36,19 @@ pub(super) fn add(
     }
 }
 
+type ProjectionMode = (
+    SpatialProjectOutputMode,
+    [f64; 3],
+    Option<SpatialProjectDirection>,
+);
+
 fn add_offset(
     sketches: &mut DocumentSketches,
     ids: &mut RecipeIdAllocator,
     request: AddSketch3DSurfaceCurveArgs,
 ) -> Result<Vec<u8>, Error> {
     let normal = normalize_or_default(request.normal.as_deref(), [0.0, 0.0, 1.0])?;
-    let dist = request.offset_distance;
-    if !dist.is_finite() {
-        return Err(Error(format!(
-            "sketch3d.addSurfaceCurve: offsetDistance {dist} must be finite"
-        )));
-    }
+    let dist = require_finite_offset(request.offset_distance)?;
     let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
     let src_id = SketchEntityId(request.source_entity_id);
     if let Some(cid) = super::silhouette::try_offset_circle(&mut recipe, ids, src_id, dist)? {
@@ -57,6 +58,15 @@ fn add_offset(
     let shift = compute_offset_shift(p0, p1, normal, dist)?;
     let l_id = push_offset_line(&mut recipe, ids, p0, p1, shift, construction)?;
     commit_surface_curve(sketches, &recipe, l_id.0, request.kind)
+}
+
+fn require_finite_offset(dist: f64) -> Result<f64, Error> {
+    if !dist.is_finite() {
+        return Err(Error(format!(
+            "sketch3d.addSurfaceCurve: offsetDistance {dist} must be finite"
+        )));
+    }
+    Ok(dist)
 }
 
 fn push_offset_line(
@@ -114,19 +124,29 @@ fn add_on_face(
     let frame = resolve_plane_frame(face_ref, host)?;
     let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
     let fit_points = push_uv_points(&mut recipe, ids, frame, uv)?;
-    let cid = alloc_entity_id(ids)?;
+    let id = push_curve_on_face(&mut recipe, ids, frame.face_index, fit_points)?;
+    commit_surface_curve(sketches, &recipe, id.0, request.kind)
+}
+
+fn push_curve_on_face(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    face_index: usize,
+    fit_points: Vec<SketchEntityId>,
+) -> Result<SketchEntityId, Error> {
+    let id = alloc_entity_id(ids)?;
     let ordinal = next_ordinal(recipe.curves_on_face.iter().map(|c| c.ordinal));
     recipe.curves_on_face.push(SpatialSketchCurveOnFace {
-        id: cid,
+        id,
         ordinal,
-        face_index: frame.face_index,
+        face_index,
         fit_points,
         closed: false,
         link_broken: false,
         construction: false,
         path: Vec::new(),
     });
-    commit_surface_curve(sketches, &recipe, cid.0, request.kind)
+    Ok(id)
 }
 
 fn validate_uv_coords(uv: &[f64]) -> Result<&[f64], Error> {
@@ -163,8 +183,7 @@ fn add_project_to_surface(
     host: &SpatialHostGeometry,
     request: AddSketch3DSurfaceCurveArgs,
 ) -> Result<Vec<u8>, Error> {
-    let face_ref = single_face_ref(&request, "projectToSurface")?;
-    let frame = resolve_plane_frame(face_ref, host)?;
+    let frame = resolve_plane_frame(single_face_ref(&request, "projectToSurface")?, host)?;
     let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
     let (mode, proj_dir, dir_enum) = parse_projection_mode(&request, frame.normal, host, &recipe)?;
     let src_id = SketchEntityId(request.source_entity_id);
@@ -175,15 +194,7 @@ fn add_project_to_surface(
     }
     let (a, b, _) = line_endpoints_pos(&recipe, src_id)?;
     let projected = project_segment_endpoints(a, b, frame, proj_dir)?;
-    let cid = push_projected_curve(
-        &mut recipe,
-        ids,
-        frame,
-        request.source_entity_id,
-        mode,
-        dir_enum,
-        projected,
-    )?;
+    let cid = push_projected_curve(&mut recipe, ids, frame, src_id, (mode, dir_enum), projected)?;
     commit_surface_curve(sketches, &recipe, cid.0, request.kind)
 }
 
@@ -209,29 +220,29 @@ fn push_projected_curve(
     recipe: &mut SpatialSketchRecipe,
     ids: &mut RecipeIdAllocator,
     frame: ResolvedPlane,
-    source_line: u64,
-    output_mode: SpatialProjectOutputMode,
-    direction: Option<SpatialProjectDirection>,
+    source_line: SketchEntityId,
+    (output_mode, direction): (SpatialProjectOutputMode, Option<SpatialProjectDirection>),
     projected_points: Vec<[f64; 3]>,
 ) -> Result<SketchEntityId, Error> {
-    let cid = alloc_entity_id(ids)?;
+    let id = alloc_entity_id(ids)?;
     let ordinal = next_ordinal(recipe.projected_curves.iter().map(|c| c.ordinal));
+    let face = Some(SpatialProjectFacePlane {
+        face_index: frame.face_index,
+        origin: frame.origin,
+        x_axis: frame.u_axis,
+        y_axis: frame.v_axis,
+        normal: frame.normal,
+    });
     recipe.projected_curves.push(SpatialSketchProjectedCurve {
-        id: cid,
+        id,
         ordinal,
-        face: Some(SpatialProjectFacePlane {
-            face_index: frame.face_index,
-            origin: frame.origin,
-            x_axis: frame.u_axis,
-            y_axis: frame.v_axis,
-            normal: frame.normal,
-        }),
-        source_line: SketchEntityId(source_line),
+        face,
+        source_line,
         output_mode,
         direction,
         projected_points,
     });
-    Ok(cid)
+    Ok(id)
 }
 
 fn single_face_ref<'a>(
@@ -253,14 +264,7 @@ fn parse_projection_mode(
     normal: [f64; 3],
     host: &SpatialHostGeometry,
     recipe: &SpatialSketchRecipe,
-) -> Result<
-    (
-        SpatialProjectOutputMode,
-        [f64; 3],
-        Option<SpatialProjectDirection>,
-    ),
-    Error,
-> {
+) -> Result<ProjectionMode, Error> {
     match request.projection_type.as_str() {
         "" | "closestPoint" => Ok((SpatialProjectOutputMode::ClosestPoint, normal, None)),
         "alongVector" => {
@@ -272,23 +276,17 @@ fn parse_projection_mode(
             ))
         }
         "wrap" => validate_wrap_projection(&request.wrap_plane_ref, normal),
-        other => Err(Error(format!(
-            "sketch3d.addSurfaceCurve: unknown projectionType {other:?} (expected closestPoint|alongVector|wrap)"
-        ))),
+        other => Err(unknown_projection_type(other)),
     }
 }
 
-fn validate_wrap_projection(
-    wrap_ref: &str,
-    normal: [f64; 3],
-) -> Result<
-    (
-        SpatialProjectOutputMode,
-        [f64; 3],
-        Option<SpatialProjectDirection>,
-    ),
-    Error,
-> {
+fn unknown_projection_type(other: &str) -> Error {
+    Error(format!(
+        "sketch3d.addSurfaceCurve: unknown projectionType {other:?} (expected closestPoint|alongVector|wrap)"
+    ))
+}
+
+fn validate_wrap_projection(wrap_ref: &str, normal: [f64; 3]) -> Result<ProjectionMode, Error> {
     if wrap_ref.trim().is_empty() {
         return Err(Error(format!(
             "sketch3d.addSurfaceCurve: wrap projection wrapPlaneRef {wrap_ref:?} is empty (expected non-empty plane ref)"
