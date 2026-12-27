@@ -20,6 +20,12 @@ struct NamingCtx<'a> {
     incidence: Option<&'a UpperIncidenceIndex>,
 }
 
+const TOPOLOGY_LEVELS: [(u32, ShapeEnum); 3] = [
+    (1, ShapeEnum::Face),
+    (2, ShapeEnum::Edge),
+    (3, ShapeEnum::Vertex),
+];
+
 impl BlendCandidate {
     pub(super) fn result_names(
         &self,
@@ -29,17 +35,9 @@ impl BlendCandidate {
         let history_index = HistoryIndex::build(&self.history)?;
         let (mut entries, mut upper, mut splits) =
             (Vec::new(), Vec::new(), SplitTopologyNames::new());
-        for level in [
-            (1, ShapeEnum::Face),
-            (2, ShapeEnum::Edge),
-            (3, ShapeEnum::Vertex),
-        ] {
-            upper = self.resolve_kind_level(
-                (document, feature, level.0, level.1),
-                &history_index,
-                &upper,
-                &mut splits,
-            )?;
+        for (kind, shape_kind) in TOPOLOGY_LEVELS {
+            let level = (document, feature, kind, shape_kind);
+            upper = self.resolve_kind_level(level, &history_index, &upper, &mut splits)?;
             entries.extend(upper.iter().cloned());
         }
         Ok(ResultNames { entries, splits })
@@ -123,10 +121,7 @@ fn split_names_ctx(
     ctx: &NamingCtx<'_>,
     splits: &mut SplitTopologyNames,
 ) -> Result<Entries, String> {
-    let mut grouped = BTreeMap::<Vec<u8>, Vec<Shape>>::new();
-    names
-        .into_iter()
-        .for_each(|(n, s)| grouped.entry(n).or_default().push(s));
+    let grouped = group_entries_by_name(names);
     let (mut vertex_upper, mut entries) = (None, Vec::new());
     for (parent, desc) in grouped {
         if let [shape] = desc.as_slice() {
@@ -140,6 +135,14 @@ fn split_names_ctx(
     }
     require_unique(&entries)?;
     Ok(entries)
+}
+
+fn group_entries_by_name(names: Entries) -> BTreeMap<Vec<u8>, Vec<Shape>> {
+    let mut grouped = BTreeMap::<Vec<u8>, Vec<Shape>>::new();
+    for (name, shape) in names {
+        grouped.entry(name).or_default().push(shape);
+    }
+    grouped
 }
 
 fn name_split_group(
@@ -193,16 +196,20 @@ fn disambiguate_identical_siblings(
     if witnesses.iter().any(BTreeSet::is_empty) || !has_duplicate_witnesses(witnesses) {
         return Ok(());
     }
+    for (rank, index) in sorted_sibling_indices(descendants)?.into_iter().enumerate() {
+        witnesses[index].insert(split_ordinal_tag(document, feature, kind, rank + 1)?);
+    }
+    Ok(())
+}
+
+fn sorted_sibling_indices(descendants: &[Shape]) -> Result<Vec<usize>, String> {
     let mut keys: Vec<_> = descendants
         .iter()
         .enumerate()
         .map(|(i, s)| Ok((i, geometric_sort_key(s)?)))
         .collect::<Result<_, String>>()?;
     keys.sort_by_key(|(_, key)| *key);
-    for (rank, (index, _)) in keys.into_iter().enumerate() {
-        witnesses[index].insert(split_ordinal_tag(document, feature, kind, rank + 1)?);
-    }
-    Ok(())
+    Ok(keys.into_iter().map(|(index, _)| index).collect())
 }
 
 fn split_ordinal_tag(
@@ -367,18 +374,27 @@ pub(super) fn incident_name(
     shape: &Shape,
     upper: &[(Vec<u8>, Shape)],
 ) -> Result<Vec<u8>, String> {
-    let mut parents = Vec::new();
-    for (name, entity) in upper {
-        if shapes(entity, kind)?.iter().any(|c| c.is_same(shape)) {
-            parents.push(name.clone());
-        }
-    }
+    let parents = matching_parent_names(kind, shape, upper)?;
     if parents.is_empty() {
         return Err(format!(
             "blend result kind {target_kind}: expected named incident entities"
         ));
     }
     DerivedReferenceName::new(document, feature.0, target_kind, "incidence", &parents)?.encode()
+}
+
+fn matching_parent_names(
+    kind: ShapeEnum,
+    shape: &Shape,
+    upper: &[(Vec<u8>, Shape)],
+) -> Result<Vec<Vec<u8>>, String> {
+    let mut parents = Vec::new();
+    for (name, entity) in upper {
+        if shapes(entity, kind)?.iter().any(|c| c.is_same(shape)) {
+            parents.push(name.clone());
+        }
+    }
+    Ok(parents)
 }
 
 pub(super) fn require_unique(names: &[(Vec<u8>, Shape)]) -> Result<(), String> {

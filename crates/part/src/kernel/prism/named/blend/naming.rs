@@ -42,6 +42,7 @@ impl std::ops::Deref for BlendNamedTopology {
     }
 }
 
+mod bind;
 mod boolean_split;
 mod coil;
 mod derived;
@@ -73,24 +74,13 @@ impl BlendNamedTopology {
         primary_body: Vec<u8>,
         shape: Shape,
     ) -> Self {
+        let mut data = section_body::empty_blend_data(shape, primary_body);
+        data.resolution = resolution;
+        data.live = live;
+        data.deleted = deleted;
+        data.active_body = active_body;
         Self {
-            data: std::sync::Arc::new(BlendNamedData {
-                resolution,
-                achieved_tolerance: None,
-                live,
-                deleted,
-                splits: BTreeMap::new(),
-                active_body,
-                primary_body,
-                shape,
-                thread_overlays: Vec::new(),
-                mark_overlays: Vec::new(),
-                finish_face_colors: BTreeMap::new(),
-                cached_properties: None,
-                cached_face_volumes: None,
-                cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
-                cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
-            }),
+            data: std::sync::Arc::new(data),
             bindings,
         }
     }
@@ -364,67 +354,7 @@ impl BlendCandidate {
         names: result_names::ResultNames,
         split_body_tag: Option<&str>,
     ) -> Result<BlendNamedTopology, String> {
-        let body = DerivedReferenceName::new(
-            document,
-            feature.0,
-            4,
-            split_body_tag.unwrap_or("body"),
-            std::slice::from_ref(&self.body_parent),
-        )?
-        .encode()?;
-        let mut entries: Vec<_> = if split_body_tag.is_some() {
-            Vec::new()
-        } else {
-            self.source_bodies
-                .iter()
-                .filter(|key| *key != &body)
-                .map(|key| (key.clone(), self.shape.clone()))
-                .collect()
-        };
-        entries.push((body.clone(), self.shape.clone()));
-        entries.extend(names.entries);
-        let live: Vec<_> = entries.iter().map(|(key, _)| key.clone()).collect();
-        let deleted = self.deleted_inputs(&live, &names.splits)?;
-        let mut splits = self.inherited_splits.clone();
-        splits.extend(names.splits);
-        let expected = entries.clone();
-        let bindings = ExactReferenceBindings::from_entries(document, self.scope.clone(), entries)?;
-        verify_round_trip(&bindings, history, document, &expected)?;
-        let live = bindings
-            .encoded_keys(history, document)?
-            .map(<[u8]>::to_vec)
-            .collect();
-        let primary_body = if split_body_tag.is_some() {
-            body.clone()
-        } else {
-            self.primary_body.clone()
-        };
-        Ok(BlendNamedTopology {
-            data: std::sync::Arc::new(BlendNamedData {
-                resolution: self.resolution,
-                achieved_tolerance: self.achieved_tolerance,
-                live,
-                deleted,
-                splits,
-                active_body: body,
-                primary_body,
-                shape: self.shape.clone(),
-                thread_overlays: Vec::new(),
-                mark_overlays: Vec::new(),
-                finish_face_colors: BTreeMap::new(),
-                cached_properties: self
-                    .cached_properties
-                    .as_ref()
-                    .map(|cached| cached.properties.clone()),
-                cached_face_volumes: self
-                    .cached_properties
-                    .as_ref()
-                    .and_then(|cached| cached.face_volumes.clone()),
-                cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
-                cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
-            }),
-            bindings,
-        })
+        bind::bind_topology(self, history, document, feature, names, split_body_tag)
     }
 
     fn deleted_inputs(

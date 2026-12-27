@@ -14,33 +14,39 @@ impl BlendNamedTopology {
         history: &DocumentEditHistory,
         document: DocumentGuid,
         feature: FeatureId,
-        [first, last]: [SketchLoftSection; 2],
+        sections: [SketchLoftSection; 2],
         center_line: Option<SketchLoftCenterLine>,
         cand: crate::kernel::loft::LoftCandidate,
     ) -> Result<Self, String> {
-        let (first, last) = (
-            [first.sketch.0, first.circle.0],
-            [last.sketch.0, last.circle.0],
-        );
-        let sources = loft_source_ids(first, last, center_line);
-        let body = loft_name(document, feature, 4, "body", &sources)?;
-        let entries = loft_subentities(
+        let (body, entries) = loft_body_and_entries(
             (document, feature),
-            (first, last, &sources),
+            sections,
+            center_line,
             &cand.shape,
             cand.history,
         )?;
-        let target = SectionBodyTarget {
-            history,
-            document,
-            feature,
-            body,
-            shape: cand.shape,
-            resolution: cand.resolution,
-            achieved: Some(cand.achieved),
-        };
+        let ctx = (history, document, feature);
+        let target =
+            SectionBodyTarget::new(ctx, body, cand.shape, cand.resolution, Some(cand.achieved));
         bind_section_body(target, entries)
     }
+}
+
+fn loft_body_and_entries(
+    (doc, feat): (DocumentGuid, FeatureId),
+    [first, last]: [SketchLoftSection; 2],
+    center_line: Option<SketchLoftCenterLine>,
+    shape: &Shape,
+    history: LoftTopology,
+) -> Result<(Vec<u8>, NamedPairs), String> {
+    let (f, l) = (
+        [first.sketch.0, first.circle.0],
+        [last.sketch.0, last.circle.0],
+    );
+    let sources = loft_source_ids(f, l, center_line);
+    let body = loft_name(doc, feat, 4, "body", &sources)?;
+    let entries = loft_subentities((doc, feat), (f, l, &sources), shape, history)?;
+    Ok((body, entries))
 }
 
 fn loft_subentities(

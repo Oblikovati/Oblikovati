@@ -19,15 +19,10 @@ impl BlendNamedTopology {
         };
         let sources = [sketches[0], sketches[1], profile.0, path.0];
         let (body, faces, edges) = surface_sweep_entries(document, feature, &sources, face, &cand)?;
-        let target = SectionBodyTarget {
-            history,
-            document,
-            feature,
-            body,
-            shape: cand.shell().clone(),
-            resolution: cand.resolution,
-            achieved: Some(cand.achieved_tolerance()),
-        };
+        let ctx = (history, document, feature);
+        let achieved = Some(cand.achieved_tolerance());
+        let target =
+            SectionBodyTarget::new(ctx, body, cand.shell().clone(), cand.resolution, achieved);
         bind_named_faces_and_edges_section_body(target, faces, edges)
     }
 }

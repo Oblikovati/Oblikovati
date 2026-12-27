@@ -69,116 +69,137 @@ pub(crate) fn build_slot_tools(
     request: &SlotRequest<'_>,
     resolution: Option<PrismResolution>,
 ) -> Result<Vec<super::solid_boolean::BooleanTool>, String> {
-    let SlotRequest {
-        feature,
-        face: face_key,
-        axis,
-        shape,
-        length,
-        width,
-        rotation_deg,
-        depth,
-        seat,
-        extend_start,
-    } = *request;
-    if !length.is_finite()
-        || !width.is_finite()
-        || !depth.is_finite()
-        || length <= 0.0
-        || width <= 0.0
-        || depth <= 0.0
-        || length + crate::tolerances::DIRECTION_TOL < width
-    {
-        return Err(format!(
-            "slot length {length}, width {width}, depth {depth}: expected positive dimensions with length >= width"
-        ));
-    }
-    let start_ext = if extend_start {
+    validate_slot_dims(request.length, request.width, request.depth)?;
+    let ext = if request.extend_start {
         EXTEND_START_CLEARANCE
     } else {
         0.0
     };
-    let frame = slot_frame(axis, rotation_deg)?;
-    let bore = build_slot_prism_tool(
-        document,
-        feature,
-        face_key,
-        &frame,
-        shape,
-        length,
-        width,
-        -start_ext,
-        depth + start_ext,
-        "slot",
-        resolution,
-    )?;
+    let frame = slot_frame(request.axis, request.rotation_deg)?;
+    let dims = (request.length, request.width, -ext, request.depth + ext);
+    let bore = build_slot_prism_tool(document, request, &frame, dims, "slot", resolution)?;
     let mut tools = vec![bore];
-    match seat {
-        ResolvedSlotSeat::None => {}
-        ResolvedSlotSeat::Counterbore {
-            width: sw,
-            depth: sd,
-        }
-        | ResolvedSlotSeat::Spotface {
-            width: sw,
-            depth: sd,
-        } => {
-            if sw <= width || sd <= 0.0 {
-                return Err(format!(
-                    "slot seat width {sw}, depth {sd}: expected width > {width} and positive depth"
-                ));
-            }
-            let seat_len = length + (sw - width);
-            let seat_tool = build_slot_prism_tool(
-                document,
-                feature,
-                face_key,
-                &frame,
-                shape,
-                seat_len,
-                sw,
-                -start_ext - 0.02,
-                sd + start_ext + 0.02,
-                "slot-seat",
-                resolution,
-            )?;
-            tools.push(seat_tool);
-        }
-        ResolvedSlotSeat::Countersink {
-            width: sw,
-            angle_deg,
-        } => {
-            if sw <= width || !angle_deg.is_finite() || angle_deg <= 0.0 || angle_deg >= 180.0 {
-                return Err(format!(
-                    "slot countersink width {sw}, angle {angle_deg}: expected width > {width} and angle in (0, 180)"
-                ));
-            }
-            let half_tan = (angle_deg * 0.5).to_radians().tan();
-            let cone_h = ((sw - width) * 0.5) / half_tan;
-            let extra = start_ext + 0.02;
-            let top_w = sw + 2.0 * extra * half_tan;
-            let top_l = length + (top_w - width);
-            let top_wire = build_slot_wire(&frame, shape, top_l, top_w, -extra)?;
-            let bot_wire = build_slot_wire(&frame, shape, length, width, cone_h)?;
-            let tol = resolution.map_or(crate::tolerances::COARSE_SOLVER_TOL, |r| {
-                r.maximum_tolerance
-            });
-            let mut loft = BRepOffsetAPIThruSections::new(true, true, tol);
-            loft.add_wire(&top_wire);
-            loft.add_wire(&bot_wire);
-            let seat_shape = loft
-                .shape()
-                .map_err(|error| format!("slot countersink loft: {error}"))?
-                .clone();
-            let sources = name_shape_faces(&seat_shape, document, feature, face_key, "slot-seat")?;
-            tools.push(super::solid_boolean::BooleanTool {
-                shape: seat_shape,
-                sources,
-                resolution,
-            });
-        }
+    if let Some(seat) = build_seat_tool(document, request, &frame, ext, resolution)? {
+        tools.push(seat);
     }
     Ok(tools)
+}
+
+fn validate_slot_dims(length: f64, width: f64, depth: f64) -> Result<(), String> {
+    let valid = length.is_finite()
+        && width.is_finite()
+        && depth.is_finite()
+        && length > 0.0
+        && width > 0.0
+        && depth > 0.0
+        && length + crate::tolerances::DIRECTION_TOL >= width;
+    if !valid {
+        return Err(format!(
+            "slot length {length}, width {width}, depth {depth}: expected positive dimensions with length >= width"
+        ));
+    }
+    Ok(())
+}
+
+fn build_seat_tool(
+    doc: DocumentGuid,
+    req: &SlotRequest<'_>,
+    frame: &SlotFrame,
+    ext: f64,
+    res: Option<PrismResolution>,
+) -> Result<Option<super::solid_boolean::BooleanTool>, String> {
+    match req.seat {
+        ResolvedSlotSeat::None => Ok(None),
+        ResolvedSlotSeat::Counterbore { width, depth }
+        | ResolvedSlotSeat::Spotface { width, depth } => {
+            build_counterbore_seat(doc, req, frame, (width, depth, ext), res).map(Some)
+        }
+        ResolvedSlotSeat::Countersink { width, angle_deg } => {
+            build_countersink_seat(doc, req, frame, (width, angle_deg, ext), res).map(Some)
+        }
+    }
+}
+
+fn build_counterbore_seat(
+    document: DocumentGuid,
+    req: &SlotRequest<'_>,
+    frame: &SlotFrame,
+    (sw, sd, start_ext): (f64, f64, f64),
+    resolution: Option<PrismResolution>,
+) -> Result<super::solid_boolean::BooleanTool, String> {
+    if sw <= req.width || sd <= 0.0 {
+        return Err(format!(
+            "slot seat width {sw}, depth {sd}: expected width > {} and positive depth",
+            req.width
+        ));
+    }
+    let seat_len = req.length + (sw - req.width);
+    let dims = (seat_len, sw, -start_ext - 0.02, sd + start_ext + 0.02);
+    build_slot_prism_tool(document, req, frame, dims, "slot-seat", resolution)
+}
+
+fn build_countersink_seat(
+    doc: DocumentGuid,
+    req: &SlotRequest<'_>,
+    frame: &SlotFrame,
+    (sw, angle_deg, ext): (f64, f64, f64),
+    res: Option<PrismResolution>,
+) -> Result<super::solid_boolean::BooleanTool, String> {
+    validate_countersink(req.width, sw, angle_deg)?;
+    let shape = loft_countersink_shape(frame, req, (sw, angle_deg, ext), res)?;
+    let sources = name_shape_faces(&shape, doc, req.feature, req.face, "slot-seat")?;
+    Ok(super::solid_boolean::BooleanTool {
+        shape,
+        sources,
+        resolution: res,
+    })
+}
+
+fn validate_countersink(width: f64, sw: f64, angle_deg: f64) -> Result<(), String> {
+    if sw <= width || !angle_deg.is_finite() || angle_deg <= 0.0 || angle_deg >= 180.0 {
+        return Err(format!(
+            "slot countersink width {sw}, angle {angle_deg}: expected width > {width} and angle in (0, 180)"
+        ));
+    }
+    Ok(())
+}
+
+fn loft_countersink_shape(
+    frame: &SlotFrame,
+    req: &SlotRequest<'_>,
+    (sw, angle_deg, ext): (f64, f64, f64),
+    res: Option<PrismResolution>,
+) -> Result<Shape, String> {
+    let (top, bot) = countersink_wires(frame, req, (sw, angle_deg, ext))?;
+    let tol = res.map_or(crate::tolerances::COARSE_SOLVER_TOL, |r| {
+        r.maximum_tolerance
+    });
+    let mut loft = BRepOffsetAPIThruSections::new(true, true, tol);
+    loft.add_wire(&top);
+    loft.add_wire(&bot);
+    loft.shape()
+        .cloned()
+        .map_err(|e| format!("slot countersink loft: {e}"))
+}
+
+fn countersink_wires(
+    frame: &SlotFrame,
+    req: &SlotRequest<'_>,
+    (sw, angle_deg, ext): (f64, f64, f64),
+) -> Result<
+    (
+        martensite_tkbrep::topods::Wire,
+        martensite_tkbrep::topods::Wire,
+    ),
+    String,
+> {
+    let half_tan = (angle_deg * 0.5).to_radians().tan();
+    let (cone_h, extra) = (((sw - req.width) * 0.5) / half_tan, ext + 0.02);
+    let top_w = sw + 2.0 * extra * half_tan;
+    let top_l = req.length + (top_w - req.width);
+    let top = build_slot_wire(frame, req.shape, top_l, top_w, -extra)?;
+    let bot = build_slot_wire(frame, req.shape, req.length, req.width, cone_h)?;
+    Ok((top, bot))
 }
 
 struct SlotFrame {
@@ -220,22 +241,16 @@ fn rotated_axes(bu: Direction3, bv: Direction3, rotation_deg: f64) -> ([f64; 3],
     (u, v)
 }
 
-#[allow(clippy::too_many_arguments)]
 fn build_slot_prism_tool(
     document: DocumentGuid,
-    feature: FeatureId,
-    face_key: &[u8],
+    req: &SlotRequest<'_>,
     frame: &SlotFrame,
-    shape: SlotShape,
-    length: f64,
-    width: f64,
-    z_start: f64,
-    extrude_depth: f64,
+    dims: (f64, f64, f64, f64),
     prefix: &str,
     resolution: Option<PrismResolution>,
 ) -> Result<super::solid_boolean::BooleanTool, String> {
-    let solid = extrude_slot_wire(frame, shape, (length, width, z_start, extrude_depth))?;
-    let sources = name_shape_faces(&solid, document, feature, face_key, prefix)?;
+    let solid = extrude_slot_wire(frame, req.shape, dims)?;
+    let sources = name_shape_faces(&solid, document, req.feature, req.face, prefix)?;
     Ok(super::solid_boolean::BooleanTool {
         shape: solid,
         sources,
@@ -269,68 +284,114 @@ fn build_slot_wire(
     width: f64,
     z: f64,
 ) -> Result<martensite_tkbrep::topods::Wire, String> {
-    let hl = length * 0.5;
-    let hw = width * 0.5;
+    let (hl, hw) = (length * 0.5, width * 0.5);
     match shape {
-        SlotShape::Rectangular => {
-            let mut poly = BRepBuilderAPIMakePolygon::new();
-            for (x, y) in [(-hl, -hw), (hl, -hw), (hl, hw), (-hl, hw)] {
-                poly.add_point(frame.pt(x, y, z))
-                    .map_err(|e| format!("slot rect point: {e}"))?;
-            }
-            poly.close().map_err(|e| format!("slot rect close: {e}"))?;
-            poly.wire().map_err(|e| format!("slot rect wire: {e}"))
-        }
-        SlotShape::Rounded => {
-            let half_straight = (hl - hw).max(0.0);
-            let z_dir =
-                Direction3::new(frame.z[0], frame.z[1], frame.z[2]).map_err(|e| e.to_string())?;
-            if half_straight <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
-                let ax = Axis2::new(frame.pt(0.0, 0.0, z), z_dir).map_err(|e| e.to_string())?;
-                let circ = Circle3::new(ax, hw).map_err(|e| e.to_string())?;
-                let edge = BRepBuilderAPIMakeEdge::from_circ(circ)
-                    .map_err(|e| format!("slot circle edge: {e}"))?
-                    .edge()
-                    .map_err(|e| format!("slot circle edge: {e}"))?;
-                return BRepBuilderAPIMakeWire::from_edge(&edge)
-                    .map_err(|e| format!("slot circle wire: {e}"))?
-                    .wire()
-                    .map_err(|e| format!("slot circle wire: {e}"));
-            }
-            let p_bl = frame.pt(-half_straight, -hw, z);
-            let p_br = frame.pt(half_straight, -hw, z);
-            let p_tr = frame.pt(half_straight, hw, z);
-            let p_tl = frame.pt(-half_straight, hw, z);
-            let ax_r =
-                Axis2::new(frame.pt(half_straight, 0.0, z), z_dir).map_err(|e| e.to_string())?;
-            let ax_l =
-                Axis2::new(frame.pt(-half_straight, 0.0, z), z_dir).map_err(|e| e.to_string())?;
-            let circ_r = Circle3::new(ax_r, hw).map_err(|e| e.to_string())?;
-            let circ_l = Circle3::new(ax_l, hw).map_err(|e| e.to_string())?;
-            let e1 = BRepBuilderAPIMakeEdge::from_points(p_bl, p_br)
-                .map_err(|e| format!("slot bottom edge: {e}"))?
-                .edge()
-                .map_err(|e| format!("slot bottom edge: {e}"))?;
-            let e2 = BRepBuilderAPIMakeEdge::from_circ_points(circ_r, p_br, p_tr)
-                .map_err(|e| format!("slot right arc: {e}"))?
-                .edge()
-                .map_err(|e| format!("slot right arc: {e}"))?;
-            let e3 = BRepBuilderAPIMakeEdge::from_points(p_tr, p_tl)
-                .map_err(|e| format!("slot top edge: {e}"))?
-                .edge()
-                .map_err(|e| format!("slot top edge: {e}"))?;
-            let e4 = BRepBuilderAPIMakeEdge::from_circ_points(circ_l, p_tl, p_bl)
-                .map_err(|e| format!("slot left arc: {e}"))?
-                .edge()
-                .map_err(|e| format!("slot left arc: {e}"))?;
-            let mut wire = BRepBuilderAPIMakeWire::new();
-            for edge in [&e1, &e2, &e3, &e4] {
-                wire.add_edge(edge)
-                    .map_err(|e| format!("slot stadium wire: {e}"))?;
-            }
-            wire.wire().map_err(|e| format!("slot stadium wire: {e}"))
-        }
+        SlotShape::Rectangular => build_rect_slot_wire(frame, hl, hw, z),
+        SlotShape::Rounded => build_rounded_slot_wire(frame, hl, hw, z),
     }
+}
+
+fn build_rect_slot_wire(
+    frame: &SlotFrame,
+    hl: f64,
+    hw: f64,
+    z: f64,
+) -> Result<martensite_tkbrep::topods::Wire, String> {
+    let mut poly = BRepBuilderAPIMakePolygon::new();
+    for (x, y) in [(-hl, -hw), (hl, -hw), (hl, hw), (-hl, hw)] {
+        poly.add_point(frame.pt(x, y, z))
+            .map_err(|e| format!("slot rect point: {e}"))?;
+    }
+    poly.close().map_err(|e| format!("slot rect close: {e}"))?;
+    poly.wire().map_err(|e| format!("slot rect wire: {e}"))
+}
+
+fn build_rounded_slot_wire(
+    frame: &SlotFrame,
+    hl: f64,
+    hw: f64,
+    z: f64,
+) -> Result<martensite_tkbrep::topods::Wire, String> {
+    let half_straight = (hl - hw).max(0.0);
+    let z_dir = Direction3::new(frame.z[0], frame.z[1], frame.z[2]).map_err(|e| e.to_string())?;
+    if half_straight <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
+        return build_circle_slot_wire(frame, z_dir, hw, z);
+    }
+    build_stadium_slot_wire(frame, z_dir, half_straight, hw, z)
+}
+
+fn build_circle_slot_wire(
+    frame: &SlotFrame,
+    z_dir: Direction3,
+    hw: f64,
+    z: f64,
+) -> Result<martensite_tkbrep::topods::Wire, String> {
+    let ax = Axis2::new(frame.pt(0.0, 0.0, z), z_dir).map_err(|e| e.to_string())?;
+    let circ = Circle3::new(ax, hw).map_err(|e| e.to_string())?;
+    let edge = BRepBuilderAPIMakeEdge::from_circ(circ)
+        .map_err(|e| format!("slot circle edge: {e}"))?
+        .edge()
+        .map_err(|e| format!("slot circle edge: {e}"))?;
+    BRepBuilderAPIMakeWire::from_edge(&edge)
+        .map_err(|e| format!("slot circle wire: {e}"))?
+        .wire()
+        .map_err(|e| format!("slot circle wire: {e}"))
+}
+
+fn build_stadium_slot_wire(
+    frame: &SlotFrame,
+    z_dir: Direction3,
+    hs: f64,
+    hw: f64,
+    z: f64,
+) -> Result<martensite_tkbrep::topods::Wire, String> {
+    let (p_bl, p_br) = (frame.pt(-hs, -hw, z), frame.pt(hs, -hw, z));
+    let (p_tr, p_tl) = (frame.pt(hs, hw, z), frame.pt(-hs, hw, z));
+    let (c_r, c_l) = (frame.pt(hs, 0.0, z), frame.pt(-hs, 0.0, z));
+    let edges = [
+        make_line_edge(p_bl, p_br, "slot bottom edge")?,
+        make_arc_edge(c_r, z_dir, hw, (p_br, p_tr), "slot right arc")?,
+        make_line_edge(p_tr, p_tl, "slot top edge")?,
+        make_arc_edge(c_l, z_dir, hw, (p_tl, p_bl), "slot left arc")?,
+    ];
+    wire_from_edges(&edges)
+}
+
+fn wire_from_edges(
+    edges: &[martensite_tkbrep::topods::Edge],
+) -> Result<martensite_tkbrep::topods::Wire, String> {
+    let mut wire = BRepBuilderAPIMakeWire::new();
+    for edge in edges {
+        wire.add_edge(edge)
+            .map_err(|e| format!("slot stadium wire: {e}"))?;
+    }
+    wire.wire().map_err(|e| format!("slot stadium wire: {e}"))
+}
+
+fn make_line_edge(
+    a: Point3,
+    b: Point3,
+    label: &str,
+) -> Result<martensite_tkbrep::topods::Edge, String> {
+    BRepBuilderAPIMakeEdge::from_points(a, b)
+        .map_err(|e| format!("{label}: {e}"))?
+        .edge()
+        .map_err(|e| format!("{label}: {e}"))
+}
+
+fn make_arc_edge(
+    center: Point3,
+    z_dir: Direction3,
+    radius: f64,
+    (p0, p1): (Point3, Point3),
+    label: &str,
+) -> Result<martensite_tkbrep::topods::Edge, String> {
+    let ax = Axis2::new(center, z_dir).map_err(|e| e.to_string())?;
+    let circ = Circle3::new(ax, radius).map_err(|e| e.to_string())?;
+    BRepBuilderAPIMakeEdge::from_circ_points(circ, p0, p1)
+        .map_err(|e| format!("{label}: {e}"))?
+        .edge()
+        .map_err(|e| format!("{label}: {e}"))
 }
 
 fn name_shape_faces(

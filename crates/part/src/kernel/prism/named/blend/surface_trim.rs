@@ -83,9 +83,22 @@ impl NamedSolid {
         feature: FeatureId,
         shape: Shape,
     ) -> Result<NamedSolid, String> {
+        let p = self.preserved_trim_body(history, document, feature, shape)?;
+        let topo =
+            BlendNamedTopology::from_trimmed_shell_preserving_body(p)?.inherit_splits_from(self);
+        Ok(NamedSolid::Derived(Box::new(topo)))
+    }
+
+    fn preserved_trim_body<'a>(
+        &self,
+        history: &'a DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+        shape: Shape,
+    ) -> Result<PreservedDerivedBody<'a>, String> {
         let primary_body = self.body_reference_key(history, document)?.to_vec();
         let deleted = self.prior_non_body_keys(history, document, &primary_body)?;
-        let p = PreservedDerivedBody {
+        Ok(PreservedDerivedBody {
             history,
             document,
             feature,
@@ -93,10 +106,7 @@ impl NamedSolid {
             deleted,
             shape,
             resolution: self.derived_resolution(),
-        };
-        let topo =
-            BlendNamedTopology::from_trimmed_shell_preserving_body(p)?.inherit_splits_from(self);
-        Ok(NamedSolid::Derived(Box::new(topo)))
+        })
     }
 
     fn derived_resolution(&self) -> Option<PrismResolution> {
@@ -266,23 +276,33 @@ fn partition_split_faces(
 ) -> Result<(Vec<Shape>, Vec<Shape>, f64, f64), String> {
     let (mut pos, mut neg, mut pos_a, mut neg_a) = (Vec::new(), Vec::new(), 0.0, 0.0);
     for face in split_faces {
-        let (area, com) = face_area_and_center(&face)?;
-        if area <= crate::tolerances::SINGULARITY_TOL {
-            continue;
-        }
-        let off = signed_plane_offset(com, tool.plane_origin, tool.plane_normal);
-        if off > 0.0 {
-            pos_a += area;
-            pos.push(face);
-        } else if off < 0.0 {
-            neg_a += area;
-            neg.push(face);
-        } else {
-            return Err("surface trim: split face centroid lies on the cutting plane".into());
+        if let Some((is_pos, area)) = classify_trim_face(&face, tool)? {
+            let (bucket, sum) = if is_pos {
+                (&mut pos, &mut pos_a)
+            } else {
+                (&mut neg, &mut neg_a)
+            };
+            *sum += area;
+            bucket.push(face);
         }
     }
     require_both_sides(&pos, &neg)?;
     Ok((pos, neg, pos_a, neg_a))
+}
+
+fn classify_trim_face(face: &Shape, tool: &BuiltTrimTool) -> Result<Option<(bool, f64)>, String> {
+    let (area, com) = face_area_and_center(face)?;
+    if area <= crate::tolerances::SINGULARITY_TOL {
+        return Ok(None);
+    }
+    let off = signed_plane_offset(com, tool.plane_origin, tool.plane_normal);
+    if off > 0.0 {
+        Ok(Some((true, area)))
+    } else if off < 0.0 {
+        Ok(Some((false, area)))
+    } else {
+        Err("surface trim: split face centroid lies on the cutting plane".into())
+    }
 }
 
 fn require_both_sides(pos: &[Shape], neg: &[Shape]) -> Result<(), String> {

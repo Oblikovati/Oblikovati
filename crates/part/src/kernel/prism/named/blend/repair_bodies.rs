@@ -45,24 +45,37 @@ impl NamedSolid {
         feature: FeatureId,
         shape: Shape,
     ) -> Result<NamedSolid, String> {
+        let preserved = self.preserved_repair_body(history, document, feature, shape)?;
+        let topology = BlendNamedTopology::from_repair_shape_preserving_body(preserved)?
+            .inherit_splits_from(self);
+        Ok(NamedSolid::Derived(Box::new(topology)))
+    }
+
+    fn preserved_repair_body<'a>(
+        &self,
+        history: &'a DocumentEditHistory,
+        document: DocumentGuid,
+        feature: FeatureId,
+        shape: Shape,
+    ) -> Result<PreservedDerivedBody<'a>, String> {
         let primary_body = self.body_reference_key(history, document)?.to_vec();
         let deleted = self.prior_non_body_keys(history, document, &primary_body)?;
-        let resolution = match self {
-            Self::Prism(body) => body.certification.as_ref().map(|c| c.resolution),
-            Self::Derived(body) => body.resolution(),
-        };
-        let preserved = PreservedDerivedBody {
+        Ok(PreservedDerivedBody {
             history,
             document,
             feature,
             primary_body,
             deleted,
             shape,
-            resolution,
-        };
-        let topology = BlendNamedTopology::from_repair_shape_preserving_body(preserved)?
-            .inherit_splits_from(self);
-        Ok(NamedSolid::Derived(Box::new(topology)))
+            resolution: self.repair_resolution(),
+        })
+    }
+
+    fn repair_resolution(&self) -> Option<PrismResolution> {
+        match self {
+            Self::Prism(body) => body.certification.as_ref().map(|c| c.resolution),
+            Self::Derived(body) => body.resolution(),
+        }
     }
 
     /// Run exact B-rep manifold orientation diagnostics (`Find Errors`) on this body.

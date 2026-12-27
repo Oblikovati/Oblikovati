@@ -6,8 +6,9 @@ use martensite_tkbo::{bop_algo::Operation, brep_algo_api::BRepAlgoAPIBooleanOper
 use martensite_tkbrep::{topexp, toptools::IndexedMapOfShape};
 use martensite_tkernel::ncollection::List;
 use martensite_tkg3d::top_abs::ShapeEnum;
-use martensite_tkgeombase::gprop::GProps;
-use martensite_tktopalgo::brep_gprop::BRepGProp;
+
+mod validate;
+use validate::{extract_boolean_solid, validate_result_faces};
 
 pub(crate) struct BooleanTool {
     pub shape: Shape,
@@ -70,6 +71,29 @@ struct CheckedBooleanOutput {
     next_face_volumes: std::sync::Arc<incremental_check::FaceVolumeCache>,
 }
 
+impl<'a> BooleanCandidateSpec<'a> {
+    fn basic(
+        input: BlendInputTopology<'a>,
+        history: &'a DocumentEditHistory,
+        document: DocumentGuid,
+        tools: Vec<BooleanTool>,
+        kind: PrismBoolean,
+        operation: &'a str,
+    ) -> Self {
+        Self {
+            input,
+            history,
+            document,
+            tools,
+            kind,
+            operation,
+            cached_before: None,
+            cached_face_volumes: None,
+            allow_split: false,
+        }
+    }
+}
+
 pub(super) fn build_boolean_candidate(
     input: BlendInputTopology<'_>,
     history: &DocumentEditHistory,
@@ -78,18 +102,8 @@ pub(super) fn build_boolean_candidate(
     kind: PrismBoolean,
     operation: &str,
 ) -> Result<BlendCandidate, BooleanFailure> {
-    build_boolean_candidate_with_properties(BooleanCandidateSpec {
-        input,
-        history,
-        document,
-        tools,
-        kind,
-        operation,
-        cached_before: None,
-        cached_face_volumes: None,
-        allow_split: false,
-    })
-    .map(|(candidate, _)| candidate)
+    let spec = BooleanCandidateSpec::basic(input, history, document, tools, kind, operation);
+    build_boolean_candidate_with_properties(spec).map(|(candidate, _)| candidate)
 }
 
 struct PreparedBooleanTarget {
@@ -106,9 +120,11 @@ pub(super) fn build_boolean_candidate_with_properties(
     let (boolean, checked) = run_checked_boolean(&spec, &prep)?;
     let records = collect_boolean_history(&boolean, prep.copied, spec.tools)?;
     let after = checked.after.clone();
-    let scope = spec.history.evaluation_scope();
-    let ctx = (spec.document, scope, spec.allow_split);
-    let candidate = assemble_boolean_candidate(spec.input, ctx, (checked, records));
+    let candidate = assemble_boolean_candidate(
+        spec.input,
+        (spec.history, spec.document, spec.allow_split),
+        (checked, records),
+    );
     Ok((candidate, after))
 }
 
@@ -140,19 +156,27 @@ fn run_checked_boolean(
     let op = spec.operation;
     let boolean = performed_boolean(&prep.target, &spec.tools, spec.kind)
         .map_err(|e| format!("{op}: expected completed Boolean operation: {e}"))?;
-    let checked = checked_boolean(CheckedBooleanInput {
+    let checked = checked_boolean(checked_boolean_input(spec, prep, &boolean))?;
+    Ok((boolean, checked))
+}
+
+fn checked_boolean_input<'a>(
+    spec: &'a BooleanCandidateSpec<'a>,
+    prep: &'a PreparedBooleanTarget,
+    boolean: &'a BRepAlgoAPIBooleanOperation,
+) -> CheckedBooleanInput<'a> {
+    CheckedBooleanInput {
         target: &prep.target,
         target_snapshot: &prep.snapshot,
-        boolean: &boolean,
+        boolean,
         resolution: spec.input.resolution,
         tools: &spec.tools,
         kind: spec.kind,
-        operation: op,
+        operation: spec.operation,
         cached_before: spec.cached_before,
         remapped_face_volumes: prep.remapped.as_ref(),
         allow_split: spec.allow_split,
-    })?;
-    Ok((boolean, checked))
+    }
 }
 
 fn collect_boolean_history(
@@ -169,24 +193,14 @@ fn collect_boolean_history(
 
 fn assemble_boolean_candidate(
     input: BlendInputTopology<'_>,
-    ctx: (DocumentGuid, crate::history::EvaluationScope, bool),
-    (checked, history): (CheckedBooleanOutput, Vec<BlendHistoryRecord>),
+    (history, document, allow_split): (&DocumentEditHistory, DocumentGuid, bool),
+    (checked, records): (CheckedBooleanOutput, Vec<BlendHistoryRecord>),
 ) -> BlendCandidate {
-    BlendCandidate {
-        resolution: input.resolution,
-        achieved_tolerance: Some(checked.achieved_tolerance),
-        shape: checked.shape,
-        history,
-        source_bodies: input.source_bodies,
-        body_parent: input.body_parent,
-        primary_body: input.primary_body,
-        inherited_deleted: input.inherited_deleted,
-        inherited_splits: input.inherited_splits,
-        document: ctx.0,
-        scope: ctx.1,
-        cached_properties: Some(cached_props(checked.after, checked.next_face_volumes)),
-        allow_split: ctx.2,
-    }
+    let achieved = Some(checked.achieved_tolerance);
+    let mut cand = input.into_candidate(history, document, checked.shape, records, achieved);
+    cand.cached_properties = Some(cached_props(checked.after, checked.next_face_volumes));
+    cand.allow_split = allow_split;
+    cand
 }
 
 fn cached_props(
@@ -205,22 +219,25 @@ fn performed_boolean(
     kind: PrismBoolean,
 ) -> Result<BRepAlgoAPIBooleanOperation, martensite_tkernel::standard::Failure> {
     let mut boolean = BRepAlgoAPIBooleanOperation::new();
-    let mut arguments = List::default();
+    let (mut arguments, mut tools) = (List::default(), List::default());
     arguments.append(target.clone());
-    let mut tools = List::default();
-    for tool in tool_shapes {
-        tools.append(tool.shape.clone());
+    for t in tool_shapes {
+        tools.append(t.shape.clone());
     }
     boolean.set_arguments(&arguments);
     boolean.set_tools(&tools);
     boolean.set_run_parallel(crate::kernel::checked_shape::kernel_parallel_enabled());
-    boolean.set_operation(match kind {
+    boolean.set_operation(boolean_op(kind));
+    boolean.build()?;
+    Ok(boolean)
+}
+
+fn boolean_op(kind: PrismBoolean) -> Operation {
+    match kind {
         PrismBoolean::Cut => Operation::Cut,
         PrismBoolean::Join => Operation::Fuse,
         PrismBoolean::Intersect => Operation::Common,
-    });
-    boolean.build()?;
-    Ok(boolean)
+    }
 }
 
 fn checked_boolean(input: CheckedBooleanInput<'_>) -> Result<CheckedBooleanOutput, BooleanFailure> {
@@ -340,120 +357,6 @@ fn is_touching_unchanged_cut(before: f64, after: f64, kind: PrismBoolean) -> boo
         && (after - before).abs() <= crate::tolerances::DIRECTION_TOL * before.max(1.)
 }
 
-fn validate_result_faces(target: &Shape, result: &Shape, operation: &str) -> Result<(), String> {
-    let faces = entities(result, ShapeEnum::Face)?;
-    if faces.is_empty() {
-        return Err(format!(
-            "{operation} result faces []: expected nonempty solid boundaries"
-        ));
-    }
-    let mut unchanged = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(target, ShapeEnum::Face, &mut unchanged)
-        .map_err(|error| format!("map target faces: {error}"))?;
-    for face in faces {
-        if unchanged.find_index(&face) > 0 {
-            continue;
-        }
-        let mut properties = GProps::new();
-        BRepGProp::surface_properties(&face, &mut properties, false, false)
-            .map_err(|error| format!("{operation} result face: expected analytic area: {error}"))?;
-        let area = properties.mass();
-        let loops = entities(&face, ShapeEnum::Wire)?.len();
-        if !area.is_finite() || area <= 0. || loops == 0 {
-            return Err(format!(
-                "{operation} result face area {area}, loops {loops}: expected positive finite area and closed loops"
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn extract_boolean_solid(
-    target: &Shape,
-    result: &Shape,
-    allow_split: bool,
-    operation: &str,
-) -> Result<Shape, String> {
-    let solids = entities(result, ShapeEnum::Solid)?;
-    check_boolean_solid_count(target, solids.len(), allow_split, operation)?;
-    verify_all_entities_in_solids(result, &solids, operation)?;
-    if solids.len() > 1 {
-        validate_split_lump_volumes(&solids, operation)?;
-    }
-    match <[Shape; 1]>::try_from(solids) {
-        Ok([single]) => Ok(single),
-        Err(_) => Ok(result.clone()),
-    }
-}
-
-fn check_boolean_solid_count(
-    target: &Shape,
-    count: usize,
-    allows_split: bool,
-    operation: &str,
-) -> Result<(), String> {
-    if allows_split && count >= 1 {
-        return Ok(());
-    }
-    let max_solids = entities(target, ShapeEnum::Solid)?.len().max(1);
-    if !allows_split && count >= 1 && count <= max_solids {
-        return Ok(());
-    }
-    let expected = if allows_split {
-        "expected at least one solid".to_owned()
-    } else if max_solids == 1 {
-        "expected exactly one".to_owned()
-    } else {
-        format!("expected 1..={max_solids}")
-    };
-    Err(format!("{operation} result has {count} solids: {expected}"))
-}
-
-fn validate_split_lump_volumes(solids: &[Shape], operation: &str) -> Result<(), String> {
-    for (index, solid) in solids.iter().enumerate() {
-        let label = format!("{operation} split solid {}", index + 1);
-        let props = crate::kernel::checked_shape::analytic_properties(solid, &label)
-            .map_err(|error| error.to_string())?;
-        if !props.volume.is_finite() || props.volume <= 0.0 {
-            return Err(format!(
-                "{label} volume {}: expected positive finite volume",
-                props.volume
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn verify_all_entities_in_solids(
-    result: &Shape,
-    solids: &[Shape],
-    operation: &str,
-) -> Result<(), String> {
-    for kind in [ShapeEnum::Face, ShapeEnum::Edge, ShapeEnum::Vertex] {
-        let mut all = IndexedMapOfShape::default();
-        topexp::map_shapes_of_type(result, kind, &mut all).map_err(|error| error.to_string())?;
-        let mut retained = IndexedMapOfShape::default();
-        for solid in solids {
-            topexp::map_shapes_of_type(solid, kind, &mut retained)
-                .map_err(|error| error.to_string())?;
-        }
-        if !maps_match(&all, &retained) {
-            return Err(format!(
-                "{operation} result {kind:?}: expected all result entities in result solids"
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn maps_match(all: &IndexedMapOfShape, retained: &IndexedMapOfShape) -> bool {
-    all.extent() == retained.extent()
-        && (1..=all.extent()).all(|index| {
-            all.find_key(index)
-                .map(|item| retained.find_index(item) > 0)
-                .unwrap_or(false)
-        })
-}
 pub(super) fn entities(shape: &Shape, kind: ShapeEnum) -> Result<Vec<Shape>, String> {
     let mut map = IndexedMapOfShape::default();
     topexp::map_shapes_of_type(shape, kind, &mut map).map_err(|error| error.to_string())?;
@@ -473,23 +376,24 @@ fn boolean_history(
 ) -> Result<Vec<BlendHistoryRecord>, String> {
     sources
         .into_iter()
-        .map(|(name, source)| {
-            Ok(BlendHistoryRecord {
-                generated: boolean
-                    .generated(&source)
-                    .map_err(|error| error.to_string())?,
-                modified: boolean
-                    .modified(&source)
-                    .map_err(|error| error.to_string())?,
-                deleted: boolean
-                    .is_deleted(&source)
-                    .map_err(|error| error.to_string())?,
-                source,
-                name,
-                transient,
-            })
-        })
+        .map(|(name, source)| boolean_history_record(boolean, name, source, transient))
         .collect()
+}
+
+fn boolean_history_record(
+    boolean: &BRepAlgoAPIBooleanOperation,
+    name: Vec<u8>,
+    source: Shape,
+    transient: bool,
+) -> Result<BlendHistoryRecord, String> {
+    Ok(BlendHistoryRecord {
+        generated: boolean.generated(&source).map_err(|e| e.to_string())?,
+        modified: boolean.modified(&source).map_err(|e| e.to_string())?,
+        deleted: boolean.is_deleted(&source).map_err(|e| e.to_string())?,
+        source,
+        name,
+        transient,
+    })
 }
 
 #[cfg(test)]

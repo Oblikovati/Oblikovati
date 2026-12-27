@@ -8,22 +8,16 @@ use martensite_tkbrep::{
     topods::{self, Builder, Face, Shape, Solid},
     toptools::IndexedMapOfShape,
 };
-use martensite_tkfillet::{brep_fillet_api::BRepFilletAPIMakeFillet, chfi3d::FilletShape};
 use martensite_tkg3d::{
     adaptor3d::{Adaptor3dCurve, Adaptor3dSurface},
     top_abs::{Orientation, ShapeEnum},
 };
-use martensite_tkmath::{
-    bnd::BoundingBox3,
-    geom_abs::SurfaceType,
-    gp::{Axis2, Direction3, Point3},
-};
-use martensite_tkprim::brep_prim_api::BRepPrimAPIMakeCylinder;
-use martensite_tktopalgo::{
-    brep_bnd_lib::BRepBndLib,
-    brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform},
-};
+use martensite_tkmath::{geom_abs::SurfaceType, gp::Point3};
+use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform};
 use std::collections::{BTreeSet, VecDeque};
+
+mod blend;
+pub(super) use blend::try_coaxial_rounded_cylinder_blend;
 
 impl NamedSolid {
     /// Expand a seed face to all edge-adjacent G1 tangent-continuous faces of matching curvature class.
@@ -35,49 +29,63 @@ impl NamedSolid {
         seed_face: &[u8],
     ) -> Result<Vec<Vec<u8>>, String> {
         let keys = self.face_reference_keys(history, document)?;
-        let Some(seed_idx) = keys.iter().position(|key| key.as_slice() == seed_face) else {
-            return Err("thicken face chain: expected a live named face on the target body".into());
-        };
+        let seed_idx = keys
+            .iter()
+            .position(|key| key.as_slice() == seed_face)
+            .ok_or("thicken face chain: expected a live named face on the target body")?;
         let faces: Vec<Shape> = keys
             .iter()
-            .map(|key| self.native_face(history, document, key).cloned())
+            .map(|k| self.native_face(history, document, k).cloned())
             .collect::<Result<_, _>>()?;
-        let seed_curved = is_curved_face(&faces[seed_idx])?;
-        let face_edges: Vec<Vec<Shape>> = faces
-            .iter()
-            .map(|face| collect_shapes(face, ShapeEnum::Edge))
-            .collect::<Result<_, _>>()?;
-
-        let mut visited = BTreeSet::new();
-        let mut queue = VecDeque::new();
-        visited.insert(seed_idx);
-        queue.push_back(seed_idx);
-
-        while let Some(current) = queue.pop_front() {
-            for (other, other_edges) in face_edges.iter().enumerate() {
-                if visited.contains(&other) || is_curved_face(&faces[other])? != seed_curved {
-                    continue;
-                }
-                let Some(shared_edge) = face_edges[current]
-                    .iter()
-                    .find(|edge| other_edges.iter().any(|candidate| edge.is_same(candidate)))
-                else {
-                    continue;
-                };
-                if faces_tangent_at_edge(&faces[current], &faces[other], shared_edge)? {
-                    visited.insert(other);
-                    queue.push_back(other);
-                }
-            }
-        }
-        let mut ordered = vec![keys[seed_idx].clone()];
-        for idx in visited {
-            if idx != seed_idx {
-                ordered.push(keys[idx].clone());
-            }
-        }
-        Ok(ordered)
+        let visited = bfs_tangent_faces(&faces, seed_idx)?;
+        Ok(ordered_chain_keys(&keys, seed_idx, visited))
     }
+}
+
+fn bfs_tangent_faces(faces: &[Shape], seed_idx: usize) -> Result<BTreeSet<usize>, String> {
+    let seed_curved = is_curved_face(&faces[seed_idx])?;
+    let face_edges: Vec<Vec<Shape>> = faces
+        .iter()
+        .map(|face| collect_shapes(face, ShapeEnum::Edge))
+        .collect::<Result<_, _>>()?;
+    let (mut visited, mut queue) = (BTreeSet::from([seed_idx]), VecDeque::from([seed_idx]));
+    while let Some(current) = queue.pop_front() {
+        for other in 0..faces.len() {
+            if should_visit_tangent(faces, &face_edges, (current, other, seed_curved), &visited)? {
+                visited.insert(other);
+                queue.push_back(other);
+            }
+        }
+    }
+    Ok(visited)
+}
+
+fn should_visit_tangent(
+    faces: &[Shape],
+    face_edges: &[Vec<Shape>],
+    (current, other, seed_curved): (usize, usize, bool),
+    visited: &BTreeSet<usize>,
+) -> Result<bool, String> {
+    if visited.contains(&other) || is_curved_face(&faces[other])? != seed_curved {
+        return Ok(false);
+    }
+    let Some(shared) = face_edges[current]
+        .iter()
+        .find(|e| face_edges[other].iter().any(|c| e.is_same(c)))
+    else {
+        return Ok(false);
+    };
+    faces_tangent_at_edge(&faces[current], &faces[other], shared)
+}
+
+fn ordered_chain_keys(keys: &[Vec<u8>], seed_idx: usize, visited: BTreeSet<usize>) -> Vec<Vec<u8>> {
+    let mut ordered = vec![keys[seed_idx].clone()];
+    for idx in visited {
+        if idx != seed_idx {
+            ordered.push(keys[idx].clone());
+        }
+    }
+    ordered
 }
 
 pub(super) fn planar_outward_normal(face: &Shape) -> Result<Option<[f64; 3]>, String> {
@@ -138,211 +146,80 @@ fn faces_tangent_at_edge(face_a: &Shape, face_b: &Shape, edge: &Shape) -> Result
 }
 
 fn face_normal_near(face: &Shape, point: Point3) -> Result<Option<[f64; 3]>, String> {
-    let native: Face = topods::face(face).map_err(|cause| cause.to_string())?;
-    let adaptor =
-        BRepAdaptorSurface::with_face(&native, false).map_err(|cause| cause.to_string())?;
-    let kind = adaptor.get_type().map_err(|cause| cause.to_string())?;
-    let raw = match kind {
-        SurfaceType::Plane => *adaptor
-            .plane()
-            .map_err(|cause| cause.to_string())?
-            .position()
-            .direction()
-            .coordinates(),
-        SurfaceType::Cylinder => {
-            let cyl = adaptor.cylinder().map_err(|cause| cause.to_string())?;
-            let axis_loc = *cyl.position().location().coordinates();
-            let axis_dir = *cyl.position().direction().coordinates();
-            let rel = [
-                point.x() - axis_loc[0],
-                point.y() - axis_loc[1],
-                point.z() - axis_loc[2],
-            ];
-            let along = rel[0] * axis_dir[0] + rel[1] * axis_dir[1] + rel[2] * axis_dir[2];
-            let Some(unit) = normalize([
-                rel[0] - along * axis_dir[0],
-                rel[1] - along * axis_dir[1],
-                rel[2] - along * axis_dir[2],
-            ]) else {
-                return Ok(None);
-            };
-            unit
-        }
-        SurfaceType::Torus => {
-            let torus = adaptor.torus().map_err(|cause| cause.to_string())?;
-            let center = *torus.position().location().coordinates();
-            let axis = *torus.position().direction().coordinates();
-            let major = torus.major_radius();
-            let rel = [
-                point.x() - center[0],
-                point.y() - center[1],
-                point.z() - center[2],
-            ];
-            let along = rel[0] * axis[0] + rel[1] * axis[1] + rel[2] * axis[2];
-            let Some(r_unit) = normalize([
-                rel[0] - along * axis[0],
-                rel[1] - along * axis[1],
-                rel[2] - along * axis[2],
-            ]) else {
-                return Ok(None);
-            };
-            let tube_center = [
-                center[0] + r_unit[0] * major,
-                center[1] + r_unit[1] * major,
-                center[2] + r_unit[2] * major,
-            ];
-            let Some(unit) = normalize([
-                point.x() - tube_center[0],
-                point.y() - tube_center[1],
-                point.z() - tube_center[2],
-            ]) else {
-                return Ok(None);
-            };
-            unit
-        }
-        SurfaceType::Sphere => {
-            let sphere = adaptor.sphere().map_err(|cause| cause.to_string())?;
-            let center = *sphere.location().coordinates();
-            let Some(unit) = normalize([
-                point.x() - center[0],
-                point.y() - center[1],
-                point.z() - center[2],
-            ]) else {
-                return Ok(None);
-            };
-            unit
-        }
-        _ => return Ok(None),
+    let native: Face = topods::face(face).map_err(|c| c.to_string())?;
+    let adaptor = BRepAdaptorSurface::with_face(&native, false).map_err(|c| c.to_string())?;
+    match adaptor.get_type().map_err(|c| c.to_string())? {
+        SurfaceType::Plane => Ok(Some(
+            *adaptor
+                .plane()
+                .map_err(|c| c.to_string())?
+                .position()
+                .direction()
+                .coordinates(),
+        )),
+        SurfaceType::Cylinder => cylinder_normal_near(&adaptor, point),
+        SurfaceType::Torus => torus_normal_near(&adaptor, point),
+        SurfaceType::Sphere => sphere_normal_near(&adaptor, point),
+        _ => Ok(None),
+    }
+}
+
+fn cylinder_normal_near(
+    adaptor: &BRepAdaptorSurface,
+    point: Point3,
+) -> Result<Option<[f64; 3]>, String> {
+    let cyl = adaptor.cylinder().map_err(|c| c.to_string())?;
+    let loc = *cyl.position().location().coordinates();
+    let dir = *cyl.position().direction().coordinates();
+    Ok(radial_unit([point.x(), point.y(), point.z()], loc, dir))
+}
+
+fn torus_normal_near(
+    adaptor: &BRepAdaptorSurface,
+    point: Point3,
+) -> Result<Option<[f64; 3]>, String> {
+    let torus = adaptor.torus().map_err(|c| c.to_string())?;
+    let center = *torus.position().location().coordinates();
+    let axis = *torus.position().direction().coordinates();
+    let pt = [point.x(), point.y(), point.z()];
+    let Some(r_unit) = radial_unit(pt, center, axis) else {
+        return Ok(None);
     };
-    Ok(Some(raw))
+    let major = torus.major_radius();
+    let tube = [0, 1, 2].map(|i| center[i] + r_unit[i] * major);
+    Ok(normalize([
+        pt[0] - tube[0],
+        pt[1] - tube[1],
+        pt[2] - tube[2],
+    ]))
+}
+
+fn sphere_normal_near(
+    adaptor: &BRepAdaptorSurface,
+    point: Point3,
+) -> Result<Option<[f64; 3]>, String> {
+    let sphere = adaptor.sphere().map_err(|c| c.to_string())?;
+    let c = *sphere.location().coordinates();
+    Ok(normalize([
+        point.x() - c[0],
+        point.y() - c[1],
+        point.z() - c[2],
+    ]))
+}
+
+fn radial_unit(pt: [f64; 3], loc: [f64; 3], dir: [f64; 3]) -> Option<[f64; 3]> {
+    let rel = [pt[0] - loc[0], pt[1] - loc[1], pt[2] - loc[2]];
+    let along = rel[0] * dir[0] + rel[1] * dir[1] + rel[2] * dir[2];
+    normalize([
+        rel[0] - along * dir[0],
+        rel[1] - along * dir[1],
+        rel[2] - along * dir[2],
+    ])
 }
 
 fn normalize(v: [f64; 3]) -> Option<[f64; 3]> {
     let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
     (len > crate::tolerances::SINGULARITY_TOL).then(|| [v[0] / len, v[1] / len, v[2] / len])
-}
-
-/// Exact analytic offset for a coaxial rounded cylinder (Cylinder + tangent Torus fillet)
-/// when Automatic Blending thickens the curved chain, avoiding BOP sliver seams during meshing.
-pub(super) fn try_coaxial_rounded_cylinder_blend(
-    body_shape: &Shape,
-    selected_faces: &[Shape],
-    signed_offset: f64,
-) -> Result<Option<Shape>, String> {
-    if selected_faces.len() != 2 || !signed_offset.is_finite() || signed_offset == 0.0 {
-        return Ok(None);
-    }
-    let mut cylinder = None;
-    let mut torus = None;
-    for face in selected_faces {
-        let native = topods::face(face).map_err(|cause| cause.to_string())?;
-        let adaptor =
-            BRepAdaptorSurface::with_face(&native, false).map_err(|cause| cause.to_string())?;
-        match adaptor.get_type().map_err(|cause| cause.to_string())? {
-            SurfaceType::Cylinder => {
-                cylinder = Some(adaptor.cylinder().map_err(|cause| cause.to_string())?);
-            }
-            SurfaceType::Torus => {
-                torus = Some(adaptor.torus().map_err(|cause| cause.to_string())?);
-            }
-            _ => return Ok(None),
-        }
-    }
-    let (Some(cyl), Some(tor)) = (cylinder, torus) else {
-        return Ok(None);
-    };
-    let cyl_loc = *cyl.position().location().coordinates();
-    let cyl_dir = *cyl.position().direction().coordinates();
-    let tor_loc = *tor.position().location().coordinates();
-    let tor_dir = *tor.position().direction().coordinates();
-    if (cyl_dir[0] * tor_dir[0] + cyl_dir[1] * tor_dir[1] + cyl_dir[2] * tor_dir[2]).abs() < 0.999 {
-        return Ok(None);
-    }
-    let new_radius = cyl.radius() + signed_offset;
-    let new_fillet = tor.minor_radius() + signed_offset;
-    if new_radius <= crate::tolerances::COARSE_SOLVER_TOL
-        || new_fillet <= crate::tolerances::COARSE_SOLVER_TOL
-        || new_fillet >= new_radius - crate::tolerances::COARSE_SOLVER_TOL
-    {
-        return Ok(None);
-    }
-    // Compute axial extent of the source body along `cyl_dir`.
-    let mut bbox = BoundingBox3::default();
-    BRepBndLib::add_optimal(body_shape, &mut bbox, false, false)
-        .map_err(|cause| cause.to_string())?;
-    let [xmin, ymin, zmin, xmax, ymax, zmax] = bbox.get().map_err(|cause| cause.to_string())?;
-    let mut t_min = f64::INFINITY;
-    let mut t_max = f64::NEG_INFINITY;
-    for &x in &[xmin, xmax] {
-        for &y in &[ymin, ymax] {
-            for &z in &[zmin, zmax] {
-                let t = (x - cyl_loc[0]) * cyl_dir[0]
-                    + (y - cyl_loc[1]) * cyl_dir[1]
-                    + (z - cyl_loc[2]) * cyl_dir[2];
-                t_min = t_min.min(t);
-                t_max = t_max.max(t);
-            }
-        }
-    }
-    let tor_t = (tor_loc[0] - cyl_loc[0]) * cyl_dir[0]
-        + (tor_loc[1] - cyl_loc[1]) * cyl_dir[1]
-        + (tor_loc[2] - cyl_loc[2]) * cyl_dir[2];
-    let fillet_at_top = tor_t >= 0.5 * (t_min + t_max);
-    let (base_t, height) = if fillet_at_top {
-        (t_min, (t_max - t_min) + signed_offset)
-    } else {
-        (t_min - signed_offset, (t_max - t_min) + signed_offset)
-    };
-    if height <= new_fillet + crate::tolerances::COARSE_SOLVER_TOL {
-        return Ok(None);
-    }
-    let origin = Point3::new(
-        cyl_loc[0] + cyl_dir[0] * base_t,
-        cyl_loc[1] + cyl_dir[1] * base_t,
-        cyl_loc[2] + cyl_dir[2] * base_t,
-    );
-    let dir = Direction3::new(cyl_dir[0], cyl_dir[1], cyl_dir[2]).map_err(|e| e.to_string())?;
-    let axis = Axis2::new(origin, dir).map_err(|e| e.to_string())?;
-    let mut cyl_maker = BRepPrimAPIMakeCylinder::with_axes(axis, new_radius, height);
-    let cyl_shape = cyl_maker.shape().map_err(|e| e.to_string())?.clone();
-    let target_t = if fillet_at_top {
-        base_t + height
-    } else {
-        base_t
-    };
-    let edges = collect_shapes(&cyl_shape, ShapeEnum::Edge)?;
-    let fillet_edge = edges.into_iter().find(|edge| {
-        let Ok(native) = topods::edge(edge) else {
-            return false;
-        };
-        let Ok(curve) = BRepAdaptorCurve::with_edge(&native) else {
-            return false;
-        };
-        let Ok(first) = curve.first_parameter() else {
-            return false;
-        };
-        let Ok(last) = curve.last_parameter() else {
-            return false;
-        };
-        let Ok(pt) = curve.value(0.5 * (first + last)) else {
-            return false;
-        };
-        let t = (pt.x() - cyl_loc[0]) * cyl_dir[0]
-            + (pt.y() - cyl_loc[1]) * cyl_dir[1]
-            + (pt.z() - cyl_loc[2]) * cyl_dir[2];
-        (t - target_t).abs() < 1.0e-4
-    });
-    let Some(edge_shape) = fillet_edge else {
-        return Ok(None);
-    };
-    let native_edge = topods::edge(&edge_shape).map_err(|e| e.to_string())?;
-    let mut fillet = BRepFilletAPIMakeFillet::new(&cyl_shape, FilletShape::Rational)
-        .map_err(|e| e.to_string())?;
-    fillet
-        .add_with_radius(new_fillet, &native_edge)
-        .map_err(|e| e.to_string())?;
-    let result = fillet.shape().map_err(|e| e.to_string())?.clone();
-    Ok(Some(result))
 }
 
 pub(super) fn ensure_positive_solid(shape: Shape, label: &str) -> Result<Shape, String> {

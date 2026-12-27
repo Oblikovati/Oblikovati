@@ -12,6 +12,26 @@ pub(super) struct SectionBodyTarget<'a> {
     pub(super) achieved: Option<PrismAchievedTolerance>,
 }
 
+impl<'a> SectionBodyTarget<'a> {
+    pub(super) fn new(
+        (history, document, feature): (&'a DocumentEditHistory, DocumentGuid, FeatureId),
+        body: Vec<u8>,
+        shape: Shape,
+        resolution: PrismResolution,
+        achieved: Option<PrismAchievedTolerance>,
+    ) -> Self {
+        Self {
+            history,
+            document,
+            feature,
+            body,
+            shape,
+            resolution,
+            achieved,
+        }
+    }
+}
+
 pub(super) fn empty_blend_data(shape: Shape, body: Vec<u8>) -> BlendNamedData {
     BlendNamedData {
         resolution: None,
@@ -101,14 +121,19 @@ pub(super) fn bind_section_body(
         .encoded_keys(target.history, target.document)?
         .map(<[u8]>::to_vec)
         .collect();
-    let mut data = empty_blend_data(target.shape, target.body);
-    data.resolution = Some(target.resolution);
-    data.achieved_tolerance = target.achieved;
-    data.live = live;
+    let data = build_section_data(target, live);
     Ok(BlendNamedTopology {
         data: std::sync::Arc::new(data),
         bindings,
     })
+}
+
+fn build_section_data(target: SectionBodyTarget<'_>, live: Vec<Vec<u8>>) -> BlendNamedData {
+    let mut data = empty_blend_data(target.shape, target.body);
+    data.resolution = Some(target.resolution);
+    data.achieved_tolerance = target.achieved;
+    data.live = live;
+    data
 }
 
 pub(super) fn incident_names(
@@ -120,10 +145,7 @@ pub(super) fn incident_names(
     parents: &[(Vec<u8>, Shape)],
 ) -> Result<Vec<(Vec<u8>, Shape)>, String> {
     let incidence = history_index::UpperIncidenceIndex::build(parents, kind)?;
-    let checked = parents
-        .iter()
-        .map(|(n, _)| CheckedParent::new(n))
-        .collect::<Result<Vec<_>, _>>()?;
+    let checked = checked_parents(parents)?;
     let ctx = (document, feature, reference_kind);
     let mut names = shapes(solid, kind)?
         .into_iter()
@@ -132,6 +154,10 @@ pub(super) fn incident_names(
     disambiguate_incident_names(ctx, &mut names)?;
     require_unique(&names)?;
     Ok(names)
+}
+
+fn checked_parents(parents: &[(Vec<u8>, Shape)]) -> Result<Vec<CheckedParent<'_>>, String> {
+    parents.iter().map(|(n, _)| CheckedParent::new(n)).collect()
 }
 
 fn name_incident_entity(
@@ -190,21 +216,30 @@ fn ordinal_incident_name(
     base_name: &[u8],
     ordinal: usize,
 ) -> Result<Vec<u8>, String> {
-    let tag = crate::identity::SemanticReferenceName::new(
-        doc,
-        feat.0,
-        kind,
-        "incidence",
-        "ordinal",
-        &[ordinal as u64],
-    )?
-    .encode()?;
+    let tag = ordinal_tag(doc, feat, kind, ordinal)?;
     DerivedReferenceName::new(
         doc,
         feat.0,
         kind,
         "incidence-ordinal",
         &[base_name.to_vec(), tag],
+    )?
+    .encode()
+}
+
+fn ordinal_tag(
+    doc: DocumentGuid,
+    feat: FeatureId,
+    kind: u32,
+    ordinal: usize,
+) -> Result<Vec<u8>, String> {
+    crate::identity::SemanticReferenceName::new(
+        doc,
+        feat.0,
+        kind,
+        "incidence",
+        "ordinal",
+        &[ordinal as u64],
     )?
     .encode()
 }

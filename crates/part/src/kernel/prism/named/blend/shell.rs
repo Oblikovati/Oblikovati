@@ -8,6 +8,8 @@ use martensite_tkmath::geom_abs::JoinType;
 use martensite_tkoffset::brep_offset::{BRepOffsetMakeOffset, MakeOffsetOptions};
 use std::collections::BTreeSet;
 
+mod history;
+
 pub(super) fn uniform_inside_shell(thickness: f64) -> ResolvedShell {
     ResolvedShell {
         thickness,
@@ -65,37 +67,41 @@ pub(super) fn build_shell_v2_candidate(
         .ok_or("shell input: expected a certified source resolution")?
         .validate()?;
     let (body, sources) = input.copy_body_and_sources("shell input")?;
-    let offset_tol = resolution.sew.min(resolution.maximum_tolerance * 0.5);
-    let join = match resolved.options.shell_type {
-        ShellType::Sharp => JoinType::Intersection,
-        ShellType::Rounded => JoinType::Arc,
-    };
-    let options = MakeOffsetOptions {
-        join,
-        thickening: false,
-        ..MakeOffsetOptions::default()
-    };
-
-    let faces = ShellFaces {
-        sources: &sources,
-        openings,
-        overrides: &resolved.face_thicknesses,
-    };
-    let wall = resolved.thickness;
-    let (shape, records) = match resolved.direction {
-        ShellDirection::Inside => {
-            run_single_shell(&body, &faces, (wall, -1.0), offset_tol, options)?
-        }
-        ShellDirection::Outside => {
-            run_single_shell(&body, &faces, (wall, 1.0), offset_tol, options)?
-        }
-        ShellDirection::Both => run_both_shell(&body, &faces, wall, offset_tol, options)?,
-    };
-
+    let (shape, records) = run_shell_direction(&body, &sources, openings, resolved, resolution)?;
     let achieved = super::tolerances::check_budget(&body, &shape, Some(resolution), "shell")?;
     let mut candidate = input.into_candidate(history, document, shape, records, Some(achieved));
     candidate.resolution = Some(resolution);
     Ok(candidate)
+}
+
+fn run_shell_direction(
+    body: &Shape,
+    sources: &[(Vec<u8>, Shape)],
+    openings: &[Vec<u8>],
+    resolved: &ResolvedShell,
+    resolution: PrismResolution,
+) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
+    let tol = resolution.sew.min(resolution.maximum_tolerance * 0.5);
+    let opts = shell_offset_options(resolved.options.shell_type);
+    let faces = ShellFaces::new(sources, openings, &resolved.face_thicknesses);
+    let wall = resolved.thickness;
+    match resolved.direction {
+        ShellDirection::Inside => run_single_shell(body, &faces, (wall, -1.0), tol, opts),
+        ShellDirection::Outside => run_single_shell(body, &faces, (wall, 1.0), tol, opts),
+        ShellDirection::Both => run_both_shell(body, &faces, wall, tol, opts),
+    }
+}
+
+fn shell_offset_options(shell_type: ShellType) -> MakeOffsetOptions {
+    let join = match shell_type {
+        ShellType::Sharp => JoinType::Intersection,
+        ShellType::Rounded => JoinType::Arc,
+    };
+    MakeOffsetOptions {
+        join,
+        thickening: false,
+        ..MakeOffsetOptions::default()
+    }
 }
 
 /// The faces that a shell opens, and the retained faces with their own thickness.
@@ -105,7 +111,19 @@ struct ShellFaces<'a> {
     overrides: &'a [(Vec<u8>, f64)],
 }
 
-impl ShellFaces<'_> {
+impl<'a> ShellFaces<'a> {
+    fn new(
+        sources: &'a [(Vec<u8>, Shape)],
+        openings: &'a [Vec<u8>],
+        overrides: &'a [(Vec<u8>, f64)],
+    ) -> Self {
+        Self {
+            sources,
+            openings,
+            overrides,
+        }
+    }
+
     fn source(&self, key: &[u8]) -> Result<Face, String> {
         face_of(unique_source_face(self.sources, key)?)
     }
@@ -166,7 +184,7 @@ fn run_both_shell(
     outer.initialize(inner.shape(), thickness, offset_tol, options);
     apply_outer_shell_faces(&mut outer, &inner, faces)?;
     let shape = thick_solid(&mut outer, thickness)?;
-    let records = composed_offset_history(&mut inner, &mut outer, faces.sources)?;
+    let records = history::composed_offset_history(&mut inner, &mut outer, faces.sources)?;
     Ok((shape, records))
 }
 
@@ -282,111 +300,6 @@ fn shape_list_vec(
     >,
 ) -> Result<Vec<Shape>, String> {
     Ok(list.map_err(|c| c.to_string())?.iter().cloned().collect())
-}
-
-fn composed_offset_history(
-    first: &mut BRepOffsetMakeOffset,
-    second: &mut BRepOffsetMakeOffset,
-    sources: &[(Vec<u8>, Shape)],
-) -> Result<Vec<BlendHistoryRecord>, String> {
-    let mut records = Vec::with_capacity(sources.len());
-    for (name, source) in sources {
-        let mid_mod: Vec<Shape> = first
-            .modified(source)
-            .map_err(|cause| cause.to_string())?
-            .iter()
-            .cloned()
-            .collect();
-        let mid_gen: Vec<Shape> = first
-            .generated(source)
-            .map_err(|cause| cause.to_string())?
-            .iter()
-            .cloned()
-            .collect();
-        let first_deleted = first
-            .is_deleted(source)
-            .map_err(|cause| cause.to_string())?;
-        let mut intermediates: Vec<Shape> = Vec::new();
-        for shape in mid_mod.iter().chain(&mid_gen) {
-            push_unique_shape(&mut intermediates, shape);
-        }
-        if intermediates.is_empty() {
-            let first_faces = first.offset_faces_from_shapes();
-            if first_faces.has_image(source) {
-                for shape in first_faces.last_image(source) {
-                    push_unique_shape(&mut intermediates, &shape);
-                }
-            }
-        }
-        if intermediates.is_empty() {
-            let first_edges = first.offset_edges_from_shapes();
-            if first_edges.has_image(source) {
-                for shape in first_edges.last_image(source) {
-                    push_unique_shape(&mut intermediates, &shape);
-                }
-            }
-        }
-        if intermediates.is_empty() && !first_deleted {
-            intermediates.push(source.clone());
-        }
-        let source_type = source.shape_type().ok();
-        let mut generated = Vec::new();
-        let mut modified = Vec::new();
-        let mut any_deleted = first_deleted;
-        for item in &intermediates {
-            let second_gen: Vec<Shape> = second
-                .generated(item)
-                .map_err(|cause| cause.to_string())?
-                .iter()
-                .cloned()
-                .collect();
-            let second_mod: Vec<Shape> = second
-                .modified(item)
-                .map_err(|cause| cause.to_string())?
-                .iter()
-                .cloned()
-                .collect();
-            let second_del = second.is_deleted(item).map_err(|cause| cause.to_string())?;
-            if second_del {
-                any_deleted = true;
-            }
-            for shape in &second_gen {
-                push_unique_shape(&mut generated, shape);
-            }
-            let same_kind = source_type.is_some() && item.shape_type().ok() == source_type;
-            if same_kind {
-                if !second_mod.is_empty() {
-                    for shape in &second_mod {
-                        push_unique_shape(&mut modified, shape);
-                    }
-                } else if !second_del {
-                    push_unique_shape(&mut modified, item);
-                }
-            } else if !second_mod.is_empty() {
-                for shape in &second_mod {
-                    push_unique_shape(&mut generated, shape);
-                }
-            } else if !second_del {
-                push_unique_shape(&mut generated, item);
-            }
-        }
-        let deleted = any_deleted && generated.is_empty() && modified.is_empty();
-        records.push(BlendHistoryRecord {
-            name: name.clone(),
-            source: source.clone(),
-            generated,
-            modified,
-            deleted,
-            transient: false,
-        });
-    }
-    Ok(records)
-}
-
-fn push_unique_shape(out: &mut Vec<Shape>, candidate: &Shape) {
-    if !out.iter().any(|existing| existing.is_same(candidate)) {
-        out.push(candidate.clone());
-    }
 }
 
 fn validate_shell_inputs(

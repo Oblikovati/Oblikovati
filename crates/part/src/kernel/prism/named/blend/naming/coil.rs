@@ -19,15 +19,8 @@ impl BlendNamedTopology {
             SemanticReferenceName::new(document, feature.0, 4, "coil", "body", &[sketch_id])?
                 .encode()?;
         let faces = name_coil_faces(document, feature, sketch_id, cand.faces)?;
-        let target = SectionBodyTarget {
-            history,
-            document,
-            feature,
-            body,
-            shape: cand.shape,
-            resolution: cand.resolution,
-            achieved,
-        };
+        let ctx = (history, document, feature);
+        let target = SectionBodyTarget::new(ctx, body, cand.shape, cand.resolution, achieved);
         bind_named_faces_section_body(target, faces)
     }
 }
