@@ -120,11 +120,8 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         let mut input = def
             .resolve(&snapshot.parameters)
             .map_err(PartFeatureFailure::HoleInput)?;
-        self.attach_termination_plane(
-            &mut input.termination_work_plane,
-            input.termination_surface.as_ref(),
-            "hole",
-        )?;
+        let surf = input.termination_surface.as_ref();
+        self.attach_termination_plane(&mut input.termination_work_plane, surf, "hole")?;
         let target =
             PlanarFaceTarget::new(feature, def.body_source(), def.body(), def.face(), "hole ");
         self.evaluate_planar_face_cut(backend, target, |b, before| {
@@ -142,11 +139,8 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         let mut input = def
             .resolve(&snapshot.parameters)
             .map_err(PartFeatureFailure::HoleInput)?;
-        self.attach_termination_plane(
-            &mut input.termination_work_plane,
-            input.termination_surface.as_ref(),
-            "slot",
-        )?;
+        let surf = input.termination_surface.as_ref();
+        self.attach_termination_plane(&mut input.termination_work_plane, surf, "slot")?;
         let target =
             PlanarFaceTarget::new(feature, def.body_source(), def.body(), def.face(), "slot ");
         self.evaluate_planar_face_cut(backend, target, |b, before| {

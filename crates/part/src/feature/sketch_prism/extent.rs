@@ -198,16 +198,19 @@ impl SketchPrismExtent {
         let [s, e] = self
             .references()
             .map(|r| r.map(|p| plane_offset(sketch, p, resolver)).transpose());
-        let (start, end) = (s?.unwrap_or(0.), e?.unwrap_or(0.));
-        let depth = (end - start).abs();
-        if !depth.is_finite() || depth == 0. {
-            let msg = format!(
-                "extent planes at offsets {start:?} and {end:?}: expected distinct finite bounds"
-            );
-            return Err(SketchPrismCause::Definition(msg));
-        }
-        Ok((start.min(end), depth))
+        require_extent_span(s?.unwrap_or(0.), e?.unwrap_or(0.))
     }
+}
+
+fn require_extent_span(start: f64, end: f64) -> Result<(f64, f64), SketchPrismCause> {
+    let depth = (end - start).abs();
+    if !depth.is_finite() || depth == 0. {
+        let msg = format!(
+            "extent planes at offsets {start:?} and {end:?}: expected distinct finite bounds"
+        );
+        return Err(SketchPrismCause::Definition(msg));
+    }
+    Ok((start.min(end), depth))
 }
 
 fn same_opt_condition(a: &Option<ExtrudeEndCondition>, b: &Option<ExtrudeEndCondition>) -> bool {

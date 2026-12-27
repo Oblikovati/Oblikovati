@@ -38,18 +38,22 @@ pub struct ChamferPartialSpec {
 impl ChamferPartialSpec {
     /// Validate partial chamfer lengths against the edge span.
     pub fn validate(&self) -> Result<(), String> {
-        if !self.edge_length_cm.is_finite() || self.edge_length_cm <= 0.0 {
-            return Err("chamfer partial edge length: expected a finite positive value".into());
-        }
-        if !self.to_start_cm.is_finite() || self.to_start_cm < 0.0 {
-            return Err("chamfer partial To Start: expected a non-negative length".into());
-        }
-        if !self.to_end_cm.is_finite() || self.to_end_cm < 0.0 {
-            return Err("chamfer partial To End: expected a non-negative length".into());
-        }
-        if !self.chamfer_length_cm.is_finite() || self.chamfer_length_cm <= 0.0 {
-            return Err("chamfer partial length: expected a positive length".into());
-        }
+        require_positive(
+            self.edge_length_cm,
+            "chamfer partial edge length: expected a finite positive value",
+        )?;
+        require_non_neg(
+            self.to_start_cm,
+            "chamfer partial To Start: expected a non-negative length",
+        )?;
+        require_non_neg(
+            self.to_end_cm,
+            "chamfer partial To End: expected a non-negative length",
+        )?;
+        require_positive(
+            self.chamfer_length_cm,
+            "chamfer partial length: expected a positive length",
+        )?;
         let sum = self.to_start_cm + self.chamfer_length_cm + self.to_end_cm;
         if sum > self.edge_length_cm + 1e-4 {
             return Err(format!(
@@ -59,6 +63,18 @@ impl ChamferPartialSpec {
         }
         Ok(())
     }
+}
+
+fn require_positive(value: f64, msg: &str) -> Result<(), String> {
+    (value.is_finite() && value > 0.0)
+        .then_some(())
+        .ok_or_else(|| msg.into())
+}
+
+fn require_non_neg(value: f64, msg: &str) -> Result<(), String> {
+    (value.is_finite() && value >= 0.0)
+        .then_some(())
+        .ok_or_else(|| msg.into())
 }
 
 /// Authored v2 Chamfer options; `Default` produces a byte-identical v1 equal-distance recipe.
@@ -123,14 +139,7 @@ impl ChamferOptions {
     pub fn validate(&self) -> Result<(), String> {
         match self.mode {
             ChamferMode::EqualDistance => {}
-            ChamferMode::DistanceAndAngle => {
-                if !self.angle_deg.is_finite() || self.angle_deg <= 0.0 || self.angle_deg >= 90.0 {
-                    return Err(format!(
-                        "chamfer angle {}: expected finite angle in (0, 90) degrees",
-                        self.angle_deg
-                    ));
-                }
-            }
+            ChamferMode::DistanceAndAngle => validate_chamfer_angle(self.angle_deg)?,
             ChamferMode::TwoDistances => {
                 let d2 = self
                     .distance2
@@ -150,6 +159,15 @@ impl ChamferOptions {
             reads.keys.insert(FeatureReadKey::Parameter(id));
         }
     }
+}
+
+fn validate_chamfer_angle(angle_deg: f64) -> Result<(), String> {
+    if !angle_deg.is_finite() || angle_deg <= 0.0 || angle_deg >= 90.0 {
+        return Err(format!(
+            "chamfer angle {angle_deg}: expected finite angle in (0, 90) degrees"
+        ));
+    }
+    Ok(())
 }
 
 /// Resolved numeric Chamfer inputs handed to the Martensite backend.

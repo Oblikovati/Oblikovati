@@ -107,7 +107,7 @@ impl SketchPrismDefinition {
         let tapers = self.taper_angles(snapshot)?;
         let thin = self.resolve_thin_feature(snapshot)?;
         let plane = sketch.plane;
-        Ok(self.build_resolved_prism(sketch, plane, [0., 0., 1.], tapers, None, thin))
+        Ok(self.build_resolved_prism(sketch, plane, [0., 0., 1.], (tapers, None, thin)))
     }
 
     fn resolve_current_sketch<'a>(
@@ -125,7 +125,7 @@ impl SketchPrismDefinition {
         let tapers = self.swept_tapers(self.taper_angles(snapshot)?);
         let neutral = tapers::neutral_distance(profile, depth, tapers);
         let thin = self.resolve_thin_feature(snapshot)?;
-        Ok(self.build_resolved_prism(sketch, start, disp, tapers, neutral, thin))
+        Ok(self.build_resolved_prism(sketch, start, disp, (tapers, neutral, thin)))
     }
 
     fn build_resolved_prism<'a>(
@@ -133,9 +133,7 @@ impl SketchPrismDefinition {
         sketch: ResolvedDocumentSketch<'a>,
         sweep_start: SketchPlane,
         displacement: [f64; 3],
-        tapers: [f64; 2],
-        neutral: Option<f64>,
-        thin_feature: Option<ResolvedThinFeature>,
+        (tapers, neutral, thin_feature): ([f64; 2], Option<f64>, Option<ResolvedThinFeature>),
     ) -> ResolvedSketchPrism<'a> {
         ResolvedSketchPrism {
             sketch,
@@ -173,9 +171,9 @@ impl SketchPrismDefinition {
             Some(SketchPrismExtent::DistanceFromPlane { from }) => {
                 extent::plane_offset(plane, from, resolver).map_err(|c| self.decline(c))?
             }
-            Some(extent) => {
+            Some(ext) => {
                 let (o, s) =
-                    self.resolve_bounded_extent(snapshot, plane, resolver, &mut target, extent)?;
+                    self.resolve_bounded_extent((snapshot, plane), resolver, &mut target, ext)?;
                 return Ok(([o, s], -o));
             }
             None => 0.,
@@ -188,8 +186,7 @@ impl SketchPrismDefinition {
 
     fn resolve_bounded_extent(
         &self,
-        snapshot: &DocumentSnapshot,
-        plane: SketchPlane,
+        (snapshot, plane): (&DocumentSnapshot, SketchPlane),
         resolver: &impl WorkPlaneResolver,
         target: &mut dyn FnMut(SketchPlane, ThroughAllDirection) -> Result<(f64, f64), String>,
         extent: &SketchPrismExtent,
@@ -197,26 +194,23 @@ impl SketchPrismDefinition {
         match extent {
             SketchPrismExtent::Directional { first, second } => self
                 .resolve_directional_planar_span(
-                    snapshot,
-                    plane,
+                    (snapshot, plane),
                     resolver,
                     target,
-                    first,
-                    second.as_ref(),
+                    (first, second.as_ref()),
                 ),
             other => other
                 .span(plane, resolver, target)
                 .map_err(|c| self.decline(c)),
         }
     }
+
     fn resolve_directional_planar_span(
         &self,
-        snapshot: &DocumentSnapshot,
-        plane: SketchPlane,
+        (snapshot, plane): (&DocumentSnapshot, SketchPlane),
         resolver: &impl WorkPlaneResolver,
         target: &mut dyn FnMut(SketchPlane, ThroughAllDirection) -> Result<(f64, f64), String>,
-        first: &ExtrudeEndCondition,
-        second: Option<&ExtrudeEndCondition>,
+        (first, second): (&ExtrudeEndCondition, Option<&ExtrudeEndCondition>),
     ) -> Result<(f64, f64), SketchPrismError> {
         let sign1 = if self.direction == SketchPrismDirection::Negative {
             -1.0
@@ -255,22 +249,29 @@ impl SketchPrismDefinition {
         z2: f64,
         single_direction: bool,
     ) -> Result<(f64, f64), SketchPrismError> {
+        let tol = crate::tolerances::SINGULARITY_TOL;
         if single_direction && self.taper.is_some() {
-            if !z1.is_finite() || z1.abs() < crate::tolerances::SINGULARITY_TOL {
-                return Err(self.decline(SketchPrismCause::Definition(format!(
-                    "directional extent offset {z1:?}: expected nonzero finite bound"
-                ))));
-            }
-            return Ok((0.0, z1));
+            return self.check_directional_bound(
+                z1.is_finite() && z1.abs() >= tol,
+                (0.0, z1),
+                || format!("directional extent offset {z1:?}: expected nonzero finite bound"),
+            );
         }
         let (lo, hi) = (z1.min(z2), z1.max(z2));
         let span = hi - lo;
-        if !span.is_finite() || span <= crate::tolerances::SINGULARITY_TOL {
-            return Err(self.decline(SketchPrismCause::Definition(format!(
-                "directional extent offsets {z1:?} and {z2:?}: expected distinct finite bounds"
-            ))));
-        }
-        Ok((lo, span))
+        self.check_directional_bound(span.is_finite() && span > tol, (lo, span), || {
+            format!("directional extent offsets {z1:?} and {z2:?}: expected distinct finite bounds")
+        })
+    }
+
+    fn check_directional_bound(
+        &self,
+        ok: bool,
+        value: (f64, f64),
+        msg: impl FnOnce() -> String,
+    ) -> Result<(f64, f64), SketchPrismError> {
+        ok.then_some(value)
+            .ok_or_else(|| self.decline(SketchPrismCause::Definition(msg())))
     }
     fn normal_span(
         &self,
@@ -293,6 +294,21 @@ impl SketchPrismDefinition {
         source: DatumLength,
         depth: f64,
     ) -> Result<(f64, f64), SketchPrismError> {
+        let second = self.resolve_second_depth(snapshot, source)?;
+        let span = depth + second;
+        if !span.is_finite() {
+            return Err(self.decline(SketchPrismCause::Definition(format!(
+                "prism depths {depth:?} and {second:?}: expected a finite total span"
+            ))));
+        }
+        Ok((-second, span))
+    }
+
+    fn resolve_second_depth(
+        &self,
+        snapshot: &DocumentSnapshot,
+        source: DatumLength,
+    ) -> Result<f64, SketchPrismError> {
         let second = source.resolve(&snapshot.parameters).map_err(|cause| {
             self.decline(SketchPrismCause::Length {
                 axis: 3,
@@ -301,13 +317,7 @@ impl SketchPrismDefinition {
             })
         })?;
         validation::require_second_depth(second).map_err(|cause| self.decline(cause))?;
-        let span = depth + second;
-        if !span.is_finite() {
-            return Err(self.decline(SketchPrismCause::Definition(format!(
-                "prism depths {depth:?} and {second:?}: expected a finite total span"
-            ))));
-        }
-        Ok((-second, span))
+        Ok(second)
     }
     fn sweep_start(
         &self,

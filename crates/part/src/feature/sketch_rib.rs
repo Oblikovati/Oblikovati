@@ -103,19 +103,7 @@ impl SketchRibDefinition {
         if recipe.profile_curves.is_empty() {
             return Err("rib profile: expected at least one open sketch curve".into());
         }
-        recipe
-            .thickness
-            .validate_source()
-            .map_err(|cause| format!("rib thickness: {cause}"))?;
-        if let Some(depth) = recipe.depth {
-            depth
-                .validate_source()
-                .map_err(|cause| format!("rib depth: {cause}"))?;
-        }
-        recipe
-            .draft
-            .validate_source()
-            .map_err(|cause| format!("rib draft: {cause}"))?;
+        validate_rib_sources(recipe)?;
         let (_, target_feature) = reference_identity(&recipe.target_body, 4, "rib target body")?;
         Ok(Self {
             recipe: recipe.clone(),
@@ -236,20 +224,8 @@ impl SketchRibDefinition {
         let sketch = snapshot
             .require_converged_sketch_with_datums(self.recipe.sketch, datums)
             .map_err(|cause| format!("rib sketch {}: {cause}", self.recipe.sketch.0))?;
-        let (thickness, depth, draft) = self.resolve_scalars(&snapshot.parameters)?;
-        Ok(ResolvedSketchRib {
-            sketch,
-            profile_curves: &self.recipe.profile_curves,
-            thickness,
-            depth,
-            to_next: self.recipe.to_next,
-            direction: self.recipe.direction,
-            flip_direction: self.recipe.flip_direction,
-            thicken_side: self.recipe.thicken_side,
-            extend_profile: self.recipe.extend_profile,
-            draft,
-            thickness_plane: self.recipe.thickness_plane,
-        })
+        let scalars = self.resolve_scalars(&snapshot.parameters)?;
+        Ok(build_resolved_rib(sketch, &self.recipe, scalars))
     }
 
     fn resolve_scalars(
@@ -264,6 +240,42 @@ impl SketchRibDefinition {
             .transpose()?;
         let draft = resolve_rib_draft(self.recipe.draft, params)?;
         Ok((thickness, depth, draft))
+    }
+}
+
+fn validate_rib_sources(recipe: &SketchRibRecipe) -> Result<(), String> {
+    recipe
+        .thickness
+        .validate_source()
+        .map_err(|cause| format!("rib thickness: {cause}"))?;
+    if let Some(depth) = recipe.depth {
+        depth
+            .validate_source()
+            .map_err(|cause| format!("rib depth: {cause}"))?;
+    }
+    recipe
+        .draft
+        .validate_source()
+        .map_err(|cause| format!("rib draft: {cause}"))
+}
+
+fn build_resolved_rib<'a>(
+    sketch: ResolvedDocumentSketch<'a>,
+    recipe: &'a SketchRibRecipe,
+    (thickness, depth, draft): (f64, Option<f64>, f64),
+) -> ResolvedSketchRib<'a> {
+    ResolvedSketchRib {
+        sketch,
+        profile_curves: &recipe.profile_curves,
+        thickness,
+        depth,
+        to_next: recipe.to_next,
+        direction: recipe.direction,
+        flip_direction: recipe.flip_direction,
+        thicken_side: recipe.thicken_side,
+        extend_profile: recipe.extend_profile,
+        draft,
+        thickness_plane: recipe.thickness_plane,
     }
 }
 
