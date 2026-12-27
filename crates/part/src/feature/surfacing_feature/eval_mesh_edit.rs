@@ -25,17 +25,16 @@ pub(super) fn edited_mesh(
     iterations: u32,
     factor: f64,
 ) -> EditedMesh {
-    // A pole or a seam of a surface gives points and triangles that have no size.
+    use SurfacingMeshKind as K;
     let welded = weld_duplicate_vertices(mesh, GEOMETRIC_COINCIDENCE_TOL).map_err(refused)?;
-    let mesh = &welded;
     match kind {
-        SurfacingMeshKind::MeshSmooth => smooth(mesh, iterations, factor),
-        SurfacingMeshKind::MeshReduce => {
-            decimate_mesh_shortest_edge(mesh, (iterations as usize).max(4)).map_err(refused)
+        K::MeshSmooth => smooth(&welded, iterations, factor),
+        K::MeshReduce => {
+            decimate_mesh_shortest_edge(&welded, (iterations as usize).max(4)).map_err(refused)
         }
-        SurfacingMeshKind::MeshHoleFill => fill_holes(mesh, iterations, factor),
-        SurfacingMeshKind::MeshOffset => mesh_offset(mesh, factor).map_err(refused),
-        SurfacingMeshKind::NurbsToMesh | SurfacingMeshKind::FitNurbsFromMesh => {
+        K::MeshHoleFill => fill_holes(&welded, iterations, factor),
+        K::MeshOffset => mesh_offset(&welded, factor).map_err(refused),
+        K::NurbsToMesh | K::FitNurbsFromMesh => {
             Err(refused(format!("{kind:?}: expected a mesh edit")))
         }
     }

@@ -19,6 +19,57 @@ pub struct CvSculptOffset {
     pub delta_uvn: [f64; 3],
 }
 
+fn validate_cv_offset(
+    nu: usize,
+    nv: usize,
+    idx: usize,
+    off: &CvSculptOffset,
+) -> Result<(), PrimarySurfaceError> {
+    if off.u_index >= nu || off.v_index >= nv {
+        let (u, v) = (off.u_index, off.v_index);
+        return Err(PrimarySurfaceError::InvalidInput(format!(
+            "cvSculpt offsets[{idx}] ({u}, {v}): out of bounds for {nu}x{nv} CV grid"
+        )));
+    }
+    if !off.delta_uvn.iter().all(|v| v.is_finite()) {
+        let d = off.delta_uvn;
+        return Err(PrimarySurfaceError::InvalidInput(format!(
+            "cvSculpt offsets[{idx}] deltaUvn {d:?}: expected finite displacements"
+        )));
+    }
+    Ok(())
+}
+
+fn apply_cv_offset(
+    base_surface: &NurbsSurfacePatch,
+    cv_grid: &mut [Vec<[f64; 3]>],
+    idx: usize,
+    off: &CvSculptOffset,
+) -> Result<(), PrimarySurfaceError> {
+    validate_cv_offset(base_surface.poles_u(), base_surface.poles_v(), idx, off)?;
+    let (e_u, e_v, e_n) = local_cv_uvn_frame(base_surface, off.u_index, off.v_index);
+    let du = vec3::scale(e_u, off.delta_uvn[0]);
+    let dv = vec3::scale(e_v, off.delta_uvn[1]);
+    let dn = vec3::scale(e_n, off.delta_uvn[2]);
+    let disp = vec3::add(vec3::add(du, dv), dn);
+    cv_grid[off.u_index][off.v_index] = vec3::add(cv_grid[off.u_index][off.v_index], disp);
+    Ok(())
+}
+
+fn rebuild_sculpted_patch(
+    base: &NurbsSurfacePatch,
+    cv_grid: Vec<Vec<[f64; 3]>>,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    NurbsSurfacePatch::new(
+        base.u_degree,
+        base.v_degree,
+        base.u_knots.clone(),
+        base.v_knots.clone(),
+        cv_grid,
+        base.weights.clone(),
+    )
+}
+
 /// Evaluate `SurfacingOperation::CvSculpt` by displacing each addressed CV in its local UVN frame.
 ///
 /// Example: `let sculpted = eval_cv_sculpt(&base_patch, &offsets)?;`
@@ -26,8 +77,7 @@ pub(super) fn eval_cv_sculpt(
     base_surface: &NurbsSurfacePatch,
     offsets: &[CvSculptOffset],
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let nu = base_surface.poles_u();
-    let nv = base_surface.poles_v();
+    let (nu, nv) = (base_surface.poles_u(), base_surface.poles_v());
     if nu < 2 || nv < 2 {
         return Err(PrimarySurfaceError::InvalidInput(format!(
             "cvSculpt base_surface grid ({nu}x{nv}): expected at least 2x2 CVs"
@@ -35,36 +85,9 @@ pub(super) fn eval_cv_sculpt(
     }
     let mut cv_grid = base_surface.cv_grid.clone();
     for (idx, off) in offsets.iter().enumerate() {
-        if off.u_index >= nu || off.v_index >= nv {
-            return Err(PrimarySurfaceError::InvalidInput(format!(
-                "cvSculpt offsets[{idx}] ({}, {}): out of bounds for {nu}x{nv} CV grid",
-                off.u_index, off.v_index
-            )));
-        }
-        if !off.delta_uvn.iter().all(|v| v.is_finite()) {
-            return Err(PrimarySurfaceError::InvalidInput(format!(
-                "cvSculpt offsets[{idx}] deltaUvn {:?}: expected finite displacements",
-                off.delta_uvn
-            )));
-        }
-        let (e_u, e_v, e_n) = local_cv_uvn_frame(base_surface, off.u_index, off.v_index);
-        let disp = vec3::add(
-            vec3::add(
-                vec3::scale(e_u, off.delta_uvn[0]),
-                vec3::scale(e_v, off.delta_uvn[1]),
-            ),
-            vec3::scale(e_n, off.delta_uvn[2]),
-        );
-        cv_grid[off.u_index][off.v_index] = vec3::add(cv_grid[off.u_index][off.v_index], disp);
+        apply_cv_offset(base_surface, &mut cv_grid, idx, off)?;
     }
-    NurbsSurfacePatch::new(
-        base_surface.u_degree,
-        base_surface.v_degree,
-        base_surface.u_knots.clone(),
-        base_surface.v_knots.clone(),
-        cv_grid,
-        base_surface.weights.clone(),
-    )
+    rebuild_sculpted_patch(base_surface, cv_grid)
 }
 
 /// Compute the Greville abscissa for control vertex `index` in a degree-`degree` knot vector.

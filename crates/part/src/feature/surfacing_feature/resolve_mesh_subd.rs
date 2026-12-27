@@ -114,18 +114,40 @@ pub(super) fn refresh_subd_surface(
     let Some(r) = ctx.first_surf_ref() else {
         return Ok(());
     };
-    if let Some(CurveEditRecipe::FreeformGrid { faces: grid }) = ctx.curve_edit_recipe {
-        let (patch, _) = resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?;
-        (*vertices, *faces) = grid_cage(&patch, *grid)?;
-        return Ok(());
-    }
-    if let Some(cage) = find_upstream_subd_cage(ctx.snapshot, r, ctx.self_id)? {
-        (*vertices, *faces) = cage;
-        return Ok(());
-    }
-    let (patch, _) = resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?;
-    (*vertices, *faces) = patch_to_quad_cage(&patch)?;
+    let cage = if let Some(CurveEditRecipe::FreeformGrid { faces: grid }) = ctx.curve_edit_recipe {
+        grid_cage(
+            &resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?.0,
+            *grid,
+        )?
+    } else if let Some(cage) = find_upstream_subd_cage(ctx.snapshot, r, ctx.self_id)? {
+        cage
+    } else {
+        patch_to_quad_cage(&resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?.0)?
+    };
+    (*vertices, *faces) = cage;
     Ok(())
+}
+
+fn mesh_from_surfacing(
+    snapshot: &DocumentSnapshot,
+    fid: FeatureId,
+    def: &super::SurfacingFeatureDefinition,
+) -> Option<TriangleMesh> {
+    let op = def
+        .resolve_with_snapshot(snapshot, Some(fid))
+        .unwrap_or_else(|_| def.operation().clone());
+    match op {
+        super::SurfacingOperation::MeshSurface {
+            kind,
+            mesh,
+            iterations,
+            factor,
+        } if def.mesh_options().is_some() && is_in_place_mesh(kind) => {
+            edited_mesh(kind, &mesh, iterations, factor).ok()
+        }
+        super::SurfacingOperation::MeshSurface { mesh, .. } => Some(mesh),
+        _ => None,
+    }
 }
 
 fn find_upstream_mesh(
@@ -136,24 +158,8 @@ fn find_upstream_mesh(
     let root = locate_upstream_feature(snapshot, r, before)?.id();
     let features = feature_prefix_slice(snapshot, before);
     let start = features.iter().position(|feature| feature.id() == root)?;
-    // A mesh edit keeps the body of its source, thus the last edit has the mesh of that body.
     let (rec, def) = follow_surfacing_chain(features, start)?;
-    let op = def
-        .resolve_with_snapshot(snapshot, Some(rec.id()))
-        .unwrap_or_else(|_| def.operation().clone());
-    let super::SurfacingOperation::MeshSurface {
-        kind,
-        mesh,
-        iterations,
-        factor,
-    } = op
-    else {
-        return None;
-    };
-    match def.mesh_options().is_some() && is_in_place_mesh(kind) {
-        true => edited_mesh(kind, &mesh, iterations, factor).ok(),
-        false => Some(mesh),
-    }
+    mesh_from_surfacing(snapshot, rec.id(), def)
 }
 
 fn find_upstream_subd_cage(
@@ -203,12 +209,9 @@ fn locate_upstream_feature<'a>(
     else {
         return None;
     };
-    let features = snapshot.work_geometry.features();
-    let end = before
-        .and_then(|s| features.iter().position(|f| f.id() == s))
-        .unwrap_or(features.len());
+    let prefix = feature_prefix_slice(snapshot, before);
     match feature_id {
-        Some(fid) => features[..end].iter().find(|f| f.id() == *fid),
-        None => features[..end].iter().find(|f| f.name() == feature),
+        Some(fid) => prefix.iter().find(|f| f.id() == *fid),
+        None => prefix.iter().find(|f| f.name() == feature),
     }
 }
