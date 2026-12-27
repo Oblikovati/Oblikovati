@@ -149,13 +149,13 @@ fn resolve_offset_term_length(
                 parameter: term.parameter,
                 cause: Box::new(cause),
             })?;
-    if quantity.dimension != Dimension::Length
-        || !quantity.value.is_finite()
-        || quantity.value < 0.0
-    {
+    let valid = quantity.dimension == Dimension::Length
+        && quantity.value.is_finite()
+        && quantity.value >= 0.0;
+    if !valid {
+        let p = term.parameter;
         return Err(offset.invalid(&format!(
-            "parameter {} to be a finite nonnegative length, found {quantity:?}",
-            term.parameter
+            "parameter {p} to be a finite nonnegative length, found {quantity:?}"
         )));
     }
     Ok(quantity.value)

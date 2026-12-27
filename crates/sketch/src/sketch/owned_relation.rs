@@ -243,16 +243,25 @@ impl Sketch2D {
         let owners: std::collections::BTreeSet<_> =
             self.owned_relations.values().copied().collect();
         for owner in owners {
-            if !removed_entities.contains(&owner)
-                && !self.corner_source_is_removed(owner, removed_entities)
-                && let [first, second] = self.owner_corner_points(owner).as_slice()
-                && !self.coincidence_path(*first, *second, removed)
-            {
-                let msg = format!(
-                    "corner owner {owner:?}, removed relations {removed:?}: expected its virtual corners to remain coincident"
-                );
-                return Err(SketchError::Definition(msg));
-            }
+            self.check_owner_corner_connectivity(owner, removed, removed_entities)?;
+        }
+        Ok(())
+    }
+
+    fn check_owner_corner_connectivity(
+        &self,
+        owner: SketchEntityId,
+        removed: &std::collections::BTreeSet<SketchConstraintId>,
+        removed_entities: &[SketchEntityId],
+    ) -> Result<(), SketchError> {
+        if !removed_entities.contains(&owner)
+            && !self.corner_source_is_removed(owner, removed_entities)
+            && let [first, second] = self.owner_corner_points(owner).as_slice()
+            && !self.coincidence_path(*first, *second, removed)
+        {
+            return Err(SketchError::Definition(format!(
+                "corner owner {owner:?}, removed relations {removed:?}: expected its virtual corners to remain coincident"
+            )));
         }
         Ok(())
     }

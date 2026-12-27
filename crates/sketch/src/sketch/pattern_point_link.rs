@@ -72,22 +72,14 @@ impl Sketch2D {
                 recipe.version
             )));
         }
-        let has_radii = recipe
-            .pattern_radius_links
-            .as_ref()
-            .is_some_and(|r| !r.is_empty());
+        let radii = recipe.pattern_radius_links.as_deref();
+        let has_radii = radii.is_some_and(|r| !r.is_empty());
         match (recipe.version, &recipe.pattern_point_links) {
-            (1..=13 | 16..=super::SKETCH_RECIPE_VERSION, None)
-                if recipe.pattern_radius_links.is_none() =>
-            {
-                Ok(())
-            }
+            (1..=13 | 16..=super::SKETCH_RECIPE_VERSION, None) if radii.is_none() => Ok(()),
             (14..=super::SKETCH_RECIPE_VERSION, Some(links)) if !links.is_empty() || has_radii => {
-                self.adopt_pattern_links(links, recipe.pattern_radius_links.as_deref())
+                self.adopt_pattern_links(links, radii)
             }
-            shape => Err(SketchError::Definition(format!(
-                "pattern link recipe {shape:?}: expected no links before version 14 or at least one link in version 14"
-            ))),
+            shape => Err(invalid_pattern_link_recipe(shape)),
         }
     }
 
@@ -104,6 +96,12 @@ impl Sketch2D {
         }
         Ok(())
     }
+}
+
+fn invalid_pattern_link_recipe(shape: (u32, &Option<Vec<SketchPatternPointLink>>)) -> SketchError {
+    SketchError::Definition(format!(
+        "pattern link recipe {shape:?}: expected no links before version 14 or at least one link in version 14"
+    ))
 }
 impl SketchPatternPointLink {
     fn invalid(self, expected: &str) -> SketchError {

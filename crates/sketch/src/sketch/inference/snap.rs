@@ -14,14 +14,23 @@ pub(super) fn propose(
     for endpoint in 0..2 {
         let pos = report.candidate_endpoints[endpoint];
         if let Some(target) = nearest_eligible(sketch, excluded, candidates, pos, policy) {
-            report.points.push(SketchEndpointInference {
-                endpoint,
-                target: target.id,
-            });
-            if constrain {
-                report.candidate_endpoints[endpoint] = target.position;
-            }
+            record_snap(report, endpoint, target, constrain);
         }
+    }
+}
+
+fn record_snap(
+    report: &mut SketchLinePlacementInference,
+    endpoint: usize,
+    target: SketchPoint2D,
+    constrain: bool,
+) {
+    report.points.push(SketchEndpointInference {
+        endpoint,
+        target: target.id,
+    });
+    if constrain {
+        report.candidate_endpoints[endpoint] = target.position;
     }
 }
 
