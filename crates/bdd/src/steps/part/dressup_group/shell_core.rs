@@ -21,7 +21,7 @@ pub(super) fn open_block_cm3(wall_cm: f64) -> f64 {
 }
 
 pub(super) fn open_shell_on_top(world: &mut BddWorld, thickness: &str) {
-    panel::open(world, "Part.Shell", "Shell");
+    panel::open(world, "Modify.Shell", "Shell");
     let top = panel::top_face(world);
     panel::pick_faces(world, "Remove Faces", &[top]);
     panel::enter(world, "Thickness", thickness);

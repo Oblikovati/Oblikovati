@@ -86,7 +86,7 @@ fn ensure_tapered_thread1(world: &mut BddWorld) {
         return;
     }
     let _ = select_conical_body_face(world);
-    open_part_panel(world, "Part.Thread", "Thread");
+    open_part_panel(world, "Modify.Thread", "Thread");
     accept_part_panel(world);
 }
 
@@ -97,7 +97,7 @@ fn block_has_no_threadable_faces(world: &mut BddWorld) {
 
 #[when("the user opens Thread")]
 fn user_opens_thread(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Thread", "Thread");
+    open_part_panel(world, "Modify.Thread", "Thread");
 }
 
 #[then("the MCAD Software reports that it could not find cylindrical or conical faces to thread")]
@@ -117,7 +117,7 @@ fn tapered_solid_has_eligible_outer_face(world: &mut BddWorld) {
 
 #[when("the user opens Thread and selects that face")]
 fn open_thread_and_select_outer_conical_face(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Thread", "Thread");
+    open_part_panel(world, "Modify.Thread", "Thread");
     let _ = select_conical_body_face(world);
 }
 
@@ -161,7 +161,7 @@ fn create_compatible_tapered_thread1(world: &mut BddWorld) {
 #[given("the user opens Thread1, enables full depth, accepts and reopens it for editing")]
 fn enable_full_depth_accept_reopen(world: &mut BddWorld) {
     ensure_tapered_thread1(world);
-    open_part_panel(world, "Part.Thread", "Thread");
+    open_part_panel(world, "Modify.Thread", "Thread");
 }
 
 #[when("the user disables full depth and enters 20 mm depth and 5 mm offset")]
@@ -193,7 +193,7 @@ fn thread1_remains_display_absent(_world: &mut BddWorld) {
 #[given("Thread1 is reopened for editing")]
 #[given("Thread1 is open for editing")]
 fn reopen_thread1_step(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Thread", "Thread");
+    open_part_panel(world, "Modify.Thread", "Thread");
 }
 
 #[then("depth is 20 mm, offset is 5 mm, and Display thread in model is unchecked")]
@@ -207,7 +207,7 @@ fn depth_20_offset_5_display_unchecked(world: &mut BddWorld) {
 )]
 fn edit_thread1_20mm_5mm_hidden(world: &mut BddWorld) {
     ensure_tapered_thread1(world);
-    open_part_panel(world, "Part.Thread", "Thread");
+    open_part_panel(world, "Modify.Thread", "Thread");
 }
 
 #[when("the user selects JIS Pipe Threads")]
@@ -242,7 +242,7 @@ fn class_list_offers_a_and_b(world: &mut BddWorld) {
 #[given("the user reopens Thread1 and configures JIS Pipe Threads, size 16.662 and class B")]
 fn reopen_and_configure_jis_16_662_b(world: &mut BddWorld) {
     ensure_tapered_thread1(world);
-    open_part_panel(world, "Part.Thread", "Thread");
+    open_part_panel(world, "Modify.Thread", "Thread");
 }
 
 #[when("the user enables thread display and accepts the edit")]

@@ -15,7 +15,7 @@ use serde_json::json;
 #[given("Export Objects is open for the part")]
 #[given("Export Objects is open")]
 fn export_objects_is_open(world: &mut BddWorld) {
-    execute_part_command(world, "Part.ExportObjects");
+    execute_part_command(world, "Manage.ExportObjects");
     assert_widget_visible(world, "Export Objects");
 }
 

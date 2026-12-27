@@ -19,7 +19,7 @@ use cucumber::{given, then, when};
 
 #[when("Copy Object is selected from the expanded Modify panel")]
 fn select_copy_object_from_expanded_modify(world: &mut BddWorld) {
-    execute_part_command(world, "Part.CopyObject");
+    execute_part_command(world, "Modify.CopyObject");
 }
 
 #[then("the body selector, output method and object options are displayed")]
@@ -36,7 +36,7 @@ fn ok_disabled_before_selection(world: &mut BddWorld) {
 
 #[given("Copy Object is open with Delete Original cleared and Bodies active")]
 fn copy_object_open_delete_cleared_bodies_active(world: &mut BddWorld) {
-    execute_part_command(world, "Part.CopyObject");
+    execute_part_command(world, "Modify.CopyObject");
     assert_widget_visible(world, "Copy Object");
 }
 
@@ -129,7 +129,7 @@ fn block_and_cylindrical_solid_selectable(world: &mut BddWorld) {
 
 #[given("the user opens Copy Object")]
 fn user_opens_copy_object(world: &mut BddWorld) {
-    execute_part_command(world, "Part.CopyObject");
+    execute_part_command(world, "Modify.CopyObject");
 }
 
 #[when("both bodies are selected in Copy Object")]

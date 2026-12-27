@@ -23,7 +23,7 @@ const NO_APPROXIMATION: &str =
     "the Thicken arguments of the API have no approximation (Oblikovati issue 4432)";
 
 pub(super) fn open_thicken(world: &mut BddWorld) {
-    panel::open(world, "Part.ThickenOffset", TITLE);
+    panel::open(world, "Modify.ThickenOffset", TITLE);
 }
 
 /// Open the panel for the top face of the first body, with a distance and an output.

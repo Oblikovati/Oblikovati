@@ -57,7 +57,7 @@ fn then_assert_one_closed_profile(_world: &mut BddWorld) {
 #[given("a new part document is open for long feature history regression")]
 fn given_given_new_part_for_long_history(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("the user builds a cylinder and applies fifty cuts to the same body")]
@@ -85,7 +85,7 @@ fn then_then_keys_below_byte_limit(_world: &mut BddWorld) {
 #[given("a new part document is open for sketch-edit latency regression")]
 fn given_given_new_part_for_latency(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("the user builds the three-feature piston with cylinder, join, and cut")]

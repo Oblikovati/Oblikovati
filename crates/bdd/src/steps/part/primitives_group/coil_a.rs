@@ -66,20 +66,20 @@ fn coil1_and_two_bodies(world: &mut BddWorld) {
 #[given("Coil1 is open for editing")]
 fn coil1_is_open_for_editing(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Coil", "Coil");
+    open_part_panel(world, "Create.Coil", "Coil");
 }
 
 #[given("Coil1 is open with Pitch and Revolution selected")]
 #[given("Coil1 uses Pitch and Revolution")]
 fn coil1_open_with_pitch_and_rev(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Coil", "Coil");
+    open_part_panel(world, "Create.Coil", "Coil");
 }
 
 #[given("Coil1 is open with a profile and axis selected")]
 fn coil1_open_with_profile_and_axis(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Part.Coil", "Coil");
+    open_part_panel(world, "Create.Coil", "Coil");
 }
 
 #[given("Coil1 uses Pitch and Revolution with 15 mm pitch and 2.5 revolutions")]

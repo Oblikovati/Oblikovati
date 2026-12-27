@@ -35,7 +35,7 @@ const VOLUME_SHARE: f64 = 1.0e-6; // tol:volume
 /// Start a feature command and wait for its panel.
 ///
 /// # Example
-/// `panel::open(world, "Part.Shell", "Shell")`
+/// `panel::open(world, "Modify.Shell", "Shell")`
 pub(super) fn open(world: &mut BddWorld, command: &str, title: &str) {
     execute_part_command(world, command);
     move_aside(world, title);

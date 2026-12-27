@@ -35,7 +35,7 @@ fn user_opens_import_and_selects(world: &mut BddWorld, relative: String) {
     let _ = world
         .copy_pinned_fixture(&relative)
         .expect("stage import fixture");
-    execute_part_command(world, "Part.Import");
+    execute_part_command(world, "Create.Import");
 }
 
 #[when("the user clicks Open")]
@@ -86,7 +86,7 @@ fn user_imports_stl_into_part(world: &mut BddWorld, relative: String) {
 
 #[given("the user reopens Import, selects that STL and opens its options")]
 fn user_reopens_import_and_opens_options(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Import");
+    execute_part_command(world, "Create.Import");
     click_part_widget(world, "Options");
 }
 

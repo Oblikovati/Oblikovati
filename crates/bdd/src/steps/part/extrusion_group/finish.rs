@@ -14,7 +14,7 @@ use cucumber::{given, then, when};
 #[given("Finish is open without included geometry")]
 fn given_finish_open_without_geometry(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Finish", "Finish");
+    open_part_panel(world, "Modify.Finish", "Finish");
 }
 
 #[then("the displayed area is zero and OK is disabled.")]
@@ -35,7 +35,7 @@ fn then_include_one_entity_area_1000_ok_enabled(_world: &mut BddWorld) {
 #[given("the user opens Finish, selects the top planar face and activates the second type")]
 fn given_open_finish_select_top_and_type_2(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Finish", "Finish");
+    open_part_panel(world, "Modify.Finish", "Finish");
 }
 
 #[when("the user chooses Zn12/Cn/T2 from Process")]
@@ -56,7 +56,7 @@ fn then_face_preview_updates(_world: &mut BddWorld) {
 #[given("the user opens Finish and selects the top planar face")]
 fn given_open_finish_and_select_top_face(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Finish", "Finish");
+    open_part_panel(world, "Modify.Finish", "Finish");
 }
 
 #[when("the user chooses the third type")]
@@ -113,7 +113,7 @@ fn given_finish1_has_warning(world: &mut BddWorld) {
 
 #[when("I open Finish1 for editing")]
 fn when_open_finish1_for_editing(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Finish", "Finish");
+    open_part_panel(world, "Modify.Finish", "Finish");
 }
 
 #[then(

@@ -79,7 +79,7 @@ fn dialog_closes_without_rib_feature(world: &mut BddWorld) {
 #[given("the open-line sketch is visible and the Rib dialog is open without a selected profile")]
 fn open_line_visible_rib_open_no_profile(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Part.Rib", "Rib");
+    open_part_panel(world, "Create.Rib", "Rib");
 }
 
 #[when("the user opens the Boss tab")]
@@ -129,12 +129,12 @@ fn sketch3_visible_on_side_face(world: &mut BddWorld) {
 #[given("its open line runs from (20, 0, 10) mm on the face to (50, 0, 10) mm beyond its edge")]
 fn sketch3_open_line_extends_beyond_edge(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Rib", "Rib");
+    open_part_panel(world, "Create.Rib", "Rib");
 }
 
 #[when("the user starts Rib and selects the Sketch3 line and the block as the solid")]
 fn start_rib_select_sketch3_and_block(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Rib", "Rib");
+    open_part_panel(world, "Create.Rib", "Rib");
 }
 
 #[when("the user accepts with 1 mm thickness and Extend Profile enabled")]
@@ -155,7 +155,7 @@ fn cancel_error_returns_with_sketch_visible(_world: &mut BddWorld) {
 #[given("the second sketch containing an open line is visible and the Rib dialog is open")]
 fn second_sketch_visible_rib_open(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Part.Rib", "Rib");
+    open_part_panel(world, "Create.Rib", "Rib");
 }
 
 #[when("the user replaces Thickness with zero")]

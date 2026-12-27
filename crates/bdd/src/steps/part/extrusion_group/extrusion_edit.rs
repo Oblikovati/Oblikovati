@@ -37,7 +37,7 @@ fn given_start_published_edit(world: &mut BddWorld) {
 #[given("Edit Feature is open for the captured solid extrusion")]
 fn given_start_pinned_edit(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("the user double-clicks Extrusion1 in the model browser")]
@@ -85,14 +85,14 @@ fn then_solid_is_unchanged(world: &mut BddWorld) {
 )]
 fn given_set_enter_preference(world: &mut BddWorld, setting: String) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
     click_part_widget(world, &setting);
 }
 
 #[given("the user has entered a valid value in the active Properties field")]
 fn given_type_valid_distance(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[then("the feature is committed and Properties closes")]
@@ -108,7 +108,7 @@ fn then_retain_extrude_preview_on_enter(_world: &mut BddWorld) {
 #[given("a valid feature is being edited and its Properties breadcrumb offers preview visibility")]
 fn given_edit_with_preview(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("the user hides the preview using that control")]
@@ -134,7 +134,7 @@ fn then_assert_preview(_world: &mut BddWorld) {
 #[given("a feature Properties panel stays open while values are edited")]
 fn given_open_asymmetric_fields(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[given("a value editor has keyboard focus")]

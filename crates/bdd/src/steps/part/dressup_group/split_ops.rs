@@ -53,7 +53,7 @@ fn verify_two_bodies_with_solid3(world: &mut BddWorld) {
 
 #[given("Split is in Solid mode")]
 fn split_is_in_solid_mode(world: &mut BddWorld) {
-    panel::open(world, "Part.Split", "Split");
+    panel::open(world, "Modify.Split", "Split");
     expect::widget_checked(world, &["SplitSolid"], true);
 }
 

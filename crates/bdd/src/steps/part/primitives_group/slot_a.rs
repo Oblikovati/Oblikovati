@@ -18,7 +18,7 @@ fn rectangular_solid_has_visible_face(world: &mut BddWorld) {
 
 #[when("the user starts Slot and sets its length to 4 mm and width to 2 mm")]
 fn start_slot_4mm_by_2mm(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Slot", "Slot");
+    open_part_panel(world, "Modify.Slot", "Slot");
 }
 
 #[when("the user clicks the face to place a position")]
@@ -66,13 +66,13 @@ fn validation_indicators_disappear(_world: &mut BddWorld) {
 )]
 fn create_slot1_rounded_4x2x8(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Slot", "Slot");
+    open_part_panel(world, "Modify.Slot", "Slot");
 }
 
 #[given("the user opens Slot1 for editing")]
 fn open_slot1_for_editing(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Slot", "Slot");
+    open_part_panel(world, "Modify.Slot", "Slot");
 }
 
 #[given("rounded ends are selected")]
@@ -174,7 +174,7 @@ fn select_all_center_marks_and_accept(world: &mut BddWorld) {
 
 #[when("the user reopens Slot1")]
 fn reopen_slot1_when(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Slot", "Slot");
+    open_part_panel(world, "Modify.Slot", "Slot");
 }
 
 #[then("Loose fit and the fourth Center Marks icon remain selected")]

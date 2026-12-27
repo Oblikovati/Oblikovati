@@ -14,7 +14,7 @@ use cucumber::{given, then, when};
 #[given("Chamfer is open in equal-distance mode with a valid distance")]
 fn given_chamfer_is_open(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("the user clicks an eligible block edge")]
@@ -50,7 +50,7 @@ fn then_chamfer_cancel_restores_solid(_world: &mut BddWorld) {
 #[given("a committed chamfer is open for editing")]
 fn given_committed_chamfer_is_open(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("the user changes the chamfer distance to 2 mm")]
@@ -86,19 +86,19 @@ fn then_committed_chamfer_is_updated(world: &mut BddWorld) {
 #[given("a valid solid model is open and a feature tool has a viewport selection field active")]
 fn given_fillet_waits_for_edge(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[given("a solid feature tool is requesting model geometry")]
 fn given_fillet_waits_for_edge_2(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[given("its required eligible model entities are available in the viewport")]
 fn given_solid_is_available(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("the user clicks an eligible model entity requested by that field")]
@@ -133,7 +133,7 @@ fn then_fillet_can_commit(_world: &mut BddWorld) {
 #[given("a solid feature tool displays a valid preview after viewport selection")]
 fn given_fillet_preview_is_ready(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("the user confirms the feature")]

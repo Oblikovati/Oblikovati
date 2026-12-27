@@ -28,7 +28,7 @@ fn given_create_default_freeform_box(world: &mut BddWorld) {
     "the user creates and finishes a separate freeform Sphere of radius 60 mm centered at the origin"
 )]
 fn given_create_freeform_sphere_60mm(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformSphere");
+    execute_part_command(world, "Freeform.Sphere");
     select_refs(world, &["origin/plane/xy"]);
     click_part_widget(world, "Radius");
     type_part_text(world, "60 mm");
@@ -40,7 +40,7 @@ fn given_create_freeform_sphere_60mm(world: &mut BddWorld) {
     "the user creates and finishes a separate uncapped freeform Cylinder of radius 50 mm and height 50 mm on XY Plane centered at the origin"
 )]
 fn given_create_uncapped_freeform_cylinder(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformCylinder");
+    execute_part_command(world, "Freeform.Cylinder");
     select_refs(world, &["origin/plane/xy"]);
     click_part_widget(world, "Capped");
     click_part_widget(world, "OK");
@@ -55,7 +55,7 @@ fn given_form3_and_sphere_selectable(world: &mut BddWorld) {
 
 #[given("Sculpt is open with no selections")]
 fn given_sculpt_open_empty(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Sculpt");
+    execute_part_command(world, "Modify.Sculpt");
     assert_widget_visible(world, "Sculpt");
 }
 
@@ -72,7 +72,7 @@ fn then_form3_in_side_selection_and_ok_enabled(world: &mut BddWorld) {
 
 #[given("the user opens Sculpt, selects Form3 and expands the dialog")]
 fn given_open_sculpt_select_form3_expand(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Sculpt");
+    execute_part_command(world, "Modify.Sculpt");
     select_refs(world, &["surface/0"]);
     click_part_widget(world, "More");
 }
@@ -89,7 +89,7 @@ fn then_three_side_choices_displayed(_world: &mut BddWorld) {
 
 #[given("the user opens Sculpt and selects Form3 and the spherical solid")]
 fn given_open_sculpt_select_form3_and_sphere(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Sculpt");
+    execute_part_command(world, "Modify.Sculpt");
     select_refs(world, &["surface/0", "body/1"]);
 }
 

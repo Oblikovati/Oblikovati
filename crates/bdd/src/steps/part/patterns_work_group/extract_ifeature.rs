@@ -16,7 +16,7 @@ use cucumber::{given, then, when};
 
 #[when("Extract iFeature is selected from command search")]
 fn extract_ifeature_selected_from_command_search(world: &mut BddWorld) {
-    execute_part_command(world, "Part.ExtractIFeature");
+    execute_part_command(world, "Manage.ExtractIFeature");
 }
 
 #[then("the Extract iFeature dialog opens in Standard iFeature mode")]
@@ -32,7 +32,7 @@ fn save_disabled_before_features_selected(world: &mut BddWorld) {
 
 #[given("the user opens Extract iFeature and selects Extrusion1")]
 fn open_extract_and_select_extrusion1(world: &mut BddWorld) {
-    execute_part_command(world, "Part.ExtractIFeature");
+    execute_part_command(world, "Manage.ExtractIFeature");
     select_refs(world, &["feature/Extrusion1"]);
 }
 

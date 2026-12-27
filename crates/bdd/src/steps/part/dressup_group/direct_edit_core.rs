@@ -18,7 +18,7 @@ fn part_has_planar_circular_end_face(world: &mut BddWorld) {
 
 #[when("I open Direct Edit")]
 fn open_direct_edit(world: &mut BddWorld) {
-    open_part_panel(world, "Part.DirectEdit", "Direct Edit");
+    open_part_panel(world, "Modify.DirectEdit", "Direct Edit");
 }
 
 #[then("the floating toolbar displays Move, Size, Scale, Rotate, and Delete")]
@@ -39,7 +39,7 @@ fn face_highlighted_and_manipulator_appears(_world: &mut BddWorld) {
 #[given("a planar end face is selected in Direct Edit")]
 fn planar_end_face_selected_in_direct_edit(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.DirectEdit", "Direct Edit");
+    open_part_panel(world, "Modify.DirectEdit", "Direct Edit");
     select_first_body_face(world);
 }
 
@@ -72,7 +72,7 @@ fn corresponding_toolbar_mode_highlighted(world: &mut BddWorld) {
 #[given("Direct Edit is open with no geometry selected")]
 fn direct_edit_open_without_selection(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.DirectEdit", "Direct Edit");
+    open_part_panel(world, "Modify.DirectEdit", "Direct Edit");
 }
 
 #[when("I click its red X")]
@@ -90,7 +90,7 @@ fn floating_toolbar_closes_model_visible(world: &mut BddWorld) {
 #[given("Direct Edit is in Scale mode and the cylindrical solid is selected")]
 fn direct_edit_in_scale_mode_solid_selected(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.DirectEdit", "Direct Edit");
+    open_part_panel(world, "Modify.DirectEdit", "Direct Edit");
 }
 
 #[when("I focus the Uniform factor field and enter 2")]

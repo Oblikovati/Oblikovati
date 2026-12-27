@@ -27,7 +27,7 @@ fn source_sketches_visible(world: &mut BddWorld) {
 #[when("Sweep is clicked")]
 #[when("Sweep is invoked")]
 fn invoke_sweep(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Sweep", "Sweep");
+    open_part_panel(world, "Create.Sweep", "Sweep");
 }
 
 #[then(
@@ -145,7 +145,7 @@ fn valid_twist_enables_accept(world: &mut BddWorld) {
 #[given("Sweep1 is open for editing with its profile and path selected")]
 fn sweep_is_open_for_editing(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Part.Sweep", "Sweep");
+    open_part_panel(world, "Create.Sweep", "Sweep");
 }
 
 #[when("the path is cleared while editing")]

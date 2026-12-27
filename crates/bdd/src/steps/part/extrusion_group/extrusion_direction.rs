@@ -19,7 +19,7 @@ use cucumber::{given, then, when};
 #[given("the rectangle extrusion preview is open at Default direction")]
 fn given_default_direction(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[given(
@@ -117,7 +117,7 @@ fn then_measured_draft_is_ready(world: &mut BddWorld) {
 #[given("the rectangle extrusion preview is open with icon direction controls")]
 fn given_icon_preview(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[given(

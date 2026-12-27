@@ -20,7 +20,7 @@ fn pocket_ifeature_file_is_available(world: &mut BddWorld) {
 
 #[when("Insert iFeature is selected from the 3D Model search result")]
 fn insert_ifeature_selected_from_3d_model_search(world: &mut BddWorld) {
-    execute_part_command(world, "Part.InsertIFeature");
+    execute_part_command(world, "Manage.InsertIFeature");
 }
 
 #[then("an Open dialog filters for reusable-feature files")]
@@ -40,7 +40,7 @@ fn filename_and_preview_are_displayed(world: &mut BddWorld) {
 
 #[given("the user opens Insert iFeature and selects that file")]
 fn user_opens_insert_ifeature_and_selects_file(world: &mut BddWorld) {
-    execute_part_command(world, "Part.InsertIFeature");
+    execute_part_command(world, "Manage.InsertIFeature");
     click_part_widget(world, "Pocket_rectangular_2_fillets");
 }
 

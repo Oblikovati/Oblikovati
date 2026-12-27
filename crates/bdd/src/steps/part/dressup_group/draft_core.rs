@@ -19,7 +19,7 @@ fn verify_shelled_hollow_box(world: &mut BddWorld) {
 #[given("Face Draft is open on the shelled part")]
 fn open_face_draft_on_shelled_part(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Draft", "Face Draft");
+    open_part_panel(world, "Modify.Draft", "Face Draft");
 }
 
 #[when(
@@ -58,7 +58,7 @@ fn verify_rectangular_extruded_block(world: &mut BddWorld) {
 #[given("the user opens the Draft command")]
 fn user_opens_draft_command(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Draft", "Face Draft");
+    open_part_panel(world, "Modify.Draft", "Face Draft");
 }
 
 #[when("I select its top face for Pull Direction and a side face for Faces")]
@@ -90,7 +90,7 @@ fn preview_changes_and_accepting_updates_face(_world: &mut BddWorld) {
 #[given("the user opens the Draft command and selects the second Draft mode")]
 fn open_draft_and_select_fixed_plane(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Draft", "Face Draft");
+    open_part_panel(world, "Modify.Draft", "Face Draft");
 }
 
 #[when("I choose the top face as Fixed Plane and a side face to draft")]
@@ -101,7 +101,7 @@ fn choose_top_face_fixed_plane_and_side_face(world: &mut BddWorld) {
 #[given("the user opens the Draft command and selects the third Draft mode")]
 fn open_draft_and_select_parting_tool(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Draft", "Face Draft");
+    open_part_panel(world, "Modify.Draft", "Face Draft");
 }
 
 #[when("I select a pull direction and an origin work plane as Parting Tool")]
@@ -161,7 +161,7 @@ fn create_relative_parting_tool_draft(world: &mut BddWorld) {
 #[given("the user opens the resulting FaceDraft1 for editing")]
 fn open_resulting_face_draft1(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Draft", "Face Draft");
+    open_part_panel(world, "Modify.Draft", "Face Draft");
 }
 
 #[when("the angle is replaced with zero and OK is clicked")]

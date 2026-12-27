@@ -32,7 +32,7 @@ fn given_part_with_three_cuts_one_side_yz(world: &mut BddWorld) {
 
 #[when("the user opens Mirror, selects the three features and the YZ plane")]
 fn when_mirror_three_features_yz(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Mirror");
+    execute_part_command(world, "Pattern.Mirror");
     mirror_sources(world, "origin/plane/yz", 3);
 }
 
@@ -83,7 +83,7 @@ fn given_part_boss_draft_two_cuts_one_side_yz(world: &mut BddWorld) {
 
 #[when("the user opens Mirror, selects those four features and the YZ plane")]
 fn when_mirror_four_features_yz(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Mirror");
+    execute_part_command(world, "Pattern.Mirror");
     mirror_sources(world, "origin/plane/yz", 4);
 }
 

@@ -15,7 +15,7 @@ use crate::{
 };
 use cucumber::{given, then, when};
 
-pub(super) const COMMAND: &str = "Part.Fillet";
+pub(super) const COMMAND: &str = "Modify.Fillet";
 pub(super) const TITLE: &str = "Fillet";
 /// The camera of a new view sees the upper front edge of a block; Y is up.
 pub(super) const UPPER_FRONT: [f64; 3] = [0.0, 1.0, 1.0];

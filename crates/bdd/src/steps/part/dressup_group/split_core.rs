@@ -14,12 +14,12 @@ use cucumber::{given, then, when};
 #[given("its open sketch line is visible across the solid")]
 fn open_sketch_line_visible(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Split", "Split");
+    open_part_panel(world, "Modify.Split", "Split");
 }
 
 #[when("the user opens Split and enables All Faces")]
 fn open_split_and_enable_all_faces(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Split", "Split");
+    open_part_panel(world, "Modify.Split", "Split");
 }
 
 #[when("the user selects the line as the tool")]
@@ -40,7 +40,7 @@ fn verify_1_curve_and_14_faces(_world: &mut BddWorld) {
 )]
 fn open_split_all_faces_and_select_line(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Part.Split", "Split");
+    open_part_panel(world, "Modify.Split", "Split");
 }
 
 #[when("the user accepts Split")]
@@ -71,7 +71,7 @@ fn verify_reopened_curve_and_14_faces(_world: &mut BddWorld) {
 #[given("the user creates Split1 using the open sketch line with All Faces enabled")]
 fn create_split1_all_faces_step(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Part.Split", "Split");
+    open_part_panel(world, "Modify.Split", "Split");
 }
 
 #[when("the user disables All Faces")]
@@ -102,7 +102,7 @@ fn panel_closes_and_split1_remains(world: &mut BddWorld) {
 #[given("the Split panel is in Faces mode")]
 fn split_panel_in_faces_mode(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    panel::open(world, "Part.Split", "Split");
+    panel::open(world, "Modify.Split", "Split");
     panel::press(world, "SplitFace", "radio button");
     expect::radio_chosen(world, "SplitFace");
 }

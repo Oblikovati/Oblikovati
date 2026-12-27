@@ -22,7 +22,7 @@ fn ff_convert_given_body_properties_start_open_in_3d_model(world: &mut BddWorld)
 
 #[when("the user chooses Convert in Create Freeform")]
 fn ff_convert_when_chooses_convert_in_create_freeform(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformConvert");
+    execute_part_command(world, "Freeform.Convert");
 }
 
 #[then("the dialog requests faces and shows Uniform spacing for Length and Width")]
@@ -38,7 +38,7 @@ fn ff_convert_then_each_direction_shows_4_faces(world: &mut BddWorld) {
 #[given("Convert to Freeform is open without a selected face")]
 #[given("Convert to Freeform is reopened with no face selected")]
 fn ff_convert_given_convert_open_without_face(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformConvert");
+    execute_part_command(world, "Freeform.Convert");
     assert_widget_visible(world, "Convert");
 }
 

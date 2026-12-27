@@ -49,7 +49,7 @@ fn native_fixture_open_in_3d_model(world: &mut BddWorld, relative: String) {
 #[when("Move Bodies is chosen from the expanded Modify panel")]
 #[given("Move Bodies is open")]
 fn move_bodies_is_open(world: &mut BddWorld) {
-    panel::open(world, "Part.MoveBodies", TITLE);
+    panel::open(world, "Modify.MoveBodies", TITLE);
 }
 
 #[then("a dialog displays body selection, offsets and a move list")]

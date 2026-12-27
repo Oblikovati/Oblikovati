@@ -35,11 +35,11 @@ fn open_surface_with_pending_change(world: &mut BddWorld, surface: String, mode:
 
 fn surface_command_and_title(surface: &str) -> (&'static str, &'static str) {
     match surface {
-        "task dialog" => ("Part.Chamfer", "Chamfer"),
-        "in-canvas toolbar" => ("Part.DirectEdit", "Direct Edit"),
-        "work geometry input" => ("Part.WorkPlane", "Work Plane"),
+        "task dialog" => ("Modify.Chamfer", "Chamfer"),
+        "in-canvas toolbar" => ("Modify.DirectEdit", "Direct Edit"),
+        "work geometry input" => ("WorkPlane.Offset", "Work Plane"),
         "Freeform task dialog" => ("Freeform.Box", "Freeform Box"),
-        _ => ("Part.Extrude", "Extrude"),
+        _ => ("Create.Extrude", "Extrude"),
     }
 }
 
@@ -130,7 +130,7 @@ fn browser_matches_initial_state(world: &mut BddWorld) {
 
 #[given("the user opens Chamfer, selects an eligible block edge and enters 1 mm")]
 fn open_chamfer_select_edge_1mm(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Chamfer");
+    execute_part_command(world, "Modify.Chamfer");
     select_refs(world, &["body/0/edge/0"]);
     type_part_text(world, "1 mm");
 }
@@ -154,7 +154,7 @@ fn chamfer_closes_and_remains(world: &mut BddWorld) {
 
 #[given("the user opens Direct Edit in Rotate mode and selects the cylindrical solid")]
 fn open_direct_edit_rotate_and_select(world: &mut BddWorld) {
-    execute_part_command(world, "Part.DirectEdit");
+    execute_part_command(world, "Modify.DirectEdit");
     click_part_widget(world, "Rotate");
     select_refs(world, &["body/0"]);
 }
@@ -222,7 +222,7 @@ fn part_with_solid_is_ready(world: &mut BddWorld) {
 #[given("the user starts Offset from Plane")]
 #[when("the user starts Offset from Plane")]
 fn start_offset_from_plane(world: &mut BddWorld) {
-    execute_part_command(world, "Part.WorkPlane");
+    execute_part_command(world, "WorkPlane.Offset");
 }
 
 #[then("the status asks for a reference plane or face")]

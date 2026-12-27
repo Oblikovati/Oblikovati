@@ -14,7 +14,7 @@ use cucumber::{given, then, when};
 #[given("`fixtures/cad/revolve/revolve-profile.opd` is open in Extrude with a distance preview")]
 fn given_open_preview(world: &mut BddWorld) {
     open_part_fixture(world, "fixtures/cad/revolve/revolve-profile.opd");
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("the user drags the distance manipulator along the extrusion direction")]
@@ -74,7 +74,7 @@ fn then_feature_tracks_driver(_world: &mut BddWorld) {
 )]
 fn given_open_dimension_fixture(world: &mut BddWorld) {
     open_part_fixture(world, "fixtures/cad/extrusion/extrusion-dimension-pick.opd");
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[given("two disjoint closed loops and one rectangle selected for extrusion")]
@@ -85,7 +85,7 @@ fn given_pinned_dimension_fixture(world: &mut BddWorld) {
 #[given("the rectangular profile is selected in an active Extrude preview")]
 fn given_open_rectangle_preview(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("the user opens the Distance A editor menu and chooses Measure")]

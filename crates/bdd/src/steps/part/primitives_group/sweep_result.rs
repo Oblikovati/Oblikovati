@@ -23,7 +23,7 @@ fn straight_path_extends_upward(world: &mut BddWorld) {
 
 #[when("Sweep is invoked and New Solid is selected")]
 fn create_separate_solid(world: &mut BddWorld) {
-    open_part_panel(world, "Part.Sweep", "Sweep");
+    open_part_panel(world, "Create.Sweep", "Sweep");
 }
 
 #[then("Body Name shows Solid2 and OK is enabled")]
@@ -84,7 +84,7 @@ fn the_previous_join_is_retained(_world: &mut BddWorld) {
 #[given("Sweep1 is open for editing with its path and zero taper")]
 fn open_join_with_zero_taper(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Sweep", "Sweep");
+    open_part_panel(world, "Create.Sweep", "Sweep");
 }
 
 #[when(expr = "the taper is changed to {int} degrees and the preview updates")]
@@ -115,7 +115,7 @@ fn sweep_geometry_is_available(world: &mut BddWorld) {
 #[given("the user opens Sweep and selects the circular profile and straight path")]
 fn select_surface_sources_in_the_viewport(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Part.Sweep", "Sweep");
+    open_part_panel(world, "Create.Sweep", "Sweep");
 }
 
 #[when("the Sweep is switched to surface output")]

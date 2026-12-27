@@ -70,7 +70,7 @@ fn then_assert_no_taper_distance_extent_error(_world: &mut BddWorld) {
 #[given("a new part document is open for tangent-arc loop extrusion")]
 fn given_given_new_part_for_tangent_arc_loop(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("the user authors the constrained tangent-arc and line loop on the XY plane")]
@@ -98,7 +98,7 @@ fn then_then_extrusion_created_with_eight_curves(_world: &mut BddWorld) {
 #[given("a new part document with a 43.1 mm radius cylinder for two-arc two-line extrusion")]
 fn given_given_cylinder_for_two_arc_two_line(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Create.Extrude", "Extrude");
 }
 
 #[when("the user authors the closed two-arc, two-line profile on the tilted work plane")]

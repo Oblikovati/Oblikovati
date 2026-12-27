@@ -21,7 +21,7 @@ use crate::{
 use cucumber::{given, then, when};
 
 pub(super) const PANEL: PatternPanel = PatternPanel {
-    command: "Part.Mirror",
+    command: "Pattern.Mirror",
     title: "Mirror",
 };
 pub(super) const PLANE: &str = "Mirror Plane";

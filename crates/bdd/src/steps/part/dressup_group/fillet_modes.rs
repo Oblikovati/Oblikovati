@@ -28,7 +28,7 @@ fn select_three_origin_edges_step(world: &mut BddWorld) {
 )]
 fn open_fillet_and_select_three_origin_edges(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Fillet", "Fillet");
+    open_part_panel(world, "Modify.Fillet", "Fillet");
 }
 
 #[when("I select Corner Setbacks and the shared vertex")]
@@ -154,7 +154,7 @@ fn uncommitted_preview_closes_without_fillet(world: &mut BddWorld) {
 #[given("the model contains a joined cylindrical boss and a swept cut as two saved Sweep features")]
 fn swept_fixture_has_two_sweeps(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Fillet", "Fillet");
+    open_part_panel(world, "Modify.Fillet", "Fillet");
 }
 
 #[given("the boss uses the 6 mm radius Sketch2 profile and 10 mm outward Sketch3 path")]
@@ -166,7 +166,7 @@ fn swept_fixture_verified(world: &mut BddWorld) {
 #[given("the model contains one solid body")]
 fn model_contains_one_solid(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Fillet", "Fillet");
+    open_part_panel(world, "Modify.Fillet", "Fillet");
 }
 
 #[given("the swept solid is selected for a 2 mm fillet")]
