@@ -95,21 +95,14 @@ impl TableEditorUi {
     }
 
     fn editor(&mut self, ui: &Ui, editor: &GuiTableEditor, asked: &mut Vec<GuiTableAction>) {
-        let shown = &editor.table;
-        let draft = self.draft.get_or_insert_with(|| Draft::new(shown));
-        draft.follow(shown);
+        let draft = self.draft.get_or_insert_with(|| Draft::new(&editor.table));
+        draft.follow(&editor.table);
         Self::fit_dockable(ui, TITLE, POSITION, SIZE);
         let mut open = true;
         let (grid, dialogs) = (&mut self.grid, &mut self.dialogs);
         Self::dockable_window(ui, TITLE, &mut open)
             .without_scroll()
-            .build(|| {
-                crate::accessibility::record_dialog(ui, TITLE);
-                dialogs.show(toolbar(ui, &draft.table, &editor.folder));
-                let footer = ui.frame_height_with_spacing() + 6.;
-                dialogs.show(grid.draw(ui, draft, footer));
-                buttons(ui, draft, asked);
-            });
+            .build(|| draw_editor_contents(ui, draft, &editor.folder, grid, dialogs, asked));
         dialogs.draw(ui, &mut draft.table, asked);
         if !open {
             asked.push(GuiTableAction::Close);
@@ -117,19 +110,38 @@ impl TableEditorUi {
     }
 }
 
+fn draw_editor_contents(
+    ui: &Ui,
+    draft: &mut Draft,
+    folder: &str,
+    grid: &mut grid::GridUi,
+    dialogs: &mut DialogHost,
+    asked: &mut Vec<GuiTableAction>,
+) {
+    crate::accessibility::record_dialog(ui, TITLE);
+    dialogs.show(toolbar(ui, &draft.table, folder));
+    let footer = ui.frame_height_with_spacing() + 6.;
+    dialogs.show(grid.draw(ui, draft, footer));
+    buttons(ui, draft, asked);
+}
+
 /// The commands of the editor, and the file that the rows come from.
 fn toolbar(ui: &Ui, table: &Table, folder: &str) -> Option<Dialog> {
     let mut opened = None;
-    if button(ui, "Table Layout", true) {
-        opened = Some(Dialog::layout(table));
-    }
-    ui.same_line();
-    if button(ui, "Column Chooser", true) {
-        opened = Some(Dialog::columns(table));
-    }
-    ui.same_line();
-    if button(ui, "Sort", true) {
-        opened = Some(Dialog::sort(table));
+    for (idx, (label, make)) in [
+        ("Table Layout", Dialog::layout as fn(&Table) -> Dialog),
+        ("Column Chooser", Dialog::columns),
+        ("Sort", Dialog::sort),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if idx > 0 {
+            ui.same_line();
+        }
+        if button(ui, label, true) {
+            opened = Some(make(table));
+        }
     }
     ui.same_line();
     if button(ui, "Export", true) {

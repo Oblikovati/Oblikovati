@@ -73,22 +73,33 @@ impl RelationshipWindowUi {
         let (title, size) = title_and_size(window, shown);
         let caption = retitled(title, PLACE);
         Self::fit_dockable(ui, &caption, POSITION, size);
-        let mut draft = shown.clone();
-        let mut open = true;
-        let shell = Self::dockable_window(ui, &caption, &mut open).sized_for(&self.size, size);
-        shell.build(|| {
-            crate::accessibility::record_dialog(ui, title);
-            contents(ui, window, &mut draft, asked);
-        });
-        if draft != *shown {
-            asked.insert(0, GuiRelationshipAction::Change(Box::new(draft)));
-        }
-        if !open {
-            asked.push(GuiRelationshipAction::Close);
-        }
-        if !window.question.is_empty() {
-            joint::question(ui, &window.question, asked);
-        }
+        let (mut draft, mut open) = (shown.clone(), true);
+        Self::dockable_window(ui, &caption, &mut open)
+            .sized_for(&self.size, size)
+            .build(|| {
+                crate::accessibility::record_dialog(ui, title);
+                contents(ui, window, &mut draft, asked);
+            });
+        finish_constraint_window(ui, window, shown, draft, open, asked);
+    }
+}
+
+fn finish_constraint_window(
+    ui: &Ui,
+    window: &GuiRelationshipWindow,
+    shown: &GuiConstraintDraft,
+    draft: GuiConstraintDraft,
+    open: bool,
+    asked: &mut Vec<GuiRelationshipAction>,
+) {
+    if draft != *shown {
+        asked.insert(0, GuiRelationshipAction::Change(Box::new(draft)));
+    }
+    if !open {
+        asked.push(GuiRelationshipAction::Close);
+    }
+    if !window.question.is_empty() {
+        joint::question(ui, &window.question, asked);
     }
 }
 
@@ -133,6 +144,17 @@ fn footer(
     asked: &mut Vec<GuiRelationshipAction>,
 ) {
     ui.separator();
+    footer_actions(ui, window, asked);
+    if matches!(draft.kind, GuiConstraintKind::Joint(_)) {
+        return;
+    }
+    ui.same_line();
+    if button(ui, if draft.expanded { "<<" } else { ">>" }, true) {
+        draft.expanded = !draft.expanded;
+    }
+}
+
+fn footer_actions(ui: &Ui, window: &GuiRelationshipWindow, asked: &mut Vec<GuiRelationshipAction>) {
     if button(ui, "OK", window.can_accept) {
         asked.push(GuiRelationshipAction::Accept);
     }
@@ -145,12 +167,5 @@ fn footer(
         if button(ui, "Apply", window.can_accept) {
             asked.push(GuiRelationshipAction::Apply);
         }
-    }
-    if matches!(draft.kind, GuiConstraintKind::Joint(_)) {
-        return;
-    }
-    ui.same_line();
-    if button(ui, if draft.expanded { "<<" } else { ">>" }, true) {
-        draft.expanded = !draft.expanded;
     }
 }

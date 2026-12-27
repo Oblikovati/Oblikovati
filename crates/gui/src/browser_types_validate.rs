@@ -18,6 +18,12 @@ impl GuiModelBrowser {
         if let Some(views) = &self.part_design_views {
             views.validate()?;
         }
+        self.validate_sketches()?;
+        self.validate_blocks()?;
+        self.validate_patterns()
+    }
+
+    fn validate_sketches(&self) -> Result<(), String> {
         for id in &self.selected_sketches {
             if !self.sketches.iter().any(|row| row.id == *id) {
                 return Err(format!(
@@ -25,40 +31,44 @@ impl GuiModelBrowser {
                 ));
             }
         }
-        for row in &self.sketches {
-            row.validate(&self.features)?;
-        }
-        self.validate_blocks()?;
-        self.validate_patterns()?;
-        Ok(())
+        self.sketches
+            .iter()
+            .try_for_each(|row| row.validate(&self.features))
     }
 
     fn validate_patterns(&self) -> Result<(), String> {
-        let mut identities: std::collections::BTreeSet<_> = self
-            .block_instances
-            .iter()
-            .map(|instance| instance.id)
-            .collect();
+        let mut identities: std::collections::BTreeSet<_> =
+            self.block_instances.iter().map(|i| i.id).collect();
         for row in &self.rectangular_patterns {
-            if row.pattern.id.0 == 0
-                || row.ordinal == 0
-                || !identities.insert(row.pattern.id)
-                || !self.sketches.iter().any(|sketch| sketch.id == row.sketch)
-            {
-                return Err(format!(
-                    "browser rectangular pattern {row:?}: expected a unique identity, positive ordinal and existing sketch"
-                ));
-            }
-            let bad_text = match &row.spacing {
-                Ok(values) => values.iter().any(|value| value.contains('\0')),
-                Err(cause) => cause.contains('\0'),
-            };
-            if bad_text {
-                return Err(format!(
-                    "browser rectangular pattern {:?} spacing {:?}: expected text without NUL",
-                    row.pattern.id, row.spacing
-                ));
-            }
+            let unique = identities.insert(row.pattern.id);
+            self.validate_pattern_row(row, unique)?;
+        }
+        Ok(())
+    }
+
+    fn validate_pattern_row(
+        &self,
+        row: &super::GuiBrowserRectangularPattern,
+        unique: bool,
+    ) -> Result<(), String> {
+        let valid_id = row.pattern.id.0 != 0
+            && row.ordinal != 0
+            && unique
+            && self.sketches.iter().any(|sketch| sketch.id == row.sketch);
+        if !valid_id {
+            return Err(format!(
+                "browser rectangular pattern {row:?}: expected a unique identity, positive ordinal and existing sketch"
+            ));
+        }
+        let bad_text = match &row.spacing {
+            Ok(values) => values.iter().any(|value| value.contains('\0')),
+            Err(cause) => cause.contains('\0'),
+        };
+        if bad_text {
+            return Err(format!(
+                "browser rectangular pattern {:?} spacing {:?}: expected text without NUL",
+                row.pattern.id, row.spacing
+            ));
         }
         Ok(())
     }

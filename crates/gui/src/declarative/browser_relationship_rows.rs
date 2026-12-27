@@ -27,16 +27,16 @@ impl ComponentRows<'_> {
 
     fn relationship(&self, row: &GuiBrowserRelationship, actions: &mut Vec<GuiShellAction>) {
         let color = self.ui.style_color(StyleColor::TextDisabled);
-        let style = (row.suppressed || !row.healthy)
-            .then(|| self.ui.push_style_color(StyleColor::Text, color));
+        let muted = row.suppressed || !row.healthy;
+        let style = muted.then(|| self.ui.push_style_color(StyleColor::Text, color));
         drop(self.ui.tree_node_config(shown_text(row)).leaf(true).push());
         drop(style);
-        let role = GuiAccessibleRole::TreeItem;
+        let value = shown_value(row);
         crate::declarative::accessible_values::record_last_value(
             self.ui,
-            role,
+            GuiAccessibleRole::TreeItem,
             &row.name,
-            &shown_value(row),
+            &value,
             !row.suppressed,
         );
         if self.ui.is_item_hovered() && self.ui.is_mouse_double_clicked(MouseButton::Left) {
